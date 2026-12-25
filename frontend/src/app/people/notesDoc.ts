@@ -98,6 +98,33 @@ export function noteWithin(doc: PeopleNotes, refs: readonly PersonRef[]): string
 }
 
 /** Die Notiz für den ganzen Menschen speichern: eine, am ersten Eintrag; die Notizen der anderen Einträge gehen in ihr auf. */
+/** Fuge 4 — eine alte Notiz, wie die Sammlung `notes` sie übernimmt: an wen, was, wann (älteste zuerst). */
+export interface OldNoteText {
+  ref: PersonRef;
+  text: string;
+  at: string;
+}
+
+export function oldTextsOf(doc: PeopleNotes): OldNoteText[] {
+  const out: OldNoteText[] = [];
+  for (const note of doc.notes) {
+    const ref = refOfKey(note.ref);
+    if (ref !== null) out.push({ ref, text: note.text, at: note.at });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at) || refKey(a.ref).localeCompare(refKey(b.ref)));
+}
+
+/**
+ * Die alte Notiz an `ref` weg — nur wenn sie noch `text` sagt (wenn gegeben): was übernommen wurde, verschwindet, nichts
+ * anderes. Ohne solche Notiz bleibt das Dokument dasselbe Objekt (dann wird nichts gespeichert).
+ */
+export function withoutOldText(doc: PeopleNotes, ref: PersonRef, text?: string): PeopleNotes {
+  const key = refKey(ref);
+  const note = doc.notes.find((n) => n.ref === key);
+  if (note === undefined || (text !== undefined && note.text !== text.trim())) return doc;
+  return { ...doc, notes: doc.notes.filter((n) => n.ref !== key) };
+}
+
 export function setNoteWithin(doc: PeopleNotes, refs: readonly PersonRef[], text: string, at: string): PeopleNotes {
   const first = refs[0];
   if (first === undefined) return doc;

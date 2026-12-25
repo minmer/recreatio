@@ -215,8 +215,14 @@ for (const NP of [86, 600]) {
   {
     const ins = [isl, levels.top, leaf, levels.tower];
     const gold = (i) => i.roles.choice.join(',');
-    const styleOf = new Map(s.view(leafKey, null).scene.lanes.map((l) => [`lane:${l.section}`, l.style]));
-    const lanesOk = ins.every((i) => { const L = X.pathLook(i.palette.dark); return i.ribbons.filter((r) => r.kind === 'lane').every((r) => r.material === (styleOf.get(r.key) === 'walked' ? 'paved' : 'trodden') && r.colour.join(',') === (r.material === 'paved' ? L.paved : L.trodden).join(',')); });
+    const styleOf = new Map(s.view(leafKey, null).scene.lanes.map((l) => [l.section, l.style]));
+    /* 2026-12-25: a strand of the trails (`trail:<n>`) is one ribbon for all paths on it (`paths`): paved where any of its lanes was
+       walked (or a paved road shares it). Was: one ribbon per lane, keyed `lane:<section>`. */
+    const pathsOf = (r) => r.paths ?? [r.key.slice(5)];
+    const lanesOk = ins.every((i) => { const L = X.pathLook(i.palette.dark); return i.ribbons.filter((r) => r.kind === 'lane').every((r) => {
+      const ids = pathsOf(r), walked = ids.some((id) => styleOf.get(id) === 'walked'), road = ids.some((id) => id.startsWith('road:'));
+      return (r.material === 'paved' ? walked || road : !walked) && r.colour.join(',') === (r.material === 'paved' ? L.paved : L.trodden).join(',');
+    }); });
     const lanes = ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'lane'));
     const strongLanes = lanes.filter((r) => r.casing);
     check(`builder ${NP}: roles handed over; lanes trodden or paved (paved = walked), the shown way with a gold edge, the way gold (the choice role)`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length > 0 && i.look === undefined)
@@ -920,7 +926,8 @@ for (const NP of [86, 600]) {
     /* 2026-12-24 (MAP-USE-ORDER §5): with `pathPick` (the chosen tower's own paths) exactly those lines are targets, at every level;
        an empty `pathPick` (no tower chosen) makes no line a target, also in a deepest region. */
     const vLeaf = worlds[NP].s.view(worlds[NP].leafKey, null);
-    const laneIds = [...new Set(levels.leaf.ribbons.filter((r) => r.kind === 'lane').map((r) => r.key.slice(5)))];
+    /* 2026-12-25: lanes ride on strands (`paths`: the lane ids and roads a strand carries). */
+    const laneIds = [...new Set(levels.leaf.ribbons.filter((r) => r.kind === 'lane').flatMap((r) => r.paths ?? [r.key.slice(5)]).filter((id) => !id.startsWith('road:')))];
     const one = laneIds[0];
     const withPick = (ids) => X.map3DInputOf({ island: worlds[NP].s.island, layer: { ...vLeaf.layer, pathPick: new Set(ids) }, scene: vLeaf.scene, palette: worlds[NP].s.palette, heightScale: 1, pillarWidth: 1, focus: worlds[NP].leafKey, chosen: null, goal: null });
     const picked = one === undefined ? [] : withPick([one]).ribbons.filter((r) => r.target !== null && lineT(r.target));
@@ -1068,8 +1075,12 @@ for (const NP of [86, 600]) {
        MOTION-ORDER feedback P2: "show them only as propositions"), stepping back further on ground that still shows group colours
        (onTint); a tower chosen — the paths not part of it step back (PATH_BACK). */
     const calm = (i) => i.ribbons.filter((r) => r.kind === 'road' || ((r.kind === 'lane' || r.kind === 'route') && !r.casing));
-    check(`r9 ${NP}: nothing chosen — the paths soft (${X.PATH_SOFT}; ${X.PATH_ON_TINT} on group colours), something chosen — the rest steps back (${X.PATH_BACK})`,
-      calm(L.top).length > 0 && calm(L.top).every((r) => Math.abs(r.strength - X.PATH_SOFT) < 1e-9 && r.onTint === X.PATH_ON_TINT) && calm(L.tower).every((r) => Math.abs(r.strength - X.PATH_BACK) < 1e-9), `${calm(L.top).length} ${calm(L.tower).length}`);
+    /* 2026-12-25 ("these paths aren't everywhere", `rgView.trailFadeOf`): a calm path fades with its distance from the focus in quarter
+       steps — its strength is the weight × 1, ¾, ½ or ¼ (0: not drawn), and the paths of the focus itself lie at the full weight. Was:
+       every calm path exactly at the weight. */
+    const stepOf = (r, w) => { const q = (r.strength / w) * 4; return Math.abs(q - Math.round(q)) < 1e-6 && Math.round(q) >= 1 && Math.round(q) <= 4; };
+    check(`r9 ${NP}: nothing chosen — the paths soft (${X.PATH_SOFT}; ${X.PATH_ON_TINT} on group colours), something chosen — the rest steps back (${X.PATH_BACK}); both fading in quarter steps away from the focus`,
+      calm(L.top).length > 0 && calm(L.top).every((r) => stepOf(r, X.PATH_SOFT) && r.onTint === X.PATH_ON_TINT) && calm(L.top).some((r) => Math.abs(r.strength - X.PATH_SOFT) < 1e-9) && calm(L.tower).every((r) => stepOf(r, X.PATH_BACK)), `${calm(L.top).length} ${calm(L.tower).length}`);
     check(`r9 ${NP}: no connectors and no outline strip round the focus`, [L.island, L.top, L.leaf, L.tower].every((i) => i.connectors.length === 0 && !i.ribbons.some((r) => r.kind === 'focus')));
     /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: every link drawn, and its towers stand. */
     const s = W.s, needs = (id) => s.world.places.get(id)?.needs ?? [];

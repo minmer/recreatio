@@ -536,7 +536,7 @@ function Sealing({ page, areas, ring, busy, onAct }: {
         </span>
       )}
       {sealed && files !== null && files.kept > 0 && (
-        <span className="wk-hint" data-files-kept="">
+        <span className="wk-warn" data-files-kept="">
           {t('pagesAddresses.tree.files.kept', { count: files.kept })}{' '}
           <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void dropCopies()}>{t('pagesAddresses.tree.files.drop')}</button>
         </span>

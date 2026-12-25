@@ -402,6 +402,9 @@ them through `writing` and `writings`. Short layout copy (headlines, notices, ho
   - In a text, values of type fields may name Cogita entries by name ("Zwiastowanie"), places as
     `{ "value", "locator" }`, numbers with units; unknown fields and names are reported.
   - A file with sources, comments or topics is refused, naming where they belong.
+  - 2026-12-25 — names find their target in exactly one place (`@name`, `@@handle:@name` for a tower of a knowledge base,
+    an id), or the import says so: two places stop it, a link without a target is listed and saving waits for a tick
+    (LIBRARY.md → „A name finds its target, or says so"). The lens no longer takes the first base that knows a name.
 - `scriptoriumDescription()` (Polish) describes all four kinds, text types with a worked example ("Kazanie maryjne"
   with Tajemnica, Obszar and a Scripture place), the markup and Scripture places. Every JSON panel of the Scriptorium
   shows it.

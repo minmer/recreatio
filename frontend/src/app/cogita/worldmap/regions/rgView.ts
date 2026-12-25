@@ -6,13 +6,14 @@
  */
 
 import { GROUP_TINT_MAX, roleColour, storyPalette, type Rgb } from '../wmColors';
-import type { Scene } from '../wmScene';
+import type { Scene, SceneTrails } from '../wmScene';
+import { LINE_BREAKS } from '../wmLod';
 import type { Lines } from '../wmTypes';
 import { cellAt, pathTo, type RgCell, type RgInput, type RgMap } from './rgBuild';
 import { fieldAt, seaAt } from './rgFields';
 import { FLAT, FULL, sharesOf, type ChainMark, type HubMark, type MusterMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
-import type { Island, LayerAnchor } from './rgIsland';
+import { TOWER_R, type Island, type LayerAnchor } from './rgIsland';
 import { storyWaits, type MapLayers } from './rgLayers';
 import { WORLD_HUB } from './rgHubs';
 import type { LensLine, TowerLook } from './rgLenses';
@@ -75,7 +76,84 @@ export function viewScene(base: Scene, island: Island, extent: Scene['extent'], 
   const near = (sid: string) => { const s = lines.sections.get(sid); return s !== undefined && tower !== null && (endTower(lines, s.to) === tower || endTower(lines, s.from) === tower); };
   const loops = tower === null ? [] : base.loops.filter((lp) => lp.target === tower || near(lp.section));
   const places = base.places.map((x) => (x.remedial === 0 || x.id === tower ? x : { ...x, remedial: 0 }));
-  return { ...base, places, byId: new Map(places.map((x) => [x.id, x] as const)), loops, blocks: NO_BLOCKS, ground: island.ground, extent };
+  const trailed = trailedLanes(base, island);
+  return { ...base, places, byId: new Map(places.map((x) => [x.id, x] as const)), loops, blocks: NO_BLOCKS, ground: island.ground, extent, lanes: trailed.lanes, trails: trailed.trails };
+}
+
+/**
+ * 2026-12-25 (owner: "easier to understand that these paths aren't everywhere") — HOW FAR THE CALM PATHS REACH: inside the focused
+ * region (the circle round its towers) every trail lies as it is; beyond, it fades with its distance (its nearest point) and is gone
+ * TRAIL_FADE.far × the radius further out (at least TRAIL_FADE.min units). Quarter steps (0 = not drawn), the same for both pictures;
+ * a path on the shown way, the chosen one and the chosen tower's own stand in full whatever their distance. Once per island and focus.
+ */
+export const TRAIL_FADE = { far: 0.9, min: 240 } as const;
+const FADES = new WeakMap<Island, Map<string, readonly number[]>>();
+export function trailFadeOf(island: Island, at: string, towers: ReadonlySet<string>): readonly number[] {
+  let byAt = FADES.get(island);
+  if (byAt === undefined) { byAt = new Map(); FADES.set(island, byAt); }
+  const had = byAt.get(at);
+  if (had !== undefined) return had;
+  let cx = 0, cy = 0, n = 0;
+  for (const id of towers) { const p = island.pos.get(id); if (p !== undefined) { cx += p[0]; cy += p[1]; n += 1; } }
+  if (n > 0) { cx /= n; cy /= n; }
+  let R = TOWER_R * 2;
+  for (const id of towers) { const p = island.pos.get(id); if (p !== undefined) R = Math.max(R, Math.hypot(p[0] - cx, p[1] - cy) + TOWER_R * 2); }
+  const reach = Math.max(R * TRAIL_FADE.far, TRAIL_FADE.min);
+  const out = island.trails.drawn.map((d) => {
+    let best = Infinity;
+    for (let i = 0; i + 1 < d.length; i += 2) best = Math.min(best, Math.hypot(d[i]! - cx, d[i + 1]! - cy));
+    const t = Math.max(0, Math.min(1, (best - R) / reach));
+    return Math.ceil((1 - t * t * (3 - 2 * t)) * 4) / 4;
+  });
+  byAt.set(at, out);
+  if (byAt.size > 8) byAt.delete(byAt.keys().next().value!);
+  return out;
+}
+
+/**
+ * 2026-12-25 (owner: "these three paths are next to each other, then combine them") — THE LANES ALONG THE TRAILS: every lane runs on
+ * its track's bundled line (`island.trails`, `rgTrails.ts`) — all lines of one pair of places on ONE path (no side-by-side offsets),
+ * paths that run beside each other on one trunk. Lanes of one trail share one array of points (the far views simplify it once, per
+ * strand: `wmLod.LINE_BREAKS`). Once per lanes of a scene (a new state builds new lanes), never per frame.
+ */
+const TRAILED = new WeakMap<Scene['lanes'], { readonly island: Island; readonly lanes: Scene['lanes']; readonly trails: SceneTrails }>();
+/** Per island the trails' lines as the lanes take them (kept across states: their simplifications are kept with them). */
+const TRAIL_LINES = new WeakMap<Island, Map<number, readonly number[]>>();
+function trailedLanes(base: Scene, island: Island): { readonly lanes: Scene['lanes']; readonly trails: SceneTrails } {
+  const had = TRAILED.get(base.lanes);
+  if (had !== undefined && had.island === island) return had;
+  const g = island.geometry, T = island.trails;
+  const nodeOf = (id: string): string => g.nodeOf[id] ?? id;
+  let lines = TRAIL_LINES.get(island);
+  if (lines === undefined) { lines = new Map(); TRAIL_LINES.set(island, lines); }
+  const known = lines;
+  /** Trail `k`'s line, forwards (from its track's `a`) or backwards — one array each, its strand breaks noted. */
+  const lineOf = (k: number, forwards: boolean): readonly number[] => {
+    const key = forwards ? k : -1 - k;
+    let p = known.get(key);
+    if (p !== undefined) return p;
+    const d = T.drawn[k]!, br = T.breaks[k] ?? [];
+    if (forwards) { p = d; LINE_BREAKS.set(p, br); } else {
+      const rev: number[] = [];
+      for (let i = d.length - 2; i >= 0; i -= 2) rev.push(d[i]!, d[i + 1]!);
+      const n = d.length / 2;
+      p = rev; LINE_BREAKS.set(p, br.map((i) => n - 1 - i).reverse());
+    }
+    known.set(key, p);
+    return p;
+  };
+  const laneTrail: number[] = [];
+  const lanes = base.lanes.map((l) => {
+    const a = nodeOf(l.fromId), b = nodeOf(l.toId);
+    const k = a === b ? undefined : island.trailOf.get(a < b ? `${a}|${b}` : `${b}|${a}`);
+    const t = k === undefined ? undefined : g.tracks[k];
+    if (k === undefined || t === undefined) { laneTrail.push(-1); return l; }
+    laneTrail.push(k);
+    return { ...l, points: lineOf(k, t.a === a) };
+  });
+  const out = { island, lanes, trails: { strands: T.strands, laneTrail } };
+  TRAILED.set(base.lanes, out);
+  return out;
 }
 
 /** What a tap on the ground means at this focus. */
@@ -485,7 +563,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
      still knows them (`island.connectors`), the map no longer draws them. */
   const connectors: RegionLayer['connectors'] = [];
   /* 2026-12-23 (ledger L9): a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
-  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
+  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.trail === undefined ? {} : { trail: r.trail }), ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
+  const pathFade = level === 0 || focusSet === null || focusSet.size === 0 ? undefined : trailFadeOf(island, at!, focusSet);
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
       /* GUARDIANS-ORDER §7: no letters over the people any more — MapView gives each her speech bubble or lock (`talk`). */
@@ -494,7 +573,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     }),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain,
+    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }),
     muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null : musterOf(island, at, o.conquered, begun),
     relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),

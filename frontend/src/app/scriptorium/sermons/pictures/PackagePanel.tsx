@@ -12,6 +12,7 @@
  * library; progress in files and bytes (`library/uploadRun.ts`). The run itself: `packageRun.ts`.
  */
 
+import { useMissingGate } from '../../../library/MissingLinks';
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { LIMITS_MB } from '../../../cogita/media/fileLimit';
 import { spaceNeed, useLibrarySpace } from '../../../library/uploadRun';
@@ -55,6 +56,8 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
   const [done, setDone] = useState<{ lines: readonly string[]; warnings: readonly string[] } | null>(null);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  /* 2026-12-25 — links without a target are listed, and importing waits for a tick (`library/MissingLinks.tsx`). */
+  const gate = useMissingGate();
 
   const look = useMemo(() => ({ get: (id: string) => store.own(id), byKey: (key: string) => store.ownByKey(key) }), [store]);
   /* Planned again when the package, an address or the stored entries change — never while importing (the plan of before holds). */
@@ -81,6 +84,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
   const run = async () => {
     if (pack === null || current === null || 'error' in current.planned) return;
     if (!writes) { setFailed(t('sermonPictures.package.readOnly')); return; }
+    try { gate.guard(current.planned); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); return; }
     setFailed(null);
     setDone(null);
     const { report } = current.prepared;
@@ -192,6 +196,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
                 <p className="wk-json-h">{t('sermonPictures.package.changes')}</p>
                 <ul className="sp-pack-lines">{[...planned.lines, ...packageLines(report)].map((line, i) => <li key={i}>{line}</li>)}</ul>
                 {planned.warnings.length > 0 && <MessageList className="wk-json-warn" lines={planned.warnings} />}
+                {gate.options(planned)}
               </>
             )}
             {need !== null && <p className={need.fits ? 'sp-pack-say' : 'wk-warn'} data-space-need={need.fits ? 'fits' : 'short'}>{need.text}</p>}

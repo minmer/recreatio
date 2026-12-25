@@ -141,6 +141,8 @@ export interface FlowPosition {
   readonly bench?: { readonly sign: string; readonly shot: unknown };
   /** 2026-12-22 — the calculator's strip (`calc/calcStore.ts`, flow `calc:…`): the learner's lines. The younger one counts. */
   readonly calc?: unknown;
+  /** 2026-12-25 — the saved ways of a world view (`worldmap/wmWays.ts`, flow `ways:<view>`): `{ v: 1, list }`. The younger one counts. */
+  readonly ways?: unknown;
 }
 
 /** 2026-12-21 — the places of the benches, how large one may be, how much all of them may take of the one batch of places (512 kB, sealed). */

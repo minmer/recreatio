@@ -36,7 +36,9 @@
     "loading": "Loading…",
     "nothing": "Nothing here that you can see.",
     "failed": "This part could not be loaded right now.",
-    "locked": "Something is here — not open to you."
+    "locked": "Something is here — not open to you.",
+    "folded": "Hidden while others may be looking at this screen.",
+    "unfold": "Show"
   },
   "group": {
     "openTitle": "Open the group window",
@@ -81,7 +83,10 @@
     "people": "People",
     "subgroups": "Sub-groups",
     "things": "Things",
-    "history": "History"
+    "history": "History",
+    "who": "Who",
+    "mine": "My notes and connections",
+    "lastContact": "Last contact"
   },
   "cameIn": {
     "account": "With an account",
@@ -197,5 +202,9 @@
     "failed": "Your notes could not be saved right now.",
     "private": "Only you see these notes — not the people themselves, and nobody else.",
     "readOnly": "This note stays as it is. New notes about people come once your account has made its own keys."
+  },
+  "lastContact": {
+    "missing": "Not opened here: {stores}",
+    "partly": "Some places could not be asked right now."
   }
 }

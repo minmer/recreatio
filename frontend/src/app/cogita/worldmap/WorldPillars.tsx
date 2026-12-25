@@ -1041,6 +1041,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       /* 2026-12-18 (round 5) — the map: at levels 1–2 every road very lightly (background); strong only the way shown. */
       const rgFaint = !regions.lanesShown.has(l.section);
       if (rgFaint && !regions.faintLanes) continue;
+      /* 2026-12-25 ("these paths aren't everywhere"): a calm path fades with its distance from the focus (`regions.pathFade`, quarter steps). */
+      const chosenLane = regions.chosenPath != null && (l.section === regions.chosenPath || l.sections.includes(regions.chosenPath));
+      const fade = !rgFaint || chosenLane || regions.pathFade === undefined ? 1 : regions.pathFade[scene.trails?.laneTrail[i] ?? -1] ?? 1;
+      if (fade <= 0) continue;
       const geo = lanesIx.geo[i];
       if (!meets(geo, seenL)) continue;
       lanesShown += 1;
@@ -1051,8 +1055,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         grey hairline of round 5.
       */
       const material = hiddenLanes == null && focus === null;
-      const chosenLane = regions.chosenPath != null && (l.section === regions.chosenPath || l.sections.includes(regions.chosenPath));
-      const key = material ? `~rg:${rgFaint ? 'f' : 's'}:${l.style === 'walked' ? 'p' : 't'}${chosenLane ? ':c' : ''}` : strokeKeys[i];
+      const key = material ? `~rg:${rgFaint ? 'f' : 's'}:${Math.round(fade * 4)}:${l.style === 'walked' ? 'w' : 't'}${chosenLane ? ':c' : ''}` : strokeKeys[i];
       let gr = groups.get(key);
       if (gr === undefined) { gr = material ? { k: { width: PATH_PX.paved, dash: [], tone: rgFaint ? 'grey' : 'route', dots: false }, path: new Path2D(), colour: key } : { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
       const p = geo.lods[lvl];
@@ -1089,10 +1092,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const weight = pathWeight(regions);
     for (const gr of [...groups.values()].sort((x, y) => LANE_RANK[x.k.tone] - LANE_RANK[y.k.tone] || (x.colour < y.colour ? -1 : 1))) {
       if (gr.colour.startsWith('~rg:')) {
-        /* A material path: `~rg:<faint f | shown s>:<paved p | trodden t>[:c chosen]`. */
-        const [, fs, mt, ch] = gr.colour.split(':');
+        /* A material path: `~rg:<faint f | shown s>:<fade 1–4 quarters>:<trodden t | walked w>[:c chosen]` — sorted so the fainter lie
+           under the stronger and the stone over the earth where trails share a trunk (2026-12-25). */
+        const [, fs, fq, wt, ch] = gr.colour.split(':');
+        const mt = wt === 'w' ? 'p' : 't';
         if (fs === 's' && ch === undefined) { ctx.setLineDash([]); ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = PATH_PX.paved * 1.25 + 3; ctx.stroke(gr.path); }
-        strokePaths(ctx, pal, mt === 't' ? gr.path : null, mt === 'p' ? gr.path : null, fs === 's' ? 1 : weight, ch === 'c');
+        strokePaths(ctx, pal, mt === 't' ? gr.path : null, mt === 'p' ? gr.path : null, fs === 's' ? 1 : weight * (Number(fq) / 4), ch === 'c');
         laneStyles.push(`${mt === 'p' ? 'paved' : 'trodden'}:${fs === 's' ? 'shown' : 'calm'}${ch === 'c' ? ':chosen' : ''}`);
         continue;
       }

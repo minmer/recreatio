@@ -253,7 +253,7 @@ try {
     const made = fresh.drafts.find((d) => d.data.title === 'T');
     const sibling = fresh.drafts.find((d) => d.key === 'nowy');
     assert.equal(made.data.body, `Cytuję [@${W.id}], zob. [@${sibling.id}] i [@brak].`, 'import stores ids: a work of the library, a text of the same document');
-    assert.ok(fresh.warnings.some((w) => w.includes('@brak')), 'an unknown key is reported');
+    assert.ok((fresh.missing ?? []).some((m) => m.ref === '@brak') && fresh.warnings.length > 0, 'an unknown key is reported (listed with its place, 2026-12-25)');
     const aliased = m.planLibraryImport({ entries: [{ id: W.id, kind: 'work', key: 'ratz', data: { _aliases: ['stary'] } }] }, L1);
     assert.deepEqual(aliased.drafts[0].data._aliases, ['stary'], 'old keys travel through JSON without a warning');
     assert.equal(aliased.warnings.length, 0);
@@ -399,7 +399,7 @@ try {
     /* Die Kästen zeichnen (ohne offene Speicher im Prüfling: nur der Rahmen). */
     const fake = { libraryId: 'lib-a', revision: 1, title: (e) => String(e.data.title ?? e.data.text ?? e.id), get: () => undefined, byKey: () => undefined, readable: () => [], all: () => [], ownByKey: () => undefined };
     const rel = m.renderToStaticMarkup(m.createElement(m.Relations, { store: fake, library: { libraryId: 'lib-a', writes: true }, entry: { ...BT, libraryId: 'lib-a' } }));
-    assert.ok(rel.includes('Powiązania') && rel.includes('Sprawdź strony') && rel.includes('Szukaj we wszystkich'), 'the relations box draws');
+    assert.ok(rel.includes('Powiązania') && rel.includes('Sprawdź strony') && !rel.includes('data-missing-stores'), 'the relations box draws (2026-12-25: nothing not opened, so no line about it)');
     const passage = m.renderToStaticMarkup(m.createElement(m.PassageList, { store: fake, spans: m.parseBible('Dz 1:14') }));
     assert.ok(passage.includes('Dz 1,14') && passage.includes('nic tu nie wskazuje'), 'the passage list draws');
   }
@@ -552,7 +552,7 @@ try {
     assert.ok(ok2.warnings.some((w) => w.includes('„title”') && w.includes('stałych pól')) && ok2.warnings.some((w) => w.includes('„markup”')) && ok2.warnings.some((w) => w.includes('„Miejsce”')), ok2.warnings.join(' | '));
     assert.equal(text.data.tajemnica, EZ, 'a value by the NAME of an entry in Nauka (among the kinds of the field)');
     assert.deepEqual(text.data.obszar, [EM], 'several values; an unknown name is reported and left out');
-    assert.ok(ok2.warnings.some((w) => w.includes('Nieznane')), 'the unknown name is said');
+    assert.ok(ok2.warnings.some((w) => w.includes('Nieznane')) || (ok2.missing ?? []).some((x) => x.ref.includes('Nieznane')), 'the unknown name is said (2026-12-25: listed with its place)');
     assert.deepEqual(text.data.fragment, { value: BT.id, locator: 'Łk 1,26-38' }, 'a reference with a place: the Bible at Łk 1,26-38');
     assert.equal(text.data.ile, 120, 'a number with a unit is a number');
     assert.ok(text.data.nieznane === undefined && ok2.warnings.some((w) => w.includes('nieznane') && w.includes('nieznane pole')), 'a field the text type does not have is reported');

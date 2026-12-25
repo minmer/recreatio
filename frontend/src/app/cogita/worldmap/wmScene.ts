@@ -230,6 +230,17 @@ export interface Scene {
   readonly ground: IslandInput;
   /** Nur ein Ausschnitt der Welt (die Türme unter einem Tag) ist gebaut und gezeichnet. */
   readonly sliced: boolean;
+  /** 2026-12-25 — the region map only: the paths bundled into trails (`regions/rgTrails.ts`); the lanes already run along them. */
+  readonly trails?: SceneTrails;
+}
+
+/**
+ * 2026-12-25 (owner: "these three paths are next to each other, then combine them") — the island's paths laid once: strands (pieces
+ * of ground, each with the trails — tracks and roads, by index — it carries) and per lane the trail it runs on (−1: none).
+ */
+export interface SceneTrails {
+  readonly strands: readonly { readonly points: readonly number[]; readonly members: readonly number[] }[];
+  readonly laneTrail: readonly number[];
 }
 
 /** Der Boden je Gestalt: alle Orte mit Lage, das Haus, die Gleise — einmal gerechnet. */

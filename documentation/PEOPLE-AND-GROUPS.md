@@ -1906,3 +1906,23 @@ reads. One publish of the service and one of the site carry all five parts. Each
 A new site against an older service: the group window opens; the history section is left out (the endpoint is not
 there); people by link show without a number ("open by link until …"). Way back: the previous site and service; the
 notes documents stay in the personal areas and are read again by the next site.
+
+## 18. After Phase 1: files of pages, the group window everywhere (2026-12-25)
+
+- **Files of a sealed page** are sealed with the page (0155, ARCHITECTURE.md "Sealed pages"): the browser seals each
+  file under its own key and that key under the page key; the service keeps only the sealed file, and the page opens
+  it for every reader, by account or by link. Sealing a page seals its files beside the open copies, renewing the key
+  rewraps them, opening the page opens them first. Pages sealed before 0155 say in their settings how many files
+  lie open, with "Encrypt them" (sealed beside, fetched back, compared) and, once that is done, "Delete the open
+  copies" (asks first). Code: `pages/pageFileSeal.ts`, `pages/openedFiles.ts`, `Pages/PageImage.cs`; checks
+  `PageFileSealChecks` (service, LocalDB) and `app-seal-check` (browser).
+- **The group window opens from the area itself**: a button in the head of the area page, one per row of the area
+  list, one per unit of a community (`people/GroupButton.tsx`). Not for a personal area and not for a direct chat.
+- **Direct chats are not groups**: the person window's "Groups" leaves out areas whose chat is `direct` and personal
+  areas (`notGroups` in `people/groupsSection.tsx`).
+- **The old note field of a person is read-only**: what stands in it is shown, nothing new is written there. Notes
+  get their own place later (decision 7 keeps register and contact notes where they are).
+- **A personal area takes nobody in, on any path**: membership, holding the owner's person role through another role
+  (refused since 2026-12-25 in `AddHolderAsync`), links and their redemption, the public level, parent and child, and
+  the mini areas of a form. `ReachesPersonalAsync` (Areas/Area.Create.cs) walks the role graph; `RoleActChecks`
+  proves each path.

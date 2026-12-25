@@ -35,7 +35,10 @@ export interface GroupInput {
 }
 
 export interface Section<I, D> {
-  /** Fest und eindeutig: `came-in`, `groups`, `forms`, `steps`, `meeting`, `chats`, `cogita`, `notes`. */
+  /**
+   * Fest und eindeutig: `who`, `last-contact`, `mine`, `contact`, `groups`, `meeting`, `forms`, `steps`, `chats`,
+   * `cogita`, `came-in`, `notes`.
+   */
   id: string;
   /** Die feste Reihenfolge (§9): kleiner zuerst. */
   order: number;
@@ -43,22 +46,40 @@ export interface Section<I, D> {
   title: string;
   load(input: I, signal: AbortSignal): Promise<SectionResult<D>>;
   View: ComponentType<{ data: D; input: I }>;
+  /**
+   * Gehört nur dem Betrachter (`who`, `mine`): geöffnet aus einer Klasse, einer Live-Stunde oder einer Präsentation
+   * (`hint.from`) bleibt er zu, bis er angetippt wird — die Leinwand zeigt ihn nie von selbst.
+   */
+  private?: boolean;
 }
 
 export type PersonSection<D = unknown> = Section<PersonInput, D>;
 export type GroupSection<D = unknown> = Section<GroupInput, D>;
 
-/** §9 — die Reihenfolge des Personenfensters. Ein Modul nimmt seine Zahl von hier, damit keine zwei sich streiten. */
+/**
+ * §9, gemeinsames Ziel Fuge 6 — die Reihenfolge des Personenfensters: wer · letzter Kontakt · meine Notizen und
+ * Verbindungen · Kontakt · Gruppen · Termine · Formulareinträge · Aufgaben · Gespräche · Lernen · wie er kam · derselbe
+ * Mensch. Ein Modul nimmt seine Zahl von hier, damit keine zwei sich streiten.
+ */
 export const PERSON_ORDER = {
-  cameIn: 10,
-  groups: 20,
-  forms: 30,
-  steps: 40,
-  meeting: 50,
-  chats: 60,
-  cogita: 70,
-  notes: 80
+  who: 10,
+  lastContact: 20,
+  mine: 30,
+  contact: 40,
+  groups: 50,
+  meeting: 60,
+  forms: 70,
+  steps: 80,
+  chats: 90,
+  cogita: 100,
+  cameIn: 110,
+  notes: 120
 } as const;
+
+/** Fuge 6 — die zwei Plätze, die ein anderes Modul füllt (Cogita): `who` oben, `mine` nach dem letzten Kontakt. */
+export type PersonPlace = 'who' | 'mine';
+
+const PLACE_TITLE: Record<PersonPlace, string> = { who: 'people.section.who', mine: 'people.section.mine' };
 
 /** §9 — die Reihenfolge des Gruppenfensters (Teil 3). */
 export const GROUP_ORDER = {
@@ -80,6 +101,19 @@ function put<T extends { id: string }>(into: Map<string, T>, section: T) {
 export function registerPersonSection<D>(section: PersonSection<D>): void {
   put(person, section as PersonSection<unknown>);
 }
+
+/**
+ * Einen der zwei Plätze füllen. Er bekommt alles, was „derselbe Mensch" verbindet (`input.refs`), und bleibt zu, wenn
+ * das Fenster aus einer Klasse, einer Live-Stunde oder einer Präsentation kommt. Wer ihn füllt, wählt nur Laden und
+ * Ansicht; Kennung, Platz und Überschrift stehen fest.
+ */
+export function registerPersonPlace<D>(place: PersonPlace, fill: Pick<PersonSection<D>, 'load' | 'View'> & { title?: string }): void {
+  put(person, { id: place, order: PERSON_ORDER[place], title: fill.title ?? PLACE_TITLE[place], load: fill.load, View: fill.View, private: true } as PersonSection<unknown>);
+}
+
+/** Bleibt der Abschnitt zu, bis er angetippt wird? Nur ein eigener Platz, und nur aus Klasse, Live-Stunde, Präsentation. */
+export const foldedAtFirst = (section: Pick<PersonSection<unknown>, 'private'>, hint: PersonHint): boolean =>
+  section.private === true && hint.from !== undefined && hint.from !== null;
 
 export function registerGroupSection<D>(section: GroupSection<D>): void {
   put(group, section as GroupSection<unknown>);

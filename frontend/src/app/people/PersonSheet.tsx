@@ -17,7 +17,7 @@ import { namesFor } from './names';
 import { closeSheet, sheetBack, sheetNow, subscribeSheet, type OpenGroup, type OpenPerson } from './personStore';
 import { refKey, type PersonRef } from './refs';
 import {
-  groupSections, loadSection, personSections,
+  foldedAtFirst, groupSections, loadSection, personSections,
   type GroupInput, type PersonInput, type Section, type SectionLoaded
 } from './sections';
 import './sectionsAll';
@@ -119,7 +119,7 @@ function PersonBody({ open }: { open: OpenPerson }) {
       </header>
       {input === null
         ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
-        : <Sections sections={personSections()} input={input} />}
+        : <Sections sections={personSections()} input={input} folded={(section) => foldedAtFirst(section, input.hint)} />}
     </>
   );
 }
@@ -138,9 +138,14 @@ function GroupBody({ open }: { open: OpenGroup }) {
 
 /* -- Die Abschnitte -------------------------------------------------------------------------------------- */
 
-function Sections<I>({ sections, input }: { sections: Section<I, unknown>[]; input: I }) {
+/**
+ * `folded` — Fuge 6: aus einer Klasse, einer Live-Stunde oder einer Präsentation bleiben die eigenen Plätze zu, bis
+ * man sie antippt; dann bleiben sie offen, solange dieses Fenster steht.
+ */
+function Sections<I>({ sections, input, folded }: { sections: Section<I, unknown>[]; input: I; folded?: (section: Section<I, unknown>) => boolean }) {
   const t = useT();
   const [loaded, setLoaded] = useState<Record<string, SectionLoaded<unknown>>>({});
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => {
     const abort = new AbortController();
@@ -159,7 +164,9 @@ function Sections<I>({ sections, input }: { sections: Section<I, unknown>[]; inp
   return (
     <div className="wk-side-sections">
       {shown.map((section) => (
-        <SectionBox key={section.id} id={section.id} title={t(section.title)}>
+        <SectionBox key={section.id} id={section.id} title={t(section.title)}
+          folded={folded !== undefined && folded(section) && !unfolded.has(section.id)}
+          onUnfold={() => setUnfolded((was) => new Set([...was, section.id]))}>
           <SectionContent section={section} result={loaded[section.id]!} input={input} />
         </SectionBox>
       ))}
@@ -169,11 +176,19 @@ function Sections<I>({ sections, input }: { sections: Section<I, unknown>[]; inp
   );
 }
 
-function SectionBox({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function SectionBox({ id, title, folded = false, onUnfold, children }: { id: string; title: string; folded?: boolean; onUnfold?: () => void; children: ReactNode }) {
+  const t = useT();
   return (
-    <section className="wk-side-section" data-section={id}>
+    <section className="wk-side-section" data-section={id} data-folded={folded ? '' : undefined}>
       <h3 className="wk-h3">{title}</h3>
-      {children}
+      {folded
+        ? (
+          <p className="wk-side-quiet">
+            {t('people.person.folded')}{' '}
+            <button type="button" className="wk-link-btn" aria-expanded={false} onClick={onUnfold}>{t('people.person.unfold')}</button>
+          </p>
+        )
+        : children}
     </section>
   );
 }

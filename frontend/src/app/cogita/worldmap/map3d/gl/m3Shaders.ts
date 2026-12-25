@@ -584,10 +584,12 @@ void main() {
     float mortar = (1.0 - smoothstep(0.5, 1.5, min(lu, lv))) * (1.0 - smoothstep(0.15, 0.4, du));
     base = mix(base * (1.0 - 0.14 * mortar), base * uKerb, kerb);
   } else if (vStyle.x > 3.5) {
-    /* TRODDEN (not walked yet): brown earth, its edges a little ragged, a lighter worn middle, a calm mottle — all fading far away. */
+    /* TRODDEN (not walked yet): 2026-12-25 (the owner's photo of a footpath) sandy earth trodden into the grass — its edges frayed
+       where the grass grows in (a slow wave along each side and a fine one), a lighter worn middle, a calm mottle; all fading far away. */
     float near = 1.0 - smoothstep(0.2, 0.6, fwidth(vAlong) / max(w, 0.5));
     float nz = vnoise(vec2(vAlong * 0.45, vSide * 1.3 + 3.0));
-    a *= 1.0 - near * smoothstep(0.72 + 0.22 * nz, 1.0, abs(vSide)) * 0.6;
+    float nb = vnoise(vec2(vAlong * 0.11 + 7.0, sign(vSide) * 3.0));
+    a *= 1.0 - near * smoothstep(0.5 + 0.3 * nb + 0.12 * nz, 1.0, abs(vSide)) * 0.85;
     base *= 1.0 + near * (0.07 * (1.0 - abs(vSide)) - 0.06 * (nz - 0.5));
   }
   vec3 c = shade(base, normalize(normalize(vN) + vec3(0.0, 0.7, 0.0)), 1.0);

@@ -409,7 +409,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   /* 2026-12-25 — a name finds its target in exactly one place, or says so (`library/findName.ts`). */
   if (ctx.places !== undefined) {
     const others = ctx.places;
-    const here = storePlace({ libraryId: (base as Partial<{ libraryId: string }>).libraryId ?? '', own: (id) => (base.own ?? base.get)(id), ownByKey: (key) => (base.ownByKey ?? base.byKey)(key) }, t('libraryData.missing.here'));
+    const here = storePlace({ libraryId: (base as Partial<{ libraryId: string }>).libraryId ?? '', own: (id) => (base.own !== undefined ? base.own(id) : base.get(id)), ownByKey: (key) => (base.ownByKey !== undefined ? base.ownByKey(key) : base.byKey(key)) }, t('libraryData.missing.here'));
     (wide as { places?: () => readonly NamePlace[] }).places = () => [here, ...others().filter((p) => p.id !== here.id || here.id === '')];
     (wide as { complete?: boolean }).complete = ctx.complete !== false;
   }

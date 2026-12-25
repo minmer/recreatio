@@ -11,6 +11,8 @@
  *   Bausteine      Gegenstände eines Komentarza {ref, locator}, Stücke einer Zelle
  *   Quellen        die Quelle eines unsicheren Wertes {work, locator} (Cogita)
  *   Dokumente      Powtórki, Przebiegi, Widoki, Zbiory, Szablony — jede Kennung darin
+ *   Adressen       2026-12-25 — person:… seat:… link:… contact:… area:… event:… household:… in a field (`addressRead.ts`,
+ *                  joint 1): the target is "kind:id", its place what follows "#"
  * </code>
  *
  * Gerechnet wird im Browser aus dem, was dieser Leser ohnehin lesen kann —
@@ -23,6 +25,7 @@
 
 import { anyOverlap, bibleKey, parseBible, type BibleSpan } from './bible';
 import { markupRefs } from './libraryMarkup';
+import { addressTarget } from './addressRead';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -81,6 +84,8 @@ export function refsOf(entry: Pick<IndexedEntry, 'data'>, resolve: (token: strin
   const walk = (value: unknown, field: string, at: string | undefined): void => {
     if (typeof value === 'string') {
       if (UUID.test(value)) { push(value.toLowerCase(), '', field, at); return; }
+      const address = value.length < 220 && value.includes(':') ? addressTarget(value) : null;
+      if (address !== null) { push(address.target, address.place, field, at); return; }
       if (MARKUP.test(value)) for (const one of markupRefs(value)) { const id = idOf(one.key); if (id !== undefined) push(id, one.locator, field, at); }
       return;
     }

@@ -6,7 +6,7 @@
  *   @name, name             a lasting name (`key`, `_ref`) — found in exactly ONE place; in two: an error that names both,
  *                           never a guess
  *   @@handle:@name          a name in the knowledge base whose lasting name is `handle` (or its id there); that base not in
- *                           reach: "not checked", never "missing"
+ *                           reach: missing in the app (the link would be lost), "not checked" in the check on the server
  * </code>
  * A place is a store the import can read (this Scriptorium, the knowledge bases the lens opened, a planned section). What the
  * document itself names (its own keys) is looked up before, by the planner.
@@ -46,7 +46,8 @@ export function findName(value: string, places: readonly NamePlace[], complete =
   const cross = crossName(v);
   if (cross !== null) {
     const place = places.find((p) => (p.handle ?? '').toLowerCase() === cross.handle);
-    if (place === undefined) return { unchecked: `@@${cross.handle}` };
+    /* In the app every base the import may use is open: one that is not there is missing; the server's check cannot see it. */
+    if (place === undefined) return complete ? { missing: true } : { unchecked: `@@${cross.handle}` };
     const id = place.find(cross.ref.replace(/^@/, ''));
     return id === undefined ? { missing: true } : { id, place: place.name };
   }

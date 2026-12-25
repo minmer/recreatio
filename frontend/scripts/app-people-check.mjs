@@ -13,6 +13,9 @@
  *   6. Same-person notes (part 4): verdicts ordered and replaced, undo, notes, connected entries across a third one,
  *      suggestions only from equal names not yet decided; a document of another kind is no notes.
  *   7. Nothing names a concrete group: the people/ files contain no group, form or community name.
+ *   8. The joints of the common goal (package 2): the address (joint 1) reads and writes every target, a person only
+ *      by id; "own keys" answers no in the browser (joint 5); the window's two places `who`/`mine` and their folding
+ *      before others, "last contact" from registered traces (joint 6); the old notes read and cleared one by one (joint 4).
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -28,7 +31,10 @@ const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export { personRef, refKey, sameRef, refOfHolder, uniqueRefs } from '${app}people/refs';
-export { registerPersonSection, personSections, groupSections, loadSection, resultOf, PERSON_ORDER, GROUP_ORDER } from '${app}people/sections';
+export { registerPersonSection, registerPersonPlace, foldedAtFirst, personSections, groupSections, loadSection, resultOf, clearSections, PERSON_ORDER, GROUP_ORDER } from '${app}people/sections';
+export { registerTraces, traceSources, clearTraces, mergeTraces, lastContactOf, TRACE_LINES } from '${app}people/traces';
+export { readAddress, writeAddress, withPlace, sameTarget, addressOfPerson, personOfAddress, placeOf, PLACE_MAX, ID_KINDS } from '${app}core/address';
+export { hasOwnKeys } from '${app}core/ownKeys';
 export { whereItemsOf, wherePath, whereOfThing } from '${app}people/where';
 export { openPerson, openGroup, sheetBack, closeSheet, sheetNow } from '${app}people/personStore';
 import '${app}people/sectionsAll';
@@ -43,7 +49,7 @@ export { actKey, HISTORY_ACTS } from '${app}people/historySection';
 export { subgroupsOf } from '${app}people/subgroupsSection';
 export { thingSources, thingsOf, registerGroupThings } from '${app}people/things';
 export { openGroupSettings } from '${app}people/personStore';
-export { emptyNotes, notesOf, setVerdict, undoPair, setNote, noteWithin, setNoteWithin, connectedRefs, pairsWithin, normalName, suggestionsOf, pairOf, refOfKey, NOTE_MAX } from '${app}people/notesDoc';
+export { emptyNotes, notesOf, setVerdict, undoPair, setNote, noteWithin, setNoteWithin, connectedRefs, pairsWithin, normalName, suggestionsOf, pairOf, refOfKey, NOTE_MAX, oldTextsOf, withoutOldText } from '${app}people/notesDoc';
 `);
 
 const out = join(workspace, 'bundle.mjs');
@@ -80,7 +86,7 @@ try {
 
   /* 2 — the registry */
   const ids = m.personSections().map((s) => s.id);
-  assert.deepEqual(ids, ['came-in', 'groups', 'forms', 'steps', 'meeting', 'chats', 'cogita', 'notes'], `the order of §9, every module brings its own: ${ids.join(', ')}`);
+  assert.deepEqual(ids, ['last-contact', 'groups', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
   const orders = m.personSections().map((s) => s.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b), 'ordered by number');
   assert.ok(m.personSections().every((s) => s.title.startsWith('people.section.')), 'every title is a key');
@@ -301,6 +307,100 @@ try {
     }
   }
   ok('no section names a concrete group, form or community');
+
+  /* 8 — the joints of the common goal */
+  const E = '0a1b2c3d-0000-4000-8000-0000000000f1';
+  const round = (text, kind) => {
+    const read = m.readAddress(text);
+    assert.ok(read !== null, `${text} is an address`);
+    assert.equal(read.kind, kind, `${text} is a ${kind}`);
+    assert.equal(m.writeAddress(read), text, `${text} is written back as it was`);
+    return read;
+  };
+  round(E, 'entry');
+  round(`${E}#s. 12`, 'entry');
+  round('@historia/rewolucja', 'name');
+  round('@historia/rewolucja#J 6,35', 'name');
+  round('@@historia:@historia/rewolucja', 'cross');
+  round(`@@historia:${E}#t. 12–16`, 'cross');
+  for (const kind of m.ID_KINDS) round(`${kind}:${E}`, kind);
+  round(`event:${E}#2027-03-01T10:00`, 'event');
+  round(`household:${E}#person:${A}`, 'household');
+  assert.deepEqual(m.readAddress(`  ${E.toUpperCase()}  #  s.   12 `), { kind: 'entry', id: E, place: 's. 12' }, 'ids written small, the place trimmed and its spaces joined');
+  assert.equal(m.writeAddress(m.readAddress(`SEAT:${E}`) ?? { kind: 'entry', id: 'x', place: null }), 'x', 'the word of a kind is written small, or it is none');
+  for (const bad of ['', '#s. 12', 'person:Anna Kowalska', 'person:@anna', 'person:abc', 'room:' + E, `${E}#`, `${E}#a#b`,
+    `${E}#${'x'.repeat(m.PLACE_MAX + 1)}`, `${E}#line\u0007`, '@', '@with space', '@@:@x', '@@historia:', '@@historia:words', '@@his toria:@x', 42, null]) {
+    assert.equal(m.readAddress(bad), null, `not an address: ${JSON.stringify(bad)}`);
+  }
+  assert.equal(m.placeOf(`${'x'.repeat(m.PLACE_MAX)}`)?.length, m.PLACE_MAX, 'a place may be as long as the limit');
+  assert.equal(m.writeAddress({ kind: 'person', id: A, place: 'a#b' }), `person:${A}`, 'a place that is none is not written');
+  assert.ok(m.sameTarget(m.readAddress(`${E}#s. 1`), m.readAddress(E.toUpperCase())), 'the same entry at another place is the same target');
+  assert.ok(!m.sameTarget(m.readAddress(`person:${A}`), m.readAddress(`seat:${A}`)), 'a person and a seat are two targets');
+  assert.equal(m.writeAddress(m.withPlace(m.readAddress(E), 'k. 3')), `${E}#k. 3`, 'a place added');
+  assert.equal(m.addressOfPerson({ kind: 'seat', id: S }), `seat:${S}`, 'a ref is an address');
+  assert.deepEqual(m.personOfAddress(`seat:${S}#x`), { kind: 'seat', id: S }, 'and back, the place aside');
+  assert.equal(m.personOfAddress(`household:${S}`), null, 'a household is no person');
+  assert.equal(m.personOfAddress('@anna'), null, 'a name is never a person');
+  ok('joint 1: the address reads and writes every target; people only by id; places checked');
+
+  assert.equal(m.hasOwnKeys({ accountId: A }), false, 'joint 5: no account has keys of its own yet');
+  assert.equal(m.hasOwnKeys(null), false, 'nobody signed in: no');
+  ok('joint 5: "own keys" answers no');
+
+  const before = m.personSections();
+  const NoView = () => null;
+  m.registerPersonPlace('who', { load: async () => ({ state: 'shown', data: 1, locked: false }), View: NoView });
+  m.registerPersonPlace('mine', { load: async () => ({ state: 'none' }), View: NoView });
+  const placed = m.personSections();
+  assert.deepEqual(placed.map((s) => s.id), ['who', 'last-contact', 'mine', ...before.map((s) => s.id).filter((id) => id !== 'last-contact')], 'who first, mine after the last contact');
+  const who = placed.find((s) => s.id === 'who');
+  assert.equal(who.title, 'people.section.who', 'the place keeps its own title');
+  assert.equal(who.private, true, 'a place is private');
+  assert.throws(() => m.registerPersonPlace('who', { load: async () => ({ state: 'none' }), View: NoView }), /registered twice/, 'one place, one filler');
+  assert.ok(m.foldedAtFirst(who, { from: 'class' }) && m.foldedAtFirst(who, { from: 'live' }) && m.foldedAtFirst(who, { from: 'presentation' }), 'folded before others');
+  assert.ok(!m.foldedAtFirst(who, {}) && !m.foldedAtFirst(who, { from: null }), 'open when only I look');
+  assert.ok(!m.foldedAtFirst(placed.find((s) => s.id === 'groups'), { from: 'class' }), 'other sections are never folded');
+  ok('joint 6: the places who and mine, private, folded from a class, a live session or a presentation');
+
+  m.clearTraces();
+  const day8 = (d) => new Date(`2027-01-${String(d).padStart(2, '0')}T10:00:00Z`);
+  const answers = [
+    { source: 'sms', answer: { lines: [{ at: day8(3), what: 'Text message', open: '#/sms/1' }, { at: day8(1), what: 'Older', open: '#/sms/2' }], missing: ['Phone'] } },
+    { source: 'chat', answer: { lines: [{ at: day8(5), what: 'Conversation', open: '#/chat/1' }, { at: day8(5), what: 'Conversation', open: '#/chat/1' }], missing: ['Phone', ' '] } },
+    { source: 'calendar', answer: { lines: [{ at: new Date('no'), what: 'no date', open: '#/c' }, { at: day8(4), what: ' ', open: '#/c' }, { at: day8(4), what: 'outside', open: 'https://x' }, { at: day8(2), what: 'Appointment', open: '#/c/1' }] } },
+    { source: 'forms', answer: null }
+  ];
+  const merged = m.mergeTraces(answers, 3);
+  assert.deepEqual(merged.lines.map((l) => [l.source, l.what]), [['chat', 'Conversation'], ['sms', 'Text message'], ['calendar', 'Appointment']], 'newest first, the same line once, broken lines dropped, at most the limit');
+  assert.deepEqual(merged.missing, ['Phone'], 'every missing store once');
+  assert.equal(merged.failed, true, 'a source that could not answer is said quietly');
+  assert.equal(m.mergeTraces([]).lines.length, 0, 'no source: nothing');
+  let asked = null;
+  m.registerTraces({ id: 'one', load: async (refs) => { asked = refs; return answers[0].answer; } });
+  m.registerTraces({ id: 'broken', load: async () => { throw new Error('net'); } });
+  m.registerTraces({ id: 'slow', load: () => new Promise(() => undefined) });
+  assert.throws(() => m.registerTraces({ id: 'one', load: async () => ({ lines: [] }) }), /registered twice/, 'one source, one id');
+  const refsAsked = [{ kind: 'person', id: A }, { kind: 'seat', id: S }];
+  const last = await m.lastContactOf(refsAsked, new AbortController().signal, 5, 30);
+  assert.deepEqual(asked, refsAsked, 'a source is asked with every entry the person is made of');
+  assert.deepEqual(last.lines.map((l) => l.what), ['Text message', 'Older'], 'the lines of the source that answered');
+  assert.ok(last.failed, 'the broken and the slow one take nothing from the others');
+  m.clearTraces();
+  assert.equal(m.traceSources().length, 0, 'cleared');
+  ok('joint 6: last contact merges the traces of every source, newest first, never waiting without end');
+
+  const P8 = { kind: 'person', id: A };
+  const Q8 = { kind: 'seat', id: S };
+  let notes8 = m.setNote(m.setNote(m.emptyNotes(), Q8, 'second', '2027-01-02T00:00:00Z'), P8, 'first', '2027-01-01T00:00:00Z');
+  notes8 = m.setVerdict(notes8, P8, Q8, 'same', '2027-01-03T00:00:00Z');
+  notes8 = { ...notes8, notes: [...notes8.notes, { ref: 'person:broken', text: 'x', at: '2027-01-04T00:00:00Z' }] };
+  assert.deepEqual(m.oldTextsOf(notes8).map((n) => [n.ref.kind, n.text]), [['person', 'first'], ['seat', 'second']], 'the old notes, oldest first, broken keys left out');
+  assert.equal(m.withoutOldText(notes8, P8, 'changed meanwhile'), notes8, 'a note that says something else now stays');
+  assert.equal(m.withoutOldText(notes8, { kind: 'link', id: A }), notes8, 'no such note: the same document, nothing to save');
+  const cleared = m.withoutOldText(notes8, P8, ' first ');
+  assert.deepEqual(m.oldTextsOf(cleared).map((n) => n.text), ['second'], 'the moved note goes, the other stays');
+  assert.deepEqual(cleared.pairs, notes8.pairs, '"the same person" stays as it is');
+  ok('joint 4: old notes read and cleared one by one, nothing else touched');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

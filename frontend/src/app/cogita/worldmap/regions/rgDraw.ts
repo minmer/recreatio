@@ -25,7 +25,7 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
-import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook, RING_PX, type PathLook } from '../map3d/m3Own';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 import { basins2D } from './basinClock';
 
@@ -102,7 +102,7 @@ export interface RegionLayer {
   /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a laboratory upright, level 2 in its own region only). */
   readonly buildings: readonly RegionBuilding[];
   /** Start's roads, the harbours', and (2026-12-23) a laboratory's from each tower it needs — `overgrown` while that tower is not conquered. */
-  readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean }[];
+  readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean; readonly trail?: number }[];
   /** Routes of the layers (stories, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
   /** Every story's way at every level, drawn or not: the 3D map's story walkers go along them. */
@@ -139,6 +139,11 @@ export interface RegionLayer {
   readonly attackable: ReadonlySet<string>;
   /** Round 5: every road drawn very lightly at this level (levels 1–2); `lanesShown` are the strong ones. */
   readonly faintLanes: boolean;
+  /**
+   * 2026-12-25 ("these paths aren't everywhere", `rgView.trailFadeOf`) — per trail (`island.trails`: a lane's `scene.trails.laneTrail`, a
+   * road's `trail`) how strongly its calm path lies: 1 in the focused region, quarter steps further away, 0 not drawn. Absent: all 1.
+   */
+  readonly pathFade?: readonly number[];
   /** Round 5: the chosen tower's foundation, its dependants and the helpers walking to it (null: no tower chosen). */
   readonly chain: ChainMark | null;
   /** The men at the selected region's centre (no tower, story or path chosen). */
@@ -401,7 +406,7 @@ export function paleOf(layer: Pick<RegionLayer, 'areas' | 'pale'>, key: string):
 }
 
 /** 2026-12-24 (order §5): the look of paths and borders on this 2D land (light land: the light look). */
-export const pathLookOn = (pal: Pick<MapPalette, 'land'>): PathLook => pathLook(!lightLand(pal));
+export const pathLookOn = (pal: Pick<MapPalette, 'land'>): PathLook => pathLook2d(pal.land, !lightLand(pal));
 
 /* -- Labels -------------------------------------------------------------------------------------------------------------------- */
 
@@ -684,9 +689,16 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   if (layer.roads.length > 0) {
     /* 2026-12-24 (order §5): roads are paths of the two states — paved (Start's, a laboratory's open road), trodden (a laboratory's road
        from a tower not yet conquered, 2026-12-23 "overgrown"). */
-    const paved = new Path2D(), trodden = new Path2D();
-    for (const r of layer.roads) screenPath(r.overgrown === true ? trodden : paved, v, r.points);
-    strokePaths(ctx, pal, trodden, paved, pathWeight(layer));
+    /* 2026-12-25: along the trails (`rgTrails.ts`), fading with their distance from the focus like the lanes (`layer.pathFade`). */
+    const byFade = new Map<number, { readonly paved: Path2D; readonly trodden: Path2D }>();
+    for (const r of layer.roads) {
+      const fade = r.trail === undefined ? 1 : layer.pathFade?.[r.trail] ?? 1;
+      if (fade <= 0) continue;
+      let g = byFade.get(fade);
+      if (g === undefined) { g = { paved: new Path2D(), trodden: new Path2D() }; byFade.set(fade, g); }
+      screenPath(r.overgrown === true ? g.trodden : g.paved, v, r.points);
+    }
+    for (const [fade, g] of [...byFade].sort((a, b) => a[0] - b[0])) strokePaths(ctx, pal, g.trodden, g.paved, pathWeight(layer) * fade);
   }
 }
 
@@ -696,9 +708,12 @@ export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'ro
 
 /**
  * 2026-12-24 (order §5) — THE TWO PATH MATERIALS in the 2D picture (screen paths; the same numbers as the 3D ribbons, `m3Own.pathLook`):
- * trodden brown earth, paved light stone over its darker kerb; `chosen` (its box open): wider, with a light edge. Opaque: laid on the
- * land with `weight`.
+ * trodden earth, paved stone over its darker kerb; `chosen` (its box open): wider, with a light edge. Opaque: laid on the land with
+ * `weight`. 2026-12-25 (the owner's photo): the trodden path is sand (`m3Own.pathLook2d`) with a FEATHERED edge — a wide faint
+ * band, a narrower half-strong one, the core — no outline; the paved one keeps its firm kerb.
  */
+/** 2026-12-25 — the trodden path's feathered edge: the outer band's and the inner band's share of the path's weight. */
+export const TRAIL_FEATHER = [0.2, 0.55] as const;
 export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trodden: Path2D | null, paved: Path2D | null, weight: number, chosen = false): void {
   const L = pathLookOn(pal), k = chosen ? PATH_PX.chosenK : 1, w = chosen ? 1 : weight;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
@@ -707,9 +722,13 @@ export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trod
     if (trodden !== null) ctx.stroke(trodden);
     if (paved !== null) ctx.stroke(paved);
   }
-  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a faint wider underlay gives them a soft edge. */
+  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a faint wider underlay gives them a soft edge; 2026-12-25:
+     the trodden one in two steps (feathered, like trodden grass at a footpath's sides). */
   if (!chosen) {
-    if (trodden !== null) { ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * 0.28)); ctx.lineWidth = PATH_PX.trodden * k + 2.4; ctx.stroke(trodden); }
+    if (trodden !== null) {
+      ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * TRAIL_FEATHER[0])); ctx.lineWidth = PATH_PX.trodden * k + 4.2; ctx.stroke(trodden);
+      ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * TRAIL_FEATHER[1])); ctx.lineWidth = PATH_PX.trodden * k + 1.8; ctx.stroke(trodden);
+    }
     if (paved !== null) { ctx.strokeStyle = rgbCss(onGround(L.kerb, pal.land, w * 0.28)); ctx.lineWidth = PATH_PX.paved * k + 2 * PATH_PX.kerb + 2.4; ctx.stroke(paved); }
   }
   if (trodden !== null) { ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w)); ctx.lineWidth = PATH_PX.trodden * k; ctx.stroke(trodden); }

@@ -36,7 +36,7 @@
       "one": "One name points to two places — the import stops, nothing is guessed:",
       "other": "{count} names point to two places — the import stops, nothing is guessed:"
     },
-    "twice": "{where}: “{ref}” is in {places}. Write it as @@<base>:{ref}, or give its id.",
+    "twice": "{where}: “{ref}” is in {places}. Write it as @@…:{ref} (the lasting name of the base before the colon), or give its id.",
     "missingLinks": {
       "one": "One link finds no target — it is listed below.",
       "other": "{count} links find no target — they are listed below."
@@ -334,5 +334,17 @@
     "checkUnchecked": "Not checked — their base is not part of this access: {list}",
     "here": "this Scriptorium",
     "hereLibrary": "this Library"
+  },
+  "notOpen": {
+    "line": {
+      "one": "Not opened: {names}.",
+      "other": "Not opened: {names}."
+    },
+    "open": {
+      "one": "Open it too",
+      "other": "Open them too"
+    },
+    "opening": "Opening…",
+    "unnamed": "a library without a name"
   }
 }

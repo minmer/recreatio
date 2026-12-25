@@ -12,7 +12,10 @@ import type { ImportBase } from './libraryJson';
 import type { LibraryStore } from './libraryStore';
 
 /** One store as a place: its own entries by id, key or old key. */
-export function storePlace(store: Pick<LibraryStore, 'libraryId' | 'own' | 'ownByKey'>, name?: string): NamePlace {
+export function storePlace(
+  store: { libraryId: string; own(id: string): { id: string } | undefined; ownByKey(key: string): { id: string } | undefined },
+  name?: string
+): NamePlace {
   return {
     id: store.libraryId,
     name: name ?? openedLibraryNames().get(store.libraryId) ?? store.libraryId,

@@ -77,6 +77,7 @@ const goneListeners: ((libraryId: string) => void)[] = [];
 export function onLibraryGone(listener: (libraryId: string) => void): void { goneListeners.push(listener); }
 function libraryGone(libraryId: string): void {
   openedNames.delete(libraryId);
+  openedRows.delete(libraryId);
   openedKinds.delete(libraryId);
   for (const listener of goneListeners) listener(libraryId);
 }
@@ -105,6 +106,10 @@ export const loadLibraries = async (from: From = 'service'): Promise<{ libraries
 /** 0109 — die Namen, die dieser Tab schon geöffnet hat (für die Suche, Ctrl K); nur im Speicher. */
 const openedNames = new Map<string, string>();
 const openedKinds = new Map<string, LibraryKind>();
+/** 2026-12-25 — the rows behind them: what this account may read, open in this tab or not (`pointsAt.ts` names what is not open). */
+const openedRows = new Map<string, LibraryRow>();
+export const openedLibraryRow = (libraryId: string): LibraryRow | undefined => openedRows.get(libraryId);
+export const openedLibraryRows = (): readonly LibraryRow[] => [...openedRows.values()];
 export const openedLibraryNames = (): ReadonlyMap<string, string> => openedNames;
 /** 0110 — ob eine geöffnete Bibliothek eine Bibliothek ist oder eine Baza wiedzy (für die Wege der Suche). */
 export const openedLibraryKind = (libraryId: string): LibraryKind | undefined => openedKinds.get(libraryId);
@@ -123,7 +128,7 @@ export const partOf = (row: { readonly kind?: string | null }): PartView => (lib
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
 export const containerPath = (libraryId: string, ...trail: readonly string[]): string =>
   viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : 'library', libraryId, ...trail);
-export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); };
+export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); };
 
 export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
   /* 2026-12-20 — nebeneinander (jeder Bereich kostete eine Frage, eine nach der anderen), und die Schlüssel zuerst aus der Abschrift. */
@@ -137,6 +142,7 @@ export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<
     }
     openedNames.set(row.libraryId, name);
     openedKinds.set(row.libraryId, libraryKindOf(row));
+    openedRows.set(row.libraryId, row);
     if (row.writes) openedWrites.add(row.libraryId); else openedWrites.delete(row.libraryId);
     return { ...row, name };
   }));

@@ -4,7 +4,8 @@
  * auf einen Namen.
  */
 
-/* Das Personenfenster. */
+/* Das Personenfenster (die Reihenfolge steht in PERSON_ORDER, nicht hier). */
+import './lastContactSection';
 import './cameInSection';
 import './groupsSection';
 import '../forms/personSection';

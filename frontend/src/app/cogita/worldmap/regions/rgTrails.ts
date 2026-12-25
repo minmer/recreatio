@@ -47,6 +47,8 @@ export interface Trails {
   readonly drawn: readonly (readonly number[])[];
   /** Per path: its strands in order from a to b. */
   readonly route: readonly (readonly number[])[];
+  /** Per path: the indices of the points of `drawn` where one strand meets the next (a far view simplifies each strand alone, `wmLod`). */
+  readonly breaks: readonly (readonly number[])[];
   /** How long the bundling took (ms) and how many forks were given up for a tower. */
   readonly ms: number;
   readonly givenUp: number;
@@ -75,7 +77,9 @@ export const TRAIL = {
   blendK: 2.6,
   blendMax: 120,
   /** A bent stretch keeps this far outside a tower's full radius. */
-  clear: 6
+  clear: 6,
+  /** The work allowed (segment tests): a very large world bundles its longest paths, the rest keep their own lines (deterministic). */
+  budget: 6e6
 } as const;
 
 const COS = Math.cos((TRAIL.angle * Math.PI) / 180);
@@ -163,7 +167,7 @@ const ck = (gx: number, gy: number): number => (gx + 32768) * 65536 + (gy + 3276
 export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObstacle[] = []): Trails {
   const t0 = now();
   const n = paths.length;
-  let givenUp = 0;
+  let givenUp = 0, work = 0;
   const pts = paths.map((p) => clean(p.points));
   const lenOf = pts.map(({ x, y }) => { let L = 0; for (let i = 1; i < x.length; i += 1) L += Math.hypot(x[i]! - x[i - 1]!, y[i]! - y[i - 1]!); return L; });
   const order = [...paths.keys()].sort((a, b) => lenOf[b]! - lenOf[a]! || a - b);
@@ -232,6 +236,7 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
       for (let ix = gx - 1; ix <= gx + 1; ix += 1) for (let iy = gy - 1; iy <= gy + 1; iy += 1) {
         for (const v of grid.get(ck(ix, iy)) ?? []) {
           const j = Math.floor(v / 1048576), seg = v - j * 1048576, o = owners[j]!;
+          work += 1;
           const r = nearest(o, px, py, seg, seg + 1);
           if (r === null || r.end || Math.abs(r.dx * tx + r.dy * ty) < COS) continue;
           /* A trail's end at a place this path does not go to is not ridden. */
@@ -250,7 +255,7 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
 
     /* 1. Every point: the trail it runs beside (if any). */
     const hit: (Hit | null)[] = new Array<Hit | null>(m).fill(null);
-    if (owners.length > 0) { let prev = -1; for (let i = 0; i < m; i += 1) { const h = hitAt(i, prev); hit[i] = h; prev = h === null ? -1 : h.owner; } }
+    if (owners.length > 0 && work < TRAIL.budget) { let prev = -1; for (let i = 0; i < m; i += 1) { const h = hitAt(i, prev); hit[i] = h; prev = h === null ? -1 : h.owner; } }
     /* 2. Runs: own points, or rides along one trail in one direction. */
     const runsOf = (): Run[] => {
       const out: Run[] = [];
@@ -384,11 +389,11 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
     return { cuts, ids };
   });
   /* 7. Per path its strands in order and its drawn line (the strands' own points: shared stretches coincide exactly). */
-  const route: number[][] = [], drawn: number[][] = [];
+  const route: number[][] = [], drawn: number[][] = [], breaks: number[][] = [];
   for (let k = 0; k < n; k += 1) {
-    const list: number[] = [], line: number[] = [];
+    const list: number[] = [], line: number[] = [], cut: number[] = [];
     const add = (id: number, reverse: boolean) => {
-      if (list[list.length - 1] !== id) list.push(id);
+      if (list[list.length - 1] !== id) { if (line.length >= 4) cut.push(line.length / 2 - 1); list.push(id); }
       const p = strands[id]!.points;
       const step = (px: number, py: number) => { if (line.length >= 2 && Math.abs(px - line[line.length - 2]!) + Math.abs(py - line[line.length - 1]!) < 1e-6) return; line.push(px, py); };
       if (!reverse) for (let i = 0; i + 1 < p.length; i += 2) step(p[i]!, p[i + 1]!);
@@ -403,8 +408,8 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
       if (pc.s1 < pc.s0) span.reverse();
       for (const id of span) add(id, pc.s1 < pc.s0);
     }
-    if (line.length < 4) { const p = paths[k]!.points; drawn.push(p.length >= 4 ? [...p] : [p[0] ?? 0, p[1] ?? 0, p[0] ?? 0, p[1] ?? 0]); } else drawn.push(line);
+    if (line.length < 4) { const p = paths[k]!.points; drawn.push(p.length >= 4 ? [...p] : [p[0] ?? 0, p[1] ?? 0, p[0] ?? 0, p[1] ?? 0]); breaks.push([]); } else { drawn.push(line); breaks.push(cut); }
     route.push(list);
   }
-  return { strands, drawn, route, ms: now() - t0, givenUp };
+  return { strands, drawn, route, breaks, ms: now() - t0, givenUp };
 }

@@ -38,7 +38,7 @@
       "many": "{count} nazw wskazuje dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:",
       "other": "{count} nazwy wskazuje dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:"
     },
-    "twice": "{where}: „{ref}” jest w: {places}. Zapisz to jako @@<baza>:{ref} albo podaj identyfikator.",
+    "twice": "{where}: „{ref}” jest w: {places}. Zapisz to jako @@…:{ref} (przed dwukropkiem stała nazwa bazy) albo podaj identyfikator.",
     "missingLinks": {
       "one": "Jeden odnośnik nie znajduje celu — jest wymieniony niżej.",
       "few": "{count} odnośniki nie znajdują celu — są wymienione niżej.",
@@ -350,5 +350,21 @@
     "checkUnchecked": "Nie sprawdzono — ich baza nie należy do tego dostępu: {list}",
     "here": "to Skryptorium",
     "hereLibrary": "ta Biblioteka"
+  },
+  "notOpen": {
+    "line": {
+      "one": "Nie otwarto: {names}.",
+      "few": "Nie otwarto: {names}.",
+      "many": "Nie otwarto: {names}.",
+      "other": "Nie otwarto: {names}."
+    },
+    "open": {
+      "one": "Otwórz też",
+      "few": "Otwórz też",
+      "many": "Otwórz też",
+      "other": "Otwórz też"
+    },
+    "opening": "Otwieranie…",
+    "unnamed": "biblioteka bez nazwy"
   }
 }

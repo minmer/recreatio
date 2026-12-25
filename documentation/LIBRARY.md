@@ -133,6 +133,26 @@ nothing goes to the service. It finds, without knowing the kind (`refsOf`):
 
 Keys in markup resolve first in the entry's own store, then in the libraries, then in the other bases.
 
+**Addresses of people and places** (2026-12-25, joint 1 of the common goal): a field value `person:…`, `seat:…`, `link:…`,
+`contact:…`, `area:…`, `event:…` or `household:…` (optionally `#place`: an occurrence, a person in the household) is a
+target too, `kind:id` (`addressRead.ts`, a stand-in until `core/address.ts` exists).
+
+**What points here** (2026-12-25, joint 2, `pointsAt.ts`): `pointsAt(targets)` gives every hit (the thing, its store, the place
+in the target, the field, the day) and `missing`: the stores this account may read that are not open in this tab;
+`openStores(missing)` is the one button; `textsAbout(targets)` only texts with their deliveries, newest first. The box
+„Powiązania" says in one line which stores it did not look at (`MissingStores.tsx`, a stand-in for Cogita's `<Missing>`) and
+opens them; when nothing is missing it says nothing.
+
+**A name finds its target, or says so** (2026-12-25, `findName.ts`, `namePlaces.ts`): every import of the Library and the
+Scriptorium reads `<uuid>`, `@name` and `@@handle:@name` in fields, lists, nodes and plans and stores what it finds as an id.
+The document's own keys come first; then every place the import can read (this store, its neighbours, the knowledge bases of
+the Scriptorium's lens, a planned `knowledge` section) — a name found in two places stops the import with an error that
+names both, never a guess. A link that finds no target is listed with its place (`plan.missing`, `MissingLinks.tsx`), and
+saving waits for the tick „import without these links". Links inside a text (`[[word|@name]]`, `[[word|@@handle:@name]]`) are
+checked the same way; a cross-base link stays written. The check on the server (`check_import`) answers the same, but a name
+it cannot see (a base outside this access, an entry stored in the app) is „not checked", never „missing".
+Check: `app-name-find-check`.
+
 - **"Powiązania"** under every entry (`LibraryRelations.tsx`): quotes, texts with the plan point ("plan, punkt 2.1 ·
   Dz 1,14"), deliveries, projects, and per knowledge base its entries (statements among them) and documents.
   "Szukaj we wszystkich, które możesz czytać" opens every library and base the account may read

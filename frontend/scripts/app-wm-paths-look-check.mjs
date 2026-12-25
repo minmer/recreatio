@@ -26,7 +26,7 @@ const entry = `
 export * as Own from './map3d/m3Own';
 export { grassColour } from './map3d/m3Grass';
 export { groundTint } from './map3d/m3FromRegions';
-export { tintOf } from './regions/rgDraw';
+export { tintOf, pathLookOn } from './regions/rgDraw';
 export { mapPalette } from './wmDaylight';
 export { oklch, roleColour, groupTint } from './wmColors';
 `;
@@ -72,7 +72,8 @@ const note = (key, v) => { if (worst[key] === undefined || v < worst[key].v) wor
 for (const [name, pal] of looks) {
   for (const picture of ['3D', '2D']) {
     const dark = picture === '3D' ? pal.dark : !lightLand(pal);
-    const L = Own.pathLook(dark);
+    /* 2026-12-25: the 2D picture takes the sand's lightness from its land (`m3Own.pathLook2d`, via `rgDraw.pathLookOn`). */
+    const L = picture === '3D' ? Own.pathLook(dark) : X.pathLookOn(pal);
     /* Green ground: grass (3D) or the plain land (2D), and what is mine (3D); group colours: every hue at the least and most conquest. */
     const green = picture === '3D' ? [X.grassColour(pal.land, pal.dark), ...hues.map((h) => Own.mineColour(X.groundTint(h, pal.land, pal.dark, 0.4)))] : [pal.land];
     const tinted = picture === '3D'
@@ -113,8 +114,11 @@ for (const dark of [false, true]) {
   const [, Cb, hb] = lch(L.border), [, Cs, hs] = lch(L.borderSub), [, Ct, ht] = lch(L.trodden), [Lp, Cp] = lch(L.paved);
   check(`${tag}: the borders are cool slate (hue 220–270°, chroma ≥ 0.04) — never brown, stone or orange`, [hb, hs].every((h) => h >= 220 && h <= 270) && Cb >= 0.04 && Cs >= 0.04, `${hb.toFixed(0)}° ${hs.toFixed(0)}°`);
   check(`${tag}: the border stands apart from the frontier of one's own land (ΔE×100 ≥ 20, also protan/deutan)`, Object.values(CVD).every((m) => dE(L.border, mine, m) >= 20 && dE(L.borderSub, mine, m) >= 20), Object.values(CVD).map((m) => `${dE(L.border, mine, m).toFixed(0)}|${dE(L.borderSub, mine, m).toFixed(0)}`).join(' '));
-  check(`${tag}: trodden is brown (hue 40–80°, chroma ≥ 0.05), paved is light stone (L ≥ 0.8, chroma ≤ 0.03)`, ht >= 40 && ht <= 80 && Ct >= 0.05 && Lp >= 0.8 && Cp <= 0.03, `trodden ${ht.toFixed(0)}° C ${Ct.toFixed(3)}, paved L ${Lp.toFixed(2)} C ${Cp.toFixed(3)}`);
-  check(`${tag}: far away (plain stone, no kerb) brown and stone still apart (ΔE×100 ≥ 20, also protan/deutan)`, Object.values(CVD).every((m) => dE(L.trodden, L.paved, m) >= 20), Object.values(CVD).map((m) => dE(L.trodden, L.paved, m).toFixed(0)).join('/'));
+  /* 2026-12-25 (the owner's photo: "the paths should be more in this manner, in this colour"): trodden is light sandy earth, paved the same
+     family — paler stone that shows by its firmer kerb (measured above with the kerb, g–P). Was: brown earth (hue 40–80°, chroma ≥ 0.05)
+     and, far away, brown and stone ≥ 20 apart; one sandy family keeps them closer, still apart without the kerb (≥ 8, colour blind ≥ 6). */
+  check(`${tag}: trodden is sandy earth (hue 65–95°, chroma 0.035–0.08), paved is pale stone (L ≥ 0.8, chroma ≤ 0.03)`, ht >= 65 && ht <= 95 && Ct >= 0.035 && Ct <= 0.08 && Lp >= 0.8 && Cp <= 0.03, `trodden ${ht.toFixed(0)}° C ${Ct.toFixed(3)}, paved L ${Lp.toFixed(2)} C ${Cp.toFixed(3)}`);
+  check(`${tag}: far away (plain stone, no kerb) sand and stone still apart (ΔE×100 ≥ ${MIN.pair}, protan/deutan ≥ ${MIN_CVD.pair})`, Object.entries(CVD).every(([v, m]) => dE(L.trodden, L.paved, m) >= (v === 'normal' ? MIN.pair : MIN_CVD.pair)), Object.values(CVD).map((m) => dE(L.trodden, L.paved, m).toFixed(0)).join('/'));
   check(`${tag}: the ring of the open box and its casing stand apart (ΔE×100 ≥ 50)`, dE(L.ring, L.ringCasing, null) >= 50);
 }
 /* -- The frontier (2026-12-24, the mood): a soft, warm orange, not a thick band — and never mistaken for a path ------------------- */

@@ -15,7 +15,7 @@ import { scoreHue } from '../../scoreColour';
 import { GROUP_TINT_MAX, hslToRgb, invertLightness as ROLE_LIGHT, mix, rgbToHsl, oklch, roleColour, ROLE_HEX, type Role } from '../wmColors';
 import type { MapPalette } from '../wmDaylight';
 import { islandOf as groundOf } from '../wmIsland';
-import { dueLevel, type Scene } from '../wmScene';
+import { dueLevel, type Scene, type SceneLane } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_SOFT, PATH_W, pathLook, REST_C } from './m3Own';
@@ -431,27 +431,61 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
      `pathPick` keeps the older rule (`pickRoads`: lines only in a deepest region). */
   const pickable = (id: string): boolean => (layer.pathPick !== undefined ? layer.pathPick.has(id) : layer.pickRoads === true);
   const ribbons: M3Ribbon[] = [];
+  /** 2026-12-25: a strand several paths share is this much wider (a trunk). */
+  const TRUNK_K = 1.2;
   /** One path ribbon of either material (`strong`: on the shown way; `chosen`: its box is open). */
-  const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], paved: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target']): M3Ribbon => {
-    const w = (paved ? PATH_W.paved : PATH_W.trodden) * (chosen ? PATH_W.chosenK : strong ? 1.25 : 1);
+  const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], paved: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target'], fade = 1, wide = 1): M3Ribbon => {
+    const w = (paved ? PATH_W.paved : PATH_W.trodden) * (chosen ? PATH_W.chosenK : strong ? 1.25 : 1) * wide;
     const lit = strong || chosen;
     if (station) {
       return { key, kind, points, colour: paved ? mix(roles.chain, ink, 0.35) : mix(pal.land, roles.structure, 0.85), width: w * 0.8, style: paved ? 'solid' : 'dash',
         strength: lit ? 1 : paved ? Math.max(calm * 0.9, 0.04) : calm * 0.5, casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), rank, target };
     }
-    return { key, kind, points, colour: paved ? look.paved : look.trodden, width: w, style: 'solid', material: paved ? 'paved' : 'trodden', strength: lit ? 1 : calm,
+    return { key, kind, points, colour: paved ? look.paved : look.trodden, width: w, style: 'solid', material: paved ? 'paved' : 'trodden', strength: lit ? 1 : calm * fade,
       casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), ...(lit ? {} : { onTint: PATH_ON_TINT }), rank: chosen ? rank + 4 : rank, target };
   };
-  /* Start's roads and the harbours' are paved; a laboratory's road from a tower not yet conquered is trodden (2026-12-23, ledger L9: overgrown). */
-  for (const r of layer.roads) ribbons.push(path(`road:${r.key}`, 'road', r.points, r.overgrown !== true, false, false, 0, null));
+  /*
+    2026-12-25 (owner: "these three paths are next to each other, then combine them … these paths aren't everywhere") — THE TRAILS. With
+    `scene.trails` (the region map, `rgTrails.ts`) every strand of ground is ONE ribbon for every road and lane on it: a shared trunk
+    never darkens by overlapping see-through ribbons, and it is a little wider (TRUNK_K) where several paths share it. A strand takes
+    the strongest of what runs on it — shown or chosen if any is (a chosen tower's own path keeps its whole trunk in full), paved if
+    any is walked, the least faded (`layer.pathFade`: calm paths fade away from the focus) — and is tapped as the chosen pickable
+    lane, else the shown one, else the first. The station and hosts without trails draw every road and lane as its own ribbon.
+    Start's roads and the harbours' are paved; a laboratory's road from a tower not yet conquered is trodden (2026-12-23, ledger L9).
+  */
+  type Item = { readonly id: string; readonly kind: 'road' | 'lane'; readonly points: readonly number[]; readonly trail: number; readonly paved: boolean; readonly strong: boolean; readonly chosen: boolean; readonly rank: number; readonly target: M3Ribbon['target']; readonly fade: number };
+  const items: Item[] = [];
+  const fadeOf = (trail: number): number => (trail < 0 ? 1 : layer.pathFade?.[trail] ?? 1);
+  for (const r of layer.roads) items.push({ id: `road:${r.key}`, kind: 'road', points: r.points, trail: r.trail ?? -1, paved: r.overgrown !== true, strong: false, chosen: false, rank: 0, target: null, fade: fadeOf(r.trail ?? -1) });
   if (layer.level > 0) {
-    for (const l of scene.lanes) {
+    scene.lanes.forEach((l: SceneLane, i) => {
       const strong = l.sections.some((s) => strongSet.has(s));
-      if (!strong && !layer.faintLanes) continue;
-      if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
+      if (!strong && !layer.faintLanes) return;
+      if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) return;
       const chosen = chosenPath !== null && (l.section === chosenPath || l.sections.includes(chosenPath));
-      ribbons.push(path(`lane:${l.section}`, 'lane', l.points, l.style === 'walked', strong, chosen, strong ? 5 : 1, pickable(l.section) ? { kind: 'lane', id: l.section } : null));
-    }
+      const trail = scene.trails?.laneTrail[i] ?? -1;
+      items.push({ id: l.section, kind: 'lane', points: l.points, trail, paved: l.style === 'walked', strong, chosen, rank: strong ? 5 : 1, target: pickable(l.section) ? { kind: 'lane', id: l.section } : null, fade: strong || chosen ? 1 : fadeOf(trail) });
+    });
+  }
+  const trails = station ? undefined : scene.trails;
+  const onTrail = new Map<number, Item[]>();
+  for (const it of items) {
+    if (trails !== undefined && it.trail >= 0) { const l = onTrail.get(it.trail); if (l === undefined) onTrail.set(it.trail, [it]); else l.push(it); continue; }
+    if (it.fade <= 0) continue;
+    ribbons.push(path(it.kind === 'road' ? it.id : `lane:${it.id}`, it.kind, it.points, it.paved, it.strong, it.chosen, it.rank, it.target, it.fade));
+  }
+  if (trails !== undefined && onTrail.size > 0) {
+    trails.strands.forEach((st, n) => {
+      const on: Item[] = [];
+      let carried = 0;
+      for (const m of st.members) { const l = onTrail.get(m); if (l !== undefined) { on.push(...l); carried += 1; } }
+      if (on.length === 0) return;
+      const strong = on.some((x) => x.strong), chosen = on.some((x) => x.chosen), fade = Math.max(...on.map((x) => x.fade));
+      if (fade <= 0) return;
+      const target = (on.find((x) => x.chosen && x.target !== null) ?? on.find((x) => x.strong && x.target !== null) ?? on.find((x) => x.target !== null))?.target ?? null;
+      const r = path(`trail:${n}`, on.every((x) => x.kind === 'road') ? 'road' : 'lane', st.points, on.some((x) => x.paved), strong, chosen, Math.max(...on.map((x) => x.rank)), target, fade, carried > 1 ? TRUNK_K : 1);
+      ribbons.push({ ...r, paths: on.map((x) => x.id) });
+    });
   }
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;

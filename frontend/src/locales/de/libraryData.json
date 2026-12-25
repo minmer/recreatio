@@ -36,7 +36,7 @@
       "one": "Ein Name zeigt auf zwei Stellen — der Import hält an, nichts wird geraten:",
       "other": "{count} Namen zeigen auf zwei Stellen — der Import hält an, nichts wird geraten:"
     },
-    "twice": "{where}: „{ref}“ steht in {places}. Schreib es als @@<Basis>:{ref} oder gib seine Kennung an.",
+    "twice": "{where}: „{ref}“ steht in {places}. Schreib es als @@…:{ref} (vor dem Doppelpunkt der bleibende Name der Basis) oder gib seine Kennung an.",
     "missingLinks": {
       "one": "Ein Verweis findet kein Ziel — er steht unten.",
       "other": "{count} Verweise finden kein Ziel — sie stehen unten."
@@ -334,5 +334,17 @@
     "checkUnchecked": "Nicht geprüft — ihre Basis gehört nicht zu diesem Zugang: {list}",
     "here": "dieses Skriptorium",
     "hereLibrary": "diese Bibliothek"
+  },
+  "notOpen": {
+    "line": {
+      "one": "Nicht geöffnet: {names}.",
+      "other": "Nicht geöffnet: {names}."
+    },
+    "open": {
+      "one": "Auch öffnen",
+      "other": "Auch öffnen"
+    },
+    "opening": "Wird geöffnet …",
+    "unnamed": "eine Bibliothek ohne Namen"
   }
 }

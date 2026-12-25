@@ -217,7 +217,17 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   enforces portal rules with them). Switching on, off and renewing the key send the whole page in one transaction
   (`PUT /workspace/page-seal/{path}`); a change of the bound areas renews the key, and the service drops the wraps
   of areas that left. A sealed page cannot become public, and its parts and menu are not shared with other pages.
-  Files (images, media) are not sealed yet. Code: `pages/pageSeal.ts` (envelopes, wraps, opening),
+  **Files of a sealed page** (0155) are sealed too: each under its own random key (`page_file_body:<id>`), that key
+  with name, type and size in an envelope under the page key (`page_image.sealed_meta`, `page_file:<id>`). The
+  service keeps `<id>.sealed` and gives it to anyone with the id as `application/octet-stream`, without a name;
+  the page response lists `files: [{id, m}]`, and the browser opens the files the page names into `blob:`
+  addresses (`pages/openedFiles.ts`, read by `imageUrl`). Uploads to a sealed page are sealed (the browser picks
+  the id); an open upload there is refused (409, verdict `sealed`). A new page key rewraps only the envelopes; the
+  page opens again only after its files are opened (`POST …/page-image-file/{id}/open`). A file that was open
+  before is sealed beside the open one (`PUT …/page-image-file/{id}/sealed`), fetched back, opened and compared;
+  from then on only the sealed one goes out, and the open copy (`open_kept`) is deleted when the owner confirms
+  (`POST /workspace/page-files-confirm/{path}`, the page settings show the counts). Code:
+  `pages/pageFileSeal.ts`, `Pages/PageImage.cs`. Code: `pages/pageSeal.ts` (envelopes, wraps, opening),
   `pages/pageSealing.ts` (the whole-page step), `pages/page.ts` (load opens, save seals); service
   `Pages/Page.Seal.cs`.
 - **AI access** (0126) — the one place where the service reads content, and only with the link in hand. An AI

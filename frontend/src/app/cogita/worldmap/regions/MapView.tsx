@@ -179,6 +179,10 @@ export interface MapViewProps {
   readonly focusOn?: { readonly kind: string; readonly id: string; readonly at: number } | null;
   /** The roads of a running guided way (shown as the route while nothing else is chosen). */
   readonly wayRoute?: readonly string[] | null;
+  /** 2026-12-25 — a step of the guided way picked in its strip, or a saved way opened in the house: marked, framed, its way shown. */
+  readonly wayPick?: MapWayPick | null;
+  /** 2026-12-25 — the saved ways: the house lists them (the host's `home`); the best next thing among them leads the invitation. */
+  readonly ways?: MapWays | null;
   /** More of a tower's station panel (links to other worlds, the stories around it). */
   readonly towerExtra?: (id: string) => ReactNode;
   /** r8 Part 1: the host's own buttons for the top bar's right end (full screen / full page while the map is embedded). */
@@ -197,6 +201,24 @@ export interface MapViewProps {
 }
 
 export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson'; readonly id: string }
+
+/**
+ * 2026-12-25 (the owner: "I must really see the selected path or the selected tower") — WHAT THE WAY SHOWS ON THE MAP: its roads up to
+ * the step (`route`, the gold edge of the shown way), the step's tower ringed (`place`) and its road chosen (`section`); the camera
+ * frames them in the free part of the stage (above the strip). `house`: a saved way opened in the house's box — the box stays open
+ * and the house is framed with it.
+ */
+export interface MapWayPick { readonly key: string; readonly route: readonly string[]; readonly place: string | null; readonly section: string | null; readonly house?: boolean }
+/**
+ * 2026-12-25 (the owner: "the home is the place where the arrow shows me: here you have something to do") — THE SAVED WAYS ON THE
+ * MAP: `home` stands in the house's box; `next` (the best next thing among them, `wmWays.bestWayNext`) takes the invitation of the next
+ * step — after a teacher's task, before everything else. Its `key` is a box key (`place:<tower>`, `start`), `open` shows the way in
+ * its strip with the step picked, `go` begins the step.
+ */
+export interface MapWays {
+  readonly home: ReactNode;
+  readonly next: { readonly key: string; readonly reason: string; readonly label: string; readonly open: () => void; readonly go: () => void } | null;
+}
 
 /** What the host shell asks of the map by hand. */
 export interface MapViewHandle {
@@ -327,7 +349,7 @@ interface BoxSpec {
   readonly close: () => void;
 }
 /** The next step as the map shows it: its thing (box key), why, about how long, its one button, how to open its box. */
-type NextThing = { readonly key: string; readonly reason: string; readonly time: string | null; readonly go: BoxBtn | null; readonly select: () => void };
+type NextThing = { readonly key: string; readonly reason: string; readonly time: string | null; readonly go: BoxBtn | null; readonly select: () => void; readonly auto?: false };
 /** The box key of a next step's thing (the house for a choice). */
 const nextKeyOf = (n: NextStep | null): string | null => {
   if (n === null) return null;
@@ -637,7 +659,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (flowSections !== null && flow !== null) return { missing: new Set(flow.stops.map((s) => s.tower)), passed: EMPTY, remaining: flowSections, done: EMPTY, nodes: EMPTY, gates: EMPTY, current: null, arcs: [] };
     return null;
   }, [tower, leadFocus, map, allTowers, order, flowSections, flow, chainKeep]);
-  const route = tower !== null ? (leadFocus === null ? null : [...leadFocus.remaining]) : flowSections === null ? (p.wayRoute == null || p.wayRoute.length === 0 ? null : [...p.wayRoute]) : [...flowSections];
+  /* 2026-12-25 — a picked step of the way (or a saved way opened in the house): its way up to it, while no tower is chosen. */
+  const wp = p.wayPick ?? null;
+  const shownWay = wp !== null && wp.route.length > 0 ? wp.route : p.wayRoute;
+  const route = tower !== null ? (leadFocus === null ? null : [...leadFocus.remaining]) : flowSections === null ? (shownWay == null || shownWay.length === 0 ? null : [...shownWay]) : [...flowSections];
   const faint = tower !== null && leadFocus !== null ? [...leadFocus.done] : null;
 
   /* -- What the renderer draws extra: the region layer ---------------------------------------------------------------------- */
@@ -732,10 +757,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const openKey: string | null = conquest !== null ? `region:${conquest}` : lane !== null ? null : tower !== null ? `place:${tower}`
     : panel !== null ? `${panel.kind}:${panel.id}` : walkerCard !== null ? `story:${walkerCard.id}` : startPanel ? 'start' : regionPanel && node !== null ? `region:${node.key}` : null;
   /** 2026-12-24 (the owner) — something is chosen (its box open): it stays chosen while one zooms; the zoom leads the levels without. */
-  const chosenHeld = openKey !== null || lane !== null;
+  const chosenHeld = openKey !== null || lane !== null || wp !== null;
+  /* 2026-12-25 — the best next thing among the saved ways takes the invitation (only a teacher's task comes before it). */
+  const wayFirst = p.canLearn && p.ways?.next != null && next?.kind !== 'teacher' ? p.ways.next : null;
   /* A new person sees only the arrow to the house; a teacher's lead, a picker and following show no next step. */
-  const nextKey = p.tour?.arrow === true || p.intercept != null || p.following === true ? null : nextKeyOf(next);
-  const groundMark = spotOfKey(openKey);
+  const nextKey = p.tour?.arrow === true || p.intercept != null || p.following === true ? null : wayFirst !== null ? wayFirst.key : nextKeyOf(next);
+  /* 2026-12-25 — a picked step of the way: its tower ringed on the ground (no box above it — the strip's buttons speak for it). */
+  const groundMark = spotOfKey(openKey) ?? (wp !== null && wp.house !== true && wp.place !== null ? spotOfKey(`place:${wp.place}`) : null);
   const nextSpot = spotOfKey(nextKey);
   /** §5 — paths answer only from a chosen tower, and only its own (in, out, through a fork); a class picker: the roads of the region in focus. */
   const pathPick = useMemo((): ReadonlySet<string> => {

@@ -18,10 +18,14 @@ export interface PersonRef {
   id: string;
 }
 
-/** Was der Klick noch mitbringt: der Name, den die Liste zeigt, und wo geklickt wurde. */
+/** Wo ein Fenster vor anderen offen sein kann: dort bleiben die eigenen Plätze (`who`, `mine`) zu, bis man tippt. */
+export type PersonFrom = 'class' | 'live' | 'presentation';
+
+/** Was der Klick noch mitbringt: der Name, den die Liste zeigt, wo geklickt wurde — und ob vor anderen. */
 export interface PersonHint {
   name?: string | null;
   areaId?: string | null;
+  from?: PersonFrom | null;
 }
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

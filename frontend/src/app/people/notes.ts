@@ -14,7 +14,8 @@ import { openSetupValue, sealSetupValue } from '../communities/communityRoot';
 import { fromBase64Url, toBase64Url } from '../core/crypto';
 import { loadMe } from '../core/me';
 import { call, whoNow } from '../core/session';
-import { emptyNotes, notesOf, type PeopleNotes } from './notesDoc';
+import { emptyNotes, notesOf, oldTextsOf, withoutOldText, type OldNoteText, type PeopleNotes } from './notesDoc';
+import type { PersonRef } from './refs';
 import { ringNow } from './sheetData';
 
 interface Held {
@@ -91,4 +92,24 @@ export async function changeNotes(change: (doc: PeopleNotes) => PeopleNotes): Pr
     }
   }
   throw new Error('notes-conflict');
+}
+
+/**
+ * Gemeinsames Ziel, Fuge 4 — DIE ALTEN NOTIZEN gehen in die Sammlung `notes` (Cogita übernimmt sie): zuerst lesen, was da
+ * steht (`oldNoteTexts`), jede übernommene dann hier löschen (`clearOldNoteText`). Gelöscht wird nur, was noch genau so
+ * dasteht; „derselbe Mensch" bleibt, wie er ist. Ein Dokument, das nicht aufgeht, gibt nichts und verliert nichts.
+ */
+export async function oldNoteTexts(): Promise<OldNoteText[]> {
+  const now = await notesNow();
+  return now.unreadable ? [] : oldTextsOf(now.doc);
+}
+
+/** `true`, wenn die Notiz weg ist (auch: sie war schon weg); `false`, wenn sie inzwischen etwas anderes sagt. */
+export async function clearOldNoteText(ref: PersonRef, text?: string): Promise<boolean> {
+  const now = await notesNow();
+  if (!now.unreadable && withoutOldText(now.doc, ref, text) === now.doc) {
+    return !oldTextsOf(now.doc).some((n) => n.ref.kind === ref.kind && n.ref.id === ref.id);
+  }
+  const next = await changeNotes((doc) => withoutOldText(doc, ref, text));
+  return !oldTextsOf(next).some((n) => n.ref.kind === ref.kind && n.ref.id === ref.id);
 }

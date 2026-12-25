@@ -234,6 +234,11 @@ export interface M3Ribbon {
   readonly edge?: Rgb;
   /** How opaque it lies where the ground still shows group colours (on grass and on what is mine: fully); absent: everywhere alike. */
   readonly onTint?: number;
+  /**
+   * 2026-12-25 — a strand of the trails (`regions/rgTrails.ts`, key `trail:<n>`): the paths that run on it — lane section ids and
+   * `road:<key>` — drawn once for all of them.
+   */
+  readonly paths?: readonly string[];
 }
 
 /** One connector per pair of neighbouring regions named at this level: a soft band across the border with a chevron. */

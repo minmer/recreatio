@@ -27,6 +27,8 @@ import { loadedStores, type Entry, type LibraryStore } from './libraryStore';
 import { pagesUsing, type PageUse } from './pageUses';
 import { hitHref, hitTitle, isBooksStore, whereText } from './refLabels';
 import { passageHits, referenceIndex, type Hit } from './refIndex';
+import { MissingStores } from './MissingStores';
+import { openStores, storesNotOpen } from './pointsAt';
 
 interface Row { readonly entry: Entry; readonly store: LibraryStore; readonly places: string[] }
 
@@ -67,25 +69,13 @@ function RowList({ rows }: { rows: readonly Row[] }) {
 /* -- Wie weit gesucht wurde --------------------------------------------------------------------- */
 
 /**
- * Gesucht wird in dem, was dieser Tab offen hat; auf Knopfdruck in allem, was
- * dieses Konto lesen darf (jede Bibliothek und jede Baza wiedzy).
+ * Gesucht wird in dem, was dieser Tab offen hat. 2026-12-25 (rule 10, joint 3): the line says which readable stores were not
+ * looked at, and one button opens them (`pointsAt.ts`); when nothing is missing it says nothing.
  */
-function Reach({ store }: { store: LibraryStore }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
-  const stores = loadedStores();
-  const bases = stores.filter((s) => !isBooksStore(s)).length;
-  const t = useT();
-  return (
-    <p className="lib-rel-where">
-      {t('library.rel.searched', { libraries: t('library.rel.libraries', { count: stores.length - bases }), bases: t('library.rel.bases', { count: bases }) })}{' '}
-      {state !== 'done' && (
-        <button type="button" className="wk-link-btn" disabled={state === 'busy'}
-          onClick={() => { setState('busy'); void store.openEverything().catch(() => undefined).finally(() => setState('done')); }}>
-          {state === 'busy' ? t('library.rel.opening') : t('library.rel.searchAll')}
-        </button>
-      )}
-    </p>
-  );
+function Reach(_props: { store: LibraryStore }) {
+  const [, setTick] = useState(0);
+  const missing = storesNotOpen();
+  return <MissingStores stores={missing} onOpen={() => openStores(missing).then(() => setTick((n) => n + 1))} />;
 }
 
 /* -- Die Seiten ------------------------------------------------------------------------------------ */

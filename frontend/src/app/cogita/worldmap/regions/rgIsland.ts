@@ -24,6 +24,9 @@
  *   labs       2026-12-23 (owner) — a laboratory stands where a tower with the same prerequisites would stand (`rgPlace.ts`, after
  *              every tower, never moving one), with its own field as high as such a tower's (`rgFields.ts`) and a road from every
  *              tower it needs (`lab:<lab>:<tower>`, the classic track router); never at a hub
+ *   trails     2026-12-25 (owner: "combine them … these paths aren't everywhere") — every routed track and harbour road bundled
+ *              ONCE (`rgTrails.ts`): paths that run side by side share one trunk and part as a Y; the roads, the lanes (`rgView.viewScene`)
+ *              and the trees' clearance all follow the trails, so both pictures draw the same lines
  *   hubs       2026-12-19 (every world with regions, `rgHubs.ts`): every region's hub in a clearing in the middle of
  *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub (stories,
  *              lessons — no laboratory since 2026-12-23) stand on its ring (no free-standing anchor), the region's name on a plate below it
@@ -39,6 +42,7 @@ import type { MapLook } from './rgHints';
 import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
 import { hubRanks, type HubRank } from './hubShape';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
+import { trailsOf, type TrailIn, type Trails } from './rgTrails';
 import { warpOf, warpSeed } from './rgWarp';
 
 /**
@@ -184,13 +188,19 @@ export interface Island {
   readonly fields: IslandFields;
   readonly connectors: readonly IslandConnector[];
   /** Roads that are not flows: Start → entry towers, harbours → their first tower; 2026-12-23: `lab:<lab>:<tower>` from every tower a laboratory needs to it. */
-  readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[] }[];
+  readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[]; readonly trail?: number }[];
+  /**
+   * 2026-12-25 — THE TRAILS (`rgTrails.ts`): every track of `geometry.tracks` (path index = its index) and every harbour road (after
+   * them) bundled once; `trailOf` finds a track's path index by its two geometry nodes (`a|b`, the smaller first).
+   */
+  readonly trails: Trails;
+  readonly trailOf: ReadonlyMap<string, number>;
   readonly box: readonly [number, number, number, number];
   /** r8 — what the placement could not satisfy (0 and 0 on every tested world): pairs too close, towers outside / too near a border. */
   readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number;
     /** 2026-12-23 — the same for the laboratories (placed after the towers, `rgPlace.ts`). */
     readonly labs: { readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number } };
-  readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly fields: number; readonly total: number };
+  readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly fields: number; readonly trails: number; readonly total: number };
 }
 
 /* -- Hash and cache --------------------------------------------------------------------------------------------------------------- */
@@ -425,7 +435,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   });
   const t3 = now();
   const trackOf = (a: string, b: string) => geometry.tracks.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a));
-  const roads: { key: string; from: string; to: string; points: number[] }[] = [];
+  const roads: { key: string; from: string; to: string; points: number[]; trail?: number }[] = [];
   for (const id of startTo) {
     const tr = trackOf(HOME_ID, id);
     if (tr === undefined) continue;
@@ -447,6 +457,24 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     const d = Math.hypot(p[0] - a.x, p[1] - a.y) || 1;
     roads.push({ key: `harbour:${a.id}`, from: a.id, to: a.tower, points: [a.x, a.y, r1(p[0] - ((p[0] - a.x) / d) * TOWER_R), r1(p[1] - ((p[1] - a.y) / d) * TOWER_R)] });
   }
+
+  /* -- 2026-12-25: the trails — every track and harbour road bundled once (`rgTrails.ts`); the roads follow them ----------------- */
+  const tTrails = now();
+  const pairOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const trailOf = new Map<string, number>();
+  geometry.tracks.forEach((t, i) => { if (!trailOf.has(pairOf(t.a, t.b))) trailOf.set(pairOf(t.a, t.b), i); });
+  const harbours = roads.filter((r) => r.key.startsWith('harbour:'));
+  const trailIn: TrailIn[] = [...geometry.tracks.map((t) => ({ points: t.points, a: t.a, b: t.b })), ...harbours.map((r) => ({ points: r.points, a: r.from, b: r.to }))];
+  const trails = trailsOf(trailIn, Object.keys(geometry.radii).sort(byCode).filter((id) => geometry.positions[id] !== undefined).map((id) => ({ id, x: geometry.positions[id]![0], y: geometry.positions[id]![1], r: geometry.radii[id]! })));
+  /** A trail's drawn line from place `from` (its own direction when the input path starts there). */
+  const trailLine = (k: number, fromStart: boolean): number[] => { const p = trails.drawn[k]!; if (fromStart) return [...p]; const rev: number[] = []; for (let i = p.length - 2; i >= 0; i -= 2) rev.push(p[i]!, p[i + 1]!); return rev; };
+  for (const r of roads) {
+    const k = r.key.startsWith('harbour:') ? geometry.tracks.length + harbours.indexOf(r) : trailOf.get(pairOf(r.key.startsWith('lab:') ? r.from : HOME_ID, r.key.startsWith('lab:') ? labNode(r.to) : r.to));
+    if (k === undefined || k < 0) continue;
+    r.points = trailLine(k, trailIn[k]!.a === (r.key.startsWith('lab:') ? r.from : r.key.startsWith('harbour:') ? r.from : HOME_ID));
+    r.trail = k;
+  }
+  const tTrailsMs = now() - tTrails;
 
   /* -- Ground: the classic island around towers, roads and buildings; the territory cells go to the terrain as a soft field -------- */
   const territory: { x: number; y: number; r: number }[] = [];
@@ -476,7 +504,8 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const ground: IslandInput = {
     places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: a.kind === 'lab' && a.leaf !== null ? TOWER_R : BUILDING_R })), ...[...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.ring }))],
     home: { x: home[0], y: home[1], r: geometry.radii[HOME_ID] ?? TOWER_R * 0.85 },
-    tracks: [...geometry.tracks.map((t) => ({ points: t.points })), ...roads.filter((r) => r.key.startsWith('harbour:')).map((r) => ({ points: r.points }))],
+    /* 2026-12-25: the trails as laid (each stretch of ground once): the land along them, no tree on them. */
+    tracks: trails.strands.map((st) => ({ points: st.points })),
     territory
   };
 
@@ -539,9 +568,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const box: [number, number, number, number] = xs.length === 0 ? [-200, -200, 200, 200] : [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(0, ...xs) + pad, Math.max(0, ...ys) + pad];
   const t4 = now();
   return {
-    hash, shape, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, fields, connectors, roads, box,
+    hash, shape, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, fields, connectors, roads, trails, trailOf, box,
     placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings, labs: placed.labStats },
-    ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, fields: tFields, total: t4 - t0 }
+    ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, fields: tFields, trails: tTrailsMs, total: t4 - t0 }
   };
 }
 

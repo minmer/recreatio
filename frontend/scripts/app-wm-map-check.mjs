@@ -1069,7 +1069,8 @@ for (const n of [250, 600]) {
   /* (a) Was "additive" (a world without "hub"/"look" placed exactly as before round 3). Owner 2026-12-19 reversed it: EVERY world
    * with regions has its hubs and clearings, so towers moved in every world (accepted). Now: hubs everywhere, and the placement is
    * deterministic — two fresh builds give the same fingerprint, and the fingerprints are pinned (re-taken 2026-12-19 after the change). */
-  const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads])).digest('hex').slice(0, 16);
+  /* 2026-12-25: the roads by what they join (key, from, to) — their lines follow the bundled trails now (`rgTrails.ts`), checked below. */
+  const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads.map((r) => [r.key, r.from, r.to])])).digest('hex').slice(0, 16);
   /* Round 4 (2026-12-19): the border edges now come from the field arcs (their count changed by design), so the fingerprint leaves
    * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
   /* Re-taken 2026-12-19 (part B fixes): hub clearings take sites away only after the blue noise (stability), runs fixed after the final rounds too. */

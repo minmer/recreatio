@@ -155,8 +155,29 @@ const cellKey = (cx: number, cy: number): number => (cx + OFF) * (OFF * 2) + (cy
 const CORE = new WeakMap<readonly number[], readonly Float64Array[]>();
 function coreOf(points: readonly number[]): readonly Float64Array[] {
   let c = CORE.get(points);
-  if (c === undefined) { c = SIMPLIFY_TOL.map((tol) => simplify(points, tol)); CORE.set(points, c); }
+  if (c === undefined) {
+    const breaks = LINE_BREAKS.get(points);
+    c = SIMPLIFY_TOL.map((tol) => (breaks === undefined || breaks.length === 0 ? simplify(points, tol) : simplifyPieces(points, tol, breaks)));
+    CORE.set(points, c);
+  }
   return c;
+}
+
+/**
+ * 2026-12-25 (paths bundled, `regions/rgTrails.ts`) — a line made of shared pieces (trunks several paths run on) names the points
+ * where one piece meets the next. Each piece is simplified alone: lines that share a trunk keep exactly one line at every level.
+ */
+export const LINE_BREAKS = new WeakMap<readonly number[], readonly number[]>();
+export function simplifyPieces(p: ArrayLike<number>, tol: number, breaks: readonly number[]): Float64Array {
+  const n = p.length >> 1, out: number[] = [];
+  let from = 0;
+  for (const b of [...breaks, n - 1]) {
+    if (b <= from || b > n - 1) continue;
+    const part = simplify(Array.prototype.slice.call(p, from * 2, b * 2 + 2) as number[], tol);
+    for (let i = out.length === 0 ? 0 : 2; i < part.length; i += 1) out.push(part[i]);
+    from = b;
+  }
+  return out.length >= 4 ? Float64Array.from(out) : simplify(p, tol);
 }
 
 /** Die Spuren einer Szene vorrechnen (einmal je Szene und Breite der Säulen). */

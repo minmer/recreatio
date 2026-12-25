@@ -50,7 +50,8 @@ function WayChain({ parts, ctx, target, big = false, centre = false, drag = fals
    * wo er auf der Karte liegt") — der jetzige Teil steht in der Mitte (auch der erste und der letzte).
    */
   centre?: boolean;
-  onPick?: (step: PlanStep) => void;
+  /** `keys`: picked with the keyboard (Enter / Space — the focus goes to the buttons above the step). */
+  onPick?: (step: PlanStep, keys: boolean) => void;
   /** 2026-11-14 — die Kette lässt sich mit der Maus ziehen und mit dem Rad rollen. */
   drag?: boolean;
   /** 2026-11-11 — Doppelklick auf einen Schritt: ihn beginnen (nicht schon erledigte). */
@@ -109,7 +110,7 @@ function WayChain({ parts, ctx, target, big = false, centre = false, drag = fals
                 <span className="cg-wm-wtext"><span className="cg-wm-wkind">{w.kind}</span><span className="cg-wm-wwhere">{w.where}</span></span>
               </>
             ) : (
-              <button type="button" className="cg-wm-wbtn" onClick={() => onPick(step)} onDoubleClick={() => onStart?.(step)} data-world-way-show={stepKey(step)}>
+              <button type="button" className="cg-wm-wbtn" onClick={(e) => onPick(step, e.detail === 0)} onDoubleClick={() => onStart?.(step)} data-world-way-show={stepKey(step)}>
                 <span className="cg-wm-wdot"><PartIcon kind={step.kind} /><PartMark state={state} /></span>
                 <span className="cg-wm-wtext"><span className="cg-wm-wkind">{w.kind}</span><span className="cg-wm-wwhere">{w.where}</span></span>
               </button>
@@ -158,7 +159,7 @@ function useAutoGo(on: boolean, seconds: number, go: () => void): number | null 
 const NONE: ReadonlySet<string> = new Set();
 
 /** Der Weg und die Einladung zum nächsten Teil (nach einem Teil; im Vollbild der Teil „Dalej"). */
-export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct }: {
+export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct, onPicked, home = null }: {
   tt: Timetable;
   ctx: PanelCtx;
   rules: readonly LevelRule[];
@@ -195,6 +196,13 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
   onUnskip?: () => void;
   /** 2026-12-03 — vor einer Wiederholung: gleich zum Schritt, vor dem sie steht (`null`: keiner). */
   direct?: (step: PlanStep) => { readonly label: string; readonly go: () => void } | null;
+  /**
+   * 2026-12-25 (the owner: "every time I click a part, a path proposing to learn it this way … I must really see the selected path or
+   * tower") — the step picked in the strip (null: none, the pop closed): the host marks it on the map and shows the way up to it.
+   */
+  onPicked?: (step: PlanStep | null) => void;
+  /** 2026-12-25 — keep this way in the home (the house of the map); `saved`: kept as it is now — the button then takes it out again. */
+  home?: { readonly saved: boolean; readonly toggle: () => void } | null;
 }) {
   const { t, nameOf } = ctx;
   const first = tt.upcoming[0];
@@ -242,6 +250,29 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
   const anchor = pickedPart !== undefined ? stepKey(pickedPart.step) : next === undefined ? null : stepKey(next);
   const wrap = useRef<HTMLDivElement | null>(null);
   const pop = useRef<HTMLDivElement | null>(null);
+  /* 2026-12-25 — the host hears which step is picked: the map marks it, frames it above the strip and shows the way up to it. */
+  const pickedKey = pickedPart === undefined ? null : stepKey(pickedPart.step);
+  const pickedTell = useRef(onPicked);
+  pickedTell.current = onPicked;
+  const pickedNow = useRef<PlanStep | null>(null);
+  pickedNow.current = pickedPart?.step ?? null;
+  useEffect(() => { pickedTell.current?.(pickedNow.current); }, [pickedKey]);
+  useEffect(() => () => { pickedTell.current?.(null); }, []);
+  /* Picked with the keyboard: the focus goes to the buttons above the step; Escape closes them and goes back to the step. */
+  const focusPop = useRef(false);
+  useEffect(() => {
+    if (pickedKey === null) return undefined;
+    if (focusPop.current) { focusPop.current = false; pop.current?.querySelector<HTMLButtonElement>('button')?.focus(); }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      const back = wrap.current?.querySelector<HTMLButtonElement>(`[data-world-way-show="${CSS.escape(pickedKey)}"]`) ?? null;
+      setPicked(null);
+      back?.focus();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [pickedKey]);
   useLayoutEffect(() => {
     const w = wrap.current, b0 = pop.current;
     if (!card || w === null || b0 === null) return undefined;
@@ -303,6 +334,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
                   <>
                     <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} title={stepText(next, ctx)} data-world-next-go={next.kind}>{t('cogitaWorld.way.start')} ▶</button>
                     <DirectButton d={direct?.(next) ?? null} t={t} />
+                    <HomeButton home={home} t={t} />
                   </>
                 )
               ) : pickedPart.state === 'skipped' ? (
@@ -315,12 +347,13 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
                   <button type="button" className="wk-btn cg-wm-go" onClick={() => { setPicked(null); onGo(pickedPart.step); }} title={stepText(pickedPart.step, ctx)} data-world-picked-go={stepKey(pickedPart.step)}>{t('cogitaWorld.way.goHere')} ▶</button>
                   <DirectButton d={direct?.(pickedPart.step) ?? null} t={t} onBefore={() => setPicked(null)} />
                   {onSkip !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={() => { setPicked(null); onSkip(pickedPart.step); }} title={t('cogitaWorld.way.skipSays')} data-world-picked-skip={stepKey(pickedPart.step)}>{t('cogitaWorld.way.skip')} ↷</button>}
+                  <HomeButton home={home} t={t} />
                   <button type="button" className="cg-wm-wayx" onClick={() => setPicked(null)} aria-label={t('cogitaWorld.panel.close')} data-world-picked-close="">×</button>
                 </>
               )}
             </div>
           )}
-          <WayChain parts={stripParts} ctx={ctx} target={tt.target} centre drag onPick={(s) => { onShow?.(s); setPicked(stepKey(s)); }}
+          <WayChain parts={stripParts} ctx={ctx} target={tt.target} centre drag onPick={(s, keys) => { onShow?.(s); focusPop.current = keys; setPicked(stepKey(s)); }}
             onStart={ctx.canLearn ? (s) => { if (tt.upcoming.some((u) => stepKey(u) === stepKey(s))) onGo(s); } : undefined} />
         </div>
       </section>
@@ -340,7 +373,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
         </div>
         <p className="cg-wm-meta">{t('cogitaWorld.nav.progress', { done: tt.done.length, all })}{tt.cards > 0 ? ` · ${t('cogitaWorld.map.cardsToGo', { count: tt.cards })}` : ''}</p>
       </header>
-      <WayChain parts={parts} ctx={ctx} target={tt.target} big={!card} centre={card} {...(onShow === undefined ? {} : { onPick: onShow })} />
+      <WayChain parts={parts} ctx={ctx} target={tt.target} big={!card} centre={card} {...(onShow === undefined ? {} : { onPick: (s: PlanStep) => onShow(s) })} />
       {next === undefined ? (
         <div className="cg-wm-invite is-arrived" data-world-next-arrived="">
           <p className="cg-wm-invitebig"><PartIcon kind="target" /> {t('cogitaWorld.nav.arrived', { name: nameOf(tt.target) })}</p>
@@ -383,6 +416,81 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
 function DirectButton({ d, t, onBefore }: { d: { readonly label: string; readonly go: () => void } | null; t: PanelCtx['t']; onBefore?: () => void }) {
   if (d === null) return null;
   return <button type="button" className="wk-btn wk-btn-line" onClick={() => { onBefore?.(); d.go(); }} title={t('cogitaWorld.way.directSays')} data-world-direct="">{d.label} ⏭</button>;
+}
+
+/** The house of the map (own strokes, in the colour of the text) — where saved ways are kept. */
+export function HouseMark(): ReactNode {
+  return <svg className="cg-wm-picon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L10 3.5 L17 10 M5 8.5 V16.5 H15 V8.5 M8.5 16.5 V12 H11.5 V16.5" /></svg>;
+}
+
+/** 2026-12-25 — keep the way in the home (a toggle: pressed = kept as it is now; pressed again takes it out). */
+function HomeButton({ home, t }: { home: { readonly saved: boolean; readonly toggle: () => void } | null; t: PanelCtx['t'] }) {
+  if (home === null) return null;
+  return (
+    <button type="button" className={`wk-btn wk-btn-line cg-wm-homebtn${home.saved ? ' is-on' : ''}`} aria-pressed={home.saved} onClick={home.toggle}
+      title={t(home.saved ? 'cogitaWorld.way.homeSavedSays' : 'cogitaWorld.way.homeSays')} data-world-way-home={home.saved ? 'saved' : ''}>
+      <HouseMark /><span className="cg-wm-homeword">{t(home.saved ? 'cogitaWorld.way.homeSaved' : 'cogitaWorld.way.home')}</span>
+    </button>
+  );
+}
+
+/** A saved way as the house shows it: its steps now (the plan from the learner's state) or reached. */
+export interface HomeWay {
+  readonly target: string;
+  readonly steps: readonly PlanStep[];
+  /** The best next thing among the saved ways is this way's next step (`wmWays.bestWayNext`). */
+  readonly best: boolean;
+}
+
+/**
+ * 2026-12-25 (the owner: "on the home: show me all the paths I selected, and then I can see how they are built") — THE SAVED WAYS IN
+ * THE HOUSE'S BOX: one row per way (its target, how many steps are left); a row opens to show how the way is built (its chain) with
+ * „Go this way" and „Remove". While a row is open the map shows that way (`onShow`).
+ */
+export function HomeWays({ ways, ctx, onGo, onRemove, onShow }: {
+  ways: readonly HomeWay[];
+  ctx: PanelCtx;
+  onGo: (target: string) => void;
+  onRemove: (target: string) => void;
+  onShow: (target: string | null) => void;
+}) {
+  const { t, nameOf } = ctx;
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = open !== null && ways.some((w) => w.target === open) ? open : null;
+  const showRef = useRef(onShow);
+  showRef.current = onShow;
+  useEffect(() => { showRef.current(shown); }, [shown]);
+  useEffect(() => () => { showRef.current(null); }, []);
+  if (ways.length === 0) return null;
+  return (
+    <section className="cg-wm-homeways" aria-label={t('cogitaWorld.way.homeTitle')} data-world-home-ways={ways.length}>
+      <h4 className="cg-wm-homehead"><HouseMark /> {t('cogitaWorld.way.homeTitle')}</h4>
+      <ul className="rg-box-rows">
+        {ways.map((w) => {
+          const on = shown === w.target;
+          const reached = w.steps.length === 0;
+          return (
+            <li key={w.target} className={`cg-wm-homeway${on ? ' is-open' : ''}${w.best ? ' is-best' : ''}`} data-world-home-way={w.target} data-world-home-way-steps={w.steps.length}>
+              <button type="button" className="rg-row" aria-expanded={on} onClick={() => setOpen(on ? null : w.target)} data-world-home-way-open={w.target}>
+                <PartIcon kind="target" /> <span className="cg-wm-homename">{nameOf(w.target)}</span>
+                <span className="cg-wm-homeleft">{reached ? t('cogitaWorld.way.homeReached') : t('cogitaWorld.way.homeSteps', { count: w.steps.length })}</span>
+                {w.best && <span className="cg-wm-homebest" title={t('cogitaWorld.way.homeBestSays')}>{t('cogitaWorld.way.homeBest')}</span>}
+              </button>
+              {on && (
+                <div className="cg-wm-homebuilt" data-world-home-built={w.target}>
+                  {!reached && <WayChain parts={w.steps.map((step, i) => ({ step, state: (i === 0 ? 'current' : 'next') as PartState }))} ctx={ctx} target={w.target} drag />}
+                  <div className="wk-above-actions">
+                    {!reached && ctx.canLearn && <button type="button" className="wk-btn" onClick={() => onGo(w.target)} data-world-home-way-go={w.target}>{t('cogitaWorld.way.homeGo')} ▶</button>}
+                    <button type="button" className="wk-btn wk-btn-line" onClick={() => { setOpen(null); onRemove(w.target); }} data-world-home-way-remove={w.target}>{t('cogitaWorld.way.homeRemove')}</button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 export function StepSheet({ step, n, all, ctx, rules, onStart, onPrepare, onSkip, onClose, direct = null }: {
