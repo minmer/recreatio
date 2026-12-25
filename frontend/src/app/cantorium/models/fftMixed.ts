@@ -14,6 +14,8 @@ interface MixedPlan {
 }
 
 const plans = new Map<number, MixedPlan>();
+/* Butterfly scratch (radix ≤ 5), shared: a level uses it only after its sub-transforms are done. */
+const tr = new Float64Array(5), ti = new Float64Array(5), inScratch = new Float64Array(10);
 
 function planOf(n: number): MixedPlan {
   let plan = plans.get(n);
@@ -41,7 +43,6 @@ function step(p: MixedPlan, inRe: Float64Array, inIm: Float64Array, inAt: number
   for (let q = 0; q < radix; q += 1) step(p, inRe, inIm, inAt + q * stride, stride * radix, m, outAt + q * m, level + 1, sign);
   const tw = n / len;
   /* Butterflies: X[k + r·m] = Σ_q W_len^{q(k + r·m)} · Y_q[k]. */
-  const tr = [0, 0, 0, 0, 0], ti = [0, 0, 0, 0, 0];
   for (let k = 0; k < m; k += 1) {
     for (let q = 0; q < radix; q += 1) {
       const at = outAt + q * m + k;
@@ -65,7 +66,6 @@ function step(p: MixedPlan, inRe: Float64Array, inIm: Float64Array, inAt: number
   }
 }
 
-const inScratch = new Float64Array(10);
 
 /** In place: forward (`inverse` false) or inverse (scaled by 1/n) complex FFT of `re` + i·`im`, any n = 2^a·3^b·5^c. */
 export function fftMixed(re: Float64Array, im: Float64Array, inverse = false): void {

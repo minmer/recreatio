@@ -265,9 +265,15 @@ const rawBitsOf = (umax: number): number => {
   return Math.ceil(Math.log2(maxAbs)) + 1;
 };
 
+const POW = Float64Array.from({ length: 32 }, (_, k) => 2 ** k);
+
 /** The estimated Rice cost of a partition with folded sum `sum` over `count` values at parameter `k`. */
 const riceEstimate = (sum: number, count: number, k: number): number =>
-  count * (k + 1) + (k === 0 ? sum : Math.max(0, (sum - count * (2 ** k - 1) * 0.5) / 2 ** k));
+  count * (k + 1) + (k === 0 ? sum : Math.max(0, (sum - count * (POW[k]! - 1) * 0.5) / POW[k]!));
+
+/* Scratch for the partition search (at most 2^MAX_PARTITION partitions). */
+const SUMS = new Float64Array(1 << MAX_PARTITION);
+const MAXS = new Float64Array(1 << MAX_PARTITION);
 
 /**
  * The partitioning with the smallest estimated cost, then its exact cost in one pass. The first partition of a subframe holds
@@ -278,8 +284,7 @@ function ricePlan(u: Uint32Array, n: number, predOrder: number): RicePlan {
   while (maxP < MAX_PARTITION && (n & ((1 << (maxP + 1)) - 1)) === 0 && n >> (maxP + 1) > predOrder) maxP += 1;
   const parts = 1 << maxP;
   const size = n >> maxP;
-  let sums = new Float64Array(parts);
-  let maxs = new Float64Array(parts);
+  const sums = SUMS, maxs = MAXS;
   for (let p = 0; p < parts; p += 1) {
     let s = 0, m = 0;
     const from = p === 0 ? predOrder : p * size;
@@ -289,53 +294,53 @@ function ricePlan(u: Uint32Array, n: number, predOrder: number): RicePlan {
     maxs[p] = m;
   }
   let bestOrder = 0, bestBits = Infinity;
-  let bestParams: Int8Array = new Int8Array(1), bestRaw: Int8Array = new Int8Array(1), bestMethod: 0 | 1 = 0;
   for (let order = maxP; order >= 0; order -= 1) {
     const count = 1 << order;
     const psize = n >> order;
-    const params = new Int8Array(count), raw = new Int8Array(count);
-    let bits = 6, wide = false;
+    let bits = 6 + count * 4, wide = false;
     for (let p = 0; p < count; p += 1) {
       const c = p === 0 ? psize - predOrder : psize;
       const sum = sums[p]!;
-      let k = c > 0 && sum > c ? Math.max(0, Math.min(30, Math.floor(Math.log2((sum / c) * 0.69 + 1)))) : 0;
+      let k = c > 0 && sum > c ? Math.min(30, Math.floor(Math.log2((sum / c) * 0.69 + 1))) : 0;
       let cost = riceEstimate(sum, c, k);
-      for (const kk of [k - 1, k + 1]) {
-        if (kk < 0 || kk > 30) continue;
-        const ck = riceEstimate(sum, c, kk);
-        if (ck < cost) { cost = ck; k = kk; }
-      }
+      if (k > 0) { const ck = riceEstimate(sum, c, k - 1); if (ck < cost) { cost = ck; k -= 1; } }
+      if (k < 30) { const ck = riceEstimate(sum, c, k + 1); if (ck < cost) { cost = ck; k += 1; } }
       const rb = rawBitsOf(maxs[p]!);
       const escCost = 5 + c * rb;
-      if (escCost < cost && rb <= 31) { params[p] = -1; raw[p] = rb; cost = escCost; }
-      else { params[p] = k; if (k > 14) wide = true; }
+      if (escCost < cost && rb <= 31) cost = escCost;
+      else if (k > 14) wide = true;
       bits += cost;
     }
-    bits += count * 4;
     if (wide) bits += count;
-    if (bits < bestBits) { bestBits = bits; bestOrder = order; bestParams = params; bestRaw = raw; bestMethod = wide ? 1 : 0; }
+    if (bits < bestBits) { bestBits = bits; bestOrder = order; }
     if (order > 0) {
-      const ns = new Float64Array(count >> 1), nm = new Float64Array(count >> 1);
-      for (let p = 0; p < count >> 1; p += 1) { ns[p] = sums[2 * p]! + sums[2 * p + 1]!; nm[p] = Math.max(maxs[2 * p]!, maxs[2 * p + 1]!); }
-      sums = ns;
-      maxs = nm;
+      for (let p = 0; p < count >> 1; p += 1) { sums[p] = sums[2 * p]! + sums[2 * p + 1]!; maxs[p] = Math.max(maxs[2 * p]!, maxs[2 * p + 1]!); }
     }
   }
-  /* The exact cost of the chosen plan. */
+  /* The chosen order again (sums from the samples), its parameters and its exact cost. */
   const count = 1 << bestOrder;
   const psize = n >> bestOrder;
-  const paramBits = bestMethod === 1 ? 5 : 4;
+  const params = new Int8Array(count), raw = new Int8Array(count);
+  let wide = false;
   let bits = 2 + 4;
   for (let p = 0; p < count; p += 1) {
     const from = p === 0 ? predOrder : p * psize;
     const to = (p + 1) * psize;
-    const k = bestParams[p]!;
-    bits += paramBits;
-    if (k < 0) { bits += 5 + (to - from) * bestRaw[p]!; continue; }
+    const c = to - from;
+    let sum = 0, m = 0;
+    for (let i = from; i < to; i += 1) { const v = u[i]!; sum += v; if (v > m) m = v; }
+    let k = c > 0 && sum > c ? Math.min(30, Math.floor(Math.log2((sum / c) * 0.69 + 1))) : 0;
+    let cost = riceEstimate(sum, c, k);
+    if (k > 0) { const ck = riceEstimate(sum, c, k - 1); if (ck < cost) { cost = ck; k -= 1; } }
+    if (k < 30) { const ck = riceEstimate(sum, c, k + 1); if (ck < cost) { cost = ck; k += 1; } }
     let q = 0;
-    if (k === 0) for (let i = from; i < to; i += 1) q += u[i]!;
-    else { const div = 2 ** k; for (let i = from; i < to; i += 1) q += Math.floor(u[i]! / div); }
-    bits += q + (to - from) * (k + 1);
+    if (k === 0) q = sum;
+    else for (let i = from; i < to; i += 1) q += u[i]! >>> k;
+    const exact = q + c * (k + 1);
+    const rb = rawBitsOf(m);
+    if (5 + c * rb < exact && rb <= 31) { params[p] = -1; raw[p] = rb; bits += 5 + c * rb; }
+    else { params[p] = k; if (k > 14) wide = true; bits += exact; }
   }
-  return { method: bestMethod, order: bestOrder, params: bestParams, raw: bestRaw, bits };
+  bits += count * (wide ? 5 : 4);
+  return { method: wide ? 1 : 0, order: bestOrder, params, raw, bits };
 }

@@ -17,7 +17,7 @@
  * the normalisation runs over the whole take). Pure: three `ModelRunner`s (the ORT worker; Node in the checks).
  */
 
-import { fft } from '../dsp/fft';
+import { fftMixed } from './fftMixed';
 import { resample } from '../dsp/resample';
 import { f32, out32, type ModelRunner } from './runner';
 
@@ -82,7 +82,7 @@ function analysis(x: Float32Array, win: Float64Array): { readonly re: Float32Arr
   for (let t = 0; t < frames; t += 1) {
     /* The window's first half on the previous hop, the second on this one. */
     for (let i = 0; i < N; i += 1) { const s = (t - 1) * H + i; br[i] = (s >= 0 && s < x.length ? x[s]! : 0) * win[i]!; bi[i] = 0; }
-    fft(br, bi);
+    fftMixed(br, bi);
     for (let k = 0; k < BINS; k += 1) { re[t * BINS + k] = br[k]! / N; im[t * BINS + k] = bi[k]! / N; }
   }
   return { re, im, frames };
@@ -96,7 +96,7 @@ function synthesis(re: Float32Array, im: Float32Array, frames: number, win: Floa
     for (let k = 0; k < BINS; k += 1) { br[k] = re[t * BINS + k]!; bi[k] = im[t * BINS + k]!; }
     for (let k = 1; k < N / 2; k += 1) { br[N - k] = br[k]!; bi[N - k] = -bi[k]!; }
     bi[0] = 0; bi[N / 2] = 0;
-    fft(br, bi, true);
+    fftMixed(br, bi, true);
     for (let i = 0; i < N; i += 1) {
       const s = (t - 1) * H + i;
       if (s >= 0 && s < len) out[s] = out[s]! + br[i]! * N * win[i]!;
@@ -191,8 +191,7 @@ export async function denoiseDfn(m: DfnRunners, x: Float32Array, sr: number, opt
       }
     }
   }
-  /* The STFT loop delays by n_fft − hop = 480 samples; the enhanced take starts there. */
-  const full = synthesis(outRe, outIm, frames, win, padded.length);
-  const out = full.slice(N - H, N - H + y.length);
+  /* Frames are placed where they were taken, so the streaming loop's delay of n_fft − hop = 480 samples is already undone. */
+  const out = synthesis(outRe, outIm, frames, win, y.length);
   return sr === SR ? out : resample(out, SR, sr).subarray(0, x.length);
 }
