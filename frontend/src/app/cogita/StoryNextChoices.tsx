@@ -3,12 +3,11 @@ import type { Words } from './lang';
 import type { PathNext } from './PathMap';
 
 /** 2026-11-08 — „Co dalej" am Ende einer Erzählung: weiter, freiwillige Umwege, noch gesperrt und schon getan — getrennt. */
-export function StoryNextChoices({ choices, W, reviewOpen, onReview, onRestart }: {
+export function StoryNextChoices({ choices, W, reviewOpen, onReview }: {
   readonly choices: readonly PathNext[];
   readonly W: Words;
   readonly reviewOpen: boolean;
   readonly onReview: () => void;
-  readonly onRestart: () => void;
 }) {
   const available = choices.filter((x) => x.ready && x.state !== 'done' && x.action !== undefined);
   const onward = available.filter((x) => !x.optional && x.kind !== 'map');
@@ -68,10 +67,10 @@ export function StoryNextChoices({ choices, W, reviewOpen, onReview, onRestart }
         <p className="cg-muted">{W.nextCompletedHint}</p>
         <ul className="cg-flow-next-list">{completed.map(card)}</ul>
       </details>}
-      <div className="cg-flow-next-footer">
+      {/* 2026-12-24 (owner): no start-over down here — it is ↺ in the player's header. */}
+      {navigation.length > 0 && <div className="cg-flow-next-footer">
         {navigation.map((x) => <button key={x.id} type="button" className="wk-btn wk-btn-line" onClick={x.action!.run} data-flow-next-other={x.id}>{x.label}</button>)}
-        <button type="button" className="wk-link-btn" onClick={onRestart} data-flow-restart-end="">{W.fromStart}</button>
-      </div>
+      </div>}
     </div>
   );
 }

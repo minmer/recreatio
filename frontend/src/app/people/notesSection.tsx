@@ -3,6 +3,10 @@
  * derselbe", eine Notiz, rückgängig — nur für den, der sie schreibt, im eigenen Bereich (`notes.ts`). Vorschläge kommen
  * von gleichen Namen, die dieser Browser öffnet: in den Gruppen, in denen der Mensch steht (Mitglieder und persönliche
  * Links). Der Dienst erfährt weder die Namen noch die Paare.
+ *
+ * 2026-12-25 (Auftrag, Paket 1, Entscheidung 8) — DIE NOTIZ NIMMT NICHTS NEUES AN: sie zeigt, was schon dasteht, und bleibt
+ * so, bis das eigene Konto seine Schlüssel selbst gemacht hat und die Sammlung `notes` sie übernimmt. „Derselbe Mensch"
+ * bleibt, wie er ist.
  */
 
 import { useState } from 'react';
@@ -14,7 +18,7 @@ import { memberLines } from './groupData';
 import { namesFor } from './names';
 import { changeNotes, notesNow } from './notes';
 import {
-  noteWithin, pairsWithin, refOfKey, setNoteWithin, setVerdict, suggestionsOf, undoPair,
+  noteWithin, pairsWithin, refOfKey, setVerdict, suggestionsOf, undoPair,
   type Candidate, type NotePair, type PeopleNotes
 } from './notesDoc';
 import { PersonName } from './PersonName';
@@ -94,13 +98,10 @@ function NotesView({ data }: { data: NotesData }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [note, setNoteText] = useState(data.note);
-  const [saved, setSaved] = useState(false);
 
   const act = async (change: (doc: PeopleNotes) => PeopleNotes) => {
     setBusy(true);
     setFailed(false);
-    setSaved(false);
     try {
       await changeNotes(change);
       return true;
@@ -171,18 +172,13 @@ function NotesView({ data }: { data: NotesData }) {
         </details>
       )}
 
-      <label className="wk-side-note">
-        <span className="wk-side-sub">{t('people.notes.note')}</span>
-        <textarea className="wk-input" rows={3} value={note} maxLength={2000} disabled={busy}
-          onChange={(e) => { setNoteText(e.target.value); setSaved(false); }} />
-      </label>
-      <div className="wk-side-actions">
-        <button type="button" className="wk-btn wk-btn-small" disabled={busy || note.trim() === data.note.trim()}
-          onClick={() => void act((doc) => setNoteWithin(doc, data.refs, note, now())).then((ok) => { if (ok) setSaved(true); })}>
-          {t('people.notes.save')}
-        </button>
-        {saved && <span className="wk-side-quiet">{t('people.notes.saved')}</span>}
-      </div>
+      {data.note.trim() !== '' && (
+        <div className="wk-side-note" data-notes-old="">
+          <span className="wk-side-sub">{t('people.notes.note')}</span>
+          <p className="wk-side-quote">{data.note}</p>
+          <span className="wk-side-quiet">{t('people.notes.readOnly')}</span>
+        </div>
+      )}
       {failed && <p className="wk-side-locked">{t('people.notes.failed')}</p>}
       <p className="wk-side-quiet">{t('people.notes.private')}</p>
     </div>

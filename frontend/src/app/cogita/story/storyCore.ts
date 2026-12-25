@@ -402,7 +402,7 @@ export interface StoryStepEvent {
   readonly ended: boolean;
 }
 
-/** Lesen oder Hören (SPEC §4) — derselbe Ablauf, dieselbe Stelle. */
+/** Lesen oder Hören (SPEC §4) — 2026-12-24: no longer chosen (a story with sound plays, ❚❚ reads in silence); kept for old callers. */
 export type StoryMode = 'read' | 'listen';
 
 /**
@@ -411,7 +411,7 @@ export type StoryMode = 'read' | 'listen';
  *   episode       der Besitzer: seine gebundenen Fragen werden gefragt (mit `contentOfLibrary(…, {owner})`), Antworten mit via episode:<id>;
  *                 eine gekonnte Frage wird NICHT still übersprungen (ein Dialog der Geschichte bleibt ganz)
  *   paused        ein Haltepunkt liegt über dem Spieler: das Hören hält an
- *   mode          wie der Spieler beginnt (sonst die Wahl dieses Geräts)
+ *   mode          2026-12-24: ignored (there is no mode any more; `onMode` is never called)
  *   second        die Sekunde im Schritt, an dem er beginnt (Fortsetzen)
  *   onStep        jeder neue Schritt (der Odcinek prüft seine Haltepunkte "after")
  *   onSecond      die Sekunde der Wiedergabe im laufenden Schritt (höchstens jede Sekunde)

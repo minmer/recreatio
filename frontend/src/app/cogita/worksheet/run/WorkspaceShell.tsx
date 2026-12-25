@@ -195,7 +195,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   if (plan === null || whole === null) {
     return ws.bench !== undefined
       ? <Swap ready={false} name={LAB_WAIT} placeholder={<Loading shape="lab" />} attrs={{ 'data-lab-swap': '' }} />
-      : <div className="ws-run">{back}<Swap ready={false} placeholder={<Loading />} /></div>;
+      : <div className="ws-run">{back}<Swap ready={false} name={LAB_WAIT} placeholder={<Loading />} /></div>;
   }
 
   const ignoreLocks = mode === 'present' || (mode === 'preview' && reveal);

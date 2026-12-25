@@ -715,6 +715,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const glideRaf = useRef(0);
   /** Until when a glide moves the camera (ms, performance.now) — `moving`. */
   const glideUntil = useRef(0);
+  /** Where the running glide goes (null: none) — a tap puts the camera there at once. */
+  const glideWant = useRef<WorldCam | null>(null);
   const glideTo = useCallback((cx: number, cy: number, s?: number) => {
     const c = camRef.current;
     if (c === null) return;
@@ -727,11 +729,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const far = Math.hypot(want.cx - c.cx, want.cy - c.cy) * Math.min(c.s, want.s) / Math.max(1, Math.min(size.w, size.h)) + Math.abs(Math.log(want.s / Math.max(1e-6, c.s)));
     const MS = Math.round(700 + 200 * Math.min(1, far / 3));
     glideUntil.current = t0 + MS;
+    glideWant.current = want;
     const from = c;
     const tick = () => {
       const k = easeInOut(Math.min(1, (performance.now() - t0) / MS));
       setCam({ ...from, cx: from.cx + (want.cx - from.cx) * k, cy: from.cy + (want.cy - from.cy) * k, s: from.s * Math.pow(want.s / from.s, k) });
-      if (k < 1) glideRaf.current = requestAnimationFrame(tick);
+      if (k < 1) glideRaf.current = requestAnimationFrame(tick); else glideWant.current = null;
     };
     glideRaf.current = requestAnimationFrame(tick);
   }, [motion, setCam, size.w, size.h]);
@@ -2488,7 +2491,13 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const g = toGrd(viewOf(c, size.w, size.h), sx / Math.max(1e-6, k), sy / Math.max(1e-6, k));
       return [g[0], g[1]];
     },
-    skip: () => { guards.current.skip(performance.now()); if (!pausedRef.current) draw(); }
+    /* MOTION-ORDER §4 "one tap: everything at its end" — the camera too (2026-12-25, browser check 9: a skipped gathering's glide still
+       drew under the first question). */
+    skip: () => {
+      const w = glideWant.current;
+      if (w !== null) { cancelAnimationFrame(glideRaf.current); glideWant.current = null; glideUntil.current = 0; setCam(w); }
+      guards.current.skip(performance.now()); if (!pausedRef.current) draw();
+    }
   }), [scene, size, setCam, fitCam, draw, start, glidePlace, glideSection, pillarWidth]);
 
   /* Shown again (the 3D map gave up or simple was chosen): a frame at once, counted from here for `painted`. */

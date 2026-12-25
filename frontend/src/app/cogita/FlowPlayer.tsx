@@ -1440,7 +1440,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
               {reviewOpen ? W.reviewNotPassed : `✓ ${W.reviewPassed}`}
             </p>
           )}
-          <StoryNextChoices choices={choices} W={W} reviewOpen={reviewOpen} onReview={toReview} onRestart={restart} />
+          <StoryNextChoices choices={choices} W={W} reviewOpen={reviewOpen} onReview={toReview} />
         </div>
       </section>
     );

@@ -130,6 +130,8 @@
   .cg-flow-step:has(> .cg-flow-controls) { grid-template-columns: minmax(0, 1fr); }
   .cg-flow-step:has(> .cg-flow-controls) > :is(.cg-flow-enter, .cg-flow-was) { grid-column: 1; }
   .cg-flow-controls { display: flex; grid-column: 1; grid-row: auto; position: sticky; bottom: 0; z-index: 3; flex-direction: row; justify-content: space-between; padding-block: var(--wk-space-1); background: var(--wk-surface); }
+  /* 2026-12-24 — down to the bottom EDGE of the scrolling place (over its padding, `useFlushTop`); the buttons stay where they were. */
+  .cg-story-stage .cg-flow-controls { bottom: var(--story-foot-bottom, 0px); padding-bottom: calc(var(--wk-space-1) - var(--story-foot-bottom, 0px)); }
   .cg-flow-controls > .cg-flow-round, .cg-flow-controls > .cg-flow-round.is-forward { position: relative; grid-column: auto; top: auto; bottom: auto; }
   .cg-flow-round, .cg-flow-round.is-forward { width: 2.75rem; height: 2.75rem; margin-inline: 0; }
   .cg-flow-round.is-forward { margin-left: auto; }
@@ -204,9 +206,9 @@
 .cg-flow-step .cg-flow-round > .wk-btn { scroll-margin-bottom: 0; }
 @media (max-width: 63.99rem) {
   .wk-root:has(.wk-phone-bar) .cg-flow-controls { bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px)); }
-  .wk-root:has(.wk-phone-bar) .cg-wm-fullview .cg-flow-controls { bottom: 0; }
+  .wk-root:has(.wk-phone-bar) .cg-wm-fullview .cg-flow-controls { bottom: var(--story-foot-bottom, 0px); }
   /* 2026-12-14 — im Vollbild (Wybór nauki, Vollseite) deckt die Bühne die Telefonleiste: die Leiste steht ganz unten, sonst schaute der Text unter ihr hervor. */
-  .wk-root:has(.wk-phone-bar) :is(.cg-stage, .wk-full) .cg-flow-controls { bottom: 0; }
+  .wk-root:has(.wk-phone-bar) :is(.cg-stage, .wk-full) .cg-flow-controls { bottom: var(--story-foot-bottom, 0px); }
 }
 
 /* 2026-11-21 (Eigentümer: „das Zeichen auf den Folien nach rechts oben") — die Rückmeldung zu einer Folie steht oben rechts im Schritt; der Titel lässt ihr Platz. Eine Karte behält ihre eigene Stelle. */
@@ -294,8 +296,7 @@
 .cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .cg-row-between { display: none; }
 /* 2026-12-24 (owner: "start from the beginning should be at the top and not at the bottom") — „Od początku" is ↺ in the header of the
    player (`FlowPlayer.tsx` StoryHead; in an episode it starts the episode over): not again below the story or under its end. */
-.cg-ep[data-ep-mode='flow']:has(> .cg-ep-flow:not([hidden])) > .wk-link-btn[data-ep-restart], .cg-flow-next-footer > [data-flow-restart-end] { display: none; }
-.cg-flow-next-footer:not(:has(> :not([data-flow-restart-end]))) { display: none; }
+.cg-ep[data-ep-mode='flow']:has(> .cg-ep-flow:not([hidden])) > .wk-link-btn[data-ep-restart] { display: none; }
 @media (min-width: 75rem) {
   :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-stage { --story-fit: 1.2; }
   /* Auch ein querliegendes Bild steht hier NEBEN dem Text (sonst blieb der Platz links und rechts leer und der Text rutschte aus dem Bild). */

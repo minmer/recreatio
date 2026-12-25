@@ -601,12 +601,14 @@ export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[
 }
 
 /** When every moment of these guardians stands at its end (performance.now() ms; 0: none). */
-export function guardiansUntil(g: GuardiansDrawn | undefined): number {
+/** Until when frames are needed. `skipped`: one tap put everything begun before it at its end (MOTION-ORDER §4) — those need no frame
+ *  (2026-12-25, browser check 9: a skipped gathering kept drawing a still picture for 3 s under the question). */
+export function guardiansUntil(g: GuardiansDrawn | undefined, skipped = -Infinity): number {
   if (g === undefined) return 0;
   let u = 0;
-  if (g.gather !== null) u = Math.max(u, g.gather.since + gatherEnd(g.gather.slots) + 50);
-  if (g.run !== null) u = Math.max(u, g.run.since + RUN_MS + 50);
-  for (const w of g.gaveWay) u = Math.max(u, w.since + GAVE_MS + 50);
+  if (g.gather !== null && g.gather.since > skipped) u = Math.max(u, g.gather.since + gatherEnd(g.gather.slots) + 50);
+  if (g.run !== null && g.run.since > skipped) u = Math.max(u, g.run.since + RUN_MS + 50);
+  for (const w of g.gaveWay) if (w.since > skipped) u = Math.max(u, w.since + GAVE_MS + 50);
   return u;
 }
 

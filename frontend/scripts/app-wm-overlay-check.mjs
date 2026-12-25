@@ -53,7 +53,8 @@ const ok = (cond, label) => { checks += 1; if (!cond) { fails.push(label); conso
    2026-12-24 (MAP-USE-ORDER §3/§4): one box above the thing (.rg-box), the ring top left, the More page, the travel book. */
 const MEASURE = `(() => {
   const vw = innerWidth, vh = innerHeight, bad = [];
-  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden'; };
+  /* 2026-12-24 (MOTION-ORDER M2): the fading copy of a closed box (inert, 140 ms) is not a box. */
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !e.closest('[hidden]') && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden'; };
   const all = (sel) => [...document.querySelectorAll(sel)].filter(vis);
   const stage = document.querySelector('.rg-stage');
   const sr = stage.getBoundingClientRect();
@@ -130,6 +131,8 @@ async function enter(api, m) {
 
 async function measure(api, tag) {
   await api.sleep(450);
+  /* 2026-12-24 (MOTION-ORDER M2/M3): the final state is measured — a box, "?" or the book still growing (a slow software-GL frame) first ends. */
+  await api.until(`![...document.querySelectorAll('.rg-box, .rg-helppop, .rg-book')].some((e) => e.getAnimations({ subtree: true }).some((a) => a.playState === 'running'))`, 4000);
   const r = JSON.parse(await api.eval(`JSON.stringify(${MEASURE})`));
   for (const b of r.bad) ok(false, `${tag}: ${b}`);
   ok(true, `${tag}: measured`);
@@ -166,7 +169,7 @@ async function scenario(api, vp, m, query, tag) {
   /* 2. Escape closes it, the full view stays */
   await api.key('Escape');
   await api.sleep(300);
-  ok(await api.eval(`!document.querySelector('.rg-box')`), `${tag}: Escape closes the box`);
+  ok(await api.until(`!document.querySelector('.rg-box:not([inert])')`, 1500), `${tag}: Escape closes the box`);
   ok((await mode(api)) === (m === 'embedded' ? '' : m), `${tag}: Escape does not leave the full view`);
   /* 3. a tower: the box hangs above it (never over it), one tap on the tower again closes, one tap opens */
   const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers)`));
@@ -327,7 +330,7 @@ async function attack(api, vp, m, query, tag) {
   await measure(api, `${tag} result`);
   await api.eval(`document.querySelector('[data-ch=map]').click()`);
   await api.sleep(900);
-  ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]') && document.querySelectorAll('.rg-box').length <= 1`), `${tag}: back on the map (at most the next step's box open)`);
+  ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]') && document.querySelectorAll('.rg-box:not([inert])').length <= 1`), `${tag}: back on the map (at most the next step's box open)`);
   if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: still the full view after the challenge`);
   await measure(api, `${tag} after challenge`);
   await shot(api, `${tag}-after`);

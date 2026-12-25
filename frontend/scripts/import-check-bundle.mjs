@@ -94,6 +94,11 @@ export async function bundle() {
         { name: 'no-gl', setup(b) {
           b.onResolve({ filter: /^three($|\/)|[\\/]gl[\\/]m3Gl(\.ts)?$/ }, (a) => ({ path: a.path, namespace: 'no-gl' }));
           b.onLoad({ filter: /.*/, namespace: 'no-gl' }, () => ({ contents: 'export function createMap3DRenderer() { return "nowebgl"; }', loader: 'js' }));
+        } },
+        /* 2026-12-24 (MOTION-ORDER P6) — the guardians' arena scene (three.js, map3d/gl/arenaScene.ts, reached through the lazy play/arena/Arena.tsx): never in the service. */
+        { name: 'no-arena-gl', setup(b) {
+          b.onResolve({ filter: /[\\/]gl[\\/]arenaScene(\.ts)?$/ }, (a) => ({ path: a.path, namespace: 'no-arena-gl' }));
+          b.onLoad({ filter: /.*/, namespace: 'no-arena-gl' }, () => ({ contents: 'export function createArenaScene() { return null; }', loader: 'js' }));
         } }],
       define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });

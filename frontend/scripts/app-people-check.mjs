@@ -33,7 +33,7 @@ export { whereItemsOf, wherePath, whereOfThing } from '${app}people/where';
 export { openPerson, openGroup, sheetBack, closeSheet, sheetNow } from '${app}people/personStore';
 import '${app}people/sectionsAll';
 export { cameInOf } from '${app}people/cameInSection';
-export { groupsOf } from '${app}people/groupsSection';
+export { groupsOf, notGroups } from '${app}people/groupsSection';
 export { meetingsOf } from '${app}steps/personSection';
 export { chatIdsOf } from '${app}chat/personSection';
 export { learnOf, learnerPath, holderOfRef } from '${app}cogita/personSection';
@@ -142,6 +142,9 @@ try {
   assert.equal(groups[0].since.toISOString(), '2025-09-01T10:00:00.000Z', 'since: the earliest');
   const onlySeat = m.groupsOf({ refs: [seatRef], where: seatItems, hint: {} });
   assert.deepEqual(onlySeat.map((g) => g.how), ['seat'], 'a seat alone: "personal link here"');
+  const skip = m.notGroups([{ areaId: AREA1, ownChat: 'direct' }, { areaId: AREA2, personal: true }, { areaId: 'x', ownChat: 'group' }]);
+  assert.deepEqual([...skip].sort(), [AREA1, AREA2].sort(), 'a conversation for two and "only me" are no groups; a group chat area stays');
+  assert.deepEqual(m.groupsOf(input, skip), [], 'groups: the conversation for two and "only me" are left out');
 
   const chats = m.chatIdsOf([
     { thing: 'chat', id: 'c1', locked: false, at: '2026-04-01T10:00:00Z' },

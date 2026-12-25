@@ -448,7 +448,15 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   */
   const questionKey = state === null || state.session.current === null ? null : `${state.session.current}#${state.session.step}#${skippedIn(state.session)}`;
   const firstQuestion = useFirstQuestion(questionKey, `${round}|${chain?.revisionId ?? ''}`);
-  const questionShape = <Loading shape="question" label={t('cogitaLearnRun.run.preparing')} />;
+  /* the shape has the card's rows below the options too (its skip line when it can skip, its foot), in the card's own classes: the same height */
+  const questionShape = (
+    <Loading shape="question" label={t('cogitaLearnRun.run.preparing')} extra={(
+      <>
+        {onAnswer === undefined && <div className="cg-skip-row" aria-hidden="true"><button type="button" className="wk-link-btn cg-skip" tabIndex={-1} disabled>{'\u00a0'}</button></div>}
+        <div className="cg-card-foot" aria-hidden="true"><div className="cg-row-between"><span className="cg-muted cg-why">{'\u00a0'}</span></div></div>
+      </>
+    )} />
+  );
 
   if (failed !== null) return <div className="cg"><p className="wk-error">{failed}</p>{onClose !== undefined && <button type="button" className="wk-btn" onClick={onClose}>{t('cogitaLearnRun.run.back')}</button>}</div>;
   if (state === null) return <Swap ready={false} keep placeholder={questionShape} attrs={{ 'data-run-swap': '' }} />;

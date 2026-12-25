@@ -4,7 +4,8 @@
  * motion=full|reduced|off · h=<band height px> · ask=<index> (who asks first; -1: nobody) · won=<0…1> · gave=<i,i> (already given way).
  * `window.__a`: stats (the arena's own counters), raf (requestAnimationFrame callbacks of the whole page), props (now), set(partial),
  * right(asker, putOut[], gaveWay[]) / wrong(asker) / gaveWay(ids) — a moment now, the guardians after it —, ask(id), skips, plan(),
- * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now), lose() (loses the context).
+ * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now), lose() (loses the context),
+ * drawn() (a digest of what the arena drew last), rest() (the same digest of the props at rest: what a moment must end in), unmount().
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useEffect, useState, type ReactNode } from 'react';
@@ -12,7 +13,7 @@ import '../../src/app/ui/ui.css';
 import { Arena, arenaStats, type ArenaProps } from '../../src/app/cogita/worldmap/play/arena/Arena';
 import {
   arenaFrame, arenaLayout, arenaPlan, figureBoxes, overlaps,
-  type ArenaGuardian, type ArenaMoment, type ArenaShape
+  type ArenaDraw, type ArenaGuardian, type ArenaMoment, type ArenaShape
 } from '../../src/app/cogita/worldmap/play/arena/arenaModel';
 
 class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
@@ -58,6 +59,9 @@ interface H {
   layout: () => { rows: number; h: number; col: number; spots: { id: string; x: number; y: number; fx: number; fy: number; row: number; shape: string }[]; floor: string };
   boxes: () => { boxes: ReturnType<typeof figureBoxes>; overlaps: [string, string][] };
   lose: () => boolean;
+  drawn: () => string | null;
+  rest: () => string;
+  unmount: () => void;
   ready: boolean;
 }
 const H = (window as unknown as { __a: H }).__a = {
@@ -99,7 +103,8 @@ H.gaveWay = (ids) => {
   return m;
 };
 H.ask = (id) => H.set({ asking: id });
-H.plan = () => arenaPlan(H.props.moment, {}, H.props.motion);
+/* As the arena plans it: its flat picture only fades (full → reduced). */
+H.plan = () => arenaPlan(H.props.moment, {}, document.querySelector('.cg-arena')?.getAttribute('data-arena') === 'flat' && H.props.motion === 'full' ? 'reduced' : H.props.motion);
 const band = (): DOMRect => (document.querySelector('.cg-arena') as HTMLElement).getBoundingClientRect();
 H.layout = () => {
   const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
@@ -120,6 +125,21 @@ H.lose = () => {
   return true;
 };
 
+/** What stands, rounded: visible figures, plinths, lights (their number and sums), flowers, water. */
+const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+const digest = (d: ArenaDraw): string => JSON.stringify({
+  figures: d.figures.filter((f) => f.alpha > 0.01).map((f) => [f.id, r3(f.x), r3(f.y), r3(f.foot), r3(f.scale), r3(f.alpha), r3(f.here), r3(f.bow)]),
+  plinths: d.plinths.filter((p) => p.alpha > 0.01 && p.sink < 1).map((p) => [p.id, r3(p.sink), r3(p.alpha)]),
+  lights: [d.lights.filter((l) => l.a > 0.01).length, r3(d.lights.filter((l) => l.a > 0.01).reduce((a, l) => a + l.x + l.z * 3 + l.d * 7 + l.a * 11 + (l.warm ? 13 : 0), 0))],
+  flowers: [d.flowers.filter((x) => x.a * x.k > 0.01).length, r3(d.flowers.reduce((a, x) => a + x.k * x.a, 0))],
+  water: d.water.filter((w) => w.a > 0.01).map((w) => [r3(w.level), r3(w.a)])
+});
+H.drawn = () => (arenaStats.last === null ? null : digest(arenaStats.last));
+H.rest = () => {
+  const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
+  return digest(arenaFrame({ layout: L, guardians: H.props.guardians, moment: null, plan: null, ask: { from: null, to: H.props.asking, since: -Infinity }, won: { from: H.props.won, to: H.props.won }, skipped: -Infinity, motion: H.props.motion, dark: H.props.dark }, performance.now()));
+};
+
 document.documentElement.dataset.motion = H.props.motion;
 if (H.props.dark) document.documentElement.dataset.mode = 'dark';
 
@@ -133,4 +153,6 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(createElement(Catch, null, createElement(Page)));
+const reactRoot = createRoot(document.getElementById('root')!);
+H.unmount = () => reactRoot.unmount();
+reactRoot.render(createElement(Catch, null, createElement(Page)));

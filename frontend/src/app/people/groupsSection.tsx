@@ -2,6 +2,9 @@
  * §9, Abschnitt 2 — IN WELCHEN GRUPPEN: wo die Person selbst Mitglied ist (`member`) und in welchem Bereich ein Platz
  * liegt (`seat`) — nur Bereiche, die der Betrachter liest (R3); einen verborgenen nennt der Dienst nicht einmal als
  * „hier ist etwas" (R5: keine verborgenen Orte). Jeder Name öffnet das Fenster der Gruppe (Teil 3).
+ *
+ * 2026-12-25 (Auftrag, Paket 1) — EIN GESPRÄCH ZU ZWEIT IST KEINE GRUPPE: sein eigener Bereich (`ownChat: 'direct'`) und der
+ * eigene Bereich „Tylko ja" stehen hier nicht. Das Gespräch steht unter den Gesprächen.
  */
 
 import { useEffect, useState } from 'react';
@@ -19,12 +22,12 @@ export interface GroupLine {
   since: Date | null;
 }
 
-/** Rein — `app-people-check`: je Bereich eine Zeile, das höchste Recht zuerst genannt. */
-export function groupsOf(input: PersonInput): GroupLine[] {
+/** Rein — `app-people-check`: je Bereich eine Zeile, das höchste Recht zuerst genannt; `skip`: Bereiche, die keine Gruppe sind. */
+export function groupsOf(input: PersonInput, skip: ReadonlySet<string> = new Set()): GroupLine[] {
   const rank: Record<string, number> = { admin: 4, certify: 3, write: 2, read: 1, seat: 0 };
   const by = new Map<string, GroupLine>();
   for (const item of input.where) {
-    if (item.locked || item.areaId === null || (item.thing !== 'member' && item.thing !== 'seat')) continue;
+    if (item.locked || item.areaId === null || (item.thing !== 'member' && item.thing !== 'seat') || skip.has(item.areaId)) continue;
     const how = item.thing === 'seat' ? 'seat' : item.capability ?? 'read';
     const was = by.get(item.areaId);
     const since = dateOf(item.at);
@@ -34,6 +37,10 @@ export function groupsOf(input: PersonInput): GroupLine[] {
   }
   return [...by.values()];
 }
+
+/** Bereiche, die keine Gruppe sind: das Gespräch zu zweit und „Tylko ja". */
+export const notGroups = (areas: readonly Pick<AreaRow, 'areaId' | 'ownChat' | 'personal'>[]): Set<string> =>
+  new Set(areas.filter((a) => a.ownChat === 'direct' || a.personal === true).map((a) => a.areaId));
 
 function GroupsView({ data }: { data: GroupLine[] }) {
   const t = useT();
@@ -66,7 +73,7 @@ registerPersonSection<GroupLine[]>({
   order: PERSON_ORDER.groups,
   title: 'people.section.groups',
   load: async (input): Promise<SectionResult<GroupLine[]>> => {
-    const data = groupsOf(input);
+    const data = groupsOf(input, notGroups(await areasNow()));
     return data.length === 0 ? { state: 'none' } : { state: 'shown', data, locked: false };
   },
   View: GroupsView

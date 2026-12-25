@@ -17,13 +17,14 @@
  * Die Flächen stehen still: ein Platzhalter ist keine Bewegung (keine Schleife ausser M6, MOTION-ORDER §1).
  */
 
+import type { ReactNode } from 'react';
 import { useT } from '../core/i18n';
 
 export type LoadingShape = 'lines' | 'question' | 'story' | 'list' | 'card' | 'lab';
 
 const bar = (cls: string, key?: number | string) => <span key={key} className={`ui-ph-text${cls}`} aria-hidden="true">{'\u00a0'}</span>;
 
-function shapeOf(shape: LoadingShape, lines: number, rows: number | undefined) {
+function shapeOf(shape: LoadingShape, lines: number, rows: number | undefined, extra: ReactNode) {
   switch (shape) {
     case 'question':
       return (
@@ -34,6 +35,7 @@ function shapeOf(shape: LoadingShape, lines: number, rows: number | undefined) {
             <div className="ui-ph-options">
               {Array.from({ length: Math.max(1, Math.min(rows ?? 4, 8)) }, (_, i) => <span key={i} className="ui-ph-option">{bar(i % 2 === 0 ? ' is-mid' : ' is-short')}</span>)}
             </div>
+            {extra}
           </div>
         </div>
       );
@@ -79,20 +81,22 @@ function shapeOf(shape: LoadingShape, lines: number, rows: number | undefined) {
   }
 }
 
-export function Loading({ label, lines = 3, shape = 'lines', rows, className }: {
+export function Loading({ label, lines = 3, shape = 'lines', rows, extra, className }: {
   label?: string;
   lines?: number;
   /** 2026-12-24 (M7) — die Gestalt dessen, was kommt. */
   shape?: LoadingShape;
   /** Wie viele Antwortzeilen (question) oder Zeilen (list). */
   rows?: number;
+  /** More of the shape, drawn by its owner with the real classes: a question's rows below its options (a run's skip line, its foot). */
+  extra?: ReactNode;
   className?: string;
 }) {
   const t = useT();
   const said = label ?? (shape === 'lines' ? t('common.loading') : t(`uiWork.shape.${shape}`));
   return (
     <div className={`ui-loading${shape === 'lines' ? '' : ` ui-ph is-${shape}`}${className === undefined ? '' : ` ${className}`}`} role="status" aria-live="polite" data-loading={shape}>
-      {shapeOf(shape, lines, rows)}
+      {shapeOf(shape, lines, rows, extra)}
       <span className="ui-loading-label">{said}</span>
     </div>
   );

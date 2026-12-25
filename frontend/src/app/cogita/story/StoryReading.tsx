@@ -68,20 +68,29 @@ const scrollerOf = (el: HTMLElement): HTMLElement | null => {
   top padding of its scrolling place (and in the world's run place that padding is drawn at the run's zoom), so a strip of text showed
   above it while scrolling. This sets `--story-head-top` to minus that padding, in the header's own pixels (story.css uses it as
   `top`), and measures again when the place changes size or zoom. On the page itself (no scrolling box) nothing is needed.
+  The same below: `--story-foot-bottom` on the stage lets the row of „‹ ›" on a phone reach down over the bottom padding (its buttons
+  stay where they are), so no strip of text shows under it either.
 */
 export function useFlushTop(): (el: HTMLElement | null) => void {
   const [head, setHead] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (head === null) return undefined;
     const box = scrollerOf(head);
-    if (box === null) { head.style.removeProperty('--story-head-top'); return undefined; }
+    const stage = head.closest<HTMLElement>('.cg-story-stage');
+    if (box === null) { head.style.removeProperty('--story-head-top'); stage?.style.removeProperty('--story-foot-bottom'); return undefined; }
+    const put = (el: HTMLElement | null, name: string, px: number) => {
+      const next = `${Math.round(px * 100) / 100}px`;
+      if (el !== null && el.style.getPropertyValue(name) !== next) el.style.setProperty(name, next);
+    };
     let raf = 0;
     const measure = () => {
       raf = 0;
-      const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
-      const top = pad <= 0 ? 0 : -(pad * zoomOf(box)) / zoomOf(head);
-      const next = `${Math.round(top * 100) / 100}px`;
-      if (head.style.getPropertyValue('--story-head-top') !== next) head.style.setProperty('--story-head-top', next);
+      const css = getComputedStyle(box);
+      const outer = zoomOf(box);
+      const pad = parseFloat(css.paddingTop) || 0;
+      const padBottom = parseFloat(css.paddingBottom) || 0;
+      put(head, '--story-head-top', pad <= 0 ? 0 : -(pad * outer) / zoomOf(head));
+      if (stage !== null) put(stage, '--story-foot-bottom', padBottom <= 0 ? 0 : -(padBottom * outer) / zoomOf(stage));
     };
     const soon = () => { if (raf === 0) raf = requestAnimationFrame(measure); };
     measure();

@@ -7,7 +7,7 @@
 
 import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, guardianColour } from '../../map3d/m3Guardians';
 import type { Rgb } from '../../map3d/m3Types';
-import { outlineOf, projectAt, type ArenaDraw, type ArenaLayout } from './arenaModel';
+import { BASIN_IN, PLINTH_BAND, outlineOf, projectAt, waterSurface, type ArenaDraw, type ArenaLayout } from './arenaModel';
 
 const css = (c: Rgb): string => `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`;
 const TONES = {
@@ -29,7 +29,7 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
   };
   const out = L.floor.outline;
   const pxPer = (x: number, y: number, h: number): number => Math.abs(projectAt(v, x + 0.5, y, h).x - projectAt(v, x - 0.5, y, h).x);
-  const b = L.basin, rIn = b.r * 0.86;
+  const b = L.basin, rIn = b.r * BASIN_IN;
   const plinths = [...d.plinths].sort((p, q) => q.y - p.y);
   const figures = [...d.figures].sort((p, q) => q.y - p.y);
   return (
@@ -39,13 +39,14 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
       <path d={path(out.map((c) => c * 0.925), (x, y) => [x, y, 0])} fill="none" stroke={css(t.inlay)} strokeWidth={1.2} />
       <path d={circle(b.x, b.y, b.r, b.rim)} fill={css(t.rim)} />
       <path d={circle(b.x, b.y, rIn, 0.01)} fill={css(t.bottom)} />
-      {d.water.map((w, i) => <path key={i} d={circle(b.x, b.y, rIn * 0.985, 0.012 + w.level * b.rim * 0.72)} fill={css(t.water)} opacity={0.88 * w.a} data-arena-water={w.level.toFixed(3)} />)}
+      {d.water.map((w, i) => { const ws = waterSurface(b, w.level); return <path key={i} d={circle(b.x, b.y, ws.r, ws.h)} fill={css(t.water)} opacity={0.88 * w.a} data-arena-water={w.level.toFixed(3)} />; })}
       {plinths.map((p) => {
-        const o = outlineOf(p.shape), top = p.h - p.sink * (p.h + 0.02);
+        const o = outlineOf(p.shape), top = p.h - p.sink * (p.h + 0.02), own = guardianColour(p.hue, dark).body;
         return (
           <g key={p.id} opacity={p.alpha} data-arena-plinth={p.shapeKey}>
             <path d={path(o, (x, y) => [p.x + x * p.r, p.y + y * p.r, 0])} fill={css(t.plinth)} />
             {top > 0.001 && <path d={path(o, (x, y) => [p.x + x * p.r, p.y + y * p.r, top])} fill={css(t.plinthTop)} />}
+            {top > 0.001 && <path d={path(o, (x, y) => [p.x + x * p.r * PLINTH_BAND[1], p.y + y * p.r * PLINTH_BAND[1], top]) + path(o, (x, y) => [p.x + x * p.r * PLINTH_BAND[0], p.y + y * p.r * PLINTH_BAND[0], top])} fill={css(own)} fillRule="evenodd" />}
           </g>
         );
       })}
@@ -67,8 +68,8 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
         const q = projectAt(v, l.x, l.y, l.z), r = (l.d / 2) * pxPer(l.x, l.y, l.z), c = css(l.warm ? LIGHT_WARM : LIGHT_COOL);
         return (
           <g key={`l${i}`} opacity={l.a} data-arena-light={l.warm ? 'warm' : 'cool'}>
-            <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={0.35} />
-            <circle cx={q.x} cy={q.y} r={r * 0.44} fill={c} stroke={css(t.ring)} strokeOpacity={0.55 * l.ring} strokeWidth={0.8} />
+            {l.ring >= 0 && <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={0.35} />}
+            <circle cx={q.x} cy={q.y} r={r * 0.44} fill={c} stroke={css(t.ring)} strokeOpacity={0.55 * Math.max(0, l.ring)} strokeWidth={0.8} />
           </g>
         );
       })}

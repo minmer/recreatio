@@ -7,5 +7,9 @@
   "code: loading text outside <Loading>": 0,
   "code: DisplaySwitch / useDisplay": 0,
   "code: wk-hint": 553,
-  "code: inline style={{…}}": 88
+  "code: inline style={{…}}": 88,
+  "css: transition of all": 0,
+  "css: ease-in": 5,
+  "css: size or place moved": 53,
+  "css: motion time outside moves.css": 274
 }

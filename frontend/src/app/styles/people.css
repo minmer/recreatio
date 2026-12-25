@@ -88,3 +88,5 @@
   text-underline-offset: 0.2em;
 }
 .wk-person-name:hover, .wk-person-name:focus-visible { text-decoration-style: solid; }
+/* 2026-12-25 — die alte Notiz, nur noch zu lesen (Entscheidung 8). */
+.wk-side-quote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

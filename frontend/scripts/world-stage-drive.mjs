@@ -242,7 +242,7 @@ window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return
         [await top(), (await head())[0], cam0 !== null && cam1 !== null && cam1.dist < cam0.dist * 0.75, (await walkers())[0]?.led ?? null, (await text()).includes('A battery on the table')],
         ['story', "Mia's circuit", true, true, true]);
       check(`S2 ${tag} one header (no own ‹, no crumbs repeating it); her sound and how far she is stand at the top, in the player's own header (owner 2026-12-24: back at the top)`,
-        [await J(`document.querySelectorAll('${RUN} [data-flow-close]').length`), await J(`document.querySelector('${RUN} [data-flow-crumbs]')?.dataset.flowCrumbs ?? null`), await J(`/Przebyto/.test(document.querySelector('${RUN} .cg-story-head [data-flow-progress]')?.dataset.flowProgress ?? '')`), await J(`(document.querySelector('${RUN} .cg-story-head')?.innerText ?? '').includes('Czytaj')`)],
+        [await J(`document.querySelectorAll('${RUN} [data-flow-close]').length`), await J(`document.querySelector('${RUN} [data-flow-crumbs]')?.dataset.flowCrumbs ?? null`), await J(`/Przebyto/.test(document.querySelector('${RUN} .cg-story-head [data-flow-progress]')?.dataset.flowProgress ?? '')`), await J(`!!document.querySelector('${RUN} .cg-story-head [data-story-play]') || !document.querySelector('${RUN} [data-story-play]')`)],
         [0, '0', true, true]);
       await pic('2-scene1');
       /* S3 — „Dalej": the next scene at once (owner 2026-12-24: "fluently, without showing the map a second time"); she and the camera are there under it. */

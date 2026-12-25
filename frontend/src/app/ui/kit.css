@@ -492,11 +492,13 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
   box-shadow: var(--wk-shadow-pop);
   font-size: var(--wk-text-sm);
 }
+/* The pointer starts below the box's 1px border and ends on the thing: `--wk-above-tip` counts from the box's outer edge, `left` and
+   `top` from inside the border (2026-12-25, browser check 1: it stood 1 px beside and 1 px above its thing). */
 .wk-above-box::after {
   content: "";
   position: absolute;
-  left: var(--wk-above-tip, 50%);
-  top: 100%;
+  left: calc(var(--wk-above-tip, calc(50% + 1px)) - 1px);
+  top: calc(100% + 1px);
   width: 2px;
   height: var(--wk-above-gap, 16px);
   margin-left: -1px;
@@ -553,6 +555,8 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .ui-work-word.is-shown { visibility: visible; }
 .ui-work-count { font-variant-numeric: tabular-nums; }
 .ui-work:is(.is-waiting, .is-running, .is-done) { cursor: default; }
+/* a tap while it works does nothing — so the button does not give way either (M1 is for a press that does something) */
+.ui-work.ui-work:is(.is-waiting, .is-running, .is-done):active { scale: none; }
 /* what the work does now, in words, beside its button (the button itself only counts) */
 .ui-work-said { color: var(--wk-muted); font-size: var(--wk-text-sm); min-width: 0; overflow-wrap: anywhere; }
 
@@ -596,10 +600,13 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 40rem) {
   .ui-ph-face { padding: var(--wk-space-4); }
 }
-.ui-ph-prompt { display: grid; justify-items: center; font-size: var(--wk-text-lg); line-height: 1.45; }
-.ui-ph-prompt > .ui-ph-text { width: 70%; }
+/* a prompt is a paragraph of the markup (cogita.css `.cg-markup p`: line-height 1.55, 0.5rem below it) */
+.ui-ph-prompt { display: grid; justify-items: center; font-size: var(--wk-text-lg); line-height: 1.55; }
+.ui-ph-prompt > .ui-ph-text { width: 70%; margin-bottom: var(--wk-space-2); }
 .ui-ph-options { display: grid; gap: var(--wk-space-2); width: 100%; max-width: 34rem; margin-inline: auto; }
 .ui-ph-option { display: block; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); }
+/* a link line under the options is as tall as on a card (worksheet.css `.cg-face .wk-link-btn`) */
+.ui-ph-face .wk-link-btn { min-height: 2.75rem; }
 
 /* story page, picture card */
 .ui-ph-story { display: grid; gap: var(--wk-space-3); }

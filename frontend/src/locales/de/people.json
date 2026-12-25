@@ -192,9 +192,8 @@
       "other": "{count} Einträge als nicht derselbe markiert"
     },
     "note": "Deine Notiz",
-    "save": "Notiz speichern",
-    "saved": "Gespeichert",
     "failed": "Deine Notizen lassen sich gerade nicht speichern.",
-    "private": "Nur du siehst diese Notizen — nicht die Menschen selbst und sonst niemand."
+    "private": "Nur du siehst diese Notizen — nicht die Menschen selbst und sonst niemand.",
+    "readOnly": "Diese Notiz bleibt, wie sie ist. Neue Notizen über Menschen kommen, sobald dein Konto seine Schlüssel selbst gemacht hat."
   }
 }

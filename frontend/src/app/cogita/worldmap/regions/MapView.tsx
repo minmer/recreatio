@@ -32,11 +32,11 @@
  * canvas; the light, the graphics choice, the guards and the hand-over live there. This view only says what to show.
  */
 
-import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, Fragment, lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setLabApproach, useLabApproach } from '../../../ui/stage/stageSettings';
 import { canBrowserFull, holdBare, stageBack, toggleBrowserFull } from '../../../ui/stage/stageStore';
 import { Switch } from '../../../ui/Switch';
-import { MAP_LIGHTS, type MapLight } from '../wmDaylight';
+import { hourOf, keptLight, MAP_LIGHTS, mapPalette, type MapLight } from '../wmDaylight';
 import { useMotion } from '../../../ui/motion';
 
 import type { T } from '../../../core/i18n';
@@ -45,7 +45,9 @@ import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
 import type { PlayEvent, TowerButton } from '../WorldPillars';
 import { MapStage, type StageHandle } from '../map3d/MapStage';
-import { guardianColour, LIGHT_COOL, LIGHT_WARM } from '../map3d/m3Guardians';
+import { guardianColour, hueOf as guardianHue, LIGHT_COOL, LIGHT_WARM } from '../map3d/m3Guardians';
+import { arenaPlan, type ArenaGuardian, type ArenaMoment, type ArenaScope } from '../play/arena/arenaModel';
+import { hubShape, type HubRank } from './hubShape';
 import type { SharedCam } from '../../follow/followModel';
 import { groupTint, mix as mixRgb, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
 /** 2026-12-19 (§4) — the knowledge colour (dark value): tower fill by state. */
@@ -90,6 +92,9 @@ import { dragThrough, dropLeaving, leaveAbove } from '../../../ui/above';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
 import './regions.css';
+
+/* P6 (owner 2026-12-24) — the guardians' arena: three.js and its scene only when a challenge runs (the model above is pure). */
+const Arena = lazy(() => import('../play/arena/Arena'));
 
 /** What the play side (Kennenlernen / Herausfordern, a person's questions) needs of the host. */
 export interface PlayHost {
@@ -282,6 +287,12 @@ const LACKS_SHOWN = 3;
 /** 2026-12-24 (GUARDIANS-ORDER §6) — a moment of a challenge the map shows now (`since`: performance.now() at its start). */
 /** 2026-12-24 (MOTION-ORDER §4) — `plan`: the steps of this moment one after another (offsets after `since`), set when it starts. */
 interface MomentNow { readonly m: MapMoment; readonly since: number; readonly resolve: (e: MomentEnd | void) => void; plan?: MomentPlan }
+/**
+ * P6 (owner 2026-12-24: "between the questions I need to SEE the knowledge guardians … in something like an arena") — an answer's
+ * moment (right / wrong / gave way) plays in the arena among the guardians of the stage that was asked (play/arena); the map stands
+ * still underneath, at its end. The gathering and the pause stay on the map. `asker` stays through a "gave way" (no step back between).
+ */
+interface ArenaRun { readonly scope: ArenaScope; readonly members: readonly string[]; readonly am: ArenaMoment; readonly asker: string; readonly ends: number; readonly dark: boolean }
 type BoxBtn = { readonly key: string; readonly label: string; readonly run: () => void; readonly line?: boolean; readonly title?: string; readonly data?: Readonly<Record<string, string>>; readonly peek?: (on: boolean) => void; readonly icon?: TileIcon };
 /**
  * 2026-12-24 (the owner) — THE THREE WAYS AS SYMBOLS: a tower's (and a region's) box shows its name and at most three clear tiles —
@@ -414,6 +425,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** The challenge as the model has it now (the map draws its guardians from it). */
   const [chState, setChState] = useState<ChallengeState | null>(null);
   const [moment, setMoment] = useState<MomentNow | null>(null);
+  const [arenaRun, setArenaRun] = useState<ArenaRun | null>(null);
+  const arenaRunRef = useRef<ArenaRun | null>(null);
+  arenaRunRef.current = arenaRun;
+  /* The arena stays up for a moment after an answer's moment ends: a "gave way" follows the right answer at once (one picture). */
+  const [arenaHold, setArenaHold] = useState(false);
   const momentRef = useRef<MomentNow | null>(null);
   /** Where the current stage gathers — the same start and the same members for the whole stage (a new start: they walk again). */
   const [gatherAt, setGatherAt] = useState<GuardianGather | null>(null);
@@ -784,6 +800,25 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (talk !== null || level !== 2 || node === null) return undefined;
     return mdl.standing(node.towers).map((s): GuardianMark => ({ tower: s.tower, lights: s.lights, warm: 0, grown: 0, faded: s.faded, hue: Number.NaN, state: 'stand' }));
   }, [ownMap, mdl, mst, challenge, runCs, gaveLog, moment, talk, level, node]);
+  /* P6 — the arena's guardians: the asked stage as the challenge has it now (after the answer). */
+  const answerMoment = moment !== null && (moment.m.kind === 'right' || moment.m.kind === 'wrong' || moment.m.kind === 'gaveWay');
+  useEffect(() => {
+    if (answerMoment) { setArenaHold(true); return undefined; }
+    if (moment !== null) { setArenaHold(false); return undefined; }
+    const tm = window.setTimeout(() => setArenaHold(false), 150);
+    return () => window.clearTimeout(tm);
+  }, [answerMoment, moment]);
+  const arenaShown = arenaRun !== null && challenge !== null && (answerMoment || arenaHold);
+  const arenaGuards = useMemo((): readonly ArenaGuardian[] => {
+    if (arenaRun === null || runCs === null || mdl === null) return [];
+    const rk = (key: string | undefined): HubRank => (key === undefined ? 0 : island.hubs.get(key)?.rank ?? 0);
+    return arenaRun.members.map((id): ArenaGuardian => {
+      const g = runCs.guardians.get(id), sh = hubShape(rk(map.leafOf.get(id) ?? undefined));
+      const lights = g !== undefined ? g.lights.length : mdl.standing([id])[0]?.lights ?? 0;
+      return { id, name: short(id), hue: guardianHue({ tower: id, hue: Number.NaN }), shape: { sides: sh.sides, star: sh.star }, lights, warm: g?.lights.filter((l) => l.warm).length ?? 0, grown: g?.grown ?? 0, gaveWay: g?.gaveWay === true, faded: mst?.towers.get(id)?.faded === true };
+    });
+  }, [arenaRun, runCs, mdl, mst]); // eslint-disable-line react-hooks/exhaustive-deps
+  const arenaWon = arenaGuards.length === 0 ? 0 : arenaGuards.filter((g) => g.gaveWay).length / arenaGuards.length;
   /* After a right answer: the light runs along the paths from the tower of the question to the towers whose easier knowledge it held
      (in the same update as the lights going out — the renderer puts them out as the light arrives). */
   const lightRun = useMemo((): GuardianLightRun | null => {
@@ -1429,7 +1464,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (!canPlay || !p.canLearn) return;
     setHint(null); setTower(null); setLead(false); setLane(null); setPanel(null); setRegionPanel(false); setStartPanel(false); setWalkerCard(null); setAlt(false); setConquest(null);
     setMore(null); setBook(false); setHelp(false); setTalk(null);
-    setGatherAt(null); setGaveLog([]); setBasinAt(null); setChState(null);
+    setGatherAt(null); setGaveLog([]); setBasinAt(null); setChState(null); setArenaRun(null);
+    void import('../play/arena/Arena');
     setChallenge(target);
   };
   const momentTm = useRef(0);
@@ -1499,6 +1535,41 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       return;
     }
     const gave = m.effect?.gaveWay ?? [];
+    /* P6 — an answer's moment in the arena: no camera, the map at its end at once (one thing moves: the arena). */
+    if (m.kind === 'right' || m.kind === 'wrong' || m.kind === 'gaveWay') {
+      const prev = arenaRunRef.current;
+      const asker = m.kind === 'gaveWay' ? prev?.asker ?? gave[0] : m.tower;
+      const stageOf = (id: string | undefined) => (id === undefined ? undefined : cs.stages.find((st) => st.includes(id)));
+      const members = [...(stageOf(asker) ?? stageOf(gave[0]) ?? cs.stages[cs.stage] ?? [])];
+      /* a guest's question (an easier tower outside the run): he stands with them */
+      if (asker !== undefined && !members.includes(asker)) members.push(asker);
+      const inside = (id: string) => members.includes(id);
+      const falls = gave.filter(inside);
+      const am: ArenaMoment | null = m.kind === 'right' && m.tower !== undefined ? { kind: 'right', since, tower: m.tower, putOut: (m.effect?.putOut ?? []).map((x) => x.tower).filter(inside), ...(falls.length > 0 ? { gaveWay: falls } : {}) }
+        : m.kind === 'wrong' && m.tower !== undefined ? { kind: 'wrong', since, tower: m.tower }
+          : m.kind === 'gaveWay' && falls.length > 0 ? { kind: 'gaveWay', since, tower: falls[0]!, gaveWay: falls } : null;
+      if (am !== null && asker !== undefined) {
+        const pl = arenaPlan(am, {}, motion);
+        /* a "gave way" right after the right answer that already let them fall: only what is left of that picture */
+        const followsRight = m.kind === 'gaveWay' && prev !== null && prev.am.kind === 'right' && falls.every((id) => prev.am.gaveWay?.includes(id) === true);
+        const end = followsRight ? Math.max(0, prev.ends - since) : pl.total;
+        const w6 = pl.steps.find((x) => x.rule === 'W6')?.at ?? null;
+        cur.plan = { cam: 0, askerOut: 0, run: null, othersOut: null, gave: m.kind === 'right' ? w6 : m.kind === 'gaveWay' ? 0 : null, basin: null, end };
+        const rk = (key: string | undefined): HubRank => (key === undefined ? 0 : island.hubs.get(key)?.rank ?? 0);
+        const tg = challenge;
+        const scope: ArenaScope = tg === null || tg.kind !== 'region' ? 'tower' : (() => { const h = hubShape(rk(tg.region)); return { sides: h.sides, star: h.star }; })();
+        const dark = mapPalette(pillars.current?.light() ?? keptLight(), hourOf(new Date())).dark;
+        if (!followsRight) setArenaRun({ scope, members, am, asker: m.kind === 'gaveWay' ? prev?.asker ?? asker : asker, ends: since + pl.total, dark });
+        if (gave.length > 0) {
+          setGaveLog((l) => [...l, ...gave.filter((id) => !l.some((x) => x.tower === id)).map((id) => ({ tower: id, since: since - 1 }))]);
+          setBasinAt({ towers: gave, since: since - 1 });
+        }
+        skipChain.current = m.kind === 'gaveWay' ? skipChain.current : false;
+        pillars.current?.skipAnimations();
+        if (m.kind === 'gaveWay' && skipChain.current) { skipChain.current = false; window.setTimeout(() => { if (momentRef.current === cur) endMoment('continue', true); }, 0); }
+        return;
+      }
+    }
     /* 2026-12-24 (browser check) — the guardians stand gathered while the light runs to the towers: the picture keeps them in it too
        (else the camera went to the towers and left them at the edge, under the controls). */
     const here = gatherSpot(cs), withThem: (readonly [number, number])[] = here === null ? [] : [[here.x, here.y]];
@@ -1544,7 +1615,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     momentRef.current = null;
     window.clearTimeout(momentTm.current);
     cur?.resolve('retreat');
-    setMoment(null); setChallenge(null); setChState(null); setGatherAt(null); setGaveLog([]); setBasinAt(null);
+    setMoment(null); setChallenge(null); setChState(null); setGatherAt(null); setGaveLog([]); setBasinAt(null); setArenaRun(null);
     if (then !== undefined) then(); else window.setTimeout(() => openNextRef.current(), 0);
   };
   const targetName = (c: ChallengeTarget): string => (c.kind === 'region' ? playName(c.region) : short(c.tower));
@@ -2265,7 +2336,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const st = pillars.current;
     if (st === null || p.following === true || p.hold === true || tourAt !== null || covering || book) return;
     /* 2026-12-24 (the owner) — what is chosen stays chosen, however near or far one goes: the zoom leads only with nothing chosen. */
-    if (openKey !== null || lane !== null) return;
+    if (openKey !== null || lane !== null) { zoomedWhileChosen.current = true; return; }
     if (st.moving()) { settleSoon(); return; }
     const v = st.view();
     if (v === null) return;
@@ -2283,9 +2354,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     setRegionPanel(false);
     if (tower !== null && (target === null || !pathTo(map, map.leafOf.get(tower) ?? null).includes(target))) { setTower(null); setLead(false); setLane(null); }
   };
-  /* …and once it is let go, the level follows the view where one looks now. */
+  /* …and once it is let go, the level follows the view where one looks now — only if one zoomed or pushed the map meanwhile
+     (letting go never changes the level by itself). */
   const chosenWas = useRef(chosenHeld);
-  useEffect(() => { if (chosenWas.current && !chosenHeld) settleSoon(); chosenWas.current = chosenHeld; }, [chosenHeld]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoomedWhileChosen = useRef(false);
+  useEffect(() => {
+    if (chosenWas.current && !chosenHeld && zoomedWhileChosen.current) settleSoon();
+    if (!chosenHeld) zoomedWhileChosen.current = false;
+    chosenWas.current = chosenHeld;
+  }, [chosenHeld]); // eslint-disable-line react-hooks/exhaustive-deps
   const onPress = (e: React.PointerEvent<HTMLDivElement>) => {
     const pr = press.current;
     if (pr === null) press.current = { x: e.clientX, y: e.clientY, ids: new Set([e.pointerId]), moved: false, type: e.pointerType };
@@ -2346,7 +2423,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const findIndex = useMemo(() => {
     const out: { readonly kind: FindKind; readonly id: string; readonly name: string; readonly fold: string }[] = [];
     const add = (kind: FindKind, id: string, name: string) => { if (name.trim() !== '') out.push({ kind, id, name, fold: foldName(name) }); };
-    for (const r of map.regions) add('region', r.key, playName(r.key));
+    for (const key of map.nodes.keys()) add('region', key, playName(key));
     for (const id of map.towers.keys()) add('tower', id, short(id));
     for (const s of layers.stories) add('story', s.id, s.name);
     for (const l of layers.labs) add('lab', l.id, l.name);
@@ -2625,10 +2702,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         )}
         {arrowAt !== null && (
           <div ref={arrowEl} className="wk-above rg-next-arrow" data-rg-next-arrow={arrowKey ?? ''} onWheel={wheelThrough}>
-            <button type="button" className="rg-next-invite" onClick={openNext} title={nt?.reason} data-rg-next-invite={inviteKind(next)}>
-              <span className="rg-next-invite-mark" aria-hidden="true">{inviteKind(next) === 'start' ? '⌂' : '✦'}</span>
-              <span>{inviteText(next)}</span>
-            </button>
+            {/* while another thing's box is open only the light stays: the box's buttons are never covered */}
+            {box === null && (
+              <button type="button" className="rg-next-invite" onClick={openNext} title={nt?.reason} data-rg-next-invite={inviteKind(next)}>
+                <span className="rg-next-invite-mark" aria-hidden="true">{inviteKind(next) === 'start' ? '⌂' : '✦'}</span>
+                <span>{inviteText(next)}</span>
+              </button>
+            )}
             <span className="rg-next-light mo-glow" aria-hidden="true" />
           </div>
         )}
@@ -2651,6 +2731,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         {challengeEl}
         {talkEl}
         {/* GUARDIANS-ORDER §6 — a moment of the challenge: one quiet line over the map (a tap anywhere goes on). */}
+        {arenaRun !== null && challenge !== null && (
+          <div className={`rg-arena${arenaShown ? ' is-shown' : ''}`} aria-hidden={!arenaShown} data-rg-arena={arenaShown ? 'on' : ''}>
+            <Suspense fallback={null}>
+              <Arena scope={arenaRun.scope} guardians={arenaGuards} asking={arenaRun.asker} moment={arenaRun.am} won={arenaWon} dark={arenaRun.dark}
+                motion={arenaShown ? motion : 'off'} onSkip={() => endMoment('continue', true)} />
+            </Suspense>
+          </div>
+        )}
         {moment !== null && <div className="rg-moment" data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} /></div>}
         {/* GUARDIANS-ORDER §9 — two buttons on the map: the circle (the travel book) and "?" (the help); none while a question has the screen. */}
         {!covering && ring}

@@ -6,15 +6,18 @@
  *   layout   `arenaLayout(scope, members, w, h)`: a calm round place seen slightly from above (one fixed camera, `ArenaView`), its floor
  *            in the scope's outline (one tower: round; a centre: its hub outline, `regions/hubShape`), a shallow basin in the middle,
  *            the guardians in a loose arc behind it facing the learner, each on a small plinth in HIS shape (his region's centre:
- *            triangle, square, pentagon …); many guardians: two rows, smaller, every box (figure + lights) on its own column, so
- *            nobody ever overlaps another — not even the asker one step in front, nor a guardian grown to his limit
+ *            triangle, square, pentagon …, a band of his colour along its edge); many guardians: two rows, smaller, every box
+ *            (figure + lights) on its own column, so nobody ever overlaps another — not even the asker one step in front, nor a
+ *            guardian grown to his limit. One guardian is 1 high, the floor only as large as they need, the camera the nearest that
+ *            shows it all (`frameView`, exact); the band shape decides one or two rows and where the group stands
  *   plan     `arenaPlan(moment, ctx, motion)`: the order after an answer, one thing at a time — right: W4 at the asker, W3 (a small
  *            warm light to each guardian whose easier knowledge was contained, 1000 ms per way), W4 there, W6 for all who fall
  *            together, W9; wrong: W5; gave way: W6, W9. Never more than ARENA_TOTAL_MAX; motion off: 0
  *   frame    `arenaFrame(state, now)`: every figure, plinth, light, travelling light, flower and the water now — the props are the
  *            state AFTER the moment (as `ChallengeRun` hands it over), the state before is derived from the moment itself
  *            (`putOut`: one light each, `wrong`: one light and one growth step less, `gaveWay`: still standing); a tap (`skipped`)
- *            puts everything that began before it at its end. `arenaUntil(state)`: until when frames are needed (0: the arena rests)
+ *            puts everything that began before it at its end. `arenaUntil(state)`: until when frames are needed (0: the arena rests).
+ *            The basin's water covers the share won (`waterSurface`: its area is that share, filling from the middle out)
  *   motion   full · reduced: only fading (nothing moves: the asker cross-fades, the plinth fades instead of sinking, the water
  *            cross-fades to its new level, no light travels) · off: the final state at once. Curves: the CSS ones (`--mo-out` for
  *            what appears or answers, `--mo-move` for what travels), never ease-in
@@ -67,6 +70,18 @@ export interface ArenaMoment {
   readonly gaveWay?: readonly string[];
 }
 
+/**
+ * The moment as the arena plays it: guardians who already gave way here are not made to give way again (a host may report a fall
+ * with the right answer and once more as its own "gave way" moment); a "gave way" moment with nobody new is no new moment (null).
+ */
+export function takeMoment(m: ArenaMoment, fallen: ReadonlySet<string>): ArenaMoment | null {
+  const falls = momentCounts(m).gave;
+  if (falls.every((id) => !fallen.has(id))) return m;
+  const fresh = falls.filter((id) => !fallen.has(id));
+  if (m.kind === 'gaveWay') return fresh.length === 0 ? null : { kind: 'gaveWay', since: m.since, tower: fresh[0]!, gaveWay: fresh };
+  return { kind: m.kind, since: m.since, tower: m.tower, ...(m.putOut !== undefined ? { putOut: m.putOut } : {}), ...(fresh.length > 0 ? { gaveWay: fresh } : {}) };
+}
+
 /* -- The numbers (MOTION-ORDER §4, as the card of the arena names them) ---------------------------------------------------------- */
 
 export const ARENA_MS = {
@@ -89,6 +104,8 @@ export const W6_MS = Math.max(ARENA_MS.gaveFade, ARENA_MS.sinkAfter + ARENA_MS.s
 /** The longest an answer's moment may take (MOTION-ORDER §4: with everything at most 5 s). */
 export const ARENA_TOTAL_MAX = 5000;
 export const LIGHT_OUT_SCALE = 2.4;
+/** The band on a plinth's top in its guardian's colour: from … to (parts of the plinth's radius). */
+export const PLINTH_BAND: readonly [number, number] = [0.7, 0.86];
 /** The growth limit (the map's `growthOf` keeps it too; the arena never draws more). */
 export const GROW_LIMIT = 1.6;
 export const arenaGrowth = (grown: number): number => Math.min(GROW_LIMIT, growthOf(grown));
@@ -259,55 +276,36 @@ export function project(v: ArenaView, p: Vec3): { readonly x: number; readonly y
 export const projectAt = (v: ArenaView, x: number, y: number, h: number): { readonly x: number; readonly y: number; readonly w: number } => project(v, to3(x, y, h));
 
 /**
- * The camera that shows all of `pts` (three.js space) in a w × h band, `pad` of each side kept free, seen from the learner's side at
- * `elev` (the direction is fixed; the target and the distance are found). For a fixed target what is shown shrinks steadily as the
- * camera goes back, so the distance is found by halving (perspective makes a proportional step overshoot on wide bands); then the
- * target moves so the middle of what is shown comes to the middle, a few rounds.
+ * The nearest camera that shows all of `pts` (three.js space) in a w × h band, `pad` of each side kept free, seen from the learner's
+ * side at `elev`. The direction is fixed (right = +x, no turn), so it is exact and quick: with the target moved by (tx, ty) along the
+ * camera's right and up and the eye d behind it, a point lies at depth d − a in front of the camera, a step b to the right and c up
+ * (a, b, c do not depend on d), and it is shown when |b − tx| ≤ Lx·(d − a) and |c − ty| ≤ Ly·(d − a). The smallest d for which some
+ * tx and ty exist, and the tx and ty in the middle of what is allowed, follow from four extremes; the near plane adds a bound.
  */
 export function frameView(pts: readonly Vec3[], w: number, h: number, elev: number, pad = 0.07): ArenaView {
-  let cx = 0, cy = 0, cz = 0;
-  for (const p of pts) { cx += p[0]; cy += p[1]; cz += p[2]; }
+  const s = Math.sin(elev), c = Math.cos(elev);
+  const tanH = Math.tan((ARENA_FOV * Math.PI) / 360), aspect = w / Math.max(1, h), lim = 1 - pad;
+  const Lx = lim * tanH * aspect, Ly = lim * tanH;
+  /* Measured from the middle of the points (any start would do; this keeps the numbers small). */
+  let ox = 0, oy = 0, oz = 0;
+  for (const p of pts) { ox += p[0]; oy += p[1]; oz += p[2]; }
   const n = Math.max(1, pts.length);
-  let target: Vec3 = [cx / n, cy / n, cz / n];
-  const dir: Vec3 = [0, Math.sin(elev), Math.cos(elev)];
-  const at = (t: Vec3, d: number): ArenaView => viewOf([t[0] + dir[0] * d, t[1] + dir[1] * d, t[2] + dir[2] * d], t, w, h, elev);
-  /** The bounds of what is shown (NDC), or null when a point lies too near (behind the near plane). */
-  const bounds = (v: ArenaView): [number, number, number, number] | null => {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const p of pts) {
-      const s = project(v, p);
-      if (s.w <= v.near) return null;
-      const nx = (s.x / w) * 2 - 1, ny = 1 - (s.y / h) * 2;
-      if (nx < x0) x0 = nx; if (nx > x1) x1 = nx; if (ny < y0) y0 = ny; if (ny > y1) y1 = ny;
-    }
-    return [x0, y0, x1, y1];
-  };
-  const lim = 1 - pad;
-  let ext = 1;
-  for (const p of pts) ext = Math.max(ext, Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]));
-  let dist = (ext / Math.tan((ARENA_FOV * Math.PI) / 360)) * 2;
-  for (let round = 0; round < 5; round += 1) {
-    /* The nearest distance at which everything fits (centred on the present target). */
-    const fitsAt = (d: number): boolean => { const b = bounds(at(target, d)); return b !== null && Math.max(-b[0], b[2]) <= lim && Math.max(-b[1], b[3]) <= lim; };
-    let lo = ext * 0.05, hi = Math.max(dist, ext * 0.1);
-    for (let k = 0; k < 8 && !fitsAt(hi); k += 1) hi *= 2;
-    for (let k = 0; k < 30; k += 1) { const mid = (lo + hi) / 2; if (fitsAt(mid)) hi = mid; else lo = mid; }
-    dist = hi;
-    const v = at(target, dist), b = bounds(v);
-    if (b === null) break;
-    const ox = (b[0] + b[2]) / 2, oy = (b[1] + b[3]) / 2;
-    if (Math.abs(ox) < 0.002 && Math.abs(oy) < 0.002) break;
-    /* Move the target (camera axes: world[0..2] right, world[4..6] up) so the middle of what is shown comes to the middle. */
-    const tanH = Math.tan((ARENA_FOV * Math.PI) / 360), aspect = w / Math.max(1, h), W = v.world;
-    const kx = ox * dist * tanH * aspect, ky = oy * dist * tanH;
-    target = [target[0] + W[0]! * kx + W[4]! * ky, target[1] + W[1]! * kx + W[5]! * ky, target[2] + W[2]! * kx + W[6]! * ky];
+  ox /= n; oy /= n; oz /= n;
+  let bxHi = -Infinity, bxLo = Infinity, cyHi = -Infinity, cyLo = Infinity, nearD = 1;
+  for (const p of pts) {
+    const dy = p[1] - oy, dz = p[2] - oz;
+    const a = s * dy + c * dz, b = p[0] - ox, cc = c * dy - s * dz;
+    bxHi = Math.max(bxHi, b + Lx * a); bxLo = Math.min(bxLo, b - Lx * a);
+    cyHi = Math.max(cyHi, cc + Ly * a); cyLo = Math.min(cyLo, cc - Ly * a);
+    /* In front of the near plane (`viewOf`: near = max(0.5, 0.2 d)) with a little room. */
+    nearD = Math.max(nearD, a + 0.6, (a + 0.1) / 0.8);
   }
-  /* After the last move: the nearest distance that still shows everything. */
-  let lo = ext * 0.05, hi = dist * 1.5;
-  const fitsNow = (d: number): boolean => { const b = bounds(at(target, d)); return b !== null && Math.max(-b[0], b[2]) <= lim && Math.max(-b[1], b[3]) <= lim; };
-  for (let k = 0; k < 8 && !fitsNow(hi); k += 1) hi *= 2;
-  for (let k = 0; k < 30; k += 1) { const mid = (lo + hi) / 2; if (fitsNow(mid)) hi = mid; else lo = mid; }
-  return at(target, hi);
+  if (pts.length === 0) { bxHi = 1; bxLo = -1; cyHi = 1; cyLo = -1; }
+  const d = Math.max(nearD, (bxHi - bxLo) / (2 * Lx), (cyHi - cyLo) / (2 * Ly));
+  const tx = (bxHi + bxLo) / 2, ty = (cyHi + cyLo) / 2;
+  /* Camera right (1, 0, 0), up (0, c, −s), back (0, s, c). */
+  const target: Vec3 = [ox + tx, oy + c * ty, oz - s * ty];
+  return viewOf([target[0], target[1] + s * d, target[2] + c * d], target, w, h, elev);
 }
 
 /* -- The layout ---------------------------------------------------------------------------------------------------------------------- */
@@ -347,9 +345,9 @@ export interface ArenaLayout {
   readonly view: ArenaView;
 }
 
-const PLINTH_R = 0.42, PLINTH_H = 0.14, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.84, U_K = 0.2, UP_K = 0.2;
+const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.84, U_K = 0.2, UP_K = 0.2;
 /** Column spacing (guardian heights): a few in one row, many in one row, two rows (each row's neighbours twice as far apart). */
-const COL_FEW = 1.7, COL_ONE = 1.35, COL_TWO = 1.0;
+const COL_FEW = 1.7, COL_ONE = 1.35, COL_TWO = 1.04;
 /** The head's top for a person 1 high (`figure.personSpheres`: head at 0.84, radius 0.15). */
 export const HEAD_TOP = 0.99;
 const jit = (id: string, k: string): number => hashOf(`${id}~${k}`) - 0.5;
@@ -417,7 +415,7 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
   const ids = members.map((g) => g.id);
   const n = ids.length;
   const W = Math.max(1, w), H = Math.max(1, h), elev = elevOf(W / H);
-  const rb = scope === 'tower' ? 1.2 : 1 + 0.04 * n, rim = 0.1;
+  const rb = scope === 'tower' ? 0.9 : 1 + 0.04 * n, rim = 0.1;
   const thickOf = (R: number): number => Math.max(0.22, 0.03 * R);
   /* The camera of the unit floor; for a floor of radius R it is the same, R times as far (the depth of the rows comes from it). */
   const unitPts: Vec3[] = [];
@@ -428,7 +426,7 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
     const ok = (R: number): boolean => placeAll(ids, unit.map((c) => c * R), R, st, viewAt(R)) !== null;
     let lo = 0.5, hi = 6 + 3 * n;
     if (!ok(hi)) { hi *= 3; if (!ok(hi)) return null; }
-    for (let i = 0; i < 28; i += 1) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+    for (let i = 0; i < 22; i += 1) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
     return hi;
   };
   let best: { st: Stand; R: number; px: number; placed: Placed[]; view: ArenaView; lightsW: number } | null = null;
@@ -511,12 +509,20 @@ export interface ArenaFigure {
   /** Whether he asks now (stands in front). */
   readonly asking: boolean;
 }
-export interface ArenaPlinth { readonly id: string; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number }
+/** A plinth: `hue` is its guardian's (a band along the edge of its top is in his colour, `PLINTH_BAND`, so the shape reads as his). */
+export interface ArenaPlinth { readonly id: string; readonly hue: number; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number }
 /** A soft light (a billboard): its middle, diameter (world units), warm or cool, opacity; `ring` 0 … 1: the outline that keeps it
- *  readable on the light floor (the travelling light and a light going out have none). */
+ *  readable on the light floor (the travelling light and a light going out have none); −1: only its core, no outline and no glow
+ *  (the inside of a line: a line is drawn once with outlines, then once more with cores over them, so only its edge keeps one). */
 export interface ArenaLight { readonly x: number; readonly y: number; readonly z: number; readonly d: number; readonly warm: boolean; readonly a: number; readonly ring: number }
 export interface ArenaFlower { readonly x: number; readonly y: number; readonly size: number; readonly tone: number; readonly k: number; readonly a: number }
 export interface ArenaWater { readonly level: number; readonly a: number }
+/** The basin's inside (part of its radius; the rest is the rim). */
+export const BASIN_IN = 0.86;
+/** The water's surface for a share won: its AREA is the share of the basin's inside (it fills from the middle out, as in a bowl),
+ *  and it lies a little higher the more there is. */
+export const waterSurface = (b: { readonly r: number; readonly rim: number }, level: number): { readonly r: number; readonly h: number } =>
+  ({ r: b.r * BASIN_IN * 0.985 * Math.max(0.08, Math.sqrt(clamp01(level))), h: 0.012 + clamp01(level) * b.rim * 0.72 });
 export interface ArenaDraw {
   readonly figures: readonly ArenaFigure[];
   readonly plinths: readonly ArenaPlinth[];
@@ -575,10 +581,11 @@ function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, c
     const ly = lightsLayout(n, warm);
     if (ly.kind !== 'line') return;
     const unit = Math.min(u, spotW / (ly.len + 2));
-    const len = ly.len * unit, M = Math.max(3, Math.round(ly.len / 0.42));
-    for (let i = 0; i < M; i += 1) {
+    const len = ly.len * unit, M = Math.max(3, Math.round(ly.len / 0.2) + 1);
+    /* Once with outlines and glow, then the cores over them: one smooth bar with an outline round it. */
+    for (const ring of [1, -1]) for (let i = 0; i < M; i += 1) {
       const t = i / (M - 1), x = cx - len / 2 + t * len;
-      out.push({ x, y: cy, z: cz, d: 1.25 * unit, warm: t * len >= len - (ly.warmLen * unit) - 1e-6 && ly.warmLen > 0, a: a * alpha, ring: i === 0 || i === M - 1 ? 1 : 0.6 });
+      out.push({ x, y: cy, z: cz, d: 1.25 * unit, warm: t * len >= len - (ly.warmLen * unit) - 1e-6 && ly.warmLen > 0, a: a * alpha, ring });
     }
   };
   const isLine = (n: number): boolean => n > 7;
@@ -679,7 +686,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     }
     /* Given way and done: his plinth has sunk into the floor, only the flowers stand there. */
     if (g.gaveWay && tW6 === Infinity) continue;
-    if (sink < 1 && plinthA > 0.005) plinths.push({ id: g.id, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink, alpha: plinthA });
+    if (sink < 1 && plinthA > 0.005) plinths.push({ id: g.id, hue: g.hue, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink, alpha: plinthA });
     const fw = forwardOf(s, g.id, g.gaveWay, now);
     const x = sp.x + (sp.fx - sp.x) * fw.f, y = sp.y + (sp.fy - sp.y) * fw.f;
     /* Off his plinth onto the floor while he steps forward (the plinth is low). */
@@ -761,4 +768,17 @@ export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
     const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2;
     out.push(box(f.id, [projectAt(v, f.x - lw, f.y, top - 0.5 * L.u), projectAt(v, f.x + lw, f.y, top - 0.5 * L.u), projectAt(v, f.x - lw, f.y, top + 0.85 * L.u), projectAt(v, f.x + lw, f.y, top + 0.85 * L.u)]));
   }
-  
+  return out;
+}
+/** Pairs of guardians whose boxes meet (more than `slack` px into each other); boxes of one guardian never count. */
+export function overlaps(b: readonly ScreenBox[], slack = 0.5): [string, string][] {
+  const out: [string, string][] = [], seen = new Set<string>();
+  for (let i = 0; i < b.length; i += 1) for (let j = i + 1; j < b.length; j += 1) {
+    const p = b[i]!, q = b[j]!;
+    if (p.id === q.id) continue;
+    const key = p.id < q.id ? `${p.id}|${q.id}` : `${q.id}|${p.id}`;
+    if (seen.has(key)) continue;
+    if (Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > slack && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > slack) { seen.add(key); out.push([p.id, q.id]); }
+  }
+  return out;
+}

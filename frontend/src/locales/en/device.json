@@ -4,7 +4,6 @@
       "off": "Keep on this device",
       "on": "On this device",
       "busy": "Saving…",
-      "part": "Saving… {n}%",
       "failed": "Not saved"
     },
     "title": "This world on this device",

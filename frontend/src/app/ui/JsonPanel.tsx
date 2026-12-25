@@ -203,7 +203,9 @@ export function JsonPanel({
     try {
       result.current = await onImport(parsed.value, (what, at, total) => {
         setStage(what);
-        setImporting(at !== undefined && total !== undefined && total > 0 ? { kind: 'running', run: n, done: at, total } : { kind: 'running', run: n });
+        /* a step without a number keeps the last real one (the fill never falls back to the calm loop in the middle of a run) */
+        setImporting((was) => (at !== undefined && total !== undefined && total > 0 ? { kind: 'running', run: n, done: at, total }
+          : was.kind === 'running' && was.run === n ? was : { kind: 'running', run: n }));
       });
       setImporting({ kind: 'done', run: n });
     } catch (e) {

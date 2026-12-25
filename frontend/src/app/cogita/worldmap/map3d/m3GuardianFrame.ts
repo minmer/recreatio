@@ -66,7 +66,7 @@ export class GuardianFrame {
 
   until(g: GuardiansDrawn | undefined, motion: M3Motion): number {
     if (motion !== 'full') return 0;
-    return Math.max(guardiansUntil(g), this.track.until());
+    return Math.max(guardiansUntil(g, this.skipped), this.track.until());
   }
 
   frame(g: GuardiansDrawn | undefined, now: number, motion: M3Motion,

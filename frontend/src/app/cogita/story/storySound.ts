@@ -619,4 +619,11 @@ export function createStorySound(lib: CogitaLibrary, events: StoryAudioEvents, d
       clip = null;
       const ms = session();
       if (ms !== null) {
-        for (const action of ['play', 'pause', 'seekbackward', 'nexttrack', 'seekto']) { tr
+        for (const action of ['play', 'pause', 'seekbackward', 'nexttrack', 'seekto']) { try { ms.setActionHandler(action, null); } catch { /* see above */ } }
+        if (meta !== null) { try { ms.metadata = null; } catch { /* see above */ } }
+        ms.playbackState = 'none';
+      }
+    }
+  };
+  return api;
+}

@@ -43,7 +43,6 @@ import { baseLang, type Lang } from './lang';
 import { motionWords } from './motionWords';
 import { noteAnswerSource, onKnown } from './rewardBus';
 import { RewardIcon } from './RewardViews';
-import { motionLevel } from '../ui/motion';
 import { later } from '../ui/later';
 import type { Mark, Spacing } from './knowness';
 import { scoreRef } from './scoreColour';
@@ -603,26 +602,13 @@ function MatchResult({ card, given, leftOrder, next }: { card: Card; given: unkn
 /* -- Was richtig war ------------------------------------------------------------------------- */
 
 /**
- * 2026-11-05 (Prompt 17) — DER ANTEIL ZÄHLT HOCH („75 %"), wenn die Teile der Antwort ihr Ergebnis gezeigt haben (`delay`);
- * ohne volle Bewegung (Animacje) steht er gleich da.
+ * 2026-11-05 (Prompt 17) — der Anteil der Antwort („75 %"), in der Farbe des Anteils (rot → orange → gelb → grün).
+ * 2026-12-25 (MOTION-ORDER §5: no run-up counters; M9: after an answer only the colour changes) — it stands at once, it no longer
+ * counts up. `delay` is kept for the callers.
  */
-function CountPercent({ value, delay }: { value: number; delay: number }) {
+function CountPercent({ value }: { value: number; delay: number }) {
   const target = Math.max(0, Math.min(1, value));
-  const [shown, setShown] = useState(() => (motionLevel() === 'full' ? 0 : target));
-  useEffect(() => {
-    if (motionLevel() !== 'full') { setShown(target); return undefined; }
-    let raf = 0;
-    const t0 = performance.now() + delay;
-    const tick = (t: number) => {
-      const k = Math.max(0, Math.min(1, (t - t0) / 520));
-      setShown(target * (1 - (1 - k) ** 3));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, delay]);
-  /* 2026-11-12 — in der Farbe des Anteils (rot → orange → gelb → grün), sie wandert mit dem Hochzählen. */
-  return <span ref={scoreRef(shown)} className="cg-count cg-score" data-count={Math.round(target * 100)}>{percent(shown)}</span>;
+  return <span ref={scoreRef(target)} className="cg-count cg-score" data-count={Math.round(target * 100)}>{percent(target)}</span>;
 }
 
 /** Formen, deren Antwort nach der Prüfung mit ihren Marken stehen bleibt — dort steht das Ergebnis, nicht in einem langen Satz. */

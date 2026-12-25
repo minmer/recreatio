@@ -165,8 +165,9 @@ Object.defineProperty(window,'visualViewport',{value:t,configurable:true});}})()
 const HELPERS = `(() => {
   const R = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
   const vis = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; };
-  const q = (s) => document.querySelector(s);
-  const qa = (s) => [...document.querySelectorAll(s)];
+  /* 2026-12-24 (MOTION-ORDER M2): the fading copy of a closed box (inert, 140 ms, ui/above.ts leaveAbove) is not a box: never found */
+  const qa = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[inert]'));
+  const q = (s) => qa(s)[0] || null;
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
   const click = async (s) => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('nothing at ' + s); e.click(); await frame(); };
   const key = async (k, o = {}) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })); await frame(); };
@@ -175,8 +176,8 @@ const HELPERS = `(() => {
   const W = (k) => k.split('.').reduce((a, b) => (a == null ? a : a[b]), window.__recreatioI18n.dicts[lang].bench);
   /* what lies open over the object: the one box, the task panel, what rises */
   const boxes = () => qa('.bn-box, .bn-cover, .bn-rise:not([hidden])').filter(vis).length;
-  /* the box rises in (140 ms): measured where it stands */
-  const settle = () => { for (const e of qa('.bn-box, .bn-rise')) for (const a of e.getAnimations()) a.finish(); };
+  /* the box rises in (140 ms; MOTION-ORDER M2: the inner .mo-above grows, so the box's subtree): measured where it stands */
+  const settle = () => { for (const e of qa('.bn-box, .bn-rise')) for (const a of e.getAnimations({ subtree: true })) a.finish(); };
   /* a box above its thing follows it frame by frame (the picture may glide once when it opens): wait until it stands still */
   const steady = async () => { let was = ''; for (let i = 0; i < 40; i += 1) { const b = q('.bn-box'); const now = b ? b.style.transform + '|' + JSON.stringify(R(b)) : ''; if (now === was) return; was = now; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20))); } };
   const m = () => {
@@ -190,7 +191,7 @@ const HELPERS = `(() => {
     return { mode: q('[data-bn-line-mode]') ? q('[data-bn-line-mode]').dataset.bnLineMode : '', word: q('.bn-line-mode-word') ? q('.bn-line-mode-word').textContent : '',
       text: q('.bn-line-text') ? q('.bn-line-text').textContent : '', way: way ? way.textContent.trim() : '', act: act ? act.textContent.trim() : '' }; };
   const word = (i, obj = 'text') => q('[data-demo="' + obj + '"] [data-w="' + i + '"]');
-  const openTools = async () => { if (!q('.bn-box[data-bn-box="tools"]')) await click('[data-bn-toolc]'); if (!q('.bn-box[data-bn-box="tools"]')) throw new Error('the box of tools did not open'); };
+  const openTools = async () => { if (!q('.bn-box[data-bn-box="tools"]')) await click('[data-bn-toolc]'); if (!q('.bn-box[data-bn-box="tools"]')) throw new Error('the box of tools did not open'); settle(); };
   /* two taps: the tool circle, then the tile */
   const take = async (sel) => { await openTools(); const e = q('.bn-box [data-bn-entry' + sel + ']'); if (!e) throw new Error('no tile ' + sel); await click(e); };
   const groupTile = (name) => qa('.bn-box [data-bn-entry="each:groups"]').find((e) => e.textContent.includes(name));

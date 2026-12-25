@@ -192,9 +192,8 @@
       "other": "{count} entries marked as not the same"
     },
     "note": "Your note",
-    "save": "Save note",
-    "saved": "Saved",
     "failed": "Your notes could not be saved right now.",
-    "private": "Only you see these notes — not the people themselves, and nobody else."
+    "private": "Only you see these notes — not the people themselves, and nobody else.",
+    "readOnly": "This note stays as it is. New notes about people come once your account has made its own keys."
   }
 }

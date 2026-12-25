@@ -181,9 +181,9 @@
 /* 2026-12-24 (MOTION-ORDER W8 + the owner: "come here, I have something for you") — THE INVITATION OF THE NEXT STEP: a small pill
    above its thing says what waits there (a tap opens its box), and a soft light breathes on the thing itself (.mo-glow, centred on the
    anchor: the pill's bottom stands --wk-above-gap above it, sideways at --wk-above-tip). The map below stands still. */
-.rg-next-arrow { justify-items: center; pointer-events: none; }
+.wk-above.rg-next-arrow { z-index: 6; justify-items: center; pointer-events: none; }
 /* 2026-12-24 (the owner) — close up at rest: the name of the tower nearest the middle, small and quiet above it (never a target). */
-.rg-centre-name { pointer-events: none; justify-items: center; }
+.wk-above.rg-centre-name { z-index: 5; pointer-events: none; justify-items: center; }
 .rg-centre-name-text { padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink); box-shadow: 0 0 0 1px var(--wk-line); font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 .rg-next-invite { pointer-events: auto; position: relative; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.25rem; max-width: min(16rem, 80vw); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid color-mix(in oklab, var(--wk-accent) 55%, var(--wk-line)); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: scale var(--mo-press) var(--mo-out); }
 .rg-next-invite:active { scale: var(--mo-give); }
@@ -237,6 +237,9 @@
 /* M8 — the search in the book's head: the field grows to the left out of its symbol (.mo-search); "?" keeps its corner. */
 .rg-book-head { padding-right: calc(var(--wk-space-2) + 3.5rem); }
 .rg-book-head.is-finding h2 { display: none; }
+/* The host's own full-screen buttons (embedded mode) lie at the stage's top right, over the book's head and its search: away while the
+   book is open (it is a short visit; closing it brings them back). */
+.cg-wm-host:has([data-rg-book]) .cg-wm-fullbtns { display: none; }
 .rg-find { position: relative; flex: 1 1 auto; display: flex; justify-content: flex-end; min-width: 2.75rem; max-width: 22rem; height: 2.75rem; margin-left: auto; }
 .rg-find-field { position: absolute; inset: 0; display: flex; align-items: center; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); }
 .rg-find-field.mo-search.is-keys, .rg-find-field.mo-search.is-keys.is-shut { transition: none; }
@@ -260,3 +263,9 @@
 .rg-run.is-away { visibility: hidden; pointer-events: none; }
 .rg-moment { position: absolute; left: 0; right: 0; bottom: calc(var(--rg-dock-b, 0px) + var(--wk-space-3)); z-index: 8; display: flex; justify-content: center; padding: 0 var(--wk-space-3); pointer-events: none; }
 .rg-moment > * { pointer-events: auto; }
+/* P6 (owner 2026-12-24) — the guardians' arena between the questions: one band in the middle of the stage over the still map (a light
+   veil calms it), the answer's line below it (.rg-moment). It only fades in and out (M3: a window fades; off: at once). */
+.rg-arena { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: calc(var(--rg-tt, 0px) + var(--wk-space-3)) var(--wk-space-3) calc(var(--rg-dock-b, 0px) + 5.5rem); background: color-mix(in srgb, var(--wk-surface) 55%, transparent); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--mo-change) var(--mo-out), visibility var(--mo-change); }
+.rg-arena.is-shown { opacity: 1; visibility: visible; }
+.rg-arena > .cg-arena { width: min(100%, 48rem); box-shadow: var(--wk-shadow-pop); }
+.rg-arena.is-shown > .cg-arena { pointer-events: auto; }

@@ -59,7 +59,8 @@ const handedTo = (name: string | undefined) => {
 export function useSlowShow(ready: boolean, name?: string): SwapPhase {
   const [first] = useState(() => {
     const h = handedTo(name);
-    return { phase: (h?.shownAt != null ? 'shown' : ready ? 'direct' : 'hidden') as SwapPhase, since: h?.since ?? performance.now(), shownAt: h?.shownAt ?? 0 };
+    /* since: -1 = from the moment the empty place is on the screen (the first layout), not from the first render */
+    return { phase: (h?.shownAt != null ? 'shown' : ready ? 'direct' : 'hidden') as SwapPhase, since: h?.since ?? -1, shownAt: h?.shownAt ?? 0 };
   });
   const [phase, setPhase] = useState<SwapPhase>(first.phase);
   const now = useRef<SwapPhase>(phase);
@@ -86,7 +87,7 @@ export function useSlowShow(ready: boolean, name?: string): SwapPhase {
     };
     const show = (): void => { shownAt.current = performance.now(); go('shown'); };
     const wait = (fresh: boolean): void => {
-      if (fresh) since.current = performance.now();
+      if (fresh || since.current < 0) since.current = performance.now();
       go('hidden');
       later(Math.max(0, SWAP_SHOW_AFTER - (performance.now() - since.current)), show);
     };
@@ -180,14 +181,17 @@ function SlowPlaceholder({ name, children }: { readonly name: string; readonly c
   const [start] = useState(() => {
     const h = handedTo(name);
     if (h?.shownAt != null) seenSince.set(name, h.shownAt);
-    return { seen: h?.shownAt != null, since: h?.since ?? performance.now() };
+    return { seen: h?.shownAt != null, since: h?.since ?? -1 };
   });
   const [seen, setSeen] = useState(start.seen);
+  /* the 200 ms count from the moment the empty place is on the screen (its first layout), or go on from the Swap that stood before */
+  const since = useRef(start.since);
+  useLayoutEffect(() => { if (since.current < 0) since.current = performance.now(); }, []);
   useEffect(() => {
     if (seen) return undefined;
-    const id = window.setTimeout(() => { seenSince.set(name, performance.now()); setSeen(true); }, Math.max(0, SWAP_SHOW_AFTER - (performance.now() - start.since)));
+    const id = window.setTimeout(() => { seenSince.set(name, performance.now()); setSeen(true); }, Math.max(0, SWAP_SHOW_AFTER - (performance.now() - since.current)));
     return () => window.clearTimeout(id);
-  }, [seen, name, start.since]);
+  }, [seen, name]);
   return <div className={`ui-slow${seen ? '' : ' is-wait'}`} aria-hidden={seen ? undefined : true} data-slow={seen ? 'shown' : 'hidden'}>{children}</div>;
 }
 
