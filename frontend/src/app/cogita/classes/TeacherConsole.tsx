@@ -4,7 +4,8 @@
  * (`ClassesTab.tsx`) und für den Baustein „Nauczyciel — moje klasy" einer Seite (`pages/parts/classParts.tsx`).
  *
  * <code>
- *   die Klassen der Baza + „Nowa klasa"           wie bisher (eine Karte je Klasse, QR, Postępy, Plan, Jednostki)
+ *   die Klassen der Baza + „Nowa klasa" (2026-12-25: der Bauplan „Klasse" von People & Groups, dann `attachBase`) und
+ *   „Użyj tej bazy w …" für Gruppen, die ich führe                  (eine Karte je Klasse, QR, Postępy, Plan, Jednostki)
  *   eine Klasse geöffnet: Reiter
  *     Uczniowie    jede Person mit Namen — Plätze (ohne Konto) und Konten, die beigetreten sind; ein Platz: „Pokaż link"
  *                  (wieder lesbar, 0046), „Nowy link" (der alte hört auf, die Fortschritte bleiben), „Usuń z klasy"
@@ -15,11 +16,11 @@
  * </code>
  */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { QrCode } from '../../ui/QrCode';
 
-import { myEpochKeys } from '../../areas/area';
+import { loadAreas, myEpochKeys } from '../../areas/area';
 import { loadAreaControllerState } from '../../areas/controllers';
 import { areaKeys, loadAreaNames, openNames } from '../../chat/chat';
 import { fmtDate, useT } from '../../core/i18n';
@@ -39,7 +40,10 @@ import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from '../live';
 import { CLASS_SESSION_KINDS } from './classSessionModel';
 import { useAsync, useCtx } from '../ui';
 import { bareGuestName, classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
-import { classDeletion, classJoinLink, classOpening, closeJoining, createClass, deleteClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
+import {
+  attachBase, classDeletion, classJoinLink, classOpening, closeJoining, deleteClass, groupsToAttach, learnersOf, moveClassUnderBase, myClasses, renewJoinLink,
+  type AttachStage, type GroupToAttach
+} from './classes';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { FollowBar } from '../follow/FollowBar';
 import { startFollow, stopFollow, useFollowLive } from '../follow/followHost';
@@ -49,6 +53,8 @@ import { refOfHolder } from '../../people/refs';
 import './classes.css';
 
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
+/* 2026-12-25 (P5) — „Nowa grupa" von People & Groups, erst beim Klick geladen. */
+const NewGroup = lazy(() => import('../../groups/NewGroup').then((m) => ({ default: m.NewGroup })));
 
 /** Was die Konsole von aussen bekommt: der Reiter „Świat klasy" (die Teilwelt), wenn es ihn gibt. */
 export interface ConsoleSlots {
@@ -101,7 +107,7 @@ export function TeacherConsole({ slots = {}, focus }: { slots?: ConsoleSlots; fo
       <p className="wk-lede">{t('cogitaClass.tab.lede')}</p>
       {opening === undefined ? null : opening === null
         ? <p className="wk-note">{t('cogitaClass.tab.cannot')}</p>
-        : <NewClass onMade={(klass, url) => { setTick((n) => n + 1); setOpenId(klass.areaId); setShown({ klass, url }); }} base={base} />}
+        : <NewClass onMade={(klass, url) => { setTick((n) => n + 1); setOpenId(klass.areaId); if (url !== null) setShown({ klass, url }); }} base={base} tick={tick} />}
       {list === null ? <Loading lines={2} />
         : list.length === 0 ? <p className="wk-empty">{t('cogitaClass.tab.empty')}</p>
         : (
@@ -118,38 +124,94 @@ export function TeacherConsole({ slots = {}, focus }: { slots?: ConsoleSlots; fo
   );
 }
 
-function NewClass({ base, onMade }: { base: { libraryId: string; areaId: string; name: string }; onMade: (klass: ClassOf, url: string) => void }) {
+/*
+  2026-12-25 — Cogita-Auftrag, Paket 5 „EINE KLASSE IST EINE GRUPPE": Cogita legt keine Klasse mehr selbst an. „Nowa klasa" öffnet
+  „Nowa grupa" von People & Groups mit dem Bauplan „Klasse" (unter dem Bereich der Baza, wenn ich dort führe); ist sie angelegt,
+  hängt `attachBase` ihr die Baza an — ein Weg. Gruppen, die ich führe und die lernen können, bekommen die Baza mit EINEM Tipp.
+  Der QR-Code kommt, wenn das Fenster der Gruppe zu ist (dort stehen noch die Links der Lehrkräfte und der Eltern).
+*/
+function NewClass({ base, onMade, tick }: { base: { libraryId: string; areaId: string; name: string }; onMade: (klass: ClassOf, url: string | null) => void; tick: number }) {
   const t = useT();
-  const { me, lib, writes } = useCtx();
-  const [name, setName] = useState('');
-  const [stage, setStage] = useState<ClassStage | null>(null);
+  const { me, who, lib, writes } = useCtx();
+  const [groups, setGroups] = useState<readonly GroupToAttach[]>([]);
+  /** Das Fenster „Nowa grupa": `undefined` zu; sonst unter welchem Bereich es beginnt. */
+  const [making, setMaking] = useState<string | null | undefined>(undefined);
+  const [stage, setStage] = useState<AttachStage | 'open' | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const go = (e: FormEvent) => {
-    e.preventDefault();
-    if (me === null || stage !== null) return;
-    if (name.trim() === '') { setFailed(t('cogitaClass.err.needName')); return; }
+  const [note, setNote] = useState<string | null>(null);
+  /* Was angehängt ist, während das Fenster der Gruppe noch offen ist — gezeigt, wenn es zugeht. */
+  const waiting = useRef<{ readonly klass: ClassOf; readonly url: string | null } | null>(null);
+  const windowOpen = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    void groupsToAttach(lib.libraryId, tick > 0).then((found) => { if (alive) setGroups(found); }, () => { if (alive) setGroups([]); });
+    return () => { alive = false; };
+  }, [lib.libraryId, tick]);
+
+  const done = (klass: ClassOf, url: string | null) => {
+    setNote(url === null ? t('cogitaClass.tab.attachedNoCode', { name: klass.name }) : null);
+    onMade(klass, url);
+  };
+  const attach = (areaId: string) => {
+    if (me === null) return;
     setFailed(null);
-    setStage('area');
-    void createClass(me, base, name, setStage).then(async (made) => {
+    setNote(null);
+    setStage('base');
+    void attachBase(me, base, areaId, setStage).then(async (made) => {
       /*
         2026-11-25 (Eigentümer: „was ich nicht gewählt habe, gibt es für die Schüler nicht") — eine neue Klasse sieht zuerst NICHTS:
         ihr Widok ist „nur das Gewählte" ohne Wahl; die Lehrerin wählt unter „Świat klasy" auf der Karte.
       */
       if (writes) await setClassView(lib, made.klass, { tags: [], places: [], withBase: false, optIn: true, showPlaces: [], showSections: [] }, t('cogitaSubWorld.viewName', { name: made.klass.name }), baseWorldViewOf(lib)).catch(() => undefined);
-      setName('');
-      onMade(made.klass, made.url);
+      if (windowOpen.current) waiting.current = made;
+      else done(made.klass, made.url);
     }, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed'))).finally(() => setStage(null));
   };
+  const open = () => {
+    if (stage !== null) return;
+    setStage('open');
+    /* Unter dem Bereich der Baza, wenn ich ihn führe (dort steht, wer für die Daten geradesteht); sonst wählt die Lehrerin. */
+    void loadAreas().then((r) => r.areas.find((a) => a.areaId.toLowerCase() === base.areaId.toLowerCase()), () => undefined).then((row) => {
+      windowOpen.current = true;
+      setMaking(row !== undefined && row.myLevel === 'admin' && row.personal !== true && (row.ownChat ?? null) === null ? row.areaId : null);
+    }).finally(() => setStage((s) => (s === 'open' ? null : s)));
+  };
+  const close = () => {
+    windowOpen.current = false;
+    setMaking(undefined);
+    const made = waiting.current;
+    waiting.current = null;
+    if (made !== null) done(made.klass, made.url);
+  };
+
+  const busy = stage !== null;
   return (
-    <form className="cl-new" onSubmit={go} data-class-new="">
-      <label className="wk-field">
-        <span>{t('cogitaClass.tab.name')}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('cogitaClass.tab.namePlaceholder')} maxLength={120} data-class-name="" />
-      </label>
-      <button type="submit" className="wk-btn" disabled={stage !== null} data-class-create=""><Icon name="plus" />{t('cogitaClass.tab.create')}</button>
-      {stage !== null && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{t(`cogitaClass.tab.stage.${stage}`)}</p>}
-      {failed !== null && <p className="wk-error">{failed}</p>}
-    </form>
+    <div className="cl-new" data-class-new="">
+      <div className="cl-new-row">
+        <button type="button" className="wk-btn" onClick={open} disabled={busy || who === null} data-class-create=""><Icon name="plus" />{t('cogitaClass.tab.newClass')}</button>
+      </div>
+      {groups.length > 0 && (
+        <>
+          <p className="wk-card-muted">{t('cogitaClass.tab.attachLede')}</p>
+          <ul className="cl-new-groups">
+            {groups.map((g) => (
+              <li key={g.areaId}>
+                <button type="button" className="wk-btn wk-btn-line" onClick={() => attach(g.areaId)} disabled={busy} data-class-attach={g.areaId}>{t('cogitaClass.tab.attach', { name: g.name })}</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {stage !== null && stage !== 'open' && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{t(`cogitaClass.tab.attachStage.${stage}`)}</p>}
+      {note !== null && <p className="wk-note" role="status">{note}</p>}
+      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+      {making !== undefined && who !== null && (
+        <Suspense fallback={null}>
+          <NewGroup who={who} parentAreaId={making} preferred="class" onClose={close} onMade={attach} />
+        </Suspense>
+      )}
+    </div>
   );
 }
 
@@ -337,11 +399,15 @@ export function useStudents(klass: ClassOf, tick: number): { readonly list: read
     void (async () => {
       try {
         const seats = (await loadSeats(klass.areaId)).seats.filter((s) => s.revokedAt === null);
-        /* Konten: wer einen Code dieser Klasse eingelöst hat (auch einen älteren, erneuerten) und ihn noch hält. */
+        /*
+          Konten: wer einen Code dieser Klasse eingelöst hat (auch einen älteren, erneuerten) und ihn noch hält — 2026-12-25
+          (Paket 5) auch über einen anderen Link, der die lernende Rolle gibt (etwa einen der Gruppe ohne Ziel).
+        */
         const aim = classAim(klass.areaId, lib.libraryId);
+        const learns = (await learnersOf(klass).catch(() => klass.studentsRoleId))?.toLowerCase() ?? null;
         const redeemed = new Map<string, string>();
         for (const row of (await loadLinks().catch(() => ({ invites: [] }))).invites) {
-          if ((row.aim ?? '').toLowerCase() !== aim) continue;
+          if ((row.aim ?? '').toLowerCase() !== aim && (learns === null || !row.roles.some((r) => r.toLowerCase() === learns))) continue;
           for (const r of row.redeemed) if (r.active && (!redeemed.has(r.roleId) || r.at < redeemed.get(r.roleId)!)) redeemed.set(r.roleId, r.at);
         }
         const names = new Map<string, string>();

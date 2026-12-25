@@ -15,6 +15,7 @@ import '../steps/personSection';
 import '../chat/personSection';
 import '../cogita/personSection';
 import './notesSection';
+import '../cogita/notes/NotesPlaces';
 
 /* Die Quellen des letzten Kontakts (`traces.ts`), die kein eigener Abschnitt mitbringt. */
 import '../phone/personTraces';

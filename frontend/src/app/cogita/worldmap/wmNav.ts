@@ -28,6 +28,8 @@ export interface NavSession {
    * des Weges") — ÜBERSPRUNGENE SCHRITTE (ihre Schlüssel): der Plan lässt sie weg, die Kette zeigt sie als übersprungen.
    */
   readonly skipped?: readonly string[];
+  /** 2026-12-25 — a region learned whole: every one of these towers is conquered on the way (`wmPlan` `all`). */
+  readonly all?: readonly string[];
 }
 
 /** Der Plan ohne die übersprungenen Schritte. */
@@ -120,12 +122,13 @@ export function keptNav(scope: string): NavSession | null {
   try {
     const raw = window.sessionStorage.getItem(navKey(scope));
     if (raw === null) return null;
-    const v = JSON.parse(raw) as { target?: unknown; choices?: unknown; paused?: unknown; skipped?: unknown };
+    const v = JSON.parse(raw) as { target?: unknown; choices?: unknown; paused?: unknown; skipped?: unknown; all?: unknown };
     if (typeof v.target !== 'string' || v.target === '') return null;
     const choices = new Map<string, string>();
     if (Array.isArray(v.choices)) for (const pair of v.choices) if (Array.isArray(pair) && typeof pair[0] === 'string' && typeof pair[1] === 'string') choices.set(pair[0], pair[1]);
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x): x is string => typeof x === 'string') : [];
-    return { target: v.target, choices, ...(v.paused === true ? { paused: true } : {}), ...(skipped.length > 0 ? { skipped } : {}) };
+    const all = Array.isArray(v.all) ? v.all.filter((x): x is string => typeof x === 'string') : [];
+    return { target: v.target, choices, ...(v.paused === true ? { paused: true } : {}), ...(skipped.length > 0 ? { skipped } : {}), ...(all.length > 0 ? { all } : {}) };
   } catch { return null; }
 }
 
@@ -165,6 +168,6 @@ export const refreshedNow = (all: ReadonlyMap<string, number>, now = Date.now())
 export function keepNav(scope: string, nav: NavSession | null): void {
   try {
     if (nav === null) window.sessionStorage.removeItem(navKey(scope));
-    else window.sessionStorage.setItem(navKey(scope), JSON.stringify({ target: nav.target, choices: [...nav.choices], ...(nav.paused === true ? { paused: true } : {}), ...(nav.skipped !== undefined && nav.skipped.length > 0 ? { skipped: nav.skipped } : {}) }));
+    else window.sessionStorage.setItem(navKey(scope), JSON.stringify({ target: nav.target, choices: [...nav.choices], ...(nav.paused === true ? { paused: true } : {}), ...(nav.skipped !== undefined && nav.skipped.length > 0 ? { skipped: nav.skipped } : {}), ...(nav.all !== undefined && nav.all.length > 0 ? { all: nav.all } : {}) }));
   } catch { /* ohne Speicher: nur bis zum Neuladen */ }
 }

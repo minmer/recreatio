@@ -296,7 +296,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          box={p.box ?? null} arrow={p.arrow ?? null} names={p.names ?? NO_NAMES} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
+          box={p.box ?? null} arrow={p.arrow ?? null} trace={p.trace ?? null} names={p.names ?? NO_NAMES} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}

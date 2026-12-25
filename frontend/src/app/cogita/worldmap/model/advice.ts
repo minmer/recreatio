@@ -74,6 +74,18 @@ export function trainingOf(world: ModelWorld, state: ModelState, reading: RankRe
   return { region, to: next.rank, towers, effort, missing: next.effort, paths: new Map(towers.map((t) => [t, paths.get(t) ?? []] as const)) };
 }
 
+/** The whole region (owner 2026-12-25: "learn a whole region" leaves every tower known): every unconquered tower of the region and
+ *  its sub-regions (`ModelRegion.towers` holds both) that has questions, foundation first (depth, then the world's order). No rank: `to` is null. */
+export function wholeOf(world: ModelWorld, state: ModelState, region: string, paths: ReadonlyMap<string, readonly string[]> = pathsOf(world)): Training {
+  const r = world.regions.get(region);
+  if (r === undefined) return { region, to: null, towers: [], effort: 0, missing: 0, paths: new Map() };
+  const order = new Map(world.order.map((id, i) => [id, i] as const));
+  const towers = [...new Set(r.towers)].filter((id) => (world.towers.get(id)?.groups.length ?? 0) > 0 && state.towers.get(id)?.conquered !== true)
+    .sort((a, b) => world.towers.get(a)!.depth - world.towers.get(b)!.depth || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  const effort = towers.reduce((s, t) => s + world.towers.get(t)!.effort, 0);
+  return { region, to: null, towers, effort, missing: effort, paths: new Map(towers.map((t) => [t, paths.get(t) ?? []] as const)) };
+}
+
 /* -- Situations ---------------------------------------------------------------------------------------------------------------- */
 
 export type Situation =

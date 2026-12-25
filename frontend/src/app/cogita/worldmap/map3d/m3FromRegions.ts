@@ -5,7 +5,7 @@
  * the focused deepest region, level ring and flag = conquest, washed colour = needs refreshing; the relief = prerequisites (static).
  * <code>
  *   heights   the layer's factor per tower × the classic full height inside the focused deepest region; every other tower LOW_H
- *             (2026-12-19 evening); a conquered tower in focus is a low plinth with its flag
+ *             (2026-12-19 evening); a conquered tower in focus is a low plinth — 2026-12-25 the pale plaza with its banner (`held`, `m3Banner.ts`)
  *   ribbons   Start's roads, the flow lanes (faint at levels 1–2, strong on the shown way), the routes of the layers (side by side
  *             where they share a stretch), the chosen tower's foundation and its whole way, the focused region's outline
  * </code>
@@ -23,6 +23,7 @@ import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Rel
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
 import { guardiansOf, storyRegion } from './m3Guardians';
+import { heldOfPlace } from './m3Banner';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { HUB_SAT, SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
@@ -382,6 +383,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       discs: !low && f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
+      /* 2026-12-25 (the conquered look): how well it is held — its banner's colour (`m3Banner.ts`). */
+      ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p) } : {}),
       attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio,
       ...(station ? { light: lightOf(p.conquered, p.due || layer.owner?.(p.id) === 'contested', p.sat) } : {})
     });

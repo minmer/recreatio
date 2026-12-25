@@ -1,10 +1,7 @@
 {
-  "students": "Schülerinnen und Schüler",
-  "studentsOf": "Schüler: {name}",
   "linkLabel": "Der Klasse {name} beitreten",
   "err": {
     "deleteUses": "Die Klasse enthält eine Wissensbasis, die anderswo benutzt wird — lösche sie auf der Seite des Bereichs der Klasse (Einstellungen).",
-    "needName": "Gib der Klasse einen Namen.",
     "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihren Bereich hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
     "noStudents": "Diese Klasse hat keine Rolle der Schüler.",
     "noBase": "Diese Klasse hat keine Baza wiedzy.",
@@ -81,17 +78,18 @@
   },
   "tab": {
     "needAccount": "Klassen brauchen ein Konto.",
-    "lede": "Eine Klasse lernt diese Baza gemeinsam. Zeig den Schülern den QR-Code — sie treten mit oder ohne Konto bei, und du siehst hier ihren Fortschritt.",
+    "lede": "Eine Klasse lernt diese Baza gemeinsam. Leg eine Klasse an — oder verwende diese Baza in einer Gruppe, die du führst — und zeig den Schülern den QR-Code: sie treten mit oder ohne Konto bei, und du und jede andere Lehrkraft der Klasse seht hier ihren Fortschritt.",
     "cannot": "Du kannst diese Baza keiner Klasse öffnen: das kann nur, wer in ihren Bereich hineinlassen darf (oder die Baza ist öffentlich).",
-    "empty": "Noch keine Klasse. Gib ihr einen Namen und lege sie an — dann zeig den QR-Code.",
-    "name": "Neue Klasse",
-    "namePlaceholder": "z. B. 3b Physik",
-    "create": "Klasse anlegen",
-    "stage": {
-      "area": "Die Klasse wird angelegt…",
-      "role": "Der Schlüssel der Schüler entsteht — das dauert ein paar Sekunden…",
+    "empty": "Noch keine Klasse. Leg eine an — dann zeig den QR-Code.",
+    "newClass": "Neue Klasse",
+    "attachLede": "Gruppen, die du führst und in denen jemand lernt:",
+    "attach": "Diese Baza in {name} verwenden",
+    "attachedNoCode": "Die Baza ist in {name}. Den QR-Code zeigt, wer die Klasse angelegt hat.",
+    "attachStage": {
+      "base": "Die Baza kommt in die Klasse…",
+      "letIn": "Die Klasse bekommt Zugang zur Baza…",
       "intake": "Der Ort für die Antworten wird vorbereitet…",
-      "link": "Der QR-Code entsteht…"
+      "link": "Der QR-Code wird vorbereitet…"
     }
   },
   "card": {

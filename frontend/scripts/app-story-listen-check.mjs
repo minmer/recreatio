@@ -6,7 +6,7 @@
  *      Lesen nie von selbst; ein ganzer Hör-Durchgang durch einen echten Ablauf (`stepRun`): falsch → die Reaktionsfolie mit IHREM Ton;
  *   3. Musik über die Schritte (setzen, weiterlaufen, "music": null, Schleife, Sprung);
  *   4. Fortsetzen bei der Sekunde (nur derselbe Schritt, nie hinter das Ende), 10 s zurück, Meldung je Sekunde, Pause, Tempo; ohne Lücke
- *      (2026-12-24): die nächste Erzählung `OVERLAP` = 1 s vor dem Ende, die Schritte, deren Ton vorher geladen wird (`stepsAhead`);
+ *      (2026-12-24): die nächste Erzählung `OVERLAP` = 0.4 s vor dem Ende (2026-12-25; vorher 1 s), die Schritte, deren Ton vorher geladen wird (`stepsAhead`);
  *   5. Mitlesen: die Stücke des Textes aus `matchSync`, nicht gefundene Spannen halten nichts auf, die laufende Spanne;
  *   6. der Spieler (gezeichnet ohne Browser): ein Ablauf ohne Medien bekommt nichts Neues; mit Ton die Leiste (❚❚/▶, −10 s, Tempo — kein
  *      „Czytaj | Słuchaj" mehr); ein Odcinek ohne Ton keine Leiste; Mitlesen statt des Textes; Sprecher über dem Schritt; ↺ oben im Kopf.
@@ -153,9 +153,9 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   check('speed clamped 0.75–2', [M.clampSpeed(3), M.clampSpeed(0.5), M.clampSpeed(1.25), M.clampSpeed(NaN)], [2, 0.75, 1.25, 1]);
   /* 2026-12-24 — no reading mode any more (a story with sound plays; ❚❚ reads in silence). */
   check('no mode to choose any more: initialMode is gone', typeof M.initialMode, 'undefined');
-  check('OVERLAP: the next narration starts 1 s before the end', M.OVERLAP, 1);
-  check('secondsToNext with OVERLAP: the page turns 1 s before the end (early), else after the pause; by the speed',
-    [M.secondsToNext(10, 0, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 2, true, M.OVERLAP, 1), M.secondsToNext(10, 9.5, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 1, false, M.OVERLAP, 1)], [9, 4, 0, 11]);
+  check('OVERLAP: the next narration starts 0.4 s before the end (owner, 2026-12-25)', M.OVERLAP, 0.4);
+  check('secondsToNext with OVERLAP: the page turns 0.4 s before the end (early), else after the pause; by the speed',
+    [M.secondsToNext(10, 0, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 2, true, M.OVERLAP, 1), M.secondsToNext(10, 9.5, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 1, false, M.OVERLAP, 1)], [10, 5, 1, 11]);
   const g = {
     nodes: [node('a', 'show'), node('b', 'show'), node('c', 'condition'), node('d', 'show'), node('e', 'question'), node('f', 'show'), node('z', 'end')],
     edges: [edge('a', 'next', 'b'), edge('b', 'next', 'c'), { id: 'c-yes', from: 'c', out: 'yes', to: 'd' }, { id: 'c-no', from: 'c', out: 'no', to: 'e' }, edge('d', 'next', 'f'), edge('e', 'next', 'f'), edge('f', 'next', 'z')]

@@ -2,10 +2,11 @@
  * 2026-12-24 (guardians order) — THE HARNESS PAGE of `app-wm-challenge-screen-check.mjs`: ChallengeRun / PersonTalk on the synthetic
  * world of `challengeWorld.ts`, inside the map's own run page (`.rg-page.rg-run`), with a fake learner and a fake host map.
  * Query: mode=challenge|talk · target=region|tower|foundation · key=<region or tower> · covers=0 (no `covers`) · known=<g,g> (groups
- * answered right before) · host=fake|none (none: no showMap — the run's own pause panel) · hold=1 (a moment waits for
+ * answered right before) · host=fake|none (none: no showMap — every moment over at once) · hold=1 (a moment waits for
  * `__h.release()`; the moment's line shows over a plain "map") · asks=<g,g> (talk) · dark=1.
- * `window.__h`: records (answers), moments, states, kept, learned, closed, done, pauseAnswer (what the fake map answers a pause),
- * right(cardKey) → the right option's text.
+ * `window.__h`: records (answers), moments (with the spark's start), states, kept, learned, closed, done, momentAnswer (what the fake
+ * map answers a moment: on, or { prefer }), pick(tower) (the host's arena picked a guardian: he asks next), right(cardKey) → the right
+ * option's text.
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -32,19 +33,20 @@ const NOW = Date.now();
 
 interface H {
   records: { key: string; group: string; correctness: number; via?: string; ms?: number }[];
-  moments: { kind: string; line: string; tower?: string; putOut?: string[]; gaveWay?: string[] }[];
-  states: { stage: number; prefer: string | null; done: boolean; asked: number; guardians: Record<string, { lights: number; warm: number; grown: number; gaveWay: boolean }> }[];
+  moments: { kind: string; line: string; tower?: string; putOut?: string[]; gaveWay?: string[]; spark?: { x: number; y: number; score: number } }[];
+  states: { stage: number; prefer: string | null; done: boolean; asked: number; ms: number; outs: Record<string, number>; guardians: Record<string, { lights: number; warm: number; grown: number; gaveWay: boolean }> }[];
   kept: Record<string, number>[];
   learned: { towers: readonly string[]; groups: readonly string[] }[];
   closed: number;
   done: number;
-  pauseAnswer: MomentEnd;
+  momentAnswer: MomentEnd;
   release: () => void;
+  pick: (tower: string) => void;
   right: (key: string) => string;
   ready: boolean;
 }
 const H: H = {
-  records: [], moments: [], states: [], kept: [], learned: [], closed: 0, done: 0, pauseAnswer: 'continue', release: () => undefined,
+  records: [], moments: [], states: [], kept: [], learned: [], closed: 0, done: 0, momentAnswer: 'continue', release: () => undefined, pick: () => undefined,
   right: (key) => QUESTIONS.find((x) => x.key === key)?.options[0] ?? '', ready: false
 };
 (window as unknown as { __h: H }).__h = H;
@@ -60,7 +62,7 @@ const learner = {
 };
 
 const summary = (s: ChallengeState): H['states'][number] => ({
-  stage: s.stage, prefer: s.prefer, done: s.done, asked: s.asked,
+  stage: s.stage, prefer: s.prefer, done: s.done, asked: s.asked, ms: s.ms, outs: Object.fromEntries(s.outs),
   guardians: Object.fromEntries([...s.guardians].map(([k, g]) => [k, { lights: g.lights.length, warm: g.lights.filter((l) => l.warm).length, grown: g.grown, gaveWay: g.gaveWay }]))
 });
 
@@ -73,17 +75,19 @@ function App() {
   const [moment, setMoment] = useState<MapMoment | null>(null);
   const resolver = useRef<((e: MomentEnd | void) => void) | null>(null);
   const [open, setOpen] = useState(true);
+  const [pick, setPick] = useState<{ tower: string; n: number } | null>(null);
+  H.pick = (tower) => setPick((x) => ({ tower, n: (x?.n ?? 0) + 1 }));
   const nameOf = (id: string): string => NAMES.get(id) ?? id;
   const kind = (q.get('target') ?? 'region') as ChallengeTarget['kind'];
   const key = q.get('key') ?? (kind === 'region' ? 'r:ojcowie' : 'jozef');
   const target: ChallengeTarget = kind === 'region' ? { kind: 'region', region: key } : kind === 'tower' ? { kind: 'tower', tower: key } : { kind: 'foundation', tower: key };
   const end = (e: MomentEnd | void): void => { const r = resolver.current; resolver.current = null; setMoment(null); r?.(e); };
-  H.release = () => end(moment?.kind === 'pause' ? H.pauseAnswer : 'continue');
+  H.release = () => end(H.momentAnswer);
   const showMap = q.get('host') === 'none' ? undefined : (m: MapMoment): Promise<MomentEnd | void> => {
-    H.moments.push({ kind: m.kind, line: m.line, ...(m.tower === undefined ? {} : { tower: m.tower }), ...(m.effect === undefined ? {} : { putOut: m.effect.putOut.map((x) => x.group), gaveWay: [...m.effect.gaveWay] }) });
+    H.moments.push({ kind: m.kind, line: m.line, ...(m.tower === undefined ? {} : { tower: m.tower }), ...(m.effect === undefined ? {} : { putOut: m.effect.putOut.map((x) => x.group), gaveWay: [...m.effect.gaveWay] }), ...(m.spark === undefined ? {} : { spark: m.spark }) });
     return new Promise((resolve) => {
       if (q.get('hold') === '1') { resolver.current = resolve; setMoment(m); return; }
-      resolve(m.kind === 'pause' ? H.pauseAnswer : 'continue');
+      resolve(H.momentAnswer);
     });
   };
   H.ready = true;
@@ -97,7 +101,7 @@ function App() {
           ? <PersonTalk id="ep:rebeka" name="Rebeka" asks={list('asks')} covers={w.covers} learner={learner as never} cardsByGroup={byGroup} colour="hsl(12 52% 56%)"
               {...(q.get('welcome') === null ? {} : { welcome: q.get('welcome') })} onDone={() => { H.done += 1; }} onClose={() => { H.closed += 1; setOpen(false); }} />
           : <ChallengeRun world={w} model={{ world: mw, state, keep: async (c) => { H.kept.push({ ...c }); } }} learner={learner as never} cardsByGroup={byGroup}
-              nameOf={nameOf} target={target} {...(showMap === undefined ? {} : { showMap })} onState={(s) => H.states.push(summary(s))}
+              nameOf={nameOf} target={target} {...(showMap === undefined ? {} : { showMap })} {...(pick === null ? {} : { pick })} onState={(s) => H.states.push(summary(s))}
               onLearn={(towers, groups) => { H.learned.push({ towers, groups }); }} onClose={() => { H.closed += 1; setOpen(false); }} />}
       </section>
     </div>

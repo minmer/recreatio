@@ -196,7 +196,7 @@ function ImportReview({ lib, session, decisions, onDecisions, incoming, texts, o
   };
   /* 2026-12-25 (package 2) — the Scriptoria the count of texts did not look at (joint 3); after opening them it counts again. */
   const notOpen = texts === null ? [] : texts.missing.map((s) => ({ name: s.name, libraryId: s.libraryId }));
-  const keptForTexts = gone.filter((c) => c.kept === true).length;
+  const keptForTexts = gone.filter((c) => c.kept === true && !now.accepted.has(c.id)).length;
   const freshOn = fresh.filter((c) => now.accepted.has(c.id)).length;
   const goneOn = gone.filter((c) => now.accepted.has(c.id)).length;
   const editsOn = edits.filter((c) => now.accepted.has(c.id)).length;

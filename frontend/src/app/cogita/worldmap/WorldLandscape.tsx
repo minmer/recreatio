@@ -39,6 +39,11 @@ import { learnerGauge } from '../storyLock';
 import { useCtx } from '../ui';
 import type { ViewDoc } from '../views';
 import { useWorlds, WorldsSection } from '../WorldLinks';
+import { baseWorldViewOf } from '../classes/subWorld';
+import { CopyAddress } from '../pointsHere/CopyAddress';
+import { QuestionsHere } from '../pointsHere/QuestionsHere';
+import { TextsHere } from '../pointsHere/TextsHere';
+import { fullAddress, towerHash } from '../pointsHere/towerAddress';
 import { FlagIcon } from '../WorldMap';
 import { holdStore } from '../worldPlay';
 import { crossRefsIn, resolveCross } from '../worlds';
@@ -103,7 +108,7 @@ import { homeRepeatBelow } from './WorldPanels';
 import { motionLevel, useMotion } from '../../ui/motion';
 import { InFullFrame } from '../../ui/stage/inStage';
 import type { PlaceHost, PlaceKind } from '../../ui/stage/placeTypes';
-import { STEP_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
+import { backOf, STEP_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
 import { afterStageBack, leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
 import { PlaceHostScope, stageDetour, stageEnter, StageDock, useBoxSize, useRegisterPlaces, useStagePlace, useStageTrail, type PlaceOpener } from '../../ui/stage/usePlace';
@@ -393,6 +398,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   };
   const mapEntry = useStagePlace(inStage || running !== null || detour !== null ? {
     kind: 'map', name: view.name || baseName, address: worldAddress, inside: null, insideName: baseName, look: 'fill', cls: 'cg-wm-place',
+    /* 2026-12-25 (Cogita package 4) — opened from a page with the way back in the address: ‹ says it goes back there (`WorldScreen`). */
+    ...(hosting && typeof window !== 'undefined' && backOf(window.location.hash) !== null ? { leavesBack: true } : {}),
     onLeave: () => { setInStage(false); }
   } : null);
   const full: 'screen' | 'page' | null = mapEntry?.body != null ? (typeof document !== 'undefined' && document.fullscreenElement != null ? 'screen' : 'page') : null;
@@ -549,12 +556,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const navPlan = useMemo(() => {
     if (nav === null || nav.paused === true) return null;
     /* 2026-11-14 — ohne die übersprungenen Schritte (`NavSession.skipped`). */
-    return world.places.has(nav.target) ? withoutSkipped(planRoute(state, nav.target, { choices: nav.choices, refreshed }), nav.skipped) : null;
+    return world.places.has(nav.target) ? withoutSkipped(planRoute(state, nav.target, { choices: nav.choices, refreshed, ...(nav.all === undefined ? {} : { all: nav.all }) }), nav.skipped) : null;
   }, [nav, state, world, refreshed]);
   /* 2026-11-14 (Eigentümer: „übersprungene Schritte bleiben an ihrem Platz, nur grau") — die Folge des Weges MIT den übersprungenen. */
   const navOrder = useMemo(() => {
     if (nav === null || nav.paused === true || (nav.skipped ?? []).length === 0) return null;
-    return world.places.has(nav.target) ? planRoute(state, nav.target, { choices: nav.choices, refreshed }).steps : null;
+    return world.places.has(nav.target) ? planRoute(state, nav.target, { choices: nav.choices, refreshed, ...(nav.all === undefined ? {} : { all: nav.all }) }).steps : null;
   }, [nav, state, world, refreshed]);
   const parts = useLoadedParts(lib, partScope, t);
   /* 2026-11-10 — angehalten, nicht vergessen; am Ziel ist der Weg zu Ende. */
@@ -654,14 +661,15 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     ersten machen — und man kann ihn überspringen") — nicht mehr gleich hinein: zuerst die Karte des Weges mit der Ansage des
     ersten Schrittes (beginnen oder überspringen). Übersprungenes bleibt, solange das Ziel dasselbe ist.
   */
-  const lead = (target: string, via?: string) => {
+  /* 2026-12-25 — `all`: a region learned whole (every one of these towers is conquered on the way, `wmPlan` `all`). */
+  const lead = (target: string, via?: string, all?: readonly string[]) => {
     const same = nav !== null && nav.target === target;
     const choices = new Map<string, string>(same ? nav.choices : []);
     if (via !== undefined) for (const k of lines.sections.get(via)?.introduces ?? []) for (const p of world.cardPlaces.get(k) ?? []) choices.set(p, via);
     setOverview(true);
     setAskNext(false);
     setLastDone(null);
-    setNav({ target, choices, ...(same && nav.skipped !== undefined ? { skipped: nav.skipped } : {}) });
+    setNav({ target, choices, ...(same && nav.skipped !== undefined ? { skipped: nav.skipped } : {}), ...(all !== undefined && all.length > 1 ? { all: [...all] } : {}) });
   };
   /* 2026-11-14 — einen Schritt überspringen (vor ihm oder mitten in ihm): er gilt als vorbei, die Kette zeigt ihn mit ↷. */
   const skipStep = (key: string) => {
@@ -675,7 +683,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (nav === null) return;
     ttRef.current = { tt: null, nav: null };
     setLastDone(null);
-    setNav({ target: nav.target, choices: nav.choices });
+    setNav({ target: nav.target, choices: nav.choices, ...(nav.all === undefined ? {} : { all: nav.all }) });
     setAskNext(true);
   };
   /* Einen übersprungenen Schritt zurückholen: er ist wieder offen (an seinem Platz). */
@@ -724,8 +732,16 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     show: (kind, id) => showOnMap(kind, id),
     ...(onOpen === undefined ? {} : { open: onOpen })
   };
-  /* Trenuj: led to the first training tower (the host's own way: its explanation path with the way card). */
-  const playHost: PlayHost | null = learner === null ? null : { learner, cardsByGroup, lang, onTrain: (towers) => { const first = towers[0]; if (first !== undefined) act.lead(first); }, onMode: (m) => setAttacking(m === 'run') };
+  /* Trenuj: led to the first training tower (the host's own way: its explanation path with the way card). 2026-12-25 (owner: "learn a
+     whole region … all of the towers are known after that") — several towers: ONE way that conquers them all, to the last (deepest). */
+  const playHost: PlayHost | null = learner === null ? null : { learner, cardsByGroup, lang, onTrain: (towers) => {
+    const list = towers.filter((x) => world.places.has(x));
+    const last = list[list.length - 1];
+    if (last === undefined) { const first = towers[0]; if (first !== undefined) act.lead(first); return; }
+    if (list.length === 1) { act.lead(last); return; }
+    setGoal(last);
+    lead(last, undefined, list);
+  }, onMode: (m) => setAttacking(m === 'run') };
   /* 2026-11-22 (Part B) — die Klasse: ⚙, „Prowadzę / Uczę się", „Prowadź tutaj" / „Zadaj", die Zadania (`lesson/MapClassTools.tsx`). */
   const teacher = useTeacherMode({
     lib, me, learner, lead: hosting && leadMe !== null, lines, nameOf, href, onShow: (kind, id) => act.show(kind, id),
@@ -908,7 +924,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const [wayAsk, setWayAsk] = useState<{ readonly key: string; readonly n: number } | null>(null);
   const takeWay = (way: SavedWay) => {
     waysNow.touch(way.target);
-    if (nav !== null && nav.target === way.target && !wayDiffers(way, nav)) { if (nav.paused === true) setNav({ target: nav.target, choices: nav.choices, ...(nav.skipped === undefined ? {} : { skipped: nav.skipped }) }); }
+    if (nav !== null && nav.target === way.target && !wayDiffers(way, nav)) { if (nav.paused === true) setNav({ target: nav.target, choices: nav.choices, ...(nav.skipped === undefined ? {} : { skipped: nav.skipped }), ...(nav.all === undefined ? {} : { all: nav.all }) }); }
     else { setLastDone(null); setNav(navOfWay(way)); }
     setAskNext(false);
     setOverview(true);
@@ -1121,6 +1137,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapShown, state, learner, rewards]);
 
+  /* 2026-12-25 (W8, the owner: "the path or the tower, that is one step … a blinking red") — the running way's next step on the map. */
+  const wayStep = useMemo(() => { const s = tt?.upcoming[0]; return s === undefined ? null : stepThing(s, lines); }, [tt, lines]);
   /* The roads of the running way: shown as the route of the map while nothing else is chosen. */
   const wayRoute = useMemo(() => (navPlan === null ? null : [...routeFocus(navPlan, state, lines).remaining]), [navPlan, state, lines]);
   /*
@@ -1691,9 +1709,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
               playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={walking ? 0 : PLAY_AFTER_MS}
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
-              intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute} wayPick={wayPick} ways={mm.intercept == null && !following ? waysNow.ways : null}
+              intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute} wayPick={wayPick} wayStep={mm.intercept == null && !following ? wayStep : null} ways={mm.intercept == null && !following ? waysNow.ways : null}
               {...(resume === undefined ? {} : { initial: resume })}
-              towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /></>} corner={fullButtons} onDrawn={onDrawn}
+              towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /><QuestionsHere targets={[id]} /><TextsHere targets={[id]} /><CopyAddress address={fullAddress(towerHash(href, id, viewKey, baseWorldViewOf(lib)), window.location)} /></>} corner={fullButtons} onDrawn={onDrawn}
               {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => enterThing(kind, id, 'enter', how === 'walker') })}
               {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} book={mapBook} />}
           {fullOf !== null && (

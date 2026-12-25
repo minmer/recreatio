@@ -147,7 +147,9 @@ async function fiveTowers(api, tag, touch) {
 async function ownerMap(api, tag, touch) {
   const leaf = await leafWith(api, 3);
   /* the next step's tower is never won yet: its box offers the ways */
-  const nextTower = String(await api.eval(`document.querySelector('.rg-stage').dataset.rgNext ?? ''`)).replace(/^place:/, '');
+  /* 2026-12-25: the invitation stands at the house (`start`) — then the region's first tower */
+  const nextKey = String(await api.eval(`document.querySelector('.rg-stage').dataset.rgNext ?? ''`));
+  const nextTower = nextKey.startsWith('place:') ? nextKey.slice(6) : '';
   await api.eval(`window.__h.map.current.show('place', ${JSON.stringify(nextTower || leaf.towers[0])})`);
   await api.until(`!!document.querySelector('.rg-box:not([inert])')`, 5000);
   await api.sleep(800);
@@ -189,7 +191,7 @@ async function ownerMap(api, tag, touch) {
   /* far out on a phone the island is small: a region name that would cover the invitation (or a nearer name) waits hidden */
   ok(far.towers === 0 && far.listed >= 1 && !far.cross && !far.onInvite, `${tag}: zoomed out, the regions in the middle name themselves instead of the towers, never over the invitation (${JSON.stringify(far)})`);
   /* the invitation of the next step */
-  const inv = await J(api, `(() => { const b = document.querySelector('[data-rg-next-invite]'); return b === null ? null : { kind: b.dataset.rgNextInvite, text: b.textContent.trim(), light: !!document.querySelector('.rg-next-light.mo-glow'), next: document.querySelector('.rg-stage').dataset.rgNext }; })()`);
+  const inv = await J(api, `(() => { const b = document.querySelector('[data-rg-next-invite]'); return b === null ? null : { kind: b.dataset.rgNextInvite, text: b.textContent.trim(), light: !!document.querySelector('[data-rg-blink-home="1"] .mo-glow'), next: document.querySelector('.rg-stage').dataset.rgNext }; })()`);
   ok(inv !== null && inv.text.length > 3 && inv.light, `${tag}: the next step invites (${JSON.stringify(inv)})`);
   await shot(api, `${tag}-invite`);
   if (inv !== null) {
@@ -322,9 +324,51 @@ async function rightOrder(api, vp, query, tap, motion = 'full') {
   return { during, asked, spans, kinds, values, next, touch, arena, arenaAtQuestion };
 }
 
+/* -- W6 end state (2026-12-25, the conquered look): a won challenge leaves the tower as the pale plaza with its banner ------------------ */
+async function conquest(api, vp, gfx) {
+  const touch = vp[0] < 800, tag = `${vp.join('x')} ${gfx === 'simple' ? '2D' : '3D'} W6`;
+  console.log(tag);
+  await load(api, vp, `gfx=${gfx}${gfx === 'full' ? `&wmdebug=1&tier=${touch ? 'phone' : 'desktop'}` : ''}`);
+  if (gfx === 'full') ok(await api.until(`!!window.__m3 && window.__m3.stats().status === 'ready'`, 60000), `${tag}: the 3D map is ready`);
+  const held = () => J(api, `[...window.__h.model.state.towers].filter(([, t]) => t.conquered).map(([id]) => id)`);
+  const before = await held();
+  /* the smallest deepest region with towers still to conquer whose box offers the challenge */
+  const leaves = await J(api, `window.__h.d.nodes.filter((r) => r.children.length === 0 && r.towers.length >= 2).sort((a, b) => a.towers.length - b.towers.length).map((r) => r.key)`);
+  let leaf = null;
+  for (const key of leaves.slice(0, 10)) {
+    await api.eval(`window.__h.map.current.show('region', ${JSON.stringify(key)})`);
+    if (await api.until(`!!document.querySelector('.rg-box [data-rg-action=challenge]')`, 2500)) { leaf = key; break; }
+  }
+  ok(leaf !== null, `${tag}: a region to conquer (${leaf})`);
+  if (leaf === null) return;
+  await api.eval(`document.querySelector('.rg-box [data-rg-action=challenge]').click()`);
+  for (let i = 0; i < 400; i += 1) {
+    if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
+    if (await api.eval(`!!document.querySelector('[data-ch-moment]')`)) { await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`); await api.sleep(120); continue; }
+    if (await api.eval(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]')`)) { await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]').click()`); await api.sleep(120); continue; }
+    if (await api.eval(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`)) await api.eval(`[...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')].find((b) => b.textContent.trim() === 'Ten dobry')?.click()`);
+    await api.sleep(150);
+  }
+  ok(await api.until(`!!document.querySelector('[data-ch-end=done]')`, 6000), `${tag}: every guardian of ${leaf} gave way`);
+  await api.eval(`document.querySelector('[data-ch=map]')?.click()`);
+  const won = (await held()).filter((id) => !before.includes(id));
+  ok(won.length >= 1, `${tag}: towers conquered (${won.join(' ')})`);
+  /* W6: the tower sinks to the plaza (200 + 900 ms), then its banner rises (600 ms) — the end state: every won tower carries its banner */
+  const ids = gfx === 'full' ? `(window.__m3.stats().bannerIds ?? [])` : `(document.querySelector('canvas[data-world-canvas]')?.dataset.wmBannerIds ?? '').split(' ')`;
+  const done = await api.until(`(() => { const b = ${ids}; return ${JSON.stringify(won)}.every((id) => b.includes(id)) && (!window.__m3 || !window.__m3.busy()); })()`, 9000);
+  const end = await J(api, gfx === 'full'
+    ? `(() => { const s = window.__m3.stats(), m = window.__m3.model(); return { ids: s.bannerIds, px: s.bannerPx, towers: ${JSON.stringify(won)}.map((id) => { const t = m.input.towers.find((x) => x.id === id); return t ? { id, h: Math.round(t.height * 10) / 10, held: t.held } : null; }) }; })()`
+    : `(() => { const c = document.querySelector('canvas[data-world-canvas]'); return { ids: c.dataset.wmBannerIds.split(' '), px: Number(c.dataset.wmBannerMin) }; })()`);
+  ok(done, `${tag}: W6 ends in the conquered look — every won tower carries its banner (${won.filter((id) => end.ids.includes(id)).length}/${won.length}; shortest pole ${end.px} px)`);
+  if (gfx === 'full') ok(end.towers.every((t) => t !== null && t.h <= 2.6 + 1e-6 && typeof t.held === 'number' && t.held > 0.9), `${tag}: the won towers are plazas (height ≤ 2.6) held fresh (${JSON.stringify(end.towers)})`);
+  await shot(api, `w6-${vp[0]}-${gfx}`);
+}
+
 let api = null;
 try {
   api = await launch({ page: html, width: 390, height: 844 });
+  /* W6 end state (the conquered look) */
+  for (const vp of [[390, 844], [1280, 800]]) for (const gfx of ['simple', 'full']) await conquest(api, vp, gfx);
   for (const vp of [[390, 844], [1280, 800]]) {
     for (const gfx of ['simple', 'full']) {
       const tag = `${vp.join('x')} ${gfx === 'simple' ? '2D' : '3D'}`;

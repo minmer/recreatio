@@ -385,7 +385,7 @@ export function PageLogicEditor({ path, parts, logic: saved, who, onSaved }: {
           </ReactFlow>
         </div>
 
-        <aside className="wk-side">
+        <aside className="wk-aside">
           {chosen === null ? (
             <p className="wk-empty">{t('pages.logicEd.help')}</p>
           ) : (

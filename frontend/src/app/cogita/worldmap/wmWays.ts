@@ -27,6 +27,8 @@ export interface SavedWay {
   readonly choices: readonly (readonly [string, string])[];
   /** The steps skipped in it (their keys, `stepKey`). */
   readonly skipped: readonly string[];
+  /** 2026-12-25 — a region learned whole: the towers the way conquers besides the target (`wmPlan` `all`). */
+  readonly all?: readonly string[];
   /** When it was saved, and when it was last opened or gone (ms). */
   readonly saved: number;
   readonly used: number;
@@ -50,10 +52,12 @@ export function readWays(raw: unknown): SavedWay[] {
     if (o === null || typeof o !== 'object' || typeof o.target !== 'string' || o.target === '' || out.some((x) => x.target === o.target)) continue;
     const saved = typeof o.saved === 'number' && Number.isFinite(o.saved) ? o.saved : 0;
     const used = typeof o.used === 'number' && Number.isFinite(o.used) ? o.used : saved;
+    const all = Array.isArray(o.all) ? (o.all as unknown[]).filter((x): x is string => typeof x === 'string') : [];
     out.push({
       target: o.target,
       choices: Array.isArray(o.choices) ? (o.choices as unknown[]).filter(isPair).map((p) => [p[0], p[1]] as const) : [],
       skipped: Array.isArray(o.skipped) ? (o.skipped as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+      ...(all.length > 0 ? { all } : {}),
       saved, used: Math.max(saved, used)
     });
   }
@@ -64,13 +68,13 @@ export function readWays(raw: unknown): SavedWay[] {
 export const waysValue = (list: readonly SavedWay[]): { readonly v: 1; readonly list: readonly SavedWay[] } => ({ v: 1, list: list.slice(0, WAYS_MAX) });
 
 /** A running way as a saved one (its forks and skipped steps). */
-export function wayOfNav(nav: Pick<NavSession, 'target' | 'choices' | 'skipped'>, now: number): SavedWay {
-  return { target: nav.target, choices: [...nav.choices].map(([a, b]) => [a, b] as const), skipped: [...(nav.skipped ?? [])], saved: now, used: now };
+export function wayOfNav(nav: Pick<NavSession, 'target' | 'choices' | 'skipped' | 'all'>, now: number): SavedWay {
+  return { target: nav.target, choices: [...nav.choices].map(([a, b]) => [a, b] as const), skipped: [...(nav.skipped ?? [])], ...(nav.all !== undefined && nav.all.length > 0 ? { all: [...nav.all] } : {}), saved: now, used: now };
 }
 
 /** The way as a running one (it starts again from the learner's state). */
 export function navOfWay(w: SavedWay): NavSession {
-  return { target: w.target, choices: new Map(w.choices), ...(w.skipped.length > 0 ? { skipped: [...w.skipped] } : {}) };
+  return { target: w.target, choices: new Map(w.choices), ...(w.skipped.length > 0 ? { skipped: [...w.skipped] } : {}), ...(w.all !== undefined && w.all.length > 0 ? { all: [...w.all] } : {}) };
 }
 
 /** Saved (again): one way per target, the newest first; the list never grows past `WAYS_MAX` (the one used longest ago goes). */
@@ -88,10 +92,10 @@ export const withoutWay = (list: readonly SavedWay[], target: string): SavedWay[
 export const touchWay = (list: readonly SavedWay[], target: string, now: number): SavedWay[] => list.map((x) => (x.target === target ? { ...x, used: Math.max(now, x.used) } : x));
 
 /** Does the running way differ from the saved one of its target (other forks or skipped steps)? */
-export function wayDiffers(w: SavedWay | undefined, nav: Pick<NavSession, 'target' | 'choices' | 'skipped'>): boolean {
+export function wayDiffers(w: SavedWay | undefined, nav: Pick<NavSession, 'target' | 'choices' | 'skipped' | 'all'>): boolean {
   if (w === undefined) return true;
   const a = [...w.choices].map(([p, s]) => `${p}>${s}`).sort().join('|'), b = [...nav.choices].map(([p, s]) => `${p}>${s}`).sort().join('|');
-  return a !== b || [...w.skipped].sort().join('|') !== [...(nav.skipped ?? [])].sort().join('|');
+  return a !== b || [...w.skipped].sort().join('|') !== [...(nav.skipped ?? [])].sort().join('|') || (w.all ?? []).join('|') !== (nav.all ?? []).join('|');
 }
 
 /** A saved way with the next step its plan has now (`null`: reached — nothing left). */

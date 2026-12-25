@@ -570,6 +570,8 @@ Dzieło, z którego się korzysta: książka, rozdział, artykuł, dokument Koś
   "pageSeries" — Serie stron: Gdy książka numeruje swoje części osobno (wstęp, dodatki, wkładki): po jednej przykładowej stronie z każdej serii, tak jak jest wydrukowana, w kolejności książki, oddzielone spacją — np. "xii 12* 1 3' (1) A1" (rzymskie, z gwiazdką, zwykłe, z apostrofem, w nawiasie, z literą; znaki mogą być dowolne). Strona "12*" i strona "12" to dwie różne strony. Puste — rzymskie, potem zwykłe, potem pozostałe (tekst)
   "psalms" — Numeracja psalmów: Dla Pisma Świętego: "hebrew" (hebrajska — Biblia Tysiąclecia, większość przekładów) albo "greek" (grecka — Septuaginta, Wulgata) (jedna z wartości)
   "editionOf" — Wydanie / przekład dzieła: To jest inne wydanie albo przekład tego dzieła — odwołanie do źródła. Miejsca w strukturze (werset, numer, paragraf) są wspólne dla wszystkich wydań; strony nie. (odwołanie: identyfikator albo "@klucz")
+  "status" — Stan: Tylko dla dzieła, które dopiero powstaje (kompozycja, opracowanie): "idea", "draft", "revision", "final". Puste znaczy gotowe (jedna z wartości)
+  "revises" — Nowa wersja: Szkic, który zajmie miejsce tego wpisu (tego samego rodzaju), gdy będzie gotowy. Taki szkic nigdy nie stoi na półce i nigdy nie jest proponowany jako cel odnośnika; oryginał zachowuje swój identyfikator, nazwę i odnośniki (odwołanie: identyfikator albo "@klucz")
 Przykład:
 {
   "kind": "work",

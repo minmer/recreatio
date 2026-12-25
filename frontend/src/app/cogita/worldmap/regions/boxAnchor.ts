@@ -37,3 +37,55 @@ export function inParent(el: HTMLElement, picture: HTMLElement, x: number, y: nu
   const a = picture.getBoundingClientRect(), b = parent.getBoundingClientRect();
   return { x: a.left - b.left + x * scale, y: a.top - b.top + y * scale };
 }
+
+/*
+ * 2026-12-25 (the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red"; W8) —
+ * THE ONE NEXT STEP, TRACED ON THE GROUND: a path section (its line along the ground) or a ring at a foot (a tower, the house). The
+ * element is MapView's (an <svg> over the picture, blinking by CSS); the picture that is shown writes the projected outline into its
+ * <path>s after every drawn frame — at rest it draws nothing, so the blink costs no frame of the map.
+ * <code>
+ *   lane   a path section by its id; `ends` (map units) when the picture has no such lane: a straight line between its two ends
+ *   ring   a circle on the ground round `x, y` of radius `r` (map units)
+ * </code>
+ */
+export type TraceTarget =
+  | { readonly kind: 'lane'; readonly id: string; readonly ends: readonly [number, number, number, number] }
+  | { readonly kind: 'ring'; readonly x: number; readonly y: number; readonly r: number };
+
+export interface MapTrace {
+  readonly target: TraceTarget;
+  readonly el: { readonly current: HTMLElement | null };
+}
+
+export const traceKey = (tr: MapTrace | null | undefined): string =>
+  (tr == null ? '' : tr.target.kind === 'lane' ? `lane:${tr.target.id}` : `ring:${Math.round(tr.target.x)},${Math.round(tr.target.y)},${Math.round(tr.target.r)}`);
+
+/** How many points a ring is drawn with. */
+export const TRACE_RING_STEPS = 28;
+
+/** The ring's ground points (map units), closed. */
+export function ringPoints(x: number, y: number, r: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i <= TRACE_RING_STEPS; i += 1) { const a = (i / TRACE_RING_STEPS) * Math.PI * 2; out.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  return out;
+}
+
+/**
+ * Writes the outline into every <path> of the trace's element: `pts` in the picture's own px (null: behind the camera — the line
+ * breaks there). Nothing on screen: the element says so (`data-rg-blink-shown=""`).
+ */
+export function writeTrace(el: HTMLElement, picture: HTMLElement, pts: readonly ({ readonly x: number; readonly y: number } | null)[], scale = 1): void {
+  /* in the element itself (its <svg> fills it) */
+  const pr = picture.getBoundingClientRect(), er = el.getBoundingClientRect();
+  const o = { x: pr.left - er.left, y: pr.top - er.top };
+  const parts: string[] = [];
+  let pen = false, n = 0;
+  for (const q of pts) {
+    if (q === null) { pen = false; continue; }
+    parts.push(`${pen ? 'L' : 'M'}${(o.x + q.x * scale).toFixed(1)} ${(o.y + q.y * scale).toFixed(1)}`);
+    pen = true; n += 1;
+  }
+  const d = n >= 2 ? parts.join('') : '';
+  for (const pe of el.querySelectorAll('path')) { if (pe.getAttribute('d') !== d) pe.setAttribute('d', d); }
+  el.dataset.rgBlinkShown = d === '' ? '' : '1';
+}

@@ -34,7 +34,7 @@ import { withMoment } from '../../scriptorium/sermons/page/pageModel';
 import { audienceLabel } from '../../scriptorium/sermons/sermonModel';
 import { latexFileName, textToLatex } from '../../scriptorium/latex';
 import {
-  audiencesOf, bookHits, dayGroups, DROGA_FILTERS, drogaItems, entranceLines, firstDays, indexOf, isDrogaFilter, isEntrance, playable, questionPage, questionsOf, shelfSearch,
+  audiencesOf, bookHits, dayGroups, DROGA_FILTERS, drogaItems, entranceLines, firstDays, indexOf, isDrogaFilter, isEntrance, playable, questionPage, questionsOf, shelfSearch, themesOf,
   type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart
 } from './shelfModel';
 import { todayIso, type Shelf } from './useShelf';
@@ -48,7 +48,7 @@ export const shelfPath = (...trail: readonly string[]): string => viewPath('libr
 function lineWords(line: EntranceLine, t: T): string {
   const w = line.words;
   switch (line.entrance) {
-    case 'temat': return t('shelf.line.temat', { count: Number(w.questions), filled: Number(w.filled) });
+    case 'temat': return w.topics !== undefined ? t('shelf.line.tematTopics', { count: Number(w.topics) }) : t('shelf.line.temat', { count: Number(w.questions), filled: Number(w.filled) });
     case 'dzien': return Number(w.today) > 0 ? t('shelf.line.dzienToday', { count: Number(w.days), today: Number(w.today) }) : t('shelf.line.dzien', { count: Number(w.days) });
     case 'dla-kogo': return t('shelf.line.dlaKogo', { count: Number(w.occasions) });
     default: return Number(w.stations) > 0 ? t('shelf.line.droga', { count: Number(w.stations), texts: Number(w.texts) }) : t('shelf.line.drogaNone', { count: Number(w.texts) });
@@ -179,6 +179,21 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
       </div>
     );
   }
+  if (part !== undefined && nodeId !== undefined && nodeId.startsWith('t:')) {
+    const theme = themesOf(part).find((x) => x.key === nodeId.slice(2));
+    return (
+      <div className="sh-body" data-shelf-theme={nodeId.slice(2)}>
+        <p className="sh-crumbs"><a href={shelfPath(route)}>{t(`shelf.entrance.${route}`)}</a></p>
+        <h1 className="wk-h1">{theme?.title ?? nodeId.slice(2)}</h1>
+        {theme === undefined ? <p className="wk-empty">{t('shelf.none')}</p> : <>
+          <Section title={t('shelf.question.chapters')} count={theme.explanations.length}><Rows shelf={shelf} part={part} items={theme.explanations} /></Section>
+          <Section title={t('shelf.question.sermons')} count={theme.sermons.length}><Rows shelf={shelf} part={part} items={theme.sermons} /></Section>
+          <Section title={t('shelf.question.booklets')} count={theme.booklets.length}><Rows shelf={shelf} part={part} items={theme.booklets} /></Section>
+          <Section title={t('shelf.question.articles')} count={theme.articles.length}><Rows shelf={shelf} part={part} items={theme.articles} /></Section>
+        </>}
+      </div>
+    );
+  }
   const model = part === undefined ? undefined : indexOf(part, entrance);
   const page = part === undefined || model === undefined || nodeId === undefined ? null : questionPage(part, model, nodeId);
   if (part !== undefined && page !== null) {
@@ -223,7 +238,21 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
       </ul>
     );
   }
-  if (withIndex.length === 0) return <p className="wk-empty">{t('shelf.none')}</p>;
+  if (withIndex.length === 0) {
+    const themes = shelf.parts.flatMap((p) => themesOf(p).map((theme) => ({ part: p, theme })));
+    return themes.length === 0 ? <p className="wk-empty">{t('shelf.none')}</p> : (
+      <ul className="sh-rows" data-shelf-themes={themes.length}>
+        {themes.map(({ part: p, theme }) => (
+          <li key={`${p.libraryId}:${theme.key}`}>
+            <a className="sh-row" href={shelfPath(route, p.libraryId, `t:${theme.key}`)}>
+              <span className="sh-row-title">{theme.title}</span>
+              <span className="sh-row-meta">{[t('shelf.count', { count: theme.count }), shelf.parts.length > 1 ? p.name : ''].filter((x) => x !== '').join(' · ')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <div className="sh-body">
       {withIndex.map(({ part: p, model: m }) => (

@@ -12,6 +12,13 @@ import { areaKeys, loadAreaNames, looksLikeCode, openNames, roleCard, type ChatR
 import type { Ring } from '../core/keys';
 import { WorkspaceError } from '../core/session';
 import { t, texts, useT } from '../core/i18n';
+import type { PeopleRow } from '../people/peopleList';
+
+/** „Osoby", wie dieses Gerät sie kennt, und ihr Suchen (aus `people/peopleList.ts`, erst beim Öffnen geladen). */
+interface PeopleSource {
+  readonly rows: readonly PeopleRow[];
+  readonly filter: (rows: readonly PeopleRow[], query: string) => PeopleRow[];
+}
 
 interface Me {
   readonly ring: Ring;
@@ -93,8 +100,9 @@ export function useKnownInAreas(me: Pick<Me, 'ring' | 'names'> | null): readonly
 }
 
 /**
- * WEN HINEINNEHMEN — jemand, den ich schon aus einer Rozmowa kenne, oder
- * jemand mit seinem Kod do rozmów (und dem Namen, unter dem er hier steht).
+ * WEN HINEINNEHMEN — jemand, den ich schon aus einer Rozmowa kenne, jemand aus „Osoby" (Paket 6: gesucht beim Namen,
+ * die Karte der Person erst beim Antippen), oder — zugeklappt — jemand mit seinem Kod do rozmów (und dem Namen, unter
+ * dem er hier steht).
  */
 export function InviteePicker({ known, chosen, single, busy, onChange }: {
   known: readonly Invitee[];
@@ -108,6 +116,20 @@ export function InviteePicker({ known, chosen, single, busy, onChange }: {
   const [name, setName] = useState('');
   const [looking, setLooking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [people, setPeople] = useState<PeopleSource | null>(null);
+
+  /* „Osoby" — erst die Kopie dieses Geräts, dann die frische Liste; ohne sie bleibt der Kod. */
+  useEffect(() => {
+    let live = true;
+    void import('../people/peopleList').then(async (m) => {
+      const kept = m.peopleHere() ?? await m.keptPeople().catch(() => null);
+      if (live && kept !== null) setPeople({ rows: kept.rows, filter: m.filterPeople });
+      const fresh = await m.peopleNow();
+      if (live) setPeople({ rows: fresh.rows, filter: m.filterPeople });
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
 
   const add = (one: Invitee) => {
     if (chosen.some((c) => c.roleId === one.roleId)) return;
@@ -132,6 +154,30 @@ export function InviteePicker({ known, chosen, single, busy, onChange }: {
   };
 
   const rest = known.filter((k) => !chosen.some((c) => c.roleId === k.roleId));
+
+  /* Nur Personen (ein Kontakt oder ein Link ist keine Rolle, die man hineinnimmt), nicht schon da oder gewählt. */
+  const personOf = (row: PeopleSource['rows'][number]) => row.refs.find((r) => r.kind === 'person') ?? null;
+  const takeable = (people?.rows ?? []).filter((row) => {
+    const ref = personOf(row);
+    return ref !== null && !known.some((k) => k.roleId === ref.id) && !chosen.some((c) => c.roleId === ref.id);
+  });
+  const found = query.trim() === '' || people === null ? [] : people.filter(takeable, query).slice(0, 6);
+
+  const fromPeople = async (row: PeopleSource['rows'][number]) => {
+    const ref = personOf(row);
+    if (ref === null) return;
+    setFailed(null);
+    setLooking(true);
+    try {
+      const card = await roleCard(ref.id);
+      add({ roleId: card.roleId, kind: card.kind, wrapPublicKey: card.wrapPublicKey, name: row.name });
+      setQuery('');
+    } catch (e) {
+      setFailed(e instanceof WorkspaceError ? e.message : t('roles.picker.notFound'));
+    } finally {
+      setLooking(false);
+    }
+  };
 
   return (
     <div className="wk-field wk-chat-pick">
@@ -159,22 +205,42 @@ export function InviteePicker({ known, chosen, single, busy, onChange }: {
         </span>
       )}
 
-      {(!single || chosen.length === 0) && (
-        <span className="wk-chat-bycode">
-          <input value={code} placeholder={t('roles.picker.codePlaceholder')} aria-label={t('roles.picker.code')}
-            onChange={(e) => setCode(e.target.value)} />
-          <input value={name} placeholder={t('roles.picker.namePlaceholder')} aria-label={t('roles.picker.name')}
-            onChange={(e) => setName(e.target.value)} />
-          <button type="button" className="wk-link-btn" disabled={busy || looking} onClick={() => void byCode()}>
-            {looking ? t('roles.picker.looking') : t('roles.picker.addByCode')}
-          </button>
+      {(!single || chosen.length === 0) && takeable.length > 0 && (
+        <span className="wk-chat-people">
+          <input type="search" value={query} placeholder={t('peopleList.findPlaceholder')} aria-label={t('peopleList.find')}
+            onChange={(e) => setQuery(e.target.value)} />
+          {found.length > 0 && (
+            <span className="wk-appt-hits">
+              {found.map((row) => (
+                <button key={row.key} type="button" className="wk-appt-hit" disabled={busy || looking} onClick={() => void fromPeople(row)}>
+                  + {row.name}
+                </button>
+              ))}
+            </span>
+          )}
+          {query.trim() !== '' && found.length === 0 && <span className="wk-side-quiet">{t('whoReads.ask.nobody')}</span>}
         </span>
       )}
 
+      {(!single || chosen.length === 0) && (
+        <details className="wk-fold wk-chat-bycode-fold" open={people !== null && takeable.length === 0 ? true : undefined}>
+          <summary>{t('roles.picker.byCode')}</summary>
+          <span className="wk-chat-bycode">
+            <input value={code} placeholder={t('roles.picker.codePlaceholder')} aria-label={t('roles.picker.code')}
+              onChange={(e) => setCode(e.target.value)} />
+            <input value={name} placeholder={t('roles.picker.namePlaceholder')} aria-label={t('roles.picker.name')}
+              onChange={(e) => setName(e.target.value)} />
+            <button type="button" className="wk-link-btn" disabled={busy || looking} onClick={() => void byCode()}>
+              {looking ? t('roles.picker.looking') : t('roles.picker.addByCode')}
+            </button>
+          </span>
+          <span className="wk-hint">
+            {t('roles.picker.hint')}
+          </span>
+        </details>
+      )}
+
       {failed !== null && <span className="wk-error">{failed}</span>}
-      <span className="wk-hint">
-        {t('roles.picker.hint')}
-      </span>
     </div>
   );
 }

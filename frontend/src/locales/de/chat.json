@@ -320,7 +320,7 @@
     "add": "Zum Chat hinzufügen",
     "nameSaved": "Dein Name in diesem Chat ist gespeichert.",
     "myName": "Wie du in diesem Chat heißt",
-    "myNameHint": "Nur Teilnehmende sehen ihn — er ist so verschlüsselt, dass nur die Gruppe ihn lesen kann.",
+    "myNameHint": "Nur wer dieses Gespräch liest, sieht ihn.",
     "noSeatsWrite": "Personen mit einem Link zu dieser Gruppe und aus angehängten Formularen schreiben hier auch — bisher gibt es keine.",
     "noSeatsRead": "Personen mit einem Link zu dieser Gruppe und aus angehängten Formularen lesen hier auch — bisher gibt es keine.",
     "seatNotOpened": "hat den Chat noch nicht geöffnet",
@@ -338,7 +338,10 @@
     "stReadersValue": "{roles} Rollen mit Zugang zur Gruppe + {seats} mit Link",
     "stModules": "„Schreib uns“ mit dieser Gruppe",
     "stNoModule": "keines — dieser Chat wurde von der Seite einer Person oder der Chatliste aus begonnen",
-    "stHint": "Zwei Chats stehen nur dann in derselben Gruppe, wenn die ID der Gruppe gleich ist."
+    "stHint": "Zwei Chats stehen nur dann in derselben Gruppe, wenn die ID der Gruppe gleich ist.",
+    "seatHint": "Die Person aus dem Formular liest und schreibt hier ohne Konto — nur in diesem Gespräch, sonst nirgends in der Gruppe.",
+    "addInGroup": "Wer hier mitlesen soll, wird in die Gruppe aufgenommen — und liest dann jedes Gespräch mit einer Person aus dem Formular.",
+    "addInGroupLink": "Gruppe öffnen"
   },
   "link": {
     "given": "Vorname",

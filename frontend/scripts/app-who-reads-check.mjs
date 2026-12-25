@@ -13,7 +13,10 @@
  *   6. Ctrl K (joint 8): sources in their order, a slow or failing source is left out, people open their window,
  *      each appointment once (its next time, else its last), the notes are never a source.
  *   7. The menu: only what someone has, the parish block named from what is in it.
- *   8. The words: the new texts and the menu say neither area, key nor certificate — in en, de and pl.
+ *   8. A conversation: its settings say who reads it; one conversation with a person from a form names that person
+ *      and adds nobody (that happens in the group, which it says); the group's own conversation still adds people,
+ *      with the chat code folded away.
+ *   9. The words: the new texts and the menu say neither area, key nor certificate — in en, de and pl.
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -35,6 +38,9 @@ export { appointmentHits } from '${app}calendar/calendarSearch';
 export { registerSearch, searchSources, askSources } from '${app}shell/searchSources';
 export { hasOf, parishName } from '${app}shell/navHas';
 export { tIn } from '${app}core/i18n';
+export { ChatSettings } from '${app}chat/ChatSettings';
+export { renderToStaticMarkup } from 'react-dom/server';
+export { createElement } from 'react';
 `);
 
 const out = join(workspace, 'bundle.mjs');
@@ -239,7 +245,26 @@ try {
   ok('„Groups" replaces Areas, Communities and Roles; their old addresses still open and light up Groups; the Groups page leads on');
 
   /* -- 8. The words -------------------------------------------------------------------------------------------------- */
-  console.log('8. the words');
+  console.log('8. a conversation');
+  {
+    /* Rendered once, without effects: nothing is asked, only what stands there is measured. */
+    const R = id(10);
+    const me = { ring: { has: (x) => x === R, maySign: () => true, name: () => null }, names: new Map([[R, 'Leaders']]) };
+    const base = { chatId: id(1), areaId: id(900), areaName: 'Chór', createdAt: '2026-10-01T10:00:00Z', currentEpoch: 1, postingPolicy: 'all',
+      members: [{ roleId: R, kind: 'role', capabilities: ['admin'], wrapPublicKey: 'x' }], writers: [R], certifiers: [R], moderators: [R], names: [], forms: [] };
+    const html = (chat) => m.renderToStaticMarkup(m.createElement(m.ChatSettings, { me, chat, names: new Map([[R, 'Leaders']]), keys: new Map(), onChanged: () => undefined }));
+    const seat = html({ ...base, kind: 'seat', seats: [{ seatId: id(70), name: 'Anna Nowak', wrapPublicKey: 'x', epochs: [1] }] });
+    assert.ok(seat.includes('data-who-reads'), 'a conversation says who reads it');
+    assert.ok(seat.includes('Anna Nowak'), 'the person with the link stands among those who read');
+    assert.ok(seat.includes('data-chat-add-in-group') && !seat.includes('wk-chat-bycode'), 'one conversation from a form adds nobody: whoever is added there joins the group and reads every such conversation');
+    const area = html({ ...base, kind: 'area', seats: [] });
+    assert.ok(area.includes('data-who-reads') && area.includes('wk-chat-bycode-fold') && !area.includes('data-chat-add-in-group'), "the group's own conversation still adds people, the chat code folded away");
+    const direct = html({ ...base, kind: 'direct', seats: [] });
+    assert.ok(!direct.includes('data-who-reads'), 'a conversation of two needs no line');
+    ok('a conversation says who reads it; one with a person from a form names her and adds nobody, the group does; the code is folded away');
+  }
+
+  console.log('9. the words');
   const WORDS = { en: /\barea|\bkeys?\b|certificate/i, de: /bereich|schlüssel|zertifikat/i, pl: /obszar|klucz|certyfikat/i };
   const texts = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'string' ? [[`${at}${k}`, v]] : texts(v, `${at}${k}.`)));
   const daily = { whoReads: null, peopleList: null, app: ['view.'], shell: ['nav.', 'search.kind.', 'search.placeholder'] };

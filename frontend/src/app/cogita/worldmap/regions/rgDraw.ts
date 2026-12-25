@@ -196,6 +196,12 @@ export interface RegionLayer {
   readonly lightRun?: GuardianLightRun | null;
   /** He bows a little and goes; the tower sinks; small flowers come up on its land (while the entry stays). */
   readonly gaveWay?: readonly GuardianGaveWay[];
+  /**
+   * 2026-12-25 (the conquered look, `map3d/m3Banner.ts`) — per conquered tower how well it is held, on the guardians' scale
+   * (`model/challenge.guardianTone`: 1 just won … 0.3 near its end): its banner's colour in both pictures. Absent (no learner's model):
+   * from the scene (`heldOfPlace`).
+   */
+  readonly held?: ReadonlyMap<string, number>;
 }
 
 export type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';

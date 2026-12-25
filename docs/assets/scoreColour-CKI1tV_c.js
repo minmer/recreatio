@@ -1,0 +1,1 @@
+const e=[[0,27],[.35,55],[.65,95],[.85,130],[1,150]];function a(n){const t=Number.isFinite(n)?Math.max(0,Math.min(1,n)):0;for(let o=1;o<e.length;o+=1){const[s,r]=e[o-1],[i,c]=e[o];if(t<=i)return r+(c-r)*(t-s)/(i-s)}return e[e.length-1][1]}const h=n=>t=>{t!==null&&t.style.setProperty("--score-h",a(n).toFixed(1))};export{a,h as s};

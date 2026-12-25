@@ -13,8 +13,15 @@
  *              over once (`takeMoment`); the host opens a new arena with nobody at the centre and then names the first asker
  *   chip       a guardian under the mouse (hover) or tapped (touch, a click, the arrow keys) shows a small box over him (MOTION-ORDER
  *              M2, `ui/above.ts`): his name, the questions waiting, his strength, whether his tower was conquered and how well it is
- *              known. A tap on a guardian never skips and never answers; a tap elsewhere closes the box and skips. `onPick` (the pause):
- *              the box offers "he asks next"
+ *              known. A tap on a guardian never skips and never answers; a tap elsewhere closes the box and skips
+ *   pick       2026-12-25 (owner: "a double click on the guardian, if there is more than one guardian, in the arena mode should give a
+ *              question from this guardian") — `onPick`: a double click or a double tap on a guardian (the same one twice within
+ *              PICK_MS) makes him ask next; the same as the button "Let him ask next" in his chip (the keyboard's way). Only while more
+ *              than one guardian still holds lives, and only on one who holds some, has not come over and does not ask now
+ *   dots       his life: light green (taken) and light red (held) dots in the arena's one grid (`arenaModel.livesOver`)
+ *   spark      2026-12-25 (the owner's change of W4/W5) — a moment with `spark` (where the answer stood, client px): a small dot in the
+ *              answer's colour flies from there to his dot that changes (ARENA_MS.spark), a light page element over the band (it may
+ *              leave the band towards the card), placed every frame from the arena's projection; full motion only
  *   robust     one WebGL context per mount (its own canvas, created in the effect, disposed with `forceContextLoss` on unmount);
  *              no WebGL, or a lost context: the same arena as a flat SVG picture (`ArenaFlat`, fading only); pixel ratio ≤ 2
  *   words      none in the picture; the chip, and the guardians for screen readers (`cogitaArena.*`, visually hidden)
@@ -33,10 +40,18 @@ import {
 import { ArenaFlat } from './ArenaFlat';
 /* the three.js scene lives with the map's other three.js code (map3d/gl/: the only place that imports three) */
 import { createArenaScene, type ArenaScene } from '../../map3d/gl/arenaScene';
+import { lifeColour, lifeRing } from '../../map3d/m3Guardians';
 import './arena.css';
 
 export type { ArenaBefore, ArenaGuardian, ArenaMoment, ArenaMotion, ArenaScope, ArenaShape, ArenaPlan, ArenaStep } from './arenaModel';
 export { arenaPlan, askMs, ARENA_MS, ARENA_TOTAL_MAX } from './arenaModel';
+
+/** Two taps (or clicks) on the same guardian within this many ms: a double tap — he asks next. */
+export const PICK_MS = 500;
+/** Whether a guardian may be picked to ask next: more than one still holds lives, he is one of them, he has not come over, he does not
+ *  ask now. */
+export const pickable = (gs: readonly ArenaGuardian[], g: ArenaGuardian | undefined, asking: string | null): boolean =>
+  g !== undefined && !g.gaveWay && g.lights > 0 && asking !== g.id && gs.filter((x) => !x.gaveWay && x.lights > 0).length > 1;
 
 export interface ArenaProps {
   /** The floor's outline: one tower (round) or a centre (its hub outline, `hubShape` of its rank). */
@@ -57,7 +72,7 @@ export interface ArenaProps {
   readonly onSkip?: () => void;
   /** performance.now() of the host's own skip: whatever began before it stands at its end. */
   readonly skipAt?: number;
-  /** The pause: the chip offers "he asks next" (a guardian who still asks something). */
+  /** A guardian picked to ask next (a double click / tap on him, or "Let him ask next" in his chip; only when `pickable`). */
   readonly onPick?: (tower: string) => void;
   /** The band's height in px; absent: CSS (13rem, from 40rem wide 16.25rem; inside the duel screen: its cell). */
   readonly height?: number;
@@ -74,6 +89,8 @@ export const arenaStats: { contexts: number; disposed: number; renders: number; 
 interface Track {
   momentKey: string; moment: ArenaMoment | null; plan: ArenaPlan | null; planMotion: ArenaMotion; ask: ArenaAsk; won: { from: number; to: number }; skipped: number;
   fallen: Set<string>;
+  /** Where the moment's spark starts (band px), null: none. */
+  sparkFrom: { x: number; y: number } | null;
 }
 
 /** The chip: over whom, and whether it was asked for (tap, click, keys: it stays) or only hovered (it goes with the mouse). */
@@ -92,6 +109,7 @@ export function Arena(p: ArenaProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const glBox = useRef<HTMLDivElement | null>(null);
   const chipEl = useRef<HTMLDivElement | null>(null);
+  const sparkEl = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ readonly w: number; readonly h: number } | null>(null);
   const [mode, setMode] = useState<'gl' | 'flat'>('gl');
   const [flat, setFlat] = useState<ArenaDraw | null>(null);
@@ -111,7 +129,7 @@ export function Arena(p: ArenaProps) {
   const track = useRef<Track | null>(null);
   if (track.current === null) {
     /* Who asks when the arena opens stands at the centre already (the host opens it with nobody there and lets the first one walk). */
-    track.current = { momentKey: '', moment: null, plan: null, planMotion: p.motion, ask: { from: null, to: p.asking, since: -Infinity }, won: { from: p.won, to: p.won }, skipped: -Infinity, fallen: new Set(p.guardians.filter((g) => g.gaveWay).map((g) => g.id)) };
+    track.current = { momentKey: '', moment: null, plan: null, planMotion: p.motion, ask: { from: null, to: p.asking, since: -Infinity }, won: { from: p.won, to: p.won }, skipped: -Infinity, fallen: new Set(p.guardians.filter((g) => g.gaveWay).map((g) => g.id)), sparkFrom: null };
   }
   const state = useRef<ArenaState | null>(null);
   const lastDraw = useRef<{ L: ArenaLayout; d: ArenaDraw } | null>(null);
@@ -148,7 +166,7 @@ export function Arena(p: ArenaProps) {
     () => (size === null || size.w < 2 || size.h < 2 ? null : arenaLayout(propsRef.current.scope, propsRef.current.guardians, size.w, size.h)),
     [scopeKey, memberKey, size] // eslint-disable-line react-hooks/exhaustive-deps -- the keys stand for scope and guardians
   );
-  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
+  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
   const momentKey = p.moment === null ? '' : `${p.moment.kind}|${p.moment.since}|${p.moment.tower}|${(p.moment.putOut ?? []).join(',')}|${(p.moment.gaveWay ?? []).join(',')}`;
 
   /** The chip follows its guardian (every frame while he walks): transform only, no React state. */
@@ -158,11 +176,28 @@ export function Arena(p: ArenaProps) {
     const a = ld === null ? null : chipAnchor(ld.L, ld.d, c.id);
     placeAbove(el, a === null ? null : { x: a.x, y: a.y, on: true }, 12, { width: ld?.L.view.w ?? 0, edge: 6 });
   };
+  /** The spark in flight: transform, colour and opacity only (a CSS variable for the colour), no React state. */
+  const placeSpark = (d: ArenaDraw): void => {
+    const el = sparkEl.current;
+    if (el === null) return;
+    const sp = d.spark;
+    if (sp === null) { if (el.dataset.on !== undefined) { delete el.dataset.on; el.style.opacity = '0'; } return; }
+    const c = lifeColour(sp.g);
+    el.dataset.on = '1';
+    el.dataset.g = sp.g.toFixed(2);
+    el.style.setProperty('--cg-spark', `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`);
+    el.style.setProperty('--cg-spark-d', `${sp.d.toFixed(1)}px`);
+    const r = lifeRing(propsRef.current.dark);
+    el.style.setProperty('--cg-spark-ring', `rgb(${r[0]} ${r[1]} ${r[2]})`);
+    el.style.transform = `translate(${(sp.x - sp.d / 2).toFixed(1)}px, ${(sp.y - sp.d / 2).toFixed(1)}px)`;
+    el.style.opacity = sp.a.toFixed(3);
+  };
   const paint = (now: number): void => {
     const s = state.current;
     if (s === null) return;
     const d = arenaFrame(s, now);
     lastDraw.current = { L: s.layout, d };
+    placeSpark(d);
     if (modeRef.current === 'flat') { setFlat(d); arenaStats.renders += 1; arenaStats.flat += 1; arenaStats.last = d; }
     else if (scene.current !== null) { scene.current.draw(s.layout, d, s.dark); arenaStats.renders += 1; arenaStats.last = d; }
     placeChip();
@@ -186,7 +221,7 @@ export function Arena(p: ArenaProps) {
   };
   const refresh = (): void => {
     const q = propsRef.current, T = track.current!;
-    state.current = layout === null ? null : { layout, guardians: q.guardians, moment: T.moment, plan: T.plan, ask: T.ask, won: T.won, skipped: T.skipped, motion, dark: q.dark };
+    state.current = layout === null ? null : { layout, guardians: q.guardians, moment: T.moment, plan: T.plan, ask: T.ask, won: T.won, skipped: T.skipped, motion, dark: q.dark, spark: T.sparkFrom };
   };
   const skipNow = (at: number): void => {
     const T = track.current!;
@@ -204,6 +239,9 @@ export function Arena(p: ArenaProps) {
       /* A new moment (a "came over" with nobody new keeps the one that plays). */
       T.moment = next;
       T.plan = next === null ? null : arenaPlan(next, { weak }, motion);
+      /* The spark starts where the answer stood (client px → the band's own). */
+      const at = next?.spark, box = root.current?.getBoundingClientRect();
+      T.sparkFrom = at === undefined || box === undefined ? null : { x: at.x - box.left, y: at.y - box.top };
       T.planMotion = motion;
       for (const id of next === null ? [] : momentCounts(next).gave) T.fallen.add(id);
       const rises = T.plan?.steps.some((x) => x.rule === 'W9') ?? false;
@@ -270,6 +308,15 @@ export function Arena(p: ArenaProps) {
     return guardianAt(ld.L, ld.d, clientX - r.left, clientY - r.top, touch ? 12 : 4);
   };
   const lastPointer = useRef<'mouse' | 'touch' | 'pen'>('mouse');
+  /** The last tap on a guardian (a second one on him within PICK_MS: a double tap). */
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
+  const pick = (id: string): boolean => {
+    const q = propsRef.current;
+    if (q.onPick === undefined || !pickable(q.guardians, q.guardians.find((x) => x.id === id), q.asking)) return false;
+    setChip(null);
+    q.onPick(id);
+    return true;
+  };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => { lastPointer.current = e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse'; };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (e.pointerType !== 'mouse' || (chipEl.current !== null && e.target instanceof Node && chipEl.current.contains(e.target))) return;
@@ -287,11 +334,16 @@ export function Arena(p: ArenaProps) {
     if (chipEl.current !== null && e.target instanceof Node && chipEl.current.contains(e.target)) return;
     const id = hit(e.clientX, e.clientY, lastPointer.current !== 'mouse');
     if (id !== null) {
-      /* A guardian: his chip (a second tap on him closes it); never a skip, never an answer. */
+      /* A guardian: his chip (a second tap on him closes it); never a skip, never an answer. Two taps on him within PICK_MS (a double
+         click, a double tap): he asks next, when he may. */
+      const now = performance.now(), was = lastTap.current;
+      lastTap.current = { id, at: now };
+      if (was !== null && was.id === id && now - was.at <= PICK_MS && pick(id)) { lastTap.current = null; return; }
       const c = chipRef.current;
       setChip(c !== null && c.id === id && c.pinned ? null : { id, pinned: true });
       return;
     }
+    lastTap.current = null;
     setChip(null);
     skipNow(performance.now());
     refresh();
@@ -328,6 +380,7 @@ export function Arena(p: ArenaProps) {
       tabIndex={0} onClick={onClick} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onKeyDown={onKeyDown}
       data-arena={mode} data-arena-rows={layout?.rows ?? 0} data-arena-n={n}>
       <div ref={glBox} className="cg-arena-gl" aria-hidden="true" />
+      <div ref={sparkEl} className="cg-arena-spark" aria-hidden="true" data-arena-spark="" />
       {mode === 'flat' && layout !== null && flat !== null && <ArenaFlat layout={layout} draw={flat} dark={p.dark} />}
       {g !== undefined && (
         <div ref={chipEl} key={g.id} className="wk-above cg-arena-chip" data-arena-chip={g.id} data-arena-chip-pinned={chip!.pinned ? '1' : undefined}>
@@ -337,9 +390,9 @@ export function Arena(p: ArenaProps) {
             {!g.gaveWay && <p className="wk-above-line" data-arena-chip-questions={g.lights}>{t('cogitaArena.chip.questions', { count: g.lights })}</p>}
             {!g.gaveWay && g.warm > 0 && <p className="wk-above-line" data-arena-chip-strength={g.warm}>{t('cogitaArena.chip.strength', { count: g.warm })}</p>}
             <p className="wk-above-line" data-arena-chip-known={g.gaveWay ? 'side' : g.tone == null ? 'open' : g.tone.toFixed(2)}>{t(knownKey(g))}</p>
-            {p.onPick !== undefined && !g.gaveWay && g.lights > 0 && p.asking !== g.id && (
+            {p.onPick !== undefined && pickable(p.guardians, g, p.asking) && (
               <div className="wk-above-actions">
-                <button type="button" className="wk-btn wk-btn-line" data-arena-pick={g.id} onClick={(e) => { e.stopPropagation(); setChip(null); propsRef.current.onPick?.(g.id); }}>{t('cogitaArena.chip.pick')}</button>
+                <button type="button" className="wk-btn wk-btn-line" data-arena-pick={g.id} onClick={(e) => { e.stopPropagation(); pick(g.id); }}>{t('cogitaArena.chip.pick')}</button>
               </div>
             )}
           </div>

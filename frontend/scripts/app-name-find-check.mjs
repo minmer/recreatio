@@ -31,7 +31,7 @@ export { knowledgePlace, storePlace, missingCheckLines } from '${app}library/nam
 export { planScriptoriumImport } from '${app}scriptorium/scriptoriumJson';
 export { planLibraryImport } from '${app}library/libraryJson';
 export { checkImport } from '${app}importCheck/registry';
-export { refsOf } from '${app}library/refIndex';
+export { refsOf, referenceIndex, warmReferenceIndex } from '${app}library/refIndex';
 export { addressTarget } from '${app}library/addressRead';
 export { t } from '${app}core/i18n';
 `);
@@ -127,6 +127,32 @@ const doc = (data) => ({ format: 'recreatio/scriptorium', version: 1, entries: [
   const refs = X.refsOf({ data: { about: ['person:01a0f4c1-0000-7000-8000-0000000000a7', 'area:01a0f4c1-0000-7000-8000-0000000000dd'], note: 'event:01a0f4c1-0000-7000-8000-0000000000e1#2026-12-24' } }, () => undefined);
   eq(refs.map((r) => [r.target, r.locator, r.field]), [['person:01a0f4c1-0000-7000-8000-0000000000a7', '', 'about'], ['area:01a0f4c1-0000-7000-8000-0000000000dd', '', 'about'], ['event:01a0f4c1-0000-7000-8000-0000000000e1', '2026-12-24', 'note']],
     'refIndex: person:, area:, event: in fields are targets, with their place');
+}
+
+/* == 7. Joint 2: a name in another base stays written in a text; the index is read once per change, and ahead ================ */
+{
+  const K1 = '01a0f4c1-0000-7000-8000-0000000000c1';
+  const T1 = '01a0f4c1-0000-7000-8000-0000000000f1';
+  const T2 = '01a0f4c1-0000-7000-8000-0000000000f2';
+  const T3 = '01a0f4c1-0000-7000-8000-0000000000f3';
+  const store = (libraryId, entries) => { const s = { libraryId, revision: 1, all: () => entries, ownByKey: (k) => entries.find((e) => e.key === k.toLowerCase()) }; return s; };
+  const base = store('base', [{ id: '01a0f4c1-0000-7000-8000-0000000000c0', kind: 'settings', data: { handle: 'ze-skarbca' } }, { id: K1, kind: 'entity', data: { _ref: 'zs/t/krzyz', _refs: ['zs/t/stary'] } }]);
+  const texts = store('writing', [
+    { id: T1, kind: 'text', key: 't1', data: { body: 'O [[krzyżu|@@ze-skarbca:@zs/t/krzyz]] i dalej.' } },
+    { id: T2, kind: 'text', key: 't2', data: { about: ['@@ze-skarbca:@zs/t/stary'], body: 'Inny [[świat|@@obca:@zs/t/krzyz]].' } },
+    { id: T3, kind: 'text', key: 't3', data: { body: 'Bez niczego.' } }
+  ]);
+  const index = X.referenceIndex([texts, base], (s) => s.libraryId !== 'base');
+  eq(index.to(K1).map((h) => [h.from.id, h.ref.field]), [[T1, 'body'], [T2, 'about']], 'refIndex: [[słowo|@@handle:@name]] in a text and a whole @@ value find the entry in the open base (also by a name it carries)');
+  eq(X.refsOf(texts.all()[1], () => undefined).length, 0, 'refsOf without a cross resolver: names in another base do not count (a base\'s own order never counts them)');
+  const data = texts.all()[0].data;
+  ok(X.refsOf({ data }, () => undefined, () => K1).length === 1 && X.refsOf({ data }, () => undefined, () => undefined).length === 0, 'refsOf: the text is read once, its names looked up every time');
+  texts.revision = 2;
+  const again = X.referenceIndex([texts, base], (s) => s.libraryId !== 'base');
+  ok(again !== index && again.to(K1).length === 2, 'refIndex: a store changed — a new index, the same hits');
+  texts.revision = 3;
+  await X.warmReferenceIndex([texts, base], (s) => s.libraryId !== 'base');
+  ok(X.referenceIndex([texts, base], (s) => s.libraryId !== 'base').to(K1).length === 2, 'warmReferenceIndex: built ahead, the next call takes it as it is');
 }
 
 await rm(workspace, { recursive: true, force: true });

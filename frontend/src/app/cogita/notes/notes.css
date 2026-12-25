@@ -1,0 +1,59 @@
+/* What I know about people — the two places of the person window (NotesPlaces.tsx). Quiet: no motion, no colour of its own. */
+
+.wk-notes { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.wk-notes-stack { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.wk-notes-line { width: 100%; }
+
+/* One line to add another note: the text grows, the day and the button stay beside it (and wrap under it on a phone). */
+.wk-notes-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.wk-notes-add > .wk-notes-text { flex: 1 1 14rem; min-width: 0; }
+.wk-notes-add > input[type="date"] { flex: 0 1 auto; min-width: 0; }
+
+/* An offer that waits for a yes: notes from before, two entries of one person. */
+.wk-notes-offer {
+  display: grid;
+  gap: var(--wk-space-2);
+  padding: var(--wk-space-3);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-sunk);
+  min-width: 0;
+}
+.wk-notes-offer > p { margin: 0; overflow-wrap: anywhere; }
+
+.wk-notes-word { font-weight: 600; }
+.wk-notes-list li > .wk-side-actions { margin-left: auto; }
+.wk-notes-list .wk-side-main { display: grid; gap: var(--wk-space-1); }
+
+/* Editing a note, choosing what a connection leads to. */
+.wk-notes-edit, .wk-notes-connect { display: grid; gap: var(--wk-space-2); flex: 1 1 100%; min-width: 0; }
+.wk-notes-edit textarea { width: 100%; resize: vertical; }
+.wk-notes-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--wk-space-2); min-width: 0; }
+.wk-notes-chosen { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--wk-space-1) var(--wk-space-2); overflow-wrap: anywhere; }
+.wk-notes-about { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); }
+
+.wk-notes-options {
+  list-style: none;
+  margin: 0;
+  padding: var(--wk-space-1);
+  display: grid;
+  gap: var(--wk-space-1);
+  max-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+}
+.wk-notes-options > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wk-space-1) var(--wk-space-2);
+  padding: var(--wk-space-1) var(--wk-space-2);
+  border-radius: var(--wk-radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.wk-notes-options > li:hover, .wk-notes-options > li[aria-selected="true"] { background: var(--wk-accent-soft); }
+
+.wk-notes-forget { justify-self: start; }

@@ -1,0 +1,121 @@
+{
+  "kinds": {
+    "person": {
+      "name": "Person (my notes)",
+      "line": "Who is this to me",
+      "refs": "Entries",
+      "links": "Connections"
+    },
+    "note": {
+      "name": "Note",
+      "day": "Day",
+      "text": "Text",
+      "whom": "About whom",
+      "about": "About what"
+    }
+  },
+  "failed": "That did not work. Try again in a moment.",
+  "private": "Only you see this. It lies in your own area and never shows up in searches, lists, learning or the map.",
+  "trace": "Note: {text}",
+  "who": {
+    "label": "Who is this to me",
+    "placeholder": "Who is this to you — e.g. “brother of the organist”",
+    "other": "Another entry says: {line}"
+  },
+  "takeOver": {
+    "ask": {
+      "one": "{count} note from before. Take it over?",
+      "other": "{count} notes from before. Take them over?"
+    },
+    "body": "They move into your notes; the old text goes away only now, once you take them over.",
+    "button": "Take over",
+    "done": {
+      "one": "{count} note taken over.",
+      "other": "{count} notes taken over."
+    },
+    "stayed": {
+      "one": "{count} note could not be moved; it stays where it was.",
+      "other": "{count} notes could not be moved; they stay where they were."
+    }
+  },
+  "merge": {
+    "lead": {
+      "one": "This person has {count} entry in your notes.",
+      "other": "This person has {count} entries in your notes — they were joined later. Make them one?"
+    },
+    "button": "Make one",
+    "ask": "Make these entries one?",
+    "body": "Lines, notes, connections and fields come together in the first entry; the others are forgotten. Nothing of what they said is lost.",
+    "confirm": "Make one",
+    "done": "Made into one."
+  },
+  "add": {
+    "label": "New note",
+    "placeholder": "What happened, what did you learn?",
+    "day": "Day",
+    "button": "Add"
+  },
+  "note": {
+    "none": "No notes yet.",
+    "text": "Note",
+    "empty": "A note needs some text.",
+    "about": "About",
+    "aboutAdd": "Also about — a person, a group, an appointment, a text"
+  },
+  "links": {
+    "title": "Connections",
+    "none": "No connections yet.",
+    "word": "In your own words",
+    "wordPlaceholder": "e.g. brother",
+    "day": "Day (optional)",
+    "to": "To whom or what",
+    "toPlaceholder": "A name, a group, an appointment, a text — or paste an address",
+    "nothing": "Nothing found. A pasted address is taken as it is.",
+    "change": "Change",
+    "back": "And the way back: what is {name} to this person?",
+    "backPlaceholder": "e.g. sister",
+    "backKnown": "Way back: {back}",
+    "backHint": "Asked only once — from then on this pair of words is known.",
+    "button": "Connect",
+    "removeAsk": "Remove this connection?",
+    "theirs": "“{word}” of this person",
+    "theirWord": "noted at them",
+    "wayBack": "way back",
+    "invalid": "A connection needs your word and something it leads to.",
+    "self": "A person cannot be connected with themselves."
+  },
+  "target": {
+    "address": "Address",
+    "group": "Group",
+    "someone": "Someone",
+    "event": "Appointment",
+    "thing": "Something"
+  },
+  "fields": {
+    "title": "Own fields",
+    "lead": "Add what you want to keep for every person or every note.",
+    "label": "Name of the field",
+    "type": "Kind",
+    "for": "For",
+    "forPerson": "every person",
+    "forNote": "every note",
+    "button": "Add field",
+    "noName": "A field needs a name.",
+    "onNotes": "Every note also has: {names}"
+  },
+  "forget": {
+    "button": "Forget what I know about this person",
+    "ask": "Forget what you know about this person?",
+    "goes": {
+      "one": "{count} entry of your notes goes, with all its versions.",
+      "other": "{count} entries of your notes go — the person and the notes about them — with all their versions."
+    },
+    "links": {
+      "one": "{count} connection another person has towards them is taken out.",
+      "other": "{count} connections other people have towards them are taken out."
+    },
+    "stays": "Their contact, their groups and everything else stay as they are.",
+    "confirm": "Forget",
+    "done": "Forgotten."
+  }
+}

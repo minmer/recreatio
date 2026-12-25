@@ -278,7 +278,7 @@ body {
 .wk-dot-key.is-write i { background: #b3401f; }
 .wk-dot-key.is-read i { background: #0284c7; }
 
-.wk-side {
+.wk-aside {
   display: grid;
   gap: 0.5rem;
   align-content: start;
@@ -288,8 +288,8 @@ body {
   background: var(--wk-surface);
 }
 
-.wk-side .wk-h2:first-child { margin-top: 0; }
-.wk-side .wk-form { max-width: none; }
+.wk-aside .wk-h2:first-child { margin-top: 0; }
+.wk-aside .wk-form { max-width: none; }
 
 /* -- Zugang an einer Adresse ----------------------------------------------- */
 

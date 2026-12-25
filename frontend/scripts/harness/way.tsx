@@ -191,7 +191,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play: { learner: learner as never, cardsByGroup: byGroup as never, onTrain: () => undefined }, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf,
     lineColour: colours, pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons: () => [], canLearn: true, act, explore: null, goal: null, levels: 2,
-    mapCheck: false, under, initial: { legend: false }, wayRoute, wayPick, ways: waysNow.ways,
+    mapCheck: false, under, initial: { legend: false }, wayRoute, wayPick, ways: waysNow.ways, wayStep: tt === null || tt.upcoming[0] === undefined ? null : stepThing(tt.upcoming[0], d.lines),
     onLayer: (l: unknown) => { (H.__h as { layer?: unknown }).layer = l; }
   } as never);
   return (

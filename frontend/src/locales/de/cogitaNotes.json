@@ -1,0 +1,121 @@
+{
+  "kinds": {
+    "person": {
+      "name": "Person (meine Notizen)",
+      "line": "Wer ist das für mich",
+      "refs": "Einträge",
+      "links": "Verbindungen"
+    },
+    "note": {
+      "name": "Notiz",
+      "day": "Tag",
+      "text": "Text",
+      "whom": "Über wen",
+      "about": "Worüber"
+    }
+  },
+  "failed": "Das hat nicht geklappt. Versuche es gleich noch einmal.",
+  "private": "Nur Du siehst das. Es liegt in Deinem eigenen Bereich und erscheint nie in Suchen, Listen, beim Lernen oder auf der Karte.",
+  "trace": "Notiz: {text}",
+  "who": {
+    "label": "Wer ist das für mich",
+    "placeholder": "Wer ist das für Dich – z. B. „Bruder des Organisten“",
+    "other": "Ein anderer Eintrag sagt: {line}"
+  },
+  "takeOver": {
+    "ask": {
+      "one": "{count} Notiz von früher. Übernehmen?",
+      "other": "{count} Notizen von früher. Übernehmen?"
+    },
+    "body": "Sie wandern in Deine Notizen; der alte Text verschwindet erst jetzt, wenn Du sie übernimmst.",
+    "button": "Übernehmen",
+    "done": {
+      "one": "{count} Notiz übernommen.",
+      "other": "{count} Notizen übernommen."
+    },
+    "stayed": {
+      "one": "{count} Notiz ließ sich nicht verschieben; sie bleibt, wo sie war.",
+      "other": "{count} Notizen ließen sich nicht verschieben; sie bleiben, wo sie waren."
+    }
+  },
+  "merge": {
+    "lead": {
+      "one": "Diese Person hat {count} Eintrag in Deinen Notizen.",
+      "other": "Diese Person hat {count} Einträge in Deinen Notizen – sie wurden erst später verbunden. Zu einem machen?"
+    },
+    "button": "Zu einem machen",
+    "ask": "Diese Einträge zu einem machen?",
+    "body": "Zeilen, Notizen, Verbindungen und Felder kommen im ersten Eintrag zusammen; die anderen werden vergessen. Nichts von dem, was sie sagten, geht verloren.",
+    "confirm": "Zu einem machen",
+    "done": "Zu einem gemacht."
+  },
+  "add": {
+    "label": "Neue Notiz",
+    "placeholder": "Was ist passiert, was hast Du erfahren?",
+    "day": "Tag",
+    "button": "Hinzufügen"
+  },
+  "note": {
+    "none": "Noch keine Notizen.",
+    "text": "Notiz",
+    "empty": "Eine Notiz braucht etwas Text.",
+    "about": "Über",
+    "aboutAdd": "Auch über – eine Person, eine Gruppe, einen Termin, einen Text"
+  },
+  "links": {
+    "title": "Verbindungen",
+    "none": "Noch keine Verbindungen.",
+    "word": "In Deinen eigenen Worten",
+    "wordPlaceholder": "z. B. Bruder",
+    "day": "Tag (wenn Du willst)",
+    "to": "Mit wem oder was",
+    "toPlaceholder": "Ein Name, eine Gruppe, ein Termin, ein Text – oder eine Adresse einfügen",
+    "nothing": "Nichts gefunden. Eine eingefügte Adresse wird genommen, wie sie ist.",
+    "change": "Ändern",
+    "back": "Und der Rückweg: Was ist {name} für diese Person?",
+    "backPlaceholder": "z. B. Schwester",
+    "backKnown": "Rückweg: {back}",
+    "backHint": "Nur einmal gefragt – danach ist dieses Wortpaar bekannt.",
+    "button": "Verbinden",
+    "removeAsk": "Diese Verbindung entfernen?",
+    "theirs": "„{word}“ dieser Person",
+    "theirWord": "dort notiert",
+    "wayBack": "Rückweg",
+    "invalid": "Eine Verbindung braucht Dein Wort und etwas, wohin sie führt.",
+    "self": "Eine Person lässt sich nicht mit sich selbst verbinden."
+  },
+  "target": {
+    "address": "Adresse",
+    "group": "Gruppe",
+    "someone": "Jemand",
+    "event": "Termin",
+    "thing": "Etwas"
+  },
+  "fields": {
+    "title": "Eigene Felder",
+    "lead": "Füge hinzu, was Du für jede Person oder jede Notiz festhalten willst.",
+    "label": "Name des Feldes",
+    "type": "Art",
+    "for": "Für",
+    "forPerson": "jede Person",
+    "forNote": "jede Notiz",
+    "button": "Feld hinzufügen",
+    "noName": "Ein Feld braucht einen Namen.",
+    "onNotes": "Jede Notiz hat außerdem: {names}"
+  },
+  "forget": {
+    "button": "Vergessen, was ich über diese Person weiß",
+    "ask": "Vergessen, was Du über diese Person weißt?",
+    "goes": {
+      "one": "{count} Eintrag Deiner Notizen verschwindet, mit allen Fassungen.",
+      "other": "{count} Einträge Deiner Notizen verschwinden – die Person und die Notizen über sie –, mit allen Fassungen."
+    },
+    "links": {
+      "one": "{count} Verbindung einer anderen Person zu ihr wird herausgenommen.",
+      "other": "{count} Verbindungen anderer Personen zu ihr werden herausgenommen."
+    },
+    "stays": "Ihr Kontakt, ihre Gruppen und alles andere bleiben, wie sie sind.",
+    "confirm": "Vergessen",
+    "done": "Vergessen."
+  }
+}

@@ -423,7 +423,7 @@ export function RoleGraph({ who }: { who: Who }) {
           </ReactFlow>
         </div>
 
-        <aside className="wk-side">
+        <aside className="wk-aside">
           {role === null ? (
             <p className="wk-empty">{t('roles.graph.pick')}</p>
           ) : role.isPersonal ? (

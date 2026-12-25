@@ -109,8 +109,13 @@ export interface M3Tower {
   readonly share: number;
   readonly band: Rgb;
   readonly perfect: boolean;
-  /** Cards due on a conquered tower: the colour step of its flag (few / some / many). */
+  /** Cards due on a conquered tower: few / some / many (2026-12-25: its banner's colour comes from `held`). */
   readonly due: 'few' | 'some' | 'many' | null;
+  /**
+   * 2026-12-25 (the conquered look, `m3Banner.ts`) — a conquered tower: how well it is held, on the guardians' scale (1 just won … 0.3
+   * near its end) — its banner's colour. Absent: not conquered.
+   */
+  readonly held?: number;
   /** Outside the focus, lens or chosen chain: grey. */
   readonly dim: boolean;
   /** Ready to attack (every prerequisite conquered, itself not). */

@@ -3,8 +3,9 @@
  * imports it dynamically): the Library's index stays out of the map's chunk until then. Browser-only (the open stores of this tab);
  * never reached by the import check.
  * <code>
- *   textsHereNow(targets)   the rows (`textsHere.ts`) from `textsAbout` (joint 2), the stores not looked at, whether any
+ *   textsHereNow(targets)   the rows (`textsHereModel.ts`) from `textsAbout` (joint 2), the stores not looked at, whether any
  *                           Scriptorium is in reach at all
+ *   questionsHereNow(ts)    the questions of my index that name them (package 4, `QuestionsHere.tsx`)
  *   storesStamp()           changes when a store of this tab changes, opens or a readable one appears
  *   openStores(missing)     the one button of joint 3
  * </code>
@@ -12,10 +13,11 @@
 
 import { libraryKindOf, openedLibraryRow, openedLibraryRows } from '../../library/library';
 import { loadedStores } from '../../library/libraryStore';
-import { openStores, textsAbout, type Store } from '../../library/pointsAt';
+import { openStores, pointsAt, textsAbout, type Store } from '../../library/pointsAt';
 import { referenceIndex } from '../../library/refIndex';
 import { isBooksStore, whereText } from '../../library/refLabels';
-import { textsHere, type PlaceInText, type TextHere } from './textsHere';
+import { questionsHere, type QuestionHere } from './questionsHereModel';
+import { textsHere, type PlaceInText, type TextHere } from './textsHereModel';
 
 export interface TextsHereNow {
   readonly rows: readonly TextHere[];
@@ -42,6 +44,16 @@ export function textsHereNow(targets: readonly string[]): TextsHereNow {
     }
   }
   return { rows: textsHere(texts, (ids) => ids.flatMap((id) => byFrom.get(id.toLowerCase()) ?? [])), missing, reach };
+}
+
+/**
+ * 2026-12-25 (Cogita package 4) — the questions of my index (a node of an index of an open Scriptorium) that name one of `targets`
+ * in `about` (`questionsHereModel.ts`); an index that is not open here says nothing.
+ */
+export function questionsHereNow(targets: readonly string[]): readonly QuestionHere[] {
+  const { hits } = pointsAt(targets, ['writing']);
+  const stores = new Map(loadedStores().map((s) => [s.libraryId, s] as const));
+  return questionsHere(hits.map((h) => ({ thing: h.thing, libraryId: h.store.libraryId, field: h.field })), (libraryId, id) => stores.get(libraryId)?.get(id));
 }
 
 /** What the list depends on: every open store's revision and the readable Scriptoria not open here. */

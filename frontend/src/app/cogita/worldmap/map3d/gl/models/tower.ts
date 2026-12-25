@@ -9,21 +9,28 @@
  *              body:  the own part above the plates, a tapering drum in the region's colour, saturation lowered by `wash`
  *              cap:   r8 Part 5 — the CROWN: a low lathe roof (eave, a flat shoulder, a shallow dome; smooth around, shaded like the body) in a
  *                     darker tone of the body's own colour — never one light grey; scaled by the tower's radius
- *              ring:  the level ring on the crown's shoulder (`levels` parts, `level` lit; conquered: the `share` arc in `band`)
- *              flag:  a conquered tower's flag (colour: due few/some/many, else its band; perfect: the star colour), rising
+ *              ring:  the level ring on the crown's shoulder (`levels` parts, `level` lit)
  *              stub:  r8 Part 5 — a non-attackable tower at its flat height (island level) is a small low stump in its region colour: no crown, no ring
  *              marker: a small glowing diamond over an attackable tower (levels ≥ 1, and the standing ones at the island)
  * </code>
+ * 2026-12-25 — THE CONQUERED LOOK (`m3Banner.ts`, renderer-decisions "The conquered look"): a conquered tower is LIGHT and carries the one
+ * sign no other tower has. Body = the PLAZA: PLAZA_R wide, its top pale stone (`aTop`, TOWER_FS), its side the region's own colour as a
+ * band; no crown; the level ring on the plaza FULLY LIT, unbroken (the star colour when masterly). On it the BANNER: a pole BANNER_POLE
+ * radii high (grown so it never stands shorter than BANNER_MIN_PX on the screen), a pale knob, a swallow-tailed cloth in the held tone
+ * (`guardianTone` → `toneHue`, as the guardians: green fresh … red) over a pale rim; facing the eye, turned BANNER_TURN; no idle motion.
+ * Masterly: a gold ★ over the pole (its own instanced mesh). It rises with W6's `flag` (0 → 1) once the tower has sunk to the plaza.
  * r8 Part 4 — GEOMETRY LOD by the tower's size on the screen (radius in px from the eye's distance): far / middle / near with
  * phone 8 / 16 / 32 and desktop 10 / 20 / 44 sides for the plate, body, cap and ring (merlons from the middle step on desktop), so
  * a close tower has a round silhouette and 600 far towers stay cheap. Triangles per tower, desktop: far ~170, middle ~400, near
- * ~860 (+ flag 28, marker 8). Draw calls: 3 × 4 + 2 whatever the number of towers (empty steps draw nothing). Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP.
+ * ~860 (+ banner ~70, ★ ~40, marker 8). Draw calls: 3 × 4 + 2 whatever the number of towers, + 1 while a ★ is in view (empty steps
+ * draw nothing). Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP; a banner's knob up to foot + h + its pole.
  */
 
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, type Object3D } from 'three';
+import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, Shape, type Object3D } from 'three';
 import type { M3Level, M3Palette, M3Roles, M3Tier, M3Tower, M3TowerLight, Rgb } from '../../m3Types';
-import { Inst, ROLE, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, rolesOf, mixRgb, type LightUniforms } from '../m3Kit';
+import { Inst, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, mixRgb, type LightUniforms } from '../m3Kit';
 import { RING_FS, RING_VS, STATION_FS, STATION_RING_FS, STATION_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
+import { BANNER_H, BANNER_NOTCH, BANNER_POLE, BANNER_TOP, BANNER_W, PLAZA_R, bannerColour, bannerGrow, bannerPole, bannerRim, quietOf, stoneOf } from '../../m3Banner';
 
 /** Round 3 part B: what the station's towers need beyond the tower — the roles (2026-12-24: no shield flash any more). */
 export interface StationTowers { readonly roles: M3Roles; readonly pulse: boolean }
@@ -33,8 +40,37 @@ export const LIGHT_CODE: Readonly<Record<M3TowerLight, number>> = { unexplored: 
 export interface TowerDraw { readonly t: M3Tower; readonly foot: number; readonly h: number; readonly flag: number;
   /** How much it is dimmed and how much of its ring shows now (0 … 1; absent: settled). */
   readonly dimK?: number; readonly ringK?: number }
+/** The eye (three.js space), world units per px per unit distance, and the view-projection (to skip what is off the screen). */
+export interface TowerView { readonly eye: readonly number[]; readonly pxK: number; readonly viewProj?: ArrayLike<number> }
 
-const DUE: Readonly<Record<'few' | 'some' | 'many', Rgb>> = { few: [47, 158, 87], some: [226, 112, 27], many: [211, 58, 44] };
+/* 2026-12-25: the flag's due colours (few / some / many) are gone — a conquered tower's banner takes the held tone (`m3Banner.ts`). */
+
+/** 2026-12-25 — the banner faces the camera, turned this much (radians) so the pole and the cloth's depth stay visible. */
+export const BANNER_TURN = 0.35;
+/** How much of its own colour the banner's cloth keeps whatever the light (the kit's glow): the held colour reads by day and by night. */
+const BANNER_GLOW = 0.32;
+
+/** The swallow-tailed cloth (pole units: x right from the pole, y up), grown by `e` all round (the rim). */
+function clothShape(e: number): Shape {
+  const x0 = 0.02 - e, x1 = 0.02 + BANNER_W + e, y0 = BANNER_TOP + e, y1 = BANNER_TOP - BANNER_H - e, notch = x1 - BANNER_W * BANNER_NOTCH;
+  const s = new Shape();
+  s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(notch + e * 0.6, (y0 + y1) / 2); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0);
+  return s;
+}
+/** A five-pointed star (pole units) round (cx, cy). */
+function starShape(cx: number, cy: number, ro: number, ri: number): Shape {
+  const s = new Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 === 0 ? ro : ri;
+    if (i === 0) s.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); else s.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  s.closePath();
+  return s;
+}
+/** A flat piece of `depth`, centred on z = 0. */
+const slab = (s: Shape, depth: number): BufferGeometry => { const g = new ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, -depth / 2); return g; };
+/** The masterly ★ over the pole (pole units). */
+export const STAR_AT = 1.16, STAR_R = 0.15;
 
 /** The plates (locked discs) are a little wider than the body: the ledge on top of them is what reads as "stacked underneath". */
 export const PLATE_R = 1.12;
@@ -151,20 +187,51 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     const ringGeo = new RingGeometry(RING_IN + 0.01, RING_OUT, Math.max(16, seg * 2), 1);
     ringGeo.rotateX(-Math.PI / 2);
     return {
-      body: new Inst(group, lathe([[1, 0], [TAPER, 1], [0, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, step === 0 ? 128 : 32),
-      plate: new Inst(group, lathe([[PLATE_R, 0], [PLATE_R, 1], [1 - 0.04, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3 }, step === 0 ? 64 : 16),
+      body: new Inst(group, lathe([[1, 0], [TAPER, 1], [0, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3, aTop: 4 }, step === 0 ? 128 : 32),
+      plate: new Inst(group, lathe([[PLATE_R, 0], [PLATE_R, 1], [1 - 0.04, 1]], seg), bodyMat(), { aBody: 4, aTCol: 3, aTop: 4 }, step === 0 ? 64 : 16),
       capGeo, cap: new Inst(group, capGeo, capMat, { aCol: 4 }, step === 0 ? 128 : 32),
       ring: new Inst(group, ringGeo, ringMat, { aRing: 4, aBand: 3 }, step === 0 ? 128 : 32),
       nb: 0, np: 0, nc: 0, nr: 0
     };
   });
 
-  /* The flag: a pole (ink) and a cloth (the instance's colour) — unit height 1 (scaled to 12 world units). */
+  /*
+    2026-12-25 (the conquered look, `m3Banner.ts`) — THE BANNER, the one sign of a conquered tower (replaces the 12-unit flag): a pole, a
+    pale knob, a swallow-tailed cloth in the instance's colour (the held tone) over a pale rim a little larger and thinner (so the rim shows
+    round the cloth from both sides). Pole units: height 1 (scaled to BANNER_POLE tower radii, never shorter than BANNER_MIN_PX on the
+    screen). Its own roles (`recolour`): 0 the pole, 1 the pale rim and knob.
+  */
   const flagGeo = merged([
-    { geo: new CylinderGeometry(0.035, 0.035, 1, 5), at: at().makeTranslation(0, 0.5, 0), part: 1, role: ROLE.ink },
-    { geo: new BoxGeometry(0.62, 0.36, 0.04), at: at().makeTranslation(0.33, 0.8, 0), part: 0 }
+    { geo: new CylinderGeometry(0.02, 0.026, 1.02, 6), at: at().makeTranslation(0, 0.51, 0), part: 1, role: 0 },
+    { geo: new OctahedronGeometry(0.05, 0), at: at().makeTranslation(0, 1.04, 0), part: 1, role: 1 },
+    { geo: slab(clothShape(0.045), 0.012), part: 1, role: 1 },
+    { geo: slab(clothShape(0), 0.03), part: 0 }
   ]);
   const flag = new Inst(group, flagGeo, kitMaterial(U), { aCol: 4 }, 32);
+  /* The masterly ★ over the pole: gold (the instance's colour) on a pale star a little larger — one more draw call, only while one is in view. */
+  const starGeo = merged([
+    { geo: slab(starShape(0, STAR_AT, STAR_R * 1.3, STAR_R * 0.62), 0.012), part: 1, role: 1 },
+    { geo: slab(starShape(0, STAR_AT, STAR_R, STAR_R * 0.45), 0.03), part: 0 }
+  ]);
+  const star = new Inst(group, starGeo, kitMaterial(U), { aCol: 4 }, 8);
+  /** What the last frame drew: banners standing (fully up) and the shortest pole on the screen (px; Infinity: none) — for the checks. */
+  const drawn = { banners: 0, stars: 0, minPx: Infinity, ids: [] as string[] };
+  /**
+   * One banner (and the masterly ★) over (x, y) at height `base`: `P` the pole's world length, `rise` 0 … 1 (W6's flag), `colour` the
+   * cloth. Faces the camera (`eye`, three's space), turned BANNER_TURN; `px` its pole on the screen (px) for the record.
+   */
+  const putBanner = (id: string, nf: number, ns: number, x: number, y: number, base: number, P: number, rise: number, colour: Rgb, perfect: boolean, starCol: Rgb,
+    eye: readonly number[] | undefined, px: number): [number, number] => {
+    const yaw = eye === undefined ? 0.6 : Math.atan2(-(eye[0]! - x), eye[2]! + y) + BANNER_TURN;
+    flag.setMatrix(nf, place(m, x, y, base, P, Math.max(0.01, P * rise), P, yaw));
+    flag.set('aCol', nf, ...rgb01(colour), BANNER_GLOW);
+    if (rise >= 0.99) { drawn.banners += 1; drawn.minPx = Math.min(drawn.minPx, px); drawn.ids.push(id); }
+    if (!perfect) return [nf + 1, ns];
+    star.setMatrix(ns, place(m, x, y, base, P, Math.max(0.01, P * rise), P, yaw));
+    star.set('aCol', ns, ...rgb01(starCol), 0.5);
+    drawn.stars += 1;
+    return [nf + 1, ns + 1];
+  };
 
   const markGeo = merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.8, 1.25, 0.8), part: 2 }]);
   const mark = new Inst(group, markGeo, kitMaterial(U), { aCol: 4 }, 32);
@@ -183,13 +250,15 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const sRing = new Inst(group, sRingGeo, sRingMat, { aRing: 4, aBand: 3 }, 32);
   const sMark = new Inst(group, merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.8, 1.25, 0.8), part: 2 }]), kitMaterial(U), { aCol: 4 }, 16);
 
-  /** The station's towers (instead of the landscape's): bodies, plates, top rings, markers. */
-  const updateStation = (list: readonly TowerDraw[], pal: M3Palette, level: M3Level, st: StationTowers): void => {
+  /** The station's towers (instead of the landscape's): bodies, plates, top rings, markers; 2026-12-25 a conquered one's banner too. */
+  const updateStation = (list: readonly TowerDraw[], pal: M3Palette, level: M3Level, st: StationTowers, view: TowerView | undefined): void => {
     const R = st.roles;
     sU.uKnow.value = rgb01(R.knowledge); sU.uAttn.value = rgb01(R.attention); sU.uStruct.value = rgb01(R.structure); sU.uGround.value = rgb01(R.ground);
     sU.uGlass.value = rgb01(mixRgb(R.ground, R.structure, 0.45)); sU.uPulse.value = st.pulse ? 1 : 0;
     sBody.ensure(list.length); sPlate.ensure(list.length); sRing.ensure(list.length); sMark.ensure(list.length);
-    let nb = 0, np = 0, nr = 0, nm = 0;
+    flag.ensure(list.length); star.ensure(list.length);
+    bannerRoles(pal);
+    let nb = 0, np = 0, nr = 0, nm = 0, nf = 0, ns = 0;
     for (const d of list) {
       const t = d.t, h = Math.max(0.3, d.h);
       const code = LIGHT_CODE[t.light ?? (t.conquered ? 'conquered' : 'discovered')];
@@ -217,29 +286,56 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         sMark.set('aCol', nm, ...rgb01(R.knowledge), 0.9);
         nm += 1;
       }
+      if (t.conquered && d.flag > 0.01) {
+        const b = bannerOf(d, Rr, d.foot + h + 0.08, view);
+        if (b !== null) [nf, ns] = putBanner(t.id, nf, ns, t.x, t.y, b.base, b.P, d.flag, b.colour(pal, dim), t.perfect, pal.star, view?.eye, b.px);
+      }
     }
     sBody.commit(nb); sPlate.commit(np); sRing.commit(nr); sMark.commit(nm);
     for (const L of lods) { L.body.commit(0); L.plate.commit(0); L.cap.commit(0); L.ring.commit(0); }
-    flag.commit(0); mark.commit(0);
-    void pal;
+    flag.commit(nf); star.commit(ns); mark.commit(0);
   };
 
   const m = new Matrix4();
   let palKey = '';
   const tones = new Map<string, TowerTones>();
   const toneOf = (c: Rgb, pal: M3Palette): TowerTones => { const k = c.map((v) => Math.round(v)).join(','); let o = tones.get(k); if (o === undefined) { o = towerTones(c, pal); tones.set(k, o); } return o; };
+  /* The banner's own roles (pole, pale rim) follow the light. */
+  let bannerKey = '';
+  const bannerRoles = (pal: M3Palette): void => {
+    if (pal.key === bannerKey) return;
+    bannerKey = pal.key;
+    const roles = [bannerPole(pal.dark), bannerRim(pal.dark)];
+    recolour(flagGeo, roles); recolour(starGeo, roles);
+  };
+  /**
+   * A conquered tower's banner: the pole's world length (BANNER_POLE × `R`, grown so it never stands shorter than BANNER_MIN_PX on the
+   * screen — an upright pole seen from above is foreshortened: by the share of the eye's distance that is level, at least 0.35), its
+   * length on the screen (px) and the cloth's colour (the held tone; quiet as far as the tower is dimmed).
+   */
+  const bannerOf = (d: TowerDraw, R: number, base: number, view: TowerView | undefined): { base: number; P: number; px: number; colour: (pal: M3Palette, dimK: number) => Rgb } | null => {
+    const t = d.t, P0 = BANNER_POLE * R;
+    let grow = 1, px = Infinity;
+    if (view !== undefined) {
+      const e = view.eye, dx = t.x - e[0]!, dy = base + P0 * 0.5 - e[1]!, dz = -t.y - e[2]!;
+      const dist = Math.max(1, Math.hypot(dx, dy, dz)), up = Math.max(0.35, Math.hypot(dx, dz) / dist), upp = dist * view.pxK;
+      grow = bannerGrow(P0 * up, upp, tier);
+      px = (P0 * grow * up) / upp;
+    }
+    return { base, P: P0 * grow, px, colour: (pal, dimK) => { const c = bannerColour(t.held ?? 1, pal.dark); return dimK > 0.001 ? mixRgb(c, quietOf(c, true), Math.min(1, dimK)) : c; } };
+  };
 
   return {
     group,
     /** `view`: the eye (three.js space) and world units per px per unit distance — picks each tower's LOD step (none: middle). */
-    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: { readonly eye: readonly number[]; readonly pxK: number; readonly viewProj?: ArrayLike<number> }, station?: StationTowers | null): void {
-      if (station != null) { updateStation(list, pal, level, station); return; }
+    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: TowerView, station?: StationTowers | null): void {
+      drawn.banners = 0; drawn.stars = 0; drawn.minPx = Infinity; drawn.ids.length = 0;
+      if (station != null) { updateStation(list, pal, level, station, view); return; }
       sBody.commit(0); sPlate.commit(0); sRing.commit(0); sMark.commit(0);
+      bannerRoles(pal);
       if (pal.key !== palKey) {
         palKey = pal.key;
         tones.clear();
-        const roles = rolesOf(pal);
-        recolour(flagGeo, roles);
         own.uFloor.value = rgb01(pal.floor);
         ringU.uLit.value = rgb01(pal.lit);
         ringU.uFaint.value = rgb01(ringFaint(pal));
@@ -268,54 +364,65 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         L.body.ensure(n); L.plate.ensure(n); L.cap.ensure(n); L.ring.ensure(n);
         L.nb = 0; L.np = 0; L.nc = 0; L.nr = 0;
       }
-      flag.ensure(list.length); mark.ensure(list.length);
-      let nf = 0, nm = 0;
+      flag.ensure(list.length); star.ensure(list.length); mark.ensure(list.length);
+      const stone = stoneOf(pal.dark);
+      let nf = 0, ns = 0, nm = 0;
       list.forEach((d, di) => {
         if (steps[di]! < 0) return;
         const t = d.t, L = lods[steps[di]!]!, body = L.body, plate = L.plate, cap = L.cap, ring = L.ring;
         let { nb, np, nc, nr } = L;
-        const h = Math.max(0.3, d.h);
+        const h = Math.max(0.3, d.h), dim = d.dimK ?? (t.dim ? 1 : 0);
         const tone = toneOf(t.colour, pal);
         /* A stump: a flat, non-attackable tower (the island's rest) — small, low, in its region colour; no crown, no ring. */
         const stub = !t.conquered && !t.attackable && t.discs === 0 && h <= STUB_DISCS * t.discH;
-        const R = stub ? t.r * STUB_R : t.r, wash = stub ? Math.min(t.wash, 0.2) : t.wash;
+        /* 2026-12-25 — a conquered tower is the PLAZA: a little wider, its top pale stone, its side the region's own colour (a band, not
+           pushed towards the ink), no crown; quieter (towards the floor) as far as it is dimmed. */
+        const held = t.conquered;
+        const R = stub ? t.r * STUB_R : held ? t.r * PLAZA_R : t.r, wash = stub ? Math.min(t.wash, 0.2) : t.wash;
         /* The locked discs first (growing disc by disc), the own part on top of them. */
         const ph = Math.min(h, t.discs * t.discH);
         if (ph > 0.05) {
           plate.setMatrix(np, place(m, t.x, t.y, d.foot - 0.2, t.r, ph + 0.2, t.r));
           plate.set('aBody', np, ph, t.discs, t.discH, t.wash);
           plate.set('aTCol', np, ...rgb01(mixRgb(tone.body, pal.floor, 0.3)));
+          plate.set('aTop', np, 0, 0, 0, 0);
           np += 1;
         }
         const bh = h - ph;
         if (bh > 0.05 || ph <= 0.05) {
           body.setMatrix(nb, place(m, t.x, t.y, d.foot + ph, R, Math.max(0.05, bh), R));
           body.set('aBody', nb, Math.max(0.05, bh), 0, t.discH, wash);
-          body.set('aTCol', nb, ...rgb01(tone.body));
+          if (held) {
+            body.set('aTCol', nb, ...rgb01(mixRgb(t.colour, pal.floor, 0.12)));
+            body.set('aTop', nb, ...rgb01(mixRgb(stone, pal.floor, 0.35 * dim)), 1);
+          } else {
+            body.set('aTCol', nb, ...rgb01(tone.body));
+            body.set('aTop', nb, 0, 0, 0, 0);
+          }
           nb += 1;
         }
         /* The crown: a low roof of the body's own colour, a little deeper, shaded like the body (no glow), as washed as the body. */
-        if (!stub) {
+        if (!stub && !held) {
           cap.setMatrix(nc, place(m, t.x, t.y, d.foot + h, t.r, t.r, t.r));
           const lum = tone.crown[0] * 0.3 + tone.crown[1] * 0.59 + tone.crown[2] * 0.11;
           cap.set('aCol', nc, ...rgb01(mixRgb(tone.crown, [lum, lum, lum], t.wash * 0.5)), 0);
           nc += 1;
         }
-        const top = d.foot + h + SHOULDER * t.r, apex = d.foot + h + APEX * t.r;
-        /* The ring on the shoulder: on standing towers (and at the island only on attackable or conquered ones). */
+        const top = held ? d.foot + h : d.foot + h + SHOULDER * t.r, apex = d.foot + h + APEX * t.r;
+        /* The ring on the shoulder: on standing towers (and at the island only on attackable or conquered ones). A conquered tower's
+           lies on the plaza and is FULLY LIT — one unbroken ring (star colour when masterly), not the parts of the levels. */
         const show = d.ringK ?? ((level > 0 || t.attackable || t.conquered) && !t.dim ? 1 : 0);
         if (!stub && t.levels > 0 && show > 0.01) {
-          ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, t.r * show, 1, t.r * show));
-          ring.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, t.conquered ? 1 : 0);
-          ring.set('aBand', nr, ...rgb01(t.perfect ? pal.star : t.band));
+          const rr = held ? R * TAPER * show : t.r * show;
+          ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, rr, 1, rr));
+          ring.set('aRing', nr, t.levels, held ? t.levels : t.level, held ? 1 : 0, held ? 1 : 0);
+          ring.set('aBand', nr, ...rgb01(held && t.perfect ? pal.star : held ? pal.lit : t.band));
           nr += 1;
         }
-        if (t.conquered && d.flag > 0.01) {
-          const c: Rgb = t.due !== null ? DUE[t.due] : t.perfect ? pal.star : t.band;
-          const s = 12 * d.flag;
-          flag.setMatrix(nf, place(m, t.x, t.y, apex, 12, Math.max(0.01, s), 12, 0.6));
-          flag.set('aCol', nf, ...rgb01(c), 0.15);
-          nf += 1;
+        /* The banner rises out of the plaza with W6's flag (0 → 1). */
+        if (held && d.flag > 0.01) {
+          const b = bannerOf(d, t.r, top, view);
+          if (b !== null) [nf, ns] = putBanner(t.id, nf, ns, t.x, t.y, b.base, b.P, d.flag, b.colour(pal, dim), t.perfect, pal.star, view?.eye, b.px);
         }
         if (t.attackable && !t.conquered && !t.dim) {
           mark.setMatrix(nm, place(m, t.x, t.y, apex + 7, 2.6, 2.6, 2.6, Math.PI / 4));
@@ -325,11 +432,15 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         L.nb = nb; L.np = np; L.nc = nc; L.nr = nr;
       });
       for (const L of lods) { L.body.commit(L.nb); L.plate.commit(L.np); L.cap.commit(L.nc); L.ring.commit(L.nr); }
-      flag.commit(nf); mark.commit(nm);
+      flag.commit(nf); star.commit(ns); mark.commit(nm);
     },
+    /** What the last frame drew: banners fully up, masterly stars, the shortest standing pole on the screen (px; Infinity: none). */
+    drawn(): { readonly banners: number; readonly stars: number; readonly minPx: number; readonly ids: readonly string[] } { return { ...drawn, ids: [...drawn.ids] }; },
+    /** For the checks: the banners' and the ★s' instanced meshes (a banner's pole stands at its translation, its length is the y scale). */
+    bannerMeshes(): { readonly banner: Object3D; readonly star: Object3D } { return { banner: flag.mesh, star: star.mesh }; },
     /** Disc grooves on (1) or off (0) — they fade in with the zoom. */
     bands(k: number): void { own.uBands.value = k; },
-    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); mark.dispose(); sBody.dispose(); sPlate.dispose(); sRing.dispose(); sMark.dispose(); parent.remove(group); }
+    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); star.dispose(); mark.dispose(); sBody.dispose(); sPlate.dispose(); sRing.dispose(); sMark.dispose(); parent.remove(group); }
   };
 }
 

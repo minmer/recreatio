@@ -70,6 +70,11 @@ interface PlanOptions {
    * weitere Wiederholung des Weges, auch wenn eine Antwort darin falsch war und die Karte noch nicht „sitzt".
    */
   readonly refreshed?: ReadonlySet<string>;
+  /**
+   * 2026-12-25 (owner: "learn a whole region … all of the towers are known after that") — towers the way must CONQUER besides the
+   * target (a region learned whole): each with what it stands on, in this order; every one of them is conquered, not only passable.
+   */
+  readonly all?: readonly string[];
 }
 
 /** Was es kostet, eine Spur zu gehen: gefahren, neu (je Schritt etwas mehr), zurück. */
@@ -267,7 +272,8 @@ export function plan(state: WorldState, target: string, opts: PlanOptions = {}):
 
   /* -- Die Kette ---------------------------------------------------------------------------------------------------------------- */
   const reach = (k: string) => (lines.introducedBy.get(k) ?? []).length > 0;
-  const queue = state.conquestOrder(target).slice();
+  const whole = new Set<string>([target, ...(opts.all ?? [])]);
+  const queue = [...new Set([...(opts.all ?? []).flatMap((t) => state.conquestOrder(t)), ...state.conquestOrder(target)])];
   for (const p of queue) required.add(p);
   const tries = new Map<string, number>();
   let pos = HOME;
@@ -275,7 +281,7 @@ export function plan(state: WorldState, target: string, opts: PlanOptions = {}):
   while (queue.length > 0 && guard < 2000) {
     guard += 1;
     const T = queue[0];
-    if ((T === target ? conquered(T) : passable(T)) || soon.has(T)) { queue.shift(); continue; }
+    if ((whole.has(T) ? conquered(T) : passable(T)) || soon.has(T)) { queue.shift(); continue; }
     const pin = opts.choices?.get(T) ?? null;
     /* Eine gewählte Abzweigung: der Weg führt über sie (zu ihrem Anfang, sie selbst, von ihrem Ende zum Turm). */
     const pinned = pin === null ? undefined : lines.sections.get(pin);

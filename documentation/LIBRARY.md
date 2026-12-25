@@ -167,7 +167,11 @@ target too, `kind:id` (`addressRead.ts`, a stand-in until `core/address.ts` exis
 in the target, the field, the day) and `missing`: the stores this account may read that are not open in this tab;
 `openStores(missing)` is the one button; `textsAbout(targets)` only texts with their deliveries, newest first. The box
 „Powiązania" says in one line which stores it did not look at (Cogita's `ui/Missing.tsx`) and
-opens them; when nothing is missing it says nothing.
+opens them; when nothing is missing it says nothing. A name in another knowledge base that stays written in a text
+(`[[words|@@handle:@name]]`, or a whole `@@handle:@name` value) counts too: the open base with that `settings.handle` answers
+by the lasting name (`_ref`, then `_refs`) or the id; a base's own `refsOf` without that resolver still ignores such names.
+Each entry is read once per change (the parse is kept per data object; only the key lookup runs again), and
+`warmPointsAt()` / `warmReferenceIndex` read everything ahead in slices of about 8 ms, so the first list only looks keys up.
 
 **A name finds its target, or says so** (2026-12-25, `findName.ts`, `namePlaces.ts`): every import of the Library and the
 Scriptorium reads `<uuid>`, `@name` and `@@handle:@name` in fields, lists, nodes and plans and stores what it finds as an id.
@@ -417,7 +421,9 @@ everything is read from the open stores of all my areas (writing stores, Liturgi
   then "in the workshop"; books below; a button searches the full texts of books (fetches their text parts). A hit in a
   transcript opens the sermon at that second (`?t=`).
 - **Temat** (`polka/temat[/<node>]`): the nodes of an index structure of kind theme (my questions); a question's page
-  lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it.
+  lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it. When
+  the question names towers of a world (`about`), one button „Ucz się” below opens the world at the one next tower
+  and ‹ brings back to this page (Cogita's `learnHere/LearnHere.tsx`, COGITA.md §14 „Joint 9”).
 - **Dzień** (`polka/dzien[/<day>|/kalendarz/…]`): today and the coming Sunday first, then the whole church year; a day
   page puts all years beside each other; „Godziny" opens the Liturgia calendar on that date; a switch leads to the
   calendar by date. The day of a text comes from the Liturgia library when one is open, otherwise from its words.

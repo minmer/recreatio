@@ -1,0 +1,133 @@
+{
+  "kinds": {
+    "person": {
+      "name": "Osoba (moje notatki)",
+      "line": "Kim jest dla mnie",
+      "refs": "Wpisy",
+      "links": "Powiązania"
+    },
+    "note": {
+      "name": "Notatka",
+      "day": "Dzień",
+      "text": "Tekst",
+      "whom": "O kim",
+      "about": "O czym"
+    }
+  },
+  "failed": "Nie udało się. Spróbuj ponownie za chwilę.",
+  "private": "Widzisz to tylko Ty. Leży w Twoim własnym obszarze i nigdy nie pojawia się w wyszukiwaniu, na listach, w nauce ani na mapie.",
+  "trace": "Notatka: {text}",
+  "who": {
+    "label": "Kim jest dla mnie",
+    "placeholder": "Kim jest dla Ciebie – np. „brat organisty”",
+    "other": "Inny wpis mówi: {line}"
+  },
+  "takeOver": {
+    "ask": {
+      "one": "{count} wcześniejsza notatka. Przejąć ją?",
+      "few": "{count} wcześniejsze notatki. Przejąć je?",
+      "many": "{count} wcześniejszych notatek. Przejąć je?",
+      "other": "{count} wcześniejszej notatki. Przejąć je?"
+    },
+    "body": "Przechodzą do Twoich notatek; stary tekst znika dopiero teraz, gdy je przejmiesz.",
+    "button": "Przejmij",
+    "done": {
+      "one": "Przejęto {count} notatkę.",
+      "few": "Przejęto {count} notatki.",
+      "many": "Przejęto {count} notatek.",
+      "other": "Przejęto {count} notatki."
+    },
+    "stayed": {
+      "one": "{count} notatki nie dało się przenieść; zostaje tam, gdzie była.",
+      "few": "{count} notatek nie dało się przenieść; zostają tam, gdzie były.",
+      "many": "{count} notatek nie dało się przenieść; zostają tam, gdzie były.",
+      "other": "{count} notatki nie dało się przenieść; zostają tam, gdzie były."
+    }
+  },
+  "merge": {
+    "lead": {
+      "one": "Ta osoba ma {count} wpis w Twoich notatkach.",
+      "few": "Ta osoba ma {count} wpisy w Twoich notatkach – połączono je dopiero później. Zrobić z nich jeden?",
+      "many": "Ta osoba ma {count} wpisów w Twoich notatkach – połączono je dopiero później. Zrobić z nich jeden?",
+      "other": "Ta osoba ma {count} wpisu w Twoich notatkach – połączono je dopiero później. Zrobić z nich jeden?"
+    },
+    "button": "Zrób jeden",
+    "ask": "Zrobić z tych wpisów jeden?",
+    "body": "Linijki, notatki, powiązania i pola schodzą się w pierwszym wpisie; pozostałe zostają zapomniane. Nic z tego, co mówiły, nie ginie.",
+    "confirm": "Zrób jeden",
+    "done": "Zrobiono jeden wpis."
+  },
+  "add": {
+    "label": "Nowa notatka",
+    "placeholder": "Co się wydarzyło, co nowego wiadomo?",
+    "day": "Dzień",
+    "button": "Dodaj"
+  },
+  "note": {
+    "none": "Jeszcze nie ma notatek.",
+    "text": "Notatka",
+    "empty": "Notatka potrzebuje jakiegoś tekstu.",
+    "about": "O",
+    "aboutAdd": "Także o – osobie, grupie, terminie, tekście"
+  },
+  "links": {
+    "title": "Powiązania",
+    "none": "Jeszcze nie ma powiązań.",
+    "word": "Własnymi słowami",
+    "wordPlaceholder": "np. brat",
+    "day": "Dzień (jeśli chcesz)",
+    "to": "Z kim lub czym",
+    "toPlaceholder": "Imię, grupa, termin, tekst – albo wklej adres",
+    "nothing": "Nic nie znaleziono. Wklejony adres zostaje przyjęty taki, jaki jest.",
+    "change": "Zmień",
+    "back": "A w drugą stronę: kim jest {name} dla tej osoby?",
+    "backPlaceholder": "np. siostra",
+    "backKnown": "W drugą stronę: {back}",
+    "backHint": "Pytamy tylko raz – od tej chwili ta para słów jest znana.",
+    "button": "Powiąż",
+    "removeAsk": "Usunąć to powiązanie?",
+    "theirs": "„{word}” tej osoby",
+    "theirWord": "zapisane u tamtej osoby",
+    "wayBack": "w drugą stronę",
+    "invalid": "Powiązanie potrzebuje Twojego słowa i czegoś, do czego prowadzi.",
+    "self": "Osoby nie można powiązać z nią samą."
+  },
+  "target": {
+    "address": "Adres",
+    "group": "Grupa",
+    "someone": "Ktoś",
+    "event": "Termin",
+    "thing": "Coś"
+  },
+  "fields": {
+    "title": "Własne pola",
+    "lead": "Dodaj to, co chcesz zapisywać przy każdej osobie albo każdej notatce.",
+    "label": "Nazwa pola",
+    "type": "Rodzaj",
+    "for": "Dla",
+    "forPerson": "każdej osoby",
+    "forNote": "każdej notatki",
+    "button": "Dodaj pole",
+    "noName": "Pole potrzebuje nazwy.",
+    "onNotes": "Każda notatka ma też: {names}"
+  },
+  "forget": {
+    "button": "Zapomnij, co wiem o tej osobie",
+    "ask": "Zapomnieć, co wiesz o tej osobie?",
+    "goes": {
+      "one": "Znika {count} wpis Twoich notatek, ze wszystkimi wersjami.",
+      "few": "Znikają {count} wpisy Twoich notatek – osoba i notatki o niej – ze wszystkimi wersjami.",
+      "many": "Znika {count} wpisów Twoich notatek – osoba i notatki o niej – ze wszystkimi wersjami.",
+      "other": "Znika {count} wpisu Twoich notatek – osoba i notatki o niej – ze wszystkimi wersjami."
+    },
+    "links": {
+      "one": "Zostaje wyjęte {count} powiązanie innej osoby z nią.",
+      "few": "Zostają wyjęte {count} powiązania innych osób z nią.",
+      "many": "Zostaje wyjętych {count} powiązań innych osób z nią.",
+      "other": "Zostaje wyjęte {count} powiązania innych osób z nią."
+    },
+    "stays": "Jej kontakt, jej grupy i wszystko inne zostają, jak były.",
+    "confirm": "Zapomnij",
+    "done": "Zapomniane."
+  }
+}

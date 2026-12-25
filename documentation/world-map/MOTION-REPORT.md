@@ -45,7 +45,7 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | **W5** wrong answer | The guardian grows 13 %, at most 160 %, in 600 ms, and gets one warm light. | both | Arena check: 100/113/126/139/152/160/160 %, equal to the map's `growthOf`. |
 | **W6** gives way | Bows and fades in 800 ms; 200 ms later the tower (arena: the plinth) sinks for 900 ms and the land changes with it; then flowers in 600 ms. | `map3d/m3Anim.ts`, `m3Guardians.ts`, arena | Arena check (sinking starts only after 200 ms; 5 flowers). |
 | **W7** lock → speech bubble | The lock fades out in 120 ms, then the bubble grows 0.6 → 1 in 220 ms. Seen for the first time, it stands at once. | `regions/rgGuardians.ts` (`TalkTrack`), used by `Map3D.tsx` and `WorldPillars.tsx` | Renderer check; frames end when the change is done. |
-| **W8** breathing light | A CSS light breathes 50 ↔ 100 % in 2.4 s (`.mo-glow`) at the next step: under the house arrow and under the invitation. It is a page element, so the map draws no frame for it. Off: it stands at 75 %. | `ui/moves.css`, `regions/HouseArrow.tsx`, `MapView.tsx` | Motion check 9 (0 map frames at rest while it breathes). |
+| **W8** blinking red (changed 2026-12-25; was a breathing light 50 ↔ 100 % in 2.4 s) | The one next step blinks red, 25 % → 100 % and back in 1.2 s (`.mo-glow`): the path or the tower that is the way's next step, or the ring round the house while no step is chosen. One thing at a time. A red core with a dark edge and a white halo, so it reads on every ground by day and by night. It is a page overlay (`.rg-blink`, an SVG the renderer re-draws after each of its own frames), so the map draws no frame for it. Reduced or off: steady at 100 %. | `ui/moves.css`, `regions/boxAnchor.ts` (`MapTrace`), `MapView.tsx`, `Map3D.tsx`, `WorldPillars.tsx` | Home check (contrast on every ground in every light, 0 map frames in 2 s while it blinks, steady when reduced or off); motion check 9. |
 | **W9** basin | Water rises once, 800 ms, after W6. Map: a water disc on the centre's core. Arena: the basin in front of the guardians; its water *area* is the share won. | `regions/basinClock.ts`, `map3d/gl/models/hub.ts`, `rgDraw.ts`, arena | Arena check (water rises once, to 1/12 then 2/12). |
 
 **The order after a right answer** (W4 at the asker, W3, W4 at the others, W6, W9, then W2 for the next asker and M9):
@@ -72,7 +72,8 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 - **P3:** close up, the name of the tower nearest the middle stood above it. Replaced on 2026-12-25 by the names in the middle
   (below).
 - **P4:** the next step invites: a small pill "Here: your next tower" (or a story or lab for you…) with a breathing light, and
-  a tap opens its box.
+  a tap opens its box. Since 2026-12-25 the pill stands at the house (a tap opens the three choices) and the light is the blinking
+  red trace (W8); while a way has a next step, that step blinks instead and there is no pill.
   - The pill hides while a box is open, so it never covers the box's buttons.
   - Checked: motion check (the text, the light, a tap opens the right box).
 - **P5:** a chosen thing stays chosen while one zooms; one tap beside it lets it go. After that the zoom leads the level
@@ -96,7 +97,19 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 - **A closed story or laboratory** keeps its symbol and gets a lock badge; its box says which towers open it, with "Show me
   the way". See map-decisions.md. Checked: map check (`closed:` items).
 - **The way strip** starts at the left; a tapped step is ringed on the map with its way; go, skip or save; saved ways live in the
-  house box; the invitation follows the best next thing of them. See [WAYS.md](WAYS.md). Checked: ways check 71/0.
+  travel book's "Next" section (since the house became three choices, below); the house's Learn follows the best next thing of
+  them. See [WAYS.md](WAYS.md). Checked: ways check.
+- **The house as three choices** (WAYS.md §6): a tap on the house shows at most three tiles, Learn / Listen / Lab, and no
+  line above them. The house picks each one itself: Learn = the way's next step, else the class's step, else what fades, else the
+  first ready tower; Listen = the first story to hear; Lab = the first laboratory. A kind with nothing to offer is left out. One
+  tap glides there (W1) and starts it. When all is done: "Hear again" and "Workshop". Guests keep their single line. The removed
+  rows (saved ways, repeating the world, roads, review) are in the travel book; repeating a region or tower is in its box; "I know
+  this" is the region's challenge; the guide is "?".
+- **The one next step blinks red** (W8, changed): the next path or tower of the way, else the house. See the W8 row above.
+- **An arrow to the house:** while the house is off screen, a round button at the screen's edge points to it (keyboard reachable,
+  44 px, never over the bottom bar or an open box); a tap glides home and opens the three choices.
+- **Learning a whole region:** "learn" on a region gives one way that conquers all its unconquered towers, sub-regions included,
+  foundation first (`advice.wholeOf`, planner option `all`, kept in the way and in saved ways). Checked: home check.
 - **The arena screen:** a challenge fades in (M3) over the still map; the asker walks to the centre (W2), the card keeps its
   verdict until "Dalej", then the reaction; hover or tap shows who he is and how many questions wait; the learner's tries
   (distinct missing questions) at the foot, a wrong answer takes one and gives the asker strength; a guardian whose lights are out
@@ -118,8 +131,9 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 - **S3:** a speed choice (0.75–2×) is kept per device, with the pitch preserved.
 - **S4:** the bar shows only play/pause, −10 s, the time and the speed, and only when the story has sound. Read/listen modes
   are gone; pause means reading in silence.
-- **S5:** the next clip is loaded ahead and starts 1 s before the current one ends. The old one fades out under it.
-  - Measured: 870–986 ms of overlap, 0 ms of silence. The slide turns in the same 20 ms sample as the new clip starts.
+- **S5:** the next clip is loaded ahead and starts 0.4 s before the current one ends (the owner, 2026-12-25; it was 1 s). The old
+  one fades out under it. One constant, `OVERLAP` in `cogita/story/listenModel.ts`.
+  - Measured with 1 s: 870–986 ms of overlap, 0 ms of silence. The slide turns in the same 20 ms sample as the new clip starts.
 - **S6:** no gap above the top bar once scrolled (0 px in all 7 cases; before: 16 px in the world).
 - **Checks:** story checks listen 62/0, media 100/0, story 51, end 33/0, world-stage 73/0.
 
@@ -184,9 +198,9 @@ import-check bundle stubs the arena scene (`no-arena-gl`); `ImportCheck.js` is g
 11. **The style baseline** got the four motion counts by hand, with the counts from before the order (0 / 5 / 53 / 274). The current counts
     are lower. They were missing from the committed baseline, and with a key missing the check rewrites the whole baseline by itself.
 12. **The story**:
-    - The next clip starts 1 s early even when an episode has its own pause between slides; the pause still applies at the end and
+    - The next clip starts 0.4 s early even when an episode has its own pause between slides; the pause still applies at the end and
       after very short clips.
-    - The last second of a clip fades under the next voice.
+    - The last 0.4 s of a clip fade under the next voice.
     - The story agent wrote a new sound engine (`story/storySound.ts`); `media/storyAudio.ts` is no longer used by the app.
 
 ## 8. Movements that may disturb more than they help
@@ -195,8 +209,9 @@ import-check bundle stubs the arena scene (`no-arena-gl`); `ImportCheck.js` is g
   - A plain right answer and the next asker cost about 1.15 s, one with everything up to 3.8 s.
   - Over a challenge of 30 questions that adds up, even though one tap skips it.
   - If it feels slow, the next asker could already walk while the reaction of a plain right answer plays.
-- **The breathing light (W8)** at the next step never stops while the map is open. It is calm and costs the map nothing, but in
-  a long reading at the map it stays in the corner of the eye.
+- **The blinking red (W8)** at the next step never stops while the map is open and nothing covers it. It costs the map nothing
+  and the owner asked for it to be clear, but in a long reading at the map it stays in the corner of the eye; Animacje
+  "reduced" or "off" makes it steady.
 - **The story's overlap:** speech that ends on a word loses its last syllable under the next voice.
 
 ## 9. Questions for you
@@ -213,7 +228,7 @@ import-check bundle stubs the arena scene (`no-arena-gl`); `ImportCheck.js` is g
 5. **The done tick of M6** ignores taps for 900 ms. Keep that, or let a tap start again?
 6. **The style counts over their limits** (`wk-hint` 557 > 553, font-size 13 > 12, inline style 89 > 88) come from other work.
    Bring them down, or raise the baseline (yours to decide)?
-7. **Story:** is the 1 s overlap right even where an episode set its own pause? Is the fade of the last second acceptable?
+7. **Story:** the overlap is 0.4 s since 2026-12-25 (the owner). Still open: is it right even where an episode set its own pause?
 8. **Leftovers I did not touch:**
    - Delete `media/storyAudio.ts`, or move its helpers?
    - Remove the hidden restart link in `episode/EpisodePlayer.tsx`?

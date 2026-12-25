@@ -61,32 +61,40 @@ interface Ref {
 const SKIP_KINDS: ReadonlySet<string> = new Set(['merge', 'settings', 'sourcetext', 'sourcepart', 'publication']);
 
 const MARKUP = /\[@|\|@/;
+/** 2026-12-25 — a whole value pointing into another knowledge base: "@@handle:@name" or "@@handle:id" (`cogita/worlds.ts`). */
+const CROSS = /^@@[a-z0-9][a-z0-9_-]{0,39}:\S/i;
 
 /**
- * DIE VERWEISE EINES EINTRAGS — jeder Art, ohne die Art zu kennen: Kennungen
- * in Feldern, Verweise im Zapis (Schlüssel werden über `resolve` zu
- * Kennungen), `{ref, locator}`, `{work, locator}`. Felder mit `_` (Buchhaltung)
- * zählen nicht.
+ * 2026-12-25 — ONE REFERENCE AS READ, before its key is looked up: `id` when it already is the target (an id, an address),
+ * `token` when it is a key, a lasting name or a cross-base name. Read once per data object (`rawRefs`): a store puts a new data
+ * object for every change, so a text is parsed again only when it changed.
  */
-export function refsOf(entry: Pick<IndexedEntry, 'data'>, resolve: (token: string) => string | undefined): Ref[] {
-  const out: Ref[] = [];
-  const seen = new Set<string>();
-  const push = (target: string, locator: string, field: string, at: string | undefined) => {
-    const key = `${target}\u0000${locator}\u0000${field}\u0000${at ?? ''}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({ target, locator, field, ...(at === undefined ? {} : { at }) });
-  };
-  const idOf = (token: string): string | undefined => {
+interface RawRef {
+  readonly id?: string;
+  readonly token?: string;
+  readonly locator: string;
+  readonly field: string;
+  readonly at: string | undefined;
+}
+
+const rawMemo = new WeakMap<object, readonly RawRef[]>();
+
+function rawRefs(data: Readonly<Record<string, unknown>>): readonly RawRef[] {
+  const had = rawMemo.get(data);
+  if (had !== undefined) return had;
+  const out: RawRef[] = [];
+  const asId = (token: string, locator: string, field: string, at: string | undefined) => {
     const bare = token.trim().replace(/^@/, '');
-    return UUID.test(bare) ? bare.toLowerCase() : resolve(bare);
+    if (UUID.test(bare)) out.push({ id: bare.toLowerCase(), locator, field, at });
+    else out.push({ token: token.trim(), locator, field, at });
   };
   const walk = (value: unknown, field: string, at: string | undefined): void => {
     if (typeof value === 'string') {
-      if (UUID.test(value)) { push(value.toLowerCase(), '', field, at); return; }
+      if (UUID.test(value)) { out.push({ id: value.toLowerCase(), locator: '', field, at }); return; }
+      if (value.length < 400 && CROSS.test(value.trim())) { out.push({ token: value.trim(), locator: '', field, at }); return; }
       const address = value.length < 220 && value.includes(':') ? addressTarget(value) : null;
-      if (address !== null) { push(address.target, address.place, field, at); return; }
-      if (MARKUP.test(value)) for (const one of markupRefs(value)) { const id = idOf(one.key); if (id !== undefined) push(id, one.locator, field, at); }
+      if (address !== null) { out.push({ id: address.target, locator: address.place, field, at }); return; }
+      if (MARKUP.test(value)) for (const one of markupRefs(value)) asId(one.key, one.locator, field, at);
       return;
     }
     if (Array.isArray(value)) { for (const one of value) walk(one, field, at); return; }
@@ -95,24 +103,43 @@ export function refsOf(entry: Pick<IndexedEntry, 'data'>, resolve: (token: strin
     /* Ein Punkt eines Plans (oder eine Zeile von „co doszło") trägt seine eigene, kurze Kennung. */
     const here = typeof o.id === 'string' && !UUID.test(o.id) ? o.id : at;
     const locator = typeof o.locator === 'string' ? o.locator.trim() : '';
-    if (typeof o.ref === 'string') { const id = idOf(o.ref); if (id !== undefined) push(id, locator, field === '' ? 'ref' : field, here); }
+    if (typeof o.ref === 'string') asId(o.ref, locator, field === '' ? 'ref' : field, here);
     /* 2026-10-22 (Schritt 11) — ein Wert eines Cogita-Feldes mit Stelle: { value, locator } (ein Psalm: Biblia, „Ps 110"). */
     const valuePlace = typeof o.value === 'string' && locator !== '' && UUID.test(o.value);
-    if (valuePlace) push((o.value as string).toLowerCase(), locator, field === '' ? 'value' : field, here);
+    if (valuePlace) out.push({ id: (o.value as string).toLowerCase(), locator, field: field === '' ? 'value' : field, at: here });
     const withWork = o.work !== undefined && typeof o.locator === 'string';
     if (withWork) {
-      for (const w of Array.isArray(o.work) ? o.work : [o.work]) {
-        if (typeof w !== 'string') continue;
-        const id = idOf(w);
-        if (id !== undefined) push(id, locator, field === '' ? 'work' : field, here);
-      }
+      for (const w of Array.isArray(o.work) ? o.work : [o.work]) if (typeof w === 'string') asId(w, locator, field === '' ? 'work' : field, here);
     }
     for (const [key, one] of Object.entries(o)) {
       if (key === 'ref' || key === 'id' || key.startsWith('_') || (key === 'work' && withWork) || (key === 'value' && valuePlace)) continue;
       walk(one, field === '' ? key : field, here);
     }
   };
-  walk(entry.data, '', undefined);
+  walk(data, '', undefined);
+  rawMemo.set(data, out);
+  return out;
+}
+
+/**
+ * DIE VERWEISE EINES EINTRAGS — jeder Art, ohne die Art zu kennen: Kennungen
+ * in Feldern, Verweise im Zapis (Schlüssel werden über `resolve` zu
+ * Kennungen), `{ref, locator}`, `{work, locator}`. Felder mit `_` (Buchhaltung)
+ * zählen nicht.
+ * 2026-12-25 — `cross`: a name in another knowledge base ("@@handle:@name", whole or in `[[Wort|@@…]]`) → its id there;
+ * without it such names do not count (a base's own order never counts them).
+ */
+export function refsOf(entry: Pick<IndexedEntry, 'data'>, resolve: (token: string) => string | undefined, cross?: (token: string) => string | undefined): Ref[] {
+  const out: Ref[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawRefs(entry.data)) {
+    const target = raw.id ?? (raw.token!.startsWith('@@') ? cross?.(raw.token!) : resolve(raw.token!.replace(/^@/, '')));
+    if (target === undefined) continue;
+    const key = `${target}\u0000${raw.locator}\u0000${raw.field}\u0000${raw.at ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ target, locator: raw.locator, field: raw.field, ...(raw.at === undefined ? {} : { at: raw.at }) });
+  }
   return out;
 }
 
@@ -128,12 +155,49 @@ export interface Hit<S extends IndexedStore> {
   readonly ref: Ref;
 }
 
+const HANDLE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+/**
+ * 2026-12-25 — "@@handle:@name" → the id in the open knowledge base with that lasting name (`settings.handle`): by its lasting
+ * name (`_ref`, then the names it carries from merges, `_refs`) or by its id. A base that is not open answers nothing.
+ */
+function crossResolver(stores: readonly IndexedStore[]): (token: string) => string | undefined {
+  let handles: Map<string, IndexedStore> | null = null;
+  const names = new Map<IndexedStore, Map<string, string>>();
+  const namesOf = (store: IndexedStore): Map<string, string> => {
+    let map = names.get(store);
+    if (map !== undefined) return map;
+    map = new Map();
+    const all = store.all();
+    for (const e of all) map.set(e.id.toLowerCase(), e.id.toLowerCase());
+    for (const e of all) if (typeof e.data._ref === 'string' && e.data._ref !== '' && !map.has(e.data._ref.toLowerCase())) map.set(e.data._ref.toLowerCase(), e.id.toLowerCase());
+    for (const e of all) if (Array.isArray(e.data._refs)) for (const n of e.data._refs) if (typeof n === 'string' && n !== '' && !map.has(n.toLowerCase())) map.set(n.toLowerCase(), e.id.toLowerCase());
+    names.set(store, map);
+    return map;
+  };
+  return (token) => {
+    const m = /^@@([a-z0-9][a-z0-9_-]{0,39}):(\S.*)$/i.exec(token.trim());
+    if (m === null) return undefined;
+    if (handles === null) {
+      handles = new Map();
+      for (const store of stores) {
+        const settings = store.all().find((e) => e.kind === 'settings');
+        const h = typeof settings?.data.handle === 'string' ? settings.data.handle.trim().toLowerCase() : '';
+        if (HANDLE.test(h) && !handles.has(h)) handles.set(h, store);
+      }
+    }
+    const store = handles.get(m[1]!.toLowerCase());
+    return store === undefined ? undefined : namesOf(store).get(m[2]!.trim().replace(/^@/, '').toLowerCase());
+  };
+}
+
 class ReferenceIndex<S extends IndexedStore> {
   private readonly byTarget = new Map<string, Hit<S>[]>();
 
   /** `books`: welche Speicher Bibliotheken sind — ein Schlüssel gilt zuerst im eigenen Speicher, dann in den Bibliotheken. */
   constructor(readonly stores: readonly S[], books: (store: S) => boolean) {
     const order = [...stores.filter(books), ...stores.filter((s) => !books(s))];
+    const cross = crossResolver(stores);
     for (const store of stores) {
       const resolve = (token: string): string | undefined => {
         const here = store.ownByKey(token);
@@ -147,7 +211,7 @@ class ReferenceIndex<S extends IndexedStore> {
       };
       for (const entry of store.all() as EntryOf<S>[]) {
         if (SKIP_KINDS.has(entry.kind)) continue;
-        for (const ref of refsOf(entry, resolve)) {
+        for (const ref of refsOf(entry, resolve, cross)) {
           if (ref.target === entry.id) continue;
           const list = this.byTarget.get(ref.target);
           if (list === undefined) this.byTarget.set(ref.target, [{ from: entry, store, ref }]);
@@ -177,6 +241,27 @@ export function referenceIndex<S extends IndexedStore>(stores: readonly S[], boo
   const index = new ReferenceIndex(stores, books);
   memo = { stamp, index: index as unknown as ReferenceIndex<IndexedStore> };
   return index;
+}
+
+/**
+ * 2026-12-25 — READ AHEAD: parse every entry of these stores in short slices (about 8 ms each, the page stays responsive), then
+ * build the index — the first `referenceIndex` afterwards only looks the keys up. Call it when an overview that will ask is in
+ * sight (a tower panel, „Powiązania"); calling it twice costs nothing.
+ */
+export async function warmReferenceIndex<S extends IndexedStore>(stores: readonly S[], books: (store: S) => boolean = () => true): Promise<void> {
+  /* A message, not setTimeout(0): nested timers wait at least 4 ms each, which made a read-ahead just before the list slower. */
+  const channel = typeof MessageChannel === 'function' ? new MessageChannel() : null;
+  const pause = () => new Promise<void>((done) => { if (channel === null) { setTimeout(done, 0); return; } channel.port1.onmessage = () => done(); channel.port2.postMessage(0); });
+  let since = performance.now();
+  for (const store of stores) {
+    for (const entry of store.all()) {
+      if (SKIP_KINDS.has(entry.kind)) continue;
+      rawRefs(entry.data);
+      if (performance.now() - since > 8) { await pause(); since = performance.now(); }
+    }
+  }
+  channel?.port1.close();
+  referenceIndex(stores, books);
 }
 
 /* -- Stellen der Schrift ------------------------------------------------------------------------ */

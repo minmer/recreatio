@@ -1,0 +1,28 @@
+{
+  "format": "recreatio.cogita.notes-kinds",
+  "version": 1,
+  "about": "The starting kinds of my notes about people (Cogita package 3, cogita/notes/). Only the shape lives here: lasting names, field keys and types. Every label is a key of locales/<lang>/cogitaNotes.json and is written into the notes base once, in the language of that moment. The owner may add fields later, as in every base; the keys below stay what the app reads.",
+  "kinds": [
+    {
+      "ref": "@notes/person",
+      "name": "cogitaNotes.kinds.person.name",
+      "label": "{line}",
+      "fields": [
+        { "key": "line", "type": "line", "label": "cogitaNotes.kinds.person.line" },
+        { "key": "refs", "type": "list", "label": "cogitaNotes.kinds.person.refs" },
+        { "key": "links", "type": "json", "label": "cogitaNotes.kinds.person.links" }
+      ]
+    },
+    {
+      "ref": "@notes/note",
+      "name": "cogitaNotes.kinds.note.name",
+      "label": "{text}",
+      "fields": [
+        { "key": "day", "type": "date", "label": "cogitaNotes.kinds.note.day" },
+        { "key": "text", "type": "text", "label": "cogitaNotes.kinds.note.text" },
+        { "key": "whom", "type": "ref", "to": ["@notes/person"], "label": "cogitaNotes.kinds.note.whom" },
+        { "key": "about", "type": "list", "label": "cogitaNotes.kinds.note.about" }
+      ]
+    }
+  ]
+}

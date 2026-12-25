@@ -767,8 +767,11 @@ Design A plus the following.
 - accounts that joined.
 
 How the pieces fit:
-- `createClass` attaches to an existing 0134 class, or makes one under the school.
-- A base is attached through `KindBases`.
+- As built (Cogita package 5, 2026-12-25): Cogita's "New class" opens "New group" with the Class template, under the
+  base's area. `attachBase` (`cogita/classes/classes.ts`) then attaches the base: the learning and the lead role read
+  the base's area, the intake is sealed for the lead role, and the students' link is the one class code. A base added
+  on the group page (`KindBases`) to a group whose template has a learning position goes the same way; a course or a
+  class from before keeps the old way.
 - The class intake is sealed for the class's **lead role**, not the creator's person, which fixes B5.
 - Cogita "Teach" is the class's group window with the Cogita section open: the current `TeacherConsole` becomes that
   section.
@@ -2069,8 +2072,14 @@ why somebody sees it or does not.
   roles. `certify` alone is no reader.
   - **Where the line stands:** the head of the group window, the group page (not for a private group or a direct
     chat), an appointment's details, the settings of a form, the editor of a page that needs access (one line per
-    bound group), and the Library's "who reads" (`audienceWords` now calls `whoReadsNow`, and the old words stay until
-    the answer is there).
+    bound group), the settings of a conversation (not a conversation of two), and the Library's "who reads"
+    (`audienceWords` now calls `whoReadsNow`, and the old words stay until the answer is there).
+  - **A conversation with one person from a form** lies with all the others of that form in one group. Its settings
+    name that person ("People with a link") and add nobody: whoever were added there would join the group and read
+    every such conversation. The settings say so and lead to the group.
+  - **Adding someone to a conversation** (the picker of every conversation): first the people one knows from other
+    conversations, then a search over „Osoby" (persons only; the person's card is fetched when tapped), and the chat
+    code folded away under "Someone not in the list".
   - **Asked once.** `whoReads(areaId)` is cached for three minutes, `whoReadsNow(areaId)` gives what is known in this
     tab, and `forgetWhoReads()` clears it. It asks only what this browser gets anyway: the members (any reader), the
     names it can open, the live links (`loadSeatRows`), the history (leaders), and the holders (roles it leads).

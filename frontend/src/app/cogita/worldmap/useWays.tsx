@@ -53,7 +53,7 @@ export function useWays(o: {
   const { t, nameOf } = ctx;
   const plans = useMemo((): readonly { readonly way: SavedWay; readonly plan: Plan }[] => kept
     .filter((w) => state.world.places.has(w.target))
-    .map((way) => ({ way, plan: withoutSkipped(planRoute(state, way.target, { choices: new Map(way.choices), refreshed }), way.skipped) })), [kept, state, refreshed]);
+    .map((way) => ({ way, plan: withoutSkipped(planRoute(state, way.target, { choices: new Map(way.choices), refreshed, ...(way.all === undefined ? {} : { all: way.all }) }), way.skipped) })), [kept, state, refreshed]);
   const best = useMemo(() => bestWayNext(plans.map((x) => ({ way: x.way, next: x.plan.steps[0] ?? null }))), [plans]);
   const [shown, setShown] = useState<string | null>(null);
   const shownPlan = shown === null ? undefined : plans.find((x) => x.way.target === shown);
@@ -74,7 +74,8 @@ export function useWays(o: {
         : t('cogitaWorld.way.nextStep', { name: nameOf(best.way.target), step: stepText(best.step, ctx) }),
       label: t('cogitaWorld.way.start'),
       open: () => o.open(best.way, best.step),
-      go: () => o.start(best.way, best.step)
+      go: () => o.start(best.way, best.step),
+      target: best.way.target
     }
   };
   const savedNow = nav === null ? undefined : kept.find((w) => w.target === nav.target);

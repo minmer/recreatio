@@ -71,22 +71,23 @@
 @keyframes mo-next { from { opacity: 0; translate: 0 6px; } }
 :root[data-motion='reduced'] .mo-next { animation-name: mo-fade; }
 
-/* W8 next step (the world): a soft light breathes, 50 % to 100 %, one breath in 2.4 s — the second loop §1.6 allows. A page element
-   above the map, so the map itself stands still. Reduced: it still breathes (only fading); off: it stands at three quarters. */
-.mo-glow { animation: mo-glow 1200ms var(--mo-move) infinite alternate; }
-@keyframes mo-glow { from { opacity: 0.5; } to { opacity: 1; } }
-:root[data-motion='off'] .mo-glow { animation: none; opacity: 0.75; }
+/* W8 next step (the world): 2026-12-25 (the owner: "should be more clear … for example, a blinking red") — the one next step blinks,
+   25 % to 100 % and back in 1.2 s — the second loop §1.6 allows. A page element above the map (the red trace, the arrow to the
+   house), so the map itself stands still. Reduced and off: it stands, fully there (steady red). */
+.mo-glow { animation: mo-glow 600ms var(--mo-move) infinite alternate; }
+@keyframes mo-glow { from { opacity: 0.25; } to { opacity: 1; } }
+:root[data-motion='reduced'] .mo-glow, :root[data-motion='off'] .mo-glow { animation: none; opacity: 1; }
 
 /* -- where the rules apply (no new times or curves below: only the values above) -------------------------------------------------- */
 
 /* M1 — every button with a surface, the round buttons and the tool tiles give way when pressed; never a tower, a person or an answer
    (those are drawn by the map or use their own classes). A link button inside a sentence is a link, not a surface: it stays still.
    `.wk-btn` keeps its own colour transitions (ui/components.css lists `scale` with them: transition lists never merge). */
-.wk-icon-btn, .wk-link-btn, .rg-ring, .rg-help, .cg-ch-circle, .bn-tile, .bn-circle, .bn-toolc { transition: scale var(--mo-press) var(--mo-out); }
+.wk-icon-btn, .wk-link-btn, .rg-ring, .rg-help, .bn-tile, .bn-circle, .bn-toolc { transition: scale var(--mo-press) var(--mo-out); }
 .wk-btn:active:not(:disabled),
 .wk-icon-btn:active:not(:disabled),
 .wk-link-btn:active:not(:disabled):not(:is(.wk-hint, .wk-lede, .wk-note, .wk-swap, p) .wk-link-btn),
-.rg-ring:active, .rg-help:active, .cg-ch-circle:active,
+.rg-ring:active, .rg-help:active,
 .bn-tile:active:not(:disabled), .bn-circle:active:not(:disabled), .bn-toolc:active:not(:disabled) { scale: var(--mo-give); }
 
 /* M2 — the box grows out of the TIP of its pointer: placeAbove (ui/above.ts) gives the tip's place (`--wk-above-tip`, moved sideways

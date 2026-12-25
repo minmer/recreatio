@@ -204,6 +204,19 @@ Replace the situations with one pure function that returns exactly one next step
 - **For a new person** the arrow to the house stays as it is, and only there. While it is shown, no other box opens by itself. The box of the house offers "Continue" and "Guide".
 - A chosen goal, class views, following a teacher and playback keep working. While a teacher leads, no next step opens by itself.
 
+**2026-12-25 (the owner: "clicking on the home base, there should be a short information with 3 possibilities … the home is selecting
+on his own what to do"), as built — the house is where the next step is chosen** (details: [WAYS.md](WAYS.md) §5, §6):
+
+- The house's box holds only its choices, at most three tiles in this order: **Learn** (the house's own pick: the best saved way's next
+  step, else the next step above while it is learning, else the first tower ready), **Listen** (the first story to hear now),
+  **Laboratory** (the first open one). No sentence, no rows; a kind with nothing to offer is left out; one tap leads there (W1).
+- Nothing opens by itself any more (this replaces "on opening … its box is open" and "after finishing something … opens the box of the
+  new next step"): the house blinks red while no way runs, a running way's step blinks instead (W8). The invitation stands at the house.
+- Whenever the house is out of the picture, an arrow at the edge points to it; a tap brings it back with its choices open.
+- The saved ways, the world's repetition and the house's own rows moved to the travel book's „Next" section; "Something else" and
+  "Guide" left the house (the map itself; „?").
+- Learning a region („Kennenlernen") means all of its towers, not the next rank's (`wholeOf`).
+
 **What fits now glows, what is still hard is paler, what is done looks done.** Paler never means locked:
 
 - Towers and laboratories can always be entered. If something is missing, the box says in one line what would help first.

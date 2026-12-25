@@ -24,6 +24,9 @@
  *      the regions of their needs, never on a hub —, „Sowa z rysą" at its region's hub, a story spanning two parts at their group
  *      hub, clearings kept), hubs per level, docking lines, the colour roles
  *      (contrast to the ground and between neighbouring roles — measured and reported).
+ *  15. 2026-12-25 the conquered look in 2D: the held tone without the learner's model (`heldOfPlace`), the banner never shorter than
+ *      BANNER_MIN_PX (`bannerPx`), the banner drawn filled in its tone and as quiet line art (`rgBanner.drawBanner`), the pillars draw
+ *      it for every conquered tower (no more "due" flag there) with the ring fully lit.
  *
  *   node scripts/app-wm-map-check.mjs
  */
@@ -42,7 +45,8 @@ const entries = {
   graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
   island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
   layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`,
-  hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`, labMark: `${W}labMark.ts`
+  hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`, labMark: `${W}labMark.ts`,
+  banner: `${W}map3d/m3Banner.ts`, rgBanner: `${W}regions/rgBanner.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -50,7 +54,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO, LM] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO, LM, BN, RB] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -1249,6 +1253,32 @@ for (const n of [250, 600]) {
   /* 2026-12-22 (owner's order, part A): the tour never starts by itself — no `tour.auto`, no self-start; the house opens it
      (app-wm-tour-arrow-check proves the arrow and the house). */
   truth('view: one-region worlds open inside their region; the tour never starts by itself (no tour.auto, no tourWanted)', /map\.regions\.length === 1 \? map\.regions\[0\]!\.key/.test(view) && !/tour\.auto|tourWanted\(/.test(view), '');
+}
+
+/* -- 15. 2026-12-25 — the conquered look in 2D (`map3d/m3Banner.ts`, `regions/rgBanner.ts`, `WorldPillars.tsx`) -------------------------- */
+{
+  const place = (due, dueShare, dot) => ({ due, dueShare, dot });
+  check('conquered look: without the learner\'s model the held tone comes from the scene — fresh 1, soon due 0.65, a few / some / many cards due 0.55 / 0.42 / 0.3',
+    [BN.heldOfPlace(place(false, 0, 'green')), BN.heldOfPlace(place(false, 0, 'yellow')), BN.heldOfPlace(place(true, 0.1, 'orange')), BN.heldOfPlace(place(true, 0.3, 'orange')), BN.heldOfPlace(place(true, 0.7, 'orange'))], [1, 0.65, 0.55, 0.42, 0.3]);
+  const px = [[0.5, 1], [4, 0.6], [30, 0.6], [80, 1]].map(([r, up]) => [BN.bannerPx(r, up, 'phone'), BN.bannerPx(r, up, 'desktop')]);
+  truth('conquered look 2D: the banner\'s pole never shorter than BANNER_MIN_PX (phone 18, desktop 16), else BANNER_POLE tower radii upright', px[0][0] === 18 && px[0][1] === 16 && px[1][1] === 16 && Math.abs(px[2][1] - BN.BANNER_POLE * 30 * 0.6) < 1e-9 && Math.abs(px[3][0] - BN.BANNER_POLE * 80) < 1e-9, JSON.stringify(px));
+  /* drawn on a recording canvas: filled in its tone; quiet = line art (no fill in a colour, the cloth's outline in its quiet colour) */
+  const rec = () => {
+    const calls = [], o = { fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '' };
+    const ctx = new Proxy(o, { get: (t, k) => (k in t ? t[k] : (...a) => { if (k === 'fill') calls.push(['fill', t.fillStyle]); if (k === 'stroke') calls.push(['stroke', t.strokeStyle]); void a; }), set: (t, k, v) => { t[k] = v; return true; } });
+    return { ctx, calls };
+  };
+  const look = { dark: false, ink: [30, 30, 30] }, loud = rec(), quiet = rec();
+  const top = RB.drawBanner(loud.ctx, 100, 100, 30, 0.3, false, look);
+  RB.drawBanner(quiet.ctx, 100, 100, 30, 0.3, true, look);
+  const tone = CO.rgbCss(BN.bannerColour(0.3, false)), soft = CO.rgbCss(BN.quietOf(BN.bannerColour(0.3, false), true)), rim = CO.rgbCss(BN.bannerRim(false));
+  truth('conquered look 2D: the banner stands on the top\'s middle, its cloth filled in the held tone over the pale rim; quiet: line art only (the outline in its quiet colour)',
+    top === 70 && loud.calls.some(([k, c]) => k === 'fill' && c === tone) && loud.calls.some(([k, c]) => k === 'stroke' && c === rim)
+      && !quiet.calls.some(([k, c]) => k === 'fill' && c !== rim) && quiet.calls.some(([k, c]) => k === 'stroke' && c === soft), JSON.stringify({ loud: loud.calls.length, quiet: quiet.calls }));
+  const { readFile } = await import('node:fs/promises');
+  const pil = await readFile(`${W}WorldPillars.tsx`, 'utf8');
+  truth('conquered look 2D: the pillars draw the banner for every conquered tower (tone from RegionLayer.held, else the scene), the due flag only on towers not drawn as conquered, the conquered ring fully lit',
+    /if \(a\.conquered\) \{[^}]*drawBanner\(ctx, X, Yt, pole, regions\.held\?\.get\(p\.id\) \?\? heldOfPlace\(p\)/.test(pil) && /if \(p\.due && !a\.conquered\)/.test(pil) && /band\(-Math\.PI \/ 2, Math\.PI \* 1\.5, rgbCss\(p\.perfect \? pal\.star : pal\.lit\), HELD_RING_IN\)/.test(pil));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

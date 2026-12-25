@@ -12,24 +12,34 @@
  *
  * Wer eine Klasse anlegen kann: wer andere in den Bereich der Baza hineinlassen darf (sonst könnten die Schüler sie nicht
  * lesen) — oder die Baza ist öffentlich lesbar.
+ *
+ * 2026-12-25 — Cogita-Auftrag, Paket 5 „EINE KLASSE IST EINE GRUPPE": Cogita legt keine Klasse mehr selbst an. Eine Klasse
+ * entsteht aus dem Bauplan „Klasse" von People & Groups (`groups/NewGroup.tsx`, Positionen Lehrkräfte / Schüler (lernt) /
+ * Eltern); `attachBase` hängt ihr die Baza an — dieselben Schlüssel wie oben, die Annahme der FÜHRENDEN Rolle (jede Lehrkraft
+ * sieht die Fortschritte) und EIN Code. Wer lernt, sagt die Gruppe (`learnersOf`, Gelenk 10); eine Klasse von vorher bleibt, wie
+ * sie ist, und lernt weiter mit ihrem Schlüssel `students`.
  */
 
 import { setParent } from '../../communities/communityStore';
-import { AREA_DELETED_EVENT, createArea, deleteArea, deletionUnknown, dropFromArea, loadAreaDeletion, loadAreas, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
+import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
-import { loadImportKeys, loadPublicProfile, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
-import { areaKeys, setMemberName } from '../../chat/chat';
+import { loadImportKeys, loadPublicProfile, saveImportKeys, setArchived, type ImportKey } from '../../areas/profile';
+import { areaKeys, loadAreaNames, openNames, setMemberName } from '../../chat/chat';
 import type { From } from '../../core/copies';
 import { t } from '../../core/i18n';
+import type { Ring, SealedRole } from '../../core/keys';
 import type { Me } from '../../core/me';
 import { forgetKeys, keysFor } from '../../core/ringOf';
-import { whoIsThere, WorkspaceError } from '../../core/session';
-import { createIntake, loadIntake } from '../../forms/intake';
-import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, type LinkRow } from '../../links/linkAccess';
-import { createCommonRole } from '../../roles/commonRole';
+import { whoIsThere, whoNow, WorkspaceError } from '../../core/session';
+import { createIntake, loadIntake, loadIntakeHolders, shareIntake } from '../../forms/intake';
+import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, setLinkAim, type LinkRow } from '../../links/linkAccess';
 import { personsOf } from '../../roles/roles';
-import { chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, joinedSince, type ClassOf } from './classModel';
+import { actSigner } from '../../roles/roleAct';
+import {
+  attachCandidates, attachPlan, chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, groupLearnLink, joinedSince, leadRoleOf,
+  learnersRole, learnsIn, type AttachFacts, type ClassOf, type GroupDocLike
+} from './classModel';
 import { openedLibraryNames } from '../../library/library';
 
 /** Die Baza, für die eine Klasse entsteht. */
@@ -72,6 +82,53 @@ const keysOf = (areaId: string, fresh = false): Promise<readonly ImportKey[]> =>
 export function forgetClasses(): void {
   areasOnce = null;
   keysOnce.clear();
+  learnsOnce.clear();
+  groupsOnce.clear();
+}
+
+/* -- 2026-12-25 (P5) — wer lernt: die Gruppe sagt es ------------------------------------------------------------------- */
+
+const learnsOnce = new Map<string, Promise<string | null>>();
+/** Was dieser Tab schon weiss — ohne Netz (`kept`) zählt nur das. */
+const learnsKnown = new Map<string, string | null>();
+
+/**
+ * Die lernende Rolle der Gruppe (Gelenk 10, `groups/learningRole.ts`) — `null`: eine Gruppe von vorher (oder ihr Dokument geht
+ * nicht auf); `undefined`: ohne Netz und noch nie gefragt. Je Tab einmal; nachgeladen, erst wenn eine Klasse es braucht.
+ */
+function groupLearns(areaId: string, from: From = 'service'): Promise<string | null | undefined> {
+  const id = areaId.toLowerCase();
+  if (from === 'kept') return Promise.resolve(learnsKnown.has(id) ? learnsKnown.get(id) : undefined);
+  let found = learnsOnce.get(id);
+  if (found === undefined) {
+    found = import('../../groups/learningRole').then((m) => m.learningRoleOf(id), () => null).then((role) => { learnsKnown.set(id, role); return role; });
+    learnsOnce.set(id, found);
+  }
+  return found;
+}
+
+/** WER IN DIESER KLASSE LERNT: die lernende Rolle der Gruppe, sonst (eine Klasse von vorher) ihr Schlüssel `students`. */
+export async function learnersOf(klass: ClassOf, from: From = 'service'): Promise<string | null> {
+  return learnersRole(klass, await groupLearns(klass.areaId, from));
+}
+
+const groupsOnce = new Map<string, Promise<{ readonly stored: GroupDocLike; readonly version: number } | null>>();
+
+/** Das Dokument einer Gruppe aus einem Bauplan (`groups/groupStore.ts`) — `null`: keine solche Gruppe. `fresh`: neu lesen. */
+function groupDoc(ring: Ring | null, areaId: string, fresh = false): Promise<{ readonly stored: GroupDocLike; readonly version: number } | null> {
+  const id = areaId.toLowerCase();
+  let found = fresh ? undefined : groupsOnce.get(id);
+  if (found === undefined) {
+    found = import('../../groups/groupStore').then((m) => m.loadGroupSetup(ring, id)).catch(() => null);
+    groupsOnce.set(id, found);
+  }
+  return found;
+}
+
+/** Der Bund dieses Tabs, so wie er jetzt ist — ohne Anmeldung `null`. */
+async function ringHere(from: From = 'service'): Promise<Ring | null> {
+  const who = whoNow() ?? (from === 'kept' ? null : await whoIsThere().catch(() => null));
+  return who === null ? null : (await keysFor(who, from).catch(() => null))?.ring ?? null;
 }
 /* 2026-12-06 — ein Bereich wurde gelöscht (auch eine Klasse auf ihrer eigenen Seite): die Listen sind alt. */
 if (typeof window !== 'undefined') window.addEventListener(AREA_DELETED_EVENT, () => forgetClasses());
@@ -105,6 +162,23 @@ const classSeen = new Set<string>();
  * eigenen und dem Bereich der Baza selbst.
  */
 export async function myClasses(lead: boolean, libraryId?: string, fresh = false, from: From = 'service'): Promise<ClassOf[]> {
+  const found = await classesSeen(lead, libraryId, fresh, from);
+  return lead ? found : learningOnly(found, from);
+}
+
+/*
+  2026-12-25 (P5) — IN WELCHEN KLASSEN ICH LERNE: in einer Gruppe, die ihre lernende Rolle nennt, nur wenn ich sie halte (die Eltern
+  einer Klasse lesen sie, lernen aber nicht in ihr). Ohne Bund oder ohne Dokument: wie bisher, wer die Klasse liest.
+*/
+async function learningOnly(list: ClassOf[], from: From): Promise<ClassOf[]> {
+  if (list.length === 0) return list;
+  const ring = await ringHere(from);
+  if (ring === null) return list;
+  const learns = await Promise.all(list.map((c) => groupLearns(c.areaId, from)));
+  return list.filter((_, i) => learnsIn(learns[i], (roleId) => ring.has(roleId) || ring.has(roleId.toLowerCase())));
+}
+
+async function classesSeen(lead: boolean, libraryId: string | undefined, fresh: boolean, from: From): Promise<ClassOf[]> {
   const mine = (a: AreaRow): boolean => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin');
   if (from === 'kept') {
     /* 2026-12-20 — was dieses Gerät davon behielt, sofort (wirft `NotKept`, wenn ihm etwas fehlt: dann sagt es der Dienst). */
@@ -167,7 +241,11 @@ async function joinTimes(list: readonly ClassOf[], from: From): Promise<Map<stri
     if (who === null) return out;
     const { graph } = await keysFor(who, from);
     const roots = graph.personRoleId === null ? personsOf(graph).map((p) => p.id) : [graph.personRoleId];
-    for (const c of list) out.set(c.areaId, c.studentsRoleId === null ? null : joinedSince(graph.edges, roots, c.studentsRoleId));
+    for (const c of list) {
+      /* 2026-12-25 (P5) — seit wann ich in der Rolle bin, die lernt (die der Gruppe, sonst `students`). */
+      const learns = await learnersOf(c, from);
+      out.set(c.areaId, learns === null ? null : joinedSince(graph.edges, roots, learns));
+    }
   } catch { /* ohne Rollenbaum: nach Schule und Name */ }
   return out;
 }
@@ -190,61 +268,144 @@ export async function classOfBase(libraryId: string, from: From = 'service'): Pr
   })));
 }
 
-/* -- Anlegen ---------------------------------------------------------------------------------------------------------- */
+/* -- Anlegen: 2026-12-25 (P5) nicht mehr hier — der Bauplan „Klasse" von People & Groups (`groups/NewGroup.tsx`), dann: */
 
-export type ClassStage = 'area' | 'role' | 'intake' | 'link';
+/* -- 2026-12-25 (P5) — eine Baza an eine Gruppe hängen ---------------------------------------------------------------- */
 
-/**
- * EINE KLASSE ANLEGEN — der Bereich (unter dem der Baza, wenn ich dort hineinlassen darf: dann gilt dessen Administrator
- * danych), die Rolle der Uczniowie (liest die Klasse und die Baza), die Przyjęcia, der Link zum Beitreten. Dauert: zwei
- * Rollen mit RSA-4096 (die der Uczniowie und die des Links).
- */
-export async function createClass(me: Me, base: ClassBase, name: string, stage: (s: ClassStage) => void = () => undefined): Promise<{ readonly klass: ClassOf; readonly url: string }> {
-  const title = name.trim();
-  if (title === '') throw new WorkspaceError(t('cogitaClass.err.needName'));
-  const opening = await classOpening(me, base);
-  if (opening === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
-
-  stage('area');
-  /*
-    2026-11-24 (Eigentümer: „der Bereich der Welt hat einen Verantwortlichen, trotzdem die Meldung") — die Klasse liegt IMMER unter dem
-    Bereich der Baza, wenn ich dort hineinlassen darf — auch bei einer öffentlichen Baza (vorher: dann ganz aussen, ohne geerbten
-    Administrator danych). Nur wer dort nicht prowadzi, legt sie aussen an; dann braucht die Klasse einen eigenen.
-  */
-  const nest = opening === 'share' || (await issuerIn(me.ring, base.areaId).catch(() => null)) !== null;
-  const area = await createArea(me.ring, me.person, title.slice(0, 200), nest ? base.areaId : undefined);
-  await saveProfile(area.areaId, { kind: 'class' }).catch(() => undefined);
-
-  stage('role');
-  const studentsName = t('cogitaClass.studentsOf', { name: title }).slice(0, 200);
-  const made = await createCommonRole(me.ring, me.person, {
-    name: studentsName,
-    areas: [{ areaId: area.areaId, capability: 'read' }, ...(opening === 'share' ? [{ areaId: base.areaId, capability: 'read' as const }] : [])]
-  });
-  const ring = made.ring;
-  await setMemberName(area.areaId, await areaKeys(ring, area.areaId, true), made.roleId, studentsName, me.person.id).catch(() => undefined);
-  await saveImportKeys(area.areaId, [
-    { kind: 'role', key: CLASS_STUDENTS, refId: made.roleId, refText: t('cogitaClass.students') },
-    /* 2026-12-25 (People & Groups, Paket 1) — ohne den Namen der Baza: der Dienst liest diese Spalte (`withNames`). */
-    { kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: null }
-  ]);
-
-  stage('intake');
-  if (!(await loadIntake(area.areaId).then(() => true, () => false))) await createIntake(ring, area.areaId, me.person.id);
-
-  stage('link');
-  const link = await joinLink(ring, me, area.areaId, base.libraryId, title, made.roleId);
-  forgetKeys();
-  forgetClasses();
-  return {
-    klass: { areaId: area.areaId, name: title, bases: [{ libraryId: base.libraryId, name: base.name }], studentsRoleId: made.roleId, joinInvitationId: link.invitationId },
-    url: link.url
-  };
+/** Eine Gruppe, der sich diese Baza anhängen lässt. */
+export interface GroupToAttach {
+  readonly areaId: string;
+  readonly name: string;
 }
 
-/** Der Link zum Beitreten: gibt die Rolle der Uczniowie, ein Jahr, ohne Grenze der Zahl; gemerkt als `class-join`. */
-async function joinLink(ring: Me['ring'], me: Me, areaId: string, libraryId: string, title: string, studentsRoleId: string): Promise<{ url: string; invitationId: string }> {
-  const link = await createLink(ring, me.person, {
+/**
+ * Die Gruppen, die ich führe und in denen eine Position lernt, ohne diese Baza — „Użyj tej bazy w …". Je LOOK_AT zugleich; ein
+ * Dokument je Bereich mit Rollen, einmal je Tab.
+ */
+export async function groupsToAttach(libraryId: string, fresh = false): Promise<GroupToAttach[]> {
+  const ring = await ringHere();
+  if (ring === null) return [];
+  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && a.myLevel === 'admin' && (a.ownChat ?? null) === null);
+  const keyed: { areaId: string; keys: readonly ImportKey[] }[] = [];
+  for (let i = 0; i < rows.length; i += LOOK_AT) {
+    keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ areaId: a.areaId, keys: await keysOf(a.areaId, fresh) }))));
+  }
+  const wanted = attachCandidates(keyed, libraryId);
+  const out: GroupToAttach[] = [];
+  for (let i = 0; i < wanted.length; i += LOOK_AT) {
+    const docs = await Promise.all(wanted.slice(i, i + LOOK_AT).map((id) => groupDoc(ring, id, fresh)));
+    docs.forEach((doc, j) => {
+      if (doc === null || doc.stored.learns === null || doc.stored.roles[doc.stored.learns] === undefined) return;
+      const row = rows.find((r) => r.areaId.toLowerCase() === wanted[i + j]!.toLowerCase());
+      if (row !== undefined) out.push({ areaId: row.areaId, name: row.name });
+    });
+  }
+  return out.sort((x, y) => x.name.localeCompare(y.name));
+}
+
+export type AttachStage = 'base' | 'letIn' | 'intake' | 'link';
+
+/**
+ * 2026-12-25 — Cogita-Auftrag, Paket 5 — EINE BAZA AN EINE GRUPPE HÄNGEN (eine Klasse aus dem Bauplan, oder jede Gruppe, in der
+ * eine Position lernt). Was geschieht, rechnet `attachPlan` (`classModel.ts`): die Gruppe merkt sich die Baza wie jede Klasse,
+ * die Lernenden und die Lehrkräfte lesen den Bereich der Baza, die Annahme gehört der führenden Rolle, und es gibt EINEN Code,
+ * der auf die Seite der Klasse aufgeht. Eine Klasse von vorher wird so nicht umgebaut — sie hängt hier nie (sie hat kein
+ * Dokument einer Gruppe), und ihre Schlüssel bleiben.
+ */
+export async function attachBase(me: Me, base: ClassBase, areaId: string, stage: (s: AttachStage) => void = () => undefined): Promise<{ readonly klass: ClassOf; readonly url: string | null }> {
+  const opening = await classOpening(me, base);
+  if (opening === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
+  /* Der jetzige Bund — der der Ansicht kennt die Rollen einer eben angelegten Gruppe noch nicht. */
+  forgetKeys();
+  const ring = (await ringHere()) ?? me.ring;
+  const doc = await groupDoc(ring, areaId, true);
+  const stored = doc?.stored ?? null;
+  const keys = await loadImportKeys(areaId).then((r) => r.keys, () => [] as readonly ImportKey[]);
+  const learns = learnersRole({ studentsRoleId: keys.find((k) => k.kind === 'role' && k.key === CLASS_STUDENTS)?.refId ?? null },
+    stored === null || stored.learns === null ? null : stored.roles[stored.learns] ?? null);
+  if (learns === null) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
+  const lead = leadRoleOf(stored);
+  const area = (await areasNow(true)).find((a) => a.areaId.toLowerCase() === areaId.toLowerCase());
+  const name = area?.name ?? '';
+
+  const { invites } = await loadLinks().catch(() => ({ invites: [] as readonly LinkRow[] }));
+  const rowOf = (id: string | null | undefined) => (id == null ? undefined : invites.find((r) => r.invitationId.toLowerCase() === id.toLowerCase()));
+  const codeId = keys.find((k) => k.kind === 'link' && k.key === CLASS_JOIN)?.refId ?? null;
+  const codeRow = rowOf(codeId);
+  const groupRow = rowOf(groupLearnLink(stored));
+  const intake = await loadIntake(areaId).then((i) => i, () => null);
+  const facts: AttachFacts = {
+    areaId, libraryId: base.libraryId, baseAreaId: base.areaId, opening, keys, learns, lead, personId: me.person.id,
+    inBaseArea: opening === 'share' && base.areaId.toLowerCase() !== areaId.toLowerCase()
+      ? (await loadMembers(base.areaId)).members.map((m) => m.roleId) : [],
+    intake: intake === null ? null : { sealedFor: intake.sealedForRoleId, holders: (await loadIntakeHolders(areaId)).map((h) => h.roleId) },
+    /* Ein Code, den dieser Bund nicht sieht (ihn legte jemand anders an), gilt als geltend: er bleibt. */
+    code: codeId === null ? null : { invitationId: codeId, active: codeRow === undefined || linkState(codeRow) === 'active' },
+    groupLink: groupRow === undefined ? null : { invitationId: groupRow.invitationId, active: linkState(groupRow) === 'active' },
+    mayLink: ring.has(learns) && actSigner(ring, learns) !== null
+  };
+
+  let url: string | null = null;
+  let joinId = codeId;
+  for (const step of attachPlan(facts)) {
+    if (step.kind === 'remember') {
+      stage('base');
+      /* Wie jede Klasse (P&G Paket 1: ohne den Namen der Baza — die Listen öffnen ihn selbst). */
+      await saveImportKeys(areaId, [{ kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: null }]);
+    } else if (step.kind === 'letIn') {
+      stage('letIn');
+      await letInto(ring, base.areaId, areaId, step.roleId);
+    } else if (step.kind === 'intake') {
+      stage('intake');
+      await createIntake(ring, areaId, step.forRole);
+    } else if (step.kind === 'shareIntake') {
+      stage('intake');
+      /* Neben, nie über: die bestehende Annahme bekommt einen zweiten Umschlag für die Lehrkräfte; misslingt es, bleibt sie. */
+      await shareIntake(ring, areaId, step.toRole).catch(() => undefined);
+    } else if (step.kind === 'keepCode') {
+      url = codeRow === undefined ? null : await linkUrlOf(ring, codeRow);
+    } else if (step.kind === 'aimGroupLink') {
+      stage('link');
+      /*
+        Der Link der lernenden Position aus dem Anlegen der Gruppe wird der eine Code der Klasse: er geht jetzt auf ihre Seite auf
+        (wer ihn schon hat, kommt über „Dołącz" weiter dorthin). Kein zweiter Link, der dasselbe gäbe.
+      */
+      const aim = classAim(areaId, base.libraryId);
+      await setLinkAim(step.invitationId, aim);
+      await saveImportKeys(areaId, [{ kind: 'link', key: CLASS_JOIN, refId: step.invitationId, refText: null }]);
+      joinId = step.invitationId;
+      url = groupRow === undefined ? null : await linkUrlOf(ring, { ...groupRow, aim });
+    } else {
+      stage('link');
+      const link = await joinLink(ring, me.person, areaId, base.libraryId, name, learns);
+      joinId = link.invitationId;
+      url = link.url;
+    }
+  }
+  forgetKeys();
+  forgetClasses();
+  return { klass: { areaId, name, bases: [{ libraryId: base.libraryId, name: base.name }], studentsRoleId: learns, joinInvitationId: joinId }, url };
+}
+
+/** Eine Rolle der Gruppe liest den Bereich der Baza — mit ihrem Namen dort, wie in der Gruppe (geht der Name nicht, bleibt sie namenlos). */
+async function letInto(ring: Ring, baseAreaId: string, groupAreaId: string, roleId: string): Promise<void> {
+  const issuer = await issuerIn(ring, baseAreaId);
+  if (issuer === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
+  const member = (await loadMembers(groupAreaId)).members.find((m) => m.roleId.toLowerCase() === roleId.toLowerCase());
+  const known = ring.roleOf(roleId) ?? ring.roleOf(roleId.toLowerCase());
+  const wrapPublicKey = member?.wrapPublicKey ?? known?.wrapPublicKey;
+  if (wrapPublicKey === undefined) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
+  await joinArea(ring, baseAreaId, { id: roleId, kind: 'group', wrapPublicKey }, issuer, 'read');
+  try {
+    const names = await openNames(await areaKeys(ring, groupAreaId), groupAreaId, (await loadAreaNames(groupAreaId)).names);
+    const roleName = names.get(roleId) ?? names.get(roleId.toLowerCase());
+    if (roleName !== undefined) await setMemberName(baseAreaId, await areaKeys(ring, baseAreaId, true), roleId, roleName, issuer);
+  } catch { /* ohne Namen — die Rolle liest trotzdem */ }
+}
+
+/** Der Link zum Beitreten: gibt die Rolle der Uczniowie, ein Jahr, ohne Grenze der Zahl; gemerkt als `class-join`. `holder`: wer ihn hält (die eigene Person). */
+async function joinLink(ring: Me['ring'], holder: SealedRole, areaId: string, libraryId: string, title: string, studentsRoleId: string): Promise<{ url: string; invitationId: string }> {
+  const link = await createLink(ring, holder, {
     label: t('cogitaClass.linkLabel', { name: title }).slice(0, 120),
     roles: [{ roleId: studentsRoleId, lead: false }],
     once: false,
@@ -290,13 +451,16 @@ const ringNow = async () => { const who = await whoIsThere(); return who === nul
  * dass der Code in falsche Hände kam.
  */
 export async function renewJoinLink(me: Me, klass: ClassOf): Promise<string> {
-  if (klass.studentsRoleId === null) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
-  if (klass.joinInvitationId !== null) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
+  /* 2026-12-25 (P5) — die Rolle, die lernt (die der Gruppe, sonst `students`). */
+  const learns = await learnersOf(klass);
+  if (learns === null) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
   const libraryId = klass.bases[0]?.libraryId;
   if (libraryId === undefined) throw new WorkspaceError(t('cogitaClass.err.noBase'));
   /* Der jetzige Bund — der der Ansicht kennt die Rolle der Uczniowie einer eben angelegten Klasse noch nicht. */
   const ring = (await ringNow().catch(() => null)) ?? me.ring;
-  const link = await joinLink(ring, me, klass.areaId, libraryId, klass.name, klass.studentsRoleId);
+  const link = await joinLink(ring, me.person, klass.areaId, libraryId, klass.name, learns);
+  /* 2026-12-25 — erst der neue, dann der alte zurück: misslingt der neue, bleibt die Klasse nicht ohne Code. */
+  if (klass.joinInvitationId !== null && klass.joinInvitationId.toLowerCase() !== link.invitationId.toLowerCase()) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
   forgetKeys();
   forgetClasses();
   return link.url;
@@ -347,9 +511,10 @@ export async function deleteClass(klass: ClassOf, baseAreaId: string | null, how
 /** Der alte Weg (ein Dienst ohne Löschen eines Bereichs): auseinandernehmen und archivieren. */
 async function takeApart(klass: ClassOf, baseAreaId: string | null): Promise<void> {
   if (klass.joinInvitationId !== null) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
-  if (klass.studentsRoleId !== null) {
-    await dropFromArea(klass.areaId, klass.studentsRoleId).catch(() => undefined);
-    if (baseAreaId !== null && baseAreaId.toLowerCase() !== klass.areaId.toLowerCase()) await dropFromArea(baseAreaId, klass.studentsRoleId).catch(() => undefined);
+  const learns = await learnersOf(klass).catch(() => klass.studentsRoleId);
+  if (learns !== null) {
+    await dropFromArea(klass.areaId, learns).catch(() => undefined);
+    if (baseAreaId !== null && baseAreaId.toLowerCase() !== klass.areaId.toLowerCase()) await dropFromArea(baseAreaId, learns).catch(() => undefined);
   }
   await saveImportKeys(klass.areaId, [
     { kind: 'link', key: CLASS_JOIN, remove: true },

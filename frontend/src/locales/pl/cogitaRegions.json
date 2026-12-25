@@ -124,7 +124,7 @@
     "borderRegion": "cieńsza linia — granica między regionami i ich częściami",
     "borderField": "delikatna linia z bliska — granica między polami dwóch wież",
     "guardian": "strażnik wiedzy: stoi na każdej wieży tutaj, która jeszcze nie jest twoja",
-    "lights": "małe światła nad jego głową: jedno na każde pytanie, którego jeszcze brakuje (cieplejsze: zła odpowiedź w wyzwaniu)",
+    "lights": "kropki nad jego głową: jasnoczerwona za każde pytanie, którego jeszcze brakuje, jasnozielona za każde, które znasz",
     "talkBubble": "dymek nad osobą: możesz teraz z nią porozmawiać",
     "talkLock": "mała kłódka nad osobą: najpierw zada kilka pytań"
   },
@@ -478,5 +478,20 @@
       "other": "i jeszcze {count} — wszystkie na jego stronie (⋯)"
     },
     "way": "Pokaż mi drogę do: {name}"
+  },
+  "home": {
+    "learn": "Ucz się",
+    "learnSays": "Ucz się: {name}",
+    "repeat": "Powtórz",
+    "repeatSays": "Powtórz na arenie: {name}",
+    "listen": "Słuchaj",
+    "listenSays": "Słuchaj: {name}",
+    "again": "Posłuchaj jeszcze raz",
+    "againSays": "Posłuchaj jeszcze raz: {name}",
+    "lab": "Laboratorium",
+    "labSays": "Laboratorium: {name}",
+    "workshop": "Warsztat",
+    "workshopSays": "Otwórz warsztat: {name}",
+    "edge": "Do domu"
   }
 }

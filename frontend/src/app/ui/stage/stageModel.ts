@@ -165,6 +165,32 @@ export function worldTrail(view: string | null, focus: WorldFocus | null): strin
   return [...(view === null ? [] : [view]), ...(focus === null ? [] : [WORLD_WORDS[focus.kind], focus.id])];
 }
 
+/*
+  2026-12-25 (Cogita package 4) — THE WAY BACK IN THE ADDRESS: a page that opens a place of the world gives its own address along as
+  `?z=<address without "#/">` (the key the pages' lists use for "where I came from", `forms/entryDesk.ts`); ‹ out of the world then
+  ends there (`cogita/leaveTo.ts`), and a copied address keeps the way. Only an address of this app (`#/…`) comes out of it.
+*/
+const BACK_KEY = 'z';
+
+/** `hash` with the way back to `from` (another way back in it is replaced; its other keys stay). */
+export function withBack(hash: string, from: string): string {
+  const at = hash.indexOf('?');
+  const path = at < 0 ? hash : hash.slice(0, at);
+  const p = new URLSearchParams(at < 0 ? '' : hash.slice(at + 1));
+  const back = from.replace(/^#?\/*/, '');
+  if (back === '') p.delete(BACK_KEY); else p.set(BACK_KEY, back);
+  const q = p.toString();
+  return q === '' ? path : `${path}?${q}`;
+}
+
+/** The way back written in `hash` (`#/…`), or null. */
+export function backOf(hash: string): string | null {
+  const at = hash.indexOf('?');
+  if (at < 0) return null;
+  const z = (new URLSearchParams(hash.slice(at + 1)).get(BACK_KEY) ?? '').trim().replace(/^#?\/*/, '');
+  return z === '' ? null : `#/${z}`;
+}
+
 /** One step outwards ends in the world, never on a list: the address a place opened by its own address leads to with ‹. */
 export function insideOf(kind: PlaceKind, id: string): WorldFocus | null {
   if (kind === 'lab' || kind === 'worksheet') return { kind: 'lab', id };

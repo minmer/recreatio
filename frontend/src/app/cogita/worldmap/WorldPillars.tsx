@@ -38,7 +38,7 @@ import { greyPlace, type RouteFocus } from './wmFocus';
 import { dueLevel, laneOn, laneStroke, LANE_RANK, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
 import { along, baseRaster, LOD_DOT, nearSmall, partLine, simplifyLevel, canvasDpr, detailFits, discNamesShown, groundView, laneIndex, lodOf, meets, minZoom, nearestLane, wantsDetail, withRims } from './wmLod';
 import { pillarHeight } from './wmState';
-import { scoreColour, scoreHue } from '../scoreColour';
+import { scoreHue } from '../scoreColour';
 import { MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
@@ -50,13 +50,15 @@ import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
 import { declutterAbove, placeAbove } from '../../ui/above';
 import { basins2D } from './regions/basinClock';
-import { anchorKey, inParent, type MapBoxAt } from './regions/boxAnchor';
+import { anchorKey, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
-import { fitLives, GUARD_REACH, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './map3d/m3Guardians';
+import { fitLives, GUARD_REACH, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './map3d/m3Guardians';
 import { GuardianFrame } from './map3d/m3GuardianFrame';
 import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
 import { drawFlower, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
+import { bannerPx, heldOfPlace, stoneOf } from './map3d/m3Banner';
+import { drawBanner } from './regions/rgBanner';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -80,6 +82,8 @@ const TREE_UPRIGHT = 4.5;
 /** Der Ring der Oberseite: die äussere Hälfte des Radius. */
 const RING_OUT = 0.97;
 const RING_IN = 0.5;
+/** 2026-12-25 (the conquered look) — a conquered tower's ring is narrower (as in 3D): the pale stone stays its top. */
+const HELD_RING_IN = 0.76;
 
 /** Ab diesem Zoom tragen gesperrte Wege ihr Schloss (fern bleibt die Karte ruhig). */
 const LOCKS_FROM = 0.9;
@@ -264,6 +268,8 @@ export interface PillarsProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
+  /** 2026-12-25 (W8, the owner) — the one next step traced on the ground (a path or a ring), written after every draw. */
+  readonly trace?: MapTrace | null;
   /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
    *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
   readonly names?: readonly MapBoxAt[];
@@ -546,7 +552,7 @@ const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 export const NO_NAMES: readonly MapBoxAt[] = [];
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, names = NO_NAMES, compact = false, full = false,
+  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, trace = null, names = NO_NAMES, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
     palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages, tools = true } = props;
   const pausedRef = useRef(paused);
@@ -573,6 +579,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boxNow = useRef<readonly (MapBoxAt | null)[]>([]);
   boxNow.current = [box, arrow, ...names];
+  const traceNow = useRef<MapTrace | null>(null);
+  traceNow.current = trace;
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   /* Die Scheiben der Welt (Säulen und Haus) — für Einpassen und Zoomgrenze. */
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
@@ -777,7 +785,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const lanesIx = useMemo(() => laneIndex(scene.lanes, pillarWidth), [scene, pillarWidth]);
   const loopLanes = useMemo(() => new Set(scene.loops.map((l) => l.section)), [scene]);
   /* Die Farben je Ort (Oberseite, Mantel, leiser Ring) als fertige Zeichenketten, solange Licht, Stand und Ferne gleich bleiben. */
-  const colours = useRef(new Map<string, { readonly pal: string; readonly grey: boolean; readonly sat: number; readonly farQ: number; readonly from: Rgb; readonly top: Rgb; readonly side: Rgb; readonly topCss: string; readonly sideCss: string; readonly restCss: string }>());
+  const colours = useRef(new Map<string, { readonly pal: string; readonly grey: boolean; readonly held: boolean; readonly sat: number; readonly farQ: number; readonly from: Rgb; readonly top: Rgb; readonly side: Rgb; readonly topCss: string; readonly sideCss: string; readonly restCss: string }>());
   /* Die Insel und ihre Bäume: einmal je Gestalt — immer die der ganzen Welt (2026-11-22: auch, wenn nur ein Ausschnitt gezeichnet ist). */
   const island = useMemo(() => islandOf(scene.ground), [scene.ground]);
   /* 2026-12-24 (guardians order §6, the mood): the coast's discs, for the shallow shelf. */
@@ -1262,6 +1270,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let stripeCount = 0;
     let discNames = 0;
     let dueFlags = 0;
+    /* 2026-12-25 (the conquered look) — banners drawn, the shortest pole (px), how many quiet (line art). */
+    let banners = 0, bannerMin = Infinity, bannersQuiet = 0;
+    const bannerIds: string[] = [];
     let placedRings = 0;
     /*
       2026-12-04 — ERST DIE LAGE, DANN DAS MALEN: welche Säulen im Bild stehen (die anderen kosten nichts weiter), von hinten nach
@@ -1437,12 +1448,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const satMix = greyed || meant ? 0 : a.sat;
       /* 2026-12-04 — die Farben je Ort gemerkt, solange sich nichts an ihnen ändert (Mischen und Schreiben der Farben kostete fern am meisten). */
       let cc = colours.current.get(p.id);
-      if (cc === undefined || cc.farQ !== farQ || cc.sat !== satMix || cc.grey !== greyed || cc.pal !== pal.key || cc.from !== p.color) {
+      if (cc === undefined || cc.farQ !== farQ || cc.sat !== satMix || cc.grey !== greyed || cc.held !== a.conquered || cc.pal !== pal.key || cc.from !== p.color) {
         const own = greyed ? greyOf(p.color, pal) : p.color;
         const far = farQ / 64;
         const base = mix(mix(mix(own, pal.floor, satMix), pal.haze, far * 0.32), pal.tint, greyed ? pal.tintK * 0.5 : pal.tintK);
-        const t1 = mix(base, pal.dark ? pal.ink : pal.surface, 0.12), s1 = mix(base, pal.dark ? pal.surface : pal.ink, 0.2);
-        cc = { pal: pal.key, grey: greyed, sat: satMix, farQ, from: p.color, top: t1, side: s1, topCss: rgbCss(t1), sideCss: rgbCss(s1), restCss: rgbCss(mix(t1, pal.ink, 0.16)) };
+        /* 2026-12-25 (the conquered look, `m3Banner.ts`): a conquered tower is LIGHT — its top pale stone, its side the region's colour (a band). */
+        const t1 = a.conquered ? mix(mix(stoneOf(pal.dark), pal.haze, far * 0.32), pal.floor, greyed ? 0.35 : 0) : mix(base, pal.dark ? pal.ink : pal.surface, 0.12);
+        const s1 = mix(base, pal.dark ? pal.surface : pal.ink, a.conquered ? 0.06 : 0.2);
+        cc = { pal: pal.key, grey: greyed, held: a.conquered, sat: satMix, farQ, from: p.color, top: t1, side: s1, topCss: rgbCss(t1), sideCss: rgbCss(s1), restCss: rgbCss(mix(t1, pal.ink, 0.16)) };
         colours.current.set(p.id, cc);
       }
       const { top, side } = cc;
@@ -1515,24 +1528,22 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         gelb, verblasst orange) — kein Punkt mehr. Der Stern „Mistrzowsko" steht in der Mitte.
       */
       if (rx > 3.5) {
-        const band = (a0: number, a1: number, colour: string) => {
+        const band = (a0: number, a1: number, colour: string, inner = RING_IN) => {
           ctx.beginPath();
           ctx.ellipse(X, Yt, rx * RING_OUT, ry * RING_OUT, 0, a0, a1);
-          ctx.ellipse(X, Yt, rx * RING_IN, ry * RING_IN, 0, a1, a0, true);
+          ctx.ellipse(X, Yt, rx * inner, ry * inner, 0, a1, a0, true);
           ctx.closePath();
           ctx.fillStyle = colour;
           ctx.fill();
         };
         const k = p.knowledge;
         const all = k.known + k.learning + k.faded;
-        if (a.conquered && all > 0) {
+        if (a.conquered && (all > 0 || p.levels > 0)) {
           /*
-            2026-11-20 (Eigentümer: „Grün, Gelb und Rot als Verlauf: 87 % fast grün, 25 % dunkles Orangerot") — EIN BOGEN, so lang wie
-            der Ort sitzt (`share`), in der Farbe dieses Anteils (`scoreColour`, dieselbe Skala wie überall); der Rest leise.
+            2026-12-25 (the conquered look) — the ring of a conquered tower is FULLY LIT, unbroken (the star colour when masterly), as in 3D;
+            how well it is held is the banner's colour (was: an arc as long as `share`, in `scoreColour`).
           */
-          const share = Math.max(0, Math.min(1, p.share));
-          band(-Math.PI / 2, Math.PI * 1.5, cc.restCss);
-          if (share > 0.004) band(-Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2, scoreColour(share));
+          band(-Math.PI / 2, Math.PI * 1.5, rgbCss(p.perfect ? pal.star : pal.lit), HELD_RING_IN);
         } else if (p.levels > 0) {
           const gap = Math.min(0.08, Math.PI / (p.levels * 8));
           for (let i = 0; i < p.levels; i += 1) {
@@ -1564,7 +1575,21 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         über der MITTE der Oberseite, in fester Höhe über ihr. Von oben gesehen steht er auf der Mitte, je flacher der Blick, desto
         höher über dem Turm (die Höhe wird wie jede Höhe mit v.lift abgebildet); sein Schatten liegt auf der Mitte der Oberseite.
       */
-      if (p.perfect && rx > 3) {
+      /*
+        2026-12-25 (the conquered look, `m3Banner.ts`) — THE BANNER, the one sign of a conquered tower: on the middle of its top, never
+        shorter than BANNER_MIN_PX, in the held tone (the guardians' scale); quiet line art where the map is quiet (dimmed, or a dot).
+        The masterly ★ stands on the pole's top (no longer floating over the top).
+      */
+      let poleTop: number | null = null;
+      if (a.conquered) {
+        const quiet = greyed || lod === 'dot', pole = bannerPx(rx, v.lift, phone ? 'phone' : 'desktop');
+        poleTop = drawBanner(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
+        banners += 1; bannerMin = Math.min(bannerMin, pole); if (quiet) bannersQuiet += 1; bannerIds.push(p.id);
+      }
+      if (p.perfect && poleTop !== null) {
+        const sr = Math.max(4.5, Math.min(10, rx * 0.3));
+        drawStar(ctx, X, poleTop - sr * 1.05, sr, rgbCss(pal.star), rgbCss(pal.ink));
+      } else if (p.perfect && rx > 3) {
         const sr = Math.max(5, Math.min(14, rx * 0.42));
         ctx.fillStyle = rgbCss(mix(top, pal.ink, 0.25));
         ctx.beginPath(); ctx.ellipse(X, Yt, sr * 0.8, sr * 0.8 * v.fore, 0, 0, Math.PI * 2); ctx.fill();
@@ -1588,8 +1613,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.beginPath(); ctx.ellipse(X, Yt, rx + 3, ry + 3 * v.fore, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
-      /* Fällige Karten an einem eroberten Turm: ein kleines Fähnchen, auch von weit. */
-      if (p.due) { drawDue(ctx, X + Math.max(3, rx * 0.55), Yt - Math.max(1, ry * 0.3), pal, DUE_COLOUR[dueLevel(p.dueShare)]); dueFlags += 1; }
+      /* Fällige Karten an einem eroberten Turm: ein kleines Fähnchen, auch von weit. 2026-12-25: the banner's colour says it now (only a tower not drawn as conquered keeps the flag). */
+      if (p.due && !a.conquered) { drawDue(ctx, X + Math.max(3, rx * 0.55), Yt - Math.max(1, ry * 0.3), pal, DUE_COLOUR[dueLevel(p.dueShare)]); dueFlags += 1; }
       /* Das Portal: Verweise in andere Welten (nie eine Voraussetzung, nie in Höhe oder Weg). */
       if ((portals?.get(p.id) ?? 0) > 0 && rx > 7) { drawPortal(ctx, X + rx * 0.62, Yt - ry * 0.62, Math.max(2.5, rx * 0.11), pal); portalSigns += 1; }
       if (named) {
@@ -1624,6 +1649,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmDiscStripes = String(stripeCount);
     canvas.dataset.wmDiscNames = String(discNames);
     canvas.dataset.wmDue = String(dueFlags);
+    canvas.dataset.wmBanners = String(banners);
+    canvas.dataset.wmBannerMin = Number.isFinite(bannerMin) ? bannerMin.toFixed(1) : '';
+    canvas.dataset.wmBannersQuiet = String(bannersQuiet);
+    canvas.dataset.wmBannerIds = bannerIds.join(' ');
     canvas.dataset.wmPlaced = String(placedRings);
     canvas.dataset.wmLod = `${lods.dot},${lods.plain},${lods.full}`;
     canvas.dataset.wmNamesHidden = String(namesHidden);
@@ -1901,7 +1930,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           const u = lightUnit(hPx), ly = fy - hPx * GUARD_TOP - LIGHTS_UP - u * 0.5;
           const s = hits[nh] ?? (hits[nh] = { tower: '', i: 0, fx: 0, fy: 0, tx: 0, ty: 0, h: 0, x: 0, y: 0, u: 0, w: 0, fit: 0 });
           s.tower = p.tower; s.i = i; s.fx = fx; s.fy = fy; s.tx = fx; s.ty = ly - u; s.h = hPx;
-          s.x = fx; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.lights[i] ?? 0, u); nh += 1;
+          s.x = fx; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.totals[i] ?? 0, u); nh += 1;
         }
         guardHitsN.current = nh;
         /* Lives side by side (the gathered circle) give way to each other; then each guardian is drawn, cut round what stands nearer. */
@@ -1909,11 +1938,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         for (let k = 0; k < nh; k += 1) {
           const s = hits[k]!, i = s.i, p = gf.poses[i]!, mk = gf.marks[i] ?? null;
           const fx = s.fx, fy = s.fy, hPx = s.h, u = s.u, ly = s.y, fit = s.fit, half = Math.max(hPx * 0.4, fit / 2 + u * 1.5);
+          /* 2026-12-25 — the dots may wrap into rows going up: the top (picking, the cut) is the top row's. */
+          const lt = mk === null ? u : lightsTop(gf.totals[i] ?? 0, u, fit) + u * 0.5;
+          s.ty = Math.min(s.ty, ly - lt);
           const face = toScr(v, p.x + Math.sin(p.yaw), p.y + Math.cos(p.yaw), p.foot)[0] >= fx ? 1 : -1;
           const col = guardianColour(hueOf(mk ?? { tower: p.tower, hue: Number.NaN }), dark, mk?.tone ?? null);
-          behind({ x0: fx - half, y0: ly - u * 2, x1: fx + half, y1: fy + 3 }, depth(v, p.x, p.y), () => {
+          behind({ x0: fx - half, y0: ly - Math.max(u * 2, lt + u), x1: fx + half, y1: fy + 3 }, depth(v, p.x, p.y), () => {
             drawPerson(ctx, fx, fy, hPx, col, p.alpha, p.bow, p.step, face);
-            if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, dark, fit, gf.going[i] === true);
+            if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, gf.totals[i] ?? 0, p.alpha * p.here, mk.bright ?? 0, dark, fit);
           });
         }
         canvas.dataset.wmGuardians = String(nh);
@@ -2012,6 +2044,16 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
       placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true }, undefined, { width: (bel.offsetParent as HTMLElement | null)?.clientWidth ?? canvas.clientWidth });
       if (bx === boxNow.current[0]) canvas.dataset.wmBox = anchorKey(a);
+    }
+    /* 2026-12-25 (W8) — the next step's trace on the ground: its lane (with its rims) or a ring. */
+    const tr = traceNow.current, trEl = tr?.el.current ?? null;
+    if (tr !== null && trEl !== null && !pausedRef.current) {
+      const a = tr.target, k = canvas.clientWidth / Math.max(1, size.w);
+      const lane = a.kind === 'lane' ? scene.lanes.find((l) => l.section === a.id) : undefined;
+      const raw = a.kind === 'ring' ? ringPoints(a.x, a.y, a.r).flat() : lane !== undefined && lane.points.length >= 2 ? withRims(lane, pillarWidth) : [...a.ends];
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i + 1 < raw.length; i += 2) { const [sx, sy] = toScr(v, raw[i]!, raw[i + 1]!, 0); pts.push({ x: sx, y: sy }); }
+      writeTrace(trEl, canvas, pts, k);
     }
     if (boxNow.current.length > 2) declutterAbove(boxNow.current.slice(2).map((bx) => bx?.el.current ?? null), [boxNow.current[0]?.el.current ?? null, boxNow.current[1]?.el.current ?? null]);
     canvas.dataset.wmMs = (performance.now() - t0).toFixed(2);
@@ -2516,7 +2558,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   useEffect(() => { if (!paused) { shownAt.current = frames.current.count; draw(); } }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Erscheint der Knopf (oder ändert er sich), gleich an seine Stelle. */
-  useEffect(() => { if (box !== null || arrow !== null) draw(); }, [anchorKey(box?.anchor ?? null), anchorKey(arrow?.anchor ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (box !== null || arrow !== null || trace !== null) draw(); }, [anchorKey(box?.anchor ?? null), anchorKey(arrow?.anchor ?? null), traceKey(trace)]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = cam;
   return (
     <div className={`cg-wm${compact ? ' is-compact' : ''}`} data-world-map={scene.places.length} data-world-lanes={scene.lanes.length}>

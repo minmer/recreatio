@@ -1,7 +1,7 @@
 /**
  * 2026-12-24 (GUARDIANS-ORDER §3, §4, §6, §7) — THE GUARDIANS' AND THE PEOPLE'S PICTURE, pure parts, without a browser:
- *   1. the life over a guardian: one light per missing question up to 7, from 8 one line that gets shorter as lights go out and never
- *      longer than at LINE_CAP (20 questions stay small); the warm ones at the right end; kept layouts are the same objects;
+ *   1. the life over a guardian (2026-12-25, owner: dots): light red dots for what he still holds, light green for what is taken —
+ *      the two colours defined once, their contrast; one row that comes closer, then 2–3 rows; the maps' canvas draws the same;
  *   1b. lives side by side (the gathered circle) give way to each other in proportion, never below FIT_MIN, never cross on one row;
  *   2. growth: a wrong answer makes him a little bigger, never more than GROW_CAP steps; 2026-12-25 (owner): white while his tower
  *      was never conquered, green … yellow … orange … red once conquered (guardianTone: how well it is known now), a continuous gradient;
@@ -34,6 +34,7 @@ export { GuardianFrame, TRAIL_N } from './map3d/m3GuardianFrame';
 export { walkersOf, BADGE_R, BADGE_UP, WALKER_CARD_GAP } from './map3d/m3Walkers';
 export { map3DInputOf, guardiansFor, storyHere } from './map3d/m3FromRegions';
 export { APEX } from './map3d/gl/models/tower';
+export { drawLights, drawRunLight, RUN_LIGHT } from './regions/rgGuardians';
 export { personSpheres, personSpheresInto } from './map3d/gl/models/figure';
 import { generatedWorld, fakeLearner } from './wmFixtures';
 import { readWorld } from './wmGraph';
@@ -121,32 +122,52 @@ const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 
 /* -- 1 The life over his head ------------------------------------------------------------------------------------------------------ */
+/* 2026-12-25 (owner: "always there should be the dots … light green and light red … make it coherent for all") — dots, never a line
+   or a bar. Before: up to 7 single lights, from 8 one line (LINE_CAP), warm ones at the right end, kept layouts. */
 {
-  let dotsOk = true;
-  for (let n = 1; n <= G.LIGHTS_SINGLE; n += 1) {
-    const L = G.lightsLayout(n, 0);
-    const xs = L.dots.map((d) => d.x);
-    if (L.kind !== 'dots' || L.dots.length !== n || xs.some((x, i) => i > 0 && !near(x - xs[i - 1], 1)) || !near(xs[0] + xs[n - 1], 0) || L.dots.some((d) => d.a !== 1)) dotsOk = false;
-  }
-  check('life: 1 … 7 missing questions are as many single lights, one unit apart, centred', dotsOk);
-  check('life: none when nothing is missing', G.lightsLayout(0, 0).kind === 'none' && G.lightsLayout(0.01, 0).kind === 'none');
-  const lens = [8, 9, 12, 16, 20, 24, 30, 60].map((n) => G.lightsLayout(n, 0));
-  check('life: from 8 on one line', lens.every((L) => L.kind === 'line' && L.dots.length === 0));
-  check('life: the line gets shorter as lights go out (20 → 8)', lens.slice(0, 6).every((L, i) => i === 0 || L.len > lens[i - 1].len), lens.map((L) => L.len.toFixed(2)).join(' '));
-  check('life: never longer than at LINE_CAP (30 and 60 as 24)', near(lens[6].len, lens[5].len) && near(lens[7].len, lens[5].len));
-  const w20 = G.lightsWidth(20, 5), w7 = G.lightsWidth(7, 5), w8 = G.lightsWidth(8, 5);
-  check('life: 20 questions stay small (≤ 62 px with its ends at the largest unit) and within LIGHTS_MAX_PX', w20 <= 62 && w20 <= G.LIGHTS_MAX_PX && G.lightsWidth(99, 5) <= G.LIGHTS_MAX_PX + 1e-9, `${w20.toFixed(1)} px, max ${G.LIGHTS_MAX_PX.toFixed(1)}, 7 dots ${w7} px, 8 as a line ${w8} px`);
-  check('life: the line at 8 is shorter than the row of 7 (it "gets shorter", never jumps wider)', w8 < w7 + 1e-9, `${w8} vs ${w7}`);
-  check('life: no width without lights', G.lightsWidth(0, 5) === 0);
+  const lum = (c) => { const f = (v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const R = (c) => c.map(Math.round).join(',');
+  check('life: two colours, defined once — lifeColour(0) light red (a life he has), lifeColour(1) light green (taken)', R(G.lifeColour(0)) === R(G.LIFE_LEFT) && R(G.lifeColour(1)) === R(G.LIFE_TAKEN) && G.LIFE_LEFT[0] > G.LIFE_LEFT[1] && G.LIFE_TAKEN[1] > G.LIFE_TAKEN[0], `${R(G.LIFE_LEFT)} / ${R(G.LIFE_TAKEN)}`);
+  const mid = G.lifeColour(0.5);
+  check('life: a partly right answer between them (orange … yellow: red and green both high, blue low), cached', mid[0] > mid[2] + 60 && mid[1] > mid[2] + 40 && G.lifeColour(0.5) === mid, R(mid));
+  const rr = ratio(G.LIFE_LEFT, G.LIFE_TAKEN), rd = [ratio(G.LIFE_LEFT, G.LIFE_RING_DAY), ratio(G.LIFE_TAKEN, G.LIFE_RING_DAY)], rn = [ratio(G.LIFE_LEFT, G.LIFE_RING_NIGHT), ratio(G.LIFE_TAKEN, G.LIFE_RING_NIGHT)];
+  check('life: contrast — red and green differ in lightness too (≥ 1.5 : 1); each fill against its ring ≥ 4.5 : 1 by day and at night', rr >= 1.5 && [...rd, ...rn].every((x) => x >= 4.5), `red/green ${rr.toFixed(2)}, day ${rd.map((x) => x.toFixed(2)).join('/')}, night ${rn.map((x) => x.toFixed(2)).join('/')}`);
+  check('life: the ring by day is dark, at night darker still (lifeRing)', R(G.lifeRing(false)) === R(G.LIFE_RING_DAY) && R(G.lifeRing(true)) === R(G.LIFE_RING_NIGHT) && lum(G.LIFE_RING_DAY) < 0.08 && lum(G.LIFE_RING_NIGHT) < lum(G.LIFE_RING_DAY));
+  const g7 = G.livesGrid(7, 100, 5);
+  check('life: one row while it fits (7 dots at their own pitch, the width of 6.8 pitches)', g7.rows === 1 && g7.perRow === 7 && near(g7.pitch, 5) && near(g7.w, (6 + G.LIFE_DISC) * 5), JSON.stringify(g7));
+  const g12 = G.livesGrid(12, 50, 5);
+  check('life: too wide — the dots come closer first (12 in 50: one row, a closer pitch, never below LIFE_PITCH_MIN)', g12.rows === 1 && g12.pitch < 5 && g12.pitch >= G.LIFE_PITCH_MIN * 5 - 1e-9 && g12.w <= 50 + 1e-9, JSON.stringify(g12));
+  const g20 = G.livesGrid(20, 40, 5);
+  check('life: then rows at the closest pitch, evened out (20 in 40 → 2 rows of 10), never wider than the room', g20.rows === 2 && g20.perRow === 10 && near(g20.pitch, G.LIFE_PITCH_MIN * 5) && g20.w <= 40 + 1e-9, JSON.stringify(g20));
+  const g99 = G.livesGrid(99, 40, 5);
+  check('life: at most three rows (LIFE_ROWS_MAX); beyond, the dots get smaller', g99.rows === G.LIFE_ROWS_MAX && g99.pitch < G.LIFE_PITCH_MIN * 5 && g99.w <= 40 + 1e-9, JSON.stringify(g99));
+  check('life: none when nothing is missing', G.livesGrid(0, 40, 5).rows === 0 && G.lightsWidth(0, 5) === 0 && G.lightsTop(0, 5) === 0);
+  const P = (Gd, i) => { const o = { x: 0, y: 0 }; G.lifeAt(Gd, i, o); return o; };
+  const row3 = [0, 1, 2].map((i) => P(G.livesGrid(3, 100, 5), i));
+  check('life: dots centred, the first (the taken ones) from the left in the bottom row', near(row3[0].x + row3[2].x, 0) && row3[0].x < row3[1].x && row3.every((p) => p.y === 0));
+  check('life: rows go up, each row centred (21 in 25: 3 rows of 7)', (() => { const Gd = G.livesGrid(21, 25, 5); const a = P(Gd, 0), b = P(Gd, 6), c = P(Gd, 7), d = P(Gd, 20); return Gd.rows === 3 && near(a.x + b.x, 0) && c.y > a.y && d.y > c.y; })());
+  check('life: another guardian on the same grid keeps its pitch and its dots per row (livesGridAs: one size in an arena)', (() => { const Gd = G.livesGrid(20, 40, 5), H = G.livesGridAs(Gd, 4); return H.pitch === Gd.pitch && H.perRow === Gd.perRow && H.rows === 1; })());
+  const w20 = G.lightsWidth(20, 5), w7 = G.lightsWidth(7, 5);
+  check('life on the map: a natural row, never wider than LIGHTS_MAX_PX — 20 questions wrap into two rows of ten', w7 < w20 && w20 <= G.LIGHTS_MAX_PX && G.lightsWidth(99, 5) <= G.LIGHTS_MAX_PX && G.mapLives(20, 5).rows === 2 && G.mapLives(20, 5).perRow === 10, `${w7} / ${w20} px, max ${G.LIGHTS_MAX_PX}`);
+  check('life on the map: a second row reaches higher (lightsTop)', G.lightsTop(20, 5) > G.lightsTop(7, 5) && G.lightsTop(7, 5) > 0);
   check('life: the light unit is readable (3 … 5 px) at any figure size', [0, 4, 10, 16, 40, 400].every((h) => G.lightUnit(h) >= 3 && G.lightUnit(h) <= 5));
-  const w = G.lightsLayout(5, 2);
-  check('life: the warm lights sit at the right end (5 with 2 warm)', w.dots.map((d) => (d.warm ? 'w' : 'c')).join('') === 'cccww');
-  check('life: the line\'s warm share at its right end (12 with 3 warm)', near(G.lightsLayout(12, 3).warmLen, G.lightsLayout(12, 3).len * 3 / 12));
-  check('life: warm never more than the lights', G.lightsLayout(3, 9).dots.every((d) => d.warm));
-  const f = G.lightsLayout(3.4, 0);
-  check('life: a light going out fades (3.4 → 4 dots, the last at 0.4)', f.dots.length === 4 && near(f.dots[3].a, 0.4, 1e-9) && f.dots.slice(0, 3).every((d) => d.a === 1));
-  check('life: kept layouts are the same objects (no allocation per frame)', G.lightsLayoutKept(5, 1) === G.lightsLayoutKept(5, 1) && G.lightsLayoutKept(20, 0) === G.lightsLayoutKept(20.001, 0));
-  check('life: kept layouts are the layouts', JSON.stringify(G.lightsLayoutKept(6, 2)) === JSON.stringify(G.lightsLayout(6, 2)) && JSON.stringify(G.lightsLayoutKept(14, 3)) === JSON.stringify(G.lightsLayout(14, 3)));
+  check('life: W4 (the owner\'s change) — a turning dot grows to LIFE_PEAK at 30 % and settles back to 1, never below', [0, 0.3, 1].map(G.lifeTurnScale).map((x) => Math.round(x * 100)).join(',') === '100,140,100' && Array.from({ length: 21 }, (_, i) => G.lifeTurnScale(i / 20)).every((x) => x >= 1 && x <= G.LIFE_PEAK + 1e-9) && G.LIFE_PEAK === 1.4 && G.LIFE_NEW === 0.6);
+  /* The maps' canvas draws the same dots: one ring and one fill per life (night: a faint glow too), light green ones first. */
+  const fake = () => { const ops = []; let fill = ''; return { ops, ctx: { set fillStyle(v) { fill = v; }, get fillStyle() { return fill; }, globalAlpha: 1, beginPath() {}, arc(x, y, r) { ops.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, r, fill }); }, fill() {}, moveTo() {}, lineTo() {}, stroke() {}, rect() {} } }; };
+  const css = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`;
+  const day = fake();
+  X.drawLights(day.ctx, 0, 0, 5, 3, 5, 1, 0, false);
+  const fills = day.ops.filter((o, i) => i % 2 === 1).map((o) => o.fill);
+  check('map canvas: 5 lives, 2 taken — five dots in one row (no line, no bar), 2 light green first, 3 light red, each in the day ring',
+    day.ops.length === 10 && fills.join('|') === [css(G.LIFE_TAKEN), css(G.LIFE_TAKEN), css(G.LIFE_LEFT), css(G.LIFE_LEFT), css(G.LIFE_LEFT)].join('|') && day.ops.filter((o, i) => i % 2 === 0).every((o) => o.fill === css(G.LIFE_RING_DAY)) && new Set(day.ops.map((o) => o.y)).size === 1, JSON.stringify(day.ops.slice(0, 4)));
+  const night = fake();
+  X.drawLights(night.ctx, 0, 0, 5, 3, 5, 1, 0, true);
+  check('map canvas at night: a faint glow, the night ring, the same fills', night.ops.length === 15 && night.ops[1].fill === css(G.LIFE_RING_NIGHT) && night.ops[2].fill === css(G.LIFE_TAKEN));
+  const half = fake();
+  X.drawLights(half.ctx, 0, 0, 5, 2.5, 5, 1, 0, false);
+  check('map canvas: a dot turning (2.5 of 5 held) is between red and green and larger (W4)', half.ops.length === 10 && half.ops[5].fill !== css(G.LIFE_TAKEN) && half.ops[5].fill !== css(G.LIFE_LEFT) && half.ops[4].r > half.ops[0].r);
+  check('map canvas: the light on the paths is light green (RUN_LIGHT)', R(X.RUN_LIGHT) === R(G.LIFE_TAKEN));
 }
 
 /* -- 1b Lives side by side never cross (the gathered circle) ------------------------------------------------------------------------ */
@@ -510,8 +531,9 @@ const segDist = (pts, x, y) => {
   /* 30 towers and more: the life stays small for every one (no crowd of lights). */
   const many = G.guardiansOf({ guardians: Array.from({ length: 30 }, (_, i) => ({ tower: 'q' + i, lights: 20, warm: 2, grown: 4, faded: false, hue: Number.NaN, state: 'stand' })) },
     (id) => ({ x: Number(id.slice(1)) * 194, y: 0, r: 28, h: 60 }), [], () => 34);
-  const width = G.lightsWidth(20, G.lightUnit(G.GUARD_H_MAX * G.growthOf(4)));
-  check('30 towers with 20 questions each: every life narrower than the towers are apart on a phone (≤ 62 px)', many.marks.length === 30 && width <= 62, `${width.toFixed(1)} px`);
+  const uMax = G.lightUnit(G.GUARD_H_MAX * G.growthOf(4)), width = G.lightsWidth(20, uMax);
+  /* 2026-12-25 (owner: dots) — 20 questions are two rows of ten dots within LIGHTS_MAX_PX. Before: one line of at most 62 px. */
+  check('30 towers with 20 questions each: every life within LIGHTS_MAX_PX (64 px), two rows of ten dots — narrower than the towers are apart on a phone', many.marks.length === 30 && width <= G.LIGHTS_MAX_PX && G.mapLives(20, uMax).rows === 2 && G.mapLives(20, uMax).w <= G.LIGHTS_MAX_PX + 1e-9, `${width.toFixed(1)} px`);
   /* 2026-12-24 (browser check) — gathered round a region's middle, where its name stands: a tap on a guardian goes before the name. */
   const mk = (state) => ({ tower: 'q', lights: 2, warm: 0, grown: 0, faded: false, hue: Number.NaN, state });
   check('picking: gathering / gathered guardians go before the region names, standing ones and none do not',

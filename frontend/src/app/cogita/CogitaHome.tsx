@@ -88,7 +88,9 @@ import { FollowGate } from './follow/FollowScreen';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldChunkBoundary, WorldLoading } from './worldmap/WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts, type PhaseId } from './worldmap/worldLoad';
 import { markClassMember } from './classes/classMember';
+import { leaveTo } from './leaveTo';
 import { Marker } from '../ui/useMarker';
+import './pointsHere/textsHereProvide';
 
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
 /* 2026-11-24 — der Przegląd: alle Folien und Fragen zum Durchgehen (`explore/Explore.tsx`). */
@@ -262,27 +264,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
 }
 
 /*
-  2026-12-23 (WORKBENCH-ORDER.md C.5 "Back goes one step outwards", C.7 "the tabs are doors into the same stage") — A PLACE OPENED FROM A
-  TAB: on the stage at once. Out of it the way it came: when its entry came from another address (`go` notes `cgFrom`), the history goes
-  back there — no second entry of the tab, and Back afterwards does not open the place again; opened by its own address, `back` takes
-  over its entry. Left because another address came (a link inside it), that address is simply shown.
+  2026-12-23 (WORKBENCH-ORDER.md C.5, C.7) — A PLACE OPENED FROM A TAB: on the stage at once; out of it the way it came (`leaveTo.ts`).
 */
-let leaving = false;
-function leaveTo(back: string): void {
-  if (leaving) return;
-  const from = (window.history.state as { cgFrom?: unknown } | null)?.cgFrom;
-  if (typeof from !== 'string' || from === '') { window.location.replace(back); return; }
-  /* Back until the address is another one: below the place's own entry may lie steps it laid before a reload (same address). */
-  leaving = true;
-  const own = window.location.hash;
-  let left = 6;
-  const done = () => { leaving = false; window.removeEventListener('popstate', on); window.clearTimeout(timer); };
-  const on = () => { if (window.location.hash === own && (left -= 1) > 0) window.history.back(); else done(); };
-  const timer = window.setTimeout(done, 3000);
-  window.addEventListener('popstate', on);
-  window.history.back();
-}
-
 function TabPlace({ title, what, kind, back, children }: { title: string; what: string; kind: PlaceKind; back: string; children: ReactNode }) {
   const [own] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
   return <FullFrame title={title} what={what} kind={kind} startOpen onExit={() => { if (window.location.hash === own) leaveTo(back); }}>{children}</FullFrame>;

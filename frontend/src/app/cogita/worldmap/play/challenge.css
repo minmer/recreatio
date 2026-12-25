@@ -3,32 +3,18 @@
  * Subtle: small movements, soft light. Phone first (360 px). Motion only with data-motion='full'; reduced: fades; off: nothing moves.
  */
 
-.cg-ch-screen, .cg-ch-panel, .cg-ch-moment {
-  --ch-light: hsl(46 92% 74%);
-  --ch-light-warm: hsl(28 88% 66%);
-  --ch-glow: hsl(46 92% 74% / 0.28);
-  --ch-glow-warm: hsl(28 88% 66% / 0.3);
-}
-
-/* The question has the whole screen: the circle at the top left, the card under it (centred on a wide screen). */
+/* The question has the whole screen: the back button at the top left, the card under it (centred on a wide screen). */
 .cg-ch-run.cg-ch-run { width: 100%; display: grid; min-width: 0; }
-/* The pause lies over the (unseen, still mounted) question, at the top. */
 .cg-ch-run > * { grid-area: 1 / 1; }
-.cg-ch-run > .cg-ch-panel { z-index: 3; align-self: start; }
 .cg-ch-screen.cg-ch-screen { width: 100%; display: grid; gap: var(--wk-space-2); align-content: start; min-width: 0; box-sizing: border-box; }
 .cg-ch-screen.is-away { visibility: hidden; }
-.cg-ch-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: 3.75rem; padding-block-start: var(--wk-space-2); pointer-events: none; }
-.cg-ch-circle {
-  pointer-events: auto; flex: none; display: grid; place-items: center; width: 3.75rem; height: 3.75rem; min-width: 2.75rem; min-height: 2.75rem;
-  padding: 0; margin: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); cursor: pointer;
-  background: color-mix(in oklab, var(--wk-surface) 92%, transparent); box-shadow: var(--wk-shadow-pop); color: var(--wk-ink);
-  -webkit-tap-highlight-color: transparent;
-}
-.cg-ch-circle:hover { border-color: var(--wk-line-strong); }
-.cg-ch-circle:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
-/* 2026-12-25 — beside the circle: who asks, how many of his questions wait, his strength (one quiet line). */
+.cg-ch-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; padding-block-start: var(--wk-space-2); pointer-events: none; }
+/* 2026-12-25 (owner: "this sign should be removed entirely, and instead of that there should be a back button to the map") — the one
+   button at the top left: ‹ Map. The kit's button (M1 press, its focus ring), at least 44 px high, on its own surface over the arena. */
+.cg-ch-back.cg-ch-back { pointer-events: auto; flex: none; min-height: 2.75rem; min-width: 2.75rem; padding-inline: var(--wk-space-3) var(--wk-space-4); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+/* 2026-12-25 — beside it: who asks, how many of his questions wait, his strength (one quiet line). */
 .cg-ch-who {
-  display: grid; min-width: 0; margin-inline-start: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius);
+  display: grid; min-width: 0; padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius);
   background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink);
 }
 .cg-ch-who-name { font-size: var(--wk-text-md); font-weight: 650; overflow-wrap: anywhere; }
@@ -38,42 +24,15 @@
 .cg-ch-card .cg-option, .cg-ch-card .cg-next { min-height: 2.75rem; }
 .cg-ch-line { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
 
-/* The figure and its ring of lights. */
+/* The small figure (the talk's end panel). */
 .cg-ch-fig { display: block; width: 100%; height: 100%; overflow: visible; }
 .cg-ch-ringbase { fill: none; stroke: var(--wk-line); stroke-width: 1; }
-.cg-ch-person { transform-box: fill-box; transform-origin: 50% 100%; }
-.cg-ch-person[data-grown='1'] { transform: scale(1.07); }
-.cg-ch-person[data-grown='2'] { transform: scale(1.14); }
-.cg-ch-person[data-grown='3'] { transform: scale(1.21); }
-.cg-ch-person[data-grown='4'] { transform: scale(1.28); }
-.cg-ch-dot { fill: var(--ch-light); stroke: hsl(40 55% 48% / 0.5); stroke-width: 0.5; }
-.cg-ch-glow { fill: var(--ch-glow); }
-.cg-ch-light.is-warm .cg-ch-dot { fill: var(--ch-light-warm); }
-.cg-ch-light.is-warm .cg-ch-glow { fill: var(--ch-glow-warm); }
-.cg-ch-arc { fill: none; stroke: var(--ch-light); stroke-width: 3; stroke-linecap: round; }
-.cg-ch-arc.is-warm { stroke: var(--ch-light-warm); }
-.cg-ch-arc-glow { fill: none; stroke: var(--ch-glow); stroke-width: 7; stroke-linecap: round; }
-.cg-ch-arc-glow.is-warm { stroke: var(--ch-glow-warm); }
-.cg-ch-count { fill: var(--wk-ink-2); font-size: var(--wk-text-xs); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
 .cg-ch-talkbg { fill: var(--wk-surface); stroke: var(--wk-line-strong); stroke-width: 1; }
 .cg-ch-talkfg { fill: var(--wk-ink-2); }
 .cg-ch-talkline { fill: none; stroke: var(--wk-ink-2); stroke-width: 1.3; }
 .cg-ch-talk[data-ch-talk='bubble'] .cg-ch-talkfg { fill: var(--wk-accent); }
 
-@media (min-width: 40rem) {
-  .cg-ch-circle { width: 4.5rem; height: 4.5rem; }
-  .cg-ch-top { min-height: 4.5rem; }
-}
-
-/* Small movements: he grows a little, a light comes and goes softly. */
-:root[data-motion='full'] .cg-ch-person { transition: transform 0.6s ease-out; }
-:root[data-motion='full'] .cg-ch-light, :root[data-motion='reduced'] .cg-ch-light { animation: cg-ch-light-in 0.5s ease-out; }
-@keyframes cg-ch-light-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) .cg-ch-person { transition: none; }
-}
-
-/* The end page, the pause without a map, the person's last words: one calm panel. */
+/* The end page, the person's last words: one calm panel. */
 .cg-ch-panel {
   display: grid; gap: var(--wk-space-3); align-content: start; width: 100%; max-width: 36rem; margin: var(--wk-space-4) auto 0; padding: var(--wk-space-4);
   box-sizing: border-box; min-width: 0; background: var(--wk-surface); color: var(--wk-ink); border: 1px solid var(--wk-line); border-radius: var(--wk-radius);
@@ -87,15 +46,6 @@
 .cg-ch-time { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); font-variant-numeric: tabular-nums; }
 .cg-ch-buttons { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
 .cg-ch-buttons > .wk-btn { flex: 1 1 10rem; min-height: 2.75rem; }
-.cg-ch-guardians { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
-.cg-ch-guardian {
-  display: flex; align-items: center; gap: var(--wk-space-2); width: 100%; min-height: 2.75rem; padding: var(--wk-space-1) var(--wk-space-2); box-sizing: border-box;
-  font: inherit; font-size: var(--wk-text-sm); text-align: start; cursor: pointer; background: none; color: var(--wk-ink);
-  border: 1px solid var(--wk-line); border-radius: var(--wk-radius);
-}
-.cg-ch-guardian .cg-ch-fig { width: 2.25rem; height: 2.25rem; flex: none; }
-.cg-ch-guardian b { margin-inline-start: auto; flex: none; font-weight: 600; color: var(--wk-ink-2); }
-.cg-ch-guardian:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 
 /* The quiet line over the map during a moment (the host places it; `ChallengeMoment`). */
 .cg-ch-moment {

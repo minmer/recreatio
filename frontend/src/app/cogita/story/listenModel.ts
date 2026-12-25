@@ -369,8 +369,11 @@ export const plainPiece = (s: string): string => s.replace(/\*\*|__/g, '').repla
   this device kept (`cg-story-mode`, also "read") is no longer read; it breaks nothing.
 */
 
-/** The next narration starts this long before the current one ends (heard seconds) — the page turns at that moment. */
-export const OVERLAP = 1;
+/**
+ * The next narration starts this long before the current one ends (heard seconds) — the page turns at that moment. 2026-12-25
+ * (owner: "make the overlapping from one slide to the next 0.4 seconds"): 0.4 s, before 1 s.
+ */
+export const OVERLAP = 0.4;
 
 /**
  * THE STEPS WHOSE SOUND IS LOADED AHEAD: the shown steps one further (`next` — the one behind the exit "next" first) and two further

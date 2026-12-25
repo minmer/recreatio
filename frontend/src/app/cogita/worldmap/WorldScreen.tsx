@@ -26,9 +26,12 @@ import { useCtx } from '../ui';
 import { readView } from '../views';
 import { WorldLandscape } from './WorldLandscape';
 import { MapFullLeave, MapStartsFull } from './mapCore';
-import { readWorldTrail } from '../../ui/stage/stageModel';
+import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
+import { afterStageBack } from '../../ui/stage/stageStore';
+import { leaveTo } from '../leaveTo';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldLoading } from './WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from './worldLoad';
+import '../pointsHere/textsHereProvide';
 import '../follow/follow.css';
 
 /** Ist dieser Widok eine Weltkarte? */
@@ -68,7 +71,15 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const view = useMemo(() => (doc === undefined ? null : readView(doc.data)), [doc?.id, doc?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const rewards = useRunRewards();
   const world = doc !== undefined && isWorldView(doc.data);
-  const leaveWorld = useMemo(() => () => { window.location.hash = href(); }, [href]);
+  /*
+    2026-12-25 (Cogita package 4) — out of the world: to the Nauka of the base, or — opened from a page with its address as the way
+    back (`?z=`, „Ucz się" of a question of the Library) — back to exactly that page, once the stage's own step is out of the history.
+  */
+  const leaveWorld = useMemo(() => () => {
+    const back = backOf(window.location.hash);
+    if (back === null) { window.location.hash = href(); return; }
+    afterStageBack(() => leaveTo(back, back));
+  }, [href]);
 
   return (
     <div className="cg cg-world-screen" data-world-screen={id ?? ''}>

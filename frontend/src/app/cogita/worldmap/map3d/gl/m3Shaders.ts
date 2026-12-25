@@ -654,15 +654,19 @@ void main() {
 
 /* -- Tower body ----------------------------------------------------------------------------------------------------------------------- */
 
+/* 2026-12-25 (the conquered look, `m3Banner.ts`): `aTop` — a top of its own colour (rgb; w = 1: used): a conquered tower's pale stone
+   over its side in the region's colour. */
 export const TOWER_VS = /* glsl */ `
 attribute vec4 aBody;
 attribute vec3 aTCol;
+attribute vec4 aTop;
 varying vec3 vN;
 varying vec3 vW;
 varying float vY;
 varying vec4 vBody;
 varying vec3 vC;
 varying float vTop;
+varying vec4 vTopC;
 void main() {
   vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vW = w.xyz;
@@ -671,6 +675,7 @@ void main() {
   vBody = aBody;
   vC = aTCol;
   vTop = normal.y;
+  vTopC = aTop;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -685,8 +690,11 @@ varying float vY;
 varying vec4 vBody;
 varying vec3 vC;
 varying float vTop;
+varying vec4 vTopC;
 void main() {
   vec3 col = vC;
+  bool stoneTop = vTop > 0.5 && vTopC.w > 0.5;
+  if (stoneTop) col = vTopC.rgb;
   float discTop = vBody.y * vBody.z;
   if (vTop < 0.5 && vBody.y > 0.5 && vY < discTop) {
     col = mix(col, uFloor, 0.22);
@@ -695,7 +703,7 @@ void main() {
     float d = min(fr, 1.0 - fr) / max(fwidth(f), 1e-4);
     col *= mix(1.0, 0.84, (1.0 - smoothstep(0.5, 1.5, d)) * uBands);
   }
-  if (vTop > 0.5) col = col * 1.1 + 0.04;
+  if (vTop > 0.5 && !stoneTop) col = col * 1.1 + 0.04;
   float l = dot(col, vec3(0.3, 0.59, 0.11));
   col = mix(col, vec3(l), vBody.w * 0.5);
   vec3 nn = normalize(vN);

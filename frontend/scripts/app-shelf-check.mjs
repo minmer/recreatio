@@ -105,7 +105,16 @@ const hrefs = (markup) => [...markup.matchAll(/href="([^"]+)"/g)].map((m) => m[1
   const top = html(X.createElement(X.ShelfTop, { shelf }));
   ok(top.includes('data-shelf-entrance="temat"') && top.includes('role="search"'), 'entrances: on top one search and the entrances');
   const noIndex = SM.shelfPart({ ...store, all: () => list.filter((e) => e.id !== 'idx') }, { libraryId: LIB, name: 'x' }, dayOf);
-  ok(!SM.entranceLines([noIndex], '2026-12-25', dayOf).some((l) => l.entrance === 'temat'), 'entrances: without an index there is no Temat');
+  const free = SM.entranceLines([noIndex], '2026-12-25', dayOf).find((l) => l.entrance === 'temat');
+  ok(free !== undefined && free.words.topics === SM.themesOf(noIndex).length && free.count > 0, 'entrances: without an index Temat gathers the topics the texts carry');
+  /* explanations (use: block): under their topic and in the search, never among the loose texts */
+  const block = { id: 'blk', kind: 'text', data: { use: 'block', status: 'final', title: 'Pocałunek ołtarza', summary: 'Powitanie w domu.', topics: ['ołtarz'], body: 'Kapłan całuje ołtarz.' } };
+  const withBlock = SM.shelfPart({ ...store, all: () => [...list.filter((e) => e.id !== 'idx'), block], get: (id) => (id === 'blk' ? block : store.get(id)) }, { libraryId: LIB, name: 'x' }, dayOf);
+  const altar = SM.themesOf(withBlock).find((x) => x.key === 'oltarz');
+  eq([altar.explanations.map((i) => i.id), altar.articles.map((i) => i.id), altar.booklets.map((i) => i.id)], [['blk'], ['rel'], ['book']], 'Temat: a theme shows its explanations first, then sermons, booklets, articles');
+  ok(!withBlock.finished.some((i) => i.id === 'blk') && SM.shelfSearch('pocałunek', [withBlock]).finished.some((h) => h.hit.item.id === 'blk'), 'explanations: no loose text, but found by the search');
+  const theme = html(X.createElement(X.ShelfPage, { shelf: shelfOf([withBlock]), trail: ['temat', LIB, 't:oltarz'] }));
+  ok(theme.includes('data-shelf-theme="oltarz"') && theme.includes('Pocałunek ołtarza'), 'Temat: the page of a theme is drawn');
 }
 
 /* == Temat: at most three taps to ▶ ================================================================================================ */

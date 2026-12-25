@@ -22,7 +22,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { declutterAbove, placeAbove } from '../../../ui/above';
-import { anchorKey, inParent, type MapBoxAt } from '../regions/boxAnchor';
+import { anchorKey, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
@@ -42,7 +42,7 @@ import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
 import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, WalkClock, type M3Walker, type WalkerLead } from './m3Walkers';
-import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
+import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
 import { GuardianFrame } from './m3GuardianFrame';
 import { drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
 import { drawLockBadge } from '../regions/rgDraw';
@@ -78,6 +78,8 @@ export interface Map3DProps {
   /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
    *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
   readonly names?: readonly MapBoxAt[];
+  /** 2026-12-25 (W8, the owner) — the one next step traced on the ground (a path or a ring), written after every drawn frame. */
+  readonly trace?: MapTrace | null;
   /** 2026-12-24 (order §5) — the paths that answer a tap now (the chosen tower's own); absent or empty: no path is a target. */
   readonly pathPick?: ReadonlySet<string>;
   /** r7 phase 2 — the camera comes from outside (a followed teacher): no gestures, no compass; flies (cuts with reduced motion) there. */
@@ -673,7 +675,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const u = lightUnit(Math.max(0, foot.y - top.y)), ly = top.y - LIGHTS_UP - u * 0.5;
       const s = spots[ns] ?? (spots[ns] = { tower: '', i: 0, fx: 0, fy: 0, tx: 0, ty: 0, on: false, x: 0, y: 0, u: 0, w: 0, fit: 0 });
       s.tower = gf.towers[i] ?? p.tower; s.i = i; s.fx = foot.x; s.fy = foot.y; s.tx = top.x; s.ty = ly - u; s.on = p.onTop;
-      s.x = top.x; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.lights[i] ?? 0, u);
+      s.x = top.x; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.totals[i] ?? 0, u);
       ns += 1;
     }
     guardN.current = ns;
@@ -681,7 +683,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     fitLives(spots, ns);
     for (let k = 0; k < ns; k += 1) {
       const s = spots[k]!, p = gf.poses[s.i]!, mk = gf.marks[s.i] ?? null;
-      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit, gf.going[s.i] === true);
+      /* 2026-12-25 — the dots may wrap into rows: the top for picking is the top row's. */
+      if (mk !== null) s.ty = Math.min(s.ty, s.y - lightsTop(gf.totals[s.i] ?? 0, s.u, s.fit) - s.u * 0.5);
+      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, gf.totals[s.i] ?? 0, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit);
     }
 
     /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — this story can be followed now. A
@@ -760,6 +764,21 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const names = P.current.names ?? [];
     for (const nm of names) placeOne(now, M, nm);
     if (names.length > 0) declutterAbove(names.map((nm) => nm.el.current), [P.current.box?.el.current ?? null, P.current.arrow?.el.current ?? null]);
+    placeTrace(now, M);
+  }
+  /** The next step's trace: its lane's ribbon (or its two ends) or a ring, on the ground; behind the camera the line breaks. */
+  function placeTrace(now: number, M: CamMatrices): void {
+    const tr = P.current.trace ?? null, el = tr?.el.current ?? null, m = model.current, st = stage.current;
+    if (tr === null || el === null || m === null || st === null) return;
+    const v = vp.current, amp = ampNow(now), a = tr.target;
+    const at = (x: number, y: number) => { const q = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); return q.w > 0 ? q : null; };
+    const pts: ({ x: number; y: number } | null)[] = [];
+    if (a.kind === 'lane') {
+      const rb = m.input.ribbons.find((r) => r.key === `lane:${a.id}`);
+      if (rb !== undefined && rb.points.length >= 4) for (let i = 0; i + 1 < rb.points.length; i += 2) pts.push(at(rb.points[i]!, rb.points[i + 1]!));
+      else pts.push(at(a.ends[0], a.ends[1]), at(a.ends[2], a.ends[3]));
+    } else for (const [x, y] of ringPoints(a.x, a.y, a.r)) pts.push(at(x, y));
+    writeTrace(el, st, pts);
   }
   function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
     const el = bx?.el.current ?? null, m = model.current, st = stage.current;
@@ -1188,7 +1207,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   }, []);
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
-  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), (props.names ?? []).map((nm) => anchorKey(nm.anchor)).join(' '), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), traceKey(props.trace), (props.names ?? []).map((nm) => anchorKey(nm.anchor)).join(' '), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */

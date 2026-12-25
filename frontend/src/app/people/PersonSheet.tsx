@@ -49,7 +49,7 @@ export function PersonSheet() {
 
   return createPortal(
     <div className="wk-side-back" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet(); }}>
-      <aside ref={box} className="wk-side" role="dialog" aria-modal="true" tabIndex={-1} data-person-sheet={open.kind}>
+      <aside ref={box} className="wk-person-sheet" role="dialog" aria-modal="true" tabIndex={-1} data-person-sheet={open.kind}>
         <div className="wk-side-bar">
           {state.back.length > 0 && (
             <button type="button" className="wk-side-btn" aria-label={t('common.back')} onClick={sheetBack}><Icon name="back" /></button>

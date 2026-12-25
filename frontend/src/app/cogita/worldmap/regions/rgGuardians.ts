@@ -1,10 +1,10 @@
 /**
  * 2026-12-24 (GUARDIANS-ORDER §3, §6, §7) — THE GUARDIANS ON A 2D CANVAS: the simple map draws the whole guardian here; the 3D map's
- * overlay draws the parts that must stay readable at a fixed size on the screen (the lights over the heads, the small light on the
+ * overlay draws the parts that must stay readable at a fixed size on the screen (the dots over the heads, the small light on the
  * paths, the people's bubble and lock). The look is decided in `map3d/m3Guardians.ts`; nothing here knows the challenge.
  * <code>
- *   lights     soft light sprites (made once per tone and light, then only drawn — no gradient per frame): single dots, from 8 on a
- *              short line of them; on a light land a faint shade under each so the light reads on bright grass
+ *   life       2026-12-25 (owner) — dots, always: light green (taken) first, then light red (still held), each in a thin ring (dark by
+ *              day, a darker edge and a faint glow at night); plain filled circles (no gradient per frame); rows as `livesGrid` says
  *   person     the simple map's guardian: four round forms (feet, body, head) like the 3D figure, a thin darker edge, a soft shadow
  *   signs      a small speech bubble (one can talk to her now) or a small lock (not yet) — line art in the map's ink on its surface
  *   flowers    four small petals and a centre, coming up (k 0 … 1)
@@ -12,88 +12,58 @@
  */
 
 import type { Rgb } from '../wmColors';
-import { DOT_CORE, DOT_STEP_MIN, FIT_MIN, LIGHT_COOL, LIGHT_WARM, LINE_ENDS, lightOutK, lightsLayoutKept, TALK_H, TALK_W, type WalkerTalk } from '../map3d/m3Guardians';
+import { LIFE_DISC, LIFE_STEPS, LIFE_TAKEN, lifeAt, lifeColour, lifeRing, lifeTurnScale, mapLives, TALK_H, TALK_W, type WalkerTalk } from '../map3d/m3Guardians';
 
 const BUBBLE_DOTS = [-3.2, 0, 3.2] as const, SIDES = [-1, 1] as const;
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
-/** The line's colours (made once). */
-const COOL_CSS = css(LIGHT_COOL), WARM_CSS = css(LIGHT_WARM), LINE_GLOW = css(LIGHT_COOL, 0.22), LINE_RIM = 'rgba(52,40,24,0.42)';
+/** The dots' colours as CSS (made once per step of the way, per ground). */
+const FILLS: string[] = [], GLOWS: string[] = [];
+const fillOf = (g: number): string => { const i = Math.round(Math.max(0, Math.min(1, g)) * LIFE_STEPS); return FILLS[i] ?? (FILLS[i] = css(lifeColour(i / LIFE_STEPS))); };
+const glowOf = (g: number): string => { const i = Math.round(Math.max(0, Math.min(1, g)) * LIFE_STEPS); return GLOWS[i] ?? (GLOWS[i] = css(lifeColour(i / LIFE_STEPS), 0.26)); };
+const RINGS = { day: css(lifeRing(false)), night: css(lifeRing(true)) } as const;
+const P = { x: 0, y: 0 };
 
-/** The sprite's size in px of its own canvas (drawn smaller: sharp at a device pixel ratio of 2). */
-const SPRITE = 40;
-const sprites = new Map<string, HTMLCanvasElement | null>();
-/**
- * A soft light (cool or warm) — a small bright pearl with a soft glow; on a light land a soft darker ring round it, so the light reads on
- * bright grass and on a tower's pale top. Null without a document (checks).
- */
-function sprite(warm: boolean, dark: boolean): HTMLCanvasElement | null {
-  const k = `${warm ? 'w' : 'c'}${dark ? 'd' : 'l'}`;
-  if (sprites.has(k)) return sprites.get(k)!;
-  if (typeof document === 'undefined') { sprites.set(k, null); return null; }
-  const cv = document.createElement('canvas');
-  cv.width = SPRITE; cv.height = SPRITE;
-  const ctx = cv.getContext('2d');
-  if (ctx === null) { sprites.set(k, null); return null; }
-  const c = SPRITE / 2, col = warm ? LIGHT_WARM : LIGHT_COOL;
-  if (!dark) {
-    const sh = ctx.createRadialGradient(c, c, 0, c, c, c);
-    sh.addColorStop(0, 'rgba(52,40,24,0.6)'); sh.addColorStop(0.36, 'rgba(52,40,24,0.46)'); sh.addColorStop(0.6, 'rgba(52,40,24,0.12)'); sh.addColorStop(0.75, 'rgba(52,40,24,0)');
-    ctx.fillStyle = sh; ctx.fillRect(0, 0, SPRITE, SPRITE);
-  }
-  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-  if (dark) { g.addColorStop(0, css([255, 254, 248], 1)); g.addColorStop(0.2, css(col, 1)); g.addColorStop(0.36, css(col, 0.62)); g.addColorStop(0.68, css(col, 0.14)); g.addColorStop(1, css(col, 0)); }
-  else { g.addColorStop(0, css([255, 254, 248], 1)); g.addColorStop(0.18, css(col, 1)); g.addColorStop(0.3, css(col, 0.96)); g.addColorStop(0.42, css(col, 0.22)); g.addColorStop(0.55, css(col, 0)); }
-  ctx.fillStyle = g; ctx.fillRect(0, 0, SPRITE, SPRITE);
-  sprites.set(k, cv);
-  return cv;
-}
-
-/** One soft light at (x, y), `s` px wide (its glow), `a` opaque. Without a sprite (no document): a plain dot. */
-export function drawLight(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, a: number, warm: boolean, dark: boolean): void {
-  if (a <= 0.01) return;
-  const sp = sprite(warm, dark);
-  ctx.globalAlpha = Math.min(1, a);
-  if (sp !== null) ctx.drawImage(sp, x - s / 2, y - s / 2, s, s);
-  else { ctx.fillStyle = css(warm ? LIGHT_WARM : LIGHT_COOL); ctx.beginPath(); ctx.arc(x, y, s * 0.18, 0, Math.PI * 2); ctx.fill(); }
+/** One dot at (x, y): `D` px wide with its ring, its colour on the way light red (0) … light green (1). */
+function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, D: number, g: number, dark: boolean): void {
+  const r = D / 2;
+  if (dark) { ctx.fillStyle = glowOf(g); ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = dark ? RINGS.night : RINGS.day;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = fillOf(g);
+  ctx.beginPath(); ctx.arc(x, y, Math.max(0.4, r - Math.max(0.75, 0.17 * D)), 0, Math.PI * 2); ctx.fill();
 }
 
 /**
- * A guardian's life over his head: `n` lights (a fraction while one goes out), `warm` of them warmer, centred at `x`, their middle at
- * `y` (px), one light unit `u` px apart; `alpha` (a faded tower's guardian: half), `bright` (0 … 1: a quick answer, a little brighter).
- * From 8 on one short line of light: a soft edge (dark land: a glow; light land: a darker rim), the light, its warm share at the right.
- * `maxW` (px, from `fitLives`): the width it may take beside its neighbours — dots move closer, the line gets shorter.
+ * A guardian's life over his head, centred at `x`, its bottom row's middle at `y` (px), one light unit `u`: `total` dots, of which
+ * `left` (a fraction while one turns: W4) still his own — light red; the others taken — light green, first, from the left. The dot that
+ * turns changes its colour along the way and grows and settles (`lifeTurnScale`). `alpha` (a faded tower's guardian: half), `bright`
+ * (0 … 1: a quick answer, a little larger). `maxW` (px, from `fitLives`): the room beside its neighbours — the dots come closer, then
+ * wrap into rows going up.
  */
-export function drawLights(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, n: number, warm: number, alpha: number, bright: number, dark: boolean, maxW = Infinity, going = false): void {
-  const L = lightsLayoutKept(n, warm);
-  if (L.kind === 'none') return;
-  const s = u * (2.8 + 0.35 * bright), a = alpha * (0.9 + 0.1 * bright);
-  if (L.kind === 'dots') {
-    const k = L.dots.length, step = k > 1 ? Math.max(DOT_STEP_MIN * u, Math.min(u, (maxW - DOT_CORE * u) / (k - 1))) : u;
-    /* 2026-12-24 (MOTION-ORDER W4) — a light going out grows to 2.4× its size while it fades (600 ms); a coming light only fades in. */
-    for (const d of L.dots) drawLight(ctx, x + d.x * step, y, going && d.a < 1 ? s * lightOutK(d.a).s : s, a * d.a, d.warm, dark);
-  } else {
-    const full = L.len * u, len = Math.max(FIT_MIN * full, Math.min(full, maxW - LINE_ENDS * u));
-    const x0 = x - len / 2, x1 = x0 + len, xw = x1 - (len * L.warmLen) / L.len;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = Math.min(1, a);
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y);
-    ctx.strokeStyle = dark ? LINE_GLOW : LINE_RIM; ctx.lineWidth = u * (dark ? 2.3 : 1.85); ctx.stroke();
-    ctx.lineWidth = u * (0.95 + 0.15 * bright);
-    if (xw > x0 + 0.01) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(xw, y); ctx.strokeStyle = COOL_CSS; ctx.stroke(); }
-    if (L.warmLen > 0.01) { ctx.beginPath(); ctx.moveTo(Math.max(x0, xw), y); ctx.lineTo(x1, y); ctx.strokeStyle = WARM_CSS; ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.strokeStyle = 'rgba(255,254,248,0.85)'; ctx.lineWidth = u * 0.36; ctx.stroke();
-    ctx.restore();
+export function drawLights(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, left: number, total: number, alpha: number, bright: number, dark: boolean, maxW = Infinity): void {
+  const l = Number.isFinite(left) ? Math.max(0, left) : 0;
+  const n = Math.max(Number.isFinite(total) ? Math.round(total) : 0, Math.ceil(l - 1e-6));
+  if (n <= 0 || alpha <= 0.01) return;
+  const G = mapLives(n, u, maxW), taken = n - l, D = LIFE_DISC * G.pitch * (1 + 0.1 * bright);
+  ctx.globalAlpha = Math.min(1, alpha);
+  for (let i = 0; i < n; i += 1) {
+    const g = Math.max(0, Math.min(1, taken - i));
+    lifeAt(G, i, P);
+    drawDot(ctx, x + P.x, y - P.y, g > 0 && g < 1 ? D * lifeTurnScale(g) : D, g, dark);
   }
   ctx.globalAlpha = 1;
 }
 
-/** The small warm light on the paths (and its trail: smaller `k`). */
+/** The small light on the paths (W3: it runs to the guardians whose dots turn green — light green itself; its trail: smaller `k`). */
 export function drawRunLight(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, k: number, dark: boolean): void {
-  drawLight(ctx, x, y, 15 * k, a, true, dark);
+  if (a <= 0.01) return;
+  ctx.globalAlpha = Math.min(1, a);
+  drawDot(ctx, x, y, 6.5 * k, 1, dark);
   ctx.globalAlpha = 1;
 }
+/** The colour the light on the paths has (the checks compare). */
+export const RUN_LIGHT: Rgb = LIFE_TAKEN;
 
 /** A person's sign centred at (x, y): a speech bubble or a small lock, in the map's ink on its surface. */
 export function drawTalk(ctx: CanvasRenderingContext2D, x: number, y: number, talk: WalkerTalk, ink: Rgb, surface: Rgb, alpha = 1): void {

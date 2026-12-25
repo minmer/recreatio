@@ -30,7 +30,8 @@ export function PeopleView({ who, trail }: { who: Who; trail: readonly string[] 
     const take = () => { const here = peopleHere(); if (live && here !== null) { setList(here); setFresh(true); } };
     const off = onPeople(take);
     void peopleNow().then(() => take(), () => { if (live) setFailed(true); });
-    void personLines().then((l) => { if (live) setLines(l); });
+    /* The notes about people register their lines with the window's modules (`sectionsAll.ts`): load them first. */
+    void import('./sectionsAll').then(() => personLines(), () => personLines()).then((l) => { if (live) setLines(l); });
     return () => { live = false; off(); };
   }, [who.accountId]);
 

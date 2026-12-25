@@ -20,7 +20,8 @@
  *    9  schema import, form import
  *   10  a large whole world (more than one save part: 2 100 entries): the save inputs carry every name
  *   11  the work import with a "knowledge" section (Scriptorium + Cogita in one save)
- *   12  the store itself (per-document JSON editors, `saveDoc`/`saveEntity`/`saveKind` with marks): a stored name stays
+ *   12  the store itself (per-document JSON editors, `saveDoc`/`saveEntity`/`saveKind` with marks): a stored name stays; and
+ *       History → restore (`restoreVersion`): an old version without the names
  * </code>
  *
  * Before 2026-12-25 paths 8 (a document given by id with "_ref" in the file: its name was replaced) and 12 (`saveDoc` with
@@ -44,6 +45,7 @@ export { memoryBase, MemoryStore } from '${app}cogita/memoryBase';
 export { applyImport, exportCourse, exportForms, planFormImport, planImport } from '${app}cogita/json';
 export { changesOf, decidedPlan, defaultDecisions, importSession } from '${app}cogita/importReview';
 export { CogitaLibrary } from '${app}cogita/store';
+export { restoreVersion } from '${app}cogita/restoreVersion';
 export * as CI from '${app}scriptorium/work/combinedImport';
 export { runScriptoriumImport } from '${app}scriptorium/work/workImport';
 `);
@@ -327,6 +329,11 @@ const course = (more) => ({ format: 'recreatio.cogita.course', version: 1, name:
     await lib.saveEntity({ id: e.id, kinds: e.kinds, data: e.data, marks: { _ref: 'nm/t/krotka' } });
     return [lib.entry(e.id).data._ref, lib.entry(e.id).data._refs];
   })(), ['nm/t/krotka', ['nm/t/f']]);
+  /* History → restore (`EntityEditor.tsx`): an old version from before the merge and the name, saved as the new one */
+  const now = lib.entry(c);
+  const older = Object.fromEntries(Object.entries(now.data).filter(([key]) => key !== '_ref' && key !== '_refs'));
+  await keeps('History → restore of a version from before its names (`restoreVersion`)', lib, () => A.restoreVersion(lib, c, { kind: now.kind, data: { ...older, opis: 'stara wersja' } }));
+  check('… the old version is back', lib.entry(c).data.opis, 'stara wersja');
 }
 
 await rm(workspace, { recursive: true, force: true });

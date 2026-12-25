@@ -341,6 +341,7 @@
     "name": "Name dieser Person",
     "looking": "Wird gesucht…",
     "addByCode": "Per Code hinzufügen",
-    "hint": "Einen Chat-Code hat jede Person und Rolle — sie findet ihn bei sich unter „Chats“. Den Namen, den du hier eingibst, sehen nur die Teilnehmer des Chats."
+    "hint": "Einen Chat-Code hat jede Person und Rolle — sie findet ihn bei sich unter „Chats“. Den Namen, den du hier eingibst, sehen nur die Teilnehmer des Chats.",
+    "byCode": "Jemand, der nicht in der Liste steht: per Chat-Code hinzufügen"
   }
 }

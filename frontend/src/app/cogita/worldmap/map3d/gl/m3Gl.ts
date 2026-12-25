@@ -77,7 +77,9 @@ export interface M3Renderer {
   frame(f: FrameIn): void;
   /** Pixels read back right after the last frame: samples that are not the clear colour, and distinct colours among them. */
   verify(): { readonly samples: number; readonly painted: number; readonly distinct: number };
-  info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean };
+  info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean;
+    /** 2026-12-25 (the conquered look): banners standing, masterly stars, the shortest standing banner pole on the screen (px; null: none). */
+    readonly banners: number; readonly stars: number; readonly bannerPx: number | null; readonly bannerIds: readonly string[] };
   /** A shader failed to compile (its log). */
   failed(): string | null;
   /** The context is lost now (checked before every frame). */
@@ -402,10 +404,11 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       return { samples, painted, distinct: seen.size };
     },
     info() {
-      const r = renderer.info.render;
+      const r = renderer.info.render, tw = towers.drawn();
       return {
         calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles(),
-        samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number, fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null
+        samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number, fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null,
+        banners: tw.banners, stars: tw.stars, bannerPx: Number.isFinite(tw.minPx) ? Math.round(tw.minPx * 10) / 10 : null, bannerIds: tw.ids
       };
     },
     failed: () => shaderError,

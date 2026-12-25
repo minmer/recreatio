@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { areaKeys } from '../chat/chat';
 import { fmtDate, useT } from '../core/i18n';
-import { loadIntake, openIntakeKey } from '../forms/intake';
+import { openIntakePrivate } from '../forms/intake';
 import type { Card } from './cardBasics';
 import { average, DEFAULT_SPACING, knownessOf, KNOWN, levelOf, shareOf, type Level, type Spacing } from './knowness';
 import { spacingFor } from './spacing';
@@ -262,7 +262,8 @@ function useClass(area: string) {
          * trotzdem, was im eigenen Bereich einer Person liegt (die „Obszary osób" eines Formulars): mit dem Schlüssel
          * jenes Bereichs, den mir die Regel gibt.
          */
-        const intake = await loadIntake(area).then((row) => openIntakeKey(row, me.ring), () => null).catch(() => null);
+        /* 2026-12-25 (Paket 5) — auch über einen zweiten Umschlag: die Annahme einer Klasse gehört den Lehrkräften, nicht nur der, die sie anlegte. */
+        const intake = await openIntakePrivate(area, me.ring).catch(() => null);
         const found = await areaProgress(area, lib.libraryId, intake, (where, epoch) => areaKeys(me.ring, where).then((m) => m.get(epoch)));
         if (intake === null && found.length === 0) throw new Error('no intake');
         /* Die Namen stehen dort, wo die Menschen sind — beim Formular, im Bereich, darüber (`learnerNames.ts`). */

@@ -8,7 +8,7 @@
  *   Hören       a story with sound plays: each step's clip (its "audio" or its piece of the one long recording), then on by itself; a
  *               question, choice, prediction … plays its "audio", then waits; a step without a clip waits for „Dalej"
  *   Ohne Lücke  2026-12-24 (owner: "the new audio starts 1 second earlier, so that it is fluently connected") — the next page comes
- *               `OVERLAP` (1 s) before the end of the clip and its narration starts in the same moment, the old one ringing out under it
+ *               `OVERLAP` (0.4 s since 2026-12-25, owner; 1 s before) before the end of the clip and its narration starts in the same moment, the old one ringing out under it
  *               (`storySound.ts`); the next file already lies ready (opened and buffered while this one plays, the one after it opened)
  *   Halten      ❚❚ is reading in silence: nothing plays or turns by itself until ▶ (or a tap on a sentence) — also on the next pages
  *   Musik       läuft über die Schritte ("music" … "music": null), leiser unter der Erzählung (der Ton macht es), Schalter je Gerät („Aa")
@@ -138,7 +138,7 @@ export function useStoryStage(input: StageInput): Stage {
   const endedOn = useRef<string | null>(null);
   const pending = useRef<{ key: string; second: number }>({ key: '', second: 0 });
   const timer = useRef<number | null>(null);
-  /** The step whose clip turned the page (1 s before its end): its narration rings out under the next one. */
+  /** The step whose clip turned the page (`OVERLAP` before its end): its narration rings out under the next one. */
   const turnedFrom = useRef<string | null>(null);
   /** The step shown last — the next one joins only if the page was turned from it. */
   const shown = useRef<string | null>(null);
@@ -177,7 +177,7 @@ export function useStoryStage(input: StageInput): Stage {
           setPlaying(false);
           endedOn.current = key;
           const n = now.current;
-          /* Its page was turned already (1 s before this end) — the next step is on its way: nothing more to do. */
+          /* Its page was turned already (`OVERLAP` before this end) — the next step is on its way: nothing more to do. */
           if (key !== null && turnedFrom.current === key) return;
           if (key === null || key !== n.input.stepKey || n.sound === null || n.input.node === undefined || !listening(n) || n.input.holds === true) return;
           const act = listenAction(n.sound, 'clipEnded', 'listen', n.pause);
@@ -233,7 +233,7 @@ export function useStoryStage(input: StageInput): Stage {
     const a = ensure();
     if (a === null) return;
     sent.current = null;
-    /* Turned by the clip before (1 s before its end): its narration rings out under this one. Every other change (Dalej, a jump) cuts it. */
+    /* Turned by the clip before (`OVERLAP` before its end): its narration rings out under this one. Every other change (Dalej, a jump) cuts it. */
     const how: JoinHow = turnedFrom.current !== null && turnedFrom.current === shown.current ? 'join' : 'cut';
     turnedFrom.current = null;
     shown.current = stepKey;
@@ -323,7 +323,7 @@ export function useStoryStage(input: StageInput): Stage {
 
   /*
     2026-12-24 (owner: "it should really load it in advance") — while this clip plays, the clip of the next shown step is opened and
-    buffered on the free deck at its first second (it starts at once, 1 s before this one ends), the one after it only opened. The
+    buffered on the free deck at its first second (it starts at once, `OVERLAP` before this one ends), the one after it only opened. The
     pictures and everything else of the next two steps come from the player (`../ahead.ts`).
   */
   useEffect(() => {

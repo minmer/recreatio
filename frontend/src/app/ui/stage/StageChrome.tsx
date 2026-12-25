@@ -34,7 +34,9 @@ export function StageChrome({ tools }: { readonly tools: HTMLElement }) {
   const where = whereOf(trail, index, kindWord, top.spec.insideName ?? null);
   const under = index > 0 ? trail[index - 1] : undefined;
   const out = under === undefined && (top.spec.kind === 'map' || top.spec.inside === null);
-  const backSays = under !== undefined ? t('stage.backTo', { name: under.name }) : out ? t('stage.leaveWorld') : t('stage.backTo', { name: top.spec.insideName ?? t('stage.kind.map') });
+  const backSays = under !== undefined ? t('stage.backTo', { name: under.name })
+    : out ? (top.spec.leavesBack === true ? t('stage.backPrevious') : t('stage.leaveWorld'))
+    : t('stage.backTo', { name: top.spec.insideName ?? t('stage.kind.map') });
   const progress = top.spec.progress ?? null;
   return (
     <>

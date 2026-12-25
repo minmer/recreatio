@@ -1,10 +1,7 @@
 {
-  "students": "Uczniowie",
-  "studentsOf": "Uczniowie: {name}",
   "linkLabel": "Dołącz do klasy {name}",
   "err": {
     "deleteUses": "Klasa ma bazę wiedzy używaną gdzie indziej — usuń ją na stronie obszaru klasy (Ustawienia).",
-    "needName": "Nadaj klasie nazwę.",
     "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej obszaru — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
     "noStudents": "Ta klasa nie ma roli uczniów.",
     "noBase": "Ta klasa nie ma bazy wiedzy.",
@@ -81,17 +78,18 @@
   },
   "tab": {
     "needAccount": "Klasy wymagają konta.",
-    "lede": "Klasa uczy się tej bazy razem. Pokaż uczniom kod QR — dołączają z kontem albo bez, a Ty widzisz tu ich postępy.",
+    "lede": "Klasa uczy się tej bazy razem. Utwórz klasę — albo użyj tej bazy w grupie, którą prowadzisz — i pokaż uczniom kod QR: dołączają z kontem albo bez, a Ty i każdy inny nauczyciel klasy widzicie tu ich postępy.",
     "cannot": "Nie możesz udostępnić tej bazy klasie: może to tylko ktoś, kto wpuszcza do jej obszaru (albo baza musi być publiczna).",
-    "empty": "Nie ma jeszcze klasy. Nadaj jej nazwę i utwórz — potem pokaż kod QR.",
-    "name": "Nowa klasa",
-    "namePlaceholder": "np. 3b fizyka",
-    "create": "Utwórz klasę",
-    "stage": {
-      "area": "Tworzę klasę…",
-      "role": "Tworzę klucz uczniów — to potrwa kilka sekund…",
+    "empty": "Nie ma jeszcze klasy. Utwórz ją — potem pokaż kod QR.",
+    "newClass": "Nowa klasa",
+    "attachLede": "Grupy, które prowadzisz i w których ktoś się uczy:",
+    "attach": "Użyj tej bazy w {name}",
+    "attachedNoCode": "Baza jest w {name}. Kod QR pokazuje osoba, która utworzyła klasę.",
+    "attachStage": {
+      "base": "Dodaję bazę do klasy…",
+      "letIn": "Daję klasie dostęp do bazy…",
       "intake": "Przygotowuję miejsce na odpowiedzi…",
-      "link": "Tworzę kod QR…"
+      "link": "Przygotowuję kod QR…"
     }
   },
   "card": {

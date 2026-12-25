@@ -1,10 +1,7 @@
 {
-  "students": "Students",
-  "studentsOf": "Students: {name}",
   "linkLabel": "Join the class {name}",
   "err": {
     "deleteUses": "The class holds a knowledge base that is used elsewhere — delete it on the class area page (Settings).",
-    "needName": "Give the class a name.",
     "cannotShare": "Only someone who may let people into this base's area can open it to a class — or the base must be public. Ask whoever manages the base.",
     "noStudents": "This class has no students role.",
     "noBase": "This class has no knowledge base.",
@@ -81,17 +78,18 @@
   },
   "tab": {
     "needAccount": "Classes need an account.",
-    "lede": "A class learns this base together. Show the students the QR code — they join with an account or without one, and you see their progress here.",
+    "lede": "A class learns this base together. Make a class — or use this base in a group you lead — and show the students the QR code: they join with an account or without one, and you and every other teacher of the class see their progress here.",
     "cannot": "You cannot open this base to a class: only someone who may let people into its area can (or the base must be public).",
-    "empty": "No class yet. Give it a name and create it — then show the QR code.",
-    "name": "New class",
-    "namePlaceholder": "e.g. 3b physics",
-    "create": "Create class",
-    "stage": {
-      "area": "Creating the class…",
-      "role": "Creating the students' key — this takes a few seconds…",
+    "empty": "No class yet. Make one — then show the QR code.",
+    "newClass": "New class",
+    "attachLede": "Groups you lead in which someone learns:",
+    "attach": "Use this base in {name}",
+    "attachedNoCode": "The base is in {name}. Its QR code is shown by whoever made the class.",
+    "attachStage": {
+      "base": "Adding the base to the class…",
+      "letIn": "Letting the class read the base…",
       "intake": "Preparing the place for answers…",
-      "link": "Creating the QR code…"
+      "link": "Preparing the QR code…"
     }
   },
   "card": {

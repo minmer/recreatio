@@ -17,5 +17,21 @@
     "copied": "Adres skopiowany",
     "says": "Stały link do tej wieży: pozostaje ważny, gdy do tej bazy zostanie zaimportowana ulepszona wersja świata.",
     "manual": "Przeglądarka nie pozwoliła skopiować. Adres:"
+  },
+  "learn": {
+    "go": "Ucz się",
+    "label": "Ucz się tego w świecie",
+    "open": {
+      "one": "Zdobyto {done} z {count} wieży",
+      "few": "Zdobyto {done} z {count} wież",
+      "many": "Zdobyto {done} z {count} wież",
+      "other": "Zdobyto {done} z {count} wieży"
+    },
+    "faded": "Zdobyto wszystkie ({count}) · ta wyblakła najbardziej",
+    "fadedOne": "Zdobyta · czas ją odświeżyć"
+  },
+  "questions": {
+    "title": "W moich pytaniach:",
+    "untitled": "Pytanie bez tytułu"
   }
 }

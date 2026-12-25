@@ -3,12 +3,13 @@
  * what is not known yet (the host gives `asks` = `personAsks(...)`); the host's box above him said his sentence (`challengeBox.ts`
  * `personBox`) and "2 Fragen beantworten" opened this.
  * <code>
- *   ask      the same question screen as a challenge (QuestionScreen), this person in the circle, a light per question still asked;
+ *   ask      the same question screen as a challenge (QuestionScreen): "‹ Map", his name and how many questions still wait;
  *            every answer is an ordinary answer (via `VIA.talk(episode, talk)`, source `helper`: it counts where it always does)
- *   right    its light goes out, and the light of every question it covers (`covers`: the rest may be unnecessary)
+ *   right    this question is done, and every question it covers (`covers`: the rest may be unnecessary)
  *   wrong    no consequence: the right answer under the card, one line ("we will come back to this one"), "Weiter"; it is asked
  *            again later (at the end of the queue)
- *   circle   a tap (or Escape): "Weiter" / "Später" — leaving keeps what was answered (the answers are stored as they are given)
+ *   back     2026-12-25 (owner: "instead of that there should be a back button to the map") — "‹ Map" (or Escape) is "Später":
+ *            leaving keeps what was answered (the answers are stored as they are given); the circle and its pause are gone
  *   end      the lock turns into a speech bubble, he says a friendly sentence (`welcome`, else a general one), "Zuhören" (`onDone`)
  * </code>
  */
@@ -89,7 +90,6 @@ export function PersonTalk(p: PersonTalkProps) {
   };
   const [shown, setShown] = useState<Shown | null>(() => nextShown(1));
   const [answered, setAnswered] = useState<null | 'right' | 'wrong'>(null);
-  const [panel, setPanel] = useState(false);
   const [left, setLeft] = useState(queue.current.length);
 
   const goOn = (): void => {
@@ -102,7 +102,7 @@ export function PersonTalk(p: PersonTalkProps) {
     if (shown === null || shown.card === null || answered !== null) return;
     const right = gradeOf(o.correctness) === 'correct';
     learner.record(shown.card, o.correctness, { via, ms, given: storedGiven(shown.card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
-    /* Right: this light goes out, and every one it covers. Not right: no consequence — asked again later. */
+    /* Right: this question is done, and every one it covers. Not right: no consequence — asked again later. */
     const [head, ...rest] = queue.current;
     const covered = new Set(right ? (p.covers?.get(head!) ?? []) : []);
     queue.current = right ? rest.filter((g) => !covered.has(g)) : rest.length === 0 ? [head!] : [...rest, head!];
@@ -111,28 +111,28 @@ export function PersonTalk(p: PersonTalkProps) {
     p.onAnswer?.(shown.group, right);
   };
 
-  /* A right answer: its light goes out in the circle, the verdict stays a moment, then the next question by itself (or at once on "Weiter"). */
+  /* A right answer: the verdict stays a moment, then the next question by itself (or at once on "Weiter"). */
   useEffect(() => {
     if (answered !== 'right') return undefined;
     const id = window.setTimeout(goOn, RIGHT_PAUSE_MS);
     return () => window.clearTimeout(id);
   }, [answered]); // eslint-disable-line react-hooks/exhaustive-deps -- once per answer
 
-  /* Escape: the small pause; in the pause: on. */
+  /* Escape = the back button ("Später"). */
+  const closeRef = useRef(p.onClose);
+  closeRef.current = p.onClose;
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
-      if (ev.key !== 'Escape' || shown === null) return;
+      if (ev.key !== 'Escape' || ev.defaultPrevented || shown === null) return;
       ev.preventDefault();
-      setPanel((v) => !v);
+      closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [shown]);
 
   const endHead = useRef<HTMLHeadingElement | null>(null);
-  const pauseFirst = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (shown === null) endHead.current?.focus(); }, [shown]);
-  useEffect(() => { if (panel) pauseFirst.current?.focus(); }, [panel]);
 
   const base: Pick<CircleFigure, 'kind' | 'id' | 'name' | 'colour'> = { kind: 'person', id: p.id, name: p.name, ...(p.colour === undefined ? {} : { colour: p.colour }) };
 
@@ -141,7 +141,7 @@ export function PersonTalk(p: PersonTalkProps) {
     return (
       <section className="cg-ch-panel" data-ch-talk-end="" aria-labelledby={`cg-ch-talk-${p.id}`}>
         <div className="cg-ch-panel-head">
-          <FigureCircle figure={{ ...base, lights: [], talk: 'bubble' }} />
+          <FigureCircle figure={{ ...base, talk: 'bubble' }} />
           <h2 className="cg-ch-title" id={`cg-ch-talk-${p.id}`} tabIndex={-1} ref={endHead}>{p.name}</h2>
         </div>
         <p className="cg-ch-say" data-ch-welcome="">{welcome}</p>
@@ -154,28 +154,16 @@ export function PersonTalk(p: PersonTalkProps) {
     );
   }
 
-  const lights = queue.current.map(() => ({ warm: false }));
   return (
     <div className="cg-ch-run" data-ch-run="talk">
-      <QuestionScreen figure={{ ...base, lights, of: all.length, talk: 'lock' }} ask={`${p.id}:${shown.n}`} card={shown.card} away={panel}
-        circleLabel={t('cogitaChallenge.person.circle', { name: p.name, count: left })} status={t('cogitaChallenge.person.circle', { name: p.name, count: left })}
-        onCircle={() => setPanel(true)}
+      <QuestionScreen figure={{ kind: 'person', id: p.id, lights: left, taken: all.length - left }} ask={`${p.id}:${shown.n}`} card={shown.card}
+        back={{ word: t('cogitaChallenge.ask.back'), label: t('cogitaChallenge.person.backLabel') }} onBack={p.onClose}
+        status={t('cogitaChallenge.person.status', { name: p.name, count: left })}
+        who={{ title: p.name, line: t('cogitaChallenge.ask.left', { count: left }) }}
         stats={shown.card === null ? null : { marks: () => learner.marks(shown.card!.key, shown.card!.fingerprint), ...(learner.spacing === undefined ? {} : { spacing: learner.spacing }) }}
         {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
         onAnswered={onAnswered}
         {...(answered === null ? {} : { onNext: goOn, nextLabel: t('cogitaChallenge.person.continue'), ...(answered === 'wrong' ? { line: t('cogitaChallenge.person.again') } : {}) })} />
-      {panel && (
-        <section className="cg-ch-panel" role="dialog" aria-label={t('cogitaChallenge.person.pauseTitle', { name: p.name })} data-ch-pause="">
-          <div className="cg-ch-panel-head">
-            <FigureCircle figure={{ ...base, lights, of: all.length, talk: 'lock' }} />
-            <h2 className="cg-ch-title">{t('cogitaChallenge.person.pauseTitle', { name: p.name })}</h2>
-          </div>
-          <div className="cg-ch-buttons">
-            <button type="button" className="wk-btn" ref={pauseFirst} data-ch="continue" onClick={() => setPanel(false)}>{t('cogitaChallenge.person.continue')}</button>
-            <button type="button" className="wk-btn wk-btn-line" data-ch="later" onClick={p.onClose}>{t('cogitaChallenge.person.later')}</button>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

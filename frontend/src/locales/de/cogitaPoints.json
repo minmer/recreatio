@@ -15,5 +15,19 @@
     "copied": "Adresse kopiert",
     "says": "Ein bleibender Link zu diesem Turm: Er gilt weiter, wenn eine verbesserte Fassung der Welt in diese Basis importiert wird.",
     "manual": "Der Browser lässt das Kopieren nicht zu. Die Adresse:"
+  },
+  "learn": {
+    "go": "Lernen",
+    "label": "Das in der Welt lernen",
+    "open": {
+      "one": "{done} von {count} Turm erobert",
+      "other": "{done} von {count} Türmen erobert"
+    },
+    "faded": "Alle {count} erobert · dieser ist am meisten verblasst",
+    "fadedOne": "Erobert · Zeit, ihn aufzufrischen"
+  },
+  "questions": {
+    "title": "In meinen Fragen:",
+    "untitled": "Frage ohne Titel"
   }
 }

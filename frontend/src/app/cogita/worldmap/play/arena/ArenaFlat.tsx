@@ -2,21 +2,23 @@
  * 2026-12-24 — THE ARENA AS A FLAT PICTURE (SVG): what the scene draws, through the same camera (`arenaModel.project`), without
  * WebGL — when the context could not be made or was lost. Painted far to near: the floor (its side, its top, the inlay), the basin and
  * its water, the plinths, the guardians (feet, body, head: the four round forms seen from the front, in the colours the frame gives:
- * white or their tone; a thin outline in the feet's colour keeps a white one readable on the light floor), their lights. It only fades (the wrapper hands it frames of reduced motion). No text: the names are the wrapper's, for screen readers.
+ * white or their tone; a thin outline in the feet's colour keeps a white one readable on the light floor), their dots (2026-12-25: light
+ * red / light green in a thin ring, `m3Guardians.lifeColour` / `lifeRing`). It only fades (the wrapper hands it frames of reduced
+ * motion). No text: the names are the wrapper's, for screen readers.
  */
 
-import { LIGHT_COOL, LIGHT_WARM } from '../../map3d/m3Guardians';
+import { lifeColour, lifeRing } from '../../map3d/m3Guardians';
 import type { Rgb } from '../../map3d/m3Types';
 import { BASIN_IN, PLINTH_BAND, outlineOf, projectAt, waterSurface, type ArenaDraw, type ArenaLayout } from './arenaModel';
 
 const css = (c: Rgb): string => `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`;
 const TONES = {
-  day: { top: [224, 216, 199], side: [178, 168, 150], inlay: [200, 190, 170], plinth: [196, 188, 172], plinthTop: [232, 226, 214], rim: [204, 196, 180], bottom: [188, 192, 184], water: [118, 168, 188], ring: [150, 112, 50] },
-  dark: { top: [74, 77, 92], side: [44, 46, 58], inlay: [92, 95, 112], plinth: [90, 93, 110], plinthTop: [118, 121, 140], rim: [96, 99, 116], bottom: [50, 56, 70], water: [74, 124, 154], ring: [176, 136, 70] }
+  day: { top: [224, 216, 199], side: [178, 168, 150], inlay: [200, 190, 170], plinth: [196, 188, 172], plinthTop: [232, 226, 214], rim: [204, 196, 180], bottom: [188, 192, 184], water: [118, 168, 188] },
+  dark: { top: [74, 77, 92], side: [44, 46, 58], inlay: [92, 95, 112], plinth: [90, 93, 110], plinthTop: [118, 121, 140], rim: [96, 99, 116], bottom: [50, 56, 70], water: [74, 124, 154] }
 } as const satisfies Record<'day' | 'dark', Record<string, Rgb>>;
 
 export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: ArenaLayout; readonly draw: ArenaDraw; readonly dark: boolean }) {
-  const v = L.view, t = dark ? TONES.dark : TONES.day;
+  const v = L.view, t = dark ? TONES.dark : TONES.day, ring = css(lifeRing(dark));
   const path = (pts: readonly number[], at: (x: number, y: number) => readonly [number, number, number]): string => {
     let s = '';
     for (let i = 0; i < pts.length; i += 2) { const p = at(pts[i]!, pts[i + 1]!), q = projectAt(v, p[0], p[1], p[2]); s += `${i === 0 ? 'M' : 'L'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
@@ -64,11 +66,12 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
         );
       })}
       {d.lights.map((l, i) => {
-        const q = projectAt(v, l.x, l.y, l.z), r = (l.d / 2) * pxPer(l.x, l.y, l.z), c = css(l.warm ? LIGHT_WARM : LIGHT_COOL);
+        const q = projectAt(v, l.x, l.y, l.z), r = (l.d / 2) * pxPer(l.x, l.y, l.z), c = css(lifeColour(l.g));
         return (
-          <g key={`l${i}`} opacity={l.a} data-arena-light={l.warm ? 'warm' : 'cool'}>
-            {l.ring >= 0 && <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={0.35} />}
-            <circle cx={q.x} cy={q.y} r={r * 0.44} fill={c} stroke={css(t.ring)} strokeOpacity={0.55 * Math.max(0, l.ring)} strokeWidth={0.8} />
+          <g key={`l${i}`} opacity={l.a} data-arena-light={l.g >= 0.5 ? 'taken' : 'left'}>
+            <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={l.ring > 0 ? (dark ? 0.3 : 0.08) : 0.42} />
+            {l.ring > 0 && <circle cx={q.x} cy={q.y} r={r * 0.5} fill={ring} opacity={0.92 * l.ring} />}
+            <circle cx={q.x} cy={q.y} r={r * 0.4} fill={c} />
           </g>
         );
       })}

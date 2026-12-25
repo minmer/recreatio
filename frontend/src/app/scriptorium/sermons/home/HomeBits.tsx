@@ -4,16 +4,19 @@
  */
 
 import { useT, type T } from '../../../core/i18n';
+import { str } from '../../../library/libraryKinds';
 import { dateWords } from '../../sermon';
 import { litDayName } from '../litDay';
-import { homePath, reviewPath, sermonPath } from '../modes';
+import { isBlock } from '../blocks';
+import { blockPath, homePath, reviewPath, sermonPath } from '../modes';
 import { audienceLabel, kindLabel } from '../sermonModel';
 import type { SermonDesk } from '../useSermonDesk';
 import { placeOfItem, statusOf, type ArchiveItem, type HomeCounts, type Status } from './homeModel';
 
 /** A sermon opens on the one sermon page; another text in its editor. */
 /** 2026-12-25 (package 8) — every text opens on the one page (its views follow what it has); the editor is reached from there. */
-export const itemHref = (libraryId: string, item: ArchiveItem): string => sermonPath(libraryId, item.id);
+export const itemHref = (libraryId: string, item: ArchiveItem): string =>
+  isBlock(item.entry) ? blockPath(libraryId, item.id) : sermonPath(libraryId, item.id);
 
 export function StatusMark({ status }: { status: Status }) {
   const t = useT();
@@ -24,7 +27,7 @@ export function StatusMark({ status }: { status: Status }) {
 export function itemMeta(item: ArchiveItem, t: T, extra: readonly string[] = []): string {
   const s = item.sermon;
   return [
-    item.date === '' ? t('sermonHome.row.noDate') : dateWords(item.date, t.lang),
+    isBlock(item.entry) ? str(item.entry.data, 'summary').trim() : item.date === '' ? t('sermonHome.row.noDate') : dateWords(item.date, t.lang),
     s !== null && s.litDay !== '' ? litDayName(s.litDay, s.litTitle, t.lang) : '',
     ...(!item.preached ? item.kinds.map(kindLabel) : []),
     ...item.audience.map(audienceLabel),

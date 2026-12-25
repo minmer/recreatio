@@ -50,17 +50,9 @@
       "one": "{names} steht jetzt auf deiner Seite",
       "other": "{names} stehen jetzt auf deiner Seite"
     },
-    "pause": {
-      "one": "Noch {count} Frage fehlt",
-      "other": "Noch {count} Fragen fehlen"
-    },
     "skip": "Tippen, um weiterzugehen"
   },
   "ask": {
-    "circle": {
-      "one": "{name}, Wächter des Wissens: noch {count} Frage fehlt. Pause",
-      "other": "{name}, Wächter des Wissens: noch {count} Fragen fehlen. Pause"
-    },
     "status": {
       "one": "{name}: noch {count} Frage fehlt",
       "other": "{name}: noch {count} Fragen fehlen"
@@ -70,20 +62,15 @@
     "skip": "Eine andere Frage",
     "region": "Herausforderung: {name}",
     "who": "{name} fragt",
+    "back": "Karte",
+    "backLabel": "Zurück zur Karte",
     "left": {
       "one": "{count} Frage wartet",
       "other": "{count} Fragen warten"
     }
   },
   "pause": {
-    "title": "Die Wächter warten",
-    "continue": "Weiter",
-    "retreat": "Zurückziehen",
-    "prefer": "{name} fragt als Nächster",
-    "lights": {
-      "one": "{count} Licht",
-      "other": "{count} Lichter"
-    }
+    "retreat": "Zurückziehen"
   },
   "end": {
     "retreatTitle": "Zurück von der Herausforderung",
@@ -120,12 +107,12 @@
     "later": "Später",
     "continue": "Weiter",
     "again": "Darauf kommen wir später zurück.",
-    "circle": {
-      "one": "{name}: noch {count} Frage, bevor wir reden. Pause",
-      "other": "{name}: noch {count} Fragen, bevor wir reden. Pause"
-    },
     "ready": "{name}: Jetzt könnt ihr reden",
-    "pauseTitle": "{name} wartet"
+    "status": {
+      "one": "{name}: noch {count} Frage, bevor wir reden",
+      "other": "{name}: noch {count} Fragen, bevor wir reden"
+    },
+    "backLabel": "Zurück zur Karte: später reden"
   },
   "tries": {
     "word": "Versuche",

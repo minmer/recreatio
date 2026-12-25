@@ -6,10 +6,10 @@
  * <code>
  *   guardian      a small person of the four round forms (`figure.personSpheres`), empty hands, WHITE while his tower was never conquered,
  *                 green … yellow … orange … red once it was, by how well it is known (`guardianColour` with a tone, 2026-12-25); he stands on his tower's top, GUARD_PX on the screen (GUARD_H … GUARD_H_MAX world units)
- *   life          one soft light per missing question over his head (`lightsLayout`): up to LIGHTS_SINGLE single lights, from 8 on one
- *                 short line that gets shorter as lights go out (`LINE_*`, capped: 20 questions stay small); lights won back by wrong
- *                 answers a slightly warmer tone; `bright` a slightly brighter light; a faded tower's guardian half transparent;
- *                 lives side by side (the gathered circle) give way to each other (`fitLives`: dots closer, the line shorter)
+ *   life          2026-12-25 (owner) — dots over his head, always: light green for the questions taken, light red for those he still
+ *                 holds (`LIFE_*`, `lifeColour`), a thin ring; too many for his room: closer, then in up to three rows (`livesGrid`);
+ *                 `bright` a slightly larger dot; a faded tower's guardian half transparent; lives side by side (the gathered circle)
+ *                 give way to each other (`fitLives`: they wrap sooner); a dot turning green grows and settles (W4, `lifeTurnScale`)
  *   grown        a wrong answer makes him a little bigger: GROW_STEP per step, at most GROW_CAP steps (the renderer's own limit)
  *   gathering     `gatherSlots`: a loose circle round (x, y), looking outwards, each his own start within DELAY_MAX, stepping down from
  *                 his tower (`descendMs`) and walking over the ground (WALK_*_MS) — all of them within about GATHER_MS
@@ -29,9 +29,11 @@ import { oklch } from '../wmColors';
 /** What the host gives per guardian (`RegionLayer.guardians`; only inside a region). */
 export interface GuardianMark {
   readonly tower: string;
-  /** Lights still missing (1 … n); 0 → not drawn. */
+  /** Lives he still has (light red dots, 1 … n); 0 → not drawn. */
   readonly lights: number;
-  /** How many of them are warm (won back by wrong answers). */
+  /** 2026-12-25 — questions of his tower the map already knows as answered: light green dots before the red ones (absent: 0). */
+  readonly taken?: number;
+  /** How many of them are warm (won back by wrong answers; drawn as any other light red dot since 2026-12-25). */
   readonly warm: number;
   /** 0 … GROW_MAX of the model (the renderer caps it at GROW_CAP). */
   readonly grown: number;
@@ -142,77 +144,113 @@ export function guardianColour(hue: number, dark: boolean, tone: GuardTone = nul
   return out;
 }
 
-/* -- Life: the lights over his head ---------------------------------------------------------------------------------------------- */
+/* -- Life: the dots over his head ------------------------------------------------------------------------------------------------ */
 
-/** Up to this many single lights; from one more on a line. */
-export const LIGHTS_SINGLE = 7;
-/** The line: its length in light units at 8 lights, per light more, and the count where it stops growing (20 questions stay small). */
-export const LINE_BASE = 5, LINE_STEP = 0.42, LINE_CAP = 24;
-/** The soft light colours: cool (still missing) and a slightly warmer one (won back by a wrong answer). */
+/**
+ * 2026-12-25 (owner: "always there should be the dots … in a light green and a light red, so that it is clear how many lives the
+ * guardian had left and how many are taken … make it coherent for all") — A GUARDIAN'S LIFE IS DOTS, the same in the arena (3D and
+ * flat) and on both maps: a light red dot for each question he still holds, a light green one for each question taken (the arena: taken
+ * in this challenge; the map: what the map already knows as answered, `StandingGuardian.known`). The taken ones stand first, from the
+ * left, as a progress bar fills; never a line, never a bar. A row too wide for his room moves its dots closer down to LIFE_PITCH_MIN of
+ * their pitch, then wraps into a second (third: LIFE_ROWS_MAX) row above it; only beyond that they get smaller still (`livesGrid`).
+ * Colours checked for contrast (WCAG relative luminance, scratch check of 2026-12-25): the two fills differ in lightness too (light red
+ * against light green 1.54 : 1 — a darker and a lighter dot without colour vision); by day each dot has a thin dark ring (the ring
+ * against the arena's floor 7.7 : 1, its sky 8.7, the map's land 6.6 … 8.6; the fills against the ring 5.2 and 8.0); at night the fills
+ * alone stand out (light red ≥ 4.0 : 1, light green ≥ 6.1 on the night floor, the night land and the sea), the ring a darker edge.
+ */
+export const LIFE_LEFT: Rgb = oklch(0.78, 0.12, 27);
+export const LIFE_TAKEN: Rgb = oklch(0.88, 0.13, 146);
+export const LIFE_RING_DAY: Rgb = oklch(0.36, 0.03, 60);
+export const LIFE_RING_NIGHT: Rgb = oklch(0.3, 0.02, 270);
+/** The ring round every dot on this ground. */
+export const lifeRing = (dark: boolean): Rgb => (dark ? LIFE_RING_NIGHT : LIFE_RING_DAY);
+/** Steps of the way between the two (cached colours). */
+export const LIFE_STEPS = 32;
+const LIFE_COLOURS: Rgb[] = [];
+/**
+ * A dot's colour: `g` 0 (a life he still has: light red) … 1 (taken: light green), on the tones' way through orange and yellow
+ * (`toneHue`: OKLCh hue 27° … 146°, lightness 0.78 … 0.88). A partly right answer's spark flies in the colour between. Cached.
+ */
+export function lifeColour(g: number): Rgb {
+  const i = Math.round(clamp01(Number.isFinite(g) ? g : 0) * LIFE_STEPS);
+  const had = LIFE_COLOURS[i];
+  if (had !== undefined) return had;
+  const k = i / LIFE_STEPS;
+  const c: Rgb = i === 0 ? LIFE_LEFT : i === LIFE_STEPS ? LIFE_TAKEN : oklch(0.78 + 0.1 * k, 0.12 + 0.01 * k, toneHue(k));
+  LIFE_COLOURS[i] = c;
+  return c;
+}
+/** Kept for older callers; no life is drawn in these any more (2026-12-25: light red and light green dots). */
 export const LIGHT_COOL: Rgb = [255, 244, 214];
 export const LIGHT_WARM: Rgb = [255, 206, 140];
 
-export interface LightsLayout {
-  readonly kind: 'none' | 'dots' | 'line';
-  /** Dots: x offset (light units from the middle), warm, opacity (the last of a fractional count fades). */
-  readonly dots: readonly { readonly x: number; readonly warm: boolean; readonly a: number }[];
-  /** Line: its whole length and the warm share at its right end (light units). */
-  readonly len: number;
-  readonly warmLen: number;
+/** A dot's visible width with its ring (share of the pitch; the rest is the gap), the closest pitch (share of the natural one), the
+ *  most rows. */
+export const LIFE_DISC = 0.8, LIFE_PITCH_MIN = 0.62, LIFE_ROWS_MAX = 3;
+export interface LivesGrid {
+  /** Dots; the distance between two dot middles (in a row and from row to row); dots per row (the last may hold fewer); rows. */
+  readonly n: number; readonly pitch: number; readonly perRow: number; readonly rows: number;
+  /** What the visible dots take: the widest row, all rows (in the caller's units). */
+  readonly w: number; readonly h: number;
 }
-const NO_LIGHTS: LightsLayout = { kind: 'none', dots: [], len: 0, warmLen: 0 };
-
+const gridOf = (n: number, pitch: number, perRow: number): LivesGrid => {
+  const rows = n <= 0 ? 0 : Math.ceil(n / perRow);
+  return { n, pitch, perRow, rows, w: n <= 0 ? 0 : (Math.min(n, perRow) - 1 + LIFE_DISC) * pitch, h: n <= 0 ? 0 : (rows - 1 + LIFE_DISC) * pitch };
+};
 /**
- * The life over a guardian: `n` lights (a fraction while one goes out or comes: the last one fades), `warm` of them warm (the right
- * end). Up to LIGHTS_SINGLE single dots one light unit apart; from LIGHTS_SINGLE + 1 on one line LINE_BASE + LINE_STEP·(n − 8) units long,
- * never longer than at LINE_CAP.
+ * `n` dots in a room `maxW` wide, `u` their natural pitch: one row at that pitch while it fits; else one row with the dots closer, down to
+ * LIFE_PITCH_MIN·u; else rows of that pitch (as many as fit in a row, the rows evened out: 20 → 10 + 10), at most LIFE_ROWS_MAX; beyond
+ * that the dots get smaller until three rows fit. The arena uses ONE grid for all its guardians (`livesGridAs`): the same size and
+ * spacing everywhere, chosen so the longest life fits.
  */
-export function lightsLayout(n: number, warm: number): LightsLayout {
-  if (!(n > 0.02)) return NO_LIGHTS;
-  const w = Math.max(0, Math.min(Math.ceil(n), Math.round(warm)));
-  if (n <= LIGHTS_SINGLE + 1e-9) {
-    const k = Math.ceil(n - 1e-9), frac = n - (k - 1);
-    const dots: { x: number; warm: boolean; a: number }[] = [];
-    for (let i = 0; i < k; i += 1) dots.push({ x: i - (k - 1) / 2, warm: i >= k - w, a: i === k - 1 ? clamp01(frac) : 1 });
-    return { kind: 'dots', dots, len: 0, warmLen: 0 };
-  }
-  const len = LINE_BASE + LINE_STEP * (Math.min(n, LINE_CAP) - (LIGHTS_SINGLE + 1));
-  return { kind: 'line', dots: [], len, warmLen: (len * Math.min(w, n)) / n };
+export function livesGrid(n: number, maxW: number, u: number): LivesGrid {
+  const N = Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  const pu = u > 0 && Number.isFinite(u) ? u : 1;
+  if (N === 0) return gridOf(0, pu, 1);
+  const W = maxW > 0 ? maxW : 0, span = N - 1 + LIFE_DISC, pmin = LIFE_PITCH_MIN * pu;
+  if (span * pu <= W + 1e-9) return gridOf(N, pu, N);
+  if (W / span >= pmin) return gridOf(N, W / span, N);
+  const most = Math.max(1, Math.floor(W / pmin - LIFE_DISC + 1 + 1e-9));
+  const rows = Math.ceil(N / most);
+  if (rows <= LIFE_ROWS_MAX) return gridOf(N, pmin, Math.ceil(N / rows));
+  const per = Math.ceil(N / LIFE_ROWS_MAX);
+  return gridOf(N, Math.max(1e-6, W / (per - 1 + LIFE_DISC)), per);
 }
-/** `lightsLayout` for drawing in every frame: the count to 1/32 (a fading light), kept — a frame allocates nothing once seen. */
-const LAYOUTS = new Map<number, LightsLayout>();
-export function lightsLayoutKept(n: number, warm: number): LightsLayout {
-  const q = Math.round(Math.max(0, Math.min(255, n)) * 32) / 32, w = Math.max(0, Math.min(255, Math.round(warm)));
-  const key = q * 32 * 256 + w;
-  const had = LAYOUTS.get(key);
-  if (had !== undefined) return had;
-  if (LAYOUTS.size > 4096) LAYOUTS.clear();
-  const L = lightsLayout(q, w);
-  LAYOUTS.set(key, L);
-  return L;
+/** Another guardian's `n` dots on the same grid (same pitch, same dots per row: his rows follow). */
+export const livesGridAs = (G: LivesGrid, n: number): LivesGrid => gridOf(Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0, G.pitch, Math.max(1, G.perRow));
+/** Dot `i` of a grid: its middle from the middle of the bottom row (`x` to the right, `y` UP, in the grid's units); the rows are
+ *  centred; the first dots (the taken ones) in the bottom row from the left. */
+export function lifeAt(G: LivesGrid, i: number, out: { x: number; y: number }): { x: number; y: number } {
+  const per = Math.max(1, G.perRow), r = Math.floor(i / per), c = i - r * per, k = Math.min(per, G.n - r * per);
+  out.x = (c - (k - 1) / 2) * G.pitch; out.y = r * G.pitch;
+  return out;
 }
+
 /** One light unit (px) for a guardian `headPx` high on the screen: never smaller than readable, never wider than his neighbours. */
 export const lightUnit = (figPx: number): number => Math.max(3, Math.min(5, figPx * 0.3));
-/** How far the lights hang over his head (px). */
+/** How far the life hangs over his head (px: its bottom row's middle). */
 export const LIGHTS_UP = 6;
-/** What a life adds to its centres (light units): a dot's visible core, a line's two round ends. */
-export const DOT_CORE = 1.6, LINE_ENDS = 2;
-/** The widest the life can get (px) — `lightsLayout(LINE_CAP)` with its ends at the largest unit. */
-export const LIGHTS_MAX_PX = (LINE_BASE + LINE_STEP * (LINE_CAP - LIGHTS_SINGLE - 1) + LINE_ENDS) * 5;
-/** A life's natural width (px) at unit `u`: the row of dots or the line, with their ends. */
+/** The maps' dots: their natural pitch in light units (a dot 3 … 5 px wide with its ring), the widest a life gets (px; 20 questions
+ *  stand in two rows of ten). */
+export const LIFE_MAP_PITCH = 1.25, LIGHTS_MAX_PX = 64;
+/** A life's natural width (px) at unit `u`: one row of its `n` dots (whole), never wider than LIGHTS_MAX_PX (it wraps there). */
 export function lightsWidth(n: number, u: number): number {
-  const L = lightsLayoutKept(n, 0);
-  return L.kind === 'none' ? 0 : L.kind === 'dots' ? ((L.dots.length - 1) + DOT_CORE) * u : (L.len + LINE_ENDS) * u;
+  const N = Number.isFinite(n) ? Math.ceil(n - 1e-9) : 0;
+  return N <= 0 ? 0 : Math.min(LIGHTS_MAX_PX, (N - 1 + LIFE_DISC) * LIFE_MAP_PITCH * u);
 }
-/** How far a life may give way to its neighbours (share of its own width), the dots' closest spacing (light units), the gap (px) that
- *  keeps two lives in a row two (a smaller one reads as one long line). */
-export const FIT_MIN = 0.5, DOT_STEP_MIN = 0.62, FIT_GAP = 7;
+/** The maps' grid of a life of `n` dots at unit `u` in `maxW` px (its rows go up from the bottom row). */
+export const mapLives = (n: number, u: number, maxW = Infinity): LivesGrid => livesGrid(Math.ceil(n - 1e-9), Math.min(maxW, LIGHTS_MAX_PX), LIFE_MAP_PITCH * u);
+/** How far a life reaches up from its bottom row's middle (px): its rows and half a dot. */
+export const lightsTop = (n: number, u: number, maxW = Infinity): number => { const G = mapLives(n, u, maxW); return G.rows === 0 ? 0 : G.h - (LIFE_DISC * G.pitch) / 2; };
+/** How far a life may give way to its neighbours (share of its own width: then it wraps), the gap (px) that keeps two lives in a row
+ *  two (a smaller one reads as one long row). */
+export const FIT_MIN = 0.5, FIT_GAP = 7;
 /** Where a life hangs on the screen (centre, unit, natural width) and the width it may take (`fit`, set by `fitLives`). */
 export interface LifeSpot { x: number; y: number; u: number; w: number; fit: number }
 /**
  * Lives side by side never cross (owner: "never a crowd", the gathered circle): two on one row (their heights overlap) closer than
- * their half widths share the room between them in proportion to their widths; none gives way below FIT_MIN of its own (the exact
- * number is in his box). Sets `fit` (≤ w) on the first `n` spots; pure, O(n²), allocates nothing.
+ * their half widths share the room between them in proportion to their widths; none gives way below FIT_MIN of its own (it wraps into
+ * rows). Sets `fit` (≤ w) on the first `n` spots; pure, O(n²), allocates nothing.
  */
 export function fitLives(s: readonly LifeSpot[], n: number): void {
   for (let i = 0; i < n; i += 1) s[i]!.fit = s[i]!.w;
@@ -231,17 +269,21 @@ export function fitLives(s: readonly LifeSpot[], n: number): void {
   }
 }
 
-/** How long a light takes to go out or come (ms) and a growth step (ms). 2026-12-24 (MOTION-ORDER W4, W5): 600 ms each; a light going
- *  out grows to LIGHT_OUT_SCALE × its size while it fades (`lightOutK`). */
-export const LIGHT_FADE_MS = 600, GROW_MS = 600, LIGHT_OUT_SCALE = 2.4;
-/** A light going out, `f` = how much of it is still there (1 … 0): its size factor (1 → 2.4) and its opacity (1 → 0). */
-export const lightOutK = (f: number): { readonly s: number; readonly a: number } => {
-  const k = 1 - clamp01(f);
-  return { s: 1 + (LIGHT_OUT_SCALE - 1) * k, a: clamp01(f) };
+/**
+ * How long a dot takes to change (ms) and a growth step (ms). 2026-12-25 (the owner's change of W4 and W5, documentation/COGITA.md
+ * "Motion and rewards"): W4 a dot turns from light red to light green while it grows to LIFE_PEAK × its size and settles again
+ * (`lifeTurnScale`); W5 a new light red dot comes, from LIFE_NEW × its size, fading in — both LIGHT_FADE_MS.
+ */
+export const LIGHT_FADE_MS = 600, GROW_MS = 600, LIFE_PEAK = 1.4, LIFE_NEW = 0.6;
+/** W4's size factor at its progress `k` (0 … 1): up to LIFE_PEAK in its first 30 % (`--mo-out`), back to 1 by its end (soft). */
+export const lifeTurnScale = (k: number): number => {
+  const t = clamp01(k);
+  if (t <= 0 || t >= 1) return 1;
+  return 1 + (LIFE_PEAK - 1) * (t < 0.3 ? easeOut(t / 0.3) : 1 - easeG((t - 0.3) / 0.7));
 };
 
 /**
- * What changes per guardian between two inputs, eased: his lights (a light going out fades, a new one comes) and his growth. Pure in
+ * What changes per guardian between two inputs, eased: his lives (a dot turning green, a new red one) and his growth. Pure in
  * (inputs, times); one entry per tower, no allocation per frame.
  */
 export class GuardianTrack {
@@ -277,8 +319,6 @@ export class GuardianTrack {
     if (e.gt === 0) return e.g1;
     return e.g0 + (e.g1 - e.g0) * easeOut((now - e.gt) / GROW_MS);
   }
-  /** 2026-12-24 (W4) — his light is going out now (not coming): the fading one grows while it fades. */
-  going(tower: string): boolean { const e = this.m.get(tower); return e !== undefined && e.lt !== 0 && e.l1 < e.l0; }
   /** Until when something still changes (frames until then). */
   until(): number {
     let u = 0;
@@ -623,7 +663,7 @@ export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[
     flowers.set(g.tower, flowersOf(g.tower, t.x, t.y, t.r, rings === null || rings.length === 0 ? undefined : (x, y) => inRings(rings, x, y)));
   }
   const key = [
-    marks.map((g) => `${g.tower}:${g.lights}:${g.warm}:${g.grown}:${g.faded ? 1 : 0}:${g.state}:${Math.round((g.bright ?? 0) * 10)}`).join(','),
+    marks.map((g) => `${g.tower}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.faded ? 1 : 0}:${g.state}:${Math.round((g.bright ?? 0) * 10)}`).join(','),
     ga === null ? '' : `${Math.round(ga.since)}@${ga.members.join(',')}`, lr === null ? '' : `${Math.round(lr.since)}@${lr.from}>${lr.to.join(',')}`,
     gaveWay.map((g) => `${g.tower}@${Math.round(g.since)}`).join(',')
   ].join('|');

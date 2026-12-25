@@ -17,7 +17,7 @@
   background: var(--wk-scrim);
   animation: wk-fade-in 0.12s ease-out;
 }
-.wk-side {
+.wk-person-sheet {
   box-sizing: border-box;
   width: min(30rem, 100%);
   height: 100%;
@@ -71,7 +71,7 @@
 .wk-side-note > .wk-input { width: 100%; resize: vertical; }
 .wk-side-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
 @media (max-width: 40rem) {
-  .wk-side { width: 100%; border-left: 0; padding-inline: var(--wk-space-4); }
+  .wk-person-sheet { width: 100%; border-left: 0; padding-inline: var(--wk-space-4); }
 }
 
 /* Ein Name, der ein Fenster öffnet: sieht aus wie der Text, an dem er steht. */

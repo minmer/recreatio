@@ -328,7 +328,7 @@ export function FormLogic({ design, layout, fields, busy, onSave, locked }: {
           </ReactFlow>
         </div>
 
-        <aside className="wk-side">
+        <aside className="wk-aside">
           {chosen === null ? (
             <p className="wk-empty">
               {t('formsEdit.logic.help')}

@@ -18,9 +18,9 @@
  *     B. a step picked (a real click / tap) is ringed on the map and drawn as a chosen tower (its foundation), framed above the strip,
  *        the pop offers go / skip / save and points at the step, the invitation steps aside; Escape lets go and gives the focus back; a
  *        keyboard pick puts the focus on the pop;
- *     C. saved ways: the invitation follows the best one (a review first) — with none it stays as it was; the house lists them (steps
- *        left, the best marked), a row shows how its way is built and the map shows it, the box still fits; remove; the invitation opens
- *        the way in the strip with its step picked; „Save" toggles the running way.
+ *     C. saved ways: the house's „Learn" follows the best one (a review first) and the invitation at the house says the way goes on;
+ *        the house lists no ways — the travel book does (steps left, the best marked), a row shows how its way is built and the map takes
+ *        it; remove; „Learn" takes the way and starts its step; „Save" toggles the running way (2026-12-25: the house is three choices).
  *
  * No browser found: the browser part FAILS — unless NO_BROWSER=1 (then it is skipped). SHOTS=<dir> also writes PNGs.
  *   node scripts/app-wm-ways-check.mjs
@@ -201,22 +201,30 @@ if (findBrowser() === null) {
         const first = plan[0] ?? '';
         const want = first.startsWith('review:tower:') ? `place:${first.slice('review:tower:'.length)}` : null;
         ok(want !== null, 'C: the deep way begins with a review (a fact of the fixture the rule is checked with)', first);
+        /* 2026-12-25 (the house is three choices) — the invitation stands at the house; its „Learn" follows the best saved way */
         const inv = await b.eval(`({ kind: document.querySelector('[data-rg-next-invite]')?.dataset.rgNextInvite ?? null, next: document.querySelector('[data-rg-next]')?.dataset.rgNext ?? null })`);
-        ok(inv.kind === 'way' && inv.next === want, 'C: the invitation follows the saved way — its review first, on the tower it is about', { inv, want });
+        ok(inv.kind === 'way' && inv.next === 'start', 'C: the invitation stands at the house and says the way goes on', { inv, want });
         await shot('C-invite');
         await tapAt(await b.eval(`window.__h.map.current.spot('home', '')`), false);
-        await b.until(`!!document.querySelector('[data-world-home-ways]')`, 4000);
+        await b.until(`!!document.querySelector('[data-rg-house] [data-rg-home-choice]')`, 4000);
         await b.sleep(900);
-        const hw = await b.eval(`({ n: document.querySelector('[data-world-home-ways]')?.dataset.worldHomeWays, rows: [...document.querySelectorAll('[data-world-home-way]')].map((e) => [e.dataset.worldHomeWay, Number(e.dataset.worldHomeWaySteps), e.classList.contains('is-best')]), go: document.querySelector('[data-rg-house-go]')?.dataset.rgHouseGo ?? null, line: document.querySelector('[data-rg-house] [data-rg-box-line]')?.textContent ?? '' })`);
-        const rows = Object.fromEntries(hw.rows.map((r) => [r[0], r]));
-        ok(hw.n === '2' && rows[deep]?.[1] === plan.length && rows[deep]?.[2] === true && rows[reached]?.[1] === 0 && rows[reached]?.[2] === false, 'C: the house lists the saved ways — steps left, the best marked, a reached one with none', hw.rows);
-        ok(hw.go === want && hw.line.includes(await b.eval(`window.__h.names[${JSON.stringify(deep)}]`)), 'C: the house says what the best next thing is and offers to go on with it', hw);
+        const hw = await b.eval(`({ go: document.querySelector('[data-rg-house-go]')?.dataset.rgHouseGo ?? null, says: document.querySelector('[data-rg-home-choice=learn]')?.dataset.rgHomeSays ?? null, sub: document.querySelector('[data-rg-home-choice=learn] .rg-tile-sub')?.textContent ?? '', list: !!document.querySelector('[data-rg-house] [data-world-home-ways]'), line: !!document.querySelector('[data-rg-house] [data-rg-box-line]') })`);
+        ok(hw.go === want && hw.says === 'way' && hw.sub !== '', 'C: the house\'s „Learn" is the best saved way\'s next thing (its review first)', hw);
+        ok(!hw.list && !hw.line, 'C: the house lists no ways and says no line (the travel book lists them)', hw);
         await shot('C-house');
-        await b.eval(`document.querySelector('[data-world-home-way-open=${JSON.stringify(deep)}]').click()`);
+        await b.key('Escape');
+        await b.sleep(500);
+        await b.eval(`document.querySelector('.rg-ring')?.click()`);
+        await b.until(`!!document.querySelector('[data-rg-book] [data-world-home-ways]')`, 4000);
+        await b.sleep(600);
+        const bw = await b.eval(`({ n: document.querySelector('[data-rg-book] [data-world-home-ways]')?.dataset.worldHomeWays, rows: [...document.querySelectorAll('[data-rg-book] [data-world-home-way]')].map((e) => [e.dataset.worldHomeWay, Number(e.dataset.worldHomeWaySteps), e.classList.contains('is-best')]) })`);
+        const rows = Object.fromEntries(bw.rows.map((r) => [r[0], r]));
+        ok(bw.n === '2' && rows[deep]?.[1] === plan.length && rows[deep]?.[2] === true && rows[reached]?.[1] === 0 && rows[reached]?.[2] === false, 'C: the travel book lists the saved ways — steps left, the best marked, a reached one with none', bw.rows);
+        await shot('C-book');
+        await b.eval(`document.querySelector('[data-rg-book] [data-world-home-way-open=${JSON.stringify(deep)}]').click()`);
         await b.sleep(1200);
-        const built = await b.eval(`(() => { const box = document.querySelector('[data-rg-house]').getBoundingClientRect(), st = document.querySelector('.rg-stage').getBoundingClientRect(); return { parts: document.querySelectorAll('[data-world-home-built=${JSON.stringify(deep)}] [data-world-way-part]').length, house: window.__h.wayPick?.house === true, chain: window.__h.layer.chain?.tower ?? null, fits: box.top >= st.top - 1, others: [...document.querySelectorAll('[data-world-home-way]')].filter((e) => e.offsetParent !== null).length }; })()`);
-        ok(built.parts === plan.length && built.house && built.chain === deep, 'C: a row shows how its way is built (its chain) and the map shows that way', built);
-        ok(built.fits && built.others === 1, 'C: with a way open the house box shows only it and stays inside the map', built);
+        const built = await b.eval(`({ parts: document.querySelectorAll('[data-world-home-built=${JSON.stringify(deep)}] [data-world-way-part]').length, house: window.__h.wayPick?.house === true, chain: window.__h.layer.chain?.tower ?? null })`);
+        ok(built.parts === plan.length && built.house && built.chain === deep, 'C: a row shows how its way is built (its chain) and the map takes that way', built);
         await shot('C-built');
         await b.eval(`document.querySelector('[data-world-home-way-open=${JSON.stringify(deep)}]').click()`);
         await b.sleep(500);
@@ -228,9 +236,12 @@ if (findBrowser() === null) {
         await b.key('Escape');
         await b.sleep(600);
         ok(await press('[data-rg-next-invite]', false), 'C: the invitation can be pressed');
+        await b.until(`!!document.querySelector('[data-rg-house-go]')`, 4000);
+        await b.sleep(700);
+        ok(await press('[data-rg-house-go]', false), 'C: the house\'s „Learn" can be pressed');
         await b.sleep(2200);
-        const taken = await b.eval(`({ target: window.__h.nav()?.target ?? null, picked: window.__h.picked, home: document.querySelector('[data-world-way-home]')?.getAttribute('aria-pressed') ?? null })`);
-        ok(taken.target === deep && taken.picked === first && taken.home === 'true', 'C: the invitation opens the saved way in the strip with its step picked (and it shows as saved)', taken);
+        const taken = await b.eval(`({ target: window.__h.nav()?.target ?? null, sheet: window.__h.sheet, home: document.querySelector('[data-world-way-home]')?.getAttribute('aria-pressed') ?? null, house: !!document.querySelector('[data-rg-house]') })`);
+        ok(taken.target === deep && taken.sheet === first && taken.home === 'true' && !taken.house, 'C: „Learn" takes the saved way and starts its step (and it shows as saved)', taken);
         await shot('C-taken');
         await b.eval(`document.querySelector('[data-world-way-home]').click()`);
         await b.sleep(500);
@@ -241,17 +252,14 @@ if (findBrowser() === null) {
         ok(off.ways === 0 && off.pressed === 'false' && on.pressed === 'true' && on.ways.length === 1 && on.ways[0] === deep, 'C: „Save" in the strip toggles the running way in what is kept', { off, on });
       }
     }
-    /* C on a phone: the house's list fits */
+    /* C on a phone: the house's choices fit */
     if (await open('saved=deep', 390, 844, true)) {
-      const deep = await b.eval(`window.__h.deep`);
       await tapAt(await b.eval(`window.__h.map.current.spot('home', '')`), true);
-      await b.until(`!!document.querySelector('[data-world-home-ways]')`, 4000);
-      await b.sleep(900);
-      await b.eval(`document.querySelector('[data-world-home-way-open=${JSON.stringify(deep)}]').click()`);
+      await b.until(`!!document.querySelector('[data-rg-house] [data-rg-home-choice]')`, 4000);
       await b.sleep(1200);
-      const f = await b.eval(`(() => { const box = document.querySelector('[data-rg-house]').getBoundingClientRect(), st = document.querySelector('.rg-stage').getBoundingClientRect(); return { top: box.top - st.top, left: box.left - st.left, right: st.right - box.right }; })()`);
-      ok(f.top >= -1 && f.left >= -1 && f.right >= -1, 'C 390x844: the house box with an open way stays inside the map', f);
-      await shot('C-390x844-built');
+      const f = await b.eval(`(() => { const box = document.querySelector('[data-rg-house]').getBoundingClientRect(), st = document.querySelector('.rg-stage').getBoundingClientRect(); return { top: box.top - st.top, left: box.left - st.left, right: st.right - box.right, go: document.querySelector('[data-rg-house-go]')?.dataset.rgHouseGo ?? null }; })()`);
+      ok(f.top >= -1 && f.left >= -1 && f.right >= -1 && f.go !== null, 'C 390x844: the house box with its choices stays inside the map', f);
+      await shot('C-390x844-house');
     }
     /* Without saved ways nothing changes */
     if (await open('way=deep', 1280, 800, false)) {

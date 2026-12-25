@@ -17,6 +17,7 @@ import { fmtDate, useT } from '../core/i18n';
 import { loadModules, type ModuleRow } from '../modules/module';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
+import { WhoReads } from '../people/WhoReadsBox';
 
 /* -- Aufbau (2026-12-07) ----------------------------------------------------------- */
 
@@ -111,6 +112,8 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
           : t('chat.settings.aboutOwn')}
         {' '}<a className="wk-link" href={viewPath('areas', chat.areaId)}>{t('chat.settings.area')}</a>
       </p>
+      {/* Paket 6 — wer diese Rozmowa liest, und warum (die Rozmowa liegt in ihrer Gruppe: wer sie liest, liest hier). */}
+      {chat.kind !== 'direct' && <WhoReads areaId={chat.areaId} />}
 
       <h2 className="wk-h2">{t('chat.settings.members')}</h2>
       <ul className="wk-list">
@@ -144,9 +147,20 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
           what={chat.kind === 'channel' ? t('chat.settings.thisChannel') : t('chat.settings.thisChat')} onChanged={onChanged}
           mayDetach={moderatesIn(chat)} />
       )}
-      {(chat.kind === 'area' || chat.kind === 'channel') && <LinkPeople chat={chat} />}
+      {(chat.kind === 'area' || chat.kind === 'channel' || chat.kind === 'seat') && <LinkPeople chat={chat} />}
 
-      {issuer !== null && chat.kind !== 'direct' && (
+      {/*
+        Eine Rozmowa mit einer Person aus dem Formular liegt mit allen anderen in derselben Gruppe: wer hier
+        hineingenommen würde, läse sie alle. Darum geschieht das in der Gruppe, und hier steht, warum.
+      */}
+      {issuer !== null && chat.kind === 'seat' && (
+        <p className="wk-side-quiet" data-chat-add-in-group="">
+          {t('chat.settings.addInGroup')}{' '}
+          <a className="wk-link" href={viewPath('areas', chat.areaId)}>{t('chat.settings.addInGroupLink')}</a>
+        </p>
+      )}
+
+      {issuer !== null && chat.kind !== 'direct' && chat.kind !== 'seat' && (
         <form className="wk-form" onSubmit={(e) => {
           e.preventDefault();
           void run(t('chat.askSetup.adding'), async () => {
@@ -201,7 +215,9 @@ function LinkPeople({ chat }: { chat: ChatDetail }) {
   const t = useT();
   const mode = chatMode(chat.kind);
   const writes = mode !== null && othersWrite(mode);
+  const seatChat = chat.kind === 'seat';
   if (chat.seats.length === 0) {
+    if (seatChat) return null;
     return (
       <p className="wk-hint">
         {t(writes ? 'chat.settings.noSeatsWrite' : 'chat.settings.noSeatsRead')}
@@ -218,7 +234,7 @@ function LinkPeople({ chat }: { chat: ChatDetail }) {
     <>
       <h2 className="wk-h2">{t('chat.settings.seats', { count: chat.seats.length })}</h2>
       <p className="wk-hint">
-        {t(writes ? 'chat.settings.seatsHintWrite' : 'chat.settings.seatsHintRead')}
+        {t(seatChat ? 'chat.settings.seatHint' : writes ? 'chat.settings.seatsHintWrite' : 'chat.settings.seatsHintRead')}
       </p>
       <ul className="wk-list">
         {chat.seats.map((one, i) => (

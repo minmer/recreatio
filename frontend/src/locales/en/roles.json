@@ -341,6 +341,7 @@
     "name": "Name of this person",
     "looking": "Searching…",
     "addByCode": "Add by code",
-    "hint": "Every person and role has a chat code — they will find it in their “Chats”. The name you enter here is seen only by the chat participants."
+    "hint": "Every person and role has a chat code — they will find it in their “Chats”. The name you enter here is seen only by the chat participants.",
+    "byCode": "Someone not in the list: add by chat code"
   }
 }

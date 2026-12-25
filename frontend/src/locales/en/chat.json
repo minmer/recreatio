@@ -320,7 +320,7 @@
     "add": "Add to the chat",
     "nameSaved": "Your name in this chat is saved.",
     "myName": "What you are called in this chat",
-    "myNameHint": "Only participants see it — it is encrypted so only the group can read it.",
+    "myNameHint": "Only those who read this conversation see it.",
     "noSeatsWrite": "People with a link to this group and from attached forms write here too — there are none yet.",
     "noSeatsRead": "People with a link to this group and from attached forms read here too — there are none yet.",
     "seatNotOpened": "has not opened the chat yet",
@@ -338,7 +338,10 @@
     "stReadersValue": "{roles} roles with access to the group + {seats} with a link",
     "stModules": "„Write to us“ using this group",
     "stNoModule": "none — this chat was started from a person’s page or the chat list",
-    "stHint": "Two chats belong to the same group only if the group ID is the same."
+    "stHint": "Two chats belong to the same group only if the group ID is the same.",
+    "seatHint": "The person from the form reads and writes here without an account — only in this conversation, nowhere else in the group.",
+    "addInGroup": "Whoever should read along here is added to the group — and then reads every conversation with a person from the form.",
+    "addInGroupLink": "Open the group"
   },
   "link": {
     "given": "First name",

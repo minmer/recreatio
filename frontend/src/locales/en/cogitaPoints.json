@@ -15,5 +15,19 @@
     "copied": "Address copied",
     "says": "A lasting link to this tower: it stays valid when an improved version of the world is imported into this base.",
     "manual": "The browser did not let it copy. The address:"
+  },
+  "learn": {
+    "go": "Learn",
+    "label": "Learn this in the world",
+    "open": {
+      "one": "{done} of {count} tower conquered",
+      "other": "{done} of {count} towers conquered"
+    },
+    "faded": "All {count} conquered · this one has faded most",
+    "fadedOne": "Conquered · time to refresh it"
+  },
+  "questions": {
+    "title": "In my questions:",
+    "untitled": "Untitled question"
   }
 }

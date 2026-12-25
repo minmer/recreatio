@@ -58,21 +58,9 @@
       "many": "{names} są teraz po twojej stronie",
       "other": "{names} są teraz po twojej stronie"
     },
-    "pause": {
-      "one": "Brakuje jeszcze {count} pytania",
-      "few": "Brakuje jeszcze {count} pytań",
-      "many": "Brakuje jeszcze {count} pytań",
-      "other": "Brakuje jeszcze {count} pytania"
-    },
     "skip": "Dotknij, aby iść dalej"
   },
   "ask": {
-    "circle": {
-      "one": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pauza",
-      "few": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pauza",
-      "many": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pauza",
-      "other": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pauza"
-    },
     "status": {
       "one": "{name}: brakuje jeszcze {count} pytania",
       "few": "{name}: brakuje jeszcze {count} pytań",
@@ -84,6 +72,8 @@
     "skip": "Inne pytanie",
     "region": "Wyzwanie: {name}",
     "who": "{name} pyta",
+    "back": "Mapa",
+    "backLabel": "Wróć do mapy",
     "left": {
       "one": "{count} pytanie czeka",
       "few": "{count} pytania czekają",
@@ -92,16 +82,7 @@
     }
   },
   "pause": {
-    "title": "Strażnicy czekają",
-    "continue": "Dalej",
-    "retreat": "Wycofaj się",
-    "prefer": "{name} pyta jako następny",
-    "lights": {
-      "one": "{count} światło",
-      "few": "{count} światła",
-      "many": "{count} świateł",
-      "other": "{count} światła"
-    }
+    "retreat": "Wycofaj się"
   },
   "end": {
     "retreatTitle": "Powrót z wyzwania",
@@ -144,14 +125,14 @@
     "later": "Później",
     "continue": "Dalej",
     "again": "Wrócimy do tego pytania później.",
-    "circle": {
-      "one": "{name}: jeszcze {count} pytanie, zanim porozmawiamy. Pauza",
-      "few": "{name}: jeszcze {count} pytania, zanim porozmawiamy. Pauza",
-      "many": "{name}: jeszcze {count} pytań, zanim porozmawiamy. Pauza",
-      "other": "{name}: jeszcze {count} pytania, zanim porozmawiamy. Pauza"
-    },
     "ready": "{name}: teraz możecie porozmawiać",
-    "pauseTitle": "{name} czeka"
+    "status": {
+      "one": "{name}: jeszcze {count} pytanie, zanim porozmawiamy",
+      "few": "{name}: jeszcze {count} pytania, zanim porozmawiamy",
+      "many": "{name}: jeszcze {count} pytań, zanim porozmawiamy",
+      "other": "{name}: jeszcze {count} pytania, zanim porozmawiamy"
+    },
+    "backLabel": "Wróć do mapy: porozmawiacie później"
   },
   "tries": {
     "word": "Próby",

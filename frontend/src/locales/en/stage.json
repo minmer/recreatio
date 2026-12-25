@@ -2,6 +2,7 @@
   "back": "Back",
   "backTo": "Back to {name}",
   "leaveWorld": "Leave the world",
+  "backPrevious": "Back to the previous page",
   "screen": "Whole screen",
   "screenSays": "Use the whole screen, without the browser's bars",
   "window": "Window",

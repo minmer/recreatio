@@ -7,19 +7,25 @@
  * <code>
  *   start      startChallenge → the host shows its arena: the guardians step into it (showMap 'gather', one quiet line)
  *   ask        nextAsk (the model decides who asks and what) → the host lets him step to the centre (`onAsk`; meanwhile the card is
- *              away) → his question in front (QuestionScreen: the circle with the guardian, his life and his strength, who asks,
- *              the ordinary CardFace, no clock); every answer is an ordinary answer, recorded with via = VIA.challenge(run id), its ms
+ *              away) → his question in front (QuestionScreen: the back button, who asks and how many of his questions wait, the
+ *              ordinary CardFace, no clock); every answer is an ordinary answer, recorded with via = VIA.challenge(run id), its ms
  *   answer     right or wrong: the card shows it (CardFace's own verdict, the right answer and its explanation) and STAYS until
  *              "Dalej"; nothing else changes before that tap (the state after the answer waits: `pending`). Only a guardian who came
  *              over is kept at once (gaveWayWrites → model.keep: the rest of the run cannot undo it)
  *   Dalej      the reaction: right → showMap 'right' (his light goes out; the others' too) → whoever has no lights left comes over to
  *              the learner's side (showMap 'gaveWay') → a finished sub-region: the next one steps in (showMap 'gather'); wrong →
- *              showMap 'wrong' (his strength rises; a guest's question changes nobody here) → then the next one steps forward
+ *              showMap 'wrong' (his strength rises; a guest's question changes nobody here) → then the next one steps forward.
+ *              2026-12-25 (owner) — right / wrong carry `spark`: where the answer was given on the screen (the chosen option, else
+ *              the verdict) and how right it was; the host's arena lets a dot of that colour fly from there to his life
  *   tries      the learner has as many tries as questions were missing at the start (`ChallengeState.tries`); every wrong answer takes
  *              one; with none left the run ends calmly after the reaction (end 'tries': what was won, the close ones, learn first)
- *   circle     a tap (or Escape) → showMap 'pause': all guardians, "Weiter" / "Zurückziehen"; a guardian chosen there asks next
- *              (MomentEnd { prefer }). A host without that: the same as a small panel here
- *   end        all came over: calm, the learner's own time · retreat (any time, no warning) or tries spent: what is won, at most
+ *   back       2026-12-25 (owner: "this sign should be removed entirely, and instead of that there should be a back button to the
+ *              map") — the circle and its pause are gone: "‹ Map" (or Escape) ends the run as a retreat with nothing lost (an answer
+ *              on the card is taken on) and the host's map comes back at once (`onClose`, no end page)
+ *   pick       2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — the host's
+ *              `pick` (a double click / tap on a guardian in its arena, or his chip's button): he asks next (preferGuardian); with
+ *              no answer given yet at once (the open question does not count), after an answer once "Dalej" is tapped
+ *   end        all came over: calm, the learner's own time · a retreat from the host or tries spent: what is won, at most
  *              two close lines ("Isaak: only 1 question was missing."), the first button learns exactly what was missing, the time
  *   repeat     2026-12-25 (owner) — a repetition round (target `repeat`): the same screen and flow with only the guardians who have
  *              something due; answers are review answers (VIA.repeat), nothing is kept when one's lights are out (his tower is not
@@ -46,7 +52,7 @@ import {
   type AnswerEffect, type ChallengeState, type ChallengeTarget, type ChallengeWorld
 } from '../model/challenge';
 import { brightOf, fmtTime } from './challengeBox';
-import { FigureCircle, QuestionScreen, type CircleFigure } from './QuestionScreen';
+import { QuestionScreen, type ScreenWho } from './QuestionScreen';
 import './challenge.css';
 
 /** What a run needs of the learner: `Learner` fits. */
@@ -63,13 +69,13 @@ export interface RunModel {
 export type PlayMode = 'panel' | 'run' | 'result';
 
 /** What the host shows for a moment. */
-export type MomentKind = 'gather' | 'right' | 'wrong' | 'gaveWay' | 'pause';
+export type MomentKind = 'gather' | 'right' | 'wrong' | 'gaveWay';
 
 export interface MapMoment {
   readonly kind: MomentKind;
   /** The challenge now (the host draws the guardians from it). */
   readonly state: ChallengeState;
-  /** The one quiet line (gather: what happens; right: only the names; wrong: his strength rises; pause: how much is missing). */
+  /** The one quiet line (gather: what happens; right: only the names; wrong: his strength rises). */
   readonly line: string;
   /** right / wrong / gaveWay: what the answer did (the light runs from `tower` to each `putOut` tower). */
   readonly effect?: AnswerEffect;
@@ -77,9 +83,14 @@ export interface MapMoment {
   readonly tower?: string;
   /** right: 0..1, a quick answer's slightly brighter light. */
   readonly bright?: number;
+  /**
+   * 2026-12-25 (owner) — right / wrong: where the answer was given (client px: the middle of the chosen option, else of the verdict)
+   * and how right it was (0 wrong … 1 right): the spark of that colour flies from there to the asker's life. Absent: no spark.
+   */
+  readonly spark?: { readonly x: number; readonly y: number; readonly score: number };
 }
 
-/** How a moment ended: on (also after a tap that skips), the learner retreats (pause), or a chosen guardian asks next. */
+/** How a moment ended: on (also after a tap that skips), the host closes the run (a retreat), or a chosen guardian asks next. */
 export type MomentEnd = 'continue' | 'retreat' | { readonly prefer: string };
 
 export interface ChallengeRunProps {
@@ -94,9 +105,8 @@ export interface ChallengeRunProps {
   readonly lib?: CogitaLibrary;
   readonly lang?: Lang;
   /**
-   * The host shows a moment and resolves when it is over or tapped. It must keep this component mounted meanwhile. For 'pause' it
-   * resolves with what was chosen; resolving a pause with nothing makes the run show its own small pause panel. Absent: every moment
-   * is over at once.
+   * The host shows a moment and resolves when it is over or tapped (or with a guardian picked meanwhile). It must keep this component
+   * mounted meanwhile. Absent: every moment is over at once.
    */
   readonly showMap?: (moment: MapMoment) => Promise<MomentEnd | void>;
   /**
@@ -111,8 +121,13 @@ export interface ChallengeRunProps {
    * question groups that were still lit or answered wrongly.
    */
   readonly onLearn: (towers: readonly string[], groups: readonly string[]) => void;
-  /** Back to the map. */
+  /** Back to the map (the end page's button, and "‹ Map" / Escape during the questions). */
   readonly onClose: () => void;
+  /**
+   * 2026-12-25 (owner) — a guardian picked in the host's arena (a double click / tap, or his chip's button) asks next; `n` changes
+   * with every pick (the same guardian twice counts twice).
+   */
+  readonly pick?: { readonly tower: string; readonly n: number };
   readonly onMode?: (mode: PlayMode) => void;
   /** Checks: the run's id and clock. */
   readonly id?: string;
@@ -130,20 +145,29 @@ interface End {
   readonly ms: number;
   readonly waiting: number;
 }
-/** An answer shown on the card, waiting for "Dalej": the state after it and what it did. */
-interface Pending { readonly right: boolean; readonly ask: Ask; readonly next: ChallengeState; readonly effect: AnswerEffect; readonly ms: number; readonly card: Card }
+/** An answer shown on the card, waiting for "Dalej": the state after it, what it did and how right it was (0..1, the spark's colour). */
+interface Pending { readonly right: boolean; readonly ask: Ask; readonly next: ChallengeState; readonly effect: AnswerEffect; readonly ms: number; readonly card: Card; readonly score: number }
 
 /** A guardian's colour in this run: his tower as it stood at the start (white: never conquered; a faded one stays red). */
 export const toneIn = (cs: ChallengeState, tower: string): number | null => guardianTone(cs.base.towers.get(tower), cs.base.now);
 
 /**
- * The guardian as the circle draws him. A guest (a tower of the foundation outside the run asking an easier question) is not one of
- * the run's guardians: he shows his own life as it stands.
+ * Who asks, for the screen: his lives now (held, and taken in this run), his growth, his colour. A guest (a tower of the foundation
+ * outside the run asking an easier question) is not one of the run's guardians: he shows his own life as it stands.
  */
-function guardianFigure(w: ChallengeWorld, cs: ChallengeState, tower: string, name: string, of: number): CircleFigure {
+function guardianWho(w: ChallengeWorld, cs: ChallengeState, tower: string): ScreenWho & { readonly warm: number } {
   const g = cs.guardians.get(tower);
-  const lights = g?.lights ?? lifeOf(w, cs.base, tower).map((group) => ({ group, warm: false }));
-  return { kind: 'guardian', id: tower, name, lights, of: Math.max(of, lights.length), grown: g?.grown ?? 0, tone: toneIn(cs, tower) };
+  const lights = g?.lights.length ?? lifeOf(w, cs.base, tower).length;
+  return { kind: 'guardian', id: tower, lights, taken: cs.outs.get(tower) ?? 0, grown: g?.grown ?? 0, tone: toneIn(cs, tower), warm: g?.lights.filter((l) => l.warm).length ?? 0 };
+}
+
+/** Where the answer was given on the run's screen (the chosen option, else the verdict, else "Dalej", else the card): client px. */
+function answerAt(root: HTMLElement | null): { readonly x: number; readonly y: number } | null {
+  if (root === null) return null;
+  const el = root.querySelector('.cg-option.is-hit') ?? root.querySelector('.cg-verdict') ?? root.querySelector('[data-card-next]') ?? root.querySelector('.cg-ch-card');
+  if (el === null) return null;
+  const r = el.getBoundingClientRect();
+  return r.width === 0 && r.height === 0 ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
 /** The lights of the current stage's guardians that have not come over. */
@@ -171,11 +195,9 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const setCs = (s: ChallengeState): void => { csRef.current = s; setCsNow(s); onStateRef.current?.(s); };
   /** The answer on the card, not yet taken on with "Dalej". */
   const pending = useRef<Pending | null>(null);
-  /** The newest state (an answer waiting for "Dalej" included): what a pause, a retreat or the end reads. */
+  /** The newest state (an answer waiting for "Dalej" included): what a retreat or the end reads. */
   const latest = (): ChallengeState => pending.current?.next ?? csRef.current!;
 
-  /* The life each guardian had when he first asked (the arc of a long life shortens against it). */
-  const lifeAt = useRef(new Map<string, number>());
   const [shown, setShown] = useState<Shown | null>(null);
   const shownRef = useRef<Shown | null>(null);
   const [answered, setAnsweredNow] = useState<null | 'right' | 'wrong'>(null);
@@ -183,7 +205,6 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const setAnswered = (a: null | 'right' | 'wrong'): void => { answeredRef.current = a; setAnsweredNow(a); };
   const [away, setAway] = useState(false);
   const busy = useRef(false);
-  const [panel, setPanel] = useState(false);
   const [end, setEnd] = useState<End | null>(null);
   const endRef = useRef<End | null>(null);
   const [coming, setComing] = useState<Ask | null>(null);
@@ -192,6 +213,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const started = useRef(false);
   /** The guardian standing at the centre now (the host's arena): the same one asking again does not step again. */
   const atCentre = useRef<string | null>(null);
+  /** The question screen (where an answer was given: the spark's start). */
+  const runEl = useRef<HTMLDivElement | null>(null);
 
   const cardFor = (group: string): Card | null => {
     const members = cardsByGroup.get(group) ?? [];
@@ -220,7 +243,6 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const e: End = { how, won: r.won, close: how === 'done' ? [] : r.close.slice(0, 2), learn: r.learn, groups: r.groups, ms: s.ms, waiting: how === 'done' ? 0 : lightsLeft(s) };
     endRef.current = e;
     setEnd(e);
-    setPanel(false);
     setAway(false);
     onModeRef.current?.('result');
   };
@@ -229,7 +251,6 @@ export function ChallengeRun(p: ChallengeRunProps) {
     if (endRef.current !== null) return;
     const a = s.done ? null : nextAsk(world, s);
     if (a === null) { finish('done', s); return; }
-    if (!lifeAt.current.has(a.tower)) lifeAt.current.set(a.tower, s.guardians.get(a.tower)?.lights.length ?? 0);
     const next: Shown = { n: (shownRef.current?.n ?? 0) + 1, ask: a, card: cardFor(a.group) };
     /* He steps to the centre (the host's arena) before his question comes; the card is away meanwhile. */
     const step = askRef.current;
@@ -283,12 +304,13 @@ export function ChallengeRun(p: ChallengeRunProps) {
     return () => { alive.current = false; onModeRef.current?.('panel'); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the run starts once
 
-  /** After "Dalej": the reaction, then the next question (or the end). */
-  const after = async (pd: Pending): Promise<void> => {
+  /** After "Dalej": the reaction (from `at`, where the answer was given: the spark), then the next question (or the end). */
+  const after = async (pd: Pending, at: { readonly x: number; readonly y: number } | null): Promise<void> => {
     const { right, ask, next, effect, ms, card } = pd;
+    const spark = at === null ? {} : { spark: { x: at.x, y: at.y, score: pd.score } };
     if (right) {
       const names = [...new Set([ask.tower, ...effect.putOut.map((x) => x.tower)])].map(nameOf);
-      if (!took(await moment({ kind: 'right', state: next, effect, tower: ask.tower, line: names.join(' · '), bright: brightOf(ms, card.time) }))) return;
+      if (!took(await moment({ kind: 'right', state: next, effect, tower: ask.tower, line: names.join(' · '), bright: brightOf(ms, card.time), ...spark }))) return;
       if (effect.gaveWay.length > 0) {
         /* The guardians who came over: the asker steps back among them, so the next one steps forward. */
         if (effect.gaveWay.includes(ask.tower)) atCentre.current = null;
@@ -308,7 +330,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const who = effect.grew;
     if (who !== null) {
       const count = next.guardians.get(who)?.lights.length ?? 0;
-      if (!took(await moment({ kind: 'wrong', state: next, effect, tower: who, line: t('cogitaChallenge.moment.wrong', { name: nameOf(who), count }) }))) return;
+      if (!took(await moment({ kind: 'wrong', state: next, effect, tower: who, line: t('cogitaChallenge.moment.wrong', { name: nameOf(who), count }), ...(who === ask.tower ? spark : {}) }))) return;
     }
     const s = csRef.current!;
     if (triesSpent(s)) { finish('tries', s); return; }
@@ -327,7 +349,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const { state: next, effect } = answerChallenge(world, s0, { tower: q.ask.tower, group: q.ask.group }, right, ms, now);
     /* A guardian who came over cannot go back: his tower is kept at once (the rest of the run cannot undo it). The picture waits. */
     if (effect.gaveWay.length > 0 && !repeat) void p.model.keep(gaveWayWrites(next, effect.gaveWay, now));
-    pending.current = { right, ask: q.ask, next, effect, ms, card };
+    pending.current = { right, ask: q.ask, next, effect, ms, card, score: Math.max(0, Math.min(1, Number.isFinite(o.correctness) ? o.correctness : right ? 1 : 0)) };
     setComing(next.done ? null : nextAsk(world, next));
   };
 
@@ -336,34 +358,50 @@ export function ChallengeRun(p: ChallengeRunProps) {
     if (busy.current || endRef.current !== null) return;
     const pd = pending.current;
     if (pd === null) { void goOn(csRef.current!); return; }
+    /* Where the answer was given, measured while the card still stands (the spark's start). */
+    const at = answerAt(runEl.current);
     pending.current = null;
     setCs(pd.next);
-    void after(pd);
+    void after(pd, at);
   };
+
+  /**
+   * "‹ Map" (and Escape): the run ends as a retreat, nothing lost — an answer on the card is taken on (its guardian's change, the
+   * tries; it was recorded when given, a guardian who came over is kept at once) — and the map comes back at once (no end page).
+   */
+  const leave = (): void => {
+    if (endRef.current === null) {
+      const pd = pending.current;
+      if (pd !== null) { pending.current = null; setCs(pd.next); }
+      const s = csRef.current!;
+      const r = retreat(world, s);
+      endRef.current = { how: 'retreat', won: r.won, close: r.close.slice(0, 2), learn: r.learn, groups: r.groups, ms: s.ms, waiting: lightsLeft(s) };
+    }
+    p.onClose();
+  };
+
+  /* 2026-12-25 (owner) — a guardian picked in the host's arena asks next: with no answer given yet at once (the open question does
+     not count), after an answer with "Dalej" (the preference waits in the answer's state); during a moment the host ends it with
+     { prefer } instead. */
+  const pickN = useRef(p.pick?.n ?? 0);
+  useEffect(() => {
+    const pk = p.pick;
+    if (pk === undefined || pk.n === pickN.current) return;
+    pickN.current = pk.n;
+    if (endRef.current !== null) return;
+    took({ prefer: pk.tower });
+    if (answeredRef.current === null && !busy.current && shownRef.current !== null) void goOn(csRef.current!);
+  }, [p.pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every pick once
 
   /* What the next question needs loads while this one is read. */
   useCardsAhead(() => (coming === null ? [] : (cardsByGroup.get(coming.group) ?? []).slice(0, 4)), coming === null ? null : `${coming.tower}:${coming.group}`);
 
-  const pause = async (): Promise<void> => {
-    if (busy.current || endRef.current !== null || panel) return;
-    const s = latest();
-    const e = await moment({ kind: 'pause', state: s, line: t('cogitaChallenge.moment.pause', { count: lightsLeft(s) }) });
-    if (e === undefined) { setPanel(true); return; }
-    pauseEnd(e);
-  };
-  const pauseEnd = (e: MomentEnd): void => {
-    setPanel(false);
-    if (!took(e)) return;
-    /* A guardian chosen while a question is still open asks at once. */
-    if (typeof e === 'object' && answeredRef.current === null) void goOn(csRef.current!);
-  };
-
-  /* Escape = the circle (the pause); in the small panel: on. */
+  /* Escape = the back button (a moment showing takes it first: it skips). */
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
       if (ev.key !== 'Escape' || ev.defaultPrevented || endRef.current !== null || busy.current) return;
       ev.preventDefault();
-      if (panel) pauseEnd('continue'); else void pause();
+      leave();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -405,16 +443,15 @@ export function ChallengeRun(p: ChallengeRunProps) {
   if (shown === null) return <div className="cg-ch-screen is-away" data-ch-run="gather" aria-hidden="true" />;
 
   const name = nameOf(shown.ask.tower);
-  const figure = guardianFigure(world, cs, shown.ask.tower, name, lifeAt.current.get(shown.ask.tower) ?? 0);
-  const count = figure.lights.length;
-  const warm = figure.lights.filter((l) => l.warm).length;
+  const { warm, ...figure } = guardianWho(world, cs, shown.ask.tower);
+  const count = figure.lights ?? 0;
   const whoLine = [t('cogitaChallenge.ask.left', { count }), warm > 0 ? t('cogitaArena.chip.strength', { count: warm }) : ''].filter((x) => x !== '').join(' · ');
   return (
-    <div className="cg-ch-run" data-ch-run="ask" data-ch-answered={answered ?? undefined}>
-      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} away={away || panel}
-        circleLabel={t('cogitaChallenge.ask.circle', { name, count })} status={t('cogitaChallenge.ask.status', { name, count })}
+    <div className="cg-ch-run" ref={runEl} data-ch-run="ask" data-ch-answered={answered ?? undefined}>
+      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} away={away}
+        back={{ word: t('cogitaChallenge.ask.back'), label: t('cogitaChallenge.ask.backLabel') }} onBack={leave}
+        status={t('cogitaChallenge.ask.status', { name, count })}
         who={{ title: t('cogitaChallenge.ask.who', { name }), line: whoLine }}
-        onCircle={() => { void pause(); }}
         stats={shown.card === null ? null : { marks: () => learner.marks(shown.card!.key, shown.card!.fingerprint), ...(learner.spacing === undefined ? {} : { spacing: learner.spacing }) }}
         {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
         onAnswered={onAnswered}
@@ -428,79 +465,24 @@ export function ChallengeRun(p: ChallengeRunProps) {
             </div>
           </div>
         )} />
-      {panel && <PausePanel cs={latest()} nameOf={nameOf} onEnd={pauseEnd} />}
     </div>
   );
 }
 
-/** The guardians of this stage who still ask something (a tap: he asks next), each in his colour. */
-function PreferList({ cs, nameOf, onEnd }: { readonly cs: ChallengeState; readonly nameOf: (id: string) => string; readonly onEnd: (e: MomentEnd) => void }) {
-  const t = useT();
-  const here = [...cs.guardians.values()].filter((g) => !g.gaveWay && g.lights.length > 0);
-  if (here.length === 0) return null;
-  return (
-    <ul className="cg-ch-guardians">
-      {here.map((g) => (
-        <li key={g.tower}>
-          <button type="button" className="cg-ch-guardian" data-ch-prefer={g.tower} aria-label={t('cogitaChallenge.pause.prefer', { name: nameOf(g.tower) })} onClick={() => onEnd({ prefer: g.tower })}>
-            <FigureCircle figure={{ kind: 'guardian', id: g.tower, name: nameOf(g.tower), lights: g.lights, grown: g.grown, tone: toneIn(cs, g.tower) }} />
-            <span>{nameOf(g.tower)}</span>
-            <b>{t('cogitaChallenge.pause.lights', { count: g.lights.length })}</b>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** The pause without the host's own: the guardians of this stage (a tap: he asks next), "Weiter" and "Zurückziehen". */
-function PausePanel({ cs, nameOf, onEnd }: { readonly cs: ChallengeState; readonly nameOf: (id: string) => string; readonly onEnd: (e: MomentEnd) => void }) {
-  const t = useT();
-  const first = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => { first.current?.focus(); }, []);
-  return (
-    <section className="cg-ch-panel" role="dialog" aria-label={t('cogitaChallenge.pause.title')} data-ch-pause="">
-      <h2 className="cg-ch-title">{t('cogitaChallenge.pause.title')}</h2>
-      <p className="cg-ch-note">{t('cogitaChallenge.moment.pause', { count: lightsLeft(cs) })}</p>
-      <PreferList cs={cs} nameOf={nameOf} onEnd={onEnd} />
-      <div className="cg-ch-buttons">
-        <button type="button" className="wk-btn" ref={first} data-ch="continue" onClick={() => onEnd('continue')}>{t('cogitaChallenge.pause.continue')}</button>
-        <button type="button" className="wk-btn wk-btn-line" data-ch="retreat" onClick={() => onEnd('retreat')}>{t('cogitaChallenge.pause.retreat')}</button>
-      </div>
-    </section>
-  );
-}
-
 /**
- * The quiet line the host shows during a moment (a tap on it skips); in the pause also "Weiter" and "Zurückziehen" and, with `nameOf`,
- * the guardians who may ask next. The host places it and resolves the moment with `onEnd` (also on a tap on its arena, on its own
- * timer, on a chosen guardian).
+ * The quiet line the host shows during a moment (a tap on it, Enter, Space or Escape skips). The host places it and resolves the
+ * moment with `onEnd` (also on a tap on its arena, on its own timer, on a picked guardian).
  */
-export function ChallengeMoment({ moment, onEnd, nameOf }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly nameOf?: (id: string) => string }) {
+export function ChallengeMoment({ moment, onEnd }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void }) {
   const t = useT();
-  const first = useRef<HTMLButtonElement | null>(null);
-  const isPause = moment.kind === 'pause';
-  useEffect(() => { if (isPause) first.current?.focus(); }, [isPause]);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
       if (ev.defaultPrevented) return;
-      if (ev.key === 'Escape' || (!isPause && (ev.key === 'Enter' || ev.key === ' '))) { ev.preventDefault(); onEnd('continue'); }
+      if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onEnd('continue'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isPause, onEnd]);
-  if (isPause) {
-    return (
-      <div className="cg-ch-moment" role="dialog" aria-label={t('cogitaChallenge.pause.title')} data-ch-moment="pause">
-        <p className="cg-ch-moment-line">{moment.line}</p>
-        {nameOf !== undefined && <PreferList cs={moment.state} nameOf={nameOf} onEnd={onEnd} />}
-        <div className="cg-ch-buttons">
-          <button type="button" className="wk-btn" ref={first} data-ch="continue" onClick={() => onEnd('continue')}>{t('cogitaChallenge.pause.continue')}</button>
-          <button type="button" className="wk-btn wk-btn-line" data-ch="retreat" onClick={() => onEnd('retreat')}>{t('cogitaChallenge.pause.retreat')}</button>
-        </div>
-      </div>
-    );
-  }
+  }, [onEnd]);
   return (
     <div className="cg-ch-moment" data-ch-moment={moment.kind}>
       <button type="button" className="cg-ch-moment-skip" aria-label={`${moment.line}. ${t('cogitaChallenge.moment.skip')}`} onClick={() => onEnd('continue')}>

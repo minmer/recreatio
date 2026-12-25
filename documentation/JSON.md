@@ -181,7 +181,8 @@ What each import may do, in short (the descriptions say it in full):
   in `cogita/json.ts` — templates, revisions, flows, looks, rules, values, collections, views, forms, anchors, rewards,
   paths, units; never kinds, settings, feedback, learner data). It runs through the ordinary removals (`plan.removals`,
   `removalEffects`): the first preview line says how many, each is listed and can be unticked, a flow/view that still
-  points at one blocks the save. Items the file points at without containing them stay (warning). `"part": "<name>"`
+  points at one blocks the save. Items the file points at without containing them stay (warning). In the app, items texts of
+  the Scriptorium point at start unticked with their count (2026-12-25, COGITA.md „Whole world over the old one”). `"part": "<name>"`
   stamps `_part` on every entry (mark) and doc (data) the file creates or changes, also unchanged ones (bookkeeping
   save); with `wholeWorld` only that part's items are deleted, items of no part stay (counted). An export re-imported
   as a whole world deletes nothing. Checks: `app-import-check` §7.

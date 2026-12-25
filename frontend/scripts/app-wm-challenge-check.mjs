@@ -124,7 +124,8 @@ function play(cw, who, target, knows, o = {}) {
   check('life: fresh but not fitting the strictest attempts rule (3 tries) is still missing', M.lifeOf(cw, tries, 'A').includes('g/A/0'), true);
   const won = M.buildModel(mw, mw.towers.get('A').groups.map((g, i) => ans(g, T0 - 10 * MIN + i, 1, 'rev-1')), T0);
   check('a won tower has no guardian: a challenge on it is done at once', [M.startChallenge(cw, won, { kind: 'tower', tower: 'A' }, T0, 'r').done, M.standingGuardians(cw, won, ['A'])], [true, []]);
-  check('standing guardians: one per tower not won, with its lights', M.standingGuardians(cw, st, ['A']), [{ tower: 'A', lights: 2, faded: false }]);
+  /* 2026-12-25 (owner: dots) — and what the map knows of his tower (`known`: his light green dots): lights + known = his questions. */
+  check('standing guardians: one per tower not won, with its lights and what is known (2 of 4: light green on the map)', M.standingGuardians(cw, st, ['A']), [{ tower: 'A', lights: 2, faded: false, known: 2 }]);
 }
 
 /* == 2. All right, with and without covers ====================================================================================== */

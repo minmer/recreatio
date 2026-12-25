@@ -24,7 +24,17 @@
 .cg-arena-chip .wk-above-box { gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); }
 .cg-arena-chip .wk-above-title { font-size: var(--wk-text-sm); }
 .cg-arena-chip .wk-above-line { font-size: var(--wk-text-xs); }
+/* 2026-12-25 (owner: a double click picks a guardian) — his chip's "Let him ask next": a whole touch target (M1 press: .wk-btn). */
+.cg-arena-chip .wk-above-actions .wk-btn { min-height: 2.75rem; }
 .cg-arena-gl { pointer-events: none; }
+/* 2026-12-25 (the owner's change of W4/W5) — the spark: a small dot in the answer's colour flying from the card to the guardian's dot,
+   placed, sized and coloured every frame by Arena.tsx (`--cg-spark*`; no transition of its own); unseen while nothing flies. It may
+   leave the band towards the card (the duel screen keeps the arena's cell above the card's: regions.css). */
+.cg-arena-spark {
+  position: absolute; left: 0; top: 0; z-index: 3; width: var(--cg-spark-d, 0); height: var(--cg-spark-d, 0); border-radius: var(--wk-radius-pill);
+  background: var(--cg-spark, transparent); box-shadow: 0 0 0 1.5px var(--cg-spark-ring, transparent), 0 0 12px 3px color-mix(in srgb, var(--cg-spark, transparent) 55%, transparent);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
 .cg-arena-canvas { display: block; width: 100%; height: 100%; }
 /* For screen readers only: who stands there, who asks, how much is still missing. */
 .cg-arena-sr {

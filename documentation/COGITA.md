@@ -163,6 +163,8 @@ Formula, code and duration are not field types.
 - **The import review** (2026-10-25, `importReview.ts`, `ImportReviewPanel.tsx`): under the plan of every import (Wiedza → JSON, Schematy), each change to an existing entry, document or kind is listed field by field (before, after) and saved only when accepted; its proposed value can be edited first. New entries are ticked and can be unticked. An import completes an existing entry: fields it does not name stay, `null` removes one, its kinds stay and the document's are added.
 - **One plan, one save** (2026-11-03, after the owner's Bosko import lost its new kind): the preview, the review and the save use ONE plan per document (`importSession`; the same document gets the same ids for its new items, `importIds`), so the ids in the preview are the stored ids. The save is one batch in dependency order (new kinds with their lasting names, changed kinds, new entries, changed entries, then documents — views after what they name), written by the service in one transaction (`/workspace/library/{id}/entries/save`): all or nothing, and a refusal names every item. Nothing is dropped silently: a save that would store a reference to a kind or entry that would not exist (a field's `to`, an entry's kinds, a ref value, a view's source/group/axis, anything pointing at an unticked new item) is blocked with one line per item and field (`importProblems`); a skipped `@name` is a warning naming the entry and the field. The review counts what really changes („Nic nowego i nic do zmiany” for the same file twice). Right after the save the AI snapshot is rebuilt, and the MCP says when a snapshot is older than the last change. 2026-12-08: an import that deletes entries a work in the Scriptorium uses changes that work in the SAME transaction (`/workspace/library/save-together`; WORK.md → "Both parts always in step").
 - **Name spaces of an import:** kinds and entries share one; each sort of document has its own, and a reference inside a document goes first to the sort its key names (`collection`, `view` …). A stored entry never changes its sort (`CogitaLibrary` refuses). A name with „/” is a reference only in a reference field or a cell's `ref`; in a text field it is text. Entries from a document of steps remember it (`_refDoc`), and the review says when another document reaches them. Merged entries keep both names (`_refs`); a row reaching the kept entry by the dropped name only fills what is empty. Export writes `@name` for the base's own ids inside views (steps, groups, axes, `#axis:` columns), templates, revisions, flows, collections and forms, so it can be imported into another base.
+- **Names survive every save** (2026-12-25): the lasting name (`_ref`) and the carried names (`_refs`) of a stored entry, kind or document stay through every import, re-import, whole world, part, C30 change, merge and direct save — `keepNames` in `store.ts` puts them back into each save input (`entityInput`, `kindInput`, `docInput`); a name only ever comes from `"ref"`, so `"_ref"`/`"_refs"` written in a file are ignored (`json.ts`). Before, a document given by id with `"_ref"` in the file (revision, collection, template) and a direct `saveDoc`/`saveEntity`/`saveKind` with those keys replaced or dropped them. Check: `app-ref-names-check.mjs` (every path, also a staged save of more than 2000 items).
+- **Whole world over the old one: texts keep a tower** (2026-12-25): an item a whole-world import would delete that texts of the Scriptorium point at starts unticked in the review, with „17 texts point here” and a line above the list; the owner can still tick it. Only texts count (Scriptorium stores; a delivery counts for its text, joint 2 `textsAbout`) — a quote, a work or another Library entry pointing at a tower does not keep it. An explicit `"remove": true` shows the count but stays ticked. This is apart from what the FILE points at (`pointed`, `wholeWorldKept`). Under the list `<Missing>` names the Scriptoria this tab has not opened; after opening them the counts are made again (the owner's own ticks stay, `Decisions.chosen`). `json.ts` stays pure: `planImport(…, { pointedBy })`, the review injects `importTexts.ts`, which loads joint 2 on demand; `importSession` plans again when the opened stores change. The service's check (MCP `check_import`) cannot see texts: it plans as before and lists such items as deletions, and the format description says so. Check: `app-import-check` §10.
 
 **Schema changes** keep the values of removed or retyped fields, marked “outside the schema”, until someone resolves them [B13].
 
@@ -1349,7 +1351,7 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W5 A guardian gets stronger** | a wrong answer | he grows and gets one light | 13 % per mistake, at most 160 %, in 600 ms |
 | **W6 A tower is won** | the last light is out | guardian, tower, land, flowers | guardian bows and fades 800 ms. After 200 ms the tower sinks for 900 ms and the land changes colour with it. Then the flowers come up in 600 ms |
 | **W7 Lock becomes speech bubble** | the person is content | the lock fades, the bubble grows | 120 ms, then 0.6 to 1 in 220 ms |
-| **W8 Next step** | always, at one thing only | a soft light breathes | 50 % to 100 %, one breath in 2.4 s. Draw it as a small page element with CSS above the map, so that the map itself stands still |
+| **W8 Next step** | always, at one thing only: the running way's next step (its path or its tower), else the house | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 25 % to 100 % and back in 1.2 s. A small page element with CSS above the map (a red line with a dark edge and a white halo, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 
 **The order after a right answer:** W1, W4 at the guardian who asked, W3, W4 at the others, W6 for all who fall at the same time, W9, next question (M9). Without W3 and W6 this takes at most 1.5 s, with everything at most 5 s. **One tap anywhere jumps to the final state and to the next question.**
@@ -1905,6 +1907,54 @@ does, not of the data (`cogita/parts.ts`):
   Old ones (`learn/<base>/wpisy`, `schemat`, `schemat/formularz/<id>`, `wpisy/dodaj/<id>`, `wpisy/nowy/<kind>`)
   are replaced by their new place (`cogitaTrail`), so links in texts, pages, notifications, MCP results and
   bookmarks keep working. Settings stay in the part one opened them from.
+- **A tower's address is lasting** (2026-12-25, package 2 of the common goal): `#/workspace/learn/<base>/swiat/wieza/<id>`
+  (with `/<view>` before `wieza` only for another world view than the base's own) opens the world at that tower with its
+  box. The base is named by its UUID and the tower by its id, so the address stays valid while improved versions of the
+  world are imported into the same base (decision 13: the import keeps the ids of the entries it knows by their lasting
+  names). A lasting name works in place of the id (`…/wieza/@zs%2Ft%2Fkrzyz`, resolved through `byImportRef`); every
+  segment of the address is decoded on its own, so a name with „/” must be percent-encoded (`%2F`). The tower's „More”
+  copies the address („Copy address”, `cogita/pointsHere/CopyAddress.tsx`, `towerAddress.ts`) and lists **„Where I
+  spoke about this”**: the texts of the Scriptorium that point at the tower — day, title, where it was spoken, the place
+  in the text — newest first, each a link to the one page of the text at that point of its plan and that delivery
+  (`pointsHere/TextsHere.tsx`, from `textsAbout` of `library/pointsAt.ts`, loaded only when asked, computed after the
+  page has opened; the app's screens hand that loader in, `textsHereProvide.ts`, so the service's import check, which
+  reaches the world map, never carries it), with the line that names the Scriptoria not open in this tab
+  (`ui/Missing.tsx`). The page of an entry in Wiedza shows the same list. Check: `scripts/app-tower-address-check.mjs`.
+  „History → restore” on that page keeps the entry's `_ref`/`_refs` too (`cogita/restoreVersion.ts`, through
+  `keepNames`; `app-ref-names-check.mjs`, path 12).
+- **Joint 9: from a question into the world and back** (2026-12-25, package 4 of the common goal, DECISIONS.md A3.9).
+  A question of the Library's shelf (Temat or Dla kogo: a node of an index of the Scriptorium) names towers in `about`;
+  its page shows one button **„Ucz się”** (`cogita/learnHere/LearnHere.tsx`) with the name of the one next tower and
+  how many of them are conquered — never a list. The rule (`learnHere/nextTower.ts` `pickTower`): of the given towers,
+  in their order, the first one I have not conquered *now*; all conquered → the one that has faded most (the map's own
+  measure `guardianTone`; the same tone → the one whose level drops first; still the same → the first given); none of
+  them a tower → no button. „What the map already knows” is literally the map's model: `learnHere/towerStates.ts`
+  builds the same world (base world view, sub-world, loaded parts, paths for learning alone) and the same `ModelKeeper`
+  as `useWorldModel`, only without drawing and without regions (they do not change a tower). Computed, never stored.
+  From a page outside Cogita (`learnHere/learnHereLoad.ts` `nextTowerOf(base, entryIds, me)`, loaded after the page has
+  painted): the bases of the entries (open stores, else `/library/where`), the base opened read only as links between
+  worlds open it (`worlds.ts` `openWorld`: the list of readable bases once per tab, the store from this device's copy
+  plus what changed, its sources), its questions (kept per store state, the world screen finds them made), this
+  account's learner read only (`holderOfMe`; loaded again it only fetches what came since and takes in what another
+  learner of the same person held in this window). The computing itself is ≈ 3–10 ms for 117 towers (≈ 20–50 ms at
+  CPU 4×); the cost is opening the base, which the world screen then finds done.
+- **The way back is in the address.** The button links to the lasting tower address with the page it stands on:
+  `…/swiat/wieza/<id>?z=<that page without "#/">` (`ui/stage/stageModel.ts` `withBack`/`backOf`; the key `z` is the
+  one the pages' lists use for „where I came from”). A click also notes that page as the entry it came from (`cgFrom`,
+  as Cogita's tabs do). Out of the world: the map's ☰ → last button says „Back to the previous page” (so does the
+  stage's ‹, `StageSpec.leavesBack`) and leaves at once, the box and the map's levels with it (`regions/MapView.tsx`:
+  `leaveEntry` of the stage entry, where without a way back it closes one panel as before); Esc and the device's Back
+  step outwards as everywhere (box, map levels, world) and end on the same page. Either way `WorldScreen` waits until
+  the stage's own steps are out of the history (`afterStageBack`) and goes back to the very entry it came from
+  (`cogita/leaveTo.ts`, moved out of `CogitaHome.tsx`; the world's entries then lie ahead and go at the next step);
+  opened by the address alone (a new tab) it replaces the world's entry with that page. Without `?z=` the world is
+  left to the base's Nauka, as before.
+- **„In my questions”** (`pointsHere/QuestionsHere.tsx`, `questionsHereModel.ts`): the tower's „More” shows, above
+  „Where I spoke about this”, one quiet line with the questions of my index that name this tower in `about`, each a
+  link to its page on the shelf. Only from an index open in this tab; closed, it says nothing (the Missing line below
+  names the Scriptoria that are not open). Check: `scripts/app-learn-here-check.mjs` (pure rule and addresses; in a
+  browser a made-up question page → „Ucz się” → the world at that tower → back to that page, also with Back, Esc and
+  the address opened alone; the states equal the map's own model for every tower).
 - **The example from the brief** is a template: `templates/cogita/komentarz-biblijny.json` — *Komentarz* (Treść in
   blocks, Argumenty za, Zarzuty → Komentarz) and *Komentarz biblijny* (Fragment Pisma: a reference with a place to a
   Bible work; Komentarz). Its one adding method, „Komentarz do fragmentu Pisma", chooses the Bible once and types per
@@ -2416,8 +2466,9 @@ A lesson is a story played together — no parallel structure. Code: `cogita/les
 
 ### A class from a base, joined by QR code (2026-11-22)
 
-Whoever can let people into a base's area (or has a public base) creates a class from the base: Nauka → „Klasy" → a name → the QR
-code opens at once, full screen for the projector, with a live count of who joined. No new structure — `cogita/classes/`:
+Whoever can let people into a base's area (or has a public base) makes a class for the base: Nauka → „Klasy" → „Nowa klasa" (since
+2026-12-25 the class blueprint of People & Groups, see „A class is a group" below) → the QR code opens, full screen for the projector,
+with a live count of who joined. No new structure — `cogita/classes/`:
 
 - **What a class is** (`classes.ts`, pure part `classModel.ts`): an area (kind `class`, under the base's area so its data controller
   applies) with the role „Uczniowie" (`students`, reads the class and the base), Przyjęcia read by the teacher, the base remembered as
@@ -2433,6 +2484,25 @@ code opens at once, full screen for the projector, with a live count of who join
   (`LearnerHome.tsx`) with a running lesson on top, „Twoje klasy", tasks with deadlines. Chosen per account (prefs `shell`, sealed, plus
   this device); „Pełna wersja aplikacji" ↔ „Tylko nauka (widok ucznia)" in both menus.
 - Checks: `scripts/app-class-check.mjs` (11); LocalDB drive session scratchpad `cl/drive.mjs` (22).
+- **A class is a group** (2026-12-25, Cogita order package 5). Cogita no longer makes classes (`createClass` is gone). „Nowa klasa"
+  opens People & Groups' „Nowa grupa" (`groups/NewGroup.tsx`, prop `preferred="class"`) with the class blueprint chosen, under the
+  base's area when I lead it; when the group is made, `attachBase` (`classes.ts`) gives it the base in the same flow, and the QR code
+  follows when the group window closes. Groups I lead in which a position learns, without this base, are listed as „Użyj tej bazy w
+  <grupa>" — one tap. The plan is pure (`classModel.ts` `attachPlan`): remember `library:base-<id>` (like every class); for a base in
+  another area (`share`) the learning role AND the lead role (teachers) read the base's area; the intake is sealed for the lead role
+  (an intake for someone else gets a second envelope, `shareIntake`); ONE code: a live `class-join` stays, else the group's own
+  link of the learning position gets the class page as its aim and becomes `class-join` (same token as on the group's done screen),
+  a new link only if none is live and only by someone who leads the learning role. Nothing else is created.
+- **Who learns** = the group's learning role (`learnersOf` → joint 10 `learningRoleOf`), else the old `students` key. In a blueprint
+  class only who holds that role learns there (`learnsIn` — parents read the class but their answers do not go to it). Roster,
+  renewing the code (new link first, then the old revoked), deletion and the answers' class use it; sessions, lessons, contests,
+  `learn_batch`/`learn_due` are unchanged.
+- **Every teacher sees the progress:** `Progress.tsx` opens the intake through any envelope (`openIntakePrivate`), so whoever got
+  the teachers position (its link or „add to this role") sees the pupils in Nauka → „Postępy" of the base. The „Klasy" console itself
+  stays for who writes the base; a co-teacher cannot show or renew the code (the link is held by its maker's person).
+- **Old classes** keep their data and work as before (no group document → `students` key; listed, joinable, progress shown, never
+  offered for attaching). Checks: `scripts/app-class-group-check.mjs` (23); LocalDB rehearsal of „done when" (blueprint class →
+  attach → pupil joins by the code → creator and a second teacher both see the pupil's answers; an old class beside it).
 - **Part of the world** (2026-11-24, `classes/subWorld.ts`, editor `SubWorldEditor.tsx`): what the class sees on its map — the whole
   world or a part: tags (with subtags), single towers and, by default, everything they require. Stored as a view in the BASE (every
   student reads the base, also without an account; the class area's keys they do not): a copy of the base's world view with
@@ -2705,6 +2775,33 @@ tags, heat, glossary, passage lines), `PassageLines.tsx` (loading), `ReadingAnsw
   a kind with `word` and `meaning` makes its entries the glossary; words and forms are underlined case-insensitively, a tap
   shows the meaning.
 - Checks: `scripts/app-reading-check.mjs` (47).
+
+## What I know about people (2026-12-25, `cogita/notes/`)
+
+A quiet place, never learning: what I know about people — one line „who is this to me", dated notes, connections in my own
+words. It is a Cogita base of its own (store, entries, kinds, fields; no cards, no revisions, no map) in the `notes`
+collection of my personal area (`openNotes`, Library & Scriptorium), and it shows only in the person window of People &
+Groups, in its two places: `who` (the line, written right there) and `mine` (notes newest first, one line to add another,
+connections in both directions, own fields, „Forget what I know about this person").
+
+- **Kinds as data**: `cogita/notes/notesKinds.json` — `@notes/person` (`line`; `refs`, the entries People & Groups joins, as
+  addresses; `links`) and `@notes/note` (`day`, `text`, `whom`, `about`). Labels are keys of `cogitaNotes.json`, written into
+  the base at the first write in the language of that moment. The owner adds fields („Own fields"); they stand beside the
+  keys the app reads.
+- **Connections** `{word, to, back?, day?, label?}` are stored once, at the person who makes the claim; `to` is any address of
+  `core/address.ts` (person, group, appointment, text, tower). Only a person gets a way back; it is asked once per word and
+  known from then on (`knownBack`, read from the stored connections). The other side is computed (`personNoteOf`).
+- **Code**: `notesModel.ts` (pure), `personNotes.ts` (`entryFor`, `setLine`, `addNote`, `connect`, `search`, `forget`; making
+  one, taking over, own fields), `notesSource.ts` (where it lies: only an account with keys of its own has it, made at the
+  first write; a check puts a stand-in with `setNotesSource`), `notesFind.ts` (what a connection may lead to: what Ctrl K's
+  sources, the groups and the open bases find, or a pasted address — read there, never a source of them),
+  `NotesPlaces.tsx` (the two places, a source of „last contact", the lines and search words of „Osoby").
+- **When others may see** (a class, a live lesson, a presentation) both places stay folded and „last contact" shows no note.
+- **Two entries of one person**, joined later, show together and can be made one. Notes from before (`oldNoteTexts`) are
+  offered for taking over; the old text goes only on yes (`clearOldNoteText`).
+- **Nowhere else**: never in `loadedStores()`, so not in Wiedza/Nauka, the map, tower lists, Ctrl K, „points here", the
+  export of a base, the AI snapshot (refused) or the class screen; only `people/sectionsAll.ts` imports it.
+  Check: `scripts/app-notes-content-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification
 

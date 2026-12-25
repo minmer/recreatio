@@ -16,8 +16,8 @@
  *       opens the travel book with five sections;
  *   - 2026-12-24 (GUARDIANS-ORDER §4–§6) a challenge in the full screen: one tap starts it (no prediction, no self-rating, no size
  *     page) -> the guardians gather (one line over the map, a tap skips) -> the question with the whole screen, no clock, "?" and the
- *     book hidden -> every guardian gives way -> the end inside the stage -> back to the map, the full view staying; a retreat through
- *     the circle (the map with the guardians, Weiter / Zurückziehen) at once, without a warning;
+ *     book hidden -> every guardian gives way -> the end inside the stage -> back to the map, the full view staying; 2026-12-25
+ *     (owner) leaving at any time through "‹ Karte" (in place of the circle): straight back to the map, no end page, no warning;
  *   - changing the mode (embedded -> screen -> page -> embedded) never loses an open panel or a running challenge;
  *   - without the Fullscreen API (iPhone Safari) "screen" falls back to "page";
  *   - 3D (software GL) at 390x844 and 1366x768 besides the simple 2D drawing.
@@ -170,7 +170,7 @@ async function scenario(api, vp, m, query, tag) {
   ok(await api.eval(`!document.querySelector('.rg-helppop')`), `${tag}: a tap elsewhere closes ?`);
   /* 1. the region box: above its hub, Herausfordern + Kennenlernen + Mehr (GUARDIANS-ORDER §4) */
   await place(api, 'region', 'h:0');
-  ok(await api.until(`!!document.querySelector('.rg-box.is-region [data-rg-action=challenge]') && !!document.querySelector('.rg-box.is-region [data-rg-action=getToKnow]') && !!document.querySelector('.rg-box.is-region [data-rg-box-honest]')`, 6000), `${tag}: the region box has Herausfordern, Kennenlernen and the honest line`);
+  ok(await api.until(`!!document.querySelector('.rg-box.is-region [data-rg-action=challenge]') && !!document.querySelector('.rg-box.is-region [data-rg-action=getToKnow]') && !document.querySelector('.rg-box.is-region [data-rg-box-honest], .rg-box.is-region [data-rg-box-pale]')`, 6000), `${tag}: the region box has Herausfordern and Kennenlernen, and no text lines (owner 2026-12-25)`);
   await api.sleep(900);
   await measure(api, `${tag} region box`);
   await shot(api, `${tag}-region-box`);
@@ -348,20 +348,17 @@ async function attack(api, vp, m, query, tag) {
   if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: still the full view after the challenge`);
   await measure(api, `${tag} after challenge`);
   await shot(api, `${tag}-after`);
-  /* retreating at any time: the circle → the map with all guardians → Zurückziehen → the end page → the map */
+  /* 2026-12-25 (owner: "instead of that there should be a back button to the map") — leaving at any time: "‹ Karte" → straight back
+     to the map (no end page). Before: the circle → the map with all guardians → Zurückziehen → the end page → the map. */
   await place(api, 'region', 'h:1');
   if (await api.until(`!!document.querySelector('.rg-box [data-rg-action=challenge]')`, 6000)) {
     await api.eval(`document.querySelector('.rg-box [data-rg-action=challenge]').click()`);
     await api.until(`!!document.querySelector('[data-ch-moment]')`, 3000);
     await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away)')`, 5000);
-    await api.eval(`document.querySelector('[data-ch-circle]').click()`);
-    ok(await api.until(`!!document.querySelector('[data-ch-moment=pause]')`, 3000), `${tag}: the circle shows the map with the guardians, Weiter and Zurückziehen`);
-    await api.eval(`document.querySelector('[data-ch-moment=pause] [data-ch=retreat]').click()`);
-    ok(await api.until(`!!document.querySelector('[data-ch-end=retreat]')`, 3000), `${tag}: retreat at once, no warning`);
-    await api.eval(`document.querySelector('[data-ch=map]').click()`);
-    await api.sleep(500);
-    ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]')`), `${tag}: back on the map after retreating`);
+    ok(await api.eval(`!document.querySelector('[data-ch-circle], .cg-ch-circle') && !!document.querySelector('[data-ch-screen]:not(.is-away) [data-ch-back]')`), `${tag}: the back button "‹ Karte" in place of the circle`);
+    await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-ch-back]').click()`);
+    ok(await api.until(`!document.querySelector('[data-ch-end], [data-ch-screen]')`, 3000), `${tag}: one tap and back on the map (no end page, no warning)`);
   }
 }
 

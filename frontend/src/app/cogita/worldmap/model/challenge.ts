@@ -214,8 +214,12 @@ export function repeatCount(w: ChallengeWorld, due: ReadonlyMap<string, readonly
   return oneEach(w, uniq([...due].flatMap(([t, gs]) => gs.filter((g) => groupsOf(w, t).includes(g))))).length;
 }
 
-/** A guardian standing on the map (no challenge): one per tower that is not won — his lights, and whether his tower faded. */
-export interface StandingGuardian { readonly tower: string; readonly lights: number; readonly faded: boolean }
+/**
+ * A guardian standing on the map (no challenge): one per tower that is not won — his lights, whether his tower faded, and (2026-12-25,
+ * owner: the dots show how many lives are left and how many are taken) `known`: his tower's questions (one per fact) already answered
+ * with fresh evidence — the map draws them as light green dots before his light red ones.
+ */
+export interface StandingGuardian { readonly tower: string; readonly lights: number; readonly faded: boolean; readonly known: number }
 
 /**
  * 2026-12-25 (owner: "normally they are white, but when … I had conquered them, he gets a colour … green, yellow, orange or red, every
@@ -240,7 +244,7 @@ export function standingGuardians(w: ChallengeWorld, state: ModelState, towers: 
     const t = state.towers.get(id);
     if (t === undefined || t.conquered) continue;
     const lights = lifeOf(w, state, id).length;
-    if (lights > 0) out.push({ tower: id, lights, faded: t.faded });
+    if (lights > 0) out.push({ tower: id, lights, faded: t.faded, known: Math.max(0, oneEach(w, groupsOf(w, id)).length - lights) });
   }
   return out;
 }

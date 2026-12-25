@@ -8,7 +8,8 @@
  *   basin      a low round rim, its bottom, and one or two water surfaces (one: it rises; two: it cross-fades, reduced motion)
  *   plinths    one instanced prism per outline (triangle, square, pentagon …, round, the star): position, radius, sink, opacity;
  *              on its top a band along the edge in the guardian's colour (PLINTH_BAND), so the shape reads at a glance and as his
- *   guardians  `createGuardians` (one draw call); flowers: flattened forms, one draw call; lights: soft billboards, one draw call
+ *   guardians  `createGuardians` (one draw call); flowers: flattened forms, one draw call; the dots of life: billboards, one draw call
+ *              (2026-12-25: light red / light green in a thin ring, `m3Guardians.lifeColour` / `lifeRing`, the same as on the maps)
  * </code>
  * Rests: nothing here runs by itself — `draw` renders one frame when the wrapper asks. One WebGL context per scene; `dispose` frees
  * everything and loses the context on purpose.
@@ -19,7 +20,7 @@ import {
   InstancedMesh, LatheGeometry, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace,
   Vector2, WebGLRenderer, type Object3D
 } from 'three';
-import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, newPose } from '../m3Guardians';
+import { FLOWER_TONES, LIFE_RING_DAY, LIFE_RING_NIGHT, lifeColour, newPose } from '../m3Guardians';
 import { GuardianFrame } from '../m3GuardianFrame';
 import type { M3Palette, Rgb } from '../m3Types';
 import { createGuardians, type GuardColours } from './models/figure';
@@ -35,11 +36,11 @@ interface ArenaTones {
 }
 const DAY: ArenaTones = {
   top: [224, 216, 199], side: [178, 168, 150], inlay: [200, 190, 170], plinth: [196, 188, 172], plinthTop: [232, 226, 214],
-  rim: [204, 196, 180], bottom: [188, 192, 184], water: [118, 168, 188], ring: [150, 112, 50]
+  rim: [204, 196, 180], bottom: [188, 192, 184], water: [118, 168, 188], ring: LIFE_RING_DAY
 };
 const NIGHT: ArenaTones = {
   top: [74, 77, 92], side: [44, 46, 58], inlay: [92, 95, 112], plinth: [90, 93, 110], plinthTop: [118, 121, 140],
-  rim: [96, 99, 116], bottom: [50, 56, 70], water: [74, 124, 154], ring: [176, 136, 70]
+  rim: [96, 99, 116], bottom: [50, 56, 70], water: [74, 124, 154], ring: LIFE_RING_NIGHT
 };
 /** The light of the map (`m3Kit.lightingOf`) needs a palette: the arena's calm sky and land (the other colours are not read). */
 function paletteOf(dark: boolean): M3Palette {
@@ -94,7 +95,8 @@ void main() {
   gl_FragColor = vec4(fogged(c, vW), vA);
 }
 `;
-/** A soft light that always faces the camera: a bright core, a thin darker ring (readable on the light floor), a soft halo. */
+/** A dot that always faces the camera (2026-12-25): its fill to 0.4 of its radius, a thin dark ring to 0.5 (readable on the light floor),
+ *  a faint glow beyond (stronger at night: `uHalo`). The travelling light (ring 0): fill and glow only. */
 const LIGHT_VS = /* glsl */ `
 attribute vec4 aP;
 attribute vec4 aL;
@@ -113,6 +115,7 @@ void main() {
 `;
 const LIGHT_FS = /* glsl */ `
 uniform vec3 uRingCol;
+uniform float uHalo;
 varying vec2 vUv;
 varying vec4 vL;
 varying float vRing;
@@ -123,9 +126,9 @@ vec4 over(vec4 s, vec4 d) {
 void main() {
   float r = length(vUv);
   if (r > 1.0) discard;
-  float core = 1.0 - smoothstep(0.36, 0.44, r);
-  float ring = (smoothstep(0.34, 0.42, r) - smoothstep(0.5, 0.58, r)) * max(vRing, 0.0) * 0.55;
-  float halo = (1.0 - smoothstep(0.42, 1.0, r)) * 0.42 * step(0.0, vRing);
+  float core = 1.0 - smoothstep(0.38, 0.42, r);
+  float ring = (1.0 - smoothstep(0.48, 0.52, r)) * max(vRing, 0.0) * 0.92;
+  float halo = (1.0 - smoothstep(0.5, 1.0, r)) * (vRing > 0.0 ? uHalo : 0.42) * step(0.0, vRing);
   vec4 acc = vec4(vL.rgb, halo);
   acc = over(vec4(uRingCol, ring), acc);
   acc = over(vec4(vL.rgb, core), acc);
@@ -273,7 +276,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
   let gColours: GuardColours[] = [];
   /* The lights: one billboard quad, per instance its middle and diameter (aP), colour and opacity (aL), ring (aRing). */
   const lightGeo = new PlaneGeometry(1, 1);
-  const lightMat = new ShaderMaterial({ vertexShader: LIGHT_VS, fragmentShader: LIGHT_FS, uniforms: { uRingCol: { value: c01(DAY.ring) } }, transparent: true, depthWrite: false, depthTest: true });
+  const lightMat = new ShaderMaterial({ vertexShader: LIGHT_VS, fragmentShader: LIGHT_FS, uniforms: { uRingCol: { value: c01(DAY.ring) }, uHalo: { value: 0.08 } }, transparent: true, depthWrite: false, depthTest: true });
   let lightCap = 0;
   let lightMesh: InstancedMesh | null = null;
   let aP: InstancedBufferAttribute | null = null, aL: InstancedBufferAttribute | null = null, aR: InstancedBufferAttribute | null = null;
@@ -350,6 +353,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
         palDark = dark;
         setLight(U, paletteOf(dark));
         lightMat.uniforms.uRingCol!.value = c01((dark ? NIGHT : DAY).ring);
+        lightMat.uniforms.uHalo!.value = dark ? 0.3 : 0.08;
       }
       build(L, dark);
       const t = dark ? NIGHT : DAY;
@@ -405,7 +409,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
       ensureLights(d.lights.length);
       const P = aP!.array as Float32Array, C = aL!.array as Float32Array, Rg = aR!.array as Float32Array;
       d.lights.forEach((l, i) => {
-        const c = l.warm ? LIGHT_WARM : LIGHT_COOL;
+        const c = lifeColour(l.g);
         P[i * 4] = l.x; P[i * 4 + 1] = l.z; P[i * 4 + 2] = -l.y; P[i * 4 + 3] = l.d;
         C[i * 4] = c[0] / 255; C[i * 4 + 1] = c[1] / 255; C[i * 4 + 2] = c[2] / 255; C[i * 4 + 3] = l.a;
         Rg[i] = l.ring;

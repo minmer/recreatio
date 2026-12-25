@@ -332,7 +332,7 @@
     "add": "Dodaj do rozmowy",
     "nameSaved": "Zapisano Twoją nazwę w tej rozmowie.",
     "myName": "Jak nazywasz się w tej rozmowie",
-    "myNameHint": "Widzą ją tylko uczestnicy — jest zaszyfrowana tak, że czyta ją tylko grupa.",
+    "myNameHint": "Widzą ją tylko ci, którzy czytają tę rozmowę.",
     "noSeatsWrite": "Osoby z linkiem do tej grupy i z dołączonych formularzy też tu piszą — na razie nie ma żadnej.",
     "noSeatsRead": "Osoby z linkiem do tej grupy i z dołączonych formularzy też tu czytają — na razie nie ma żadnej.",
     "seatNotOpened": "jeszcze nie otworzyła rozmowy",
@@ -350,7 +350,10 @@
     "stReadersValue": "{roles} ról z dostępem do grupy + {seats} z linkiem",
     "stModules": "„Napisz do nas” z tą grupą",
     "stNoModule": "żaden — tę rozmowę zaczęto ze strony osoby albo z listy rozmów",
-    "stHint": "Dwie rozmowy są w tej samej grupie tylko wtedy, gdy ID grupy jest takie samo."
+    "stHint": "Dwie rozmowy są w tej samej grupie tylko wtedy, gdy ID grupy jest takie samo.",
+    "seatHint": "Osoba z formularza czyta i pisze tutaj bez konta — tylko w tej rozmowie, nigdzie indziej w grupie.",
+    "addInGroup": "Kto ma tu czytać, zostaje dodany do grupy — i wtedy czyta każdą rozmowę z osobą z formularza.",
+    "addInGroupLink": "Otwórz grupę"
   },
   "link": {
     "given": "Imię",

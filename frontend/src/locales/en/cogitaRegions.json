@@ -122,7 +122,7 @@
     "borderRegion": "thinner line — the border between regions and their parts",
     "borderField": "faint line, close up — the border between two towers' fields",
     "guardian": "a Guardian of Knowledge: one stands on every tower here that is not yours yet",
-    "lights": "the small lights over his head: one for each question still missing (a warmer one: answered wrongly in a challenge)",
+    "lights": "the dots over his head: a light red one for each question still missing, a light green one for each one you know",
     "talkBubble": "a speech bubble over a person: you can talk to her now",
     "talkLock": "a small lock over a person: she asks a few questions first"
   },
@@ -430,5 +430,20 @@
       "other": "and {count} more — all on its page (⋯)"
     },
     "way": "Show me the way to {name}"
+  },
+  "home": {
+    "learn": "Learn",
+    "learnSays": "Learn: {name}",
+    "repeat": "Repeat",
+    "repeatSays": "Repeat in the arena: {name}",
+    "listen": "Listen",
+    "listenSays": "Listen: {name}",
+    "again": "Hear again",
+    "againSays": "Hear again: {name}",
+    "lab": "Laboratory",
+    "labSays": "Laboratory: {name}",
+    "workshop": "Workshop",
+    "workshopSays": "Open the workshop: {name}",
+    "edge": "To the house"
   }
 }

@@ -12,6 +12,9 @@
  *   9. the builder from synthetic worlds (86 and 600 towers, regions as in the regions view): what stands at each level, colours,
  *      ribbons, labs; the CPU model (trees never on a tower);
  *  10. three.js stays in the lazy chunk: Map3D's own bundle has no WebGLRenderer; the GL part is a separate chunk.
+ *  13. 2026-12-25 the conquered look: the banner's colour follows the held tone (the guardians' hues); its pole never shorter than
+ *      BANNER_MIN_PX at the farthest zoom (measured by projecting the kit's instance matrices); a conquered tower differs from a stub
+ *      or a locked drum in colour (its pale top) and in silhouette (plaza, banner, no crown).
  *
  *   node scripts/app-wm-3d-check.mjs
  */
@@ -41,6 +44,10 @@ export { PATH_BACK, PATH_ON_TINT, PATH_SOFT, pathLook } from './map3d/m3Own';
 export * as Fields from './regions/rgFields';
 export { pathTo } from './regions/rgBuild';
 export * as Tower from './map3d/gl/models/tower';
+export * as Banner from './map3d/m3Banner';
+export { toneHue } from './map3d/m3Guardians';
+export { lightUniforms } from './map3d/gl/m3Kit';
+export { Group, Matrix4, Vector3 as V3 } from 'three';
 export { PerspectiveCamera, Vector3 } from 'three';
 import { generatedWorld, fakeLearner, chemiaShaped, gospelsShaped } from './wmFixtures';
 import { islandFresh } from './regions/rgIsland';
@@ -1129,6 +1136,99 @@ for (const NP of [86, 600]) {
   const b = new Anim.M3Anim(); b.settle(); b.setReveal('z', [0, 0, 10, 10], 10, 'reduced');
   check('r9 reveal: a newly focused region is scanned from its centre over its reach; none at the first input, with reduced motion or for the same focus',
     first === 1 && Math.abs(mid.k - 0.5) < 1e-9 && end.k === 1 && at.x === 100 && at.y === 50 && Math.abs(at.r - Math.hypot(200, 100) / 2) < 1e-9 && a.busy(2000 + Anim.REVEAL_MS - 1) && same > 0.4 && b.revealAt(10).k === 1);
+}
+
+/* -- 13. 2026-12-25 — the conquered look (`m3Banner.ts`, `gl/models/tower.ts`): the banner, its tone, its size, the plaza ---------- */
+{
+  const T = X.Tower, B = X.Banner;
+  /* (a) The banner's colour follows the held tone: its OKLCh hue is the guardians' hue of that tone (`toneHue`), by day and in the dark look. */
+  const okHue = (c) => {
+    const lin = (v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+    const [r, g, b] = c.map(lin);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, Bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return ((Math.atan2(Bb, A) * 180) / Math.PI + 360) % 360;
+  };
+  const angle = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+  let worstHue = 0;
+  for (const dark of [false, true]) for (let k = 0; k <= 28; k += 1) { const tone = 0.3 + (0.7 * k) / 28; worstHue = Math.max(worstHue, angle(okHue(B.bannerColour(tone, dark)), X.toneHue(tone))); }
+  const fresh = okHue(B.bannerColour(1, false)), half = okHue(B.bannerColour(0.65, false)), late = okHue(B.bannerColour(0.3, false));
+  check(`conquered look: the banner's colour follows the held tone — the guardians' hue (toneHue) within 6° (worst ${worstHue.toFixed(1)}°): just won green ${fresh.toFixed(0)}°, half held yellow ${half.toFixed(0)}°, near its end orange ${late.toFixed(0)}°`,
+    worstHue <= 6 && fresh >= 125 && half >= 70 && half > late && late <= 62);
+  /* The builder hands the tone over: the host's (`RegionLayer.held`, MapView: guardianTone) when given, else the scene's (`heldOfPlace`). */
+  {
+    /* (the synthetic world conquers nothing: every third place is made conquered, in turn fresh, soon due and with a few / some / many cards due) */
+    const W = worlds[86], v0 = W.s.view(null, null), kinds = [[false, 0, 'green'], [false, 0, 'yellow'], [true, 0.1, 'orange'], [true, 0.3, 'orange'], [true, 0.7, 'orange']];
+    const places = v0.scene.places.map((p, i) => (i % 3 === 0 ? { ...p, conquered: true, due: kinds[(i / 3) % 5][0], dueShare: kinds[(i / 3) % 5][1], dot: kinds[(i / 3) % 5][2] } : { ...p, conquered: false }));
+    const v = { layer: v0.layer, scene: { ...v0.scene, places, byId: new Map(places.map((p) => [p.id, p])) } };
+    const towersOf = (layer) => X.map3DInputOf({ island: W.s.island, layer, scene: v.scene, palette: W.s.palette, heightScale: 1, pillarWidth: 1, focus: null, chosen: null, goal: null }).towers;
+    const plain = towersOf(v.layer), conq = plain.filter((t) => t.conquered);
+    const given = towersOf({ ...v.layer, held: new Map(conq.map((t, i) => [t.id, i % 2 === 0 ? 0.42 : 0.9])) }).filter((t) => t.conquered);
+    check(`conquered look: the builder hands the held tone over — the host's when given (${given.length} towers), else the scene's (${[...new Set(conq.map((t) => t.held))].join(', ')}); none on a tower not conquered`,
+      conq.length > 10 && new Set(conq.map((t) => t.held)).size === 5 && plain.every((t) => (t.conquered ? [1, 0.65, 0.55, 0.42, 0.3].includes(t.held) : t.held === undefined)) && given.every((t, i) => t.held === (i % 2 === 0 ? 0.42 : 0.9)));
+  }
+
+  /* (b) Never smaller than BANNER_MIN_PX at the farthest zoom: the kit fed every third tower of the island as conquered, its banners'
+     instance matrices projected with the camera (pole: the translation up by the y scale). */
+  for (const NP of [86, 600]) {
+    const W = worlds[NP], m = W.model, isl = W.levels.island;
+    const list = isl.towers.map((t, i) => ({ t: i % 3 === 0 ? { ...t, conquered: true, attackable: false, held: 0.3 + (0.7 * ((i * 7) % 10)) / 9, perfect: i % 9 === 0 } : t, foot: 0, h: t.height, flag: 1 }));
+    const want = list.filter((d) => d.t.conquered).length, stars = list.filter((d) => d.t.conquered && d.t.perfect).length;
+    const span = Math.max(m.input.box[2] - m.input.box[0], m.input.box[3] - m.input.box[1]);
+    for (const [tier, vp] of [['phone', { w: 390, h: 844 }], ['desktop', { w: 1280, h: 800 }]]) {
+      const L = Cam.limitsOf(m.input.box, vp, m.typical);
+      const kit = T.createTowers(new X.Group(), X.lightUniforms(), tier);
+      for (const [far, dist] of [['island', L.islandDist], ['farthest', L.maxDist]]) {
+        const c = { ...Cam.fitCam(m.input.box, vp, 0, Cam.TILT_DEFAULT), dist };
+        const M = Cam.matricesOf(c, vp, span), pxK = (2 * Math.tan((Cam.FOV * DEG) / 2)) / vp.h;
+        kit.update(list, isl.palette, 0, { eye: M.eye, pxK });
+        const dr = kit.drawn(), mesh = kit.bannerMeshes().banner, mat = new X.Matrix4(), e = mat.elements;
+        let min = Infinity, shown = 0;
+        for (let i = 0; i < mesh.count; i += 1) {
+          mesh.getMatrixAt(i, mat);
+          const len = Math.hypot(e[4], e[5], e[6]);
+          const a = Cam.projectM(M, vp, [e[12], e[13], e[14]]), b = Cam.projectM(M, vp, [e[12], e[13] + len, e[14]]);
+          if (a.w > 0 && a.x >= 0 && a.x <= vp.w && a.y >= 0 && a.y <= vp.h) { shown += 1; min = Math.min(min, Math.hypot(a.x - b.x, a.y - b.y)); }
+        }
+        check(`conquered look ${NP} ${tier} at the ${far} zoom (${dist.toFixed(0)} u): every conquered tower carries its banner (${dr.banners}/${want}, ★ ${dr.stars}/${stars}); the shortest pole on the screen ${min.toFixed(1)} px ≥ ${B.BANNER_MIN_PX[tier]} px (${shown} measured; the kit's estimate ${dr.minPx.toFixed(1)})`,
+          dr.banners === want && mesh.count === want && dr.stars === stars && shown > want * 0.5 && min >= B.BANNER_MIN_PX[tier] - 0.5);
+      }
+      kit.dispose();
+    }
+  }
+
+  /* (c) It differs from a stub and a locked drum — in colour: the plaza's pale top against every other tower's body and crown (seen
+     from above, as the light makes them) and against the land; in silhouette: wider than any tower, a pole above, no crown; a stub
+     (narrow, low) and a locked drum (plates, crown) carry no banner. */
+  for (const [name, pal] of [['dark', 12], ['light', 12], ['day', 7], ['day', 12], ['day', 19]].map(([l, h]) => [`${l}@${h}`, X.mapPalette(l, h)])) {
+    const K = T.lightOn(pal), seen = (c, k) => [c[0] * k[0], c[1] * k[1], c[2] * k[2]];
+    const stone = seen(B.stoneOf(pal.dark), K.top), ground = seen(pal.land, K.top);
+    const others = new Map();
+    for (const NP of [86, 600]) for (const lvl of ['island', 'leaf']) {
+      const v = worlds[NP].s.view(lvl === 'island' ? null : worlds[NP].leafKey, null);
+      for (const t of X.map3DInputOf({ island: worlds[NP].s.island, layer: v.layer, scene: v.scene, palette: pal, heightScale: 1, pillarWidth: 1, focus: lvl === 'island' ? null : worlds[NP].leafKey, chosen: null, goal: null }).towers) {
+        if (t.conquered) continue;
+        const o = T.towerTones(t.colour, pal);
+        others.set(`b${t.colour.map(Math.round)}`, seen(o.body, K.top)); others.set(`c${t.colour.map(Math.round)}`, seen(o.crown, K.top));
+      }
+    }
+    /* On a pale land (the light look at noon) the pale top alone does not part from the land: its fully lit ring outlines it. */
+    const worst = Math.min(...[...others.values()].map((c) => T.contrastOf(stone, c))), onLand = T.contrastOf(stone, ground);
+    const ring = seen(pal.lit, K.ring), ringLand = T.contrastOf(ring, ground), parts = Math.max(onLand, ringLand);
+    console.log(`     ${name}: plaza top vs ${others.size} body/crown tones worst ${worst.toFixed(2)}:1, vs the land ${onLand.toFixed(2)}:1; its lit ring vs the land ${ringLand.toFixed(2)}:1, vs its top ${T.contrastOf(ring, stone).toFixed(2)}:1`);
+    check(`conquered look ${name}: the plaza's pale top stands apart from every other tower's body and crown (≥ 1.4:1, worst ${worst.toFixed(2)}); the plaza parts from the land by its top or its fully lit ring (≥ 1.6:1, ${parts.toFixed(2)})`, worst >= 1.4 && parts >= 1.6);
+  }
+  {
+    const base = worlds[86].levels.leaf.towers.find((t) => !t.conquered && t.levels > 0);
+    const conq = { ...base, id: 'conq', conquered: true, attackable: false, held: 1, discs: 0, height: 2 };
+    const stub = { ...base, id: 'stub', x: base.x + 40, conquered: false, attackable: false, discs: 0, height: 0.4 };
+    const locked = { ...base, id: 'locked', x: base.x - 40, conquered: false, attackable: false, discs: 2, height: 2 * base.discH + 6 };
+    const kit = T.createTowers(new X.Group(), X.lightUniforms(), 'desktop');
+    kit.update([conq, stub, locked].map((t) => ({ t, foot: 0, h: t.height, flag: 1 })), worlds[86].levels.leaf.palette, 2);
+    check(`conquered look: silhouette — the plaza ${B.PLAZA_R} r wide (a tower 1, a stub ${T.STUB_R}, plates ${T.PLATE_R}), its pole ${B.BANNER_POLE} r high over it, no crown; only the conquered tower carries a banner (${JSON.stringify(kit.drawn().ids)})`,
+      B.PLAZA_R > 1 && B.PLAZA_R >= T.PLATE_R && T.STUB_R < 0.7 && B.BANNER_POLE >= 1.2 && JSON.stringify(kit.drawn().ids) === '["conq"]');
+    kit.dispose();
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

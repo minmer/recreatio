@@ -1,15 +1,12 @@
 /**
  * 2026-12-24 (guardians order §6, §7) — THE QUESTION SCREEN of a challenge and of a talk with a person. The question has the whole
- * screen: the ordinary `CardFace`, and at the top left ONLY the circle — the guardian (or the person) as a small figure of the four
- * round forms of the map's people (`map3d/gl/models/figure.ts` `personSpheres`, seen from the front), with a ring of his lights round
- * him: one soft light for each question still missing (warmer: won back by a wrong answer); from 13 on one short arc of light that
- * gets shorter. No countdown, no timer, no progress counter. After an answer that was not right the card shows the right answer and
- * its explanation, with "Weiter" (`onNext`). Keyboard: the circle is a button, the card is CardFace's own; Escape is the run's.
- * 2026-12-25 (owner: "there's information who is asking"; "from the down they are coming up something like his strengths";
- * documentation/world-map/ARENA.md): beside the circle one line who asks and how many of his questions wait (`who`); in the circle the
- * ring holds his life (the cool lights), his strength (the warm ones) stands as a small column at his right side, filling from below;
- * his colour is the map's: white while his tower was never conquered, green … red once it was (`tone`). Every answer, right or
- * wrong, shows on the card and stays until "Dalej" (`onNext`).
+ * screen: the ordinary `CardFace`; after an answer the card shows it (the right answer, its explanation) with "Dalej" (`onNext`). No
+ * countdown, no timer, no progress counter.
+ * 2026-12-25 (owner: "there's information who is asking"; "this sign should be removed entirely, and instead of that there should be a
+ * back button to the map"; documentation/world-map/ARENA.md): at the top left ONE back button "‹ Map" (`onBack`: the challenge ends as
+ * a step back with nothing lost and the map comes back; a talk: "later"), beside it who asks and one quiet line (how many of his
+ * questions wait, his strength). His life is shown over him in the arena (dots), no longer in a circle here. Escape is the run's (the
+ * same as the button).
  * Presentational: the run (ChallengeRun / PersonTalk) decides everything.
  */
 
@@ -20,21 +17,16 @@ import type { Card } from '../../cardBasics';
 import { CardFace, type CardStats } from '../../CardFace';
 import type { Outcome } from '../../check';
 import type { CogitaLibrary } from '../../store';
+import { Icon } from '../../../ui/icons';
 import { guardianColour, hashOf } from '../map3d/m3Guardians';
 import './challenge.css';
 
-/** Who sits in the circle. */
+/** A small figure of a guardian or a person (the talk's end panel: the person with the speech bubble). */
 export interface CircleFigure {
   readonly kind: 'guardian' | 'person';
   /** The tower (guardian) or the episode (person): the small colour difference comes from it. */
   readonly id: string;
   readonly name: string;
-  /** The lights still missing (the life); `warm`: won back by a wrong answer. */
-  readonly lights: readonly { readonly warm: boolean }[];
-  /** The life at the start of the run (≥ lights.length): the arc of a long life shortens against it. */
-  readonly of?: number;
-  /** 0 … GROW_MAX: a wrong answer made him grow a little. */
-  readonly grown?: number;
   /** A person's own colour (the story's); absent: a warm default. */
   readonly colour?: string;
   /** A person: still a lock, or the speech bubble once one can talk. */
@@ -42,9 +34,6 @@ export interface CircleFigure {
   /** A guardian's colour: absent or null white (his tower never conquered), 0 … 1 green … red (`model/challenge.guardianTone`). */
   readonly tone?: number | null;
 }
-
-/** Up to this many lights stand as single lights in the ring; more: one arc of light. */
-export const RING_DOTS = 12;
 
 const rgb = (c: readonly [number, number, number]): string => `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`;
 
@@ -57,91 +46,22 @@ export function figureColours(f: Pick<CircleFigure, 'kind' | 'id' | 'colour' | '
   return { body: `hsl(${hue.toFixed(0)} 46% 54%)`, head: `hsl(${hue.toFixed(0)} 32% 76%)`, feet: `hsl(${hue.toFixed(0)} 46% 40%)` };
 }
 
-/** Where the single lights stand on the ring (from the top, clockwise; an even spread). */
-export function ringDots(n: number, r: number): readonly { readonly x: number; readonly y: number }[] {
-  const out: { x: number; y: number }[] = [];
-  /* A few lights hang together above the head (as on the map); many go round the whole ring. */
-  const span = n <= 7 ? Math.min(2 * Math.PI, (n - 1) * 0.42 + 0.0001) : 2 * Math.PI * (1 - 1 / n);
-  for (let i = 0; i < n; i += 1) {
-    const a = n === 1 ? 0 : -span / 2 + (span * i) / (n - 1);
-    out.push({ x: +(r * Math.sin(a)).toFixed(2), y: +(-r * Math.cos(a)).toFixed(2) });
-  }
-  return out;
-}
-
-/** The arc of a long life: from the top, clockwise, `share` of the ring. */
-function arcPath(r: number, share: number): string {
-  const s = Math.max(0.02, Math.min(0.999, share));
-  const a = 2 * Math.PI * s;
-  const x = r * Math.sin(a), y = -r * Math.cos(a);
-  return `M 0 ${-r} A ${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`;
-}
-
-/** Up to this many strength lights stand one over the other beside him; more: one warm bar with its number. */
-export const STRENGTH_DOTS = 4;
-
-/** How many growth steps the circle shows (challenge.css: data-grown 1 … 4). */
-export const CIRCLE_GROW = 4;
-
-/** The circle's picture: the figure (feet, body, head — the front view of `personSpheres(-1)`), the ring and its lights. */
+/** The small figure: feet, body, head — the front view of `personSpheres(-1)` — and a person's sign (lock or speech bubble). */
 export function FigureCircle({ figure }: { readonly figure: CircleFigure }) {
   const c = figureColours(figure);
-  const n = figure.lights.length;
-  const warm = figure.lights.filter((l) => l.warm).length;
-  /* The circle's own limit: the four steps challenge.css can show inside the ring (the world's GROW_CAP grew to 5 with MOTION-ORDER W5;
-     a fifth step here would fall back to no growth at all and the figure would cover the lights on the ring). */
-  const grown = Math.max(0, Math.min(CIRCLE_GROW, Math.round(figure.grown ?? 0)));
-  const R = 27;
-  /* His life on the ring (the cool lights), his strength beside him (the warm ones, from below). */
-  const cool = Math.max(0, n - warm);
-  const dots = cool <= RING_DOTS ? ringDots(cool, R) : [];
-  const dotR = cool <= 7 ? 3.5 : 2.5;
-  const strength = warm <= STRENGTH_DOTS ? Array.from({ length: warm }, (_, i) => 14.5 - i * 6.2) : [];
   /* A person's body is not white: the outline only keeps a white guardian readable on a light ground. */
   const line = figure.kind === 'guardian' ? c.feet : 'none';
   return (
-    <svg className="cg-ch-fig" viewBox="-32 -32 64 64" aria-hidden="true" focusable="false" data-ch-lights={n} data-ch-warm={warm} data-ch-grown={grown}
+    <svg className="cg-ch-fig" viewBox="-32 -32 64 64" aria-hidden="true" focusable="false"
       data-ch-tone={figure.kind !== 'guardian' ? undefined : figure.tone == null ? 'white' : figure.tone.toFixed(2)}>
-      <circle className="cg-ch-ringbase" r={R} />
-      <g className="cg-ch-person" data-grown={grown}>
+      <circle className="cg-ch-ringbase" r={27} />
+      <g className="cg-ch-person">
         {/* Two feet, a body, a head: the four round forms of the map's people (figure.ts, standing, front view, 36 units high). */}
         <ellipse cx={-4} cy={13.4} rx={4} ry={3.6} fill={c.feet} />
         <ellipse cx={4} cy={13.4} rx={4} ry={3.6} fill={c.feet} />
         <ellipse cx={0} cy={0.8} rx={7.9} ry={9.7} fill={c.body} stroke={line} strokeOpacity={0.55} strokeWidth={0.7} />
         <circle cx={0} cy={-13.2} r={5.4} fill={c.head} stroke={line} strokeOpacity={0.55} strokeWidth={0.7} />
       </g>
-      {cool > RING_DOTS ? (
-        <g className="cg-ch-lights" data-ch-arc="">
-          <path className="cg-ch-arc-glow" d={arcPath(R, cool / Math.max(cool, (figure.of ?? n) - warm))} />
-          <path className="cg-ch-arc" d={arcPath(R, cool / Math.max(cool, (figure.of ?? n) - warm))} />
-          <text className="cg-ch-count" x={0} y={R - 3}>{cool}</text>
-        </g>
-      ) : (
-        <g className="cg-ch-lights">
-          {dots.map((d, i) => (
-            <g key={i} className="cg-ch-light" data-ch-light="cool">
-              <circle className="cg-ch-glow" cx={d.x} cy={d.y} r={dotR * 1.9} />
-              <circle className="cg-ch-dot" cx={d.x} cy={d.y} r={dotR} />
-            </g>
-          ))}
-        </g>
-      )}
-      {warm > 0 && (warm <= STRENGTH_DOTS ? (
-        <g className="cg-ch-strength" data-ch-strength={warm}>
-          {strength.map((y, i) => (
-            <g key={i} className="cg-ch-light is-warm" data-ch-light="warm">
-              <circle className="cg-ch-glow" cx={15} cy={y} r={2.6 * 1.7} />
-              <circle className="cg-ch-dot" cx={15} cy={y} r={2.6} />
-            </g>
-          ))}
-        </g>
-      ) : (
-        <g className="cg-ch-strength" data-ch-strength={warm}>
-          <path className="cg-ch-arc-glow is-warm" d="M 15 16 V -6" />
-          <path className="cg-ch-arc is-warm" d="M 15 16 V -6" />
-          <text className="cg-ch-count" x={15} y={-11}>{warm}</text>
-        </g>
-      ))}
       {figure.talk === 'lock' && (
         <g className="cg-ch-talk" data-ch-talk="lock" transform="translate(19 -19)">
           <circle r={7} className="cg-ch-talkbg" />
@@ -162,12 +82,22 @@ export function FigureCircle({ figure }: { readonly figure: CircleFigure }) {
 /** What the run needs of the learner for the card's own statistics button (`Learner` fits). */
 export type ScreenStats = CardStats | null;
 
+/** Who asks (for the screen's data and the checks): his tower or the person's episode, his lives now (held / taken), his growth. */
+export interface ScreenWho {
+  readonly kind: 'guardian' | 'person';
+  readonly id: string;
+  readonly lights?: number;
+  readonly taken?: number;
+  readonly grown?: number;
+  readonly tone?: number | null;
+}
+
 export interface QuestionScreenProps {
-  readonly figure: CircleFigure;
-  /** The circle's name for screen readers (who, how many questions, what a tap does). */
-  readonly circleLabel: string;
-  /** A tap on the circle: the challenge shows the map with all guardians; a talk offers to stop. */
-  readonly onCircle: () => void;
+  readonly figure: ScreenWho;
+  /** The back button: its short word ("Map") and its name for screen readers (it holds the word: "Back to the map"). */
+  readonly back: { readonly word: string; readonly label: string };
+  /** A tap on the back button (or Escape, the run's): the challenge ends as a step back and the map comes back; a talk: later. */
+  readonly onBack: () => void;
   /** The card to ask (a variant of the asked group); null: none can be shown (`noCard` instead). */
   readonly card: Card | null;
   /** Changes with every question (a new CardFace). */
@@ -176,7 +106,7 @@ export interface QuestionScreenProps {
   readonly lib?: CogitaLibrary;
   readonly lang?: Lang;
   readonly onAnswered: (outcome: Outcome, given: unknown, ms: number) => void;
-  /** After an answer that was not right: "Weiter" under the right answer and its explanation. */
+  /** After an answer: "Dalej" under the verdict, the right answer and its explanation. */
   readonly onNext?: () => void;
   readonly nextLabel?: string;
   /** One quiet line under the card after the answer (a talk: "we will come back to this one"). */
@@ -185,14 +115,14 @@ export interface QuestionScreenProps {
   readonly status?: string;
   /** Shown instead of the card when there is none. */
   readonly noCard?: ReactNode;
-  /** Beside the circle: who asks, and one quiet line under it (how many of his questions wait, his strength). */
+  /** Beside the back button: who asks, and one quiet line under it (how many of his questions wait, his strength). */
   readonly who?: { readonly title: string; readonly line?: string };
   /** A map moment shows: the screen stays mounted (the card keeps its answer) but is not seen. */
   readonly away?: boolean;
 }
 
 export function QuestionScreen(p: QuestionScreenProps) {
-  /* Back from the map after an answer that was not right: "Weiter" takes the focus (it could not while it was unseen). */
+  /* Back from the map after an answer: "Dalej" takes the focus (it could not while it was unseen). */
   const root = useRef<HTMLElement | null>(null);
   const wasAway = useRef(p.away === true);
   /* 2026-12-24 (MOTION-ORDER M9) — the next question rises in (.mo-next, 6 px, 180 ms); the first one stands at once (first showing). */
@@ -201,11 +131,13 @@ export function QuestionScreen(p: QuestionScreenProps) {
     if (wasAway.current && p.away !== true) root.current?.querySelector<HTMLButtonElement>('[data-card-next]')?.focus({ preventScroll: true });
     wasAway.current = p.away === true;
   }, [p.away]);
+  const f = p.figure;
   return (
-    <section ref={root} className={`cg-ch-screen${p.away === true ? ' is-away' : ''}`} data-ch-screen={p.figure.kind} data-ch-who={p.figure.id} aria-hidden={p.away === true ? true : undefined}>
+    <section ref={root} className={`cg-ch-screen${p.away === true ? ' is-away' : ''}`} data-ch-screen={f.kind} data-ch-who={f.id} aria-hidden={p.away === true ? true : undefined}
+      data-ch-lights={f.lights} data-ch-taken={f.taken} data-ch-grown={f.grown} data-ch-tone={f.kind !== 'guardian' ? undefined : f.tone == null ? 'white' : f.tone.toFixed(2)}>
       <header className="cg-ch-top">
-        <button type="button" className="cg-ch-circle" onClick={p.onCircle} aria-label={p.circleLabel} title={p.circleLabel} data-ch-circle={p.figure.id}>
-          <FigureCircle figure={p.figure} />
+        <button type="button" className="wk-btn wk-btn-line cg-ch-back" onClick={p.onBack} aria-label={p.back.label} title={p.back.label} data-ch-back="">
+          <Icon name="prev" /><span>{p.back.word}</span>
         </button>
         {p.who !== undefined && (
           <div className="cg-ch-who" data-ch-who-line="">

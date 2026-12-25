@@ -26,10 +26,13 @@ import { kindById, parseQuantity, unitById } from '../core/quantities';
 import { linkedOf } from './store';
 import { creatorFor, EntityPicker, Markup, MediaView, entityName, entityNameTex, useAsync, useBusy, useCtx } from './ui';
 import { loadVersions, openVersion } from './versions';
+import { restoreVersion } from './restoreVersion';
 import { askText } from '../ui/dialogs';
 import { loadedStores } from '../library/libraryStore';
 import { referenceIndex } from '../library/refIndex';
 import { hitHref, hitTitle, isBooksStore, whereText } from '../library/refLabels';
+import { openedLibraryKind } from '../library/library';
+import { TextsHere } from './pointsHere/TextsHere';
 import { Loading } from '../ui/Loading';
 import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import { BlocksEditor } from '../library/BlocksEditor';
@@ -45,6 +48,7 @@ import { CrossRefEditor, WorldsSection } from './WorldLinks';
 import { incomingLinksFor, incomingText } from './worldsImport';
 import { isObject } from '../core/jsonKit';
 import { isEnvelope } from './schema';
+import './pointsHere/textsHereProvide';
 
 export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
   /** `null`: ein neuer Eintrag (mit `newKinds`). */
@@ -184,6 +188,8 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
         {/* 2026-11-05 (Prompt 23, A2/A3) — eine Folie einer Erzählung: „Zobacz w opowieści“ und die Fragen zu ihr („Ćwicz“). */}
         {existing !== undefined && isSlideEntity(lib, existing.id) && <div className="cg-card" data-entry-slide=""><SlideActions lib={lib} entity={existing} /></div>}
         {existing !== undefined && <Backlinks entity={existing} onOpen={onOpen} />}
+        {/* 2026-12-25 (Common goal, package 2) — „Where I spoke about this": the texts of the Scriptorium that point here, as in a tower's „More". */}
+        {existing !== undefined && <TextsHere targets={[existing.id]} className="cg-card" />}
         {/* 2026-11-05 (Prompt 24) — „W innych światach": die Ziele dieses Eintrags dort, mit Stand (der Autor sieht auch zerwane). */}
         {existing !== undefined && <WorldsSection data={existing.data} />}
         {existing !== undefined && <EntityCards entity={existing} />}
@@ -547,6 +553,8 @@ function Backlinks({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =>
   const more = new Map<string, { hit: ReturnType<typeof moreHits>[number]; places: string[] }>();
   for (const hit of moreHits(entity.id)) {
     if (hit.from.id === entity.id || viaField.has(hit.from.id)) continue;
+    /* 2026-12-25 — texts of the Scriptorium (and their deliveries) stand in „Where I spoke about this" (`TextsHere`), not here. */
+    if (isSpoken(hit.from.kind, hit.store.libraryId)) continue;
     const row = more.get(hit.from.id) ?? { hit, places: [] };
     const place = whereText(hit);
     if (place !== '' && !row.places.includes(place)) row.places.push(place);
@@ -583,6 +591,8 @@ function Backlinks({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =>
 
 /** Was im ganzen Tab auf einen Eintrag zeigt — Bibliotheken und Bazy wiedzy. */
 const moreHits = (id: string) => referenceIndex(loadedStores(), isBooksStore).to(id);
+/** A text of a Scriptorium or one of its deliveries: what `textsAbout` (`TextsHere`) lists. */
+const isSpoken = (kind: string, libraryId: string): boolean => (kind === 'text' || kind === 'delivery') && openedLibraryKind(libraryId) === 'writing';
 
 function EntityCards({ entity }: { entity: Entity }) {
   const t = useT();
@@ -644,8 +654,8 @@ function History({ entityId, onRestored }: { entityId: string; onRestored: () =>
                 <button type="button" className="wk-link-btn" disabled={busy || keys === null} onClick={() => void run(async () => {
                   const doc = await openVersion(lib.libraryId, entityId, v.version, await keys!);
                   if (doc === null) throw new Error(t('cogitaEdit.entity.versionUnreadable'));
-                  const entry = lib.entry(entityId);
-                  await lib.store.save({ id: entityId, kind: entry?.kind ?? doc.kind, ...(entry?.key === undefined ? {} : { key: entry.key }), data: doc.data });
+                  /* 2026-12-25 — the entry's names (`_ref`, `_refs`) stay, as on every save (`restoreVersion.ts`). */
+                  await restoreVersion(lib, entityId, doc);
                   onRestored();
                 })}>{t('cogitaEdit.entity.restore')}</button>
               </li>

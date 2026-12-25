@@ -8,6 +8,8 @@ import { useState } from 'react';
 import type { Ring } from '../core/keys';
 import { t as tApp } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
+import { loadMe } from '../core/me';
+import { learningRoleOf } from '../groups/learningRole';
 import { createIntake, loadIntake } from '../forms/intake';
 import { type LibraryRow, type OpenLibrary } from '../library/library';
 import { storeOf } from '../library/libraryStore';
@@ -271,6 +273,20 @@ async function ensureIntake(ctx: Ctx, held: Held, ring: Ring): Promise<void> {
 async function addBase(ctx: Ctx, held: Held, base: OpenLibrary, place: boolean): Promise<string | void> {
   const course = ctx.area.areaId;
   const notes: string[] = [];
+  /*
+    2026-12-25 — eine Gruppe aus einem Bauplan, in der eine Position lernt (eine Klasse aus „Neue Gruppe"): die Baza hängt
+    wie bei Cogitas „Neue Klasse" (`attachBase`): die Lernenden und die Führenden lesen sie, die Annahme gehört der
+    führenden Rolle, und es gibt EINEN Code. Ein Kurs oder eine Klasse von vorher geht den alten Weg darunter.
+  */
+  if ((await learningRoleOf(course).catch(() => null)) !== null) {
+    const me = await loadMe(ctx.who);
+    if (me === null) throw new WorkspaceError(ctx.t('common.failed'));
+    const { attachBase } = await import('../cogita/classes/classes');
+    await attachBase(me, { libraryId: base.libraryId, areaId: base.areaId, name: ctx.world.baseNames.get(base.libraryId) ?? '' }, course,
+      (stage) => held.step(ctx.t(`cogitaClass.tab.attachStage.${stage}`)));
+    ctx.setOpen(null);
+    return undefined;
+  }
   const reads = base.areaId === course || ctx.world.learnersIn.has(base.areaId);
   const ring = reads ? held.ring : await letLearnersIn(ctx, held, [base.areaId]);
   /* 2026-12-25 (Auftrag, Paket 1) — ohne den Namen der Baza: der Dienst liest diese Spalte; die Listen öffnen ihn selbst. */

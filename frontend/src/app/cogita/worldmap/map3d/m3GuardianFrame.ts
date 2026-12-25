@@ -1,6 +1,6 @@
 /**
  * 2026-12-24 (GUARDIANS-ORDER) — THE GUARDIANS IN ONE FRAME, three-free (both pictures): from what is drawn (`GuardiansDrawn`) and the
- * moment, every guardian's pose, his lights now (a light going out fades), the small warm light on the paths (with a short trail),
+ * moment, every guardian's pose, his lives now (a dot turning green), the small light on the paths (with a short trail),
  * the flowers coming up and how far a tower has sunk. Pooled: a frame allocates nothing once the pools have grown.
  * <code>
  *   input(g, now, motion)   a new input: the lights' and growth's changes start here (GuardianTrack)
@@ -35,8 +35,8 @@ export class GuardianFrame {
   readonly poses: GuardianPose[] = [];
   readonly marks: (GuardianMark | null)[] = [];
   readonly lights: number[] = [];
-  /** W4: whether his fading light is going out (it grows to 2.4× while it fades) rather than coming. */
-  readonly going: boolean[] = [];
+  /** 2026-12-25 — his dots: the taken (light green) and the held (light red) together; `lights` eases the held ones. */
+  readonly totals: number[] = [];
   readonly towers: string[] = [];
   n = 0;
   readonly runs: RunDot[] = [];
@@ -119,7 +119,7 @@ export class GuardianFrame {
     poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), m?.faded === true, ground);
     this.marks[i] = m;
     this.lights[i] = lights;
-    this.going[i] = this.track.going(t.id);
+    this.totals[i] = Math.max(0, (m?.lights ?? 0) + (m?.taken ?? 0));
     this.towers[i] = t.id;
     this.n = i + 1;
   }

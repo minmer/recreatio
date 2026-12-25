@@ -58,6 +58,8 @@ export interface StageSpec {
   /** 2026-12-25 (owner: "we have a fade out, fade in to get to the story") — the place only fades in over what is under it and fades
    *  out again: it never grows out of the touched thing, no camera goes there first (a story's episode). */
   readonly fade?: boolean;
+  /** 2026-12-25 (Cogita package 4) — out of this place is back to the page it was opened from (the way back in its address, `?z=`). */
+  readonly leavesBack?: boolean;
 }
 
 export interface StageEntry {

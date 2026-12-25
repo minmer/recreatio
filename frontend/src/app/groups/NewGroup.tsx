@@ -22,9 +22,11 @@ import type { Thing } from '../communities/community';
 
 const failure = (e: unknown, fallback: string): string => (e instanceof WorkspaceError || e instanceof Error ? e.message : fallback);
 
-export function NewGroup({ who, parentAreaId = null, onClose, onMade }: {
+export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade }: {
   who: Who;
   parentAreaId?: string | null;
+  /** 2026-12-25 (Cogita P5) — der Schlüssel des Bauplans, der zuerst gewählt ist (`class` aus der Nauka); sonst der erste. */
+  preferred?: string;
   onClose: () => void;
   onMade?: (areaId: string) => void;
 }) {
@@ -45,7 +47,7 @@ export function NewGroup({ who, parentAreaId = null, onClose, onMade }: {
 
   useEffect(() => {
     let live = true;
-    void builtInBlueprints().then((list) => { if (live) { setBuiltIn(list); setChosen((c) => c || (list[0]?.id ?? '')); } });
+    void builtInBlueprints().then((list) => { if (live) { setBuiltIn(list); setChosen((c) => c || (list.find((x) => x.blueprint.key === preferred)?.id ?? list[0]?.id ?? '')); } });
     void loadAreas().then((r) => { if (live) setAreas(r.areas); }, () => undefined);
     return () => { live = false; };
   }, []);

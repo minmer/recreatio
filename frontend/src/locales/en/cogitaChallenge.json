@@ -50,17 +50,9 @@
       "one": "{names} is on your side now",
       "other": "{names} are on your side now"
     },
-    "pause": {
-      "one": "{count} question is still missing",
-      "other": "{count} questions are still missing"
-    },
     "skip": "Tap to go on"
   },
   "ask": {
-    "circle": {
-      "one": "{name}, Guardian of Knowledge: {count} question still missing. Pause",
-      "other": "{name}, Guardian of Knowledge: {count} questions still missing. Pause"
-    },
     "status": {
       "one": "{name}: {count} question still missing",
       "other": "{name}: {count} questions still missing"
@@ -70,20 +62,15 @@
     "skip": "Another question",
     "region": "Challenge: {name}",
     "who": "{name} asks",
+    "back": "Map",
+    "backLabel": "Back to the map",
     "left": {
       "one": "{count} question waiting",
       "other": "{count} questions waiting"
     }
   },
   "pause": {
-    "title": "The guardians are waiting",
-    "continue": "Continue",
-    "retreat": "Step back",
-    "prefer": "{name} asks next",
-    "lights": {
-      "one": "{count} light",
-      "other": "{count} lights"
-    }
+    "retreat": "Step back"
   },
   "end": {
     "retreatTitle": "Back from the challenge",
@@ -120,12 +107,12 @@
     "later": "Later",
     "continue": "Continue",
     "again": "We will come back to this one.",
-    "circle": {
-      "one": "{name}: {count} question before we talk. Pause",
-      "other": "{name}: {count} questions before we talk. Pause"
-    },
     "ready": "{name}: you can talk now",
-    "pauseTitle": "{name} is waiting"
+    "status": {
+      "one": "{name}: {count} question before we talk",
+      "other": "{name}: {count} questions before we talk"
+    },
+    "backLabel": "Back to the map: talk later"
   },
   "tries": {
     "word": "Tries",

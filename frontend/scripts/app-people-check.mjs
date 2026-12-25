@@ -96,7 +96,7 @@ try {
 
   /* 2 — the registry */
   const ids = m.personSections().map((s) => s.id);
-  assert.deepEqual(ids, ['last-contact', 'contact', 'groups', 'appointments', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
+  assert.deepEqual(ids, ['who', 'last-contact', 'mine', 'contact', 'groups', 'appointments', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
   const orders = m.personSections().map((s) => s.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b), 'ordered by number');
   assert.ok(m.personSections().every((s) => s.title.startsWith('people.section.')), 'every title is a key');
@@ -358,6 +358,10 @@ try {
   assert.equal(m.hasOwnKeys(null), false, 'nobody signed in: no');
   ok('joint 5: "own keys" answers no');
 
+  /* The real fillers of the two places (Cogita's notes about people, loaded by `sectionsAll.ts`) step aside: the places are tested on their own. */
+  const real = m.personSections();
+  m.clearSections();
+  for (const s of real) if (s.id !== 'who' && s.id !== 'mine') m.registerPersonSection(s);
   const before = m.personSections();
   const NoView = () => null;
   m.registerPersonPlace('who', { load: async () => ({ state: 'shown', data: 1, locked: false }), View: NoView });

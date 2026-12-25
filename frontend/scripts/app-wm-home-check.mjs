@@ -1,0 +1,314 @@
+/**
+ * 2026-12-25 (the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red. And there
+ * should be an arrow showing to the home base, and clicking on the home base, there should be a short information with 3 possibilities
+ * … selecting to conquer to learn a whole region should give me such a path where really all of the towers are known after that") —
+ * THE HOUSE, THE RED STEP, THE ARROW HOME, A REGION LEARNED WHOLE (documentation/world-map/WAYS.md, MAP-USE-ORDER.md §7, COGITA.md W8).
+ *
+ *   PURE (bundled with esbuild):
+ *     D1 `model/advice.ts` wholeOf — a region with sub-regions: every unconquered tower with questions, foundation first; conquered
+ *        ones, towers without questions and the towers of other regions left out;
+ *     D2 `wmPlan.ts` plan(…, { all }) on the 86-tower world: every tower of `all` is conquered on the way, each after the towers it
+ *        stands on; a conquered one is not planned again; without `all` the way ends at the target;
+ *     D3 the saved way keeps `all` (wmWays round trip; another `all` differs);
+ *     B1 the red line, its dark edge and its white halo: red/edge and edge/halo ≥ 4:1, and edge or halo ≥ 3:1 against land, sand,
+ *        water, trees and the floor in every map light (day by the hour, light, dark).
+ *   IN A REAL BROWSER (headless Edge/Chrome; the overlay harness `?w=hubs` — stories and laboratories; the way harness `?way=deep` — a
+ *   running way), at 1280×800 with a mouse and 390×844 with touch:
+ *     A  the house box holds only its choices (1–3 tiles in the order learn · listen · lab, one filled, each with its thing's name; no
+ *        line, no rows); each leads there in one tap (Learn: the tower's way or the whole region; Listen: the story; Lab: the lab);
+ *        Enter on a tile works the same;
+ *     B  the house blinks while no way runs (W8 .mo-glow: 0.6 s each way, 25 % ↔ 100 %, red over white), the map draws no frame
+ *        meanwhile; steady and fully there with Animacje "reduced" and "off"; a running way's next step blinks instead (its path or
+ *        its tower), the house does not, and no invitation stands over the map;
+ *     C  the house out of the picture: the arrow at the edge (≥ 44 px, inside the stage, never over the box or the corner buttons); a
+ *        tap — and Enter — brings the house back with its choices open, and the arrow goes;
+ *     D4 a region's „Get to know": every unconquered tower of it with questions, foundation first.
+ *
+ * No browser found: the browser part FAILS — unless NO_BROWSER=1 (then it is skipped). SHOTS=<dir> writes PNGs.
+ *   node scripts/app-wm-home-check.mjs
+ */
+import { build } from 'esbuild';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildOverlay, buildPage } from './harness/build.mjs';
+import { findBrowser, launch } from './harness/cdp.mjs';
+
+const FE = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
+let passed = 0;
+const fails = [];
+const ok = (cond, name, detail) => { if (cond) passed += 1; else fails.push(detail === undefined ? name : `${name} — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${name}`); };
+const same = (a, b, name) => ok(JSON.stringify(a) === JSON.stringify(b), name, `got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
+
+/* -- PURE -------------------------------------------------------------------------------------------------------------------------- */
+const work = mkdtempSync(join(tmpdir(), 'wm-home-'));
+await build({
+  stdin: {
+    contents: [
+      `export { wholeOf, trainingOf } from '${FE}/src/app/cogita/worldmap/model/advice';`,
+      `export { buildModelWorld, ROOT } from '${FE}/src/app/cogita/worldmap/model/world';`,
+      `export { plan } from '${FE}/src/app/cogita/worldmap/wmPlan';`,
+      `export { stateOf } from '${FE}/src/app/cogita/worldmap/wmState';`,
+      `export { readWorld } from '${FE}/src/app/cogita/worldmap/wmGraph';`,
+      `export { linesOf } from '${FE}/src/app/cogita/worldmap/wmLines';`,
+      `export { chemiaShaped, fakeLearner } from '${FE}/src/app/cogita/worldmap/wmFixtures';`,
+      `export { readWays, waysValue, wayOfNav, navOfWay, wayDiffers } from '${FE}/src/app/cogita/worldmap/wmWays';`,
+      `export { mapPalette, contrast } from '${FE}/src/app/cogita/worldmap/wmDaylight';`
+    ].join('\n'),
+    resolveDir: FE, loader: 'ts'
+  },
+  bundle: true, format: 'esm', platform: 'node', outfile: join(work, 'home.mjs'), logLevel: 'error',
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }
+});
+const M = await import(pathToFileURL(join(work, 'home.mjs')).href);
+
+/* D1 — a region with sub-regions: R = R1 (a, b) + R2 (c, d, f); S (e) beside it. a is conquered, f has no questions. */
+{
+  const T = (id, needs, groups = [`g:${id}`]) => ({ id, needs, groups });
+  const world = M.buildModelWorld({
+    towers: [T('a', []), T('b', ['a']), T('d', ['a']), T('c', ['b']), T('e', []), T('f', ['c'], [])],
+    regions: [{ key: 'R', parent: null, towers: ['a', 'b', 'c', 'd', 'f'] }, { key: 'R1', parent: 'R', towers: ['a', 'b'] }, { key: 'R2', parent: 'R', towers: ['c', 'd', 'f'] }, { key: 'S', parent: null, towers: ['e'] }]
+  });
+  const st = (won) => ({ towers: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => [id, { conquered: won.includes(id) }])) });
+  const w = M.wholeOf(world, st(['a']), 'R');
+  same(w.towers, ['b', 'd', 'c'], 'D1 a region learned whole: every unconquered tower of it and its sub-regions, foundation first (depth, then the order)');
+  ok(w.to === null && w.region === 'R' && w.effort === 3 && w.paths.size === 3, 'D1 no rank aimed at; the effort of those towers; each with its paths', w);
+  same(M.wholeOf(world, st(['a', 'b', 'c', 'd']), 'R').towers, [], 'D1 a conquered region: nothing left (the tower without questions never counts)');
+  same(M.wholeOf(world, st([]), 'R2').towers, ['d', 'c'], 'D1 a sub-region alone: only its own towers');
+  same(M.wholeOf(world, st([]), 'nowhere').towers, [], 'D1 an unknown region: nothing');
+}
+
+/* D2 — the planner with `all` on the 86-tower world (the first 30 % of the order known). */
+{
+  const chem = M.chemiaShaped({ hints: true });
+  const world = M.readWorld(chem.world);
+  const lines = M.linesOf(world, chem.world.flows);
+  const known = world.order.slice(0, Math.round(world.order.length * 0.3));
+  const state = M.stateOf(world, lines, M.fakeLearner({ knowness: {}, levels: Object.fromEntries(known.map((id) => [id, 2])) }), { levels: 2, knownShare: 0.8 });
+  const open = world.order.filter((id) => state.places.get(id)?.conquered === false);
+  /* four towers far apart in the order, foundation first, and one already conquered among them */
+  const pick = [open[2], open[Math.floor(open.length / 3)], open[Math.floor(open.length / 2)], open[open.length - 3]].filter((x, i, a) => x !== undefined && a.indexOf(x) === i);
+  const won = known[known.length - 1];
+  const all = [won, ...pick];
+  const target = pick[pick.length - 1];
+  const with_ = M.plan(state, target, { all });
+  const without = M.plan(state, target);
+  ok(pick.every((id) => with_.places.includes(id)), 'D2 with `all`: every tower of it is conquered on the way', { pick, places: with_.places });
+  ok(!with_.places.includes(won), 'D2 a conquered tower of `all` is not planned again', { won, places: with_.places });
+  const base = (id) => [...world.base(id)];
+  const at = new Map(with_.places.map((id, i) => [id, i]));
+  const late = with_.places.filter((id) => base(id).some((b) => at.has(b) && at.get(b) > at.get(id)));
+  ok(late.length === 0, 'D2 each tower comes after the towers it stands on', late);
+  ok(with_.places[with_.places.length - 1] === target || with_.places.includes(target), 'D2 the target is on the way', with_.places.slice(-3));
+  ok(pick.slice(0, -1).some((id) => !without.places.includes(id)), 'D2 without `all` the way only leads to the target (the others are not all on it)', { without: without.places.length, with: with_.places.length });
+  ok(with_.steps.length >= without.steps.length, 'D2 the whole way has at least the steps of the target\'s way', { with: with_.steps.length, without: without.steps.length });
+}
+
+/* D3 — a saved way keeps `all`. */
+{
+  const nav = { target: 't', choices: new Map([['p', 's']]), all: ['a', 'b', 't'] };
+  const w = M.wayOfNav(nav, 100);
+  same(w.all, ['a', 'b', 't'], 'D3 a running way saved: its `all` kept');
+  same(M.readWays(M.waysValue([w]))[0].all, ['a', 'b', 't'], 'D3 what is kept reads back with `all`');
+  same(M.navOfWay(w).all, ['a', 'b', 't'], 'D3 the saved way runs again with `all`');
+  ok(!M.wayDiffers(w, nav) && M.wayDiffers(w, { ...nav, all: ['a', 't'] }) && M.wayDiffers(w, { target: 't', choices: nav.choices }), 'D3 another `all` (or none) is another way');
+  same(M.readWays(M.waysValue([M.wayOfNav({ target: 'x', choices: new Map() }, 5)]))[0].all, undefined, 'D3 a way without `all` stays without it');
+}
+
+/* B1 — the red, its dark edge and its white halo against every ground of every light. */
+{
+  const css = readFileSync(join(FE, 'src/app/cogita/worldmap/regions/regions.css'), 'utf8');
+  const hex = (name) => { const m = css.match(new RegExp(`${name}:\\s*#([0-9a-fA-F]{6})`)); return m === null ? null : [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); };
+  const red = hex('--rg-blink-red'), edge = hex('--rg-blink-edge'), halo = hex('--rg-blink-halo');
+  ok(red !== null && edge !== null && halo !== null, 'B1 the red, its edge and its halo are set in regions.css', { red, edge, halo });
+  if (red !== null && edge !== null && halo !== null) {
+    ok(M.contrast(red, edge) >= 4 && M.contrast(edge, halo) >= 4, `B1 red against its dark edge ${M.contrast(red, edge).toFixed(2)}:1, the edge against the white halo ${M.contrast(edge, halo).toFixed(2)}:1 (≥ 4)`);
+    const lights = [...Array.from({ length: 24 }, (_, h) => ['day', h]), ['light', 12], ['dark', 12]];
+    let worst = { k: Infinity, at: '' };
+    for (const [l, h] of lights) {
+      const pal = M.mapPalette(l, h);
+      for (const g of ['land', 'sand', 'water', 'tree', 'floor']) {
+        const c = pal[g];
+        if (!Array.isArray(c)) continue;
+        const k = Math.max(M.contrast(edge, c), M.contrast(halo, c));
+        if (k < worst.k) worst = { k, at: `${l}${l === 'day' ? ` ${h}:00` : ''} ${g}` };
+      }
+    }
+    ok(worst.k >= 3, `B1 the trace stands out on every ground in every light (edge or halo; weakest ${worst.k.toFixed(2)}:1 at ${worst.at}; ≥ 3)`);
+  }
+}
+rmSync(work, { recursive: true, force: true });
+console.log(`pure: ${passed} passed, ${fails.length} failed`);
+
+/* -- IN A REAL BROWSER ------------------------------------------------------------------------------------------------------------- */
+if (findBrowser() === null) {
+  if (process.env.NO_BROWSER === '1') console.log('SKIP the browser part of app-wm-home-check: no browser found (NO_BROWSER=1)');
+  else fails.push('no Edge/Chrome found: install one, set BROWSER_EXE, or run with NO_BROWSER=1 to skip the browser part');
+} else {
+  const SHOTS = process.env.SHOTS ?? null;
+  if (SHOTS !== null) mkdirSync(SHOTS, { recursive: true });
+  const outO = mkdtempSync(join(tmpdir(), 'wm-home-ov-')), outW = mkdtempSync(join(tmpdir(), 'wm-home-way-'));
+  const overlay = await buildOverlay(outO);
+  const pre = `(function(){try{localStorage.removeItem("cg-wm-power");}catch(e){}window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
+  const wayPage = await buildPage(outW, 'way', `${FE}/scripts/harness/way.tsx`, { alias: [[/worksheet\/LayerLinks$/, `${FE}/scripts/harness/stubLayers.ts`]], pre, body: 'margin:0;padding:0' });
+  const J = async (b, expr) => JSON.parse((await b.eval(`JSON.stringify(${expr})`)) ?? 'null');
+  const R = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; })()`;
+  const RAF = `(() => { if (!window.__rafN) { window.__rafN = { n: 0 }; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__rafN.n += 1; return o(f); }; } return 1; })()`;
+  const frames = async (b, ms) => { await b.eval(RAF); await b.eval('window.__rafN.n = 0'); await b.sleep(ms); return b.eval('window.__rafN.n'); };
+  const press = async (b, sel, touch) => {
+    const r = await b.eval(R(sel));
+    if (r === null) return false;
+    const x = r.l + r.w / 2, y = r.t + r.h / 2;
+    if (touch) { await b.touch('touchStart', [[x, y]]); await b.sleep(50); await b.touch('touchEnd', []); } else await b.click(x, y);
+    return true;
+  };
+  const enter = async (b) => { await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); };
+  const BLINK = `(() => { const e = document.querySelector('[data-rg-blink]'); if (!e) return null; const svg = e.querySelector('svg'), line = e.querySelector('.rg-blink-line'), halo = e.querySelector('.rg-blink-halo'), cs = getComputedStyle(svg); return { key: e.dataset.rgBlink, home: e.dataset.rgBlinkHome, shown: e.dataset.rgBlinkShown ?? '', anim: cs.animationName, dur: cs.animationDuration, iter: cs.animationIterationCount, dir: cs.animationDirection, opacity: cs.opacity, d: (line.getAttribute('d') ?? '').length, same: line.getAttribute('d') === halo.getAttribute('d'), red: getComputedStyle(line).stroke, halo: getComputedStyle(halo).stroke }; })()`;
+  const HOUSE = `(() => { const b = document.querySelector('[data-rg-house]'); if (!b) return null; const tiles = [...b.querySelectorAll('[data-rg-home-choice]')]; return { kinds: tiles.map((e) => e.dataset.rgHomeChoice), to: tiles.map((e) => e.dataset.rgHomeTo), filled: tiles.filter((e) => !e.classList.contains('wk-btn-line')).length, subs: tiles.map((e) => e.querySelector('.rg-tile-sub')?.textContent ?? ''), line: !!b.querySelector('[data-rg-box-line]'), rows: b.querySelectorAll('.rg-box-rows, [data-world-home-ways], .rg-row, .rg-box-list').length, other: [...b.querySelectorAll('.wk-above-actions > button')].filter((e) => !e.dataset.rgHomeChoice).length, small: tiles.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length }; })()`;
+  let b = null;
+  const shot = async (name) => { if (SHOTS !== null) await b.shot(join(SHOTS, `${name}.png`)); };
+  const openOv = async (query, w, h, touch, motion = 'full') => {
+    await b.size(w, h, touch);
+    await b.open('blank=1', 300);
+    await b.eval(`(() => { try { localStorage.setItem('rc-motion', ${JSON.stringify(motion)}); } catch (e) {} return 1; })()`);
+    await b.open(query, 900);
+    const up = await b.until(`!!(window.__h && window.__h.map && window.__h.map.current && document.querySelector('.rg-stage') && document.querySelector('canvas') && window.__h.model && window.__h.model.ready)`, 20000);
+    await b.sleep(3000);
+    const err = await b.eval(`document.getElementById('err')?.textContent ?? null`);
+    if (err) fails.push(`${query}: the page broke: ${err.slice(0, 400)}`);
+    return up && !err;
+  };
+  const openHouse = async (touch) => {
+    if (await b.eval(`!!document.querySelector('[data-rg-house]')`)) return true;
+    if (!(await press(b, '[data-rg-next-invite]', touch))) return false;
+    const up = await b.until(`!!document.querySelector('[data-rg-house] [data-rg-home-choice]')`, 4000);
+    /* the box grows (M2) and the camera may glide once to make room for it: press its tiles where they stand then */
+    await b.sleep(1300);
+    return up;
+  };
+  try {
+    b = await launch({ page: overlay, width: 1280, height: 800 });
+    for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+      for (const light of ['day', 'dark']) {
+        const tag = `${w}x${h} ${light}`;
+        if (!(await openOv(`w=hubs&light=${light}`, w, h, touch))) { fails.push(`${tag}: page not ready`); continue; }
+        /* B — the house blinks, the map stands still */
+        const inv = await J(b, `({ next: document.querySelector('.rg-stage').dataset.rgNext, invite: !!document.querySelector('[data-rg-next-invite]') })`);
+        ok(inv.next === 'start' && inv.invite, `${tag}: B no way runs — the invitation stands at the house`, inv);
+        const bl = await J(b, BLINK);
+        ok(bl !== null && bl.home === '1' && bl.key.startsWith('ring:'), `${tag}: B the house blinks (a ring at its foot)`, bl);
+        ok(bl !== null && bl.anim === 'mo-glow' && bl.dur === '0.6s' && bl.iter === 'infinite' && bl.dir === 'alternate', `${tag}: B it blinks by W8 (.mo-glow, 0.6 s each way, alternate, endless)`, bl);
+        ok(bl !== null && bl.shown === '1' && bl.d > 20 && bl.same && bl.red === 'rgb(255, 26, 46)' && bl.halo === 'rgb(255, 255, 255)', `${tag}: B the ring is drawn — red, with its dark edge and white halo`, bl);
+        const kf = await J(b, `(() => { const r = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).find((x) => x.type === 7 && x.name === 'mo-glow'); return r ? [...r.cssRules].map((k) => [k.keyText, k.style.opacity]) : null; })()`);
+        same(kf, [['0%', '0.25'], ['100%', '1']], `${tag}: B from 25 % to 100 %`);
+        const fr = await frames(b, 2000);
+        const busy = await b.eval(`window.__m3?.busy?.() === true`);
+        ok(fr === 0 && !busy, `${tag}: B while it blinks the map draws no frame (${fr} in 2 s, 3D busy ${busy})`);
+        await shot(`home-blink-${w}x${h}-${light}`);
+        /* A — the house's choices */
+        ok(await openHouse(touch), `${tag}: A the invitation opens the house`);
+        const hb = await J(b, HOUSE);
+        const order = ['learn', 'listen', 'lab'];
+        ok(hb !== null && hb.kinds.length >= 1 && hb.kinds.length <= 3 && hb.kinds.every((k, i) => i === 0 || order.indexOf(k) > order.indexOf(hb.kinds[i - 1])), `${tag}: A the house holds 1–3 choices, learn · listen · lab (${hb?.kinds.join(' · ')})`, hb);
+        ok(hb !== null && hb.filled === 1 && hb.subs.every((s) => s.length > 0) && hb.small === 0, `${tag}: A one choice is the house's own pick (filled), each names its thing, each at least 44 px`, hb);
+        ok(hb !== null && !hb.line && hb.rows === 0 && hb.other === 0, `${tag}: A no text line, no rows, no other buttons`, hb);
+        const blOpen = await J(b, BLINK);
+        ok(blOpen === null, `${tag}: B with its box open the house does not blink`, blOpen);
+        await shot(`home-house-${w}x${h}-${light}`);
+        if (light === 'dark') continue;
+        /* each choice in one tap (the page again for each) */
+        for (const [i, kind] of (hb?.kinds ?? []).entries()) {
+          if (i > 0) { if (!(await openOv(`w=hubs&light=${light}`, w, h, touch))) { fails.push(`${tag}: page not ready`); break; } ok(await openHouse(touch), `${tag}: A the house opens again`); }
+          await b.eval(`(() => { delete window.__h.tapped; delete window.__h.trained; return 1; })()`);
+          const to = await b.eval(`document.querySelector('[data-rg-home-choice=${kind}]')?.dataset.rgHomeTo ?? ''`);
+          const useKeys = kind === 'learn' && !touch;
+          if (useKeys) { await b.eval(`document.querySelector('[data-rg-home-choice=learn]').focus()`); await b.sleep(100); await enter(b); } else ok(await press(b, `[data-rg-home-choice=${kind}]`, touch), `${tag}: A ${kind} can be pressed`);
+          await b.sleep(1600);
+          const after = await J(b, `({ house: !!document.querySelector('[data-rg-house]'), open: document.querySelector('.rg-stage').dataset.rgOpen ?? '', tapped: window.__h.tapped ?? null, trained: window.__h.trained ?? null, duel: !!document.querySelector('.rg-duel, .rg-run') })`);
+          const led = kind === 'learn' ? (to.startsWith('place:') ? after.tapped === to.slice(6) : after.tapped !== null) || (Array.isArray(after.trained) && after.trained.length > 0) || after.duel
+            : after.open === to;
+          ok(!after.house && led, `${tag}: A „${kind}"${useKeys ? ' (Enter)' : ''} leads there in one go (${to} → ${after.open || after.tapped || (after.trained ? `trained ${after.trained.length}` : '') || (after.duel ? 'the arena' : '?')})`, { to, after });
+        }
+        /* C — the house out of the picture: the arrow at the edge */
+        if (!(await openOv(`w=hubs&light=${light}`, w, h, touch))) { fails.push(`${tag}: page not ready`); continue; }
+        const leaves = await J(b, `window.__h.d.nodes.filter((r) => r.children.length === 0 && r.towers.length >= 2).map((r) => r.key).reverse()`);
+        let edge = null;
+        for (const k of leaves.slice(0, 6)) {
+          await b.eval(`window.__h.map.current.show('region', ${JSON.stringify(k)})`);
+          await b.sleep(2200);
+          await b.key('Escape');
+          await b.sleep(900);
+          edge = await J(b, `(() => { const e = document.querySelector('[data-rg-home-edge]'); if (!e || e.dataset.rgHomeEdge !== 'on') return null; const r = e.getBoundingClientRect(), s = document.querySelector('.rg-stage').getBoundingClientRect(); const over = [...document.querySelectorAll('.rg-stage > .rg-box, .rg-stage > .rg-ring, .rg-stage > .rg-help, .rg-stage > .rg-under')].some((o) => { const q = o.getBoundingClientRect(); return q.width > 0 && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }); return { w: r.width, h: r.height, inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, over, a: getComputedStyle(e).getPropertyValue('--rg-he-a'), label: e.getAttribute('aria-label'), tab: e.tabIndex, home: !!window.__h.map.current.spot('home', '') }; })()`);
+          if (edge !== null) break;
+        }
+        ok(edge !== null, `${tag}: C the house out of the picture — the arrow stands at the edge`, edge);
+        if (edge !== null) {
+          ok(edge.w >= 44 && edge.h >= 44 && edge.inside && !edge.over && edge.label !== '' && edge.tab === 0 && !edge.home, `${tag}: C it is ≥ 44 px, inside the stage, over nothing, named, reachable by Tab`, edge);
+          await shot(`home-edge-${w}x${h}-${light}`);
+          if (touch) ok(await press(b, '[data-rg-home-edge]', touch), `${tag}: C the arrow can be tapped`);
+          else { await b.eval(`document.querySelector('[data-rg-home-edge]').focus()`); await b.sleep(80); ok(await b.eval(`document.activeElement?.dataset?.rgHomeEdge === 'on'`), `${tag}: C the arrow takes the focus`); await enter(b); }
+          await b.until(`document.querySelector('.rg-stage').dataset.rgOpen === 'start'`, 4000);
+          await b.sleep(2600);
+          const back = await J(b, `({ open: document.querySelector('.rg-stage').dataset.rgOpen, home: !!window.__h.map.current.spot('home', ''), edge: document.querySelector('[data-rg-home-edge]')?.dataset.rgHomeEdge ?? 'none', tiles: document.querySelectorAll('[data-rg-house] [data-rg-home-choice]').length })`);
+          ok(back.open === 'start' && back.home && back.edge !== 'on' && back.tiles >= 1, `${tag}: C ${touch ? 'a tap' : 'Enter'} brings the house back with its choices open; the arrow goes`, back);
+        }
+        /* D4 — a region's „Get to know": the whole region */
+        if (!(await openOv(`w=hubs&light=${light}`, w, h, touch))) { fails.push(`${tag}: page not ready`); continue; }
+        const reg = await J(b, `(() => { const m = window.__h.model, st = m.state, mw = m.world; const nodes = window.__h.d.nodes.filter((r) => mw.regions.has(r.key)); const want = (k) => mw.regions.get(k).towers.filter((id) => st.towers.get(id)?.conquered !== true && (mw.towers.get(id)?.groups.length ?? 0) > 0); const r = nodes.filter((x) => x.children.length > 0).find((x) => want(x.key).length >= 3) ?? nodes.find((x) => want(x.key).length >= 3); return r ? { key: r.key, want: want(r.key), kids: r.children.length } : null; })()`);
+        ok(reg !== null, `${tag}: D4 the world has a region with unconquered towers`, reg);
+        if (reg !== null) {
+          await b.eval(`(() => { delete window.__h.trained; window.__h.map.current.show('region', ${JSON.stringify(reg.key)}); return 1; })()`);
+          await b.until(`!!document.querySelector('[data-rg-region-box] [data-rg-train]')`, 6000);
+          await b.sleep(1200);
+          ok(await press(b, '[data-rg-region-box] [data-rg-train]', touch), `${tag}: D4 the region's „Get to know" can be pressed`);
+          await b.sleep(800);
+          const tr = await J(b, `window.__h.trained ?? null`);
+          const deep = await J(b, `(() => { const mw = window.__h.model.world, o = mw.order; const t = window.__h.trained ?? []; return t.every((id, i) => i === 0 || (mw.towers.get(t[i - 1]).depth < mw.towers.get(id).depth) || (mw.towers.get(t[i - 1]).depth === mw.towers.get(id).depth && o.indexOf(t[i - 1]) < o.indexOf(id))); })()`);
+          ok(Array.isArray(tr) && tr.length === reg.want.length && reg.want.every((id) => tr.includes(id)), `${tag}: D4 „Get to know" ${reg.key}${reg.kids > 0 ? ` (${reg.kids} sub-regions)` : ''}: all ${reg.want.length} unconquered towers (got ${tr?.length ?? 0})`, { want: reg.want, got: tr });
+          ok(deep, `${tag}: D4 foundation first (depth, then the world's order)`);
+        }
+        break;
+      }
+    }
+    /* B — reduced and off: steady */
+    for (const motion of ['reduced', 'off']) {
+      if (!(await openOv('w=hubs', 1280, 800, false, motion))) { fails.push(`${motion}: page not ready`); continue; }
+      const bl = await J(b, BLINK);
+      ok(bl !== null && bl.anim === 'none' && bl.opacity === '1', `B Animacje „${motion}": the house is steady red, fully there`, bl);
+    }
+    await b.close();
+    b = null;
+    /* B — a running way: its step blinks, not the house */
+    b = await launch({ page: wayPage, width: 1280, height: 800 });
+    for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+      for (const light of ['day', 'dark']) {
+        const tag = `way ${w}x${h} ${light}`;
+        await b.size(w, h, touch);
+        await b.open(`way=deep&light=${light}`, 1500);
+        const up = await b.until(`!!document.querySelector('[data-rg-map]') && !!window.__h && typeof window.__h.deep === 'string' && window.__h.deep !== '' && !!window.__h.tt`, 20000);
+        if (!up) { fails.push(`${tag}: page not ready`); continue; }
+        await b.sleep(5000);
+        const first = await b.eval(`window.__h.tt.upcoming[0]`);
+        const bl = await J(b, BLINK);
+        const want = first.startsWith('travel:') ? `lane:${first.slice(7)}` : 'ring:';
+        ok(bl !== null && bl.home === '' && (want === 'ring:' ? bl.key.startsWith('ring:') : bl.key === want), `${tag}: B the way's next step blinks (${first} → ${bl?.key})`, bl);
+        ok(await b.eval(`!document.querySelector('[data-rg-next-invite]') && document.querySelectorAll('[data-rg-blink]').length === 1`), `${tag}: B one thing blinks; no invitation over the map`);
+        const fr = await frames(b, 2000);
+        ok(fr === 0, `${tag}: B while the step blinks the map draws no frame (${fr} in 2 s)`);
+        await shot(`way-step-${w}x${h}-${light}`);
+      }
+    }
+    const bad = b.problems.filter((x) => !/favicon|Failed to load resource/.test(x));
+    ok(bad.length === 0, 'no page errors', bad.slice(0, 3));
+  } catch (e) {
+    fails.push('crashed: ' + (e?.stack ?? e));
+  } finally {
+    if (b !== null) await b.close();
+    for (const d of [outO, outW]) { try { rmSync(d, { recursive: true, force: true }); } catch { /* temp */ } }
+  }
+}
+
+console.log(`${passed} passed, ${fails.length} failed`);
+if (fails.length > 0) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
+console.log('ok app-wm-home-check');

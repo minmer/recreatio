@@ -165,7 +165,21 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     learner.answers = m;
   }, [d]);
   const model = useWorldModel({ world: d.world, lines: d.lines, cards, map: d.data.map, settings: null, lang: 'pl', learner: learner as never, rules: RULES });
-  const state = useMemo(() => { const lv: Record<string, number> = {}; if (model.state) for (const [id, tw] of model.state.towers) lv[id] = conq && tw.level > 0 ? 2 : Math.min(2, tw.level); return stateOf(d.world, d.lines, fakeLearner({ knowness: {}, levels: lv }), { levels: 2, knownShare: 0.8 }); }, [model.state, d]);
+  /* 2026-12-25 (the conquered look): ?held=1 — the conquered towers in four kinds, in turn: fresh (every card known), partly due (every
+     second card still learning), much due (nothing known), masterly (★, every card known). Without it: as before (no card known). */
+  const state = useMemo(() => {
+    const lv: Record<string, number> = {}, kn: Record<string, number> = {}, perfect: string[] = [];
+    let i = 0;
+    if (model.state) for (const [id, tw] of model.state.towers) {
+      lv[id] = conq && tw.level > 0 ? 2 : Math.min(2, tw.level);
+      if (q.get('held') !== '1' || lv[id]! < 2) continue;
+      const kind = i % 4;
+      i += 1;
+      (d.world.places.get(id)?.cards ?? []).forEach((c, j) => { kn[c] = kind === 2 ? 0 : kind === 1 && j % 2 === 0 ? 0.6 : 3; });
+      if (kind === 3) perfect.push(id);
+    }
+    return stateOf(d.world, d.lines, fakeLearner({ knowness: kn, levels: lv, perfect }), { levels: 2, knownShare: 0.8 });
+  }, [model.state, d]);
   const play = { learner: learner as never, cardsByGroup: byGroup as never, onTrain: (tw: readonly string[]) => { (H.__h as { trained?: unknown }).trained = tw; } };
   useEffect(() => {
     Object.assign(H.__h, { model, map: mapRef, enter, exit, mode: () => full, d: { regions: d.data.map.regions.map((r) => ({ key: r.key, towers: r.towers.length, children: r.children.length })), nodes: [...d.data.map.nodes.values()].map((r) => ({ key: r.key, towers: r.towers, children: r.children })), towers: [...d.world.places.keys()], needs: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.needs])), cards: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.cards])), stories: d.data.layers.stories.map((s) => s.id) } });

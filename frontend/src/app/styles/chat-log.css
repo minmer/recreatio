@@ -685,3 +685,7 @@
   .ch-rec-dot, .ch-row.is-flash .ch-bubble { animation: none; }
   .ch-more, .ch-pop-reacts button { transition: none; }
 }
+/* Paket 6 — jemand aus „Osoby" in eine Rozmowa: Suchfeld, Treffer; der Kod zugeklappt darunter. */
+.wk-chat-people { display: grid; gap: 0.375rem; min-width: 0; }
+.wk-chat-people input { width: 100%; min-width: 0; padding: 0.5rem 0.5rem; font: inherit; }
+.wk-chat-bycode-fold { display: grid; gap: 0.375rem; min-width: 0; }

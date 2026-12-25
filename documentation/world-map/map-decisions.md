@@ -470,3 +470,51 @@ they are, so that if I'm zooming in and zooming out, that nothing changes … ev
 - **Checks:** `app-wm-motion-check` 9, the island with people (`w=hubs`, `n=600&eps=8`; 2D and 3D; 390×844 and 1280×800).
   - 0 frames in 2 s at the island, and nobody moves.
   - In a region of towers they walk on, with no step beyond their pace.
+
+## A conquered tower: the plaza and its banner (2026-12-25)
+
+Owner: "Think carefully how to show that this tower is conquered. At this moment, it's looking like everything else." Before, a
+conquered tower was a low dark drum with the same dome as every tower. Its 12-unit flag was 2 to 4 px at a region and less than
+1 px at the island, and its colours (due few/some/many) were not the guardians' scale. In 2D it had only the share arc, and a red
+flag when cards were due.
+
+- **One sign only a conquered tower carries: the banner** (`map3d/m3Banner.ts`, both pictures).
+  - A pole BANNER_POLE = 1.45 tower radii high, a pale knob, and a swallow-tailed cloth over a pale rim (`bannerRim`), so it reads on
+    grass, sand and water, by day and by night.
+  - It is never shorter than BANNER_MIN_PX on the screen (phone 18, desktop 16), at every zoom.
+  - 3D: it faces the eye, turned BANNER_TURN = 0.35 rad, so pole and cloth both show. It has no idle movement.
+- **Its colour is how well the tower is held, on the guardians' scale.**
+  - `RegionLayer.held` comes from MapView: `guardianTone` for each conquered tower (1 just won … 0.3 near the end of its holding
+    time).
+  - `bannerColour` = OKLCh(0.64 by day, 0.72 dark; C 0.16; hue `toneHue`): green, then yellow, then orange.
+  - Without the learner's model, `heldOfPlace` takes the tone from the scene (fresh 1, soon due 0.65, a few / some / many cards due
+    0.55 / 0.42 / 0.3). The 2D "due" flag is gone on conquered towers.
+  - Masterly: a gold ★ stands on the pole's top. In 2D it no longer floats over the top.
+  - Dimmed (outside the focus, lens or chain): the banner keeps its shape and 40 % of its colour (`quietOf`). In 2D it is drawn as line
+    art (outline only), also where a tower is only a dot.
+- **The tower turns light: the plaza.**
+  - The body is PLAZA_R = 1.12 radii wide (a stub is 0.62, plates are 1.12). Its top is pale stone (`stoneOf`, the shader's `aTop`).
+    Its side is the region's own colour as a band, not pushed towards the ink.
+  - It has no crown. Its level ring is fully lit and unbroken (the star colour when masterly). In 2D the ring is narrower
+    (HELD_RING_IN 0.76), so the stone stays the top.
+  - The share arc is gone: how well the tower is held is now the banner's colour.
+  - Station look: the glass towers keep their look and get the banner.
+- **W6 is unchanged.** The tower sinks to the plinth (200 + 900 ms), then the banner rises with the existing `flagAt` (600 ms). The
+  end state is the plaza with its banner. No new movement.
+- **Cost.**
+  - The banner reuses the flag's instanced mesh. The ★ is one more instanced mesh, so +1 draw call only while a ★ is in view.
+  - The plaza is the body mesh with one more instance attribute.
+  - Triangles: a banner is about 70, a ★ about 40; the crown (170–860 by LOD) is no longer drawn on a conquered tower.
+  - BENCH
+- **Checks.**
+  - `app-wm-3d-check` 13: the hue follows `toneHue` within 6°. At the island and the farthest zoom (86 and 600 towers, phone and
+    desktop) every conquered tower carries its banner, measured by projecting the kit's instance matrices: at least 18 / 16 px.
+    The builder hands the tone over. The plaza's top stands apart from every other tower's body and crown (at least 1.4:1), and the
+    plaza parts from the land by its top or its ring (at least 1.6:1). Only the conquered tower carries a banner.
+  - `app-wm-map-check` 15: `heldOfPlace`, `bannerPx`, the 2D drawing (filled and quiet), the pillars' use.
+  - `app-wm-motion-check` W6: after a won challenge (2D and 3D, 390×844 and 1280×800) every won tower carries its banner
+    (`__m3.stats().bannerIds`, `data-wm-banner-ids`) and is a plaza held fresh.
+- **Not changed** (for the owner):
+  - An open box anchors at the tower's top and may cover the banner.
+  - The flowers of a fallen guardian stay only while the challenge's `gaveWay` is in the layer.
+  - Seen straight from above (tilt near 88°) the cloth is edge-on.

@@ -347,6 +347,7 @@
     "name": "Nazwa tej osoby",
     "looking": "Szukanie…",
     "addByCode": "Dodaj po kodzie",
-    "hint": "Kod do rozmów ma każda osoba i rola — znajdzie go u siebie w „Rozmowach\". Nazwę, którą tu wpiszesz, zobaczą tylko uczestnicy rozmowy."
+    "hint": "Kod do rozmów ma każda osoba i rola — znajdzie go u siebie w „Rozmowach\". Nazwę, którą tu wpiszesz, zobaczą tylko uczestnicy rozmowy.",
+    "byCode": "Ktoś spoza listy: dodaj po kodzie do rozmów"
   }
 }

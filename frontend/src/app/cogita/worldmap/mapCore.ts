@@ -27,16 +27,22 @@ export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly 
 }
 
 /**
+ * 2026-12-25 (Cogita package 4) — the input of the world that is shown (`useShownWorld`'s first step), without React: the sub-world
+ * (`only`) and the loaded parts (`inside`). The same function for the map and for „Ucz się" outside it (`learnHere/towerStates.ts`).
+ */
+export function shownInputOf(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, inside: ReadonlySet<string> | null): WorldInput {
+  const shown = classWorldInput(full.input, full.world, worldTags(full.world), only) ?? full.input;
+  return inside === null ? shown : loadedWorldInput(shown, shown === full.input ? full.world : readWorld(shown), inside);
+}
+
+/**
  * DIE WELT, DIE GEZEIGT WIRD: die Teilwelt (`landscape.only`, etwa die einer Klasse) aus einem beschnittenen Eingang noch einmal —
  * Türme ausserhalb fehlen im Modell, darum führt kein Weg, Ziel, keine Wiederholung und keine Zahl hinaus (`classes/subWorld.ts`).
  * `only` = null: die ganze Welt.
  */
 export function useShownWorld(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, mode: PlayMode = 'self', inside: ReadonlySet<string> | null = null): { readonly input: WorldInput; readonly world: World; readonly lines: Lines } {
   const onlyKey = JSON.stringify(only);
-  const input = useMemo(() => {
-    const shown = classWorldInput(full.input, full.world, worldTags(full.world), only) ?? full.input;
-    return inside === null ? shown : loadedWorldInput(shown, shown === full.input ? full.world : readWorld(shown), inside);
-  }, [full.input, full.world, onlyKey, inside]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input = useMemo(() => shownInputOf(full, only, inside), [full.input, full.world, onlyKey, inside]); // eslint-disable-line react-hooks/exhaustive-deps
   const world = useMemo(() => (input === full.input ? full.world : readWorld(input)), [full.input, full.world, input]);
   /*
     2026-11-26 — DIE TÜRME SIND GEMEINSAM, DIE PFADE NICHT: dieselbe Welt (dieselben Türme an denselben Orten) — aber die Linien nur

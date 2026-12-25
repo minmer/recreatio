@@ -174,3 +174,122 @@ export function learnShellAllows(view: string | null, trail: readonly string[]):
   if (view === 'account') return trail.length === 0 || ['jezyk', 'wyglad', 'bezpieczenstwo', 'urzadzenie'].includes(trail[0] ?? '');
   return false;
 }
+
+/*
+  2026-12-25 — Cogita-Auftrag, Paket 5 „EINE KLASSE IST EINE GRUPPE". Eine Klasse entsteht aus dem Bauplan „Klasse" von People &
+  Groups (`groups/blueprints/class.json`); Cogita hängt ihr nur eine Baza an (`classes.ts` `attachBase`). Wer lernt, sagt die Gruppe
+  selbst (Gelenk 10, `learningRoleOf`) — eine Klasse von vorher hat kein solches Dokument, dann gilt ihr Schlüssel `students`.
+  Nichts wird umgewandelt. Rein gerechnet hier, geprüft in `scripts/app-class-group-check.mjs`.
+*/
+
+/** Was Cogita vom Dokument einer Gruppe aus einem Bauplan liest (`groups/groupPlan.ts` `StoredGroup`) — nur so viel. */
+export interface GroupDocLike {
+  /** Position → Rolle. */
+  readonly roles: Readonly<Record<string, string>>;
+  /** Position → Link, der beim Anlegen der Gruppe entstand. */
+  readonly links: Readonly<Record<string, string>>;
+  /** Die Position, die lernt — `null`: keine. */
+  readonly learns: string | null;
+  /** Der Bauplan als Dokument `recreatio/community` (seine Positionen mit ihren Rechten). */
+  readonly blueprint: Readonly<Record<string, unknown>>;
+}
+
+/** Die Rolle der ersten Position, die führt (`rights: "lead"` — die Lehrkräfte einer Klasse). `null`: keine. */
+export function leadRoleOf(doc: GroupDocLike | null): string | null {
+  if (doc === null) return null;
+  const positions = Array.isArray(doc.blueprint.positions) ? doc.blueprint.positions as readonly unknown[] : [];
+  for (const p of positions) {
+    if (p === null || typeof p !== 'object') continue;
+    const { key, rights } = p as { key?: unknown; rights?: unknown };
+    if (rights === 'lead' && typeof key === 'string' && typeof doc.roles[key] === 'string') return doc.roles[key]!;
+  }
+  return null;
+}
+
+/** Der Link, den die lernende Position beim Anlegen der Gruppe bekam — `null`: keiner. */
+export const groupLearnLink = (doc: GroupDocLike | null): string | null =>
+  doc === null || doc.learns === null ? null : doc.links[doc.learns] ?? null;
+
+/** WER LERNT: die lernende Rolle der Gruppe (Gelenk 10), sonst — eine Klasse von vorher — ihr Schlüssel `students`. */
+export const learnersRole = (klass: Pick<ClassOf, 'studentsRoleId'>, fromGroup: string | null | undefined): string | null =>
+  fromGroup ?? klass.studentsRoleId;
+
+/**
+ * Lerne ich in dieser Klasse? Nennt die Gruppe ihre lernende Rolle, nur wer sie hält — die Eltern einer Klasse lesen sie, lernen
+ * aber nicht in ihr (ihre Antworten gingen sonst in die Klasse). Ohne ein solches Dokument: wer sie liest, wie bisher.
+ */
+export const learnsIn = (fromGroup: string | null | undefined, holds: (roleId: string) => boolean): boolean =>
+  fromGroup === null || fromGroup === undefined || holds(fromGroup);
+
+/** Bereiche, denen sich eine Baza anhängen liesse: die ich führe, mit Rollen unter Schlüsseln, ohne diese Baza (ob eine Position lernt, sagt dann ihr Dokument). */
+export function attachCandidates(areas: readonly { readonly areaId: string; readonly keys: readonly KeyLike[] }[], libraryId: string): string[] {
+  const has = baseKeyOf(libraryId);
+  return areas
+    .filter((a) => a.keys.some((k) => k.kind === 'role' && k.refId !== null) && !a.keys.some((k) => k.kind === 'library' && k.key.toLowerCase() === has))
+    .map((a) => a.areaId);
+}
+
+const baseKeyOf = (libraryId: string): string => `${BASE_PREFIX}${libraryId.toLowerCase()}`;
+
+/** Was `attachBase` vorfindet, bevor es etwas tut. */
+export interface AttachFacts {
+  readonly areaId: string;
+  readonly libraryId: string;
+  readonly baseAreaId: string;
+  /** `share`: die Lernenden treten dem Bereich der Baza bei; `public`: er ist für alle lesbar. */
+  readonly opening: 'share' | 'public';
+  /** Die Schlüssel, die sich die Gruppe merkt. */
+  readonly keys: readonly KeyLike[];
+  /** Wer lernt (`learnersRole`). */
+  readonly learns: string;
+  /** Wer führt (`leadRoleOf`) — `null`: eine Gruppe ohne solche Position. */
+  readonly lead: string | null;
+  /** Die eigene Person (für eine Annahme, wenn niemand führt). */
+  readonly personId: string;
+  /** Rollen, die den Bereich der Baza schon lesen. */
+  readonly inBaseArea: readonly string[];
+  /** Die Annahme der Gruppe — `null`: es gibt noch keine. */
+  readonly intake: { readonly sealedFor: string; readonly holders: readonly string[] } | null;
+  /** Der Code der Klasse (`class-join`), wenn sie einen hat. */
+  readonly code: { readonly invitationId: string; readonly active: boolean } | null;
+  /** Der Link der lernenden Position aus dem Anlegen der Gruppe. */
+  readonly groupLink: { readonly invitationId: string; readonly active: boolean } | null;
+  /** Darf ich einen Link machen, der die lernende Rolle gibt (ich führe sie)? Sonst — eine zweite Lehrkraft — macht der Plan keinen Code. */
+  readonly mayLink: boolean;
+}
+
+export type AttachStep =
+  | { readonly kind: 'remember' }
+  | { readonly kind: 'letIn'; readonly roleId: string }
+  | { readonly kind: 'intake'; readonly forRole: string }
+  | { readonly kind: 'shareIntake'; readonly toRole: string }
+  | { readonly kind: 'keepCode'; readonly invitationId: string }
+  | { readonly kind: 'aimGroupLink'; readonly invitationId: string }
+  | { readonly kind: 'newCode' };
+
+/**
+ * EINE BAZA AN EINE GRUPPE HÄNGEN, als Plan — in dieser Reihenfolge:
+ *   1. die Gruppe merkt sich die Baza wie jede Klasse (`library` `base-<id>` — so finden die Karte, die Nauka und die Listen sie);
+ *   2. die lernende und die führende Rolle lesen den Bereich der Baza (nur `share`, nur wo sie es noch nicht tun) — die Lernenden,
+ *      um zu lernen, die Lehrkräfte, um die Fortschritte über der Baza zu sehen;
+ *   3. die Annahme, unter der die Antworten liegen, gehört der führenden Rolle — so öffnet sie JEDE Lehrkraft; gibt es schon eine
+ *      für jemand anderen, bekommt die führende Rolle einen zweiten Umschlag (neben, nie über);
+ *   4. EIN Code: ein geltender `class-join` bleibt; sonst wird der Link der lernenden Position aus dem Anlegen der Gruppe der Code
+ *      der Klasse (er geht jetzt auf ihre Seite auf — wer ihn schon hat, behält ihn); nur ohne ihn ein neuer — nie zwei Codes für
+ *      dasselbe. Wer die lernende Rolle nicht führt, macht keinen.
+ */
+export function attachPlan(f: AttachFacts): AttachStep[] {
+  const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+  const steps: AttachStep[] = [];
+  if (!f.keys.some((k) => k.kind === 'library' && k.key.toLowerCase() === baseKeyOf(f.libraryId))) steps.push({ kind: 'remember' });
+  if (f.opening === 'share' && !same(f.baseAreaId, f.areaId)) {
+    const roles = [f.learns, ...(f.lead === null ? [] : [f.lead])].filter((r, i, all) => all.findIndex((x) => same(x, r)) === i);
+    for (const roleId of roles) if (!f.inBaseArea.some((r) => same(r, roleId))) steps.push({ kind: 'letIn', roleId });
+  }
+  if (f.intake === null) steps.push({ kind: 'intake', forRole: f.lead ?? f.personId });
+  else if (f.lead !== null && !same(f.intake.sealedFor, f.lead) && !f.intake.holders.some((h) => same(h, f.lead!))) steps.push({ kind: 'shareIntake', toRole: f.lead });
+  if (f.code !== null && f.code.active) steps.push({ kind: 'keepCode', invitationId: f.code.invitationId });
+  else if (f.groupLink !== null && f.groupLink.active) steps.push({ kind: 'aimGroupLink', invitationId: f.groupLink.invitationId });
+  else if (f.mayLink) steps.push({ kind: 'newCode' });
+  return steps;
+}

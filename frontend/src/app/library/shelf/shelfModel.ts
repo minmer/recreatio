@@ -47,6 +47,8 @@ export interface ShelfPart {
   /** The liturgical day of an item (its own for a sermon, else by its date). */
   readonly dayOf: (item: ArchiveItem) => string;
   readonly indexes: readonly WorkModel[];
+  /** The finished explanations (`use: block`): never sermons or loose texts, but they open a theme and the search finds them. */
+  readonly explanations: readonly ArchiveItem[];
 }
 
 export function shelfPart(look: SermonLook, library: { readonly libraryId: string; readonly name: string }, dayOf: DayOf): ShelfPart {
@@ -56,6 +58,9 @@ export function shelfPart(look: SermonLook, library: { readonly libraryId: strin
   const delivered = new Set<string>();
   for (const e of look.all()) if (e.kind === 'delivery') for (const id of ids(e.data, 'texts')) delivered.add(id);
   const finished = items.filter((i) => isFinished(i.entry, look, delivered));
+  const explanations: ArchiveItem[] = look.all().filter((e) => isBlock(e) && !isRevisionDraft(e) && isFinished(e, look, delivered)).map((e) => ({
+    id: e.id, entry: e, sermon: null, title: str(e.data, 'title').trim(), date: '', kinds: [], topics: tagsOf(e.data, 'topics'), audience: tagsOf(e.data, 'audience'), structures: [], preached: false
+  }));
   const days = new Map<string, string>();
   const itemDay = (i: ArchiveItem): string => {
     const hit = days.get(i.id);
@@ -67,7 +72,7 @@ export function shelfPart(look: SermonLook, library: { readonly libraryId: strin
   const indexes = look.all().filter((e) => e.kind === 'project' && str(e.data, 'projectType') === 'index' && !isRevisionDraft(e)).map((p) => readWork(p, look));
   return {
     libraryId: library.libraryId, name: library.name, look, sermons, byId: new Map(sermons.map((s) => [s.id, s])), structures: structuresOf(look),
-    stations: stationsIn(look), items, finished, dayOf: itemDay, indexes
+    stations: stationsIn(look), items, finished, dayOf: itemDay, indexes, explanations
   };
 }
 
@@ -106,7 +111,8 @@ const isBooklet = (i: ArchiveItem, part: ShelfPart): boolean =>
   i.kinds.includes('booklet') || i.structures.some((id) => str(part.look.get(id)?.data ?? {}, 'projectType') === 'booklet');
 
 /** The finished item behind a node's text. */
-const itemOf = (part: ShelfPart, id: string | null): ArchiveItem | null => (id === null ? null : part.finished.find((i) => i.id === id) ?? null);
+const itemOf = (part: ShelfPart, id: string | null): ArchiveItem | null =>
+  (id === null ? null : part.finished.find((i) => i.id === id) ?? part.explanations.find((i) => i.id === id) ?? null);
 
 /** The newest delivery of a text that has a recording. */
 export function playable(item: ArchiveItem | null): LibEntry | null {
@@ -142,6 +148,34 @@ export function questionsOf(part: ShelfPart, model: WorkModel): { readonly node:
     const page = questionPage(part, model, node.id);
     return { node, count: page === null ? 0 : page.chapters.filter((c) => c.item !== null).length + page.sermons.length + page.booklets.length + page.articles.length };
   });
+}
+
+export interface Theme {
+  /** The folded word (the address `t:<key>`). */
+  readonly key: string;
+  readonly title: string;
+  readonly explanations: readonly ArchiveItem[];
+  readonly sermons: readonly ArchiveItem[];
+  readonly booklets: readonly ArchiveItem[];
+  readonly articles: readonly ArchiveItem[];
+  readonly count: number;
+}
+
+/** Temat without a list made by hand: the topics my finished texts carry, the most used first. A new sermon brings its topics along. */
+export function themesOf(part: ShelfPart): Theme[] {
+  const by = new Map<string, { title: string; explanations: ArchiveItem[]; sermons: ArchiveItem[]; booklets: ArchiveItem[]; articles: ArchiveItem[] }>();
+  const put = (i: ArchiveItem, list: 'explanations' | 'sermons' | 'booklets' | 'articles'): void => {
+    for (const topic of new Map(i.topics.map((w) => [fold(w).trim(), w.trim()] as const))) {
+      if (topic[0] === '') continue;
+      const theme = by.get(topic[0]) ?? { title: topic[1], explanations: [], sermons: [], booklets: [], articles: [] };
+      theme[list].push(i);
+      by.set(topic[0], theme);
+    }
+  };
+  for (const i of part.explanations) put(i, 'explanations');
+  for (const i of part.finished) put(i, i.preached ? 'sermons' : isBooklet(i, part) ? 'booklets' : 'articles');
+  return [...by.entries()].map(([key, x]) => ({ key, ...x, count: x.explanations.length + x.sermons.length + x.booklets.length + x.articles.length }))
+    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
 }
 
 /** Dla kogo without an occasion index: the audiences the finished texts carry, the most used first. */
@@ -236,6 +270,10 @@ export function entranceLines(parts: readonly ShelfPart[], today: string, dayOf:
   const out: EntranceLine[] = [];
   const themes = parts.flatMap((p) => { const m = indexOf(p, 'theme'); return m === undefined ? [] : questionsOf(p, m); });
   if (themes.length > 0) out.push({ entrance: 'temat', count: themes.length, words: { questions: themes.length, filled: themes.filter((q) => q.count > 0).length } });
+  else {
+    const topics = new Set(parts.flatMap((p) => themesOf(p).map((x) => x.key))).size;
+    if (topics > 0) out.push({ entrance: 'temat', count: topics, words: { topics } });
+  }
   const groups = dayGroups(parts);
   if (groups.length > 0) {
     const first = firstDays(today, dayOf)[0];
@@ -261,7 +299,8 @@ export function shelfSearch(query: string, parts: readonly ShelfPart[], limit = 
   const workshop: ShelfHit[] = [];
   for (const part of parts) {
     const done = new Set(part.finished.map((i) => i.id));
-    for (const hit of searchArchive(query, part.items, limit)) (done.has(hit.item.id) ? finished : workshop).push({ part, hit });
+    for (const i of part.explanations) done.add(i.id);
+    for (const hit of searchArchive(query, [...part.explanations, ...part.items], limit)) (done.has(hit.item.id) ? finished : workshop).push({ part, hit });
   }
   return { finished: finished.slice(0, limit), workshop: workshop.slice(0, limit) };
 }

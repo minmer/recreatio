@@ -13,7 +13,8 @@
  * Dienst ablehnt, lässt nichts zurück), kein Verweis ins Leere (blockiert, je Element und Feld), und die Reparatur
  * dessen, was der alte Fehler hinterliess. 2026-11-03 — dazu ÄNDERN UND LÖSCHEN AN DER KENNUNG (6): nur genannte Felder,
  * Löschungen beim Namen und abwählbar, Verweise darauf herausgenommen oder blockiert, Anlegen und Löschen in einem Zapis,
- * die Geschichte der Lernenden bleibt heil, eine Datei von ~4 MB.
+ * die Geschichte der Lernenden bleibt heil, eine Datei von ~4 MB. 2026-12-25 (package 2) — §10: a whole world over the old one
+ * keeps what texts point at unless ticked, names the Scriptoria it did not look at, and counts again when one opens.
  *
  *   node scripts/app-import-check.mjs
  */
@@ -576,6 +577,85 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   const reopen = A.importSession(lib, courseDoc({ feedback: [{ id: fb1, state: 'open' }] })).decide(null);
   await A.applyImport(lib, reopen.plan, () => undefined);
   check('feedback: "state": "open" reopens it (the note stays as it was)', [A.feedbackOf(lib).find((f) => f.id === fb1).state, A.feedbackOf(lib).find((f) => f.id === fb1).doneAt], ['open', undefined]);
+}
+
+/* ===================================================================================================================
+ * 10. 2026-12-25 (package 2) — A WORLD OVER THE OLD ONE: what texts point at stays unless ticked („2 texts point here");
+ *     the Scriptoria not looked at are named; opened, they are counted again. Joint 2 as it is (`pointsAt`, `textsAbout`) over
+ *     stores registered here by hand; the service's check (no texts) plans as before.
+ * =================================================================================================================== */
+{
+  const lib = await freshBase('kurs-teksty');
+  const [, , e3] = stageIds(lib);
+  const [d1, d2, d3] = detailIds(lib);
+  const doc = courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW] });
+  const before = A.importSession(lib, doc);
+  check('without texts (the service): every removal ticked, no counts — as before', [before.changes().filter((c) => c.remove).every((c) => c.texts === undefined && c.kept === undefined), A.defaultDecisions(before.changes()).accepted.has(`x:${e3}`)], [true, true]);
+
+  /* Two Scriptoria this account reads: one open in this tab (a text about Etap 3, a delivery about Etap 3 and Szczegół 1), one not. */
+  await A.openLibraries({}, [{ libraryId: 'skr-otwarte', areaId: 'skr-a', kind: 'writing', epoch: 1, nameSealed: '', writes: true }, { libraryId: 'skr-zamkniete', areaId: 'skr-b', kind: 'writing', epoch: 1, nameSealed: '', writes: false }]);
+  const at = '2026-12-01T00:00:00.000Z';
+  const put = (store, id, kind, data) => store.put({ libraryId: store.libraryId, id, kind, data, version: 1, epoch: 1, createdAt: at, updatedAt: at, publishedAt: null, publishedAs: null });
+  const open = A.storeOf({}, { libraryId: 'skr-otwarte', areaId: 'skr-a' });
+  open.loaded = true;
+  put(open, 'tx-1', 'text', { title: 'Kazanie o etapie 3', about: [e3] });
+  put(open, 'tx-2', 'text', { title: 'Drugie kazanie' });
+  put(open, 'dl-1', 'delivery', { texts: ['tx-2'], date: '2026-12-02', about: [e3, d1] });
+  open.changed();
+  check('joint 2 not loaded yet: no count (the review loads it when a plan deletes anything)', A.importTexts(), null);
+  await A.loadImportTexts();
+  check('the Scriptorium not open here is named (the line of joint 3)', A.importTexts().missing.map((x) => x.libraryId), ['skr-zamkniete']);
+
+  const s = A.importSession(lib, doc, undefined, A.importTexts);
+  const row = (id) => s.changes().find((c) => c.id === `x:${id}`);
+  check('Etap 3: 2 texts (one itself, one through its delivery), kept; Szczegół 1: 1, kept; Szczegół 2: none', [row(e3).texts, row(e3).kept, row(d1).texts, row(d1).kept, row(d2).texts, row(d2).kept], [2, true, 1, true, undefined, undefined]);
+  truth('… the row says it in words', row(e3).afterText === '2 teksty wskazują tutaj' && row(d1).afterText === '1 tekst wskazuje tutaj', [row(e3).afterText, row(d1).afterText]);
+  const def = A.defaultDecisions(s.changes());
+  check('defaults: what texts point at starts unticked, the rest ticked', [def.accepted.has(`x:${e3}`), def.accepted.has(`x:${d1}`), def.accepted.has(`x:${d2}`), def.accepted.has(`x:${d3}`)], [false, false, true, true]);
+  truth('the summary says how many stay', A.changeSummary(s.changes()).some((l) => l.startsWith('2 z nich zostają')), A.changeSummary(s.changes()));
+  const proposed = s.decide(null);
+  check('decided as proposed: they are not removed, nothing blocks', [removalIds(proposed.plan), proposed.blocked], [[d2, d3].sort(), []]);
+  const mine = { ...def, accepted: new Set([...def.accepted, `x:${e3}`]), chosen: new Set([`x:${e3}`]) };
+  check('ticked by hand: it is removed after all', removalIds(s.decide(mine).plan), [e3, d2, d3].sort());
+
+  /* The closed Scriptorium opens (its store comes): counted again — Szczegół 2 now has a text and unticks by itself; Etap 3 stays as chosen. */
+  const closed = A.storeOf({}, { libraryId: 'skr-zamkniete', areaId: 'skr-b' });
+  closed.loaded = true;
+  put(closed, 'tx-3', 'text', { title: 'Tekst z drugiego skryptorium', about: [d2] });
+  closed.changed();
+  check('… opened: nothing is missing any more', A.importTexts().missing, []);
+  const again = A.settled(s.changes(), mine);
+  check('… counted again: Szczegół 2 unticked by itself, Etap 3 still ticked by hand', [row(d2).texts, again.accepted.has(`x:${d2}`), again.accepted.has(`x:${e3}`), removalIds(s.decide(mine).plan)], [1, false, true, [e3, d3].sort()]);
+  check('… decisions without `chosen` (the service, „accept all") are taken as they are', A.settled(s.changes(), acceptAll(s.changes())).accepted.has(`x:${d2}`), true);
+
+  /* An explicit "remove": true asks by name: ticked, with its count. */
+  const explicit = A.importSession(lib, courseDoc({ kinds: [TEMAT], entities: [{ ref: DETAILS[0].ref, remove: true }] }), undefined, A.importTexts);
+  const ex = explicit.changes().find((c) => c.id === `x:${d1}`);
+  check('an explicit removal: its count, but ticked (the file asks for it by name)', [ex.texts, ex.kept, A.defaultDecisions(explicit.changes()).accepted.has(ex.id)], [1, undefined, true]);
+  /* What the FILE points at is the other reason: no removal row at all (wholeWorldKept), texts or not. */
+  const pointed = A.importSession(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: [...STAGES.slice(0, 2), { ref: '@kurs/temat/nowy-2', kinds: ['@kurs/temat'], data: { nazwa: 'Nowy', wymaga: ['@kurs/temat/etap-3'] } }], views: [VIEW] }), undefined, A.importTexts);
+  check('what the file points at has no row (its own warning); what only texts point at has an unticked row', [pointed.changes().some((c) => c.id === `x:${e3}`), pointed.plan().warnings.some((w) => w.includes('Etap 3')), pointed.changes().find((c) => c.id === `x:${d1}`).kept], [false, true, true]);
+
+  /* Saved as proposed: the towers texts point at are still there. */
+  await A.applyImport(lib, A.importSession(lib, doc, undefined, A.importTexts).decide(null).plan, () => undefined);
+  check('saved as proposed: Etap 3, Szczegół 1 and 2 stay (texts point at them), Szczegół 3 is gone', [lib.entity(e3) !== undefined, lib.entity(d1) !== undefined, lib.entity(d2) !== undefined, lib.entity(d3)], [true, true, true, undefined]);
+
+  /* A measure: 700 long texts (about 6 000 characters each), a world of 300 towers replaced by an empty one. */
+  const big = await A.memoryBase(courseDoc({ kinds: [TEMAT], entities: Array.from({ length: 300 }, (_, i) => ({ ref: `@kurs/duzy/w-${i}`, kinds: ['@kurs/temat'], data: { nazwa: `Wieża ${i}` } })) }), { libraryId: 'kurs-duzy', areaId: 'kurs-obszar' });
+  const towers = big.writer.entities().map((e) => e.id);
+  const many = A.storeOf({}, { libraryId: 'skr-otwarte', areaId: 'skr-a' });
+  const body = 'Słowo o wieży. '.repeat(400);
+  for (let i = 0; i < 700; i += 1) put(many, `long-${i}`, 'text', { title: `Długi tekst ${i}`, body, about: [towers[(i * 7) % towers.length], towers[(i * 13) % towers.length]] });
+  many.changed();
+  const empty = courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: [] });
+  let t0 = performance.now();
+  const plainChanges = A.importSession(big.writer, empty).changes();
+  const plainMs = performance.now() - t0;
+  t0 = performance.now();
+  const counted = A.importSession(big.writer, empty, undefined, A.importTexts).changes();
+  const countedMs = performance.now() - t0;
+  check('700 texts over 300 removals: every tower some text points at is counted and kept', [plainChanges.length, counted.filter((c) => c.kept === true).length], [300, 300]);
+  console.log(`info 700 long texts, 300 removals: review without texts ${plainMs.toFixed(0)} ms, with the count ${countedMs.toFixed(0)} ms (the first count builds the index)`);
 }
 
 await rm(workspace, { recursive: true, force: true });
