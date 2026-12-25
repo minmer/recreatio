@@ -77,7 +77,9 @@ const RETRY = 15000;
 
 /** 2026-12-20 — dasselbe Konto wie zuvor: dann bleibt `who` dasselbe Ding, und keine Ansicht lädt neu, nur weil die Adresse wechselte. */
 const sameWho = (a: Who, b: Who): boolean =>
-  a.accountId === b.accountId && a.loginId === b.loginId && a.masterKeySealed === b.masterKeySealed && a.keyKeeping === b.keyKeeping;
+  a.accountId === b.accountId && a.loginId === b.loginId && a.masterKeySealed === b.masterKeySealed && a.keyKeeping === b.keyKeeping
+  /* 0154 — nach einem Umzug ist es dasselbe Konto mit einer zweiten Hülle: die Ansichten sollen sie kennen. */
+  && (a.ownMasterSealed ?? null) === (b.ownMasterSealed ?? null) && (a.ownKeys === true) === (b.ownKeys === true);
 
 /**
  * 2026-12-20 — WAS GLEICH GEBRAUCHT WIRD, GLEICH HOLEN: auf einem Gerät, das ein Konto kennt, geht die Hülle des Schlüssels mit der
@@ -272,7 +274,7 @@ export function App() {
     if (who == null) return;
     void refreshAway(who).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [whoId, who?.masterKeySealed, who?.keyKeeping]);
+  }, [whoId, who?.masterKeySealed, who?.ownMasterSealed, who?.keyKeeping]);
   useEffect(() => {
     if (whoId === null || cut) return;
     void import('./core/idb').then(async ({ idbKeys }) => {

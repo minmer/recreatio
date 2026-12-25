@@ -30,7 +30,8 @@ public static partial class Area
     /// <summary>Wie viele Handlungen höchstens (die neuesten).</summary>
     public const int HistoryChanges = 300;
 
-    private sealed record Joined(Guid Role, string Kind, List<string> Live, DateTimeOffset First, DateTimeOffset? Gone);
+    /// <summary><c>By</c>: wer das erste Zertifikat ausstellte — wer die Rolle hineinliess (2026-12-25, „given by whom").</summary>
+    private sealed record Joined(Guid Role, string Kind, List<string> Live, DateTimeOffset First, DateTimeOffset? Gone, Guid By);
 
     private static async Task HistoryAsync(HttpContext ctx, Db db, Guid id)
     {
@@ -62,7 +63,7 @@ public static partial class Area
         /* Wer kam und ging: je Rolle das erste Zertifikat, und — ist keines mehr lebendig — wann das letzte endete. */
         var joined = new Dictionary<Guid, Joined>();
         await using (var cmd = new SqlCommand("""
-            SELECT c.subject_role_id, r.kind, c.capability, c.issued_at, c.expires_at, c.revoked_at
+            SELECT c.subject_role_id, r.kind, c.capability, c.issued_at, c.expires_at, c.revoked_at, c.issued_by_role_id
             FROM app.certificate c
             JOIN app.role r ON r.id = c.subject_role_id
             WHERE c.scope_kind = N'area' AND c.scope_id = @id;
@@ -79,9 +80,10 @@ public static partial class Area
                 var live = revoked is null && expires > now;
                 var ended = revoked ?? expires;
 
+                var by = reader.GetGuid(6);
                 if (!joined.TryGetValue(role, out var had))
-                    joined[role] = had = new Joined(role, reader.GetString(1), [], issued, null);
-                if (issued < had.First) joined[role] = had = had with { First = issued };
+                    joined[role] = had = new Joined(role, reader.GetString(1), [], issued, null, by);
+                if (issued < had.First) joined[role] = had = had with { First = issued, By = by };
                 if (live && !had.Live.Contains(reader.GetString(2))) had.Live.Add(reader.GetString(2));
                 if (!live && (had.Gone is null || ended > had.Gone)) joined[role] = had with { Gone = ended };
             }
@@ -90,7 +92,7 @@ public static partial class Area
         var items = new List<(DateTimeOffset At, object Item)>();
         foreach (var j in joined.Values)
         {
-            items.Add((j.First, new { kind = "joined", at = j.First, roleId = Ids.ToText(j.Role), roleKind = j.Kind }));
+            items.Add((j.First, new { kind = "joined", at = j.First, roleId = Ids.ToText(j.Role), roleKind = j.Kind, byRoleId = Ids.ToText(j.By) }));
             if (j.Live.Count == 0 && j.Gone is { } gone)
                 items.Add((gone, new { kind = "left", at = gone, roleId = Ids.ToText(j.Role), roleKind = j.Kind }));
         }

@@ -55,6 +55,7 @@ import { viewPath } from '../routes';
 import { LibraryMap } from './LibraryMap';
 import { PickBar, PickBox, usePicked } from './EntryPick';
 import { OldEntries, oldEntriesOf } from './OldEntries';
+import { TopicsToIndex } from './TopicsToIndex';
 import { Duplicates } from './DuplicateBoxes';
 import { duplicatePairs } from './libraryDuplicates';
 import type { JoinReport } from './libraryJoin';
@@ -63,6 +64,8 @@ import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
 import { t as tApp, useT } from '../core/i18n';
 import { Marker } from '../ui/useMarker';
+import { SHELF, ShelfPage, ShelfTop } from './shelf/Shelf';
+import { useShelf, type Shelf } from './shelf/useShelf';
 
 /* 2026-10-24 — der Czytnik eines Textes kommt erst, wenn einer gelesen wird. */
 const LiturgyHome = later(() => import('./liturgy/LiturgyHome').then((m) => m.LiturgyHome));
@@ -107,6 +110,8 @@ function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
   const [knowledge, setKnowledge] = useState<ReadonlySet<string>>(new Set());
   const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
+  /* 2026-12-25 (package 6) — every collection this account reads, for the shelf (the Scriptoria and Liturgia beside the Libraries). */
+  const [allRows, setAllRows] = useState<readonly OpenLibrary[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   /* 2026-10-25 — nur neu zeichnen, wenn eine Baza wiedzy da ist; `tick` lädt alles neu (und lief so im Kreis). */
@@ -122,6 +127,7 @@ function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
         if (!alive) return;
         const books = opened.filter((one) => libraryKindOf(one) === 'books' || libraryKindOf(one) === 'liturgy');
         setLibraries(books);
+        setAllRows(opened);
         /* Die anderen lesbaren Bibliotheken im Hintergrund — sie sind die Nachbarn der offenen. */
         for (const one of books) void storeOf(me.ring, one).sync().catch(() => undefined);
         setKnowledge(new Set(opened.filter((one) => libraryKindOf(one) === 'knowledge').map((one) => one.libraryId)));
@@ -146,8 +152,12 @@ function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
     beside: (libraries ?? []).filter((one) => one.libraryId !== current.libraryId).map((one) => ({ label: one.name, href: viewPath('library', one.libraryId) }))
   }]);
 
+  const shelf = useShelf(me, allRows);
+
   if (failed !== null) return <p className="wk-error">{failed}</p>;
   if (libraries === null) return <Loading label={t('common.loading')} />;
+  /* 2026-12-25 — the shelf: one search and the entrances (`shelf/Shelf.tsx`). */
+  if (libraryId === SHELF) return <ShelfPage shelf={shelf} trail={trail.slice(1)} />;
 
   if (libraryId !== undefined) {
     if (current === null && knowledge.has(libraryId)) return <p className="wk-note">{t('library.view.isKnowledge')} <a href={viewPath('knowledge', libraryId)}>{t('library.view.openKnowledge')}</a></p>;
@@ -158,15 +168,16 @@ function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
     return <LibraryHome me={me} library={current} libraries={libraries.filter((l) => libraryKindOf(l) === 'books')} areas={areas} trail={trail.slice(1)} onChanged={() => setTick((n) => n + 1)} />;
   }
 
-  return <LibraryList me={me} libraries={libraries} areas={areas} onChanged={() => setTick((n) => n + 1)} />;
+  return <LibraryList me={me} libraries={libraries} areas={areas} shelf={shelf} onChanged={() => setTick((n) => n + 1)} />;
 }
 
 /* -- Die Bibliotheken ------------------------------------------------------------------------ */
 
-function LibraryList({ me, libraries, areas, onChanged }: {
+function LibraryList({ me, libraries, areas, shelf, onChanged }: {
   me: Me;
   libraries: readonly OpenLibrary[];
   areas: readonly AreaRow[];
+  shelf: Shelf;
   onChanged: () => void;
 }) {
   const writable = areas.filter((a) => (a.myLevel === 'write' || a.myLevel === 'admin') && a.heldEpochs > 0);
@@ -199,6 +210,7 @@ function LibraryList({ me, libraries, areas, onChanged }: {
     <>
       <h1 className="wk-h1">{t('library.list.title')}</h1>
       <p className="wk-lede">{t('library.list.lede')}</p>
+      <ShelfTop shelf={shelf} />
 
       {libraries.length > 0 && (
         <ul className="lib-libraries">
@@ -299,7 +311,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
           : tab === 'json' ? <LibraryJson store={store} library={library} />
           : tab === 'mapa' ? <LibraryMap store={store} libraryId={library.libraryId} />
           : tab === 'duplikaty' ? <Duplicates store={store} libraryId={library.libraryId} writes={library.writes} />
-          : tab === 'stare' ? <OldEntries store={store} known={known} writes={library.writes} where={t('library.home.oldWhere')} />
+          : tab === 'stare' ? <><TopicsToIndex ring={me.ring} store={store} library={library} /><OldEntries store={store} known={known} writes={library.writes} where={t('library.home.oldWhere')} /></>
           : <KindList store={store} library={library} tab={TABS.find((t) => t.slug === tab)!} sources={{ libraries, storeFor: (row) => storeOf(me.ring, row) }} />}
       </div>
     </>

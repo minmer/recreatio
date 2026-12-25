@@ -35,5 +35,26 @@
     "quotedSource": "An old life, copied for reference",
     "bookletBody": "## Words of the Mass {strand=slowa-mszy}\n\"The Lord be with you.\"\n\n## Story {strand=opowiesc}\nThat morning I lit the lamp.\n\n::: omitted {reason=\"copyright\"}\nSong of silence\n:::",
     "articleBody": "{point=z1} Advent teaches us to wait for what cannot be seen yet.\n\n{point=z5} Someone plants a mango tree, although he will not see its fruit."
+  },
+  "dataGuide": "### The data of the archive: finished or being built, indexes, open points, new versions\n\n- **Finished or being built** (MCP: `state`): a text is finished with `status: \"final\"`, or when it has a delivery and its status is not idea / draft / revision; a project with `status: \"done\"` or `projectType: \"index\"`; a node when its project is finished or its own `status` is \"done\"; a delivery always. Set `status` where this default would be wrong.\n- **An index** (`projectType: \"index\"`, `entrance: \"theme\"` or `\"occasion\"`): an entrance to the archive, never a structure of sermons. One index per entrance (a second one gives a warning). A node of an index may have `text` (my own overview of that question, private until I publish it), `intro`, `about` (towers, also `@@handle:@name`) and `topics`.\n- **Open points** (`questions` on text, delivery, node, project): `{ \"id\", \"text\", \"at\" (a moment in the recording), \"answer\", \"hold\": \"yes\" (keep it from the public until settled), \"done\" }`. Give every point an `id`. An import may add points and change the words of an unanswered one; it never answers one (`answer` and `done` are dropped), never reopens or changes an answered one and never removes one. Never public.\n- **A draft of a new version**: an entry of its own with `revises`: the original (same kind: text, node, project, work). Never on the shelf, never a link target, never published. A version is not a draft: two valid wordings stand side by side (Liturgia).\n- **The music of a text**: a material `{ \"role\": \"music\", \"ref\": \"@nr-7\" }` (a piece, score or recording in the Library).\n- **A place of service** may name its parish as the address of an area: `\"parish\": \"area:…\"`.\n- **A musical**: `projectType: \"musical\"` with the levels Akt / Numer / Część.\n- **Text types** do not repeat what every text has (audience, series, day, occasion, readings, topics): such a field gives a warning.\n- A delivery has no key: name it by its `id`, so that a second import finds it.\n\n```json\n{example}\n```",
+  "dataGuideLibrary": "### Music being made, versions of a score\n\n- A work still being made (a composition, an arrangement) has `status` (idea / draft / revision / final; empty = finished). A draft of its new version is an entry of its own with `revises`.\n- A file of a score may carry `version` (a date or a word) and `current: \"yes\"`. A stored version never changes: an import that names it with another file keeps the stored one, and one the file leaves out stays. Add a new version beside it. MusicXML (.musicxml, .xml, .mxl) is stored as it is.\n- The words of a song: not decided yet — fill nothing new in `lyrics`, and never both `lyrics` and a hymn in Liturgia.\n\n```json\n{example}\n```",
+  "dataExample": {
+    "place": "Smalltown",
+    "index": "Seven questions",
+    "question": "Question",
+    "nodeTitle": "What do I do with what I broke?",
+    "intro": "A short introduction to the question.",
+    "topic": "confession",
+    "overview": "Overview: what to do with what I broke",
+    "overviewBody": "My own gathering of the answers.",
+    "sermon": "Bread for the way",
+    "song": "The lighthouse keeper's song",
+    "score": "The lighthouse keeper's song — score",
+    "newSong": "A new song",
+    "point": "Was it really 1987?",
+    "newVersion": "Bread for the way (new version)",
+    "newBody": "The new wording.",
+    "deliveryPoint": "Noise in the third minute",
+    "musical": "A musical about a lighthouse keeper"
   }
 }

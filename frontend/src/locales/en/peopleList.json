@@ -1,0 +1,29 @@
+{
+  "lead": "Your contacts, the people of the roles you lead, the people with a personal link in the groups you lead, and the members of the groups you lead or write in — each person once.",
+  "find": "Find a person",
+  "findPlaceholder": "Name, group, role…",
+  "loading": "Gathering your people…",
+  "failed": "The list could not be gathered right now.",
+  "refreshing": "as kept on this device, being refreshed",
+  "count": {
+    "one": "{count} person",
+    "other": "{count} people"
+  },
+  "found": {
+    "one": "{count} person found",
+    "other": "{count} people found"
+  },
+  "empty": "Nobody here yet. Your contacts, the people of the roles you lead and the people of the groups you lead will stand here.",
+  "missing": {
+    "one": "Not looked at: {names}",
+    "other": "{count} not looked at: {names}"
+  },
+  "register": "The people of the register are in the Registry.",
+  "from": {
+    "contact": "Address book",
+    "role": "Role “{name}”",
+    "roleUnnamed": "A role you lead",
+    "seat": "Personal link in {group}",
+    "member": "In {group}"
+  }
+}

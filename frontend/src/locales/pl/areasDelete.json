@@ -28,29 +28,150 @@
     "noUndo": "Tego nie da się cofnąć."
   },
   "count": {
-    "subAreas": { "one": "{count} obszar w środku, ze wszystkim, co w nim jest", "few": "{count} obszary w środku, ze wszystkim, co w nich jest", "many": "{count} obszarów w środku, ze wszystkim, co w nich jest", "other": "{count} obszaru w środku, ze wszystkim, co w nich jest" },
-    "instances": { "one": "{count} obszar w nim, należący do zgłoszenia", "few": "{count} obszary w nim, należące do zgłoszeń", "many": "{count} obszarów w nim, należących do zgłoszeń", "other": "{count} obszaru w nim, należącego do zgłoszeń" },
-    "members": { "one": "dostęp {count} członka", "few": "dostęp {count} członków", "many": "dostęp {count} członków", "other": "dostęp {count} członka" },
-    "seats": { "one": "{count} osoba z linkiem lub zgłoszeniem (jej miejsce tutaj)", "few": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)", "many": "{count} osób z linkiem lub zgłoszeniem (ich miejsca tutaj)", "other": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)" },
-    "forms": { "one": "{count} formularz", "few": "{count} formularze", "many": "{count} formularzy", "other": "{count} formularza" },
-    "submissions": { "one": "{count} zgłoszenie", "few": "{count} zgłoszenia", "many": "{count} zgłoszeń", "other": "{count} zgłoszenia" },
-    "otherModules": { "one": "{count} inny moduł strony", "few": "{count} inne moduły strony", "many": "{count} innych modułów strony", "other": "{count} innego modułu strony" },
-    "chats": { "one": "{count} rozmowa", "few": "{count} rozmowy", "many": "{count} rozmów", "other": "{count} rozmowy" },
-    "messages": { "one": "{count} wiadomość", "few": "{count} wiadomości", "many": "{count} wiadomości", "other": "{count} wiadomości" },
-    "attachments": { "one": "{count} załączony plik", "few": "{count} załączone pliki", "many": "{count} załączonych plików", "other": "{count} załączonego pliku" },
-    "calendars": { "one": "{count} kalendarz", "few": "{count} kalendarze", "many": "{count} kalendarzy", "other": "{count} kalendarza" },
-    "items": { "one": "{count} wpis w kalendarzu", "few": "{count} wpisy w kalendarzu", "many": "{count} wpisów w kalendarzu", "other": "{count} wpisu w kalendarzu" },
-    "tasks": { "one": "{count} zadanie", "few": "{count} zadania", "many": "{count} zadań", "other": "{count} zadania" },
-    "libraries": { "one": "{count} biblioteka", "few": "{count} biblioteki", "many": "{count} bibliotek", "other": "{count} biblioteki" },
-    "knowledgeBases": { "one": "{count} baza wiedzy", "few": "{count} bazy wiedzy", "many": "{count} baz wiedzy", "other": "{count} bazy wiedzy" },
-    "scriptoria": { "one": "{count} Scriptorium", "few": "{count} Scriptoria", "many": "{count} Scriptoriów", "other": "{count} Scriptorium" },
-    "entries": { "one": "{count} wpis w nich", "few": "{count} wpisy w nich", "many": "{count} wpisów w nich", "other": "{count} wpisu w nich" },
-    "files": { "one": "{count} plik w nich", "few": "{count} pliki w nich", "many": "{count} plików w nich", "other": "{count} pliku w nich" },
-    "answers": { "one": "{count} zapisany zestaw odpowiedzi uczących się", "few": "{count} zapisane zestawy odpowiedzi uczących się", "many": "{count} zapisanych zestawów odpowiedzi uczących się", "other": "{count} zapisanego zestawu odpowiedzi uczących się" },
-    "sessions": { "one": "{count} sesja lekcji lub gry", "few": "{count} sesje lekcji lub gry", "many": "{count} sesji lekcji lub gry", "other": "{count} sesji lekcji lub gry" },
-    "roles": { "one": "{count} rola istniejąca tylko dla tego obszaru", "few": "{count} role istniejące tylko dla tego obszaru", "many": "{count} ról istniejących tylko dla tego obszaru", "other": "{count} roli istniejącej tylko dla tego obszaru" },
-    "links": { "one": "{count} link z dostępem", "few": "{count} linki z dostępem", "many": "{count} linków z dostępem", "other": "{count} linku z dostępem" },
-    "placedElsewhere": { "one": "{count} moduł na innej stronie (tam zniknie)", "few": "{count} moduły na innych stronach (tam znikną)", "many": "{count} modułów na innych stronach (tam znikną)", "other": "{count} modułu na innych stronach (tam zniknie)" }
+    "subAreas": {
+      "one": "{count} obszar w środku, ze wszystkim, co w nim jest",
+      "few": "{count} obszary w środku, ze wszystkim, co w nich jest",
+      "many": "{count} obszarów w środku, ze wszystkim, co w nich jest",
+      "other": "{count} obszaru w środku, ze wszystkim, co w nich jest"
+    },
+    "instances": {
+      "one": "{count} obszar w nim, należący do zgłoszenia",
+      "few": "{count} obszary w nim, należące do zgłoszeń",
+      "many": "{count} obszarów w nim, należących do zgłoszeń",
+      "other": "{count} obszaru w nim, należącego do zgłoszeń"
+    },
+    "members": {
+      "one": "dostęp {count} członka",
+      "few": "dostęp {count} członków",
+      "many": "dostęp {count} członków",
+      "other": "dostęp {count} członka"
+    },
+    "seats": {
+      "one": "{count} osoba z linkiem lub zgłoszeniem (jej miejsce tutaj)",
+      "few": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)",
+      "many": "{count} osób z linkiem lub zgłoszeniem (ich miejsca tutaj)",
+      "other": "{count} osoby z linkiem lub zgłoszeniem (ich miejsca tutaj)"
+    },
+    "forms": {
+      "one": "{count} formularz",
+      "few": "{count} formularze",
+      "many": "{count} formularzy",
+      "other": "{count} formularza"
+    },
+    "submissions": {
+      "one": "{count} zgłoszenie",
+      "few": "{count} zgłoszenia",
+      "many": "{count} zgłoszeń",
+      "other": "{count} zgłoszenia"
+    },
+    "otherModules": {
+      "one": "{count} inny moduł strony",
+      "few": "{count} inne moduły strony",
+      "many": "{count} innych modułów strony",
+      "other": "{count} innego modułu strony"
+    },
+    "chats": {
+      "one": "{count} rozmowa",
+      "few": "{count} rozmowy",
+      "many": "{count} rozmów",
+      "other": "{count} rozmowy"
+    },
+    "messages": {
+      "one": "{count} wiadomość",
+      "few": "{count} wiadomości",
+      "many": "{count} wiadomości",
+      "other": "{count} wiadomości"
+    },
+    "attachments": {
+      "one": "{count} załączony plik",
+      "few": "{count} załączone pliki",
+      "many": "{count} załączonych plików",
+      "other": "{count} załączonego pliku"
+    },
+    "calendars": {
+      "one": "{count} kalendarz",
+      "few": "{count} kalendarze",
+      "many": "{count} kalendarzy",
+      "other": "{count} kalendarza"
+    },
+    "items": {
+      "one": "{count} wpis w kalendarzu",
+      "few": "{count} wpisy w kalendarzu",
+      "many": "{count} wpisów w kalendarzu",
+      "other": "{count} wpisu w kalendarzu"
+    },
+    "tasks": {
+      "one": "{count} zadanie",
+      "few": "{count} zadania",
+      "many": "{count} zadań",
+      "other": "{count} zadania"
+    },
+    "libraries": {
+      "one": "{count} biblioteka",
+      "few": "{count} biblioteki",
+      "many": "{count} bibliotek",
+      "other": "{count} biblioteki"
+    },
+    "knowledgeBases": {
+      "one": "{count} baza wiedzy",
+      "few": "{count} bazy wiedzy",
+      "many": "{count} baz wiedzy",
+      "other": "{count} bazy wiedzy"
+    },
+    "scriptoria": {
+      "one": "{count} Scriptorium",
+      "few": "{count} Scriptoria",
+      "many": "{count} Scriptoriów",
+      "other": "{count} Scriptorium"
+    },
+    "entries": {
+      "one": "{count} wpis w nich",
+      "few": "{count} wpisy w nich",
+      "many": "{count} wpisów w nich",
+      "other": "{count} wpisu w nich"
+    },
+    "files": {
+      "one": "{count} plik w nich",
+      "few": "{count} pliki w nich",
+      "many": "{count} plików w nich",
+      "other": "{count} pliku w nich"
+    },
+    "answers": {
+      "one": "{count} zapisany zestaw odpowiedzi uczących się",
+      "few": "{count} zapisane zestawy odpowiedzi uczących się",
+      "many": "{count} zapisanych zestawów odpowiedzi uczących się",
+      "other": "{count} zapisanego zestawu odpowiedzi uczących się"
+    },
+    "sessions": {
+      "one": "{count} sesja lekcji lub gry",
+      "few": "{count} sesje lekcji lub gry",
+      "many": "{count} sesji lekcji lub gry",
+      "other": "{count} sesji lekcji lub gry"
+    },
+    "roles": {
+      "one": "{count} rola istniejąca tylko dla tego obszaru",
+      "few": "{count} role istniejące tylko dla tego obszaru",
+      "many": "{count} ról istniejących tylko dla tego obszaru",
+      "other": "{count} roli istniejącej tylko dla tego obszaru"
+    },
+    "links": {
+      "one": "{count} link z dostępem",
+      "few": "{count} linki z dostępem",
+      "many": "{count} linków z dostępem",
+      "other": "{count} linku z dostępem"
+    },
+    "placedElsewhere": {
+      "one": "{count} moduł na innej stronie (tam zniknie)",
+      "few": "{count} moduły na innych stronach (tam znikną)",
+      "many": "{count} modułów na innych stronach (tam znikną)",
+      "other": "{count} modułu na innych stronach (tam zniknie)"
+    },
+    "notes": {
+      "one": "{count} własny zbiór notatek",
+      "few": "{count} własne zbiory notatek",
+      "many": "{count} własnych zbiorów notatek",
+      "other": "{count} własnego zbioru notatek"
+    }
   },
   "blocker": {
     "personal": "To Twój prywatny obszar — należy do Twojego konta i nie można go usunąć.",
@@ -75,19 +196,59 @@
   },
   "uses": {
     "areas": "pamiętają je: {areas}",
-    "answers": { "one": "{count} zapisany zestaw odpowiedzi poza nim", "few": "{count} zapisane zestawy odpowiedzi poza nim", "many": "{count} zapisanych zestawów odpowiedzi poza nim", "other": "{count} zapisanego zestawu odpowiedzi poza nim" },
-    "sessions": { "one": "{count} sesja poza nim", "few": "{count} sesje poza nim", "many": "{count} sesji poza nim", "other": "{count} sesji poza nim" },
-    "references": { "one": "{count} odwołanie z innej biblioteki", "few": "{count} odwołania z innych bibliotek", "many": "{count} odwołań z innych bibliotek", "other": "{count} odwołania z innych bibliotek" }
+    "answers": {
+      "one": "{count} zapisany zestaw odpowiedzi poza nim",
+      "few": "{count} zapisane zestawy odpowiedzi poza nim",
+      "many": "{count} zapisanych zestawów odpowiedzi poza nim",
+      "other": "{count} zapisanego zestawu odpowiedzi poza nim"
+    },
+    "sessions": {
+      "one": "{count} sesja poza nim",
+      "few": "{count} sesje poza nim",
+      "many": "{count} sesji poza nim",
+      "other": "{count} sesji poza nim"
+    },
+    "references": {
+      "one": "{count} odwołanie z innej biblioteki",
+      "few": "{count} odwołania z innych bibliotek",
+      "many": "{count} odwołań z innych bibliotek",
+      "other": "{count} odwołania z innych bibliotek"
+    }
   },
   "others": {
     "area": "{name} ({who})",
-    "accounts": { "one": "{count} inne konto", "few": "{count} inne konta", "many": "{count} innych kont", "other": "{count} innego konta" },
-    "links": { "one": "{count} link dostępu", "few": "{count} linki dostępu", "many": "{count} linków dostępu", "other": "{count} linku dostępu" },
-    "seats": { "one": "{count} osoba z linkiem osobistym", "few": "{count} osoby z linkiem osobistym", "many": "{count} osób z linkiem osobistym", "other": "{count} osoby z linkiem osobistym" }
+    "accounts": {
+      "one": "{count} inne konto",
+      "few": "{count} inne konta",
+      "many": "{count} innych kont",
+      "other": "{count} innego konta"
+    },
+    "links": {
+      "one": "{count} link dostępu",
+      "few": "{count} linki dostępu",
+      "many": "{count} linków dostępu",
+      "other": "{count} linku dostępu"
+    },
+    "seats": {
+      "one": "{count} osoba z linkiem osobistym",
+      "few": "{count} osoby z linkiem osobistym",
+      "many": "{count} osób z linkiem osobistym",
+      "other": "{count} osoby z linkiem osobistym"
+    }
   },
   "links": {
-    "ending": { "one": "{count} link prowadzi tylko tutaj — przestanie działać.", "few": "{count} linki prowadzą tylko tutaj — przestaną działać.", "many": "{count} linków prowadzi tylko tutaj — przestaną działać.", "other": "{count} linku prowadzi tylko tutaj — przestanie działać." },
-    "staying": { "one": "{count} link prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi.", "few": "{count} linki prowadzą też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.", "many": "{count} linków prowadzi też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.", "other": "{count} linku prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi." },
+    "ending": {
+      "one": "{count} link prowadzi tylko tutaj — przestanie działać.",
+      "few": "{count} linki prowadzą tylko tutaj — przestaną działać.",
+      "many": "{count} linków prowadzi tylko tutaj — przestaną działać.",
+      "other": "{count} linku prowadzi tylko tutaj — przestanie działać."
+    },
+    "staying": {
+      "one": "{count} link prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi.",
+      "few": "{count} linki prowadzą też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.",
+      "many": "{count} linków prowadzi też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.",
+      "other": "{count} linku prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi."
+    },
     "onward": "Dokąd prowadzą dalej: {list}.",
     "onwardArea": "obszar {name}",
     "onwardPage": "strona /{path}",

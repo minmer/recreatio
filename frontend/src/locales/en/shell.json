@@ -13,7 +13,7 @@
   "crumbs": {
     "label": "Where you are",
     "back": "Back",
-    "beside": "Next to „{label}\""
+    "beside": "Next to “{label}”"
   },
   "lang": {
     "browser": "Language: as the browser"
@@ -26,6 +26,12 @@
     "newCount": {
       "one": "{count} new",
       "other": "{count} new"
+    },
+    "block": {
+      "parish": "Parish",
+      "office": "Office",
+      "pair": "{a} and {b}",
+      "work": "My work"
     }
   },
   "phone": {
@@ -48,11 +54,11 @@
     "reload": "Reload the page"
   },
   "unlock": {
-    "failed": "Could not open the keys.",
-    "kept": "The key is computed from the password. It will be kept — sealed with this device's key, which the service doesn't know — so we won't ask for it again after a restart.",
-    "memory": "The key is computed from the password and stays only in memory — after closing all tabs it has to be computed again.",
-    "busy": "Computing the key…",
-    "go": "Open the keys"
+    "failed": "Could not unlock.",
+    "kept": "Your password unlocks your data. This device remembers the unlock — sealed so the service can't read it — so we won't ask again after a restart.",
+    "memory": "Your password unlocks your data until you close all tabs — then we'll ask again.",
+    "busy": "Unlocking…",
+    "go": "Unlock"
   },
   "signIn": {
     "needBoth": "Enter the account name and password.",
@@ -61,23 +67,23 @@
     "loginShort": "Account name: at least 3 characters.",
     "passwordShort": "Password: at least 8 characters.",
     "needName": "Enter the first person's name.",
-    "noKeys": "The keys are not available in this tab.",
+    "noKeys": "This tab is locked — enter your password again.",
     "noRole": "The account has no role yet.",
-    "creating": "Creating the account and keys…",
+    "creating": "Creating the account…",
     "creatingPerson": "Creating the first person…",
     "personFailedWhy": "The account was created, but the person could not be created: {why}",
-    "personFailed": "The account was created, but the person could not be created. Finish it in the „Roles\" tab — click „Account\".",
+    "personFailed": "The account was created, but the person could not be created. Finish it in the “Roles” tab — click “Account”.",
     "failed": "Could not sign in.",
     "create": "Create an account",
     "ledeIn": "Your workspace: groups, forms, calendar and chats.",
-    "ledeNew": "The account is yours — only you hold its key.",
+    "ledeNew": "The account is yours — only you can open it.",
     "login": "Account name",
     "password": "Password",
     "name": "Your name",
     "namePlaceholder": "e.g. Michael",
     "nameHint": "Only those you give access see the name. You can delete the account yourself at any time.",
     "passwordStays": "The password never leaves this device.",
-    "keysTakeTime": "Encryption keys are being created — this takes a dozen seconds or so. Don't close the page.",
+    "keysTakeTime": "Encryption is being set up — this takes a dozen seconds or so. Don't close the page.",
     "go": "Sign in",
     "noAccount": "Don't have an account?",
     "createIt": "Create one",
@@ -92,20 +98,74 @@
   "search": {
     "kind": {
       "view": "Workspace section",
-      "area": "Area",
+      "area": "Group",
       "page": "Page",
-      "chat": "Chat"
+      "chat": "Chat",
+      "person": "Person",
+      "appointment": "Appointment"
     },
     "hint": {
       "notify": "bell order device phone",
       "security": "password key encryption",
       "transfer": "old data migration transfer",
-      "aiAccess": "ai mcp chatgpt claude assistant connection areas"
+      "aiAccess": "ai mcp chatgpt claude assistant connection groups"
     },
-    "placeholder": "Area, form, page, chat…",
+    "placeholder": "Person, group, appointment, form, page, chat…",
     "label": "Search the workspace",
     "goTo": "Go to:",
     "results": "Results",
     "nothing": "Nothing found."
+  },
+  "ownKeys": {
+    "title": "Sign-in with own keys",
+    "lede": "With own keys, signing in sends a key that opens nothing; the master key is opened in the browser. The switch in the service's configuration decides which accounts get them at their next sign-in with the password.",
+    "notReady": "The service's database does not know own keys yet (migration 0154).",
+    "mode": {
+      "off": "Switch: off.",
+      "list": "Switch: these accounts — {names}.",
+      "everyone": "Switch: everyone."
+    },
+    "count": {
+      "one": "{own} of {count} account has its own keys.",
+      "other": "{own} of {count} accounts have their own keys."
+    },
+    "firstToo": {
+      "one": "{count} of them can still sign in the old way as well.",
+      "other": "{count} of them can still sign in the old way as well."
+    },
+    "closeTitle": "Close the old way of signing in",
+    "closeHint": "Do this for an account only after all its devices have signed in once with its own keys. After that an older version of the app must be updated for that account. It cannot be undone.",
+    "closeNone": "No account has both ways.",
+    "since": "own keys since {date}",
+    "selectAll": "Select all",
+    "closeGo": {
+      "one": "Close the old way for {count} account",
+      "other": "Close the old way for {count} accounts"
+    },
+    "closeAsk": "Close the old way of signing in for these accounts?",
+    "closeConfirm": "Close",
+    "closed": {
+      "one": "Closed for {count} account.",
+      "other": "Closed for {count} accounts."
+    },
+    "envTitle": "Second envelopes",
+    "envHint": "A key handed to a role lies in an RSA envelope. When a browser opens it, it puts a second envelope beside it, under the role's own key. Empty an RSA envelope only where the second one lies beside it; it cannot be undone.",
+    "grants": "Keys of roles and groups: {held} of {total} have the second envelope; beside {both} of them the RSA envelope is still there.",
+    "forms": "Form answers: {held} of {total} have the office's envelope; beside {both} of them the RSA envelope is still there.",
+    "emptyGrants": {
+      "one": "Empty {count} RSA envelope of roles",
+      "other": "Empty {count} RSA envelopes of roles"
+    },
+    "emptyForms": {
+      "one": "Empty {count} RSA envelope of form answers",
+      "other": "Empty {count} RSA envelopes of form answers"
+    },
+    "emptyAsk": "Empty these RSA envelopes?",
+    "emptyConfirm": "Empty",
+    "emptied": {
+      "one": "{count} envelope emptied.",
+      "other": "{count} envelopes emptied."
+    },
+    "failed": "That did not work."
   }
 }

@@ -6,25 +6,26 @@ using Microsoft.Data.SqlClient;
 namespace Api;
 
 /// <summary>
-/// Anmelden.
+/// Anmelden — zwei Arten.
 ///
 /// <code>
-///   Browser                                Dienst
-///   Passwort
-///     │ Argon2id(password_salt)
-///     ▼
-///   PasswordKey ───────────────────────►  Argon2id(login_salt)
-///     │                                     │
-///     └── bleibt im Browser                 └── Vergleich, Sitzung, Keks
+///   ERSTE ART                                      Dienst
+///   Passwort ─ Argon2id(password_salt) ─► PasswordKey ─────► Argon2id(login_salt) = login_verifier?
+///                                         (master_key_sealed liegt unter dem PasswordKey)
+///
+///   EIGENE SCHLÜSSEL (0154, <c>Auth.Own.cs</c>)
+///   Passwort ─ Argon2id(own_salt) ─► OwnKey ─┬ HKDF sign-in ─► SignInKey ──► Argon2id(own_login_salt) = own_login_verifier?
+///                                             └ HKDF open    ─► OpenKey (bleibt im Browser; own_master_sealed liegt darunter)
 /// </code>
 ///
 /// <para>
-/// Das Passwort verlässt den Browser nie — auch nicht gehasht. Der Dienst kann
-/// es nicht kennen und deshalb nicht verlieren. Gerechnet wird im Kernel
-/// (<see cref="Password"/>, <see cref="AccountSecrets"/>, <see cref="Token"/>).
+/// Das Passwort selbst verlässt den Browser in keiner der beiden Arten. Bei der ersten Art bekommt der Dienst den
+/// PasswordKey, unter dem auch der Hauptschlüssel liegt; bei den eigenen Schlüsseln nur den SignInKey, der nichts
+/// öffnet. Welche Konten die eigenen Schlüssel bekommen, sagt der Schalter <see cref="OwnKeys.ConfigKey"/>. Gerechnet
+/// wird im Kernel (<see cref="Password"/>, <see cref="AccountSecrets"/>, <see cref="Token"/>).
 /// </para>
 /// </summary>
-public static class Auth
+public static partial class Auth
 {
     /// <summary>
     /// Lang genug, dass niemand mitten in der Arbeit hinausfliegt; kurz genug,
@@ -39,12 +40,19 @@ public static class Auth
         app.MapPost("/auth/register", RegisterAsync);
         app.MapGet("/auth/salt", SaltAsync);
         app.MapPost("/auth/login", LoginAsync);
+        app.MapPost("/auth/own-keys", MoveAsync);
         app.MapPost("/auth/logout", LogoutAsync);
         app.MapGet("/session", SessionAsync);
     }
 
-    public sealed record RegisterRequest(string LoginId, string PasswordSaltBase64Url, string PasswordKeyBase64Url);
-    public sealed record LoginRequest(string LoginId, string PasswordKeyBase64Url);
+    /// <summary>Erste Art: Salz und PasswordKey. Eigene Schlüssel (0154): die Felder ab <c>AccountId</c>, ohne PasswordKey.</summary>
+    public sealed record RegisterRequest(
+        string LoginId, string? PasswordSaltBase64Url, string? PasswordKeyBase64Url,
+        string? AccountId = null, string? OwnSaltBase64Url = null, string? SignInKeyBase64Url = null,
+        string? OwnMasterSealedBase64Url = null, OwnRoot? Root = null);
+
+    /// <summary>Genau eines von beiden: der PasswordKey (erste Art) oder der SignInKey (eigene Schlüssel).</summary>
+    public sealed record LoginRequest(string LoginId, string? PasswordKeyBase64Url, string? SignInKeyBase64Url = null);
 
     /// <summary>
     /// Das Salz geht offen heraus: der Browser braucht es, bevor jemand
@@ -56,19 +64,37 @@ public static class Auth
     /// sonst wäre diese Adresse eine Liste aller vorhandenen Konten.
     /// </para>
     /// </summary>
-    private static async Task SaltAsync(HttpContext ctx, Db db, string loginId)
+    private static async Task SaltAsync(HttpContext ctx, Db db, IConfiguration config, string loginId)
     {
         var name = Normalise(loginId);
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        await using var cmd = new SqlCommand(
-            "SELECT password_salt FROM app.account WHERE login_id = @n;", connection);
+        var ready = await OwnKeys.ReadyAsync(connection, ctx.RequestAborted);
+        await using var cmd = new SqlCommand(ready
+            ? "SELECT password_salt, own_salt FROM app.account WHERE login_id = @n;"
+            : "SELECT password_salt, CAST(NULL AS varbinary(32)) FROM app.account WHERE login_id = @n;", connection);
         cmd.Parameters.AddWithValue("@n", name);
 
-        var found = await cmd.ExecuteScalarAsync(ctx.RequestAborted);
-        var salt = found is byte[] real ? real : DecoySalt(name);
+        byte[]? first = null, own = null;
+        await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
+        {
+            if (await reader.ReadAsync(ctx.RequestAborted))
+            {
+                first = reader.IsDBNull(0) ? null : (byte[])reader[0];
+                own = reader.IsDBNull(1) ? null : (byte[])reader[1];
+            }
+        }
 
-        await ctx.Response.WriteAsJsonAsync(new { passwordSaltBase64Url = Base64Url.Encode(salt) });
+        /*
+         * 0154 — das Salz der eigenen Schlüssel, wenn es sie gibt, und ob der Schalter diesen Namen zulässt (zum Anlegen
+         * und zum Umziehen). Ein Konto ohne erste Art bekommt dort das Scheinsalz, wie ein unbekannter Name.
+         */
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            passwordSaltBase64Url = Base64Url.Encode(first ?? DecoySalt(name)),
+            ownSaltBase64Url = own is null ? null : Base64Url.Encode(own),
+            ownAllowed = ready && OwnKeys.SwitchOf(config).Allows(name)
+        });
     }
 
     /// <summary>
@@ -80,13 +106,19 @@ public static class Auth
         SHA256.HashData(Encoding.UTF8.GetBytes("api:decoy-salt:" + name))
               .AsSpan(0, Password.SaltBytes).ToArray();
 
-    private static async Task RegisterAsync(HttpContext ctx, Db db, RegisterRequest body)
+    private static async Task RegisterAsync(HttpContext ctx, Db db, IConfiguration config, RegisterRequest body)
     {
         var name = Normalise(body.LoginId);
 
         if (name.Length is < 3 or > 64)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nazwa konta: od 3 do 64 znaków.");
+            return;
+        }
+
+        if (body.SignInKeyBase64Url is not null)
+        {
+            await RegisterOwnAsync(ctx, db, config, name, body);
             return;
         }
 
@@ -119,13 +151,13 @@ public static class Auth
                 var secrets = AccountSecrets.Create(accountId, passwordKey, masterKey, passwordSalt);
 
                 /*
-                 * DIE PERSÖNLICHE ROLLE ENTSTEHT HIER — und nur hier.
+                 * DIE WURZELROLLE ENTSTEHT HIER (erste Art).
                  *
-                 * Ihr Schlüssel wird aus dem Hauptschlüssel abgeleitet, und den
-                 * hält der Dienst genau in diesem Augenblick. Danach liegt er
-                 * versiegelt unter dem PasswordKey und ist für ihn fort:
-                 * nachgeholt wäre die Rolle eine Zeile, die niemand mehr öffnen
-                 * kann.
+                 * Ihr Schlüssel wird aus dem Hauptschlüssel abgeleitet, den der
+                 * Dienst bei der ersten Art hier macht und danach unter dem
+                 * PasswordKey ablegt. Nachgeholt wäre die Rolle eine Zeile, die
+                 * niemand mehr öffnen kann. Bei eigenen Schlüsseln macht der
+                 * Browser beides (Auth.Own.cs).
                  *
                  * Gerechnet wird VOR der Transaktion. Zwei RSA-4096-Paare
                  * dauern Sekunden; in der Transaktion wären das Sekunden mit
@@ -176,7 +208,8 @@ public static class Auth
                 }
 
                 await InsertPersonRoleAsync(
-                    connection, tx, accountId, personRoleId, person, now, ctx.RequestAborted);
+                    connection, tx, accountId, personRoleId, person.WrapPublicKey, person.SignPublicKey,
+                    person.WrapPrivateSealed, person.SignPrivateSealed, now, ctx.RequestAborted);
 
                 await StartSessionAsync(ctx, connection, accountId, tx);
                 await tx.CommitAsync(ctx.RequestAborted);
@@ -204,9 +237,15 @@ public static class Auth
         }
     }
 
-    private static async Task LoginAsync(HttpContext ctx, Db db, LoginRequest body)
+    private static async Task LoginAsync(HttpContext ctx, Db db, IConfiguration config, LoginRequest body)
     {
         var name = Normalise(body.LoginId);
+
+        if (body.SignInKeyBase64Url is not null)
+        {
+            await LoginOwnAsync(ctx, db, name, body.SignInKeyBase64Url);
+            return;
+        }
 
         if (!TryDecode(body.PasswordKeyBase64Url, Password.OutputBytes, out var passwordKey))
         {
@@ -233,9 +272,10 @@ public static class Auth
                 if (await reader.ReadAsync(ctx.RequestAborted))
                 {
                     accountId = reader.GetGuid(0);
-                    loginSalt = (byte[])reader[1];
-                    verifier = (byte[])reader[2];
-                    masterSealed = (byte[])reader[3];
+                    /* 0154 — die erste Art darf fehlen (eigene Schlüssel von Anfang an, oder geschlossen): dann wie ein unbekannter Name. */
+                    loginSalt = reader.IsDBNull(1) ? null : (byte[])reader[1];
+                    verifier = reader.IsDBNull(2) ? null : (byte[])reader[2];
+                    masterSealed = reader.IsDBNull(3) ? null : (byte[])reader[3];
                     disabled = !reader.IsDBNull(4);
                     keeping = reader.GetString(5);
                 }
@@ -261,13 +301,9 @@ public static class Auth
             }
 
             await StartSessionAsync(ctx, connection, accountId);
-            await ctx.Response.WriteAsJsonAsync(new
-            {
-                accountId = Ids.ToText(accountId),
-                loginId = name,
-                masterKeySealed = Base64Url.Encode(masterSealed!),
-                keyKeeping = keeping
-            });
+            var own = await OwnStateAsync(connection, accountId, ctx.RequestAborted);
+            await ctx.Response.WriteAsJsonAsync(WhoReply(accountId, name, masterSealed, own,
+                mayMove: own.Ready && own.Master is null && OwnKeys.SwitchOf(config).Allows(name), keeping));
         }
         finally
         {
@@ -302,10 +338,15 @@ public static class Auth
     /// danach im Browser (`SignIn.tsx`), weil dessen Name versiegelt wird und
     /// der Dienst ihn nicht sehen soll.
     /// </para>
+    ///
+    /// <para>
+    /// Die Schlüssel macht bei der ersten Art der Dienst (<see cref="MakePersonRole"/>), bei eigenen Schlüsseln der
+    /// Browser (<c>Auth.Own.cs</c>).
+    /// </para>
     /// </summary>
     private static async Task InsertPersonRoleAsync(
         SqlConnection connection, SqlTransaction? tx, Guid accountId, Guid roleId,
-        RoleIdentity keys, DateTimeOffset now, CancellationToken ct)
+        byte[] wrapPublic, byte[] signPublic, byte[] wrapSealed, byte[] signSealed, DateTimeOffset now, CancellationToken ct)
     {
         await using var insert = new SqlCommand("""
             INSERT INTO app.role
@@ -317,10 +358,10 @@ public static class Auth
             """, connection, tx);
 
         insert.Parameters.AddWithValue("@role", roleId);
-        insert.Parameters.AddWithValue("@wrap", keys.WrapPublicKey);
-        insert.Parameters.AddWithValue("@sign", keys.SignPublicKey);
-        insert.Parameters.AddWithValue("@wrapSealed", keys.WrapPrivateSealed);
-        insert.Parameters.AddWithValue("@signSealed", keys.SignPrivateSealed);
+        insert.Parameters.AddWithValue("@wrap", wrapPublic);
+        insert.Parameters.AddWithValue("@sign", signPublic);
+        insert.Parameters.AddWithValue("@wrapSealed", wrapSealed);
+        insert.Parameters.AddWithValue("@signSealed", signSealed);
         insert.Parameters.AddWithValue("@now", now);
         insert.Parameters.AddWithValue("@account", accountId);
 
@@ -369,27 +410,25 @@ public static class Auth
         });
     }
 
-    private static async Task SessionAsync(HttpContext ctx, Db db)
+    private static async Task SessionAsync(HttpContext ctx, Db db, IConfiguration config)
     {
         var who = await WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var own = await OwnStateAsync(connection, who.Value.AccountId, ctx.RequestAborted);
 
-        await ctx.Response.WriteAsJsonAsync(new
-        {
-            accountId = Ids.ToText(who.Value.AccountId),
-            loginId = who.Value.LoginId,
-            masterKeySealed = Base64Url.Encode(who.Value.MasterKeySealed),
-
-            /*
-             * Die Betriebsart kommt MIT. Der Browser muss vor dem ersten
-             * Handgriff wissen, ob er den Schluessel aufbewahren darf — holte er
-             * sie in einem zweiten Aufruf nach, gaebe es einen Augenblick, in
-             * dem er es nicht weiss, und genau dann faellt die Entscheidung.
-             */
-            keyKeeping = await Keeping.ModeOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)
-        });
+        /*
+         * Die Betriebsart kommt MIT. Der Browser muss vor dem ersten
+         * Handgriff wissen, ob er den Schluessel aufbewahren darf — holte er
+         * sie in einem zweiten Aufruf nach, gaebe es einen Augenblick, in
+         * dem er es nicht weiss, und genau dann faellt die Entscheidung.
+         * 0154: ebenso die Hülle unter dem OpenKey, und ob dieses Konto beim nächsten Passwort umzieht.
+         */
+        await ctx.Response.WriteAsJsonAsync(WhoReply(
+            who.Value.AccountId, who.Value.LoginId, who.Value.MasterKeySealed.Length == 0 ? null : who.Value.MasterKeySealed, own,
+            mayMove: own.Ready && own.Master is null && who.Value.MasterKeySealed.Length > 0 && OwnKeys.SwitchOf(config).Allows(who.Value.LoginId),
+            await Keeping.ModeOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)));
     }
 
     private static async Task LogoutAsync(HttpContext ctx, Db db)
@@ -419,11 +458,9 @@ public static class Auth
     /// Wer gerade angemeldet ist — oder <c>null</c>.
     ///
     /// <para>
-    /// Die Hülle des Hauptschlüssels kommt mit. Sie liegt unter dem PasswordKey
-    /// und ist für den Dienst ein Byte-Feld; für den Browser ist sie der Anfang
-    /// der Kette, an deren Ende ein lesbarer Rollenname steht. Sie hier
-    /// mitzugeben spart eine zweite Abfrage — hinausgeben lässt sie sich
-    /// gefahrlos, denn ohne das Passwort öffnet sie niemand.
+    /// Die Hülle des Hauptschlüssels der ersten Art kommt mit (leer, wenn das Konto keine erste Art hat). Sie liegt
+    /// unter dem PasswordKey; für den Browser ist sie der Anfang der Kette, an deren Ende ein lesbarer Rollenname steht.
+    /// Sie geht nur an eine gültige Sitzung.
     /// </para>
     /// </summary>
     public static async Task<(Guid AccountId, string LoginId, byte[] MasterKeySealed)?> WhoAsync(
@@ -449,7 +486,7 @@ public static class Auth
         await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
         if (!await reader.ReadAsync(ctx.RequestAborted)) return null;
 
-        return (reader.GetGuid(0), reader.GetString(1), (byte[])reader[2]);
+        return (reader.GetGuid(0), reader.GetString(1), reader.IsDBNull(2) ? [] : (byte[])reader[2]);
     }
 
     /// <summary>Gross und klein sind derselbe Name — sonst legt jemand versehentlich ein zweites Konto an.</summary>

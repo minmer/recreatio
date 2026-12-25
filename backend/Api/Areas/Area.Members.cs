@@ -278,7 +278,7 @@ public static partial class Area
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
 
         await using var cmd = new SqlCommand($"""
-            SELECT role_id, key_epoch, sealed_blob
+            SELECT role_id, key_epoch, sealed_blob, sealed_held
             FROM app.key_grant
             WHERE key_kind = N'epoch' AND key_ref = @area
               AND destroyed_at IS NULL AND key_epoch IS NOT NULL
@@ -300,7 +300,9 @@ public static partial class Area
                 // jeden Rollenschluessel durchprobieren.
                 roleId = Ids.ToText(reader.GetGuid(0)),
                 epoch = reader.GetInt32(1),
-                sealedBlob = Base64Url.Encode((byte[])reader[2])
+                sealedBlob = reader.IsDBNull(2) ? null : Base64Url.Encode((byte[])reader[2]),
+                /* 0154 — die zweite Hülle unter dem Schlüssel der Rolle (HeldGrants.cs). */
+                sealedHeld = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3])
             });
         }
 
@@ -327,35 +329,11 @@ public static partial class Area
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.RoleId, out var subjectId)
-            || !Guid.TryParse(body.IssuerRoleId, out var issuerId)
-            || !Guid.TryParse(body.Certificate?.Id ?? string.Empty, out var certificateId))
+        var wrong = ReadGrant(body, out var subjectId, out var issuerId, out var certificateId, out var capability,
+            out var wrapped, out var signature);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
-            return;
-        }
-
-        if (body.Epoch < 1)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Epoka zaczyna się od 1.");
-            return;
-        }
-
-        if (!Capabilities.TryParse(body.Certificate!.Capability, out var capability))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Stopień: read, write, admin albo certify.");
-            return;
-        }
-
-        byte[] wrapped, signature;
-        try
-        {
-            wrapped = Base64Url.Decode(body.WrappedKey ?? string.Empty);
-            signature = Base64Url.Decode(body.Certificate.Signature ?? string.Empty);
-        }
-        catch (FormatException)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz albo podpis.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
@@ -414,31 +392,11 @@ public static partial class Area
         }
 
         var now = DateTimeOffset.UtcNow;
-        var issuedAt = DateTimeOffset.FromUnixTimeSeconds(body.Certificate.IssuedAt);
-        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(body.Certificate.ExpiresAt);
-
-        if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack
-            || expiresAt <= issuedAt || expiresAt > now + MaxLife)
+        var unproven = CheckGrantCertificate(body, id, subjectId, issuerId, certificateId, capability, issuer, signature, now,
+            out var record);
+        if (unproven is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Data albo ważność zaświadczenia się nie zgadza.");
-            return;
-        }
-
-        var record = new CertificateRecord
-        {
-            Id = certificateId,
-            SubjectRoleId = subjectId,
-            ScopeKind = ScopeKind.Area,
-            ScopeId = id,
-            Capability = capability,
-            IssuedByRoleId = issuerId,
-            IssuedUtc = issuedAt,
-            ExpiresUtc = expiresAt
-        };
-
-        if (!Verify(record, issuer, signature))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis się nie zgadza.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, unproven);
             return;
         }
 
@@ -449,7 +407,7 @@ public static partial class Area
             await GrantKeyAsync(connection, tx, subjectId, id, body.Epoch, wrapped, issuerId, now,
                 ctx.RequestAborted);
 
-            await InsertCertificateAsync(connection, tx, record, signature, ctx.RequestAborted);
+            await InsertCertificateAsync(connection, tx, record!, signature, ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
@@ -470,5 +428,70 @@ public static partial class Area
             roleId = Ids.ToText(subjectId),
             epoch = body.Epoch
         });
+    }
+
+    /// <summary>Was am Antrag selbst nicht stimmt (alles 400) — oder <c>null</c>. Auch für die Gruppe in einem Zug (Groups.cs).</summary>
+    internal static string? ReadGrant(
+        GrantRequest body, out Guid subjectId, out Guid issuerId, out Guid certificateId, out Capability capability,
+        out byte[] wrapped, out byte[] signature)
+    {
+        subjectId = issuerId = certificateId = Guid.Empty;
+        capability = default;
+        wrapped = signature = [];
+
+        if (!Guid.TryParse(body.RoleId, out subjectId)
+            || !Guid.TryParse(body.IssuerRoleId, out issuerId)
+            || !Guid.TryParse(body.Certificate?.Id ?? string.Empty, out certificateId))
+            return "Nieczytelny identyfikator.";
+
+        if (body.Epoch < 1) return "Epoka zaczyna się od 1.";
+
+        if (!Capabilities.TryParse(body.Certificate!.Capability, out capability)) return "Stopień: read, write, admin albo certify.";
+
+        try
+        {
+            wrapped = Base64Url.Decode(body.WrappedKey ?? string.Empty);
+            signature = Base64Url.Decode(body.Certificate.Signature ?? string.Empty);
+        }
+        catch (FormatException)
+        {
+            return "Nieczytelny klucz albo podpis.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Das Zertifikat der Zuteilung: Datum, Dauer und die Unterschrift des Ausstellers (alles 400) — oder <c>null</c>;
+    /// dann steht es in <paramref name="record"/>.
+    /// </summary>
+    internal static string? CheckGrantCertificate(
+        GrantRequest body, Guid areaId, Guid subjectId, Guid issuerId, Guid certificateId, Capability capability,
+        byte[] issuer, byte[] signature, DateTimeOffset now, out CertificateRecord? record)
+    {
+        record = null;
+        var issuedAt = DateTimeOffset.FromUnixTimeSeconds(body.Certificate!.IssuedAt);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(body.Certificate.ExpiresAt);
+
+        if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack
+            || expiresAt <= issuedAt || expiresAt > now + MaxLife)
+            return "Data albo ważność zaświadczenia się nie zgadza.";
+
+        var made = new CertificateRecord
+        {
+            Id = certificateId,
+            SubjectRoleId = subjectId,
+            ScopeKind = ScopeKind.Area,
+            ScopeId = areaId,
+            Capability = capability,
+            IssuedByRoleId = issuerId,
+            IssuedUtc = issuedAt,
+            ExpiresUtc = expiresAt
+        };
+
+        if (!Verify(made, issuer, signature)) return "Podpis się nie zgadza.";
+
+        record = made;
+        return null;
     }
 }

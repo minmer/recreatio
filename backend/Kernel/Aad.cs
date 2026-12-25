@@ -527,7 +527,20 @@ public enum Field
     /// <summary>
     /// 0153 — whom an appointment names: a sealed list of <c>{ ref, name }</c>, under the area that seals its notes.
     /// </summary>
-    CalendarItemPeople
+    CalendarItemPeople,
+
+    /// <summary>
+    /// 0154 — the account's master key a second time, under OpenKey (HKDF of the OwnKey, which only the browser
+    /// computes). Only the browser seals and opens it.
+    /// </summary>
+    AccountOwnMaster,
+
+    /// <summary>
+    /// 0037/0154 — the key of a granted role sealed under the HOLDER's role key (AES), beside the RSA envelope; the
+    /// second for the signing key. Only the browser seals and opens them.
+    /// </summary>
+    RoleGrantHeld,
+    RoleGrantSignHeld
 }
 
 /// <summary>
@@ -747,6 +760,9 @@ public readonly record struct Aad
         Field.PageFile                => "page_file",
         Field.PageFileBody            => "page_file_body",
         Field.CalendarItemPeople      => "item_people",
+        Field.AccountOwnMaster        => "own_master",
+        Field.RoleGrantHeld           => "grant_held",
+        Field.RoleGrantSignHeld       => "grant_sign_held",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

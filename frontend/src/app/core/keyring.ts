@@ -1,5 +1,6 @@
 /**
- * Der PasswordKey, geteilt zwischen den TABS dieser Herkunft — und sonst nirgends.
+ * Der Schlüssel des Kontos (der PasswordKey der ersten Art oder, 0154, der OwnKey), geteilt zwischen den TABS dieser
+ * Herkunft — und sonst nirgends.
  *
  * <b>Warum nicht `sessionStorage`.</b> Weil es nicht tut, wonach es klingt: jeder
  * Tab hat seinen eigenen. Zwei nebeneinander geöffnete Tabs sehen einander dort
@@ -31,6 +32,10 @@
  * übrigen Tabs liegen, obwohl die Sitzung — der Keks gilt für alle — längst
  * beendet ist.
  *
+ * <b>Jeder Schlüssel trägt seine Art</b> (`first` / `own`, 0154). Ein neuer Tab fragt mit `ways`; eine Frage ohne
+ * `ways` kommt von einer älteren Fassung, und die bekommt nur einen Schlüssel der ersten Art — einen OwnKey hielte sie
+ * für einen PasswordKey. Eine Antwort ohne `way` kommt von einer älteren Fassung und ist von der ersten Art.
+ *
  * <b>Was es kostet, ehrlich gesagt.</b> Ein eingeschleustes Skript in IRGENDEINEM
  * Tab kann den Schlüssel jetzt von einem anderen erfragen; vorher kam es nur an
  * den des eigenen Tabs. Da es den eigenen ohnehin lesen konnte, ist der
@@ -52,12 +57,22 @@ const CHANNEL = 'recreatio:keyring:v1';
  */
 const WAIT_MS = 250;
 
-interface Ask { readonly kind: 'ask'; readonly loginId: string; readonly nonce: string }
+/** `first`: der PasswordKey (öffnet `master_key_sealed`); `own`: der OwnKey (öffnet `own_master_sealed`, 0154). */
+export type Way = 'first' | 'own';
+
+/** Ein Schlüssel und seine Art. */
+export interface HeldKey {
+  readonly key: Uint8Array;
+  readonly way: Way;
+}
+
+interface Ask { readonly kind: 'ask'; readonly loginId: string; readonly nonce: string; readonly ways?: readonly Way[] }
 interface Give {
   readonly kind: 'give';
   readonly loginId: string;
   readonly nonce: string;
   readonly key: Uint8Array;
+  readonly way?: Way;
 }
 interface Forget { readonly kind: 'forget'; readonly loginId: string }
 
@@ -66,9 +81,8 @@ type Message = Ask | Give | Forget;
 /** Gross und klein sind derselbe Name — wie `Normalise` im Dienst. */
 const tag = (loginId: string): string => (loginId ?? '').trim().toLowerCase();
 
-export interface Held {
+export interface Held extends HeldKey {
   readonly loginId: string;
-  readonly key: Uint8Array;
 }
 
 let bus: BroadcastChannel | null = null;
@@ -103,8 +117,12 @@ function answer(event: MessageEvent<Message>): void {
     // Anmeldung weiter, die einem anderen Menschen gehört.
     if (mine === null || tag(mine.loginId) !== tag(message.loginId)) return;
 
+    // Und nur eine Art, die der Fragende kennt (eine ältere Fassung fragt ohne `ways` und kennt nur die erste).
+    const ways: readonly Way[] = Array.isArray(message.ways) ? message.ways : ['first'];
+    if (!ways.includes(mine.way)) return;
+
     bus?.postMessage({
-      kind: 'give', loginId: tag(mine.loginId), nonce: message.nonce, key: mine.key
+      kind: 'give', loginId: tag(mine.loginId), nonce: message.nonce, key: mine.key, way: mine.way
     } satisfies Give);
     return;
   }
@@ -129,7 +147,7 @@ export function serve(current: () => Held | null, onForget: () => void): void {
  * Die anderen Tabs fragen. `null` heisst: keiner hat einen — dann wird nach dem
  * Passwort gefragt, wie bisher.
  */
-export function borrow(loginId: string, waitMs: number = WAIT_MS): Promise<Uint8Array | null> {
+export function borrow(loginId: string, waitMs: number = WAIT_MS): Promise<HeldKey | null> {
   const channel = open();
   if (channel === null) return Promise.resolve(null);
 
@@ -139,7 +157,7 @@ export function borrow(loginId: string, waitMs: number = WAIT_MS): Promise<Uint8
   return new Promise((resolve) => {
     let settled = false;
 
-    const finish = (key: Uint8Array | null) => {
+    const finish = (key: HeldKey | null) => {
       if (settled) return;
       settled = true;
 
@@ -157,14 +175,14 @@ export function borrow(loginId: string, waitMs: number = WAIT_MS): Promise<Uint8
       if (message.nonce !== nonce || tag(message.loginId) !== wanted) return;
       if (!(message.key instanceof Uint8Array) || message.key.length === 0) return;
 
-      // Eine eigene Kopie: das übertragene Feld gehört dem Ereignis.
-      finish(new Uint8Array(message.key));
+      // Eine eigene Kopie: das übertragene Feld gehört dem Ereignis. Ohne `way`: eine ältere Fassung, also die erste Art.
+      finish({ key: new Uint8Array(message.key), way: message.way === 'own' ? 'own' : 'first' });
     };
 
     channel.addEventListener('message', listen);
     const timer = setTimeout(() => finish(null), waitMs);
 
-    channel.postMessage({ kind: 'ask', loginId: wanted, nonce } satisfies Ask);
+    channel.postMessage({ kind: 'ask', loginId: wanted, nonce, ways: ['first', 'own'] } satisfies Ask);
   });
 }
 

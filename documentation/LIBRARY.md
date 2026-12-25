@@ -115,6 +115,32 @@ everywhere else — never its title or key.
   at and delete. Nothing breaks because of them, and they never disappear by themselves (`OldEntries.tsx`,
   `oldKinds.ts`). The Scriptorium and Nauka have the same list for their own old kinds.
 
+## My notes and forgetting (0151, 2026-12-25)
+
+- **My notes** (collection kind `notes`): only in a personal area, at most one per area (unique index), and only when
+  the account has keys of its own (`core/ownKeys.ts` and `OwnKeys.HasOwnKeysAsync` answer the same; both say no until
+  People & Groups build them, so today none can be made). The service hides it from everybody except the person of the
+  area: lists, a seat, a page, a link, an AI access by name or by area, publishing, `/library/where` and moving in or out
+  all refuse it (`Library.Notes.cs`; checked by `NotesChecks.cs`).
+- **Every row says `note`**; the real kind lies inside the envelope. The service refuses any other row kind there.
+- **In the browser** `loadLibraries` leaves my notes and every kind it does not know out of the list (`shownLibraryRow`);
+  `notesRowOf(area)` keeps the notes row. `openNotes(ring, area)` (`libraryStore.ts`) opens it in a store of its own
+  that is never in `loadedStores()`: search, links, lists, snapshots and the world map cannot meet it. It has no
+  neighbours, is never moved, never writes an AI copy, and the snapshot builder refuses it even when asked
+  (`aiSnapshot.ts`). Signing out clears it with the others (`forgetLibraries`). The window itself is built by Cogita
+  (`PersonNotes`) and People & Groups; until then nothing in the app opens it.
+- **Forget** (`LibraryStore.forget`, planned by `forget.ts`, sent to `POST /workspace/library/{id}/forget`), for every
+  collection: the entry goes with all its versions and the files no remaining entry names, and also the trash entries
+  that hold it; import logs lose the lines that name it (written again without keeping a version; a log left empty
+  goes). One transaction; the AI copies and staged saves of that collection are emptied. What stays is a mark in
+  `library_forgotten` with only the entry id and the day; a sync since that day returns it as a tombstone without a
+  kind, and other devices drop their sealed copy. Links in other entries stay and say their target is missing.
+  The button (`ForgetEntry.tsx`) says honestly that a sealed copy stays in the database backups until they are
+  overwritten; for now it is meant only for my notes. At most 200 entries, files and logs per call.
+- **Deleting an area or an account** counts my notes on their own line (`AreaDeletion.cs`, `AccountDeletion.cs`).
+  Check: `app-notes-check` (plays the service: nothing readable leaves the browser) and `NotesChecks` (every refusal;
+  after forgetting no table and no file still has the entry).
+
 ## References and places in the Scripture (2026-10-22)
 
 **One reference index** (`library/refIndex.ts`) answers "who points here?" over every library, Scriptorium and
@@ -380,6 +406,34 @@ Texts on pages come from the Scriptorium (`writing`, `writings` — SCRIPTORIUM.
 can read its library; a reader who cannot sees "Tej biblioteki nie widzisz". A module whose library has gone shows a
 notice instead of an error.
 
+## The shelf: one search, four entrances (2026-12-25)
+
+The Library list page shows, above the libraries, **one search over everything I can read** and four entrance cards —
+only when something finished exists; a Library with only books looks as before. Address `library/polka/…`
+(`library/shelf/`: `shelfModel.ts` pure, `useShelf.ts` opens the stores, `Shelf.tsx` draws). Nothing is stored:
+everything is read from the open stores of all my areas (writing stores, Liturgia, books), editions at their original.
+
+- **Szukaj** (`polka/szukaj/<words>`): titles, summaries, plans, transcripts and words of songs; finished things first,
+  then "in the workshop"; books below; a button searches the full texts of books (fetches their text parts). A hit in a
+  transcript opens the sermon at that second (`?t=`).
+- **Temat** (`polka/temat[/<node>]`): the nodes of an index structure of kind theme (my questions); a question's page
+  lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it.
+- **Dzień** (`polka/dzien[/<day>|/kalendarz/…]`): today and the coming Sunday first, then the whole church year; a day
+  page puts all years beside each other; „Godziny" opens the Liturgia calendar on that date; a switch leads to the
+  calendar by date. The day of a text comes from the Liturgia library when one is open, otherwise from its words.
+- **Dla kogo** (`polka/dla-kogo`): the occasions index, otherwise the audiences of the texts.
+- **Droga** (`polka/droga[/<filter>]`): the places of service, filters all / series / booklets / articles / films.
+
+Each card says in one line what is behind it; one without content does not appear. At every thing one row of actions,
+only those that fit: Czytaj, Słuchaj, Drukuj (LaTeX), Cytuj. Old sermon addresses (`kazania`, `kazania/droga`, `kazania/kalendarz/…`,
+bare `kazania/cykle`, `kazania/tematy`, `kazania/bloki`, `kazania/szukaj/…`) lead here (`sermons/oldAddresses.ts`); deeper
+ones open the same page as before. Check: `app-shelf-check`.
+
+**Old topics and the help page** (2026-12-25): under „Stare wpisy" old `topic` entries can become nodes of the Scriptorium's index by
+theme (the Temat entrance): a preview first, names already there left out, the old entries stay until the owner removes them
+(`topicIndex.ts`, `TopicsToIndex.tsx`). „Gdzie co jest" (`library/polka/gdzie`, `shelf/WhereIsWhat.tsx`) shows the one table of
+what belongs where (`belongs.ts`), linked at the foot of the shelf and of the workshop. Check: `app-text-page-check`.
+
 ## Books on the shelf
 
 A `work` of a printed kind (book, periodical, Bible, document, other) also records:
@@ -546,6 +600,11 @@ re-importing it changes those quotes in place.
   other kinds (texts, deliveries, projects, comments, topics — an older file) is refused as a whole, with what is in
   it and where it belongs: the Scriptorium's format `recreatio/scriptorium`, an own kind in Nauka with
   `templates/cogita/komentarz.json`, or nowhere (topics).
+- **Safe import (2026-12-25):** the description ends with the table „what belongs where" (`library/belongs.ts`, also the
+  MCP guide `guide-where`) and the data guide `libraryDataFormat.ts`. The preview says how many entries will be finished and
+  how many in the workshop, and groups look-alikes (two versions of the same music) in one line (`importStand.ts`). In a
+  public area the save needs a tick; the head of the Library says who reads it (`ReadersLine.tsx`). Details:
+  SCRIPTORIUM.md → „A safe import".
 - **Lenient values:** numbers may carry units (`"384 s."`, `"20,5 cm"`), and a select field takes its value or its
   label (`"hard"` or `"Twarda"`).
 - **Where:** the library's "Import / eksport" tab, the bottom of every list (that kind only), and every entry. On a

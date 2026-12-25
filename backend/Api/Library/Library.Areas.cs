@@ -196,8 +196,10 @@ public static partial class Library
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>
-        await PublicLibraryAsync(connection, id, areaId, ct)
-        || (caller is not null && await Area.MayAsync(connection, caller, areaId, Capability.Read, ct));
+        /* 2026-12-25 (0151) — a page session never reads a collection notes. */
+        await KindOfLibraryAsync(connection, id, ct) != NotesKind
+        && (await PublicLibraryAsync(connection, id, areaId, ct)
+            || (caller is not null && await Area.MayAsync(connection, caller, areaId, Capability.Read, ct)));
 
     /// <summary>
     /// Öffentlich lesbar: eine Bibliothek, eine Baza wiedzy (Schritt 8) oder ein

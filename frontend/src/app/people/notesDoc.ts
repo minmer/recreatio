@@ -58,7 +58,8 @@ export const NOTE_MAX = 2000;
 /** Was im Bereich lag, als Dokument — was nicht passt, fällt weg; etwas ganz anderes ist „keine Notizen". */
 export function notesOf(raw: unknown): PeopleNotes | null {
   const doc = raw as Partial<PeopleNotes> | null;
-  if (doc === null || typeof doc !== 'object' || (doc.kind !== NOTES_KIND && (doc.kind as string) !== NOTES_KIND_OLD)) return null;
+  const kind: unknown = doc === null || typeof doc !== 'object' ? null : doc.kind;
+  if (doc === null || (kind !== NOTES_KIND && kind !== NOTES_KIND_OLD)) return null;
   const pairs = Array.isArray(doc.pairs) ? doc.pairs.filter((p): p is NotePair => p !== null && typeof p === 'object'
     && REF.test(p.a) && REF.test(p.b) && p.a < p.b && (p.verdict === 'same' || p.verdict === 'different') && typeof p.at === 'string') : [];
   const notes = Array.isArray(doc.notes) ? doc.notes.filter((n): n is PersonNote => n !== null && typeof n === 'object'
@@ -184,22 +185,36 @@ export interface Candidate {
   ref: PersonRef;
   name: string;
   areaId: string | null;
+  /** 2026-12-25 — seine Nummern, wie `phoneKey` sie schreibt (`phone/numbers.ts`); leer: keine bekannt. */
+  phones?: readonly string[];
+  /** Woher er kommt, wenn nicht aus einer Gruppe: der Name des Formulars, „Adressbuch“, „Kartei“ — schon übersetzt. */
+  place?: string | null;
 }
 
+export type Suggestion = Candidate & { why: 'number' | 'name' };
+
 /**
- * „Derselbe Mensch?" — die Einträge, die so heissen wie dieser, die noch nicht dazugehören und über die noch nichts
- * entschieden ist. Je Eintrag einmal.
+ * „Derselbe Mensch?" — die Einträge mit einer gleichen Nummer (zuerst) oder einem gleichen Namen, die noch nicht dazugehören
+ * und über die noch nichts entschieden ist. Je Eintrag einmal. Nur unter dem, was dieser Browser öffnet; der Dienst wird nie
+ * gefragt. `phones`: die Nummern dieses Menschen, schon als `phoneKey`.
  */
-export function suggestionsOf(doc: PeopleNotes, refs: readonly PersonRef[], name: string | null, candidates: readonly Candidate[]): Candidate[] {
+export function suggestionsOf(
+  doc: PeopleNotes, refs: readonly PersonRef[], name: string | null, candidates: readonly Candidate[], phones: readonly string[] = []
+): Suggestion[] {
   const wanted = normalName(name);
-  if (wanted === '') return [];
+  const numbers = new Set(phones.filter((p) => p !== ''));
+  if (wanted === '' && numbers.size === 0) return [];
   const mine = new Set(refs.map(refKey));
-  const out = new Map<string, Candidate>();
-  for (const c of candidates) {
-    const key = refKey(c.ref);
-    if (mine.has(key) || out.has(key) || normalName(c.name) !== wanted) continue;
-    if (refs.some((r) => pairOf(doc, r, c.ref) !== null)) continue;
-    out.set(key, c);
+  const out = new Map<string, Suggestion>();
+  const decided = (c: Candidate) => refs.some((r) => pairOf(doc, r, c.ref) !== null);
+  for (const why of ['number', 'name'] as const) {
+    for (const c of candidates) {
+      const key = refKey(c.ref);
+      if (mine.has(key) || out.has(key)) continue;
+      const hit = why === 'number' ? (c.phones ?? []).some((p) => numbers.has(p)) : wanted !== '' && normalName(c.name) === wanted;
+      if (!hit || decided(c)) continue;
+      out.set(key, { ...c, why });
+    }
   }
   return [...out.values()];
 }

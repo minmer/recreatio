@@ -10,11 +10,14 @@
  * keine Kante unterschreiben. Wer das kann, ist der, dessen Rolle es betrifft —
  * hier, auf seinem Gerät. Der Altbestand schickte dafür ein „Öffnungsstück" an
  * den Server und liess ihn rechnen; das ist genau die Abkürzung, die der Neubau
- * nicht nimmt.
+ * nicht nimmt. Beim Anmelden der ersten Art geht der PasswordKey aber doch zum
+ * Dienst (zum Prüfen, und er öffnet master_key_sealed); mit eigenen Schlüsseln
+ * (0154) geht nur der SignInKey, und der OpenKey bleibt hier.
  *
  * Die Kette, an deren Ende ein lesbarer Name steht:
  *
- *   PasswordKey ──► master_key_sealed ──► MasterKey
+ *   PasswordKey ──► master_key_sealed ──► MasterKey     (erste Art)
+ *   OpenKey ──────► own_master_sealed ──► MasterKey     (eigene Schlüssel, derselbe)
  *                                          │ HKDF(role-read:<persönliche Rolle>)
  *                                          ▼
  *                                     Rollenschlüssel
@@ -54,6 +57,10 @@ type AlgId = (typeof Alg)[keyof typeof Alg];
  */
 export const Field = {
   AccountMasterKey: 'masterkey',
+  /* 0154 — the same master key under OpenKey (own keys); grant keys under the holder's role key (gap 2). */
+  AccountOwnMaster: 'own_master',
+  RoleGrantHeld: 'grant_held',
+  RoleGrantSignHeld: 'grant_sign_held',
   RoleSignPrivate: 'sign_private',
   RoleWrapPrivate: 'wrap_private',
   RoleDisplayName: 'display_name',
@@ -352,7 +359,7 @@ export const fromBase64Url = (text: string): Uint8Array => {
 };
 
 /** Ohne frühen Ausstieg: die Laufzeit soll nicht verraten, wie weit es passte. */
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];

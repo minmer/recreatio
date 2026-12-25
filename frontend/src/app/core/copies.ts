@@ -36,7 +36,7 @@ const ID = '[0-9a-fA-F-]{36}';
 export const KEPT: readonly RegExp[] = [
   /* who I am, and what belongs to me */
   /^\/workspace$/,
-  /^\/workspace\/(roles|areas|libraries|modules|calendars|state|notifications|chats)$/,
+  /^\/workspace\/(roles|areas|libraries|modules|calendars|state|notifications|chats|resources|registers)$/,
   new RegExp(`^/workspace/person/${ID}/values$`),
   new RegExp(`^/workspace/area/${ID}/(keys|members|names|import-keys)$`),
   new RegExp(`^/area/${ID}/key(\\?epoch=\\d+)?$`),

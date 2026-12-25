@@ -21,6 +21,9 @@
  *              (MomentEnd { prefer }). A host without that: the same as a small panel here
  *   end        all came over: calm, the learner's own time · retreat (any time, no warning) or tries spent: what is won, at most
  *              two close lines ("Isaak: only 1 question was missing."), the first button learns exactly what was missing, the time
+ *   repeat     2026-12-25 (owner) — a repetition round (target `repeat`): the same screen and flow with only the guardians who have
+ *              something due; answers are review answers (VIA.repeat), nothing is kept when one's lights are out (his tower is not
+ *              won by it: everything due there is repeated); its own words (`cogitaChallenge.repeat.*`)
  * </code>
  * No visible text in code (`cogitaChallenge.*`); the logic is the model's (`model/challenge.ts`), the picture the host's.
  */
@@ -255,7 +258,9 @@ export function ChallengeRun(p: ChallengeRunProps) {
     return true;
   };
 
+  const repeat = p.target.kind === 'repeat';
   const gatherLine = (s: ChallengeState): string => {
+    if (repeat) return t('cogitaChallenge.repeat.gather');
     if (s.stage > 0) return t('cogitaChallenge.gather.next', { name: nameOf(s.gathering.key) });
     if (p.target.kind === 'tower') return t('cogitaChallenge.gather.tower', { name: nameOf(p.target.tower) });
     if (p.target.kind === 'foundation') return t('cogitaChallenge.gather.foundation', { name: nameOf(p.target.tower) });
@@ -287,7 +292,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
       if (effect.gaveWay.length > 0) {
         /* The guardians who came over: the asker steps back among them, so the next one steps forward. */
         if (effect.gaveWay.includes(ask.tower)) atCentre.current = null;
-        const line = t('cogitaChallenge.moment.gaveWay', { count: effect.gaveWay.length, names: effect.gaveWay.map(nameOf).join(' · ') });
+        const line = t(repeat ? 'cogitaChallenge.repeat.done' : 'cogitaChallenge.moment.gaveWay', { count: effect.gaveWay.length, names: effect.gaveWay.map(nameOf).join(' · ') });
         if (!took(await moment({ kind: 'gaveWay', state: csRef.current!, effect, line }))) return;
       }
       const s = csRef.current!;
@@ -317,11 +322,11 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const card = q.card;
     const right = gradeOf(o.correctness) === 'correct';
     setAnswered(right ? 'right' : 'wrong');
-    learner.record(card, o.correctness, { via: VIA.challenge(s0.id), ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
+    learner.record(card, o.correctness, { via: repeat ? VIA.repeat(s0.id) : VIA.challenge(s0.id), ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
     const now = clock.current();
     const { state: next, effect } = answerChallenge(world, s0, { tower: q.ask.tower, group: q.ask.group }, right, ms, now);
     /* A guardian who came over cannot go back: his tower is kept at once (the rest of the run cannot undo it). The picture waits. */
-    if (effect.gaveWay.length > 0) void p.model.keep(gaveWayWrites(next, effect.gaveWay, now));
+    if (effect.gaveWay.length > 0 && !repeat) void p.model.keep(gaveWayWrites(next, effect.gaveWay, now));
     pending.current = { right, ask: q.ask, next, effect, ms, card };
     setComing(next.done ? null : nextAsk(world, next));
   };
@@ -371,16 +376,17 @@ export function ChallengeRun(p: ChallengeRunProps) {
   if (end !== null) {
     const single = p.target.kind === 'tower';
     const title = end.how === 'retreat' ? t('cogitaChallenge.end.retreatTitle') : end.how === 'tries' ? t('cogitaChallenge.end.triesTitle')
-      : single ? t('cogitaChallenge.moment.gaveWay', { count: 1, names: nameOf(p.target.kind === 'tower' ? p.target.tower : '') }) : t('cogitaChallenge.end.doneTitle');
+      : repeat ? t('cogitaChallenge.repeat.doneTitle')
+        : single ? t('cogitaChallenge.moment.gaveWay', { count: 1, names: nameOf(p.target.kind === 'tower' ? p.target.tower : '') }) : t('cogitaChallenge.end.doneTitle');
     const open = end.how !== 'done';
     const learnFirst = open && end.learn.length > 0;
     return (
-      <section className="cg-ch-panel" data-ch-end={end.how} aria-labelledby={`cg-ch-end-${runId}`}>
+      <section className="cg-ch-panel" data-ch-end={end.how} data-ch-repeat={repeat ? '' : undefined} aria-labelledby={`cg-ch-end-${runId}`}>
         <h2 className="cg-ch-title" id={`cg-ch-end-${runId}`} tabIndex={-1} ref={endHead}>{title}</h2>
         {end.how === 'tries' && <p className="cg-ch-note" data-ch-tries-end="">{t('cogitaChallenge.end.triesSays')}</p>}
         {open && (end.won.length > 0
-          ? <p className="cg-ch-note" data-ch-won={end.won.length}>{t('cogitaChallenge.end.won', { count: end.won.length, names: end.won.map(nameOf).join(' · ') })}</p>
-          : <p className="cg-ch-note" data-ch-won="0">{t('cogitaChallenge.end.wonNone')}</p>)}
+          ? <p className="cg-ch-note" data-ch-won={end.won.length}>{t(repeat ? 'cogitaChallenge.repeat.won' : 'cogitaChallenge.end.won', { count: end.won.length, names: end.won.map(nameOf).join(' · ') })}</p>
+          : <p className="cg-ch-note" data-ch-won="0">{t(repeat ? 'cogitaChallenge.repeat.wonNone' : 'cogitaChallenge.end.wonNone')}</p>)}
         {end.close.length > 0 && (
           <ul className="cg-ch-close" data-ch-close-lines={end.close.length}>
             {end.close.map((c) => <li key={c.tower} data-ch-close={c.tower}>{t('cogitaChallenge.end.close', { name: nameOf(c.tower), count: c.missing })}</li>)}

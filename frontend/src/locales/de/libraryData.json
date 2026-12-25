@@ -448,5 +448,49 @@
     "sameDay": "„{now}“ ~ „{was}“ (derselbe Tag {date}, derselbe Anlass)",
     "sameStart": "„{now}“ ~ „{was}“ (die Abschrift beginnt gleich)",
     "versions": "Fassungen nebeneinander (kein Fehler): {list}"
+  },
+  "notes": {
+    "name": "Meine Notizen",
+    "noOwnKeys": "Meine Notizen brauchen eigene Schlüssel. Dieses Konto hat sie noch nicht.",
+    "noMove": "Einträge aus meinen Notizen werden nie in eine andere Sammlung verschoben.",
+    "forgetTooMany": "Höchstens 200 Einträge, Dateien und Importprotokolle auf einmal."
+  },
+  "forget": {
+    "button": "Vergessen",
+    "ask": {
+      "one": "Diesen Eintrag für immer vergessen?",
+      "other": "{count} Einträge für immer vergessen?"
+    },
+    "goes": "Er geht mit allen Fassungen und seinen Dateien, aus den Importprotokollen und aus dem Papierkorb. Das lässt sich nicht rückgängig machen.",
+    "stays": "Es bleibt nur eine Marke ohne Art und nur mit dem Tag, damit deine anderen Geräte ihre versiegelte Kopie beim nächsten Abgleich löschen.",
+    "backups": "Eine versiegelte Kopie bleibt in den Sicherungen der Datenbank, bis sie überschrieben werden.",
+    "done": {
+      "one": "Vergessen: {count} Eintrag.",
+      "other": "Vergessen: {count} Einträge."
+    }
+  },
+  "topics": {
+    "title": {
+      "one": "{count} altes Thema",
+      "other": "{count} alte Themen"
+    },
+    "lede": "Themen sind keine Art der Bibliothek mehr. Sie können Fragen des Eingangs Thema werden: Knoten eines Verzeichnisses in einem Skriptorium.",
+    "noScriptorium": "Es gibt kein Skriptorium, in dem du schreibst.",
+    "start": "In Verzeichnisknoten umwandeln",
+    "into": "In welches Skriptorium",
+    "preview": "Zeigen, was sich ändert",
+    "newIndex": "Ein neues Verzeichnis nach Themen entsteht, mit diesen Knoten:",
+    "intoIndex": "Diese Knoten kommen in das vorhandene Verzeichnis nach Themen:",
+    "skipped": "Schon da, ausgelassen: {titles}",
+    "stay": "Die alten Einträge bleiben hier, bis du sie entfernst.",
+    "make": {
+      "one": "{count} Knoten anlegen",
+      "other": "{count} Knoten anlegen"
+    },
+    "done": {
+      "one": "{count} Knoten angelegt.",
+      "other": "{count} Knoten angelegt."
+    },
+    "indexName": "Meine Fragen"
   }
 }

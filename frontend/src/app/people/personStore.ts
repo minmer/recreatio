@@ -16,8 +16,12 @@ export interface OpenGroup {
   name?: string | null;
 }
 
-/** Was offen sein kann: eine Person, eine Gruppe (Teil 3), die Einstellungen einer Gruppe hinter ihrem Zahnrad (Teil 5). */
-export type SheetOpen = ({ kind: 'person' } & OpenPerson) | ({ kind: 'group' } & OpenGroup) | ({ kind: 'settings' } & OpenGroup);
+/**
+ * Was offen sein kann: eine Person, eine Gruppe (Teil 3), die Einstellungen einer Gruppe hinter ihrem Zahnrad (Teil 5),
+ * und (P5) wer in der Gruppe was tut.
+ */
+export type SheetOpen = ({ kind: 'person' } & OpenPerson) | ({ kind: 'group' } & OpenGroup) | ({ kind: 'settings' } & OpenGroup)
+  | ({ kind: 'roles' } & OpenGroup);
 
 /** Was offen ist — und was davor offen war. */
 export interface SheetState {
@@ -56,6 +60,11 @@ export function openGroup(areaId: string | null | undefined, name?: string | nul
 /** Teil 5 — das Zahnrad im Kopf der Gruppe: „Einstellungen → Zugang und Schlüssel". Zurück führt in die Gruppe. */
 export function openGroupSettings(areaId: string, name?: string | null): void {
   set({ open: { kind: 'settings', areaId, name }, back: state.open === null ? [] : [...state.back, state.open].slice(-8) });
+}
+
+/** P5 — „Kto co robi": die Rollen der Gruppe und die Menschen in ihnen. Zurück führt in die Gruppe. */
+export function openGroupRoles(areaId: string, name?: string | null): void {
+  set({ open: { kind: 'roles', areaId, name }, back: state.open === null ? [] : [...state.back, state.open].slice(-8) });
 }
 
 export function sheetBack(): void {

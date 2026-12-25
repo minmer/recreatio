@@ -3,24 +3,30 @@
  * `arenaModel.ts`, `arenaScene.ts`, `ArenaFlat.tsx`, the words in `locales/<lang>/cogitaArena.json`).
  *
  * Without a browser:
- *   1. the words: the same keys in en / de / pl, Polish plurals one/few/many/other, no warlike word;
+ *   1. the words: the same keys in en / de / pl, Polish plurals one/few/many/other, no warlike word; one who is won "comes over to
+ *      your side" (2026-12-25, the owner: "we aren't fighting with the guardian");
  *   2. the plan of a moment (`arenaPlan`): the order W4 asker → W3 → W4 others → W6 → W9, the card's times, at most 5 s; wrong = W5;
- *      reduced has no W3; off is all at once (0 ms);
+ *      reduced has no W3 and no W9; a weak device has no W3 and no W9; off is all at once (0 ms); a change of asker 550 ms (400 without one before);
  *   3. growth: 13 % per wrong answer, never more than 160 % — the map's `growthOf`;
  *   4. the layout: one tower, a triangle centre (5), a pentagon centre of mixed plinths (12), a big centre (40) and more, on phone and
- *      desktop bands: every place on the floor, the asker one step in front, stable; no two guardians meet on the screen — at rest,
- *      with each one asking, with everybody grown to the limit — and all stay inside the band;
+ *      desktop bands: every place on the floor, the centre (where the asker stands, 2026-12-25 "like in a quiz show") on the floor in
+ *      front of the arc's middle, stable; no two guardians meet on the screen — at rest, with each one asking (he stands in front of
+ *      them at the centre), with everybody grown to the limit, his strength column included — and all stay inside the band;
  *   5. the frames: the end of a moment is the rest of the props; a tap (skip) is the end at once; W4 grows the going light to 2.4×
- *      and fades it in 600 ms; W3 sends small warm lights; W5 grows the asker by 13 % and adds one warm light; W6 bows and fades, the
- *      plinth sinks only after 200 ms, the flowers come; W9 raises the water; the asker steps back (300 ms), then the next forward
- *      (400 ms); reduced: no travelling light, the light does not grow, the asker cross-fades.
+ *      and fades it in 600 ms; W3 sends small warm lights; W5 grows the asker by 13 % and his strength rises by one warm light from his
+ *      feet; W6 (2026-12-25): he nods and his colours turn from white to his tone in 800 ms, he stays on his plinth (no fading, no
+ *      sinking, no flowers); W9 raises the water; the asker walks back (300 ms), the next one sets off 150 ms later and walks to the
+ *      centre (400 ms); reduced: no travelling light, the light does not grow, the asker cross-fades; the colours: white for a tower
+ *      never conquered, green … red by the tone; the point under a guardian finds him (the chip).
  * In a browser (headless Edge/Chrome, `harness/arena.tsx`), at 390x844 with touch and at 1280x800 with a mouse:
  *   6. the four arenas (1, 5, 12, 40) in WebGL: one render, no frame at rest, no overlap, what is drawn = the rest; a picture of each;
  *   7. moments: right with spread and a guardian giving way (the basin rises), wrong, gave way, a new asker: frames while they run,
  *      none after, the plan ≤ 5 s, the end = the rest; a tap in the middle lands on the end at once and calls onSkip;
  *      reduced (frames, no W3) and off (no frame at all);
  *   8. a lost context: the flat SVG picture with every guardian, and moments still end at rest; unmounting frees the context;
- *   9. no visible text in the arena, the names for screen readers (en, pl); no errors on the page.
+ *   9. no visible text in the arena, the names for screen readers (en, pl); no errors on the page;
+ *  10. the chip (2026-12-25): the mouse over a guardian shows his name, his questions and his strength; away it goes; a tap on a
+ *      guardian (touch) shows it and never skips; a tap elsewhere closes it and skips; the arrow keys walk through the guardians.
  * Pictures: SHOTS=<dir> (default the scratch folder of the order).
  *
  *   node scripts/app-wm-arena-check.mjs        (NO_BROWSER=1: the browser part is skipped)
@@ -52,15 +58,15 @@ const flat = (o, p = '', out = {}) => { for (const [k, v] of Object.entries(o)) 
 const words = Object.fromEntries(['en', 'de', 'pl'].map((l) => [l, flat(JSON.parse(readFileSync(join(FE, 'src/locales', l, 'cogitaArena.json'), 'utf8')))]));
 const keysOf = (l) => Object.keys(words[l]).map((k) => k.replace(/\.(one|few|many|other)$/, '')).filter((k, i, a) => a.indexOf(k) === i).sort();
 check('1 the same keys in en, de and pl', [keysOf('de'), keysOf('pl')], [keysOf('en'), keysOf('en')]);
-check('1 Polish counts have one, few, many and other', ['centre', 'guardian', 'asking', 'faded'].map((k) => ['one', 'few', 'many', 'other'].every((f) => typeof words.pl[`${k}.${f}`] === 'string')), [true, true, true, true]);
+check('1 Polish counts have one, few, many and other', ['centre', 'guardian', 'asking', 'faded', 'chip.questions'].map((k) => ['one', 'few', 'many', 'other'].every((f) => typeof words.pl[`${k}.${f}`] === 'string')), [true, true, true, true, true]);
 for (const l of ['en', 'de', 'pl']) check(`1 no warlike word in the ${l} words of the arena`, Object.entries(words[l]).filter(([, v]) => FORBIDDEN[l].test(v)).map(([k]) => k), []);
-check('1 "gave way" in the order\'s words (de, pl)', [words.de.gaveWay.replace('{name}: ', ''), words.pl.gaveWay.replace('{name}: ', '')], ['Er gibt den Turm frei', 'strażnik ustępuje']);
+check('1 one who is won comes over to the learner\'s side (2026-12-25: not a fight; en, de, pl)', [words.en.gaveWay, words.de.gaveWay, words.pl.gaveWay].map((w) => w.replace('{name} ', '')), ['is on your side now', 'steht jetzt auf deiner Seite', 'jest teraz po twojej stronie']);
 
 /* -- The pure model, bundled for node ------------------------------------------------------------------------------------------------ */
 const A = `${join(FE, 'src/app/cogita/worldmap/').replace(/\\/g, '/')}`;
 const M = await (async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wm-arena-'));
-  writeFileSync(join(dir, 'entry.ts'), [`export * from '${A}play/arena/arenaModel';`, `export { growthOf } from '${A}map3d/m3Guardians';`].join('\n'));
+  writeFileSync(join(dir, 'entry.ts'), [`export * from '${A}play/arena/arenaModel';`, `export { growthOf, guardianColour } from '${A}map3d/m3Guardians';`].join('\n'));
   await build({ entryPoints: { e: join(dir, 'entry.ts') }, bundle: true, format: 'esm', platform: 'node', outdir: dir, logLevel: 'error', nodePaths: [join(FE, 'node_modules')] });
   const mod = await import(pathToFileURL(join(dir, 'e.js')).href);
   rmSync(dir, { recursive: true, force: true });
@@ -69,17 +75,21 @@ const M = await (async () => {
 
 /* -- 2. The plan ------------------------------------------------------------------------------------------------------------------- */
 const ms = M.ARENA_MS;
-check('2 the card\'s times (ms)', [ms.back, ms.forward, ms.lightOut, ms.spread, ms.grow, ms.gaveFade, ms.sinkAfter, ms.sink, ms.flowers, ms.basin], [300, 400, 600, 1000, 600, 800, 200, 900, 600, 800]);
+check('2 the card\'s times (ms)', [ms.back, ms.forward, ms.lead, ms.lightOut, ms.spread, ms.grow, ms.turn, ms.turnNod, ms.basin, M.W6_MS], [300, 400, 150, 600, 1000, 600, 800, 350, 800, 800]);
 const rightAll = { kind: 'right', since: 0, tower: 'a', putOut: ['a', 'b', 'c'], gaveWay: ['b'] };
 const pAll = M.arenaPlan(rightAll, {}, 'full');
 check('2 right with spread and a guardian giving way: W4 asker, W3, W4 others, W6, W9', pAll.steps.map((s) => [s.rule, s.at, s.ms, s.towers.join(',')]),
-  [['W4', 0, 600, 'a'], ['W3', 600, 1000, 'b,c'], ['W4', 1600, 600, 'b,c'], ['W6', 2200, 1700, 'b'], ['W9', 3900, 800, '']]);
-check('2 … all of it within 5 s', [pAll.total, pAll.total <= 5000, M.ARENA_TOTAL_MAX], [4700, true, 5000]);
+  [['W4', 0, 600, 'a'], ['W3', 600, 1000, 'b,c'], ['W4', 1600, 600, 'b,c'], ['W6', 2200, 800, 'b'], ['W9', 3000, 800, '']]);
+check('2 … all of it within 5 s', [pAll.total, pAll.total <= 5000, M.ARENA_TOTAL_MAX], [3800, true, 5000]);
 check('2 right, only the asker\'s light: W4 alone', M.arenaPlan({ kind: 'right', since: 0, tower: 'a' }).steps.map((s) => s.rule), ['W4']);
 check('2 wrong: W5 (600 ms)', [M.arenaPlan({ kind: 'wrong', since: 0, tower: 'a' }).steps.map((s) => s.rule), M.arenaPlan({ kind: 'wrong', since: 0, tower: 'a' }).total], [['W5'], 600]);
-check('2 gave way: W6 then W9 (2.5 s)', [M.arenaPlan({ kind: 'gaveWay', since: 0, tower: 'a', gaveWay: ['a'] }).steps.map((s) => s.rule), M.arenaPlan({ kind: 'gaveWay', since: 0, tower: 'a', gaveWay: ['a'] }).total], [['W6', 'W9'], 2500]);
+check('2 came over: W6 then W9 (1.6 s)', [M.arenaPlan({ kind: 'gaveWay', since: 0, tower: 'a', gaveWay: ['a'] }).steps.map((s) => s.rule), M.arenaPlan({ kind: 'gaveWay', since: 0, tower: 'a', gaveWay: ['a'] }).total], [['W6', 'W9'], 1600]);
 check('2 without a basin: no W9', M.arenaPlan(rightAll, { basin: false }).steps.map((s) => s.rule), ['W4', 'W3', 'W4', 'W6']);
-check('2 reduced: no travelling light (W3), the rest as it is', [M.arenaPlan(rightAll, {}, 'reduced').steps.map((s) => s.rule), M.arenaPlan(rightAll, {}, 'reduced').total], [['W4', 'W4', 'W6', 'W9'], 3700]);
+check('2 reduced: no travelling light (W3) and no basin glow (W9: the moment stays quick), the rest as fades', [M.arenaPlan(rightAll, {}, 'reduced').steps.map((s) => s.rule), M.arenaPlan(rightAll, {}, 'reduced').total], [['W4', 'W4', 'W6'], 2000]);
+check('2 a weak device (< 30 frames a second): no W3, no W9', [M.arenaPlan(rightAll, { weak: true }, 'full').steps.map((s) => s.rule), M.arenaPlan(rightAll, { weak: true }, 'full').total], [['W4', 'W4', 'W6'], 2000]);
+check('2 a change of asker: 550 ms after one who stood there (back 300, the next sets off 150 ms later, 400), 400 ms for the first, 0 off',
+  [M.askMs(true, 'full'), M.askMs(false, 'full'), M.askMs(true, 'reduced'), M.askMs(true, 'off')], [550, 400, 550, 0]);
+check('2 the reaction and the next asker\'s step after a right answer at the asker only: about 1 s (≤ 1.5 s)', M.arenaPlan({ kind: 'right', since: 0, tower: 'a' }).total + M.askMs(true, 'full'), 1150);
 const pOff = M.arenaPlan(rightAll, {}, 'off');
 check('2 off: everything at once', [pOff.total, pOff.steps.every((s) => s.at === 0 && s.ms === 0)], [0, true]);
 check('2 no moment, no plan', M.arenaPlan(null), { steps: [], total: 0 });
@@ -105,19 +115,22 @@ for (const [scope, n] of CASES) for (const [w, h] of BANDS) {
   if (L.spots.length !== n) bad.push(`${tag}: ${L.spots.length} places`);
   for (const s of L.spots) {
     if (!M.insideBy(L.floor.outline, s.x, s.y, L.plinthR)) bad.push(`${tag}: ${s.id} off the floor`);
-    if (!M.insideBy(L.floor.outline, s.fx, s.fy, 0.3)) bad.push(`${tag}: ${s.id}'s step off the floor`);
-    if (!(s.fy < s.y)) bad.push(`${tag}: ${s.id}'s step not in front`);
+    if (!M.insideBy(L.floor.outline, s.fx, s.fy, 0.3)) bad.push(`${tag}: the centre off the floor`);
+    if (!M.insideBy(L.floor.outline, s.sx, s.sy, 0.3)) bad.push(`${tag}: ${s.id}'s step off the floor`);
+    if (s.fx !== L.centre.x || s.fy !== L.centre.y) bad.push(`${tag}: ${s.id} asks elsewhere than at the centre`);
+    /* the centre lies in front of the arc's middle (its ends may come further forward: they stand far to the side) */
+    if (Math.abs(s.x) < 1.5 && !(s.fy < s.y)) bad.push(`${tag}: the centre not in front of ${s.id}`);
   }
   if (JSON.stringify(M.arenaLayout(scope, members(n, n > 5), w, h).spots) !== JSON.stringify(L.spots)) bad.push(`${tag}: not stable`);
   for (const grown of [0, 5]) for (const asker of [null, ...L.spots.map((s) => s.id)]) {
     const d = M.arenaFrame(stateOf(L, guardiansOf(L, { lights: 12, warm: 3, grown }), { ask: { from: null, to: asker, since: -Infinity }, motion: 'off' }), 0);
-    const boxes = M.figureBoxes(L, d), ov = M.overlaps(boxes);
+    const boxes = M.figureBoxes(L, d), ov = M.overlaps(boxes).filter(([x, y]) => x !== asker && y !== asker);
     if (ov.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: ${ov.slice(0, 2).map((p) => p.join('/')).join(' ')} meet`);
     const out = boxes.filter((b) => b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > w + 0.5 || b.y1 > h + 0.5);
     if (out.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: ${out[0].id} outside the band`);
   }
 }
-check('4 every arena: on the floor, the step in front, stable, nobody meets anybody, all inside the band (6 groups × 4 bands × every asker × grown 0/5)', bad.slice(0, 6), []);
+check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them), all inside the band (6 groups × 4 bands × every asker × grown 0/5)', bad.slice(0, 6), []);
 check('4 one tower: one row on a round floor; many guardians: two rows', [M.arenaLayout('tower', members(1), 390, 208).rows, M.arenaLayout('tower', members(1), 390, 208).floor.shape.sides, M.arenaLayout({ sides: 6, star: false }, members(40, true), 390, 208).rows], [1, 0, 2]);
 check('4 each guardian on his own plinth outline (a centre of mixed regions)', M.arenaLayout({ sides: 5, star: false }, members(6, true), 390, 208).spots.map((s) => s.shapeKey), ['s3', 's4', 's5', 's3', 's4', 's5']);
 /* The best of five (a busy machine only slows single runs). */
@@ -129,8 +142,8 @@ check('4 the layout is quick enough to redo on a resize (40 guardians < 60 ms)',
 const r3 = (x) => Math.round(x * 1000) / 1000;
 /* The same digest as the harness page (`window.__a.drawn/rest`). */
 const digest = (d) => JSON.stringify({
-  figures: d.figures.filter((f) => f.alpha > 0.01).map((f) => [f.id, r3(f.x), r3(f.y), r3(f.foot), r3(f.scale), r3(f.alpha), r3(f.here), r3(f.bow)]),
-  plinths: d.plinths.filter((p) => p.alpha > 0.01 && p.sink < 1).map((p) => [p.id, r3(p.sink), r3(p.alpha)]),
+  figures: d.figures.filter((f) => f.alpha > 0.01).map((f) => [f.id, r3(f.x), r3(f.y), r3(f.foot), r3(f.scale), r3(f.alpha), r3(f.here), r3(f.bow), r3(f.side), r3(f.colours.body[0] + f.colours.body[1] * 3 + f.colours.body[2] * 7)]),
+  plinths: d.plinths.filter((p) => p.alpha > 0.01 && p.sink < 1).map((p) => [p.id, r3(p.sink), r3(p.alpha), r3(p.band[0] + p.band[1] * 3 + p.band[2] * 7)]),
   lights: [d.lights.filter((l) => l.a > 0.01).length, r3(d.lights.filter((l) => l.a > 0.01).reduce((a, l) => a + l.x + l.z * 3 + l.d * 7 + l.a * 11 + (l.warm ? 13 : 0), 0))],
   flowers: [d.flowers.filter((x) => x.a * x.k > 0.01).length, r3(d.flowers.reduce((a, x) => a + x.k * x.a, 0))],
   water: d.water.filter((w) => w.a > 0.01).map((w) => [r3(w.level), r3(w.a)])
@@ -141,7 +154,7 @@ const digest = (d) => JSON.stringify({
   const T0 = 10_000;
   /* Right: g0 asks; his light, one of g1's (g1 had one: he gives way) and one of g2's go out. */
   const m = { kind: 'right', since: T0, tower: 'g0', putOut: ['g0', 'g1', 'g2'], gaveWay: ['g1'] };
-  const after = before.map((g) => (g.id === 'g0' || g.id === 'g2' ? { ...g, lights: g.lights - 1, warm: Math.min(g.warm, g.lights - 1) } : g.id === 'g1' ? { ...g, lights: 0, gaveWay: true } : g));
+  const after = before.map((g) => (g.id === 'g0' || g.id === 'g2' ? { ...g, lights: g.lights - 1, warm: Math.min(g.warm, g.lights - 1) } : g.id === 'g1' ? { ...g, lights: 0, warm: 0, gaveWay: true, tone: 1 } : g));
   const plan = M.arenaPlan(m, {}, 'full');
   const won = { from: 0, to: 1 / 6 };
   const S = (more = {}) => stateOf(L, after, { moment: m, plan, ask: { from: null, to: 'g0', since: -Infinity }, won, ...more });
@@ -162,8 +175,24 @@ const digest = (d) => JSON.stringify({
   const at = (t) => M.arenaFrame(S(), T0 + w6 + t);
   const p1 = (t) => at(t).plinths.find((p) => p.id === 'g1');
   const f1 = (t) => at(t).figures.find((f) => f.id === 'g1');
-  check('5 W6: he bows and fades; his plinth sinks only after 200 ms', [p1(150)?.sink ?? 0, (p1(600)?.sink ?? 0) > 0 && (p1(600)?.sink ?? 1) < 1, f1(300).bow > 0, f1(300).alpha < 1, f1(900)?.alpha ?? 0], [0, true, true, true, 0]);
-  check('5 W6: then the flowers come up (5)', [at(1000).flowers.length, at(1700).flowers.filter((x) => x.k * x.a > 0.99).length], [0, 5]);
+  const sum = (c) => r3(c[0] + c[1] + c[2]);
+  const white = M.guardianColour(after[1].hue, false, null).body, green = M.guardianColour(after[1].hue, false, 1).body;
+  check('5 W6 (2026-12-25): he comes over — a nod, his colours turn from white to green in 800 ms; he stays on his plinth (no fading, no sinking)',
+    [sum(f1(-10).colours.body) === sum(white), f1(-10).side, f1(200).bow > 0, f1(400).side > 0 && f1(400).side < 1, sum(f1(810).colours.body) === sum(green), f1(810).bow, f1(810).alpha, [150, 600, 900].map((t) => [p1(t).sink, p1(t).alpha])],
+    [true, 0, true, true, true, 0, 1, [[0, 1], [0, 1], [0, 1]]]);
+  check('5 W6: … his plinth\'s band turns with him; no flowers any more', [sum(p1(-10).band) === sum(white), sum(p1(810).band) === sum(green), at(1700).flowers.length], [true, true, 0]);
+  check('5 W6 reduced: no nod, the colours only cross-fade', [M.arenaFrame(S({ plan: M.arenaPlan(m, {}, 'reduced'), motion: 'reduced' }), T0 + M.arenaPlan(m, {}, 'reduced').steps.find((x) => x.rule === 'W6').at + 400).figures.find((x) => x.id === 'g1').bow], [0]);
+  check('5 colours: white while never conquered, green … red by the tone (green much greener than red, red much redder)', (() => {
+    const c = (t) => M.guardianColour(0.3, false, t).body;
+    const w = c(null), g = c(1), y = c(0.5), rd = c(0);
+    return [Math.min(...w) > 200, Math.max(...w) - Math.min(...w) < 30, g[1] > g[0] + 40, rd[0] > rd[1] + 40, y[0] > y[2] + 40 && y[1] > y[2] + 40];
+  })(), [true, true, true, true, true]);
+  check('5 the light dots of life and the column of strength: the asker of a wrong answer gets one strength light, his life stays', (() => {
+    const L5 = M.arenaLayout('tower', [{ id: 'z', shape: { sides: 3, star: false } }], 390, 208);
+    const g = { id: 'z', name: 'z', hue: 0.2, shape: { sides: 3, star: false }, lights: 3, warm: 1, grown: 1, gaveWay: false };
+    const d = M.arenaFrame(stateOf(L5, [g]), 0);
+    return [d.lights.filter((l) => !l.warm).length, d.lights.filter((l) => l.warm).length];
+  })(), [2, 1]);
   const w9 = plan.steps.find((s) => s.rule === 'W9').at;
   const level = (t) => (M.arenaFrame(S(), T0 + w9 + t).water[0]?.level ?? 0);
   check('5 W9: the water rises once, to the share won', [level(-10), level(400) > 0 && level(400) < won.to, r3(level(800))], [0, true, r3(won.to)]);
@@ -175,14 +204,23 @@ const digest = (d) => JSON.stringify({
   const sc = (t) => SW(t).figures.find((f) => f.id === 'g3').scale;
   check('5 W5: the asker grows 13 % in 600 ms', [r3(sc(0)), sc(300) > 1 && sc(300) < 1.13, r3(sc(600))], [1, true, 1.13]);
   const nW = (t) => SW(t).lights.filter((l) => l.a > 0.01).length;
-  check('5 W5: one more (warm) light', nW(700) - nW(-1), 1);
-  /* A new asker: back 300 ms, then forward 400 ms. */
+  check('5 W5: one more (warm) light: his strength', nW(700) - nW(-1), 1);
+  const risen = (t) => { const ls = SW(t).lights.filter((l) => l.warm); return ls.length === 0 ? null : r3(Math.min(...ls.map((l) => l.z))); };
+  const zEnd = risen(700);
+  check('5 W5: … it rises from his feet to its place (half-way lower than at the end)', [zEnd !== null, (risen(150) ?? 0) < zEnd], [true, true]);
+  /* A new asker (2026-12-25, "like in a quiz show"): the one who asked walks back (300 ms), the next sets off 150 ms later and walks to the centre (400 ms). */
   const ask = { from: 'g0', to: 'g4', since: T0 };
   const SA = (t, motion = 'full') => M.arenaFrame(stateOf(L, before, { ask, motion }), T0 + t);
-  const pos = (d, id) => { const f = d.figures.find((x) => x.id === id), s = L.byId.get(id); return r3((f.y - s.y) / (s.fy - s.y)); };
-  check('5 a new asker: the one who asked steps back first (300 ms), then the next steps forward (400 ms)', [pos(SA(0), 'g0'), pos(SA(150), 'g0') > 0 && pos(SA(150), 'g0') < 1, pos(SA(300), 'g0'), pos(SA(300), 'g4'), pos(SA(500), 'g4') > 0 && pos(SA(500), 'g4') < 1, pos(SA(700), 'g4')], [1, true, 0, 0, true, 1]);
+  const pos = (d, id) => { const f = d.figures.find((x) => x.id === id), s = L.byId.get(id); return r3(Math.hypot(f.x - s.x, f.y - s.y) / Math.hypot(s.fx - s.x, s.fy - s.y)); };
+  check('5 a new asker: the one who asked walks back (300 ms); the next sets off when he is half-way and stands at the centre at 550 ms',
+    [pos(SA(0), 'g0'), pos(SA(150), 'g0') > 0 && pos(SA(150), 'g0') < 1, pos(SA(300), 'g0'), pos(SA(150), 'g4'), pos(SA(300), 'g4') > 0 && pos(SA(300), 'g4') < 1, pos(SA(550), 'g4')], [1, true, 0, 0, true, 1]);
+  check('5 … his way bends through the step in front of his plinth (never through a neighbour\'s plinth)', (() => { const s = L.byId.get('g4'), mid = M.wayAt(s, 0.5); return mid.y < s.y && Math.abs(mid.x - s.x) < Math.abs(s.fx - s.x) + 1e-9; })(), true);
   check('5 … reduced: he cross-fades instead of walking', [[0, 1].includes(pos(SA(100, 'reduced'), 'g0')), SA(100, 'reduced').figures.find((f) => f.id === 'g0').alpha < 1], [true, true]);
-  check('5 until (asker change): 700 ms', M.arenaUntil(stateOf(L, before, { ask })), T0 + 700);
+  check('5 until (asker change): 550 ms', M.arenaUntil(stateOf(L, before, { ask })), T0 + 550);
+  /* The chip: the point under a guardian finds him; empty floor finds nobody. */
+  const dRest = M.arenaFrame(stateOf(L, before), 0);
+  const hits = L.spots.map((s) => { const f = dRest.figures.find((x) => x.id === s.id); const p = M.projectAt(L.view, f.x, f.y, f.foot + 0.5 * f.scale); return M.guardianAt(L, dRest, p.x, p.y) === s.id; });
+  check('5 the point under each guardian finds him; a corner of the band nobody; his chip points just over his lights', [hits.every(Boolean), M.guardianAt(L, dRest, 2, 2), (() => { const a = M.chipAnchor(L, dRest, 'g0'), b = M.figureBoxes(L, dRest).filter((x) => x.id === 'g0'); return a !== null && a.y < Math.min(...b.map((x) => x.y0)) + 1; })()], [true, null, true]);
   check('5 a fall reported twice (with the right answer, then as its own moment) is played once', [
     M.takeMoment({ kind: 'gaveWay', since: 1, tower: 'g1', gaveWay: ['g1'] }, new Set(['g1'])), M.takeMoment({ kind: 'gaveWay', since: 1, tower: 'g1' }, new Set(['g1'])),
     M.takeMoment({ kind: 'right', since: 1, tower: 'g0', putOut: ['g0', 'g1', 'g2'], gaveWay: ['g1', 'g2'] }, new Set(['g1']))?.gaveWay, M.takeMoment(rightAll, new Set(['x'])) === rightAll
@@ -248,20 +286,21 @@ if (findBrowser() === null) {
     /* 7. Moments (12 guardians of a pentagon centre). */
     await open('en', 'scope=s5&n=12&mix=1', view);
     const r1 = await runs(`a.right('g0', ['g0', 'g1', 'g4'], ['g1'])`, 1000);
-    check(`7 ${tag} right with spread and one giving way: ≤ 5 s, frames while it runs, rest after, the end = the rest`, [r1.total, r1.total <= 5000, r1.moving, r1.resting, r1.end], [4700, true, true, true, true]);
+    check(`7 ${tag} right with spread and one coming over: ≤ 5 s, frames while it runs, rest after, the end = the rest`, [r1.total, r1.total <= 5000, r1.moving, r1.resting, r1.end], [3800, true, true, true, true]);
     check(`7 ${tag} … the basin holds the share won (1 of 12)`, await A_(`JSON.parse(a.drawn()).water.map((w) => w[0])`), [r3(1 / 12)]);
     await shot(`arena-after-right-${tag}`);
     const r2 = await runs(`a.wrong('g2')`);
     check(`7 ${tag} wrong: 600 ms, frames, rest, the end = the rest`, [r2.total, r2.moving, r2.resting, r2.end], [600, true, true, true]);
     const r3_ = await runs(`a.gaveWay(['g3'])`, 600);
-    check(`7 ${tag} gave way: 2.5 s, frames, rest, the end = the rest; the water rises to 2 of 12`, [r3_.total, r3_.moving, r3_.resting, r3_.end, await A_(`JSON.parse(a.drawn()).water.map((w) => w[0])`)], [2500, true, true, true, [r3(2 / 12)]]);
+    check(`7 ${tag} came over: 1.6 s, frames, rest, the end = the rest; the water rises to 2 of 12`, [r3_.total, r3_.moving, r3_.resting, r3_.end, await A_(`JSON.parse(a.drawn()).water.map((w) => w[0])`)], [1600, true, true, true, [r3(2 / 12)]]);
     {
       const c0 = await counts();
       await A_("a.ask('g5')");
       await api.sleep(250);
       const c1 = await counts();
       await api.sleep(800);
-      check(`7 ${tag} a new asker (back 300 ms, forward 400 ms): frames, then rest at the new place`, [c1.frames > c0.frames, await rests(), (await A_('a.drawn()')) === (await A_('a.rest()'))], [true, true, true]);
+      check(`7 ${tag} a new asker (back 300 ms, to the centre 150 + 400 ms): frames, then rest at the new place`, [c1.frames > c0.frames, await rests(), (await A_('a.drawn()')) === (await A_('a.rest()'))], [true, true, true]);
+    await shot(`arena-asker-at-centre-${tag}`);
     }
     /* A tap in the middle of a moment: the end at once, onSkip called, no more frames. */
     const skips0 = await A_('a.skips');
@@ -275,9 +314,9 @@ if (findBrowser() === null) {
     await api.sleep(100);
     await A_("a.gaveWay(['g11'])");
     await api.sleep(1100);
-    const g11 = await A_("(JSON.parse(a.drawn()).figures.find((f) => f[0] === 'g11') ?? [])[5] ?? null");
-    await api.sleep(4700 - 1200 + 400);
-    check(`7 ${tag} a fall reported twice is played once (1.2 s in he still stands), then rest at the end`, [g11, await rests(), (await A_('a.drawn()')) === (await A_('a.rest()'))], [1, true, true]);
+    const g11 = await A_("(JSON.parse(a.drawn()).figures.find((f) => f[0] === 'g11') ?? [])[8] ?? null");
+    await api.sleep(3800 - 1200 + 400);
+    check(`7 ${tag} one who comes over, reported twice, turns once (1.2 s in his colours have not begun to turn), then rest at the end`, [g11, await rests(), (await A_('a.drawn()')) === (await A_('a.rest()'))], [0, true, true]);
     /* reduced and off */
     await A_(`a.set({ motion: 'reduced' })`);
     const r5 = await runs(`a.right('g8', ['g8', 'g9'])`, 300);
@@ -293,7 +332,7 @@ if (findBrowser() === null) {
     const flatOk = await api.until(`document.querySelector('.cg-arena')?.dataset.arena === 'flat' && !!document.querySelector('[data-arena-flat]')`, 4000);
     check(`8 ${tag} a lost context: the flat SVG picture, every guardian in it, the WebGL part freed`, [lost, flatOk, await api.eval(`document.querySelectorAll('[data-arena-flat] [data-arena-figure]').length`), await A_('a.stats.lost'), await A_('a.stats.disposed'), !!(await api.eval(`document.querySelector('.cg-arena-canvas')`))], [true, true, 12, 1, 1, false]);
     const r7 = await runs(`a.right('g0', ['g0', 'g1'], ['g1'])`, 400);
-    check(`8 ${tag} … moments in the flat picture: frames, rest, the end = the rest (only fading: no W3)`, [await A_(`a.plan().steps.map((s) => s.rule).join(',')`), r7.moving, r7.resting, r7.end], ['W4,W4,W6,W9', true, true, true]);
+    check(`8 ${tag} … moments in the flat picture: frames, rest, the end = the rest (only fading, as reduced: no W3, no W9)`, [await A_(`a.plan().steps.map((s) => s.rule).join(',')`), r7.moving, r7.resting, r7.end], ['W4,W4,W6', true, true, true]);
     await shot(`arena-flat-${tag}`);
     await open('en', 'scope=s3&n=5', view);
     await A_('a.unmount()');
@@ -311,6 +350,45 @@ if (findBrowser() === null) {
       check(`9 ${lang}: no visible text in the arena; the guardians and the share won for screen readers (hidden)`, [seen, sr.length, hidden], [[], 6, true]);
       check(`9 ${lang}: … the asker and a missing count`, lang === 'en' ? [sr[0], sr[5]] : [sr[0], sr[5]], lang === 'en' ? ['Abraham asks now: 1 question still missing', 'Already yours here: 40 %'] : ['Abraham pyta teraz: brakuje jeszcze 1 pytania', 'Tutaj jest już twoje: 40 %']);
       check(`9 ${lang}: the arena is named (role group)`, await api.eval(`document.querySelector('.cg-arena').getAttribute('role') + ' / ' + document.querySelector('.cg-arena').getAttribute('aria-label')`), lang === 'en' ? 'group / 5 guardians of knowledge' : 'group / 5 strażników wiedzy');
+    }
+  }
+  /* 10. The chip over a guardian (mouse: hover; touch: a tap that never skips; keys: the arrows). */
+  for (const view of VIEWS) {
+    const tag = view.tag;
+    await open('en', 'scope=s5&n=12&mix=1', view);
+    const chip = () => api.eval(`(() => { const c = document.querySelector('[data-arena-chip]'); if (!c || c.style.visibility !== 'visible') return null; return { id: c.dataset.arenaChip, pinned: c.dataset.arenaChipPinned === '1', text: c.innerText.replace(/\\s+/g, ' ').trim() }; })()`);
+    const sp = await A_("a.spot('g1')");
+    const skips0 = await A_('a.skips');
+    if (view.touch) {
+      await api.touch('touchStart', [[sp.x, sp.y]]); await api.touch('touchEnd', []);
+      await api.sleep(250);
+      const c1 = await chip();
+      check(`10 ${tag} a tap on a guardian shows his chip (name, questions waiting, strength, his tower) and does not skip`, [c1?.id ?? null, c1?.pinned ?? null, c1?.text ?? null, (await A_('a.skips')) - skips0], ['g1', true, 'Isaak 4 questions waiting for you Strength: 1 Not conquered yet', 0]);
+      await shot(`arena-chip-${tag}`);
+      const b = await api.eval(`(() => { const r = document.querySelector('.cg-arena').getBoundingClientRect(); return { x: r.left + 6, y: r.bottom - 6 }; })()`);
+      await api.touch('touchStart', [[b.x, b.y]]); await api.touch('touchEnd', []);
+      await api.sleep(250);
+      check(`10 ${tag} a tap on the empty floor closes it and skips`, [await chip(), (await A_('a.skips')) - skips0], [null, 1]);
+    } else {
+      await api.mouse('mouseMoved', sp.x, sp.y);
+      await api.sleep(250);
+      const c1 = await chip();
+      check(`10 ${tag} the mouse over a guardian shows his chip (name, questions waiting, strength, his tower)`, [c1?.id ?? null, c1?.pinned ?? null, c1?.text ?? null], ['g1', false, 'Isaak 4 questions waiting for you Strength: 1 Not conquered yet']);
+      await shot(`arena-chip-${tag}`);
+      const s3 = await A_("a.spot('g3')");
+      await api.mouse('mouseMoved', s3.x, s3.y);
+      await api.sleep(250);
+      check(`10 ${tag} … over the faded one: conquered once, red (his tone), questions waiting`, (await chip())?.text ?? null, 'Josef 3 questions waiting for you Conquered once, but it has faded: repeat it');
+      await api.mouse('mouseMoved', 4, 4);
+      await api.sleep(250);
+      check(`10 ${tag} the mouse away: the chip goes; nothing was skipped`, [await chip(), (await A_('a.skips')) - skips0], [null, 0]);
+      await api.eval("document.querySelector('.cg-arena').focus()");
+      await api.key('ArrowRight');
+      await api.sleep(200);
+      const k1 = await chip();
+      await api.key('Escape');
+      await api.sleep(200);
+      check(`10 ${tag} keys: an arrow shows the first guardian's chip, Escape closes it`, [k1?.id ?? null, await chip()], ['g0', null]);
     }
   }
   const problems = api.problems.filter((p) => !/favicon|ERR_FILE_NOT_FOUND|Download the React DevTools/.test(p));

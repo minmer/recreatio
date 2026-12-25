@@ -36,15 +36,16 @@
 import { epochAad, joinArea, loadMembers } from '../areas/area';
 import { walkBundle, type RoleBundle } from '../roles/roleBundle';
 import {
-  aad, derive, Field, fromBase64Url, open, seal, sha256Bytes, toBase64Url, unwrapKey, wrapKey, KEY_SIZE
+  aad, derive, Field, fromBase64Url, open, seal, sha256Bytes, toBase64Url, wrapKey, KEY_SIZE
 } from '../core/crypto';
 import { heldLinks, linkGeneration, linkHref, nameLink } from './linkKeep';
 import { newId } from '../core/ids';
-import type { Ring, SealedRole } from '../core/keys';
+import { heldEpochAad, openEnvelope, type Ring, type SealedRole } from '../core/keys';
 import { addHolder, createRoleWithKeys, signEdge } from '../roles/roles';
 import { actSigner, actSubject, signAct } from '../roles/roleAct';
 import { ringHere } from '../core/ringOf';
 import { call, WorkspaceError } from '../core/session';
+import type { Send } from '../core/send';
 import { createIntake, loadPublicIntake, type Controller } from '../forms/intake';
 import { t, texts, tIn, type Lang } from '../core/i18n';
 
@@ -232,7 +233,9 @@ export async function createLink(
     /** 0073 — wo der Link aufgeht. */
     aim?: string | null;
   },
-  progress: (step: string) => void = () => undefined
+  progress: (step: string) => void = () => undefined,
+  /** P5 — gleich an den Dienst, oder eingesammelt (`core/send.ts`); nur ein Link aus Rollen lässt sich einsammeln. */
+  send: Send = call
 ): Promise<{ url: string; invitationId: string; token: string }> {
   const areas = what.areas ?? [];
   const roles = what.roles ?? [];
@@ -263,7 +266,7 @@ export async function createLink(
 
   progress(t('links.progress.keys'));
   const label = what.label.trim() === '' ? 'Link' : what.label.trim();
-  const role = await createRoleWithKeys(ring, holder, { kind: 'role', name: `Link: ${label}` });
+  const role = await createRoleWithKeys(ring, holder, { kind: 'role', name: `Link: ${label}` }, send);
 
   for (const { areaId, capability } of areas) {
     progress(t('links.progress.areas'));
@@ -283,7 +286,7 @@ export async function createLink(
   if (roles.length > 0) {
     for (const { roleId, lead } of roles) {
       progress(t('links.progress.role'));
-      await addHolder(withLink, roleId, role.role, 'holds', lead);
+      await addHolder(withLink, roleId, role.role, 'holds', lead, send);
     }
   }
 
@@ -302,7 +305,7 @@ export async function createLink(
   /* §14.2 — „make-link", unterschrieben mit dem Schlüssel der eben entstandenen Linkrolle (und der eigenen Wurzel). */
   const act = await signAct(withLink, 'make-link', role.id, actSubject.invite(invitationId));
 
-  await call('/workspace/invites', {
+  await send('/workspace/invites', {
     method: 'POST',
     body: JSON.stringify({
       invitationId,
@@ -453,7 +456,8 @@ interface HeldAnswer {
     readonly sealedRoleKey: string;
     readonly wrapPrivateSealed: string | null;
     readonly areas: readonly LinkArea[];
-    readonly grants: readonly { areaId: string; epoch: number; sealedBlob: string }[];
+    /** 0154 — `sealedHeld`: derselbe Schlüssel unter dem Schlüssel der Linkrolle; `sealedBlob` kann dann fehlen. */
+    readonly grants: readonly { areaId: string; epoch: number; sealedBlob: string | null; sealedHeld?: string | null }[];
     /** 0091 — der Weg zu den Rollen, die der Link gibt. */
     readonly bundle: RoleBundle;
   }[];
@@ -513,7 +517,8 @@ export function heldLinkKeys(): Promise<HeldKeys> {
         });
         for (const grant of link.grants) {
           try {
-            const key = await unwrapKey(wrapPrivate, epochAad(grant.areaId, grant.epoch), fromBase64Url(grant.sealedBlob));
+            const { key } = await openEnvelope(roleKey, () => Promise.resolve(wrapPrivate), epochAad(grant.areaId, grant.epoch),
+              heldEpochAad(grant.areaId, grant.epoch), grant.sealedBlob, grant.sealedHeld);
             const epochs = areaKeys.get(grant.areaId) ?? new Map<number, Uint8Array>();
             epochs.set(grant.epoch, key);
             areaKeys.set(grant.areaId, epochs);

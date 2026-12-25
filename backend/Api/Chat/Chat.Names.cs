@@ -22,23 +22,10 @@ public static partial class Chat
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.RoleId, out var roleId) || !Guid.TryParse(body.ByRoleId, out var byRole))
+        var wrong = ReadName(body, out var roleId, out var byRole, out var name);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
-            return;
-        }
-
-        byte[] name;
-        try { name = Base64Url.Decode(body.NameSealed ?? string.Empty); }
-        catch (FormatException)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna nazwa.");
-            return;
-        }
-
-        if (name.Length is 0 or > MaxName)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nazwa jest pusta albo za długa.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
@@ -47,7 +34,7 @@ public static partial class Chat
         var mine = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)).Select(r => r.Id).ToList();
         if (!mine.Contains(byRole))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W imieniu tej roli nic nie ustawisz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, NameNotMine);
             return;
         }
 
@@ -58,23 +45,59 @@ public static partial class Chat
          */
         var reach = (await Workspace.ClosureAsync(connection, [roleId], ctx.RequestAborted)).Select(r => r.Id).ToList();
 
-        var own = roleId == byRole
-            && (await HoldingAsync(connection, reach, id, Readers, ctx.RequestAborted)).Count > 0;
-        var certifies = (await HoldingAsync(connection, [byRole], id, ["admin", "certify"], ctx.RequestAborted)).Contains(byRole);
+        var refused = await MayNameAsync(roleId, byRole, reach,
+            (roles, caps) => HoldingAsync(connection, roles, id, caps, ctx.RequestAborted));
+        if (refused is { } no)
+        {
+            await Fail(ctx, no.Status, no.Error);
+            return;
+        }
+
+        await WriteNameAsync(connection, null, id, roleId, name, body.Epoch, byRole, DateTimeOffset.UtcNow, ctx.RequestAborted);
+
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(roleId), named = true });
+    }
+
+    internal const string NameNotMine = "W imieniu tej roli nic nie ustawisz.";
+
+    /// <summary>Was an einem Namen selbst nicht stimmt (alles 400) — oder <c>null</c>.</summary>
+    internal static string? ReadName(NameRequest body, out Guid roleId, out Guid byRole, out byte[] name)
+    {
+        name = [];
+        byRole = Guid.Empty;
+        if (!Guid.TryParse(body.RoleId, out roleId) || !Guid.TryParse(body.ByRoleId, out byRole))
+            return "Nieczytelny identyfikator.";
+
+        try { name = Base64Url.Decode(body.NameSealed ?? string.Empty); }
+        catch (FormatException) { return "Nieczytelna nazwa."; }
+
+        return name.Length is 0 or > MaxName ? "Nazwa jest pusta albo za długa." : null;
+    }
+
+    /// <summary>
+    /// Darf <paramref name="byRole"/> diesen Namen setzen, und steht <paramref name="roleId"/> im Bereich?
+    /// <paramref name="holding"/>: welche dieser Rollen den Bereich mit einer der Stufen tragen. <c>null</c>: ja.
+    /// </summary>
+    internal static async Task<(int Status, string Error)?> MayNameAsync(
+        Guid roleId, Guid byRole, IReadOnlyList<Guid> reach, Func<IReadOnlyList<Guid>, string[], Task<List<Guid>>> holding)
+    {
+        var own = roleId == byRole && (await holding(reach, Readers)).Count > 0;
+        var certifies = (await holding([byRole], ["admin", "certify"])).Contains(byRole);
 
         if (!own && !certifies)
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Nazwę ustawia sama osoba albo ten, kto wpuszcza do obszaru.");
-            return;
-        }
+            return (StatusCodes.Status403Forbidden, "Nazwę ustawia sama osoba albo ten, kto wpuszcza do obszaru.");
 
         /* Nur fuer jemanden, der wirklich im Bereich steht — selbst oder über eine Rolle, die er hält. */
-        if ((await HoldingAsync(connection, reach, id, [.. Readers, "certify"], ctx.RequestAborted)).Count == 0)
-        {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Tej roli nie ma w obszarze.");
-            return;
-        }
+        if ((await holding(reach, [.. Readers, "certify"])).Count == 0)
+            return (StatusCodes.Status404NotFound, "Tej roli nie ma w obszarze.");
 
+        return null;
+    }
+
+    internal static async Task WriteNameAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid areaId, Guid roleId, byte[] name, int epoch, Guid byRole,
+        DateTimeOffset now, CancellationToken ct)
+    {
         await using var cmd = new SqlCommand("""
             UPDATE app.area_member_name
                SET name_sealed = @name, epoch = @epoch, set_by_role_id = @by, updated_at = @now
@@ -82,16 +105,14 @@ public static partial class Chat
             IF @@ROWCOUNT = 0
                 INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at)
                 VALUES (@area, @role, @name, @epoch, @by, @now);
-            """, connection);
-        cmd.Parameters.AddWithValue("@area", id);
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@area", areaId);
         cmd.Parameters.AddWithValue("@role", roleId);
         cmd.Parameters.AddWithValue("@name", name);
-        cmd.Parameters.AddWithValue("@epoch", body.Epoch);
+        cmd.Parameters.AddWithValue("@epoch", epoch);
         cmd.Parameters.AddWithValue("@by", byRole);
-        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-        await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
-
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(roleId), named = true });
+        cmd.Parameters.AddWithValue("@now", now);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Die Namen der Mitglieder eines Bereichs, versiegelt — fuer die Seite des Bereichs.</summary>

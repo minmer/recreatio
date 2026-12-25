@@ -211,19 +211,24 @@
   "keys": {
     "noWrapKey": "Role {role} has no wrapping key.",
     "noSignKey": "Role {role} has no signing key.",
-    "noKey": "No key for role {role}."
+    "noKey": "No access to role {role}.",
+    "noEnvelope": "This access can no longer be opened here.",
+    "ownSealFailed": "The new envelope of the key did not open to the same key. Nothing was changed."
   },
   "names": {
-    "needKey": "Saving a name needs a key — please sign in again.",
-    "noAreaKey": "You don't hold this area's key — the name can't be sealed.",
-    "openArea": "This area is public — first and last names cannot be hidden in it.",
+    "needKey": "Saving a name needs your password — please sign in again.",
+    "noAreaKey": "You don't have access to this group — the name can't be sealed.",
+    "openArea": "This group is public — first and last names cannot be hidden in it.",
     "sealFailed": "The name could not be sealed — please try again."
   },
   "session": {
     "unreachableDev": "The service is not responding. Start it: dotnet run --project backend/Api",
     "unreachable": "Could not connect to the service.",
     "failed": "That did not work.",
-    "serviceError": "Service error. Please try again. Report code: {code}"
+    "serviceError": "Service error. Please try again. Report code: {code}",
+    "ownExpected": "This device has signed in to this account the newer way before, and the service now offers only the old way. For safety the password is not sent. Try again later or ask the administrator.",
+    "noEnvelope": "The service did not send what is needed to open your account.",
+    "wrongPassword": "That password does not open this account."
   },
   "json": {
     "invalid": "Invalid JSON."

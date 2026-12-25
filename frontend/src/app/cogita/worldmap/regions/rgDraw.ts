@@ -28,6 +28,8 @@ import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubSha
 import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 import { basins2D } from './basinClock';
+import type { RouteNet } from './rgView';
+import { drawTalk } from './rgGuardians';
 
 export interface RegionArea {
   readonly key: string;
@@ -144,6 +146,12 @@ export interface RegionLayer {
    * road's `trail`) how strongly its calm path lies: 1 in the focused region, quarter steps further away, 0 not drawn. Absent: all 1.
    */
   readonly pathFade?: readonly number[];
+  /** 2026-12-25 — the calm stories' lines, each stretch once (`rgView.routeStrandsOf`): the stories on it and its fade round the focus. Absent: per route. */
+  readonly routeStrands?: readonly { readonly points: readonly number[]; readonly ids: readonly string[]; readonly fade: number }[];
+  /** 2026-12-25 (owner) — stories and laboratories not open to the learner yet: their own symbol with the closed badge (`drawClosedBadge`: the lock on a disc). */
+  readonly closed?: ReadonlySet<string>;
+  /** 2026-12-25 — where each story of the focus begins whose sign is drawn nowhere else here (drawn only while it is `closed`). */
+  readonly startSigns?: readonly { readonly id: string; readonly x: number; readonly y: number; readonly colour: Rgb }[];
   /** Round 5: the chosen tower's foundation, its dependants and the helpers walking to it (null: no tower chosen). */
   readonly chain: ChainMark | null;
   /** The men at the selected region's centre (no tower, story or path chosen). */
@@ -323,6 +331,9 @@ export interface RouteMark {
   readonly sign?: boolean;
   /** Owner 2026-12-20: the learner still lacks required towers of this story (`rgLayers.storyWaits`) — its man sits and waits. */
   readonly waits?: { readonly done: number; readonly total: number };
+  /** 2026-12-25 — a story on the stories' net (`rgView.routeNet`): the net and the stretches it runs on (its calm line is drawn from `RegionLayer.routeStrands`). */
+  readonly net?: RouteNet;
+  readonly segs?: readonly number[];
   /** 2026-12-24 — the letters of the story's badge over its man (m3Walkers.markOf): who he is, among many. GUARDIANS-ORDER §7: no longer drawn. */
   readonly mark?: string;
   /**
@@ -714,8 +725,10 @@ export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'ro
  */
 /** 2026-12-25 — the trodden path's feathered edge: the outer band's and the inner band's share of the path's weight. */
 export const TRAIL_FEATHER = [0.2, 0.55] as const;
-export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trodden: Path2D | null, paved: Path2D | null, weight: number, chosen = false): void {
-  const L = pathLookOn(pal), k = chosen ? PATH_PX.chosenK : 1, w = chosen ? 1 : weight;
+/** 2026-12-25 — a 2D trunk (a strand several paths share) is this much wider, as in 3D (`m3FromRegions` TRUNK_K). */
+export const TRUNK_2D = 1.2;
+export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trodden: Path2D | null, paved: Path2D | null, weight: number, chosen = false, wide = 1): void {
+  const L = pathLookOn(pal), k = (chosen ? PATH_PX.chosenK : 1) * wide, w = chosen ? 1 : weight;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   if (chosen) {
     ctx.strokeStyle = rgbCss(L.chosenEdge); ctx.lineWidth = PATH_PX.paved * k + 3;
@@ -772,6 +785,17 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
   const signs: { id: string; box: ScreenBox }[] = [];
   const lines: { id: string; segs: [number, number, number, number][] }[] = [];
   const order = [...layer.routes].sort((a, b) => Number(a.strong) - Number(b.strong));
+  /* 2026-12-25: the calm stories from their net, every stretch once — fading round the focus, a shared trunk a little wider. */
+  if (layer.routeStrands !== undefined) {
+    const groups = new Map<string, { readonly path: Path2D; readonly fade: number; readonly wide: number }>();
+    for (const st of layer.routeStrands) {
+      const wide = st.ids.length > 1 ? TRUNK_2D : 1, key = `${st.fade}|${wide}`;
+      let g = groups.get(key);
+      if (g === undefined) { g = { path: new Path2D(), fade: st.fade, wide }; groups.set(key, g); }
+      screenPath(g.path, v, st.points);
+    }
+    for (const g of [...groups.values()].sort((a, b) => a.fade - b.fade || a.wide - b.wide)) strokePaths(ctx, pal, g.path, null, pathWeight(layer) * g.fade, false, g.wide);
+  }
   for (const rt0 of order) {
     const rt = rt0.role === true ? { ...rt0, colour: darkOn(rt0.colour, pal) } : rt0;
     if (rt.points.length < 4) continue;
@@ -793,7 +817,7 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
     if (rt.strong) {
       ctx.strokeStyle = rgbCss(chosen ? pathLookOn(pal).chosenEdge : haloOn(pal)); ctx.lineWidth = chosen ? 10 : 7.5; ctx.stroke(path);
       ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = chosen ? 5.5 : 4; ctx.stroke(path);
-    } else {
+    } else if (chosen || layer.routeStrands === undefined || rt.net === undefined) {
       /* 2026-12-24 (order §5): a route not chosen is a path like every other — trodden earth (a story's way says nothing of what was walked). */
       strokePaths(ctx, pal, path, null, pathWeight(layer), chosen);
     }
@@ -808,7 +832,9 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 15); ctx.stroke();
       ctx.fillStyle = rgbCss(rt.colour); ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x + 10, y - 11.5); ctx.lineTo(x, y - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-      signs.push({ id: rt.id, box: [x - 4, y - 18, x + 13, y + 3] });
+      const shut = layer.closed?.has(rt.id) === true;
+      if (shut) drawClosedBadge(ctx, x + 18, y - 14, pal, false);
+      signs.push({ id: rt.id, box: [x - 4, y - 18, x + (shut ? 27 : 13), y + 3] });
     }
     if (!rt.strong) continue;
     ctx.setLineDash([]);
@@ -853,20 +879,15 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     conns.push({ key: c.key, x, y, r: L + 3 });
   }
   const out: { id: string; box: ScreenBox; pick: boolean }[] = [];
-  for (const b of layer.buildings) {
-    /* A laboratory is `labMark.ts`'s, drawn from its stage alone (2026-12-23, ledger L1; `WorldPillars` hands this layer without them). */
-    if (b.kind === 'lab') continue;
-    const [x, y] = toScr(v, b.x, b.y, 0);
-    if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-    /* 2026-12-19: a thing standing at a hub is a satellite on its ring (its shape says its kind). */
-    if (b.hub !== undefined) { out.push({ id: b.id, box: drawSatellite(ctx, b, x, y, pal), pick: b.pick }); continue; }
+  const closed = layer.closed;
+  /* Levels 1–2 otherwise: a FLAT symbol lying on the ground — a disc with the icon (flag = start of an
+     episode, board = start of a lesson). Nothing stands up, nothing hides a tower. */
+  const R = 8.5, ry = (R + 1.5) * Math.max(0.55, v.fore);
+  const ground = (b: Pick<RegionBuilding, 'kind' | 'dim' | 'colour'>, x: number, y: number): void => {
     const ink = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
     const fill = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
     ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.fillStyle = fill;
-    /* Levels 1–2 otherwise: a FLAT symbol lying on the ground — a disc with the icon (flag = start of an
-       episode, board = start of a lesson). Nothing stands up, nothing hides a tower. */
-    const R = 8.5;
-    ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
     const q = 4.2, cy = y;
     ctx.beginPath(); ctx.lineWidth = 1.5;
@@ -877,9 +898,56 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
       ctx.beginPath(); ctx.moveTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.closePath();
       ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.35) : b.colour ?? pal.lit); ctx.fill();
     }
+  };
+  for (const b of layer.buildings) {
+    /* A laboratory is `labMark.ts`'s, drawn from its stage alone (2026-12-23, ledger L1; `WorldPillars` hands this layer without them). */
+    if (b.kind === 'lab') continue;
+    const [x, y] = toScr(v, b.x, b.y, 0);
+    if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+    const lock = closed?.has(b.id) === true;
+    /* 2026-12-19: a thing standing at a hub is a satellite on its ring (its shape says its kind). */
+    if (b.hub !== undefined) {
+      out.push({ id: b.id, box: drawSatellite(ctx, b, x, y, pal), pick: b.pick });
+      if (lock) drawClosedBadge(ctx, x + SATELLITE_S + 4, y - SATELLITE_S - 4, pal, b.dim);
+      continue;
+    }
+    ground(b, x, y);
+    if (lock) drawClosedBadge(ctx, x + R + 4, y - ry - 5, pal, b.dim);
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
+  /* 2026-12-25 (owner) — a closed story whose sign stands nowhere else here: its flag with the lock where it begins (a tap opens its box). */
+  for (const sg of layer.startSigns ?? []) {
+    if (closed?.has(sg.id) !== true) continue;
+    const [x, y] = toScr(v, sg.x, sg.y, 0);
+    if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+    ground({ kind: 'story', dim: false, colour: sg.colour }, x, y);
+    drawClosedBadge(ctx, x + R + 4, y - ry - 5, pal, false);
+    out.push({ id: sg.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: true });
+  }
   return out;
+}
+
+/**
+ * 2026-12-25 (owner: "a sign that it's closed") — a story or laboratory not open to the learner yet: the people's lock
+ * (`rgGuardians.drawTalk`, the same sign as over a person who asks first) at the top right of its own symbol, centred at (x, y).
+ */
+export function drawClosedBadge(ctx: CanvasRenderingContext2D, x: number, y: number, pal: MapPalette, dim: boolean): void {
+  drawLockBadge(ctx, x, y, inkOn(pal), pal.surface, dim ? 0.6 : 1);
+}
+
+/** The closed badge's radius on the screen (px, the same at every zoom: it reads wherever the symbol shows). */
+export const BADGE_R = 8.5;
+
+/** The badge itself (2D and 3D): a disc of the surface with an ink ring and a soft shadow, the lock inside. */
+export function drawLockBadge(ctx: CanvasRenderingContext2D, x: number, y: number, ink: Rgb, surface: Rgb, alpha = 1): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(20,18,14,0.22)';
+  ctx.beginPath(); ctx.arc(x + 0.6, y + 1.2, BADGE_R, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgbCss(surface); ctx.strokeStyle = rgbCss(ink); ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.arc(x, y, BADGE_R, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = alpha * 0.75; ctx.stroke();
+  ctx.restore();
+  drawTalk(ctx, x, y - 0.6, 'lock', ink, surface, alpha);
 }
 
 /** Round 4 — a region whose conquered share just rose: its outline in its colour, widening and fading into the land once. */
@@ -1180,9 +1248,12 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
   return out;
 }
 
+/** A satellite's half size on the screen (px). */
+const SATELLITE_S = 6.5;
+
 /** A satellite on a hub's ring: story = gate, lesson = square board (a laboratory never stands at a hub: WB-RUIN-15). */
 export function drawSatellite(ctx: CanvasRenderingContext2D, b: RegionBuilding, x: number, y: number, pal: MapPalette): ScreenBox {
-  const s = 6.5;
+  const s = SATELLITE_S;
   const fade = (c: Rgb) => (b.dim ? mix(c, pal.land, 0.55) : c);
   const ink = rgbCss(fade(inkOn(pal)));
   ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = ink;

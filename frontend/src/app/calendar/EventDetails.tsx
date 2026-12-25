@@ -23,6 +23,8 @@ import { SchemeValue } from './SchemeInput';
 import { rich, useT } from '../core/i18n';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
+import { refOfNamed } from './namedPeople';
+import { WhoReads } from '../people/WhoReadsBox';
 
 /**
  * 0070 — DAS PROGRAMM EINES TERMINS: seine Teile (aus den geladenen
@@ -249,6 +251,8 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
         {calendar !== undefined ? <>{t('calendarApp.details.calendar', { name: calendarLabel(areas, calendar) })} · </> : null}
         {t('calendarApp.details.sees', { who: groupName(areas, event.areaId) })}
       </p>
+      {/* Paket 6, Gelenk 7 — wer diesen Termin liest, und auf Wunsch warum. */}
+      <WhoReads areaId={event.areaId} />
       {calendar?.description && <p className="wk-ev-rules">{calendar.description}</p>}
       {item?.location && <p>{rich(t('calendarApp.part.place', { place: item.location }), { b: (s) => <strong>{s}</strong> })}</p>}
       {item?.notes && <p className="wk-ev-notes">{item.notes}</p>}
@@ -277,6 +281,18 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
           {occurrence.people!.map((p) => (
             <span key={p.roleId} className={`wk-ev-person${me.ring.has(p.roleId) ? ' is-me' : ''}`}>
               {t(`calendarApp.duty.${p.duty}`)}: <strong><PersonName refs={personRef('person', p.roleId)} hint={{ name: nameOfPinned(me, candidates, p.roleId), areaId: occurrence.areaId }}>{me.ring.has(p.roleId) ? t('calendarApp.details.you') : nameOfPinned(me, candidates, p.roleId)}</PersonName></strong>
+            </span>
+          ))}
+        </p>
+      )}
+
+      {/* 0153 — wen er nennt: nur wer die Notiz lesen kann, sieht es. */}
+      {item !== undefined && item.namedPeople.length > 0 && !editing && (
+        <p className="wk-ev-people" data-ev-named="">
+          {t('calendarApp.named.shown')}{' '}
+          {item.namedPeople.map((n, i) => (
+            <span key={n.ref} className="wk-ev-person">
+              {i > 0 && ', '}<strong><PersonName refs={refOfNamed(n)} hint={{ name: n.name, areaId: occurrence?.areaId ?? null }}>{n.name}</PersonName></strong>
             </span>
           ))}
         </p>

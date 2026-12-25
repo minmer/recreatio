@@ -296,14 +296,18 @@ for (const NP of [86, 600]) {
       }
       views += 1; shown += ws.length;
       if (ws.length > Walkers.WALKER_MAX.desktop || Walkers.walkersShown(ws, 'phone').length > Walkers.WALKER_MAX.phone) { bad += 1; why.push('too many'); }
+      const towerAtKey = new Map([...island.pos].map(([id, p]) => [`${Math.round(p[0])},${Math.round(p[1])}`, id]));
       for (const w of ws) {
         const st = S.layers.stories.find((x) => x.id === w.id);
         const towers = new Set(st.stations.map((x) => x.tower));
         const isOwn = (x, y) => [...towers].some((t) => { const p = island.pos.get(t); return p !== undefined && Math.hypot(p[0] - x, p[1] - y) < 1; });
         const isHub = (x, y) => [...island.hubs.values()].some((h) => Math.hypot(h.x - x, h.y - y) < 1);
         if (!isOwn(w.points[0], w.points[1]) || !isOwn(w.points.at(-2), w.points.at(-1))) { bad += 1; why.push(`${w.id} does not start and end at its towers`); }
+        /* 2026-12-25 (PATHS.md §5): the way is a gentle curve between its places (bundled with the other stories) — a point of it that
+           is a tower is one of its own (was: every point its tower or a hub; the map check: its stations lie on it). */
         for (let i = 0; i + 1 < w.points.length; i += 2) {
-          if (!isOwn(w.points[i], w.points[i + 1]) && !isHub(w.points[i], w.points[i + 1])) { bad += 1; why.push(`${w.id} point ${i / 2} neither its tower nor a hub`); break; }
+          const tw = towerAtKey.get(`${Math.round(w.points[i])},${Math.round(w.points[i + 1])}`);
+          if (tw !== undefined && !towers.has(tw) && !isHub(w.points[i], w.points[i + 1])) { bad += 1; why.push(`${w.id} point ${i / 2} is a tower not of its story`); break; }
         }
         const still = Walkers.walkerAt(w, 12345, 'reduced');
         if (Math.abs(Math.hypot(still.x - w.points[0], still.y - w.points[1]) - Walkers.WALKER_SIDE) > 1e-6 || still.step !== (w.waits === undefined ? -1 : Walkers.SITS)) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
@@ -334,7 +338,7 @@ for (const NP of [86, 600]) {
       const [rose] = Walkers.keepWalkers([w], [up], T), [down] = Walkers.keepWalkers([rose], [w], T + 9000), [same] = Walkers.keepWalkers([rose], [{ ...up }], T + 4000);
       check(`9 · ${NP}: a waiting man sits still (with and without motion); when his story is ready he stands up where he is and goes on, and sits down where he is`,
         far(here(w, 0), here(w, 90000)) === 0 && here(w, 0).step === Walkers.SITS && here(w, 0, 'reduced').step === Walkers.SITS
-        && far(here(w, T), here(rose, T)) < 1e-6 && here(rose, T).step >= 0 && far(here(rose, T), here(rose, T + 5000)) > 5
+        && far(here(w, T), here(rose, T)) < 1e-6 && here(rose, T).step >= 0 && Math.max(far(here(rose, T), here(rose, T + 2500)), far(here(rose, T), here(rose, T + 5000))) > 5 /* 2026-12-25: two looks — at a turn of his way (a hub left the way he came) 5 s may bring him back near where he rose */
         && far(here(rose, T + 9000), here(down, T + 9000)) < 1e-6 && far(here(down, T + 9000), here(down, T + 99000)) < 1e-6 && far(here(same, T + 7000), here(rose, T + 7000)) < 1e-6);
       check(`9 · ${NP}: a waiting man is never orange; with the mouse over him only lighter`, [null, 0, Walkers.WALKER_BLINK_MS / 2].every((ms) => Walkers.walkerColour(false, ms, 'full', true) === Walkers.WALKER_GREY) && Walkers.walkerColour(true, 0, 'full', true) === Walkers.WALKER_LIGHT);
       const sits = X.personSpheres(Walkers.SITS), top = (l) => Math.max(...l.map((q) => q[0] + q[2]));

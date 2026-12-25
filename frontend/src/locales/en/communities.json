@@ -106,7 +106,10 @@
     "mergeInto": "Merge “{name}” into…",
     "personOption": "{name} ({key})",
     "openPerson": "Open the person window: {name}",
-    "moreLinks": { "one": "+ {count} kept link", "other": "+ {count} kept links" }
+    "moreLinks": {
+      "one": "+ {count} kept link",
+      "other": "+ {count} kept links"
+    }
   },
   "staffing": {
     "none": "No position says how many are needed. In “Unit” → step 3 → position → “More”, enter “People needed”, or in JSON \"per\" (e.g. one animator per 4 participants).",
@@ -286,10 +289,14 @@
     "stageLink": "Link: {name}…",
     "oldRevokeFailed": "{name}: the old link was not revoked ({why}).",
     "linksLine": "Personal links: new — {fresh}, renewed — {renewed}, revoked — {revoked}.",
-    "linksKept": { "one": "{count} link of a merged entry kept.", "other": "{count} links of merged entries kept." },
+    "linksKept": {
+      "one": "{count} link of a merged entry kept.",
+      "other": "{count} links of merged entries kept."
+    },
     "stageSave": "Saving…",
     "notSaved": "The community was not saved ({why}).",
-    "viewNotSaved": "“{name}”: the unit view was not saved ({why})."
+    "viewNotSaved": "“{name}”: the unit view was not saved ({why}).",
+    "isGroup": "This group was made from a template. It does not become a community: what it knows about its roles would be lost."
   },
   "rights": {
     "lead": {

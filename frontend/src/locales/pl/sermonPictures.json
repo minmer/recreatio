@@ -106,7 +106,8 @@
     "import": "Importuj paczkę",
     "cancel": "Wybierz inną",
     "imported": "Paczka zaimportowana.",
-    "partly": "Wpisy są zapisane, a z plików {count} z {total}. Potem przerwało się: {reason} Wybierz tę samą paczkę jeszcze raz — wgrane zostaną tylko brakujące pliki."
+    "partly": "Wpisy są zapisane, a z plików {count} z {total}. Potem przerwało się: {reason} Wybierz tę samą paczkę jeszcze raz — wgrane zostaną tylko brakujące pliki.",
+    "unusedFits": "{path} nie jest nigdzie wymieniony w dokumencie; po nazwie należy do wygłoszenia z {date} ({title}). Wpisz go tam, żeby go zapisać."
   },
   "picture": {
     "notImage": "{name} nie jest obrazem.",

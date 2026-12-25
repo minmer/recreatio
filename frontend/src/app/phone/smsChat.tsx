@@ -25,6 +25,8 @@ import type { Line } from './native';
 import { lineName, lineText, whyIcon, whyText, type LineChoice } from './lines';
 import { copyReadable, MessageReader, usePress, type Readable } from './reading';
 import { Linked, linksOf, localInput } from './smsShared';
+import { PersonName } from '../people/PersonName';
+import type { PersonRef } from '../people/refs';
 
 /* 2026-12-06 — „Multimedia, pliki i linki" erst, wenn jemand es öffnet (wie im Chat). */
 const MediaShelf = later(() => import('../chat/MediaShelf').then((m) => m.MediaShelf), null);
@@ -50,9 +52,10 @@ export function useRoomFrame(): void {
 
 /**
  * DER KOPF EINES GESPRÄCHS: zurück, Bild, Name — darunter die Nummer, die eigene Karte
- * (wählbar) und das Archiv; rechts Anrufen, die Lupe und ⋮.
+ * (wählbar) und das Archiv; rechts Anrufen, die Lupe und ⋮. 2026-12-25: ist der andere ein Kontakt, öffnet sein Name
+ * sein Fenster (`people/PersonSheet.tsx`).
  */
-export function SmsHeader({ back, title, seed, group = false, sub, menu, search, onSearch, call = null, muted = false }: {
+export function SmsHeader({ back, title, seed, group = false, sub, menu, search, onSearch, call = null, muted = false, person = null }: {
   back: string;
   title: string;
   seed: string;
@@ -64,6 +67,8 @@ export function SmsHeader({ back, title, seed, group = false, sub, menu, search,
   /** Eine Nummer zum Anrufen — `null`: keine (eine Gruppe, ein Absender ohne Nummer). */
   call?: string | null;
   muted?: boolean;
+  /** Wer der andere ist, wenn man es weiss — `null`: der Name bleibt Text. */
+  person?: PersonRef | null;
 }) {
   const t = useT();
   const [searching, setSearching] = useState(search !== '');
@@ -87,7 +92,7 @@ export function SmsHeader({ back, title, seed, group = false, sub, menu, search,
       <Avatar seed={seed} name={title} icon={group ? 'users' : /\p{L}/u.test(title) ? undefined : 'user'} />
       <div className="ch-head-text">
         <h1 className="ch-head-title">
-          <span>{title}</span>
+          {person !== null ? <PersonName refs={person} hint={{ name: title }}>{title}</PersonName> : <span>{title}</span>}
           {muted && <span className="ch-quiet" title={t('phoneChat.head.mutedTitle')}><Icon name="bell-off" label={t('phoneChat.head.muted')} /></span>}
         </h1>
         {sub !== undefined && <span className="ch-head-sub ph-head-sub">{sub}</span>}

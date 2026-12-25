@@ -211,19 +211,24 @@
   "keys": {
     "noWrapKey": "Rolle {role} hat keinen Verpackungsschlüssel.",
     "noSignKey": "Rolle {role} hat keinen Signierschlüssel.",
-    "noKey": "Kein Schlüssel für Rolle {role}."
+    "noKey": "Kein Zugang zur Rolle {role}.",
+    "noEnvelope": "Dieser Zugang lässt sich hier nicht mehr öffnen.",
+    "ownSealFailed": "Die neue Hülle des Schlüssels ergab nicht denselben Schlüssel. Es wurde nichts geändert."
   },
   "names": {
-    "needKey": "Zum Speichern eines Namens braucht es einen Schlüssel — melde dich erneut an.",
-    "noAreaKey": "Du hast den Schlüssel dieses Bereichs nicht — der Name lässt sich nicht versiegeln.",
-    "openArea": "Dieser Bereich ist öffentlich — Vor- und Nachnamen lassen sich darin nicht verbergen.",
+    "needKey": "Zum Speichern eines Namens braucht es dein Passwort — melde dich erneut an.",
+    "noAreaKey": "Du hast keinen Zugang zu dieser Gruppe — der Name lässt sich nicht versiegeln.",
+    "openArea": "Diese Gruppe ist öffentlich — Vor- und Nachnamen lassen sich darin nicht verbergen.",
     "sealFailed": "Der Name ließ sich nicht versiegeln — versuch es noch einmal."
   },
   "session": {
     "unreachableDev": "Der Dienst antwortet nicht. Starte ihn: dotnet run --project backend/Api",
     "unreachable": "Keine Verbindung zum Dienst.",
     "failed": "Das hat nicht geklappt.",
-    "serviceError": "Fehler des Dienstes. Bitte erneut versuchen. Meldungscode: {code}"
+    "serviceError": "Fehler des Dienstes. Bitte erneut versuchen. Meldungscode: {code}",
+    "ownExpected": "Dieses Gerät hat sich bei diesem Konto schon auf die neuere Art angemeldet, und der Dienst bietet jetzt nur die alte Art an. Zur Sicherheit wird das Passwort nicht verwendet. Versuch es später noch einmal oder frag den Administrator.",
+    "noEnvelope": "Der Dienst hat nicht geschickt, was zum Öffnen deines Kontos nötig ist.",
+    "wrongPassword": "Dieses Passwort öffnet dieses Konto nicht."
   },
   "json": {
     "invalid": "Ungültiges JSON."

@@ -21,6 +21,7 @@ import { openHolderNames } from '../core/holderNames';
 import type { Status } from '../bookings/resource';
 import { callFrom, type From } from '../core/copies';
 import { appLang, fmtDate, t } from '../core/i18n';
+import { personRef, type PersonRef } from '../people/refs';
 
 export interface BookingResource {
   readonly resourceId: string;
@@ -111,6 +112,10 @@ export const sameInstant = (a: string, b: string): boolean => new Date(a).getTim
 export const waitsForOffice = (claim: HeldClaim): boolean => claim.status === 'pending' && claim.awaits === 'office';
 
 /** Wer darauf sitzt, in Worten — auch ohne Namen findet die Kanzlei ihn. */
+/** 2026-12-25 — wer ihn hält: sein Platz und seine Rolle, soweit bekannt (das Fenster der Person verbindet beide). */
+export const holderRefs = (claim: HeldClaim): PersonRef[] =>
+  [personRef('seat', claim.seatId ?? null), personRef('person', claim.roleId)].filter((r): r is PersonRef => r !== null);
+
 export function holderName(claim: HeldClaim): string {
   if (claim.name !== null && claim.name.trim() !== '') return claim.name;
   if (claim.withLink && claim.registeredAt !== null) {

@@ -211,19 +211,24 @@
   "keys": {
     "noWrapKey": "Rola {role} nie ma klucza do opakowywania.",
     "noSignKey": "Rola {role} nie ma klucza do podpisu.",
-    "noKey": "Brak klucza dla roli {role}."
+    "noKey": "Brak dostępu do roli {role}.",
+    "noEnvelope": "Tego dostępu nie da się już tu otworzyć.",
+    "ownSealFailed": "Nowa koperta klucza nie dała tego samego klucza. Nic nie zostało zmienione."
   },
   "names": {
-    "needKey": "Do zapisania nazwy potrzebny jest klucz — zaloguj się ponownie.",
-    "noAreaKey": "Nie masz klucza tego obszaru — nazwy nie da się zapieczętować.",
-    "openArea": "Ten obszar jest jawny — imienia i nazwiska nie da się w nim ukryć.",
+    "needKey": "Do zapisania nazwy potrzebne jest hasło — zaloguj się ponownie.",
+    "noAreaKey": "Nie masz dostępu do tej grupy — nazwy nie da się zapieczętować.",
+    "openArea": "Ta grupa jest publiczna — imienia i nazwiska nie da się w niej ukryć.",
     "sealFailed": "Nazwa nie dała się zapieczętować — spróbuj jeszcze raz."
   },
   "session": {
     "unreachableDev": "Usługa nie odpowiada. Uruchom ją: dotnet run --project backend/Api",
     "unreachable": "Nie udało się połączyć z usługą.",
     "failed": "Nie udało się.",
-    "serviceError": "Błąd usługi. Spróbuj ponownie. Kod zgłoszenia: {code}"
+    "serviceError": "Błąd usługi. Spróbuj ponownie. Kod zgłoszenia: {code}",
+    "ownExpected": "To urządzenie logowało się już do tego konta nowszym sposobem, a serwis proponuje teraz tylko stary sposób. Dla bezpieczeństwa hasło nie zostanie użyte. Spróbuj później albo zapytaj administratora.",
+    "noEnvelope": "Serwis nie przysłał tego, co potrzebne do otwarcia Twojego konta.",
+    "wrongPassword": "To hasło nie otwiera tego konta."
   },
   "json": {
     "invalid": "Nieprawidłowy JSON."

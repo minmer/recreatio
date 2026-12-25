@@ -5,7 +5,9 @@
 
 import type { Member } from '../areas/area';
 import type { SessionRow } from '../cogita/live';
+import type { Position, Rights } from '../communities/community';
 import { call, Unreachable, WorkspaceError } from '../core/session';
+import type { StoredGroup } from '../groups/groupPlan';
 
 /* -- Mitglieder ------------------------------------------------------------------------------------------- */
 
@@ -33,6 +35,40 @@ export function memberLines(members: readonly Member[]): MemberLine[] {
       person: m.kind === 'person' || m.kind === 'account'
     };
   }).sort((a, b) => (RANK[b.how] ?? 0) - (RANK[a.how] ?? 0));
+}
+
+/* -- Wer was tut (P5) ---------------------------------------------------------------------------------------- */
+
+export interface GroupRoleRow {
+  roleId: string;
+  /** Das Wort des Bauplans, sonst der Name im Bereich, sonst `null` (die Ansicht sagt „Rola"). */
+  name: string | null;
+  /** Die Stufe im Bereich (`memberLines`). */
+  how: string;
+  /** Das Recht der Position im Bauplan — `null`: die Gruppe ist nicht aus einem. */
+  rights: Rights | null;
+  learns: boolean;
+}
+
+/**
+ * Rein — die Rollen einer Gruppe: jedes Mitglied, das keine Person ist. Aus einem Bauplan in dessen Reihenfolge und
+ * mit dessen Worten; was dazukam, danach nach Namen.
+ */
+export function groupRoleRows(
+  members: readonly Member[], names: ReadonlyMap<string, string>, stored: StoredGroup | null,
+  positions: readonly (Pick<Position, 'key' | 'rights' | 'learns'> & { readonly word: string })[]
+): GroupRoleRow[] {
+  const byRole = new Map<string, string>();
+  for (const [key, roleId] of Object.entries(stored?.roles ?? {})) byRole.set(roleId.toLowerCase(), key);
+  const rows = memberLines(members).filter((m) => !m.person).map((m) => {
+    const key = byRole.get(m.roleId);
+    const p = key === undefined ? undefined : positions.find((x) => x.key === key);
+    return {
+      row: { roleId: m.roleId, name: p?.word ?? names.get(m.roleId) ?? null, how: m.how, rights: p?.rights ?? null, learns: p?.learns === true },
+      at: p === undefined ? Number.MAX_SAFE_INTEGER : positions.indexOf(p)
+    };
+  });
+  return rows.sort((a, b) => a.at - b.at || (a.row.name ?? '').localeCompare(b.row.name ?? '')).map((x) => x.row);
 }
 
 /* -- Über einen Sitzungslink (§14.6) ---------------------------------------------------------------------- */

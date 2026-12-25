@@ -16,8 +16,7 @@ import { structurePath } from '../modes';
 import { pictureOfPlace } from '../picture';
 import { AccentScope, SeriesPicture } from '../pictures/SeriesPicture';
 import { stationName, type Station } from '../stations';
-import type { SermonDesk } from '../useSermonDesk';
-import { ItemRow } from './HomeBits';
+import { ItemRow, type HomeLook } from './HomeBits';
 import { factsWords } from './HomeCycles';
 import { drogaOf, structureFacts, type ArchiveItem } from './homeModel';
 
@@ -29,10 +28,11 @@ function stationTime(s: Station, t: T): string {
   return yearOf(s.from) === yearOf(s.to) ? yearOf(s.from) : t('sermonHome.droga.span', { from: yearOf(s.from), to: yearOf(s.to) });
 }
 
-export function HomeDroga({ desk, items }: { desk: SermonDesk; items: readonly ArchiveItem[] }) {
+/** `structures` (2026-12-25): which series to show as cards — the shelf's filters of Droga leave them out for booklets, articles, films. */
+export function HomeDroga({ desk, items, structures = desk.structures }: { desk: HomeLook; items: readonly ArchiveItem[]; structures?: readonly WorkModel[] }) {
   const t = useT();
   const id = desk.library.libraryId;
-  const parts = useMemo(() => drogaOf(desk.stations, items, desk.structures), [desk.stations, items, desk.structures]);
+  const parts = useMemo(() => drogaOf(desk.stations, items, structures), [desk.stations, items, structures]);
   const openFile = useCallback((ref: MediaRef) => desk.store.openFile(ref), [desk.store]);
   return (
     <div className="sh-droga">
@@ -88,7 +88,7 @@ export function HomeDroga({ desk, items }: { desk: SermonDesk; items: readonly A
 }
 
 /** One series on the way: its picture as a card, title, time, what it holds. */
-function SeriesCard({ desk, model, openFile }: { desk: SermonDesk; model: WorkModel; openFile: (ref: MediaRef) => Promise<string | null> }) {
+function SeriesCard({ desk, model, openFile }: { desk: HomeLook; model: WorkModel; openFile: (ref: MediaRef) => Promise<string | null> }) {
   const t = useT();
   const picture = pictureOfPlace({ model, path: [] }, desk.store);
   const facts = structureFacts(model, desk.store, desk.byId, desk.states);

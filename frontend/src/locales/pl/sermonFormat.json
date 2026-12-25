@@ -35,5 +35,26 @@
     "quotedSource": "Dawny żywot, przepisany do wglądu",
     "bookletBody": "## Słowa Mszy Świętej {strand=slowa-mszy}\n„Pan z wami”.\n\n## Opowieść {strand=opowiesc}\nTego ranka zapaliłam lampę.\n\n::: pominięte {powód=\"prawa autorskie\"}\nPieśń o ciszy\n:::",
     "articleBody": "{point=z1} Adwent uczy czekać na to, czego jeszcze nie widać.\n\n{point=z5} Ktoś sadzi drzewo mango, choć owoców nie zobaczy."
+  },
+  "dataGuide": "### Dane archiwum: gotowe albo w budowie, indeksy, otwarte sprawy, nowe wersje\n\n- **Gotowe albo w budowie** (MCP: `state`): tekst jest gotowy przy `status: \"final\"` albo gdy ma wygłoszenie, a jego stan nie jest idea / draft / revision; projekt przy `status: \"done\"` albo `projectType: \"index\"`; węzeł, gdy jego projekt jest gotowy albo jego własny `status` to \"done\"; wygłoszenie zawsze. Ustaw `status` tam, gdzie ta zasada byłaby błędna.\n- **Indeks** (`projectType: \"index\"`, `entrance: \"theme\"` albo `\"occasion\"`): wejście do archiwum, nigdy struktura kazań. Jeden indeks na wejście (drugi daje ostrzeżenie). Węzeł indeksu może mieć `text` (mój własny przegląd tego pytania, prywatny, dopóki go nie opublikuję), `intro`, `about` (wieże, także `@@handle:@name`) i `topics`.\n- **Otwarte sprawy** (`questions` przy tekście, wygłoszeniu, węźle, projekcie): `{ \"id\", \"text\", \"at\" (miejsce w nagraniu), \"answer\", \"hold\": \"yes\" (wstrzymaj publikację, aż sprawa się wyjaśni), \"done\" }`. Każda sprawa ma mieć `id`. Import może dodawać sprawy i zmieniać słowa sprawy bez odpowiedzi; nigdy nie odpowiada (`answer` i `done` odpadają), nigdy nie otwiera ponownie ani nie zmienia sprawy z odpowiedzią i nigdy nie usuwa sprawy. Nigdy publiczne.\n- **Szkic nowej wersji**: osobny wpis z `revises`: oryginał (ten sam rodzaj: text, node, project, work). Nigdy na półce, nigdy celem odnośnika, nigdy publikowany. Wersja to nie szkic: dwa ważne brzmienia stoją obok siebie (Liturgia).\n- **Muzyka tekstu**: materiał `{ \"role\": \"music\", \"ref\": \"@nr-7\" }` (utwór, nuty albo nagranie w Bibliotece).\n- **Miejsce posługi** może podać parafię jako adres obszaru: `\"parish\": \"area:…\"`.\n- **Musical**: `projectType: \"musical\"` z poziomami Akt / Numer / Część.\n- **Rodzaje tekstów** nie powtarzają tego, co ma każdy tekst (odbiorcy, cykl, dzień, okazja, czytania, tematy): takie pole daje ostrzeżenie.\n- Wygłoszenie nie ma klucza: podaj jego `id`, żeby drugi import je znalazł.\n\n```json\n{example}\n```",
+  "dataGuideLibrary": "### Muzyka w powstawaniu, wersje nut\n\n- Dzieło, które jeszcze powstaje (kompozycja, opracowanie), ma `status` (idea / draft / revision / final; puste = gotowe). Szkic jego nowej wersji to osobny wpis z `revises`.\n- Plik nut może mieć `version` (data albo słowo) i `current: \"yes\"`. Zapisana wersja nigdy się nie zmienia: import, który podaje ją z innym plikiem, zostawia zapisaną, a wersja pominięta w pliku zostaje. Nową wersję dodaj obok. MusicXML (.musicxml, .xml, .mxl) jest zapisywany bez zmian.\n- Słowa pieśni: jeszcze nie rozstrzygnięte — nie wpisuj nic nowego w `lyrics` i nigdy jednocześnie `lyrics` i hymnu w Liturgii.\n\n```json\n{example}\n```",
+  "dataExample": {
+    "place": "Miasteczko",
+    "index": "Siedem pytań",
+    "question": "Pytanie",
+    "nodeTitle": "Co zrobić z tym, co zepsułem?",
+    "intro": "Krótkie wprowadzenie do pytania.",
+    "topic": "spowiedź",
+    "overview": "Przegląd: co zrobić z tym, co zepsułem",
+    "overviewBody": "Moje zebranie odpowiedzi.",
+    "sermon": "Chleb na drogę",
+    "song": "Pieśń latarnika",
+    "score": "Pieśń latarnika — nuty",
+    "newSong": "Nowa pieśń",
+    "point": "Czy na pewno w 1987?",
+    "newVersion": "Chleb na drogę (nowa wersja)",
+    "newBody": "Nowa treść.",
+    "deliveryPoint": "Szum w trzeciej minucie",
+    "musical": "Musical o latarniku"
   }
 }

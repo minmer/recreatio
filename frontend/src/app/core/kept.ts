@@ -1,5 +1,9 @@
 /**
- * Der PasswordKey soll einen NEUSTART überstehen — ohne dass der Dienst ihn liest.
+ * Der Schlüssel des Kontos soll einen NEUSTART überstehen — ohne dass der Dienst ihn liest.
+ *
+ * <b>Was in der Hülle liegt</b> (0154): der 32-Byte-PasswordKey der ersten Art, wie bisher, oder `0x02 ‖ OwnKey`
+ * (33 Byte) für die eigenen Schlüssel. Eine ältere Fassung, die 33 Byte bekommt, meldet sich damit nicht an und fragt
+ * nach dem Passwort.
  *
  * <b>Zwei Hälften, und keine genügt allein.</b> Dieses Gerät behält einen
  * Zufallsschlüssel in seiner Ablage (`vault`: im Browser der `localStorage`,
@@ -32,6 +36,7 @@
  */
 
 import { aad, Field, fromBase64Url, KEY_SIZE, open, seal, toBase64Url } from './crypto';
+import type { HeldKey } from './keyring';
 import { vault } from './platform';
 
 /** Die Fassung steht im Namen: ändert sich die Form, beginnt ein neues Gerät. */
@@ -107,14 +112,28 @@ export async function device(): Promise<Device | null> {
   return (await vault.put(SLOT, JSON.stringify({ id: made.id, key: toBase64Url(made.key) }))) ? made : null;
 }
 
-/** Den PasswordKey versiegeln — fertig für den Dienst, der ihn nicht öffnet. */
-export const sealKept = async (
-  accountId: string, on: Device, passwordKey: Uint8Array
-): Promise<string> =>
-  toBase64Url(await seal(on.key, keptAad(accountId), passwordKey));
+/** Das erste Byte vor einem OwnKey (0154). Ein PasswordKey steht ohne Vorsatz da, wie bisher. */
+const OWN_MARK = 0x02;
 
-/** Und zurück. Wirft, wenn die Hülle nicht zu diesem Gerät und Konto gehört. */
-export const openKept = async (
-  accountId: string, on: Device, sealedText: string
-): Promise<Uint8Array> =>
-  open(on.key, keptAad(accountId), fromBase64Url(sealedText));
+/** Den Schlüssel versiegeln — fertig für den Dienst, der ihn nicht öffnet. */
+export async function sealKept(accountId: string, on: Device, held: HeldKey): Promise<string> {
+  const body = held.way === 'own' ? new Uint8Array([OWN_MARK, ...held.key]) : held.key;
+  try {
+    return toBase64Url(await seal(on.key, keptAad(accountId), body));
+  } finally {
+    if (body !== held.key) body.fill(0);
+  }
+}
+
+/** Und zurück. Wirft, wenn die Hülle nicht zu diesem Gerät und Konto gehört oder ihr Inhalt keine bekannte Form hat. */
+export async function openKept(accountId: string, on: Device, sealedText: string): Promise<HeldKey> {
+  const body = await open(on.key, keptAad(accountId), fromBase64Url(sealedText));
+  if (body.length === KEY_SIZE) return { key: body, way: 'first' };
+  if (body.length === KEY_SIZE + 1 && body[0] === OWN_MARK) {
+    const key = body.slice(1);
+    body.fill(0);
+    return { key, way: 'own' };
+  }
+  body.fill(0);
+  throw new RangeError();
+}

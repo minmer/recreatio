@@ -242,49 +242,27 @@ public static partial class Chat
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.ChatId, out var chatId) || !Guid.TryParse(body.AreaId, out var areaId)
-            || !Guid.TryParse(body.AsRoleId, out var asRole))
+        var wrong = ReadChat(body, out var chatId, out var areaId, out var asRole, out var policy);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
-        if (body.Kind is not ("area" or "channel" or "group" or "direct" or "self" or "seat"))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Rodzaj rozmowy: area, channel, group, direct, self albo seat.");
-            return;
-        }
-
-        if (body.PostingPolicy is not ("members" or "writers"))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Zasada rozmowy: members albo writers.");
-            return;
-        }
-
-        /*
-         * 0080 — wo die Art es sagt, sagt sie es (<see cref="ChatRules.FixedPolicy"/>):
-         * im Kanał schreiben die Schreibenden, in der Rozmowa des Bereichs alle
-         * darin, in den Notatki nur ich. Sonst wählt der Browser.
-         */
         var kind = body.Kind;
-        var policy = kind switch { "channel" => "writers", "area" or "self" => "members", _ => body.PostingPolicy };
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
         var mine = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)).Select(r => r.Id).ToList();
         if (!mine.Contains(asRole))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W imieniu tej roli nie rozmawiasz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, ChatNotMine);
             return;
         }
 
-        /* 0069 — mit einem Menschen vom Formular spricht, wer dessen Antworten lesen darf. */
-        var needed = kind is "area" or "channel" ? Writers : kind == "seat" ? Readers : ["admin"];
-        if (!(await HoldingAsync(connection, [asRole], areaId, needed, ctx.RequestAborted)).Contains(asRole))
+        if (!(await HoldingAsync(connection, [asRole], areaId, NeededFor(kind), ctx.RequestAborted)).Contains(asRole))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, kind == "area" ? "Rozmowę obszaru zakłada ktoś, kto w nim pisze."
-                : kind == "channel" ? "Kanał obszaru zakłada ktoś, kto w nim pisze."
-                : "Ta rola nie prowadzi obszaru tej rozmowy.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, NotHolding(kind));
             return;
         }
 
@@ -310,7 +288,7 @@ public static partial class Chat
             own.Parameters.AddWithValue("@area", areaId);
             if (await own.ExecuteScalarAsync(ctx.RequestAborted) is not Guid owner || owner != asRole)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Notatki należą do własnego obszaru tej osoby.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, SelfOnlyOwn);
                 return;
             }
         }
@@ -323,7 +301,7 @@ public static partial class Chat
             own.Parameters.AddWithValue("@area", areaId);
             if (await own.ExecuteScalarAsync(ctx.RequestAborted) is not null)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar należy do własnej rozmowy (grupy, we dwoje, notatek) — kanał załóż w innym obszarze.");
+                await Fail(ctx, StatusCodes.Status409Conflict, ChannelBesideOwn);
                 return;
             }
         }
@@ -342,14 +320,13 @@ public static partial class Chat
         {
             if (!Guid.TryParse(body.SeatId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Z kim? Brakuje osoby z formularza.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, NoSeat);
                 return;
             }
 
             if (!await Audience.MayMeetAsync(connection, wanted, areaId, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound,
-                    "Ta osoba nie wypełniła formularza tego obszaru (ani obszaru pod nim) — albo jej link już nie działa.");
+                await Fail(ctx, StatusCodes.Status404NotFound, SeatNotMet);
                 return;
             }
 
@@ -371,19 +348,18 @@ public static partial class Chat
         {
             if (!Guid.TryParse(body.WithRoleId, out var with) || with == asRole)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Rozmowa we dwoje potrzebuje drugiej osoby albo roli.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, DirectNeedsTwo);
                 return;
             }
 
             /* Beide stehen schon im Bereich — der Browser hat den zweiten eben hineingenommen. */
             if (!(await HoldingAsync(connection, [with], areaId, Writers, ctx.RequestAborted)).Contains(with))
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Druga strona nie jest jeszcze w obszarze tej rozmowy.");
+                await Fail(ctx, StatusCodes.Status409Conflict, DirectNotInArea);
                 return;
             }
 
-            var sorted = new[] { Ids.ToText(asRole), Ids.ToText(with) }.OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            pair = $"{sorted[0]}|{sorted[1]}";
+            pair = PairOf(asRole, with);
 
             await using var existing = new SqlCommand("SELECT id FROM app.chat WHERE pair_key = @pair;", connection);
             existing.Parameters.AddWithValue("@pair", pair);
@@ -400,22 +376,10 @@ public static partial class Chat
             }
         }
 
-        await using var insert = new SqlCommand("""
-            INSERT INTO app.chat (id, area_id, kind, pair_key, created_by_role_id, created_at, posting_policy, seat_id)
-            VALUES (@id, @area, @kind, @pair, @by, @now, @policy, @seat);
-            """, connection);
-        insert.Parameters.AddWithValue("@id", chatId);
-        insert.Parameters.AddWithValue("@seat", (object?)seatId ?? DBNull.Value);
-        insert.Parameters.AddWithValue("@area", areaId);
-        insert.Parameters.AddWithValue("@kind", kind);
-        insert.Parameters.AddWithValue("@policy", policy);
-        insert.Parameters.AddWithValue("@pair", (object?)pair ?? DBNull.Value);
-        insert.Parameters.AddWithValue("@by", asRole);
-        insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
         try
         {
-            await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await InsertChatAsync(connection, null, chatId, areaId, kind, policy, pair, asRole, seatId,
+                DateTimeOffset.UtcNow, ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
@@ -433,8 +397,7 @@ public static partial class Chat
             ctx.Response.StatusCode = StatusCodes.Status409Conflict;
             await ctx.Response.WriteAsJsonAsync(new
             {
-                error = seatId is not null ? "Ta rozmowa już istnieje."
-                    : kind == "channel" ? "Ten obszar ma już swój kanał." : "Ten obszar ma już swoją rozmowę.",
+                error = seatId is not null ? ChatExists : kind == "channel" ? AreaHasChannel : AreaHasChat,
                 verdict = had is null ? null : "exists",
                 chatId = had is null ? null : Ids.ToText(had.Value)
             });
@@ -442,5 +405,74 @@ public static partial class Chat
         }
 
         await ctx.Response.WriteAsJsonAsync(new { chatId = Ids.ToText(chatId), areaId = Ids.ToText(areaId), kind });
+    }
+
+    internal const string ChatNotMine = "W imieniu tej roli nie rozmawiasz.";
+    internal const string SelfOnlyOwn = "Notatki należą do własnego obszaru tej osoby.";
+    internal const string ChannelBesideOwn = "Ten obszar należy do własnej rozmowy (grupy, we dwoje, notatek) — kanał załóż w innym obszarze.";
+    internal const string NoSeat = "Z kim? Brakuje osoby z formularza.";
+    internal const string SeatNotMet = "Ta osoba nie wypełniła formularza tego obszaru (ani obszaru pod nim) — albo jej link już nie działa.";
+    internal const string DirectNeedsTwo = "Rozmowa we dwoje potrzebuje drugiej osoby albo roli.";
+    internal const string DirectNotInArea = "Druga strona nie jest jeszcze w obszarze tej rozmowy.";
+    internal const string ChatExists = "Ta rozmowa już istnieje.";
+    internal const string AreaHasChannel = "Ten obszar ma już swój kanał.";
+    internal const string AreaHasChat = "Ten obszar ma już swoją rozmowę.";
+
+    /// <summary>Was an einer neuen Rozmowa selbst nicht stimmt (alles 400) — oder <c>null</c>; dazu die geltende Zasada.</summary>
+    internal static string? ReadChat(CreateRequest body, out Guid chatId, out Guid areaId, out Guid asRole, out string policy)
+    {
+        areaId = asRole = Guid.Empty;
+        policy = string.Empty;
+        if (!Guid.TryParse(body.ChatId, out chatId) || !Guid.TryParse(body.AreaId, out areaId)
+            || !Guid.TryParse(body.AsRoleId, out asRole))
+            return "Nieczytelny identyfikator.";
+
+        if (body.Kind is not ("area" or "channel" or "group" or "direct" or "self" or "seat"))
+            return "Rodzaj rozmowy: area, channel, group, direct, self albo seat.";
+
+        if (body.PostingPolicy is not ("members" or "writers")) return "Zasada rozmowy: members albo writers.";
+
+        /*
+         * 0080 — wo die Art es sagt, sagt sie es (<see cref="ChatRules.FixedPolicy"/>):
+         * im Kanał schreiben die Schreibenden, in der Rozmowa des Bereichs alle
+         * darin, in den Notatki nur ich. Sonst wählt der Browser.
+         */
+        policy = body.Kind switch { "channel" => "writers", "area" or "self" => "members", _ => body.PostingPolicy };
+        return null;
+    }
+
+    /// <summary>0069 — mit einem Menschen vom Formular spricht, wer dessen Antworten lesen darf.</summary>
+    internal static string[] NeededFor(string kind) =>
+        kind is "area" or "channel" ? Writers : kind == "seat" ? Readers : ["admin"];
+
+    internal static string NotHolding(string kind) =>
+        kind == "area" ? "Rozmowę obszaru zakłada ktoś, kto w nim pisze."
+        : kind == "channel" ? "Kanał obszaru zakłada ktoś, kto w nim pisze."
+        : "Ta rola nie prowadzi obszaru tej rozmowy.";
+
+    internal static string PairOf(Guid asRole, Guid with)
+    {
+        var sorted = new[] { Ids.ToText(asRole), Ids.ToText(with) }.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        return $"{sorted[0]}|{sorted[1]}";
+    }
+
+    /// <summary>Schreibt die geprüfte Rozmowa. Doppelt: <see cref="SqlException"/> 2601/2627.</summary>
+    internal static async Task InsertChatAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid chatId, Guid areaId, string kind, string policy, string? pair,
+        Guid asRole, Guid? seatId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var insert = new SqlCommand("""
+            INSERT INTO app.chat (id, area_id, kind, pair_key, created_by_role_id, created_at, posting_policy, seat_id)
+            VALUES (@id, @area, @kind, @pair, @by, @now, @policy, @seat);
+            """, connection, tx);
+        insert.Parameters.AddWithValue("@id", chatId);
+        insert.Parameters.AddWithValue("@seat", (object?)seatId ?? DBNull.Value);
+        insert.Parameters.AddWithValue("@area", areaId);
+        insert.Parameters.AddWithValue("@kind", kind);
+        insert.Parameters.AddWithValue("@policy", policy);
+        insert.Parameters.AddWithValue("@pair", (object?)pair ?? DBNull.Value);
+        insert.Parameters.AddWithValue("@by", asRole);
+        insert.Parameters.AddWithValue("@now", now);
+        await insert.ExecuteNonQueryAsync(ct);
     }
 }

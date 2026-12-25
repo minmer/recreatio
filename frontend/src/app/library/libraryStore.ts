@@ -19,9 +19,10 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import {
-  forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
+  forgetEntries, forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, NOTE_ROW_KIND, notesRowOf, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
   type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
 } from './library';
+import { planForget } from './forget';
 import { originOf } from './libraryCite';
 import { MERGED, mergeEntryData, mergedOf, NOT_SAME, swapId } from './libraryDuplicates';
 import {
@@ -70,6 +71,8 @@ export interface SaveOptions { readonly keepFiles?: boolean }
 /** 2026-11-03 — ein Eintrag, versiegelt und bereit für einen Zapis (`saveAll`), mit dem, was danach hier steht. */
 interface Prepared {
   readonly row: PutEntryRow;
+  /** The real kind (in my notes the row says `note`, 2026-12-25). */
+  readonly kind: string;
   readonly key?: string;
   readonly data: EntryData;
   readonly before: Pick<Entry, 'createdAt' | 'publishedAt' | 'publishedAs'> | undefined;
@@ -253,12 +256,22 @@ export class LibraryStore implements Lookup {
   revision = 0;
   loaded = false;
 
-  constructor(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'>) {
+  /**
+   * 2026-12-25 (package 5) — MY NOTES (`openNotes`): every row says `note`, the real kind is inside the envelope; no neighbours,
+   * never on the bus, never moved, never in an AI copy or a world index.
+   */
+  private readonly notes: boolean;
+
+  constructor(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'>, mode: 'collection' | 'notes' = 'collection') {
     this.ring = ring;
     this.libraryId = library.libraryId;
     this.areaId = library.areaId;
-    bus.add(this);
+    this.notes = mode === 'notes';
+    if (!this.notes) bus.add(this);
   }
+
+  /** 2026-12-25 — whether this is my notes (`openNotes`). */
+  get isNotes(): boolean { return this.notes; }
 
   /* -- Die Nachbarn ----------------------------------------------------------------------- */
 
@@ -277,6 +290,7 @@ export class LibraryStore implements Lookup {
    * öffentliches Skryptorium gezogen ist. Bazy wiedzy nie (`bases`).
    */
   peers(): LibraryStore[] {
+    if (this.notes) return [];
     if (this.peerSource !== null) return this.peerSource().filter((s) => s !== this && s.loaded);
     const mine = openedLibraryKind(this.libraryId);
     if (this.ring === null || (mine !== 'books' && mine !== 'writing' && mine !== 'liturgy')) return [];
@@ -335,7 +349,7 @@ export class LibraryStore implements Lookup {
 
   /** 2026-10-22 (Schritt 11) — die geöffneten Bazy wiedzy des Kontos (eine Seite hat sie schon unter ihren Nachbarn). */
   private bases(): LibraryStore[] {
-    if (this.peerSource !== null || this.ring === null) return [];
+    if (this.peerSource !== null || this.ring === null || this.notes) return [];
     return [...stores.values()].filter((s) => s !== this && s.loaded && openedLibraryKind(s.libraryId) === 'knowledge');
   }
 
@@ -574,7 +588,7 @@ export class LibraryStore implements Lookup {
 
   /** Eine Hülle als Eintrag dieser Bibliothek — `null`, wenn sie sich nicht öffnen lässt. */
   private async opened(keys: ReadonlyMap<number, Uint8Array>, row: SealedEntry): Promise<Entry | null> {
-    const doc = await openEntry(keys, row);
+    const doc = await openEntry(keys, row, this.notes);
     if (doc === null) return null;
     return {
       libraryId: this.libraryId, id: doc.id, kind: doc.kind, ...(doc.key === undefined ? {} : { key: doc.key }), data: doc.data,
@@ -890,7 +904,7 @@ export class LibraryStore implements Lookup {
           this.keepCopy();
         }
         /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
-        if (first && this.ring !== null && this.peerSource === null && this.scope === null) {
+        if (first && this.ring !== null && this.peerSource === null && this.scope === null && !this.notes) {
           const ring = this.ring;
           void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined);
           /* 2026-12-10 — eine grosse Welt ohne (aktuelles) Verzeichnis bekommt eines, wenn ein Schreibender sie ganz öffnet. */
@@ -1008,7 +1022,7 @@ export class LibraryStore implements Lookup {
    */
   private written(): void {
     const ring = this.ring;
-    if (ring === null || this.scope !== null) return;
+    if (ring === null || this.scope !== null || this.notes) return;
     /* 2026-12-10 — eine grosse Welt: ihr versiegeltes Verzeichnis neu, wenn Ruhe ist (`cogita/worldIndexKeeper.ts`; nur Bazy wiedzy). */
     if (openedLibraryKind(this.libraryId) === 'knowledge') void import('../cogita/worldIndexKeeper').then((m) => m.indexWritten(this)).catch(() => undefined);
     void import('../aiAccess/aiAccess').then((m) => m.libraryWritten(ring, this.areaId, this.libraryId)).catch(() => undefined);
@@ -1049,24 +1063,25 @@ export class LibraryStore implements Lookup {
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
     return {
-      row: { entryId: id, kind: input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? 0 },
-      ...(key === undefined ? {} : { key }), data,
+      row: { entryId: id, kind: this.notes ? NOTE_ROW_KIND : input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? 0 },
+      kind: input.kind, ...(key === undefined ? {} : { key }), data,
       before: before === undefined ? undefined : { createdAt: before.createdAt, publishedAt: before.publishedAt, publishedAs: before.publishedAs }
     };
   }
 
   /** Was geschrieben ist, steht jetzt hier (ohne `changed()` — das tut, wer schrieb, einmal). */
   private land(ready: Prepared, done: { version: number; updatedAt: string }): Entry {
-    const { entryId: id, kind, epoch } = ready.row;
+    const { entryId: id, epoch } = ready.row;
+    const kind = ready.kind;
     const entry: Entry = {
       libraryId: this.libraryId, id, kind, ...(ready.key === undefined ? {} : { key: ready.key }), data: ready.data,
       version: done.version, epoch, createdAt: ready.before?.createdAt ?? done.updatedAt, updatedAt: done.updatedAt,
       publishedAt: ready.before?.publishedAt ?? null, publishedAs: ready.before?.publishedAs ?? null
     };
-    if (HEAVY_KINDS.has(kind)) {
+    if (HEAVY_KINDS.has(ready.row.kind)) {
       this.heavyOpen.set(id, entry);
       this.heavyRows.set(id, {
-        entryId: id, kind, epoch, sealed: null, version: done.version, createdAt: entry.createdAt, updatedAt: done.updatedAt,
+        entryId: id, kind: ready.row.kind, epoch, sealed: null, version: done.version, createdAt: entry.createdAt, updatedAt: done.updatedAt,
         deletedAt: null, publishedAt: null, publishedAs: null, heavy: true
       });
     } else this.put(entry);
@@ -1149,6 +1164,7 @@ export class LibraryStore implements Lookup {
    * Schreiben gilt — damit ein Assistent über den Link (MCP) sofort sieht, was gespeichert ist. `null`: hier kein Konto.
    */
   async refreshAiNow(all = false): Promise<{ refreshed: number; failed: number; reason?: string } | null> {
+    if (this.notes) return null;
     const ring = this.ring;
     if (ring === null || this.scope !== null) return null;
     const m = await import('../aiAccess/aiAccess');
@@ -1188,6 +1204,43 @@ export class LibraryStore implements Lookup {
   /** 2026-12-23 — the files an entry of this store owns (they go into the trash with it, `scriptorium/trash.ts`). */
   filesOf(id: string): MediaRef[] {
     return this.ownFiles(this.entries.get(id));
+  }
+
+  /**
+   * 2026-12-25 (package 5) — FORGET, for every collection: the entries go with all their versions and files, out of the import logs
+   * and out of the trash (`forget.ts` plans it). The service keeps only a mark with the day; other devices drop their sealed copy at
+   * the next sync. A sealed copy stays in the backups of the database until they are overwritten (the dialog says so).
+   */
+  async forget(ids: readonly string[]): Promise<{ readonly forgotten: number; readonly files: number }> {
+    this.mustBeWhole();
+    const all = [...this.entries.values()];
+    const plan = planForget(all, ids, (e) => this.ownFiles(e), this.libraryId);
+    if (plan.entries.length === 0) return { forgotten: 0, files: 0 };
+    if (plan.entries.length > 200 || plan.files.length > 200 || plan.rewrite.length > 200) throw new WorkspaceError(t('libraryData.notes.forgetTooMany'));
+    const newest = plan.rewrite.length === 0 ? null : await this.writeKey();
+    const ready = newest === null ? [] : await Promise.all(plan.rewrite.map((r) => this.prepare({ id: r.id, kind: r.kind, ...(r.key === undefined ? {} : { key: r.key }), data: r.data }, newest)));
+    let done;
+    try {
+      done = await forgetEntries(this.libraryId, { entries: plan.entries, files: plan.files.map((f) => f.file), rewrite: ready.map((p) => p.row) });
+    } catch (e) {
+      if (e instanceof WorkspaceError && e.verdict === 'stale') await this.sync().catch(() => undefined);
+      throw e;
+    }
+    for (const id of plan.entries) {
+      this.drop(id);
+      this.sealedRows.delete(id);
+      this.rowIds.delete(id.toLowerCase());
+    }
+    /* The rewritten logs: one version up, and no earlier version kept (the service deleted them). */
+    const now = new Date().toISOString();
+    for (const p of ready) {
+      const entry = this.land(p, { version: p.row.version + 1, updatedAt: now });
+      if (this.copies) this.sealedRows.set(p.row.entryId, { ...p.row, version: entry.version, createdAt: entry.createdAt, updatedAt: now, deletedAt: null, publishedAt: entry.publishedAt, publishedAs: entry.publishedAs });
+    }
+    this.changed();
+    this.keepCopy();
+    this.written();
+    return { forgotten: done.forgotten, files: done.files };
   }
 
   /** 2026-12-23 — files that no entry holds any more (emptying the trash, `scriptorium/TrashView.tsx`). */
@@ -1274,6 +1327,7 @@ export class LibraryStore implements Lookup {
    */
   async moveTo(id: string, target: LibraryStore, as?: { readonly kind: string; readonly data: EntryData }): Promise<{ entry: Entry; keyChanged: boolean; from?: string; pinned: number }> {
     this.mustBeWhole();
+    if (this.notes || target.notes) throw new WorkspaceError(t('libraryData.notes.noMove'));
     if (this.entries.get(id) === undefined) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
     if (target === this) return { entry: this.entries.get(id)!, keyChanged: false, pinned: 0 };
     /* Erst die Texte, die ihn noch über den Schlüssel nennen, auf seine Kennung — drüben könnte der Schlüssel einem anderen gehören. */
@@ -1324,6 +1378,7 @@ export class LibraryStore implements Lookup {
    */
   async moveHeavyTo(id: string, target: LibraryStore): Promise<void> {
     this.mustBeWhole();
+    if (this.notes || target.notes) throw new WorkspaceError(t('libraryData.notes.noMove'));
     if (target === this) return;
     if (!this.heavyRows.has(id)) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
     const entry = await this.heavy(id);
@@ -1477,6 +1532,7 @@ export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s
 export function forgetLibraries(): void {
   cacheOn = null;
   stores.clear();
+  notesStore = null;
   forgetLibraryNames();
   void idbForget('library').catch(() => undefined);
 }
@@ -1518,6 +1574,20 @@ export function forgetLibrary(libraryId: string): void {
   if (store !== undefined) for (const other of stores.values()) other.peerGone();
 }
 onLibraryGone(forgetLibrary);
+
+/**
+ * 2026-12-25 (package 5, joint 4) — MY NOTES, OPENED: a store of its own, never in `stores` — so `loadedStores()`, the search,
+ * links, lists, snapshots and the world map cannot meet it. Signing out clears it with the others (`forgetLibraries`).
+ * `null` while there is no notes collection in this personal area (or the list was not loaded yet).
+ */
+let notesStore: LibraryStore | null = null;
+
+export function openNotes(ring: Ring, areaId: string): LibraryStore | null {
+  const row = notesRowOf(areaId);
+  if (row === undefined) return null;
+  if (notesStore === null || notesStore.libraryId !== row.libraryId) notesStore = new LibraryStore(ring, row, 'notes');
+  return notesStore;
+}
 knownLibrariesFrom(() => [...stores.values()].map((s) => ({ libraryId: s.libraryId, areaId: s.areaId })));
 
 export function storeOf(ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'areaId'>): LibraryStore {

@@ -1,0 +1,25 @@
+{
+  "format": "recreatio/community",
+  "version": 1,
+  "name": "Choir",
+  "positions": [
+    { "key": "conductors", "name": "Conductors", "words": { "en": "Conductors", "de": "Chorleitung", "pl": "Dyrygenci" }, "rights": "lead", "link": { "days": 365 } },
+    { "key": "helpers", "name": "Helpers", "words": { "en": "Helpers", "de": "Helferinnen und Helfer", "pl": "Pomocnicy" }, "rights": "cooperate", "link": { "days": 365 } },
+    { "key": "singers", "name": "Singers", "words": { "en": "Singers", "de": "Sängerinnen und Sänger", "pl": "Chórzyści" }, "rights": "member", "link": { "days": 365 } }
+  ],
+  "blueprints": [
+    {
+      "key": "choir",
+      "name": "Choir",
+      "words": { "en": "Choir", "de": "Chor", "pl": "Chór" },
+      "positions": ["conductors", "helpers", "singers"],
+      "things": ["chat", "channel", "calendar"],
+      "settings": {
+        "life": { "duration": "permanent", "rhythm": "weekly", "open": "invite" },
+        "intake": { "mode": "link" },
+        "tools": { "chat": true, "announcements": true, "calendar": true, "attendance": true }
+      }
+    }
+  ],
+  "unit": { "key": "group", "name": "Choir", "from": "choir" }
+}

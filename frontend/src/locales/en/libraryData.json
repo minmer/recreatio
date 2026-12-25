@@ -448,5 +448,49 @@
     "sameDay": "„{now}” ~ „{was}” (same day {date}, same occasion)",
     "sameStart": "„{now}” ~ „{was}” (the transcript begins the same)",
     "versions": "Versions side by side (not a mistake): {list}"
+  },
+  "notes": {
+    "name": "My notes",
+    "noOwnKeys": "My notes need keys of your own. This account does not have them yet.",
+    "noMove": "Entries in my notes are never moved to another collection.",
+    "forgetTooMany": "At most 200 entries, files and import logs at a time."
+  },
+  "forget": {
+    "button": "Forget",
+    "ask": {
+      "one": "Forget this entry for good?",
+      "other": "Forget {count} entries for good?"
+    },
+    "goes": "It goes with all its versions and its files, out of the import logs and out of the trash. This cannot be undone.",
+    "stays": "What stays is a mark without a kind and with only the day, so that your other devices delete their sealed copy at their next sync.",
+    "backups": "A sealed copy stays in the backups of the database until they are overwritten.",
+    "done": {
+      "one": "Forgotten: {count} entry.",
+      "other": "Forgotten: {count} entries."
+    }
+  },
+  "topics": {
+    "title": {
+      "one": "{count} old topic",
+      "other": "{count} old topics"
+    },
+    "lede": "Topics are no kind of the Library any more. They can become questions of the Temat entrance: nodes of an index in a Scriptorium.",
+    "noScriptorium": "There is no Scriptorium you write in.",
+    "start": "Turn them into index nodes",
+    "into": "Into which Scriptorium",
+    "preview": "Show what would change",
+    "newIndex": "A new index by theme is made, with these nodes:",
+    "intoIndex": "These nodes come into the existing index by theme:",
+    "skipped": "Already there, left out: {titles}",
+    "stay": "The old entries stay here until you remove them.",
+    "make": {
+      "one": "Make {count} node",
+      "other": "Make {count} nodes"
+    },
+    "done": {
+      "one": "{count} node made.",
+      "other": "{count} nodes made."
+    },
+    "indexName": "My questions"
   }
 }

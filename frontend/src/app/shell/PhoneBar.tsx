@@ -1,7 +1,7 @@
 /**
  * DIE LEISTE UNTEN AM TELEFON (0094, 2026-10-16) — dieselben Orte wie die
- * Seitenleiste, für den Daumen: Teraz, Kalendarz, Rozmowy, Formularze (wer
- * keine Seite führt: Obszary) und „Więcej" für den Rest.
+ * Seitenleiste, für den Daumen: Teraz, Kalendarz, Rozmowy, dann SMS (Ausgabe
+ * „sms") oder Osoby — und „Więcej" für den Rest (2026-12-25, Paket 6).
  *
  * Nur im Arbeitsplatz und nur, solange keine Seitenleiste steht (CSS,
  * `.wk-phone-bar`). „Więcej" zeigt die übrigen Orte in denselben Gruppen wie
@@ -24,9 +24,10 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
   const [more, setMore] = useState(false);
   const at = placeOf(spot);
 
-  /* Vier Orte unten; was davon nicht unten steht, steht unter „Więcej". */
-  const bar = nav.main.slice(0, 4);
-  const rest = nav.main.slice(4);
+  /* Vier Orte unten (Heute, dann die Menschen); was davon nicht unten steht, steht unter „Więcej". */
+  const daily = [...nav.main, ...nav.people];
+  const bar = daily.slice(0, 4);
+  const rest = daily.slice(4);
   const inMore = [...rest, ...nav.parish, ...nav.knowledge, ...nav.settings].some((one) => one.place === at);
 
   const go = (one: NavEntry) => (
@@ -61,9 +62,9 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
         <Modal title={t('common.more')} onClose={() => setMore(false)}>
           <ul className="wk-phone-more">
             {list(rest)}
-            {nav.parish.length > 0 && <li className="wk-nav-label">{t('shell.nav.parish')}</li>}
+            {nav.parish.length > 0 && nav.parishName !== null && <li className="wk-nav-label">{nav.parishName}</li>}
             {list(nav.parish)}
-            {nav.knowledge.length > 0 && <li className="wk-nav-label">{t('shell.nav.studium')}</li>}
+            {nav.knowledge.length > 0 && <li className="wk-nav-label">{t('shell.nav.block.work')}</li>}
             <StudiumItems entries={nav.knowledge} renderItems={list} />
             {nav.settings.length > 0 && <li className="wk-nav-label">{t('shell.nav.settings')}</li>}
             {list(nav.settings)}

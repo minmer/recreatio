@@ -26,6 +26,12 @@
     "newCount": {
       "one": "{count} neu",
       "other": "{count} neu"
+    },
+    "block": {
+      "parish": "Pfarrei",
+      "office": "Büro",
+      "pair": "{a} und {b}",
+      "work": "Meine Arbeit"
     }
   },
   "phone": {
@@ -48,11 +54,11 @@
     "reload": "Seite neu laden"
   },
   "unlock": {
-    "failed": "Die Schlüssel ließen sich nicht öffnen.",
-    "kept": "Der Schlüssel wird aus dem Passwort berechnet. Er wird aufbewahrt — versiegelt mit dem Schlüssel dieses Geräts, den der Dienst nicht kennt —, daher fragen wir nach einem Neustart nicht erneut danach.",
-    "memory": "Der Schlüssel wird aus dem Passwort berechnet und bleibt nur im Speicher — nach dem Schließen aller Tabs muss er neu berechnet werden.",
-    "busy": "Schlüssel wird berechnet…",
-    "go": "Schlüssel öffnen"
+    "failed": "Entsperren hat nicht geklappt.",
+    "kept": "Dein Passwort entsperrt deine Daten. Dieses Gerät merkt sich die Entsperrung — so versiegelt, dass der Dienst sie nicht lesen kann —, daher fragen wir nach einem Neustart nicht erneut.",
+    "memory": "Dein Passwort entsperrt deine Daten, bis du alle Tabs schließt — dann fragen wir erneut.",
+    "busy": "Wird entsperrt…",
+    "go": "Entsperren"
   },
   "signIn": {
     "needBoth": "Gib Kontoname und Passwort ein.",
@@ -61,23 +67,23 @@
     "loginShort": "Kontoname: mindestens 3 Zeichen.",
     "passwordShort": "Passwort: mindestens 8 Zeichen.",
     "needName": "Gib den Namen der ersten Person ein.",
-    "noKeys": "Die Schlüssel sind in diesem Tab nicht verfügbar.",
+    "noKeys": "Dieser Tab ist gesperrt — gib dein Passwort erneut ein.",
     "noRole": "Das Konto hat noch keine Rolle.",
-    "creating": "Konto und Schlüssel werden angelegt…",
+    "creating": "Konto wird angelegt…",
     "creatingPerson": "Die erste Person wird angelegt…",
     "personFailedWhy": "Das Konto ist angelegt, aber die Person ließ sich nicht anlegen: {why}",
     "personFailed": "Das Konto ist angelegt, aber die Person ließ sich nicht anlegen. Mach es im Reiter „Rollen\" fertig — klick auf „Konto\".",
     "failed": "Die Anmeldung hat nicht geklappt.",
     "create": "Konto anlegen",
     "ledeIn": "Dein Arbeitsplatz: Gruppen, Formulare, Kalender und Gespräche.",
-    "ledeNew": "Das Konto gehört dir — nur du hast den Schlüssel dazu.",
+    "ledeNew": "Das Konto gehört dir — nur du kannst es öffnen.",
     "login": "Kontoname",
     "password": "Passwort",
     "name": "Dein Name",
     "namePlaceholder": "z. B. Michael",
     "nameHint": "Den Namen sehen nur die, denen du Zugang gibst. Das Konto kannst du jederzeit selbst löschen.",
     "passwordStays": "Das Passwort verlässt dieses Gerät nicht.",
-    "keysTakeTime": "Die Schlüssel zum Verschlüsseln entstehen — das dauert einige Sekunden. Schließ die Seite nicht.",
+    "keysTakeTime": "Die Verschlüsselung wird eingerichtet — das dauert einige Sekunden. Schließ die Seite nicht.",
     "go": "Anmelden",
     "noAccount": "Noch kein Konto?",
     "createIt": "Leg eins an",
@@ -92,20 +98,74 @@
   "search": {
     "kind": {
       "view": "Teil des Arbeitsplatzes",
-      "area": "Bereich",
+      "area": "Gruppe",
       "page": "Seite",
-      "chat": "Gespräch"
+      "chat": "Gespräch",
+      "person": "Person",
+      "appointment": "Termin"
     },
     "hint": {
       "notify": "Glocke Reihenfolge Gerät Telefon",
       "security": "Passwort Schlüssel Verschlüsselung",
       "transfer": "alte Daten Migration Übertragung",
-      "aiAccess": "ki ai mcp chatgpt claude assistent verbindung bereiche"
+      "aiAccess": "ki ai mcp chatgpt claude assistent verbindung gruppen"
     },
-    "placeholder": "Bereich, Formular, Seite, Gespräch…",
+    "placeholder": "Person, Gruppe, Termin, Formular, Seite, Gespräch…",
     "label": "Im Arbeitsplatz suchen",
     "goTo": "Gehe zu:",
     "results": "Ergebnisse",
     "nothing": "Nichts gefunden."
+  },
+  "ownKeys": {
+    "title": "Anmelden mit eigenen Schlüsseln",
+    "lede": "Mit eigenen Schlüsseln geht beim Anmelden ein Schlüssel hinaus, der nichts öffnet; den Hauptschlüssel öffnet der Browser. Der Schalter in der Konfiguration des Dienstes bestimmt, welche Konten sie bei der nächsten Anmeldung mit dem Passwort bekommen.",
+    "notReady": "Die Datenbank des Dienstes kennt eigene Schlüssel noch nicht (Migration 0154).",
+    "mode": {
+      "off": "Schalter: aus.",
+      "list": "Schalter: diese Konten — {names}.",
+      "everyone": "Schalter: alle."
+    },
+    "count": {
+      "one": "{own} von {count} Konto hat eigene Schlüssel.",
+      "other": "{own} von {count} Konten haben eigene Schlüssel."
+    },
+    "firstToo": {
+      "one": "{count} davon kann sich zusätzlich noch auf die alte Art anmelden.",
+      "other": "{count} davon können sich zusätzlich noch auf die alte Art anmelden."
+    },
+    "closeTitle": "Die alte Art der Anmeldung schließen",
+    "closeHint": "Erst, wenn sich alle Geräte des Kontos einmal mit eigenen Schlüsseln angemeldet haben. Danach muss eine ältere Fassung der App für dieses Konto aktualisiert werden. Es lässt sich nicht rückgängig machen.",
+    "closeNone": "Kein Konto hat beide Arten.",
+    "since": "eigene Schlüssel seit {date}",
+    "selectAll": "Alle auswählen",
+    "closeGo": {
+      "one": "Die alte Art für {count} Konto schließen",
+      "other": "Die alte Art für {count} Konten schließen"
+    },
+    "closeAsk": "Die alte Art der Anmeldung für diese Konten schließen?",
+    "closeConfirm": "Schließen",
+    "closed": {
+      "one": "Für {count} Konto geschlossen.",
+      "other": "Für {count} Konten geschlossen."
+    },
+    "envTitle": "Zweite Hüllen",
+    "envHint": "Ein Schlüssel, der einer Rolle gegeben wurde, liegt in einem RSA-Umschlag. Öffnet ihn ein Browser, legt er eine zweite Hülle daneben, unter dem eigenen Schlüssel der Rolle. Leere einen RSA-Umschlag nur, wo die zweite Hülle daneben liegt; das lässt sich nicht rückgängig machen.",
+    "grants": "Schlüssel von Rollen und Gruppen: {held} von {total} haben die zweite Hülle; bei {both} davon liegt der RSA-Umschlag noch daneben.",
+    "forms": "Antworten aus Formularen: {held} von {total} haben die Hülle des Amts; bei {both} davon liegt der RSA-Umschlag noch daneben.",
+    "emptyGrants": {
+      "one": "{count} RSA-Umschlag von Rollen leeren",
+      "other": "{count} RSA-Umschläge von Rollen leeren"
+    },
+    "emptyForms": {
+      "one": "{count} RSA-Umschlag von Antworten leeren",
+      "other": "{count} RSA-Umschläge von Antworten leeren"
+    },
+    "emptyAsk": "Diese RSA-Umschläge leeren?",
+    "emptyConfirm": "Leeren",
+    "emptied": {
+      "one": "{count} Umschlag geleert.",
+      "other": "{count} Umschläge geleert."
+    },
+    "failed": "Das hat nicht geklappt."
   }
 }

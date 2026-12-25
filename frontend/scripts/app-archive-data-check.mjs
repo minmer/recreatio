@@ -14,6 +14,8 @@
  *   8  the Library: a score with versions — a second import changes nothing, a stored version never changes; a work being made
  *   9  MCP sees the state: the snapshot says "finished" or "building"
  *  10  the starter set of text types repeats no core field
+ *  11  (package 4) the table „what belongs where" stands once and goes into both formats and guide-where
+ *  12  (package 4) the preview says where everything will stand; look-alikes in one grouped line; music versions named
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -40,6 +42,8 @@ export { storePlace } from '${app}library/namePlaces';
 export { planLibraryImport } from '${app}library/libraryJson';
 export { entryTitle, kindOf } from '${app}library/libraryKinds';
 export { snapshotDoc } from '${app}aiAccess/aiSnapshot';
+export * as BE from '${app}library/belongs';
+export * as IS from '${app}library/importStand';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -283,6 +287,40 @@ eq(live().length, ARCHIVE.length, '2: saved');
   const set = JSON.parse(await readFile(join(process.cwd(), '..', 'templates', 'sermons', 'rodzaje-tekstow.json'), 'utf8'));
   const repeats = set.entries.flatMap((e) => (e.data.fields ?? []).filter((f) => AC.repeatsCore(f.key, f.label ?? '') !== null).map((f) => `${e.key}.${f.key}`));
   eq(repeats, [], '10: the starter set repeats no core field');
+}
+
+/* -- 11. what belongs where ------------------------------------------------------------------------------------------------------- */
+{
+  const table = X.BE.belongsTable();
+  eq(table.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| What | Where |')).length, X.BE.BELONGS.length, '11: one line per row of the table');
+  ok(['recreatio', 'notes', 'scriptorium', 'shelf', 'library', 'liturgy', 'cogita'].every((h) => X.BE.BELONGS.some((b) => b.home === h)), '11: every home has a row');
+  ok(/revises/.test(table) && /lyrics/.test(table) && /locator/.test(table), '11: new versions, the words of a song and songbooks as selections are in it');
+  const formats = JSON.parse(await readFile(join(process.cwd(), '..', 'backend', 'Api', 'Library', 'ImportFormats.json'), 'utf8'));
+  const text = (id) => (formats.formats.find((f) => f.id === id)?.parts ?? []).join('');
+  ok(text('guide-where').includes('|---|---|---|'), '11: guide-where carries the table (the MCP instructions read it)');
+  ok(text('scriptorium').includes('|---|---|---|') && text('library').includes('|---|---|---|'), '11: … and both import formats end with it');
+  ok(text('scriptorium').includes('"revises"') && text('scriptorium').includes('"entrance"') && text('library').includes('"current"'), '11: the formats carry examples of what is new');
+}
+
+/* -- 12. the preview: where it stands, look-alikes -------------------------------------------------------------------------------- */
+{
+  const S2 = memory('SCR2', [
+    { id: 'TX', kind: 'text', key: 'stare', data: { title: 'Stare kazanie', date: '2022-04-17', occasion: 'Wielkanoc', status: 'final' } },
+    { id: 'DX', kind: 'delivery', data: { texts: ['TX'], date: '2022-04-17', transcript: 'Siostry i bracia, dziś wielki dzień, w którym grób jest pusty i wszystko się zmienia.' } }
+  ]);
+  const p = plan([
+    { kind: 'text', key: 'nowe', data: { title: 'Nowe kazanie', date: '2022-04-17', occasion: 'Wielkanoc', status: 'final' } },
+    { kind: 'text', key: 'szkic', data: { title: 'Szkic', status: 'draft', questions: [{ id: 'a', text: 'Sprawdzić datę', hold: 'yes' }, { id: 'b', text: 'Dopisać zakończenie' }] } },
+    { kind: 'delivery', id: '0fffffff-0000-4000-8000-000000000001', data: { texts: ['@szkic'], date: '2023-01-01', transcript: 'Siostry i bracia, dziś wielki dzień, w którym grób jest pusty i wszystko się zmienia. Inaczej dalej.' } }
+  ], S2);
+  ok(p.lines.some((l) => /2 finished on the shelf · 1 in the workshop · 2 open points \(1 held back\)/.test(l)), `12: the preview says where everything will stand (${p.lines.join(' | ')})`);
+  const look = p.warnings.filter((w) => w.startsWith('Look like stored texts'));
+  eq(look.length, 1, '12: look-alikes in one grouped line');
+  ok(look[0].includes('Nowe kazanie') && look[0].includes('same day 2022-04-17') && look[0].includes('transcript begins the same'), '12: … the same day and occasion, and the same beginning of a transcript');
+  const L = memory('LIB2', [{ id: 'W1', kind: 'work', key: 'barka', data: { workType: 'piece', title: 'Barka' } }]);
+  const lp = X.planLibraryImport({ format: 'recreatio/library', version: 1, entries: [{ kind: 'work', key: 'barka-pielgrzymi', data: { workType: 'piece', title: 'Barka' } }] }, L);
+  ok(lp.warnings.some((w) => w.startsWith('Versions side by side') && w.includes('Barka')), '12: two versions of a song are named, nothing suggested');
+  ok(lp.lines.some((l) => l.includes('1 finished on the shelf')), '12: the Library preview says where it stands too');
 }
 
 console.log(`app-archive-data-check: ${checks} checks passed`);

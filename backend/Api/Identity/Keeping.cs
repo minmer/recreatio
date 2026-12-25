@@ -4,15 +4,17 @@ using Microsoft.Data.SqlClient;
 namespace Api;
 
 /// <summary>
-/// Den PasswordKey aufbewahren — als Huelle, die dieser Dienst nicht oeffnet.
+/// Den Schluessel des Kontos aufbewahren — als Huelle, die dieser Dienst nicht oeffnet.
+/// Bei der ersten Art ist es der PasswordKey (32 Byte), bei eigenen Schluesseln
+/// (0154) <c>0x02</c> und der OwnKey (33 Byte); <c>core/kept.ts</c> unterscheidet sie.
 ///
 /// <para>
 /// <b>Was hier liegt, ist fuer den Betreiber Rauschen.</b> Der Browser
 /// versiegelt den PasswordKey unter einem Zufallsschluessel, den er selbst
 /// behaelt (<c>localStorage</c>, je Geraet einer); hierher kommt nur das
 /// Ergebnis. Es gibt in diesem Dienst keine Stelle, die <c>sealed_blob</c>
-/// oeffnet — und das ist der ganze Unterschied zum Altbestand, der den
-/// PasswordKey offen entgegennahm und serverseitig entschluesselte.
+/// oeffnet. (Beim Anmelden der ersten Art kommt der PasswordKey trotzdem zum
+/// Dienst, siehe <c>Password</c>; mit eigenen Schluesseln nur der SignInKey.)
 /// </para>
 ///
 /// <code>

@@ -28,6 +28,12 @@
       "few": "{count} nowe",
       "many": "{count} nowych",
       "other": "{count} nowych"
+    },
+    "block": {
+      "parish": "Parafia",
+      "office": "Kancelaria",
+      "pair": "{a} i {b}",
+      "work": "Moja praca"
     }
   },
   "phone": {
@@ -50,11 +56,11 @@
     "reload": "Załaduj stronę od nowa"
   },
   "unlock": {
-    "failed": "Nie udało się otworzyć kluczy.",
-    "kept": "Klucz liczy się z hasła. Zostanie zachowany — zapieczętowany kluczem tego urządzenia, którego usługa nie zna — więc po restarcie nie zapytamy o nie ponownie.",
-    "memory": "Klucz liczy się z hasła i zostaje tylko w pamięci — po zamknięciu wszystkich kart trzeba go policzyć jeszcze raz.",
-    "busy": "Liczenie klucza…",
-    "go": "Otwórz klucze"
+    "failed": "Nie udało się odblokować.",
+    "kept": "Hasło odblokowuje Twoje dane. To urządzenie zapamięta odblokowanie — zapieczętowane tak, że usługa go nie odczyta — więc po restarcie nie zapytamy ponownie.",
+    "memory": "Hasło odblokowuje Twoje dane do zamknięcia wszystkich kart — potem zapytamy ponownie.",
+    "busy": "Odblokowywanie…",
+    "go": "Odblokuj"
   },
   "signIn": {
     "needBoth": "Wpisz nazwę konta i hasło.",
@@ -63,23 +69,23 @@
     "loginShort": "Nazwa konta: co najmniej 3 znaki.",
     "passwordShort": "Hasło: co najmniej 8 znaków.",
     "needName": "Podaj imię pierwszej osoby.",
-    "noKeys": "Klucze nie są dostępne w tej karcie.",
+    "noKeys": "Ta karta jest zablokowana — wpisz ponownie hasło.",
     "noRole": "Konto nie ma jeszcze roli.",
-    "creating": "Zakładanie konta i kluczy…",
+    "creating": "Zakładanie konta…",
     "creatingPerson": "Zakładanie pierwszej osoby…",
     "personFailedWhy": "Konto powstało, ale nie udało się założyć osoby: {why}",
     "personFailed": "Konto powstało, ale nie udało się założyć osoby. Dokończ to w zakładce „Role\" — kliknij „Konto\".",
     "failed": "Nie udało się zalogować.",
     "create": "Załóż konto",
     "ledeIn": "Twój warsztat: grupy, formularze, kalendarz i rozmowy.",
-    "ledeNew": "Konto jest Twoje — tylko Ty masz do niego klucz.",
+    "ledeNew": "Konto jest Twoje — tylko Ty możesz je otworzyć.",
     "login": "Nazwa konta",
     "password": "Hasło",
     "name": "Twoje imię",
     "namePlaceholder": "np. Michał",
     "nameHint": "Imię widzą tylko ci, którym dasz dostęp. Konto usuniesz sam w każdej chwili.",
     "passwordStays": "Hasło nie opuszcza tego urządzenia.",
-    "keysTakeTime": "Powstają klucze szyfrujące — to potrwa kilkanaście sekund. Nie zamykaj strony.",
+    "keysTakeTime": "Trwa przygotowanie szyfrowania — to potrwa kilkanaście sekund. Nie zamykaj strony.",
     "go": "Zaloguj",
     "noAccount": "Nie masz konta?",
     "createIt": "Załóż je",
@@ -94,20 +100,88 @@
   "search": {
     "kind": {
       "view": "Część warsztatu",
-      "area": "Obszar",
+      "area": "Grupa",
       "page": "Strona",
-      "chat": "Rozmowa"
+      "chat": "Rozmowa",
+      "person": "Osoba",
+      "appointment": "Termin"
     },
     "hint": {
       "notify": "dzwonek kolejność urządzenie telefon",
       "security": "hasło klucz szyfrowanie",
       "transfer": "stare dane migracja przeniesienie",
-      "aiAccess": "ai mcp chatgpt claude asystent połączenie obszary"
+      "aiAccess": "ai mcp chatgpt claude asystent połączenie grupy"
     },
-    "placeholder": "Obszar, formularz, strona, rozmowa…",
+    "placeholder": "Osoba, grupa, termin, formularz, strona, rozmowa…",
     "label": "Szukaj w warsztacie",
     "goTo": "Przejdź do:",
     "results": "Wyniki",
     "nothing": "Nic nie znaleziono."
+  },
+  "ownKeys": {
+    "title": "Logowanie własnymi kluczami",
+    "lede": "Przy własnych kluczach logowanie wysyła klucz, który niczego nie otwiera; klucz główny otwiera przeglądarka. Przełącznik w konfiguracji serwisu decyduje, które konta dostaną je przy następnym logowaniu hasłem.",
+    "notReady": "Baza danych serwisu nie zna jeszcze własnych kluczy (migracja 0154).",
+    "mode": {
+      "off": "Przełącznik: wyłączony.",
+      "list": "Przełącznik: te konta — {names}.",
+      "everyone": "Przełącznik: wszyscy."
+    },
+    "count": {
+      "one": "{own} z {count} konta ma własne klucze.",
+      "few": "{own} z {count} kont ma własne klucze.",
+      "many": "{own} z {count} kont ma własne klucze.",
+      "other": "{own} z {count} konta ma własne klucze."
+    },
+    "firstToo": {
+      "one": "{count} z nich może się jeszcze logować także po staremu.",
+      "few": "{count} z nich mogą się jeszcze logować także po staremu.",
+      "many": "{count} z nich może się jeszcze logować także po staremu.",
+      "other": "{count} z nich może się jeszcze logować także po staremu."
+    },
+    "closeTitle": "Zamknąć stary sposób logowania",
+    "closeHint": "Dopiero gdy wszystkie urządzenia konta zalogowały się raz własnymi kluczami. Potem starszą wersję aplikacji trzeba dla tego konta zaktualizować. Tego nie da się cofnąć.",
+    "closeNone": "Żadne konto nie ma obu sposobów.",
+    "since": "własne klucze od {date}",
+    "selectAll": "Zaznacz wszystkie",
+    "closeGo": {
+      "one": "Zamknij stary sposób dla {count} konta",
+      "few": "Zamknij stary sposób dla {count} kont",
+      "many": "Zamknij stary sposób dla {count} kont",
+      "other": "Zamknij stary sposób dla {count} konta"
+    },
+    "closeAsk": "Zamknąć stary sposób logowania dla tych kont?",
+    "closeConfirm": "Zamknij",
+    "closed": {
+      "one": "Zamknięto dla {count} konta.",
+      "few": "Zamknięto dla {count} kont.",
+      "many": "Zamknięto dla {count} kont.",
+      "other": "Zamknięto dla {count} konta."
+    },
+    "envTitle": "Drugie koperty",
+    "envHint": "Klucz przekazany roli leży w kopercie RSA. Gdy przeglądarka ją otworzy, kładzie obok drugą kopertę, pod własnym kluczem roli. Opróżniaj kopertę RSA tylko tam, gdzie obok leży druga; tego nie da się cofnąć.",
+    "grants": "Klucze ról i grup: {held} z {total} ma drugą kopertę; przy {both} z nich leży jeszcze koperta RSA.",
+    "forms": "Odpowiedzi z formularzy: {held} z {total} ma kopertę biura; przy {both} z nich leży jeszcze koperta RSA.",
+    "emptyGrants": {
+      "one": "Opróżnij {count} kopertę RSA ról",
+      "few": "Opróżnij {count} koperty RSA ról",
+      "many": "Opróżnij {count} kopert RSA ról",
+      "other": "Opróżnij {count} koperty RSA ról"
+    },
+    "emptyForms": {
+      "one": "Opróżnij {count} kopertę RSA odpowiedzi",
+      "few": "Opróżnij {count} koperty RSA odpowiedzi",
+      "many": "Opróżnij {count} kopert RSA odpowiedzi",
+      "other": "Opróżnij {count} koperty RSA odpowiedzi"
+    },
+    "emptyAsk": "Opróżnić te koperty RSA?",
+    "emptyConfirm": "Opróżnij",
+    "emptied": {
+      "one": "Opróżniono {count} kopertę.",
+      "few": "Opróżniono {count} koperty.",
+      "many": "Opróżniono {count} kopert.",
+      "other": "Opróżniono {count} koperty."
+    },
+    "failed": "To się nie udało."
   }
 }

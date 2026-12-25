@@ -35,5 +35,26 @@
     "quotedSource": "Eine alte Vita, zur Ansicht abgeschrieben",
     "bookletBody": "## Worte der Messe {strand=slowa-mszy}\n„Der Herr sei mit euch.\"\n\n## Erzählung {strand=opowiesc}\nAn jenem Morgen zündete ich die Lampe an.\n\n::: ausgelassen {grund=\"Urheberrecht\"}\nLied der Stille\n:::",
     "articleBody": "{point=z1} Der Advent lehrt, auf das zu warten, was man noch nicht sieht.\n\n{point=z5} Jemand pflanzt einen Mangobaum, obwohl er seine Früchte nicht sehen wird."
+  },
+  "dataGuide": "### Die Daten des Archivs: fertig oder im Bau, Register, offene Punkte, neue Fassungen\n\n- **Fertig oder im Bau** (MCP: `state`): ein Text ist fertig mit `status: \"final\"`, oder wenn er einen Vortrag hat und sein Stand nicht idea / draft / revision ist; ein Projekt mit `status: \"done\"` oder `projectType: \"index\"`; ein Knoten, wenn sein Projekt fertig ist oder sein eigener `status` \"done\" ist; ein Vortrag immer. `status` setzen, wo diese Vorgabe falsch wäre.\n- **Ein Register** (`projectType: \"index\"`, `entrance: \"theme\"` oder `\"occasion\"`): ein Zugang zum Archiv, nie eine Struktur von Predigten. Ein Register je Zugang (ein zweites gibt eine Warnung). Ein Knoten eines Registers darf `text` (meine eigene Übersicht zu dieser Frage, privat, bis ich sie veröffentliche), `intro`, `about` (Türme, auch `@@handle:@name`) und `topics` haben.\n- **Offene Punkte** (`questions` an Text, Vortrag, Knoten, Projekt): `{ \"id\", \"text\", \"at\" (eine Stelle in der Aufnahme), \"answer\", \"hold\": \"yes\" (von der Öffentlichkeit fernhalten, bis geklärt), \"done\" }`. Jedem Punkt eine `id` geben. Ein Import darf Punkte hinzufügen und die Worte eines unbeantworteten ändern; er beantwortet nie einen (`answer` und `done` fallen weg), öffnet oder ändert nie einen beantworteten und entfernt nie einen. Nie öffentlich.\n- **Ein Entwurf einer neuen Fassung**: ein eigener Eintrag mit `revises`: das Original (dieselbe Art: text, node, project, work). Nie im Regal, nie Ziel eines Verweises, nie veröffentlicht. Eine Fassung ist kein Entwurf: zwei gültige Wortlaute stehen nebeneinander (Liturgia).\n- **Die Musik eines Textes**: ein Material `{ \"role\": \"music\", \"ref\": \"@nr-7\" }` (ein Stück, Noten oder eine Aufnahme in der Bibliothek).\n- **Ein Ort des Dienstes** darf seine Pfarrei als Adresse eines Bereichs nennen: `\"parish\": \"area:…\"`.\n- **Ein Musical**: `projectType: \"musical\"` mit den Ebenen Akt / Numer / Część.\n- **Textarten** wiederholen nicht, was jeder Text hat (Zielgruppe, Reihe, Tag, Anlass, Lesungen, Themen): ein solches Feld gibt eine Warnung.\n- Ein Vortrag hat keinen Schlüssel: ihn bei seiner `id` nennen, damit ein zweiter Import ihn findet.\n\n```json\n{example}\n```",
+  "dataGuideLibrary": "### Musik im Entstehen, Fassungen von Noten\n\n- Ein Werk, das noch entsteht (eine Komposition, ein Satz), hat `status` (idea / draft / revision / final; leer = fertig). Ein Entwurf seiner neuen Fassung ist ein eigener Eintrag mit `revises`.\n- Eine Datei von Noten darf `version` (ein Datum oder ein Wort) und `current: \"yes\"` tragen. Eine gespeicherte Fassung ändert sich nie: ein Import, der sie mit einer anderen Datei nennt, behält die gespeicherte, und eine, die die Datei weglässt, bleibt. Eine neue Fassung daneben hinzufügen. MusicXML (.musicxml, .xml, .mxl) wird gespeichert, wie es ist.\n- Die Worte eines Liedes: noch nicht entschieden — nichts Neues in `lyrics` füllen, und nie zugleich `lyrics` und einen Hymnus in Liturgia.\n\n```json\n{example}\n```",
+  "dataExample": {
+    "place": "Kleinstadt",
+    "index": "Sieben Fragen",
+    "question": "Frage",
+    "nodeTitle": "Was mache ich mit dem, was ich zerbrochen habe?",
+    "intro": "Eine kurze Einführung in die Frage.",
+    "topic": "Beichte",
+    "overview": "Übersicht: was mit dem tun, was ich zerbrochen habe",
+    "overviewBody": "Meine eigene Sammlung der Antworten.",
+    "sermon": "Brot für den Weg",
+    "song": "Das Lied des Leuchtturmwärters",
+    "score": "Das Lied des Leuchtturmwärters — Noten",
+    "newSong": "Ein neues Lied",
+    "point": "War es wirklich 1987?",
+    "newVersion": "Brot für den Weg (neue Fassung)",
+    "newBody": "Der neue Wortlaut.",
+    "deliveryPoint": "Rauschen in der dritten Minute",
+    "musical": "Ein Musical über einen Leuchtturmwärter"
   }
 }

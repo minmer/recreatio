@@ -2,10 +2,14 @@
  * „Plan" — jedes Vorkommen der zwei Wochen, mit dem, was sich daran ändern lässt; wer feiert.
  */
 
+import { Fragment } from 'react';
+
 import { useT } from '../core/i18n';
 import { viewPath } from '../routes';
 import { CONFESSION, DEVOTION, MASS, type OfficeMass, SERVICE_LABEL, dayKey, dayLabel, hour, intentionsWord, isMass } from './mass';
 import { keyOf } from './officeDays';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /* -- Der Plan: jedes Vorkommen, mit dem, was sich daran ändern lässt ------------- */
 
@@ -87,9 +91,24 @@ export function PeopleLine({ mass, names }: { mass: OfficeMass; names: ReadonlyM
   if (people.length === 0) return null;
   const word = mass.kind === MASS ? 'celebrates' : mass.kind === DEVOTION ? 'leads' : mass.kind === CONFESSION ? 'hears' : 'present';
 
+  /* 2026-12-25 — jeder Name öffnet das Fenster der Person; der Satz bleibt der übersetzte, die Namen stehen an seiner Stelle. */
+  const [before, after = ''] = t(`masses.people.${word}`, { names: NAMES_AT }).split(NAMES_AT);
   return (
     <span className="wk-row-side wk-mo-people">
-      {' · '}{t(`masses.people.${word}`, { names: people.map((p) => names.get(p.roleId) ?? t('masses.people.person')).join(', ') })}
+      {' · '}{before}
+      {people.map((p, i) => {
+        const name = names.get(p.roleId) ?? null;
+        return (
+          <Fragment key={`${p.roleId}:${p.duty}`}>
+            {i > 0 && ', '}
+            <PersonName refs={personRef('person', p.roleId)} hint={{ name, areaId: mass.areaId ?? null }}>{name ?? t('masses.people.person')}</PersonName>
+          </Fragment>
+        );
+      })}
+      {after}
     </span>
   );
 }
+
+/** Wo im übersetzten Satz die Namen stehen. */
+const NAMES_AT = '\u0001';

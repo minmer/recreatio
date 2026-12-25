@@ -55,6 +55,9 @@ export interface StageSpec {
   readonly approach?: boolean;
   /** Extra classes of the body (today's layers keep their CSS: `wk-fullframe-body`, …). */
   readonly bodyCls?: string;
+  /** 2026-12-25 (owner: "we have a fade out, fade in to get to the story") — the place only fades in over what is under it and fades
+   *  out again: it never grows out of the touched thing, no camera goes there first (a story's episode). */
+  readonly fade?: boolean;
 }
 
 export interface StageEntry {
@@ -322,6 +325,9 @@ function whenReady(e: Live): void {
   window.requestAnimationFrame(look);
 }
 
+/** Whether the place grows out of (and shrinks back into) the thing it was opened from; a fading place never does. */
+const grows = (e: Live): boolean => e.spec.fade !== true && (e.fromEl !== null || e.fromPt !== null);
+
 function show(e: Live): void {
   if (e.gone || e.ready) return;
   e.ready = true;
@@ -334,7 +340,7 @@ function show(e: Live): void {
     document.documentElement.classList.add('wk-fullframe-locked', 'wk-stage-open');
   }
   const first = S.entries.filter((x) => !x.gone && x.ready).length === 1;
-  const ch = changeOf('enter', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null, labApproach: e.spec.approach === true ? 'approach' : 'soft', camera: e.spec.approach === true });
+  const ch = changeOf('enter', motionLevel(), e.spec.kind, { from: grows(e), labApproach: e.spec.approach === true ? 'approach' : 'soft', camera: e.spec.approach === true && e.spec.fade !== true });
   const style: ChangeStyle = e.spec.kind === 'lab' && e.spec.approach !== true && ch.style === 'approach' ? 'fade' : ch.style;
   rest(e, false);
   changed();
@@ -378,7 +384,7 @@ function giveWay(e: Live, away: boolean, at: FromLike, done?: () => void): void 
   e.fromEl = at instanceof Element ? at : e.fromEl;
   e.fromPt = at instanceof Element ? e.fromPt : pt ?? e.fromPt;
   if (away === e.away) { done?.(); return; }
-  const ch = changeOf(away ? 'leave' : 'enter', motionLevel(), e.spec.kind, { from: at != null });
+  const ch = changeOf(away ? 'leave' : 'enter', motionLevel(), e.spec.kind, { from: at != null && e.spec.fade !== true });
   const style: ChangeStyle = ch.style === 'approach' ? 'grow' : ch.style;
   if (away) {
     e.away = true;
@@ -510,7 +516,7 @@ function leave(e: Live): void {
   const live = S.entries.filter((x) => !x.gone && x.ready && x !== e);
   for (const x of live) { if (x === live[live.length - 1]) { x.layer.removeAttribute('inert'); x.layer.setAttribute('aria-hidden', 'false'); x.layer.dataset.under = ''; } }
   changed();
-  const ch = changeOf('leave', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null });
+  const ch = changeOf('leave', motionLevel(), e.spec.kind, { from: grows(e) });
   const finish = () => { const close = e.spec.onLeave; remove(e); close(); };
   if (!e.ready) { finish(); return; }
   play(e, 'out', ch.style === 'approach' ? 'grow' : ch.style, ch.ms, 0, finish);

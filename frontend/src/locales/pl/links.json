@@ -2,7 +2,7 @@
   "level": {
     "read": {
       "label": "Czyta",
-      "says": "widzi, co jest w obszarze"
+      "says": "widzi, co jest w grupie"
     },
     "write": {
       "label": "Pisze",
@@ -19,7 +19,7 @@
     "admin": "prowadzi"
   },
   "levelSays": {
-    "read": "czyta (widzi, co jest w obszarze)",
+    "read": "czyta (widzi, co jest w grupie)",
     "write": "pisze (widzi i dopisuje)",
     "admin": "prowadzi (może też wpuszczać innych)"
   },
@@ -29,11 +29,11 @@
     "used": "wykorzystany",
     "active": "działa"
   },
-  "noAreas": "bez obszarów",
+  "noAreas": "bez grup",
   "error": {
     "incomplete": "Ten link jest niepełny — skopiuj go jeszcze raz w całości.",
     "pickRole": "Wybierz rolę, którą daje link.",
-    "cannotAdmit": "W jednym z wybranych obszarów nie możesz nikogo wpuścić.",
+    "cannotAdmit": "W jednej z wybranych grup nie możesz nikogo wpuścić.",
     "notYourRole": "Link może dawać tylko rolę, którą masz.",
     "notLeaderOf": "Link z roli może zrobić tylko ten, kto ją prowadzi.",
     "notLeader": "Prowadzenie roli może dać tylko ten, kto ją prowadzi.",
@@ -47,9 +47,9 @@
     "view": {
       "calendar": "Kalendarz w warsztacie",
       "chat": "Rozmowy w warsztacie",
-      "areas": "Obszary w warsztacie"
+      "areas": "Grupy w warsztacie"
     },
-    "pageBound": "strona tylko z dostępem dla wybranego obszaru",
+    "pageBound": "strona tylko z dostępem dla wybranej grupy",
     "pageAccess": "strona tylko z dostępem",
     "page": "strona",
     "joinPage": "strona dołączenia",
@@ -61,10 +61,10 @@
     "noAccount": "z dostępem od razu, także bez konta."
   },
   "progress": {
-    "keys": "Liczenie kluczy linku…",
-    "areas": "Otwieranie obszarów dla linku…",
+    "keys": "Przygotowywanie linku…",
+    "areas": "Otwieranie grup dla linku…",
     "role": "Łączenie linku z rolą…",
-    "intake": "Tworzenie klucza przyjęć obszaru dla osób bez konta…",
+    "intake": "Przygotowywanie grupy dla osób bez konta…",
     "seal": "Pieczętowanie linku…"
   },
   "needPassword": "Najpierw podaj hasło.",
@@ -94,14 +94,14 @@
     "noPerson": "Konto nie prowadzi jeszcze żadnej osoby.",
     "pickRole": "Wybierz rolę, którą daje link — albo utwórz nową.",
     "nameRole": "Nazwij nową rolę.",
-    "pickAreas": "Zaznacz obszary, do których nowa rola daje dostęp.",
+    "pickAreas": "Zaznacz grupy, do których nowa rola daje dostęp.",
     "nameLink": "Nazwij link — np. „Rada parafialna\" albo imię osoby.",
     "title": "Nowy link dostępu",
     "label": "Dla kogo / po co",
     "labelPlaceholder": "np. Rada parafialna",
     "labelHint": "Nazwę widzi ten, kto otworzy link — zanim dołączy.",
     "lead": "może też zapraszać innych do tej roli",
-    "roleHint": "Kto ma link, ma to, co daje rola. Zmienisz obszary roli — zmienią się dla wszystkich jej linków i formularzy.",
+    "roleHint": "Kto ma link, ma to, co daje rola. Zmienisz grupy roli — zmienią się dla wszystkich jej linków i formularzy.",
     "once": "Jednorazowy — po dołączeniu jednej osoby do konta link przestaje działać (wcześniej działa w każdej przeglądarce, w której go otwarto)",
     "validFor": "Ważny przez",
     "create": "Utwórz link"
@@ -150,13 +150,13 @@
     "warn": "Kto ma ten link, ma dostęp. Wysyłaj go tylko tym, dla których jest."
   },
   "shareDialog": {
-    "needPassword": "Najpierw podaj hasło — klucze nie są otwarte w tej karcie.",
+    "needPassword": "Najpierw podaj hasło — w tej karcie Twój dostęp jest zablokowany.",
     "failed": "Nie udało się utworzyć linku.",
     "title": "Udostępnij: {title}",
     "public": "To jest publiczne — wystarczy ten adres. Kto go otworzy, zobaczy to bez logowania.",
     "ready": "Link gotowy. Kto go otworzy, ma dostęp od razu.",
-    "lede": "Link daje rolę — a rola dostęp do swoich obszarów. Otworzy się od razu tutaj.",
-    "ledeAim": "Link daje rolę — a rola dostęp do swoich obszarów. Otworzy się od razu tutaj: {aim}.",
+    "lede": "Link daje rolę — a rola dostęp do swoich grup. Otworzy się od razu tutaj.",
+    "ledeAim": "Link daje rolę — a rola dostęp do swoich grup. Otworzy się od razu tutaj: {aim}.",
     "lead": "może też zapraszać innych",
     "more": "Nazwa, ważność, jednorazowy",
     "name": "Nazwa linku (widzi ją ten, kto go otworzy)",
@@ -195,13 +195,13 @@
     "joined": "Dołączono",
     "joinedLede": "Masz teraz dostęp: {access}. Działa na każdym urządzeniu, na którym się zalogujesz.",
     "goOn": "Przejdź dalej",
-    "seeAreas": "Zobacz obszary",
+    "seeAreas": "Zobacz grupy",
     "access": "Dostęp",
     "validUntil": "Ważne do",
     "validUntilLink": "Ważny do",
     "link": "Link",
     "opens": "Otwiera",
-    "unlockWhy": "Żeby dołączyć, podaj hasło — klucze otwierają się tylko u Ciebie.",
+    "unlockWhy": "Żeby dołączyć, podaj hasło — odblokowanie dzieje się tylko u Ciebie.",
     "noPerson": "Konto nie prowadzi jeszcze żadnej osoby — załóż ją w Rolach, potem wróć do tego linku.",
     "failed": "Nie udało się dołączyć.",
     "as": "Dołączam jako",
@@ -211,13 +211,13 @@
     "haveAccount": "Masz konto?",
     "noSuchLink": "Takiego linku nie ma — skopiuj go jeszcze raz w całości.",
     "linkNamed": "Link z dostępem: {label}",
-    "guest": "Działa w tej przeglądarce, bez logowania — na stronach tych obszarów.",
-    "guestCalendar": "Działa w tej przeglądarce, bez logowania — na stronach tych obszarów i w ich kalendarzu.",
-    "guestCalendarWrites": "Działa w tej przeglądarce, bez logowania — na stronach tych obszarów i w ich kalendarzu, także dopisywanie terminów."
+    "guest": "Działa w tej przeglądarce, bez logowania — na stronach tych grup.",
+    "guestCalendar": "Działa w tej przeglądarce, bez logowania — na stronach tych grup i w ich kalendarzu.",
+    "guestCalendarWrites": "Działa w tej przeglądarce, bez logowania — na stronach tych grup i w ich kalendarzu, także dopisywanie terminów."
   },
   "person": {
     "needName": "Podaj imię i nazwisko.",
     "dead": "Ten link już nie działa w tej przeglądarce.",
-    "noKeys": "Ten link nie otwiera kluczy tego obszaru."
+    "noKeys": "Ten link nie daje dostępu do tej grupy."
   }
 }

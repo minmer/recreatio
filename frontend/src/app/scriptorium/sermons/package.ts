@@ -13,6 +13,8 @@
  *                           the only project of the document)
  *   again with the files    a record whose stored twin (same id, else same package path) already has the file takes it over:
  *                           nothing is uploaded twice, no material is added twice
+ *   a recording named nowhere  said where it fits by the date and time in its name (`deliveryFor`, the one function of
+ *                           folder, Zapis and package) — never attached on its own: the document names it
  *   larger than 50 MB       not uploaded; a warning, and a web address in its place when the author gives one
  * </code>
  */
@@ -23,6 +25,7 @@ import { zipData, zipEntries, ZipError, type ZipEntry } from '../../cogita/media
 import { kindOf, slug, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { transcriptFrom } from './transcript';
 import { fileLimit } from '../../cogita/media/fileLimit';
+import { deliveryFor } from './home/folderMatch';
 
 /** The document inside the ZIP. */
 export const PACKAGE_DOC = 'scriptorium.json';
@@ -153,6 +156,8 @@ export interface PackageReport {
   readonly tooBig: readonly (FileSlot & { readonly size: number; readonly address: string; readonly limit: number })[];
   /** Files of the package nobody names. */
   readonly unused: readonly string[];
+  /** 2026-12-25 — of those, the recordings whose name says which delivery of the document they belong to. */
+  readonly fits?: readonly { readonly path: string; readonly date: string; readonly title: string }[];
   /** `x.vtt` found beside `x.mp3`. */
   readonly paired: readonly { readonly media: string; readonly vtt: string; readonly title: string }[];
   /** Deliveries whose transcript is read from the VTT. */
@@ -345,9 +350,15 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   }
   for (const p of paired) used.add(p.vtt);
   const unused = paths.filter((p) => !used.has(p) && !loosePdfs.includes(p));
+  const deliveries = list.flatMap((raw, i): LibEntry[] => (isObj(raw) && raw.kind === 'delivery' && isObj(raw.data) ? [{ id: typeof raw.id === 'string' && raw.id !== '' ? raw.id : `#${i}`, kind: 'delivery', data: raw.data }] : []));
+  const fits = unused.filter((p) => AUDIO_VIDEO.has(ext(p))).flatMap((path) => {
+    const fit = deliveryFor(path.split('/').pop() ?? path, deliveries);
+    const d = fit.delivery === null ? undefined : deliveries.find((x) => x.id === fit.delivery);
+    return d === undefined ? [] : [{ path, date: str(d.data, 'date'), title: str(d.data, 'occasion') || str(d.data, 'place') }];
+  });
   return {
     doc: copy,
-    report: { files: files.filter((f) => cleanPath(f.path).toLowerCase() !== PACKAGE_DOC), slots, upload, kept, missing, tooBig, unused, paired, transcripts, pdfs, loosePdfs }
+    report: { files: files.filter((f) => cleanPath(f.path).toLowerCase() !== PACKAGE_DOC), slots, upload, kept, missing, tooBig, unused, fits, paired, transcripts, pdfs, loosePdfs }
   };
 }
 
@@ -466,7 +477,7 @@ export function packageWarnings(report: PackageReport): string[] {
   return [
     ...report.missing.map((s) => t('sermonPictures.package.missing', { where: where(s) })),
     ...report.tooBig.map((s) => t(s.address === '' ? 'sermonPictures.package.tooBig' : 'sermonPictures.package.tooBigAddress', { where: where(s), mb: Math.round(s.size / 1048576), limit: Math.round(s.limit / 1048576), address: s.address })),
-    ...report.unused.map((path) => t('sermonPictures.package.unused', { path })),
+    ...report.unused.map((path) => { const fit = report.fits?.find((f) => f.path === path); return fit === undefined ? t('sermonPictures.package.unused', { path }) : t('sermonPictures.package.unusedFits', { path, date: fit.date, title: fit.title || '—' }); }),
     ...report.loosePdfs.map((path) => t('sermonPictures.package.loosePdf', { path }))
   ];
 }

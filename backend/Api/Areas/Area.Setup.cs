@@ -51,19 +51,19 @@ public static partial class Area
         app.MapPost("/workspace/area/{id:guid}/parent", SetParentAsync);
     }
 
-    private static async Task<bool> SetupTablesAsync(SqlConnection connection, CancellationToken ct)
+    internal static async Task<bool> SetupTablesAsync(SqlConnection connection, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID('app.area_setup_history') IS NULL THEN 0 ELSE 1 END;", connection);
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
 
-    private const string NoSetupTables = "Migracja 0137 (wspólnoty) nie jest jeszcze zastosowana na serwerze.";
+    internal const string NoSetupTables = "Migracja 0137 (wspólnoty) nie jest jeszcze zastosowana na serwerze.";
 
-    private const string NoKeptColumn =
+    internal const string NoKeptColumn =
         "Migracja 0148 nie jest jeszcze zastosowana na serwerze — poprzednia wersja nie zostałaby zachowana, więc nic nie zapisano.";
 
     /// <summary>0148: kann der Verlauf eine Fassung als „kept" halten?</summary>
-    private static async Task<bool> SetupKeepsAsync(SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
+    internal static async Task<bool> SetupKeepsAsync(SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT CASE WHEN COL_LENGTH('app.area_setup_history', 'kept') IS NULL THEN 0 ELSE 1 END;", connection, tx);
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
@@ -122,20 +122,7 @@ public static partial class Area
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        byte[] blob = [];
-        if (!string.IsNullOrEmpty(body.Sealed))
-        {
-            try { blob = Base64Url.Decode(body.Sealed); }
-            catch (FormatException) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny dokument."); return; }
-            if (blob.Length > SetupMaxBytes) { await Fail(ctx, StatusCodes.Status413PayloadTooLarge, "Dokument wspólnoty jest za duży (najwyżej 2 MB)."); return; }
-        }
-        if (body.Epoch < 1) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna epoka."); return; }
-        Guid? roleId = null;
-        if (body.RoleId is not null)
-        {
-            if (!Guid.TryParse(body.RoleId, out var parsed)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna rola."); return; }
-            roleId = parsed;
-        }
+        if (ReadSetup(body, out var blob, out var roleId) is { } wrong) { await Fail(ctx, wrong.Status, wrong.Error); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var saved = await SaveSetupAsync(connection, who.Value.AccountId, id, body.Epoch, blob, body.Version, roleId, body.KeepPrevious == true, ctx.RequestAborted);
@@ -154,7 +141,7 @@ public static partial class Area
     {
         var now = DateTimeOffset.UtcNow;
         if (!await MayAsync(connection, accountId, id, Capability.Admin, ct))
-            return new(StatusCodes.Status403Forbidden, "Ustawienia wspólnoty zmienia ten, kto prowadzi ten obszar.", 0, now, false);
+            return new(StatusCodes.Status403Forbidden, SetupNotAdmin, 0, now, false);
         if (!await SetupTablesAsync(connection, ct)) return new(StatusCodes.Status503ServiceUnavailable, NoSetupTables, 0, now, false);
         var keeps = await SetupKeepsAsync(connection, null, ct);
         if (keepPrevious && !keeps) return new(StatusCodes.Status503ServiceUnavailable, NoKeptColumn, 0, now, false);
@@ -170,7 +157,7 @@ public static partial class Area
         if ((readVersion ?? 0) != (had ?? 0))
         {
             await tx.RollbackAsync(ct);
-            return new(StatusCodes.Status409Conflict, "Ktoś zmienił ustawienia wspólnoty w międzyczasie — odśwież i spróbuj jeszcze raz.", 0, now, false);
+            return new(StatusCodes.Status409Conflict, SetupConflict, 0, now, false);
         }
 
         var kept = keepPrevious && had is not null;
@@ -205,25 +192,54 @@ public static partial class Area
         }
 
         var version = (had ?? 0) + 1;
-        await using (var write = new SqlCommand(blob.Length == 0
+        await WriteSetupAsync(connection, tx, id, epoch, blob, version, roleId, now, ct);
+        await tx.CommitAsync(ct);
+        return new(StatusCodes.Status200OK, null, blob.Length == 0 ? 0 : version, now, kept);
+    }
+
+    internal const string SetupNotAdmin = "Ustawienia wspólnoty zmienia ten, kto prowadzi ten obszar.";
+    internal const string SetupConflict = "Ktoś zmienił ustawienia wspólnoty w międzyczasie — odśwież i spróbuj jeszcze raz.";
+
+    /// <summary>Was am Dokument selbst nicht stimmt (400, zu groß 413) — oder <c>null</c>.</summary>
+    internal static (int Status, string Error)? ReadSetup(SetupRequest body, out byte[] blob, out Guid? roleId)
+    {
+        blob = [];
+        roleId = null;
+        if (!string.IsNullOrEmpty(body.Sealed))
+        {
+            try { blob = Base64Url.Decode(body.Sealed); }
+            catch (FormatException) { return (StatusCodes.Status400BadRequest, "Nieczytelny dokument."); }
+            if (blob.Length > SetupMaxBytes) return (StatusCodes.Status413PayloadTooLarge, "Dokument wspólnoty jest za duży (najwyżej 2 MB).");
+        }
+        if (body.Epoch < 1) return (StatusCodes.Status400BadRequest, "Nieczytelna epoka.");
+        if (body.RoleId is not null)
+        {
+            if (!Guid.TryParse(body.RoleId, out var parsed)) return (StatusCodes.Status400BadRequest, "Nieczytelna rola.");
+            roleId = parsed;
+        }
+        return null;
+    }
+
+    /// <summary>Die neue Fassung schreiben; <paramref name="blob"/> leer löscht das Dokument.</summary>
+    internal static async Task WriteSetupAsync(
+        SqlConnection connection, SqlTransaction tx, Guid id, int epoch, byte[] blob, int version, Guid? roleId,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        await using var write = new SqlCommand(blob.Length == 0
             ? "DELETE FROM app.area_setup WHERE area_id = @area;"
             : """
               UPDATE app.area_setup SET epoch = @epoch, sealed_blob = @blob, version = @version, role_id = @role, updated_at = @now WHERE area_id = @area;
               IF @@ROWCOUNT = 0
                   INSERT INTO app.area_setup (area_id, epoch, sealed_blob, version, role_id, updated_at)
                   VALUES (@area, @epoch, @blob, @version, @role, @now);
-              """, connection, tx))
-        {
-            write.Parameters.AddWithValue("@area", id);
-            write.Parameters.AddWithValue("@epoch", epoch);
-            write.Parameters.AddWithValue("@blob", blob);
-            write.Parameters.AddWithValue("@version", version);
-            write.Parameters.AddWithValue("@role", (object?)roleId ?? DBNull.Value);
-            write.Parameters.AddWithValue("@now", now);
-            await write.ExecuteNonQueryAsync(ct);
-        }
-        await tx.CommitAsync(ct);
-        return new(StatusCodes.Status200OK, null, blob.Length == 0 ? 0 : version, now, kept);
+              """, connection, tx);
+        write.Parameters.AddWithValue("@area", id);
+        write.Parameters.AddWithValue("@epoch", epoch);
+        write.Parameters.AddWithValue("@blob", blob);
+        write.Parameters.AddWithValue("@version", version);
+        write.Parameters.AddWithValue("@role", (object?)roleId ?? DBNull.Value);
+        write.Parameters.AddWithValue("@now", now);
+        await write.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Die vorigen Fassungen (neueste zuerst) — für den, der den Bereich führt.</summary>

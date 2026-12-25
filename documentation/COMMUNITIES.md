@@ -146,3 +146,12 @@ Einheit und darüber, nicht den Nachbarn; alter Link nach Umzug tot) wurden in �
 
 **Nur vorgeschlagen, nicht ausgeführt:** Umzug eines Krąg zwischen Rejony und Wechsel der Para mit dem Wzorzec (gleicher
 Mechanismus wie in §5 geprüft); Einbettung als Widget; Anmeldung mit Link + Konto und Seitenbearbeitung durch die Para.
+
+## 7. Vorlagen für Gruppen (2026-12-25)
+
+Dasselbe Format beschreibt auch **eine einzelne Gruppe aus einer Vorlage** („Nowa grupa“, PEOPLE-AND-GROUPS.md §21):
+ein Dokument `recreatio/community` mit Positionen, einem Bauplan und einer Einheit `{ "from": "<bauplan>" }`. Neu im
+Format: `words` (Namen auf en/de/pl) an Positionen und Bauplänen, `learns` und `link: { "days" }` an Positionen,
+`things`, `under` und `rename` am Bauplan (`communityJson.ts` liest sie, die Beschreibung nennt sie). Eine Wspólnota
+übergeht `learns`, `link` und `things` (sie gibt jeder Person ihren eigenen Link); eine Gruppe aus einer Vorlage ist
+keine Wspólnota: ihr Dokument hat die Art `group`, und der Import einer Wspólnota lehnt einen solchen Bereich ab.

@@ -28,19 +28,91 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.Id, out var roleId) || !Guid.TryParse(body.HolderRoleId, out var holderId)
-            || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
+        var wrong = ReadCreate(body, out var roleId, out var holderId, out var edgeId, out var kind, out var createdAt);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
-        var kind = (body.Kind ?? string.Empty).Trim();
-        if (kind is not ("role" or "group" or "person"))
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+
+        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
+        if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
+        var reachable = RoleGraph.Reachable(person.Value, Held(edges));
+
+        var holder = roles.FirstOrDefault(r => r.Id == holderId);
+        if (holder is null || !reachable.Contains(holderId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Rodzaj: rola, grupa albo osoba.");
+            await tx.RollbackAsync(ctx.RequestAborted);
+
+            // „Nicht erreichbar" und „gibt es nicht" bekommen dieselbe Antwort:
+            // der Unterschied wäre eine Auskunft über fremde Rollen.
+            await Fail(ctx, StatusCodes.Status403Forbidden, NotYours);
             return;
         }
+
+        if (roles.Any(r => r.Id == roleId))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, RoleExists);
+            return;
+        }
+
+        /*
+         * DAS KONTO HAELT NUR PERSONEN (0040). Ein Amt direkt am Konto hiesse:
+         * es gehoert niemandem Bestimmten, und wer es einem Nachfolger
+         * uebergibt, muesste das Konto mitgeben.
+         */
+        if (holderId == person.Value && kind != "person")
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict,
+                "Konto prowadzi tylko osoby. Rolę albo grupę załóż pod osobą.");
+            return;
+        }
+
+        /* Eine neue Rolle wird GEFUEHRT — alles andere waere eine Rolle, die
+           niemand oeffnen kann. */
+        if (!VerifyEdge(holder.SignPublic, edgeId, holderId, roleId, holderId, createdAt,
+                Base64Url.Decode(body.Edge.Signature), HoldsEdge))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status400BadRequest, EdgeUnsigned);
+            return;
+        }
+
+        await InsertCreatedAsync(connection, tx, roleId, kind, holderId, edgeId, createdAt, body, ctx.RequestAborted);
+
+        await tx.CommitAsync(ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(roleId), kind });
+    }
+
+    internal const string NotYours = "Ta rola nie jest Twoja.";
+    internal const string RoleExists = "Taka rola już istnieje.";
+    internal const string EdgeUnsigned = "Podpis krawędzi się nie zgadza.";
+
+    /// <summary>
+    /// Was an einer neuen Rolle selbst nicht stimmt (alles 400) — oder <c>null</c>: Kennungen, Art, Schlüsselfelder,
+    /// das Datum der Kante. Auch für die Gruppe in einem Zug (Groups.cs).
+    /// </summary>
+    internal static string? ReadCreate(
+        CreateRequest body, out Guid roleId, out Guid holderId, out Guid edgeId, out string kind, out DateTimeOffset createdAt)
+    {
+        holderId = edgeId = Guid.Empty;
+        kind = string.Empty;
+        createdAt = default;
+
+        if (!Guid.TryParse(body.Id, out roleId) || !Guid.TryParse(body.HolderRoleId, out holderId)
+            || body.Edge is null || !Guid.TryParse(body.Edge.Id, out edgeId))
+            return "Nieczytelny identyfikator.";
+
+        kind = (body.Kind ?? string.Empty).Trim();
+        if (kind is not ("role" or "group" or "person")) return "Rodzaj: rola, grupa albo osoba.";
 
         /*
          * `person` WAR hier verboten, mit der Begruendung, es gaebe sonst
@@ -64,78 +136,28 @@ public static partial class Roles
          * und sie ist es ueber den Zeiger — nicht ueber das Wort.
          */
 
-        if (!TryBlobs(ctx, out var fail,
-                (body.WrapPublicKey, "wrapPublicKey"), (body.SignPublicKey, "signPublicKey"),
-                (body.WrapPrivateSealed, "wrapPrivateSealed"), (body.SignPrivateSealed, "signPrivateSealed"),
-                (body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature")))
-        {
-            await fail;
-            return;
-        }
+        var blobs = BlobsError(
+            (body.WrapPublicKey, "wrapPublicKey"), (body.SignPublicKey, "signPublicKey"),
+            (body.WrapPrivateSealed, "wrapPrivateSealed"), (body.SignPrivateSealed, "signPrivateSealed"),
+            (body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature"));
+        if (blobs is not null) return blobs;
 
-        var createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
-        if (!IsFresh(createdAt))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Data podpisu nie zgadza się z zegarem.");
-            return;
-        }
+        createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
+        return IsFresh(createdAt) ? null : "Data podpisu nie zgadza się z zegarem.";
+    }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
-
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-
-        var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
-        var reachable = RoleGraph.Reachable(person.Value, Held(edges));
-
-        var holder = roles.FirstOrDefault(r => r.Id == holderId);
-        if (holder is null || !reachable.Contains(holderId))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-
-            // „Nicht erreichbar" und „gibt es nicht" bekommen dieselbe Antwort:
-            // der Unterschied wäre eine Auskunft über fremde Rollen.
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola nie jest Twoja.");
-            return;
-        }
-
-        if (roles.Any(r => r.Id == roleId))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Taka rola już istnieje.");
-            return;
-        }
-
-        /*
-         * DAS KONTO HAELT NUR PERSONEN (0040). Ein Amt direkt am Konto hiesse:
-         * es gehoert niemandem Bestimmten, und wer es einem Nachfolger
-         * uebergibt, muesste das Konto mitgeben.
-         */
-        if (holderId == person.Value && kind != "person")
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict,
-                "Konto prowadzi tylko osoby. Rolę albo grupę załóż pod osobą.");
-            return;
-        }
-
-        /* Eine neue Rolle wird GEFUEHRT — alles andere waere eine Rolle, die
-           niemand oeffnen kann. */
-        if (!VerifyEdge(holder.SignPublic, edgeId, holderId, roleId, holderId, createdAt,
-                Base64Url.Decode(body.Edge.Signature), HoldsEdge))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis krawędzi się nie zgadza.");
-            return;
-        }
-
-        await InsertRoleAsync(connection, tx, roleId, kind, body, ctx.RequestAborted);
+    /// <summary>
+    /// Schreibt die geprüfte neue Rolle: Rolle, führende Kante, Schlüssel für den Halter.
+    /// </summary>
+    internal static async Task InsertCreatedAsync(
+        SqlConnection connection, SqlTransaction tx, Guid roleId, string kind, Guid holderId, Guid edgeId,
+        DateTimeOffset createdAt, CreateRequest body, CancellationToken ct)
+    {
+        await InsertRoleAsync(connection, tx, roleId, kind, body, ct);
         await InsertEdgeAsync(connection, tx, edgeId, holderId, roleId, holderId, createdAt,
-            Base64Url.Decode(body.Edge.Signature), HoldsEdge, ctx.RequestAborted);
+            Base64Url.Decode(body.Edge.Signature), HoldsEdge, ct);
         await InsertGrantAsync(connection, tx, holderId, roleId, Base64Url.Decode(body.GrantSealedBlob),
-            holderId, ctx.RequestAborted);
+            holderId, ct);
 
         /*
          * DER SIGNIERSCHLUESSEL, wenn die Rolle in getrennter Form entsteht
@@ -144,11 +166,8 @@ public static partial class Roles
         if (body.SignGrantSealedBlob is not null)
         {
             await InsertGrantAsync(connection, tx, holderId, roleId,
-                Base64Url.Decode(body.SignGrantSealedBlob), holderId, ctx.RequestAborted, "role_sign");
+                Base64Url.Decode(body.SignGrantSealedBlob), holderId, ct, "role_sign");
         }
-
-        await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(roleId), kind });
     }
 
     /* -- Weitergeben -------------------------------------------------------- */
@@ -169,48 +188,10 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Guid.TryParse(body.HolderRoleId, out var holderId) || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
+        var wrong = ReadHolder(body, out var holderId, out var edgeId, out var edgeKind, out var createdAt);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
-            return;
-        }
-
-        if (!TryBlobs(ctx, out var fail, (body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature")))
-        {
-            await fail;
-            return;
-        }
-
-        /*
-         * DIE ART DER KANTE (0032). Fehlt sie, ist es `holds` — so hiess es,
-         * bevor es eine Wahl gab, und wer nichts schickt, hat auch nichts
-         * anderes unterschrieben.
-         */
-        var edgeKind = body.EdgeKind ?? HoldsEdge;
-
-        if (!IsEdgeKind(edgeKind))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest,
-                "Rodzaj powiązania: holds, write albo read.");
-            return;
-        }
-
-        /*
-         * STILLSCHWEIGEND ZU VERWERFEN WAERE SCHLIMMER als abzulehnen: der
-         * Aufrufer glaubte dann, er habe jemandem das Unterschreiben gegeben,
-         * und niemand saehe, dass es nicht geschah.
-         */
-        if (body.SignGrantSealedBlob is not null && edgeKind != HoldsEdge)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest,
-                "Klucz podpisu należy tylko do prowadzenia roli — nie do odczytu ani zapisu.");
-            return;
-        }
-
-        var createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
-        if (!IsFresh(createdAt))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Data podpisu nie zgadza się z zegarem.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
@@ -263,35 +244,11 @@ public static partial class Roles
             return;
         }
 
-        /*
-         * DIESELBE ART ZWEIMAL ist dieselbe Zusage doppelt — und bleibt
-         * abgelehnt. VERSCHIEDENE Arten nebeneinander sind dagegen sinnvoll:
-         * wer eine Rolle fuehrt, kann daneben eine Schreibkante von woanders
-         * haben, und welche zaehlt, entscheidet die Aufloesung.
-         *
-         * Vor 0032 gab es nur eine Art, und da war „dieselbe Paarung" und
-         * „dieselbe Zusage" dasselbe. Jetzt nicht mehr.
-         */
-        if (edges.Any(e => e.From == holderId && e.To == id && e.Kind == edgeKind))
+        var bad = CheckNewEdge(edges, links, holder, id, edgeId, edgeKind, createdAt, body.Edge.Signature, out var status);
+        if (bad is not null)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ta rola już to trzyma na tym stopniu.");
-            return;
-        }
-
-        if (RoleGraph.WouldCreateCycle(holderId, id, links))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict,
-                "To zamknęłoby krąg: obie role otwierałyby się nawzajem.");
-            return;
-        }
-
-        if (!VerifyEdge(holder.SignPublic, edgeId, holderId, id, holderId, createdAt,
-                Base64Url.Decode(body.Edge.Signature), edgeKind))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis krawędzi się nie zgadza.");
+            await Fail(ctx, status, bad);
             return;
         }
 
@@ -305,10 +262,83 @@ public static partial class Roles
             return;
         }
 
+        await InsertHolderAsync(connection, tx, id, holderId, edgeId, edgeKind, createdAt, body, ctx.RequestAborted);
+
+        await tx.CommitAsync(ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(edgeId) });
+    }
+
+    /// <summary>Was an einem neuen Halter selbst nicht stimmt (alles 400) — oder <c>null</c>.</summary>
+    internal static string? ReadHolder(
+        HolderRequest body, out Guid holderId, out Guid edgeId, out string edgeKind, out DateTimeOffset createdAt)
+    {
+        edgeId = Guid.Empty;
+        edgeKind = HoldsEdge;
+        createdAt = default;
+
+        if (!Guid.TryParse(body.HolderRoleId, out holderId) || body.Edge is null || !Guid.TryParse(body.Edge.Id, out edgeId))
+            return "Nieczytelny identyfikator.";
+
+        var blobs = BlobsError((body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature"));
+        if (blobs is not null) return blobs;
+
+        /*
+         * DIE ART DER KANTE (0032). Fehlt sie, ist es `holds` — so hiess es,
+         * bevor es eine Wahl gab, und wer nichts schickt, hat auch nichts
+         * anderes unterschrieben.
+         */
+        edgeKind = body.EdgeKind ?? HoldsEdge;
+        if (!IsEdgeKind(edgeKind)) return "Rodzaj powiązania: holds, write albo read.";
+
+        /*
+         * STILLSCHWEIGEND ZU VERWERFEN WAERE SCHLIMMER als abzulehnen: der
+         * Aufrufer glaubte dann, er habe jemandem das Unterschreiben gegeben,
+         * und niemand saehe, dass es nicht geschah.
+         */
+        if (body.SignGrantSealedBlob is not null && edgeKind != HoldsEdge)
+            return "Klucz podpisu należy tylko do prowadzenia roli — nie do odczytu ani zapisu.";
+
+        createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
+        return IsFresh(createdAt) ? null : "Data podpisu nie zgadza się z zegarem.";
+    }
+
+    /// <summary>
+    /// Die neue Kante gegen den Graphen: dieselbe Art doppelt (409), ein Kreis (409), die Unterschrift des Halters (400).
+    /// </summary>
+    internal static string? CheckNewEdge(
+        IEnumerable<EdgeRow> edges, IReadOnlyCollection<RoleGraph.Edge> links, RoleRow holder, Guid id, Guid edgeId,
+        string edgeKind, DateTimeOffset createdAt, string signature, out int status)
+    {
+        /*
+         * DIESELBE ART ZWEIMAL ist dieselbe Zusage doppelt — und bleibt
+         * abgelehnt. VERSCHIEDENE Arten nebeneinander sind dagegen sinnvoll:
+         * wer eine Rolle fuehrt, kann daneben eine Schreibkante von woanders
+         * haben, und welche zaehlt, entscheidet die Aufloesung.
+         *
+         * Vor 0032 gab es nur eine Art, und da war „dieselbe Paarung" und
+         * „dieselbe Zusage" dasselbe. Jetzt nicht mehr.
+         */
+        status = StatusCodes.Status409Conflict;
+        if (edges.Any(e => e.From == holder.Id && e.To == id && e.Kind == edgeKind))
+            return "Ta rola już to trzyma na tym stopniu.";
+
+        if (RoleGraph.WouldCreateCycle(holder.Id, id, links))
+            return "To zamknęłoby krąg: obie role otwierałyby się nawzajem.";
+
+        status = StatusCodes.Status400BadRequest;
+        return VerifyEdge(holder.SignPublic, edgeId, holder.Id, id, holder.Id, createdAt,
+            Base64Url.Decode(signature), edgeKind) ? null : EdgeUnsigned;
+    }
+
+    /// <summary>Schreibt den geprüften Halter: Kante, Schlüssel, bei <c>holds</c> auch den Signierschlüssel.</summary>
+    internal static async Task InsertHolderAsync(
+        SqlConnection connection, SqlTransaction tx, Guid id, Guid holderId, Guid edgeId, string edgeKind,
+        DateTimeOffset createdAt, HolderRequest body, CancellationToken ct)
+    {
         await InsertEdgeAsync(connection, tx, edgeId, holderId, id, holderId, createdAt,
-            Base64Url.Decode(body.Edge.Signature), edgeKind, ctx.RequestAborted);
+            Base64Url.Decode(body.Edge.Signature), edgeKind, ct);
         await InsertGrantAsync(connection, tx, holderId, id, Base64Url.Decode(body.GrantSealedBlob),
-            holderId, ctx.RequestAborted);
+            holderId, ct);
 
         /*
          * NUR WER FUEHRT, DARF UNTERSCHREIBEN (0034).
@@ -322,11 +352,8 @@ public static partial class Roles
         if (body.SignGrantSealedBlob is not null && edgeKind == HoldsEdge)
         {
             await InsertGrantAsync(connection, tx, holderId, id,
-                Base64Url.Decode(body.SignGrantSealedBlob), holderId, ctx.RequestAborted, "role_sign");
+                Base64Url.Decode(body.SignGrantSealedBlob), holderId, ct, "role_sign");
         }
-
-        await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(edgeId) });
     }
 
     /// <summary>

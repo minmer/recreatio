@@ -105,9 +105,14 @@ public static partial class Form
                     return;
                 }
 
+                /*
+                 * 2026-12-25 (0154): die Hülle für das Amt kommt NEBEN den RSA-Umschlag (`wrapped_key`), nicht an
+                 * seine Stelle — vorher wurde er hier geleert. Leeren tut ihn erst der Betreiber, mit Vorschau
+                 * (SignInOperator.cs, „forms").
+                 */
                 await using var cmd = new SqlCommand("""
                     UPDATE v
-                       SET v.office_key_sealed = @blob, v.wrapped_key = NULL
+                       SET v.office_key_sealed = @blob
                       FROM app.registration_value v
                       JOIN app.registration r ON r.id = v.registration_id
                      WHERE v.registration_id = @reg AND v.field_id = @field

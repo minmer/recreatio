@@ -461,5 +461,22 @@
     "tower": "wieża",
     "story": "opowieść",
     "lab": "laboratorium"
+  },
+  "closed": {
+    "story": "Na razie zamknięte.",
+    "storyTowers": "Na razie zamknięte. Otworzy się, gdy zdobędziesz:",
+    "labTowers": {
+      "one": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze jedną z tych wież:",
+      "few": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze {count} z tych wież:",
+      "many": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze {count} z tych wież:",
+      "other": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze {count} z tych wież:"
+    },
+    "more": {
+      "one": "i jeszcze {count} — wszystkie na jego stronie (⋯)",
+      "few": "i jeszcze {count} — wszystkie na jego stronie (⋯)",
+      "many": "i jeszcze {count} — wszystkie na jego stronie (⋯)",
+      "other": "i jeszcze {count} — wszystkie na jego stronie (⋯)"
+    },
+    "way": "Pokaż mi drogę do: {name}"
   }
 }

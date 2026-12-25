@@ -60,7 +60,7 @@ import { fieldData, textTypeKind } from '../cogita/kinds';
 import { FIELD_TYPE_LABEL, FIELD_TYPES, labelOf, tellOf, VALUE_STATE_LABEL, VALUE_STATES, type KindDef } from '../cogita/schema';
 import { QUESTION_TYPES } from '../cogita/questionTypes';
 import { readTextsOfBase } from '../cogita/readTexts';
-import type { LibraryKind } from '../library/library';
+import { isNotesLibrary, type ShownKind } from '../library/library';
 import { bibleDoc, markupDoc } from '../library/libraryJson';
 import { langLoaded, loadLang, t, withLang, type Lang } from '../core/i18n';
 import {
@@ -94,7 +94,7 @@ export const MAX_TEXT_OBJECT = 8 * 1024 * 1024;
 /** Ein Behälter des Links: sein Speicher, seine Art, sein Name — und (2026-10-24) die Texte, die in ihm liegen, geöffnet. */
 export interface ScopePart {
   readonly store: LibraryStore;
-  readonly kind: LibraryKind;
+  readonly kind: ShownKind;
   readonly name: string;
   readonly texts?: readonly ScopeText[];
   /** 2026-10-30 — wer den Behälter liest (aus der Zeile der Bibliothek, wie „Kto czyta"): die Mitglieder, jeder, oder die Mitglieder, bis er geöffnet ist. */
@@ -240,7 +240,7 @@ export interface SnapshotKind {
 export interface SnapshotDoc {
   readonly v: typeof SNAPSHOT_VERSION;
   readonly library: string;
-  readonly part: LibraryKind;
+  readonly part: ShownKind;
   readonly name: string;
   readonly madeAt: string;
   readonly notes: string;
@@ -270,7 +270,7 @@ const BASE_NOTES = (): string => t('aiAccess.snap.base', {
   markup: markupDoc()
 });
 
-const NOTES: Readonly<Record<LibraryKind, () => string>> = {
+const NOTES: Readonly<Record<ShownKind, () => string>> = {
   liturgy: () => t('aiAccess.snap.liturgy'),
   books: () => t('aiAccess.snap.books', { bible: bibleDoc() }),
   writing: () => t('aiAccess.snap.writing', { markup: markupDoc() }),
@@ -327,7 +327,7 @@ function scopeLookup(parts: readonly ScopePart[], bases: ReadonlyMap<string, Cog
   return look;
 }
 
-const order = (kind: LibraryKind): number => (kind === 'books' ? 0 : kind === 'writing' ? 1 : 2);
+const order = (kind: ShownKind): number => (kind === 'books' ? 0 : kind === 'writing' ? 1 : 2);
 
 /**
  * WORAUF EIN EINTRAG ZEIGT — überall in seinen Daten: Kennungen in Feldern
@@ -611,6 +611,7 @@ export function chunkBlocks(blocks: readonly SnapshotBlock[], max = CHUNK_JSON):
  * Text, den sein Besitzer für AI ausgeschaltet hat (`ai: false` am Text), steht mit `excluded` im Verzeichnis, ohne Stücke.
  */
 export async function snapshotTextObjects(scope: readonly ScopePart[], libraryId: string, hash: (json: string) => Promise<string> = sha256Hex): Promise<TextObjects> {
+  refuseNotes(scope.find((p) => p.store.libraryId === libraryId), libraryId);
   const texts = scope.find((p) => p.store.libraryId === libraryId)?.texts ?? [];
   const full = snapshotTexts(texts, scopeLookup(scope, basesOf(scope)), true);
   const chunks = new Map<string, string>();
@@ -671,8 +672,17 @@ function kindsFor(part: ScopePart, lib: CogitaLibrary | undefined, entries: read
  * (`scripts/app-library-check.mjs`). Holen, packen und versiegeln:
  * `aiAccess.ts`.
  */
+/**
+ * 2026-12-25 (package 5) — MY NOTES ARE NEVER IN AN AI COPY: not even when the service asks for one (it never should). Known by the
+ * part's kind, by the store (`openNotes`) or by the list (`notesRowOf`) — any one of them is enough.
+ */
+function refuseNotes(part: ScopePart | undefined, libraryId: string): void {
+  if ((part?.kind as string | undefined) === 'notes' || part?.store.isNotes === true || isNotesLibrary(libraryId)) throw new Error(t('aiAccess.snap.notesNever'));
+}
+
 export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, madeAt: string, withTexts = true, setup?: SnapshotSetup, textIndex?: readonly IndexText[]): SnapshotDoc {
   const part = parts.find((p) => p.store.libraryId === libraryId);
+  refuseNotes(part, libraryId);
   if (part === undefined) throw new Error(t('aiAccess.snap.notInAccess'));
   const bases = basesOf(parts);
   const look = scopeLookup(parts, bases);
@@ -749,7 +759,7 @@ function basesOf(parts: readonly ScopePart[], linkWide = false): Map<string, Cog
     const lib = new CogitaLibrary(one.store, false);
     if (linkWide) lib.setSources(parts.filter((o) => o !== one).map((o) => ({ store: o.store, kind: o.kind, name: o.name })));
     else {
-      const sources: { store: LibraryStore; kind: LibraryKind; name: string }[] = [];
+      const sources: { store: LibraryStore; kind: ShownKind; name: string }[] = [];
       const seen = new Set<string>([one.store.libraryId]);
       const queue = [...readSettings(one.store.all().find((e) => e.kind === 'settings')?.data).sources];
       while (queue.length > 0 && sources.length < MAX_SOURCES) {

@@ -122,3 +122,10 @@
 @media (max-width: 30rem) {
   .wk-case-card { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* -- 0154: Anmeldung mit eigenen Schlüsseln (`shell/SignInOperator.tsx`) ------------------- */
+
+[data-sign-in-operator] .wk-check { display: flex; }
+[data-sign-in-operator] .wk-check > span { min-width: 0; overflow-wrap: anywhere; }
+[data-sign-in-operator] .wk-actions { flex-wrap: wrap; align-items: center; }
+[data-sign-in-operator] .wk-actions > p { margin: 0; flex: 1 1 14rem; }

@@ -15,7 +15,7 @@ public static partial class Roles
      * führt — Roles.Acts.cs. Die Regel für Linkrollen (nur, wer den Link anlegte) steht dort in SignersOf.
      */
 
-    private static async Task<Guid?> PersonRoleAsync(
+    internal static async Task<Guid?> PersonRoleAsync(
         SqlConnection connection, SqlTransaction? tx, Guid accountId, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(
@@ -25,7 +25,7 @@ public static partial class Roles
         return await cmd.ExecuteScalarAsync(ct) is Guid role ? role : null;
     }
 
-    private static async Task<(List<RoleRow> Roles, List<EdgeRow> Edges)> GraphAsync(
+    internal static async Task<(List<RoleRow> Roles, List<EdgeRow> Edges)> GraphAsync(
         SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
     {
         var roles = new List<RoleRow>();
@@ -70,15 +70,19 @@ public static partial class Roles
         return (roles, edges);
     }
 
-    private static async Task<List<(Guid Holder, Guid Granted, byte[] Blob, string Kind)>> GrantsAsync(
+    /// <summary>
+    /// 0154 — beide Hüllen: der RSA-Umschlag (<c>Blob</c>, leer, wenn der Betreiber ihn geleert hat) und die zweite unter
+    /// dem Schlüssel der haltenden Rolle (<c>Held</c>, <see cref="HeldGrants"/>). Mindestens eine ist da (0037).
+    /// </summary>
+    private static async Task<List<(Guid Holder, Guid Granted, byte[]? Blob, string Kind, byte[]? Held)>> GrantsAsync(
         SqlConnection connection, List<Guid> holders, CancellationToken ct)
     {
-        var grants = new List<(Guid, Guid, byte[], string)>();
+        var grants = new List<(Guid, Guid, byte[]?, string, byte[]?)>();
         if (holders.Count == 0) return grants;
 
         var names = string.Join(", ", holders.Select((_, i) => $"@h{i}"));
         await using var cmd = new SqlCommand(
-            $"SELECT role_id, key_ref, sealed_blob, key_kind FROM app.key_grant "
+            $"SELECT role_id, key_ref, sealed_blob, key_kind, sealed_held FROM app.key_grant "
             + $"WHERE key_kind IN (N'role', N'role_sign') AND destroyed_at IS NULL "
             + $"AND role_id IN ({names});", connection);
 
@@ -87,7 +91,8 @@ public static partial class Roles
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            grants.Add((reader.GetGuid(0), reader.GetGuid(1), (byte[])reader[2], reader.GetString(3)));
+            grants.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : (byte[])reader[2], reader.GetString(3),
+                reader.IsDBNull(4) ? null : (byte[])reader[4]));
         }
 
         return grants;
@@ -103,7 +108,7 @@ public static partial class Roles
     /// nicht an einem Teil davon.
     /// </para>
     /// </summary>
-    private static bool VerifyEdge(
+    internal static bool VerifyEdge(
         byte[] signerSpki, Guid edgeId, Guid from, Guid to, Guid signer,
         DateTimeOffset createdAt, byte[] signature, string edgeKind)
     {
@@ -129,13 +134,13 @@ public static partial class Roles
         }
     }
 
-    private static bool IsFresh(DateTimeOffset at)
+    internal static bool IsFresh(DateTimeOffset at)
     {
         var now = DateTimeOffset.UtcNow;
         return at <= now + ClockSlack && at >= now - ClockSlack;
     }
 
-    private static async Task InsertRoleAsync(
+    internal static async Task InsertRoleAsync(
         SqlConnection connection, SqlTransaction tx, Guid roleId, string kind,
         CreateRequest body, CancellationToken ct)
     {
@@ -160,7 +165,7 @@ public static partial class Roles
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task InsertEdgeAsync(
+    internal static async Task InsertEdgeAsync(
         SqlConnection connection, SqlTransaction tx, Guid edgeId, Guid from, Guid to, Guid signer,
         DateTimeOffset createdAt, byte[] signature, string edgeKind, CancellationToken ct)
     {
@@ -202,7 +207,7 @@ public static partial class Roles
     /// zaehlt, ist, dass am Ende genau eine dasteht.
     /// </para>
     /// </summary>
-    private static async Task InsertGrantAsync(
+    internal static async Task InsertGrantAsync(
         SqlConnection connection, SqlTransaction tx, Guid holderId, Guid grantedId,
         byte[] sealedBlob, Guid grantedBy, CancellationToken ct, string keyKind = "role")
     {
@@ -237,23 +242,22 @@ public static partial class Roles
     private static bool TryBlobs(
         HttpContext ctx, out Task fail, params (string? Value, string Name)[] fields)
     {
+        var wrong = BlobsError(fields);
+        fail = wrong is null ? Task.CompletedTask : Fail(ctx, StatusCodes.Status400BadRequest, wrong);
+        return wrong is null;
+    }
+
+    /// <summary>Dasselbe ohne Antwort: was an den Feldern nicht stimmt (400) — oder <c>null</c>.</summary>
+    internal static string? BlobsError(params (string? Value, string Name)[] fields)
+    {
         foreach (var (value, name) in fields)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                fail = Fail(ctx, StatusCodes.Status400BadRequest, $"Brakuje pola „{name}”.");
-                return false;
-            }
+            if (string.IsNullOrWhiteSpace(value)) return $"Brakuje pola „{name}”.";
 
             try { Base64Url.Decode(value); }
-            catch (FormatException)
-            {
-                fail = Fail(ctx, StatusCodes.Status400BadRequest, $"Nieczytelne pole „{name}”.");
-                return false;
-            }
+            catch (FormatException) { return $"Nieczytelne pole „{name}”."; }
         }
 
-        fail = Task.CompletedTask;
-        return true;
+        return null;
     }
 }

@@ -41,10 +41,11 @@ import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sermonO
 import { SermonPlayer } from '../SermonPlayer';
 import { whereOf } from '../stations';
 import type { SermonDesk } from '../useSermonDesk';
-import { deliveryAt, defaultView, momentInHash, pointRows, type DeliveryAt, type PointRow } from './pageModel';
+import { deliveryAt, defaultView, momentInHash, pointRows, viewsOf, type DeliveryAt, type PointRow } from './pageModel';
 import { usePageBus } from './pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './SermonViews';
 import { TextFactsLine } from './TextFacts';
+import { FinishBar } from '../../workshop/FinishBar';
 
 export function SermonView({ desk, textId, view, point, delivery }: { desk: SermonDesk; me: Me; who: Who; textId: string; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
   const t = useT();
@@ -137,7 +138,7 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
             player={pb.delivery === null ? null : <SermonPlayer data={pb.delivery.data} player={pb.player} openFile={openFile} onTime={pb.onTime} onPlaying={pb.onPlaying} />} />
 
           <section className="sm-pg-middle" aria-label={t('sermonPage.views.label')} data-sermon-part="views">
-            <ViewTabs view={shown} href={(v) => at(v, chosen, said)} />
+            <ViewTabs view={shown} href={(v) => at(v, chosen, said)} only={viewsOf(text, sermon.deliveries)} />
             <NowBar dels={dels} names={names} rows={rowMap} onPoint={choosePoint} />
             <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
               <div className="sm-pg-view-main">
@@ -211,6 +212,9 @@ function Header({ desk, sermon, openFile }: { desk: SermonDesk; sermon: Sermon; 
       )}
       <TextFactsLine data={d} look={store} prefix="spg-h-" fallbackLang={projectLang} />
       {sermon.places.map((p) => <Around key={p.node.id} place={p} desk={desk} />)}
+      {/* 2026-12-25 — „Gotowe" and „Nowa wersja" (workshop/FinishBar.tsx) */}
+      {library.writes && <p className="sm-pg-quiet"><a className="wk-link" href={viewPath('scriptorium', lib, text.id)} data-sermon-edit="">{t('workshop.page.edit')}</a></p>}
+      <FinishBar ring={desk.me.ring} store={store} library={library} entry={store.get(text.id) ?? text} />
     </header>
   );
 }

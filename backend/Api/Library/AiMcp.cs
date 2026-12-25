@@ -34,7 +34,18 @@ public static class AiMcp
     internal const string SecretsKey = "ai.mcp.secrets";
     private const int MaxLinks = 10;
 
-    public const string Instructions =
+    /// <summary>
+    /// The instructions of the server: the fixed text below, then — 2026-12-25 — the table „what belongs where" from the app
+    /// (<c>library/belongs.ts</c>, generated into <c>ImportFormats.json</c> as the format <c>guide-where</c>), so it stands once.
+    /// </summary>
+    public static string Instructions => instructions.Value;
+
+    private static readonly Lazy<string> instructions = new(() =>
+        ImportFormats.Find("guide-where") is { } where && where.Parts.Count > 0
+            ? $"{FixedInstructions} What belongs where (decided by the owner; get_import_format guide-where; written in Polish): {string.Join("", where.Parts)}"
+            : FixedInstructions);
+
+    private const string FixedInstructions =
         "Recreatio: read-only access to the Library (sources), Scriptorium (own texts) and knowledge bases (Cogita) the user authorized. " +
         "Start with list_collections (get_access_overview shows the authorized areas as a tree with their permissions — always read-only; areas the user adds in Recreatio appear at the next call, without reconnecting), read entry types with get_schema, find entries with search_entries (all words; a short reference like \"J 21\" matches as a phrase), " +
         "read full entries with get_entry and follow arguments with get_related (fields such as grounds/objections). " +

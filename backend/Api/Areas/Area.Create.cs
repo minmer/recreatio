@@ -46,214 +46,36 @@ public static partial class Area
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        var name = (body.Name ?? string.Empty).Trim();
-
-        if (name.Length is 0 or > MaxName)
+        var wrong = ReadCreate(body, out var name, out var areaId, out var roleId, out var parentId, out var wrapped);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Obszar potrzebuje nazwy.");
-            return;
-        }
-
-        if (!Guid.TryParse(body.AreaId, out var areaId) || areaId == Guid.Empty
-            || !Guid.TryParse(body.RoleId, out var roleId))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator.");
-            return;
-        }
-
-        /*
-         * DER VATER (0035). Wer einen inneren Bereich anlegt, muss den
-         * aeusseren VERWALTEN — sonst haengte sich jeder mit Lesezugang einen
-         * Bereich unter fremde Ordnung.
-         */
-        Guid? parentId = null;
-
-        if (body.ParentAreaId is not null)
-        {
-            if (!Guid.TryParse(body.ParentAreaId, out var asked))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru nadrzędnego.");
-                return;
-            }
-
-            parentId = asked;
-        }
-
-        if (body.Personal == true && body.ParentAreaId is not null)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Prywatny obszar nie leży w żadnym innym.");
-            return;
-        }
-
-        byte[] wrapped;
-        try { wrapped = Base64Url.Decode(body.WrappedKey ?? string.Empty); }
-        catch (FormatException)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz.");
-            return;
-        }
-
-        if (wrapped.Length == 0)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Bez klucza obszar jest nie do otwarcia.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
-        if (!mine.Any(r => r.Id == roleId))
+        var (status, refused, issuer) = await CreatorAsync(connection, who.Value.AccountId, roleId, parentId, ctx.RequestAborted);
+        if (refused is not null)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "To nie jest Twoja rola.");
-            return;
-        }
-
-        if (Workspace.IsAccount(mine, roleId))
-        {
-            await Fail(ctx, StatusCodes.Status409Conflict, Workspace.AccountTakesNothing);
-            return;
-        }
-
-        var issuer = await PublicSignKeyAsync(connection, roleId, ctx.RequestAborted);
-        if (issuer is null)
-        {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej roli nie ma.");
-            return;
-        }
-
-        /*
-         * WER INNEN ANLEGT, MUSS AUSSEN VERWALTEN (0035).
-         *
-         * Sonst haengte sich jeder, der die Messe nur liest, einen Bereich
-         * unter sie — und die Verschachtelung waere eine Behauptung ueber
-         * Ordnung statt einer Ordnung.
-         *
-         * Die ROLLE, auf die der neue Bereich laeuft, muss dagegen NICHT
-         * aussen stehen: jeder Bereich hat seine eigenen Rollen (siehe
-         * GrantAsync). Die Verschachtelung ordnet Bereiche, nicht Menschen.
-         */
-        if (parentId is not null)
-        {
-            if (!await MayAsync(connection, who.Value.AccountId, parentId.Value,
-                    Capability.Admin, ctx.RequestAborted))
-            {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nadrzędnego nie ma.");
-                return;
-            }
-
-            if (await PersonalOwnerAsync(connection, parentId.Value, ctx.RequestAborted) is not null)
-            {
-                await Fail(ctx, StatusCodes.Status409Conflict, PersonalStaysPersonal);
-                return;
-            }
-        }
-
-        /*
-         * EIN Zertifikat genuegt: `admin`. Es schliesst `certify` ein
-         * (Kernel 3.5, seit 2026-09-24) — wer einen Bereich fuehrt, laesst auch
-         * hinein. Ein zweites `certify` nimmt der Dienst weiterhin an; so
-         * schickten es die Browser bis dahin, und es schadet nicht.
-         */
-        var proofs = body.Certificates ?? [];
-
-        if (!proofs.Any(p => Capabilities.TryParse(p.Capability, out var parsed) && parsed == Capability.Admin))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest,
-                "Brakuje zaświadczenia: obszar potrzebuje „admin”.");
+            await Fail(ctx, status, refused);
             return;
         }
 
         var now = DateTimeOffset.UtcNow;
-        var records = new List<(CertificateRecord Record, byte[] Signature)>();
-
-        foreach (var proof in proofs)
+        var unproven = CheckProofs(body.Certificates, areaId, roleId, issuer!, now, out var records);
+        if (unproven is not null)
         {
-            if (!Guid.TryParse(proof.Id, out var certificateId)
-                || !Capabilities.TryParse(proof.Capability, out var capability))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelne zaświadczenie.");
-                return;
-            }
-
-            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(proof.IssuedAt);
-            var expiresAt = DateTimeOffset.FromUnixTimeSeconds(proof.ExpiresAt);
-
-            if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Data podpisu nie zgadza się z zegarem.");
-                return;
-            }
-
-            if (expiresAt <= issuedAt || expiresAt > now + MaxLife)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest,
-                    $"Ważność: od jednego dnia do {MaxLife.Days / 365} lat.");
-                return;
-            }
-
-            byte[] signature;
-            try { signature = Base64Url.Decode(proof.Signature ?? string.Empty); }
-            catch (FormatException)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny podpis.");
-                return;
-            }
-
-            var record = new CertificateRecord
-            {
-                Id = certificateId,
-                SubjectRoleId = roleId,
-                ScopeKind = ScopeKind.Area,
-                ScopeId = areaId,
-                Capability = capability,
-                IssuedByRoleId = roleId,
-                IssuedUtc = issuedAt,
-                ExpiresUtc = expiresAt
-            };
-
-            if (!Verify(record, issuer, signature))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis się nie zgadza.");
-                return;
-            }
-
-            records.Add((record, signature));
+            await Fail(ctx, StatusCodes.Status400BadRequest, unproven);
+            return;
         }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try
         {
-            await using (var area = new SqlCommand("""
-                INSERT INTO app.area (id, name, current_epoch, created_at, parent_area_id, personal_role_id)
-                VALUES (@id, @name, 1, @now, @parent, @personal);
-                """, connection, tx))
-            {
-                area.Parameters.AddWithValue("@id", areaId);
-                area.Parameters.AddWithValue("@name", name);
-                area.Parameters.AddWithValue("@now", now);
-                area.Parameters.AddWithValue("@parent", (object?)parentId ?? DBNull.Value);
-                area.Parameters.AddWithValue("@personal", body.Personal == true ? roleId : DBNull.Value);
-                await area.ExecuteNonQueryAsync(ctx.RequestAborted);
-            }
-
-            await using (var epoch = new SqlCommand("""
-                INSERT INTO app.area_epoch (area_id, epoch, reason, cut_by_role_id, created_at)
-                VALUES (@area, 1, N'initial', @role, @now);
-                """, connection, tx))
-            {
-                epoch.Parameters.AddWithValue("@area", areaId);
-                epoch.Parameters.AddWithValue("@role", roleId);
-                epoch.Parameters.AddWithValue("@now", now);
-                await epoch.ExecuteNonQueryAsync(ctx.RequestAborted);
-            }
-
-            await GrantKeyAsync(connection, tx, roleId, areaId, 1, wrapped, roleId, now, ctx.RequestAborted);
-
-            foreach (var (record, signature) in records)
-            {
-                await InsertCertificateAsync(connection, tx, record, signature, ctx.RequestAborted);
-            }
+            await InsertAreaAsync(connection, tx, areaId, name, parentId, body.Personal == true ? roleId : null,
+                roleId, wrapped, records, now, ctx.RequestAborted);
 
             await tx.CommitAsync(ctx.RequestAborted);
         }
@@ -290,6 +112,177 @@ public static partial class Area
             epoch = 1,
             roleId = Ids.ToText(roleId)
         });
+    }
+
+    /// <summary>
+    /// Was am Antrag selbst nicht stimmt (alles 400) — oder <c>null</c>. Auch für die Gruppe in einem Zug (Groups.cs).
+    /// </summary>
+    internal static string? ReadCreate(
+        CreateRequest body, out string name, out Guid areaId, out Guid roleId, out Guid? parentId, out byte[] wrapped)
+    {
+        areaId = Guid.Empty;
+        roleId = Guid.Empty;
+        parentId = null;
+        wrapped = [];
+        name = (body.Name ?? string.Empty).Trim();
+
+        if (name.Length is 0 or > MaxName) return "Obszar potrzebuje nazwy.";
+
+        if (!Guid.TryParse(body.AreaId, out areaId) || areaId == Guid.Empty
+            || !Guid.TryParse(body.RoleId, out roleId))
+            return "Nieczytelny identyfikator.";
+
+        /*
+         * DER VATER (0035). Wer einen inneren Bereich anlegt, muss den
+         * aeusseren VERWALTEN — sonst haengte sich jeder mit Lesezugang einen
+         * Bereich unter fremde Ordnung.
+         */
+        if (body.ParentAreaId is not null)
+        {
+            if (!Guid.TryParse(body.ParentAreaId, out var asked)) return "Nieczytelny identyfikator obszaru nadrzędnego.";
+            parentId = asked;
+        }
+
+        if (body.Personal == true && body.ParentAreaId is not null) return "Prywatny obszar nie leży w żadnym innym.";
+
+        try { wrapped = Base64Url.Decode(body.WrappedKey ?? string.Empty); }
+        catch (FormatException) { return "Nieczytelny klucz."; }
+
+        return wrapped.Length == 0 ? "Bez klucza obszar jest nie do otwarcia." : null;
+    }
+
+    /// <summary>
+    /// Wer anlegt: die Rolle ist seine, sie ist nicht das Konto, sie hat einen Signierschlüssel, und den Vater führt
+    /// er. <c>Error</c> null: ja — dann mit dem öffentlichen Signierschlüssel der Rolle.
+    /// </summary>
+    internal static async Task<(int Status, string? Error, byte[]? IssuerKey)> CreatorAsync(
+        SqlConnection connection, Guid accountId, Guid roleId, Guid? parentId, CancellationToken ct)
+    {
+        var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
+        if (!mine.Any(r => r.Id == roleId)) return (StatusCodes.Status403Forbidden, "To nie jest Twoja rola.", null);
+
+        if (Workspace.IsAccount(mine, roleId)) return (StatusCodes.Status409Conflict, Workspace.AccountTakesNothing, null);
+
+        var issuer = await PublicSignKeyAsync(connection, roleId, ct);
+        if (issuer is null) return (StatusCodes.Status404NotFound, "Takiej roli nie ma.", null);
+
+        /*
+         * WER INNEN ANLEGT, MUSS AUSSEN VERWALTEN (0035).
+         *
+         * Sonst haengte sich jeder, der die Messe nur liest, einen Bereich
+         * unter sie — und die Verschachtelung waere eine Behauptung ueber
+         * Ordnung statt einer Ordnung.
+         *
+         * Die ROLLE, auf die der neue Bereich laeuft, muss dagegen NICHT
+         * aussen stehen: jeder Bereich hat seine eigenen Rollen (siehe
+         * GrantAsync). Die Verschachtelung ordnet Bereiche, nicht Menschen.
+         */
+        if (parentId is not null)
+        {
+            if (!await MayAsync(connection, accountId, parentId.Value, Capability.Admin, ct))
+                return (StatusCodes.Status404NotFound, "Takiego obszaru nadrzędnego nie ma.", null);
+
+            if (await PersonalOwnerAsync(connection, parentId.Value, ct) is not null)
+                return (StatusCodes.Status409Conflict, PersonalStaysPersonal, null);
+        }
+
+        return (StatusCodes.Status200OK, null, issuer);
+    }
+
+    /// <summary>
+    /// Die Zertifikate, mit denen der Bereich auf <paramref name="roleId"/> läuft — alle von ihr selbst unterschrieben.
+    /// Was nicht stimmt (alles 400) — oder <c>null</c>; dann liegen sie in <paramref name="records"/>.
+    /// </summary>
+    internal static string? CheckProofs(
+        IReadOnlyList<Proof>? given, Guid areaId, Guid roleId, byte[] issuer, DateTimeOffset now,
+        out List<(CertificateRecord Record, byte[] Signature)> records)
+    {
+        records = [];
+
+        /*
+         * EIN Zertifikat genuegt: `admin`. Es schliesst `certify` ein
+         * (Kernel 3.5, seit 2026-09-24) — wer einen Bereich fuehrt, laesst auch
+         * hinein. Ein zweites `certify` nimmt der Dienst weiterhin an; so
+         * schickten es die Browser bis dahin, und es schadet nicht.
+         */
+        var proofs = given ?? [];
+
+        if (!proofs.Any(p => Capabilities.TryParse(p.Capability, out var parsed) && parsed == Capability.Admin))
+            return "Brakuje zaświadczenia: obszar potrzebuje „admin”.";
+
+        foreach (var proof in proofs)
+        {
+            if (!Guid.TryParse(proof.Id, out var certificateId)
+                || !Capabilities.TryParse(proof.Capability, out var capability))
+                return "Nieczytelne zaświadczenie.";
+
+            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(proof.IssuedAt);
+            var expiresAt = DateTimeOffset.FromUnixTimeSeconds(proof.ExpiresAt);
+
+            if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack) return "Data podpisu nie zgadza się z zegarem.";
+
+            if (expiresAt <= issuedAt || expiresAt > now + MaxLife) return $"Ważność: od jednego dnia do {MaxLife.Days / 365} lat.";
+
+            byte[] signature;
+            try { signature = Base64Url.Decode(proof.Signature ?? string.Empty); }
+            catch (FormatException) { return "Nieczytelny podpis."; }
+
+            var record = new CertificateRecord
+            {
+                Id = certificateId,
+                SubjectRoleId = roleId,
+                ScopeKind = ScopeKind.Area,
+                ScopeId = areaId,
+                Capability = capability,
+                IssuedByRoleId = roleId,
+                IssuedUtc = issuedAt,
+                ExpiresUtc = expiresAt
+            };
+
+            if (!Verify(record, issuer, signature)) return "Podpis się nie zgadza.";
+
+            records.Add((record, signature));
+        }
+
+        return null;
+    }
+
+    /// <summary>Bereich, erste Epoche, ihr Schlüssel für die Rolle und die Zertifikate — in der Transaktion des Aufrufers.</summary>
+    internal static async Task InsertAreaAsync(
+        SqlConnection connection, SqlTransaction tx, Guid areaId, string name, Guid? parentId, Guid? personalRoleId,
+        Guid roleId, byte[] wrapped, IEnumerable<(CertificateRecord Record, byte[] Signature)> records,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        await using (var area = new SqlCommand("""
+            INSERT INTO app.area (id, name, current_epoch, created_at, parent_area_id, personal_role_id)
+            VALUES (@id, @name, 1, @now, @parent, @personal);
+            """, connection, tx))
+        {
+            area.Parameters.AddWithValue("@id", areaId);
+            area.Parameters.AddWithValue("@name", name);
+            area.Parameters.AddWithValue("@now", now);
+            area.Parameters.AddWithValue("@parent", (object?)parentId ?? DBNull.Value);
+            area.Parameters.AddWithValue("@personal", (object?)personalRoleId ?? DBNull.Value);
+            await area.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var epoch = new SqlCommand("""
+            INSERT INTO app.area_epoch (area_id, epoch, reason, cut_by_role_id, created_at)
+            VALUES (@area, 1, N'initial', @role, @now);
+            """, connection, tx))
+        {
+            epoch.Parameters.AddWithValue("@area", areaId);
+            epoch.Parameters.AddWithValue("@role", roleId);
+            epoch.Parameters.AddWithValue("@now", now);
+            await epoch.ExecuteNonQueryAsync(ct);
+        }
+
+        await GrantKeyAsync(connection, tx, roleId, areaId, 1, wrapped, roleId, now, ct);
+
+        foreach (var (record, signature) in records)
+        {
+            await InsertCertificateAsync(connection, tx, record, signature, ct);
+        }
     }
 
     internal const string PersonalStaysPersonal =

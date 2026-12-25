@@ -62,6 +62,13 @@ export function ImportUndo({ store, run, writes, onDone }: { store: LibraryStore
       {plan.conflicts.length > 0 && (
         <fieldset className="sp-undo-conflicts">
           <legend>{t('scriptoriumFix.undo.conflicts', { count: plan.conflicts.length })}</legend>
+          {/* 2026-12-25 — after a later import (recordings on 252 deliveries) one choice for all, instead of 252 clicks. */}
+          {plan.conflicts.length > 1 && (
+            <div className="wk-actions">
+              <button type="button" className="wk-btn wk-btn-line" data-undo-all="later" onClick={() => setChoices(new Map())}>{t('scriptoriumFix.undo.allLater')}</button>
+              <button type="button" className="wk-btn wk-btn-line" data-undo-all="old" onClick={() => setChoices(new Map(plan.conflicts.map((c) => [c.id, 'old'] as const)))}>{t('scriptoriumFix.undo.allOld')}</button>
+            </div>
+          )}
           {plan.conflicts.map((c) => (
             <div key={c.id} className="sp-undo-conflict">
               <p>

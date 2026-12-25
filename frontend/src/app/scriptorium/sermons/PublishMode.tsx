@@ -6,10 +6,15 @@
 
 import { useCallback, useMemo, useState } from 'react';
 
+import type { SaveInput } from '../../library/libraryStore';
+
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { settleLibrary } from '../../library/library';
 import { str, type LibEntry } from '../../library/libraryKinds';
+import { patchNode } from '../work/workModel';
+import { checkedPatch, uncheckedOf } from './proposals';
+import type { SermonLook } from './sermonModel';
 import { viewPath } from '../../routes';
 import { ask, toast } from '../../ui/dialogs';
 import { Loading } from '../../ui/Loading';
@@ -114,7 +119,7 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
         </div>
       )}
 
-      {sermon !== undefined ? <Preview desk={desk} sermon={sermon} state={stateOf(sermon.id)} ready={ready && busy === null} onPublish={() => void run({ publish: [sermon.id] })} onWithdraw={() => void withdraw([sermon.id])} /> : (
+      {sermon !== undefined ? <Preview desk={desk} sermon={sermon} state={stateOf(sermon.id)} ready={ready && busy === null} onPublish={(read) => void (async () => { if (read.length > 0 && !(await desk.save(read))) return; await run({ publish: [sermon.id] }); })()} onWithdraw={() => void withdraw([sermon.id])} /> : (
         <>
           {structures.length > 0 && (
             <section>
@@ -213,17 +218,21 @@ function StructureRow({ desk, byAny, model, on, stateOf, ready, run, withdraw }:
 
 /* -- Mit den Augen des Besuchers ------------------------------------------------------------------------------------- */
 
-function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: SermonDesk; sermon: Sermon; state: PublishState; ready: boolean; onPublish: () => void; onWithdraw: () => void }) {
+function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: SermonDesk; sermon: Sermon; state: PublishState; ready: boolean; onPublish: (read: readonly SaveInput[]) => void; onWithdraw: () => void }) {
   const t = useT();
   const [delivery, setDelivery] = useState<string | null>(null);
   const libraryId = desk.library.libraryId;
+  /* 2026-12-25 — what nobody has read yet is SHOWN as it will go out, marked in place; „Sprawdzone, opublikuj" reads it and publishes. */
+  const unread = useMemo(() => [sermon.text, ...sermon.deliveries].map((e) => desk.store.get(e.id) ?? e).filter((e) => { const u = uncheckedOf(e.kind, e.data); return u.fields.length + u.items.length > 0; }), [desk.store, sermon]);
+  const look = useMemo(() => (unread.length === 0 ? desk.store : readLook(desk.store, new Set(unread.map((e) => e.id)))), [desk.store, unread]);
+  const marks = useMemo(() => unreadParts(unread).join(' '), [unread]);
   /* Derselbe Raum wie auf der Seite — über dem, was jetzt hinausginge. Ohne das Private daneben: was dort fehlt, fehlt auch hier. */
   const room = useMemo(() => {
-    const plan = planPublish({ publish: [sermon.id] }, desk.store, desk.publications, desk.dayOf, desk.nameOf);
+    const plan = planPublish({ publish: [sermon.id] }, look, desk.publications, desk.dayOf, desk.nameOf);
     const made = plan.drafts.map((d): Publication => ({ entry: { id: d.source, kind: 'publication', data: {} }, libraryId, of: d.of, source: d.source, at: '', sig: '', files: [], content: d.content }));
     const others = [...desk.publications.values()].filter((p) => !made.some((m) => m.source === p.source));
     return roomOf([...others, ...made], null);
-  }, [desk.store, desk.publications, desk.dayOf, desk.nameOf, sermon, libraryId]);
+  }, [look, desk.publications, desk.dayOf, desk.nameOf, sermon, libraryId]);
   const shown = room.sermons.find((s) => s.id === sermon.id);
   /* Die eigenen Dateien aus dem eigenen Skryptorium, die der anderen aus dem öffentlichen. */
   const openFile = useCallback<OpenFile>((ref) => desk.store.openFile(ref), [desk.store]);
@@ -254,19 +263,50 @@ function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: 
       <div className="wk-actions">
         <a className="wk-link" href={sermonsPath(libraryId, 'publish')}>{t('sermons.list.back')}</a>
         <StateMark state={state} />
-        {desk.library.writes && state !== 'public' && !refused && <button type="button" className="wk-btn" disabled={!ready} onClick={onPublish} data-publish-one="">{state === 'private' ? t('sermons.publish.publish') : t('sermons.publish.refresh')}</button>}
+        {desk.library.writes && unread.length > 0 && <button type="button" className="wk-btn" disabled={!ready} onClick={() => onPublish(unread.map((e) => patchNode(e, checkedPatch(e.kind, e.data))))} data-publish-read="">{t('workshop.publish.readAndPublish')}</button>}
+        {desk.library.writes && unread.length === 0 && state !== 'public' && !refused && <button type="button" className="wk-btn" disabled={!ready} onClick={() => onPublish([])} data-publish-one="">{state === 'private' ? t('sermons.publish.publish') : t('sermons.publish.refresh')}</button>}
         {desk.library.writes && state !== 'private' && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={onWithdraw}>{t('sermons.publish.withdraw')}</button>}
         <a className="wk-link" href={sermonsPath(libraryId, 'describe', sermon.id)}>{t('sermons.modes.describe')}</a>
       </div>
       <ul className="sm-left-out">
         {missingIn(sermon, desk.store).filter((m) => m !== 'unchecked').map((m) => <li key={m}><span className="sm-missing">{t(`sermons.missing.${m}`)}</span></li>)}
-        {unchecked > 0 && <li>{t('sermons.publish.leftUnchecked', { count: unchecked })}</li>}
+        {unchecked > 0 && <li className="sm-unread-legend">{t('workshop.publish.unreadMarked', { count: unchecked })}</li>}
         {closed.length > 0 && <li>{t('sermons.publish.leftRefs', { titles: closed.map((id) => str(desk.store.get(id)?.data ?? {}, 'title') || t('common.untitled')).join(', ') })}</li>}
       </ul>
       <h2 className="sm-edit-title">{t('sermons.publish.previewSays')}</h2>
-      <div className="sm-preview-page">
+      <div className="sm-preview-page" data-unread={marks}>
         {shown === undefined ? <p className="wk-empty">{t('sermons.room.gone')}</p> : <SermonPage sermon={shown} room={room} openFile={openFile} ways={ways} prefix="pp-" deliveryId={delivery} />}
       </div>
     </section>
   );
+}
+
+/* -- 2026-12-25: read while publishing (common goal package 7) ------------------------------------------------------------------------ */
+
+/** The store as it will be once these entries are read: every proposal on them taken. */
+function readLook(look: SermonLook, read: ReadonlySet<string>): SermonLook {
+  const fix = (e: LibEntry | undefined): LibEntry | undefined => (e === undefined || !read.has(e.id) ? e : { ...e, data: patchNode(e, checkedPatch(e.kind, e.data)).data });
+  return {
+    get: (id) => fix(look.get(id)),
+    byKey: (key) => fix(look.byKey(key)),
+    all: () => look.all().map((e) => fix(e)!),
+    backlinks: (id) => (look.backlinks?.(id) ?? []).map((e) => fix(e)!),
+    ...(look.title === undefined ? {} : { title: (e: LibEntry) => look.title!(e) }),
+    ...(look.texts === undefined ? {} : { texts: (id: string) => look.texts!(id) }),
+    ...(look.heavy === undefined ? {} : { heavy: (id: string) => look.heavy!(id) })
+  };
+}
+
+/** Which parts of the visitor's page hold what nobody has read yet (the marks of `sermons.css`). */
+const PART_OF: Readonly<Record<string, string>> = {
+  summary: 'konspekt', konspekt: 'konspekt', plan: 'views', body: 'views', board: 'views', transcript: 'views', further: 'further',
+  corrections: 'corrections', materials: 'materials', parallels: 'parallels', improve: ''
+};
+function unreadParts(entries: readonly LibEntry[]): string[] {
+  const out = new Set<string>();
+  for (const e of entries) {
+    const u = uncheckedOf(e.kind, e.data);
+    for (const f of [...u.fields, ...u.items.map((i) => i.list)]) { const part = PART_OF[f] ?? 'head'; if (part !== '') out.add(part); }
+  }
+  return [...out];
 }

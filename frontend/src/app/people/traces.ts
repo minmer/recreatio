@@ -25,6 +25,8 @@ export interface TraceLine {
 export interface TraceAnswer {
   readonly lines: readonly TraceLine[];
   readonly missing?: readonly string[];
+  /** Opens what is missing (rule 10: one button opens the rest); the window asks again afterwards. */
+  readonly openMissing?: () => Promise<void>;
 }
 
 export interface TraceSource {
@@ -41,6 +43,8 @@ export interface ShownTrace extends TraceLine {
 export interface LastContact {
   readonly lines: ShownTrace[];
   readonly missing: string[];
+  /** What opens the missing ones — one per source that can. */
+  readonly openers: (() => Promise<void>)[];
   /** A source could not answer (the network) — said quietly, never as an error. */
   readonly failed: boolean;
 }
@@ -77,6 +81,7 @@ export function mergeTraces(answers: readonly { readonly source: string; readonl
   const lines: ShownTrace[] = [];
   const seen = new Set<string>();
   const missing: string[] = [];
+  const openers: (() => Promise<void>)[] = [];
   let failed = false;
   for (const { source, answer } of answers) {
     if (answer === null) { failed = true; continue; }
@@ -87,10 +92,12 @@ export function mergeTraces(answers: readonly { readonly source: string; readonl
       seen.add(key);
       lines.push({ at: line.at, what: line.what.trim(), open: line.open, source });
     }
-    for (const store of answer.missing ?? []) if (store.trim() !== '' && !missing.includes(store.trim())) missing.push(store.trim());
+    const named = (answer.missing ?? []).map((m) => m.trim()).filter((m) => m !== '');
+    for (const store of named) if (!missing.includes(store)) missing.push(store);
+    if (named.length > 0 && answer.openMissing !== undefined) openers.push(answer.openMissing);
   }
   lines.sort((a, b) => b.at.getTime() - a.at.getTime() || a.source.localeCompare(b.source));
-  return { lines: lines.slice(0, Math.max(0, limit)), missing, failed };
+  return { lines: lines.slice(0, Math.max(0, limit)), missing, openers, failed };
 }
 
 /** Ask every source (each on its own: one that fails or hangs takes nothing from the others). */

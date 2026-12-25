@@ -1,0 +1,121 @@
+{
+  "blueprint": {
+    "none": "Ten plik nie zawiera wzoru grupy.",
+    "noRoles": "Wzór nie podaje żadnych ról.",
+    "tooMany": "Grupa z wzoru ma najwyżej {max} ról.",
+    "fallbackName": "Grupa"
+  },
+  "create": {
+    "needName": "Nadaj grupie nazwę.",
+    "nameLong": "Nazwa jest za długa (najwyżej 120 znaków).",
+    "needPassword": "Ta karta jest zablokowana. Zaloguj się ponownie i wtedy utwórz grupę.",
+    "noPerson": "To konto nie ma osoby, która mogłaby prowadzić grupę.",
+    "notInOne": "Ten krok nie może być częścią tworzenia grupy.",
+    "stageKeys": "Odblokowywanie…",
+    "stageArea": "Przygotowanie grupy…",
+    "stageRole": "Przygotowanie roli „{name}”…",
+    "stageLink": "Przygotowanie linku dla „{name}”…",
+    "stageSend": "Tworzenie wszystkiego w jednym kroku…",
+    "stageForm": "Dodawanie formularza…",
+    "stageBase": "Dodawanie bazy wiedzy…",
+    "stageChat": "Zakładanie rozmowy…",
+    "stageCalendar": "Zakładanie terminarza…"
+  },
+  "new": {
+    "open": "Nowa grupa",
+    "openSub": "Nowa grupa wewnątrz",
+    "title": "Nowa grupa",
+    "kind": "Jaki rodzaj grupy?",
+    "loading": "Wczytywanie…",
+    "from": {
+      "built-in": "gotowy",
+      "device": "zapisany na tym urządzeniu",
+      "file": "z pliku"
+    },
+    "forget": "Usuń z tego urządzenia",
+    "fromFile": "Albo wzór z pliku",
+    "fileWrong": "Tego pliku nie da się użyć: {why}",
+    "notJson": "to nie jest JSON.",
+    "name": "Nazwa",
+    "nameExample": "np. 7a",
+    "parent": "Należy do",
+    "parentNone": "— osobno —",
+    "usuallyUnder": "Zwykle pod: {what}",
+    "what": "Co dostaje grupa",
+    "roles": "Role",
+    "learns": "uczy się",
+    "link": {
+      "one": "link do dołączenia, ważny {count} dzień",
+      "few": "link do dołączenia, ważny {count} dni",
+      "many": "link do dołączenia, ważny {count} dni",
+      "other": "link do dołączenia, ważny {count} dnia"
+    },
+    "things": "Dostaje też",
+    "later": "dochodzi zaraz potem",
+    "warnings": {
+      "one": "{count} uwaga do wzoru",
+      "few": "{count} uwagi do wzoru",
+      "many": "{count} uwag do wzoru",
+      "other": "{count} uwagi do wzoru"
+    },
+    "create": "Utwórz grupę",
+    "creating": "Tworzenie…",
+    "failed": "Grupa nie powstała: {why} Nic nie zostało.",
+    "unknown": "nieznany błąd.",
+    "waits": "czeka, aż ktoś będzie tu odpowiadał za dane osobowe"
+  },
+  "thing": {
+    "chat": "rozmowa",
+    "channel": "kanał ogłoszeń",
+    "calendar": "terminarz",
+    "form": "formularz „{name}”",
+    "base": "baza wiedzy „{name}”"
+  },
+  "done": {
+    "title": "Grupa gotowa",
+    "links": "Linki do dołączenia — wyślij każdy tym, dla których jest:",
+    "missing": "Jeszcze brakuje: {what}. Grupa to pokazuje, a jeden przycisk to uzupełnia.",
+    "open": "Otwórz grupę"
+  },
+  "roles": {
+    "open": "Kto co robi",
+    "title": "Kto co robi",
+    "none": "Ta grupa nie ma jeszcze ról.",
+    "locked": "Kto jest w tej roli, widzą ci, którzy ją prowadzą.",
+    "leads": "prowadzi",
+    "makeLead": "Od teraz prowadzi",
+    "remove": "Odbierz tę rolę",
+    "removeAsk": "Odebrać rolę „{role}”: {who}?",
+    "removeLink": "Wszyscy, którzy weszli przez ten link, też ją tracą.",
+    "add": "Dodaj do tej roli",
+    "addMade": "Wyślij ten link tej osobie. Kto otworzy go pierwszy, dołącza do tej roli (ważny 30 dni).",
+    "linkLabel": "Rola",
+    "notYours": "To nie przyszło przez Twój link; zmienić to może tylko ten, kto sam to prowadzi.",
+    "failed": "Nie udało się: {why}"
+  },
+  "things": {
+    "title": "Z wzoru",
+    "from": "Utworzona z wzoru „{name}”.",
+    "complete": "Wszystko, co daje wzór, jest na miejscu.",
+    "missing": "Jeszcze brakuje: {what}.",
+    "stillMissing": "Po próbie wciąż brakuje: {what}. Spróbuj później.",
+    "go": "Uzupełnij brakujące",
+    "completing": "Uzupełnianie…",
+    "waitsController": "Rozmowa zaczyna się dopiero, gdy ktoś odpowiada tu za dane osobowe. Kto prowadzi tę grupę lub grupę nad nią, wskazuje go w Ustawieniach → Administrator danych; potem naciśnij przycisk jeszcze raz."
+  },
+  "save": {
+    "open": "Zapisz jako wzór",
+    "title": "Zapisz jako wzór",
+    "says": "Zapisuje role, ich uprawnienia i to, co ma grupa — bez ludzi i bez ich imion. Wzór zostaje na tym urządzeniu, a „Nowa grupa” go proponuje; możesz go też pobrać jako plik.",
+    "name": "Nazwa wzoru",
+    "roles": {
+      "one": "{count} rola",
+      "few": "{count} role",
+      "many": "{count} ról",
+      "other": "{count} roli"
+    },
+    "save": "Zapisz na tym urządzeniu",
+    "download": "Pobierz jako plik",
+    "saved": "Zapisano. „Nowa grupa” teraz go proponuje."
+  }
+}

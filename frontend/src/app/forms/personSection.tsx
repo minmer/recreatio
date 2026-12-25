@@ -5,10 +5,12 @@
  * einem Formular, dessen Bereich er liest, aber nicht führt: „hier ist etwas — nicht für Dich geöffnet".
  */
 
-import { fmtDate, useT } from '../core/i18n';
+import { fmtDate, t as tr, useT } from '../core/i18n';
 import { registerPersonSection, PERSON_ORDER, resultOf, type SectionResult } from '../people/sections';
 import { dateOf, deskEntries, type DeskEntry } from '../people/sheetData';
 import { closeSheet } from '../people/personStore';
+import { registerTraces } from '../people/traces';
+import { whereOfAll } from '../people/where';
 import { formNewsPath } from '../routes';
 import { entryQueryString, NO_FILTER } from './entryDesk';
 import { EntryDeskPanel } from './FormPeople';
@@ -48,4 +50,18 @@ registerPersonSection<DeskEntry[]>({
     return resultOf(entries, locked);
   },
   View: EntriesView
+});
+
+/* Joint 6 — last contact: each form entry of this person in an office the viewer leads, on the day it came in. */
+registerTraces({
+  id: 'forms',
+  load: async (refs) => {
+    const { entries } = await deskEntries(await whereOfAll(refs));
+    return {
+      lines: entries.flatMap((e) => {
+        const at = dateOf(e.item.at ?? e.row.s.submittedAt);
+        return at === null ? [] : [{ at, what: tr('people.trace.form', { form: e.desk.module?.name ?? tr('people.forms.unnamed') }), open: officeEntryPath(e.desk.formId, e.row.s.registrationId) }];
+      })
+    };
+  }
 });

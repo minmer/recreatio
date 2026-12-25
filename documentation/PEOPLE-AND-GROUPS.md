@@ -1935,8 +1935,8 @@ notes documents stay in the personal areas and are read again by the next site.
   without the place, `addressOfPerson` / `personOfAddress` go between a person ref and its address. People are
   addressed only by id; a name after `person:` is no address. The place is text (at most 200 characters, no "#", no
   line break); the module that owns the target reads it. Nothing stored is rewritten into this form.
-- **"Own keys"** (`core/ownKeys.ts` `hasOwnKeys`, `Identity/OwnKeys.cs` `HasOwnKeysAsync`): both answer "no" for every
-  account for now; the browser offers nothing the service would refuse.
+- **"Own keys"** (`core/ownKeys.ts` `hasOwnKeys`, `Identity/OwnKeys.cs` `HasOwnKeysAsync`): both tell whether the
+  account signs in with keys of its own (0154); the browser offers nothing the service would refuse.
 - **The order of the person window**: who · last contact · my notes and connections · contact · groups ·
   appointments · form entries · tasks · conversations · learning · how they came in · the same person
   (`PERSON_ORDER`). `who` and `mine` are places another part fills (`registerPersonPlace`); they are private: opened
@@ -1944,7 +1944,184 @@ notes documents stay in the personal areas and are read again by the next site.
 - **Last contact** (`people/traces.ts`, `people/lastContactSection.tsx`): every part registers one source,
   `registerTraces({ id, load(refs) })`, answering lines `{ at, what, open }` and the stores it could not look at. The
   window asks every source with all entries of the person (the "same person" ones included), shows the five newest
-  lines, and says quietly when a source could not answer. Without lines the section stays away.
+  lines, and says quietly when a source could not answer. Without any source the section stays away; with sources
+  but no line it says so (§20).
 - **The old notes move out**: `oldNoteTexts()` lists them, `clearOldNoteText(ref, text)` removes one once it was taken
   over — only if it still says the same; "the same person" stays as it is.
 - Checks: `app-people-check` (section 8), `OwnKeysChecks`.
+
+## 20. The man from the text message (2026-12-25)
+
+A name in a text message, an address book entry, a register household, a Mass or a reservation opens the person
+window. The window then gathers what this browser can open about him, and says what it did not look at.
+
+- **More kinds of entries.** A person ref may now also be `contact:<id>` (the own address book) or
+  `household:<id>#<person>` (one person inside a sealed register household). Both live only in the browser:
+  `onService(ref)` is true only for person, seat and link, so the service's where-calls never see them
+  (`people/refs.ts`, `people/where.ts`).
+- **Household people have ids.** Each person in a household document gets an id the next time the household is saved
+  (`withPersonIds` in `registry/postal.ts`). An id stays once given. People imported anew from a register JSON get
+  new ids. `GET /workspace/household/{id}` (`Registry/Postal.cs`) returns one sealed household to a reader of its
+  area (404 for everyone else), so the window can open it alone. In the Kartoteka, a saved person has an "Open" link.
+- **Contact** (section `contact`): the name, family or organisation, numbers, e-mail, birth date and notes from the
+  address book or from the register ("from the register").
+- **Last contact** now has five sources:
+  - `sms`: the last message of every archived conversation with one of his numbers, read from the sealed overview
+    (`ArchivedConversation.last`, `lastBody`), so no message is opened (`phone/personTraces.ts`);
+  - `chat`: shared conversations;
+  - `forms`: form entries;
+  - `calendar`: past appointments;
+  - `texts`: Scriptorium texts that point at him (`library/pointsAt.ts`), with "open them too" for stores not yet
+    opened.
+  Calls are not known. The section shows a "none" line, and one line naming what was not looked at, with a button
+  when a source can open it.
+- **Whom an appointment names** (0153): a sealed field `people` on appointments (`calendar_field`), a JSON list of
+  `{ ref, name }` sealed like the notes, so the same readers read it (`calendar/namedPeople.ts`). It is chosen in
+  the editor under "More → People" from the address book, the members of the calendar's group and its register
+  (`calendar/NamedPicker.tsx`), and shown in the appointment's details. When an appointment is edited, the server
+  keeps the stored field unless a new one is sent, `dropPeople` is sent, or the appointment moves to another area.
+  So a tab from before keeps the names. `calendar_presence` stays for those who must be there and are told.
+- **Appointments** (section `appointments`): the next three and the last three that name or pin him, a year back
+  and half a year ahead. They come from the own calendars and from those of groups the viewer leads. Only
+  appointments that carry the field (or pin a person) are opened. The other calendars are named, with "look there
+  too" (`calendar/personSection.tsx`).
+- **"The same person?"** offers entries with the same number first, then those with the same name. It looks only
+  among what this browser opens: the address book, the registers of the viewer's areas, and the entries of up to 40
+  forms where the viewer is an office (`people/knownPeople.ts`). The service is never asked by name or number. A
+  form list that takes more than ten seconds is named as not looked at.
+- **The notes document changes its kind** to `people-notes-2` on its first save. Both kinds are read. A tab from
+  before reads no notes under the new kind and writes none. The way back: an older site reads the document again
+  once its kind is set back to `people-notes` (same shape); nothing else changed in it.
+- **Where names open the window:** the head of a text-message conversation (when the other one is a contact; an
+  unknown number still offers "add a contact"), the title of a contact, a person in a register household, the
+  people at a Mass, and the holders of reservations (seat and person role together).
+- Checks: `app-people-check` (section 9, with a made-up story from the message to the form entry),
+  `CalendarPeopleChecks` (the field on save and edit, and the household call).
+
+## 21. A group from a template (2026-12-25)
+
+"New group": choose a kind (a class, a confirmation year, a group that meets every week, a choir, one saved on this
+device, or one from a file), type the name, say what it belongs under. Everything that carries rights is made in one
+step; what carries none follows.
+
+- **One format.** A template is a `recreatio/community` document ([COMMUNITIES.md](COMMUNITIES.md)) with positions,
+  one blueprint and one unit that comes from it (`"from"`). New in the format: `words` (names in en/de/pl) on
+  positions and blueprints, `learns` and `link: { days }` on positions, `things`, `under` and `rename` on
+  blueprints. `things`: `"chat"`, `"channel"`, `"calendar"`, `{ "form", "words", "feeds": "<position>" }`,
+  `{ "base", "words" }`. `rename` is stored; nothing applies it yet.
+- **The starting templates are data** (`groups/blueprints/*.json`, read with `import.meta.glob`). No code names one
+  of them; `app-group-blueprints-check` makes sure.
+- **One request** (`groups/groupCreate.ts`, `POST /workspace/groups`, `Areas/Groups.cs`). The browser computes
+  every piece with the usual builders: the area with its admin certificate, the kind (only when the template names
+  one), one role per position (kind `group`, held and led by the creating person) with its grant and certificate at
+  the level of its rights, the name of each role in the area, one link per position with `link` (the link of a
+  `lead` position leads its role), chat and channel, the calendar, and the group's document. The builders take a
+  `send` (`core/send.ts`) and put their piece in a basket instead of sending it. The service checks every piece
+  first and writes all of them in one transaction, or nothing. A creation broken off in the browser has sent nothing.
+  The service takes the ids the browser chose (calendar and chat too) and refuses a piece that does not belong to the
+  new group (a role from outside, a calendar in another area, a grant not in epoch 1).
+- **A chat waits for a data controller.** The service accepts an area chat or a channel only where someone is
+  responsible for personal data (0129, `Controllers.OfAreaAsync`). `mayTalk(parent)` asks first; without one, chat
+  and channel are left out of the request ("waits until someone is responsible for personal data here" in the window)
+  and the group says they are missing. Once a controller is named, the same button starts them.
+- **What follows** (`completeGroup`): the import keys of the roles (`role:<position>`, so a kind's own tools find
+  them), each form (`createModule`, and `members/role` when it `feeds` a position), each knowledge base
+  (`createLibrary`), and a chat or channel that waited. Each is noted in the group's document as soon as it exists. What is missing is shown in the
+  group window ("From the template"), and one button adds it.
+- **The group's document** (`StoredGroup`, kind `group` in `app.area_setup`, sealed under the epoch key like a
+  unit's view): the template without people, position → role, position → link, the position that learns, and what of
+  the things exists. A community import refuses an area that holds it.
+- **Joint 10** (`groups/learningRole.ts`): `learningRoleOf(areaId)` answers the role that learns, or `null` for a
+  group from before (Cogita then keeps what it did) or when the document does not open. A link holder gets the answer
+  too.
+- **Who does what** (`people/GroupRoles.tsx`, from the group window's head): the roles of the group and the people in
+  them, nothing else. In the template's order and words; a role added later after them. Only whoever leads a role
+  sees who is in it and may act (§14): "Leads from now on" (for a holder this browser reaches: dropped and added again
+  with the signing key), "Take this role away" (`drop-holder`), "Add to this role" (a link for one person, 30 days).
+- **"Save as a template"** (`groups/SaveBlueprint.tsx`, leaders only): the roles with their rights, what the group
+  has (chat, channel, calendar; a template's form and base), its kind and settings, no people and no names of people.
+  A role from the template keeps its words, `learns` and link; any other gets `lead`/`member`/`participant` from
+  admin/write/read. It is kept on this device (`localStorage`, `rc.groups.blueprints.v1`, at most 24) and can be
+  downloaded as a file.
+- **Nothing is converted.** Groups, classes, courses and communities that exist stay as they are; their old kind tools
+  keep working.
+- **Where it is reached:** "New group" under "Empty group" on the page "Groups" and, for whoever leads a group,
+  "New group inside" in its window's head, next to "Who does what" and "Save as a template".
+- Checks: `app-group-blueprints-check` (four files, a made-up kind with three roles from JSON, the request with real
+  keys, nothing sent when interrupted, a chat that waits, saved again, who does what), `GroupCreateChecks` (the
+  service: all rows, one bad piece leaves nothing, 401/403). Rehearsed once end to end on a private LocalDB copy: the
+  real frontend code against the real service (a made-up kind from a JSON file, under a parent with a data controller
+  and on its own; joint 10; the three acts of "who does what"; saved again; a refused request leaves no area).
+
+## 22. Who reads this, "Osoby", the menu and the search (package 6, 2026-12-25)
+
+In daily work the words area, key and certificate no longer appear. Each thing says who reads it, and three taps show
+why somebody sees it or does not.
+
+- **Who reads this** (joint 7, `people/whoReads.ts`, the box `people/WhoReadsBox.tsx`). One line under the thing:
+  "Only you", "Everyone", "The 14 people of the choir, because it lies in this group", or the same with the roles that
+  read along. "Why?" opens the chain: public, then each person by level, then each role with its holders, then the
+  personal links, each with since when and given by whom. Holders show only for roles this account leads (§14). Dates
+  and the giver show only for whoever leads the group, because only the leader receives the history. "Can she read
+  this?" searches the people of "Osoby" and the named members. It answers yes (public, member, role, link), "only
+  her own entry", "as soon as it lies open", "maybe, if she holds one of these roles" (when the holders are hidden
+  from this account), or no, and names what is missing: the account, an invitation into the group, or one of its
+  roles. `certify` alone is no reader.
+  - **Where the line stands:** the head of the group window, the group page (not for a private group or a direct
+    chat), an appointment's details, the settings of a form, the editor of a page that needs access (one line per
+    bound group), and the Library's "who reads" (`audienceWords` now calls `whoReadsNow`, and the old words stay until
+    the answer is there).
+  - **Asked once.** `whoReads(areaId)` is cached for three minutes, `whoReadsNow(areaId)` gives what is known in this
+    tab, and `forgetWhoReads()` clears it. It asks only what this browser gets anyway: the members (any reader), the
+    names it can open, the live links (`loadSeatRows`), the history (leaders), and the holders (roles it leads).
+  - **Service:** the "joined" items of `GET /workspace/area/{id}/history` carry `byRoleId`, the role that issued the
+    first membership (`Areas/Area.History.cs`).
+- **"Osoby"** (`people/peopleList.ts`, `people/PeopleView.tsx`, address `#/app/people`, `#/app/people/<entry>` opens
+  that person's window). One row per person, built from four sources:
+  - the own address book;
+  - the named person members of groups this account leads or writes in (not private groups, not direct chats, not
+    itself);
+  - the personal links of groups it leads;
+  - the holders of roles it leads.
+  - **Joined once.** Entries the "same person" notes join stand once, with a group's name before a contact's.
+    "Different" stays apart.
+  - **The limits.** It never shows more than the lists it comes from (DECISIONS 12). At most 80 names are opened, four
+    at a time, and the ones that did not open are named. The register keeps its own place; a link leads there.
+  - **The sealed copy.** The list is kept on the device as soon as it was made (`keepText('people:v1')`, the device key
+    and the account key) and shown first next time, then replaced by the fresh one.
+  - **Notes lines** (Cogita's notes about people). `registerPersonLines(load)` lets whoever keeps notes give each row
+    its one line and the words its search also finds. Until somebody registers, rows have no line.
+- **The search** (joint 8, `shell/searchSources.ts`). `registerSearch({ id, order, load(query) })`; Ctrl K asks every
+  source 180 ms after the last key, each with its own 2.5 s limit, and leaves out a slow or failing one. Two sources
+  are registered (`shell/searchSourcesAll.ts`, loaded on the first search):
+  - **people** (`people/peopleSearch.ts`, order 10): the rows of "Osoby", at most 12, opening the window through
+    "Osoby";
+  - **appointments** (`calendar/calendarSearch.ts`, order 20): each appointment once, at its next time, else its last,
+    a month back and half a year ahead, never a cancelled one.
+
+  The notes are never a source.
+- **The menu** (`shell/WorkspaceFrame.tsx`, `shell/PhoneBar.tsx`, `shell/navHas.ts`):
+  - **The day:** Home, Calendar, Chat; Text messages and Lamps where the phone is; Cases when there are any.
+  - **People:** "Osoby", "Groups" (the list of areas, renamed) and the address book on the phone. "Groups" replaces
+    Areas, Communities and Roles. Their old addresses still open and light up "Groups", and the Groups page leads on
+    to Communities and Roles.
+  - **The parish block** shows only what this account has: Masses (a service calendar that is not archived),
+    Bookings (something to book or a booking that waits), Register (a group it reads holds a register;
+    `GET /workspace/registers`, `Registry/Postal.Registers.cs`), Forms (a form or new entries) and Pages (a page it
+    leads or works on). It takes its name from what is in it:
+    - "Parish" with Masses or a register;
+    - "Office" with three or more other entries;
+    - "Forms and Pages" (two by name) with two;
+    - no heading with one.
+  - **Work:** Library, Knowledge, Learning and Scriptorium (basic accounts: Knowledge and Learning).
+  - **Settings:** Modules and Addresses; Roles moved to Groups.
+  - **Kept on the device.** The answers are kept as copies (`resources`, `registers` added to `KEPT`), so the menu
+    stands offline too.
+- **Words.** Every daily text was reread in en/de/pl: area → group, key → access, epoch → (said as what it does).
+  Form folders are now "folders", because "group" means a group of people. Left as they are: the technical screens
+  (a group's settings tab: kind, keys, epoch; the data controller's legal texts; the access tab's open/close warnings;
+  the intake migration panel; JSON formats and import plans; account security). The service's own error texts are
+  Polish only and some still say "obszar".
+- Checks: `app-who-reads-check` (the line, the chain, "can she read this?", the facts, "Osoby", Ctrl K, the menu, and
+  that 371 texts of the menu, the search, "Osoby" and "who reads" say neither area, key nor certificate), `GroupChecks`
+  (the history's giver, `/workspace/registers`: a leader, a reader, a stranger, a deleted register, 401).

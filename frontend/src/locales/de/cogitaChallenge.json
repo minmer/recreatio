@@ -54,8 +54,7 @@
       "one": "Noch {count} Frage fehlt",
       "other": "Noch {count} Fragen fehlen"
     },
-    "skip": "Tippen, um weiterzugehen",
-    "guest": "Nicht ganz. Das war eine leichtere Frage; hier ändert sich niemand"
+    "skip": "Tippen, um weiterzugehen"
   },
   "ask": {
     "circle": {
@@ -93,7 +92,7 @@
       "one": "{names} gehört jetzt dir.",
       "other": "{names} gehören jetzt dir."
     },
-    "wonNone": "Diesmal hat noch kein Wächter seinen Turm freigegeben. Was schon dir gehörte, bleibt dir.",
+    "wonNone": "Diesmal ist noch kein Wächter auf deine Seite gekommen. Was schon dir gehörte, bleibt dir.",
     "close": {
       "one": "{name}: Es fehlte nur {count} Frage.",
       "other": "{name}: Es fehlten nur {count} Fragen."
@@ -135,5 +134,24 @@
       "one": "Noch {count} Versuch von {all}",
       "other": "Noch {count} Versuche von {all}"
     }
+  },
+  "repeat": {
+    "row": {
+      "one": "In der Arena wiederholen · {count} Frage",
+      "other": "In der Arena wiederholen · {count} Fragen"
+    },
+    "says": "Nur die Wächter mit etwas Fälligem kommen; jeder behält seine Farbe",
+    "title": "Wiederholung: {name}",
+    "gather": "Die Wächter mit etwas zum Wiederholen treten in die Arena",
+    "done": {
+      "one": "{names}: alles wiederholt",
+      "other": "{names}: alles wiederholt"
+    },
+    "doneTitle": "Alles Fällige ist wiederholt",
+    "won": {
+      "one": "{names}: alles Fällige ist wiederholt.",
+      "other": "{names}: alles Fällige ist wiederholt."
+    },
+    "wonNone": "Diesmal ist noch nichts ganz wiederholt. Jede richtige Antwort zählt."
   }
 }

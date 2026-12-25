@@ -19,6 +19,10 @@
  *  10. evidence: answers before the learner's cut-over keep sampling and derived evidence (towers won stay won), new ones never;
  *      covered records count, are fresh shorter and never move the clock; trials move the clock and are known, never evidence; the
  *      run's marks count only up to the moment its guardian gave way; `applyGave` = a rebuild
+ *  11. 2026-12-25 (owner, ARENA.md) — a repetition round (target `repeat`): only the towers given with something due stand (a conquered
+ *      one too), each with exactly its due groups; the tries are those questions; all right: done, every one "came over", nothing to
+ *      keep; a wrong answer: a warm light and growth, the easier question only among the lit ones (never a guest, never a new one);
+ *      its answers (VIA.repeat) are review answers: after a reload they are fresh evidence
  *
  *   node scripts/app-wm-challenge-check.mjs
  */
@@ -406,6 +410,53 @@ function agree(name, cw, who, before, r) {
   const full = M.buildModel(one, [...recs, ans('g/B/0', T0, 1, M.VIA.challenge('other'))], T0 + 10 * MIN, { gave: mk(T0 + 1000) });
   check('applyGave: equals a rebuild with the marks, and touches only that run\'s towers', [pk(st1), st1.touched.towers], [pk(full), ['A']]);
   check('gaveOf: ignores other values and bad keys', [...M.gaveOf({ '~gave.r.t.x': 5, '~gave.bad': 3, '~gave.r2.': 1, '~rank.x': 2, '~gave.r3.t': 0 }).entries()].map(([r, m]) => [r, [...m]]), [['r', [['t.x', 5]]]]);
+}
+
+/* == 11. A repetition round ===================================================================================================== */
+{
+  const mw = world([['A', [], 3], ['B', ['A'], 2], ['C', [], 2], ['D', ['B'], 2]], { regions: [{ key: 'reg', parent: null, towers: ['A', 'B', 'C', 'D'] }] });
+  const cw = M.challengeWorldOf(mw);
+  /* A conquered (all three right two hours ago, still fresh), B half, C and D untouched */
+  const old = [...mw.towers.get('A').groups.map((g, i) => ans(g, T0 - 120 * MIN + i, 1, 'rev')), ans('g/B/0', T0 - 120 * MIN, 1, 'rev')];
+  const who = learner(mw, old);
+  const st = who.model(T0);
+  const due = new Map([['B', ['g/B/0']], ['A', ['g/A/0', 'g/A/2']], ['C', []], ['X', ['g/X/0']], ['D', ['g/A/1']]]);
+  const target = { kind: 'repeat', at: 'region', key: 'reg', due };
+  const cs = M.startChallenge(cw, st, target, T0, 'rep1');
+  check('repeat: only towers with something due of their own stand, in the world\'s order (A conquered too; C nothing, X unknown, D only a foreign group)',
+    [cs.stages, st.towers.get('A').conquered, cs.gathering], [[['A', 'B']], true, { center: 'region', key: 'reg' }]);
+  check('repeat: each guardian\'s lights are exactly his due groups (not his missing ones), none warm',
+    [cs.guardians.get('A').lights.map((l) => [l.group, l.warm]), cs.guardians.get('B').lights.map((l) => l.group), M.lifeOf(cw, st, 'B')], [[['g/A/0', false], ['g/A/2', false]], ['g/B/0'], ['g/B/1']]);
+  check('repeat: the tries are the questions to repeat (repeatCount)', [cs.tries, M.repeatCount(cw, due)], [3, 3]);
+  /* all right */
+  const rWho = learner(mw, old);
+  let rc = cs, now = T0, n = 0;
+  const asked = [];
+  for (; n < 20 && !rc.done; n += 1) {
+    const a = M.nextAsk(cw, rc);
+    if (a === null) break;
+    now += 5000;
+    asked.push(a.group);
+    rWho.answers.push(ans(a.group, now, 1, M.VIA.repeat('rep1')));
+    rc = M.answerChallenge(cw, rc, a, true, 3000, now).state;
+  }
+  check('repeat: all right — every due question asked once, done, both came over (nothing to keep)', [asked.slice().sort(), rc.done, rc.won.slice().sort()], [['g/A/0', 'g/A/2', 'g/B/0'], true, ['A', 'B']]);
+  const ctx = { pathTargets: new Map() };
+  check('repeat: VIA.repeat is a review answer (source review), not a challenge trial', [M.VIA.repeat('rep.1'), M.sourceOf({ key: 'c/g/A/0', via: M.VIA.repeat('rep.1') }, ['A'], ctx)], ['repeat:rep-1', 'review']);
+  const after = rWho.model(now + MIN);
+  check('repeat: after a reload the repeated questions are fresh evidence (review), the clock moved', [M.lifeOf(cw, after, 'B'), after.groups.get('g/B/0').evidence?.source, after.groups.get('g/A/0').due > st.groups.get('g/A/0').due], [['g/B/1'], 'review', true]);
+  /* a wrong answer at B: warm light, growth; the easier one only among the lit (A's due ones), never a guest of the foundation */
+  const a0 = M.preferGuardian(cs, 'B');
+  const ask0 = M.nextAsk(cw, a0);
+  const w = M.answerChallenge(cw, a0, ask0, false, 3000, T0 + 5000);
+  const gB = w.state.guardians.get('B');
+  const next = M.nextAsk(cw, w.state);
+  check('repeat: a wrong answer — a warm light, he grows; the tries go down', [ask0.tower, gB.lights.filter((l) => l.warm).length, gB.grown, M.triesLeft(w.state)], ['B', 1, 1, 2]);
+  check('repeat: the easier question comes from what is lit in the round (A\'s due), never a new question of the foundation', [next.tower, ['g/A/0', 'g/A/2'].includes(next.group)], ['A', true]);
+  const lone = M.startChallenge(cw, st, { kind: 'repeat', at: 'tower', key: 'B', due: new Map([['B', ['g/B/0']]]) }, T0, 'rep2');
+  const lw = M.answerChallenge(cw, lone, M.nextAsk(cw, lone), false, 3000, T0 + 5000);
+  check('repeat: one tower alone — after a wrong answer he asks again (no guest from A, whose groups are not due)', [lone.gathering, M.nextAsk(cw, lw.state)?.tower, M.triesSpent(lw.state)], [{ center: 'tower', key: 'B' }, 'B', true]);
+  check('repeat: nothing due — done at once', M.startChallenge(cw, st, { kind: 'repeat', at: 'home', key: 'reg', due: new Map() }, T0, 'rep3').done, true);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

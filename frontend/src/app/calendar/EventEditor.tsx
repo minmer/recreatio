@@ -60,13 +60,15 @@ import { RecordsPanel } from './RecordsPanel';
 import { type SchemeField, schemeOf, shownFields, shownLists, UNIVERSAL_ID } from './scheme';
 import { SchemeInput } from './SchemeInput';
 import { draftValues, editText, saveDayValues } from './schemeValues';
+import { NamedPicker } from './NamedPicker';
+import type { NamedPerson } from './namedPeople';
 
 /** Was zu einem Termin dazukommen kann — jedes auf Wunsch („+ Miejsce"), in dieser Reihenfolge. */
-type Extra = 'place' | 'notes' | 'people' | 'link' | 'program';
+type Extra = 'place' | 'notes' | 'people' | 'named' | 'link' | 'program';
 
 /* Bezeichnungen: `calendarApp.editor.extra.<key>`. */
 const EXTRAS: readonly { readonly key: Extra }[] = [
-  { key: 'place' }, { key: 'notes' }, { key: 'people' }, { key: 'link' }, { key: 'program' }
+  { key: 'place' }, { key: 'notes' }, { key: 'people' }, { key: 'named' }, { key: 'link' }, { key: 'program' }
 ];
 
 /** Die Wahl „Powtarzanie": die üblichen Abstände — und „Inaczej…" für co N, die Wochentage stehen bei „Co tydzień". */
@@ -173,6 +175,10 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
   /* 0073 — „Więcej informacji": wohin, und was auf dem Knopf steht. */
   const [link, setLink] = useState(item?.link ?? parentItem?.link ?? '');
   const [linkLabel, setLinkLabel] = useState(item?.linkLabel ?? parentItem?.linkLabel ?? '');
+  /* 0153 — wen er nennt (versiegelt wie die Notiz; nicht wer da sein muss, das ist „people"). */
+  const [named, setNamedList] = useState<readonly NamedPerson[]>(item?.namedPeople ?? []);
+  const [namedTouched, setNamedTouched] = useState(false);
+  const setNamed = (next: readonly NamedPerson[]) => { setNamedList(next); setNamedTouched(true); };
 
   /*
    * Wer ihn sieht: was der Kalender sagt. Nur ein älterer Termin (oder beim
@@ -226,6 +232,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     ...(location !== '' ? ['place' as const] : []),
     ...(notes !== '' ? ['notes' as const] : []),
     ...(pinned.length > 0 ? ['people' as const] : []),
+    ...(named.length > 0 ? ['named' as const] : []),
     ...(link !== '' ? ['link' as const] : []),
     ...(parts.length > 0 ? ['program' as const] : [])
   ]));
@@ -444,6 +451,9 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
       parentItemId: following ? null : parentItemId,
       origin: target.at === 'new' ? target.origin ?? undefined : undefined,
       title, location, notes, link, linkLabel, areaId: seenBy,
+      /* 0153 — what was opened goes again (sealed for where it is seen now); what this browser could not open is not
+         touched — the service keeps it — unless the list was changed here. */
+      people: namedTouched || (item?.namedPeople.length ?? 0) > 0 ? named : undefined,
       ownerRoleId: me.person.id,
       date, time: from, minutes, allDay,
       repeat, every: repeat === 'none' ? 1 : every, weekdays,
@@ -783,6 +793,16 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
           </div>
         )}
 
+        {!onlyTime && shows('named') && (
+          <div className="wk-ev-row">
+            <Icon name="user" />
+            <div className="wk-ev-body">
+              <span className="wk-ev-label">{t('calendarApp.editor.extra.named')}</span>
+              <NamedPicker value={named} onChange={setNamed} areaId={isPrivate ? null : calendarArea} members={candidates} />
+            </div>
+          </div>
+        )}
+
         {!onlyTime && shows('link') && (
           <div className="wk-ev-row">
             <Icon name="link" />
@@ -809,7 +829,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
               onQuickAdd={async (partTitle, at, minutes) => {
                 /* Der Punkt teilt alles mit dem Ganzen, wie es gespeichert ist — nur Name und Zeit sind seine. */
                 const id = await saveEvent(me.ring, {
-                  ...draftOf(item), kind: 'appointment', title: partTitle, notes: '', schemeId: null, values: undefined, publicTitle: undefined,
+                  ...draftOf(item), kind: 'appointment', title: partTitle, notes: '', people: undefined, schemeId: null, values: undefined, publicTitle: undefined,
                   date: keyOf(at), time: localTime(at), minutes, allDay: false,
                   repeat: 'none', every: 1, weekdays: 0, until: null, count: null,
                   parentItemId: item.occurrence.itemId

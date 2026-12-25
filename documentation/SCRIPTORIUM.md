@@ -236,7 +236,7 @@ structure page `cykle/<project>` with the along/across grid, the series picture,
 *Bloki* (building blocks with "used in N"); *Szukaj* — titles, summaries, plans, transcripts (a transcript hit opens the
 sermon at that second, `?t=<s>`). One counts line where every number is a link to its list. All text kinds appear; the
 written ones (article, devotion, meditation, catechesis, interview, booklet) are listed as "other texts". The five C56
-modes stay under „Sposoby pracy". **One review queue** (`review/`, `kazania/sprawdz/<at>`): structure by structure, its
+modes stay under „Sposoby pracy". Since 2026-12-25 the finished side lives on the Library shelf (LIBRARY.md, "The shelf"): `kazania`, `kazania/droga`, `kazania/kalendarz/…`, bare `kazania/cykle`, `kazania/tematy`, `kazania/bloki` and `kazania/szukaj/…` lead there; deeper addresses stay. **One review queue** (`review/`, `kazania/sprawdz/<at>`): structure by structure, its
 own proposals first, then its sermons; deliveries without coverage and open notes; progress bar.
 
 **Series are not books.** For a sermon structure (`structuresOf`) the work view hides Przegląd (accept workflow, "create
@@ -387,6 +387,82 @@ Library. **Places of service:** `station.parish` may hold the address of an area
 place (the area's name is sealed). **Text types** must not repeat what every text has: a field like „Dla kogo", „Grupa
 wiekowa", „Cykl" or „Dzień" is kept, with a warning naming the core field (`repeatsCore`); the starter set
 (`templates/sermons/rodzaje-tekstow.json`) has none of them any more.
+
+## The workshop: W toku, the desk, Gotowe and Nowa wersja (2026-12-25)
+
+A Scriptorium opens on its **workshop** (`scriptorium/workshop/`, address `scriptorium/<id>`); what is finished stands on the
+Library shelf (LIBRARY.md, "The shelf"). Nothing is stored for it: every list is read from the entries (`workshopModel.ts`).
+
+- **W toku**: everything not finished (`library/finished.ts`) — the next sermon first (the unfinished text with the nearest date
+  from today on), then by the last change: running series, works, the musical, single texts, drafts of a new version. A chapter
+  is reached through its work, a sermon of a running series through the series. "Everything in progress" opens the rest in place.
+- **The desk**, shown only when it holds something: *Zdecyduj* (open points without an answer), *Odsłuchaj* (those with a moment
+  `at`), *Zatwierdź sprostowania* (corrections an import proposed). `warsztat/<zdecyduj|odsluchaj|sprostowania>[/<n>]` shows one
+  item at a time with a link to its place (the recording at its second, `?t=`); after an answer the list is read again, so the
+  next one follows.
+- **Opublikuj**: what changed since it was published, and the publish view. There the preview shows what nobody has read yet as
+  it will go out, marked with a dashed line in place, and one button „Sprawdzone, opublikuj" (takes every proposal of the text
+  and its deliveries, then publishes). An edition can go into a Scriptorium of **any** other area I write in (decision 9): a
+  public one for everyone, a group's for its members (`useSermonDesk` targets, the public ones first).
+- **Dodaj**: recording (Zapis), text, import. The tools stay in the tab bar; the five ways of working are a tool now
+  („Sposoby pracy"). The bare `kazania` leads to the shelf (Droga).
+- One quiet line at the bottom, „Jeszcze nieczytane: N", opens the review queue; nothing else counts it.
+
+**Gotowe and Nowa wersja** (`FinishBar.tsx`, at a text in its editor and on the sermon page, at a work in its editor):
+„Gotowe" sets the finished status (text `final`, project `done`) and asks for whom — only me, a group, everyone; for others the
+publish view opens with that area's Scriptorium chosen. „Nowa wersja" (only of something finished) makes a draft of its own
+with `revises` in my private Scriptorium (in the same one when I have none); the shelf keeps the old one. „Gotowe" on the draft
+writes it over the original — the original keeps its id, its key and its links, a delivery or node that named the draft names
+the original, the store's history keeps the old version — and the draft goes. A draft never goes into an edition. Check:
+`app-workshop-check`.
+
+## One page for every text, one way to a recording's delivery, series as data (2026-12-25)
+
+- **Every text opens on the one page** (`kazania/kazanie/<id>`): a sermon, an article, a booklet day. Its views follow what it has
+  (`viewsOf`, `page/pageModel.ts`): Tafla and Plan with a plan or a board, Transkrypt with a delivery that holds a transcript or a
+  recording, Artykuł with a body; the author has „Edytuj tekst" there. Lists of the shelf and the sermon home open the page
+  (`itemHref`); the workshop opens a text in the making in its editor.
+- **One function finds the delivery a recording belongs to** — `deliveryFor(name, deliveries)` in `home/folderMatch.ts`, by the date
+  and time in the file's name. The folder upload uses it, Zapis goes through the folder upload first, and a package says where a
+  recording the document names nowhere would fit (`report.fits`, a warning; never attached on its own).
+- **What counts as a series is data** beside the type list (`PROJECT_TYPE_COUNTS`, `projectTypeCounts` in `libraryKinds.ts`):
+  'series' (series, retreat, Roraty), 'book' (book, collection, article, program), neither (decided by whether its parts were
+  preached). Project types the owner defines as entries are not built yet (see the status file).
+
+## A safe import: where things belong, the preview, the public tick (2026-12-25)
+
+- **One table "what belongs where"** lives in code: `library/belongs.ts` (`BELONGS`, 16 rows: a contact, office notes, my
+  notes, the next sermon, a new version, open points, a musical's plan, a finished text, an edition for others, a
+  songbook, sources, music, prayers, versions, song words, knowledge). `belongsTable()` writes it as markdown; it stands at
+  the end of the formats `library` and `scriptorium` and as the guide `guide-where`, which the MCP instructions append
+  (`AiMcp.Instructions`). The words are in `libraryData.belongs.*`; change the table there and regenerate.
+- **The preview says where things will stand** (`library/importStand.ts`): one line „Po imporcie: N gotowych na półce · M
+  w warsztacie · K otwartych spraw (H wstrzymanych)" (finished by `finished.ts`), and **look-alikes in one grouped line**
+  per kind of likeness: the same day and occasion, the same start of a transcript (80 folded letters, at least 40), two
+  versions of the same music side by side. Both the Scriptorium and the Library import (only `recreatio/library`) show
+  them.
+- **A public area** (`library.areaPublic`): the import panel shows a warning and a tick to confirm it;
+  saving without the tick is refused (`useMissingGate(publicArea)`, `PublicTick` in `MissingLinks.tsx`; the package panel
+  too). The head of the Library and the Scriptorium says who reads them (`ReadersLine.tsx`: members, or everyone).
+- **The data guides** `archiveDataFormat.ts` (Scriptorium) and `library/libraryDataFormat.ts` (Library) explain the
+  fields of package 3 with a made-up example; both are appended to their format descriptions.
+- **Undo after a later import**: when many entries were changed since (a recordings import on every delivery), the undo
+  panel offers one choice for all („Dla wszystkich: zachowaj późniejsze zmiany / przywróć dawny stan") above the
+  per-entry choices.
+- **Old open copies**: `backend/Api/Sql/diagnostics/ls-open-copies.sql` counts what is left of the open copies from before
+  22 October 2026 (entries, references, files). It only reads; it is not a migration. 0152 (dropping the columns) is
+  written only after the owner's count says 0.
+- **The rehearsal** (2026-12-25, made-up archive of the owner's size: 689 texts, 252 deliveries, 41 projects, 300 nodes,
+  a world of 1 003 entries, 252 recordings of together 4.45 GB): the real planners, sealing and undo in Node, then the
+  service's own checks and writes (`ReadSaveMany`, `LockPartAsync`, `RoomAsync`, `WritePartAsync`) on LocalDB.
+  - archive: plan 0.4–6 s, 1 326 entries sealed to 19 MB → 2 pieces (the staged save); peak memory ~340 MB in Node;
+    LocalDB 1.0 s. recordings: 252 deliveries changed, 0.4–1.1 s plan, 0.7 s LocalDB; files would go in 4 676 pieces of
+    1 MiB. The archive a second time: 0 changes, recordings kept. Undo: 1 284 entries to the trash, 252 conflicts (the
+    recordings import changed the deliveries) — one choice for all; LocalDB 1.5 s. A stale resend of the archive is
+    refused whole.
+  - After the undo the database holds every overwritten envelope as an old version (1 578) and the trash copies: an undo
+    does not make data disappear. Only emptying the trash (and „Zapomnij", package 5) does.
+  - Not rehearsed: the upload of the file bytes and the HTTP / sign-in around the save.
 
 ## Printing: LaTeX
 

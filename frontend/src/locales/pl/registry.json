@@ -1,8 +1,8 @@
 {
   "unlockWhy": "Rodziny w kartotece są zaszyfrowane — podaj hasło.",
-  "areaLabel": "Kartoteka obszaru",
-  "areaPlaceholder": "— wybierz obszar (np. parafię) —",
-  "lead": "Kartoteka to adresy jednego obszaru — np. parafii — i rodziny pod nimi. Adresy są wspólne dla wszystkich, którzy prowadzą obszar; dane rodzin szyfruje kluczem obszaru Twoja przeglądarka.",
+  "areaLabel": "Kartoteka grupy",
+  "areaPlaceholder": "— wybierz grupę (np. parafię) —",
+  "lead": "Kartoteka to adresy jednej grupy — np. parafii — i rodziny pod nimi. Adresy są wspólne dla wszystkich, którzy prowadzą grupę; dane rodzin Twoja przeglądarka szyfruje tak, że czyta je tylko grupa.",
   "loadFailed": "Nie udało się wczytać kartoteki.",
   "loading": "Wczytywanie kartoteki…",
   "tab": {
@@ -53,7 +53,8 @@
     "askDeleteFamily": "Usunąć rodzinę spod tego adresu? Adres zostaje.",
     "deleteFamily": "Usuń rodzinę",
     "askDeletePlace": "Usunąć ten adres z kartoteki?",
-    "deletePlace": "Usuń adres"
+    "deletePlace": "Usuń adres",
+    "openPerson": "Otwórz"
   },
   "kolenda": {
     "priestPlaceholder": "kapłan",
@@ -104,7 +105,7 @@
       "updated": "Uzupełnione rodziny: {count}"
     }
   },
-  "noAreaKey": "Nie masz klucza tego obszaru.",
+  "noAreaKey": "Nie masz dostępu do tej grupy.",
   "part": {
     "postcode": "Kod pocztowy",
     "post": "Poczta",

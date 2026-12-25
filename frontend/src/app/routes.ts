@@ -397,6 +397,12 @@ export const VIEWS = texts({
   areas: 'app.view.areas',
 
   /*
+   * 2026-12-25 (Paket 6) — OSOBY: die Menschen dieses Kontos in einer Liste (`people/PeopleView.tsx`);
+   * `people/<eintrag>` öffnet sein Fenster (Strg K führt dorthin).
+   */
+  people: 'app.view.people',
+
+  /*
    * 0137 — WSPÓLNOTY: ein Baum von Bereichen mit Positionen und Personen, geführt eingerichtet
    * (`communities/`). Über den Bereichen, nicht statt ihrer: jede Einheit IST ein Bereich.
    */

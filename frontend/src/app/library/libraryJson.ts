@@ -24,6 +24,9 @@
  * abgewiesen — mit dem Format, in das sie gehört.
  */
 
+import { lookalikeLines, standLine } from './importStand';
+import { libraryDataGuide } from './libraryDataFormat';
+import { belongsTable } from './belongs';
 import { keepScoreVersions } from './scoreVersions';
 import { newId } from '../core/ids';
 import { t, texts } from '../core/i18n';
@@ -519,6 +522,13 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     t('libraryData.import.counts', { created, updated, unchanged }),
     ...(byKind.length === 0 ? [] : [byKind.map(([label, n]) => `${label}: ${n}`).join(' · ')])
   ];
+  /* 2026-12-25 — the Library's own import: where everything stands, and music versions side by side (`importStand.ts`). */
+  if (spec.format === LIBRARY_FORMAT) {
+    const withAll = base as ImportBase & { all?: () => readonly LibEntry[] };
+    const stand = standLine(drafts, withAll);
+    if (stand !== null) lines.push(stand);
+    warnings.push(...lookalikeLines(drafts, withAll));
+  }
   const shown = missing.filter((m, i) => missing.findIndex((x) => x.where === m.where && x.ref === m.ref) === i);
   const real = shown.filter((m) => m.unchecked !== true).length;
   const unchecked = shown.length - real;
@@ -610,5 +620,9 @@ ${bibleDoc()}
 ${t('libraryData.describe.places')}
 
 ${t('libraryData.describe.use')}
+
+${libraryDataGuide()}
+
+${belongsTable()}
 `;
 }

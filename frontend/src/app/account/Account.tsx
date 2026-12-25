@@ -444,6 +444,7 @@ function DeleteAccount({ who }: { who: Who }) {
                   {preview.persons === 1 ? t('account.delete.person') : t('account.delete.persons', { count: preview.persons })}
                 </li>
                 {preview.deletedAreas.some((a) => a.personal) && <li>{t('account.delete.personal')}</li>}
+                {(preview.notes ?? 0) > 0 && <li>{t('account.delete.notes', { count: preview.notes ?? 0 })}</li>}
                 {preview.messages > 0 && (
                   <li>{t('account.delete.messages', { count: preview.messages })}</li>
                 )}

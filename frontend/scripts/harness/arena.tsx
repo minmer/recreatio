@@ -1,10 +1,12 @@
 /**
  * 2026-12-24 — THE HARNESS PAGE of `app-wm-arena-check.mjs`: the guardians' arena (`worldmap/play/arena/Arena.tsx`) alone, in a band
  * as wide as the page. Query: scope=tower|s3|s4|s5|s6|star · n=<guardians> · mix=1 (their plinths in mixed outlines) · dark=1 ·
- * motion=full|reduced|off · h=<band height px> · ask=<index> (who asks first; -1: nobody) · won=<0…1> · gave=<i,i> (already given way).
+ * motion=full|reduced|off · h=<band height px> · ask=<index> (who asks first; -1: nobody) · won=<0…1> · gave=<i,i> (already came over).
+ * Colours (2026-12-25): white, a red one (g3, faded) and a yellow-green one (every sixth) side by side; those who came over green.
  * `window.__a`: stats (the arena's own counters), raf (requestAnimationFrame callbacks of the whole page), props (now), set(partial),
  * right(asker, putOut[], gaveWay[]) / wrong(asker) / gaveWay(ids) — a moment now, the guardians after it —, ask(id), skips, plan(),
- * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now), lose() (loses the context),
+ * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now; overlaps without the asker, who
+ * stands in front at the centre), spot(id) (where a guardian stands on the screen, page px), lose() (loses the context),
  * drawn() (a digest of what the arena drew last), rest() (the same digest of the props at rest: what a moment must end in), unmount().
  */
 import { createRoot } from 'react-dom/client';
@@ -12,7 +14,7 @@ import { Component, createElement, useEffect, useState, type ReactNode } from 'r
 import '../../src/app/ui/ui.css';
 import { Arena, arenaStats, type ArenaProps } from '../../src/app/cogita/worldmap/play/arena/Arena';
 import {
-  arenaFrame, arenaLayout, arenaPlan, figureBoxes, overlaps,
+  arenaFrame, arenaLayout, arenaPlan, figureBoxes, overlaps, projectAt,
   type ArenaDraw, type ArenaGuardian, type ArenaMoment, type ArenaShape
 } from '../../src/app/cogita/worldmap/play/arena/arenaModel';
 
@@ -41,7 +43,9 @@ const start: ArenaGuardian[] = Array.from({ length: n }, (_, i) => ({
   id: `g${i}`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ` ${Math.floor(i / NAMES.length) + 1}` : ''}`,
   hue: (i * 0.37) % 1, shape: shapeOf(i),
   lights: gaveQ.has(i) ? 0 : i === 2 && n >= 5 ? 12 : 1 + ((i * 3) % 7), warm: i % 4 === 1 ? 1 : 0, grown: i % 4 === 1 ? 1 : 0,
-  gaveWay: gaveQ.has(i), ...(i === 3 && n >= 5 ? { faded: true } : {})
+  gaveWay: gaveQ.has(i), ...(i === 3 && n >= 5 ? { faded: true } : {}),
+  /* 2026-12-25: white (never conquered) and coloured (conquered: green … red; the faded one red) side by side */
+  tone: gaveQ.has(i) ? 1 : i === 3 && n >= 5 ? 0.15 : i % 6 === 5 ? 0.7 : null
 }));
 const askQ = Number(q.get('ask') ?? 0);
 
@@ -58,6 +62,7 @@ interface H {
   plan: () => ReturnType<typeof arenaPlan>;
   layout: () => { rows: number; h: number; col: number; spots: { id: string; x: number; y: number; fx: number; fy: number; row: number; shape: string }[]; floor: string };
   boxes: () => { boxes: ReturnType<typeof figureBoxes>; overlaps: [string, string][] };
+  spot: (id: string) => { x: number; y: number } | null;
   lose: () => boolean;
   drawn: () => string | null;
   rest: () => string;
@@ -84,7 +89,7 @@ H.right = (asker, putOut = [asker], gaveWay = []) => {
   for (const t of putOut) out.set(t, (out.get(t) ?? 0) + 1);
   const gs = after((g) => {
     const k = out.get(g.id) ?? 0, falls = gaveWay.includes(g.id);
-    return k === 0 && !falls ? g : { ...g, lights: falls ? 0 : Math.max(0, g.lights - k), warm: Math.min(g.warm, Math.max(0, g.lights - k)), gaveWay: falls || g.gaveWay };
+    return k === 0 && !falls ? g : { ...g, lights: falls ? 0 : Math.max(0, g.lights - k), warm: falls ? 0 : Math.min(g.warm, Math.max(0, g.lights - k)), gaveWay: falls || g.gaveWay, ...(falls ? { tone: 1 } : {}) };
   });
   const m: ArenaMoment = { kind: 'right', since: performance.now(), tower: asker, putOut, ...(gaveWay.length > 0 ? { gaveWay } : {}) };
   H.set({ guardians: gs, moment: m, won: wonOf(gs) });
@@ -97,7 +102,7 @@ H.wrong = (asker) => {
   return m;
 };
 H.gaveWay = (ids) => {
-  const gs = after((g) => (ids.includes(g.id) ? { ...g, lights: 0, gaveWay: true } : g));
+  const gs = after((g) => (ids.includes(g.id) ? { ...g, lights: 0, warm: 0, gaveWay: true, tone: 1 } : g));
   const m: ArenaMoment = { kind: 'gaveWay', since: performance.now(), tower: ids[0]!, gaveWay: ids };
   H.set({ guardians: gs, moment: m, won: wonOf(gs) });
   return m;
@@ -114,7 +119,15 @@ H.boxes = () => {
   const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
   const d = arenaFrame({ layout: L, guardians: H.props.guardians, moment: null, plan: null, ask: { from: null, to: H.props.asking, since: -Infinity }, won: { from: H.props.won, to: H.props.won }, skipped: -Infinity, motion: 'off', dark: H.props.dark }, performance.now());
   const boxes = figureBoxes(L, d);
-  return { boxes, overlaps: overlaps(boxes) };
+  return { boxes, overlaps: overlaps(boxes).filter(([x, y]) => x !== H.props.asking && y !== H.props.asking) };
+};
+H.spot = (id) => {
+  const d = arenaStats.last, el = document.querySelector('.cg-arena') as HTMLElement | null;
+  const f = d?.figures.find((x) => x.id === id);
+  if (f === undefined || el === null) return null;
+  const r = el.getBoundingClientRect(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
+  const p = projectAt(L.view, f.x, f.y, f.foot + 0.5 * L.h * f.scale);
+  return { x: r.left + p.x, y: r.top + p.y };
 };
 H.lose = () => {
   const c = document.querySelector('.cg-arena-canvas') as HTMLCanvasElement | null;
@@ -128,8 +141,8 @@ H.lose = () => {
 /** What stands, rounded: visible figures, plinths, lights (their number and sums), flowers, water. */
 const r3 = (x: number): number => Math.round(x * 1000) / 1000;
 const digest = (d: ArenaDraw): string => JSON.stringify({
-  figures: d.figures.filter((f) => f.alpha > 0.01).map((f) => [f.id, r3(f.x), r3(f.y), r3(f.foot), r3(f.scale), r3(f.alpha), r3(f.here), r3(f.bow)]),
-  plinths: d.plinths.filter((p) => p.alpha > 0.01 && p.sink < 1).map((p) => [p.id, r3(p.sink), r3(p.alpha)]),
+  figures: d.figures.filter((f) => f.alpha > 0.01).map((f) => [f.id, r3(f.x), r3(f.y), r3(f.foot), r3(f.scale), r3(f.alpha), r3(f.here), r3(f.bow), r3(f.side), r3(f.colours.body[0] + f.colours.body[1] * 3 + f.colours.body[2] * 7)]),
+  plinths: d.plinths.filter((p) => p.alpha > 0.01 && p.sink < 1).map((p) => [p.id, r3(p.sink), r3(p.alpha), r3(p.band[0] + p.band[1] * 3 + p.band[2] * 7)]),
   lights: [d.lights.filter((l) => l.a > 0.01).length, r3(d.lights.filter((l) => l.a > 0.01).reduce((a, l) => a + l.x + l.z * 3 + l.d * 7 + l.a * 11 + (l.warm ? 13 : 0), 0))],
   flowers: [d.flowers.filter((x) => x.a * x.k > 0.01).length, r3(d.flowers.reduce((a, x) => a + x.k * x.a, 0))],
   water: d.water.filter((w) => w.a > 0.01).map((w) => [r3(w.level), r3(w.a)])

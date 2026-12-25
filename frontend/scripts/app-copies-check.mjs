@@ -55,7 +55,7 @@ await writeFile(entry, `
 export { createAhead } from '${app}core/ahead';
 export * from '${app}core/copies';
 export { keepFile, keptFile, pinFile, unpinFiles, dropFile, tidyFiles, FILE_MAX } from '${app}core/keptFiles';
-export { call, signInWithKey, passwordKeyFor, askKeptAhead, knowWho, Unreachable, WorkspaceError } from '${app}core/session';
+export { call, signInWithKey, heldKeyFor, askKeptAhead, knowWho, Unreachable, WorkspaceError } from '${app}core/session';
 export { aad, Field, seal, toBase64Url, newWrapPair } from '${app}core/crypto';
 export { reachable, onReach } from '${app}core/reach';
 export { afterPaint } from '${app}core/afterPaint';
@@ -335,8 +335,8 @@ try {
 
     const T = await newTab();
     const asked = service.log.filter((l) => l.startsWith('GET /workspace/key')).length;
-    const [k1, k2] = await Promise.all([T.passwordKeyFor(anna.who), T.passwordKeyFor(anna.who)]);
-    check('3 a new tab: the kept key, asked for once by however many', [Buffer.from(k1).equals(Buffer.from(anna.key)), k1 === k2, service.log.filter((l) => l.startsWith('GET /workspace/key')).length - asked], [true, true, 1]);
+    const [k1, k2] = await Promise.all([T.heldKeyFor(anna.who), T.heldKeyFor(anna.who)]);
+    check('3 a new tab: the kept key, asked for once by however many', [Buffer.from(k1.key).equals(Buffer.from(anna.key)) && k1.way === 'first', k1 === k2, service.log.filter((l) => l.startsWith('GET /workspace/key')).length - asked], [true, true, 1]);
     check('3 … and the copies open for it without another question', [await T.openCopies(anna.who), (await T.callFrom('kept', '/workspace/chats').catch((e) => e.constructor.name)).chats], [true, ['new']]);
 
     const B = await newTab();

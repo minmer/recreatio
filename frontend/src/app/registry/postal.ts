@@ -414,9 +414,21 @@ interface Visit {
   readonly note?: string;
 }
 
+/**
+ * Ein Mensch im Haushalt. 2026-12-25: er bekommt beim nächsten Speichern eine Kennung im Dokument (`id`), damit
+ * `household:<haushalt>#<id>` auf ihn zeigen kann (Personenfenster, Termine, eigene Notizen). Sie bleibt, solange er
+ * im Haushalt steht; der Dienst sieht sie nie.
+ */
+export interface HouseholdPerson {
+  readonly id?: string;
+  readonly name: string;
+  readonly born?: string;
+  readonly note?: string;
+}
+
 export interface HouseholdDoc {
   readonly family: string;
-  readonly people: readonly { readonly name: string; readonly born?: string; readonly note?: string }[];
+  readonly people: readonly HouseholdPerson[];
   readonly phone: string;
   readonly email: string;
   readonly notes: string;
@@ -458,7 +470,11 @@ export function readHousehold(value: unknown): HouseholdDoc {
   return {
     family: s(v.family),
     people: Array.isArray(v.people) ? v.people.filter((p) => typeof p === 'object' && p !== null)
-      .map((p) => { const q = p as Record<string, unknown>; return { name: s(q.name), ...(s(q.born) !== '' ? { born: s(q.born) } : {}), ...(s(q.note) !== '' ? { note: s(q.note) } : {}) }; })
+      .map((p) => {
+        const q = p as Record<string, unknown>;
+        const id = s(q.id).toLowerCase();
+        return { ...(PERSON_ID.test(id) ? { id } : {}), name: s(q.name), ...(s(q.born) !== '' ? { born: s(q.born) } : {}), ...(s(q.note) !== '' ? { note: s(q.note) } : {}) };
+      })
       .filter((p) => p.name !== '') : [],
     phone: s(v.phone),
     email: s(v.email),
@@ -466,6 +482,19 @@ export function readHousehold(value: unknown): HouseholdDoc {
     tags: Array.isArray(v.tags) ? v.tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '') : [],
     kolenda
   };
+}
+
+const PERSON_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Jeder Mensch ohne Kennung bekommt eine; wer eine hat, behält sie; zweimal dieselbe gibt es nicht. Rein bis auf `make`. */
+export function withPersonIds(doc: HouseholdDoc, make: () => string = newId): HouseholdDoc {
+  const seen = new Set<string>();
+  const people = doc.people.map((p) => {
+    const own = p.id !== undefined && PERSON_ID.test(p.id) && !seen.has(p.id) ? p.id : make().toLowerCase();
+    seen.add(own);
+    return { ...p, id: own };
+  });
+  return { ...doc, people };
 }
 
 export async function openHouseholds(ring: Ring, areaId: string, rows: readonly HouseholdRow[]): Promise<Household[]> {
@@ -497,11 +526,28 @@ export async function saveHousehold(
   const newest = newestKey(await areaKeys(ring, areaId, true));
   if (newest === null) throw new WorkspaceError(t('registry.noAreaKey'));
   const id = existing?.householdId ?? newId();
-  const sealed = await sealText(newest.key, householdAad(id), JSON.stringify(readHousehold(doc)));
+  const sealed = await sealText(newest.key, householdAad(id), JSON.stringify(withPersonIds(readHousehold(doc))));
   return call<{ householdId: string; version: number }>(`/workspace/household/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify({ areaId, placeId, epoch: newest.epoch, docSealed: toBase64Url(sealed), version: existing?.version ?? null })
   });
+}
+
+/**
+ * Ein Haushalt nach seiner Kennung (für `household:<id>#<mensch>`) — `null`, wenn es ihn nicht gibt oder der Betrachter
+ * seinen Bereich nicht lesen darf (der Dienst sagt beides gleich).
+ */
+export async function householdById(ring: Ring, householdId: string): Promise<(Household & { areaId: string }) | null> {
+  let row: HouseholdRow & { areaId: string };
+  try {
+    row = await call<HouseholdRow & { areaId: string }>(`/workspace/household/${encodeURIComponent(householdId)}`);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  }
+  if (row.deleted || row.docSealed === null) return null;
+  const opened = await openHousehold(await areaKeys(ring, row.areaId), row, row.docSealed);
+  return { ...opened, areaId: row.areaId };
 }
 
 export const deleteHousehold = (householdId: string): Promise<{ deleted: boolean }> =>

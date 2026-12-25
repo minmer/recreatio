@@ -1,0 +1,30 @@
+{
+  "format": "recreatio/community",
+  "version": 1,
+  "name": "Confirmation year",
+  "positions": [
+    { "key": "catechists", "name": "Catechists", "words": { "en": "Catechists", "de": "Katechetinnen und Katecheten", "pl": "Katecheci" }, "rights": "lead", "link": { "days": 365 } },
+    { "key": "animators", "name": "Animators", "words": { "en": "Animators", "de": "Gruppenleitende", "pl": "Animatorzy" }, "rights": "cooperate", "link": { "days": 365 } },
+    { "key": "candidates", "name": "Candidates", "words": { "en": "Candidates", "de": "Firmlinge", "pl": "Kandydaci" }, "rights": "participant", "learns": true, "link": { "days": 365 } }
+  ],
+  "blueprints": [
+    {
+      "key": "confirmation-year",
+      "name": "Confirmation year",
+      "words": { "en": "Confirmation year", "de": "Firmjahrgang", "pl": "Rocznik bierzmowania" },
+      "positions": ["catechists", "animators", "candidates"],
+      "things": [
+        "chat",
+        "channel",
+        "calendar",
+        { "form": "signup", "words": { "en": "Sign-up", "de": "Anmeldung", "pl": "Zapisy" }, "feeds": "candidates" }
+      ],
+      "settings": {
+        "life": { "duration": "limited", "rhythm": "weekly", "open": "anyone" },
+        "intake": { "mode": "signup", "confirm": true, "minors": true },
+        "tools": { "chat": true, "announcements": true, "calendar": true, "forms": true, "attendance": true, "cogita": true }
+      }
+    }
+  ],
+  "unit": { "key": "group", "name": "Confirmation year", "from": "confirmation-year" }
+}

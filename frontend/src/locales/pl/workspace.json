@@ -89,8 +89,8 @@
     }
   },
   "duty": {
-    "area": "Obszar",
-    "areaOf": "obszaru",
+    "area": "Grupa",
+    "areaOf": "grupy",
     "asksController": "{area} prosi o administratora „{name}”",
     "toSign": "do podpisu",
     "offer": "Propozycja: „{name}” dla {area}",
@@ -104,7 +104,7 @@
     "confirmRight": "potwierdź uprawnienie",
     "completeData": "uzupełnij dane",
     "pageNobody": "Strona {page}: nikt nie odpowiada za treść",
-    "pickArea": "wskaż obszar",
+    "pickArea": "wskaż grupę",
     "reports": "Zgłoszenia treści",
     "toDecide": "{count} do decyzji",
     "blocked": "Zablokowano po zgłoszeniu: {what}",
@@ -142,7 +142,7 @@
     },
     "chats": {
       "label": "Rozmowy",
-      "says": "Rozmowy obszarów i osób."
+      "says": "Rozmowy grup i osób."
     },
     "forms": {
       "label": "Formularze",
@@ -158,7 +158,7 @@
     },
     "people": {
       "label": "Osoby",
-      "says": "Kto należy do obszaru."
+      "says": "Kto należy do grupy."
     },
     "learn": {
       "label": "Nauka",
@@ -223,10 +223,10 @@
     "scanningOne": "Przeglądanie: {name}…",
     "controller": "Administrator danych: {name}",
     "unreadable": {
-      "one": "{count} formularza nie da się otworzyć tym kluczem — zostają, jak są.",
-      "few": "{count} formularzy nie da się otworzyć tym kluczem — zostają, jak są.",
-      "many": "{count} formularzy nie da się otworzyć tym kluczem — zostają, jak są.",
-      "other": "{count} formularzy nie da się otworzyć tym kluczem — zostają, jak są."
+      "one": "{count} formularza nie da się otworzyć z Twoim dostępem — zostaje, jak jest.",
+      "few": "{count} formularzy nie da się otworzyć z Twoim dostępem — zostają, jak są.",
+      "many": "{count} formularzy nie da się otworzyć z Twoim dostępem — zostają, jak są.",
+      "other": "{count} formularzy nie da się otworzyć z Twoim dostępem — zostają, jak są."
     },
     "scanFailed": "Nie udało się przejrzeć bazy.",
     "tidying": "Porządkowanie…",
@@ -253,7 +253,7 @@
     "phone": "telefon",
     "address": "adres",
     "title": "Porządek w całej bazie",
-    "lead": "Każdy adres w bazie zapisuje się tak samo jak w kartotece — w odpowiedziach na formularze, w danych osób i u administratora danych; numery telefonu jako +48 600 700 800. Nowe wpisy dostają tę postać same, przy wpisywaniu. Tu uporządkujesz to, co zapisano wcześniej — wszędzie, gdzie masz klucz.",
+    "lead": "Każdy adres w bazie zapisuje się tak samo jak w kartotece — w odpowiedziach na formularze, w danych osób i u administratora danych; numery telefonu jako +48 600 700 800. Nowe wpisy dostają tę postać same, przy wpisywaniu. Tu uporządkujesz to, co zapisano wcześniej — wszędzie, gdzie masz dostęp.",
     "scan": "Przejrzyj bazę",
     "scanAgain": "Przejrzyj jeszcze raz",
     "allTidy": "Wszystko jest już zapisane w jednej postaci.",
@@ -263,37 +263,37 @@
     "signup": {
       "title": "Nowe wydarzenie",
       "says": "Rekolekcje, wyjazd, warsztaty — strona, termin i formularz zgłoszeń.",
-      "makes": "Powstanie: obszar-wydarzenie z wizytówką, główny termin, formularz (imię, nazwisko, telefon, e-mail), strona z wizytówką i formularzem oraz rola uczestników. Resztę dodasz w karcie „Wydarzenie” obszaru.",
+      "makes": "Powstanie: grupa wydarzenia z wizytówką, główny termin, formularz (imię, nazwisko, telefon, e-mail), strona z wizytówką i formularzem oraz rola uczestników. Resztę dodasz w karcie „Wydarzenie” grupy.",
       "nameLabel": "Nazwa wydarzenia",
       "namePlaceholder": "np. Rekolekcje 2027"
     },
     "group": {
       "title": "Nowa grupa",
       "says": "Schola, oaza, rada — miejsce, rozmowa i link dla członków.",
-      "makes": "Powstanie: obszar-grupa, rola członków, rozmowa grupy i link, który otwiera grupę.",
+      "makes": "Powstanie: grupa, rola członków, rozmowa grupy i link, który otwiera grupę.",
       "nameLabel": "Nazwa grupy",
       "namePlaceholder": "np. Schola"
     },
     "course": {
       "title": "Kurs do nauki",
       "says": "Słówka, katechizm, przygotowanie do egzaminu — powtórki dla uczących się.",
-      "makes": "Powstanie: obszar-kurs, baza wiedzy z codzienną powtórką, rola uczących się (czytają), przyjęcia odpowiedzi (widzisz postępy) i link dla uczących się.",
+      "makes": "Powstanie: grupa kursu, baza wiedzy z codzienną powtórką, rola uczących się (czytają), przyjęcia odpowiedzi (widzisz postępy) i link dla uczących się.",
       "nameLabel": "Nazwa kursu",
       "namePlaceholder": "np. Bierzmowanie 2027 — pytania"
     },
     "school": {
       "title": "Nowa szkoła",
       "says": "Klasy, programy nauczania raz dla wszystkich, dziennik każdej klasy.",
-      "makes": "Powstanie: obszar-szkoła, rola nauczycieli, skryptorium na programy i lekcje oraz klasy — każda jako obszar w szkole, z rolą nauczycieli. Plan lekcji, uczniów i dziennik ustawisz w karcie każdej klasy.",
+      "makes": "Powstanie: grupa szkoły, rola nauczycieli, skryptorium na programy i lekcje oraz klasy — każda jako grupa w szkole, z rolą nauczycieli. Plan lekcji, uczniów i dziennik ustawisz w karcie każdej klasy.",
       "nameLabel": "Nazwa szkoły",
       "namePlaceholder": "np. Szkoła Podstawowa nr 3"
     },
     "giveName": "Podaj nazwę.",
-    "openingKeys": "Otwieranie kluczy…",
-    "needPassword": "Najpierw podaj hasło — klucze nie są otwarte w tej karcie.",
-    "creatingArea": "Tworzenie obszaru…",
-    "kindLost": "Rodzaju obszaru nie udało się zapisać.",
-    "kindLostLink": "Ustaw go w ustawieniach obszaru",
+    "openingKeys": "Odblokowywanie…",
+    "needPassword": "Najpierw podaj hasło — ta karta jest zablokowana.",
+    "creatingArea": "Tworzenie grupy…",
+    "kindLost": "Rodzaju grupy nie udało się zapisać.",
+    "kindLostLink": "Ustaw go w ustawieniach grupy",
     "roleLearners": "Uczący się: {name}",
     "linkLearners": "Tworzenie linku dla uczących się…",
     "addFirstEntries": "Dodaj pierwsze wpisy",
@@ -309,8 +309,8 @@
     "openSchool": "Otwórz szkołę",
     "roleMembers": "Członkowie: {name}",
     "groupChat": "Zakładanie rozmowy grupy…",
-    "groupChatFailed": "Rozmowa grupy jeszcze nie powstała: obszar nie ma administratora danych.",
-    "pickControllerLink": "Wskaż go w ustawieniach obszaru",
+    "groupChatFailed": "Rozmowa grupy jeszcze nie powstała: grupa nie ma administratora danych.",
+    "pickControllerLink": "Wskaż go w ustawieniach grupy",
     "linkMembers": "Tworzenie linku dla członków…",
     "openGroup": "Otwórz grupę",
     "event": "Wydarzenie…",
@@ -321,18 +321,18 @@
     "roleParticipants": "Uczestnicy: {name}",
     "linkingRole": "Łączenie formularza z rolą uczestników…",
     "card": "Wizytówka wydarzenia…",
-    "formNoController": "Formularz nie przyjmie zgłoszeń, dopóki obszar nie ma administratora danych.",
-    "notListed": "Na listach „Wydarzenia” pokaże się, gdy wizytówka będzie w jawnym obszarze, a strona publiczna — co jeszcze brakuje, widać w karcie „Wydarzenie”.",
+    "formNoController": "Formularz nie przyjmie zgłoszeń, dopóki grupa nie ma administratora danych.",
+    "notListed": "Na listach „Wydarzenia” pokaże się, gdy wizytówka będzie w publicznej grupie, a strona publiczna — co jeszcze brakuje, widać w karcie „Wydarzenie”.",
     "cardFailed": "Wizytówki nie udało się zapisać: {why}",
     "cardFailedLink": "Spróbuj w karcie „Wydarzenie”",
     "noDate": "Bez daty nie powstał główny termin — dodasz go w karcie „Wydarzenie”.",
     "openEvent": "Otwórz wydarzenie",
-    "failed": "Nie udało się — część mogła już powstać; sprawdź w Obszarach.",
+    "failed": "Nie udało się — część mogła już powstać; sprawdź w Grupach.",
     "done": "Gotowe.",
     "classes": "Klasy (opcjonalnie — dodasz je też później)",
     "classesPlaceholder": "np. 1a, 1b, 2a",
-    "insideOptional": "Wewnątrz obszaru (opcjonalnie)",
-    "inside": "Wewnątrz obszaru",
+    "insideOptional": "Wewnątrz grupy (opcjonalnie)",
+    "inside": "Wewnątrz grupy",
     "standalone": "— samodzielny —",
     "pageUnder": "Strona z formularzem — pod adresem",
     "noPage": "— bez strony (dodasz formularz później) —",
@@ -347,18 +347,18 @@
     "kindPlaceholder": "np. rekolekcje",
     "withRole": "Rola uczestników — każdy, kto się zapisze, widzi strony, kalendarz i rozmowy wydarzenia",
     "create": "Utwórz",
-    "keysTakeTime": "Tworzenie kluczy trwa chwilę — nie zamykaj karty.",
+    "keysTakeTime": "Przygotowanie szyfrowania trwa chwilę — nie zamykaj karty.",
     "newMenu": "Nowe",
     "menuItem": "{title}…",
     "emptyForm": "Pusty formularz",
-    "newArea": "Nowy obszar"
+    "newArea": "Pusta grupa"
   },
   "parts": {
-    "locked": "Klucze nie są otwarte w tej karcie — zaloguj się ponownie albo odblokuj klucz, żeby to zobaczyć.",
+    "locked": "Ta karta jest zablokowana — zaloguj się ponownie albo podaj hasło, żeby to zobaczyć.",
     "checking": "Sprawdzanie…",
     "nothingWaits": "Nic nie czeka — wszystko przejrzane.",
     "loadingCalendars": "Wczytywanie kalendarzy…",
-    "noCalendar": "Ten obszar nie ma jeszcze kalendarza.",
+    "noCalendar": "Ta grupa nie ma jeszcze kalendarza.",
     "loadingAgenda": "Wczytywanie terminów…",
     "agendaFailed": "Nie udało się wczytać terminów.",
     "nothingWeek": "Nic w najbliższym tygodniu.",
@@ -402,7 +402,7 @@
     },
     "newN": "nowe: {count}",
     "noPages": "Nie prowadzisz jeszcze żadnej strony.",
-    "noAreaPages": "Żadna strona nie jest tylko dla tego obszaru. Ustawisz to w edytorze strony („Kto widzi\").",
+    "noAreaPages": "Żadna strona nie jest tylko dla tej grupy. Ustawisz to w edytorze strony („Kto widzi\").",
     "withAccess": "z dostępem",
     "share": "Udostępnij",
     "why": {
@@ -415,7 +415,7 @@
     "loadingLinks": "Wczytywanie linków…",
     "linksFailed": "Nie udało się wczytać linków.",
     "noLinks": "Nie ma działających linków.",
-    "noAreaLinks": "Nie ma działających linków do tego obszaru.",
+    "noAreaLinks": "Nie ma działających linków do tej grupy.",
     "link": "Link",
     "linkUsed": "{access} · użyty {count}×",
     "allLinks": "Wszystkie linki",

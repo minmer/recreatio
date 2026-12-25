@@ -255,7 +255,8 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
 
     /* 1. Every point: the trail it runs beside (if any). */
     const hit: (Hit | null)[] = new Array<Hit | null>(m).fill(null);
-    if (owners.length > 0 && work < TRAIL.budget) { let prev = -1; for (let i = 0; i < m; i += 1) { const h = hitAt(i, prev); hit[i] = h; prev = h === null ? -1 : h.owner; } }
+    /* A path's two ends stay its own (a trail beside its place never takes the place itself: the line still reaches its tower). */
+    if (owners.length > 0 && work < TRAIL.budget) { let prev = -1; for (let i = 0; i < m; i += 1) { let h = hitAt(i, prev); if (h !== null && (i === 0 || i === m - 1) && h.d > 0.5) h = null; hit[i] = h; prev = h === null ? -1 : h.owner; } }
     /* 2. Runs: own points, or rides along one trail in one direction. */
     const runsOf = (): Run[] => {
       const out: Run[] = [];

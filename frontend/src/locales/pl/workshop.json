@@ -1,0 +1,103 @@
+{
+  "tab": "Warsztat",
+  "inProgress": {
+    "title": "W toku",
+    "none": "Nic nie jest w toku. Co gotowe, stoi na półce Biblioteki.",
+    "last": "ostatnio {date}",
+    "all": "Wszystko w toku",
+    "fewer": "Mniej"
+  },
+  "kind": {
+    "next": "Następne kazanie",
+    "series": "Cykl",
+    "book": "Dzieło",
+    "musical": "Musical",
+    "text": "Tekst",
+    "draft": "Nowa wersja"
+  },
+  "desk": {
+    "title": "Biurko",
+    "decide": {
+      "title": "Zdecyduj",
+      "says": "Otwarte punkty bez odpowiedzi."
+    },
+    "listen": {
+      "title": "Odsłuchaj",
+      "says": "Otwarte punkty w miejscu nagrania."
+    },
+    "corrections": {
+      "title": "Zatwierdź sprostowania",
+      "says": "Sprostowania transkrypcji zaproponowane przez import."
+    },
+    "start": "Po kolei"
+  },
+  "publish": {
+    "title": "Opublikuj",
+    "nothingChanged": "Od publikacji nic się nie zmieniło.",
+    "changed": "Zmienione od publikacji: {titles}.",
+    "open": "Co jest publiczne",
+    "readAndPublish": "Sprawdzone, opublikuj",
+    "unreadMarked": {
+      "one": "{count} rzecz, której nikt jeszcze nie przeczytał, jest oznaczona przerywaną linią.",
+      "few": "{count} rzeczy, których nikt jeszcze nie przeczytał, są oznaczone przerywaną linią.",
+      "many": "{count} rzeczy, których nikt jeszcze nie przeczytał, jest oznaczonych przerywaną linią.",
+      "other": "{count} rzeczy, których nikt jeszcze nie przeczytał, jest oznaczonych przerywaną linią."
+    }
+  },
+  "add": {
+    "title": "Dodaj",
+    "recording": "Nagranie",
+    "text": "Tekst",
+    "import": "Import",
+    "tools": "Rodzaje tekstów, reguły, szablony, import i eksport, kosz i ustawienia są wyżej w Narzędziach."
+  },
+  "unread": {
+    "one": "Jeszcze nieczytane: {count}",
+    "few": "Jeszcze nieczytane: {count}",
+    "many": "Jeszcze nieczytane: {count}",
+    "other": "Jeszcze nieczytane: {count}"
+  },
+  "queue": {
+    "back": "Wróć do warsztatu",
+    "nothing": "Nic tu już nie zostało.",
+    "saved": "Zapisano. Oto następne.",
+    "of": "{n} z {count}",
+    "open": "Otwórz na miejscu",
+    "openAt": "Odsłuchaj od {time}",
+    "take": "Zatwierdź",
+    "refuse": "Odrzuć",
+    "answer": "Odpowiedź",
+    "answerIt": "Odpowiedz",
+    "doneWithout": "Zrobione bez odpowiedzi",
+    "previous": "Poprzednie",
+    "skip": "Pomiń"
+  },
+  "finish": {
+    "button": "Gotowe",
+    "forWhom": "Dla kogo?",
+    "whom": {
+      "me": "Tylko ja",
+      "group": "Grupa",
+      "all": "Wszyscy"
+    },
+    "edition": "Inni dostają wydanie w Skryptorium tego obszaru; oryginał zostaje tu z Twoimi notatkami.",
+    "confirm": "Gotowe",
+    "done": "Gotowe. Stoi teraz na półce Biblioteki.",
+    "doneEdition": "Gotowe. Sprawdź wydanie i opublikuj je.",
+    "noPublic": "Gotowe, dla Ciebie. Nie ma Skryptorium w publicznym obszarze, w którym piszesz.",
+    "noGroup": "Gotowe, dla Ciebie. Nie ma Skryptorium grupy, w którym piszesz.",
+    "failed": "Nie udało się zakończyć.",
+    "cannot": "Nie da się tego tu zakończyć: oryginał tej nowej wersji nie jest otwarty.",
+    "isFinished": "Gotowe. Stoi na półce Biblioteki."
+  },
+  "revise": {
+    "button": "Nowa wersja",
+    "open": "Otwórz nową wersję",
+    "made": "Nowa wersja gotowa do pracy. Półka pokazuje dalej poprzednią, aż naciśniesz Gotowe.",
+    "failed": "Nie udało się utworzyć nowej wersji.",
+    "isDraft": "Nowa wersja. Do Gotowe Biblioteka pokazuje poprzednią:"
+  },
+  "page": {
+    "edit": "Edytuj tekst"
+  }
+}

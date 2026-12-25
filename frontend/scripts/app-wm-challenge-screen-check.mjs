@@ -15,9 +15,12 @@
  * `harness/challengeWorld.ts`, a fake learner, a fake host map), at 390x844 with touch and at 1280x800 with a mouse:
  *   4. a region of two sub-regions answered all right: they gather first, every question is recorded with the run's `via`, the
  *      sub-regions come one after the other, the end is calm with the time; with `covers` fewer questions than there are groups,
- *      without it exactly as many;
- *   5. always wrong: after each wrong answer the right answer and its explanation with "Weiter", the guardian gets a warm light and
- *      grows up to his limit and no further, and the run never ends by itself nor gets stuck;
+ *      without it exactly as many; 2026-12-25 (owner, ARENA.md): every answer stays on the card with "Dalej" (right ones too) and
+ *      nothing on the map moves before that tap;
+ *   5. always wrong: after each wrong answer the right answer and its explanation with "Dalej"; after "Dalej" the map says his
+ *      strength rises (one line), he gets a warm light and grows; 2026-12-25 (owner): the learner's tries = the questions missing at
+ *      the start (izaak: 2); every wrong answer (a guest's too) takes one; with none left the run ends calmly ("tries", the learn
+ *      button first) — before, an always-wrong run never ended by itself;
  *   6. win one tower, answer wrongly, tap the circle, retreat: the end page says what is won, at most two close lines, its first
  *      button learns exactly what was missing; the tower that gave way was kept at once (gaveWayWrites);
  *   7. without the host's map: the circle opens the small pause; a guardian tapped there asks next; Escape goes on;
@@ -60,15 +63,19 @@ const flat = (o, p = '', out = {}) => { for (const [k, v] of Object.entries(o)) 
 const words = Object.fromEntries(['en', 'de', 'pl'].map((l) => [l, flat(JSON.parse(readFileSync(join(FE, 'src/locales', l, 'cogitaChallenge.json'), 'utf8')))]));
 const keysOf = (l) => Object.keys(words[l]).map((k) => k.replace(/\.(one|few|many|other)$/, '')).filter((k, i, a) => a.indexOf(k) === i).sort();
 check('1 the same keys in en, de and pl', [keysOf('de'), keysOf('pl')], [keysOf('en'), keysOf('en')]);
+/* 2026-12-25 (owner: "we aren't fighting with the Guardian — he is getting to our side"): gaveWay says he comes over, no longer
+   that he gives the tower up. */
 check('1 the words of the order (§2), German', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].map((k) => words.de[`word.${k}`]),
-  ['Wächter des Wissens', 'Herausfordern', 'Kennenlernen', 'Er gibt den Turm frei', 'Zurückziehen', 'Er wartet auf dich']);
+  ['Wächter des Wissens', 'Herausfordern', 'Kennenlernen', 'Er kommt auf deine Seite', 'Zurückziehen', 'Er wartet auf dich']);
 check('1 the words of the order (§2), Polish', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].map((k) => words.pl[`word.${k}`]),
-  ['Strażnik wiedzy', 'Podejmij wyzwanie', 'Poznaj', 'Strażnik ustępuje', 'Wycofaj się', 'Strażnik czeka']);
+  ['Strażnik wiedzy', 'Podejmij wyzwanie', 'Poznaj', 'Przechodzi na twoją stronę', 'Wycofaj się', 'Strażnik czeka']);
 check('1 … and English in the same spirit (present, peaceful)', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].every((k) => (words.en[`word.${k}`] ?? '') !== ''), true);
 for (const l of ['en', 'de', 'pl']) check(`1 no warlike word in the ${l} texts of the screens`, Object.entries(words[l]).filter(([, v]) => FORBIDDEN[l].test(v)).map(([k]) => k), []);
 check('1 the box line of the order, word for word (de)', words.de['box.allNew'], 'Hier ist noch alles neu. Kennst du es schon? Dann zeig es.');
 check('1 the close line of the order (de, one)', words.de['end.close.one'].replace('{name}', 'Isaak').replace('{count}', '1'), 'Isaak: Es fehlte nur 1 Frage.');
-check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wächter kommen zusammen und schützen ihr Zentrum');
+/* 2026-12-25 (owner): the gathering is the fade into the arena — they step into the arena (they no longer gather round a centre on the map). */
+check('1 the gather line (de): they step into the arena', words.de['gather.region'], 'Die Wächter dieser Region treten in die Arena');
+check('1 the tries in all three languages (Polish plurals)', [words.de['tries.word'], words.pl['tries.word'], ['one', 'few', 'many', 'other'].every((k) => (words.pl[`tries.label.${k}`] ?? '') !== '')], ['Versuche', 'Próby', true]);
 
 /* -- 2./3. Pure helpers and the static question screen ----------------------------------------------------------------------------- */
 {
@@ -79,7 +86,7 @@ check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wä
   const { writeFileSync } = await import('node:fs');
   writeFileSync(join(dir, 'entry.tsx'), [
     `export * from '${W}play/challengeBox';`, `export { QuestionScreen, FigureCircle, ringDots, figureColours, RING_DOTS } from '${W}play/QuestionScreen';`,
-    `export { startChallenge, nextAsk, lifeOf, GROW_MAX } from '${W}model/challenge';`,
+    `export { startChallenge, nextAsk, lifeOf, GROW_MAX, triesLeft, triesSpent } from '${W}model/challenge';`,
     `export { CIRCLE_GROW } from '${W}play/QuestionScreen';`,
     `export * from '${H}challengeWorld';`, `export { tFor } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
   ].join('\n'));
@@ -125,7 +132,20 @@ check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wä
   check('2 a quick answer has a slightly brighter light; a slow one none; nothing else depends on it', [M.brightOf(1000) > M.brightOf(5000), M.brightOf(5000) > 0, M.brightOf(9000), M.brightOf(9000, 2) > 0], [true, true, 0, true]);
   const dots = M.ringDots(7, 27);
   check('3 the ring: seven distinct lights above the head, twelve round the ring', [new Set(dots.map((d) => `${d.x},${d.y}`)).size, dots.every((d) => d.y < 0), M.ringDots(12, 27).length], [7, true, 12]);
-  check('3 the guardians are quiet blue-violet, a little different per tower; people are warm', [M.figureColours({ kind: 'guardian', id: 'izaak' }).body !== M.figureColours({ kind: 'guardian', id: 'jakub' }).body, /^rgb\(\d+ \d+ \d+\)$/.test(M.figureColours({ kind: 'guardian', id: 'izaak' }).body), /^hsl\(([1-4]\d) /.test(M.figureColours({ kind: 'person', id: 'ep' }).body)], [true, true, true]);
+  /* 2026-12-25 (owner): a guardian not conquered yet is WHITE (a little different per tower); one conquered has the colour of how well
+     his tower is known, green (well) … yellow … red (fading); people stay warm. Before: quiet blue-violet for every guardian. */
+  const rgbOf = (c) => (c.match(/\d+/g) ?? []).map(Number);
+  const whiteA = rgbOf(M.figureColours({ kind: 'guardian', id: 'izaak' }).body), whiteB = M.figureColours({ kind: 'guardian', id: 'jakub' }).body;
+  const green = rgbOf(M.figureColours({ kind: 'guardian', id: 'izaak', tone: 1 }).body), red = rgbOf(M.figureColours({ kind: 'guardian', id: 'izaak', tone: 0 }).body), mid = rgbOf(M.figureColours({ kind: 'guardian', id: 'izaak', tone: 0.6 }).body);
+  check('3 the guardians: white while not conquered (a little different per tower), green … yellow … red once conquered; people are warm',
+    [whiteA.every((v) => v >= 235), M.figureColours({ kind: 'guardian', id: 'izaak' }).body !== whiteB, green[1] > green[0] && green[1] > green[2], red[0] > red[1] && red[0] > red[2], mid[0] > mid[2] && mid[1] > mid[2], /^hsl\(([1-4]\d) /.test(M.figureColours({ kind: 'person', id: 'ep' }).body)],
+    [true, true, true, true, true, true]);
+  /* 2026-12-25 (owner): the learner's tries — the questions missing at the start; every wrong answer takes one. */
+  const csTower = M.startChallenge(w, fresh, { kind: 'tower', tower: 'izaak' }, now, 't1');
+  const csRegion = M.startChallenge(w, fresh, region, now, 't2');
+  check('2 the tries: one per question missing at the start (izaak 2; the region of 9 groups 9), none spent at the start',
+    [csTower.tries, csRegion.tries, M.triesLeft(csTower), M.triesSpent(csTower), M.triesSpent({ ...csTower, wrongs: 2 }), M.triesLeft({ ...csTower, wrongs: 5 }), M.triesSpent({ ...csTower, wrongs: 2, done: true })],
+    [2, 9, 2, false, true, 0, false]);
   const card = M.cardsOf()[2];
   /* The card's layout effects warn on a server render: only that warning is kept quiet here. */
   const screen = (lights, extra = {}) => {
@@ -190,6 +210,12 @@ if (findBrowser() === null) {
     await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'); return !s || s.dataset.card !== ${JSON.stringify(q.card)} || !!s.querySelector('[data-card-next]') || !!document.querySelector('[data-ch-end]'); })()`, 4000);
     return q;
   };
+  /** 2026-12-25: "Dalej" after an answer (right ones too); waits for the next question or the end. False: no "Dalej" on the card. */
+  const dalej = async (view) => {
+    if (!(await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view))) return false;
+    await api.until(`!!document.querySelector('[data-ch-end]') || !!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 4000);
+    return true;
+  };
   const sizes = (sel) => api.eval(`JSON.stringify([...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }))`).then((s) => JSON.parse(s));
   const visibleText = () => api.eval(`document.body.innerText`);
   const textOk = async (lang, label) => { const s = await visibleText(); const hit = s.match(FORBIDDEN[lang]); check(`9 ${label}: no warlike word on the screen (${lang})`, hit === null ? null : hit[0], null); };
@@ -201,7 +227,7 @@ if (findBrowser() === null) {
       await open('de', `target=region&key=r:ojcowie${covers ? '' : '&covers=0'}`, view);
       check(`4 ${tag}: the page runs`, await err(), null);
       await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
-      check(`4 ${tag}: before the first question the guardians gathered (one quiet line)`, await H(`h.moments.length > 0 ? [h.moments[0].kind, h.moments[0].line] : null`), ['gather', 'Die Wächter kommen zusammen und schützen ihr Zentrum']);
+      check(`4 ${tag}: before the first question the guardians gathered (one quiet line)`, await H(`h.moments.length > 0 ? [h.moments[0].kind, h.moments[0].line] : null`), ['gather', 'Die Wächter dieser Region treten in die Arena']);
       if (covers) {
         const first = await now();
         check(`9 ${tag}: the circle at the top left, at least 44 px`, JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-ch-circle]').getBoundingClientRect(); return [r.left < 40, r.top < 60, r.width >= 44, r.height >= 44]; })())`)), [true, true, true, true]);
@@ -217,9 +243,18 @@ if (findBrowser() === null) {
       let n = 0;
       for (let i = 0; i < 40; i += 1) {
         if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
+        const before = n === 0 ? await H(`[h.moments.length, h.states.length]`) : null;
         const q = await answer(true, view);
         if (q === null) { await api.sleep(150); continue; }
         n += 1;
+        if (before !== null) {
+          /* 2026-12-25 (owner): "I want to see the answer" — the card says right and waits for "Dalej"; nothing on the map moves first. */
+          await api.sleep(400);
+          check(`4 ${tag}: a right answer stays on the card with "Dalej"; the map waits (no moment, no new state) until it is tapped`,
+            [(await now())?.next, await H(`[h.moments.length, h.states.length]`)], [true, before]);
+          await dalej(view);
+          check(`4 ${tag}: after "Dalej" the map shows the right answer (a moment "right")`, await H(`h.moments.slice(${before[0]}).map((m) => m.kind)[0] ?? null`), 'right');
+        } else await dalej(view);
       }
       const recs = await H(`h.records.map((r) => [r.group, r.correctness, r.via])`);
       check(`4 ${tag}${covers ? '' : ' (no covers)'}: the run ends by itself once every guardian gave way`, await api.eval(`document.querySelector('[data-ch-end]')?.dataset.chEnd ?? null`), 'done');
@@ -230,40 +265,58 @@ if (findBrowser() === null) {
       if (covers) { await textOk('de', `${tag} end`); await shot(`end-done-de-${view.w}x${view.h}`); }
     }
 
-    /* 5. always wrong (one guardian) */
+    /* 5. always wrong (one guardian). 2026-12-25 (owner): the tries — izaak misses 2 questions, so two wrong answers end the run
+       calmly; between them the guest (Abraham, an easier question) is set aside through the pause so that izaak asks again and the
+       circle shows his strength. */
     await open('pl', 'target=tower&key=izaak', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
-    let grownMax = 0, warmMax = 0, stuck = false, nexts = 0;
+    let grownMax = 0, warmMax = 0, stuck = false, nexts = 0, wrongs = 0, circle = null;
     const guests = [];
-    for (let i = 0; i < 9; i += 1) {
+    for (let i = 0; i < 9 && await api.eval(`!document.querySelector('[data-ch-end]')`); i += 1) {
+      let q0 = await now();
+      if (q0 === null) { stuck = true; break; }
+      if (q0.who !== 'izaak') {
+        guests.push([q0.who, q0.lights]);
+        await H(`(h.pauseAnswer = { prefer: 'izaak' }, true)`);
+        await tap('[data-ch-circle]', view);
+        await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); return !!s && s.dataset.chWho === 'izaak' && !!s.querySelector('[data-card]:not(:has(.cg-option[disabled]))'); })()`, 3000);
+        await H(`(h.pauseAnswer = 'continue', true)`);
+        q0 = await now();
+        if (q0 === null || q0.who !== 'izaak') { stuck = true; break; }
+        circle = [q0.grown, q0.warm, await api.eval(`Number(document.querySelector('[data-ch-screen]:not(.is-away) [data-ch-strength]')?.dataset.chStrength ?? 0)`)];
+      }
+      const states0 = await H(`h.states.length`);
       const q = await answer(false, view);
       if (q === null) { stuck = true; break; }
-      if (q.who !== 'izaak') guests.push([q.who, q.lights]);
+      wrongs += 1;
       const after = await now();
       if (after === null || !after.next) { stuck = true; break; }
       nexts += 1;
       if (i === 0) {
         check(`5 ${tag}: after a wrong answer the right answer, its explanation and "Dalej"`, [await api.eval(`!!document.querySelector('[data-ch-screen] .cg-verdict, [data-ch-screen] [data-option-said]')`), await api.eval(`/Izaak|Rebek|Abraham/.test(document.querySelector('[data-ch-screen] .cg-face-after')?.innerText ?? '')`), await api.eval(`document.querySelector('[data-card-next]')?.textContent`)], [true, true, 'Dalej']);
-        check(`5 ${tag}: the wrong answer is shown on the map with one line`, await H(`(() => { const m = h.moments[h.moments.length - 1]; return [m.kind, /światło więcej/.test(m.line)]; })()`), ['wrong', true]);
+        check(`5 ${tag}: before "Dalej" nothing changes (the last moment is still the gathering, no new state)`, [await H(`h.moments[h.moments.length - 1].kind`), await H(`h.states.length`)], ['gather', states0]);
         await textOk('pl', `${tag} wrong`);
         await shot(`wrong-pl-${view.w}x${view.h}`);
       }
+      await dalej(view);
+      if (i === 0) check(`5 ${tag}: after "Dalej" the map says in one line that his strength rises`, await H(`(() => { const m = h.moments[h.moments.length - 1]; return [m.kind, m.tower, /Siła strażnika Izaak rośnie/.test(m.line)]; })()`), ['wrong', 'izaak', true]);
       const g = await H(`h.states[h.states.length - 1].guardians.izaak`);
       grownMax = Math.max(grownMax, g.grown);
       warmMax = Math.max(warmMax, g.warm);
-      await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
-      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 3000);
     }
     const limit = await H(`Math.max(...h.states.map((s) => Math.max(0, ...Object.values(s.guardians).map((g) => g.grown))))`);
-    check(`5 ${tag}: always wrong — never stuck, "Dalej" after each, never an end by itself`, [stuck, nexts, await api.eval(`!document.querySelector('[data-ch-end]')`)], [false, 9, true]);
-    check(`5 ${tag}: he gets a warm light for each wrong answer (at most as many as his tower has questions: 2) and grows up to his limit, no further`, [warmMax, grownMax === limit, grownMax >= 1 && grownMax <= 4], [2, true, true]);
+    check(`5 ${tag}: always wrong — never stuck, "Dalej" after each, the end comes calmly after as many wrong answers as there were tries (2)`, [stuck, nexts, wrongs, await api.eval(`document.querySelector('[data-ch-end]')?.dataset.chEnd ?? null`)], [false, 2, 2, 'tries']);
+    check(`5 ${tag}: the end by tries: its own title, the time, "learn what was missing" first`, [await api.eval(`document.querySelector('[data-ch-end] .cg-ch-title')?.textContent`), await api.eval(`!!document.querySelector('[data-ch-end] [data-ch-time]')`), await api.eval(`document.querySelector('[data-ch-end] .cg-ch-buttons button')?.dataset.ch`)], [words.pl['end.triesTitle'], true, 'learn']);
+    await textOk('pl', `${tag} tries end`);
+    await shot(`end-tries-pl-${view.w}x${view.h}`);
+    check(`5 ${tag}: he gets a warm light for each wrong answer (2, at most as many as his tower has questions) and grows, no further than his limit`, [warmMax, grownMax === limit, grownMax >= 1 && grownMax <= 4], [2, true, true]);
     check(`5 ${tag}: after a wrong answer an easier question from the foundation: Abraham asks as a guest, with his own lights`, [guests.length >= 1, guests.every(([who, n]) => who === 'abraham' && n > 0)], [true, true]);
-    check(`5 ${tag}: the circle shows his growth (capped)`, (await now())?.grown, Math.min(4, grownMax));
+    check(`5 ${tag}: when he asks again the circle shows his growth and his strength (one warm light beside him)`, circle, [1, 1, 1]);
 
     /* 6. win one tower, a wrong answer, the circle, retreat */
     await open('de', 'target=region&key=r:pierwsi', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
-    for (let i = 0; i < 6 && !(await H(`h.states.some((s) => Object.values(s.guardians).some((g) => g.gaveWay))`)); i += 1) await answer(true, view);
+    for (let i = 0; i < 6 && !(await H(`h.states.some((s) => Object.values(s.guardians).some((g) => g.gaveWay))`)); i += 1) { await answer(true, view); await dalej(view); }
     const wonTower = await H(`(() => { const s = h.states[h.states.length - 1]; return Object.entries(s.guardians).filter(([, g]) => g.gaveWay).map(([k]) => k); })()`);
     check(`6 ${tag}: a guardian gave way and his tower was kept at once`, [wonTower.length >= 1, await H(`h.kept.length >= 1`), await H(`h.moments.some((m) => m.kind === 'gaveWay')`)], [true, true, true]);
     if (await api.eval(`!document.querySelector('[data-ch-end]')`)) {
@@ -340,12 +393,15 @@ if (findBrowser() === null) {
     const view = VIEWS[0];
     await open('en', 'target=region&key=r:ojcowie&hold=1', view);
     await api.until(`!!document.querySelector('[data-ch-moment=gather]')`, 4000);
-    check('4 the gathering line over the map (en)', await api.eval(`document.querySelector('[data-ch-moment] .cg-ch-moment-line')?.textContent`), 'The guardians gather to protect their centre');
+    check('4 the gathering line over the map (en)', await api.eval(`document.querySelector('[data-ch-moment] .cg-ch-moment-line')?.textContent`), 'The guardians of this region step into the arena');
     await shot('moment-gather-en-390x844');
     await textOk('en', 'moment');
     await tap('[data-ch-moment] button', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 4000);
     await answer(true, view);
+    /* 2026-12-25: the right answer waits on the card for "Dalej"; only then the map's moment. */
+    check('4 hold: before "Dalej" no moment over the map', await api.eval(`!document.querySelector('[data-ch-moment=right]')`), true);
+    await tap('[data-card-next]', view);
     await api.until(`!!document.querySelector('[data-ch-moment=right]')`, 3000);
     check('4 after a right answer the map shows only the names', await api.eval(`/^[A-ZÀ-Ž][^:]*$/.test(document.querySelector('[data-ch-moment=right] .cg-ch-moment-line')?.textContent ?? '')`), true);
     await shot('moment-right-en-390x844');

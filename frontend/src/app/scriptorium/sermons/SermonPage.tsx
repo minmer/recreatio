@@ -33,7 +33,7 @@ import { flatPlan } from './blocks';
 import { TaflaView } from './board/TaflaView';
 import { litDayName } from './litDay';
 import type { SermonViewKind } from './modes';
-import { deliveryAt, defaultView, pointRows } from './page/pageModel';
+import { deliveryAt, defaultView, pointRows, viewsOf } from './page/pageModel';
 import { usePageBus } from './page/pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './page/SermonViews';
 import { TextFactsLine } from './page/TextFacts';
@@ -198,7 +198,7 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
 
         {hasViews && (
           <section className="sm-part sm-pg-middle" aria-label={t('sermonPage.views.label')} data-sermon-views="">
-            <ViewTabs view={shown} onView={setView} />
+            <ViewTabs view={shown} onView={setView} only={viewsOf(sermon.text, sermon.deliveries)} />
             <NowBar dels={dels} names={names} rows={rowMap} onPoint={setPoint} />
             <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
               <div className="sm-pg-view-main">

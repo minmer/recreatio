@@ -14,6 +14,7 @@
  * nicht mehr; alte werden nur noch zurückgezogen (`withdrawEntries`).
  */
 
+import { hasOwnKeys } from '../core/ownKeys';
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { callFrom, wasCopy, type From } from '../core/copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
@@ -21,7 +22,7 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { EntryData } from './libraryKinds';
-import { call, Unreachable, WorkspaceError } from '../core/session';
+import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
 import { viewPath } from '../routes';
 
 /* -- Bibliotheken --------------------------------------------------------------------- */
@@ -39,7 +40,19 @@ export type PublishedAs = 'explicit' | 'implicit';
  * 2026-10-23 — und `writing`: ein Skryptorium (Texte, Wygłoszenia, Projekte,
  * eigene Rodzaje tekstów); die Bibliothek hält seitdem nur Quellen.
  */
-export type LibraryKind = 'books' | 'knowledge' | 'writing' | 'liturgy';
+export type LibraryKind = 'books' | 'knowledge' | 'writing' | 'liturgy' | 'notes';
+
+/**
+ * 2026-12-25 (package 5) — MY NOTES (`notes`): a collection only in a personal area, one per area, only for its person. Every entry
+ * has the same readable kind word (`note`); the real kind lies inside the envelope. It is never listed with the others
+ * (`loadLibraries` leaves it out, `notesRowOf` keeps it): only `openNotes()` (`libraryStore.ts`) opens it.
+ */
+export const NOTES_KIND = 'notes';
+export const NOTE_ROW_KIND = 'note';
+/** The kinds that are shown. A kind this browser does not know (a newer service) is not shown at all. */
+const SHOWN_KINDS: ReadonlySet<string> = new Set(['books', 'knowledge', 'writing', 'liturgy']);
+/** Rows from before 0110 carry no kind: they are libraries. */
+export const shownLibraryRow = (row: { readonly kind?: string | null }): boolean => row.kind === undefined || row.kind === null || SHOWN_KINDS.has(row.kind);
 
 export interface LibraryRow {
   readonly libraryId: string;
@@ -59,7 +72,13 @@ export interface LibraryRow {
   readonly areaRuleAt?: string | null;
 }
 
-export const libraryKindOf = (row: { readonly kind?: string | null }): LibraryKind => (row.kind === 'knowledge' ? 'knowledge' : row.kind === 'writing' ? 'writing' : row.kind === 'liturgy' ? 'liturgy' : 'books');
+/** The kinds a list shows (every kind but my notes). */
+export type ShownKind = Exclude<LibraryKind, 'notes'>;
+/**
+ * The kind of a listed row. Only rows that `loadLibraries` lets through come here (`shownLibraryRow`): a row without a kind is from
+ * before 0110 and a library; my notes and kinds this browser does not know never reach a list (2026-12-25).
+ */
+export const libraryKindOf = (row: { readonly kind?: string | null }): ShownKind => (row.kind === 'knowledge' ? 'knowledge' : row.kind === 'writing' ? 'writing' : row.kind === 'liturgy' ? 'liturgy' : 'books');
 
 export interface OpenLibrary extends LibraryRow {
   readonly name: string;
@@ -100,8 +119,16 @@ export const loadLibraries = async (from: From = 'service'): Promise<{ libraries
   const list = await callFrom<{ libraries: readonly LibraryRow[] }>(from, '/workspace/libraries');
   /* 2026-12-20 — nur was der Dienst JETZT sagt, sagt auch, was fort ist: eine Abschrift von gestern kennt den Behälter von heute nicht. */
   if (from === 'service' && !wasCopy('/workspace/libraries')) librariesListed(list.libraries, knownLibraries());
-  return list;
+  /* 2026-12-25 — my notes stay out of every list (`notesRowOf`), and so does a kind this browser does not know. */
+  notesRows.clear();
+  for (const row of list.libraries) if (row.kind === NOTES_KIND) notesRows.set(row.areaId.toLowerCase(), row);
+  return { ...list, libraries: list.libraries.filter(shownLibraryRow) };
 };
+
+/** 2026-12-25 — the notes collection of a personal area, as the last list named it (only its person ever gets it). */
+const notesRows = new Map<string, LibraryRow>();
+export const notesRowOf = (areaId: string): LibraryRow | undefined => notesRows.get(areaId.toLowerCase());
+export const isNotesLibrary = (libraryId: string): boolean => [...notesRows.values()].some((r) => r.libraryId.toLowerCase() === libraryId.toLowerCase());
 
 /** 0109 — die Namen, die dieser Tab schon geöffnet hat (für die Suche, Ctrl K); nur im Speicher. */
 const openedNames = new Map<string, string>();
@@ -128,7 +155,7 @@ export const partOf = (row: { readonly kind?: string | null }): PartView => (lib
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
 export const containerPath = (libraryId: string, ...trail: readonly string[]): string =>
   viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : 'library', libraryId, ...trail);
-export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); };
+export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); notesRows.clear(); };
 
 export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
   /* 2026-12-20 — nebeneinander (jeder Bereich kostete eine Frage, eine nach der anderen), und die Schlüssel zuerst aus der Abschrift. */
@@ -155,6 +182,8 @@ async function newest(ring: Ring, areaId: string): Promise<{ epoch: number; key:
 }
 
 export async function createLibrary(ring: Ring, areaId: string, name: string, kind: LibraryKind = 'books'): Promise<string> {
+  /* 2026-12-25 — my notes are made only by `createNotes` (own keys, no AI hook). */
+  if (kind === 'notes') return createNotes(ring, areaId);
   const libraryId = newId();
   const { epoch, key } = await newest(ring, areaId);
   const fallback = kind === 'knowledge' ? 'Baza wiedzy' : kind === 'writing' ? 'Skryptorium' : kind === 'liturgy' ? 'Liturgia' : 'Biblioteka';
@@ -169,6 +198,22 @@ export async function createLibrary(ring: Ring, areaId: string, name: string, ki
   if (kind === 'knowledge') await import('../cogita/baseDefaults').then((m) => m.seedNewBase(ring, { libraryId, areaId })).catch(() => undefined);
   /* 2026-10-24 (0128) — folgt ein Link für AI diesem Bereich, bekommt er den neuen Behälter: seine Abschrift entsteht hier. */
   void import('../aiAccess/aiAccess').then((m) => m.aiCollectionAdded(ring, areaId, libraryId)).catch(() => undefined);
+  return libraryId;
+}
+
+/**
+ * 2026-12-25 (package 5) — MAKE MY NOTES in a personal area: only when the account has keys of its own (`core/ownKeys.ts`,
+ * the same fact the service asks, `HasOwnKeysAsync`). Until People & Groups build them, both say no — and nothing is sent.
+ * No AI hook and no seed: a notes collection is never in an AI copy.
+ */
+export async function createNotes(ring: Ring, areaId: string): Promise<string> {
+  if (!hasOwnKeys(whoNow())) throw new WorkspaceError(t('libraryData.notes.noOwnKeys'));
+  const libraryId = newId();
+  const { epoch, key } = await newest(ring, areaId);
+  await call('/workspace/libraries', {
+    method: 'POST',
+    body: JSON.stringify({ libraryId, areaId, epoch, kind: NOTES_KIND, nameSealed: toBase64Url(await sealText(key, nameAad(libraryId), t('libraryData.notes.name'))) })
+  });
   return libraryId;
 }
 
@@ -300,15 +345,19 @@ export async function sealEntry(key: Uint8Array, doc: EntryDoc): Promise<string>
   return toBase64Url(await sealText(key, entryAad(doc.id), JSON.stringify(doc)));
 }
 
-/** Eine Hülle öffnen — `null`, wenn der Schlüssel fehlt oder sie nicht zu ihrem Platz passt. */
-export async function openEntry(keys: ReadonlyMap<number, Uint8Array>, row: SealedEntry): Promise<EntryDoc | null> {
+/**
+ * Eine Hülle öffnen — `null`, wenn der Schlüssel fehlt oder sie nicht zu ihrem Platz passt.
+ * `notes` (2026-12-25): in my notes the row says `note` and the real kind is only inside the envelope.
+ */
+export async function openEntry(keys: ReadonlyMap<number, Uint8Array>, row: SealedEntry, notes = false): Promise<EntryDoc | null> {
   if (row.sealed === null) return null;
   const key = keys.get(row.epoch);
   if (key === undefined) return null;
   try {
     const doc = JSON.parse(await openText(key, entryAad(row.entryId), fromBase64Url(row.sealed))) as Partial<EntryDoc>;
-    if (doc.id !== row.entryId || doc.kind !== row.kind || typeof doc.data !== 'object' || doc.data === null) return null;
-    return { v: 1, id: doc.id, kind: doc.kind, ...(typeof doc.key === 'string' && doc.key !== '' ? { key: doc.key } : {}), data: doc.data };
+    const kindFits = notes ? row.kind === NOTE_ROW_KIND && typeof doc.kind === 'string' && doc.kind !== '' : doc.kind === row.kind;
+    if (doc.id !== row.entryId || !kindFits || typeof doc.data !== 'object' || doc.data === null) return null;
+    return { v: 1, id: doc.id, kind: doc.kind as string, ...(typeof doc.key === 'string' && doc.key !== '' ? { key: doc.key } : {}), data: doc.data };
   } catch {
     return null;
   }
@@ -437,6 +486,15 @@ export const removeEntry = (libraryId: string, entryId: string): Promise<{ delet
 /** 2026-10-23 — viele auf einmal (höchstens 500 je Aufruf): ausdrücklich gewählt und bestätigt. */
 export const removeEntries = (libraryId: string, ids: readonly string[]): Promise<{ deleted: number }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/entries/remove`, { method: 'POST', body: JSON.stringify({ ids }) });
+
+/**
+ * 2026-12-25 (package 5) — FORGET: the entries go with all versions and their named files; the import logs in `rewrite` are written
+ * again without keeping a version (each at the version this browser saw, else 409 and nothing changes). Works for every collection.
+ */
+export const forgetEntries = (
+  libraryId: string, body: { entries: readonly string[]; files: readonly string[]; rewrite: readonly PutEntryRow[] }
+): Promise<{ forgotten: number; files: number; rewritten: number }> =>
+  call(`/workspace/library/${encodeURIComponent(libraryId)}/forget`, { method: 'POST', body: JSON.stringify(body) });
 
 /** 2026-10-22 — einen Eintrag in die Bibliothek eines anderen Bereichs tragen: dieselbe Kennung, neu versiegelt. */
 export const moveEntry = (

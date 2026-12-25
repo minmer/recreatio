@@ -237,6 +237,14 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapisano: nie ma takiej epoki obszaru.");
             return;
         }
+        /* 2026-12-25 (0151) — in a collection notes every entry carries the one neutral kind. */
+        var libraryKind = await KindOfLibraryAsync(connection, id, ctx.RequestAborted) ?? "";
+        if (rows.Any(r => !NoteKindFits(libraryKind, r.Kind)))
+        {
+            if (token is Guid odd) await DropStageAsync(connection, null, odd, ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapisano: w notatkach każdy wpis ma ten sam rodzaj.");
+            return;
+        }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
@@ -471,6 +479,13 @@ public static partial class Library
                     await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: {stagedError}");
                     return;
                 }
+            }
+            var partKind = await KindOfLibraryAsync(connection, part.Library, ctx.RequestAborted) ?? "";
+            if (!rows!.All(r => NoteKindFits(partKind, r.Kind)))
+            {
+                await dropStages();
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: w notatkach każdy wpis ma ten sam rodzaj.");
+                return;
             }
             if (rows!.Any(r => r.Epoch > library.Value.CurrentEpoch))
             {

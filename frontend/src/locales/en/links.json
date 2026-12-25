@@ -2,7 +2,7 @@
   "level": {
     "read": {
       "label": "Reads",
-      "says": "sees what is in the area"
+      "says": "sees what is in the group"
     },
     "write": {
       "label": "Writes",
@@ -19,7 +19,7 @@
     "admin": "leads"
   },
   "levelSays": {
-    "read": "reads (sees what is in the area)",
+    "read": "reads (sees what is in the group)",
     "write": "writes (sees and adds)",
     "admin": "leads (can also let others in)"
   },
@@ -29,11 +29,11 @@
     "used": "used up",
     "active": "works"
   },
-  "noAreas": "no areas",
+  "noAreas": "no groups",
   "error": {
     "incomplete": "This link is incomplete — copy it again in full.",
     "pickRole": "Choose the role the link gives.",
-    "cannotAdmit": "In one of the chosen areas you can't let anyone in.",
+    "cannotAdmit": "In one of the chosen groups you can't let anyone in.",
     "notYourRole": "A link can only give a role you have.",
     "notLeaderOf": "Only someone who leads a role can make a link from it.",
     "notLeader": "Only someone who leads a role can give leading it.",
@@ -47,9 +47,9 @@
     "view": {
       "calendar": "Calendar in the workspace",
       "chat": "Chats in the workspace",
-      "areas": "Areas in the workspace"
+      "areas": "Groups in the workspace"
     },
-    "pageBound": "access-only page for the chosen area",
+    "pageBound": "access-only page for the chosen group",
     "pageAccess": "access-only page",
     "page": "page",
     "joinPage": "join page",
@@ -61,10 +61,10 @@
     "noAccount": "with access right away, also without an account."
   },
   "progress": {
-    "keys": "Computing the link keys…",
-    "areas": "Opening the areas for the link…",
+    "keys": "Preparing the link…",
+    "areas": "Opening the groups for the link…",
     "role": "Connecting the link with the role…",
-    "intake": "Creating the area’s intake key for people who come without an account…",
+    "intake": "Preparing the group for people who come without an account…",
     "seal": "Sealing the link…"
   },
   "needPassword": "Enter your password first.",
@@ -94,14 +94,14 @@
     "noPerson": "The account doesn't lead any person yet.",
     "pickRole": "Choose the role the link gives — or create a new one.",
     "nameRole": "Name the new role.",
-    "pickAreas": "Tick the areas the new role gives access to.",
+    "pickAreas": "Tick the groups the new role gives access to.",
     "nameLink": "Name the link — e.g. „Parish council\" or the person's name.",
     "title": "New access link",
     "label": "For whom / what for",
     "labelPlaceholder": "e.g. Parish council",
     "labelHint": "Whoever opens the link sees the name — before joining.",
     "lead": "can also invite others to this role",
-    "roleHint": "Whoever has the link has what the role gives. Change the role's areas — they change for all its links and forms.",
+    "roleHint": "Whoever has the link has what the role gives. Change the role's groups — they change for all its links and forms.",
     "once": "Single-use — once one person adds it to their account, the link stops working (before that it works in every browser where it was opened)",
     "validFor": "Valid for",
     "create": "Create link"
@@ -148,13 +148,13 @@
     "warn": "Whoever has this link has access. Send it only to those it is meant for."
   },
   "shareDialog": {
-    "needPassword": "Enter your password first — the keys are not open in this tab.",
+    "needPassword": "Enter your password first — your access is locked in this tab.",
     "failed": "Could not create the link.",
     "title": "Share: {title}",
     "public": "This is public — this address is enough. Whoever opens it sees it without signing in.",
     "ready": "Link ready. Whoever opens it has access right away.",
-    "lede": "The link gives a role — and the role gives access to its areas. It opens right here.",
-    "ledeAim": "The link gives a role — and the role gives access to its areas. It opens right here: {aim}.",
+    "lede": "The link gives a role — and the role gives access to its groups. It opens right here.",
+    "ledeAim": "The link gives a role — and the role gives access to its groups. It opens right here: {aim}.",
     "lead": "can also invite others",
     "more": "Name, validity, single-use",
     "name": "Link name (seen by whoever opens it)",
@@ -193,13 +193,13 @@
     "joined": "Joined",
     "joinedLede": "You now have access: {access}. It works on every device where you sign in.",
     "goOn": "Continue",
-    "seeAreas": "See areas",
+    "seeAreas": "See groups",
     "access": "Access",
     "validUntil": "Valid until",
     "validUntilLink": "Valid until",
     "link": "Link",
     "opens": "Opens",
-    "unlockWhy": "To join, enter your password — the keys open only on your side.",
+    "unlockWhy": "To join, enter your password — everything is unlocked only on your side.",
     "noPerson": "The account doesn't lead any person yet — create one in Roles, then come back to this link.",
     "failed": "Could not join.",
     "as": "Joining as",
@@ -209,13 +209,13 @@
     "haveAccount": "Have an account?",
     "noSuchLink": "There is no such link — copy it again in full.",
     "linkNamed": "Access link: {label}",
-    "guest": "It works in this browser, without signing in — on these areas' pages.",
-    "guestCalendar": "It works in this browser, without signing in — on these areas' pages and in their calendar.",
-    "guestCalendarWrites": "It works in this browser, without signing in — on these areas' pages and in their calendar, including adding appointments."
+    "guest": "It works in this browser, without signing in — on these groups' pages.",
+    "guestCalendar": "It works in this browser, without signing in — on these groups' pages and in their calendar.",
+    "guestCalendarWrites": "It works in this browser, without signing in — on these groups' pages and in their calendar, including adding appointments."
   },
   "person": {
     "needName": "Enter first and last name.",
     "dead": "This link no longer works in this browser.",
-    "noKeys": "This link doesn't open this area's keys."
+    "noKeys": "This link doesn't give access to this group."
   }
 }

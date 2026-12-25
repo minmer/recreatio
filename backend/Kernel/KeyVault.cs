@@ -9,6 +9,10 @@ namespace Kernel;
 /// <b>Der Server haelt den Schluesselbund nur verschluesselt. Das Stueck, das
 /// ihn oeffnet, haelt er nie — es kommt mit der Anfrage aus dem Browser.</b>
 ///
+/// <b>Stand.</b> Der Dienst (<c>backend/Api</c>) benutzt diese Klasse nicht: dort
+/// oeffnet der Browser die Schluessel selbst (<c>frontend/src/app/core/keys.ts</c>),
+/// und was beim Anmelden zum Dienst kommt, steht bei <see cref="Password"/>.
+///
 /// Daraus folgt die Zusage, auf der Kapitel 1 und Kapitel 7 ruhen: Ohne eine
 /// Anfrage aus dem Browser des Nutzers kann der Server nichts entschluesseln
 /// und nichts signieren. Kein Vorgang nachts um drei, keiner fuer einen Nutzer,

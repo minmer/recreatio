@@ -250,7 +250,7 @@ let copy;
   delete globalThis.document;
   const saved = [];
   pub.saveAll = async (inputs) => { saved.push(...inputs); };
-  const plan = { drafts: [{ id: null, of: 'text', source: 't1', title: 'Kazanie', date: '2024-12-06', content: { text: { id: 't1', kind: 'text', data: { title: 'Kazanie' } } }, files: [ref] }], uploads: [ref], remove: [] };
+  const plan = { drafts: [{ id: null, of: 'text', source: 't1', title: 'Kazanie', date: '2024-12-06', content: { text: { id: 't1', kind: 'text', data: { title: 'Kazanie' } }, deliveries: [] }, files: [ref] }], uploads: [ref], remove: [] };
   await X.runPublish(plan, store, pub, new Map());
   globalThis.document = doc;
   copy = saved[0]?.data.files?.[0]?.file;

@@ -1,0 +1,82 @@
+{
+  "loading": "Wer das liest …",
+  "failed": "Wer das liest, ließ sich gerade nicht herausfinden.",
+  "why": "Warum?",
+  "thisGroup": "ohne Namen",
+  "line": {
+    "onlyYou": "Nur du",
+    "public": "Alle, weil „{name}“ öffentlich ist",
+    "publicSoon": "Bald alle: „{name}“ wird gerade öffentlich",
+    "groupUnknown": "Die Personen von „{name}“, weil es in dieser Gruppe liegt",
+    "nobody": "Noch niemand: „{name}“ hat keine Mitglieder",
+    "group": {
+      "one": "Eine Person von „{name}“, weil es in dieser Gruppe liegt",
+      "other": "Die {count} Personen von „{name}“, weil es in dieser Gruppe liegt"
+    },
+    "rolesOnly": {
+      "one": "Wer die Rolle von „{name}“ hat, weil es in dieser Gruppe liegt",
+      "other": "Wer eine der {count} Rollen von „{name}“ hat, weil es in dieser Gruppe liegt"
+    },
+    "groupRoles": {
+      "one": "Eine Person von „{name}“ und wer ihre Rollen hat ({roles}), weil es in dieser Gruppe liegt",
+      "other": "Die {count} Personen von „{name}“ und wer ihre Rollen hat ({roles}), weil es in dieser Gruppe liegt"
+    }
+  },
+  "how": {
+    "read": "liest",
+    "write": "liest und schreibt",
+    "admin": "leitet",
+    "certify": "lässt andere hinein"
+  },
+  "chain": {
+    "public": "Alle: „{name}“ ist öffentlich",
+    "publicSoon": "Bald alle: „{name}“ wird gerade öffentlich",
+    "seatsRead": {
+      "one": "Eine Person mit persönlichem Link liest mit",
+      "other": "{count} Personen mit persönlichem Link lesen mit"
+    },
+    "seatsOwn": {
+      "one": "Eine Person mit persönlichem Link sieht nur den eigenen Eintrag",
+      "other": "{count} Personen mit persönlichem Link sehen nur den eigenen Eintrag"
+    },
+    "since": "seit {date}",
+    "sinceBy": "seit {date}, hereingelassen von {by}",
+    "you": "Du",
+    "hiddenPerson": "Eine Person, deren Namen du nicht siehst",
+    "aRole": "Eine Rolle",
+    "roleWord": "(eine Rolle)",
+    "roleYours": "(eine Rolle, die du hast)",
+    "datesLeaders": "Seit wann und von wem: das sieht nur, wer die Gruppe leitet.",
+    "holdersHidden": "Wer sie hat, sieht nur, wer sie leitet.",
+    "holdersNone": "Niemand hat sie.",
+    "holders": {
+      "one": "Inhaber:",
+      "other": "Inhaber ({count}):"
+    },
+    "byLink": "jemand mit Link",
+    "notLoaded": "Die Mitglieder ließen sich gerade nicht laden."
+  },
+  "ask": {
+    "label": "Kann jemand das lesen?",
+    "placeholder": "Ein Name",
+    "nobody": "Niemand dieses Namens unter deinen Personen.",
+    "public": "Ja, weil „{name}“ öffentlich ist: alle lesen es.",
+    "seat": "Ja, weil {who} einen persönlichen Link zu „{name}“ hat und dessen Links mitlesen.",
+    "member": {
+      "read": "Ja, weil {who} Mitglied von „{name}“ ist und dort liest.",
+      "write": "Ja, weil {who} Mitglied von „{name}“ ist und dort schreibt.",
+      "admin": "Ja, weil {who} „{name}“ leitet.",
+      "certify": "Nein: {who} darf andere in „{name}“ hineinlassen, liest dort aber nicht."
+    },
+    "role": "Ja, weil {who} „{role}“ hat, eine Rolle von „{name}“.",
+    "own": "Nur den eigenen Eintrag: {who} hat einen persönlichen Link zu „{name}“, und mit so einem Link sieht man nur das selbst Eingetragene.",
+    "soon": "Bald: „{name}“ wird gerade öffentlich, dann lesen es alle.",
+    "maybe": "Vielleicht: {who} ist kein Mitglied von „{name}“. Ob {who} eine ihrer Rollen hat ({roles}), sieht nur, wer diese Rolle leitet.",
+    "unknown": "Gerade nicht zu sagen: die Mitglieder von „{name}“ ließen sich nicht laden.",
+    "personal": "Nein: das liegt in deinem eigenen Raum, und dort kommt niemand sonst hinein.",
+    "noAccount": "Nein: {who} hat hier noch kein Konto. Ein persönlicher Link oder eine Einladung würde Zugang geben.",
+    "missing": "Nein, weil {who} kein Mitglied von „{name}“ ist. Es fehlt: eine Einladung in „{name}“.",
+    "missingRoles": "Nein, weil {who} kein Mitglied von „{name}“ ist und keine ihrer Rollen hat ({roles}). Es fehlt: eine Einladung in „{name}“ oder eine dieser Rollen."
+  },
+  "here": "Wer liest, was hier liegt:"
+}

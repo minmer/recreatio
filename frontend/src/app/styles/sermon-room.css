@@ -213,3 +213,13 @@ textarea.sm-transcript-area { width: 100%; box-sizing: border-box; font: inherit
 .sm-series.has-picture { display: grid; gap: var(--wk-space-2); }
 .sa-series-picture { min-width: 0; max-width: 40rem; overflow: hidden; border-radius: var(--wk-radius-sm); }
 .sm-series.has-picture .sm-group-title { color: var(--sermon-accent, inherit); }
+
+/* 2026-12-25 — what nobody has read yet, marked in place in the visitor preview (PublishMode "Sprawdzone, opublikuj"). */
+.sm-preview-page[data-unread~="head"] .lib-article-head,
+.sm-preview-page[data-unread~="views"] [data-sermon-views],
+.sm-preview-page[data-unread~="konspekt"] [data-sermon-part="konspekt"],
+.sm-preview-page[data-unread~="further"] [data-sermon-part="further"],
+.sm-preview-page[data-unread~="corrections"] [data-sermon-part="corrections"],
+.sm-preview-page[data-unread~="materials"] [data-sermon-part="materials"],
+.sm-preview-page[data-unread~="parallels"] [data-sermon-part="parallels"] { outline: 2px dashed var(--wk-warn); outline-offset: 4px; border-radius: var(--wk-radius); }
+.sm-unread-legend { padding-left: var(--wk-space-2); border-left: 2px dashed var(--wk-warn); }

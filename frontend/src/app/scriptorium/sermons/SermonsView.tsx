@@ -28,8 +28,9 @@ import { WritingEditor } from '../WritingEditor';
 import { CaptureMode } from './CaptureMode';
 import { DescribeMode } from './DescribeMode';
 import { litDayName } from './litDay';
-import { homePath, keepMode, keptHome, readSermonTrail, reviewPath, SERMON_MODES, sermonPath, sermonsPath, type SermonMode } from './modes';
+import { keepMode, keptHome, readSermonTrail, reviewPath, SERMON_MODES, sermonPath, sermonsPath, type SermonMode } from './modes';
 import { SermonHome } from './home/SermonHome';
+import { shelfAddress } from './oldAddresses';
 import { SermonView } from './page/SermonView';
 import { ReviewQueue } from './review/ReviewQueue';
 import { StrandView } from './archive/StrandView';
@@ -49,8 +50,19 @@ export function SermonsView({ me, who, store, library, trail }: { me: Me; who: W
   if (route.kind === 'sermon') return <SermonView desk={desk} me={me} who={who} textId={route.id} view={route.view} point={route.point} delivery={route.delivery} />;
   if (route.kind === 'review') return <ReviewQueue desk={desk} at={route.at} />;
   if (route.kind === 'strand') return <StrandPage desk={desk} project={route.project} strand={route.strand} />;
-  if (route.kind === 'home') return <SermonHome desk={desk} entry={route.entry ?? keptHome() ?? 'droga'} arg={route.arg} />;
+  if (route.kind === 'home') {
+    /* 2026-12-25 (package 6) — the entrances moved to the Library's shelf; a kept address opens the nearest one there. */
+    const moved = shelfAddress(trail);
+    if (moved !== null) return <MovedTo href={moved} />;
+    return <SermonHome desk={desk} entry={route.entry ?? keptHome() ?? 'droga'} arg={route.arg} />;
+  }
   return <Modes desk={desk} me={me} who={who} mode={route.mode} chosen={route.chosen} />;
+}
+
+/** An old address: go to where it lives now (replacing it in the history, so Back does not bounce). */
+function MovedTo({ href }: { href: string }) {
+  useEffect(() => { window.location.replace(href); }, [href]);
+  return null;
 }
 
 /** One strand of a booklet, read through. */
@@ -74,7 +86,7 @@ function Modes({ desk, me, who, mode, chosen }: { desk: SermonDesk; me: Me; who:
     <div className="sm-desk" data-sermon-mode={mode}>
       <nav className="wk-seg sm-modes" aria-label={t('sermons.modes.label')}>
         {/* 2026-12-23 — the home (organised by belonging) is the way in; the five ways of working stay reachable from it and back. */}
-        <a className="wk-seg-opt" href={homePath(library.libraryId, keptHome() ?? 'droga')} data-sermon-home="">{t('sermonHome.ways.home')}</a>
+        <a className="wk-seg-opt" href={viewPath('scriptorium', library.libraryId)} data-sermon-home="">{t('workshop.tab')}</a>
         {SERMON_MODES.map((m) => (
           <a key={m} className={m === mode ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} aria-current={m === mode ? 'page' : undefined} title={t(`sermons.modeSays.${m}`)} href={sermonsPath(library.libraryId, m, m === 'capture' ? '' : chosen)}>
             {t(`sermons.modes.${m}`)}{badge(m) > 0 && <span className="lib-count" title={t(m === 'publish' ? 'sermons.modes.changed' : 'sermons.modes.unchecked')}> {badge(m)}</span>}

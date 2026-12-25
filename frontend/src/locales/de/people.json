@@ -31,7 +31,9 @@
     "entry": {
       "person": "Konto",
       "seat": "Persönlicher Link",
-      "link": "Zugangslink"
+      "link": "Zugangslink",
+      "contact": "Kontakt in Deinem Adressbuch",
+      "household": "Mensch in der Kartei"
     },
     "loading": "Wird geladen…",
     "nothing": "Hier ist nichts, was du sehen kannst.",
@@ -79,14 +81,16 @@
     "meeting": "Nächstes Treffen",
     "chats": "Gespräche",
     "cogita": "Cogita",
-    "notes": "Notizen",
+    "notes": "Derselbe Mensch",
     "people": "Menschen",
     "subgroups": "Untergruppen",
     "things": "Dinge",
     "history": "Verlauf",
     "who": "Wer",
     "mine": "Meine Notizen und Verbindungen",
-    "lastContact": "Letzter Kontakt"
+    "lastContact": "Letzter Kontakt",
+    "contact": "Kontakt",
+    "appointments": "Termine"
   },
   "cameIn": {
     "account": "Mit einem Konto",
@@ -201,10 +205,44 @@
     "note": "Deine Notiz",
     "failed": "Deine Notizen lassen sich gerade nicht speichern.",
     "private": "Nur du siehst diese Notizen — nicht die Menschen selbst und sonst niemand.",
-    "readOnly": "Diese Notiz bleibt, wie sie ist. Neue Notizen über Menschen kommen, sobald dein Konto seine Schlüssel selbst gemacht hat."
+    "readOnly": "Diese Notiz bleibt, wie sie ist. Neue Notizen über Menschen kommen, sobald die Verschlüsselung deines Kontos erneuert ist.",
+    "sameNumber": "gleiche Nummer",
+    "sameName": "gleicher Name"
   },
   "lastContact": {
     "missing": "Hier nicht geöffnet: {stores}",
-    "partly": "Manche Stellen waren gerade nicht zu erreichen."
+    "partly": "Manche Stellen waren gerade nicht zu erreichen.",
+    "none": "Noch kein Kontakt gefunden.",
+    "open": "Auch sie öffnen",
+    "opening": "Wird geöffnet…"
+  },
+  "known": {
+    "contacts": "Adressbuch",
+    "register": "Kartei",
+    "forms": "Formulare"
+  },
+  "contact": {
+    "born": "Geboren: {day}",
+    "fromContacts": "Aus Deinem Adressbuch",
+    "fromRegister": "Aus der Kartei"
+  },
+  "trace": {
+    "smsIn": "SMS erhalten: {text}",
+    "smsOut": "SMS gesendet: {text}",
+    "smsMedia": "ein Bild oder eine Datei",
+    "smsArchive": "SMS-Archiv",
+    "chat": "Gespräch: {title}",
+    "form": "Formulareintrag: {form}",
+    "appointment": "Termin: {title}",
+    "text": "Ein Text über diese Person: {title}",
+    "textUntitled": "Text ohne Titel",
+    "textStore": "Skriptorium"
+  },
+  "appointments": {
+    "next": "Nächste",
+    "last": "Letzte",
+    "none": "Kein Termin hier nennt diese Person.",
+    "lookThere": "Auch dort nachsehen",
+    "calendar": "Kalender"
   }
 }

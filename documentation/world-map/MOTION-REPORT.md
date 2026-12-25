@@ -12,9 +12,10 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 - Every movement now follows one of M1–M9 or W1–W9. The times and curves stand in one place: `ui/moves.css` for controls,
   `regions/mapFeel.ts` (`W_MS`) and the guardian modules for the world. `npm run app:style` counts what goes against them.
 - The world draws **no frame at rest and none during a question**: 0 `requestAnimationFrame` calls in 2 s at rest
-  (2D and 3D, both sizes) and 0 in 1.5 s during a question.
-- After a right answer, the moment between questions plays in the **guardians' arena** (owner item P6). The map stays still
-  underneath.
+  (2D and 3D, both sizes) and 0 in 1.5 s during a question. The one exception: inside a region of towers a story's people walk
+  (in 3D); at the island they stand.
+- A challenge plays on its own **arena screen** (owner item P6, rebuilt by the owner's wishes of 2026-12-25, see §4 and
+  [ARENA.md](ARENA.md)). The map stays still underneath.
 - `app-wm-motion-check.mjs` (new) passes 151 of 151 checks. `app-wm-overlay-check.mjs` passes 1297 of 1297. The full
   `npm run app:check` result is in §5.
 
@@ -37,7 +38,7 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | Rule | Done | Where | Checked how |
 |---|---|---|---|
 | **W1** camera | 700 ms nearby, at most 900 ms. A touch stops it where it is. One tap on a moment now also ends a running glide. | `map3d/m3Camera.ts`, `WorldPillars.tsx` (glide), `MapStage.tsx` | Overlay and map checks. Motion check 9 found a glide still drawing under the first question; fixed (the skip finishes the glide). |
-| **W2** gather | 400 ms down, at most 1.7 s walking, 120 ms between guardians, at most 3.3 s in all. | `map3d/m3Guardians.ts` | Guardians check. **Fixed on the way:** a skipped gathering kept the frame loop running for up to 3 s (no visible change); `guardiansUntil` now respects the skip. |
+| **W2** gather | Map: 400 ms down, at most 1.7 s walking, 120 ms between guardians, at most 3.3 s in all. Arena (since 2026-12-25): the asker walks from his plinth to the centre in 400 ms; the one before walks back in 300 ms and the next sets off after 150 ms. A challenge no longer gathers on the map (the arena screen fades in instead). | `map3d/m3Guardians.ts`, `play/arena/arenaModel.ts` | Guardians check, arena check. **Fixed on the way:** a skipped gathering kept the frame loop running for up to 3 s (no visible change); `guardiansUntil` now respects the skip. |
 | **W3** light along a path | 1000 ms per path, whatever its length. | map: `m3Guardians.ts` / `rgGuardians.ts`; arena: `arenaModel.ts` | Arena check (plan 600/1000 ms); motion check 7. |
 | **W4** light goes out | 600 ms, grows to 2.4× and fades. | both | Arena check: 2.4× and gone at 600 ms. |
 | **W5** wrong answer | The guardian grows 13 %, at most 160 %, in 600 ms, and gets one warm light. | both | Arena check: 100/113/126/139/152/160/160 %, equal to the map's `growthOf`. |
@@ -46,14 +47,15 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | **W8** breathing light | A CSS light breathes 50 ↔ 100 % in 2.4 s (`.mo-glow`) at the next step: under the house arrow and under the invitation. It is a page element, so the map draws no frame for it. Off: it stands at 75 %. | `ui/moves.css`, `regions/HouseArrow.tsx`, `MapView.tsx` | Motion check 9 (0 map frames at rest while it breathes). |
 | **W9** basin | Water rises once, 800 ms, after W6. Map: a water disc on the centre's core. Arena: the basin in front of the guardians; its water *area* is the share won. | `regions/basinClock.ts`, `map3d/gl/models/hub.ts`, `rgDraw.ts`, arena | Arena check (water rises once, to 1/12 then 2/12). |
 
-**The order after a right answer** (W1, W4 at the asker, W3, W4 at the others, W6, W9, M9): `mapFeel.ts` `rightPlan` on
-the map, `arenaPlan` in the arena; same times. Motion check 7 measured from the tap to the next question, through the
-arena: a plain right answer takes 614–760 ms; one whose light also runs to the towers it covers takes about 2.27 s; one
-where a guardian gives way takes about 3.2 s. All stay under the limits of 1.5 s and 5 s. With one tap in every step the run is
-never slower, ends on the same next question, and leaves the same learner values (times of "first seen" excluded).
+**The order after a right answer** (W4 at the asker, W3, W4 at the others, W6, W9, then W2 for the next asker and M9):
+`mapFeel.ts` `rightPlan` on the map, `arenaPlan` in the arena; same times. Since 2026-12-25 the card keeps its verdict until
+"Dalej", and the reaction starts with that tap. Motion check 7 measures from "Dalej": a plain right answer and the next asker take
+600 + 550 = 1150 ms; with everything (light along paths, a guardian who comes over, the basin) about 3.8 s, never more than 5 s
+(`ARENA_TOTAL_MAX`). With one tap in every step the run is never slower, ends on the same next question, and leaves the same
+learner values (times of "first seen" excluded).
 
-**Weak device** (under 30 fps, `weakMotion()`): on the map W3, the flowers and W9 are left out. See deviations for the
-arena.
+**Weak device** (under 30 fps, `weakMotion()`), **reduced motion** and the flat arena without WebGL: W3, the flowers and W9 are
+left out; with "reduced" W4 and W6 are fades (2 s in all).
 
 ## 4. The owner's feedback during the order
 
@@ -62,10 +64,12 @@ arena.
   sits in its head.
   - Lead me only appears when towers beneath can be added. The tile filled with colour is the recommended way.
   - Checked: motion check "the tower box" (≥ 2 tiles and ⋯ in the head).
+  - Since then another session reworks the tower box (the full name, the tiles "only this one" / "with what lies beneath" /
+    "Teach me", the "More" page). The map check's "tower box … one line" item belongs to that work.
 - **P2:** paths are soft "propositions" while nothing is chosen (`PATH_SOFT` 0.55, a feathered ribbon in 3D). They are clear
-  only when a thing is chosen. Checked: paths-look check.
-- **P3:** close up, the name of the tower nearest the middle stands above it, only at rest and with nothing chosen.
-  Checked: motion check, both sizes.
+  only when a thing is chosen. Checked: paths-look check. Replaced on 2026-12-25 by the trodden paths (below).
+- **P3:** close up, the name of the tower nearest the middle stood above it. Replaced on 2026-12-25 by the names in the middle
+  (below).
 - **P4:** the next step invites: a small pill "Here: your next tower" (or a story or lab for you…) with a breathing light, and
   a tap opens its box.
   - The pill hides while a box is open, so it never covers the box's buttons.
@@ -73,17 +77,39 @@ arena.
 - **P5:** a chosen thing stays chosen while one zooms; one tap beside it lets it go. After that the zoom leads the level
   again, but only if one zoomed or pushed the map while it was chosen. Letting go never changes the level by itself.
   - Checked: motion check; overlay check ("one tap on tower c12 opens its box again", fixed).
-- **P6, the guardians' arena:** an answer's moment (right, wrong, gives way) plays in a band in the middle of the stage among
-  the guardians of the stage that was asked, over the still map with a light veil. The gathering and the pause stay on
-  the map.
+- **P6, the guardians' arena:** first built as a band in the middle of the map for an answer's moment; rebuilt on 2026-12-25
+  as the challenge's own screen (below).
   - Each guardian stands on a plinth in the outline of his region's centre (triangle, square, pentagon … as on the map).
     The floor of a region's challenge has its centre's outline; a tower's floor is round.
-  - The arena fades in and out (M3). A tap on it skips to the end, like a tap anywhere.
-  - It is lazy: three.js loads only when a challenge starts. Without WebGL it draws the same picture as flat SVG (fading only).
-  - Built by the arena agent in `play/arena/` (arena check 87/87, no overlaps for 1–40 guardians, 0 frames at rest,
-    one WebGL context per mount, freed on unmount). Wired by me in `regions/MapView.tsx`.
-  - Checked: motion check, "the answers' moments play in the arena" (all samples, both sizes, with and without covers),
-    and the overlay check's challenge runs.
+  - It is lazy: three.js loads only when a challenge starts, from `map3d/gl/arenaScene.ts` (moved there: only `map3d/gl/` may
+    import three; the service's import-check bundle replaces it with a stub). Without WebGL it draws the same picture as flat SVG.
+  - Arena check 102/102 (no overlaps for 1–40 guardians, 0 frames at rest, one WebGL context per mount, freed on unmount).
+
+**The owner's wishes of 2026-12-25 (after the order)**
+- **Names in the middle:** close up, the towers around the middle of the view name themselves (at most 8 on a wide screen, 5
+  on a phone, nearest first); zoomed out, the regions do. A name never covers another name, the open box or the invitation
+  (`mapFeel.namesInMiddle`, `ui/above.ts` `declutterAbove`). Checked: motion check, both sizes, 2D and 3D.
+- **Trodden paths:** sand-coloured, frayed paths; paths running side by side become one trunk drawn once; paths fade away
+  from where one looks. Story routes bend gently, never over a foreign tower, and share trunks too. See [PATHS.md](PATHS.md).
+  Checked: paths-look 77/0, map and 3D checks.
+- **A closed story or laboratory** keeps its symbol and gets a lock badge; its box says which towers open it, with "Show me
+  the way". See map-decisions.md. Checked: map check (`closed:` items).
+- **The way strip** starts at the left; a tapped step is ringed on the map with its way; go, skip or save; saved ways live in the
+  house box; the invitation follows the best next thing of them. See [WAYS.md](WAYS.md). Checked: ways check 71/0.
+- **The arena screen:** a challenge fades in (M3) over the still map; the asker walks to the centre (W2), the card keeps its
+  verdict until "Dalej", then the reaction; hover or tap shows who he is and how many questions wait; the learner's tries
+  (distinct missing questions) at the foot, a wrong answer takes one and gives the asker strength; a guardian whose lights are out
+  comes over (no fight words). Colours: white = never conquered, then green → yellow → orange → red by how much of the holding time
+  is left, kept for the whole round. Repetition rounds with only the guardians who have something due, at home, per region and per
+  tower. Stories fade in and out and the speaker stays where she stands. See [ARENA.md](ARENA.md). Checked: challenge-screen
+  145/0, challenge 90/0, guardians 97/0, arena 102/0.
+- **The whole island stands still:** above a region of towers the people stand. Their spot is a pure function of a walking clock
+  (`m3Walkers.ts` `WalkClock`) that stops at the island and runs on from the same moment closer up, so zooming never makes anyone
+  jump. The map asks for no frames while it is held: 0 frames in 2 s at rest at the island with people (before 3–7, software GL),
+  2D and 3D, both sizes. Pan and zoom there are as fast as before. **Fixed on the way:** a camera flight started while a rest frame
+  was pending froze until the next touch (`Map3D` `kick`); "show the region", search results and "show the whole way" often left
+  the camera where it was. And the paused 2D map under the 3D one no longer asks for frames. See map-decisions.md. Checked: motion
+  check 195/195 (new item 9).
 
 **Story player (S1–S6, the story agent)**
 - **S1:** the "next" button sits at the bottom (sticky): 34 px from the bottom edge at 1280 and 20 px at 390.
@@ -136,15 +162,15 @@ arena.
 1. **A fresh box swallows the tap that opened it** instead of pausing. A click that opened a box could otherwise press the button that
    appeared under the finger.
 2. **Nothing moves on hover**, and the hover hint has no animation (§1).
-3. **The ambient loops are frozen:** water shimmer and gem spin. The only loops left are M6 without a number and W8 (§1.6, and zero
-   frames at rest).
+3. **The ambient loops are frozen:** water shimmer and gem spin, and (since 2026-12-25) the people at the island. The only loops left
+   are M6 without a number, W8, and the people walking inside a region of towers (§1.6, and zero frames at rest at the island).
 4. **The 2D counters stand at once**, and so does the answer's percentage (§5: no run-up counters).
 5. **The land tint keeps its 700 ms** (`TINT_MS`) while the tower sinks for 900 ms; the flag rises with the flowers.
 6. **W9 on the map is a water disc on the centre's core.** In 3D with "reduced" the water stands at once (it cannot fade).
-7. **The arena replaces the map for answers:** right, wrong and gives way no longer move the map's camera (W1). W1 stays for opening
-   boxes, the gathering and the pause, so that one thing moves at a time.
-8. **The weak-device rule is not applied inside the arena** (it always plays W3, the flowers and W9 when motion is full). The arena
-   renders only on change and its WebGL context is separate from the map's, but on a slow phone this may be too much.
+7. **The arena replaces the map for a challenge:** no camera flight and no gathering on the map; the arena screen fades in. W1 stays
+   for opening boxes, so that one thing moves at a time.
+8. **The weak-device rule now holds in the arena too** (W3, the flowers and W9 are left out on a weak device, with "reduced" and in
+   the flat picture).
 9. **The arena shows one stage** (at most 12 guardians, the stage that was asked), not the whole centre.
 10. **The map menu's switches no longer close the menu.** One can flip several.
 11. **The style baseline** got the four motion counts by hand, with the counts from before the order (0 / 5 / 53 / 274). The current counts
@@ -157,11 +183,10 @@ arena.
 
 ## 8. Movements that may disturb more than they help
 
-- **The arena after every answer.**
-  - A plain right answer costs about 0.6 s, one that covers other towers about 2.3 s, and one where a guardian gives way about 3.2 s.
+- **The reaction after every "Dalej".**
+  - A plain right answer and the next asker cost about 1.15 s, one with everything up to 3.8 s.
   - Over a challenge of 30 questions that adds up, even though one tap skips it.
-  - If it feels slow, I would show the arena only when a light spreads or a guardian gives way, and let a plain right answer
-    go straight to the next question (the colour change of M9 is enough there).
+  - If it feels slow, the next asker could already walk while the reaction of a plain right answer plays.
 - **The breathing light (W8)** at the next step never stops while the map is open. It is calm and costs the map nothing, but in
   a long reading at the map it stays in the corner of the eye.
 - **The story's overlap:** speech that ends on a word loses its last syllable under the next voice.
@@ -169,7 +194,6 @@ arena.
 ## 9. Questions for you
 
 1. **Arena:**
-   - Should every answer go to the arena, or only those where something spreads or someone gives way (§8)?
    - Should it show only the asked stage (now) or all of a centre's guardians, smaller?
    - Should the basin show the share of the stage (now) or of the whole centre?
 2. **Arena shapes:** a plinth has the outline of its region's centre, as on the map. In the current worlds every tower sits in a

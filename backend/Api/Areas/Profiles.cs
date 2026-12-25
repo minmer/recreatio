@@ -248,7 +248,7 @@ public static class Profiles
         var kind = (body.Kind ?? before?.Kind ?? "").Trim();
         if (!Kinds.Contains(kind))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Rodzaj obszaru: wydarzenie, grupa, parafia/organizacja, kurs, szkoła albo klasa.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, KindError);
             return;
         }
 
@@ -378,7 +378,30 @@ public static class Profiles
         if (archiveMode is not ("auto" or "manual")) { await Fail(ctx, StatusCodes.Status400BadRequest, "Archiwum: auto albo manual."); return; }
 
         var now = DateTimeOffset.UtcNow;
-        await using (var cmd = new SqlCommand("""
+        try
+        {
+            await WriteProfileAsync(connection, null, id, kind, publishArea, cardArea, cardEpoch, cardSealed, image, category,
+                slugId, afterId, item, archiveMode, admins[0].RoleId, now, ctx.RequestAborted);
+        }
+        catch (SqlException e) when (e.Number is 2601 or 2627)
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta strona jest już stroną innego obszaru (główną albo po wydarzeniu).");
+            return;
+        }
+
+        var after = await OfAsync(connection, id, ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), profile = after is null ? null : Json(after, now) });
+    }
+
+    internal const string KindError = "Rodzaj obszaru: wydarzenie, grupa, parafia/organizacja, kurs, szkoła albo klasa.";
+
+    /// <summary>Das geprüfte Profil schreiben (anlegen oder ändern). Eine Seite doppelt: <see cref="SqlException"/> 2601/2627.</summary>
+    internal static async Task WriteProfileAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid id, string kind, Guid? publishArea, Guid? cardArea, int? cardEpoch,
+        byte[]? cardSealed, Guid? image, string? category, Guid? slugId, Guid? afterId, Guid? item, string archiveMode,
+        Guid roleId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
             UPDATE app.area_profile
                SET kind = @kind, publish_area_id = @publish, card_area_id = @cardArea, card_epoch = @cardEpoch, card_sealed = @card,
                    image_id = @image, category = @category, slug_id = @slug, after_slug_id = @after, item_id = @item,
@@ -388,32 +411,22 @@ public static class Profiles
                 INSERT INTO app.area_profile (area_id, kind, publish_area_id, card_area_id, card_epoch, card_sealed, image_id, category,
                     slug_id, after_slug_id, item_id, archive_mode, created_at, created_by_role_id, updated_at)
                 VALUES (@area, @kind, @publish, @cardArea, @cardEpoch, @card, @image, @category, @slug, @after, @item, @archive, @now, @role, @now);
-            """, connection))
-        {
-            cmd.Parameters.AddWithValue("@area", id);
-            cmd.Parameters.AddWithValue("@kind", kind);
-            cmd.Parameters.AddWithValue("@publish", (object?)publishArea ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@cardArea", (object?)cardArea ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@cardEpoch", (object?)cardEpoch ?? DBNull.Value);
-            cmd.Parameters.AddBlob("@card", cardSealed);
-            cmd.Parameters.AddWithValue("@image", (object?)image ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@category", (object?)category ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@slug", (object?)slugId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@after", (object?)afterId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@item", (object?)item ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@archive", archiveMode);
-            cmd.Parameters.AddWithValue("@now", now);
-            cmd.Parameters.AddWithValue("@role", admins[0].RoleId);
-            try { await cmd.ExecuteNonQueryAsync(ctx.RequestAborted); }
-            catch (SqlException e) when (e.Number is 2601 or 2627)
-            {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ta strona jest już stroną innego obszaru (główną albo po wydarzeniu).");
-                return;
-            }
-        }
-
-        var after = await OfAsync(connection, id, ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), profile = after is null ? null : Json(after, now) });
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@area", id);
+        cmd.Parameters.AddWithValue("@kind", kind);
+        cmd.Parameters.AddWithValue("@publish", (object?)publishArea ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@cardArea", (object?)cardArea ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@cardEpoch", (object?)cardEpoch ?? DBNull.Value);
+        cmd.Parameters.AddBlob("@card", cardSealed);
+        cmd.Parameters.AddWithValue("@image", (object?)image ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@category", (object?)category ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@slug", (object?)slugId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@after", (object?)afterId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@item", (object?)item ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@archive", archiveMode);
+        cmd.Parameters.AddWithValue("@now", now);
+        cmd.Parameters.AddWithValue("@role", roleId);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /* -- Archiv ------------------------------------------------------------------------ */

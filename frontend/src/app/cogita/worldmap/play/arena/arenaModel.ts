@@ -220,7 +220,8 @@ export function arenaPlan(m: ArenaMoment | null, ctx: { readonly basin?: boolean
   }
   if (c.gave.length > 0) {
     add('W6', W6_MS, c.gave);
-    if ((ctx.basin ?? true) && ctx.weak !== true) add('W9', ARENA_MS.basin, []);
+    /* W9 (the basin's glow) is left out on a weak device and with reduced motion (the moment stays quick: W4 and W6 as fades). */
+    if ((ctx.basin ?? true) && ctx.weak !== true && motion === 'full') add('W9', ARENA_MS.basin, []);
   }
   if (motion === 'off') return { steps: steps.map((s) => ({ ...s, at: 0, ms: 0 })), total: 0 };
   return { steps, total: Math.min(ARENA_TOTAL_MAX, t) };
@@ -376,7 +377,7 @@ export interface ArenaLayout {
   readonly view: ArenaView;
 }
 
-const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.84, U_K = 0.2, UP_K = 0.2;
+const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.78, U_K = 0.2, UP_K = 0.2;
 /** The centre: this far in front of the basin's back rim (world units). */
 const CENTRE_GAP = 0.38;
 /** Column spacing (guardian heights): a few in one row, many in one row, two rows (each row's neighbours twice as far apart). */
@@ -385,6 +386,8 @@ const COL_FEW = 1.7, COL_ONE = 1.35, COL_TWO = 1.04;
 export const HEAD_TOP = 0.99;
 /** The strength column: a light's diameter (light units), the step between two lights (world units), how far in front of his body. */
 export const STRENGTH_D = 1.15, STRENGTH_STEP = 0.27, STRENGTH_FRONT = 0.25;
+/** How far the strength column keeps inside his column's right edge (world units): a figure at the far end of the arc leans outwards. */
+const STRENGTH_IN = 0.06;
 const jit = (id: string, k: string): number => hashOf(`${id}~${k}`) - 0.5;
 
 interface Placed { readonly x: number; readonly y: number; readonly sx: number; readonly sy: number; readonly row: 0 | 1 }
@@ -673,6 +676,13 @@ function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, c
   }
 }
 
+/** The strength column's middle (x) in front of a figure standing at (x, y): where `want` (at his own depth) lies on the screen — a point
+ *  nearer the camera lies further out from the middle of the picture, so it comes in by as much (never into a neighbour's column). */
+function strengthX(L: ArenaLayout, y: number, want: number): number {
+  const ex = L.view.eye[0], d0 = depthAt(L.view, y, 0.5), d1 = depthAt(L.view, y - STRENGTH_FRONT, 0.5);
+  return d0 > 1e-6 ? ex + (want - ex) * (d1 / d0) : want;
+}
+
 /** How many strength lights stand as single lights beside a figure `tall` high (more: one warm bar). */
 export const strengthFits = (tall: number): number => Math.max(1, Math.floor((tall - 0.08) / STRENGTH_STEP));
 
@@ -684,7 +694,7 @@ export const strengthFits = (tall: number): number => Math.max(1, Math.floor((ta
 function strengthBeside(out: ArenaLight[], L: ArenaLayout, x: number, y: number, foot: number, tall: number, alpha: number,
   nBefore: number, nAfter: number, k: number, kind: 'out' | 'in' | 'none', motion: ArenaMotion, spotW: number, max: number | undefined): void {
   if (nBefore <= 0 && nAfter <= 0) return;
-  const d = STRENGTH_D * L.u, cx = x + spotW / 2 - d / 2, cy = y - STRENGTH_FRONT, z0 = foot + 0.08 + d / 2;
+  const d = STRENGTH_D * L.u, cy = y - STRENGTH_FRONT, cx = strengthX(L, y, x + spotW / 2 - d / 2 - STRENGTH_IN), z0 = foot + 0.08 + d / 2;
   const fits = strengthFits(tall);
   const fade = moOut(clamp01(k)), rise = motion === 'full' ? moOut(clamp01(k)) : k >= 1 ? 1 : 0;
   const zAt = (i: number): number => z0 + i * STRENGTH_STEP;
@@ -742,7 +752,9 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
       : m.kind === 'right' ? { lights: g.lights + outN, warm: g.warm, grown: g.grown, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null }
         : m.kind === 'wrong' && isAsker ? { lights: Math.max(0, g.lights - 1), warm: Math.max(0, g.warm - 1), grown: Math.max(0, g.grown - 1), gaveWay: g.gaveWay, tone: g.tone ?? null }
           : { ...g, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null });
-    const coolA = Math.max(0, g.lights - g.warm), warmA = Math.max(0, g.warm), coolB = Math.max(0, b.lights - b.warm), warmB = Math.max(0, b.warm);
+    /* One who came over has no life and no strength left; a strength light is always one of his lights. */
+    const warmA = g.gaveWay ? 0 : Math.max(0, Math.min(g.warm, g.lights)), coolA = g.gaveWay ? 0 : Math.max(0, g.lights - warmA);
+    const warmB = b.gaveWay ? 0 : Math.max(0, Math.min(b.warm, b.lights)), coolB = b.gaveWay ? 0 : Math.max(0, b.lights - warmB);
     let kLife = 1, life: 'out' | 'in' | 'none' = 'none', kStr = 1, str: 'out' | 'in' | 'none' = 'none';
     if (m !== null) {
       if (coolA < coolB) { kLife = isAsker ? kW4a : kW4b; life = 'out'; } else if (coolA > coolB) { kLife = kW5; life = 'in'; }
@@ -847,7 +859,7 @@ export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
     if (sp === undefined) continue;
     const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2;
     out.push(box(f.id, [projectAt(v, f.x - lw, f.y, top - 0.5 * L.u), projectAt(v, f.x + lw, f.y, top - 0.5 * L.u), projectAt(v, f.x - lw, f.y, top + 0.85 * L.u), projectAt(v, f.x + lw, f.y, top + 0.85 * L.u)]));
-    const sd = STRENGTH_D * L.u, sx1 = f.x + lw, sx0 = sx1 - sd, sy = f.y - STRENGTH_FRONT;
+    const sd = STRENGTH_D * L.u, sc = strengthX(L, f.y, f.x + lw - sd / 2 - STRENGTH_IN), sx1 = sc + sd / 2, sx0 = sc - sd / 2, sy = f.y - STRENGTH_FRONT;
     out.push(box(f.id, [projectAt(v, sx0, sy, f.foot), projectAt(v, sx1, sy, f.foot), projectAt(v, sx0, sy, f.foot + tall), projectAt(v, sx1, sy, f.foot + tall)]));
   }
   return out;
@@ -880,6 +892,6 @@ export function chipAnchor(L: ArenaLayout, d: ArenaDraw, id: string): { readonly
   const f = d.figures.find((g) => g.id === id);
   if (f === undefined) return null;
   const tall = HEAD_TOP * L.h * f.scale;
-  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 1.2 * L.u);
+  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 1.5 * L.u);
   return { x: p.x, y: p.y };
 }

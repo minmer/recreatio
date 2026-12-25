@@ -410,6 +410,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const runEntry = useStagePlace(running === null ? null : {
     kind: placeOfRun(running), name: runName(running), address: addressOf(running), inside: worldAddress, insideName: view.name || baseName,
     look: 'fill', cls: 'cg-wm-runlayer', approach: (running.kind === 'lab' && labApproach() === 'approach') || openFrom.current?.camera === true,
+    /* 2026-12-25 (owner: "a fade out, fade in to get to the story"; documentation/world-map/ARENA.md) — a story fades in and out */
+    ...(running.kind === 'episode' ? { fade: true } : {}),
     onLeave: () => runOut.current()
   }, openFrom.current?.at ?? undefined);
   const detourEntry = useStagePlace(detour === null ? null : {
@@ -1212,24 +1214,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     story stays on the screen: she and the camera are at the next place at once, under the next scene (no giving way, no walk over the
     map). Coming out, the map stands where her story is now.
   */
-  const walkLeg = (story: string, next: ScenePlace, _light: boolean) => {
-    clearLeg();
-    mapRef.current?.lead(story, next.id);
-    mapRef.current?.skip();
-  };
+  /* 2026-12-25 (owner: "the speaker, the 3D models should stay at the same place, not travel through the map") — between two scenes
+     she does not go anywhere: she stands where she was touched (held by her story, `lead(story, null)`) until it closes. */
+  const walkLeg = () => { clearLeg(); };
   const sceneFor = (story: string) => (e: { readonly step: string | null; readonly links: Links; readonly ended: boolean }) => {
     const next = sceneOf(e.links, (id) => world.places.has(id), (id) => labIdSet.has(id));
     const asked = e.links.groups.length > 0;
     const was = her.current;
     if (was === null || was.story !== story) {
-      /* Opened from a list or a panel: under the first scene she goes to its place (nothing of that is seen). */
+      /* Opened from a list or a panel: she stops where she is while her story runs (2026-12-25: she never travels to its places). */
       her.current = { story, at: next, asked };
-      if (next !== null) mapRef.current?.lead(story, next.id);
+      if (next !== null) mapRef.current?.lead(story, null);
       return;
     }
     if (next === null || samePlace(was.at, next)) { if (asked && !was.asked) her.current = { ...was, asked }; return; }
     her.current = { story, at: next, asked };
-    walkLeg(story, next, was.asked);
+    walkLeg();
   };
   /* A tap ends what moves between two places (a leg of a story, the pause of a defence) — and is then not also a click. */
   useEffect(() => {
@@ -1393,12 +1393,14 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       /*
         2026-12-23 (STORY, C.6) — TOUCHED ON THE MAP: the camera goes down to her (MapView) and travels with her to her story's first
         place (≤ TRAVEL_MS), and the first scene grows there (the stage's calm approach meanwhile; reduced motion: a soft change).
+        2026-12-25 (owner: "the speaker … should stay at the same place"; "a fade out, fade in") — no camera, no walk: she stands where she
+        was touched (held there by her story) and the story fades in over the map.
       */
       if (walker && how === 'enter' && running === null) {
         const flow = episodeFlowOf(lib, ep);
         const first = flow === null || flow.start === null ? null : sceneOf(walkModelOf(lib, ep, flow).linksOf(flow.start), (x) => world.places.has(x), (x) => labIdSet.has(x));
-        if (first !== null) { her.current = { story: id, at: first, asked: false }; mapRef.current?.lead(id, first.id); }
-        openFrom.current = { at: null, camera: motionLevel() === 'full' };
+        if (first !== null) { her.current = { story: id, at: first, asked: false }; mapRef.current?.lead(id, null); }
+        openFrom.current = { at: null, camera: false };
       }
       into({ kind: 'episode', key: `episode:${id}:${stamp}`, id });
       return true;

@@ -86,6 +86,8 @@ export const GROUP_ORDER = {
   people: 10,
   subgroups: 20,
   things: 30,
+  /** P5 — aus welchem Bauplan, und was von seinen Dingen noch fehlt. */
+  blueprint: 35,
   history: 40
 } as const;
 

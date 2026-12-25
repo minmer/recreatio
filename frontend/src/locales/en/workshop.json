@@ -1,0 +1,99 @@
+{
+  "tab": "Workshop",
+  "inProgress": {
+    "title": "In progress",
+    "none": "Nothing is in the making. What is finished stands on the Library shelf.",
+    "last": "last worked on {date}",
+    "all": "Everything in progress",
+    "fewer": "Fewer"
+  },
+  "kind": {
+    "next": "Next sermon",
+    "series": "Series",
+    "book": "Work",
+    "musical": "Musical",
+    "text": "Text",
+    "draft": "New version"
+  },
+  "desk": {
+    "title": "The desk",
+    "decide": {
+      "title": "Decide",
+      "says": "Open points nobody has answered."
+    },
+    "listen": {
+      "title": "Listen",
+      "says": "Open points at a moment of a recording."
+    },
+    "corrections": {
+      "title": "Approve corrections",
+      "says": "Corrections of a transcript an import proposed."
+    },
+    "start": "One after the other"
+  },
+  "publish": {
+    "title": "Publish",
+    "nothingChanged": "Nothing has changed since it was published.",
+    "changed": "Changed since it was published: {titles}.",
+    "open": "What is public",
+    "readAndPublish": "Checked, publish",
+    "unreadMarked": {
+      "one": "{count} thing nobody has read yet is marked with a dashed line.",
+      "other": "{count} things nobody has read yet are marked with a dashed line."
+    }
+  },
+  "add": {
+    "title": "Add",
+    "recording": "Recording",
+    "text": "Text",
+    "import": "Import",
+    "tools": "Text types, rules, templates, import and export, trash and settings are under Tools above."
+  },
+  "unread": {
+    "one": "Not read yet: {count}",
+    "other": "Not read yet: {count}"
+  },
+  "queue": {
+    "back": "Back to the workshop",
+    "nothing": "Nothing left here.",
+    "saved": "Saved. Here is the next one.",
+    "of": "{n} of {count}",
+    "open": "Open it where it is",
+    "openAt": "Listen from {time}",
+    "take": "Approve",
+    "refuse": "Refuse",
+    "answer": "Answer",
+    "answerIt": "Answer",
+    "doneWithout": "Done without an answer",
+    "previous": "Previous",
+    "skip": "Skip"
+  },
+  "finish": {
+    "button": "Finished",
+    "forWhom": "For whom?",
+    "whom": {
+      "me": "Only me",
+      "group": "A group",
+      "all": "Everyone"
+    },
+    "edition": "Others get an edition in a Scriptorium of that area; the original stays here with your notes.",
+    "confirm": "Finished",
+    "done": "Finished. It now stands on the Library shelf.",
+    "doneEdition": "Finished. Check the edition and publish it.",
+    "noPublic": "Finished, for you. There is no Scriptorium in a public area where you write.",
+    "noGroup": "Finished, for you. There is no Scriptorium of a group where you write.",
+    "failed": "Could not finish it.",
+    "cannot": "This cannot be finished here: the original of this new version is not open.",
+    "isFinished": "Finished. It stands on the Library shelf."
+  },
+  "revise": {
+    "button": "New version",
+    "open": "Open the new version",
+    "made": "A new version is made. The shelf keeps showing the finished one until you press Finished.",
+    "failed": "Could not make a new version.",
+    "isDraft": "A new version. Until Finished, the Library shows the earlier one:"
+  },
+  "page": {
+    "edit": "Edit the text"
+  }
+}

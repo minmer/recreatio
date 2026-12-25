@@ -1,0 +1,94 @@
+{
+  "loading": "Kto to czyta …",
+  "failed": "Nie udało się teraz ustalić, kto to czyta.",
+  "why": "Dlaczego?",
+  "thisGroup": "bez nazwy",
+  "line": {
+    "onlyYou": "Tylko Ty",
+    "public": "Wszyscy, bo grupa „{name}” jest publiczna",
+    "publicSoon": "Wkrótce wszyscy: grupa „{name}” staje się publiczna",
+    "groupUnknown": "Osoby z grupy „{name}”, bo to leży w tej grupie",
+    "nobody": "Na razie nikt: grupa „{name}” nie ma członków",
+    "group": {
+      "one": "Jedna osoba z grupy „{name}”, bo to leży w tej grupie",
+      "few": "{count} osoby z grupy „{name}”, bo to leży w tej grupie",
+      "many": "{count} osób z grupy „{name}”, bo to leży w tej grupie",
+      "other": "{count} osoby z grupy „{name}”, bo to leży w tej grupie"
+    },
+    "rolesOnly": {
+      "one": "Ten, kto ma rolę grupy „{name}”, bo to leży w tej grupie",
+      "few": "Ci, którzy mają jedną z {count} ról grupy „{name}”, bo to leży w tej grupie",
+      "many": "Ci, którzy mają jedną z {count} ról grupy „{name}”, bo to leży w tej grupie",
+      "other": "Ci, którzy mają jedną z {count} ról grupy „{name}”, bo to leży w tej grupie"
+    },
+    "groupRoles": {
+      "one": "Jedna osoba z grupy „{name}” i ci, którzy mają jej role ({roles}), bo to leży w tej grupie",
+      "few": "{count} osoby z grupy „{name}” i ci, którzy mają jej role ({roles}), bo to leży w tej grupie",
+      "many": "{count} osób z grupy „{name}” i ci, którzy mają jej role ({roles}), bo to leży w tej grupie",
+      "other": "{count} osoby z grupy „{name}” i ci, którzy mają jej role ({roles}), bo to leży w tej grupie"
+    }
+  },
+  "how": {
+    "read": "czyta",
+    "write": "czyta i pisze",
+    "admin": "prowadzi",
+    "certify": "wpuszcza innych"
+  },
+  "chain": {
+    "public": "Wszyscy: grupa „{name}” jest publiczna",
+    "publicSoon": "Wkrótce wszyscy: grupa „{name}” staje się publiczna",
+    "seatsRead": {
+      "one": "Jedna osoba z linkiem osobistym czyta razem z grupą",
+      "few": "{count} osoby z linkiem osobistym czytają razem z grupą",
+      "many": "{count} osób z linkiem osobistym czyta razem z grupą",
+      "other": "{count} osoby z linkiem osobistym czytają razem z grupą"
+    },
+    "seatsOwn": {
+      "one": "Jedna osoba z linkiem osobistym widzi tylko swój wpis",
+      "few": "{count} osoby z linkiem osobistym widzą tylko swój wpis",
+      "many": "{count} osób z linkiem osobistym widzi tylko swój wpis",
+      "other": "{count} osoby z linkiem osobistym widzą tylko swój wpis"
+    },
+    "since": "od {date}",
+    "sinceBy": "od {date}, dodane przez: {by}",
+    "you": "Ty",
+    "hiddenPerson": "Osoba, której imienia nie widzisz",
+    "aRole": "Rola",
+    "roleWord": "(rola)",
+    "roleYours": "(Twoja rola)",
+    "datesLeaders": "Od kiedy i kto dodał: widzi to tylko ten, kto prowadzi grupę.",
+    "holdersHidden": "Kto ma tę rolę, widzi tylko ten, kto ją prowadzi.",
+    "holdersNone": "Nikt jej nie ma.",
+    "holders": {
+      "one": "Ma ją:",
+      "few": "Mają ją ({count}):",
+      "many": "Ma ją {count} osób:",
+      "other": "Mają ją ({count}):"
+    },
+    "byLink": "ktoś z linkiem",
+    "notLoaded": "Lista członków się teraz nie wczytała."
+  },
+  "ask": {
+    "label": "Czy ktoś może to przeczytać?",
+    "placeholder": "Imię lub nazwisko",
+    "nobody": "Nikogo o tym imieniu wśród Twoich osób.",
+    "public": "Tak, bo grupa „{name}” jest publiczna: czytają ją wszyscy.",
+    "seat": "Tak, bo {who} ma link osobisty do grupy „{name}”, a jej linki czytają razem z nią.",
+    "member": {
+      "read": "Tak, bo {who} należy do grupy „{name}” i czyta w niej.",
+      "write": "Tak, bo {who} należy do grupy „{name}” i pisze w niej.",
+      "admin": "Tak, bo {who} prowadzi grupę „{name}”.",
+      "certify": "Nie: {who} może wpuszczać innych do grupy „{name}”, ale nie czyta w niej."
+    },
+    "role": "Tak, bo {who} ma rolę „{role}” grupy „{name}”.",
+    "own": "Tylko własny wpis: {who} ma link osobisty do grupy „{name}”, a z takim linkiem widać tylko to, co się samemu wpisało.",
+    "soon": "Wkrótce: grupa „{name}” staje się publiczna, wtedy przeczytają to wszyscy.",
+    "maybe": "Być może: {who} nie należy do grupy „{name}”. Czy ma jedną z jej ról ({roles}), widzi tylko ten, kto prowadzi tę rolę.",
+    "unknown": "Nie da się teraz powiedzieć: lista członków grupy „{name}” się nie wczytała.",
+    "personal": "Nie: to leży w Twojej własnej przestrzeni i nikt inny tam nie wchodzi.",
+    "noAccount": "Nie: {who} nie ma tu jeszcze konta. Dostęp dałby link osobisty albo zaproszenie.",
+    "missing": "Nie, bo {who} nie należy do grupy „{name}”. Brakuje: zaproszenia do grupy „{name}”.",
+    "missingRoles": "Nie, bo {who} nie należy do grupy „{name}” i nie ma żadnej z jej ról ({roles}). Brakuje: zaproszenia do grupy „{name}” albo jednej z tych ról."
+  },
+  "here": "Kto czyta to, co tu leży:"
+}

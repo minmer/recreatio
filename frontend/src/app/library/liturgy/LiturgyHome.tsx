@@ -40,7 +40,7 @@ export function LiturgyHome({ me, library, trail, settings }: { me: Me; library:
     <nav className="wk-tabs mo-bar" aria-label={t('liturgy.sections')}>{TABS.map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}<Marker on={selected ? '' : tab} /></nav>
     <div className="wk-panel">
       {selected ? <ResourceDetail key={selected.id} entity={selected} entities={entities} store={store} library={library} revision={revision} />
-        : tab === 'calendar' ? <CalendarReader entities={entities} libraryId={library.libraryId} />
+        : tab === 'calendar' ? <CalendarReader entities={entities} libraryId={library.libraryId} initial={isDate(trail[1] ?? '') ? trail[1] : undefined} />
         : tab === 'import' ? <LiturgyJsonPanel store={store} library={library} revision={revision} open />
         : tab === 'history' ? <ImportHistory store={store} library={library} />
         : tab === 'settings' ? settings(store)
@@ -154,9 +154,10 @@ function ResourceDetail({ entity, entities, store, library, revision }: { entity
     <LiturgyJsonPanel store={store} library={library} revision={revision} entity={entity} />
   </>;
 }
-export function CalendarReader({ entities, libraryId }: { entities: readonly LitEntity[]; libraryId: string }) {
+/** `initial` (2026-12-25): the day to open with (`calendar/<YYYY-MM-DD>`, from the shelf's „Dzień"); else today. */
+export function CalendarReader({ entities, libraryId, initial }: { entities: readonly LitEntity[]; libraryId: string; initial?: string }) {
   const t = useT();
-  const [date, setDate] = useState(() => todayIn(DEFAULT_CONTEXT.time_zone)), [until, setUntil] = useState(date), [hour, setHour] = useState<Hour | 'all'>('lauds');
+  const [date, setDate] = useState(() => initial ?? todayIn(DEFAULT_CONTEXT.time_zone)), [until, setUntil] = useState(date), [hour, setHour] = useState<Hour | 'all'>('lauds');
   const [profile, setProfile] = useState(''), [optional, setOptional] = useState(''), [psalmody, setPsalmody] = useState<'current' | 'complementary'>('current');
   const [paper, setPaper] = useState<'A4' | 'A5'>('A4'), [details, setDetails] = useState(false), [error, setError] = useState(''), [view, setView] = useState<View>('liturgical');
   const profiles = entities.filter(e => e.entity_type === 'calendar_profile');

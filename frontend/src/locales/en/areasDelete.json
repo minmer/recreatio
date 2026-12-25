@@ -28,29 +28,102 @@
     "noUndo": "This cannot be undone."
   },
   "count": {
-    "subAreas": { "one": "{count} area inside it, with everything in it", "other": "{count} areas inside it, with everything in them" },
-    "instances": { "one": "{count} area inside it that belongs to a form entry", "other": "{count} areas inside it that belong to form entries" },
-    "members": { "one": "access of {count} member", "other": "access of {count} members" },
-    "seats": { "one": "{count} person with a link or entry (their place here)", "other": "{count} people with a link or entry (their places here)" },
-    "forms": { "one": "{count} form", "other": "{count} forms" },
-    "submissions": { "one": "{count} form entry", "other": "{count} form entries" },
-    "otherModules": { "one": "{count} other page module", "other": "{count} other page modules" },
-    "chats": { "one": "{count} conversation", "other": "{count} conversations" },
-    "messages": { "one": "{count} message", "other": "{count} messages" },
-    "attachments": { "one": "{count} attached file", "other": "{count} attached files" },
-    "calendars": { "one": "{count} calendar", "other": "{count} calendars" },
-    "items": { "one": "{count} calendar entry", "other": "{count} calendar entries" },
-    "tasks": { "one": "{count} task", "other": "{count} tasks" },
-    "libraries": { "one": "{count} library", "other": "{count} libraries" },
-    "knowledgeBases": { "one": "{count} knowledge base", "other": "{count} knowledge bases" },
-    "scriptoria": { "one": "{count} Scriptorium", "other": "{count} Scriptoria" },
-    "entries": { "one": "{count} entry in them", "other": "{count} entries in them" },
-    "files": { "one": "{count} file in them", "other": "{count} files in them" },
-    "answers": { "one": "{count} saved set of learners' answers", "other": "{count} saved sets of learners' answers" },
-    "sessions": { "one": "{count} lesson or game session", "other": "{count} lesson or game sessions" },
-    "roles": { "one": "{count} role that existed only for this area", "other": "{count} roles that existed only for this area" },
-    "links": { "one": "{count} access link", "other": "{count} access links" },
-    "placedElsewhere": { "one": "{count} module shown on another page (it disappears there)", "other": "{count} modules shown on other pages (they disappear there)" }
+    "subAreas": {
+      "one": "{count} area inside it, with everything in it",
+      "other": "{count} areas inside it, with everything in them"
+    },
+    "instances": {
+      "one": "{count} area inside it that belongs to a form entry",
+      "other": "{count} areas inside it that belong to form entries"
+    },
+    "members": {
+      "one": "access of {count} member",
+      "other": "access of {count} members"
+    },
+    "seats": {
+      "one": "{count} person with a link or entry (their place here)",
+      "other": "{count} people with a link or entry (their places here)"
+    },
+    "forms": {
+      "one": "{count} form",
+      "other": "{count} forms"
+    },
+    "submissions": {
+      "one": "{count} form entry",
+      "other": "{count} form entries"
+    },
+    "otherModules": {
+      "one": "{count} other page module",
+      "other": "{count} other page modules"
+    },
+    "chats": {
+      "one": "{count} conversation",
+      "other": "{count} conversations"
+    },
+    "messages": {
+      "one": "{count} message",
+      "other": "{count} messages"
+    },
+    "attachments": {
+      "one": "{count} attached file",
+      "other": "{count} attached files"
+    },
+    "calendars": {
+      "one": "{count} calendar",
+      "other": "{count} calendars"
+    },
+    "items": {
+      "one": "{count} calendar entry",
+      "other": "{count} calendar entries"
+    },
+    "tasks": {
+      "one": "{count} task",
+      "other": "{count} tasks"
+    },
+    "libraries": {
+      "one": "{count} library",
+      "other": "{count} libraries"
+    },
+    "knowledgeBases": {
+      "one": "{count} knowledge base",
+      "other": "{count} knowledge bases"
+    },
+    "scriptoria": {
+      "one": "{count} Scriptorium",
+      "other": "{count} Scriptoria"
+    },
+    "entries": {
+      "one": "{count} entry in them",
+      "other": "{count} entries in them"
+    },
+    "files": {
+      "one": "{count} file in them",
+      "other": "{count} files in them"
+    },
+    "answers": {
+      "one": "{count} saved set of learners' answers",
+      "other": "{count} saved sets of learners' answers"
+    },
+    "sessions": {
+      "one": "{count} lesson or game session",
+      "other": "{count} lesson or game sessions"
+    },
+    "roles": {
+      "one": "{count} role that existed only for this area",
+      "other": "{count} roles that existed only for this area"
+    },
+    "links": {
+      "one": "{count} access link",
+      "other": "{count} access links"
+    },
+    "placedElsewhere": {
+      "one": "{count} module shown on another page (it disappears there)",
+      "other": "{count} modules shown on other pages (they disappear there)"
+    },
+    "notes": {
+      "one": "{count} note collection of your own",
+      "other": "{count} note collections of your own"
+    }
   },
   "blocker": {
     "personal": "This is your own private area — it belongs to your account and cannot be deleted.",
@@ -73,19 +146,43 @@
   },
   "uses": {
     "areas": "remembered by {areas}",
-    "answers": { "one": "{count} saved set of answers outside", "other": "{count} saved sets of answers outside" },
-    "sessions": { "one": "{count} session outside", "other": "{count} sessions outside" },
-    "references": { "one": "{count} reference from another library", "other": "{count} references from other libraries" }
+    "answers": {
+      "one": "{count} saved set of answers outside",
+      "other": "{count} saved sets of answers outside"
+    },
+    "sessions": {
+      "one": "{count} session outside",
+      "other": "{count} sessions outside"
+    },
+    "references": {
+      "one": "{count} reference from another library",
+      "other": "{count} references from other libraries"
+    }
   },
   "others": {
     "area": "{name} ({who})",
-    "accounts": { "one": "{count} other account", "other": "{count} other accounts" },
-    "links": { "one": "{count} access link", "other": "{count} access links" },
-    "seats": { "one": "{count} person with a personal link", "other": "{count} people with a personal link" }
+    "accounts": {
+      "one": "{count} other account",
+      "other": "{count} other accounts"
+    },
+    "links": {
+      "one": "{count} access link",
+      "other": "{count} access links"
+    },
+    "seats": {
+      "one": "{count} person with a personal link",
+      "other": "{count} people with a personal link"
+    }
   },
   "links": {
-    "ending": { "one": "{count} link leads only here — it stops working.", "other": "{count} links lead only here — they stop working." },
-    "staying": { "one": "{count} link also leads somewhere outside these areas — it keeps working there, it just no longer leads in here.", "other": "{count} links also lead somewhere outside these areas — they keep working there, they just no longer lead in here." },
+    "ending": {
+      "one": "{count} link leads only here — it stops working.",
+      "other": "{count} links lead only here — they stop working."
+    },
+    "staying": {
+      "one": "{count} link also leads somewhere outside these areas — it keeps working there, it just no longer leads in here.",
+      "other": "{count} links also lead somewhere outside these areas — they keep working there, they just no longer lead in here."
+    },
     "onward": "Where they still lead: {list}.",
     "onwardArea": "area {name}",
     "onwardPage": "page /{path}",

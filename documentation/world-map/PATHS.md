@@ -22,7 +22,7 @@ The rules, with numbers in world units (`TRAIL`; a tower's full radius is about 
 | ride | `snap` 22, `leave` 28, `angle` 32° | A later path takes over a trail already laid beside it: within 22 units of it and at most 32° off its direction. Once riding, it stays on the trail up to 28 units away. |
 | tidy | `minRide` 34, `minGap` 60 | A ride shorter than 34 units is no ride, so crossings stay crossings. A gap shorter than 60 units between two rides on the same trail is closed. |
 | fan | `fanSlope` 0.34, `fanMax` 46, `fanLen` 170 | Paths that leave one place in nearly the same direction go out as one trunk and part one after another. Near that place the reach grows with distance (at most 45 % of the path). |
-| ends | `pin` 24 | A path keeps its own line near its ends, unless the trail leaves the same place. A trail's end at a tower is never ridden by a path that does not go there. |
+| ends | `pin` 24 | A path keeps its own line near its ends, unless the trail leaves the same place. A trail's end at a tower is never ridden by a path that does not go there. A path's own two end points are never taken by a trail beside them, so its line always reaches its place (2026-12-25: a story's line stopped 14 units short of a tower its trunk passed). |
 | fork | `blend` 48 … `blendMax` 120, `blendK` 2.6 | A path bends off the trunk smoothly, as a Y with no kink. A short piece between two trunks is one straight step. |
 | towers | `clear` 6 | Every bent stretch is checked against every tower (full radius + 6). A fork that would touch one is given up, and the path keeps its own line. |
 | budget | 6·10⁶ segment tests | A huge world bundles its longest paths, and the rest keep their lines. The cut-off is deterministic. |
@@ -73,8 +73,7 @@ trunk stay one line at every zoom level.
 
   Both pictures use these same steps (`layer.pathFade`, per trail). The shown way, the chosen path and the chosen tower's own paths
   stand in full whatever their distance. The steps are computed once per island and focus.
-- The stories' routes (`rgView.routesOf`: straight from gate to hub to tower, side by side on shared segments) are not trails and are
-  neither bundled nor faded.
+- The stories' routes follow the same rules, see section 5.
 
 ## 4. The look (`m3Own.pathLook`, `pathLook2d`, `rgDraw.strokePaths`, `RIBBON_FS`)
 
@@ -100,3 +99,31 @@ blindness. Since the owner asked for one sandy family:
 
 - the old "trodden is brown (hue 40–80°)" became "sandy earth (hue 65–95°, chroma 0.035–0.08)";
 - "brown and stone far apart ≥ 20" became "≥ 8 (colour blind ≥ 6)": up close the kerb tells them apart (g–P counts the kerb).
+
+## 5. The stories' routes: curved, bundled, faded (2026-12-25)
+
+Before, a story's route ran straight from gate to hub to tower, and routes on the same stretch ran side by side with small offsets.
+In a world with many stories that made long parallel straight lines, the new "mass". Now (`rgView.routesOf`, `routeNet`):
+
+- **Gentle curves.** Every stretch between two consecutive points of a story (gate, hub, tower) is a quadratic bow of 0.12 × its
+  length, at most 60 units (`ROUTE_BOW`, `ROUTE_BOW_MAX`). The side comes from its two ends, so the same stretch bows alike in every
+  story. A bow never passes over a tower that is not one of its own ends: it tries the other side, then half as much, and otherwise
+  stays straight.
+- **Bundled.** Every stretch is laid once, and all of them go through `rgTrails.trailsOf`, with the towers as obstacles. So stories
+  side by side become one trunk with a Y where they part. A story's line is made of its stretches' drawn lines, and its checkpoints
+  sit on that line. The net is kept per island and per the stories' shape (at most 6 nets), never per frame. The offsets are gone
+  (all 0).
+- **Drawn once, faded.** The calm stories, shown but not chosen, are drawn from the net's strands (`RegionLayer.routeStrands`):
+  - each strand once, with the stories on it;
+  - faded with the same focus rule as the paths (`rgView.fadeAround`, quarter steps; 0 is not drawn);
+  - a strand shared by several stories is 1.2× wider, in 2D too (`rgDraw.TRUNK_2D`, 3D `TRUNK_K`).
+
+  In 3D every strand is one ribbon `rstrand:<n>` (`paths` = its stories; its tap is the first pickable one).
+- **A story keeps its meaning.** The strong story (the told, chosen or today's one) and the chosen route are still drawn whole on
+  their own, in their colour with their casing, over the net and never faded. Its start flag, its stops and its person walking along
+  its line stay as they were.
+- Lessons (only while chosen) are curved the same way, on their own.
+- The 2D lanes' shared trunks still draw at one width: their strands are not known per lane group, and that is not cheap.
+- `Map3DInput.laneLines` gives every lane's line, because a lane's own ribbon no longer exists once it lies on a strand. The 3D
+  pointer spot of a section (`spot`) uses it; the box over a picked path (`placeOne`, anchor `lane`) still looks for `lane:<id>` and
+  so stands at the middle of the path's two towers.

@@ -7,7 +7,7 @@
       "date": "Datum aus der Anmeldung"
     },
     "fallbackAny": "Antwort aus der Anmeldung",
-    "noKey": "In diesem Browser fehlt der Schlüssel aus dem Link. Öffne den vollständigen Link, den du bekommen hast, noch einmal.",
+    "noKey": "Diesem Browser fehlt der vollständige Link. Öffne den vollständigen Link, den du bekommen hast, noch einmal.",
     "checkFailed": "Prüfen hat nicht geklappt.",
     "blocked": "Dieser Link ist gesperrt",
     "blockedText": "Es gab zu viele fehlgeschlagene Versuche der Bestätigung. Wenn das dein Link ist, bitte die Kanzlei um einen neuen — dieser öffnet sich nicht mehr.",
@@ -22,7 +22,7 @@
     "start": "Der Zusatz beginnt mit „?“ oder „#“.",
     "spaces": "Der Zusatz ohne Leerzeichen und Anführungszeichen.",
     "oneAnchor": "Nur ein Anker „#“.",
-    "key": "Den Schlüssel der Person hängt der Link selbst an — entferne „miejsce=…“.",
+    "key": "Den eigenen Teil der Adresse für die Person hängt der Link selbst an — entferne „miejsce=…“.",
     "empty": "Nach „?“ oder „#“ muss etwas stehen."
   },
   "portal": {
@@ -41,13 +41,13 @@
     "standsOn": "Das Formular steht auf: {pages}. Portal kann jede öffentliche Seite desselben Trägers sein.",
     "opens": "Der Link öffnet <code>recreatio.pl/{path}</code>",
     "opensDerived": "Der Link öffnet <code>recreatio.pl/{path}</code> — so ergibt es sich aus den Einstellungen, niemand hat es gewählt.",
-    "how": "Die Person bekommt einen Link zu dieser Seite mit eigenem Schlüssel. Die Blöcke „Anmeldung der Person“ und „Nachricht an die Person“ auf dieser Seite zeigen ihre Angaben; fehlen sie, erscheint die Anmeldung unter dem Inhalt der Seite. Der Schlüssel bleibt in ihrem Browser und gilt auch auf anderen Seiten dieser Organisation.",
+    "how": "Die Person bekommt einen eigenen Link zu dieser Seite. Die Blöcke „Anmeldung der Person“ und „Nachricht an die Person“ auf dieser Seite zeigen ihre Angaben; fehlen sie, erscheint die Anmeldung unter dem Inhalt der Seite. Der Zugang bleibt in ihrem Browser und gilt auch auf anderen Seiten dieser Organisation.",
     "astray": "Diese Seite passt nicht mehr zu den Seiten, auf denen das Formular steht — wähle eine andere, sonst scheitert die Anmeldung.",
     "openPage": "Diese Seite öffnen",
     "ownSummary": "Eigene Adresse — mit „#“ oder Parametern",
     "ownLabel": "Adresse der Seite nach dem Senden",
     "ownPlaceholder": "z. B. recreatio.pl/#/events/rocket2026#deine-anmeldung",
-    "ownHint": "Füge die Adresse der Seite ein (aus der Liste oben) und hänge an: „#name-der-folie“ — der Link öffnet diese Folie (der Name wie im Folienmenü, z. B. „#deine-anmeldung“), „?s=3“ — die dritte Folie, „?part=…“ — ein bestimmtes Modul. Ein Zusatz allein („#…“ oder „?…“) gilt für die oben gewählte Seite. Den Schlüssel der Person fügt der Link selbst hinzu.",
+    "ownHint": "Füge die Adresse der Seite ein (aus der Liste oben) und hänge an: „#name-der-folie“ — der Link öffnet diese Folie (der Name wie im Folienmenü, z. B. „#deine-anmeldung“), „?s=3“ — die dritte Folie, „?part=…“ — ein bestimmtes Modul. Ein Zusatz allein („#…“ oder „?…“) gilt für die oben gewählte Seite. Den eigenen Teil der Adresse für die Person fügt der Link selbst hinzu.",
     "personLink": "Link der Person:",
     "saveAddress": "Adresse speichern",
     "noSuffix": "Ohne Zusatz",
@@ -66,16 +66,16 @@
     "placeSlide": "Folie {n}: {label}"
   },
   "bar": {
-    "keyless": "In diesem Link fehlt der Schlüssel — du siehst die Seite, aber nicht deine Angaben. Öffne den vollständigen Link, den du bekommen hast.",
+    "keyless": "Dieser Link ist unvollständig — du siehst die Seite, aber nicht deine Angaben. Öffne den vollständigen Link, den du bekommen hast.",
     "gone": "Deinen Platz gibt es nicht — der Link wurde vielleicht zurückgezogen, durch einen neuen ersetzt oder ist abgelaufen. Wenn du einen neuen Link bekommen hast (z. B. per SMS), öffne ihn.",
-    "locked": "Der Schlüssel aus dem Link passt nicht zu diesem Platz. Prüfe, ob der Link beim Kopieren abgeschnitten wurde.",
+    "locked": "Dieser Link öffnet diesen Platz nicht. Prüfe, ob der Link beim Kopieren abgeschnitten wurde.",
     "replaced": "<b>Gespeichert. Dein Link ist jetzt neu</b> — der vorige funktioniert nicht mehr, falls er an eine falsche Nummer ging. Auf diesem Gerät musst du nichts tun; auf anderen öffne den neuen Link.",
     "renewed": "<b>Dein Link ist jetzt neu</b> — der vorige funktioniert nicht mehr, damit niemand, der ihn früher gesehen hat, ihn benutzen kann. Auf diesem Gerät musst du nichts tun; auf anderen öffne den neuen Link.",
     "worksUntil": "Der Link gilt bis {date}."
   },
   "zone": {
     "submissionWho": "Das siehst du und die Kanzlei, die die Anmeldungen führt.",
-    "noKey": "Ohne den Schlüssel aus der Adresse lässt sich das nicht öffnen.",
+    "noKey": "Ohne den vollständigen Link lässt sich das nicht öffnen.",
     "steps": "Deine Schritte",
     "stepsWho": "Das siehst du und die Kanzlei.",
     "shared": "Gemeinsam für die Gruppe",
@@ -90,10 +90,10 @@
     "failed": "Zuordnen hat nicht geklappt.",
     "done": "Fertig. Dieser Platz ist jetzt dir zugeordnet — du findest ihn in deinem Konto, auch ohne diesen Link.",
     "haveAccount": "Hast du ein Konto? Nach der Anmeldung kannst du diesen Platz dir zuordnen — dann erreichst du ihn ohne Link.",
-    "needPerson": "Um diesen Platz dir zuzuordnen, brauchst du eine <b>Person</b> — ein Konto ist ein Schlüsselbund, kein Mensch. Lege sie im Reiter „Rollen“ an.",
+    "needPerson": "Um diesen Platz dir zuzuordnen, brauchst du eine <b>Person</b> — ein Konto verwahrt nur Zugänge, es ist kein Mensch. Lege sie im Reiter „Rollen“ an.",
     "label": "Dir zuordnen — wen dieser Platz betrifft",
     "person": "Person · {id}",
-    "hint": "Der Schlüssel des Platzes wird mit dem Schlüssel dieser Person verpackt. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag.",
+    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag.",
     "binding": "Wird zugeordnet…",
     "bind": "Zuordnen",
     "ask": "Diese Anmeldung mit dem Konto verbinden, mit dem du angemeldet bist? Dann findest du sie auch ohne Link in deinem Konto. Verbunden wird nur, wenn du es wählst; der Link funktioniert so oder so weiter.",
@@ -104,8 +104,8 @@
     "noPlace": "Diesen Platz gibt es nicht",
     "noPlaceText": "Der Link wurde vielleicht zurückgezogen oder ist abgelaufen.",
     "yourPlace": "Dein Platz",
-    "isKey": "Dieser Link ist ein Schlüssel, kein Ausweis: wer ihn hat, sieht diese Seite. Gib ihn nicht weiter.",
-    "noKey": "In der Adresse fehlt der Schlüssel — man sieht, dass der Platz existiert, aber nicht seinen Inhalt. Öffne den vollständigen Link, den mit dem zweiten Teil nach dem Schrägstrich.",
+    "isKey": "Wer diesen Link hat, sieht diese Seite — er prüft nicht, wer es ist. Gib ihn nicht weiter.",
+    "noKey": "Die Adresse ist unvollständig — man sieht, dass der Platz existiert, aber nicht seinen Inhalt. Öffne den vollständigen Link, den mit dem zweiten Teil nach dem Schrägstrich.",
     "yourPage": "<b>Das ist deine Seite.</b> Mit der Zeit geschieht alles hier: Termine und Treffen, Nachrichten der Kanzlei, die Zustimmung zu dem, was du teilst. Komm unter dieselbe Adresse zurück — sie ändert sich nicht."
   },
   "verify": {

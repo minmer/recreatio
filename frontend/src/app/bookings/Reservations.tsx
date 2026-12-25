@@ -35,6 +35,8 @@ import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
 import { MenuButton } from '../ui/Menu';
 import { PageHeader } from '../ui/PageHeader';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /* 2026-10-29 — das JSON-Fach kommt erst, wenn man es öffnet (Beschreibung und Plan sind nicht klein). */
 const BookingsJsonDialog = later(() => import('./BookingsJsonDialog').then((m) => m.BookingsJsonDialog));
@@ -266,7 +268,7 @@ function ResourcePage({ row, all, areas, calendars, onChanged }: {
             {[...groups.values()].map((group) => (
               <li className="wk-person" key={group[0].groupId}>
                 <span className="wk-person-who">
-                  <strong>{group[0].name ?? t('bookings.view.noName')}</strong>
+                  <strong><PersonName refs={personRef('person', group[0].roleId)} hint={{ name: group[0].name }}>{group[0].name ?? t('bookings.view.noName')}</PersonName></strong>
                 </span>
 
                 <span className="wk-person-can">
@@ -304,7 +306,7 @@ function ResourcePage({ row, all, areas, calendars, onChanged }: {
               <li className="wk-person" key={c.claimId}>
                 <span className="wk-person-who">
                   <strong>{when(c, row, t)}</strong>
-                  {c.name !== null && <span>{c.name}</span>}
+                  {c.name !== null && <PersonName refs={personRef('person', c.roleId)} hint={{ name: c.name }}>{c.name}</PersonName>}
                 </span>
 
                 <span className="wk-person-can">

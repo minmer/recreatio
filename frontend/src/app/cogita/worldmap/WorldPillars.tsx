@@ -1190,7 +1190,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       canvas.dataset.wmRgRoutes = String(rh.count);
       canvas.dataset.wmRgRouteSigns = rh.signs.map((x) => x.id).join(' ');
       const conns: { key: string; x: number; y: number; r: number }[] = [];
-      rgBuildings = [...drawMarks(ctx, v, drawLayer, shownArea, pal, size.w, size.h, conns), ...drawLabMarks(ctx, v, labMarks, labStages, pal, size.w, size.h)];
+      rgBuildings = [...drawMarks(ctx, v, drawLayer, shownArea, pal, size.w, size.h, conns), ...drawLabMarks(ctx, v, labMarks, labStages, pal, size.w, size.h, drawLayer.closed)];
       rgHits.current = { routes: rh, conns };
       /* 2026-12-19 (owner): no region names on the map — the one label is the tooltip next to the pointer (MapView). */
       rgNames = [];
@@ -2029,7 +2029,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion, guardians, people, shelfDiscs]);
 
-  const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
+  /* 2026-12-25 (the map at rest: 0 frames) — paused under the 3D map nothing is drawn, so no frame is asked for either (it followed
+     every camera cut of the 3D map with an empty frame); coming back it draws at once (the `paused` effect below). */
+  const request = useCallback(() => { if (pausedRef.current) return; cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
   /* 2026-12-19: a new hover outline fades in (the draw reads it from olRef). */
   useEffect(() => { request(); }, [request, outline?.key]); // eslint-disable-line react-hooks/exhaustive-deps

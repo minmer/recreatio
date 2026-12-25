@@ -106,7 +106,10 @@
     "mergeInto": "„{name}“ zusammenführen mit…",
     "personOption": "{name} ({key})",
     "openPerson": "Personenfenster öffnen: {name}",
-    "moreLinks": { "one": "+ {count} behaltener Link", "other": "+ {count} behaltene Links" }
+    "moreLinks": {
+      "one": "+ {count} behaltener Link",
+      "other": "+ {count} behaltene Links"
+    }
   },
   "staffing": {
     "none": "Keine Position sagt, wie viele gebraucht werden. Trag unter „Einheit“ → Schritt 3 → Position → „Mehr“ „Benötigte Personen“ ein, oder im JSON \"per\" (z. B. ein Animator auf 4 Teilnehmende).",
@@ -286,10 +289,14 @@
     "stageLink": "Link: {name}…",
     "oldRevokeFailed": "{name}: Der alte Link wurde nicht zurückgenommen ({why}).",
     "linksLine": "Persönliche Links: neu — {fresh}, erneuert — {renewed}, zurückgenommen — {revoked}.",
-    "linksKept": { "one": "{count} Link eines zusammengeführten Eintrags behalten.", "other": "{count} Links zusammengeführter Einträge behalten." },
+    "linksKept": {
+      "one": "{count} Link eines zusammengeführten Eintrags behalten.",
+      "other": "{count} Links zusammengeführter Einträge behalten."
+    },
     "stageSave": "Speichern…",
     "notSaved": "Die Gemeinschaft wurde nicht gespeichert ({why}).",
-    "viewNotSaved": "„{name}“: Ansicht der Einheit nicht gespeichert ({why})."
+    "viewNotSaved": "„{name}“: Ansicht der Einheit nicht gespeichert ({why}).",
+    "isGroup": "Diese Gruppe ist aus einer Vorlage entstanden. Sie wird keine Gemeinschaft: was sie über ihre Rollen weiß, ginge verloren."
   },
   "rights": {
     "lead": {

@@ -1,9 +1,20 @@
 /**
  * Anmelden — der Browser-Teil.
  *
- * <b>Das Passwort verlässt diesen Rechner nicht.</b> Aus ihm entsteht hier ein
- * `PasswordKey` (Argon2id, 64 MiB), und nur der geht an den Dienst. Der Dienst
- * kann das Passwort deshalb nicht kennen — und deshalb auch nicht verlieren.
+ * <b>Das Passwort verlässt diesen Rechner nicht.</b> Aus ihm entsteht hier mit Argon2id (64 MiB) ein Schlüssel, und
+ * was an den Dienst geht, hängt von der Art ab:
+ *
+ * <code>
+ *   erste Art         PasswordKey = Argon2id(password_salt)  → geht an den Dienst; master_key_sealed liegt darunter
+ *   eigene (0154)     OwnKey      = Argon2id(own_salt)       → bleibt hier
+ *                     SignInKey   = HKDF(OwnKey, sign-in)    → geht an den Dienst, öffnet nichts
+ *                     OpenKey     = HKDF(OwnKey, open)       → bleibt hier; own_master_sealed liegt darunter
+ * </code>
+ *
+ * Bei der ersten Art hält der Dienst also bei jeder Anmeldung den Schlüssel zum Hauptschlüssel; bei den eigenen
+ * nicht. Lässt der Schalter des Dienstes ein Konto zu (`mayMove`), zieht dieser Browser es bei der nächsten
+ * Anmeldung mit dem Passwort um (`moveIn`). Ein Gerät, das sich einmal mit eigenen Schlüsseln angemeldet hat, schickt
+ * für diesen Namen keinen PasswordKey mehr (`hadOwn`).
  *
  * <b>Dieselben Zahlen wie im Kernel.</b> 64 MiB, 3 Durchgänge, 32 Byte. Weichen
  * sie ab, entsteht ein anderer Schlüssel, und die Anmeldung scheitert mit einer
@@ -11,11 +22,15 @@
  * Deshalb stehen sie hier als benannte Werte und nicht in einem Aufruf.
  */
 
-import { fromBase64Url, toBase64Url } from './crypto';
-import { announceForget, borrow, serve, type Held } from './keyring';
+import { aad, deriveRoleReadKey, Field, fromBase64Url, KEY_SIZE, newRolePair, seal, toBase64Url } from './crypto';
+import { newId } from './ids';
+import { announceForget, borrow, serve, type Held, type HeldKey, type Way } from './keyring';
 import { device, knownDevice, openKept, sealKept, type Device } from './kept';
+import { openMasterKey, openOwnMaster, sealOwnMaster, signInKeyOf } from './keys';
 import { t } from './i18n';
 import { noteReach } from './reach';
+
+export type { HeldKey, Way } from './keyring';
 
 /**
  * Wo der Dienst liegt.
@@ -84,13 +99,20 @@ export interface Who {
   readonly loginId: string;
 
   /**
-   * Die Hülle des Hauptschlüssels, unter dem PasswordKey versiegelt.
+   * Die Hülle des Hauptschlüssels, unter dem PasswordKey versiegelt (erste Art). `null`: das Konto hat keine erste Art
+   * (mit eigenen Schlüsseln angelegt, oder die erste Art ist geschlossen).
    *
-   * Für den Dienst ein Byte-Feld; für diesen Browser der Anfang der Kette, an
-   * deren Ende ein lesbarer Rollenname steht. Ohne das Passwort öffnet sie
-   * niemand — deshalb darf sie mit der Sitzung mitkommen.
+   * Für diesen Browser der Anfang der Kette, an deren Ende ein lesbarer Rollenname steht. Sie kommt nur mit einer
+   * gültigen Sitzung.
    */
-  readonly masterKeySealed: string;
+  readonly masterKeySealed: string | null;
+
+  /** 0154 — derselbe Hauptschlüssel unter dem OpenKey. Ein Dienst von vorher schickt es nicht. */
+  readonly ownMasterSealed?: string | null;
+  /** 0154 — das Konto hat eigene Schlüssel (`core/ownKeys.ts`). */
+  readonly ownKeys?: boolean;
+  /** 0154 — der Schalter lässt dieses Konto umziehen, und es hat noch keine eigenen Schlüssel. */
+  readonly mayMove?: boolean;
 
   /**
    * ABSICHTLICH fakultativ.
@@ -369,31 +391,116 @@ export async function sessionNow(): Promise<{ readonly reached: true; readonly w
  * ist das, was zwei gleiche Passwörter verschieden rechnen lässt.
  */
 export async function signIn(loginId: string, password: string): Promise<Who> {
-  return signInWithKey(loginId, await keyFor(loginId, password));
+  const salts = await saltsOf(loginId);
+  if (salts.own !== null) return signInWithKey(loginId, { key: await derivePasswordKey(password, salts.own), way: 'own' });
+
+  /* Dieses Gerät kennt den Namen mit eigenen Schlüsseln, und der Dienst bietet nur noch die erste Art an: kein PasswordKey. */
+  if (hadOwn(loginId)) throw new WorkspaceError(t('core.session.ownExpected'));
+
+  const key = await derivePasswordKey(password, salts.first);
+  const who = await login(loginId, { passwordKeyBase64Url: toBase64Url(key) });
+  const moved = who.mayMove === true ? await moveIn(who, key, password) : null;
+  return settle(moved?.who ?? who, moved?.held ?? { key, way: 'first' });
 }
 
 /**
- * Mit einem schon gerechneten PasswordKey anmelden — nach dem Passwort (`signIn`) oder, 2026-10-28, mit dem
+ * Mit einem schon gerechneten Schlüssel anmelden — nach dem Passwort (`signIn`) oder, 2026-10-28, mit dem
  * Schlüssel, den die Anmeldung OHNE NETZ in diesem Tab gerechnet hat (`away.ts`): kommt das Netz zurück und
- * die Sitzung ist abgelaufen, fragt niemand ein zweites Mal nach dem Passwort.
+ * die Sitzung ist abgelaufen, fragt niemand ein zweites Mal nach dem Passwort. Ein blosses Feld ist ein PasswordKey.
  */
-export async function signInWithKey(loginId: string, key: Uint8Array): Promise<Who> {
-  const who = await call<Who>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ loginId, passwordKeyBase64Url: toBase64Url(key) })
-  });
+export async function signInWithKey(loginId: string, given: Uint8Array | HeldKey): Promise<Who> {
+  const held: HeldKey = given instanceof Uint8Array ? { key: given, way: 'first' } : given;
+  if (held.way === 'first' && hadOwn(loginId)) throw new WorkspaceError(t('core.session.ownExpected'));
+  const who = await login(loginId, held.way === 'own'
+    ? { signInKeyBase64Url: toBase64Url(await signInKeyOf(held.key)) }
+    : { passwordKeyBase64Url: toBase64Url(held.key) });
+  return settle(who, held);
+}
 
+async function login(loginId: string, proof: { passwordKeyBase64Url: string } | { signInKeyBase64Url: string }): Promise<Who> {
+  return call<Who>('/auth/login', { method: 'POST', body: JSON.stringify({ loginId, ...proof }) });
+}
+
+/** Nach jeder Anmeldung, jedem Anlegen und jedem Umzug: der Schlüssel dieses Tabs, die Marke des Geräts, die Verwahrung. */
+async function settle(who: Who, held: HeldKey): Promise<Who> {
   // Ab jetzt handelt das Konto — nicht mehr die Links dieses Browsers.
   carryLinks(null);
 
   // Der Name, wie der DIENST ihn schreibt: er ist dort kleingeschrieben, und
   // unter ihm fragen die anderen Tabs.
-  remember(who.loginId, key);
+  remember(who.loginId, held);
+  fresh = who;
+  if (held.way === 'own') markOwn(who.loginId);
 
   // Eine misslungene Verwahrung ist kein misslungenes Anmelden.
-  try { await keepIfWanted(who, key); } catch { /* dann eben beim nächsten Mal */ }
+  try { await keepIfWanted(who, held); } catch { /* dann eben beim nächsten Mal */ }
 
   return who;
+}
+
+/**
+ * 0154 — DER UMZUG, solange dieser Tab das getippte Passwort hat: ein frisches `own_salt`, der OwnKey (der zweite
+ * Argon2id-Lauf), derselbe Hauptschlüssel unter dem OpenKey (versiegelt, zur Probe geöffnet, verglichen), und
+ * `POST /auth/own-keys` mit dem PasswordKey als Nachweis. Vorher wird nichts gespeichert: bricht es ab, gilt die erste
+ * Art weiter (`null`). War ein anderes Gerät schneller (409), übernimmt dieser Tab, was dort steht.
+ */
+async function moveIn(who: Who, passwordKey: Uint8Array, password: string): Promise<{ readonly who: Who; readonly held: HeldKey } | null> {
+  if (who.masterKeySealed === null) return null;
+  let master: Uint8Array | null = null;
+  try {
+    master = await openMasterKey(who.accountId, passwordKey, who.masterKeySealed);
+    const ownSalt = crypto.getRandomValues(new Uint8Array(ARGON.saltBytes));
+    const ownKey = await derivePasswordKey(password, ownSalt);
+    const ownMasterSealed = await sealOwnMaster(who.accountId, ownKey, master);
+    try {
+      const moved = await call<Who>('/auth/own-keys', {
+        method: 'POST',
+        body: JSON.stringify({
+          passwordKeyBase64Url: toBase64Url(passwordKey), ownSaltBase64Url: toBase64Url(ownSalt),
+          signInKeyBase64Url: toBase64Url(await signInKeyOf(ownKey)), ownMasterSealedBase64Url: ownMasterSealed
+        })
+      });
+      return { who: moved, held: { key: ownKey, way: 'own' } };
+    } catch (e) {
+      const said = e instanceof WorkspaceError ? e.detail as { ownSaltBase64Url?: unknown; ownMasterSealed?: unknown } | null : null;
+      if (said === null || typeof said.ownSaltBase64Url !== 'string' || typeof said.ownMasterSealed !== 'string') return null;
+      const theirs = await derivePasswordKey(password, fromBase64Url(said.ownSaltBase64Url));
+      (await openOwnMaster(who.accountId, theirs, said.ownMasterSealed)).fill(0);
+      return { who: { ...who, ownMasterSealed: said.ownMasterSealed, ownKeys: true, mayMove: false }, held: { key: theirs, way: 'own' } };
+    }
+  } catch {
+    return null;
+  } finally {
+    master?.fill(0);
+  }
+}
+
+/*
+ * -- 0154: die Marke eines Geräts ---------------------------------------------------------------------------------------
+ *
+ * Ein Gerät, das sich mit eigenen Schlüsseln angemeldet hat, merkt sich das je Name (kein Geheimnis). Bietet der Dienst
+ * für diesen Namen später nur die erste Art an, lehnt der Browser ab, statt den PasswordKey zu schicken.
+ */
+const markSlot = (loginId: string) => `recreatio:own-keys:${loginId.trim().toLowerCase()}`;
+
+function hadOwn(loginId: string): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(markSlot(loginId)) === '1'; } catch { return false; }
+}
+
+function markOwn(loginId: string): void {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(markSlot(loginId), '1'); } catch { /* dann ohne Marke */ }
+}
+
+/** Was `/auth/salt` sagt: das Salz der ersten Art (bei einem unbekannten Namen ein Scheinsalz), das der eigenen, und ob der Schalter den Namen zulässt. */
+async function saltsOf(loginId: string): Promise<{ readonly first: Uint8Array; readonly own: Uint8Array | null; readonly ownAllowed: boolean }> {
+  const said = await call<{ passwordSaltBase64Url: string; ownSaltBase64Url?: string | null; ownAllowed?: boolean }>(
+    `/auth/salt?loginId=${encodeURIComponent(loginId)}`
+  );
+  return {
+    first: fromBase64Url(said.passwordSaltBase64Url),
+    own: typeof said.ownSaltBase64Url === 'string' ? fromBase64Url(said.ownSaltBase64Url) : null,
+    ownAllowed: said.ownAllowed === true
+  };
 }
 
 /**
@@ -402,22 +509,22 @@ export async function signInWithKey(loginId: string, key: Uint8Array): Promise<W
  * Öffnet sich die Hülle, stimmt das Passwort; dann hält dieser Tab den PasswordKey wie nach jeder Anmeldung,
  * und `signInWithKey` meldet ihn beim Dienst an, sobald es Netz gibt. Wirft, wenn das Passwort nicht stimmt.
  */
-export async function unlockAway(loginId: string, password: string, salt: Uint8Array, open: (key: Uint8Array) => Promise<Uint8Array>): Promise<Uint8Array> {
+export async function unlockAway(
+  loginId: string, password: string, salt: Uint8Array, open: (key: Uint8Array) => Promise<Uint8Array>, way: Way = 'first'
+): Promise<Uint8Array> {
   const key = await derivePasswordKey(password, salt);
   const master = await open(key);
-  remember(loginId, key);
+  remember(loginId, { key, way });
   return master;
 }
 
-/** Der PasswordKey, den dieser Tab für genau dieses Konto hält — ohne zu fragen, ohne Dienst. */
-export const heldKeyOf = (loginId: string): Uint8Array | null => (held !== null && held.loginId === loginId ? held.key : null);
+/** Der Schlüssel, den dieser Tab für genau dieses Konto hält — ohne zu fragen, ohne Dienst. */
+export const heldKeyOf = (loginId: string): HeldKey | null => (held !== null && held.loginId === loginId ? { key: held.key, way: held.way } : null);
 
-/** Das Salz eines Kontos — offen, wie beim Anmelden (`/auth/salt`). */
-export async function passwordSalt(loginId: string): Promise<Uint8Array> {
-  const { passwordSaltBase64Url } = await call<{ passwordSaltBase64Url: string }>(
-    `/auth/salt?loginId=${encodeURIComponent(loginId)}`
-  );
-  return fromBase64Url(passwordSaltBase64Url);
+/** Die Salze eines Kontos — offen, wie beim Anmelden (`/auth/salt`): `own` nur, wenn es eigene Schlüssel hat. */
+export async function accountSalts(loginId: string): Promise<{ readonly first: Uint8Array; readonly own: Uint8Array | null }> {
+  const { first, own } = await saltsOf(loginId);
+  return { first, own };
 }
 
 /* -- Der PasswordKey bleibt im Speicher ------------------------------------
@@ -446,7 +553,40 @@ let held: Held | null = null;
  */
 serve(() => held, () => { held = null; });
 
-const remember = (loginId: string, key: Uint8Array): void => { held = { loginId, key }; };
+const remember = (loginId: string, key: HeldKey): void => { held = { loginId, key: key.key, way: key.way }; };
+
+/**
+ * 0154 — das Konto, wie der Dienst es diesem Tab zuletzt bei Anmeldung, Anlegen oder Umzug nannte. Ein `who` von
+ * vorher (die Sitzung vor dem Umzug) kennt die Hülle unter dem OpenKey noch nicht; dann steht sie hier.
+ */
+let fresh: Who | null = null;
+
+/** Die Hülle, die zu dieser Art gehört — aus `who`, aus der letzten Antwort dieses Tabs, oder neu gefragt. */
+async function envelopeOf(who: Who, way: Way): Promise<string | null> {
+  const pick = (one: Who | null): string | null => {
+    if (one === null || one.accountId !== who.accountId) return null;
+    const sealed = way === 'own' ? one.ownMasterSealed : one.masterKeySealed;
+    return typeof sealed === 'string' && sealed !== '' ? sealed : null;
+  };
+  const have = pick(who) ?? pick(fresh);
+  if (have !== null) return have;
+  const now = await call<Who>('/session').catch(() => null);
+  if (now !== null && now.accountId === who.accountId) fresh = now;
+  return pick(now);
+}
+
+/** Den Hauptschlüssel mit einem gehaltenen Schlüssel öffnen. Wirft, wenn es nicht geht. */
+export async function openMasterWith(who: Who, key: HeldKey): Promise<Uint8Array> {
+  const sealed = await envelopeOf(who, key.way);
+  if (sealed === null) throw new WorkspaceError(t('core.session.noEnvelope'));
+  return key.way === 'own' ? openOwnMaster(who.accountId, key.key, sealed) : openMasterKey(who.accountId, key.key, sealed);
+}
+
+/** Der Hauptschlüssel dieses Kontos — `null`: dieser Tab hat keinen Schlüssel (dann wird nach dem Passwort gefragt). Wirft, wenn er nicht aufgeht. */
+export async function masterKeyFor(who: Who): Promise<Uint8Array | null> {
+  const key = await heldKeyFor(who);
+  return key === null ? null : openMasterWith(who, key);
+}
 
 /* -- Aufbewahren, ohne dass der Dienst mitliest (0021) ----------------------
  *
@@ -472,12 +612,12 @@ export async function keepHeldKey(who: Who): Promise<boolean> {
   const on = await device();
   if (on === null) return false;
 
-  await sendKept(who, on, held.key);
+  await sendKept(who, on, held);
   return true;
 }
 
 /** Ablegen — aber nur, wenn dieses Konto es angeordnet hat. */
-async function keepIfWanted(who: Who, key: Uint8Array): Promise<void> {
+async function keepIfWanted(who: Who, key: HeldKey): Promise<void> {
   if (!keepsKey(who)) return;
 
   const on = await device();
@@ -487,7 +627,7 @@ async function keepIfWanted(who: Who, key: Uint8Array): Promise<void> {
 }
 
 /** Unter dem Geräteschlüssel versiegelt an den Dienst — die eine Stelle für beide Wege oben. */
-async function sendKept(who: Who, on: Device, key: Uint8Array): Promise<void> {
+async function sendKept(who: Who, on: Device, key: HeldKey): Promise<void> {
   await call('/workspace/key', {
     method: 'POST',
     body: JSON.stringify({ deviceId: on.id, sealed: await sealKept(who.accountId, on, key) })
@@ -501,7 +641,7 @@ async function sendKept(who: Who, on: Device, key: Uint8Array): Promise<void> {
  * Gerät, oder die Sitzung reicht nicht. In allen drei Fällen ist die richtige
  * Antwort dieselbe — nach dem Passwort fragen.
  */
-async function restoreKept(who: Who): Promise<Uint8Array | null> {
+async function restoreKept(who: Who): Promise<HeldKey | null> {
   if (!keepsKey(who)) return null;
 
   // `knownDevice` und nicht `device`: beim blossen Nachsehen soll keine
@@ -536,7 +676,7 @@ export async function askKeptAhead(): Promise<void> {
 }
 
 /**
- * Der PasswordKey — aus diesem Tab, von einem anderen, oder aus der Verwahrung.
+ * Der Schlüssel des Kontos und seine Art — aus diesem Tab, von einem anderen, oder aus der Verwahrung.
  *
  * <b>Zuerst dieser Tab</b>, dann die anderen und die Verwahrung zugleich: ein
  * offener Tab antwortet in Mikrosekunden, die Verwahrung nach einer Runde zum
@@ -545,15 +685,15 @@ export async function askKeptAhead(): Promise<void> {
  * <b>Der Name wird mitgegeben und geprüft.</b> Sonst bekäme man den Schlüssel
  * eines Tabs, in dem gerade jemand anderes angemeldet ist.
  */
-export function passwordKeyFor(who: Who): Promise<Uint8Array | null> {
-  if (held !== null) return Promise.resolve(held.key);
+export function heldKeyFor(who: Who): Promise<HeldKey | null> {
+  if (held !== null && held.loginId === who.loginId) return Promise.resolve({ key: held.key, way: held.way });
   if (seeking !== null && seeking.loginId === who.loginId) return seeking.key;
   /*
    * 2026-12-20 — beide Wege zugleich, der erste Fund gilt: ein anderer Tab hat eine Viertelsekunde Zeit zu antworten, und die ging
    * bei jedem Start verloren, bevor die Verwahrung gefragt wurde. Wer zugleich fragt, wartet auf dieselbe Antwort.
    */
-  const mine = { loginId: who.loginId, key: firstOf([borrow(who.loginId), restoreKept(who)]).then((found) => {
-    if (held !== null) return held.key;
+  const mine = { loginId: who.loginId, key: firstOf([borrow(who.loginId), restoreKept(who)]).then((found): HeldKey | null => {
+    if (held !== null && held.loginId === who.loginId) return { key: held.key, way: held.way };
     if (found !== null && seeking === mine) remember(who.loginId, found);
     return found;
   }).finally(() => { if (seeking === mine) seeking = null; }) };
@@ -561,10 +701,10 @@ export function passwordKeyFor(who: Who): Promise<Uint8Array | null> {
   return mine.key;
 }
 
-let seeking: { readonly loginId: string; readonly key: Promise<Uint8Array | null> } | null = null;
+let seeking: { readonly loginId: string; readonly key: Promise<HeldKey | null> } | null = null;
 
 /** Der erste, der etwas hat — `null` erst, wenn keiner etwas hat. */
-function firstOf(ways: readonly Promise<Uint8Array | null>[]): Promise<Uint8Array | null> {
+function firstOf(ways: readonly Promise<HeldKey | null>[]): Promise<HeldKey | null> {
   return new Promise((resolve) => {
     let left = ways.length;
     const none = (): void => { left -= 1; if (left === 0) resolve(null); };
@@ -572,20 +712,32 @@ function firstOf(ways: readonly Promise<Uint8Array | null>[]): Promise<Uint8Arra
   });
 }
 
-/** Das Salz holen und rechnen — der teure Teil, an einer Stelle. */
-async function keyFor(loginId: string, password: string): Promise<Uint8Array> {
-  return derivePasswordKey(password, await passwordSalt(loginId));
+/**
+ * Der Schlüssel aus dem Passwort, in der Art, die dieses Konto hat — der teure Teil, an einer Stelle. Hat das Konto
+ * eigene Schlüssel, der OwnKey; sonst der PasswordKey (und nie, wenn dieses Gerät den Namen mit eigenen kennt).
+ */
+async function keyFor(who: Who, password: string): Promise<HeldKey> {
+  const salts = await saltsOf(who.loginId);
+  if (salts.own !== null) return { key: await derivePasswordKey(password, salts.own), way: 'own' };
+  if (who.ownKeys === true || hadOwn(who.loginId)) throw new WorkspaceError(t('core.session.ownExpected'));
+  return { key: await derivePasswordKey(password, salts.first), way: 'first' };
 }
 
 /**
  * Nach einem Neuladen die Schlüssel zurückholen, ohne sich neu anzumelden.
  *
- * Es wird NICHT geprüft, ob das Passwort stimmt — das entscheidet sich beim
- * ersten Öffnen einer Hülle (`keys.ts`). Ein zweiter Anmeldeaufruf nur zur
- * Prüfung wäre eine zweite Sitzung für nichts.
+ * Geprüft wird hier, ob sich der Hauptschlüssel öffnet — ein falsches Passwort sagt es gleich, statt eine Ansicht
+ * voller verschlossener Namen zu zeigen. Lässt der Schalter das Konto umziehen, geschieht es hier (`moveIn`).
  */
-export async function unlock(who: Who, password: string): Promise<Uint8Array> {
-  const key = await keyFor(who.loginId, password);
+export async function unlock(who: Who, password: string): Promise<HeldKey> {
+  let key = await keyFor(who, password);
+  (await openMasterWith(who, key).catch(() => { throw new WorkspaceError(t('core.session.wrongPassword')); })).fill(0);
+
+  let now = who;
+  if (key.way === 'first' && who.mayMove === true) {
+    const moved = await moveIn(who, key.key, password);
+    if (moved !== null) { now = moved.who; key = moved.held; fresh = moved.who; markOwn(who.loginId); }
+  }
   remember(who.loginId, key);
 
   /*
@@ -593,7 +745,7 @@ export async function unlock(who: Who, password: string): Promise<Uint8Array> {
    * nächsten Neustart wieder vor demselben Feld — und hätte beim vorletzten Mal
    * schon alles getan, was nötig gewesen wäre.
    */
-  try { await keepIfWanted(who, key); } catch { /* Öffnen hat trotzdem geklappt */ }
+  try { await keepIfWanted(now, key); } catch { /* Öffnen hat trotzdem geklappt */ }
 
   return key;
 }
@@ -605,8 +757,12 @@ export async function unlock(who: Who, password: string): Promise<Uint8Array> {
  * speichert genau das, womit gerechnet wurde. Jedes andere — ein vom Dienst
  * gewürfeltes, das Scheinsalz von `/auth/salt` — ergäbe bei der nächsten
  * Anmeldung einen anderen Schlüssel, und die scheiterte, immer.
+ *
+ * 0154 — lässt der Schalter den Namen zu, entsteht das Konto mit eigenen Schlüsseln (`registerOwn`).
  */
 export async function register(loginId: string, password: string): Promise<Who> {
+  if ((await saltsOf(loginId)).ownAllowed) return registerOwn(loginId, password);
+
   const salt = crypto.getRandomValues(new Uint8Array(ARGON.saltBytes));
   const key = await derivePasswordKey(password, salt);
 
@@ -619,11 +775,48 @@ export async function register(loginId: string, password: string): Promise<Who> 
     })
   });
 
-  remember(who.loginId, key);
+  return settle(who, { key, way: 'first' });
+}
 
-  try { await keepIfWanted(who, key); } catch { /* dann eben beim nächsten Mal */ }
-
-  return who;
+/**
+ * 0154 — EIN KONTO MIT EIGENEN SCHLÜSSELN: alles entsteht hier — die Kennung des Kontos, der Hauptschlüssel (nur
+ * seine Hülle unter dem OpenKey geht hinaus) und die Wurzelrolle (zwei RSA-4096-Paare, die privaten Hälften unter dem
+ * Schlüssel, der aus dem Hauptschlüssel folgt, wie bei der ersten Art). Der Dienst bekommt nichts, was etwas öffnet.
+ */
+async function registerOwn(loginId: string, password: string): Promise<Who> {
+  const ownSalt = crypto.getRandomValues(new Uint8Array(ARGON.saltBytes));
+  const ownKey = await derivePasswordKey(password, ownSalt);
+  const accountId = newId();
+  const rootId = newId();
+  const master = crypto.getRandomValues(new Uint8Array(KEY_SIZE));
+  const rootKey = await deriveRoleReadKey(master, rootId);
+  try {
+    const pair = await newRolePair();
+    const [wrapSealed, signSealed] = await Promise.all([
+      seal(rootKey, aad('kernel', 'role', rootId, Field.RoleWrapPrivate, 1), pair.wrapPrivateKey),
+      seal(rootKey, aad('kernel', 'role', rootId, Field.RoleSignPrivate, 1), pair.signPrivateKey)
+    ]);
+    pair.wrapPrivateKey.fill(0);
+    pair.signPrivateKey.fill(0);
+    const who = await call<Who>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        loginId, accountId,
+        ownSaltBase64Url: toBase64Url(ownSalt),
+        signInKeyBase64Url: toBase64Url(await signInKeyOf(ownKey)),
+        ownMasterSealedBase64Url: await sealOwnMaster(accountId, ownKey, master),
+        root: {
+          roleId: rootId,
+          wrapPublicKeyBase64Url: toBase64Url(pair.wrapPublicKey), signPublicKeyBase64Url: toBase64Url(pair.signPublicKey),
+          wrapPrivateSealedBase64Url: toBase64Url(wrapSealed), signPrivateSealedBase64Url: toBase64Url(signSealed)
+        }
+      })
+    });
+    return await settle(who, { key: ownKey, way: 'own' });
+  } finally {
+    master.fill(0);
+    rootKey.fill(0);
+  }
 }
 
 /* -- Das Konto löschen ----------------------------------------------------- */
@@ -634,6 +827,8 @@ export interface DeletionPreview {
   readonly persons: number;
   readonly messages: number;
   readonly devices: number;
+  /** 2026-12-25 (0151) — entries in my own notes that go with the account (an older service sends nothing). */
+  readonly notes?: number;
   /** Ämter, die nur dieses Konto hält — die Namen öffnet der Browser selbst. */
   readonly offices: readonly string[];
   /** Bereiche, die mitgehen: der eigene Kalender, private Gruppen. */
@@ -656,8 +851,8 @@ export const deletionPreview = (): Promise<DeletionPreview> =>
  * Das Konto löschen — endgültig.
  *
  * <b>Mit dem Passwort, nicht nur mit der Sitzung:</b> der Browser rechnet den
- * PasswordKey neu, und der Dienst prüft ihn wie beim Anmelden. Ein offen
- * liegengelassenes Telefon löscht kein Konto.
+ * Schlüssel neu (den PasswordKey, oder bei eigenen Schlüsseln den SignInKey), und der Dienst prüft ihn wie beim
+ * Anmelden. Ein offen liegengelassenes Telefon löscht kein Konto.
  *
  * Danach ist hier nichts mehr zu halten: der Schlüssel im Speicher geht, und
  * die übrigen Tabs lassen ihn auch fallen. Der Öffner in der Ablage bleibt —
@@ -665,14 +860,19 @@ export const deletionPreview = (): Promise<DeletionPreview> =>
  * brauchen ihn noch.
  */
 export async function deleteAccount(who: Who, typedLoginId: string, password: string): Promise<void> {
-  const key = await keyFor(who.loginId, password);
+  const key = await keyFor(who, password);
+  const proof = key.way === 'own' ? await signInKeyOf(key.key) : key.key;
   try {
     await call<{ ok: boolean }>('/auth/account/delete', {
       method: 'POST',
-      body: JSON.stringify({ loginId: typedLoginId, passwordKeyBase64Url: toBase64Url(key) })
+      body: JSON.stringify({
+        loginId: typedLoginId,
+        ...(key.way === 'own' ? { signInKeyBase64Url: toBase64Url(proof) } : { passwordKeyBase64Url: toBase64Url(proof) })
+      })
     });
   } finally {
-    key.fill(0);
+    proof.fill(0);
+    if (proof !== key.key) key.key.fill(0);
   }
 
   const was = held;

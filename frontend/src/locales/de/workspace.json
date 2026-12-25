@@ -77,8 +77,8 @@
     }
   },
   "duty": {
-    "area": "Bereich",
-    "areaOf": "den Bereich",
+    "area": "Gruppe",
+    "areaOf": "die Gruppe",
     "asksController": "{area} bittet um die Verantwortliche „{name}“",
     "toSign": "zu unterschreiben",
     "offer": "Vorschlag: „{name}“ für {area}",
@@ -92,7 +92,7 @@
     "confirmRight": "Berechtigung bestätigen",
     "completeData": "Angaben ergänzen",
     "pageNobody": "Seite {page}: niemand ist für den Inhalt verantwortlich",
-    "pickArea": "Bereich wählen",
+    "pickArea": "Gruppe wählen",
     "reports": "Meldungen von Inhalten",
     "toDecide": "{count} zu entscheiden",
     "blocked": "Nach einer Meldung gesperrt: {what}",
@@ -130,7 +130,7 @@
     },
     "chats": {
       "label": "Gespräche",
-      "says": "Gespräche von Bereichen und Personen."
+      "says": "Gespräche von Gruppen und Personen."
     },
     "forms": {
       "label": "Formulare",
@@ -146,7 +146,7 @@
     },
     "people": {
       "label": "Personen",
-      "says": "Wer zum Bereich gehört."
+      "says": "Wer zur Gruppe gehört."
     },
     "learn": {
       "label": "Lernen",
@@ -211,8 +211,8 @@
     "scanningOne": "Wird durchgesehen: {name}…",
     "controller": "Datenverantwortliche: {name}",
     "unreadable": {
-      "one": "{count} Formular lässt sich mit diesem Schlüssel nicht öffnen — es bleibt, wie es ist.",
-      "other": "{count} Formulare lassen sich mit diesem Schlüssel nicht öffnen — sie bleiben, wie sie sind."
+      "one": "{count} Formular lässt sich mit deinem Zugang nicht öffnen — es bleibt, wie es ist.",
+      "other": "{count} Formulare lassen sich mit deinem Zugang nicht öffnen — sie bleiben, wie sie sind."
     },
     "scanFailed": "Die Datenbank konnte nicht durchgesehen werden.",
     "tidying": "Wird geordnet…",
@@ -233,7 +233,7 @@
     "phone": "Telefon",
     "address": "Adresse",
     "title": "Ordnung in der ganzen Datenbank",
-    "lead": "Jede Adresse in der Datenbank wird so geschrieben wie in der Kartei — in Antworten auf Formulare, in den Angaben von Personen und bei der Datenverantwortlichen; Telefonnummern als +48 600 700 800. Neue Einträge bekommen diese Form von selbst, beim Eintippen. Hier ordnest du, was früher gespeichert wurde — überall, wo du den Schlüssel hast.",
+    "lead": "Jede Adresse in der Datenbank wird so geschrieben wie in der Kartei — in Antworten auf Formulare, in den Angaben von Personen und bei der Datenverantwortlichen; Telefonnummern als +48 600 700 800. Neue Einträge bekommen diese Form von selbst, beim Eintippen. Hier ordnest du, was früher gespeichert wurde — überall, wo du Zugang hast.",
     "scan": "Datenbank durchsehen",
     "scanAgain": "Noch einmal durchsehen",
     "allTidy": "Alles ist schon in einer Form gespeichert.",
@@ -243,37 +243,37 @@
     "signup": {
       "title": "Neue Veranstaltung",
       "says": "Exerzitien, Fahrt, Workshop — Seite, Termin und Anmeldeformular.",
-      "makes": "Es entsteht: ein Veranstaltungsbereich mit Visitenkarte, der Haupttermin, ein Formular (Vorname, Nachname, Telefon, E-Mail), eine Seite mit Visitenkarte und Formular sowie eine Rolle für die Teilnehmenden. Den Rest fügst du im Reiter „Veranstaltung“ des Bereichs hinzu.",
+      "makes": "Es entsteht: eine Gruppe für die Veranstaltung mit Visitenkarte, der Haupttermin, ein Formular (Vorname, Nachname, Telefon, E-Mail), eine Seite mit Visitenkarte und Formular sowie eine Rolle für die Teilnehmenden. Den Rest fügst du im Reiter „Veranstaltung“ der Gruppe hinzu.",
       "nameLabel": "Name der Veranstaltung",
       "namePlaceholder": "z. B. Exerzitien 2027"
     },
     "group": {
       "title": "Neue Gruppe",
       "says": "Schola, Jugendgruppe, Rat — ein Ort, ein Gespräch und ein Link für die Mitglieder.",
-      "makes": "Es entsteht: ein Gruppenbereich, eine Rolle für die Mitglieder, das Gespräch der Gruppe und ein Link, der die Gruppe öffnet.",
+      "makes": "Es entsteht: eine Gruppe, eine Rolle für die Mitglieder, das Gespräch der Gruppe und ein Link, der die Gruppe öffnet.",
       "nameLabel": "Name der Gruppe",
       "namePlaceholder": "z. B. Schola"
     },
     "course": {
       "title": "Lernkurs",
       "says": "Vokabeln, Katechismus, Prüfungsvorbereitung — Wiederholungen für Lernende.",
-      "makes": "Es entsteht: ein Kursbereich, eine Wissensbasis mit täglicher Wiederholung, eine Rolle für Lernende (sie lesen), die Annahme der Antworten (du siehst Fortschritte) und ein Link für Lernende.",
+      "makes": "Es entsteht: eine Gruppe für den Kurs, eine Wissensbasis mit täglicher Wiederholung, eine Rolle für Lernende (sie lesen), die Annahme der Antworten (du siehst Fortschritte) und ein Link für Lernende.",
       "nameLabel": "Name des Kurses",
       "namePlaceholder": "z. B. Firmung 2027 — Fragen"
     },
     "school": {
       "title": "Neue Schule",
       "says": "Klassen, Lehrpläne einmal für alle, ein Klassenbuch für jede Klasse.",
-      "makes": "Es entsteht: ein Schulbereich, eine Rolle für Lehrkräfte, ein Skriptorium für Lehrpläne und Stunden sowie Klassen — jede als Bereich in der Schule, mit der Rolle der Lehrkräfte. Stundenplan, Schüler und Klassenbuch stellst du im Reiter jeder Klasse ein.",
+      "makes": "Es entsteht: eine Gruppe für die Schule, eine Rolle für Lehrkräfte, ein Skriptorium für Lehrpläne und Stunden sowie Klassen — jede als Gruppe in der Schule, mit der Rolle der Lehrkräfte. Stundenplan, Schüler und Klassenbuch stellst du im Reiter jeder Klasse ein.",
       "nameLabel": "Name der Schule",
       "namePlaceholder": "z. B. Grundschule Nr. 3"
     },
     "giveName": "Gib einen Namen ein.",
-    "openingKeys": "Schlüssel werden geöffnet…",
-    "needPassword": "Gib zuerst dein Passwort ein — die Schlüssel sind in diesem Tab nicht geöffnet.",
-    "creatingArea": "Bereich wird angelegt…",
-    "kindLost": "Die Art des Bereichs konnte nicht gespeichert werden.",
-    "kindLostLink": "Stelle sie in den Einstellungen des Bereichs ein",
+    "openingKeys": "Wird entsperrt…",
+    "needPassword": "Gib zuerst dein Passwort ein — dieser Tab ist gesperrt.",
+    "creatingArea": "Gruppe wird angelegt…",
+    "kindLost": "Die Art der Gruppe konnte nicht gespeichert werden.",
+    "kindLostLink": "Stelle sie in den Einstellungen der Gruppe ein",
     "roleLearners": "Lernende: {name}",
     "linkLearners": "Link für Lernende wird erstellt…",
     "addFirstEntries": "Erste Einträge hinzufügen",
@@ -289,8 +289,8 @@
     "openSchool": "Schule öffnen",
     "roleMembers": "Mitglieder: {name}",
     "groupChat": "Gespräch der Gruppe wird angelegt…",
-    "groupChatFailed": "Das Gespräch der Gruppe ist noch nicht entstanden: der Bereich hat keine Datenverantwortliche.",
-    "pickControllerLink": "Wähle sie in den Einstellungen des Bereichs",
+    "groupChatFailed": "Das Gespräch der Gruppe ist noch nicht entstanden: die Gruppe hat keine Datenverantwortliche.",
+    "pickControllerLink": "Wähle sie in den Einstellungen der Gruppe",
     "linkMembers": "Link für Mitglieder wird erstellt…",
     "openGroup": "Gruppe öffnen",
     "event": "Veranstaltung…",
@@ -301,18 +301,18 @@
     "roleParticipants": "Teilnehmende: {name}",
     "linkingRole": "Formular wird mit der Rolle der Teilnehmenden verbunden…",
     "card": "Visitenkarte der Veranstaltung…",
-    "formNoController": "Das Formular nimmt keine Anmeldungen an, solange der Bereich keine Datenverantwortliche hat.",
-    "notListed": "In den Listen „Veranstaltungen“ erscheint sie, sobald die Visitenkarte in einem öffentlichen Bereich und die Seite öffentlich ist — was noch fehlt, siehst du im Reiter „Veranstaltung“.",
+    "formNoController": "Das Formular nimmt keine Anmeldungen an, solange die Gruppe keine Datenverantwortliche hat.",
+    "notListed": "In den Listen „Veranstaltungen“ erscheint sie, sobald die Visitenkarte in einer öffentlichen Gruppe und die Seite öffentlich ist — was noch fehlt, siehst du im Reiter „Veranstaltung“.",
     "cardFailed": "Die Visitenkarte konnte nicht gespeichert werden: {why}",
     "cardFailedLink": "Versuche es im Reiter „Veranstaltung“",
     "noDate": "Ohne Datum ist kein Haupttermin entstanden — du fügst ihn im Reiter „Veranstaltung“ hinzu.",
     "openEvent": "Veranstaltung öffnen",
-    "failed": "Das hat nicht geklappt — ein Teil ist vielleicht schon entstanden; sieh in den Bereichen nach.",
+    "failed": "Das hat nicht geklappt — ein Teil ist vielleicht schon entstanden; sieh in den Gruppen nach.",
     "done": "Fertig.",
     "classes": "Klassen (optional — du kannst sie auch später hinzufügen)",
     "classesPlaceholder": "z. B. 1a, 1b, 2a",
-    "insideOptional": "Innerhalb eines Bereichs (optional)",
-    "inside": "Innerhalb eines Bereichs",
+    "insideOptional": "Innerhalb einer Gruppe (optional)",
+    "inside": "Innerhalb einer Gruppe",
     "standalone": "— eigenständig —",
     "pageUnder": "Seite mit dem Formular — unter der Adresse",
     "noPage": "— ohne Seite (Formular später hinzufügen) —",
@@ -327,18 +327,18 @@
     "kindPlaceholder": "z. B. Exerzitien",
     "withRole": "Rolle der Teilnehmenden — wer sich anmeldet, sieht die Seiten, den Kalender und die Gespräche der Veranstaltung",
     "create": "Anlegen",
-    "keysTakeTime": "Das Erstellen der Schlüssel dauert einen Moment — schliesse den Tab nicht.",
+    "keysTakeTime": "Die Verschlüsselung einzurichten dauert einen Moment — schliesse den Tab nicht.",
     "newMenu": "Neu",
     "menuItem": "{title}…",
     "emptyForm": "Leeres Formular",
-    "newArea": "Neuer Bereich"
+    "newArea": "Leere Gruppe"
   },
   "parts": {
-    "locked": "Die Schlüssel sind in diesem Tab nicht geöffnet — melde dich erneut an oder entsperre den Schlüssel, um das zu sehen.",
+    "locked": "Dieser Tab ist gesperrt — melde dich erneut an oder gib dein Passwort ein, um das zu sehen.",
     "checking": "Wird geprüft…",
     "nothingWaits": "Nichts wartet — alles durchgesehen.",
     "loadingCalendars": "Kalender werden geladen…",
-    "noCalendar": "Dieser Bereich hat noch keinen Kalender.",
+    "noCalendar": "Diese Gruppe hat noch keinen Kalender.",
     "loadingAgenda": "Termine werden geladen…",
     "agendaFailed": "Die Termine konnten nicht geladen werden.",
     "nothingWeek": "Nichts in der nächsten Woche.",
@@ -378,7 +378,7 @@
     },
     "newN": "neu: {count}",
     "noPages": "Du führst noch keine Seite.",
-    "noAreaPages": "Keine Seite ist nur für diesen Bereich. Das stellst du im Seiteneditor ein („Wer sieht“).",
+    "noAreaPages": "Keine Seite ist nur für diese Gruppe. Das stellst du im Seiteneditor ein („Wer sieht“).",
     "withAccess": "mit Zugang",
     "share": "Teilen",
     "why": {
@@ -391,7 +391,7 @@
     "loadingLinks": "Links werden geladen…",
     "linksFailed": "Die Links konnten nicht geladen werden.",
     "noLinks": "Es gibt keine funktionierenden Links.",
-    "noAreaLinks": "Es gibt keine funktionierenden Links zu diesem Bereich.",
+    "noAreaLinks": "Es gibt keine funktionierenden Links zu dieser Gruppe.",
     "link": "Link",
     "linkUsed": "{access} · {count}× genutzt",
     "allLinks": "Alle Links",

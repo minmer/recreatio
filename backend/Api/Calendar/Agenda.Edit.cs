@@ -346,9 +346,11 @@ public static partial class Agenda
                        topic_id = CASE WHEN @keepChat = 1 THEN topic_id ELSE @topic END
                        {(schemesReady ? ", scheme_id = CASE WHEN @keepScheme = 1 THEN scheme_id ELSE @scheme END" : "")}
                  WHERE id = @id;
-                DELETE FROM app.calendar_field WHERE item_id = @id;
+                DELETE FROM app.calendar_field WHERE item_id = @id
+                   AND NOT (field = N'people' AND @keepPeople = 1 AND area_id = @varea);
                 """, connection, tx))
             {
+                update.Parameters.AddWithValue("@keepPeople", body.DropPeople != true && !parsed.Fields.Any(f => f.Field == "people") ? 1 : 0);
                 if (schemesReady)
                 {
                     update.Parameters.AddWithValue("@keepScheme", keepScheme ? 1 : 0);

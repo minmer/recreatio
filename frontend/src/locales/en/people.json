@@ -31,7 +31,9 @@
     "entry": {
       "person": "Account",
       "seat": "Personal link",
-      "link": "Access link"
+      "link": "Access link",
+      "contact": "Contact in your address book",
+      "household": "Person in the register"
     },
     "loading": "Loading…",
     "nothing": "Nothing here that you can see.",
@@ -79,14 +81,16 @@
     "meeting": "Next meeting",
     "chats": "Conversations",
     "cogita": "Cogita",
-    "notes": "Notes",
+    "notes": "The same person",
     "people": "People",
     "subgroups": "Sub-groups",
     "things": "Things",
     "history": "History",
     "who": "Who",
     "mine": "My notes and connections",
-    "lastContact": "Last contact"
+    "lastContact": "Last contact",
+    "contact": "Contact",
+    "appointments": "Appointments"
   },
   "cameIn": {
     "account": "With an account",
@@ -201,10 +205,44 @@
     "note": "Your note",
     "failed": "Your notes could not be saved right now.",
     "private": "Only you see these notes — not the people themselves, and nobody else.",
-    "readOnly": "This note stays as it is. New notes about people come once your account has made its own keys."
+    "readOnly": "This note stays as it is. New notes about people come once your account's encryption has been renewed.",
+    "sameNumber": "same number",
+    "sameName": "same name"
   },
   "lastContact": {
     "missing": "Not opened here: {stores}",
-    "partly": "Some places could not be asked right now."
+    "partly": "Some places could not be asked right now.",
+    "none": "No contact found yet.",
+    "open": "Open them too",
+    "opening": "Opening…"
+  },
+  "known": {
+    "contacts": "Address book",
+    "register": "Register",
+    "forms": "Forms"
+  },
+  "contact": {
+    "born": "Born: {day}",
+    "fromContacts": "From your address book",
+    "fromRegister": "From the register"
+  },
+  "trace": {
+    "smsIn": "Text received: {text}",
+    "smsOut": "Text sent: {text}",
+    "smsMedia": "a picture or a file",
+    "smsArchive": "Text message archive",
+    "chat": "Conversation: {title}",
+    "form": "Form entry: {form}",
+    "appointment": "Appointment: {title}",
+    "text": "A text about them: {title}",
+    "textUntitled": "Untitled text",
+    "textStore": "Scriptorium"
+  },
+  "appointments": {
+    "next": "Next",
+    "last": "Last",
+    "none": "No appointment here names this person.",
+    "lookThere": "Look there too",
+    "calendar": "Calendar"
   }
 }

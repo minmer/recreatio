@@ -1,8 +1,8 @@
 {
   "unlockWhy": "Familien in der Kartei sind verschlüsselt — gib dein Passwort ein.",
-  "areaLabel": "Kartei des Bereichs",
-  "areaPlaceholder": "— Bereich wählen (z. B. eine Pfarrei) —",
-  "lead": "Die Kartei sind die Adressen eines Bereichs — z. B. einer Pfarrei — und die Familien darunter. Die Adressen teilen alle, die den Bereich führen; die Angaben der Familien verschlüsselt dein Browser mit dem Schlüssel des Bereichs.",
+  "areaLabel": "Kartei der Gruppe",
+  "areaPlaceholder": "— Gruppe wählen (z. B. eine Pfarrei) —",
+  "lead": "Die Kartei sind die Adressen einer Gruppe — z. B. einer Pfarrei — und die Familien darunter. Die Adressen teilen alle, die die Gruppe führen; die Angaben der Familien verschlüsselt dein Browser so, dass nur die Gruppe sie lesen kann.",
   "loadFailed": "Die Kartei konnte nicht geladen werden.",
   "loading": "Kartei wird geladen…",
   "tab": {
@@ -53,7 +53,8 @@
     "askDeleteFamily": "Die Familie unter dieser Adresse entfernen? Die Adresse bleibt.",
     "deleteFamily": "Familie entfernen",
     "askDeletePlace": "Diese Adresse aus der Kartei entfernen?",
-    "deletePlace": "Adresse entfernen"
+    "deletePlace": "Adresse entfernen",
+    "openPerson": "Öffnen"
   },
   "kolenda": {
     "priestPlaceholder": "Priester",
@@ -104,7 +105,7 @@
       "updated": "Ergänzte Familien: {count}"
     }
   },
-  "noAreaKey": "Du hast den Schlüssel dieses Bereichs nicht.",
+  "noAreaKey": "Du hast keinen Zugang zu dieser Gruppe.",
   "part": {
     "postcode": "Postleitzahl",
     "post": "Postamt",

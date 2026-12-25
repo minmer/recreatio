@@ -150,6 +150,48 @@ export function replacedIn(data: EntryData, name: string): Record<string, unknow
   return itemsOf(data, 'recordings').find((r) => hasFile(r) && (trackOf(str(r, 'label')) || trackOf(fileName(r))) === track) ?? null;
 }
 
+/** Where one recording belongs: the delivery, every one that fits (the best first), and how it was found. */
+export interface DeliveryFit {
+  readonly stamp: Stamp | null;
+  readonly delivery: string | null;
+  readonly candidates: readonly string[];
+  readonly how: MatchHow;
+}
+
+/**
+ * 2026-12-25 (common goal package 8) — THE ONE FUNCTION that finds the delivery a recording belongs to, by the date and time
+ * in its name: for a folder (`matchFolder`), for Zapis (a dropped folder goes through it; what it does not place becomes a
+ * new sermon) and for a package (a recording the document names nowhere is said to fit, `package.ts`). Deliveries of
+ * sermons only — lessons in classes are left out by the caller.
+ */
+export function deliveryFor(name: string, deliveries: readonly LibEntry[]): DeliveryFit {
+  const stamp = stampOf(name);
+  const none: DeliveryFit = { stamp, delivery: null, candidates: [], how: 'none' };
+  if (stamp === null) return none;
+  const day = deliveries.filter((d) => str(d.data, 'date').slice(0, 10) === stamp.date);
+  if (day.length === 0) return none;
+  const timed = day.map((d) => ({ d, at: deliveryTime(d.data) }));
+  if (stamp.minute !== null && timed.some((x) => x.at.minute !== null)) {
+    const fit = timed.flatMap(({ d, at }) => {
+      if (at.minute === null) return [];
+      const diff = stamp.minute! - at.minute;
+      const ok = at.exact ? Math.abs(diff) <= EXACT : diff >= -BEFORE && diff <= AFTER;
+      /* Distance: a Mass that began before the file counts as nearer than one that begins after it. */
+      return ok ? [{ d, far: at.exact ? Math.abs(diff) / 10 : diff >= 0 ? diff : -diff * 4 }] : [];
+    }).sort((a, b) => a.far - b.far);
+    if (fit.length === 0) {
+      /* No timed delivery fits: the deliveries of that day without a time are still open (one: it; several: choose). */
+      const open = timed.filter((x) => x.at.minute === null).map((x) => x.d.id);
+      return open.length === 0 ? none : open.length === 1 ? { ...none, delivery: open[0]!, candidates: open, how: 'date' } : { ...none, candidates: open, how: 'choose' };
+    }
+    const candidates = fit.map((x) => x.d.id);
+    const tie = fit.length > 1 && Math.abs(fit[0]!.far - fit[1]!.far) < 1;
+    return tie ? { ...none, candidates, how: 'choose' } : { ...none, delivery: fit[0]!.d.id, candidates, how: 'time' };
+  }
+  const candidates = day.map((d) => d.id);
+  return day.length === 1 ? { ...none, delivery: day[0]!.id, candidates, how: 'date' } : { ...none, candidates, how: 'choose' };
+}
+
 /**
  * MATCH A FOLDER to the deliveries (any order of files; deliveries of sermons only — lessons in classes are left out by the
  * caller). Each delivery gets at most one file per track; a second file of the same time with another track goes with it.
@@ -158,40 +200,10 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
   const vtts = new Map(files.filter((f) => VTT.test(f.name)).map((f) => [stem(f.name), f]));
   const media = files.filter((f) => AUDIO.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
   const ignored = files.filter((f) => !AUDIO.test(f.name) && !VTT.test(f.name));
-  const byDate = new Map<string, LibEntry[]>();
-  for (const d of deliveries) {
-    const date = str(d.data, 'date').slice(0, 10);
-    if (date !== '') byDate.set(date, [...(byDate.get(date) ?? []), d]);
-  }
   const taken = new Set<string>();
-  const out: FileMatch<F>[] = media.map((file): FileMatch<F> => {
-    const stamp = stampOf(file.name);
-    const vtt = vtts.get(stem(file.name)) ?? null;
-    const none: FileMatch<F> = { file, vtt, stamp, delivery: null, candidates: [], how: 'none', replaces: false, stored: false };
-    if (stamp === null) return none;
-    const day = byDate.get(stamp.date) ?? [];
-    if (day.length === 0) return none;
-    const timed = day.map((d) => ({ d, at: deliveryTime(d.data) }));
-    if (stamp.minute !== null && timed.some((x) => x.at.minute !== null)) {
-      const fit = timed.flatMap(({ d, at }) => {
-        if (at.minute === null) return [];
-        const diff = stamp.minute! - at.minute;
-        const ok = at.exact ? Math.abs(diff) <= EXACT : diff >= -BEFORE && diff <= AFTER;
-        /* Distance: a Mass that began before the file counts as nearer than one that begins after it. */
-        return ok ? [{ d, far: at.exact ? Math.abs(diff) / 10 : diff >= 0 ? diff : -diff * 4 }] : [];
-      }).sort((a, b) => a.far - b.far);
-      if (fit.length === 0) {
-        /* No timed delivery fits: the deliveries of that day without a time are still open (one: it; several: choose). */
-        const open = timed.filter((x) => x.at.minute === null).map((x) => x.d.id);
-        return open.length === 0 ? none : open.length === 1 ? { ...none, delivery: open[0]!, candidates: open, how: 'date' } : { ...none, candidates: open, how: 'choose' };
-      }
-      const candidates = fit.map((x) => x.d.id);
-      const tie = fit.length > 1 && Math.abs(fit[0]!.far - fit[1]!.far) < 1;
-      return tie ? { ...none, candidates, how: 'choose' } : { ...none, delivery: fit[0]!.d.id, candidates, how: 'time' };
-    }
-    const candidates = day.map((d) => d.id);
-    return day.length === 1 ? { ...none, delivery: day[0]!.id, candidates, how: 'date' } : { ...none, candidates, how: 'choose' };
-  }).map((m) => {
+  const out: FileMatch<F>[] = media.map((file): FileMatch<F> => ({
+    file, vtt: vtts.get(stem(file.name)) ?? null, replaces: false, stored: false, ...deliveryFor(file.name, deliveries)
+  })).map((m) => {
     if (m.delivery === null) return m;
     /* One file per track and delivery: a second one of the same track is offered, not taken. */
     const key = `${m.delivery}|${m.stamp?.track ?? ''}`;

@@ -57,7 +57,14 @@ public static partial class Calendar
          * `Values`: fehlt — bleiben; sonst ersetzen sie alle Werte am Termin.
          * `PlanOrigin`: woher aus einem Plan (nur beim Anlegen, nur für die Vorschau).
          */
-        string? SchemeId = null, IReadOnlyList<ValueIn>? Values = null, string? PlanOrigin = null);
+        string? SchemeId = null, IReadOnlyList<ValueIn>? Values = null, string? PlanOrigin = null,
+
+        /*
+         * 0153 — WEN ER NENNT (`people`). Kommt das Feld beim Ändern nicht mit, bleibt das gespeicherte — wenn es unter
+         * demselben Bereich liegt wie der Termin jetzt; `DropPeople`: es geht weg. So nimmt ein Weg, der die Namen nicht
+         * kennt (ein Import, ein Verschieben), sie niemandem weg.
+         */
+        bool? DropPeople = null);
 
     /// <summary>
     /// Die versiegelten Felder eines Eintrags prüfen, wie sie hereinkommen (anlegen wie ändern: <c>Agenda.Parse</c>) —

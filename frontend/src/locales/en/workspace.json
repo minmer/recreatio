@@ -77,8 +77,8 @@
     }
   },
   "duty": {
-    "area": "Area",
-    "areaOf": "the area",
+    "area": "Group",
+    "areaOf": "the group",
     "asksController": "{area} asks for the controller “{name}”",
     "toSign": "to sign",
     "offer": "Proposal: “{name}” for {area}",
@@ -92,7 +92,7 @@
     "confirmRight": "confirm the authority",
     "completeData": "complete the details",
     "pageNobody": "Page {page}: nobody is responsible for the content",
-    "pickArea": "choose an area",
+    "pickArea": "choose a group",
     "reports": "Content reports",
     "toDecide": "{count} to decide",
     "blocked": "Blocked after a report: {what}",
@@ -130,7 +130,7 @@
     },
     "chats": {
       "label": "Conversations",
-      "says": "Conversations of areas and people."
+      "says": "Conversations of groups and people."
     },
     "forms": {
       "label": "Forms",
@@ -146,7 +146,7 @@
     },
     "people": {
       "label": "People",
-      "says": "Who belongs to the area."
+      "says": "Who belongs to the group."
     },
     "learn": {
       "label": "Learning",
@@ -211,8 +211,8 @@
     "scanningOne": "Reviewing: {name}…",
     "controller": "Data controller: {name}",
     "unreadable": {
-      "one": "{count} form can't be opened with this key — it stays as it is.",
-      "other": "{count} forms can't be opened with this key — they stay as they are."
+      "one": "{count} form can't be opened with your access — it stays as it is.",
+      "other": "{count} forms can't be opened with your access — they stay as they are."
     },
     "scanFailed": "Could not review the database.",
     "tidying": "Tidying…",
@@ -233,7 +233,7 @@
     "phone": "phone",
     "address": "address",
     "title": "Tidy the whole database",
-    "lead": "Every address in the database is written the same way as in the registry — in answers to forms, in people's details and with the data controller; phone numbers as +48 600 700 800. New entries get this form by themselves, while typing. Here you tidy what was saved earlier — everywhere you have the key.",
+    "lead": "Every address in the database is written the same way as in the registry — in answers to forms, in people's details and with the data controller; phone numbers as +48 600 700 800. New entries get this form by themselves, while typing. Here you tidy what was saved earlier — everywhere you have access.",
     "scan": "Review the database",
     "scanAgain": "Review again",
     "allTidy": "Everything is already saved in one form.",
@@ -243,37 +243,37 @@
     "signup": {
       "title": "New event",
       "says": "Retreat, trip, workshop — a page, a date and a sign-up form.",
-      "makes": "This creates: an event area with a card, the main date, a form (first name, last name, phone, e-mail), a page with the card and the form, and a participants role. The rest you add in the area's “Event” tab.",
+      "makes": "This creates: a group for the event with a card, the main date, a form (first name, last name, phone, e-mail), a page with the card and the form, and a participants role. The rest you add in the group's “Event” tab.",
       "nameLabel": "Event name",
       "namePlaceholder": "e.g. Retreat 2027"
     },
     "group": {
       "title": "New group",
       "says": "Choir, youth group, council — a place, a conversation and a link for members.",
-      "makes": "This creates: a group area, a members role, the group's conversation and a link that opens the group.",
+      "makes": "This creates: a group, a members role, the group's conversation and a link that opens the group.",
       "nameLabel": "Group name",
       "namePlaceholder": "e.g. Choir"
     },
     "course": {
       "title": "Learning course",
       "says": "Vocabulary, catechism, exam preparation — reviews for learners.",
-      "makes": "This creates: a course area, a knowledge base with a daily review, a learners role (they read), answer intake (you see progress) and a link for learners.",
+      "makes": "This creates: a group for the course, a knowledge base with a daily review, a learners role (they read), answer intake (you see progress) and a link for learners.",
       "nameLabel": "Course name",
       "namePlaceholder": "e.g. Confirmation 2027 — questions"
     },
     "school": {
       "title": "New school",
       "says": "Classes, curricula once for everyone, a register for each class.",
-      "makes": "This creates: a school area, a teachers role, a scriptorium for curricula and lessons, and classes — each as an area in the school, with the teachers role. You set the timetable, pupils and register in each class's tab.",
+      "makes": "This creates: a group for the school, a teachers role, a scriptorium for curricula and lessons, and classes — each as a group in the school, with the teachers role. You set the timetable, pupils and register in each class's tab.",
       "nameLabel": "School name",
       "namePlaceholder": "e.g. Primary School No. 3"
     },
     "giveName": "Enter a name.",
-    "openingKeys": "Opening keys…",
-    "needPassword": "Enter your password first — the keys are not open in this tab.",
-    "creatingArea": "Creating the area…",
-    "kindLost": "The area kind could not be saved.",
-    "kindLostLink": "Set it in the area settings",
+    "openingKeys": "Unlocking…",
+    "needPassword": "Enter your password first — this tab is locked.",
+    "creatingArea": "Creating the group…",
+    "kindLost": "The group's kind could not be saved.",
+    "kindLostLink": "Set it in the group settings",
     "roleLearners": "Learners: {name}",
     "linkLearners": "Creating the link for learners…",
     "addFirstEntries": "Add the first entries",
@@ -289,8 +289,8 @@
     "openSchool": "Open the school",
     "roleMembers": "Members: {name}",
     "groupChat": "Setting up the group conversation…",
-    "groupChatFailed": "The group conversation has not been created yet: the area has no data controller.",
-    "pickControllerLink": "Choose one in the area settings",
+    "groupChatFailed": "The group conversation has not been created yet: the group has no data controller.",
+    "pickControllerLink": "Choose one in the group settings",
     "linkMembers": "Creating the link for members…",
     "openGroup": "Open the group",
     "event": "Event…",
@@ -301,18 +301,18 @@
     "roleParticipants": "Participants: {name}",
     "linkingRole": "Linking the form with the participants role…",
     "card": "Event card…",
-    "formNoController": "The form won't accept submissions until the area has a data controller.",
-    "notListed": "It will show in the “Events” lists once the card is in a public area and the page is public — what is still missing is shown in the “Event” tab.",
+    "formNoController": "The form won't accept submissions until the group has a data controller.",
+    "notListed": "It will show in the “Events” lists once the card is in a public group and the page is public — what is still missing is shown in the “Event” tab.",
     "cardFailed": "The card could not be saved: {why}",
     "cardFailedLink": "Try in the “Event” tab",
     "noDate": "Without a date no main date was created — you can add it in the “Event” tab.",
     "openEvent": "Open the event",
-    "failed": "That did not work — part may already exist; check in Areas.",
+    "failed": "That did not work — part may already exist; check in Groups.",
     "done": "Done.",
     "classes": "Classes (optional — you can add them later too)",
     "classesPlaceholder": "e.g. 1a, 1b, 2a",
-    "insideOptional": "Inside an area (optional)",
-    "inside": "Inside an area",
+    "insideOptional": "Inside a group (optional)",
+    "inside": "Inside a group",
     "standalone": "— standalone —",
     "pageUnder": "Page with the form — at the address",
     "noPage": "— no page (add the form later) —",
@@ -327,18 +327,18 @@
     "kindPlaceholder": "e.g. retreat",
     "withRole": "Participants role — everyone who signs up sees the event's pages, calendar and conversations",
     "create": "Create",
-    "keysTakeTime": "Creating keys takes a moment — don't close the tab.",
+    "keysTakeTime": "Setting up encryption takes a moment — don't close the tab.",
     "newMenu": "New",
     "menuItem": "{title}…",
     "emptyForm": "Empty form",
-    "newArea": "New area"
+    "newArea": "Empty group"
   },
   "parts": {
-    "locked": "The keys are not open in this tab — sign in again or unlock the key to see this.",
+    "locked": "This tab is locked — sign in again or enter your password to see this.",
     "checking": "Checking…",
     "nothingWaits": "Nothing is waiting — everything reviewed.",
     "loadingCalendars": "Loading calendars…",
-    "noCalendar": "This area has no calendar yet.",
+    "noCalendar": "This group has no calendar yet.",
     "loadingAgenda": "Loading appointments…",
     "agendaFailed": "Could not load the appointments.",
     "nothingWeek": "Nothing in the coming week.",
@@ -378,7 +378,7 @@
     },
     "newN": "new: {count}",
     "noPages": "You don't run any page yet.",
-    "noAreaPages": "No page is just for this area. You set this in the page editor (“Who sees”).",
+    "noAreaPages": "No page is just for this group. You set this in the page editor (“Who sees”).",
     "withAccess": "with access",
     "share": "Share",
     "why": {
@@ -391,7 +391,7 @@
     "loadingLinks": "Loading links…",
     "linksFailed": "Could not load the links.",
     "noLinks": "There are no working links.",
-    "noAreaLinks": "There are no working links to this area.",
+    "noAreaLinks": "There are no working links to this group.",
     "link": "Link",
     "linkUsed": "{access} · used {count}×",
     "allLinks": "All links",

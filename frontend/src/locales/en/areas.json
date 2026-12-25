@@ -4,7 +4,7 @@
   "adding": "Adding…",
   "creating": "Creating…",
   "passwordFirst": "Enter your password first.",
-  "noKeyToAdd": "You don't have this area's key — you can't add anyone.",
+  "noKeyToAdd": "You have no access to this group — you can't add anyone.",
   "chooseDash": "— choose —",
   "addRole": {
     "title": "Add role",
@@ -13,10 +13,10 @@
     "allHere": "All your roles are already here.",
     "pasteCode": "Paste this person's chat code — in full.",
     "nameCode": "Enter what this person should be called here.",
-    "computing": "Computing the new role's keys…",
-    "already": "This person is already in this area.",
+    "computing": "Preparing the new role…",
+    "already": "This person is already in this group.",
     "notYetVisible": "The role was created but isn't visible yet — refresh.",
-    "fromNew": "New for this area",
+    "fromNew": "New for this group",
     "fromMine": "One of mine",
     "fromCode": "Person with a code",
     "namePlaceholder": "e.g. Catechists",
@@ -29,9 +29,9 @@
     "codeHint": "Everyone has it under “Chats”. The code only lets you invite — it opens nothing.",
     "codeName": "What they should be called here",
     "codeNamePlaceholder": "e.g. Anna Smith",
-    "codeNameHint": "Only people in this area see the name.",
+    "codeNameHint": "Only people in this group see the name.",
     "role": "Role",
-    "level": "What they can do in this area",
+    "level": "What they can do in this group",
     "levelRead": "Reads",
     "levelWrite": "Writes",
     "levelAdmin": "Leads",
@@ -85,11 +85,11 @@
     "kiod": "the Church Data Protection Inspector (KIOD)"
   },
   "newArea": {
-    "title": "New area",
-    "nameIt": "Name the area.",
+    "title": "Empty group",
+    "nameIt": "Name the group.",
     "namePlaceholder": "e.g. Parish office",
     "inside": "Inside",
-    "nowhere": "Nowhere — a separate area",
+    "nowhere": "Nowhere — a separate group",
     "create": "Create"
   },
   "whoSees": {
@@ -97,8 +97,8 @@
     "onlyMe": "Only me",
     "label": "Who sees it",
     "onlyMePrivate": "Only me (private)",
-    "privateHint": "Nobody but you — encrypted with your key.",
-    "groupHint": "Everyone in this group — encrypted with its key."
+    "privateHint": "Nobody but you — encrypted so only you can read it.",
+    "groupHint": "Everyone in this group — encrypted so only the group can read it."
   },
   "week": {
     "label": "Days of the week",
@@ -116,7 +116,7 @@
     "chats": "Chats",
     "chatsNote": "groups and one-to-one chats",
     "onlyMe": "Only me (private)",
-    "empty": "There is no area to choose here."
+    "empty": "There is no group to choose here."
   },
   "audience": {
     "forms": "Forms ({count})",
@@ -128,17 +128,17 @@
       "one": "{count} person with a link",
       "other": "{count} people with a link"
     },
-    "detachAsk": "Detach the form “{name}”? Those who filled it in will no longer see {what} (unless they have a link to the area).",
+    "detachAsk": "Detach the form “{name}”? Those who filled it in will no longer see {what} (unless they have a link to the group).",
     "detach": "Detach",
-    "detachNeedsAdmin": "Only whoever leads this area can detach a form — detaching takes access away from everyone who is here through that form.",
-    "needsWrite": "Forms are attached by someone with write access in this area.",
+    "detachNeedsAdmin": "Only whoever leads this group can detach a form — detaching takes access away from everyone who is here through that form.",
+    "needsWrite": "Forms are attached by someone with write access in this group.",
     "noneToAttach": "You don't see any form that can be attached.",
     "allAttached": "All your forms are already attached.",
     "attachForm": "Attach a form",
     "attach": "Attach"
   },
-  "noKeyCard": "You don't have the key of the area where the card should be visible.",
-  "noKeyItem": "You don't have the key of the area where the date should be visible.",
+  "noKeyCard": "You have no access to the group where the card should be visible.",
+  "noKeyItem": "You have no access to the group where the date should be visible.",
   "profileKind": {
     "event": {
       "label": "Event",
@@ -166,13 +166,13 @@
     }
   },
   "list": {
-    "title": "Areas",
-    "loadFailed": "Could not load the areas.",
-    "unlockWhy": "Without the password you can't open the key.",
-    "gone": "This area no longer exists.",
-    "empty": "An area is a key. Without one there is nowhere to lock anything.",
+    "title": "Groups",
+    "loadFailed": "Could not load the groups.",
+    "unlockWhy": "Without the password this browser cannot open your groups.",
+    "gone": "This group no longer exists.",
+    "empty": "A group holds what belongs together: its people, chats, appointments and forms. You have none yet.",
     "links": "Access links",
-    "linksHint": "A link gives a role, and the role gives access to its areas: right away in this browser, everywhere once added to the account.",
+    "linksHint": "A link gives a role, and the role opens its groups: right away in this browser, everywhere once added to the account.",
     "noAccess": "no access",
     "onlyYou": "Only you (private)",
     "directCount": {
@@ -183,12 +183,15 @@
       "one": "{count} group",
       "other": "{count} groups"
     },
-    "newName": "Name of the new area",
-    "newNameIn": "Name of the area in: {name}",
-    "newNamePlaceholder": "Name of the new area, e.g. Parish office",
-    "newIn": "New area in: {name}",
+    "newName": "Name of the new group",
+    "newNameIn": "Name of the group in: {name}",
+    "newNamePlaceholder": "Name of the new group, e.g. Parish office",
+    "newIn": "Empty group in: {name}",
     "collapse": "Collapse: {name}",
-    "expand": "Expand: {name}"
+    "expand": "Expand: {name}",
+    "also": "Also here:",
+    "communities": "Communities",
+    "roles": "Roles (technical)"
   },
   "tags": {
     "publicTitle": "Without an account, for everyone",
@@ -211,10 +214,10 @@
     "inside": "inside:",
     "share": "Share",
     "privateNote": "This is your private space: dates and tasks saved as “Only me” are seen only by you. You can't add anyone here or open it to others — to show something to others, choose their group.",
-    "kindFailed": "Could not load the kind of the area.",
-    "noKind": "This area has no kind.",
+    "kindFailed": "Could not load the kind of the group.",
+    "noKind": "This group has no kind.",
     "setKind": "Set it in Settings",
-    "orImport": " — or import the whole area from JSON below (for example one prepared by an AI).",
+    "orImport": " — or import the whole group from JSON below (for example one prepared by an AI).",
     "jsonTitle": "Import and export (JSON for AI)",
     "controller": "Data controller",
     "kind": "Kind of area",
@@ -231,12 +234,12 @@
     "leave": "Leave",
     "leaving": "Leaving…",
     "leaveTitle": "Leave “{name}”?",
-    "leaveBody": "From then on you won't see what is new here. What you have already read stays with you. Someone who leads the area can let you in again.",
+    "leaveBody": "From then on you won't see what is new here. What you have already read stays with you. Someone who leads the group can let you in again.",
     "lastLeader": "leads alone",
-    "lastLeaderTitle": "The last one who leads this area can't be removed — not even by themselves. First let someone else lead it too.",
-    "renewError": "Could not extend access in this area: {error}",
+    "lastLeaderTitle": "The last one who leads this group can't be removed — not even by themselves. First let someone else lead it too.",
+    "renewError": "Could not extend access in this group: {error}",
     "renewRetry": "Try again by opening this tab once more.",
-    "expiresSoon": "Your access to this area expires soon and nobody has extended it yet. Anyone who can let people in extends it automatically when they open the app — ask a leader to open it.",
+    "expiresSoon": "Your access to this group expires soon and nobody has extended it yet. Anyone who can let people in extends it automatically when they open the app — ask a leader to open it.",
     "seats": "People from forms",
     "seatOwn": "Only their own",
     "seatRead": "Reads shared",
@@ -254,7 +257,7 @@
     "publicNoteNow": "Anyone reads its libraries and knowledge bases (those already open) — knowledge bases in full: entries, questions together with answers, drafts, reviews and runs.",
     "creatingChannel": "Creating the channel…",
     "creatingChat": "Creating the chat…",
-    "noWriter": "None of your roles writes in this area.",
+    "noWriter": "None of your roles writes in this group.",
     "startChat": "Create: chat",
     "startChannel": "Create: channel",
     "chatLink": "Chat",
@@ -367,9 +370,9 @@
     "check": "Check",
     "checkFailed": "Could not check.",
     "nobodyThatDay": "On that day nobody was responsible for data here.",
-    "formNoArea": "A form without an area doesn't accept submissions.",
-    "formLine": "<b>{name}</b> — from the area <a>{area}</a>, the same for all its forms.",
+    "formNoArea": "A form without a group doesn't accept submissions.",
+    "formLine": "<b>{name}</b> — from the group <a>{area}</a>, the same for all its forms.",
     "formArea": "of this form",
-    "formNone": "The form won't accept submissions until the area has a data controller. <a>Set one in the area settings</a>."
+    "formNone": "The form won't accept submissions until the group has a data controller. <a>Set one in the group settings</a>."
   }
 }

@@ -31,7 +31,9 @@
     "entry": {
       "person": "Konto",
       "seat": "Link osobisty",
-      "link": "Link dostępu"
+      "link": "Link dostępu",
+      "contact": "Kontakt w Twojej książce adresowej",
+      "household": "Osoba w kartotece"
     },
     "loading": "Wczytywanie…",
     "nothing": "Nie ma tu nic, co możesz zobaczyć.",
@@ -83,14 +85,16 @@
     "meeting": "Najbliższe spotkanie",
     "chats": "Rozmowy",
     "cogita": "Cogita",
-    "notes": "Notatki",
+    "notes": "Ta sama osoba",
     "people": "Ludzie",
     "subgroups": "Podgrupy",
     "things": "Rzeczy",
     "history": "Historia",
     "who": "Kto",
     "mine": "Moje notatki i powiązania",
-    "lastContact": "Ostatni kontakt"
+    "lastContact": "Ostatni kontakt",
+    "contact": "Kontakt",
+    "appointments": "Terminy"
   },
   "cameIn": {
     "account": "Z kontem",
@@ -209,10 +213,44 @@
     "note": "Twoja notatka",
     "failed": "Nie udało się teraz zapisać Twoich notatek.",
     "private": "Te notatki widzisz tylko Ty — nie widzą ich te osoby ani nikt inny.",
-    "readOnly": "Ta notatka zostaje taka, jaka jest. Nowe notatki o ludziach pojawią się, gdy Twoje konto samo utworzy swoje klucze."
+    "readOnly": "Ta notatka zostaje taka, jaka jest. Nowe notatki o ludziach pojawią się, gdy szyfrowanie Twojego konta zostanie odnowione.",
+    "sameNumber": "ten sam numer",
+    "sameName": "to samo imię i nazwisko"
   },
   "lastContact": {
     "missing": "Nie otwarte tutaj: {stores}",
-    "partly": "Niektórych miejsc nie udało się teraz zapytać."
+    "partly": "Niektórych miejsc nie udało się teraz zapytać.",
+    "none": "Nie znaleziono jeszcze kontaktu.",
+    "open": "Otwórz je też",
+    "opening": "Otwieranie…"
+  },
+  "known": {
+    "contacts": "Książka adresowa",
+    "register": "Kartoteka",
+    "forms": "Formularze"
+  },
+  "contact": {
+    "born": "Data urodzenia: {day}",
+    "fromContacts": "Z Twojej książki adresowej",
+    "fromRegister": "Z kartoteki"
+  },
+  "trace": {
+    "smsIn": "SMS odebrany: {text}",
+    "smsOut": "SMS wysłany: {text}",
+    "smsMedia": "zdjęcie lub plik",
+    "smsArchive": "Archiwum SMS",
+    "chat": "Rozmowa: {title}",
+    "form": "Zgłoszenie w formularzu: {form}",
+    "appointment": "Termin: {title}",
+    "text": "Tekst o tej osobie: {title}",
+    "textUntitled": "Tekst bez tytułu",
+    "textStore": "Skryptorium"
+  },
+  "appointments": {
+    "next": "Najbliższe",
+    "last": "Ostatnie",
+    "none": "Żaden termin tutaj nie wymienia tej osoby.",
+    "lookThere": "Sprawdź też tam",
+    "calendar": "Kalendarz"
   }
 }

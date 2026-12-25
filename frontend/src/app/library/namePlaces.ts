@@ -4,6 +4,7 @@
  * `@@handle:@name`). Each place answers only for what lies in it — never the first of several.
  */
 
+import type { LibEntry } from './libraryKinds';
 import { isRevisionDraft } from './finished';
 import { t } from '../core/i18n';
 import type { CogitaLibrary } from '../cogita/store';
@@ -64,8 +65,10 @@ export function missingCheckLines(missing: readonly MissingLink[]): string[] {
  * A store as the base of an import that knows its places: a name in this store and in a neighbour is said, never guessed
  * (`planLibraryImport`). Everything else is the store's own answer.
  */
-export function placedBase(store: LibraryStore, writing = false): ImportBase {
+export function placedBase(store: LibraryStore, writing = false): ImportBase & { all(): readonly LibEntry[] } {
   return {
+    /* 2026-12-25 — the whole store, for the preview (where things stand, look-alikes: `importStand.ts`) */
+    all: () => store.all(),
     get: (id) => store.get(id),
     byKey: (key) => store.byKey(key),
     own: (id) => store.own(id),

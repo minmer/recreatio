@@ -159,7 +159,8 @@ public static partial class Cogita
 
     private static async Task<Guid?> LibraryAreaAsync(SqlConnection connection, Guid libraryId, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT area_id FROM app.library WHERE id = @id;", connection);
+        /* 2026-12-25 (0151) — a collection notes is never learned from, answered in or played. */
+        await using var cmd = new SqlCommand("SELECT area_id FROM app.library WHERE id = @id AND kind <> N'notes';", connection);
         cmd.Parameters.AddWithValue("@id", libraryId);
         return await cmd.ExecuteScalarAsync(ct) as Guid?;
     }

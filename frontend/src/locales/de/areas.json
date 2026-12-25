@@ -4,7 +4,7 @@
   "adding": "Wird hinzugefügt…",
   "creating": "Wird angelegt…",
   "passwordFirst": "Gib zuerst dein Passwort ein.",
-  "noKeyToAdd": "Du hast den Schlüssel dieses Bereichs nicht — du kannst niemanden hinzufügen.",
+  "noKeyToAdd": "Du hast keinen Zugang zu dieser Gruppe — du kannst niemanden hinzufügen.",
   "chooseDash": "— wählen —",
   "addRole": {
     "title": "Rolle hinzufügen",
@@ -13,10 +13,10 @@
     "allHere": "Alle deine Rollen sind schon hier.",
     "pasteCode": "Füge den Chat-Code dieser Person ein — vollständig.",
     "nameCode": "Gib ein, wie diese Person hier heißen soll.",
-    "computing": "Schlüssel der neuen Rolle werden berechnet…",
-    "already": "Diese Person ist schon in diesem Bereich.",
+    "computing": "Die neue Rolle wird vorbereitet…",
+    "already": "Diese Person ist schon in dieser Gruppe.",
     "notYetVisible": "Die Rolle wurde angelegt, ist aber noch nicht zu sehen — lade neu.",
-    "fromNew": "Neu für diesen Bereich",
+    "fromNew": "Neu für diese Gruppe",
     "fromMine": "Eine von meinen",
     "fromCode": "Person mit Code",
     "namePlaceholder": "z. B. Katecheten",
@@ -29,9 +29,9 @@
     "codeHint": "Jede Person findet ihn bei sich unter „Chats“. Der Code erlaubt nur einzuladen — er öffnet nichts.",
     "codeName": "Wie die Person hier heißen soll",
     "codeNamePlaceholder": "z. B. Anna Schmidt",
-    "codeNameHint": "Den Namen sehen nur Personen aus diesem Bereich.",
+    "codeNameHint": "Den Namen sehen nur Personen aus dieser Gruppe.",
     "role": "Rolle",
-    "level": "Was sie in diesem Bereich darf",
+    "level": "Was sie in dieser Gruppe darf",
     "levelRead": "Liest",
     "levelWrite": "Schreibt",
     "levelAdmin": "Leitet",
@@ -85,11 +85,11 @@
     "kiod": "dem Kirchlichen Datenschutzinspektor (KIOD)"
   },
   "newArea": {
-    "title": "Neuer Bereich",
-    "nameIt": "Gib dem Bereich einen Namen.",
+    "title": "Leere Gruppe",
+    "nameIt": "Gib der Gruppe einen Namen.",
     "namePlaceholder": "z. B. Pfarrbüro",
     "inside": "Innerhalb von",
-    "nowhere": "Nirgends — ein eigener Bereich",
+    "nowhere": "Nirgends — eine eigene Gruppe",
     "create": "Anlegen"
   },
   "whoSees": {
@@ -97,8 +97,8 @@
     "onlyMe": "Nur ich",
     "label": "Wer sieht es",
     "onlyMePrivate": "Nur ich (privat)",
-    "privateHint": "Niemand außer dir — mit deinem Schlüssel verschlüsselt.",
-    "groupHint": "Alle aus dieser Gruppe — mit ihrem Schlüssel verschlüsselt."
+    "privateHint": "Niemand außer dir — so verschlüsselt, dass nur du es lesen kannst.",
+    "groupHint": "Alle aus dieser Gruppe — so verschlüsselt, dass nur die Gruppe es lesen kann."
   },
   "week": {
     "label": "Wochentage",
@@ -116,7 +116,7 @@
     "chats": "Chats",
     "chatsNote": "Gruppen und Zweiergespräche",
     "onlyMe": "Nur ich (privat)",
-    "empty": "Hier gibt es keinen Bereich zur Auswahl."
+    "empty": "Hier gibt es keine Gruppe zur Auswahl."
   },
   "audience": {
     "forms": "Formulare ({count})",
@@ -128,17 +128,17 @@
       "one": "{count} Person mit Link",
       "other": "{count} Personen mit Link"
     },
-    "detachAsk": "Formular „{name}“ abhängen? Wer es ausgefüllt hat, sieht {what} nicht mehr (außer mit einem Link zum Bereich).",
+    "detachAsk": "Formular „{name}“ abhängen? Wer es ausgefüllt hat, sieht {what} nicht mehr (außer mit einem Link zur Gruppe).",
     "detach": "Abhängen",
-    "detachNeedsAdmin": "Ein Formular hängt nur ab, wer diesen Bereich leitet — das Abhängen nimmt allen den Zugang, die über dieses Formular hier sind.",
-    "needsWrite": "Formulare hängt an, wer in diesem Bereich Schreibrechte hat.",
+    "detachNeedsAdmin": "Ein Formular hängt nur ab, wer diese Gruppe leitet — das Abhängen nimmt allen den Zugang, die über dieses Formular hier sind.",
+    "needsWrite": "Formulare hängt an, wer in dieser Gruppe Schreibrechte hat.",
     "noneToAttach": "Du siehst kein Formular, das sich anhängen lässt.",
     "allAttached": "Alle deine Formulare sind schon angehängt.",
     "attachForm": "Formular anhängen",
     "attach": "Anhängen"
   },
-  "noKeyCard": "Du hast nicht den Schlüssel des Bereichs, in dem die Visitenkarte sichtbar sein soll.",
-  "noKeyItem": "Du hast nicht den Schlüssel des Bereichs, in dem der Termin sichtbar sein soll.",
+  "noKeyCard": "Du hast keinen Zugang zur Gruppe, in der die Visitenkarte sichtbar sein soll.",
+  "noKeyItem": "Du hast keinen Zugang zur Gruppe, in der der Termin sichtbar sein soll.",
   "profileKind": {
     "event": {
       "label": "Veranstaltung",
@@ -166,13 +166,13 @@
     }
   },
   "list": {
-    "title": "Bereiche",
-    "loadFailed": "Die Bereiche konnten nicht geladen werden.",
-    "unlockWhy": "Ohne Passwort kannst du den Schlüssel nicht öffnen.",
-    "gone": "Diesen Bereich gibt es nicht mehr.",
-    "empty": "Ein Bereich ist ein Schlüssel. Ohne ihn gibt es keinen Ort, etwas zu verschließen.",
+    "title": "Gruppen",
+    "loadFailed": "Die Gruppen konnten nicht geladen werden.",
+    "unlockWhy": "Ohne Passwort kann dieser Browser deine Gruppen nicht öffnen.",
+    "gone": "Diese Gruppe gibt es nicht mehr.",
+    "empty": "Eine Gruppe hält zusammen, was zusammengehört: ihre Personen, Gespräche, Termine und Formulare. Du hast noch keine.",
     "links": "Zugangslinks",
-    "linksHint": "Ein Link gibt eine Rolle, und die Rolle Zugang zu ihren Bereichen: sofort in diesem Browser, nach dem Hinzufügen zum Konto überall.",
+    "linksHint": "Ein Link gibt eine Rolle, und die Rolle öffnet ihre Gruppen: sofort in diesem Browser, nach dem Hinzufügen zum Konto überall.",
     "noAccess": "kein Zugang",
     "onlyYou": "Nur du (privat)",
     "directCount": {
@@ -183,12 +183,15 @@
       "one": "{count} Gruppe",
       "other": "{count} Gruppen"
     },
-    "newName": "Name des neuen Bereichs",
-    "newNameIn": "Name des Bereichs in: {name}",
-    "newNamePlaceholder": "Name des neuen Bereichs, z. B. Pfarrbüro",
-    "newIn": "Neuer Bereich in: {name}",
+    "newName": "Name der neuen Gruppe",
+    "newNameIn": "Name der Gruppe in: {name}",
+    "newNamePlaceholder": "Name der neuen Gruppe, z. B. Pfarrbüro",
+    "newIn": "Leere Gruppe in: {name}",
     "collapse": "Zuklappen: {name}",
-    "expand": "Aufklappen: {name}"
+    "expand": "Aufklappen: {name}",
+    "also": "Auch hier:",
+    "communities": "Gemeinschaften",
+    "roles": "Rollen (technisch)"
   },
   "tags": {
     "publicTitle": "Ohne Konto, für alle",
@@ -210,11 +213,11 @@
     "you": "Du: {level}",
     "inside": "innerhalb von:",
     "share": "Teilen",
-    "privateNote": "Das ist dein privater Bereich: Termine und Aufgaben, die als „Nur ich“ gespeichert sind, siehst nur du. Hier fügst du niemanden hinzu und öffnest ihn nicht für andere — um anderen etwas zu zeigen, wähle ihre Gruppe.",
-    "kindFailed": "Die Art des Bereichs konnte nicht geladen werden.",
-    "noKind": "Dieser Bereich hat keine Art.",
+    "privateNote": "Das ist dein privater Raum: Termine und Aufgaben, die als „Nur ich“ gespeichert sind, siehst nur du. Hier fügst du niemanden hinzu und öffnest ihn nicht für andere — um anderen etwas zu zeigen, wähle ihre Gruppe.",
+    "kindFailed": "Die Art der Gruppe konnte nicht geladen werden.",
+    "noKind": "Diese Gruppe hat keine Art.",
     "setKind": "Leg sie in den Einstellungen fest",
-    "orImport": " — oder importiere unten den ganzen Bereich aus JSON (zum Beispiel von einer KI vorbereitet).",
+    "orImport": " — oder importiere unten die ganze Gruppe aus JSON (zum Beispiel von einer KI vorbereitet).",
     "jsonTitle": "Import und Export (JSON für KI)",
     "controller": "Verantwortlicher",
     "kind": "Art des Bereichs",
@@ -231,12 +234,12 @@
     "leave": "Verlassen",
     "leaving": "Wird verlassen…",
     "leaveTitle": "„{name}“ verlassen?",
-    "leaveBody": "Ab dann siehst du nicht mehr, was hier neu ist. Was du schon gelesen hast, bleibt bei dir. Wer den Bereich leitet, kann dich wieder hereinlassen.",
+    "leaveBody": "Ab dann siehst du nicht mehr, was hier neu ist. Was du schon gelesen hast, bleibt bei dir. Wer die Gruppe leitet, kann dich wieder hereinlassen.",
     "lastLeader": "leitet allein",
-    "lastLeaderTitle": "Wer diesen Bereich als Letzter leitet, kann nicht entfernt werden — auch nicht von sich selbst. Lass zuerst jemand anderen mitleiten.",
-    "renewError": "Der Zugang in diesem Bereich konnte nicht verlängert werden: {error}",
+    "lastLeaderTitle": "Wer diese Gruppe als Letzter leitet, kann nicht entfernt werden — auch nicht von sich selbst. Lass zuerst jemand anderen mitleiten.",
+    "renewError": "Der Zugang in dieser Gruppe konnte nicht verlängert werden: {error}",
     "renewRetry": "Versuch es noch einmal, indem du diesen Reiter erneut öffnest.",
-    "expiresSoon": "Dein Zugang zu diesem Bereich läuft bald ab, und niemand hat ihn bisher verlängert. Jede Person, die hier hereinlassen darf, verlängert ihn automatisch, wenn sie die App öffnet — bitte eine leitende Person, sie zu öffnen.",
+    "expiresSoon": "Dein Zugang zu dieser Gruppe läuft bald ab, und niemand hat ihn bisher verlängert. Jede Person, die hier hereinlassen darf, verlängert ihn automatisch, wenn sie die App öffnet — bitte eine leitende Person, sie zu öffnen.",
     "seats": "Personen aus Formularen",
     "seatOwn": "Nur das Eigene",
     "seatRead": "Liest Gemeinsames",
@@ -254,7 +257,7 @@
     "publicNoteNow": "Jede Person liest seine Bibliotheken und Wissensbasen (die schon offenen) — Wissensbasen vollständig: Einträge, Fragen samt Antworten, Entwürfe, Wiederholungen und Durchläufe.",
     "creatingChannel": "Kanal wird angelegt…",
     "creatingChat": "Gespräch wird angelegt…",
-    "noWriter": "Keine deiner Rollen schreibt in diesem Bereich.",
+    "noWriter": "Keine deiner Rollen schreibt in dieser Gruppe.",
     "startChat": "Anlegen: Gespräch",
     "startChannel": "Anlegen: Kanal",
     "chatLink": "Gespräch",
@@ -367,9 +370,9 @@
     "check": "Prüfen",
     "checkFailed": "Die Prüfung ist fehlgeschlagen.",
     "nobodyThatDay": "An diesem Tag war hier niemand für die Daten verantwortlich.",
-    "formNoArea": "Ein Formular ohne Bereich nimmt keine Einsendungen an.",
-    "formLine": "<b>{name}</b> — aus dem Bereich <a>{area}</a>, derselbe für alle seine Formulare.",
+    "formNoArea": "Ein Formular ohne Gruppe nimmt keine Einsendungen an.",
+    "formLine": "<b>{name}</b> — aus der Gruppe <a>{area}</a>, derselbe für alle ihre Formulare.",
     "formArea": "dieses Formulars",
-    "formNone": "Das Formular nimmt keine Einsendungen an, solange der Bereich keinen Verantwortlichen hat. <a>Leg ihn in den Einstellungen des Bereichs fest</a>."
+    "formNone": "Das Formular nimmt keine Einsendungen an, solange die Gruppe keinen Verantwortlichen hat. <a>Leg ihn in den Einstellungen der Gruppe fest</a>."
   }
 }

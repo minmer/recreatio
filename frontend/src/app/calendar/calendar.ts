@@ -70,14 +70,16 @@ export interface SealedField {
 }
 
 /** Die Felder eines Termins, die versiegelt liegen — wie `ck_calendar_field_name` (0073: dazu der Link und sein Wort). */
-export type ItemField = 'title' | 'location' | 'notes' | 'link' | 'link_label';
+export type ItemField = 'title' | 'location' | 'notes' | 'link' | 'link_label' | 'people';
 
 const FIELD_OF: Record<ItemField, FieldName> = {
   title: Field.CalendarEventTitle,
   location: Field.CalendarEventLocation,
   notes: Field.CalendarItemNotes,
   link: Field.CalendarItemLink,
-  link_label: Field.CalendarItemLinkLabel
+  link_label: Field.CalendarItemLinkLabel,
+  /* 0153 — wen er nennt (`namedPeople.ts`), als JSON-Text. */
+  people: Field.CalendarItemPeople
 };
 
 /**
@@ -94,9 +96,11 @@ export interface ItemTexts {
   notes: string | null;
   link: string | null;
   linkLabel: string | null;
+  /** 0153 — wen er nennt, als JSON-Text (`namedOf` in `namedPeople.ts`). */
+  people: string | null;
 }
 
-export const emptyTexts = (): ItemTexts => ({ title: null, location: null, notes: null, link: null, linkLabel: null });
+export const emptyTexts = (): ItemTexts => ({ title: null, location: null, notes: null, link: null, linkLabel: null, people: null });
 
 /** Ein geöffnetes Feld an seinen Platz. */
 export function putText(into: ItemTexts, field: string, text: string): void {
@@ -105,6 +109,7 @@ export function putText(into: ItemTexts, field: string, text: string): void {
   else if (field === 'notes') into.notes = text;
   else if (field === 'link') into.link = text;
   else if (field === 'link_label') into.linkLabel = text;
+  else if (field === 'people') into.people = text;
 }
 
 /**

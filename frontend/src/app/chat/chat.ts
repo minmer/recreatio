@@ -41,6 +41,7 @@ import { callFrom, dropKeptExcept, wasCopy, type From } from '../core/copies';
 import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
 import { call, WorkspaceError } from '../core/session';
+import type { Send } from '../core/send';
 import { t } from '../core/i18n';
 import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
 
@@ -702,12 +703,14 @@ export async function handOver(ring: Ring, chatIds: readonly string[]): Promise<
 
 /** Wie jemand in diesem Bereich heisst — versiegelt, nur für seine Mitglieder lesbar. */
 export async function setMemberName(
-  areaId: string, keys: ReadonlyMap<number, Uint8Array>, roleId: string, name: string, byRoleId: string
+  areaId: string, keys: ReadonlyMap<number, Uint8Array>, roleId: string, name: string, byRoleId: string,
+  /** P5 — gleich an den Dienst, oder eingesammelt (`core/send.ts`). */
+  send: Send = call
 ): Promise<void> {
   const newest = newestKey(keys);
   if (newest === null) throw new WorkspaceError(t('chat.err.noAreaKey'));
 
-  await call(`/workspace/area/${encodeURIComponent(areaId)}/names`, {
+  await send(`/workspace/area/${encodeURIComponent(areaId)}/names`, {
     method: 'POST',
     body: JSON.stringify({
       roleId, byRoleId, epoch: newest.epoch,

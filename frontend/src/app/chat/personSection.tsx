@@ -5,13 +5,14 @@
  * seiner Liste. Für Orte gibt es kein „hier ist etwas" (R5): ein Chat, den er nicht liest, kommt gar nicht vor.
  */
 
-import { fmtDate, useT } from '../core/i18n';
+import { fmtDate, t as tr, useT } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
 import { whoNow } from '../core/session';
 import { closeSheet } from '../people/personStore';
 import { PERSON_ORDER, registerPersonSection, resultOf, type SectionResult } from '../people/sections';
 import { areasNow, dateOf } from '../people/sheetData';
-import { whereOfThing } from '../people/where';
+import { registerTraces } from '../people/traces';
+import { whereOfAll, whereOfThing } from '../people/where';
 import { myRoleNames } from '../roles/roleNames';
 import { viewPath } from '../routes';
 import { loadChats, type ChatKind, type ChatRow } from './chat';
@@ -87,4 +88,15 @@ registerPersonSection<ChatLine[]>({
     return resultOf(await linesOf(chatIdsOf(input.where)), locked);
   },
   View: ChatsView
+});
+
+/* Joint 6 — last contact: the last message in every conversation shared with this person (one line per chat). */
+registerTraces({
+  id: 'chat',
+  load: async (refs) => {
+    const lines = await linesOf(chatIdsOf(await whereOfAll(refs)));
+    return {
+      lines: lines.flatMap((c) => (c.at === null ? [] : [{ at: c.at, what: tr('people.trace.chat', { title: c.title }), open: viewPath('chat', c.chatId) }]))
+    };
+  }
 });

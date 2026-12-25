@@ -6,8 +6,12 @@
  *   walkersOf(routes, isTower, box, tier)   the stories' ways from their first tower to their last (the harbour or sign they start
  *                                  from left out; hub to hub between regions as the route runs) at every level and whatever is chosen
  *                                  (owner 2026-12-20), the most towers inside the view's box first, at most WALKER_MAX[tier]
- *   walkerAt(w, now, motion)       where it is: ping-pong along its points at WALKER_SPEED units/s (each walker its own phase); with
+ *   walkerAt(w, now, motion, clock) where it is: ping-pong along its points at WALKER_SPEED units/s (each walker its own phase); with
  *                                  reduced motion it stands at its first tower (step −1: standing)
+ *   WalkClock                      2026-12-25 (owner: "in the full view of the whole island … a single person hasn't to be animated …
+ *                                  calculated where they are, so that if I'm zooming in and zooming out, nothing changes") — the time
+ *                                  the free walk runs on: it stands while the view shows the whole island (or a region of regions) and
+ *                                  goes on from the same moment closer up; her spot is a pure function of it (no jump, no frames at rest)
  *   waits                          owner 2026-12-20 — TWO KINDS OF MEN: whoever walks can be followed (every tower his story requires is
  *                                  conquered): he has the arrow and turns orange; whose story still lacks required towers SITS beside
  *                                  his way, without an arrow and never orange — posture and stillness say it, so it can be seen from
@@ -254,11 +258,31 @@ export function wayPoint(points: readonly number[], d: number, L: number): reado
   return clearOf(points, a.x + b[0], a.y + b[1]);
 }
 
-/** How far he is on his to-and-fro (units; a sitting man stays where he is). */
+/**
+ * 2026-12-25 — THE PEOPLE'S CLOCK (see the head): `at(now)` is the time of the free walk — performance.now() minus every while it
+ * stood; `hold(still, now)` stops it (the view shows the whole island) or lets it run on from where it stood. A lead (her story's
+ * leg) runs on the real clock: a change the learner caused still plays.
+ */
+export class WalkClock {
+  private off = 0;
+  private since: number | null = null;
+  /** The free walk's time at `now` (stands while held). */
+  at(now: number): number { return (this.since ?? now) - this.off; }
+  /** Whether the free walk stands now. */
+  get still(): boolean { return this.since !== null; }
+  /** Stands (`still`) or runs on; true when it changed. */
+  hold(still: boolean, now: number): boolean {
+    if (still === (this.since !== null)) return false;
+    if (still) this.since = now; else { this.off += now - this.since!; this.since = null; }
+    return true;
+  }
+}
+
+/** How far he is on his to-and-fro (units; a sitting man stays where he is). `now`: the free walk's time (`WalkClock.at`). */
 const gone = (w: M3Walker, now: number, L: number): number =>
   (w.from?.s ?? phaseOf(w.key) * 2 * L) + (w.waits !== undefined ? 0 : ((now - (w.from?.t ?? 0)) / 1000) * WALKER_SPEED);
 
-/** The next view's walkers: who changes between walking and sitting does so where he is now. */
+/** The next view's walkers: who changes between walking and sitting does so where he is now (`now`: the free walk's time, `WalkClock.at`). */
 export function keepWalkers(prev: readonly M3Walker[] | undefined, next: readonly M3Walker[], now: number): readonly M3Walker[] {
   if (prev === undefined || prev.length === 0) return next;
   const was = new Map(prev.map((w) => [w.key, w] as const));
@@ -271,7 +295,7 @@ export function keepWalkers(prev: readonly M3Walker[] | undefined, next: readonl
 }
 
 /** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing, SITS: sitting). */
-export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
+export function walkerAt(w: M3Walker, now: number, motion: M3Motion, clock?: WalkClock): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
   const L = lengthOf(w.points);
   const P = w.lead?.path;
   if (w.lead !== undefined && P !== undefined && P.length >= 4) {
@@ -289,12 +313,13 @@ export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly
     return { x, y, yaw: Math.atan2(a.dx * dir, a.dy * dir), step: walking ? (d / WALKER_STRIDE) % 1 : -1 };
   }
   if (motion !== 'full' || L < 1) { const b = beside(w.points, 0, L); return { x: w.points[0]! + b[0], y: w.points[1]! + b[1], yaw: 0, step: w.waits !== undefined ? SITS : -1 }; }
-  const s = ((gone(w, now, L) % (2 * L)) + 2 * L) % (2 * L);
+  /* 2026-12-25: the free walk on the people's clock — held (the whole island in view) she stands where it stopped, feet together. */
+  const s = ((gone(w, clock === undefined ? now : clock.at(now), L) % (2 * L)) + 2 * L) % (2 * L);
   const back = s > L, d = back ? 2 * L - s : s;
   const a = along(w.points, d);
   const dx = back ? -a.dx : a.dx, dy = back ? -a.dy : a.dy;
   const [x, y] = wayPoint(w.points, d, L);
-  return { x, y, yaw: Math.atan2(dx, dy), step: w.waits !== undefined ? SITS : (s / WALKER_STRIDE) % 1 };
+  return { x, y, yaw: Math.atan2(dx, dy), step: w.waits !== undefined ? SITS : clock?.still === true ? -1 : (s / WALKER_STRIDE) % 1 };
 }
 
 /** The open card of a story walker: whose it is and the element the map moves. */

@@ -1,0 +1,82 @@
+{
+  "loading": "Who reads this …",
+  "failed": "Who reads this could not be found out right now.",
+  "why": "Why?",
+  "thisGroup": "a group without a name",
+  "line": {
+    "onlyYou": "Only you",
+    "public": "Everyone, because {name} is public",
+    "publicSoon": "Soon everyone: {name} is being made public",
+    "groupUnknown": "The people of {name}, because it lies in this group",
+    "nobody": "Nobody yet: {name} has no members",
+    "group": {
+      "one": "One person of {name}, because it lies in this group",
+      "other": "The {count} people of {name}, because it lies in this group"
+    },
+    "rolesOnly": {
+      "one": "Whoever holds the role of {name}, because it lies in this group",
+      "other": "Whoever holds one of the {count} roles of {name}, because it lies in this group"
+    },
+    "groupRoles": {
+      "one": "One person of {name} and whoever holds its roles ({roles}), because it lies in this group",
+      "other": "The {count} people of {name} and whoever holds its roles ({roles}), because it lies in this group"
+    }
+  },
+  "how": {
+    "read": "reads",
+    "write": "reads and writes",
+    "admin": "leads",
+    "certify": "lets others in"
+  },
+  "chain": {
+    "public": "Everyone: {name} is public",
+    "publicSoon": "Soon everyone: {name} is being made public",
+    "seatsRead": {
+      "one": "One person with a personal link reads along",
+      "other": "{count} people with a personal link read along"
+    },
+    "seatsOwn": {
+      "one": "One person with a personal link sees only their own entry",
+      "other": "{count} people with a personal link see only their own entry"
+    },
+    "since": "since {date}",
+    "sinceBy": "since {date}, let in by {by}",
+    "you": "You",
+    "hiddenPerson": "A person whose name you do not see",
+    "aRole": "A role",
+    "roleWord": "(a role)",
+    "roleYours": "(a role you hold)",
+    "datesLeaders": "Since when and by whom: only whoever leads the group sees that.",
+    "holdersHidden": "Who holds it, only its leader sees.",
+    "holdersNone": "Nobody holds it.",
+    "holders": {
+      "one": "Held by:",
+      "other": "Held by {count}:"
+    },
+    "byLink": "someone with a link",
+    "notLoaded": "The members did not load right now."
+  },
+  "ask": {
+    "label": "Can someone read this?",
+    "placeholder": "A name",
+    "nobody": "Nobody of that name among your people.",
+    "public": "Yes, because {name} is public: everyone reads it.",
+    "seat": "Yes, because {who} has a personal link to {name}, and its links read along.",
+    "member": {
+      "read": "Yes, because {who} is a member of {name} and reads there.",
+      "write": "Yes, because {who} is a member of {name} and writes there.",
+      "admin": "Yes, because {who} leads {name}.",
+      "certify": "No: {who} may let others into {name}, but does not read there."
+    },
+    "role": "Yes, because {who} holds “{role}”, a role of {name}.",
+    "own": "Only their own entry: {who} has a personal link to {name}, and whoever has such a link sees only what they entered.",
+    "soon": "Soon: {name} is being made public, then everyone reads it.",
+    "maybe": "Perhaps: {who} is not a member of {name}. Whether {who} holds one of its roles ({roles}), only the leader of that role sees.",
+    "unknown": "Cannot tell right now: the members of {name} did not load.",
+    "personal": "No: this lies in your own space, and nobody else is let in there.",
+    "noAccount": "No: {who} has no account here yet. A personal link or an invitation would let them in.",
+    "missing": "No, because {who} is not a member of {name}. Missing: an invitation into {name}.",
+    "missingRoles": "No, because {who} is not a member of {name} and holds none of its roles ({roles}). Missing: an invitation into {name}, or one of these roles."
+  },
+  "here": "Who reads what lies here:"
+}

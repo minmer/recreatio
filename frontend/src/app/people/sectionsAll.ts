@@ -6,6 +6,8 @@
 
 /* Das Personenfenster (die Reihenfolge steht in PERSON_ORDER, nicht hier). */
 import './lastContactSection';
+import './contactSection';
+import '../calendar/personSection';
 import './cameInSection';
 import './groupsSection';
 import '../forms/personSection';
@@ -14,10 +16,15 @@ import '../chat/personSection';
 import '../cogita/personSection';
 import './notesSection';
 
+/* Die Quellen des letzten Kontakts (`traces.ts`), die kein eigener Abschnitt mitbringt. */
+import '../phone/personTraces';
+import './textTraces';
+
 /* Das Gruppenfenster. */
 import './groupPeopleSection';
 import './subgroupsSection';
 import './thingsSection';
+import './blueprintSection';
 import './historySection';
 
 /* Die Dinge einer Gruppe, je Modul. */

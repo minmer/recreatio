@@ -1,6 +1,6 @@
 {
   "view": {
-    "areas": "Bereiche",
+    "areas": "Gruppen",
     "wspolnoty": "Gemeinschaften",
     "calendar": "Kalender",
     "tasks": "Aufgaben",
@@ -23,7 +23,8 @@
     "account": "Konto",
     "sprawy": "Anliegen",
     "widok": "Ansicht",
-    "klasa": "Klasse"
+    "klasa": "Klasse",
+    "people": "Personen"
   },
   "routes": {
     "noSlug": "Der Teil \"{route}\" benennt keine einzelnen Dinge — \"{slug}\" gehört nicht dahinter."

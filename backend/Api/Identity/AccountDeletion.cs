@@ -47,7 +47,8 @@ public static class AccountDeletion
         app.MapPost("/auth/account/delete", DeleteAsync);
     }
 
-    public sealed record DeleteRequest(string LoginId, string PasswordKeyBase64Url);
+    /// <summary>Der PasswordKey (erste Art) oder der SignInKey (eigene Schlüssel, 0154) — einer von beiden.</summary>
+    public sealed record DeleteRequest(string LoginId, string? PasswordKeyBase64Url, string? SignInKeyBase64Url = null);
 
     /* -- Vorschau ----------------------------------------------------------- */
 
@@ -69,7 +70,10 @@ public static class AccountDeletion
                 (SELECT COUNT(*) FROM #doomed d JOIN app.role r ON r.id = d.id WHERE r.kind = N'person'),
                 (SELECT COUNT(*) FROM app.chat_message
                   WHERE author_role_id IN (SELECT id FROM #doomed) AND deleted_at IS NULL),
-                (SELECT COUNT(*) FROM app.account_key WHERE account_id = @account);
+                (SELECT COUNT(*) FROM app.account_key WHERE account_id = @account),
+                /* 2026-12-25 (0151) — my own notes in the areas that go (entries, not their versions). */
+                (SELECT COUNT(*) FROM app.library_entry e JOIN app.library l ON l.id = e.library_id
+                  WHERE l.kind = N'notes' AND l.area_id IN (SELECT id FROM #dead) AND e.deleted_at IS NULL);
 
             SELECT d.id FROM #doomed d JOIN app.role r ON r.id = d.id WHERE r.kind IN (N'role', N'group');
 
@@ -91,7 +95,7 @@ public static class AccountDeletion
             """, connection);
         cmd.Parameters.AddWithValue("@account", who.Value.AccountId);
 
-        int persons, messages, devices;
+        int persons, messages, devices, notes;
         var offices = new List<string>();
         var deleted = new List<object>();
         var orphaned = new List<object>();
@@ -104,6 +108,7 @@ public static class AccountDeletion
             persons = reader.GetInt32(0);
             messages = reader.GetInt32(1);
             devices = reader.GetInt32(2);
+            notes = reader.GetInt32(3);
 
             await reader.NextResultAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted)) offices.Add(Ids.ToText(reader.GetGuid(0)));
@@ -129,6 +134,7 @@ public static class AccountDeletion
             persons,
             messages,
             devices,
+            notes,
             offices,
             deletedAreas = deleted,
             orphanedAreas = orphaned,
@@ -153,15 +159,16 @@ public static class AccountDeletion
             return;
         }
 
+        var own = body.SignInKeyBase64Url is not null;
         byte[] passwordKey;
-        try { passwordKey = Base64Url.Decode(body.PasswordKeyBase64Url ?? string.Empty); }
+        try { passwordKey = Base64Url.Decode((own ? body.SignInKeyBase64Url : body.PasswordKeyBase64Url) ?? string.Empty); }
         catch (FormatException) { passwordKey = []; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         try
         {
             if (passwordKey.Length != Password.OutputBytes
-                || !await PasswordMatchesAsync(connection, who.Value.AccountId, passwordKey, ctx.RequestAborted))
+                || !await PasswordMatchesAsync(connection, who.Value.AccountId, passwordKey, own, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status403Forbidden, "Hasło się nie zgadza.");
                 return;
@@ -235,17 +242,20 @@ public static class AccountDeletion
         return removed;
     }
 
+    /// <summary>Gegen den Prüfwert der Art, mit der der Browser kommt; eine geschlossene Art (NULL) passt nie.</summary>
     private static async Task<bool> PasswordMatchesAsync(
-        SqlConnection connection, Guid accountId, byte[] passwordKey, CancellationToken ct)
+        SqlConnection connection, Guid accountId, byte[] key, bool own, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand(
-            "SELECT login_salt, login_verifier FROM app.account WHERE id = @id;", connection);
+        if (own && !await OwnKeys.ReadyAsync(connection, ct)) return false;
+        await using var cmd = new SqlCommand(own
+            ? "SELECT own_login_salt, own_login_verifier FROM app.account WHERE id = @id;"
+            : "SELECT login_salt, login_verifier FROM app.account WHERE id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", accountId);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct)) return false;
+        if (!await reader.ReadAsync(ct) || reader.IsDBNull(0) || reader.IsDBNull(1)) return false;
 
-        return Password.VerifyLogin(passwordKey, (byte[])reader[0], (byte[])reader[1]);
+        return Password.VerifyLogin(key, (byte[])reader[0], (byte[])reader[1]);
     }
 
     /* -- Was NUR diesem Konto gehört ----------------------------------------- */

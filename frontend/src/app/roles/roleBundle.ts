@@ -15,10 +15,14 @@
  * </code>
  *
  * Eine Hülle, die nicht aufgeht, nimmt den anderen nichts — sie wird übergangen.
+ *
+ * 0154 — liegt neben dem RSA-Umschlag die zweite Hülle unter dem Schlüssel der haltenden Rolle (`sealedHeld`), geht
+ * sie zuerst auf (`openEnvelope`). Geschrieben wird von hier nichts: ein Link und ein Platz sind kein Konto.
  */
 
 import { epochAad } from '../areas/area';
-import { aad, Field, fromBase64Url, open, unwrapKey } from '../core/crypto';
+import { aad, Field, fromBase64Url, open } from '../core/crypto';
+import { heldEpochAad, openEnvelope } from '../core/keys';
 
 interface BundleRole {
   readonly roleId: string;
@@ -36,8 +40,10 @@ interface BundleArea {
 
 export interface RoleBundle {
   readonly roles: readonly BundleRole[];
-  readonly roleGrants: readonly { readonly holderRoleId: string; readonly roleId: string; readonly sealedBlob: string }[];
-  readonly epochGrants: readonly { readonly roleId: string; readonly areaId: string; readonly epoch: number; readonly sealedBlob: string }[];
+  readonly roleGrants: readonly { readonly holderRoleId: string; readonly roleId: string; readonly sealedBlob: string | null; readonly sealedHeld?: string | null }[];
+  readonly epochGrants: readonly {
+    readonly roleId: string; readonly areaId: string; readonly epoch: number; readonly sealedBlob: string | null; readonly sealedHeld?: string | null;
+  }[];
   readonly areas: readonly BundleArea[];
 }
 
@@ -50,6 +56,7 @@ interface Walked {
 
 const wrapAad = (roleId: string) => aad('kernel', 'role', roleId, Field.RoleWrapPrivate, 1);
 const grantAad = (roleId: string) => aad('kernel', 'role_grant', roleId, Field.RoleWrapPrivate, 1);
+const heldAad = (roleId: string) => aad('kernel', 'role_grant', roleId, Field.RoleGrantHeld, 1);
 
 /** Den Weg gehen — von den Ausgangsschlüsseln, so weit die Hüllen reichen. */
 export async function walkBundle(start: ReadonlyMap<string, Uint8Array>, bundle: RoleBundle | null | undefined): Promise<Walked> {
@@ -58,24 +65,33 @@ export async function walkBundle(start: ReadonlyMap<string, Uint8Array>, bundle:
   if (bundle === null || bundle === undefined) return { roleKeys, areaKeys };
 
   const byId = new Map(bundle.roles.map((r) => [r.roleId, r]));
-  const wraps = new Map<string, Uint8Array>();
+  /* Der RSA-Schlüssel einer Rolle — erst, wenn eine Hülle ihn braucht, und einmal. */
+  const wraps = new Map<string, Promise<Uint8Array>>();
+  const wrapOf = (roleId: string, key: Uint8Array) => (): Promise<Uint8Array> => {
+    let had = wraps.get(roleId);
+    if (had === undefined) {
+      const sealed = byId.get(roleId)?.wrapPrivateSealed ?? null;
+      had = sealed === null ? Promise.reject(new Error(roleId)) : open(key, wrapAad(roleId), fromBase64Url(sealed));
+      had.catch(() => undefined);
+      wraps.set(roleId, had);
+    }
+    return had;
+  };
+  const visited = new Set<string>();
   let frontier = [...roleKeys.keys()];
 
   while (frontier.length > 0) {
     const next: string[] = [];
     for (const roleId of frontier) {
-      const sealed = byId.get(roleId)?.wrapPrivateSealed ?? null;
       const key = roleKeys.get(roleId);
-      if (sealed === null || key === undefined || wraps.has(roleId)) continue;
-
-      let wrapPrivate: Uint8Array;
-      try { wrapPrivate = await open(key, wrapAad(roleId), fromBase64Url(sealed)); } catch { continue; }
-      wraps.set(roleId, wrapPrivate);
+      if (key === undefined || visited.has(roleId)) continue;
+      visited.add(roleId);
 
       for (const grant of bundle.roleGrants) {
         if (grant.holderRoleId !== roleId || roleKeys.has(grant.roleId)) continue;
         try {
-          roleKeys.set(grant.roleId, await unwrapKey(wrapPrivate, grantAad(grant.roleId), fromBase64Url(grant.sealedBlob)));
+          const got = await openEnvelope(key, wrapOf(roleId, key), grantAad(grant.roleId), heldAad(grant.roleId), grant.sealedBlob, grant.sealedHeld);
+          roleKeys.set(grant.roleId, got.key);
           next.push(grant.roleId);
         } catch { /* übergangen */ }
       }
@@ -84,10 +100,11 @@ export async function walkBundle(start: ReadonlyMap<string, Uint8Array>, bundle:
   }
 
   for (const grant of bundle.epochGrants) {
-    const wrapPrivate = wraps.get(grant.roleId);
-    if (wrapPrivate === undefined || areaKeys.get(grant.areaId)?.has(grant.epoch) === true) continue;
+    const holderKey = roleKeys.get(grant.roleId);
+    if (holderKey === undefined || areaKeys.get(grant.areaId)?.has(grant.epoch) === true) continue;
     try {
-      const key = await unwrapKey(wrapPrivate, epochAad(grant.areaId, grant.epoch), fromBase64Url(grant.sealedBlob));
+      const { key } = await openEnvelope(holderKey, wrapOf(grant.roleId, holderKey), epochAad(grant.areaId, grant.epoch),
+        heldEpochAad(grant.areaId, grant.epoch), grant.sealedBlob, grant.sealedHeld);
       const epochs = areaKeys.get(grant.areaId) ?? new Map<number, Uint8Array>();
       epochs.set(grant.epoch, key);
       areaKeys.set(grant.areaId, epochs);

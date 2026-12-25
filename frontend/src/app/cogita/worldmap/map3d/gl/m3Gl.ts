@@ -21,7 +21,7 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
-import { WALKER_H, walkerAt, walkerColour, walkerHeight, walkersShown } from '../m3Walkers';
+import { WALKER_H, walkerAt, walkerColour, walkerHeight, walkersShown, type WalkClock } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { ease, WALK_MS, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
@@ -46,6 +46,8 @@ export interface FrameIn {
   readonly model: M3Model;
   readonly anim: M3Anim;
   readonly now: number;
+  /** 2026-12-25 — the people's clock (`m3Walkers.WalkClock`): their free walk stands while the whole island is in view. */
+  readonly walk?: WalkClock;
   readonly cam: CamMatrices;
   readonly yaw: number;
   readonly vp: { readonly w: number; readonly h: number; readonly dpr: number };
@@ -358,7 +360,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     if (!station) {
       const wScale = walkerHeight(pxK * Math.max(1, f.focus?.dist ?? 1), tier) / FIGURE_H;
       for (const sw of walkersShown(inp.walkers, tier)) {
-        const p = walkerAt(sw, now, f.motion);
+        const p = walkerAt(sw, now, f.motion, f.walk);
         figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key)?.over === true, f.near?.get(sw.key)?.ms ?? null, f.motion, sw.waits !== undefined) });
       }
     }

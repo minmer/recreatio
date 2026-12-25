@@ -86,7 +86,8 @@
     "controllers": "These data controllers will stop applying — forms, bookings and conversations of these areas will accept nothing until someone names a new one:",
     "typeLogin": "Type the account name: <b>{login}</b>",
     "password": "Password",
-    "go": "Delete the account forever"
+    "go": "Delete the account forever",
+    "notes": "your own notes ({count}) with all their versions and files;"
   },
   "seats": {
     "title": "My places",

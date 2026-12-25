@@ -224,10 +224,10 @@
     }
   },
   "publish": {
-    "target": "Wo Besucher lesen",
+    "target": "Wo es gelesen wird",
     "chooseTarget": "— wählen —",
-    "targetHint": "Dort entsteht eine öffentliche Ausgabe der Predigt; das Original mit deinen Notizen bleibt hier.",
-    "noTarget": "Zum Veröffentlichen brauchst du ein Skriptorium in einem öffentlichen Bereich (den Besucher der Seite lesen dürfen), in dem du schreiben kannst.",
+    "targetHint": "Dort entsteht eine Ausgabe: in einem öffentlichen Bereich für alle Besucher, im Bereich einer Gruppe für ihre Mitglieder. Das Original mit deinen Notizen bleibt hier.",
+    "noTarget": "Um einen Text anderen zu geben, brauchst du ein Skriptorium in einem anderen Bereich, in dem du schreiben kannst: ein öffentliches für alle, das einer Gruppe für ihre Mitglieder.",
     "makeTarget": "Skriptorien öffnen",
     "waiting": "Dieses Skriptorium zeigt Besuchern noch nichts: seine älteren Einträge warten auf deine Entscheidung. Die Freigabe gilt für alles darin.",
     "settle": "Besuchern dieses Skriptorium zeigen",

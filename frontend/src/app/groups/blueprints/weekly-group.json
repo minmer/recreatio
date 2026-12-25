@@ -1,0 +1,24 @@
+{
+  "format": "recreatio/community",
+  "version": 1,
+  "name": "Weekly group",
+  "positions": [
+    { "key": "leaders", "name": "Leaders", "words": { "en": "Leaders", "de": "Leitung", "pl": "Prowadzący" }, "rights": "lead", "link": { "days": 365 } },
+    { "key": "members", "name": "Members", "words": { "en": "Members", "de": "Mitglieder", "pl": "Członkowie" }, "rights": "member", "link": { "days": 365 } }
+  ],
+  "blueprints": [
+    {
+      "key": "weekly-group",
+      "name": "Weekly group",
+      "words": { "en": "A group that meets every week", "de": "Eine Gruppe, die sich jede Woche trifft", "pl": "Grupa, która spotyka się co tydzień" },
+      "positions": ["leaders", "members"],
+      "things": ["chat", "calendar"],
+      "settings": {
+        "life": { "duration": "permanent", "rhythm": "weekly", "open": "invite" },
+        "intake": { "mode": "link" },
+        "tools": { "chat": true, "calendar": true, "attendance": true }
+      }
+    }
+  ],
+  "unit": { "key": "group", "name": "Weekly group", "from": "weekly-group" }
+}

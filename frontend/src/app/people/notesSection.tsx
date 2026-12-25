@@ -11,7 +11,7 @@
 
 import { useState } from 'react';
 
-import { fmtDate, useT } from '../core/i18n';
+import { fmtDate, t as tr, useT } from '../core/i18n';
 import { loadSeats } from '../seats/seat';
 import { Icon, type IconName } from '../ui/icons';
 import { memberLines } from './groupData';
@@ -19,8 +19,9 @@ import { namesFor } from './names';
 import { changeNotes, notesNow } from './notes';
 import {
   noteWithin, pairsWithin, refOfKey, setVerdict, suggestionsOf, undoPair,
-  type Candidate, type NotePair, type PeopleNotes
+  type Candidate, type NotePair, type PeopleNotes, type Suggestion
 } from './notesDoc';
+import { contactPeople, formPeople, registerPeople, within } from './knownPeople';
 import { PersonName } from './PersonName';
 import { personRef, refKey, type PersonRef } from './refs';
 import { PERSON_ORDER, registerPersonSection, type PersonInput, type SectionResult } from './sections';
@@ -29,7 +30,10 @@ import { areasNow, membersNow } from './sheetData';
 /** In so vielen Gruppen wird nach gleichen Namen gesucht (die ersten, in denen der Mensch steht). */
 const AREAS = 6;
 
-const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key' };
+/** So long the section waits for the forms; later they count as not looked at (and are ready the next time). */
+const FORMS_WAIT_MS = 10_000;
+
+const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key', contact: 'phone', household: 'home' };
 
 interface NotesData {
   doc: PeopleNotes;
@@ -38,8 +42,10 @@ interface NotesData {
   same: NotePair[];
   different: NotePair[];
   note: string;
-  suggestions: (Candidate & { place: string | null })[];
+  suggestions: (Suggestion & { place: string | null })[];
   names: ReadonlyMap<string, string>;
+  /** Where it did not look (rule 10): said, never hidden. */
+  missing: readonly string[];
 }
 
 async function notesFor(input: PersonInput): Promise<SectionResult<NotesData>> {
@@ -72,7 +78,21 @@ async function notesFor(input: PersonInput): Promise<SectionResult<NotesData>> {
     }
   }));
 
-  const own = input.refs.filter((r) => r.kind !== 'seat').map((r) => r.id);
+  /* 2026-12-25 — the address book, the registers where the person stands, the forms this account reads: equal numbers first. */
+  const known = await Promise.all([
+    contactPeople().catch(() => null),
+    ...areaIds.map((areaId) => registerPeople(areaId).catch(() => null)),
+    within(formPeople(), FORMS_WAIT_MS)
+  ]);
+  const missing = [...new Set(known.flatMap((k) => k?.missing ?? []))];
+  if (known[known.length - 1] === null) missing.push(tr('people.known.forms'));
+  const everyone = known.flatMap((k) => k?.people ?? []);
+  const mineKeys = new Set(input.refs.map(refKey));
+  const phones = [...new Set(everyone.filter((c) => mineKeys.has(refKey(c.ref))).flatMap((c) => c.phones ?? []))];
+  for (const c of everyone) if (!names.has(refKey(c.ref))) names.set(refKey(c.ref), c.name);
+  candidates.push(...everyone);
+
+  const own = input.refs.filter((r) => r.kind === 'person' || r.kind === 'link').map((r) => r.id);
   if (own.length > 0) for (const [id, name] of await namesFor(own, areaIds).catch(() => new Map<string, string>())) names.set(`person:${id}`, name);
   const name = input.hint.name ?? input.refs.map((r) => names.get(refKey(r)) ?? names.get(`person:${r.id}`)).find((n) => n !== undefined) ?? null;
 
@@ -88,8 +108,9 @@ async function notesFor(input: PersonInput): Promise<SectionResult<NotesData>> {
       same: pairsWithin(held.doc, input.refs, 'same'),
       different: pairsWithin(held.doc, input.refs, 'different'),
       note: noteWithin(held.doc, input.refs),
-      suggestions: suggestionsOf(held.doc, input.refs, name, candidates).map((c) => ({ ...c, place: placeOf(c.areaId) })),
-      names
+      suggestions: suggestionsOf(held.doc, input.refs, name, candidates, phones).map((c) => ({ ...c, place: c.place ?? placeOf(c.areaId) })),
+      names,
+      missing
     }
   };
 }
@@ -143,7 +164,8 @@ function NotesView({ data }: { data: NotesData }) {
           <ul className="wk-side-list" data-notes-suggest="">
             {data.suggestions.map((c) => (
               <li key={refKey(c.ref)}>
-                <span className="wk-side-main">{label(c.ref)}{c.place !== null && <span className="wk-side-quiet"> · {c.place}</span>}</span>
+                <span className="wk-side-main">{label(c.ref)}{c.place !== null && <span className="wk-side-quiet"> · {c.place}</span>}
+                  <span className="wk-side-quiet"> · {t(c.why === 'number' ? 'people.notes.sameNumber' : 'people.notes.sameName')}</span></span>
                 <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy} data-notes-same-btn=""
                   onClick={() => void act((doc) => setVerdict(doc, data.primary, c.ref, 'same', now()))}>{t('people.notes.same')}</button>
                 <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy}
@@ -179,6 +201,7 @@ function NotesView({ data }: { data: NotesData }) {
           <span className="wk-side-quiet">{t('people.notes.readOnly')}</span>
         </div>
       )}
+      {data.missing.length > 0 && <p className="wk-side-locked" data-notes-missing="">{t('people.lastContact.missing', { stores: data.missing.join(', ') })}</p>}
       {failed && <p className="wk-side-locked">{t('people.notes.failed')}</p>}
       <p className="wk-side-quiet">{t('people.notes.private')}</p>
     </div>

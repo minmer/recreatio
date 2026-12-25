@@ -468,5 +468,59 @@
     "sameDay": "„{now}” ~ „{was}” (ten sam dzień {date}, ta sama okazja)",
     "sameStart": "„{now}” ~ „{was}” (transkrypcja zaczyna się tak samo)",
     "versions": "Wersje obok siebie (to nie błąd): {list}"
+  },
+  "notes": {
+    "name": "Moje notatki",
+    "noOwnKeys": "Moje notatki potrzebują własnych kluczy. To konto jeszcze ich nie ma.",
+    "noMove": "Wpisy z moich notatek nigdy nie są przenoszone do innego zbioru.",
+    "forgetTooMany": "Najwyżej 200 wpisów, plików i dzienników importu naraz."
+  },
+  "forget": {
+    "button": "Zapomnij",
+    "ask": {
+      "one": "Zapomnieć ten wpis na zawsze?",
+      "few": "Zapomnieć {count} wpisy na zawsze?",
+      "many": "Zapomnieć {count} wpisów na zawsze?",
+      "other": "Zapomnieć {count} wpisu na zawsze?"
+    },
+    "goes": "Znika ze wszystkimi wersjami i plikami, z dzienników importu i z kosza. Tego nie da się cofnąć.",
+    "stays": "Zostaje tylko znacznik bez rodzaju, z samą datą dnia, aby twoje inne urządzenia usunęły swoją zapieczętowaną kopię przy następnej synchronizacji.",
+    "backups": "Zapieczętowana kopia zostaje w kopiach zapasowych bazy danych, dopóki nie zostaną nadpisane.",
+    "done": {
+      "one": "Zapomniano: {count} wpis.",
+      "few": "Zapomniano: {count} wpisy.",
+      "many": "Zapomniano: {count} wpisów.",
+      "other": "Zapomniano: {count} wpisu."
+    }
+  },
+  "topics": {
+    "title": {
+      "one": "{count} stary temat",
+      "few": "{count} stare tematy",
+      "many": "{count} starych tematów",
+      "other": "{count} starych tematów"
+    },
+    "lede": "Tematy nie są już rodzajem Biblioteki. Mogą stać się pytaniami wejścia Temat: węzłami indeksu w Skryptorium.",
+    "noScriptorium": "Nie ma Skryptorium, w którym piszesz.",
+    "start": "Zamień je w węzły indeksu",
+    "into": "Do którego Skryptorium",
+    "preview": "Pokaż, co się zmieni",
+    "newIndex": "Powstaje nowy indeks tematów z tymi węzłami:",
+    "intoIndex": "Te węzły trafią do istniejącego indeksu tematów:",
+    "skipped": "Już są, pominięte: {titles}",
+    "stay": "Stare wpisy zostają tutaj, dopóki ich nie usuniesz.",
+    "make": {
+      "one": "Utwórz {count} węzeł",
+      "few": "Utwórz {count} węzły",
+      "many": "Utwórz {count} węzłów",
+      "other": "Utwórz {count} węzłów"
+    },
+    "done": {
+      "one": "Utworzono {count} węzeł.",
+      "few": "Utworzono {count} węzły.",
+      "many": "Utworzono {count} węzłów.",
+      "other": "Utworzono {count} węzłów."
+    },
+    "indexName": "Moje pytania"
   }
 }

@@ -224,10 +224,10 @@
     }
   },
   "publish": {
-    "target": "Where visitors read",
+    "target": "Where it is read",
     "chooseTarget": "— choose —",
-    "targetHint": "A public edition of the sermon is made there; the original with your notes stays here.",
-    "noTarget": "To publish, you need a Scriptorium in a public area (one that the page’s visitors may read) where you can write.",
+    "targetHint": "An edition is made there: in a public area for every visitor, in a group’s area for its members. The original with your notes stays here.",
+    "noTarget": "To give a text to others, you need a Scriptorium in another area where you can write: a public one for everyone, a group’s for its members.",
     "makeTarget": "Open the Scriptoria",
     "waiting": "This Scriptorium does not show anything to visitors yet: its older entries wait for your decision. Letting them be seen applies to everything in it.",
     "settle": "Let visitors see this Scriptorium",

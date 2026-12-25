@@ -1,0 +1,29 @@
+{
+  "lead": "Deine Kontakte, die Personen der Rollen, die du leitest, die Personen mit persönlichem Link in den Gruppen, die du leitest, und die Mitglieder der Gruppen, die du leitest oder in denen du schreibst — jede Person einmal.",
+  "find": "Person finden",
+  "findPlaceholder": "Name, Gruppe, Rolle…",
+  "loading": "Deine Personen werden gesammelt…",
+  "failed": "Die Liste ließ sich gerade nicht sammeln.",
+  "refreshing": "wie auf diesem Gerät behalten, wird aufgefrischt",
+  "count": {
+    "one": "{count} Person",
+    "other": "{count} Personen"
+  },
+  "found": {
+    "one": "{count} Person gefunden",
+    "other": "{count} Personen gefunden"
+  },
+  "empty": "Noch niemand hier. Hier stehen deine Kontakte, die Personen der Rollen, die du leitest, und die Personen der Gruppen, die du leitest.",
+  "missing": {
+    "one": "Nicht angesehen: {names}",
+    "other": "{count} nicht angesehen: {names}"
+  },
+  "register": "Die Personen der Kartei stehen in der Kartei.",
+  "from": {
+    "contact": "Adressbuch",
+    "role": "Rolle „{name}“",
+    "roleUnnamed": "Eine Rolle, die du leitest",
+    "seat": "Persönlicher Link in „{group}“",
+    "member": "In „{group}“"
+  }
+}

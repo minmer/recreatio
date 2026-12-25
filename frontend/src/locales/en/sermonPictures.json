@@ -84,7 +84,8 @@
     "import": "Import package",
     "cancel": "Choose another",
     "imported": "Package imported.",
-    "partly": "The entries are saved, and {count} of {total} files. Then it stopped: {reason} Choose the same package again — only the missing files are uploaded."
+    "partly": "The entries are saved, and {count} of {total} files. Then it stopped: {reason} Choose the same package again — only the missing files are uploaded.",
+    "unusedFits": "{path} is named nowhere in the document; by its name it belongs to the delivery of {date} ({title}). Name it there to store it."
   },
   "picture": {
     "notImage": "{name} is not a picture.",

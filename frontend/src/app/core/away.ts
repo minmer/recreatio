@@ -12,6 +12,8 @@
  * <code>
  *   salt              das Salz des Kontos (offen auch beim Dienst: `/auth/salt`)
  *   masterKeySealed   die Hülle des Hauptschlüssels unter dem PasswordKey — der Beweis des Passworts
+ *   ownSalt,          0154, bei eigenen Schlüsseln: ihr Salz und die Hülle desselben Hauptschlüssels unter dem
+ *   ownMasterSealed   OpenKey. Hat das Gerät sie, gilt diese Art; sonst die erste.
  * </code>
  *
  * versiegelt unter dem Geräteschlüssel (in der App im Android Keystore). Kein Passwort, kein PasswordKey, kein
@@ -31,9 +33,9 @@ import { aad, derive, Field, fromBase64Url, KEY_SIZE, openText, sealText, toBase
 import { idbDelete, idbGet, idbKeys, idbPut } from './idb';
 import { t } from './i18n';
 import { device, knownDevice } from './kept';
-import { openMasterKey } from './keys';
+import { openMasterKey, openOwnMaster } from './keys';
 import { native } from './platform';
-import { heldKeyOf, keepsKey, passwordKeyFor, passwordSalt, signInWithKey, unlockAway, WorkspaceError, type Who } from './session';
+import { accountSalts, heldKeyOf, keepsKey, masterKeyFor, signInWithKey, unlockAway, WorkspaceError, type Who } from './session';
 
 /**
  * Wo sich die Seite ohne Netz öffnet: in der App. Im Browser gibt es dafür keinen Grund, etwas abzulegen — und im
@@ -48,7 +50,11 @@ export interface AwayAccount {
   readonly loginId: string;
   /** Base64URL. */
   readonly salt: string;
+  /** '' — das Konto hat keine erste Art (mehr). */
   readonly masterKeySealed: string;
+  /** 0154 — Base64URL; beide oder keines. Ein Gerät von vorher hat sie nicht. */
+  readonly ownSalt?: string;
+  readonly ownMasterSealed?: string;
   readonly savedAt: number;
 }
 
@@ -101,15 +107,20 @@ export async function openAway(deviceKey: Uint8Array, accountId: string, sealed:
   if (typeof one.loginId !== 'string' || typeof one.salt !== 'string' || typeof one.masterKeySealed !== 'string' || one.accountId !== accountId) {
     throw new Error(t('core.away.unreadable'));
   }
-  return { accountId, loginId: one.loginId, salt: one.salt, masterKeySealed: one.masterKeySealed, savedAt: typeof one.savedAt === 'number' ? one.savedAt : 0 };
+  const own = typeof one.ownSalt === 'string' && typeof one.ownMasterSealed === 'string' ? { ownSalt: one.ownSalt, ownMasterSealed: one.ownMasterSealed } : {};
+  return { accountId, loginId: one.loginId, salt: one.salt, masterKeySealed: one.masterKeySealed, ...own, savedAt: typeof one.savedAt === 'number' ? one.savedAt : 0 };
 }
 
 /**
- * Prüft das Passwort ohne Dienst: Argon2id mit dem Salz des Geräts, dann die Hülle des Hauptschlüssels. Gibt
- * den Hauptschlüssel — oder wirft. Der PasswordKey bleibt in diesem Tab (`unlockAway`), für `resumeAway`.
+ * Prüft das Passwort ohne Dienst: Argon2id mit dem Salz des Geräts, dann die Hülle des Hauptschlüssels — die der eigenen
+ * Schlüssel, wenn das Gerät sie hat, sonst die der ersten Art. Gibt den Hauptschlüssel — oder wirft. Der Schlüssel
+ * bleibt in diesem Tab (`unlockAway`), für `resumeAway`.
  */
 export const proveAway = (account: AwayAccount, password: string): Promise<Uint8Array> =>
-  unlockAway(account.loginId, password, fromBase64Url(account.salt), (key) => openMasterKey(account.accountId, key, account.masterKeySealed));
+  account.ownSalt !== undefined && account.ownMasterSealed !== undefined
+    ? unlockAway(account.loginId, password, fromBase64Url(account.ownSalt),
+        (key) => openOwnMaster(account.accountId, key, account.ownMasterSealed!), 'own')
+    : unlockAway(account.loginId, password, fromBase64Url(account.salt), (key) => openMasterKey(account.accountId, key, account.masterKeySealed));
 
 /* -- Was das Gerät hält ------------------------------------------------------------------------- */
 
@@ -139,11 +150,15 @@ export async function keepAway(who: Who): Promise<void> {
   const row = await idbGet<{ sealed: string }>(STORE, accountSlot(who.accountId));
   if (row !== null) {
     const had = await openAway(on.key, who.accountId, row.sealed).catch(() => null);
-    if (had !== null && had.masterKeySealed === who.masterKeySealed && had.loginId === who.loginId) return;
+    if (had !== null && had.masterKeySealed === (who.masterKeySealed ?? '') && had.ownMasterSealed === (who.ownMasterSealed ?? undefined)
+      && had.loginId === who.loginId) return;
   }
+  const salts = await accountSalts(who.loginId);
+  const own = salts.own !== null && typeof who.ownMasterSealed === 'string'
+    ? { ownSalt: toBase64Url(salts.own), ownMasterSealed: who.ownMasterSealed } : {};
   const account: AwayAccount = {
-    accountId: who.accountId, loginId: who.loginId, salt: toBase64Url(await passwordSalt(who.loginId)),
-    masterKeySealed: who.masterKeySealed, savedAt: Date.now()
+    accountId: who.accountId, loginId: who.loginId, salt: toBase64Url(salts.first),
+    masterKeySealed: who.masterKeySealed ?? '', ...own, savedAt: Date.now()
   };
   await idbPut(STORE, accountSlot(who.accountId), { sealed: await sealAway(on.key, account), accountId: who.accountId, savedAt: account.savedAt });
 }
@@ -216,7 +231,10 @@ export async function signInAway(typed: string, password: string): Promise<AwayS
   if (current !== null) current.key.fill(0);
   current = {
     accountId: account.accountId, loginId: account.loginId, key,
-    who: { accountId: account.accountId, loginId: account.loginId, masterKeySealed: account.masterKeySealed, keyKeeping: 'kept' }
+    who: {
+      accountId: account.accountId, loginId: account.loginId, masterKeySealed: account.masterKeySealed === '' ? null : account.masterKeySealed,
+      ownMasterSealed: account.ownMasterSealed ?? null, ownKeys: account.ownMasterSealed !== undefined, keyKeeping: 'kept'
+    }
   };
   changed();
   return current;
@@ -224,14 +242,14 @@ export async function signInAway(typed: string, password: string): Promise<AwayS
 
 /**
  * Der Schlüssel der Abschriften für ein angemeldetes Konto: aus der Anmeldung ohne Netz, sonst aus dem
- * PasswordKey, den dieser Tab hält. `null`: er hält keinen (die Karte fragt nach dem Passwort).
+ * Schlüssel, den dieser Tab hält (gleich welcher Art: derselbe Hauptschlüssel). `null`: er hält keinen (die Karte
+ * fragt nach dem Passwort).
  */
 export async function awayKeyOf(who: Who): Promise<Uint8Array | null> {
   if (current !== null && current.accountId === who.accountId) return current.key;
-  const key = await passwordKeyFor(who).catch(() => null);
-  if (key === null) return null;
   try {
-    const master = await openMasterKey(who.accountId, key, who.masterKeySealed);
+    const master = await masterKeyFor(who);
+    if (master === null) return null;
     const out = await awayKeyFrom(master, who.accountId);
     master.fill(0);
     return out;
@@ -242,7 +260,7 @@ export async function awayKeyOf(who: Who): Promise<Uint8Array | null> {
 
 /**
  * Das Netz ist zurück, und der Dienst kennt keine Sitzung (abgelaufen, die App frisch gestartet): mit dem
- * PasswordKey der Anmeldung ohne Netz anmelden. `null`: niemand ist ohne Netz angemeldet, oder es gelang nicht.
+ * Schlüssel der Anmeldung ohne Netz anmelden (in seiner Art). `null`: niemand ist ohne Netz angemeldet, oder es gelang nicht.
  */
 export async function resumeAway(): Promise<Who | null> {
   if (current === null) return null;

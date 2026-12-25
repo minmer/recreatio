@@ -50,11 +50,12 @@ function keepInBox(box: HTMLElement | null, row: Element | null | undefined): vo
 /* -- Tabs -------------------------------------------------------------------------------------------------------------------- */
 
 /** The four views. With `href` they are links (the workspace keeps view, point and delivery in the address), else buttons. */
-export function ViewTabs({ view, href, onView, has }: { view: SermonViewKind; href?: (v: SermonViewKind) => string; onView?: (v: SermonViewKind) => void; has?: (v: SermonViewKind) => boolean }) {
+export function ViewTabs({ view, href, onView, has, only }: { view: SermonViewKind; href?: (v: SermonViewKind) => string; onView?: (v: SermonViewKind) => void; has?: (v: SermonViewKind) => boolean; only?: readonly SermonViewKind[] }) {
   const t = useT();
+  /* 2026-12-25 — only the views this text has (`viewsOf`), and the one shown */
   return (
     <nav className="wk-seg sm-pg-views" aria-label={t('sermonPage.views.label')}>
-      {SERMON_VIEWS.map((v) => {
+      {SERMON_VIEWS.filter((v) => only === undefined || only.includes(v) || v === view).map((v) => {
         const cls = `wk-seg-opt${v === view ? ' wk-seg-on' : ''}${has !== undefined && !has(v) ? ' is-empty' : ''}`;
         return href !== undefined
           ? <a key={v} className={cls} href={href(v)} aria-current={v === view ? 'page' : undefined} title={t(`sermonPage.views.says.${v}`)} data-sermon-view={v}>{t(`sermonPage.views.${v}`)}</a>

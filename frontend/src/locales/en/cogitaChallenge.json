@@ -54,8 +54,7 @@
       "one": "{count} question is still missing",
       "other": "{count} questions are still missing"
     },
-    "skip": "Tap to go on",
-    "guest": "Not quite. That was an easier question; nobody here changes"
+    "skip": "Tap to go on"
   },
   "ask": {
     "circle": {
@@ -93,7 +92,7 @@
       "one": "{names} is yours now.",
       "other": "{names} are yours now."
     },
-    "wonNone": "No guardian has given way yet this time. Everything that was already yours stays yours.",
+    "wonNone": "No guardian has come over to your side yet this time. Everything that was already yours stays yours.",
     "close": {
       "one": "{name}: only {count} question was missing.",
       "other": "{name}: only {count} questions were missing."
@@ -135,5 +134,24 @@
       "one": "{count} try left of {all}",
       "other": "{count} tries left of {all}"
     }
+  },
+  "repeat": {
+    "row": {
+      "one": "Repeat in the arena · {count} question",
+      "other": "Repeat in the arena · {count} questions"
+    },
+    "says": "Only the guardians with something due come; each keeps his colour",
+    "title": "Repetition: {name}",
+    "gather": "The guardians with something to repeat step into the arena",
+    "done": {
+      "one": "{names}: everything repeated",
+      "other": "{names}: everything repeated"
+    },
+    "doneTitle": "Everything due is repeated",
+    "won": {
+      "one": "{names}: everything due is repeated.",
+      "other": "{names}: everything due is repeated."
+    },
+    "wonNone": "Nothing is fully repeated yet this time. Every right answer counts."
   }
 }

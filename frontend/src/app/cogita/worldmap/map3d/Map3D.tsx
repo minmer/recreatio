@@ -34,17 +34,18 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
-import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerLead } from './m3Walkers';
+import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, WalkClock, type M3Walker, type WalkerLead } from './m3Walkers';
 import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
 import { GuardianFrame } from './m3GuardianFrame';
 import { drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
+import { drawLockBadge } from '../regions/rgDraw';
 import type {
   Box, M3Badge, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -103,6 +104,8 @@ export interface Map3DProps {
   readonly className?: string;
 }
 
+/** 2026-12-25 — the closed badge shows on a building at least this wide on the screen (px, half width). */
+const BADGE_MIN = 3;
 const NAME_PX = 13, SUB_PX = 11, TOWER_PX = 11;
 /** 2026-12-23 (STORY) — how close the camera comes to her (world units round her; a tower and its neighbourhood fit), and the longest leg (C.5.4). */
 const STORY_NEAR = 70;
@@ -221,6 +224,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const flight = useRef<Flight | null>(null);
   /** 2026-12-23 (STORY) — whose story runs and her leg (kept over a new input: the model's walkers are rebuilt with it). */
   const led = useRef<{ readonly story: string; readonly lead: WalkerLead } | null>(null);
+  /* 2026-12-25 (owner: "in the full view of the whole island … a single person hasn't to be animated") — the people's clock: it stands
+     while the view shows the whole island (or a region of regions) and runs on from there closer up (`m3Walkers.WalkClock`). */
+  const walk = useRef(new WalkClock());
   /** 2026-12-24 (GUARDIANS-ORDER) — the guardians in this frame (poses, lights, the light on the paths, flowers) and where they stood on the screen. */
   const guards = useRef(new GuardianFrame());
   const talks = useRef(new TalkTrack());
@@ -241,6 +247,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const vp = useRef<Viewport & { dpr: number }>({ w: 360, h: 480, dpr: 1 });
   const mats = useRef<CamMatrices | null>(null);
   const raf = useRef(0);
+  /** 2026-12-25 — the frame asked for is a frame at rest (the sharp one, a walker's step): a flight or a gesture replaces it by the loop. */
+  const rafRest = useRef(false);
   const frames = useRef(0);
   const status = useRef<'loading' | 'ready' | 'failed'>('loading');
   const firstAt = useRef(0);
@@ -335,7 +343,11 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   };
 
   const kick = useCallback(() => {
-    if (raf.current !== 0 || typeof requestAnimationFrame === 'undefined') return;
+    if (typeof requestAnimationFrame === 'undefined') return;
+    /* 2026-12-25 (found measuring the island view): a flight that began while a frame at rest was asked for stood after one step —
+       that frame does not chain the loop. Now it gives way to the loop. */
+    if (raf.current !== 0) { if (!rafRest.current) return; cancelAnimationFrame(raf.current); }
+    rafRest.current = false;
     raf.current = requestAnimationFrame(tick);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -368,6 +380,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     mats.current = M;
     const L = limits.current;
     const ratio = L === null ? 1 : c.dist / L.islandDist;
+    /* 2026-12-25 — the whole island in view (the camera at the island's distance) or a region of regions: the people stand. */
+    walk.current.hold(m.input.level < 2 || (L !== null && levelOf(c.dist, L.steps) === 0), now);
     const d0 = detailOf(ratio, m.input.level);
     const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
     const mouse = mouseAt.current, near = new Map<string, { ms: number; over: boolean }>();
@@ -396,7 +410,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const guardOn = gf.n + gf.nFlowers + gf.sink.size !== 0;
     try {
       const t0 = performance.now();
-      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist }, near,
+      r.frame({ model: m, anim: anim.current, now, walk: walk.current, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist }, near,
         guardians: guardOn ? guardDraw.current : null,
         outline: { now: olNow.current.ol, nowA: outlineAlpha(now - olNow.current.t0, motionRef.current !== 'off'), was: olWas.current.ol, wasA: 1 - outlineAlpha(now - olWas.current.t0, motionRef.current !== 'off') } });
       frameMs.current = sharp || first ? { ...frameMs.current, sharp: performance.now() - t0 } : { ...frameMs.current, moving: performance.now() - t0 };
@@ -460,6 +474,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     sharpTimer.current = window.setTimeout(() => {
       sharpTimer.current = 0;
       if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready') return;
+      rafRest.current = true;
       raf.current = requestAnimationFrame((now) => {
         raf.current = 0;
         const m = model.current, c = cam.current;
@@ -482,7 +497,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const travel = false;
     /* Feedback 2026-12-19 (points 7 + 9): the hubs' gems turn and the story walkers walk at rest too — frames at a calm rate (the phone
        slower); nothing with reduced motion (they stand still then). */
-    const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined);
+    /* 2026-12-25: and only while their clock runs (the whole island in view: they stand — no frames). */
+    const walkers = !walk.current.still && inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined);
     const gems = false;
     const breathe = false;
     if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems && !anim.current.walking(performance.now()))) return;
@@ -492,6 +508,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (typeof document !== 'undefined' && document.hidden) return;
       /* Under a place of the stage: nothing is drawn (a software renderer would pile frames up); looked at again in a moment. */
       if (!seenCanvas(glCanvas.current)) { pulseTimer.current = window.setTimeout(schedulePulse, REST_LOOK_MS); return; }
+      rafRest.current = true;
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
     /* 2026-12-24 (the mood): contested fields breathe at ~0.3 Hz now — three sharp frames a second are enough (was six). */
     }, travel ? 33 : walkers || anim.current.walking(performance.now()) ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 330);
@@ -620,6 +637,21 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         ctx.fillStyle = css(halo); ctx.font = `700 ${SUB_PX - 1}px ${fontFamily.current}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(st.mark, p.x, p.y + 0.5);
       }
+    }
+    /* 2026-12-25 (owner) — a story or laboratory not open yet: the closed badge (the people's lock on a disc) at the top right of its building
+       (fixed size); none while the building is too small on the screen to be seen (BADGE_MIN px half width): no lock floating alone. */
+    for (const l of inp.labs) {
+      if (l.closed !== true) continue;
+      const h = groundAt(m, l.x, l.y, amp) + labSize(l).flat * 0.9, p = projectGround(M, v, l.x, l.y, h), q = projectGround(M, v, l.x + labSize(l).half, l.y, h);
+      const half = Math.hypot(q.x - p.x, q.y - p.y);
+      if (p.w <= 0 || half < BADGE_MIN || p.x < -40 || p.y < -40 || p.x > v.w + 40 || p.y > v.h + 40) continue;
+      drawLockBadge(ctx, p.x + Math.min(40, Math.max(10, 0.6 * half)), p.y - 6, ink, halo, l.dim ? 0.6 : 1);
+    }
+    for (const b of inp.buildings) {
+      if (b.closed !== true) continue;
+      const g = groundAt(m, b.x, b.y, amp), sz = buildingSize(b), p = projectGround(M, v, b.x, b.y, g + sz.h + 2), q = projectGround(M, v, b.x + sz.half, b.y, g + sz.h + 2);
+      if (p.w <= 0 || Math.hypot(q.x - p.x, q.y - p.y) < BADGE_MIN || p.x < -40 || p.y < -40 || p.x > v.w + 40 || p.y > v.h + 40) continue;
+      drawLockBadge(ctx, p.x + 10, p.y - 8, ink, halo, b.dim ? 0.6 : 1);
     }
 
     /*
@@ -763,7 +795,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
 
   /** A story walker on the screen: its feet and the top of its head. */
   function walkerOnScreen(sw: M3Walker, now: number, M: CamMatrices) {
-    const m = model.current!, v = vp.current, q = walkerAt(sw, now, motionRef.current), g = groundAt(m, q.x, q.y, ampNow(now));
+    const m = model.current!, v = vp.current, q = walkerAt(sw, now, motionRef.current, walk.current), g = groundAt(m, q.x, q.y, ampNow(now));
     const perPx = ((2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h)) * Math.max(1, cam.current?.dist ?? 1);
     return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current) * (sw.waits === undefined ? 1 : SIT_H)) };
   }
@@ -939,10 +971,11 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (tw === undefined) return null;
       p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
     } else {
-      const rb = m.input.ribbons.find((r) => r.key === `lane:${id}`);
-      if (rb === undefined || rb.points.length < 2) return null;
-      const k = Math.floor(rb.points.length / 4) * 2;
-      const x = rb.points[k]!, y = rb.points[k + 1]!;
+      /* 2026-12-25: a lane's own line (the ribbons are strands of the trails now). */
+      const pts = m.input.laneLines?.get(id) ?? m.input.ribbons.find((r) => r.key === `lane:${id}` || r.paths?.includes(id) === true)?.points;
+      if (pts === undefined || pts.length < 2) return null;
+      const k = Math.floor(pts.length / 4) * 2;
+      const x = pts[k]!, y = pts[k + 1]!;
       p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1);
     }
     if (p.w <= 0 || p.x < 0 || p.y < 0 || p.x > v.w || p.y > v.h) return null;
@@ -978,7 +1011,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     downTo: (story: string) => {
       const m = model.current, sw = m?.input.walkers?.find((w) => w.id === story);
       if (m === null || sw === undefined) return 0;
-      const q = walkerAt(sw, performance.now(), motionRef.current);
+      const q = walkerAt(sw, performance.now(), motionRef.current, walk.current);
       flyTo([q.x - STORY_NEAR, q.y - STORY_NEAR, q.x + STORY_NEAR, q.y + STORY_NEAR]);
       return flight.current?.ms ?? 0;
     },
@@ -993,8 +1026,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
           const freed = ledWalkers(all, null, null).map((w) => {
             const old = was === null || w.id !== was.story ? undefined : all.find((x) => x.id === w.id);
             if (old === undefined) return w;
-            const q = walkerAt(old, now, motionRef.current);
-            return { ...w, from: { s: alongTo(w.points, q.x, q.y), t: now } };
+            const q = walkerAt(old, now, motionRef.current, walk.current);
+            return { ...w, from: { s: alongTo(w.points, q.x, q.y), t: walk.current.at(now) } };
           });
           model.current = { ...m, input: { ...m.input, walkers: freed } };
         }
@@ -1005,7 +1038,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (m === null || sw === undefined) return 0;
       const now = performance.now();
       /* From where she stands now (on her to-and-fro, or the end of her last leg) to the scene's tower — or stays where she is. */
-      const here = walkerAt(sw, now, motionRef.current), from = alongTo(sw.points, here.x, here.y);
+      const here = walkerAt(sw, now, motionRef.current, walk.current), from = alongTo(sw.points, here.x, here.y);
       const end = tw === undefined ? from : alongTo(sw.points, tw.x, tw.y);
       if (tw !== undefined) flyTo([tw.x - STORY_NEAR * 2, tw.y - STORY_NEAR * 2, tw.x + STORY_NEAR * 2, tw.y + STORY_NEAR * 2]);
       const ms = Math.min(STORY_LEG_MAX, flight.current?.ms ?? 0);
@@ -1067,7 +1100,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const now = performance.now();
     if (model.current === null) measureVp();
     /* A story that became ready: its man stands up where he sits (never a jump). 2026-12-23 (STORY): she keeps leading her story. */
-    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: ledWalkers(keepWalkers(model.current?.input.walkers, input.walkers, now), led.current?.story ?? null, led.current?.lead ?? null) }, tierRef.current, model.current);
+    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: ledWalkers(keepWalkers(model.current?.input.walkers, input.walkers, walk.current.at(now)), led.current?.story ?? null, led.current?.lead ?? null) }, tierRef.current, model.current);
     model.current = m;
     proxies.current = null;
     const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];
@@ -1231,8 +1264,10 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       highlight: () => [...(P.current.highlight ?? [])], following: () => P.current.following === true,
       aim: AIM_H,
       /* 2026-12-23 (STORY) — the people of the stories: who walks, where she stands on the screen, whether she leads her story now. */
-      walkers: () => (model.current?.input.walkers ?? []).map((w) => { const q = walkerAt(w, performance.now(), motionRef.current); return { id: w.id, led: w.lead !== undefined, x: Math.round(q.x), y: Math.round(q.y) }; }),
+      walkers: () => (model.current?.input.walkers ?? []).map((w) => { const q = walkerAt(w, performance.now(), motionRef.current, walk.current); return { id: w.id, led: w.lead !== undefined, x: Math.round(q.x), y: Math.round(q.y) }; }),
       walkerSpot: (id: string) => walkerSpotOf(id),
+      /* 2026-12-25 — whether the people's clock stands now (the whole island in view) and its time. */
+      walkClock: () => ({ still: walk.current.still, at: walk.current.at(performance.now()) }),
       /* 2026-12-24 (GUARDIANS-ORDER) — the guardians in the last frame (pose, lights) and where one stood on the screen (feet, lights' top). */
       guardians: () => { const gf = guards.current; return Array.from({ length: gf.n }, (_, i) => { const p = gf.poses[i]!; return { tower: gf.towers[i], x: Math.round(p.x), y: Math.round(p.y), foot: Math.round(p.foot), onTop: p.onTop, here: p.here, alpha: p.alpha, scale: p.scale, lights: gf.lights[i] }; }); },
       guardSpot: (tower: string) => { const s = guardSpots.current.slice(0, guardN.current).find((q) => q.tower === tower); return s === undefined ? null : { foot: { x: s.fx, y: s.fy }, top: { x: s.tx, y: s.ty }, life: { x: s.x, y: s.y, u: s.u, w: s.w, fit: s.fit } }; },

@@ -35,6 +35,7 @@ import { ManagedBy } from '../communities/ManagedBy';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
 import { GroupButton } from '../people/GroupButton';
+import { WhoReads } from '../people/WhoReadsBox';
 
 /* -- Ein Bereich, ganz ------------------------------------------------------ */
 
@@ -269,6 +270,9 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
 
       {/* 0137 — ein Bereich einer Wspólnota sagt, wer ihn einstellt, und führt dorthin. */}
       {area.personal !== true && <ManagedBy areaId={area.areaId} ring={ring} />}
+
+      {/* Paket 6, Gelenk 7 — wer liest, was in dieser Gruppe liegt, und auf Wunsch warum. */}
+      {area.personal !== true && area.ownChat !== 'direct' && <WhoReads areaId={area.areaId} label={t('whoReads.here')} />}
 
       {/*
         „TYLKO JA" (0054): der eigene Bereich nimmt niemanden auf und öffnet

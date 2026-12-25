@@ -46,6 +46,13 @@ namespace Kernel;
 /// nichts oeffnen.
 ///
 /// Die Abweichung von der woertlichen Fassung des 21.8 ist als Befund gemeldet.
+///
+/// <b>Was beim Dienst ankommt.</b> Bei dieser ersten Art der PasswordKey — und
+/// der oeffnet <c>master_key_sealed</c>. Darum gibt es die zweite (0154): derselbe
+/// Lauf mit <c>own_salt</c> ergibt den OwnKey; daraus per HKDF der SignInKey,
+/// der zum Dienst geht und hier genauso geprueft wird, und der OpenKey, der im
+/// Browser bleibt und <c>own_master_sealed</c> oeffnet. Mit eigenen Schluesseln
+/// bekommt der Dienst nichts, was den MasterKey oeffnet.
 /// </summary>
 public static class Password
 {

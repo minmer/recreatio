@@ -62,7 +62,8 @@ public static partial class Library
     private static async Task<(Guid AreaId, int CurrentEpoch)?> ReadableAsync(
         HttpContext ctx, SqlConnection connection, Caller caller, Guid id)
     {
-        var library = await LibraryAsync(connection, id, ctx.RequestAborted);
+        /* 2026-12-25 (0151) — a collection notes only for its owner's account, never through a link. */
+        var library = await LibraryAsync(connection, id, ctx.RequestAborted, caller.AccountId);
         if (library is null || !await Area.MayAsync(connection, caller, library.Value.AreaId, Capability.Read, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");

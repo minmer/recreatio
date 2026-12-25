@@ -36,6 +36,8 @@ import { askText } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
 import { Marker } from '../ui/useMarker';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /** Beispiel im leeren Feld: polnische Adressen, wie die Zerlegung sie kennt (Daten, keine Oberfläche). */
 const PASTE_SAMPLE = 'ul. Długa 5/3, 31-147 Kraków\nDługa 7, Kraków\nZawoja 1234, 34-222 Zawoja'; // i18n-ignore
@@ -364,6 +366,10 @@ function HouseholdDialog({ area, ring, place, household, mayWrite, onClose, onSa
                   onChange={(e) => set({ people: doc.people.map((x, j) => (j === i ? { ...x, born: e.target.value } : x)) })} />
                 <input value={person.note ?? ''} placeholder={t('registry.house.personNote')} disabled={!mayWrite}
                   onChange={(e) => set({ people: doc.people.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)) })} />
+                {/* 2026-12-25 — wer schon eine Kennung hat (gespeichert), öffnet sein Fenster: `household:<id>#<mensch>`. */}
+                {household !== null && person.id !== undefined && household.people.some((p) => p.id === person.id) && (
+                  <PersonName refs={personRef('household', household.householdId, person.id)} hint={{ name: person.name, areaId: area.areaId }}>{t('registry.house.openPerson')}</PersonName>
+                )}
                 {mayWrite && <button type="button" className="wk-link-btn" onClick={() => set({ people: doc.people.filter((_, j) => j !== i) })}>{t('common.delete')}</button>}
               </li>
             ))}

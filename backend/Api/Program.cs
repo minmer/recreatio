@@ -129,6 +129,9 @@ app.MapGet("/health", () =>
 });
 
 Auth.Map(app);
+/* 0154 — eigene Schlüssel: die zweite Hülle der Zuteilungen, und was der Betreiber davon sieht und tut. */
+HeldGrants.Map(app);
+SignInOperator.Map(app);
 /* Das Konto löschen — selbst, in der App wie im Browser (Google Play verlangt beides). */
 AccountDeletion.Map(app);
 AreaDeletion.Map(app);
@@ -148,6 +151,8 @@ PageImage.Map(app);
 Access.Map(app);
 Mass.Map(app);
 Area.Map(app);
+/* P5 — eine Gruppe aus einem Bauplan: Bereich, Rollen, Schlüssel, Links, Rozmowa, Terminarz in einer Transaktion. */
+Groups.Map(app);
 Calendar.Map(app);
 Seat.Map(app);
 Person.Map(app);

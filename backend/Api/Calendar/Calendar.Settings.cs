@@ -44,47 +44,87 @@ public static partial class Calendar
         HttpContext ctx, SqlConnection connection, Guid accountId, string? description, string? itemKind,
         string? visibilityAreaId, int? duration)
     {
-        var text = description?.Trim();
-        if (text is { Length: > 1000 })
+        var wrong = CheckRules(description, itemKind, visibilityAreaId, duration, out var rules);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Opis kalendarza: najwyżej 1000 znaków.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return null;
         }
+
+        /* Wer die Termine für diese Leute sichtbar macht, versiegelt unter ihrem Schlüssel — also muss er dort schreiben. */
+        if (rules.Visibility is { } v && !await Area.MayAsync(connection, accountId, v, Capability.Write, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, VisibilityNotWritable);
+            return null;
+        }
+
+        return rules;
+    }
+
+    internal const string VisibilityNotWritable = "Widoczność: tylko dla grupy, w której możesz pisać.";
+
+    /// <summary>Die Regeln selbst (alles 400) — ohne die Frage, ob der Aufrufer in der sichtbaren Gruppe schreibt.</summary>
+    internal static string? CheckRules(
+        string? description, string? itemKind, string? visibilityAreaId, int? duration,
+        out (string? Description, string? Kind, Guid? Visibility, bool VisibilityGiven, int? Duration) rules)
+    {
+        rules = default;
+
+        var text = description?.Trim();
+        if (text is { Length: > 1000 }) return "Opis kalendarza: najwyżej 1000 znaków.";
 
         var kind = itemKind?.Trim().ToLowerInvariant();
-        if (kind is not null && !CalendarKinds.Contains(kind))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Rodzaj terminów: spotkanie, msza, spowiedź albo odwiedziny.");
-            return null;
-        }
+        if (kind is not null && !CalendarKinds.Contains(kind)) return "Rodzaj terminów: spotkanie, msza, spowiedź albo odwiedziny.";
 
-        if (duration is not null and (< 5 or > 20160))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Czas trwania: od 5 minut do 2 tygodni.");
-            return null;
-        }
+        if (duration is not null and (< 5 or > 20160)) return "Czas trwania: od 5 minut do 2 tygodni.";
 
         Guid? visibility = null;
         var given = visibilityAreaId is not null;
         if (!string.IsNullOrWhiteSpace(visibilityAreaId))
         {
-            if (!Guid.TryParse(visibilityAreaId, out var v))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa, która widzi.");
-                return null;
-            }
-
-            /* Wer die Termine für diese Leute sichtbar macht, versiegelt unter ihrem Schlüssel — also muss er dort schreiben. */
-            if (!await Area.MayAsync(connection, accountId, v, Capability.Write, ctx.RequestAborted))
-            {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Widoczność: tylko dla grupy, w której możesz pisać.");
-                return null;
-            }
-
+            if (!Guid.TryParse(visibilityAreaId, out var v)) return "Nieczytelna grupa, która widzi.";
             visibility = v;
         }
 
-        return (text == "" ? null : text, kind, visibility, given, duration);
+        rules = (text == "" ? null : text, kind, visibility, given, duration);
+        return null;
+    }
+
+    /// <summary>
+    /// Schreibt einen geprüften Kalender — mit Regeln (ein weiterer, 0058) oder ohne (der Terminarz, 0054). Der erste im
+    /// Bereich wird sein Standard.
+    /// </summary>
+    internal static async Task InsertCalendarAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid id, Guid areaId, string title, string zone,
+        (string? Description, string? Kind, Guid? Visibility, bool VisibilityGiven, int? Duration)? rules,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        await using var insert = new SqlCommand(rules is null
+            ? """
+              INSERT INTO app.calendar (id, area_id, title, time_zone, created_at, is_default)
+              VALUES (@id, @area, @title, @zone, @now,
+                      CASE WHEN EXISTS (SELECT 1 FROM app.calendar WHERE area_id = @area AND is_default = 1) THEN 0 ELSE 1 END);
+              """
+            : """
+              INSERT INTO app.calendar
+                  (id, area_id, title, time_zone, created_at, is_default, description, item_kind, visibility_area_id, duration_minutes)
+              VALUES (@id, @area, @title, @zone, @now,
+                      CASE WHEN EXISTS (SELECT 1 FROM app.calendar WHERE area_id = @area AND is_default = 1) THEN 0 ELSE 1 END,
+                      @description, @kind, @visibility, @duration);
+              """, connection, tx);
+        insert.Parameters.AddWithValue("@id", id);
+        insert.Parameters.AddWithValue("@area", areaId);
+        insert.Parameters.AddWithValue("@title", title);
+        insert.Parameters.AddWithValue("@zone", zone);
+        insert.Parameters.AddWithValue("@now", now);
+        if (rules is { } r)
+        {
+            insert.Parameters.AddWithValue("@description", (object?)r.Description ?? DBNull.Value);
+            insert.Parameters.AddWithValue("@kind", r.Kind ?? "appointment");
+            insert.Parameters.AddWithValue("@visibility", (object?)r.Visibility ?? DBNull.Value);
+            insert.Parameters.AddWithValue("@duration", r.Duration ?? 60);
+        }
+        await insert.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Ein weiterer Kalender im Bereich — mit seinen Regeln.</summary>
@@ -95,25 +135,7 @@ public static partial class Calendar
         if (rules is null) return;
 
         var id = Ids.NewId();
-        await using (var insert = new SqlCommand("""
-            INSERT INTO app.calendar
-                (id, area_id, title, time_zone, created_at, is_default, description, item_kind, visibility_area_id, duration_minutes)
-            VALUES (@id, @area, @title, @zone, @now,
-                    CASE WHEN EXISTS (SELECT 1 FROM app.calendar WHERE area_id = @area AND is_default = 1) THEN 0 ELSE 1 END,
-                    @description, @kind, @visibility, @duration);
-            """, connection))
-        {
-            insert.Parameters.AddWithValue("@id", id);
-            insert.Parameters.AddWithValue("@area", areaId);
-            insert.Parameters.AddWithValue("@title", title);
-            insert.Parameters.AddWithValue("@zone", zone);
-            insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            insert.Parameters.AddWithValue("@description", (object?)rules.Value.Description ?? DBNull.Value);
-            insert.Parameters.AddWithValue("@kind", rules.Value.Kind ?? "appointment");
-            insert.Parameters.AddWithValue("@visibility", (object?)rules.Value.Visibility ?? DBNull.Value);
-            insert.Parameters.AddWithValue("@duration", rules.Value.Duration ?? 60);
-            await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
-        }
+        await InsertCalendarAsync(connection, null, id, areaId, title, zone, rules, DateTimeOffset.UtcNow, ctx.RequestAborted);
 
         if (body.Booking is not null && !await ApplyBookingAsync(ctx, connection, id, areaId, title, body.Booking)) return;
 
@@ -202,41 +224,11 @@ public static partial class Calendar
     private static async Task<bool> ApplyBookingAsync(
         HttpContext ctx, SqlConnection connection, Guid calendarId, Guid areaId, string title, BookingRules rules)
     {
-        var mode = (rules.Mode ?? "all").Trim().ToLowerInvariant();
-        if (mode is not ("none" or "all" or "marked"))
+        var wrong = CheckBooking(rules, out var mode, out var approval, out var audience);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Rezerwacje: nikt, wszystkie terminy albo tylko oznaczone.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return false;
-        }
-
-        var approval = (rules.Approval ?? "none").Trim().ToLowerInvariant();
-        if (approval is not ("none" or "office"))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Potwierdzanie: od razu albo przez prowadzących.");
-            return false;
-        }
-
-        if (rules.Capacity is not null and (< 1 or > 10000))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Miejsc na termin: od 1 do 10000.");
-            return false;
-        }
-
-        if (rules.PerPerson is not null and (< 0 or > 1000))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Terminów na osobę: od 0 (bez limitu) do 1000.");
-            return false;
-        }
-
-        Guid? audience = null;
-        if (!string.IsNullOrWhiteSpace(rules.ReserveAreaId))
-        {
-            if (!Guid.TryParse(rules.ReserveAreaId, out var a))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa, która może rezerwować.");
-                return false;
-            }
-            audience = a;
         }
 
         Guid? resourceId;
@@ -265,25 +257,7 @@ public static partial class Calendar
 
         if (resourceId is null)
         {
-            await using var add = new SqlCommand("""
-                INSERT INTO app.resource
-                    (id, area_id, parent_id, calendar_id, name, kind, mode, by_night, check_in_min, check_out_min,
-                     capacity, buffer_before, buffer_after, approval, invite_hours, lead_days, per_person, min_persons,
-                     reserve_area_id, bookable_default, created_at, updated_at)
-                VALUES (@id, @area, NULL, @c, @name, N'other', N'offered', 0, 960, 600,
-                        @cap, 0, 0, @appr, 0, 0, @pp, 2, @reserve, @all, @now, @now);
-                """, connection);
-            add.Parameters.AddWithValue("@id", Ids.NewId());
-            add.Parameters.AddWithValue("@area", areaId);
-            add.Parameters.AddWithValue("@c", calendarId);
-            add.Parameters.AddWithValue("@name", title.Length > 200 ? title[..200] : title);
-            add.Parameters.AddWithValue("@cap", rules.Capacity ?? 1);
-            add.Parameters.AddWithValue("@appr", approval);
-            add.Parameters.AddWithValue("@pp", rules.PerPerson ?? 0);
-            add.Parameters.AddWithValue("@reserve", (object?)audience ?? DBNull.Value);
-            add.Parameters.AddWithValue("@all", mode == "all");
-            add.Parameters.AddWithValue("@now", now);
-            await add.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await InsertBookingAsync(connection, null, calendarId, areaId, title, rules, mode, approval, audience, now, ctx.RequestAborted);
             return true;
         }
 
@@ -302,6 +276,57 @@ public static partial class Calendar
         set.Parameters.AddWithValue("@now", now);
         await set.ExecuteNonQueryAsync(ctx.RequestAborted);
         return true;
+    }
+
+    /// <summary>Die Reservierungsregeln selbst (alles 400) — oder <c>null</c>.</summary>
+    internal static string? CheckBooking(BookingRules rules, out string mode, out string approval, out Guid? audience)
+    {
+        audience = null;
+        approval = string.Empty;
+
+        mode = (rules.Mode ?? "all").Trim().ToLowerInvariant();
+        if (mode is not ("none" or "all" or "marked")) return "Rezerwacje: nikt, wszystkie terminy albo tylko oznaczone.";
+
+        approval = (rules.Approval ?? "none").Trim().ToLowerInvariant();
+        if (approval is not ("none" or "office")) return "Potwierdzanie: od razu albo przez prowadzących.";
+
+        if (rules.Capacity is not null and (< 1 or > 10000)) return "Miejsc na termin: od 1 do 10000.";
+
+        if (rules.PerPerson is not null and (< 0 or > 1000)) return "Terminów na osobę: od 0 (bez limitu) do 1000.";
+
+        if (!string.IsNullOrWhiteSpace(rules.ReserveAreaId))
+        {
+            if (!Guid.TryParse(rules.ReserveAreaId, out var a)) return "Nieczytelna grupa, która może rezerwować.";
+            audience = a;
+        }
+
+        return null;
+    }
+
+    /// <summary>Das Ding hinter einem Kalender, der noch keins hat (<see cref="CheckBooking"/> geprüft).</summary>
+    internal static async Task InsertBookingAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid calendarId, Guid areaId, string title, BookingRules rules,
+        string mode, string approval, Guid? audience, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var add = new SqlCommand("""
+            INSERT INTO app.resource
+                (id, area_id, parent_id, calendar_id, name, kind, mode, by_night, check_in_min, check_out_min,
+                 capacity, buffer_before, buffer_after, approval, invite_hours, lead_days, per_person, min_persons,
+                 reserve_area_id, bookable_default, created_at, updated_at)
+            VALUES (@id, @area, NULL, @c, @name, N'other', N'offered', 0, 960, 600,
+                    @cap, 0, 0, @appr, 0, 0, @pp, 2, @reserve, @all, @now, @now);
+            """, connection, tx);
+        add.Parameters.AddWithValue("@id", Ids.NewId());
+        add.Parameters.AddWithValue("@area", areaId);
+        add.Parameters.AddWithValue("@c", calendarId);
+        add.Parameters.AddWithValue("@name", title.Length > 200 ? title[..200] : title);
+        add.Parameters.AddWithValue("@cap", rules.Capacity ?? 1);
+        add.Parameters.AddWithValue("@appr", approval);
+        add.Parameters.AddWithValue("@pp", rules.PerPerson ?? 0);
+        add.Parameters.AddWithValue("@reserve", (object?)audience ?? DBNull.Value);
+        add.Parameters.AddWithValue("@all", mode == "all");
+        add.Parameters.AddWithValue("@now", now);
+        await add.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Was ein einzelner Termin fürs Reservieren sagt — geprüft. <c>null</c>: der Fehler ist geschrieben.</summary>

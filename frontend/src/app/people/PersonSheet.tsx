@@ -26,8 +26,9 @@ import { notesNow, subscribeNotes } from './notes';
 import { connectedRefs } from './notesDoc';
 import { GroupHead } from './GroupHead';
 import { GroupSettings } from './GroupSettings';
+import { GroupRoles } from './GroupRoles';
 
-const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key' };
+const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key', contact: 'phone', household: 'home' };
 
 export function PersonSheet() {
   const t = useT();
@@ -59,6 +60,7 @@ export function PersonSheet() {
         {open.kind === 'person' && <PersonBody key={open.refs.map(refKey).join(',')} open={open} />}
         {open.kind === 'group' && <GroupBody key={open.areaId} open={open} />}
         {open.kind === 'settings' && <GroupSettings key={open.areaId} open={open} />}
+        {open.kind === 'roles' && <GroupRoles key={open.areaId} open={open} />}
       </aside>
     </div>,
     host
@@ -75,7 +77,7 @@ function PersonBody({ open }: { open: OpenPerson }) {
   useEffect(() => {
     if (open.hint.name) return;
     let live = true;
-    const ids = open.refs.filter((r) => r.kind !== 'seat').map((r) => r.id);
+    const ids = open.refs.filter((r) => r.kind === 'person' || r.kind === 'link').map((r) => r.id);
     if (ids.length === 0) return;
     void namesFor(ids, open.hint.areaId ? [open.hint.areaId] : []).then((names) => {
       if (!live) return;

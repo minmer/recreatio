@@ -127,31 +127,10 @@ public static partial class Calendar
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        var title = (body.Title ?? string.Empty).Trim();
-
-        if (title.Length is 0 or > MaxTitle)
+        var wrong = ReadCalendar(body, out var title, out var areaId, out var zoneId);
+        if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Kalendarz potrzebuje nazwy.");
-            return;
-        }
-
-        if (!Guid.TryParse(body.AreaId, out var areaId))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
-            return;
-        }
-
-        /*
-         * Die Zone faellt HIER auf und nicht erst beim Ausrechnen einer
-         * Wiederholung — dort waere es ein Fehler beim Lesen, und niemand
-         * wuesste, woher er kommt.
-         */
-        var zoneId = string.IsNullOrWhiteSpace(body.TimeZone) ? Zones.Home : body.TimeZone.Trim();
-
-        if (Zones.Find(zoneId) is null)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest,
-                $"Ten serwer nie zna strefy czasowej „{zoneId}”.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
             return;
         }
 
@@ -197,19 +176,7 @@ public static partial class Calendar
 
         var id = Ids.NewId();
 
-        await using var insert = new SqlCommand("""
-            INSERT INTO app.calendar (id, area_id, title, time_zone, created_at, is_default)
-            VALUES (@id, @area, @title, @zone, @now,
-                    CASE WHEN EXISTS (SELECT 1 FROM app.calendar WHERE area_id = @area AND is_default = 1) THEN 0 ELSE 1 END);
-            """, connection);
-
-        insert.Parameters.AddWithValue("@id", id);
-        insert.Parameters.AddWithValue("@area", areaId);
-        insert.Parameters.AddWithValue("@title", title);
-        insert.Parameters.AddWithValue("@zone", zoneId);
-        insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
-        await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+        await InsertCalendarAsync(connection, null, id, areaId, title, zoneId, null, DateTimeOffset.UtcNow, ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new
         {
@@ -218,6 +185,26 @@ public static partial class Calendar
             title,
             timeZone = zoneId
         });
+    }
+
+    /// <summary>Was an einem neuen Kalender selbst nicht stimmt (alles 400) — oder <c>null</c>.</summary>
+    internal static string? ReadCalendar(CreateRequest body, out string title, out Guid areaId, out string zoneId)
+    {
+        areaId = Guid.Empty;
+        zoneId = string.Empty;
+
+        title = (body.Title ?? string.Empty).Trim();
+        if (title.Length is 0 or > MaxTitle) return "Kalendarz potrzebuje nazwy.";
+
+        if (!Guid.TryParse(body.AreaId, out areaId)) return "Nieczytelny identyfikator obszaru.";
+
+        /*
+         * Die Zone faellt HIER auf und nicht erst beim Ausrechnen einer
+         * Wiederholung — dort waere es ein Fehler beim Lesen, und niemand
+         * wuesste, woher er kommt.
+         */
+        zoneId = string.IsNullOrWhiteSpace(body.TimeZone) ? Zones.Home : body.TimeZone.Trim();
+        return Zones.Find(zoneId) is null ? $"Ten serwer nie zna strefy czasowej „{zoneId}”." : null;
     }
 
     private static async Task ListAsync(HttpContext ctx, Db db)

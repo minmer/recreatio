@@ -30,7 +30,7 @@
     "visit": "Besuch",
     "devotion": "Andacht"
   },
-  "noAreaKey": "Du hast den Schlüssel dieses Bereichs nicht — hier kann nichts gespeichert werden.",
+  "noAreaKey": "Du hast keinen Zugang zu dieser Gruppe — hier kann nichts gespeichert werden.",
   "peopleWord": {
     "mass": "Wer zelebriert",
     "confession": "Wer Beichte hört",
@@ -248,7 +248,7 @@
   },
   "failed": "Das hat nicht geklappt.",
   "tasks": {
-    "noKey": "Ohne Schlüssel in diesem Tab sind die Aufgaben verschlossen — melde dich erneut an oder entsperre den Schlüssel.",
+    "noKey": "In diesem Tab sind die Aufgaben gesperrt — melde dich erneut an oder gib dein Passwort ein.",
     "today": "heute",
     "tomorrow": "morgen",
     "yesterday": "gestern",
@@ -462,7 +462,8 @@
       "notes": "Notiz",
       "people": "Personen",
       "link": "Link",
-      "program": "Programm"
+      "program": "Programm",
+      "named": "Wen es betrifft"
     },
     "scope": {
       "one": "Dieser Termin",
@@ -537,7 +538,7 @@
       "other": "Mal"
     },
     "groupCalendars": "Gruppenkalender",
-    "privateSeen": "Nur du siehst ihn — mit deinem Schlüssel verschlüsselt.",
+    "privateSeen": "Nur du siehst ihn — nur für dich verschlüsselt.",
     "seenBy": "Sichtbar für: <b>{who}</b>",
     "otherThanCalendar": "— anders als der Kalender",
     "asCalendar": "wie im Kalender ({who})",
@@ -571,7 +572,7 @@
     "endSeries": "Serie vor diesem Tag beenden"
   },
   "app": {
-    "noKey": "Ohne Schlüssel in diesem Tab ist der Kalender verschlossen — melde dich erneut an oder entsperre den Schlüssel.",
+    "noKey": "In diesem Tab ist der Kalender gesperrt — melde dich erneut an oder gib dein Passwort ein.",
     "loadFailed": "Der Kalender konnte nicht geladen werden.",
     "calendarFallback": "Kalender",
     "dropCopy": "{terms} kopieren",
@@ -1195,5 +1196,11 @@
         "massTitle": "Heilige Messe"
       }
     }
+  },
+  "named": {
+    "search": "Eine bekannte Person suchen",
+    "remove": "{name} entfernen",
+    "nobody": "Niemand mit diesem Namen.",
+    "shown": "Betrifft:"
   }
 }

@@ -1,0 +1,86 @@
+{
+  "label": "Was fertig ist",
+  "entrances": "Zugänge",
+  "opening": "Die Regale öffnen sich…",
+  "none": "Hier steht noch nichts.",
+  "count": {
+    "one": "{count} Stück",
+    "other": "{count} Stücke"
+  },
+  "entrance": {
+    "temat": "Thema",
+    "dzien": "Tag",
+    "dla-kogo": "Für wen",
+    "droga": "Der Weg"
+  },
+  "line": {
+    "temat": {
+      "one": "{count} Frage, {filled} mit Inhalt",
+      "other": "{count} Fragen, {filled} mit Inhalt"
+    },
+    "dzien": {
+      "one": "{count} Tag des Kirchenjahrs",
+      "other": "{count} Tage des Kirchenjahrs"
+    },
+    "dzienToday": {
+      "one": "{count} Tag des Kirchenjahrs · heute {today}",
+      "other": "{count} Tage des Kirchenjahrs · heute {today}"
+    },
+    "dlaKogo": {
+      "one": "{count} Anlass",
+      "other": "{count} Anlässe"
+    },
+    "droga": {
+      "one": "{count} Dienstort · {texts} Texte",
+      "other": "{count} Dienstorte · {texts} Texte"
+    },
+    "drogaNone": {
+      "one": "{count} Text, noch kein Dienstort",
+      "other": "{count} Texte, noch kein Dienstort"
+    }
+  },
+  "search": {
+    "label": "Alles durchsuchen",
+    "placeholder": "Titel, Pläne, Mitschriften, Liedtexte, Bücher…",
+    "go": "Suchen",
+    "hint": "Ein Wort eingeben: zuerst das Fertige, dann was noch in der Werkstatt liegt.",
+    "none": "Nichts gefunden.",
+    "finished": "Fertig",
+    "workshop": "In der Werkstatt",
+    "books": "Bücher und Quellen",
+    "fullTexts": "Auch in den vollen Texten der Bücher suchen",
+    "opening": "Die Texte öffnen sich…",
+    "inTexts": "In den vollen Texten"
+  },
+  "question": {
+    "chapters": "Erklärungen",
+    "sermons": "Predigten",
+    "booklets": "Hefte",
+    "articles": "Artikel",
+    "notYet": "noch nichts fertig"
+  },
+  "day": {
+    "today": "Heute — {day}, {date}",
+    "sunday": "Kommender Sonntag — {day}, {date}",
+    "nothing": "Für diesen Tag noch nichts.",
+    "year": "Das ganze Jahr",
+    "byDate": "Nach Datum",
+    "hours": "Die Horen dieses Tages"
+  },
+  "way": {
+    "filters": "Zeigen",
+    "all": "Alles",
+    "series": "Reihen",
+    "booklets": "Hefte",
+    "articles": "Artikel",
+    "films": "Filme"
+  },
+  "actions": {
+    "read": "Lesen",
+    "listen": "▶ Hören",
+    "print": "Drucken (LaTeX)",
+    "quote": "Zitieren",
+    "quoted": "Der Verweis ist kopiert: in einen Text einfügen."
+  },
+  "where": "Wo ist was"
+}

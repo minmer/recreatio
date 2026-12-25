@@ -230,7 +230,8 @@ public static partial class Form
                 Guid? libraryArea = null;
                 if (Guid.TryParse(one.LearnLibraryId, out var learnLibrary))
                 {
-                    await using var find = new SqlCommand("SELECT area_id FROM app.library WHERE id = @id;", connection);
+                    /* 2026-12-25 (0151) — never a collection notes. */
+                    await using var find = new SqlCommand("SELECT area_id FROM app.library WHERE id = @id AND kind <> N'notes';", connection);
                     find.Parameters.AddWithValue("@id", learnLibrary);
                     libraryArea = await find.ExecuteScalarAsync(ctx.RequestAborted) as Guid?;
                 }

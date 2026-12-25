@@ -17,7 +17,7 @@
 import { useState } from 'react';
 
 import {
-  claimWord, holderName, waitsForOffice, type AgendaBookings, type AgendaOffer, type BookingResource, type HeldClaim
+  claimWord, holderName, holderRefs, waitsForOffice, type AgendaBookings, type AgendaOffer, type BookingResource, type HeldClaim
 } from '../calendar/calendarBookings';
 import type { CalEvent } from '../calendar/calendarModel';
 import { longDate } from '../core/dayMath';
@@ -27,6 +27,7 @@ import { officeAdd, officeClose, officeDecides, officeRemove } from './resource'
 import { viewPath } from '../routes';
 import { WorkspaceError } from '../core/session';
 import { askText } from '../ui/dialogs';
+import { PersonName } from '../people/PersonName';
 
 const time = (at: Date) => fmtDate(at, { hour: '2-digit', minute: '2-digit' });
 
@@ -73,7 +74,7 @@ function ClaimLine({ claim, mayDecide, busy, act }: {
   return (
     <li className={`wk-res-claim${waiting ? ' is-waiting' : ''}`}>
       <span className="wk-res-who">
-        <strong>{holderName(claim)}</strong>
+        <strong><PersonName refs={holderRefs(claim)} hint={{ name: claim.name }}>{holderName(claim)}</PersonName></strong>
         <span className="wk-res-state">{claimWord(claim)}</span>
       </span>
       {mayDecide && (
@@ -264,7 +265,7 @@ export function WaitingDialog({ reservations, onClose, onChanged, onShow }: {
           return (
             <li key={claim.claimId} className="wk-res-claim is-waiting">
               <span className="wk-res-who">
-                <strong>{holderName(claim)}</strong>
+                <strong><PersonName refs={holderRefs(claim)} hint={{ name: claim.name }}>{holderName(claim)}</PersonName></strong>
                 <span className="wk-res-state">{resource?.name ?? t('bookings.dialog.reservation')} · {span(start, new Date(claim.endsAt))}</span>
               </span>
               <span className="wk-res-tools">

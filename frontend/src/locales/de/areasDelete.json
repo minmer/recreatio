@@ -28,29 +28,102 @@
     "noUndo": "Das lässt sich nicht rückgängig machen."
   },
   "count": {
-    "subAreas": { "one": "{count} Bereich darin, mit allem, was in ihm liegt", "other": "{count} Bereiche darin, mit allem, was in ihnen liegt" },
-    "instances": { "one": "{count} Bereich darin, der zu einer Einsendung gehört", "other": "{count} Bereiche darin, die zu Einsendungen gehören" },
-    "members": { "one": "der Zugang von {count} Mitglied", "other": "der Zugang von {count} Mitgliedern" },
-    "seats": { "one": "{count} Person mit Link oder Einsendung (ihr Platz hier)", "other": "{count} Personen mit Link oder Einsendung (ihre Plätze hier)" },
-    "forms": { "one": "{count} Formular", "other": "{count} Formulare" },
-    "submissions": { "one": "{count} Einsendung", "other": "{count} Einsendungen" },
-    "otherModules": { "one": "{count} weiterer Baustein", "other": "{count} weitere Bausteine" },
-    "chats": { "one": "{count} Gespräch", "other": "{count} Gespräche" },
-    "messages": { "one": "{count} Nachricht", "other": "{count} Nachrichten" },
-    "attachments": { "one": "{count} angehängte Datei", "other": "{count} angehängte Dateien" },
-    "calendars": { "one": "{count} Kalender", "other": "{count} Kalender" },
-    "items": { "one": "{count} Kalendereintrag", "other": "{count} Kalendereinträge" },
-    "tasks": { "one": "{count} Aufgabe", "other": "{count} Aufgaben" },
-    "libraries": { "one": "{count} Bibliothek", "other": "{count} Bibliotheken" },
-    "knowledgeBases": { "one": "{count} Wissensbasis", "other": "{count} Wissensbasen" },
-    "scriptoria": { "one": "{count} Scriptorium", "other": "{count} Scriptorien" },
-    "entries": { "one": "{count} Eintrag darin", "other": "{count} Einträge darin" },
-    "files": { "one": "{count} Datei darin", "other": "{count} Dateien darin" },
-    "answers": { "one": "{count} gespeicherter Satz von Antworten der Lernenden", "other": "{count} gespeicherte Sätze von Antworten der Lernenden" },
-    "sessions": { "one": "{count} Unterrichts- oder Spielsitzung", "other": "{count} Unterrichts- oder Spielsitzungen" },
-    "roles": { "one": "{count} Rolle, die es nur für diesen Bereich gab", "other": "{count} Rollen, die es nur für diesen Bereich gab" },
-    "links": { "one": "{count} Link mit Zugang", "other": "{count} Links mit Zugang" },
-    "placedElsewhere": { "one": "{count} Baustein auf einer anderen Seite (er verschwindet dort)", "other": "{count} Bausteine auf anderen Seiten (sie verschwinden dort)" }
+    "subAreas": {
+      "one": "{count} Bereich darin, mit allem, was in ihm liegt",
+      "other": "{count} Bereiche darin, mit allem, was in ihnen liegt"
+    },
+    "instances": {
+      "one": "{count} Bereich darin, der zu einer Einsendung gehört",
+      "other": "{count} Bereiche darin, die zu Einsendungen gehören"
+    },
+    "members": {
+      "one": "der Zugang von {count} Mitglied",
+      "other": "der Zugang von {count} Mitgliedern"
+    },
+    "seats": {
+      "one": "{count} Person mit Link oder Einsendung (ihr Platz hier)",
+      "other": "{count} Personen mit Link oder Einsendung (ihre Plätze hier)"
+    },
+    "forms": {
+      "one": "{count} Formular",
+      "other": "{count} Formulare"
+    },
+    "submissions": {
+      "one": "{count} Einsendung",
+      "other": "{count} Einsendungen"
+    },
+    "otherModules": {
+      "one": "{count} weiterer Baustein",
+      "other": "{count} weitere Bausteine"
+    },
+    "chats": {
+      "one": "{count} Gespräch",
+      "other": "{count} Gespräche"
+    },
+    "messages": {
+      "one": "{count} Nachricht",
+      "other": "{count} Nachrichten"
+    },
+    "attachments": {
+      "one": "{count} angehängte Datei",
+      "other": "{count} angehängte Dateien"
+    },
+    "calendars": {
+      "one": "{count} Kalender",
+      "other": "{count} Kalender"
+    },
+    "items": {
+      "one": "{count} Kalendereintrag",
+      "other": "{count} Kalendereinträge"
+    },
+    "tasks": {
+      "one": "{count} Aufgabe",
+      "other": "{count} Aufgaben"
+    },
+    "libraries": {
+      "one": "{count} Bibliothek",
+      "other": "{count} Bibliotheken"
+    },
+    "knowledgeBases": {
+      "one": "{count} Wissensbasis",
+      "other": "{count} Wissensbasen"
+    },
+    "scriptoria": {
+      "one": "{count} Scriptorium",
+      "other": "{count} Scriptorien"
+    },
+    "entries": {
+      "one": "{count} Eintrag darin",
+      "other": "{count} Einträge darin"
+    },
+    "files": {
+      "one": "{count} Datei darin",
+      "other": "{count} Dateien darin"
+    },
+    "answers": {
+      "one": "{count} gespeicherter Satz von Antworten der Lernenden",
+      "other": "{count} gespeicherte Sätze von Antworten der Lernenden"
+    },
+    "sessions": {
+      "one": "{count} Unterrichts- oder Spielsitzung",
+      "other": "{count} Unterrichts- oder Spielsitzungen"
+    },
+    "roles": {
+      "one": "{count} Rolle, die es nur für diesen Bereich gab",
+      "other": "{count} Rollen, die es nur für diesen Bereich gab"
+    },
+    "links": {
+      "one": "{count} Link mit Zugang",
+      "other": "{count} Links mit Zugang"
+    },
+    "placedElsewhere": {
+      "one": "{count} Baustein auf einer anderen Seite (er verschwindet dort)",
+      "other": "{count} Bausteine auf anderen Seiten (sie verschwinden dort)"
+    },
+    "notes": {
+      "one": "{count} eigene Notizsammlung",
+      "other": "{count} eigene Notizsammlungen"
+    }
   },
   "blocker": {
     "personal": "Das ist dein eigener privater Bereich — er gehört zu deinem Konto und lässt sich nicht löschen.",
@@ -73,19 +146,43 @@
   },
   "uses": {
     "areas": "gemerkt von {areas}",
-    "answers": { "one": "{count} gespeicherter Satz Antworten außerhalb", "other": "{count} gespeicherte Sätze Antworten außerhalb" },
-    "sessions": { "one": "{count} Sitzung außerhalb", "other": "{count} Sitzungen außerhalb" },
-    "references": { "one": "{count} Verweis aus einer anderen Bibliothek", "other": "{count} Verweise aus anderen Bibliotheken" }
+    "answers": {
+      "one": "{count} gespeicherter Satz Antworten außerhalb",
+      "other": "{count} gespeicherte Sätze Antworten außerhalb"
+    },
+    "sessions": {
+      "one": "{count} Sitzung außerhalb",
+      "other": "{count} Sitzungen außerhalb"
+    },
+    "references": {
+      "one": "{count} Verweis aus einer anderen Bibliothek",
+      "other": "{count} Verweise aus anderen Bibliotheken"
+    }
   },
   "others": {
     "area": "{name} ({who})",
-    "accounts": { "one": "{count} anderes Konto", "other": "{count} andere Konten" },
-    "links": { "one": "{count} Zugangslink", "other": "{count} Zugangslinks" },
-    "seats": { "one": "{count} Person mit persönlichem Link", "other": "{count} Personen mit persönlichem Link" }
+    "accounts": {
+      "one": "{count} anderes Konto",
+      "other": "{count} andere Konten"
+    },
+    "links": {
+      "one": "{count} Zugangslink",
+      "other": "{count} Zugangslinks"
+    },
+    "seats": {
+      "one": "{count} Person mit persönlichem Link",
+      "other": "{count} Personen mit persönlichem Link"
+    }
   },
   "links": {
-    "ending": { "one": "{count} Link führt nur hierher — er funktioniert dann nicht mehr.", "other": "{count} Links führen nur hierher — sie funktionieren dann nicht mehr." },
-    "staying": { "one": "{count} Link führt auch woandershin als in diese Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.", "other": "{count} Links führen auch woandershin als in diese Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr." },
+    "ending": {
+      "one": "{count} Link führt nur hierher — er funktioniert dann nicht mehr.",
+      "other": "{count} Links führen nur hierher — sie funktionieren dann nicht mehr."
+    },
+    "staying": {
+      "one": "{count} Link führt auch woandershin als in diese Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.",
+      "other": "{count} Links führen auch woandershin als in diese Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr."
+    },
     "onward": "Wohin sie weiter führen: {list}.",
     "onwardArea": "Bereich {name}",
     "onwardPage": "Seite /{path}",

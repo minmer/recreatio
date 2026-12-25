@@ -27,6 +27,12 @@
  *   tries      2026-12-25 (owner): the learner's tries = the distinct questions missing at the start (`triesAt`); every wrong
  *              answer takes one (`wrongs`). None left (`triesSpent`): the screen ends the challenge calmly, exactly like a retreat.
  *              It changes nothing of what is asked or what counts
+ *   repeat     2026-12-25 (owner: "a repetition should be a contest with the guardians … only the guardians come who have something to
+ *              repeat") — target `repeat`: the towers given with the questions due for review there (the map's own rule, wmViews
+ *              `dueOf`, mapped to groups by the host); every tower with something due stands, conquered or not; his lights = those
+ *              groups only (`lifeIn`). An easier question after a wrong answer comes only from what is lit in the round (never a new
+ *              question from the foundation, never a guest). The answers are ordinary review answers (`VIA.repeat`: source `review`),
+ *              so nothing is written when he "gives way" — his lights are out: everything due at his tower is repeated
  *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and only then
  *              the run's answers count for that tower (`evidence.ts`: up to that moment). Nothing later in the run undoes it
  *   retreat    what is won stays won; every other guardian is as before (the run's answers are trials: they move the review clock,
@@ -47,7 +53,19 @@ import { coverClosure, gaveKey, type ModelState, type ModelWorld } from './world
 export type ChallengeTarget =
   | { readonly kind: 'region'; readonly region: string }
   | { readonly kind: 'tower'; readonly tower: string }
-  | { readonly kind: 'foundation'; readonly tower: string };
+  | { readonly kind: 'foundation'; readonly tower: string }
+  | RepeatTarget;
+
+/**
+ * 2026-12-25 — a repetition round in the arena: `at` the place it starts from (the house: everything due in the world; a region; one
+ * tower), `key` that place (ROOT for the house), `due` per tower the question groups due for review there (only towers with some).
+ */
+export interface RepeatTarget {
+  readonly kind: 'repeat';
+  readonly at: 'home' | 'region' | 'tower';
+  readonly key: string;
+  readonly due: ReadonlyMap<string, readonly string[]>;
+}
 
 /** One light above a guardian: a missing question group; `warm` = won back by a wrong answer. */
 export interface Light { readonly group: string; readonly warm: boolean }
@@ -184,6 +202,18 @@ export function lifeOf(w: ChallengeWorld, state: ModelState, tower: string): rea
   return oneEach(w, groupsOf(w, tower).filter((g) => !provenIn(state.groups.get(g), state.now, a)));
 }
 
+/** 2026-12-25 — a guardian's life in a run: in a repetition round the groups due at his tower (of his own groups), else `lifeOf`. */
+function lifeIn(w: ChallengeWorld, target: ChallengeTarget, state: ModelState, tower: string): readonly string[] {
+  if (target.kind !== 'repeat') return lifeOf(w, state, tower);
+  const own = groupsOf(w, tower);
+  return oneEach(w, uniq((target.due.get(tower) ?? []).filter((g) => own.includes(g))));
+}
+
+/** 2026-12-25 — how many questions a repetition round of these due groups asks at least (the same fact once). */
+export function repeatCount(w: ChallengeWorld, due: ReadonlyMap<string, readonly string[]>): number {
+  return oneEach(w, uniq([...due].flatMap(([t, gs]) => gs.filter((g) => groupsOf(w, t).includes(g))))).length;
+}
+
 /** A guardian standing on the map (no challenge): one per tower that is not won — his lights, and whether his tower faded. */
 export interface StandingGuardian { readonly tower: string; readonly lights: number; readonly faded: boolean }
 
@@ -232,7 +262,13 @@ function stagesOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget)
   const stages: string[][] = [];
   const centers: Gathering[] = [];
   const push = (ids: readonly string[], at: Gathering) => { for (const part of split(ids, STAGE_MAX)) { stages.push(part); centers.push(at); } };
-  if (target.kind === 'region') {
+  if (target.kind === 'repeat') {
+    /* Every tower with something due (conquered or not), in the world's order. */
+    const order = w.model.order;
+    const ids = [...target.due.keys()].filter((t) => lifeIn(w, target, state, t).length > 0)
+      .sort((a, b) => (order.indexOf(a) - order.indexOf(b)) || (a < b ? -1 : a > b ? 1 : 0));
+    push(ids, { center: target.at === 'tower' ? 'tower' : 'region', key: target.key });
+  } else if (target.kind === 'region') {
     const world = w.model;
     const walk = (key: string, guard: number) => {
       const r = world.regions.get(key);
@@ -266,7 +302,8 @@ function stagesOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget)
   return { stages, centers };
 }
 
-const fallbackCenter = (target: ChallengeTarget): Gathering => (target.kind === 'region' ? { center: 'region', key: target.region } : { center: 'tower', key: target.tower });
+const fallbackCenter = (target: ChallengeTarget): Gathering => (target.kind === 'region' ? { center: 'region', key: target.region }
+  : target.kind === 'repeat' ? { center: target.at === 'tower' ? 'tower' : 'region', key: target.key } : { center: 'tower', key: target.tower });
 
 /** What the run answered wrongly and has not answered right since. */
 function stillWrong(cs: Pick<ChallengeState, 'missed' | 'proven'>): Set<string> {
@@ -284,7 +321,7 @@ function enterStage(w: ChallengeWorld, cs: ChallengeState, from: number): { stat
   let s = from;
   for (; s < cs.stages.length; s += 1) {
     const here = cs.stages[s]!.map((tower): Guardian => {
-      const base = lifeOf(w, cs.base, tower);
+      const base = lifeIn(w, cs.target, cs.base, tower);
       const again = groupsOf(w, tower).filter((g) => wrong.has(g) && !base.includes(g));
       const lights = oneEach(w, [...base, ...again]).filter((g) => !cs.proven.has(g)).map((group) => ({ group, warm: false }));
       return { tower, lights, grown: 0, gaveWay: lights.length === 0 };
@@ -308,7 +345,7 @@ export function startChallenge(w: ChallengeWorld, state: ModelState, target: Cha
   const s0: ChallengeState = {
     id, target, stages, stage: 0, guardians: new Map(), gathering: centers[0] ?? fallbackCenter(target), prefer: null, after: null, asked: 0,
     startedAt: now, ms: 0, done: stages.length === 0, base: state, centers, proven: new Set(), missed: new Map(), returnTo: [], won: [],
-    outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, stages), wrongs: 0
+    outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, target, stages), wrongs: 0
   };
   return stages.length === 0 ? s0 : enterStage(w, s0, 0).state;
 }
@@ -316,8 +353,8 @@ export function startChallenge(w: ChallengeWorld, state: ModelState, target: Cha
 /* -- Tries (2026-12-25) ------------------------------------------------------------------------------------------------------- */
 
 /** The distinct questions missing at the start across every tower of every stage (a group shared by towers, or the same fact, once). */
-function triesAt(w: ChallengeWorld, state: ModelState, stages: readonly (readonly string[])[]): number {
-  return oneEach(w, uniq(stages.flat().flatMap((t) => lifeOf(w, state, t)))).length;
+function triesAt(w: ChallengeWorld, state: ModelState, target: ChallengeTarget, stages: readonly (readonly string[])[]): number {
+  return oneEach(w, uniq(stages.flat().flatMap((t) => lifeIn(w, target, state, t)))).length;
 }
 
 /** What is left of the learner's tries (never below 0). Nothing asked or counted depends on it — only when the challenge ends. */
@@ -397,9 +434,11 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
   const ok = (g: string, t: string) => g !== group && !cs.proven.has(g) && !wrongOnce.has(g) && !cs.skipped.has(`${t}|${g}`);
   const unknown = (g: string) => !provenIn(cs.base.groups.get(g), cs.base.now, a);
   const plan = (t: string, g: string): Plan => ({ tower: t, group: g, lightsOut: lightsOutOf(w, cs, lit, t, g), phase: 'easier' });
+  /* 2026-12-25 — a repetition asks only what is due: an easier question only among the lit ones (no new question, no guest). */
+  const repeat = cs.target.kind === 'repeat';
   const covered = coversList(w, group);
   for (const c of covered) { const t = holderOf(w, lit, c); if (t !== null && (lit.get(c)?.length ?? 0) > 0 && ok(c, t)) return plan(t, c); }
-  for (const c of covered) { const t = holderOf(w, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
+  if (!repeat) for (const c of covered) { const t = holderOf(w, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
   const seen = new Set<string>([tower]);
   let ring = [tower];
   for (let guard = 0; guard < 256 && ring.length > 0; guard += 1) {
@@ -413,7 +452,7 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
       if (bestLit === null || p.lightsOut > bestLit.lightsOut) bestLit = p;
     }
     if (bestLit !== null) return bestLit;
-    for (const t of next) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
+    if (!repeat) for (const t of next) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
     ring = next;
   }
   return null;

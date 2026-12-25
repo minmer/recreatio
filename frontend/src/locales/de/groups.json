@@ -1,0 +1,115 @@
+{
+  "blueprint": {
+    "none": "Diese Datei enthält keine Vorlage für eine Gruppe.",
+    "noRoles": "Die Vorlage nennt keine Rollen.",
+    "tooMany": "Eine Gruppe aus einer Vorlage hat höchstens {max} Rollen.",
+    "fallbackName": "Gruppe"
+  },
+  "create": {
+    "needName": "Gib der Gruppe einen Namen.",
+    "nameLong": "Der Name ist zu lang (höchstens 120 Zeichen).",
+    "needPassword": "Dieser Tab ist gesperrt. Melde dich neu an und lege die Gruppe dann an.",
+    "noPerson": "Dieses Konto hat keine Person, die die Gruppe leiten könnte.",
+    "notInOne": "Dieser Schritt kann nicht Teil des Anlegens einer Gruppe sein.",
+    "stageKeys": "Wird entsperrt …",
+    "stageArea": "Die Gruppe wird vorbereitet …",
+    "stageRole": "Die Rolle „{name}“ wird vorbereitet …",
+    "stageLink": "Der Link für „{name}“ wird vorbereitet …",
+    "stageSend": "Alles wird in einem Schritt angelegt …",
+    "stageForm": "Das Formular wird angelegt …",
+    "stageBase": "Die Wissensbasis wird angelegt …",
+    "stageChat": "Das Gespräch wird angelegt…",
+    "stageCalendar": "Der Kalender wird angelegt…"
+  },
+  "new": {
+    "open": "Neue Gruppe",
+    "openSub": "Neue Gruppe darin",
+    "title": "Neue Gruppe",
+    "kind": "Welche Art von Gruppe?",
+    "loading": "Wird geladen …",
+    "from": {
+      "built-in": "fertig",
+      "device": "auf diesem Gerät gespeichert",
+      "file": "aus einer Datei"
+    },
+    "forget": "Von diesem Gerät entfernen",
+    "fromFile": "Oder eine Vorlage aus einer Datei",
+    "fileWrong": "Diese Datei geht nicht: {why}",
+    "notJson": "sie ist kein JSON.",
+    "name": "Name",
+    "nameExample": "z. B. 7a",
+    "parent": "Gehört unter",
+    "parentNone": "— für sich —",
+    "usuallyUnder": "Gewöhnlich unter: {what}",
+    "what": "Was die Gruppe bekommt",
+    "roles": "Rollen",
+    "learns": "lernt",
+    "link": {
+      "one": "ein Link zum Beitreten, {count} Tag gültig",
+      "other": "ein Link zum Beitreten, {count} Tage gültig"
+    },
+    "things": "Dazu bekommt sie",
+    "later": "folgt gleich danach",
+    "warnings": {
+      "one": "{count} Hinweis zur Vorlage",
+      "other": "{count} Hinweise zur Vorlage"
+    },
+    "create": "Gruppe anlegen",
+    "creating": "Wird angelegt …",
+    "failed": "Die Gruppe wurde nicht angelegt: {why} Es ist nichts zurückgeblieben.",
+    "unknown": "ein unbekannter Fehler.",
+    "waits": "wartet, bis hier jemand für die persönlichen Daten verantwortlich ist"
+  },
+  "thing": {
+    "chat": "ein Gespräch",
+    "channel": "ein Ankündigungskanal",
+    "calendar": "ein Kalender",
+    "form": "das Formular „{name}“",
+    "base": "die Wissensbasis „{name}“"
+  },
+  "done": {
+    "title": "Die Gruppe ist da",
+    "links": "Links zum Beitreten — schick jeden an die, für die er ist:",
+    "missing": "Noch nicht da: {what}. Die Gruppe zeigt es, und ein Knopf holt es nach.",
+    "open": "Gruppe öffnen"
+  },
+  "roles": {
+    "open": "Wer was tut",
+    "title": "Wer was tut",
+    "none": "Diese Gruppe hat noch keine Rollen.",
+    "locked": "Wer in dieser Rolle ist, sehen die, die sie leiten.",
+    "leads": "leitet",
+    "makeLead": "Leitet ab jetzt",
+    "remove": "Diese Rolle wegnehmen",
+    "removeAsk": "{who} die Rolle „{role}“ wegnehmen?",
+    "removeLink": "Alle, die über diesen Link kamen, verlieren sie auch.",
+    "add": "Zu dieser Rolle hinzufügen",
+    "addMade": "Schick diesen Link der Person. Wer ihn zuerst öffnet, kommt in diese Rolle (30 Tage gültig).",
+    "linkLabel": "Rolle",
+    "notYours": "Das kam nicht über deinen Link; ändern kann es nur, wer es selbst leitet.",
+    "failed": "Das ging nicht: {why}"
+  },
+  "things": {
+    "title": "Aus der Vorlage",
+    "from": "Aus der Vorlage „{name}“ angelegt.",
+    "complete": "Alles, was die Vorlage mitbringt, ist da.",
+    "missing": "Es fehlt noch: {what}.",
+    "stillMissing": "Fehlt nach dem Versuch noch: {what}. Versuch es später noch einmal.",
+    "go": "Fehlendes nachholen",
+    "completing": "Wird nachgeholt …",
+    "waitsController": "Ein Gespräch beginnt erst, wenn hier jemand für die persönlichen Daten verantwortlich ist. Wer diese Gruppe oder eine darüber führt, nennt ihn unter Einstellungen → Verantwortlicher; dann den Knopf noch einmal drücken."
+  },
+  "save": {
+    "open": "Als Vorlage speichern",
+    "title": "Als Vorlage speichern",
+    "says": "Speichert die Rollen, ihre Rechte und was die Gruppe hat — keine Menschen und keine Namen von Menschen. Sie bleibt auf diesem Gerät, und „Neue Gruppe“ bietet sie an; du kannst sie auch als Datei herunterladen.",
+    "name": "Name der Vorlage",
+    "roles": {
+      "one": "{count} Rolle",
+      "other": "{count} Rollen"
+    },
+    "save": "Auf diesem Gerät speichern",
+    "download": "Als Datei herunterladen",
+    "saved": "Gespeichert. „Neue Gruppe“ bietet sie jetzt an."
+  }
+}

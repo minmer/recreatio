@@ -30,7 +30,7 @@
     "visit": "Visit",
     "devotion": "Service"
   },
-  "noAreaKey": "You don't have this area's key — you can't save here.",
+  "noAreaKey": "You don't have access to this group — you can't save here.",
   "peopleWord": {
     "mass": "Who celebrates",
     "confession": "Who hears confessions",
@@ -248,7 +248,7 @@
   },
   "failed": "That did not work.",
   "tasks": {
-    "noKey": "Without a key in this tab, tasks are locked — sign in again or unlock the key.",
+    "noKey": "Tasks are locked in this tab — sign in again or enter your password.",
     "today": "today",
     "tomorrow": "tomorrow",
     "yesterday": "yesterday",
@@ -462,7 +462,8 @@
       "notes": "Note",
       "people": "People",
       "link": "Link",
-      "program": "Programme"
+      "program": "Programme",
+      "named": "Who it is about"
     },
     "scope": {
       "one": "This appointment",
@@ -537,7 +538,7 @@
       "other": "times"
     },
     "groupCalendars": "Group calendars",
-    "privateSeen": "Only you see it — encrypted with your key.",
+    "privateSeen": "Only you see it — encrypted for you alone.",
     "seenBy": "Seen by: <b>{who}</b>",
     "otherThanCalendar": "— differs from the calendar",
     "asCalendar": "as in the calendar ({who})",
@@ -571,7 +572,7 @@
     "endSeries": "End the series before this day"
   },
   "app": {
-    "noKey": "Without a key in this tab, the calendar is locked — sign in again or unlock the key.",
+    "noKey": "The calendar is locked in this tab — sign in again or enter your password.",
     "loadFailed": "Could not load the calendar.",
     "calendarFallback": "calendar",
     "dropCopy": "Copy {terms}",
@@ -1195,5 +1196,11 @@
         "massTitle": "Holy Mass"
       }
     }
+  },
+  "named": {
+    "search": "Search a person you know",
+    "remove": "Remove {name}",
+    "nobody": "Nobody of that name.",
+    "shown": "About:"
   }
 }

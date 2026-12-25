@@ -6,6 +6,10 @@
  * (`viewData.ts`, 30 s im Speicher) — keine eigene Suche im Dienst: Namen von
  * Bereichen und Bausteinen kennt der Browser, versiegelte Inhalte bleiben, wo
  * sie sind.
+ *
+ * 2026-12-25 (Paket 6, Gelenk 8) — dazu, sobald etwas getippt ist, was sich bei
+ * `registerSearch` gemeldet hat (`searchSources.ts`): Menschen, Termine; jede
+ * Quelle mit ihrer eigenen kurzen Zeit.
  */
 
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -16,6 +20,7 @@ import { Modal } from '../ui/Modal';
 import { partLabel } from '../pages/parts/registry';
 import { pageSteps, VIEWS, viewPath, type View, modulePath } from '../routes';
 import { searchHits, type SearchEntry } from './search';
+import { askSources } from './searchSources';
 import { areasNow, chatsNow, modulesNow } from '../workspace/viewData';
 import { chatName } from '../workspace/ViewParts';
 import { usePhoneShown } from '../phone/here';
@@ -71,6 +76,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<readonly SearchEntry[]>([]);
+  const [more, setMore] = useState<{ query: string; entries: readonly SearchEntry[] }>({ query: '', entries: [] });
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement | null>(null);
@@ -105,12 +111,23 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* Gelenk 8 — die gemeldeten Quellen, kurz nachdem sich das Getippte nicht mehr ändert. */
+  useEffect(() => {
+    const asked = query.trim();
+    if (asked === '') return undefined;
+    let live = true;
+    const timer = setTimeout(() => {
+      void import('./searchSourcesAll').then(() => askSources(asked)).then((entries) => { if (live) setMore({ query: asked, entries }); }, () => undefined);
+    }, 180);
+    return () => { live = false; clearTimeout(timer); };
+  }, [query]);
+
   const phone = usePhoneShown();
   const hits = useMemo(() => {
     const base = staticEntries(t);
     const fixed = phone ? [...base, ...[...PHONE_VIEWS].map((v) => viewEntry(v, t))] : base;
-    return query.trim() === '' ? fixed.slice(0, 8) : searchHits(query, [...fixed, ...found]);
-  }, [query, found, phone, t]);
+    return query.trim() === '' ? fixed.slice(0, 8) : searchHits(query, [...fixed, ...found, ...more.entries]);
+  }, [query, found, more, phone, t]);
   const at = Math.min(active, Math.max(hits.length - 1, 0));
 
   const go = (entry: SearchEntry | undefined) => {

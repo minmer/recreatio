@@ -588,16 +588,19 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   /* A route point is a tower, an anchor, or (owner 2026-12-19: hubs everywhere; a story crossing regions runs hub to hub) a hub. */
   const real = (x, y) => [...isl.pos.values()].some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5) || [...isl.anchors.values()].some((s) => Math.hypot(s.x - x, s.y - y) < 0.5) || [...isl.hubs.values()].some((h) => Math.hypot(h.x - x, h.y - y) < 0.5);
   const all = [null, { kind: 'story', id: 'ep1' }, { kind: 'lab', id: 'ws1' }, { kind: 'lesson', id: 'les1' }];
+  /* 2026-12-25 (PATHS.md §5): a route is a gentle curve between its places, bundled with the others — it starts at its anchor, ends at a
+     real tower or hub, and every tower of its stations lies on its line (the points between are the curve's and the trunks'). */
   let routes = 0, badEnds = [];
   for (const item of all) for (const rt of layerFor({ item, at: item === null ? homeOf({ kind: 'story', id: 'ep1' }) : homeOf(item) }).routes) {
     routes += 1;
     const n = rt.points.length / 2;
     if (n < 2) badEnds.push(`${rt.id}:short`);
-    for (let k = 0; k < n; k += 1) if (!real(rt.points[2 * k], rt.points[2 * k + 1])) badEnds.push(`${rt.id}:${k}`);
+    if (!real(rt.points[2 * n - 2], rt.points[2 * n - 1])) badEnds.push(`${rt.id}:end`);
     const spot = isl.anchors.get(rt.id);
     if (spot === undefined || spot.x !== rt.points[0] || spot.y !== rt.points[1]) badEnds.push(`${rt.id}:start`);
+    for (const stn of layers250.stories.find((s) => s.id === rt.id)?.stations ?? []) { const p = isl.pos.get(stn.tower); if (p !== undefined && lineDist(p[0], p[1], rt.points) > 1) badEnds.push(`${rt.id}:off:${stn.tower}`); }
   }
-  check(`routes: every route (stories, the chosen lesson — ${routes} drawn over 4 choices) starts at its harbour/gate/building and every point is a real tower or hub`, badEnds, []);
+  check(`routes: every route (stories, the chosen lesson — ${routes} drawn over 4 choices) starts at its harbour/gate/building, ends at a real tower or hub, and runs through every tower of its stations`, [...new Set(badEnds)], []);
   const hEp = homeOf({ kind: 'story', id: 'ep1' });
   const quiet = layerFor({ at: hEp });
   const through = (id) => V.itemTowers(layers250, { kind: 'story', id }).some((t) => isl.map.nodes.get(hEp).towers.includes(t));
@@ -607,6 +610,14 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
     layerFor({ at: homeOf({ kind: 'lesson', id: 'les1' }), item: { kind: 'lesson', id: 'les1' } }).routes.filter((r) => r.kind === 'lesson').map((r) => r.strong)
   ], [['ep1'], [true]]);
   check('routes: today\'s lesson (a writer marked it) is strong while nothing is chosen', layerFor({ at: hEp, today: 'ep1' }).routes.filter((r) => r.strong).map((r) => r.id), ['ep1']);
+  /* 2026-12-25 (owner, map-decisions "not open yet"): which stories and laboratories are closed; a closed story's start sign only where it has no other sign here. */
+  const LC = layerFor({ at: hEp });
+  const wantClosed = [...layers250.stories.filter((s) => LY.storyWaits(s) !== null).map((s) => s.id), ...layers250.labs.filter((l) => !l.open).map((l) => l.id)].sort();
+  const signedHere = new Set([...LC.buildings.map((b) => b.id), ...LC.routes.filter((r) => r.sign).map((r) => r.id)]);
+  check('closed: the layer names the stories and laboratories not open yet (none when nobody learns); a story\'s start sign only where it has no other sign here', [[...LC.closed].sort(), V.closedOf(layers250, true).size, (LC.startSigns ?? []).every((sg) => !signedHere.has(sg.id) && layers250.stories.some((s) => s.id === sg.id))], [wantClosed, 0, true]);
+  const ctxC = fakeCtx();
+  const vC = camAt(ext.cx, ext.cy, 0.8), marksC = RD.drawMarks(ctxC, vC, { ...LC, closed: new Set(LC.buildings.map((b) => b.id)) }, new Map(), ink, 390, 520);
+  check('closed: drawing the marks with every symbol closed still answers a tap on each (the lock is drawn beside, never instead)', marksC.map((m) => m.id).join(), RD.drawMarks(ctxC, vC, LC, new Map(), ink, 390, 520).map((m) => m.id).join());
   /* Round 4: one route kind — a class session read as a story; a "stories" hint may name it (colour, question, roles). */
   const rawU = { stories: [{ of: 'les1', question: 'Skąd lekcja?', colour: '#123456', required: ['p60'] }] };
   const uni = LY.routesInput({ ...layerIn250, hints: H.readMapHints(rawU) });
@@ -618,7 +629,9 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   ], [['Wstęp', 'Dalej'], '#123456', 'Skąd lekcja?', ['p60'], ['les1'], 0, 0]);
   const allRoutes = V.routesOf(isl, layers250, null);
   const e1 = allRoutes.find((r) => r.id === 'ep1'), e2 = allRoutes.find((r) => r.id === 'ep2');
-  check('routes: two episodes over the same stretch run side by side (metro lines: opposite slots)', [e1.offsets[1], e2.offsets[1]], [-0.5, 0.5]);
+  /* 2026-12-25 (PATHS.md §5): two episodes over the same stretch share one trunk (was: side by side, opposite slots) — one net, a strand both run on, no offsets. */
+  const both = e1.net === e2.net && e1.net !== undefined ? e1.net.strands.filter((st) => st.members.some((m) => e1.segs.includes(m)) && st.members.some((m) => e2.segs.includes(m))).length : 0;
+  check('routes: two episodes over the same stretch share one trunk (one net, a strand both run on, no side-by-side offsets)', [both > 0, [...e1.offsets, ...e2.offsets].every((o) => o === 0)], [true, true]);
   /* Owner 2026-12-19 (hubs everywhere): the edge episode is a gate on the world hub (Start), the other a gate on its region's hub (was: harbour / gate). */
   check('routes: the episode from the edge stands on the world hub (Start), the other on its default hub (its towers span groups here: Start too), both as gates', [isl.anchors.get('ep1').hub, isl.anchors.get('ep2').hub !== undefined, isl.anchors.get('ep1').form, isl.anchors.get('ep2').form], ['~start', true, 'gate', 'gate']);
   const ep1L = layers250.stories.find((s) => s.id === 'ep1');
@@ -959,7 +972,7 @@ for (const n of [250, 600]) {
     story.question === undefined || panels.story.includes('data-rg-question'), /data-rg-missing="\d+"/.test(panels.story) === (story.missing.length > 0), panels.story.includes(M.t('cogitaMapView.role.required')) === story.required.length > 0 || story.required.length === 0
   ], [true, true, true]);
   check('person box: no letters over the person any more (GUARDIANS-ORDER §7: a speech bubble or a lock on the map instead)', /rg-walker-badge|data-rg-walker-mark/.test(boxes.story.html), false);
-  check('lab box and page: the box says what to conquer first when it is closed, the page open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing })), lab.open || /data-rg-box-line=""/.test(boxes.lab.html)], [true, true, true]);
+  check('lab box and page: the box says what to conquer first when it is closed (2026-12-25: closed for now, the towers as rows), the page open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing })), lab.open || (/data-rg-closed="lab"/.test(boxes.lab.html) && /data-rg-closed-tower=/.test(boxes.lab.html))], [true, true, true]);
   check('story page: "Open to everyone" only for a story that needs nothing; what it needs is named', [panels.story.includes('data-rg-for-all'), story.required.length > 0], [story.required.length === 0, true]);
   check('tower box and page: the box says its state in one line; the page has rows that switch the lens and focus the item, then the lead', [/data-rg-box-line=""/.test(boxes.station.html), /data-rg-station-row=""/.test(panels.station), panels.station.indexOf('data-rg-station-row') < panels.station.indexOf('data-rg-lead=')], [true, true, true]);
   check('region page: conquered/all, the items through it, its sub-regions, and no more the old "Check the region" / "Win back the fading" buttons (Herausfordern / Kennenlernen of the challenge take their place when the host gives the model)', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, false, false]);
@@ -1184,7 +1197,9 @@ for (const n of [250, 600]) {
   const routes = V.routesOf(isl, layC, null);
   const rs = routes.find((r) => r.id === 'ep-sowa');
   const gate = isl.anchors.get('ep-sowa');
-  check('chemia: the story route starts at its gate and runs through its five towers; story palette (magenta, then lime)', [rs.points[0] === gate.x && rs.points[1] === gate.y, rs.points.length / 2, rs.colour, routes.find((r) => r.id === 'ep-span').colour, rs.role], [true, 6, CO.roleColour('story', 'dark'), CO.roleColour('story2', 'dark'), true]);
+  /* 2026-12-25: the line is curved now — its places are the points that are a tower or the gate (in order, each once). */
+  const placesOn = (pts) => { const out = []; for (let k = 0; k < pts.length; k += 2) { const x = pts[k], y = pts[k + 1]; const id = Math.hypot(gate.x - x, gate.y - y) < 0.5 ? '~gate' : [...isl.pos].find(([, p]) => Math.hypot(p[0] - x, p[1] - y) < 0.5)?.[0]; if (id !== undefined && out[out.length - 1] !== id) out.push(id); } return out; };
+  check('chemia: the story route starts at its gate and runs through its five towers; story palette (magenta, then lime)', [rs.points[0] === gate.x && rs.points[1] === gate.y, placesOn(rs.points).length, rs.colour, routes.find((r) => r.id === 'ep-span').colour, rs.role], [true, 6, CO.roleColour('story', 'dark'), CO.roleColour('story2', 'dark'), true]);
   /* The layer: hubs shown by level, satellites drawn at their hub, docking lines only for a chosen lab. */
   const L0 = (at, item = null) => V.regionLayerOf({ island: isl, lines: ln, at, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers: layC, item, conquered: conqC, topIndex: V.topIndexOf(map), hue: () => [27, 42, 68], order: new Map(), progress: () => ({ done: 0, total: 1 }), regionName: (k) => [`R ${k}`], sub: () => '', anchorName: (id) => id, look: () => 'new', ready: () => false });
   const l0 = L0(null), l1 = L0('h:1'), l2 = L0(keyOf.get('Węgiel i skały'));

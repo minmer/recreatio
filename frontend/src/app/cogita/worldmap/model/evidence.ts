@@ -6,7 +6,7 @@
  * <code>
  *   source      from `AnswerRecord.via` (`sourceOf`): attack:/placement (samples), battle:/run: (a whole tower), fortress:, episode:
  *               (helper), worksheet: (lab), class: (class on the own device), a task session, a flow (explanation path) or anything
- *               else (review: revisions, live sessions, old answers without `via`)
+ *               else (review: revisions, live sessions, old answers without `via`, 2026-12-25 `repeat:` — a repetition round in the arena)
  *   own path    an answer given on a flow whose sections lead to a tower holding this group (`pathTargets`) does NOT count — one can
  *               page back there; it only starts the review clock. Answers on OTHER towers' paths count
  *   votes       class votes and predictions never count (`isVote(via)` — the lesson session ids —, `classOnly(card)` — "use": "lesson"
@@ -71,7 +71,9 @@ export const VIA = {
   /** 2026-12-24 — a challenge run (guardians order §5): counts only for the towers whose guardian gave way in it. */
   challenge: (id: string): string => `challenge:${runKey(id)}`,
   /** 2026-12-24 — a person of a story asks before she talks (§7): ordinary answers (source `helper`). */
-  talk: (story: string, id: string): string => `talk:${story}:${runKey(id)}`
+  talk: (story: string, id: string): string => `talk:${story}:${runKey(id)}`,
+  /** 2026-12-25 — a repetition round in the arena (documentation/world-map/ARENA.md): ordinary review answers (source `review`). */
+  repeat: (id: string): string => `repeat:${runKey(id)}`
 } as const;
 
 /** The run of a challenge `via` (null: not a challenge). */
@@ -126,6 +128,7 @@ export function sourceOf(answer: Pick<AnswerIn, 'key' | 'via'> & { readonly at?:
       case 'talk': return 'helper';
       case 'worksheet': return 'lab';
       case 'class': return 'class';
+      case 'repeat': return 'review';
       case 'challenge': return ctx.challengeWon?.(via.slice(colon + 1), groupTowers, answer.at ?? Infinity) === true ? 'challenge' : 'trial';
       default: break;
     }

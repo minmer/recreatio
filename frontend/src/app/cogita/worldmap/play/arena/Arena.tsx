@@ -10,7 +10,7 @@
  *   rests      one render per change; frames (requestAnimationFrame) only while something moves (`arenaUntil`), then none
  *   one thing  the asker changes only after the moment's end: the one who asked walks back (300 ms), the next one sets off 150 ms
  *              later and walks to the centre (400 ms); a tap puts everything at its end at once and calls `onSkip`; a guardian comes
- *              over once (`takeMoment`); the first asker walks to the centre when the arena opens
+ *              over once (`takeMoment`); the host opens a new arena with nobody at the centre and then names the first asker
  *   chip       a guardian under the mouse (hover) or tapped (touch, a click, the arrow keys) shows a small box over him (MOTION-ORDER
  *              M2, `ui/above.ts`): his name, the questions waiting, his strength, whether his tower was conquered and how well it is
  *              known. A tap on a guardian never skips and never answers; a tap elsewhere closes the box and skips. `onPick` (the pause):
@@ -110,9 +110,8 @@ export function Arena(p: ArenaProps) {
   propsRef.current = p;
   const track = useRef<Track | null>(null);
   if (track.current === null) {
-    /* The first asker walks to the centre as the arena opens (off: he stands there). */
-    const since = p.motion === 'off' || p.asking === null ? -Infinity : performance.now();
-    track.current = { momentKey: '', moment: null, plan: null, planMotion: p.motion, ask: { from: null, to: p.asking, since }, won: { from: p.won, to: p.won }, skipped: -Infinity, fallen: new Set(p.guardians.filter((g) => g.gaveWay).map((g) => g.id)) };
+    /* Who asks when the arena opens stands at the centre already (the host opens it with nobody there and lets the first one walk). */
+    track.current = { momentKey: '', moment: null, plan: null, planMotion: p.motion, ask: { from: null, to: p.asking, since: -Infinity }, won: { from: p.won, to: p.won }, skipped: -Infinity, fallen: new Set(p.guardians.filter((g) => g.gaveWay).map((g) => g.id)) };
   }
   const state = useRef<ArenaState | null>(null);
   const lastDraw = useRef<{ L: ArenaLayout; d: ArenaDraw } | null>(null);
@@ -199,7 +198,6 @@ export function Arena(p: ArenaProps) {
   /* What changed: a new moment (its plan; the water's two shares), the asker (after the moment's end), the share won. */
   useLayoutEffect(() => {
     const q = propsRef.current, T = track.current!, now = performance.now();
-    if (q.skipAt !== undefined && Number.isFinite(q.skipAt)) skipNow(q.skipAt);
     const next = momentKey === T.momentKey ? undefined : q.moment === null ? null : takeMoment(q.moment, T.fallen);
     if (momentKey !== T.momentKey) T.momentKey = momentKey;
     if (next !== undefined && (next !== null || q.moment === null)) {
@@ -226,6 +224,8 @@ export function Arena(p: ArenaProps) {
       const end = m !== null && T.plan !== null && m.since > T.skipped ? m.since + T.plan.total : 0;
       T.ask = { from: T.ask.to, to: q.asking, since: motion === 'off' ? -Infinity : Math.max(now, end) };
     }
+    /* The host's own skip last: an asker named together with it stands at the centre at once. */
+    if (q.skipAt !== undefined && Number.isFinite(q.skipAt)) skipNow(q.skipAt);
     if (scene.current !== null && size !== null) scene.current.resize(size.w, size.h, Math.min(2, window.devicePixelRatio || 1));
     refresh();
     kick();

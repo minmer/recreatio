@@ -80,7 +80,7 @@ internal static class RoleBundle
         /* Nur `role` (Lesen) — den Signierschlüssel braucht hier niemand: ohne Konto unterschreibt keiner. */
         var roleGrants = new List<object>();
         await using (var cmd = new SqlCommand($"""
-            SELECT g.role_id, g.key_ref, g.sealed_blob FROM app.key_grant g
+            SELECT g.role_id, g.key_ref, g.sealed_blob, g.sealed_held FROM app.key_grant g
             JOIN app.role_edge e ON e.from_role_id = g.role_id AND e.to_role_id = g.key_ref
                                 AND {RoleEdges.Live("e")} AND e.edge_kind = N'holds'
             WHERE g.key_kind = N'role' AND g.destroyed_at IS NULL AND g.key_epoch IS NULL
@@ -95,7 +95,8 @@ internal static class RoleBundle
                 {
                     holderRoleId = Ids.ToText(reader.GetGuid(0)),
                     roleId = Ids.ToText(reader.GetGuid(1)),
-                    sealedBlob = Base64Url.Encode((byte[])reader[2])
+                    sealedBlob = reader.IsDBNull(2) ? null : Base64Url.Encode((byte[])reader[2]),
+                    sealedHeld = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3])
                 });
             }
         }
@@ -103,7 +104,7 @@ internal static class RoleBundle
         var epochGrants = new List<object>();
         var areaIds = new HashSet<Guid>();
         await using (var cmd = new SqlCommand($"""
-            SELECT role_id, key_ref, key_epoch, sealed_blob FROM app.key_grant
+            SELECT role_id, key_ref, key_epoch, sealed_blob, sealed_held FROM app.key_grant
             WHERE key_kind = N'epoch' AND destroyed_at IS NULL AND key_epoch IS NOT NULL AND role_id IN ({names})
             ORDER BY key_ref, key_epoch;
             """, connection))
@@ -118,7 +119,8 @@ internal static class RoleBundle
                     roleId = Ids.ToText(reader.GetGuid(0)),
                     areaId = Ids.ToText(reader.GetGuid(1)),
                     epoch = reader.GetInt32(2),
-                    sealedBlob = Base64Url.Encode((byte[])reader[3])
+                    sealedBlob = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
+                    sealedHeld = reader.IsDBNull(4) ? null : Base64Url.Encode((byte[])reader[4])
                 });
             }
         }

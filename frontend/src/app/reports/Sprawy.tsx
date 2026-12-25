@@ -20,6 +20,7 @@ import { API, WorkspaceError, type Who } from '../core/session';
 import type { TakedownAction } from '../core/dutyRecords';
 import { current as notifyNow, refresh as refreshNotify, subscribe as notifySubscribe, type Duties } from '../notify/notify';
 import { decideListing, eventImageUrl, loadEvent, openCard, whenText, type CardTexts, type EventCard } from '../events/events';
+import { SignInOperatorSection } from '../shell/SignInOperator';
 import { Unlock } from '../shell/Unlock';
 import { pagePath, pageSteps, viewPath } from '../routes';
 import { ask, toast } from '../ui/dialogs';
@@ -65,6 +66,7 @@ export function SprawyView({ who, trail }: { who: Who; trail: readonly string[] 
   return (
     <div className="wk-narrow ui-page wk-sprawy" data-sprawy="">
       <OperatorSection who={who} focus={trail[0] ?? null} catalogue={catalogue} onFound={(any) => tell('operator', any)} />
+      <SignInOperatorSection />
       {lists.length > 0 && (
         <section aria-labelledby="sprawy-lists-h">
           <h2 className="wk-h2" id="sprawy-lists-h">{t('reports.sprawy.listsTitle')}</h2>

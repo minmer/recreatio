@@ -35,7 +35,7 @@ export interface SermonDesk {
   readonly places: readonly string[];
   readonly lens: ScriptoriumLens | null;
   readonly nameOf: NameOf;
-  /** Skryptoria öffentlicher Bereiche, in denen dieses Konto schreibt; `null`: wird geladen. */
+  /** Skryptoria anderer Bereiche, in denen dieses Konto schreibt (die öffentlichen zuerst, 2026-12-25); `null`: wird geladen. */
   readonly targets: readonly OpenLibrary[] | null;
   readonly target: OpenLibrary | null;
   readonly targetStore: LibraryStore | null;
@@ -54,6 +54,8 @@ export interface SermonDesk {
 
 const TARGET = 'recreatio.sermons.target.';
 const keep = (key: string, value: string): void => { try { window.localStorage.setItem(key, value); } catch { /* ohne Speicher: nur für jetzt */ } };
+/** 2026-12-25 — „Gotowe" for a group or everyone chooses where the edition goes before the publish view opens. */
+export const keepTarget = (libraryId: string, targetId: string): void => keep(TARGET + libraryId, targetId);
 const kept = (key: string): string => { try { return window.localStorage.getItem(key) ?? ''; } catch { return ''; } };
 
 const common = (words: readonly string[]): string[] => {
@@ -89,7 +91,9 @@ export function useSermonDesk(me: Me, store: LibraryStore, library: OpenLibrary)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const blocks = useMemo(() => store.all().filter((e) => isBlock(e)), [store, revision]);
 
-  const targets = useMemo(() => (libraries === undefined ? null : (libraries ?? []).filter((l) => libraryKindOf(l) === 'writing' && l.writes && l.areaPublic === true)), [libraries]);
+  const targets = useMemo(() => (libraries === undefined ? null : (libraries ?? []).filter((l) => libraryKindOf(l) === 'writing' && l.writes && l.libraryId !== library.libraryId)
+    /* 2026-12-25 — decision 9: an edition can go into any area I write in; the public ones first. */
+    .sort((a, b) => Number(b.areaPublic === true) - Number(a.areaPublic === true))), [libraries, library.libraryId]);
   const targetStores = useMemo(() => (targets ?? []).map((l) => storeOf(me.ring, l)), [targets, me.ring]);
   useEffect(() => {
     const offs = targetStores.map((s) => s.subscribe(() => setTick((n) => n + 1)));

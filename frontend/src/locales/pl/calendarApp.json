@@ -30,7 +30,7 @@
     "visit": "Odwiedziny",
     "devotion": "Nabożeństwo"
   },
-  "noAreaKey": "Nie masz klucza tego obszaru — nie da się tu zapisać.",
+  "noAreaKey": "Nie masz dostępu do tej grupy — nie da się tu zapisać.",
   "peopleWord": {
     "mass": "Kto odprawia",
     "confession": "Kto spowiada",
@@ -270,7 +270,7 @@
   },
   "failed": "Nie udało się.",
   "tasks": {
-    "noKey": "Bez klucza w tej karcie zadania są zamknięte — zaloguj się ponownie albo odblokuj klucz.",
+    "noKey": "W tej karcie zadania są zablokowane — zaloguj się ponownie albo podaj hasło.",
     "today": "dziś",
     "tomorrow": "jutro",
     "yesterday": "wczoraj",
@@ -504,7 +504,8 @@
       "notes": "Notatka",
       "people": "Osoby",
       "link": "Link",
-      "program": "Program"
+      "program": "Program",
+      "named": "Kogo dotyczy"
     },
     "scope": {
       "one": "Ten termin",
@@ -589,7 +590,7 @@
       "other": "razy"
     },
     "groupCalendars": "Kalendarze grup",
-    "privateSeen": "Widzisz tylko Ty — zaszyfrowane Twoim kluczem.",
+    "privateSeen": "Widzisz tylko Ty — zaszyfrowane tylko dla Ciebie.",
     "seenBy": "Widzą: <b>{who}</b>",
     "otherThanCalendar": "— inaczej niż kalendarz",
     "asCalendar": "jak w kalendarzu ({who})",
@@ -623,7 +624,7 @@
     "endSeries": "Zakończ serię przed tym dniem"
   },
   "app": {
-    "noKey": "Bez klucza w tej karcie kalendarz jest zamknięty — zaloguj się ponownie albo odblokuj klucz.",
+    "noKey": "W tej karcie kalendarz jest zablokowany — zaloguj się ponownie albo podaj hasło.",
     "loadFailed": "Nie udało się wczytać kalendarza.",
     "calendarFallback": "kalendarz",
     "dropCopy": "Kopiuj {terms}",
@@ -1257,5 +1258,11 @@
         "massTitle": "Msza święta"
       }
     }
+  },
+  "named": {
+    "search": "Szukaj znanej osoby",
+    "remove": "Usuń: {name}",
+    "nobody": "Nikogo o tym imieniu.",
+    "shown": "Dotyczy:"
   }
 }

@@ -54,6 +54,7 @@ import { AREA_TABS, type AreaTab, LEVEL_NAME } from './areaWords';
 import { AreaPage } from './AreaPage';
 import { NewArea } from './NewArea';
 import { GroupButton } from '../people/GroupButton';
+import { NewGroupLine } from '../groups/NewGroupButton';
 
 const tabOf = (word: string | undefined): AreaTab =>
   AREA_TABS.find((one) => one.id === word)?.id ?? 'przeglad';
@@ -251,6 +252,12 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
         ein neuer äusserster, an jedem, den ich prowadzę, „+" für einen darin.
       */}
       <PageHeader title={t('areas.list.title')} />
+      {/* Paket 6 — „Grupy" ersetzt Obszary, Wspólnoty und Role im Menü; die beiden anderen stehen hier. */}
+      <p className="wk-side-actions wk-groups-also" data-groups-also="">
+        <span className="wk-side-quiet">{t('areas.list.also')}</span>
+        <a className="wk-link" href={viewPath('wspolnoty')}>{t('areas.list.communities')}</a>
+        <a className="wk-link" href={viewPath('roles')}>{t('areas.list.roles')}</a>
+      </p>
       {head}
 
       {areas.length === 0 && (
@@ -266,7 +273,8 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
           let made = false;
           await act(t('areas.creating'), async () => { await createArea(ring, person, name, parentId); made = true; });
           return made;
-        }
+        },
+        reload: () => void look()
       }} />
 
       {/*
@@ -308,6 +316,8 @@ interface AreaCreate {
   readonly blocked: string | null;
   /** Anlegen — `parentId` fehlt: ein äusserster Bereich. Wahr, wenn es geklappt hat. */
   readonly onCreate: (name: string, parentId?: string) => Promise<boolean>;
+  /** P5 — die Liste neu, nachdem anderswo (`groups/NewGroup.tsx`) eine Gruppe entstand. */
+  readonly reload?: () => void;
 }
 
 /**
@@ -404,6 +414,8 @@ function AreaList({ who, areas, create }: { who: Who; areas: readonly AreaRow[];
           </button>
         </li>
       ))}
+      {/* P5 — eine Gruppe aus einer Vorlage: Rollen, Links, Rozmowa und Terminarz in einem Schritt. */}
+      {create !== undefined && create.blocked === null && <NewGroupLine who={who} onMade={create.reload} />}
     </ul>
   );
 }

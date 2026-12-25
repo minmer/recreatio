@@ -16,10 +16,11 @@ import { t } from '../core/i18n';
 import {
   ASSIGN_WORD, COMMUNITY_FORMAT, FIELD_KINDS, flatten, isRights, KEY, PAGES_BY, RIGHTS, SETTINGS, settingDef, slug, STEP_TITLES,
   type Assign, type Blueprint, type CommunityDoc, type Council, type FieldDef, type FieldKind, type PagesBy, type Person, type PersonPlace,
-  type Position, type Settings, type Unit
+  type Position, type Settings, type Thing, type Unit, type Words, WORD_LANGS
 } from './community';
 import { EXAMPLES } from './communityExamples';
 import { isObject, record, trimmed as str } from '../core/jsonKit';
+import type { StoredGroup } from '../groups/groupPlan';
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const has = (r: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(r, k);
@@ -27,6 +28,29 @@ const has = (r: Record<string, unknown>, k: string): boolean => Object.prototype
 /** Der Schlüssel der Position geht als Rollenschlüssel ins Dokument des Bereichs — dort höchstens 32 Zeichen. */
 const POSITION_KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const KINDS = new Set<string>(PROFILE_KINDS.map((k) => k.kind));
+
+/** 2026-12-25 — `{ "en", "de", "pl" }`: was fehlt, fehlt; anderes wird übergangen. */
+function readWords(raw: unknown): Words | undefined {
+  const r = record(raw);
+  const out: Partial<Record<(typeof WORD_LANGS)[number], string>> = {};
+  for (const lang of WORD_LANGS) { const v = str(r[lang]).slice(0, 120); if (v !== '') out[lang] = v; }
+  return Object.keys(out).length === 0 ? undefined : out;
+}
+
+/** 2026-12-25 — was eine Gruppe aus dem Bauplan mitbekommt. */
+function readThings(raw: unknown, where: string, warnings: string[]): Thing[] | undefined {
+  if (raw === undefined) return undefined;
+  const out: Thing[] = [];
+  for (const one of list(raw).slice(0, 16)) {
+    if (one === 'chat' || one === 'channel' || one === 'calendar') { if (!out.includes(one)) out.push(one); continue; }
+    const r = record(one);
+    const words = readWords(r.words);
+    if (KEY.test(str(r.form))) { out.push({ form: str(r.form), ...(words === undefined ? {} : { words }), ...(POSITION_KEY.test(str(r.feeds)) ? { feeds: str(r.feeds) } : {}) }); continue; }
+    if (KEY.test(str(r.base))) { out.push({ base: str(r.base), ...(words === undefined ? {} : { words }) }); continue; }
+    warnings.push(t('communitiesJson.read.thing', { where }));
+  }
+  return out;
+}
 
 const MAX_UNITS = 300;
 const MAX_PERSONS = 2000;
@@ -99,7 +123,8 @@ export interface StoredRoot {
   readonly view: UnitView;
 }
 
-export type Stored = StoredCommunity | StoredUnit | StoredRoot;
+/** P5 — eine Gruppe aus einem Bauplan (`groups/groupPlan.ts`): keine Wspólnota, keine Einheit einer. */
+export type Stored = StoredCommunity | StoredUnit | StoredRoot | StoredGroup;
 
 /* -- Lesen --------------------------------------------------------------------------- */
 
@@ -242,7 +267,11 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       ...(str(r.term) === '' ? {} : { term: str(r.term).slice(0, 120) }),
       ...(typeof r.need === 'number' && r.need > 0 ? { need: Math.round(r.need) } : {}),
       ...(typeof per.count === 'number' && per.count > 0 && str(per.of) !== '' ? { per: { count: Math.round(per.count), of: str(per.of) } } : {}),
-      ...(str(r.note) === '' ? {} : { note: str(r.note).slice(0, 400) })
+      ...(str(r.note) === '' ? {} : { note: str(r.note).slice(0, 400) }),
+      ...(readWords(r.words) === undefined ? {} : { words: readWords(r.words) }),
+      ...(r.learns === true ? { learns: true } : {}),
+      ...(typeof record(r.link).days === 'number' && (record(r.link).days as number) > 0
+        ? { link: { days: Math.min(3650, Math.round(record(r.link).days as number)) } } : {})
     });
   }
 
@@ -275,6 +304,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
     const council = readCouncil(r.council, at, warnings);
     const pagesBy = readPagesBy(r.pagesBy, at, warnings);
     const extra = readExtra(r.extra, at, warnings);
+    const things = readThings(r.things, at, warnings);
     blueprints.push({
       key, name: name.slice(0, 120),
       ...(KINDS.has(str(r.kind)) ? { kind: str(r.kind) as ProfileKind } : {}),
@@ -282,7 +312,11 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       ...(settings === undefined ? {} : { settings }),
       ...(council === undefined ? {} : { council }),
       ...(pagesBy === undefined ? {} : { pagesBy }),
-      ...(extra === undefined ? {} : { extra })
+      ...(extra === undefined ? {} : { extra }),
+      ...(readWords(r.words) === undefined ? {} : { words: readWords(r.words) }),
+      ...(KEY.test(str(r.under)) ? { under: str(r.under) } : {}),
+      ...(things === undefined ? {} : { things }),
+      ...(str(r.rename) === '' ? {} : { rename: str(r.rename).slice(0, 60) })
     });
   }
 
@@ -427,7 +461,7 @@ const TOP = (): string => keyLines({
 const POSITIONS = (): string => t(`communitiesJson.desc.positions.text`, { keys: keyLines({
   ...keysOf('positions', ['key', 'name']),
   rights: RIGHTS.map((r) => `"${r.value}" — ${r.label.toLowerCase()}: ${r.says}`).join('; '),
-  ...keysOf('positions', ['pair', 'assign', 'term', 'need', 'per', 'note'], {
+  ...keysOf('positions', ['pair', 'assign', 'term', 'need', 'per', 'note', 'words', 'learns', 'link'], {
     assign: { words: Object.entries(ASSIGN_WORD).map(([k, v]) => `"${k}" (${v})`).join(', ') }
   })
 }) });

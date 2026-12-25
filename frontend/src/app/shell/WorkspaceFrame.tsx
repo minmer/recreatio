@@ -31,6 +31,7 @@ import { DESK_EVENT, deskNow, useKept } from '../workspace/viewData';
 import { useWorkspaceAhead } from '../workspace/workspaceAhead';
 import { ViewGuard } from './ViewGuard';
 import { phoneHere, usePhoneShown } from '../phone/here';
+import { parishName, useHas } from './navHas';
 
 /* -- Die Orte ----------------------------------------------------------------------------- */
 
@@ -44,14 +45,24 @@ export interface NavEntry {
   readonly count?: number;
 }
 
+/**
+ * 2026-12-25 (Paket 6, COMMON-GOAL §4.6 mit den Korrekturen von People & Groups) — FÜNF BLÖCKE: Heute, Menschen, der
+ * Block der Pfarrei (nur, was jemand hat, und nach ihm benannt), Meine Arbeit, Einstellungen. „Grupy" ersetzt Obszary,
+ * Wspólnoty und Role; deren Adressen öffnen weiter ihre Ansichten, und im Menü leuchtet dann „Grupy". Lampy und
+ * Sprawy stehen bei Heute, das Konto unten am Konto.
+ */
 export interface Nav {
-  /** Was man jeden Tag braucht. */
+  /** Heute: Start, Kalender, Gespräche — und am Telefon SMS und Lampy; Sprawy, wenn etwas wartet. */
   readonly main: readonly NavEntry[];
-  /** Die Pfarrei: Messen, Reservierungen, Kartoteka. */
+  /** Menschen: Osoby, Grupy — am Telefon auch Kontakte. */
+  readonly people: readonly NavEntry[];
+  /** Messen, Reservierungen, Kartoteka, Formulare, Seiten — nur, was dieses Konto hat (`navHas.ts`). */
   readonly parish: readonly NavEntry[];
-  /** Bibliothek, Cogita (Wiedza und Nauka), Skryptorium. */
+  /** Der Name dieses Blocks, aus dem, was darin steht — `null`: ohne Überschrift. */
+  readonly parishName: string | null;
+  /** Meine Arbeit: Bibliothek, Cogita (Wiedza und Nauka), Skryptorium. */
   readonly knowledge: readonly NavEntry[];
-  /** Für die, die bauen: alle Bausteine, Rollen, Adressen. */
+  /** Für die, die bauen: alle Bausteine, Adressen. */
   readonly settings: readonly NavEntry[];
 }
 
@@ -88,37 +99,32 @@ export function useNav(): Nav {
   const sprawy = duties !== undefined && (duties.count > 0 || duties.reports.isOperator || duties.takedowns.length > 0)
     ? [entry('sprawy', t('app.view.sprawy'), 'shield', duties.count)] : [];
 
-  /* 2026-10-17 — SMS und Kontakte (Ausgabe „sms"): neben den Rozmowy, nicht in ihnen. Auf dem Telefon steht SMS unten in der Leiste. */
-  const phone = usePhoneShown() ? [entry('sms', t('app.view.sms'), 'phone'), entry('contacts', t('app.view.contacts'), 'users'), entry('lamps', t('app.view.lamps'), 'bulb')] : [];
+  /* 2026-10-17 — SMS und Lampy (Ausgabe „sms") stehen bei Heute, die Kontakte bei den Menschen. Auf dem Telefon steht SMS unten in der Leiste. */
+  const phoneShown = usePhoneShown();
+  const phone = phoneShown ? [entry('sms', t('app.view.sms'), 'phone'), entry('lamps', t('app.view.lamps'), 'bulb')] : [];
+  const contacts = phoneShown ? [entry('contacts', t('app.view.contacts'), 'phone')] : [];
 
-  if (basic) {
-    return {
-      main: [entry('home', t('shell.nav.home'), 'home'), entry('calendar', t('app.view.calendar'), 'calendar'), entry('chat', t('app.view.chat'), 'chat', chats), ...phone, entry('areas', t('app.view.areas'), 'layers'), entry('wspolnoty', t('app.view.wspolnoty'), 'users'), ...sprawy],
-      parish: [],
-      knowledge: [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap')],
-      settings: []
-    };
-  }
+  /* Der Block der Pfarrei: nur, was dieses Konto hat — bis es bekannt ist, steht er nicht da. */
+  const has = useHas({ bookingsWaiting: bookings, formsNew: fresh }, stamp);
+  const parish = [
+    ...(has?.masses === true ? [entry('masses', t('app.view.masses'), 'cross')] : []),
+    ...(has?.bookings === true ? [entry('bookings', t('app.view.bookings'), 'key', bookings)] : []),
+    ...(has?.registry === true ? [entry('registry', t('app.view.registry'), 'place')] : []),
+    ...(has?.forms === true ? [entry('forms', t('app.view.forms'), 'form', fresh)] : []),
+    ...(has?.pages === true ? [entry('pages', t('app.view.pages'), 'globe')] : [])
+  ];
+  const named = parishName(parish);
 
   return {
-    main: [
-      entry('home', t('shell.nav.home'), 'home'),
-      entry('calendar', t('app.view.calendar'), 'calendar'),
-      entry('chat', t('app.view.chat'), 'chat', chats),
-      ...phone,
-      entry('forms', t('app.view.forms'), 'form', fresh),
-      entry('areas', t('app.view.areas'), 'layers'), entry('wspolnoty', t('app.view.wspolnoty'), 'users'),
-      entry('pages', t('app.view.pages'), 'globe'),
-      ...sprawy
-    ],
-    parish: [
-      entry('masses', t('app.view.masses'), 'cross'),
-      entry('bookings', t('app.view.bookings'), 'key', bookings),
-      entry('registry', t('app.view.registry'), 'place')
-    ],
+    main: [entry('home', t('shell.nav.home'), 'home'), entry('calendar', t('app.view.calendar'), 'calendar'), entry('chat', t('app.view.chat'), 'chat', chats), ...phone, ...sprawy],
+    people: [entry('people', t('app.view.people'), 'user'), entry('areas', t('app.view.areas'), 'users'), ...contacts],
+    parish,
+    parishName: named === null ? null : named.key === 'shell.nav.block.pair' ? t(named.key, { a: named.a, b: named.b }) : t(named.key),
     /* Cogita groups Wiedza and Nauka between the library and Skryptorium. */
-    knowledge: [entry('library', t('app.view.library'), 'book'), entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap'), entry('scriptorium', t('app.view.scriptorium'), 'compose')],
-    settings: [entry('modules', t('app.view.modules'), 'blocks'), entry('roles', t('app.view.roles'), 'badge'), entry('addresses', t('app.view.addresses'), 'at')]
+    knowledge: basic
+      ? [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap')]
+      : [entry('library', t('app.view.library'), 'book'), entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap'), entry('scriptorium', t('app.view.scriptorium'), 'compose')],
+    settings: basic ? [] : [entry('modules', t('app.view.modules'), 'blocks'), entry('addresses', t('app.view.addresses'), 'at')]
   };
 }
 
@@ -128,6 +134,8 @@ export function placeOf(spot: Spot): Place | null {
   if (spot.kind !== 'view') return null;
   if (spot.view === 'tasks') return 'calendar';
   if (spot.view === 'widok') return 'home';
+  /* „Grupy" ersetzt Obszary, Wspólnoty und Role im Menü: ihre Adressen bleiben, und „Grupy" leuchtet. */
+  if (spot.view === 'wspolnoty' || spot.view === 'roles') return 'areas';
   return spot.view;
 }
 
@@ -171,15 +179,16 @@ function Sidebar({ nav, spot, who, onSignOut }: { nav: Nav; spot: Spot; who: Who
       <a className="wk-brandmark" href={tilesPath()}><b>RE</b>creatio</a>{/* i18n-ignore: Marke */}
       <nav aria-label={t('shell.account.workspace')}>
         <NavList entries={nav.main} at={at} />
+        <NavList entries={nav.people} at={at} />
         {nav.parish.length > 0 && (
           <>
-            <p className="wk-nav-label">{t('shell.nav.parish')}</p>
+            {nav.parishName !== null && <p className="wk-nav-label">{nav.parishName}</p>}
             <NavList entries={nav.parish} at={at} />
           </>
         )}
         {nav.knowledge.length > 0 && (
           <>
-            <p className="wk-nav-label">{t('shell.nav.studium')}</p>
+            <p className="wk-nav-label">{t('shell.nav.block.work')}</p>
             <NavList entries={nav.knowledge} at={at} studium />
           </>
         )}

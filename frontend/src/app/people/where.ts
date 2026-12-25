@@ -70,14 +70,22 @@ export function wherePath(ref: PersonRef): string {
   return ref.kind === 'seat' ? `/workspace/where/seat/${ref.id}` : `/workspace/where/role/${ref.id}`;
 }
 
+/* 2026-12-25 — dieselbe Frage zweimal kurz hintereinander (das Fenster, dann "letzter Kontakt"): einmal gefragt. */
+const WHERE_KEEP_MS = 30_000;
+const asked = new Map<string, { at: number; items: Promise<WhereItem[]> }>();
+
 /** Ein Eintrag. Geht es nicht (Netz, ein älterer Dienst ohne diese Frage): nichts — die Abschnitte zeigen dann nur, was sie selbst wissen. */
-export async function whereOf(ref: PersonRef): Promise<WhereItem[]> {
-  try {
-    return whereItemsOf(ref, await call<unknown>(wherePath(ref)));
-  } catch {
-    return [];
-  }
+export function whereOf(ref: PersonRef): Promise<WhereItem[]> {
+  const key = wherePath(ref);
+  const was = asked.get(key);
+  if (was !== undefined && Date.now() - was.at < WHERE_KEEP_MS) return was.items;
+  const items = call<unknown>(key).then((raw) => whereItemsOf(ref, raw), () => { asked.delete(key); return [] as WhereItem[]; });
+  asked.set(key, { at: Date.now(), items });
+  return items;
 }
+
+/** Nach einer Änderung, die das Bild ändert (und für die Prüfung): alles neu fragen. */
+export const forgetWhere = (): void => { asked.clear(); };
 
 /** Alle Einträge, je einer ein Aufruf (R7). */
 export async function whereOfAll(refs: readonly PersonRef[], signal?: AbortSignal): Promise<WhereItem[]> {

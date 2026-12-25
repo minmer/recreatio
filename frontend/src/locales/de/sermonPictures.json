@@ -84,7 +84,8 @@
     "import": "Paket importieren",
     "cancel": "Ein anderes wählen",
     "imported": "Paket importiert.",
-    "partly": "Die Einträge sind gespeichert, dazu {count} von {total} Dateien. Dann brach es ab: {reason} Wählen Sie dasselbe Paket noch einmal — nur die fehlenden Dateien werden hochgeladen."
+    "partly": "Die Einträge sind gespeichert, dazu {count} von {total} Dateien. Dann brach es ab: {reason} Wählen Sie dasselbe Paket noch einmal — nur die fehlenden Dateien werden hochgeladen.",
+    "unusedFits": "{path} wird im Dokument nirgends genannt; nach seinem Namen gehört es zur Predigt, gehalten am {date} ({title}). Nenne es dort, um es zu speichern."
   },
   "picture": {
     "notImage": "{name} ist kein Bild.",

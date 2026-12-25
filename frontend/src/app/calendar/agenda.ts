@@ -18,6 +18,7 @@
 import { createArea, loadAreas, type AreaRow } from '../areas/area';
 import { localTime } from '../areas/WhoSees';
 import { emptyTexts, itemFieldAad, putText, setOccurrence, type ItemField, type ItemKind, type ItemTexts, type SealedField } from './calendar';
+import { namedOf, namedText, type NamedPerson } from './namedPeople';
 import { areaKeyAt, areaKeys, newestKey } from '../chat/chat';
 import { type DraftValue, type OpenValue, openValues, sealValues, valuesAsDraft, type ValueRow } from './schemeValues';
 import { fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
@@ -132,6 +133,8 @@ export interface OpenedItem {
   /** 0073 — der Link zu weiteren Informationen und das Wort auf seinem Knopf. */
   readonly link: string | null;
   readonly linkLabel: string | null;
+  /** 0153 — wen er nennt (`namedPeople.ts`); leer, wenn niemand oder nicht lesbar. */
+  readonly namedPeople: readonly NamedPerson[];
 
   /** Darf ich die Reihe ändern? Eigene Art, und Schreibrecht im Bereich des Terminarzes. */
   readonly editable: boolean;
@@ -199,6 +202,7 @@ export async function openAgenda(
       notes: fields.notes,
       link: fields.link,
       linkLabel: fields.linkLabel,
+      namedPeople: namedOf(fields.people),
       editable: OWN_KINDS.includes(one.kind) && (level === 'write' || level === 'admin'),
       values: valued.has(one) ? new Map([...valued.get(one)!.item, ...valued.get(one)!.day]) : new Map(),
       itemValues: valued.get(one)?.item ?? new Map(),
@@ -239,6 +243,11 @@ export interface EventDraft {
   /** 0073 — wohin „Więcej informacji" führt (`https://…` oder `#/…`), und was auf dem Knopf steht. */
   readonly link?: string;
   readonly linkLabel?: string;
+  /**
+   * 0153 — wen er nennt. Fehlt es, bleibt beim Ändern, was gespeichert ist (unter demselben Bereich); eine leere Liste
+   * nimmt alle weg.
+   */
+  readonly people?: readonly NamedPerson[];
 
   /** Wer ihn sieht — ein Bereich; „Tylko ja" ist der eigene. */
   readonly areaId: string;
@@ -336,6 +345,8 @@ export async function saveEvent(ring: Ring, draft: EventDraft, itemId?: string):
     fields.push(await seal('link', draft.link!.trim()));
     if ((draft.linkLabel ?? '').trim() !== '') fields.push(await seal('link_label', draft.linkLabel!.trim()));
   }
+  const named = draft.people === undefined ? null : namedText(draft.people);
+  if (named !== null) fields.push(await seal('people', named));
 
   const body = {
     itemId: id,
@@ -367,7 +378,9 @@ export async function saveEvent(ring: Ring, draft: EventDraft, itemId?: string):
     /* 0132 — fehlt (null): bleibt; "" — das universelle. */
     schemeId: draft.schemeId === undefined ? null : draft.schemeId === null ? (itemId === undefined ? null : '') : draft.schemeId,
     values: draft.values === undefined ? null : await sealValues(newest, draft.areaId, id, null, draft.values),
-    planOrigin: itemId === undefined ? draft.planOrigin ?? null : null
+    planOrigin: itemId === undefined ? draft.planOrigin ?? null : null,
+    /* 0153 — eine leere Liste nimmt die Namen weg; fehlt sie, bleiben sie (`DropPeople` im Dienst). */
+    dropPeople: draft.people !== undefined && named === null ? true : null
   };
 
   if (itemId === undefined && draft.calendarId !== undefined) {
@@ -432,6 +445,8 @@ export function draftOf(item: OpenedItem): EventDraft {
     kind: (occurrence.kind as ItemKind) ?? 'appointment',
     title: item.named ? item.title : '', location: item.location ?? '', notes: item.notes ?? '',
     link: item.link ?? '', linkLabel: item.linkLabel ?? '',
+    /* Nur, was aufging: sonst fehlt es, und der Dienst behält, was dasteht. */
+    ...(item.namedPeople.length > 0 ? { people: item.namedPeople } : {}),
     areaId: occurrence.visibilityAreaId, ownerRoleId: occurrence.ownerRoleId,
     date: keyOf(seriesStart), time: localTime(seriesStart),
     minutes: Math.round((seriesEnd.getTime() - seriesStart.getTime()) / 60_000), allDay: occurrence.allDay,

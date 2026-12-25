@@ -24,7 +24,8 @@ namespace Api;
 /// Zeile, die ein INSERT herstellt — die ganze Rollenordnung wäre eine
 /// Höflichkeitsvereinbarung mit dem, der die Datenbank hält. Mit ihr kann der
 /// Betreiber sie nicht herstellen: der private Signierschlüssel liegt
-/// versiegelt und geht nur im Browser seines Halters auf.
+/// versiegelt und geht nur im Browser seines Halters auf. Wie weit das gegenüber
+/// dem Betreiber reicht, hängt an der Art der Anmeldung (<c>RoleKeys</c>).
 /// </para>
 /// </summary>
 public static partial class Roles
@@ -39,7 +40,7 @@ public static partial class Roles
     /// zweiter Name in der Datenbank waere dieselbe Sache doppelt.
     /// </para>
     /// </summary>
-    private const string HoldsEdge = "holds";
+    internal const string HoldsEdge = "holds";
 
     /// <summary>
     /// Die drei Arten, die der Altbestand an jedem Knoten als drei Punkte
@@ -71,7 +72,7 @@ public static partial class Roles
     /// </summary>
     private static readonly string[] EdgeKinds = [HoldsEdge, "write", "read"];
 
-    private static bool IsEdgeKind(string? text) =>
+    internal static bool IsEdgeKind(string? text) =>
         text is not null && Array.IndexOf(EdgeKinds, text) >= 0;
 
     /// <summary>
@@ -91,7 +92,7 @@ public static partial class Roles
     /// die Befugnis ueber diese.
     /// </para>
     /// </summary>
-    private static List<RoleGraph.Edge> Held(IEnumerable<EdgeRow> edges) =>
+    internal static List<RoleGraph.Edge> Held(IEnumerable<EdgeRow> edges) =>
         edges.Where(e => e.Kind == HoldsEdge)
              .Select(e => new RoleGraph.Edge(e.From, e.To))
              .ToList();
@@ -172,12 +173,12 @@ public static partial class Roles
 
     /* -- Anzeigen ----------------------------------------------------------- */
 
-    private sealed record RoleRow(
+    internal sealed record RoleRow(
         Guid Id, string Kind, byte[]? NameSealed, byte[] WrapPublic, byte[] SignPublic,
         byte[]? WrapPrivateSealed, byte[]? SignPrivateSealed, DateTimeOffset CreatedAt,
         byte KeyLayout);
 
-    private sealed record EdgeRow(
+    internal sealed record EdgeRow(
         Guid Id, Guid From, Guid To, Guid Signer, string Kind, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt);
 
     /// <summary>
@@ -253,7 +254,8 @@ public static partial class Roles
             {
                 holderRoleId = Ids.ToText(g.Holder),
                 roleId = Ids.ToText(g.Granted),
-                sealedBlob = Base64Url.Encode(g.Blob),
+                sealedBlob = g.Blob is null ? null : Base64Url.Encode(g.Blob),
+                sealedHeld = g.Held is null ? null : Base64Url.Encode(g.Held),
 
                 /* `role` oeffnet Name und Lesen, `role_sign` das Unterschreiben. */
                 keyKind = g.Kind

@@ -37,6 +37,12 @@ namespace Kernel;
 /// der Betreiber nicht. Das ist der Unterschied zwischen einer
 /// Berechtigungspruefung, die man umgehen kann, und einer, die man nicht
 /// umgehen kann.
+///
+/// <b>Wie weit das reicht.</b> Gegenueber dem Betreiber haengt es am
+/// MasterKey. Bei Konten mit eigenen Schluesseln (0154, <c>Auth.Own.cs</c>)
+/// bekommt der Dienst nie etwas, das ihn oeffnet. Bei der ersten Art kommt
+/// beim Anmelden der PasswordKey zum Dienst, und mit ihm liesse sich
+/// <c>master_key_sealed</c> oeffnen (<see cref="Password"/>).
 /// </summary>
 public static class RoleKeys
 {

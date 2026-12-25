@@ -16,7 +16,7 @@
 import { mix, rgbCss, type Rgb } from './wmColors';
 import { toScr, type View } from './wmCamera';
 import type { MapPalette } from './wmDaylight';
-import { inkOn, type RegionBuilding, type ScreenBox } from './regions/rgDraw';
+import { drawClosedBadge, inkOn, type RegionBuilding, type ScreenBox } from './regions/rgDraw';
 import { labLookOf, type LabLook } from './model/labStage';
 import { PLACE_R } from './regions/rgPlace';
 
@@ -70,9 +70,10 @@ export function drawLabGlyph(ctx: CanvasRenderingContext2D, x: number, y: number
 
 /**
  * Every laboratory of the layer at its stage (`stages`: id → 0–10; absent: 0), on the screen; returns where each stands (for taps).
- * Only buildings of kind `lab` are drawn here; the rest of the layer's marks stay `rgDraw.drawMarks`'s.
+ * Only buildings of kind `lab` are drawn here; the rest of the layer's marks stay `rgDraw.drawMarks`'s. 2026-12-25 (owner): one not open
+ * yet (`closed`, `RegionLayer.closed`) carries the closed badge (the lock on a disc) at its top right.
  */
-export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: readonly RegionBuilding[], stages: ReadonlyMap<string, number> | undefined, pal: MapPalette, w: number, h: number): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
+export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: readonly RegionBuilding[], stages: ReadonlyMap<string, number> | undefined, pal: MapPalette, w: number, h: number, closed?: ReadonlySet<string>): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
   const out: { id: string; box: ScreenBox; pick: boolean }[] = [];
   for (const b of labs) {
     if (b.kind !== 'lab') continue;
@@ -86,6 +87,7 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
       /* Level 2, its own region: upright, as wide as a tower. */
       const q = Math.max(5, Math.min(44, tr * 0.95));
       drawLabGlyph(ctx, x, y - q * 0.8, q, look, pal, b.dim);
+      if (closed?.has(b.id) === true) drawClosedBadge(ctx, x + q * 1.25, y - q * 2, pal, b.dim);
       out.push({ id: b.id, box: [x - q * 1.3 - 2, y - q * 2.3 - 2, x + q * 1.35 + 2, y + 3], pick: b.pick });
       continue;
     }
@@ -97,6 +99,7 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
     ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     drawLabGlyph(ctx, x, y + R * 0.07, R * 0.54, look, pal, b.dim);
+    if (closed?.has(b.id) === true) drawClosedBadge(ctx, x + (R + 1.5) * 0.78, y - (R + 1.5) * Math.max(0.55, v.fore) * 0.78 - 3, pal, b.dim);
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
   return out;

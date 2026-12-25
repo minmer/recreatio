@@ -14,7 +14,8 @@ namespace Kernel;
 /// Mit Unterschrift ist sie nachpruefbar: wer behauptet, etwas zu duerfen, kann
 /// zeigen, WER es ihm erlaubt hat, und diese Unterschrift kann der Betreiber
 /// nicht herstellen, weil der private Signierschluessel der ausstellenden Rolle
-/// nur waehrend einer Anfrage ihres Halters offen liegt (3.9).
+/// nur waehrend einer Anfrage ihres Halters offen liegt (3.9) — so weit, wie
+/// <see cref="RoleKeys"/> es fuer die Art der Anmeldung sagt.
 ///
 /// <b>Die Grenze.</b> Die laufende Pruefung verlaesst sich auf die Zeile, nicht
 /// auf die Unterschrift — sonst kostete jede Anzeige RSA-Pruefungen. Die

@@ -86,7 +86,8 @@
     "controllers": "Diese Datenverantwortlichen gelten dann nicht mehr — Formulare, Reservierungen und Gespräche dieser Bereiche nehmen nichts an, bis jemand eine neue benennt:",
     "typeLogin": "Gib den Namen des Kontos ein: <b>{login}</b>",
     "password": "Passwort",
-    "go": "Konto für immer löschen"
+    "go": "Konto für immer löschen",
+    "notes": "deine eigenen Notizen ({count}) mit allen Fassungen und Dateien;"
   },
   "seats": {
     "title": "Meine Plätze",
@@ -243,5 +244,4 @@
       "notRefreshed": "Kopien konnten nicht aktualisiert werden in: {list} — teile das Feld dort erneut in „Meine Angaben“."
     }
   }
-  
 }

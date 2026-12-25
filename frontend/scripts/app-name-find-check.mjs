@@ -124,8 +124,8 @@ const doc = (data) => ({ format: 'recreatio/scriptorium', version: 1, entries: [
 {
   eq(X.addressTarget('event:01A0F4C1-0000-7000-8000-000000000E01#2026-12-24'), { target: 'event:01a0f4c1-0000-7000-8000-000000000e01', kind: 'event', place: '2026-12-24' }, 'address: an appointment with its occurrence');
   eq(X.addressTarget('kazania/krzyz'), null, 'address: a lasting name is no address');
-  const refs = X.refsOf({ data: { about: ['person:p-17', 'area:01a0f4c1-0000-7000-8000-0000000000dd'], note: 'event:e-1#2026-12-24' } }, () => undefined);
-  eq(refs.map((r) => [r.target, r.locator, r.field]), [['person:p-17', '', 'about'], ['area:01a0f4c1-0000-7000-8000-0000000000dd', '', 'about'], ['event:e-1', '2026-12-24', 'note']],
+  const refs = X.refsOf({ data: { about: ['person:01a0f4c1-0000-7000-8000-0000000000a7', 'area:01a0f4c1-0000-7000-8000-0000000000dd'], note: 'event:01a0f4c1-0000-7000-8000-0000000000e1#2026-12-24' } }, () => undefined);
+  eq(refs.map((r) => [r.target, r.locator, r.field]), [['person:01a0f4c1-0000-7000-8000-0000000000a7', '', 'about'], ['area:01a0f4c1-0000-7000-8000-0000000000dd', '', 'about'], ['event:01a0f4c1-0000-7000-8000-0000000000e1', '2026-12-24', 'note']],
     'refIndex: person:, area:, event: in fields are targets, with their place');
 }
 

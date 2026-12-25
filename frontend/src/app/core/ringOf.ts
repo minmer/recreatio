@@ -12,16 +12,19 @@
  * nicht kennt — sichtbar, aber verschlossen, ohne Grund.
  *
  * Er liegt im Speicher dieses Tabs und geht beim Neuladen verloren, wie der
- * PasswordKey selbst (`session.ts`).
+ * Schlüssel des Kontos selbst (`session.ts`).
+ *
+ * 0154 — was der Lauf an zweiten Hüllen der Zuteilungen versiegelt hat, geht danach hinaus (`heldGrants.ts`).
  */
 
 import { NotKept, openCopies, wasCopy, type From } from './copies';
-import { openMasterKey, Ring } from './keys';
+import { writeHeld } from './heldGrants';
+import { Ring } from './keys';
 import { loadRoles, type RoleGraphData } from '../roles/roles';
-import { passwordKeyFor, type Who } from './session';
+import { heldKeyFor, openMasterWith, type Who } from './session';
 
 export interface Keys {
-  /** `null` heisst: dieser Tab hat den PasswordKey nicht (mehr). */
+  /** `null` heisst: dieser Tab hat den Schlüssel des Kontos nicht (mehr). */
   readonly ring: Ring | null;
   readonly graph: RoleGraphData;
 }
@@ -52,7 +55,7 @@ async function walk(who: Who, from: From, mine: number): Promise<Keys> {
    * nicht nur in DIESEM. Hat keiner einen, kommt `null`, und die Ansicht fragt
    * nach dem Passwort wie bisher. 2026-12-20 — zugleich mit den Rollen gefragt, und mit ihm gehen die Abschriften auf.
    */
-  const key = passwordKeyFor(who);
+  const key = heldKeyFor(who);
   const copies = key.then((found) => (found === null ? false : openCopies(who))).catch(() => false);
   if (from === 'kept') await copies;
 
@@ -79,8 +82,10 @@ async function walk(who: Who, from: From, mine: number): Promise<Keys> {
   if (had !== null) return had;
 
   try {
-    const master = await openMasterKey(who.accountId, passwordKey, who.masterKeySealed);
+    const master = await openMasterWith(who, passwordKey);
     const ring = await Ring.walk(graph.personRoleId, master, graph.roles, graph.grants);
+    master.fill(0);
+    if (said === 'service') void writeHeld(who, ring.heldToWrite());
 
     /* Beide Wege liefen zugleich mit denselben Rollen: der erste Bund bleibt. */
     const first = same();

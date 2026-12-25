@@ -23,6 +23,9 @@
  * ihnen wird abgewiesen, mit dem Format, in das sie gehört.
  */
 
+import { lookalikeLines, standLine } from '../library/importStand';
+import { archiveDataGuide } from './archiveDataFormat';
+import { belongsTable } from '../library/belongs';
 import { indexWarnings, repeatsCore, repeatsCoreLine } from './archiveChecks';
 import { mergeOpenPoints } from './openPoints';
 import { readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
@@ -514,6 +517,12 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   markProposals(keep, base as ImportBase & { backlinks?: (id: string) => readonly LibEntry[] });
   const dropped = planned.drafts.length - keep.length;
   planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base), ...indexWarnings(keep, (base as ImportBase & { all?: () => readonly LibEntry[] }).all?.() ?? [])] };
+  /* 2026-12-25 — where everything will stand, and new texts that look like stored ones (`library/importStand.ts`). */
+  {
+    const withAll = base as ImportBase & { all?: () => readonly LibEntry[] };
+    const stand = standLine(keep, withAll);
+    planned = { ...planned, lines: stand === null ? planned.lines : [...planned.lines, stand], warnings: [...planned.warnings, ...lookalikeLines(keep, withAll)] };
+  }
   /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */
   const projectOf = (kind: string, data: Readonly<Record<string, unknown>>, id: string): string | undefined =>
     kind === 'project' ? id : ids(data, 'project')[0];
@@ -646,5 +655,5 @@ export function scriptoriumDescription(): string {
     format: SCRIPTORIUM_FORMAT, version: SCRIPTORIUM_VERSION, library: LIBRARY_FORMAT, kinds: kindsDoc(WRITING_KINDS),
     types: TEXT_TYPE_FIELD_TYPES.join(', '), coreKeys: [...CORE_KEYS.keys()].join(', '),
     example: JSON.stringify(textWithType(), null, 2), markup: markupDoc(), bible: bibleDoc()
-  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}` + `\n\n${archiveFormatGuide()}` + `\n\n${t('scriptoriumFix.guide')}`;
+  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}` + `\n\n${archiveFormatGuide()}` + `\n\n${archiveDataGuide()}` + `\n\n${t('scriptoriumFix.guide')}` + `\n\n${belongsTable()}`;
 }

@@ -417,5 +417,18 @@
     "tower": "Turm",
     "story": "Geschichte",
     "lab": "Labor"
+  },
+  "closed": {
+    "story": "Vorerst geschlossen.",
+    "storyTowers": "Vorerst geschlossen. Es öffnet sich, sobald du erobert hast:",
+    "labTowers": {
+      "one": "Vorerst geschlossen. Es öffnet sich, sobald du noch einen dieser Türme erobert hast:",
+      "other": "Vorerst geschlossen. Es öffnet sich, sobald du noch {count} dieser Türme erobert hast:"
+    },
+    "more": {
+      "one": "und {count} weiterer — alle auf seiner Seite (⋯)",
+      "other": "und {count} weitere — alle auf seiner Seite (⋯)"
+    },
+    "way": "Zeig mir den Weg zu {name}"
   }
 }

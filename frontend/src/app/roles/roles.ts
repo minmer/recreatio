@@ -15,6 +15,7 @@ import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
 import type { Ring, SealedGrant, SealedRole } from '../core/keys';
 import { call } from '../core/session';
+import type { Send } from '../core/send';
 import { actHeader, actSubject, signAct } from './roleAct';
 
 export interface RoleEdge {
@@ -163,7 +164,9 @@ export async function createRole(
 export async function createRoleWithKeys(
   ring: Ring,
   holder: SealedRole,
-  options: { kind: NewKind; name: string }
+  options: { kind: NewKind; name: string },
+  /** P5 — gleich an den Dienst, oder eingesammelt (`core/send.ts`). */
+  send: Send = call
 ): Promise<{ id: string; roleKey: Uint8Array; signKey: Uint8Array; wrapPublicKey: string; role: SealedRole }> {
   const id = newId();
   const pair = await newRolePair();
@@ -200,7 +203,7 @@ export async function createRoleWithKeys(
 
   const edge = await signEdge(ring, holder.id, id);
 
-  await call<{ id: string }>('/workspace/roles', {
+  await send<{ id: string }>('/workspace/roles', {
     method: 'POST',
     body: JSON.stringify({
       id,
@@ -258,7 +261,8 @@ export async function addHolder(
    * `false`: er gehört nur dazu — so gibt ein Link „Członek" eine Rolle, ohne
    * dass wer ihn einlöst in ihrem Namen aufnehmen könnte.
    */
-  lead = true
+  lead = true,
+  send: Send = call
 ): Promise<{ id: string }> {
   const grantSealedBlob = await wrapKey(
     fromBase64Url(holder.wrapPublicKey),
@@ -289,7 +293,7 @@ export async function addHolder(
   /* §14.2 — die Kante unterschreibt der Halter, die Aufnahme der, der die Rolle FÜHRT. */
   const act = await signAct(ring, 'add-holder', roleId, actSubject.add(holder.id, edgeKind, edge.id));
 
-  return call<{ id: string }>(`/workspace/roles/${encodeURIComponent(roleId)}/holders`, {
+  return send<{ id: string }>(`/workspace/roles/${encodeURIComponent(roleId)}/holders`, {
     method: 'POST',
     body: JSON.stringify({
       holderRoleId: holder.id,

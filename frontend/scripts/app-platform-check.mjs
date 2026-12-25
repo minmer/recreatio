@@ -70,7 +70,7 @@ export { placeDay, treeOrder, taskMarks, marksOn, railDay } from '${app}calendar
 export { titleFrom } from '${app}chat/chatTopics';
 export { sha256Bytes, toBase64Url, wrapKey, seal, aad, Field } from '${app}core/crypto';
 export { call, carryLinks, LINKS_HEADER } from '${app}core/session';
-export { Ring } from '${app}core/keys';
+export { Ring, heldEpochAad } from '${app}core/keys';
 export { areaReader } from '${app}areas/areaRead';
 export { isMass, massesOnly, othersOnly, intentionsWord, SERVICE_KINDS } from '${app}masses/mass';
 export { isLiturgy, OWN_KINDS, kindWord } from '${app}calendar/agenda';
@@ -620,7 +620,10 @@ try {
       const grant = async (areaId, epoch, key) => ({ roleId: 'r', epoch, sealedBlob: m.toBase64Url(await m.wrapKey(spki, m.epochAad(areaId, epoch), key)) });
       grants.set('closed', [await grant('closed', 1, memberKey)]);
       grants.set('open', [await grant('open', 2, memberKey)]);
-      const ring = { wrapPrivate: async () => pkcs8 };
+      /* Was der Leser vom Bund braucht: ob er die Rolle hält, ihren Schlüssel (für die zweite Hülle, 0154) und ihren privaten RSA-Schlüssel. */
+      const roleKey = new Uint8Array(32).fill(5);
+      let rsaOpened = 0;
+      const ring = { has: (id) => id === 'r', keyOf: () => roleKey, wrapPrivate: async () => { rsaOpened += 1; return pkcs8; } };
 
       asked.length = 0;
       const member = m.areaReader(ring);
@@ -631,10 +634,24 @@ try {
       assert.deepEqual(await member.key('open', 2), openKey, 'what is published is taken as published');
       assert.equal(times('/workspace/area/open/keys'), 0, 'no RSA where the key lies open');
       assert.equal(times('/session'), 0, 'a view that brings its ring asks no session');
+
+      /* 0154 — die zweite Hülle unter dem Schlüssel der Rolle: zuerst sie, ohne RSA; ist der RSA-Umschlag geleert, genügt sie. */
+      const heldOf = async (areaId, epoch, key) => m.toBase64Url(await m.seal(roleKey, m.heldEpochAad(areaId, epoch), key));
+      grants.set('held', [{ roleId: 'r', epoch: 1, sealedBlob: null, sealedHeld: await heldOf('held', 1, memberKey) }]);
+      grants.set('noise', [{ roleId: 'r', epoch: 1, sealedBlob: (await grant('noise', 1, memberKey)).sealedBlob, sealedHeld: await heldOf('noise', 7, memberKey) }]);
+      grants.set('other', [{ roleId: 'q', epoch: 1, sealedBlob: (await grant('other', 1, memberKey)).sealedBlob }]);
+      rsaOpened = 0;
+      const second = m.areaReader(ring);
+      assert.deepEqual(await second.key('held', 1), memberKey, 'the held copy opens without the RSA envelope');
+      assert.equal(rsaOpened, 0, 'and no RSA key is opened for it');
+      assert.deepEqual(await second.key('noise', 1), memberKey, 'a held copy that does not open falls back to RSA');
+      assert.equal(rsaOpened, 1);
+      assert.equal(await second.key('other', 1), undefined, 'a grant to a role not in the ring is skipped');
+      assert.equal(rsaOpened, 1, 'without opening anything');
     } finally {
       globalThis.fetch = realFetch;
     }
-    ok('reading key: published first, then the own grant; right epoch only; a visitor pays one request, signed in without keys is "locked"');
+    ok('reading key: published first, then the own grant; right epoch only; a visitor pays one request, signed in without keys is "locked"; the held copy first, RSA as fallback');
   }
 
   /* -- 10. Als Link handeln (`linkMe.ts`, `Caller` im Dienst) ------------------------------------ */

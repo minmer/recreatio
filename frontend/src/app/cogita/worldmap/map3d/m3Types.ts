@@ -143,6 +143,8 @@ export interface M3Lab {
   readonly pick: boolean;
   /** Its name is shown (level 2, its own region — as the towers' names). 2026-12-23: one size at every level, never at a hub. */
   readonly named: boolean;
+  /** 2026-12-25 (owner) — not open to the learner yet: a small lock over it (`Map3D` overlay). */
+  readonly closed?: true;
 }
 
 /** Small buildings: Start, the gate or harbour of a route, a lesson's board, stations. */
@@ -159,6 +161,8 @@ export interface M3Building {
   readonly target: M3Target | null;
   /** 2026-12-19 — the hub it stands at (a gate / board on that hub's ring); absent: free-standing. */
   readonly hub?: string;
+  /** 2026-12-25 (owner) — a story not open to the learner yet: a small lock over it (`Map3D` overlay). */
+  readonly closed?: true;
 }
 
 /**
@@ -293,6 +297,8 @@ export interface Map3DInput {
   readonly labs: readonly M3Lab[];
   readonly buildings: readonly M3Building[];
   readonly ribbons: readonly M3Ribbon[];
+  /** 2026-12-25 — every drawn lane's own line (its section id → world points): the ribbons are strands of the trails now (`M3Ribbon.paths`). */
+  readonly laneLines?: ReadonlyMap<string, readonly number[]>;
   readonly connectors: readonly M3Connector[];
   readonly figures: readonly M3Figure[];
   /** Feedback 2026-12-19 (point 9): one walker per story whose towers this view shows (`m3Walkers.walkersOf`). */

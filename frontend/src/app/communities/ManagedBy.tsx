@@ -20,7 +20,8 @@ export function ManagedBy({ areaId, ring }: { areaId: string; ring: Ring | null 
     void loadSetup(ring, areaId).then((r) => { if (alive) setStored(r.stored); }, () => undefined);
     return () => { alive = false; };
   }, [areaId, ring]);
-  if (stored === null) return null;
+  /* P5 — eine Gruppe aus einem Bauplan führt keine Wspólnota. */
+  if (stored === null || stored.kind === 'group') return null;
   const v = stored.view;
   const root = v.community.areaId;
   /* Die Wurzel — in der alten Form, oder in der neuen (auch wenn dieser Browser ihren inneren Umschlag nicht öffnet). */

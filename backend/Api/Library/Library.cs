@@ -51,6 +51,8 @@ public static partial class Library
         MapBatch(app);
         /* 2026-10-22 (Schritt 8) — nur noch Zurückziehen: die alten offenen Fassungen gehen, gelesen wird über /open. */
         app.MapPost("/workspace/library/{id:guid}/publish", PublishAsync);
+        /* 2026-12-25 (0151) — forget: an entry with all its versions and files, out of the import records (Library.Notes.cs). */
+        app.MapPost("/workspace/library/{id:guid}/forget", ForgetAsync);
 
         /* 2026-10-22 — Sichtbarkeit allein durch den Bereich: öffentlich lesen, wo es liegt, umziehen (Library.Areas.cs). */
         MapAreas(app);
@@ -65,21 +67,33 @@ public static partial class Library
     public static bool IsKind(string? kind) =>
         kind is { Length: >= 2 and <= 32 } && kind.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-');
 
-    private static async Task<(Guid AreaId, int CurrentEpoch)?> LibraryAsync(SqlConnection connection, Guid id, CancellationToken ct)
+    /// <summary>
+    /// The library and its area. 2026-12-25 (0151) — a collection <c>notes</c> only for <paramref name="owner"/>, the account
+    /// whose personal area holds it; for everyone else (a link, a seat, the public, another account) it does not exist.
+    /// </summary>
+    private static async Task<(Guid AreaId, int CurrentEpoch)?> LibraryAsync(SqlConnection connection, Guid id, CancellationToken ct, Guid? owner = null)
     {
-        await using var cmd = new SqlCommand("""
-            SELECT l.area_id, a.current_epoch FROM app.library l JOIN app.area a ON a.id = l.area_id WHERE l.id = @id;
-            """, connection);
-        cmd.Parameters.AddWithValue("@id", id);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetInt32(1)) : null;
+        Guid areaId;
+        int epoch;
+        string kind;
+        await using (var cmd = new SqlCommand("""
+            SELECT l.area_id, a.current_epoch, l.kind FROM app.library l JOIN app.area a ON a.id = l.area_id WHERE l.id = @id;
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@id", id);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct)) return null;
+            (areaId, epoch, kind) = (reader.GetGuid(0), reader.GetInt32(1), reader.GetString(2));
+        }
+        if (kind == NotesKind && (owner is not Guid account || !await OwnsPersonalAreaAsync(connection, account, areaId, ct))) return null;
+        return (areaId, epoch);
     }
 
     /// <summary>Die Bibliothek, wenn dieses Konto dort darf, was es will — sonst schon die Antwort.</summary>
     private static async Task<(Guid AreaId, int CurrentEpoch)?> AllowedAsync(
         HttpContext ctx, SqlConnection connection, Guid accountId, Guid id, Capability needed)
     {
-        var library = await LibraryAsync(connection, id, ctx.RequestAborted);
+        var library = await LibraryAsync(connection, id, ctx.RequestAborted, accountId);
         if (library is null || !await Area.MayAsync(connection, accountId, library.Value.AreaId, Capability.Read, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
@@ -113,6 +127,8 @@ public static partial class Library
         "knowledge" => "knowledge",
         "writing" => "writing",
         "liturgy" => "liturgy",
+        /* 2026-12-25 (0151) — my own notes: only in my personal area (Library.Notes.cs). */
+        "notes" => "notes",
         _ => null
     };
 
@@ -144,9 +160,13 @@ public static partial class Library
                        l.kind, {(hasRule ? "l.area_rule_at" : "CAST(NULL AS datetimeoffset)")}
                 FROM app.library l
                 WHERE l.area_id IN ({names})
+                  AND (l.kind <> N'notes' OR (@owner IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM app.area pa WHERE pa.id = l.area_id AND pa.personal_role_id IN ({(caller.AccountId is null || caller.Roles.Count == 0 ? "NULL" : string.Join(", ", caller.Roles.Select((_, i) => $"@m{i}")))}))))
                 ORDER BY l.created_at;
                 """, connection);
             for (var i = 0; i < held.Count; i++) cmd.Parameters.AddWithValue($"@h{i}", held[i]);
+            cmd.Parameters.AddWithValue("@owner", (object?)caller.AccountId ?? DBNull.Value);
+            if (caller.AccountId is not null) for (var i = 0; i < caller.Roles.Count; i++) cmd.Parameters.AddWithValue($"@m{i}", caller.Roles[i].Id);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
@@ -224,6 +244,8 @@ public static partial class Library
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
+        if (kind == NotesKind && !await NotesMayBeMadeAsync(ctx, connection, who.Value.AccountId, areaId)) return;
+
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
@@ -275,7 +297,7 @@ public static partial class Library
         }
 
         /* 2026-10-24 (0128) — die Links für AI, die ihrem Bereich folgen, zeigen ihn ab jetzt auch (die Abschrift baut der Browser). */
-        await AiAccess.FollowAreaAsync(connection, null, areaId, ctx.RequestAborted);
+        if (kind != NotesKind) await AiAccess.FollowAreaAsync(connection, null, areaId, ctx.RequestAborted);
 
         /* 2026-10-22 — eine neue Bibliothek kennt nur die Regel des Bereichs: nichts durchzusehen. */
         if (await HasAreaRuleAsync(connection, ctx.RequestAborted))
@@ -518,6 +540,8 @@ public static partial class Library
 
         /* 2026-10-22 — was seitdem in einen anderen Bereich zog, ist HIER fort: es kommt als gelöscht. */
         if (from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        /* 2026-12-25 (0151) — what was forgotten since that day: a mark without a kind, the other devices drop their copy. */
+        if (from is not null && only is null) await ForgottenSinceAsync(connection, id, from.Value, entries, ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { now, entries });
     }
@@ -550,6 +574,11 @@ public static partial class Library
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
         if (library is null) return;
+        if (!NoteKindFits(await KindOfLibraryAsync(connection, id, ctx.RequestAborted) ?? "", body.Kind))
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "W notatkach każdy wpis ma ten sam rodzaj.");
+            return;
+        }
 
         if (body.Epoch < 1 || body.Epoch > library.Value.CurrentEpoch)
         {

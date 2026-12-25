@@ -544,3 +544,17 @@ audio.lib-music-view { inline-size: 100%; }
 .lib-merge-hint.is-sure p { font-weight: 600; }
 .lib-merge-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .lib-merge-found li { display: flex; justify-content: space-between; gap: var(--wk-space-2); align-items: baseline; }
+
+/* 2026-12-25 (package 6) — the shelf (library/shelf/Shelf.tsx): on top of the Library, one search and the entrances; a day with its
+   years beside each other (one column on a phone); the quiet row of actions under a thing. Rows and sections are the home's (sh-*). */
+.shelf-top { display: grid; gap: var(--wk-space-3); margin: 0 0 var(--wk-space-4); min-width: 0; }
+.shelf-entrances { margin: 0; }
+.shelf-years { display: grid; gap: var(--wk-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); min-width: 0; }
+.shelf-year { display: grid; gap: var(--wk-space-2); align-content: start; min-width: 0; }
+.shelf-actions { padding: var(--wk-space-1) var(--wk-space-3) 0; }
+.shelf-empty { color: var(--wk-muted); }
+
+/* 2026-12-25 — „Gdzie co jest" (shelf/WhereIsWhat.tsx) */
+.shelf-where { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.shelf-where-row { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-3) 0; overflow-wrap: anywhere; }
+.shelf-where-row > * { margin: 0; }

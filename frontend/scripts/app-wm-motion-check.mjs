@@ -10,8 +10,11 @@
  *   7  the order after a right answer: without a cover ≤ 1.5 s, with everything ≤ 5 s; with a tap in every step the same next
  *      question and the same learner values
  *   8  "ograniczone": the box only fades (no scale); "wyłączone": no animation and no fading copy
- *   9  the frames of the map at rest and during a question (requestAnimationFrame calls)
- *   P6 (owner): an answer's moment plays in the guardians' arena (play/arena), never over the next question
+ *   9  the frames of the map at rest and during a question (requestAnimationFrame calls); at the island with story people: no frame,
+ *      nobody moves in 3D (their clock is held), and in a region of towers they walk on from where they stood (no jump)
+ *   P6 (owner): an answer's moment plays in the guardians' arena (play/arena); 2026-12-25 (owner, ARENA.md): the arena is the whole
+ *      screen of the challenge — it stays the background of every question (the card in front); the order after a right answer is
+ *      timed from "Dalej" (the answer waits on the card until it is tapped; nothing moves before)
  *   the owner: the box of a tower shows the ways as symbol tiles with "⋯" in its head; a chosen thing stays chosen while one zooms
  *   out and one tap beside it lets it go; close up the tower nearest the middle shows its name; the next step invites ("Here: …")
  *   and a tap on the invitation opens its box.
@@ -229,6 +232,50 @@ async function search(api, tag, touch) {
 const RAF = `(() => { if (!window.__rafN) { window.__rafN = { n: 0 }; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__rafN.n += 1; return o(f); }; } return 1; })()`;
 async function frames(api, ms) { await api.eval(RAF); await api.eval('window.__rafN.n = 0'); await api.sleep(ms); return api.eval('window.__rafN.n'); }
 
+/* -- 9 at the island with people (2026-12-25, the owner: "a single person hasn't to be animated" in the full view of the island; "if
+   I'm zooming in and zooming out, nothing changes") — worlds with story people (`w=hubs`: one walks, one sits; `n=600&eps=8`: two walk,
+   six sit). At the island: no frame in 2 s, and in 3D nobody moves (their clock is held). A region of towers: they walk on from the
+   spot where they stood — no step between two looks longer than her pace allows. ------------------------------------------------ */
+async function islandRest(api, vp, gfx, world) {
+  const g3 = gfx === 'full';
+  const tag = `${vp.join('x')} ${g3 ? '3D' : '2D'} ${world.slice(1)}`;
+  /* 3D: `wmdebug=1` gives `__m3` (the people's spots and clock); its readout is hidden */
+  await load(api, vp, `gfx=${gfx}${g3 ? `&tier=${vp[0] < 800 ? 'phone' : 'desktop'}&wmdebug=1` : ''}${world}`);
+  if (g3) {
+    ok(await api.until(`!!window.__m3 && window.__m3.stats().status === 'ready' && !window.__m3.busy()`, 60000), `${tag}: the 3D map is ready`);
+    await api.eval(`(() => { const s = document.createElement('style'); s.textContent = '.cg-wm-debug{display:none!important}'; document.head.appendChild(s); return 1; })()`);
+  }
+  await api.sleep(2500);
+  const look = () => J(api, `({ t: performance.now(), w: ${g3 ? '(window.__m3?.walkers() ?? []).filter((p) => !p.led)' : '[]'} })`);
+  const a = await look();
+  const rest = await frames(api, 2000);
+  const b = await look();
+  ok(rest === 0, `${tag}: 9 frames at the island with people at rest: ${rest} in 2 s`);
+  if (!g3) return;
+  const moved = Math.max(0, ...a.w.map((p) => { const q = b.w.find((x) => x.id === p.id); return q === undefined ? Infinity : Math.hypot(p.x - q.x, p.y - q.y); }));
+  const held = await J(api, 'window.__m3.walkClock().still');
+  ok(a.w.length > 0 && moved === 0 && held, `${tag}: 9 at the island ${a.w.length} people stand (moved ${moved} u in 2 s; their clock held: ${held})`);
+  const leaf = await leafWith(api, 3);
+  await api.eval(`window.__h.map.current.show('region', ${JSON.stringify(leaf.key)})`);
+  /* her pace is 7 units a second (m3Walkers WALKER_SPEED); positions are rounded to whole units */
+  let prev = b, jump = 0, walked = 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 3500) {
+    await api.sleep(60);
+    const c = await look();
+    for (const p of c.w) {
+      const q = prev.w.find((x) => x.id === p.id);
+      if (q === undefined) continue;
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      jump = Math.max(jump, d - (7 * (c.t - prev.t)) / 1000);
+      walked += d;
+    }
+    prev = c;
+  }
+  const runs = !(await J(api, 'window.__m3.walkClock().still'));
+  ok(runs && walked > 1 && jump <= 2, `${tag}: 9 a region of towers: they walk on (${Math.round(walked)} u, clock runs: ${runs}) from where they stood (largest step beyond her pace ${Math.round(jump * 10) / 10} u)`);
+}
+
 /* -- 7 + 9: the order after a right answer, the frames during a question ----------------------------------------------------------------- */
 async function rightOrder(api, vp, query, tap, motion = 'full') {
   const touch = await load(api, vp, query, motion);
@@ -242,17 +289,22 @@ async function rightOrder(api, vp, query, tap, motion = 'full') {
   const during = await frames(api, 1500);
   const asked = [], spans = [], kinds = [];
   /* P6: the answer's moment in the arena (samples with the arena shown / all samples of an answer's moment) */
-  const arena = { shown: 0, of: 0 };
+  const arena = { shown: 0, of: 0, early: 0 };
   for (let k = 0; k < 4; k += 1) {
     const card = await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? null`);
     if (card === null) break;
     asked.push(card);
-    const t0 = Date.now();
     await api.eval(`[...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')].find((b) => b.textContent.trim() === 'Ten dobry')?.click()`);
+    /* 2026-12-25: the answer stays on the card until "Dalej"; nothing in the arena moves before it (no moment) */
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]')`, 3000);
+    await api.sleep(200);
+    if (await api.eval(`!!document.querySelector('[data-ch-moment]')`)) arena.early += 1;
+    const t0 = Date.now();
+    await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]')?.click()`);
     const seen = new Set();
     let t1 = 0;
     while (Date.now() - t0 < 9000) {
-      const st = await J(api, `({ m: document.querySelector('[data-ch-moment]')?.dataset.chMoment ?? null, c: document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? null, end: !!document.querySelector('[data-ch-end]'), arena: !!document.querySelector('.rg-arena.is-shown .cg-arena') })`);
+      const st = await J(api, `({ m: document.querySelector('[data-ch-moment]')?.dataset.chMoment ?? null, c: document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? null, end: !!document.querySelector('[data-ch-end]'), arena: !!document.querySelector('.rg-duel .rg-duel-arena .cg-arena') })`);
       if (st.m === 'right' || st.m === 'wrong' || st.m === 'gaveWay') { arena.of += 1; if (st.arena) arena.shown += 1; }
       /* the next stage's gathering is not part of the order after an answer: the span ends where it begins (then it is skipped) */
       if (st.m === 'gather') { if (t1 === 0) t1 = Date.now(); await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`); await api.sleep(80); continue; }
@@ -266,7 +318,7 @@ async function rightOrder(api, vp, query, tap, motion = 'full') {
   const values = await api.eval(`JSON.stringify(Object.keys(window.__h.learner.values).sort().map((k) => [k, window.__h.learner.values[k]]))`);
   const next = await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? (document.querySelector('[data-ch-end]') ? 'end' : null)`);
   await api.sleep(300);
-  const arenaAtQuestion = await api.eval(`!!document.querySelector('.rg-arena.is-shown') && !!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`);
+  const arenaAtQuestion = await api.eval(`!!document.querySelector('.rg-duel .rg-duel-arena .cg-arena') && !!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`);
   return { during, asked, spans, kinds, values, next, touch, arena, arenaAtQuestion };
 }
 
@@ -281,6 +333,9 @@ try {
       await api.sleep(2500);
       const rest = await frames(api, 2000);
       ok(rest === 0, `${tag}: 9 frames of the map at rest: ${rest} in 2 s`);
+      for (const world of ['&w=hubs', '&n=600&eps=8']) await islandRest(api, vp, gfx, world);
+      await load(api, vp, `gfx=${gfx}`);
+      await api.sleep(1500);
       await tipCheck(api, tag, touch);
       if (gfx === 'full' && vp[0] > 800) continue;
       await load(api, vp, `gfx=${gfx}`);
@@ -302,7 +357,7 @@ try {
       const tag = `${vp.join('x')} ${covers ? 'covers' : 'no cover'}`;
       console.log(tag);
       ok(a.during === 0, `${tag}: 9 frames during a question: ${a.during} in 1.5 s`);
-      ok(a.arena.of > 0 && a.arena.shown >= a.arena.of - 1 && !a.arenaAtQuestion, `${tag}: P6 the answers' moments play in the arena (${a.arena.shown}/${a.arena.of} samples), not over the next question`);
+      ok(a.arena.of > 0 && a.arena.shown >= a.arena.of - 1 && a.arena.early === 0 && (a.next === 'end' || a.arenaAtQuestion), `${tag}: P6 the answers' moments play in the arena (${a.arena.shown}/${a.arena.of} samples), none before "Dalej" (${a.arena.early}); the arena stays behind the next question`);
       ok(a.spans.length > 0 && a.spans.every((ms, i) => ms <= (a.kinds[i].includes('gaveWay') || covers ? 5200 : 1700)), `${tag}: 7 the order after a right answer (${a.spans.map((ms, i) => `${ms} ms ${a.kinds[i]}`).join(' · ')})`);
       ok(b.spans.every((ms, i) => ms <= a.spans[i] + 150), `${tag}: 7 a tap in every step is never slower (${b.spans.join(', ')} ms)`);
       /* times (when a chapter was first seen: ms since 1970) differ between two runs by nature: not compared */

@@ -3,7 +3,8 @@
  *   1. the life over a guardian: one light per missing question up to 7, from 8 one line that gets shorter as lights go out and never
  *      longer than at LINE_CAP (20 questions stay small); the warm ones at the right end; kept layouts are the same objects;
  *   1b. lives side by side (the gathered circle) give way to each other in proportion, never below FIT_MIN, never cross on one row;
- *   2. growth: a wrong answer makes him a little bigger, never more than GROW_CAP steps; his colours stay in the quiet blue … violet;
+ *   2. growth: a wrong answer makes him a little bigger, never more than GROW_CAP steps; 2026-12-25 (owner): white while his tower
+ *      was never conquered, green … yellow … orange … red once conquered (guardianTone: how well it is known now), a continuous gradient;
  *   3. the gathering: a loose circle round the centre, nobody on another, all looking outwards, the order round the centre kept, never
  *      two starting at once, everybody there within about 3 s;
  *   4. the light on the paths follows the lanes' points (Dijkstra over the towers), straight over the ground only where no path leads;
@@ -28,6 +29,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-wm-guardians-'));
 const WM = resolve('src/app/cogita/worldmap');
 const entry = `
 export * as G from './map3d/m3Guardians';
+export * as C from './model/challenge';
 export { GuardianFrame, TRAIL_N } from './map3d/m3GuardianFrame';
 export { walkersOf, BADGE_R, BADGE_UP, WALKER_CARD_GAP } from './map3d/m3Walkers';
 export { map3DInputOf, guardiansFor, storyHere } from './map3d/m3FromRegions';
@@ -107,7 +109,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'g.js')).href);
-const { G, GuardianFrame } = X;
+const { G, C, GuardianFrame } = X;
 
 let failed = 0, passed = 0;
 const check = (name, ok, detail = '') => {
@@ -204,12 +206,38 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
   /* 2026-12-24 (MOTION-ORDER W5): 13 % per mistake, at most 160 % */
   check('growth: 13 % per wrong answer, never more than 160 % (W5)', near(g[1], 1.13) && near(g[4], 1.52) && near(g[5], 1.6) && near(g[6], 1.6) && near(g[7], 1.6) && G.GROW_LIMIT === 1.6, g.map((x) => x.toFixed(2)).join(' '));
   check('growth: nothing below 1 (negative, NaN)', near(g[8], 1) && near(g[9], 1));
-  const hueOk = [0, 0.13, 0.5, 0.77, 1].every((h) => { const c = G.guardianColour(h, false); return c.body[2] > c.body[1] && c.body[2] >= c.body[0] - 30; });
-  check('colours: quiet blue … violet bodies (blue ≥ green)', hueOk);
+  /* 2026-12-25 (owner: "normally they are white … when I had conquered them he gets a colour … green, yellow, orange or red, every
+     gradient between"): not conquered = WHITE (light and dark ground); before: quiet blue … violet. */
+  const whiteOk = [0, 0.13, 0.5, 0.77, 1].every((h) => [false, true].every((dark) => { const c = G.guardianColour(h, dark); return Math.min(...c.body) >= 218 && Math.max(...c.body) - Math.min(...c.body) <= 20; }));
+  check('colours: a guardian not conquered yet is white (no tone; light and dark)', whiteOk, JSON.stringify([G.guardianColour(0.5, false).body, G.guardianColour(0.5, true).body]));
   const spread = new Set(Array.from({ length: 40 }, (_, i) => G.guardianColour(G.hueOf({ tower: 'p' + i, hue: Number.NaN }), false).body.join(',')));
-  check('colours: a little different from tower to tower', spread.size >= 6, `${spread.size} tones`);
+  check('colours: a little different from tower to tower (a breath of tint in the white)', spread.size >= 6, `${spread.size} tones`);
   check('colours: the host\'s hue wins', G.hueOf({ tower: 'x', hue: 0.25 }) === 0.25 && G.hueOf({ tower: 'x', hue: Number.NaN }) === G.hashOf('x'));
-  check('colours: kept (the same object per tone)', G.guardianColour(0.3, true) === G.guardianColour(0.3, true));
+  check('colours: kept (the same object per tone)', G.guardianColour(0.3, true) === G.guardianColour(0.3, true) && G.guardianColour(0.3, false, 0.5) === G.guardianColour(0.9, false, 0.5));
+  const tc = (tone) => G.guardianColour(0.4, false, tone).body;
+  const [r0, r33, r62, r1] = [tc(0), tc(0.33), tc(0.62), tc(1)];
+  check('colours: conquered — green (well known, tone 1), yellow, orange, red (fading, tone 0)',
+    r1[1] > r1[0] && r1[1] > r1[2] && r0[0] > r0[1] + 40 && r33[0] > r33[1] && r33[1] > r33[2] && r62[0] > r62[2] + 60 && r62[1] > r62[2] + 60 && Math.abs(r62[0] - r62[1]) < 50,
+    JSON.stringify([r0, r33, r62, r1]));
+  let jump = 0;
+  for (let i = 1; i <= 31; i += 1) { const a = tc((i - 1) / 31), b = tc(i / 31); jump = Math.max(jump, Math.max(...a.map((v, k) => Math.abs(v - b[k])))); }
+  check('colours: the gradient is continuous (32 steps, no step jumps more than 24 of 255)', jump <= 24, `${jump}`);
+  check('colours: the tone ignores the tower\'s hue (every conquered tower of a tone has one colour); no tone = white', G.guardianColour(0.1, false, 0.7) === G.guardianColour(0.8, false, 0.7) && G.guardianColour(0.1, false, null) !== G.guardianColour(0.1, false, 0.7));
+  /* The measure (model/challenge.ts guardianTone): white while never conquered, 0.3 … 1 by the share of the holding time left while
+     conquered, 0 … 0.3 by the share of questions still fresh once it has passed. */
+  {
+    const T = (o) => ({ level: 0, levels: 3, conquered: false, groups: 4, fresh: 0, peak: 0, faded: false, validUntil: null, heldSince: null, ...o });
+    const now = 1_000_000;
+    const tones = [
+      C.guardianTone(undefined, now), C.guardianTone(T({}), now), C.guardianTone(T({ level: 2, peak: 2 }), now),
+      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, validUntil: null }), now),
+      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, heldSince: now - 100, validUntil: now + 100 }), now),
+      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, heldSince: now - 100, validUntil: now }), now),
+      C.guardianTone(T({ level: 1, peak: 3, conquered: false, fresh: 2, faded: true }), now),
+      C.guardianTone(T({ level: 0, peak: 3, conquered: false, fresh: 0, faded: true }), now)
+    ].map((x) => (x === null ? null : Math.round(x * 100) / 100));
+    check('tone: never / partly → white; conquered → 1 without a limit, 0.65 halfway, 0.3 at the limit; passed → 0.15 (half fresh), 0', JSON.stringify(tones) === JSON.stringify([null, null, null, 1, 0.65, 0.3, 0.15, 0]), JSON.stringify(tones));
+  }
   check('size: he stands on the crown\'s apex (GUARD_STAND = tower APEX)', G.GUARD_STAND === X.APEX, `${G.GUARD_STAND} vs ${X.APEX}`);
   const sp = X.personSpheresInto(-1, new Array(24).fill(0)), ref = X.personSpheres(-1).flat();
   check('size: the guardian\'s four round forms are the people\'s (standing), his head\'s top at GUARD_TOP', sp.every((v, i) => near(v, ref[i])) && near(sp[18] + sp[20], G.GUARD_TOP));

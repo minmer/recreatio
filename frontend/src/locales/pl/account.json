@@ -88,7 +88,8 @@
     "controllers": "Ci administratorzy danych przestaną obowiązywać — formularze, rezerwacje i rozmowy tych obszarów niczego nie przyjmą, dopóki ktoś nie wskaże nowego:",
     "typeLogin": "Wpisz nazwę konta: <b>{login}</b>",
     "password": "Hasło",
-    "go": "Usuń konto na zawsze"
+    "go": "Usuń konto na zawsze",
+    "notes": "Twoje własne notatki ({count}) ze wszystkimi wersjami i plikami;"
   },
   "seats": {
     "title": "Moje miejsca",

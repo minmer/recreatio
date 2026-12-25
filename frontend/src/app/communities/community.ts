@@ -43,10 +43,24 @@ export const isRights = (v: unknown): v is Rights => RIGHTS.some((r) => r.value 
 export type Assign = 'appointed' | 'elected' | 'result';
 export const ASSIGN_WORD: Readonly<Record<Assign, string>> = texts({ appointed: 'communities.assign.appointed', elected: 'communities.assign.elected', result: 'communities.assign.result' });
 
+/** 2026-12-25 — Worte in den drei Sprachen der App (fehlt eine, gilt `name`). */
+export type Words = Readonly<Partial<Record<'en' | 'de' | 'pl', string>>>;
+export const WORD_LANGS = ['en', 'de', 'pl'] as const;
+
+/** Das Wort in dieser Sprache — sonst Englisch, sonst der Name. */
+export const wordOf = (words: Words | undefined, fallback: string, lang: string): string =>
+  words?.[lang as keyof Words] ?? words?.en ?? fallback;
+
 export interface Position {
   readonly key: string;
   readonly name: string;
   readonly rights: Rights;
+  /** 2026-12-25 — der Name in den drei Sprachen (ein Bauplan aus einer Datei). */
+  readonly words?: Words;
+  /** Joint 10 — die Position, die lernt (`learningRoleOf`). */
+  readonly learns?: boolean;
+  /** Beim Anlegen ein Link zum Beitreten, so viele Tage gültig. */
+  readonly link?: { readonly days: number };
   /** Eine Position für ein Paar (jeder der beiden bekommt einen eigenen Link). */
   readonly pair?: boolean;
   readonly assign?: Assign;
@@ -255,10 +269,29 @@ export interface Unit {
   readonly extra?: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * 2026-12-25 — was eine Gruppe aus einem Bauplan gleich mitbekommt. `chat`, `channel` und `calendar` tragen Rechte
+ * und entstehen im selben Aufruf wie der Bereich; ein Formular (dessen Einsendungen `feeds` geben) und eine Baza
+ * folgen danach — fehlt eines, sagt es die Gruppe, und ein Knopf holt es nach.
+ */
+export type Thing = 'chat' | 'channel' | 'calendar'
+  | { readonly form: string; readonly words?: Words; readonly feeds?: string }
+  | { readonly base: string; readonly words?: Words };
+
+export const thingKey = (thing: Thing): string =>
+  typeof thing === 'string' ? thing : 'form' in thing ? `form:${thing.form}` : `base:${thing.base}`;
+
 export interface Blueprint {
   readonly key: string;
   readonly name: string;
   readonly kind?: ProfileKind;
+  /** 2026-12-25 — der Name der Art in den drei Sprachen. */
+  readonly words?: Words;
+  /** Worunter eine solche Gruppe gewöhnlich liegt: die Art eines Bereichs (`school`) oder der Schlüssel eines Bauplans. */
+  readonly under?: string;
+  readonly things?: readonly Thing[];
+  /** Wie der Name im nächsten Jahr weitergeht, z. B. „{number}{letter}" — gespeichert, angewandt beim Jahreswechsel. */
+  readonly rename?: string;
   readonly positions?: readonly string[];
   readonly settings?: Settings;
   readonly council?: Council;

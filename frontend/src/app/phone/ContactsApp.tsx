@@ -43,6 +43,8 @@ import { Avatar, shortWhen } from './smsShared';
 import { formatVCards, parseVCards } from './vcard';
 import './phone.css';
 import { phoneHere } from './here';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 export function ContactsApp({ who, trail }: { who: Who; trail: readonly string[] }) {
   const t = useT();
@@ -393,7 +395,7 @@ function ContactEdit({ ctx, contact, native, onSaved, onRemoved }: {
 
   return (
     <form className="ph-contact-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <PageHeader title={contact === null ? t('phoneContacts.edit.new') : contact.name} meta={contact === null ? undefined : t('phoneContacts.edit.changed', { when: shortWhen(Date.parse(contact.updatedAt)) })} />
+      <PageHeader title={contact === null ? t('phoneContacts.edit.new') : <PersonName refs={personRef('contact', contact.id)} hint={{ name: contact.name }}>{contact.name}</PersonName>} meta={contact === null ? undefined : t('phoneContacts.edit.changed', { when: shortWhen(Date.parse(contact.updatedAt)) })} />
 
       {contact !== null && contact.phones.length > 0 && (
         <div className="ph-numbers" aria-label={t('phoneContacts.edit.numbers')}>

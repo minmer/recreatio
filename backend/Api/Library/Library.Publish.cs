@@ -37,6 +37,12 @@ public static partial class Library
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write) is null) return;
+        /* 2026-12-25 (0151) — my notes were never public and never are: nothing to withdraw either. */
+        if (await KindOfLibraryAsync(connection, id, ctx.RequestAborted) == NotesKind)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Notatki nigdy nie są publiczne.");
+            return;
+        }
 
         var now = DateTimeOffset.UtcNow;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);

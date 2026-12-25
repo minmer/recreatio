@@ -186,7 +186,7 @@ public static partial class Roles
         }
     }
 
-    private sealed record VerifiedAct(RoleActRecord Record, byte[] RoleSignature, byte[] BySignature);
+    internal sealed record VerifiedAct(RoleActRecord Record, byte[] RoleSignature, byte[] BySignature);
 
     /// <summary><c>null</c>: die Antwort ist schon geschrieben (nicht angemeldet, keine Person).</summary>
     private static async Task<ActScope?> BeginActAsync(HttpContext ctx, Db db)
@@ -213,7 +213,7 @@ public static partial class Roles
     }
 
     /// <summary>Je Linkrolle, wer den Link angelegt hat — alle Links, wie <see cref="GraphAsync"/> alle Rollen liest.</summary>
-    private static async Task<ILookup<Guid, Guid>> LinkCreatorsAsync(
+    internal static async Task<ILookup<Guid, Guid>> LinkCreatorsAsync(
         SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
     {
         var pairs = new List<(Guid Role, Guid By)>();
@@ -242,39 +242,47 @@ public static partial class Roles
         HttpContext ctx, ActScope scope, RoleActProof? proof, string act, Guid roleId, string subject,
         IReadOnlySet<Guid> allowed)
     {
-        var wrong = CheckAct(proof, act, roleId, subject, DateTimeOffset.UtcNow,
-            out var record, out var signature, out var bySignature);
+        var wrong = CheckSignedAct(proof, act, roleId, subject, DateTimeOffset.UtcNow, scope.Person, allowed,
+            scope.Reachable, scope.Roles, out var status, out var verified);
         if (wrong is not null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, wrong);
+            await Fail(ctx, status, wrong);
             return null;
         }
-
-        if (record!.ByRoleId != scope.Person)
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Podpis osoby nie należy do tego konta.");
-            return null;
-        }
-
-        if (!allowed.Contains(record.SignerRoleId) || !scope.Reachable.Contains(record.SignerRoleId))
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, ActNotLeader);
-            return null;
-        }
-
-        var signer = scope.Roles.FirstOrDefault(r => r.Id == record.SignerRoleId);
-        var root = scope.Roles.FirstOrDefault(r => r.Id == scope.Person);
-        if (signer is null || root is null
-            || !VerifyAct(signer.SignPublic, record, signature) || !VerifyAct(root.SignPublic, record, bySignature))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis zmiany się nie zgadza.");
-            return null;
-        }
-
-        return new VerifiedAct(record, signature, bySignature);
+        return verified;
     }
 
-    private static bool VerifyAct(byte[] spki, RoleActRecord record, byte[] signature)
+    /// <summary>
+    /// Dasselbe ohne Antwort: <c>null</c> und die geprüfte Handlung — sonst Status und Fehler. <paramref name="roles"/>
+    /// liefert die öffentlichen Schlüssel; bei der Gruppe in einem Zug (Groups.cs) samt den Rollen, die erst entstehen.
+    /// </summary>
+    internal static string? CheckSignedAct(
+        RoleActProof? proof, string act, Guid roleId, string subject, DateTimeOffset now, Guid person,
+        IReadOnlySet<Guid> allowed, IReadOnlySet<Guid> reachable, IEnumerable<RoleRow> roles,
+        out int status, out VerifiedAct? verified)
+    {
+        verified = null;
+        status = StatusCodes.Status400BadRequest;
+
+        var wrong = CheckAct(proof, act, roleId, subject, now, out var record, out var signature, out var bySignature);
+        if (wrong is not null) return wrong;
+
+        status = StatusCodes.Status403Forbidden;
+        if (record!.ByRoleId != person) return "Podpis osoby nie należy do tego konta.";
+        if (!allowed.Contains(record.SignerRoleId) || !reachable.Contains(record.SignerRoleId)) return ActNotLeader;
+
+        status = StatusCodes.Status400BadRequest;
+        var signer = roles.FirstOrDefault(r => r.Id == record.SignerRoleId);
+        var root = roles.FirstOrDefault(r => r.Id == person);
+        if (signer is null || root is null
+            || !VerifyAct(signer.SignPublic, record, signature) || !VerifyAct(root.SignPublic, record, bySignature))
+            return "Podpis zmiany się nie zgadza.";
+
+        verified = new VerifiedAct(record, signature, bySignature);
+        return null;
+    }
+
+    internal static bool VerifyAct(byte[] spki, RoleActRecord record, byte[] signature)
     {
         try
         {
@@ -295,7 +303,17 @@ public static partial class Roles
     /// </summary>
     private static async Task<bool> RecordActAsync(HttpContext ctx, ActScope scope, VerifiedAct act, Guid thingId)
     {
-        var ct = ctx.RequestAborted;
+        if (await WriteActAsync(scope.Connection, scope.Tx, act, thingId, ctx.RequestAborted)) return true;
+        await Fail(ctx, StatusCodes.Status409Conflict, ActRepeated);
+        return false;
+    }
+
+    internal const string ActRepeated = "Ta zmiana już była zapisana — spróbuj jeszcze raz.";
+
+    /// <summary>Die Handlung in die Kette schreiben. <c>false</c>: dieselbe Unterschrift lag schon da.</summary>
+    internal static async Task<bool> WriteActAsync(
+        SqlConnection connection, SqlTransaction tx, VerifiedAct act, Guid thingId, CancellationToken ct)
+    {
         var bytes = act.Record.Bytes();
         var hash = SHA256.HashData(bytes);
 
@@ -304,7 +322,7 @@ public static partial class Roles
         await using (var last = new SqlCommand("""
             SELECT TOP 1 seq, chain_sha256 FROM app.change WITH (UPDLOCK, HOLDLOCK)
             WHERE thing_kind = N'role' AND thing_id = @id ORDER BY seq DESC;
-            """, scope.Connection, scope.Tx))
+            """, connection, tx))
         {
             last.Parameters.AddWithValue("@id", thingId);
             await using var reader = await last.ExecuteReaderAsync(ct);
@@ -321,7 +339,7 @@ public static partial class Roles
                  record, record_sha256, role_signature, by_signature, prev_sha256, chain_sha256, at)
             VALUES (@id, N'role', @thing, @seq, @act, @role, @by, NULL, NULL,
                     @record, @hash, @roleSig, @bySig, @prev, @chain, @at);
-            """, scope.Connection, scope.Tx);
+            """, connection, tx);
         insert.Parameters.AddWithValue("@id", Ids.NewId());
         insert.Parameters.AddWithValue("@thing", thingId);
         insert.Parameters.AddWithValue("@seq", seq);
@@ -343,7 +361,6 @@ public static partial class Roles
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ta zmiana już była zapisana — spróbuj jeszcze raz.");
             return false;
         }
     }

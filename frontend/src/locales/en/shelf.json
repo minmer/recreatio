@@ -1,0 +1,86 @@
+{
+  "label": "What is finished",
+  "entrances": "Ways in",
+  "opening": "Opening the shelves…",
+  "none": "Nothing here yet.",
+  "count": {
+    "one": "{count} thing",
+    "other": "{count} things"
+  },
+  "entrance": {
+    "temat": "Topic",
+    "dzien": "Day",
+    "dla-kogo": "For whom",
+    "droga": "The way"
+  },
+  "line": {
+    "temat": {
+      "one": "{count} question, {filled} with something behind it",
+      "other": "{count} questions, {filled} with something behind them"
+    },
+    "dzien": {
+      "one": "{count} day of the church year",
+      "other": "{count} days of the church year"
+    },
+    "dzienToday": {
+      "one": "{count} day of the church year · today {today}",
+      "other": "{count} days of the church year · today {today}"
+    },
+    "dlaKogo": {
+      "one": "{count} occasion",
+      "other": "{count} occasions"
+    },
+    "droga": {
+      "one": "{count} place of service · {texts} texts",
+      "other": "{count} places of service · {texts} texts"
+    },
+    "drogaNone": {
+      "one": "{count} text, no place of service yet",
+      "other": "{count} texts, no place of service yet"
+    }
+  },
+  "search": {
+    "label": "Search everything",
+    "placeholder": "Titles, plans, transcripts, song words, books…",
+    "go": "Search",
+    "hint": "Type a word: finished things come first, then what is still in the workshop.",
+    "none": "Nothing found.",
+    "finished": "Finished",
+    "workshop": "In the workshop",
+    "books": "Books and sources",
+    "fullTexts": "Also search the full texts of books",
+    "opening": "Opening the texts…",
+    "inTexts": "In the full texts"
+  },
+  "question": {
+    "chapters": "Explanations",
+    "sermons": "Sermons",
+    "booklets": "Booklets",
+    "articles": "Articles",
+    "notYet": "nothing finished yet"
+  },
+  "day": {
+    "today": "Today — {day}, {date}",
+    "sunday": "Coming Sunday — {day}, {date}",
+    "nothing": "Nothing for this day yet.",
+    "year": "The whole year",
+    "byDate": "By date",
+    "hours": "The hours of this day"
+  },
+  "way": {
+    "filters": "Show",
+    "all": "Everything",
+    "series": "Series",
+    "booklets": "Booklets",
+    "articles": "Articles",
+    "films": "Films"
+  },
+  "actions": {
+    "read": "Read",
+    "listen": "▶ Listen",
+    "print": "Print (LaTeX)",
+    "quote": "Quote",
+    "quoted": "The link is copied: paste it into a text."
+  },
+  "where": "Where is what"
+}

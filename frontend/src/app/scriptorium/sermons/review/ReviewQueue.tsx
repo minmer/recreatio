@@ -11,7 +11,8 @@ import { useT, type T } from '../../../core/i18n';
 import { IMPROVE_KINDS, kindOf, str, type LibEntry } from '../../../library/libraryKinds';
 import { dateWords } from '../../sermon';
 import { patchNode } from '../../work/workModel';
-import { homePath, reviewPath, sermonPath, structurePath } from '../modes';
+import { reviewPath, sermonPath, structurePath } from '../modes';
+import { viewPath } from '../../../routes';
 import { checkedPatch } from '../proposals';
 import type { SermonDesk } from '../useSermonDesk';
 import { proposedValue, reviewQueue, stopIndex, stopsOf, tasksLeft, type ReviewStop, type ReviewTask } from './reviewModel';
@@ -42,7 +43,7 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
   if (stops.length === 0) {
     return (
       <div className="sr-queue" data-review-left="0">
-        <p className="sh-crumbs"><a className="wk-link" href={homePath(id, 'cykle')}>{t('sermonHome.review.back')}</a></p>
+        <p className="sh-crumbs"><a className="wk-link" href={viewPath('scriptorium', id)}>{t('workshop.queue.back')}</a></p>
         <p className="wk-note">{t('sermonHome.review.nothing')}</p>
       </div>
     );
@@ -68,7 +69,7 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
 
   return (
     <div className="sr-queue" data-review-left={left} data-review-stop={stop.id}>
-      <p className="sh-crumbs"><a className="wk-link" href={homePath(id, 'cykle')}>{t('sermonHome.review.back')}</a></p>
+      <p className="sh-crumbs"><a className="wk-link" href={viewPath('scriptorium', id)}>{t('workshop.queue.back')}</a></p>
       <header className="sr-head">
         <h2 className="wk-h2">{t('sermonHome.review.title')}</h2>
         <p className="sr-progress-words" role="status">{t('sermonHome.review.left', { count: left })}{done > 0 ? ` · ${t('sermonHome.review.done', { count: done })}` : ''}</p>

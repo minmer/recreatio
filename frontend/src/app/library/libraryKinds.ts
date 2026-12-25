@@ -1052,6 +1052,11 @@ const DELIVERY: LibKind = {
   }
 };
 
+/**
+ * 2026-12-25 (common goal package 8, "explained" 8.1) — WHAT A PROJECT TYPE COUNTS AS is said beside the list (`PROJECT_TYPE_COUNTS`), as data,
+ * not in the code that reads it: 'series' → a structure of sermons (Cykle, the shelf's Droga, the review queue), 'book' → a
+ * work that is never a series even when its parts were preached; neither: a series only when its parts were preached.
+ */
 const PROJECT_TYPES = [
   { value: 'book', label: 'libraryKinds.projectTypes.book' },
   { value: 'series', label: 'libraryKinds.projectTypes.series' },
@@ -1067,6 +1072,12 @@ const PROJECT_TYPES = [
   { value: 'musical', label: 'libraryKinds.projectTypes.musical' },
   { value: 'other', label: 'libraryKinds.projectTypes.other' }
 ] as const;
+
+/** 2026-12-25 — what a project type counts as: 'series', 'book' or '' (decided by what its parts are). */
+const PROJECT_TYPE_COUNTS: Readonly<Record<string, 'series' | 'book'>> = {
+  book: 'book', collection: 'book', article: 'book', program: 'book', series: 'series', retreat: 'series', roraty: 'series'
+};
+export const projectTypeCounts = (value: string): 'series' | 'book' | '' => PROJECT_TYPE_COUNTS[value] ?? '';
 
 /** 2026-12-25 — how an index leads in: by theme (questions, topics) or by occasion (days, events). */
 export const INDEX_ENTRANCES = [

@@ -417,5 +417,18 @@
     "tower": "tower",
     "story": "story",
     "lab": "laboratory"
+  },
+  "closed": {
+    "story": "Closed for now.",
+    "storyTowers": "Closed for now. It opens once you have conquered:",
+    "labTowers": {
+      "one": "Closed for now. It opens once you have conquered one more of these towers:",
+      "other": "Closed for now. It opens once you have conquered {count} more of these towers:"
+    },
+    "more": {
+      "one": "and {count} more — all on its page (⋯)",
+      "other": "and {count} more — all on its page (⋯)"
+    },
+    "way": "Show me the way to {name}"
   }
 }

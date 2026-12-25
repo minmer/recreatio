@@ -14,6 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 /// <item><c>GET /workspace/area/{id}/history</c>: nur wer die Gruppe führt; wer kam und ging; die Handlungen an ihren
 ///   Rollen und an ihr selbst, ohne ihren Gegenstand; nichts von Rollen, die hier nie Mitglied waren; ein Leser bekommt
 ///   403 <c>history-leaders</c>, ein Fremder dasselbe wie für einen Bereich, den es nicht gibt.</item>
+/// <item>2026-12-25 (Paket 6): „joined" nennt, wer hineinliess (<c>byRoleId</c>, der Aussteller des ersten Zertifikats);
+///   <c>GET /workspace/registers</c> nennt nur gelesene Bereiche mit einer Adresse oder einem Haushalt.</item>
 /// <item><c>LiveRoom.ByLink</c>: wer allein mit dem Link da ist, zählt — Gastgeber und Mitglieder nicht, und nach
 ///   <c>PresentFor</c> niemand mehr.</item>
 /// <item>Teil 4 (§17.4): die eigenen Notizen über Menschen liegen im eigenen Bereich als dessen Dokument — nur der
@@ -131,10 +133,22 @@ internal static class GroupChecks
             return id;
         }
 
-        private Task MemberAsync(Guid role, Guid area, string capability, bool revoked = false) => ExecAsync("""
+        private Task MemberAsync(Guid role, Guid area, string capability, bool revoked = false, Guid? by = null) => ExecAsync("""
             INSERT INTO app.certificate (id, subject_role_id, scope_kind, scope_id, capability, issued_by_role_id, signature, issued_at, expires_at, revoked_at)
-            VALUES (NEWID(), @role, N'area', @area, @cap, @role, @b, DATEADD(day, -3, @now), DATEADD(day, 700, @now), CASE WHEN @revoked = 1 THEN DATEADD(day, -1, @now) END);
-            """, ("@role", role), ("@area", area), ("@cap", capability), ("@b", Blob), ("@now", now), ("@revoked", revoked ? 1 : 0));
+            VALUES (NEWID(), @role, N'area', @area, @cap, @by, @b, DATEADD(day, -3, @now), DATEADD(day, 700, @now), CASE WHEN @revoked = 1 THEN DATEADD(day, -1, @now) END);
+            """, ("@role", role), ("@area", area), ("@cap", capability), ("@b", Blob), ("@now", now), ("@revoked", revoked ? 1 : 0), ("@by", by ?? role));
+
+        private async Task<(int Status, string Body)> RegistersAsync(Actor? who)
+        {
+            var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = Services };
+            if (who is not null) ctx.Request.Headers.Cookie = $"{Auth.Cookie}={who.Secret}";
+            var response = new MemoryStream();
+            ctx.Response.Body = response;
+            var m = typeof(Postal).GetMethod("RegistersAsync", BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new MissingMethodException(nameof(Postal), "RegistersAsync");
+            await (Task)m.Invoke(null, [ctx, db])!;
+            return (ctx.Response.StatusCode, Encoding.UTF8.GetString(response.ToArray()));
+        }
 
         /// <summary>Eine Zeile in <c>app.change</c>, wie sie eine Handlung schriebe — mit ihrem Gegenstand in den Bytes.</summary>
         private Task ChangeAsync(string kind, Guid thing, string act, Guid role, Guid by, string subject) =>
@@ -171,7 +185,7 @@ internal static class GroupChecks
             var elsewhere = await AreaAsync("elsewhere");
             await MemberAsync(leader.Person, g, "admin");
             await MemberAsync(reader.Person, g, "read");
-            await MemberAsync(them.Person, g, "write");
+            await MemberAsync(them.Person, g, "write", by: leader.Person);
             await MemberAsync(gone.Person, g, "read", revoked: true);
             await MemberAsync(stranger.Person, elsewhere, "admin");
 
@@ -192,6 +206,8 @@ internal static class GroupChecks
                 check(Has("joined", them.Person) && Has("joined", reader.Person) && Has("joined", leader.Person), "history: every member came in, with the date of the first certificate");
                 check(Has("joined", gone.Person) && Has("left", gone.Person), "history: who left, came and went");
                 check(!Has("left", them.Person), "history: who is still here did not leave");
+                check(items.Any(i => S(i, "kind") == "joined" && S(i, "roleId") == Ids.ToText(them.Person) && S(i, "byRoleId") == Ids.ToText(leader.Person)),
+                    "history: joined says who let the role in (the issuer of its first certificate)");
                 check(Has("change", them.Person, "add-holder"), "history: an act on a role of the group");
                 check(items.Any(i => S(i, "kind") == "change" && S(i, "thing") == "area" && S(i, "act") == "area-rename"), "history: an act on the group itself (rename, Phase 3)");
                 check(!Has("change", stranger.Person) && !h.Body.Contains(Ids.ToText(stranger.Person)), "history: nothing of a role that was never a member here");
@@ -207,6 +223,23 @@ internal static class GroupChecks
             var u = await HistoryAsync(stranger, Guid.NewGuid());
             check(s.Status == 404 && u.Status == 404 && s.Body == u.Body, "history: a stranger gets the answer of a group that does not exist");
             check((await HistoryAsync(null, g)).Status == 401, "history: no account — 401");
+
+            /* Paket 6: wo eine Kartoteka liegt — für das Menü, nur gelesene Bereiche. */
+            var gone2 = await AreaAsync("register-gone");
+            await MemberAsync(leader.Person, gone2, "admin");
+            await ExecAsync("""
+                INSERT INTO app.address_place (id, area_id, norm_key, created_at, updated_at) VALUES (NEWID(), @g, @k1, @now, @now);
+                INSERT INTO app.address_place (id, area_id, norm_key, created_at, updated_at, deleted_at) VALUES (NEWID(), @x, @k2, @now, @now, @now);
+                INSERT INTO app.address_place (id, area_id, norm_key, created_at, updated_at) VALUES (NEWID(), @e, @k3, @now, @now);
+                """, ("@g", g), ("@x", gone2), ("@e", elsewhere), ("@k1", $"zz-group-{stamp}-1"), ("@k2", $"zz-group-{stamp}-2"), ("@k3", $"zz-group-{stamp}-3"), ("@now", now));
+            var lr = await RegistersAsync(leader);
+            var rr = await RegistersAsync(reader);
+            var sr = await RegistersAsync(stranger);
+            check(lr.Status == 200 && lr.Body.Contains(Ids.ToText(g)) && !lr.Body.Contains(Ids.ToText(gone2)) && !lr.Body.Contains(Ids.ToText(elsewhere)),
+                $"registers: the leader's areas with a place, not one whose places are deleted, not a foreign one (got {lr.Body})");
+            check(rr.Body.Contains(Ids.ToText(g)), "registers: a reader of the area is told too (the register's own rights decide what opens)");
+            check(sr.Body.Contains(Ids.ToText(elsewhere)) && !sr.Body.Contains(Ids.ToText(g)), "registers: a stranger hears only of his own");
+            check((await RegistersAsync(null)).Status == 401, "registers: no account — 401");
 
             /* Teil 4: die Notizen über Menschen, im eigenen Bereich dessen, der sie schreibt. */
             var personal = Guid.NewGuid();

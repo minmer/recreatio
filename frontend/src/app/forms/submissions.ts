@@ -13,6 +13,7 @@ import { type Link, type SubmittedValue, newLink, seatAad } from '../seats/seat'
 import { sealLink } from '../seats/seatCheck';
 import { type FormArea, type SealedField, labelAad, officeValueAad, optionsAad, quietly, valueAad } from './form';
 import { type ValueCheck, sha256Of } from './valueCheck';
+import { sealChecked } from '../core/keys';
 
 /* -- Einsenden -------------------------------------------------------------- */
 
@@ -485,13 +486,10 @@ async function openAndRewrap(
 
       out.set(value.fieldId, await openText(key, label, fromBase64Url(value.sealed)));
 
-      /* Noch in RSA? Dann jetzt die Hülle, die ihn ablöst. */
+      /* Noch in RSA? Dann jetzt die Hülle daneben — versiegelt, zur Probe geöffnet, verglichen (0154). */
       if (value.officeKeySealed == null && officeKey !== undefined) {
-        toRewrap.push({
-          fieldId: value.fieldId,
-          officeKeySealed: toBase64Url(
-            await seal(officeKey, officeValueAad(value.fieldId), key))
-        });
+        const checked = await sealChecked(officeKey, officeValueAad(value.fieldId), key);
+        if (checked !== null) toRewrap.push({ fieldId: value.fieldId, officeKeySealed: checked });
       }
     } catch {
       // Aus einer anderen Annahme, oder beschädigt. Die übrigen bleiben lesbar.
@@ -568,10 +566,8 @@ export async function readAcross(
 
       values.set(value.fieldId, text);
       if (value.officeKeySealed == null && own?.officeKey !== undefined) {
-        toRewrap.push({
-          fieldId: value.fieldId,
-          officeKeySealed: toBase64Url(await seal(own.officeKey, officeValueAad(value.fieldId), key))
-        });
+        const checked = await sealChecked(own.officeKey, officeValueAad(value.fieldId), key);
+        if (checked !== null) toRewrap.push({ fieldId: value.fieldId, officeKeySealed: checked });
       }
       break;
     }

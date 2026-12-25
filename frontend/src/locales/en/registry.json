@@ -1,8 +1,8 @@
 {
   "unlockWhy": "Families in the registry are encrypted — enter your password.",
-  "areaLabel": "Registry of the area",
-  "areaPlaceholder": "— choose an area (e.g. a parish) —",
-  "lead": "The registry is the addresses of one area — e.g. a parish — and the families under them. Addresses are shared by everyone who runs the area; your browser encrypts the families' details with the area's key.",
+  "areaLabel": "Registry of the group",
+  "areaPlaceholder": "— choose a group (e.g. a parish) —",
+  "lead": "The registry is the addresses of one group — e.g. a parish — and the families under them. Addresses are shared by everyone who runs the group; your browser encrypts the families' details so that only the group can read them.",
   "loadFailed": "Could not load the registry.",
   "loading": "Loading the registry…",
   "tab": {
@@ -53,7 +53,8 @@
     "askDeleteFamily": "Remove the family from this address? The address stays.",
     "deleteFamily": "Remove family",
     "askDeletePlace": "Remove this address from the registry?",
-    "deletePlace": "Remove address"
+    "deletePlace": "Remove address",
+    "openPerson": "Open"
   },
   "kolenda": {
     "priestPlaceholder": "priest",
@@ -104,7 +105,7 @@
       "updated": "Completed families: {count}"
     }
   },
-  "noAreaKey": "You don't have this area's key.",
+  "noAreaKey": "You have no access to this group.",
   "part": {
     "postcode": "Postcode",
     "post": "Post office",

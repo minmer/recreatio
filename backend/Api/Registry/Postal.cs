@@ -45,9 +45,13 @@ public static partial class Postal
 
         app.MapPut("/workspace/household/{id:guid}", SaveHouseholdAsync);
         app.MapPost("/workspace/household/{id:guid}/delete", DeleteHouseholdAsync);
+        app.MapGet("/workspace/household/{id:guid}", HouseholdAsync);
 
         /* 0082 — dieselbe Schreibweise für jede Adresse der Datenbank (Postal.Everywhere.cs). */
         MapEverywhere(app);
+
+        /* 2026-12-25 — in welchen gelesenen Bereichen eine Kartoteka liegt, für das Menü (Postal.Registers.cs). */
+        MapRegisters(app);
     }
 
     /* ======================================================================
@@ -617,6 +621,49 @@ public static partial class Postal
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { householdId = Ids.ToText(id), deleted = true });
+    }
+
+    /// <summary>
+    /// 2026-12-25 — ONE HOUSEHOLD BY ITS ID, for the person window: a person of the register is addressed as
+    /// <c>household:&lt;id&gt;#&lt;person&gt;</c>, without the area. The same answer as one row of <see cref="RegistryAsync"/>, with
+    /// its area — only for who may read that area; an unknown, removed or closed household is the same 404.
+    /// </summary>
+    private static async Task HouseholdAsync(HttpContext ctx, Db db, Guid id)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        (Guid Area, Guid? Place, int Epoch, byte[] Doc, int Version, DateTimeOffset Updated)? found = null;
+        await using (var cmd = new SqlCommand("""
+            SELECT area_id, place_id, epoch, doc_sealed, version, updated_at
+            FROM app.household
+            WHERE id = @id AND deleted_at IS NULL;
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@id", id);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            if (await reader.ReadAsync(ctx.RequestAborted))
+                found = (reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetInt32(2), (byte[])reader[3], reader.GetInt32(4), reader.GetDateTimeOffset(5));
+        }
+
+        if (found is null || !await Area.MayAsync(connection, who.Value.AccountId, found.Value.Area, Capability.Read, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego domu nie ma.");
+            return;
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            areaId = Ids.ToText(found.Value.Area),
+            householdId = Ids.ToText(id),
+            placeId = found.Value.Place is null ? null : Ids.ToText(found.Value.Place.Value),
+            epoch = found.Value.Epoch,
+            docSealed = Base64Url.Encode(found.Value.Doc),
+            version = found.Value.Version,
+            updatedAt = found.Value.Updated,
+            deleted = false
+        }, ctx.RequestAborted);
     }
 
     private static Task Fail(HttpContext ctx, int status, string message)

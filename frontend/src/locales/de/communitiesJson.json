@@ -44,7 +44,8 @@
     "personSameName": "Person „{name}“: der Name ist schon da (Schlüssel \"{key}\") — als eigene Person mit dem Schlüssel \"{as}\" übernommen. Ist es dieselbe Person, gib beiden denselben \"key\" oder schreib \"@{key}\".",
     "personSameKey": "Person „{name}“: der aus dem Namen gebildete Schlüssel \"{key}\" gehört schon „{other}“ — als eigene Person mit dem Schlüssel \"{as}\" übernommen.",
     "personTwoNames": "Person \"{key}\": zwei Namen unter einem Schlüssel („{name}“, „{other}“) — als eine Person übernommen, der Schlüssel entscheidet.",
-    "pagesBy": "{where}: \"pagesBy.{key}\" ist der Schlüssel einer Position, wahlweise mit \"^\" davor (die Einheit darüber) — übergangen."
+    "pagesBy": "{where}: \"pagesBy.{key}\" ist der Schlüssel einer Position, wahlweise mit \"^\" davor (die Einheit darüber) — übergangen.",
+    "thing": "{where}: ein Eintrag in \"things\" ist weder \"chat\", \"channel\", \"calendar\", { \"form\": … } noch { \"base\": … } — übergangen."
   },
   "desc": {
     "title": "Gemeinschaft als JSON (\"{format}\", Version 1)",
@@ -79,7 +80,10 @@
       "term": "Amtszeit in Worten, z. B. \"3 Jahre, +2 möglich\"",
       "need": "wie viele in jeder Einheit mit dieser Position gebraucht werden (Besetzung: „2 fehlen“)",
       "per": "{ \"count\": 4, \"of\": \"uczestnik\" } — eine Person auf so viele einer anderen Position (oder auf so viele Plätze aus \"intake.limit\")",
-      "note": "Hinweis, z. B. \"gewählt im Juni; anfangs ernennt das Pilotpaar für ein Jahr\""
+      "note": "Hinweis, z. B. \"gewählt im Juni; anfangs ernennt das Pilotpaar für ein Jahr\"",
+      "words": "{ \"en\": …, \"de\": …, \"pl\": … } — der Name in den drei Sprachen der App (fehlt einer, gilt Englisch, dann \"name\")",
+      "learns": "true — diese Position lernt (die Schüler einer Klasse): das Lernen in Cogita fragt die Gruppe nach dieser Rolle",
+      "link": "{ \"days\": 365 } — eine Gruppe aus einem Bauplan bekommt einen Link zum Beitreten in diese Position, so viele Tage gültig"
     },
     "fields": {
       "text": "Eintrag in \"fields\" — ein Feld der Person (z. B. Stimme, Formationsstufe, Ernährung):\n{keys}\nEin Feld mit \"options\" kann eine Einheit von selbst in Untergruppen teilen (\"structure.subgroups\": \"byField\", \"structure.byField\": \"glos\").",
@@ -125,7 +129,7 @@
       "pair": "Schlüssel der anderen Person des Paares",
       "remove": "true — die Person geht: ihr Link hört auf zu funktionieren"
     },
-    "blueprints": "Eintrag in \"blueprints\": { \"key\", \"name\", \"kind\", \"positions\", \"settings\", \"council\", \"extra\" } — wie eine Einheit, ohne \"units\". Eine Einheit mit \"from\": \"{slot}\" übernimmt daraus alles, was sie nicht selbst einstellt. Ein Bauplan entsteht auch in der App aus einer bestehenden Einheit („Als Bauplan speichern“).",
+    "blueprints": "Eintrag in \"blueprints\": { \"key\", \"name\", \"words\", \"kind\", \"under\", \"positions\", \"things\", \"rename\", \"settings\", \"council\", \"extra\" } — wie eine Einheit, ohne \"units\". Eine Einheit mit \"from\": \"{slot}\" übernimmt daraus alles, was sie nicht selbst einstellt. \"words\": der Name der Art auf en/de/pl; \"under\": die Art eines Bereichs (z. B. \"school\") oder der Bauplan, worunter eine solche Gruppe gewöhnlich liegt; \"things\": was eine neue Gruppe gleich bekommt — \"chat\", \"channel\", \"calendar\" (im selben Schritt wie die Gruppe), { \"form\": \"signup\", \"words\", \"feeds\": \"members\" } (ein Formular, dessen Einsendungen diese Position geben) und { \"base\": \"lessons\", \"words\" } (eine Baza wiedzy), die danach folgen; \"rename\": wie der Name im nächsten Jahr weitergeht, z. B. \"{number}{letter}\". Ein Bauplan entsteht auch in der App aus einer bestehenden Einheit („Als Bauplan speichern“) oder aus einer Gruppe („Als Vorlage speichern“).",
     "usage": "- „Gemeinschaften“ (#/workspace/wspolnoty) zeigt den Baum (eine Karte zum Ziehen oder eine Liste auf dem Telefon), die Einstellungen jeder Einheit in fünf Schritten mit „geerbt von …“ / „hier eingestellt“ und „Geerbtes wiederherstellen“, Personen mit Links, die Besetzung (wo jemand fehlt), JSON und den Verlauf der Änderungen mit „Diese Version wiederherstellen“.\n- Jeder Bereich einer Einheit zeigt „Verwaltet von der Gemeinschaft …“ mit einem Verweis; dort von Hand gemachte Änderungen kann der nächste Import überschreiben.\n- Eine Person mit Link sieht nur ihre eigenen Einheiten: Gespräche (mit \"tools.chat\"), einen Kalender mit den Terminen darüber (mit \"visibility.subunitsSee\" darüber), die Seite der Einheit („für uns“), „Schreib der Leitung“ (\"tools.askLeaders\").\n- Ein Gremium (council) hat ein eigenes Gespräch; dazu gehören die Rollen der Positionen aus \"own\" und \"below\" — ändert sich die Besetzung, ändert sich das Gremium.\n- Öffentliche Anmeldung (\"intake.mode\": \"signup\") steht auf der Seite der Einheit; Angemeldete bekommen die Rolle der Teilnehmerposition (der ersten mit dem Recht \"participant\" oder \"member\").\n- Das Feld \"leadersOnly\" und \"intake.health\" — Daten nur für die Leitung (Fragen im Unterformular der Leitung oder in den Anforderungen des Formulars).\n- Was der Import nicht selbst tut (die Einstellung wird gespeichert und in der Einheit mit dem Weg zum Werkzeug gezeigt): Lektionen und Materialien (Scriptorium / Bibliothek, in einer Klasse — Reiter Klasse), Lernen mit Cogita (Wiederholungsmodule auf der Seite der Einheit), Umfragen nach unten, Anwesenheit und eigene Tabellen (ein Formular mit Erweiterungen der Leitung), Platzlimit und Warteliste (Information im Formular; das Zählen der Plätze ist nicht gebaut)."
   }
 }

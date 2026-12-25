@@ -1,0 +1,99 @@
+{
+  "tab": "Werkstatt",
+  "inProgress": {
+    "title": "In Arbeit",
+    "none": "Nichts ist in Arbeit. Was fertig ist, steht im Regal der Bibliothek.",
+    "last": "zuletzt bearbeitet am {date}",
+    "all": "Alles, was in Arbeit ist",
+    "fewer": "Weniger"
+  },
+  "kind": {
+    "next": "Nächste Predigt",
+    "series": "Reihe",
+    "book": "Werk",
+    "musical": "Musical",
+    "text": "Text",
+    "draft": "Neue Fassung"
+  },
+  "desk": {
+    "title": "Der Schreibtisch",
+    "decide": {
+      "title": "Entscheiden",
+      "says": "Offene Punkte ohne Antwort."
+    },
+    "listen": {
+      "title": "Anhören",
+      "says": "Offene Punkte an einer Stelle einer Aufnahme."
+    },
+    "corrections": {
+      "title": "Berichtigungen bestätigen",
+      "says": "Berichtigungen einer Abschrift, die ein Import vorschlug."
+    },
+    "start": "Eins nach dem anderen"
+  },
+  "publish": {
+    "title": "Veröffentlichen",
+    "nothingChanged": "Seit der Veröffentlichung hat sich nichts geändert.",
+    "changed": "Seit der Veröffentlichung geändert: {titles}.",
+    "open": "Was öffentlich ist",
+    "readAndPublish": "Geprüft, veröffentlichen",
+    "unreadMarked": {
+      "one": "{count} Sache, die noch niemand gelesen hat, ist gestrichelt markiert.",
+      "other": "{count} Sachen, die noch niemand gelesen hat, sind gestrichelt markiert."
+    }
+  },
+  "add": {
+    "title": "Hinzufügen",
+    "recording": "Aufnahme",
+    "text": "Text",
+    "import": "Import",
+    "tools": "Textarten, Regeln, Vorlagen, Import und Export, Papierkorb und Einstellungen stehen oben unter Werkzeuge."
+  },
+  "unread": {
+    "one": "Noch nicht gelesen: {count}",
+    "other": "Noch nicht gelesen: {count}"
+  },
+  "queue": {
+    "back": "Zurück zur Werkstatt",
+    "nothing": "Hier ist nichts mehr offen.",
+    "saved": "Gespeichert. Hier ist das nächste.",
+    "of": "{n} von {count}",
+    "open": "Dort öffnen, wo es steht",
+    "openAt": "Ab {time} anhören",
+    "take": "Bestätigen",
+    "refuse": "Ablehnen",
+    "answer": "Antwort",
+    "answerIt": "Antworten",
+    "doneWithout": "Erledigt ohne Antwort",
+    "previous": "Vorheriges",
+    "skip": "Überspringen"
+  },
+  "finish": {
+    "button": "Fertig",
+    "forWhom": "Für wen?",
+    "whom": {
+      "me": "Nur für mich",
+      "group": "Eine Gruppe",
+      "all": "Alle"
+    },
+    "edition": "Andere bekommen eine Ausgabe in einem Skriptorium dieses Bereichs; das Original bleibt mit deinen Notizen hier.",
+    "confirm": "Fertig",
+    "done": "Fertig. Es steht jetzt im Regal der Bibliothek.",
+    "doneEdition": "Fertig. Prüfe die Ausgabe und veröffentliche sie.",
+    "noPublic": "Fertig, für dich. Es gibt kein Skriptorium in einem öffentlichen Bereich, in dem du schreibst.",
+    "noGroup": "Fertig, für dich. Es gibt kein Skriptorium einer Gruppe, in dem du schreibst.",
+    "failed": "Konnte es nicht abschließen.",
+    "cannot": "Das lässt sich hier nicht abschließen: Das Original dieser neuen Fassung ist nicht geöffnet.",
+    "isFinished": "Fertig. Es steht im Regal der Bibliothek."
+  },
+  "revise": {
+    "button": "Neue Fassung",
+    "open": "Neue Fassung öffnen",
+    "made": "Eine neue Fassung ist angelegt. Das Regal zeigt weiter die fertige, bis du Fertig drückst.",
+    "failed": "Konnte keine neue Fassung anlegen.",
+    "isDraft": "Eine neue Fassung. Bis Fertig zeigt die Bibliothek die frühere:"
+  },
+  "page": {
+    "edit": "Text bearbeiten"
+  }
+}

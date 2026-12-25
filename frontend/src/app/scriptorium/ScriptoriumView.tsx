@@ -6,7 +6,8 @@
  *
  * <code>
  *   #/workspace/scriptorium                        die Skryptoria (je Bereich höchstens eines)
- *   #/workspace/scriptorium/&lt;id&gt;                   eines, mit seinen Reitern
+ *   #/workspace/scriptorium/&lt;id&gt;                   eines: die Werkstatt (2026-12-25, „W toku", der Schreibtisch, Opublikuj, Dodaj)
+ *   #/workspace/scriptorium/&lt;id&gt;/warsztat/…        eine Liste des Schreibtischs, eins nach dem anderen (workshop/Workshop.tsx)
  *   #/workspace/scriptorium/&lt;id&gt;/wyglaszenia       ein Reiter
  *   #/workspace/scriptorium/&lt;id&gt;/&lt;eintrag&gt;         ein Eintrag, ganz
  *   #/workspace/scriptorium/&lt;id&gt;/kazania[/&lt;ansicht&gt;]   die Kazania: aufnehmen, schreiben, beschreiben, ordnen, veröffentlichen (2026-12-20)
@@ -53,17 +54,18 @@ import { TrashView } from './TrashView';
 import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
-import { SERMON_TAB, sermonPath } from './sermons/modes';
+import { keptMode, SERMON_TAB, sermonPath, sermonsPath } from './sermons/modes';
 import { SeriesList } from './sermons/home/SeriesNote';
 import { PackagePanel } from './sermons/pictures/PackagePanel';
 import { SermonsView } from './sermons/SermonsView';
-import { sermonsIn, structuresOf } from './sermons/sermonModel';
+import { structuresOf } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
 import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
 import { Marker } from '../ui/useMarker';
+import { Workshop, WORKSHOP_TAB } from './workshop/Workshop';
 
 /** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
 const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND || kind === TRASH_KIND;
@@ -233,7 +235,8 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
 }) {
   const t = useT();
   const { store, failed } = useLibraryStore(me.ring, library);
-  const first = trail[0] ?? 'projekty';
+  /* 2026-12-25 — a Scriptorium opens on its workshop; what is finished stands on the Library shelf. */
+  const first = trail[0] ?? WORKSHOP_TAB;
 
   if (store === null) return null;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
@@ -247,7 +250,8 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   if (first === 'nowe-dzielo') return <NewWork me={me} store={store} library={library} preset={trail[1] ?? null} />;
 
   const sermons = first === SERMON_TAB;
-  const tab = sermons ? SERMON_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' || first === 'kosz' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
+  const workshop = first === WORKSHOP_TAB;
+  const tab = sermons ? SERMON_TAB : workshop ? WORKSHOP_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' || first === 'kosz' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
   /* 2026-12-23 — the trash and the imports that can be undone (`TrashView.tsx`) */
   const trashCount = store.ofKind(TRASH_KIND).length;
   const old = oldEntriesOf(store, knownKind).length;
@@ -267,20 +271,23 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
       <ReadersLine library={library} />
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
       <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('scriptorium.view.tabs')}>
+        <a className={workshop ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here()}>{t('workshop.tab')}</a>
         {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
-        <a className={sermons ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(SERMON_TAB)}>{t('sermons.tab')} <span className="lib-count">{sermonsIn(store).length}</span></a>
         <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
           <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
+          {/* 2026-12-25 — the five ways of working of the sermons (C56); their home moved: finished → the shelf, in the making → the workshop */}
+          <a className={sermons ? 'wk-tab wk-tab-on' : 'wk-tab'} href={sermonsPath(library.libraryId, keptMode() ?? 'capture')}>{t('sermonHome.ways.modes')}</a>
           {TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map(tabLink)}
           <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('json')}>{t('scriptorium.view.tabJson')}</a>
           <a className={tab === 'kosz' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('kosz')}>{t('scriptoriumFix.trash.tab')}{trashCount > 0 && <> <span className="lib-count">{trashCount}</span></>}</a>
           <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
           {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
         </span>
-        <Marker on={sermons ? SERMON_TAB : tab} />
+        <Marker on={tab} />
       </nav>
       <div className="wk-panel">
         {sermons ? <SermonsView me={me} who={who} store={store} library={library} trail={trail.slice(1)} />
+          : tab === WORKSHOP_TAB ? <Workshop me={me} store={store} library={library} trail={trail.slice(1)} />
           : tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
           : tab === 'json' ? <ScriptoriumJson me={me} store={store} library={library} />
           : tab === 'kosz' ? <TrashView store={store} writes={library.writes} />

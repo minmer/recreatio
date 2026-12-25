@@ -115,7 +115,7 @@ public static partial class Roles
         if (!led.Contains(roleId))
         {
             await scope.Tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Link może dawać tylko rolę, którą prowadzisz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, InviteNotLed);
             return;
         }
 
@@ -138,19 +138,46 @@ public static partial class Roles
             return;
         }
 
-        /* Wer ihn anlegt — die Person, die die Linkrolle hält (die erste, die sie erreicht). */
-        var creator = edges.Where(e => e.To == roleId && e.Kind == HoldsEdge && led.Contains(e.From)).Select(e => e.From).FirstOrDefault();
-        if (creator == Guid.Empty) creator = person.Value;
+        var creator = CreatorOf(roleId, edges, led, person.Value);
 
+        try
+        {
+            await InsertInviteAsync(connection, scope.Tx, id, roleId, creator, body, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        }
+        catch (SqlException e) when (e.Number is 2601 or 2627)
+        {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, InviteExists);
+            return;
+        }
+
+        await scope.Tx.CommitAsync(ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id) });
+    }
+
+    internal const string InviteNotLed = "Link może dawać tylko rolę, którą prowadzisz.";
+    internal const string InviteExists = "Ten link już jest.";
+
+    /// <summary>Wer ihn anlegt — die Person, die die Linkrolle hält (die erste, die sie erreicht).</summary>
+    internal static Guid CreatorOf(Guid roleId, IEnumerable<EdgeRow> edges, IReadOnlySet<Guid> led, Guid person)
+    {
+        var creator = edges.Where(e => e.To == roleId && e.Kind == HoldsEdge && led.Contains(e.From)).Select(e => e.From).FirstOrDefault();
+        return creator == Guid.Empty ? person : creator;
+    }
+
+    /// <summary>Schreibt den geprüften Link (<see cref="CheckInvite"/>). Doppelt: <see cref="SqlException"/> 2601/2627.</summary>
+    internal static async Task InsertInviteAsync(
+        SqlConnection connection, SqlTransaction tx, Guid id, Guid roleId, Guid creator, InviteRequest body,
+        DateTimeOffset now, CancellationToken ct)
+    {
         await using var insert = new SqlCommand("""
             INSERT INTO app.invitation
                 (id, role_id, token_sha256, sealed_role_key, label, max_uses, used_count,
                  created_by_role_id, created_at, expires_at, edge_kind, capability, purpose, token_sealed, aim)
             VALUES (@id, @role, @token, @sealed, @label, @max, 0, @by, @now, @expires, N'holds', @cap, N'area-link', @tokenSealed, @aim);
-            """, connection, scope.Tx);
+            """, connection, tx);
         insert.Parameters.Add("@aim", System.Data.SqlDbType.NVarChar, HeldLinks.MaxAim).Value =
             (object?)HeldLinks.NormaliseAim(body.Aim).Aim ?? DBNull.Value;
-        var now = DateTimeOffset.UtcNow;
         insert.Parameters.AddWithValue("@id", id);
         insert.Parameters.AddWithValue("@role", roleId);
         insert.Parameters.AddWithValue("@token", Base64Url.Decode(body.TokenSha256!));
@@ -163,20 +190,7 @@ public static partial class Roles
         insert.Parameters.AddWithValue("@cap", body.Capability!);
         insert.Parameters.Add("@tokenSealed", System.Data.SqlDbType.VarBinary, 512).Value =
             body.TokenSealed is null ? DBNull.Value : Base64Url.Decode(body.TokenSealed);
-
-        try
-        {
-            await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
-        }
-        catch (SqlException e) when (e.Number is 2601 or 2627)
-        {
-            await scope.Tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten link już jest.");
-            return;
-        }
-
-        await scope.Tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id) });
+        await insert.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>
@@ -440,7 +454,7 @@ public static partial class Roles
 
             var grants = new List<object>();
             await using (var cmd = new SqlCommand("""
-                SELECT key_ref, key_epoch, sealed_blob FROM app.key_grant
+                SELECT key_ref, key_epoch, sealed_blob, sealed_held FROM app.key_grant
                 WHERE key_kind = N'epoch' AND destroyed_at IS NULL AND key_epoch IS NOT NULL AND role_id = @role
                 ORDER BY key_ref, key_epoch;
                 """, connection))
@@ -449,7 +463,12 @@ public static partial class Roles
                 await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
                 while (await reader.ReadAsync(ctx.RequestAborted))
                 {
-                    grants.Add(new { areaId = Ids.ToText(reader.GetGuid(0)), epoch = reader.GetInt32(1), sealedBlob = Base64Url.Encode((byte[])reader[2]) });
+                    grants.Add(new
+                    {
+                        areaId = Ids.ToText(reader.GetGuid(0)), epoch = reader.GetInt32(1),
+                        sealedBlob = reader.IsDBNull(2) ? null : Base64Url.Encode((byte[])reader[2]),
+                        sealedHeld = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3])
+                    });
                 }
             }
 

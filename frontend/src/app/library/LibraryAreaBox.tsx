@@ -24,12 +24,19 @@ import { fieldRefs, ids, str } from './libraryKinds';
 import { filesOf, tracksOf } from './music';
 import { useLibraries } from './LibraryPick';
 import { storeOf, type Entry, type LibraryStore } from './libraryStore';
+import { readersWords, whoReads, whoReadsNow, wordsText } from '../people/whoReads';
 
-/** Wer eine Bibliothek liest — in Worten. */
-export function audienceWords(library: Pick<OpenLibrary, 'areaPublic' | 'areaRuleAt'>): string {
-  if (library.areaPublic !== true) return tApp('library.area.members');
-  if (library.areaRuleAt == null) return tApp('library.area.waiting');
-  return tApp('library.area.everyone');
+/**
+ * Wer eine Bibliothek liest — in Worten. 2026-12-25 (People & Groups, Gelenk 7): die eine Zeile der ganzen App
+ * (`people/whoReads.ts`), sobald dieser Tab sie für den Bereich kennt; bis dahin die drei Worte von vorher. Die
+ * eigene Regel der Bibliothek (öffentlich, aber noch ohne Regel) geht vor.
+ */
+export function audienceWords(library: Pick<OpenLibrary, 'areaPublic' | 'areaRuleAt'> & { areaId?: string | null }): string {
+  if (library.areaPublic === true && library.areaRuleAt == null) return tApp('library.area.waiting');
+  const known = whoReadsNow(library.areaId);
+  if (known !== null) return wordsText(readersWords(known));
+  if (library.areaId != null) void whoReads(library.areaId).catch(() => undefined);
+  return tApp(library.areaPublic === true ? 'library.area.everyone' : 'library.area.members');
 }
 
 export function AreaBox({ store, library, entry, readOnly }: { store: LibraryStore; library: OpenLibrary; entry: Entry; readOnly: boolean }) {

@@ -1,12 +1,13 @@
 /**
- * 2026-12-25 — THE HARNESS PAGE of `app-wm-way-strip-check.mjs`: the map (MapView) with a synthetic world (`wmFixtures.ts`, the
+ * 2026-12-25 — THE HARNESS PAGE of `app-wm-ways-check.mjs`: the map (MapView) with a synthetic world (`wmFixtures.ts`, the
  * 86-tower chemistry world) and the guided way as WorldLandscape gives it — the strip (`NextView`, card) under the map, the picked
  * step on the map (`wayPick`), the saved ways (`useWays`: the house's list, the invitation) kept in a fake learner's places. Synthetic
  * data only, no network. Bundled by `buildPage` (harness/build.mjs); never shipped.
  *
  * Query: way=<tower> (a way runs to it at start; `deep`: the tower with the longest way), saved=<tower,…> (saved ways at start),
  * dark=1, light=day|light|dark, keep=1 (the fake learner's places survive a reload in this tab), seed=<share known>.
- * `window.__h`: the map's handle, the learner, `nav()`, `lead(tower)`, `planOf(tower)` (step keys), `ways()` (what is kept), `layer`.
+ * `window.__h`: the map's handle, the learner, `nav()`, `lead(tower)`, `planOf(tower)` (step keys), `ways()` (what is kept), `layer`,
+ * `skipFirst(n)` (the running way with its first n steps skipped), `spotOfStep(key)` (where a step's tower stands on the screen).
  */
 import { createRoot } from 'react-dom/client';
 import { createElement, Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -180,6 +181,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     Object.assign(H.__h, {
       map: mapRef, nav: () => (nav === null ? null : { target: nav.target, skipped: nav.skipped ?? [] }), deep, wayPick, picked: wayPicked === null ? null : stepKey(wayPicked),
       lead: (id: string) => { setNav({ target: id, choices: new Map() }); setOverview(true); },
+      skipFirst: (n: number) => setNav((v) => (v === null || tt === null ? v : { ...v, skipped: tt.upcoming.slice(0, n).map(stepKey) })),
       planOf: (id: string) => planRoute(state, id).steps.map(stepKey), routeOf: (id: string) => planRoute(state, id).route, wayRoute, ways: () => kept.map((w) => ({ target: w.target, used: w.used, skipped: w.skipped })),
       tt: tt === null ? null : { upcoming: tt.upcoming.map(stepKey), target: tt.target }, sheet: sheet === null ? null : stepKey(sheet),
       spotOfStep: (key: string) => { const s = tt?.upcoming.find((u) => stepKey(u) === key); if (s === undefined) return null; const th = stepThing(s, d.lines); return th.place === null ? null : mapRef.current?.spot('place', th.place) ?? null; },

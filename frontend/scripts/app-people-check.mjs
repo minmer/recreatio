@@ -16,6 +16,10 @@
  *   8. The joints of the common goal (package 2): the address (joint 1) reads and writes every target, a person only
  *      by id; "own keys" answers no in the browser (joint 5); the window's two places `who`/`mine` and their folding
  *      before others, "last contact" from registered traces (joint 6); the old notes read and cleared one by one (joint 4).
+ *   9. The man from the text message (package 3): entries of the address book and of a household are people; the notes
+ *      document's new kind is read beside the old one; an appointment names people by address (0153); a household's
+ *      people keep their ids; "the same person?" by number first; the text-message line from the sealed overview; the
+ *      next and last appointments; and one made-up story from the message to the form he filled in.
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -30,7 +34,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-people-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { personRef, refKey, sameRef, refOfHolder, uniqueRefs } from '${app}people/refs';
+export { personRef, refKey, sameRef, refOfHolder, uniqueRefs, onService } from '${app}people/refs';
 export { registerPersonSection, registerPersonPlace, foldedAtFirst, personSections, groupSections, loadSection, resultOf, clearSections, PERSON_ORDER, GROUP_ORDER } from '${app}people/sections';
 export { registerTraces, traceSources, clearTraces, mergeTraces, lastContactOf, TRACE_LINES } from '${app}people/traces';
 export { readAddress, writeAddress, withPlace, sameTarget, addressOfPerson, personOfAddress, placeOf, PLACE_MAX, ID_KINDS } from '${app}core/address';
@@ -49,7 +53,13 @@ export { actKey, HISTORY_ACTS } from '${app}people/historySection';
 export { subgroupsOf } from '${app}people/subgroupsSection';
 export { thingSources, thingsOf, registerGroupThings } from '${app}people/things';
 export { openGroupSettings } from '${app}people/personStore';
-export { emptyNotes, notesOf, setVerdict, undoPair, setNote, noteWithin, setNoteWithin, connectedRefs, pairsWithin, normalName, suggestionsOf, pairOf, refOfKey, NOTE_MAX, oldTextsOf, withoutOldText } from '${app}people/notesDoc';
+export { emptyNotes, notesOf, setVerdict, undoPair, setNote, noteWithin, setNoteWithin, connectedRefs, pairsWithin, normalName, suggestionsOf, pairOf, refOfKey, NOTE_MAX, oldTextsOf, withoutOldText, NOTES_KIND, NOTES_KIND_OLD } from '${app}people/notesDoc';
+export { namedOf, namedText, namesAny, refOfNamed, NAMED_MAX } from '${app}calendar/namedPeople';
+export { namedMatches } from '${app}calendar/NamedPicker';
+export { appointmentsOf, mayName, ledArea } from '${app}calendar/personSection';
+export { smsLines } from '${app}phone/personTraces';
+export { phoneKey } from '${app}phone/numbers';
+export { withPersonIds, readHousehold } from '${app}registry/postal';
 `);
 
 const out = join(workspace, 'bundle.mjs');
@@ -86,7 +96,7 @@ try {
 
   /* 2 — the registry */
   const ids = m.personSections().map((s) => s.id);
-  assert.deepEqual(ids, ['last-contact', 'groups', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
+  assert.deepEqual(ids, ['last-contact', 'contact', 'groups', 'appointments', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
   const orders = m.personSections().map((s) => s.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b), 'ordered by number');
   assert.ok(m.personSections().every((s) => s.title.startsWith('people.section.')), 'every title is a key');
@@ -104,7 +114,7 @@ try {
   assert.deepEqual(hung, { state: 'failed' }, 'a section that never answers ends as "could not be loaded" — the window never waits without end');
   const quick = await m.loadSection({ id: 'z', order: 1, title: 'z', load: async () => ({ state: 'none' }), View: () => null }, {}, new AbortController().signal, 30);
   assert.deepEqual(quick, { state: 'none' }, 'an answer within the limit is kept');
-  assert.ok(Object.values(m.GROUP_ORDER).length === 4, 'the group window has its four parts');
+  assert.ok(Object.values(m.GROUP_ORDER).length === 5, 'the group window has its five parts (P5: from the template)');
   ok(`registry: ${ids.length} sections in the order of §9; doubles refused; none / locked / shown / failed`);
 
   /* 3 — the where answer */
@@ -200,7 +210,7 @@ try {
   ok('the sheet: person → group → back → closed');
 
   /* 5 — the group window */
-  assert.deepEqual(m.groupSections().map((x) => x.id), ['people', 'subgroups', 'things', 'history'], 'the group window: people, sub-groups, things, history');
+  assert.deepEqual(m.groupSections().map((x) => x.id), ['people', 'subgroups', 'things', 'blueprint', 'history'], 'the group window: people, sub-groups, things, from the template, history');
   assert.deepEqual(m.thingSources().map((x) => x.id), ['chats', 'meetings', 'forms', 'calendar', 'cogita'], 'things come from the modules, in order');
   assert.throws(() => m.registerGroupThings({ id: 'chats', order: 1, load: async () => [] }), /registered twice/, 'one thing source twice is an error');
   const lines = m.memberLines([
@@ -298,9 +308,10 @@ try {
 
   /* 7 — nothing names a concrete group */
   const words = /bierzmowanie|firmung|confirmation|oaza|domowy|kandydac/i;
-  const dirs = ['people', 'chat', 'cogita', 'forms', 'steps', 'calendar'];
+  const dirs = ['people', 'chat', 'cogita', 'forms', 'steps', 'calendar', 'phone'];
+  const alsoThese = new Set(['personSection.tsx', 'groupThings.ts', 'personTraces.ts', 'namedPeople.ts', 'NamedPicker.tsx']);
   for (const dir of dirs) {
-    const files = (await readdir(join(app, dir))).filter((f) => dir === 'people' || f === 'personSection.tsx' || f === 'groupThings.ts');
+    const files = (await readdir(join(app, dir))).filter((f) => dir === 'people' || alsoThese.has(f));
     for (const f of files) {
       const text = await readFile(join(app, dir, f), 'utf8');
       assert.ok(!words.test(text), `${dir}/${f} names a concrete group`);
@@ -401,6 +412,162 @@ try {
   assert.deepEqual(m.oldTextsOf(cleared).map((n) => n.text), ['second'], 'the moved note goes, the other stays');
   assert.deepEqual(cleared.pairs, notes8.pairs, '"the same person" stays as it is');
   ok('joint 4: old notes read and cleared one by one, nothing else touched');
+
+  /* 9 — the man from the text message (package 3); every name and number is made up */
+  const C = '0a1b2c3d-0000-4000-8000-0000000000c1';
+  const H = '0a1b2c3d-0000-4000-8000-0000000000c2';
+  const HP = '0a1b2c3d-0000-4000-8000-0000000000c3';
+  const Z = '0a1b2c3d-0000-4000-8000-0000000000c4';
+  const contact = m.personRef('contact', C.toUpperCase());
+  assert.deepEqual(contact, { kind: 'contact', id: C }, 'an entry of the address book is a person');
+  assert.deepEqual(m.personRef('household', H, HP.toUpperCase()), { kind: 'household', id: H, place: HP }, 'a person of a household: the household and his id inside');
+  assert.equal(m.personRef('household', H, 'Jan'), null, 'a household person only by his id, never by name');
+  assert.equal(m.personRef('household', H), null, 'a household alone is no person');
+  const inHouse = m.personRef('household', H, HP);
+  assert.equal(m.refKey(inHouse), `household:${H}#${HP}`, 'its key is its address');
+  assert.equal(m.addressOfPerson(inHouse), `household:${H}#${HP}`, 'written as an address');
+  assert.deepEqual(m.personOfAddress(`household:${H.toUpperCase()}#${HP.toUpperCase()}`), { kind: 'household', id: H, place: HP }, 'and read back');
+  assert.deepEqual(m.refOfKey(`household:${H}#${HP}`), inHouse, 'a stored key of a household person is a ref again');
+  assert.deepEqual(m.refOfKey(`contact:${C}`), contact, 'and of a contact');
+  assert.equal(m.refOfKey(`room:${C}`), null, 'a kind this browser does not know is no ref');
+  assert.ok(!m.sameRef(inHouse, m.personRef('household', H, Z)), 'two people of one household are two');
+  assert.deepEqual([contact, inHouse, Q8, P8, { kind: 'link', id: A }].map(m.onService), [false, false, true, true, true], 'only person, seat and link are asked of the service');
+  ok('refs: contacts and household people are people; by id only; the service is asked only about its own');
+
+  assert.equal(m.emptyNotes().kind, m.NOTES_KIND, 'a new notes document has the new kind');
+  assert.notEqual(m.NOTES_KIND, m.NOTES_KIND_OLD, 'old tabs do not read it as theirs');
+  const oldDoc = { kind: m.NOTES_KIND_OLD, v: 1, pairs: [{ a: `contact:${C}`, b: `seat:${Z}`, verdict: 'same', at: '2027-01-01T00:00:00Z' }], notes: [{ ref: `household:${H}#${HP}`, text: 'from before', at: '2027-01-01T00:00:00Z' }] };
+  const fromOld = m.notesOf(oldDoc);
+  assert.equal(fromOld?.kind, m.NOTES_KIND, 'the old kind is read, and saved again as the new one');
+  assert.equal(fromOld.pairs.length, 1, 'pairs of contacts and seats are kept');
+  assert.equal(fromOld.notes[0].text, 'from before', 'a note on a household person is kept');
+  assert.equal(m.notesOf({ ...oldDoc, notes: [{ ref: `household:${H}`, text: 'x', at: 'now' }] }).notes.length, 1, 'what this browser cannot read stays in the document');
+  assert.equal(m.refOfKey(`household:${H}`), null, 'but a household without the person inside is no entry');
+  ok('notes: the new kind is written, both kinds are read; contacts and household people inside');
+
+  const named = m.namedOf(JSON.stringify([
+    { ref: `contact:${C.toUpperCase()}`, name: '  Jan Wiśniewski  ' },
+    { ref: `contact:${C}`, name: 'twice' },
+    { ref: `household:${H}#${HP}`, name: 'Ewa Wiśniewska' },
+    { ref: '@jan', name: 'a name is no person' },
+    { ref: `person:${A}` },
+    null, 'x',
+    { ref: `seat:${S}`, name: 'x'.repeat(500) }
+  ]));
+  assert.deepEqual(named.map((n) => n.ref), [`contact:${C}`, `household:${H}#${HP}`, `seat:${S}`], 'each person once, by address; what is no person falls away');
+  assert.equal(named[0].name, 'Jan Wiśniewski', 'the name trimmed');
+  assert.equal(named[2].name.length, 200, 'and cut at its length');
+  assert.deepEqual(m.namedOf('not json'), [], 'a broken field names nobody');
+  assert.deepEqual(m.namedOf(null), [], 'no field names nobody');
+  assert.equal(m.namedText([]), null, 'nobody named: no field at all');
+  assert.equal(m.namedText([{ ref: '@jan', name: 'x' }]), null, 'only broken ones: no field');
+  assert.deepEqual(m.namedOf(m.namedText(named)), named, 'sealed and opened, the same list');
+  assert.equal(m.namedOf(JSON.stringify(Array.from({ length: m.NAMED_MAX + 5 }, (_, i) => ({ ref: `seat:0a1b2c3d-0000-4000-8000-${String(i).padStart(12, '0')}`, name: 'n' })))).length, m.NAMED_MAX, 'at most so many');
+  assert.ok(m.namesAny(named, [P8, contact]), 'it names the contact');
+  assert.ok(m.namesAny(named, [inHouse]), 'and the household person');
+  assert.ok(!m.namesAny(named, [P8, m.personRef('household', H, Z)]), 'not another person of the same household');
+  assert.deepEqual(m.refOfNamed(named[1]), inHouse, 'a named entry is a ref');
+  ok('appointment people (0153): by address, each once, sealed as one field, nothing for nobody');
+
+  const known = [
+    { ref: contact, name: 'Jan Wiśniewski', areaId: null },
+    { ref: inHouse, name: 'Ewa Wiśniewska', areaId: AREA1 },
+    { ref: { kind: 'seat', id: Z }, name: 'Jan Wiśniewski', areaId: AREA1 },
+    { ref: contact, name: 'Jan Wiśniewski', areaId: null },
+    { ref: { kind: 'person', id: B }, name: 'Janina Nowak', areaId: AREA2 }
+  ];
+  assert.deepEqual(m.namedMatches(known, 'jan  wiś', []).map((c) => m.refKey(c.ref)), [`contact:${C}`, `seat:${Z}`], 'every word in the name, each entry once');
+  assert.deepEqual(m.namedMatches(known, 'jan wiś', [{ ref: `contact:${C}`, name: 'Jan' }]).map((c) => m.refKey(c.ref)), [`seat:${Z}`], 'not one already named');
+  assert.deepEqual(m.namedMatches(known, '   ', []), [], 'an empty search offers nobody');
+  assert.equal(m.namedMatches(known, 'a', [], 2).length, 2, 'at most so many offered');
+  ok('naming someone in the editor: matches by every word, not twice, not one already named');
+
+  const fixed = m.withPersonIds(m.readHousehold({ family: 'Wiśniewscy', people: [{ name: 'Ewa', id: HP.toUpperCase() }, { name: 'Jan' }, { name: 'Twin', id: HP }, { name: 'Odd', id: 'not-an-id' }, { name: '' }] }), (() => { let i = 0; return () => `0a1b2c3d-0000-4000-8000-0000000000d${i++}`; })());
+  assert.deepEqual(fixed.people.map((p) => [p.name, p.id]), [['Ewa', HP], ['Jan', '0a1b2c3d-0000-4000-8000-0000000000d0'], ['Twin', '0a1b2c3d-0000-4000-8000-0000000000d1'], ['Odd', '0a1b2c3d-0000-4000-8000-0000000000d2']], 'who has an id keeps it, the others get one, never one twice; nameless people fall away');
+  assert.deepEqual(m.withPersonIds(fixed, () => { throw new Error('no new id'); }), fixed, 'saved again: the same ids');
+  ok('register: household people get ids on the next save, and keep them');
+
+  const ME = m.phoneKey('600 100 200');
+  const OTHER = m.phoneKey('+48 600 999 888');
+  assert.equal(ME, m.phoneKey('+48600100200'), 'one number, however written');
+  const cands9 = [
+    { ref: { kind: 'seat', id: Z }, name: 'J. Wiśniewski', areaId: AREA1, phones: [ME], place: 'Form' },
+    { ref: { kind: 'person', id: B }, name: 'Jan Wiśniewski', areaId: AREA2, phones: [OTHER] },
+    { ref: inHouse, name: 'Ewa Wiśniewska', areaId: AREA1, phones: [ME], place: 'Register' },
+    { ref: { kind: 'seat', id: Z }, name: 'Jan Wiśniewski', areaId: AREA2, phones: [] }
+  ];
+  const fresh = m.emptyNotes();
+  const same = m.suggestionsOf(fresh, [contact], 'Jan Wiśniewski', cands9, [ME]);
+  assert.deepEqual(same.map((s) => [m.refKey(s.ref), s.why]), [[`seat:${Z}`, 'number'], [`household:${H}#${HP}`, 'number'], [`person:${B}`, 'name']], 'the same number first, then the same name, each entry once');
+  assert.deepEqual(m.suggestionsOf(fresh, [contact], null, cands9, [ME]).map((s) => s.why), ['number', 'number'], 'without a name, the number alone');
+  assert.deepEqual(m.suggestionsOf(fresh, [contact], null, cands9, ['']), [], 'no name, no number: nothing');
+  const decidedNo = m.setVerdict(fresh, contact, inHouse, 'different', '2027-01-01T00:00:00Z');
+  assert.deepEqual(m.suggestionsOf(decidedNo, [contact], null, cands9, [ME]).map((s) => m.refKey(s.ref)), [`seat:${Z}`], 'one marked "not the same" is not offered again');
+  ok('"the same person?": the same number first, then the same name, only what this browser opened');
+
+  const conv = (key, peers, last, lastBody, lastBox = 'in', lastMedia = false) => ({ key, peers, batches: [], count: 3, first: last - 1000, last, lastBody, lastBox, lastMedia, lastLine: null });
+  const nameDay = Date.parse('2027-06-24T18:30:00Z');
+  const archive = [
+    conv(ME, ['+48 600 100 200'], nameDay, '  Thank you for the wishes!  '),
+    conv(`${ME},${OTHER}`, ['600100200', '+48600999888'], nameDay - 86_400_000, '', 'out', true),
+    conv(OTHER, ['+48 600 999 888'], nameDay + 1000, 'someone else'),
+    conv('x', ['600 100 200'], 0, 'never')
+  ];
+  const sms = m.smsLines(archive, [ME]);
+  assert.equal(sms.length, 2, 'his conversations, also the one with two numbers; not another one; not one without a time');
+  assert.equal(sms[0].at.getTime(), nameDay, 'the time of the last message');
+  assert.equal(sms[0].what, 'Text received: Thank you for the wishes!', 'the words of the last message, trimmed');
+  assert.equal(sms[1].what, 'Text sent: a picture or a file', 'a picture without words is said as a picture');
+  assert.ok(sms.every((l) => l.open.startsWith('#/')), 'each line opens the conversation in the app');
+  assert.deepEqual(m.smsLines(archive, []), [], 'no number known: no line');
+  ok('last contact by text message: from the sealed overview, no message opened');
+
+  const occ = (id, startsAt, extra = {}) => ({ itemId: id, calendarId: AREA1, areaId: AREA1, ownerRoleId: A, kind: 'event', occurrenceAt: startsAt, startsAt, endsAt: startsAt, allDay: false, status: 'active', titlePublic: null, visibilityAreaId: AREA1, moved: false, series: null, fields: [], ...extra });
+  const opened = (id, startsAt, title, namedPeople, extra) => ({ occurrence: occ(id, startsAt, extra), title, location: null, notes: null, link: null, linkLabel: null, namedPeople, editable: true, named: true, values: new Map(), itemValues: new Map(), dayValues: new Map(), valuesComplete: true });
+  const him = [{ ref: `contact:${C}`, name: 'Jan Wiśniewski' }];
+  const items9 = [
+    opened('i1', '2027-10-12T16:00:00Z', 'Talk about the parish trip', him),
+    opened('i2', '2027-09-01T16:00:00Z', 'Older talk', him),
+    opened('i3', '2027-10-20T16:00:00Z', 'Somebody else', [{ ref: `seat:${S}`, name: 'x' }]),
+    opened('i4', '2027-12-01T16:00:00Z', 'Next one', him),
+    opened('i5', '2027-08-01T16:00:00Z', 'Duty', [], { people: [{ roleId: A.toUpperCase(), duty: 'present' }] }),
+    opened('i6', '2027-07-01T16:00:00Z', 'Oldest', him),
+    opened('i7', '2027-06-01T16:00:00Z', 'Too old to show', him)
+  ];
+  const now9 = new Date('2027-11-01T12:00:00Z');
+  const seen = m.appointmentsOf(items9, [contact, P8], now9);
+  assert.deepEqual(seen.next.map((x) => x.title), ['Next one'], 'the next ones, soonest first');
+  assert.deepEqual(seen.last.map((x) => x.title), ['Talk about the parish trip', 'Older talk', 'Duty'], 'the last ones, newest first, the duty that pins him too, at most three');
+  assert.ok(seen.last[0].open.startsWith('#/') && seen.last[0].key === 'i1:2027-10-12T16:00:00Z', 'each opens its day');
+  assert.deepEqual(m.appointmentsOf(items9, [m.personRef('household', H, Z)], now9), { next: [], last: [] }, 'nobody else\'s appointments');
+  assert.ok(m.mayName(occ('a', '2027-01-01T00:00:00Z', { fields: [{ field: 'people', sealed: 'x', epoch: 1 }] }), []), 'an appointment with the people field may name him: it is opened');
+  assert.ok(!m.mayName(occ('a', '2027-01-01T00:00:00Z', { fields: [{ field: 'people', sealed: 'x', epoch: 1 }], status: 'cancelled' }), []), 'a cancelled one is not');
+  assert.ok(!m.mayName(occ('a', '2027-01-01T00:00:00Z', { fields: [{ field: 'notes', sealed: 'x', epoch: 1 }] }), [P8]), 'one without the field and without him is never opened');
+  assert.ok(m.ledArea({ personal: true, myLevel: 'read' }) && m.ledArea({ personal: false, myLevel: 'write' }) && m.ledArea({ personal: false, myLevel: 'admin' }), 'my own calendar and the ones of groups I lead');
+  assert.ok(!m.ledArea({ personal: false, myLevel: 'read' }) && !m.ledArea(undefined), 'not the ones I only read');
+  ok('appointments at the person: next and last, from what names or pins him');
+
+  /* The story, all made up: a message arrives from a number in my address book, I tap the name. */
+  m.clearTraces();
+  m.registerTraces({ id: 'sms', load: async () => ({ lines: m.smsLines(archive, [ME]) }) });
+  m.registerTraces({ id: 'calendar', load: async (refs) => ({ lines: m.appointmentsOf(items9, refs, now9, 5).last.map((x) => ({ at: new Date(x.startsAt), what: x.title, open: x.open })), missing: ['A calendar I only read'], openMissing: async () => undefined }) });
+  m.registerTraces({ id: 'forms', load: async (refs) => ({ lines: refs.some((r) => r.kind === 'seat' && r.id === Z) ? [{ at: new Date('2027-03-02T10:00:00Z'), what: 'Form entry', open: '#/workspace/forms/entry' }] : [] }) });
+  const first = await m.lastContactOf([contact], new AbortController().signal, 5, 2000);
+  assert.ok(first.lines.some((l) => l.source === 'sms' && l.what.includes('Thank you for the wishes!') && l.at.getTime() === nameDay), 'I see the last message, from his name day');
+  assert.equal(first.lines[0].what, 'Talk about the parish trip', 'newest first: the October appointment came after it');
+  assert.ok(first.lines.some((l) => l.what === 'Talk about the parish trip'), 'and the appointment in October that names him');
+  assert.ok(!first.lines.some((l) => l.what === 'Form entry'), 'the form is not his yet');
+  assert.deepEqual(first.missing, ['A calendar I only read'], 'it says what it did not look at');
+  assert.equal(first.openers.length, 1, 'and offers to look there too');
+  const offered = m.suggestionsOf(m.emptyNotes(), [contact], 'Jan Wiśniewski', cands9, [ME])[0];
+  assert.deepEqual(offered.ref, { kind: 'seat', id: Z }, 'the form entry with his number is offered as the same person');
+  const joined = m.setVerdict(m.emptyNotes(), contact, offered.ref, 'same', '2027-11-01T12:00:00Z');
+  const he = m.connectedRefs(joined, [contact]);
+  assert.deepEqual(he.map(m.refKey), [`contact:${C}`, `seat:${Z}`], 'one tap on "the same person": the entry is his');
+  const after = await m.lastContactOf(he, new AbortController().signal, 10, 2000);
+  assert.ok(after.lines.some((l) => l.what === 'Form entry'), 'now the form he filled in is there too, in the same window');
+  m.clearTraces();
+  ok('the story: message, name day, the October appointment, one tap, the form; and what was not looked at');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

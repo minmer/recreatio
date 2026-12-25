@@ -57,6 +57,7 @@ import { draftOf, keepDraft } from './smsDrafts';
 import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, timeOf, type SearchMode } from './smsShared';
 import './phone.css';
 import { phoneHere } from './here';
+import { personRef } from '../people/refs';
 
 const mb = (bytes: number) => `${fmtNumber(bytes / 1024 / 1024, { maximumFractionDigits: 1 })} MB`;
 const meterStyle = (s: ArchiveSummary) => ({ width: `${Math.min(100, (100 * s.bytes) / Math.max(1, s.limit)).toFixed(1)}%` });
@@ -599,6 +600,8 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
   */
   const { groupRules, threadRules, setThreadRule } = useLineRules();
   const contacts = useContactIndex(who);
+  /* 2026-12-25 — ist der andere ein Kontakt, öffnet sein Name im Kopf sein Fenster. */
+  const contact = conversation.peers.length === 1 ? contacts.get(phoneKey(conversation.peers[0])) : undefined;
   const rule = useMemo(() => ruledNumber({ peers: conversation.peers, contacts, groupRules, threadRules }),
     [conversation.peers, contacts, groupRules, threadRules]);
   const line = rule?.number ?? conversation.lastLine ?? lines[0] ?? own;
@@ -721,7 +724,8 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
 
   return (
     <div className="ch-room ph-room" style={barStyle(top)}>
-      <SmsHeader back={back} title={title} seed={conversation.key || '?'} group={group} sub={sub} menu={[{ label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) }]} search={search} onSearch={setSearch} />
+      <SmsHeader back={back} title={title} seed={conversation.key || '?'} group={group} sub={sub} menu={[{ label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) }]} search={search} onSearch={setSearch}
+        person={contact === undefined ? null : personRef('contact', contact.id)} />
       <SmsLog items={messages === null ? null : items} failed={failed} title={title} group={group} search={search} follow={follow}
         more={more} onEarlier={earlier} tail={tail} empty={t('phoneArchive.conv.empty')}
         place={`archive:${ctx.areaId}:${conversation.key}`} firstNew={null} shelf={{ open: shelfOpen, onClose: () => setShelfOpen(false) }}

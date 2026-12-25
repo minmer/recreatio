@@ -42,6 +42,7 @@ import { useT } from '../core/i18n';
 import { LangPick } from '../ui/LangPick';
 import { ChangeLine } from '../roles/ChangeLine';
 import { changeThing } from '../roles/change';
+import { WhoReads } from '../people/WhoReadsBox';
 
 export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   path: string;
@@ -192,6 +193,9 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
 
       {/* §15.3 — wer zuletzt änderte (Rolle · Person · Zeit), und davor. Nur für die, die hier ändern dürfen. */}
       <ChangeLine thing={changeThing.page(path)} areas={accessAreaIds} refresh={loaded} />
+
+      {/* Paket 6 — eine Seite nur mit Zugang: wer die Gruppen liest, an die sie gebunden ist. */}
+      {accessAreaIds.map((areaId) => <WhoReads key={areaId} areaId={areaId} />)}
 
       {/*
         0054 — DAS MENÜ, über allem anderen: es steht auch über der Seite, und

@@ -19,6 +19,7 @@ import type { SermonViewKind } from '../modes';
 import { pointAt, stretchesOf, type Stretch } from '../stretch';
 import { headingAttrs, leadingAttrs } from '../strands';
 import { segmentsOf, type Segment } from '../transcript';
+import { hasRecording } from '../sermonModel';
 
 /* -- Deliveries ---------------------------------------------------------------------------------------------------------- */
 
@@ -187,6 +188,22 @@ export function defaultView(text: LibEntry, deliveries: readonly LibEntry[]): Se
   if (deliveries.some((d) => str(d.data, 'transcript').trim() !== '')) return 'transkrypt';
   if (str(text.data, 'body').trim() !== '') return 'artykul';
   return 'plan';
+}
+
+/**
+ * 2026-12-25 (common goal package 8) — THE PAGE OF EVERY TEXT: the views a text has — Tafla and Plan with a plan (or a board),
+ * Transkrypt with a delivery that holds a transcript or a recording, Artykuł with a body; a text with none of them shows the
+ * one `defaultView` gives.
+ */
+export function viewsOf(text: LibEntry, deliveries: readonly LibEntry[]): SermonViewKind[] {
+  const plan = planOf(text.data).length > 0;
+  const board = text.data.board !== undefined && text.data.board !== null && text.data.board !== '';
+  const out: SermonViewKind[] = [];
+  if (plan || board) out.push('tafla');
+  if (deliveries.some((d) => str(d.data, 'transcript').trim() !== '' || hasRecording(d))) out.push('transkrypt');
+  if (str(text.data, 'body').trim() !== '') out.push('artykul');
+  if (plan) out.push('plan');
+  return out.length === 0 ? [defaultView(text, deliveries)] : out;
 }
 
 /* -- A moment in the address ------------------------------------------------------------------------------------------------- */

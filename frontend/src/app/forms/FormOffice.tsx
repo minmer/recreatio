@@ -52,6 +52,7 @@ import { hideSubmission, removeSubmission } from './submissions';
 import { FormLoading } from './FormLoading';
 import { useFormOffice, type FormOfficeProps, type FormTabName } from './useFormOffice';
 import { Marker } from '../ui/useMarker';
+import { WhoReads } from '../people/WhoReadsBox';
 
 export function FormOffice(props: FormOfficeProps) {
   const { who, module, onModuleChanged, partId, standsOn } = props;
@@ -162,6 +163,8 @@ export function FormOffice(props: FormOfficeProps) {
 
           {/* Der Administrator danych steht beim Obszar; hier nur, welcher gilt. */}
           <FormControllerNote areaId={module.areaId} />
+          {/* Paket 6 — wer die Einträge dieses Bogens liest, und warum. */}
+          {module.areaId !== null && <WhoReads areaId={module.areaId} />}
 
           {/*
             DIE ÜBERSCHRIFT DES BOGENS — wie er auf der Seite heisst. Der Name

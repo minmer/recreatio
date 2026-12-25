@@ -50,6 +50,7 @@ import { itemOf, nameOf } from './smsItems';
 import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, type SearchMode } from './smsShared';
 import './phone.css';
 import { phoneHere } from './here';
+import { personRef } from '../people/refs';
 
 /**
  * `who === null`: ohne Konto — kein Netz, keine Anmeldung (2026-10-26). Auf dem Telefon gehen die
@@ -722,7 +723,8 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   return (
     <div className="ch-room ph-room" style={barStyle(top)}>
       <SmsHeader back={viewPath('sms')} title={title} seed={peers.map(phoneKey).join(',') || threadId} group={group}
-        sub={subtitle} menu={menu} search={search} onSearch={setSearch} call={single !== null && /\d/.test(single) ? single : null} muted={isMuted} />
+        sub={subtitle} menu={menu} search={search} onSearch={setSearch} call={single !== null && /\d/.test(single) ? single : null} muted={isMuted}
+        person={contact === undefined ? null : personRef('contact', contact.id)} />
 
       <SmsLog items={messages === null ? null : items} failed={failed} title={title} group={group} search={search} follow={follow}
         more={page?.more === true} onEarlier={() => void loadOlder()} place={`thread:${threadId}`} lasting firstNew={firstNew}

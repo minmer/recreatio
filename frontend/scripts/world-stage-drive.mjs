@@ -16,13 +16,15 @@
  * laboratory on her way) imported into memory by the app's own import (`fixtures/world-story-page.tsx`), on the 3D map:
  * <code>
  *   S1  the island over the whole screen, a small person by a tower (no question, no tutorial)
- *   S2  I touch her: her card first (whose story, a button to start — owner 2026-12-24); its button: the camera goes down to her,
- *       her first scene opens over the screen — one header, her sound and how far at the top in the player's own header
- *   S3  „Dalej": the next scene at once — no giving way, the map not shown between (owner 2026-12-24); the camera is at the next tower
+ *   S2  I touch her: her card first (whose story, a button to start — owner 2026-12-24); its button: the map fades out and her first
+ *       scene fades in over the screen (2026-12-25, owner: no zoom flight — the camera stays, nothing grows out of a clip); she stands
+ *       where she was (held by her story) — one header, her sound and how far at the top in the player's own header
+ *   S3  „Dalej": the next scene at once — no giving way, the map not shown between (owner 2026-12-24); 2026-12-25 (owner: "the speaker
+ *       should stay at the same place, not travel through the map"): she and the camera stay where they were
  *   S4  her question stands where the picture was (no walking: the same place); its calculator opens in the dock below the place
  *       (W15); I answer (while she then walks over the map the drive only writes down whether the dock still holds it: the
  *       calculator shows itself while a field asks for it)
- *   S5  „Dalej" after the answer: the scene at the ruin at once (nothing walks over the map between scenes)
+ *   S5  „Dalej" after the answer: the scene at the ruin at once (nothing walks over the map between scenes; the camera stays)
  *   S6  the ruin: „Now you." (the author's words); the story's end offers itself; out: the camera stands where it stood, the
  *       laboratory's panel is open, she walks on from where her story left her (owner 2026-12-24: she never stays at a tower)
  *   S7  going closer: the laboratory place opens by its address (approach, or soft by the setting — L6), the bench before me
@@ -224,23 +226,36 @@ window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return
       /* S2 — I touch her: first her card (owner 2026-12-24: "the first click tells me what his story is and whether I want to start it"). */
       const cam0 = await cam();
       const story = her0[0]?.id ?? '';
-      for (let i = 0; i < 3 && !(await J(`!!document.querySelector('[data-rg-walker-open]')`)); i += 1) {
+      /* Her box's start button: „Posłuchaj" — or, when she is the map's next thing, its go button (MAP-USE-ORDER: one box above the thing). */
+      const START = '[data-rg-walker] [data-rg-walker-open], [data-rg-walker] [data-rg-next-go]';
+      for (let i = 0; i < 3 && !(await J(`!!document.querySelector('${START}')`)); i += 1) {
+        /* She walks her way (full motion): wait until she is in view (2026-12-25: her way can lead her out of the first picture). */
+        const inView = `(() => { const p = window.__m3.walkerSpot(${JSON.stringify(story)}); return p !== null && p.x > 8 && p.y > 8 && p.x < innerWidth - 8 && p.y < innerHeight - 8; })()`;
+        await api.until(inView, 30000);
         const spot = await J(`window.__m3.walkerSpot(${JSON.stringify(story)})`);
         if (spot !== null) await tap(Math.round(spot.x), Math.round(spot.y));
-        await api.until(`!!document.querySelector('[data-rg-walker-open]')`, 5000);
+        await api.until(`!!document.querySelector('${START}')`, 5000);
       }
-      const card = await J(`(() => { const c = document.querySelector('[data-rg-walker]'); return c === null ? null : { name: c.querySelector('strong')?.textContent ?? '', start: c.querySelector('[data-rg-walker-open]')?.textContent ?? '', mark: c.querySelector('[data-rg-walker-mark]')?.dataset.rgWalkerMark ?? null, through: Number(c.querySelector('[data-rg-walker-through]')?.dataset.rgWalkerThrough ?? 0) }; })()`);
-      check(`S2 ${tag} the first tap on her opens her card — whose story (its badge, the same as over her head; the towers it goes past), and a button to start it; nothing starts yet`,
-        [card?.name ?? null, card?.mark ?? null, (card?.through ?? 0) > 0, (card?.start ?? '') !== '', await J(`!!document.querySelector('${RUN}')`), await top()], ["Mia's circuit", 'MC', true, true, false, 'map']);
+      const card = await J(`(() => { const c = document.querySelector('[data-rg-walker]'); return c === null ? null : { name: c.querySelector('strong')?.textContent ?? '', start: document.querySelector(${JSON.stringify(START)})?.textContent ?? '' }; })()`);
+      /* 2026-12-25: her box is the map's one box above the thing (MAP-USE-ORDER, 2026-12-24) — her name and a start button; the badge and
+         the towers she goes past are no longer in it (the box was redesigned by the map-use order). */
+      check(`S2 ${tag} the first tap on her opens her box — whose story and a button to start it; nothing starts yet`,
+        [card?.name ?? null, (card?.start ?? '') !== '', await J(`!!document.querySelector('${RUN}')`), await top()], ["Mia's circuit", true, false, 'map']);
       await pic('2a-card');
-      await api.eval(`document.querySelector('[data-rg-walker-open]')?.click()`);
+      const herAt0 = (await walkers())[0] ?? null;
+      await markMoves();
+      await api.eval(`document.querySelector(${JSON.stringify(START)})?.click()`);
       await api.until(`!!document.querySelector('${RUN}')`, 8000);
       await settled();
       await sleep(500);
       const cam1 = await cam();
-      check(`S2 ${tag} I touch her: the camera goes down to her and her story opens over the screen (its header: her story, where it lies)`,
-        [await top(), (await head())[0], cam0 !== null && cam1 !== null && cam1.dist < cam0.dist * 0.75, (await walkers())[0]?.led ?? null, (await text()).includes('A battery on the table')],
-        ['story', "Mia's circuit", true, true, true]);
+      const m2 = await moves();
+      const herAt1 = (await walkers())[0] ?? null;
+      /* 2026-12-25 (owner): the story fades in over the map — no camera flight down to her, nothing grows out of a clip; she stays put. */
+      check(`S2 ${tag} I touch her: the map fades out and her story fades in over the screen (no flight: the camera stays; nothing grows out of a clip); she stands where she was (its header: her story, where it lies)`,
+        [await top(), (await head())[0], same(cam0, cam1), m2.some((m) => m[4] === true), (await walkers())[0]?.led ?? null, herAt0 !== null && herAt1 !== null && Math.hypot(herAt0.x - herAt1.x, herAt0.y - herAt1.y) < 40, (await text()).includes('A battery on the table')],
+        ['story', "Mia's circuit", true, false, true, true, true]);
+      if (!same(cam0, cam1)) console.log(`     ${tag}: camera before ${JSON.stringify(cam0)}, in her story ${JSON.stringify(cam1)}`);
       check(`S2 ${tag} one header (no own ‹, no crumbs repeating it); her sound and how far she is stand at the top, in the player's own header (owner 2026-12-24: back at the top)`,
         [await J(`document.querySelectorAll('${RUN} [data-flow-close]').length`), await J(`document.querySelector('${RUN} [data-flow-crumbs]')?.dataset.flowCrumbs ?? null`), await J(`/Przebyto/.test(document.querySelector('${RUN} .cg-story-head [data-flow-progress]')?.dataset.flowProgress ?? '')`), await J(`!!document.querySelector('${RUN} .cg-story-head [data-story-play]') || !document.querySelector('${RUN} [data-story-play]')`)],
         [0, '0', true, true]);
@@ -255,8 +270,9 @@ window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return
       await sleep(400);
       const cam2 = await cam();
       const m3 = await moves();
-      check(`S3 ${tag} Dalej: the next scene stands at once — the story does not give way, the map is not shown between; the camera is at the next tower under it`,
-        [sawAway(m3), sawMoving(m3), moved(cam1, cam2), await top(), (await text()).includes('The wire gets warm')], [false, false, true, 'story', true]);
+      const herAt2 = (await walkers())[0] ?? null;
+      check(`S3 ${tag} Dalej: the next scene stands at once — the story does not give way, the map is not shown between; she and the camera stay where they were (2026-12-25)`,
+        [sawAway(m3), sawMoving(m3), same(cam1, cam2), herAt1 !== null && herAt2 !== null && Math.hypot(herAt1.x - herAt2.x, herAt1.y - herAt2.y) < 2, await top(), (await text()).includes('The wire gets warm')], [false, false, true, true, 'story', true]);
       console.log(`     ${tag}: leg 1 (Dalej → the next scene stands) ${leg1} ms`);
       await pic('4-scene2');
       /* S4 — her question stands where the picture was. */
@@ -289,8 +305,8 @@ window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return
       await sleep(400);
       const camLab = await cam();
       const at5 = await text();
-      check(`S5 ${tag} the scene at the ruin stands at once (no giving way), the camera is there under it`,
-        [moved(cam2, camLab), at5.includes('Now you.'), at5.includes('Czy chcesz'), atOnce], [true, true, false, true]);
+      check(`S5 ${tag} the scene at the ruin stands at once (no giving way); the camera stays where it was (2026-12-25: nothing travels)`,
+        [same(cam2, camLab), at5.includes('Now you.'), at5.includes('Czy chcesz'), atOnce], [true, true, false, true]);
       await pic('6-nowyou');
       /* S6 — the end offers itself; out: the camera stands where it stood, the laboratory's panel where she waits. */
       await press('/^Dalej/');

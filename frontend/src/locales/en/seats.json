@@ -7,7 +7,7 @@
       "date": "Date from the submission"
     },
     "fallbackAny": "Answer from the submission",
-    "noKey": "This browser doesn't have the key from the link. Open the full link you received again.",
+    "noKey": "This browser doesn't have the full link. Open the full link you received again.",
     "checkFailed": "Could not check.",
     "blocked": "This link is blocked",
     "blockedText": "There were too many failed confirmation attempts. If this is your link, ask the office for a new one — this one won't open any more.",
@@ -22,7 +22,7 @@
     "start": "The suffix starts with “?” or “#”.",
     "spaces": "The suffix without spaces and quotes.",
     "oneAnchor": "Only one anchor “#”.",
-    "key": "The link adds the person's key itself — remove “miejsce=…”.",
+    "key": "The link adds the person's own part of the address itself — remove “miejsce=…”.",
     "empty": "Something has to follow “?” or “#”."
   },
   "portal": {
@@ -41,13 +41,13 @@
     "standsOn": "The form is on: {pages}. Any public page of the same owner can be the portal.",
     "opens": "The link opens <code>recreatio.pl/{path}</code>",
     "opensDerived": "The link opens <code>recreatio.pl/{path}</code> — that's what the settings give, nobody chose it.",
-    "how": "The person gets a link to this page with their own key. The blocks “Person's submission” and “Message for the person” on this page show their details; if they aren't there, the submission appears below the page content. The key stays in their browser and also works on other pages of this organisation.",
+    "how": "The person gets their own link to this page. The blocks “Person's submission” and “Message for the person” on this page show their details; if they aren't there, the submission appears below the page content. Their access stays in their browser and also works on other pages of this organisation.",
     "astray": "This page no longer fits the pages the form is on — choose another, otherwise the submission will fail.",
     "openPage": "Open this page",
     "ownSummary": "Own address — with “#” or parameters",
     "ownLabel": "Page address after sending",
     "ownPlaceholder": "e.g. recreatio.pl/#/events/rocket2026#your-submission",
-    "ownHint": "Paste the page address (from the list above) and add after it: “#slide-name” — the link opens that slide (the name as in the slide menu, e.g. “#your-submission”), “?s=3” — the third slide, “?part=…” — a particular module. A suffix alone (“#…” or “?…”) applies to the page chosen above. The link adds the person's key itself.",
+    "ownHint": "Paste the page address (from the list above) and add after it: “#slide-name” — the link opens that slide (the name as in the slide menu, e.g. “#your-submission”), “?s=3” — the third slide, “?part=…” — a particular module. A suffix alone (“#…” or “?…”) applies to the page chosen above. The link adds the person's own part of the address itself.",
     "personLink": "Person's link:",
     "saveAddress": "Save address",
     "noSuffix": "No suffix",
@@ -66,16 +66,16 @@
     "placeSlide": "Slide {n}: {label}"
   },
   "bar": {
-    "keyless": "This link is missing the key — you see the page, but not your details. Open the full link you received.",
+    "keyless": "This link is incomplete — you see the page, but not your details. Open the full link you received.",
     "gone": "Your place doesn't exist — the link may have been withdrawn, replaced by a new one or expired. If you received a new link (e.g. by text message), open it.",
-    "locked": "The key from the link doesn't fit this place. Check that the link wasn't cut off while copying.",
+    "locked": "This link doesn't open this place. Check that the link wasn't cut off while copying.",
     "replaced": "<b>Saved. Your link is now new</b> — the previous one stopped working, in case it reached a wrong number. On this device you don't need to do anything; on others open the new link.",
     "renewed": "<b>Your link is now new</b> — the previous one stopped working, so nobody who saw it earlier can use it. On this device you don't need to do anything; on others open the new link.",
     "worksUntil": "The link works until {date}."
   },
   "zone": {
     "submissionWho": "You and the office running the sign-ups see this.",
-    "noKey": "Without the key from the address this can't be opened.",
+    "noKey": "Without the full link this can't be opened.",
     "steps": "Your steps",
     "stepsWho": "You and the office see this.",
     "shared": "Shared with the group",
@@ -90,10 +90,10 @@
     "failed": "Could not assign.",
     "done": "Done. This place is now assigned to you — you'll find it in your account, also without this link.",
     "haveAccount": "Have an account? After signing in you can assign this place to yourself — then you'll reach it without the link.",
-    "needPerson": "To assign this place to yourself, you need a <b>person</b> — an account is a bunch of keys, not a human. Create one in the “Roles” tab.",
+    "needPerson": "To assign this place to yourself, you need a <b>person</b> — an account only holds access, it isn't a human. Create one in the “Roles” tab.",
     "label": "Assign to yourself — who this place is about",
     "person": "Person · {id}",
-    "hint": "The place's key will be wrapped with this person's key. The service takes no part in this — it gets a ready envelope.",
+    "hint": "Your browser seals access to this place for this person. The service takes no part in this — it gets a ready envelope.",
     "binding": "Assigning…",
     "bind": "Assign",
     "ask": "Connect this entry with the account you are signed in to? Then you will find it in your account without the link. Nothing is connected unless you choose to; the link keeps working either way.",
@@ -104,8 +104,8 @@
     "noPlace": "This place doesn't exist",
     "noPlaceText": "The link may have been withdrawn or expired.",
     "yourPlace": "Your place",
-    "isKey": "This link is a key, not an ID: whoever has it sees this page. Don't pass it on.",
-    "noKey": "The address is missing the key — you can see that the place exists, but not its content. Open the full link, the one with the second part after the slash.",
+    "isKey": "Whoever has this link sees this page — it doesn't check who they are. Don't pass it on.",
+    "noKey": "The address is incomplete — you can see that the place exists, but not its content. Open the full link, the one with the second part after the slash.",
     "yourPage": "<b>This is your page.</b> Over time everything will happen here: appointments and meetings, messages from the office, consent to what you share. Come back to the same address — it won't change."
   },
   "verify": {

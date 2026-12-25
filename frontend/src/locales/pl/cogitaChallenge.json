@@ -64,8 +64,7 @@
       "many": "Brakuje jeszcze {count} pytań",
       "other": "Brakuje jeszcze {count} pytania"
     },
-    "skip": "Dotknij, aby iść dalej",
-    "guest": "Nie całkiem. To było łatwiejsze pytanie; tutaj nikt się nie zmienia"
+    "skip": "Dotknij, aby iść dalej"
   },
   "ask": {
     "circle": {
@@ -113,7 +112,7 @@
       "many": "{names} należą teraz do ciebie.",
       "other": "{names} należą teraz do ciebie."
     },
-    "wonNone": "Tym razem żaden strażnik jeszcze nie ustąpił. Wszystko, co już było twoje, zostaje twoje.",
+    "wonNone": "Tym razem żaden strażnik jeszcze nie przeszedł na twoją stronę. Wszystko, co już było twoje, zostaje twoje.",
     "close": {
       "one": "{name}: brakowało tylko {count} pytania.",
       "few": "{name}: brakowało tylko {count} pytań.",
@@ -163,5 +162,30 @@
       "many": "Zostało {count} prób z {all}",
       "other": "Zostało {count} próby z {all}"
     }
+  },
+  "repeat": {
+    "row": {
+      "one": "Powtórz na arenie · {count} pytanie",
+      "few": "Powtórz na arenie · {count} pytania",
+      "many": "Powtórz na arenie · {count} pytań",
+      "other": "Powtórz na arenie · {count} pytania"
+    },
+    "says": "Przychodzą tylko strażnicy, u których coś jest do powtórki; każdy zachowuje swój kolor",
+    "title": "Powtórka: {name}",
+    "gather": "Strażnicy, u których jest coś do powtórzenia, wchodzą na arenę",
+    "done": {
+      "one": "{names}: wszystko powtórzone",
+      "few": "{names}: wszystko powtórzone",
+      "many": "{names}: wszystko powtórzone",
+      "other": "{names}: wszystko powtórzone"
+    },
+    "doneTitle": "Wszystko, co było do powtórki, jest powtórzone",
+    "won": {
+      "one": "{names}: wszystko do powtórki jest powtórzone.",
+      "few": "{names}: wszystko do powtórki jest powtórzone.",
+      "many": "{names}: wszystko do powtórki jest powtórzone.",
+      "other": "{names}: wszystko do powtórki jest powtórzone."
+    },
+    "wonNone": "Tym razem nic nie jest jeszcze w pełni powtórzone. Każda dobra odpowiedź się liczy."
   }
 }

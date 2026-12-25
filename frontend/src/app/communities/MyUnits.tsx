@@ -64,7 +64,7 @@ export function MyUnits() {
       let name: string | null = null;
       for (const [areaId, info] of byArea) {
         const row = await loadSetup(null, areaId).catch(() => null);
-        const view = row?.stored?.view ?? null;
+        const view = row?.stored === null || row?.stored === undefined || row.stored.kind === 'group' ? null : row.stored.view;
         /* Der eigene Link — oder ein behaltener weiterer Link derselben Person (B7). */
         const mine = view?.people.find((p) => (p.linkRoleId !== null && linkRoles.has(p.linkRoleId)) || (p.links ?? []).some((id) => linkRoles.has(id)));
         if (mine !== undefined && name === null) name = mine.name;

@@ -173,4 +173,10 @@ await WhereChecks.RunAsync(Check);
 await GroupChecks.RunAsync(Check);
 /* 2026-12-25 — joint 5 of the common goal: "own keys". */
 await OwnKeysChecks.RunAsync(Check);
+/* 2026-12-25 (0151) — my own notes and forgetting (Library & Scriptorium, package 5). */
+await NotesChecks.RunAsync(Check);
+/* 2026-12-25 — 0153: whom an appointment names; one household by its id. */
+await CalendarPeopleChecks.RunAsync(Check);
+/* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */
+await GroupCreateChecks.RunAsync(Check);
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

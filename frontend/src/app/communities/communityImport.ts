@@ -120,6 +120,8 @@ export async function runCommunityImport(input: {
     if (row.stored?.kind === 'unit') throw new WorkspaceError(t('communities.run.isUnit', { name: row.stored.view.community.name }));
     /* Wer den inneren Umschlag nicht öffnet, kennt die Wspólnota nicht — und legte sie sonst neu an. */
     if (row.stored?.kind === 'root') throw new WorkspaceError(t('communities.root.closed'));
+    /* P5 — eine Gruppe aus einem Bauplan wird keine Wspólnota: ihr Dokument (welche Rolle lernt) ginge verloren. */
+    if (row.stored?.kind === 'group') throw new WorkspaceError(t('communities.run.isGroup'));
     if (row.form === 'old' && row.keeps) {
       /* Die allgemeine Regel: zuerst umwandeln und vergleichen; erst wenn alt und neu gleich sind, geht es weiter. */
       stage(t('communities.root.securing'));

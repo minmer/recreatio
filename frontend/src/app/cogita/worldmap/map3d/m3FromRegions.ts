@@ -390,20 +390,27 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* -- Labs and buildings --------------------------------------------------------------------------------------------------------- */
   const labs: M3Lab[] = [];
   const buildings: M3Building[] = [];
+  /* 2026-12-25 (owner) — a story or laboratory not open yet keeps its own building and gets a small lock (`Map3D` overlay). */
+  const shut = (id: string): { closed?: true } => (layer.closed?.has(id) === true ? { closed: true } : {});
   for (const b of layer.buildings) {
     if (b.kind === 'lab') {
       /* 2026-12-22 (order C.8): every laboratory the same house; only its stage (what the learner has rebuilt) differs. */
-      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, stage: clampStage(o.labStages?.get(b.id) ?? 0), dim: b.dim, pick: b.pick, named: b.low3d });
+      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, stage: clampStage(o.labStages?.get(b.id) ?? 0), dim: b.dim, pick: b.pick, named: b.low3d, ...shut(b.id) });
       continue;
     }
     const kind = b.kind === 'lesson' ? 'lesson' : 'story';
     const colour = kind === 'lesson' ? roles.klass : b.colour ?? roles.story;
-    buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id }, ...(b.hub === undefined ? {} : { hub: b.hub }) });
+    buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id }, ...(b.hub === undefined ? {} : { hub: b.hub }), ...shut(b.id) });
   }
   /* r7 phase 2 — a route whose start has no symbol at this level gets its gate there (the 2D map's start flag): never a line without a sign. */
   for (const rt of layer.routes) {
     if (rt.sign !== true || rt.points.length < 2) continue;
-    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: layer.pickRoads, name: '', target: { kind: 'route', id: rt.id } });
+    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: layer.pickRoads, name: '', target: { kind: 'route', id: rt.id }, ...shut(rt.id) });
+  }
+  /* 2026-12-25 — a closed story whose sign stands nowhere else here: its gate with the lock where it begins (a tap opens its box). */
+  for (const sg of layer.startSigns ?? []) {
+    if (layer.closed?.has(sg.id) !== true || station) continue;
+    buildings.push({ id: `~begin:${sg.id}`, kind: 'story', x: sg.x, y: sg.y, colour: sg.colour, dim: false, pick: true, name: '', target: { kind: 'building', id: sg.id }, closed: true });
   }
   /* Round 3 part B: with hubs the world's hub IS Start (drawn as a hub; its tap is Start's). */
   const worldHub = (layer.hubs ?? []).some((h) => h.key === '~start');
@@ -487,9 +494,18 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       ribbons.push({ ...r, paths: on.map((x) => x.id) });
     });
   }
+  /* 2026-12-25: the calm stories from their net (`layer.routeStrands`), every stretch once — faded round the focus, a shared trunk wider;
+     tapped as the first story on it that answers a tap now. The station keeps one ribbon per route. */
+  const byStrands = !station && layer.routeStrands !== undefined;
+  if (byStrands) layer.routeStrands!.forEach((st, n) => {
+    const id = st.ids.find((x) => pickable(x));
+    const r = path(`rstrand:${n}`, 'route', st.points, false, false, false, 2, id === undefined ? null : { kind: 'route', id }, st.fade, st.ids.length > 1 ? TRUNK_K : 1);
+    ribbons.push({ ...r, paths: st.ids });
+  });
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     const chosen = chosenPath !== null && rt.id === chosenPath;
+    if (byStrands && !rt.strong && !chosen && rt.net !== undefined) continue;
     const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = pickable(rt.id) ? { kind: 'route' as const, id: rt.id } : null;
     /* A route not chosen is a path like every other (trodden: a story's way says nothing of what was walked); a strong one shows its own colour. */
     if (!rt.strong) { ribbons.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }
@@ -558,7 +574,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
-    regions, towers, labs, buildings, ribbons: traces,
+    regions, towers, labs, buildings, ribbons: traces, laneLines: new Map(items.filter((x) => x.kind === 'lane').map((x) => [x.id, x.points] as const)),
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,

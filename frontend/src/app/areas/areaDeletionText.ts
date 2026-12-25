@@ -13,7 +13,7 @@ import type { AreaDeletionBlocker, AreaDeletionPlan } from './area';
 /** Was mitgeht — in dieser Reihenfolge, nur was es gibt. `otherModules`: Bausteine ausser Formularen. */
 const GOES = [
   'subAreas', 'instances', 'members', 'seats', 'forms', 'submissions', 'otherModules', 'chats', 'messages', 'attachments', 'calendars', 'items', 'tasks',
-  'libraries', 'knowledgeBases', 'scriptoria', 'entries', 'files', 'answers', 'sessions', 'roles', 'links', 'placedElsewhere'
+  'libraries', 'knowledgeBases', 'scriptoria', 'notes', 'entries', 'files', 'answers', 'sessions', 'roles', 'links', 'placedElsewhere'
 ] as const;
 
 /** Die Zahl eines Punkts (`otherModules` gerechnet). */

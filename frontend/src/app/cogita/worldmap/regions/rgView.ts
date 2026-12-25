@@ -8,6 +8,7 @@
 import { GROUP_TINT_MAX, roleColour, storyPalette, type Rgb } from '../wmColors';
 import type { Scene, SceneTrails } from '../wmScene';
 import { LINE_BREAKS } from '../wmLod';
+import { trailsOf, type TrailIn } from './rgTrails';
 import type { Lines } from '../wmTypes';
 import { cellAt, pathTo, type RgCell, type RgInput, type RgMap } from './rgBuild';
 import { fieldAt, seaAt } from './rgFields';
@@ -46,6 +47,16 @@ export const storyColour = (layers: MapLayers, id: string): Rgb => {
   const k = layers.stories.findIndex((s) => s.id === id);
   return hexRgb(layers.stories[k]?.colour) ?? ROUTE_COLOURS[Math.max(0, k) % ROUTE_COLOURS.length]!;
 };
+
+/**
+ * 2026-12-25 (owner) — the stories and laboratories not open to the learner yet (`RegionLayer.closed`: each keeps its own symbol and
+ * gets a small lock): a story by the map's rule (`storyWaits` — MapView puts its person's lock in place of it where the person asks
+ * first, GUARDIANS-ORDER §7), a laboratory while it misses needed towers (`LabLayer.open`). Nobody learning: none.
+ */
+export function closedOf(layers: MapLayers | null, noLearner: boolean): ReadonlySet<string> {
+  if (noLearner || layers === null) return new Set();
+  return new Set([...layers.stories.filter((s) => storyWaits(s) !== null).map((s) => s.id), ...layers.labs.filter((l) => !l.open).map((l) => l.id)]);
+}
 
 /** A junction resolved to the tower it hangs on (a junction is not a tower). */
 export function endTower(lines: Lines, id: string): string {
@@ -87,26 +98,51 @@ export function viewScene(base: Scene, island: Island, extent: Scene['extent'], 
  * a path on the shown way, the chosen one and the chosen tower's own stand in full whatever their distance. Once per island and focus.
  */
 export const TRAIL_FADE = { far: 0.9, min: 240 } as const;
-const FADES = new WeakMap<Island, Map<string, readonly number[]>>();
-export function trailFadeOf(island: Island, at: string, towers: ReadonlySet<string>): readonly number[] {
-  let byAt = FADES.get(island);
-  if (byAt === undefined) { byAt = new Map(); FADES.set(island, byAt); }
-  const had = byAt.get(at);
-  if (had !== undefined) return had;
+/** The fade of a line (its nearest point) round the focus — the circle round `towers`: 1 inside, quarter steps out to 0. */
+export function fadeAround(island: Island, towers: ReadonlySet<string>): (pts: readonly number[]) => number {
   let cx = 0, cy = 0, n = 0;
   for (const id of towers) { const p = island.pos.get(id); if (p !== undefined) { cx += p[0]; cy += p[1]; n += 1; } }
   if (n > 0) { cx /= n; cy /= n; }
   let R = TOWER_R * 2;
   for (const id of towers) { const p = island.pos.get(id); if (p !== undefined) R = Math.max(R, Math.hypot(p[0] - cx, p[1] - cy) + TOWER_R * 2); }
   const reach = Math.max(R * TRAIL_FADE.far, TRAIL_FADE.min);
-  const out = island.trails.drawn.map((d) => {
+  return (d) => {
     let best = Infinity;
     for (let i = 0; i + 1 < d.length; i += 2) best = Math.min(best, Math.hypot(d[i]! - cx, d[i + 1]! - cy));
     const t = Math.max(0, Math.min(1, (best - R) / reach));
     return Math.ceil((1 - t * t * (3 - 2 * t)) * 4) / 4;
-  });
+  };
+}
+const FADES = new WeakMap<Island, Map<string, readonly number[]>>();
+export function trailFadeOf(island: Island, at: string, towers: ReadonlySet<string>): readonly number[] {
+  let byAt = FADES.get(island);
+  if (byAt === undefined) { byAt = new Map(); FADES.set(island, byAt); }
+  const had = byAt.get(at);
+  if (had !== undefined) return had;
+  const out = island.trails.drawn.map(fadeAround(island, towers));
   byAt.set(at, out);
   if (byAt.size > 8) byAt.delete(byAt.keys().next().value!);
+  return out;
+}
+
+/**
+ * 2026-12-25 — the calm stories on the ground: every strand of the stories' net that a shown, not chosen story runs on — once, with the
+ * stories on it (`ids`) and its fade round the focus (`fadeAround`; 1 without a focus); 0 is not drawn. Null: no story with a net.
+ */
+function routeStrandsOf(island: Island, routes: readonly RouteMark[], focus: ReadonlySet<string> | null): RegionLayer['routeStrands'] | null {
+  const calm = routes.filter((rt) => !rt.strong && rt.net !== undefined && rt.segs !== undefined);
+  const net = calm[0]?.net;
+  if (net === undefined) return null;
+  const onSeg = new Map<number, string[]>();
+  for (const rt of calm) for (const k of rt.segs!) { const l = onSeg.get(k); if (l === undefined) onSeg.set(k, [rt.id]); else if (!l.includes(rt.id)) l.push(rt.id); }
+  const fade = focus === null ? () => 1 : fadeAround(island, focus);
+  const out: { points: readonly number[]; ids: readonly string[]; fade: number }[] = [];
+  for (const st of net.strands) {
+    const ids = [...new Set(st.members.flatMap((m) => onSeg.get(m) ?? []))];
+    if (ids.length === 0) continue;
+    const f = fade(st.points);
+    if (f > 0) out.push({ points: st.points, ids, fade: f });
+  }
   return out;
 }
 
@@ -194,8 +230,9 @@ export function itemTowers(layers: MapLayers | null, item: LayerItem | null): st
 
 /**
  * The routes of the layers: every story always (quiet; strong when chosen), a lesson only when chosen — each
- * from its fixed spot (harbour, gate, building) through its towers in order. Stretches shared by several routes get
- * side-by-side slots in a fixed order (by route id), so a route never jumps when another one is chosen.
+ * from its fixed spot (harbour, gate, building) through its towers in order. 2026-12-25 (owner: "combine them so that there is not a
+ * huge mass of them"): the stories' stretches are gentle curves bundled among themselves (`routeNet`, the trails' rules) — a stretch
+ * several stories share is ONE line, stories running side by side share a trunk; the side-by-side slots are gone (offsets all 0).
  */
 export function routesOf(island: Island, layers: MapLayers | null, item: LayerItem | null): RouteMark[] {
   if (layers === null) return [];
@@ -237,19 +274,127 @@ export function routesOf(island: Island, layers: MapLayers | null, item: LayerIt
     raw.push({ id: s.id, kind: 'story', colour: storyColour(layers, s.id), role: hexRgb(s.colour) === null, points, strong: item?.kind === 'story' && item.id === s.id, checkpoints });
   }
   for (const l of layers.lessons) if (item?.kind === 'lesson' && item.id === l.id) raw.push({ id: l.id, kind: 'lesson', colour: LESSON_COLOUR, role: true, points: [...spot(l.id), ...through([...new Set(l.items.flatMap((it) => it.towers))])], strong: true, checkpoints: [] });
-  const segKey = (pts: readonly number[], j: number): string => {
-    const a = `${Math.round(pts[j]!)},${Math.round(pts[j + 1]!)}`, b = `${Math.round(pts[j + 2]!)},${Math.round(pts[j + 3]!)}`;
-    return a < b ? `${a}|${b}` : `${b}|${a}`;
-  };
-  const users = new Map<string, string[]>();
-  for (const rt of [...raw].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-    for (let j = 0; j + 3 < rt.points.length; j += 2) { const k = segKey(rt.points, j); const l = users.get(k) ?? []; if (!l.includes(rt.id)) l.push(rt.id); users.set(k, l); }
-  }
+  const net = routeNet(island, raw.filter((rt) => rt.kind === 'story'));
   return raw.map((rt) => {
-    const offsets: number[] = [];
-    for (let j = 0; j + 3 < rt.points.length; j += 2) { const l = users.get(segKey(rt.points, j)) ?? [rt.id]; offsets.push(l.indexOf(rt.id) - (l.length - 1) / 2); }
-    return { ...rt, offsets };
+    const g = net.routes.get(rt.id);
+    /* A lesson (only while chosen) is curved the same way, on its own. */
+    const points = g?.points ?? curvedLine(rt.points);
+    const checkpoints = rt.checkpoints.map((cp) => nearestOn(points, cp.x, cp.y));
+    return { ...rt, points, checkpoints, offsets: new Array<number>(Math.max(0, points.length / 2 - 1)).fill(0), ...(g === undefined ? {} : { net, segs: g.segs }) };
   });
+}
+
+/*
+ * 2026-12-25 — THE STORIES' NET. Every stretch between two consecutive points of a story (gate, hub, tower) is a gentle curve (a
+ * quadratic bow of ROUTE_BOW × its length, at most ROUTE_BOW_MAX, to the side its two ends decide — the same stretch bows alike in every
+ * story; never over a tower that is not one of its ends: the other side, half as much, else straight), and all stretches are bundled by the trails' rules (`rgTrails.trailsOf`: side by side → one trunk, a Y where they part,
+ * never a bend through a tower). A story's line is its stretches' drawn lines; the net's strands are drawn once for the calm stories
+ * (`RegionLayer.routeStrands`). Pure; kept per island and per the stories' shape (never per frame, never per choice).
+ */
+export const ROUTE_BOW = 0.12;
+export const ROUTE_BOW_MAX = 60;
+export interface RouteNet {
+  readonly routes: ReadonlyMap<string, { readonly points: readonly number[]; readonly segs: readonly number[] }>;
+  readonly strands: readonly { readonly points: readonly number[]; readonly members: readonly number[] }[];
+}
+const NETS = new WeakMap<Island, Map<string, RouteNet>>();
+const placeKey = (x: number, y: number): string => `${Math.round(x)},${Math.round(y)}`;
+function bowSign(key: string): number { let h = 0; for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) | 0; return (h & 1) === 0 ? 1 : -1; }
+/** One stretch from (ax, ay) to (bx, by) as a gentle curve, a point every ~14 units. */
+function bowed(ax: number, ay: number, bx: number, by: number, sign: number): number[] {
+  const L = Math.hypot(bx - ax, by - ay);
+  if (L < 1e-6) return [ax, ay, bx, by];
+  const bow = Math.min(ROUTE_BOW * L, ROUTE_BOW_MAX) * sign;
+  const cx = (ax + bx) / 2 - ((by - ay) / L) * bow, cy = (ay + by) / 2 + ((bx - ax) / L) * bow;
+  const n = Math.max(2, Math.ceil(L / 14)), out: number[] = [];
+  for (let i = 0; i <= n; i += 1) { const t = i / n, u = 1 - t; out.push(u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by); }
+  return out;
+}
+/** A polyline's every stretch curved (no bundling). */
+export function curvedLine(p: readonly number[]): number[] {
+  if (p.length < 4) return [...p];
+  const out: number[] = [];
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const a = placeKey(p[i]!, p[i + 1]!), b = placeKey(p[i + 2]!, p[i + 3]!);
+    const fwd = a < b, c = fwd ? bowed(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, bowSign(`${a}|${b}`)) : bowed(p[i + 2]!, p[i + 3]!, p[i]!, p[i + 1]!, bowSign(`${b}|${a}`));
+    const seg = fwd ? c : reversed(c);
+    for (let k = out.length === 0 ? 0 : 2; k < seg.length; k += 1) out.push(seg[k]!);
+  }
+  return out;
+}
+function reversed(p: readonly number[]): number[] { const r: number[] = []; for (let i = p.length - 2; i >= 0; i -= 2) r.push(p[i]!, p[i + 1]!); return r; }
+/** The point of a polyline nearest to (x, y). */
+function nearestOn(p: readonly number[], x: number, y: number): { x: number; y: number } {
+  let best = { x, y }, bd = Infinity;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i]!, ay = p[i + 1]!, vx = p[i + 2]! - ax, vy = p[i + 3]! - ay, l2 = vx * vx + vy * vy;
+    const k = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2));
+    const qx = ax + vx * k, qy = ay + vy * k, d = Math.hypot(x - qx, y - qy);
+    if (d < bd) { bd = d; best = { x: qx, y: qy }; }
+  }
+  return best;
+}
+export function routeNet(island: Island, stories: readonly { readonly id: string; readonly points: readonly number[] }[]): RouteNet {
+  const sig = stories.map((r) => `${r.id}:${r.points.map((v) => Math.round(v)).join(',')}`).join(';');
+  let byIsland = NETS.get(island);
+  if (byIsland === undefined) { byIsland = new Map(); NETS.set(island, byIsland); }
+  const had = byIsland.get(sig);
+  if (had !== undefined) return had;
+  /* A bow never passes over a tower that is not its own end: the other side, then half as much, else straight. */
+  const towers = [...island.pos.values()];
+  const clearOf = (pts: readonly number[]): boolean => {
+    const ax = pts[0]!, ay = pts[1]!, bx = pts[pts.length - 2]!, by = pts[pts.length - 1]!;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]!); x1 = Math.max(x1, pts[i]!); y0 = Math.min(y0, pts[i + 1]!); y1 = Math.max(y1, pts[i + 1]!); }
+    const R = TOWER_R + 2;
+    for (const [tx, ty] of towers) {
+      if (tx < x0 - R || tx > x1 + R || ty < y0 - R || ty > y1 + R) continue;
+      if (Math.hypot(tx - ax, ty - ay) < 1 || Math.hypot(tx - bx, ty - by) < 1) continue;
+      const q = nearestOn(pts, tx, ty);
+      if (Math.hypot(tx - q.x, ty - q.y) < R) return false;
+    }
+    return true;
+  };
+  const bowClear = (ax: number, ay: number, bx: number, by: number, sign: number): number[] => {
+    for (const k of [sign, -sign, sign / 2, -sign / 2]) { const c = bowed(ax, ay, bx, by, k); if (clearOf(c)) return c; }
+    return bowed(ax, ay, bx, by, 0);
+  };
+  /* The stretches, each once (by its two ends, the smaller first), curved. */
+  const segAt = new Map<string, number>();
+  const input: TrailIn[] = [];
+  const legs = stories.map((r) => {
+    const p = r.points, out: { readonly seg: number; readonly fwd: boolean }[] = [];
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const a = placeKey(p[i]!, p[i + 1]!), b = placeKey(p[i + 2]!, p[i + 3]!);
+      if (a === b) continue;
+      const fwd = a < b, key = fwd ? `${a}|${b}` : `${b}|${a}`;
+      let k = segAt.get(key);
+      if (k === undefined) {
+        k = input.length; segAt.set(key, k);
+        const pts = fwd ? bowClear(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, bowSign(key)) : bowClear(p[i + 2]!, p[i + 3]!, p[i]!, p[i + 1]!, bowSign(key));
+        input.push({ points: pts, a: fwd ? a : b, b: fwd ? b : a });
+      }
+      out.push({ seg: k, fwd });
+    }
+    return out;
+  });
+  /* The towers are what a bend may never touch (keyed like the stretches' ends, so a stretch's own towers do not count). */
+  const obstacles = [...island.pos].map(([, p]) => ({ id: placeKey(p[0], p[1]), x: p[0], y: p[1], r: TOWER_R }));
+  const T = trailsOf(input, obstacles);
+  const routes = new Map<string, { points: number[]; segs: number[] }>();
+  stories.forEach((r, i) => {
+    const pts: number[] = [], segs: number[] = [];
+    for (const { seg, fwd } of legs[i]!) {
+      const d = fwd ? T.drawn[seg]! : reversed(T.drawn[seg]!);
+      for (let k = pts.length === 0 ? 0 : 2; k < d.length; k += 1) pts.push(d[k]!);
+      segs.push(seg);
+    }
+    if (pts.length >= 4) routes.set(r.id, { points: pts, segs });
+  });
+  const net: RouteNet = { routes, strands: T.strands };
+  byIsland.set(sig, net);
+  if (byIsland.size > 6) byIsland.delete(byIsland.keys().next().value!);
+  return net;
 }
 
 /**
@@ -524,6 +669,14 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong || (focusSet !== null && itemTowers(layers, { kind: rt.kind === 'lesson' ? 'lesson' : 'story', id: rt.id }).some((t) => focusSet.has(t))))
     /* Round 5: a route whose start has no symbol drawn here gets its own small flag (never a coloured line without a sign). */
     .map((rt) => ({ ...rt, sign: !drawnStarts.has(rt.id) }));
+  /* 2026-12-25 (owner) — where each story of the focus begins whose sign stands nowhere else here: the renderers draw its flag with the
+     lock there while it is closed (a closed story is never only a small lock on the ground). */
+  const signed = new Set([...drawnStarts, ...routes.filter((rt) => rt.sign).map((rt) => rt.id)]);
+  const startSigns = level === 0 || focusSet === null ? [] : everyRoute.flatMap((rt) => {
+    if (rt.kind !== 'story' || signed.has(rt.id) || rt.points.length < 2) return [];
+    const first = layers?.stories.find((s) => s.id === rt.id)?.stations[0]?.tower;
+    return first !== undefined && focusSet.has(first) ? [{ id: rt.id, x: rt.points[0]!, y: rt.points[1]!, colour: rt.colour }] : [];
+  });
   const visits = new Set((told === null ? [] : layers?.stories.find((s) => s.id === told.id)?.stations ?? []).map((s) => { const p = island.pos.get(s.tower); return p === undefined ? '' : `${p[0]},${p[1]}`; }));
   const stops = told !== null ? stopsOf(island, layers, told, o.conquered, routes).sort(byStation(layers, told.id, island)).map((st, k) => (st.role === 'required' && !visits.has(`${st.x},${st.y}`) ? st : { ...st, mark: String(k + 1) }))
     : level === 0 ? [] : stopsOf(island, layers, item, o.conquered, routes);
@@ -565,6 +718,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   /* 2026-12-23 (ledger L9): a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
   const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.trail === undefined ? {} : { trail: r.trail }), ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
   const pathFade = level === 0 || focusSet === null || focusSet.size === 0 ? undefined : trailFadeOf(island, at!, focusSet);
+  const routeStrands = routeStrandsOf(island, routes, level === 0 || focusSet === null || focusSet.size === 0 ? null : focusSet);
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
       /* GUARDIANS-ORDER §7: no letters over the people any more — MapView gives each her speech bubble or lock (`talk`). */
@@ -573,7 +727,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     }),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }),
+    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }), ...(routeStrands === null ? {} : { routeStrands }),
+    closed: closedOf(layers, o.noLearner === true), ...(startSigns.length === 0 ? {} : { startSigns }),
     muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null : musterOf(island, at, o.conquered, begun),
     relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),

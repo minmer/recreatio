@@ -44,7 +44,8 @@
     "personSameName": "Person “{name}”: the name is already there (key \"{key}\") — taken as a separate person with the key \"{as}\". If it is the same person, give both the same \"key\" or write \"@{key}\".",
     "personSameKey": "Person “{name}”: the key \"{key}\" made from the name is already taken by “{other}” — taken as a separate person with the key \"{as}\".",
     "personTwoNames": "Person \"{key}\": two names under one key (“{name}”, “{other}”) — taken as one person, the key decides.",
-    "pagesBy": "{where}: \"pagesBy.{key}\" is the key of a position, optionally with \"^\" in front (the unit above) — skipped."
+    "pagesBy": "{where}: \"pagesBy.{key}\" is the key of a position, optionally with \"^\" in front (the unit above) — skipped.",
+    "thing": "{where}: an entry in \"things\" is not \"chat\", \"channel\", \"calendar\", { \"form\": … } or { \"base\": … } — skipped."
   },
   "desc": {
     "title": "Community as JSON (\"{format}\", version 1)",
@@ -79,7 +80,10 @@
       "term": "term in words, e.g. \"3 years, +2 possible\"",
       "need": "how many are needed in each unit with this position (staffing: “2 missing”)",
       "per": "{ \"count\": 4, \"of\": \"uczestnik\" } — one person per this many of another position (or per this many places from \"intake.limit\")",
-      "note": "note, e.g. \"elected in June; at first the pilot couple appoints for a year\""
+      "note": "note, e.g. \"elected in June; at first the pilot couple appoints for a year\"",
+      "words": "{ \"en\": …, \"de\": …, \"pl\": … } — the name in the three languages of the app (a missing one falls back to English, then to \"name\")",
+      "learns": "true — this position learns (a class's students): learning in Cogita asks the group for this role",
+      "link": "{ \"days\": 365 } — a group made from a blueprint gets a link to join this position, valid so many days"
     },
     "fields": {
       "text": "Entry in \"fields\" — a person field (e.g. voice, formation stage, diet):\n{keys}\nA field with \"options\" can split a unit into subgroups by itself (\"structure.subgroups\": \"byField\", \"structure.byField\": \"glos\").",
@@ -125,7 +129,7 @@
       "pair": "key of the other person of the couple",
       "remove": "true — the person leaves: their link stops working"
     },
-    "blueprints": "Entry in \"blueprints\": { \"key\", \"name\", \"kind\", \"positions\", \"settings\", \"council\", \"extra\" } — like a unit, without \"units\". A unit with \"from\": \"{slot}\" takes everything from it that it does not set itself. A blueprint can also be made in the app from an existing unit (“Save as a blueprint”).",
+    "blueprints": "Entry in \"blueprints\": { \"key\", \"name\", \"words\", \"kind\", \"under\", \"positions\", \"things\", \"rename\", \"settings\", \"council\", \"extra\" } — like a unit, without \"units\". A unit with \"from\": \"{slot}\" takes everything from it that it does not set itself. \"words\": the name of the kind in en/de/pl; \"under\": the kind of area (for example \"school\") or the blueprint such a group usually lies under; \"things\": what a new group gets at once — \"chat\", \"channel\", \"calendar\" (made in the same step as the group), { \"form\": \"signup\", \"words\", \"feeds\": \"members\" } (a form whose entries give that position) and { \"base\": \"lessons\", \"words\" } (a knowledge base), which follow; \"rename\": how the name goes on next year, e.g. \"{number}{letter}\". A blueprint can also be made in the app from an existing unit (“Save as a blueprint”) or from a group (“Save as a template”).",
     "usage": "- “Communities” (#/workspace/wspolnoty) shows the tree (a map to drag or a list on the phone), the settings of each unit in five steps with “inherited from …” / “set here” and “Restore inherited”, people with links, staffing (where someone is missing), JSON and the history of changes with “Restore this version”.\n- Every unit's area shows “Managed by the community …” with a link; changes made there by hand may be overwritten by the next import.\n- A person with a link sees only their own units: chats (with \"tools.chat\"), a calendar with the dates above (with \"visibility.subunitsSee\" above), the unit's page (“for us”), “Write to the leaders” (\"tools.askLeaders\").\n- A council has its own chat; it includes the roles of the positions from \"own\" and \"below\" — when the staffing changes, the council changes.\n- Public sign-up (\"intake.mode\": \"signup\") is on the unit's page; those who sign up get the role of the participant position (the first with the right \"participant\" or \"member\").\n- The field \"leadersOnly\" and \"intake.health\" — data for the leaders only (questions in the leaders' sub-form or in the form's requirements).\n- What the import does not do by itself (the setting is saved and shown in the unit with the way to the tool): lessons and materials (Scriptorium / Library, in a class — the Class tab), learning with Cogita (review modules on the unit's page), polls downwards, attendance and own tables (a form with leaders' extensions), the place limit and the waiting list (information in the form; counting places is not built)."
   }
 }

@@ -1,0 +1,28 @@
+{
+  "format": "recreatio/community",
+  "version": 1,
+  "name": "Class",
+  "positions": [
+    { "key": "teachers", "name": "Teachers", "words": { "en": "Teachers", "de": "Lehrkräfte", "pl": "Nauczyciele" }, "rights": "lead", "link": { "days": 365 } },
+    { "key": "students", "name": "Students", "words": { "en": "Students", "de": "Schülerinnen und Schüler", "pl": "Uczniowie" }, "rights": "participant", "learns": true, "link": { "days": 365 } },
+    { "key": "parents", "name": "Parents", "words": { "en": "Parents", "de": "Eltern", "pl": "Rodzice" }, "rights": "participant", "link": { "days": 365 } }
+  ],
+  "blueprints": [
+    {
+      "key": "class",
+      "name": "Class",
+      "words": { "en": "Class", "de": "Klasse", "pl": "Klasa" },
+      "kind": "class",
+      "under": "school",
+      "positions": ["teachers", "students", "parents"],
+      "things": ["chat", "calendar"],
+      "rename": "{number}{letter}",
+      "settings": {
+        "life": { "duration": "permanent", "rhythm": "weekly", "open": "invite" },
+        "intake": { "mode": "link" },
+        "tools": { "chat": true, "calendar": true, "lessons": true, "cogita": true, "attendance": true }
+      }
+    }
+  ],
+  "unit": { "key": "group", "name": "Class", "from": "class" }
+}

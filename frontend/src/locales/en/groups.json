@@ -1,0 +1,115 @@
+{
+  "blueprint": {
+    "none": "This file has no template for a group.",
+    "noRoles": "The template names no roles.",
+    "tooMany": "A group from a template has at most {max} roles.",
+    "fallbackName": "Group"
+  },
+  "create": {
+    "needName": "Give the group a name.",
+    "nameLong": "The name is too long (at most 120 characters).",
+    "needPassword": "This tab is locked. Sign in again, then create the group.",
+    "noPerson": "This account has no person who could lead the group.",
+    "notInOne": "This step cannot be part of creating a group.",
+    "stageKeys": "Unlocking…",
+    "stageArea": "Preparing the group…",
+    "stageRole": "Preparing the role “{name}”…",
+    "stageLink": "Preparing the link for “{name}”…",
+    "stageSend": "Creating everything in one step…",
+    "stageForm": "Adding the form…",
+    "stageBase": "Adding the knowledge base…",
+    "stageChat": "Starting the chat…",
+    "stageCalendar": "Adding the calendar…"
+  },
+  "new": {
+    "open": "New group",
+    "openSub": "New group inside",
+    "title": "New group",
+    "kind": "What kind of group?",
+    "loading": "Loading…",
+    "from": {
+      "built-in": "ready-made",
+      "device": "saved on this device",
+      "file": "from a file"
+    },
+    "forget": "Remove from this device",
+    "fromFile": "Or a template from a file",
+    "fileWrong": "This file cannot be used: {why}",
+    "notJson": "it is not JSON.",
+    "name": "Name",
+    "nameExample": "e.g. 7a",
+    "parent": "Belongs under",
+    "parentNone": "— on its own —",
+    "usuallyUnder": "Usually under: {what}",
+    "what": "What the group gets",
+    "roles": "Roles",
+    "learns": "learns",
+    "link": {
+      "one": "a link to join, valid {count} day",
+      "other": "a link to join, valid {count} days"
+    },
+    "things": "It also gets",
+    "later": "follows right after",
+    "warnings": {
+      "one": "{count} note on the template",
+      "other": "{count} notes on the template"
+    },
+    "create": "Create the group",
+    "creating": "Creating…",
+    "failed": "The group was not created: {why} Nothing was left behind.",
+    "unknown": "an unknown error.",
+    "waits": "waits until someone is responsible for personal data here"
+  },
+  "thing": {
+    "chat": "a conversation",
+    "channel": "an announcements channel",
+    "calendar": "a calendar",
+    "form": "the form “{name}”",
+    "base": "the knowledge base “{name}”"
+  },
+  "done": {
+    "title": "The group is ready",
+    "links": "Links to join — send each one to the people it is for:",
+    "missing": "Not there yet: {what}. The group shows it, and one button adds it.",
+    "open": "Open the group"
+  },
+  "roles": {
+    "open": "Who does what",
+    "title": "Who does what",
+    "none": "This group has no roles yet.",
+    "locked": "Who is in this role is seen by those who lead it.",
+    "leads": "leads",
+    "makeLead": "Leads from now on",
+    "remove": "Take this role away",
+    "removeAsk": "Take the role “{role}” away from {who}?",
+    "removeLink": "Everyone who came in through this link loses it too.",
+    "add": "Add to this role",
+    "addMade": "Send this link to the person. Whoever opens it first joins this role (valid 30 days).",
+    "linkLabel": "Role",
+    "notYours": "This one did not come in through your link, so only its own leader can change it.",
+    "failed": "That did not work: {why}"
+  },
+  "things": {
+    "title": "From the template",
+    "from": "Made from the template “{name}”.",
+    "complete": "Everything the template brings is there.",
+    "missing": "Still missing: {what}.",
+    "stillMissing": "Still missing after trying: {what}. Try again later.",
+    "go": "Add what is missing",
+    "completing": "Adding…",
+    "waitsController": "A chat starts only once someone is responsible for personal data here. Whoever leads this group or one above it names them in Settings → Data controller; then press the button again."
+  },
+  "save": {
+    "open": "Save as a template",
+    "title": "Save as a template",
+    "says": "Saves the roles, their rights and what the group has — no people and no names of people. It stays on this device, and “New group” offers it; you can also download it as a file.",
+    "name": "Name of the template",
+    "roles": {
+      "one": "{count} role",
+      "other": "{count} roles"
+    },
+    "save": "Save on this device",
+    "download": "Download as a file",
+    "saved": "Saved. “New group” offers it now."
+  }
+}

@@ -113,3 +113,23 @@
 .knowledge-box { border: 1px solid var(--wk-line); border-radius: var(--wk-radius, 8px); padding: 0.75rem 1rem; margin: 0 0 1rem; }
 .knowledge-box.is-problem { border-color: var(--wk-danger); }
 .knowledge-box-link { display: inline-flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* 2026-12-25 — the workshop (scriptorium/workshop/): W toku, the desk, one item at a time, Gotowe / Nowa wersja. Phone first. */
+.ws-home { display: grid; gap: var(--wk-space-5); min-width: 0; }
+.ws-section { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.ws-more { margin: 0; }
+.ws-desk-lists { display: grid; gap: var(--wk-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.ws-desk-list { display: grid; gap: var(--wk-space-2); align-content: start; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); min-width: 0; }
+.ws-desk-list > * { margin: 0; }
+.ws-peek { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.ws-unread { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.ws-queue { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.ws-item { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); min-width: 0; overflow-wrap: anywhere; }
+.ws-item > * { margin: 0; }
+.ws-point { font-size: var(--wk-text-lg); }
+.ws-quote { margin: 0; padding-left: var(--wk-space-3); border-left: 3px solid var(--wk-line); color: var(--wk-muted); }
+.ws-change del { color: var(--wk-muted); }
+.ws-change ins { text-decoration: none; font-weight: 600; }
+.ws-finish { display: grid; gap: var(--wk-space-2); }
+.ws-finish > * { margin: 0; }
+.ws-whom { display: grid; gap: var(--wk-space-2); margin: 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }

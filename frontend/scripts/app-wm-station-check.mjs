@@ -208,7 +208,7 @@ const BASE = JSON.parse(process.env.UPDATE_BASE === '1' ? '{}' : (await import('
 if (process.env.UPDATE_BASE === '1') {
   (await import('node:fs')).writeFileSync(new URL('./app-wm-station-base.json', import.meta.url), JSON.stringify(prints, null, 1) + '\n');
   console.log('fingerprints written');
-} else for (const k of Object.keys(BASE)) { const g = (prints[k] ?? '').split(' ; '), w = BASE[k].split(' ; '); check(`landscape ${k}: the scene's composition (meshes, instances, triangles) as pinned`, prints[k] === BASE[k], `${g.filter((x) => !w.includes(x)).length} entries new, ${w.filter((x) => !g.includes(x)).length} gone (UPDATE_BASE=1 re-takes)`); }
+} else for (const k of Object.keys(BASE)) { const g = (prints[k] ?? '').split(' ; '), w = BASE[k].split(' ; '); check(`landscape ${k}: the scene's composition (meshes, instances, triangles) as pinned`, prints[k] === BASE[k], `${g.filter((x) => !w.includes(x)).length} entries new, ${w.filter((x) => !g.includes(x)).length} gone (UPDATE_BASE=1 re-takes) — new: ${g.filter((x) => !w.includes(x)).slice(0, 3).join(" ; ")} — gone: ${w.filter((x) => !g.includes(x)).slice(0, 3).join(" ; ")}`); }
 
 /* -- 2. Hubs: per level, satellites in the fixed slot order, labs on hubs as modules, hubs pickable --------------------------------- */
 const hubW = X.hubbed(null);

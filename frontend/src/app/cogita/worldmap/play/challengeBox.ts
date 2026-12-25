@@ -37,7 +37,7 @@ export function challengeNeed(w: ChallengeWorld, state: ModelState, target: Chal
     if (life > 0) taking.push(id);
     missing += life;
   }
-  const scope = new Set(target.kind === 'region' ? w.model.regions.get(target.region)?.towers ?? towers : [target.tower, ...towers]);
+  const scope = new Set(target.kind === 'region' ? w.model.regions.get(target.region)?.towers ?? towers : target.kind === 'repeat' ? towers : [target.tower, ...towers]);
   for (const id of scope) all += w.model.towers.get(id)?.groups.length ?? 0;
   return { missing, all: Math.max(all, missing), towers: taking };
 }

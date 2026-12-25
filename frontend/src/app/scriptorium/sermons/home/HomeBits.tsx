@@ -4,7 +4,6 @@
  */
 
 import { useT, type T } from '../../../core/i18n';
-import { viewPath } from '../../../routes';
 import { dateWords } from '../../sermon';
 import { litDayName } from '../litDay';
 import { homePath, reviewPath, sermonPath } from '../modes';
@@ -13,8 +12,8 @@ import type { SermonDesk } from '../useSermonDesk';
 import { placeOfItem, statusOf, type ArchiveItem, type HomeCounts, type Status } from './homeModel';
 
 /** A sermon opens on the one sermon page; another text in its editor. */
-export const itemHref = (libraryId: string, item: ArchiveItem): string =>
-  item.sermon !== null ? sermonPath(libraryId, item.id) : viewPath('scriptorium', libraryId, item.id);
+/** 2026-12-25 (package 8) — every text opens on the one page (its views follow what it has); the editor is reached from there. */
+export const itemHref = (libraryId: string, item: ArchiveItem): string => sermonPath(libraryId, item.id);
 
 export function StatusMark({ status }: { status: Status }) {
   const t = useT();
@@ -35,12 +34,18 @@ export function itemMeta(item: ArchiveItem, t: T, extra: readonly string[] = [])
 }
 
 /** Where it was said, when it is derived from the place of service. */
-export function placeWords(desk: SermonDesk, item: ArchiveItem, t: T): string {
+/**
+ * 2026-12-25 (package 6) — what a row and the way need of a desk: the Library's shelf builds the same from a Scriptorium it only
+ * reads (`library/shelf/useShelf.ts`), without the workshop's parts.
+ */
+export type HomeLook = Pick<SermonDesk, 'library' | 'store' | 'stations' | 'structures' | 'byId' | 'states'>;
+
+export function placeWords(desk: Pick<SermonDesk, 'stations'>, item: ArchiveItem, t: T): string {
   const w = placeOfItem(item, desk.stations);
   return w.place === '' ? '' : w.derived ? t('sermonHome.row.derivedPlace', { place: w.place }) : w.place;
 }
 
-export function ItemRow({ desk, item, label, showPlace = false }: { desk: SermonDesk; item: ArchiveItem; label?: string; showPlace?: boolean }) {
+export function ItemRow({ desk, item, label, showPlace = false }: { desk: Pick<SermonDesk, 'library' | 'stations' | 'states'>; item: ArchiveItem; label?: string; showPlace?: boolean }) {
   const t = useT();
   const place = showPlace ? placeWords(desk, item, t) : '';
   return (

@@ -7,7 +7,7 @@
       "date": "Data ze zgłoszenia"
     },
     "fallbackAny": "Odpowiedź ze zgłoszenia",
-    "noKey": "W tej przeglądarce nie ma klucza z linku. Otwórz pełny link, który dostałeś, jeszcze raz.",
+    "noKey": "Ta przeglądarka nie ma pełnego linku. Otwórz jeszcze raz pełny link, który dostałeś.",
     "checkFailed": "Nie udało się sprawdzić.",
     "blocked": "Ten link jest zablokowany",
     "blockedText": "Było za dużo nieudanych prób potwierdzenia. Jeśli to Twój link, poproś kancelarię o nowy — ten już się nie otworzy.",
@@ -22,7 +22,7 @@
     "start": "Dopisek zaczyna się od „?” albo „#”.",
     "spaces": "Dopisek bez spacji i cudzysłowów.",
     "oneAnchor": "Tylko jedna kotwica „#”.",
-    "key": "Klucz osoby link dopisze sam — usuń „miejsce=…”.",
+    "key": "Własną część adresu osoby link dopisze sam — usuń „miejsce=…”.",
     "empty": "Po „?” albo „#” coś musi stać."
   },
   "portal": {
@@ -41,13 +41,13 @@
     "standsOn": "Formularz stoi na: {pages}. Portalem może być każda publiczna strona tego samego właściciela.",
     "opens": "Link otwiera <code>recreatio.pl/{path}</code>",
     "opensDerived": "Link otwiera <code>recreatio.pl/{path}</code> — tak wychodzi z ustawień, nikt tego nie wybrał.",
-    "how": "Osoba dostaje link do tej strony z własnym kluczem. Bloki „Zgłoszenie osoby\" i „Wiadomość dla osoby\" na tej stronie pokażą jej dane; jeśli ich tam nie ma, jej zgłoszenie pojawi się pod treścią strony. Klucz zostaje w jej przeglądarce i działa też na innych stronach tej organizacji.",
+    "how": "Osoba dostaje własny link do tej strony. Bloki „Zgłoszenie osoby\" i „Wiadomość dla osoby\" na tej stronie pokażą jej dane; jeśli ich tam nie ma, jej zgłoszenie pojawi się pod treścią strony. Dostęp zostaje w jej przeglądarce i działa też na innych stronach tej organizacji.",
     "astray": "Ta strona nie pasuje już do stron, na których stoi formularz — wybierz inną, inaczej zgłoszenie się nie powiedzie.",
     "openPage": "Otwórz tę stronę",
     "ownSummary": "Własny adres — z „#” albo parametrami",
     "ownLabel": "Adres strony po wysłaniu",
     "ownPlaceholder": "np. recreatio.pl/#/events/rocket2026#twoje-zgloszenie",
-    "ownHint": "Wklej adres strony (z listy wyżej) i dopisz za nim: „#nazwa-slajdu” — link otworzy ten slajd (nazwa jak w menu slajdów, np. „#twoje-zgloszenie”), „?s=3” — trzeci slajd, „?part=…” — konkretny moduł. Sam dopisek („#…” albo „?…”) dotyczy strony wybranej wyżej. Klucz osoby link doda sam.",
+    "ownHint": "Wklej adres strony (z listy wyżej) i dopisz za nim: „#nazwa-slajdu” — link otworzy ten slajd (nazwa jak w menu slajdów, np. „#twoje-zgloszenie”), „?s=3” — trzeci slajd, „?part=…” — konkretny moduł. Sam dopisek („#…” albo „?…”) dotyczy strony wybranej wyżej. Własną część adresu osoby link doda sam.",
     "personLink": "Link osoby:",
     "saveAddress": "Zapisz adres",
     "noSuffix": "Bez dopisku",
@@ -66,16 +66,16 @@
     "placeSlide": "Slajd {n}: {label}"
   },
   "bar": {
-    "keyless": "W tym linku brakuje klucza — widać stronę, ale nie Twoje dane. Otwórz pełny link, który dostałeś.",
+    "keyless": "Ten link jest niepełny — widać stronę, ale nie Twoje dane. Otwórz pełny link, który dostałeś.",
     "gone": "Twojego miejsca nie ma — link mógł zostać wycofany, zastąpiony nowym albo stracić ważność. Jeśli dostałeś nowy link (np. SMS-em), otwórz go.",
-    "locked": "Klucz z linku nie pasuje do tego miejsca. Sprawdź, czy link nie urwał się przy kopiowaniu.",
+    "locked": "Ten link nie otwiera tego miejsca. Sprawdź, czy link nie urwał się przy kopiowaniu.",
     "replaced": "<b>Zapisano. Twój link jest teraz nowy</b> — poprzedni przestał działać, na wypadek gdyby trafił pod zły numer. Na tym urządzeniu nic nie musisz robić; na innych otwórz nowy link.",
     "renewed": "<b>Twój link jest teraz nowy</b> — poprzedni przestał działać, żeby nikt, kto go wcześniej widział, nie mógł go użyć. Na tym urządzeniu nic nie musisz robić; na innych otwórz nowy link.",
     "worksUntil": "Link działa do {date}."
   },
   "zone": {
     "submissionWho": "Widzisz to Ty i kancelaria, która prowadzi zapisy.",
-    "noKey": "Bez klucza z adresu nie da się tego otworzyć.",
+    "noKey": "Bez pełnego linku nie da się tego otworzyć.",
     "steps": "Twoje kroki",
     "stepsWho": "Widzisz to Ty i kancelaria.",
     "shared": "Wspólne dla grupy",
@@ -90,10 +90,10 @@
     "failed": "Nie udało się przypisać.",
     "done": "Gotowe. To miejsce jest teraz przypisane do Ciebie — znajdziesz je w swoim koncie, także bez tego linku.",
     "haveAccount": "Masz konto? Po zalogowaniu możesz przypisać to miejsce do siebie — wtedy dotrzesz do niego bez linku.",
-    "needPerson": "Żeby przypisać to miejsce do siebie, potrzebujesz <b>osoby</b> — konto to pęk kluczy, nie człowiek. Załóż ją w zakładce „Role\".",
+    "needPerson": "Żeby przypisać to miejsce do siebie, potrzebujesz <b>osoby</b> — konto tylko przechowuje dostępy, nie jest człowiekiem. Załóż ją w zakładce „Role\".",
     "label": "Przypisz do siebie — kogo dotyczy to miejsce",
     "person": "Osoba · {id}",
-    "hint": "Klucz miejsca zostanie zapakowany kluczem tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę.",
+    "hint": "Twoja przeglądarka zapieczętuje dostęp do tego miejsca dla tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę.",
     "binding": "Przypisywanie…",
     "bind": "Przypisz",
     "ask": "Połączyć to zgłoszenie z kontem, na którym jesteś zalogowany? Wtedy znajdziesz je na koncie także bez linku. Nic nie zostanie połączone, jeśli tego nie wybierzesz; link działa tak czy inaczej.",
@@ -104,8 +104,8 @@
     "noPlace": "Tego miejsca nie ma",
     "noPlaceText": "Link mógł zostać wycofany albo stracić ważność.",
     "yourPlace": "Twoje miejsce",
-    "isKey": "Ten link jest kluczem, nie legitymacją: kto go ma, widzi tę stronę. Nie przekazuj go dalej.",
-    "noKey": "W adresie brakuje klucza — widać, że miejsce istnieje, ale nie jego treść. Otwórz pełny link, ten z drugą częścią po ukośniku.",
+    "isKey": "Kto ma ten link, widzi tę stronę — link nie sprawdza, kim jest. Nie przekazuj go dalej.",
+    "noKey": "Adres jest niepełny — widać, że miejsce istnieje, ale nie jego treść. Otwórz pełny link, ten z drugą częścią po ukośniku.",
     "yourPage": "<b>To jest Twoja strona.</b> Z czasem wszystko będzie się działo tutaj: terminy i spotkania, wiadomości od kancelarii, zgoda na to, co udostępniasz. Wracaj pod ten sam adres — on się nie zmieni."
   },
   "verify": {

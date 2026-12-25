@@ -1,0 +1,100 @@
+{
+  "label": "Co gotowe",
+  "entrances": "Wejścia",
+  "opening": "Otwieranie półek…",
+  "none": "Jeszcze nic tu nie ma.",
+  "count": {
+    "one": "{count} rzecz",
+    "few": "{count} rzeczy",
+    "many": "{count} rzeczy",
+    "other": "{count} rzeczy"
+  },
+  "entrance": {
+    "temat": "Temat",
+    "dzien": "Dzień",
+    "dla-kogo": "Dla kogo",
+    "droga": "Droga"
+  },
+  "line": {
+    "temat": {
+      "one": "{count} pytanie, {filled} z treścią",
+      "few": "{count} pytania, {filled} z treścią",
+      "many": "{count} pytań, {filled} z treścią",
+      "other": "{count} pytania, {filled} z treścią"
+    },
+    "dzien": {
+      "one": "{count} dzień roku liturgicznego",
+      "few": "{count} dni roku liturgicznego",
+      "many": "{count} dni roku liturgicznego",
+      "other": "{count} dnia roku liturgicznego"
+    },
+    "dzienToday": {
+      "one": "{count} dzień roku liturgicznego · dziś {today}",
+      "few": "{count} dni roku liturgicznego · dziś {today}",
+      "many": "{count} dni roku liturgicznego · dziś {today}",
+      "other": "{count} dnia roku liturgicznego · dziś {today}"
+    },
+    "dlaKogo": {
+      "one": "{count} okazja",
+      "few": "{count} okazje",
+      "many": "{count} okazji",
+      "other": "{count} okazji"
+    },
+    "droga": {
+      "one": "{count} miejsce posługi · tekstów: {texts}",
+      "few": "{count} miejsca posługi · tekstów: {texts}",
+      "many": "{count} miejsc posługi · tekstów: {texts}",
+      "other": "{count} miejsca posługi · tekstów: {texts}"
+    },
+    "drogaNone": {
+      "one": "{count} tekst, jeszcze bez miejsca posługi",
+      "few": "{count} teksty, jeszcze bez miejsca posługi",
+      "many": "{count} tekstów, jeszcze bez miejsca posługi",
+      "other": "{count} tekstu, jeszcze bez miejsca posługi"
+    }
+  },
+  "search": {
+    "label": "Szukaj we wszystkim",
+    "placeholder": "Tytuły, plany, transkrypcje, słowa pieśni, książki…",
+    "go": "Szukaj",
+    "hint": "Wpisz słowo: najpierw to, co gotowe, potem to, co jeszcze w warsztacie.",
+    "none": "Nic nie znaleziono.",
+    "finished": "Gotowe",
+    "workshop": "W warsztacie",
+    "books": "Książki i źródła",
+    "fullTexts": "Szukaj też w pełnych tekstach książek",
+    "opening": "Otwieranie tekstów…",
+    "inTexts": "W pełnych tekstach"
+  },
+  "question": {
+    "chapters": "Wyjaśnienia",
+    "sermons": "Kazania",
+    "booklets": "Książeczki",
+    "articles": "Artykuły",
+    "notYet": "jeszcze nic gotowego"
+  },
+  "day": {
+    "today": "Dziś — {day}, {date}",
+    "sunday": "Najbliższa niedziela — {day}, {date}",
+    "nothing": "Na ten dzień jeszcze nic.",
+    "year": "Cały rok",
+    "byDate": "Według dat",
+    "hours": "Godziny tego dnia"
+  },
+  "way": {
+    "filters": "Pokaż",
+    "all": "Wszystko",
+    "series": "Cykle",
+    "booklets": "Książeczki",
+    "articles": "Artykuły",
+    "films": "Filmy"
+  },
+  "actions": {
+    "read": "Czytaj",
+    "listen": "▶ Słuchaj",
+    "print": "Drukuj (LaTeX)",
+    "quote": "Cytuj",
+    "quoted": "Odnośnik skopiowany: wklej go do tekstu."
+  },
+  "where": "Gdzie co jest"
+}

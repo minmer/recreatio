@@ -21,10 +21,13 @@
  *   - changing the mode (embedded -> screen -> page -> embedded) never loses an open panel or a running challenge;
  *   - without the Fullscreen API (iPhone Safari) "screen" falls back to "page";
  *   - 3D (software GL) at 390x844 and 1366x768 besides the simple 2D drawing.
+ *   - 2026-12-25 a repetition round (ARENA.md §4) at 390x844 and 1280x800: no entry while nothing is due; with due cards (?conq=1)
+ *     a row under the tiles of a region's and a tower's box, the arena screen with its own line, tries = the due questions, all right
+ *     → the end "everything due is repeated" inside the stage, back on the map.
  *
  * No browser found: FAIL — unless NO_BROWSER=1 (then SKIP is printed). SHOTS=<dir> also writes PNGs of the key moments.
  */
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildOverlay } from './harness/build.mjs';
@@ -133,6 +136,11 @@ async function measure(api, tag) {
   await api.sleep(450);
   /* 2026-12-24 (MOTION-ORDER M2/M3): the final state is measured — a box, "?" or the book still growing (a slow software-GL frame) first ends. */
   await api.until(`![...document.querySelectorAll('.rg-box, .rg-helppop, .rg-book')].some((e) => e.getAnimations({ subtree: true }).some((a) => a.playState === 'running'))`, 4000);
+  /* 2026-12-25 — and the camera has come to rest: a box that would stand above the stage glides clear once the flight ends (MapView
+     "the camera may glide once"); with software GL that can take a few seconds. The box must stand still for 600 ms (at most 6 s). */
+  { const where = `(() => { const b = document.querySelector('.rg-box:not([inert])'); if (!b) return ''; const q = b.getBoundingClientRect(); return Math.round(q.left) + ',' + Math.round(q.top) + (window.__m3 && window.__m3.busy() ? '*' : ''); })()`;
+    let was = await api.eval(where), still = 0;
+    for (let t = 0; t < 40 && still < 4; t += 1) { await api.sleep(150); const now = await api.eval(where); still = now === was && !String(now).endsWith('*') ? still + 1 : 0; was = now; } }
   const r = JSON.parse(await api.eval(`JSON.stringify(${MEASURE})`));
   for (const b of r.bad) ok(false, `${tag}: ${b}`);
   ok(true, `${tag}: measured`);
@@ -200,14 +208,16 @@ async function scenario(api, vp, m, query, tag) {
   /* 4. More: a full page with one way back; back returns to the box */
   if (await api.eval(`!!document.querySelector('.rg-box [data-rg-action=more]')`)) {
     await api.eval(`document.querySelector('.rg-box [data-rg-action=more]').click()`);
+    /* 2026-12-25 — the page grows out of the box (300 ms; a busy 3D frame can start it late): measure it once it stands */
     await api.sleep(400);
+    await api.until(`(() => { const p = document.querySelector('.rg-more'); return p !== null && p.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'); })()`, 3000);
     const pg = await rect(api, '.rg-more'), st = await rect(api, '.rg-stage');
     ok(pg !== null && st !== null && Math.abs(pg.w - st.w) <= 2 && Math.abs(pg.h - st.h) <= 2, `${tag}: "More" is a page over the whole stage`);
     await measure(api, `${tag} more`);
     await shot(api, `${tag}-more`);
     await api.eval(`document.querySelector('[data-rg-more-back]').click()`);
-    await api.sleep(300);
-    ok(await api.eval(`!document.querySelector('.rg-more') && !!document.querySelector('.rg-box')`), `${tag}: back leaves the page, the box stays`);
+    /* the page shrinks back into the box first (240 ms) */
+    ok(await api.until(`!document.querySelector('.rg-more') && !!document.querySelector('.rg-box')`, 3000), `${tag}: back leaves the page, the box stays`);
   }
   /* 5. the ring opens the travel book with its five sections; Escape closes it */
   await api.eval(`document.querySelector('.rg-ring').click()`);
@@ -278,7 +288,7 @@ async function gestures2d(api, vp, tag) {
   await shot(api, `${tag}-zoomed`);
 }
 
-/* 2026-12-24 (GUARDIANS-ORDER §4–§6) — a challenge of the guardians in the stage: the gathering, the question with the whole screen, no clock, "?" and the book hidden, every guardian gives way, a retreat through the circle. */
+/* 2026-12-24 (GUARDIANS-ORDER §4–§6; 2026-12-25 the arena screen, "Dalej" after every answer) — a challenge of the guardians in the stage: the gathering, the question with the whole screen, no clock, "?" and the book hidden, every guardian gives way, a retreat through the circle. */
 async function attack(api, vp, m, query, tag) {
   await api.size(vp[0], vp[1], vp[0] < 800);
   await api.open(query, 800);
@@ -288,12 +298,14 @@ async function attack(api, vp, m, query, tag) {
   await api.until(`!!document.querySelector('.rg-box [data-rg-action=challenge]')`, 6000);
   ok(await api.eval(`!document.querySelector('[data-play-predict], [data-play-self-pick], [data-play-battle-size]')`), `${tag}: no prediction, no self-rating, no size page`);
   await api.eval(`document.querySelector('.rg-box [data-rg-action=challenge]').click()`);
-  /* the gathering: the map with one line; a tap skips it */
-  ok(await api.until(`!!document.querySelector('[data-ch-moment=gather]')`, 3000), `${tag}: the guardians gather first (one line over the map)`);
+  /* 2026-12-25 (owner, ARENA.md): the map fades out, the arena fades in — the whole screen; the guardians step into it (one line); a tap skips it */
+  ok(await api.until(`!!document.querySelector('.rg-stage .rg-duel [data-ch-moment=gather]')`, 3000), `${tag}: the arena screen opens; its guardians step in (one line)`);
+  ok(await api.until(`!!document.querySelector('.rg-duel .rg-duel-arena .cg-arena')`, 6000), `${tag}: the arena stands behind it`);
   await shot(api, `${tag}-gather`);
   await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`);
   ok(await api.until(`!!document.querySelector('.rg-stage .rg-run [data-ch-screen]:not(.is-away)')`, 6000), `${tag}: the question lives inside .rg-stage`);
   ok(await api.eval(`!document.querySelector('[role=timer], progress, .cg-play-clock')`), `${tag}: no countdown`);
+  ok(await api.eval(`(() => { const a = document.querySelector('.rg-duel .rg-duel-arena .cg-arena'); const r = a && a.getBoundingClientRect(); return !!r && r.width > 100 && r.height > 100 && !!document.querySelector('.rg-duel-foot [data-rg-tries]'); })()`), `${tag}: the arena stays the background of the question; the tries at its foot`);
   /* during a question "?" and the travel book are not visible (adapt the selectors to the two buttons) */
   ok(await api.eval(`![...document.querySelectorAll('[data-rg-ring], [data-rg-help]')].some((e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && (at === e || e.contains(at)); })`), `${tag}: "?" and the travel book are hidden during a question`);
   /* A top region: its sub-regions one by one (each a stage of at most ~12 guardians) — dozens of questions and their moments. */
@@ -301,6 +313,8 @@ async function attack(api, vp, m, query, tag) {
   for (let i = 0; i < 700; i += 1) {
     if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
     if (await api.eval(`!!document.querySelector('[data-ch-moment]')`)) { await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`); await api.sleep(150); continue; }
+    /* 2026-12-25: every answer waits on the card for "Dalej" (right ones too) */
+    if (await api.eval(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]')`)) { await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]').click()`); await api.sleep(150); continue; }
     const card = await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? null`);
     if (card === null) { await api.sleep(150); continue; }
     if (n === 0) {
@@ -349,6 +363,63 @@ async function attack(api, vp, m, query, tag) {
     await api.sleep(500);
     ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]')`), `${tag}: back on the map after retreating`);
   }
+}
+
+/* 2026-12-25 (owner: "a repetition should be a contest with the guardians … only the guardians come who have something to repeat";
+   documentation/world-map/ARENA.md §4) — a repetition round: the entry is a quiet row under the box's tiles, only while something is
+   due there (?conq=1: every begun tower counts as conquered, its unknown cards are due); the same arena screen, its own words, tries =
+   the due questions; all right → "everything due is repeated" inside the stage; back on the map. */
+const PL = JSON.parse(readFileSync(new URL('../src/locales/pl/cogitaChallenge.json', import.meta.url), 'utf8'));
+async function repetition(api, vp, tag) {
+  const touch = vp[0] < 800;
+  await api.size(vp[0], vp[1], touch);
+  await api.open('gfx=simple', 800);
+  ok(await ready(api), `${tag}: page ready`);
+  /* a tower nobody has begun (level 0 in the model; the harness seeds the first 35 % of the world's order): nothing due there, no entry */
+  const last = await api.eval(`[...window.__h.model.state.towers].find(([, tw]) => tw.level === 0)?.[0] ?? null`);
+  await place(api, 'place', last);
+  await api.until(`document.querySelector('.rg-box')?.dataset.rgBoxKey === ${JSON.stringify('place:' + last)}`, 6000);
+  ok(await api.eval(`!!document.querySelector('.rg-box') && !document.querySelector('[data-rg-repeat]')`), `${tag}: nothing due — no repetition entry (${last})`);
+  await api.open('gfx=simple&conq=1', 800);
+  ok(await ready(api), `${tag}: page ready (due cards)`);
+  await place(api, 'region', 'h:0');
+  ok(await api.until(`!!document.querySelector('.rg-box [data-rg-repeat=region]')`, 6000), `${tag}: a region's box offers the repetition`);
+  await measure(api, `${tag} region box with the repetition row`);
+  const row = JSON.parse(await api.eval(`JSON.stringify((() => { const b = document.querySelector('.rg-box [data-rg-repeat=region]'), tiles = document.querySelector('.rg-box .wk-above-actions'); return { n: Number(b.dataset.rgRepeatCount), text: b.textContent, after: !!tiles && !!(tiles.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) }; })())`));
+  ok(row.n > 0 && row.text.includes(String(row.n)) && row.after, `${tag}: the row names how many questions and stands under the tiles (${JSON.stringify(row)})`);
+  await shot(api, `${tag}-region-box`);
+  await api.eval(`document.querySelector('.rg-box [data-rg-repeat=region]').click()`);
+  ok(await api.until(`document.querySelector('.rg-stage .rg-duel [data-ch-moment=gather]')?.textContent.includes(${JSON.stringify(PL.repeat.gather)}) === true`, 3000), `${tag}: the arena screen opens with the repetition's own line`);
+  ok(await api.until(`!!document.querySelector('.rg-duel .rg-duel-arena .cg-arena')`, 6000), `${tag}: the same arena stands behind it`);
+  const tries = await api.eval(`document.querySelector('.rg-duel-foot [data-rg-tries]')?.getAttribute('aria-label') ?? ''`);
+  ok(tries.includes(` ${row.n} `) || tries.endsWith(` ${row.n}`), `${tag}: the tries are the due questions (${tries})`);
+  let n = 0;
+  for (let i = 0; i < 400; i += 1) {
+    if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
+    if (await api.eval(`!!document.querySelector('[data-ch-moment]')`)) { await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`); await api.sleep(120); continue; }
+    if (await api.eval(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]')`)) { await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]').click()`); await api.sleep(120); continue; }
+    if (await api.eval(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`)) {
+      await api.eval(`[...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')].find((b) => b.textContent.trim() === 'Ten dobry')?.click()`);
+      n += 1;
+    }
+    await api.sleep(150);
+  }
+  ok(await api.until(`!!document.querySelector('.rg-stage [data-ch-end=done][data-ch-repeat]')`, 8000) && n >= 1 && n <= row.n, `${tag}: all right — no question twice (${n} answers for ${row.n} due; one may cover another), the end inside the stage`);
+  ok(await api.eval(`document.querySelector('[data-ch-end]')?.textContent.includes(${JSON.stringify(PL.repeat.doneTitle)}) === true`), `${tag}: the end says everything due is repeated`);
+  await shot(api, `${tag}-end`);
+  await api.eval(`document.querySelector('[data-ch=map]').click()`);
+  await api.sleep(900);
+  ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen], .rg-duel')`), `${tag}: back on the map`);
+  /* a tower's box: the same row for that tower */
+  const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers.slice(0, 12))`));
+  let found = null;
+  for (const id of towers) {
+    await place(api, 'place', id);
+    await api.sleep(500);
+    if (await api.eval(`!!document.querySelector('.rg-box [data-rg-repeat=tower]')`)) { found = id; break; }
+  }
+  ok(found !== null, `${tag}: a tower's box offers the repetition of that tower (${found})`);
+  if (found !== null) await measure(api, `${tag} tower box with the repetition row`);
 }
 
 async function persistence(api, tag) {
@@ -408,6 +479,7 @@ try {
   await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded challenge');
   console.log('390x844 screen challenge 3D');
   await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen challenge 3D');
+  for (const vp of [[390, 844], [1280, 800]]) { const tag = `${vp[0]}x${vp[1]} repetition`; if (!want(tag)) continue; console.log(tag); await repetition(api, vp, tag); }
   for (const vp of [[1366, 768], [390, 844]]) { const tag = `${vp[0]}x${vp[1]} 2D gestures`; if (!want(tag)) continue; console.log(tag); await gestures2d(api, vp, tag); }
   await persistence(api, 'mode changes');
   await noFullscreen(api, 'no Fullscreen API');

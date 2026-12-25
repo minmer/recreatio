@@ -23,13 +23,15 @@
 
 import { certificateValue } from './access';
 import {
-  aad, Field, fromBase64Url, KEY_SIZE, signCanonical, toBase64Url, unwrapKey, wrapKey
+  aad, Field, fromBase64Url, KEY_SIZE, signCanonical, toBase64Url, wrapKey
 } from '../core/crypto';
 import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
-import type { Ring, SealedRole } from '../core/keys';
+import { writeHeld } from '../core/heldGrants';
+import { heldEpochAad, openEnvelope, type HeldWrite, type Ring, type SealedRole } from '../core/keys';
 import { t } from '../core/i18n';
-import { call, Unreachable, WorkspaceError } from '../core/session';
+import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
+import type { Send } from '../core/send';
 
 /**
  * Die AAD des Epochenschlüssels — an EINER Stelle, wie in `keys.ts`.
@@ -303,14 +305,16 @@ export async function signedCertificate(ring: Ring, what: {
  * bekommen; der hat nur die Hülle.
  */
 export async function createArea(
-  ring: Ring, person: SealedRole, name: string, parentAreaId?: string, options: { personal?: boolean } = {}
+  ring: Ring, person: SealedRole, name: string, parentAreaId?: string, options: { personal?: boolean } = {},
+  /** P5 — der Weg hinaus: gleich an den Dienst, oder eingesammelt für eine Anfrage (`core/send.ts`). */
+  send: Send = call
 ): Promise<{ areaId: string; epoch: number; key: Uint8Array }> {
   const areaId = newId();
   const key = crypto.getRandomValues(new Uint8Array(KEY_SIZE));
 
   const wrapped = await wrapKey(fromBase64Url(person.wrapPublicKey), epochAad(areaId, 1), key);
 
-  await call('/workspace/area', {
+  await send('/workspace/area', {
     method: 'POST',
     body: JSON.stringify({
       areaId,
@@ -339,7 +343,10 @@ export async function createArea(
 interface SealedEpoch {
   readonly roleId: string;
   readonly epoch: number;
-  readonly sealedBlob: string;
+  /** Der RSA-Umschlag — `null`, wenn der Betreiber ihn geleert hat (0154). */
+  readonly sealedBlob: string | null;
+  /** 0154 — derselbe Schlüssel unter dem Schlüssel der Rolle. Ein Dienst von vorher schickt es nicht. */
+  readonly sealedHeld?: string | null;
 }
 
 /**
@@ -366,26 +373,29 @@ export async function myEpochKeys(ring: Ring, areaId: string, from: From = 'serv
   const out = new Map<number, Uint8Array>();
 
   // Je Rolle EINMAL auspacken: der RSA-Schlüssel wird sonst je Epoche neu
-  // geöffnet, und das ist der teure Teil.
-  const privates = new Map<string, Uint8Array>();
+  // geöffnet, und das ist der teure Teil. 0154: und nur, wenn die zweite Hülle fehlt oder nicht aufgeht.
+  const privates = new Map<string, Promise<Uint8Array>>();
+  const toHold: HeldWrite[] = [];
 
   for (const held of keys) {
-    if (out.has(held.epoch)) continue;
+    if (out.has(held.epoch) || !ring.has(held.roleId)) continue;
 
     try {
-      let key = privates.get(held.roleId);
-      if (key === undefined) {
-        key = await ring.wrapPrivate(held.roleId);
-        privates.set(held.roleId, key);
-      }
-
-      out.set(held.epoch, await unwrapKey(
-        key, epochAad(areaId, held.epoch), fromBase64Url(held.sealedBlob)));
+      const wrapPrivate = (): Promise<Uint8Array> => {
+        let key = privates.get(held.roleId);
+        if (key === undefined) { key = ring.wrapPrivate(held.roleId); privates.set(held.roleId, key); }
+        return key;
+      };
+      const got = await openEnvelope(ring.keyOf(held.roleId), wrapPrivate, epochAad(areaId, held.epoch),
+        heldEpochAad(areaId, held.epoch), held.sealedBlob, held.sealedHeld);
+      out.set(held.epoch, got.key);
+      if (got.held !== null) toHold.push({ holderRoleId: held.roleId, keyKind: 'epoch', keyRef: areaId, epoch: held.epoch, sealedHeld: got.held });
     } catch {
       // Nicht für uns, oder beschädigt. Beides ist ein Befund und kein Absturz.
     }
   }
 
+  if (from === 'service') void writeHeld(whoNow(), toHold);
   return out;
 }
 
@@ -405,11 +415,12 @@ async function grantTo(
   key: Uint8Array,
   member: Member,
   issuerRoleId: string,
-  capability: Capability = 'write'
+  capability: Capability = 'write',
+  send: Send = call
 ): Promise<void> {
   const wrapped = await wrapKey(fromBase64Url(member.wrapPublicKey), epochAad(areaId, epoch), key);
 
-  await call(`/workspace/area/${encodeURIComponent(areaId)}/grant`, {
+  await send(`/workspace/area/${encodeURIComponent(areaId)}/grant`, {
     method: 'POST',
     body: JSON.stringify({
       roleId: member.roleId,
@@ -453,6 +464,17 @@ export async function joinArea(
     await grantTo(ring, areaId, epoch, key, member, issuerRoleId, capability);
   }
 }
+
+/**
+ * P5 — dasselbe mit einem Schlüssel, der schon in der Hand ist: ein Bereich, der eben (in derselben Anfrage) entsteht,
+ * hat beim Dienst noch keine Epoche, die man holen könnte. Eine Epoche, ein Zertifikat.
+ */
+export const joinAreaWithKey = (
+  ring: Ring, areaId: string, epoch: number, key: Uint8Array,
+  role: { readonly id: string; readonly kind: Member['kind']; readonly wrapPublicKey: string },
+  issuerRoleId: string, capability: 'read' | 'write' | 'admin', send: Send = call
+): Promise<void> =>
+  grantTo(ring, areaId, epoch, key, { roleId: role.id, kind: role.kind, wrapPublicKey: role.wrapPublicKey, capabilities: [] }, issuerRoleId, capability, send);
 
 /* -- Die Gestalt eines Bereichs (0035) ------------------------------------- */
 

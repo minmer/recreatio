@@ -41,6 +41,7 @@ import { TextWorkBox } from './work/UnitContext';
 import { WorkView } from './work/WorkView';
 import { EMPTY_KNOWLEDGE } from './work/workKnowledge';
 import { keyOf } from '../core/dayMath';
+import { FinishBar } from './workshop/FinishBar';
 
 function defaults(kind: string, preset: Record<string, unknown>): EntryData {
   const base: EntryData = kind === 'text' ? { status: 'draft' }
@@ -153,6 +154,8 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
       )}
       {draft.failed !== null && state !== 'stale' && <p className="wk-error">{draft.failed}</p>}
       {readOnly && <p className="wk-note">{t('scriptorium.type.readOnly')}</p>}
+      {/* 2026-12-25 — „Gotowe" and „Nowa wersja" (workshop/FinishBar.tsx) */}
+      {saved !== undefined && (kind === 'text' || kind === 'project') && <FinishBar ring={me.ring} store={store} library={library} entry={live} setStatus={(status) => set({ status })} />}
     </header>
   );
 

@@ -398,3 +398,75 @@ and the tower she stands beside (`personTower`) — it hung over the sign and hi
 first frame waits for a quiet moment (`FIRST_QUIET_MS` 1 s at most) and the terrain's program is compiled with the others (a hidden
 empty mesh): without parallel shader compiling the first frame waits for every program — seconds on software rendering — and a
 review opened while the map still loads froze until then.
+
+## A story or laboratory not open yet: its own symbol with a lock (2026-12-25)
+
+Owner: "If a story or a laboratory isn't able for me, it should be shown but with … a sign that it's closed … You can click on it and
+then … get all the information needed to conquer it." Before, a closed story often showed only as its person's small lock.
+
+- **Which are closed.** `rgView.closedOf` gives `RegionLayer.closed`:
+  - a story by the map's rule (`storyWaits`: a required tower not conquered and the story not finished);
+  - a laboratory while it misses needed towers (`LabLayer.open`).
+
+  MapView refines it (`closedNow`):
+  - on the learner's own map a story is closed exactly while her person has the lock (GUARDIANS-ORDER §7: begun or nothing missing
+    is open);
+  - a laboratory he already builds on (stage > 0) is his, not closed.
+
+  Nobody learning (`noLearner`): nothing is closed.
+- **The sign.** Each keeps its own symbol (the story's flag, disc or gate, the laboratory's ruin or house) and gets the closed
+  badge at its top right: the people's lock (`rgGuardians.drawTalk('lock')`) on a disc of the surface with an ink ring, 8.5 px
+  radius at every zoom (`rgDraw.drawLockBadge`, `BADGE_R`; `drawClosedBadge` for 2D), faded with a faded symbol:
+  - 2D: buildings, hub satellites, route start flags (`drawMarks`, `drawRoutes`; a closed flag's tap box takes in its badge) and
+    laboratories (`labMark.drawLabMarks`, `closed`);
+  - 3D: `M3Building.closed` / `M3Lab.closed`, drawn in the overlay over the building's top (`Map3D.drawOverlay`), only while the
+    building is at least 6 px wide on the screen (half width `BADGE_MIN` = 3): no lock floats over nothing.
+
+  A closed story of the focus whose sign stands nowhere else at this level gets its flag with the lock where it begins
+  (`RegionLayer.startSigns`, in 3D a gate `~begin:<id>`). So a closed story is never only a lock on the ground.
+- **A tap opens its box** (the story's or the laboratory's, never the tower box), with `closedPart`:
+  - "Closed for now", and what opens it: for a story, her needed towers not conquered (by the map's rule, its required ones); for a
+    laboratory, the missing needed towers and how many of them its rule still asks;
+  - each tower as a row that shows and selects that tower (`pickTower`), at most 4 (`CLOSED_SHOWN`; all of them on its page, "⋯");
+  - "Show me the way to …": the first tower is chosen and the camera takes in its whole way ("Pokaż całą drogę", `leadTo`).
+
+  The person's own words and buttons stay ("N Fragen beantworten", "Kennenlernen"). A laboratory can still be entered (STAGE L9),
+  but its "Go in" becomes the quieter outlined button while it is closed. Words: `cogitaRegions.closed.*`.
+
+## The whole island rests (2026-12-25)
+
+Owner: "if I'm really in the full view of the whole island … a single person hasn't to be animated … they should be calculated where
+they are, so that if I'm zooming in and zooming out, that nothing changes … everything has to be fluent on a PC and on a phone."
+
+- **The island** means: the map shows regions of regions (`input.level` < 2), or the camera is at the island's distance
+  (`levelOf(dist, steps) === 0`, above the first step).
+- **What still moves there:** only what means something.
+  - The next step's light and the newcomer's house arrow (`.mo-glow`, W8).
+  - A change the learner caused: basins W9, a tower growing, the guardians' moments (`gf.until`), talks, an outline fading.
+  - The M/W answers to a tap.
+  - Nothing loops: the shader clock `uTime` is 0, so there is no water ripple, sway or field pulse. The gems, breathing fields and
+    station pulses have been off since MOTION-ORDER §4.
+- **People stand.** A person's spot is a pure function of a clock: `m3Walkers.walkerAt(w, now, motion, clock)`.
+  - `WalkClock` (Map3D `walk`) stops when the island comes into view. When a region of towers is shown it runs on from the same
+    moment. So zooming in or out never moves anyone, and she walks on from the spot where she stood.
+  - While she stands, her legs are still (no step).
+  - No pulse frames come while the clock is held (`schedulePulse`).
+  - A story that leads her (`lead`) still holds her where the story left her.
+  - In 2D, people were already drawn standing (`walkerAt(…, 'off')`).
+- **No frame at rest.**
+  - 3D: 0 frames in 2 s at the island, also with people. Before, there was a frame every 40 ms (desktop) or 66 ms (phone) for as
+    long as one person walked anywhere on the map.
+  - The 2D map lies paused under the 3D one. It no longer asks for a frame on every camera cut (`WorldPillars.request`) and draws at
+    once when it is shown again. This was the motion check's occasional "390×844 3D at rest: 1 frame".
+- **A flight stopped after one step** when it started while a rest frame was waiting (`Map3D.kick`, `rafRest`). kick() saw a
+  pending frame and returned, but a rest frame does not chain the loop. Now kick() replaces a waiting rest frame.
+  - With people walking, a rest frame was waiting most of the time. So `show('region')`, a search result or "show the whole way"
+    often left the camera where it was, with `busy()` true, until the next touch.
+- **Measured** in headless Chrome with software GL, so only before/after counts (`n=600` with people, 390×844):
+  - At the island at rest: 5 frames in 2 s before, 0 now.
+  - A pan or zoom at the island costs the same as before: about 280 ms between frames and 8 ms of script per frame.
+  - A region of towers costs the same as before. The faster "before" pans there came from the stalled flight: the camera never
+    reached the region.
+- **Checks:** `app-wm-motion-check` 9, the island with people (`w=hubs`, `n=600&eps=8`; 2D and 3D; 390×844 and 1280×800).
+  - 0 frames in 2 s at the island, and nobody moves.
+  - In a region of towers they walk on, with no step beyond their pace.

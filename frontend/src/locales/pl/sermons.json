@@ -242,10 +242,10 @@
     }
   },
   "publish": {
-    "target": "Gdzie czytają odwiedzający",
+    "target": "Gdzie się to czyta",
     "chooseTarget": "— wybierz —",
-    "targetHint": "Powstaje tam publiczne wydanie kazania; oryginał z Twoimi notatkami zostaje tutaj.",
-    "noTarget": "Żeby publikować, potrzebujesz Skryptorium w publicznym obszarze (który mogą czytać odwiedzający stronę), gdzie możesz pisać.",
+    "targetHint": "Powstaje tam wydanie: w publicznym obszarze dla każdego odwiedzającego, w obszarze grupy dla jej członków. Oryginał z Twoimi notatkami zostaje tutaj.",
+    "noTarget": "Żeby dać tekst innym, potrzebujesz Skryptorium w innym obszarze, gdzie możesz pisać: publicznego dla wszystkich, grupy dla jej członków.",
     "makeTarget": "Otwórz skryptoria",
     "waiting": "To Skryptorium jeszcze nic nie pokazuje odwiedzającym: starsze wpisy czekają na Twoją decyzję. Zgoda obejmuje wszystko, co w nim jest.",
     "settle": "Pokaż to Skryptorium odwiedzającym",

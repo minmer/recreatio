@@ -43,6 +43,8 @@ class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
 
 const q = new URLSearchParams(location.search);
 const NP = Number(q.get('n') ?? 86);
+/* 2026-12-25: ?conq=1 — every tower begun counts as conquered in the map's state, so its unknown cards are due (a repetition round to look at). */
+const conq = q.get('conq') === '1';
 try { if (q.get('light') !== null) localStorage.setItem('cg-wm-light', q.get('light')!); else localStorage.removeItem('cg-wm-light'); } catch { /* no storage */ }
 
 /** A generated world with an area hierarchy (for 600 towers). */
@@ -163,7 +165,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     learner.answers = m;
   }, [d]);
   const model = useWorldModel({ world: d.world, lines: d.lines, cards, map: d.data.map, settings: null, lang: 'pl', learner: learner as never, rules: RULES });
-  const state = useMemo(() => { const lv: Record<string, number> = {}; if (model.state) for (const [id, tw] of model.state.towers) lv[id] = Math.min(2, tw.level); return stateOf(d.world, d.lines, fakeLearner({ knowness: {}, levels: lv }), { levels: 2, knownShare: 0.8 }); }, [model.state, d]);
+  const state = useMemo(() => { const lv: Record<string, number> = {}; if (model.state) for (const [id, tw] of model.state.towers) lv[id] = conq && tw.level > 0 ? 2 : Math.min(2, tw.level); return stateOf(d.world, d.lines, fakeLearner({ knowness: {}, levels: lv }), { levels: 2, knownShare: 0.8 }); }, [model.state, d]);
   const play = { learner: learner as never, cardsByGroup: byGroup as never, onTrain: (tw: readonly string[]) => { (H.__h as { trained?: unknown }).trained = tw; } };
   useEffect(() => {
     Object.assign(H.__h, { model, map: mapRef, enter, exit, mode: () => full, d: { regions: d.data.map.regions.map((r) => ({ key: r.key, towers: r.towers.length, children: r.children.length })), nodes: [...d.data.map.nodes.values()].map((r) => ({ key: r.key, towers: r.towers, children: r.children })), towers: [...d.world.places.keys()], needs: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.needs])), cards: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.cards])), stories: d.data.layers.stories.map((s) => s.id) } });
@@ -217,6 +219,9 @@ function App() {
         ? { ...e, needs: e.parts[1]!.towers.slice(0, 2), needRefs: e.parts[1]!.towers.slice(0, 2), before: 'Zanim opowiem: czy wiesz, skąd bierze się węgiel?', welcome: 'Dobrze — teraz mogę opowiadać.' }
         : { ...e, needs: known, needRefs: known }] as const));
       return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes }, ins); }
+    /* 2026-12-25 (PATHS.md §5): `?eps=<n>` — a generated world with n stories (episodes) through towers spread over it (the stories' net). */
+    const eps = Number(q.get('eps') ?? 0);
+    if (eps > 0 && NP !== 86 && w !== 'gospels') { const P = (i: number) => `p${((i % NP) + NP) % NP}`; return dataOf(generated(NP), { episodes: Array.from({ length: eps }, (_, k) => { const b0 = (k * 37) % NP; return { id: `ep${k}`, name: `Opowieść ${k + 1}`, parts: [{ id: 'a', name: 'A', towers: [P(b0), P(b0 + 3), P(b0 + 11), P(b0 + 23), P(b0 + 40)] }], checkpoints: [], towers: [] }; }) }); }
     return dataOf(w === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP));
   });
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);

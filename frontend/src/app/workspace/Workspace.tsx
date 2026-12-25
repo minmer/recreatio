@@ -67,6 +67,7 @@ const LampsApp = lazy(() => import('../lamps/LampsApp'));
 /* 0137 — Wspólnoty: die geführte Einrichtung, die Struktur (React Flow) — erst, wenn man sie öffnet. */
 const Communities = lazy(() => import('../communities/Communities').then((m) => ({ default: m.Communities })));
 const SprawyView = lazy(() => import('../reports/Sprawy').then((m) => ({ default: m.SprawyView })));
+const PeopleView = lazy(() => import('../people/PeopleView'));
 
 export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   /* 0111 — angemeldet und die Seite zu sehen: „w aplikacji" (für „Wyślij, gdy będzie online" und wer es teilt). */
@@ -254,6 +255,7 @@ function Inside({ view, trail, desk, who, onChanged }: {
   if (view === 'roles') return <RoleGraph who={who} />;
   if (view === 'areas' && desk !== null) return <Areas who={who} trail={trail} desk={desk} />;
   if (view === 'wspolnoty') return <Suspense fallback={<Loading />}><Communities who={who} trail={trail} /></Suspense>;
+  if (view === 'people') return <Suspense fallback={<Loading />}><PeopleView who={who} trail={trail} /></Suspense>;
   /* 0094 — die Adresse eines Widoks führt dorthin, wo er jetzt steht: der eines Bereichs in den Bereich, jeder andere nach Hause. */
   if (view === 'widok') {
     const area = /^area:(.+)$/.exec(trail[0] ?? '')?.[1];

@@ -305,7 +305,8 @@
     },
     "stageSave": "Zapisywanie…",
     "notSaved": "Nie zapisano wspólnoty ({why}).",
-    "viewNotSaved": "„{name}”: widok jednostki nie zapisany ({why})."
+    "viewNotSaved": "„{name}”: widok jednostki nie zapisany ({why}).",
+    "isGroup": "Ta grupa powstała z wzoru. Nie stanie się wspólnotą: to, co wie o swoich rolach, by przepadło."
   },
   "rights": {
     "lead": {
