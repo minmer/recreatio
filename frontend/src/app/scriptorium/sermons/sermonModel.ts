@@ -12,6 +12,7 @@
  * </code>
  */
 
+import { isRevisionDraft } from '../../library/finished';
 import { anyOverlap, parseBible, type BibleSpan } from '../../library/bible';
 import { AUDIENCES, itemsOf, SERMON_KINDS, str, tagsOf, type EntryData, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { ancestors, readWork, type Dimension, type WorkLook, type WorkModel, type WorkNode } from '../work/workModel';
@@ -180,7 +181,9 @@ function structuresIn(look: SermonLook): { byText: ReadonlyMap<string, readonly 
   const byText = new Map<string, Place[]>();
   const list: WorkModel[] = [];
   for (const project of all) {
-    if (project.kind !== 'project') continue;
+    /* 2026-12-25 — an index (an entrance) and a draft of a new version are no structures: places, "is a sermon", breadcrumbs,
+       previous/next, counts, print and publishing all leave them out from here (`library/finished.ts`). */
+    if (project.kind !== 'project' || str(project.data, 'projectType') === 'index' || isRevisionDraft(project)) continue;
     const model = readWork(project, look);
     list.push(model);
     for (const node of model.nodes.values()) {
@@ -195,14 +198,13 @@ function structuresIn(look: SermonLook): { byText: ReadonlyMap<string, readonly 
 
 export const placesOf = (textId: string, look: SermonLook): readonly Place[] => structuresIn(look).byText.get(textId) ?? [];
 
-/** Ist dieses Projekt eine Struktur von Kazania? So genannt, mit Rodzaj der Kazania — oder eines ihrer Teile ist eines. */
-export const isSermonProject = (project: LibEntry): boolean =>
-  SERMON_PROJECTS.has(str(project.data, 'projectType')) || tagsOf(project.data, 'kinds').length > 0;
+/** Ist dieses Projekt eine Struktur von Kazania? 2026-12-25 — only by its type (retreat, roraty, series): "has some kinds" no longer counts. */
+export const isSermonProject = (project: LibEntry): boolean => SERMON_PROJECTS.has(str(project.data, 'projectType'));
 
 /** Ist dieser Text ein Kazanie? Er hat ein Wygłoszenie, einen Rodzaj, einen liturgischen Tag — oder steht in einer Struktur von Kazania. */
 export function isSermon(text: LibEntry, look: SermonLook): boolean {
   /* 2026-12-23 — a building block is not a sermon (sermons include it). */
-  if (text.kind !== 'text' || isBlock(text)) return false;
+  if (text.kind !== 'text' || isBlock(text) || isRevisionDraft(text)) return false;
   if (tagsOf(text.data, 'kinds').length > 0 || str(text.data, 'litDay') !== '' || str(text.data, 'konspekt') !== '') return true;
   return sermonDeliveries(text, look).length > 0 || placesOf(text.id, look).some((p) => isSermonProject(p.model.project));
 }

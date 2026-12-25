@@ -23,6 +23,8 @@
  * ihnen wird abgewiesen, mit dem Format, in das sie gehört.
  */
 
+import { indexWarnings, repeatsCore, repeatsCoreLine } from './archiveChecks';
+import { mergeOpenPoints } from './openPoints';
 import { readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
 import { t } from '../core/i18n';
 import { isUuid } from '../library/library';
@@ -94,6 +96,9 @@ function readTypeFields(value: unknown, where: string, warn: (line: string) => v
     const key = typeof raw.key === 'string' ? raw.key.trim() : '';
     if (!FIELD_KEY.test(key)) { warn(t('scriptorium.json.warn.badKey', { where, key })); continue; }
     if (CORE_KEYS.has(key)) { warn(t('scriptorium.json.warn.coreKey', { where, key })); continue; }
+    /* 2026-12-25 — a field that repeats what every text has (audience, series, day …): kept, but said (`archiveChecks.ts`). */
+    const core = repeatsCore(key, typeof raw.label === 'string' ? raw.label : '');
+    if (core !== null) warn(repeatsCoreLine(where, key, core));
     if (out.some((f) => f.key === key)) { warn(t('scriptorium.json.warn.duplicate', { where, key })); continue; }
     const type = String(raw.type ?? 'line');
     if (!(TEXT_TYPE_FIELD_TYPES as readonly string[]).includes(type)) { warn(t('scriptorium.json.warn.badType', { where, key, type, types: TEXT_TYPE_FIELD_TYPES.join(', ') })); continue; }
@@ -464,6 +469,8 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   /* 2026-12-23 — merges, removed items, replaced lists, removed entries with their safeguards, moved deliveries (`importFix.ts`). */
   const fix = applyFixes(planned, base as ImportBase & { all?: () => readonly LibEntry[] }, ops.requests, incoming, { published: ctx.published, emptyBase: ctx.emptyBase });
   planned = { ...planned, drafts: fix.drafts, updated: planned.updated + fix.added };
+  /* 2026-12-25 — open points: an import adds them, never answers, reopens or removes an answered one (`openPoints.ts`). */
+  mergeOpenPoints(planned.drafts, (id) => base.get(id));
   /* 2026-12-23 — a board or a picture changes key by key: `mergeObjectField` in libraryJson. */
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
@@ -506,7 +513,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   /* 2026-12-20 — was an einem Kazanie neu ist, prüft der Autor, bevor es öffentlich wird. */
   markProposals(keep, base as ImportBase & { backlinks?: (id: string) => readonly LibEntry[] });
   const dropped = planned.drafts.length - keep.length;
-  planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base)] };
+  planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base), ...indexWarnings(keep, (base as ImportBase & { all?: () => readonly LibEntry[] }).all?.() ?? [])] };
   /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */
   const projectOf = (kind: string, data: Readonly<Record<string, unknown>>, id: string): string | undefined =>
     kind === 'project' ? id : ids(data, 'project')[0];

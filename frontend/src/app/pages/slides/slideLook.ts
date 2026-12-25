@@ -383,6 +383,11 @@ export interface Look {
   readonly lang?: Lang;
   /** 2026-11-06 — der Entwurf der Seite als Raster (Farben, Schrift, Titel, Band, Bausteine): `pageStyle.ts`. */
   readonly style?: PageStyle;
+  /**
+   * 2026-12-25 — DIE GANZE SEITE (`PageWhole.tsx`): eine Seite mit Bausteinen, die nur ihren ersten Baustein zeigt — unter dem
+   * Menü bis zum Rand des Fensters. Hier statt in `slug.page_mode`: kein neuer Wert dort, keine Migration.
+   */
+  readonly whole?: boolean;
 }
 
 /**
@@ -466,7 +471,8 @@ export function readLook(json: string | null | undefined): Look {
       ...(one.show === undefined || one.show === null ? {} : { show: one.show }),
       ...(deck === undefined || deckJson(deck) === undefined ? {} : { deck }),
       ...(isLang(one.lang) ? { lang: one.lang } : {}),
-      ...(style === undefined ? {} : { style })
+      ...(style === undefined ? {} : { style }),
+      ...(one.whole === true ? { whole: true } : {})
     };
   } catch {
     return NO_LOOK;
@@ -478,7 +484,7 @@ export function writeLook(look: Look): string | null {
   const deck = look.deck === undefined ? undefined : deckJson(look.deck);
   const lang = isLang(look.lang) ? look.lang : undefined;
   const style = pageStyleJson(look.style);
-  if (look.theme === null && look.cover.length === 0 && show === null && deck === undefined && lang === undefined && style === undefined) return null;
+  if (look.theme === null && look.cover.length === 0 && show === null && deck === undefined && lang === undefined && style === undefined && look.whole !== true) return null;
   const { night, ...theme } = look.theme ?? { mode: 'auto' as const, night: null };
   return JSON.stringify({
     ...theme,
@@ -487,7 +493,8 @@ export function writeLook(look: Look): string | null {
     ...(show === null ? {} : { show }),
     ...(deck === undefined ? {} : { deck }),
     ...(lang === undefined ? {} : { lang }),
-    ...(style === undefined ? {} : { style })
+    ...(style === undefined ? {} : { style }),
+    ...(look.whole === true ? { whole: true } : {})
   });
 }
 

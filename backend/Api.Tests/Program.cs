@@ -171,4 +171,6 @@ await PageFileSealChecks.RunAsync(Check);
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */
 await GroupChecks.RunAsync(Check);
+/* 2026-12-25 — joint 5 of the common goal: "own keys". */
+await OwnKeysChecks.RunAsync(Check);
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

@@ -22,6 +22,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadPage, toDraft, type PageContent } from './page';
 import { InHeader } from '../ui/headerSlot';
+import { PageWhole } from './PageWhole';
 import { PageParts } from './PageParts';
 import { PagePresentation } from './presentation/PagePresentation';
 import { PageSlides } from './slides/PageSlides';
@@ -244,6 +245,13 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
             <UntilConfirmed path={page.path}>
               <PersonAccessGate>
                 <SlidesBody path={page.path} parts={parts} theme={page.theme ?? null} title={page.title} lead={page.lead} />
+              </PersonAccessGate>
+            </UntilConfirmed>
+          ) : page.mode === 'page' && pageLook.whole === true ? (
+            /* 2026-12-25 — DIE GANZE SEITE für einen Baustein (`PageWhole.tsx`): eine Karte ist dann die Seite. */
+            <UntilConfirmed path={page.path}>
+              <PersonAccessGate>
+                <PageWhole parts={parts} />
               </PersonAccessGate>
             </UntilConfirmed>
           ) : page.mode === 'presentation' ? (

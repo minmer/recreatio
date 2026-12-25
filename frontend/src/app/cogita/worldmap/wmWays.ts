@@ -7,7 +7,7 @@
  *                  learner's state every time (`wmPlan.ts`), so a saved way never goes stale: what is done disappears from it
  *   kept           one place in the learner's progress per view (`learn.ts` FlowPosition): flow `ways:<view>`, `ways` = { v: 1, list }
  *                  — synced and sealed like the view's goal (`landscape:<view>`); the younger list counts (two devices saving at the
- *                  same time: the later one wins). Without a learner: this browser only (`localStorage`)
+ *                  same time: the later one wins). Only a learner saves ways (without one the strip has no buttons)
  *   the best next  among the saved ways that are not reached, the first rule that applies: (1) A REPETITION FIRST — a way whose next
  *                  step is a review (what its next step stands on and no longer sits; the most cards first, then the way used last);
  *                  (2) ELSE GO ON — the next step of the way used last (opened, gone or saved most recently). Why: what is known

@@ -31,7 +31,13 @@
     "tileConquerSays": "Zdobądź teraz: jej strażnik zada otwarte pytania.",
     "tileConquerRegion": "Zdobądź teraz cały region: jego strażnicy zadadzą otwarte pytania.",
     "tileLeadSays": "Zaprowadź mnie: najpierw wieże, na których stoi, potem ta.",
-    "tileTeachSays": "Najpierw naucz: krok po kroku, potem odpowiedz."
+    "tileTeachSays": "Najpierw naucz: krok po kroku, potem odpowiedz.",
+    "tileConquerSub": "tylko ta wieża",
+    "tileConquerRegionSub": "cały region",
+    "tileCascade": "Zdobądź kaskadowo",
+    "tileCascadeSub": "z wieżami pod nią",
+    "tileCascadeSays": "Zdobądź kaskadowo: strażnicy wież pod nią i jej własny, za jednym razem.",
+    "tileTeachSub": "krok po kroku"
   },
   "gather": {
     "region": "Strażnicy zbierają się, by chronić swoje centrum",

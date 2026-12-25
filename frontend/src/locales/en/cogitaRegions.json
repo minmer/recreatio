@@ -404,7 +404,8 @@
     "tower": "Here: your next tower",
     "region": "Here: something for you",
     "lab": "Here: something to discover",
-    "story": "Here: a story for you"
+    "story": "Here: a story for you",
+    "way": "Here: your way goes on"
   },
   "find": {
     "open": "Search the map",

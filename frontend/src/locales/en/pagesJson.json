@@ -130,7 +130,8 @@
       "other": "Logic map: {count} nodes."
     },
     "subjectNone": "Choice on the page: none.",
-    "subject": "Choice on the page: {kind}."
+    "subject": "Choice on the page: {kind}.",
+    "modeWhole": "The page becomes one module over the whole page."
   },
   "kind": {
     "takes": "accepts registrations",

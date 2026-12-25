@@ -166,9 +166,17 @@
 .rg-box .wk-above-actions .wk-btn, .rg-box .rg-row { min-height: 2.75rem; min-width: 2.75rem; }
 .rg-box .wk-above-actions .wk-btn { flex: 1 1 auto; justify-content: center; }
 /* 2026-12-24 (the owner) — the three ways as symbol tiles (MapView TileMark): the symbol above its short word; "⋯" in the head. */
-.rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(4.5rem, 1fr); }
-.rg-box .wk-btn.rg-tile { flex-direction: column; gap: var(--wk-space-1); min-height: 3.75rem; padding: var(--wk-space-2) var(--wk-space-2); font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.15; }
-.rg-box .wk-btn.rg-tile svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 2026-12-25 (the owner) — smaller tiles (the box gets smaller with them): the symbol, the word, its short second line. */
+.rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(4.25rem, 1fr); gap: var(--wk-space-1); }
+.rg-box .wk-btn.rg-tile { flex-direction: column; gap: 0.15rem; min-height: 0; padding: 0.35rem 0.3rem; font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.1; }
+.rg-box .wk-btn.rg-tile svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rg-box .rg-tile-word { display: grid; gap: 0.05rem; }
+.rg-box .rg-tile-sub { font-weight: 400; opacity: 0.8; }
+/* the whole name: up to two lines over the whole width of the head (the head's buttons are small) */
+.rg-box.is-tower .wk-above-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: auto; line-height: 1.2; flex: 1 1 auto; min-width: 0; }
+.rg-box.is-tower .wk-above-head { align-items: flex-start; gap: var(--wk-space-1); }
+.rg-box.is-tower .wk-above-head .rg-badge { margin-top: 0.3rem; }
+.rg-box.is-tower .rg-box-close { width: 2rem; height: 2rem; margin-top: calc(var(--wk-space-1) * -1); }
 .rg-box-close.rg-box-more { margin-left: auto; margin-right: 0; font-weight: 700; letter-spacing: 0.05em; }
 .rg-box-more + .rg-box-close { margin-left: 0; }
 .rg-box-close { flex: none; width: 2.75rem; height: 2.75rem; margin: calc(var(--wk-space-2) * -1) calc(var(--wk-space-2) * -1) 0 auto; border: 0; background: none; color: var(--wk-muted); font: inherit; font-size: var(--wk-text-lg); line-height: 1; cursor: pointer; }

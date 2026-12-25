@@ -57,7 +57,16 @@
     "fold": "Zuklappen",
     "open": "Öffnen",
     "openSet": "Öffnen (gesetzt)",
-    "saveFirst": "Speichere zuerst die Module — die Karte verbindet sich mit Modulen, die schon auf der Seite stehen."
+    "saveFirst": "Speichere zuerst die Module — die Karte verbindet sich mit Modulen, die schon auf der Seite stehen.",
+    "modeWhole": "Ein Baustein, ganze Seite",
+    "wholeHint": "Die Seite zeigt nur ihren ersten Baustein — vom Menü bis zum unteren Rand des Fensters, ohne Titel und Rahmen. Eine Karte ist dann die Seite.",
+    "wholeShows": "Gezeigt: {name}.",
+    "wholeRest": {
+      "one": "{count} weiterer Baustein erscheint nicht.",
+      "other": "{count} weitere Bausteine erscheinen nicht."
+    },
+    "wholeNone": "Füge einen Baustein hinzu: der erste füllt die Seite.",
+    "modeRefused": "Der Dienst hat diese Art der Seite nicht behalten. Lade neu und versuche es noch einmal."
   },
   "public": {
     "loadFailed": "Die Seite konnte nicht geladen werden.",
@@ -467,5 +476,8 @@
   "sealedFiles": {
     "missing": "Eine Datei dieser Seite fehlt auf dem Server.",
     "cannotOpen": "Eine Datei dieser Seite ist mit einem Schlüssel verschlüsselt, den dieser Browser nicht hat — sie lässt sich weder öffnen noch neu verschlüsseln."
+  },
+  "whole": {
+    "nothing": "Diese Seite hat noch nichts zu zeigen."
   }
 }

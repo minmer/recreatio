@@ -131,6 +131,14 @@ export type PageMode = 'page' | 'slides' | 'presentation';
 
 export const PAGE_MODES: readonly PageMode[] = ['page', 'slides', 'presentation'];
 
+/**
+ * 2026-12-25 — WIE DIE SEITE ERSCHEINT, so wie der Editor und das JSON es nennen: die drei Arten und `whole` — die ganze Seite
+ * für EINEN Baustein. Gespeichert ist `whole` als 'page' mit `whole: true` im Aussehen (`Look.whole`).
+ */
+export type PageView = PageMode | 'whole';
+export const PAGE_VIEWS: readonly PageView[] = ['page', 'whole', 'slides', 'presentation'];
+export const pageViewOf = (mode: PageMode, look: { readonly whole?: boolean }): PageView => (mode === 'page' && look.whole === true ? 'whole' : mode);
+
 /** Was der Dienst nennt — duldsam: was keine der drei ist, ist eine Seite mit Bausteinen. */
 export const pageModeOf = (value: unknown): PageMode =>
   value === 'slides' || value === 'presentation' ? value : 'page';

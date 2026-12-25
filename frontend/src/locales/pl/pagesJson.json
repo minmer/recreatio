@@ -154,7 +154,8 @@
       "other": "Mapa logiki: {count} węzła."
     },
     "subjectNone": "Wybór na stronie: brak.",
-    "subject": "Wybór na stronie: {kind}."
+    "subject": "Wybór na stronie: {kind}.",
+    "modeWhole": "Strona staje się jednym modułem na całą stronę."
   },
   "kind": {
     "takes": "przyjmuje zgłoszenia",

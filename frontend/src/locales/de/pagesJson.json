@@ -130,7 +130,8 @@
       "other": "Logikkarte: {count} Knoten."
     },
     "subjectNone": "Auswahl auf der Seite: keine.",
-    "subject": "Auswahl auf der Seite: {kind}."
+    "subject": "Auswahl auf der Seite: {kind}.",
+    "modeWhole": "Die Seite wird ein Baustein über die ganze Seite."
   },
   "kind": {
     "takes": "nimmt Anmeldungen an",

@@ -5,7 +5,7 @@
  * Links). Der Dienst erfährt weder die Namen noch die Paare.
  *
  * 2026-12-25 (Auftrag, Paket 1, Entscheidung 8) — DIE NOTIZ NIMMT NICHTS NEUES AN: sie zeigt, was schon dasteht, und bleibt
- * so, bis das eigene Konto seine Schlüssel selbst gemacht hat und die Sammlung `notes` sie übernimmt. „Derselbe Mensch"
+ * so, bis die Sammlung `notes` sie übernimmt (`oldNoteTexts`, `clearOldNoteText` in `notes.ts`). „Derselbe Mensch"
  * bleibt, wie er ist.
  */
 

@@ -27,7 +27,13 @@
     "tileConquerSays": "Conquer it now: its guardian asks the open questions.",
     "tileConquerRegion": "Conquer the whole region now: its guardians ask the open questions.",
     "tileLeadSays": "Lead me there: first the towers it stands on, then this one.",
-    "tileTeachSays": "Teach me first: step by step, then answer."
+    "tileTeachSays": "Teach me first: step by step, then answer.",
+    "tileConquerSub": "only this tower",
+    "tileConquerRegionSub": "the whole region",
+    "tileCascade": "Conquer in a cascade",
+    "tileCascadeSub": "with the towers below",
+    "tileCascadeSays": "Conquer in a cascade: the guardians of the towers beneath it and its own, in one go.",
+    "tileTeachSub": "step by step"
   },
   "gather": {
     "region": "The guardians gather to protect their centre",

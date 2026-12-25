@@ -274,7 +274,26 @@
     "directTravel": "Straight to the path",
     "directRun": "Straight to the tower",
     "directNext": "Straight to the next step",
-    "directSays": "Skip this review and start the step it stands before right away"
+    "directSays": "Skip this review and start the step it stands before right away",
+    "home": "Save",
+    "homeSaved": "Saved",
+    "homeSays": "Keep this way at home (the house on the map): from there the map shows you what to do next on it",
+    "homeSavedSays": "This way is kept at home — press again to take it out",
+    "homeTitle": "Your saved ways",
+    "homeSteps": {
+      "one": "{count} step left",
+      "other": "{count} steps left"
+    },
+    "homeReached": "reached ✓",
+    "homeBest": "now",
+    "homeBestSays": "The map invites you to the next step of this way now",
+    "homeGo": "Go this way",
+    "homeRemove": "Remove",
+    "nextReview": {
+      "one": "Your way to {name}: first a short review ({count} card) — what the next step stands on",
+      "other": "Your way to {name}: first a short review ({count} cards) — what the next step stands on"
+    },
+    "nextStep": "Your way to {name}: {step}"
   },
   "finish": {
     "arrive": "Goal reached!",

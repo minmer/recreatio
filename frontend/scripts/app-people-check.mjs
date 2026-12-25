@@ -343,7 +343,7 @@ try {
   assert.equal(m.personOfAddress('@anna'), null, 'a name is never a person');
   ok('joint 1: the address reads and writes every target; people only by id; places checked');
 
-  assert.equal(m.hasOwnKeys({ accountId: A }), false, 'joint 5: no account has keys of its own yet');
+  assert.equal(m.hasOwnKeys({ accountId: A }), false, 'joint 5: "own keys" is no for every account');
   assert.equal(m.hasOwnKeys(null), false, 'nobody signed in: no');
   ok('joint 5: "own keys" answers no');
 

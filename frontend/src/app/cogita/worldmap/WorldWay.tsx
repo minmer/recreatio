@@ -159,7 +159,7 @@ function useAutoGo(on: boolean, seconds: number, go: () => void): number | null 
 const NONE: ReadonlySet<string> = new Set();
 
 /** Der Weg und die Einladung zum nächsten Teil (nach einem Teil; im Vollbild der Teil „Dalej"). */
-export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct, onPicked, home = null }: {
+export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct, onPicked, pick = null, home = null }: {
   tt: Timetable;
   ctx: PanelCtx;
   rules: readonly LevelRule[];
@@ -201,6 +201,8 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
    * tower") — the step picked in the strip (null: none, the pop closed): the host marks it on the map and shows the way up to it.
    */
   onPicked?: (step: PlanStep | null) => void;
+  /** 2026-12-25 — the host asks to pick a step (a saved way opened from the map's invitation: its next step); a new `n` asks again. */
+  pick?: { readonly key: string; readonly n: number } | null;
   /** 2026-12-25 — keep this way in the home (the house of the map); `saved`: kept as it is now — the button then takes it out again. */
   home?: { readonly saved: boolean; readonly toggle: () => void } | null;
 }) {
@@ -234,6 +236,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
     angeklickten „Przejdź tutaj" / „Pomiń" (übersprungen: „Przywróć"); rechts oben „Zakończ", links „≡" (der ganze Weg).
   */
   const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => { if (pick !== null) setPicked(pick.key); }, [pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const stripParts = (() => {
     if (order === null) return parts;
     const done = tt.done.filter((x) => !skipped.has(stepKey(x))).map((step) => ({ step, state: (just.has(stepKey(step)) ? 'just' : 'done') as PartState }));

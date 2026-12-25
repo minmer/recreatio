@@ -57,7 +57,18 @@
     "fold": "Zwiń",
     "open": "Otwórz",
     "openSet": "Otwórz (ustawiona)",
-    "saveFirst": "Najpierw zapisz moduły — mapa łączy się z modułami, które są już na stronie."
+    "saveFirst": "Najpierw zapisz moduły — mapa łączy się z modułami, które są już na stronie.",
+    "modeWhole": "Jeden moduł, cała strona",
+    "wholeHint": "Strona pokazuje tylko swój pierwszy moduł — od menu do dolnej krawędzi okna, bez tytułu i ramki. Mapa jest wtedy stroną.",
+    "wholeShows": "Widoczny: {name}.",
+    "wholeRest": {
+      "one": "{count} kolejny moduł nie jest pokazywany.",
+      "few": "{count} kolejne moduły nie są pokazywane.",
+      "many": "{count} kolejnych modułów nie jest pokazywanych.",
+      "other": "{count} kolejnego modułu nie pokazano."
+    },
+    "wholeNone": "Dodaj moduł: pierwszy wypełni stronę.",
+    "modeRefused": "Usługa nie zachowała tego rodzaju strony. Odśwież i spróbuj ponownie."
   },
   "public": {
     "loadFailed": "Nie udało się wczytać strony.",
@@ -479,5 +490,8 @@
   "sealedFiles": {
     "missing": "Na serwerze brakuje pliku tej strony.",
     "cannotOpen": "Plik tej strony jest zaszyfrowany kluczem, którego ta przeglądarka nie ma — nie da się go otworzyć ani zaszyfrować na nowo."
+  },
+  "whole": {
+    "nothing": "Ta strona nie ma jeszcze nic do pokazania."
   }
 }

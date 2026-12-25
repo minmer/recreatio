@@ -11,8 +11,7 @@
         "description": "Tekst do gazetki, pisma albo na stronę. Rodzaj tekstu: „article”.",
         "fields": [
           { "key": "pismo", "label": "Pismo", "type": "line", "says": "Gdzie ukazał się artykuł, np. „Gazetka parafialna”." },
-          { "key": "numer", "label": "Numer", "type": "line", "says": "Numer albo wydanie pisma, np. „12/2024”." },
-          { "key": "cykl", "label": "Cykl artykułów", "type": "line", "says": "Gdy artykuł należy do serii, np. „W stronę wspólnoty”." }
+          { "key": "numer", "label": "Numer", "type": "line", "says": "Numer albo wydanie pisma, np. „12/2024”." }
         ]
       }
     },
@@ -29,8 +28,7 @@
             "type": "choice",
             "options": ["droga krzyżowa", "adoracja", "nabożeństwo majowe", "nabożeństwo czerwcowe", "różaniec", "gorzkie żale", "inne"],
             "says": "Jakie to nabożeństwo."
-          },
-          { "key": "dlaKogo", "label": "Dla kogo", "type": "line", "says": "Np. „dla rodzin”, „dla dzieci”." }
+          }
         ]
       }
     },
@@ -41,7 +39,6 @@
         "name": "Rozważanie dnia",
         "description": "Jeden dzień książeczki albo cyklu (Roraty, Wielki Post). Części dnia oznacza się w nagłówkach wątkami: „## Przemyśl {strand=przemysl}”. Rodzaj tekstu: „meditation”.",
         "fields": [
-          { "key": "dzien", "label": "Dzień", "type": "number", "says": "Który to dzień cyklu (1, 2, 3 …)." },
           { "key": "haslo", "label": "Hasło dnia", "type": "line", "says": "Jedno zdanie, które prowadzi przez dzień." }
         ]
       }
@@ -53,13 +50,6 @@
         "name": "Katecheza",
         "description": "Spotkanie albo lekcja z planem, np. materiały dla młodzieży. Rodzaj tekstu: „catechesis”.",
         "fields": [
-          {
-            "key": "grupaWiekowa",
-            "label": "Grupa wiekowa",
-            "type": "choice",
-            "options": ["dzieci", "młodzież", "dorośli", "rodziny"],
-            "says": "Dla kogo jest katecheza."
-          },
           { "key": "czasTrwania", "label": "Czas trwania (min)", "type": "number", "says": "Ile minut trwa spotkanie." }
         ]
       }

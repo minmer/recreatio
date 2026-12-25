@@ -274,7 +274,26 @@
     "directTravel": "Direkt zum Pfad",
     "directRun": "Direkt zum Turm",
     "directNext": "Direkt zum nächsten Schritt",
-    "directSays": "Diese Wiederholung überspringen und den Schritt danach sofort beginnen"
+    "directSays": "Diese Wiederholung überspringen und den Schritt danach sofort beginnen",
+    "home": "Merken",
+    "homeSaved": "Gemerkt",
+    "homeSays": "Diesen Weg zu Hause merken (das Haus auf der Karte): von dort zeigt dir die Karte, was auf ihm als Nächstes dran ist",
+    "homeSavedSays": "Dieser Weg ist zu Hause gemerkt — noch einmal drücken nimmt ihn heraus",
+    "homeTitle": "Deine gemerkten Wege",
+    "homeSteps": {
+      "one": "noch {count} Schritt",
+      "other": "noch {count} Schritte"
+    },
+    "homeReached": "erreicht ✓",
+    "homeBest": "jetzt",
+    "homeBestSays": "Die Karte lädt dich jetzt zum nächsten Schritt dieses Weges ein",
+    "homeGo": "Diesen Weg gehen",
+    "homeRemove": "Entfernen",
+    "nextReview": {
+      "one": "Dein Weg nach {name}: zuerst eine kurze Wiederholung ({count} Karte) — worauf der nächste Schritt baut",
+      "other": "Dein Weg nach {name}: zuerst eine kurze Wiederholung ({count} Karten) — worauf der nächste Schritt baut"
+    },
+    "nextStep": "Dein Weg nach {name}: {step}"
   },
   "finish": {
     "arrive": "Ziel erreicht!",

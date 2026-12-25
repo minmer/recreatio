@@ -4,6 +4,7 @@
  * gibt es nie. Scheitert etwas, bleibt öffentlich, was war; die schon kopierten Dateien gehen wieder weg.
  */
 
+import { publishBlock } from './publishBlock';
 import { t } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { removeFile } from '../../cogita/files';
@@ -22,6 +23,10 @@ export async function runPublish(plan: PublishPlan, source: LibraryStore, target
   const at = new Date().toISOString();
   /* 2026-12-23 — the last guard: someone else's text kept for reference (`origin: quoted`) never leaves, whatever built the plan. */
   if (plan.drafts.some((d) => 'text' in d.content && !mayPublish(d.content.text.data))) throw new WorkspaceError(t('sermonArchive.publish.quoted'));
+  /* 2026-12-25 — an open point with "hold" keeps its text or delivery home, and a draft of a new version is never published:
+     read from the originals (the edition has no open points). */
+  const why = publishBlock(plan, (id) => source.get(id));
+  if (why !== null) throw new WorkspaceError(why);
   try {
     for (const draft of plan.drafts) {
       const had = new Map((publications.get(draft.source)?.files ?? []).map((f) => [f.from, f.file]));

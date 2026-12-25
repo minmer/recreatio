@@ -63,7 +63,10 @@ const OVERLAY_EXIT_MS = 180;
  * zoom drift off centre: two events in one frame both read the same stale
  * centre from a ref, and the second one anchored against the wrong origin.
  */
-export function OsmMap(props: SurfaceProps) {
+export function OsmMap({ fill = false, ...props }: SurfaceProps & {
+  /** 2026-12-25 — die Karte IST die Seite (`PageWhole.tsx`): gleich bedienbar, sie füllt ihren Platz, ohne Vorschau und Vollbild. */
+  fill?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -135,6 +138,7 @@ export function OsmMap(props: SurfaceProps) {
     setOpen(true);
   }, []);
 
+  if (fill) return <div className="ev-map-fill"><MapSurface {...props} interactive /></div>;
   return (
     <>
       <MapSurface {...props} interactive={false} onOpen={openFullscreen} />
@@ -768,9 +772,11 @@ function MapSurface({
             </button>
           </div>
 
-          <button type="button" className="ev-map-close" onClick={onClose} aria-label={t('pagesEvent.map.close')}>
-            ✕
-          </button>
+          {onClose !== undefined && (
+            <button type="button" className="ev-map-close" onClick={onClose} aria-label={t('pagesEvent.map.close')}>
+              ✕
+            </button>
+          )}
 
           {hint ? <p className="ev-map-hint">{hint}</p> : null}
         </>

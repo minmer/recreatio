@@ -44,7 +44,8 @@
   cursor: grabbing;
 }
 
-.ev-map-overlay {
+/* 2026-12-25 — .ev-map-fill: dieselbe Karte als ganze Seite (PageWhole.tsx), im Fluss statt über allem. */
+.ev-map-overlay, .ev-map-fill {
   --ev-accent: #4c7dd6;
   --ev-ink: #eef2f8;
   --ev-ground: #080d15;
@@ -56,12 +57,21 @@
   --ev-halo: #fff;
   --ev-shade: rgba(0, 0, 0, 0.6);
 
-  position: fixed;
-  inset: 0;
-  z-index: 120;
   background: var(--ev-ground);
   color: var(--ev-ink);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.ev-map-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+
+.ev-map-fill {
+  position: relative;
+  height: 100%;
+  min-height: 0;
 }
 
 .ev-map-open {

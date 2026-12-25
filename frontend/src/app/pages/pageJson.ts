@@ -33,7 +33,7 @@ import { BREAKPOINTS, COLUMNS, firstFreeCell, langOfLayout, snapColSpan, snapRow
 import { isLang, LANGS, t, type Lang } from '../core/i18n';
 import { pageStyleDropped, pageStyleJson, readPageStyle } from './pageStyle';
 import type { MenuState } from './menu';
-import { PAGE_MODES, type DraftPart, type MenuItem, type PageMode } from './page';
+import { PAGE_MODES, pageViewOf, type DraftPart, type MenuItem, type PageMode } from './page';
 import { menuImageOf } from './menuPath';
 import { readLogic, type PageLogic } from './pageLogic';
 import { readSubject, subjectKindOf, writeSubject } from './pageSubject';
@@ -135,7 +135,8 @@ export function exportPage(now: PageNow): Record<string, unknown> {
     path: now.path,
     title: now.title,
     lead: now.lead.trim() === '' ? null : now.lead,
-    mode: now.mode,
+    /* 2026-12-25 — "whole": die ganze Seite für einen Baustein (gespeichert als 'page' + `whole` im Aussehen). */
+    mode: pageViewOf(now.mode, now.look),
     /* 2026-11-05 — die Sprache der Seite; fehlt: jeder Besucher in seiner. */
     ...(now.look.lang === undefined ? {} : { lang: now.look.lang }),
     theme: now.look.theme,
@@ -651,6 +652,7 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
   const plan: {
     -readonly [K in keyof PagePlan]?: PagePlan[K];
   } = {};
+  let wantWhole: boolean | null = null;
   if (kind === 'page') {
     if (typeof root.title === 'string' && root.title.trim() !== '' && root.title.trim() !== now.title) {
       plan.title = root.title.trim();
@@ -660,10 +662,12 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
       const lead = typeof root.lead === 'string' && root.lead.trim() !== '' ? root.lead.trim() : null;
       if ((lead ?? '') !== now.lead.trim()) { plan.lead = lead; lines.push(t(lead === null ? 'pagesJson.l.leadRemoved' : 'pagesJson.l.leadNew')); }
     }
-    if ((PAGE_MODES as readonly unknown[]).includes(root.mode)) {
-      const mode = root.mode as PageMode;
-      if (mode !== now.mode) lines.push(t(mode === 'slides' ? 'pagesJson.l.modeSlides' : mode === 'presentation' ? 'pagesJson.l.modePresentation' : 'pagesJson.l.modePage'));
+    if ((PAGE_MODES as readonly unknown[]).includes(root.mode) || root.mode === 'whole') {
+      const mode: PageMode = root.mode === 'whole' ? 'page' : root.mode as PageMode;
+      const whole = root.mode === 'whole';
+      if (pageViewOf(mode, { whole }) !== pageViewOf(now.mode, now.look)) lines.push(t(whole ? 'pagesJson.l.modeWhole' : mode === 'slides' ? 'pagesJson.l.modeSlides' : mode === 'presentation' ? 'pagesJson.l.modePresentation' : 'pagesJson.l.modePage'));
       plan.mode = mode;
+      wantWhole = whole;
     } else if (has(root, 'mode')) warnings.push(t('pagesJson.w.mode', { value: asText(root.mode) }));
     if (has(root, 'theme') || has(root, 'cover') || has(root, 'show') || has(root, 'deck') || has(root, 'style')) {
       const theme = has(root, 'theme') ? readTheme(root.theme) : now.look.theme;
@@ -683,7 +687,8 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
         ...(show === undefined ? {} : { show }),
         ...(deck === undefined || deckJson(deck) === undefined ? {} : { deck }),
         ...(now.look.lang === undefined ? {} : { lang: now.look.lang }),
-        ...(style === undefined ? {} : { style })
+        ...(style === undefined ? {} : { style }),
+        ...(now.look.whole === true ? { whole: true } : {})
       };
       if (JSON.stringify(look) !== JSON.stringify(now.look)) plan.look = look;
       if (plan.look !== undefined) {
@@ -701,6 +706,11 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
           ].filter((one) => one !== null).join(', ') }));
         }
       }
+    }
+    /* 2026-12-25 — "mode": "whole" setzt `whole` im Aussehen, jede andere Art nimmt es weg. */
+    if (wantWhole !== null && wantWhole !== ((plan.look ?? now.look).whole === true)) {
+      const { whole: _was, ...rest } = plan.look ?? now.look;
+      plan.look = wantWhole ? { ...rest, whole: true } : rest;
     }
     /* 2026-11-05 — die Sprache der Seite: "lang": null — jeder Besucher in seiner. */
     if (has(root, 'lang')) {

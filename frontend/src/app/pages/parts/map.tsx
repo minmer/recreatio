@@ -65,8 +65,11 @@ function readTracks(record: Record<string, unknown>): MapTrack[] {
   return tracks;
 }
 
-function MapView({ config, side }: { config: MapConfig; side: boolean }) {
+function MapView({ config, side, fill = false }: { config: MapConfig; side: boolean; fill?: boolean }) {
   const [active, setActive] = useState<number | null>(null);
+
+  /* 2026-12-25 — die ganze Seite (`ctx.fill`): nur die Karte, sie füllt den Platz; die Punkte erklären sich an der Karte selbst. */
+  if (fill) return <div className="wk-fill"><OsmMap fill points={config.points} tracks={config.tracks} zoom={config.zoom} showTrack={config.showTrack} activeIndex={active} onActiveChange={setActive} /></div>;
 
   return (
     <div className={`ev-map${side ? ' is-side' : ''}`}>
@@ -259,7 +262,7 @@ export const mapPart = defineEventPart<MapConfig>({
     : size.height === 'tall' && size.width === 'full' ? t('moduleContent.map.showsSide')
     : t('moduleContent.map.showsBelow', { points: t('moduleContent.map.n.points', { count: c.points.length }), tracks: t('moduleContent.map.n.tracks', { count: c.tracks.length }) }),
 
-  Body: ({ config, ctx }) => <MapView config={config} side={ctx.size.height === 'tall' && ctx.size.width === 'full'} />,
+  Body: ({ config, ctx }) => <MapView config={config} side={ctx.size.height === 'tall' && ctx.size.width === 'full'} fill={ctx.fill === true} />,
 
   Edit: function MapEdit({ config, onChange }) {
     const t = useT();

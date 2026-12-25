@@ -304,7 +304,30 @@
     "directTravel": "Od razu do ścieżki",
     "directRun": "Od razu do wieży",
     "directNext": "Od razu do następnego kroku",
-    "directSays": "Pomiń tę powtórkę i zacznij od razu krok, przed którym stoi"
+    "directSays": "Pomiń tę powtórkę i zacznij od razu krok, przed którym stoi",
+    "home": "Zapisz",
+    "homeSaved": "Zapisana",
+    "homeSays": "Zachowaj tę drogę w domu (domek na mapie): stamtąd mapa pokaże ci, co na niej robić dalej",
+    "homeSavedSays": "Ta droga jest zapisana w domu — naciśnij jeszcze raz, aby ją stamtąd usunąć",
+    "homeTitle": "Twoje zapisane drogi",
+    "homeSteps": {
+      "one": "został {count} krok",
+      "few": "zostały {count} kroki",
+      "many": "zostało {count} kroków",
+      "other": "zostało {count} kroku"
+    },
+    "homeReached": "osiągnięta ✓",
+    "homeBest": "teraz",
+    "homeBestSays": "Mapa zaprasza cię teraz do następnego kroku tej drogi",
+    "homeGo": "Idź tą drogą",
+    "homeRemove": "Usuń",
+    "nextReview": {
+      "one": "Twoja droga do: {name} — najpierw krótka powtórka ({count} karta) tego, na czym stoi następny krok",
+      "few": "Twoja droga do: {name} — najpierw krótka powtórka ({count} karty) tego, na czym stoi następny krok",
+      "many": "Twoja droga do: {name} — najpierw krótka powtórka ({count} kart) tego, na czym stoi następny krok",
+      "other": "Twoja droga do: {name} — najpierw krótka powtórka ({count} karty) tego, na czym stoi następny krok"
+    },
+    "nextStep": "Twoja droga do: {name} — {step}"
   },
   "finish": {
     "arrive": "Cel osiągnięty!",

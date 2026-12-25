@@ -1,10 +1,7 @@
 /**
- * KEYS MADE IN THE BROWSER (joint 5 of the common goal) — has this account keys that the service has never been able
- * to open? Only then may something lie in it that must stay the person's alone (the collection `notes`).
- *
- * Today the answer is "no" for every account. It tells the truth once signing in no longer hands the service what opens
- * the account's keys; the service asks the same question (`Identity/OwnKeys.cs`, `HasOwnKeysAsync`). Both answer from
- * the same fact, so the browser never offers what the service would refuse.
+ * KEYS OF ITS OWN (joint 5 of the common goal) — may something lie in this account that must stay the person's alone
+ * (the collection `notes`)? The browser and the service (`Identity/OwnKeys.cs`, `HasOwnKeysAsync`) answer from the same
+ * fact, so the browser never offers what the service would refuse. For now the answer is "no".
  */
 
 import type { Who } from './session';

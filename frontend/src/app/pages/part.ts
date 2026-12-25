@@ -116,6 +116,12 @@ export interface PartContext {
   readonly whole?: boolean;
 
   /**
+   * 2026-12-25 — DIE GANZE SEITE (`PageWhole.tsx`): der Baustein IST die Seite. Wer kann, füllt den Platz selbst, ohne
+   * Überschrift und Rahmen — eine Karte zeigt dann nur die Karte. Kommt immer mit `whole`.
+   */
+  readonly fill?: boolean;
+
+  /**
    * Diesen Baustein ins ganze Fenster holen — wo er das kann. Der Kalender
    * bietet es dem an, der eintragen darf: eingetragen wird im Vollbild.
    */

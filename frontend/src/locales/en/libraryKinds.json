@@ -78,6 +78,15 @@
     "file": {
       "label": "File",
       "says": "A file uploaded in the app (PDF, image, MusicXML, MIDI)"
+    },
+    "version": {
+      "label": "Version",
+      "says": "Which version of the score this file is, e.g. a date. A stored version never changes: a new one is added beside it",
+      "hint": "e.g. 2026-12-20 · after the rehearsal"
+    },
+    "current": {
+      "label": "Current",
+      "says": "\"yes\" for the version that is sung now"
     }
   },
   "trackRoles": {
@@ -335,6 +344,10 @@
       "tracks": {
         "label": "Tracks",
         "says": "Files of the recording — the whole recording or separate voices and instruments played together; files are uploaded in the app, JSON from an export carries them within the same library"
+      },
+      "status": {
+        "label": "Progress",
+        "says": "Only for a work that is still being made (a composition, an arrangement): {list}. Empty means finished"
       }
     },
     "more": {
@@ -706,7 +719,9 @@
     "program": "Curriculum",
     "other": "Other",
     "retreat": "Retreat",
-    "roraty": "Rorate"
+    "roraty": "Rorate",
+    "index": "Index (an entrance)",
+    "musical": "Musical"
   },
   "projectStatus": {
     "planned": "Planned",
@@ -854,6 +869,10 @@
       "strands": {
         "label": "Strands",
         "says": "The kinds of sections of every day: { \"key\", \"name\", \"description\" }; marked in the text \"## … {strand=key}\"."
+      },
+      "entrance": {
+        "label": "Entrance",
+        "says": "An index: how it leads into the archive — {list}. One index per entrance; it is never a structure of sermons, and texts placed under it stay where they are"
       }
     }
   },
@@ -1405,6 +1424,23 @@
     "done": {
       "label": "Settled",
       "says": "\"yes\" when it is settled"
+    },
+    "id": {
+      "label": "Identifier",
+      "says": "A fixed identifier, so that an import recognises the point; omitted — assigned automatically"
+    },
+    "at": {
+      "label": "At",
+      "says": "A moment in the recording: \"listen here\"",
+      "hint": "e.g. 12:40"
+    },
+    "answer": {
+      "label": "Answer",
+      "says": "My answer; an import never writes it"
+    },
+    "hold": {
+      "label": "Hold back",
+      "says": "\"yes\": this text or delivery is not published until the point is settled"
     }
   },
   "changeKinds": {
@@ -1885,6 +1921,14 @@
     "picture": {
       "label": "Picture",
       "says": "The one picture of this series or day: header, card, faded background of its board, cover in print."
+    },
+    "revises": {
+      "label": "New version of",
+      "says": "A draft that will take the place of this entry (of the same kind) when it is marked ready. Such a draft never stands on the shelf and is never offered as the target of a link; the original keeps its id, its name and its links"
+    },
+    "questions": {
+      "label": "Open points",
+      "says": "What is still to be checked: a question, a moment in the recording, my answer; \"hold\": \"yes\" keeps it from the public until settled. An import may add points but never answers, reopens or removes one that is answered. Never public"
     }
   },
   "publication": {
@@ -1936,7 +1980,8 @@
     "article": "article",
     "leaflet": "leaflet",
     "original": "original (PDF)",
-    "draft": "working draft"
+    "draft": "working draft",
+    "music": "music"
   },
   "textOrigins": {
     "own": "own text",
@@ -2131,7 +2176,7 @@
       },
       "parish": {
         "label": "Parish",
-        "says": "For example \"św. Maksymiliana\"."
+        "says": "For example \"św. Maksymiliana\" — or the address of an area (\"area:<id>\")"
       },
       "from": {
         "label": "From",
@@ -2193,5 +2238,9 @@
         "says": "One file"
       }
     }
+  },
+  "indexEntrances": {
+    "theme": "by theme",
+    "occasion": "by occasion"
   }
 }

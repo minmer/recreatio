@@ -78,6 +78,15 @@
     "file": {
       "label": "Plik",
       "says": "Plik wgrany w aplikacji (PDF, obraz, MusicXML, MIDI)"
+    },
+    "version": {
+      "label": "Wersja",
+      "says": "Która to wersja nut, np. data. Zapisana wersja nigdy się nie zmienia: nowa dochodzi obok",
+      "hint": "np. 2026-12-20 · po próbie"
+    },
+    "current": {
+      "label": "Aktualna",
+      "says": "\"yes\" dla wersji, którą się teraz śpiewa"
     }
   },
   "trackRoles": {
@@ -335,6 +344,10 @@
       "tracks": {
         "label": "Ścieżki",
         "says": "Pliki nagrania — całe nagranie albo osobne głosy i instrumenty, które odtwarza się razem; pliki wgrywa się w aplikacji, JSON z eksportu przenosi je w tej samej bibliotece"
+      },
+      "status": {
+        "label": "Stan",
+        "says": "Tylko dla dzieła, które dopiero powstaje (kompozycja, opracowanie): {list}. Puste znaczy gotowe"
       }
     },
     "more": {
@@ -706,7 +719,9 @@
     "program": "Program nauczania",
     "other": "Inny",
     "retreat": "Rekolekcje",
-    "roraty": "Roraty"
+    "roraty": "Roraty",
+    "index": "Indeks (wejście)",
+    "musical": "Musical"
   },
   "projectStatus": {
     "planned": "Planowany",
@@ -854,6 +869,10 @@
       "strands": {
         "label": "Wątki",
         "says": "Rodzaje części każdego dnia: { \"key\", \"name\", \"description\" }; w tekście „## … {strand=klucz}”."
+      },
+      "entrance": {
+        "label": "Wejście",
+        "says": "Indeks: jak prowadzi do archiwum — {list}. Jeden indeks na wejście; nigdy nie jest strukturą kazań, a teksty pod nim zostają tam, gdzie są"
       }
     }
   },
@@ -1405,6 +1424,23 @@
     "done": {
       "label": "Załatwione",
       "says": "\"yes\", gdy jest załatwione"
+    },
+    "id": {
+      "label": "Identyfikator",
+      "says": "Stały identyfikator, by import rozpoznał sprawę; pominięty — nadawany automatycznie"
+    },
+    "at": {
+      "label": "Miejsce",
+      "says": "Miejsce w nagraniu: „posłuchaj tutaj”",
+      "hint": "np. 12:40"
+    },
+    "answer": {
+      "label": "Odpowiedź",
+      "says": "Moja odpowiedź; import nigdy jej nie wpisuje"
+    },
+    "hold": {
+      "label": "Wstrzymaj",
+      "says": "\"yes\": ten tekst albo wygłoszenie nie zostanie opublikowane, dopóki sprawa się nie wyjaśni"
     }
   },
   "changeKinds": {
@@ -1885,6 +1921,14 @@
     "picture": {
       "label": "Obraz",
       "says": "Jeden obraz tego cyklu lub dnia: nagłówek, karta, blade tło tablicy, okładka w druku."
+    },
+    "revises": {
+      "label": "Nowa wersja",
+      "says": "Szkic, który zajmie miejsce tego wpisu (tego samego rodzaju), gdy będzie gotowy. Taki szkic nigdy nie stoi na półce i nigdy nie jest proponowany jako cel odnośnika; oryginał zachowuje swój identyfikator, nazwę i odnośniki"
+    },
+    "questions": {
+      "label": "Otwarte sprawy",
+      "says": "Co jeszcze trzeba sprawdzić: pytanie, miejsce w nagraniu, moja odpowiedź; \"hold\": \"yes\" zatrzymuje to przed publicznością, aż sprawa się wyjaśni. Import może dodawać sprawy, ale nigdy nie odpowiada, nie otwiera ponownie ani nie usuwa sprawy z odpowiedzią. Nigdy publiczne"
     }
   },
   "publication": {
@@ -1936,7 +1980,8 @@
     "article": "artykuł",
     "leaflet": "ulotka",
     "original": "oryginał (PDF)",
-    "draft": "wersja robocza"
+    "draft": "wersja robocza",
+    "music": "muzyka"
   },
   "textOrigins": {
     "own": "tekst własny",
@@ -2131,7 +2176,7 @@
       },
       "parish": {
         "label": "Parafia",
-        "says": "Na przykład „św. Maksymiliana”."
+        "says": "Na przykład „św. Maksymiliana” — albo adres obszaru (\"area:<id>\")"
       },
       "from": {
         "label": "Od",
@@ -2193,5 +2238,9 @@
         "says": "Jeden plik"
       }
     }
+  },
+  "indexEntrances": {
+    "theme": "według tematu",
+    "occasion": "według okazji"
   }
 }

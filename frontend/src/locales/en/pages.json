@@ -57,7 +57,16 @@
     "fold": "Collapse",
     "open": "Open",
     "openSet": "Open (set)",
-    "saveFirst": "Save the modules first — the map connects to modules that are already on the page."
+    "saveFirst": "Save the modules first — the map connects to modules that are already on the page.",
+    "modeWhole": "One module, whole page",
+    "wholeHint": "The page shows only its first module — from below the menu to the bottom of the window, without a title or frame. A map then is the page.",
+    "wholeShows": "Shown: {name}.",
+    "wholeRest": {
+      "one": "{count} more module is not shown.",
+      "other": "{count} more modules are not shown."
+    },
+    "wholeNone": "Add a module: the first one fills the page.",
+    "modeRefused": "The service did not keep this kind of page. Reload and try again."
   },
   "public": {
     "loadFailed": "Could not load the page.",
@@ -467,5 +476,8 @@
   "sealedFiles": {
     "missing": "A file of this page is missing on the server.",
     "cannotOpen": "A file of this page is encrypted with a key this browser doesn't have — it can't be opened or re-encrypted."
+  },
+  "whole": {
+    "nothing": "This page has nothing to show yet."
   }
 }

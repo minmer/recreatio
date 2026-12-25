@@ -1,0 +1,73 @@
+/**
+ * 2026-12-25 — OPEN POINTS (`questions` on project, node, text and delivery; the item: `libraryKinds.ts` QUESTION_ITEM).
+ *
+ * <code>
+ *   { "id": "q1", "text": "Czy na pewno 1987?", "at": "12:40", "answer": "", "hold": "yes", "done": "no" }
+ * </code>
+ *
+ *   - answered = it has an answer, or done is "yes";
+ *   - held = hold "yes" and not done: publishing refuses and names the point (`heldPoint`, `publishRun.ts`);
+ *   - THE IMPORT RULE (`mergeOpenPoints`, called by the Scriptorium planner): an import may ADD points and change the words of a
+ *     point nobody answered. It never answers one (an imported `answer` or `done: yes` is dropped), never reopens or changes one
+ *     that is answered, and never removes one (a point the file leaves out stays). A point without an id is recognised by its
+ *     words; a new one gets the next free id `q<n>`.
+ *
+ * Open points never go public (not in `PUBLIC_FIELDS`). Pure — `scripts/app-archive-data-check.mjs`.
+ */
+
+import { itemsOf, str, type EntryData, type LibEntry } from '../library/libraryKinds';
+
+export const OPEN_POINT_KINDS: ReadonlySet<string> = new Set(['project', 'node', 'text', 'delivery']);
+
+type Point = Record<string, unknown>;
+
+const words = (p: Point): string => str(p, 'text').trim().replace(/\s+/g, ' ').toLowerCase();
+export const isAnswered = (p: Point): boolean => str(p, 'answer').trim() !== '' || str(p, 'done') === 'yes';
+const isHeld = (p: Point): boolean => str(p, 'hold') === 'yes' && str(p, 'done') !== 'yes';
+
+/** The first point that keeps this entry from the public — its words, or null. */
+export function heldPoint(data: EntryData): string | null {
+  const held = itemsOf(data, 'questions').find(isHeld);
+  return held === undefined ? null : str(held, 'text').trim() || str(held, 'id');
+}
+
+/** The points as an import may leave them: what was answered stays exactly; new points come without an answer. */
+export function mergePoints(before: readonly Point[], incoming: readonly Point[]): Point[] {
+  const out = before.map((p) => ({ ...p }));
+  const byId = new Map(out.flatMap((p) => (str(p, 'id') === '' ? [] : [[str(p, 'id'), p] as const])));
+  let next = 1 + Math.max(0, ...out.map((p) => /^q(\d+)$/.exec(str(p, 'id'))?.[1]).filter((n): n is string => n !== undefined).map(Number));
+  for (const raw of incoming) {
+    const id = str(raw, 'id');
+    const known = (id === '' ? undefined : byId.get(id)) ?? (id === '' ? out.find((p) => words(p) !== '' && words(p) === words(raw)) : undefined);
+    const { answer: _answer, done: _done, ...offered } = raw;
+    if (known !== undefined) {
+      if (isAnswered(known)) continue;
+      for (const [k, v] of Object.entries(offered)) if (k !== 'id') known[k] = v;
+      continue;
+    }
+    if (words(raw) === '') continue;
+    let fresh = id;
+    if (fresh === '' || byId.has(fresh)) { while (byId.has(`q${next}`)) next++; fresh = `q${next++}`; }
+    const point: Point = { ...offered, id: fresh };
+    out.push(point);
+    byId.set(fresh, point);
+  }
+  return out;
+}
+
+interface Draft { readonly id: string; readonly kind: string; readonly existing: boolean; readonly data: EntryData }
+
+/**
+ * Apply the import rule to every planned entry: what is stored, and what the draft holds now (the file's list when it named
+ * one, else the stored one). Run after every other merge, so that no "replace" or "remove" takes an answered point away.
+ */
+export function mergeOpenPoints(drafts: readonly Draft[], stored: (id: string) => LibEntry | undefined): void {
+  for (const draft of drafts) {
+    if (!OPEN_POINT_KINDS.has(draft.kind)) continue;
+    const data = draft.data as Record<string, unknown>;
+    const before = draft.existing ? itemsOf(stored(draft.id)?.data ?? {}, 'questions') : [];
+    const incoming = itemsOf(data, 'questions');
+    const merged = mergePoints(before, incoming);
+    if (merged.length === 0) delete data.questions; else data.questions = merged;
+  }
+}

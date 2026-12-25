@@ -67,10 +67,12 @@ import { levelsByPlace, type LevelRule } from './wmRuns';
 import { reviewable, stateOf, type LearnerInput } from './wmState';
 import { useServerRuns } from './useServerRuns';
 import { HOME } from './wmTypes';
+import { navOfWay, readWays, stepThing, wayDiffers, wayOfNav, waysFlow, waysValue, wayUpTo, withWay, type SavedWay } from './wmWays';
+import { useWays } from './useWays';
 import { diffPlaces, dueCount, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, worldDue, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
-import { MapView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/MapView';
+import { MapView, type MapChosen, type MapViewHandle, type MapWayPick, type PlayHost } from './regions/MapView';
 import { useWorldModel } from './play/useWorldModel';
 import { useProgress } from '../useProgress';
 import { groupCards } from './play/playModel';
@@ -886,6 +888,40 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   useEffect(() => { if (full === null) setFinished(null); }, [full]);
   const panel: PanelCtx = { state, t, canLearn: learner !== null, colours, nameOf, act };
 
+  /*
+    2026-12-25 (the owner: "if I select such a way, I can save it in my home … the home is the place that shows me: here you have
+    something to do … show me all the paths I selected and how they are built") — SAVED WAYS (`wmWays.ts`, `useWays.tsx`): kept with
+    the learner like the view's goal — one place `ways:<view>` of the progress (synced across devices, sealed). The running way of a
+    saved target keeps its saved copy up to date (forks chosen, steps skipped). The best next thing among them takes the map's
+    invitation; the house lists them.
+  */
+  const waysKey = waysFlow(viewKey);
+  const keptWaysAt = progress?.positions.get(waysKey);
+  const keptWays = useMemo(() => (learner === null ? [] : readWays(keptWaysAt?.ways)), [learner, keptWaysAt]);
+  const keepWays = (list: readonly SavedWay[]) => {
+    if (learner === null) return;
+    void learner.keepPosition({ flow: waysKey, step: 'ways', visited: [], at: Math.max(Date.now(), (keptWaysAt?.at ?? 0) + 1), ways: waysValue(list) }).catch(() => undefined);
+  };
+  /* A saved way shown in its strip (from the invitation or a row of the house): it becomes the running way; `wayAsk` picks a step there. */
+  const [wayAsk, setWayAsk] = useState<{ readonly key: string; readonly n: number } | null>(null);
+  const takeWay = (way: SavedWay) => {
+    waysNow.touch(way.target);
+    if (nav !== null && nav.target === way.target && !wayDiffers(way, nav)) { if (nav.paused === true) setNav({ target: nav.target, choices: nav.choices, ...(nav.skipped === undefined ? {} : { skipped: nav.skipped }) }); }
+    else { setLastDone(null); setNav(navOfWay(way)); }
+    setAskNext(false);
+    setOverview(true);
+  };
+  const waysNow = useWays({
+    kept: keptWays, keep: keepWays, state, lines, refreshed, ctx: panel, nav,
+    open: (way, step) => { takeWay(way); setWayAsk(step === null ? null : { key: stepKey(step), n: Date.now() }); },
+    start: (way, step) => { takeWay(way); setSheet(step); }
+  });
+  useEffect(() => {
+    const had = nav === null ? undefined : keptWays.find((w) => w.target === nav.target);
+    if (nav !== null && had !== undefined && wayDiffers(had, nav)) keepWays(withWay(keptWays, { ...wayOfNav(nav, Date.now()), saved: had.saved }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the running way changes
+  }, [nav]);
+
   /* -- „Sprawdź, co wiesz" und „Uzupełnij luki" (wie im Krajobraz, `selfCheck.ts`): jede Kernfrage der Orte genau einmal ------- */
   const placeIds = useMemo(() => new Set(world.places.keys()), [world]);
   const runOnce = (title: string, list: readonly Card[]) => {
@@ -1085,6 +1121,17 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
 
   /* The roads of the running way: shown as the route of the map while nothing else is chosen. */
   const wayRoute = useMemo(() => (navPlan === null ? null : [...routeFocus(navPlan, state, lines).remaining]), [navPlan, state, lines]);
+  /*
+    2026-12-25 (the owner: "every time I click a part, a path proposing to learn it this way … I must really see the selected path or the
+    selected tower") — THE STEP PICKED IN THE STRIP on the map: its tower ringed (its road chosen), the way up to it, framed above the
+    strip (MapView `wayPick`). Nothing picked: a saved way opened in the house, else the plain way.
+  */
+  const [wayPicked, setWayPicked] = useState<PlanStep | null>(null);
+  const wayPick = useMemo((): MapWayPick | null => {
+    if (wayPicked === null || tt === null) return waysNow.preview;
+    const th = stepThing(wayPicked, lines);
+    return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, lines), place: th.place !== null && world.places.has(th.place) ? th.place : null, section: th.section };
+  }, [wayPicked, tt, wayRoute, lines, world, waysNow.preview]);
   const [fullOf, setFullOf] = useState<string | null>(null);
   const [repeatAt, setRepeatAt] = useState(keptRepeatAt);
   const homePool = useMemo(() => homeRepeatPool(state), [state]);
@@ -1301,14 +1348,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const doneKeys = tt === null ? [] : tt.done.map(stepKey);
   const just = new Set(lastDone === null ? [] : doneKeys.filter((k) => !lastDone.has(k)));
   const closeWay = () => { setAskNext(false); setOverview(false); };
-  /* Ein Schritt in der Kette angeklickt: die Karte gleitet dorthin, sein Turm (oder seine Spur) leuchtet. */
-  const showStep = (s: PlanStep) => {
-    if (s.kind === 'travel') mapRef.current?.glide('section', s.section); else mapRef.current?.glide('place', s.place);
-  };
+  /* A step clicked in the chain: the map marks it and frames it above the strip with the way up to it (`wayPicked` → MapView `wayPick`). */
   const wayOpen = overview || askNext;
   const wayCard: ReactNode = tt === null || running !== null ? null : wayOpen ? (
     <div className="cg-wm-waycard" data-world-next-page="">
-      <NextView tt={tt} ctx={panel} rules={rules} just={askNext ? just : new Set()} card onShow={showStep} onSkip={(s) => skipStep(stepKey(s))} onRestore={(s) => restoreStep(stepKey(s))} order={navOrder} skipped={skippedSet} onUnskip={unskip}
+      <NextView tt={tt} ctx={panel} rules={rules} just={askNext ? just : new Set()} card onPicked={setWayPicked} pick={wayAsk} home={waysNow.home} onSkip={(s) => skipStep(stepKey(s))} onRestore={(s) => restoreStep(stepKey(s))} order={navOrder} skipped={skippedSet} onUnskip={unskip}
         onGo={(s) => setSheet(s)} onPrepare={(s) => { closeWay(); prepareStep(s); }} direct={(s) => { const d = directOf(s); return d === null ? null : { label: d.label, go: () => { closeWay(); d.go(); } }; }}
         onMap={closeWay} onEnd={() => { pauseNav(); closeWay(); }} auto={askNext && lastDone !== null && just.size > 0}
         arrived={null}
@@ -1645,7 +1689,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
               playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={walking ? 0 : PLAY_AFTER_MS}
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
-              intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute}
+              intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute} wayPick={wayPick} ways={mm.intercept == null && !following ? waysNow.ways : null}
               {...(resume === undefined ? {} : { initial: resume })}
               towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /></>} corner={fullButtons} onDrawn={onDrawn}
               {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => enterThing(kind, id, 'enter', how === 'walker') })}

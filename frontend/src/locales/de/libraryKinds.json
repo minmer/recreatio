@@ -78,6 +78,15 @@
     "file": {
       "label": "Datei",
       "says": "Eine in der App hochgeladene Datei (PDF, Bild, MusicXML, MIDI)"
+    },
+    "version": {
+      "label": "Fassung",
+      "says": "Welche Fassung der Noten diese Datei ist, z. B. ein Datum. Eine gespeicherte Fassung ändert sich nie: eine neue kommt daneben",
+      "hint": "z. B. 2026-12-20 · nach der Probe"
+    },
+    "current": {
+      "label": "Aktuell",
+      "says": "\"yes\" für die Fassung, die jetzt gesungen wird"
     }
   },
   "trackRoles": {
@@ -335,6 +344,10 @@
       "tracks": {
         "label": "Spuren",
         "says": "Dateien der Aufnahme — die ganze Aufnahme oder einzelne Stimmen und Instrumente, die zusammen abgespielt werden; Dateien werden in der App hochgeladen, JSON aus einem Export überträgt sie in derselben Bibliothek"
+      },
+      "status": {
+        "label": "Stand",
+        "says": "Nur für ein Werk, das noch entsteht (eine Komposition, ein Satz): {list}. Leer heißt fertig"
       }
     },
     "more": {
@@ -706,7 +719,9 @@
     "program": "Lehrplan",
     "other": "Andere",
     "retreat": "Exerzitien",
-    "roraty": "Rorate"
+    "roraty": "Rorate",
+    "index": "Register (ein Zugang)",
+    "musical": "Musical"
   },
   "projectStatus": {
     "planned": "Geplant",
@@ -854,6 +869,10 @@
       "strands": {
         "label": "Stränge",
         "says": "Die Arten von Abschnitten jedes Tags: { \"key\", \"name\", \"description\" }; im Text \"## … {strand=key}\"."
+      },
+      "entrance": {
+        "label": "Zugang",
+        "says": "Ein Register: wie es in das Archiv führt — {list}. Ein Register je Zugang; es ist nie eine Struktur von Predigten, und Texte darunter bleiben, wo sie sind"
       }
     }
   },
@@ -1405,6 +1424,23 @@
     "done": {
       "label": "Erledigt",
       "says": "\"yes\", wenn sie erledigt ist"
+    },
+    "id": {
+      "label": "Kennung",
+      "says": "Eine feste Kennung, damit ein Import den Punkt wiedererkennt; weggelassen — wird vergeben"
+    },
+    "at": {
+      "label": "Stelle",
+      "says": "Eine Stelle in der Aufnahme: „hier hören“",
+      "hint": "z. B. 12:40"
+    },
+    "answer": {
+      "label": "Antwort",
+      "says": "Meine Antwort; ein Import schreibt sie nie"
+    },
+    "hold": {
+      "label": "Zurückhalten",
+      "says": "\"yes\": dieser Text oder Vortrag wird nicht veröffentlicht, bis der Punkt geklärt ist"
     }
   },
   "changeKinds": {
@@ -1885,6 +1921,14 @@
     "picture": {
       "label": "Bild",
       "says": "Das eine Bild dieser Reihe oder dieses Tags: Kopf, Karte, blasser Hintergrund ihrer Tafel, Umschlag im Druck."
+    },
+    "revises": {
+      "label": "Neue Fassung von",
+      "says": "Ein Entwurf, der an die Stelle dieses Eintrags (derselben Art) tritt, wenn er fertig ist. Ein solcher Entwurf steht nie im Regal und wird nie als Ziel eines Verweises angeboten; das Original behält seine Kennung, seinen Namen und seine Verweise"
+    },
+    "questions": {
+      "label": "Offene Punkte",
+      "says": "Was noch zu prüfen ist: eine Frage, eine Stelle in der Aufnahme, meine Antwort; \"hold\": \"yes\" hält es von der Öffentlichkeit fern, bis es geklärt ist. Ein Import darf Punkte hinzufügen, beantwortet, öffnet oder entfernt aber nie einen beantworteten. Nie öffentlich"
     }
   },
   "publication": {
@@ -1936,7 +1980,8 @@
     "article": "Artikel",
     "leaflet": "Faltblatt",
     "original": "Original (PDF)",
-    "draft": "Arbeitsfassung"
+    "draft": "Arbeitsfassung",
+    "music": "Musik"
   },
   "textOrigins": {
     "own": "eigener Text",
@@ -2131,7 +2176,7 @@
       },
       "parish": {
         "label": "Pfarrei",
-        "says": "Zum Beispiel \"św. Maksymiliana\"."
+        "says": "Zum Beispiel \"św. Maksymiliana\" — oder die Adresse eines Bereichs (\"area:<id>\")"
       },
       "from": {
         "label": "Von",
@@ -2193,5 +2238,9 @@
         "says": "Eine Datei"
       }
     }
+  },
+  "indexEntrances": {
+    "theme": "nach Thema",
+    "occasion": "nach Anlass"
   }
 }

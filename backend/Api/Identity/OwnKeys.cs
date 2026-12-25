@@ -3,13 +3,9 @@ using Microsoft.Data.SqlClient;
 namespace Api;
 
 /// <summary>
-/// KEYS MADE IN THE BROWSER (joint 5 of the common goal): has this account keys that the service has never been able to
-/// open? Only then may the service keep for it what must stay the person's alone (the collection <c>notes</c>).
-///
-/// <para>
-/// Today the answer is "no" for every account; it tells the truth once signing in no longer hands the service what
-/// opens the account's keys. The browser asks the same question (<c>core/ownKeys.ts</c>).
-/// </para>
+/// KEYS OF ITS OWN (joint 5 of the common goal): may the service keep for this account what must stay the person's
+/// alone (the collection <c>notes</c>)? The browser asks the same question (<c>core/ownKeys.ts</c>) and answers from the
+/// same fact. For now the answer is "no".
 /// </summary>
 public static class OwnKeys
 {

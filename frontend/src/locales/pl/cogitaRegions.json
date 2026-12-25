@@ -448,7 +448,8 @@
     "tower": "Tutaj: twoja następna wieża",
     "region": "Tutaj: coś dla ciebie",
     "lab": "Tutaj: coś do odkrycia",
-    "story": "Tutaj: opowieść dla ciebie"
+    "story": "Tutaj: opowieść dla ciebie",
+    "way": "Tutaj: twoja droga dalej"
   },
   "find": {
     "open": "Szukaj na mapie",

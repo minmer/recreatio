@@ -15,7 +15,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { loadPage, pageModeOf, savePage, savePageLook, savePageSubject, saveParts, toDraft, type DraftPart, type PageMode } from './page';
+import { loadPage, pageModeOf, pageViewOf, savePage, savePageLook, savePageSubject, saveParts, toDraft, type DraftPart, type PageMode, type PageView } from './page';
+import { wholePartOf } from './PageWhole';
+import { partOf } from './parts/registry';
+import { useBreakpoint } from './layout';
 import { MassOffice } from '../masses/MassOffice';
 import { MenuEditor } from './MenuEditor';
 import { PageBuilder } from './PageBuilder';
@@ -59,6 +62,17 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   /* 0062 — Seite oder Slajdy (0085: oder Prezentacja), und ihr Aussehen. Gespeichert mit den Modulen. */
   const [mode, setMode] = useState<PageMode>('page');
   const [pageLook, setPageLook] = useState<Look>(NO_LOOK);
+  /* 2026-12-25 — wie der Editor die Art nennt: 'whole' ist eine Seite mit Bausteinen und `whole` im Aussehen. */
+  const view: PageView = pageViewOf(mode, pageLook);
+  const chooseView = (next: PageView) => {
+    const { whole: _was, ...rest } = pageLook;
+    setPageLook(next === 'whole' ? { ...rest, whole: true } : rest);
+    setMode(next === 'whole' ? 'page' : next);
+  };
+  const wholeBreakpoint = useBreakpoint();
+  const wholeShown = view === 'whole' ? wholePartOf(parts, new Set(), new Map(), wholeBreakpoint) : null;
+  const wholeRest = wholeShown === null ? 0 : parts.length - 1;
+  const partLabel = (one: DraftPart): string => (typeof one.config.title === 'string' && one.config.title.trim() !== '' ? one.config.title.trim() : partOf(one.kind)?.label ?? one.kind);
   const [lookDirty, setLookDirty] = useState(false);
   const [loaded, setLoaded] = useState(0);
 
@@ -250,10 +264,10 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         — wie die Ereignisseiten des Altbestands.
       */}
       <div className="wk-seg" role="group" aria-label={t('pages.editor.modeLabel')}>
-        {([['page', 'pages.editor.modePage'], ['slides', 'pages.editor.modeSlides'], ['presentation', 'pages.editor.modePresentation']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={mode === value} disabled={busy !== null}
-            className={mode === value ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'}
-            onClick={() => { if (mode !== value) { setMode(value); setLookDirty(true); } }}>
+        {([['page', 'pages.editor.modePage'], ['whole', 'pages.editor.modeWhole'], ['slides', 'pages.editor.modeSlides'], ['presentation', 'pages.editor.modePresentation']] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={view === value} disabled={busy !== null}
+            className={view === value ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} data-page-view={value}
+            onClick={() => { if (view !== value) { chooseView(value); setLookDirty(true); } }}>
             {t(label)}
           </button>
         ))}
@@ -311,7 +325,15 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           }}
         />
       ) : (<>
-      {/* 2026-11-06 — DER ENTWURF DER SEITE: Farben, Titel und Band, Schrift, Breite, Bausteine (`look.style`). */}
+      {view === 'whole' ? (
+        /* 2026-12-25 — DIE GANZE SEITE: was erscheint, und was nicht. */
+        <div className="wk-note" data-page-whole-note="">
+          <p>{t('pages.editor.wholeHint')}</p>
+          {wholeShown !== null && <p><strong>{t('pages.editor.wholeShows', { name: partLabel(wholeShown) })}</strong>{wholeRest > 0 ? ` ${t('pages.editor.wholeRest', { count: wholeRest })}` : ''}</p>}
+          {wholeShown === null && <p>{t('pages.editor.wholeNone')}</p>}
+        </div>
+      ) : (
+      /* 2026-11-06 — DER ENTWURF DER SEITE: Farben, Titel und Band, Schrift, Breite, Bausteine (`look.style`). */
       <PageStyleEditor
         value={pageLook.style}
         title={title}
@@ -323,6 +345,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           setLookDirty(true);
         }}
       />
+      )}
       <PageBuilder
         parts={parts}
         path={path}
@@ -355,7 +378,11 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           disabled={busy !== null || (!dirty && !lookDirty)}
           onClick={() => void act(t(mode === 'slides' ? 'pages.editor.savingSlides' : mode === 'presentation' ? 'pages.editor.savingPresentation' : 'pages.editor.savingModules'), async () => {
             if (dirty) await saveParts(path, parts);
-            if (lookDirty) await savePageLook(path, { mode, theme: writeLook(pageLook) });
+            if (lookDirty) {
+              const saved = await savePageLook(path, { mode, theme: writeLook(pageLook) });
+              /* Ein Dienst, der die Art nicht kennt, speichert eine Seite mit Bausteinen — das soll niemand erst auf der Seite merken. */
+              if (saved.mode !== mode) throw new Error(t('pages.editor.modeRefused'));
+            }
           })}
         >
           {busy ?? t(mode === 'slides' ? 'pages.editor.saveSlides' : mode === 'presentation' ? 'pages.editor.savePresentation' : 'pages.editor.saveModules')}

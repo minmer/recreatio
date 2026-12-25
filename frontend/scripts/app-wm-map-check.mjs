@@ -1078,7 +1078,10 @@ for (const n of [250, 600]) {
   /* Re-taken 2026-12-23 (owner: a laboratory stands like a tower): checked entry by entry against the 2026-12-21 places — without the
      laboratory all four fingerprints identical; with it only the laboratory moved (off its hub's ring into the region of its needs),
      its hub slot freed, two roads from its needs added, at most 17 of the towers moved by the room it makes (by 70 at most), names unmoved. */
-  const before = { '250/7/nohints': 'dc134fd611f9ae99', '250/7/hints': '37f517e6d3300f85', '120/11/nohints': '7ebc3bc3a20b1399', '120/11/hints': '7159672275bdc315' };
+  /* Re-taken 2026-12-25 (the paths bundled into trails, `rgTrails.ts`): the roads now count by what they join (key, from, to), their
+     lines follow the trails. Taken with the new fingerprint on the code before the trails and after them — identical: no place, anchor,
+     name or road moved or changed by the bundling. */
+  const before = { '250/7/nohints': '338ed4a0eee55157', '250/7/hints': '7a4a10196c9109cd', '120/11/nohints': 'a4312daea0cbb3bc', '120/11/hints': '76b42096a3c00a74' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });
