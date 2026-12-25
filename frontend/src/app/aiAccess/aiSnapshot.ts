@@ -39,6 +39,7 @@
  * gemacht ([s. 46] für einen Seitenwechsel, [^3] für einen Przypis, [?] für Unsicheres).
  */
 
+import { finishedIn, finishedState, type FinishedState } from '../library/finished';
 import { LITURGY_KINDS } from '../library/liturgy/kinds';
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { entitiesOf as liturgicalEntities } from '../library/liturgy/resources';
@@ -223,6 +224,8 @@ export interface SnapshotEntry {
   readonly updatedAt?: string;
   /** Worauf er zeigt — nur Kennungen von Einträgen dieses Links. */
   readonly refs?: readonly string[];
+  /** 2026-12-25 — Library and Scriptorium: finished, or being built (`library/finished.ts`); MCP says it. */
+  readonly state?: FinishedState;
   readonly data: Readonly<Record<string, unknown>>;
 }
 
@@ -357,6 +360,7 @@ function sourceEntries(part: ScopePart, look: Lookup, quoteCheck: QuoteChecker =
   const out: SnapshotEntry[] = [];
   /* 2026-11-09 — kanonisch heisst: wie die App exportiert (Teilungen als Stücke, ohne was die App zählt) — importierbar wie es ist. */
   const canonical = part.kind === 'liturgy' ? new Map(liturgicalEntities(part.store.all()).map(e => [e.id, liturgicalDoc(e)])) : null;
+  const finished = part.kind === 'books' || part.kind === 'writing' ? finishedIn({ get: (id) => look.get(id), all: () => part.store.all() }) : null;
   for (const entry of part.kind === 'liturgy' ? projectLiturgyEntries(part.store.all()) : part.store.all()) {
     const def = kindOf(entry.kind);
     if (def === undefined || !own.has(entry.kind)) continue;
@@ -375,6 +379,7 @@ function sourceEntries(part: ScopePart, look: Lookup, quoteCheck: QuoteChecker =
       ...(entry.key === undefined || entry.key === '' ? {} : { key: entry.key }),
       ...(updatedOf(entry) === undefined ? {} : { updatedAt: updatedOf(entry) }),
       ...(refs.length === 0 ? {} : { refs }),
+      ...(finished === null ? {} : { state: finishedState(finished(entry)) }),
       data: withTextCheck(fieldData(shownMarkup(entry.kind, entry.data, look)), entry.kind === 'quote' ? quoteCheck(entry) : undefined)
     });
   }

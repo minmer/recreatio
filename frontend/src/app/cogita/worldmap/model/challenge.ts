@@ -24,9 +24,9 @@
  *              answered ones again (then any of his tower's). Set-aside questions (`skipAsk`) come last
  *   end        none of its own: no number of questions, no limit of mistakes, no clock (a late answer is never wrong — `ms` only
  *              sums up the learner's own time). It is done when every guardian of every stage gave way, or the learner retreats
- *   stamina    2026-12-25 (owner): the learner's stamina = the distinct questions missing at the start (`staminaAt`); every wrong
- *              answer takes one (`wrongs`). Spent (`staminaSpent`): the screen ends the challenge calmly, exactly like a retreat. It
- *              changes nothing of what is asked or what counts
+ *   tries      2026-12-25 (owner): the learner's tries = the distinct questions missing at the start (`triesAt`); every wrong
+ *              answer takes one (`wrongs`). None left (`triesSpent`): the screen ends the challenge calmly, exactly like a retreat.
+ *              It changes nothing of what is asked or what counts
  *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and only then
  *              the run's answers count for that tower (`evidence.ts`: up to that moment). Nothing later in the run undoes it
  *   retreat    what is won stays won; every other guardian is as before (the run's answers are trials: they move the review clock,
@@ -104,10 +104,10 @@ export interface ChallengeState {
   readonly skipped: ReadonlySet<string>;
   /** The latest moment the machine was told (`answerChallenge` now). */
   readonly lastAt: number;
-  /* -- 2026-12-25 (owner, documentation/world-map/ARENA.md): the learner's stamina -- */
-  /** The learner's stamina at the start: the distinct questions (groups, one per fact) missing at every guardian of every stage. */
-  readonly stamina: number;
-  /** Wrong answers in this run (guest questions too): each takes one of the stamina. */
+  /* -- 2026-12-25 (owner, documentation/world-map/ARENA.md): the learner's tries -- */
+  /** The learner's tries at the start: the distinct questions (groups, one per fact) missing at every guardian of every stage. */
+  readonly tries: number;
+  /** Wrong answers in this run (guest questions too): each takes one of the tries. */
   readonly wrongs: number;
 }
 
@@ -292,23 +292,23 @@ export function startChallenge(w: ChallengeWorld, state: ModelState, target: Cha
   const s0: ChallengeState = {
     id, target, stages, stage: 0, guardians: new Map(), gathering: centers[0] ?? fallbackCenter(target), prefer: null, after: null, asked: 0,
     startedAt: now, ms: 0, done: stages.length === 0, base: state, centers, proven: new Set(), missed: new Map(), returnTo: [], won: [],
-    outs: new Map(), skipped: new Set(), lastAt: now, stamina: staminaAt(w, state, stages), wrongs: 0
+    outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, stages), wrongs: 0
   };
   return stages.length === 0 ? s0 : enterStage(w, s0, 0).state;
 }
 
-/* -- Stamina (2026-12-25) ----------------------------------------------------------------------------------------------------- */
+/* -- Tries (2026-12-25) ------------------------------------------------------------------------------------------------------- */
 
 /** The distinct questions missing at the start across every tower of every stage (a group shared by towers, or the same fact, once). */
-function staminaAt(w: ChallengeWorld, state: ModelState, stages: readonly (readonly string[])[]): number {
+function triesAt(w: ChallengeWorld, state: ModelState, stages: readonly (readonly string[])[]): number {
   return oneEach(w, uniq(stages.flat().flatMap((t) => lifeOf(w, state, t)))).length;
 }
 
-/** What is left of the learner's stamina (never below 0). Nothing asked or counted depends on it — only when the challenge ends. */
-export const staminaLeft = (cs: Pick<ChallengeState, 'stamina' | 'wrongs'>): number => Math.max(0, cs.stamina - cs.wrongs);
+/** What is left of the learner's tries (never below 0). Nothing asked or counted depends on it — only when the challenge ends. */
+export const triesLeft = (cs: Pick<ChallengeState, 'tries' | 'wrongs'>): number => Math.max(0, cs.tries - cs.wrongs);
 
-/** The stamina is used up (and the challenge is not done): the screen ends the challenge calmly, as a retreat. */
-export const staminaSpent = (cs: Pick<ChallengeState, 'stamina' | 'wrongs' | 'done'>): boolean => !cs.done && cs.stamina > 0 && cs.wrongs >= cs.stamina;
+/** No tries left (and the challenge is not done): the screen ends the challenge calmly, as a retreat. */
+export const triesSpent = (cs: Pick<ChallengeState, 'tries' | 'wrongs' | 'done'>): boolean => !cs.done && cs.tries > 0 && cs.wrongs >= cs.tries;
 
 /* -- Who asks next ------------------------------------------------------------------------------------------------------------ */
 

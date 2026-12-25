@@ -9,7 +9,7 @@
  * die Gestalt und schlägt fehl, wenn sie sich ohne neue Fassung geändert hat.
  */
 
-export const SNAPSHOT_FORMAT = 4;
+export const SNAPSHOT_FORMAT = 5;
 
 const SUFFIX = /:f(\d+)$/u;
 
