@@ -169,15 +169,12 @@ export async function run(kit) {
     const ok = await m.loadAnalysis(A, take);
     const stale = await m.loadAnalysis(A, take, m.ANALYSIS_VERSION + 1);
     const none = await m.loadAnalysis(A, m.studioIndex(A).takes.get(takeIds[1]).doc);
-    A.files.set(take.analysis.file.file, new Blob([new Uint8Array([1, 2, 3])]));
-    const fresh = new m.FileStore('studio-a', 'area-a'); /* a tab that has not opened it yet */
-    fresh.files = A.files;
-    await fresh.saveAll(A.all().map((e) => ({ id: e.id, kind: e.kind, data: e.data })));
-    const broken = await (async () => { const t = m.studioIndex(fresh).takes.get(takeIds[0]).doc; return { ...t, analysis: { ...t.analysis, file: { ...t.analysis.file, file: 'missing-file' } } }; })();
-    const unreadable = await m.loadAnalysis(fresh, broken);
+    /* A broken file (never opened in this tab): recompute, not a failure. */
+    A.files.set('corrupt-file', new Blob([new Uint8Array([0x1f, 0x8b, 1, 2, 3])]));
+    const unreadable = await m.loadAnalysis(A, { ...take, analysis: { ...take.analysis, file: { ...take.analysis.file, file: 'corrupt-file' } } });
+    A.files.delete('corrupt-file');
     const okAll = ok.state === 'ok' && same(ok.analysis, analysis) && stale.state === 'recompute' && stale.reason === 'version' && none.state === 'recompute' && none.reason === 'missing' && unreadable.state === 'recompute' && unreadable.reason === 'unreadable';
     row('analysis cache: same version → cached; other version / none / broken → recompute', `${ok.state}; ${stale.state}:${stale.reason}; ${none.reason}; ${unreadable.reason}`, '', 'ok; version; missing; unreadable', okAll);
-    await m.saveAnalysis(A, takeIds[0], analysis); /* a good file again for the export below */
   }
 
   /* -- the render cache --------------------------------------------------------------------------------------------------------- */

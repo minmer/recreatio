@@ -7,7 +7,7 @@
  */
 
 /** The mismatch of `piece` against `out` over a fade zone: energy of the difference against the original, dB (−∞ = identical). */
-export interface FadeMeasure {
+interface FadeMeasure {
   readonly mismatchDb: number;
   /** Mean level of the original over the zone, dBFS. */
   readonly levelDb: number;
@@ -28,9 +28,9 @@ export function measureFade(out: Float32Array, piece: Float32Array, from: number
 
 /**
  * Write `piece` (output samples [from, from + piece.length)) into `out`, fading in over the first `fadeIn` samples and out over
- * the last `fadeOut`. Returns the measures of the two fades (before blending).
+ * the last `fadeOut`; the fade shapes follow the correlation of piece and original over each fade.
  */
-export function spliceInto(out: Float32Array, piece: Float32Array, from: number, fadeIn: number, fadeOut: number): { readonly left: FadeMeasure; readonly right: FadeMeasure } {
+export function spliceInto(out: Float32Array, piece: Float32Array, from: number, fadeIn: number, fadeOut: number): void {
   const len = piece.length;
   const left = measureFade(out, piece, from, from, fadeIn);
   const right = measureFade(out, piece, from, from + len - fadeOut, fadeOut);
@@ -48,5 +48,4 @@ export function spliceInto(out: Float32Array, piece: Float32Array, from: number,
     if (at >= 0 && at < out.length) out[at] = piece[i]!;
   }
   for (let i = Math.max(fadeIn, len - fadeOut); i < len; i += 1) blend(i, (len - i - 0.5) / fadeOut, right.rho);
-  return { left, right };
 }

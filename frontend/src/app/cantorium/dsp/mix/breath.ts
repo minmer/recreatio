@@ -9,25 +9,17 @@ import { BREATH } from '../types';
 
 /** The breaths of a take from its frame classes: runs of BREATH frames of at least 60 ms, gaps under 20 ms bridged. */
 export function breathsOf(features: Features): [number, number][] {
-  const out: [number, number][] = [];
   const cls = features.cls, hop = features.hop;
-  let start = -1, lastOn = -1;
   const bridge = Math.round(0.02 / hop);
-  for (let f = 0; f <= cls.length; f += 1) {
-    const on = f < cls.length && cls[f] === BREATH;
-    if (on) {
-      if (start < 0) start = f;
-      else if (f - lastOn > bridge + 1) {
-        if ((lastOn + 1 - start) * hop >= 0.06) out.push([start * hop, (lastOn + 1) * hop]);
-        start = f;
-      }
-      lastOn = f;
-    } else if (start >= 0 && (f === cls.length || f - lastOn > bridge)) {
-      if ((lastOn + 1 - start) * hop >= 0.06) out.push([start * hop, (lastOn + 1) * hop]);
-      start = -1;
-    }
+  /* Runs of BREATH frames as [first, end) frame pairs, merged across short gaps. */
+  const runs: [number, number][] = [];
+  for (let f = 0; f < cls.length; f += 1) {
+    if (cls[f] !== BREATH) continue;
+    const last = runs[runs.length - 1];
+    if (last !== undefined && f - last[1] <= bridge) last[1] = f + 1;
+    else runs.push([f, f + 1]);
   }
-  return out;
+  return runs.filter(([a, b]) => (b - a) * hop >= 0.06).map(([a, b]) => [a * hop, b * hop]);
 }
 
 /**
