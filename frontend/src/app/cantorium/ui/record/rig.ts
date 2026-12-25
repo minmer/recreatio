@@ -7,8 +7,9 @@
  *                                waits until 1.5 s after opening (a stream's first half second can glitch upstream of the engine);
  *   rig.profile                  the calibrated profile of these devices at this rate, else the browser's latency hint (no date);
  *   headphoneSources(…)          what the headphones play: the score's other voices from the guide synth (the armed voice's own
- *                                guide only when asked), the recorded tracks (their playing take, dry), the click, the count-in, the
- *                                reference tone — each with its level (`HeadphoneLevels`);
+ *                                guide only when asked), the recorded tracks (their playing take, dry; the armed track's own only
+ *                                when asked), the click, the count-in, the reference tone — each with its level, or left out
+ *                                (`HeadphoneLevels`, made from the singer's choice in `hearing.ts`);
  *   SessionPlayback              the record mode's transport driver: the same sources from the playhead, looped in a loop region;
  *   saveLanes(…)                 every lane of a finished take saved as a take (`store/takes.ts` `saveTake`, the lane id fixed by
  *                                `laneTakeId`), a punch written into the track's comp (`engine/transport.ts` `punchComp`), and only
@@ -87,17 +88,19 @@ export class RecordRig {
 /* -- what the headphones play -------------------------------------------------------------------------------------------------- */
 
 export interface HeadphoneLevels {
-  /** The score's other voices, dB. */
-  readonly guideDb: number;
+  /** The score's other voices, dB (null: not heard). */
+  readonly guideDb: number | null;
   /** The armed voice's own guide (null: off). */
   readonly ownGuideDb: number | null;
-  /** The tracks already recorded, dB. */
-  readonly tracksDb: number;
+  /** The other tracks already recorded, dB (null: not heard; a recorded voice is then heard as its guide, if guides are on). */
+  readonly tracksDb: number | null;
+  /** The armed track's own playing take, dB (null: off). */
+  readonly ownTakeDb: number | null;
   /** A reference tone before the count-in. */
   readonly reference: boolean;
 }
 
-export const DEFAULT_LEVELS: HeadphoneLevels = { guideDb: -12, ownGuideDb: null, tracksDb: -6, reference: false };
+export const DEFAULT_LEVELS: HeadphoneLevels = { guideDb: -12, ownGuideDb: null, tracksDb: -6, ownTakeDb: null, reference: false };
 
 const guides = new WeakMap<Score, Map<string, MixSource>>();
 
@@ -173,19 +176,23 @@ export async function headphoneSources(o: SourceInput): Promise<MixSource[]> {
     const voiced = o.tracks.filter((x) => x.doc.part !== undefined && x.doc.role !== 'double');
     for (const [i, x] of voiced.entries()) {
       const own = armedTrack?.doc.part !== undefined && armedTrack.doc.part.partId === x.doc.part!.partId && armedTrack.doc.part.voice === x.doc.part!.voice;
-      if (own && levels.ownGuideDb === null) continue;
-      /* A recorded voice is heard as itself, not as its guide (during playback, and while another voice records). */
-      if (!own && playingTake(o.store, x) !== null) continue;
+      const db = own ? levels.ownGuideDb : levels.guideDb;
+      if (db === null) continue;
+      /* A recorded voice is heard as itself, not as its guide (during playback, and while another voice records) — unless the
+         recorded tracks are switched off: then its guide stands in for it. */
+      if (!own && levels.tracksDb !== null && playingTake(o.store, x) !== null) continue;
       const g = guideOf(score, x.doc.part!, sr, a4);
-      out.push({ ...g, id: `guide:${x.id}`, levelDb: own ? levels.ownGuideDb! : levels.guideDb, pan: panOf(i, voiced.length) });
+      out.push({ ...g, id: `guide:${x.id}`, levelDb: db, pan: panOf(i, voiced.length) });
     }
   }
   for (const [i, x] of o.tracks.entries()) {
-    if (x.id === o.armed) continue;
+    /* The armed track's own take only when asked ("my earlier take"): it is the take being replaced. */
+    const db = x.id === o.armed ? levels.ownTakeDb : levels.tracksDb;
+    if (db === null) continue;
     const take = playingTake(o.store, x);
     if (take === null) continue;
     try {
-      out.push({ id: `track:${x.id}`, kind: 'track', at: take.doc.at, levelDb: levels.tracksDb, pan: panOf(i, o.tracks.length) * 0.5, audio: await takeAt(o.store, take, sr) });
+      out.push({ id: `track:${x.id}`, kind: 'track', at: take.doc.at, levelDb: db, pan: panOf(i, o.tracks.length) * 0.5, audio: await takeAt(o.store, take, sr) });
     } catch {
       /* An unreadable take is left out of the headphones; the lane says so when it is played. */
     }

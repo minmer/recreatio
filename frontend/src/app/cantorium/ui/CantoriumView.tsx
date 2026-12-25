@@ -26,8 +26,10 @@ import type { OpenLibrary } from '../../library/library';
 import { hashQuery } from '../../routes';
 import { useCrumbs, type Crumb } from '../../shell/crumbTrail';
 import { Loading } from '../../ui/Loading';
-import { studioIndex } from '../store/docs';
-import { readableStudios } from '../store/studio';
+import { ModelOffers } from '../models/ModelOffers';
+import { setModelAccount } from '../models/studioModels';
+import { studioIndex, type StudioIndex } from '../store/docs';
+import { readableStudios, type OpenStudio } from '../store/studio';
 import { errorWords } from './errors';
 import { FromLibrary } from './FromLibrary';
 import { ALL_STUDIOS, DEVICES, LICENCES, NEW_FROM_SCORE, PRACTICE, studioPath, studiosPath } from './paths';
@@ -57,7 +59,13 @@ function Studios({ me, trail }: { me: Me; trail: readonly string[] }) {
   useEffect(() => {
     let alive = true;
     Promise.all([readableStudios(me.ring), loadAreas()]).then(
-      ([studios, found]) => { if (alive) { setData({ studios, areas: found.areas }); setFailed(null); } },
+      ([studios, found]) => {
+        if (!alive) return;
+        /* The model copies of the account are looked for in every studio listed here (`models/studioModels.ts`). */
+        setModelAccount(me.ring, studios);
+        setData({ studios, areas: found.areas });
+        setFailed(null);
+      },
       (e: unknown) => { if (alive) setFailed(e); }
     );
     return () => { alive = false; };
@@ -108,10 +116,17 @@ function StudioRoute({ me, library, studios, areas, rest }: {
   useCrumbs(crumbs);
 
   if (studio === null) return failed !== null ? <p className="wk-error">{errorWords(failed, t)}</p> : <Loading label={t('common.loading')} />;
+  return <><ModelOffers /><StudioPage me={me} studio={studio} library={library} page={page} session={session} areaName={areaName(library.areaId)} rest={rest} /></>;
+}
+
+function StudioPage({ me, studio, library, page, session, areaName, rest }: {
+  me: Me; studio: OpenStudio; library: OpenLibrary; page: string | undefined; session: ReturnType<StudioIndex['sessions']['get']>; areaName: string; rest: readonly string[];
+}) {
+  const t = useT();
   const canWrite = library.writes;
   const fallback = <Loading label={t('common.loading')} />;
 
-  if (page === undefined) return <StudioHome me={me} studio={studio} areaName={areaName(library.areaId)} canWrite={canWrite} />;
+  if (page === undefined) return <StudioHome me={me} studio={studio} areaName={areaName} canWrite={canWrite} />;
   if (page === DEVICES) return <Suspense fallback={fallback}><DevicesPage studio={studio} /></Suspense>;
   if (page === PRACTICE) return <Suspense fallback={fallback}><PracticePage studio={studio} /></Suspense>;
   if (page === LICENCES) return <Suspense fallback={fallback}><AboutPage me={me} studio={studio} /></Suspense>;

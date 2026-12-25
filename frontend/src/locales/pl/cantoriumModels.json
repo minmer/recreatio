@@ -1,18 +1,16 @@
 {
   "panel": {
     "title": "O programie: modele i licencje",
-    "lede": "Cantorium działa bez żadnego modelu: wysokość dźwięku, renderowanie, odszumianie i tekst piosenki obsługuje własny kod. Poniższe modele poprawiają niektóre z tych części. Ładują się z tego serwera dopiero wtedy, gdy są potrzebne, i potem zostają na tym urządzeniu.",
+    "lede": "Cantorium działa bez żadnego modelu: wysokość dźwięku, renderowanie, odszumianie i tekst piosenki obsługuje własny kod. Poniższe modele poprawiają niektóre z tych części. Ładują się dopiero wtedy, gdy są potrzebne — z tej przeglądarki, z tego serwera albo z Twojego konta — i potem zostają na tym urządzeniu.",
     "ncLabel": "Zezwalaj na modele niekomercyjne",
     "ncNote": "Niektóre modele wolno używać tylko niekomercyjnie (Creative Commons NC). Gdy to jest wyłączone, Cantorium używa w ich miejsce modeli na swobodnych licencjach i własnego kodu.",
     "backend": "Obliczenia na",
-    "runtime": "Modele uruchamia ONNX Runtime Web {version} (MIT): {wasm} MB dla procesora, {webgpu} MB z WebGPU — pobierane raz, z pierwszym modelem.",
     "models": "Modele",
     "version": "wersja {version}",
     "licence": "Wagi: {weights} · kod: {code}",
     "by": "autorzy: {by}",
     "fallback": "Bez niego: {name}",
     "use": "Używaj tego modelu",
-    "onDevice": "{size} MB na tym urządzeniu",
     "firstDownload": "Pierwsze użycie pobiera {size} MB (razem ze środowiskiem uruchomieniowym).",
     "tested": {
       "one": "Działa na {build} z {count} wątkiem.",
@@ -51,18 +49,22 @@
     "server": "Gotowy do pobrania",
     "missing": "Niezainstalowany",
     "unavailable": "Niedołączony",
-    "ncOff": "Wyłączony (niekomercyjny)"
+    "ncOff": "Wyłączony (niekomercyjny)",
+    "account": "W Twoim koncie",
+    "runtimeMissing": "Brak środowiska",
+    "notOnPhone": "Nie na telefonach"
   },
   "action": {
-    "download": "Pobierz ({size} MB)",
     "test": "Wypróbuj na tym urządzeniu",
     "remove": "Usuń z tego urządzenia",
     "homepage": "Strona projektu",
-    "licence": "Licencja"
+    "licence": "Licencja",
+    "load": "Wczytaj na to urządzenie ({size} MB)",
+    "removeAccount": "Usuń z mojego konta"
   },
   "install": {
     "title": "Zainstaluj z pliku",
-    "lede": "Gdy ten serwer nie ma modeli, pobierz pliki ze stron projektów i wybierz je tutaj — pliki modeli albo archiwa, w których są publikowane, a do tego pliki ONNX Runtime (folder ort/). Każdy plik jest sprawdzany sumą SHA-256, zanim zostanie na tym urządzeniu.",
+    "lede": "Gdy ten serwer nie ma modeli, pobierz pliki i wybierz je tutaj — pliki modeli albo archiwa, w których są publikowane, oraz pliki ONNX Runtime (cały folder ort/ albo pakiet {package}). Każdy plik jest sprawdzany sumą SHA-256, zanim zostanie na tym urządzeniu.",
     "pick": "Wybierz pliki…",
     "working": "Sprawdzanie: {file}…",
     "done": {
@@ -76,10 +78,18 @@
       "few": "{count} pliki nie pasowały do żadnego modelu.",
       "many": "{count} plików nie pasowało do żadnego modelu.",
       "other": "{count} pliku nie pasowało do żadnego modelu."
-    }
+    },
+    "package": "Pobierz {package} ({size} MB)",
+    "runtime": {
+      "one": "Z tego {count} należy do ONNX Runtime.",
+      "few": "Z tego {count} należą do ONNX Runtime.",
+      "many": "Z tego {count} należy do ONNX Runtime.",
+      "other": "Z tego {count} należy do ONNX Runtime."
+    },
+    "pickFolder": "Wybierz folder…"
   },
   "loader": {
-    "notInstalled": "Ten model nie jest zainstalowany na serwerze. Zainstaluj go z pliku albo zapytaj operatora.",
+    "notInstalled": "Tego modelu nie ma ani na tym urządzeniu, ani na serwerze, ani w Twoim koncie. Zainstaluj go z pliku.",
     "verifyFailed": "Plik nie zgadza się ze swoją sumą kontrolną i nie został zachowany.",
     "network": "Pobieranie zostało przerwane. Spróbuj ponownie.",
     "ncOff": "Modele niekomercyjne są wyłączone na tym urządzeniu.",
@@ -87,7 +97,10 @@
     "noGpu": "Niedostępny na tym urządzeniu: wymaga WebGPU.",
     "failed": "Nie udało się uruchomić modelu: {message}",
     "progress": "{file}: {loaded} z {total} MB",
-    "progressBar": "Postęp pobierania"
+    "progressBar": "Postęp pobierania",
+    "askFirst": "Ten model wymaga dużego pierwszego pobrania; najpierw je potwierdź.",
+    "notOnPhone": "Telefony nie używają tego modelu.",
+    "runtimeMissing": "ONNX Runtime nie jest zainstalowany w tej wersji. Zainstaluj jego pliki (folder ort/) z pliku."
   },
   "fallback": {
     "pyin": "pYIN (wbudowany)",
@@ -143,5 +156,95 @@
       "attribution": "pc-ddsp, autor: yxlllc, licencja MIT.",
       "reason": "Niedołączony: nie ma opublikowanych wag. To alternatywa na swobodnej licencji dla poziomu C: wytrenuj CombSub na własnych nagraniach kodem treningowym pc-ddsp poza aplikacją i wyeksportuj do ONNX."
     }
+  },
+  "where": {
+    "browserYes": "W tej przeglądarce",
+    "browserNo": "Nie ma w tej przeglądarce",
+    "accountYes": "w moim koncie ({studios})",
+    "accountNo": "nie ma w moim koncie"
+  },
+  "size": {
+    "mb": "{size} MB",
+    "gb": "{size} GB"
+  },
+  "runtime": {
+    "heading": "ONNX Runtime",
+    "name": "ONNX Runtime",
+    "title": "ONNX Runtime Web {version}",
+    "lede": "Modele uruchamia ONNX Runtime Web (MIT). Każda z jego dwóch wersji wczytuje się raz i służy każdemu modelowi, który jej używa: wersja dla procesora w każdej przeglądarce, wersja dla karty graficznej tam, gdzie jest WebGPU.",
+    "buildName": {
+      "wasm": "wersja dla procesora (WASM)",
+      "webgpu": "wersja dla karty graficznej (WebGPU)"
+    },
+    "missing": "Model jest, ale brakuje ONNX Runtime ({build}). W „Zainstaluj z pliku” wybierz te pliki z folderu ort/: {files} — albo pakiet {package}.",
+    "pick": "Niezainstalowane. W „Zainstaluj z pliku” wybierz te pliki z folderu ort/: {files} — albo pakiet {package}.",
+    "phone": "Telefony nie używają tej wersji."
+  },
+  "phone": {
+    "note": "To jest telefon: proponujemy tu tylko to, czego używają telefony — śledzenie wysokości na żywo i małe modele. Modele dla karty graficznej (RMVPE, wokoder, MMS) zostają wyłączone."
+  },
+  "storage": {
+    "kept": "Przeglądarka zachowuje pamięć tej strony: nie usunie modeli, gdy zabraknie miejsca.",
+    "notKept": "Przeglądarka może wyczyścić pamięć tej strony, gdy zabraknie miejsca; modele wczytają się wtedy znowu z Twojego konta albo z serwera.",
+    "unknown": "Ta przeglądarka nie mówi, czy zachowuje pamięć tej strony.",
+    "used": "Zajęte {used} z {quota}.",
+    "keep": "Poproś przeglądarkę o zachowanie"
+  },
+  "account": {
+    "title": "Modele w moim koncie",
+    "lede": "Zapisz modele raz w swoim koncie, a każde urządzenie, na którym się zalogujesz, wczyta je stamtąd — zapieczętowane jak Twoje nagrania; serwis widzi tylko ich rozmiar. Trafiają do studia „{studio}”; Cantorium szuka ich w każdym studiu, które możesz otworzyć.",
+    "unnamed": "bez nazwy",
+    "readOnly": "To studio możesz tylko czytać, więc nic tu nie wgrasz. Otwórz stronę licencji studia, w którym piszesz.",
+    "save": "Zapisz w koncie",
+    "fromFile": "Wgraj z pliku do konta",
+    "saveNote": "„Zapisz w koncie” wgrywa to, co ta przeglądarka już ma.",
+    "fromFileNote": "„Wgraj z pliku do konta” sprawdza wybrane pliki (modele i folder ort/), zachowuje je w tej przeglądarce i wgrywa za jednym razem.",
+    "nothing": "W tej przeglądarce nie ma jeszcze nic do wgrania: najpierw zainstaluj modele albo użyj „Wgraj z pliku do konta”.",
+    "stop": "Zatrzymaj",
+    "stopped": "Wgrywanie zostało zatrzymane. Naciśnij jeszcze raz, a pójdzie dalej od miejsca, w którym stanęło.",
+    "halfway": {
+      "one": "Wgrywanie {count} pliku stanęło w połowie; następne pójdzie dalej od tego miejsca.",
+      "few": "Wgrywanie {count} plików stanęło w połowie; następne pójdzie dalej od tego miejsca.",
+      "many": "Wgrywanie {count} plików stanęło w połowie; następne pójdzie dalej od tego miejsca.",
+      "other": "Wgrywanie {count} pliku stanęło w połowie; następne pójdzie dalej od tego miejsca."
+    },
+    "progress": "Wgrywanie {file}: {done} z {total} MB (razem {allDone} z {allTotal} MB)",
+    "progressBar": "Postęp wgrywania",
+    "uploaded": {
+      "one": "Wgrano {count} plik.",
+      "few": "Wgrano {count} pliki.",
+      "many": "Wgrano {count} plików.",
+      "other": "Wgrano {count} pliku."
+    },
+    "already": {
+      "one": "{count} plik już tam był.",
+      "few": "{count} pliki już tam były.",
+      "many": "{count} plików już tam było.",
+      "other": "{count} pliku już tam było."
+    },
+    "unreadable": {
+      "one": "{count} pliku nie dało się odczytać w tej przeglądarce.",
+      "few": "{count} plików nie dało się odczytać w tej przeglądarce.",
+      "many": "{count} plików nie dało się odczytać w tej przeglądarce.",
+      "other": "{count} pliku nie dało się odczytać w tej przeglądarce."
+    },
+    "removed": {
+      "one": "Usunięto {count} kopię z Twojego konta.",
+      "few": "Usunięto {count} kopie z Twojego konta.",
+      "many": "Usunięto {count} kopii z Twojego konta.",
+      "other": "Usunięto {count} kopii z Twojego konta."
+    },
+    "full": "Studio ma za mało miejsca: wgrywanie potrzebuje {needed}, a wolne jest {free} (zajęte {used} z {quota}). Limit studia musi wynosić co najmniej {min} — poproś operatora o jego podniesienie.",
+    "fullService": "Studio jest pełne: zajęte {used} z {quota}. Poproś operatora o podniesienie limitu.",
+    "fromFolder": "Wgraj folder do konta"
+  },
+  "offers": {
+    "ask": "{model} wymaga pierwszego pobrania {size} MB ({from}).",
+    "fromAccount": "z Twojego konta",
+    "fromOrigin": "z tego serwera",
+    "load": "Wczytaj ({size} MB)",
+    "later": "Nie teraz",
+    "running": "Wczytywanie: {name} — {file}: {loaded} z {total} MB",
+    "close": "Zamknij"
   }
 }

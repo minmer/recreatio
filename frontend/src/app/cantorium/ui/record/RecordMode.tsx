@@ -1,8 +1,9 @@
 /**
  * 2026-12-25 — NAGRYWANIE, THE RECORD MODE (documentation/CANTORIUM.md "Recording engine", "Live help while singing", order §1,
  * §7, §8): the input (device, channel, output) with its meter and the gain advice; the tracks with arm and monitor and their take
- * lanes; the headphone mix and the take's options (count-in and pre-roll from the session, punch and cycle in the loop region,
- * auto-stop); the room tone before the first take; the live karaoke line of the armed voice while singing; after a take its sealed
+ * lanes; what the headphones play while singing (the singer's choice, kept per device: `hearing.ts`, `HeadphonePanel.tsx`) and the
+ * take's options (count-in and pre-roll from the session, punch and cycle in the loop region, auto-stop); the room tone before the
+ * first take; the live karaoke line of the armed voice while singing; after a take its sealed
  * save with progress, the bleed check and the choice to remove it, the analysis in the background.
  *
  * A take: the rig waits until the input has settled (1.5 s after opening), plans the take from the playhead or the loop region
@@ -23,7 +24,7 @@ import { startTake, type TakeRun } from '../../engine/takeRun';
 import { planTake, sessionAt, type TakePlan } from '../../engine/transport';
 import type { Doc } from '../../store/docs';
 import type { DeviceProfile, TakeDoc } from '../../store/model';
-import { sessionTracks } from '../../store/sessions';
+import { sessionTracks, updateSession } from '../../store/sessions';
 import { loadChoice, saveChoice, type DeviceChoice } from '../devices/choice';
 import { errorWords } from '../errors';
 import { useStudioIndex, type ModeProps } from '../modeProps';
@@ -33,14 +34,16 @@ import { scoreSeconds, timelineOf, useSessionScore } from '../session/sessionSco
 import { transportOf, useTransport } from '../session/transport';
 import { voiceClass, voiceSlot } from '../voices';
 import { AfterTake, type AfterState } from './AfterTake';
-import { HeadphonePanel, DEFAULT_OPTIONS, type TakeOptions } from './HeadphonePanel';
+import { HeadphonePanel } from './HeadphonePanel';
+import { loadHearing, playbackLevels, saveHearing, takeLevels, type Hearing } from './hearing';
 import { holdTake, releaseTake } from './inFlight';
 import { InputBar } from './InputBar';
 import { Karaoke, type LiveLine } from './Karaoke';
 import { InputMeter } from './Meters';
 import { requestFor, sessionTimeOfTake } from './recordPlan';
-import { DEFAULT_LEVELS, headphoneSources, RecordRig, saveLanes, SessionPlayback, sourcesEnd, type HeadphoneLevels } from './rig';
+import { headphoneSources, playingTake, RecordRig, saveLanes, SessionPlayback, sourcesEnd } from './rig';
 import { RoomToneStep } from './RoomToneStep';
+import { DEFAULT_OPTIONS, TakeOptionsPanel, type TakeOptions } from './TakeOptions';
 import { TrackRows, laneSpan } from './TrackRows';
 
 interface Recording {
@@ -73,8 +76,10 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
   const rigRef = useRef<RecordRig | null>(null);
   rigRef.current = rig;
   const [armed, setArmed] = useState<string | null>(null);
-  const [monitor, setMonitor] = useState(false);
-  const [levels, setLevels] = useState<HeadphoneLevels>(DEFAULT_LEVELS);
+  const [hearing, setHearingNow] = useState<Hearing>(() => loadHearing());
+  const setHearing = useCallback((h: Hearing) => { setHearingNow(h); saveHearing(h); }, []);
+  const monitor = hearing.me;
+  const levels = takeLevels(hearing);
   const [options, setOptions] = useState<TakeOptions>(DEFAULT_OPTIONS);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [after, setAfter] = useState<AfterState | null>(null);
@@ -120,16 +125,25 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
     if (rigRef.current !== null) void open(c).catch(() => undefined);
   };
 
-  /* The soft monitor follows the switch and its level. */
+  /* The soft monitor ("my voice") follows the choice and its level. */
   useEffect(() => {
     if (rig === null) return;
-    if (monitor) rig.monitor.start(options.monitorDb, 0.15); else rig.monitor.stop();
-  }, [rig, monitor, options.monitorDb]);
+    if (monitor) rig.monitor.start(hearing.meDb, 0.15); else rig.monitor.stop();
+  }, [rig, monitor, hearing.meDb]);
+
+  /* The click is the session's metronome: the same as the transport bar's button (SessionScreen.tsx). */
+  const setClick = (on: boolean) => {
+    tr.setMetronome(on);
+    if (canWrite && session !== null) {
+      void updateSession(store, sessionId, { settings: { ...session.settings, click: { ...session.settings.click, on } } }).catch((e: unknown) => setFailed(errorWords(e, t)));
+    }
+  };
 
   /* -- playback outside takes (the transport driver) ------------------------------------------------------------------------- */
 
-  const live = useRef({ session, tracks, score, timeline, end, levels, solo });
-  live.current = { session, tracks, score, timeline, end, levels, solo };
+  const heard = playbackLevels(hearing);
+  const live = useRef({ session, tracks, score, timeline, end, levels: heard, solo });
+  live.current = { session, tracks, score, timeline, end, levels: heard, solo };
   const playback = useMemo(() => new SessionPlayback(
     () => { const r = rigRef.current; return r === null ? null : { ctx: r.rec.ctx, out: r.rec.out }; },
     async (from, sr) => {
@@ -306,13 +320,23 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
       {after !== null && <AfterTake store={store} state={after} onClose={() => setAfter(null)} />}
 
       <HeadphonePanel
-        levels={levels} onLevels={setLevels} options={options} onOptions={setOptions} hasLoop={hasLoop} hasScore={score !== null}
+        hearing={hearing} onHearing={setHearing} click={ts.metronome} onClick={setClick} monitorWaits={rig === null} busy={recording !== null}
+        offer={{
+          score: score !== null,
+          part: score !== null && armedTrack?.doc.part !== undefined,
+          tracks: tracks.some((x) => x.id !== armedId && playingTake(store, x) !== null),
+          earlier: armedTrack !== undefined && playingTake(store, armedTrack) !== null
+        }}
+      />
+
+      <TakeOptionsPanel
+        options={options} onOptions={setOptions} hasLoop={hasLoop}
         countIn={session.settings.countInBars} preRoll={session.settings.preRollS} busy={recording !== null}
       />
 
       <TrackRows
         store={store} sessionId={sessionId} tracks={tracks} score={score} armed={armedId} onArm={(id) => setArmed(id)}
-        monitor={monitor} onMonitor={(on) => { setMonitor(on); if (on && rigRef.current === null) void open().catch(() => undefined); }}
+        monitor={monitor} onMonitor={(on) => { setHearing({ ...hearing, me: on }); if (on && rigRef.current === null) void open().catch(() => undefined); }}
         canWrite={canWrite} busy={busy} span={span} onPlayTake={playTake} soloTake={ts.playing ? solo?.id ?? null : null}
       />
     </div>

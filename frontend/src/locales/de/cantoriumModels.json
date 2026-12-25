@@ -1,18 +1,16 @@
 {
   "panel": {
     "title": "Über das Cantorium: Modelle und Lizenzen",
-    "lede": "Das Cantorium kommt ohne jedes Modell aus: Tonhöhe, Rendern, Rauschminderung und Liedtext laufen mit eigenem Code. Die Modelle unten machen Teile davon besser. Sie werden erst bei Gebrauch von diesem Server geladen und bleiben dann auf diesem Gerät.",
+    "lede": "Das Cantorium kommt ohne jedes Modell aus: Tonhöhe, Rendern, Rauschminderung und Liedtext laufen mit eigenem Code. Die Modelle unten machen Teile davon besser. Sie werden erst bei Gebrauch geladen — aus diesem Browser, von diesem Server oder aus deinem Konto — und bleiben dann auf diesem Gerät.",
     "ncLabel": "Nicht-kommerzielle Modelle erlauben",
     "ncNote": "Manche Modelle dürfen nur nicht-kommerziell genutzt werden (Creative Commons NC). Ist dies aus, nutzt das Cantorium stattdessen freizügig lizenzierte Modelle und eigenen Code.",
     "backend": "Rechnen auf",
-    "runtime": "ONNX Runtime Web {version} (MIT) führt die Modelle aus: {wasm} MB für den Prozessor, {webgpu} MB mit WebGPU — einmal geladen, mit dem ersten Modell.",
     "models": "Modelle",
     "version": "Version {version}",
     "licence": "Gewichte: {weights} · Code: {code}",
     "by": "von {by}",
     "fallback": "Ohne es: {name}",
     "use": "Dieses Modell verwenden",
-    "onDevice": "{size} MB auf diesem Gerät",
     "firstDownload": "Der erste Gebrauch lädt {size} MB (mit der Laufzeit).",
     "tested": {
       "one": "Läuft auf {build} mit {count} Thread.",
@@ -49,18 +47,22 @@
     "server": "Bereit zum Laden",
     "missing": "Nicht installiert",
     "unavailable": "Nicht enthalten",
-    "ncOff": "Aus (nicht-kommerziell)"
+    "ncOff": "Aus (nicht-kommerziell)",
+    "account": "In deinem Konto",
+    "runtimeMissing": "Laufzeit fehlt",
+    "notOnPhone": "Nicht auf Handys"
   },
   "action": {
-    "download": "Laden ({size} MB)",
     "test": "Auf diesem Gerät testen",
     "remove": "Von diesem Gerät entfernen",
     "homepage": "Projektseite",
-    "licence": "Lizenz"
+    "licence": "Lizenz",
+    "load": "Auf dieses Gerät laden ({size} MB)",
+    "removeAccount": "Aus meinem Konto entfernen"
   },
   "install": {
     "title": "Aus Datei installieren",
-    "lede": "Hat dieser Server keine Modelle, lade die Dateien von den Projektseiten und wähle sie hier — die Modelldateien oder die Archive, in denen sie kommen, dazu die Dateien der ONNX Runtime (Ordner ort/). Jede Datei wird an ihrer SHA-256-Prüfsumme geprüft, bevor sie auf diesem Gerät bleibt.",
+    "lede": "Hat dieser Server keine Modelle, lade die Dateien herunter und wähle sie hier — die Modelldateien oder die Archive, in denen sie kommen, und die Dateien der ONNX Runtime (den ganzen Ordner ort/ oder das Paket {package}). Jede Datei wird an ihrer SHA-256-Prüfsumme geprüft, bevor sie auf diesem Gerät bleibt.",
     "pick": "Dateien wählen…",
     "working": "{file} wird geprüft…",
     "done": {
@@ -70,10 +72,16 @@
     "unmatched": {
       "one": "{count} Datei passte zu keinem Modell.",
       "other": "{count} Dateien passten zu keinem Modell."
-    }
+    },
+    "package": "{package} herunterladen ({size} MB)",
+    "runtime": {
+      "one": "Davon gehört {count} zur ONNX Runtime.",
+      "other": "Davon gehören {count} zur ONNX Runtime."
+    },
+    "pickFolder": "Ordner wählen…"
   },
   "loader": {
-    "notInstalled": "Dieses Modell ist auf dem Server nicht installiert. Installiere es aus einer Datei oder frag den Betreiber.",
+    "notInstalled": "Dieses Modell ist weder auf diesem Gerät noch auf dem Server noch in deinem Konto. Installiere es aus einer Datei.",
     "verifyFailed": "Die Datei passt nicht zu ihrer Prüfsumme und wurde nicht behalten.",
     "network": "Das Laden wurde unterbrochen. Bitte erneut versuchen.",
     "ncOff": "Nicht-kommerzielle Modelle sind auf diesem Gerät ausgeschaltet.",
@@ -81,7 +89,10 @@
     "noGpu": "Auf diesem Gerät nicht verfügbar: Es braucht WebGPU.",
     "failed": "Das Modell konnte nicht gestartet werden: {message}",
     "progress": "{file}: {loaded} von {total} MB",
-    "progressBar": "Fortschritt des Ladens"
+    "progressBar": "Fortschritt des Ladens",
+    "askFirst": "Dieses Modell braucht einen großen ersten Download; bestätige ihn zuerst.",
+    "notOnPhone": "Handys verwenden dieses Modell nicht.",
+    "runtimeMissing": "Die ONNX Runtime ist für diese Fassung nicht installiert. Installiere ihre Dateien (Ordner ort/) aus einer Datei."
   },
   "fallback": {
     "pyin": "pYIN (eingebaut)",
@@ -137,5 +148,85 @@
       "attribution": "pc-ddsp von yxlllc, MIT-Lizenz.",
       "reason": "Nicht enthalten: Es gibt keine veröffentlichten Gewichte. Es ist die freizügige Alternative für Stufe C: CombSub außerhalb der App mit dem Trainingscode von pc-ddsp auf eigenen Aufnahmen trainieren und nach ONNX exportieren."
     }
+  },
+  "where": {
+    "browserYes": "In diesem Browser",
+    "browserNo": "Nicht in diesem Browser",
+    "accountYes": "in meinem Konto ({studios})",
+    "accountNo": "nicht in meinem Konto"
+  },
+  "size": {
+    "mb": "{size} MB",
+    "gb": "{size} GB"
+  },
+  "runtime": {
+    "heading": "ONNX Runtime",
+    "name": "ONNX Runtime",
+    "title": "ONNX Runtime Web {version}",
+    "lede": "ONNX Runtime Web (MIT) führt die Modelle aus. Jede ihrer zwei Fassungen wird einmal geladen und dient jedem Modell, das sie braucht: die Prozessor-Fassung in jedem Browser, die Grafikkarten-Fassung, wo es WebGPU gibt.",
+    "buildName": {
+      "wasm": "Prozessor-Fassung (WASM)",
+      "webgpu": "Grafikkarten-Fassung (WebGPU)"
+    },
+    "missing": "Das Modell ist da, aber die {build} der ONNX Runtime fehlt. Wähle in „Aus Datei installieren“ diese Dateien aus dem Ordner ort/: {files} — oder das Paket {package}.",
+    "pick": "Nicht installiert. Wähle in „Aus Datei installieren“ diese Dateien aus dem Ordner ort/: {files} — oder das Paket {package}.",
+    "phone": "Handys brauchen diese Fassung nicht."
+  },
+  "phone": {
+    "note": "Dies ist ein Handy: Hier wird nur angeboten, was Handys brauchen — die Live-Tonhöhe und die kleinen Modelle. Die Modelle für die Grafikkarte (RMVPE, der Vocoder, MMS) bleiben aus."
+  },
+  "storage": {
+    "kept": "Der Browser behält den Speicher dieser Seite: Er löscht die Modelle nicht, wenn der Platz knapp wird.",
+    "notKept": "Der Browser darf den Speicher dieser Seite löschen, wenn der Platz knapp wird; die Modelle kommen dann wieder aus deinem Konto oder vom Server.",
+    "unknown": "Dieser Browser sagt nicht, ob er den Speicher dieser Seite behält.",
+    "used": "{used} von {quota} belegt.",
+    "keep": "Den Browser bitten, ihn zu behalten"
+  },
+  "account": {
+    "title": "Modelle in meinem Konto",
+    "lede": "Lege die Modelle einmal in deinem Konto ab, und jedes Gerät, auf dem du angemeldet bist, lädt sie von dort — versiegelt wie deine Aufnahmen; der Dienst sieht nur ihre Größe. Sie kommen ins Studio „{studio}“; das Cantorium sucht sie in jedem Studio, das du öffnen kannst.",
+    "unnamed": "ohne Namen",
+    "readOnly": "Dieses Studio kannst du nur lesen, hier lässt sich also nichts hochladen. Öffne die Lizenzseite eines Studios, in dem du schreibst.",
+    "save": "Im Konto speichern",
+    "fromFile": "Aus Datei ins Konto hochladen",
+    "saveNote": "„Im Konto speichern“ lädt hoch, was dieser Browser schon hat.",
+    "fromFileNote": "„Aus Datei ins Konto hochladen“ prüft die gewählten Dateien (die Modelle und den Ordner ort/), behält sie in diesem Browser und lädt sie in einem Zug hoch.",
+    "nothing": "In diesem Browser ist noch nichts zum Hochladen: Installiere die Modelle zuerst oder nimm „Aus Datei ins Konto hochladen“.",
+    "stop": "Anhalten",
+    "stopped": "Das Hochladen wurde angehalten. Drück noch einmal, und es geht dort weiter, wo es stand.",
+    "halfway": {
+      "one": "Das Hochladen von {count} Datei blieb auf halbem Weg stehen; das nächste macht dort weiter.",
+      "other": "Das Hochladen von {count} Dateien blieb auf halbem Weg stehen; das nächste macht dort weiter."
+    },
+    "progress": "{file} wird hochgeladen: {done} von {total} MB (insgesamt {allDone} von {allTotal} MB)",
+    "progressBar": "Fortschritt des Hochladens",
+    "uploaded": {
+      "one": "{count} Datei hochgeladen.",
+      "other": "{count} Dateien hochgeladen."
+    },
+    "already": {
+      "one": "{count} Datei war schon da.",
+      "other": "{count} Dateien waren schon da."
+    },
+    "unreadable": {
+      "one": "{count} Datei ließ sich in diesem Browser nicht lesen.",
+      "other": "{count} Dateien ließen sich in diesem Browser nicht lesen."
+    },
+    "removed": {
+      "one": "{count} Kopie aus deinem Konto entfernt.",
+      "other": "{count} Kopien aus deinem Konto entfernt."
+    },
+    "full": "Das Studio hat zu wenig Platz: Das Hochladen braucht {needed}, frei sind {free} (es hält {used} von {quota}). Die Grenze des Studios muss mindestens {min} sein — bitte den Betreiber, sie anzuheben.",
+    "fullService": "Das Studio ist voll: Es hält {used} von {quota}. Bitte den Betreiber, seine Grenze anzuheben.",
+    "fromFolder": "Ordner ins Konto hochladen"
+  },
+  "offers": {
+    "ask": "{model} braucht einen ersten Download von {size} MB ({from}).",
+    "fromAccount": "aus deinem Konto",
+    "fromOrigin": "von diesem Server",
+    "load": "Laden ({size} MB)",
+    "later": "Nicht jetzt",
+    "running": "{name} wird geladen — {file}: {loaded} von {total} MB",
+    "close": "Schließen"
   }
 }

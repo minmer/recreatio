@@ -73,10 +73,11 @@ export function barBeatAt(score: Score, seconds: number): { readonly bar: string
 
 /** Minutes and seconds with tenths: 1:05.3. Pure. */
 export function clockLabel(seconds: number): string {
-  const s = Math.max(0, seconds);
-  const m = Math.floor(s / 60);
-  const rest = s - m * 60;
-  return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
+  /* Rounded to tenths first: 129.96 s is 2:10.0, never 2:010.0 (the seconds rounded up to 10.0 after the padding was chosen). */
+  const tenths = Math.round(Math.max(0, seconds) * 10);
+  const m = Math.floor(tenths / 600);
+  const rest = tenths - m * 600;
+  return `${m}:${rest < 100 ? '0' : ''}${(rest / 10).toFixed(1)}`;
 }
 
 const parsed = new Map<string, Promise<Score>>();

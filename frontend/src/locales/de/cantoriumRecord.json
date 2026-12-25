@@ -80,19 +80,42 @@
       "unavailable": "wird beim Öffnen analysiert"
     }
   },
+  "hear": {
+    "title": "In meinen Kopfhörern, während ich singe",
+    "presets": "Schnellwahl",
+    "sources": "Was ich höre",
+    "preset": {
+      "me": "Nur meine Stimme",
+      "part": "Meine Stimme + meine Partie",
+      "choir": "Meine Stimme + die anderen",
+      "all": "Alles",
+      "backing": "Nur die anderen",
+      "custom": "Eigene Mischung"
+    },
+    "source": {
+      "me": "Meine Stimme (live)",
+      "part": "Meine Partie (Führung)",
+      "others": "Die anderen Stimmen (Führung)",
+      "tracks": "Aufgenommene Spuren",
+      "earlier": "Mein früherer Take"
+    },
+    "note": {
+      "me": "Deine eigene Stimme über den Browser, mit etwas Raum (direktes Mithören am Audio-Interface ist besser).",
+      "part": "Die Führung der Stimme, die du singst: die Töne, die du gleich singst.",
+      "others": "Die Führung der anderen Stimmen; eine schon aufgenommene Stimme ist als ihr Take zu hören.",
+      "tracks": "Die Takes der anderen Spuren, die jetzt spielen.",
+      "earlier": "Der Take dieser Spur, der jetzt spielt: für einen neuen Take oder eine Dopplung.",
+      "click": "Das Metronom der Sitzung, dasselbe wie in der Transportleiste."
+    },
+    "always": "Das Einzählen ist immer zu hören. Abspielen außerhalb eines Takes spielt die ganze Sitzung.",
+    "meWaits": "Deine Stimme ist zu hören, sobald das Mikrofon offen ist.",
+    "levels": "Pegel"
+  },
   "phones": {
-    "title": "Kopfhörermischung und Take-Optionen",
-    "mix": "In den Kopfhörern",
+    "title": "Take-Optionen",
     "level": "{what}: {db} dB",
-    "guide": "Die anderen Stimmen (Führung)",
-    "ownGuide": "Meine eigene Stimme als Führung",
-    "ownGuideNote": "Standardmäßig aus: die Führung der Stimme, die du singst.",
-    "ownGuideLevel": "Meine eigene Führung",
-    "tracks": "Aufgenommene Spuren",
     "reference": "Bezugston",
     "referenceNote": "Der erste Ton deiner Stimme, vor dem Einzählen.",
-    "monitor": "Mithörpegel",
-    "take": "Der Take",
     "countIn": {
       "one": "Einzählen {count} Takt, Vorlauf {s} s (Einstellungen der Sitzung).",
       "other": "Einzählen {count} Takte, Vorlauf {s} s (Einstellungen der Sitzung)."
@@ -217,6 +240,7 @@
     "speedN": "{pct} %",
     "guide": "Die Führung meiner Stimme hören",
     "others": "Die anderen Stimmen hören",
+    "me": "Meine eigene Stimme hören (live)",
     "start": "Start",
     "stop": "Stopp",
     "nothingStored": "Üben bleibt nur im Speicher und wird am Ende vergessen.",

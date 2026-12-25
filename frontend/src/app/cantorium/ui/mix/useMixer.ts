@@ -20,7 +20,7 @@ import { sessionScore } from '../../analysis/client';
 import { renderFinal } from '../../analysis/renderClient';
 import type { TrackStats } from '../../dsp/mix/chain';
 import type { BusChain, TrackChain } from '../../dsp/mix/types';
-import { isCached } from '../../models/loader';
+import { usableNow } from '../../models/fetching';
 import { denoiseModel } from '../../models/ortClient';
 import { modelById } from '../../models/registry';
 import { isAllowed, readSettings, subscribeSettings } from '../../models/settings';
@@ -72,13 +72,12 @@ function summaryOf(r: MixResult, target: 'demo' | 'master'): MixSummary {
   };
 }
 
-/** Whether the denoise model may run here (allowed by the device's settings and every file installed). */
+/** Whether the denoise model may run here (allowed by the device's settings, its files local or fetched without asking). */
 async function denoiseModelReady(): Promise<boolean> {
   try {
     const m = modelById('deepfilternet3');
     if (!isAllowed(m, readSettings())) return false;
-    for (const f of m.files) if (!(await isCached(f))) return false;
-    return true;
+    return await usableNow(m.id);
   } catch {
     return false;
   }

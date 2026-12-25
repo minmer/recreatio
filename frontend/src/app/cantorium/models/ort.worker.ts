@@ -38,11 +38,16 @@ const providers: Partial<Record<ModelId, 'webgpu' | 'wasm'>> = {};
 
 const blobUrl = (bytes: ArrayBuffer): string => URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
 
-async function loadRuntime(backend: Backend, progress: (p: Progress) => void): Promise<Ort> {
-  if (backend !== 'wasm' && scope.navigator.gpu !== undefined) {
+/**
+ * The runtime: the build the page chose (`fetching.ts` `runtimeBuild`, whose files it made local — from the account too, which a
+ * worker cannot read), else by the settings and the adapter.
+ */
+async function loadRuntime(backend: Backend, chosen: OrtBuild | undefined, progress: (p: Progress) => void): Promise<Ort> {
+  if (chosen !== 'wasm' && backend !== 'wasm' && scope.navigator.gpu !== undefined) {
     try { gpu = (await scope.navigator.gpu.requestAdapter()) !== null; } catch { gpu = false; }
   }
-  build = gpu ? 'webgpu' : 'wasm';
+  build = chosen ?? (gpu ? 'webgpu' : 'wasm');
+  gpu = gpu && build === 'webgpu';
   const files: RuntimeFile[] = [RUNTIME[build].main, RUNTIME[build].glue, RUNTIME[build].wasm];
   const [main, glue, wasm] = await Promise.all(files.map((f) => loadFile(f, progress)));
   let ort: Ort;
@@ -72,11 +77,17 @@ function runnerOf(ort: Ort, session: OrtNs.InferenceSession): ModelRunner {
 }
 
 /** The runtime and the sessions of a model (one per `.onnx` file, keyed by its base name). */
-function sessionsOf(id: ModelId, backend: Backend, progress: (p: Progress) => void): Promise<Readonly<Record<string, ModelRunner>>> {
+function sessionsOf(id: ModelId, backend: Backend, progress: (p: Progress) => void, chosen?: OrtBuild): Promise<Readonly<Record<string, ModelRunner>>> {
   const known = sessions.get(id);
   if (known !== undefined) return known;
   const made = (async () => {
-    const ort = await (ortNow ??= loadRuntime(backend, progress));
+    if (ortNow === null) {
+      const loading = loadRuntime(backend, chosen, progress);
+      ortNow = loading;
+      /* A runtime that could not load (not installed yet) is tried again by the next job. */
+      loading.catch(() => { if (ortNow === loading) ortNow = null; });
+    }
+    const ort = await ortNow;
     const m = modelById(id);
     if (!m.available) throw new ModelLoadError('unavailable', id);
     const out: Record<string, ModelRunner> = {};
@@ -122,7 +133,7 @@ async function handle(req: OrtRequest): Promise<void> {
         if (now - last < 100 && p.loaded < p.total) return;
         last = now;
         reply({ progress: p });
-      });
+      }, req.build);
       reply({ info: info() });
       return;
     }

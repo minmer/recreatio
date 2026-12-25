@@ -9,7 +9,10 @@
  *   codec     FLAC bit-exact round trip, WAV, MIDI, sizes;
  *   mix       loudness (BS.1770) on reference tones, true peak, the chain's stages bypass to the input, limiter ceiling;
  *   engine    the ring buffer, crash recovery from the chunks, the latency estimator on a simulated loopback (±1 sample), drift;
+ *   hearing   what the singer hears while singing: the presets, the levels, the real headphone sources per preset, time labels;
  *   models    every model in the registry, no GPL/AGPL or unflagged NC artefact in the bundle;
+ *   models-account   the copies in the account: install from file (runtime, package), load order, sealed round trip, resume,
+ *             no duplicates, NC switch, phones, the question above 20 MB; in Edge the worker from file + account, then offline;
  *   store     JSON round trip, the analysis cache, the voice profile;
  *   aibrief   the session summary of the AI link and MCP (per note: bar, syllable, cents, ms, corrected, open);
  *   browser   (headless Edge, `NO_BROWSER=1` skips) OfflineAudioContext loopback, worklet capture into OPFS, the editor's frame rate;
@@ -31,7 +34,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as kit from './cantorium/kit.mjs';
 
-const AREAS = ['score', 'pitch', 'align', 'suggest', 'render', 'world', 'codec', 'mix', 'engine', 'models', 'store', 'aibrief', 'ui', 'browser', 'perf'];
+const AREAS = ['score', 'pitch', 'align', 'suggest', 'render', 'world', 'codec', 'mix', 'engine', 'hearing', 'models', 'models-account', 'store', 'aibrief', 'ui', 'browser', 'perf'];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const areas = wanted.length === 0 ? AREAS : AREAS.filter((a) => wanted.includes(a));
 

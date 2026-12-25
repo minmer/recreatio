@@ -22,7 +22,7 @@ import type { LibraryStore } from '../../library/libraryStore';
 import type { AlignedDouble, DoubleOptions } from '../dsp/doubles';
 import type { Phrase, TakeScore } from '../dsp/takes';
 import { ANALYSIS_VERSION, STACK_THRESHOLDS, type F0Track, type Suggestion, type TakeAnalysis, type TargetNote } from '../dsp/types';
-import { isCached } from '../models/loader';
+import { usableNow, usableSet } from '../models/fetching';
 import { MODELS, type ModelId } from '../models/registry';
 import { pickModel, readSettings } from '../models/settings';
 import { alignLyricsModel, trackF0Model } from '../models/ortClient';
@@ -135,20 +135,24 @@ export function takeAudio(store: LibraryStore, takeId: string): Promise<TakeAudi
 /* -- neural pitch tracks (optional) --------------------------------------------------------------------------------------------- */
 
 let installedF0: Promise<Set<ModelId>> | null = null;
+let installedAt = 0;
 
-/** The f0 models and the lyrics aligner whose files are all in this device's model cache. */
+/**
+ * The f0 models and the lyrics aligner usable here now (`models/fetching.ts` `usableNow`: allowed, offered on this device, and
+ * local — or fetched from the origin or the account without asking, or with a yes given). Looked at again after 10 s.
+ */
 function installedModels(): Promise<Set<ModelId>> {
-  installedF0 ??= (async () => {
-    const out = new Set<ModelId>();
-    for (const m of MODELS) {
-      if ((m.task !== 'f0' && m.task !== 'align') || !m.available) continue;
-      let all = true;
-      for (const f of m.files) if (!(await isCached(f))) { all = false; break; }
-      if (all) out.add(m.id);
-    }
-    return out;
-  })().catch(() => new Set<ModelId>());
+  if (installedF0 === null || performance.now() - installedAt > 10_000) {
+    installedAt = performance.now();
+    installedF0 = usableSet(MODELS.filter((m) => (m.task === 'f0' || m.task === 'align') && m.available).map((m) => m.id)).catch(() => new Set<ModelId>());
+  }
   return installedF0;
+}
+
+/** The model this task would pick were every file here: when it is not the one used now, offer its first download (`ModelOffers`). */
+function offerBetter(task: 'f0' | 'align', used: ModelId | null, role?: 'live' | 'offline'): void {
+  const best = pickModel(task, readSettings(), new Set(MODELS.map((m) => m.id)), role);
+  if (best !== null && best.id !== used) void usableNow(best.id).catch(() => false);
 }
 
 const hasWebGpu = (): boolean => typeof navigator !== 'undefined' && 'gpu' in navigator && (navigator as { gpu?: unknown }).gpu !== undefined;
@@ -156,7 +160,9 @@ const hasWebGpu = (): boolean => typeof navigator !== 'undefined' && 'gpu' in na
 /** A neural pitch track to fuse with pYIN, when a model is allowed and installed here; `null` otherwise or when it fails. */
 async function neuralTrack(audio: Float32Array, sr: number, a4: number): Promise<F0Track | null> {
   try {
-    const m = pickModel('f0', readSettings(), await installedModels(), hasWebGpu() ? 'offline' : 'live');
+    const role = hasWebGpu() ? 'offline' : 'live';
+    const m = pickModel('f0', readSettings(), await installedModels(), role);
+    offerBetter('f0', m?.id ?? null, role);
     if (m === null) return null;
     return (await trackF0Model(m.id, audio, sr, a4)).track;
   } catch {
@@ -169,6 +175,7 @@ async function neuralTrack(audio: Float32Array, sr: number, a4: number): Promise
 async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParams): Promise<LyricVowel[] | null> {
   try {
     const m = pickModel('align', readSettings(), await installedModels());
+    offerBetter('align', m?.id ?? null);
     if (m === null) return null;
     const length = audio.length / sr;
     const sung = params.targets.filter((t) => t.unpitched !== true && t.lyric !== undefined && t.lyric.trim() !== ''

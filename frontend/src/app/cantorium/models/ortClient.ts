@@ -5,7 +5,7 @@
  * registry names (pYIN, tier B, spectral gating, the classifier). Audio is copied and handed over; the caller's arrays stay usable.
  * A change of the settings stops the worker; the next call starts a fresh one with the new backend.
  *
- *   await prepareModel('fcpe', onProgress)            download (own origin / cache) + build the sessions
+ *   await prepareModel('fcpe', onProgress)            the files made local (cache → origin → account, `fetching.ts`) + the sessions
  *   await trackF0Model('fcpe', audio, 48000, 440)    → { track, candidates }
  *   vocoderTier()                                    → the AsyncTierRenderer of tier C for `renderEditsAsync`
  *   await denoiseModel(audio, 48000)                 DeepFilterNet3, attenuation limit 12 dB
@@ -16,8 +16,9 @@ import type { AsyncTierRenderer } from '../dsp/render/render';
 import type { F0Candidates, F0Track } from '../dsp/types';
 import { ModelLoadError, type Progress } from './loader';
 import type { SyllableSpan } from './mms';
+import { ensureLocal, isPhone, runtimeBuild } from './fetching';
 import { modelById, type ModelId } from './registry';
-import { isAllowed, readSettings, subscribeSettings } from './settings';
+import { isAllowed, offeredHere, readSettings, subscribeSettings } from './settings';
 import type { BackendInfo, OrtJob, OrtReply } from './ortProtocol';
 
 interface Waiting {
@@ -58,18 +59,29 @@ function ask(job: OrtJob, transfer: Transferable[] = [], progress?: (p: Progress
   });
 }
 
-/** Throws `ModelLoadError` when the model may not be used here (not shipped, NC switched off, switched off by hand). */
+/**
+ * Throws `ModelLoadError` when the model may not be used here (not shipped, NC switched off, switched off by hand, not one a phone
+ * uses).
+ */
 function check(id: ModelId): void {
   const m = modelById(id);
   const s = readSettings();
-  if (isAllowed(m, s)) return;
-  throw new ModelLoadError(m.nonCommercial && !s.allowNonCommercial ? 'ncOff' : 'unavailable', id);
+  if (!isAllowed(m, s)) throw new ModelLoadError(m.nonCommercial && !s.allowNonCommercial ? 'ncOff' : 'unavailable', id);
+  if (!offeredHere(m, isPhone())) throw new ModelLoadError('notOnPhone', id);
 }
 
-/** Download (or read from the cache) the runtime and the model, and build its sessions. */
-export async function prepareModel(id: ModelId, onProgress?: (p: Progress) => void): Promise<BackendInfo> {
+const prepared = new Set<ModelId>();
+
+/**
+ * The runtime and the model made local — from the cache, the own origin or the account, with the size asked first above about
+ * 20 MB (`fetching.ts`; `asked`: the person pressed the download) — and its sessions built in the worker.
+ */
+export async function prepareModel(id: ModelId, onProgress?: (p: Progress) => void, asked = false): Promise<BackendInfo> {
   check(id);
-  const r = await ask({ op: 'prepare', model: id, backend: readSettings().backend }, [], onProgress);
+  const build = await runtimeBuild();
+  if (!prepared.has(id)) await ensureLocal(id, build, onProgress, asked);
+  const r = await ask({ op: 'prepare', model: id, backend: readSettings().backend, build }, [], onProgress);
+  prepared.add(id);
   if (r.info === undefined) throw new Error('cantorium models: no backend info');
   return r.info;
 }
@@ -117,6 +129,7 @@ export async function alignLyricsModel(audio: Float32Array, sr: number, syllable
 
 /** Stop the worker (frees every session); waiting calls fail. */
 function stopModels(): void {
+  prepared.clear();
   worker?.terminate();
   worker = null;
   for (const one of waiting.values()) one.reject(new Error('cantorium models: stopped'));

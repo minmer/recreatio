@@ -93,6 +93,15 @@ decisions and the open suggestions. The assistant reads it with `get_cantorium_s
 - Transport: count-in, pre-roll, punch in/out, cycle recording into take lanes, auto-stop, 3 s of room tone before the first
   take (noise floor warning), meters (peak, RMS, true peak), gain advice (peaks around −12 dBFS).
 - Headphone mix: the score's guide synth per voice, recorded tracks, click, a reference pitch before the take.
+- **What I hear while singing** is the singer's own choice, always in view above the tracks ("In my headphones while I sing",
+  `ui/record/HeadphonePanel.tsx`, model in `ui/record/hearing.ts`): five presets — only my voice · my voice + my part (the
+  guide of the voice I sing) · my voice + the others · everything · only the others — and the sources one by one as on/off
+  buttons: my voice live (the soft monitor), my part, the other voices, the recorded tracks, my earlier take (the armed track's
+  playing take), the click (the session's metronome, the same flag as the transport bar's) and the reference tone; a slider per
+  source under "Levels". Kept per device. The count-in always sounds. Practice has the same "my voice" switch.
+- **Take lanes line up**: the lanes of all tracks share one set of columns (play · number · bar · place and length · marks ·
+  menu, CSS subgrid); the marks (bleed, analysis, plays) sit in one column, so the bars of every track stand on the same time
+  line.
 - While recording: a light live pitch line over the target notes (karaoke); display frames are dropped when the machine is
   busy, audio never.
 
@@ -186,21 +195,48 @@ Code in the Cantorium's bundles is permissive only (MIT, BSD, Apache-2.0, ISC, z
 not used. Model weights may be non-commercial; every model is in the registry (`cantorium/models/registry.ts`) with licence,
 size, source, `nonCommercial` and its fallback, and shown in "O programie / licencje". One switch turns every non-commercial
 model off; the permissive fallbacks (pYIN, tiers A/B, spectral gating, the vowel/consonant classifier) keep everything
-working. Models load only from the app's own origin (`cantorium/models/`), lazily, are verified by SHA-256 and kept in Cache
-Storage; the first download shows its size and progress; "install from file" covers a site without them.
+working. Models load lazily, are verified by SHA-256 and kept in Cache Storage; the first download shows its size and progress.
 `node frontend/scripts/cantorium-models.mjs` fetches them into the git-ignored `frontend/public/cantorium/models/`.
 `frontend/scripts/cantorium/models.mjs` fails when a GPL/AGPL/LGPL artefact is bundled or a model is missing from the registry.
+
+**ONNX Runtime is a file of the registry like a model** (`REGISTRY_FILES`: the models' files and the runtime's six, two
+builds of three). "Install from file" takes model files, the archives they come in, `ort/` and the official
+`onnxruntime-web-1.31.1.tgz` (its `package/dist/` entries, each checked by SHA-256). The panel shows ONNX Runtime per build
+(size, in this browser, in my account); a model that is here while its runtime build is not says exactly that and names the
+files to pick, never "model missing".
+
+**Copies in the account.** Every registry file may lie in a studio as a sealed pieced file (the Library's "RCP2" layout, the
+pieced routes of `Library.Media.cs`) with one entry of kind `model` (`store/model.ts` `ModelFileDoc`: model, name, bytes,
+SHA-256, registry version, uploaded at). The service sees ciphertext and sizes only; studios are never public. The loader
+looks in every studio the person can open and takes the first copy whose SHA-256 is the registry's; one studio never holds
+a file twice (`models/account.ts`, `studioModels.ts` over the studio stores, `sealedPieces.ts` for the pieces, resumable).
+"Zapisz w koncie" uploads what this browser holds, straight from its cache; "Wgraj z pliku do konta" checks picked files,
+keeps them here and uploads them in one go; both into the studio whose licences page is open, with progress, a stop the next
+press continues from, and the room the studio lacks named in bytes. "Remove from account" per model and per runtime build.
+
+**Load order** (`models/loader.ts` `loadFileFrom`, made local on the page by `models/fetching.ts` before the worker
+prepares — a worker has no keys): 1. Cache Storage; 2. the app's own origin; 3. the account (pieces with progress, opened,
+checked, cached); 4. `notInstalled`, with "install from file" and the upload offered. A file whose SHA-256 is wrong is refused
+(`verifyFailed`) and never cached. The first file kept asks for persistent storage (`navigator.storage.persist()`); the
+panel shows whether storage is kept and how much is used, and a copy the browser evicted anyway comes back from the account
+with its size shown. Above about 20 MB (the runtime counted) a first download asks first (`ModelOffers.tsx`: "Load" /
+"Not now", kept per device). With non-commercial models off, their copies are neither offered, loaded nor uploaded.
 
 ## Browsers and devices
 
 Desktop Chrome and Edge first (AudioWorklet, WebGPU, OPFS). Firefox and Safari run the WASM/JS paths; `engine/caps.ts` says
 what is missing and the devices page shows it. Phones (and the Android app): play, comment and a rough take; no
-calibration wizard, no tier C.
+calibration wizard, no tier C. Phones are offered only the models phones use — CPU models up to 20 MB (SwiftF0, CREPE tiny,
+DeepFilterNet3) and the WASM runtime build; RMVPE, the vocoder, MMS and the WebGPU build are neither offered nor loaded there,
+also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`).
 
 ## Checks and benchmarks
 
 - `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align`, `suggest`, `render`,
-  `world`, `codec`, `mix`, `engine`, `models`, `store`, `aibrief`, `ui` (the Cantorium's CSS classes and custom
+  `world`, `codec`, `mix`, `engine`, `hearing` (what the singer hears: presets, levels, the real headphone sources per preset on
+  the quartet, time labels), `models`, `models-account` (the account copies: install from file incl. the runtime and
+  its package, load order, sealed round trip and resume, duplicates, NC switch, phones, the 20 MB question; in Edge SwiftF0 from
+  file + account in the worker, then offline; `ORT_PACKAGE=<tgz>` adds the official package), `store`, `aibrief`, `ui` (the Cantorium's CSS classes and custom
   properties shared with no other part — the Cogita contest also uses `ct-`), `browser`, `perf`; part of `npm run app:check`
   (run alone, like the other long checks). Every row is written to `scripts/cantorium/last-results.json` on a full run. Rows listed in
   `scripts/cantorium/gaps.json` print `GAP` (measured, not met, reason given) and do not fail.
@@ -289,7 +325,8 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
 28. **One studio opens at once.** An area has one Cantorium, so its menu entry opens that studio's home; the list of every
     readable studio is behind `?wszystkie`.
 29. **Headphone mix while recording**: a voice that already has a take plays that take dry instead of its guide; a voice
-    without one plays its guide; the singer's own guide can be switched off.
+    without one plays its guide; the singer's own guide can be switched off. With the recorded tracks switched off, a
+    recorded voice is heard as its guide again (decision 47).
 30. **Devices.** Without a calibration the browser's own latency figure is used (and shown as such); the wizard's "checked"
     marks stay valid for 12 hours; room tone is one click, with "keep anyway", "again" and "not now".
 31. **Bleed removal** is done on request and makes a new take; the recorded take stays as it was.
@@ -306,3 +343,28 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
 37. **After a take the playhead goes back to where the take began**, so "Record take n" right away records the same passage
     again (the retake is the common next step; the armed track stays armed too).
 38. **A calibration run without a clear echo** is listed as such, not with its numbers (`CLEAR_RUN`, peak ≥ 3 times the rest).
+39. **The account step runs on the page.** A worker holds no keys, so the page makes every file local (cache → origin →
+    account) before it asks the worker to prepare; the worker reads the cache and keeps its origin fallback. The page also
+    chooses the runtime build and tells the worker (`ortProtocol.ts` `build`; an older page leaves it out).
+40. **"About 20 MB" counts the whole first download** of a model, its runtime build included. Without a yes on this device the
+    part goes on with its fallback and an offer stays in the Cantorium's shell; a yes is kept per device, so an evicted copy comes
+    back by itself. Only the model a task would pick is offered, not every reachable one.
+41. **Phones**: CPU models up to 20 MB and the WASM build only (`PHONE_MODEL_MAX`). FCPE (48 MB) is left to desktops.
+42. **Where uploads go**: the studio whose licences page is open (a studio I only read cannot take them). The loader reads
+    every studio I can open, so one upload serves every device and everyone of that area.
+43. **"Remove from account"** removes the copies from every studio I may write in that holds them; copies in studios I only
+    read stay.
+44. **Two copies of one file in one studio** (two devices uploading at once) are tolerated: the older entry counts, removal
+    takes all of them with their files.
+45. **An interrupted upload** is kept on the device per studio and file for 20 hours (the service keeps parts a day); the next
+    press sends only the missing parts under the same file id and key. If saving the entry fails, the uploaded file is removed.
+46. **Room is checked once per upload run**: before anything goes up, the sum of the sealed sizes is compared with the
+    studio's limit (when the service says it) and the message names the size needed; a later refusal of the service is shown
+    the same way.
+47. **What I hear while singing** (the owner asked for "only my own voice, the preparation of my voice, and so on"): read
+    "preparation" as the guide of the voice being sung ("my part"). Five presets set the voice sources only and keep the levels;
+    any other mix reads "my own mix". The click stays the session's metronome (shown beside the sources, not part of a preset),
+    because it is stored with the session for everyone, while the choice of sources is kept per device (the headphones are the
+    device's). The choice applies to takes; playing back outside a take still plays the whole session at the chosen levels, so
+    Play is never silent. The default is the mix as it was before (no monitor, the other voices, the recorded tracks). Choosing
+    a preset never opens the microphone; the armed track's monitor button still does.

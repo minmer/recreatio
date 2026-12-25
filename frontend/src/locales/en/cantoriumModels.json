@@ -1,18 +1,16 @@
 {
   "panel": {
     "title": "About the Cantorium: models and licences",
-    "lede": "The Cantorium works without any model: pitch, rendering, noise reduction and lyrics run on its own code. The models below make parts of it better. They load from this server only when they are used, and then stay on this device.",
+    "lede": "The Cantorium works without any model: pitch, rendering, noise reduction and lyrics run on its own code. The models below make parts of it better. They load only when they are used — from this browser, from this server or from your account — and then stay on this device.",
     "ncLabel": "Allow non-commercial models",
     "ncNote": "Some models may only be used non-commercially (Creative Commons NC). When this is off, the Cantorium uses permissive models and its own code instead.",
     "backend": "Compute on",
-    "runtime": "ONNX Runtime Web {version} (MIT) runs the models: {wasm} MB for the processor, {webgpu} MB with WebGPU — downloaded once, with the first model.",
     "models": "Models",
     "version": "version {version}",
     "licence": "Weights: {weights} · code: {code}",
     "by": "by {by}",
     "fallback": "Without it: {name}",
     "use": "Use this model",
-    "onDevice": "{size} MB on this device",
     "firstDownload": "First use downloads {size} MB (with the runtime).",
     "tested": {
       "one": "Runs on {build} with {count} thread.",
@@ -49,18 +47,22 @@
     "server": "Ready to download",
     "missing": "Not installed",
     "unavailable": "Not shipped",
-    "ncOff": "Off (non-commercial)"
+    "ncOff": "Off (non-commercial)",
+    "account": "In your account",
+    "runtimeMissing": "Runtime missing",
+    "notOnPhone": "Not on phones"
   },
   "action": {
-    "download": "Download ({size} MB)",
     "test": "Test on this device",
     "remove": "Remove from this device",
     "homepage": "Project page",
-    "licence": "Licence"
+    "licence": "Licence",
+    "load": "Load onto this device ({size} MB)",
+    "removeAccount": "Remove from my account"
   },
   "install": {
     "title": "Install from file",
-    "lede": "When this server has no models, download the files from the project pages and pick them here — the model files or the archives they come in, together with ONNX Runtime's files (the folder ort/). Every file is checked by its SHA-256 before it is kept on this device.",
+    "lede": "When this server has no models, download the files and pick them here — the model files or the archives they come in, and ONNX Runtime’s files (the whole folder ort/, or the package {package}). Every file is checked by its SHA-256 before it is kept on this device.",
     "pick": "Choose files…",
     "working": "Checking {file}…",
     "done": {
@@ -70,10 +72,16 @@
     "unmatched": {
       "one": "{count} file matched no model.",
       "other": "{count} files matched no model."
-    }
+    },
+    "package": "Download {package} ({size} MB)",
+    "runtime": {
+      "one": "Of these, {count} belongs to ONNX Runtime.",
+      "other": "Of these, {count} belong to ONNX Runtime."
+    },
+    "pickFolder": "Choose a folder…"
   },
   "loader": {
-    "notInstalled": "This model is not installed on the server. Install it from a file or ask the operator.",
+    "notInstalled": "This model is neither on this device, nor on the server, nor in your account. Install it from a file.",
     "verifyFailed": "The file does not match its checksum and was not kept.",
     "network": "The download was interrupted. Try again.",
     "ncOff": "Non-commercial models are switched off on this device.",
@@ -81,7 +89,10 @@
     "noGpu": "Not available on this device: it needs WebGPU.",
     "failed": "The model could not be started: {message}",
     "progress": "{file}: {loaded} of {total} MB",
-    "progressBar": "Download progress"
+    "progressBar": "Download progress",
+    "askFirst": "This model needs a large first download; confirm it first.",
+    "notOnPhone": "Phones do not use this model.",
+    "runtimeMissing": "ONNX Runtime is not installed for this build. Install its files (the folder ort/) from a file."
   },
   "fallback": {
     "pyin": "pYIN (built in)",
@@ -137,5 +148,85 @@
       "attribution": "pc-ddsp by yxlllc, MIT licence.",
       "reason": "Not shipped: there are no published weights. It is the permissive alternative for tier C: train CombSub on your own recordings with the pc-ddsp training code outside the app and export it to ONNX."
     }
+  },
+  "where": {
+    "browserYes": "In this browser",
+    "browserNo": "Not in this browser",
+    "accountYes": "in my account ({studios})",
+    "accountNo": "not in my account"
+  },
+  "size": {
+    "mb": "{size} MB",
+    "gb": "{size} GB"
+  },
+  "runtime": {
+    "heading": "ONNX Runtime",
+    "name": "ONNX Runtime",
+    "title": "ONNX Runtime Web {version}",
+    "lede": "ONNX Runtime Web (MIT) runs the models. Each of its two builds is loaded once and serves every model that uses it: the processor build in every browser, the graphics-card build where WebGPU is offered.",
+    "buildName": {
+      "wasm": "processor build (WASM)",
+      "webgpu": "graphics-card build (WebGPU)"
+    },
+    "missing": "The model is here, but the {build} of ONNX Runtime is missing. In “Install from file”, pick these files from the folder ort/: {files} — or the package {package}.",
+    "pick": "Not installed. In “Install from file”, pick these files from the folder ort/: {files} — or the package {package}.",
+    "phone": "Phones do not use this build."
+  },
+  "phone": {
+    "note": "This is a phone: only what phones use is offered here — the live pitch tracker and the small models. The models for the graphics card (RMVPE, the vocoder, MMS) stay off."
+  },
+  "storage": {
+    "kept": "The browser keeps this site’s storage: it does not clear the models when space runs low.",
+    "notKept": "The browser may clear this site’s storage when space runs low; the models then load again from your account or the server.",
+    "unknown": "This browser does not say whether it keeps this site’s storage.",
+    "used": "{used} of {quota} used.",
+    "keep": "Ask the browser to keep it"
+  },
+  "account": {
+    "title": "Models in my account",
+    "lede": "Store the models once in your account, and every device you sign in on loads them from there — sealed like your recordings; the service only sees their size. They go into the studio “{studio}”; the Cantorium looks for them in every studio you can open.",
+    "unnamed": "without a name",
+    "readOnly": "You can only read this studio, so nothing can be uploaded here. Open the licences page of a studio you write in.",
+    "save": "Save in my account",
+    "fromFile": "Upload from file to my account",
+    "saveNote": "“Save in my account” uploads what this browser already holds.",
+    "fromFileNote": "“Upload from file to my account” checks the picked files (the models and the folder ort/), keeps them in this browser and uploads them in one go.",
+    "nothing": "Nothing in this browser to upload yet: install the models first, or use “Upload from file to my account”.",
+    "stop": "Stop",
+    "stopped": "The upload stopped. Press again and it goes on where it stopped.",
+    "halfway": {
+      "one": "The upload of {count} file stopped half-way; the next one goes on from there.",
+      "other": "The upload of {count} files stopped half-way; the next one goes on from there."
+    },
+    "progress": "Uploading {file}: {done} of {total} MB (all together {allDone} of {allTotal} MB)",
+    "progressBar": "Upload progress",
+    "uploaded": {
+      "one": "{count} file uploaded.",
+      "other": "{count} files uploaded."
+    },
+    "already": {
+      "one": "{count} file was already there.",
+      "other": "{count} files were already there."
+    },
+    "unreadable": {
+      "one": "{count} file could not be read in this browser.",
+      "other": "{count} files could not be read in this browser."
+    },
+    "removed": {
+      "one": "{count} copy removed from your account.",
+      "other": "{count} copies removed from your account."
+    },
+    "full": "The studio has too little room: the upload needs {needed}, and {free} is free (it holds {used} of {quota}). The studio’s limit must be at least {min} — ask the operator to raise it.",
+    "fullService": "The studio is full: it holds {used} of {quota}. Ask the operator to raise its limit.",
+    "fromFolder": "Upload a folder to my account"
+  },
+  "offers": {
+    "ask": "{model} needs a first download of {size} MB ({from}).",
+    "fromAccount": "from your account",
+    "fromOrigin": "from this server",
+    "load": "Load ({size} MB)",
+    "later": "Not now",
+    "running": "Loading {name} — {file}: {loaded} of {total} MB",
+    "close": "Close"
   }
 }

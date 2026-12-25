@@ -172,6 +172,8 @@ function Lane({ store, track, take, n, span, canWrite, plays, soloing, onPlay }:
   const x = ((d.at - span.from) / (span.to - span.from)) * 1000;
   const w = Math.max(4, (len / (span.to - span.from)) * 1000);
   const bleedPct = d.bleed === undefined ? 0 : Math.round(d.bleed.correlation * 1000) / 10;
+  const bleedShown = d.bleed !== undefined && (d.bleed.removed || d.bleed.correlation >= 0.05);
+  const analysisShown = analysis !== null && analysis !== 'done';
 
   const drop = async () => {
     const yes = await ask({ title: t('cantoriumRecord.lanes.deleteTitle', { n }), body: t('cantoriumRecord.lanes.deleteBody'), confirm: t('common.delete'), danger: true });
@@ -192,13 +194,18 @@ function Lane({ store, track, take, n, span, canWrite, plays, soloing, onPlay }:
         {t('cantoriumRecord.lanes.meta', { at: d.at < 0 ? `−${clockLabel(-d.at)}` : clockLabel(d.at), length: clockLabel(len) })}
         {d.clipped ? ` · ${t('cantoriumRecord.lanes.clipped')}` : ''}
       </span>
-      {d.bleed !== undefined && (d.bleed.removed || d.bleed.correlation >= 0.05) && (
-        <span className={`wk-tag ct-bleed${d.bleed.removed ? ' is-removed' : ''}`} title={t('cantoriumRecord.lanes.bleedHint')}>
-          {d.bleed.removed ? t('cantoriumRecord.lanes.bleedRemoved') : t('cantoriumRecord.lanes.bleed', { percent: bleedPct })}
+      {/* The marks share one column, so a mark never moves the bar or the times of its lane (every lane of every track lines up). */}
+      {(bleedShown || analysisShown || plays) && (
+        <span className="ct-lane-marks">
+          {bleedShown && (
+            <span className={`wk-tag ct-bleed${d.bleed?.removed === true ? ' is-removed' : ''}`} title={t('cantoriumRecord.lanes.bleedHint')}>
+              {d.bleed?.removed === true ? t('cantoriumRecord.lanes.bleedRemoved') : t('cantoriumRecord.lanes.bleed', { percent: bleedPct })}
+            </span>
+          )}
+          {analysisShown && <span className="wk-tag ct-analysis" data-state={analysis}>{t(`cantoriumRecord.lanes.analysis.${analysis}`)}</span>}
+          {plays && <span className="wk-tag ct-plays">{t('cantoriumRecord.lanes.plays')}</span>}
         </span>
       )}
-      {analysis !== null && analysis !== 'done' && <span className="wk-tag ct-analysis" data-state={analysis}>{t(`cantoriumRecord.lanes.analysis.${analysis}`)}</span>}
-      {plays && <span className="wk-tag ct-plays">{t('cantoriumRecord.lanes.plays')}</span>}
       {editing ? (
         <input
           className="ct-lane-note" autoFocus defaultValue={d.note ?? ''} aria-label={t('cantoriumRecord.lanes.note')}

@@ -42,7 +42,7 @@ export function AboutPage({ me, studio }: { me: Me; studio: OpenStudio }) {
 
       <div className="ct-ab-models">
         <Suspense fallback={<Loading shape="list" rows={6} />}>
-          <ModelsPanel />
+          <ModelsPanel studio={studio} />
         </Suspense>
       </div>
 

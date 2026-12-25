@@ -27,6 +27,12 @@ let phoneNow: boolean | null = null;
 /** Is this a phone (`engine/caps.ts`)? */
 export const isPhone = (): boolean => (phoneNow ??= detectCaps().phone);
 
+/** The checks say what device this is (`null`: ask the browser again). */
+export function deviceIs(phone: boolean | null): void {
+  phoneNow = phone;
+  buildNow = null;
+}
+
 let buildNow: Promise<OrtBuild> | null = null;
 let watching = false;
 
@@ -50,7 +56,7 @@ export function runtimeBuild(): Promise<OrtBuild> {
 let account: () => AccountReader | null = () => null;
 
 /** Where the account's copies are read; `null` without an account. Changing it forgets what was looked up. */
-export function useAccountSource(source: () => AccountReader | null): void {
+export function setAccountSource(source: () => AccountReader | null): void {
   account = source;
   reach.clear();
 }
@@ -103,7 +109,8 @@ export interface Offer {
 }
 
 export interface Running {
-  readonly model: ModelId;
+  /** A model, or ONNX Runtime. */
+  readonly model: ModelId | 'runtime';
   readonly file: string;
   readonly loaded: number;
   readonly total: number;
@@ -186,7 +193,7 @@ export async function planFor(id: ModelId, build: OrtBuild): Promise<Plan> {
 const inflight = new Map<string, Promise<Source>>();
 
 /** One file made local (one download per file at a time, whoever asks). */
-function fetchOne(model: ModelId, file: Wanted, onProgress?: (p: Progress) => void): Promise<Source> {
+function fetchOne(model: ModelId | 'runtime', file: Wanted, onProgress?: (p: Progress) => void): Promise<Source> {
   const known = inflight.get(file.sha256);
   if (known !== undefined) return known;
   const key = file.sha256;
@@ -235,6 +242,15 @@ export async function ensureLocal(id: ModelId, build: OrtBuild, onProgress?: (p:
   if (offers.delete(id)) tell();
 }
 
+/** The runtime build made local alone (the panel's "load onto this device" of ONNX Runtime); throws like `ensureLocal`. */
+export async function ensureRuntime(build: OrtBuild, onProgress?: (p: Progress) => void): Promise<void> {
+  for (const file of runtimeFiles(build)) {
+    if (await isCached(file)) continue;
+    if ((await whereFrom(file)) === null) throw new ModelLoadError('runtimeMissing', build);
+    await fetchOne('runtime', file, onProgress);
+  }
+}
+
 /** Throws when the model may not run on this device at all. */
 function refuseHere(m: ModelEntry): void {
   const s = readSettings();
@@ -245,9 +261,10 @@ function refuseHere(m: ModelEntry): void {
 
 /**
  * May model `id` run here now without asking: allowed, offered on this device, and its files (and the runtime's) local, or
- * reachable within `ASK_ABOVE` or with a yes. A model that is reachable but needs a yes leaves an offer and is not usable yet.
+ * reachable within `ASK_ABOVE` or with a yes. A model that is reachable but needs a yes is not usable yet, and — when `offer` (the
+ * caller really wants this one) — leaves an offer for the banner.
  */
-export async function usableNow(id: ModelId): Promise<boolean> {
+export async function usableNow(id: ModelId, offer = true): Promise<boolean> {
   const m = modelById(id);
   if (!isAllowed(m, readSettings()) || !offeredHere(m, isPhone())) return false;
   const plan = await planFor(id, await runtimeBuild());
@@ -255,13 +272,13 @@ export async function usableNow(id: ModelId): Promise<boolean> {
   if (!plan.reachable) return false;
   const c = readConsent();
   if (plan.bytes <= ASK_ABOVE || c.ok.includes(id)) return true;
-  if (!c.later.includes(id) && !offers.has(id)) { offers.set(id, { model: id, bytes: plan.bytes, from: plan.from }); tell(); }
+  if (offer && !c.later.includes(id) && !offers.has(id)) { offers.set(id, { model: id, bytes: plan.bytes, from: plan.from }); tell(); }
   return false;
 }
 
-/** The models of `ids` usable now (see `usableNow`). */
+/** The models of `ids` usable now (see `usableNow`; no offers — the caller offers the one it would pick). */
 export async function usableSet(ids: readonly ModelId[]): Promise<Set<ModelId>> {
   const out = new Set<ModelId>();
-  for (const id of ids) if (await usableNow(id).catch(() => false)) out.add(id);
+  for (const id of ids) if (await usableNow(id, false).catch(() => false)) out.add(id);
   return out;
 }

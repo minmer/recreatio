@@ -235,9 +235,12 @@ const inflate = (format: 'deflate-raw' | 'gzip') => async (b: Uint8Array): Promi
 
 const baseName = (name: string): string => name.slice(name.lastIndexOf('/') + 1);
 
-/** What "install from file" did: the registry files put into the cache (with their owner) and how many picked files matched none. */
+/**
+ * What "install from file" did: the registry files put into the cache (with their owner, and the picked file itself when it was
+ * the registry file and not an archive holding it) and how many picked files matched none.
+ */
 export interface Installed {
-  readonly installed: readonly { readonly owner: FileOwner; readonly file: RegistryFile }[];
+  readonly installed: readonly { readonly owner: FileOwner; readonly file: RegistryFile; readonly source?: Blob }[];
   readonly unmatched: number;
 }
 
@@ -249,12 +252,12 @@ export interface Installed {
  * how many picked files matched nothing.
  */
 export async function installFromFiles(picked: readonly Blob[], onProgress?: (p: Progress) => void): Promise<Installed> {
-  const installed: { owner: FileOwner; file: RegistryFile }[] = [];
+  const installed: { owner: FileOwner; file: RegistryFile; source?: Blob }[] = [];
   const have = new Set<string>();
-  const put = async (file: RegistryFile, bytes: Uint8Array): Promise<boolean> => {
+  const put = async (file: RegistryFile, bytes: Uint8Array, source?: Blob): Promise<boolean> => {
     if (bytes.length !== file.bytes || (await sha256Hex(bytes as Uint8Array<ArrayBuffer>)) !== file.sha256) return false;
     await store(file, bytes);
-    if (!have.has(file.sha256)) { have.add(file.sha256); installed.push({ owner: file.owner, file }); }
+    if (!have.has(file.sha256)) { have.add(file.sha256); installed.push({ owner: file.owner, file, ...(source === undefined ? {} : { source }) }); }
     return true;
   };
   let unmatched = 0;
@@ -263,7 +266,7 @@ export async function installFromFiles(picked: readonly Blob[], onProgress?: (p:
     onProgress?.({ file: (blob as File).name ?? '', loaded: bytes.length, total: bytes.length });
     const hash = await sha256Hex(bytes);
     let found = false;
-    for (const file of REGISTRY_FILES) if (file.sha256 === hash && await put(file, bytes)) found = true;
+    for (const file of REGISTRY_FILES) if (file.sha256 === hash && await put(file, bytes, blob)) found = true;
     if (!found && (isZip(bytes) || isGzip(bytes))) {
       /* The archive's entries: those the registry names for this archive, else any entry named like a registry file. */
       const named = MODELS.flatMap((m) => m.files.filter((f) => f.from.archive?.sha256 === hash).map((f) => ({ entry: f.from.archive!.entry, name: f.name })));

@@ -21,7 +21,7 @@
 import type { LibraryStore } from '../../library/libraryStore';
 import { applySplits, isEmpty } from '../dsp/editList';
 import { ANALYSIS_VERSION, type EditList, type Tier } from '../dsp/types';
-import { isCached } from '../models/loader';
+import { usableNow } from '../models/fetching';
 import { vocoderTier } from '../models/ortClient';
 import { modelById } from '../models/registry';
 import { isAllowed, readSettings } from '../models/settings';
@@ -170,15 +170,17 @@ export function applyPreview(original: Float32Array, copy: CorrectedCopy | null,
 let tierC: Promise<boolean> | null = null;
 let tierCAt = 0;
 
-/** Whether tier C may run on this device now (allowed by the model settings, its files installed). Checked at most every 10 s. */
+/**
+ * Whether tier C may run on this device now (allowed by the model settings, offered here, its files local or fetched without asking,
+ * `models/fetching.ts` `usableNow`). Checked at most every 10 s.
+ */
 export function tierCReady(): Promise<boolean> {
   if (tierC === null || performance.now() - tierCAt > 10_000) {
     tierCAt = performance.now();
     tierC = (async () => {
       const m = modelById('pc-nsf-hifigan');
       if (!isAllowed(m, readSettings())) return false;
-      for (const f of m.files) if (!(await isCached(f))) return false;
-      return true;
+      return usableNow(m.id);
     })().catch(() => false);
   }
   return tierC;

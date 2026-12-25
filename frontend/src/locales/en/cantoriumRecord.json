@@ -80,19 +80,42 @@
       "unavailable": "analysed when opened"
     }
   },
+  "hear": {
+    "title": "In my headphones while I sing",
+    "presets": "Quick choice",
+    "sources": "What I hear",
+    "preset": {
+      "me": "Only my voice",
+      "part": "My voice + my part",
+      "choir": "My voice + the others",
+      "all": "Everything",
+      "backing": "Only the others",
+      "custom": "My own mix"
+    },
+    "source": {
+      "me": "My voice (live)",
+      "part": "My part (guide)",
+      "others": "The other voices (guide)",
+      "tracks": "Recorded tracks",
+      "earlier": "My earlier take"
+    },
+    "note": {
+      "me": "Your own voice through the browser, with a little room (direct monitoring on the audio interface is better).",
+      "part": "The guide of the voice you sing: the notes you are about to sing.",
+      "others": "The guide of the other voices; a voice already recorded is heard as its take.",
+      "tracks": "The takes of the other tracks that play now.",
+      "earlier": "The take of this track that plays now: for a retake or a double.",
+      "click": "The session's metronome, the same as in the transport bar."
+    },
+    "always": "The count-in always sounds. Playing back outside a take plays the whole session.",
+    "meWaits": "Your voice is heard once the microphone is open.",
+    "levels": "Levels"
+  },
   "phones": {
-    "title": "Headphone mix and take options",
-    "mix": "In the headphones",
+    "title": "Take options",
     "level": "{what}: {db} dB",
-    "guide": "The other voices (guide)",
-    "ownGuide": "My own voice as a guide",
-    "ownGuideNote": "Off by default: the guide of the voice you sing.",
-    "ownGuideLevel": "My own guide",
-    "tracks": "Recorded tracks",
     "reference": "Reference tone",
     "referenceNote": "The first note of your voice, before the count-in.",
-    "monitor": "Monitor level",
-    "take": "The take",
     "countIn": {
       "one": "Count-in {count} bar, pre-roll {s} s (the session's settings).",
       "other": "Count-in {count} bars, pre-roll {s} s (the session's settings)."
@@ -217,6 +240,7 @@
     "speedN": "{pct} %",
     "guide": "Hear the guide of my voice",
     "others": "Hear the other voices",
+    "me": "Hear my own voice (live)",
     "start": "Start",
     "stop": "Stop",
     "nothingStored": "Practice is kept in memory only and forgotten when it ends.",

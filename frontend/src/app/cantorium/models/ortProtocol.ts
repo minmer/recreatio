@@ -10,7 +10,8 @@ import type { ModelId, OrtBuild } from './registry';
 import type { Backend } from './settings';
 
 export type OrtJob =
-  | { readonly op: 'prepare'; readonly model: ModelId; readonly backend: Backend }
+  /** `build`: the runtime build the page made local (`fetching.ts`); an older page leaves it out and the worker chooses. */
+  | { readonly op: 'prepare'; readonly model: ModelId; readonly backend: Backend; readonly build?: OrtBuild }
   | { readonly op: 'f0'; readonly model: ModelId; readonly audio: Float32Array; readonly sr: number; readonly a4: number }
   | {
     readonly op: 'vocode'; readonly segment: Float32Array; readonly sr: number; readonly hop: number; readonly cents: Float32Array;

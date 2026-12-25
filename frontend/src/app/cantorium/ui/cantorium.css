@@ -209,7 +209,8 @@
 }
 .ct-transport .is-on,
 .ct-arm.is-on,
-.ct-phones .is-on {
+.ct-phones .is-on,
+.ct-hear .is-on {
   background: var(--wk-accent-soft);
   border-color: var(--wk-accent);
   color: var(--wk-ink);
@@ -288,6 +289,23 @@
 .ct-after-list { display: grid; gap: var(--wk-space-1); margin: 0; padding-left: var(--wk-space-5); }
 .ct-bleed-box { display: grid; gap: var(--wk-space-2); padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
 
+/* What the headphones play while singing (record/HeadphonePanel.tsx): presets, the sources as on/off buttons, their levels. */
+.ct-hear { display: grid; gap: var(--wk-space-3); }
+.ct-hear .wk-h3,
+.ct-hear .wk-note { margin: 0; }
+.ct-hear-sources { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.ct-hear-levels > summary { cursor: pointer; font-weight: 600; }
+.ct-hear-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--wk-space-3);
+  min-width: 0;
+  margin: var(--wk-space-2) 0 0;
+  padding: 0;
+  border: 0;
+}
+.ct-hear-sliders .is-off { color: var(--wk-muted); }
+
 .ct-phones { padding: 0; }
 .ct-phones-summary { padding: var(--wk-space-3) var(--wk-space-4); font-weight: 600; cursor: pointer; }
 .ct-phones-body {
@@ -300,9 +318,19 @@
 /* Tracks and their take lanes. */
 .ct-tracks { display: grid; gap: var(--wk-space-3); }
 .ct-tracks-head { justify-content: space-between; }
-.ct-track-list { display: grid; gap: var(--wk-space-3); margin: 0; padding: 0; list-style: none; }
+/* The take lanes of every track share one set of columns (play · number · bar · place and length · marks · menu): a mark or a
+   longer time never moves a bar, and the bars of all tracks stand on the same time line. Without subgrid each lane keeps its own. */
+.ct-track-list {
+  display: grid;
+  grid-template-columns: auto auto minmax(6rem, 1fr) auto fit-content(12rem) auto;
+  gap: var(--wk-space-3) var(--wk-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .ct-trackrow {
   display: grid;
+  grid-column: 1 / -1;
   gap: var(--wk-space-2);
   padding: var(--wk-space-3);
   border: 1px solid var(--wk-line);
@@ -311,13 +339,14 @@
   background: var(--wk-surface);
 }
 .ct-trackrow.is-armed { background: linear-gradient(90deg, var(--ct-voice-soft), var(--wk-surface) 40%); }
-.ct-track-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.ct-track-head { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: var(--wk-space-2); }
 .ct-track-name { flex: 1 1 10rem; min-width: 6rem; font-weight: 600; }
-.ct-lanes { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; }
-.ct-lanes-empty { margin: 0; font-size: var(--wk-text-sm); }
+.ct-lanes { display: grid; grid-column: 1 / -1; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; }
+.ct-lanes-empty { grid-column: 1 / -1; margin: 0; font-size: var(--wk-text-sm); }
 .ct-lane {
   display: grid;
-  grid-template-columns: auto 3.5rem minmax(6rem, 1fr) auto auto auto auto;
+  grid-column: 1 / -1;
+  grid-template-columns: auto 3.5rem minmax(6rem, 1fr) auto fit-content(12rem) auto;
   align-items: center;
   gap: var(--wk-space-2);
   padding: var(--wk-space-1) var(--wk-space-2);
@@ -330,9 +359,16 @@
 .ct-lane-bar { display: block; width: 100%; height: 0.625rem; }
 .ct-lane-span { fill: var(--wk-ground); }
 .ct-lane-take { fill: var(--ct-voice, var(--wk-accent)); }
-.ct-lane-meta { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ct-lane-text { grid-column: 3 / -2; color: var(--wk-ink-2); overflow-wrap: anywhere; }
-.ct-lane-note { grid-column: 3 / -2; min-width: 0; }
+.ct-lane-meta { grid-column: 4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ct-lane-marks { display: flex; flex-wrap: wrap; grid-column: 5; gap: var(--wk-space-1); min-width: 0; }
+.ct-lane > .ui-more { grid-column: 6; grid-row: 1; }
+.ct-lane-text { grid-column: 3 / 6; grid-row: 2; color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.ct-lane-note { grid-column: 3 / 6; grid-row: 2; min-width: 0; }
+@supports (grid-template-columns: subgrid) {
+  .ct-trackrow,
+  .ct-lanes,
+  .ct-lane { grid-template-columns: subgrid; }
+}
 .ct-bleed { background: var(--wk-warn-soft); color: var(--wk-warn); }
 .ct-bleed.is-removed { background: var(--wk-ok-soft); color: var(--wk-ok); }
 .ct-plays { background: var(--ct-voice-soft, var(--wk-accent-soft)); color: var(--wk-ink); }
@@ -386,10 +422,13 @@
   .ct-draft { grid-template-columns: auto minmax(0, 1fr) auto; }
   .ct-draft > select { grid-column: 2 / 3; }
   .ct-draft-voice { grid-column: 2 / 3; }
+  .ct-track-list,
   .ct-lane { grid-template-columns: auto 2.5rem minmax(0, 1fr) auto; }
   .ct-lane > .ui-more { grid-column: 4; grid-row: 1; }
   .ct-lane-meta,
-  .ct-lane > .wk-tag { grid-column: 2 / 4; justify-self: start; }
+  .ct-lane-marks { grid-column: 2 / 4; justify-self: start; }
+  .ct-lane-text,
+  .ct-lane-note { grid-column: 2 / 4; grid-row: auto; }
   .ct-karaoke-canvas { height: 10rem; }
   .ct-clock { min-width: 5.5rem; }
   .ct-scrub { flex-basis: 100%; order: 9; }

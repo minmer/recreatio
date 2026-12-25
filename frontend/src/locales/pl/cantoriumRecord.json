@@ -82,19 +82,42 @@
       "unavailable": "analiza przy otwarciu"
     }
   },
+  "hear": {
+    "title": "W moich słuchawkach, gdy śpiewam",
+    "presets": "Szybki wybór",
+    "sources": "Co słyszę",
+    "preset": {
+      "me": "Tylko mój głos",
+      "part": "Mój głos + moja partia",
+      "choir": "Mój głos + pozostałe",
+      "all": "Wszystko",
+      "backing": "Tylko pozostałe",
+      "custom": "Własny miks"
+    },
+    "source": {
+      "me": "Mój głos (na żywo)",
+      "part": "Moja partia (prowadzenie)",
+      "others": "Pozostałe głosy (prowadzenie)",
+      "tracks": "Nagrane ścieżki",
+      "earlier": "Moje wcześniejsze ujęcie"
+    },
+    "note": {
+      "me": "Twój własny głos przez przeglądarkę, z odrobiną pogłosu (bezpośredni odsłuch w interfejsie audio jest lepszy).",
+      "part": "Prowadzenie głosu, który śpiewasz: dźwięki, które zaraz zaśpiewasz.",
+      "others": "Prowadzenie pozostałych głosów; głos już nagrany słychać jako jego ujęcie.",
+      "tracks": "Ujęcia pozostałych ścieżek, które teraz grają.",
+      "earlier": "Ujęcie tej ścieżki, które teraz gra: do powtórki albo dublowania.",
+      "click": "Metronom sesji, ten sam co na pasku transportu."
+    },
+    "always": "Odliczanie słychać zawsze. Odtwarzanie poza ujęciem gra całą sesję.",
+    "meWaits": "Twój głos będzie słychać, gdy mikrofon zostanie otwarty.",
+    "levels": "Poziomy"
+  },
   "phones": {
-    "title": "Miks słuchawkowy i opcje ujęcia",
-    "mix": "W słuchawkach",
+    "title": "Opcje ujęcia",
     "level": "{what}: {db} dB",
-    "guide": "Pozostałe głosy (prowadzenie)",
-    "ownGuide": "Mój własny głos jako prowadzenie",
-    "ownGuideNote": "Domyślnie wyłączone: prowadzenie głosu, który śpiewasz.",
-    "ownGuideLevel": "Moje własne prowadzenie",
-    "tracks": "Nagrane ścieżki",
     "reference": "Dźwięk odniesienia",
     "referenceNote": "Pierwszy dźwięk twojego głosu, przed odliczaniem.",
-    "monitor": "Poziom odsłuchu",
-    "take": "Ujęcie",
     "countIn": {
       "one": "Odliczanie {count} takt, rozbieg {s} s (ustawienia sesji).",
       "few": "Odliczanie {count} takty, rozbieg {s} s (ustawienia sesji).",
@@ -233,6 +256,7 @@
     "speedN": "{pct} %",
     "guide": "Słysz prowadzenie mojego głosu",
     "others": "Słysz pozostałe głosy",
+    "me": "Słysz własny głos (na żywo)",
     "start": "Start",
     "stop": "Stop",
     "nothingStored": "Ćwiczenie jest tylko w pamięci i znika, gdy się skończy.",

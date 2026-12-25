@@ -1,6 +1,7 @@
 /**
  * 2026-12-25 — ĆWICZENIE, PRACTICE (documentation/CANTORIUM.md "Live help while singing", order §8): pick a session and a voice (or
- * sing freely), hear the guide of that voice (and the others, if wanted) with the click, slower if wanted, and sing along: the live
+ * sing freely), hear the guide of that voice (and the others, if wanted) with the click, and one's own voice live if wanted (the same
+ * "my voice" choice as the record mode's, kept per device: `record/hearing.ts`), slower if wanted, and sing along: the live
  * pitch line runs over the voice's notes, and after each phrase its notes take the colour of how they were met, with a line of
  * words (`practiceScore.ts`). NOTHING IS STORED: the take is kept in memory only (`BeginOptions.memory`) and dropped at the end.
  * Phones included: the audio always passes by MessagePort (no shared memory needed), and nothing here needs a calibration — the
@@ -16,6 +17,7 @@ import { PageHeader } from '../../../ui/PageHeader';
 import { Switch } from '../../../ui/Switch';
 import { WorkButton } from '../../../ui/WorkButton';
 import { clickSource, countInSeconds, countInSource, guideSources, meterScore, type MixSource } from '../../engine/headphoneMix';
+import { SoftMonitor } from '../../engine/monitor';
 import { HeadphonePlayer } from '../../engine/player';
 import { Recorder, type TakeHandle } from '../../engine/recorder';
 import { planTake, sessionAt, type TakePlan } from '../../engine/transport';
@@ -24,6 +26,7 @@ import { loadChoice } from '../devices/choice';
 import { errorWords } from '../errors';
 import { useStudioIndex } from '../modeProps';
 import { studioPath } from '../paths';
+import { loadHearing, saveHearing } from '../record/hearing';
 import { Karaoke, type LiveLine, type NoteMark } from '../record/Karaoke';
 import { sessionTimeOfTake } from '../record/recordPlan';
 import { DEFAULT_FREE, scoreSeconds, useSessionScore } from '../session/sessionScore';
@@ -38,6 +41,8 @@ const FREE_BARS = 120;
 interface Running {
   readonly rec: Recorder;
   readonly player: HeadphonePlayer;
+  /** My voice, live (only when chosen). */
+  readonly monitor: SoftMonitor | null;
   readonly handle: TakeHandle;
   readonly plan: TakePlan;
   readonly t0: number;
@@ -61,6 +66,8 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
   const [guide, setGuide] = useState(true);
   const [others, setOthers] = useState(false);
   const [click, setClick] = useState(true);
+  const [me, setMeNow] = useState(() => loadHearing().me);
+  const setMe = (on: boolean) => { setMeNow(on); saveHearing({ ...loadHearing(), me: on }); };
   const [running, setRunning] = useState<Running | null>(null);
   const runRef = useRef<Running | null>(null);
   runRef.current = running;
@@ -82,6 +89,7 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
     setRunning(null);
     if (r === null) return;
     r.player.stop();
+    r.monitor?.dispose();
     void r.handle.stop().catch(() => undefined).finally(() => {
       void r.rec.capture.discard(r.handle.takeId).catch(() => undefined).finally(() => { r.player.dispose(); void r.rec.close(); });
     });
@@ -138,6 +146,8 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
       if (ci !== null) sources.push(ci);
       const player = new HeadphonePlayer(rec.ctx, rec.out);
       player.setSources(sources);
+      const monitor = me ? new SoftMonitor(rec, choice.channel) : null;
+      monitor?.start(loadHearing().meDb, 0.15);
       /* The input settles before the first counted sample (a stream's first half second can glitch). */
       await new Promise((r) => setTimeout(r, 1500));
       const t0 = Math.ceil((rec.ctx.currentTime + 0.25) * sr) / sr;
@@ -149,7 +159,7 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
         for (const p of ev.pitch) line.current.points.push({ s: sessionTimeOfTake(plan, t0, handle.startAt, latencyMs, p.t), cents: p.cents });
       });
       void handle.done.then(() => { if (runRef.current?.handle === handle) stopNow(); }, () => undefined);
-      setRunning({ rec, player, handle, plan, t0 });
+      setRunning({ rec, player, monitor, handle, plan, t0 });
     } catch (e) {
       void rec.close();
       setFailed(errorWords(e, t));
@@ -200,6 +210,7 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
           {voices.length > 0 && <Switch on={guide} onChange={setGuide} label={t('cantoriumRecord.practice.guide')} />}
           {voices.length > 1 && <Switch on={others} onChange={setOthers} label={t('cantoriumRecord.practice.others')} />}
           <Switch on={click} onChange={setClick} label={t('cantorium.settings.clickOn')} />
+          <Switch on={me} onChange={setMe} label={t('cantoriumRecord.practice.me')} note={t('cantoriumRecord.tracks.monitorHint')} />
         </fieldset>
         {load.state === 'failed' && <p className="wk-error" role="alert">{errorWords(load.error, t)}</p>}
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
