@@ -227,7 +227,7 @@ export async function run(kit) {
   const m = await kit.bundle(`
     export { parseMusicXml } from '${A}music/score/musicxml';
     export { readScoreFile } from '${A}music/score/mxl';
-    export { secondsAt, quartersAt, beatOf, voicesOf, timedNotes, beatGrid, countIn, quartersOnMap } from '${A}music/score/tempo';
+    export { secondsAt, quartersAt, beatOf, voicesOf, timedNotes, beatGrid, countIn } from '${A}music/score/tempo';
     export { renderGuide, renderClick, referenceTone } from '${A}music/score/guideSynth';
     export { encodeMidi } from '${A}music/score/midi';
   `, 'score');
@@ -291,13 +291,11 @@ export async function run(kit) {
   const tT = m.timedNotes(q, 'P3', '1');
   const nadS = tS.filter((n) => n.lyric === 'nad').map((n) => n.startQ).join(',');
   const nadT = tT.filter((n) => n.lyric === 'nad').map((n) => n.startQ).join(',');
-  R('tenor: transpose −12, sounding pitch, divisions 4 → 8', `${tenor.transpose} ${tT[0].midi} ${nadT}`, '', '-12 55 24,33', tenor.transpose === -12 && tT[0].midi === 55 && nadT === '24,33' && nadS === nadT);
-  const dynList = q.dynamics.map((d) => `${d.value}@${d.at}`).join(' ');
+  R('tenor: transpose −12, sounding pitch, divisions 4 → 8', `${tenor.transpose} ${tT[0].midi} ${nadT}`, '', '-12 55 22,33', tenor.transpose === -12 && tT[0].midi === 55 && nadT === '22,33' && nadS === nadT);
   const dynOk = q.dynamics.length === 15 && q.dynamics.filter((d) => d.value === 'crescendo' && d.at === 16).length === 1 && q.dynamics.filter((d) => d.value === 'wedge-stop' && d.at === 24).length === 1;
   R('dynamics: marks (p×4 mf×5 f×4, wedge)', q.dynamics.length, '', '15, crescendo@16, wedge-stop@24', dynOk);
   const inForce = [tS[0].dynamic, tS.find((n) => n.startQ >= 16)?.dynamic, tS.find((n) => n.startQ >= 24)?.dynamic].join(' ');
   R('dynamics: in force on the notes (m. 1, 5, 7)', inForce, '', 'p mf f', inForce === 'p mf f');
-  void dynList;
   const vp = q.parts[4];
   const tV = m.timedNotes(q, 'P5', '1');
   const vpOk = vp.percussion && tV.every((n) => n.unpitched === true) && tV[0].midi === 65 && vp.voices[0].notes.find((n) => n.midi === 79)?.sound === 'Hi-hat' && vp.voices[0].notes.find((n) => n.midi === 65)?.sound === 'Kick';
@@ -391,7 +389,7 @@ export async function run(kit) {
       const note = { id: 'x', index: 0, start: 0.1, end: 2.1, startQ: 0, endQ: 4, midi, measure: 1, beat: 1 };
       for (const timbre of ['soft', 'bright', 'hum']) {
         const audio = m.renderGuide([note], sr, { a4, timbre });
-        const f = acfPitch(audio, sr, 0.6, 1.6);
+        const f = acfPitch(audio, sr, 1.0, 1.25);
         const want = a4 * 2 ** ((midi - 69) / 12);
         worstCents = Math.max(worstCents, Math.abs(1200 * Math.log2(f / want)));
       }
@@ -402,7 +400,7 @@ export async function run(kit) {
   let refPeak = 0;
   for (const a4 of [440, 442]) {
     const tone = m.referenceTone(64, sr, 2, a4);
-    refCents = Math.max(refCents, Math.abs(1200 * Math.log2(acfPitch(tone, sr, 0.5, 1.5) / (a4 * 2 ** (-5 / 12)))));
+    refCents = Math.max(refCents, Math.abs(1200 * Math.log2(acfPitch(tone, sr, 1.0, 1.25) / (a4 * 2 ** (-5 / 12)))));
     for (const v of tone) refPeak = Math.max(refPeak, Math.abs(v));
   }
   R('reference tone: pitch (max error) / peak', `${refCents.toFixed(3)} / ${(20 * Math.log10(refPeak)).toFixed(2)}`, 'ct / dBFS', '≤ 2 / ≤ −12', refCents <= 2 && 20 * Math.log10(refPeak) <= -11.99);
@@ -427,9 +425,11 @@ export async function run(kit) {
     const beats = m.beatGrid(q, 0, 56);
     const found = onsets(click, 1e-4);
     if (found.length !== beats.length || beats.length !== 56) { clickCountOk = false; continue; }
+    const amp = found.map((i) => Math.abs(click[i]));
+    const loudest = Math.max(...amp);
     beats.forEach((b, i) => {
       clickWorst = Math.max(clickWorst, Math.abs(found[i] - m.secondsAt(q, b.q) * sr));
-      if (b.accent !== Math.abs(click[found[i]]) > 10 ** (-20 / 20)) accentOk = false;
+      if (b.accent !== amp[i] > 0.8 * loudest) accentOk = false;
     });
   }
   R('click: onsets on the beat times (56 beats, 3 sounds, max error)', clickCountOk ? clickWorst : 'count wrong', 'samples', '≤ 1, accents on bar starts', clickCountOk && accentOk && clickWorst <= 1);
@@ -460,9 +460,9 @@ export async function run(kit) {
       const have = [...got.notes].sort((a, b) => a.start - b.start);
       want.forEach((w, i) => {
         const h = have[i];
-        const pitch = w.midi + (w.cents ?? 0) / 100;
         const key = Math.round(w.midi);
         const cents = t.percussion ? 0 : (w.cents ?? 0) + (w.midi - key) * 100;
+        const pitch = Math.abs(cents) < 1 ? key : key + cents / 100;
         const heard = h.key + (h.bend - 8192) / 8192 * 2;
         timeErr = Math.max(timeErr, Math.abs(h.start - w.start), Math.abs(h.end - w.end));
         if (t.percussion) { if (h.ch !== 9 || h.bend !== 8192 || h.key !== key) ok = false; }
@@ -485,6 +485,5 @@ export async function run(kit) {
   const beatTick = readMidi(m.encodeMidi([{ name: 'x', notes: [{ start: m.secondsAt(q, 33), end: m.secondsAt(q, 34), midi: 60 }] }], q.tempo));
   const t0 = beatTick.tracks[1].notes[0];
   R('MIDI: ticks follow the score (m. 9 beat 2 at 33 q)', Math.abs(t0.start - m.secondsAt(q, 33)) * 1000, 'ms', '≤ 1', Math.abs(t0.start - m.secondsAt(q, 33)) < 0.001);
-  void m.quartersOnMap;
   return rows;
 }

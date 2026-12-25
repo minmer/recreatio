@@ -3,13 +3,15 @@
  * so each stays small:
  *
  *   voicing   two states (voiced, unvoiced), forward–backward with the frame's candidate mass as the voiced evidence and a stay
- *             probability per hop (0.99 at 5 ms: a voicing change costs as much as ~5 frames of 0.9-sure evidence) → the voicing
+ *             probability per hop (0.99 at 5 ms: a voicing change costs as much as ~2 frames of 0.9-sure evidence) → the voicing
  *             posterior per frame;
  *   pitch     Viterbi over 20-cent bins inside each voiced segment, the emission of a bin being the candidate mass that falls into
- *             it (split linearly between the two nearest bins) plus a floor. Transitions: triangular weights over ±8 bins (±160 ct)
- *             per 5 ms hop. That follows a 7 Hz ±100 ct vibrato (at most 22 ct per hop) and a legato leap of an octave in 60 ms
- *             (smoothstep, at most 150 ct per hop), but an octave error (1200 ct in one hop) cannot be taken in one step: the path
- *             would have to cross ≥ 7 frames of empty bins, so a short octave flip of the candidates is ignored.
+ *             it (split linearly between the two nearest bins) plus a floor of 10⁻³. Transitions per 5 ms hop: at most ±8 bins
+ *             (±160 ct), log-probability −0.3 per bin moved. That follows a 7 Hz ±100 ct vibrato (at most 22 ct per hop) and a
+ *             legato leap of an octave in 60 ms (smoothstep: at most 150 ct per hop), but an octave error (1200 ct in one hop)
+ *             cannot be taken in one step: the path would have to cross ≥ 7 frames of empty bins (~ 70 nats), so octave flips of
+ *             the candidates shorter than ~ 100 ms are ignored. The truncated linear cost lets every frame be decoded in O(bins)
+ *             with two sliding-window maxima instead of O(bins × 17).
  *
  * Pure; runs in workers and in Node.
  */
@@ -50,20 +52,15 @@ export function voicingPosterior(evidence: Float32Array, stay = 0.99): Float32Ar
   return out;
 }
 
-/** Half-width of the pitch transition (bins of 20 ct). */
+/** Largest move per hop (bins of 20 ct) and its cost per bin (nats). */
 const WIDTH = 8;
-const LOG_T = (() => {
-  const t = new Float64Array(2 * WIDTH + 1);
-  let sum = 0;
-  for (let d = -WIDTH; d <= WIDTH; d += 1) sum += WIDTH + 1 - Math.abs(d);
-  for (let d = -WIDTH; d <= WIDTH; d += 1) t[d + WIDTH] = Math.log((WIDTH + 1 - Math.abs(d)) / sum);
-  return t;
-})();
-const LOG_FLOOR = Math.log(1e-3);
+const SLOPE = 0.3;
+const FLOOR = 1e-3;
+const LOG_FLOOR = Math.log(FLOOR);
 
 /**
  * The most likely bin path through frames [from, to) of one voiced segment. Bins are `step` cents wide from `cents0`, `bins` of
- * them; the decoded bin of frame t goes to `out[t]`.
+ * them; the decoded bin of frame t goes to `out[t]` (−1 when the segment has no candidates at all).
  */
 export function decodePitch(table: CandidateTable, from: number, to: number, cents0: number, step: number, bins: number, out: Int32Array): void {
   const { stride, count, cents, p } = table;
@@ -84,6 +81,9 @@ export function decodePitch(table: CandidateTable, from: number, to: number, cen
   let v = new Float64Array(m), vn = new Float64Array(m);
   const e = new Float64Array(m);
   const mass = new Float64Array(m);
+  const bestL = new Float64Array(m);
+  const argL = new Int32Array(m);
+  const dq = new Int32Array(m);
   const back = new Uint8Array(frames * m);
   const emit = (t: number): void => {
     e.fill(LOG_FLOOR);
@@ -98,7 +98,7 @@ export function decodePitch(table: CandidateTable, from: number, to: number, cen
       const i0 = Math.floor((cents[t * stride + k]! - cents0) / step - b0);
       for (let i = i0; i <= i0 + 1; i += 1) {
         if (i < 0 || i >= m || mass[i] === 0) continue;
-        e[i] = Math.log(1e-3 + mass[i]!);
+        e[i] = Math.log(FLOOR + mass[i]!);
         mass[i] = 0;
       }
     }
@@ -107,16 +107,31 @@ export function decodePitch(table: CandidateTable, from: number, to: number, cen
   v.set(e);
   for (let t = from + 1; t < to; t += 1) {
     emit(t);
-    const row = (t - from) * m;
+    /* From below: max over i ∈ [j − W, j] of v[i] + S·i, minus S·j (a sliding-window maximum with a deque). */
+    let head = 0, tail = 0;
     for (let j = 0; j < m; j += 1) {
-      let best = -Infinity, arg = WIDTH;
-      const dLo = Math.max(-WIDTH, j - (m - 1)), dHi = Math.min(WIDTH, j);
-      for (let d = dLo; d <= dHi; d += 1) {
-        const s = v[j - d]! + LOG_T[d + WIDTH]!;
-        if (s > best) { best = s; arg = d + WIDTH; }
-      }
+      const uj = v[j]! + SLOPE * j;
+      while (tail > head && v[dq[tail - 1]!]! + SLOPE * dq[tail - 1]! <= uj) tail -= 1;
+      dq[tail] = j; tail += 1;
+      while (dq[head]! < j - WIDTH) head += 1;
+      const i = dq[head]!;
+      bestL[j] = v[i]! - SLOPE * (j - i);
+      argL[j] = i;
+    }
+    /* From above: max over i ∈ [j, j + W] of v[i] − S·i, plus S·j; then the better of the two. */
+    head = 0; tail = 0;
+    const row = (t - from) * m;
+    for (let j = m - 1; j >= 0; j -= 1) {
+      const uj = v[j]! - SLOPE * j;
+      while (tail > head && v[dq[tail - 1]!]! - SLOPE * dq[tail - 1]! <= uj) tail -= 1;
+      dq[tail] = j; tail += 1;
+      while (dq[head]! > j + WIDTH) head += 1;
+      const i = dq[head]!;
+      const fromAbove = v[i]! - SLOPE * (i - j);
+      const best = fromAbove > bestL[j]! ? fromAbove : bestL[j]!;
+      const arg = fromAbove > bestL[j]! ? i : argL[j]!;
       vn[j] = best + e[j]!;
-      back[row + j] = arg;
+      back[row + j] = arg - j + WIDTH;
     }
     const swap = v; v = vn; vn = swap;
   }
@@ -124,6 +139,6 @@ export function decodePitch(table: CandidateTable, from: number, to: number, cen
   for (let i = 1; i < m; i += 1) if (v[i]! > v[j]!) j = i;
   for (let t = to - 1; t >= from; t -= 1) {
     out[t] = j + b0;
-    if (t > from) j -= back[(t - from) * m + j]! - WIDTH;
+    if (t > from) j += back[(t - from) * m + j]! - WIDTH;
   }
 }
