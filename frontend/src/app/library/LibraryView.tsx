@@ -24,6 +24,7 @@
  * die Bibliothek auch lesen darf).
  */
 
+import { ReadersLine } from './ReadersLine';
 import { useMissingGate, usePlanOnce } from './MissingLinks';
 import { placedBase } from './namePlaces';
 import { useEffect, useMemo, useState } from 'react';
@@ -277,6 +278,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   return (
     <>
       <h1 className="wk-h1">{library.name}</h1>
+      <ReadersLine library={library} />
       {store.unreadable > 0 && <p className="wk-note">{t('library.home.sealed', { count: store.unreadable })}</p>}
       <SearchAll store={store} library={library} />
       <nav className="wk-tabs lib-tabs mo-bar" aria-label={t('library.home.sections')}>
@@ -601,8 +603,9 @@ function LibraryJson({ store, library, only, filter, label }: {
   const onlyName = (label ?? onlyDef?.plural ?? '').toLowerCase();
   const t = useT();
 
-  /* 2026-12-25 — a name finds its target in one place, or says so; links without a target wait for a tick (`MissingLinks.tsx`). */
-  const gate = useMissingGate();
+  /* 2026-12-25 — a name finds its target in one place, or says so; links without a target wait for a tick (`MissingLinks.tsx`);
+     a public area asks for its own tick. */
+  const gate = useMissingGate(library.areaPublic === true);
   const plan = usePlanOnce((doc: unknown) => planLibraryImport(doc, placedBase(store)));
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const planned = plan(doc);

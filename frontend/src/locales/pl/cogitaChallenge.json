@@ -3,7 +3,7 @@
     "guardian": "Strażnik wiedzy",
     "challenge": "Podejmij wyzwanie",
     "getToKnow": "Poznaj",
-    "gaveWay": "Strażnik ustępuje",
+    "gaveWay": "Przechodzi na twoją stronę",
     "retreat": "Wycofaj się",
     "waits": "Strażnik czeka"
   },
@@ -40,23 +40,23 @@
     "tileTeachSub": "krok po kroku"
   },
   "gather": {
-    "region": "Strażnicy zbierają się, by chronić swoje centrum",
-    "tower": "{name} schodzi i staje przed swoją wieżą",
-    "foundation": "Strażnicy wieży {name} i jej fundamentu zbierają się wokół niej",
-    "next": "Dalej: {name} – jego strażnicy się zbierają"
+    "region": "Strażnicy tego regionu wchodzą na arenę",
+    "tower": "{name} wchodzi na arenę",
+    "foundation": "Strażnicy wieży {name} i jej fundamentu wchodzą na arenę",
+    "next": "Dalej: {name} – jego strażnicy wchodzą na arenę"
   },
   "moment": {
     "wrong": {
-      "one": "{name} dostaje jedno światło więcej: teraz {count} pytanie",
-      "few": "{name} dostaje jedno światło więcej: teraz {count} pytania",
-      "many": "{name} dostaje jedno światło więcej: teraz {count} pytań",
-      "other": "{name} dostaje jedno światło więcej: teraz {count} pytania"
+      "one": "Siła strażnika {name} rośnie: teraz czeka {count} pytanie",
+      "few": "Siła strażnika {name} rośnie: teraz czekają {count} pytania",
+      "many": "Siła strażnika {name} rośnie: teraz czeka {count} pytań",
+      "other": "Siła strażnika {name} rośnie: teraz czeka {count} pytania"
     },
     "gaveWay": {
-      "one": "{names} – strażnik ustępuje",
-      "few": "{names} – strażnicy ustępują",
-      "many": "{names} – strażnicy ustępują",
-      "other": "{names} – strażnicy ustępują"
+      "one": "{names} jest teraz po twojej stronie",
+      "few": "{names} są teraz po twojej stronie",
+      "many": "{names} są teraz po twojej stronie",
+      "other": "{names} są teraz po twojej stronie"
     },
     "pause": {
       "one": "Brakuje jeszcze {count} pytania",
@@ -64,14 +64,15 @@
       "many": "Brakuje jeszcze {count} pytań",
       "other": "Brakuje jeszcze {count} pytania"
     },
-    "skip": "Dotknij, aby iść dalej"
+    "skip": "Dotknij, aby iść dalej",
+    "guest": "Nie całkiem. To było łatwiejsze pytanie; tutaj nikt się nie zmienia"
   },
   "ask": {
     "circle": {
-      "one": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pokaż mapę",
-      "few": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pokaż mapę",
-      "many": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pokaż mapę",
-      "other": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pokaż mapę"
+      "one": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pauza",
+      "few": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pauza",
+      "many": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pauza",
+      "other": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pauza"
     },
     "status": {
       "one": "{name}: brakuje jeszcze {count} pytania",
@@ -82,7 +83,14 @@
     "next": "Dalej",
     "noCard": "Tego pytania nie da się tu pokazać.",
     "skip": "Inne pytanie",
-    "region": "Wyzwanie: {name}"
+    "region": "Wyzwanie: {name}",
+    "who": "{name} pyta",
+    "left": {
+      "one": "{count} pytanie czeka",
+      "few": "{count} pytania czekają",
+      "many": "{count} pytań czeka",
+      "other": "{count} pytania czeka"
+    }
   },
   "pause": {
     "title": "Strażnicy czekają",
@@ -98,7 +106,7 @@
   },
   "end": {
     "retreatTitle": "Powrót z wyzwania",
-    "doneTitle": "Wszyscy strażnicy ustąpili",
+    "doneTitle": "Wszyscy strażnicy są teraz po twojej stronie",
     "won": {
       "one": "{names} należy teraz do ciebie.",
       "few": "{names} należą teraz do ciebie.",
@@ -115,7 +123,9 @@
     "waits": "Pozostali strażnicy czekają.",
     "time": "Twój czas: {time}",
     "learn": "Poznaj to, czego brakowało",
-    "map": "Wróć do mapy"
+    "map": "Wróć do mapy",
+    "triesTitle": "Twoje próby w tej rundzie się skończyły",
+    "triesSays": "Każda dobra odpowiedź się liczy. Poznaj to, czego brakowało, i spróbuj jeszcze raz."
   },
   "time": {
     "sec": "{sec} s",
@@ -143,5 +153,15 @@
     },
     "ready": "{name}: teraz możecie porozmawiać",
     "pauseTitle": "{name} czeka"
+  },
+  "tries": {
+    "word": "Próby",
+    "count": "{left} z {all}",
+    "label": {
+      "one": "Została {count} próba z {all}",
+      "few": "Zostały {count} próby z {all}",
+      "many": "Zostało {count} prób z {all}",
+      "other": "Zostało {count} próby z {all}"
+    }
   }
 }

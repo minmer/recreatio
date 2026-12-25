@@ -400,6 +400,8 @@ export function defineEventPart<C>(spec: {
   fullscreen?: boolean;
   /** Zeigt seine Überschrift selbst (Tytuł) — dann steht `title` nur im Menü der Slajdy. */
   ownHeading?: boolean;
+  /** 2026-12-25 — füllt als ganze Seite (`ctx.fill`) den Platz selbst (die Karte): dann ohne Überschrift und Vorspann darüber. */
+  fills?: boolean;
 }): PartModule & { readonly blank: () => C; readonly example: () => C } {
   const read = (raw: RawConfig): EventConfig<C> => ({
     title: text(raw, 'title'),
@@ -472,7 +474,11 @@ export function defineEventPart<C>(spec: {
     Editor,
     get example() { return { title: spec.label, json: JSON.stringify(spec.example()) }; },
     get json() { return json(); },
-    View: ({ config, ctx }) => (
+    View: ({ config, ctx }) => ctx.fill === true && spec.fills === true ? (
+      <EvRoot className={`wk-evp-${spec.kind} wk-fill`}>
+        <spec.Body config={config.config} ctx={ctx} title={config.title} />
+      </EvRoot>
+    ) : (
       <EvRoot className={`wk-evp-${spec.kind}`}>
         {config.title !== '' && spec.ownHeading !== true && <h2 className="wk-card-title">{config.title}</h2>}
         {config.intro !== '' && <p className="wk-evp-intro">{config.intro}</p>}

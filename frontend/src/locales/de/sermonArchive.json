@@ -44,7 +44,10 @@
     "withdrawQuoted": {
       "one": "Zurückziehen",
       "other": "Alle {count} zurückziehen"
-    }
+    },
+    "held": "„{title}“ wird von einem offenen Punkt zurückgehalten: „{point}“. Klären (oder „hold“ wegnehmen) und neu veröffentlichen.",
+    "heldDelivery": "Ein Vortrag von „{title}“ wird von einem offenen Punkt zurückgehalten: „{point}“. Klären (oder „hold“ wegnehmen) und neu veröffentlichen.",
+    "draftOfVersion": "„{title}“ ist der Entwurf einer neuen Fassung. Er wird nie veröffentlicht: erst fertig machen, dann tritt er an die Stelle des Originals."
   },
   "part": {
     "lang": "Sprache",

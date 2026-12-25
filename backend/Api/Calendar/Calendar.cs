@@ -67,7 +67,7 @@ public static partial class Calendar
     public static readonly string[] ServiceKinds = ["mass", "confession", "devotion"];
 
     /// <summary>Die Felder, die versiegelt liegen duerfen — wie `ck_calendar_field_name`.</summary>
-    private static readonly string[] SealableFields = ["title", "location", "notes", "link", "link_label"];
+    private static readonly string[] SealableFields = ["title", "location", "notes", "link", "link_label", "people"];
 
     public static void Map(WebApplication app)
     {

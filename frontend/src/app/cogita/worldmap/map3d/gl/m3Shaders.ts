@@ -590,6 +590,8 @@ void main() {
     float nz = vnoise(vec2(vAlong * 0.45, vSide * 1.3 + 3.0));
     float nb = vnoise(vec2(vAlong * 0.11 + 7.0, sign(vSide) * 3.0));
     a *= 1.0 - near * smoothstep(0.5 + 0.3 * nb + 0.12 * nz, 1.0, abs(vSide)) * 0.85;
+    /* The grass at its sides is pressed and a little darker: a soft margin (never a line), so the sand reads on light ground too. */
+    base *= 1.0 - 0.18 * smoothstep(0.4, 0.95, abs(vSide));
     base *= 1.0 + near * (0.07 * (1.0 - abs(vSide)) - 0.06 * (nz - 0.5));
   }
   vec3 c = shade(base, normalize(normalize(vN) + vec3(0.0, 0.7, 0.0)), 1.0);

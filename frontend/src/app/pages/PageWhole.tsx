@@ -14,7 +14,7 @@
 
 import { useT } from '../core/i18n';
 import { InLang } from './pageLang';
-import { byReadingOrder, langOfLayout, useBreakpoint } from './layout';
+import { byReadingOrder, langOfLayout, useBreakpoint, type Breakpoint } from './layout';
 import type { DraftPart } from './page';
 import { partSize } from './part';
 import { usePageLogic } from './pageLogic';
@@ -22,8 +22,11 @@ import { partOf } from './parts/registry';
 import { BLOCKED_KIND as BLOCKED } from '../reports/reportPath';
 import { useBarHeight } from '../ui/useBarHeight';
 
+type Hidden = ReadonlySet<string>;
+type Messages = ReadonlyMap<string, string>;
+
 /** Der Baustein, den die ganze Seite zeigt — `null`: keiner hat etwas zu zeigen. */
-export function wholePartOf(parts: readonly DraftPart[], hidden: ReadonlySet<string>, messages: ReadonlyMap<string, string>, breakpoint: Parameters<typeof byReadingOrder>[1]): DraftPart | null {
+export function wholePartOf(parts: readonly DraftPart[], hidden: Hidden, messages: Messages, breakpoint: Breakpoint): DraftPart | null {
   return byReadingOrder(parts.filter((part) => {
     if (hidden.has(part.id) && !messages.has(part.id)) return false;
     const def = partOf(part.kind);

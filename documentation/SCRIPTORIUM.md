@@ -336,7 +336,7 @@ in `templates/sermons/rodzaje-tekstow.json`. `origin` own | adapted | quoted (+ 
 `ausgelassen`, `source` / `quelle`, `reason` / `grund`). **Strands**: project `strands` {key, name, description}, a heading
 `## … {strand=key}`; the read-through `kazania/watek/<project>/<strand>` and the Lektorium filter `?lr=`. Body paragraphs
 start with `{point=z3}` for the Artykuł view. **Companions** „Na ten dzień": materials with a `role` (meditation, card,
-picture, youth, article, leaflet, original, draft) or pointing at a text, on the text, its nodes and the project.
+picture, youth, article, leaflet, original, draft, music) or pointing at a text, on the text, its nodes and the project.
 Lektorium: filters by kind, language (`?lg=`) and strand, „adaptacja" label, the fiction note, picture cards; blocks go
 along with the texts that include them (`SermonContent.blocks`), never on their own.
 
@@ -344,6 +344,49 @@ along with the texts that include them (`SermonContent.blocks`), never on their 
 include cycle, focus outside 0–1, quoted into a public Scriptorium; warnings — unknown point ids (groups, links, ways,
 notes, coverage), include of a non-block, skip/order the block lacks, unknown strand, picture without file and package,
 station overlap.
+
+## Finished or being built, indexes, open points, new versions (2026-12-25)
+
+What the archive needs in its data. No migration: all fields of the sealed entry documents, all optional.
+
+**Finished or being built** is one function, `library/finished.ts` (`isFinished`, `finishedIn` for a whole store), used by
+the views, the import preview and the AI snapshot:
+
+| Kind | Finished when |
+|---|---|
+| `text` | `status: final`, or it has a delivery and its status is not idea / draft / revision |
+| `project` | `status: done`, or `projectType: index` |
+| `node` | its project is finished, or `status: done` |
+| `delivery` | always |
+| `work` (Library), quote, person, music, Liturgia | always, unless a work's own `status` (same words as a text) says otherwise |
+| anything with `revises` | never |
+
+The snapshot carries `state: finished | building` per entry of Library and Scriptorium; MCP returns it in `search_entries`,
+`get_entry`, `fetch` and the readable text („Stan").
+
+**A draft of a new version** (`revises: <id>` on text, node, project and work, same kind): it never stands on the shelf (no
+sermon, no structure), is never offered as the target of a link (`RefPicker`, the name finder of imports) and is never
+published (`publishBlock.ts`). The original keeps its id, its name and its links. „Gotowe" (writing it over the original)
+comes with the workshop. A version is not a draft: two valid wordings of a prayer or a song stand side by side (Liturgia).
+
+**Indexes** (`projectType: index`, `entrance: theme | occasion`, levels as any project): an entrance to the archive, finished
+by definition and never a structure — `structuresIn` (`sermons/sermonModel.ts`) leaves it out, so places, "is a sermon",
+breadcrumbs, previous/next, counts, print and publishing ignore it. A node of an index may have `text` (my own overview of
+the question — private: it is no sermon by its place, published only like any text) and `intro`. The import warns about a
+second index for the same entrance (`archiveChecks.ts`). `isSermonProject` counts only retreat, roraty and series (no longer
+"has some kinds"). `musical` is a project type too (levels Akt / Numer / Część).
+
+**Open points** (`questions` on project, node, text and delivery; item `{ id, text, at, answer, hold, done }`, `openPoints.ts`):
+`at` is a moment in the recording, `hold: yes` keeps the text or delivery from the public until it is settled (`done: yes`) —
+publishing refuses and names the point. **The import rule:** an import adds points and may change the words of an unanswered
+one; it never answers one (an imported `answer` or `done` is dropped), never reopens or changes an answered one, and never
+removes one (not even with `"questions$": "replace"`). A point is recognised by its id, else by its words. Never public.
+
+**Music of a work:** a `materials` item `{ "role": "music", "ref": "@nr-7" }` points at a piece, score or recording in the
+Library. **Places of service:** `station.parish` may hold the address of an area (`area:<id>`); the title then names only the
+place (the area's name is sealed). **Text types** must not repeat what every text has: a field like „Dla kogo", „Grupa
+wiekowa", „Cykl" or „Dzień" is kept, with a warning naming the core field (`repeatsCore`); the starter set
+(`templates/sermons/rodzaje-tekstow.json`) has none of them any more.
 
 ## Printing: LaTeX
 
@@ -490,6 +533,9 @@ Service: `backend/Api/Library/` (kind `writing`, one per area, moves within the 
   50 MB, accent contrast), `app-sermon-home-check` (folder matching, tree, counts, review queue, series not books),
   `app-sermon-archive-check` (omission, attributes, LaTeX cover, strands, quoted refused, Lektorium filters); stations case
   `templates/sermons/droga.json`.
+- `app-archive-data-check.mjs` (2026-12-25), DB-free: a made-up archive with everything of the section above goes in, a
+  second import changes nothing, the open-point rule, index and draft out of structures, links and publishing, "hold"
+  refuses, a second index warns, undo leaves the Scriptorium empty; the Library's score versions; the snapshot's `state`.
 - `app-scriptorium-fix-check.mjs` (2026-12-23), DB-free with an in-memory archive that keeps versions and tombstones.
   It covers the six cases of the import-correction task:
   - remove a correction from a delivery;

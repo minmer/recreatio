@@ -3,7 +3,7 @@
     "guardian": "Guardian of Knowledge",
     "challenge": "Challenge",
     "getToKnow": "Get to know",
-    "gaveWay": "He gives way",
+    "gaveWay": "He comes over to your side",
     "retreat": "Step back",
     "waits": "He is waiting for you"
   },
@@ -36,30 +36,31 @@
     "tileTeachSub": "step by step"
   },
   "gather": {
-    "region": "The guardians gather to protect their centre",
-    "tower": "{name} comes down and stands in front of his tower",
-    "foundation": "The guardians of {name} and its foundation gather round it",
-    "next": "On to {name}: its guardians gather"
+    "region": "The guardians of this region step into the arena",
+    "tower": "{name} steps into the arena",
+    "foundation": "The guardians of {name} and its foundation step into the arena",
+    "next": "On to {name}: its guardians step into the arena"
   },
   "moment": {
     "wrong": {
-      "one": "{name} gets one more light: {count} question now",
-      "other": "{name} gets one more light: {count} questions now"
+      "one": "{name}'s strength rises: {count} question waits now",
+      "other": "{name}'s strength rises: {count} questions wait now"
     },
     "gaveWay": {
-      "one": "{names} gives way",
-      "other": "{names} give way"
+      "one": "{names} is on your side now",
+      "other": "{names} are on your side now"
     },
     "pause": {
       "one": "{count} question is still missing",
       "other": "{count} questions are still missing"
     },
-    "skip": "Tap to go on"
+    "skip": "Tap to go on",
+    "guest": "Not quite. That was an easier question; nobody here changes"
   },
   "ask": {
     "circle": {
-      "one": "{name}, Guardian of Knowledge: {count} question still missing. Show the map",
-      "other": "{name}, Guardian of Knowledge: {count} questions still missing. Show the map"
+      "one": "{name}, Guardian of Knowledge: {count} question still missing. Pause",
+      "other": "{name}, Guardian of Knowledge: {count} questions still missing. Pause"
     },
     "status": {
       "one": "{name}: {count} question still missing",
@@ -68,7 +69,12 @@
     "next": "Continue",
     "noCard": "This question cannot be shown here.",
     "skip": "Another question",
-    "region": "Challenge: {name}"
+    "region": "Challenge: {name}",
+    "who": "{name} asks",
+    "left": {
+      "one": "{count} question waiting",
+      "other": "{count} questions waiting"
+    }
   },
   "pause": {
     "title": "The guardians are waiting",
@@ -82,7 +88,7 @@
   },
   "end": {
     "retreatTitle": "Back from the challenge",
-    "doneTitle": "Every guardian has given way",
+    "doneTitle": "Every guardian is on your side now",
     "won": {
       "one": "{names} is yours now.",
       "other": "{names} are yours now."
@@ -95,7 +101,9 @@
     "waits": "The other guardians are waiting for you.",
     "time": "Your time: {time}",
     "learn": "Get to know what was missing",
-    "map": "Back to the map"
+    "map": "Back to the map",
+    "triesTitle": "Your tries for this round are used up",
+    "triesSays": "Every right answer counts. Get to know what was missing, then try again."
   },
   "time": {
     "sec": "{sec} s",
@@ -119,5 +127,13 @@
     },
     "ready": "{name}: you can talk now",
     "pauseTitle": "{name} is waiting"
+  },
+  "tries": {
+    "word": "Tries",
+    "count": "{left} of {all}",
+    "label": {
+      "one": "{count} try left of {all}",
+      "other": "{count} tries left of {all}"
+    }
   }
 }

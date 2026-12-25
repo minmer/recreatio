@@ -92,6 +92,8 @@ export const Field = {
   CalendarItemNotes: 'item_notes',
   CalendarItemLink: 'item_link',
   CalendarItemLinkLabel: 'item_link_label',
+  /* 0153 — whom an appointment names ({ ref, name }[]), sealed like its notes. */
+  CalendarItemPeople: 'item_people',
 
   /* Geber und Gabe einer Messintention — das, was nicht vorgelesen wird. */
   MassIntentionGiver: 'mass_intention_giver',

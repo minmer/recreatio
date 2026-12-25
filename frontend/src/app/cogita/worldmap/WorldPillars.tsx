@@ -1910,7 +1910,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           const s = hits[k]!, i = s.i, p = gf.poses[i]!, mk = gf.marks[i] ?? null;
           const fx = s.fx, fy = s.fy, hPx = s.h, u = s.u, ly = s.y, fit = s.fit, half = Math.max(hPx * 0.4, fit / 2 + u * 1.5);
           const face = toScr(v, p.x + Math.sin(p.yaw), p.y + Math.cos(p.yaw), p.foot)[0] >= fx ? 1 : -1;
-          const col = guardianColour(hueOf(mk ?? { tower: p.tower, hue: Number.NaN }), dark);
+          const col = guardianColour(hueOf(mk ?? { tower: p.tower, hue: Number.NaN }), dark, mk?.tone ?? null);
           behind({ x0: fx - half, y0: ly - u * 2, x1: fx + half, y1: fy + 3 }, depth(v, p.x, p.y), () => {
             drawPerson(ctx, fx, fy, hPx, col, p.alpha, p.bow, p.step, face);
             if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, dark, fit, gf.going[i] === true);

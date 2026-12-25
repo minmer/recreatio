@@ -167,11 +167,16 @@
 .rg-box .wk-above-actions .wk-btn { flex: 1 1 auto; justify-content: center; }
 /* 2026-12-24 (the owner) — the three ways as symbol tiles (MapView TileMark): the symbol above its short word; "⋯" in the head. */
 /* 2026-12-25 (the owner) — smaller tiles (the box gets smaller with them): the symbol, the word, its short second line. */
-.rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(4.25rem, 1fr); gap: var(--wk-space-1); }
-.rg-box .wk-btn.rg-tile { flex-direction: column; gap: 0.15rem; min-height: 0; padding: 0.35rem 0.3rem; font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.1; }
-.rg-box .wk-btn.rg-tile svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.rg-box .rg-tile-word { display: grid; gap: 0.05rem; }
-.rg-box .rg-tile-sub { font-weight: 400; opacity: 0.8; }
+.rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--wk-space-1); }
+.rg-box .wk-btn.rg-tile { flex-direction: column; gap: 0.1rem; min-height: 0; padding: 0.3rem 0.25rem; font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.05; }
+.rg-box .wk-btn.rg-tile svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rg-box .rg-tile-word { display: grid; gap: 0.1rem; }
+.rg-box .rg-tile-sub { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
+/* a tower's box may be a little wider than other boxes: the name above and three tiles side by side without breaking every word */
+.wk-above.rg-box.is-tower { max-width: min(21rem, 92vw); }
+/* while its page is open (it grew out of the box) the box is not there; it stands again once the page has shrunk back into it */
+.rg-stage:has(> .rg-more) > .rg-box { opacity: 0; pointer-events: none; }
+.wk-above.rg-box.is-tower .wk-above-box { padding: var(--wk-space-2) var(--wk-space-3) var(--wk-space-3); }
 /* the whole name: up to two lines over the whole width of the head (the head's buttons are small) */
 .rg-box.is-tower .wk-above-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: auto; line-height: 1.2; flex: 1 1 auto; min-width: 0; }
 .rg-box.is-tower .wk-above-head { align-items: flex-start; gap: var(--wk-space-1); }

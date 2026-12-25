@@ -377,8 +377,12 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cg-wm-waycard, .cg-wm-cheer { animation: none; }
 }
-/* Die Kette in der Karte des Weges: der jetzige Schritt in der Mitte (Platz links und rechts), jeder Schritt zeigt sich auf der Karte. */
-.cg-wm-parts.is-centre { padding-inline: calc(50% - 2.3rem); scroll-behavior: smooth; }
+/* Die Kette in der Karte des Weges: jeder Schritt zeigt sich auf der Karte.
+   2026-12-25 (Eigentümer: „if there's space on the left hand, then it should start at the left hand") — die Kette beginnt links;
+   nur eine Kette, die länger ist als die Leiste, rollt, und der jetzige Schritt steht dann in der Mitte, wo es geht (WayChain). */
+.cg-wm-parts.is-centre { padding-inline: var(--wk-space-1); scroll-behavior: smooth; }
+/* The strip under the map is as wide as the map on every screen (as on a narrow one): it does not grow or shrink as steps are done. */
+.rg-under > .cg-wm-waycard { flex: 1 1 auto; min-width: 0; }
 .cg-wm-wbtn { display: flex; flex-direction: column; align-items: center; gap: var(--wk-space-1); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .cg-wm-wbtn:hover .cg-wm-wdot, .cg-wm-wbtn:focus-visible .cg-wm-wdot { border-color: var(--wk-ink); }
 /* 2026-11-11 — „ganze Welt" als kleines Zeichen oben links auf der Karte (statt der Leiste). */
@@ -708,3 +712,24 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 
 /* r8 Part 1 — the embedded map sits in a wrapper that has the same place as the full view (so the switch keeps what is open); it adds no box. */
 .cg-wm-inline { display: contents; }
+
+/* 2026-12-25 (the owner: "save it in my home … show me all the paths that I had selected") — the saved ways (WAYS.md).
+   „Save" beside the step's buttons: the house and a short word; on a narrow map only the house (its name stays in aria/title). */
+.cg-wm-homebtn { gap: var(--wk-space-1); }
+.cg-wm-homebtn .cg-wm-picon { width: 1.05rem; height: 1.05rem; }
+.cg-wm-homebtn.is-on { border-color: var(--wk-accent); color: var(--wk-accent); font-weight: 700; }
+.cg-wm-homebtn.is-on .cg-wm-picon { fill: color-mix(in oklab, var(--wk-accent) 22%, transparent); }
+.rg-stage.is-narrow .cg-wm-homeword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rg-stage.is-narrow .cg-wm-steppop .wk-btn { padding-inline: var(--wk-space-2); }
+/* The house's box: one row per saved way; an open row shows how the way is built (its chain) and its two buttons. */
+.cg-wm-homeways { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-wm-homehead { display: flex; align-items: center; gap: var(--wk-space-1); margin: 0; color: var(--wk-ink-2); font-size: var(--wk-text-sm); font-weight: 700; }
+.cg-wm-homeways .rg-box-rows { max-height: min(40vh, 18rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cg-wm-homeway { display: grid; gap: var(--wk-space-1); min-width: 0; }
+.cg-wm-homeway > .rg-row { display: flex; align-items: center; gap: var(--wk-space-1); min-width: 0; }
+.cg-wm-homeway.is-open > .rg-row { border-color: var(--wk-ink); }
+.cg-wm-homename { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cg-wm-homeleft { flex: none; color: var(--wk-muted); font-size: var(--wk-text-xs); }
+.cg-wm-homebest { flex: none; padding: 0 var(--wk-space-1); border-radius: var(--wk-radius-pill); background: var(--wk-accent); color: var(--wk-surface); font-size: var(--wk-text-xs); font-weight: 700; }
+.cg-wm-homebuilt { display: grid; gap: var(--wk-space-1); min-width: 0; padding: var(--wk-space-1) 0 0; }
+.cg-wm-homebuilt .cg-wm-parts { margin: 0; max-width: 100%; }

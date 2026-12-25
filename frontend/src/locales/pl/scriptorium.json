@@ -197,7 +197,9 @@
       "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Skryptorium, jeśli ma zniknąć.",
       "passageVerdict": "„{title}”: oceny fragmentów wydaje tylko autor w aplikacji — import zostawił je bez zmian (AI może przysłać „proposal”).",
       "passageKeepVerdict": "„{title}”: fragment „{passage}” ma twoją ocenę i nie zostanie usunięty.",
-      "passageDetached": "„{title}”: fragmentu „{passage}” nie ma w tekście węzła — zostanie pokazany jako odłączony."
+      "passageDetached": "„{title}”: fragmentu „{passage}” nie ma w tekście węzła — zostanie pokazany jako odłączony.",
+      "repeatsCore": "{where}: pole „{key}” powtarza to, co ma każdy tekst („{label}”, {core}) — lepiej użyć tamtego pola; to zostaje.",
+      "secondIndex": "Dwa indeksy dla tego samego wejścia „{entrance}”: {titles}. Jedno wejście ma jeden indeks."
     },
     "example": {
       "name": "Kazania maryjne",

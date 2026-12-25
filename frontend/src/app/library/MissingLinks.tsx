@@ -45,22 +45,50 @@ export function MissingLinks({ missing, ticked, onTick }: { missing: readonly Mi
   );
 }
 
-/** The tick of one panel: `options` shows the list, `guard` refuses to save while a list without its tick stands. */
-export function useMissingGate(): { readonly options: (plan: WithMissing | null | undefined) => ReactNode; readonly guard: (plan: WithMissing) => void } {
+/**
+ * 2026-12-25 (package 4) — A PUBLIC AREA shows everything to everyone at once: the panel says so before anything is saved and
+ * asks for its own tick.
+ */
+export function PublicTick({ ticked, onTick }: { ticked: boolean; onTick: (on: boolean) => void }) {
+  const t = useT();
+  return (
+    <div className="wk-warn" data-public-import="">
+      <p>{t('libraryData.publicImport.says')}</p>
+      <label className="pe-check">
+        <input type="checkbox" checked={ticked} onChange={(e) => onTick(e.target.checked)} data-public-tick="" />
+        <span>{t('libraryData.publicImport.tick')}</span>
+      </label>
+    </div>
+  );
+}
+
+/**
+ * The ticks of one panel: `options` shows the list (and, in a public area, the public warning), `guard` refuses to save while a
+ * list without its tick stands, or the public tick is missing.
+ */
+export function useMissingGate(publicArea = false): { readonly options: (plan: WithMissing | null | undefined) => ReactNode; readonly guard: (plan: WithMissing) => void } {
   const t = useT();
   const [ticked, setTicked] = useState('');
-  const now = useRef('');
-  now.current = ticked;
+  const [publicTicked, setPublicTicked] = useState(false);
+  const now = useRef({ ticked: '', publicTicked: false });
+  now.current = { ticked, publicTicked };
   const options = useCallback((plan: WithMissing | null | undefined): ReactNode => {
     const missing = missingOf(plan);
-    if (missing.length === 0) return null;
     const print = printOf(missing);
-    return <MissingLinks missing={missing} ticked={print !== '' && ticked === print} onTick={(on) => setTicked(on ? print : '')} />;
-  }, [ticked]);
+    const shownPublic = publicArea && plan !== null && plan !== undefined && !('error' in plan);
+    if (missing.length === 0 && !shownPublic) return null;
+    return (
+      <>
+        {shownPublic && <PublicTick ticked={publicTicked} onTick={setPublicTicked} />}
+        {missing.length > 0 && <MissingLinks missing={missing} ticked={print !== '' && ticked === print} onTick={(on) => setTicked(on ? print : '')} />}
+      </>
+    );
+  }, [ticked, publicTicked, publicArea]);
   const guard = useCallback((plan: WithMissing): void => {
+    if (publicArea && !now.current.publicTicked) throw new WorkspaceError(t('libraryData.publicImport.needsTick'));
     const print = printOf(missingOf(plan));
-    if (print !== '' && now.current !== print) throw new WorkspaceError(t('libraryData.missing.needsTick'));
-  }, [t]);
+    if (print !== '' && now.current.ticked !== print) throw new WorkspaceError(t('libraryData.missing.needsTick'));
+  }, [t, publicArea]);
   return { options, guard };
 }
 

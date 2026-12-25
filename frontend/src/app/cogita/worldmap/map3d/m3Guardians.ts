@@ -4,8 +4,8 @@
  * (`regions/rgGuardians.ts`) only place it. Nothing here computes the challenge — the model (`model/challenge.ts`) does; the host
  * (MapView) turns its state into `GuardianMark`s and the three moments (`gather`, `lightRun`, `gaveWay`).
  * <code>
- *   guardian      a small person of the four round forms (`figure.personSpheres`), empty hands, quiet blue to violet (`guardianColour`,
- *                 a little different per tower); he stands on his tower's top, GUARD_PX on the screen (GUARD_H … GUARD_H_MAX world units)
+ *   guardian      a small person of the four round forms (`figure.personSpheres`), empty hands, WHITE while his tower was never conquered,
+ *                 green … yellow … orange … red once it was, by how well it is known (`guardianColour` with a tone, 2026-12-25); he stands on his tower's top, GUARD_PX on the screen (GUARD_H … GUARD_H_MAX world units)
  *   life          one soft light per missing question over his head (`lightsLayout`): up to LIGHTS_SINGLE single lights, from 8 on one
  *                 short line that gets shorter as lights go out (`LINE_*`, capped: 20 questions stay small); lights won back by wrong
  *                 answers a slightly warmer tone; `bright` a slightly brighter light; a faded tower's guardian half transparent;
@@ -37,6 +37,8 @@ export interface GuardianMark {
   readonly grown: number;
   /** A faded tower's guardian: half transparent. */
   readonly faded: boolean;
+  /** 2026-12-25 — his tone (`model/challenge.guardianTone`): absent or null white (never conquered), 0 … 1 green … red. */
+  readonly tone?: number | null;
   /** 0 … 1: a small variation per tower (absent or NaN: derived from the tower id, `hueOf`). */
   readonly hue: number;
   readonly state: 'stand' | 'gathering' | 'gathered' | 'gaveWay';
@@ -93,21 +95,49 @@ export const FADED_ALPHA = 0.5;
 
 /* -- Colours --------------------------------------------------------------------------------------------------------------------- */
 
-/** The guardians' quiet range: OKLCh hue from blue to violet, low chroma. */
+/** The white guardians' faint tint: OKLCh hue from blue to violet, a very low chroma (a little different per tower). */
 export const GUARD_HUE = [248, 296] as const;
-export const GUARD_C = 0.085;
+export const GUARD_C = 0.014;
+/**
+ * 2026-12-25 (owner: "normally they are white, but when … I had conquered them, he gets a colour … green, yellow, orange or red, every
+ * gradient between") — the tones of a guardian who was conquered (`model/challenge.guardianTone`): OKLCh hue along these stops, from 0
+ * (red: conquered, but it passed) through orange and yellow to 1 (green: well known).
+ */
+export const TONE_STOPS: readonly (readonly [number, number])[] = [[0, 27], [0.33, 52], [0.62, 92], [1, 146]];
+export const TONE_C = 0.15;
+/** A tone: null (white, never conquered) or 0 … 1. */
+export type GuardTone = number | null;
 const COLOURS = new Map<number, { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb }>();
 /** A tower's small variation (0 … 1): the host's, else from its id. */
 export const hueOf = (g: Pick<GuardianMark, 'tower' | 'hue'>): number => (Number.isFinite(g.hue) ? clamp01(g.hue) : hashOf(g.tower));
-/** His colours: body, a lighter head, darker feet — quiet blue … violet (16 steps, cached); a little lighter on the dark land. */
-export function guardianColour(hue: number, dark: boolean): { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb } {
-  const step = Math.round(clamp01(hue) * 15);
-  const k = step * 2 + (dark ? 1 : 0);
+/** The OKLCh hue of a tone (between the stops). */
+export function toneHue(tone: number): number {
+  const t = clamp01(tone);
+  for (let i = 1; i < TONE_STOPS.length; i += 1) {
+    const [a, ha] = TONE_STOPS[i - 1]!, [b, hb] = TONE_STOPS[i]!;
+    if (t <= b) return ha + ((hb - ha) * (t - a)) / Math.max(1e-9, b - a);
+  }
+  return TONE_STOPS[TONE_STOPS.length - 1]![1];
+}
+/**
+ * His colours: body, a lighter head, darker feet (cached). White (`tone` null): a light, nearly neutral body with grey-blue feet that
+ * stand out on the light land and on the dark one, a faint tint per tower (16 steps). Conquered (`tone` 0 … 1): the tone's colour,
+ * green … yellow … orange … red (32 steps), a little lighter on the dark land.
+ */
+export function guardianColour(hue: number, dark: boolean, tone: GuardTone = null): { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb } {
+  const toned = tone !== null && Number.isFinite(tone);
+  const step = toned ? Math.round(clamp01(tone) * 31) : Math.round(clamp01(hue) * 15);
+  const k = (toned ? 100 + step : step) * 2 + (dark ? 1 : 0);
   const had = COLOURS.get(k);
   if (had !== undefined) return had;
-  const h = GUARD_HUE[0] + ((GUARD_HUE[1] - GUARD_HUE[0]) * step) / 15;
-  const L = dark ? 0.7 : 0.58;
-  const out = { body: oklch(L + (step % 2 === 0 ? 0.015 : -0.015), GUARD_C, h), head: oklch(Math.min(0.9, L + 0.22), GUARD_C * 0.45, h), feet: oklch(L - 0.12, GUARD_C * 0.8, h) };
+  let out: { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb };
+  if (toned) {
+    const h = toneHue(step / 31), L = dark ? 0.74 : 0.66;
+    out = { body: oklch(L, TONE_C, h), head: oklch(Math.min(0.92, L + 0.18), TONE_C * 0.45, h), feet: oklch(L - 0.16, TONE_C * 0.85, h) };
+  } else {
+    const h = GUARD_HUE[0] + ((GUARD_HUE[1] - GUARD_HUE[0]) * step) / 15, L = dark ? 0.93 : 0.96;
+    out = { body: oklch(L + (step % 2 === 0 ? 0.008 : -0.008), GUARD_C, h), head: oklch(Math.min(0.99, L + 0.03), GUARD_C * 0.5, h), feet: oklch(dark ? 0.66 : 0.56, 0.03, h) };
+  }
   COLOURS.set(k, out);
   return out;
 }

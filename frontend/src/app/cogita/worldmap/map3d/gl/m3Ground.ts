@@ -7,7 +7,8 @@
  */
 
 import { grassColour, GRASS_PX, grassTile } from '../m3Grass';
-import { GLOW_R, LOSING, OWN_CHOSEN, ownUniforms, PATH_W, pathLook, type OwnLook } from '../m3Own';
+import { GLOW_R, LOSING, OWN_CHOSEN, oklab, ownUniforms, PATH_W, pathLook, SAND_GAP, type OwnLook } from '../m3Own';
+import { oklch } from '../../wmColors';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
@@ -402,6 +403,35 @@ function greenOf(m: M3Model): (x: number, y: number) => number {
   };
 }
 
+/**
+ * 2026-12-25 (the sand of the photo, `m3Own.pathLook`) — THE TRODDEN SAND ON THE GROUND UNDER IT: on grass the sand is lighter than the
+ * ground; where a region's colour is about as light as the sand itself (a pale or sandy region) the path keeps its hue and chroma and
+ * takes the lightness it needs — SAND_GAP below that ground (above it on dark ground). Per vertex, from the same raster and tints as
+ * `greenOf`; computed when the ribbons are rebuilt, never per frame.
+ */
+function sandOf(m: M3Model, sand: Rgb, dark: boolean): (x: number, y: number) => Rgb {
+  const R = m.raster, inp = m.input, land = inp.palette.land;
+  const byKey = new Map(inp.regions.map((r) => [r.key, r] as const));
+  const [sL, sa, sb] = oklab(sand), C = Math.hypot(sa, sb), h = ((Math.atan2(sb, sa) * 180) / Math.PI + 360) % 360;
+  const on = (ground: Rgb): Rgb => {
+    const gL = oklab(ground)[0];
+    if (Math.abs(sL - gL) >= SAND_GAP) return sand;
+    return oklch(Math.max(0.3, Math.min(0.9, dark ? gL + SAND_GAP : gL - SAND_GAP)), C, h);
+  };
+  const plain = on(grassColour(land, dark));
+  const at: Rgb[] = [plain];
+  for (let k = 1; k < R.leaves.length; k += 1) {
+    const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
+    at.push(r === undefined || (r.tint[0] === land[0] && r.tint[1] === land[1] && r.tint[2] === land[2]) ? plain : on(r.tint));
+  }
+  return (x, y) => {
+    const i = Math.floor((x - R.x0) / R.texel), j = Math.floor((y - R.y0) / R.texel);
+    if (i < 0 || j < 0 || i >= R.w || j >= R.h) return plain;
+    const o = (j * R.w + i) * 4, leaf = R.ids[o]! + 256 * R.ids[o + 1]!;
+    return at[leaf] ?? plain;
+  };
+}
+
 export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }, order = 2) {
   /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
   const rU = { uPxK: { value: 0.001 }, uFade: fade, uKerb: { value: [0.7, 0.7, 0.7] }, ...hU };
@@ -435,9 +465,14 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
       const order = [...m.input.ribbons].sort((a, b) => a.rank - b.rank);
       const casing = mixRgb(pal.surface, pal.floor, 0.3);
       let green: ((x: number, y: number) => number) | null = null;
+      let sandAt: ((x: number, y: number) => Rgb) | null = null;
+      const sand = pathLook(pal.dark).trodden;
       const strip = (r: M3Ribbon, c: Rgb, width: number, strength: number, sty: number, lift: number, mp: number) => {
         const onTint = r.onTint;
         if (onTint !== undefined && green === null) green = greenOf(m);
+        /* The trodden sand itself (not its casing) takes its lightness from the ground under it. */
+        const sandy = r.material === 'trodden' && c === r.colour;
+        if (sandy && sandAt === null) sandAt = sandOf(m, sand, pal.dark);
         /* Resample the polyline every half grid cell (it follows the terrain). */
         const p = r.points;
         const pts: number[] = [];
@@ -462,7 +497,8 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
             pos.push(x, lift, -y);
             side.push(nx, ny);
             style.push(sty, width, onTint === undefined || green === null ? strength : strength * (onTint + (1 - onTint) * green(x, y)), sd);
-            col.push(c[0] / 255, c[1] / 255, c[2] / 255, mp);
+            const cc = sandy ? sandAt!(x, y) : c;
+            col.push(cc[0] / 255, cc[1] / 255, cc[2] / 255, mp);
             along.push(dist);
           }
           if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);

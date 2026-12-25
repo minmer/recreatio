@@ -185,7 +185,9 @@
       "removeAccepted": "„{title}” ist angenommen und wird nicht gelöscht. Zuerst im Skriptorium wieder öffnen, wenn es weg soll.",
       "passageVerdict": "„{title}”: Urteile über Abschnitte fällt nur der Autor in der App — der Import liess sie, wie sie waren (eine KI darf einen „proposal” schicken).",
       "passageKeepVerdict": "„{title}”: der Abschnitt „{passage}” trägt Ihr Urteil und wird nicht gelöscht.",
-      "passageDetached": "„{title}”: der Abschnitt „{passage}” steht nicht im Text des Knotens — er wird als abgelöst gezeigt."
+      "passageDetached": "„{title}”: der Abschnitt „{passage}” steht nicht im Text des Knotens — er wird als abgelöst gezeigt.",
+      "repeatsCore": "{where}: Feld „{key}“ wiederholt, was jeder Text schon hat („{label}“, {core}) — besser jenes Feld; dieses bleibt.",
+      "secondIndex": "Zwei Register für denselben Zugang „{entrance}“: {titles}. Ein Zugang hat ein Register."
     },
     "example": {
       "name": "Marienpredigten",

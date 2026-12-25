@@ -185,7 +185,9 @@
       "removeAccepted": "„{title}” is accepted and is not deleted. Reopen it in the Scriptorium first if it should go.",
       "passageVerdict": "„{title}”: verdicts on passages are given only by the author in the app — the import left them as they were (an AI may send a „proposal”).",
       "passageKeepVerdict": "„{title}”: the passage „{passage}” carries your verdict and is not deleted.",
-      "passageDetached": "„{title}”: the passage „{passage}” does not stand in the node's text — it will be shown as detached."
+      "passageDetached": "„{title}”: the passage „{passage}” does not stand in the node's text — it will be shown as detached.",
+      "repeatsCore": "{where}: field “{key}” repeats what every text already has (“{label}”, {core}) — use that field instead; this one is kept.",
+      "secondIndex": "Two indexes for the same entrance “{entrance}”: {titles}. One entrance has one index."
     },
     "example": {
       "name": "Marian sermons",

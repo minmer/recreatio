@@ -16,6 +16,20 @@
     "one": "{name} (his tower has faded): {count} question still missing",
     "other": "{name} (his tower has faded): {count} questions still missing"
   },
-  "gaveWay": "{name}: the guardian has given way",
-  "won": "Already yours here: {pct} %"
+  "gaveWay": "{name} is on your side now",
+  "won": "Already yours here: {pct} %",
+  "chip": {
+    "asks": "Asks now",
+    "questions": {
+      "one": "{count} question waiting for you",
+      "other": "{count} questions waiting for you"
+    },
+    "strength": "Strength: {count}",
+    "open": "Not conquered yet",
+    "well": "Conquered: you know it well",
+    "fading": "Conquered: it is fading a little",
+    "passed": "Conquered once, but it has faded: repeat it",
+    "side": "On your side",
+    "pick": "Let him ask next"
+  }
 }

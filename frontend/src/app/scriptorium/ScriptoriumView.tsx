@@ -23,6 +23,7 @@
  * eines öffentlichen Bereichs zieht (seine Kennung bleibt).
  */
 
+import { ReadersLine } from '../library/ReadersLine';
 import { useMissingGate, usePlanOnce } from '../library/MissingLinks';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -263,6 +264,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   return (
     <>
       <h1 className="wk-h1">{library.name}</h1>
+      <ReadersLine library={library} />
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
       <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('scriptorium.view.tabs')}>
         {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
@@ -436,8 +438,8 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
   const [kinds, setKinds] = useState<readonly string[]>(WRITING_KINDS.map((k) => k.kind));
   const lens = useLens(me, store);
   const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
-  /* 2026-12-25 — links without a target are listed, and saving waits for a tick (`library/MissingLinks.tsx`). */
-  const gate = useMissingGate();
+  /* 2026-12-25 — links without a target are listed, and saving waits for a tick (`library/MissingLinks.tsx`); a public area too. */
+  const gate = useMissingGate(library.areaPublic === true);
   const plan = usePlanOnce(format.plan);
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const planned = plan(doc);
@@ -473,7 +475,7 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
         }}
       />
       {/* 2026-12-23 — a package (ZIP: the JSON with its recordings, transcripts and pictures), same plan as above. */}
-      <PackagePanel store={store} plan={format.plan} writes={library.writes} />
+      <PackagePanel store={store} plan={format.plan} writes={library.writes} publicArea={library.areaPublic === true} />
     </>
   );
 }

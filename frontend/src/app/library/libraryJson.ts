@@ -24,6 +24,7 @@
  * abgewiesen — mit dem Format, in das sie gehört.
  */
 
+import { keepScoreVersions } from './scoreVersions';
 import { newId } from '../core/ids';
 import { t, texts } from '../core/i18n';
 import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
@@ -493,6 +494,11 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
       else missing.push({ where: inText, ref, ...(why.unchecked === true ? { unchecked: true as const } : {}) });
     }
 
+    /* 2026-12-25 — a stored version of a score never changes (`scoreVersions.ts`). */
+    if (one.kind === 'work' && one.existing !== undefined) {
+      const kept = keepScoreVersions(one.existing.data, data);
+      if (kept.length > 0) warnings.push(t('libraryData.import.versionKept', { title: String(given.title ?? one.key ?? '').slice(0, 60), versions: kept.join(', ') }));
+    }
     const key = one.key ?? one.existing?.key;
     if (one.existing !== undefined && JSON.stringify(one.existing.data) === JSON.stringify(data) && (one.existing.key ?? '') === (key ?? '')) {
       unchanged += 1;

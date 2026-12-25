@@ -52,7 +52,10 @@
       "few": "Wycofaj {count}",
       "many": "Wycofaj {count}",
       "other": "Wycofaj {count}"
-    }
+    },
+    "held": "„{title}” wstrzymuje otwarta sprawa: „{point}”. Wyjaśnij ją (albo zdejmij „hold”) i opublikuj ponownie.",
+    "heldDelivery": "Wygłoszenie „{title}” wstrzymuje otwarta sprawa: „{point}”. Wyjaśnij ją (albo zdejmij „hold”) i opublikuj ponownie.",
+    "draftOfVersion": "„{title}” to szkic nowej wersji. Nigdy nie jest publikowany: najpierw oznacz go jako gotowy, wtedy zajmie miejsce oryginału."
   },
   "part": {
     "lang": "Język",

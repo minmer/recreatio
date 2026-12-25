@@ -5,6 +5,11 @@
  * him: one soft light for each question still missing (warmer: won back by a wrong answer); from 13 on one short arc of light that
  * gets shorter. No countdown, no timer, no progress counter. After an answer that was not right the card shows the right answer and
  * its explanation, with "Weiter" (`onNext`). Keyboard: the circle is a button, the card is CardFace's own; Escape is the run's.
+ * 2026-12-25 (owner: "there's information who is asking"; "from the down they are coming up something like his strengths";
+ * documentation/world-map/ARENA.md): beside the circle one line who asks and how many of his questions wait (`who`); in the circle the
+ * ring holds his life (the cool lights), his strength (the warm ones) stands as a small column at his right side, filling from below;
+ * his colour is the map's: white while his tower was never conquered, green … red once it was (`tone`). Every answer, right or
+ * wrong, shows on the card and stays until "Dalej" (`onNext`).
  * Presentational: the run (ChallengeRun / PersonTalk) decides everything.
  */
 
@@ -34,6 +39,8 @@ export interface CircleFigure {
   readonly colour?: string;
   /** A person: still a lock, or the speech bubble once one can talk. */
   readonly talk?: 'lock' | 'bubble';
+  /** A guardian's colour: absent or null white (his tower never conquered), 0 … 1 green … red (`model/challenge.guardianTone`). */
+  readonly tone?: number | null;
 }
 
 /** Up to this many lights stand as single lights in the ring; more: one arc of light. */
@@ -41,11 +48,11 @@ export const RING_DOTS = 12;
 
 const rgb = (c: readonly [number, number, number]): string => `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`;
 
-/** The guardians' quiet blue-violet exactly as the map draws them (`m3Guardians.guardianColour`, a little different per tower); people who
- *  tell stories are warm (their story's colour when the host gives it). */
-export function figureColours(f: Pick<CircleFigure, 'kind' | 'id' | 'colour'>): { readonly body: string; readonly head: string; readonly feet: string } {
+/** The guardians exactly as the map draws them (`m3Guardians.guardianColour`: white, or green … red by `tone`, a little different per
+ *  tower); people who tell stories are warm (their story's colour when the host gives it). */
+export function figureColours(f: Pick<CircleFigure, 'kind' | 'id' | 'colour' | 'tone'>): { readonly body: string; readonly head: string; readonly feet: string } {
   if (f.kind === 'person' && f.colour !== undefined && f.colour !== '') return { body: f.colour, head: 'hsl(32 40% 82%)', feet: f.colour };
-  if (f.kind === 'guardian') { const c = guardianColour(hashOf(f.id), false); return { body: rgb(c.body), head: rgb(c.head), feet: rgb(c.feet) }; }
+  if (f.kind === 'guardian') { const c = guardianColour(hashOf(f.id), false, f.tone ?? null); return { body: rgb(c.body), head: rgb(c.head), feet: rgb(c.feet) }; }
   const hue = 18 + 26 * hashOf(f.id);
   return { body: `hsl(${hue.toFixed(0)} 46% 54%)`, head: `hsl(${hue.toFixed(0)} 32% 76%)`, feet: `hsl(${hue.toFixed(0)} 46% 40%)` };
 }
@@ -70,6 +77,9 @@ function arcPath(r: number, share: number): string {
   return `M 0 ${-r} A ${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`;
 }
 
+/** Up to this many strength lights stand one over the other beside him; more: one warm bar with its number. */
+export const STRENGTH_DOTS = 4;
+
 /** How many growth steps the circle shows (challenge.css: data-grown 1 … 4). */
 export const CIRCLE_GROW = 4;
 
@@ -82,38 +92,56 @@ export function FigureCircle({ figure }: { readonly figure: CircleFigure }) {
      a fifth step here would fall back to no growth at all and the figure would cover the lights on the ring). */
   const grown = Math.max(0, Math.min(CIRCLE_GROW, Math.round(figure.grown ?? 0)));
   const R = 27;
-  const dots = n <= RING_DOTS ? ringDots(n, R) : [];
-  const dotR = n <= 7 ? 3.5 : 2.5;
+  /* His life on the ring (the cool lights), his strength beside him (the warm ones, from below). */
+  const cool = Math.max(0, n - warm);
+  const dots = cool <= RING_DOTS ? ringDots(cool, R) : [];
+  const dotR = cool <= 7 ? 3.5 : 2.5;
+  const strength = warm <= STRENGTH_DOTS ? Array.from({ length: warm }, (_, i) => 14.5 - i * 6.2) : [];
+  /* A person's body is not white: the outline only keeps a white guardian readable on a light ground. */
+  const line = figure.kind === 'guardian' ? c.feet : 'none';
   return (
-    <svg className="cg-ch-fig" viewBox="-32 -32 64 64" aria-hidden="true" focusable="false" data-ch-lights={n} data-ch-warm={warm} data-ch-grown={grown}>
+    <svg className="cg-ch-fig" viewBox="-32 -32 64 64" aria-hidden="true" focusable="false" data-ch-lights={n} data-ch-warm={warm} data-ch-grown={grown}
+      data-ch-tone={figure.kind !== 'guardian' ? undefined : figure.tone == null ? 'white' : figure.tone.toFixed(2)}>
       <circle className="cg-ch-ringbase" r={R} />
       <g className="cg-ch-person" data-grown={grown}>
         {/* Two feet, a body, a head: the four round forms of the map's people (figure.ts, standing, front view, 36 units high). */}
         <ellipse cx={-4} cy={13.4} rx={4} ry={3.6} fill={c.feet} />
         <ellipse cx={4} cy={13.4} rx={4} ry={3.6} fill={c.feet} />
-        <ellipse cx={0} cy={0.8} rx={7.9} ry={9.7} fill={c.body} />
-        <circle cx={0} cy={-13.2} r={5.4} fill={c.head} />
+        <ellipse cx={0} cy={0.8} rx={7.9} ry={9.7} fill={c.body} stroke={line} strokeOpacity={0.55} strokeWidth={0.7} />
+        <circle cx={0} cy={-13.2} r={5.4} fill={c.head} stroke={line} strokeOpacity={0.55} strokeWidth={0.7} />
       </g>
-      {n > RING_DOTS ? (
+      {cool > RING_DOTS ? (
         <g className="cg-ch-lights" data-ch-arc="">
-          <path className="cg-ch-arc-glow" d={arcPath(R, n / Math.max(n, figure.of ?? n))} />
-          <path className={`cg-ch-arc${warm * 2 > n ? ' is-warm' : ''}`} d={arcPath(R, n / Math.max(n, figure.of ?? n))} />
-          <text className="cg-ch-count" x={0} y={R - 3}>{n}</text>
+          <path className="cg-ch-arc-glow" d={arcPath(R, cool / Math.max(cool, (figure.of ?? n) - warm))} />
+          <path className="cg-ch-arc" d={arcPath(R, cool / Math.max(cool, (figure.of ?? n) - warm))} />
+          <text className="cg-ch-count" x={0} y={R - 3}>{cool}</text>
         </g>
       ) : (
         <g className="cg-ch-lights">
-          {dots.map((d, i) => {
-            /* The warm ones (won back) stand last: the newest light is the one the wrong answer added. */
-            const isWarm = i >= n - warm;
-            return (
-              <g key={i} className={`cg-ch-light${isWarm ? ' is-warm' : ''}`} data-ch-light={isWarm ? 'warm' : 'cool'}>
-                <circle className="cg-ch-glow" cx={d.x} cy={d.y} r={dotR * 1.9} />
-                <circle className="cg-ch-dot" cx={d.x} cy={d.y} r={dotR} />
-              </g>
-            );
-          })}
+          {dots.map((d, i) => (
+            <g key={i} className="cg-ch-light" data-ch-light="cool">
+              <circle className="cg-ch-glow" cx={d.x} cy={d.y} r={dotR * 1.9} />
+              <circle className="cg-ch-dot" cx={d.x} cy={d.y} r={dotR} />
+            </g>
+          ))}
         </g>
       )}
+      {warm > 0 && (warm <= STRENGTH_DOTS ? (
+        <g className="cg-ch-strength" data-ch-strength={warm}>
+          {strength.map((y, i) => (
+            <g key={i} className="cg-ch-light is-warm" data-ch-light="warm">
+              <circle className="cg-ch-glow" cx={15} cy={y} r={2.6 * 1.7} />
+              <circle className="cg-ch-dot" cx={15} cy={y} r={2.6} />
+            </g>
+          ))}
+        </g>
+      ) : (
+        <g className="cg-ch-strength" data-ch-strength={warm}>
+          <path className="cg-ch-arc-glow is-warm" d="M 15 16 V -6" />
+          <path className="cg-ch-arc is-warm" d="M 15 16 V -6" />
+          <text className="cg-ch-count" x={15} y={-11}>{warm}</text>
+        </g>
+      ))}
       {figure.talk === 'lock' && (
         <g className="cg-ch-talk" data-ch-talk="lock" transform="translate(19 -19)">
           <circle r={7} className="cg-ch-talkbg" />
@@ -157,6 +185,8 @@ export interface QuestionScreenProps {
   readonly status?: string;
   /** Shown instead of the card when there is none. */
   readonly noCard?: ReactNode;
+  /** Beside the circle: who asks, and one quiet line under it (how many of his questions wait, his strength). */
+  readonly who?: { readonly title: string; readonly line?: string };
   /** A map moment shows: the screen stays mounted (the card keeps its answer) but is not seen. */
   readonly away?: boolean;
 }
@@ -177,6 +207,12 @@ export function QuestionScreen(p: QuestionScreenProps) {
         <button type="button" className="cg-ch-circle" onClick={p.onCircle} aria-label={p.circleLabel} title={p.circleLabel} data-ch-circle={p.figure.id}>
           <FigureCircle figure={p.figure} />
         </button>
+        {p.who !== undefined && (
+          <div className="cg-ch-who" data-ch-who-line="">
+            <b className="cg-ch-who-name">{p.who.title}</b>
+            {p.who.line !== undefined && p.who.line !== '' && <span className="cg-ch-who-line">{p.who.line}</span>}
+          </div>
+        )}
       </header>
       {p.status !== undefined && <p className="cg-sr" role="status" data-ch-status="">{p.status}</p>}
       <div className="cg-ch-card">

@@ -44,7 +44,8 @@
     "uncheckedLinks": {
       "one": "One link points into a base that is not open here — not checked.",
       "other": "{count} links point into bases that are not open here — not checked."
-    }
+    },
+    "versionKept": "“{title}”: a stored version of the score never changes — kept as it was: {versions}. Add a new version beside it."
   },
   "patch": {
     "otherFormat": "Another format: “{given}”, but here \"{format}\" is accepted.",
@@ -346,5 +347,106 @@
     },
     "opening": "Opening…",
     "unnamed": "a library without a name"
+  },
+  "belongs": {
+    "title": "What belongs where",
+    "ask": "Ask in this order: does it organise who, when, where? — Recreatio. Am I still working on it? — Scriptorium. Is it finished, to be used? — the shelf. Is it the wording of what is prayed and sung together? — Liturgia. Is it knowledge to connect, remember or learn? — Cogita.",
+    "colWhat": "What",
+    "colHome": "Where",
+    "colHow": "How it stands there",
+    "home": {
+      "recreatio": "Recreatio (organising)",
+      "notes": "My notes (only me)",
+      "scriptorium": "Scriptorium (the workshop)",
+      "shelf": "The shelf (finished)",
+      "library": "Library (sources, music)",
+      "liturgy": "Liturgia",
+      "cogita": "Cogita (knowledge)"
+    },
+    "rows": {
+      "contact": {
+        "what": "A telephone number, an address, the date of a rehearsal",
+        "how": "contacts, calendar, forms — never in an import of Library or Scriptorium"
+      },
+      "officeNotes": {
+        "what": "The office's notes in the register; the note in a phone contact",
+        "how": "they stay where they are (register, address book); the person window shows them with their source"
+      },
+      "myNotes": {
+        "what": "My private notes about a person",
+        "how": "only in my own area, a collection of their own; never read by an AI, never in an import file"
+      },
+      "nextSermon": {
+        "what": "Next Sunday's sermon, a plan, a draft, a work in progress",
+        "how": "status idea / draft / revision: it stands in the workshop"
+      },
+      "newVersion": {
+        "what": "A newer text that takes the place of an older one",
+        "how": "a draft of its own with \"revises\": the id of the original — never on the shelf, never a link target, never published; „Gotowe” writes it over the original, which keeps its id, name and links"
+      },
+      "openPoints": {
+        "what": "What is still to be checked",
+        "how": "\"questions\" on the text, the delivery, the node or the project; an import adds points but never answers them; never public"
+      },
+      "musicalPlan": {
+        "what": "The musical: plan, scenes, what is still missing",
+        "how": "a project of type \"musical\" (Akt / Numer / Część)"
+      },
+      "finishedText": {
+        "what": "Last Sunday's sermon with its recording; a booklet, an article",
+        "how": "the same entry, status \"final\" (or delivered): finished is a state of the one original, never a copy"
+      },
+      "forOthers": {
+        "what": "A text for a group or for everyone",
+        "how": "only as an edition the app makes and keeps in step; never moved into a public area, never copied by hand"
+      },
+      "songbook": {
+        "what": "A songbook, a prayer book",
+        "how": "a selection: a project whose nodes point at songs and prayers (\"materials\" with \"ref\" and \"locator\") in its own order and with its own numbers, saying which version and which stanzas; it copies no words"
+      },
+      "sources": {
+        "what": "Books, quotations, authors",
+        "how": "kinds work, quote, person; a source points only at other sources"
+      },
+      "music": {
+        "what": "Pieces, scores (with their versions), practice recordings, a hymn by someone else",
+        "how": "a work of type piece / score / recording / album; a text points at its music with a material \"role\": \"music\""
+      },
+      "prayers": {
+        "what": "The wording of what is prayed and sung together, and its order: the breviary, the Mass, prayers",
+        "how": "the Liturgia part of the Library — there is no second place for prayers; rights travel with the text (private use only: no printing, no sharing)"
+      },
+      "versions": {
+        "what": "Two valid wordings of a prayer; the pilgrims' and the parish's version of a song",
+        "how": "editions of one work, side by side — a version is not a draft (\"revises\" only replaces)"
+      },
+      "songWords": {
+        "what": "The words of a song",
+        "how": "not decided yet: build nothing new on \"lyrics\" of a piece, and never fill both \"lyrics\" and a hymn in Liturgia"
+      },
+      "knowledge": {
+        "what": "What a word means, questions, paths, worlds",
+        "how": "a knowledge base; it points at the finished works"
+      }
+    }
+  },
+  "publicImport": {
+    "says": "This area is public: everything you import here can be read by everyone at once, with all its fields.",
+    "tick": "I know: everyone reads this",
+    "needsTick": "This area is public. Tick „I know: everyone reads this” first."
+  },
+  "readers": {
+    "members": "Read by the members of its area.",
+    "public": "Public: everyone reads everything here.",
+    "publicWaiting": "Public area, awaiting confirmation: soon everyone reads everything here."
+  },
+  "stand": {
+    "line": "After the import: {shelf} finished on the shelf · {workshop} in the workshop · {points} open points ({held} held back)"
+  },
+  "lookalike": {
+    "head": "Look like stored texts (no mistake if meant; nothing is changed): {list}",
+    "sameDay": "„{now}” ~ „{was}” (same day {date}, same occasion)",
+    "sameStart": "„{now}” ~ „{was}” (the transcript begins the same)",
+    "versions": "Versions side by side (not a mistake): {list}"
   }
 }

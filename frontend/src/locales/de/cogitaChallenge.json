@@ -3,7 +3,7 @@
     "guardian": "Wächter des Wissens",
     "challenge": "Herausfordern",
     "getToKnow": "Kennenlernen",
-    "gaveWay": "Er gibt den Turm frei",
+    "gaveWay": "Er kommt auf deine Seite",
     "retreat": "Zurückziehen",
     "waits": "Er wartet auf dich"
   },
@@ -36,30 +36,31 @@
     "tileTeachSub": "Schritt für Schritt"
   },
   "gather": {
-    "region": "Die Wächter kommen zusammen und schützen ihr Zentrum",
-    "tower": "{name} kommt herunter und stellt sich vor seinen Turm",
-    "foundation": "Die Wächter von {name} und seinem Fundament kommen zusammen",
-    "next": "Weiter nach {name}: Seine Wächter kommen zusammen"
+    "region": "Die Wächter dieser Region treten in die Arena",
+    "tower": "{name} tritt in die Arena",
+    "foundation": "Die Wächter von {name} und seinem Fundament treten in die Arena",
+    "next": "Weiter nach {name}: Seine Wächter treten in die Arena"
   },
   "moment": {
     "wrong": {
-      "one": "{name} bekommt ein Licht dazu: jetzt {count} Frage",
-      "other": "{name} bekommt ein Licht dazu: jetzt {count} Fragen"
+      "one": "Die Stärke von {name} steigt: Jetzt wartet {count} Frage",
+      "other": "Die Stärke von {name} steigt: Jetzt warten {count} Fragen"
     },
     "gaveWay": {
-      "one": "{names} gibt den Turm frei",
-      "other": "{names} geben ihre Türme frei"
+      "one": "{names} steht jetzt auf deiner Seite",
+      "other": "{names} stehen jetzt auf deiner Seite"
     },
     "pause": {
       "one": "Noch {count} Frage fehlt",
       "other": "Noch {count} Fragen fehlen"
     },
-    "skip": "Tippen, um weiterzugehen"
+    "skip": "Tippen, um weiterzugehen",
+    "guest": "Nicht ganz. Das war eine leichtere Frage; hier ändert sich niemand"
   },
   "ask": {
     "circle": {
-      "one": "{name}, Wächter des Wissens: noch {count} Frage fehlt. Karte zeigen",
-      "other": "{name}, Wächter des Wissens: noch {count} Fragen fehlen. Karte zeigen"
+      "one": "{name}, Wächter des Wissens: noch {count} Frage fehlt. Pause",
+      "other": "{name}, Wächter des Wissens: noch {count} Fragen fehlen. Pause"
     },
     "status": {
       "one": "{name}: noch {count} Frage fehlt",
@@ -68,7 +69,12 @@
     "next": "Weiter",
     "noCard": "Diese Frage lässt sich hier nicht zeigen.",
     "skip": "Eine andere Frage",
-    "region": "Herausforderung: {name}"
+    "region": "Herausforderung: {name}",
+    "who": "{name} fragt",
+    "left": {
+      "one": "{count} Frage wartet",
+      "other": "{count} Fragen warten"
+    }
   },
   "pause": {
     "title": "Die Wächter warten",
@@ -82,7 +88,7 @@
   },
   "end": {
     "retreatTitle": "Zurück von der Herausforderung",
-    "doneTitle": "Alle Wächter haben ihre Türme freigegeben",
+    "doneTitle": "Alle Wächter stehen jetzt auf deiner Seite",
     "won": {
       "one": "{names} gehört jetzt dir.",
       "other": "{names} gehören jetzt dir."
@@ -95,7 +101,9 @@
     "waits": "Die anderen Wächter warten auf dich.",
     "time": "Deine Zeit: {time}",
     "learn": "Das Fehlende kennenlernen",
-    "map": "Zurück zur Karte"
+    "map": "Zurück zur Karte",
+    "triesTitle": "Deine Versuche für diese Runde sind aufgebraucht",
+    "triesSays": "Jede richtige Antwort zählt. Lerne kennen, was noch fehlte, und versuche es dann noch einmal."
   },
   "time": {
     "sec": "{sec} s",
@@ -119,5 +127,13 @@
     },
     "ready": "{name}: Jetzt könnt ihr reden",
     "pauseTitle": "{name} wartet"
+  },
+  "tries": {
+    "word": "Versuche",
+    "count": "{left} von {all}",
+    "label": {
+      "one": "Noch {count} Versuch von {all}",
+      "other": "Noch {count} Versuche von {all}"
+    }
   }
 }

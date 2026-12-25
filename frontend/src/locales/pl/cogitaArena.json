@@ -24,6 +24,22 @@
     "many": "{name} (wieża przygasła): brakuje jeszcze {count} pytań",
     "other": "{name} (wieża przygasła): brakuje jeszcze {count} pytania"
   },
-  "gaveWay": "{name}: strażnik ustępuje",
-  "won": "Tutaj jest już twoje: {pct} %"
+  "gaveWay": "{name} jest teraz po twojej stronie",
+  "won": "Tutaj jest już twoje: {pct} %",
+  "chip": {
+    "asks": "Pyta teraz",
+    "questions": {
+      "one": "{count} pytanie czeka na ciebie",
+      "few": "{count} pytania czekają na ciebie",
+      "many": "{count} pytań czeka na ciebie",
+      "other": "{count} pytania czeka na ciebie"
+    },
+    "strength": "Siła: {count}",
+    "open": "Jeszcze niezdobyta",
+    "well": "Zdobyta: znasz ją dobrze",
+    "fading": "Zdobyta: trochę przygasa",
+    "passed": "Kiedyś zdobyta, ale przygasła: powtórz ją",
+    "side": "Po twojej stronie",
+    "pick": "Niech zapyta jako następny"
+  }
 }

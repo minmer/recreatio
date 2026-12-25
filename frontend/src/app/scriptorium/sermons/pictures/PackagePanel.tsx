@@ -36,6 +36,8 @@ export interface PackagePanelProps {
   /** The Scriptorium's planner (`scriptoriumFormat(...).plan`) — the same plan as the JSON panel's. */
   readonly plan: (doc: unknown) => LibraryImportPlan | { error: string };
   readonly writes: boolean;
+  /** 2026-12-25 — the Scriptorium lies in a public area: everything shows to everyone at once (a tick before saving). */
+  readonly publicArea?: boolean;
 }
 
 const mb = (bytes: number): number => Math.max(1, Math.round(bytes / 1048576));
@@ -47,7 +49,7 @@ function SlotLine({ slot }: { slot: FileSlot }) {
   return <><code className="sp-pack-path">{slot.path}</code> <span className="sp-pack-where">{slot.title || '—'} · {field?.label ?? slot.field}</span></>;
 }
 
-export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
+export function PackagePanel({ store, plan, writes, publicArea = false }: PackagePanelProps) {
   const t = useT();
   const [pack, setPack] = useState<OpenPackage | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   /* 2026-12-25 — links without a target are listed, and importing waits for a tick (`library/MissingLinks.tsx`). */
-  const gate = useMissingGate();
+  const gate = useMissingGate(publicArea);
 
   const look = useMemo(() => ({ get: (id: string) => store.own(id), byKey: (key: string) => store.ownByKey(key) }), [store]);
   /* Planned again when the package, an address or the stored entries change — never while importing (the plan of before holds). */

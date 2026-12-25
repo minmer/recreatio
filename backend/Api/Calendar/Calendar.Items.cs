@@ -73,7 +73,7 @@ public static partial class Calendar
         {
             var name = (one.Field ?? string.Empty).Trim().ToLowerInvariant();
 
-            if (!SealableFields.Contains(name)) { error = "Zapieczętować można tytuł, miejsce, notatkę albo link."; return false; }
+            if (!SealableFields.Contains(name)) { error = "Zapieczętować można tytuł, miejsce, notatkę, link albo osoby."; return false; }
             if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1) { error = "Nieczytelny obszar albo epoka pola."; return false; }
 
             byte[] blob;

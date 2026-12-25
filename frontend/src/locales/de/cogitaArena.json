@@ -16,6 +16,20 @@
     "one": "{name} (sein Turm ist verblasst): Es fehlt noch {count} Frage",
     "other": "{name} (sein Turm ist verblasst): Es fehlen noch {count} Fragen"
   },
-  "gaveWay": "{name}: Er gibt den Turm frei",
-  "won": "Hier gehört dir schon {pct} %"
+  "gaveWay": "{name} steht jetzt auf deiner Seite",
+  "won": "Hier gehört dir schon {pct} %",
+  "chip": {
+    "asks": "Fragt jetzt",
+    "questions": {
+      "one": "{count} Frage wartet auf dich",
+      "other": "{count} Fragen warten auf dich"
+    },
+    "strength": "Stärke: {count}",
+    "open": "Noch nicht erobert",
+    "well": "Erobert: Du kennst ihn gut",
+    "fading": "Erobert: Er verblasst ein wenig",
+    "passed": "Einmal erobert, aber verblasst: Wiederhole ihn",
+    "side": "Auf deiner Seite",
+    "pick": "Er soll als Nächster fragen"
+  }
 }

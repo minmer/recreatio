@@ -50,7 +50,8 @@
       "few": "{count} odnośniki wskazują bazy, które nie są tu otwarte — nie sprawdzono.",
       "many": "{count} odnośników wskazuje bazy, które nie są tu otwarte — nie sprawdzono.",
       "other": "{count} odnośnika wskazuje bazy, które nie są tu otwarte — nie sprawdzono."
-    }
+    },
+    "versionKept": "„{title}”: zapisana wersja nut nigdy się nie zmienia — zostaje bez zmian: {versions}. Dodaj nową wersję obok."
   },
   "patch": {
     "otherFormat": "Inny format: „{given}”, a tu przyjmowany jest \"{format}\".",
@@ -366,5 +367,106 @@
     },
     "opening": "Otwieranie…",
     "unnamed": "biblioteka bez nazwy"
+  },
+  "belongs": {
+    "title": "Co gdzie należy",
+    "ask": "Pytaj w tej kolejności: czy porządkuje kto, kiedy, gdzie? — Recreatio. Czy jeszcze nad tym pracuję? — Skryptorium. Czy jest gotowe, do użytku? — półka. Czy to brzmienie tego, co razem się modli i śpiewa? — Liturgia. Czy to wiedza do łączenia, zapamiętania, nauki? — Cogita.",
+    "colWhat": "Co",
+    "colHome": "Gdzie",
+    "colHow": "Jak tam stoi",
+    "home": {
+      "recreatio": "Recreatio (organizowanie)",
+      "notes": "Moje notatki (tylko ja)",
+      "scriptorium": "Skryptorium (warsztat)",
+      "shelf": "Półka (gotowe)",
+      "library": "Biblioteka (źródła, muzyka)",
+      "liturgy": "Liturgia",
+      "cogita": "Cogita (wiedza)"
+    },
+    "rows": {
+      "contact": {
+        "what": "Numer telefonu, adres, termin próby",
+        "how": "kontakty, kalendarz, formularze — nigdy w imporcie Biblioteki ani Skryptorium"
+      },
+      "officeNotes": {
+        "what": "Notatki kancelarii w kartotece; notatka w kontakcie telefonu",
+        "how": "zostają tam, gdzie są (kartoteka, książka adresowa); okno osoby pokazuje je z ich źródłem"
+      },
+      "myNotes": {
+        "what": "Moje prywatne notatki o osobie",
+        "how": "tylko w moim własnym obszarze, osobny zbiór; nigdy nie czyta ich AI, nigdy nie są w pliku importu"
+      },
+      "nextSermon": {
+        "what": "Kazanie na najbliższą niedzielę, plan, szkic, dzieło w toku",
+        "how": "stan idea / draft / revision: stoi w warsztacie"
+      },
+      "newVersion": {
+        "what": "Nowszy tekst, który zajmuje miejsce starszego",
+        "how": "osobny szkic z \"revises\": identyfikator oryginału — nigdy na półce, nigdy celem odnośnika, nigdy publikowany; „Gotowe” zapisuje go na oryginale, który zachowuje identyfikator, nazwę i odnośniki"
+      },
+      "openPoints": {
+        "what": "To, co jeszcze trzeba sprawdzić",
+        "how": "\"questions\" przy tekście, wygłoszeniu, węźle albo projekcie; import dodaje sprawy, ale nigdy na nie nie odpowiada; nigdy publiczne"
+      },
+      "musicalPlan": {
+        "what": "Musical: plan, sceny, czego jeszcze brakuje",
+        "how": "projekt typu \"musical\" (Akt / Numer / Część)"
+      },
+      "finishedText": {
+        "what": "Kazanie z ostatniej niedzieli z nagraniem; książeczka, artykuł",
+        "how": "ten sam wpis, stan \"final\" (albo wygłoszony): gotowe to stan jednego oryginału, nigdy kopia"
+      },
+      "forOthers": {
+        "what": "Tekst dla grupy albo dla wszystkich",
+        "how": "tylko jako wydanie, które robi i uaktualnia aplikacja; nigdy nie przenoszone do obszaru publicznego, nigdy kopiowane ręcznie"
+      },
+      "songbook": {
+        "what": "Śpiewnik, modlitewnik",
+        "how": "wybór: projekt, którego węzły wskazują pieśni i modlitwy (\"materials\" z \"ref\" i \"locator\") we własnej kolejności i z własnymi numerami, z wersją i zwrotkami; nie kopiuje słów"
+      },
+      "sources": {
+        "what": "Książki, cytaty, autorzy",
+        "how": "rodzaje work, quote, person; źródło wskazuje tylko inne źródła"
+      },
+      "music": {
+        "what": "Utwory, nuty (z wersjami), nagrania do ćwiczeń, cudza pieśń",
+        "how": "dzieło typu piece / score / recording / album; tekst wskazuje swoją muzykę materiałem \"role\": \"music\""
+      },
+      "prayers": {
+        "what": "Brzmienie tego, co razem się modli i śpiewa, i jego porządek: brewiarz, Msza, modlitwy",
+        "how": "część Liturgia Biblioteki — nie ma drugiego miejsca na modlitwy; prawa podróżują z tekstem (tylko do użytku prywatnego: bez druku, bez udostępniania)"
+      },
+      "versions": {
+        "what": "Dwa ważne brzmienia modlitwy; wersja pielgrzymkowa i parafialna pieśni",
+        "how": "wydania jednego dzieła, obok siebie — wersja to nie szkic (\"revises\" tylko zastępuje)"
+      },
+      "songWords": {
+        "what": "Słowa pieśni",
+        "how": "jeszcze nie rozstrzygnięte: nic nowego na \"lyrics\" utworu i nigdy jednocześnie \"lyrics\" i hymnu w Liturgii"
+      },
+      "knowledge": {
+        "what": "Co znaczy słowo, pytania, ścieżki, światy",
+        "how": "baza wiedzy; wskazuje gotowe dzieła"
+      }
+    }
+  },
+  "publicImport": {
+    "says": "Ten obszar jest publiczny: wszystko, co tu zaimportujesz, od razu może przeczytać każdy, ze wszystkimi polami.",
+    "tick": "Wiem: to czyta każdy",
+    "needsTick": "Ten obszar jest publiczny. Najpierw zaznacz „Wiem: to czyta każdy”."
+  },
+  "readers": {
+    "members": "Czytają członkowie jego obszaru.",
+    "public": "Publiczne: każdy czyta tu wszystko.",
+    "publicWaiting": "Obszar publiczny, czeka na potwierdzenie: wkrótce każdy przeczyta tu wszystko."
+  },
+  "stand": {
+    "line": "Po imporcie: {shelf} gotowych na półce · {workshop} w warsztacie · {points} otwartych spraw ({held} wstrzymanych)"
+  },
+  "lookalike": {
+    "head": "Podobne do zapisanych tekstów (to nie błąd, jeśli zamierzone; nic się nie zmienia): {list}",
+    "sameDay": "„{now}” ~ „{was}” (ten sam dzień {date}, ta sama okazja)",
+    "sameStart": "„{now}” ~ „{was}” (transkrypcja zaczyna się tak samo)",
+    "versions": "Wersje obok siebie (to nie błąd): {list}"
   }
 }

@@ -522,7 +522,12 @@ public enum Field
     /// und ihr Inhalt unter ihrem eigenen Schlüssel. Nur der Browser öffnet sie.
     /// </summary>
     PageFile,
-    PageFileBody
+    PageFileBody,
+
+    /// <summary>
+    /// 0153 — whom an appointment names: a sealed list of <c>{ ref, name }</c>, under the area that seals its notes.
+    /// </summary>
+    CalendarItemPeople
 }
 
 /// <summary>
@@ -741,6 +746,7 @@ public readonly record struct Aad
         Field.AiText                  => "ai_text",
         Field.PageFile                => "page_file",
         Field.PageFileBody            => "page_file_body",
+        Field.CalendarItemPeople      => "item_people",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

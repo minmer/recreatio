@@ -26,6 +26,13 @@
 }
 .cg-ch-circle:hover { border-color: var(--wk-line-strong); }
 .cg-ch-circle:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+/* 2026-12-25 — beside the circle: who asks, how many of his questions wait, his strength (one quiet line). */
+.cg-ch-who {
+  display: grid; min-width: 0; margin-inline-start: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius);
+  background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink);
+}
+.cg-ch-who-name { font-size: var(--wk-text-md); font-weight: 650; overflow-wrap: anywhere; }
+.cg-ch-who-line { font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow-wrap: anywhere; }
 .cg-ch-card { width: 100%; max-width: 48rem; margin-inline: auto; min-width: 0; box-sizing: border-box; }
 /* Touch: every answer of the card at least 44 px high here (the card is the ordinary one). */
 .cg-ch-card .cg-option, .cg-ch-card .cg-next { min-height: 2.75rem; }
@@ -46,6 +53,7 @@
 .cg-ch-arc { fill: none; stroke: var(--ch-light); stroke-width: 3; stroke-linecap: round; }
 .cg-ch-arc.is-warm { stroke: var(--ch-light-warm); }
 .cg-ch-arc-glow { fill: none; stroke: var(--ch-glow); stroke-width: 7; stroke-linecap: round; }
+.cg-ch-arc-glow.is-warm { stroke: var(--ch-glow-warm); }
 .cg-ch-count { fill: var(--wk-ink-2); font-size: var(--wk-text-xs); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
 .cg-ch-talkbg { fill: var(--wk-surface); stroke: var(--wk-line-strong); stroke-width: 1; }
 .cg-ch-talkfg { fill: var(--wk-ink-2); }

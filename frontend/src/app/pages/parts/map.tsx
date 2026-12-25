@@ -208,6 +208,7 @@ export const mapPart = defineEventPart<MapConfig>({
   use: 'moduleContent.map.use',
   box: { colSpan: 6, rowSpan: 5 },
   strip: { title: 'moduleContent.map.stripTitle', open: 'moduleContent.map.stripOpen' },
+  fills: true,
 
   blank: () => ({ points: [], tracks: [], zoom: 11, showTrack: true, note: null }),
   example: () => ({

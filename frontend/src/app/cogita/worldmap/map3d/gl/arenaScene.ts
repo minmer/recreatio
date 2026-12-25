@@ -19,7 +19,7 @@ import {
   InstancedMesh, LatheGeometry, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace,
   Vector2, WebGLRenderer, type Object3D
 } from 'three';
-import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, guardianColour, newPose } from '../m3Guardians';
+import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, newPose } from '../m3Guardians';
 import { GuardianFrame } from '../m3GuardianFrame';
 import type { M3Palette, Rgb } from '../m3Types';
 import { createGuardians, type GuardColours } from './models/figure';
@@ -365,7 +365,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
         const k = plinthOf(p.shapeKey, p.shape, dark), i = per.get(p.shapeKey) ?? 0;
         k.body.ensure(i + 1); k.band.ensure(i + 1);
         /* It sinks into the floor: its top goes down by its height (and a hair more). */
-        const at = place(m, p.x, p.y, -p.sink * (p.h + 0.02), p.r, p.h, p.r), own = guardianColour(p.hue, dark).body;
+        const at = place(m, p.x, p.y, -p.sink * (p.h + 0.02), p.r, p.h, p.r), own = p.band;
         k.body.set(i, at, t.plinthTop[0] / 255, t.plinthTop[1] / 255, t.plinthTop[2] / 255, p.alpha);
         k.band.set(i, at, own[0] / 255, own[1] / 255, own[2] / 255, p.alpha);
         per.set(p.shapeKey, i + 1);
@@ -390,7 +390,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
         const i = gFrame.n;
         const p = gFrame.poses[i] ?? (gFrame.poses[i] = newPose());
         p.tower = f.id; p.x = f.x; p.y = f.y; p.foot = f.foot; p.yaw = f.yaw; p.step = f.step; p.here = f.here; p.bow = f.bow; p.scale = f.scale; p.alpha = f.alpha; p.onTop = false;
-        gColours.push(guardianColour(f.hue, dark));
+        gColours.push(f.colours);
         gFrame.n = i + 1;
       }
       guards.update(gFrame, L.h, (i) => gColours[i]!);

@@ -2,32 +2,44 @@
  * 2026-12-24 (owner: "the map, and then, in a 3D manner, also the arena where I face the guardians"; GUARDIANS-ORDER §1–§6,
  * MOTION-ORDER §1, §4) — THE GUARDIANS' ARENA, pure (three-free: the 3D scene `arenaScene.ts` and the flat SVG `ArenaFlat.tsx` only
  * draw what is decided here, and the check runs it without a screen).
+ * 2026-12-25 (owner: the arena is the whole screen of a challenge; "one after the other is going into the front … like in a quiz
+ * show"; "we aren't fighting with the guardian"; "from the down they are coming up something like his strengths"; "normally they are
+ * white … conquered: green, yellow, orange or red") — documentation/world-map/ARENA.md.
  * <code>
  *   layout   `arenaLayout(scope, members, w, h)`: a calm round place seen slightly from above (one fixed camera, `ArenaView`), its floor
  *            in the scope's outline (one tower: round; a centre: its hub outline, `regions/hubShape`), a shallow basin in the middle,
- *            the guardians in a loose arc behind it facing the learner, each on a small plinth in HIS shape (his region's centre:
- *            triangle, square, pentagon …, a band of his colour along its edge); many guardians: two rows, smaller, every box
- *            (figure + lights) on its own column, so nobody ever overlaps another — not even the asker one step in front, nor a
- *            guardian grown to his limit. One guardian is 1 high, the floor only as large as they need, the camera the nearest that
- *            shows it all (`frameView`, exact); the band shape decides one or two rows and where the group stands
- *   plan     `arenaPlan(moment, ctx, motion)`: the order after an answer, one thing at a time — right: W4 at the asker, W3 (a small
- *            warm light to each guardian whose easier knowledge was contained, 1000 ms per way), W4 there, W6 for all who fall
- *            together, W9; wrong: W5; gave way: W6, W9. Never more than ARENA_TOTAL_MAX; motion off: 0
- *   frame    `arenaFrame(state, now)`: every figure, plinth, light, travelling light, flower and the water now — the props are the
- *            state AFTER the moment (as `ChallengeRun` hands it over), the state before is derived from the moment itself
- *            (`putOut`: one light each, `wrong`: one light and one growth step less, `gaveWay`: still standing); a tap (`skipped`)
- *            puts everything that began before it at its end. `arenaUntil(state)`: until when frames are needed (0: the arena rests).
- *            The basin's water covers the share won (`waterSurface`: its area is that share, filling from the middle out)
- *   motion   full · reduced: only fading (nothing moves: the asker cross-fades, the plinth fades instead of sinking, the water
- *            cross-fades to its new level, no light travels) · off: the final state at once. Curves: the CSS ones (`--mo-out` for
- *            what appears or answers, `--mo-move` for what travels), never ease-in
+ *            the guardians in a loose arc behind it facing the learner, each on a small plinth in HIS shape; many guardians: two
+ *            rows, smaller, every box (figure, lights, strength) on its own column, so nobody ever overlaps another — not even one
+ *            grown to his limit. `centre`: the one place in front of the arc, behind the basin, where the guardian who asks stands
+ *            (the quiz show's spot); the camera is the nearest that shows it all (`frameView`, exact)
+ *   life     the soft lights over his head: his questions still missing (`lights − warm`)
+ *   strength a small column of warm lights at his side, filling FROM BELOW: one per wrong answer (`warm`) — each is a question more to
+ *            answer, so a right answer at him puts out one of them when his own light for it is gone; many: one warm bar
+ *   colour   white: his tower was never conquered; green … yellow … orange … red: conquered, by how well it is known (`tone`,
+ *            `model/challenge.guardianTone`) — a red one stays red in the round (conquered, but it passed)
+ *   ask      he steps off his plinth and walks to the centre (W2 in the arena: 400 ms, `--mo-out`); the one who asked before walks
+ *            back (300 ms) and the next one sets off when he is half-way (`lead`), so a change of asker takes 550 ms
+ *   plan     `arenaPlan(moment, ctx, motion)`: the reaction after "Dalej", one thing at a time — right: W4 at the asker, W3 (a small
+ *            warm light to each guardian whose easier knowledge was contained), W4 there, W6 for all who come over together, W9;
+ *            wrong: W5 (his strength rises, he grows a little); gave way: W6, W9. Never more than ARENA_TOTAL_MAX; motion off: 0;
+ *            a weak device (`ctx.weak`): no W3, no W9
+ *   W6       he comes over to the learner's side: he nods and his colours turn from white (or red) to his new tone in 800 ms; he stays
+ *            on his plinth (no fading, no sinking, no flowers)
+ *   frame    `arenaFrame(state, now)`: every figure, plinth, light, travelling light and the water now — the props are the state
+ *            AFTER the moment; the state before comes with the moment (`before`, per guardian) or is derived from it (`putOut`: one
+ *            light each, `wrong`: one warm light and one growth step less); a tap (`skipped`) puts everything that began before it at
+ *            its end. `arenaUntil(state)`: until when frames are needed (0: the arena rests). The basin's water covers the share won
+ *   motion   full · reduced: only fading (nothing moves: the asker cross-fades, the water cross-fades to its new level, no light
+ *            travels) · off: the final state at once. Curves: the CSS ones (`--mo-out` for what appears or answers, `--mo-move` for
+ *            what travels), never ease-in
  * </code>
  * Colours, lights and growth are the map's (`map3d/m3Guardians`): `guardianColour`, `lightsLayout`, LIGHT_COOL / LIGHT_WARM,
  * FADED_ALPHA, `growthOf` (13 % per mistake, at most 160 %).
  */
 
 import { hubOutline, hubInradius, type HubShape } from '../../regions/hubShape';
-import { FADED_ALPHA, FLOWER_TONES, growthOf, hashOf, lightsLayout } from '../../map3d/m3Guardians';
+import { FADED_ALPHA, growthOf, guardianColour, hashOf, lightsLayout, type GuardTone } from '../../map3d/m3Guardians';
+import type { Rgb } from '../../map3d/m3Types';
 
 /* -- What the host gives ----------------------------------------------------------------------------------------------------------- */
 
@@ -40,75 +52,89 @@ export type ArenaScope = 'tower' | ArenaShape;
 export interface ArenaGuardian {
   /** His tower's id. */
   readonly id: string;
-  /** For screen readers only (nothing is written in the picture). */
+  /** His name (the chip over him and the screen readers; nothing is written into the picture itself). */
   readonly name: string;
   /** 0 … 1: the map's small variation per tower (`m3Guardians.hueOf`). */
   readonly hue: number;
   /** The outline of the centre of the region his tower belongs to (`hubShape` of its rank): his plinth. */
   readonly shape: ArenaShape;
-  /** Lights still missing (his life) and how many of them are warm (won back by wrong answers). */
+  /** Lights still missing, and how many of them are warm (won back by wrong answers): his life is `lights − warm`, his strength `warm`. */
   readonly lights: number;
   readonly warm: number;
+  /** The most warm lights he can hold (his tower's question groups): the full height of his strength when it is one bar. */
+  readonly strengthMax?: number;
   /** Growth steps (wrong answers): 13 % each, never more than 160 % of his size. */
   readonly grown: number;
-  /** He gave way: not drawn any more; his plinth has sunk, flowers stand there. */
+  /** He came over to the learner's side: he stands on his plinth in his tone, without lights. */
   readonly gaveWay: boolean;
+  /** His colour: absent or null white (never conquered), 0 … 1 green … red (`guardianTone`). */
+  readonly tone?: GuardTone;
   /** A faded tower's guardian: half transparent. */
   readonly faded?: boolean;
 }
+
+/** A guardian as he was before a moment (the host knows it exactly). */
+export interface ArenaBefore { readonly lights: number; readonly warm: number; readonly grown: number; readonly gaveWay: boolean; readonly tone?: GuardTone }
 
 /** What an answer did (the host's moment); the guardians handed over with it are the state AFTER it. */
 export interface ArenaMoment {
   readonly kind: 'right' | 'wrong' | 'gaveWay';
   /** performance.now() when it began. */
   readonly since: number;
-  /** The guardian who asked (wrong: who gets the light; gaveWay: who gives way when `gaveWay` is absent). */
+  /** The guardian who asked (wrong: whose strength rises; gaveWay: who comes over when `gaveWay` is absent). */
   readonly tower: string;
   /** right: the towers whose light went out, one entry per light (the asker's own included; absent: only the asker's one). */
   readonly putOut?: readonly string[];
-  /** right / gaveWay: everybody who gives way now (they fall together). */
+  /** right / gaveWay: everybody who comes over now (together). */
   readonly gaveWay?: readonly string[];
+  /** Each guardian as he was before (absent: derived from the moment). */
+  readonly before?: Readonly<Record<string, ArenaBefore>>;
 }
 
 /**
- * The moment as the arena plays it: guardians who already gave way here are not made to give way again (a host may report a fall
- * with the right answer and once more as its own "gave way" moment); a "gave way" moment with nobody new is no new moment (null).
+ * The moment as the arena plays it: guardians who already came over here are not made to come over again (a host may report it with
+ * the right answer and once more as its own "gave way" moment); a "gave way" moment with nobody new is no new moment (null).
  */
 export function takeMoment(m: ArenaMoment, fallen: ReadonlySet<string>): ArenaMoment | null {
   const falls = momentCounts(m).gave;
   if (falls.every((id) => !fallen.has(id))) return m;
   const fresh = falls.filter((id) => !fallen.has(id));
-  if (m.kind === 'gaveWay') return fresh.length === 0 ? null : { kind: 'gaveWay', since: m.since, tower: fresh[0]!, gaveWay: fresh };
-  return { kind: m.kind, since: m.since, tower: m.tower, ...(m.putOut !== undefined ? { putOut: m.putOut } : {}), ...(fresh.length > 0 ? { gaveWay: fresh } : {}) };
+  const before = m.before === undefined ? {} : { before: m.before };
+  if (m.kind === 'gaveWay') return fresh.length === 0 ? null : { kind: 'gaveWay', since: m.since, tower: fresh[0]!, gaveWay: fresh, ...before };
+  return { kind: m.kind, since: m.since, tower: m.tower, ...(m.putOut !== undefined ? { putOut: m.putOut } : {}), ...(fresh.length > 0 ? { gaveWay: fresh } : {}), ...before };
 }
 
 /* -- The numbers (MOTION-ORDER §4, as the card of the arena names them) ---------------------------------------------------------- */
 
 export const ARENA_MS = {
-  /** The asker who is done steps back first, then the next one steps forward (one thing at a time). */
-  back: 300, forward: 400,
+  /** The asker who is done walks back to his plinth; the next one walks to the centre, setting off when the first is half-way back. */
+  back: 300, forward: 400, lead: 150,
   /** W4 a light goes out: it grows to LIGHT_OUT_SCALE × its size and fades. */
   lightOut: 600,
   /** W3 a small warm light travels to each guardian whose easier knowledge was contained: per way, whatever its length. */
   spread: 1000,
-  /** W5 a wrong answer: he grows 13 % and gets one light. */
+  /** W5 a wrong answer: his strength rises by one light from below and he grows 13 %. */
   grow: 600,
-  /** W6 he gives way: bows (`gaveBow`) and fades (`gaveFade`); `sinkAfter` ms after he began his plinth sinks for `sink`; then a few
-   *  small flowers come up in `flowers`. */
-  gaveFade: 800, gaveBow: 350, sinkAfter: 200, sink: 900, flowers: 600,
+  /** W6 he comes over: a nod (`turnNod` down, then up again) while his colours turn to his new tone. */
+  turn: 800, turnNod: 350,
   /** W9 the basin's water rises to the share won, once, after W6. */
   basin: 800
 } as const;
 /** All of W6. */
-export const W6_MS = Math.max(ARENA_MS.gaveFade, ARENA_MS.sinkAfter + ARENA_MS.sink + ARENA_MS.flowers);
+export const W6_MS = ARENA_MS.turn;
 /** The longest an answer's moment may take (MOTION-ORDER §4: with everything at most 5 s). */
 export const ARENA_TOTAL_MAX = 5000;
 export const LIGHT_OUT_SCALE = 2.4;
+/** How deep the nod of W6 goes (the figure's bow, 0 … 1). */
+export const NOD = 0.55;
 /** The band on a plinth's top in its guardian's colour: from … to (parts of the plinth's radius). */
 export const PLINTH_BAND: readonly [number, number] = [0.7, 0.86];
 /** The growth limit (the map's `growthOf` keeps it too; the arena never draws more). */
 export const GROW_LIMIT = 1.6;
 export const arenaGrowth = (grown: number): number => Math.min(GROW_LIMIT, growthOf(grown));
+/** How long a change of asker takes (ms): the next one arrives at the centre; the one before is back on his plinth by then. */
+export const askMs = (fromStands: boolean, motion: ArenaMotion): number =>
+  (motion === 'off' ? 0 : Math.max(fromStands ? ARENA_MS.back : 0, (fromStands ? ARENA_MS.lead : 0) + ARENA_MS.forward));
 
 /* -- Curves: the CSS ones ---------------------------------------------------------------------------------------------------------- */
 
@@ -151,12 +177,12 @@ export interface ArenaStep {
   /** ms after the moment's `since`. */
   readonly at: number;
   readonly ms: number;
-  /** Whom it concerns (W4: whose light goes out; W3: to whom the light travels; W5: who grows; W6: who gives way; W9: none). */
+  /** Whom it concerns (W4: whose light goes out; W3: to whom the light travels; W5: who grows; W6: who comes over; W9: none). */
   readonly towers: readonly string[];
 }
 export interface ArenaPlan { readonly steps: readonly ArenaStep[]; readonly total: number }
 
-/** What a moment changes: lights out at the asker and at the others (per tower, how many), who gives way. */
+/** What a moment changes: lights out at the asker and at the others (per tower, how many), who comes over. */
 export interface MomentCounts {
   readonly asker: string;
   readonly outAsker: number;
@@ -174,10 +200,11 @@ export function momentCounts(m: ArenaMoment): MomentCounts {
 
 /**
  * The order of a moment (MOTION-ORDER §4 "the order after a right answer", without W1: the arena's camera never moves). `ctx.basin`:
- * whether the water rises (default: whenever somebody gives way — a tower given way is always a share more won). Reduced: the same
- * fades, but no light travels (W3 left out). Off: nothing, total 0.
+ * whether the water rises (default: whenever somebody comes over — a tower won is always a share more). `ctx.weak`: a device below 30
+ * frames a second — no light travels (W3) and the water does not rise (W9; it stands at its new level). Reduced: the same fades, but no
+ * light travels (W3 left out). Off: nothing, total 0.
  */
-export function arenaPlan(m: ArenaMoment | null, ctx: { readonly basin?: boolean } = {}, motion: ArenaMotion = 'full'): ArenaPlan {
+export function arenaPlan(m: ArenaMoment | null, ctx: { readonly basin?: boolean; readonly weak?: boolean } = {}, motion: ArenaMotion = 'full'): ArenaPlan {
   if (m === null) return { steps: [], total: 0 };
   const c = momentCounts(m);
   const steps: ArenaStep[] = [];
@@ -187,13 +214,13 @@ export function arenaPlan(m: ArenaMoment | null, ctx: { readonly basin?: boolean
   if (m.kind === 'right') {
     if (c.outAsker > 0) add('W4', ARENA_MS.lightOut, [c.asker]);
     if (c.others.length > 0) {
-      if (motion === 'full') add('W3', ARENA_MS.spread, c.others);
+      if (motion === 'full' && ctx.weak !== true) add('W3', ARENA_MS.spread, c.others);
       add('W4', ARENA_MS.lightOut, c.others);
     }
   }
   if (c.gave.length > 0) {
     add('W6', W6_MS, c.gave);
-    if (ctx.basin ?? true) add('W9', ARENA_MS.basin, []);
+    if ((ctx.basin ?? true) && ctx.weak !== true) add('W9', ARENA_MS.basin, []);
   }
   if (motion === 'off') return { steps: steps.map((s) => ({ ...s, at: 0, ms: 0 })), total: 0 };
   return { steps, total: Math.min(ARENA_TOTAL_MAX, t) };
@@ -242,8 +269,9 @@ export interface ArenaView {
   readonly world: readonly number[]; readonly view: readonly number[]; readonly proj: readonly number[];
 }
 export const ARENA_FOV = 26;
-/** The camera's elevation by the band's shape: about 25° on a phone band (2 : 1), down to 19° on a wide desktop band (5 : 1). */
-export const elevOf = (aspect: number): number => ((26 - 7 * clamp01((aspect - 1.6) / (4.6 - 1.6))) * Math.PI) / 180;
+/** The camera's elevation by the band's shape: about 25° on a phone band (2 : 1), down to 19° on a wide desktop band (5 : 1); a
+ *  squarer picture looks down a little more (up to 30° at 0.7 : 1). */
+export const elevOf = (aspect: number): number => ((26 - 7 * clamp01((aspect - 1.6) / (4.6 - 1.6)) + 4 * clamp01((1.6 - aspect) / 0.9)) * Math.PI) / 180;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -319,21 +347,24 @@ export interface ArenaSpot {
   readonly index: number;
   readonly shape: ArenaShape;
   readonly shapeKey: string;
-  /** His plinth's middle (he stands on it) and where he stands while he asks (one step in front, on the floor). */
+  /** His plinth's middle (he stands on it). */
   readonly x: number; readonly y: number;
+  /** Where he asks: the centre (the same for everybody). */
   readonly fx: number; readonly fy: number;
+  /** One step in front of his plinth: his way to the centre bends through it (never through a neighbour's plinth). */
+  readonly sx: number; readonly sy: number;
   readonly row: 0 | 1;
-  /** The width his lights may take (world units: never into a neighbour's column). */
+  /** The width his lights and his strength may take (world units: never into a neighbour's column). */
   readonly lightsW: number;
-  /** A few small flowers round his plinth once he gave way (x, y, size, tone index, delay share 0 … 1). */
-  readonly flowers: readonly { readonly x: number; readonly y: number; readonly size: number; readonly tone: number; readonly k0: number }[];
 }
 export interface ArenaLayout {
   /** Changes only with the scope, the guardians (ids, shapes, order) and the band's size: lights, growth and the asker never move it. */
   readonly key: string;
   readonly floor: { readonly shape: ArenaShape; readonly R: number; readonly outline: readonly number[]; readonly thick: number };
   readonly basin: { readonly x: number; readonly y: number; readonly r: number; readonly rim: number };
-  /** One guardian's height (before growth: GUARD_H), his plinth's outer radius and height, the asker's step. */
+  /** Where the guardian who asks stands: in front of the arc, behind the basin, in the middle. */
+  readonly centre: { readonly x: number; readonly y: number };
+  /** One guardian's height (before growth: GUARD_H), his plinth's outer radius and height, the step in front of it. */
   readonly h: number; readonly plinthR: number; readonly plinthH: number; readonly step: number;
   /** The light unit (world units) and how far the lights hang over the head. */
   readonly u: number; readonly lightsUp: number;
@@ -346,15 +377,20 @@ export interface ArenaLayout {
 }
 
 const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.84, U_K = 0.2, UP_K = 0.2;
+/** The centre: this far in front of the basin's back rim (world units). */
+const CENTRE_GAP = 0.38;
 /** Column spacing (guardian heights): a few in one row, many in one row, two rows (each row's neighbours twice as far apart). */
 const COL_FEW = 1.7, COL_ONE = 1.35, COL_TWO = 1.04;
 /** The head's top for a person 1 high (`figure.personSpheres`: head at 0.84, radius 0.15). */
 export const HEAD_TOP = 0.99;
+/** The strength column: a light's diameter (light units), the step between two lights (world units), how far in front of his body. */
+export const STRENGTH_D = 1.15, STRENGTH_STEP = 0.27, STRENGTH_FRONT = 0.25;
 const jit = (id: string, k: string): number => hashOf(`${id}~${k}`) - 0.5;
 
-interface Placed { readonly x: number; readonly y: number; readonly fx: number; readonly fy: number; readonly row: 0 | 1 }
+interface Placed { readonly x: number; readonly y: number; readonly sx: number; readonly sy: number; readonly row: 0 | 1 }
 /** One way to stand: rows, column spacing, the basin's middle (y) and radius. */
 interface Stand { readonly rows: 1 | 2; readonly col: number; readonly by: number; readonly rb: number }
+const centreOf = (st: Stand): { readonly x: number; readonly y: number } => ({ x: 0, y: st.by + st.rb + CENTRE_GAP });
 
 /** How far a ground point (y, at height h) lies in front of the camera (along its axis; x does not change it: the camera looks
  *  straight along −y). */
@@ -364,15 +400,17 @@ const depthAt = (v: ArenaView, y: number, h: number): number => {
 };
 
 /**
- * The places on a floor of outer radius R (`outline` already × R), or null when the basin or one guardian would not stand on it. The
- * columns are even ON THE SCREEN: the back row and the asker's place one step in front keep the screen column of their place in the
- * front row (`v`: the camera of this floor — a farther point lies a little further out, a nearer one a little further in), so neither
- * the second row nor an asker in front ever leans into a neighbour's column.
+ * The places on a floor of outer radius R (`outline` already × R), or null when the basin, the centre or one guardian would not stand
+ * on it. The columns are even ON THE SCREEN: the back row and the step in front keep the screen column of their place in the front
+ * row (`v`: the camera of this floor — a farther point lies a little further out, a nearer one a little further in), so neither the
+ * second row nor the strength column ever leans into a neighbour's column.
  */
 function placeAll(ids: readonly string[], outline: readonly number[], R: number, st: Stand, v: ArenaView): Placed[] | null {
   if (!insideBy(outline, 0, st.by, st.rb + 0.25 + 0.02 * R)) return null;
   const n = ids.length, out: Placed[] = [];
   const m = PLINTH_R + 0.2 + 0.02 * R, mf = 0.45 + 0.02 * R;
+  const c = centreOf(st);
+  if (!insideBy(outline, c.x, c.y, mf)) return null;
   const baseY = st.by + st.rb + STEP + PLINTH_R + 0.15;
   const half = Math.max(1, ((n - 1) / 2) * st.col);
   const ex = v.eye[0], mid = 0.8;
@@ -382,32 +420,32 @@ function placeAll(ids: readonly string[], outline: readonly number[], R: number,
     /* A loose arc round the basin: its ends come a little towards the learner; each a little irregular (stable per tower). */
     const front = baseY - (0.12 * xi * xi) / half + jit(id, 'y') * 0.14;
     const row: 0 | 1 = st.rows === 2 && j % 2 === 1 ? 1 : 0;
-    const y = front + row * ROW_GAP, fy = front - STEP;
+    const y = front + row * ROW_GAP, sy = front - STEP;
     const dFront = depthAt(v, front, mid);
-    const x = ex + (xi - ex) * (depthAt(v, y, mid) / dFront), fx = ex + (xi - ex) * (depthAt(v, fy, mid) / dFront);
-    if (!insideBy(outline, x, y, m) || !insideBy(outline, fx, fy, mf)) return null;
-    out.push({ x, y, fx, fy, row });
+    const x = ex + (xi - ex) * (depthAt(v, y, mid) / dFront), sx = ex + (xi - ex) * (depthAt(v, sy, mid) / dFront);
+    if (!insideBy(outline, x, y, m) || !insideBy(outline, sx, sy, mf)) return null;
+    out.push({ x, y, sx, sy, row });
   }
   return out;
 }
 
-/** What the camera must show of these places: the floor, and every guardian as tall as he can grow with his lights, on his plinth
- *  and one step in front. */
-function framePoints(outline: readonly number[], thick: number, placed: readonly Placed[], lightsW: number): Vec3[] {
+/** What the camera must show of these places: the floor, every guardian as tall as he can grow with his lights on his plinth, and the
+ *  centre with one grown asker. */
+function framePoints(outline: readonly number[], thick: number, placed: readonly Placed[], lightsW: number, centre: { readonly x: number; readonly y: number } | null): Vec3[] {
   const pts: Vec3[] = [];
   for (let i = 0; i < outline.length; i += 2) { pts.push(to3(outline[i]!, outline[i + 1]!, 0)); pts.push(to3(outline[i]!, outline[i + 1]!, -thick)); }
   const top = HEAD_TOP * GROW_LIMIT + UP_K + 0.6 * U_K;
-  for (const s of placed) for (const [x, y, foot] of [[s.x, s.y, PLINTH_H], [s.fx, s.fy, 0]] as const) {
-    for (const dx of [-lightsW / 2, lightsW / 2]) { pts.push(to3(x + dx, y, foot + top)); pts.push(to3(x + dx, y, foot)); }
-  }
+  const at: (readonly [number, number, number])[] = placed.map((s) => [s.x, s.y, PLINTH_H] as const);
+  if (centre !== null && placed.length > 0) at.push([centre.x, centre.y, 0]);
+  for (const [x, y, foot] of at) for (const dx of [-lightsW / 2, lightsW / 2]) { pts.push(to3(x + dx, y, foot + top)); pts.push(to3(x + dx, y, foot)); }
   return pts;
 }
 
 /**
  * The arena for these guardians (in their order, left to right) in a w × h band (CSS px). Pure and stable: the same input gives the
- * same places. One guardian is 1 high; the floor is the smallest of the scope's outline that holds the basin and every plinth (and the
- * asker's place in front); of the ways to stand (one or two rows, the group a little nearer or farther) the one that shows the
- * guardians largest on this band wins.
+ * same places. One guardian is 1 high; the floor is the smallest of the scope's outline that holds the basin, the centre and every
+ * plinth (and the step in front of it); of the ways to stand (one or two rows, the group a little nearer or farther) the one that shows
+ * the guardians largest on this band wins.
  */
 export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuardian, 'id' | 'shape'>[], w: number, h: number): ArenaLayout {
   const floorShape = scope === 'tower' ? ROUND : scope;
@@ -441,7 +479,7 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
       if (R === null) continue;
       const outline = unit.map((c) => c * R), placed = placeAll(ids, outline, R, st, viewAt(R));
       if (placed === null) continue;
-      const view = frameView(framePoints(outline, thickOf(R), placed, lightsW), W, H, elev);
+      const view = frameView(framePoints(outline, thickOf(R), placed, lightsW, centreOf(st)), W, H, elev);
       const s0 = placed[0] ?? { x: 0, y: st.by + rb + 1.4 };
       const px = Math.abs(projectAt(view, s0.x, s0.y, 0).y - projectAt(view, s0.x, s0.y, 1).y);
       if (best === null || px > best.px * 1.001 || (Math.abs(px - best.px) <= best.px * 0.001 && R < best.R)) best = { st, R, px, placed, view, lightsW };
@@ -450,37 +488,40 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
   if (best === null) {
     /* Nothing found (never with sane input): one round floor, nobody on it. */
     const R = 3, outline = unit.map((c) => c * R);
-    best = { st: { rows: 1, col: COL_ONE, by: -1, rb }, R, px: 0, placed: [], view: frameView(framePoints(outline, thickOf(R), [], 1), W, H, elev), lightsW: 1 };
+    best = { st: { rows: 1, col: COL_ONE, by: -1, rb }, R, px: 0, placed: [], view: frameView(framePoints(outline, thickOf(R), [], 1, null), W, H, elev), lightsW: 1 };
   }
   const { st, R, lightsW } = best;
   let { placed, view } = best;
   const outline = unit.map((c) => c * R);
+  const centre = centreOf(st);
   /* The columns once more with the camera that really shows them (the floor's camera only estimated how far each row stands). */
   for (let pass = 0; pass < 2 && placed.length > 0; pass += 1) {
     const again = placeAll(ids, outline, R, st, view);
     if (again === null) break;
     placed = again;
-    view = frameView(framePoints(outline, thickOf(R), placed, lightsW), W, H, elev);
+    view = frameView(framePoints(outline, thickOf(R), placed, lightsW, centre), W, H, elev);
   }
   const spots: ArenaSpot[] = placed.map((p, i) => {
     const g = members[i]!;
-    const flowers = Array.from({ length: 5 }, (_, k) => {
-      const a = (k / 5) * Math.PI * 2 + jit(g.id, `fa${k}`) * 0.9, d = PLINTH_R * (0.55 + 0.6 * (jit(g.id, `fd${k}`) + 0.5));
-      return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.8, size: 0.075 * (0.8 + 0.5 * (jit(g.id, `fs${k}`) + 0.5)), tone: Math.floor((jit(g.id, `ft${k}`) + 0.5) * FLOWER_TONES.length) % FLOWER_TONES.length, k0: k / 5 };
-    });
-    return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x: p.x, y: p.y, fx: p.fx, fy: p.fy, row: p.row, lightsW, flowers };
+    return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x: p.x, y: p.y, fx: centre.x, fy: centre.y, sx: p.sx, sy: p.sy, row: p.row, lightsW };
   });
   const key = `${scope === 'tower' ? 'tower' : shapeKey(scope)}|${Math.round(W)}x${Math.round(H)}|${members.map((g) => `${g.id}:${shapeKey(g.shape)}`).join(',')}`;
   return {
-    key, floor: { shape: floorShape, R, outline, thick: thickOf(R) }, basin: { x: 0, y: st.by, r: st.rb, rim },
+    key, floor: { shape: floorShape, R, outline, thick: thickOf(R) }, basin: { x: 0, y: st.by, r: st.rb, rim }, centre,
     h: GUARD_H, plinthR: PLINTH_R, plinthH: PLINTH_H, step: STEP, u: U_K, lightsUp: UP_K,
     rows: st.rows, col: st.col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view
   };
 }
 
+/** Where a guardian stands `f` of his way from his plinth (0) to the centre (1): a soft bend through the step in front of his plinth. */
+export function wayAt(sp: Pick<ArenaSpot, 'x' | 'y' | 'sx' | 'sy' | 'fx' | 'fy'>, f: number): { readonly x: number; readonly y: number } {
+  const k = clamp01(f), a = 1 - k;
+  return { x: a * a * sp.x + 2 * a * k * sp.sx + k * k * sp.fx, y: a * a * sp.y + 2 * a * k * sp.sy + k * k * sp.fy };
+}
+
 /* -- One frame --------------------------------------------------------------------------------------------------------------------- */
 
-/** The asker now: who asked before (steps back first) and who asks now (then steps forward), from `since`. */
+/** The asker now: who asked before (walks back) and who asks now (walks to the centre), from `since`. */
 export interface ArenaAsk { readonly from: string | null; readonly to: string | null; readonly since: number }
 
 export interface ArenaState {
@@ -498,19 +539,25 @@ export interface ArenaState {
   readonly dark: boolean;
 }
 
-/** A guardian's figure now (the fields `figure.createGuardians` reads of a pose). */
+/** A figure's three colours (feet, body, head). */
+export interface FigureColours { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb }
+/** A guardian's figure now (the fields `figure.createGuardians` reads of a pose, and his colours). */
 export interface ArenaFigure {
   readonly id: string;
   readonly x: number; readonly y: number; readonly foot: number; readonly yaw: number;
-  /** Feet's step phase 0 … 1 while he steps, −1 standing. */
+  /** Feet's step phase 0 … 1 while he walks, −1 standing. */
   readonly step: number;
   readonly here: number; readonly bow: number; readonly scale: number; readonly alpha: number;
   readonly hue: number;
-  /** Whether he asks now (stands in front). */
+  /** 0 … 1: how far W6 has turned his colours (1: done or no W6). */
+  readonly side: number;
+  /** His colours now (white, his tone, or between them while W6 turns them). */
+  readonly colours: FigureColours;
+  /** Whether he asks now (stands at the centre). */
   readonly asking: boolean;
 }
-/** A plinth: `hue` is its guardian's (a band along the edge of its top is in his colour, `PLINTH_BAND`, so the shape reads as his). */
-export interface ArenaPlinth { readonly id: string; readonly hue: number; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number }
+/** A plinth: a band along the edge of its top in its guardian's colour (`PLINTH_BAND`), so the shape reads as his. */
+export interface ArenaPlinth { readonly id: string; readonly hue: number; readonly band: Rgb; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number }
 /** A soft light (a billboard): its middle, diameter (world units), warm or cool, opacity; `ring` 0 … 1: the outline that keeps it
  *  readable on the light floor (the travelling light and a light going out have none); −1: only its core, no outline and no glow
  *  (the inside of a line: a line is drawn once with outlines, then once more with cores over them, so only its edge keeps one). */
@@ -527,6 +574,7 @@ export interface ArenaDraw {
   readonly figures: readonly ArenaFigure[];
   readonly plinths: readonly ArenaPlinth[];
   readonly lights: readonly ArenaLight[];
+  /** None since 2026-12-25 (a guardian who comes over stays on his plinth); kept for the pictures' shape. */
   readonly flowers: readonly ArenaFlower[];
   /** One or two water surfaces (two while it cross-fades to its new level: reduced motion). */
   readonly water: readonly ArenaWater[];
@@ -543,28 +591,26 @@ function stepK(s: ArenaState, step: ArenaStep | undefined, now: number): number 
 const findStep = (p: ArenaPlan | null, rule: ArenaRule, tower?: string): ArenaStep | undefined =>
   p?.steps.find((x) => x.rule === rule && (tower === undefined || x.towers.includes(tower)));
 
-/** How far each guardian stands forward (0 on his plinth … 1 one step in front), and a fade (reduced motion: he cross-fades). */
-function forwardOf(s: ArenaState, id: string, gone: boolean, now: number): { readonly f: number; readonly fade: number; readonly moving: number } {
+/** How far along his way to the centre each guardian stands (0 on his plinth … 1 at the centre), and a fade (reduced: he cross-fades). */
+function forwardOf(s: ArenaState, id: string, now: number): { readonly f: number; readonly fade: number; readonly moving: number } {
   const a = s.ask;
   const done = s.motion === 'off' || a.since <= s.skipped || !Number.isFinite(a.since);
-  const backMs = a.from !== null && a.from !== a.to && !gone ? ARENA_MS.back : 0;
+  const fromStands = a.from !== null && a.from !== a.to && s.guardians.some((g) => g.id === a.from);
   if (id === a.from && id !== a.to) {
-    if (gone) return { f: 1, fade: 1, moving: -1 };
     const k = done ? 1 : clamp01((now - a.since) / ARENA_MS.back);
     if (s.motion === 'reduced' && !done) return { f: k >= 0.5 ? 0 : 1, fade: Math.abs(1 - 2 * k), moving: -1 };
     return { f: 1 - moMove(k), fade: 1, moving: k > 0 && k < 1 ? k : -1 };
   }
   if (id === a.to) {
-    const fromGone = a.from === null || a.from === a.to || s.guardians.find((g) => g.id === a.from)?.gaveWay === true;
-    const t0 = a.since + (fromGone ? 0 : backMs);
+    const t0 = a.since + (fromStands ? ARENA_MS.lead : 0);
     const k = done ? 1 : clamp01((now - t0) / ARENA_MS.forward);
     if (s.motion === 'reduced' && !done) return { f: k >= 0.5 ? 1 : 0, fade: now < t0 ? 1 : Math.abs(1 - 2 * k), moving: -1 };
-    return { f: moMove(k), fade: 1, moving: k > 0 && k < 1 ? k : -1 };
+    return { f: moOut(k), fade: 1, moving: k > 0 && k < 1 ? k : -1 };
   }
   return { f: 0, fade: 1, moving: -1 };
 }
 
-/** The lights over one head: dots (cool first, then warm), or one short line; `gone` lights fading out, `come` a light coming. */
+/** The lights over one head (his life): dots, or one short line; `gone` lights fading out, `come` a light coming. */
 function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, cz: number, alpha: number,
   nBefore: number, warmBefore: number, nAfter: number, warmAfter: number, k: number, kind: 'out' | 'in' | 'none', motion: ArenaMotion, spotW: number): void {
   const u = L.u;
@@ -607,7 +653,7 @@ function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, c
   }
   const before = slots(nBefore), after = slots(nAfter);
   if (kind === 'out') {
-    /* Order before: the cool ones that stay, the ones going out, the warm ones; they glide together as the light goes. */
+    /* Order before: the ones that stay, the ones going out; they glide together as the light goes. */
     const gone = nBefore - nAfter, coolAfter = nAfter - warmAfter;
     for (let i = 0; i < nAfter; i += 1) {
       const b = before[i < coolAfter ? i : i + gone]!, a = after[i]!;
@@ -619,13 +665,54 @@ function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, c
     }
     return;
   }
-  /* A light comes (W5): the others glide aside, the new warm one fades in at the right end. */
+  /* A light comes back (a wrong answer to one that was put out): the others glide aside, the new one fades in at the right end. */
   for (let i = 0; i < nAfter; i += 1) {
     const a = after[i]!, b = i < nBefore ? before[i]! : a;
     const isNew = i >= nBefore;
-    out.push({ x: cx + b + (a - b) * glide, y: cy, z: cz, d: dotD * (isNew && motion === 'full' ? 0.6 + 0.4 * fade : 1), warm: i >= nAfter - warmAfter, a: alpha * (isNew ? fade : 1), ring: isNew ? fade : 1 });
+    out.push({ x: cx + b + (a - b) * glide, y: cy, z: cz, d: dotD * (isNew && motion === 'full' ? 0.6 + 0.4 * fade : 1), warm: i >= nAfter - warmAfter, a: alpha * (isNew ? fade : 1), ring: isNew ? Math.max(0.01, fade) : 1 });
   }
 }
+
+/** How many strength lights stand as single lights beside a figure `tall` high (more: one warm bar). */
+export const strengthFits = (tall: number): number => Math.max(1, Math.floor((tall - 0.08) / STRENGTH_STEP));
+
+/**
+ * His strength: warm lights at his right side, filling FROM BELOW (`x`, `y`: his place; the column stands STRENGTH_FRONT in front of
+ * him, inside his column). W5: a new one rises from his feet to its place and fades in; W4: the top one grows and fades. Many: one warm
+ * bar whose height is his strength against the most he can hold (`max`).
+ */
+function strengthBeside(out: ArenaLight[], L: ArenaLayout, x: number, y: number, foot: number, tall: number, alpha: number,
+  nBefore: number, nAfter: number, k: number, kind: 'out' | 'in' | 'none', motion: ArenaMotion, spotW: number, max: number | undefined): void {
+  if (nBefore <= 0 && nAfter <= 0) return;
+  const d = STRENGTH_D * L.u, cx = x + spotW / 2 - d / 2, cy = y - STRENGTH_FRONT, z0 = foot + 0.08 + d / 2;
+  const fits = strengthFits(tall);
+  const fade = moOut(clamp01(k)), rise = motion === 'full' ? moOut(clamp01(k)) : k >= 1 ? 1 : 0;
+  const zAt = (i: number): number => z0 + i * STRENGTH_STEP;
+  const bar = (n: number, a: number): void => {
+    if (n <= 0 || a <= 0) return;
+    const full = Math.max(n, max ?? n, 1), hgt = Math.max(d, (tall - 0.12) * Math.min(1, n / full));
+    const M = Math.max(2, Math.round((hgt - d) / (0.4 * d)) + 1);
+    for (const ring of [1, -1]) for (let i = 0; i < M; i += 1) out.push({ x: cx, y: cy, z: z0 + (i / (M - 1)) * (hgt - d), d: d * 0.92, warm: true, a: a * alpha, ring });
+  };
+  if (kind === 'none' || k >= 1 || k < 0) {
+    const n = k < 0 ? nBefore : nAfter;
+    if (n > fits) { bar(n, 1); return; }
+    for (let i = 0; i < n; i += 1) out.push({ x: cx, y: cy, z: zAt(i), d, warm: true, a: alpha, ring: 1 });
+    return;
+  }
+  if (nBefore > fits || nAfter > fits) { bar(nBefore, 1 - fade); bar(nAfter, fade); return; }
+  for (let i = 0; i < Math.min(nBefore, nAfter); i += 1) out.push({ x: cx, y: cy, z: zAt(i), d, warm: true, a: alpha, ring: 1 });
+  if (kind === 'in') {
+    /* It comes up from below: from his feet to its place. */
+    for (let i = nBefore; i < nAfter; i += 1) out.push({ x: cx, y: cy, z: foot + (zAt(i) - foot) * rise, d: d * (motion === 'full' ? 0.6 + 0.4 * fade : 1), warm: true, a: alpha * fade, ring: Math.max(0.01, fade) });
+    return;
+  }
+  for (let i = nAfter; i < nBefore; i += 1) out.push({ x: cx, y: cy, z: zAt(i), d: d * (motion === 'full' ? 1 + (LIGHT_OUT_SCALE - 1) * fade : 1), warm: true, a: alpha * (1 - fade), ring: Math.max(0.01, 1 - fade) });
+}
+
+const mixRgb = (a: Rgb, b: Rgb, k: number): Rgb => (k <= 0 ? a : k >= 1 ? b : [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]);
+const mixColours = (a: FigureColours, b: FigureColours, k: number): FigureColours =>
+  (k <= 0 ? a : k >= 1 ? b : { body: mixRgb(a.body, b.body, k), head: mixRgb(a.head, b.head, k), feet: mixRgb(a.feet, b.feet, k) });
 
 /**
  * Everything the arena draws at `now`. Pure: the props (after), the moment and its plan, the asker's change, the basin's two shares,
@@ -633,7 +720,7 @@ function lightsOver(out: ArenaLight[], L: ArenaLayout, cx: number, cy: number, c
  */
 export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
   const L = s.layout, m = s.moment, mc = m === null ? null : momentCounts(m);
-  const figures: ArenaFigure[] = [], plinths: ArenaPlinth[] = [], lights: ArenaLight[] = [], flowers: ArenaFlower[] = [];
+  const figures: ArenaFigure[] = [], plinths: ArenaPlinth[] = [], lights: ArenaLight[] = [];
   const kW4a = stepK(s, mc === null ? undefined : findStep(s.plan, 'W4', mc.asker), now);
   const kW3 = stepK(s, findStep(s.plan, 'W3'), now);
   const sW4b = s.plan?.steps.find((x) => x.rule === 'W4' && mc !== null && !x.towers.includes(mc.asker));
@@ -641,64 +728,57 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
   const kW5 = stepK(s, findStep(s.plan, 'W5'), now);
   const kW6 = stepK(s, findStep(s.plan, 'W6'), now);
   const kW9 = stepK(s, findStep(s.plan, 'W9'), now);
-  const tW6 = kW6 < 0 ? -1 : kW6 >= 1 ? Infinity : kW6 * W6_MS;
   const reduced = s.motion === 'reduced';
   const heads = new Map<string, Vec3>();
   for (const g of s.guardians) {
     const sp = L.byId.get(g.id);
     if (sp === undefined) continue;
-    const falls = mc !== null && mc.gave.includes(g.id);
-    /* He gave way before this moment: only his flowers. */
-    if (g.gaveWay && !falls) {
-      for (const f of sp.flowers) flowers.push({ x: f.x, y: f.y, size: f.size, tone: f.tone, k: 1, a: 1 });
-      continue;
-    }
     const isAsker = mc !== null && g.id === mc.asker;
-    /* The life before the moment and the change now. */
-    let nB = g.lights, wB = g.warm, gB = g.grown, k = 1, kind: 'out' | 'in' | 'none' = 'none';
-    if (m !== null && mc !== null) {
-      if (m.kind === 'right') {
-        const out = mc.outOf.get(g.id) ?? 0;
-        if (out > 0) { nB = g.lights + out; k = isAsker ? kW4a : kW4b; kind = 'out'; }
-      } else if (m.kind === 'wrong' && isAsker) {
-        nB = Math.max(0, g.lights - 1); wB = Math.max(0, g.warm - 1); gB = Math.max(0, g.grown - 1); k = kW5; kind = 'in';
-      }
+    const falls = mc !== null && mc.gave.includes(g.id);
+    /* Before the moment: as the host says, or derived (right: the lights put out were his questions; wrong: one strength, one growth). */
+    const given = m?.before?.[g.id];
+    const outN = mc?.outOf.get(g.id) ?? 0;
+    const b: ArenaBefore = given ?? (m === null ? g
+      : m.kind === 'right' ? { lights: g.lights + outN, warm: g.warm, grown: g.grown, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null }
+        : m.kind === 'wrong' && isAsker ? { lights: Math.max(0, g.lights - 1), warm: Math.max(0, g.warm - 1), grown: Math.max(0, g.grown - 1), gaveWay: g.gaveWay, tone: g.tone ?? null }
+          : { ...g, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null });
+    const coolA = Math.max(0, g.lights - g.warm), warmA = Math.max(0, g.warm), coolB = Math.max(0, b.lights - b.warm), warmB = Math.max(0, b.warm);
+    let kLife = 1, life: 'out' | 'in' | 'none' = 'none', kStr = 1, str: 'out' | 'in' | 'none' = 'none';
+    if (m !== null) {
+      if (coolA < coolB) { kLife = isAsker ? kW4a : kW4b; life = 'out'; } else if (coolA > coolB) { kLife = kW5; life = 'in'; }
+      if (warmA > warmB) { kStr = kW5; str = 'in'; } else if (warmA < warmB) { kStr = isAsker ? kW4a : kW4b; str = 'out'; }
     }
-    const grow = kind === 'in' ? (k < 0 ? 0 : reduced ? 1 : moOut(k)) : 1;
-    const scale = arenaGrowth(gB) + (arenaGrowth(g.grown) - arenaGrowth(gB)) * grow;
-    /* W6: he bows (full), fades; his plinth sinks after a moment (reduced: fades); then the flowers come up. */
-    let here = 1, bow = 0, gaveA = 1, sink = 0, plinthA = 1;
+    const kG = m !== null && b.grown !== g.grown ? kW5 : 1;
+    const grow = kG < 0 ? 0 : reduced ? 1 : moOut(kG);
+    const scale = arenaGrowth(b.grown) + (arenaGrowth(g.grown) - arenaGrowth(b.grown)) * grow;
+    /* His colours: his tone (white: never conquered). W6: he comes over — a nod (full), his colours turn to the new tone; he stays. */
+    const after = guardianColour(g.hue, s.dark, g.tone ?? null);
+    let side = 1, bow = 0, colours: FigureColours = after;
     if (falls) {
-      const t = tW6;
-      if (t >= 0) {
-        const kf = t === Infinity ? 1 : clamp01(t / ARENA_MS.gaveFade);
-        gaveA = 1 - moOut(kf);
-        if (!reduced) { bow = t === Infinity ? 0 : t < ARENA_MS.gaveBow ? moOut(t / ARENA_MS.gaveBow) : 1 - 0.4 * moOut(clamp01((t - ARENA_MS.gaveBow) / (ARENA_MS.gaveFade - ARENA_MS.gaveBow))); here = 1 - 0.3 * moOut(kf); }
-        const ks = t === Infinity ? 1 : clamp01((t - ARENA_MS.sinkAfter) / ARENA_MS.sink);
-        if (reduced) plinthA = 1 - moOut(ks); else sink = moMove(ks);
-        const kfl = t === Infinity ? 1 : clamp01((t - ARENA_MS.sinkAfter - ARENA_MS.sink) / ARENA_MS.flowers);
-        if (kfl > 0) for (const f of sp.flowers) {
-          const kk = clamp01((kfl - f.k0 * 0.35) / 0.65);
-          if (kk <= 0) continue;
-          flowers.push({ x: f.x, y: f.y, size: f.size, tone: f.tone, k: reduced ? 1 : moOut(kk), a: reduced ? moOut(kk) : 1 });
-        }
+      const k = kW6;
+      side = k < 0 ? 0 : moOut(k);
+      colours = mixColours(guardianColour(g.hue, s.dark, b.tone ?? null), after, side);
+      if (!reduced && k > 0 && k < 1) {
+        const t = k * W6_MS;
+        bow = NOD * (t < ARENA_MS.turnNod ? moOut(t / ARENA_MS.turnNod) : 1 - moOut((t - ARENA_MS.turnNod) / (W6_MS - ARENA_MS.turnNod)));
       }
     }
-    /* Given way and done: his plinth has sunk into the floor, only the flowers stand there. */
-    if (g.gaveWay && tW6 === Infinity) continue;
-    if (sink < 1 && plinthA > 0.005) plinths.push({ id: g.id, hue: g.hue, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink, alpha: plinthA });
-    const fw = forwardOf(s, g.id, g.gaveWay, now);
-    const x = sp.x + (sp.fx - sp.x) * fw.f, y = sp.y + (sp.fy - sp.y) * fw.f;
-    /* Off his plinth onto the floor while he steps forward (the plinth is low). */
-    const foot = L.plinthH * (1 - Math.min(1, fw.f * 1.6));
-    const alpha = (g.faded === true ? FADED_ALPHA : 1) * gaveA * fw.fade;
+    plinths.push({ id: g.id, hue: g.hue, band: colours.body, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink: 0, alpha: 1 });
+    const fw = forwardOf(s, g.id, now);
+    const p = wayAt(sp, fw.f);
+    /* Off his plinth onto the floor as he leaves it (the plinth is low). */
+    const off = Math.hypot(p.x - sp.x, p.y - sp.y);
+    const foot = L.plinthH * (1 - clamp01((off - 0.18) / (L.plinthR - 0.18)));
+    const alpha = (g.faded === true && !g.gaveWay ? FADED_ALPHA : 1) * fw.fade;
     const step = fw.moving >= 0 && !reduced ? fw.moving : -1;
-    figures.push({ id: g.id, x, y, foot, yaw: Math.PI, step, here, bow, scale, alpha, hue: g.hue, asking: s.ask.to === g.id });
-    /* His lights over his head (they go with him; while he gives way they are already out). */
-    const top = foot + HEAD_TOP * L.h * scale * (0.55 + 0.45 * here) + L.lightsUp + 0.5 * L.u;
-    heads.set(g.id, to3(x, y, top));
-    const la = alpha * (g.faded === true ? 1.5 : 1);
-    lightsOver(lights, L, x, y, top, Math.min(1, la), nB, wB, g.lights, g.warm, k, kind, s.motion, sp.lightsW);
+    figures.push({ id: g.id, x: p.x, y: p.y, foot, yaw: Math.PI, step, here: 1, bow, scale, alpha, hue: g.hue, side, colours, asking: s.ask.to === g.id });
+    /* His lights over his head and his strength at his side (they go with him). */
+    const tall = HEAD_TOP * L.h * scale;
+    const top = foot + tall + L.lightsUp + 0.5 * L.u;
+    heads.set(g.id, to3(p.x, p.y, top));
+    const la = Math.min(1, alpha * (g.faded === true ? 1.5 : 1));
+    lightsOver(lights, L, p.x, p.y, top, la, coolB, 0, coolA, 0, kLife, life, s.motion, sp.lightsW);
+    strengthBeside(lights, L, p.x, p.y, foot, tall, la, warmB, warmA, kStr, str, s.motion, sp.lightsW, g.strengthMax);
   }
   /* W3: a small warm light travels from the asker to each guardian whose easier knowledge was contained (with a short trail). */
   if (mc !== null && s.motion === 'full' && kW3 >= 0 && kW3 < 1) {
@@ -727,7 +807,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const level = reduced ? (kb >= 1 ? wt : wf) : wf + (wt - wf) * moMove(kb);
     if (level > 0.005) water.push({ level, a: 1 });
   }
-  return { figures, plinths, lights, flowers, water };
+  return { figures, plinths, lights, flowers: [], water };
 }
 
 /** Until when the arena needs frames (performance.now() ms); 0 or the past: it rests. */
@@ -737,20 +817,20 @@ export function arenaUntil(s: ArenaState): number {
   if (s.moment !== null && s.plan !== null && s.moment.since > s.skipped) u = Math.max(u, s.moment.since + s.plan.total);
   const a = s.ask;
   if (a.to !== null && Number.isFinite(a.since) && a.since > s.skipped) {
-    const fromStands = a.from !== null && a.from !== a.to && s.guardians.some((g) => g.id === a.from && !g.gaveWay);
-    u = Math.max(u, a.since + (fromStands ? ARENA_MS.back : 0) + ARENA_MS.forward);
+    const fromStands = a.from !== null && a.from !== a.to && s.guardians.some((g) => g.id === a.from);
+    u = Math.max(u, a.since + askMs(fromStands, s.motion));
   } else if (a.from !== null && a.to === null && Number.isFinite(a.since) && a.since > s.skipped) u = Math.max(u, a.since + ARENA_MS.back);
   return u;
 }
 
-/* -- For the checks: what stands where on the screen ------------------------------------------------------------------------------- */
+/* -- What stands where on the screen (the checks, and the chip over a guardian) --------------------------------------------------- */
 
 export interface ScreenBox { readonly id: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
 /**
  * Each standing guardian on the screen (px), as a few boxes stacked from his feet to his lights: his figure as tall as it is now
  * (cut in three, because seen from above a figure off the middle leans outwards, and one box round all of it would claim room he
- * does not take) and the band of his lights. The arena's promise: at rest, with an asker in front and with everybody grown to the
- * limit, no two guardians meet.
+ * does not take), the band of his lights and the column of his strength (always reserved, so a strength coming never meets anybody).
+ * The arena's promise: at rest and with everybody grown to the limit no two guardians meet (the one at the centre stands in front).
  */
 export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
   const v = L.view, out: ScreenBox[] = [];
@@ -767,6 +847,8 @@ export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
     if (sp === undefined) continue;
     const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2;
     out.push(box(f.id, [projectAt(v, f.x - lw, f.y, top - 0.5 * L.u), projectAt(v, f.x + lw, f.y, top - 0.5 * L.u), projectAt(v, f.x - lw, f.y, top + 0.85 * L.u), projectAt(v, f.x + lw, f.y, top + 0.85 * L.u)]));
+    const sd = STRENGTH_D * L.u, sx1 = f.x + lw, sx0 = sx1 - sd, sy = f.y - STRENGTH_FRONT;
+    out.push(box(f.id, [projectAt(v, sx0, sy, f.foot), projectAt(v, sx1, sy, f.foot), projectAt(v, sx0, sy, f.foot + tall), projectAt(v, sx1, sy, f.foot + tall)]));
   }
   return out;
 }
@@ -781,4 +863,23 @@ export function overlaps(b: readonly ScreenBox[], slack = 0.5): [string, string]
     if (Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > slack && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > slack) { seen.add(key); out.push([p.id, q.id]); }
   }
   return out;
+}
+/** The guardian under a point of the band (px): the one in front (nearer the camera) when several hold it; null: none. */
+export function guardianAt(L: ArenaLayout, d: ArenaDraw, x: number, y: number, slop = 6): string | null {
+  let best: { id: string; y: number } | null = null;
+  for (const b of figureBoxes(L, d)) {
+    if (x < b.x0 - slop || x > b.x1 + slop || y < b.y0 - slop || y > b.y1 + slop) continue;
+    const f = d.figures.find((g) => g.id === b.id);
+    if (f === undefined) continue;
+    if (best === null || f.y < best.y) best = { id: b.id, y: f.y };
+  }
+  return best?.id ?? null;
+}
+/** Where a chip over a guardian points (px): just over his lights. */
+export function chipAnchor(L: ArenaLayout, d: ArenaDraw, id: string): { readonly x: number; readonly y: number } | null {
+  const f = d.figures.find((g) => g.id === id);
+  if (f === undefined) return null;
+  const tall = HEAD_TOP * L.h * f.scale;
+  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 1.2 * L.u);
+  return { x: p.x, y: p.y };
 }

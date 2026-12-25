@@ -1,11 +1,11 @@
 /**
  * 2026-12-24 — THE ARENA AS A FLAT PICTURE (SVG): what the scene draws, through the same camera (`arenaModel.project`), without
  * WebGL — when the context could not be made or was lost. Painted far to near: the floor (its side, its top, the inlay), the basin and
- * its water, the plinths, the flowers, the guardians (feet, body, head: the four round forms seen from the front, the map's colours),
- * their lights. It only fades (the wrapper hands it frames of reduced motion). No text: the names are the wrapper's, for screen readers.
+ * its water, the plinths, the guardians (feet, body, head: the four round forms seen from the front, in the colours the frame gives:
+ * white or their tone; a thin outline in the feet's colour keeps a white one readable on the light floor), their lights. It only fades (the wrapper hands it frames of reduced motion). No text: the names are the wrapper's, for screen readers.
  */
 
-import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, guardianColour } from '../../map3d/m3Guardians';
+import { LIGHT_COOL, LIGHT_WARM } from '../../map3d/m3Guardians';
 import type { Rgb } from '../../map3d/m3Types';
 import { BASIN_IN, PLINTH_BAND, outlineOf, projectAt, waterSurface, type ArenaDraw, type ArenaLayout } from './arenaModel';
 
@@ -41,7 +41,7 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
       <path d={circle(b.x, b.y, rIn, 0.01)} fill={css(t.bottom)} />
       {d.water.map((w, i) => { const ws = waterSurface(b, w.level); return <path key={i} d={circle(b.x, b.y, ws.r, ws.h)} fill={css(t.water)} opacity={0.88 * w.a} data-arena-water={w.level.toFixed(3)} />; })}
       {plinths.map((p) => {
-        const o = outlineOf(p.shape), top = p.h - p.sink * (p.h + 0.02), own = guardianColour(p.hue, dark).body;
+        const o = outlineOf(p.shape), top = p.h - p.sink * (p.h + 0.02), own = p.band;
         return (
           <g key={p.id} opacity={p.alpha} data-arena-plinth={p.shapeKey}>
             <path d={path(o, (x, y) => [p.x + x * p.r, p.y + y * p.r, 0])} fill={css(t.plinth)} />
@@ -50,17 +50,16 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
           </g>
         );
       })}
-      {d.flowers.map((f, i) => { const q = projectAt(v, f.x, f.y, 0.02), r = Math.max(0.6, f.size * f.k * pxPer(f.x, f.y, 0)); return <circle key={`f${i}`} cx={q.x} cy={q.y} r={r} fill={css(FLOWER_TONES[f.tone] ?? FLOWER_TONES[0]!)} opacity={f.a} />; })}
       {figures.map((f) => {
-        const c = guardianColour(f.hue, dark), s = L.h * f.scale * (0.55 + 0.45 * f.here), k = pxPer(f.x, f.y, f.foot + 0.45 * s);
+        const c = f.colours, s = L.h * f.scale * (0.55 + 0.45 * f.here), k = pxPer(f.x, f.y, f.foot + 0.45 * s);
         const at = (h: number): { readonly x: number; readonly y: number } => projectAt(v, f.x, f.y, f.foot + h * s);
         const feet = at(0.1), body = at(0.45 - 0.03 * f.bow), head = at(0.84 - 0.1 * f.bow);
         return (
-          <g key={f.id} opacity={f.alpha} data-arena-figure={f.id} data-arena-asking={f.asking ? '1' : undefined}>
+          <g key={f.id} opacity={f.alpha} data-arena-figure={f.id} data-arena-side={f.side < 1 ? f.side.toFixed(2) : undefined} data-arena-asking={f.asking ? '1' : undefined}>
             <ellipse cx={feet.x - 0.11 * s * k} cy={feet.y} rx={0.13 * s * k} ry={0.1 * s * k} fill={css(c.feet)} />
             <ellipse cx={feet.x + 0.11 * s * k} cy={feet.y} rx={0.13 * s * k} ry={0.1 * s * k} fill={css(c.feet)} />
-            <ellipse cx={body.x} cy={body.y} rx={0.22 * s * k} ry={0.24 * s * k} fill={css(c.body)} />
-            <circle cx={head.x} cy={head.y + 0.17 * f.bow * s * k * 0.3} r={0.15 * s * k} fill={css(c.head)} />
+            <ellipse cx={body.x} cy={body.y} rx={0.22 * s * k} ry={0.24 * s * k} fill={css(c.body)} stroke={css(c.feet)} strokeOpacity={0.55} strokeWidth={0.8} />
+            <circle cx={head.x} cy={head.y + 0.17 * f.bow * s * k * 0.3} r={0.15 * s * k} fill={css(c.head)} stroke={css(c.feet)} strokeOpacity={0.55} strokeWidth={0.8} />
           </g>
         );
       })}

@@ -231,6 +231,8 @@ export const pathLook = (dark: boolean): PathLook => LOOKS[dark ? 'dark' : 'ligh
  * dark. Stone, kerb and borders as in 3D. Kept per land colour (a palette changes rarely).
  */
 export const TRAIL_2D_STEP = { light: 0.26, dark: 0.32 } as const;
+/** 2026-12-25 — the least lightness gap between the 3D trodden sand and the ground under it (`m3Ground.sandOf`): closer, the sand takes this gap. */
+export const SAND_GAP = 0.16;
 const LOOK_2D = new Map<string, PathLook>();
 export function pathLook2d(land: Rgb, dark: boolean): PathLook {
   const key = `${land.join(',')}|${dark ? 1 : 0}`;

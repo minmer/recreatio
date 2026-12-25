@@ -224,7 +224,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   /** 2026-12-24 (GUARDIANS-ORDER) — the guardians in this frame (poses, lights, the light on the paths, flowers) and where they stood on the screen. */
   const guards = useRef(new GuardianFrame());
   const talks = useRef(new TalkTrack());
-  const guardDraw = useRef({ frame: guards.current, height: 12, colours: (i: number) => guardianColour(hueOf(guards.current.marks[i] ?? { tower: guards.current.towers[i] ?? '', hue: Number.NaN }), model.current?.input.palette.dark === true) });
+  const guardDraw = useRef({ frame: guards.current, height: 12, colours: (i: number) => guardianColour(hueOf(guards.current.marks[i] ?? { tower: guards.current.towers[i] ?? '', hue: Number.NaN }), model.current?.input.palette.dark === true, guards.current.marks[i]?.tone ?? null) });
   const guardSpots = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; on: boolean })[]>([]);
   const guardN = useRef(0);
   /** The guardians' frame reads a tower's top (as it is now, sunk when he gave way; he stands on the crown's apex) and the ground through these, made once. */

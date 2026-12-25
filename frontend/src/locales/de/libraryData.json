@@ -44,7 +44,8 @@
     "uncheckedLinks": {
       "one": "Ein Verweis zeigt in eine Basis, die hier nicht offen ist — nicht geprüft.",
       "other": "{count} Verweise zeigen in Basen, die hier nicht offen sind — nicht geprüft."
-    }
+    },
+    "versionKept": "„{title}“: eine gespeicherte Fassung der Noten ändert sich nie — so belassen: {versions}. Eine neue Fassung daneben hinzufügen."
   },
   "patch": {
     "otherFormat": "Anderes Format: „{given}“, hier wird aber \"{format}\" angenommen.",
@@ -346,5 +347,106 @@
     },
     "opening": "Wird geöffnet …",
     "unnamed": "eine Bibliothek ohne Namen"
+  },
+  "belongs": {
+    "title": "Was wohin gehört",
+    "ask": "In dieser Reihenfolge fragen: Ordnet es, wer, wann, wo? — Recreatio. Arbeite ich noch daran? — Skriptorium. Ist es fertig, zum Gebrauch? — das Regal. Ist es der Wortlaut dessen, was gemeinsam gebetet und gesungen wird? — Liturgia. Ist es Wissen zum Verbinden, Behalten, Lernen? — Cogita.",
+    "colWhat": "Was",
+    "colHome": "Wo",
+    "colHow": "Wie es dort steht",
+    "home": {
+      "recreatio": "Recreatio (Organisieren)",
+      "notes": "Meine Notizen (nur ich)",
+      "scriptorium": "Skriptorium (die Werkstatt)",
+      "shelf": "Das Regal (fertig)",
+      "library": "Bibliothek (Quellen, Musik)",
+      "liturgy": "Liturgia",
+      "cogita": "Cogita (Wissen)"
+    },
+    "rows": {
+      "contact": {
+        "what": "Eine Telefonnummer, eine Adresse, der Termin einer Probe",
+        "how": "Kontakte, Kalender, Formulare — nie in einem Import von Bibliothek oder Skriptorium"
+      },
+      "officeNotes": {
+        "what": "Die Notizen des Büros in der Kartei; die Notiz in einem Telefonkontakt",
+        "how": "sie bleiben, wo sie sind (Kartei, Adressbuch); das Personenfenster zeigt sie mit ihrer Herkunft"
+      },
+      "myNotes": {
+        "what": "Meine privaten Notizen über eine Person",
+        "how": "nur in meinem eigenen Bereich, eine eigene Sammlung; nie von einer KI gelesen, nie in einer Importdatei"
+      },
+      "nextSermon": {
+        "what": "Die Predigt für nächsten Sonntag, ein Plan, ein Entwurf, ein Werk in Arbeit",
+        "how": "Stand idea / draft / revision: es steht in der Werkstatt"
+      },
+      "newVersion": {
+        "what": "Ein neuerer Text, der an die Stelle eines älteren tritt",
+        "how": "ein eigener Entwurf mit \"revises\": die Kennung des Originals — nie im Regal, nie Ziel eines Verweises, nie veröffentlicht; „Gotowe“ schreibt ihn über das Original, das Kennung, Namen und Verweise behält"
+      },
+      "openPoints": {
+        "what": "Was noch zu prüfen ist",
+        "how": "\"questions\" am Text, am Vortrag, am Knoten oder am Projekt; ein Import fügt Punkte hinzu, beantwortet sie aber nie; nie öffentlich"
+      },
+      "musicalPlan": {
+        "what": "Das Musical: Plan, Szenen, was noch fehlt",
+        "how": "ein Projekt der Art \"musical\" (Akt / Numer / Część)"
+      },
+      "finishedText": {
+        "what": "Die Predigt vom letzten Sonntag mit ihrer Aufnahme; ein Heft, ein Artikel",
+        "how": "derselbe Eintrag, Stand \"final\" (oder gehalten): fertig ist ein Zustand des einen Originals, nie eine Kopie"
+      },
+      "forOthers": {
+        "what": "Ein Text für eine Gruppe oder für alle",
+        "how": "nur als Ausgabe, die die App macht und mitführt; nie in einen öffentlichen Bereich verschoben, nie von Hand kopiert"
+      },
+      "songbook": {
+        "what": "Ein Liederbuch, ein Gebetbuch",
+        "how": "eine Auswahl: ein Projekt, dessen Knoten auf Lieder und Gebete zeigen (\"materials\" mit \"ref\" und \"locator\"), in eigener Reihenfolge und mit eigenen Nummern, mit Fassung und Strophen; es kopiert keine Worte"
+      },
+      "sources": {
+        "what": "Bücher, Zitate, Autoren",
+        "how": "Arten work, quote, person; eine Quelle zeigt nur auf andere Quellen"
+      },
+      "music": {
+        "what": "Stücke, Noten (mit ihren Fassungen), Übaufnahmen, ein Lied von jemand anderem",
+        "how": "ein Werk der Art piece / score / recording / album; ein Text zeigt mit einem Material \"role\": \"music\" auf seine Musik"
+      },
+      "prayers": {
+        "what": "Der Wortlaut dessen, was gemeinsam gebetet und gesungen wird, und seine Ordnung: das Brevier, die Messe, Gebete",
+        "how": "der Teil Liturgia der Bibliothek — einen zweiten Ort für Gebete gibt es nicht; die Rechte reisen mit dem Text (nur privat: kein Druck, kein Teilen)"
+      },
+      "versions": {
+        "what": "Zwei gültige Fassungen eines Gebets; die Fassung der Pilger und die der Pfarrei eines Liedes",
+        "how": "Ausgaben eines Werks, nebeneinander — eine Fassung ist kein Entwurf (\"revises\" ersetzt nur)"
+      },
+      "songWords": {
+        "what": "Die Worte eines Liedes",
+        "how": "noch nicht entschieden: nichts Neues auf \"lyrics\" eines Stücks bauen, und nie zugleich \"lyrics\" und einen Hymnus in Liturgia füllen"
+      },
+      "knowledge": {
+        "what": "Was ein Wort bedeutet, Fragen, Wege, Welten",
+        "how": "eine Wissensbasis; sie zeigt auf die fertigen Werke"
+      }
+    }
+  },
+  "publicImport": {
+    "says": "Dieser Bereich ist öffentlich: alles, was hier importiert wird, kann sofort jeder lesen, mit allen Feldern.",
+    "tick": "Ich weiß: das liest jeder",
+    "needsTick": "Dieser Bereich ist öffentlich. Zuerst „Ich weiß: das liest jeder“ ankreuzen."
+  },
+  "readers": {
+    "members": "Gelesen von den Mitgliedern seines Bereichs.",
+    "public": "Öffentlich: jeder liest alles hier.",
+    "publicWaiting": "Öffentlicher Bereich, Bestätigung ausstehend: bald liest jeder alles hier."
+  },
+  "stand": {
+    "line": "Nach dem Import: {shelf} fertig im Regal · {workshop} in der Werkstatt · {points} offene Punkte ({held} zurückgehalten)"
+  },
+  "lookalike": {
+    "head": "Ähneln gespeicherten Texten (kein Fehler, wenn gewollt; nichts wird geändert): {list}",
+    "sameDay": "„{now}“ ~ „{was}“ (derselbe Tag {date}, derselbe Anlass)",
+    "sameStart": "„{now}“ ~ „{was}“ (die Abschrift beginnt gleich)",
+    "versions": "Fassungen nebeneinander (kein Fehler): {list}"
   }
 }

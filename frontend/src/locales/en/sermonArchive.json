@@ -44,7 +44,10 @@
     "withdrawQuoted": {
       "one": "Withdraw it",
       "other": "Withdraw all {count}"
-    }
+    },
+    "held": "“{title}” is held back by an open point: “{point}”. Settle it (or take off “hold”) and publish again.",
+    "heldDelivery": "A delivery of “{title}” is held back by an open point: “{point}”. Settle it (or take off “hold”) and publish again.",
+    "draftOfVersion": "“{title}” is a draft of a new version. It is never published: first mark it ready, then it takes the place of the original."
   },
   "part": {
     "lang": "Language",

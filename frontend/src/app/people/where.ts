@@ -5,7 +5,7 @@
  */
 
 import { call } from '../core/session';
-import type { PersonRef } from './refs';
+import { onService, type PersonRef } from './refs';
 
 export type WhereThing = 'seat' | 'member' | 'entry' | 'chat' | 'learn';
 
@@ -81,7 +81,7 @@ export async function whereOf(ref: PersonRef): Promise<WhereItem[]> {
 
 /** Alle Einträge, je einer ein Aufruf (R7). */
 export async function whereOfAll(refs: readonly PersonRef[], signal?: AbortSignal): Promise<WhereItem[]> {
-  const lists = await Promise.all(refs.map((ref) => (signal?.aborted ? Promise.resolve([]) : whereOf(ref))));
+  const lists = await Promise.all(refs.filter(onService).map((ref) => (signal?.aborted ? Promise.resolve([]) : whereOf(ref))));
   return lists.flat();
 }
 

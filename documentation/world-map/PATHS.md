@@ -73,6 +73,8 @@ trunk stay one line at every zoom level.
 
   Both pictures use these same steps (`layer.pathFade`, per trail). The shown way, the chosen path and the chosen tower's own paths
   stand in full whatever their distance. The steps are computed once per island and focus.
+- The stories' routes (`rgView.routesOf`: straight from gate to hub to tower, side by side on shared segments) are not trails and are
+  neither bundled nor faded.
 
 ## 4. The look (`m3Own.pathLook`, `pathLook2d`, `rgDraw.strokePaths`, `RIBBON_FS`)
 
@@ -82,8 +84,10 @@ trunk stay one line at every zoom level.
   - 2D: the same sand, its lightness taken from the land (0.26 darker on light land, 0.32 lighter on dark land), because the flat
     2D land is lighter than any grass.
 
-  It has no outline:
-  - 3D: frayed edges, where a slow wave and a fine noise along each side let the grass grow in, plus a lighter worn middle;
+  On a pale or sandy region in 3D (ground within `SAND_GAP` 0.16 of the sand's lightness) the sand keeps its hue and takes that
+  gap below the ground (`m3Ground.sandOf`, per vertex, when the ribbons are rebuilt). It has no outline:
+  - 3D: frayed edges, where a slow wave and a fine noise along each side let the grass grow in, a lighter worn middle, and the
+    grass at its sides a little darker (a soft margin);
   - 2D: a feathered edge, made of a wide faint band (0.2), a half-strong one (0.55) and the core.
 - **Paved** (walked) is the same family: paler stone (0.955 light / 0.88 dark) with a **firmer, darker kerb** and cobbles close up.
 - Chosen and shown are unchanged:

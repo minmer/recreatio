@@ -1,10 +1,12 @@
 /*
  * 2026-12-24 — the guardians' arena (Arena.tsx): one calm band, the 3D picture (or its flat SVG) filling it. Nothing here moves:
  * every movement is the renderer's (MOTION-ORDER §4, the times in arenaModel.ts); the band itself never changes its size.
+ * 2026-12-25: the picture is clipped to the rounded band (its own layers), the band itself not: the chip over a guardian (M2, ui/above.ts)
+ * may reach beyond it.
  */
 
 .cg-arena {
-  position: relative; display: block; width: 100%; min-width: 0; height: var(--cg-arena-h, 13rem); box-sizing: border-box; overflow: hidden;
+  position: relative; display: block; width: 100%; min-width: 0; height: var(--cg-arena-h, 13rem); box-sizing: border-box;
   border-radius: var(--wk-radius-lg); isolation: isolate; cursor: default; user-select: none; -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   /* A soft daylight sky over the place (the map's calm colours). */
@@ -14,7 +16,14 @@
 @media (min-width: 40rem) {
   .cg-arena { height: var(--cg-arena-h, 16.25rem); }
 }
-.cg-arena-gl, .cg-arena-flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cg-arena-gl, .cg-arena-flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; overflow: hidden; }
+.cg-arena.is-over { cursor: pointer; }
+.cg-arena:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
+/* The chip over a guardian: the kit's box above its thing, a little smaller. */
+.cg-arena-chip { max-width: min(15rem, 80vw); }
+.cg-arena-chip .wk-above-box { gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); }
+.cg-arena-chip .wk-above-title { font-size: var(--wk-text-sm); }
+.cg-arena-chip .wk-above-line { font-size: var(--wk-text-xs); }
 .cg-arena-gl { pointer-events: none; }
 .cg-arena-canvas { display: block; width: 100%; height: 100%; }
 /* For screen readers only: who stands there, who asks, how much is still missing. */

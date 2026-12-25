@@ -10,7 +10,7 @@
 import { t } from '../core/i18n';
 import { kindOf, str, type EntryData, type LibEntry } from '../library/libraryKinds';
 
-const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\u0142/g, 'l').replace(/[^a-z0-9]/g, '');
 
 /* Words (folded) that name a field every text has already — key → the core field it repeats. Data, any language. */
 const LOOKALIKES: Readonly<Record<string, string>> = {

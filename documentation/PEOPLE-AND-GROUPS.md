@@ -1926,3 +1926,25 @@ notes documents stay in the personal areas and are read again by the next site.
   (refused since 2026-12-25 in `AddHolderAsync`), links and their redemption, the public level, parent and child, and
   the mini areas of a form. `ReachesPersonalAsync` (Areas/Area.Create.cs) walks the role graph; `RoleActChecks`
   proves each path.
+
+## 19. Joints for the other parts (2026-12-25)
+
+- **The address** (`core/address.ts`): one written form for everything one thing can point at —
+  `target [ "#" place ]`, the target an entry id, `@name`, `@@handle:@name` or `person: seat: link: contact: area:
+  event: household:` followed by an id. `readAddress` / `writeAddress` read and write it, `sameTarget` compares
+  without the place, `addressOfPerson` / `personOfAddress` go between a person ref and its address. People are
+  addressed only by id; a name after `person:` is no address. The place is text (at most 200 characters, no "#", no
+  line break); the module that owns the target reads it. Nothing stored is rewritten into this form.
+- **"Own keys"** (`core/ownKeys.ts` `hasOwnKeys`, `Identity/OwnKeys.cs` `HasOwnKeysAsync`): both answer "no" for every
+  account for now; the browser offers nothing the service would refuse.
+- **The order of the person window**: who · last contact · my notes and connections · contact · groups ·
+  appointments · form entries · tasks · conversations · learning · how they came in · the same person
+  (`PERSON_ORDER`). `who` and `mine` are places another part fills (`registerPersonPlace`); they are private: opened
+  from a class, a live session or a presentation (`hint.from`), they stay folded until tapped.
+- **Last contact** (`people/traces.ts`, `people/lastContactSection.tsx`): every part registers one source,
+  `registerTraces({ id, load(refs) })`, answering lines `{ at, what, open }` and the stores it could not look at. The
+  window asks every source with all entries of the person (the "same person" ones included), shows the five newest
+  lines, and says quietly when a source could not answer. Without lines the section stays away.
+- **The old notes move out**: `oldNoteTexts()` lists them, `clearOldNoteText(ref, text)` removes one once it was taken
+  over — only if it still says the same; "the same person" stays as it is.
+- Checks: `app-people-check` (section 8), `OwnKeysChecks`.

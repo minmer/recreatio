@@ -423,6 +423,13 @@ select groups the kinds under „Teksty i wystąpienia” and „Muzyka”). The
 | `recording` — Nagranie | a performance | its piece, performers (a choir, a conductor, soloists), album and track number, arrangement, key, voicing, other titles, duration, publisher, year — and its **tracks** |
 | `album` — Płyta, album | a CD or album of recordings | performers, publisher, year, catalogue number, duration, shelf number |
 
+**Versions of a score** (2026-12-25, `scoreVersions.ts`): a file of a score may carry `version` (a date or a word) and
+`current: yes`. A stored version never changes: an import that names it with another file keeps the stored one and says so,
+and one the file leaves out stays; new versions come beside it. MusicXML (`.musicxml`, `.xml`, `.mxl`) is stored as it is.
+A work that is still being made has `status` (idea / draft / revision / final, empty = finished) and a draft of its new
+version `revises` (`finished.ts`; see SCRIPTORIUM.md "Finished or being built"). A Scriptorium text points at its music with
+a material `{ "role": "music", "ref": "@nr-7" }`.
+
 A score and a recording point at their piece (`piece`); a recording at its album (`album`). The pickers offer only
 pieces (only albums), and a name typed there makes a new piece (album). A score or recording without its own title or
 composer takes them from its piece. Typing a performer that starts like an ensemble („Chór…”, „Schola…”, „Zespół…”,

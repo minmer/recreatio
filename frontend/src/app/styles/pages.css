@@ -305,5 +305,9 @@
 /* Wer den Platz füllt (eine Karte), bekommt ihn ganz: kein Rand, die volle Höhe. */
 .wk-page-whole > .wk-card.is-fill:has(> .wk-fill) { padding: 0; overflow: hidden; }
 .wk-page-whole > .wk-card.is-fill > .wk-fill { flex: 1 1 auto; min-height: 0; }
+.wk-fill { display: flex; flex-direction: column; min-height: 0; }
+.wk-fill > .wk-fill, .wk-fill > .ev-map-fill { flex: 1 1 auto; min-height: 0; height: auto; }
 body:has(.wk-page-whole) { overflow: hidden; }
 body:has(.wk-page-whole) .wk-public-foot { display: none; }
+/* A text as the whole page: one column that scrolls, readable width (the grid's two columns would run sideways out of the place). */
+.wk-page-whole > .wk-card.is-fill[data-w][data-h]:has(> .wk-card-text) { display: block; columns: auto; padding: var(--wk-space-5, 1.5rem) max(var(--wk-space-4, 1rem), calc((100% - 46rem) / 2)); }

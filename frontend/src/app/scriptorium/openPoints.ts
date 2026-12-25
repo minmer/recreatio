@@ -9,8 +9,8 @@
  *   - held = hold "yes" and not done: publishing refuses and names the point (`heldPoint`, `publishRun.ts`);
  *   - THE IMPORT RULE (`mergeOpenPoints`, called by the Scriptorium planner): an import may ADD points and change the words of a
  *     point nobody answered. It never answers one (an imported `answer` or `done: yes` is dropped), never reopens or changes one
- *     that is answered, and never removes one (a point the file leaves out stays). A point without an id is recognised by its
- *     words; a new one gets the next free id `q<n>`.
+ *     that is answered, and never removes one (a point the file leaves out stays). A point is recognised by its id, else by its
+ *     words; a new one without an id gets the next free id `q<n>`.
  *
  * Open points never go public (not in `PUBLIC_FIELDS`). Pure — `scripts/app-archive-data-check.mjs`.
  */
@@ -36,9 +36,13 @@ export function mergePoints(before: readonly Point[], incoming: readonly Point[]
   const out = before.map((p) => ({ ...p }));
   const byId = new Map(out.flatMap((p) => (str(p, 'id') === '' ? [] : [[str(p, 'id'), p] as const])));
   let next = 1 + Math.max(0, ...out.map((p) => /^q(\d+)$/.exec(str(p, 'id'))?.[1]).filter((n): n is string => n !== undefined).map(Number));
+  const seen = new Set<Point>();
   for (const raw of incoming) {
     const id = str(raw, 'id');
-    const known = (id === '' ? undefined : byId.get(id)) ?? (id === '' ? out.find((p) => words(p) !== '' && words(p) === words(raw)) : undefined);
+    /* by its id — else by its words (the planner gives a point without an id a fresh one, so a second import of the same file
+       recognises it here) */
+    const known = (id === '' ? undefined : byId.get(id)) ?? out.find((p) => !seen.has(p) && words(p) !== '' && words(p) === words(raw));
+    if (known !== undefined) seen.add(known);
     const { answer: _answer, done: _done, ...offered } = raw;
     if (known !== undefined) {
       if (isAnswered(known)) continue;
@@ -68,6 +72,14 @@ export function mergeOpenPoints(drafts: readonly Draft[], stored: (id: string) =
     const before = draft.existing ? itemsOf(stored(draft.id)?.data ?? {}, 'questions') : [];
     const incoming = itemsOf(data, 'questions');
     const merged = mergePoints(before, incoming);
+    const had = 'questions' in data;
     if (merged.length === 0) delete data.questions; else data.questions = merged;
+    /* put back where it stood, so that an unchanged entry compares unchanged */
+    if (!had && merged.length > 0 && draft.existing) {
+      const order = Object.keys(stored(draft.id)?.data ?? {});
+      const copy = { ...data };
+      for (const k of Object.keys(data)) delete data[k];
+      for (const k of [...order.filter((k) => k in copy), ...Object.keys(copy).filter((k) => !order.includes(k))]) data[k] = copy[k];
+    }
   }
 }

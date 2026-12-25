@@ -76,7 +76,7 @@ import { sameTarget, type GuardianGather, type GuardianGaveWay, type GuardianLig
 import { tipKey, tipPlace, tipPointer, TipSwitch } from './rgTip';
 import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
-import { battleOf, prereqOf, wayOf, type Battle } from './rgEffort';
+import { battleOf, chainOf, prereqOf, wayOf, type Battle } from './rgEffort';
 import { PrereqBar } from './PrereqBar';
 import { layersOf, storyPositionOf, type MapLayers, type StoryLayer } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
@@ -860,11 +860,26 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const to = [...new Set((m.effect?.putOut ?? []).map((x) => x.tower))].filter((x) => x !== m.tower);
     return to.length === 0 ? null : { from: m.tower, to, since: moment.since + moment.plan.run };
   }, [moment]);
+  /* 2026-12-25 — a picked step's tower (or the target of a saved way opened in the house) is drawn as a chosen tower is (its
+     foundation, the rest paler; where no road of the way leads there, the way along the foundation on the ground) — only without its
+     box: the strip's buttons (or the house's) speak for it. */
+  const pickPlace = wp !== null && tower === null && wp.place !== null && island.pos.has(wp.place) ? wp.place : null;
+  const pickRoads = (wp?.route.length ?? 0) > 0;
+  const pickChain = useMemo(() => {
+    if (pickPlace === null || baseLayer.chain !== null) return null;
+    const chain = chainMarkOf(island, pickPlace, needsOf, buildsOf, conquered, begunOf, !pickRoads && !conquered(pickPlace));
+    if (chain === null) return null;
+    const keep = new Set<string>([pickPlace, ...chainOf(pickPlace, needsOf, buildsOf).below, ...buildsOf(pickPlace)]);
+    return { chain, dimmed: new Set([...map.towers.keys()].filter((id) => !keep.has(id))) };
+  }, [pickPlace, pickRoads, baseLayer.chain, island, map, mst, state]); // eslint-disable-line react-hooks/exhaustive-deps
   const layer = useMemo((): RegionLayer => ({
-    ...baseLayer, pathPick, chosenPath: lane ?? (wp !== null && wp.house !== true ? wp.section : null), mark: groundMark, pale: paleSet, next: nextSpot === null ? null : { x: nextSpot.x, y: nextSpot.y },
+    ...baseLayer, ...(pickChain === null ? {} : { chain: pickChain.chain, dimmed: pickChain.dimmed }),
+    pathPick, chosenPath: lane ?? (wp !== null && wp.house !== true ? wp.section : null), mark: groundMark, pale: paleSet,
+    /* while a step of the way is picked, its ring is the one ring on the ground (the next thing's light waits) */
+    next: nextSpot === null || (wp !== null && wp.house !== true) ? null : { x: nextSpot.x, y: nextSpot.y },
     ...(wanderers === undefined ? {} : { wanderers }), ...(guardMarks === undefined ? {} : { guardians: guardMarks }),
     gather: challenge !== null ? gatherAt : null, lightRun, gaveWay: challenge !== null ? gaveLog : []
-  }), [baseLayer, pathPick, lane, wp?.section, wp?.house, groundMark?.x, groundMark?.y, groundMark?.r, paleSet, nextSpot?.x, nextSpot?.y, wanderers, guardMarks, challenge, gatherAt, lightRun, gaveLog]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [baseLayer, pickChain, pathPick, lane, wp?.key, wp?.section, wp?.house, groundMark?.x, groundMark?.y, groundMark?.r, paleSet, nextSpot?.x, nextSpot?.y, wanderers, guardMarks, challenge, gatherAt, lightRun, gaveLog]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstFly = useRef(true);
   useEffect(() => {
@@ -894,26 +909,26 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     2026-12-25 (the owner: "I must really see the selected path or the selected tower") — A PICKED STEP OF THE WAY: no box covers it
     (the strip's buttons speak for it), the view stands in the region where it lies (its roads are drawn there: the region the step's
     towers share, else the top region of its tower) and the camera frames it in the free part of the stage above the strip (W1: `fly`
-    fits into the inset the strip makes). A saved way opened in the house: the house's box stays, the camera takes in the house and
-    the whole way. Letting go takes the marks away; the camera stays where it is.
+    fits into the inset the strip makes). A saved way opened in the house: only the marks — the house's box hangs above the house, so
+    the camera stays (a flight would carry the box out of the picture). Letting go takes the marks away; the camera stays where it is.
   */
   const wayPickKey = wp?.key ?? '';
   useEffect(() => {
-    if (wp === null) return;
-    const house = wp.house === true;
-    if (!house) closeBox();
+    if (wp === null || wp.house === true) return;
+    closeBox();
     const ids: string[] = wp.place === null ? [] : [wp.place];
     const sc = wp.section === null ? undefined : lines.sections.get(wp.section);
     if (sc !== undefined) for (const end of [sc.from, sc.to]) ids.push(endTower(lines, end));
-    if (house) for (const sid of wp.route) { const s = lines.sections.get(sid); if (s !== undefined) for (const end of [s.from, s.to]) ids.push(endTower(lines, end)); }
     const pts: (readonly [number, number])[] = ids.flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; });
-    if (house || (sc !== undefined && (sc.from === HOME || !island.pos.has(endTower(lines, sc.from))))) pts.push(island.home);
+    if (sc !== undefined && (sc.from === HOME || !island.pos.has(endTower(lines, sc.from)))) pts.push(island.home);
+    /* a tower: with what it stands on directly and is not yet held (its foundation drawn below it), as a chosen tower is framed */
+    if (wp.place !== null) for (const n of needsOf(wp.place)) { const q = conquered(n) ? undefined : island.pos.get(n); if (q !== undefined) pts.push(q); }
     const paths = ids.flatMap((id) => { const l = map.leafOf.get(id); return l === undefined ? [] : [pathTo(map, l)]; });
     let shared: string | null = null;
     for (let i = 0; paths.length > 0 && i < paths[0]!.length; i += 1) { const k = paths[0]![i]!; if (paths.every((x) => x[i] === k)) shared = k; else break; }
     const region = shared ?? paths[0]?.[0] ?? null;
     if (region !== null && region !== at && map.nodes.has(region)) { ownFlight.current = true; setAt(region); }
-    if (pts.length > 0) fly(boxAround(pts, house ? 120 : 150));
+    if (pts.length > 0) fly(boxAround(pts, 150));
   }, [wayPickKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Round 5 — "Pokaż całą drogę": the camera fits the whole way to the tower, across every region (from what is known, or Start). */
   const showWay = () => {
