@@ -38,7 +38,7 @@
  */
 
 import { freshAt, type GroupState } from './evidence';
-import { fitsAttempts, type Attempts, type LevelRuleIn } from './towers';
+import { fitsAttempts, type Attempts, type LevelRuleIn, type TowerState } from './towers';
 import { coverClosure, gaveKey, type ModelState, type ModelWorld } from './world';
 
 /* -- Shapes ------------------------------------------------------------------------------------------------------------------- */
@@ -186,6 +186,22 @@ export function lifeOf(w: ChallengeWorld, state: ModelState, tower: string): rea
 
 /** A guardian standing on the map (no challenge): one per tower that is not won — his lights, and whether his tower faded. */
 export interface StandingGuardian { readonly tower: string; readonly lights: number; readonly faded: boolean }
+
+/**
+ * 2026-12-25 (owner: "normally they are white, but when … I had conquered them, he gets a colour … green, yellow, orange or red, every
+ * gradient between, a consequence of how good I know his tower"; "the red ones stay red also during the contest") — A GUARDIAN'S TONE:
+ * null = white (his tower was never conquered); 0 … 1 = conquered once, by how well it is known now. Conquered: 0.3 + 0.7 × the share of
+ * its holding time still left (`validUntil` against `heldSince`, the same clock as `isFading`): just won 1 (green), half-way 0.65
+ * (yellow), near its end 0.3 (orange-red); nothing that expires: 1. Conquered once but passed (`peak` reached every level, `level` no
+ * longer): 0.3 × the share of its questions still fresh — red, a little warmer while some of it is still fresh. Pure.
+ */
+export function guardianTone(t: TowerState | undefined, now: number): number | null {
+  if (t === undefined || t.levels <= 0 || t.peak < t.levels) return null;
+  const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+  if (!t.conquered) return 0.3 * (t.groups > 0 ? clamp(t.fresh / t.groups) : 0);
+  if (t.validUntil === null || t.heldSince === null || !(t.validUntil > t.heldSince)) return 1;
+  return 0.3 + 0.7 * clamp((t.validUntil - now) / (t.validUntil - t.heldSince));
+}
 
 /** The guardians of `towers` outside a challenge (only towers that are not conquered; the map draws them inside a region). */
 export function standingGuardians(w: ChallengeWorld, state: ModelState, towers: readonly string[]): StandingGuardian[] {

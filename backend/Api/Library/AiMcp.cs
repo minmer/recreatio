@@ -193,7 +193,7 @@ public sealed partial class AiMcpTools
     public sealed record SchemaResult(IReadOnlyList<CollectionSchema> Collections);
     /* 2026-11-05 (Prompt 23, D6/D7) — Ref: der bleibende Name („@bosko/turyn"); mit includeData die Daten und je genannter Kennung ihr Name (Names). */
     public sealed record SearchHit(string Id, string Title, string Kind, string? Type, string? Key, string Collection, string Area, string Snippet, string Url,
-        string? Ref = null, JsonObject? Data = null, IReadOnlyDictionary<string, string>? Names = null, string? CollectionId = null);
+        string? Ref = null, JsonObject? Data = null, IReadOnlyDictionary<string, string>? Names = null, string? CollectionId = null, string? State = null);
     public sealed record SearchResult(string? Query, string Match, int Total, int Offset, int Limit, int? NextOffset, IReadOnlyList<SearchHit> Results, string? Note);
     /*
       2026-11-05 (Prompt 24) — CollectionId/Collection: in welchem Zbiór das Ziel liegt (bei einem Verweis in eine andere Baza: wie
@@ -207,7 +207,7 @@ public sealed partial class AiMcpTools
         string Id, string Title, string Kind, string KindId, IReadOnlyList<string> Kinds, string? Type, string? Key, string? Tell,
         string Collection, string CollectionId, string Part, string Area, string? UpdatedAt, string Url,
         JsonObject Data, JsonArray Schema, IReadOnlyList<LinkInfo> Links, IReadOnlyList<LinkInfo> LinkedFrom, string Text,
-        IReadOnlyList<TextRef> FullTexts, string? Ref = null, IReadOnlyDictionary<string, string>? Names = null);
+        IReadOnlyList<TextRef> FullTexts, string? Ref = null, IReadOnlyDictionary<string, string>? Names = null, string? State = null);
     /* 2026-10-24 — vollständige Texte der Werke. */
     public sealed record TextRef(string TextId, string Collection, int Parts, int Words);
     public sealed record TextPartInfo(string Key, string Label, double Order, string? First, string? Last, string? Pages, int Blocks, int Words);
@@ -456,7 +456,7 @@ public sealed partial class AiMcpTools
         if (collections is not null) wanted.AddRange(collections.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()));
         var (found, all) = AiAccess.FindIn(o.Items, query, wanted, kind);
         var page = found.Skip(offset).Take(limit).Select(i => new SearchHit(i.Id, i.Title, i.KindName, i.TypeName, i.Key, i.From.Name, i.From.AreaName,
-            AiAccess.Snippet(i.Plain, terms), o.Url(i), RefOf(i), includeData ? ObjectOf(i.Data) : null, includeData ? NamesOf(o, i) : null, Ids.ToText(i.From.LibraryId))).ToList();
+            AiAccess.Snippet(i.Plain, terms), o.Url(i), RefOf(i), includeData ? ObjectOf(i.Data) : null, includeData ? NamesOf(o, i) : null, Ids.ToText(i.From.LibraryId), i.State)).ToList();
         return new SearchResult(terms.Count == 0 ? null : query!.Trim(), terms.Count == 0 ? "list" : all ? "all words" : "some words (nothing had all of them)",
             found.Count, offset, limit, offset + limit < found.Count ? offset + limit : null, page,
             o.Missing.Count == 0 ? null : $"{o.Missing.Count} collection(s) have no snapshot yet; their entries are not searchable now.");
@@ -487,7 +487,7 @@ public sealed partial class AiMcpTools
                  Ids.ToText(b.From.From.LibraryId), b.From.From.Name, true, "ok", b.Target.Cross.Label))],
             AiAccess.Render(item, o),
             o.Texts.Where(t => t.Work == item.Id).Select(t => new TextRef(t.Id, t.From.Name, t.Parts.Count, t.Parts.Sum(x => x.Words))).ToList(),
-            RefOf(item), NamesOf(o, item));
+            RefOf(item), NamesOf(o, item), item.State);
     }
 
     [McpServerTool(Name = "get_related", Title = "Powiązane wpisy", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -792,6 +792,7 @@ public sealed partial class AiMcpTools
         if (item.TypeName is not null) metadata["type"] = item.TypeName;
         if (item.Key is not null) metadata["key"] = item.Key;
         if (item.UpdatedAt is not null) metadata["updatedAt"] = item.UpdatedAt;
+        if (item.State is not null) metadata["state"] = item.State;
         return new Document(item.Id, item.Title, AiAccess.Render(item, o), o.Url(item), metadata);
     }
 

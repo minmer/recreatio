@@ -146,6 +146,8 @@ public static partial class AiAccess
         /// <summary>2026-10-30 — der bleibende Name eines Eintrags einer Baza wiedzy aus einem Import (<c>_ref</c>, ohne „@") — so heisst er in <c>get_knowledge_setup</c>.</summary>
         public string? Ref { get; init; }
         public string? UpdatedAt { get; init; }
+        /// <summary>2026-12-25 — Library and Scriptorium: "finished" or "building" (being built), as the browser computed it (<c>library/finished.ts</c>).</summary>
+        public string? State { get; init; }
         public string[] Refs { get; init; } = [];
         public JsonElement Data { get; init; }
 
@@ -228,6 +230,7 @@ public static partial class AiAccess
                     Key = Str(e, "key"),
                     Ref = Str(e, "ref"),
                     UpdatedAt = Str(e, "updatedAt"),
+                    State = Str(e, "state") is "finished" or "building" ? Str(e, "state") : null,
                     Refs = Strs(e, "refs").Select(r => r.ToLowerInvariant()).ToArray(),
                     Canonical = part == "liturgy" && e.TryGetProperty("canonical", out var canonical) && canonical.ValueKind == JsonValueKind.Object ? canonical : default,
                     Data = e.TryGetProperty("data", out var data) ? data : default
@@ -719,6 +722,7 @@ public static partial class AiAccess
         sb.Append("Rodzaj: ").Append(item.KindName).Append(item.TypeName is null ? "" : $" ({item.TypeName})").Append('\n');
         sb.Append("Zbiór: ").Append(item.From.Name).Append(" — ").Append(PartLabel(item.From.Part)).Append(item.From.AreaName == "" ? "" : $", obszar {item.From.AreaName}").Append('\n');
         if (item.Key is not null) sb.Append("Klucz: ").Append(item.Key).Append('\n');
+        if (item.State is not null) sb.Append("Stan: ").Append(item.State == "finished" ? "gotowe (finished)" : "w budowie (being built)").Append('\n');
         if (item.Tell is not null) sb.Append("Wyróżnik: ").Append(item.Tell).Append('\n');
         sb.Append('\n');
         if (item.Data.ValueKind == JsonValueKind.Object)
