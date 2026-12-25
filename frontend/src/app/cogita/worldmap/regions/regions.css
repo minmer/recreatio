@@ -274,13 +274,48 @@
 .rg-lights .wk-btn, .rg-book-leave .wk-btn { min-height: 2.75rem; }
 .rg-book-leave { margin-top: var(--wk-space-3); }
 
-/* 2026-12-24 (GUARDIANS-ORDER §6) — a challenge's moment: the questions stay mounted, unseen; one quiet line over the map. */
+/* 2026-12-24 (GUARDIANS-ORDER §6) — a challenge's moment: the questions stay mounted, unseen; one quiet line. */
 .rg-run.is-away { visibility: hidden; pointer-events: none; }
 .rg-moment { position: absolute; left: 0; right: 0; bottom: calc(var(--rg-dock-b, 0px) + var(--wk-space-3)); z-index: 8; display: flex; justify-content: center; padding: 0 var(--wk-space-3); pointer-events: none; }
 .rg-moment > * { pointer-events: auto; }
-/* P6 (owner 2026-12-24) — the guardians' arena between the questions: one band in the middle of the stage over the still map (a light
-   veil calms it), the answer's line below it (.rg-moment). It only fades in and out (M3: a window fades; off: at once). */
-.rg-arena { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: calc(var(--rg-tt, 0px) + var(--wk-space-3)) var(--wk-space-3) calc(var(--rg-dock-b, 0px) + 5.5rem); background: color-mix(in srgb, var(--wk-surface) 55%, transparent); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--mo-change) var(--mo-out), visibility var(--mo-change); }
-.rg-arena.is-shown { opacity: 1; visibility: visible; }
-.rg-arena > .cg-arena { width: min(100%, 48rem); box-shadow: var(--wk-shadow-pop); }
-.rg-arena.is-shown > .cg-arena { pointer-events: auto; }
+/*
+ * 2026-12-25 (owner: "this should be the main background during the conquering … full screen"; documentation/world-map/ARENA.md) —
+ * THE CHALLENGE SCREEN: the arena is the whole screen's background, the question card stands in front of it. Phone (portrait): the
+ * arena above, the card below it; wide: the arena on the left, the card on the right. It fades in over the map (M3: a window only
+ * fades, .mo-fade) and fades out when it ends (.is-leaving, --mo-close); off: at once. The learner's tries stand at the arena's foot.
+ */
+.rg-duel {
+  z-index: 9; display: grid; grid-template-rows: minmax(0, 44fr) minmax(0, 56fr); grid-template-columns: minmax(0, 1fr); flex-direction: initial;
+  background: linear-gradient(to bottom, #e7ecef 0%, #e1e6e6 55%, #d9ddd6 100%); color: var(--wk-ink); touch-action: manipulation;
+}
+.rg-duel.is-dark { background: linear-gradient(to bottom, #161c2a 0%, #121723 60%, #0f131c 100%); }
+.rg-duel.is-leaving { opacity: 0; pointer-events: none; transition: opacity var(--mo-close) var(--mo-out); }
+.rg-duel-arena { position: relative; min-height: 0; min-width: 0; display: grid; padding-top: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)); }
+.rg-duel-arena > .cg-arena { height: 100%; border-radius: 0; background: none; }
+.rg-duel-arena > .cg-arena.mo-fade { animation-duration: var(--mo-open); }
+.rg-duel-foot { position: absolute; left: 0; right: 0; bottom: var(--wk-space-2); z-index: 2; display: flex; justify-content: center; padding: 0 var(--wk-space-3); pointer-events: none; }
+.rg-duel > .rg-run { position: relative; inset: auto; z-index: 1; display: grid; align-content: start; justify-items: center; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-2) var(--wk-space-3) calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-3)); background: none; }
+.rg-duel > .rg-run > * { width: min(100%, 40rem); }
+/* The card in front of the arena: one calm surface. */
+.rg-duel .cg-ch-run, .rg-duel .cg-ch-panel { box-sizing: border-box; }
+.rg-duel .cg-ch-screen:not(.is-away) .cg-ch-card { padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+.rg-duel .cg-ch-panel { margin-top: 0; box-shadow: var(--wk-shadow-pop); }
+.rg-duel .cg-ch-top { position: static; }
+/* The moment's line where the card stood (a tap on it skips). */
+.rg-duel-line { display: flex; justify-content: center; align-items: start; min-height: 0; padding-top: var(--wk-space-3); }
+@media (min-width: 52rem) and (min-aspect-ratio: 1/1) {
+  .rg-duel { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(22rem, 40%); }
+  .rg-duel-arena { padding-top: 0; }
+  .rg-duel > .rg-run { align-content: center; padding-top: calc(var(--rg-tt, 0px) + var(--wk-space-3)); }
+  .rg-duel-foot { bottom: var(--wk-space-4); }
+}
+/* The learner's tries (TriesBar): small lights, a spent one hollow; many: one bar with "left of all". */
+.rg-tries { display: inline-flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 86%, transparent); box-shadow: var(--wk-shadow-pop); color: var(--wk-ink-2); font-size: var(--wk-text-xs); pointer-events: auto; }
+.rg-tries-word { font-weight: 600; }
+.rg-tries-dots { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.rg-try { position: relative; width: 0.7rem; height: 0.7rem; border-radius: 50%; box-sizing: border-box; border: 1.5px solid hsl(40 45% 46% / 0.75); background: none; }
+.rg-try.is-on { background: hsl(46 92% 66%); border-color: hsl(40 55% 44% / 0.7); box-shadow: 0 0 0 2px hsl(46 92% 74% / 0.3); }
+.rg-try-ghost { position: absolute; inset: -1.5px; border-radius: 50%; background: hsl(46 92% 66%); pointer-events: none; }
+.rg-tries-bar { position: relative; display: inline-grid; align-items: center; min-width: 7rem; height: 1.1rem; border-radius: var(--wk-radius-pill); border: 1.5px solid hsl(40 45% 46% / 0.75); overflow: hidden; }
+.rg-tries-fill { position: absolute; inset: 0; background: hsl(46 92% 66%); transform-origin: left; transform: scaleX(var(--rg-tries-k, 1)); transition: transform var(--mo-open) var(--mo-out); }
+.rg-tries-count { position: relative; padding: 0 var(--wk-space-2); color: var(--wk-ink); font-variant-numeric: tabular-nums; text-align: center; }

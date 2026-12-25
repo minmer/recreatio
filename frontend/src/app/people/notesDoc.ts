@@ -9,7 +9,16 @@
 
 import { refKey, type PersonRef, type PersonRefKind } from './refs';
 
-export const NOTES_KIND = 'people-notes';
+/**
+ * Die Art, die der Browser schreibt. Seit 2026-12-25 kennt das Dokument mehr Arten von Einträgen (`contact`,
+ * `household`) und behält solche, die es nicht kennt; damit ein Tab der älteren Seite sie nicht wegwirft, trägt es
+ * einen neuen Namen: die ältere Seite erkennt ihn nicht, zeigt dann keine Notizen und schreibt keine (`unreadable` in
+ * `notes.ts`). Zurück auf die ältere Seite heisst: diese Notizen sind dort verborgen, nicht verloren.
+ */
+export const NOTES_KIND = 'people-notes-2';
+
+/** Die Art vor 2026-12-25 — gelesen, nie mehr geschrieben. */
+export const NOTES_KIND_OLD = 'people-notes';
 
 export type Verdict = 'same' | 'different';
 
@@ -38,7 +47,10 @@ export interface PeopleNotes {
 
 export const emptyNotes = (): PeopleNotes => ({ kind: NOTES_KIND, v: 1, pairs: [], notes: [] });
 
-const REF = /^(person|seat|link):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/** Jeder Eintrag der Form `art:kennung` (beim Haushalt `#mensch`) bleibt — auch einer, dessen Art dieser Browser nicht kennt. */
+const REF = new RegExp(`^[a-z]{2,20}:${UUID}(#${UUID})?$`);
+const KNOWN = new RegExp(`^(person|seat|link|contact):(${UUID})$|^household:(${UUID})#(${UUID})$`);
 
 /** Höchstens so lang ist eine Notiz (das Dokument bleibt klein; der Dienst nimmt 2 MB). */
 export const NOTE_MAX = 2000;
@@ -46,7 +58,7 @@ export const NOTE_MAX = 2000;
 /** Was im Bereich lag, als Dokument — was nicht passt, fällt weg; etwas ganz anderes ist „keine Notizen". */
 export function notesOf(raw: unknown): PeopleNotes | null {
   const doc = raw as Partial<PeopleNotes> | null;
-  if (doc === null || typeof doc !== 'object' || doc.kind !== NOTES_KIND) return null;
+  if (doc === null || typeof doc !== 'object' || (doc.kind !== NOTES_KIND && (doc.kind as string) !== NOTES_KIND_OLD)) return null;
   const pairs = Array.isArray(doc.pairs) ? doc.pairs.filter((p): p is NotePair => p !== null && typeof p === 'object'
     && REF.test(p.a) && REF.test(p.b) && p.a < p.b && (p.verdict === 'same' || p.verdict === 'different') && typeof p.at === 'string') : [];
   const notes = Array.isArray(doc.notes) ? doc.notes.filter((n): n is PersonNote => n !== null && typeof n === 'object'
@@ -54,10 +66,12 @@ export function notesOf(raw: unknown): PeopleNotes | null {
   return { kind: NOTES_KIND, v: 1, pairs: pairs.map((p) => ({ ...p, note: typeof p.note === 'string' && p.note !== '' ? p.note : null })), notes };
 }
 
+/** Ein gespeicherter Schlüssel als Eintrag — `null` für eine Art, die dieser Browser nicht kennt (sie bleibt im Dokument). */
 export const refOfKey = (key: string): PersonRef | null => {
-  if (!REF.test(key)) return null;
-  const at = key.indexOf(':');
-  return { kind: key.slice(0, at) as PersonRefKind, id: key.slice(at + 1) };
+  const m = KNOWN.exec(key);
+  if (m === null) return null;
+  if (m[3] !== undefined) return { kind: 'household', id: m[3], place: m[4]! };
+  return { kind: key.slice(0, key.indexOf(':')) as PersonRefKind, id: m[2]! };
 };
 
 const ordered = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);

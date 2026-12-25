@@ -96,13 +96,19 @@ export function sameTarget(a: Address, b: Address): boolean {
   return writeAddress(withPlace(a, null)) === writeAddress(withPlace(b, null));
 }
 
-/** A person ref (`people/refs.ts`) as an address, and back. */
-export const addressOfPerson = (ref: { readonly kind: 'person' | 'seat' | 'link'; readonly id: string }, place: string | null = null): string =>
-  writeAddress({ kind: ref.kind, id: ref.id, place });
+/** The kinds of address that name a person (`people/refs.ts`). A person of the register is `household:<id>#<person id>`. */
+export const PERSON_KINDS = ['person', 'seat', 'link', 'contact', 'household'] as const;
+type PersonKind = (typeof PERSON_KINDS)[number];
+interface PersonTarget { readonly kind: PersonKind; readonly id: string; readonly place?: string }
 
-export function personOfAddress(text: unknown): { kind: 'person' | 'seat' | 'link'; id: string } | null {
+/** A person ref as an address, and back (`place`: where in it — for a household the person, then nothing more). */
+export const addressOfPerson = (ref: PersonTarget, place: string | null = null): string =>
+  writeAddress({ kind: ref.kind, id: ref.id, place: ref.kind === 'household' ? (ref.place ?? null) : place });
+
+export function personOfAddress(text: unknown): { kind: PersonKind; id: string; place?: string } | null {
   const address = readAddress(text);
-  return address !== null && (address.kind === 'person' || address.kind === 'seat' || address.kind === 'link')
-    ? { kind: address.kind, id: address.id }
-    : null;
+  if (address === null || !(PERSON_KINDS as readonly string[]).includes(address.kind) || !('id' in address)) return null;
+  if (address.kind !== 'household') return { kind: address.kind as PersonKind, id: address.id };
+  const person = (address.place ?? '').toLowerCase();
+  return ID.test(person) ? { kind: 'household', id: address.id, place: person } : null;
 }
