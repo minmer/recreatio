@@ -18,9 +18,9 @@
  *             prior is moved by that octave instead of "repairing" the whole take;
  *   path      Viterbi over the states of each voiced run; a hop moves at a Gaussian cost (40 ct) with a wide tail (2 % weight,
  *             e^{−|Δ|/150 ct}) for leaps — an octave jump costs ~ 12 nats, so a short flip is outvoted by its neighbours;
- *   output    the conf-weighted mean of the trackers' values at the chosen state (octave-shifted ones count half), a candidate's
- *             own pitch when no tracker is there. With one tracker and no prior the track is returned as it is (nothing to add:
- *             pYIN's own HMM already used its candidates).
+ *   output    the first track's value at the chosen state (pYIN: the precise one), else the conf-weighted mean of the others'
+ *             values there (octave-shifted ones count half), a candidate's own pitch when no tracker is there. With one tracker
+ *             and no prior the track is returned as it is (nothing to add: pYIN's own HMM already used its candidates).
  *
  * Pure; runs in workers and in Node.
  */
@@ -205,8 +205,9 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
     const s = pick[i]!;
     if (s < 0 || isVoiced[i] === 0) continue;
     const c = st[i * MAX_STATES + s]!;
-    let sum = 0, wsum = 0, confSum = 0, one = NaN, count = 0;
-    for (const g of grid) {
+    let sum = 0, wsum = 0, confSum = 0, one = NaN, count = 0, first = NaN;
+    for (let k = 0; k < nk; k += 1) {
+      const g = grid[k]!;
       const v = g.cents[i]!;
       if (Number.isNaN(v)) continue;
       for (const o of OCTAVES) {
@@ -214,9 +215,14 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
         const w = Math.max(0.05, g.conf[i]!) * (o === 0 ? 1 : 0.5);
         sum += (v + o) * w; wsum += w; confSum += g.conf[i]! * (o === 0 ? 1 : 0.5);
         one = v + o; count += 1;
+        if (k === 0) first = v + o;
         break;
       }
     }
+    /* The first track (pYIN) gives the value wherever it is at the chosen state: on the benchmark's stable notes it is within
+       0.4 ct, the neural trackers up to 16–30 ct off on the same notes (models area). They decide voicing and octave with it,
+       and give the value only where pYIN has none. */
+    if (count > 1 && !Number.isNaN(first)) { one = first; count = 1; }
     if (count === 0) {
       outCents[i] = c;
       const cs = candAt(i);

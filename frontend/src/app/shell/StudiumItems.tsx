@@ -2,6 +2,9 @@ import { useId, type ReactNode } from 'react';
 
 import type { NavEntry } from './WorkspaceFrame';
 
+/** The places placed above by name; anything else in the work section follows them. */
+const GROUPED: ReadonlySet<string> = new Set(['library', 'knowledge', 'learn', 'scriptorium']);
+
 /** The same Studium hierarchy in the sidebar and the phone menu. */
 export function StudiumItems({ entries, renderItems }: {
   entries: readonly NavEntry[];
@@ -22,6 +25,8 @@ export function StudiumItems({ entries, renderItems }: {
         </li>
       )}
       {renderItems(entries.filter((one) => one.place === 'scriptorium'))}
+      {/* Every other part (the Cantorium, 2026-12-25) after the Scriptorium, in the order given. */}
+      {renderItems(entries.filter((one) => !GROUPED.has(one.place)))}
     </>
   );
 }

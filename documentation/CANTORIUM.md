@@ -278,3 +278,6 @@ calibration wizard, no tier C.
 34. **The live tracker** (karaoke line while recording) is an own streaming YIN (`dsp/live.ts`, 10 ms frames, 48 → 12 kHz)
     beside the capture; SwiftF0 runs only on whole windows and PESTO is LGPL. It drops analysis frames when behind, never audio.
 35. **A harmony fitted to its guide** follows the guide's timing only; the pitch pull is on by default for doubles alone.
+36. **Neural pitch trackers never give the value.** Fused with pYIN (`dsp/f0.ts`), they vote on voicing and octave; the pitch
+    is pYIN's wherever it has one. Measured on the stable synthetic notes: pYIN within 0.4 ct, SwiftF0, FCPE and CREPE tiny up
+    to 16–30 ct off (worst at 42–45 Hz).

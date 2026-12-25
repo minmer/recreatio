@@ -151,6 +151,7 @@ export async function run(kit) {
     export { calibrate } from '${kit.APP}cantorium/models/f0Frames';
     export { sha256Hex } from '${kit.APP}cantorium/models/loader';
     export { trackPyin } from '${kit.APP}cantorium/dsp/pyin';
+    export { fuseF0 } from '${kit.APP}cantorium/dsp/f0';
     export { decompose } from '${kit.APP}cantorium/dsp/decompose';
     export { lpcFormants } from '${kit.APP}cantorium/dsp/lpc';
     export { synthVoice } from '${kit.APP}cantorium/bench/synthVoice';
@@ -389,9 +390,16 @@ export async function run(kit) {
   const one = (id) => Object.values(runners[id])[0];
 
   /* -- 6a. f0: the stable-note and vibrato material of the pitch area, every tracker against the truth, pYIN beside them. -------- */
-  const trackers = [['pyin', null], ...['swiftf0', 'crepe-tiny', 'fcpe', 'rmvpe'].filter((id) => runners[id] !== undefined).map((id) => [id, one(id)])];
+  const neural = ['swiftf0', 'crepe-tiny', 'fcpe', 'rmvpe'].filter((id) => runners[id] !== undefined).map((id) => [id, one(id)]);
+  /* Each model alone, and fused with pYIN the way the analysis uses it (`dsp/f0.ts`: pYIN gives the value, the model helps with
+     voicing and octave): the fused rows must keep the pitch target. */
+  const trackers = [['pyin', null], ...neural, ...neural.map(([id, run]) => [`pyin+${id}`, run])];
   const track = async (id, run, audio, a4) => {
     if (id === 'pyin') return m.trackPyin(audio, SR, { a4 }).track;
+    if (id.startsWith('pyin+')) {
+      const p = m.trackPyin(audio, SR, { a4 });
+      return m.fuseF0([p.track, await track(id.slice(5), run, audio, a4)], p.candidates, null);
+    }
     if (id === 'swiftf0') return m.trackSwiftF0(run, audio, SR, { a4 });
     return (await m.trackSalience(id, run, audio, SR, a4)).track;
   };
@@ -448,12 +456,12 @@ export async function run(kit) {
       }
     }
     const fmeasure = (2 * tp) / Math.max(1, 2 * tp + fn + fp);
-    R(`f0 ${id}: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at ${worstAt || '—'})`, worst, 'ct', '≤ 3 (pitch target)', null);
+    R(`f0 ${id}: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at ${worstAt || '—'})`, worst, 'ct', '≤ 3 (pitch target)', id.startsWith('pyin+') ? worst <= 3 : null);
     R(`f0 ${id}: stable notes within ±3 ct / off by > 50 ct / without pitch (${[...missed].map((hz) => `${hz} Hz`).join(', ') || 'none'})`, `${inside} / ${gross} / ${none}`, `of ${notes}`, 'measured', null);
     R(`f0 ${id}: frames found in the stable parts`, (100 * found) / Math.max(1, all), '%', 'measured', null);
     R(`f0 ${id}: voicing F-measure / octave errors`, `${fmeasure.toFixed(3)} / ${((100 * oct) / Math.max(1, tp)).toFixed(2)} %`, '', 'measured', null);
     R(`f0 ${id}: vibrato rate / extent error via decompose (max; ${missingVib} notes without vibrato found)`, `${rateErr.toFixed(3)} Hz / ${(100 * extErr).toFixed(1)} %`, '', '±0.2 Hz / ±10 %', null);
-    R(`f0 ${id}: time per minute of 48 kHz audio (${id === 'pyin' ? 'JS' : 'ORT WASM, 1 thread'})`, (ms / seconds) * 60 / 1000, 's/min', '3 min ≤ 15 s → ≤ 5 s/min', null);
+    R(`f0 ${id}: time per minute of 48 kHz audio (${id === 'pyin' ? 'JS' : id.startsWith('pyin+') ? 'both' : 'ORT WASM, 1 thread'})`, (ms / seconds) * 60 / 1000, 's/min', '3 min ≤ 15 s → ≤ 5 s/min', null);
   }
   if (runners.swiftf0 !== undefined) {
     /* The 30 s windows with context give the same frames as one pass over the whole input. */

@@ -171,7 +171,18 @@ if (process.env.NO_BROWSER !== '1') {
     const rect = async (api, sel) => JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; })())`));
     const tap = async (api, x, y, touch) => { if (touch) { await api.touch('touchStart', [[x, y]]); await sleep(40); await api.touch('touchEnd', []); } else await api.click(x, y); };
     const throttle = (api, rate) => api.send('Emulation.setCPUThrottlingRate', { rate });
-    const standing = (api) => api.until(`(() => { const b = document.querySelector('.rg-box:not([inert])'); return b !== null && b.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') && !(window.__m3 && window.__m3.busy()); })()`, 8000);
+    /* 2026-12-25 — "stands" also means the box no longer travels with the camera (the glide to the tower can outlast the box's own
+       animations, most at CPU 4×): the same place twice, 150 ms apart. A tap measured while it still moved went to the map and closed it. */
+    const standing = async (api) => {
+      const calm = await api.until(`(() => { const b = document.querySelector('.rg-box:not([inert])'); return b !== null && b.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') && !(window.__m3 && window.__m3.busy()); })()`, 8000);
+      let last = null;
+      for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(150)) {
+        const at = await api.eval(`(() => { const b = document.querySelector('.rg-box:not([inert])'); if (b === null) return null; const r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })()`);
+        if (at !== null && at === last) return calm;
+        last = at;
+      }
+      return false;
+    };
     const openMore = async (api, touch) => {
       const at = await rect(api, '.rg-box [data-rg-action="more"]');
       if (at === null) return false;
