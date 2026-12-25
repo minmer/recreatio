@@ -1241,6 +1241,14 @@
       "readSig": {
         "label": "Przeczytana wersja",
         "says": "Wersja tekstu, która została przeczytana (ustawia aplikacja)"
+      },
+      "topics": {
+        "label": "Tematy",
+        "says": "Słowa, o których jest ta część: teksty z jednym z tych tematów pojawiają się obok (indeks pytań lub okazji)"
+      },
+      "about": {
+        "label": "Wpisy wiedzy",
+        "says": "O czym jest ta część, jako wpisy baz wiedzy: „@nazwa\" lub identyfikatory; teksty wskazujące te same wpisy pojawiają się obok"
       }
     }
   },

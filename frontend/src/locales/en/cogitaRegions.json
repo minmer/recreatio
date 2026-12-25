@@ -321,25 +321,11 @@
     "allDone": "Everything is conquered and nothing fades.",
     "openWorkshop": "Workshop: {name}",
     "hearAgain": "Hear again: {name}",
-    "chooseLine": "Where next? Choose a region:",
-    "beginChoose": "Where to begin? Choose a region:",
-    "beginAt": "Begin here: {name}",
-    "begin": "Begin",
-    "continue": "Continue",
-    "else": "Something else",
     "guide": "Guide",
     "train": "Get to know",
     "attack": "Challenge",
     "more": "More",
     "back": "Back",
-    "altFading": {
-      "one": "A short round: {count} tower is fading",
-      "other": "A short round: {count} towers are fading"
-    },
-    "altTower": "Try {name}",
-    "altListen": "Listen: {name}",
-    "altKnown": "I already know some of this",
-    "altKnownTitle": "What do you already know?",
     "endingWaits": "The ending waits for: {list}"
   },
   "step": {

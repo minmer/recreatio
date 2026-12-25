@@ -426,11 +426,37 @@ const dataAttrs = (attrs: MarkupAttrs | undefined): Record<string, string> =>
   attrs === undefined ? {} : Object.fromEntries(Object.entries(attrs).filter(([k]) => /^[a-z][a-z0-9-]{0,30}$/.test(k)).map(([k, v]) => [`data-${k}`, v]));
 
 /**
+ * 2026-12-25 (Circles) — WHAT NARROWER CIRCLES PUT INTO THE NAMED OPEN PLACES of the text being drawn (`additions.ts` `combine`).
+ * Given only where the reader reads those circles; everybody else gets no provider and sees the description. `mark`: the small
+ * mark with the circle's name (never colour alone).
+ */
+export interface PlaceFills {
+  readonly fills: ReadonlyMap<string, readonly { readonly value: unknown; readonly from: string }[]>;
+  readonly mark: (libraryId: string) => ReactNode;
+}
+export const PlaceFillsContext = createContext<PlaceFills | null>(null);
+
+/**
  * 2026-12-23 — AN OMITTED PASSAGE (`::: pominięte {źródło="@…" powód="…"}`): a quiet box „Pominięte" with what was left out,
  * why, and where it comes from. The same for the author and for readers: inside stands only a description, never the text.
+ * 2026-12-25 — a NAMED place (`miejsce="…"`) filled by a circle this reader reads: the filling stands there, with its mark.
  */
 function Omitted({ block: b, look, notes, prefix, path }: { block: Extract<Block, { t: 'omitted' }>; look: Lookup; notes: Notes | null; prefix: string; path: ReadonlySet<string> }) {
   const t = useT();
+  const placed = useContext(PlaceFillsContext);
+  const filled = b.place === '' || placed === null ? [] : (placed.fills.get(b.place) ?? []).filter((f) => typeof f.value === 'string' && f.value.trim() !== '');
+  if (filled.length > 0) {
+    return (
+      <div className="lib-filled" data-markup-filled={b.place}>
+        {filled.map((f, i) => (
+          <section key={i} className="lib-filled-part" data-filled-from={f.from}>
+            <p className="lib-filled-head">{placed!.mark(f.from)}</p>
+            <Blocks blocks={parseMarkup(f.value as string)} look={look} notes={notes} prefix={prefix} path={path} />
+          </section>
+        ))}
+      </div>
+    );
+  }
   const target = b.source === '' ? undefined : refTarget(look, b.source);
   const work = workBehind(target, look);
   const source = b.source === '' ? (b.sourceText === '' ? null : <span className="lib-ref">{b.sourceText}</span>)

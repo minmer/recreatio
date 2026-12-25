@@ -51,6 +51,18 @@
       "few": "{count} teksty, jeszcze bez miejsca posługi",
       "many": "{count} tekstów, jeszcze bez miejsca posługi",
       "other": "{count} tekstu, jeszcze bez miejsca posługi"
+    },
+    "tematTopics": {
+      "one": "{count} temat z moich tekstów",
+      "few": "{count} tematy z moich tekstów",
+      "many": "{count} tematów z moich tekstów",
+      "other": "{count} tematu z moich tekstów"
+    },
+    "dlaKogoAudiences": {
+      "one": "{count} grupa odbiorców",
+      "few": "{count} grupy odbiorców",
+      "many": "{count} grup odbiorców",
+      "other": "{count} grupy odbiorców"
     }
   },
   "search": {
@@ -96,5 +108,14 @@
     "quote": "Cytuj",
     "quoted": "Odnośnik skopiowany: wklej go do tekstu."
   },
-  "where": "Gdzie co jest"
+  "where": "Gdzie co jest",
+  "themes": {
+    "filter": "Znajdź temat",
+    "all": {
+      "one": "Pokaż {count} temat",
+      "few": "Pokaż wszystkie {count} tematy",
+      "many": "Pokaż wszystkie {count} tematów",
+      "other": "Pokaż wszystkie {count} tematu"
+    }
+  }
 }

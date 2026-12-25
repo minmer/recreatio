@@ -13,7 +13,7 @@ import { placedBase } from './namePlaces';
 import type { ReactNode } from 'react';
 
 import { IsbnTools, NumberTools, savePersons } from './BookLookup';
-import { containerPath, type OpenLibrary } from './library';
+import type { OpenLibrary } from './library';
 import { exportLibrary, libraryDescription, planLibraryImport } from './libraryJson';
 import { isLibraryKind, isMusic, kindOf, str, WORK_TYPES, type EntryData } from './libraryKinds';
 import { MusicFiles } from './MusicFiles';
@@ -23,6 +23,7 @@ import { viewPath } from '../routes';
 import { useT } from '../core/i18n';
 import { QuoteIntake } from './QuoteIntake';
 import { AreaBox } from './LibraryAreaBox';
+import { CircleTools } from './CircleTools';
 import { DeleteBox, EntryJson, KeyBox, type EntryFormat } from './LibraryEntryBoxes';
 import { PassageBox, Relations } from './LibraryRelations';
 import { KnowledgeBox, KnowledgeLine } from './LibraryKnowledge';
@@ -30,6 +31,7 @@ import { FieldList } from './LibraryFields';
 import { useEntryDraft } from './entryDraft';
 import { MergeBox } from './DuplicateBoxes';
 import { SourceBox, type SourceTargets } from './SourceBox';
+import { ThingElsewhere } from './AdditionEditor';
 
 /** Die Liste, zu der eine Art gehört (`#/workspace/library/<id>/<reiter>`). */
 const LIBRARY_TAB: Readonly<Record<string, string>> = { work: 'zrodla', quote: 'cytaty', person: 'osoby' };
@@ -60,7 +62,8 @@ export function LibraryEditor({ store, library, entryId, kind, preset = {}, sour
   /* 2026-10-22 — ein Eintrag einer anderen lesbaren Bibliothek wird dort bearbeitet. */
   const home = entryId === null || existing !== undefined ? undefined : store.homeOf(entryId);
   if (entryId !== null && home !== undefined) {
-    return <p className="wk-note">{t('library.editor.elsewhere')} <a href={containerPath(home.libraryId, entryId)}>{t('library.editor.openThere')}</a></p>;
+    /* 2026-12-25 (Circles) — a thing of a wider circle: readable, marked, and what this circle adds to it. */
+    return <ThingElsewhere store={store} library={library} entryId={entryId} homeId={home.libraryId} elsewhere={t('library.editor.elsewhere')} openThere={t('library.editor.openThere')} />;
   }
   if (entryId !== null && existing === undefined) {
     return <p className="wk-empty">{t('library.editor.missing')} <a href={viewPath('library', library.libraryId)}>{t('librarySource.reader.backToLibrary')}</a></p>;
@@ -146,6 +149,7 @@ function Editor({ store, library, existing, kind, preset, sources }: {
             }} />
           )}
           {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
+          {saved !== undefined && !readOnly && <CircleTools store={store} library={library} entry={saved} />}
           {saved !== undefined && kind === 'work' && !music && <SourceBox store={store} library={library} work={saved} targets={sources} />}
           {saved !== undefined && kind === 'work' && saved.data.workType === 'bible' && <PassageBox store={store} work={saved} />}
           {/* 2026-10-25 (Wywód) — was eine lesbare Baza wiedzy über dieses Werk erklärt (ihre Wejścia), als Knöpfe; nichts davon liegt hier. */}

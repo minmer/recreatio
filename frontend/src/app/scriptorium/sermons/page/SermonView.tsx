@@ -46,6 +46,7 @@ import { usePageBus } from './pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './SermonViews';
 import { TextFactsLine } from './TextFacts';
 import { FinishBar } from '../../workshop/FinishBar';
+import { AdditionsBox, CircleFills } from '../../../library/CircleUi';
 
 export function SermonView({ desk, textId, view, point, delivery }: { desk: SermonDesk; me: Me; who: Who; textId: string; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
   const t = useT();
@@ -129,6 +130,8 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
     <PlayerBusContext.Provider value={pb.bus}>
       <AccentScope at={pictureOfText(text, sermon.places, store)} className="sm-pg">
         <article className="sm-pg-page" data-sermon-page={text.id} data-sermon-view={shown}>
+          {/* 2026-12-25 (Circles) — what the readable narrower circles put into the named places of this text */}
+          <CircleFills entry={text} here={desk.library.libraryId} store={store}>
           <Header desk={desk} sermon={sermon} openFile={openFile} />
 
           <Konspekt sermon={sermon} desk={desk} />
@@ -163,10 +166,12 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
             </div>
           </section>
 
+          <AdditionsBox entry={text} here={desk.library.libraryId} store={store} />
           <MaterialsAndParallels desk={desk} sermon={sermon} openFile={openFile} />
           <Companions desk={desk} sermon={sermon} openFile={openFile} />
           <SharedParts desk={desk} sermon={sermon} blocks={flat.filter((p) => p.include !== null).map((p) => ({ id: p.include!, title: p.text, point: p.id }))} />
           <Prepared desk={desk} sermon={sermon} points={flat.length} />
+          </CircleFills>
         </article>
       </AccentScope>
     </PlayerBusContext.Provider>

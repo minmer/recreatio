@@ -37,6 +37,14 @@
     "drogaNone": {
       "one": "{count} Text, noch kein Dienstort",
       "other": "{count} Texte, noch kein Dienstort"
+    },
+    "tematTopics": {
+      "one": "{count} Thema aus meinen Texten",
+      "other": "{count} Themen aus meinen Texten"
+    },
+    "dlaKogoAudiences": {
+      "one": "{count} Zielgruppe",
+      "other": "{count} Zielgruppen"
     }
   },
   "search": {
@@ -82,5 +90,12 @@
     "quote": "Zitieren",
     "quoted": "Der Verweis ist kopiert: in einen Text einfügen."
   },
-  "where": "Wo ist was"
+  "where": "Wo ist was",
+  "themes": {
+    "filter": "Thema suchen",
+    "all": {
+      "one": "Alle {count} Thema zeigen",
+      "other": "Alle {count} Themen zeigen"
+    }
+  }
 }

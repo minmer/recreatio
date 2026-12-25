@@ -36,6 +36,7 @@ import { fileUrl, removeFile, uploadFile } from '../cogita/files';
 import { fileFits, goesPieced, isPiecedRef, limitMb } from '../cogita/media/fileLimit';
 import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
+import { ADDITION_KIND } from './additions';
 import { openVersion, type VersionRow } from '../cogita/versions';
 import { fold } from '../shell/search';
 
@@ -607,6 +608,11 @@ export class LibraryStore implements Lookup {
   /** Open a selected earlier envelope using the existing Library revision service. */
   async version(id: string, revision: VersionRow): Promise<EntryDoc | null> {
     if (this.own(id) === undefined) throw new WorkspaceError(t('liturgy.errors.missing_entry'));
+    return openVersion(this.libraryId, id, revision.version, await this.keysFor([revision.epoch]));
+  }
+
+  /** 2026-12-25 (order „Circles”, 0158) — a version an entry left here when it moved to another circle (it is no longer this store's own). */
+  async versionLeft(id: string, revision: VersionRow): Promise<EntryDoc | null> {
     return openVersion(this.libraryId, id, revision.version, await this.keysFor([revision.epoch]));
   }
 
@@ -1186,6 +1192,13 @@ export class LibraryStore implements Lookup {
    * dieser Bibliothek liegen: sie gehören ihm allein und gehen mit ihm — beim Löschen weg, beim Umzug mit.
    */
   private ownFiles(entry: Pick<Entry, 'kind' | 'data'> | undefined): MediaRef[] {
+    /* 2026-12-25 (order „Circles") — an addition holds files in its list items (a score, a recording that stays private). */
+    if (entry !== undefined && entry.kind === ADDITION_KIND) {
+      const lists = entry.data.items;
+      const all = typeof lists === 'object' && lists !== null && !Array.isArray(lists) ? Object.values(lists as Record<string, unknown>) : [];
+      return all.flatMap((list) => (Array.isArray(list) ? list : [])).flatMap((item) => (typeof item === 'object' && item !== null ? Object.values(item as Record<string, unknown>) : []))
+        .flatMap((v) => { const ref = mediaOf(v); return ref !== null && (ref.library ?? this.libraryId) === this.libraryId ? [ref] : []; });
+    }
     const def = entry === undefined ? undefined : kindOf(entry.kind);
     if (entry === undefined || def === undefined) return [];
     const out: MediaRef[] = [];
@@ -1337,7 +1350,9 @@ export class LibraryStore implements Lookup {
     const newest = await target.writeKey();
     const kind = as?.kind ?? entry.kind;
     /* 2026-10-26 — die eigenen Dateien ziehen mit (die Musik): drüben neu versiegelt, hier nach dem Umzug entfernt. */
-    const left = this.ownFiles(entry);
+    /* 2026-12-25 (order „Circles", package 4) — moved as `as`: only the files that go along leave; the rest stays with the addition here. */
+    const going = as === undefined ? null : new Set(this.ownFiles({ kind, data: as.data }).map((f) => f.file));
+    const left = this.ownFiles(entry).filter((f) => going === null || going.has(f.file));
     const carried = await this.carryFiles(kind, as === undefined ? entry.data : storedMarkup(kind, as.data, target), target);
     const shaped = carried.data;
     const key = target.keyFor({ ...entry, kind, data: shaped }, entry.key);

@@ -362,6 +362,8 @@ internal static class AreaPurge
         DELETE FROM app.library_entry_version WHERE entry_id IN (SELECT id FROM app.library_entry WHERE library_id IN (SELECT id FROM #libs));
         DELETE FROM app.library_file          WHERE library_id IN (SELECT id FROM #libs);
         IF OBJECT_ID(N'app.library_moved', N'U') IS NOT NULL DELETE FROM app.library_moved WHERE from_library_id IN (SELECT id FROM #libs);
+        -- 0158: versions an entry left in a dying collection when it moved on.
+        IF OBJECT_ID(N'app.library_entry_version_left', N'U') IS NOT NULL DELETE FROM app.library_entry_version_left WHERE from_library_id IN (SELECT id FROM #libs);
         -- 0143: halbe Importe in eine sterbende Bibliothek (ohne Fremdschlüssel).
         IF OBJECT_ID(N'app.library_save_stage', N'U') IS NOT NULL DELETE FROM app.library_save_stage WHERE library_id IN (SELECT id FROM #libs);
         -- 2026-12-06: andere Bereiche, die sich eine sterbende Baza merkten (ein Kurs, eine Klasse), merken sich nichts mehr.

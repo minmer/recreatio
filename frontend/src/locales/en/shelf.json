@@ -37,6 +37,14 @@
     "drogaNone": {
       "one": "{count} text, no place of service yet",
       "other": "{count} texts, no place of service yet"
+    },
+    "tematTopics": {
+      "one": "{count} topic from my texts",
+      "other": "{count} topics from my texts"
+    },
+    "dlaKogoAudiences": {
+      "one": "{count} audience",
+      "other": "{count} audiences"
     }
   },
   "search": {
@@ -82,5 +90,12 @@
     "quote": "Quote",
     "quoted": "The link is copied: paste it into a text."
   },
-  "where": "Where is what"
+  "where": "Where is what",
+  "themes": {
+    "filter": "Find a topic",
+    "all": {
+      "one": "Show all {count} topic",
+      "other": "Show all {count} topics"
+    }
+  }
 }

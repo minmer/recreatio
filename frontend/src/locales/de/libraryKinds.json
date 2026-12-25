@@ -1241,6 +1241,14 @@
       "readSig": {
         "label": "Gelesene Fassung",
         "says": "Die Fassung des Textes, die gelesen wurde (setzt die App)"
+      },
+      "topics": {
+        "label": "Themen",
+        "says": "Die Wörter, um die es in diesem Teil geht: Texte mit einem dieser Themen erscheinen daneben (ein Verzeichnis von Fragen oder Anlässen)"
+      },
+      "about": {
+        "label": "Wissenseinträge",
+        "says": "Worum es in diesem Teil geht, als Einträge der Wissensbasen: „@name\" oder IDs; Texte, die auf dieselben Einträge zeigen, erscheinen daneben"
       }
     }
   },

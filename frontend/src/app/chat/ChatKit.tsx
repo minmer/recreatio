@@ -20,6 +20,8 @@ import { createPortal } from 'react-dom';
 import { authorOf as roleOrSeatOf, type Opened, type SealedMessage } from './chat';
 import { ICON_PATHS, type IconName } from '../ui/icons';
 import { appLang, fmtDate, fmtNumber, localeOf, tIn, useT, type Lang } from '../core/i18n';
+import { PersonName } from '../people/PersonName';
+import type { PersonHint, PersonRef } from '../people/refs';
 
 /*
  * 0095 — WER SPRICHT, für die Gruppen im Verlauf, die Farbe und das Bild: die
@@ -314,10 +316,14 @@ export function useButtonMenu() {
  * DER KOPF EINER ROZMOWA: zurück, Bild, Name, darunter wer schreibt oder wie
  * viele dabei sind; rechts die Lupe und ⋮. Auf einer Seite (`compact`) ohne
  * Namen — den trägt dort schon die Kachel.
+ *
+ * 2026-12-25 — `person`: spricht man mit EINEM Menschen (eine Person, ein Platz aus einem Formular), öffnet der Name sein
+ * Fenster (PEOPLE-AND-GROUPS.md §9), wie im Kopf einer SMS.
  */
-export function ChatHeader({ back, title, avatar, subtitle, menu, search, onSearch, quiet = false, heading = 'h1', compact = false }: {
+export function ChatHeader({ back, title, person, avatar, subtitle, menu, search, onSearch, quiet = false, heading = 'h1', compact = false }: {
   back?: string;
   title?: string;
+  person?: { refs: ReadonlyArray<PersonRef | null | undefined>; hint?: PersonHint };
   avatar?: ReactNode;
   subtitle?: ReactNode;
   menu: readonly MenuItem[];
@@ -360,7 +366,12 @@ export function ChatHeader({ back, title, avatar, subtitle, menu, search, onSear
       )}
       {avatar}
       <div className="ch-head-text">
-        {title !== undefined && <Title className="ch-head-title"><span>{title}</span>{bell}</Title>}
+        {title !== undefined && (
+          <Title className="ch-head-title">
+            {person !== undefined ? <PersonName refs={person.refs} hint={person.hint}>{title}</PersonName> : <span>{title}</span>}
+            {bell}
+          </Title>
+        )}
         {(subtitle !== undefined || (title === undefined && quiet)) && (
           <span className="ch-head-sub">{title === undefined && bell}{subtitle}</span>
         )}

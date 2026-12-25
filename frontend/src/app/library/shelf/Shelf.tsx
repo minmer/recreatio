@@ -28,14 +28,16 @@ import { itemHref, ItemRow } from '../../scriptorium/sermons/home/HomeBits';
 import { HomeDroga } from '../../scriptorium/sermons/home/HomeDroga';
 import { hitHref } from '../../scriptorium/sermons/home/HomeSearch';
 import { calendarOf, type ArchiveItem } from '../../scriptorium/sermons/home/homeModel';
+import { fold } from '../../scriptorium/sermons/transcript';
 import { litDayName } from '../../scriptorium/sermons/litDay';
 import { sermonPath } from '../../scriptorium/sermons/modes';
 import { withMoment } from '../../scriptorium/sermons/page/pageModel';
 import { audienceLabel } from '../../scriptorium/sermons/sermonModel';
 import { latexFileName, textToLatex } from '../../scriptorium/latex';
+import { LearnHere } from '../../cogita/learnHere/LearnHere';
 import {
   audiencesOf, bookHits, dayGroups, DROGA_FILTERS, drogaItems, entranceLines, firstDays, indexOf, isDrogaFilter, isEntrance, playable, questionPage, questionsOf, shelfSearch, themesOf,
-  type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart
+  type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart, type Theme
 } from './shelfModel';
 import { todayIso, type Shelf } from './useShelf';
 import { WHERE, WhereIsWhat } from './WhereIsWhat';
@@ -50,7 +52,7 @@ function lineWords(line: EntranceLine, t: T): string {
   switch (line.entrance) {
     case 'temat': return w.topics !== undefined ? t('shelf.line.tematTopics', { count: Number(w.topics) }) : t('shelf.line.temat', { count: Number(w.questions), filled: Number(w.filled) });
     case 'dzien': return Number(w.today) > 0 ? t('shelf.line.dzienToday', { count: Number(w.days), today: Number(w.today) }) : t('shelf.line.dzien', { count: Number(w.days) });
-    case 'dla-kogo': return t('shelf.line.dlaKogo', { count: Number(w.occasions) });
+    case 'dla-kogo': return w.audiences !== undefined ? t('shelf.line.dlaKogoAudiences', { count: Number(w.audiences) }) : t('shelf.line.dlaKogo', { count: Number(w.occasions) });
     default: return Number(w.stations) > 0 ? t('shelf.line.droga', { count: Number(w.stations), texts: Number(w.texts) }) : t('shelf.line.drogaNone', { count: Number(w.texts) });
   }
 }
@@ -165,6 +167,47 @@ const Section = ({ title, children, count }: { title: string; count: number; chi
 
 /* -- Temat and Dla kogo -------------------------------------------------------------------------------------------------------------- */
 
+/** 2026-12-25 — how many themes show before „all" (about one phone screen). */
+const THEMES_FIRST = 24;
+
+/**
+ * 2026-12-25 — TEMAT WITHOUT AN INDEX: the themes the texts carry, the most used first. A filter narrows them by the folded
+ * word („oltarz" finds „ołtarz"); without a filter only the first ones show, the rest behind one button.
+ */
+function ThemeList({ themes, route, many }: { themes: readonly { readonly part: ShelfPart; readonly theme: Theme }[]; route: 'temat' | 'dla-kogo'; many: boolean }) {
+  const t = useT();
+  const [filter, setFilter] = useState('');
+  const [all, setAll] = useState(false);
+  const wanted = fold(filter).trim();
+  const hits = wanted === '' ? themes : themes.filter(({ theme }) => fold(theme.title).includes(wanted));
+  const shown = wanted !== '' || all ? hits : hits.slice(0, THEMES_FIRST);
+  return (
+    <div className="sh-body">
+      {themes.length > THEMES_FIRST && (
+        <label className="wk-field sh-theme-filter">
+          <span className="wk-label">{t('shelf.themes.filter')}</span>
+          <input className="wk-input" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} data-shelf-theme-filter="" />
+        </label>
+      )}
+      {shown.length === 0 ? <p className="wk-empty">{t('shelf.none')}</p> : (
+        <ul className="sh-rows" data-shelf-themes={themes.length}>
+          {shown.map(({ part: p, theme }) => (
+            <li key={`${p.libraryId}:${theme.key}`}>
+              <a className="sh-row" href={shelfPath(route, p.libraryId, `t:${theme.key}`)}>
+                <span className="sh-row-title">{theme.title}</span>
+                <span className="sh-row-meta">{[t('shelf.count', { count: theme.count }), many ? p.name : ''].filter((x) => x !== '').join(' · ')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {wanted === '' && !all && hits.length > THEMES_FIRST && (
+        <button type="button" className="wk-btn" onClick={() => setAll(true)} data-shelf-themes-all="">{t('shelf.themes.all', { count: hits.length })}</button>
+      )}
+    </div>
+  );
+}
+
 function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance: 'theme' | 'occasion'; route: 'temat' | 'dla-kogo'; arg: readonly string[] }) {
   const t = useT();
   const [libraryId, nodeId] = arg;
@@ -217,6 +260,7 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
         <Section title={t('shelf.question.sermons')} count={page.sermons.length}><Rows shelf={shelf} part={part} items={page.sermons} /></Section>
         <Section title={t('shelf.question.booklets')} count={page.booklets.length}><Rows shelf={shelf} part={part} items={page.booklets} /></Section>
         <Section title={t('shelf.question.articles')} count={page.articles.length}><Rows shelf={shelf} part={part} items={page.articles} /></Section>
+        {page.about.length > 0 && <LearnHere about={page.about} />}
       </div>
     );
   }
@@ -240,18 +284,7 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
   }
   if (withIndex.length === 0) {
     const themes = shelf.parts.flatMap((p) => themesOf(p).map((theme) => ({ part: p, theme })));
-    return themes.length === 0 ? <p className="wk-empty">{t('shelf.none')}</p> : (
-      <ul className="sh-rows" data-shelf-themes={themes.length}>
-        {themes.map(({ part: p, theme }) => (
-          <li key={`${p.libraryId}:${theme.key}`}>
-            <a className="sh-row" href={shelfPath(route, p.libraryId, `t:${theme.key}`)}>
-              <span className="sh-row-title">{theme.title}</span>
-              <span className="sh-row-meta">{[t('shelf.count', { count: theme.count }), shelf.parts.length > 1 ? p.name : ''].filter((x) => x !== '').join(' · ')}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    );
+    return themes.length === 0 ? <p className="wk-empty">{t('shelf.none')}</p> : <ThemeList themes={themes} route={route} many={shelf.parts.length > 1} />;
   }
   return (
     <div className="sh-body">

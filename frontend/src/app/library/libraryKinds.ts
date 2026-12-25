@@ -1438,8 +1438,8 @@ const NODE: LibKind = {
     { key: 'terms', label: 'libraryKinds.shared.terms.label', type: 'items', item: TERM_ITEM, says: 'libraryKinds.shared.terms.says' },
     { key: 'materials', label: 'libraryKinds.shared.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.shared.materials.says' },
     /* 2026-12-25 — what an index node is about (documented in archiveDataFormat.ts; the import dropped both as unknown). */
-    { key: 'topics', label: 'libraryKinds.shared.topics.label', type: 'tags', says: 'libraryKinds.shared.topics.says' },
-    { key: 'about', label: 'libraryKinds.text.fields.about.label', type: 'refs', to: [], says: 'libraryKinds.text.fields.about.says' },
+    { key: 'topics', label: 'libraryKinds.node.fields.topics.label', type: 'tags', says: 'libraryKinds.node.fields.topics.says' },
+    { key: 'about', label: 'libraryKinds.node.fields.about.label', type: 'refs', to: [], says: 'libraryKinds.node.fields.about.says' },
     { key: 'tags', label: 'libraryKinds.shared.tags.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.shared.tags.says' },
     /* 2026-12-23 — the picture of this day (wins over the structure's for everything below). */
     { key: 'picture', label: 'libraryKinds.shared.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.shared.picture.says' },

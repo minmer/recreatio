@@ -505,13 +505,18 @@ flag when cards were due.
   - The banner reuses the flag's instanced mesh. The ★ is one more instanced mesh, so +1 draw call only while a ★ is in view.
   - The plaza is the body mesh with one more instance attribute.
   - Triangles: a banner is about 70, a ★ about 40; the crown (170–860 by LOD) is no longer drawn on a conquered tower.
-  - BENCH
+  - 2D: the banner is drawn from a sprite cache (`rgBanner.drawBannerSprite`: one small canvas per look, then one drawImage). The vector
+    banner cost about 0.04 ms each, so 200 conquered towers would have added about 8 ms a frame.
+  - Measured in headless Edge with software GL, with the harness world of 86 towers and 39 conquered (`?held=1`), 1280×800, as medians:
+    - 3D, before → after: island sharp 4.7 → 5.6 ms, moving 8.1 → 5.8 ms; region 21.2 → 6.5 / 7.8 → 3.1 ms; near 3.2 → 3.2 /
+      10.0 → 4.8 ms. Draw calls +1 (the ★), triangles −1 to −3 %. The spread is noise of a shared machine: no rise.
+    - 2D, without → with the banner (6 rounds): island 5.1 → 5.2 ms, region 6.3 → 5.9 ms, near 4.3 → 4.4 ms.
 - **Checks.**
   - `app-wm-3d-check` 13: the hue follows `toneHue` within 6°. At the island and the farthest zoom (86 and 600 towers, phone and
     desktop) every conquered tower carries its banner, measured by projecting the kit's instance matrices: at least 18 / 16 px.
     The builder hands the tone over. The plaza's top stands apart from every other tower's body and crown (at least 1.4:1), and the
     plaza parts from the land by its top or its ring (at least 1.6:1). Only the conquered tower carries a banner.
-  - `app-wm-map-check` 15: `heldOfPlace`, `bannerPx`, the 2D drawing (filled and quiet), the pillars' use.
+  - `app-wm-map-check` 15: `heldOfPlace`, `bannerPx`, the 2D drawing (filled and quiet), the sprite cache, the pillars' use.
   - `app-wm-motion-check` W6: after a won challenge (2D and 3D, 390×844 and 1280×800) every won tower carries its banner
     (`__m3.stats().bannerIds`, `data-wm-banner-ids`) and is a plaza held fresh.
 - **Not changed** (for the owner):

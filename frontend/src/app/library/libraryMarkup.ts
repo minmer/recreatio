@@ -85,7 +85,9 @@ export type Block =
    * ciszy", or only the reference of a Bible text in a copyrighted translation) — never the text itself. `source`: a key or id of
    * the entry it comes from; `sourceText`: a source named in words. Drawn the same everywhere, printed in LaTeX, counted by checks.
    */
-  | { readonly t: 'omitted'; readonly source: string; readonly sourceText: string; readonly reason: string; readonly c: readonly Block[] }
+  /* 2026-12-25 (Circles) — `miejsce="piosenka"` (also `place` / `ort`): a NAMED open place, unique in its text; a narrower circle
+   * fills it (`additions.ts`). Without a name it is an omission as before. */
+  | { readonly t: 'omitted'; readonly source: string; readonly sourceText: string; readonly reason: string; readonly place: string; readonly c: readonly Block[] }
   /**
    * 2026-11-16 — ein umzäunter Block: `lang` nach den Backticks, `info` der Rest der Zeile, `body` unverändert. Eine Grafik
    * (`visual.ts`: chart, plot, diagram, tree, timeline, auch ihre polnischen Namen) oder Code.
@@ -354,16 +356,17 @@ const OMIT_OPEN = /^:::\s*(?:pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\
 const FOLD_OPEN = /^:::\s*(?:details|pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\w])/iu;
 const SOURCE_WORDS: readonly string[] = ['źródło', 'zrodlo', 'source', 'quelle']; // i18n-ignore — markup words in every language
 const REASON_WORDS: readonly string[] = ['powód', 'powod', 'reason', 'grund']; // i18n-ignore — markup words in every language
+const PLACE_WORDS: readonly string[] = ['miejsce', 'place', 'ort']; // i18n-ignore — markup words in every language
 const SOURCE_KEY = new RegExp(`^@(${KEY})$`);
 /** The source token in the opening line (`źródło="@klucz"`), for `mapRefTokens`. */
 const OMIT_SOURCE = new RegExp(`((?:źródło|zrodlo|source|quelle)=(?:"@|@))(${KEY})`, 'giu'); // i18n-ignore — markup words
 
-function omittedHead(attrsText: string): { source: string; sourceText: string; reason: string } {
+function omittedHead(attrsText: string): { source: string; sourceText: string; reason: string; place: string } {
   const attrs = markupAttrs(attrsText);
   const pick = (words: readonly string[]): string => (words.map((w) => attrs[w]).find((v) => v !== undefined) ?? '').trim();
   const said = pick(SOURCE_WORDS);
   const key = SOURCE_KEY.exec(said);
-  return { source: key === null ? '' : key[1]!, sourceText: key === null ? said : '', reason: pick(REASON_WORDS) };
+  return { source: key === null ? '' : key[1]!, sourceText: key === null ? said : '', reason: pick(REASON_WORDS), place: pick(PLACE_WORDS) };
 }
 
 /** Every omitted passage of a text (for checks and counts): where from, why, and what it says it leaves out. */
@@ -371,6 +374,14 @@ export function omissionsIn(source: string): { readonly source: string; readonly
   if (!source.includes(':::')) return [];
   const out: { source: string; sourceText: string; reason: string; text: string }[] = [];
   walkBlocks(parseMarkup(source), (b) => { if (b.t === 'omitted') out.push({ source: b.source, sourceText: b.sourceText, reason: b.reason, text: plainOfBlocks(b.c) }); }, () => undefined);
+  return out;
+}
+
+/** 2026-12-25 (Circles) — the named open places of a text: name and what it says about itself (its description). */
+export function markupPlaces(source: string): { readonly name: string; readonly says: string }[] {
+  if (!source.includes(':::')) return [];
+  const out: { name: string; says: string }[] = [];
+  walkBlocks(parseMarkup(source), (b) => { if (b.t === 'omitted' && b.place !== '') out.push({ name: b.place, says: plainOfBlocks(b.c) }); }, () => undefined);
   return out;
 }
 

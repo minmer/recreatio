@@ -1,0 +1,103 @@
+{
+  "unnamed": "eine Sammlung ohne Namen",
+  "markTitle": "Aus dem Kreis „{name}\"",
+  "readers": {
+    "everyone": "alle lesen",
+    "members": "die Mitglieder seines Bereichs lesen"
+  },
+  "line": {
+    "writeIn": "Du schreibst in: {name}, {readers}",
+    "alsoShown": "auch gezeigt:"
+  },
+  "showAs": {
+    "label": "Zeigen als",
+    "me": "ich (alles, was ich lese)",
+    "reader": "jemand, der „{name}\" liest",
+    "visitor": "ein Besucher ohne Konto",
+    "now": "Die Seite, wie jemand sie sieht, der „{name}\" liest — was nur engere Kreise hinzufügen, steht hier nicht.",
+    "nowVisitor": "Die Seite, wie ein Besucher ohne Konto sie sieht — nur die öffentlichen Kreise."
+  },
+  "belongs": {
+    "title": "Gehört zu",
+    "lede": "Die weiteren Sammlungen, zu denen diese gehört. Ihre Dinge werden hier gezeigt, markiert; was du hier schreibst, bleibt hier und wird ihnen hinzugefügt. Nur diese Sammlung weiss es — die weitere enthält kein Wort davon. Wer liest, bleibt so, wie die Bereiche es sagen.",
+    "none": "Keine andere offene Sammlung dieser Art.",
+    "cycle": "Eine davon würde einen Kreis weiter als sich selbst machen; sie bleibt weg.",
+    "saved": "Gespeichert."
+  },
+  "added": {
+    "title": "In anderen Kreisen hinzugefügt",
+    "note": "Bemerkung",
+    "placeless": {
+      "one": "{count} Füllung hat ihren Ort verloren und wartet hier: {names}",
+      "other": "{count} Füllungen haben ihren Ort verloren und warten hier: {names}"
+    }
+  },
+  "thing": {
+    "readOnly": "— es steht dort; hier kann man es lesen, und dieser Kreis kann etwas hinzufügen.",
+    "openHome": "Im eigenen Kreis öffnen"
+  },
+  "addition": {
+    "title": "Was „{name}\" hinzufügt",
+    "lede": "Es bleibt in diesem Kreis. Die Worte des weiteren ändern sich nie; was du hier schreibst, steht daneben oder an einer offen gelassenen Stelle.",
+    "places": "Offene Stellen",
+    "besideWider": "dort gefüllt — deins steht daneben",
+    "onePerLine": "eins je Zeile",
+    "saved": "In diesem Kreis gespeichert."
+  },
+  "tools": {
+    "title": "Kreise",
+    "privateMoved": "Offene Punkte nach „{name}” verschoben.",
+    "privateHere": "Andere lesen diese Sammlung. Offene Punkte und Notizen zum Verbessern sind deine eigene Arbeit und gehören nicht hierher.",
+    "noPrivate": "Kein engerer Kreis, den nur du liest – lege unter Einstellungen einen an, um sie aufzubewahren.",
+    "privateMove": "Nach „{name}” verschieben",
+    "privateRule": "Andere lesen diese Sammlung: Offene Punkte und Notizen zum Verbessern gehören in einen engeren Kreis.",
+    "inward": {
+      "one": "Ein Verweis zeigt in einen engeren Kreis. Leser hier können ihm nicht folgen.",
+      "other": "{count} Verweise zeigen in einen engeren Kreis. Leser hier können ihnen nicht folgen."
+    },
+    "inwardWays": "Beschreibe die Stelle als offene Stelle, verschiebe das Ziel nach außen oder lass den Verweis weg.",
+    "placeTitle": "Eine Stelle zur offenen Stelle machen",
+    "passage": "Stelle (genau wie im Text)",
+    "placeName": "Name der Stelle",
+    "description": "Was Leser hier stattdessen sehen",
+    "placeSays": "Hier ist eine Stelle ausgelassen.",
+    "reason": "Grund (optional)",
+    "wordsGoTo": "Der Wortlaut geht nach",
+    "historyNote": "Frühere Fassungen dieses Eintrags behalten den Wortlaut; nur die neue Fassung lässt ihn weg.",
+    "makePlace": "Offene Stelle anlegen",
+    "notOnce": "Die Stelle muss genau einmal im Text stehen.",
+    "placeMade": "Offene Stelle angelegt; der Wortlaut steht in „{name}”.",
+    "placeMadePublic": "Offene Stelle angelegt; der Wortlaut steht in „{name}”. Besucher sehen ab jetzt nur die Beschreibung."
+  },
+  "move": {
+    "title": "In einen anderen Kreis verschieben",
+    "to": "Kreis",
+    "goes": "Das Original geht nach „{name}” und behält seine Kennung: jeder Verweis darauf hält.",
+    "behind": "Bleibt hier als Ergänzung dieses Kreises: {fields}.",
+    "nothingBehind": "Nichts bleibt zurück: alles darf mit.",
+    "inWords": "Der Wortlaut ({fields}) verweist auf Dinge, die Leser dort nicht lesen können. Mach dort eine offene Stelle oder nimm diese Dinge mit.",
+    "along": "Mit verschieben (sonst bleibt der Verweis zurück):",
+    "history": "Frühere Fassungen bleiben in diesem Kreis. Leser dort bekommen sie nicht und erfahren nicht, dass es welche gibt.",
+    "refused": {
+      "quoted": "Ein zitierter Text (fremde Worte) oder eine zurückgehaltene Angabe kann nicht in einen Kreis, den andere lesen. Mach stattdessen eine offene Stelle mit Beschreibung.",
+      "privateEdition": "Dieser liturgische Text gehört zu einer Ausgabe, die nicht geteilt werden darf: er kann nicht in einen Kreis, den andere lesen. Mach stattdessen eine offene Stelle mit Beschreibung."
+    },
+    "alongRefused": "Eines der mitgewählten Dinge darf nicht in diesen Kreis. Entferne das Häkchen.",
+    "goesIn": "Das Original geht zurück nach „{name}” und behält seine Kennung.",
+    "joined": {
+      "one": "Die Ergänzung dieses Kreises wird eingefügt ({count} gefüllte Stelle zurück im Wortlaut).",
+      "other": "Die Ergänzung dieses Kreises wird eingefügt ({count} gefüllte Stellen zurück im Wortlaut)."
+    },
+    "honest": "Ab jetzt bekommen Leser dieses Kreises es nicht mehr. Wer es hier gelesen hat, kann es schon gelesen oder gespeichert haben.",
+    "lost": {
+      "one": "{count} Eintrag in einem weiteren Kreis verweist darauf; seine Leser finden den Verweis leer.",
+      "other": "{count} Einträge in weiteren Kreisen verweisen darauf; ihre Leser finden den Verweis leer."
+    },
+    "runOut": "Nach „{name}” verschieben",
+    "runIn": "Zurück nach „{name}” verschieben",
+    "doneOut": "Nach „{name}” verschoben; was zurückbleibt, ist die Ergänzung dieses Kreises.",
+    "doneIn": "Zurück nach „{name}” verschoben.",
+    "leftHistory": "Fassungen von vor dem Verschieben",
+    "leftNone": "Hier sind keine früheren Fassungen geblieben."
+  }
+}

@@ -321,25 +321,11 @@
     "allDone": "Alles ist erobert, und nichts verblasst.",
     "openWorkshop": "Werkstatt: {name}",
     "hearAgain": "Noch einmal hören: {name}",
-    "chooseLine": "Wohin als Nächstes? Wähle ein Gebiet:",
-    "beginChoose": "Wo anfangen? Wähle ein Gebiet:",
-    "beginAt": "Fang hier an: {name}",
-    "begin": "Anfangen",
-    "continue": "Weiter",
-    "else": "Etwas anderes",
     "guide": "Rundgang",
     "train": "Kennenlernen",
     "attack": "Herausfordern",
     "more": "Mehr",
     "back": "Zurück",
-    "altFading": {
-      "one": "Eine kurze Runde: {count} Turm verblasst",
-      "other": "Eine kurze Runde: {count} Türme verblassen"
-    },
-    "altTower": "Versuch {name}",
-    "altListen": "Anhören: {name}",
-    "altKnown": "Einiges davon weiß ich schon",
-    "altKnownTitle": "Was weißt du schon?",
     "endingWaits": "Das Ende wartet auf: {list}"
   },
   "step": {

@@ -1275,10 +1275,22 @@ for (const n of [250, 600]) {
   truth('conquered look 2D: the banner stands on the top\'s middle, its cloth filled in the held tone over the pale rim; quiet: line art only (the outline in its quiet colour)',
     top === 70 && loud.calls.some(([k, c]) => k === 'fill' && c === tone) && loud.calls.some(([k, c]) => k === 'stroke' && c === rim)
       && !quiet.calls.some(([k, c]) => k === 'fill' && c !== rim) && quiet.calls.some(([k, c]) => k === 'stroke' && c === soft), JSON.stringify({ loud: loud.calls.length, quiet: quiet.calls }));
+  /* the pillars draw it from sprites: one small canvas per look, then one drawImage per banner */
+  {
+    let made = 0;
+    const images = [];
+    globalThis.OffscreenCanvas = class { constructor(w, h) { made += 1; this.width = w; this.height = h; } getContext() { return rec().ctx; } };
+    const target = rec();
+    target.ctx.getTransform = () => ({ a: 2, b: 0 });
+    target.ctx.drawImage = (...a) => { images.push(a); };
+    const tops = [[100, 0.8, false], [300, 0.8, false], [500, 0.8, false], [700, 0.8, true]].map(([x, tone, q]) => RB.drawBannerSprite(target.ctx, x, 200, 24, tone, q, look));
+    delete globalThis.OffscreenCanvas;
+    truth('conquered look 2D: from the sprite cache — one sprite per look (2 for 3 loud + 1 quiet banners), one drawImage per banner, the pole\'s top returned', made === 2 && images.length === 4 && tops.every((y) => y === 176), JSON.stringify({ made, images: images.length, tops }));
+  }
   const { readFile } = await import('node:fs/promises');
   const pil = await readFile(`${W}WorldPillars.tsx`, 'utf8');
   truth('conquered look 2D: the pillars draw the banner for every conquered tower (tone from RegionLayer.held, else the scene), the due flag only on towers not drawn as conquered, the conquered ring fully lit',
-    /if \(a\.conquered\) \{[^}]*drawBanner\(ctx, X, Yt, pole, regions\.held\?\.get\(p\.id\) \?\? heldOfPlace\(p\)/.test(pil) && /if \(p\.due && !a\.conquered\)/.test(pil) && /band\(-Math\.PI \/ 2, Math\.PI \* 1\.5, rgbCss\(p\.perfect \? pal\.star : pal\.lit\), HELD_RING_IN\)/.test(pil));
+    /if \(a\.conquered\) \{[^}]*drawBannerSprite\(ctx, X, Yt, pole, regions\.held\?\.get\(p\.id\) \?\? heldOfPlace\(p\)/.test(pil) && /if \(p\.due && !a\.conquered\)/.test(pil) && /band\(-Math\.PI \/ 2, Math\.PI \* 1\.5, rgbCss\(p\.perfect \? pal\.star : pal\.lit\), HELD_RING_IN\)/.test(pil));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

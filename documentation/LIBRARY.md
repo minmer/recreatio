@@ -422,12 +422,18 @@ everything is read from the open stores of all my areas (writing stores, Liturgi
   transcript opens the sermon at that second (`?t=`).
 - **Temat** (`polka/temat[/<node>]`): the nodes of an index structure of kind theme (my questions); a question's page
   lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it. When
-  the question names towers of a world (`about`), one button „Ucz się” below opens the world at the one next tower
+  the question names towers of a world (`about`), one button „Ucz się” at the end opens the world at the one next tower
   and ‹ brings back to this page (Cogita's `learnHere/LearnHere.tsx`, COGITA.md §14 „Joint 9”).
+  2026-12-25: nothing needs an index. Without one, Temat gathers the topics the finished texts carry (`themesOf`), the most
+  used first, then A–Z; a new sermon brings its own. A theme's page (`polka/temat/<library>/t:<word>`) lists explanations
+  (`use: block`), sermons, booklets, articles. More than 24 themes: the first 24, a filter by the folded word and one
+  button for all. Finished explanations are no loose texts, but they open their theme and the search finds them. A node
+  keeps `topics` and `about` (the import used to drop them).
 - **Dzień** (`polka/dzien[/<day>|/kalendarz/…]`): today and the coming Sunday first, then the whole church year; a day
   page puts all years beside each other; „Godziny" opens the Liturgia calendar on that date; a switch leads to the
   calendar by date. The day of a text comes from the Liturgia library when one is open, otherwise from its words.
-- **Dla kogo** (`polka/dla-kogo`): the occasions index, otherwise the audiences of the texts.
+- **Dla kogo** (`polka/dla-kogo`): the occasions index, otherwise the audiences of the texts (its line then counts audiences,
+  not occasions).
 - **Droga** (`polka/droga[/<filter>]`): the places of service, filters all / series / booklets / articles / films.
 
 Each card says in one line what is behind it; one without content does not appear. At every thing one row of actions,
@@ -690,6 +696,56 @@ area, and nothing of other areas), chooses how long it lasts (a week, a month, t
     repeats anchors, and rows of statements there are titled by their thesis.
   - **In search and „Fragment Pisma”** an anchor is titled „Wejście z Biblioteki: …” and opens where it leads (its
     view at its entry).
+
+## Circles: collections that belong together (2026-12-25)
+
+A **circle** is an ordinary collection (Library, Scriptorium; the model takes any store) that says it belongs to
+wider ones. Rights stay with the areas: who reads a collection reads its area, nothing else decides. A thing stands
+once, in the widest circle it may stand in; narrower circles point outwards and add, never the other way.
+
+- **The statement** is one sealed entry of kind `circle` in the narrower collection: `{"wider": [libraryId, …]}`
+  (`circles.ts`, `statementOf`). The wider collection holds nothing about it, so a public entry has no trace of its
+  narrower circles. The set is computed over the loaded stores (`circleSets`): widest first, depth per circle,
+  `setOf`, `wider(a, b)`. A cycle is cut at the edge that closes it, in id order, and Settings say so. A collection
+  without a statement works as before.
+- **Settings → who sees** has the box „Belongs to" (`BelongsBox`): the wider collections of the same part that are
+  open here, ticked = belongs. Saving writes or removes the `circle` entry.
+- **The quiet line** under the readers line (`CircleLine`): „You write in … · also shown …" with a link to each
+  wider circle. Every mark of another circle carries its name (`CircleMark`, ◐ + name), never colour alone.
+- **„Show as …"** (same line) shows the page as the reader of one circle would see it: that circle and its wider
+  ones (`readByCircle`); „visitor" = only the circles others read without an account. Computed from the circles'
+  entries, nothing stored; it holds for the open tab.
+- **Lists** of a narrower circle show the wider circle's things in their place, marked, once (`useCircleList`);
+  opening one stays at the narrower address and shows the thing read-only with „open in its own circle" and the
+  additions of this circle (`ThingElsewhere`). Counts and search treat one thing as one.
+
+### Additions and open places
+
+- **An addition** is an entry of kind `addition` in a narrower circle: `{of, fields, items, fill, note}` — one per
+  thing and collection (`ownAddition`). What it may carry is a table in code, `ADDABLE` in `additions.ts`, per kind
+  (text, delivery, node, project, work, quote, person, liturgical text): which fields it may add (never the wider
+  one's title or words — `notAllowed` names the rest), which list items (files, tracks, questions …) and which
+  places it may fill. Forms, the import and the checks read the same table.
+- **A named open place** in markup: `::: pominięte {miejsce="piosenka" źródło="@key" powód="prawa autorskie"}` with
+  the description everyone reads inside (`place`/`ort` also work). `markupPlaces` lists them; a name stands once
+  per text (`twicePlaces`). Lists have places too (an item with `place`).
+- **Reading:** the reader of the narrower circle sees the filling at the place, marked with the circle's name
+  (`CircleFills`, `data-markup-filled`); everybody else the description. Further fields, items and notes of the
+  additions stand in a box „Added in narrower circles" (`AdditionsBox`). A filling whose place disappeared waits
+  there under „without a place" until it is placed again or removed.
+- **Writing an addition:** in the narrower circle the read-only thing has the addition editor: places, the
+  permitted fields, list items one per line, files and tracks, a note.
+- **The editor's circle box** (`CircleTools`, Scriptorium side panel):
+  - in a circle others read, private work (`PRIVATE_WORK`: notes to improve, open points, threads, decisions …)
+    does not stay: one button moves it into my narrowest private circle's addition — both saved together;
+  - „Make an open place from a passage": the exact passage (standing once) becomes a named place with its
+    description; the words go into the chosen narrower circle's addition — one save over both. Earlier versions
+    keep the words (see moving outwards for the history);
+  - links to things that lie only in a narrower circle are named (`inwardLinks`) with the three ways out: describe
+    the passage as an open place, move the target outwards, or leave the link out. Such a link is never saved as an
+    id in a wider circle.
+
+Checks: `node scripts/app-circles-check.mjs` (sets, two and four circles, the table, open places, show as).
 
 ## History
 

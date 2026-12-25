@@ -15,7 +15,8 @@
  *   7. The menu: only what someone has, the parish block named from what is in it.
  *   8. A conversation: its settings say who reads it; one conversation with a person from a form names that person
  *      and adds nobody (that happens in the group, which it says); the group's own conversation still adds people,
- *      with the chat code folded away.
+ *      with the chat code folded away. Every person there, and the name in the head of a conversation with one person,
+ *      opens the person's window.
  *   9. The words: the new texts and the menu say neither area, key nor certificate — in en, de and pl.
  */
 import { useLocale } from './i18n-node.mjs';
@@ -39,6 +40,7 @@ export { registerSearch, searchSources, askSources } from '${app}shell/searchSou
 export { hasOf, parishName } from '${app}shell/navHas';
 export { tIn } from '${app}core/i18n';
 export { ChatSettings } from '${app}chat/ChatSettings';
+export { ChatHeader } from '${app}chat/ChatKit';
 export { renderToStaticMarkup } from 'react-dom/server';
 export { createElement } from 'react';
 `);
@@ -256,12 +258,16 @@ try {
     const seat = html({ ...base, kind: 'seat', seats: [{ seatId: id(70), name: 'Anna Nowak', wrapPublicKey: 'x', epochs: [1] }] });
     assert.ok(seat.includes('data-who-reads'), 'a conversation says who reads it');
     assert.ok(seat.includes('Anna Nowak'), 'the person with the link stands among those who read');
+    assert.match(seat, /<button[^>]*data-person-name=""[^>]*>\s*Anna Nowak/, 'her name opens her window (her entries, her conversations)');
     assert.ok(seat.includes('data-chat-add-in-group') && !seat.includes('wk-chat-bycode'), 'one conversation from a form adds nobody: whoever is added there joins the group and reads every such conversation');
     const area = html({ ...base, kind: 'area', seats: [] });
     assert.ok(area.includes('data-who-reads') && area.includes('wk-chat-bycode-fold') && !area.includes('data-chat-add-in-group'), "the group's own conversation still adds people, the chat code folded away");
     const direct = html({ ...base, kind: 'direct', seats: [] });
     assert.ok(!direct.includes('data-who-reads'), 'a conversation of two needs no line');
-    ok('a conversation says who reads it; one with a person from a form names her and adds nobody, the group does; the code is folded away');
+    const head = (person) => m.renderToStaticMarkup(m.createElement(m.ChatHeader, { title: 'Conversation with: Anna Nowak', person, menu: [], search: '', onSearch: () => undefined }));
+    assert.match(head({ refs: [{ kind: 'seat', id: id(70) }], hint: { name: 'Anna Nowak' } }), /<button[^>]*data-person-name=""[^>]*>Conversation with: Anna Nowak/, 'the head of a conversation with one person opens her window');
+    assert.ok(!head(undefined).includes('data-person-name') && !head({ refs: [null] }).includes('data-person-name'), 'a group conversation, or one without an id, has a plain head');
+    ok('a conversation says who reads it; one with a person from a form names her and adds nobody, the group does; the code is folded away; her name opens her window, there and in the head');
   }
 
   console.log('9. the words');

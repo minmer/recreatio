@@ -365,6 +365,7 @@ public static partial class Reports
             case "entry":
                 await Run("""
                     DELETE FROM app.library_entry_version WHERE entry_id = @id;
+                    IF OBJECT_ID(N'app.library_entry_version_left', N'U') IS NOT NULL DELETE FROM app.library_entry_version_left WHERE entry_id = @id;
                     UPDATE app.library_entry SET sealed = NULL, deleted_at = COALESCE(deleted_at, @now), updated_at = @now WHERE id = @id;
                     """);
                 break;

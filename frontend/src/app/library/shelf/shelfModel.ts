@@ -161,7 +161,11 @@ export interface Theme {
   readonly count: number;
 }
 
-/** Temat without a list made by hand: the topics my finished texts carry, the most used first. A new sermon brings its topics along. */
+/**
+ * 2026-12-25 — Temat without a list made by hand: the topics my finished texts carry (explanations included), the most used
+ * first, then A–Z. A new sermon brings its topics along; an index (`projectType: index`) still wins when there is one, but
+ * nothing needs it.
+ */
 export function themesOf(part: ShelfPart): Theme[] {
   const by = new Map<string, { title: string; explanations: ArchiveItem[]; sermons: ArchiveItem[]; booklets: ArchiveItem[]; articles: ArchiveItem[] }>();
   const put = (i: ArchiveItem, list: 'explanations' | 'sermons' | 'booklets' | 'articles'): void => {
@@ -282,7 +286,8 @@ export function entranceLines(parts: readonly ShelfPart[], today: string, dayOf:
   }
   const occasions = parts.flatMap((p) => { const m = indexOf(p, 'occasion'); return m === undefined ? [] : questionsOf(p, m); });
   const audiences = occasions.length > 0 ? 0 : new Set(parts.flatMap((p) => audiencesOf(p).map((a) => a.value))).size;
-  if (occasions.length > 0 || audiences > 0) out.push({ entrance: 'dla-kogo', count: occasions.length || audiences, words: { occasions: occasions.length || audiences } });
+  if (occasions.length > 0) out.push({ entrance: 'dla-kogo', count: occasions.length, words: { occasions: occasions.length } });
+  else if (audiences > 0) out.push({ entrance: 'dla-kogo', count: audiences, words: { audiences } });
   const stations = parts.reduce((n, p) => n + p.stations.length, 0);
   const finished = parts.reduce((n, p) => n + p.finished.length, 0);
   if (stations > 0 || finished > 0) out.push({ entrance: 'droga', count: stations, words: { stations, texts: finished } });

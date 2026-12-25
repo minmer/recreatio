@@ -7,7 +7,7 @@
  * Das Fenster kennt keinen Abschnitt (`sections.ts`); `sectionsAll.ts` bringt sie mit.
  */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useT } from '../core/i18n';
@@ -30,17 +30,58 @@ import { GroupRoles } from './GroupRoles';
 
 const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key', contact: 'phone', household: 'home' };
 
+/*
+ * 2026-12-25 — DAS FENSTER ÜBER DEM, WAS ES ÖFFNETE. Ein Name steht oft in einem Dialog (die Teilnehmer einer Rozmowa).
+ * Dialog und Blatt liegen auf derselben Ebene (`.wk-portal`), also entscheidet die Reihenfolge im Dokument: das zuletzt
+ * Geöffnete liegt oben, und nur das Oberste schliesst mit Esc. Eine Ebene ist, was ein `aria-modal` trägt (eine Meldung
+ * unten nicht).
+ */
+const isLayer = (one: Element) => one.matches('[aria-modal="true"]') || one.querySelector('[aria-modal="true"]') !== null;
+
+function onTop(host: HTMLElement): boolean {
+  let top: Element | null = null;
+  for (const one of Array.from(document.body.children)) {
+    if (!isLayer(one)) continue;
+    if (top === null || !top.classList.contains('is-top') || one.classList.contains('is-top')) top = one;
+  }
+  return top === host;
+}
+
+function layerAfter(host: HTMLElement): boolean {
+  for (let next = host.nextElementSibling; next !== null; next = next.nextElementSibling) if (isLayer(next)) return true;
+  return false;
+}
+
 export function PersonSheet() {
   const t = useT();
   const host = usePortal();
   const state = useSyncExternalStore(subscribeSheet, sheetNow, sheetNow);
   const box = useRef<HTMLDivElement | null>(null);
 
+  /* Zu, und der Fokus steht wieder auf dem Namen, der das Fenster öffnete. */
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); } };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); };
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => { if (before !== null && before.isConnected) before.focus({ preventScroll: true }); };
   }, []);
+
+  /* Auf dem body, nicht auf dem Dokument: ein Dialog darunter hört auf dem Dokument (`ui/Modal.tsx`) und bleibt offen. Was
+     im Blatt selbst Esc braucht (eine Suche, eine Liste), hat es vorher; liegt ein Dialog über dem Blatt, gehört Esc ihm. */
+  useEffect(() => {
+    if (host === null) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || sheetNow().open === null || !onTop(host)) return;
+      e.stopPropagation();
+      closeSheet();
+    };
+    document.body.addEventListener('keydown', onKey);
+    return () => { document.body.removeEventListener('keydown', onKey); };
+  }, [host]);
+
+  /* Öffnet ein Name in einem Dialog, der nach dem Blatt aufging, eine andere Person, rückt das Blatt über ihn. */
+  useLayoutEffect(() => {
+    if (host === null || state.open === null || !host.isConnected) return;
+    if (layerAfter(host)) document.body.appendChild(host);
+  }, [host, state.open]);
 
   useEffect(() => { box.current?.focus(); }, [state.open]);
 

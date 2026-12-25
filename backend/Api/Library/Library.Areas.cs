@@ -153,6 +153,7 @@ public static partial class Library
               AND {(only is not null ? $"e.deleted_at IS NULL AND e.id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})" : from is null ? "e.deleted_at IS NULL" : "e.updated_at >= @since")}
               AND (e.deleted_at IS NOT NULL OR EXISTS (
                     SELECT 1 FROM app.area_epoch k WHERE k.area_id = @area AND k.epoch = e.epoch AND k.key_public IS NOT NULL))
+              AND e.kind NOT IN ({HiddenFromVisitors})
             ORDER BY e.updated_at;
             """, connection);
         cmd.Parameters.AddWithValue("@id", id);
@@ -182,6 +183,9 @@ public static partial class Library
             }
         }
 
+        /* 2026-12-25 (order „Circles", package 4) — an entry moved out of a public collection is gone for its visitors too. */
+        if (only is null && from is not null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new
         {
@@ -193,6 +197,13 @@ public static partial class Library
             entries
         });
     }
+
+    /// <summary>
+    /// 2026-12-25 (order „Circles", package 4) — what a public collection never hands to a visitor: the trash (whole removed
+    /// entries with their old words) and the import records (with the old values to undo). Members of the area still read
+    /// them; a visitor without an account does not, not even as a tombstone.
+    /// </summary>
+    private const string HiddenFromVisitors = "N'trash', N'importlog'";
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>
@@ -384,7 +395,28 @@ public static partial class Library
         }
 
         var now = DateTimeOffset.UtcNow;
-        await using (var move = new SqlCommand("""
+        /*
+         * 2026-12-25 (order „Circles", package 4; 0158) — THE HISTORY STAYS IN ITS CIRCLE: the earlier versions (and the one
+         * moving now, sealed for the old circle) go to app.library_entry_version_left under the old collection; the entry starts
+         * again at version 1 and with today as its day, so readers of the new collection neither receive them nor learn that there
+         * are any. Without 0158 the move works as before (the versions stay with the entry).
+         */
+        var left = await HistoryLeftAsync(connection, tx, ctx.RequestAborted);
+        await using (var move = new SqlCommand(left ? """
+            INSERT INTO app.library_entry_version_left (entry_id, from_library_id, left_at, version, kind, epoch, sealed, written_at, written_by_account_id)
+            SELECT entry_id, @from, @now, version, kind, epoch, sealed, written_at, written_by_account_id FROM app.library_entry_version WHERE entry_id = @entry;
+            INSERT INTO app.library_entry_version_left (entry_id, from_library_id, left_at, version, kind, epoch, sealed, written_at, written_by_account_id)
+            SELECT id, @from, @now, version, kind, epoch, sealed, updated_at, written_by_account_id FROM app.library_entry
+             WHERE id = @entry AND sealed IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @entry AND v.version = app.library_entry.version);
+            DELETE FROM app.library_entry_version WHERE entry_id = @entry;
+            DELETE FROM app.library_public_ref WHERE entry_id = @entry OR ref_id = @entry;
+            UPDATE app.library_entry
+               SET library_id = @to, kind = @kind, epoch = @epoch, sealed = @sealed, version = 1, created_at = @now, updated_at = @now,
+                   written_by_account_id = @account,
+                   published_at = NULL, published_as = NULL, public_key = NULL, public_sort = NULL, public_summary = NULL, public_json = NULL
+             WHERE id = @entry;
+            """ : """
             INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
             SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id FROM app.library_entry
              WHERE id = @entry AND sealed IS NOT NULL
@@ -398,6 +430,7 @@ public static partial class Library
             """, connection, tx))
         {
             move.Parameters.AddWithValue("@entry", entryId);
+            move.Parameters.AddWithValue("@from", id);
             move.Parameters.AddWithValue("@to", to);
             move.Parameters.AddWithValue("@kind", body.Kind!);
             move.Parameters.AddWithValue("@epoch", body.Epoch);
@@ -424,7 +457,14 @@ public static partial class Library
         }
 
         await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), libraryId = Ids.ToText(to), version = version + 1, updatedAt = now });
+        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), libraryId = Ids.ToText(to), version = left ? 1 : version + 1, updatedAt = now, historyLeft = left });
+    }
+
+    /// <summary>2026-12-25 (0158) — is the table of versions left behind there?</summary>
+    internal static async Task<bool> HistoryLeftAsync(SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'app.library_entry_version_left', N'U') IS NULL THEN 0 ELSE 1 END;", connection, tx);
+        return (int)(await cmd.ExecuteScalarAsync(ct) ?? 0) == 1;
     }
 }
 

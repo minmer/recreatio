@@ -289,7 +289,7 @@ export function Tiles({ tiles }: { tiles: readonly { key: string; label: string;
   return (
     <div className="cg-tiles">
       {tiles.map((t) => (
-        <div key={t.key} className="cg-tile" data-tile={t.key}>
+        <div key={t.key} className="cg-stat-tile" data-tile={t.key}>
           <span className="cg-tile-label">{t.label}</span>
           <span className="cg-tile-value">{t.value}</span>
           {t.sub !== undefined && <span className="cg-tile-sub">{t.sub}</span>}

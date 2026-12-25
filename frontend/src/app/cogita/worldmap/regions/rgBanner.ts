@@ -3,6 +3,7 @@
  * A pole up from the middle of the tower's top, a swallow-tailed cloth to its right in the held colour over a pale rim, a pale knob.
  * QUIET (dimmed, or where the map is quiet — a tower too small for more than a dot): line art — the pole, the cloth's outline in its
  * quiet colour over a pale halo, no fill. It stands still (no movement rule needed). Returns the pole's top (for the masterly ★).
+ * The pillars draw it from a sprite cache (`drawBannerSprite`); `drawBanner` is the picture itself.
  */
 
 import { mix, rgbCss, type Rgb } from '../wmColors';
@@ -44,4 +45,34 @@ export function drawBanner(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.strokeStyle = rgbCss(bannerPole(look.dark)); ctx.lineWidth = 0.8; ctx.stroke();
   ctx.restore();
   return top;
+}
+
+/*
+  The banner as a SPRITE: drawn once per look (light, quiet, tone in BANNER_TONES steps — the colour's own steps —, pole in half px, the
+  canvas's scale) into a small canvas, then one drawImage per banner. Measured: the vector banner costs ~0.04 ms, so a map of 200
+  conquered towers would pay ~8 ms a frame; the sprite costs a copy. At most SPRITE_MAX kept (the oldest goes first).
+*/
+const BANNER_TONES = 63, SPRITE_MAX = 192, PAD = 4;
+type Sprite = { readonly c: HTMLCanvasElement | OffscreenCanvas; readonly ox: number; readonly oy: number; readonly w: number; readonly h: number };
+const SPRITES = new Map<string, Sprite>();
+
+/** As `drawBanner`, from the sprite cache (the same picture). Returns the pole's top (y). */
+export function drawBannerSprite(ctx: CanvasRenderingContext2D, x: number, y: number, pole: number, tone: number, quiet: boolean, look: BannerLook): number {
+  const m = ctx.getTransform(), k = Math.max(0.5, Math.min(4, Math.hypot(m.a, m.b)));
+  const P = Math.round(pole * 2) / 2, step = Math.round(Math.max(0, Math.min(1, Number.isFinite(tone) ? tone : 1)) * BANNER_TONES);
+  const key = `${look.dark ? 1 : 0}${quiet ? 1 : 0}|${step}|${P}|${k.toFixed(2)}|${look.ink.map(Math.round).join(',')}`;
+  let s = SPRITES.get(key);
+  if (s === undefined) {
+    const W = Math.ceil((PAD * 2 + 0.6 + Math.max(6, P * BANNER_W)) * k), H = Math.ceil((P + PAD * 2) * k);
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const g = c.getContext('2d') as CanvasRenderingContext2D | null;
+    if (g === null) return drawBanner(ctx, x, y, pole, tone, quiet, look);
+    g.scale(k, k);
+    drawBanner(g, PAD, P + PAD, P, step / BANNER_TONES, quiet, look);
+    s = { c, ox: PAD, oy: P + PAD, w: W / k, h: H / k };
+    if (SPRITES.size >= SPRITE_MAX) { const first = SPRITES.keys().next().value; if (first !== undefined) SPRITES.delete(first); }
+    SPRITES.set(key, s);
+  }
+  ctx.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
+  return y - P;
 }

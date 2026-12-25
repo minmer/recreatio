@@ -15,7 +15,7 @@ import { useEffect } from 'react';
 
 import { useT } from '../core/i18n';
 import { FieldList } from '../library/LibraryFields';
-import { containerPath, type OpenLibrary } from '../library/library';
+import type { OpenLibrary } from '../library/library';
 import { AreaBox } from '../library/LibraryAreaBox';
 import { DeleteBox, EntryJson, KeyBox } from '../library/LibraryEntryBoxes';
 import { Relations } from '../library/LibraryRelations';
@@ -42,6 +42,8 @@ import { WorkView } from './work/WorkView';
 import { EMPTY_KNOWLEDGE } from './work/workKnowledge';
 import { keyOf } from '../core/dayMath';
 import { FinishBar } from './workshop/FinishBar';
+import { ThingElsewhere } from '../library/AdditionEditor';
+import { CircleTools } from '../library/CircleTools';
 
 function defaults(kind: string, preset: Record<string, unknown>): EntryData {
   const base: EntryData = kind === 'text' ? { status: 'draft' }
@@ -69,7 +71,8 @@ export function WritingEditor({ me, who, store, library, entryId, kind, preset =
   const existing = entryId === null ? undefined : store.own(entryId);
   const home = entryId === null || existing !== undefined ? undefined : store.homeOf(entryId);
   if (entryId !== null && home !== undefined) {
-    return <p className="wk-note">{t('scriptorium.editor.elsewhere')} <a href={containerPath(home.libraryId, entryId)}>{t('scriptorium.editor.openThere')}</a></p>;
+    /* 2026-12-25 (Circles) — a thing of a wider circle: readable, marked, and what this circle adds to it. */
+    return <ThingElsewhere store={store} library={library} entryId={entryId} homeId={home.libraryId} elsewhere={t('scriptorium.editor.elsewhere')} openThere={t('scriptorium.editor.openThere')} />;
   }
   if (entryId !== null && existing === undefined) {
     return <p className="wk-empty">{t('scriptorium.editor.missing')} <a href={viewPath('scriptorium', library.libraryId)}>{t('scriptorium.editor.back')}</a></p>;
@@ -130,6 +133,8 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
         }} />
       )}
       {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
+      {/* 2026-12-25 (Circles) — private work, open places, links inwards */}
+      {saved !== undefined && <CircleTools store={store} library={library} entry={saved} />}
       {saved !== undefined && (kind === 'text' || (kind === 'delivery' && str(saved.data, 'classArea') === '')) && <SermonBox store={store} library={library} entry={saved} />}
       {saved !== undefined && kind === 'text' && <TextWorkBox me={me} store={store} library={library} textId={saved.id} />}
       {saved !== undefined && kind === 'text' && <DeliveriesBox store={store} library={library} text={saved} readOnly={readOnly} />}

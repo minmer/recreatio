@@ -252,7 +252,11 @@ async function gestures2d(api, vp, tag) {
   const ground = (k, x, y) => CAM.toGrd(CAM.viewOf(k.cam, k.w, k.h), x - k.left, y - k.top);
   const drift = (a, b, x, y) => { const g0 = ground(a, x, y), g1 = ground(b, x, y); return Math.hypot(g0[0] - g1[0], g0[1] - g1[1]) * b.cam.s; };
   const k0 = await camNow();
-  const px = k0.left + k0.w * 0.35, py = k0.top + k0.h * 0.4;
+  /* gestures start on the bare map, never on a pill or a button above it (2026-12-25: the invitation stands at the house now,
+     in the middle of the map at first): the first of a few spots where every finger lands on the canvas */
+  const bare = async (pts) => api.eval(`${JSON.stringify(pts)}.every(([x, y]) => document.elementFromPoint(x, y)?.matches('canvas[data-world-canvas]') === true)`);
+  const spot = async (k, fr, fingers) => { for (const [fx, fy] of fr) { const x = k.left + k.w * fx, y = k.top + k.h * fy; if (await bare(fingers(x, y))) return [x, y]; } return [k.left + k.w * fr[0][0], k.top + k.h * fr[0][1]]; };
+  const [px, py] = await spot(k0, [[0.35, 0.4], [0.35, 0.62], [0.3, 0.25], [0.6, 0.7]], (x, y) => [[x, y], [x + 84, y + 24]]);
   /* wheel in at the cursor */
   await api.mouse('mouseMoved', px, py);
   await api.wheel(px, py, -240);
@@ -271,7 +275,7 @@ async function gestures2d(api, vp, tag) {
   ok(Math.abs(k3.cam.rot - k2.cam.rot) > 10, `${tag}: Ctrl + drag turns the map (${k2.cam.rot.toFixed(1)} -> ${k3.cam.rot.toFixed(1)})`);
   ok(drift(k2, k3, px, py) <= 1, `${tag}: the turn keeps the point where the drag began (${drift(k2, k3, px, py).toFixed(2)} px)`);
   /* two fingers: twist and spread about their midpoint */
-  const mx = k3.left + k3.w * 0.5, my = k3.top + k3.h * 0.45;
+  const [mx, my] = await spot(k3, [[0.5, 0.45], [0.5, 0.62], [0.5, 0.28], [0.5, 0.72]], (x, y) => [[x - 50, y], [x + 50, y], [x - 82, y - 37], [x + 82, y + 37]]);
   const pair = (d, a) => [[mx - Math.cos(a) * d, my - Math.sin(a) * d], [mx + Math.cos(a) * d, my + Math.sin(a) * d]];
   await api.touch('touchStart', pair(50, 0));
   for (let i = 1; i <= 8; i += 1) { await api.touch('touchMove', pair(50 + i * 5, (i * 3 * Math.PI) / 180)); await api.sleep(16); }

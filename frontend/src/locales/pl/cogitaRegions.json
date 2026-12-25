@@ -359,27 +359,11 @@
     "allDone": "Wszystko zdobyte i nic nie blaknie.",
     "openWorkshop": "Warsztat: {name}",
     "hearAgain": "Posłuchaj jeszcze raz: {name}",
-    "chooseLine": "Dokąd dalej? Wybierz krainę:",
-    "beginChoose": "Od czego zacząć? Wybierz krainę:",
-    "beginAt": "Zacznij tutaj: {name}",
-    "begin": "Zacznij",
-    "continue": "Dalej",
-    "else": "Coś innego",
     "guide": "Przewodnik",
     "train": "Poznaj",
     "attack": "Podejmij wyzwanie",
     "more": "Więcej",
     "back": "Wróć",
-    "altFading": {
-      "one": "Krótka runda: {count} wieża blaknie",
-      "few": "Krótka runda: {count} wieże blakną",
-      "many": "Krótka runda: {count} wież blaknie",
-      "other": "Krótka runda: {count} wieże blakną"
-    },
-    "altTower": "Spróbuj: {name}",
-    "altListen": "Posłuchaj: {name}",
-    "altKnown": "Część tego już wiem",
-    "altKnownTitle": "Co już wiesz?",
     "endingWaits": "Zakończenie czeka na: {list}"
   },
   "step": {

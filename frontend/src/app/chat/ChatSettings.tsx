@@ -240,7 +240,10 @@ function LinkPeople({ chat }: { chat: ChatDetail }) {
         {chat.seats.map((one, i) => (
           <li key={one.seatId} className="wk-row">
             <span>
-              <strong>{one.name ?? t('chat.settings.seatN', { n: i + 1 })}</strong>
+              {/* 2026-12-25 — wie ein Mitglied: der Name öffnet das Fenster der Person (ihre Einträge, ihre Rozmowy). */}
+              <strong><PersonName refs={personRef('seat', one.seatId)} hint={{ name: one.name, areaId: one.areaId ?? chat.areaId }}>
+                {one.name ?? t('chat.settings.seatN', { n: i + 1 })}
+              </PersonName></strong>
               <span className="wk-row-side"> · {state(one)}</span>
             </span>
           </li>

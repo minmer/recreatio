@@ -25,6 +25,9 @@
  */
 
 import { ReadersLine } from './ReadersLine';
+import { ADDITION_KIND } from './additions';
+import { CIRCLE_KIND } from './circles';
+import { BelongsBox, CircleLine, CircleMark, useCircleList } from './CircleUi';
 import { useMissingGate, usePlanOnce } from './MissingLinks';
 import { placedBase } from './namePlaces';
 import { useEffect, useMemo, useState } from 'react';
@@ -282,7 +285,8 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   const tab = first === 'ustawienia' || first === 'json' || first === 'mapa' || first === 'stare' || first === 'duplikaty' ? first : (TABS.find((t) => t.slug === first)?.slug ?? 'zrodla');
   /* 2026-10-23 — Einträge der Arten, die die Bibliothek nicht mehr hält: zum Durchsehen und Löschen. */
   /* 2026-10-24 — und die Texte der Werke (Verzeichnis und Teile): sie gehören hierher, auch ohne eigenen Reiter. */
-  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind);
+  /* 2026-12-25 (Circles) — the statement „belongs to" and additions are this Library's own, not old entries. */
+  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind) || kind === CIRCLE_KIND || kind === ADDITION_KIND;
   const old = oldEntriesOf(store, known).length;
   /* 2026-12-08 — doppelte Einträge (dieselbe ISBN …): ein Reiter, sobald es Vorschläge gibt. */
   const dups = duplicatePairs(store.all().filter((e) => e.kind === 'work' || e.kind === 'person')).length;
@@ -291,6 +295,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
     <>
       <h1 className="wk-h1">{library.name}</h1>
       <ReadersLine library={library} />
+      <CircleLine library={library} store={store} rest={trail} />
       {store.unreadable > 0 && <p className="wk-note">{t('library.home.sealed', { count: store.unreadable })}</p>}
       <SearchAll store={store} library={library} />
       <nav className="wk-tabs lib-tabs mo-bar" aria-label={t('library.home.sections')}>
@@ -374,9 +379,12 @@ function KindList({ store, library, tab, sources }: { store: LibraryStore; libra
   const [everywhere, setEverywhere] = useState(false);
   const t = useT();
   const peers = store.peers();
-  const here = (e: Entry) => everywhere || e.libraryId === store.libraryId;
+  /* 2026-12-25 (Circles) — the things of the wider circles stand here too, marked; under „Show as …" only what that reader reads */
+  const circle = useCircleList(store, library.libraryId, kind);
+  const widerIds = new Set(circle.wider.map((e) => e.id));
+  const here = (e: Entry) => everywhere || (e.libraryId === store.libraryId && circle.ownShown) || widerIds.has(e.id);
 
-  const all = (everywhere ? store.readable().filter((e) => e.kind === kind) : store.ofKind(kind)).filter(inTab(tab));
+  const all = (everywhere ? store.readable().filter((e) => e.kind === kind) : [...(circle.ownShown ? store.ofKind(kind) : []), ...(circle.wider as Entry[])]).filter(inTab(tab));
 
   let list = query.trim() === '' ? all : store.search(query, [kind]).filter(here).filter(inTab(tab));
   /* 2026-10-22 — Zitate nach Werk und Stelle (die Schrift nach dem Kanon), nicht nach dem Wortlaut ihrer Herkunft. */
@@ -412,10 +420,10 @@ function KindList({ store, library, tab, sources }: { store: LibraryStore; libra
           {list.map((entry) => (
             <li key={entry.id} className={library.writes ? 'has-pick' : undefined}>
               {library.writes && (entry.libraryId === store.libraryId ? <PickBox checked={picked.has(entry.id)} label={store.title(entry)} onToggle={() => toggle(entry.id)} /> : <span />)}
-              <a className="lib-row" href={viewPath('library', entry.libraryId, entry.id)}>
+              <a className="lib-row" href={viewPath('library', widerIds.has(entry.id) ? library.libraryId : entry.libraryId, entry.id)}>
                 <span className="lib-row-title">
                   {kind === 'quote' ? <q>{store.title(entry)}</q> : store.title(entry)}
-                  {entry.libraryId !== store.libraryId && <span className="lib-badge is-implicit">{openedLibraryNames().get(entry.libraryId) ?? t('library.kindList.otherLibrary')}</span>}
+                  {widerIds.has(entry.id) ? <> <CircleMark libraryId={entry.libraryId} /></> : entry.libraryId !== store.libraryId && <span className="lib-badge is-implicit">{openedLibraryNames().get(entry.libraryId) ?? t('library.kindList.otherLibrary')}</span>}
                 </span>
                 <span className="lib-row-meta">{metaOf(entry, store)}</span>
               </a>
@@ -479,6 +487,7 @@ function Settings({ me, store, library, areas, onChanged, libraries = [] }: { me
       <section className="wk-form">
         <h2 className="wk-h2">{t('library.settings.whoSees')}</h2>
         <p>{t('library.settings.seenBy', { who: audienceWords(library) })}</p>
+        <BelongsBox library={library} store={store} />
         {/* 2026-10-23 — statt Porządki: wer schreibt, bestätigt die Regel des Bereichs (vorher liest ein öffentlicher Bereich nichts offen). */}
         <SettleBox store={store} library={library} busy={busy} understood={understood} onUnderstood={setUnderstood} onSettle={() => void act(() => settleLibrary(library.libraryId))} />
         {library.writes && published.length > 0 && (

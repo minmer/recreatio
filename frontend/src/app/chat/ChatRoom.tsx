@@ -13,6 +13,7 @@ import { rich, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import { WorkspaceError } from '../core/session';
 import { nameOf } from '../roles/RolePicker';
+import { personRef } from '../people/refs';
 import { viewPath } from '../routes';
 import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
@@ -162,6 +163,12 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     : other !== undefined ? nameOf(other.roleId, other.kind, names, me.names)
     : chat.kind === 'channel' ? t('chat.title.channel', { name: titleOfArea(areas, chat.areaId, chat.areaName) })
     : titleOfArea(areas, chat.areaId, chat.areaName);
+  /* 2026-12-25 — mit einem Menschen: sein Name im Kopf öffnet sein Fenster (der Platz aus dem Formular, die Person). */
+  const titlePerson = seatChat
+    ? { refs: [personRef('seat', chat.seatId ?? chat.seats[0]?.seatId)], hint: { name: chat.seats[0]?.name, areaId: chat.seatAreaId ?? chat.areaId } }
+    : other !== undefined && (other.kind === 'person' || other.kind === 'account')
+      ? { refs: [personRef('person', other.roleId)], hint: { name: nameOf(other.roleId, other.kind, names, me.names), areaId: chat.areaId } }
+      : undefined;
 
   /* 0068 — das gewählte Thema, wenn es das noch gibt. */
   const currentTopic = topic !== '' && topics.some((tp) => tp.topicId === topic) ? topic : null;
@@ -302,6 +309,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
       <ChatHeader
         back={viewPath('chat')}
         title={title}
+        person={titlePerson}
         avatar={<Avatar seed={self ? 'self' : other?.roleId ?? chat.chatId} name={title} icon={self ? 'bookmark' : undefined} />}
         subtitle={subtitle}
         menu={menu}

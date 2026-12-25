@@ -41,8 +41,8 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | **W1** camera | 700 ms nearby, at most 900 ms. A touch stops it where it is. One tap on a moment now also ends a running glide. | `map3d/m3Camera.ts`, `WorldPillars.tsx` (glide), `MapStage.tsx` | Overlay and map checks. Motion check 9 found a glide still drawing under the first question; fixed (the skip finishes the glide). |
 | **W2** gather | Map: 400 ms down, at most 1.7 s walking, 120 ms between guardians, at most 3.3 s in all. Arena (since 2026-12-25): the asker walks from his plinth to the centre in 400 ms; the one before walks back in 300 ms and the next sets off after 150 ms. A challenge no longer gathers on the map (the arena screen fades in instead). | `map3d/m3Guardians.ts`, `play/arena/arenaModel.ts` | Guardians check, arena check. **Fixed on the way:** a skipped gathering kept the frame loop running for up to 3 s (no visible change); `guardiansUntil` now respects the skip. |
 | **W3** light along a path | 1000 ms per path, whatever its length. | map: `m3Guardians.ts` / `rgGuardians.ts`; arena: `arenaModel.ts` | Arena check (plan 600/1000 ms); motion check 7. |
-| **W4** light goes out | 600 ms, grows to 2.4× and fades. | both | Arena check: 2.4× and gone at 600 ms. |
-| **W5** wrong answer | The guardian grows 13 %, at most 160 %, in 600 ms, and gets one warm light. | both | Arena check: 100/113/126/139/152/160/160 %, equal to the map's `growthOf`. |
+| **W4** light goes out | 600 ms, grows to 2.4× and fades. Arena (owner, 2026-12-25): first a dot in the answer's colour flies in 350 ms from the chosen option or the verdict to the asker's dot (the spark); the dot then turns light red → light green, grows to 1.4× and settles in 600 ms. No spark with Animacje off, reduced or a weak device. | both | Arena check: spark from the option to his dot, ≤ 500 ms, 12 px; 1.4× at 180 ms, settled at 600 ms. |
+| **W5** wrong answer | The guardian grows 13 %, at most 160 %, in 600 ms, and gets one warm light. Arena (owner, 2026-12-25): after the spark (350 ms, partly coloured) the new light red dot grows in from 0.6×. | both | Arena check: 100/113/126/139/152/160/160 %, equal to the map's `growthOf`; the spark lands on the new dot. |
 | **W6** gives way | Bows and fades in 800 ms; 200 ms later the tower (arena: the plinth) sinks for 900 ms and the land changes with it; then flowers in 600 ms. | `map3d/m3Anim.ts`, `m3Guardians.ts`, arena | Arena check (sinking starts only after 200 ms; 5 flowers). |
 | **W7** lock → speech bubble | The lock fades out in 120 ms, then the bubble grows 0.6 → 1 in 220 ms. Seen for the first time, it stands at once. | `regions/rgGuardians.ts` (`TalkTrack`), used by `Map3D.tsx` and `WorldPillars.tsx` | Renderer check; frames end when the change is done. |
 | **W8** blinking red (changed 2026-12-25; was a breathing light 50 ↔ 100 % in 2.4 s) | The one next step blinks red, 25 % → 100 % and back in 1.2 s (`.mo-glow`): the path or the tower that is the way's next step, or the ring round the house while no step is chosen. One thing at a time. A red core with a dark edge and a white halo, so it reads on every ground by day and by night. It is a page overlay (`.rg-blink`, an SVG the renderer re-draws after each of its own frames), so the map draws no frame for it. Reduced or off: steady at 100 %. | `ui/moves.css`, `regions/boxAnchor.ts` (`MapTrace`), `MapView.tsx`, `Map3D.tsx`, `WorldPillars.tsx` | Home check (contrast on every ground in every light, 0 map frames in 2 s while it blinks, steady when reduced or off); motion check 9. |
@@ -51,7 +51,7 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 **The order after a right answer** (W4 at the asker, W3, W4 at the others, W6, W9, then W2 for the next asker and M9):
 `mapFeel.ts` `rightPlan` on the map, `arenaPlan` in the arena; same times. Since 2026-12-25 the card keeps its verdict until
 "Dalej", and the reaction starts with that tap. Motion check 7 measures from "Dalej": a plain right answer and the next asker take
-600 + 550 = 1150 ms; with everything (light along paths, a guardian who comes over, the basin) about 3.8 s, never more than 5 s
+350 (spark) + 600 + 550 = 1500 ms (1150 ms without the spark); with everything (light along paths, a guardian who comes over, the basin) about 4.15 s, never more than 5 s
 (`ARENA_TOTAL_MAX`). With one tap in every step the run is never slower, ends on the same next question, and leaves the same
 learner values (times of "first seen" excluded).
 
@@ -116,7 +116,17 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
   comes over (no fight words). Colours: white = never conquered, then green → yellow → orange → red by how much of the holding time
   is left, kept for the whole round. Repetition rounds with only the guardians who have something due, at home, per region and per
   tower. Stories fade in and out and the speaker stays where she stands. See [ARENA.md](ARENA.md). Checked: challenge-screen
-  145/0, challenge 90/0, guardians 97/0, arena 102/0.
+  162/0, challenge 90/0, guardians 102/0, arena 140/0.
+- **Dots over every guardian (owner, 2026-12-25):** one row of dots that wraps into at most 3 rows, never a bar; light red = a
+  life he still has, light green = a life taken (on the map: the questions the learner knows, `StandingGuardian.known`; in the
+  arena: taken in this challenge, W3 included). One dot size per arena; the colours are set once beside `guardianColour`
+  (`LIFE_LEFT`, `LIFE_TAKEN`, a ring by day). After "Dalej" a spark flies from the chosen option or the verdict to the asker's
+  dot (W4/W5 above).
+- **‹ Map instead of the circle (owner, 2026-12-25):** the button top left ends a challenge as a retreat with nothing lost and
+  goes straight to the map; in a talk it means "later"; Escape does the same. The pause panel is gone.
+- **Double click on a guardian (owner, 2026-12-25):** while more than one guardian still has lives, a double click or double
+  tap on one who has not come over makes him ask next (at once before an answer, after "Dalej" while the verdict shows); the
+  keyboard way is his chip's button "Let him ask next".
 - **The whole island stands still:** above a region of towers the people stand. Their spot is a pure function of a walking clock
   (`m3Walkers.ts` `WalkClock`) that stops at the island and runs on from the same moment closer up, so zooming never makes anyone
   jump. The map asks for no frames while it is held: 0 frames in 2 s at rest at the island with people (before 3–7, software GL),
@@ -206,7 +216,7 @@ import-check bundle stubs the arena scene (`no-arena-gl`); `ImportCheck.js` is g
 ## 8. Movements that may disturb more than they help
 
 - **The reaction after every "Dalej".**
-  - A plain right answer and the next asker cost about 1.15 s, one with everything up to 3.8 s.
+  - A plain right answer and the next asker cost about 1.5 s (with the spark), one with everything up to 4.15 s.
   - Over a challenge of 30 questions that adds up, even though one tap skips it.
   - If it feels slow, the next asker could already walk while the reaction of a plain right answer plays.
 - **The blinking red (W8)** at the next step never stops while the map is open and nothing covers it. It costs the map nothing

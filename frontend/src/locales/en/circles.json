@@ -1,0 +1,103 @@
+{
+  "unnamed": "a collection without a name",
+  "markTitle": "From the circle „{name}\"",
+  "readers": {
+    "everyone": "everyone reads",
+    "members": "the members of its area read"
+  },
+  "line": {
+    "writeIn": "You write in: {name}, {readers}",
+    "alsoShown": "also shown:"
+  },
+  "showAs": {
+    "label": "Show as",
+    "me": "me (everything I read)",
+    "reader": "a reader of „{name}\"",
+    "visitor": "a visitor without an account",
+    "now": "The page as a reader of „{name}\" sees it — what only narrower circles add is not here.",
+    "nowVisitor": "The page as a visitor without an account sees it — only the public circles."
+  },
+  "belongs": {
+    "title": "Belongs to",
+    "lede": "The wider collections this one belongs to. Their things are shown here, marked; what you write here stays here and is added to them. Only this collection knows it — the wider one holds no word of it. Who reads stays as the areas say.",
+    "none": "No other open collection of this kind.",
+    "cycle": "One of these would make a circle wider than itself; it is left out.",
+    "saved": "Saved."
+  },
+  "added": {
+    "title": "Added in other circles",
+    "note": "Remark",
+    "placeless": {
+      "one": "{count} filling has lost its place and waits here: {names}",
+      "other": "{count} fillings have lost their place and wait here: {names}"
+    }
+  },
+  "thing": {
+    "readOnly": "— it stands there; here it can be read, and this circle can add to it.",
+    "openHome": "Open it in its own circle"
+  },
+  "addition": {
+    "title": "What „{name}\" adds",
+    "lede": "It stays in this circle. The words of the wider one never change; what you write here stands beside them, or in a place left open.",
+    "places": "Open places",
+    "besideWider": "filled there — yours stands beside it",
+    "onePerLine": "one per line",
+    "saved": "Saved in this circle."
+  },
+  "tools": {
+    "title": "Circles",
+    "privateMoved": "Open points moved to „{name}”.",
+    "privateHere": "Others read this collection. Open points and notes to improve are your own work and do not belong here.",
+    "noPrivate": "No narrower circle that only you read — add one under Settings to keep them.",
+    "privateMove": "Move them to „{name}”",
+    "privateRule": "Others read this collection: open points and notes to improve belong in a narrower circle.",
+    "inward": {
+      "one": "One link points into a narrower circle. Readers here cannot follow it.",
+      "other": "{count} links point into a narrower circle. Readers here cannot follow them."
+    },
+    "inwardWays": "Describe the passage as an open place, move the target outwards, or leave the link out.",
+    "placeTitle": "Make an open place from a passage",
+    "passage": "Passage (exactly as in the text)",
+    "placeName": "Name of the place",
+    "description": "What readers here see instead",
+    "placeSays": "A passage is left out here.",
+    "reason": "Reason (optional)",
+    "wordsGoTo": "The words go to",
+    "historyNote": "Earlier versions of this entry keep the words; only the new version leaves them out.",
+    "makePlace": "Make the open place",
+    "notOnce": "The passage must stand exactly once in the text.",
+    "placeMade": "Open place made; the words are in „{name}”.",
+    "placeMadePublic": "Open place made; the words are in „{name}”. Visitors see only the description from now on."
+  },
+  "move": {
+    "title": "Move to another circle",
+    "to": "Circle",
+    "goes": "The original goes to „{name}” and keeps its id: every link to it holds.",
+    "behind": "Stays here as this circle's addition: {fields}.",
+    "nothingBehind": "Nothing stays behind: everything may go along.",
+    "inWords": "The words ({fields}) link to things readers there cannot read. Make an open place there, or move those things along.",
+    "along": "Move along with it (otherwise the link stays behind):",
+    "history": "Earlier versions stay in this circle. Readers there do not receive them and do not learn that there are any.",
+    "refused": {
+      "quoted": "A quoted text (someone else's words) or a withheld citation cannot enter a circle others read. Make an open place with a description instead.",
+      "privateEdition": "This liturgical text belongs to an edition that may not be shared: it cannot enter a circle others read. Make an open place with a description instead."
+    },
+    "alongRefused": "One of the things chosen to go along may not enter that circle. Untick it.",
+    "goesIn": "The original goes back to „{name}” and keeps its id.",
+    "joined": {
+      "one": "That circle's addition is joined into it ({count} filled place back in the words).",
+      "other": "That circle's addition is joined into it ({count} filled places back in the words)."
+    },
+    "honest": "From now on readers of this circle no longer receive it. Whoever read it here may have read or stored it already.",
+    "lost": {
+      "one": "{count} entry in a wider circle links to it; its readers will find the link empty.",
+      "other": "{count} entries in wider circles link to it; their readers will find the link empty."
+    },
+    "runOut": "Move to „{name}”",
+    "runIn": "Move back to „{name}”",
+    "doneOut": "Moved to „{name}”; what stays behind is this circle's addition.",
+    "doneIn": "Moved back to „{name}”.",
+    "leftHistory": "Versions from before it moved",
+    "leftNone": "No earlier versions stayed here."
+  }
+}

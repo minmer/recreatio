@@ -36,6 +36,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { afterPaint } from '../../../core/afterPaint';
 import { useT, type Lang } from '../../../core/i18n';
 import { newId } from '../../../core/ids';
 import { useCardsAhead } from '../../ahead';
@@ -192,6 +193,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
   askRef.current = p.onAsk;
   const onModeRef = useRef(p.onMode);
   onModeRef.current = p.onMode;
+  const closeRef = useRef(p.onClose);
+  closeRef.current = p.onClose;
   const setCs = (s: ChallengeState): void => { csRef.current = s; setCsNow(s); onStateRef.current?.(s); };
   /** The answer on the card, not yet taken on with "Dalej". */
   const pending = useRef<Pending | null>(null);
@@ -368,29 +371,40 @@ export function ChallengeRun(p: ChallengeRunProps) {
   /**
    * "‹ Map" (and Escape): the run ends as a retreat, nothing lost — an answer on the card is taken on (its guardian's change, the
    * tries; it was recorded when given, a guardian who came over is kept at once) — and the map comes back at once (no end page).
+   * An answer just given reaches the run only after its verdict is painted (CardFace `afterPaint`): leaving waits for that picture
+   * (at most 250 ms), so the answer is recorded and taken on, never dropped.
    */
+  const leaving = useRef(false);
   const leave = (): void => {
-    if (endRef.current === null) {
-      const pd = pending.current;
-      if (pd !== null) { pending.current = null; setCs(pd.next); }
-      const s = csRef.current!;
-      const r = retreat(world, s);
-      endRef.current = { how: 'retreat', won: r.won, close: r.close.slice(0, 2), learn: r.learn, groups: r.groups, ms: s.ms, waiting: lightsLeft(s) };
-    }
-    p.onClose();
+    if (leaving.current) return;
+    leaving.current = true;
+    afterPaint(() => {
+      if (!alive.current) return;
+      if (endRef.current === null) {
+        const pd = pending.current;
+        if (pd !== null) { pending.current = null; setCs(pd.next); }
+        const s = csRef.current!;
+        const r = retreat(world, s);
+        endRef.current = { how: 'retreat', won: r.won, close: r.close.slice(0, 2), learn: r.learn, groups: r.groups, ms: s.ms, waiting: lightsLeft(s) };
+      }
+      closeRef.current();
+    });
   };
 
   /* 2026-12-25 (owner) — a guardian picked in the host's arena asks next: with no answer given yet at once (the open question does
      not count), after an answer with "Dalej" (the preference waits in the answer's state); during a moment the host ends it with
-     { prefer } instead. */
+     { prefer } instead. An answer just given reaches the run after its verdict is painted (CardFace `afterPaint`): the pick is
+     decided after that picture too, so it never takes a verdict for an open question. */
   const pickN = useRef(p.pick?.n ?? 0);
   useEffect(() => {
     const pk = p.pick;
     if (pk === undefined || pk.n === pickN.current) return;
     pickN.current = pk.n;
-    if (endRef.current !== null) return;
-    took({ prefer: pk.tower });
-    if (answeredRef.current === null && !busy.current && shownRef.current !== null) void goOn(csRef.current!);
+    afterPaint(() => {
+      if (!alive.current || endRef.current !== null || leaving.current) return;
+      took({ prefer: pk.tower });
+      if (answeredRef.current === null && !busy.current && shownRef.current !== null) void goOn(csRef.current!);
+    });
   }, [p.pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every pick once
 
   /* What the next question needs loads while this one is read. */

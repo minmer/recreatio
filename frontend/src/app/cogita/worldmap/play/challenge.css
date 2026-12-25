@@ -12,6 +12,8 @@
 /* 2026-12-25 (owner: "this sign should be removed entirely, and instead of that there should be a back button to the map") — the one
    button at the top left: ‹ Map. The kit's button (M1 press, its focus ring), at least 44 px high, on its own surface over the arena. */
 .cg-ch-back.cg-ch-back { pointer-events: auto; flex: none; min-height: 2.75rem; min-width: 2.75rem; padding-inline: var(--wk-space-3) var(--wk-space-4); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+/* its own shadow must not hide the kit's focus ring (same weight, later file): the ring first, the shadow under it */
+.cg-ch-back.cg-ch-back:focus-visible { box-shadow: 0 0 0 3px var(--wk-ring), var(--wk-shadow-pop); }
 /* 2026-12-25 — beside it: who asks, how many of his questions wait, his strength (one quiet line). */
 .cg-ch-who {
   display: grid; min-width: 0; padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius);

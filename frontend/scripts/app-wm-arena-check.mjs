@@ -255,7 +255,8 @@ const digest = (d) => JSON.stringify({
   const mwS = { ...mw, spark: { x: 0, y: 0, score: 0.4 } }, pwS = M.arenaPlan(mwS, {}, 'full');
   const SWS = (t) => M.arenaFrame(stateOf(L, afterW, { moment: mwS, plan: pwS, ask: { from: null, to: 'g3', since: -Infinity }, spark: START }), T0 + t);
   const newDot = (t) => { const ls = SWS(t).lights.filter((l) => l.a < 0.999 && l.ring === 1); return ls.length === 0 ? null : M.projectAt(L.view, ls[0].x, ls[0].y, ls[0].z); };
-  const wEnd = SWS(345).spark, wDot = newDot(500);
+  /* (the new dot just as it begins to come: then he grows and his dots rise with his head) */
+  const wEnd = SWS(345).spark, wDot = newDot(360);
   check('5 a wrong (partly right) answer: the spark in a colour between red and green flies to where the new light red dot comes, then W5', [SWS(1).spark?.g, wEnd !== null && wDot !== null && Math.hypot(wEnd.x - wDot.x, wEnd.y - wDot.y) < 3, pwS.steps.map((s) => s.rule), SWS(300).lights.length === SWS(-1).lights.length], [0.4, true, ['spark', 'W5'], true]);
   /* A new asker (2026-12-25, "like in a quiz show"): the one who asked walks back (300 ms), the next sets off 150 ms later and walks to the centre (400 ms). */
   const ask = { from: 'g0', to: 'g4', since: T0 };

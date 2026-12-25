@@ -1241,6 +1241,14 @@
       "readSig": {
         "label": "Read version",
         "says": "The version of the text that was read (set by the app)"
+      },
+      "topics": {
+        "label": "Topics",
+        "says": "The words this part is about: texts with one of these topics appear beside it (an index of questions or occasions)"
+      },
+      "about": {
+        "label": "Knowledge entries",
+        "says": "What this part is about, as entries of the knowledge bases: \"@name\" or IDs; texts pointing at the same entries appear beside it"
       }
     }
   },

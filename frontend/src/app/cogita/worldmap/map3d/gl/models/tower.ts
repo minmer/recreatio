@@ -1,9 +1,9 @@
 /**
  * 2026-12-18 (r7, Part F) — THE TOWER model. Interface:
  * <code>
- *   createTowers(parent, U, tier) → { update(list, pal, level), bands(k), dispose() }
+ *   createTowers(parent, U, tier) → { update(list, pal, level, view?, station?), drawn(), bannerMeshes(), bands(k), dispose() }
  *   one TowerDraw per tower: the tower (contract), its foot height on the terrain, its drawn height now (animated, world units),
- *   how far its flag has risen (0–1)
+ *   how far its banner has risen (0–1, W6's `flag`); drawn(): the last frame's banners (count, ★, ids, shortest pole in px) for the checks
  *   draws      plate: the LOCKED discs (missing prerequisites) — a straight stone-grey drum a little wider than the body, with a ledge on top
  *                     and a groove per disc (shader bands); its height is min(h, discs × discH), so growth runs disc by disc
  *              body:  the own part above the plates, a tapering drum in the region's colour, saturation lowered by `wash`

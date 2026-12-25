@@ -155,8 +155,26 @@ if (findBrowser() === null) {
   const J = async (b, expr) => JSON.parse((await b.eval(`JSON.stringify(${expr})`)) ?? 'null');
   const R = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; })()`;
   const RAF = `(() => { if (!window.__rafN) { window.__rafN = { n: 0 }; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__rafN.n += 1; return o(f); }; } return 1; })()`;
-  const frames = async (b, ms) => { await b.eval(RAF); await b.eval('window.__rafN.n = 0'); await b.sleep(ms); return b.eval('window.__rafN.n'); };
+  /* frames at rest: first let the map settle from loading (software GL is slow: its last flight and the one sharp frame after it
+     can come late), up to 10 s until a whole second passes without a frame; then count. */
+  const frames = async (b, ms) => {
+    await b.eval(RAF);
+    for (let i = 0; i < 10; i += 1) { await b.eval('window.__rafN.n = 0'); await b.sleep(1000); if ((await b.eval('window.__rafN.n')) === 0) break; }
+    await b.eval('window.__rafN.n = 0'); await b.sleep(ms); return b.eval('window.__rafN.n');
+  };
+  /* a box follows its thing while the camera glides: press it once it stands still (the same place twice, 200 ms apart) */
+  const still = async (b, sel) => {
+    let was = null;
+    for (let i = 0; i < 25; i += 1) {
+      const r = await b.eval(R(sel));
+      if (r !== null && was !== null && Math.abs(r.l - was.l) < 0.5 && Math.abs(r.t - was.t) < 0.5) return true;
+      was = r;
+      await b.sleep(200);
+    }
+    return false;
+  };
   const press = async (b, sel, touch) => {
+    await still(b, sel);
     const r = await b.eval(R(sel));
     if (r === null) return false;
     const x = r.l + r.w / 2, y = r.t + r.h / 2;
@@ -268,7 +286,6 @@ if (findBrowser() === null) {
           ok(Array.isArray(tr) && tr.length === reg.want.length && reg.want.every((id) => tr.includes(id)), `${tag}: D4 „Get to know" ${reg.key}${reg.kids > 0 ? ` (${reg.kids} sub-regions)` : ''}: all ${reg.want.length} unconquered towers (got ${tr?.length ?? 0})`, { want: reg.want, got: tr });
           ok(deep, `${tag}: D4 foundation first (depth, then the world's order)`);
         }
-        break;
       }
     }
     /* B — reduced and off: steady */

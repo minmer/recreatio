@@ -181,26 +181,48 @@ public static partial class Library
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
+    /// <summary>
+    /// 2026-12-25 (order „Circles", package 4; 0158) — the versions an entry left in this collection when it moved to another one:
+    /// the newest departure, for those who may WRITE here (the history of the old circle stays with its writers).
+    /// <c>null</c>: none, or not for this caller.
+    /// </summary>
+    private static async Task<DateTimeOffset?> LeftHereAsync(SqlConnection connection, Caller caller, Guid areaId, Guid id, Guid entryId, CancellationToken ct)
+    {
+        if (!await HistoryLeftAsync(connection, null, ct) || !await Area.MayAsync(connection, caller, areaId, Capability.Write, ct)) return null;
+        await using var cmd = new SqlCommand("SELECT MAX(left_at) FROM app.library_entry_version_left WHERE entry_id = @entry AND from_library_id = @library;", connection);
+        cmd.Parameters.AddWithValue("@entry", entryId);
+        cmd.Parameters.AddWithValue("@library", id);
+        var at = await cmd.ExecuteScalarAsync(ct);
+        return at is DateTimeOffset d ? d : null;
+    }
+
     /// <summary>Die früheren Fassungen eines Eintrags, die jüngste zuerst — ohne Hülle (die holt <see cref="VersionAsync"/>).</summary>
     private static async Task VersionsAsync(HttpContext ctx, Db db, Guid id, Guid entryId)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var caller = await Callers.OfAsync(ctx, db, connection);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
-        if (!await EntryOfAsync(connection, id, entryId, ctx.RequestAborted))
+        var library = await ReadableAsync(ctx, connection, caller, id);
+        if (library is null) return;
+        DateTimeOffset? leftAt = null;
+        if (!await EntryOfAsync(connection, id, entryId, ctx.RequestAborted)
+            && (leftAt = await LeftHereAsync(connection, caller, library.Value.AreaId, id, entryId, ctx.RequestAborted)) is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma.");
             return;
         }
 
         var versions = new List<object>();
-        await using (var cmd = new SqlCommand($"""
+        await using (var cmd = new SqlCommand(leftAt is null ? $"""
             SELECT TOP ({MaxVersionsListed}) version, kind, epoch, written_at, written_by_account_id, DATALENGTH(sealed)
             FROM app.library_entry_version WHERE entry_id = @entry ORDER BY version DESC;
+            """ : $"""
+            SELECT TOP ({MaxVersionsListed}) version, kind, epoch, written_at, written_by_account_id, DATALENGTH(sealed)
+            FROM app.library_entry_version_left WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left ORDER BY version DESC;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@entry", entryId);
+            if (leftAt is not null) { cmd.Parameters.AddWithValue("@library", id); cmd.Parameters.AddWithValue("@left", leftAt.Value); }
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
@@ -218,7 +240,7 @@ public static partial class Library
             }
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), versions });
+        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), versions, leftAt });
     }
 
     private static async Task VersionAsync(HttpContext ctx, Db db, Guid id, Guid entryId, int version)
@@ -226,17 +248,22 @@ public static partial class Library
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var caller = await Callers.OfAsync(ctx, db, connection);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
-        if (!await EntryOfAsync(connection, id, entryId, ctx.RequestAborted))
+        var library = await ReadableAsync(ctx, connection, caller, id);
+        if (library is null) return;
+        DateTimeOffset? leftAt = null;
+        if (!await EntryOfAsync(connection, id, entryId, ctx.RequestAborted)
+            && (leftAt = await LeftHereAsync(connection, caller, library.Value.AreaId, id, entryId, ctx.RequestAborted)) is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma.");
             return;
         }
 
-        await using var cmd = new SqlCommand(
-            "SELECT kind, epoch, sealed, written_at FROM app.library_entry_version WHERE entry_id = @entry AND version = @version;", connection);
+        await using var cmd = new SqlCommand(leftAt is null
+            ? "SELECT kind, epoch, sealed, written_at FROM app.library_entry_version WHERE entry_id = @entry AND version = @version;"
+            : "SELECT kind, epoch, sealed, written_at FROM app.library_entry_version_left WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left AND version = @version;", connection);
         cmd.Parameters.AddWithValue("@entry", entryId);
         cmd.Parameters.AddWithValue("@version", version);
+        if (leftAt is not null) { cmd.Parameters.AddWithValue("@library", id); cmd.Parameters.AddWithValue("@left", leftAt.Value); }
         await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
         if (!await reader.ReadAsync(ctx.RequestAborted))
         {

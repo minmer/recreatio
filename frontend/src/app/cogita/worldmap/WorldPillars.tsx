@@ -58,7 +58,7 @@ import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
 import { drawFlower, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
 import { bannerPx, heldOfPlace, stoneOf } from './map3d/m3Banner';
-import { drawBanner } from './regions/rgBanner';
+import { drawBannerSprite } from './regions/rgBanner';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -1583,7 +1583,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       let poleTop: number | null = null;
       if (a.conquered) {
         const quiet = greyed || lod === 'dot', pole = bannerPx(rx, v.lift, phone ? 'phone' : 'desktop');
-        poleTop = drawBanner(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
+        poleTop = drawBannerSprite(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
         banners += 1; bannerMin = Math.min(bannerMin, pole); if (quiet) bannersQuiet += 1; bannerIds.push(p.id);
       }
       if (p.perfect && poleTop !== null) {

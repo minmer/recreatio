@@ -6,7 +6,11 @@ knowledge guardians, I should get information"; "we aren't fighting with the Gua
 "I want to see the answer … after clicking the Dalej button … the Guardian that had asked gets his reaction, and then the next Guardian
 gives his question"; "normally they are white … he can be only green, yellow, orange, or red … a consequence of how good I know his
 tower"; "a repetition should be a contest with the guardians … only the guardians come who have something to repeat"; "when clicking on
-a story … the speaker … should stay at the same place, not travel through the map".
+a story … the speaker … should stay at the same place, not travel through the map". Later the same day: "always there should be the
+dots … in a light green and a light red, so that it's clear how many lives the Guardian had left and how many is occupied … make it
+coherent for all"; "from the question that was answered, the color green or red … is going to the Guardian, and the dot is changing
+the color"; "this sign should be removed entirely, and instead of that there should be a back button to the map"; "a double click on
+the guardian, if there is more than one guardian, in the arena mode should give a question from this guardian".
 
 ## 1. The challenge screen
 
@@ -20,24 +24,33 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
   guardian; a region's round in the shape of its centre (`hubShape` of its rank), a tower's round round. A sub-region after the next
   gets a new arena (it fades in).
 - **The asker steps forward**: the next guardian walks from his plinth to the centre in front of the basin (`arenaModel` `centre`), the
-  previous one goes back first. A line beside the card's circle says who asks, how many questions he still has and his strength.
+  previous one goes back first. At the top left of the card: **"‹ Map"** (en Map, de Karte, pl Mapa; at least 44 px), beside it who
+  asks and one line: how many of his questions wait, his strength. The circle with the figure and its pause are gone (2026-12-25).
 - **The card** (`ChallengeRun` → `QuestionScreen`): the ordinary CardFace. After an answer it shows right or wrong (its own verdict,
   the right answer, the explanation) and **stays until "Dalej"**. Nothing in the arena moves before that tap (`ChallengeRun.pending`).
   Only a guardian who came over is kept at once (`gaveWayWrites`), as before.
 - **After "Dalej"** the reaction plays in the arena, then the next guardian steps forward and his question comes (`onAsk`).
 - **The chip**: hovering a guardian with the mouse, or tapping him, shows a small box above him: his name, how many questions wait
   for the learner, his strength and how well his tower is known. A tap never answers or skips anything. ← → go from guardian to
-  guardian, Escape closes. In the pause (the circle or Escape) a tap on a guardian's chip button lets him ask next.
+  guardian, Escape closes.
+- **He asks next** (2026-12-25): a double click or double tap on a guardian (the same one twice within 500 ms, `Arena.PICK_MS`), or
+  the button "Let him ask next" in his chip (the keyboard's way: ← →, Tab, Enter). Only while more than one guardian still has lives,
+  never on one who came over nor on the one asking (`Arena.pickable`). The host passes it to the run (`ChallengeRun` `pick` →
+  `preferGuardian`): with no answer given yet he asks at once (the open question is not counted), while a verdict shows he asks after
+  "Dalej", during a reaction the reaction ends with him. He steps to the centre with the usual W2 walk. An answer reaches the run
+  only after its verdict is painted (CardFace `afterPaint`, at most 250 ms): the pick is decided after that picture.
 - **The end page** (all came over, tries spent, a retreat): the last asker walks back to his plinth; the arena stays behind the page.
-- **Leaving**: the end page's "Back to the map", ‹ or a retreat: the screen fades out over the map.
+- **Leaving**: "‹ Map" or Escape during the questions ends the round as a retreat with nothing lost (an answer on the card is taken
+  on; it was recorded when given, a guardian who came over was kept at once) and goes **straight back to the map**, without the end
+  page. It waits for the verdict's picture as the pick does, so an answer given just before is never dropped. In a talk with a person the same button is "Later". The end page's "Back to the map" and the stage's ‹ fade the screen out too.
 
 ## 2. Life, strength, tries
 
 | what | rule (as built) |
 |------|-----------------|
-| his life | the cool lights over his head: his questions still missing (`lifeOf`, the same as before) |
-| a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before. At the asker without such a light: one of his warm lights goes out |
-| his strength | the warm lights: a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions) and he grows one step (at most 3). Shown as a column of warm lights at his right side, filling **from below**; many as one warm bar |
+| his life | **one row of dots** over his head, never a line or a bar: a **light red** dot for each question he still holds (`lifeOf`, the same as before), a **light green** one for each taken in this round (`ChallengeState.outs`, those put out by W3 included), the green ones first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into 2–3 rows (`m3Guardians.livesGrid`). ONE dot size and spacing per arena, chosen so the longest life fits (`arenaGrid`); the camera keeps room for three rows |
+| a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green. At the asker without such a light: one of his warm lights goes out (the total stays) |
+| his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
 | the learner's tries | at the start: the number of distinct questions missing across every guardian of every stage of the round (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
 | tries spent | after that answer's reaction the round ends calmly (end `tries`: "Your tries for this round are used up", what came over stays, the close ones, "Get to know what was missing" first, the time) |
 
@@ -61,8 +74,20 @@ A guardian is **white** while his tower was never conquered. Once it was, he has
 `m3Guardians.guardianColour(hue, dark, tone)`: tone → hue in OKLCH over the stops 0 → 27° (red), 0.33 → 52° (orange), 0.62 → 92°
 (yellow), 1 → 146° (green), chroma 0.15, lightness 0.66 (0.74 on a dark map), in 32 cached steps. White: lightness 0.96 (0.93),
 chroma 0.014 with a breath of the tower's own hue, and a thin outline so a white guardian reads on a light ground. The same colours on
-the map (2D and 3D), in the arena, in the card's circle and on the plinth's band. In a round the colours stay what they were at its
+the map (2D and 3D), in the arena and on the plinth's band. In a round the colours stay what they were at its
 start (white and coloured side by side; a red one stays red); one who comes over turns green.
+
+**The dots' colours** (`m3Guardians`, beside `guardianColour`; used by the arena in WebGL and SVG and by both maps): light red
+`LIFE_LEFT` OKLCH (0.78, 0.12, 27°) = rgb(251 152 141), light green `LIFE_TAKEN` (0.88, 0.13, 146°) = rgb(158 239 163); between them
+(a partly right answer's spark) `lifeColour(g)` on the tones' way through orange and yellow. Each dot has a thin ring: by day
+`LIFE_RING_DAY` (0.36, 0.03, 60°), at night `LIFE_RING_NIGHT` (0.30, 0.02, 270°) with a faint glow. Contrast (WCAG, checked): red
+against green 1.54 : 1 (they differ in lightness too); fill against the day ring 5.2 / 8.0; the day ring against the arena's floor
+7.7, its sky 8.7, the map's land 6.6 … 8.6; at night the fills alone against the arena's floor 4.0 / 6.1, the night land 4.6 / 7.1,
+the sea 7.0 / 10.8. By day the fills alone would reach only 1.0 … 1.7 on the light grounds: the ring carries them there.
+
+**On the map** (`rgGuardians.drawLights`, the 3D overlay, `WorldPillars`) the same dots: light green = what the map already knows of
+his tower (`StandingGuardian.known`: his questions with fresh evidence), light red = what is still missing (`lights`); 20 questions
+are two rows of ten (at most 64 px wide). The legend shows the two colours.
 
 ## 4. Repetition rounds
 
@@ -92,18 +117,21 @@ A repetition is a round in the same arena with only the guardians who have somet
 | the end page: the last asker back to his plinth | W2 (walk back) | 300 ms; reduced: cross-fade; off: at once |
 | the next question | M9 (`.mo-next`) | 180 ms |
 | the chip | M2 (`.wk-above` / `.mo-above`) | |
-| right: his light goes out | W4 (grows ×2.4 and fades) | 600 ms; reduced: fades |
+| after "Dalej": the spark — a dot in the answer's colour (green right, red wrong, between for partly right) flies from the chosen option (else the verdict) to his dot that changes | the owner's change of W4/W5 (2026-12-25), `--mo-move` with a small arc, 12 px → the dot's size | 350 ms; reduced, off, a weak device: none |
+| right: his dot turns light red → light green | W4 (the owner's change: it grows to 1.4× and settles, `--mo-out`) | 600 ms; reduced: the colour only |
 | right: the light reaches other guardians | W3 | 1000 ms; full motion only, not on a weak device |
 | he comes over (colour turns, a nod, the plinth's band turns) | W6 | 800 ms (nod 350 ms, full only) |
 | the basin's glow when one comes over | W9 | 800 ms; full motion only, not on a weak device |
-| wrong: his strength rises from his feet | W5 | 600 ms |
+| wrong: a new light red dot in his row, he grows | W5 (the owner's change: the dot grows in from 0.6× and fades in; the row's other dots glide to their new places) | 600 ms; reduced: fades |
 | wrong: one of the learner's tries goes out | W4 | 600 ms; reduced: fades; off: at once |
 | a story opens / closes over the map | M3-like fade of the stage (`StageSpec.fade`) | 380 ms; reduced soft; off none |
 
-A right answer to the asker only, then the next asker: 600 + 550 = 1150 ms. With everything (W4, W3, W4, W6, W9): 3800 ms, then the
-step. Never more than 5 s (`ARENA_TOTAL_MAX`). One tap on the arena jumps to the end of the reaction and of the next step. No frame
-while a question waits and at rest. A weak device (< 30 fps), reduced motion and the flat picture (no WebGL) drop W3 and W9; reduced
-plays W4 and W6 as fades (a right answer that brings one over: 2000 ms).
+A right answer to the asker only, then the next asker: 350 (spark) + 600 + 550 = 1500 ms. With everything (spark, W4, W3, W4, W6, W9):
+4150 ms, then the step. Never more than 5 s (`ARENA_TOTAL_MAX`). One tap on the arena jumps to the end of the reaction and of the next
+step. No frame while a question waits and at rest. A weak device (< 30 fps), reduced motion and the flat picture (no WebGL) drop the
+spark, W3 and W9; reduced plays W4 and W6 as fades (a right answer that brings one over: 2000 ms). The spark is a page element over
+the arena (`.cg-arena-spark`), placed every frame from the arena's projection; it starts where `ChallengeRun` measured the answer at
+"Dalej" (`MapMoment.spark`).
 
 ## 6. Stories
 
@@ -114,6 +142,7 @@ out, she walks on from where she stands.
 
 ## 7. Checks
 
-`app-wm-arena-check`, `app-wm-challenge-screen-check`, `app-wm-challenge-check` (§11 repetition), `app-wm-guardians-check` (colours,
-tone), `app-wm-motion-check` (P6, 7), `app-wm-overlay-check` (the challenge in the stage; the repetition round — the overlay harness's
+`app-wm-arena-check` (dots, the spark, the double click / tap and the chip's button), `app-wm-challenge-screen-check` (the back
+button, the spark's start, the pick), `app-wm-challenge-check` (§11 repetition), `app-wm-guardians-check` (colours, tone, the dots'
+grid and contrast, the maps' canvas), `app-wm-motion-check` (P6, 7), `app-wm-overlay-check` (the challenge in the stage; the repetition round — the overlay harness's
 `?conq=1` counts every begun tower as conquered, so its unknown cards are due), `world-stage-drive.mjs story` (S2, S3, S5).

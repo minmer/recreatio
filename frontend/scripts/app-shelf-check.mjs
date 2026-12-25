@@ -32,7 +32,7 @@ export * as SM from '${app}library/shelf/shelfModel';
 export { ShelfTop, ShelfPage, shelfPath } from '${app}library/shelf/Shelf';
 export { litDayOf } from '${app}scriptorium/sermons/litDayOf';
 export { shelfAddress } from '${app}scriptorium/sermons/oldAddresses';
-export { entryTitle } from '${app}library/libraryKinds';
+export { entryTitle, kindOf } from '${app}library/libraryKinds';
 export { renderToStaticMarkup } from 'react-dom/server';
 export { createElement } from 'react';
 `);
@@ -115,6 +115,16 @@ const hrefs = (markup) => [...markup.matchAll(/href="([^"]+)"/g)].map((m) => m[1
   ok(!withBlock.finished.some((i) => i.id === 'blk') && SM.shelfSearch('pocałunek', [withBlock]).finished.some((h) => h.hit.item.id === 'blk'), 'explanations: no loose text, but found by the search');
   const theme = html(X.createElement(X.ShelfPage, { shelf: shelfOf([withBlock]), trail: ['temat', LIB, 't:oltarz'] }));
   ok(theme.includes('data-shelf-theme="oltarz"') && theme.includes('Pocałunek ołtarza'), 'Temat: the page of a theme is drawn');
+  /* 2026-12-25 — many themes: a phone shows the first ones, a filter and one button for the rest */
+  const blocks = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, kind: 'text', data: { use: 'block', status: 'final', title: `Wyjaśnienie ${i}`, topics: [`Temat ${String(i).padStart(2, '0')}`], body: 'Treść.' } }));
+  const crowd = SM.shelfPart({ ...store, all: () => [...list.filter((e) => e.id !== 'idx'), ...blocks] }, { libraryId: LIB, name: 'x' }, dayOf);
+  const many = html(X.createElement(X.ShelfPage, { shelf: shelfOf([crowd]), trail: ['temat'] }));
+  ok(SM.themesOf(crowd).length > 30 && (many.match(/class="sh-row"/g) ?? []).length === 24 && many.includes('data-shelf-themes-all') && many.includes('data-shelf-theme-filter'), 'Temat: more than 24 themes — the first 24, a filter and „show all"');
+  const few = html(X.createElement(X.ShelfPage, { shelf: shelfOf([noIndex]), trail: ['temat'] }));
+  ok(!few.includes('data-shelf-theme-filter') && !few.includes('data-shelf-themes-all'), 'Temat: a few themes need no filter');
+  const forWhom = SM.entranceLines([noIndex], '2026-12-25', dayOf).find((l) => l.entrance === 'dla-kogo');
+  ok(forWhom !== undefined && forWhom.words.audiences > 0 && forWhom.words.occasions === undefined, 'Dla kogo without an index counts audiences, and says so (not „occasions")');
+  ok(['topics', 'about'].every((k) => X.kindOf('node').fields.some((f) => f.key === k)), 'a node keeps topics and about (the import no longer drops them)');
 }
 
 /* == Temat: at most three taps to ▶ ================================================================================================ */

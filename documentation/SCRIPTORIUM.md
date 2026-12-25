@@ -464,6 +464,18 @@ the original, the store's history keeps the old version — and the draft goes. 
     does not make data disappear. Only emptying the trash (and „Zapomnij", package 5) does.
   - Not rehearsed: the upload of the file bytes and the HTTP / sign-in around the save.
 
+## Circles: public and private beside each other (2026-12-25)
+
+A Scriptorium can belong to wider ones (Settings → who sees → „Belongs to"); the model is in
+[LIBRARY.md](LIBRARY.md), "Circles". In the Scriptorium it means:
+
+- the line „You write in … · also shown …" and „Show as …" under the readers line;
+- the wider circle's texts, deliveries and nodes stand in the lists of the narrower one, marked with its name; a
+  click shows them read-only with this circle's additions and the addition editor;
+- the sermon page shows fillings of open places at their place and the box „Added in narrower circles";
+- the editor's side panel has the circle box: move private work out of a circle others read, make an open place
+  from a passage (the words go into a narrower circle, one save over both), links inwards named.
+
 ## Printing: LaTeX
 
 Printing goes through LaTeX (`scriptorium/latex.ts`). The page draws the markup as HTML; the same parse tree is written

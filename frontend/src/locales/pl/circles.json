@@ -1,0 +1,111 @@
+{
+  "unnamed": "zbiór bez nazwy",
+  "markTitle": "Z kręgu „{name}\"",
+  "readers": {
+    "everyone": "czytają wszyscy",
+    "members": "czytają członkowie jego obszaru"
+  },
+  "line": {
+    "writeIn": "Piszesz w: {name}, {readers}",
+    "alsoShown": "pokazane też:"
+  },
+  "showAs": {
+    "label": "Pokaż jako",
+    "me": "ja (wszystko, co czytam)",
+    "reader": "czytelnik „{name}\"",
+    "visitor": "gość bez konta",
+    "now": "Strona tak, jak widzi ją czytelnik „{name}\" — tego, co dodają tylko węższe kręgi, tu nie ma.",
+    "nowVisitor": "Strona tak, jak widzi ją gość bez konta — tylko kręgi publiczne."
+  },
+  "belongs": {
+    "title": "Należy do",
+    "lede": "Szersze zbiory, do których ten należy. Ich rzeczy są tu pokazane, oznaczone; to, co tu piszesz, zostaje tutaj i jest do nich dodane. Wie o tym tylko ten zbiór — szerszy nie zawiera o tym ani słowa. Kto czyta, zostaje tak, jak mówią obszary.",
+    "none": "Brak innego otwartego zbioru tego rodzaju.",
+    "cycle": "Jeden z nich uczyniłby krąg szerszym od samego siebie; zostaje pominięty.",
+    "saved": "Zapisano."
+  },
+  "added": {
+    "title": "Dodane w innych kręgach",
+    "note": "Uwaga",
+    "placeless": {
+      "one": "{count} wypełnienie straciło swoje miejsce i czeka tutaj: {names}",
+      "few": "{count} wypełnienia straciły swoje miejsce i czekają tutaj: {names}",
+      "many": "{count} wypełnień straciło swoje miejsce i czeka tutaj: {names}",
+      "other": "{count} wypełnienia straciło swoje miejsce i czeka tutaj: {names}"
+    }
+  },
+  "thing": {
+    "readOnly": "— stoi tam; tutaj można to czytać, a ten krąg może coś dodać.",
+    "openHome": "Otwórz w jego kręgu"
+  },
+  "addition": {
+    "title": "Co dodaje „{name}\"",
+    "lede": "Zostaje w tym kręgu. Słowa szerszego nigdy się nie zmieniają; to, co tu piszesz, stoi obok nich albo w miejscu pozostawionym otwartym.",
+    "places": "Otwarte miejsca",
+    "besideWider": "wypełnione tam — twoje stoi obok",
+    "onePerLine": "jedno w wierszu",
+    "saved": "Zapisano w tym kręgu."
+  },
+  "tools": {
+    "title": "Kręgi",
+    "privateMoved": "Otwarte punkty przeniesione do „{name}”.",
+    "privateHere": "Inni czytają ten zbiór. Otwarte punkty i notatki do poprawy to twoja własna praca i nie należą tutaj.",
+    "noPrivate": "Brak węższego kręgu, który czytasz tylko ty — dodaj go w Ustawieniach, aby je zachować.",
+    "privateMove": "Przenieś do „{name}”",
+    "privateRule": "Inni czytają ten zbiór: otwarte punkty i notatki do poprawy należą do węższego kręgu.",
+    "inward": {
+      "one": "Jeden odnośnik prowadzi do węższego kręgu. Czytelnicy tutaj nie mogą za nim pójść.",
+      "few": "{count} odnośniki prowadzą do węższego kręgu. Czytelnicy tutaj nie mogą za nimi pójść.",
+      "many": "{count} odnośników prowadzi do węższego kręgu. Czytelnicy tutaj nie mogą za nimi pójść.",
+      "other": "{count} odnośnika prowadzi do węższego kręgu. Czytelnicy tutaj nie mogą za nimi pójść."
+    },
+    "inwardWays": "Opisz fragment jako otwarte miejsce, przenieś cel na zewnątrz albo pomiń odnośnik.",
+    "placeTitle": "Zrób z fragmentu otwarte miejsce",
+    "passage": "Fragment (dokładnie jak w tekście)",
+    "placeName": "Nazwa miejsca",
+    "description": "Co czytelnicy widzą tu zamiast tego",
+    "placeSays": "Tu pominięto fragment.",
+    "reason": "Powód (opcjonalnie)",
+    "wordsGoTo": "Słowa trafiają do",
+    "historyNote": "Wcześniejsze wersje tego wpisu zachowują słowa; pomija je dopiero nowa wersja.",
+    "makePlace": "Utwórz otwarte miejsce",
+    "notOnce": "Fragment musi występować w tekście dokładnie raz.",
+    "placeMade": "Utworzono otwarte miejsce; słowa są w „{name}”.",
+    "placeMadePublic": "Utworzono otwarte miejsce; słowa są w „{name}”. Odwiedzający widzą odtąd tylko opis."
+  },
+  "move": {
+    "title": "Przenieś do innego kręgu",
+    "to": "Krąg",
+    "goes": "Oryginał trafia do „{name}” i zachowuje swój identyfikator: każdy odnośnik do niego działa dalej.",
+    "behind": "Zostaje tutaj jako uzupełnienie tego kręgu: {fields}.",
+    "nothingBehind": "Nic nie zostaje: wszystko może iść dalej.",
+    "inWords": "Tekst ({fields}) odsyła do rzeczy, których czytelnicy tam nie mogą czytać. Zrób tam otwarte miejsce albo przenieś te rzeczy razem.",
+    "along": "Przenieś razem (inaczej odnośnik zostaje tutaj):",
+    "history": "Wcześniejsze wersje zostają w tym kręgu. Czytelnicy tam ich nie dostają i nie dowiadują się, że istnieją.",
+    "refused": {
+      "quoted": "Tekst cytowany (cudze słowa) ani wstrzymana pozycja nie może wejść do kręgu, który czytają inni. Zrób zamiast tego otwarte miejsce z opisem.",
+      "privateEdition": "Ten tekst liturgiczny należy do wydania, którego nie wolno udostępniać: nie może wejść do kręgu, który czytają inni. Zrób zamiast tego otwarte miejsce z opisem."
+    },
+    "alongRefused": "Jedna z rzeczy wybranych do przeniesienia nie może wejść do tego kręgu. Odznacz ją.",
+    "goesIn": "Oryginał wraca do „{name}” i zachowuje swój identyfikator.",
+    "joined": {
+      "one": "Uzupełnienie tego kręgu zostaje włączone ({count} wypełnione miejsce wraca do tekstu).",
+      "few": "Uzupełnienie tego kręgu zostaje włączone ({count} wypełnione miejsca wracają do tekstu).",
+      "many": "Uzupełnienie tego kręgu zostaje włączone ({count} wypełnionych miejsc wraca do tekstu).",
+      "other": "Uzupełnienie tego kręgu zostaje włączone ({count} wypełnionego miejsca wraca do tekstu)."
+    },
+    "honest": "Od teraz czytelnicy tego kręgu już tego nie dostają. Kto czytał to tutaj, mógł to już przeczytać lub zapisać.",
+    "lost": {
+      "one": "{count} wpis w szerszym kręgu odsyła do niego; jego czytelnicy znajdą pusty odnośnik.",
+      "few": "{count} wpisy w szerszych kręgach odsyłają do niego; ich czytelnicy znajdą pusty odnośnik.",
+      "many": "{count} wpisów w szerszych kręgach odsyła do niego; ich czytelnicy znajdą pusty odnośnik.",
+      "other": "{count} wpisu w szerszych kręgach odsyła do niego; ich czytelnicy znajdą pusty odnośnik."
+    },
+    "runOut": "Przenieś do „{name}”",
+    "runIn": "Przenieś z powrotem do „{name}”",
+    "doneOut": "Przeniesiono do „{name}”; to, co zostało, jest uzupełnieniem tego kręgu.",
+    "doneIn": "Przeniesiono z powrotem do „{name}”.",
+    "leftHistory": "Wersje sprzed przeniesienia",
+    "leftNone": "Nie zostały tu żadne wcześniejsze wersje."
+  }
+}

@@ -25,6 +25,9 @@
  */
 
 import { ReadersLine } from '../library/ReadersLine';
+import { ADDITION_KIND } from '../library/additions';
+import { CIRCLE_KIND } from '../library/circles';
+import { BelongsBox, CircleLine, CircleMark, useCircleList } from '../library/CircleUi';
 import { useMissingGate, usePlanOnce } from '../library/MissingLinks';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -68,7 +71,8 @@ import { Marker } from '../ui/useMarker';
 import { Workshop, WORKSHOP_TAB } from './workshop/Workshop';
 
 /** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
-const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND || kind === TRASH_KIND;
+/* 2026-12-25 (Circles) — the statement „belongs to" and additions are this Scriptorium's own, not old entries. */
+const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND || kind === TRASH_KIND || kind === CIRCLE_KIND || kind === ADDITION_KIND;
 
 /** Die Reiter — Wort in der Adresse, Art. */
 /* 2026-12-06 — die Werke zuerst (projekty), dann die losen Texte; alles Weitere steht unter „Werkzeuge". Die Adressen bleiben. */
@@ -269,6 +273,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
     <>
       <h1 className="wk-h1">{library.name}</h1>
       <ReadersLine library={library} />
+      <CircleLine library={library} store={store} rest={trail} />
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
       <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('scriptorium.view.tabs')}>
         <a className={workshop ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here()}>{t('workshop.tab')}</a>
@@ -389,6 +394,12 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
   const [allTexts, setAllTexts] = useState(false);
   const loose = kind === 'text' && !allTexts ? new Set(looseTexts(store.all()).map((e) => e.id)) : null;
   let list: Entry[] = query.trim() === '' ? store.ofKind(kind) : store.ownSearch(query, [kind]);
+  /* 2026-12-25 (Circles) — the things of the wider circles stand here too, marked; under „Show as …" only what that reader reads */
+  const circle = useCircleList(store, library.libraryId, kind);
+  if (!circle.ownShown) list = [];
+  const q = query.trim().toLowerCase();
+  let widerList = circle.wider.filter((e) => q === '' || store.title(e).toLowerCase().includes(q)) as Entry[];
+  if (kind === 'text' && !allTexts) { const looseWider = new Set(looseTexts(widerList).map((e) => e.id)); widerList = widerList.filter((e) => looseWider.has(e.id)); }
   if (loose !== null) list = list.filter((one) => loose.has(one.id));
   if (kind === 'text' && type !== '') list = list.filter((one) => (type === '-' ? ids(one.data, 'textType').length === 0 : ids(one.data, 'textType').includes(type)));
   list = [...list].sort((a, b) => def.sort(b, store).localeCompare(def.sort(a, store), t.locale) * (kind === 'text' || kind === 'delivery' ? 1 : -1));
@@ -419,7 +430,7 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
         {library.writes && <a className="wk-btn" href={add}>+ {def.label}</a>}
       </div>
       {loose !== null && list.length === 0 && store.ofKind('text').length > 0 && <p className="wk-note">{t('workOverview.home.textsInWorks')}</p>}
-      {list.length === 0 ? <p className="wk-empty">{store.ofKind(kind).length === 0 ? t('scriptorium.view.noneOfKind') : t('scriptorium.view.noMatch')}</p> : (
+      {list.length === 0 && widerList.length === 0 ? <p className="wk-empty">{store.ofKind(kind).length === 0 ? t('scriptorium.view.noneOfKind') : t('scriptorium.view.noMatch')}</p> : (
         <ul className="lib-list">
           {list.map((entry) => (
             <li key={entry.id} className={library.writes ? 'has-pick' : undefined}>
@@ -429,6 +440,14 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
                 <span className="lib-row-meta">{metaOf(entry, store, t)}</span>
               </a>
               {kind === 'worktemplate' && library.writes && <a className="wk-link-btn" href={viewPath('scriptorium', library.libraryId, 'nowe-dzielo', `own:${entry.id}`)}>{t('workOverview.home.useTemplate')}</a>}
+            </li>
+          ))}
+          {widerList.map((entry) => (
+            <li key={entry.id} data-circle-row={entry.libraryId}>
+              <a className="lib-row" href={rowHref(entry)}>
+                <span className="lib-row-title">{store.title(entry)}</span>
+                <span className="lib-row-meta"><CircleMark libraryId={entry.libraryId} /> {metaOf(entry, store, t)}</span>
+              </a>
             </li>
           ))}
         </ul>
@@ -513,6 +532,7 @@ function Settings({ me, store, library, areas, onChanged }: { me: Me; store: Lib
 
       <section className="wk-form">
         <h2 className="wk-h2">{t('scriptorium.view.settings.whoSees')}</h2>
+        <BelongsBox library={library} store={store} />
         <p>{t(library.writes ? 'scriptorium.view.settings.audience' : 'scriptorium.view.settings.audienceReadOnly', { area: area?.personal === true ? t('scriptorium.view.onlyYou') : area?.name ?? t('scriptorium.view.settings.unknownArea'), audience: audienceWords(library) })}</p>
         <SettleBox store={store} library={library} busy={busy} understood={understood} onUnderstood={setUnderstood} onSettle={() => void act(() => settleLibrary(library.libraryId))} />
       </section>

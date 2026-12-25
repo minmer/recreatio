@@ -27,12 +27,14 @@
  *   6. win one tower, answer wrongly, the host ends the run in its moment (a retreat): the end page says what is won, at most two
  *      close lines, its first button learns exactly what was missing; the tower that gave way was kept at once (gaveWayWrites);
  *      2026-12-25 (owner) — "‹ Mapa" with a wrong answer on the card: one tap and the map is back (no end page), nothing lost (the
- *      answer recorded and taken on, the tower kept);
- *   7. without the host's map: a picked guardian asks at once with no answer given, after "Dalej" with one; Escape = the back button;
+ *      answer recorded and taken on, the tower kept — also when the tap comes right after the verdict, before the card's
+ *      after-paint accounting reached the run);
+ *   7. without the host's map: a picked guardian asks at once with no answer given, after "Dalej" with one (a pick right after an
+ *      answer waits for its accounting too); Escape = the back button;
  *   8. a talk asks exactly the given groups; a wrong answer is shown right and asked again later; at the end the speech bubble, the
  *      own or the general sentence and "Zuhören"; a person with nothing to ask has the bubble at once; "‹ Mapa" (and Escape) = later;
- *   9. no countdown (nothing on the screen changes while one thinks), buttons and the back button at least 44 px, no forbidden word
- *      in any visible text in en / de / pl; motion off stops the back button's press (M1).
+ *   9. no countdown (nothing on the screen changes while one thinks), buttons and the back button at least 44 px, Tab reaches it
+ *      and its focus ring shows, no forbidden word in any visible text in en / de / pl; motion off stops the back button's press (M1).
  * Screenshots (SHOTS=<dir>, default the scratch folder of the order): the question, a wrong answer, the moment's line, the end page,
  * the talk and its end, at 390x844 and 1280x800.
  *
@@ -209,13 +211,24 @@ if (findBrowser() === null) {
   };
   /** Answer the question on the screen (right: the first option of the fixture), wait for what comes after. */
   const answer = async (right, view) => {
+    /* The screen must stand: a card still coming in (M9) moves under the pointer, and a reaction may still hide it. Under load a
+       tap can come too early otherwise (it then answered nothing, and the next step saw the wrong state). */
+    const still = `(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); return !!s && !!s.querySelector('[data-card]') && s.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'); })()`;
+    await api.until(still, 3000);
     const q = await now();
     if (q === null) return null;
     const want = await H(`h.right(${JSON.stringify(q.card)})`);
     const sel = await api.eval(`(() => { const o = [...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')]; const i = o.findIndex((b) => (b.textContent.trim() === ${JSON.stringify(want)}) === ${right}); if (i < 0) return null; o.forEach((b) => b.removeAttribute('data-h-pick')); o[i].setAttribute('data-h-pick', ''); return true; })()`);
     if (sel === null) return null;
-    await tap('[data-h-pick]', view);
-    await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'); return !s || s.dataset.card !== ${JSON.stringify(q.card)} || !!s.querySelector('[data-card-next]') || !!document.querySelector('[data-ch-end]'); })()`, 4000);
+    /* answered: its verdict and "Dalej" on the card (or the end) */
+    const came = `(() => { if (document.querySelector('[data-ch-end], [data-ch-talk-end], [data-h-closed]')) return true; const c = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'); return !!c && (c.dataset.card !== ${JSON.stringify(q.card)} || !!c.querySelector('[data-card-next]')); })()`;
+    for (let i = 0; i < 2; i += 1) {
+      await api.until(still, 2000);
+      /* once more only on the same question, its option still open (never an answer to the next one) */
+      if (i > 0 && !(await api.eval(`(() => { const c = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'); return !!c && c.dataset.card === ${JSON.stringify(q.card)} && !!c.querySelector('[data-h-pick]:not([disabled])'); })()`))) break;
+      await tap('[data-h-pick]', view);
+      if (await api.until(came, 4000)) break;
+    }
     return q;
   };
   /** 2026-12-25: "Dalej" after an answer (right ones too); waits for the next question or the end. False: no "Dalej" on the card. */
@@ -239,6 +252,17 @@ if (findBrowser() === null) {
       if (covers) {
         const first = await now();
         check(`9 ${tag}: the back button at the top left, at least 44 px, its word "Karte"; no circle`, JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-ch-back]'); const r = e.getBoundingClientRect(); return [r.left < 40, r.top < 60, r.width >= 44, r.height >= 44, e.textContent.trim(), !document.querySelector('[data-ch-circle], .cg-ch-circle')]; })())`)), [true, true, true, true, 'Karte', true]);
+        /* The keyboard reaches it, and its focus ring shows (its own shadow once hid the kit's ring: same weight, later file). */
+        let focused = false;
+        for (let i = 0; i < 12 && !focused; i += 1) {
+          await api.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+          await api.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+          focused = await api.eval(`!!document.activeElement?.matches('[data-ch-back]')`);
+        }
+        /* the ring's own value, not a moment of the kit's easing (a touch screen's page may not have stepped it yet) */
+        const ringNow = await api.eval(`(() => { const e = document.activeElement, was = e.style.transition; e.style.transition = 'none'; const v = getComputedStyle(e).boxShadow; e.style.transition = was; return v + ' · focus-visible ' + e.matches(':focus-visible'); })()`);
+        check(`9 ${tag}: Tab reaches "‹ Karte" and its focus ring shows (${ringNow})`, [focused, /0px 0px 0px 3px/.test(ringNow ?? '')], [true, true]);
+        await api.eval(`(document.activeElement?.blur(), true)`);
         check(`4 ${tag}: the screen says who asks and how many of his questions wait`, [first !== null && first.lights > 0, /^\d+ Fragen? warte/.test(first?.line ?? '')], [true, true]);
         const t0 = await visibleText();
         await api.sleep(2200);
@@ -353,8 +377,12 @@ if (findBrowser() === null) {
     await open('de', 'target=region&key=r:pierwsi', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
     for (let i = 0; i < 6 && !(await H(`h.states.some((s) => Object.values(s.guardians).some((g) => g.gaveWay))`)); i += 1) { await answer(true, view); await dalej(view); }
+    /* the wrong answer stands on the card (the last "Dalej" may still be playing its reaction: wait for a fresh question first) */
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card] .cg-option:not([disabled])')`, 4000);
+    /* before it; then "‹ Karte" right after the verdict shows — the answer reaches the run only after its picture (CardFace
+       afterPaint), and leaving waits for it */
+    const asked0 = await H(`[h.records.length + 1, h.states[h.states.length - 1].asked, h.kept.length]`);
     const wq = await answer(false, view);
-    const asked0 = await H(`[h.records.length, h.states[h.states.length - 1].asked, h.kept.length]`);
     await tap('[data-ch-back]', view);
     await api.until(`!!document.querySelector('[data-h-closed]')`, 3000);
     check(`6 ${tag}: "‹ Karte" reaches the map in one tap: closed at once, never the end page`, [await H(`h.closed`), await api.eval(`!!document.querySelector('[data-h-closed]')`), await api.eval(`!!document.querySelector('[data-ch-end]')`)], [1, true, false]);

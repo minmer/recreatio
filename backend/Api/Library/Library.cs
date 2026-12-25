@@ -361,6 +361,7 @@ public static partial class Library
             DELETE FROM app.library_entry_version WHERE entry_id IN (SELECT id FROM app.library_entry WHERE library_id = @id);
             DELETE FROM app.library_file WHERE library_id = @id;
             IF OBJECT_ID(N'app.library_moved', N'U') IS NOT NULL DELETE FROM app.library_moved WHERE from_library_id = @id;
+            IF OBJECT_ID(N'app.library_entry_version_left', N'U') IS NOT NULL DELETE FROM app.library_entry_version_left WHERE from_library_id = @id;
             DELETE FROM app.learn_batch WHERE library_id = @id;
             DELETE FROM app.learn_due WHERE library_id = @id;
             UPDATE app.cogita_session SET library_id = NULL WHERE library_id = @id;

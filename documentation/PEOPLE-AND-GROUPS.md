@@ -2077,6 +2077,12 @@ why somebody sees it or does not.
   - **A conversation with one person from a form** lies with all the others of that form in one group. Its settings
     name that person ("People with a link") and add nobody: whoever were added there would join the group and read
     every such conversation. The settings say so and lead to the group.
+  - **Every person of a conversation opens the window:** the members and the people with a link in its settings, and
+    the name in the head of a conversation with one person (the person from a form, or the other one of two;
+    `ChatHeader` takes `person`). The window lies above whatever opened it: dialog and window are layers of the same
+    height, so the last one opened lies on top (the window moves itself up when a name in a later dialog opens another
+    person), and Esc closes only the top layer. The window listens on the body, before the dialogs, which listen on the
+    document. When it closes, the focus goes back to the name.
   - **Adding someone to a conversation** (the picker of every conversation): first the people one knows from other
     conversations, then a search over „Osoby" (persons only; the person's card is fetched when tapped), and the chat
     code folded away under "Someone not in the list".
