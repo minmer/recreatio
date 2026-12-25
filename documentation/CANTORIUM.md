@@ -90,6 +90,13 @@ decisions and the open suggestions. The assistant reads it with `get_cantorium_s
 - **Latency calibration**: an MLS (or sweep) is played and recorded five times; the median is the latency, the spread is
   shown; a 60 s test measures clock drift between output and input (ppm) and takes are resampled to undo it. The device
   profile is kept on the device and in each take.
+- **Where a take sits** (`engine/transport.ts`): the recording starts on a sample of the context clock (the worklet's
+  `currentFrame`), the mix on the same clock; a take's first sample sits at `sessionAt(plan, start − t0 − latency)`. The
+  latency is the calibration's; without one, a latency learned from a take moved onto its notes (decision 48, kept per pair of
+  devices, "Forget" in the input bar); else the browser's estimate (`baseLatency + outputLatency + MediaTrackSettings.latency`),
+  which is short in Firefox (no input latency) and with a chosen output in Firefox (an `<audio>` element adds its buffer). The
+  playheads (recording, playing back, practice, the editor) show the time being **heard**: the scheduled time less the output
+  latency the browser reports. Practice uses the same latency as a take.
 - Transport: count-in, pre-roll, punch in/out, cycle recording into take lanes, auto-stop, 3 s of room tone before the first
   take (noise floor warning), meters (peak, RMS, true peak), gain advice (peaks around −12 dBFS).
 - Headphone mix: the score's guide synth per voice, recorded tracks, click, a reference pitch before the take.
@@ -125,9 +132,12 @@ session's A4):
    out by weighted least squares, `dsp/trendFit.ts` — a slow sag at the end is drift), vibrato (rate, extent, regularity,
    onset), fine jitter (> 10 Hz, left alone), transitions in (scoop, glide, overshoot until the curve reaches the note) and out
    (only what is steep on the trend, ≥ 400 ct/s within the last 200 ms: release, fall, glide or preparation into the next note);
-5. measures per note (`dsp/measure.ts`) and suggestions (`dsp/suggest.ts`).
+5. measures per note (`dsp/measure.ts`), **where the take sits as a whole** (`dsp/placement.ts`, decision 48: the median vowel
+   onset of the scored notes against the written ones, sure from 6 notes, 20 ms, 2/3 of the notes on that side and three
+   standard errors) and suggestions (`dsp/suggest.ts`).
 
-The result (`TakeAnalysis`) is cached sealed with its algorithm version; a newer version recomputes it.
+The result (`TakeAnalysis`) is cached sealed with its algorithm version (2 since the placement) and the take's position
+(`offset`); a newer version or a moved take recomputes it.
 
 ## Suggestions
 
@@ -139,7 +149,9 @@ The result (`TakeAnalysis`) is cached sealed with its algorithm version; a newer
 | timing, stacked | < 7 ms | 7–20 ms | > 20 ms |
 
 Each suggestion carries its reason (`cantoriumWords.reason.*`, e.g. „+18 ct za nisko; trzymany dźwięk opada o 25 ct na
-końcu”). Macros apply a strength 0–100 % to pitch center, drift, timing and leveling, with a retune speed; notes changed by
+końcu”). Timing is judged against where the take sits as a whole: when the whole take is late or early (a sure placement), each
+note's onset and end count from that offset — in the suggestions, the timing macro, the take scores and the voice profile — and
+the editor offers one move of the take instead. Macros apply a strength 0–100 % to pitch center, drift, timing and leveling, with a retune speed; notes changed by
 hand stay. Ensemble intonation compares held chords between stacked voices (equal temperament; pure intervals as an option,
 off by default). Takes are scored per phrase; auto-comp picks the best phrase of each take and cuts in silences or at
 consonants; manual comp drags segments. Doubles are aligned to their guide like VocAlign (DTW, tightness, endings,
@@ -163,6 +175,12 @@ the original at exactly 1 (matched loudness on by default); a preview that arriv
 crossfade on the same timeline. Undo is the take's saved history (`store/history.ts`, written 1.5 s after the last change).
 Snap goes to the target note within 30 ct, otherwise to the semitone; Alt drags freely. The canvas carries `data-view`,
 `data-draw-ms` and `data-frames` for the checks.
+
+A take that sits off its written notes as a whole gets a note above the roll (`ui/edit/PlacementNote.tsx`): by how much, on
+how many notes and how far they scatter, why it may be (uncalibrated: the assumed latency; calibrated: sung so, or a stale
+calibration), the devices page, and "Move the take N ms earlier/later" (`TakeDoc.at`; undo in the message). The take is
+analysed again where it then sits and the render workers load it anew; edits stay (note ids `t<index>`, take-local times).
+An uncalibrated take also teaches the corrected latency to new takes on its devices (a switch, on by default).
 
 ## Rendering tiers
 
@@ -232,7 +250,8 @@ also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`
 
 ## Checks and benchmarks
 
-- `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align`, `suggest`, `render`,
+- `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align` (with the placement of
+  a take placed 70 ms late as a whole: found, sure, no per-note correction, right after the move), `suggest`, `render`,
   `world`, `codec`, `mix`, `engine`, `hearing` (what the singer hears: presets, levels, the real headphone sources per preset on
   the quartet, time labels), `models`, `models-account` (the account copies: install from file incl. the runtime and
   its package, load order, sealed round trip and resume, duplicates, NC switch, phones, the 20 MB question; in Edge SwiftF0 from
@@ -368,3 +387,15 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
     device's). The choice applies to takes; playing back outside a take still plays the whole session at the chosen levels, so
     Play is never silent. The default is the mix as it was before (no monitor, the other voices, the recorded tracks). Choosing
     a preset never opens the microphone; the armed track's monitor button still does.
+48. **A take shifted as a whole is one move, not a correction of every note** (the owner: "during the correction everything is
+    shifted"). The timing arithmetic was right (recording and mix on one sample clock, the analysis, render and editor
+    mappings checked to ~1 ms); what was wrong was the latency of uncalibrated devices: the browser's estimate misses the input
+    latency in Firefox and the buffer of a chosen output there, so takes sat 20–100+ ms late and every note was offered a
+    timing correction that would have stretched every vowel. Now the analysis measures where the take sits as a whole
+    (`dsp/placement.ts`), judges every note's timing against that, and the editor offers to move the take. The thresholds:
+    at least 6 confident notes, at least 20 ms, at least 2/3 of the notes on that side, and the median beyond three standard
+    errors — a singer's scatter (±40 ms per note) alone is never taken for a take-wide offset (checked: a take placed right
+    reads 0.5 ms, not sure). A whole take really sung late is treated the same way (moving it is the better correction: no
+    vowel is stretched), and the voice profile no longer learns a device's latency as "late onsets". The learned latency is
+    the take's latency plus the measured lag, kept on this device per pair of devices like a calibration but undated; a
+    calibration always comes first, and the input bar can forget it. Moving a take is offered, never done by itself.

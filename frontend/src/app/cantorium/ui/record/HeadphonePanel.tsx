@@ -68,7 +68,7 @@ export function HeadphonePanel({ hearing, onHearing, offer, click, onClick, moni
         {toggle(click, t('cantorium.transport.metronome'), 'clock', () => onClick(!click), t('cantoriumRecord.hear.note.click'), 'click')}
         {offer.part && toggle(hearing.reference, t('cantoriumRecord.phones.reference'), 'bell', () => onHearing({ ...hearing, reference: !hearing.reference }), t('cantoriumRecord.phones.referenceNote'), 'reference')}
       </div>
-      <p className="wk-note">
+      <p className="ct-lede">
         {t('cantoriumRecord.hear.always')}
         {monitorWaits && hearing.me ? ` ${t('cantoriumRecord.hear.meWaits')}` : ''}
       </p>

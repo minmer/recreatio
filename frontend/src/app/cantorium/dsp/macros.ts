@@ -9,7 +9,8 @@
  *   drift     scales the slow wandering (< 3 Hz) of notes that wander or sag: driftScale = 1 − drift·w, w from 0 at 5 ct to 1 at
  *             25 ct of the larger of the range and 1.25 × the sag — both measured on the note's body with its vibrato fitted out
  *             (`suggest/body.ts`; the shape's when a note has no body). The vibrato is a different component and is never touched.
- *   timing    moves vowel onsets towards the beat, by the same rule as the center with the timing thresholds.
+ *   timing    moves vowel onsets towards the beat, by the same rule as the center with the timing thresholds — each onset against
+ *             where the take sits as a whole (`placement.ts`): a take-wide offset is a move of the take, not of every note.
  *   leveling  evens out notes within their phrase and phrases within their dynamics mark (a p phrase stays softer than an f one):
  *             gain = −leveling · deviation, at most ±12 dB.
  *   retuneMs  how fast a moved center is reached after the note's start (`transition.retuneMs`); the renderer keeps overshoot and
@@ -23,6 +24,7 @@ import { SOLO_THRESHOLDS, type EditList, type NoteEdit, type TakeAnalysis, type 
 import { dynamicRank, notePhrases, prevailingRank, targetPhrases } from './suggest/phrases';
 import { clamp, median, roundTo } from './suggest/stats';
 import { bodiesOf, sagOfBody } from './suggest/body';
+import { againstPlacement } from './placement';
 
 export interface Macros {
   readonly center?: number;
@@ -97,8 +99,9 @@ function plan(analysis: TakeAnalysis, macros: Macros, options: MacroOptions): Pl
       const v = roundTo(1 - clamp(macros.drift, 0, 1) * w, 0.01);
       put(n.id, 'drift', v >= 0.995 ? null : v);
     }
-    if (macros.timing !== undefined && m?.onsetMs !== null && m?.onsetMs !== undefined && Number.isFinite(m.onsetMs)) {
-      const v = roundTo(-m.onsetMs * fraction(macros.timing, m.onsetMs, th.timeClear), 0.5);
+    const onset = againstPlacement(m?.onsetMs ?? null, analysis.placement);
+    if (macros.timing !== undefined && onset !== null && Number.isFinite(onset)) {
+      const v = roundTo(-onset * fraction(macros.timing, onset, th.timeClear), 0.5);
       put(n.id, 'timing', Math.abs(v) < 0.25 ? null : v);
     }
   }

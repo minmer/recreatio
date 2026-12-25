@@ -79,8 +79,8 @@ try {
     assert.equal(text.fallback, true, 'a world without bench kits falls back to the originals');
     assert.deepEqual(text.notes, [], `the originals read without notes: ${JSON.stringify(text.notes)}`);
     assert.deepEqual(text.toolbox.categories.map((c) => c.id), ['find', 'group', 'connect', 'beside', 'note']);
-    for (const id of ['bench-text#find', 'bench-text#same', 'bench-text#split', 'bench-base#markIn', 'bench-base#give', 'bench-base#noteOn']) assert.ok(text.tools.has(id), id);
-    assert.deepEqual(text.marks.get('bench-base#group').options, ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove']);
+    for (const id of ['bench-text#find', 'bench-text#same', 'bench-text#split', 'bench-text#join', 'bench-base#markIn', 'bench-base#give', 'bench-base#noteOn']) assert.ok(text.tools.has(id), id);
+    assert.deepEqual(text.marks.get('bench-base#group').options, ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-text#join', 'bench-base#remove']);
     const scene = m.benchKitsOfWorld({ docs: [], sorts: ['scene'], lang: 'en' });
     assert.deepEqual(scene.notes, []);
     assert.deepEqual(scene.toolbox.categories.map((c) => c.id), ['parts', 'group', 'connect', 'beside', 'note']);

@@ -24,7 +24,9 @@
     "close": "Zamknij mikrofon",
     "rate": "{khz} kHz",
     "calibrated": "opóźnienie {ms} ms (skalibrowane)",
-    "uncalibrated": "nieskalibrowane: używane jest oszacowanie przeglądarki ({ms} ms)."
+    "uncalibrated": "nieskalibrowane: używane jest oszacowanie przeglądarki ({ms} ms).",
+    "learned": "opóźnienie {ms} ms (wyuczone z ujęcia przesuniętego na nuty)",
+    "forget": "Zapomnij"
   },
   "meter": {
     "label": "Poziom wejścia",

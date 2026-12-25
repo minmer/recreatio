@@ -119,8 +119,10 @@ export function useFullScreen(): { readonly full: FullMode | null; readonly ente
 /**
  * 2026-12-07 (Eigentümer: „für den Schüler ist die Karte zum Erkunden normal in voller Grösse“) — unter diesem Kontext öffnet sich
  * die Karte gleich als ganze Seite (die Seite der Klasse); „Zurück“ der Karte führt zur Seite darunter.
+ * 2026-12-25 — `'now'`: a tap asked for it (the start card of a page module, `WorldStart.tsx`): on the stage before the first frame,
+ * with the loading there — the module never shows the map running. `true` waits until the map's data is there (it loads in place).
  */
-export const MapStartsFull = createContext(false);
+export const MapStartsFull = createContext<boolean | 'now'>(false);
 
 /**
  * 2026-12-13 (Wybór nauki, `pages/parts/chooseViews.tsx`) — wer die Karte gleich als Spiel öffnet (`MapStartsFull`), erfährt hier,

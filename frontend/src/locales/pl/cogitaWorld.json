@@ -78,6 +78,8 @@
   },
   "map": {
     "start": "Start",
+    "startMap": "Uruchom mapę",
+    "startNote": "Mapa otworzy się na całej stronie.",
     "label": {
       "one": "Mapa świata z {count} miejscem",
       "few": "Mapa świata z {count} miejscami",

@@ -31,7 +31,6 @@ import { Loading } from '../../ui/Loading';
 import type { LandscapeConfig, LearnSettingsConfig } from './cogita';
 import { EntryCard } from './viewViews';
 import { Marker } from '../../ui/useMarker';
-import { MapStartsFull } from '../../cogita/worldmap/mapCore';
 
 const LandscapeView = later(() => import('../../cogita/LandscapeView').then((m) => m.LandscapeView));
 
@@ -74,17 +73,15 @@ export function LandscapeModuleView({ config, ctx }: { config: LandscapeConfig; 
   /*
     2026-12-25 — DIE GANZE SEITE (`ctx.fill`): die Karte IST die Seite — keine Überschrift, keine Wahl darüber, kein Lernender
     darunter (die Karte hat das alles in ihren eigenen Leisten). Eine Weltkarte geht gleich in ihre eigene ganze Seite
-    (`MapStartsFull`, wie auf der Seite einer Klasse); zurück steht sie im Platz der Seite.
+    (the rule of every module, `pages/mapStart.ts`: 'open' on the whole page); zurück steht sie im Platz der Seite.
   */
   if (ctx.fill === true) {
     return (
       <CogitaContext.Provider value={cg}>
-        <MapStartsFull.Provider value>
-          <div className="wk-fill cg-ls-fill" data-landscape-fill="">
-            {cards == null ? <Loading /> : <LandscapeView key={viewKey} view={saved} cards={cards} learner={visitor.learner} onOpen={open} query={state.q ?? ''} viewKey={viewKey} rewards={rules} urlScope={`${scope}.`} busy={busy} />}
-          </div>
-          {state.e !== undefined && <EntryCard lib={lib} id={state.e} ctx={ctx} scope={scope} delivery={state.d ?? null} onDelivery={(d) => setState({ d })} />}
-        </MapStartsFull.Provider>
+        <div className="wk-fill cg-ls-fill" data-landscape-fill="">
+          {cards == null ? <Loading /> : <LandscapeView key={viewKey} view={saved} cards={cards} learner={visitor.learner} onOpen={open} query={state.q ?? ''} viewKey={viewKey} rewards={rules} urlScope={`${scope}.`} busy={busy} />}
+        </div>
+        {state.e !== undefined && <EntryCard lib={lib} id={state.e} ctx={ctx} scope={scope} delivery={state.d ?? null} onDelivery={(d) => setState({ d })} />}
       </CogitaContext.Provider>
     );
   }

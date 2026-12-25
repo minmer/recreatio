@@ -76,6 +76,8 @@
   },
   "map": {
     "start": "Start",
+    "startMap": "Start the map",
+    "startNote": "The map opens over the whole page.",
     "label": {
       "one": "World map with {count} place",
       "other": "World map with {count} places"

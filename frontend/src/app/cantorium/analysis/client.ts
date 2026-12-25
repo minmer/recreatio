@@ -4,7 +4,7 @@
  * (`store/analysisCache.ts` `saveAnalysis`) with its algorithm version, and read back from there next time (`openAnalysis`).
  *
  *   analyseTake(store, takeId, { onProgress })   THE ENTRY AFTER A RECORDING (UI-A): analyse now, keep the cache, give the analysis;
- *   openAnalysis(store, takeId)                  the cached analysis of the current version, else analysed again;
+ *   openAnalysis(store, takeId)                  the cached analysis of the current version and position, else analysed again;
  *   takeAudio(store, takeId)                     the take's samples and waveform peaks (decoded in the worker, kept on the page);
  *   takeScores / autoCompOf / ensembleOf / alignToGuide / freeTargets   the session's computations across analyses (in the worker).
  *
@@ -337,14 +337,18 @@ export async function analyseTake(store: LibraryStore, takeId: string, options: 
   return enqueue(store, takeId, options);
 }
 
-/** The analysis of the current version if this tab or the studio has it. */
+/** An analysis made where the take sits now (a take moved since — `TakeDoc.at` — is analysed again: its notes meet the written ones
+ *  elsewhere). */
+const placedAt = (analysis: TakeAnalysis, take: TakeDoc): boolean => analysis.offset === undefined || Math.abs(analysis.offset - take.at) < 1e-6;
+
+/** The analysis of the current version (and of where the take sits) if this tab or the studio has it. */
 async function cachedAnalysis(store: LibraryStore, takeId: string): Promise<TakeAnalysis | null> {
   const take = mustGet(studioIndex(store).takes, takeId).doc;
   const mine = pageAnalyses.get(takeId);
   const file = take.analysis?.file.file;
-  if (mine !== undefined && mine.analysis.v === ANALYSIS_VERSION && (mine.file === file || (file === undefined && mine.file.startsWith('mem:')))) return mine.analysis;
+  if (mine !== undefined && mine.analysis.v === ANALYSIS_VERSION && placedAt(mine.analysis, take) && (mine.file === file || (file === undefined && mine.file.startsWith('mem:')))) return mine.analysis;
   const cached = await loadAnalysis(store, take, ANALYSIS_VERSION);
-  if (cached.state !== 'ok') return null;
+  if (cached.state !== 'ok' || !placedAt(cached.analysis, take)) return null;
   rememberAnalysis(takeId, file ?? '', cached.analysis);
   return cached.analysis;
 }

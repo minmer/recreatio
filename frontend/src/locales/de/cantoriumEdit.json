@@ -201,6 +201,19 @@
     "split": "Setze die Abspielposition in einen Ton, um ihn zu teilen.",
     "merge": "Wähle zwei benachbarte Töne, um sie zu verbinden."
   },
+  "place": {
+    "late": "Dieser Take liegt als Ganzes {ms} ms zu spät gegenüber den Noten.",
+    "early": "Dieser Take liegt als Ganzes {ms} ms zu früh gegenüber den Noten.",
+    "detail": "Gemessen an {notes} Noten; die einzelnen Noten streuen um ±{spread} ms darum. Die Timing-Vorschläge messen jede Note schon daran – wer sie annimmt, verschiebt also nicht jede Note.",
+    "whyEstimate": "Diese Geräte sind nicht kalibriert: Der Take wurde mit einer angenommenen Latenz von {est} ms eingeordnet, und die stimmte nicht. Browser melden oft weniger, als es ist – Firefox meldet für das Mikrofon gar nichts, und ein gewählter Kopfhörerausgang fügt einen Puffer hinzu.",
+    "whyCalibrated": "Diese Geräte sind kalibriert: Entweder wurde der ganze Take zu spät (oder zu früh) gesungen, oder die Kalibrierung passt nicht mehr (anderer Treiber, Bluetooth-Kopfhörer, andere Puffergröße). Liegen auch neue Takes daneben, bitte neu kalibrieren.",
+    "earlier": "Take {ms} ms früher setzen",
+    "later": "Take {ms} ms später setzen",
+    "learn": "Neue Takes mit diesen Geräten ebenso korrigieren (bis sie kalibriert sind)",
+    "movedEarlier": "Der Take liegt jetzt {ms} ms früher.",
+    "movedLater": "Der Take liegt jetzt {ms} ms später.",
+    "undo": "Rückgängig"
+  },
   "pitch": { "names": "C,Cis,D,Es,E,F,Fis,G,As,A,B,H" },
   "unit": { "cents": "{value} ct", "ms": "{value} ms", "db": "{value} dB", "scale": "×{value}", "st": "{value} HT", "pct": "{value} %", "s": "{value} s" },
   "unitName": { "cents": "ct", "ms": "ms", "db": "dB", "scale": "×", "st": "HT" },

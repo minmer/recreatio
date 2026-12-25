@@ -72,7 +72,7 @@
     "shared": "Gemeinsam"
   },
   "view": {
-    "label": "Text {name}: ein Tippen nimmt ein Wort, eine Nummer den Vers; Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt, L wählt eine Verbindung am Wort, + und − zoomen",
+    "label": "Text {name}: ein Tippen nimmt ein Wort, eine Nummer den Vers; Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt, S teilt das gewählte Stück vor dem Wort, J fügt es mit dem Stück seiner Gruppe daneben zusammen, L wählt eine Verbindung am Wort, + und − zoomen",
     "prev": "Voriger Vers",
     "next": "Nächster Vers",
     "pieces": "Was in diesem Vers markiert ist",
@@ -80,6 +80,9 @@
     "noGroup": "Ohne Gruppe",
     "follow": "Zum anderen Ende der Verbindung {n}",
     "armed": "Jetzt das Wort antippen, zu dem dieses Ende soll.",
-    "toVerse": "Ab {loc} lesen"
+    "toVerse": "Ab {loc} lesen",
+    "markLine": "{name}: ein Wort antippen oder vom ersten bis zum letzten Wort ziehen. Mit zwei Fingern scrollen.",
+    "split": "Das Stück hier in zwei teilen",
+    "join": "Die zwei Stücke zu einem zusammenfügen"
   }
 }

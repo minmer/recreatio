@@ -15,6 +15,8 @@
  *             (> 80 ct) is a style and is left alone (and so is a sag that deep there).
  *   timing    the vowel onset against the beat (timeLeave / timeClear) → `onsetShiftMs = −error`; at phrase ends the release against
  *             the written end, with the clear threshold as its leave threshold → `endShiftMs`. Vocal percussion: `vp-timing`.
+ *             Both against where the take sits as a whole (`lagMs`, a sure `placement.ts` placement): a take-wide offset is one
+ *             move of the take (the editor offers it), not a stretch of every note.
  *   level     a note more than 6 dB off its phrase's median, unless the score's dynamics explain it → `gainDb` = half the difference.
  *   problems  clipping, plosives, sibilance, breaths, noise (`suggest/regions.ts`), missing and extra notes, syllables
  *             (`suggest/lyrics.ts`).
@@ -46,6 +48,8 @@ interface SuggestInput {
   readonly offset?: number;
   /** The singer's voice profile: a suggestion that matches a known tendency is surer. */
   readonly profile?: VoiceDoc | null;
+  /** Where the take sits as a whole, ms (positive = late; a sure placement, `placement.ts`): timing is judged against it. Default 0. */
+  readonly lagMs?: number;
 }
 
 /** One note with everything the rules read. */
@@ -78,9 +82,11 @@ const PITCH_TENDENCIES = new Set(['flatHighSustained', 'sharpHighSustained', 'fl
 const TIMING_TENDENCIES = new Set(['lateOnsets', 'earlyOnsets']);
 const DRIFT_TENDENCIES = new Set(['sagEnds']);
 
-/** The notes with their measures — given by the analysis, or derived here from the shapes and targets when one is missing. */
+/** The notes with their measures — given by the analysis, or derived here from the shapes and targets when one is missing; onsets
+ *  and ends against the take's placement (`lagMs`). */
 function contexts(input: SuggestInput): Ctx[] {
   const offset = input.offset ?? 0;
+  const lag = input.lagMs ?? 0;
   const notes = input.align.notes;
   const shapes = new Map(input.shapes.map((s) => [s.id, s]));
   const measures = new Map(input.measures.map((m) => [m.id, m]));
@@ -141,6 +147,7 @@ function contexts(input: SuggestInput): Ctx[] {
         levelDb: lv > -100 ? lv - med : 0
       };
     }
+    if (lag !== 0) m = { ...m, onsetMs: m.onsetMs === null ? null : m.onsetMs - lag, endMs: m.endMs === null ? null : m.endMs - lag };
     const pitched = pitchedTrack && note.hit === undefined && target?.unpitched !== true && shape !== null && Number.isFinite(shape.center);
     const next = nextOf.get(note.id) ?? null;
     const dur = note.end - note.start;

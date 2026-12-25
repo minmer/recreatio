@@ -19,7 +19,7 @@ import type { MeterReading } from './meters';
 import { BLOCK_FRAMES, CAPTURE_PROCESSOR, type CaptureOptions, type FromWorklet, type FromWriter, type ToWorklet, type ToWriter } from './protocol';
 import type { RecordedTake } from './recovery';
 import { FloatRing } from './ring';
-import { SilenceStop } from './transport';
+import { outputDelayS, SilenceStop } from './transport';
 
 /** Seconds of audio the ring holds (cross-origin isolated pages). */
 const RING_SECONDS = 8;
@@ -382,12 +382,12 @@ export class Recorder {
   get sr(): number { return this.ctx.sampleRate; }
   get route(): OutputRoute { return this.routeKind; }
 
-  /** The browser's own idea of the round trip (ms) — only a hint; the calibration's measurement wins. */
+  /** The browser's own idea of the round trip (ms) — only a hint; the calibration's measurement wins. Firefox reports no input
+   *  latency, and an output through an <audio> element (`route` 'element') adds a buffer no browser reports: there the hint is
+   *  short, and a take sits late — the editor then offers to move it (`dsp/placement.ts`) and learns the difference. */
   latencyHintMs(): number {
-    const base = this.ctx.baseLatency ?? 0;
-    const outLat = (this.ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
     const inLat = (this.settings as MediaTrackSettings & { latency?: number }).latency ?? 0;
-    return (base + outLat + inLat) * 1000;
+    return (outputDelayS(this.ctx) + (Number.isFinite(inLat) ? Math.max(0, inLat) : 0)) * 1000;
   }
 
   /** Send everything played (through `out`) to an output device. */

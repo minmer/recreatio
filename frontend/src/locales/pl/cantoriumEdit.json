@@ -201,6 +201,19 @@
     "split": "Ustaw głowicę wewnątrz dźwięku, aby go podzielić.",
     "merge": "Zaznacz dwa sąsiednie dźwięki, aby je połączyć."
   },
+  "place": {
+    "late": "To ujęcie jako całość jest o {ms} ms spóźnione względem nut.",
+    "early": "To ujęcie jako całość jest o {ms} ms za wcześnie względem nut.",
+    "detail": "Zmierzone na {notes} nutach; pojedyncze nuty rozrzucone są wokół tego o ±{spread} ms. Propozycje rytmiczne mierzą już każdą nutę względem tego – ich przyjęcie nie przesuwa więc każdej nuty.",
+    "whyEstimate": "Te urządzenia nie są skalibrowane: ujęcie umieszczono z przyjętym opóźnieniem {est} ms, które nie było trafne. Przeglądarki często podają mniej, niż jest – Firefox nie podaje nic dla mikrofonu, a wybrane wyjście słuchawkowe dodaje bufor.",
+    "whyCalibrated": "Te urządzenia są skalibrowane: albo całe ujęcie zaśpiewano za późno (lub za wcześnie), albo kalibracja już nie pasuje (inny sterownik, słuchawki Bluetooth, inny rozmiar bufora). Jeśli nowe ujęcia też się rozjeżdżają, skalibruj ponownie.",
+    "earlier": "Przesuń ujęcie o {ms} ms wcześniej",
+    "later": "Przesuń ujęcie o {ms} ms później",
+    "learn": "Tak samo poprawiaj nowe ujęcia na tych urządzeniach (dopóki nie zostaną skalibrowane)",
+    "movedEarlier": "Ujęcie jest teraz o {ms} ms wcześniej.",
+    "movedLater": "Ujęcie jest teraz o {ms} ms później.",
+    "undo": "Cofnij"
+  },
   "pitch": { "names": "C,Cis,D,Es,E,F,Fis,G,As,A,B,H" },
   "unit": { "cents": "{value} ct", "ms": "{value} ms", "db": "{value} dB", "scale": "×{value}", "st": "{value} pt", "pct": "{value} %", "s": "{value} s" },
   "unitName": { "cents": "ct", "ms": "ms", "db": "dB", "scale": "×", "st": "pt" },

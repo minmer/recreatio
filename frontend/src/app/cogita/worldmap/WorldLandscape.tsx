@@ -268,8 +268,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     2026-12-22 (WORKBENCH-ORDER.md C.2–C.5, W1/W12, STAGE) — THE MAP'S FULL SCREEN IS A PLACE OF THE ONE STAGE (`ui/stage/`): no own fixed
     layer, no own Esc, no own ×. The map stays mounted all the time: its node only moves between its place on the page and the stage
     (`mapNode` below); a run, a laboratory, a story are places above it, and the map under them waits where it was.
+    2026-12-25 (owner) — started by the tap on a page module's start card (`MapStartsFull` 'now', `WorldStart.tsx`): on the stage from the
+    first render, so the module never shows the map running (an empty world stays in its place and says so).
   */
-  const [inStage, setInStage] = useState(false);
+  const startsWhen = useContext(MapStartsFull);
+  const startsNow = startsWhen === 'now' && !following && onPick === null && world.places.size > 0;
+  const [inStage, setInStage] = useState(startsNow);
   /* What runs as a detour above the run (C.5.7): the run under it stays as it was (the bench, the tool in the hand). */
   const [detour, setDetour] = useState<Running | null>(null);
   /* Im Vollbild ist jeder Teil ganz zu sehen; unten wechselt man: Karte, Trasa, Punkte, Folie/Fragen (2026-11-10, Eigentümer). */
@@ -798,8 +802,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   */
   const hostRef = useRef<HTMLDivElement | null>(null);
   /* 2026-12-07 — die Seite der Klasse: gleich die ganze Seite, ohne die Frage danach (einmal je Öffnen). */
-  const startsFull = useContext(MapStartsFull) && !following && onPick === null;
-  const startedFull = useRef(false);
+  const startsFull = startsWhen !== false && !following && onPick === null;
+  /* Already on the stage from the first render ('now'): never again once it is left (its data may only come later). */
+  const startedFull = useRef(inStage);
   useEffect(() => { if (startsFull && rgData !== null && !startedFull.current) { startedFull.current = true; enterFull('page'); } }, [startsFull, rgData !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-13 — aus dem Spiel heraus (×, Esc) zurück zur Seite, wenn der Öffnende das will (`MapFullLeave`). */
   const leaveFull = useContext(MapFullLeave);
@@ -812,6 +817,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     2026-12-22 (WORKBENCH-ORDER.md M5, STAGE) — NO GREY VEIL ANY MORE: the question „full screen, whole page or part of the page" over
     the map (WorldInvite.tsx) is gone. The world screen opens the map on the stage at once (`MapStartsFull`); a map in a page stays
     a module of the page and grows onto the stage with its ⛶ button.
+    2026-12-25 (owner) — a map in a page module no longer runs in the module: its start card (`WorldStart.tsx`) mounts it on a tap,
+    straight onto the stage ('now'); only the page "one module, the whole page" opens it at once (`pages/mapStart.ts`).
   */
   /* Ein Teil im Vollbild füllt den Platz und steht still (wmRunFit.ts). */
   const runViewRef = useRef<HTMLDivElement | null>(null);
@@ -1590,7 +1597,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const tight = compact && full === null && moduleBox.width > 0 && (moduleBox.width < MODULE_MIN_W || moduleBox.height < MODULE_MIN_H);
   useLayoutEffect(() => {
     if (mapNode === null) return;
-    const target = mapEntry?.body != null ? mapEntry.body : tight ? null : mapSlot.current;
+    /* 2026-12-25 — started by a page module's start card ('now'): on the stage or nowhere, never in the module (not when it leaves). */
+    const target = mapEntry?.body != null ? mapEntry.body : tight || startsWhen === 'now' ? null : mapSlot.current;
     if (target === null) { mapNode.remove(); return; }
     if (target !== null && mapNode.parentNode !== target) target.appendChild(mapNode);
   });

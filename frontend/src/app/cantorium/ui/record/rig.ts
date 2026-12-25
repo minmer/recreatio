@@ -5,12 +5,15 @@
  *   RecordRig.open(choice)       the microphone (chosen input and channel), the context at its native rate, the headphone player and
  *                                the soft monitor on the chosen output (`engine/recorder.ts`, `player.ts`, `monitor.ts`); `settle()`
  *                                waits until 1.5 s after opening (a stream's first half second can glitch upstream of the engine);
- *   rig.profile                  the calibrated profile of these devices at this rate, else the browser's latency hint (no date);
+ *   rig.profile                  the calibrated profile of these devices at this rate, else the latency learned from a take moved
+ *                                onto its notes (`engine/devices.ts` `learnedFor`), else the browser's latency hint (both undated);
+ *                                `deviceProfile` the same for the practice page;
  *   headphoneSources(…)          what the headphones play: the score's other voices from the guide synth (the armed voice's own
  *                                guide only when asked), the recorded tracks (their playing take, dry; the armed track's own only
  *                                when asked), the click, the count-in, the reference tone — each with its level, or left out
  *                                (`HeadphoneLevels`, made from the singer's choice in `hearing.ts`);
  *   SessionPlayback              the record mode's transport driver: the same sources from the playhead, looped in a loop region;
+ *                                its playhead is what is heard (the output latency the browser reports taken off);
  *   saveLanes(…)                 every lane of a finished take saved as a take (`store/takes.ts` `saveTake`, the lane id fixed by
  *                                `laneTakeId`), a punch written into the track's comp (`engine/transport.ts` `punchComp`), and only
  *                                then the take's chunks on this device deleted (`Capture.discard`, which also frees its lock).
@@ -23,13 +26,13 @@ import { timedNotes } from '../../../music/score/tempo';
 import type { Score } from '../../../music/score/score';
 import type { LibraryStore } from '../../../library/libraryStore';
 import { resample } from '../../dsp/resample';
-import { profileFor } from '../../engine/devices';
+import { learnedFor, profileFor } from '../../engine/devices';
 import { clickSource, countInSource, firstNoteFrom, guideSources, referenceSource, type MixSource } from '../../engine/headphoneMix';
 import { SoftMonitor } from '../../engine/monitor';
 import { HeadphonePlayer } from '../../engine/player';
 import { Recorder } from '../../engine/recorder';
 import type { FinishedTake } from '../../engine/takeRun';
-import { planTake, punchComp, sessionAt, type TakePlan } from '../../engine/transport';
+import { outputDelayS, planTake, punchComp, sessionAt, type TakePlan } from '../../engine/transport';
 import { studioIndex, type Doc } from '../../store/docs';
 import type { CompSegment, DeviceProfile, SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import { updateTrack } from '../../store/sessions';
@@ -45,6 +48,18 @@ const SETTLE_MS = 1500;
 const FREE_CLICK_S = 180;
 
 /* -- the rig -------------------------------------------------------------------------------------------------------------------- */
+
+/** Where a take's latency comes from: the calibration, a take moved onto its notes, or the browser's estimate. */
+export type LatencySource = 'calibrated' | 'learned' | 'estimate';
+
+/** The profile these devices record with at rate `sr`, and where its latency comes from (`hintMs`: the browser's estimate). */
+export function deviceProfile(c: DeviceChoice, sr: number, hintMs: number): { readonly profile: DeviceProfile; readonly source: LatencySource } {
+  const stored = profileFor(c.inputId, c.outputId, c.inputLabel, c.outputLabel)?.profile;
+  if (stored !== undefined && stored.sampleRate === sr && stored.channel === c.channel) return { profile: stored, source: 'calibrated' };
+  const learned = learnedFor(c.inputId, c.outputId, c.inputLabel, c.outputLabel);
+  if (learned !== null && learned.sampleRate === sr) return { profile: uncalibratedProfile(c, sr, learned.latencyMs), source: 'learned' };
+  return { profile: uncalibratedProfile(c, sr, hintMs), source: 'estimate' };
+}
 
 export class RecordRig {
   readonly player: HeadphonePlayer;
@@ -64,12 +79,14 @@ export class RecordRig {
 
   get sr(): number { return this.rec.sr; }
 
-  /** The calibrated profile of these devices at this rate; otherwise the browser's latency hint, undated. */
+  /** The calibrated profile of these devices at this rate; otherwise a learned latency or the browser's latency hint, undated. */
   get profile(): DeviceProfile {
-    const c = this.choice;
-    const stored = profileFor(c.inputId, c.outputId, c.inputLabel, c.outputLabel)?.profile;
-    if (stored !== undefined && stored.sampleRate === this.sr && stored.channel === c.channel) return stored;
-    return uncalibratedProfile(c, this.sr, this.rec.latencyHintMs());
+    return deviceProfile(this.choice, this.sr, this.rec.latencyHintMs()).profile;
+  }
+
+  /** Where `profile`'s latency comes from. */
+  get latencySource(): LatencySource {
+    return deviceProfile(this.choice, this.sr, this.rec.latencyHintMs()).source;
   }
 
   /** Resolves 1.5 s after the input was opened. */
@@ -253,12 +270,12 @@ export class SessionPlayback implements PlaybackDriver {
       const plan = planTake({ from: loop.from, to: loop.to, end: loop.to, preRollS: 0, countInS: 0, cycle: true });
       player.playPlan(plan, t0);
       /* Into the loop where the playhead stood: the plan starts at the loop's start. */
-      this.clock = () => sessionAt(plan, ctx.currentTime - t0).session;
+      this.clock = () => sessionAt(plan, ctx.currentTime - t0 - outputDelayS(ctx)).session;
       return;
     }
     player.play(from, t0);
     this.clock = () => {
-      const t = from + Math.max(0, ctx.currentTime - t0);
+      const t = from + Math.max(0, ctx.currentTime - t0 - outputDelayS(ctx));
       return t >= end ? null : t;
     };
   }

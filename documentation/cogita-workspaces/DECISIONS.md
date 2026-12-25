@@ -1366,3 +1366,15 @@ Tap slop 10 px touch / 4 px mouse and pen, the same limit for drag start and tap
 
 ### WB-ABOVE-3 — a finished laboratory is a free workshop
 At stage 10 (`model/labStage.ts` `isWorkshop`) the laboratory opens as a workshop: nothing is judged or recorded, the task panel lists only the done tasks, Leave changes no stage. What the learner builds there is kept apart (`~bench|workshop`), never touching the worksheet's own bench.
+
+### WB-SELECT-1 — one finger marks while a tool is in the hand (2026-12-25)
+With a tool that takes words and an open text, one finger marks from the first word to the last in every direction, straight down too (`text/textGestures.ts` `classify` → `mark`; `.txo.is-marking` has `touch-action: none`). Two fingers scroll (a pinch zooms) and run out softly; one finger beside the words (margin, verse number) scrolls by hand; within 48 px of the upper or lower edge the text scrolls by itself and the end follows. Without a tool a finger scrolls as before. A window above the finger (`.txo-lens`) shows the word under it between its neighbours. The message line says how (`BenchObject.toolLine`, `textLab.view.markLine`). Grounds: Android/iOS selection (snapping to words, handle offset, line hysteresis, magnifier) and the highlight modes of PDF readers (one finger highlights, two scroll).
+
+### WB-SELECT-2 — a point always means a word
+`text/textHit.ts` works on the drawn word boxes: between lines the nearer line, between words the nearer word, beside a line its first or last word, above or below the text the first or last line. The moving end stays on its line up to 0.3 of a line height beyond the line's room and on its word up to 6 px (finger) / 2 px (mouse, pen) past its edges, never over a neighbour's box (a one-letter word stays reachable). A handle keeps the place where it was taken (the word's end follows, not the finger below it) and cannot pass the other end (a range keeps one word). A handle lifted by a tap is put down when the choice changes.
+
+### WB-SELECT-3 — join and cut on the chosen piece
+The chosen piece shows scissors on both sides of the word touched in it and a join sign towards a neighbour of its own group (same text, next word): 44 px targets above the gap, drawn as 28 px circles. Each is one step of undo; the part with the word touched stays chosen; a tap on another word of the piece moves the signs there. Keys S (cut before the cursor's word) and J (join with the neighbour after, else before). A piece stretched by its handle into a piece of its own group becomes one piece, also in kits without overlap (a new mark behaves as before). Kit data: tool `bench-text#join` (`when a.beside > 0`, `set a.join`), the mark record gives `beside`, marks offer `give, noteOn, split, join, remove`; all of it only where the kit allows `split`.
+
+### WB-SELECT-4 — checked
+`scripts/app-text-select-check.mjs`: real touches over the text fixture at 390×844 light and 360×740 dark, the mouse at 1280×800 (51 checks); `app-text-object-check` block 5b: geometry, stickiness, `beside`, join and cut.

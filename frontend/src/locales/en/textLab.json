@@ -72,7 +72,7 @@
     "shared": "Shared"
   },
   "view": {
-    "label": "Text {name}: a tap takes a word, a number the verse; arrows go from word to word, Shift takes a range, Enter acts, L chooses a link at the word, + and − zoom",
+    "label": "Text {name}: a tap takes a word, a number the verse; arrows go from word to word, Shift takes a range, Enter acts, S cuts the chosen piece before the word, J joins it with the piece of its group beside it, L chooses a link at the word, + and − zoom",
     "prev": "Previous verse",
     "next": "Next verse",
     "pieces": "What is marked in this verse",
@@ -80,6 +80,9 @@
     "noGroup": "Without a group",
     "follow": "Go to the other end of link {n}",
     "armed": "Now tap the word where this end should go.",
-    "toVerse": "Read from {loc}"
+    "toVerse": "Read from {loc}",
+    "markLine": "{name}: tap a word, or drag from the first word to the last. Scroll with two fingers.",
+    "split": "Cut the piece in two here",
+    "join": "Join the two pieces into one"
   }
 }

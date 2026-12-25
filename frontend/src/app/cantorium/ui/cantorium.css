@@ -60,7 +60,8 @@
 .ct-ready,
 .ct-after,
 .ct-room-tone,
-.ct-recovery { padding: var(--wk-space-4); }
+.ct-recovery,
+.ct-hear { padding: var(--wk-space-4); }
 .ct-wstep > .wk-btn,
 .ct-ready > .wk-btn { justify-self: start; }
 
@@ -291,8 +292,7 @@
 
 /* What the headphones play while singing (record/HeadphonePanel.tsx): presets, the sources as on/off buttons, their levels. */
 .ct-hear { display: grid; gap: var(--wk-space-3); }
-.ct-hear .wk-h3,
-.ct-hear .wk-note { margin: 0; }
+.ct-hear .wk-h3 { margin: 0; }
 .ct-hear-sources { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
 .ct-hear-levels > summary { cursor: pointer; font-weight: 600; }
 .ct-hear-sliders {
@@ -341,7 +341,7 @@
 .ct-trackrow.is-armed { background: linear-gradient(90deg, var(--ct-voice-soft), var(--wk-surface) 40%); }
 .ct-track-head { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: var(--wk-space-2); }
 .ct-track-name { flex: 1 1 10rem; min-width: 6rem; font-weight: 600; }
-.ct-lanes { display: grid; grid-column: 1 / -1; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; }
+.ct-lanes { display: grid; grid-column: 1 / -1; gap: var(--wk-space-1) var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
 .ct-lanes-empty { grid-column: 1 / -1; margin: 0; font-size: var(--wk-text-sm); }
 .ct-lane {
   display: grid;

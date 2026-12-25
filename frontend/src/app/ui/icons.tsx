@@ -116,7 +116,10 @@ export const ICON_PATHS = {
   /* -- 2026-12-13 (Arbeitsraum, Reiter „Ergebnis") -- */
   trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22" /><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8" /><path d="M18 2H6v7a6 6 0 0 0 12 0z" /></>,
   /* -- 2026-12-21 (lab: a value on the graph) -- */
-  chart: <><path d="M3 3v18h18" /><path d="m7 15 4-5 3 3 5-7" /></>
+  chart: <><path d="M3 3v18h18" /><path d="m7 15 4-5 3 3 5-7" /></>,
+  /* -- 2026-12-25 (a text on the bench: cut a piece in two, join two pieces into one) -- */
+  cut: <><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9" /><path d="M14.5 14.5 20 20" /><path d="M8.1 8.1 12 12" /></>,
+  join: <><path d="M2 12h6" /><path d="M22 12h-6" /><path d="M12 3v18" /><path d="m5 9 3 3-3 3" /><path d="m19 9-3 3 3 3" /></>
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICON_PATHS;

@@ -11,6 +11,18 @@
  *   handles of all its pieces and their notes); never scrolling sideways;
  * - what the bench shows: "only this one" (the rest pale), what was found (the bench jumps between them: `reveal`), the layers, a
  *   solution laid over the work (`ghost`), the colour of the hand while a drag marks.
+ *
+ * 2026-12-25 (owner, after trying it on a phone: "very unintuitive") — MARKING AS ON A PHONE ONE EXPECTS IT:
+ * - with a tool that marks, ONE FINGER DRAGS FROM THE FIRST WORD TO THE LAST, in every direction and over lines; two fingers scroll
+ *   (one finger beside the words too), and the text scrolls by itself while the finger marks at its edge; the message line says so;
+ * - the end is ALWAYS A WHOLE WORD (`textHit.ts`): a finger between words, between lines or beside a line means the nearest word, and
+ *   the end stays calm on its word and line under a shaking finger; a tap in a gap takes the nearest word;
+ * - a small window above the finger shows the word under it (the finger covers it);
+ * - a HANDLE keeps where it was taken: the end of the word follows, not the finger below it (before, the word under the finger — on
+ *   the next line or in a gap — was taken, so pulling a handle did nothing or jumped a line); pulled into a piece of the same group, the
+ *   two become one;
+ * - on the chosen piece, SIGNS BETWEEN WORDS: scissors on both sides of the word touched cut it in two there; a join sign where a piece
+ *   of the same group stands right beside it makes them one (keys S and J; one entry of undo each).
  */
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -18,11 +30,12 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useS
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { LINK_KIND, type Address, type BenchGroup, type ObjectViewProps } from '../bench/benchTypes';
-import { TEXT_LINES, verseOf, type TextSource } from './textModel';
+import { TEXT_LINES, verseOf, wordAt, type TextSource } from './textModel';
 import { readTextState, TextRun, type TextSeg } from './textRun';
-import { TextSection, type PieceLook, type WordRange } from './TextSection';
-import { otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextAt, type TextHost } from './textBench';
-import { classify, pinchStep, slopOf, type Gesture, type PathPoint } from './textGestures';
+import { TextSection, type PieceLook, type TextCut, type WordRange } from './TextSection';
+import { besideOf, besidePieces, otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextAt, type TextHost } from './textBench';
+import { classify, GESTURE, pinchStep, slopOf, type Gesture, type PathPoint } from './textGestures';
+import { boxOfWord, edgeSpeed, lineBoxesOf, wordAtPoint, type TextLineBox, type WordBox, type WordHit } from './textHit';
 import { distanceTo, linesOf, routeLinks, type LineBox, type LinkRoute, type LinkToDraw } from './textLines';
 import { groupTone, ownColours, shortLoc, toneOf } from './textWords';
 import './text.css';
@@ -42,6 +55,7 @@ const DASHES = ['', '7 4', '2 3', '10 3 2 3'];
 type Start =
   | { readonly on: 'w'; readonly t: string; readonly w: number }
   | { readonly on: 'h'; readonly t: string; readonly w: number; readonly seg: string | null; readonly end: 'a' | 'b' }
+  | { readonly on: 'cut'; readonly kind: 'split' | 'join'; readonly before: number; readonly seg: string; readonly other?: string }
   | { readonly on: 'num'; readonly link: string; readonly from: string }
   | { readonly on: 'line'; readonly link: string }
   | { readonly on: 'loc'; readonly t: string; readonly vi: number }
@@ -52,24 +66,26 @@ interface Gest {
   readonly kind: 'touch' | 'mouse' | 'pen';
   readonly start: Start;
   readonly points: PathPoint[];
-  decided: Gesture | 'handle' | null;
+  /** 'pan': one finger beside the words scrolls by hand while a marking tool is held (2026-12-25). */
+  decided: Gesture | 'handle' | 'pan' | null;
   timer: number;
   marking: boolean;
+  /** 2026-12-25 — the words as drawn when the drag began, the word the moving end is on, how far the end lies from the finger (a
+   *  handle: the finger is below the word), where the finger is now, the range drawn, the speed of a scroll by hand (px/ms), and
+   *  the range or piece a handle was taken from (as it was then: the drag must not move its own other end). */
+  lines: readonly TextLineBox[] | null;
+  hit: WordHit | null;
+  offset: { x: number; y: number };
+  at: { x: number; y: number };
+  range: WordRange | null;
+  v: number;
+  base: WordRange | null;
 }
 
 /** The zoom a pinch or a key asks for (the bench keeps it; `onZoom` where the bench gives it, else this view keeps it). */
 type ZoomLevel = 0 | 1 | 2;
 
 type Props = ObjectViewProps;
-
-/** The place under a point: a word of a text (also over a handle, a gap: the nearest word of the line). */
-function wordUnder(x: number, y: number, t: string | null): { readonly t: string; readonly w: number } | null {
-  const el = document.elementFromPoint(x, y);
-  const w = el?.closest<HTMLElement>('[data-w]');
-  const sec = w?.closest<HTMLElement>('[data-tx]');
-  if (w != null && sec != null && (t === null || sec.dataset.tx === t)) return { t: sec.dataset.tx!, w: Number(w.dataset.w) };
-  return null;
-}
 
 /** Keep the pointer on the view while it marks or pulls a handle (a pointer that is no longer down cannot be kept). */
 function capture(e: ReactPointerEvent<HTMLDivElement>) {
@@ -81,6 +97,9 @@ function startOf(target: EventTarget | null): Start {
   const el = target instanceof Element ? target : null;
   const sec = el?.closest<HTMLElement>('[data-tx]');
   const t = sec?.dataset.tx ?? '';
+  /* 2026-12-25 — a sign between two words of the chosen piece: cut it here, or join it with the one beside */
+  const cut = el?.closest<HTMLElement>('[data-cut]');
+  if (cut != null) return { on: 'cut', kind: cut.dataset.cut === 'join' ? 'join' : 'split', before: Number(cut.dataset.cutBefore), seg: cut.dataset.cutSeg ?? '', ...(cut.dataset.cutOther === undefined ? {} : { other: cut.dataset.cutOther }) };
   const h = el?.closest<HTMLElement>('[data-h]');
   const w = el?.closest<HTMLElement>('[data-w]');
   if (h != null && w != null) return { on: 'h', t, w: Number(w.dataset.w), seg: h.dataset.hseg ?? null, end: h.dataset.h === 'a' ? 'a' : 'b' };
@@ -145,6 +164,9 @@ export function TextView(props: Props) {
   const chosenRange = chosen.find((x) => x?.kind === 'range') as Extract<ReturnType<typeof readTextAt>, { kind: 'range' }> | undefined;
   const [drag, setDrag] = useState<WordRange | null>(null);
   const [armed, setArmed] = useState<{ readonly t: string; readonly seg: string | null; readonly end: 'a' | 'b' } | null>(null);
+  /* a handle lifted by a tap belongs to what was chosen then: something else chosen, it is put down again */
+  const chosenKey = selected.map((a) => JSON.stringify(a.at)).join('|');
+  useEffect(() => setArmed(null), [chosenKey]);
   const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
   const [cursor, setCursor] = useState<{ readonly t: string; readonly w: number } | null>(null);
   const range: WordRange | null = drag ?? (chosenRange === undefined ? null : { t: chosenRange.t, a: chosenRange.a, b: chosenRange.b });
@@ -417,32 +439,173 @@ export function TextView(props: Props) {
     if (hand !== null) onApply(v); else onSelect(v);
   };
 
+  /* -- the chosen piece: the signs to cut it or to join it with the one beside (2026-12-25) ----------------------------------- */
+  const chosenPiece = (() => {
+    if (!canDirect || selected.length !== 1) return null;
+    const x = readTextAt(selected[0]!.at);
+    if (x?.kind !== 'mark') return null;
+    const g = run.seg(x.mark);
+    return g === undefined || g.cat === null || !host.texts.some((y) => y.id === g.t) ? null : { g, w: x.w };
+  })();
+  const cuts: TextCut[] = [];
+  if (chosenPiece !== null && zoom !== 0 && drag === null && run.world.kit.split) {
+    const { g, w } = chosenPiece;
+    /* scissors beside the word touched in it (a tap on another of its words moves them there) */
+    if (w !== null && w >= g.a && w <= g.b) for (const k of [w, w + 1]) if (k > g.a && k <= g.b) cuts.push({ kind: 'split', t: g.t, before: k, seg: g.id });
+    const { before, after } = besidePieces(run, g);
+    if (before !== null) cuts.push({ kind: 'join', t: g.t, before: g.a, seg: g.id, other: before.id });
+    if (after !== null) cuts.push({ kind: 'join', t: g.t, before: after.a, seg: g.id, other: after.id });
+  }
+  /** A sign tapped: the piece cut in two, or two pieces made one — one entry of undo; the piece with the word touched stays chosen. */
+  const doCut = (c: { readonly kind: 'split' | 'join'; readonly before: number; readonly seg: string; readonly other?: string }) => {
+    if (onDirect === undefined || locked) return;
+    const g = run.seg(c.seg);
+    if (g === undefined) return;
+    const touched = chosenPiece !== null && chosenPiece.g.id === g.id && chosenPiece.w !== null ? chosenPiece.w : g.a;
+    if (c.kind === 'split') onDirect(() => host.split(c.seg, c.before));
+    else if (c.other !== undefined) onDirect(() => host.join(c.seg, c.other!));
+    else return;
+    const now = run.segsAt(g.t, touched).find((x) => x.cat === g.cat);
+    if (now !== undefined) onSelect(at({ mark: now.id, g: now.cat, w: touched }));
+  };
+
   /* -- the pointers ----------------------------------------------------------------------------------------------------------- */
   const gest = useRef<Gest | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ d: number; z: ZoomLevel } | null>(null);
-  const marking = hand !== null && takesWords(hand.takes);
+  const pinch = useRef<{ d: number; z: ZoomLevel; y: number; t: number; v: number } | null>(null);
+  /* 2026-12-25 — only an open text marks with one finger (a locked one scrolls as always) */
+  const marking = hand !== null && !locked && takesWords(hand.takes);
   const distance = () => { const p = [...fingers.current.values()]; return p.length < 2 ? 0 : Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y); };
+  const middle = () => { const p = [...fingers.current.values()]; return p.length < 2 ? 0 : (p[0]!.y + p[1]!.y) / 2; };
+  /** The small window above the finger while it marks or pulls a handle: the word under the finger, with its neighbours. */
+  const [lens, setLens] = useState<{ readonly t: string; readonly w: number } | null>(null);
+  const lensRef = useRef<HTMLSpanElement>(null);
+  const edgeLoop = useRef(0);
+  const flingLoop = useRef(0);
+  useEffect(() => () => { if (typeof cancelAnimationFrame !== 'undefined') { cancelAnimationFrame(edgeLoop.current); cancelAnimationFrame(flingLoop.current); } }, []);
+
+  /** A point of the window in the view's content px (what `textHit.ts` works in: scrolling does not change a word's place). */
+  const inView = (x: number, y: number) => {
+    const root = rootRef.current;
+    if (root === null) return { x, y };
+    const r = root.getBoundingClientRect();
+    return { x: x - r.left + root.scrollLeft, y: y - r.top + root.scrollTop };
+  };
+  /** The words of text `tx` as drawn now, line by line. */
+  const measure = (tx: string): TextLineBox[] => {
+    const root = rootRef.current;
+    const scope = root?.querySelector(`.tx-text[data-tx="${CSS.escape(tx)}"]`) ?? null;
+    if (root == null || scope === null) return [];
+    const r = root.getBoundingClientRect();
+    const boxes: WordBox[] = [];
+    scope.querySelectorAll<HTMLElement>('[data-w]').forEach((el) => {
+      const w = Number(el.dataset.w);
+      for (const q of el.getClientRects()) boxes.push({ w, l: q.left - r.left + root.scrollLeft, r: q.right - r.left + root.scrollLeft, t: q.top - r.top + root.scrollTop, b: q.bottom - r.top + root.scrollTop });
+    });
+    return lineBoxesOf(boxes);
+  };
+  const sticks = (kind: Gest['kind']) => ({ lineStick: GESTURE.lineStick, wordStick: kind === 'touch' ? GESTURE.wordStick : GESTURE.wordStickFine });
+  /** 2026-12-25 — a finger between two words, beside a line or between lines of a text means the nearest word (never a gap). */
+  const nearStart = (target: EventTarget | null, x: number, y: number): Start => {
+    const el = target instanceof Element ? target : null;
+    const sec = el?.closest<HTMLElement>('.tx-text[data-tx]');
+    if (sec == null || el?.closest('.tx-head') != null) return { on: 'none' };
+    const p = inView(x, y);
+    const hit = wordAtPoint(measure(sec.dataset.tx!), p.x, p.y);
+    return hit === null ? { on: 'none' } : { on: 'w', t: sec.dataset.tx!, w: hit.w };
+  };
+  /** The window above the finger, kept inside the view. */
+  const placeLens = () => {
+    const g = gest.current; const el = lensRef.current; const root = rootRef.current;
+    if (g === null || el === null || root === null) return;
+    const p = inView(g.at.x, g.at.y);
+    const w = el.offsetWidth; const h = el.offsetHeight;
+    el.style.left = `${Math.round(Math.max(root.scrollLeft + 4, Math.min(root.scrollLeft + root.clientWidth - w - 4, p.x - w / 2)))}px`;
+    el.style.top = `${Math.round(Math.max(root.scrollTop + 4, p.y - GESTURE.lens - h))}px`;
+  };
+  useMeasure(() => { if (lens !== null) placeLens(); });
+  /** The moving end follows the finger: always a whole word (`textHit.ts`), calm under a shaking finger. */
+  const followNow = (g: Gest) => {
+    const s = g.start;
+    if ((s.on !== 'w' && s.on !== 'h') || g.lines === null) return;
+    placeLens();
+    const p = inView(g.at.x + g.offset.x, g.at.y + g.offset.y);
+    const hit = wordAtPoint(g.lines, p.x, p.y, { prev: g.hit, ...sticks(g.kind) });
+    if (hit === null) return;
+    const moved = g.hit === null || hit.w !== g.hit.w;
+    g.hit = hit;
+    if (!moved) return;
+    let next: WordRange | null = null;
+    if (g.decided === 'handle' && s.on === 'h') {
+      const base = g.base;
+      if (base !== null) next = { t: s.t, a: s.end === 'a' ? Math.min(hit.w, base.b) : base.a, b: s.end === 'b' ? Math.max(hit.w, base.a) : base.b };
+    } else if (s.on === 'w') next = { t: s.t, a: Math.min(s.w, hit.w), b: Math.max(s.w, hit.w) };
+    if (next === null) return;
+    g.range = next;
+    setDrag(next);
+    if (g.kind !== 'mouse') setLens({ t: s.t, w: hit.w });
+  };
+  const followRef = useRef(followNow);
+  followRef.current = followNow;
+  /** While a finger marks at the upper or lower edge, the text scrolls by itself (faster nearer the edge) and the end follows. */
+  const edgeTick = () => {
+    edgeLoop.current = 0;
+    const g = gest.current; const root = rootRef.current;
+    if (g === null || root === null || !(g.decided === 'mark' || g.decided === 'range' || g.decided === 'hold' || g.decided === 'handle')) return;
+    const r = root.getBoundingClientRect();
+    const v = edgeSpeed(g.at.y, r.top, r.bottom, Math.min(GESTURE.edge, r.height / 6), GESTURE.edgeSpeed);
+    if (v !== 0) { const was = root.scrollTop; root.scrollTop += v; if (root.scrollTop !== was) followRef.current(g); }
+    edgeLoop.current = requestAnimationFrame(edgeTick);
+  };
+  const startEdge = () => { if (edgeLoop.current === 0 && typeof requestAnimationFrame !== 'undefined') edgeLoop.current = requestAnimationFrame(edgeTick); };
+  /** A scroll by hand (two fingers, or one beside the text while marking) runs out softly, as the browser's own does. */
+  const fling = (v: number) => {
+    const root = rootRef.current;
+    if (root === null || !(Math.abs(v) >= 0.25) || typeof requestAnimationFrame === 'undefined') return;
+    let speed = v * 16;
+    const step = () => { root.scrollTop -= speed; speed *= 0.94; flingLoop.current = Math.abs(speed) > 0.4 ? requestAnimationFrame(step) : 0; };
+    cancelAnimationFrame(flingLoop.current);
+    flingLoop.current = requestAnimationFrame(step);
+  };
   const endGesture = () => {
     const g = gest.current;
     if (g !== null) window.clearTimeout(g.timer);
     gest.current = null;
+    if (edgeLoop.current !== 0) { cancelAnimationFrame(edgeLoop.current); edgeLoop.current = 0; }
     setDrag(null);
+    setLens(null);
   };
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (flingLoop.current !== 0) { cancelAnimationFrame(flingLoop.current); flingLoop.current = 0; }
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.current.size >= 2) {
-      /* two fingers: scroll and zoom, never a mark */
+      /* two fingers: scroll and zoom, never a mark — also when one finger had begun to mark (nothing is taken) */
       endGesture();
-      pinch.current = { d: distance(), z: zoom };
+      pinch.current = { d: distance(), z: zoom, y: middle(), t: e.timeStamp, v: 0 };
       return;
     }
-    const start = startOf(e.target);
+    let start = startOf(e.target);
+    if (start.on === 'none') start = nearStart(e.target, e.clientX, e.clientY);
     const kind = e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
-    const g: Gest = { id: e.pointerId, kind, start, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], decided: null, timer: 0, marking };
+    const g: Gest = { id: e.pointerId, kind, start, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], decided: null, timer: 0, marking,
+      lines: null, hit: null, offset: { x: 0, y: 0 }, at: { x: e.clientX, y: e.clientY }, range: null, v: 0, base: null };
     gest.current = g;
     if (start.on === 'h') {
+      /* a handle keeps the place where the finger took it: the end of the word, not the finger, follows (the finger is below it) */
+      const lines = measure(start.t);
+      const b = boxOfWord(lines, start.w, start.end);
+      const root = rootRef.current;
+      if (b !== null && root !== null) {
+        const r = root.getBoundingClientRect();
+        const ax = (start.end === 'a' ? b.box.l + 1 : b.box.r - 1) + r.left - root.scrollLeft;
+        const ay = (b.box.t + b.box.b) / 2 + r.top - root.scrollTop;
+        g.offset = { x: ax - e.clientX, y: ay - e.clientY };
+        g.hit = { w: start.w, line: b.line };
+      }
+      const piece = start.seg === null ? null : run.seg(start.seg);
+      g.base = start.seg === null ? range : piece === undefined || piece === null ? null : { t: piece.t, a: piece.a, b: piece.b };
+      g.lines = lines;
       capture(e);
       e.preventDefault();
     }
@@ -452,17 +615,27 @@ export function TextView(props: Props) {
     if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = pinch.current;
     if (p !== null && fingers.current.size >= 2) {
+      /* two fingers: the text goes with them, and further apart / closer together one level of zoom */
+      const root = rootRef.current;
+      const y = middle();
+      const dy = y - p.y;
+      if (root !== null && dy !== 0) root.scrollTop -= dy;
+      p.v = 0.7 * (dy / Math.max(1, e.timeStamp - p.t)) + 0.3 * p.v;
+      p.y = y;
+      p.t = e.timeStamp;
       const step = pinchStep(p.d, distance());
-      if (step !== 0) { zoomTo(p.z + step); pinch.current = { d: distance(), z: Math.max(0, Math.min(2, p.z + step)) as ZoomLevel }; }
+      if (step !== 0) { zoomTo(p.z + step); pinch.current = { ...p, d: distance(), z: Math.max(0, Math.min(2, p.z + step)) as ZoomLevel }; }
       return;
     }
     const g = gest.current;
     if (g === null || g.id !== e.pointerId) return;
+    const last = g.points[g.points.length - 1]!;
     g.points.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    g.at = { x: e.clientX, y: e.clientY };
+    const away = Math.hypot(e.clientX - g.points[0]!.x, e.clientY - g.points[0]!.y) > slopOf(g.kind);
     if (g.decided === null) {
       if (g.start.on === 'h') {
-        const first = g.points[0]!;
-        if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > slopOf(g.kind)) g.decided = 'handle';
+        if (away) { g.decided = 'handle'; startEdge(); if (g.kind !== 'mouse') setLens({ t: g.start.t, w: g.start.w }); }
       } else if (g.start.on === 'w') {
         const d = classify({ kind: g.kind, fingers: fingers.current.size, points: g.points, ended: false, marking: g.marking });
         if (d === 'scroll') { endGesture(); return; }
@@ -471,44 +644,49 @@ export function TextView(props: Props) {
           window.clearTimeout(g.timer);
           g.decided = d;
           capture(e);
-          setDrag({ t: g.start.t, a: g.start.w, b: g.start.w });
+          const s = g.start;
+          g.lines = measure(s.t);
+          const first = inView(g.points[0]!.x, g.points[0]!.y);
+          const h0 = wordAtPoint(g.lines, first.x, first.y);
+          const own = boxOfWord(g.lines, s.w);
+          g.hit = h0 !== null && h0.w === s.w ? h0 : own === null ? null : { w: s.w, line: own.line };
+          g.range = { t: s.t, a: s.w, b: s.w };
+          setDrag(g.range);
+          if (g.kind !== 'mouse') setLens({ t: s.t, w: s.w });
+          startEdge();
         }
-      } else if (Math.hypot(e.clientX - g.points[0]!.x, e.clientY - g.points[0]!.y) > slopOf(g.kind)) { endGesture(); return; }
+      } else if (away) {
+        /* 2026-12-25 — with a tool that marks, one finger beside the words (or on a number) scrolls the text by hand */
+        if (!g.marking || g.kind === 'mouse') { endGesture(); return; }
+        g.decided = 'pan';
+        capture(e);
+      }
     }
-    if (g.decided === 'mark' || g.decided === 'range' || g.decided === 'hold' || g.decided === 'handle') {
-      edgeScroll(e.clientY);
-      const s = g.start as Extract<Start, { on: 'w' | 'h' }>;
-      const u = wordUnder(e.clientX, e.clientY, s.t);
-      if (u === null) return;
-      if (g.decided === 'handle' && s.on === 'h') {
-        const base = s.seg === null ? range : run.seg(s.seg) ?? null;
-        if (base === null) return;
-        const a = s.end === 'a' ? Math.min(u.w, base.b) : base.a;
-        const b = s.end === 'b' ? Math.max(u.w, base.a) : base.b;
-        setDrag({ t: s.t, a, b });
-      } else setDrag({ t: s.t, a: s.w, b: u.w });
+    if (g.decided === 'pan') {
+      const root = rootRef.current;
+      const dy = e.clientY - last.y;
+      if (root !== null) root.scrollTop -= dy;
+      g.v = 0.7 * (dy / Math.max(1, e.timeStamp - last.t)) + 0.3 * g.v;
+      return;
     }
-  };
-  const edgeScroll = (y: number) => {
-    const root = rootRef.current;
-    if (root === null) return;
-    const r = root.getBoundingClientRect();
-    const edge = Math.min(48, r.height / 6);
-    if (y < r.top + edge) root.scrollTop -= 12; else if (y > r.bottom - edge) root.scrollTop += 12;
+    if (g.decided === 'mark' || g.decided === 'range' || g.decided === 'hold' || g.decided === 'handle') followNow(g);
   };
   const up = (e: ReactPointerEvent<HTMLDivElement>) => {
     fingers.current.delete(e.pointerId);
-    if (fingers.current.size < 2) pinch.current = null;
+    if (fingers.current.size < 2 && pinch.current !== null) { const v = pinch.current.v; pinch.current = null; fling(v); }
     const g = gest.current;
     if (g === null || g.id !== e.pointerId) return;
     g.points.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
     const s = g.start;
     const decided = g.decided ?? (s.on === 'w' ? classify({ kind: g.kind, fingers: 1, points: g.points, ended: true, marking: g.marking }) : 'tap');
-    const dragged = drag;
+    const dragged = g.range;
+    const v = g.v;
     endGesture();
+    if (decided === 'pan') { fling(v); return; }
     if (decided === 'tap' || decided === 'pending') {
       if (s.on === 'w') tapWord(s.t, s.w, e.shiftKey || e.ctrlKey || e.metaKey);
       else if (s.on === 'h' && !locked) setArmed(armed !== null && armed.seg === s.seg && armed.end === s.end ? null : { t: s.t, seg: s.seg, end: s.end });
+      else if (s.on === 'cut') doCut(s);
       else if (s.on === 'num') follow(s.link, s.from);
       else if (s.on === 'line') tapLink(nearestLine(e.clientX, e.clientY) ?? s.link);
       else if (s.on === 'loc') tapVerse(s.t, s.vi);
@@ -523,13 +701,18 @@ export function TextView(props: Props) {
     if (gest.current?.id === e.pointerId) endGesture();
   };
 
+  /* 2026-12-25 — while a tool that marks is in the hand, the bench's message line says how: drag from the first word to the last */
+  const hint = marking ? t('textLab.view.markLine', { name: hand?.group?.name || hand?.tool.label || '' }) : null;
+  useEffect(() => { host.toolHint(hint); }, [host, hint]);
+  useEffect(() => () => host.toolHint(null), [host]);
+
   /* a drag that marks or a handle pulled must not scroll the page; two fingers zoom here, not the page */
   useEffect(() => {
     const root = rootRef.current;
     if (root === null) return undefined;
     const touch = (e: TouchEvent) => {
       const d = gest.current?.decided;
-      if (e.cancelable && (e.touches.length >= 2 || d === 'mark' || d === 'range' || d === 'hold' || d === 'handle' || gest.current?.start.on === 'h')) e.preventDefault();
+      if (e.cancelable && (e.touches.length >= 2 || d === 'mark' || d === 'range' || d === 'hold' || d === 'handle' || d === 'pan' || gest.current?.start.on === 'h')) e.preventDefault();
     };
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
@@ -577,6 +760,15 @@ export function TextView(props: Props) {
       } else anchor.current = null;
     } else if (k === 'Enter' || k === ' ') {
       if (range !== null && anchor.current !== null) { takeRange(range); anchor.current = null; } else tapWord(c.t, c.w, false);
+    } else if ((k === 's' || k === 'S') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      /* 2026-12-25 — the chosen piece cut in two before the word of the cursor */
+      const g = chosenPiece?.g;
+      if (g !== undefined && run.world.kit.split && c.t === g.t && c.w > g.a && c.w <= g.b) doCut({ kind: 'split', before: c.w, seg: g.id }); else done = false;
+    } else if ((k === 'j' || k === 'J') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      /* 2026-12-25 — the chosen piece joined with the piece of its group right after it (else right before it) */
+      const g = chosenPiece?.g;
+      const other = g === undefined ? null : besideOf(run, g);
+      if (g !== undefined && other !== null) doCut({ kind: 'join', before: Math.max(g.a, other.a), seg: g.id, other: other.id }); else done = false;
     } else if (k === 'v' || k === 'V') tapVerse(c.t, verseOf(text, c.w));
     else if (k === 'n' || k === 'N') {
       const g = piecesAt(run, c.t, c.w).find((x) => state.links.some((l) => l.a === x.id || l.b === x.id));
@@ -605,8 +797,12 @@ export function TextView(props: Props) {
       ghost={ghostRun === null ? undefined : ghost} cursor={cursor} picked={picked} flash={flash} found={found.get(text.id)}
       only={view.only} locked={locked} verses={verses} head={verses === undefined && host.texts.length > 1} linkTitle={linkTitle}
       noteLabel={t('textLab.note')} verseButtons numbered={(id) => !lineIds.has(id)} pickedLinks={pickedLinks} paleLinks={paleLinks}
-      paleGroups={paleGroups} lead={first ? lead : null} />
+      paleGroups={paleGroups} lead={first ? lead : null} cuts={cuts} cutLabel={cutLabel} />
   );
+  const cutLabel = { split: t('textLab.view.split'), join: t('textLab.view.join') };
+  /* the window above the finger: the word under it, between its neighbours (the finger covers the word itself) */
+  const lensText = lens === null ? null : run.text(lens.t);
+  const lensWord = (w: number) => (lensText == null || w < 0 || w >= lensText.words ? '' : wordAt(lensText, w));
 
   let body: ReactNode;
   if (zoom === 0) body = host.texts.map((text) => <Overview key={text.id} text={text} run={run} look={look} only={view.only} pale={paleGroups} lead={text === host.texts[0] ? lead : null} found={found.get(text.id)} many={host.texts.length > 1}
@@ -691,6 +887,11 @@ export function TextView(props: Props) {
       {armed !== null && !benched && <p className="tx-say">{t('textLab.view.armed')}</p>}
       {body}
       {lines}
+      {lens !== null && lensText != null && (
+        <span ref={lensRef} className="txo-lens" aria-hidden="true">
+          <span className="txo-lens-side">{lensWord(lens.w - 1)}</span> <b>{lensWord(lens.w)}</b> <span className="txo-lens-side">{lensWord(lens.w + 1)}</span>
+        </span>
+      )}
     </div>
   );
 }

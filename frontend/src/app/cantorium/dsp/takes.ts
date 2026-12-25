@@ -1,7 +1,8 @@
 /**
  * 2026-12-25 — SCORING TAKES AND THE AUTO-COMP (documentation/CANTORIUM.md §3.6).
  *
- *   scoreTake   every note and every phrase of a take scored 0..100 on pitch (center error), timing (vowel onset against the beat),
+ *   scoreTake   every note and every phrase of a take scored 0..100 on pitch (center error), timing (vowel onset against the beat,
+ *               with where the take sits as a whole taken out — `placement.ts`),
  *               stability (drift and sag of the held part), noise (the note against the take's noise floor), clipping and missing
  *               notes; the overall score weighs pitch .4, timing .3, stability .15, noise .15, multiplied by the clipping and missing
  *               shares (a clipped or incomplete phrase is not a good phrase however well it is sung). Reasons name the aspects that
@@ -19,6 +20,7 @@ import type { Comp, CompSegment } from '../store/model';
 import { noiseFloorDb } from './suggest/regions';
 import { notePhrases, targetPhrases, PHRASE_REST } from './suggest/phrases';
 import { clamp, roundTo } from './suggest/stats';
+import { againstPlacement } from './placement';
 
 /** A phrase in session time, with the target notes it holds (empty in free mode). */
 export interface Phrase {
@@ -102,7 +104,9 @@ function evalNotes(analysis: TakeAnalysis, th: Thresholds): NoteEval[] {
   return analysis.align.notes.map((n) => {
     const s = shapes.get(n.id), m = measures.get(n.id);
     const cents = m?.pitchError !== null && m?.pitchError !== undefined && Number.isFinite(m.pitchError) ? Math.abs(m.pitchError) : 0;
-    const ms = m?.onsetMs !== null && m?.onsetMs !== undefined && Number.isFinite(m.onsetMs) ? Math.abs(m.onsetMs) : 0;
+    /* Against where the take sits as a whole: a take placed late by the device is not sung late. */
+    const onset = againstPlacement(m?.onsetMs ?? null, analysis.placement);
+    const ms = onset !== null && Number.isFinite(onset) ? Math.abs(onset) : 0;
     const drift = s === undefined ? 0 : Math.max(s.driftRange, 1.25 * Math.abs(s.sag));
     const level = s?.levelDb ?? -120;
     const snr = Number.isFinite(floor) && level > -100 ? level - floor : 60;

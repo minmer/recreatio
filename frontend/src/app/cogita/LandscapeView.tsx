@@ -79,7 +79,7 @@ import type { RegionTree } from './regions';
 import { useT } from '../core/i18n';
 import { ProgressRing } from '../ui/ProgressRing';
 import './landscape.css';
-import { WorldLandscape } from './worldmap/WorldLandscape';
+import { WorldStart } from './worldmap/WorldStart';
 
 /* -- Worte -------------------------------------------------------------------------------------------------------- */
 
@@ -335,10 +335,12 @@ interface TopicInfo {
 /**
  * 2026-11-09 (Weltkarte, Entscheidung 2) — EIN WIDOK KRAJOBRAZ: das Sechseck (Vorgabe) oder, mit `landscape.style: "world"`,
  * die Weltkarte in derselben Hülle.
+ * 2026-12-25 (owner) — the world map through `WorldStart`: in a page module it starts on a tap, on the whole page at once
+ * (`pages/mapStart.ts`); elsewhere as before.
  */
 export function LandscapeView(props: LandscapeProps) {
   if (props.view.landscape?.style === 'world') {
-    return <WorldLandscape view={props.view} cards={props.cards} learner={props.learner} viewKey={props.viewKey} {...(props.compact === undefined ? {} : { compact: props.compact })} {...(props.more === undefined ? {} : { more: props.more })} {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })} {...(props.rewards === undefined ? {} : { rewards: props.rewards })} />;
+    return <WorldStart view={props.view} cards={props.cards} learner={props.learner} viewKey={props.viewKey} {...(props.compact === undefined ? {} : { compact: props.compact })} {...(props.more === undefined ? {} : { more: props.more })} {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })} {...(props.rewards === undefined ? {} : { rewards: props.rewards })} />;
   }
   return <HexLandscape {...props} />;
 }

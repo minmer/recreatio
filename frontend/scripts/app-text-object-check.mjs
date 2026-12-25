@@ -55,7 +55,8 @@ await writeFile(entry, `
 export { readTextKit, readTextWorld, presetWords, TEXT_RULE_PRESETS, TEXT_OPTIONS_DEFAULT } from '${app}pages/motion/text/textModel';
 export { TextRun, readTextState, textStateOf } from '${app}pages/motion/text/textRun';
 export { textKitProblems } from '${app}pages/motion/text/textCheck';
-export { TextObject, tapAt, otherEnd, takesWords, readTextAt } from '${app}pages/motion/text/textBench';
+export { TextObject, tapAt, otherEnd, takesWords, readTextAt, besidePieces, besideOf } from '${app}pages/motion/text/textBench';
+export { lineBoxesOf, wordAtPoint, boxOfWord, edgeSpeed } from '${app}pages/motion/text/textHit';
 export { benchGiven, benchWorld } from '${app}pages/motion/bench/useBench';
 export { judge, readTargets } from '${app}pages/motion/bench/verdict';
 export { readGoalLines } from '${app}pages/motion/scene/goal';
@@ -478,7 +479,7 @@ try {
   {
     const P = (kind, pts, o = {}) => m.classify({ kind, fingers: o.fingers ?? 1, points: pts.map(([x, y, t]) => ({ x, y, t })), ended: o.ended ?? false, marking: o.marking ?? false });
     assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]], { marking: true }), 'mark', 'a tool that marks: sideways marks');
-    assert.equal(P('touch', [[0, 0, 0], [3, 30, 40]], { marking: true }), 'scroll', 'a tool that marks: up or down scrolls');
+    assert.equal(P('touch', [[0, 0, 0], [3, 30, 40]], { marking: true }), 'mark', 'a tool that marks: up or down marks too (2026-12-25: from the first word straight to the last)');
     assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]]), 'scroll', 'without a tool a finger scrolls');
     assert.equal(P('mouse', [[0, 0, 0], [30, 2, 40]]), 'range', 'without a tool a mouse takes a range');
     assert.equal(P('mouse', [[0, 0, 0], [30, 30, 40]], { marking: true }), 'mark');
@@ -497,7 +498,9 @@ try {
     assert.equal(m.slopOf('touch') === 10 && m.slopOf('mouse') === 4 && m.slopOf('pen') === 4, true, 'the limit by the pointerType of the event');
     assert.equal(P('mouse', [[0, 0, 0], [1, 1, 900]], { ended: true }), 'tap', 'a mouse never holds');
     assert.equal(P('touch', [[0, 0, 0], [24, 18, 40]], { marking: true }), 'mark', 'under 40° from the line: still sideways');
-    assert.equal(P('touch', [[0, 0, 0], [20, 20, 40]], { marking: true }), 'scroll');
+    assert.equal(P('touch', [[0, 0, 0], [20, 20, 40]], { marking: true }), 'mark', 'a tool that marks: aslant too');
+    assert.equal(P('pen', [[0, 0, 0], [0, 30, 40]], { marking: true }), 'mark', 'a pen with a tool that marks: down marks');
+    assert.equal(P('touch', [[0, 0, 0], [0, 30, 40]]), 'scroll', 'without a tool a finger still scrolls up and down');
     assert.deepEqual([m.pinchStep(100, 140), m.pinchStep(100, 70), m.pinchStep(100, 110), m.pinchStep(0, 50)], [1, -1, 0, 0]);
     assert.equal(m.takesWords(['word', 'mark']), true);
     assert.equal(m.takesWords(['mark']), false);
@@ -517,7 +520,70 @@ try {
     const rv = new m.TextRun(world({ ...kit, unit: 'verse' }));
     const v0 = rv.text('lk').verses[0];
     assert.deepEqual(m.tapAt(rv, 'x', 'lk', 2, { takes: ['verse'], group: null, selected: [] }).at.at, { t: 'lk', a: 0, b: v0.spans.length - 1 }, 'a kit by verses: a tap takes the verse');
-    ok('gestures: sideways marks / up-down scrolls with a tool, a finger scrolls / a mouse ranges without, two fingers zoom, tap, hold; what a tap takes');
+    ok('gestures: with a tool one finger marks in every direction, a finger scrolls / a mouse ranges without, two fingers zoom, tap, hold; what a tap takes');
+  }
+
+  /* -- 5b. 2026-12-25: which word a finger means (never a gap), cut and join, a handle pulled into its own group ------------- */
+  {
+    /* two lines of three words: line 0 at y 0–20, line 1 at y 36–56; 6 px between words */
+    const B = (w, l, r, t) => ({ w, l, r, t, b: t + 20 });
+    const lines = m.lineBoxesOf([B(4, 36, 90, 36), B(0, 0, 40, 0), B(2, 66, 120, 0), B(1, 46, 60, 0), B(3, 0, 30, 36), B(5, 96, 140, 36)]);
+    assert.deepEqual(lines.map((l) => l.words.map((b) => b.w)), [[0, 1, 2], [3, 4, 5]], 'boxes grouped into lines, words from the left');
+    const at = (x, y, o) => { const h = m.wordAtPoint(lines, x, y, o); return h === null ? null : `${h.w}@${h.line}`; };
+    assert.equal(at(50, 10), '1@0', 'on a word: that word');
+    assert.deepEqual([at(42, 10), at(44, 10)], ['0@0', '1@0'], 'in the gap between two words: the nearer one (cut in its middle)');
+    assert.deepEqual([at(50, 27), at(50, 29)], ['1@0', '4@1'], 'between two lines: the nearer line');
+    assert.deepEqual([at(500, 10), at(-20, 46)], ['2@0', '3@1'], 'beside a line: its last or first word');
+    assert.deepEqual([at(50, -80), at(50, 900)], ['1@0', '4@1'], 'above or below the text: the first or the last line');
+    assert.equal(m.wordAtPoint([], 1, 1), null, 'no words: nothing');
+    const calm = { lineStick: 0.3, wordStick: 6 };
+    assert.equal(at(50, 31, { ...calm, prev: { w: 1, line: 0 } }), '1@0', 'a finger a little into the next line\'s room: the end stays on its line');
+    assert.equal(at(50, 35, { ...calm, prev: { w: 1, line: 0 } }), '4@1', 'clearly on the next line: it goes there');
+    assert.equal(at(64, 10, { ...calm, prev: { w: 1, line: 0 } }), '1@0', 'a few px past the word: it stays on its word');
+    assert.equal(at(67, 10, { ...calm, prev: { w: 1, line: 0 } }), '2@0', 'into the next word: it goes there');
+    /* a word of one letter between two long ones: its whole box reaches it, from either side (the stickiness covers gaps only) */
+    const tiny = m.lineBoxesOf([B(0, 0, 40, 0), B(1, 44, 48, 0), B(2, 52, 90, 0)]);
+    const tinyAt = (x, prev) => m.wordAtPoint(tiny, x, 10, { ...calm, prev: { w: prev, line: 0 } })?.w;
+    assert.deepEqual([tinyAt(43, 0), tinyAt(44.5, 0), tinyAt(47.5, 2), tinyAt(49, 2)], [0, 1, 1, 2], 'a one-letter word beside the end can always be reached');
+    assert.deepEqual(m.boxOfWord(lines, 4)?.line, 1);
+    assert.deepEqual([m.edgeSpeed(5, 0, 400, 48, 14) < 0, m.edgeSpeed(200, 0, 400, 48, 14), m.edgeSpeed(395, 0, 400, 48, 14) > 0, m.edgeSpeed(-30, 0, 400, 48, 14)], [true, 0, true, -14], 'the text scrolls by itself only at its edges, faster nearer them');
+
+    /* cut and join */
+    const r = new m.TextRun(world({ ...kit, overlap: true }));
+    const a1 = r.mark('lk', 2, 2, 'act');
+    const a2 = r.mark('lk', 3, 3, 'act');
+    r.mark('lk', 4, 4, 'quote');
+    assert.equal(m.besidePieces(r, r.seg(a1)).after?.id, a2, 'the piece of the same group right after');
+    assert.equal(m.besidePieces(r, r.seg(a2)).before?.id, a1, '…and right before');
+    assert.equal(m.besidePieces(r, r.seg(a2)).after, null, 'a piece of another group beside is not joined');
+    assert.equal(r.markRecord(a1).fields.beside, 1, 'the record says how many of its group stand beside it (a tool\'s "when")');
+    const [jo] = m.textObjects(r, { prefix: 'j' });
+    assert.ok(jo.perform({ set: { 'a.join': '1' } }, { a: [{ object: jo.id, at: { mark: a1 } }] }), 'set a.join');
+    assert.deepEqual(r.state().segs.filter((g) => g.cat === 'act').map((g) => [g.a, g.b]), [[2, 3]], 'two pieces became one');
+    assert.ok(jo.split(r.state().segs.find((g) => g.cat === 'act').id, 3));
+    assert.deepEqual(r.state().segs.filter((g) => g.cat === 'act').map((g) => [g.a, g.b]), [[2, 2], [3, 3]], 'cut in two again');
+    const ids = r.state().segs.filter((g) => g.cat === 'act').map((g) => g.id);
+    assert.ok(jo.join(ids[1], ids[0]), 'join in either order');
+    const rs = new m.TextRun(world({ ...kit, split: false }));
+    const b1 = rs.mark('lk', 2, 2, 'act'); rs.mark('lk', 3, 3, 'act');
+    assert.equal(m.besideOf(rs, rs.seg(b1)), null, 'a kit that does not split: no join either');
+    /* a handle pulled into a piece of its own group: one piece, also where pieces may not overlap (a new mark cuts back as before) */
+    const rk = new m.TextRun(world(kit));
+    const k1 = rk.mark('lk', 2, 3, 'act');
+    rk.mark('lk', 6, 8, 'act');
+    assert.ok(rk.resize(k1, 2, 6));
+    assert.deepEqual(rk.state().segs.filter((g) => g.cat === 'act').map((g) => [g.a, g.b]), [[2, 8]], 'pulled into its own group: joined');
+    rk.mark('lk', 10, 12, 'act');
+    rk.mark('lk', 12, 14, 'act');
+    assert.deepEqual(rk.state().segs.filter((g) => g.cat === 'act' && g.a >= 10).map((g) => [g.a, g.b]), [[10, 11], [12, 14]], 'a new mark over its own group still cuts back (the engine before)');
+
+    /* a tap on another word of the chosen piece keeps it and moves the word touched; the same word again: the next thing */
+    const rt = new m.TextRun(world({ ...kit, overlap: true }));
+    const p = rt.mark('lk', 2, 5, 'act');
+    const tp = (w, sel) => m.tapAt(rt, 'x', 'lk', w, { takes: null, group: null, selected: [{ object: 'x', at: sel }] }).at.at;
+    assert.deepEqual(tp(4, { mark: p, w: 2 }), { mark: p, g: 'act', w: 4 }, 'another word of the chosen piece: the same piece, the word moved');
+    assert.deepEqual(tp(2, { mark: p, w: 2 }), { t: 'lk', a: 2, b: 2 }, 'the same word again: on to the word itself');
+    ok('which word a finger means (never a gap, calm ends, edges scroll); cut and join of pieces; a handle pulled into its own group joins; a tap moves the word in the chosen piece');
   }
 
   /* -- 6. the view ------------------------------------------------------------------------------------------------------- */

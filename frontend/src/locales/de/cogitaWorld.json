@@ -76,6 +76,8 @@
   },
   "map": {
     "start": "Start",
+    "startMap": "Karte starten",
+    "startNote": "Die Karte öffnet sich über der ganzen Seite.",
     "label": {
       "one": "Weltkarte mit {count} Ort",
       "other": "Weltkarte mit {count} Orten"

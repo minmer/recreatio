@@ -21,7 +21,7 @@ import { Icon } from '../../../ui/icons';
 import { detectCaps } from '../../engine/caps';
 import type { MixSource } from '../../engine/headphoneMix';
 import { startTake, type TakeRun } from '../../engine/takeRun';
-import { planTake, sessionAt, type TakePlan } from '../../engine/transport';
+import { outputDelayS, planTake, sessionAt, type TakePlan } from '../../engine/transport';
 import type { Doc } from '../../store/docs';
 import type { DeviceProfile, TakeDoc } from '../../store/model';
 import { sessionTracks, updateSession } from '../../store/sessions';
@@ -219,7 +219,8 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
     const offPitch = cap.pitchOff.on((id) => { if (id === takeId) setWarnings((w) => [...w, t('cantoriumEngine.live.off')]); });
     const offWarn = cap.warnings.on((w) => { if (w.takeId === takeId || w.takeId === '') setWarnings((all) => (all.includes(t(w.key)) ? all : [...all, t(w.key)])); });
     let ended = false;
-    tr.follow({ now: () => (ended ? null : sessionAt(plan, r.rec.ctx.currentTime - run.t0).session), stop: () => { void run.stop().catch(() => undefined); } }, true);
+    /* The playhead shows what the singer hears: the scheduled time less the output latency the browser reports. */
+    tr.follow({ now: () => (ended ? null : sessionAt(plan, r.rec.ctx.currentTime - run.t0 - outputDelayS(r.rec.ctx)).session), stop: () => { void run.stop().catch(() => undefined); } }, true);
     setRecording({ run, plan, takeId, track: armedTrack.id, profile, sources });
 
     let fin: Awaited<TakeRun['finished']>;

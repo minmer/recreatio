@@ -349,9 +349,12 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   /* what the tool (or the object, for the tool) needs now */
   const needs = notice ?? (bench.waitingSecond ? t('bench.say.second') : asking?.ask.place === true ? t('bench.say.place') : null);
   const heldName = bench.held?.label ?? '';
+  /* 2026-12-25 — an object may say how the tool in the hand is used on it (a text: drag from the first word to the last) */
+  let toolLine: string | null = null;
+  if (mode === 'tool') for (const x of shownObjects) { try { toolLine = x.toolLine?.() ?? null; } catch { toolLine = null; } if (toolLine !== null) break; }
   const calmLine = mode === 'hand' ? (calm ?? t('bench.line.hand'))
     : mode === 'box' ? (riseShown ? '' : t('bench.line.box'))
-      : mode === 'tool' ? t('bench.line.tool', { name: heldName || (asking?.tool.label ?? '') })
+      : mode === 'tool' ? toolLine ?? t('bench.line.tool', { name: heldName || (asking?.tool.label ?? '') })
         : mode === 'pick' ? (props?.chip ?? '') : '';
   const text = danger !== null ? t('bench.line.danger', { text: danger }) : needs ?? fresh?.text ?? calmLine;
   const tone = danger !== null ? 'danger' : fresh?.tone ?? '';

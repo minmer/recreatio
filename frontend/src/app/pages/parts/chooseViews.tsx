@@ -33,7 +33,8 @@ import { rewardsFor, type RewardRules } from '../../cogita/rewards';
 import type { CardSet, CogitaLibrary } from '../../cogita/store';
 import { CogitaContext, useAsync, type CogitaCtx } from '../../cogita/ui';
 import { PictureView } from '../../cogita/worksheet/run/LabBits';
-import { MapFullLeave, MapStartsFull } from '../../cogita/worldmap/mapCore';
+import { MapFullLeave } from '../../cogita/worldmap/mapCore';
+import { MapStart } from '../mapStart';
 import { InFullFrame } from '../../ui/FullFrame';
 import { Icon } from '../../ui/icons';
 import { later } from '../../ui/later';
@@ -285,15 +286,16 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
   const activeIndex = active === null ? -1 : indexOf(active.key);
   const activeWay = activeIndex < 0 ? null : facts[activeIndex]!;
   const content = activeWay === null ? null : activeWay.way.kind === 'world' ? (
-    /* Die Welt in ihrem eigenen Spiel im Fenster; ihr × / Esc verlässt das Fenster. */
-    <MapStartsFull.Provider value>
+    /* Die Welt in ihrem eigenen Spiel im Fenster; ihr × / Esc verlässt das Fenster. 2026-12-25 — the learner chose it: it opens at once
+       (`MapStart` 'open'), never the start card of a page module (`pages/mapStart.ts`). */
+    <MapStart.Provider value="open">
       <MapFullLeave.Provider value={leave}>
         <div className="cg-choose-world" data-choose-world={activeWay.way.id}>
           <ViewView config={{ title: '', library: config.library, view: activeWay.way.id, mode: 'krajobraz', answers: config.answers, rewards: config.rewards, switching: false }}
             ctx={{ moduleId: `${ctx.moduleId}-world`, size: partSize({ colSpan: 6, rowSpan: 5 }), whole: true }} />
         </div>
       </MapFullLeave.Provider>
-    </MapStartsFull.Provider>
+    </MapStart.Provider>
   ) : activeWay.way.kind === 'session' ? (
     <SessionWay key={activeWay.way.key} way={activeWay.way} library={config.library} lib={lib} moduleId={ctx.moduleId} learner={learner as Learner | null} />
   ) : (

@@ -86,6 +86,11 @@
 .ct-ed-status { margin: 0; min-height: 1.25rem; line-height: 1.25rem; display: flex; flex-wrap: wrap; gap: var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .ct-ed-status-bad { color: var(--wk-warn); }
 .ct-ed-phone { margin: 0; }
+/* A take that sits off its notes as a whole (`PlacementNote.tsx`). */
+.ct-ed-place { display: grid; gap: var(--wk-space-2); }
+.ct-ed-place p { margin: 0; }
+.ct-ed-place-head { font-weight: 600; }
+.ct-ed-place-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-4); }
 
 /* -- the roll and the side --------------------------------------------------------------------------------------------------- */
 .ct-ed-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: var(--wk-space-3); align-items: start; }

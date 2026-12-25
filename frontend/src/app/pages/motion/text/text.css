@@ -239,3 +239,18 @@
 /* the work of tasks that are done: pale, so that the open work stands out */
 .tx-seg.is-pale { background: color-mix(in srgb, var(--tx, var(--wk-line)) 6%, transparent); border-bottom-color: color-mix(in srgb, var(--tx, var(--wk-line)) 35%, transparent); }
 .tx-seg.is-pale > .tx-hold > .tx-letter { opacity: 0.4; }
+
+/* 2026-12-25 — marking on a phone (TextView.tsx, textHit.ts): with a tool that marks, one finger marks in every direction and two
+   fingers scroll, so the browser may not take the finger for its own scrolling */
+.txo.is-marking { touch-action: none; }
+/* the signs between two words of the chosen piece: scissors to cut it there, a join sign to the piece of its group right beside it;
+   above the gap (the handles hang below), a finger target as large as a handle's, the drawn circle small */
+.tx-cut { position: absolute; z-index: 4; inset-block-start: calc(-1 * var(--txo-tap, 2.75rem) / 2 - var(--wk-space-1)); inset-inline-end: calc(-1 * var(--txo-tap, 2.75rem) / 2 - 0.15em); display: grid; place-items: center; inline-size: var(--txo-tap, 2.75rem); block-size: var(--txo-tap, 2.75rem); touch-action: none; cursor: pointer; }
+.tx-cut::before { content: ''; position: absolute; inset: calc(var(--txo-tap, 2.75rem) / 2 - var(--wk-space-3) - var(--wk-space-1) / 2); border: 2px solid var(--tx, var(--wk-accent)); border-radius: var(--wk-radius-pill); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+.tx-cut.is-join::before { background: color-mix(in srgb, var(--tx, var(--wk-accent)) 24%, var(--wk-surface)); border-style: dashed; }
+.tx-cut .ui-icon { position: relative; inline-size: var(--wk-space-4); block-size: var(--wk-space-4); color: var(--wk-ink); }
+.tx-cut:hover::before { border-color: var(--wk-accent); }
+/* the window above the finger while it marks or pulls a handle: the word under the finger, between its neighbours */
+.txo-lens { position: absolute; top: 0; left: 0; z-index: var(--wk-z-header); max-inline-size: calc(100% - var(--wk-space-2)); overflow: hidden; padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-pill); background: var(--wk-ink); color: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-md); line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.txo-lens > b { font-weight: 700; }
+.txo-lens-side { opacity: 0.7; }

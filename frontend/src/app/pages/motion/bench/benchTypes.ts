@@ -417,6 +417,9 @@ export interface BenchObject {
   readonly MeasureView?: ComponentType<{ readonly object: BenchObject; readonly size: { readonly width: number; readonly height: number } }>;
   /** 2026-12-24 (SCREEN §9) — what it reports now (`subscribe` tells when it changes); never drawn over the object itself. Optional. */
   notice?(): ObjectNotice | null;
+  /** 2026-12-25 — how the tool in the hand is used on it, when that differs from the bench's sentence ("…: tap where it goes"): a text
+   *  says that a finger drags from the first word to the last and two fingers scroll. Read only while a tool is held. Optional. */
+  toolLine?(): string | null;
   /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — what a program beside it may drive (a scene's parts): `null` or absent: nothing. */
   driven?(): DrivenObject | null;
   /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — the other objects on the bench, told by the bench whenever they change (`[]`: it lets go);

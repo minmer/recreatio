@@ -6,7 +6,7 @@
  *
  * <code>
  *   lk, iz                 a text: { id, label, words, verses }
- *   segments(lk, 'Łk 4,16-20')   its segments that touch the range: { id, text, loc, cat, words, note, links, kinds, first, last }
+ *   segments(lk, 'Łk 4,16-20')   its segments that touch the range: { id, text, loc, cat, words, note, links, beside, kinds, first, last }
  *   links('citation')      the links (of a kind): { id, kind, n, a, b, shared, flagged, noted } (noted: a side has a note — an allusion explained)
  *   words(iz, 'Iz 61,1')   the words: { text, loc, n, form, lemma, w }   (lemma: its headword in the kit's dictionary `forms`, else the form)
  *   repeat, shared, omitted   a rule layer by its id: the words it marks
@@ -285,7 +285,8 @@ export class TextRun {
     const g = this.seg(segId);
     const text = g === undefined ? undefined : this.text(g.t);
     if (g === undefined || text === undefined || a < 0 || b < a || b >= text.words || (g.a === a && g.b === b)) return false;
-    const done = this.settle(this.now, { ...g, a, b });
+    /* 2026-12-25 — pulled into a piece of its own group: the two become one, whatever the kit says about overlapping */
+    const done = this.settle(this.now, { ...g, a, b }, true);
     return done !== null && this.commit(done.state);
   }
 
@@ -343,11 +344,14 @@ export class TextRun {
   /**
    * PUT A PIECE IN (new — id '' —, longer, shorter, or in another group): what may not lie under it is cut back (without `split`:
    * nothing happens), a piece of its own group that it overlaps becomes one with it. Gives the next state and the piece's id.
+   * 2026-12-25 — `joinOwn` (a handle pulled, `resize`): ALSO IN A GROUP WHOSE PIECES MAY NOT OVERLAP, a piece pulled into a piece of
+   * its own group becomes one with it (as a highlighter's handle does) instead of cutting it back. A new mark keeps the engine as it
+   * was (the presets check: a kit without overlap behaves as before); two pieces side by side are joined by the sign between them.
    */
-  private settle(s: TextState, piece: TextSeg): { readonly state: TextState; readonly id: string } | null {
+  private settle(s: TextState, piece: TextSeg, joinOwn = false): { readonly state: TextState; readonly id: string } | null {
     const rest = s.segs.filter((x) => x.id !== piece.id || piece.id === '');
     const touches = (x: TextSeg, y: TextSeg): boolean => x.t === y.t && x.a <= y.b && y.a <= x.b;
-    const same = piece.cat !== null && this.overlapOf(piece.cat) ? rest.filter((x) => x.cat === piece.cat && touches(x, piece)) : [];
+    const same = piece.cat !== null && (joinOwn || this.overlapOf(piece.cat)) ? rest.filter((x) => x.cat === piece.cat && touches(x, piece)) : [];
     const into = new Map<string, string>();
     let seg = piece;
     if (same.length > 0) {
@@ -800,8 +804,10 @@ export class TextRun {
     const text = this.text(g.t)!;
     const links = this.now.links.filter((l) => l.a === g.id || l.b === g.id);
     const addr = segmentAddress(text, g.a, g.b);
+    /* 2026-12-25 — `beside`: pieces of the same group right next to it, which a join makes one with it (kit `split: false`: none) */
+    const beside = g.cat === null || !this.world.kit.split ? 0 : this.now.segs.filter((h) => h.id !== g.id && h.t === g.t && h.cat === g.cat && (h.a === g.b + 1 || h.b === g.a - 1)).length;
     return makeRecord({
-      id: g.id, text: g.t, loc: addr.loc, cat: g.cat ?? '', group: g.cat ?? '', words: g.b - g.a + 1, note: g.note === '' ? 0 : 1, links: links.length,
+      id: g.id, text: g.t, loc: addr.loc, cat: g.cat ?? '', group: g.cat ?? '', words: g.b - g.a + 1, note: g.note === '' ? 0 : 1, links: links.length, beside,
       kinds: [...new Set(links.map((l) => l.kind))], first: wordAt(text, g.a), last: wordAt(text, g.b), from: g.a, to: g.b, lemma: this.key(wordAt(text, g.a)),
       fields: makeRecord(g.fields ?? {})
     });

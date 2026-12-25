@@ -279,8 +279,24 @@ export interface DetectedKey {
   readonly scale: readonly number[];
 }
 
-/** The version of the stored analysis (bumped when its shape or its algorithm changes): here, so the main thread can read the cache without loading the pipeline. */
-export const ANALYSIS_VERSION = 1;
+/** The version of the stored analysis (bumped when its shape or its algorithm changes): here, so the main thread can read the cache without loading the pipeline.
+ *  2: the take's placement (`placement`, `offset`), the timing rules judged against it. */
+export const ANALYSIS_VERSION = 2;
+
+/**
+ * Where a take sits as a whole against the written notes (`dsp/placement.ts`): the median vowel onset of its scored notes, ms
+ * (positive = late). `sure`: enough notes, far enough off, nearly all on the same side — the take is late (or early) as a whole,
+ * not note by note: a latency the device did not report, or a whole take dragging. Then the per-note timing rules read each note
+ * against `lagMs`, and the editor offers to move the take instead.
+ */
+export interface TakePlacement {
+  readonly lagMs: number;
+  /** Robust spread of the note onsets around it (1.4826 · MAD), ms. */
+  readonly spreadMs: number;
+  /** Scored notes it was measured on. */
+  readonly notes: number;
+  readonly sure: boolean;
+}
 
 /** Everything analysis says about one take — versioned by algorithm (`ANALYSIS_VERSION`), so it can always be recomputed. */
 export interface TakeAnalysis {
@@ -298,6 +314,10 @@ export interface TakeAnalysis {
   readonly timing: Readonly<Record<string, number>>;
   /** Lyrics option A checked against option B (`align/lyricCheck.ts`): absent when option A did not run. */
   readonly lyrics?: LyricCheck;
+  /** The session time of the take's first sample it was analysed at (`TakeDoc.at`): a take moved since is analysed again. */
+  readonly offset?: number;
+  /** Where the take sits as a whole (only with written notes). */
+  readonly placement?: TakePlacement;
 }
 
 /** How lyrics option A (the MMS aligner) and option B (the frame classes) met in one take: notes where they agreed, notes A moved,

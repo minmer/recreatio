@@ -78,7 +78,7 @@
     "shared": "Wspólne"
   },
   "view": {
-    "label": "Tekst {name}: dotknięcie bierze słowo, numer — werset; strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa, L wybiera połączenie przy słowie, + i − powiększają",
+    "label": "Tekst {name}: dotknięcie bierze słowo, numer — werset; strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa, S tnie wybrany kawałek przed słowem, J scala go z kawałkiem jego grupy obok, L wybiera połączenie przy słowie, + i − powiększają",
     "prev": "Poprzedni werset",
     "next": "Następny werset",
     "pieces": "Co jest zaznaczone w tym wersecie",
@@ -86,6 +86,9 @@
     "noGroup": "Bez grupy",
     "follow": "Do drugiego końca połączenia {n}",
     "armed": "Teraz dotknij słowa, do którego ma przejść ten koniec.",
-    "toVerse": "Czytaj od {loc}"
+    "toVerse": "Czytaj od {loc}",
+    "markLine": "{name}: dotknij słowa albo przeciągnij od pierwszego do ostatniego słowa. Przewijaj dwoma palcami.",
+    "split": "Przetnij tu kawałek na dwa",
+    "join": "Scal dwa kawałki w jeden"
   }
 }

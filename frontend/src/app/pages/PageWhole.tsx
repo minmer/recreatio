@@ -9,6 +9,9 @@
  *   wo         unter der Kopfleiste (dem Menü der Seite) bis zum unteren Rand des Fensters — eine ganze SEITE, kein Vollbild
  *   wie        in seiner grössten Gestalt (`whole`) und mit `fill`: wer kann, füllt den Platz selbst — eine Karte IST dann die
  *              Seite (keine Überschrift, kein Rahmen um sie); wer nicht, steht im Platz und rollt darin
+ *   Karte      2026-12-25 (owner) — the ONLY place where a world map opens by itself, for every module kind that holds one (Widok,
+ *              Krajobraz wiedzy, Klasa): `fill` makes `definePart` say 'open' (`mapStart.ts`); everywhere else a map module shows
+ *              a start card and starts on a tap (`cogita/worldmap/WorldStart.tsx`)
  * </code>
  */
 

@@ -24,7 +24,9 @@
     "close": "Das Mikrofon schließen",
     "rate": "{khz} kHz",
     "calibrated": "Latenz {ms} ms (kalibriert)",
-    "uncalibrated": "nicht kalibriert: die Schätzung des Browsers ({ms} ms) wird verwendet."
+    "uncalibrated": "nicht kalibriert: die Schätzung des Browsers ({ms} ms) wird verwendet.",
+    "learned": "Latenz {ms} ms (gelernt von einem Take, der auf seine Noten gesetzt wurde)",
+    "forget": "Vergessen"
   },
   "meter": {
     "label": "Eingangspegel",

@@ -20,7 +20,7 @@ import { clickSource, countInSeconds, countInSource, guideSources, meterScore, t
 import { SoftMonitor } from '../../engine/monitor';
 import { HeadphonePlayer } from '../../engine/player';
 import { Recorder, type TakeHandle } from '../../engine/recorder';
-import { planTake, sessionAt, type TakePlan } from '../../engine/transport';
+import { outputDelayS, planTake, sessionAt, type TakePlan } from '../../engine/transport';
 import type { OpenStudio } from '../../store/studio';
 import { loadChoice } from '../devices/choice';
 import { errorWords } from '../errors';
@@ -29,6 +29,7 @@ import { studioPath } from '../paths';
 import { loadHearing, saveHearing } from '../record/hearing';
 import { Karaoke, type LiveLine, type NoteMark } from '../record/Karaoke';
 import { sessionTimeOfTake } from '../record/recordPlan';
+import { deviceProfile } from '../record/rig';
 import { DEFAULT_FREE, scoreSeconds, useSessionScore } from '../session/sessionScore';
 import { voiceClass } from '../voices';
 import { HIT_CENTS, NEAR_CENTS, phraseResult, phrasesOf, type PhraseResult } from './practiceScore';
@@ -152,7 +153,8 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
       await new Promise((r) => setTimeout(r, 1500));
       const t0 = Math.ceil((rec.ctx.currentTime + 0.25) * sr) / sr;
       player.playPlan(plan, t0);
-      const latencyMs = rec.latencyHintMs();
+      /* The same latency as a take: the calibration, else what a moved take taught, else the browser's estimate. */
+      const latencyMs = deviceProfile(choice, sr, rec.latencyHintMs()).profile.latencyMs;
       const handle = await rec.record({ takeId: practiceId(), memory: true, at: t0 + plan.recordFrom, ...(plan.recordTo === null ? {} : { stopAt: t0 + plan.recordTo }), live: { a4 }, latencyMs, profile: null });
       rec.capture.levels.on((ev) => {
         if (ev.takeId !== handle.takeId) return;
@@ -169,7 +171,7 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
 
   const now = () => {
     const r = runRef.current;
-    return r === null ? 0 : sessionAt(r.plan, r.rec.ctx.currentTime - r.t0).session;
+    return r === null ? 0 : sessionAt(r.plan, r.rec.ctx.currentTime - r.t0 - outputDelayS(r.rec.ctx)).session;
   };
   /** How far a phrase sat off on average, in words, or null when it was within the hit band. */
   const offWords = (cents: number | null): string | null => cents === null || Math.abs(cents) <= HIT_CENTS ? null

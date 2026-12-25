@@ -8,6 +8,7 @@
  * same time line with a 12 ms crossfade (no jump, no gap). Browser glue (Web Audio).
  */
 
+import { outputDelayS } from '../../engine/transport';
 import type { LoopRegion, PlaybackDriver } from '../session/transport';
 
 /** A stretch of one take on the session time line. */
@@ -251,7 +252,7 @@ export class EditPlayer implements PlaybackDriver {
   now(): number | null {
     const p = this.playing, ctx = this.ctx;
     if (p === null || ctx === null) return null;
-    const heard = ctx.currentTime - p.t0 - (ctx.outputLatency || ctx.baseLatency || 0);
+    const heard = ctx.currentTime - p.t0 - outputDelayS(ctx);
     const el = Math.max(0, heard);
     if (p.loop !== null) {
       const first = p.loop.to - p.from, len = p.loop.to - p.loop.from;

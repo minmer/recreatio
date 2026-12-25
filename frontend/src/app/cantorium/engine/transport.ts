@@ -107,6 +107,16 @@ export function tauAt(plan: TakePlan, session: number, pass = 0): number {
   return plan.lead + plan.preRollS + pass * (c.to - c.from) + (session - c.from);
 }
 
+/**
+ * How long after its context time a scheduled sound is heard, s: the context's own processing (`baseLatency`) plus the way to the
+ * device (`outputLatency`) — what the browser reports (an output through an <audio> element adds a buffer it does not). A
+ * playhead shows the session time being heard: the scheduled one minus this.
+ */
+export function outputDelayS(ctx: { readonly baseLatency?: number; readonly outputLatency?: number }): number {
+  const base = ctx.baseLatency ?? 0, out = ctx.outputLatency ?? 0;
+  return (Number.isFinite(base) ? Math.max(0, base) : 0) + (Number.isFinite(out) ? Math.max(0, out) : 0);
+}
+
 /** Session time of a take's first sample: `startAt` its context time, `t0` the take's start, latency taken off. */
 export function placeTake(plan: TakePlan, t0: number, startAt: number, latencyMs: number): number {
   return sessionAt(plan, startAt - t0 - latencyMs / 1000).session;

@@ -7,6 +7,9 @@
  *                the player registered with the session's transport (`player.ts`);
  *   EditScreen   one take edited at a time (`takeEditor.ts`), everything else derived (`assemble.ts`), keys (`keys.ts`).
  *
+ * A take that sits off its written notes as a whole (the analysis' `placement`) gets a note above the roll that moves it
+ * (`PlacementNote.tsx`): the take is analysed again where it sits then, and the render workers load it anew.
+ *
  * On a phone (narrow): listening and the suggestions (accept, reject) work; the roll is for looking; detailed editing shows a calm
  * note. Without write access nothing changes, everything can be heard and seen. No DSP here: analyses and renders run in workers.
  * View.
@@ -21,19 +24,21 @@ import { Segment } from '../../../ui/Segment';
 import { toast } from '../../../ui/dialogs';
 import { useWidth } from '../../../ui/useWidth';
 import { alignToGuide, autoCompOf } from '../../analysis/client';
-import { tierCReady } from '../../analysis/renderClient';
+import { reloadForRender, tierCReady } from '../../analysis/renderClient';
 import {
   accept, clearNoteEdit, mergeNotes, reject, removeRegion, setNoteEdit, setRegion, splitNote, withWarp,
   type NoteEditPatch, type Selector
 } from '../../dsp/editList';
 import { phrasesFromNotes, phrasesOf, type Phrase } from '../../dsp/takes';
 import type { EditList, Suggestion, TargetNote, Tier } from '../../dsp/types';
+import { forgetLearned, learnedFor, learnLatency } from '../../engine/devices';
 import type { Doc } from '../../store/docs';
 import type { TakeDoc, TrackDoc } from '../../store/model';
 import { updateTrack } from '../../store/sessions';
 import { updateTake } from '../../store/takes';
 import type { ModeProps } from '../modeProps';
 import { useStudioIndex } from '../modeProps';
+import { DEVICES, studioPath } from '../paths';
 import { voiceSlot } from '../voices';
 import { scoreSeconds, timelineOf, useSessionScore } from '../session/sessionScore';
 import { transportOf, useTransport } from '../session/transport';
@@ -44,6 +49,7 @@ import { DoublePanel } from './DoublePanel';
 import { actionOf, EDIT_TOOLS, TOOLS, type Action, type Tool } from './keys';
 import { MacroPanel } from './MacroPanel';
 import { NoteInspector } from './NoteInspector';
+import { PlacementNote } from './PlacementNote';
 import { EditPlayer } from './player';
 import { RenderPanel } from './RenderPanel';
 import { RollCanvas, type RollApi } from './RollCanvas';
@@ -246,6 +252,37 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     const a = kit.desk.analysis(takeId), d = index.takes.get(takeId)?.doc;
     return a === null || d === undefined ? [] : phrasesFromNotes(a, d.at);
   }, [selTrack, free, kit, index]);
+
+  /* -- a take that sits off as a whole: one move of the take (and, uncalibrated, the latency learned for new takes) ----------- */
+  const placement = analysis?.placement?.sure === true ? analysis.placement : null;
+  const moveTake = useCallback(async (learn: boolean) => {
+    if (editedId === null || editedDoc === null || placement === null || !props.canWrite) return;
+    const id = editedId, doc = editedDoc, lag = placement.lagMs, dev = doc.device;
+    /* Pending edits first: their write must not carry the old position back. */
+    await live?.editor.flush();
+    const before = learn ? learnedFor(dev.inputId, dev.outputId, dev.inputLabel, dev.outputLabel) : null;
+    await updateTake(store, id, { at: doc.at - lag / 1000 });
+    if (learn) learnLatency(dev, doc.latencyMs + lag);
+    const again = () => { reloadForRender(id); kit.desk.retry(id); };
+    again();
+    /* A late take went earlier. */
+    const earlier = Math.sign(lag) === 1;
+    toast(t(earlier ? 'cantoriumEdit.place.movedEarlier' : 'cantoriumEdit.place.movedLater', { ms: Math.round(Math.abs(lag)) }), {
+      kind: 'ok',
+      action: {
+        label: t('cantoriumEdit.place.undo'),
+        run: () => {
+          void updateTake(store, id, { at: doc.at }).then(() => {
+            if (learn) {
+              if (before === null) forgetLearned(dev.inputId, dev.outputId, dev.inputLabel, dev.outputLabel);
+              else learnLatency(before, before.latencyMs);
+            }
+            again();
+          }, () => toast(t('cantoriumEdit.error.save'), { kind: 'error' }));
+        }
+      }
+    });
+  }, [editedId, editedDoc, placement, props.canWrite, live, store, kit, t]);
 
   const saveTrack = useCallback((patch: Parameters<typeof updateTrack>[2]) => {
     if (selTrack === null || !props.canWrite) return Promise.resolve();
@@ -457,6 +494,10 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
         {!props.canWrite && <span>{t('cantoriumEdit.status.readOnly')}</span>}
         {editedId === null && <span>{t('cantoriumEdit.status.noTake')}</span>}
       </p>
+      {placement !== null && editedDoc !== null && (
+        <PlacementNote key={editedId ?? ''} placement={placement} take={editedDoc} editable={props.canWrite}
+          devicesHref={studioPath(props.studio.library.libraryId, DEVICES)} onMove={moveTake} />
+      )}
       {phone && <p className="wk-note ct-ed-phone">{t('cantoriumEdit.phone')}</p>}
       <div className="ct-ed-main">
         <div className="ct-ed-stage">

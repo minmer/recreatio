@@ -11,7 +11,8 @@
  *   { group }                     all pieces of a group (a group removed from the bench)
  *
  * STEPS it performs: mark (into a group, with the mark's fields) · connect (a link of a kind) · remove (a mark, a link, words out of
- * the groups, a whole group) · write (a note) · set (`a.split` = the word to split before, `a.words` = [first, last], `a.from`,
+ * the groups, a whole group) · write (a note) · set (`a.split` = the word to split before, `a.join` = one with the piece of its group
+ * right beside it, `a.words` = [first, last], `a.from`,
  * `a.to`, `a.note`, `a.group`, any other name = a field of the mark) · find (an expression over a word `it`, or plain words) · show.
  *
  * Several objects may stand over ONE run (one per text: Luke above, Isaiah below): links go across them, `onFollow` brings the
@@ -85,6 +86,12 @@ export interface TextHost {
   objectFor(text: string): string | null;
   /** A piece longer or shorter (its handles). */
   resize(segId: string, a: number, b: number): boolean;
+  /** 2026-12-25 — a piece cut in two before word `w` (the scissors between two of its words). */
+  split(segId: string, w: number): boolean;
+  /** 2026-12-25 — two pieces of one group right next to each other made one (the sign between them). */
+  join(first: string, second: string): boolean;
+  /** 2026-12-25 — what the bench's message line says while a tool that marks words is in the hand (null: its usual sentence). */
+  toolHint(text: string | null): void;
   /** Is this address one of this run's (this object's or another over the same run)? */
   ownsAddress(a: Address): boolean;
   /** 2026-12-24 (SCREEN §9) — what the view asks the learner now (a lifted handle: "tap the word…"); the bench says it (`notice`). */
@@ -430,6 +437,8 @@ export class TextObject implements BenchObject, TextHost {
       }
       case 'from': { const w = n(value); return Number.isInteger(w) && w <= g.b && run.resize(g.id, w, g.b); }
       case 'to': { const w = n(value); return Number.isInteger(w) && w >= g.a && run.resize(g.id, g.a, w); }
+      /* 2026-12-25 — the piece of the same group right after it (else right before it) becomes one with it */
+      case 'join': { const h = besideOf(run, g); return h !== null && run.join(g.id, h.id); }
       case 'note': return run.note(g.id, typeof value === 'string' ? value : String(value));
       case 'group': return typeof value === 'string' && value !== '' && run.colour(g.id, value);
       default: return /^[\p{L}_][\p{L}\p{N}_-]*$/u.test(prop) && run.setFields(g.id, { [prop]: typeof value === 'string' ? value : String(value) });
@@ -437,6 +446,16 @@ export class TextObject implements BenchObject, TextHost {
   }
 
   resize(segId: string, a: number, b: number): boolean { return this.run.resize(segId, a, b); }
+  split(segId: string, w: number): boolean { return this.run.split(segId, w); }
+  join(first: string, second: string): boolean { return this.run.join(first, second); }
+  /** 2026-12-25 — the sentence for the message line while a marking tool is held (`Workbench.tsx` asks `toolLine`). */
+  private hint: string | null = null;
+  toolHint(text: string | null): void {
+    if (text === this.hint) return;
+    this.hint = text;
+    for (const f of [...this.hearers]) f();
+  }
+  toolLine(): string | null { return this.hint; }
 
   /* -- find ------------------------------------------------------------------------------------------------------------------- */
 
@@ -582,6 +601,22 @@ export class TextObject implements BenchObject, TextHost {
 /** The pieces of a word, for the view: those of a group first. */
 export const piecesAt = (run: TextRun, t: string, w: number): TextSeg[] => run.segsAt(t, w).sort((x, y) => Number(x.cat === null) - Number(y.cat === null));
 
+/**
+ * 2026-12-25 — THE PIECES OF THE SAME GROUP RIGHT NEXT TO A PIECE (the word after its last, the word before its first), which a join
+ * makes one with it: what the sign between two pieces offers and a `join` does. Nothing when the kit does not let pieces be split and
+ * joined (`split: false`), and nothing for a piece of no group.
+ */
+export function besidePieces(run: TextRun, g: TextSeg): { readonly before: TextSeg | null; readonly after: TextSeg | null } {
+  if (!run.world.kit.split || g.cat === null) return { before: null, after: null };
+  const same = run.state().segs.filter((h) => h.id !== g.id && h.t === g.t && h.cat === g.cat);
+  return { before: same.find((h) => h.b === g.a - 1) ?? null, after: same.find((h) => h.a === g.b + 1) ?? null };
+}
+/** The one a `join` takes: the piece right after, else the one right before (null: none). */
+export function besideOf(run: TextRun, g: TextSeg): TextSeg | null {
+  const { before, after } = besidePieces(run, g);
+  return after ?? before;
+}
+
 const RANGE_KINDS = ['word', 'phrase', 'verse'];
 /** Does a tool taking these kinds of things mark ranges of words (a drag sideways marks)? */
 export const takesWords = (takes: readonly string[]): boolean => takes.some((k) => k === '*' || RANGE_KINDS.includes(k));
@@ -592,6 +627,8 @@ export const takesWords = (takes: readonly string[]): boolean => takes.some((k) 
  *    a tool that takes marks (and not words) takes the piece of a group there; otherwise the word (the verse, when the kit's unit is
  *    the verse) — the tool is applied;
  *  - nothing in hand: the thing is chosen (thing first) — the piece there, a tap again the next one, then the word itself.
+ *  - 2026-12-25 — a tap on ANOTHER word of the piece that is chosen keeps that piece and moves the word touched in it (the scissors
+ *    stand beside the word touched); a tap on the same word again goes on to the next thing, as before.
  */
 export function tapAt(run: TextRun, object: string, t: string, w: number,
   o: { readonly takes: readonly string[] | null; readonly group: string | null; readonly selected: readonly Address[] }): { readonly act: 'apply' | 'select'; readonly at: Address } {
@@ -609,6 +646,10 @@ export function tapAt(run: TextRun, object: string, t: string, w: number,
   }
   const ring: Address[] = [...pieces.map(markOf), word];
   const now = o.selected.length === 1 ? readTextAt(o.selected[0]!.at) : null;
+  if (now?.kind === 'mark' && now.w !== null && now.w !== w) {
+    const same = pieces.find((g) => g.id === now.mark);
+    if (same !== undefined) return { act: 'select', at: markOf(same) };
+  }
   const k = now === null ? -1 : ring.findIndex((x) => {
     const y = readTextAt(x.at);
     return y !== null && ((y.kind === 'mark' && now.kind === 'mark' && y.mark === now.mark) || (y.kind === 'range' && now.kind === 'range' && y.t === now.t && y.a === now.a && y.b === now.b));

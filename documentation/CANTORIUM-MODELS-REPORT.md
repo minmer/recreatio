@@ -27,8 +27,8 @@ Konto. Mit ausgeschalteten nicht-kommerziellen Modellen werden deren Kopien wede
 
 **Panel „O programie / licencje“** (`ModelsPanel.tsx`, `ModelsAccount.tsx`):
 - „Zapisz w koncie“ lädt hoch, was dieser Browser schon hat, direkt aus dem Cache.
-- „Wgraj z pliku do konta“ prüft die gewählten Dateien, behält sie hier und lädt sie in einem Zug hoch; „Wgraj folder do
-  konta“ und „Ordner wählen…“ nehmen einen ganzen Ordner mit allen Unterordnern (die Modelle liegen in eigenen Ordnern).
+- „Wgraj z pliku do konta“ prüft die gewählten Dateien, behält sie hier und lädt sie in einem Zug hoch; „Ordner ins Konto
+  hochladen“ und „Ordner wählen…“ nehmen einen ganzen Ordner mit allen Unterordnern (die Modelle liegen in eigenen Ordnern).
 - Je Modell: in diesem Browser, im Konto (welches Studio), Größe, „nicht auf Handys“, laden, testen, vom Gerät entfernen,
   aus dem Konto entfernen.
 - Fortschritt, „Anhalten“; ein unterbrochenes Hochladen geht beim nächsten Druck dort weiter, wo es stand (20 Stunden).
@@ -68,7 +68,7 @@ noch unkommittet im Arbeitsbaum und brauchen einen neuen Build von `docs/`. Am D
 2. Im Cantorium unter „O programie / licencje“ → „Aus Datei installieren“ → **„Ordner wählen…“** und den Ordner
    `frontend/public/cantorium/models/` wählen: damit sind alle Modelldateien und der Ordner `ort/` auf einmal dabei
    (der Browser fragt einmal, ob er den Ordner lesen darf). Einzelne Dateien gehen weiter über „Dateien wählen…“.
-3. „Zapisz w koncie“ drücken (Fortschritt abwarten; bei einer Unterbrechung einfach noch einmal drücken).
+3. „Zapisz w koncie“ (auf Deutsch „Im Konto speichern“) drücken (Fortschritt abwarten; bei einer Unterbrechung einfach noch einmal drücken).
 4. Auf einem anderen Gerät das Cantorium öffnen: es holt, was es braucht, aus dem Konto — Kleines sofort, Großes nach
    einem „Laden“.
 

@@ -2725,6 +2725,15 @@ LandscapeView, the page modules Widok and Krajobraz, ClassPage, SubWorldEditor, 
   4. Insert it into the `composeModes([...])` list in `WorldLandscape` at its priority.
 
   The core does not change.
+- **In a page module the map starts on a tap** (2026-12-25, owner; `pages/mapStart.ts`, `worldmap/WorldStart.tsx`). Every module
+  of a page says how a world map in it starts — set once in `definePart` (`pages/part.ts`) from `ctx.fill`: `'ask'` in the grid,
+  slides, a presentation, a widget and a module's own whole window; `'open'` only on the page "one module, the whole page"
+  (`PageWhole`). `LandscapeView` hands every world map to `WorldStart`: `'ask'` shows a calm start card (sign, one line, ONE button
+  „Start the map", ≥ 44 px) and nothing of the map runs in the module; the tap mounts it with `MapStartsFull` `'now'` — on the stage
+  from the first render, never in the module (going or leaving); leaving (Esc, Back, the travel book's close) unmounts it, the card
+  stands again and the focus is back on its button. `'open'` = `MapStartsFull` (Widok, Krajobraz wiedzy, Klasa on the whole page).
+  Outside page modules (`null`: the world screen, a class page in the Nauka) and under a teacher's lead (`useFollowView`) nothing
+  changed; Wybór nauki says `'open'` around the world the learner chose. Check: `scripts/app-map-start-check.mjs`.
 
 ## Predictions and modes (2026-11-22, I3/I4)
 

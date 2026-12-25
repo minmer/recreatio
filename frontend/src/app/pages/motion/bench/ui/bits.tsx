@@ -15,7 +15,7 @@ const ALIAS: Readonly<Record<string, IconName>> = {
   parts: 'blocks', box: 'blocks', measure: 'chart', split: 'branch', remove: 'trash', only: 'eye', turn: 'refresh', renew: 'refresh',
   calculator: 'table', calculate: 'table', shelf: 'book', open: 'book', take: 'download', write: 'compose', mark: 'bookmark', insert: 'plus',
   run: 'play', help: 'info', new: 'plus', layer: 'layers', text: 'file', line: 'list', program: 'braces', block: 'blocks',
-  gauge: 'chart', rotate: 'refresh', cut: 'branch', calc: 'table', look: 'eye', sew: 'link', animal: 'star'
+  gauge: 'chart', rotate: 'refresh', calc: 'table', look: 'eye', sew: 'link', animal: 'star'
 };
 
 export const iconOf = (name: string): IconName => (name in ICON_PATHS ? (name as IconName) : ALIAS[name] ?? 'dots');

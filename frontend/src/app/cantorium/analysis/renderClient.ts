@@ -63,6 +63,12 @@ async function load(lane: Lane, store: LibraryStore, takeId: string): Promise<vo
   if (lane.loaded.size > 3) lane.loaded.delete(lane.loaded.values().next().value!);
 }
 
+/** The render workers load a take (its samples and analysis) again before its next job — after the take was analysed anew. */
+export function reloadForRender(takeId: string): void {
+  preview.loaded.delete(takeId);
+  final.loaded.delete(takeId);
+}
+
 /** A job of a lane, loading the take first (again, when the worker was restarted). */
 async function run(lane: Lane, store: LibraryStore, takeId: string, job: RenderJob): Promise<RenderReply> {
   await load(lane, store, takeId);

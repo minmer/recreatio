@@ -2,7 +2,8 @@
  * 2026-12-25 — THE AUDIO DEVICES OF THIS COMPUTER (documentation/CANTORIUM.md "Recording engine", order §1.1/§1.3): inputs and
  * outputs (labels appear only after the microphone was allowed), the permission state, Firefox's output picker, and the device
  * profiles of this device — the measured latency and drift per pair of input and output, kept in localStorage (never sent; a take
- * carries a copy in its `TakeDoc.device`). Browser-only.
+ * carries a copy in its `TakeDoc.device`) — and the latencies learned from takes moved onto their notes (uncalibrated devices).
+ * Browser-only.
  */
 
 import type { DeviceProfile } from '../store/model';
@@ -108,4 +109,48 @@ export function saveProfile(profile: DeviceProfile, driftMeasured: boolean): voi
   const rest = loadProfiles().filter((s) => !(s.profile.inputId === profile.inputId && s.profile.outputId === profile.outputId));
   const next = [{ profile, driftMeasured }, ...rest].slice(0, MAX_PROFILES);
   try { localStorage.setItem(PROFILES_KEY, JSON.stringify(next)); } catch { /* storage full: the take still carries its profile */ }
+}
+
+/* -- latencies learned from takes ----------------------------------------------------------------------------------------------- */
+
+const LEARNED_KEY = 'cantorium.learned.v1';
+
+/**
+ * The round trip of uncalibrated devices as a take showed it (decision 48): a take recorded with the browser's estimate sat off its
+ * written notes as a whole and was moved onto them in the editor; the estimate plus that move is the latency these devices have.
+ * Kept per pair like a profile (its `measuredAt` stays empty: not a calibration, which always comes first).
+ */
+interface LearnedLatency {
+  readonly profile: DeviceProfile;
+  readonly learnedAt: string;
+}
+
+function readLearned(): LearnedLatency[] {
+  try {
+    const raw = localStorage.getItem(LEARNED_KEY);
+    const list = raw === null ? [] : (JSON.parse(raw) as unknown);
+    return Array.isArray(list) ? (list as LearnedLatency[]).filter((s) => typeof s?.profile?.latencyMs === 'number' && typeof s.learnedAt === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The latency learned for these devices (by id, or by label when ids changed), newest first; null when none. */
+export function learnedFor(inputId: string | null, outputId: string | null, inputLabel?: string, outputLabel?: string): DeviceProfile | null {
+  const all = readLearned().sort((a, b) => Date.parse(b.learnedAt) - Date.parse(a.learnedAt));
+  return all.find((s) => sameDevices(s.profile, inputId, outputId, inputLabel, outputLabel))?.profile ?? null;
+}
+
+/** Keep what a take showed: these devices' round trip is `latencyMs` (replacing what was learned for them before). */
+export function learnLatency(device: DeviceProfile, latencyMs: number): void {
+  const profile: DeviceProfile = { ...device, latencyMs: Math.max(0, Math.round(latencyMs * 10) / 10), spreadMs: 0, driftPpm: 0, measuredAt: '' };
+  const rest = readLearned().filter((s) => !(s.profile.inputId === device.inputId && s.profile.outputId === device.outputId));
+  const next = [{ profile, learnedAt: new Date().toISOString() }, ...rest].slice(0, MAX_PROFILES);
+  try { localStorage.setItem(LEARNED_KEY, JSON.stringify(next)); } catch { /* storage full: the browser's estimate stays */ }
+}
+
+/** Forget what was learned for these devices (the browser's estimate again). */
+export function forgetLearned(inputId: string | null, outputId: string | null, inputLabel?: string, outputLabel?: string): void {
+  const next = readLearned().filter((s) => !sameDevices(s.profile, inputId, outputId, inputLabel, outputLabel));
+  try { localStorage.setItem(LEARNED_KEY, JSON.stringify(next)); } catch { /* nothing kept */ }
 }

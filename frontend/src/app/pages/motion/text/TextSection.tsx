@@ -18,6 +18,12 @@ import { between, shortLoc } from './textWords';
 /** How a piece looks: its colour (a `tx-*` class), letter, line and name. */
 export interface PieceLook { readonly tone: string; readonly letter: string; readonly line: TextLine; readonly label: string }
 export interface WordRange { readonly t: string; readonly a: number; readonly b: number }
+/**
+ * 2026-12-25 — A SIGN BETWEEN TWO WORDS of the chosen piece (owner: "two words next to each other: an easy way to join them, or the
+ * other way, to split them"): scissors where the piece may be cut in two (`split`, before word `before`), a join sign where a piece of
+ * the same group stands right beside it (`join`, `other` is that piece). Drawn above the gap, its finger target as large as a handle's.
+ */
+export interface TextCut { readonly kind: 'split' | 'join'; readonly t: string; readonly before: number; readonly seg: string; readonly other?: string }
 
 /** The lanes of the pieces of one text: the first lane free where a piece begins (longer pieces first). */
 export function lanesOf(segs: readonly TextSeg[]): Map<string, number> {
@@ -71,6 +77,9 @@ export interface TextSectionProps {
   readonly paleGroups?: ReadonlySet<string>;
   /** 2026-12-24 (SCREEN §3) — what stands first in the text, after its heading (the room kept free beside a corner of the bench). */
   readonly lead?: ReactNode;
+  /** 2026-12-25 — the signs between words of the chosen piece (cut here, join with the one beside), and what they are called. */
+  readonly cuts?: readonly TextCut[];
+  readonly cutLabel?: { readonly split: string; readonly join: string };
 }
 
 type Token = { readonly kind: 'w'; readonly i: number } | { readonly kind: 'g'; readonly i: number };
@@ -142,6 +151,16 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
     const after: ReactNode[] = [];
     if (inRange && p.rangeHandles && !p.locked && p.range!.b === w) after.push(<span key="rb" className={`tx-h is-b${p.armed != null && p.armed.end === 'b' && p.armed.seg === null ? ' is-armed' : ''}`} data-h="b" aria-hidden="true" />);
     if (!p.locked && p.handles !== undefined) for (const g of own) if (p.handles.has(g.id) && g.b === w) after.push(<span key={`${g.id}-b`} className={`tx-h is-b${p.armed != null && p.armed.end === 'b' && p.armed.seg === g.id ? ' is-armed' : ''}`} data-h="b" data-hseg={g.id} aria-hidden="true" />);
+    /* the signs in the gap after this word: cut the chosen piece here, or join it with the one beside */
+    if (!p.locked) for (const c of p.cuts ?? []) if (c.t === text.id && c.before === w + 1) {
+      const label = c.kind === 'split' ? p.cutLabel?.split : p.cutLabel?.join;
+      after.push(
+        <span key={`cut-${c.kind}-${c.before}`} className={`tx-cut is-${c.kind}`} role="button" aria-label={label} title={label}
+          data-cut={c.kind} data-cut-before={c.before} data-cut-seg={c.seg} data-cut-other={c.other}>
+          <Icon name={c.kind === 'split' ? 'cut' : 'join'} />
+        </span>
+      );
+    }
     return (
       <span key={`w${w}`} className={cls} data-w={w}>
         {grips}

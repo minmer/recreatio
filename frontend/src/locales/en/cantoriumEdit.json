@@ -201,6 +201,19 @@
     "split": "Put the playhead inside a note to split it.",
     "merge": "Select two neighbouring notes to merge them."
   },
+  "place": {
+    "late": "This take sits {ms} ms late against the written notes, as a whole.",
+    "early": "This take sits {ms} ms early against the written notes, as a whole.",
+    "detail": "Measured on {notes} notes; the single notes scatter ±{spread} ms around it. The timing suggestions already judge every note against this, so accepting them does not move every note.",
+    "whyEstimate": "These devices are not calibrated: the take was placed with an assumed round trip of {est} ms, and that was off. Browsers often report less than there is: Firefox reports nothing for the microphone, and a chosen headphone output adds a buffer.",
+    "whyCalibrated": "These devices are calibrated: either the whole take was sung late (or early), or the calibration no longer fits (another driver, a Bluetooth headset, another buffer size). If new takes sit off too, calibrate again.",
+    "earlier": "Move the take {ms} ms earlier",
+    "later": "Move the take {ms} ms later",
+    "learn": "Correct new takes on these devices the same way (until they are calibrated)",
+    "movedEarlier": "The take now sits {ms} ms earlier.",
+    "movedLater": "The take now sits {ms} ms later.",
+    "undo": "Undo"
+  },
   "pitch": { "names": "C,C♯,D,E♭,E,F,F♯,G,A♭,A,B♭,B" },
   "unit": { "cents": "{value} ct", "ms": "{value} ms", "db": "{value} dB", "scale": "×{value}", "st": "{value} st", "pct": "{value} %", "s": "{value} s" },
   "unitName": { "cents": "ct", "ms": "ms", "db": "dB", "scale": "×", "st": "st" },

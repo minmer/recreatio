@@ -12,7 +12,8 @@
  *   decompose  every note's curve taken apart (`decompose.ts`);
  *   key        the key and scale (`freeNotes.ts`);
  *   measure    per note measures (`measure.ts`) — in free mode against the snapped targets (`snapTargets`);
- *   suggest    the suggestions (`suggest.ts`).
+ *   suggest    the suggestions (`suggest.ts`), the per-note timing judged against where the take sits as a whole
+ *              (`placement.ts`: a take-wide offset is one move of the take, not a correction of every note).
  *
  * TIMES. `x` is the take; its sample 0 sits at session time `offset` (`TakeDoc.at`). Written times (`TargetNote.start/end`) are
  * session times; they are shifted by −offset once, here, and everything in the result — notes, measures, suggestions — is
@@ -40,6 +41,7 @@ import { decompose } from './decompose';
 import { alignToScore } from './align';
 import { freeNotes, detectKey, snapTargets } from './freeNotes';
 import { measureNotes } from './measure';
+import { placementOf } from './placement';
 import { crossCheckLyrics, type LyricVowel } from './align/lyricCheck';
 import type { VoiceDoc } from '../store/model';
 
@@ -165,14 +167,17 @@ export function analyseTake(x: Float32Array, sr: number, options: AnalyseOptions
   done('key');
   const targets = scored ? local : snapTargets(align.notes, shapes, key, f0);
   const measures = measureNotes(f0, features, align, targets, shapes, beatLocal);
+  const placement = scored ? placementOf(align.notes, measures) : null;
   done('measure');
   /* `suggest` reads the targets in session time and places the take with `offset`. */
   const sessionTargets = offset === 0 ? targets : targets.map((t) => ({ ...t, start: t.start + offset, end: t.end + offset }));
   const suggestions = suggest({
     track: f0, features, align, targets: sessionTargets, shapes, measures, role, thresholds, offset,
+    ...(placement?.sure === true ? { lagMs: placement.lagMs } : {}),
     ...(options.profile === undefined ? {} : { profile: options.profile })
   });
   done('suggest');
   timing.total = performance.now() - t0;
-  return { v: ANALYSIS_VERSION, sr, duration, f0, features, align, shapes, measures, suggestions, key, timing, ...(checked === null ? {} : { lyrics: checked.check }) };
+  return { v: ANALYSIS_VERSION, sr, duration, f0, features, align, shapes, measures, suggestions, key, timing, offset,
+    ...(checked === null ? {} : { lyrics: checked.check }), ...(placement === null ? {} : { placement }) };
 }

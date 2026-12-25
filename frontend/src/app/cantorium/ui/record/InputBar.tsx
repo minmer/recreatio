@@ -2,18 +2,18 @@
  * 2026-12-25 — THE INPUT OF THE RECORD MODE (documentation/CANTORIUM.md "Recording engine", order §1.1/§1.3): the input device and
  * its channel, the output (the headphones), opened and closed here; the saved choice of the devices page is the start
  * (`devices/choice.ts`). Once open: the rate, where the audio passes (shared memory or messages) and where it is kept while
- * recording (OPFS, IndexedDB, memory — `cantoriumEngine.path.*`, `.storage.*`), the measured latency of these devices or that they
- * are not calibrated (then the browser's estimate is used; the devices page calibrates).
+ * recording (OPFS, IndexedDB, memory — `cantoriumEngine.path.*`, `.storage.*`), the measured latency of these devices, the one a
+ * take moved onto its notes taught (it can be forgotten), or that they are not calibrated (then the browser's estimate is used;
+ * the devices page calibrates).
  */
 
 import { useEffect, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { WorkButton } from '../../../ui/WorkButton';
-import { listDevices, onDevicesChanged } from '../../engine/devices';
+import { forgetLearned, listDevices, onDevicesChanged } from '../../engine/devices';
 import type { DeviceInfo } from '../../engine/ready';
 import type { DeviceChoice } from '../devices/choice';
-import { isCalibrated } from './recordPlan';
 import type { RecordRig } from './rig';
 
 export function InputBar({ choice, onChoice, rig, onOpen, onClose, devicesHref, busy }: {
@@ -27,6 +27,7 @@ export function InputBar({ choice, onChoice, rig, onOpen, onClose, devicesHref, 
 }) {
   const t = useT();
   const [devices, setDevices] = useState<{ inputs: readonly DeviceInfo[]; outputs: readonly DeviceInfo[] }>({ inputs: [], outputs: [] });
+  const [, setForgot] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -39,6 +40,8 @@ export function InputBar({ choice, onChoice, rig, onOpen, onClose, devicesHref, 
   const label = (d: DeviceInfo, i: number, input: boolean) => d.label || t(input ? 'cantoriumRecord.input.inputN' : 'cantoriumRecord.input.outputN', { n: i + 1 });
   const channels = rig?.rec.deviceChannels ?? Math.max(1, choice.channel + 1);
   const profile = rig?.profile ?? null;
+  const source = rig?.latencySource ?? 'estimate';
+  const devicesLink = <a href={devicesHref}><Icon name="settings" /> {t('cantorium.home.devices')}</a>;
   const pick = (patch: Partial<DeviceChoice>) => onChoice({ ...choice, ...patch });
 
   return (
@@ -84,9 +87,15 @@ export function InputBar({ choice, onChoice, rig, onOpen, onClose, devicesHref, 
           {' · '}{t(`cantoriumEngine.path.${rig.rec.capture.path}`)}
           {' · '}{t(`cantoriumEngine.storage.${rig.rec.capture.storage}`)}
           {' · '}
-          {isCalibrated(profile)
+          {source === 'calibrated'
             ? t('cantoriumRecord.input.calibrated', { ms: Math.round(profile.latencyMs * 10) / 10 })
-            : <>{t('cantoriumRecord.input.uncalibrated', { ms: Math.round(profile.latencyMs) })} <a href={devicesHref}><Icon name="settings" /> {t('cantorium.home.devices')}</a></>}
+            : source === 'learned'
+              ? <>{t('cantoriumRecord.input.learned', { ms: Math.round(profile.latencyMs) })}{' '}
+                <button type="button" className="wk-link-btn" disabled={busy} data-ct="forget-learned"
+                  onClick={() => { forgetLearned(choice.inputId, choice.outputId, choice.inputLabel, choice.outputLabel); setForgot((n) => n + 1); }}>
+                  {t('cantoriumRecord.input.forget')}
+                </button> {devicesLink}</>
+              : <>{t('cantoriumRecord.input.uncalibrated', { ms: Math.round(profile.latencyMs) })} {devicesLink}</>}
         </p>
       )}
     </section>

@@ -9,7 +9,10 @@
  *               a held note cut short — measured;
  *   free mode   12 notes with vibrato → 12 notes; a G major melody → G major;
  *   measures    pitch error = injected detune ±3 ct; onset = injected timing error ±10 ms;
- *   pipeline    a 3-minute 48 kHz take (≈ 300 notes) analysed end to end ≤ 15 s, the stage times as rows.
+ *   pipeline    a 3-minute 48 kHz take (≈ 300 notes) analysed end to end ≤ 15 s, the stage times as rows;
+ *   placement   a take placed 70 ms late as a whole (a device latency underestimated, decision 48): the lag found within 8 ms and
+ *               sure, the take placed right not sure, the timing suggestions, the timing macro and the take score no worse than for
+ *               the take placed right, and after the move it offers the take sits within 5 ms; `placementOf` on made-up notes.
  *
  * While the pitch tracker and the features (agent "pitch") are stubs, the alignment rows run on a stand-in built here: the
  * synthesiser's own pitch truth with a little noise, and frame features from the audio. The row "f0 source" says which was used.
@@ -158,6 +161,9 @@ export async function run(kit) {
     export { measureNotes } from '${A}cantorium/dsp/measure';
     export { crossCheckLyrics } from '${A}cantorium/dsp/align/lyricCheck';
     export { analyseTake } from '${A}cantorium/dsp/pipeline';
+    export { placementOf, againstPlacement } from '${A}cantorium/dsp/placement';
+    export { applyMacros } from '${A}cantorium/dsp/macros';
+    export { scoreTake } from '${A}cantorium/dsp/takes';
     export { decompose } from '${A}cantorium/dsp/decompose';
     export { trackPyin } from '${A}cantorium/dsp/pyin';
     export { frameFeatures } from '${A}cantorium/dsp/features';
@@ -468,6 +474,53 @@ export async function run(kit) {
     const back = errOf(a3.align.notes, (n) => late.has(n.target));
     R(`lyrics B placed ${late.size} consonant onsets 50 ms late, A right: error after the check, median`, quant(back, 0.5), 'ms', '≤ 10', quant(back, 0.5) <= 10);
     R('lyrics B late: notes moved back by A', `${a3.check.moved} of ${late.size}`, '', '', null);
+  }
+
+  /* -- 8. A take placed late as a whole: the device's latency 70 ms longer than the one used (decision 48) --------------- */
+  {
+    const r = rng(51);
+    const spec = [];
+    let beats = 0;
+    while (beats < 46) {
+      const len = [0.5, 1, 1, 1.5][Math.floor(r() * 4)];
+      const n = { midi: 57 + Math.floor(r() * 10), beats: len };
+      if (r() < 0.5) n.cons = ['t', 's', 'm', 'k', 'l'][Math.floor(r() * 5)];
+      else if (r() < 0.5) n.legato = true;
+      spec.push(n);
+      beats += len;
+    }
+    /* Sung on time (±40 ms per note, a little rubato) from session time 1.5 s; placed at 1.57 s, as a 70 ms short latency would. */
+    const take = makeTake(spec, { seed: 52, bpm: 100, lead: 1, offset: 1.5, rubato: 0.03 });
+    const { audio } = synth(take.synth);
+    const at = (offset) => m.analyseTake(audio, ALIGN_SR, { role: 'lead', targets: take.targets, beatSeconds: () => 0.6, offset });
+    const right = at(1.5), late = at(1.57);
+    const p = late.placement, q = right.placement;
+    R(`placement: take placed 70 ms late (${spec.length} notes), lag found`, p?.lagMs ?? 'none', 'ms', '70 ± 8', p !== undefined && Math.abs(p.lagMs - 70) <= 8);
+    R('placement: take placed 70 ms late, sure', p === undefined ? 'none' : `${p.sure ? 'sure' : 'not sure'} (${p.notes} notes, ±${p.spreadMs} ms)`, '', 'sure', p?.sure === true);
+    R('placement: the same take placed right', q === undefined ? 'none' : `${q.sure ? 'sure' : 'not sure'} (${q.lagMs} ms)`, '', 'not sure', q?.sure !== true);
+    const onsetSugg = (a) => a.suggestions.filter((x) => x.kind === 'timing' && !x.id.endsWith(':end')).length;
+    /* What each note would have been told judged on its own (before decision 48): every note off by the device's 70 ms. */
+    const raw = late.measures.map((x) => x.onsetMs).filter((x) => x !== null && Number.isFinite(x));
+    R('placement: the late take judged note by note (no placement): notes ≥ 10 ms off, median |onset|', `${raw.filter((x) => Math.abs(x) >= 10).length} of ${raw.length}, ${quant(raw.map(Math.abs), 0.5).toFixed(1)} ms`, '', '', null);
+    R('placement: onset timing suggestions, placed late vs placed right', `${onsetSugg(late)} vs ${onsetSugg(right)}`, '', 'late ≤ right + 2', onsetSugg(late) <= onsetSugg(right) + 2);
+    const med = (v) => quant(v, 0.5);
+    const shifts = (a) => Object.values(m.applyMacros(a, { v: 1, notes: {}, regions: [] }, { timing: 1 }).notes).map((e) => Math.abs(e.onsetShiftMs ?? 0));
+    const sl = med(shifts(late)), sr = med(shifts(right));
+    R('placement: timing macro at 100 %, median onset shift, late vs right', `${sl} vs ${sr}`, 'ms', 'late ≤ right + 5', sl <= sr + 5);
+    const tl = m.scoreTake(late, take.targets, { at: 1.57 }).aspects.timing, tr = m.scoreTake(right, take.targets, { at: 1.5 }).aspects.timing;
+    R('placement: take score, timing aspect, late vs right', `${tl} vs ${tr}`, '', 'within 5', Math.abs(tl - tr) <= 5);
+    if (p !== undefined) {
+      const moved = at(1.57 - p.lagMs / 1000).placement;
+      R('placement: after the move it offers, lag', moved === undefined ? 'none' : `${moved.lagMs} (${moved.sure ? 'sure' : 'not sure'})`, 'ms', '|lag| ≤ 5, not sure', moved !== undefined && Math.abs(moved.lagMs) <= 5 && !moved.sure);
+    }
+    /* Made-up notes: too few, half late and half early, steady at +70 ± 15 ms. */
+    const made = (ons) => m.placementOf(ons.map((_, i) => ({ id: `t${i}`, target: i, confidence: 0.9 })), ons.map((on, i) => ({ id: `t${i}`, onsetMs: on })));
+    const g = rng(53);
+    const few = made([60, 62, 58, 61, 59]);
+    const split = made(Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? 60 : -60) + (g() - 0.5) * 10));
+    const steady = made(Array.from({ length: 20 }, () => 70 + (g() * 2 - 1) * 15));
+    R('placementOf: 5 notes at +60 ms / 20 notes half ±60 ms / 20 notes at 70 ± 15 ms', `${few.sure} / ${split.sure} / ${steady.sure}`, '', 'false / false / true', !few.sure && !split.sure && steady.sure);
+    R('placementOf: against a sure placement, a note at +80 ms', m.againstPlacement(80, steady), 'ms', `80 − ${steady.lagMs}`, Math.abs(m.againstPlacement(80, steady) - (80 - steady.lagMs)) < 1e-9);
   }
 
   return rows;

@@ -24,7 +24,9 @@
     "close": "Close the microphone",
     "rate": "{khz} kHz",
     "calibrated": "latency {ms} ms (calibrated)",
-    "uncalibrated": "not calibrated: the browser's estimate ({ms} ms) is used."
+    "uncalibrated": "not calibrated: the browser's estimate ({ms} ms) is used.",
+    "learned": "latency {ms} ms (learned from a take moved onto its notes)",
+    "forget": "Forget"
   },
   "meter": {
     "label": "Input level",

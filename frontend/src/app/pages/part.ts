@@ -28,6 +28,7 @@
 import { createElement, type ComponentType } from 'react';
 
 import { appLang, t, texts, type Lang } from '../core/i18n';
+import { MapStart, mapStartOf } from './mapStart';
 
 /* -- Wie gross er ist — in Worten ------------------------------------------ */
 
@@ -561,9 +562,12 @@ export function definePart<C>(spec: {
    * Als echtes Bauteil eingehängt und nicht als Funktion aufgerufen: sonst
    * dürfte kein Baustein einen Haken benutzen, und drei von ihnen holen sich
    * den Platz über einen.
+   *
+   * 2026-12-25 (owner) — every module says how a world map in it starts (`mapStart.ts`): at once only on the whole page
+   * (`ctx.fill`), everywhere else after a tap on its start card. One rule here, for every kind.
    */
   const View: PartModule['View'] = ({ raw, ctx }) =>
-    createElement(spec.View, { config: spec.read(raw), ctx });
+    createElement(MapStart.Provider, { value: mapStartOf(ctx) }, createElement(spec.View, { config: spec.read(raw), ctx }));
 
   View.displayName = `Part(${spec.kind})`;
 
