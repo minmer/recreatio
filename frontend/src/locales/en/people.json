@@ -65,7 +65,9 @@
       "other": "Link “{label}” · {count} people"
     },
     "linkNoLabel": "without a name",
-    "accountNoName": "An account without a name"
+    "accountNoName": "An account without a name",
+    "window": "Group window",
+    "openNamed": "Open the group window of {name}"
   },
   "section": {
     "cameIn": "How they came in",

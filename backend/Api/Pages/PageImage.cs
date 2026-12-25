@@ -35,6 +35,15 @@ namespace Api;
 /// Element, nicht als Download — und mit Teilabruf (<c>Range</c>): ohne ihn
 /// spielt Safari kein MP4, und kein Browser kann im Film springen.
 /// </para>
+///
+/// <para>
+/// <b>0155 — die Dateien einer VERSIEGELTEN Seite sind versiegelt</b> (2026-12-25). Der Browser versiegelt jede
+/// unter einem eigenen Schlüssel; den Schlüssel, Namen, Art und Grösse unter dem Seitenschlüssel (<c>sealed_meta</c>,
+/// eine Hülle wie die Stücke der Seite, <see cref="Page.IsEnvelope"/>). Hier liegt dann nur
+/// <c>&lt;id&gt;.sealed</c>; ausgeliefert wird es jedem, der die Kennung hat — lesen kann es nur, wer die Seite
+/// öffnet. Eine Datei, die vor dem Versiegeln offen lag, wird DANEBEN versiegelt (<c>open_kept</c>): die offene
+/// geht nie mehr hinaus und wird gelöscht, wenn der Eigentümer bestätigt. Wieder öffnen geht denselben Weg zurück.
+/// </para>
 /// </summary>
 public static class PageImage
 {
@@ -69,18 +78,103 @@ public static class PageImage
 
     public static int MaxBytesOf(string type) => IsImage(type) ? MaxImageBytes : IsMedia(type) ? MaxMediaBytes : MaxFileBytes;
 
+    /// <summary>0155 — so steht eine versiegelte Datei in der Zeile; ihre Art liegt in ihrer Hülle.</summary>
+    public const string SealedType = "application/octet-stream";
+
+    /// <summary>0155 — die grösste Datei (30 MB) und was das Versiegeln anhängt (Kopf, Nonce, Etikett: 48 Byte), mit Rand.</summary>
+    public const int MaxSealedBytes = MaxMediaBytes + 1024;
+
+    /// <summary>0155 — die Hülle mit Schlüssel, Name, Art und Grösse einer Datei; kurz, aber nie ohne Grenze.</summary>
+    public const int MaxMetaLength = 2000;
+
+    /// <summary>0155 — die Kopfzeile, in der der Browser die Hülle einer versiegelten Datei mitschickt.</summary>
+    public const string MetaHeader = "X-File-Meta";
+
+    /// <summary>Passt die Hülle zur Seite — eine Hülle, unter der jetzigen Fassung des Seitenschlüssels?</summary>
+    public static bool MetaFits(string? meta, int version) =>
+        meta is not null && meta.Length <= MaxMetaLength && Page.IsEnvelope(meta)
+        && meta.StartsWith($"{Page.SealPrefix}{version}.", StringComparison.Ordinal);
+
     public static void Map(WebApplication app)
     {
         app.MapPost("/workspace/page-image/{*path}", UploadAsync);
         app.MapGet("/workspace/page-images/{*path}", ListAsync);
         app.MapDelete("/workspace/page-image-file/{id:guid}", DeleteAsync);
         app.MapGet("/page-image/{id:guid}", ServeAsync);
+
+        /* 0155 — eine offene Datei einer versiegelten Seite daneben versiegeln, eine versiegelte wieder öffnen, die offenen Abschriften löschen. */
+        app.MapPut("/workspace/page-image-file/{id:guid}/sealed", SealBesideAsync);
+        app.MapPost("/workspace/page-image-file/{id:guid}/open", OpenAgainAsync);
+        app.MapPost("/workspace/page-files-confirm/{*path}", ConfirmSealedAsync);
     }
 
     private static string Root(IConfiguration config) =>
         Path.GetFullPath(config["Page:ImageDirectory"] ?? Path.Combine(AppContext.BaseDirectory, "public-page-files"));
 
     internal static string FileOf(IConfiguration config, Guid id) => Path.Combine(Root(config), id.ToString("N") + ".img");
+
+    /// <summary>0155 — die versiegelte Datei, neben der offenen.</summary>
+    internal static string SealedFileOf(IConfiguration config, Guid id) => Path.Combine(Root(config), id.ToString("N") + ".sealed");
+
+    /// <summary>Beide, wo eine Datei liegen kann — wer sie wegräumt, räumt beide weg.</summary>
+    internal static IEnumerable<string> FilesOf(IConfiguration config, Guid id) => [FileOf(config, id), SealedFileOf(config, id)];
+
+    internal static void DeleteFiles(IConfiguration config, Guid id)
+    {
+        foreach (var path in FilesOf(config, id))
+        {
+            try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /* -- 0155: ob es die Spalten schon gibt ----------------------------------------------------------- */
+
+    private static volatile bool sealedReady;
+    private static long sealedCheckedAt;
+
+    /// <summary>Gibt es <c>page_image.sealed_meta</c>? Der Dienst geht manchmal vor der Migration hinaus. Ein „ja" gilt für immer, ein „nein" eine halbe Minute.</summary>
+    internal static async Task<bool> SealedReadyAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (sealedReady) return true;
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref sealedCheckedAt);
+        if (last != 0 && now - last < 30_000) return false;
+        await using var cmd = new SqlCommand(
+            "SELECT CASE WHEN COL_LENGTH(N'app.page_image', N'sealed_meta') IS NULL OR COL_LENGTH(N'app.page_image', N'open_kept') IS NULL THEN 0 ELSE 1 END;", connection, tx);
+        var there = (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+        Interlocked.Exchange(ref sealedCheckedAt, now);
+        if (there) sealedReady = true;
+        return there;
+    }
+
+    /// <summary>Die versiegelten Dateien einer Seite: Kennung und Hülle — was der Browser zum Öffnen braucht.</summary>
+    internal static async Task<List<(Guid Id, string Meta)>> SealedOfAsync(SqlConnection connection, Guid slugId, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        var found = new List<(Guid, string)>();
+        if (!await SealedReadyAsync(connection, ct, tx)) return found;
+        await using var cmd = new SqlCommand(
+            "SELECT id, sealed_meta FROM app.page_image WHERE slug_id = @slug AND sealed_meta IS NOT NULL ORDER BY created_at;", connection, tx);
+        cmd.Parameters.AddWithValue("@slug", slugId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) found.Add((reader.GetGuid(0), reader.GetString(1)));
+        return found;
+    }
+
+    /// <summary>Die Fassung des Seitenschlüssels — oder <c>null</c>: die Seite ist offen.</summary>
+    private static async Task<int?> SealVersionAsync(SqlConnection connection, Guid slugId, CancellationToken ct) =>
+        Page.ReadSeal(await Page.SealOfAsync(connection, slugId, ct))?.Version;
+
+    /// <summary>Den ganzen Körper der Anfrage lesen — höchstens <paramref name="most"/> Byte.</summary>
+    private static async Task<byte[]?> BodyAsync(HttpContext ctx, int most)
+    {
+        if (ctx.Request.ContentLength is not long size || size < 1 || size > most) return null;
+        var limit = ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = most;
+        using var buffer = new MemoryStream();
+        await ctx.Request.Body.CopyToAsync(buffer, ctx.RequestAborted);
+        var bytes = buffer.ToArray();
+        return bytes.Length == size ? bytes : null;
+    }
 
     /// <summary>Passen die ersten Bytes zum genannten Typ? Sonst ist es keine Datei dieser Art.</summary>
     public static bool Looks(string type, ReadOnlySpan<byte> head) => type switch
@@ -156,8 +250,15 @@ public static class PageImage
         return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value);
     }
 
-    private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? name)
+    private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? name, string? @sealed,
+        [Microsoft.AspNetCore.Mvc.FromQuery(Name = "id")] string? fileId)
     {
+        if (@sealed == "1")
+        {
+            await UploadSealedAsync(ctx, db, config, path, fileId);
+            return;
+        }
+
         var type = (ctx.Request.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
         if (!Allowed(type))
         {
@@ -178,6 +279,13 @@ public static class PageImage
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var writer = await WriterAsync(ctx, db, connection, path);
         if (writer is null) return;
+
+        /* 0155 — auf einer versiegelten Seite kommt nichts Offenes an: der Browser versiegelt (Urteil „sealed", er lädt neu). */
+        if (await SealedReadyAsync(connection, ctx.RequestAborted) && await SealVersionAsync(connection, writer.Value.SlugId, ctx.RequestAborted) is not null)
+        {
+            await Page.SealMismatch(ctx, true);
+            return;
+        }
 
         using var buffer = new MemoryStream();
         await ctx.Request.Body.CopyToAsync(buffer, ctx.RequestAborted);
@@ -218,6 +326,237 @@ public static class PageImage
         await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = type, size = bytes.Length });
     }
 
+    /// <summary>
+    /// 0155 — EINE VERSIEGELTE DATEI an eine versiegelte Seite legen. Die Kennung wählt der Browser (sie steht im
+    /// Etikett der Hülle); Name und Art kennt der Dienst nicht, nur die Grösse.
+    /// </summary>
+    private static async Task UploadSealedAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? given)
+    {
+        var type = (ctx.Request.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+        if (type != SealedType || !Guid.TryParse(given, out var id) || id == Guid.Empty)
+        {
+            await Fail(ctx, 400, "Zaszyfrowany plik idzie jako application/octet-stream, ze swoim identyfikatorem.");
+            return;
+        }
+
+        var meta = ctx.Request.Headers[MetaHeader].ToString();
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (!await SealedReadyAsync(connection, ctx.RequestAborted))
+        {
+            await Fail(ctx, 409, "Szyfrowanie plików jeszcze nie działa na tym serwerze (brakuje migracji 0155).");
+            return;
+        }
+
+        var writer = await WriterAsync(ctx, db, connection, path);
+        if (writer is null) return;
+
+        var version = await SealVersionAsync(connection, writer.Value.SlugId, ctx.RequestAborted);
+        if (version is null) { await Page.SealMismatch(ctx, false); return; }
+        if (!MetaFits(meta, version.Value)) { await Page.SealMismatch(ctx, true); return; }
+
+        var bytes = await BodyAsync(ctx, MaxSealedBytes);
+        if (bytes is null || bytes.Length < 49)
+        {
+            await Fail(ctx, 400, "Plik może mieć najwyżej 30 MB.");
+            return;
+        }
+
+        await using (var taken = new SqlCommand("SELECT COUNT(*) FROM app.page_image WHERE id = @id;", connection))
+        {
+            taken.Parameters.AddWithValue("@id", id);
+            if ((int)(await taken.ExecuteScalarAsync(ctx.RequestAborted))! > 0) { await Fail(ctx, 409, "Ten plik już jest."); return; }
+        }
+
+        Directory.CreateDirectory(Root(config));
+        var file = SealedFileOf(config, id);
+        await File.WriteAllBytesAsync(file, bytes, ctx.RequestAborted);
+
+        try
+        {
+            await using var insert = new SqlCommand("""
+                INSERT INTO app.page_image (id, slug_id, content_type, byte_length, name, created_at, created_by_role_id, sealed_meta, open_kept)
+                VALUES (@id, @slug, @type, @size, NULL, @now, @role, @meta, 0);
+                """, connection);
+            insert.Parameters.AddWithValue("@id", id);
+            insert.Parameters.AddWithValue("@slug", writer.Value.SlugId);
+            insert.Parameters.AddWithValue("@type", SealedType);
+            insert.Parameters.AddWithValue("@size", bytes.Length);
+            insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            insert.Parameters.AddWithValue("@role", writer.Value.Role);
+            insert.Parameters.AddWithValue("@meta", meta);
+            await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+        }
+        catch
+        {
+            File.Delete(file);
+            throw;
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = SealedType, size = bytes.Length, @sealed = true });
+    }
+
+    /// <summary>Die Zeile einer Datei, mit der Adresse ihrer Seite — und ob sie versiegelt ist.</summary>
+    private sealed record FileRow(Guid SlugId, string Path, string Type, string? Name, string? Meta, bool OpenKept);
+
+    private static async Task<FileRow?> FileRowAsync(SqlConnection connection, Guid id, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT i.slug_id, s.path, i.content_type, i.name, i.sealed_meta, i.open_kept
+            FROM app.page_image i JOIN app.slug s ON s.id = i.slug_id WHERE i.id = @id;
+            """, connection);
+        cmd.Parameters.AddWithValue("@id", id);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+        return new FileRow(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+            reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetBoolean(5));
+    }
+
+    /// <summary>
+    /// 0155 — EINE OFFENE DATEI EINER VERSIEGELTEN SEITE DANEBEN VERSIEGELN. Von jetzt an geht nur die versiegelte
+    /// hinaus; die offene bleibt liegen (<c>open_kept</c>), bis der Eigentümer bestätigt (<see cref="ConfirmSealedAsync"/>).
+    /// </summary>
+    private static async Task SealBesideAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (!await SealedReadyAsync(connection, ctx.RequestAborted))
+        {
+            await Fail(ctx, 409, "Szyfrowanie plików jeszcze nie działa na tym serwerze (brakuje migracji 0155).");
+            return;
+        }
+
+        var row = await FileRowAsync(connection, id, ctx.RequestAborted);
+        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
+
+        var version = await SealVersionAsync(connection, row.SlugId, ctx.RequestAborted);
+        if (version is null) { await Page.SealMismatch(ctx, false); return; }
+        if (row.Meta is not null) { await Fail(ctx, 409, "Ten plik jest już zaszyfrowany."); return; }
+
+        var meta = ctx.Request.Headers[MetaHeader].ToString();
+        if (!MetaFits(meta, version.Value)) { await Page.SealMismatch(ctx, true); return; }
+
+        var bytes = await BodyAsync(ctx, MaxSealedBytes);
+        if (bytes is null || bytes.Length < 49) { await Fail(ctx, 400, "Plik może mieć najwyżej 30 MB."); return; }
+
+        var file = SealedFileOf(config, id);
+        await File.WriteAllBytesAsync(file, bytes, ctx.RequestAborted);
+
+        await using var update = new SqlCommand(
+            "UPDATE app.page_image SET sealed_meta = @meta, open_kept = 1 WHERE id = @id AND sealed_meta IS NULL;", connection);
+        update.Parameters.AddWithValue("@meta", meta);
+        update.Parameters.AddWithValue("@id", id);
+        if (await update.ExecuteNonQueryAsync(ctx.RequestAborted) != 1)
+        {
+            await Fail(ctx, 409, "Ten plik jest już zaszyfrowany.");
+            return;
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = true, openKept = true });
+    }
+
+    /// <summary>
+    /// 0155 — EINE VERSIEGELTE DATEI WIEDER ÖFFNEN (die Seite wird wieder offen). Liegt die offene Abschrift noch da,
+    /// genügt eine leere Anfrage; sonst schickt der Browser die geöffnete Datei mit ihrer Art und ihrem Namen, und sie
+    /// wird geprüft wie beim ersten Hochladen.
+    /// </summary>
+    private static async Task OpenAgainAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, string? name)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (!await SealedReadyAsync(connection, ctx.RequestAborted)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+
+        var row = await FileRowAsync(connection, id, ctx.RequestAborted);
+        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
+        if (row.Meta is null) { await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = false }); return; }
+
+        if ((ctx.Request.ContentLength ?? 0) == 0)
+        {
+            if (!row.OpenKept || !File.Exists(FileOf(config, id)))
+            {
+                await Fail(ctx, 409, "Otwartej kopii już nie ma — wyślij otwarty plik.");
+                return;
+            }
+
+            await using var restore = new SqlCommand(
+                "UPDATE app.page_image SET sealed_meta = NULL, open_kept = 0 WHERE id = @id AND sealed_meta IS NOT NULL;", connection);
+            restore.Parameters.AddWithValue("@id", id);
+            await restore.ExecuteNonQueryAsync(ctx.RequestAborted);
+            try { File.Delete(SealedFileOf(config, id)); } catch (IOException) { }
+            await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = false });
+            return;
+        }
+
+        var type = (ctx.Request.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+        if (!Allowed(type)) { await Fail(ctx, 400, "Tego rodzaju pliku strona nie przyjmuje."); return; }
+
+        var bytes = await BodyAsync(ctx, MaxBytesOf(type));
+        if (bytes is null || bytes.Length < 16 || !Looks(type, bytes.AsSpan(0, Math.Min(512, bytes.Length))))
+        {
+            await Fail(ctx, 400, "Zawartość pliku nie pasuje do jego rodzaju.");
+            return;
+        }
+
+        await File.WriteAllBytesAsync(FileOf(config, id), bytes, ctx.RequestAborted);
+        await using (var update = new SqlCommand("""
+            UPDATE app.page_image
+               SET content_type = @type, byte_length = @size, name = @name, sealed_meta = NULL, open_kept = 0
+             WHERE id = @id;
+            """, connection))
+        {
+            update.Parameters.AddWithValue("@type", type);
+            update.Parameters.AddWithValue("@size", bytes.Length);
+            update.Parameters.AddWithValue("@name", (object?)Trimmed(name) ?? DBNull.Value);
+            update.Parameters.AddWithValue("@id", id);
+            await update.ExecuteNonQueryAsync(ctx.RequestAborted);
+        }
+        try { File.Delete(SealedFileOf(config, id)); } catch (IOException) { }
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = false });
+    }
+
+    /// <summary>
+    /// 0155 — DER EIGENTÜMER BESTÄTIGT: die offenen Abschriften der versiegelten Dateien dieser Seite gehen. Danach steht
+    /// in der Zeile kein Name und keine Art mehr, nur die Grösse der versiegelten Datei.
+    /// </summary>
+    private static async Task ConfirmSealedAsync(HttpContext ctx, Db db, IConfiguration config, string? path)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var writer = await WriterAsync(ctx, db, connection, path);
+        if (writer is null) return;
+        if (!await SealedReadyAsync(connection, ctx.RequestAborted)) { await ctx.Response.WriteAsJsonAsync(new { deleted = 0 }); return; }
+
+        var kept = new List<Guid>();
+        await using (var cmd = new SqlCommand(
+            "SELECT id FROM app.page_image WHERE slug_id = @slug AND sealed_meta IS NOT NULL AND open_kept = 1;", connection))
+        {
+            cmd.Parameters.AddWithValue("@slug", writer.Value.SlugId);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) kept.Add(reader.GetGuid(0));
+        }
+
+        var deleted = 0;
+        foreach (var id in kept)
+        {
+            var sealedFile = new FileInfo(SealedFileOf(config, id));
+            if (!sealedFile.Exists || sealedFile.Length is < 49 or > MaxSealedBytes) continue;   // ohne versiegelte Datei bleibt die offene
+
+            await using (var update = new SqlCommand("""
+                UPDATE app.page_image
+                   SET open_kept = 0, name = NULL, content_type = @type, byte_length = @size
+                 WHERE id = @id AND sealed_meta IS NOT NULL AND open_kept = 1;
+                """, connection))
+            {
+                update.Parameters.AddWithValue("@type", SealedType);
+                update.Parameters.AddWithValue("@size", (int)sealedFile.Length);
+                update.Parameters.AddWithValue("@id", id);
+                if (await update.ExecuteNonQueryAsync(ctx.RequestAborted) != 1) continue;
+            }
+            try { File.Delete(FileOf(config, id)); } catch (IOException) { }
+            deleted++;
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new { deleted });
+    }
+
     private static string? Trimmed(string? name)
     {
         var said = (name ?? string.Empty).Trim();
@@ -231,8 +570,10 @@ public static class PageImage
         var writer = await WriterAsync(ctx, db, connection, path);
         if (writer is null) return;
 
-        await using var cmd = new SqlCommand("""
-            SELECT id, content_type, byte_length, name, created_at
+        var sealedColumns = await SealedReadyAsync(connection, ctx.RequestAborted)
+            ? "sealed_meta, open_kept" : "CAST(NULL AS nvarchar(2000)), CAST(0 AS bit)";
+        await using var cmd = new SqlCommand($"""
+            SELECT id, content_type, byte_length, name, created_at, {sealedColumns}
             FROM app.page_image WHERE slug_id = @slug ORDER BY created_at DESC;
             """, connection);
         cmd.Parameters.AddWithValue("@slug", writer.Value.SlugId);
@@ -247,7 +588,10 @@ public static class PageImage
                 contentType = reader.GetString(1),
                 size = reader.GetInt32(2),
                 name = reader.IsDBNull(3) ? null : reader.GetString(3),
-                createdAt = reader.GetDateTimeOffset(4)
+                createdAt = reader.GetDateTimeOffset(4),
+                /* 0155 — versiegelt: die Hülle mit Name, Art und Grösse; `openKept`: die offene Abschrift liegt noch da. */
+                @sealed = reader.IsDBNull(5) ? null : reader.GetString(5),
+                openKept = reader.GetBoolean(6)
             });
         }
 
@@ -276,7 +620,7 @@ public static class PageImage
             await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
 
-        try { File.Delete(FileOf(config, id)); } catch (IOException) { }
+        DeleteFiles(config, id);
 
         await ctx.Response.WriteAsJsonAsync(new { deleted = true });
     }
@@ -286,15 +630,18 @@ public static class PageImage
     {
         string type;
         string? name;
+        var isSealed = false;
         await using (var connection = await db.OpenAsync(ctx.RequestAborted))
         {
-            await using (var cmd = new SqlCommand("SELECT content_type, name FROM app.page_image WHERE id = @id;", connection))
+            var sealedColumn = await SealedReadyAsync(connection, ctx.RequestAborted) ? "sealed_meta" : "CAST(NULL AS nvarchar(2000))";
+            await using (var cmd = new SqlCommand($"SELECT content_type, name, {sealedColumn} FROM app.page_image WHERE id = @id;", connection))
             {
                 cmd.Parameters.AddWithValue("@id", id);
                 await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
                 if (!await reader.ReadAsync(ctx.RequestAborted)) { ctx.Response.StatusCode = 404; return; }
                 type = reader.GetString(0);
                 name = reader.IsDBNull(1) ? null : reader.GetString(1);
+                isSealed = !reader.IsDBNull(2);
             }
 
             /* 0130 — nach einer Meldung gesperrt: die Datei geht an niemanden hinaus. */
@@ -303,6 +650,30 @@ public static class PageImage
                 await Takedowns.BlockedResponse(ctx);
                 return;
             }
+        }
+
+        /*
+         * 0155 — VERSIEGELT: nur die versiegelte Datei geht hinaus, ohne Namen und ohne Art — lesen kann sie, wer die Seite
+         * öffnet (der Browser macht daraus die Datei). Die offene Abschrift, die vielleicht noch daneben liegt, nie.
+         */
+        if (isSealed)
+        {
+            var sealedFile = SealedFileOf(config, id);
+            if (!File.Exists(sealedFile)) { ctx.Response.StatusCode = 404; return; }
+            var sealedTag = $"\"{id:N}s\"";
+            ctx.Response.Headers.CacheControl = "public, max-age=300";
+            ctx.Response.Headers.ETag = sealedTag;
+            if (ctx.Request.Headers.IfNoneMatch.ToString().Contains(sealedTag, StringComparison.Ordinal))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status304NotModified;
+                return;
+            }
+            ctx.Response.ContentType = SealedType;
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            ctx.Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+            await ctx.Response.SendFileAsync(sealedFile, ctx.RequestAborted);
+            return;
         }
 
         var file = FileOf(config, id);

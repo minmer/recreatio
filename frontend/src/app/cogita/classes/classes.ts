@@ -30,6 +30,7 @@ import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, type
 import { createCommonRole } from '../../roles/commonRole';
 import { personsOf } from '../../roles/roles';
 import { chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, joinedSince, type ClassOf } from './classModel';
+import { openedLibraryNames } from '../../library/library';
 
 /** Die Baza, für die eine Klasse entsteht. */
 interface ClassBase {
@@ -88,6 +89,13 @@ export const forgetJoined = (areaId: string): void => { if (joinedNow === areaId
 /** Höchstens so viele Bereiche werden je Liste nachgesehen (je einer eine Anfrage). */
 /** So viele Bereiche werden zugleich nach ihren Schlüsseln gefragt. */
 const LOOK_AT = 8;
+
+/** 2026-12-25 — der Name einer Baza steht nicht mehr neben ihrem Schlüssel: der, den dieser Tab geöffnet hat (sonst leer). */
+const withNames = (found: ClassOf[]): ClassOf[] => {
+  const names = openedLibraryNames();
+  return found.map((c) => (c.bases.every((b) => b.name !== '') ? c
+    : { ...c, bases: c.bases.map((b) => (b.name !== '' ? b : { ...b, name: names.get(b.libraryId) ?? names.get(b.libraryId.toLowerCase()) ?? '' })) }));
+};
 /** Bereiche, die schon als Klasse erkannt wurden (ihre Schlüssel — der Link zum Beitreten — ändern sich; die der übrigen nicht). */
 const classSeen = new Set<string>();
 
@@ -101,7 +109,7 @@ export async function myClasses(lead: boolean, libraryId?: string, fresh = false
   if (from === 'kept') {
     /* 2026-12-20 — was dieses Gerät davon behielt, sofort (wirft `NotKept`, wenn ihm etwas fehlt: dann sagt es der Dienst). */
     const here = (await loadAreas('kept')).areas.filter(mine);
-    return classesIn(await Promise.all(here.map(async (a) => ({ areaId: a.areaId, name: a.name, keys: (await loadImportKeys(a.areaId, 'kept')).keys, parentAreaId: a.parentAreaId }))), libraryId);
+    return withNames(classesIn(await Promise.all(here.map(async (a) => ({ areaId: a.areaId, name: a.name, keys: (await loadImportKeys(a.areaId, 'kept')).keys, parentAreaId: a.parentAreaId }))), libraryId));
   }
   /*
     2026-12-06 (Eigentümer: „alte Klassen sind sichtbar, neu angelegte nicht") — ALLE Bereiche, nicht die ersten 60 nach dem Namen: wer
@@ -113,7 +121,7 @@ export async function myClasses(lead: boolean, libraryId?: string, fresh = false
   for (let i = 0; i < rows.length; i += LOOK_AT) {
     keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ area: a, keys: await keysOf(a.areaId, fresh && (classSeen.has(a.areaId) || !keysOnce.has(a.areaId))) }))));
   }
-  const found = classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys, parentAreaId: area.parentAreaId })), libraryId);
+  const found = withNames(classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys, parentAreaId: area.parentAreaId })), libraryId));
   for (const c of found) classSeen.add(c.areaId);
   return found;
 }
@@ -217,7 +225,8 @@ export async function createClass(me: Me, base: ClassBase, name: string, stage: 
   await setMemberName(area.areaId, await areaKeys(ring, area.areaId, true), made.roleId, studentsName, me.person.id).catch(() => undefined);
   await saveImportKeys(area.areaId, [
     { kind: 'role', key: CLASS_STUDENTS, refId: made.roleId, refText: t('cogitaClass.students') },
-    { kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: base.name.slice(0, 200) }
+    /* 2026-12-25 (People & Groups, Paket 1) — ohne den Namen der Baza: der Dienst liest diese Spalte (`withNames`). */
+    { kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: null }
   ]);
 
   stage('intake');

@@ -119,6 +119,14 @@ public static partial class Roles
             return;
         }
 
+        /* 2026-12-25 — ein Link gibt nie eine Rolle, die „Tylko ja" erreicht (eine Person mit eigenem Bereich). */
+        if (await Area.ReachesPersonalAsync(connection, scope.Tx, roleId, ctx.RequestAborted))
+        {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
+            return;
+        }
+
         /*
          * §14.2 — EINEN LINK AUS EINER ROLLE MACHEN darf nur, wer die Linkrolle führt: beim ersten Link die Linkrolle
          * selbst (sie ist eben im Browser entstanden), danach wer den Link anlegte oder eine der Rollen führt, die er
@@ -548,6 +556,14 @@ public static partial class Roles
         {
             await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status410Gone, "Ten link został wycofany.");
+            return;
+        }
+
+        /* 2026-12-25 — auch ein älterer Link öffnet „Tylko ja" nicht: erreicht seine Rolle inzwischen eine Person mit eigenem Bereich, gilt er nicht. */
+        if (await Area.ReachesPersonalAsync(connection, tx, inv.Role, ctx.RequestAborted))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
             return;
         }
 

@@ -17,6 +17,7 @@ import { t } from '../core/i18n';
 import type { Aad } from '../core/crypto';
 import type { PageKey, PageSealInfo } from './pageSeal';
 import type { PageResponsible } from '../areas/controllers';
+import { forgetOpened } from './openedFiles';
 
 /**
  * Ein Baustein, so wie er gespeichert liegt.
@@ -108,6 +109,9 @@ export interface PageContent {
   /** 0121 — VERSIEGELT: die Hüllen des Seitenschlüssels. Fehlt es, ist die Seite offen. */
   readonly seal?: PageSealInfo | null;
 
+  /** 0155 — die versiegelten Dateien der Seite: Kennung und Hülle (`pageFileSeal.ts`). */
+  readonly files?: readonly { readonly id: string; readonly m: string }[] | null;
+
   /**
    * 0121 — versiegelt, und dieser Browser hat keinen Schlüssel dazu: Titel,
    * Inhalt und Menü sind leer. Die Oberfläche sagt das, statt „nic tu nie ma".
@@ -178,9 +182,13 @@ type SealModule = typeof import('./pageSeal');
 let sealModule: Promise<SealModule> | null = null;
 const sealing = (): Promise<SealModule> => (sealModule ??= import('./pageSeal'));
 
-/** Bei der Abmeldung: nichts davon gehört dem Nächsten. */
-export function forgetLoadedPageKeys(): void {
+/**
+ * Bei der Abmeldung: nichts davon gehört dem Nächsten. `keepFiles` — nach dem Versiegeln
+ * oder Öffnen: die geöffneten Dateien sind dieselben, die Seite zeigt sie weiter.
+ */
+export function forgetLoadedPageKeys(options: { readonly keepFiles?: boolean } = {}): void {
   pageKeys.clear();
+  if (options.keepFiles !== true) forgetOpened();
   if (sealModule !== null) void sealModule.then((m) => m.forgetPageKeys()).catch(() => undefined);
 }
 
@@ -199,6 +207,12 @@ export async function openLoadedPage(raw: PageContent): Promise<PageContent> {
   const { content, key } = await openPageContent(raw);
   if (key !== null) pageKeys.set(real, key);
   else pageKeys.delete(real);
+
+  /* 0155 — die versiegelten Dateien, die die Seite zeigt, gleich mit: danach steht sie da wie eine offene. */
+  if (key !== null && raw.files != null && raw.files.length > 0) {
+    const files = await import('./pageFileSeal');
+    await files.openPageFiles(key, raw.files, files.usedFileIds(content)).catch(() => undefined);
+  }
   return content;
 }
 

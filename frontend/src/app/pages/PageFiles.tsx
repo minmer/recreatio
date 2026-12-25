@@ -11,26 +11,36 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import {
   deletePageImage, describeFile, FILE_ACCEPT, imageRef, isAudioType, isImageType, isMediaType, isVideoType, loadPageImages, mediaAccept, typeOfFile,
-  uploadPageFile, uploadPageImage, type PageImageRow
+  SEALED_TYPE, uploadPageFile, uploadPageImage, type PageImageRow
 } from './pageImages';
 import { WorkspaceError } from '../core/session';
 import { imageUrl } from './slides/slideLook';
 import { askText } from '../ui/dialogs';
 import { useT } from '../core/i18n';
+import { pageKeyOf } from './page';
 
-/** Die Dateien einer Seite — einmal geholt, danach von Hand nachgeführt. */
+/**
+ * Die Dateien einer Seite — einmal geholt, danach von Hand nachgeführt.
+ * 0155 — `sealed`: die Seite ist versiegelt (ihr Schlüssel ist in diesem Tab), ihre Dateien also auch.
+ * Eine versiegelte Datei, die nicht aufgeht, steht nicht zur Wahl.
+ */
 function usePageFiles(path: string) {
   const [files, setFiles] = useState<readonly PageImageRow[] | null>(null);
+  const [sealed, setSealed] = useState(false);
 
   useEffect(() => {
     let alive = true;
     loadPageImages(path)
-      .then((found) => { if (alive) setFiles(found.images); })
+      .then((found) => {
+        if (!alive) return;
+        setFiles(found.images.filter((one) => one.contentType !== SEALED_TYPE));
+        setSealed(pageKeyOf(path) !== null);
+      })
       .catch(() => { if (alive) setFiles([]); });
     return () => { alive = false; };
   }, [path]);
 
-  return { files, setFiles };
+  return { files, setFiles, sealed };
 }
 
 /**
@@ -44,7 +54,7 @@ export function ImagePicker({ path, value, busy, onPick }: {
   onPick: (url: string) => void;
 }) {
   const t = useT();
-  const { files, setFiles } = usePageFiles(path);
+  const { files, setFiles, sealed } = usePageFiles(path);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
@@ -87,7 +97,7 @@ export function ImagePicker({ path, value, busy, onPick }: {
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden
           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} />
       </div>
-      <span className="wk-hint">{t('pages.files.imagesHint')}</span>
+      <span className="wk-hint">{t(sealed ? 'pages.files.imagesSealedHint' : 'pages.files.imagesHint')}</span>
       {failed !== null && <span className="wk-error">{failed}</span>}
     </div>
   );
@@ -105,7 +115,7 @@ export function FilePicker({ path, value, busy, onPick }: {
   onPick: (url: string, name: string, size: string) => void;
 }) {
   const t = useT();
-  const { files, setFiles } = usePageFiles(path);
+  const { files, setFiles, sealed } = usePageFiles(path);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
@@ -146,7 +156,7 @@ export function FilePicker({ path, value, busy, onPick }: {
       </button>
       <input ref={input} type="file" accept={`${FILE_ACCEPT},image/*`} hidden
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} />
-      <span className="wk-hint">{t('pages.files.filesHint')}</span>
+      <span className="wk-hint">{t(sealed ? 'pages.files.filesSealedHint' : 'pages.files.filesHint')}</span>
       {failed !== null && <span className="wk-error">{failed}</span>}
     </div>
   );
@@ -164,7 +174,7 @@ export function MediaPicker({ path, kind, value, busy, onPick }: {
   onPick: (url: string) => void;
 }) {
   const t = useT();
-  const { files, setFiles } = usePageFiles(path);
+  const { files, setFiles, sealed } = usePageFiles(path);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
@@ -198,8 +208,10 @@ export function MediaPicker({ path, kind, value, busy, onPick }: {
         </select>
       )}
       <button type="button" className="wk-btn wk-btn-quiet pe-files-add" disabled={busy || working} onClick={() => input.current?.click()}
-        title={t('pages.files.mediaHint')}>
-        {working ? t('pages.files.uploading') : t(kind === 'video' ? 'pages.files.uploadVideo' : 'pages.files.uploadSound')}
+        title={t(sealed ? 'pages.files.mediaSealedHint' : 'pages.files.mediaHint')}>
+        {working ? t('pages.files.uploading') : t(kind === 'video'
+          ? (sealed ? 'pages.files.uploadVideoSealed' : 'pages.files.uploadVideo')
+          : (sealed ? 'pages.files.uploadSoundSealed' : 'pages.files.uploadSound'))}
       </button>
       <input ref={input} type="file" accept={mediaAccept(kind)} hidden
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} />

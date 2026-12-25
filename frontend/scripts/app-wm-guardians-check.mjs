@@ -201,7 +201,8 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 {
   const g = [0, 1, 2, 3, 4, 5, 9, 100, -3, Number.NaN].map((k) => G.growthOf(k));
   check('growth: 1 at the start, a little more per wrong answer', near(g[0], 1) && g[1] > g[0] && g[2] > g[1] && g[4] > g[3]);
-  check('growth: never more than GROW_CAP steps', near(g[5], g[4]) && near(g[6], g[4]) && near(g[7], g[4]) && g[4] <= 1.3, g.map((x) => x.toFixed(2)).join(' '));
+  /* 2026-12-24 (MOTION-ORDER W5): 13 % per mistake, at most 160 % */
+  check('growth: 13 % per wrong answer, never more than 160 % (W5)', near(g[1], 1.13) && near(g[4], 1.52) && near(g[5], 1.6) && near(g[6], 1.6) && near(g[7], 1.6) && G.GROW_LIMIT === 1.6, g.map((x) => x.toFixed(2)).join(' '));
   check('growth: nothing below 1 (negative, NaN)', near(g[8], 1) && near(g[9], 1));
   const hueOk = [0, 0.13, 0.5, 0.77, 1].every((h) => { const c = G.guardianColour(h, false); return c.body[2] > c.body[1] && c.body[2] >= c.body[0] - 30; });
   check('colours: quiet blue … violet bodies (blue ≥ green)', hueOk);
@@ -292,7 +293,7 @@ const segDist = (pts, x, y) => {
   void lanePts;
   check('light: straight over the ground where no path leads', !toD.onPaths && toD.points.length === 4);
   const a0 = G.runAt(toC, 0, xy), x0 = [...xy], a1 = G.runAt(toC, G.RUN_MS - 1, xy), x1 = [...xy];
-  check('light: starts at the tower, arrives at the other (about 1.5 s), fading in and out', a0 === 0 && near(x0[0], 0) && Math.hypot(x1[0] - 200, x1[1] - 200) < 1 && a1 < 0.01 && G.runAt(toC, G.RUN_MS, xy) === null && G.runAt(toC, -5, xy) === null && G.RUN_MS === 1500);
+  check('light: starts at the tower, arrives at the other (1 s for every path, MOTION-ORDER W3), fading in and out', a0 === 0 && near(x0[0], 0) && Math.hypot(x1[0] - 200, x1[1] - 200) < 1 && a1 < 0.01 && G.runAt(toC, G.RUN_MS, xy) === null && G.runAt(toC, -5, xy) === null && G.RUN_MS === 1000);
   const mid = G.runAt(toC, G.RUN_MS / 2, xy);
   check('light: soft (never more than 1, full in the middle)', mid === 1);
   check('light: the graph is kept per lanes', G.runPaths(lanes, pos, 'B', ['E'])[0].onPaths);
@@ -321,14 +322,20 @@ const segDist = (pts, x, y) => {
   F2.input(g, T0, 'full');
   F2.frame(g, T0 + 1, 'full', top, ground);
   const pa = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'a') return F2.poses[i]; return null; })();
-  check('full motion: he starts on his tower', pa !== null && pa.onTop && pa.foot === 60 && near(pa.x, 0));
+  /* MOTION-ORDER §1.2 / W2: the first one steps down at once — a millisecond in he is still at his tower's top */
+  check('full motion: he starts on his tower (at its top, stepping down at once)', pa !== null && pa.foot === 60 && Math.hypot(pa.x, pa.y) < 0.01, JSON.stringify(pa));
   check('full motion: the light starts at its tower (with a short trail)', F2.nRuns >= 1 && Math.hypot(F2.runs[0].x, F2.runs[0].y) < 5);
   check('full motion: frames until the last moment ends', F2.until(g, 'full') >= T0 + G.gatherEnd(g.gather.slots) && F2.until(g, 'full') >= T0 + G.FLOWER_MS);
   const poses = F2.poses.slice();
+  const poseOf = (id) => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === id) return { ...F2.poses[i] }; return null; };
+  /* W6: the bow in the first BOW_MS, then he fades until GO_MS (800 ms) */
+  F2.frame(g, T0 + G.BOW_MS - 50, 'full', top, ground);
+  const bowing = poseOf('c');
+  F2.frame(g, T0 + (G.BOW_MS + G.GO_MS) / 2, 'full', top, ground);
+  const going = poseOf('c');
   F2.frame(g, T0 + 900, 'full', top, ground);
   check('a frame reuses its poses (no allocation once grown)', F2.poses.length === poses.length && F2.poses.every((p, i) => p === poses[i]));
-  const mid = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'c') return F2.poses[i]; return null; })();
-  check('full motion: who gives way bows first, then goes', mid !== null && mid.bow >= 0 && mid.here > 0 && mid.here <= 1);
+  check('full motion: who gives way bows first, then goes (gone after GO_MS)', bowing !== null && bowing.bow > 0 && bowing.here === 1 && going !== null && going.here > 0 && going.here < 1 && poseOf('c') === null, JSON.stringify({ bowing, going }));
   F2.skip(T0 + 1000);
   F2.frame(g, T0 + 1001, 'full', top, ground);
   const sk = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'a') return F2.poses[i]; return null; })();

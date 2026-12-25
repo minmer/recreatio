@@ -22,6 +22,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { rankOf, rightsLabel, type Rights } from './community';
 import type { UnitView } from './communityJson';
 import { loadSetup } from './communityStore';
+import { GroupButton } from '../people/GroupButton';
 
 const SEEN = 'recreatio:moje:seen:v1';
 const readSeen = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '{}') as Record<string, string>; } catch { return {}; } };
@@ -114,6 +115,7 @@ export function MyUnits() {
                 <div className="wk-actions">
                   {p.view?.home && <a className="wk-btn wk-btn-small" href={pagePath(p.view.home)} onClick={() => markSeen(p.areaId)}>{t('common.open')}</a>}
                   <a className="wk-btn wk-btn-line wk-btn-small" href={viewPath('calendar')} onClick={() => markSeen(p.areaId)}>{t('communities.mine.calendar')}</a>
+                  <GroupButton areaId={p.areaId} name={p.name} className="wk-btn wk-btn-line wk-btn-small" />
                 </div>
               </li>
             );

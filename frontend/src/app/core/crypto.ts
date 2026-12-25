@@ -254,6 +254,9 @@ export const Field = {
   PagePartLayout: 'page_part_layout',
   PageModuleConfig: 'page_module_config',
   PageMenu: 'page_menu',
+  /* 0155 — eine Datei der versiegelten Seite (`pages/pageFileSeal.ts`): ihre Hülle unter dem Seitenschlüssel, ihr Inhalt unter ihrem eigenen. */
+  PageFile: 'page_file',
+  PageFileBody: 'page_file_body',
 
   /**
    * 0125 — ein Programm, das Pliki przez link anlegt (Thunderbird, `phone/shareSeal.ts`):

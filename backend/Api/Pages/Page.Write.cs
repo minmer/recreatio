@@ -193,6 +193,13 @@ public static partial class Page
              */
             id = Ids.ToText(slugId),
             seal = SealOut(slugId, seal),
+
+            /*
+             * 0155 — die VERSIEGELTEN DATEIEN der Seite: Kennung und Hülle (Schlüssel, Name, Art, Grösse unter dem
+             * Seitenschlüssel). Der Browser holt die Datei unter ihrer Kennung und öffnet sie damit.
+             */
+            files = seal is null ? null
+                : (await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted)).Select((one) => new { id = Ids.ToText(one.Id), m = one.Meta }).ToList(),
             responsible = responsible is null ? null : new
             {
                 areaId = Ids.ToText(responsibleArea!.Value),

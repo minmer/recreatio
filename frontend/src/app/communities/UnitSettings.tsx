@@ -14,6 +14,7 @@ import {
   rightsLabel, SETTINGS, sourceWords, STEP_TITLES, valueOf, type Assign, type CommunityDoc, type FieldKind, type Rights, type SettingDef, type Step
 } from './community';
 import { addUnit, freePositionKey, saveAsBlueprint, setUnitPositions, setUnitSetting, updateUnit, upsertPosition } from './communityEdit';
+import { GroupButton } from '../people/GroupButton';
 
 type Edit = (next: CommunityDoc) => void;
 
@@ -288,7 +289,7 @@ function Fields({ doc, onChange }: { doc: CommunityDoc; onChange: Edit }) {
 
 /* -- Das Ganze ------------------------------------------------------------------------------------- */
 
-export function UnitSettings({ doc, unitKey, onChange, only, onOpen, areaHref }: {
+export function UnitSettings({ doc, unitKey, onChange, only, onOpen, areaHref, areaId }: {
   doc: CommunityDoc;
   unitKey: string;
   onChange: Edit;
@@ -298,6 +299,8 @@ export function UnitSettings({ doc, unitKey, onChange, only, onOpen, areaHref }:
   onOpen?: (key: string) => void;
   /** Der Bereich dieser Einheit in „Obszary" (wenn es ihn schon gibt). */
   areaHref?: string | null;
+  /** 2026-12-25 — der Bereich der Einheit (schon angelegt): sein Fenster der Gruppe. */
+  areaId?: string | null;
 }) {
   const t = useT();
   const flat = findUnit(doc, unitKey);
@@ -331,6 +334,7 @@ export function UnitSettings({ doc, unitKey, onChange, only, onOpen, areaHref }:
             </label>
           )}
           {areaHref && <a className="wk-link" href={areaHref}>{t('communities.unit.thisArea')}</a>}
+          {areaId && <GroupButton areaId={areaId} name={u.name} className="wk-btn wk-btn-line wk-btn-small" />}
         </div>
       )}
       {steps.map((step) => (

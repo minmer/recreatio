@@ -37,7 +37,7 @@ export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
 export { map3DInputOf, ownOf, LOW_H } from './map3d/m3FromRegions';
-export { PATH_BACK, PATH_ON_TINT, pathLook } from './map3d/m3Own';
+export { PATH_BACK, PATH_ON_TINT, PATH_SOFT, pathLook } from './map3d/m3Own';
 export * as Fields from './regions/rgFields';
 export { pathTo } from './regions/rgBuild';
 export * as Tower from './map3d/gl/models/tower';
@@ -1064,11 +1064,12 @@ for (const NP of [86, 600]) {
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   for (const NP of [86, 600]) {
     const W = worlds[NP], L = W.levels;
-    /* 2026-12-24 (order §5, replaces r9's see-through paths at 0.25): nothing chosen — every path in full, stepping back only on ground
-       that still shows group colours (onTint); a tower chosen — the paths not part of it step back (PATH_BACK). */
+    /* 2026-12-24 (order §5, replaces r9's see-through paths at 0.25): nothing chosen — every path a soft offer (PATH_SOFT; the owner,
+       MOTION-ORDER feedback P2: "show them only as propositions"), stepping back further on ground that still shows group colours
+       (onTint); a tower chosen — the paths not part of it step back (PATH_BACK). */
     const calm = (i) => i.ribbons.filter((r) => r.kind === 'road' || ((r.kind === 'lane' || r.kind === 'route') && !r.casing));
-    check(`r9 ${NP}: nothing chosen — the paths in full (${X.PATH_ON_TINT} on group colours), something chosen — the rest steps back (${X.PATH_BACK})`,
-      calm(L.top).length > 0 && calm(L.top).every((r) => r.strength === 1 && r.onTint === X.PATH_ON_TINT) && calm(L.tower).every((r) => Math.abs(r.strength - X.PATH_BACK) < 1e-9), `${calm(L.top).length} ${calm(L.tower).length}`);
+    check(`r9 ${NP}: nothing chosen — the paths soft (${X.PATH_SOFT}; ${X.PATH_ON_TINT} on group colours), something chosen — the rest steps back (${X.PATH_BACK})`,
+      calm(L.top).length > 0 && calm(L.top).every((r) => Math.abs(r.strength - X.PATH_SOFT) < 1e-9 && r.onTint === X.PATH_ON_TINT) && calm(L.tower).every((r) => Math.abs(r.strength - X.PATH_BACK) < 1e-9), `${calm(L.top).length} ${calm(L.tower).length}`);
     check(`r9 ${NP}: no connectors and no outline strip round the focus`, [L.island, L.top, L.leaf, L.tower].every((i) => i.connectors.length === 0 && !i.ribbons.some((r) => r.kind === 'focus')));
     /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: every link drawn, and its towers stand. */
     const s = W.s, needs = (id) => s.world.places.get(id)?.needs ?? [];

@@ -182,9 +182,11 @@
    above its thing says what waits there (a tap opens its box), and a soft light breathes on the thing itself (.mo-glow, centred on the
    anchor: the pill's bottom stands --wk-above-gap above it, sideways at --wk-above-tip). The map below stands still. */
 .wk-above.rg-next-arrow { z-index: 6; justify-items: center; pointer-events: none; }
-/* 2026-12-24 (the owner) — close up at rest: the name of the tower nearest the middle, small and quiet above it (never a target). */
+/* 2026-12-24/25 (the owner) — at rest: the names of the towers (close up) or regions in the middle, small and quiet above them (never a target). */
 .wk-above.rg-centre-name { z-index: 5; pointer-events: none; justify-items: center; }
 .rg-centre-name-text { padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink); box-shadow: 0 0 0 1px var(--wk-line); font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+/* 2026-12-25 — further out the regions in the middle name themselves the same way, a little larger (their name, not a tower's). */
+.rg-centre-name.is-region .rg-centre-name-text { font-size: var(--wk-text-sm); font-weight: 700; max-width: 14rem; }
 .rg-next-invite { pointer-events: auto; position: relative; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.25rem; max-width: min(16rem, 80vw); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid color-mix(in oklab, var(--wk-accent) 55%, var(--wk-line)); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: scale var(--mo-press) var(--mo-out); }
 .rg-next-invite:active { scale: var(--mo-give); }
 .rg-next-invite:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }

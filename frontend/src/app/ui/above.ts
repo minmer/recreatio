@@ -130,3 +130,20 @@ export function leaveAbove(el: HTMLElement | null, parent: HTMLElement | null): 
   leaving.add(c);
   parent.appendChild(c);
 }
+
+/**
+ * 2026-12-25 (the world map: names in the middle) — several small things above their things, in order of priority: one that would
+ * cover an earlier one, or a blocker (the open box, the invitation), is hidden for this frame (placed again by the next `placeAbove`).
+ * Call it right after placing them; reads each one's rectangle once.
+ */
+export function declutterAbove(els: readonly (HTMLElement | null)[], blockers: readonly (HTMLElement | null)[] = [], margin = 4): void {
+  const taken: DOMRect[] = [];
+  for (const b of blockers) if (b !== null && b.style.visibility !== 'hidden' && b.isConnected) { const r = b.getBoundingClientRect(); if (r.width > 0) taken.push(r); }
+  for (const el of els) {
+    if (el === null || el.style.visibility !== 'visible') continue;
+    const r = (el.firstElementChild ?? el).getBoundingClientRect();
+    if (r.width <= 0) continue;
+    if (taken.some((q) => r.left < q.right + margin && r.right > q.left - margin && r.top < q.bottom + margin && r.bottom > q.top - margin)) { el.style.visibility = 'hidden'; continue; }
+    taken.push(r);
+  }
+}

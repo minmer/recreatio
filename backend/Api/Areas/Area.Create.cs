@@ -303,6 +303,31 @@ public static partial class Area
         return await cmd.ExecuteScalarAsync(ct) is Guid owner ? owner : null;
     }
 
+    /// <summary>
+    /// 2026-12-25 (Auftrag People &amp; Groups, Paket 1) — DER EIGENE BEREICH NIMMT NIEMANDEN AUF, auch nicht über eine
+    /// Rolle. Erreicht diese Rolle (sie selbst oder was sie hält, über jede Art von Kante) die Person, der ein eigener
+    /// Bereich gehört? Dann gibt, wer sie weitergibt — über einen Link, als Halter —, „Tylko ja" weiter, und dazu alles,
+    /// was die Person liest. Nur ihr Konto hält eine Person.
+    /// </summary>
+    internal static async Task<bool> ReachesPersonalAsync(SqlConnection connection, SqlTransaction? tx, Guid roleId, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            WITH reach (id, depth) AS (
+                SELECT @role, 0
+                UNION ALL
+                SELECT e.to_role_id, r.depth + 1
+                FROM reach r
+                JOIN app.role_edge e ON e.from_role_id = r.id AND e.revoked_at IS NULL
+                                    AND (e.expires_at IS NULL OR e.expires_at > SYSDATETIMEOFFSET())
+                WHERE r.depth < 32
+            )
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.area a WHERE a.personal_role_id IN (SELECT id FROM reach)) THEN 1 ELSE 0 END
+            OPTION (MAXRECURSION 33);
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@role", roleId);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+    }
+
     /// <summary>Der eigene Bereich einer Person — oder <c>null</c>: noch keiner (0054).</summary>
     internal static async Task<Guid?> PersonalAreaOfAsync(SqlConnection connection, Guid roleId, CancellationToken ct)
     {

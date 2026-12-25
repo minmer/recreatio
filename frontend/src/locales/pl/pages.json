@@ -225,7 +225,12 @@
     "soundOption": "— dźwięk z tej strony —",
     "mediaHint": "Pliki strony są publiczne jak sama strona (do 30 MB).",
     "uploadVideo": "Wgraj film (publiczny, do 30 MB)",
-    "uploadSound": "Wgraj dźwięk (publiczny, do 30 MB)"
+    "uploadSound": "Wgraj dźwięk (publiczny, do 30 MB)",
+    "imagesSealedHint": "Strona jest zaszyfrowana — jej obrazy są szyfrowane w tej przeglądarce przed wysłaniem; widzą je tylko osoby z kluczem strony (do 8 MB: JPEG, PNG, WebP, GIF, AVIF).",
+    "filesSealedHint": "Strona jest zaszyfrowana — jej pliki są szyfrowane w tej przeglądarce przed wysłaniem; pobrać je mogą tylko osoby z kluczem strony (do 25 MB).",
+    "mediaSealedHint": "Strona jest zaszyfrowana — jej filmy i dźwięki są szyfrowane w tej przeglądarce przed wysłaniem (do 30 MB).",
+    "uploadVideoSealed": "Wyślij film (zaszyfrowany, do 30 MB)",
+    "uploadSoundSealed": "Wyślij dźwięk (zaszyfrowany, do 30 MB)"
   },
   "needs": {
     "notList": "\"images\" to nie lista — opisy plików pominięte.",
@@ -470,5 +475,9 @@
     "valuePlaceholder": "np. tak",
     "set": "Ustaw",
     "hashHint": "Na mapie zapisuje się tylko odcisk wartości, nie ona sama — mapa strony jest jawna. Wielkość liter i spacje na brzegach nie mają znaczenia."
+  },
+  "sealedFiles": {
+    "missing": "Na serwerze brakuje pliku tej strony.",
+    "cannotOpen": "Plik tej strony jest zaszyfrowany kluczem, którego ta przeglądarka nie ma — nie da się go otworzyć ani zaszyfrować na nowo."
   }
 }

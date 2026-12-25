@@ -515,7 +515,14 @@ public enum Field
     /// 0145 — ein Stück eines vollständigen Textes einer AI-Abschrift (Format 2): gzip-JSON seiner Blöcke unter dem
     /// Schlüssel C des Zugangs, gebunden an den Behälter; der Dienst prüft nach dem Öffnen den SHA-256 (die Adresse).
     /// </summary>
-    AiText
+    AiText,
+
+    /// <summary>
+    /// 0155 — eine Datei einer versiegelten Seite: ihre Hülle (Schlüssel, Name, Art, Grösse) unter dem Seitenschlüssel
+    /// und ihr Inhalt unter ihrem eigenen Schlüssel. Nur der Browser öffnet sie.
+    /// </summary>
+    PageFile,
+    PageFileBody
 }
 
 /// <summary>
@@ -732,6 +739,8 @@ public readonly record struct Aad
         Field.AwayAccount             => "away_account",
         Field.DeviceCopy              => "device_copy",
         Field.AiText                  => "ai_text",
+        Field.PageFile                => "page_file",
+        Field.PageFileBody            => "page_file_body",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

@@ -40,6 +40,7 @@ import { WorkspaceError, type Who } from '../core/session';
 import { ask } from '../ui/dialogs';
 import type { Node } from '../core/tree';
 import { rich, useT } from '../core/i18n';
+import type { FilesState } from './pageFileSeal';
 
 /** Nur ein Stück, keine Schrägstriche: an einer Stelle im Baum ist das der Name. */
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -412,7 +413,11 @@ function Visibility({ page, areas, ring, busy, onAct }: {
  * „ZASZYFROWANA" — eine Seite mit Zugang, deren Inhalt der Dienst nicht mehr
  * liest. Was es kostet, steht dabei, nicht in einer Hilfe: Osoby z formularzy
  * kommen erst mit einer Rolle und einem übergebenen Schlüssel hinein, Bausteine
- * werden nicht mit anderen Seiten geteilt, und Dateien sind (noch) offen.
+ * werden nicht mit anderen Seiten geteilt.
+ *
+ * 0155 — DIE DATEIEN: liegen auf einer versiegelten Seite noch offene, steht hier,
+ * wie viele, mit einem Knopf, der sie daneben versiegelt und vergleicht; die
+ * offenen Abschriften gehen erst, wenn der Eigentümer es bestätigt.
  */
 function Sealing({ page, areas, ring, busy, onAct }: {
   page: PageCard;
@@ -424,6 +429,8 @@ function Sealing({ page, areas, ring, busy, onAct }: {
   const t = useT();
   const sealed = page.seal != null;
   const [state, setState] = useState<{ unwrapped: readonly string[]; open: readonly string[] } | null>(null);
+  const [files, setFiles] = useState<FilesState | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -433,6 +440,44 @@ function Sealing({ page, areas, ring, busy, onAct }: {
       .catch(() => undefined);
     return () => { alive = false; };
   }, [page]);
+
+  /* 0155 — wie es um die Dateien steht (nur auf einer versiegelten Seite eine Frage). */
+  useEffect(() => {
+    let alive = true;
+    if (!sealed) { setFiles(null); return () => { alive = false; }; }
+    void import('./pageFileSeal')
+      .then(({ filesState }) => filesState(page.path))
+      .then((found) => { if (alive) setFiles(found); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [page, sealed, round]);
+
+  const sealFiles = async () => {
+    const { sealOpenFiles } = await import('./pageFileSeal');
+    await onAct(t('pagesAddresses.tree.files.sealing'), async () => {
+      try {
+        const done = await sealOpenFiles(page.path);
+        if (done.failed > 0) throw new WorkspaceError(t('pagesAddresses.tree.files.failed', { count: done.failed }));
+      } finally {
+        setRound((n) => n + 1);
+      }
+    });
+  };
+
+  const dropCopies = async () => {
+    if (files === null) return;
+    const yes = await ask({
+      title: t('pagesAddresses.tree.files.dropTitle'),
+      body: t('pagesAddresses.tree.files.dropBody', { count: files.kept }),
+      confirm: t('pagesAddresses.tree.files.dropConfirm'),
+      danger: true
+    });
+    if (!yes) return;
+    const { dropOpenCopies } = await import('./pageFileSeal');
+    await onAct(t('pagesAddresses.tree.files.dropping'), async () => {
+      try { await dropOpenCopies(page.path); } finally { setRound((n) => n + 1); }
+    });
+  };
 
   const named = (ids: readonly string[]) =>
     ids.map((id) => (areas.some((a) => a.areaId === id) ? areaPath(areas, id).full : t('pagesAddresses.tree.unseen'))).join(', ');
@@ -483,6 +528,18 @@ function Sealing({ page, areas, ring, busy, onAct }: {
       )}
       {state !== null && state.open.length > 0 && (
         <span className="wk-warn">{t('pagesAddresses.tree.seal.openArea', { areas: named(state.open) })}</span>
+      )}
+      {sealed && files !== null && files.open > 0 && (
+        <span className="wk-warn" data-files-open="">
+          {t('pagesAddresses.tree.files.open', { count: files.open })}{' '}
+          <button type="button" className="wk-link-btn" disabled={busy || ring === null} onClick={() => void sealFiles()}>{t('pagesAddresses.tree.files.seal')}</button>
+        </span>
+      )}
+      {sealed && files !== null && files.kept > 0 && (
+        <span className="wk-hint" data-files-kept="">
+          {t('pagesAddresses.tree.files.kept', { count: files.kept })}{' '}
+          <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void dropCopies()}>{t('pagesAddresses.tree.files.drop')}</button>
+        </span>
       )}
     </div>
   );

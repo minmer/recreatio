@@ -219,7 +219,8 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
      cogita (a laboratory, a workshop) they still name no defender. */
   const GUARD = [/\bWächter/i, /\bstrażni/i];
   /* The map's namespaces: there the guardians live, and there no martial word may stand (order §1). */
-  const MAP_FILES = /^(cogitaChallenge|cogitaGuardians|cogitaRegions|cogitaMapView|cogitaMapOverlay|cogitaMap3d|cogitaClassMap|cogitaSubWorld|cogitaWorld\w*)\.json$/;
+  /* 2026-12-24 (MOTION-ORDER P6): the guardians' arena between questions (play/arena/) is the map too */
+  const MAP_FILES = /^(cogitaChallenge|cogitaGuardians|cogitaArena|cogitaRegions|cogitaMapView|cogitaMapOverlay|cogitaMap3d|cogitaClassMap|cogitaSubWorld|cogitaWorld\w*)\.json$/;
   const MARTIAL = {
     en: /\b(attack\w*|enem(y|ies)|battle\w*|lost)\b/i,
     de: /angriff|angreif|feind|schlacht|verlor/i,

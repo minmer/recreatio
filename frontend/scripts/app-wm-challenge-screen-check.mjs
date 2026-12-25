@@ -80,6 +80,7 @@ check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wä
   writeFileSync(join(dir, 'entry.tsx'), [
     `export * from '${W}play/challengeBox';`, `export { QuestionScreen, FigureCircle, ringDots, figureColours, RING_DOTS } from '${W}play/QuestionScreen';`,
     `export { startChallenge, nextAsk, lifeOf, GROW_MAX } from '${W}model/challenge';`,
+    `export { CIRCLE_GROW } from '${W}play/QuestionScreen';`,
     `export * from '${H}challengeWorld';`, `export { tFor } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
   ].join('\n'));
   await build({
@@ -143,7 +144,7 @@ check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wä
   const long = screen(Array.from({ length: 20 }, () => ({ warm: false })), { of: 20 });
   check('3 a life of 20: one arc of light and its number, not twenty dots', [/data-ch-arc=""/.test(long), (long.match(/data-ch-light="/g) ?? []).length, />20<\/text>/.test(long)], [true, 0, true]);
   const grown = screen([{ warm: true }], { grown: M.GROW_MAX + 5 });
-  check('3 he grows only up to the limit the screen can show', /data-grown="[1-4]"/.test(grown), true);
+  check('3 he grows only up to the limit the screen can show', [new RegExp(`data-grown="${M.CIRCLE_GROW}"`).test(grown), M.CIRCLE_GROW], [true, 4]);
 }
 
 /* -- 4.–9. In a browser ------------------------------------------------------------------------------------------------------------- */

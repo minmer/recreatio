@@ -21,7 +21,7 @@
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { placeAbove } from '../../../ui/above';
+import { declutterAbove, placeAbove } from '../../../ui/above';
 import { anchorKey, inParent, type MapBoxAt } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
@@ -74,8 +74,9 @@ export interface Map3DProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
-  /** 2026-12-24 (the owner) — close up at rest, the name over the tower nearest the middle of the picture (placed the same way). */
-  readonly name?: MapBoxAt | null;
+  /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
+   *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
+  readonly names?: readonly MapBoxAt[];
   /** 2026-12-24 (order §5) — the paths that answer a tap now (the chosen tower's own); absent or empty: no path is a target. */
   readonly pathPick?: ReadonlySet<string>;
   /** r7 phase 2 — the camera comes from outside (a followed teacher): no gestures, no compass; flies (cuts with reduced motion) there. */
@@ -724,7 +725,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   function placeBox(now: number, M: CamMatrices): void {
     placeOne(now, M, P.current.box ?? null);
     placeOne(now, M, P.current.arrow ?? null);
-    placeOne(now, M, P.current.name ?? null);
+    const names = P.current.names ?? [];
+    for (const nm of names) placeOne(now, M, nm);
+    if (names.length > 0) declutterAbove(names.map((nm) => nm.el.current), [P.current.box?.el.current ?? null, P.current.arrow?.el.current ?? null]);
   }
   function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
     const el = bx?.el.current ?? null, m = model.current, st = stage.current;
@@ -1152,7 +1155,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   }, []);
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
-  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), anchorKey(props.name?.anchor ?? null), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), (props.names ?? []).map((nm) => anchorKey(nm.anchor)).join(' '), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */

@@ -278,7 +278,6 @@ export function schoolYear(today: Date): { from: string; until: string } {
 /** pn=1 … nd=64, wie der Kalender. 1 = poniedziałek … 7 = niedziela. */
 export const weekdayBit = (weekday: number): number => 1 << (Math.min(7, Math.max(1, weekday)) - 1);
 
-export const WEEKDAYS = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'] as const; // i18n-ignore — gespeichert (refText), nicht gezeigt
 
 /** Der Name eines Wochentags (1 = Montag) in der Sprache — aus `Intl`. */
 export const weekdayName = (weekday: number, lang = appLang()): string =>
@@ -420,8 +419,28 @@ export async function addLessonSeries(ring: Ring, input: {
   const had = await lessonSeries(input.classAreaId);
   let n = had.length + 1;
   while (had.some((h) => h.key === `lekcja-${n}`)) n += 1;
-  await saveImportKeys(input.classAreaId, [{ kind: 'appointment', key: `lekcja-${n}`, refId: itemId, refText: `${WEEKDAYS[input.weekday - 1]} ${input.time}` }]);
+  /* 2026-12-25 (Auftrag, Paket 1) — kein Tag und keine Uhrzeit neben dem Schlüssel: der Dienst liest diese Spalte. */
+  await saveImportKeys(input.classAreaId, [{ kind: 'appointment', key: `lekcja-${n}`, refId: itemId, refText: null }]);
   return itemId;
+}
+
+/** Die sieben Tage der Woche, in der Reihenfolge der Auswahl (1 = poniedziałek); gezeigt wird `weekdayName`. */
+export const WEEKDAYS = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'] as const; // i18n-ignore — nur Schlüssel der Auswahl, nie gezeigt
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 2026-12-25 — WIE EINE REIHE HEISST: Wochentag und Uhrzeit, aus ihrem Termin (versiegelt im Kalender der Klasse), nicht
+ * mehr aus dem Schlüssel des Bereichs. Je Termin das erste Vorkommen von einer Woche zurück bis zwei Wochen voraus.
+ */
+export async function lessonLabels(classAreaId: string, now: Date = new Date()): Promise<Map<string, string>> {
+  const slots = await lessonSlotsOf(classAreaId, new Date(now.getTime() - 7 * DAY_MS), new Date(now.getTime() + 14 * DAY_MS));
+  const out = new Map<string, string>();
+  for (const s of [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    const id = s.itemId.toLowerCase();
+    if (!out.has(id)) out.set(id, fmtDate(new Date(s.startsAt), { weekday: 'long', hour: '2-digit', minute: '2-digit' }, appLang()));
+  }
+  return out;
 }
 
 /** Die Termine der Lekcje einer Klasse in einem Zeitraum. */

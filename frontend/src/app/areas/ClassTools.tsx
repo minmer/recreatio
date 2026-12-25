@@ -33,7 +33,7 @@ import { STUDENTS, Tool, type Ctx, type RoleDef } from './kindBase';
 import { ClassJournal, type JournalLesson } from './ClassJournal';
 import { loadImportKeys, saveImportKeys, type ImportKey } from './profile';
 import {
-  addLessonSeries, classesOf, lessonSeries, lessonsOf, programHome, programsIn, programsOfClass, progressLine, progressOf,
+  addLessonSeries, classesOf, lessonLabels, lessonSeries, lessonsOf, programHome, programsIn, programsOfClass, progressLine, progressOf,
   realizationsOf, schoolYear, setProgramClasses, WEEKDAYS, weekdayName
 } from './school';
 import './classes.css';
@@ -211,6 +211,7 @@ function ScheduleTool({ ctx, round, onChanged }: { ctx: Ctx; round: number; onCh
   const classId = ctx.area.areaId;
   const year = useMemo(() => schoolYear(new Date()), []);
   const [series, setSeries] = useState<readonly { key: string; itemId: string; label: string }[] | null>(null);
+  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const [weekday, setWeekday] = useState(1);
   const [time, setTime] = useState('08:00');
   const [minutes, setMinutes] = useState('45');
@@ -220,6 +221,7 @@ function ScheduleTool({ ctx, round, onChanged }: { ctx: Ctx; round: number; onCh
   useEffect(() => {
     let alive = true;
     void lessonSeries(classId).then((found) => { if (alive) setSeries(found); }, () => { if (alive) setSeries([]); });
+    void lessonLabels(classId).then((found) => { if (alive) setLabels(found); }, () => undefined);
     return () => { alive = false; };
   }, [classId, round]);
 
@@ -238,7 +240,7 @@ function ScheduleTool({ ctx, round, onChanged }: { ctx: Ctx; round: number; onCh
       says={t('areasSchool.class.scheduleSays')}>
       {series === null ? <Loading lines={1} /> : series.length > 0 && (
         <ul className="wk-kind-list" data-class-schedule="">
-          {series.map((s) => <li key={s.key}>{s.label || s.key}</li>)}
+          {series.map((s) => <li key={s.key}>{labels.get(s.itemId.toLowerCase()) ?? (s.label || s.key)}</li>)}
         </ul>
       )}
       <form className="wk-kind-form" data-class-schedule-form="" onSubmit={(e) => { e.preventDefault(); add(); }}>

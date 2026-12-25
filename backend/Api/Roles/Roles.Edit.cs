@@ -255,6 +255,14 @@ public static partial class Roles
             return;
         }
 
+        /* 2026-12-25 — „Tylko ja" geht mit keiner Rolle weiter: was eine Person mit eigenem Bereich erreicht, hält nur ihr Konto. */
+        if (holder.Kind != "account" && await Area.ReachesPersonalAsync(connection, tx, id, ctx.RequestAborted))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
+            return;
+        }
+
         /*
          * DIESELBE ART ZWEIMAL ist dieselbe Zusage doppelt — und bleibt
          * abgelehnt. VERSCHIEDENE Arten nebeneinander sind dagegen sinnvoll:

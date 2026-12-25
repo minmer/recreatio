@@ -24,11 +24,11 @@
       "form": "People from a form (without an account) will see the page only once the form gives them a role with one of these areas and someone from the office passes them the key.",
       "single": "A module from this page can't stand on any other page.",
       "lost": "If all keys are lost, the page can't be read — a database backup won't restore it.",
-      "files": "Images and files of this page are not encrypted (yet).",
+      "files": "Images and files of this page are encrypted too. Files that are already there are encrypted beside the open copy; the open copy stays on the server until you delete it here.",
       "confirm": "Encrypt",
       "sealing": "Encrypting the page…",
       "renewing": "Renewing the page key…",
-      "check": "Encrypted — only people with the key of its areas read the page's content; the server doesn't know it (images and files are not encrypted yet)",
+      "check": "Encrypted — only people with the key of its areas read the page's content, images and files; the server doesn't know them",
       "needKey": "Encryption needs the account key — sign in again.",
       "unwrapped": "Without the page key: {areas}. People only from these areas won't open it until someone with their key renews the page key.",
       "renew": "Renew key",
@@ -53,7 +53,31 @@
     "addChildPlaceholder": "classes",
     "addWill": "<code>{path}</code> will be created — without a code, because you run what is above.",
     "who": "Who will be responsible",
-    "creating": "Creating…"
+    "creating": "Creating…",
+    "files": {
+      "open": {
+        "one": "{count} file of this page lies open on the server.",
+        "other": "{count} files of this page lie open on the server."
+      },
+      "seal": "Encrypt them",
+      "sealing": "Encrypting the files and comparing them…",
+      "failed": {
+        "one": "{count} file could not be encrypted — it stays open. Try again later.",
+        "other": "{count} files could not be encrypted — they stay open. Try again later."
+      },
+      "kept": {
+        "one": "{count} file is encrypted and checked; its open copy is no longer given out, but still lies on the server.",
+        "other": "{count} files are encrypted and checked; their open copies are no longer given out, but still lie on the server."
+      },
+      "drop": "Delete the open copies",
+      "dropping": "Deleting the open copies…",
+      "dropTitle": "Delete the open copies?",
+      "dropBody": {
+        "one": "The encrypted file stays and the page shows it as before. The open copy is deleted from the server — after that, the file can be read only with the page's key.",
+        "other": "The {count} encrypted files stay and the page shows them as before. The open copies are deleted from the server — after that, the files can be read only with the page's key."
+      },
+      "dropConfirm": "Delete"
+    }
   },
   "lede": "The same page can have more than one entrance: a shorter address inside recreatio.pl or its own domain. The content stays where it was — the entrance only points to it.",
   "aliases": "Aliases",

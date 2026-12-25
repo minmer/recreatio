@@ -15,7 +15,7 @@ import type { Card } from '../../cardBasics';
 import { CardFace, type CardStats } from '../../CardFace';
 import type { Outcome } from '../../check';
 import type { CogitaLibrary } from '../../store';
-import { GROW_CAP, guardianColour, hashOf } from '../map3d/m3Guardians';
+import { guardianColour, hashOf } from '../map3d/m3Guardians';
 import './challenge.css';
 
 /** Who sits in the circle. */
@@ -70,12 +70,17 @@ function arcPath(r: number, share: number): string {
   return `M 0 ${-r} A ${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`;
 }
 
+/** How many growth steps the circle shows (challenge.css: data-grown 1 … 4). */
+export const CIRCLE_GROW = 4;
+
 /** The circle's picture: the figure (feet, body, head — the front view of `personSpheres(-1)`), the ring and its lights. */
 export function FigureCircle({ figure }: { readonly figure: CircleFigure }) {
   const c = figureColours(figure);
   const n = figure.lights.length;
   const warm = figure.lights.filter((l) => l.warm).length;
-  const grown = Math.max(0, Math.min(GROW_CAP, Math.round(figure.grown ?? 0)));
+  /* The circle's own limit: the four steps challenge.css can show inside the ring (the world's GROW_CAP grew to 5 with MOTION-ORDER W5;
+     a fifth step here would fall back to no growth at all and the figure would cover the lights on the ring). */
+  const grown = Math.max(0, Math.min(CIRCLE_GROW, Math.round(figure.grown ?? 0)));
   const R = 27;
   const dots = n <= RING_DOTS ? ringDots(n, R) : [];
   const dotR = n <= 7 ? 3.5 : 2.5;

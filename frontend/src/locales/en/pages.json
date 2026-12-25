@@ -225,7 +225,12 @@
     "soundOption": "— a sound from this page —",
     "mediaHint": "The page's files are public like the page itself (up to 30 MB).",
     "uploadVideo": "Upload video (public, up to 30 MB)",
-    "uploadSound": "Upload sound (public, up to 30 MB)"
+    "uploadSound": "Upload sound (public, up to 30 MB)",
+    "imagesSealedHint": "The page is encrypted — its images are encrypted in this browser before upload; only people with the page's key see them (up to 8 MB: JPEG, PNG, WebP, GIF, AVIF).",
+    "filesSealedHint": "The page is encrypted — its files are encrypted in this browser before upload; only people with the page's key can download them (up to 25 MB).",
+    "mediaSealedHint": "The page is encrypted — its videos and sounds are encrypted in this browser before upload (up to 30 MB).",
+    "uploadVideoSealed": "Upload video (encrypted, up to 30 MB)",
+    "uploadSoundSealed": "Upload sound (encrypted, up to 30 MB)"
   },
   "needs": {
     "notList": "\"images\" is not a list — file descriptions skipped.",
@@ -458,5 +463,9 @@
     "valuePlaceholder": "e.g. yes",
     "set": "Set",
     "hashHint": "Only a fingerprint of the value is stored on the map, not the value itself — the page map is public. Letter case and spaces at the edges don't matter."
+  },
+  "sealedFiles": {
+    "missing": "A file of this page is missing on the server.",
+    "cannotOpen": "A file of this page is encrypted with a key this browser doesn't have — it can't be opened or re-encrypted."
   }
 }

@@ -10,6 +10,11 @@
  * <b>Derselbe Zug erneuert den Schlüssel</b>, wenn sich die Bereiche der Seite
  * ändern: wer aus ihnen fällt, hatte den alten — der neue geht nur noch an die,
  * die bleiben und dazukommen.
+ *
+ * <b>0155 — die Dateien gehen mit</b> (`pageFileSeal.ts`): versiegeln versiegelt
+ * die offenen daneben (die offene Abschrift bleibt, bis der Eigentümer sie
+ * löscht), ein neuer Schlüssel verpackt die Hüllen der versiegelten neu, wieder
+ * öffnen öffnet sie zuerst.
  */
 
 import { forgetLoadedPageKeys, loadPage, pageKeyOf, type PageContent } from './page';
@@ -20,6 +25,7 @@ import type { Ring } from '../core/keys';
 import { WorkspaceError } from '../core/session';
 import { changeCall, changeThing } from '../roles/change';
 import { t } from '../core/i18n';
+import { openSealedFiles, rewrapMeta, sealOpenFiles } from './pageFileSeal';
 
 export interface SealOutcome {
   /** Versiegelt (mit dieser Fassung) — oder wieder offen. */
@@ -27,6 +33,8 @@ export interface SealOutcome {
   readonly version: number | null;
   /** Bereiche der Seite, für die dieser Browser den Schlüssel nicht verpacken konnte. */
   readonly missing: readonly string[];
+  /** 0155 — die offenen Dateien, die dabei versiegelt wurden, und die, bei denen es nicht ging. */
+  readonly files?: { readonly sealed: number; readonly failed: number };
 }
 
 /** Die Seite, wie sie jetzt ist — offen. Ohne Schlüssel einer versiegelten Seite geht es nicht weiter. */
@@ -52,6 +60,15 @@ export async function sealPage(path: string, areas: readonly string[], ownerRole
   if (made.wraps.length === 0) throw new WorkspaceError(t('pages.sealed.noAreaKey'));
 
   const key: PageKey = made.key;
+
+  /* 0155 — die versiegelten Dateien bleiben, wie sie sind; nur ihre Hüllen kommen unter den neuen Schlüssel. */
+  const old = pageKeyOf(path);
+  const files = page.seal == null ? [] : await Promise.all((page.files ?? []).map(async (one) => ({
+    id: one.id,
+    meta: old === null ? null : await rewrapMeta(old, key, one.id, one.m)
+  })));
+  if (files.some((one) => one.meta === null)) throw new WorkspaceError(t('pages.sealedFiles.cannotOpen'));
+
   const piece = (label: ReturnType<typeof sealAad.title>, text: string | null | undefined) =>
     text == null ? Promise.resolve(null) : sealPiece(key, label, text);
 
@@ -67,18 +84,23 @@ export async function sealPage(path: string, areas: readonly string[], ownerRole
       layout: await sealPiece(key, sealAad.layout(part.id, version), part.layout),
       config: part.kind === 'form' ? null : await piece(sealAad.config(part, version), part.config)
     }))),
-    menu: await piece(sealAad.menu(key.id, version), menu)
+    menu: await piece(sealAad.menu(key.id, version), menu),
+    files
   };
 
   await changeCall(changeThing.page(path), 'page-seal', `/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
-  forgetLoadedPageKeys();
-  return { sealed: true, version, missing: made.missing };
+  forgetLoadedPageKeys({ keepFiles: true });
+  /* Die offenen Dateien gleich daneben versiegeln — unter dem neuen Schlüssel (die Seite wird dafür neu geöffnet). */
+  return { sealed: true, version, missing: made.missing, files: await sealOpenFiles(path) };
 }
 
 /** WIEDER ÖFFNEN: alles offen zurück, der Schlüssel geht. */
 export async function unsealPage(path: string): Promise<SealOutcome> {
   const { page, menu } = await current(path);
   if (pageKeyOf(path) === null && page.seal != null) throw new WorkspaceError(t('pages.sealed.noKey'));
+
+  /* 0155 — erst die Dateien: der Dienst öffnet keine Seite, deren Dateien noch versiegelt sind. */
+  await openSealedFiles(path);
 
   const body = {
     seal: null,
@@ -92,7 +114,7 @@ export async function unsealPage(path: string): Promise<SealOutcome> {
   };
 
   await changeCall(changeThing.page(path), 'page-seal', `/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
-  forgetLoadedPageKeys();
+  forgetLoadedPageKeys({ keepFiles: true });
   return { sealed: false, version: null, missing: [] };
 }
 

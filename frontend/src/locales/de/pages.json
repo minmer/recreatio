@@ -225,7 +225,12 @@
     "soundOption": "— ein Ton dieser Seite —",
     "mediaHint": "Die Dateien der Seite sind öffentlich wie die Seite selbst (bis 30 MB).",
     "uploadVideo": "Video hochladen (öffentlich, bis 30 MB)",
-    "uploadSound": "Ton hochladen (öffentlich, bis 30 MB)"
+    "uploadSound": "Ton hochladen (öffentlich, bis 30 MB)",
+    "imagesSealedHint": "Die Seite ist verschlüsselt — ihre Bilder werden vor dem Hochladen in diesem Browser verschlüsselt; sehen können sie nur Personen mit dem Schlüssel der Seite (bis 8 MB: JPEG, PNG, WebP, GIF, AVIF).",
+    "filesSealedHint": "Die Seite ist verschlüsselt — ihre Dateien werden vor dem Hochladen in diesem Browser verschlüsselt; herunterladen können sie nur Personen mit dem Schlüssel der Seite (bis 25 MB).",
+    "mediaSealedHint": "Die Seite ist verschlüsselt — ihre Filme und Klänge werden vor dem Hochladen in diesem Browser verschlüsselt (bis 30 MB).",
+    "uploadVideoSealed": "Film hochladen (verschlüsselt, bis 30 MB)",
+    "uploadSoundSealed": "Klang hochladen (verschlüsselt, bis 30 MB)"
   },
   "needs": {
     "notList": "\"images\" ist keine Liste — Dateibeschreibungen übersprungen.",
@@ -458,5 +463,9 @@
     "valuePlaceholder": "z. B. ja",
     "set": "Setzen",
     "hashHint": "Auf der Karte wird nur ein Fingerabdruck des Werts gespeichert, nicht der Wert selbst — die Karte der Seite ist öffentlich. Groß- und Kleinschreibung und Leerzeichen am Rand spielen keine Rolle."
+  },
+  "sealedFiles": {
+    "missing": "Eine Datei dieser Seite fehlt auf dem Server.",
+    "cannotOpen": "Eine Datei dieser Seite ist mit einem Schlüssel verschlüsselt, den dieser Browser nicht hat — sie lässt sich weder öffnen noch neu verschlüsseln."
   }
 }

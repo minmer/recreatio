@@ -65,7 +65,9 @@
       "other": "Link „{label}“ · {count} Personen"
     },
     "linkNoLabel": "ohne Namen",
-    "accountNoName": "Ein Konto ohne Namen"
+    "accountNoName": "Ein Konto ohne Namen",
+    "window": "Fenster der Gruppe",
+    "openNamed": "Fenster der Gruppe {name} öffnen"
   },
   "section": {
     "cameIn": "Wie die Person hereinkam",

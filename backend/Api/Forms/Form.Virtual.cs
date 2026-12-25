@@ -392,6 +392,13 @@ public static partial class Form
             return;
         }
 
+        /* 2026-12-25 — ein Formular in „Tylko ja" bekommt keine kleinen Bereiche: sie nähmen andere auf. */
+        if (await Area.PersonalOwnerAsync(connection, formArea, ctx.RequestAborted) is not null)
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
+            return;
+        }
+
         await using (var kind = new SqlCommand("SELECT kind, extends_id FROM app.module WHERE id = @id;", connection))
         {
             kind.Parameters.AddWithValue("@id", sheet.ModuleId);

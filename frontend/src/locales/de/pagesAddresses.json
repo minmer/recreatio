@@ -24,11 +24,11 @@
       "form": "Personen aus einem Formular (ohne Konto) sehen die Seite erst, wenn das Formular ihnen eine Rolle mit einem dieser Bereiche gibt und jemand aus dem Büro ihnen den Schlüssel weitergibt.",
       "single": "Ein Modul dieser Seite kann auf keiner anderen Seite stehen.",
       "lost": "Gehen alle Schlüssel verloren, lässt sich die Seite nicht mehr lesen — eine Sicherung der Datenbank stellt sie nicht wieder her.",
-      "files": "Bilder und Dateien dieser Seite sind (noch) nicht verschlüsselt.",
+      "files": "Bilder und Dateien dieser Seite werden mitverschlüsselt. Dateien, die schon da sind, werden neben der offenen Kopie verschlüsselt; die offene Kopie bleibt auf dem Server, bis du sie hier löschst.",
       "confirm": "Verschlüsseln",
       "sealing": "Seite wird verschlüsselt…",
       "renewing": "Schlüssel der Seite wird erneuert…",
-      "check": "Verschlüsselt — den Inhalt der Seite lesen nur Personen mit dem Schlüssel ihrer Bereiche; der Server kennt ihn nicht (Bilder und Dateien noch nicht verschlüsselt)",
+      "check": "Verschlüsselt — Inhalt, Bilder und Dateien der Seite lesen nur Personen mit dem Schlüssel ihrer Bereiche; der Server kennt sie nicht",
       "needKey": "Zum Verschlüsseln braucht es den Schlüssel des Kontos — melde dich erneut an.",
       "unwrapped": "Ohne Schlüssel der Seite: {areas}. Personen nur aus diesen Bereichen öffnen sie nicht, bis jemand mit ihrem Schlüssel den Schlüssel der Seite erneuert.",
       "renew": "Schlüssel erneuern",
@@ -53,7 +53,31 @@
     "addChildPlaceholder": "klassen",
     "addWill": "Es entsteht <code>{path}</code> — ohne Code, weil du führst, was darüber liegt.",
     "who": "Wer verantwortlich sein wird",
-    "creating": "Wird angelegt…"
+    "creating": "Wird angelegt…",
+    "files": {
+      "open": {
+        "one": "{count} Datei dieser Seite liegt offen auf dem Server.",
+        "other": "{count} Dateien dieser Seite liegen offen auf dem Server."
+      },
+      "seal": "Verschlüsseln",
+      "sealing": "Dateien werden verschlüsselt und verglichen…",
+      "failed": {
+        "one": "{count} Datei ließ sich nicht verschlüsseln — sie bleibt offen. Versuche es später noch einmal.",
+        "other": "{count} Dateien ließen sich nicht verschlüsseln — sie bleiben offen. Versuche es später noch einmal."
+      },
+      "kept": {
+        "one": "{count} Datei ist verschlüsselt und geprüft; ihre offene Kopie geht nicht mehr hinaus, liegt aber noch auf dem Server.",
+        "other": "{count} Dateien sind verschlüsselt und geprüft; ihre offenen Kopien gehen nicht mehr hinaus, liegen aber noch auf dem Server."
+      },
+      "drop": "Offene Kopien löschen",
+      "dropping": "Offene Kopien werden gelöscht…",
+      "dropTitle": "Offene Kopien löschen?",
+      "dropBody": {
+        "one": "Die verschlüsselte Datei bleibt, und die Seite zeigt sie wie bisher. Die offene Kopie wird vom Server gelöscht — danach lässt sich die Datei nur noch mit dem Schlüssel der Seite lesen.",
+        "other": "Die {count} verschlüsselten Dateien bleiben, und die Seite zeigt sie wie bisher. Die offenen Kopien werden vom Server gelöscht — danach lassen sich die Dateien nur noch mit dem Schlüssel der Seite lesen."
+      },
+      "dropConfirm": "Löschen"
+    }
   },
   "lede": "Dieselbe Seite kann mehr als einen Eingang haben: eine kürzere Adresse in recreatio.pl oder eine eigene Domain. Der Inhalt bleibt, wo er war — der Eingang zeigt nur darauf.",
   "aliases": "Aliasse",

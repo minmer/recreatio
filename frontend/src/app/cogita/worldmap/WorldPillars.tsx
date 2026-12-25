@@ -48,7 +48,7 @@ import { PATH_PX } from './map3d/m3Own';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
-import { placeAbove } from '../../ui/above';
+import { declutterAbove, placeAbove } from '../../ui/above';
 import { basins2D } from './regions/basinClock';
 import { anchorKey, inParent, type MapBoxAt } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
@@ -264,8 +264,9 @@ export interface PillarsProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
-  /** 2026-12-24 (the owner) — close up at rest, the name over the tower nearest the middle of the picture (placed the same way). */
-  readonly name?: MapBoxAt | null;
+  /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
+   *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
+  readonly names?: readonly MapBoxAt[];
   /** r8 Part 1 — how far the host's controls cover the stage's edges: flights fit the free part, the tower's buttons stay clear. */
   readonly insetRef?: { readonly current: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } };
   readonly compact?: boolean;
@@ -541,9 +542,11 @@ const rgSharesAt = (e: { readonly from: readonly [number, number, number]; reado
 const ZOOM_IN_MORE = 1.8;
 const ZOOM_OUT_MORE = 0.5;
 const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
+/** No names above things (the default). */
+export const NO_NAMES: readonly MapBoxAt[] = [];
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, name = null, compact = false, full = false,
+  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, names = NO_NAMES, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
     palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages, tools = true } = props;
   const pausedRef = useRef(paused);
@@ -569,7 +572,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const gridRef = useRef<PickGrid | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boxNow = useRef<readonly (MapBoxAt | null)[]>([]);
-  boxNow.current = [box, arrow, name];
+  boxNow.current = [box, arrow, ...names];
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   /* Die Scheiben der Welt (Säulen und Haus) — für Einpassen und Zoomgrenze. */
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
@@ -2005,6 +2008,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true }, undefined, { width: (bel.offsetParent as HTMLElement | null)?.clientWidth ?? canvas.clientWidth });
       if (bx === boxNow.current[0]) canvas.dataset.wmBox = anchorKey(a);
     }
+    if (boxNow.current.length > 2) declutterAbove(boxNow.current.slice(2).map((bx) => bx?.el.current ?? null), [boxNow.current[0]?.el.current ?? null, boxNow.current[1]?.el.current ?? null]);
     canvas.dataset.wmMs = (performance.now() - t0).toFixed(2);
     canvas.dataset.wmPillar = pillarWidth.toFixed(3);
     canvas.dataset.wmRadius = (scene.places.length === 0 ? 0 : scene.places[0].r * pillarWidth * v.s).toFixed(2);

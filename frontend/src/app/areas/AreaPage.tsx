@@ -34,6 +34,7 @@ import { AREA_TABS, type AreaTab, KIND_NAME, LEVEL_NAME, OTHER_LEVEL } from './a
 import { ManagedBy } from '../communities/ManagedBy';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
+import { GroupButton } from '../people/GroupButton';
 
 /* -- Ein Bereich, ganz ------------------------------------------------------ */
 
@@ -254,9 +255,15 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
           {area.myLevel === null ? '' : t('areas.page.you', { level: LEVEL_NAME[area.myLevel] })}
           {parent !== null && <> · {t('areas.page.inside')} <a href={viewPath('areas', parent.areaId)}>{parent.name}</a></>}
         </>}
-        actions={area.mayCertify && area.personal !== true ? (
-          <ShareButton who={who} label={t('areas.page.share')} className="wk-btn"
-            target={{ title: area.name, aim: null, areaIds: [area.areaId] }} />
+        actions={area.personal !== true && area.ownChat !== 'direct' ? (
+          <>
+            {/* 2026-12-25 — das Fenster der Gruppe: wer hier ist und was hier liegt, über dieser Seite. */}
+            <GroupButton areaId={area.areaId} name={area.name} />
+            {area.mayCertify && (
+              <ShareButton who={who} label={t('areas.page.share')} className="wk-btn"
+                target={{ title: area.name, aim: null, areaIds: [area.areaId] }} />
+            )}
+          </>
         ) : undefined}
       />
 

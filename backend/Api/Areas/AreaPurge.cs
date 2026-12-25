@@ -120,10 +120,7 @@ internal static class AreaPurge
         }
         foreach (var id in left.Libraries) Library.DropFiles(config, id);
         foreach (var id in left.Phones) Phone.DropFiles(config, id);
-        foreach (var id in left.PageImages)
-        {
-            try { File.Delete(PageImage.FileOf(config, id)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        }
+        foreach (var id in left.PageImages) PageImage.DeleteFiles(config, id);
     }
 
     /// <summary>

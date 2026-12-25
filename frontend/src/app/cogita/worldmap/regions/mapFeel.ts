@@ -110,3 +110,22 @@ export function noteMovingFrame(now: number): void {
   frameN += 1;
 }
 export const weakMotion = (): boolean => frameN >= 12 && frameEma > 1000 / 30;
+
+/*
+ * 2026-12-25 (the owner: "the small info with the name … for most of the towers in the centre, or the regions in the centre, so that I
+ * see: here is what I'm searching for") — WHICH THINGS NAME THEMSELVES at rest: those whose place lies in the middle of the visible
+ * ground (an ellipse of NAME_SHARE of its width and height round the ground point under the middle of the picture), the nearest first,
+ * at most `max`. The pictures then drop a name that would cover a nearer one (`declutterAbove`, ui/above.ts). Pure.
+ */
+export const NAME_SHARE = 0.34;
+export const NAMES_WIDE = 8, NAMES_NARROW = 5;
+export function namesInMiddle(view: GroundView, cands: readonly { readonly key: string; readonly x: number; readonly y: number }[], max: number, share = NAME_SHARE): string[] {
+  const ax = Math.max(1e-6, (view.x1 - view.x0) * share), ay = Math.max(1e-6, (view.y1 - view.y0) * share);
+  const inside: { readonly key: string; readonly d: number }[] = [];
+  for (const c of cands) {
+    const dx = (c.x - view.cx) / ax, dy = (c.y - view.cy) / ay, d = dx * dx + dy * dy;
+    if (d <= 1) inside.push({ key: c.key, d });
+  }
+  inside.sort((a, b) => a.d - b.d || (a.key < b.key ? -1 : 1));
+  return inside.slice(0, Math.max(0, max)).map((c) => c.key);
+}

@@ -126,7 +126,7 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
                 : <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => setDraft(removeUnit(draft, selected))}>{t('communities.view.dissolveUnit')}</button>
             )}
           </div>
-          <UnitSettings doc={draft} unitKey={selected} onChange={setDraft} onOpen={(k) => go('jednostka', k)} areaHref={areaHref(selected)} />
+          <UnitSettings doc={draft} unitKey={selected} onChange={setDraft} onOpen={(k) => go('jednostka', k)} areaHref={areaHref(selected)} areaId={stored.state.units[selected] ?? null} />
         </>
       )}
 

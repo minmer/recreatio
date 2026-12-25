@@ -7,6 +7,7 @@ import { isLang, type Lang } from '../../core/i18n';
 import { type MotionUse, motionsJson, readMotions } from '../motion/motion';
 import { pageStyleJson, readPageStyle, type PageStyle } from '../pageStyle';
 import { record } from '../../core/jsonKit';
+import { openedFile } from '../openedFiles';
 
 /* -- Schichten ---------------------------------------------------------------- */
 
@@ -313,7 +314,8 @@ export function showPreviewFiles(files: ReadonlyMap<string, string>): void {
 export function imageUrl(url: string): string {
   const own = /^page-image:([0-9a-f-]{36})$/i.exec(url.trim());
   if (own === null) return url.trim();
-  return previewFiles.get(own[1].toLowerCase()) ?? `${API}/page-image/${own[1]}`;
+  /* 0155 — eine versiegelte Datei, in diesem Tab geöffnet: ihre Adresse im Browser. */
+  return previewFiles.get(own[1].toLowerCase()) ?? openedFile(own[1])?.url ?? `${API}/page-image/${own[1]}`;
 }
 
 /* -- Das Thema ------------------------------------------------------------------ */

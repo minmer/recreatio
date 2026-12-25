@@ -24,11 +24,11 @@
       "form": "Osoby z formularza (bez konta) zobaczą stronę dopiero wtedy, gdy formularz daje im rolę z jednym z tych obszarów i ktoś z obsługi przekaże im klucz.",
       "single": "Moduł z tej strony nie może stać na żadnej innej stronie.",
       "lost": "Gdy zginą wszystkie klucze, strony nie da się odczytać — kopia bazy jej nie odtworzy.",
-      "files": "Obrazy i pliki tej strony nie są (jeszcze) szyfrowane.",
+      "files": "Obrazy i pliki tej strony też zostaną zaszyfrowane. Pliki, które już są, zostaną zaszyfrowane obok otwartej kopii; otwarta kopia zostaje na serwerze, dopóki jej tu nie usuniesz.",
       "confirm": "Zaszyfruj",
       "sealing": "Szyfrowanie strony…",
       "renewing": "Odnawianie klucza strony…",
-      "check": "Zaszyfrowana — treść strony czytają tylko osoby z kluczem jej obszarów; serwer jej nie zna (obrazów i plików jeszcze nie szyfruje)",
+      "check": "Zaszyfrowana — treść, obrazy i pliki strony czytają tylko osoby z kluczem jej obszarów; serwer ich nie zna",
       "needKey": "Do szyfrowania potrzebny jest klucz konta — zaloguj się ponownie.",
       "unwrapped": "Bez klucza strony: {areas}. Osoby tylko z tych obszarów jej nie otworzą, dopóki ktoś z ich kluczem nie odnowi klucza strony.",
       "renew": "Odnów klucz",
@@ -53,7 +53,39 @@
     "addChildPlaceholder": "klasy",
     "addWill": "Powstanie <code>{path}</code> — bez kodu, bo prowadzisz to, co wyżej.",
     "who": "Kto będzie odpowiadał",
-    "creating": "Zakładanie…"
+    "creating": "Zakładanie…",
+    "files": {
+      "open": {
+        "one": "{count} plik tej strony leży na serwerze otwarty.",
+        "few": "{count} pliki tej strony leżą na serwerze otwarte.",
+        "many": "{count} plików tej strony leży na serwerze otwartych.",
+        "other": "{count} pliku tej strony leży na serwerze otwarte."
+      },
+      "seal": "Zaszyfruj je",
+      "sealing": "Szyfrowanie i porównywanie plików…",
+      "failed": {
+        "one": "{count} pliku nie udało się zaszyfrować — zostaje otwarty. Spróbuj później.",
+        "few": "{count} plików nie udało się zaszyfrować — zostają otwarte. Spróbuj później.",
+        "many": "{count} plików nie udało się zaszyfrować — zostają otwarte. Spróbuj później.",
+        "other": "{count} pliku nie udało się zaszyfrować — zostają otwarte. Spróbuj później."
+      },
+      "kept": {
+        "one": "{count} plik jest zaszyfrowany i sprawdzony; jego otwarta kopia już nie wychodzi, ale leży jeszcze na serwerze.",
+        "few": "{count} pliki są zaszyfrowane i sprawdzone; ich otwarte kopie już nie wychodzą, ale leżą jeszcze na serwerze.",
+        "many": "{count} plików jest zaszyfrowanych i sprawdzonych; ich otwarte kopie już nie wychodzą, ale leżą jeszcze na serwerze.",
+        "other": "{count} pliku jest zaszyfrowane i sprawdzone; ich otwarte kopie już nie wychodzą, ale leżą jeszcze na serwerze."
+      },
+      "drop": "Usuń otwarte kopie",
+      "dropping": "Usuwanie otwartych kopii…",
+      "dropTitle": "Usunąć otwarte kopie?",
+      "dropBody": {
+        "one": "Zaszyfrowany plik zostaje, a strona pokazuje go jak dotąd. Otwarta kopia zostanie usunięta z serwera — potem plik da się odczytać tylko kluczem strony.",
+        "few": "{count} zaszyfrowane pliki zostają, a strona pokazuje je jak dotąd. Otwarte kopie zostaną usunięte z serwera — potem pliki da się odczytać tylko kluczem strony.",
+        "many": "{count} zaszyfrowanych plików zostaje, a strona pokazuje je jak dotąd. Otwarte kopie zostaną usunięte z serwera — potem pliki da się odczytać tylko kluczem strony.",
+        "other": "{count} pliku zaszyfrowanego zostaje, a strona pokazuje je jak dotąd. Otwarte kopie zostaną usunięte z serwera — potem pliki da się odczytać tylko kluczem strony."
+      },
+      "dropConfirm": "Usuń"
+    }
   },
   "lede": "Ta sama strona może mieć więcej niż jedno wejście: krótszy adres wewnątrz recreatio.pl albo własną domenę. Treść zostaje tam, gdzie była — wejście tylko na nią wskazuje.",
   "aliases": "Aliasy",

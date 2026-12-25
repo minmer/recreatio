@@ -309,7 +309,7 @@ public static partial class Reports
             case "page":
                 /* Der Inhalt geht (Bausteine ohne Bereich mit, Dateien der Seite auch); die Adresse bleibt vergeben. */
                 foreach (var image in await IdList("SELECT id FROM app.page_image WHERE slug_id = @id;"))
-                    files.Add(PageImage.FileOf(config, image));
+                    files.AddRange(PageImage.FilesOf(config, image));
                 await Run("""
                     DECLARE @mods TABLE (id uniqueidentifier);
                     INSERT INTO @mods SELECT p.module_id FROM app.slug_part p JOIN app.module m ON m.id = p.module_id
@@ -342,7 +342,7 @@ public static partial class Reports
                 break;
 
             case "file":
-                files.Add(PageImage.FileOf(config, id));
+                files.AddRange(PageImage.FilesOf(config, id));
                 await Run("UPDATE app.slug_page SET image_id = NULL WHERE image_id = @id; DELETE FROM app.page_image WHERE id = @id;");
                 break;
 

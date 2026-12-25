@@ -87,7 +87,7 @@ import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HouseArrow } from './HouseArrow';
 import { anchorKey, type BoxAnchor, type MapBoxAt } from './boxAnchor';
-import { BOX_FRESH_MS, fillOf, levelRegion, MOMENT_MS, MOMENT_QUICK_MS, rightPlan, SETTLE_MS, tapSlop, TOWER_HIT_PX, W_MS, weakMotion, wrongPlanEnd, type MomentPlan } from './mapFeel';
+import { BOX_FRESH_MS, fillOf, levelRegion, MOMENT_MS, MOMENT_QUICK_MS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, rightPlan, SETTLE_MS, tapSlop, TOWER_HIT_PX, W_MS, weakMotion, wrongPlanEnd, type GroundView, type MomentPlan } from './mapFeel';
 import { dragThrough, dropLeaving, leaveAbove } from '../../../ui/above';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
@@ -263,6 +263,8 @@ function LevelBack({ onBack }: { readonly onBack: () => void }) {
 
 const LENS_OF: Readonly<Record<LayerItem['kind'], Lens>> = { story: 'stories', lesson: 'lesson', lab: 'map' };
 const NO_IDS: ReadonlySet<string> = new Set();
+/** No names in the middle of the picture. */
+const NO_NAME_KEYS: readonly string[] = [];
 const NO_LEAD: ReadonlyMap<string, string> = new Map();
 
 /** What the sheet is about: one shape for every panel (station, item, region, Start, world). */
@@ -399,7 +401,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const lessonIds = data.lessonIds ?? NO_IDS;
   const leadBy = data.leadBy ?? NO_LEAD;
   const [hint, setHint] = useState<Hint | null>(null);
-  const [centreTower, setCentreTower] = useState<string | null>(null);
+  /** 2026-12-25 — the things in the middle of the picture that name themselves at rest (`place:<id>` / `region:<key>`, nearest first). */
+  const [centreNames, setCentreNames] = useState<readonly string[]>(NO_NAME_KEYS);
   /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — 2026-12-24: her box above her head. */
   const [walkerCard, setWalkerCard] = useState<{ readonly id: string } | null>(null);
   const hintRef = useRef<Hint | null>(null);
@@ -2261,9 +2264,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const arrowKey = nextKey !== null && box?.key !== nextKey && !book && moreSpec === null && !covering ? nextKey : null;
   const arrowEl = useRef<HTMLDivElement | null>(null);
-  const nameEl = useRef<HTMLDivElement | null>(null);
-  const centreShown = centreTower !== null && !chosenHeld && !covering && !book && moreSpec === null && arrowKey !== `place:${centreTower}` && map.towers.has(centreTower) ? centreTower : null;
-  const nameAt = useMemo((): MapBoxAt | null => (centreShown === null ? null : { anchor: { kind: 'tower', id: centreShown }, el: nameEl }), [centreShown]);
+  /* The names in the middle (see `nameIn`): hidden while something is chosen or covers the map; never on the thing of the arrow. */
+  const nameRefs = useRef(new Map<string, { current: HTMLDivElement | null }>());
+  const nameRef = (k: string): { current: HTMLDivElement | null } => { let r = nameRefs.current.get(k); if (r === undefined) { r = { current: null }; nameRefs.current.set(k, r); } return r; };
+  const namesShown = !chosenHeld && !covering && !book && moreSpec === null
+    ? centreNames.filter((k) => k !== arrowKey && (k.startsWith('place:') ? map.towers.has(k.slice(6)) : map.nodes.has(k.slice(7))))
+    : NO_NAME_KEYS;
+  const namesKey = namesShown.join(' ');
+  const namesAt = useMemo((): readonly MapBoxAt[] => namesShown.flatMap((k) => { const a = anchorOfKey(k); return a === null ? [] : [{ anchor: a, el: nameRef(k) }]; }), [namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrowAt = useMemo((): MapBoxAt | null => { const a = arrowKey === null ? null : anchorOfKey(arrowKey); return a === null ? null : { anchor: a, el: arrowEl }; }, [arrowKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* §7 — on opening, the next step's box is open (not for a new person: only the house's arrow; not while a teacher leads). */
@@ -2332,6 +2340,34 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const settleRef = useRef<() => void>(() => undefined);
   const settleSoon = () => { window.clearTimeout(settleTm.current); settleTm.current = window.setTimeout(() => settleRef.current(), SETTLE_MS); };
   useEffect(() => () => window.clearTimeout(settleTm.current), []);
+  /*
+    2026-12-24/25 (the owner: "the small info with the name … for most of the towers in the centre, or the regions in the centre, so that
+    I see: here is what I'm searching for") — at rest the things in the middle of the picture name themselves: close up among towers (the
+    view stands in the deepest region under its middle) the towers there, further out the regions one level below the one the view stands
+    in (`namesInMiddle`, mapFeel.ts; the pictures drop one that would cover a nearer one). No movement: a name is there or not.
+  */
+  const nameIn = (v: GroundView, target: string | null): void => {
+    const fid = fieldAt(island.fields, v.cx, v.cy);
+    const leaf = fid === null ? undefined : map.leafOf.get(fid);
+    const max = (stageRef.current?.clientWidth ?? 1024) >= 600 ? NAMES_WIDE : NAMES_NARROW;
+    const cands: { key: string; x: number; y: number }[] = [];
+    if (leaf !== undefined && target !== null && leaf === target) {
+      for (const [id, xy] of island.pos) if (map.towers.has(id)) cands.push({ key: `place:${id}`, x: xy[0], y: xy[1] });
+    } else {
+      const kids = target === null ? map.regions.map((r) => r.key) : map.nodes.get(target)?.children ?? [];
+      for (const k of kids) { const h = hubSpot(k); cands.push({ key: `region:${k}`, x: h.x, y: h.y }); }
+    }
+    const now = namesInMiddle(v, cands, max);
+    setCentreNames((was) => (was.length === now.length && was.every((k, i) => k === now[i]) ? was : now));
+  };
+  /* …also when the map comes to rest without a gesture (the first picture, a flight, a level chosen elsewhere). */
+  const nameTm = useRef(0);
+  const nameSoon = (): void => {
+    window.clearTimeout(nameTm.current);
+    nameTm.current = window.setTimeout(() => { const st = pillars.current; if (st === null) return; if (st.moving()) { nameSoon(); return; } const v = st.view(); if (v !== null) nameIn(v, at); }, SETTLE_MS);
+  };
+  useEffect(() => { nameSoon(); }, [at, island.hash, chosenHeld, covering, book]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(nameTm.current), []);
   settleRef.current = () => {
     const st = pillars.current;
     if (st === null || p.following === true || p.hold === true || tourAt !== null || covering || book) return;
@@ -2345,8 +2381,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const pth = leaf === undefined ? [] : pathTo(map, leaf);
     const depth = path.length;
     const target = levelRegion(pth, (k) => fillOf(v, boxOf(k)), (k) => pth.indexOf(k) < depth) ?? oneRegion;
-    /* 2026-12-24 (the owner) — close up among towers, the one nearest the middle of the picture shows its name (gone further out). */
-    setCentreTower(fid !== null && target !== null && leaf === target && map.towers.has(fid) ? fid : null);
+    nameIn(v, target);
     if (target === at) return;
     /* The camera never moves for this; a box stays while its thing can still be chosen there. */
     ownFlight.current = true;
@@ -2660,7 +2695,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         data-rg-level={tower !== null ? 'tower' : node === null ? 'world' : node.children.length > 0 ? 'region' : 'towers'} data-rg-depth={path.length} data-rg-layout={narrow ? 'narrow' : 'wide'} data-rg-next={nextKey ?? ''} data-rg-open={box?.key ?? ''}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} onShown={setShown}
-            regions={layer} outline={outline} box={boxAt} arrow={arrowAt} name={nameAt} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
+            regions={layer} outline={outline} box={boxAt} arrow={arrowAt} names={namesAt} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
@@ -2712,9 +2747,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             <span className="rg-next-light mo-glow" aria-hidden="true" />
           </div>
         )}
-        {centreShown !== null && (
-          <div ref={nameEl} className="wk-above rg-centre-name" aria-hidden="true" data-rg-centre-name={centreShown}><span className="rg-centre-name-text">{short(centreShown)}</span></div>
-        )}
+        {namesShown.map((k) => {
+          const place = k.startsWith('place:'), id = k.slice(place ? 6 : 7), r = place ? undefined : map.nodes.get(id);
+          return (
+            <div key={k} ref={(e) => { nameRef(k).current = e; }} className={`wk-above rg-centre-name${place ? '' : ' is-region'}`} aria-hidden="true" data-rg-name-chip={k}
+              {...(place ? { 'data-rg-centre-name': id } : { 'data-rg-centre-region': id })}>
+              <span className="rg-centre-name-text">{place ? short(id) : r === undefined ? '' : regionName(r)}</span>
+            </div>
+          );
+        })}
         {p.tour?.arrow === true && tourAt === null && !startPanel && !covering && <HouseArrow t={t} locate={() => pillars.current?.spot('home', '') ?? null} />}
         {p.under !== null && p.under !== undefined && <div className="rg-under" data-rg-edge="bottom" data-rg-under="">{p.under}</div>}
         {moreSpec !== null && (

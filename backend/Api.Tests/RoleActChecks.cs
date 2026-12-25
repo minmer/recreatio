@@ -440,6 +440,112 @@ internal static class RoleActChecks
 
             await ChainChecksAsync(r, a);
             await AppendOnlyChecksAsync(r.Id);
+            await PersonalChecksAsync();
+        }
+
+        /* -- 2026-12-25 (Auftrag People & Groups, Paket 1): „Tylko ja" nimmt niemanden auf ------------------------- */
+
+        /// <summary>Ein Endpunkt eines anderen Teils (`Area`, `Form`), mit Keks wie im Browser.</summary>
+        private async Task<(int Status, string Body)> CallOnAsync(Type type, string method, Actor who, params object?[] rest)
+        {
+            var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = Services };
+            ctx.Request.Headers.Cookie = $"{Auth.Cookie}={who.Secret}";
+            var body = new MemoryStream();
+            ctx.Response.Body = body;
+            var m = type.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)
+                    ?? throw new MissingMethodException(type.Name, method);
+            await (Task)m.Invoke(null, [ctx, db, .. rest])!;
+            return (ctx.Response.StatusCode, Encoding.UTF8.GetString(body.ToArray()));
+        }
+
+        private async Task<Guid> AreaLedAsync(Actor who, bool personal)
+        {
+            var id = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.area (id, name, current_epoch, created_at, personal_role_id) VALUES (@id, @name, 1, @now, @own);
+                INSERT INTO app.area_epoch (area_id, epoch, reason, created_at) VALUES (@id, 1, N'initial', @now);
+                INSERT INTO app.certificate (id, subject_role_id, scope_kind, scope_id, capability, issued_by_role_id, signature, issued_at, expires_at)
+                VALUES (NEWID(), @p, N'area', @id, N'admin', @p, @b, @now, DATEADD(day, 700, @now));
+                """, ("@id", id), ("@name", $"zz-p0act {(personal ? "personal" : "group")} {stamp}"), ("@now", now),
+                ("@own", personal ? who.Person.Id : DBNull.Value), ("@p", who.Person.Id), ("@b", Blob));
+            return id;
+        }
+
+        /// <summary>
+        /// Der eigene Bereich (0054) nimmt niemanden auf — kein Mitglied, keine Rolle über einen Link oder als Halter, auch
+        /// kein älterer Link, keine Öffnung nach aussen, keinen Elternbereich, kein Kind, keine kleinen Bereiche eines
+        /// Formulars. Und eine gewöhnliche Rolle bleibt davon unberührt.
+        /// </summary>
+        private async Task PersonalChecksAsync()
+        {
+            var p = await AccountAsync("own");
+            var q = await AccountAsync("other");
+            var guest = await AccountAsync("guest");
+            var mine = await AreaLedAsync(p, personal: true);
+            var group = await AreaLedAsync(p, personal: false);
+
+            var plain = await RoleAsync("group");
+            await HoldsAsync(p.Person.Id, plain.Id);
+            /* Eine Rolle, die (über ein falsches älteres Glied) die Person P hält — und ein Link von Q, der sie gibt. */
+            var bad = await RoleAsync("group");
+            await HoldsAsync(bad.Id, p.Person.Id);
+            var link = await RoleAsync("role");
+            await HoldsAsync(q.Person.Id, link.Id);
+            await HoldsAsync(link.Id, bad.Id);
+
+            await using (var c = await OpenAsync())
+            {
+                check(await Area.ReachesPersonalAsync(c, null, p.Person.Id, default), "only me: the owner's person reaches the own area");
+                check(await Area.ReachesPersonalAsync(c, null, link.Id, default), "only me: a role that holds it on the way reaches it too");
+                check(!await Area.ReachesPersonalAsync(c, null, plain.Id, default), "only me: an ordinary group role does not");
+            }
+
+            /* Mitglieder */
+            var grant = new Area.GrantRequest(Ids.ToText(q.Person.Id), 1, Base64Url.Encode(SealedKey), Ids.ToText(p.Person.Id),
+                new Area.Proof(Ids.ToText(Guid.NewGuid()), "read", now.ToUnixTimeSeconds(), now.AddDays(30).ToUnixTimeSeconds(), Base64Url.Encode(SealedKey)));
+            check((await CallOnAsync(typeof(Area), "GrantAsync", p, mine, grant)).Status == 409, "only me: no member, not even let in by the owner (409)");
+
+            /* Halter: eine Gruppe hält die Person nicht — das Konto hält sie. */
+            var before = await CountAsync("SELECT COUNT(*) FROM app.role_edge WHERE from_role_id = @f AND to_role_id = @t;", ("@f", plain.Id), ("@t", p.Person.Id));
+            var held = await AddAsync(p, p.Person.Id, plain, p.Person);
+            check(held.Status == 409 && held.Body.Contains("prywatna", StringComparison.Ordinal)
+                  && await CountAsync("SELECT COUNT(*) FROM app.role_edge WHERE from_role_id = @f AND to_role_id = @t;", ("@f", plain.Id), ("@t", p.Person.Id)) == before,
+                "only me: a group never holds the person of an own area (409, no edge)");
+
+            /* Rolle über einen Link */
+            check((await MakeLinkAsync(q, link.Id, q.Person)).Status == 409, "only me: a link never gives a role that reaches an own area (409)");
+
+            /* Ein älterer Link, eingelöst */
+            var proof = RandomNumberGenerator.GetBytes(32);
+            await ExecAsync("""
+                INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose, capability, edge_kind, max_uses)
+                VALUES (NEWID(), @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link', N'read', N'holds', 10);
+                """, ("@l", link.Id), ("@tok", SHA256.HashData(proof)), ("@b", SealedKey), ("@by", q.Person.Id), ("@now", now));
+            var edgeId = Guid.NewGuid();
+            var at = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
+            var edge = new RoleEdgeRecord { Id = edgeId, FromRoleId = guest.Person.Id, ToRoleId = link.Id, EdgeKind = "holds", SignerRoleId = guest.Person.Id, CreatedUtc = at };
+            var redeem = new Roles.RedeemRequest(Base64Url.Encode(proof), Ids.ToText(guest.Person.Id),
+                new Roles.EdgeProof(Ids.ToText(edgeId), at.ToUnixTimeSeconds(), Base64Url.Encode(edge.Sign(guest.Person.Rsa))), Base64Url.Encode(SealedKey), null);
+            check((await CallOnAsync(typeof(Roles), "RedeemInviteAsync", guest, null, redeem)).Status == 409
+                  && await CountAsync("SELECT COUNT(*) FROM app.role_edge WHERE from_role_id = @f AND to_role_id = @t;", ("@f", guest.Person.Id), ("@t", link.Id)) == 0,
+                "only me: an older link that reaches an own area is not redeemed (409, no edge)");
+
+            /* Nach aussen, Eltern, Kinder */
+            check((await CallOnAsync(typeof(Area), "SetPublicAsync", p, mine, new Area.PublicRequest("read", Base64Url.Encode(new byte[32])))).Status == 409,
+                "only me: never public (409)");
+            check((await CallOnAsync(typeof(Area), "SetParentAsync", p, mine, new Area.ParentRequest(Ids.ToText(group)))).Status == 409,
+                "only me: never inside another group (409)");
+            check((await CallOnAsync(typeof(Area), "SetParentAsync", p, group, new Area.ParentRequest(Ids.ToText(mine)))).Status == 409,
+                "only me: no group inside it (409)");
+
+            /* Kleine Bereiche eines Formulars, das dort liegt */
+            var form = Guid.NewGuid();
+            await ExecAsync("INSERT INTO app.module (id, kind, created_at, area_id) VALUES (@m, N'form', @now, @a);", ("@m", form), ("@now", now), ("@a", mine));
+            check((await CallOnAsync(typeof(Form), "VirtualAddAsync", p, form, new Form.VirtualAddRequest(Ids.ToText(group), "write"))).Status == 409,
+                "only me: a form in it gets no mini areas (409)");
+
+            /* Unberührt: dieselbe Person nimmt eine gewöhnliche Gruppe auf. */
+            check((await CallOnAsync(typeof(Area), "GrantAsync", p, group, grant)).Status != 409, "an ordinary group is not refused as \"only me\"");
         }
 
         /// <summary>Die Kette der Rolle R: lückenlos, jedes Glied trägt das vorige, beide Unterschriften stimmen.</summary>

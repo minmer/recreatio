@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { t, useT } from '../../core/i18n';
 import { AreaRow, asOptionalText, asRecord, asText, defineEventPart, FileRow, ListEditor, mapEntries, TextRow } from '../event/kit';
 import { imageUrl } from '../slides/slideLook';
+import { openedNameOf } from '../openedFiles';
 
 type FileEntry = { label: string; url: string; note: string | null; size: string | null };
 type FilesConfig = { files: FileEntry[]; note: string | null };
@@ -30,7 +31,7 @@ function Files({ config, strip }: { config: FilesConfig; strip: boolean }) {
       <ul className="ev-file-list">
         {shown.map((file, index) => (
           <li key={index}>
-            <a href={imageUrl(file.url)} target="_blank" rel="noreferrer noopener" download>
+            <a href={imageUrl(file.url)} target="_blank" rel="noreferrer noopener" download={openedNameOf(file.url) ?? true}>
               <span className="ev-file-icon" aria-hidden="true">↓</span>
               <span className="ev-file-body">
                 <strong>{file.label || t('moduleContent.files.file')}</strong>

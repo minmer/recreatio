@@ -53,6 +53,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { AREA_TABS, type AreaTab, LEVEL_NAME } from './areaWords';
 import { AreaPage } from './AreaPage';
 import { NewArea } from './NewArea';
+import { GroupButton } from '../people/GroupButton';
 
 const tabOf = (word: string | undefined): AreaTab =>
   AREA_TABS.find((one) => one.id === word)?.id ?? 'przeglad';
@@ -490,6 +491,7 @@ function AreaLine({ area, depth, title, sub, open, onToggle, onAdd }: {
         </span>
         <span className="wk-line-end"><Tags area={area} /><Icon name="next" /></span>
       </a>
+      {area.personal !== true && area.ownChat !== 'direct' && <GroupButton areaId={area.areaId} name={title} compact className="wk-area-plus" />}
       {onAdd !== undefined && (
         <button type="button" className="wk-icon-btn wk-area-plus" title={t('areas.list.newIn', { name: title })} aria-label={t('areas.list.newIn', { name: title })} onClick={onAdd}>
           <Icon name="plus" />

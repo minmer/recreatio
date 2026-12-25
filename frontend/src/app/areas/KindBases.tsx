@@ -273,7 +273,8 @@ async function addBase(ctx: Ctx, held: Held, base: OpenLibrary, place: boolean):
   const notes: string[] = [];
   const reads = base.areaId === course || ctx.world.learnersIn.has(base.areaId);
   const ring = reads ? held.ring : await letLearnersIn(ctx, held, [base.areaId]);
-  await saveImportKeys(course, [{ kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: base.name }])
+  /* 2026-12-25 (Auftrag, Paket 1) — ohne den Namen der Baza: der Dienst liest diese Spalte; die Listen öffnen ihn selbst. */
+  await saveImportKeys(course, [{ kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: null }])
     .catch(() => notes.push(ctx.t('areasKind.act.baseNotRemembered')));
   await ensureIntake(ctx, held, ring);
   if (place && ctx.main !== null) {

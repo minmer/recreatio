@@ -298,7 +298,10 @@ public static partial class Page
     /// </summary>
     public sealed record SealRequest(
         JsonElement? Seal, string? Title, string? Lead, string? Theme, string? Logic, string? Subject,
-        IReadOnlyList<SealPart>? Parts, string? Menu);
+        IReadOnlyList<SealPart>? Parts, string? Menu, IReadOnlyList<SealFile>? Files = null);
+
+    /// <summary>0155 — eine versiegelte Datei der Seite: ihre Kennung und ihre Hülle unter dem NEUEN Seitenschlüssel.</summary>
+    public sealed record SealFile(string Id, string? Meta);
 
     private static async Task SealAsync(HttpContext ctx, Db db, string? path, SealRequest body)
     {
@@ -547,6 +550,47 @@ public static partial class Page
             return;
         }
 
+        /*
+         * -- 0155: DIE VERSIEGELTEN DATEIEN ---------------------------------------------------------------
+         * Ein neuer Schlüssel: GENAU die versiegelten Dateien der Seite, jede mit ihrer Hülle unter ihm (die
+         * Dateien selbst bleiben, nur ihr Schlüssel wird neu verpackt). Wieder offen: erst, wenn keine mehr
+         * versiegelt ist — der Browser öffnet sie vorher.
+         */
+        var standingFiles = await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted);
+        var files = new Dictionary<Guid, string>();
+        if (seal is null)
+        {
+            if (standingFiles.Count > 0)
+            {
+                await Fail(ctx, StatusCodes.Status409Conflict, "Pliki tej strony są jeszcze zaszyfrowane — najpierw trzeba je otworzyć.");
+                return;
+            }
+        }
+        else
+        {
+            var known = standingFiles.Select((one) => one.Id).ToHashSet();
+            foreach (var file in body.Files ?? [])
+            {
+                if (!Guid.TryParse(file.Id, out var id) || !known.Contains(id) || files.ContainsKey(id))
+                {
+                    await Fail(ctx, StatusCodes.Status409Conflict, "Pliki strony zmieniły się w międzyczasie — odśwież i spróbuj jeszcze raz.");
+                    return;
+                }
+                if (!PageImage.MetaFits(file.Meta, seal.Version))
+                {
+                    await Fail(ctx, StatusCodes.Status400BadRequest, "Klucz pliku nie pasuje do nowego klucza strony.");
+                    return;
+                }
+                files[id] = file.Meta!;
+            }
+
+            if (files.Count != known.Count)
+            {
+                await Fail(ctx, StatusCodes.Status409Conflict, "Pliki strony zmieniły się w międzyczasie — odśwież i spróbuj jeszcze raz.");
+                return;
+            }
+        }
+
         /* -- Alles in einem Zug ------------------------------------------------------------------------- */
 
         /* §15 — die unterschriebene Änderung (Changes.cs), im selben Zug. */
@@ -605,6 +649,25 @@ public static partial class Page
                 cmd.Parameters.AddWithValue("@module", (object?)part.Module ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@id", part.Id);
                 await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            }
+
+            foreach (var (id, meta) in files)
+            {
+                await using var cmd = new SqlCommand(
+                    "UPDATE app.page_image SET sealed_meta = @meta WHERE id = @id AND slug_id = @slug AND sealed_meta IS NOT NULL;", connection, tx);
+                cmd.Parameters.AddWithValue("@meta", meta);
+                cmd.Parameters.AddWithValue("@id", id);
+                cmd.Parameters.AddWithValue("@slug", slugId);
+                await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            }
+
+            /* Kam inzwischen eine Datei dazu (unter dem alten Schlüssel) oder ging eine — dann nicht. */
+            if (seal is not null && (await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted, tx))
+                    .Any((one) => !PageImage.MetaFits(one.Meta, seal.Version)))
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                await Fail(ctx, StatusCodes.Status409Conflict, "Pliki strony zmieniły się w międzyczasie — odśwież i spróbuj jeszcze raz.");
+                return;
             }
 
             await tx.CommitAsync(ctx.RequestAborted);

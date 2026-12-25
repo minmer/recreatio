@@ -16,6 +16,7 @@ import { texts } from '../core/i18n';
 import { itemFieldAad } from '../calendar/calendar';
 import type { ControllerInfo } from '../areas/controllers';
 import { openCard as openProfileCard, type ProfileKind, type SealedCard } from '../areas/profile';
+import { openedFile } from '../pages/openedFiles';
 
 /** Die Adresse des Katalogs — die eigene Seite des Betreibers. */
 export const CATALOGUE_PATH = 'events';
@@ -108,8 +109,8 @@ export function loadEvents(q: EventQuery): Promise<{ events: readonly EventCard[
 export const loadEvent = (areaId: string): Promise<{ event: EventCard; forms: readonly string[]; controller: ControllerInfo | null }> =>
   call(`/event/${encodeURIComponent(areaId)}`);
 
-/** Das Bild einer Karte (ein Bild der Hauptseite). */
-export const eventImageUrl = (imageId: string): string => `${API}/page-image/${encodeURIComponent(imageId)}`;
+/** Das Bild einer Karte (ein Bild der Hauptseite; 0155 — versiegelt und in diesem Tab geöffnet: seine Adresse im Browser). */
+export const eventImageUrl = (imageId: string): string => openedFile(imageId)?.url ?? `${API}/page-image/${encodeURIComponent(imageId)}`;
 
 /* -- Titel und Ort öffnen -------------------------------------------------------- */
 

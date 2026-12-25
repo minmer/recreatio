@@ -13,6 +13,9 @@
  * <b>2026-10-19 — auch Filme und Klänge</b> (Präsentation: ein Feuer in
  * Schleife, die Geräusche des Gartens): dieselbe Ablage; der Dienst liefert
  * sie wie Bilder aus, mit Teilabruf, damit ein Film springen kann.
+ *
+ * <b>0155 — auf einer versiegelten Seite versiegelt</b> (`pageFileSeal.ts`):
+ * hochgeladen, aufgelistet und gezeigt wird dann über den Schlüssel der Seite.
  */
 
 import { API, call, WorkspaceError } from '../core/session';
@@ -24,6 +27,10 @@ export interface PageImageRow {
   readonly size: number;
   readonly name: string | null;
   readonly createdAt: string;
+  /** 0155 — versiegelt: die Hülle (Schlüssel, Name, Art, Grösse unter dem Seitenschlüssel); offen: `null`. */
+  readonly sealed?: string | null;
+  /** 0155 — versiegelt, und die offene Abschrift liegt noch beim Dienst, bis der Eigentümer bestätigt. */
+  readonly openKept?: boolean;
 }
 
 /* Jeder Teil für sich kodiert: ein Schrägstrich TRENNT die Teile und darf
@@ -53,6 +60,9 @@ export const MEDIA_TYPES: Readonly<Record<string, string>> = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav'
 };
 export const MAX_MEDIA_BYTES = 30 * 1024 * 1024;
+
+/** 0155 — so steht eine versiegelte Datei beim Dienst; ihre Art kennt nur ihre Hülle (`pageFileSeal.ts`). */
+export const SEALED_TYPE = 'application/octet-stream';
 
 /** Wie Browser dieselben Arten auch nennen. */
 const MEDIA_ALIASES: Readonly<Record<string, string>> = {
@@ -145,8 +155,13 @@ export function describeFile(name: string, bytes: number): string {
   return `${ext}, ${size}`;
 }
 
-export const loadPageImages = (path: string): Promise<{ images: readonly PageImageRow[] }> =>
-  call(`/workspace/page-images/${encodePath(path)}`);
+export async function loadPageImages(path: string): Promise<{ images: readonly PageImageRow[] }> {
+  const found = await call<{ images: readonly PageImageRow[] }>(`/workspace/page-images/${encodePath(path)}`);
+  if (!found.images.some((one) => one.sealed != null)) return found;
+  /* 0155 — versiegelt: Name, Art und Grösse stehen nur in der Hülle, die Datei selbst nur versiegelt beim Dienst. */
+  const { openRows } = await import('./pageFileSeal');
+  return { images: await openRows(path, found.images) };
+}
 
 /** Eine Datei an die Seite legen — ein Bild oder (0063) ein Dokument. */
 export async function uploadPageFile(path: string, file: File | Blob, name: string, type: string): Promise<PageImageRow> {
@@ -160,6 +175,11 @@ export async function uploadPageFile(path: string, file: File | Blob, name: stri
     throw new WorkspaceError(t(image ? 'pages.files.imageTooBig' : media ? 'pages.files.mediaTooBig' : 'pages.files.fileTooBig'));
   }
 
+  /* 0155 — eine versiegelte Seite bekommt ihre Dateien versiegelt (`null`: die Seite ist offen). */
+  const sealing = await import('./pageFileSeal');
+  const sealedRow = await sealing.sealedUpload(path, file, name, type);
+  if (sealedRow !== null) return sealedRow;
+
   let response: Response;
   try {
     response = await fetch(`${API}/workspace/page-image/${encodePath(path)}?name=${encodeURIComponent(name)}`, {
@@ -172,8 +192,14 @@ export async function uploadPageFile(path: string, file: File | Blob, name: stri
     throw new WorkspaceError(t('pages.files.noConnection'));
   }
 
-  const said = await response.json().catch(() => null) as { id?: string; error?: string; contentType?: string; size?: number } | null;
+  const said = await response.json().catch(() => null) as { id?: string; error?: string; verdict?: string; contentType?: string; size?: number } | null;
   if (!response.ok || said?.id === undefined) {
+    /* Die Seite ist inzwischen versiegelt: neu laden, versiegelt hochladen. */
+    if (response.status === 409 && said?.verdict === 'sealed') {
+      const again = await sealing.sealedUpload(path, file, name, type, true);
+      if (again !== null) return again;
+      throw new WorkspaceError(t('pages.sealed.noKey'));
+    }
     throw new WorkspaceError(said?.error ?? t(image ? 'pages.files.imageFailed' : 'pages.files.fileFailed'));
   }
   return { id: said.id, contentType: said.contentType ?? type, size: said.size ?? file.size, name, createdAt: new Date().toISOString() };
