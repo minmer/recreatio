@@ -193,5 +193,8 @@ export async function denoiseDfn(m: DfnRunners, x: Float32Array, sr: number, opt
   }
   /* Frames are placed where they were taken, so the streaming loop's delay of n_fft − hop = 480 samples is already undone. */
   const out = synthesis(outRe, outIm, frames, win, y.length);
-  return sr === SR ? out : resample(out, SR, sr).subarray(0, x.length);
+  if (sr === SR) return out;
+  const back = new Float32Array(x.length);
+  back.set(resample(out, SR, sr).subarray(0, x.length));
+  return back;
 }

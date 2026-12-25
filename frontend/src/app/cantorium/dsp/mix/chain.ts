@@ -24,7 +24,7 @@ import type { VpHit } from '../vpHits';
 import type { BusChain, CompStage, TrackChain } from './types';
 import { highpassSections, runSections } from './filters';
 import { declick } from './declick';
-import { denoise, noiseProfile, noiseProfileFromTake } from './denoise';
+import { denoise, noiseProfile, noiseProfileFromTake, type NoiseProfile } from './denoise';
 import { breathsOf, lowerBreaths } from './breath';
 import { activeLevelDb, compress, deess, level } from './dynamics';
 import { EQ_PRESETS, applyEq } from './eq';
@@ -175,7 +175,7 @@ export function processTrack(x: Float32Array, chain: TrackChain, ctx: TrackConte
     clicks = r.clicks; plosives = r.plosives;
   }
   if (chain.denoise.on && chain.denoise.mix > 0) {
-    let profile = null;
+    let profile: NoiseProfile | null = null;
     if (ctx.roomTone !== undefined && ctx.roomTone.length > 0) {
       /* The room tone through the same high-pass, so the profile matches what the gate sees. */
       profile = noiseProfile(hp.length > 0 ? runSections(ctx.roomTone, hp, new Float32Array(ctx.roomTone.length)) : ctx.roomTone, sr);
