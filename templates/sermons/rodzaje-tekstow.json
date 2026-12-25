@@ -73,7 +73,6 @@
         "name": "Karta",
         "description": "Karta na jeden dzień: tekst z przodu, rysunek albo schemat z tyłu (plik w materiałach z rolą „card”). Rodzaj tekstu: „booklet”.",
         "fields": [
-          { "key": "dzien", "label": "Dzień", "type": "number", "says": "Który to dzień cyklu." },
           { "key": "tyl", "label": "Z tyłu", "type": "text", "says": "Co jest na odwrocie: opis rysunku albo schematu." }
         ]
       }
