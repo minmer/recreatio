@@ -249,6 +249,56 @@ export const RUNTIME: Readonly<Record<OrtBuild, { readonly main: RuntimeFile; re
 
 export const runtimeFiles = (build: OrtBuild): readonly RuntimeFile[] => [RUNTIME[build].main, RUNTIME[build].glue, RUNTIME[build].wasm];
 
+/**
+ * 2026-12-25 — The official npm package of onnxruntime-web: the six runtime files are `package/dist/<file>` inside it. "Install from
+ * file" takes them out of it (each checked by its own SHA-256 above, so a package of the same files packed elsewhere works too).
+ */
+export const RUNTIME_PACKAGE = {
+  name: `onnxruntime-web-${ORT_VERSION}.tgz`,
+  url: `https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-${ORT_VERSION}.tgz`,
+  bytes: 34586352,
+  sha256: 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c'
+} as const;
+
+/* -- Every file of the registry, and the account copies ---------------------------------------------------------------------- */
+
+/**
+ * 2026-12-25 — The registry's version, stored with every copy in a studio (`store/model.ts` `ModelFileDoc.registry`). Raise it when a
+ * file changes. A copy is found by its SHA-256 alone, so an old copy of an unchanged file keeps serving.
+ */
+export const REGISTRY_VERSION = '2026-12-25.2';
+
+/** Whose file it is: a model, or ONNX Runtime (`runtime`, one of its two builds). */
+export type FileOwner = ModelId | 'runtime';
+
+export interface RegistryFile {
+  readonly owner: FileOwner;
+  /** For a runtime file: its build. */
+  readonly build?: OrtBuild;
+  readonly name: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** Every file the registry knows, the models' (shipped ones only) and the runtime's of both builds. */
+export const REGISTRY_FILES: readonly RegistryFile[] = [
+  ...MODELS.filter((m) => m.available).flatMap((m) => m.files.map((f) => ({ owner: m.id, name: f.name, bytes: f.bytes, sha256: f.sha256 }))),
+  ...(['wasm', 'webgpu'] as const).flatMap((build) => runtimeFiles(build).map((f) => ({ owner: 'runtime' as const, build, name: f.name, bytes: f.bytes, sha256: f.sha256 })))
+];
+
+/** The registry file of a SHA-256 (lower-case hex), or undefined. */
+export const registryFileOf = (sha256: string): RegistryFile | undefined => REGISTRY_FILES.find((f) => f.sha256 === sha256);
+
+/** The files of one owner (a runtime owner: of one build). */
+export const filesOfOwner = (owner: FileOwner, build?: OrtBuild): readonly RegistryFile[] =>
+  REGISTRY_FILES.filter((f) => f.owner === owner && (owner !== 'runtime' || build === undefined || f.build === build));
+
+/**
+ * 2026-12-25 — PHONES (documentation/CANTORIUM.md "Browsers and devices"): only the small models that run on the CPU are offered
+ * there — the live pitch tracker and the like, never a WebGPU model (RMVPE, the vocoder, MMS) and never the WebGPU runtime build.
+ */
+export const PHONE_MODEL_MAX = 20_000_000;
+
 /* -- Size budget per tier (order "Hard constraints", §5) --------------------------------------------------------------------- */
 
 /**

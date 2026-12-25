@@ -6,7 +6,7 @@
  * with NC off nothing non-commercial is chosen and every task still has a permissive path.
  */
 
-import { MODELS, type Fallback, type ModelEntry, type ModelId, type ModelTask } from './registry';
+import { MODELS, modelBytes, PHONE_MODEL_MAX, type Fallback, type ModelEntry, type ModelId, type ModelTask, type OrtBuild, type RegistryFile } from './registry';
 
 export type Backend = 'auto' | 'webgpu' | 'wasm';
 
@@ -59,6 +59,23 @@ export function subscribeSettings(fn: () => void): () => void {
 /** May this model be used under these settings (shipped, NC allowed if it is NC, not switched off)? */
 export const isAllowed = (m: ModelEntry, s: ModelSettings): boolean =>
   m.available && (!m.nonCommercial || s.allowNonCommercial) && !s.off.includes(m.id);
+
+/**
+ * 2026-12-25 — Is this model offered on this kind of device? On a phone only CPU models up to `PHONE_MODEL_MAX` (SwiftF0, CREPE tiny,
+ * DeepFilterNet3); never a WebGPU model. Desktop: every one.
+ */
+export const offeredHere = (m: ModelEntry, phone: boolean): boolean =>
+  !phone || (m.backend === 'wasm' && modelBytes(m) <= PHONE_MODEL_MAX);
+
+/** The runtime builds offered on this kind of device (a phone: the WASM build only). */
+export const buildsHere = (phone: boolean): readonly OrtBuild[] => (phone ? ['wasm'] : ['wasm', 'webgpu']);
+
+/** May this registry file be offered and loaded here: its model allowed (NC switch, shipped, not off by hand) and offered on this device? */
+export function fileAllowedHere(file: RegistryFile, s: ModelSettings, phone: boolean): boolean {
+  if (file.owner === 'runtime') return file.build !== undefined && buildsHere(phone).includes(file.build);
+  const m = MODELS.find((x) => x.id === file.owner);
+  return m !== undefined && m.available && (!m.nonCommercial || s.allowNonCommercial) && offeredHere(m, phone);
+}
 
 /** Preference per f0 role: the first allowed and installed one wins. */
 const F0_ORDER: Readonly<Record<'live' | 'offline' | 'robust', readonly ModelId[]>> = {

@@ -17,8 +17,8 @@ import { WorkspaceError } from '../../core/session';
 import { isObject } from '../../core/jsonKit';
 import { EMPTY_EDITS, type EditList } from '../dsp/types';
 import {
-  DEFAULT_SETTINGS, HISTORY, MIX, SESSION, TAKE, TRACK, VOICE,
-  type MixDoc, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
+  DEFAULT_SETTINGS, HISTORY, MIX, MODEL, SESSION, TAKE, TRACK, VOICE,
+  type MixDoc, type ModelFileDoc, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
 } from './model';
 
 /* -- Errors --------------------------------------------------------------------------------------------------------------------- */
@@ -116,6 +116,13 @@ export function readVoice(data: EntryData): VoiceDoc | null {
   };
 }
 
+export function readModelFile(data: EntryData): ModelFileDoc | null {
+  const file = refOf(data.file);
+  if (data.v !== 1 || file === null || typeof data.model !== 'string' || typeof data.name !== 'string') return null;
+  if (typeof data.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(data.sha256) || typeof data.bytes !== 'number' || typeof data.epoch !== 'number') return null;
+  return { v: 1, model: data.model, name: data.name, bytes: data.bytes, sha256: data.sha256, registry: strOf(data.registry), uploadedAt: strOf(data.uploadedAt), file, epoch: data.epoch };
+}
+
 /* -- Files of a document ------------------------------------------------------------------------------------------------------ */
 
 /** Every file a studio document holds in its own collection (a reference into another collection is not its own). */
@@ -129,6 +136,8 @@ export function filesOfDoc(kind: string, data: EntryData, libraryId: string): Me
   } else if (kind === SESSION) {
     if (isObject(data.score)) add(data.score.file);
     if (isObject(data.roomTone)) add(data.roomTone.file);
+  } else if (kind === MODEL) {
+    add(data.file);
   }
   return out;
 }
@@ -164,6 +173,8 @@ export interface StudioIndex {
   readonly tracksOf: ReadonlyMap<string, readonly Doc<TrackDoc>[]>;
   /** Per track id: its takes in lane order (`TrackDoc.takes`, then any other take of the track by recording time). */
   readonly takesOf: ReadonlyMap<string, readonly Doc<TakeDoc>[]>;
+  /** 2026-12-25 — The model copies, per SHA-256 (two of the same file, from two devices at once: the older one counts). */
+  readonly models: ReadonlyMap<string, Doc<ModelFileDoc>>;
 }
 
 const built = new WeakMap<LibraryStore, { readonly revision: number; readonly size: number; readonly index: StudioIndex }>();
@@ -179,6 +190,7 @@ export function studioIndex(store: LibraryStore): StudioIndex {
   const voices = new Map<string, Doc<VoiceDoc>>();
   const mixes = new Map<string, Doc<MixDoc>>();
   const histories = new Map<string, string>();
+  const models = new Map<string, Doc<ModelFileDoc>>();
   for (const entry of all) {
     switch (entry.kind) {
       case SESSION: { const doc = readSession(entry.data); if (doc !== null) sessions.set(entry.id, { id: entry.id, doc, entry }); break; }
@@ -193,6 +205,12 @@ export function studioIndex(store: LibraryStore): StudioIndex {
         break;
       }
       case HISTORY: if (typeof entry.data.take === 'string') histories.set(entry.data.take, entry.id); break;
+      case MODEL: {
+        const doc = readModelFile(entry.data);
+        const before = doc === null ? undefined : models.get(doc.sha256);
+        if (doc !== null && (before === undefined || entry.createdAt < before.entry.createdAt)) models.set(doc.sha256, { id: entry.id, doc, entry });
+        break;
+      }
       default: break;
     }
   }
@@ -210,7 +228,7 @@ export function studioIndex(store: LibraryStore): StudioIndex {
     const rest = [...takes.values()].filter((t) => t.doc.track === id && !seen.has(t.id)).sort((a, b) => (a.doc.recordedAt < b.doc.recordedAt ? -1 : 1));
     takesOf.set(id, [...listed, ...rest]);
   }
-  const index: StudioIndex = { sessions, tracks, takes, voices, mixes, histories, tracksOf, takesOf };
+  const index: StudioIndex = { sessions, tracks, takes, voices, mixes, histories, tracksOf, takesOf, models };
   built.set(store, { revision: store.revision, size: all.length, index });
   return index;
 }

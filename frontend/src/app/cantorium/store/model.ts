@@ -18,6 +18,29 @@ export const MIX = 'mix';
 export const VOICE = 'voice';
 /** The saved undo/redo history of a take, one per take (`store/history.ts`). */
 export const HISTORY = 'history';
+/** 2026-12-25 — A copy of one file of the model registry (a model's or ONNX Runtime's), so every device of the account loads it from here. */
+export const MODEL = 'model';
+
+/**
+ * A model file kept in the studio (`models/account.ts`): the registry's name and checks, and the sealed file in pieces. Found by its
+ * SHA-256; one copy of a file per studio. The service sees ciphertext and sizes only.
+ */
+export interface ModelFileDoc {
+  readonly v: 1;
+  /** The model's id (`models/registry.ts`), or `runtime` for a file of ONNX Runtime. */
+  readonly model: string;
+  /** The file's name in the registry (`fcpe/fcpe.onnx`, `ort/ort.wasm.min.mjs`). */
+  readonly name: string;
+  readonly bytes: number;
+  /** Lower-case hex, as in the registry. */
+  readonly sha256: string;
+  /** `REGISTRY_VERSION` when it was uploaded. */
+  readonly registry: string;
+  readonly uploadedAt: string;
+  /** The sealed file (in pieces) and the epoch it is sealed under. */
+  readonly file: MediaRef;
+  readonly epoch: number;
+}
 /** Where a session's score came from. The sealed copy (`file`) is what the session uses; the link says which version it was. */
 export interface ScoreSource {
   /** `import`: a MusicXML file brought into the session; `library`: a file of a Library `score` work (also reached from a Scriptorium entry). */
