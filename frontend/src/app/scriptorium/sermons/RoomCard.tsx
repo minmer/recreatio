@@ -106,7 +106,7 @@ export function RoomCard({ library, title, view, preset, size, whole = false, pr
   const { store, revision, state } = usePageLibrary(library === '' ? null : library);
   const room = useMemo(() => {
     if (store === null) return null;
-    const all = roomOf([...publicationsIn([{ libraryId: library, all: () => store.all() }]).values()], store);
+    const all = roomOf([...publicationsIn([{ libraryId: library, all: () => store.all() }]).values()], store, store.all());
     /* Im Seiteneditor schreibt man Worte: „Roraty“ wie „roraty“, eine Struktur nach ihrem Titel. */
     const value = (list: readonly { readonly value: string; readonly label: string }[], word: string) => list.find((o) => sameWord(o.value, word) || sameWord(o.label, word))?.value ?? word.trim();
     const series = all.structures.find((m) => m.project.id === preset.series || sameWord(str(m.project.data, 'title'), preset.series))?.project.id ?? preset.series;

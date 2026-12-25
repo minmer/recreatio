@@ -27,6 +27,7 @@ import { strandKeysIn, strandsOf } from './strands';
 import { langOf, mayPublish } from './textFacts';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
+const ORIGINAL_KINDS: ReadonlySet<string> = new Set(['text', 'delivery', 'project', 'node']);
 
 export interface Room {
   readonly look: SermonLook;
@@ -38,8 +39,12 @@ export interface Room {
   readonly fileOf: (ref: MediaRef) => MediaRef;
 }
 
-/** 'outside': was dieser Leser sonst noch lesen kann (öffentliche Quellen, Wissen) — es geht vor der blossen Angabe. */
-export function roomOf(publications: readonly Publication[], outside: Lookup | null): Room {
+/**
+ * 'outside': was dieser Leser sonst noch lesen kann (öffentliche Quellen, Wissen) — es geht vor der blossen Angabe.
+ * 2026-12-25 (order „Circles”, package 4) — 'originals': texts, deliveries and structures that lie in this Scriptorium themselves
+ * (moved here instead of published by copy); they stand in the room like the published ones, under the same address.
+ */
+export function roomOf(publications: readonly Publication[], outside: Lookup | null, originals: readonly LibEntry[] = []): Room {
   const entries = new Map<string, LibEntry>();
   const cites = new Map<string, LibEntry>();
   const files = new Map<string, MediaRef>();
@@ -50,6 +55,11 @@ export function roomOf(publications: readonly Publication[], outside: Lookup | n
     if ('text' in c) held.set(c.text.id, [...c.deliveries] as LibEntry[]);
     for (const x of c.cites) cites.set(x.id, x as LibEntry);
     for (const f of p.files) files.set(f.from, { ...f.file, library: f.file.library ?? p.libraryId });
+  }
+  for (const x of originals) {
+    if (!ORIGINAL_KINDS.has(x.kind) || entries.has(x.id)) continue;
+    entries.set(x.id, x);
+    if (x.kind === 'delivery') for (const text of ids(x.data, 'texts')) held.set(text, [...(held.get(text) ?? []), x]);
   }
   /* 2026-12-23 — the building blocks a sermon takes travel with it (`SermonContent.blocks`): readable, never listed or opened. */
   for (const p of publications) if ('text' in p.content) for (const x of p.content.blocks ?? []) if (!entries.has(x.id)) entries.set(x.id, x as LibEntry);
