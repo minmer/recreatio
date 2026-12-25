@@ -15,7 +15,7 @@ export const EPS = 2.220446049250313e-16;
 export const DEFAULT_F0 = 500;
 
 /** MATLAB's `round` (halves away from zero), as WORLD uses it. */
-export const mround = (x: number): number => (x >= 0 ? Math.floor(x + 0.5) : -Math.floor(-x + 0.5));
+const mround = (x: number): number => (x >= 0 ? Math.floor(x + 0.5) : -Math.floor(-x + 0.5));
 
 /**
  * WORLD's random source (`randn` in matlabfunctions.cpp): xorshift128, a normal value as the sum of twelve uniforms (Irwin–Hall,

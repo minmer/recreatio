@@ -1,0 +1,37 @@
+{
+  "errors": {
+    "noStudio": "Ten obszar nie ma Cantorium.",
+    "notFound": "Tego elementu nie ma (już) w studiu.",
+    "wrongKind": "Ten element jest innego rodzaju.",
+    "notInSession": "Ten element nie należy do sesji.",
+    "noAudio": "Ujęcie nie ma dźwięku.",
+    "channelsDiffer": "Kanały ujęcia mają różną długość.",
+    "audioUnopenable": "Nie udało się otworzyć pliku dźwiękowego.",
+    "audioMismatch": "Plik dźwiękowy ma {samples} próbek zamiast {expected}.",
+    "tooBig": "Za duże do zapisania: {mb} MB (najwyżej {max} MB).",
+    "notSession": "To nie jest sesja Cantorium.",
+    "newerFormat": "Ten plik pochodzi z nowszej wersji aplikacji.",
+    "brokenFile": "Plik jest uszkodzony.",
+    "noJson": "Plik nie jest czytelnym JSON-em.",
+    "recoveredNoTrack": "Wybierz sesję i ścieżkę dla tego ujęcia.",
+    "trackOfOtherSession": "Ścieżka należy do innej sesji.",
+    "noGzip": "Ta przeglądarka nie umie rozpakować analizy (brak gzip)."
+  },
+  "importWarnings": {
+    "takeWithoutAudio": "Ujęcie „{take}” przyszło bez dźwięku i zostało pominięte.",
+    "scoreWithoutFile": "Brakowało pliku z nutami; sesja przyszła bez niego.",
+    "roomToneWithoutFile": "Brakowało ciszy pomieszczenia; nagraj ją ponownie przed pierwszym ujęciem.",
+    "analysisWithoutFile": "Brakowało analizy ujęcia „{take}”; zostanie policzona od nowa."
+  },
+  "scoreErrors": {
+    "badXml": "Plik nie jest poprawnym XML-em.",
+    "notMusicXml": "To nie jest plik MusicXML (.musicxml, .mxl albo .xml).",
+    "notZip": "Plik .mxl nie jest poprawnym archiwum ZIP.",
+    "zip64": "Plik .mxl używa ZIP64, który nie jest obsługiwany. Wyeksportuj go ponownie jako zwykły .mxl albo .musicxml.",
+    "zipMethod": "Plik .mxl jest skompresowany w nieobsługiwany sposób.",
+    "zipBroken": "Plik .mxl jest uszkodzony.",
+    "mxlNoRoot": "Plik .mxl nie mówi, gdzie leżą jego nuty (META-INF/container.xml).",
+    "inflate": "Nie udało się rozpakować pliku .mxl.",
+    "timewise": "MusicXML typu timewise nie jest obsługiwany; wyeksportuj nuty jako partwise MusicXML."
+  }
+}

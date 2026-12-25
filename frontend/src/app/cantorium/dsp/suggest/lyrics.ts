@@ -1,8 +1,9 @@
 /**
  * 2026-12-25 — DOES THE SUNG SYLLABLE MATCH THE LYRIC? (documentation/CANTORIUM.md §3.1 "a wrong syllable"). Without phonemes the
  * studio compares only what is clear from the frame classes: a syllable that starts with an unvoiced fricative (s, sz, ś, f, ch, cz, ć,
- * sh, sch) must show unvoiced frames right before its vowel; a syllable that starts with a vowel must not have a long unvoiced
- * consonant glued to it. Anything less certain (plosives, voiced consonants, ambiguous letters like c or h) is not judged. Pure.
+ * sh, sch) must show unvoiced frames right before its vowel (a run of at least 20 ms: one frame at a joint is not a fricative); a
+ * syllable that starts with a vowel must not have a long unvoiced consonant glued to it. Anything less certain (plosives, voiced
+ * consonants, ambiguous letters like c or h) is not judged. Pure.
  */
 
 import { UNVOICED, type Features, type SungNote, type Suggestion, type TargetNote } from '../types';
@@ -25,13 +26,19 @@ function unvoicedBefore(features: Features, start: number, reach: number): numbe
   return run;
 }
 
-/** Any unvoiced frame in [from, to)? */
-function anyUnvoiced(features: Features, from: number, to: number): number {
+/** The longest run of unvoiced frames in [from, to), seconds. */
+function longestUnvoiced(features: Features, from: number, to: number): number {
   const hop = features.hop;
-  let c = 0;
-  for (let i = Math.max(0, Math.floor(from / hop)); i < Math.min(features.cls.length, Math.ceil(to / hop)); i += 1) if (features.cls[i] === UNVOICED) c += 1;
-  return c;
+  let best = 0, run = 0;
+  for (let i = Math.max(0, Math.floor(from / hop)); i < Math.min(features.cls.length, Math.ceil(to / hop)); i += 1) {
+    run = features.cls[i] === UNVOICED ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best * hop;
 }
+
+/** A fricative is heard from this long an unvoiced run. */
+const FRICATIVE_MIN_S = 0.02;
 
 /** Syllable suggestions for the notes of one take (only clear cases). */
 export function syllableSuggestions(features: Features, notes: readonly SungNote[], targets: ReadonlyMap<number, TargetNote>): Suggestion[] {
@@ -47,7 +54,7 @@ export function syllableSuggestions(features: Features, notes: readonly SungNote
     if (syl.length === 0) continue;
     const hop = features.hop;
     if (FRICATIVE.test(syl)) {
-      if (anyUnvoiced(features, note.start - 0.2, note.start + 0.02) > 0) continue;
+      if (longestUnvoiced(features, note.start - 0.2, note.start + 0.02) >= FRICATIVE_MIN_S) continue;
       out.push({
         id: `syllable:${note.id}`, note: note.id, kind: 'syllable', strength: 'clear', confidence: 0.7,
         reason: { key: 'syllableNoConsonant', values: { syllable: raw.trim() } }, edit: null, at: note.pre, size: 0

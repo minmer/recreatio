@@ -26,7 +26,7 @@ export interface SpanPlan {
   readonly whole: boolean;
 }
 
-export interface PlanInput {
+interface PlanInput {
   /** All notes, sorted by start. */
   readonly notes: readonly SungNote[];
   /** Ids of the notes whose pitch, formant or timing an edit changes. */
@@ -44,7 +44,7 @@ export interface PlanInput {
   readonly rmsDb: Float32Array;
 }
 
-/** Frame ranges where a curve differs from zero, as seconds (one frame of margin), merged across gaps of `gap` seconds. */
+/** Frame ranges where a curve differs from zero by more than `eps` (and `mask` is 1, if given), as seconds with one frame of margin. */
 function rangesOf(c: Float32Array, hop: number, mask: Uint8Array | null, eps: number): [number, number][] {
   const out: [number, number][] = [];
   let f = 0;

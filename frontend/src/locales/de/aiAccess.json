@@ -1,6 +1,6 @@
 {
   "title": "KI-Zugang",
-  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliothek, Skriptorium und Wissensbasen sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
+  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliothek, Skriptorium, Wissensbasen und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
   "onlyYou": "Nur du",
   "manage": "KI-Verbindungen verwalten",
   "manageHint": "Schon einen Assistenten verbunden? Füge diesen Bereich seiner Verbindung hinzu, ohne dich neu anzumelden:",
@@ -106,7 +106,7 @@
     "snapshots": "{area}: Abschriften werden vorbereitet {done}/{total}…",
     "noKey": "{area}: sein Zugangslink lässt sich auf diesem Gerät nicht öffnen (der Schlüssel des Bereichs fehlt).",
     "done": "Hinzugefügt: {areas}.",
-    "nothing": "Du leitest keinen Bereich mit Bibliothek, Skriptorium oder Wissensbasis."
+    "nothing": "Du leitest keinen Bereich mit Bibliothek, Skriptorium, Wissensbasis oder Cantorium."
   },
   "error": {
     "link_not_allowed": "Der Zugangslink dieses Bereichs funktioniert nicht, oder du leitest den Bereich nicht.",
@@ -125,9 +125,9 @@
     "snapshots": "Abschriften werden vorbereitet… {done}/{total}",
     "title": "Mit einem KI-Assistenten verbinden",
     "lede": "<b>{client}</b> möchte ausgewählte Sammlungen von Recreatio lesen — nur lesen. Nach der Zustimmung kehrst du zu <b>{host}</b> zurück.",
-    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Skriptorium und ihre Wissensbasen, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
+    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Skriptorium, ihre Wissensbasen und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
     "unlockWhy": "Links öffnen sich nur bei dir — gib dein Passwort ein.",
-    "noAreas": "Du führst keinen Bereich mit Bibliothek, Skriptorium oder Wissensbasis.",
+    "noAreas": "Du führst keinen Bereich mit Bibliothek, Skriptorium, Wissensbasis oder Cantorium.",
     "areas": "Bereiche",
     "linkForAi": "Link für KI",
     "wholeArea": "— der ganze Bereich, auch neue Sammlungen",
@@ -154,11 +154,11 @@
     "createLinkShort": "Link erstellen",
     "creating": "Link wird erstellt…",
     "title": "Zugang für KI",
-    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Skriptorium, Wissensbasen — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
+    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Skriptorium, Wissensbasen, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
     "mcpBefore": "Dauerhaft in ChatGPT (oder einem anderen Assistenten mit MCP): füge einen eigenen MCP-Server",
     "mcpAfter": "mit OAuth-Anmeldung hinzu. Beim Verbinden meldest du dich bei Recreatio an und wählst, welche dieser Links der Assistent bekommt.",
     "unavailable": "Zugang für KI ist gerade nicht verfügbar — versuche es später.",
-    "noContainers": "Dieser Bereich hat noch keine Bibliothek, kein Skriptorium und keine Wissensbasis.",
+    "noContainers": "Dieser Bereich hat noch keine Bibliothek, kein Skriptorium, keine Wissensbasis und kein Cantorium.",
     "leaderOnly": "Einen Link für KI legt an, wer den Bereich führt.",
     "unlock": "Entsperre die Schlüssel (Passwort), um Links für KI zu erstellen.",
     "state": {

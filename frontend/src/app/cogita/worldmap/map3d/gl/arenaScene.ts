@@ -6,6 +6,8 @@
  * <code>
  *   floor      one slab in the scope's outline (top, side walls, a thin inlay along its edge)
  *   basin      a low round rim, its bottom, and one or two water surfaces (one: it rises; two: it cross-fades, reduced motion)
+ *   tiers      2026-12-25 — the amphitheatre (more than ARC_MAX guardians): every tier of every stand one block of the floor's stone, one
+ *              instanced draw for all of them (a sector's stand a shade apart from its neighbour's)
  *   plinths    one instanced prism per outline (triangle, square, pentagon …, round, the star): position, radius, sink, opacity;
  *              on its top a band along the edge in the guardian's colour (PLINTH_BAND), so the shape reads at a glance and as his
  *   guardians  `createGuardians` (one draw call); flowers: flattened forms, one draw call; the dots of life: billboards, one draw call
@@ -215,13 +217,18 @@ class Many {
     this.parent.add(m);
     return m;
   }
+  /** 2026-12-25 — it keeps what was set before it grew (a new mesh starts with identity matrices and no colour: the instances set
+   *  earlier in the same draw stood invisible at the middle, hiding the asker, and their plinths were gone until the next draw). */
   ensure(n: number): void {
     if (n <= this.cap) return;
     let c = Math.max(8, this.cap);
     while (c < n) c *= 2;
+    const oldM = this.mesh.instanceMatrix.array as Float32Array, oldA = this.attr.array as Float32Array;
     this.parent.remove(this.mesh);
     this.mesh.dispose();
     this.mesh = this.make(c);
+    (this.mesh.instanceMatrix.array as Float32Array).set(oldM);
+    (this.attr.array as Float32Array).set(oldA);
   }
   set(i: number, m: Matrix4, r: number, g: number, b: number, a: number): void { this.mesh.setMatrixAt(i, m); (this.attr.array as Float32Array).set([r, g, b, a], i * 4); }
   commit(n: number): void { this.mesh.count = n; this.mesh.visible = n > 0; this.mesh.instanceMatrix.needsUpdate = true; this.attr.needsUpdate = true; }
@@ -271,7 +278,8 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
   /* The floor, its inlay and the basin: rebuilt when the layout changes. */
   const floorMat = solid(), basinMat = solid({ double: true });
   const waterMats = [solid({ transparent: true }), solid({ transparent: true })];
-  let built: { key: string; dark: boolean; meshes: Mesh[]; water: Mesh[] } | null = null;
+  let built: { key: string; dark: boolean; meshes: Mesh[]; water: Mesh[]; tiers: Many | null } | null = null;
+  const tierMat = solid();
   const plinthMat = solid({ transparent: true });
   const plinths = new Map<string, { readonly body: Many; readonly band: Many }>();
   const flowerMat = solid({ transparent: true });
@@ -307,7 +315,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
 
   const build = (L: ArenaLayout, dark: boolean): void => {
     if (built !== null && built.key === L.key && built.dark === dark) return;
-    if (built !== null) for (const x of [...built.meshes, ...built.water]) { root.remove(x); x.geometry.dispose(); }
+    if (built !== null) { for (const x of [...built.meshes, ...built.water]) { root.remove(x); x.geometry.dispose(); } built.tiers?.dispose(); }
     const t = dark ? NIGHT : DAY, R = L.floor.R, out = L.floor.outline.map((v) => v / R);
     const meshes: Mesh[] = [];
     const slab = new Mesh(prism(out, t.top, t.side), floorMat);
@@ -331,7 +339,17 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
       return w;
     });
     for (const x of [...meshes, ...water]) { x.matrixWorld.copy(x.matrix); root.add(x); }
-    built = { key: L.key, dark, meshes, water };
+    /* The tiers: one block per tier of a stand, from under the floor up to its top (a stand's sector a shade apart). */
+    let tiers: Many | null = null;
+    if (L.tiers.length > 0) {
+      tiers = new Many(root, prism([-1, -1, 1, -1, 1, 1, -1, 1], t.top, t.side, 0), tierMat, L.tiers.length, 1);
+      L.tiers.forEach((q, i) => {
+        const k = q.sector % 2 === 0 ? 1 : 0.94;
+        tiers!.set(i, place(m, (q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, -L.floor.thick, (q.x1 - q.x0) / 2, q.z + L.floor.thick, (q.y1 - q.y0) / 2), k, k, k, 1);
+      });
+      tiers.commit(L.tiers.length);
+    }
+    built = { key: L.key, dark, meshes, water, tiers };
     for (const p of plinths.values()) { p.body.dispose(); p.band.dispose(); }
     plinths.clear();
   };
@@ -375,7 +393,7 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
         const k = plinthOf(p.shapeKey, p.shape, dark), i = per.get(p.shapeKey) ?? 0;
         k.body.ensure(i + 1); k.band.ensure(i + 1);
         /* It sinks into the floor: its top goes down by its height (and a hair more). */
-        const at = place(m, p.x, p.y, -p.sink * (p.h + 0.02), p.r, p.h, p.r), own = p.band;
+        const at = place(m, p.x, p.y, p.z - p.sink * (p.h + 0.02), p.r, p.h, p.r), own = p.band;
         k.body.set(i, at, t.plinthTop[0] / 255, t.plinthTop[1] / 255, t.plinthTop[2] / 255, p.alpha);
         k.band.set(i, at, own[0] / 255, own[1] / 255, own[2] / 255, p.alpha);
         per.set(p.shapeKey, i + 1);
@@ -440,13 +458,13 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener('webglcontextlost', lostEv);
-      if (built !== null) for (const x of [...built.meshes, ...built.water]) { root.remove(x); x.geometry.dispose(); }
+      if (built !== null) { for (const x of [...built.meshes, ...built.water]) { root.remove(x); x.geometry.dispose(); } built.tiers?.dispose(); }
       for (const p of plinths.values()) { p.body.dispose(); p.band.dispose(); }
       flowers.dispose();
       guards.dispose();
       if (lightMesh !== null) { root.remove(lightMesh); lightMesh.dispose(); }
       lightGeo.dispose();
-      for (const mat of [floorMat, basinMat, plinthMat, flowerMat, lightMat, ...waterMats]) mat.dispose();
+      for (const mat of [floorMat, basinMat, tierMat, plinthMat, flowerMat, lightMat, ...waterMats]) mat.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }

@@ -15,13 +15,13 @@ import { loadAreas, type AreaRow } from '../areas/area';
 import type { Ring } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
-import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '../library/library';
+import { openLibraries, type LibraryKind } from '../library/library';
 import { viewPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
 import { Loading } from '../ui/Loading';
 import { rich, useT } from '../core/i18n';
 import {
-  aiSecretOf, approveConnect, createAiAccess, denyConnect, loadAiAccess, loadConnectRequest,
+  aiCollections, aiPartKind, aiSecretOf, approveConnect, createAiAccess, denyConnect, loadAiAccess, loadConnectRequest,
   type AiAccessRow, type ConnectRequest
 } from './aiAccess';
 import { day, ManageLink, said } from './aiView';
@@ -62,12 +62,12 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
         setRing(keys.ring);
         if (keys.ring === null) return;
         const led = (await loadAreas()).areas.filter((a) => a.myLevel === 'admin');
-        const rows = (await loadLibraries()).libraries.filter((r) => led.some((a) => a.areaId === r.areaId));
+        const rows = (await aiCollections()).filter((r) => led.some((a) => a.areaId === r.areaId));
         const named = await openLibraries(keys.ring, rows);
         const out: AreaLinks[] = [];
         for (const area of led) {
           const list = await loadAiAccess(area.areaId).catch(() => null);
-          const containers = named.filter((r) => r.areaId === area.areaId).map((r) => ({ libraryId: r.libraryId, kind: libraryKindOf(r), name: r.name }));
+          const containers = named.filter((r) => r.areaId === area.areaId).map((r) => ({ libraryId: r.libraryId, kind: aiPartKind(r), name: r.name }));
           if (containers.length === 0 && (list === null || list.accesses.length === 0)) continue;
           out.push({ area, links: (list?.accesses ?? []).filter((a) => a.works && a.tokenSealed !== null), containers });
         }

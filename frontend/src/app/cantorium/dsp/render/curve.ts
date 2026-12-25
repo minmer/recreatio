@@ -4,7 +4,8 @@
  * it — the components come from `noteComponents` (`dsp/decompose.ts`):
  *
  *   target = original
- *          + centerOffset   ramped in over `transition.retuneMs` after the note's start and out before its end; across a legato
+ *          + centerOffset   ramped in over `transition.retuneMs` after the note's start and, where the voice stops, held to its last
+ *                           frame (out before the end only into a legato joint); across a legato
  *                           joint it passes straight from one note's offset to the next (no dip), so preparation and overshoot stay
  *          + (driftScale − 1) · drift                       (ramped like the offset, so a note's edge never jumps)
  *          + vibrato change  (depthScale − 1) · vib, or with a rate change the band resynthesised from its envelope with the
@@ -133,8 +134,11 @@ export function pitchCurves(track: F0Track, notes: readonly SungNote[], shapes: 
     const fs = note.start * fps, fe = note.end * fps, r = rampOf(note, e);
     const prev = i > 0 ? pitched[i - 1]! : null, next = i + 1 < pitched.length ? pitched[i + 1]! : null;
     if (prev === null || note.start - prev.end >= LEGATO_GAP) keys.push({ p: fs, v: 0 });
-    keys.push({ p: fs + r, v: o }, { p: fe - r, v: o });
-    if (next === null || next.start - note.end >= LEGATO_GAP) keys.push({ p: fe, v: 0 });
+    /* 2026-12-25 — where the voice stops (no legato joint), the offset holds to the last frame and falls back to 0 only after
+       it: ramping out inside the note undid the correction over its last 40 ms (a release heard uncorrected). */
+    const freeEnd = next === null || next.start - note.end >= LEGATO_GAP;
+    keys.push({ p: fs + r, v: o }, { p: freeEnd ? fe : fe - r, v: o });
+    if (freeEnd) keys.push({ p: fe + 1, v: 0 });
   }
   if (keys.some((k) => k.v !== 0)) {
     for (let j = 1; j < keys.length; j += 1) if (keys[j]!.p < keys[j - 1]!.p) keys[j]!.p = keys[j - 1]!.p;
@@ -149,7 +153,11 @@ export function pitchCurves(track: F0Track, notes: readonly SungNote[], shapes: 
   }
 
   /* Drift, vibrato and transitions: per note, from its components. */
-  for (const note of pitched) {
+  for (let k = 0; k < pitched.length; k += 1) {
+    const note = pitched[k]!;
+    const after = k + 1 < pitched.length ? pitched[k + 1]! : null;
+    /* Where the voice stops, a drift change is not ramped out: the sag it straightens lies in exactly those last frames. */
+    const freeEnd = after === null || after.start - note.end >= LEGATO_GAP;
     const e = edits.notes[note.id];
     if (e === undefined) continue;
     const ds = (e.driftScale ?? 1) - 1;
@@ -173,7 +181,7 @@ export function pitchCurves(track: F0Track, notes: readonly SungNote[], shapes: 
       if (f >= frames) break;
       let add = 0;
       if (differs(ds, 0)) {
-        const w = r > 0 ? rise((f - fs) / r) * rise((fe - f) / r) : 1;
+        const w = r > 0 ? rise((f - fs) / r) * (freeEnd ? 1 : rise((fe - f) / r)) : 1;
         add += ds * comp.drift[i]! * w;
       }
       if (vibChange && i >= a && i < b) {

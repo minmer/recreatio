@@ -18,20 +18,20 @@ import { zipStore } from '../../phone/zipStore';
 import { readZip } from '../../cogita/media/zipRead';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
-import { MIX, SESSION, TAKE, TRACK, VOICE, type MixDoc, type SessionDoc, type TakeDoc, type TrackDoc, type VoiceDoc } from './model';
-import { HISTORY, mustGet, readMix, readSession, readTake, readTrack, readVoice, refOf, saveOf, studioIndex, StudioError } from './docs';
+import { HISTORY, MIX, SESSION, TAKE, TRACK, VOICE, type MixDoc, type SessionDoc, type TakeDoc, type TrackDoc, type VoiceDoc } from './model';
+import { mustGet, readMix, readSession, readTake, readTrack, readVoice, refOf, saveOf, studioIndex, StudioError } from './docs';
 import { trackWithoutTake } from './takes';
 import type { HistoryDoc } from './history';
 
-export const SESSION_FORMAT = 'recreatio.cantorium.session';
-export const SESSION_VERSION = 1;
+const SESSION_FORMAT = 'recreatio.cantorium.session';
+const SESSION_VERSION = 1;
 /** The JSON inside a session ZIP. */
-export const SESSION_JSON = 'session.json';
+const SESSION_JSON = 'session.json';
 
 /** A file as the JSON names it: its path in the ZIP. */
 type FileNote = { readonly type: MediaType; readonly name?: string; readonly mime?: string };
 
-export interface SessionExport {
+interface SessionExport {
   readonly format: typeof SESSION_FORMAT;
   readonly version: number;
   readonly exportedAt: string;
@@ -55,7 +55,7 @@ const extOf = (name: string | undefined, fallback: string): string => {
 
 /** A file name made of a title (data, not words): letters and digits, the rest dashes. Pure. */
 export function exportName(title: string, ext: string): string {
-  const base = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'l').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const base = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'l').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); // i18n-ignore — a file name without diacritics
   return `${base === '' ? 'cantorium' : base}.${ext}`;
 }
 

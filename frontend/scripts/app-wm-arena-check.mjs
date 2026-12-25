@@ -17,6 +17,12 @@
  *      (coordinator) — the column behind the centre is free: the asker's dots never lie on another guardian; every dot at least
  *      DOT_MIN_PX on the screen, never more than LIFE_ROWS_ARENA rows; longer lives: one bar for everybody (the same frame, one
  *      segment per question, segments BAR_PX high);
+ *   4b. 2026-12-25 (owner: "all the guardians for all the towers … 40 guardians … in one amphitheater") — THE TIERS: more than
+ *      ARC_MAX guardians stand on tiers behind the stage, one stand per sector (in their order, an aisle between two, the central
+ *      aisle behind the centre), every guardian there; 13/2 … 300/6 on phone and desktop bands: on his tier, his way to the centre
+ *      past nobody's plinth, nobody meets anybody (grown to the tiers' limit, GROW_TIERS), all inside the band; every target
+ *      (`hitCells`) apart from every other and at least HIT_PX
+ *      each way (up to 60 guardians on a phone band; on a desktop band always); a waiting one (`dim`): paler, one short solid bar, a right answer turns his segment as anybody's (W4); quick;
  *   5. the frames: the end of a moment is the rest of the props; a tap (skip) is the end at once; 2026-12-25 (owner: dots) — every
  *      life is ONE ROW of dots (two rows when long; longer: the arena's bar): light red = a life he still has, light green = one taken
  *      in this challenge, nothing else; one dot size in an arena; W4 turns the asker's dot red → green, growing to 1.4× and settling in 600 ms;
@@ -28,7 +34,9 @@
  *      never conquered, green … red by the tone; the point under a guardian finds him (the chip).
  * In a browser (headless Edge/Chrome, `harness/arena.tsx`), at 390x844 with touch and at 1280x800 with a mouse:
  *   6. the four arenas (1, 5, 12, 40) in WebGL: one render, no frame at rest, no overlap, what is drawn = the rest, one mark per
- *      question (dots ≥ DOT_MIN_PX, or the bar); a picture of each;
+ *      question (dots ≥ DOT_MIN_PX, or the bar); a picture of each; 2026-12-25 — the amphitheatre (40 in 4 sectors, 120 in 6, groups
+ *      with three sectors waiting) on the challenge's band: every guardian drawn, tiers and sectors, at rest, no overlap, targets
+ *      apart (≥ HIT_PX for 40), a tap on each of a sample finds him; the flat picture alike (day and night pictures);
  *   7. moments: right with spread and a guardian giving way (the basin rises), wrong, gave way, a new asker: frames while they run,
  *      none after, the plan ≤ 5 s, the end = the rest; a tap in the middle lands on the end at once and calls onSkip;
  *      reduced (frames, no W3) and off (no frame at all);
@@ -124,6 +132,8 @@ const SH = [{ sides: 3, star: false }, { sides: 4, star: false }, { sides: 5, st
 const members = (n, mix) => Array.from({ length: n }, (_, i) => ({ id: `g${i}`, shape: mix ? SH[i % 3] : { sides: 3, star: false } }));
 const guardiansOf = (L, extra = {}) => L.spots.map((s, i) => ({ id: s.id, name: s.id, hue: (i * 0.37) % 1, shape: s.shape, lights: 1 + ((i * 3) % 7), taken: i % 3 === 2 ? 1 : 0, warm: i % 4 === 1 ? 1 : 0, grown: 0, gaveWay: false, ...extra }));
 const stateOf = (L, guardians, more = {}) => ({ layout: L, guardians, moment: null, plan: null, ask: { from: null, to: null, since: -Infinity }, won: { from: 0, to: 0 }, skipped: -Infinity, motion: 'full', dark: false, ...more });
+/** 2026-12-25 — a tiers' spot stands on one of the tiers, at its height. */
+const onTier = (L, s) => L.tiers.some((q) => s.x >= q.x0 - 1e-6 && s.x <= q.x1 + 1e-6 && s.y >= q.y0 - 1e-6 && s.y <= q.y1 + 1e-6 && Math.abs(q.z - s.z) < 1e-6);
 const CASES = [['tower', 1], [{ sides: 3, star: false }, 5], [{ sides: 5, star: false }, 12], [{ sides: 6, star: false }, 40], [{ sides: 4, star: false }, 8], [{ sides: 7, star: true }, 20]];
 const BANDS = [[390, 208], [360, 208], [1280, 260], [768, 260]];
 let slowest = 0;
@@ -135,9 +145,15 @@ for (const [scope, n] of CASES) for (const [w, h] of BANDS) {
   const tag = `${scope === 'tower' ? 'tower' : M.shapeKey(scope)}/${n}@${w}x${h}`;
   if (L.spots.length !== n) bad.push(`${tag}: ${L.spots.length} places`);
   for (const s of L.spots) {
-    if (!M.insideBy(L.floor.outline, s.x, s.y, L.plinthR)) bad.push(`${tag}: ${s.id} off the floor`);
+    /* 2026-12-25 — the tiers: he stands on his tier (not on the stage), his way leads from his plinth to the centre */
+    if (L.kind === 'tiers') {
+      if (!onTier(L, s)) bad.push(`${tag}: ${s.id} on no tier`);
+      if (s.way === null || Math.hypot(s.way[0] - s.x, s.way[1] - s.y) > 1e-9 || Math.hypot(s.way[s.way.length - 3] - s.fx, s.way[s.way.length - 2] - s.fy) > 1e-9) bad.push(`${tag}: ${s.id}'s way does not lead to the centre`);
+    } else {
+      if (!M.insideBy(L.floor.outline, s.x, s.y, L.plinthR)) bad.push(`${tag}: ${s.id} off the floor`);
+      if (!M.insideBy(L.floor.outline, s.sx, s.sy, 0.3)) bad.push(`${tag}: ${s.id}'s step off the floor`);
+    }
     if (!M.insideBy(L.floor.outline, s.fx, s.fy, 0.3)) bad.push(`${tag}: the centre off the floor`);
-    if (!M.insideBy(L.floor.outline, s.sx, s.sy, 0.3)) bad.push(`${tag}: ${s.id}'s step off the floor`);
     if (s.fx !== L.centre.x || s.fy !== L.centre.y) bad.push(`${tag}: ${s.id} asks elsewhere than at the centre`);
     /* the centre lies in front of the arc's middle (its ends may come further forward: they stand far to the side) */
     if (Math.abs(s.x) < 1.5 && !(s.fy < s.y)) bad.push(`${tag}: the centre not in front of ${s.id}`);
@@ -163,12 +179,90 @@ for (const [scope, n] of CASES) for (const [w, h] of BANDS) {
 }
 check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them, his dots over nobody), all inside the band, dots ≥ 8 px in ≤ 2 rows or one bar for all (6 groups × 4 bands × every asker × grown 0/5 × 15 and 33 dots)', bad.slice(0, 6), []);
 check('4 the column behind the centre stays free: nobody stands within half a column of x = 0 (two or more guardians)', CASES.filter(([, n]) => n > 1).flatMap(([scope, n]) => { const L = M.arenaLayout(scope, members(n, n > 5), 390, 208); return L.spots.filter((s) => Math.abs(s.x) < L.col * 0.5).map((s) => `${n}:${s.id}`); }), []);
-check('4 one tower: one row on a round floor; many guardians: two rows', [M.arenaLayout('tower', members(1), 390, 208).rows, M.arenaLayout('tower', members(1), 390, 208).floor.shape.sides, M.arenaLayout({ sides: 6, star: false }, members(40, true), 390, 208).rows], [1, 0, 2]);
+check('4 one tower: one row on a round floor; up to ARC_MAX (12) the arc (8: two rows); more: the tiers (2026-12-25)', [M.arenaLayout('tower', members(1), 390, 208).rows, M.arenaLayout('tower', members(1), 390, 208).floor.shape.sides, M.ARC_MAX, M.arenaLayout({ sides: 5, star: false }, members(12, true), 390, 208).kind, M.arenaLayout({ sides: 4, star: false }, members(8, true), 1280, 260).kind, M.arenaLayout({ sides: 6, star: false }, members(13, true), 390, 208).kind, M.arenaLayout({ sides: 6, star: false }, members(40, true), 390, 208).kind], [1, 0, 12, 'arc', 'arc', 'tiers', 'tiers']);
 check('4 each guardian on his own plinth outline (a centre of mixed regions)', M.arenaLayout({ sides: 5, star: false }, members(6, true), 390, 208).spots.map((s) => s.shapeKey), ['s3', 's4', 's5', 's3', 's4', 's5']);
 /* The best of five (a busy machine only slows single runs). */
 const quick = Math.min(...Array.from({ length: 5 }, () => { const t0 = performance.now(); M.arenaLayout({ sides: 6, star: false }, members(40, true), 1280, 260); return performance.now() - t0; }));
 console.log(`     (the slowest first layout took ${slowest.toFixed(1)} ms; 40 guardians on 1280x260, best of five: ${quick.toFixed(1)} ms)`);
 check('4 the layout is quick enough to redo on a resize (40 guardians < 60 ms)', quick < 60, true);
+
+/* -- 4b. The amphitheatre (2026-12-25) ---------------------------------------------------------------------------------------------- */
+/*
+ * The largest real regions (measured 2026-12-25 through readWorld → regionMapOf → buildModelWorld): the probe worlds 32 towers in 4
+ * sub-regions (chemistry), 33 in 4 (gospels); the generated 86-tower world 60 in 5; the challenge check's 600-tower world 86 in 6; the
+ * overlay's 600-tower world 300 in 6; a generated 1000-tower world 143 in 8.
+ */
+const sectorsOf = (n, k) => Array.from({ length: n }, (_, i) => ({ id: `g${i}`, shape: SH[i % 3], sector: Math.floor((i * k) / n) }));
+const PHONE = [[390, 286], [390, 371]], DESK = [[1280, 620], [1280, 700]];
+const THEATRES = [[13, 2], [40, 4], [60, 5], [86, 6], [120, 6], [143, 8], [300, 6]];
+const tbad = [], small = [];
+let tSlow = 0;
+for (const [n, k] of THEATRES) for (const [w, h] of [...PHONE, ...DESK]) {
+  const tag = `${n}/${k}@${w}x${h}`;
+  const t0 = performance.now();
+  const L = M.arenaLayout({ sides: 6, star: false }, sectorsOf(n, k), w, h);
+  tSlow = Math.max(tSlow, performance.now() - t0);
+  if (L.kind !== 'tiers' || L.spots.length !== n || new Set(L.spots.map((x) => x.id)).size !== n || L.sectors !== k) { tbad.push(`${tag}: ${L.kind} ${L.spots.length} spots ${L.sectors} sectors`); continue; }
+  /* every tier: each sector one run of neighbours, an aisle between two sectors wider than any gap inside one; nobody behind the centre */
+  for (let r = 0; r < L.rows; r += 1) {
+    const row = L.spots.filter((x) => x.row === r).sort((a, b) => a.x - b.x);
+    const runs = row.map((x) => x.sector).filter((v, i, a) => i === 0 || a[i - 1] !== v);
+    if (new Set(runs).size !== runs.length) tbad.push(`${tag}: a sector split on tier ${r}`);
+    const gaps = row.slice(1).map((x, i) => ({ d: x.x - row[i].x, other: x.sector !== row[i].sector, mid: row[i].x < 0 && x.x > 0 }));
+    const inside = Math.max(0, ...gaps.filter((g) => !g.other && !g.mid).map((g) => g.d)), between = Math.min(Infinity, ...gaps.filter((g) => g.other).map((g) => g.d));
+    if (between <= inside + 0.3 * L.col) tbad.push(`${tag}: no aisle between sectors on tier ${r} (${between.toFixed(2)} ≤ ${inside.toFixed(2)})`);
+  }
+  for (const x of L.spots) {
+    if (!onTier(L, x)) tbad.push(`${tag}: ${x.id} on no tier`);
+    if (Math.abs(x.x) < 0.5 * L.col) tbad.push(`${tag}: ${x.id} behind the centre`);
+  }
+  /* his way passes nobody's plinth */
+  for (const x of L.spots.filter((_, i) => i % Math.max(1, Math.floor(n / 12)) === 0)) for (let j = 1; j < 40; j += 1) {
+    const p = M.wayAt(x, j / 40);
+    const hitP = L.spots.find((o) => o.id !== x.id && Math.abs(o.z - p.z) < 0.05 && Math.hypot(o.x - p.x, o.y - p.y) < L.plinthR - 0.02);
+    if (hitP !== undefined) { tbad.push(`${tag}: ${x.id}'s way crosses ${hitP.id}'s plinth`); break; }
+  }
+  for (const grown of [0, 3]) {
+    const d = M.arenaFrame(stateOf(L, guardiansOf(L, { grown, lights: 1 + (grown % 3) })), 0);
+    const boxes = M.figureBoxes(L, d), ov = M.overlaps(boxes);
+    if (ov.length > 0) tbad.push(`${tag} grown ${grown}: ${ov.slice(0, 2).map((p) => p.join('/')).join(' ')} meet`);
+    if (boxes.some((b) => b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > w + 0.5 || b.y1 > h + 0.5)) tbad.push(`${tag} grown ${grown}: outside the band`);
+    if (d.figures.some((x) => x.scale > M.GROW_TIERS + 1e-9)) tbad.push(`${tag}: grown past GROW_TIERS`);
+    const cells = M.hitCells(L, d), cov = M.overlaps(cells, 0.01);
+    if (cells.length !== n || cov.length > 0) tbad.push(`${tag} grown ${grown}: ${cells.length} targets, ${cov.length} overlapping`);
+    const minW = Math.min(...cells.map((c) => c.x1 - c.x0)), minH = Math.min(...cells.map((c) => c.y1 - c.y0));
+    if (grown === 0) small.push(`${n}/${k}@${w}x${h} ${minW.toFixed(0)}×${minH.toFixed(0)}`);
+    if ((w >= 1000 || n <= 60) && (minW < M.HIT_PX - 0.01 || minH < M.HIT_PX - 0.01)) tbad.push(`${tag} grown ${grown}: a target ${minW.toFixed(1)}×${minH.toFixed(1)} px`);
+    /* a point in the middle of each target finds him */
+    const lost = cells.filter((c) => M.guardianAt(L, d, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, 0) !== c.id);
+    if (lost.length > 0) tbad.push(`${tag} grown ${grown}: ${lost.length} targets find somebody else (${lost[0].id})`);
+  }
+}
+console.log(`     (the tiers' least targets, px: ${small.join(' · ')})`);
+check('4b the tiers (13/2 … 300/6 on 390x286, 390x371, 1280x620, 1280x700): everybody on his tier in his sector, aisles between sectors and behind the centre, ways past nobody\'s plinth, nobody meets, inside the band, growth ≤ GROW_TIERS, targets apart and found, ≥ HIT_PX up to 60 on a phone and always on a desktop', tbad.slice(0, 6), []);
+console.log(`     (the slowest tiers layout took ${tSlow.toFixed(1)} ms)`);
+check('4b the tiers are quick to lay out (every case < 60 ms)', tSlow < 60, true);
+{
+  /* A waiting one (groups mode): paler, his life one short solid bar (DIM_BAR of his room); the lit ones keep the arena's marks. */
+  const L = M.arenaLayout({ sides: 6, star: false }, sectorsOf(40, 4), 390, 371);
+  const gs = guardiansOf(L).map((g, i) => (L.spots[i].sector > 0 ? { ...g, dim: true } : g));
+  const d = M.arenaFrame(stateOf(L, gs), 0), d0 = M.arenaFrame(stateOf(L, guardiansOf(L)), 0);
+  const dimF = d.figures.filter((x) => x.dim === true), lit = d.figures.filter((x) => x.dim !== true);
+  const lw = L.spots[0].lightsW;
+  const frames = d.lights.filter((l) => l.edge === true);
+  const dimFrames = frames.filter((l) => Math.abs(l.d - M.DIM_BAR * lw) < 1e-9);
+  const pale = dimF.every((x) => { const o = d0.figures.find((y) => y.id === x.id); return o !== undefined && JSON.stringify(o.colours) !== JSON.stringify(x.colours); });
+  check('4b a waiting group: its guardians marked dim and paler, each one short bar (DIM_BAR of his room), the lit ones as before', [dimF.length, lit.length, pale, dimFrames.length, gs.filter((g) => g.dim === true && g.lights + (g.taken ?? 0) > 0).length, JSON.stringify(lit.map((x) => x.colours)) === JSON.stringify(d0.figures.filter((x) => lit.some((y) => y.id === x.id)).map((x) => x.colours))], [30, 10, true, 30, 30, true]);
+  /* a right answer reaches a waiting one: his segment turns light green (W4 at the others), the light travels to him (W3) */
+  const asker = L.spots.find((x) => x.sector === 0).id, far = L.spots.find((x) => x.sector === 2).id;
+  const after = gs.map((g) => (g.id === asker || g.id === far ? { ...g, lights: g.lights - 1, taken: (g.taken ?? 0) + 1 } : g));
+  const m = { kind: 'right', since: 0, tower: asker, putOut: [asker, far] };
+  const plan = M.arenaPlan(m, {}, 'full'), w4b = plan.steps.find((x) => x.rule === 'W4' && x.towers.includes(far));
+  const mid = M.arenaFrame(stateOf(L, after, { moment: m, plan, ask: { from: null, to: asker, since: -Infinity } }), w4b.at + w4b.ms / 2);
+  const end = M.arenaFrame(stateOf(L, after, { moment: m, plan, ask: { from: null, to: asker, since: -Infinity } }), plan.total + 1);
+  const at = (dd) => { const fx = dd.figures.find((x) => x.id === far); return dd.lights.filter((l) => l.edge !== true && Math.abs(l.y - fx.y) < 1e-6 && Math.abs(l.x - fx.x) <= (M.DIM_BAR * lw) / 2 + 1e-6); };
+  check('4b … a right answer that reaches a waiting guardian: W3 travels to him, his short bar\'s segment turns light green (W4), and stays so', [w4b !== undefined, at(mid).some((l) => l.g > 0.01 && l.g < 0.99), at(end).filter((l) => l.g === 1).length, at(end).length], [true, true, (gs.find((g) => g.id === far).taken ?? 0) + 1, gs.find((g) => g.id === far).lights + (gs.find((g) => g.id === far).taken ?? 0)]);
+}
 
 /* -- 5. The frames ------------------------------------------------------------------------------------------------------------------ */
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -357,6 +451,41 @@ if (findBrowser() === null) {
       check(`6 ${tag} ${name}: one mark per question — dots of one size, or one bar for all (the same frame, segments of one height) — light red and light green only`, dots, [true, true, name === 'tower' ? '0' : '0,1', true]);
       await shot(`arena-${name}-${tag}`);
     }
+    /* 6. 2026-12-25 — the amphitheatre on the challenge's band (its height as the screen gives it there). */
+    const bandH = view.touch ? 300 : 560;
+    for (const [name, query, n] of [['tiers-40-4', `scope=s6&n=40&mix=1&sectors=4&h=${bandH}`, 40], ['tiers-40-groups', `scope=s6&n=40&mix=1&sectors=4&dim=1,2,3&h=${bandH}`, 40], ['tiers-120-6', `scope=s6&n=120&mix=1&sectors=6&h=${bandH}`, 120]]) {
+      for (const dark of [false, true]) {
+        await open('en', `${query}${dark ? '&dark=1' : ''}`, view);
+        const e = await err();
+        if (e) { check(`6 ${tag} ${name}: the page runs`, e.slice(0, 300), null); continue; }
+        const info = await A_(`(() => { const el = document.querySelector('.cg-arena'), L = a.layout(), c = a.cells(); const minW = Math.min(...c.map((x) => x.x1 - x.x0)), minH = Math.min(...c.map((x) => x.y1 - x.y0)); return { mode: el.dataset.arena, kind: el.dataset.arenaKind, sectors: Number(el.dataset.arenaSectors), drawn: a.stats.last.figures.length, tiers: L.tiers > 0, ov: a.boxes().overlaps.length, same: a.drawn() === a.rest(), dim: a.stats.last.figures.filter((f) => f.dim === true).length, cells: c.length, min: [Math.round(minW), Math.round(minH)] }; })()`);
+        const hitOk = n > 40 || (info.min[0] >= 24 && info.min[1] >= 24);
+        check(`6 ${tag} ${name}${dark ? ' dark' : ''}: WebGL tiers, every guardian drawn in his sector, nobody overlaps, drawn = rest, a target for each but the asker (${info.min.join('×')} px)`, [info.mode, info.kind, info.sectors, info.drawn, info.tiers, info.ov, info.same, info.cells, hitOk, info.dim], ['gl', 'tiers', name === 'tiers-120-6' ? 6 : 4, n, true, 0, true, n - 1, true, name === 'tiers-40-groups' ? 30 : 0]);
+        if (!dark) check(`6 ${tag} ${name}: it rests (no animation frame at all)`, [await rests(), await A_('a.stats.frames')], [true, 0]);
+        await shot(`arena-${name}${dark ? '-dark' : ''}-${tag}`);
+      }
+      /* a sample of guardians: a tap on the middle of his target finds him (his chip opens) */
+      if (name !== 'tiers-120-6') {
+        const ids = await A_(`a.cells().filter((_, i) => i % 7 === 0).map((c) => ({ id: c.id, x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }))`);
+        const box = await api.eval(`(() => { const b = document.querySelector('.cg-arena').getBoundingClientRect(); return { x: b.left, y: b.top }; })()`);
+        const found = [];
+        for (const c of ids) {
+          if (view.touch) { await api.touch('touchStart', [[box.x + c.x, box.y + c.y]]); await api.touch('touchEnd', []); } else await api.click(box.x + c.x, box.y + c.y);
+          await api.sleep(120);
+          found.push((await api.eval(`document.querySelector('[data-arena-chip]')?.getAttribute('data-arena-chip') ?? null`)) === c.id);
+          await api.eval(`(() => { const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }); window.dispatchEvent(ev); })()`);
+          await api.sleep(60);
+        }
+        check(`6 ${tag} ${name}: a tap on a sample of targets (every 7th) finds each one`, found.every(Boolean) && found.length > 0, true);
+      }
+    }
+    /* the flat picture of the amphitheatre (a lost context) */
+    await open('en', `scope=s6&n=40&mix=1&sectors=4&dim=1,2,3&h=${bandH}`, view);
+    await A_('a.lose()');
+    await api.until(`document.querySelector('.cg-arena')?.dataset.arena === 'flat'`, 5000);
+    await api.sleep(250);
+    check(`6 ${tag} the flat amphitheatre: every guardian, his tier, the waiting ones dim`, await A_(`[document.querySelectorAll('[data-arena-figure]').length, document.querySelectorAll('[data-arena-tier]').length > 0, document.querySelectorAll('[data-arena-figure][data-arena-dim]').length]`), [40, true, 30]);
+    await shot(`arena-tiers-flat-${tag}`);
     /* A long life wraps into rows (g2: 30 lives); nobody meets, it rests as drawn. */
     await open('en', 'scope=s3&n=5&long=30', view);
     check(`6 ${tag} a long life (30): never more than 2 rows (here one bar for all: the same frame, one segment height), nobody overlaps, drawn = rest`, await A_(`(() => { const g = a.grid(), all = a.stats.last.lights, ls = all.filter((l) => l.edge !== true), fr = all.filter((l) => l.edge === true); return [g.rows <= 2, a.stats.last.bar !== null && new Set(ls.map((l) => (l.h ?? 0).toFixed(6))).size === 1 && new Set(fr.map((l) => l.d.toFixed(6))).size === 1, a.boxes().overlaps, a.drawn() === a.rest()]; })()`), [true, true, [], true]);

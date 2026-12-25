@@ -39,7 +39,56 @@
     "region": "The guardians of this region step into the arena",
     "tower": "{name} steps into the arena",
     "foundation": "The guardians of {name} and its foundation step into the arena",
-    "next": "On to {name}: its guardians step into the arena"
+    "group": {
+      "one": "Group {n} of {all}: {name} — {count} guardian asks now",
+      "other": "Group {n} of {all}: {name} — {count} guardians ask now"
+    }
+  },
+  "groups": {
+    "label": "Groups of guardians",
+    "part": "{name} {n}",
+    "now": {
+      "one": "Group {n} of {all} · {name} · {count} guardian",
+      "other": "Group {n} of {all} · {name} · {count} guardians"
+    },
+    "all": {
+      "one": "All at once · {count} guardian",
+      "other": "All at once · {count} guardians"
+    },
+    "segment": {
+      "one": "Group {n} · {name} · {count} guardian",
+      "other": "Group {n} · {name} · {count} guardians"
+    },
+    "next": "next",
+    "state": {
+      "active": "asking now",
+      "waiting": "waiting",
+      "done": "done"
+    }
+  },
+  "choice": {
+    "title": {
+      "one": "{count} guardian stands in the arena",
+      "other": "{count} guardians stand in the arena"
+    },
+    "sectors": {
+      "one": "In {count} sector, one for each sub-region",
+      "other": "In {count} sectors, one for each sub-region"
+    },
+    "how": "How should they ask?",
+    "all": "All at once ({count})",
+    "allSays": "Every guardian may ask; you meet them all, mixed.",
+    "groups": {
+      "one": "In {count} group",
+      "other": "In {count} groups"
+    },
+    "groupsSays": {
+      "one": "One group asks at a time (at most {count} guardian); the others wait in their sectors.",
+      "other": "One group asks at a time (at most {count} guardians); the others wait in their sectors."
+    },
+    "kept": "Your last choice",
+    "first": "Which group begins?",
+    "go": "Start"
   },
   "moment": {
     "wrong": {

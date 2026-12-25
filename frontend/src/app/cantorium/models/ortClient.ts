@@ -116,7 +116,7 @@ export async function alignLyricsModel(audio: Float32Array, sr: number, syllable
 }
 
 /** Stop the worker (frees every session); waiting calls fail. */
-export function stopModels(): void {
+function stopModels(): void {
   worker?.terminate();
   worker = null;
   for (const one of waiting.values()) one.reject(new Error('cantorium models: stopped'));

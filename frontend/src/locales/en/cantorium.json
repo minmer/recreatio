@@ -1,5 +1,227 @@
 {
   "view": {
-    "building": "The Cantorium is being built."
+    "building": "The Cantorium is being built.",
+    "noKey": "Open your keys first (sign in again) to use the Cantorium.",
+    "missing": "This studio is not among the studios you can open.",
+    "all": "All studios",
+    "beside": "{name} · {area}"
+  },
+  "studios": {
+    "lede": "A recording studio per area: sessions, takes and mixes, sealed like everything in the area.",
+    "none": "No studio yet.",
+    "rowMeta": "{area} · changed {date}",
+    "readOnly": "read only",
+    "createFirst": "Found a Cantorium",
+    "createAnother": "Found another Cantorium",
+    "onePerArea": "One studio per area. Everyone who reads the area sees its studio.",
+    "whoSees": "Who sees it",
+    "onlyMeNew": "Only me (a private area is made)",
+    "onlyMe": "Only me",
+    "onlyYou": "Only you",
+    "area": "Area",
+    "create": "Found the Cantorium"
+  },
+  "home": {
+    "meta": {
+      "one": "{area} · {count} session",
+      "other": "{area} · {count} sessions"
+    },
+    "newSession": "New session",
+    "more": "More",
+    "devices": "Devices and calibration",
+    "practice": "Practice",
+    "licences": "About and licences",
+    "allStudios": "All studios",
+    "notCalibrated": "The devices of this computer are not calibrated yet.",
+    "calibrated": "Devices calibrated: latency {ms} ms.",
+    "toDevices": "Devices",
+    "empty": "No sessions yet. A session is one piece (or free singing) with its tracks.",
+    "noWork": "Without a work",
+    "noNumber": "Without a number",
+    "withScore": "with a score",
+    "free": "free singing",
+    "tracks": {
+      "one": "{count} track",
+      "other": "{count} tracks"
+    },
+    "takes": {
+      "one": "{count} take",
+      "other": "{count} takes"
+    },
+    "changed": "changed {date}",
+    "sessionMenu": "More: {title}",
+    "deleteTitle": "Delete “{title}”?",
+    "deleteBody": {
+      "one": "The session, its tracks, its mix and {count} take are deleted for everyone in the area.",
+      "other": "The session, its tracks, its mix and {count} takes are deleted for everyone in the area."
+    }
+  },
+  "newSession": {
+    "title": "New session",
+    "sessionTitle": "Title",
+    "work": "Work",
+    "workExample": "e.g. a musical or a mass",
+    "number": "Number",
+    "numberExample": "e.g. No. 3",
+    "groupNote": "Sessions of one work are grouped on the studio's page, by number.",
+    "modeScore": "With a score",
+    "modeFree": "Free singing",
+    "fromFile": "From a file",
+    "fromLibrary": "From the Library",
+    "pickFile": "MusicXML file (.musicxml, .mxl, .xml)",
+    "reading": "Reading the score",
+    "libraryLoading": "Looking for scores in the Library",
+    "libraryNone": "No score work with a MusicXML file in the Library.",
+    "libraryPick": "Score from the Library",
+    "libraryOption": "{title} · {label} ({library})",
+    "libraryOptionCurrent": "{title} · {label} ({library}) — current version",
+    "libraryNote": "The session keeps a sealed copy and remembers which version of the work it was recorded against.",
+    "scoreRead": {
+      "one": "“{name}”: {count} voice.",
+      "other": "“{name}”: {count} voices."
+    },
+    "tempo": "Tempo (quarter notes per minute)",
+    "meter": "Meter",
+    "tracks": "Tracks",
+    "tracksLede": "One track per voice of the score, with a role from its name. Change anything; add doubles, vocal percussion or harmonies.",
+    "tracksLedeFree": "Free singing has no score: add the tracks you want to record.",
+    "addTrack": "Add a track",
+    "addDouble": "Double of {name}",
+    "addVp": "Vocal percussion",
+    "addHarmony": "Harmony",
+    "addLead": "Lead voice",
+    "nameDouble": "{name} (double)",
+    "nameVp": "VP",
+    "nameHarmony": "Harmony {n}",
+    "nameLead": "Lead",
+    "trackName": "Track name",
+    "role": "Role",
+    "doubles": "Doubles",
+    "doublesNone": "Doubles nothing yet",
+    "doublesOf": "Doubles {name}",
+    "scoreVoice": "a voice of the score",
+    "noVoice": "no score voice",
+    "removeTrack": "Remove the track {name}",
+    "needTitle": "The session needs a title.",
+    "needScore": "Choose a score, or switch to free singing.",
+    "needTrack": "A session needs at least one track.",
+    "needNames": "Every track needs a name.",
+    "create": "Create the session"
+  },
+  "fromLibrary": {
+    "title": "New session from a Library score",
+    "meta": "{title} · {label}",
+    "none": "This score was not found in the libraries you can read.",
+    "noStudio": "The area “{area}” has no Cantorium yet.",
+    "found": "Found the Cantorium of “{area}”",
+    "other": "Or use another studio of yours",
+    "nowhere": "You have no studio where you may write. Ask someone who writes in the area to found one."
+  },
+  "session": {
+    "untitled": "Untitled session",
+    "missing": "This session does not exist (any more).",
+    "toStudio": "To the studio",
+    "settings": "Settings",
+    "modesLabel": "Modes of the session",
+    "modes": {
+      "record": "Recording",
+      "edit": "Editing",
+      "mix": "Mix"
+    },
+    "freeMode": "free singing (no score)",
+    "scoreVersion": "{name} · version {version}",
+    "scoreFailed": "The score could not be read: {why}",
+    "scoreLoading": "Reading the score",
+    "scoreNewer": "The Library has a newer version of this score ({label}). The session keeps the version it was recorded against.",
+    "useNewer": "Use the newer version",
+    "useNewerTitle": "Use the newer score?",
+    "useNewerBody": "The session gets the newer version ({label}). Takes stay where they are on the time line; check them against the new notes.",
+    "usedNewer": "The session now uses the newer score.",
+    "editNeedsComputer": "Editing needs a computer: the editor is too fine for a phone. Recording rough takes, playing and practice work here."
+  },
+  "settings": {
+    "title": "Session settings",
+    "pitch": "Pitch",
+    "a4": "A4 (Hz)",
+    "pure": "Pure intervals on held chords",
+    "pureNote": "As suggestions only; equal temperament stays the reference.",
+    "stacked": "Stacked voices",
+    "stackedNote": "Stricter thresholds where voices sing close together.",
+    "timing": "Timing",
+    "countIn": "Count-in",
+    "preRoll": "Pre-roll",
+    "none": "none",
+    "bars": {
+      "one": "{count} bar",
+      "other": "{count} bars"
+    },
+    "seconds": "{n} s",
+    "click": "Click",
+    "clickOn": "Click on",
+    "clickNote": "The count-in always sounds.",
+    "sound": "Sound",
+    "sounds": {
+      "wood": "Wood block",
+      "beep": "Beep",
+      "soft": "Soft"
+    },
+    "level": "Level: {db} dB"
+  },
+  "transport": {
+    "title": "Transport",
+    "play": "Play",
+    "stop": "Stop",
+    "toStart": "To the start",
+    "position": "Position",
+    "barBeat": "bar {bar}, beat {beat}",
+    "bpm": "♩ = {bpm}",
+    "noLoop": "No loop",
+    "loop": "Loop bars {from}–{to} ({a}–{b})",
+    "loopFrom": "Loop from here",
+    "loopTo": "Loop to here",
+    "loopFromHint": "The loop region starts at the playhead",
+    "loopToHint": "The loop region ends at the playhead",
+    "loopClear": "Clear the loop region",
+    "metronome": "Metronome"
+  },
+  "recovery": {
+    "title": {
+      "one": "{count} take survived on this computer",
+      "other": "{count} takes survived on this computer"
+    },
+    "lede": "These takes were recorded here but not saved (the tab closed or crashed). Save them into the studio, or drop them.",
+    "unknownSession": "Session unknown",
+    "unknownTrack": "track unknown",
+    "cut": "cut off",
+    "session": "Session",
+    "track": "Track",
+    "save": "Save",
+    "saved": {
+      "one": "Saved: {count} take.",
+      "other": "Saved: {count} takes."
+    },
+    "drop": "Drop",
+    "dropTitle": "Drop this take?",
+    "dropBody": "Its audio on this computer is deleted. It was never saved in the studio.",
+    "notYet": "This take cannot be read yet (the closed tab may still hold it). Try again in a few seconds.",
+    "again": "Look again"
+  },
+  "roles": {
+    "lead": "Lead",
+    "harmony": "Harmony",
+    "bass": "Bass",
+    "vp": "Vocal percussion",
+    "double": "Double",
+    "extra": "Extra"
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "oldService": "The service does not know the Cantorium yet (an update of the server is missing). Try again later.",
+    "AbortError": "Stopped.",
+    "QuotaExceededError": "The storage of this device is full.",
+    "NotAllowedError": "The browser did not allow it.",
+    "NotFoundError": "Not found on this device.",
+    "NotReadableError": "The device could not be read (in use by another program?).",
+    "SecurityError": "The browser refused it on this page."
   }
 }

@@ -9,15 +9,19 @@
  *   compressor    feed-forward with an RMS detector (5 ms), a soft knee and attack/release smoothing of the gain in dB
  *                 (Giannoulis, Massberg & Reiss, "Digital Dynamic Range Compressor Design — A Tutorial and Analysis", JAES 2012);
  *                 the gain is computed every 16 samples and interpolated; several channels share one detector (linked);
- *   de-esser      split-band: the 5–9 kHz band is taken out (high-pass then low-pass) and only it is turned down,
+ *   de-esser      split-band: detected on the 5–9 kHz band (causal high-pass then low-pass); where it acts, the band is taken out
+ *                 with no phase shift (zero-phase low-passes, the one at the band's top minus the one at its foot) and only it
+ *                 is turned down,
  *                 y = x − (1 − g)·band, so at g = 1 the signal is exactly the input. A frame counts as sibilant only where the band
- *                 is within 9 dB of the whole signal (vowels never are); its threshold is relative to the voice's active level.
+ *                 is within 9 dB of the whole signal (vowels never are). Adapted per voice: the threshold sits `thresholdDb`
+ *                 above the voice's typical sibilance (the median band level of its sibilant moments), so only the sibilants
+ *                 sharper than the singer's own are tamed — and never above the active level − 6 dB.
  *
- * Thresholds (`thresholdDb`) are in dB relative to the active level of the stage's input. Pure, in place.
+ * Compressor thresholds (`thresholdDb`) are in dB relative to the active level of the stage's input. Pure, in place.
  */
 
 import type { CompStage } from './types';
-import { biquad, poleOf, runBiquad } from './filters';
+import { biquad, lowpassSections, poleOf, runZeroPhase } from './filters';
 
 const BLOCK = 16;
 
@@ -48,7 +52,7 @@ export function activeLevelDb(channels: readonly Float32Array[], sr: number, fra
 }
 
 /** The static curve of a compressor with a soft knee: gain change in dB (≤ 0) for a level `over` dB above the threshold. */
-export function kneeGain(over: number, ratio: number, knee: number): number {
+function kneeGain(over: number, ratio: number, knee: number): number {
   const slope = 1 - 1 / Math.max(1, ratio);
   if (knee > 0 && 2 * Math.abs(over) <= knee) return (-slope * (over + knee / 2) ** 2) / (2 * knee);
   return over <= 0 ? 0 : -slope * over;
@@ -176,53 +180,149 @@ export function level(x: Float32Array, sr: number, maxDb: number, amount: number
   return { minDb: lo, maxDb: hi };
 }
 
-export interface DeessOptions {
+interface DeessOptions {
   readonly lowHz: number;
   readonly highHz: number;
-  /** Relative to the voice's active level, dB. */
+  /** Relative to the voice's typical sibilance (the median band level of its sibilant moments), dB. */
   readonly thresholdDb: number;
   readonly maxDb: number;
 }
 
-/** De-ess in place. Returns the largest reduction (dB, ≥ 0) and the share of time it acted (> 1 dB). */
-export function deess(x: Float32Array, sr: number, o: DeessOptions): { readonly maxDb: number; readonly activeShare: number } {
+/** The p-quantile of dB values in linear time: a 0.05 dB histogram from −240 to +40 dB (exact to 0.05 dB). */
+function quantileDb(values: Float32Array, p: number): number {
+  const LO = -240, STEP = 0.05, BINS = 5600;
+  const hist = new Uint32Array(BINS);
+  for (let i = 0; i < values.length; i += 1) {
+    const b = Math.floor((values[i]! - LO) / STEP);
+    const k = b < 0 ? 0 : b >= BINS ? BINS - 1 : b;
+    hist[k] = hist[k]! + 1;
+  }
+  const want = Math.floor(p * (values.length - 1));
+  let seen = 0;
+  for (let b = 0; b < BINS; b += 1) {
+    seen += hist[b]!;
+    if (seen > want) return LO + (b + 0.5) * STEP;
+  }
+  return LO + BINS * STEP;
+}
+
+/** The 8th-order cut-offs sit this factor outside the band, so its edges keep 90 % (1/(1 + 1.316^-8) = 0.9). */
+const EDGE = 9 ** (1 / 8);
+
+/**
+ * The band lowHz–highHz with no phase shift: a zero-phase low-pass (4th-order Butterworth run forwards and backwards) at
+ * highHz·EDGE minus one at lowHz/EDGE. Its response is real, 0..1 and ≈ 1 inside the band, so x − (1 − g)·band turns the band
+ * down by g — not partly, as a causal band whose phase drifts from the signal's would.
+ */
+function sibilanceBand(x: Float32Array, sr: number, lowHz: number, highHz: number): Float32Array {
   const n = x.length;
-  if (n === 0) return { maxDb: 0, activeShare: 0 };
-  const ref = activeLevelDb([x], sr);
-  if (!Number.isFinite(ref)) return { maxDb: 0, activeShare: 0 };
   const band = new Float32Array(n);
-  runBiquad(x, biquad('highpass', o.lowHz, sr), band);
-  runBiquad(band, biquad('lowpass', Math.min(o.highHz, sr * 0.45), sr));
+  const [l1, l2] = lowpassSections(lowHz / EDGE, sr, 4);
+  const hi = highHz * EDGE;
+  if (hi < sr * 0.45) {
+    const [h1, h2] = lowpassSections(hi, sr, 4);
+    runZeroPhase(x, h1!, h2!, band);
+  } else band.set(x);
+  const low = runZeroPhase(x, l1!, l2!, new Float32Array(n));
+  for (let i = 0; i < n; i += 1) band[i] = band[i]! - low[i]!;
+  return band;
+}
+
+/** The typical sibilance is read where the 5–9 kHz band is within this many dB of the whole signal (a vowel: 20 dB and more below). */
+const DOMINANCE = 9;
+/** However typical, a sibilant above the voice's active level minus this is always turned down. */
+const SIB_CEILING = 6;
+
+/**
+ * De-ess in place. The threshold adapts to the voice: `thresholdDb` above the median band level of its sibilant moments (frames
+ * where the band dominates and the voice is well above its noise floor), and never above the active level − 6 dB. Ratio 6:1 with
+ * a 4 dB knee, at most `maxDb`. Returns the largest reduction (dB, ≥ 0), the share of time it acted (> 1 dB) and the threshold
+ * it used (dBFS).
+ */
+export function deess(x: Float32Array, sr: number, o: DeessOptions): { readonly maxDb: number; readonly activeShare: number; readonly thresholdDb: number } {
+  const n = x.length;
+  if (n === 0) return { maxDb: 0, activeShare: 0, thresholdDb: Infinity };
+  const ref = activeLevelDb([x], sr);
+  if (!Number.isFinite(ref)) return { maxDb: 0, activeShare: 0, thresholdDb: Infinity };
   const rate = sr / BLOCK;
   const envAtt = poleOf(0.3, rate), envRel = poleOf(20, rate);
   const gAtt = poleOf(0.5, rate), gRel = poleOf(30, rate);
-  const T = ref + o.thresholdDb;
-  const DOMINANCE = 9;
   const blocks = Math.ceil(n / BLOCK);
-  const gains = new Float32Array(blocks + 1);
-  let be = 0, fe = 0, gs = 0, worst = 0, acting = 0;
+  /* Pass 1: the band and full-band envelopes per block. The detector's band is causal (high-pass then low-pass in one sweep,
+     never stored): its phase does not matter for a level. */
+  const bandDb = new Float32Array(blocks), fullDb = new Float32Array(blocks);
+  const hp = biquad('highpass', o.lowHz, sr), lp = biquad('lowpass', Math.min(o.highHz, sr * 0.45), sr);
+  const hb0 = hp.b0, hb1 = hp.b1, hb2 = hp.b2, ha1 = hp.a1, ha2 = hp.a2;
+  const lb0 = lp.b0, lb1 = lp.b1, lb2 = lp.b2, la1 = lp.a1, la2 = lp.a2;
+  let p1 = 0, p2 = 0, q1 = 0, q2 = 0;
+  let be = 0, fe = 0;
   for (let b = 0; b < blocks; b += 1) {
     const from = b * BLOCK, to = Math.min(n, from + BLOCK);
     let pb = 0, pf = 0;
-    for (let i = from; i < to; i += 1) { pb += band[i]! * band[i]!; pf += x[i]! * x[i]!; }
+    for (let i = from; i < to; i += 1) {
+      const xi = x[i]!;
+      const u = hb0 * xi + p1;
+      p1 = hb1 * xi - ha1 * u + p2;
+      p2 = hb2 * xi - ha2 * u;
+      const v = lb0 * u + q1;
+      q1 = lb1 * u - la1 * v + q2;
+      q2 = lb2 * u - la2 * v;
+      pb += v * v;
+      pf += xi * xi;
+    }
+    if (p1 < 1e-25 && p1 > -1e-25) p1 = 0;
+    if (p2 < 1e-25 && p2 > -1e-25) p2 = 0;
+    if (q1 < 1e-25 && q1 > -1e-25) q1 = 0;
+    if (q2 < 1e-25 && q2 > -1e-25) q2 = 0;
     pb /= to - from; pf /= to - from;
     be = pb > be ? envAtt * be + (1 - envAtt) * pb : envRel * be + (1 - envRel) * pb;
     fe = pf > fe ? envAtt * fe + (1 - envAtt) * pf : envRel * fe + (1 - envRel) * pf;
-    const bandDb = 10 * Math.log10(be + 1e-30), fullDb = 10 * Math.log10(fe + 1e-30);
-    const thr = Math.max(T, fullDb - DOMINANCE);
-    const gc = Math.max(-o.maxDb, kneeGain(bandDb - thr, 6, 4));
+    bandDb[b] = 10 * Math.log10(be + 1e-30);
+    fullDb[b] = 10 * Math.log10(fe + 1e-30);
+  }
+  /* The voice's typical sibilance: the median band level where the band dominates, above the noise floor. */
+  const noiseFloor = quantileDb(fullDb, 0.1);
+  const gate = Math.max(ref - 30, noiseFloor + 10);
+  const sib = new Float32Array(blocks);
+  let count = 0;
+  for (let b = 0; b < blocks; b += 1) if (fullDb[b]! > gate && bandDb[b]! > fullDb[b]! - DOMINANCE) { sib[count] = bandDb[b]!; count += 1; }
+  const minBlocks = Math.round(0.03 * rate);
+  let T = ref - SIB_CEILING;
+  if (count >= minBlocks) T = Math.min(T, quantileDb(sib.subarray(0, count), 0.5) + o.thresholdDb);
+  /* Pass 2: the gain of the band. */
+  const gains = new Float32Array(blocks + 1);
+  let gs = 0, worst = 0, acting = 0;
+  for (let b = 0; b < blocks; b += 1) {
+    /* How sibilant the moment is: fully where the band is within 10 dB of the whole signal, not at all 16 dB below it. */
+    const dom = bandDb[b]! - fullDb[b]!;
+    const u = (dom + 16) / 6;
+    const w = u >= 1 ? 1 : u <= 0 ? 0 : u * u * (3 - 2 * u);
+    const gc = w === 0 ? 0 : Math.max(-o.maxDb, w * kneeGain(bandDb[b]! - T, 6, 4));
     gs = gc < gs ? gAtt * gs + (1 - gAtt) * gc : gRel * gs + (1 - gRel) * gc;
     if (-gs > worst) worst = -gs;
     if (gs < -1) acting += 1;
-    /* Store 1 − g: the share of the band taken out. */
-    gains[b + 1] = 1 - 10 ** (gs / 20);
+    /* Store 1 − g: the share of the band taken out (below −120 dB of the band: nothing, so the release's endless tail ends). */
+    const take = 1 - 10 ** (gs / 20);
+    gains[b + 1] = take < 1e-6 ? 0 : take;
   }
   gains[0] = gains[1]!;
-  for (let b = 0, i = 0; i < n; b += 1) {
-    const c0 = gains[b]!, d = (gains[b + 1]! - c0) / BLOCK;
-    const end = Math.min(n, i + BLOCK);
-    let c = c0;
-    for (; i < end; i += 1) { c += d; x[i] = x[i]! - c * band[i]!; }
+  /* Pass 3: only the stretches where the band is turned down, each with 5 ms on either side (the zero-phase filters' start-up
+     has died away there, and nothing is taken out), get the band and lose (1 − g) of it. */
+  const pad = Math.ceil((0.005 * sr) / BLOCK);
+  for (let b = 0; b < blocks; ) {
+    if (gains[b]! === 0 && gains[b + 1]! === 0) { b += 1; continue; }
+    let e = b + 1;
+    /* The stretch ends where the band has been left alone for more than two pads (closer stretches share one band). */
+    for (let quiet = 0; e < blocks && quiet <= 2 * pad; e += 1) quiet = gains[e]! === 0 && gains[e + 1]! === 0 ? quiet + 1 : 0;
+    const from = Math.max(0, (b - pad) * BLOCK), to = Math.min(n, (e + pad) * BLOCK);
+    const band = sibilanceBand(x.subarray(from, to), sr, o.lowHz, o.highHz);
+    for (let k = b; k < e; k += 1) {
+      const c0 = gains[k]!, d = (gains[k + 1]! - c0) / BLOCK;
+      const start = k * BLOCK, end = Math.min(n, start + BLOCK);
+      let c = c0;
+      for (let i = start; i < end; i += 1) { c += d; x[i] = x[i]! - c * band[i - from]!; }
+    }
+    b = e;
   }
-  return { maxDb: worst, activeShare: acting / blocks };
+  return { maxDb: worst, activeShare: acting / blocks, thresholdDb: T };
 }

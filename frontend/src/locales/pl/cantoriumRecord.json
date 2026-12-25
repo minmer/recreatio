@@ -1,0 +1,254 @@
+{
+  "record": {
+    "phone": "Telefon nagrywa szkice: dobre na pomysły i ćwiczenie. Do studia użyj komputera ze słuchawkami.",
+    "readOnly": "Tu możesz słuchać; nagrywanie wymaga prawa zapisu w obszarze.",
+    "record": "Nagraj ujęcie {n} na ścieżkę {name}",
+    "stop": "Stop",
+    "recording": "Nagrywanie: {name}…",
+    "recordingCycle": "Nagrywanie w pętli: {name}; każde przejście staje się osobnym pasem…",
+    "recordingPunch": "Dogrywka na ścieżce {name}…",
+    "fromPlayhead": "Zaczyna się w miejscu odtwarzania, z odliczaniem i rozbiegiem.",
+    "willPunch": "Dogrywka: tylko obszar pętli zastępuje to, co leży pod spodem.",
+    "willCycle": "Pętla: obszar pętli raz za razem, jeden pas na przejście."
+  },
+  "input": {
+    "title": "Wejście",
+    "input": "Wejście",
+    "output": "Wyjście (słuchawki)",
+    "channel": "Kanał",
+    "channelN": "Kanał {n}",
+    "default": "Domyślne systemu",
+    "inputN": "Wejście {n}",
+    "outputN": "Wyjście {n}",
+    "open": "Otwórz mikrofon",
+    "close": "Zamknij mikrofon",
+    "rate": "{khz} kHz",
+    "calibrated": "opóźnienie {ms} ms (skalibrowane)",
+    "uncalibrated": "nieskalibrowane: używane jest oszacowanie przeglądarki ({ms} ms)."
+  },
+  "meter": {
+    "label": "Poziom wejścia",
+    "numbers": "szczyt {peak} · RMS {rms} · prawdziwy szczyt {tp} dBFS",
+    "numbersIdle": "szczyt {peak} · RMS {rms} dBFS",
+    "clip": "CLIP",
+    "clipReset": "Znak przesterowania: kliknij, aby wyzerować"
+  },
+  "karaoke": {
+    "label": "Nuty i bieżąca wysokość głosu: {name}",
+    "noNotes": "Brak nut dla tego głosu: tylko bieżąca linia wysokości."
+  },
+  "tracks": {
+    "title": "Ścieżki",
+    "add": "Dodaj ścieżkę",
+    "none": "Jeszcze nie ma ścieżek.",
+    "newName": "{role} {n}",
+    "voice": "Głos z nut",
+    "arm": "Uzbrój",
+    "armed": "Uzbrojona",
+    "armHint": "Ujęcie nagrywa się na uzbrojoną ścieżkę",
+    "monitor": "Odsłuch",
+    "monitorHint": "Słysz siebie przez przeglądarkę (bezpośredni odsłuch w interfejsie audio jest lepszy)",
+    "menu": "Więcej: {name}",
+    "remove": "Usuń ścieżkę",
+    "removeTitle": "Usunąć „{name}”?",
+    "removeBody": {
+      "one": "Ścieżka i jej {count} ujęcie zostaną usunięte dla wszystkich w obszarze.",
+      "few": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w obszarze.",
+      "many": "Ścieżka i jej {count} ujęć zostaną usunięte dla wszystkich w obszarze.",
+      "other": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w obszarze."
+    }
+  },
+  "lanes": {
+    "none": "Jeszcze nie ma ujęć.",
+    "number": "#{n}",
+    "play": "Odtwórz ujęcie {n}",
+    "meta": "od {at} · {length}",
+    "clipped": "przesterowane",
+    "bleed": "przesłuch {percent} %",
+    "bleedRemoved": "przesłuch usunięty",
+    "bleedHint": "Ile miksu ze słuchawek dotarło do mikrofonu",
+    "plays": "gra",
+    "note": "Notatka",
+    "editNote": "Napisz notatkę",
+    "usePlay": "Graj to ujęcie",
+    "menu": "Więcej: ujęcie {n}",
+    "deleteTitle": "Usunąć ujęcie {n}?",
+    "deleteBody": "Jego dźwięk zostanie usunięty dla wszystkich w obszarze. Tego nie da się cofnąć.",
+    "analysis": {
+      "queued": "analiza czeka",
+      "running": "trwa analiza",
+      "done": "przeanalizowane",
+      "failed": "analiza nieudana",
+      "unavailable": "analiza przy otwarciu"
+    }
+  },
+  "phones": {
+    "title": "Miks słuchawkowy i opcje ujęcia",
+    "mix": "W słuchawkach",
+    "level": "{what}: {db} dB",
+    "guide": "Pozostałe głosy (prowadzenie)",
+    "ownGuide": "Mój własny głos jako prowadzenie",
+    "ownGuideNote": "Domyślnie wyłączone: prowadzenie głosu, który śpiewasz.",
+    "ownGuideLevel": "Moje własne prowadzenie",
+    "tracks": "Nagrane ścieżki",
+    "reference": "Dźwięk odniesienia",
+    "referenceNote": "Pierwszy dźwięk twojego głosu, przed odliczaniem.",
+    "monitor": "Poziom odsłuchu",
+    "take": "Ujęcie",
+    "countIn": {
+      "one": "Odliczanie {count} takt, rozbieg {s} s (ustawienia sesji).",
+      "few": "Odliczanie {count} takty, rozbieg {s} s (ustawienia sesji).",
+      "many": "Odliczanie {count} taktów, rozbieg {s} s (ustawienia sesji).",
+      "other": "Odliczanie {count} taktu, rozbieg {s} s (ustawienia sesji)."
+    },
+    "punch": "Dogrywka",
+    "punchNote": "Zastępowany jest tylko obszar pętli, z krótkimi przejściami.",
+    "cycle": "Pętla",
+    "cycleNote": "Powtarza obszar; każde przejście staje się osobnym pasem.",
+    "needsLoop": "Najpierw ustaw pętlę na pasku transportu.",
+    "passes": "Przejścia",
+    "untilStopped": "do zatrzymania",
+    "passesN": {
+      "one": "{count} przejście",
+      "few": "{count} przejścia",
+      "many": "{count} przejść",
+      "other": "{count} przejścia"
+    },
+    "autoStop": "Zatrzymaj po ciszy",
+    "autoStopOff": "wyłączone",
+    "autoStopS": "po {s} s"
+  },
+  "roomTone": {
+    "title": "Cisza pomieszczenia",
+    "lede": "Przed pierwszym ujęciem: {s} sekundy cichego pomieszczenia. Zachowaj ciszę; czyszczenie uczy się z niej szumu.",
+    "openAndRecord": "Otwórz mikrofon i nagraj",
+    "record": "Nagraj ciszę pomieszczenia",
+    "again": "Nagraj ponownie",
+    "keepAnyway": "Zachowaj mimo to",
+    "skip": "Nie teraz"
+  },
+  "after": {
+    "saving": {
+      "one": "Zapisywanie ujęcia",
+      "few": "Zapisywanie {count} pasów",
+      "many": "Zapisywanie {count} pasów",
+      "other": "Zapisywanie {count} pasa"
+    },
+    "saved": {
+      "one": "Ujęcie zapisane",
+      "few": "Zapisano {count} pasy",
+      "many": "Zapisano {count} pasów",
+      "other": "Zapisano {count} pasa"
+    },
+    "failed": {
+      "one": "Nie udało się zapisać ujęcia",
+      "few": "Nie udało się zapisać {count} pasów",
+      "many": "Nie udało się zapisać {count} pasów",
+      "other": "Nie udało się zapisać {count} pasa"
+    },
+    "failedBody": "{why} Ujęcie zostaje na tym komputerze; strona studia zaproponuje ponowne zapisanie.",
+    "progress": "Zapisano {pct} %",
+    "dropped": "{ms} ms nie zdążyło zostać przekazane i brakuje ich.",
+    "missing": "{ms} ms wypełniono ciszą.",
+    "lanes": {
+      "one": "Pętla dała {count} pas.",
+      "few": "Pętla dała {count} pasy, po jednym na przejście.",
+      "many": "Pętla dała {count} pasów, po jednym na przejście.",
+      "other": "Pętla dała {count} pasa, po jednym na przejście."
+    },
+    "pass": "Przejście {n}",
+    "removeBleed": "Usuń przesłuch",
+    "keep": "Zachowaj tak, jak nagrano",
+    "cleaned": "Oczyszczone ujęcie zapisano obok oryginału; teraz to ono gra.",
+    "cleanedNote": "przesłuch usunięty"
+  },
+  "devices": {
+    "title": "Urządzenia",
+    "lede": "Wybierz wejście i słuchawki, zmierz opóźnienie i sprawdź, czy wszystko jest gotowe.",
+    "phone": "Kalibracja wymaga komputera ze słuchawkami. Na telefonie możesz ćwiczyć i nagrywać szkice; używane jest oszacowanie opóźnienia przeglądarki.",
+    "step": "{n}.",
+    "permissionTitle": "Zgoda na mikrofon",
+    "allow": "Zezwól na mikrofon",
+    "devicesTitle": "Wejście i wyjście",
+    "pickOutput": "Wybierz słuchawki",
+    "opened": "Wejście otwarte: {khz} kHz, kanały: {channels}.",
+    "headphonesTitle": "Słuchawki zamknięte",
+    "headphones": "Noszę zamknięte słuchawki",
+    "headphonesNote": "Prowadzenie i klik nie mogą docierać do mikrofonu. Otwarte słuchawki albo głośniki przenikają do każdego ujęcia.",
+    "levelTitle": "Poziom",
+    "levelLede": "Zaśpiewaj najgłośniejszą frazę przez {s} sekund; rada celuje w szczyty około −12 dBFS.",
+    "levelRun": "Sprawdź poziom ({s} s)",
+    "latencyTitle": "Opóźnienie",
+    "latencyLede": "Sygnał testowy biegnie {runs} razy z wyjścia z powrotem do wejścia: przyłóż muszlę słuchawki do mikrofonu albo połącz wyjście z wejściem kablem. Zostaje mediana; rozrzut mówi, jak jest stabilna.",
+    "latencyRun": "Zmierz opóźnienie",
+    "run": "Pomiar {n}: {ms} ms (wyrazistość {clarity} %)",
+    "measuring": "Trwa pomiar",
+    "drift": "Sprawdź też dryf zegara ({s} s)",
+    "driftNote": "Tylko dla osobnych urządzeń wejścia i wyjścia: ich zegary mogą się rozjeżdżać. Test gra {s} sekund szumu.",
+    "driftResult": "Dryf zegara {ppm} ppm (pewność {confidence} %).",
+    "roomLede": "Trzy sekundy cichego pomieszczenia: poziom szumu tego miejsca.",
+    "browserTitle": "Ta przeglądarka i jej pamięć",
+    "noGaps": "Niczego nie brakuje.",
+    "storage": "Pamięć: zajęte {used} MB, wolne {free} MB.",
+    "persist": "Poproś przeglądarkę o zachowanie danych studia",
+    "readyTitle": "Wszystko gotowe?",
+    "ready": "Wszystko gotowe do nagrywania.",
+    "notReady": {
+      "one": "Otwarty pozostaje {count} punkt.",
+      "few": "Otwarte pozostają {count} punkty.",
+      "many": "Otwartych pozostaje {count} punktów.",
+      "other": "Otwartych pozostaje {count} punktu."
+    },
+    "optional": "opcjonalne",
+    "toStep": "Przejdź do kroku",
+    "state": {
+      "ok": "w porządku",
+      "warn": "ostrzeżenie",
+      "fail": "nieudane",
+      "todo": "do zrobienia"
+    },
+    "item": {
+      "browser": "Przeglądarka",
+      "permission": "Zgoda",
+      "input": "Wejście",
+      "output": "Wyjście",
+      "sampleRate": "Częstotliwość próbkowania",
+      "calibration": "Opóźnienie",
+      "drift": "Dryf zegara",
+      "headphones": "Słuchawki",
+      "level": "Poziom",
+      "roomTone": "Cisza pomieszczenia",
+      "storage": "Pamięć",
+      "persistent": "Zachowanie danych"
+    }
+  },
+  "practice": {
+    "title": "Ćwiczenie",
+    "lede": "Śpiewaj z prowadzeniem i patrz na swoją wysokość na bieżąco. Nic nie jest zapisywane.",
+    "session": "Sesja",
+    "free": "Swobodnie (bez nut)",
+    "voice": "Głos",
+    "speed": "Tempo",
+    "speedN": "{pct} %",
+    "guide": "Słysz prowadzenie mojego głosu",
+    "others": "Słysz pozostałe głosy",
+    "start": "Start",
+    "stop": "Stop",
+    "nothingStored": "Ćwiczenie jest tylko w pamięci i znika, gdy się skończy.",
+    "legend": "Trafione: w granicach ±{hit} centów · blisko: w granicach ±{near} centów.",
+    "total": {
+      "one": "Na razie: trafione {hit}, blisko {near}, obok {miss} z {count} dźwięku.",
+      "few": "Na razie: trafione {hit}, blisko {near}, obok {miss} z {count} dźwięków.",
+      "many": "Na razie: trafione {hit}, blisko {near}, obok {miss} z {count} dźwięków.",
+      "other": "Na razie: trafione {hit}, blisko {near}, obok {miss} z {count} dźwięku."
+    },
+    "phrase": {
+      "one": "Fraza {n}: trafione {hit} z {count} dźwięku",
+      "few": "Fraza {n}: trafione {hit} z {count} dźwięków",
+      "many": "Fraza {n}: trafione {hit} z {count} dźwięków",
+      "other": "Fraza {n}: trafione {hit} z {count} dźwięku"
+    },
+    "sharp": "średnio o {cents} centów za wysoko",
+    "flat": "średnio o {cents} centów za nisko"
+  }
+}

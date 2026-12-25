@@ -43,7 +43,72 @@
     "region": "Strażnicy tego regionu wchodzą na arenę",
     "tower": "{name} wchodzi na arenę",
     "foundation": "Strażnicy wieży {name} i jej fundamentu wchodzą na arenę",
-    "next": "Dalej: {name} – jego strażnicy wchodzą na arenę"
+    "group": {
+      "one": "Grupa {n} z {all}: {name} — pyta teraz {count} strażnik",
+      "few": "Grupa {n} z {all}: {name} — pyta teraz {count} strażników",
+      "many": "Grupa {n} z {all}: {name} — pyta teraz {count} strażników",
+      "other": "Grupa {n} z {all}: {name} — pyta teraz {count} strażnika"
+    }
+  },
+  "groups": {
+    "label": "Grupy strażników",
+    "part": "{name} {n}",
+    "now": {
+      "one": "Grupa {n} z {all} · {name} · {count} strażnik",
+      "few": "Grupa {n} z {all} · {name} · {count} strażników",
+      "many": "Grupa {n} z {all} · {name} · {count} strażników",
+      "other": "Grupa {n} z {all} · {name} · {count} strażnika"
+    },
+    "all": {
+      "one": "Wszyscy naraz · {count} strażnik",
+      "few": "Wszyscy naraz · {count} strażników",
+      "many": "Wszyscy naraz · {count} strażników",
+      "other": "Wszyscy naraz · {count} strażnika"
+    },
+    "segment": {
+      "one": "Grupa {n} · {name} · {count} strażnik",
+      "few": "Grupa {n} · {name} · {count} strażników",
+      "many": "Grupa {n} · {name} · {count} strażników",
+      "other": "Grupa {n} · {name} · {count} strażnika"
+    },
+    "next": "następna",
+    "state": {
+      "active": "pyta teraz",
+      "waiting": "czeka",
+      "done": "ukończona"
+    }
+  },
+  "choice": {
+    "title": {
+      "one": "Na arenie stoi {count} strażnik",
+      "few": "Na arenie stoi {count} strażników",
+      "many": "Na arenie stoi {count} strażników",
+      "other": "Na arenie stoi {count} strażnika"
+    },
+    "sectors": {
+      "one": "W {count} sektorze, po jednym na każdy podregion",
+      "few": "W {count} sektorach, po jednym na każdy podregion",
+      "many": "W {count} sektorach, po jednym na każdy podregion",
+      "other": "W {count} sektora, po jednym na każdy podregion"
+    },
+    "how": "Jak mają pytać?",
+    "all": "Wszyscy naraz ({count})",
+    "allSays": "Pytać może każdy strażnik; spotkasz ich wszystkich na przemian.",
+    "groups": {
+      "one": "W {count} grupie",
+      "few": "W {count} grupach",
+      "many": "W {count} grupach",
+      "other": "W {count} grupy"
+    },
+    "groupsSays": {
+      "one": "Pyta jedna grupa naraz (najwyżej {count} strażnik); pozostali czekają w swoich sektorach.",
+      "few": "Pyta jedna grupa naraz (najwyżej {count} strażników); pozostali czekają w swoich sektorach.",
+      "many": "Pyta jedna grupa naraz (najwyżej {count} strażników); pozostali czekają w swoich sektorach.",
+      "other": "Pyta jedna grupa naraz (najwyżej {count} strażnika); pozostali czekają w swoich sektorach."
+    },
+    "kept": "Twój ostatni wybór",
+    "first": "Która grupa zaczyna?",
+    "go": "Zaczynamy"
   },
   "moment": {
     "wrong": {

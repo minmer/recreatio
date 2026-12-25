@@ -5,7 +5,7 @@
  *   grid      the first track's hop and a4; the others are read at its frame times (linear between two voiced frames) and moved to
  *             its a4. The candidates (pYIN's, in the first track's a4) are read at their own hop;
  *   voicing   a frame is voiced when more than half of the trackers give it a pitch (a tie: when their mean voicing probability is
- *             ≥ 0.5). A frame no tracker voices stays unvoiced — pitch is never invented, nothing is interpolated through
+ *             ≥ 0.5, or when it is a gap of ≤ 10 ms inside a voiced run). A frame no tracker voices stays unvoiced — pitch is never invented, nothing is interpolated through
  *             consonants;
  *   states    per voiced frame: every tracker's value, the same value ±1200 ct (the octave alternatives), and the candidates;
  *             states closer than 25 ct are one (a tracker's own value wins);
@@ -101,17 +101,29 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
     if (bestO !== 0 && bestN >= 0.6 * total) for (let i = 0; i < frames; i += 1) mu[i] = mu[i]! + 1200 * bestO;
   }
 
-  /* Voicing by majority. */
+  /* Voicing by majority; the path runs through every frame some tracker gives a pitch (a one-frame dropout of one tracker
+     must not cut the run and lose the continuity that outvotes an octave flip). */
   const outCents = new Float32Array(frames).fill(NaN);
   const outVoiced = new Float32Array(frames);
   const outConf = new Float32Array(frames);
   const isVoiced = new Uint8Array(frames);
+  const present = new Uint8Array(frames);
+  const tie = new Uint8Array(frames);
   for (let i = 0; i < frames; i += 1) {
     let has = 0, vp = 0;
     for (const g of grid) { if (!Number.isNaN(g.cents[i]!)) has += 1; vp += g.voiced[i]!; }
     vp /= nk;
     outVoiced[i] = vp;
-    isVoiced[i] = has > 0 && (2 * has > nk || (2 * has === nk && vp >= 0.5)) ? 1 : 0;
+    present[i] = has > 0 ? 1 : 0;
+    tie[i] = has > 0 && 2 * has === nk ? 1 : 0;
+    isVoiced[i] = has > 0 && (2 * has > nk || (tie[i] === 1 && vp >= 0.5)) ? 1 : 0;
+  }
+  /* A tie of at most two frames inside a voiced run (one tracker's dropout) stays voiced. */
+  for (let i = 1; i < frames - 1; i += 1) {
+    if (tie[i] === 0 || isVoiced[i] === 1 || isVoiced[i - 1] === 0) continue;
+    let j = i;
+    while (j < frames && j - i < 3 && tie[j] === 1 && isVoiced[j] === 0) j += 1;
+    if (j - i <= 2 && j < frames && isVoiced[j] === 1) for (let k = i; k < j; k += 1) isVoiced[k] = 1;
   }
 
   /* States and their emissions per frame. */
@@ -125,7 +137,7 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
     return j >= 0 && j < candidates.frames.length ? candidates.frames[j]! : null;
   };
   for (let i = 0; i < frames; i += 1) {
-    if (isVoiced[i] === 0) continue;
+    if (present[i] === 0) continue;
     const at = i * MAX_STATES;
     let n = 0;
     const add = (c: number, k: number) => {
@@ -158,14 +170,14 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
     }
   }
 
-  /* Viterbi over each voiced run. */
+  /* Viterbi over each run of frames with a pitch. */
   const score = new Float64Array(frames * MAX_STATES);
   const back = new Uint8Array(frames * MAX_STATES);
   const pick = new Int16Array(frames).fill(-1);
   for (let i = 0; i < frames;) {
-    if (isVoiced[i] === 0) { i += 1; continue; }
+    if (present[i] === 0) { i += 1; continue; }
     let j = i;
-    while (j < frames && isVoiced[j] === 1) j += 1;
+    while (j < frames && present[j] === 1) j += 1;
     for (let s = 0; s < ns[i]!; s += 1) score[i * MAX_STATES + s] = em[i * MAX_STATES + s]!;
     for (let t = i + 1; t < j; t += 1) {
       const at = t * MAX_STATES, pa = (t - 1) * MAX_STATES;
@@ -191,7 +203,7 @@ export function fuseF0(tracks: readonly F0Track[], candidates: F0Candidates | nu
   /* The value at the chosen state. */
   for (let i = 0; i < frames; i += 1) {
     const s = pick[i]!;
-    if (s < 0) continue;
+    if (s < 0 || isVoiced[i] === 0) continue;
     const c = st[i * MAX_STATES + s]!;
     let sum = 0, wsum = 0, confSum = 0, one = NaN, count = 0;
     for (const g of grid) {

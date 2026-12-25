@@ -31,7 +31,8 @@
     "passed": "Einmal erobert, aber verblasst: Wiederhole ihn",
     "side": "Auf deiner Seite",
     "pick": "Er soll als Nächster fragen",
-    "next": "Fragt als Nächster"
+    "next": "Fragt als Nächster",
+    "waits": "Seine Gruppe wartet: sie fragt später"
   },
   "next": "Als Nächster"
 }

@@ -8,7 +8,7 @@
  */
 
 /** The Rice coding of one residual: method (0: 4-bit parameters, 1: 5-bit), partition order, per partition the parameter or −1 for escape. */
-export interface RicePlan {
+interface RicePlan {
   readonly method: 0 | 1;
   readonly order: number;
   readonly params: Int8Array;
@@ -160,8 +160,6 @@ function bestFixedOrder(s: Int32Array, n: number): number {
   if (e4 < min) { order = 4; }
   return order;
 }
-
-const fold1 = (r: number): number => (r >= 0 ? 2 * r : -2 * r - 1);
 
 /** The folded FIXED residual of `order` into `out[order..n)` and its Rice plan (null when a residual leaves 32 bits). */
 function fixedResidual(s: Int32Array, n: number, order: number, out: Uint32Array): RicePlan | null {

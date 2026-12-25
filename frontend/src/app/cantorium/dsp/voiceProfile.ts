@@ -3,10 +3,12 @@
  * `VoiceDoc` in the studio, and read by `suggest.ts` (a suggestion that matches a known tendency is surer).
  *
  *   range        2nd … 98th percentile of the sung note centers, widened by what earlier takes showed;
- *   vibrato      mean and spread of rate and extent over the notes with vibrato, merged with the earlier ones by takes;
+ *   vibrato      mean and spread of rate and extent over the held notes (≥ 0.6 s) with a vibrato, measured on the note's body with the
+ *                vibrato fitted out (`suggest/body.ts`; the shape's estimate where a note has no body), merged with the earlier ones by
+ *                takes;
  *   tendencies   systematic habits with their mean size (cents or ms, in the tendency's own direction) and how many notes show it:
- *                flat/sharp on high held notes, flat/sharp low notes, sharp when loud, flat when soft, late/early onsets, sagging ends,
- *                scoops (keys under `cantoriumWords.tendency`). A new tendency needs a clear mean (t ≥ 2 over at least 4 notes);
+ *                flat/sharp on high held notes, flat/sharp low notes, sharp when loud, flat when soft, late/early onsets, sagging ends
+ *                (the body's slow end deviation), scoops (keys under `cantoriumWords.tendency`). A new tendency needs a clear mean (t ≥ 2 over at least 4 notes);
  *                a known one is merged with the new notes and dropped when its mean falls under the tendency's minimum;
  *   strengths    the preferred macro strengths, nudged towards how often suggestions of each kind were accepted.
  *
@@ -17,9 +19,10 @@
 import type { NoteMeasure, NoteShape, TakeAnalysis, Transition } from './types';
 import type { VoiceDoc } from '../store/model';
 import { meanStd, quantile, roundTo, clamp } from './suggest/stats';
+import { bodiesOf, sagOfBody } from './suggest/body';
 
 /** What a tendency rule reads of one note. */
-export interface NoteFacts {
+interface NoteFacts {
   readonly center: number;
   readonly dur: number;
   readonly pitchError: number | null;
@@ -84,11 +87,13 @@ function factsOf(analyses: readonly TakeAnalysis[]): NoteFacts[] {
   for (const a of analyses) {
     const shapes = new Map<string, NoteShape>(a.shapes.map((s) => [s.id, s]));
     const measures = new Map<string, NoteMeasure>(a.measures.map((m) => [m.id, m]));
+    const bodies = bodiesOf(a);
     for (const n of a.align.notes) {
       const s = shapes.get(n.id);
       if (s === undefined || !Number.isFinite(s.center) || n.hit !== undefined) continue;
       const m = measures.get(n.id);
-      out.push({ center: s.center, dur: n.end - n.start, pitchError: m?.pitchError ?? null, onsetMs: m?.onsetMs ?? null, levelDb: m?.levelDb ?? 0, sag: s.sag, into: s.into });
+      const body = bodies.get(n.id);
+      out.push({ center: s.center, dur: n.end - n.start, pitchError: m?.pitchError ?? null, onsetMs: m?.onsetMs ?? null, levelDb: m?.levelDb ?? 0, sag: body === undefined ? s.sag : sagOfBody(body), into: s.into });
     }
   }
   return out;
@@ -142,7 +147,13 @@ export function learnVoice(previous: VoiceDoc | null, name: string, analyses: re
 
   /* Vibrato: pooled over the takes, the earlier profile weighted by its takes. */
   let vibrato = previous?.vibrato;
-  const vib = analyses.flatMap((a) => a.shapes.filter((s) => s.vibrato !== null).map((s) => s.vibrato!));
+  const vib = analyses.flatMap((a) => {
+    const bodies = bodiesOf(a), shapes = new Map(a.shapes.map((s) => [s.id, s]));
+    return a.align.notes.filter((n) => n.end - n.start >= 0.6).flatMap((n) => {
+      const v = bodies.get(n.id)?.vibrato ?? shapes.get(n.id)?.vibrato ?? null;
+      return v === null ? [] : [v];
+    });
+  });
   if (vib.length >= 3) {
     const rate = meanStd(vib.map((v) => v.rate)), extent = meanStd(vib.map((v) => v.extent));
     const now = { rate: rate.mean, extent: extent.mean, rateSpread: rate.std, extentSpread: extent.std };

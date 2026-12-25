@@ -1,5 +1,227 @@
 {
   "view": {
-    "building": "Das Cantorium wird gebaut."
+    "building": "Das Cantorium wird gerade gebaut.",
+    "noKey": "Öffne zuerst deine Schlüssel (melde dich neu an), um das Cantorium zu nutzen.",
+    "missing": "Dieses Studio gehört nicht zu den Studios, die du öffnen kannst.",
+    "all": "Alle Studios",
+    "beside": "{name} · {area}"
+  },
+  "studios": {
+    "lede": "Ein Aufnahmestudio je Bereich: Sitzungen, Takes und Mischungen, versiegelt wie alles im Bereich.",
+    "none": "Noch kein Studio.",
+    "rowMeta": "{area} · geändert {date}",
+    "readOnly": "nur lesen",
+    "createFirst": "Ein Cantorium gründen",
+    "createAnother": "Ein weiteres Cantorium gründen",
+    "onePerArea": "Ein Studio je Bereich. Wer den Bereich liest, sieht sein Studio.",
+    "whoSees": "Wer es sieht",
+    "onlyMeNew": "Nur ich (ein privater Bereich wird angelegt)",
+    "onlyMe": "Nur ich",
+    "onlyYou": "Nur du",
+    "area": "Bereich",
+    "create": "Das Cantorium gründen"
+  },
+  "home": {
+    "meta": {
+      "one": "{area} · {count} Sitzung",
+      "other": "{area} · {count} Sitzungen"
+    },
+    "newSession": "Neue Sitzung",
+    "more": "Mehr",
+    "devices": "Geräte und Kalibrierung",
+    "practice": "Üben",
+    "licences": "Über und Lizenzen",
+    "allStudios": "Alle Studios",
+    "notCalibrated": "Die Geräte dieses Computers sind noch nicht kalibriert.",
+    "calibrated": "Geräte kalibriert: Latenz {ms} ms.",
+    "toDevices": "Geräte",
+    "empty": "Noch keine Sitzungen. Eine Sitzung ist ein Stück (oder freies Singen) mit seinen Spuren.",
+    "noWork": "Ohne Werk",
+    "noNumber": "Ohne Nummer",
+    "withScore": "mit Noten",
+    "free": "freies Singen",
+    "tracks": {
+      "one": "{count} Spur",
+      "other": "{count} Spuren"
+    },
+    "takes": {
+      "one": "{count} Take",
+      "other": "{count} Takes"
+    },
+    "changed": "geändert {date}",
+    "sessionMenu": "Mehr: {title}",
+    "deleteTitle": "„{title}“ löschen?",
+    "deleteBody": {
+      "one": "Die Sitzung, ihre Spuren, ihre Mischung und {count} Take werden für alle im Bereich gelöscht.",
+      "other": "Die Sitzung, ihre Spuren, ihre Mischung und {count} Takes werden für alle im Bereich gelöscht."
+    }
+  },
+  "newSession": {
+    "title": "Neue Sitzung",
+    "sessionTitle": "Titel",
+    "work": "Werk",
+    "workExample": "z. B. ein Musical oder eine Messe",
+    "number": "Nummer",
+    "numberExample": "z. B. Nr. 3",
+    "groupNote": "Sitzungen eines Werks stehen auf der Seite des Studios beisammen, nach Nummer.",
+    "modeScore": "Mit Noten",
+    "modeFree": "Freies Singen",
+    "fromFile": "Aus einer Datei",
+    "fromLibrary": "Aus der Bibliothek",
+    "pickFile": "MusicXML-Datei (.musicxml, .mxl, .xml)",
+    "reading": "Die Noten werden gelesen",
+    "libraryLoading": "Noten in der Bibliothek werden gesucht",
+    "libraryNone": "Kein Notenwerk mit einer MusicXML-Datei in der Bibliothek.",
+    "libraryPick": "Noten aus der Bibliothek",
+    "libraryOption": "{title} · {label} ({library})",
+    "libraryOptionCurrent": "{title} · {label} ({library}) — aktuelle Fassung",
+    "libraryNote": "Die Sitzung behält eine versiegelte Kopie und merkt sich, gegen welche Fassung des Werks aufgenommen wurde.",
+    "scoreRead": {
+      "one": "„{name}“: {count} Stimme.",
+      "other": "„{name}“: {count} Stimmen."
+    },
+    "tempo": "Tempo (Viertel je Minute)",
+    "meter": "Takt",
+    "tracks": "Spuren",
+    "tracksLede": "Eine Spur je Stimme der Noten, mit einer Rolle aus ihrem Namen. Ändere alles; füge Dopplungen, Vocal Percussion oder Harmonien hinzu.",
+    "tracksLedeFree": "Freies Singen hat keine Noten: füge die Spuren hinzu, die du aufnehmen willst.",
+    "addTrack": "Spur hinzufügen",
+    "addDouble": "Dopplung von {name}",
+    "addVp": "Vocal Percussion",
+    "addHarmony": "Harmonie",
+    "addLead": "Leadstimme",
+    "nameDouble": "{name} (Dopplung)",
+    "nameVp": "VP",
+    "nameHarmony": "Harmonie {n}",
+    "nameLead": "Lead",
+    "trackName": "Name der Spur",
+    "role": "Rolle",
+    "doubles": "Doppelt",
+    "doublesNone": "Doppelt noch nichts",
+    "doublesOf": "Doppelt {name}",
+    "scoreVoice": "eine Stimme der Noten",
+    "noVoice": "keine Notenstimme",
+    "removeTrack": "Die Spur {name} entfernen",
+    "needTitle": "Die Sitzung braucht einen Titel.",
+    "needScore": "Wähle Noten oder wechsle zum freien Singen.",
+    "needTrack": "Eine Sitzung braucht mindestens eine Spur.",
+    "needNames": "Jede Spur braucht einen Namen.",
+    "create": "Die Sitzung anlegen"
+  },
+  "fromLibrary": {
+    "title": "Neue Sitzung aus Noten der Bibliothek",
+    "meta": "{title} · {label}",
+    "none": "Diese Noten wurden in den Bibliotheken, die du lesen kannst, nicht gefunden.",
+    "noStudio": "Der Bereich „{area}“ hat noch kein Cantorium.",
+    "found": "Das Cantorium von „{area}“ gründen",
+    "other": "Oder ein anderes deiner Studios nehmen",
+    "nowhere": "Du hast kein Studio, in dem du schreiben darfst. Bitte jemanden, der im Bereich schreibt, eines zu gründen."
+  },
+  "session": {
+    "untitled": "Sitzung ohne Titel",
+    "missing": "Diese Sitzung gibt es nicht (mehr).",
+    "toStudio": "Zum Studio",
+    "settings": "Einstellungen",
+    "modesLabel": "Modi der Sitzung",
+    "modes": {
+      "record": "Aufnahme",
+      "edit": "Bearbeiten",
+      "mix": "Mischung"
+    },
+    "freeMode": "freies Singen (ohne Noten)",
+    "scoreVersion": "{name} · Fassung {version}",
+    "scoreFailed": "Die Noten konnten nicht gelesen werden: {why}",
+    "scoreLoading": "Die Noten werden gelesen",
+    "scoreNewer": "Die Bibliothek hat eine neuere Fassung dieser Noten ({label}). Die Sitzung behält die Fassung, gegen die aufgenommen wurde.",
+    "useNewer": "Die neuere Fassung nehmen",
+    "useNewerTitle": "Die neueren Noten nehmen?",
+    "useNewerBody": "Die Sitzung bekommt die neuere Fassung ({label}). Die Takes bleiben, wo sie auf der Zeitleiste liegen; prüfe sie gegen die neuen Noten.",
+    "usedNewer": "Die Sitzung nutzt jetzt die neueren Noten.",
+    "editNeedsComputer": "Bearbeiten braucht einen Computer: der Editor ist für ein Telefon zu fein. Grobe Takes aufnehmen, abspielen und üben geht hier."
+  },
+  "settings": {
+    "title": "Einstellungen der Sitzung",
+    "pitch": "Tonhöhe",
+    "a4": "A4 (Hz)",
+    "pure": "Reine Intervalle bei gehaltenen Akkorden",
+    "pureNote": "Nur als Vorschlag; die gleichstufige Stimmung bleibt der Maßstab.",
+    "stacked": "Dicht gesetzte Stimmen",
+    "stackedNote": "Strengere Schwellen, wo Stimmen eng beieinander singen.",
+    "timing": "Zeit",
+    "countIn": "Einzählen",
+    "preRoll": "Vorlauf",
+    "none": "keins",
+    "bars": {
+      "one": "{count} Takt",
+      "other": "{count} Takte"
+    },
+    "seconds": "{n} s",
+    "click": "Klick",
+    "clickOn": "Klick an",
+    "clickNote": "Das Einzählen klingt immer.",
+    "sound": "Klang",
+    "sounds": {
+      "wood": "Holzblock",
+      "beep": "Piepton",
+      "soft": "Weich"
+    },
+    "level": "Pegel: {db} dB"
+  },
+  "transport": {
+    "title": "Transport",
+    "play": "Abspielen",
+    "stop": "Stopp",
+    "toStart": "Zum Anfang",
+    "position": "Position",
+    "barBeat": "Takt {bar}, Schlag {beat}",
+    "bpm": "♩ = {bpm}",
+    "noLoop": "Keine Schleife",
+    "loop": "Schleife Takt {from}–{to} ({a}–{b})",
+    "loopFrom": "Schleife ab hier",
+    "loopTo": "Schleife bis hier",
+    "loopFromHint": "Die Schleife beginnt an der Abspielposition",
+    "loopToHint": "Die Schleife endet an der Abspielposition",
+    "loopClear": "Die Schleife löschen",
+    "metronome": "Metronom"
+  },
+  "recovery": {
+    "title": {
+      "one": "{count} Take hat auf diesem Computer überlebt",
+      "other": "{count} Takes haben auf diesem Computer überlebt"
+    },
+    "lede": "Diese Takes wurden hier aufgenommen, aber nicht gespeichert (der Tab wurde geschlossen oder ist abgestürzt). Speichere sie ins Studio oder verwirf sie.",
+    "unknownSession": "Sitzung unbekannt",
+    "unknownTrack": "Spur unbekannt",
+    "cut": "abgeschnitten",
+    "session": "Sitzung",
+    "track": "Spur",
+    "save": "Speichern",
+    "saved": {
+      "one": "Gespeichert: {count} Take.",
+      "other": "Gespeichert: {count} Takes."
+    },
+    "drop": "Verwerfen",
+    "dropTitle": "Diesen Take verwerfen?",
+    "dropBody": "Sein Audio auf diesem Computer wird gelöscht. Im Studio war er nie gespeichert.",
+    "notYet": "Dieser Take lässt sich noch nicht lesen (der geschlossene Tab hält ihn vielleicht noch). Versuche es in ein paar Sekunden noch einmal.",
+    "again": "Noch einmal schauen"
+  },
+  "roles": {
+    "lead": "Lead",
+    "harmony": "Harmonie",
+    "bass": "Bass",
+    "vp": "Vocal Percussion",
+    "double": "Dopplung",
+    "extra": "Zusatz"
+  },
+  "errors": {
+    "generic": "Etwas ist schiefgegangen. Versuche es noch einmal.",
+    "oldService": "Der Dienst kennt das Cantorium noch nicht (ein Update des Servers fehlt). Versuche es später noch einmal.",
+    "AbortError": "Abgebrochen.",
+    "QuotaExceededError": "Der Speicher dieses Geräts ist voll.",
+    "NotAllowedError": "Der Browser hat es nicht erlaubt.",
+    "NotFoundError": "Auf diesem Gerät nicht gefunden.",
+    "NotReadableError": "Das Gerät ließ sich nicht lesen (von einem anderen Programm belegt?).",
+    "SecurityError": "Der Browser hat es auf dieser Seite verweigert."
   }
 }

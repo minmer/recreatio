@@ -8,13 +8,20 @@
  *      the towers are won after a reload; every question counts (source challenge)
  *   3. always wrong: the guardian grows to GROW_MAX and no further, lights stay bounded, it never ends and never gets stuck;
  *      nothing is won, the clock moved, people know nothing (all wrong)
- *   4. 500 random answers with random taps (with and without covers): never stuck, never more than STAGE_MAX at once, a tapped
- *      guardian asks next, and machine and model agree after a reload (won ⇔ conquered; every other tower has its old life);
- *      6 of 10 right: one guardian after another gives way (one at a time: the deeper tower first); 85 of 100: the stages move on
+ *   4. 500 random answers with random taps (with and without covers; in groups and all at once): never stuck, everybody stands, in
+ *      groups never more than GROUP_MAX in the asking group and nobody else asks (but an easier question), a tapped guardian asks
+ *      next (one of a waiting group brings his group when the screen goes on), and machine and model agree after a reload (won ⇔
+ *      conquered; every other tower has its old life); 6 of 10 right: one guardian after another gives way; 85 of 100: the groups
+ *      move on
  *   5. win two towers, half-finish a third, retreat, reload: two won, the third its full life; close lines, what to learn
  *   6. the same with review and laboratory answers in between (they count; the run's half work does not)
  *   7. a single tower, a tower with its foundation; after a wrong answer an easier one (covered, else the foundation), then him again
- *   8. a region of 30 towers and one with three nested levels: stages ≤ STAGE_MAX, sub-region by sub-region in order; a region of 600
+ *   8. 2026-12-25 (owner: "all the guardians for all the towers … let the user make this decision") — everybody stands: a region
+ *      of 30 towers (one sector, groups 10 + 10 + 10), three nested levels (one sector per direct sub-region: 14 + 6, the 14 in two
+ *      groups of 7), a region's own towers (one sector after its sub-regions), 40 towers in four sub-regions (all at once: the planner asks from everybody; groups: from the
+ *      chosen group only; a switch waits in `queued` until the screen goes on; a waiting guardian's tap brings his group; a group
+ *      done passes to the queued one, else the next; a right answer puts out the light at every holder, waiting ones too; the tries
+ *      never depend on the mode), a region of 600 (every tower in one group, none larger than GROUP_MAX)
  *   9. a tower with 20 questions; a late answer is never wrong (no clock); skip sets a question aside
  *  10. evidence: answers before the learner's cut-over keep sampling and derived evidence (towers won stay won), new ones never;
  *      covered records count, are fresh shorter and never move the clock; trials move the clock and are known, never evidence; the
@@ -86,20 +93,27 @@ function play(cw, who, target, knows, o = {}) {
   const id = o.id ?? 'run1';
   let now = o.at ?? T0;
   let cs = M.startChallenge(cw, who.model(now), target, now, id);
-  const asks = [];
-  let stuck = false, maxStage = 0, tapsOk = true;
+  /* The learner's choice at the start (absent: the model's default — groups when there are several). */
+  if (o.mode !== undefined) cs = M.chooseMode(cs, o.mode, o.group ?? cs.active);
+  const asks = [], trail = [];
+  let stuck = false, maxStage = 0, tapsOk = true, strays = 0;
   for (let i = 0; i < (o.limit ?? 500) && !cs.done; i += 1) {
     if (o.stop?.(cs, i) === true) break;
     const tap = o.tap?.(i, cs) ?? null;
     if (tap !== null) {
-      cs = M.preferGuardian(cs, tap);
+      /* As the screen: a waiting guardian's group comes with him when the screen goes on (`takeQueued` after "Dalej"). */
+      cs = M.takeQueued(M.preferGuardian(cs, tap));
       const n = M.nextAsk(cw, cs);
       if (cs.prefer === tap && n?.tower !== tap) tapsOk = false;
     }
     const a = M.nextAsk(cw, cs);
     if (a === null) { stuck = true; break; }
-    const live = [...cs.guardians.values()].filter((g) => !g.gaveWay && (cs.stages[cs.stage] ?? []).includes(g.tower)).length;
+    const pool = cs.mode === 'groups' ? (cs.groups[cs.active]?.towers ?? []) : cs.towers;
+    const live = pool.filter((t) => { const g = cs.guardians.get(t); return g !== undefined && !g.gaveWay; }).length;
     maxStage = Math.max(maxStage, live);
+    /* Nobody outside the asking group asks — but an easier question after a wrong answer (a guest) or one to come back to. */
+    if (!pool.includes(a.tower) && cs.after === null && cs.returnTo.length === 0) strays += 1;
+    if (cs.mode === 'groups' && trail[trail.length - 1] !== cs.active) trail.push(cs.active);
     now += 5000;
     o.between?.(i, now, who);
     const right = knows(a, i, cs);
@@ -109,7 +123,7 @@ function play(cw, who, target, knows, o = {}) {
     cs = r.state;
     asks.push({ ...a, right, effect: r.effect });
   }
-  return { cs, asks, now, stuck, maxStage, tapsOk };
+  return { cs, asks, now, stuck, maxStage, tapsOk, strays, trail };
 }
 
 /* == 1. Life ================================================================================================================== */
@@ -119,7 +133,7 @@ function play(cw, who, target, knows, o = {}) {
   const st = M.buildModel(mw, [ans('g/A/0', T0 - 3 * MIN, 1, 'rev-1'), ans('g/A/1', T0 - 2 * MIN, 1, 'worksheet:lab1'), ans('g/A/2', T0 - MIN, 0, 'rev-1')], T0);
   check('life: review and laboratory answers before are not asked again; a wrong one and a new one are', M.lifeOf(cw, st, 'A'), ['g/A/2', 'g/A/3']);
   const cs = M.startChallenge(cw, st, { kind: 'tower', tower: 'A' }, T0, 'r');
-  check('life: the guardian starts with exactly those lights, none warm; he gathers at his tower', [cs.guardians.get('A').lights.map((l) => [l.group, l.warm]), cs.gathering, cs.stages], [[['g/A/2', false], ['g/A/3', false]], { center: 'tower', key: 'A' }, [['A']]]);
+  check('life: the guardian starts with exactly those lights, none warm; he gathers at his tower (alone: one group, all at once)', [cs.guardians.get('A').lights.map((l) => [l.group, l.warm]), cs.gathering, cs.towers, cs.groups.length, cs.mode], [[['g/A/2', false], ['g/A/3', false]], { center: 'tower', key: 'A' }, ['A'], 1, 'all']);
   const tries = M.buildModel(mw, [ans('g/A/0', T0 - 3 * MIN, 0, 'run:x'), ans('g/A/0', T0 - 2 * MIN, 0, 'run:x'), ans('g/A/0', T0 - MIN, 1, 'run:x')], T0);
   check('life: fresh but not fitting the strictest attempts rule (3 tries) is still missing', M.lifeOf(cw, tries, 'A').includes('g/A/0'), true);
   const won = M.buildModel(mw, mw.towers.get('A').groups.map((g, i) => ans(g, T0 - 10 * MIN + i, 1, 'rev-1')), T0);
@@ -187,7 +201,7 @@ function agree(name, cw, who, before, r) {
   const after = who.model(r.now + MIN);
   const won = new Set(r.cs.won);
   const bad = [];
-  for (const t of r.cs.stages.flat()) {
+  for (const t of r.cs.towers) {
     if (won.has(t)) { if (!after.towers.get(t).conquered) bad.push(`won but not conquered: ${t}`); continue; }
     const was = M.lifeOf(cw, before, t), now = M.lifeOf(cw, after, t);
     if (JSON.stringify(was) !== JSON.stringify(now)) bad.push(`${t}: life ${was.length} → ${now.length}`);
@@ -200,19 +214,37 @@ function agree(name, cw, who, before, r) {
   const who = learner(g.mw);
   const before = who.model(T0);
   const rnd = rng(11);
+  const open = [...g.mw.towers.keys()].filter((t) => M.lifeOf(cw, before, t).length > 0).length;
+  /* Taps anywhere among those still standing (a waiting group's too: his group comes with him). */
+  const anyLive = (cs) => cs.towers.filter((t) => { const x = cs.guardians.get(t); return x !== undefined && !x.gaveWay; });
+  /* Taps in the asking group (as most taps are); a run with taps anywhere follows below. */
+  const inGroup = (cs) => anyLive(cs).filter((t) => cs.mode === 'all' || cs.groupOf.get(t) === cs.active);
   const r = play(cw, who, { kind: 'region', region: M.ROOT }, () => rnd() < 0.6, {
     id: 'random', limit: 500,
-    tap: (i, cs) => { if (rnd() >= 0.12) return null; const live = (cs.stages[cs.stage] ?? []).filter((t) => { const x = cs.guardians.get(t); return x !== undefined && !x.gaveWay; }); return live.length === 0 ? null : live[Math.floor(rnd() * live.length)]; }
+    tap: (i, cs) => { if (rnd() >= 0.12) return null; const live = inGroup(cs); return live.length === 0 ? null : live[Math.floor(rnd() * live.length)]; }
   });
   check('random 500: never stuck; a tapped guardian always asks next', [r.stuck, r.tapsOk], [false, true]);
-  truth('random 500: never more than STAGE_MAX guardians at once', r.maxStage <= M.STAGE_MAX && r.maxStage > 0, String(r.maxStage));
-  truth('random 500 (6 of 10 right): one guardian after another gives way (each wrong answer costs one more right one)', r.cs.won.length >= 3, `${r.cs.won.length} won, stage ${r.cs.stage + 1} of ${r.cs.stages.length}`);
+  check('random 500 (groups): everybody stands from the start; the asking group never more than GROUP_MAX; nobody else asks (but an easier question)',
+    [r.cs.towers.length, r.cs.groups.length > 1, r.maxStage > 0 && r.maxStage <= M.GROUP_MAX, r.strays], [open, true, true, 0]);
+  truth('random 500 (6 of 10 right): one guardian after another gives way (each wrong answer costs one more right one)', r.cs.won.length >= 2, `${r.cs.won.length} won, group ${r.cs.active + 1} of ${r.cs.groups.length}`);
   agree('random 500', cw, who, before, r);
   const who2 = learner(g.mw);
   const before2 = who2.model(T0);
   const r2 = play(cw, who2, { kind: 'region', region: M.ROOT }, () => rnd() < 0.85, { id: 'random2', limit: 500 });
-  truth('random 500 (85 of 100 right): guardians gave way and the stages moved on', r2.cs.won.length >= 8 && r2.cs.stage > 0 && !r2.stuck, `${r2.cs.won.length} won, stage ${r2.cs.stage + 1} of ${r2.cs.stages.length}`);
+  truth('random 500 (85 of 100 right): guardians gave way and the groups moved on', r2.cs.won.length >= 8 && r2.trail.length > 1 && !r2.stuck && r2.strays === 0, `${r2.cs.won.length} won, groups ${r2.trail.map((x) => x + 1).join('→')} of ${r2.cs.groups.length}`);
   agree('random 500 (85 of 100 right)', cw, who2, before2, r2);
+  /* Taps anywhere: a waiting guardian's group comes with him when the screen goes on. */
+  const who4 = learner(g.mw);
+  const before4 = who4.model(T0);
+  const r4 = play(cw, who4, { kind: 'region', region: M.ROOT }, () => rnd() < 0.6, { id: 'random4', limit: 500, tap: (i, cs) => { if (rnd() >= 0.12) return null; const live = anyLive(cs); return live.length === 0 ? null : live[Math.floor(rnd() * live.length)]; } });
+  check('random 500 (groups, taps anywhere): never stuck; a tapped waiting guardian asks first once his group came along; nobody else asks', [r4.stuck, r4.tapsOk, r4.strays, r4.trail.length > 3], [false, true, 0, true]);
+  agree('random 500 (groups, taps anywhere)', cw, who4, before4, r4);
+  /* All at once: everybody may ask (the planner's best question of the whole run). */
+  const who3 = learner(g.mw);
+  const before3 = who3.model(T0);
+  const r3 = play(cw, who3, { kind: 'region', region: M.ROOT }, () => rnd() < 0.7, { id: 'random3', limit: 500, mode: 'all', tap: (i, cs) => { if (rnd() >= 0.1) return null; const live = anyLive(cs); return live.length === 0 ? null : live[Math.floor(rnd() * live.length)]; } });
+  check('random 500 (all at once): never stuck, taps obeyed, everybody stands and may ask', [r3.stuck, r3.tapsOk, r3.cs.mode, r3.maxStage === open, r3.strays], [false, true, 'all', true, 0]);
+  agree('random 500 (all at once)', cw, who3, before3, r3);
 }
 {
   /* With covers along the prerequisites (data, not guessed) and shared moments: 24 towers in two regions. */
@@ -228,7 +260,7 @@ function agree(name, cw, who, before, r) {
     const who = learner(mw, [ans('g/t3/0', T0 - DAY / 2, 1, 'rev'), ans('g/t15/1', T0 - DAY / 2, 1, 'worksheet:w')]);
     const before = who.model(T0);
     const rnd = rng(seed);
-    const r = play(cw, who, { kind: 'region', region: M.ROOT }, () => rnd() < 0.55, { id: `cov${seed}`, limit: 500, tap: (i, cs) => (rnd() < 0.1 ? (cs.stages[cs.stage] ?? [])[Math.floor(rnd() * 12)] ?? null : null) });
+    const r = play(cw, who, { kind: 'region', region: M.ROOT }, () => rnd() < 0.55, { id: `cov${seed}`, limit: 500, tap: (i, cs) => (rnd() < 0.1 ? cs.towers[Math.floor(rnd() * cs.towers.length)] ?? null : null) });
     check(`random with covers (seed ${seed}): never stuck, taps obeyed`, [r.stuck, r.tapsOk], [false, true]);
     agree(`random with covers (seed ${seed})`, cw, who, before, r);
   }
@@ -256,7 +288,7 @@ function agree(name, cw, who, before, r) {
     check(`reload (${tag}): the run's answer on C is known to people and moved the clock`, [M.knownAt(st.groups.get('g/C/0'), r.now + MIN), st.groups.get('g/C/0').answered], [true, true]);
     if (between) check('the review answer in between counts as usual (another region)', st.groups.get('g/D/0').evidence?.source, 'review');
     const again = M.startChallenge(cw, st, { kind: 'region', region: 'reg' }, r.now + MIN, 'again');
-    check(`challenge again (${tag}): only C stands, with its full life`, [again.stages, again.guardians.get('C').lights.length], [[['C']], between ? 2 : 3]);
+    check(`challenge again (${tag}): only C stands, with its full life`, [again.towers, again.guardians.get('C').lights.length], [['C'], between ? 2 : 3]);
   }
 }
 
@@ -267,8 +299,8 @@ function agree(name, cw, who, before, r) {
   const st = M.buildModel(mw, [ans('g/X0/0', T0 - MIN, 1, 'rev'), ans('g/X0/1', T0 - MIN, 1, 'rev')], T0);
   const one = M.startChallenge(cw, st, { kind: 'tower', tower: 'X2' }, T0, 'one');
   const fnd = M.startChallenge(cw, st, { kind: 'foundation', tower: 'X2' }, T0, 'fnd');
-  check('a single tower: only this guardian, at his tower', [one.stages, one.gathering], [[['X2']], { center: 'tower', key: 'X2' }]);
-  check('with its foundation: he and the unconquered towers he stands on (X0 is won), round his tower', [fnd.stages, fnd.gathering], [[['X2', 'X1']], { center: 'tower', key: 'X2' }]);
+  check('a single tower: only this guardian, at his tower', [one.towers, one.gathering], [['X2'], { center: 'tower', key: 'X2' }]);
+  check('with its foundation: he and the unconquered towers he stands on (X0 is won), round his tower, one sector', [fnd.towers, fnd.gathering, fnd.sectors.length, fnd.mode], [['X2', 'X1'], { center: 'tower', key: 'X2' }, 1, 'all']);
   /* Wrong on X2/0 (it covers X2/1): the easier one is the covered X2/1, then X2 again. */
   let s = fnd;
   const first = M.nextAsk(cw, s);
@@ -307,13 +339,16 @@ function agree(name, cw, who, before, r) {
   check('… once: then the usual order again', [p.prefer, M.preferGuardian(p, 'nobody') === p], [null, true]);
 }
 
-/* == 8. Stages: 30 towers, three nested levels, 600 towers ====================================================================== */
+/* == 8. Everybody stands: sectors and groups — 30 towers, nested levels, own towers, 40 in four sub-regions, 600 ================ */
 {
   const spec = Array.from({ length: 30 }, (_, i) => [`s${i}`, i === 0 ? [] : [`s${Math.floor(i / 2)}`], 2]);
   const mw = world(spec, { regions: [{ key: 'big', parent: null, towers: spec.map((x) => x[0]) }] });
   const cw = M.challengeWorldOf(mw);
   const cs = M.startChallenge(cw, M.buildModel(mw, [], T0), { kind: 'region', region: 'big' }, T0, 'big');
-  check('a region of 30 towers: three stages of 10 (never a crowd), all gathering at its centre', [cs.stages.map((x) => x.length), cs.centers.every((c) => c.key === 'big')], [[10, 10, 10], true]);
+  check('a region of 30 towers: all 30 stand in one sector; three equal groups of 10, numbered (no hidden cut), gathering at its centre',
+    [cs.towers.length, cs.sectors.map((s) => [s.key, s.towers.length]), cs.groups.map((x) => [x.key, x.towers.length, x.part, x.parts]), cs.mode, cs.gathering],
+    [30, [['big', 30]], [['big', 10, 1, 3], ['big', 10, 2, 3], ['big', 10, 3, 3]], 'groups', { center: 'region', key: 'big' }]);
+  check('… all at once: the same 30 stand, everybody may ask; the tries are the same in both', [M.chooseMode(cs, 'all').mode, M.chooseMode(cs, 'all').towers.length, M.chooseMode(cs, 'all').tries, cs.tries], ['all', 30, 60, 60]);
   /* Three nested levels: n → n/a, n/b; n/a → n/a/1, n/a/2; n/a/1 → n/a/1/x, n/a/1/y. */
   const ids = Array.from({ length: 20 }, (_, i) => `n${i}`);
   const nested = world(ids.map((id) => [id, [], 1]), {
@@ -325,17 +360,74 @@ function agree(name, cw, who, before, r) {
   });
   const ncw = M.challengeWorldOf(nested);
   const ns = M.startChallenge(ncw, M.buildModel(nested, [], T0), { kind: 'region', region: 'n' }, T0, 'nest');
-  check('three nested levels: sub-region by sub-region in their order, each round its own centre', [ns.centers.map((c) => c.key), ns.stages.map((x) => x.length)], [['n/a/1/x', 'n/a/1/y', 'n/a/2', 'n/b'], [5, 5, 4, 6]]);
+  check('three nested levels: one sector per direct sub-region (n/a: 14, its leaf regions in order inside; n/b: 6); n/a in two equal groups; all 20 standing',
+    [ns.sectors.map((s) => s.key), ns.sectors.map((s) => s.towers.length), ns.sectors[0].towers.slice(0, 6), ns.groups.map((x) => [x.key, x.towers.length, x.part, x.sector]), ns.towers.length],
+    [['n/a', 'n/b'], [14, 6], ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'], [['n/a', 7, 1, 0], ['n/a', 7, 2, 0], ['n/b', 6, 0, 1]], 20]);
   const all = play(ncw, learner(nested), { kind: 'region', region: 'n' }, () => true, { id: 'nestall' });
-  check('three nested levels, all right: done after every stage; stageDone moves on', [all.cs.done, all.cs.won.length, all.asks.filter((a) => a.effect.stageDone).length], [true, 20, 4]);
+  check('three nested levels, all right (groups): done; each group over passes to the next in order (groupDone × 3)', [all.cs.done, all.cs.won.length, all.asks.filter((a) => a.effect.groupDone).length, all.trail, all.strays], [true, 20, 3, [0, 1, 2], 0]);
+  const allAt = play(ncw, learner(nested), { kind: 'region', region: 'n' }, () => true, { id: 'nestall2', mode: 'all' });
+  check('three nested levels, all right (all at once): done, no group passes', [allAt.cs.done, allAt.cs.won.length, allAt.asks.filter((a) => a.effect.groupDone).length], [true, 20, 0]);
+  /* A region's own towers: one more sector after its sub-regions. */
+  const oid = Array.from({ length: 7 }, (_, i) => `o${i}`);
+  const ow = world(oid.map((id) => [id, [], 1]), { regions: [{ key: 'o', parent: null, towers: oid }, { key: 'o/1', parent: 'o', towers: oid.slice(0, 5) }] });
+  const os = M.startChallenge(M.challengeWorldOf(ow), M.buildModel(ow, [], T0), { kind: 'region', region: 'o' }, T0, 'own');
+  check('a region\'s own towers: one sector after its sub-regions (o/1: 5, then o: 2)', os.sectors.map((s) => [s.key, s.towers.length]), [['o/1', 5], ['o', 2]]);
+
+  /* 40 towers in four sub-regions (9, 11, 8, 12): t0's first question covers t39's (another sector); t35's puts out three lights. */
+  const tid = Array.from({ length: 40 }, (_, i) => `t${i}`);
+  const cut = [0, 9, 20, 28, 40];
+  const fw = world(tid.map((id) => [id, [], 2]), {
+    regions: [{ key: 'z', parent: null, towers: tid }, ...[1, 2, 3, 4].map((k) => ({ key: `z/${k}`, parent: 'z', towers: tid.slice(cut[k - 1], cut[k]) }))],
+    covers: { 'g/t0/0': ['g/t39/0'], 'g/t35/0': ['g/t34/0', 'g/t33/0'] }
+  });
+  const fcw = M.challengeWorldOf(fw);
+  const f0 = M.startChallenge(fcw, M.buildModel(fw, [], T0), { kind: 'region', region: 'z' }, T0, 'forty');
+  check('40 in four sub-regions: all 40 stand in four sectors (9, 11, 8, 12) and four groups; groups by default, the first group active',
+    [f0.towers.length, f0.sectors.map((s) => s.towers.length), f0.groups.map((x) => x.towers.length), f0.mode, f0.active, f0.queued], [40, [9, 11, 8, 12], [9, 11, 8, 12], 'groups', 0, null]);
+  const fAll = M.chooseMode(f0, 'all');
+  check('… all at once: the planner asks from everybody (t35 puts out three lights, in the fourth sector)', [fAll.mode, M.nextAsk(fcw, fAll).tower, M.nextAsk(fcw, fAll).lightsOut], ['all', 't35', 3]);
+  check('… in groups: only the active group asks (t0 of the first: it puts out two)', [M.nextAsk(fcw, f0).tower, M.nextAsk(fcw, f0).lightsOut], ['t0', 2]);
+  const f2 = M.chooseMode(f0, 'groups', 2);
+  truth('… starting with the third group: its guardians ask, the others wait', f2.groups[2].towers.includes(M.nextAsk(fcw, f2).tower) && f2.active === 2, M.nextAsk(fcw, f2).tower);
+  check('the tries never depend on the mode or the group (80 distinct questions)', [f0.tries, fAll.tries, f2.tries, M.switchGroup(f0, 3).tries], [80, 80, 80, 80]);
+  /* A switch while a question is open waits (queued) until the screen goes on (takeQueued); during a moment it is at once (switchGroup). */
+  const q = M.queueGroup(f0, 2);
+  check('a switch while a question is open: queued, the open group still asks; after "Dalej" the queued group asks', [q.active, q.queued, M.nextAsk(fcw, q).tower, M.takeQueued(q).active, M.takeQueued(q).queued, f2.groups[2].towers.includes(M.nextAsk(fcw, M.takeQueued(q)).tower)], [0, 2, 't0', 2, null, true]);
+  check('a switch during a moment is at once; the same group again is no switch', [M.switchGroup(f0, 1).active, M.queueGroup(f0, 0) === f0, M.queueGroup(q, 0).queued], [1, true, null]);
+  const tap = M.preferGuardian(f0, 't30');
+  check('a waiting guardian tapped: his group is queued (the open question stays); after "Dalej" he asks first', [tap.prefer, tap.queued, M.nextAsk(fcw, tap).tower, M.takeQueued(tap).active, M.nextAsk(fcw, M.takeQueued(tap)).tower], ['t30', 3, 't0', 3, 't30']);
+  /* A right answer puts out the light at every holder — a waiting guardian's too. */
+  const a0 = M.nextAsk(fcw, f0);
+  const r0 = M.answerChallenge(fcw, f0, a0, true, 2000, T0 + 1000);
+  check('a right answer puts out the light at every holder, waiting ones too (t39 of the fourth group); the tries stay',
+    [a0.group, r0.effect.putOut.map((x) => `${x.tower}:${x.group}`).sort(), r0.state.guardians.get('t39').lights.length, r0.state.outs.get('t39'), r0.state.tries, M.triesLeft(r0.state)],
+    ['g/t0/0', ['t0:g/t0/0', 't39:g/t39/0'], 1, 1, 80, 80]);
+  /* A group done passes to the queued one, else to the next in order. */
+  const finish = (s0) => {
+    let s = s0;
+    for (let i = 0; i < 40 && !s.done; i += 1) {
+      const a = M.nextAsk(fcw, s);
+      const r = M.answerChallenge(fcw, s, a, true, 1000, T0 + i * 1000);
+      s = r.state;
+      if (r.effect.groupDone) return s;
+    }
+    return s;
+  };
+  check('a group done: the next one asks (first → second); with another queued: that one (first → fourth)', [finish(f0).active, finish(M.queueGroup(f0, 3)).active], [1, 3]);
+  /* The other waiting guardian's last light (t39 has two: g/t39/0 covered by t0's, then g/t39/1) — he comes over while waiting. */
+  const w39 = M.answerChallenge(fcw, r0.state, { tower: 't39', group: 'g/t39/1' }, true, 1000, T0 + 2000);
+  check('a waiting guardian whose last light goes out comes over like any other', [w39.effect.gaveWay, w39.state.guardians.get('t39').gaveWay, w39.state.active], [['t39'], true, 0]);
+
   const g = generated(600, 7);
   const gcw = M.challengeWorldOf(g.mw);
   const gs = M.startChallenge(gcw, M.buildModel(g.mw, [], T0), { kind: 'region', region: M.ROOT }, T0, 'g600');
-  const flat = gs.stages.flat();
-  check('600 towers: every tower in exactly one stage, none larger than STAGE_MAX', [flat.length, new Set(flat).size, Math.max(...gs.stages.map((x) => x.length)) <= M.STAGE_MAX], [600, 600, true]);
+  const flat = gs.groups.flatMap((x) => x.towers);
+  check('600 towers: all stand; every tower in exactly one group, none larger than GROUP_MAX; groups follow the sectors',
+    [gs.towers.length, flat.length, new Set(flat).size, Math.max(...gs.groups.map((x) => x.towers.length)) <= M.GROUP_MAX, gs.groups.every((x, i) => i === 0 || x.sector >= gs.groups[i - 1].sector)],
+    [600, 600, 600, true, true]);
   const sub = g.mw.regions.get(M.ROOT).children[0];
   const ss = M.startChallenge(gcw, M.buildModel(g.mw, [], T0), { kind: 'region', region: sub }, T0, 'sub');
-  truth('a sub-region of 600: its own towers only, each stage at one of its leaf regions', ss.stages.flat().every((t) => g.mw.regions.get(sub).towers.includes(t)) && ss.centers.every((c) => g.mw.regions.get(c.key) !== undefined), `${ss.stages.length} stages`);
+  truth('a sub-region of 600: its own towers only, each sector one of its regions', ss.towers.every((t) => g.mw.regions.get(sub).towers.includes(t)) && ss.sectors.every((s) => g.mw.regions.get(s.key) !== undefined), `${ss.sectors.length} sectors, ${ss.groups.length} groups, ${ss.towers.length} towers`);
 }
 
 /* == 9. Twenty questions; no clock; skip ========================================================================================== */
@@ -425,7 +517,7 @@ function agree(name, cw, who, before, r) {
   const target = { kind: 'repeat', at: 'region', key: 'reg', due };
   const cs = M.startChallenge(cw, st, target, T0, 'rep1');
   check('repeat: only towers with something due of their own stand, in the world\'s order (A conquered too; C nothing, X unknown, D only a foreign group)',
-    [cs.stages, st.towers.get('A').conquered, cs.gathering], [[['A', 'B']], true, { center: 'region', key: 'reg' }]);
+    [cs.towers, st.towers.get('A').conquered, cs.gathering], [['A', 'B'], true, { center: 'region', key: 'reg' }]);
   check('repeat: each guardian\'s lights are exactly his due groups (not his missing ones), none warm',
     [cs.guardians.get('A').lights.map((l) => [l.group, l.warm]), cs.guardians.get('B').lights.map((l) => l.group), M.lifeOf(cw, st, 'B')], [[['g/A/0', false], ['g/A/2', false]], ['g/B/0'], ['g/B/1']]);
   check('repeat: the tries are the questions to repeat (repeatCount)', [cs.tries, M.repeatCount(cw, due)], [3, 3]);

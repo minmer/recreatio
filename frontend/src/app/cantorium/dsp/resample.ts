@@ -35,7 +35,7 @@ function kernel(zeros: number, beta: number, oversample: number): Float64Array {
   return table;
 }
 
-export interface ResampleOptions {
+interface ResampleOptions {
   /** Zero crossings on each side (quality). */
   readonly zeros?: number;
   /** Kaiser beta. */

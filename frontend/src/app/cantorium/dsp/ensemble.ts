@@ -19,7 +19,7 @@
 import type { Suggestion, TakeAnalysis, Thresholds, TrackRole } from './types';
 import { clamp, median, roundTo } from './suggest/stats';
 
-export interface EnsembleVoice {
+interface EnsembleVoice {
   readonly track: string;
   readonly analysis: TakeAnalysis;
   readonly role: TrackRole;
@@ -35,7 +35,7 @@ export interface EnsembleOptions {
 }
 
 /** One voice's note in a held chord: its center and its deviation from the written pitch (cents), its written pitch class. */
-export interface ChordVoice {
+interface ChordVoice {
   readonly track: string;
   readonly role: TrackRole;
   readonly note: string;
@@ -46,7 +46,7 @@ export interface ChordVoice {
   readonly offset: number;
 }
 
-export interface HeldChord {
+interface HeldChord {
   /** Session time, seconds. */
   readonly from: number;
   readonly to: number;

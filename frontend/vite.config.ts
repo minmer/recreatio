@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { build as esbuild, type Plugin as EsbuildPlugin } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { rmSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /*
@@ -70,7 +70,12 @@ const cantoriumModelsOut = (): Plugin => {
     name: 'cantorium-models-out',
     apply: 'build',
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
-    closeBundle() { if (process.env.CANTORIUM_MODELS !== '1' && outDir !== '') rmSync(join(outDir, 'cantorium', 'models'), { recursive: true, force: true }); }
+    closeBundle() {
+      if (process.env.CANTORIUM_MODELS === '1' || outDir === '') return;
+      rmSync(join(outDir, 'cantorium', 'models'), { recursive: true, force: true });
+      /* public/cantorium holds nothing else: no empty folder in the build either. */
+      try { if (readdirSync(join(outDir, 'cantorium')).length === 0) rmSync(join(outDir, 'cantorium'), { recursive: true, force: true }); } catch { /* not there */ }
+    }
   };
 };
 

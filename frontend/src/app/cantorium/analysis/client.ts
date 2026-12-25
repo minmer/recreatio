@@ -1,0 +1,418 @@
+/**
+ * 2026-12-25 — THE ANALYSIS, AS PROMISES ON THE PAGE (documentation/CANTORIUM.md "Analysis"): the take's FLAC goes to the analysis
+ * worker (`analysis.worker.ts`), which decodes it, draws its waveform and runs the pipeline; the result is kept sealed in the studio
+ * (`store/analysisCache.ts` `saveAnalysis`) with its algorithm version, and read back from there next time (`openAnalysis`).
+ *
+ *   analyseTake(store, takeId, { onProgress })   THE ENTRY AFTER A RECORDING (UI-A): analyse now, keep the cache, give the analysis;
+ *   openAnalysis(store, takeId)                  the cached analysis of the current version, else analysed again;
+ *   takeAudio(store, takeId)                     the take's samples and waveform peaks (decoded in the worker, kept on the page);
+ *   takeScores / autoCompOf / ensembleOf / alignToGuide / freeTargets   the session's computations across analyses (in the worker).
+ *
+ * A queue: one take is analysed at a time, and a take asked twice is analysed once. `cancelAnalyses()` (leaving a screen) drops what
+ * waits and stops the one running. What a take is analysed against — the score's voice in session time, the beats, A4, the
+ * thresholds — is read from its session (`inputs.ts`; the score file parsed once per file). A neural pitch tracker is fused with
+ * pYIN only when one is allowed and installed on this device (`models/`): SwiftF0 without WebGPU (≈ 2–4 s per minute), the
+ * offline choice (FCPE …) with WebGPU; anything failing there leaves pYIN alone. The same holds for lyrics option A (the MMS aligner,
+ * `dsp/align/lyricCheck.ts`): its vowel onsets go with the job when it is allowed and installed. Browser glue around the workers.
+ */
+
+import type { Score } from '../../music/score/score';
+import { readScoreFile } from '../../music/score/mxl';
+import type { LibraryStore } from '../../library/libraryStore';
+import type { AlignedDouble, DoubleOptions } from '../dsp/doubles';
+import type { Phrase, TakeScore } from '../dsp/takes';
+import { ANALYSIS_VERSION, STACK_THRESHOLDS, type F0Track, type Suggestion, type TakeAnalysis, type TargetNote } from '../dsp/types';
+import { isCached } from '../models/loader';
+import { MODELS, type ModelId } from '../models/registry';
+import { pickModel, readSettings } from '../models/settings';
+import { alignLyricsModel, trackF0Model } from '../models/ortClient';
+import type { LyricVowel } from '../dsp/align/lyricCheck';
+import { loadAnalysis, saveAnalysis } from '../store/analysisCache';
+import { mustGet, refOf, studioIndex } from '../store/docs';
+import type { Comp, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
+import { loadScoreFile } from '../store/sessions';
+import { Channel, ChannelStopped } from './channel';
+import { beatsOf, targetsOf, thresholdsOf } from './inputs';
+import type { Peaks } from './peaks';
+import type { AnalysisJob, AnalysisReply, AnalyseParams, HeldTake } from './protocol';
+import { analysisWorker } from './spawn';
+
+const channel = new Channel<AnalysisJob, AnalysisReply>(analysisWorker);
+
+/* -- the score of a session ---------------------------------------------------------------------------------------------------- */
+
+const scores = new Map<string, Promise<Score | null>>();
+
+/** The session's score, parsed (once per stored file); `null` in free mode or when the file cannot be read. */
+export function sessionScore(store: LibraryStore, session: SessionDoc): Promise<Score | null> {
+  const ref = refOf(session.score?.file);
+  if (ref === null) return Promise.resolve(null);
+  let p = scores.get(ref.file);
+  if (p === undefined) {
+    p = (async () => {
+      const blob = await loadScoreFile(store, session);
+      if (blob === null) return null;
+      return readScoreFile(new Uint8Array(await blob.arrayBuffer()), session.score?.fileName ?? '');
+    })().catch(() => null);
+    scores.set(ref.file, p);
+  }
+  return p;
+}
+
+interface TakeContext {
+  readonly take: TakeDoc;
+  readonly track: TrackDoc;
+  readonly session: SessionDoc;
+}
+
+function contextOf(store: LibraryStore, takeId: string): TakeContext {
+  const index = studioIndex(store);
+  const take = mustGet(index.takes, takeId).doc;
+  const track = mustGet(index.tracks, take.track).doc;
+  const session = mustGet(index.sessions, take.session).doc;
+  return { take, track, session };
+}
+
+async function paramsOf(store: LibraryStore, c: TakeContext): Promise<AnalyseParams> {
+  const score = await sessionScore(store, c.session);
+  const thresholds = thresholdsOf(c.session);
+  /* The singer's profile makes a suggestion that matches a known tendency surer. */
+  const profile = c.track.voice === undefined ? undefined : studioIndex(store).voices.get(c.track.voice)?.doc;
+  return {
+    role: c.track.role, a4: c.session.settings.a4, targets: targetsOf(score, c.track), beats: beatsOf(score), offset: c.take.at,
+    ...(thresholds === undefined ? {} : { thresholds }),
+    ...(profile === undefined ? {} : { profile })
+  };
+}
+
+/* -- samples and peaks on the page ---------------------------------------------------------------------------------------------- */
+
+interface TakeAudio {
+  readonly sr: number;
+  readonly audio: Float32Array;
+  readonly peaks: Peaks;
+}
+
+const AUDIO_KEPT = 12;
+const audios = new Map<string, TakeAudio>();
+const opening = new Map<string, Promise<TakeAudio>>();
+
+function rememberAudio(file: string, a: TakeAudio): void {
+  audios.delete(file);
+  audios.set(file, a);
+  while (audios.size > AUDIO_KEPT) audios.delete(audios.keys().next().value!);
+}
+
+async function bytesOf(store: LibraryStore, take: TakeDoc): Promise<Uint8Array> {
+  const blob = await store.fileBlob(take.file);
+  if (blob === null) throw new Error('cantorium: take audio unreadable');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/** Decode in the worker (it keeps the samples for an analysis that follows). */
+async function openInWorker(store: LibraryStore, takeId: string, take: TakeDoc): Promise<TakeAudio> {
+  const bytes = await bytesOf(store, take);
+  const r = await channel.ask({ op: 'open', key: takeId, bytes, samples: take.samples }, [bytes.buffer as ArrayBuffer]);
+  if (r.opened === undefined) throw new Error('cantorium: take not opened');
+  const a: TakeAudio = { sr: r.opened.sr, audio: r.opened.audio, peaks: r.opened.peaks };
+  rememberAudio(take.file.file, a);
+  return a;
+}
+
+/** A TAKE'S SAMPLES AND WAVEFORM PEAKS, exactly as stored (decoded once, then kept on the page). */
+export function takeAudio(store: LibraryStore, takeId: string): Promise<TakeAudio> {
+  const take = mustGet(studioIndex(store).takes, takeId).doc;
+  const known = audios.get(take.file.file);
+  if (known !== undefined) return Promise.resolve(known);
+  let p = opening.get(take.file.file);
+  if (p === undefined) {
+    p = openInWorker(store, takeId, take).finally(() => opening.delete(take.file.file));
+    opening.set(take.file.file, p);
+  }
+  return p;
+}
+
+/* -- neural pitch tracks (optional) --------------------------------------------------------------------------------------------- */
+
+let installedF0: Promise<Set<ModelId>> | null = null;
+
+/** The f0 models and the lyrics aligner whose files are all in this device's model cache. */
+function installedModels(): Promise<Set<ModelId>> {
+  installedF0 ??= (async () => {
+    const out = new Set<ModelId>();
+    for (const m of MODELS) {
+      if ((m.task !== 'f0' && m.task !== 'align') || !m.available) continue;
+      let all = true;
+      for (const f of m.files) if (!(await isCached(f))) { all = false; break; }
+      if (all) out.add(m.id);
+    }
+    return out;
+  })().catch(() => new Set<ModelId>());
+  return installedF0;
+}
+
+const hasWebGpu = (): boolean => typeof navigator !== 'undefined' && 'gpu' in navigator && (navigator as { gpu?: unknown }).gpu !== undefined;
+
+/** A neural pitch track to fuse with pYIN, when a model is allowed and installed here; `null` otherwise or when it fails. */
+async function neuralTrack(audio: Float32Array, sr: number, a4: number): Promise<F0Track | null> {
+  try {
+    const m = pickModel('f0', readSettings(), await installedModels(), hasWebGpu() ? 'offline' : 'live');
+    if (m === null) return null;
+    return (await trackF0Model(m.id, audio, sr, a4)).track;
+  } catch {
+    return null;
+  }
+}
+
+/** Lyrics option A: the vowel onsets of the take's syllables (MMS aligner), when it is allowed and installed here; `null` otherwise
+ *  or when it fails — option B (the frame classes) then stands alone. */
+async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParams): Promise<LyricVowel[] | null> {
+  try {
+    const m = pickModel('align', readSettings(), await installedModels());
+    if (m === null) return null;
+    const length = audio.length / sr;
+    const sung = params.targets.filter((t) => t.unpitched !== true && t.lyric !== undefined && t.lyric.trim() !== ''
+      && t.end > params.offset - 0.5 && t.start < params.offset + length + 0.5);
+    if (sung.length === 0) return null;
+    const r = await alignLyricsModel(audio, sr, sung.map((t) => t.lyric!));
+    if (r === null) return null;
+    const out: LyricVowel[] = [];
+    for (const span of r.spans) {
+      const t = sung[span.syllable];
+      if (t !== undefined && span.vowel !== null) out.push({ target: t.index, at: span.vowel });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/* -- the queue ------------------------------------------------------------------------------------------------------------------ */
+
+interface AnalyseTakeOptions {
+  /** The stage that just ended (`pyin`, `features`, … `suggest`, and `decode` / `model` / `save` around them) and the share done. */
+  readonly onProgress?: (stage: string, fraction: number) => void;
+  /** Stop waiting (the analysis itself stops when no one waits for it any more). */
+  readonly signal?: AbortSignal;
+  /** Analyse even when the cache is current. */
+  readonly force?: boolean;
+  /** Fuse an installed neural pitch tracker (default true). */
+  readonly models?: boolean;
+}
+
+interface Job {
+  readonly takeId: string;
+  readonly store: LibraryStore;
+  readonly models: boolean;
+  readonly listeners: Set<(stage: string, fraction: number) => void>;
+  waiters: number;
+  running: boolean;
+  cancelled: boolean;
+  readonly promise: Promise<TakeAnalysis>;
+  resolve: (a: TakeAnalysis) => void;
+  reject: (e: unknown) => void;
+}
+
+const queue: Job[] = [];
+const jobs = new Map<string, Job>();
+let runningJob: Job | null = null;
+
+/** Analyses of this tab by take id (the store's cache holds them sealed; this keeps them at hand). */
+const PAGE_KEPT = 32;
+const pageAnalyses = new Map<string, { readonly file: string; readonly analysis: TakeAnalysis }>();
+function rememberAnalysis(takeId: string, file: string, analysis: TakeAnalysis): void {
+  pageAnalyses.delete(takeId);
+  pageAnalyses.set(takeId, { file, analysis });
+  while (pageAnalyses.size > PAGE_KEPT) pageAnalyses.delete(pageAnalyses.keys().next().value!);
+}
+
+class AnalysisCancelled extends Error {
+  constructor() { super('cantorium: analysis cancelled'); }
+}
+
+async function runJob(job: Job): Promise<TakeAnalysis> {
+  const say = (stage: string, fraction: number) => { for (const l of job.listeners) l(stage, fraction); };
+  const c = contextOf(job.store, job.takeId);
+  const params = await paramsOf(job.store, c);
+  say('decode', 0.02);
+  const opened = await openInWorker(job.store, job.takeId, c.take);
+  let extra: F0Track[] = [];
+  let lyrics: LyricVowel[] | null = null;
+  if (job.models) {
+    say('model', 0.04);
+    const t = await neuralTrack(opened.audio, opened.sr, params.a4);
+    if (t !== null) extra = [t];
+    lyrics = await lyricVowels(opened.audio, opened.sr, params);
+  }
+  if (job.cancelled) throw new AnalysisCancelled();
+  const ask = () => channel.ask({ op: 'analyse', key: job.takeId, params, extra, ...(lyrics === null ? {} : { lyrics }) }, [], (r) => {
+    if (r.stage !== undefined && r.fraction !== undefined) say(r.stage, 0.05 + 0.9 * r.fraction);
+  });
+  let r = await ask();
+  if (r.notOpen === true) { await openInWorker(job.store, job.takeId, c.take); r = await ask(); }
+  if (r.analysis === undefined) throw new Error('cantorium: no analysis');
+  const analysis = r.analysis;
+  say('save', 0.97);
+  let file = `mem:${c.take.file.file}`;
+  try {
+    const saved = await saveAnalysis(job.store, job.takeId, analysis);
+    file = saved.analysis?.file.file ?? file;
+  } catch {
+    /* Read-only studio or offline: the analysis stays in this tab and is made again next time. */
+  }
+  rememberAnalysis(job.takeId, file, analysis);
+  say('done', 1);
+  return analysis;
+}
+
+async function pump(): Promise<void> {
+  if (runningJob !== null) return;
+  const job = queue.shift();
+  if (job === undefined) return;
+  runningJob = job;
+  job.running = true;
+  try {
+    job.resolve(await runJob(job));
+  } catch (e) {
+    job.reject(e instanceof ChannelStopped && job.cancelled ? new AnalysisCancelled() : e);
+  } finally {
+    jobs.delete(job.takeId);
+    runningJob = null;
+    void pump();
+  }
+}
+
+function enqueue(store: LibraryStore, takeId: string, options: AnalyseTakeOptions): Promise<TakeAnalysis> {
+  let job = jobs.get(takeId);
+  if (job === undefined) {
+    let resolve!: (a: TakeAnalysis) => void, reject!: (e: unknown) => void;
+    const promise = new Promise<TakeAnalysis>((res, rej) => { resolve = res; reject = rej; });
+    job = { takeId, store, models: options.models ?? true, listeners: new Set(), waiters: 0, running: false, cancelled: false, promise, resolve, reject };
+    jobs.set(takeId, job);
+    queue.push(job);
+  }
+  const j = job;
+  j.waiters += 1;
+  const listen = options.onProgress;
+  if (listen !== undefined) j.listeners.add(listen);
+  void pump();
+  if (options.signal === undefined) return j.promise;
+  const signal = options.signal;
+  return new Promise<TakeAnalysis>((resolve, reject) => {
+    const onAbort = () => {
+      if (listen !== undefined) j.listeners.delete(listen);
+      j.waiters -= 1;
+      if (j.waiters <= 0) cancelJob(j);
+      reject(new AnalysisCancelled());
+    };
+    if (signal.aborted) { onAbort(); return; }
+    signal.addEventListener('abort', onAbort, { once: true });
+    j.promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+function cancelJob(job: Job): void {
+  job.cancelled = true;
+  const i = queue.indexOf(job);
+  if (i >= 0) { queue.splice(i, 1); jobs.delete(job.takeId); job.reject(new AnalysisCancelled()); return; }
+  if (job.running) channel.restart();
+}
+
+/**
+ * ANALYSE A TAKE — the call after a recording (UI-A): decode, analyse (progress per stage), keep the analysis sealed in the studio
+ * (`saveAnalysis`; a refused save keeps it in this tab), and give it. A current cache is used unless `force`.
+ */
+export async function analyseTake(store: LibraryStore, takeId: string, options: AnalyseTakeOptions = {}): Promise<TakeAnalysis> {
+  if (options.force !== true) {
+    const known = await cachedAnalysis(store, takeId);
+    if (known !== null) return known;
+  }
+  return enqueue(store, takeId, options);
+}
+
+/** The analysis of the current version if this tab or the studio has it. */
+async function cachedAnalysis(store: LibraryStore, takeId: string): Promise<TakeAnalysis | null> {
+  const take = mustGet(studioIndex(store).takes, takeId).doc;
+  const mine = pageAnalyses.get(takeId);
+  const file = take.analysis?.file.file;
+  if (mine !== undefined && mine.analysis.v === ANALYSIS_VERSION && (mine.file === file || (file === undefined && mine.file.startsWith('mem:')))) return mine.analysis;
+  const cached = await loadAnalysis(store, take, ANALYSIS_VERSION);
+  if (cached.state !== 'ok') return null;
+  rememberAnalysis(takeId, file ?? '', cached.analysis);
+  return cached.analysis;
+}
+
+/** THE ANALYSIS OF A TAKE: the cache when it is of this version, otherwise analysed again (queued like `analyseTake`). */
+export function openAnalysis(store: LibraryStore, takeId: string, options: Omit<AnalyseTakeOptions, 'force'> = {}): Promise<TakeAnalysis> {
+  return analyseTake(store, takeId, options);
+}
+
+/* -- across analyses (in the worker) ------------------------------------------------------------------------------------------- */
+
+/** Ask the worker; analyses it does not hold are handed over first (it may have been restarted). */
+async function across(store: LibraryStore, job: AnalysisJob, keys: readonly string[]): Promise<AnalysisReply> {
+  let r = await channel.ask(job);
+  if (r.missing !== undefined && r.missing.length > 0) {
+    for (const key of r.missing) {
+      const analysis = await openAnalysis(store, key);
+      await channel.ask({ op: 'hold', key, analysis });
+    }
+    r = await channel.ask(job);
+  }
+  if (r.missing !== undefined && r.missing.length > 0) throw new Error(`cantorium: analyses missing (${keys.join(', ')})`);
+  return r;
+}
+
+const heldOf = (store: LibraryStore, takeId: string): HeldTake => ({ key: takeId, at: mustGet(studioIndex(store).takes, takeId).doc.at });
+
+/** The free-mode targets of a take (snapped to its key's scale), take-relative. */
+export async function freeTargets(store: LibraryStore, takeId: string): Promise<readonly TargetNote[]> {
+  const r = await across(store, { op: 'freeTargets', key: takeId }, [takeId]);
+  return r.targets ?? [];
+}
+
+/** The written notes a track sings (session time) — none in free mode. */
+export async function trackTargets(store: LibraryStore, trackId: string): Promise<readonly TargetNote[]> {
+  const index = studioIndex(store);
+  const track = mustGet(index.tracks, trackId).doc;
+  const session = mustGet(index.sessions, track.session).doc;
+  return targetsOf(await sessionScore(store, session), track);
+}
+
+/** EVERY TAKE OF A TRACK SCORED PER PHRASE (the same phrases for all; from the score, or from the first take in free mode). */
+export async function takeScores(store: LibraryStore, trackId: string, takeIds: readonly string[]): Promise<{ readonly phrases: readonly Phrase[]; readonly takes: readonly TakeScore[] }> {
+  const index = studioIndex(store);
+  const session = mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc;
+  const targets = await trackTargets(store, trackId);
+  const thresholds = thresholdsOf(session);
+  const r = await across(store, { op: 'scores', takes: takeIds.map((id) => heldOf(store, id)), targets, ...(thresholds === undefined ? {} : { thresholds }) }, takeIds);
+  return r.scores ?? { phrases: [], takes: [] };
+}
+
+/** THE AUTO-COMP of a track over these takes and phrases (session time). */
+export async function autoCompOf(store: LibraryStore, trackId: string, takeIds: readonly string[], phrases: readonly Phrase[]): Promise<Comp> {
+  const index = studioIndex(store);
+  const session = mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc;
+  const thresholds = thresholdsOf(session);
+  const r = await across(store, { op: 'comp', takes: takeIds.map((id) => ({ ...heldOf(store, id), id })), phrases, ...(thresholds === undefined ? {} : { thresholds }) }, takeIds);
+  if (r.comp === undefined) throw new Error('cantorium: no comp');
+  return r.comp;
+}
+
+/** ENSEMBLE INTONATION between the given (track, take) voices of a session: interval suggestions per track. */
+export async function ensembleOf(store: LibraryStore, sessionId: string, voices: readonly { readonly track: string; readonly take: string }[]): Promise<ReadonlyMap<string, readonly Suggestion[]>> {
+  const index = studioIndex(store);
+  const session = mustGet(index.sessions, sessionId).doc;
+  const list = voices.map((v) => ({ ...heldOf(store, v.take), track: v.track, role: mustGet(index.tracks, v.track).doc.role }));
+  /* Between stacked voices the stricter thresholds (unless the session judges every voice as a solo). */
+  const thresholds = thresholdsOf(session) ?? STACK_THRESHOLDS;
+  const r = await across(store, { op: 'ensemble', voices: list, options: { pureIntervals: session.settings.pureIntervals, thresholds } }, voices.map((v) => v.take));
+  return new Map(r.ensemble ?? []);
+}
+
+/** A DOUBLE ALIGNED TO ITS GUIDE take: the warp and the pitch pulls (`EditList.warp` via `withWarp`). */
+export async function alignToGuide(store: LibraryStore, guideTake: string, doubleTake: string, options: DoubleOptions): Promise<AlignedDouble> {
+  const r = await across(store, { op: 'double', guide: heldOf(store, guideTake), double: heldOf(store, doubleTake), options }, [guideTake, doubleTake]);
+  if (r.double === undefined) throw new Error('cantorium: no alignment');
+  return r.double;
+}

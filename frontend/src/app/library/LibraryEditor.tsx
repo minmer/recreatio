@@ -10,12 +10,12 @@
  */
 
 import { placedBase } from './namePlaces';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 
 import { IsbnTools, NumberTools, savePersons } from './BookLookup';
 import type { OpenLibrary } from './library';
 import { exportLibrary, libraryDescription, planLibraryImport } from './libraryJson';
-import { isLibraryKind, isMusic, kindOf, str, WORK_TYPES, type EntryData } from './libraryKinds';
+import { isLibraryKind, isMusic, itemsOf, kindOf, str, WORK_TYPES, type EntryData } from './libraryKinds';
 import { MusicFiles } from './MusicFiles';
 import type { Entry, LibraryStore } from './libraryStore';
 import { QuoteFigure } from './LibraryText';
@@ -31,6 +31,9 @@ import { FieldList } from './LibraryFields';
 import { useEntryDraft } from './entryDraft';
 import { MergeBox } from './DuplicateBoxes';
 import { SourceBox, type SourceTargets } from './SourceBox';
+
+/* 2026-12-25 — the sessions of the Cantorium recorded against a score (lazy: the Library's bundle does not carry the Cantorium). */
+const ScoreRecordings = lazy(() => import('../cantorium/links/ScoreRecordings'));
 import { ThingElsewhere } from './AdditionEditor';
 
 /** Die Liste, zu der eine Art gehört (`#/workspace/library/<id>/<reiter>`). */
@@ -73,6 +76,13 @@ export function LibraryEditor({ store, library, entryId, kind, preset = {}, sour
     return <p className="wk-note">{t('library.editor.oldKind')} <a href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')}</a></p>;
   }
   return <Editor key={entryId ?? `new-${kind}`} store={store} library={library} existing={existing} kind={existing?.kind ?? kind!} preset={preset} sources={sources} />;
+}
+
+/** The score's current file: the item marked current, else the last MusicXML. */
+function currentScoreFile(data: EntryData): { readonly fileId: string } | null {
+  const xml = itemsOf(data, 'files').filter((i) => { const f = i.file as { file?: unknown; name?: unknown } | null | undefined; return typeof f?.file === 'string' && /\.(musicxml|mxl|xml)$/i.test(String(f.name ?? '')); });
+  const pick = xml.find((i) => i.current === true) ?? xml[xml.length - 1];
+  return pick === undefined ? null : { fileId: (pick.file as { file: string }).file };
 }
 
 function Editor({ store, library, existing, kind, preset, sources }: {
@@ -131,7 +141,10 @@ function Editor({ store, library, existing, kind, preset, sources }: {
         <div className="lib-editor-main">
           <FieldList store={store} kind={kind} data={data} set={set} readOnly={readOnly} extras={extras} />
           {music && files !== null && (saved !== undefined
-            ? <MusicFiles store={store} data={data} set={set} commit={draft.commit} readOnly={readOnly} which={files} />
+            ? <>
+              <MusicFiles store={store} data={data} set={set} commit={draft.commit} readOnly={readOnly} which={files} entryId={saved.id} />
+              {files === 'files' && <Suspense fallback={null}><ScoreRecordings entryId={saved.id} current={currentScoreFile(data)} /></Suspense>}
+            </>
             : <p className="lib-music-status">{t(files === 'tracks' ? 'library.editor.tracksLater' : 'library.editor.filesLater')}</p>)}
           {kind === 'work' && !music && saved !== undefined && <QuoteIntake store={store} library={library} work={saved} />}
           {state === 'new' && !readOnly && (

@@ -17,15 +17,9 @@ import { WorkspaceError } from '../../core/session';
 import { isObject } from '../../core/jsonKit';
 import { EMPTY_EDITS, type EditList } from '../dsp/types';
 import {
-  DEFAULT_SETTINGS, MIX, SESSION, TAKE, TRACK, VOICE,
+  DEFAULT_SETTINGS, HISTORY, MIX, SESSION, TAKE, TRACK, VOICE,
   type MixDoc, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
 } from './model';
-
-/**
- * The saved undo/redo history of a take (`store/history.ts`): an entry of its own, one per take — not a field of the take, because
- * hundreds of steps of edit lists would make every save of the take heavy. Not in `STUDIO_ENTRY_KINDS` of model.ts (yet).
- */
-export const HISTORY = 'history';
 
 /* -- Errors --------------------------------------------------------------------------------------------------------------------- */
 
@@ -54,7 +48,7 @@ const utf8 = new TextEncoder();
 export const docBytes = (data: unknown): number => utf8.encode(JSON.stringify(data)).length;
 
 /** A document as entry data — refused when it would not fit into one envelope. */
-export function asData(doc: object): EntryData {
+function asData(doc: object): EntryData {
   const size = docBytes(doc);
   if (size > ENTRY_MAX) throw new StudioError('tooBig', { bytes: size, max: ENTRY_MAX });
   return doc as unknown as EntryData;

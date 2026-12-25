@@ -1,0 +1,14 @@
+{
+  "title": "Nagrania w Cantorium",
+  "untitled": "Sesja bez tytułu",
+  "counts": "ścieżki: {tracks}, ujęcia: {takes}",
+  "onCurrent": "na aktualnych nutach",
+  "onOlder": "na starszych nutach",
+  "onVersion": "na wersji {version}",
+  "published": {
+    "one": "{count} miks opublikowany",
+    "few": "{count} miksy opublikowane",
+    "many": "{count} miksów opublikowanych",
+    "other": "{count} miksu opublikowanego"
+  }
+}

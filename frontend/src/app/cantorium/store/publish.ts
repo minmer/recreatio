@@ -17,20 +17,20 @@ import { audioFile, FLAC_CODEC, type AudioCodec } from './audio';
 import { mustGet, saveOf, studioIndex } from './docs';
 
 /** Audio to publish: an encoded file (WAV, MP3, FLAC from the mix's export) or float channels (stored as FLAC 24-bit). */
-export type PublishAudio =
+type PublishAudio =
   | { readonly blob: Blob; readonly name: string; readonly seconds: number }
   | { readonly channels: readonly Float32Array[]; readonly sr: number };
 
-export interface PublishInput {
+interface PublishInput {
   readonly session: string;
   /** The recording's title (default: the session's). */
   readonly title?: string;
   readonly mix: PublishAudio;
   readonly stems?: readonly { readonly track: string; readonly label?: string; readonly audio: PublishAudio }[];
-  /** The label of the whole (a track label is content, not a word of the interface): default "Tutti". */
-  readonly wholeLabel?: string;
-  /** The Library piece (`work` with `workType: "piece"`); default: the piece of the session's Library score. */
-  readonly piece?: string;
+  /** The label of the whole track, in the words of whoever publishes (the caller passes it through `t()`); stored as content. */
+  readonly wholeLabel: string;
+  /** The Library piece (`work` with `workType: "piece"`); default: the piece of the session's Library score; `null`: no piece. */
+  readonly piece?: string | null;
   readonly performers?: readonly string[];
   readonly year?: string;
   readonly voicing?: string;
@@ -39,7 +39,7 @@ export interface PublishInput {
 }
 
 /** `m:ss` (or `h:mm:ss`) — how the Library writes a duration. Pure. */
-export function durationText(seconds: number): string {
+function durationText(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -55,7 +55,7 @@ async function fileOf(a: PublishAudio, name: string, codec: AudioCodec): Promise
 }
 
 /** The Library recording's data (`work`, `workType: "recording"`) with its tracks. Pure. */
-export function recordingData(input: {
+function recordingData(input: {
   readonly title: string; readonly whole: MediaRef; readonly wholeLabel: string; readonly stems: readonly { readonly label: string; readonly file: MediaRef }[];
   readonly seconds: number; readonly piece?: string; readonly performers?: readonly string[]; readonly year?: string; readonly voicing?: string;
 }): EntryData {
@@ -99,9 +99,9 @@ export async function publishToLibrary(studio: LibraryStore, library: LibrarySto
       made.push(await library.upload(await fileOf(p.audio, p.name, codec)));
       input.onProgress?.(i + 1, parts.length);
     }
-    const piece = input.piece ?? pieceOfScore(session.doc, library);
+    const piece = input.piece === null ? undefined : input.piece ?? pieceOfScore(session.doc, library);
     const data = recordingData({
-      title: (input.title ?? session.doc.title).trim() || session.doc.title, whole: made[0]!, wholeLabel: input.wholeLabel ?? 'Tutti',
+      title: (input.title ?? session.doc.title).trim() || session.doc.title, whole: made[0]!, wholeLabel: input.wholeLabel,
       stems: stems.map((s, i) => ({ label: s.label, file: made[i + 1]! })), seconds: secondsOf(input.mix),
       year: input.year ?? String(new Date().getFullYear()),
       ...(piece === undefined ? {} : { piece }), ...(input.performers === undefined ? {} : { performers: input.performers }),

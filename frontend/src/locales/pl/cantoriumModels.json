@@ -1,0 +1,147 @@
+{
+  "panel": {
+    "title": "O programie: modele i licencje",
+    "lede": "Cantorium działa bez żadnego modelu: wysokość dźwięku, renderowanie, odszumianie i tekst piosenki obsługuje własny kod. Poniższe modele poprawiają niektóre z tych części. Ładują się z tego serwera dopiero wtedy, gdy są potrzebne, i potem zostają na tym urządzeniu.",
+    "ncLabel": "Zezwalaj na modele niekomercyjne",
+    "ncNote": "Niektóre modele wolno używać tylko niekomercyjnie (Creative Commons NC). Gdy to jest wyłączone, Cantorium używa w ich miejsce modeli na swobodnych licencjach i własnego kodu.",
+    "backend": "Obliczenia na",
+    "runtime": "Modele uruchamia ONNX Runtime Web {version} (MIT): {wasm} MB dla procesora, {webgpu} MB z WebGPU — pobierane raz, z pierwszym modelem.",
+    "models": "Modele",
+    "version": "wersja {version}",
+    "licence": "Wagi: {weights} · kod: {code}",
+    "by": "autorzy: {by}",
+    "fallback": "Bez niego: {name}",
+    "use": "Używaj tego modelu",
+    "onDevice": "{size} MB na tym urządzeniu",
+    "firstDownload": "Pierwsze użycie pobiera {size} MB (razem ze środowiskiem uruchomieniowym).",
+    "tested": {
+      "one": "Działa na {build} z {count} wątkiem.",
+      "few": "Działa na {build} z {count} wątkami.",
+      "many": "Działa na {build} z {count} wątkami.",
+      "other": "Działa na {build} z {count} wątku."
+    }
+  },
+  "backend": {
+    "auto": "Automatycznie",
+    "webgpu": "Karta graficzna (WebGPU)",
+    "wasm": "Procesor (WASM)"
+  },
+  "build": {
+    "webgpu": "karcie graficznej (WebGPU)",
+    "wasm": "procesorze (WASM)"
+  },
+  "device": {
+    "checking": "Sprawdzanie urządzenia…",
+    "gpu": "To urządzenie ma WebGPU.",
+    "noGpu": "To urządzenie nie ma WebGPU: modele działają na procesorze, wolniej."
+  },
+  "task": {
+    "f0": "Wysokość dźwięku",
+    "vocoder": "Renderowanie głosu (poziom C)",
+    "denoise": "Odszumianie",
+    "align": "Dopasowanie tekstu"
+  },
+  "tag": {
+    "nc": "Niekomercyjny",
+    "commercial": "Dozwolony użytek komercyjny"
+  },
+  "status": {
+    "checking": "Sprawdzanie…",
+    "cached": "Na tym urządzeniu",
+    "server": "Gotowy do pobrania",
+    "missing": "Niezainstalowany",
+    "unavailable": "Niedołączony",
+    "ncOff": "Wyłączony (niekomercyjny)"
+  },
+  "action": {
+    "download": "Pobierz ({size} MB)",
+    "test": "Wypróbuj na tym urządzeniu",
+    "remove": "Usuń z tego urządzenia",
+    "homepage": "Strona projektu",
+    "licence": "Licencja"
+  },
+  "install": {
+    "title": "Zainstaluj z pliku",
+    "lede": "Gdy ten serwer nie ma modeli, pobierz pliki ze stron projektów i wybierz je tutaj — pliki modeli albo archiwa, w których są publikowane. Każdy plik jest sprawdzany sumą SHA-256, zanim zostanie na tym urządzeniu.",
+    "pick": "Wybierz pliki…",
+    "working": "Sprawdzanie: {file}…",
+    "done": {
+      "one": "Zainstalowano {count} plik.",
+      "few": "Zainstalowano {count} pliki.",
+      "many": "Zainstalowano {count} plików.",
+      "other": "Zainstalowano {count} pliku."
+    },
+    "unmatched": {
+      "one": "{count} plik nie pasował do żadnego modelu.",
+      "few": "{count} pliki nie pasowały do żadnego modelu.",
+      "many": "{count} plików nie pasowało do żadnego modelu.",
+      "other": "{count} pliku nie pasowało do żadnego modelu."
+    }
+  },
+  "loader": {
+    "notInstalled": "Ten model nie jest zainstalowany na serwerze. Zainstaluj go z pliku albo zapytaj operatora.",
+    "verifyFailed": "Plik nie zgadza się ze swoją sumą kontrolną i nie został zachowany.",
+    "network": "Pobieranie zostało przerwane. Spróbuj ponownie.",
+    "ncOff": "Modele niekomercyjne są wyłączone na tym urządzeniu.",
+    "unavailable": "Ten model nie jest dostępny.",
+    "noGpu": "Niedostępny na tym urządzeniu: wymaga WebGPU.",
+    "failed": "Nie udało się uruchomić modelu: {message}",
+    "progress": "{file}: {loaded} z {total} MB",
+    "progressBar": "Postęp pobierania"
+  },
+  "fallback": {
+    "pyin": "pYIN (wbudowany)",
+    "tierB": "poziom B (wbudowany)",
+    "spectralGating": "bramkowanie widmowe (wbudowane)",
+    "classifier": "klasyfikator samogłosek i spółgłosek (wbudowany)"
+  },
+  "code": {
+    "title": "Kod i metody",
+    "lede": "Biblioteki w Cantorium i opublikowane metody, które realizuje własnym kodem.",
+    "package": "biblioteka",
+    "algorithm": "metoda",
+    "own": "własna implementacja",
+    "licence": "licencja {licence}",
+    "source": "źródło"
+  },
+  "models": {
+    "swiftf0": {
+      "about": "Bardzo mały tracker wysokości dźwięku do podglądu na żywo podczas śpiewu.",
+      "attribution": "SwiftF0, autor: Lars Nieradzik, licencja MIT."
+    },
+    "crepeTiny": {
+      "about": "Mały tracker wysokości dźwięku, zachowany do porównań.",
+      "attribution": "CREPE, autorzy: Jong Wook Kim, Justin Salamon, Peter Li i Juan Pablo Bello; wagi torchcrepe: Max Morrison; konwersja do ONNX: Scicom; licencja MIT."
+    },
+    "fcpe": {
+      "about": "Dokładna wysokość dźwięku całych nagrań.",
+      "attribution": "FCPE (torchfcpe), autor: CN_ChiTu, licencja MIT; konwersja do ONNX: Scicom."
+    },
+    "rmvpe": {
+      "about": "Najodporniejszy tracker wysokości dźwięku, także przy akompaniamencie lub szumie w nagraniu; najlepiej z kartą graficzną.",
+      "attribution": "RMVPE, autorzy: Haojie Wei i in. (Apache-2.0); wagi projektu RVC (MIT); konwersja do ONNX: Scicom."
+    },
+    "pcNsfHifigan": {
+      "about": "Neuronowy głos do dużych zmian wysokości (poziom C): głos jest syntezowany na nowo w nowej wysokości, z własną barwą. Potrzebuje karty graficznej, żeby nadążyć za odtwarzaniem.",
+      "attribution": "PC-NSF-HiFiGAN, autorzy: OpenVPI (społeczność DiffSinger), licencja CC BY-NC-SA 4.0: tylko do użytku niekomercyjnego; zmienione wersje modelu trzeba udostępniać na tej samej licencji. Cantorium używa go bez zmian."
+    },
+    "deepfilternet3": {
+      "about": "Usuwa z nagrań szum pomieszczenia i przydźwięk.",
+      "attribution": "DeepFilterNet3, autorzy: Hendrik Schröter i współtwórcy, MIT lub Apache-2.0."
+    },
+    "mmsFa": {
+      "about": "Znajduje, gdzie śpiewana jest każda sylaba tekstu, w wielu językach, także po polsku.",
+      "attribution": "MMS (Massively Multilingual Speech), autor: Meta AI; model wymuszonego dopasowania: Mahmoud Ashraf; licencja CC BY-NC 4.0: tylko do użytku niekomercyjnego."
+    },
+    "bigvganV2": {
+      "about": "Uniwersalny neuronowy wokoder.",
+      "attribution": "BigVGAN, autor: NVIDIA, licencja MIT.",
+      "reason": "Niedołączony: BigVGAN v2 nie przyjmuje wysokości dźwięku, więc sam nie zaśpiewa zmienionej wysokości, i nie ma oficjalnego eksportu do ONNX. To kandydat na swobodnej licencji dla poziomu C, gdy powstanie wersja sterowana wysokością."
+    },
+    "pcDdsp": {
+      "about": "Lekki neuronowy wokoder śpiewu (DDSP, CombSub).",
+      "attribution": "pc-ddsp, autor: yxlllc, licencja MIT.",
+      "reason": "Niedołączony: nie ma opublikowanych wag. To alternatywa na swobodnej licencji dla poziomu C: wytrenuj CombSub na własnych nagraniach kodem treningowym pc-ddsp poza aplikacją i wyeksportuj do ONNX."
+    }
+  }
+}

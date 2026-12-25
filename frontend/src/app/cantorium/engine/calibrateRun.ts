@@ -40,7 +40,7 @@ async function playAndRecord(rec: Recorder, signal: Float32Array): Promise<{ rea
 }
 
 /** Five runs of the MLS → median and spread. `levelDb`: how loud the test signal plays. */
-export async function measureLatency(rec: Recorder, o: { readonly runs?: number; readonly levelDb?: number; readonly onRun?: (i: number, run: LatencyRun) => void } = {}): Promise<CalibrationResult> {
+async function measureLatency(rec: Recorder, o: { readonly runs?: number; readonly levelDb?: number; readonly onRun?: (i: number, run: LatencyRun) => void } = {}): Promise<CalibrationResult> {
   const sr = rec.sr;
   const g = gainOf(o.levelDb ?? -12);
   const base = mls(MLS_ORDER);
@@ -57,7 +57,7 @@ export async function measureLatency(rec: Recorder, o: { readonly runs?: number;
 }
 
 /** The drift test (default 60 s). */
-export async function measureDrift(rec: Recorder, seconds = DRIFT_TEST_S): Promise<{ readonly ppm: number; readonly confidence: number }> {
+async function measureDrift(rec: Recorder, seconds = DRIFT_TEST_S): Promise<{ readonly ppm: number; readonly confidence: number }> {
   const sr = rec.sr;
   const played = driftSignal(sr, seconds);
   const c = await playAndRecord(rec, played);

@@ -1,0 +1,234 @@
+{
+  "record": {
+    "phone": "A phone records rough takes: fine for ideas and practice. For the studio, use a computer with headphones.",
+    "readOnly": "You can listen here; recording needs write access to the area.",
+    "record": "Record take {n} on {name}",
+    "stop": "Stop",
+    "recording": "Recording {name}…",
+    "recordingCycle": "Recording {name} in a cycle: every pass becomes a lane…",
+    "recordingPunch": "Punching in on {name}…",
+    "fromPlayhead": "Starts at the playhead, with count-in and pre-roll.",
+    "willPunch": "Punch: only the loop region replaces what lies underneath.",
+    "willCycle": "Cycle: the loop region again and again, one lane per pass."
+  },
+  "input": {
+    "title": "Input",
+    "input": "Input",
+    "output": "Output (headphones)",
+    "channel": "Channel",
+    "channelN": "Channel {n}",
+    "default": "System default",
+    "inputN": "Input {n}",
+    "outputN": "Output {n}",
+    "open": "Open the microphone",
+    "close": "Close the microphone",
+    "rate": "{khz} kHz",
+    "calibrated": "latency {ms} ms (calibrated)",
+    "uncalibrated": "not calibrated: the browser's estimate ({ms} ms) is used."
+  },
+  "meter": {
+    "label": "Input level",
+    "numbers": "peak {peak} · RMS {rms} · true peak {tp} dBFS",
+    "numbersIdle": "peak {peak} · RMS {rms} dBFS",
+    "clip": "CLIP",
+    "clipReset": "Clip mark: click to reset"
+  },
+  "karaoke": {
+    "label": "Notes and live pitch of {name}",
+    "noNotes": "No notes for this voice: only the live pitch line."
+  },
+  "tracks": {
+    "title": "Tracks",
+    "add": "Add a track",
+    "none": "No tracks yet.",
+    "newName": "{role} {n}",
+    "voice": "Score voice",
+    "arm": "Arm",
+    "armed": "Armed",
+    "armHint": "The take records into the armed track",
+    "monitor": "Monitor",
+    "monitorHint": "Hear yourself through the browser (direct monitoring on the audio interface is better)",
+    "menu": "More: {name}",
+    "remove": "Remove the track",
+    "removeTitle": "Remove “{name}”?",
+    "removeBody": {
+      "one": "The track and its {count} take are deleted for everyone in the area.",
+      "other": "The track and its {count} takes are deleted for everyone in the area."
+    }
+  },
+  "lanes": {
+    "none": "No takes yet.",
+    "number": "#{n}",
+    "play": "Play take {n}",
+    "meta": "at {at} · {length}",
+    "clipped": "clipped",
+    "bleed": "bleed {percent} %",
+    "bleedRemoved": "bleed removed",
+    "bleedHint": "How much of the headphone mix reached the microphone",
+    "plays": "plays",
+    "note": "Note",
+    "editNote": "Write a note",
+    "usePlay": "Play this take",
+    "menu": "More: take {n}",
+    "deleteTitle": "Delete take {n}?",
+    "deleteBody": "Its audio is deleted for everyone in the area. This cannot be undone.",
+    "analysis": {
+      "queued": "analysis waits",
+      "running": "analysing",
+      "done": "analysed",
+      "failed": "analysis failed",
+      "unavailable": "analysed when opened"
+    }
+  },
+  "phones": {
+    "title": "Headphone mix and take options",
+    "mix": "In the headphones",
+    "level": "{what}: {db} dB",
+    "guide": "The other voices (guide)",
+    "ownGuide": "My own voice as a guide",
+    "ownGuideNote": "Off by default: the guide of the voice you sing.",
+    "ownGuideLevel": "My own guide",
+    "tracks": "Recorded tracks",
+    "reference": "Reference tone",
+    "referenceNote": "The first note of your voice, before the count-in.",
+    "monitor": "Monitor level",
+    "take": "The take",
+    "countIn": {
+      "one": "Count-in {count} bar, pre-roll {s} s (the session's settings).",
+      "other": "Count-in {count} bars, pre-roll {s} s (the session's settings)."
+    },
+    "punch": "Punch in",
+    "punchNote": "Only the loop region is replaced, with short crossfades.",
+    "cycle": "Cycle",
+    "cycleNote": "Loops the region; every pass becomes its own lane.",
+    "needsLoop": "Set a loop region in the transport bar first.",
+    "passes": "Passes",
+    "untilStopped": "until stopped",
+    "passesN": {
+      "one": "{count} pass",
+      "other": "{count} passes"
+    },
+    "autoStop": "Stop after silence",
+    "autoStopOff": "off",
+    "autoStopS": "after {s} s"
+  },
+  "roomTone": {
+    "title": "Room tone",
+    "lede": "Before the first take: {s} seconds of the quiet room. Stay silent; the clean-up learns the noise from it.",
+    "openAndRecord": "Open the microphone and record",
+    "record": "Record the room tone",
+    "again": "Record again",
+    "keepAnyway": "Keep it anyway",
+    "skip": "Not now"
+  },
+  "after": {
+    "saving": {
+      "one": "Saving the take",
+      "other": "Saving {count} lanes"
+    },
+    "saved": {
+      "one": "Take saved",
+      "other": "{count} lanes saved"
+    },
+    "failed": {
+      "one": "The take could not be saved",
+      "other": "The {count} lanes could not be saved"
+    },
+    "failedBody": "{why} The take stays on this computer; the studio's page offers to save it again.",
+    "progress": "{pct} % saved",
+    "dropped": "{ms} ms could not be passed on in time and are missing.",
+    "missing": "{ms} ms were filled with silence.",
+    "lanes": {
+      "one": "The cycle gave {count} lane.",
+      "other": "The cycle gave {count} lanes, one per pass."
+    },
+    "pass": "Pass {n}",
+    "removeBleed": "Remove the bleed",
+    "keep": "Keep as recorded",
+    "cleaned": "A cleaned take was saved beside the original; it plays now.",
+    "cleanedNote": "bleed removed"
+  },
+  "devices": {
+    "title": "Devices",
+    "lede": "Choose the input and the headphones, measure the latency, and check that everything is ready.",
+    "phone": "Calibrating needs a computer with headphones. On a phone you can practise and record rough takes; the browser's latency estimate is used.",
+    "step": "{n}.",
+    "permissionTitle": "Microphone permission",
+    "allow": "Allow the microphone",
+    "devicesTitle": "Input and output",
+    "pickOutput": "Choose the headphones",
+    "opened": "Input open: {khz} kHz, {channels} channels.",
+    "headphonesTitle": "Closed headphones",
+    "headphones": "I wear closed headphones",
+    "headphonesNote": "The guide and the click must not reach the microphone. Open headphones or speakers leak into every take.",
+    "levelTitle": "Level",
+    "levelLede": "Sing your loudest phrase for {s} seconds; the advice aims the peaks at about −12 dBFS.",
+    "levelRun": "Check the level ({s} s)",
+    "latencyTitle": "Latency",
+    "latencyLede": "A test signal plays {runs} times from the output back into the input: hold a headphone cup against the microphone, or connect output and input with a cable. The median is kept; the spread says how steady it is.",
+    "latencyRun": "Measure the latency",
+    "run": "Run {n}: {ms} ms (clarity {clarity} %)",
+    "measuring": "Measuring",
+    "drift": "Also test the clock drift ({s} s)",
+    "driftNote": "Only for separate input and output devices: their clocks can drift apart. The test plays {s} seconds of noise.",
+    "driftResult": "Clock drift {ppm} ppm (confidence {confidence} %).",
+    "roomLede": "Three seconds of the quiet room: the noise floor of this place.",
+    "browserTitle": "This browser and its storage",
+    "noGaps": "Nothing is missing.",
+    "storage": "Storage: {used} MB used, {free} MB free.",
+    "persist": "Ask the browser to keep the studio's data",
+    "readyTitle": "Everything ready?",
+    "ready": "Everything is ready for recording.",
+    "notReady": {
+      "one": "{count} thing is still open.",
+      "other": "{count} things are still open."
+    },
+    "optional": "optional",
+    "toStep": "Go to the step",
+    "state": {
+      "ok": "ok",
+      "warn": "warning",
+      "fail": "failed",
+      "todo": "to do"
+    },
+    "item": {
+      "browser": "Browser",
+      "permission": "Permission",
+      "input": "Input",
+      "output": "Output",
+      "sampleRate": "Sample rate",
+      "calibration": "Latency",
+      "drift": "Clock drift",
+      "headphones": "Headphones",
+      "level": "Level",
+      "roomTone": "Room tone",
+      "storage": "Storage",
+      "persistent": "Keeping data"
+    }
+  },
+  "practice": {
+    "title": "Practice",
+    "lede": "Sing along with the guide and see your pitch live. Nothing is stored.",
+    "session": "Session",
+    "free": "Free (no score)",
+    "voice": "Voice",
+    "speed": "Speed",
+    "speedN": "{pct} %",
+    "guide": "Hear the guide of my voice",
+    "others": "Hear the other voices",
+    "start": "Start",
+    "stop": "Stop",
+    "nothingStored": "Practice is kept in memory only and forgotten when it ends.",
+    "legend": "On pitch: within ±{hit} cents · close: within ±{near} cents.",
+    "total": {
+      "one": "So far: {hit} on pitch, {near} close, {miss} off of {count} note.",
+      "other": "So far: {hit} on pitch, {near} close, {miss} off of {count} notes."
+    },
+    "phrase": {
+      "one": "Phrase {n}: {hit} of {count} note on pitch",
+      "other": "Phrase {n}: {hit} of {count} notes on pitch"
+    },
+    "sharp": "on average {cents} cents high",
+    "flat": "on average {cents} cents low"
+  }
+}

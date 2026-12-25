@@ -9,7 +9,7 @@
 import type { Score, TimedNote } from './score';
 import { beatGrid, countIn, quartersAt, secondsAt } from './tempo';
 
-export interface GuideOptions {
+interface GuideOptions {
   readonly a4?: number;
   /** Peak level of a note at mf, dBFS (default −18). */
   readonly levelDb?: number;

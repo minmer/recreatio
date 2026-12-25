@@ -5,7 +5,7 @@
  * double-precision state; tiny states are flushed to zero so long digital silence never falls into slow denormals. Pure.
  */
 
-export type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'peak' | 'lowshelf' | 'highshelf';
+type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'peak' | 'lowshelf' | 'highshelf';
 
 /** A normalised second-order section: y = b0·x + b1·x[−1] + b2·x[−2] − a1·y[−1] − a2·y[−2]. */
 export interface Biquad {
@@ -124,6 +124,40 @@ function runPair(x: Float32Array, f: Biquad, g: Biquad, out: Float32Array = x): 
     if (q1 < FLUSH && q1 > -FLUSH) q1 = 0;
     if (q2 < FLUSH && q2 > -FLUSH) q2 = 0;
   }
+  return out;
+}
+
+/** `runPair` from the last sample to the first (the time-reversed pass of a zero-phase filter). In place. */
+function runPairBackward(x: Float32Array, f: Biquad, g: Biquad): void {
+  const fb0 = f.b0, fb1 = f.b1, fb2 = f.b2, fa1 = f.a1, fa2 = f.a2;
+  const gb0 = g.b0, gb1 = g.b1, gb2 = g.b2, ga1 = g.a1, ga2 = g.a2;
+  let p1 = 0, p2 = 0, q1 = 0, q2 = 0;
+  for (let start = x.length - 1; start >= 0; start -= 1024) {
+    const end = Math.max(-1, start - 1024);
+    for (let i = start; i > end; i -= 1) {
+      const xi = x[i]!;
+      const u = fb0 * xi + p1;
+      p1 = fb1 * xi - fa1 * u + p2;
+      p2 = fb2 * xi - fa2 * u;
+      const y = gb0 * u + q1;
+      q1 = gb1 * u - ga1 * y + q2;
+      q2 = gb2 * u - ga2 * y;
+      x[i] = y;
+    }
+    if (p1 < FLUSH && p1 > -FLUSH) p1 = 0;
+    if (p2 < FLUSH && p2 > -FLUSH) p2 = 0;
+    if (q1 < FLUSH && q1 > -FLUSH) q1 = 0;
+    if (q2 < FLUSH && q2 > -FLUSH) q2 = 0;
+  }
+}
+
+/**
+ * A pair of sections run forwards, then backwards (Gustafsson's forward–backward filtering): no phase shift at all and the
+ * magnitude squared, |H|². Used where a band is subtracted from the signal it came from. `out` may be `x`.
+ */
+export function runZeroPhase(x: Float32Array, f: Biquad, g: Biquad, out: Float32Array = x): Float32Array {
+  runPair(x, f, g, out);
+  runPairBackward(out, f, g);
   return out;
 }
 

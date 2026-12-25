@@ -25,6 +25,7 @@ import { SilenceStop } from './transport';
 const RING_SECONDS = 8;
 
 type Listener<T> = (value: T) => void;
+interface Waiter<T> { readonly resolve: (v: T) => void; readonly reject: (e: unknown) => void }
 
 class Emitter<T> {
   private readonly fns = new Set<Listener<T>>();
@@ -32,7 +33,7 @@ class Emitter<T> {
   emit(v: T): void { for (const f of this.fns) f(v); }
 }
 
-export interface LevelEvent {
+interface LevelEvent {
   readonly takeId: string;
   /** Seconds of the take recorded so far. */
   readonly at: number;
@@ -40,7 +41,7 @@ export interface LevelEvent {
   readonly pitch: readonly PitchFrame[];
 }
 
-export interface IdleLevel {
+interface IdleLevel {
   readonly peakDb: number;
   readonly rmsDb: number;
 }
@@ -80,7 +81,7 @@ const dbOf = (x: number): number => (x > 0 ? Math.max(-120, 20 * Math.log10(x)) 
 
 /* -- Capture: a node of a context → takes ------------------------------------------------------------------------------------- */
 
-export interface CaptureSetup {
+interface CaptureSetup {
   readonly ctx: BaseAudioContext;
   readonly source: AudioNode;
   /** Channels the source delivers. */
@@ -101,13 +102,16 @@ export class Capture {
   readonly warnings = new Emitter<{ readonly takeId: string; readonly key: string }>();
   readonly pitchOff = new Emitter<string>();
   private readonly waiting = new Map<string, { resolve: (t: RecordedTake) => void; reject: (e: unknown) => void; promise: Promise<RecordedTake> }>();
-  private readonly starting = new Map<string, (frame: number) => void>();
-  private readonly discarding = new Map<string, () => void>();
-  private begun: ((storage: StoreKind) => void) | null = null;
-  private capsWait: ((c: WorkerCaps) => void) | null = null;
+  private readonly starting = new Map<string, Waiter<number>>();
+  private readonly discarding = new Map<string, Waiter<void>>();
+  private begun: Waiter<StoreKind> | null = null;
+  private capsWait: Waiter<WorkerCaps> | null = null;
+  private closed = false;
   private current: string | null = null;
   private storageKind: StoreKind = 'memory';
   private skippedFrames = 0;
+  /** How many users want the level meter (the input bar, the wizard's level check): it runs while one does. */
+  private meterUsers = 0;
 
   private constructor(
     readonly ctx: BaseAudioContext,
@@ -144,14 +148,19 @@ export class Capture {
     const cap = new Capture(ctx, node, writer, path, channels, silent);
     node.port.onmessage = (e: MessageEvent<FromWorklet>) => cap.fromWorklet(e.data);
     writer.onmessage = (e: MessageEvent<FromWriter>) => cap.fromWriter(e.data);
-    const ready = new Promise<StoreKind>((resolve, reject) => {
-      cap.begun = resolve;
-      writer.onerror = (e) => reject(new EngineError('cantoriumEngine.errors.writerFailed', {}, e));
-    });
+    /* A broken processor or worker ends the take that waits on it (never an endless wait). */
+    node.onprocessorerror = (e) => cap.fail(new EngineError('cantoriumEngine.errors.workletFailed', {}, e));
+    writer.onerror = (e) => cap.fail(new EngineError('cantoriumEngine.errors.writerFailed', {}, e));
+    const ready = new Promise<StoreKind>((resolve, reject) => { cap.begun = { resolve, reject }; });
     const mc = new MessageChannel();
     node.port.postMessage({ type: 'connect', port: mc.port1 } satisfies ToWorklet, [mc.port1]);
     writer.postMessage({ type: 'init', port: mc.port2, ring, prefer: setup.prefer } satisfies ToWriter, [mc.port2]);
-    cap.storageKind = await ready;
+    try {
+      cap.storageKind = await ready;
+    } catch (e) {
+      cap.close();
+      throw e;
+    }
     return cap;
   }
 
@@ -163,13 +172,13 @@ export class Capture {
   get skipped(): number { return this.skippedFrames; }
 
   private fromWorklet(m: FromWorklet): void {
-    if (m.type === 'started') { this.starting.get(m.takeId)?.(m.frame); this.starting.delete(m.takeId); }
+    if (m.type === 'started') { this.starting.get(m.takeId)?.resolve(m.frame); this.starting.delete(m.takeId); }
     else if (m.type === 'level') this.idle.emit({ peakDb: dbOf(m.peak), rmsDb: dbOf(m.rms) });
   }
 
   private fromWriter(m: FromWriter): void {
     switch (m.type) {
-      case 'ready': case 'begun': this.begun?.(m.storage); this.begun = null; break;
+      case 'ready': case 'begun': this.begun?.resolve(m.storage); this.begun = null; break;
       case 'level': this.levels.emit({ takeId: m.takeId, at: m.at, reading: m.reading, pitch: m.pitch }); break;
       case 'pitchOff': this.pitchOff.emit(m.takeId); break;
       case 'warn': this.warnings.emit({ takeId: m.takeId, key: m.key }); break;
@@ -181,20 +190,34 @@ export class Capture {
         w?.resolve(m.take);
         break;
       }
-      case 'caps': this.capsWait?.(m.caps); this.capsWait = null; break;
-      case 'discarded': this.discarding.get(m.takeId)?.(); this.discarding.delete(m.takeId); break;
+      case 'caps': this.capsWait?.resolve(m.caps); this.capsWait = null; break;
+      case 'discarded': this.discarding.get(m.takeId)?.resolve(); this.discarding.delete(m.takeId); break;
       case 'error': {
-        const err = new EngineError(m.key, {}, m.detail);
-        if (this.current !== null) { const w = this.waiting.get(this.current); this.waiting.delete(this.current); this.current = null; w?.reject(err); }
-        this.begun = null;
-        this.warnings.emit({ takeId: '', key: m.key });
+        this.warnings.emit({ takeId: this.current ?? '', key: m.key });
+        this.fail(new EngineError(m.key, {}, m.detail));
         break;
       }
     }
   }
 
+  /** End what waits: the writer's answer, the current take's start and its end. */
+  private fail(err: EngineError): void {
+    const begun = this.begun;
+    this.begun = null;
+    begun?.reject(err);
+    const id = this.current;
+    this.current = null;
+    if (id === null) return;
+    this.starting.get(id)?.reject(err);
+    this.starting.delete(id);
+    const w = this.waiting.get(id);
+    this.waiting.delete(id);
+    w?.reject(err);
+  }
+
   /** Begin a take; resolves when its first sample is in (the handle's `done` resolves at its end). */
   async begin(o: BeginOptions): Promise<TakeHandle> {
+    if (this.closed) throw new EngineError('cantoriumEngine.errors.closed');
     if (this.current !== null) throw new EngineError('cantoriumEngine.errors.busy');
     const sr = this.sr;
     const profile = o.profile ?? null;
@@ -202,7 +225,9 @@ export class Capture {
     let resolve!: (t: RecordedTake) => void, reject!: (e: unknown) => void;
     const promise = new Promise<RecordedTake>((res, rej) => { resolve = res; reject = rej; });
     this.waiting.set(o.takeId, { resolve, reject, promise });
-    const begun = new Promise<StoreKind>((res) => { this.begun = res; });
+    /* Marked as handled: a take that fails before `begin` returns has no one holding `done` yet. */
+    promise.catch(() => undefined);
+    const begun = new Promise<StoreKind>((res, rej) => { this.begun = { resolve: res, reject: rej }; });
     this.writer.postMessage({
       type: 'begin', memory: o.memory === true, live: o.live ?? null,
       journal: {
@@ -211,7 +236,7 @@ export class Capture {
       }
     } satisfies ToWriter);
     await begun;
-    const started = new Promise<number>((res) => this.starting.set(o.takeId, res));
+    const started = new Promise<number>((res, rej) => this.starting.set(o.takeId, { resolve: res, reject: rej }));
     const frame = o.at === undefined ? 0 : Math.round(o.at * sr);
     this.node.port.postMessage({ type: 'start', takeId: o.takeId, frame } satisfies ToWorklet);
     if (o.stopAt !== undefined) this.node.port.postMessage({ type: 'stop', takeId: o.takeId, frame: Math.round(o.stopAt * sr) } satisfies ToWorklet);
@@ -236,23 +261,29 @@ export class Capture {
     return { takeId: o.takeId, startFrame, startAt: startFrame / sr, done: promise, stop };
   }
 
-  /** The light level meter between takes (the level check of the wizard). */
+  /** The light level meter between takes (the input bar, the wizard's level check). Counted: every `meter(true)` is matched by
+   *  one `meter(false)`, and the meter runs while anyone still wants it. */
   meter(on: boolean): void {
-    this.node.port.postMessage({ type: 'meter', on } satisfies ToWorklet);
+    const before = this.meterUsers > 0;
+    this.meterUsers = Math.max(0, this.meterUsers + (on ? 1 : -1));
+    const now = this.meterUsers > 0;
+    if (now !== before) this.node.port.postMessage({ type: 'meter', on: now } satisfies ToWorklet);
   }
 
   /** Delete a take's chunks on this device (after the store saved it sealed). */
   discard(takeId: string): Promise<void> {
-    return new Promise((resolve) => {
-      this.discarding.set(takeId, resolve);
+    if (this.closed) return Promise.reject(new EngineError('cantoriumEngine.errors.closed'));
+    return new Promise((resolve, reject) => {
+      this.discarding.set(takeId, { resolve, reject });
       this.writer.postMessage({ type: 'discard', takeId } satisfies ToWriter);
     });
   }
 
   /** What the writer worker can use (OPFS sync handles are only visible there). */
   workerCaps(): Promise<WorkerCaps> {
-    return new Promise((resolve) => {
-      this.capsWait = resolve;
+    if (this.closed) return Promise.reject(new EngineError('cantoriumEngine.errors.closed'));
+    return new Promise((resolve, reject) => {
+      this.capsWait = { resolve, reject };
       this.writer.postMessage({ type: 'caps' } satisfies ToWriter);
     });
   }
@@ -260,15 +291,20 @@ export class Capture {
   close(): void {
     try { this.node.disconnect(); this.silent.disconnect(); } catch { /* already gone */ }
     this.writer.terminate();
-    for (const w of this.waiting.values()) w.reject(new EngineError('cantoriumEngine.errors.closed'));
+    this.closed = true;
+    const closed = new EngineError('cantoriumEngine.errors.closed');
+    this.fail(closed);
+    for (const w of [...this.waiting.values(), ...this.discarding.values()]) w.reject(closed);
+    this.capsWait?.reject(closed);
+    this.capsWait = null;
     this.waiting.clear();
-    this.current = null;
+    this.discarding.clear();
   }
 }
 
 /* -- Recorder: the microphone ------------------------------------------------------------------------------------------------- */
 
-export interface RecorderOptions {
+interface RecorderOptions {
   readonly inputId?: string | null;
   /** Input channels to record (0-based); default the first. */
   readonly channels?: readonly number[];
@@ -279,7 +315,7 @@ export interface RecorderOptions {
 }
 
 /** How the output reaches the chosen device. */
-export type OutputRoute = 'default' | 'context' | 'element';
+type OutputRoute = 'default' | 'context' | 'element';
 
 export class Recorder {
   private element: HTMLAudioElement | null = null;

@@ -12,7 +12,19 @@
  *            rows, smaller, every box (figure, his dots) on its own column, so nobody ever overlaps another — not even one
  *            grown to his limit. `centre`: the one place in front of the arc, behind the basin, where the guardian who asks stands
  *            (the quiz show's spot); the camera is the nearest that shows it all (`frameView`, exact)
- *   life     2026-12-25 (owner: "always there should be the dots … light green and light red … coherent for all") — one row of dots
+ *   theatre  2026-12-25 (owner: "for every tower a separate guardian … 40 guardians in one amphitheatre") — more than ARC_MAX (12):
+ *            `tiersLayout`, a theatre behind the stage: every sector (a sub-region, `ArenaGuardian.sector`, in world order) one stand
+ *            of tiers rising backwards (`ArenaTier`: a block from under the floor to its top `z`), aisles between the stands and one
+ *            down the middle, nobody behind the centre. The rows (1 … 18) and the column widths are searched so that every target is
+ *            at least HIT_PX on the screen (else the largest possible); each tier's plinths stand just over the heads of the tier in
+ *            front. A guardian's way to the centre (`ArenaSpot.way`, `wayAt` with its height): along his tier to the nearest aisle,
+ *            down it, to the centre — never through a neighbour. The arc: aisle gaps between sectors (AISLE_ARC)
+ *   waiting  2026-12-25 (groups mode, `ArenaGuardian.dim`): he stands where he stands, paler (colours DIM_K towards the stage's quiet
+ *            grey), his life one short solid bar (`dimLives`); a right answer that takes one of his lives turns his segment (W4) after
+ *            the travelling light (W3); if it was his last he comes over (W6) though his group waits. Lit ↔ waiting changes at once
+ *   hits     `hitCells(layout, draw)`: every standing guardian's target (his figure and his life), grown to HIT_PX round its middle,
+ *            overlaps cut half-way: `guardianAt` takes the asker first, then the cell under the point, then the nearest
+ *   life    2026-12-25 (owner: "always there should be the dots … light green and light red … coherent for all") — one row of dots
  *            over his head: light green for each question taken in this challenge (`taken`, first, from the left), light red for each
  *            he still holds (`lights`); a wrong answer adds one more light red dot to the same row (his strength: he also grows, W5).
  *            ONE grid for the whole arena (`arenaLives` of the longest life in his room): the same dot size and spacing over every
@@ -79,6 +91,10 @@ export interface ArenaGuardian {
   readonly tone?: GuardTone;
   /** A faded tower's guardian: half transparent. */
   readonly faded?: boolean;
+  /** 2026-12-25 — his sector (his sub-region): neighbours of one sector stand together, an aisle between two sectors (absent: 0). */
+  readonly sector?: number;
+  /** 2026-12-25 — he waits (groups mode: his group does not ask now): paler, his life as one short bar. */
+  readonly dim?: boolean;
 }
 
 /** A guardian as he was before a moment (the host knows it exactly). */
@@ -377,10 +393,20 @@ export interface ArenaSpot {
   readonly fx: number; readonly fy: number;
   /** One step in front of his plinth: his way to the centre bends through it (never through a neighbour's plinth). */
   readonly sx: number; readonly sy: number;
-  readonly row: 0 | 1;
+  /** His row (the arc: 0 or 1; the tiers: 0 in front … rows − 1 at the back). */
+  readonly row: number;
   /** The width his dots may take (world units: never into a neighbour's column; the same for everybody). */
   readonly lightsW: number;
+  /** 2026-12-25 — the height his plinth stands on (the tiers: his tier's top; the arc: 0). */
+  readonly z: number;
+  /** His sector. */
+  readonly sector: number;
+  /** 2026-12-25 — the tiers: his way to the centre as points (x, y, height, …): off his plinth to his tier's front, along it to the
+   *  nearest aisle, down the aisle, to the centre (never through a neighbour). Null: the arc's soft bend (`wayAt`). */
+  readonly way: readonly number[] | null;
 }
+/** 2026-12-25 — a tier of a sector's stand (the tiers): a block from under the floor up to its top `z`, as wide as the sector's columns. */
+export interface ArenaTier { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number; readonly z: number; readonly sector: number; readonly row: number }
 export interface ArenaLayout {
   /** Changes only with the scope, the guardians (ids, shapes, order) and the band's size: lights, growth and the asker never move it. */
   readonly key: string;
@@ -392,7 +418,8 @@ export interface ArenaLayout {
   readonly h: number; readonly plinthR: number; readonly plinthH: number; readonly step: number;
   /** The dots' natural pitch (world units) and how far their bottom row hangs over the head. */
   readonly u: number; readonly lightsUp: number;
-  readonly rows: 1 | 2;
+  /** The arc: 1 or 2 rows; the tiers: how many tiers rise behind each other. */
+  readonly rows: number;
   /** Column spacing (world units). */
   readonly col: number;
   readonly spots: readonly ArenaSpot[];
@@ -401,6 +428,13 @@ export interface ArenaLayout {
   /** 2026-12-25 — CSS px per world unit across the screen where it is least (the farthest guardian's head, or the centre): the dots'
    *  least size on the screen is set from it (`arenaLives`). */
   readonly px: number;
+  /** 2026-12-25 — 'arc': a few in one sector (one or two rows round the basin); 'tiers': the amphitheatre (`tiers`, one stand per sector). */
+  readonly kind: 'arc' | 'tiers';
+  readonly tiers: readonly ArenaTier[];
+  /** How far a guardian may grow here (the arc: GROW_LIMIT; the tiers: GROW_TIERS — the tier behind keeps its room). */
+  readonly growMax: number;
+  /** How many sectors stand here. */
+  readonly sectors: number;
 }
 
 const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.78, U_K = 0.2, UP_K = 0.2;
@@ -416,6 +450,32 @@ export const LIVES_ROOM = LIFE_ROWS_MAX;
 /** A dot's billboard: its diameter in pitches (the shader's ring ends at half of it: LIFE_DISC visible). */
 export const DOT_BILL = LIFE_DISC / 0.5;
 const jit = (id: string, k: string): number => hashOf(`${id}~${k}`) - 0.5;
+
+/** 2026-12-25 — what the layout reads of a guardian. */
+export type ArenaMember = Pick<ArenaGuardian, 'id' | 'shape' | 'sector'>;
+/**
+ * 2026-12-25 (owner: "think how to show the guardians that 40 guardians are possible in one amphitheater") — up to ARC_MAX guardians
+ * stand in the loose arc (one or two rows round the basin); more stand on TIERS rising behind each other, one stand per sector.
+ */
+export const ARC_MAX = 12;
+/** The arc: the aisle between two sectors (columns). */
+const AISLE_ARC = 0.6;
+/** The tiers: the aisle between two sectors's stands, and the central one behind the centre (columns). */
+const AISLE_T = 0.5, AISLE_MID = 1.3;
+/** The tiers: the column spacings tried (guardian heights; the smallest that keeps every target HIT_PX wins), a tier's depth, its lip
+ *  over the floor. */
+const COLS_T = [0.96, 1.08, 1.22, 1.38, 1.56] as const;
+const TIER_D = 1.9, TIER_LIP = 0.06;
+/** The tiers: a guardian grows at most this much (13 % per mistake, as everywhere; the tier behind keeps its room). */
+export const GROW_TIERS = 1.3;
+/** Every standing guardian's target on the screen is at least this many CSS px wide and high (`hitCells`), never over a neighbour's. */
+export const HIT_PX = 24;
+/** The tiers keep this much over every head for his life (px: what the ring of one row of the least dots, or the bar's frame, stands
+ *  out over the room kept in world units). A life on the tiers is one row of dots or the bar (never a second row). */
+const LIVES_PX = 6;
+/** The layout's key: the scope, the band, and who stands (his outline, his sector) in which order. */
+const layoutKey = (scope: ArenaScope, members: readonly ArenaMember[], W: number, H: number): string =>
+  `${scope === 'tower' ? 'tower' : shapeKey(scope)}|${Math.round(W)}x${Math.round(H)}|${members.map((g) => `${g.id}:${shapeKey(g.shape)}:${g.sector ?? 0}`).join(',')}`;
 
 interface Placed { readonly x: number; readonly y: number; readonly sx: number; readonly sy: number; readonly row: 0 | 1 }
 /** One way to stand: rows, column spacing, the basin's middle (y) and radius. */
@@ -441,18 +501,20 @@ const slotOf = (j: number, n: number): number => { if (n <= 1) return 0; const k
  * row (`v`: the camera of this floor — a farther point lies a little further out, a nearer one a little further in), so the second row
  * never leans into a neighbour's column.
  */
-function placeAll(ids: readonly string[], outline: readonly number[], R: number, st: Stand, v: ArenaView): Placed[] | null {
+function placeAll(ids: readonly string[], outline: readonly number[], R: number, st: Stand, v: ArenaView, gaps: readonly number[] = []): Placed[] | null {
   if (!insideBy(outline, 0, st.by, st.rb + 0.25 + 0.02 * R)) return null;
   const n = ids.length, out: Placed[] = [];
   const m = PLINTH_R + 0.2 + 0.02 * R, mf = 0.45 + 0.02 * R;
   const c = centreOf(st);
   if (!insideBy(outline, c.x, c.y, mf)) return null;
   const baseY = st.by + st.rb + STEP + PLINTH_R + 0.15;
-  const half = Math.max(1, (n <= 1 ? 0 : Math.ceil(n / 2)) * st.col);
+  /* 2026-12-25 — an aisle (AISLE_ARC columns) between two sectors; the free column behind the centre stays in the middle. */
+  const k = Math.ceil(n / 2), shift = n <= 1 ? 0 : ((gaps[k - 1] ?? 0) + (gaps[k] ?? 0)) / 2;
+  const half = Math.max(1, (n <= 1 ? 0 : k) * st.col + (Math.max(0, ...gaps.slice(0, n)) * st.col) / 2);
   const ex = v.eye[0], mid = 0.8;
   for (let j = 0; j < n; j += 1) {
     const id = ids[j]!;
-    const xi = n === 1 ? 0 : slotOf(j, n) * st.col + jit(id, 'x') * 0.03 * st.col;
+    const xi = n === 1 ? 0 : (slotOf(j, n) + (gaps[j] ?? 0) - shift) * st.col + jit(id, 'x') * 0.03 * st.col;
     /* A loose arc round the basin: its ends come a little towards the learner; each a little irregular (stable per tower). */
     const front = baseY - (0.12 * xi * xi) / half + jit(id, 'y') * 0.14;
     const row: 0 | 1 = st.rows === 2 && j % 2 === 1 ? 1 : 0;
@@ -483,11 +545,16 @@ function framePoints(outline: readonly number[], thick: number, placed: readonly
  * plinth (and the step in front of it); of the ways to stand (one or two rows, the group a little nearer or farther) the one that shows
  * the guardians largest on this band wins.
  */
-export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuardian, 'id' | 'shape'>[], w: number, h: number): ArenaLayout {
+export function arenaLayout(scope: ArenaScope, members: readonly ArenaMember[], w: number, h: number): ArenaLayout {
+  /* 2026-12-25 (owner: "think how to show … 40 guardians … in one amphitheater") — more than ARC_MAX: the tiers. */
+  if (members.length > ARC_MAX) return tiersLayout(scope, members, w, h);
   const floorShape = scope === 'tower' ? ROUND : scope;
   const unit = outlineOf(floorShape);
   const ids = members.map((g) => g.id);
   const n = ids.length;
+  /* An aisle between two sectors (AISLE_ARC columns, counted from the left). */
+  const gaps: number[] = [];
+  for (let j = 0, acc = 0; j < n; j += 1) { if (j > 0 && (members[j]!.sector ?? 0) !== (members[j - 1]!.sector ?? 0)) acc += AISLE_ARC; gaps.push(acc); }
   const W = Math.max(1, w), H = Math.max(1, h), elev = elevOf(W / H);
   const rb = scope === 'tower' ? 0.9 : 1 + 0.04 * n, rim = 0.1;
   const thickOf = (R: number): number => Math.max(0.22, 0.03 * R);
@@ -497,7 +564,7 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
   const v1 = frameView(unitPts, W, H, elev);
   const viewAt = (R: number): ArenaView => viewOf([v1.eye[0] * R, v1.eye[1] * R, v1.eye[2] * R], [v1.target[0] * R, v1.target[1] * R, v1.target[2] * R], W, H, elev);
   const minR = (st: Stand): number | null => {
-    const ok = (R: number): boolean => placeAll(ids, unit.map((c) => c * R), R, st, viewAt(R)) !== null;
+    const ok = (R: number): boolean => placeAll(ids, unit.map((c) => c * R), R, st, viewAt(R), gaps) !== null;
     let lo = 0.5, hi = 6 + 3 * n;
     if (!ok(hi)) { hi *= 3; if (!ok(hi)) return null; }
     for (let i = 0; i < 22; i += 1) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
@@ -513,7 +580,7 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
       const st: Stand = { rows, col, by: -depth / 2 + k * 0.45 * (1 + 0.08 * n), rb };
       const R = minR(st);
       if (R === null) continue;
-      const outline = unit.map((c) => c * R), placed = placeAll(ids, outline, R, st, viewAt(R));
+      const outline = unit.map((c) => c * R), placed = placeAll(ids, outline, R, st, viewAt(R), gaps);
       if (placed === null) continue;
       const view = frameView(framePoints(outline, thickOf(R), placed, lightsW, centreOf(st)), W, H, elev);
       const s0 = placed[0] ?? { x: 0, y: st.by + rb + 1.4 };
@@ -532,29 +599,222 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
   const centre = centreOf(st);
   /* The columns once more with the camera that really shows them (the floor's camera only estimated how far each row stands). */
   for (let pass = 0; pass < 2 && placed.length > 0; pass += 1) {
-    const again = placeAll(ids, outline, R, st, view);
+    const again = placeAll(ids, outline, R, st, view, gaps);
     if (again === null) break;
     placed = again;
     view = frameView(framePoints(outline, thickOf(R), placed, lightsW, centre), W, H, elev);
   }
   const spots: ArenaSpot[] = placed.map((p, i) => {
     const g = members[i]!;
-    return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x: p.x, y: p.y, fx: centre.x, fy: centre.y, sx: p.sx, sy: p.sy, row: p.row, lightsW };
+    return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x: p.x, y: p.y, fx: centre.x, fy: centre.y, sx: p.sx, sy: p.sy, row: p.row, lightsW, z: 0, sector: g.sector ?? 0, way: null };
   });
-  const key = `${scope === 'tower' ? 'tower' : shapeKey(scope)}|${Math.round(W)}x${Math.round(H)}|${members.map((g) => `${g.id}:${shapeKey(g.shape)}`).join(',')}`;
+  const key = layoutKey(scope, members, W, H);
   const pxAt = (x: number, y: number, z: number): number => Math.abs(projectAt(view, x + 0.5, y, z).x - projectAt(view, x - 0.5, y, z).x);
   const px = Math.min(pxAt(centre.x, centre.y, HEAD_TOP), ...spots.map((s) => pxAt(s.x, s.y, PLINTH_H + HEAD_TOP)));
   return {
     key, floor: { shape: floorShape, R, outline, thick: thickOf(R) }, basin: { x: 0, y: st.by, r: st.rb, rim }, centre,
     h: GUARD_H, plinthR: PLINTH_R, plinthH: PLINTH_H, step: STEP, u: U_K, lightsUp: UP_K,
-    rows: st.rows, col: st.col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view, px
+    rows: st.rows, col: st.col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view, px,
+    kind: 'arc', tiers: [], growMax: GROW_LIMIT, sectors: new Set(members.map((g) => g.sector ?? 0)).size
   };
 }
 
-/** Where a guardian stands `f` of his way from his plinth (0) to the centre (1): a soft bend through the step in front of his plinth. */
-export function wayAt(sp: Pick<ArenaSpot, 'x' | 'y' | 'sx' | 'sy' | 'fx' | 'fy'>, f: number): { readonly x: number; readonly y: number } {
-  const k = clamp01(f), a = 1 - k;
-  return { x: a * a * sp.x + 2 * a * k * sp.sx + k * k * sp.fx, y: a * a * sp.y + 2 * a * k * sp.sy + k * k * sp.fy };
+
+/** The tiers: what stands over a guardian's feet on his tier (world units: his head grown to GROW_TIERS, the gap, his first row of
+ *  dots with its room); over that LIVES_PX px for a second row. */
+const TIER_TOP = HEAD_TOP * GROW_TIERS + UP_K + 1.35 * U_K;
+
+/**
+ * 2026-12-25 (owner: "how to show the guardians that 40 guardians are possible in one amphitheater") — THE TIERS: more than ARC_MAX
+ * guardians stand in an amphitheatre behind the basin. Every sector (a sub-region) is its own stand of neighbouring plinths, an aisle
+ * between two stands (a gap; no words on the floor); a central aisle behind the centre, so the one who asks stands in its mouth with
+ * nobody behind him. In a stand the guardians fill its columns from the front tier up, column by column, in their order (a group of a
+ * split sector is a block of neighbouring columns). Each tier stands so much higher than the one in front that, ON THE SCREEN, the
+ * front of its plinths stands over the heads and lives of the tier in front (grown to GROW_TIERS); a column keeps its screen column
+ * on every tier (a farther tier a little wider). Of the ways to stand (how many tiers, how far apart the columns) the one wins where
+ * every guardian's target is at least HIT_PX wide and high and the farthest heads are largest; when no way gives HIT_PX (hundreds on a
+ * phone), the one closest to it.
+ */
+function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: number, h: number): ArenaLayout {
+  const floorShape = scope === 'tower' ? ROUND : scope, unit = outlineOf(floorShape);
+  const n = members.length, W = Math.max(1, w), H = Math.max(1, h), elev = elevOf(W / H);
+  const rb = 1.3, rim = 0.1;
+  const centre = { x: 0, y: rb + CENTRE_GAP };
+  /* Tier 0's middle: a step behind the centre (the asker stands in the central aisle's mouth). */
+  const y0 = centre.y + 0.55 + TIER_D / 2;
+  const yAt = (r: number): number => y0 + r * TIER_D;
+  /* The stage: the scope's outline round the basin and the centre. */
+  const Rf = (centre.y + 0.75) / Math.max(0.3, inradiusOf(floorShape));
+  const outline = unit.map((c) => c * Rf), thick = Math.max(0.22, 0.03 * Rf);
+  /* The sectors in the guardians' order (each a run of neighbours). */
+  const runs: { sector: number; n: number }[] = [];
+  for (const g of members) { const s = g.sector ?? 0, last = runs[runs.length - 1]; if (last !== undefined && last.sector === s) last.n += 1; else runs.push({ sector: s, n: 1 }); }
+
+  /** The columns for R tiers (in column widths, the central aisle's middle at 0): per run ceil(n / R), an aisle between two runs, the
+   *  central aisle at the run boundary nearest the middle, else in the run there (a stair through the middle of its stand). */
+  interface Cols { readonly colX: readonly number[]; readonly colRun: readonly number[]; readonly block: readonly number[]; readonly aisles: readonly number[] }
+  const columnsOf = (R: number): Cols => {
+    const items: { kind: 'col' | 'aisle'; run: number }[] = [];
+    runs.forEach((run, i) => { if (i > 0) items.push({ kind: 'aisle', run: i }); for (let c = 0; c < Math.ceil(run.n / R); c += 1) items.push({ kind: 'col', run: i }); });
+    const wOf = (k: 'col' | 'aisle' | 'mid'): number => (k === 'col' ? 1 : k === 'mid' ? AISLE_MID : AISLE_T);
+    const total = items.reduce((s, it) => s + wOf(it.kind), 0);
+    let pos = 0, bestA = -1, bestAd = Infinity, bestC = -1, bestCd = Infinity;
+    items.forEach((it, i) => {
+      if (it.kind === 'aisle') { const d = Math.abs(pos + AISLE_T / 2 - total / 2); if (d < bestAd) { bestAd = d; bestA = i; } }
+      else if (i > 0 && items[i - 1]!.kind === 'col') { const d = Math.abs(pos - total / 2); if (d < bestCd) { bestCd = d; bestC = i; } }
+      pos += wOf(it.kind);
+    });
+    const onAisle = bestA >= 0 && (bestAd <= Math.max(1, 0.12 * total) || bestC < 0);
+    const at = onAisle ? bestA : bestC >= 0 ? bestC : items.length;
+    const seq: { kind: 'col' | 'aisle' | 'mid'; run: number }[] = [];
+    items.forEach((it, i) => { if (i === at) { seq.push({ kind: 'mid', run: it.run }); if (onAisle) return; } seq.push(it); });
+    if (at >= items.length) seq.push({ kind: 'mid', run: runs.length - 1 });
+    const colX: number[] = [], colRun: number[] = [], block: number[] = [], aisles: number[] = [];
+    let x = 0, mid = 0, b = 0;
+    for (const it of seq) {
+      const wd = wOf(it.kind);
+      if (it.kind === 'col') { colX.push(x + 0.5); colRun.push(it.run); block.push(b); }
+      else { aisles.push(x + wd / 2); b += 1; if (it.kind === 'mid') mid = x + wd / 2; }
+      x += wd;
+    }
+    /* Round both ends of the whole stand too. */
+    aisles.push(-0.6, x + 0.6);
+    return { colX: colX.map((v) => v - mid), colRun, block, aisles: aisles.map((v) => v - mid) };
+  };
+  /** Where each member stands: his column (index) and tier — a run fills its columns from the front, column by column. */
+  const placeOf = (R: number): { c: number; r: number }[] => {
+    const out: { c: number; r: number }[] = [];
+    let first = 0;
+    for (const run of runs) { for (let k = 0; k < run.n; k += 1) out.push({ c: first + Math.floor(k / R), r: k % R }); first += Math.ceil(run.n / R); }
+    return out;
+  };
+
+  interface Try {
+    readonly R: number; readonly col: number; readonly cols: Cols; readonly z: readonly number[]; readonly spread: readonly number[];
+    readonly view: ArenaView; readonly colPx: number; readonly tierPx: number; readonly px: number; readonly ok: boolean;
+  }
+  const tryOne = (R: number, col: number): Try => {
+    const cols = columnsOf(R), lightsW = Math.min(1.35, 0.9 * col);
+    let pxK = Math.max(4, H / (R * 2.4 + 3));
+    const z: number[] = Array.from({ length: R }, (_, r) => r * Math.max(0.3, TIER_TOP + LIVES_PX / pxK - TIER_D * Math.tan(elev)));
+    let spread: number[] = Array.from({ length: R }, () => 1);
+    const xOf = (cx: number, r: number): number => cx * col * spread[r]!;
+    const lo = cols.colX[0]! - 0.5, hi = cols.colX[cols.colX.length - 1]! + 0.5;
+    const points = (): Vec3[] => {
+      const pts: Vec3[] = [];
+      for (let i = 0; i < outline.length; i += 2) { pts.push(to3(outline[i]!, outline[i + 1]!, 0)); pts.push(to3(outline[i]!, outline[i + 1]!, -thick)); }
+      const live = LIVES_PX / pxK;
+      for (let r = 0; r < R; r += 1) {
+        const y = yAt(r), zr = z[r]! + TIER_LIP;
+        for (const x of [xOf(lo, r), xOf(hi, r)]) pts.push(to3(x, y - TIER_D / 2, zr), to3(x, y + TIER_D / 2, zr), to3(x, y - TIER_D / 2, -thick));
+        for (const x of [xOf(lo + 0.5, r) - lightsW / 2, xOf(hi - 0.5, r) + lightsW / 2]) pts.push(to3(x, y, zr + PLINTH_H + TIER_TOP + live));
+      }
+      pts.push(to3(centre.x, centre.y, 0), to3(centre.x - lightsW / 2, centre.y, TIER_TOP + live), to3(centre.x + lightsW / 2, centre.y, TIER_TOP + live));
+      return pts;
+    };
+    let view = frameView(points(), W, H, elev);
+    const sy = (y: number, hh: number): number => projectAt(view, 0, y, hh).y;
+    const pxOf = (y: number, hh: number): number => Math.abs(projectAt(view, 0.5, y, hh).x - projectAt(view, -0.5, y, hh).x);
+    for (let pass = 0; pass < 4; pass += 1) {
+      /* Each tier's height: the front of its plinths 2 px over the heads and lives of the tier in front, on the screen. */
+      for (let r = 1; r < R; r += 1) {
+        const want = sy(yAt(r - 1), z[r - 1]! + TIER_LIP + PLINTH_H + TIER_TOP) - LIVES_PX - 2;
+        let zr = Math.max(z[r - 1]!, z[r]!);
+        for (let it = 0; it < 3; it += 1) {
+          const s1 = sy(yAt(r) - 0.3, zr + TIER_LIP + PLINTH_H), slope = sy(yAt(r) - 0.3, zr + TIER_LIP + PLINTH_H + 1) - s1;
+          if (Math.abs(slope) < 1e-9) break;
+          zr = Math.max(z[r - 1]!, zr + (want - s1) / slope);
+        }
+        z[r] = zr;
+      }
+      /* Every column keeps its screen column on every tier (a farther point a little further out). */
+      const d0 = depthAt(view, yAt(0), z[0]! + TIER_LIP + 0.8);
+      spread = Array.from({ length: R }, (_, r) => depthAt(view, yAt(r), z[r]! + TIER_LIP + 0.8) / d0);
+      pxK = Math.max(1, Math.min(...Array.from({ length: R }, (_, r) => pxOf(yAt(r), z[r]! + TIER_LIP + PLINTH_H + HEAD_TOP))));
+      view = frameView(points(), W, H, elev);
+    }
+    const h0 = z[0]! + TIER_LIP + 0.8;
+    const colPx = Math.abs(projectAt(view, xOf(cols.colX[0]! + 0.5, 0), yAt(0), h0).x - projectAt(view, xOf(cols.colX[0]! - 0.5, 0), yAt(0), h0).x);
+    let tierPx = Infinity;
+    for (let r = 0; r < R; r += 1) {
+      const foot = sy(yAt(r) - 0.3, z[r]! + TIER_LIP + PLINTH_H);
+      const above = r + 1 < R ? sy(yAt(r + 1) - 0.3, z[r + 1]! + TIER_LIP + PLINTH_H) : sy(yAt(r), z[r]! + TIER_LIP + PLINTH_H + TIER_TOP) - LIVES_PX;
+      tierPx = Math.min(tierPx, foot - above);
+    }
+    const px = Math.min(pxOf(centre.y, HEAD_TOP), ...Array.from({ length: R }, (_, r) => pxOf(yAt(r), z[r]! + TIER_LIP + PLINTH_H + HEAD_TOP)));
+    return { R, col, cols, z, spread, view, colPx, tierPx, px, ok: colPx >= HIT_PX + 0.5 && tierPx >= HIT_PX + 0.5 };
+  };
+  let best: Try | null = null;
+  for (const col of COLS_T) for (let R = 1; R <= Math.max(1, Math.min(n, 18)); R += 1) {
+    const c = tryOne(R, col);
+    const better = best === null || (c.ok && !best.ok)
+      || (c.ok === best.ok && (c.ok ? c.px > best.px * 1.001 : Math.min(c.colPx, c.tierPx) > Math.min(best.colPx, best.tierPx) * 1.001));
+    if (better) best = c;
+  }
+  const { R, col, cols, z, spread, view } = best!;
+  const lightsW = Math.min(1.35, 0.9 * col);
+  const xOn = (cx: number, r: number): number => cx * col * spread[r]!;
+  const at = placeOf(R);
+  const spots: ArenaSpot[] = members.map((g, i) => {
+    const { c, r } = at[i]!;
+    const x = xOn(cols.colX[c]!, r), y = yAt(r), zs = z[r]! + TIER_LIP;
+    const front = y - TIER_D / 2 + 0.15, floorY = yAt(0) - TIER_D / 2 - 0.3;
+    let way: number[];
+    if (r === 0) way = [x, y, zs, x, floorY, 0, centre.x, centre.y, 0];
+    else {
+      /* Off his plinth to his tier's front, along it to the nearest aisle, down the aisle to the stage, to the centre. */
+      const cx = cols.colX[c]!, aisle = cols.aisles.reduce((p, q) => (Math.abs(q - cx) < Math.abs(p - cx) ? q : p), cols.aisles[0]!);
+      way = [x, y, zs, x, front, zs, xOn(aisle, r), front, zs, xOn(aisle, 0), floorY, 0, centre.x, centre.y, 0];
+    }
+    return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x, y, fx: centre.x, fy: centre.y, sx: way[3]!, sy: way[4]!, row: r, lightsW, z: zs, sector: g.sector ?? 0, way };
+  });
+  /* The stands: one block per tier for each run of neighbouring columns (a sector, or its half beside the central aisle) — up to the
+     highest tier anybody of that run stands on (a small sector is a low stand, never a pillar of empty tiers). */
+  const tiers: ArenaTier[] = [];
+  const blocks = new Map<number, number[]>();
+  cols.block.forEach((b, c) => { const l = blocks.get(b); if (l === undefined) blocks.set(b, [c]); else l.push(c); });
+  const topOf = new Map<number, number>();
+  for (const { c, r } of at) { const b = cols.block[c]!; topOf.set(b, Math.max(topOf.get(b) ?? -1, r)); }
+  for (const [b, cs] of blocks) {
+    const sector = runs[cols.colRun[cs[0]!]!]!.sector;
+    for (let r = 0; r <= (topOf.get(b) ?? -1); r += 1) {
+      tiers.push({ x0: xOn(cols.colX[cs[0]!]! - 0.5, r) + 0.04, x1: xOn(cols.colX[cs[cs.length - 1]!]! + 0.5, r) - 0.04, y0: yAt(r) - TIER_D / 2, y1: yAt(r) + TIER_D / 2, z: z[r]! + TIER_LIP, sector, row: r });
+    }
+  }
+  const pxAt = (x: number, y: number, zz: number): number => Math.abs(projectAt(view, x + 0.5, y, zz).x - projectAt(view, x - 0.5, y, zz).x);
+  const px = Math.min(pxAt(centre.x, centre.y, HEAD_TOP), ...spots.map((s) => pxAt(s.x, s.y, s.z + PLINTH_H + HEAD_TOP)));
+  return {
+    key: layoutKey(scope, members, W, H), floor: { shape: floorShape, R: Rf, outline, thick }, basin: { x: 0, y: 0, r: rb, rim }, centre,
+    h: GUARD_H, plinthR: PLINTH_R, plinthH: PLINTH_H, step: STEP, u: U_K, lightsUp: UP_K,
+    rows: R, col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view, px,
+    kind: 'tiers', tiers, growMax: GROW_TIERS, sectors: new Set(runs.map((r) => r.sector)).size
+  };
+}
+
+/**
+ * Where a guardian stands `f` of his way from his plinth (0) to the centre (1), and the ground's height there: the arc — a soft bend
+ * through the step in front of his plinth (on the floor); the tiers — along his way's points (`ArenaSpot.way`), evenly by length.
+ */
+export function wayAt(sp: Pick<ArenaSpot, 'x' | 'y' | 'sx' | 'sy' | 'fx' | 'fy'> & { readonly way?: readonly number[] | null; readonly z?: number }, f: number): { readonly x: number; readonly y: number; readonly z: number } {
+  const k = clamp01(f), w = sp.way;
+  if (k <= 0) return { x: sp.x, y: sp.y, z: sp.z ?? 0 };
+  if (w === undefined || w === null || w.length < 6) {
+    const a = 1 - k;
+    return { x: a * a * sp.x + 2 * a * k * sp.sx + k * k * sp.fx, y: a * a * sp.y + 2 * a * k * sp.sy + k * k * sp.fy, z: (sp.z ?? 0) * a };
+  }
+  const seg = (i: number): number => Math.hypot(w[i]! - w[i - 3]!, w[i + 1]! - w[i - 2]!, w[i + 2]! - w[i - 1]!);
+  let total = 0;
+  for (let i = 3; i < w.length; i += 3) total += seg(i);
+  let left = k * total;
+  for (let i = 3; i < w.length; i += 3) {
+    const s = seg(i);
+    if (left <= s || i + 3 >= w.length) {
+      const t = s <= 1e-9 ? 1 : clamp01(left / s);
+      return { x: w[i - 3]! + (w[i]! - w[i - 3]!) * t, y: w[i - 2]! + (w[i + 1]! - w[i - 2]!) * t, z: w[i - 1]! + (w[i + 2]! - w[i - 1]!) * t };
+    }
+    left -= s;
+  }
+  return { x: sp.fx, y: sp.fy, z: 0 };
 }
 
 /* -- One frame --------------------------------------------------------------------------------------------------------------------- */
@@ -597,9 +857,11 @@ export interface ArenaFigure {
   readonly asking: boolean;
   /** 2026-12-25 — his dots now (taken and held): how many rows stand over his head (the arena's `ArenaDraw.grid`). */
   readonly lives: number;
+  /** 2026-12-25 — he waits (groups mode): paler, his life one short bar. */
+  readonly dim?: boolean;
 }
 /** A plinth: a band along the edge of its top in its guardian's colour (`PLINTH_BAND`), so the shape reads as his. */
-export interface ArenaPlinth { readonly id: string; readonly hue: number; readonly band: Rgb; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number }
+export interface ArenaPlinth { readonly id: string; readonly hue: number; readonly band: Rgb; readonly shape: ArenaShape; readonly shapeKey: string; readonly x: number; readonly y: number; readonly r: number; readonly h: number; readonly sink: number; readonly alpha: number; readonly z: number }
 /** A dot (a billboard): its middle, diameter (world units: DOT_BILL × the pitch; the visible dot is LIFE_DISC of the pitch), its colour
  *  on the way light red (`g` 0: a life he holds) … light green (1: taken; `m3Guardians.lifeColour`), opacity; `ring` 0 … 1: its thin
  *  dark ring (`lifeRing`; the travelling light has none, only a soft glow). */
@@ -679,7 +941,7 @@ const DOT = { x: 0, y: 0 }, DOT_B = { x: 0, y: 0 };
  * one segment per life (the turn grows only its height, so it never covers a neighbour).
  */
 function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha: number, LB: ArenaLives, LA: ArenaLives,
-  nB: number, tB: number, nA: number, tA: number, kTurn: number, kCome: number, motion: ArenaMotion, want = -1, hit?: [number, number, number, number]): void {
+  nB: number, tB: number, nA: number, tA: number, kTurn: number, kCome: number, motion: ArenaMotion, want = -1, hit?: [number, number, number, number], solid = false): void {
   const full = motion === 'full';
   const GB = LB.grid, GA = LA.grid, bar = LA.bar > 0;
   /* A bar: everybody's the same frame (his room), his own segments in it (a long life: thinner ones). */
@@ -689,7 +951,7 @@ function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha:
   const pitch = gB.pitch + (gA.pitch - gB.pitch) * glide;
   const turn = kTurn < 0 ? 0 : moOut(clamp01(kTurn)), come = kCome < 0 ? 0 : moOut(clamp01(kCome));
   const n = Math.max(nA, nB);
-  const gap = bar && pitch * LA.px >= BAR_GAP_FROM ? BAR_GAP_PX / LA.px : 0;
+  const gap = bar && !solid && pitch * LA.px >= BAR_GAP_FROM ? BAR_GAP_PX / LA.px : 0;
   if (bar && n > 0 && alpha > 0.003) out.push({ x: cx, y: cy, z: cz, d: LA.w, h: LA.bar + 2 * LA.pad, g: 0, a: alpha, ring: 1, edge: true });
   for (let i = 0; i < n; i += 1) {
     const inA = i < nA, inB = i < nB;
@@ -748,7 +1010,7 @@ export interface ArenaLives { readonly grid: LivesGrid; readonly bar: number; re
 const barRow = (Lv: ArenaLives, n: number): LivesGrid => livesGridAs({ n, pitch: (Lv.w - 2 * Lv.pad) / Math.max(1, n), perRow: Math.max(1, n), rows: 0, w: 0, h: 0 }, n);
 
 /** The arena's one grid for the longest life `n` (in his room, at the natural pitch `u`, never under DOT_MIN_PX on the screen). */
-export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number): ArenaLives {
+export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'> & Partial<Pick<ArenaLayout, 'kind'>>, n: number): ArenaLives {
   const N = Math.max(1, Number.isFinite(n) ? Math.round(n) : 1);
   const W = L.spots[0]?.lightsW ?? 1, k = L.px > 0 && Number.isFinite(L.px) ? L.px : 1e6;
   const at = (pitch: number, perRow: number): LivesGrid => livesGridAs({ n: N, pitch, perRow, rows: 0, w: 0, h: 0 }, N);
@@ -756,9 +1018,21 @@ export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number
   if (span * p0 <= W + 1e-9) return { grid: at(p0, N), bar: 0, pad: 0, w: W, px: k };
   if (W / span >= floor) return { grid: at(W / span, N), bar: 0, pad: 0, w: W, px: k };
   const most = Math.max(1, Math.floor(W / floor - LIFE_DISC + 1 + 1e-9)), rows = Math.ceil(N / most);
-  if (rows <= LIFE_ROWS_ARENA) return { grid: at(floor, Math.ceil(N / rows)), bar: 0, pad: 0, w: W, px: k };
+  if (rows <= (L.kind === 'tiers' ? 1 : LIFE_ROWS_ARENA)) return { grid: at(floor, Math.ceil(N / rows)), bar: 0, pad: 0, w: W, px: k };
   const pad = BAR_PAD_PX / k;
   return { grid: at((W - 2 * pad) / N, N), bar: BAR_PX / k, pad, w: W, px: k };
+}
+/**
+ * 2026-12-25 (GUARDIANS-ORDER §4: "WAITING groups are dimmed (paler; lives as one short bar)") — a waiting guardian's life: one short
+ * solid bar (DIM_BAR of his room, a little lower than the arena's bar), light green for what was taken, light red for what he holds. A
+ * right answer that takes one of his lives turns his segment (W4, as everywhere; the light travels to him with W3).
+ */
+export const DIM_BAR = 0.55, DIM_K = 0.65;
+const DIM_DAY: FigureColours = { body: [164, 170, 180], head: [176, 181, 190], feet: [140, 146, 156] };
+const DIM_DARK: FigureColours = { body: [76, 82, 92], head: [86, 92, 102], feet: [60, 65, 74] };
+export function dimLives(L: Pick<ArenaLayout, 'spots'>, Lv: ArenaLives): ArenaLives {
+  const k = Lv.px, w = DIM_BAR * (L.spots[0]?.lightsW ?? 1), pad = BAR_PAD_PX / k;
+  return { grid: Lv.grid, bar: (0.75 * BAR_PX) / k, pad, w, px: k };
 }
 /** The arena's one grid of dots (or bar segments) for the longest life `n`. */
 export const arenaGrid = (L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number): LivesGrid => arenaLives(L, n).grid;
@@ -795,10 +1069,12 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
           : { ...g, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null });
     const tA = taken, nA = Math.max(0, g.lights) + tA, tB = Math.max(0, b.taken ?? tA), nB = Math.max(0, b.lights) + tB;
     lives.set(g.id, { nB, tB, nA, tA, b });
-    maxB = Math.max(maxB, nB); maxA = Math.max(maxA, nA);
+    /* The grid is the lit guardians' (a waiting one shows one short bar). */
+    if (g.dim !== true) { maxB = Math.max(maxB, nB); maxA = Math.max(maxA, nA); }
   }
   /* ONE grid for the arena: the longest life fits his room; everybody's dots the same size and spacing (or everybody a bar). */
-  const LB = arenaLives(L, maxB), LA = arenaLives(L, maxA), GB = LB.grid, GA = LA.grid;
+  const LB = arenaLives(L, maxB), LA = arenaLives(L, maxA), GB = LB.grid, GA = LA.grid, LD = dimLives(L, LA);
+  const growOf = (k: number): number => Math.min(L.growMax, growthOf(k));
   const sparkTo = sSpark?.towers[0] ?? null;
   const hit: [number, number, number, number] = [0, 0, 0, -1];
   for (const g of s.guardians) {
@@ -808,7 +1084,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const b = lv.b;
     const kG = m !== null && b.grown !== g.grown ? kW5 : 1;
     const grow = kG < 0 ? 0 : reduced ? 1 : moOut(kG);
-    const scale = arenaGrowth(b.grown) + (arenaGrowth(g.grown) - arenaGrowth(b.grown)) * grow;
+    const scale = growOf(b.grown) + (growOf(g.grown) - growOf(b.grown)) * grow;
     /* His colours: his tone (white: never conquered). W6: he comes over — a nod (full), his colours turn to the new tone; he stays. */
     const after = guardianColour(g.hue, s.dark, g.tone ?? null);
     let side = 1, bow = 0, colours: FigureColours = after;
@@ -821,15 +1097,18 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
         bow = NOD * (t < ARENA_MS.turnNod ? moOut(t / ARENA_MS.turnNod) : 1 - moOut((t - ARENA_MS.turnNod) / (W6_MS - ARENA_MS.turnNod)));
       }
     }
-    plinths.push({ id: g.id, hue: g.hue, band: colours.body, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink: 0, alpha: 1 });
+    /* 2026-12-25 — he waits (groups mode): paler (his colours half-way to the stage's quiet grey; nothing moves when it changes). */
+    const dim = g.dim === true && !falls;
+    if (dim) colours = mixColours(colours, s.dark ? DIM_DARK : DIM_DAY, DIM_K);
+    plinths.push({ id: g.id, hue: g.hue, band: colours.body, shape: sp.shape, shapeKey: sp.shapeKey, x: sp.x, y: sp.y, r: L.plinthR, h: L.plinthH, sink: 0, alpha: 1, z: sp.z });
     const fw = forwardOf(s, g.id, now);
     const p = wayAt(sp, fw.f);
-    /* Off his plinth onto the floor as he leaves it (the plinth is low). */
+    /* Off his plinth onto the floor (the tiers: onto his tier, down the aisle) as he leaves it (the plinth is low). */
     const off = Math.hypot(p.x - sp.x, p.y - sp.y);
-    const foot = L.plinthH * (1 - clamp01((off - 0.18) / (L.plinthR - 0.18)));
+    const foot = p.z + L.plinthH * (1 - clamp01((off - 0.18) / (L.plinthR - 0.18)));
     const alpha = (g.faded === true && !g.gaveWay ? FADED_ALPHA : 1) * fw.fade;
     const step = fw.moving >= 0 && !reduced ? fw.moving : -1;
-    figures.push({ id: g.id, x: p.x, y: p.y, foot, yaw: Math.PI, step, here: 1, bow, scale, alpha, hue: g.hue, side, colours, asking: s.ask.to === g.id, lives: Math.max(lv.nA, lv.nB) });
+    figures.push({ id: g.id, x: p.x, y: p.y, foot, yaw: Math.PI, step, here: 1, bow, scale, alpha, hue: g.hue, side, colours, asking: s.ask.to === g.id, lives: Math.max(lv.nA, lv.nB), ...(dim ? { dim: true } : {}) });
     /* His dots over his head (they go with him): the one that turns with W4 (his own after the spark, the others' after W3), the one
        that comes with W5. */
     const tall = HEAD_TOP * L.h * scale;
@@ -840,7 +1119,8 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const kTurn = lv.tA !== lv.tB ? (isAsker ? kW4a : kW4b) : 1;
     const kCome = lv.nA !== lv.nB || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow ? kW5 : 1;
     const want = g.id !== sparkTo ? -1 : m?.kind === 'right' ? lv.tB : lv.nA > lv.nB ? lv.nB : Math.max(0, lv.nA - 1);
-    livesOver(lights, p.x, p.y, top, la, LB, LA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit);
+    if (dim) livesOver(lights, p.x, p.y, top, la, LD, LD, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, lv.nA !== lv.nB ? kW5 : 1, s.motion, want, hit, true);
+    else livesOver(lights, p.x, p.y, top, la, LB, LA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit);
   }
   /* W3: a small green light travels from the asker to each guardian whose easier knowledge was contained (with a short trail). */
   if (mc !== null && s.motion === 'full' && kW3 >= 0 && kW3 < 1) {
@@ -916,7 +1196,7 @@ export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
     }
     const sp = L.byId.get(f.id);
     if (sp === undefined) continue;
-    const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2, up = livesUp(d, f.lives), r = livesHalf(d);
+    const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2, up = livesUp(d, f), r = livesHalf(L, d, f);
     const lo = top - Math.max(0.5 * L.u, r), hi = top + up + Math.max(0.85 * L.u, r);
     out.push(box(f.id, [projectAt(v, f.x - lw, f.y, lo), projectAt(v, f.x + lw, f.y, lo), projectAt(v, f.x - lw, f.y, hi), projectAt(v, f.x + lw, f.y, hi)]));
   }
@@ -934,26 +1214,76 @@ export function overlaps(b: readonly ScreenBox[], slack = 0.5): [string, string]
   }
   return out;
 }
-/** The guardian under a point of the band (px): the one in front (nearer the camera) when several hold it; null: none. */
+/** The guardian under a point of the band (px): the one who asks when it is on him, else the one whose target holds it (`hitCells`),
+ *  else the nearest target within `slop` px; null: none. */
 export function guardianAt(L: ArenaLayout, d: ArenaDraw, x: number, y: number, slop = 6): string | null {
-  let best: { id: string; y: number } | null = null;
-  for (const b of figureBoxes(L, d)) {
-    if (x < b.x0 - slop || x > b.x1 + slop || y < b.y0 - slop || y > b.y1 + slop) continue;
-    const f = d.figures.find((g) => g.id === b.id);
-    if (f === undefined) continue;
-    if (best === null || f.y < best.y) best = { id: b.id, y: f.y };
+  const asker = d.figures.find((f) => f.asking);
+  if (asker !== undefined) {
+    for (const b of figureBoxes(L, d)) if (b.id === asker.id && x >= b.x0 - slop && x <= b.x1 + slop && y >= b.y0 - slop && y <= b.y1 + slop) return asker.id;
+  }
+  let best: { id: string; d: number } | null = null;
+  for (const c of hitCells(L, d)) {
+    const dx = Math.max(c.x0 - x, 0, x - c.x1), dy = Math.max(c.y0 - y, 0, y - c.y1), dd = Math.hypot(dx, dy);
+    if (dd <= 0) return c.id;
+    if (dd <= slop && (best === null || dd < best.d)) best = { id: c.id, d: dd };
   }
   return best?.id ?? null;
 }
-/** How far his top row of dots stands over the bottom one (world units): the arena's grid, his number of dots. */
-const livesUp = (d: Pick<ArenaDraw, 'grid'>, n: number): number => { const G = livesGridAs(d.grid, n); return Math.max(0, G.rows - 1) * G.pitch; };
-/** Half the height of one row of his life over its middle (world units): a dot's visible radius, or half the bar with its frame. */
-const livesHalf = (d: Pick<ArenaDraw, 'grid' | 'bar'>): number => (d.bar === null ? (DOT_SEEN * d.grid.pitch) / 2 : d.bar.h / 2 + d.bar.pad);
+const CELLS = new WeakMap<ArenaDraw, { readonly L: ArenaLayout; readonly cells: readonly ScreenBox[] }>();
+/**
+ * 2026-12-25 (GUARDIANS-ORDER §4: "hit targets are ≥ 24 CSS px, never overlap, and may be bigger than the figure") — every standing
+ * guardian's target on the screen (px; the one who asks at the centre has his own, in front of all): the box round his figure and his
+ * life, grown round its middle to at least HIT_PX each way; where two targets meet, the line between them runs half-way between them,
+ * across the axis on which they overlap least. Where the guardians stand closer than HIT_PX (hundreds on a phone) a target is smaller.
+ */
+export function hitCells(L: ArenaLayout, d: ArenaDraw): readonly ScreenBox[] {
+  const kept = CELLS.get(d);
+  if (kept !== undefined && kept.L === L) return kept.cells;
+  const own = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+  const askers = new Set(d.figures.filter((f) => f.asking).map((f) => f.id));
+  for (const b of figureBoxes(L, d)) {
+    if (askers.has(b.id)) continue;
+    const u = own.get(b.id);
+    if (u === undefined) own.set(b.id, { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 });
+    else { u.x0 = Math.min(u.x0, b.x0); u.y0 = Math.min(u.y0, b.y0); u.x1 = Math.max(u.x1, b.x1); u.y1 = Math.max(u.y1, b.y1); }
+  }
+  const ids = [...own.keys()], us = ids.map((id) => own.get(id)!);
+  const cs = us.map((u) => {
+    const cx = (u.x0 + u.x1) / 2, cy = (u.y0 + u.y1) / 2, hw = Math.max(HIT_PX, u.x1 - u.x0) / 2, hh = Math.max(HIT_PX, u.y1 - u.y0) / 2;
+    return { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
+  });
+  for (let i = 0; i < cs.length; i += 1) for (let j = i + 1; j < cs.length; j += 1) {
+    const a = cs[i]!, b = cs[j]!;
+    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    if (ox <= 0 || oy <= 0) continue;
+    const ua = us[i]!, ub = us[j]!;
+    if (ox <= oy) {
+      const [l, r, ul, ur] = ua.x0 + ua.x1 <= ub.x0 + ub.x1 ? [a, b, ua, ub] : [b, a, ub, ua];
+      const mid = ul.x1 <= ur.x0 ? (ul.x1 + ur.x0) / 2 : (ul.x0 + ul.x1 + ur.x0 + ur.x1) / 4;
+      l.x1 = Math.min(l.x1, mid); r.x0 = Math.max(r.x0, mid);
+    } else {
+      const [t, bo, ut, ubo] = ua.y0 + ua.y1 <= ub.y0 + ub.y1 ? [a, b, ua, ub] : [b, a, ub, ua];
+      const mid = ut.y1 <= ubo.y0 ? (ut.y1 + ubo.y0) / 2 : (ut.y0 + ut.y1 + ubo.y0 + ubo.y1) / 4;
+      t.y1 = Math.min(t.y1, mid); bo.y0 = Math.max(bo.y0, mid);
+    }
+  }
+  const cells = ids.map((id, i) => ({ id, ...cs[i]! }));
+  CELLS.set(d, { L, cells });
+  return cells;
+}
+/** How far his top row of dots stands over the bottom one (world units): the arena's grid, his number of dots (a waiting one: 0). */
+const livesUp = (d: Pick<ArenaDraw, 'grid'>, f: Pick<ArenaFigure, 'lives' | 'dim'>): number => { if (f.dim === true) return 0; const G = livesGridAs(d.grid, f.lives); return Math.max(0, G.rows - 1) * G.pitch; };
+/** Half the height of one row of his life over its middle (world units): a dot's visible radius, or half the bar with its frame (a
+ *  waiting one: half his short bar). */
+const livesHalf = (L: Pick<ArenaLayout, 'px'>, d: Pick<ArenaDraw, 'grid' | 'bar'>, f: Pick<ArenaFigure, 'dim'>): number => {
+  if (f.dim === true) { const k = L.px > 0 && Number.isFinite(L.px) ? L.px : 1e6; return (0.75 * BAR_PX) / k / 2 + BAR_PAD_PX / k; }
+  return d.bar === null ? (DOT_SEEN * d.grid.pitch) / 2 : d.bar.h / 2 + d.bar.pad;
+};
 /** Where a chip over a guardian points (px): just over his dots (their top row). */
 export function chipAnchor(L: ArenaLayout, d: ArenaDraw, id: string): { readonly x: number; readonly y: number } | null {
   const f = d.figures.find((g) => g.id === id);
   if (f === undefined) return null;
   const tall = HEAD_TOP * L.h * f.scale;
-  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 0.5 * L.u + livesUp(d, f.lives) + Math.max(L.u, livesHalf(d) + 0.5 * L.u));
+  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 0.5 * L.u + livesUp(d, f) + Math.max(L.u, livesHalf(L, d, f) + 0.5 * L.u));
   return { x: p.x, y: p.y };
 }

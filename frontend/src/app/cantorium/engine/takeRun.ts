@@ -16,7 +16,7 @@ import type { Lane, TakePlan } from './transport';
 /** Lead time between the start command and t0 (scheduling margin), s. */
 const MARGIN_S = 0.25;
 
-export interface FinishedLane {
+interface FinishedLane {
   readonly lane: Lane;
   readonly channels: Float32Array[];
   readonly bleed: BleedResult | null;
@@ -37,7 +37,7 @@ export interface TakeRun {
   stop(): Promise<FinishedTake>;
 }
 
-export interface StartOptions {
+interface StartOptions {
   readonly takeId: string;
   readonly profile: DeviceProfile | null;
   readonly live?: { readonly a4: number };

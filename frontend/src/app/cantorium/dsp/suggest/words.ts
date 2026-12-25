@@ -8,7 +8,7 @@
 
 import { appLang, fmtNumber, tIn, type Lang } from '../../../core/i18n';
 
-export type WordsGroup = 'reason' | 'take.reason' | 'tendency';
+type WordsGroup = 'reason' | 'take.reason' | 'tendency';
 
 /** A reason (or take reason, or tendency with `{ size, count }`) as a sentence. */
 export function reasonText(r: { readonly key: string; readonly values: Readonly<Record<string, number | string>> }, lang: Lang = appLang(), group: WordsGroup = 'reason'): string {

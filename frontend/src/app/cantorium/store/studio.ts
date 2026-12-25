@@ -6,8 +6,8 @@
  * through another part's store, and it resolves nothing through theirs (`setPeers(() => [])`). Browser glue around pure choices.
  */
 
-import { createLibrary, loadLibraries, openedLibraryKind, openLibraries, STUDIO_KIND, studioRows, type LibraryRow, type OpenLibrary } from '../../library/library';
-import { loadedStores, storeOf, type LibraryStore } from '../../library/libraryStore';
+import { createLibrary, loadLibraries, openLibraries, STUDIO_KIND, studioRows, type LibraryRow, type OpenLibrary } from '../../library/library';
+import { storeOf, type LibraryStore } from '../../library/libraryStore';
 import type { Ring } from '../../core/keys';
 import { StudioError } from './docs';
 
@@ -56,5 +56,3 @@ export async function readableStudios(ring: Ring): Promise<OpenLibrary[]> {
   return openLibraries(ring, studioRows());
 }
 
-/** The studios open in this tab (for "recordings in the Cantorium" on a score's page, `store/refs.ts`). */
-export const openStudioStores = (): LibraryStore[] => loadedStores().filter((s) => openedLibraryKind(s.libraryId) === STUDIO_KIND);

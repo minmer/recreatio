@@ -21,7 +21,7 @@
 import { realFft, type RealFft } from './rfft';
 
 /** One search: lags at its own rate and its integration window. */
-export interface YinSetup {
+interface YinSetup {
   readonly rate: number;
   readonly tauMin: number;
   readonly tauMax: number;
@@ -185,7 +185,7 @@ export function troughProbabilities(list: TroughList, period: Float32Array, valu
 }
 
 /** The refined lag at the full rate and the frame's aperiodicity (d at the lag over the two windows' energy, 0 = periodic). */
-export interface Refined {
+interface Refined {
   readonly lag: number;
   readonly ap: number;
 }

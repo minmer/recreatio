@@ -7,10 +7,10 @@
  * (the browser's, or a stand-in in the checks); `capGaps` names what is missing as i18n keys. Pure.
  */
 
-export type BrowserFamily = 'chromium' | 'firefox' | 'safari' | 'other';
+type BrowserFamily = 'chromium' | 'firefox' | 'safari' | 'other';
 
 /** What the studio can use here: everything, a desktop without some speed-ups, or a phone. */
-export type StudioMode = 'studio' | 'reduced' | 'rough';
+type StudioMode = 'studio' | 'reduced' | 'rough';
 
 export interface Caps {
   readonly browser: BrowserFamily;
@@ -44,7 +44,7 @@ export interface Caps {
 }
 
 /** The globals `detectCaps` reads (the browser's `globalThis`; a plain object in the checks). */
-export type CapsEnv = Readonly<Record<string, unknown>>;
+type CapsEnv = Readonly<Record<string, unknown>>;
 
 const has = (o: unknown, key: string): boolean => o !== null && o !== undefined && (typeof o === 'object' || typeof o === 'function') && key in (o as object);
 const proto = (ctor: unknown): unknown => (typeof ctor === 'function' ? (ctor as { prototype?: unknown }).prototype : undefined);
@@ -106,9 +106,9 @@ export interface WorkerCaps {
 
 export const withWorkerCaps = (caps: Caps, w: WorkerCaps): Caps => ({ ...caps, opfsSync: w.opfsSync, opfs: caps.opfs || w.opfs, idb: caps.idb || w.idb });
 
-export type GapLevel = 'block' | 'warn' | 'info';
+type GapLevel = 'block' | 'warn' | 'info';
 
-export interface CapGap {
+interface CapGap {
   readonly id: string;
   readonly level: GapLevel;
   /** i18n key under `cantoriumEngine.caps`. */

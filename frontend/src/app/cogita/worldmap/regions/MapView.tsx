@@ -60,10 +60,11 @@ import type { WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
 import { attackableIn, chapterHomes, chaptersOf, chapterTower, chapterWrites, FADING_OFFER_KEY, isFading, LAB_STAGES, nextStepOf, offerDayOf, rankNameKey, ROOT, storyEndingWaits, wholeOf, type Chapter, type NextStep } from '../model';
 import { ChallengeMoment, ChallengeRun, toneIn, type MapMoment, type MomentEnd, type PlayMode, type RunLearner } from '../play/ChallengeRun';
+import { GroupBar } from '../play/GroupBar';
 import { TriesBar } from '../play/TriesBar';
 import { challengeBox, challengeNeed, missingLine, personBox, type BoxButton } from '../play/challengeBox';
 import { PersonTalk } from '../play/PersonTalk';
-import { guardianTone, repeatCount, triesLeft, type ChallengeState, type ChallengeTarget, type RepeatTarget } from '../model/challenge';
+import { guardianTone, repeatCount, triesLeft, type ChallengeMode, type ChallengeState, type ChallengeTarget, type RepeatTarget } from '../model/challenge';
 import { personNeedsOf, type PersonNeeds } from '../model/person';
 import type { WorldModel } from '../play/useWorldModel';
 import type { Card } from '../../cardBasics';
@@ -324,11 +325,11 @@ const CLOSED_SHOWN = 4;
 interface MomentNow { readonly m: MapMoment; readonly since: number; readonly resolve: (e: MomentEnd | void) => void; endAt?: number }
 /**
  * 2026-12-25 (owner: "this should be the main background during the conquering … full screen"; documentation/world-map/ARENA.md) —
- * THE CHALLENGE SCREEN's arena: the stage it shows (a new stage: a new arena that fades in), its guardians (the stage's, and a guest
- * who asks an easier question), who stands at the centre, the moment that plays (every guardian it touches as he was before it), the
- * host's last skip, and whether the night's colours hold.
+ * THE CHALLENGE SCREEN's arena: its guardians (2026-12-25, owner: "all the guardians for all the towers" — every guardian of the run,
+ * in its sectors, from the start; and a guest who asks an easier question), who stands at the centre, the moment that plays (every
+ * guardian it touches as he was before it), the host's last skip, and whether the night's colours hold.
  */
-interface Duel { readonly stage: number; readonly scope: ArenaScope; readonly members: readonly string[]; readonly asking: string | null; readonly am: ArenaMoment | null; readonly skipAt: number; readonly dark: boolean }
+interface Duel { readonly scope: ArenaScope; readonly members: readonly string[]; readonly asking: string | null; readonly am: ArenaMoment | null; readonly skipAt: number; readonly dark: boolean }
 /** The guardians step into a new arena (it fades in, the line is read): full motion · reduced or off (ms). */
 const GATHER_MS = { full: 1200, still: 900 } as const;
 /** With "Animations: off" nothing moves: an answer's reaction is one change, its line stands this long (ms). */
@@ -491,6 +492,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const [pickReq, setPickReq] = useState<{ readonly tower: string; readonly n: number } | null>(null);
   /** 2026-12-25 (owner: "the question should be the same") — the one picked while a question is open: he asks after it (a still mark). */
   const [nextPick, setNextPick] = useState<string | null>(null);
+  /** 2026-12-25 (GUARDIANS-ORDER §4) — a group chosen in the group bar while a question is open (`n` counts: ChallengeRun's `group`),
+   *  and the group marked "next" meanwhile (also a waiting guardian's, picked). */
+  const [groupReq, setGroupReq] = useState<{ readonly index: number; readonly n: number } | null>(null);
+  const [groupNext, setGroupNext] = useState<number | null>(null);
+  /** 2026-12-25 — the start's choice as the learner sets it: the arena shows it (lit and dimmed groups) before "Start". */
+  const [choiceView, setChoiceView] = useState<{ readonly mode: ChallengeMode; readonly group: number } | null>(null);
   const onRunState = (s: ChallengeState): void => { prevCs.current = chStateRef.current; chStateRef.current = s; setChState(s); };
   const [moment, setMoment] = useState<MomentNow | null>(null);
   /* 2026-12-25 — the challenge screen's arena; the screen fades out (M3) before it goes. */
@@ -885,18 +892,25 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   }, [ownMap, mst]);
   /* 2026-12-25 — the arena's guardians: its stage as the challenge has it now (taken on with "Dalej"), each in his colour (white: his
      tower was never conquered; green … red: conquered, by how well it is known — a red one stays red; one who came over: green). */
+  const choosing = moment?.m.choose;
   const arenaGuards = useMemo((): readonly ArenaGuardian[] => {
     if (duel === null || chState === null || mdl === null) return [];
     const rk = (key: string | undefined): HubRank => (key === undefined ? 0 : island.hubs.get(key)?.rank ?? 0);
+    /* 2026-12-25 — each in his sector (his sub-region); in groups mode the ones whose group waits paler (the start's choice: as the
+       learner sets it). */
+    const view = choosing === undefined ? null : choiceView ?? { mode: choosing.mode, group: choosing.group };
+    const mode = view?.mode ?? chState.mode, active = view?.group ?? chState.active;
     return duel.members.map((id): ArenaGuardian => {
       const g = chState.guardians.get(id), sh = hubShape(rk(map.leafOf.get(id) ?? undefined));
       const lights = g !== undefined ? g.lights.length : mdl.standing([id])[0]?.lights ?? 0;
+      const gi = chState.groupOf.get(id);
       return {
         id, name: short(id), hue: guardianHue({ tower: id, hue: Number.NaN }), shape: { sides: sh.sides, star: sh.star }, lights, warm: g?.lights.filter((l) => l.warm).length ?? 0,
-        taken: chState.outs.get(id) ?? 0, grown: g?.grown ?? 0, gaveWay: g?.gaveWay === true, tone: g?.gaveWay === true && chState.target.kind !== 'repeat' ? 1 : toneIn(chState, id), faded: mst?.towers.get(id)?.faded === true
+        taken: chState.outs.get(id) ?? 0, grown: g?.grown ?? 0, gaveWay: g?.gaveWay === true, tone: g?.gaveWay === true && chState.target.kind !== 'repeat' ? 1 : toneIn(chState, id), faded: mst?.towers.get(id)?.faded === true,
+        sector: gi === undefined ? 0 : chState.groups[gi]?.sector ?? 0, ...(mode === 'groups' && gi !== undefined && gi !== active && g?.gaveWay !== true ? { dim: true } : {})
       };
     });
-  }, [duel?.members, chState, mdl, mst]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [duel?.members, chState, mdl, mst, choosing, choiceView]); // eslint-disable-line react-hooks/exhaustive-deps
   const arenaWon = arenaGuards.length === 0 ? 0 : arenaGuards.filter((g) => g.gaveWay).length / arenaGuards.length;
   /* 2026-12-25 — a picked step's tower (or the target of a saved way opened in the house) is drawn as a chosen tower is (its
      foundation, the rest paler; where no road of the way leads there, the way along the foundation on the ground) — only without its
@@ -1637,6 +1651,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     setHint(null); setTower(null); setLead(false); setLane(null); setPanel(null); setRegionPanel(false); setStartPanel(false); setWalkerCard(null); setConquest(null);
     setMore(null); setBook(false); setHelp(false); setTalk(null);
     setGatherAt(null); setGaveLog([]); setBasinAt(null); setChState(null); chStateRef.current = null; prevCs.current = null; setDuel(null); setDuelLeaving(false); leavingRef.current = false;
+    setGroupNext(null); setChoiceView(null);
     void import('../play/arena/Arena');
     setDuelOver(false);
     setChallenge(target);
@@ -1687,9 +1702,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     skipChain.current = false;
     const weak = weakMotion();
     if (m.kind === 'gather') {
-      /* A new arena for this stage (it fades in), nobody at its centre yet; the first one: the whole screen fades in over the map. */
+      /* 2026-12-25 — every guardian of the run steps into the arena once (it fades in, nobody at its centre yet; the whole screen fades
+         in over the map); a later gathering (the next group asks) only shows its line. The start's choice waits for the learner (no
+         timer, a tap on the arena does not end it). */
       const dark = d?.dark ?? mapPalette(pillars.current?.light() ?? keptLight(), hourOf(new Date())).dark;
-      setDuel({ stage: cs.stage, scope: duelScope(), members: [...(cs.stages[cs.stage] ?? [])], asking: null, am: null, skipAt: chain ? since : -Infinity, dark });
+      if (d === null) setDuel({ scope: duelScope(), members: [...cs.towers], asking: null, am: null, skipAt: chain ? since : -Infinity, dark });
+      if (m.choose !== undefined) { setChoiceView({ mode: m.choose.mode, group: m.choose.group }); setMoment(cur); return; }
       cur.endAt = chain ? since : since + (motion === 'full' ? GATHER_MS.full : GATHER_MS.still);
       skipChain.current = chain;
       setMoment(cur);
@@ -1740,7 +1758,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const members = d.members.includes(tower) ? d.members : [...d.members, tower];
     const fromStands = d.asking !== null && d.asking !== tower && members.includes(d.asking);
     const now = performance.now();
-    setNextPick(null);
+    setNextPick(null); setGroupNext(null);
     setDuel({ ...d, members, asking: tower, ...(chain ? { skipAt: now } : {}) });
     const w = { resolve, tm: 0 };
     askWait.current = w;
@@ -1749,15 +1767,27 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** A tap on the arena's floor: the reaction (or the walk to the centre) stands at its end. */
   const arenaTap = (): void => {
     const cur = momentRef.current;
-    if (cur !== null) { endMoment('continue', true); return; }
+    if (cur !== null) { if (cur.m.choose === undefined) endMoment('continue', true); return; }
     if (askWait.current !== null) { skipDuel(); endAsk(); }
   };
   /** 2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — a guardian picked in the
    *  arena (a double click / tap, or his chip's button) asks next: a moment showing ends with him, else the run takes him. */
   const arenaPick = (id: string): void => {
     if (momentRef.current !== null) { endMoment({ prefer: id }, true); return; }
+    /* 2026-12-25 — a waiting guardian: his group asks after the open question (its segment marked "next"). */
+    const cs = chStateRef.current, gi = cs?.groupOf.get(id);
+    setGroupNext(cs != null && cs.mode === 'groups' && gi !== undefined && gi !== cs.active ? gi : null);
     setNextPick(id);
     setPickReq((q) => ({ tower: id, n: (q?.n ?? 0) + 1 }));
+  };
+  /** 2026-12-25 (GUARDIANS-ORDER §4) — a group chosen in the group bar: during a moment at once (the moment ends with it); while a
+   *  question is open after its answer and "Dalej" (its segment marked "next"; the asking group again takes the switch back). */
+  const arenaGroup = (i: number): void => {
+    const cur = momentRef.current;
+    if (cur !== null) { if (cur.m.choose === undefined) endMoment({ group: i }, true); return; }
+    const cs = chStateRef.current;
+    setGroupNext(cs !== null && i === cs.active ? null : i);
+    setGroupReq((q) => ({ index: i, n: (q?.n ?? 0) + 1 }));
   };
   const closeChallenge = (then?: () => void) => {
     if (leavingRef.current) return;
@@ -1768,7 +1798,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     endAsk();
     const done = () => {
       leavingRef.current = false;
-      setMoment(null); setChallenge(null); setChState(null); setNextPick(null); chStateRef.current = null; prevCs.current = null; setGatherAt(null); setGaveLog([]); setBasinAt(null); setDuel(null); setDuelLeaving(false);
+      setMoment(null); setChallenge(null); setChState(null); setNextPick(null); setGroupNext(null); setChoiceView(null); chStateRef.current = null; prevCs.current = null; setGatherAt(null); setGaveLog([]); setBasinAt(null); setDuel(null); setDuelLeaving(false);
       if (then !== undefined) then(); else window.setTimeout(() => openNextRef.current(true), 0);
     };
     /* M3 — the screen fades out over the map (with "Animations: off" it is gone at once). */
@@ -1780,24 +1810,27 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const targetName = (c: ChallengeTarget): string => (c.kind === 'region' ? playName(c.region)
     : c.kind === 'repeat' ? (c.at === 'home' ? (p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaWorld.map.start')) : c.at === 'region' ? playName(c.key) : short(c.key)) : short(c.tower));
-  const runName = (id: string): string => (map.nodes.has(id) ? playName(id) : short(id));
+  const runName = (id: string): string => (id === ROOT ? (p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaWorld.map.start')) : map.nodes.has(id) ? playName(id) : short(id));
+  /* 2026-12-25 — the group bar: from the first question on (the start's choice shows the groups itself), when there was a choice. */
+  const groupsBar = chState !== null && duel !== null && choosing === undefined && chState.groups.length > 1 && !duelOver;
   const triesNow = chState === null ? null : { left: triesLeft(chState), all: chState.tries };
   const challengeEl = challenge === null || !canPlay || mdl === null || mdl.world === null || mst === null || cw === null || p.play == null ? null : (
     <section className={`rg-page rg-duel mo-fade${duel?.dark === true ? ' is-dark' : ''}${duelLeaving ? ' is-leaving' : ''}`} role="dialog" aria-label={t(challenge.kind === 'repeat' ? 'cogitaChallenge.repeat.title' : 'cogitaChallenge.ask.region', { name: targetName(challenge) })}
       data-rg-challenge={challenge.kind === 'region' ? challenge.region : challenge.kind === 'repeat' ? challenge.key : challenge.tower} data-rg-challenge-kind={challenge.kind} data-rg-duel={moment?.m.kind ?? (duel?.asking == null ? 'wait' : 'ask')}>
-      <div className="rg-duel-arena" data-rg-arena={duel === null ? '' : 'on'}>
+      <div className={groupsBar ? 'rg-duel-arena has-groups' : 'rg-duel-arena'} data-rg-arena={duel === null ? '' : 'on'}>
+        {groupsBar && <GroupBar cs={chState} nameOf={runName} next={groupNext ?? chState.queued} onPick={arenaGroup} />}
         {duel !== null && (
           <Suspense fallback={null}>
-            <Arena key={`s${duel.stage}`} className="mo-fade" scope={duel.scope} guardians={arenaGuards} asking={duelOver ? null : duel.asking} moment={duel.am} won={arenaWon} dark={duel.dark}
+            <Arena key="arena" className="mo-fade" scope={duel.scope} guardians={arenaGuards} asking={duelOver ? null : duel.asking} moment={duel.am} won={arenaWon} dark={duel.dark}
               motion={motion} weak={weakMotion()} skipAt={duel.skipAt} onSkip={arenaTap} onPick={arenaPick} next={duelOver ? null : nextPick} />
           </Suspense>
         )}
         {triesNow !== null && triesNow.all > 0 && <div className="rg-duel-foot"><TriesBar left={triesNow.left} all={triesNow.all} motion={motion} /></div>}
       </div>
       <div className="rg-run rg-duel-card">
-        {moment !== null && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-line'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} quiet={moment.m.kind === 'right' || moment.m.kind === 'wrong'} /></div>}
+        {moment !== null && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-line'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} quiet={moment.m.kind === 'right' || moment.m.kind === 'wrong'} onChoice={(mode, group) => setChoiceView({ mode, group })} /></div>}
         <ChallengeRun world={cw} model={{ world: mdl.world, state: mst, keep: mdl.keep }} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup} nameOf={runName}
-          target={challenge} {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} onMode={onPlayMode} showMap={showMoment} onAsk={onAsk} onState={onRunState} {...(pickReq === null ? {} : { pick: pickReq })}
+          target={challenge} {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} onMode={onPlayMode} showMap={showMoment} onAsk={onAsk} onState={onRunState} {...(pickReq === null ? {} : { pick: pickReq })} {...(groupReq === null ? {} : { group: groupReq })}
           onLearn={(towers) => { const go = p.play?.onTrain; closeChallenge(() => { if (go !== undefined && towers.length > 0) go(towers); }); }} onClose={() => closeChallenge()} />
       </div>
     </section>

@@ -8,13 +8,14 @@
  *
  *   pan law   constant power: left = cos θ, right = sin θ with θ = (pan + 1)·π/4, so the centre is −3 dB on each side
  *             (left = right = x·cos(π/4)); a voice keeps its loudness wherever it is panned;
- *   levels    compressor, de-esser and glue thresholds are relative to the active level of their input (`dynamics.ts`), so the
- *             defaults work for a quiet and a hot take alike;
+ *   levels    compressor and glue thresholds are relative to the active level of their input, the de-esser's to the voice's
+ *             typical sibilance (`dynamics.ts`), so the defaults work for a quiet and a hot take alike;
  *   sends     −120 dB or lower is off: the send comes back empty (length 0) and costs nothing on the bus;
  *   bus       sum (mute and solo honoured, solo wins) → reverb and delay returns → bus gain → glue → target:
  *             `demo` normalises to −14 LUFS integrated and limits to −1 dBTP (gain, limit, measure; one more round if the
  *             limiter moved the loudness by more than 0.2 LU); `master` does not normalise and only the limiter, when on, holds
- *             the ceiling. The result is as long as the longest track plus the reverb's and the echoes' tails.
+ *             the ceiling. The result is as long as the longest track plus the reverb's and the echoes' tails. Its loudness
+ *             and true peak are those the last stages measured (the limiter's final check, the loudness after limiting).
  *
  * Breath `db` is the amount breaths are lowered (its sign is ignored). Pure: runs in a worker.
  */
@@ -33,7 +34,7 @@ import { enhanceKicks, shapeTransients } from './vp';
 import { subOctave } from './sub';
 import { convolveInto, irOf } from './reverb';
 import { delayLine, delayTail } from './delay';
-import { integratedLufs, measureLoudness, truePeakDb } from './loudness';
+import { integratedLufs, measureLoudness, truePeakDb, type Loudness } from './loudness';
 import { limit } from './limiter';
 
 /** The demo export's loudness and ceiling. */
@@ -85,7 +86,7 @@ export function defaultChain(role: TrackRole): TrackChain {
     denoise: { on: true, maxDb: vp ? 8 : 12, mix: 1 },
     declick: { on: !vp, mix: 1 },
     breath: { on: !vp, db: role === 'lead' ? 8 : 10 },
-    deess: { on: !vp, lowHz: 5000, highHz: 9000, thresholdDb: stack ? -10 : role === 'bass' ? -6 : -8, maxDb: stack ? 10 : 8 },
+    deess: { on: !vp, lowHz: 5000, highHz: 9000, thresholdDb: stack ? 0 : role === 'bass' ? 3 : 2, maxDb: stack ? 10 : 8 },
     leveling: { on: true, maxDb: 6, amount: vp ? 0.3 : 0.5 },
     eq: { on: true, preset: role, bands: EQ_PRESETS[role] },
     comp: { on: true, stages: STAGES[role] },
@@ -257,6 +258,37 @@ function addInto(dst: Float32Array, src: Float32Array, k: number): void {
   else for (let i = 0; i < n; i += 1) dst[i] = dst[i]! + src[i]! * k;
 }
 
+/** Add each source into dst[from, to) (as far as the source reaches), one at a time. */
+function addRest(dst: Float32Array, sources: readonly Float32Array[], from: number, to: number): void {
+  for (const s of sources) {
+    const e = Math.min(to, s.length);
+    for (let i = from; i < e; i += 1) dst[i] = dst[i]! + s[i]!;
+  }
+}
+
+/**
+ * Add every source into `dst` from index 0, in cache-sized chunks: each chunk of `dst` stays in the cache while all sources
+ * pass through it (the bus sum is bound by memory, not by arithmetic).
+ */
+function sumInto(dst: Float32Array, all: readonly Float32Array[]): void {
+  const sources = all.filter((s) => s.length > 0);
+  const fours = sources.length - (sources.length % 4);
+  const rest = sources.slice(fours);
+  const CHUNK = 8192;
+  for (let c = 0; c < dst.length; c += CHUNK) {
+    const end = Math.min(dst.length, c + CHUNK);
+    let k = 0;
+    /* Four sources per sweep: one load and store of dst for four adds (4× faster than one source at a time). */
+    for (; k < fours; k += 4) {
+      const a = sources[k]!, b = sources[k + 1]!, c2 = sources[k + 2]!, d = sources[k + 3]!;
+      const common = Math.min(end, a.length, b.length, c2.length, d.length);
+      for (let i = c; i < common; i += 1) dst[i] = dst[i]! + a[i]! + b[i]! + c2[i]! + d[i]!;
+      if (common < end) addRest(dst, [a, b, c2, d], Math.max(c, common), end);
+    }
+    if (rest.length > 0) addRest(dst, rest, c, end);
+  }
+}
+
 /** The bus: tracks summed, sends returned, glue and limiter; measures loudness. */
 export function processBus(tracks: readonly TrackOut[], bus: BusChain, sr: number): BusOut {
   const solo = tracks.some((t) => t.solo === true);
@@ -275,15 +307,16 @@ export function processBus(tracks: readonly TrackOut[], bus: BusChain, sr: numbe
   );
   const total = Math.max(n, tailEnd);
   let left: Float32Array = new Float32Array(total), right: Float32Array = new Float32Array(total);
-  for (const t of playing) { addInto(left, t.left, 1); addInto(right, t.right, 1); }
+  sumInto(left, playing.map((t) => t.left));
+  sumInto(right, playing.map((t) => t.right));
   if (ir !== null) {
     const send = new Float32Array(revLen);
-    for (const t of playing) addInto(send, t.reverbSend, 1);
+    sumInto(send, playing.map((t) => t.reverbSend));
     convolveInto(send, ir, left, right, 10 ** (bus.reverb.returnDb / 20), pre);
   }
   if (delayOn) {
     const send = new Float32Array(delLen);
-    for (const t of playing) addInto(send, t.delaySend, 1);
+    sumInto(send, playing.map((t) => t.delaySend));
     const wet = delayLine(send, sr, delayOpts, total);
     const k = 10 ** (bus.delay.returnDb / 20) * Math.SQRT1_2;
     addInto(left, wet, k);
@@ -295,6 +328,14 @@ export function processBus(tracks: readonly TrackOut[], bus: BusChain, sr: numbe
   }
   if (bus.glue.on) compress([left, right], bus.glue, sr, activeLevelDb([left, right], sr));
   let normalisedDb = 0, limitedDb = 0;
+  /* The limiter's last check is the output's true peak; the loudness after limiting is the output's loudness. */
+  let peak: number | undefined;
+  let loud: Loudness | null = null;
+  const limitIn = (l: Float32Array, r: Float32Array, ceilingDb: number): void => {
+    const res = limit([l, r], sr, ceilingDb);
+    limitedDb = res.reductionDb;
+    peak = res.peak;
+  };
   if (bus.target === 'demo') {
     const ceiling = Math.min(bus.limiter.ceilingDb, DEMO_CEILING);
     const before = integratedLufs([left, right], sr);
@@ -304,28 +345,29 @@ export function processBus(tracks: readonly TrackOut[], bus: BusChain, sr: numbe
         const k = 10 ** (db / 20);
         const l = new Float32Array(total), r = new Float32Array(total);
         for (let i = 0; i < total; i += 1) { l[i] = left[i]! * k; r[i] = right[i]! * k; }
-        limitedDb = limit([l, r], sr, ceiling).reductionDb;
+        limitIn(l, r, ceiling);
         return [l, r];
       };
       let out = run(gain);
-      const after = integratedLufs(out, sr);
-      if (Number.isFinite(after) && Math.abs(after - DEMO_LUFS) > 0.2) {
-        gain += DEMO_LUFS - after;
+      loud = measureLoudness(out, sr);
+      if (Number.isFinite(loud.integrated) && Math.abs(loud.integrated - DEMO_LUFS) > 0.2) {
+        gain += DEMO_LUFS - loud.integrated;
         out = run(gain);
+        loud = measureLoudness(out, sr);
       }
       [left, right] = out;
       normalisedDb = gain;
     } else {
-      limitedDb = limit([left, right], sr, ceiling).reductionDb;
+      limitIn(left, right, ceiling);
     }
   } else if (bus.limiter.on) {
-    limitedDb = limit([left, right], sr, bus.limiter.ceilingDb).reductionDb;
+    limitIn(left, right, bus.limiter.ceilingDb);
   }
-  const loud = measureLoudness([left, right], sr);
+  if (loud === null) loud = measureLoudness([left, right], sr);
   return {
     left, right,
     lufs: loud.integrated,
-    truePeakDb: truePeakDb([left, right]),
+    truePeakDb: peak === undefined ? truePeakDb([left, right]) : 20 * Math.log10(peak),
     momentaryMaxLufs: loud.momentaryMax,
     shortTermMaxLufs: loud.shortTermMax,
     rangeLu: loud.range,

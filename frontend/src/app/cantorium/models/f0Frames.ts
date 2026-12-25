@@ -8,7 +8,7 @@
 
 import { HOP, hzToCents, type F0Candidate, type F0Candidates, type F0Track } from '../dsp/types';
 
-export interface ModelFrames {
+interface ModelFrames {
   /** Time of frame 0, seconds. */
   readonly t0: number;
   /** Frame step, seconds. */

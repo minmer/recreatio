@@ -21,14 +21,14 @@ import { fmtDate, tOr, useT, type T } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
-import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '../library/library';
+import { openLibraries, type LibraryKind } from '../library/library';
 import { useCrumbs } from '../shell/crumbTrail';
 import { Unlock } from '../shell/Unlock';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import {
-  addMcpArea, bestAreaLink, ensureAreaLink, extendAiAccess, loadAiAccess, loadMcpConnections, mcpUrl, removeMcpArea, revokeMcpConnection,
+  addMcpArea, aiCollections, aiPartKind, bestAreaLink, ensureAreaLink, extendAiAccess, loadAiAccess, loadMcpConnections, mcpUrl, removeMcpArea, revokeMcpConnection,
   type AiAccessList, type McpArea, type McpConnection
 } from './aiAccess';
 
@@ -87,11 +87,11 @@ export function AiConnectionsPage({ who }: { who: Who }) {
         setRing(keys.ring);
         const all = (await loadAreas()).areas;
         const led = all.filter((a) => a.myLevel === 'admin');
-        const rows = (await loadLibraries()).libraries.filter((r) => led.some((a) => a.areaId === r.areaId));
+        const rows = (await aiCollections()).filter((r) => led.some((a) => a.areaId === r.areaId));
         const named = keys.ring === null ? [] : await openLibraries(keys.ring, rows);
         const byArea = new Map<string, Container[]>();
         for (const r of named) {
-          const one = { libraryId: r.libraryId, kind: libraryKindOf(r), name: r.name };
+          const one = { libraryId: r.libraryId, kind: aiPartKind(r), name: r.name };
           byArea.set(r.areaId, [...(byArea.get(r.areaId) ?? []), one]);
         }
         for (const [k, v] of byArea) byArea.set(k, [...v].sort((a, b) => PART_ORDER[a.kind] - PART_ORDER[b.kind] || a.name.localeCompare(b.name, t.locale)));

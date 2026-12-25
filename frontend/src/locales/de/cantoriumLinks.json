@@ -1,0 +1,12 @@
+{
+  "title": "Aufnahmen im Cantorium",
+  "untitled": "Sitzung ohne Titel",
+  "counts": "{tracks} Spuren, {takes} Takes",
+  "onCurrent": "auf den aktuellen Noten",
+  "onOlder": "auf älteren Noten",
+  "onVersion": "auf Fassung {version}",
+  "published": {
+    "one": "{count} Mischung veröffentlicht",
+    "other": "{count} Mischungen veröffentlicht"
+  }
+}

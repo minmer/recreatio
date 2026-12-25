@@ -1,0 +1,1 @@
+function a(t,n){const c=new CustomEvent("cantorium:download",{detail:{name:n,size:t.size,type:t.type,blob:t},cancelable:!0});if(!window.dispatchEvent(c))return;const o=URL.createObjectURL(t),e=document.createElement("a");e.href=o,e.download=n,e.rel="noopener",document.body.appendChild(e),e.click(),e.remove(),setTimeout(()=>URL.revokeObjectURL(o),6e4)}export{a as s};

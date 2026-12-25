@@ -1,0 +1,141 @@
+{
+  "panel": {
+    "title": "Über das Cantorium: Modelle und Lizenzen",
+    "lede": "Das Cantorium kommt ohne jedes Modell aus: Tonhöhe, Rendern, Rauschminderung und Liedtext laufen mit eigenem Code. Die Modelle unten machen Teile davon besser. Sie werden erst bei Gebrauch von diesem Server geladen und bleiben dann auf diesem Gerät.",
+    "ncLabel": "Nicht-kommerzielle Modelle erlauben",
+    "ncNote": "Manche Modelle dürfen nur nicht-kommerziell genutzt werden (Creative Commons NC). Ist dies aus, nutzt das Cantorium stattdessen freizügig lizenzierte Modelle und eigenen Code.",
+    "backend": "Rechnen auf",
+    "runtime": "ONNX Runtime Web {version} (MIT) führt die Modelle aus: {wasm} MB für den Prozessor, {webgpu} MB mit WebGPU — einmal geladen, mit dem ersten Modell.",
+    "models": "Modelle",
+    "version": "Version {version}",
+    "licence": "Gewichte: {weights} · Code: {code}",
+    "by": "von {by}",
+    "fallback": "Ohne es: {name}",
+    "use": "Dieses Modell verwenden",
+    "onDevice": "{size} MB auf diesem Gerät",
+    "firstDownload": "Der erste Gebrauch lädt {size} MB (mit der Laufzeit).",
+    "tested": {
+      "one": "Läuft auf {build} mit {count} Thread.",
+      "other": "Läuft auf {build} mit {count} Threads."
+    }
+  },
+  "backend": {
+    "auto": "Automatisch",
+    "webgpu": "Grafikkarte (WebGPU)",
+    "wasm": "Prozessor (WASM)"
+  },
+  "build": {
+    "webgpu": "der Grafikkarte (WebGPU)",
+    "wasm": "dem Prozessor (WASM)"
+  },
+  "device": {
+    "checking": "Dieses Gerät wird geprüft…",
+    "gpu": "Dieses Gerät hat WebGPU.",
+    "noGpu": "Dieses Gerät hat kein WebGPU: Die Modelle laufen auf dem Prozessor, das ist langsamer."
+  },
+  "task": {
+    "f0": "Tonhöhe",
+    "vocoder": "Stimme rendern (Stufe C)",
+    "denoise": "Rauschminderung",
+    "align": "Liedtext ausrichten"
+  },
+  "tag": {
+    "nc": "Nicht-kommerziell",
+    "commercial": "Kommerzielle Nutzung erlaubt"
+  },
+  "status": {
+    "checking": "Wird geprüft…",
+    "cached": "Auf diesem Gerät",
+    "server": "Bereit zum Laden",
+    "missing": "Nicht installiert",
+    "unavailable": "Nicht enthalten",
+    "ncOff": "Aus (nicht-kommerziell)"
+  },
+  "action": {
+    "download": "Laden ({size} MB)",
+    "test": "Auf diesem Gerät testen",
+    "remove": "Von diesem Gerät entfernen",
+    "homepage": "Projektseite",
+    "licence": "Lizenz"
+  },
+  "install": {
+    "title": "Aus Datei installieren",
+    "lede": "Hat dieser Server keine Modelle, laden Sie die Dateien von den Projektseiten und wählen Sie sie hier — die Modelldateien oder die Archive, in denen sie kommen. Jede Datei wird an ihrer SHA-256-Prüfsumme geprüft, bevor sie auf diesem Gerät bleibt.",
+    "pick": "Dateien wählen…",
+    "working": "{file} wird geprüft…",
+    "done": {
+      "one": "{count} Datei installiert.",
+      "other": "{count} Dateien installiert."
+    },
+    "unmatched": {
+      "one": "{count} Datei passte zu keinem Modell.",
+      "other": "{count} Dateien passten zu keinem Modell."
+    }
+  },
+  "loader": {
+    "notInstalled": "Dieses Modell ist auf dem Server nicht installiert. Installieren Sie es aus einer Datei oder fragen Sie den Betreiber.",
+    "verifyFailed": "Die Datei passt nicht zu ihrer Prüfsumme und wurde nicht behalten.",
+    "network": "Das Laden wurde unterbrochen. Bitte erneut versuchen.",
+    "ncOff": "Nicht-kommerzielle Modelle sind auf diesem Gerät ausgeschaltet.",
+    "unavailable": "Dieses Modell ist nicht verfügbar.",
+    "noGpu": "Auf diesem Gerät nicht verfügbar: Es braucht WebGPU.",
+    "failed": "Das Modell konnte nicht gestartet werden: {message}",
+    "progress": "{file}: {loaded} von {total} MB",
+    "progressBar": "Fortschritt des Ladens"
+  },
+  "fallback": {
+    "pyin": "pYIN (eingebaut)",
+    "tierB": "Stufe B (eingebaut)",
+    "spectralGating": "Spectral Gating (eingebaut)",
+    "classifier": "der Vokal-Konsonant-Klassifikator (eingebaut)"
+  },
+  "code": {
+    "title": "Code und Verfahren",
+    "lede": "Bibliotheken im Cantorium und die veröffentlichten Verfahren, die es in eigenem Code umsetzt.",
+    "package": "Bibliothek",
+    "algorithm": "Verfahren",
+    "own": "eigene Umsetzung",
+    "licence": "Lizenz {licence}",
+    "source": "Quelle"
+  },
+  "models": {
+    "swiftf0": {
+      "about": "Ein sehr kleiner Tonhöhen-Tracker für die Live-Anzeige beim Singen.",
+      "attribution": "SwiftF0 von Lars Nieradzik, MIT-Lizenz."
+    },
+    "crepeTiny": {
+      "about": "Ein kleiner Tonhöhen-Tracker, zum Vergleich behalten.",
+      "attribution": "CREPE von Jong Wook Kim, Justin Salamon, Peter Li und Juan Pablo Bello; torchcrepe-Gewichte von Max Morrison; ONNX-Umwandlung von Scicom; MIT-Lizenz."
+    },
+    "fcpe": {
+      "about": "Genaue Tonhöhe ganzer Takes.",
+      "attribution": "FCPE (torchfcpe) von CN_ChiTu, MIT-Lizenz; ONNX-Umwandlung von Scicom."
+    },
+    "rmvpe": {
+      "about": "Der robusteste Tonhöhen-Tracker, auch mit Begleitung oder Rauschen im Take; am besten mit einer Grafikkarte.",
+      "attribution": "RMVPE von Haojie Wei u. a. (Apache-2.0); Gewichte des RVC-Projekts (MIT); ONNX-Umwandlung von Scicom."
+    },
+    "pcNsfHifigan": {
+      "about": "Eine neuronale Stimme für große Tonhöhenänderungen (Stufe C): Die Stimme wird in der neuen Tonhöhe neu erzeugt, mit ihrer eigenen Klangfarbe. Braucht eine Grafikkarte, um mit der Wiedergabe Schritt zu halten.",
+      "attribution": "PC-NSF-HiFiGAN von OpenVPI (DiffSinger-Gemeinschaft), lizenziert unter CC BY-NC-SA 4.0: nur nicht-kommerzielle Nutzung; veränderte Fassungen des Modells müssen unter derselben Lizenz weitergegeben werden. Das Cantorium nutzt es unverändert."
+    },
+    "deepfilternet3": {
+      "about": "Entfernt Raumrauschen und Brummen aus Takes.",
+      "attribution": "DeepFilterNet3 von Hendrik Schröter und Mitwirkenden, MIT oder Apache-2.0."
+    },
+    "mmsFa": {
+      "about": "Findet, wo jede Silbe des Liedtexts gesungen wird, in vielen Sprachen, auch Polnisch.",
+      "attribution": "MMS (Massively Multilingual Speech) von Meta AI; Modell zur erzwungenen Ausrichtung von Mahmoud Ashraf; lizenziert unter CC BY-NC 4.0: nur nicht-kommerzielle Nutzung."
+    },
+    "bigvganV2": {
+      "about": "Ein universeller neuronaler Vocoder.",
+      "attribution": "BigVGAN von NVIDIA, MIT-Lizenz.",
+      "reason": "Nicht enthalten: BigVGAN v2 nimmt keine Tonhöhe entgegen, kann also allein keine geänderte Tonhöhe singen, und es gibt keinen offiziellen ONNX-Export. Es ist der freizügige Kandidat für Stufe C, sobald es eine Fassung mit Tonhöhe gibt."
+    },
+    "pcDdsp": {
+      "about": "Ein leichter neuronaler Gesangs-Vocoder (DDSP, CombSub).",
+      "attribution": "pc-ddsp von yxlllc, MIT-Lizenz.",
+      "reason": "Nicht enthalten: Es gibt keine veröffentlichten Gewichte. Es ist die freizügige Alternative für Stufe C: CombSub außerhalb der App mit dem Trainingscode von pc-ddsp auf eigenen Aufnahmen trainieren und nach ONNX exportieren."
+    }
+  }
+}

@@ -4,7 +4,7 @@
  * `InferenceSession` of onnxruntime-web) and in the Node checks (ORT's WASM backend in Node). Pure types and two helpers.
  */
 
-export type TensorType = 'float32' | 'float64' | 'int64' | 'int32';
+type TensorType = 'float32' | 'float64' | 'int64' | 'int32';
 
 export interface TensorData {
   readonly type: TensorType;

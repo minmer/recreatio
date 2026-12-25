@@ -13,12 +13,12 @@ import type { AreaRow } from '../areas/area';
 import type { Ring } from '../core/keys';
 
 import { WorkspaceError } from '../core/session';
-import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '../library/library';
+import { openLibraries, type LibraryKind } from '../library/library';
 import { hasKey, useT, type T } from '../core/i18n';
 import { ask } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import {
-  aiLinkOf, createAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts,
+  aiCollections, aiLinkOf, aiPartKind, createAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts,
   type AiAccessList, type AiAccessRow, type AiPart
 } from './aiAccess';
 import { day, ManageLink, said } from './aiView';
@@ -63,11 +63,11 @@ export function AiAccessPanel({ area, ring }: { area: AreaRow; ring: Ring | null
       try {
         const next = await reload();
         listed = true;
-        const rows = (await loadLibraries()).libraries.filter((r) => r.areaId === area.areaId);
-        const named = ring === null ? rows.map((r) => ({ ...r, name: t(`aiAccess.part.${libraryKindOf(r)}`) })) : await openLibraries(ring, rows);
+        const rows = (await aiCollections()).filter((r) => r.areaId === area.areaId);
+        const named = ring === null ? rows.map((r) => ({ ...r, name: t(`aiAccess.part.${aiPartKind(r)}`) })) : await openLibraries(ring, rows);
         if (!alive) return;
         setContainers(named
-          .map((r) => ({ libraryId: r.libraryId, kind: libraryKindOf(r), name: r.name }))
+          .map((r) => ({ libraryId: r.libraryId, kind: aiPartKind(r), name: r.name }))
           .sort((a, b) => PART_ORDER[a.kind] - PART_ORDER[b.kind] || a.name.localeCompare(b.name, 'pl')));
 
         /* Wer hier schreibt und die Karte öffnet, frischt alte Abschriften auf — still, mit Stand. */

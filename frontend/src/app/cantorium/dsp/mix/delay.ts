@@ -4,7 +4,7 @@
  * and analog echoes are. Returns the wet signal only (mono, returned to the centre of the bus). Pure.
  */
 
-export interface DelayOptions {
+interface DelayOptions {
   readonly ms: number;
   /** 0..0.95: the level of each repeat against the one before (before the filters). */
   readonly feedback: number;

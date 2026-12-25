@@ -14,11 +14,15 @@ export interface Obs {
   readonly pitched: Uint8Array;
   /** Pitch in cents where pitched, NaN elsewhere. */
   readonly cents: Float32Array;
+  /** The tracker's voicing probability 0..1 (also below the pitched threshold: a vowel it has not locked on yet). */
+  readonly voicing: Float32Array;
   readonly cls: Uint8Array;
   /** RMS level, dBFS. */
   readonly level: Float32Array;
   /** Onset function 0..1. */
   readonly onset: Float32Array;
+  /** Zero crossings per second. */
+  readonly zcr: Float32Array;
 }
 
 /** A frame counts as pitched from this voicing probability on. */
@@ -36,7 +40,7 @@ export function observe(track: F0Track, features: Features): Obs {
   /* A frame the classifier calls voiced but the tracker left without a pitch stays unpitched; the class is kept as it is. */
   const cls = features.cls.slice(0, n);
   for (let t = 0; t < n; t += 1) if (pitched[t] === 1 && cls[t] !== VOICED) cls[t] = VOICED;
-  return { n, hop: track.hop, pitched, cents, cls, level: features.rmsDb.slice(0, n), onset: features.onset.slice(0, n) };
+  return { n, hop: track.hop, pitched, cents, voicing: track.voiced.slice(0, n), cls, level: features.rmsDb.slice(0, n), onset: features.onset.slice(0, n), zcr: features.zcr.slice(0, n) };
 }
 
 /**
@@ -66,13 +70,6 @@ export function median(values: readonly number[]): number {
   if (v.length === 0) return NaN;
   const m = v.length >> 1;
   return v.length % 2 === 1 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
-}
-
-/** The q-quantile (0..1) of a list (NaN when empty). */
-export function quantile(values: readonly number[], q: number): number {
-  const v = values.filter((x) => !Number.isNaN(x)).sort((a, b) => a - b);
-  if (v.length === 0) return NaN;
-  return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))]!;
 }
 
 /**

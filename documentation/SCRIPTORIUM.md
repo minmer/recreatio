@@ -618,6 +618,13 @@ Sermons: `scriptorium/sermons/` — `sermonModel.ts` (a sermon, its places, shar
 (MCP), `useSermonDesk.ts`, the five modes, `SermonPage.tsx`, `RoomCard.tsx`; page part `pages/parts/sermons.tsx`.
 Service: `backend/Api/Library/` (kind `writing`, one per area, moves within the part).
 
+## Music and the Cantorium (2026-12-25)
+
+A text points at its music with a material of role `music` (a Library `piece` or `score`). The Cantorium records against the
+score's MusicXML in the Library (`LIBRARY.md`, „Nagraj w Cantorium”); a session may also keep the Scriptorium entry it was
+started from (`ScoreSource.scriptorium`), so `cantorium/store/refs.ts` lists it under that text as well. The Scriptorium
+stores nothing of the Cantorium.
+
 ## Checks
 
 - `app-sermon-check.mjs` (2026-12-20): capture, transcript, liturgical day, the four cases in `templates/sermons/` (Sunday from a

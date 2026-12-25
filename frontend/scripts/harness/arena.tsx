@@ -2,7 +2,8 @@
  * 2026-12-24 — THE HARNESS PAGE of `app-wm-arena-check.mjs`: the guardians' arena (`worldmap/play/arena/Arena.tsx`) alone, in a band
  * as wide as the page. Query: scope=tower|s3|s4|s5|s6|star · n=<guardians> · mix=1 (their plinths in mixed outlines) · dark=1 ·
  * motion=full|reduced|off · h=<band height px> · ask=<index> (who asks first; -1: nobody) · won=<0…1> · gave=<i,i> (already came over)
- * · pick=1 (a double click / tap or the chip's button picks a guardian: `picks`) · long=<lives> (g2's life, default 12 of 5 or more).
+ * · pick=1 (a double click / tap or the chip's button picks a guardian: `picks`) · long=<lives> (g2's life, default 12 of 5 or more)
+ * · sectors=<k> (2026-12-25: the guardians in k sectors, in order) · dim=<s,s> (the guardians of these sectors wait: groups mode).
  * Colours (2026-12-25): white, a red one (g3, faded) and a yellow-green one (every sixth) side by side; those who came over green.
  * Lives (2026-12-25, dots): every third one has one taken (light green), g2 a long life (it wraps into rows).
  * `window.__a`: stats (the arena's own counters), raf (requestAnimationFrame callbacks of the whole page), props (now), set(partial),
@@ -11,14 +12,15 @@
  * box, client px, or null while it is not shown), plan(),
  * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now; overlaps without the asker, who
  * stands in front at the centre), spot(id) (where a guardian stands on the screen, page px), lose() (loses the context),
- * drawn() (a digest of what the arena drew last), rest() (the same digest of the props at rest: what a moment must end in), unmount().
+ * drawn() (a digest of what the arena drew last), rest() (the same digest of the props at rest: what a moment must end in), unmount(),
+ * cells() (2026-12-25: every standing guardian's target on the screen, band px, from the last draw).
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useEffect, useState, type ReactNode } from 'react';
 import '../../src/app/ui/ui.css';
 import { Arena, arenaStats, type ArenaProps } from '../../src/app/cogita/worldmap/play/arena/Arena';
 import {
-  arenaFrame, arenaLayout, arenaPlan, figureBoxes, overlaps, projectAt,
+  arenaFrame, arenaLayout, arenaPlan, figureBoxes, hitCells, overlaps, projectAt,
   type ArenaDraw, type ArenaGuardian, type ArenaMoment, type ArenaShape
 } from '../../src/app/cogita/worldmap/play/arena/arenaModel';
 
@@ -52,6 +54,10 @@ const start: ArenaGuardian[] = Array.from({ length: n }, (_, i) => ({
   /* 2026-12-25: white (never conquered) and coloured (conquered: green … red; the faded one red) side by side */
   tone: gaveQ.has(i) ? 1 : i === 3 && n >= 5 ? 0.15 : i % 6 === 5 ? 0.7 : null
 }));
+/* 2026-12-25 — sectors and waiting ones (groups mode). */
+const sectorsQ = Math.max(0, Number(q.get('sectors') ?? 0));
+const dimQ = new Set((q.get('dim') ?? '').split(',').filter((s) => s !== '').map(Number));
+if (sectorsQ > 0) start.forEach((g, i) => { const sector = Math.floor((i * sectorsQ) / n); start[i] = { ...g, sector, ...(dimQ.has(sector) && !g.gaveWay ? { dim: true } : {}) }; });
 const askQ = Number(q.get('ask') ?? 0);
 
 type Spark = { x: number; y: number; score: number };
@@ -69,13 +75,14 @@ interface H {
   gaveWay: (ids: string[]) => ArenaMoment;
   ask: (id: string | null) => void;
   plan: () => ReturnType<typeof arenaPlan>;
-  layout: () => { rows: number; h: number; col: number; spots: { id: string; x: number; y: number; fx: number; fy: number; row: number; shape: string }[]; floor: string };
+  layout: () => { rows: number; h: number; col: number; kind: string; sectors: number; tiers: number; px: number; spots: { id: string; x: number; y: number; fx: number; fy: number; row: number; shape: string; sector: number }[]; floor: string };
   boxes: () => { boxes: ReturnType<typeof figureBoxes>; overlaps: [string, string][] };
   spot: (id: string) => { x: number; y: number } | null;
   lose: () => boolean;
   drawn: () => string | null;
   rest: () => string;
   unmount: () => void;
+  cells: () => ReturnType<typeof hitCells> | null;
   ready: boolean;
 }
 const H = (window as unknown as { __a: H }).__a = {
@@ -129,7 +136,7 @@ H.plan = () => arenaPlan(H.props.moment, {}, document.querySelector('.cg-arena')
 const band = (): DOMRect => (document.querySelector('.cg-arena') as HTMLElement).getBoundingClientRect();
 H.layout = () => {
   const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
-  return { rows: L.rows, h: L.h, col: L.col, floor: H.props.scope === 'tower' ? 'round' : `${(H.props.scope as ArenaShape).sides}`, spots: L.spots.map((s) => ({ id: s.id, x: s.x, y: s.y, fx: s.fx, fy: s.fy, row: s.row, shape: s.shapeKey })) };
+  return { rows: L.rows, h: L.h, col: L.col, kind: L.kind, sectors: L.sectors, tiers: L.tiers.length, px: L.px, floor: H.props.scope === 'tower' ? 'round' : `${(H.props.scope as ArenaShape).sides}`, spots: L.spots.map((s) => ({ id: s.id, x: s.x, y: s.y, fx: s.fx, fy: s.fy, row: s.row, shape: s.shapeKey, sector: s.sector })) };
 };
 H.boxes = () => {
   const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
@@ -167,6 +174,12 @@ const digest = (d: ArenaDraw): string => JSON.stringify({
   water: d.water.filter((w) => w.a > 0.01).map((w) => [r3(w.level), r3(w.a)])
 });
 H.drawn = () => (arenaStats.last === null ? null : digest(arenaStats.last));
+H.cells = () => {
+  const d = arenaStats.last;
+  if (d === null) return null;
+  const r = band();
+  return hitCells(arenaLayout(H.props.scope, H.props.guardians, r.width, r.height), d);
+};
 H.rest = () => {
   const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
   return digest(arenaFrame({ layout: L, guardians: H.props.guardians, moment: null, plan: null, ask: { from: null, to: H.props.asking, since: -Infinity }, won: { from: H.props.won, to: H.props.won }, skipped: -Infinity, motion: H.props.motion, dark: H.props.dark }, performance.now()));

@@ -147,7 +147,9 @@ for (const theme of ['light', 'dark']) {
   const src = await readFile('src/app/cogita/worldmap/WorldPillars.tsx', 'utf8');
   /* 2026-11-10 (Eigentümer): der Stern mitten auf dem Turm verschiebt den Namen nicht; Namen brechen um. */
   check('top: the star floats upright above the tower (its shadow on the top); the name inside the top circle, tilted with it, not moved by the star, wrapped onto lines', [has(src, 'drawStar(ctx, X, Yt - sr * 2.6 * v.lift, sr,'), has(src, 'ctx.translate(X, Yt);'), has(src, 'ctx.scale(1, v.fore);'), has(src, 'const rows = wrapText(ctx, p.label, rx * 1.6, rx > 40 ? 3 : 2);')], [true, true, true, true]);
-  check('top: levels as wide parts of the top (the outer half of the radius); conquered: the ring shows how all cards sit; no dot', [has(src, 'const RING_IN = 0.5;'), has(src, 'if (a.conquered && all > 0)'), has(src, 'ctx.ellipse(X, dotAt,')], [true, true, false]);
+  /* 2026-12-25 (the owner: a conquered tower "is looking like everything else") — its ring is now fully lit and unbroken, as in 3D;
+     how well it is held is the banner's colour (was: an arc as long as the share of cards known). */
+  check('top: levels as wide parts of the top (the outer half of the radius); conquered: one full lit ring; no dot', [has(src, 'const RING_IN = 0.5;'), has(src, 'if (a.conquered && (all > 0 || p.levels > 0))'), has(src, 'band(-Math.PI / 2, Math.PI * 1.5,'), has(src, 'ctx.ellipse(X, dotAt,')], [true, true, true, false]);
   check('trees: upright near (trunk and crown, sorted with the pillars), flat far — larger', [has(src, 'treesUpTo(dp)'), has(src, 'treesUpTo(Infinity)'), has(src, 'layer.flat !== '), has(src, 'const TREE_SIZE = 12;')], [true, true, true, true]);
   check('phone: two fingers moved up or down together tilt the map', has(src, 'const fore = two.current.cam.fore + ((a.y + b.y) / 2 - two.current.my) * 0.004;'), true);
   /* r7: the narrow-screen squeeze of the old map is gone (the map puts its panels below the stage). */

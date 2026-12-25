@@ -579,6 +579,22 @@ the same library changes nothing.
      or chosen by the card from the length.
 3. Later still: bars as places in a score (`t. 12–16`, `cz. 2`, `zwr. 3`), and showing MusicXML as notation.
 
+### The Cantorium and the Library (2026-12-25)
+
+The Cantorium (CANTORIUM.md) records against the Library's scores and publishes into it; the Library stores nothing of the
+Cantorium.
+
+- **„Nagraj w Cantorium”** stands at every MusicXML file (.musicxml, .xml, .mxl) of a `score` work (`MusicFiles.tsx`). It opens
+  `#/workspace/cantorium/nowa?nuty=<library>~<entry>~<item>`. The new session copies that file, sealed in the studio, and keeps
+  `{ libraryId, entryId, fileId, version }` and the file's SHA-256, so it always knows which version it was recorded against.
+- **„Nagrania w Cantorium”** under the files of a score lists the sessions of every studio this account may read that recorded
+  against this work, each with its tracks and takes and whether it used the current score file
+  (`cantorium/links/ScoreRecordings.tsx` over `cantorium/store/refs.ts`, loaded lazily; nothing is stored in the Library).
+  Readers who cannot open a studio see nothing of it.
+- **Publishing a mix** makes an ordinary `recording` work: the mix as the whole track, stems as voice tracks, linked to its
+  `piece` when one is chosen (`cantorium/store/publish.ts`). From then on it is a Library recording like any other: Cogita
+  episodes and pages use it, and moving it moves its files.
+
 ## Quotes from a book
 
 The usual way of collecting quotes:

@@ -46,8 +46,6 @@ export const SILENCE = 0;
 export const VOICED = 1;
 export const UNVOICED = 2;
 export const BREATH = 3;
-export type FrameClass = typeof SILENCE | typeof VOICED | typeof UNVOICED | typeof BREATH;
-
 /** Frame features at the analysis hop (`dsp/features.ts`). */
 export interface Features {
   readonly hop: number;
@@ -109,7 +107,7 @@ export interface Alignment {
   readonly method: 'hmm' | 'dtw' | 'free';
 }
 
-export type TransitionKind = 'none' | 'preparation' | 'overshoot' | 'scoop' | 'fall' | 'glide';
+type TransitionKind = 'none' | 'preparation' | 'overshoot' | 'scoop' | 'fall' | 'glide';
 
 export interface Transition {
   readonly kind: TransitionKind;
@@ -194,7 +192,7 @@ export interface RegionEdit {
  * A note split or merged by hand: the note list of the analysis is changed only through these (`dsp/editList.ts`), so a new
  * analysis of the same take keeps them.
  */
-export interface NoteSplit {
+interface NoteSplit {
   readonly note: string;
   readonly at: number;
 }
@@ -281,6 +279,9 @@ export interface DetectedKey {
   readonly scale: readonly number[];
 }
 
+/** The version of the stored analysis (bumped when its shape or its algorithm changes): here, so the main thread can read the cache without loading the pipeline. */
+export const ANALYSIS_VERSION = 1;
+
 /** Everything analysis says about one take — versioned by algorithm (`ANALYSIS_VERSION`), so it can always be recomputed. */
 export interface TakeAnalysis {
   readonly v: number;
@@ -295,4 +296,14 @@ export interface TakeAnalysis {
   readonly key: DetectedKey | null;
   /** How long each stage took, ms. */
   readonly timing: Readonly<Record<string, number>>;
+  /** Lyrics option A checked against option B (`align/lyricCheck.ts`): absent when option A did not run. */
+  readonly lyrics?: LyricCheck;
+}
+
+/** How lyrics option A (the MMS aligner) and option B (the frame classes) met in one take: notes where they agreed, notes A moved,
+ *  notes left for review. */
+export interface LyricCheck {
+  readonly agreed: number;
+  readonly moved: number;
+  readonly disputed: number;
 }

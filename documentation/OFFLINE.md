@@ -86,3 +86,16 @@ they take, clears temporary copies and switches signing in without the internet.
 **The price of signing in without a network:** whoever has the device and can open its key store can try passwords without
 asking the service (Argon2id, 64 MiB each). It is therefore only on where something was chosen to be kept, and the storage
 page says so.
+
+## The Cantorium on this device (2026-12-25)
+
+- **Takes while recording** go into OPFS in chunks (`cantorium/engine/opfs.ts`, `chunks.ts`) before they are sealed and
+  uploaded; after a crash or a closed tab the studio offers them again (`engine/recovery.ts`) and deletes a chunk only after
+  the take is saved. Without OPFS (Firefox private windows, old Safari) the chunks go into IndexedDB.
+- **Models** (ONNX weights and the ONNX Runtime) come from our own origin, never a CDN, the first time with their size and
+  progress, and stay in Cache Storage `cantorium-models-v1`, each file checked by SHA-256 (`cantorium/models/loader.ts`); they
+  can also be installed from a file. They are not in the build (`frontend/scripts/cantorium-models.mjs` fetches them into
+  `public/cantorium/models/`, git-ignored; `vite.config.ts` drops them from `dist` unless `CANTORIUM_MODELS=1`). Every
+  model has a model-free fallback, so the Cantorium works without them.
+- **Analysis caches and renders** are sealed files of the studio, opened through the studio's store (`fileBlob`); a
+  stale or unreadable analysis is simply made again. Practice mode stores nothing.

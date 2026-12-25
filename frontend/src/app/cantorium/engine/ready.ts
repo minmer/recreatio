@@ -60,12 +60,12 @@ export interface ReadyFacts {
 }
 
 /** A calibration counts for 30 days. */
-export const CALIBRATION_DAYS = 30;
+const CALIBRATION_DAYS = 30;
 /** Spread of the five runs above which the calibration is not trusted (ms). */
 export const SPREAD_WARN_MS = 1;
 /** Free space: below this nothing can be recorded safely; below the second a warning (bytes). */
-export const SPACE_FAIL = 200e6;
-export const SPACE_WARN = 1e9;
+const SPACE_FAIL = 200e6;
+const SPACE_WARN = 1e9;
 
 const DAY = 86_400_000;
 
@@ -76,10 +76,10 @@ export function sameDevices(profile: DeviceProfile, inputId: string | null, outp
   return input && output;
 }
 
-export type CalibrationState = 'none' | 'otherDevices' | 'otherRate' | 'old' | 'unsteady' | 'fresh';
+type CalibrationState = 'none' | 'otherDevices' | 'otherRate' | 'old' | 'unsteady' | 'fresh';
 
 /** Is the stored calibration good for these devices, at this rate, now? */
-export function calibrationState(profile: DeviceProfile | null, f: Pick<ReadyFacts, 'inputId' | 'outputId' | 'sampleRate' | 'inputs' | 'outputs' | 'now'>): CalibrationState {
+function calibrationState(profile: DeviceProfile | null, f: Pick<ReadyFacts, 'inputId' | 'outputId' | 'sampleRate' | 'inputs' | 'outputs' | 'now'>): CalibrationState {
   if (profile === null) return 'none';
   const inLabel = f.inputs.find((d) => d.id === (f.inputId ?? 'default'))?.label;
   const outLabel = f.outputs.find((d) => d.id === (f.outputId ?? 'default'))?.label;
@@ -92,7 +92,7 @@ export function calibrationState(profile: DeviceProfile | null, f: Pick<ReadyFac
 }
 
 /** Recording minutes that fit into `bytes` (raw chunks while recording + the FLAC kept: ≈ 4 + 1.5 bytes per sample). */
-export const minutesIn = (bytes: number, sr: number, channels: number): number => Math.floor(bytes / (sr * channels * 5.5 * 60));
+const minutesIn = (bytes: number, sr: number, channels: number): number => Math.floor(bytes / (sr * channels * 5.5 * 60));
 
 export function readyCheck(f: ReadyFacts): { readonly items: ReadyItem[]; readonly ready: boolean } {
   const items: ReadyItem[] = [];

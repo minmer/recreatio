@@ -4,7 +4,9 @@
  * ignored: the pitch is first put through a running median over one vibrato period (the take's own rate, from the
  * autocorrelation of its long stretches), which gives back the center line of a vibrato and keeps a step sharp; the steps are then
  * found by optimal partitioning (least squares plus a penalty per segment, minimum length 50 ms). Neighbours closer than 45 ct
- * are merged again; a short glide or scoop belongs to the note it lands on. Pure.
+ * are merged again (20 ct where the voice starts anew between them); a short glide or scoop belongs to the note it lands on, a piece under 80 ms between two notes and between
+ * their pitches to the neighbour nearer in pitch. Level dips that repeat with the vibrato (its amplitude modulation) are not consonants, and a voicing dropout of up
+ * to 15 ms without hiss (a murmur opening into its vowel) does not end a stretch. Pure.
  */
 
 import type { Obs } from './obs';
@@ -13,14 +15,20 @@ import { UNVOICED } from '../types';
 
 /** Gaps up to this many frames inside a voiced stretch are bridged (tracker dropouts), unless they are an unvoiced consonant. */
 const BRIDGE = 3;
+/** A gap frame is an unvoiced consonant (hiss) only above this zero-crossing rate (per second); below it is the voice itself. */
+const HISS_ZCR = 3000;
 /** Shortest pitched stretch that can be a note (frames). */
 const MIN_RUN = 12;
 /** Shortest segment of the partitioning (frames). */
 const MIN_SEG = 10;
 /** Penalty per segment, cents² · frames. */
 const BETA = 10000;
+/** Pieces shorter than this between notes of one voiced stretch are transitions, not notes (frames, 80 ms). */
+const MIN_NOTE = 16;
 /** Neighbours closer than this are one note (cents). */
 const MERGE_CENTS = 45;
+/** ... unless the voice starts anew between them (an onset, a voicing dropout): then only closer than this (cents). */
+const MERGE_CENTS_ATTACK = 20;
 /** A level dip of this depth inside a voiced stretch splits it (dB). */
 const DIP_DB = 5;
 
@@ -33,7 +41,7 @@ function bridged(obs: Obs, from: number, to: number): Uint8Array {
     if (obs.pitched[t] !== 1) continue;
     if (last >= 0 && t - last > 1 && t - last - 1 <= BRIDGE) {
       let unvoiced = false;
-      for (let k = last + 1; k < t; k += 1) if (obs.cls[k] === UNVOICED) unvoiced = true;
+      for (let k = last + 1; k < t; k += 1) if (obs.cls[k] === UNVOICED && obs.zcr[k]! >= HISS_ZCR) unvoiced = true;
       if (!unvoiced && Math.abs(obs.cents[t]! - obs.cents[last]!) < 80) for (let k = last + 1; k < t; k += 1) m[k] = 1;
     }
     last = t;
@@ -117,8 +125,30 @@ function takeVibratoPeriod(obs: Obs, runs: readonly [number, number][]): number 
   return periods.length === 0 ? 0 : Math.round(median(periods));
 }
 
-/** Split points at level dips (voiced consonants) inside [a, b). */
-function levelDips(obs: Obs, a: number, b: number): number[] {
+/**
+ * Whether the level dip at frame `i` repeats one vibrato period earlier or later at the same depth while the pitch swings: the
+ * level of a vibrato rises and falls with the pitch (harmonics passing the formants), a consonant does not repeat.
+ */
+function vibratoDip(obs: Obs, L: Float64Array, a: number, i: number, period: number): boolean {
+  if (period <= 0) return false;
+  let lo = Infinity, hi = -Infinity;
+  for (let k = Math.max(0, i - (period >> 1)); k <= Math.min(L.length - 1, i + (period >> 1)); k += 1) {
+    const c = obs.cents[a + k]!;
+    if (Number.isNaN(c)) continue;
+    lo = Math.min(lo, c); hi = Math.max(hi, c);
+  }
+  if (!(hi - lo >= 40)) return false;
+  for (const at of [i - period, i + period]) {
+    if (at - 4 < 0 || at + 4 >= L.length) continue;
+    let low = Infinity, pitched = true;
+    for (let k = at - 4; k <= at + 4; k += 1) { low = Math.min(low, L[k]!); if (obs.pitched[a + k] !== 1) pitched = false; }
+    if (pitched && low <= L[i]! + 2.5) return true;
+  }
+  return false;
+}
+
+/** Split points at level dips (voiced consonants) inside [a, b); dips that come with the vibrato are not consonants. */
+function levelDips(obs: Obs, a: number, b: number, period: number): number[] {
   const L = new Float64Array(b - a);
   for (let t = a; t < b; t += 1) {
     let s = 0, c = 0;
@@ -131,9 +161,16 @@ function levelDips(obs: Obs, a: number, b: number): number[] {
     let left = -Infinity, right = -Infinity;
     for (let k = Math.max(0, i - 30); k < i; k += 1) left = Math.max(left, L[k]!);
     for (let k = i + 1; k < Math.min(L.length, i + 31); k += 1) right = Math.max(right, L[k]!);
-    if (Math.min(left, right) - L[i]! >= DIP_DB && (out.length === 0 || a + i - out[out.length - 1]! >= MIN_SEG)) out.push(a + i);
+    if (Math.min(left, right) - L[i]! < DIP_DB || vibratoDip(obs, L, a, i, period)) continue;
+    if (out.length === 0 || a + i - out[out.length - 1]! >= MIN_SEG) out.push(a + i);
   }
   return out;
+}
+
+/** Whether the voice starts anew near frame `at`: an onset peak or a voicing dropout within 20 ms. */
+function attackAt(obs: Obs, at: number): boolean {
+  for (let t = Math.max(0, at - 4); t <= Math.min(obs.n - 1, at + 4); t += 1) if (obs.pitched[t] !== 1 || obs.onset[t]! >= 0.4) return true;
+  return false;
 }
 
 /** Whether the curve over [a, b) runs one way (a glide or a scoop) rather than holding a pitch. */
@@ -158,7 +195,7 @@ export function segmentNotes(obs: Obs, from = 0, to = obs.n, vibrato?: number): 
     /* First the dips (consonants), then the steps inside each part. */
     const parts: [number, number][] = [];
     let start = ra;
-    for (const d of levelDips(obs, ra, rb)) { if (d - start >= MIN_SEG) { parts.push([start, d]); start = d; } }
+    for (const d of levelDips(obs, ra, rb, period)) { if (d - start >= MIN_SEG) { parts.push([start, d]); start = d; } }
     if (rb - start >= MIN_SEG || parts.length === 0) parts.push([start, rb]);
     else parts[parts.length - 1] = [parts[parts.length - 1]![0], rb];
     for (const [pa, pb] of parts) {
@@ -173,7 +210,8 @@ export function segmentNotes(obs: Obs, from = 0, to = obs.n, vibrato?: number): 
       while (merged && segs.length > 1) {
         merged = false;
         for (let k = 0; k + 1 < segs.length; k += 1) {
-          if (Math.abs(segs[k]!.m - segs[k + 1]!.m) < MERGE_CENTS) {
+          const limit = attackAt(obs, pa + segs[k]!.b) ? MERGE_CENTS_ATTACK : MERGE_CENTS;
+          if (Math.abs(segs[k]!.m - segs[k + 1]!.m) < limit) {
             const a = segs[k]!.a, b = segs[k + 1]!.b;
             segs.splice(k, 2, { a, b, m: medianIn(raw, a, b) });
             merged = true;
@@ -197,7 +235,23 @@ export function segmentNotes(obs: Obs, from = 0, to = obs.n, vibrato?: number): 
           break;
         }
       }
-      segs = segs.filter((sg) => sg.b - sg.a >= 4);
+      /*
+       * A short piece between two notes whose pitch lies between theirs is the way from one to the other (a transition, a vibrato
+       * trough at a legato boundary): it joins the neighbour nearer in pitch. A short note at the end of a stretch stays.
+       */
+      merged = true;
+      while (merged && segs.length > 2) {
+        merged = false;
+        for (let k = 1; k + 1 < segs.length; k += 1) {
+          const sg = segs[k]!, prev = segs[k - 1]!, next = segs[k + 1]!;
+          const between = sg.m >= Math.min(prev.m, next.m) - 10 && sg.m <= Math.max(prev.m, next.m) + 10;
+          if (sg.b - sg.a >= MIN_NOTE || !between) continue;
+          if (Math.abs(sg.m - next.m) <= Math.abs(sg.m - prev.m)) segs.splice(k, 2, { a: sg.a, b: next.b, m: medianIn(raw, sg.a, next.b) });
+          else segs.splice(k - 1, 2, { a: prev.a, b: sg.b, m: medianIn(raw, prev.a, sg.b) });
+          merged = true;
+          break;
+        }
+      }
       for (const sg of segs) spans.push([pa + sg.a, pa + sg.b]);
     }
   }

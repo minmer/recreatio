@@ -28,6 +28,11 @@
  *   robust     one WebGL context per mount (its own canvas, created in the effect, disposed with `forceContextLoss` on unmount);
  *              no WebGL, or a lost context: the same arena as a flat SVG picture (`ArenaFlat`, fading only); pixel ratio ≤ 2
  *   words      none in the picture; the chip, and the guardians for screen readers (`cogitaArena.*`, visually hidden)
+ *   all        2026-12-25 (owner: "I asked you to have all the guardians for all the towers … still I see only 6") — every guardian of the
+ *              run stands here: up to ARC_MAX in the arc, more on the tiers of an amphitheatre (one stand per `sector`, an aisle
+ *              between; `arenaModel.tiersLayout`); a waiting one (`dim`, groups mode) paler with one short bar; every standing guardian
+ *              has a target of at least HIT_PX (`hitCells`); a double tap on a waiting one asks the host for him (`onPick`: his group
+ *              comes after the open question)
  * </code>
  * The lead waits for a moment with `arenaPlan(moment, { weak }, motion).total` (ms after `since`), then `askMs(true, motion)`.
  */
@@ -167,12 +172,12 @@ export function Arena(p: ArenaProps) {
 
   /* The layout changes only with the scope, the guardians (who, which outline, their order) and the band's size. */
   const scopeKey = p.scope === 'tower' ? 'tower' : `${p.scope.sides}:${p.scope.star ? 1 : 0}`;
-  const memberKey = p.guardians.map((g) => `${g.id}:${g.shape.sides}:${g.shape.star ? 1 : 0}`).join(',');
+  const memberKey = p.guardians.map((g) => `${g.id}:${g.shape.sides}:${g.shape.star ? 1 : 0}:${g.sector ?? 0}`).join(',');
   const layout = useMemo(
     () => (size === null || size.w < 2 || size.h < 2 ? null : arenaLayout(propsRef.current.scope, propsRef.current.guardians, size.w, size.h)),
     [scopeKey, memberKey, size] // eslint-disable-line react-hooks/exhaustive-deps -- the keys stand for scope and guardians
   );
-  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
+  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.dim === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
   const momentKey = p.moment === null ? '' : `${p.moment.kind}|${p.moment.since}|${p.moment.tower}|${(p.moment.putOut ?? []).join(',')}|${(p.moment.gaveWay ?? []).join(',')}`;
 
   /** The chip follows its guardian (every frame while he walks): transform only, no React state. */
@@ -395,7 +400,8 @@ export function Arena(p: ArenaProps) {
   return (
     <div ref={root} className={`cg-arena${p.dark ? ' is-dark' : ''}${p.className === undefined ? '' : ` ${p.className}`}`} role="group" aria-label={label}
       tabIndex={0} onClick={onClick} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onKeyDown={onKeyDown}
-      data-arena={mode} data-arena-rows={layout?.rows ?? 0} data-arena-n={n}>
+      data-arena={mode} data-arena-rows={layout?.rows ?? 0} data-arena-n={n} data-arena-kind={layout?.kind} data-arena-sectors={layout?.sectors ?? 0}
+      data-arena-dim={p.guardians.filter((x) => x.dim === true).length}>
       <div ref={glBox} className="cg-arena-gl" aria-hidden="true" />
       <div ref={sparkEl} className="cg-arena-spark" aria-hidden="true" data-arena-spark="" />
       {nx !== undefined && chip?.id !== nx.id && <div ref={nextEl} key={nx.id} className="cg-arena-next" aria-hidden="true" data-arena-next={nx.id}><span className="cg-arena-next-word">{t('cogitaArena.next')}</span></div>}
@@ -406,6 +412,7 @@ export function Arena(p: ArenaProps) {
             <p className="wk-above-title">{g.name}</p>
             {p.asking === g.id && !g.gaveWay && <p className="wk-above-line" data-arena-chip-asks="">{t('cogitaArena.chip.asks')}</p>}
             {nx?.id === g.id && <p className="wk-above-line" data-arena-chip-next="">{t('cogitaArena.chip.next')}</p>}
+            {g.dim === true && !g.gaveWay && <p className="wk-above-line" data-arena-chip-waits="">{t('cogitaArena.chip.waits')}</p>}
             {!g.gaveWay && <p className="wk-above-line" data-arena-chip-questions={g.lights}>{t('cogitaArena.chip.questions', { count: g.lights })}</p>}
             {!g.gaveWay && g.warm > 0 && <p className="wk-above-line" data-arena-chip-strength={g.warm}>{t('cogitaArena.chip.strength', { count: g.warm })}</p>}
             <p className="wk-above-line" data-arena-chip-known={g.gaveWay ? 'side' : g.tone == null ? 'open' : g.tone.toFixed(2)}>{t(knownKey(g))}</p>
@@ -425,6 +432,7 @@ export function Arena(p: ArenaProps) {
                 : x.faded === true ? t('cogitaArena.faded', { name: x.name, count: x.lights })
                   : t('cogitaArena.guardian', { name: x.name, count: x.lights })}
             {!x.gaveWay && x.warm > 0 ? ` ${t('cogitaArena.chip.strength', { count: x.warm })}` : ''}
+            {x.dim === true && !x.gaveWay ? ` ${t('cogitaArena.chip.waits')}` : ''}
             {nx?.id === x.id ? ` ${t('cogitaArena.chip.next')}` : ''}
           </li>
         ))}

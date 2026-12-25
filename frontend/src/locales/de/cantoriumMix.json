@@ -1,0 +1,384 @@
+{
+  "console": "Mischpult",
+  "narrow": "Die Ketten der Spuren öffnen sich auf einem größeren Bildschirm. Hier kannst du den Mix abspielen und Fader, Stumm und Solo setzen.",
+  "noTracks": "Diese Sitzung hat noch keine Spuren.",
+  "readOnly": "Du kannst dieses Studio nur lesen: Der Mix spielt und lässt sich exportieren, aber Änderungen werden nicht gespeichert.",
+  "unrendered": {
+    "one": "{count} Spur spielt ohne ihre Korrekturen: Sie werden noch gerendert oder liessen sich hier nicht rendern.",
+    "other": "{count} Spuren spielen ohne ihre Korrekturen: Sie werden noch gerendert oder liessen sich hier nicht rendern."
+  },
+  "transport": {
+    "play": "Abspielen",
+    "pause": "Pause",
+    "seek": "Stelle im Mix",
+    "time": "{at} / {length}"
+  },
+  "loud": {
+    "line": "{lufs} · {tp}",
+    "mixing": "Wird neu gemischt…",
+    "demoDid": "Demo: um {gain} auf −14 LUFS gebracht",
+    "masterDid": "Master: um {gain} leiser, um unter der Decke zu bleiben",
+    "masterAsIs": "Master: wie gemischt, ohne Limiter",
+    "integrated": "Integrierte Lautheit",
+    "truePeak": "True Peak",
+    "shortTerm": "Lauteste 3 s",
+    "momentary": "Lauteste 400 ms",
+    "range": "Lautheitsbereich",
+    "normalised": "Verstärkung zum Ziel",
+    "limited": "Limiter, tiefster Eingriff"
+  },
+  "target": {
+    "demo": "Demo",
+    "master": "Master",
+    "demoNote": "−14 LUFS integriert und höchstens −1 dBTP: fertig zum Teilen.",
+    "masterNote": "Keine Lautheitsnormalisierung und kein Limiter: zum Mastern anderswo. Nur wenn eine Spitze die Decke überschreiten würde, wird der ganze Mix leiser.",
+    "masterCeiling": "Beim Master arbeitet der Limiter nicht; die Decke ist nur die höchste Spitze, die der ganze Mix erreichen darf."
+  },
+  "file": {
+    "title": "Datei",
+    "exports": "Exportieren…",
+    "publish": "In der Bibliothek veröffentlichen…",
+    "session": "Sitzung als Datei…",
+    "import": "Sitzung importieren…"
+  },
+  "role": {
+    "lead": "Lead",
+    "harmony": "Harmonie",
+    "bass": "Bass",
+    "vp": "Vocal Percussion",
+    "double": "Dopplung",
+    "extra": "Weitere Stimme"
+  },
+  "state": {
+    "raw": "Wie aufgenommen",
+    "corrected": "Korrigiert",
+    "unrendered": "Korrekturen nicht gerendert",
+    "rendering": "Korrekturen werden gerendert",
+    "loading": "Wird geöffnet",
+    "empty": "Kein Take"
+  },
+  "strip": {
+    "meter": "Pegel von {name}",
+    "gain": "Fader",
+    "pan": "Panorama",
+    "mute": "{name} stumm",
+    "solo": "{name} solo",
+    "muteShort": "M",
+    "soloShort": "S",
+    "peak": "Spitze {db}"
+  },
+  "pan": {
+    "center": "Mitte",
+    "left": "L {value}",
+    "right": "R {value}"
+  },
+  "bus": {
+    "title": "Summe",
+    "meter": "Pegel des Mixes",
+    "target": "Ziel"
+  },
+  "chain": {
+    "title": "Kette von {name}",
+    "reset": "Auf Standard zurücksetzen"
+  },
+  "part": {
+    "highpass": "Hochpass",
+    "declick": "Klicks und Plosive",
+    "denoise": "Entrauschen",
+    "breath": "Atem",
+    "deess": "De-Esser",
+    "leveling": "Pegelausgleich",
+    "eq": "EQ",
+    "comp": "Kompressor",
+    "saturation": "Sättigung",
+    "sends": "Sends",
+    "vp": "Vocal Percussion",
+    "kick": "Kick-Verstärkung",
+    "sub": "Suboktave",
+    "reverb": "Hall",
+    "delay": "Echo",
+    "glue": "Glue-Kompressor",
+    "limiter": "Limiter"
+  },
+  "field": {
+    "frequency": "Frequenz",
+    "mix": "Anteil",
+    "maxReduction": "Höchstens",
+    "lowerBy": "Absenken um",
+    "bandFrom": "Von",
+    "bandTo": "Bis",
+    "thresholdRel": "Schwelle",
+    "range": "Bereich",
+    "amount": "Stärke",
+    "gain": "Verstärkung",
+    "q": "Breite (Q)",
+    "ratio": "Verhältnis",
+    "attack": "Attack",
+    "release": "Release",
+    "knee": "Knie",
+    "makeup": "Aufholverstärkung",
+    "drive": "Drive",
+    "reverbSend": "Zum Hall",
+    "delaySend": "Zum Echo",
+    "gridPercent": "Zum Raster",
+    "grid": "Raster",
+    "attackShape": "Anschlag",
+    "sustainShape": "Ausklang",
+    "level": "Pegel",
+    "busGain": "Summenpegel",
+    "length": "Länge",
+    "preDelay": "Vorverzögerung",
+    "return": "Rückweg",
+    "time": "Zeit",
+    "feedback": "Rückkopplung",
+    "ceiling": "Decke"
+  },
+  "did": {
+    "declick": "Letzter Mix: Klicks repariert {clicks}, Plosive gemildert {plosives}",
+    "denoise": {
+      "room": "Letzter Mix: Rauschprofil aus dem Raumklang",
+      "take": "Letzter Mix: Rauschprofil aus den leisen Stellen des Takes",
+      "none": "Letzter Mix: kein Rauschen zum Entfernen gefunden"
+    },
+    "denoiseModel": "Letzter Lauf: Das Modell hat die Stimme um bis zu {db} abgesenkt",
+    "breaths": {
+      "one": "Letzter Mix: {count} Atemzug abgesenkt",
+      "other": "Letzter Mix: {count} Atemzüge abgesenkt"
+    },
+    "deess": "Letzter Mix: Zischlaute um bis zu {db} abgesenkt",
+    "leveling": "Letzter Mix: von {from} bis {to}",
+    "comp": "Letzter Mix: Pegelreduktion {stages}",
+    "kicks": {
+      "one": "Letzter Mix: {count} Kick verstärkt",
+      "other": "Letzter Mix: {count} Kicks verstärkt"
+    }
+  },
+  "denoise": {
+    "method": "Verfahren",
+    "gating": "Spektrales Gating",
+    "model": "Modell (DeepFilterNet3)",
+    "running": "Das Modell entrauscht diese Spur auf diesem Gerät…",
+    "deepCut": "Das Modell hat in die Stimme selbst eingegriffen (bis zu {db}). Hör dir beides an, bevor du es behältst; bei gehaltenen Vokalen ist das eigene Gating der Kette oft schonender.",
+    "previewModel": "Anhören: Modell, 8 s",
+    "previewGating": "Anhören: spektrales Gating, 8 s"
+  },
+  "eq": {
+    "preset": "Vorgabe",
+    "own": "Eigene Bänder",
+    "type": "Bandtyp",
+    "remove": "Entfernen",
+    "add": "Band hinzufügen",
+    "kind": {
+      "peak": "Glocke",
+      "lowshelf": "Tiefen-Kuhschwanz",
+      "highshelf": "Höhen-Kuhschwanz",
+      "highpass": "Hochpass",
+      "lowpass": "Tiefpass"
+    }
+  },
+  "comp": {
+    "stage": "Stufe {n}"
+  },
+  "grid": {
+    "quarter": "Viertel",
+    "eighth": "Achtel",
+    "sixteenth": "Sechzehntel",
+    "triplet8": "Achteltriolen",
+    "triplet16": "Sechzehnteltriolen",
+    "none": "Freie Sitzung ohne Noten: Es gibt keinen Takt, zu dem die Schläge rücken könnten."
+  },
+  "ir": {
+    "room": "Raum",
+    "plate": "Platte",
+    "hall": "Saal"
+  },
+  "unit": {
+    "db": "{value} dB",
+    "dbOff": "aus",
+    "hz": "{value} Hz",
+    "khz": "{value} kHz",
+    "ms": "{value} ms",
+    "s": "{value} s",
+    "pct": "{value} %",
+    "ratio": "{value}:1",
+    "lufs": "{value} LUFS",
+    "lufsNone": "—",
+    "dbtp": "{value} dBTP",
+    "lu": "{value} LU",
+    "plusMinus": "± {value}"
+  },
+  "notes": {
+    "names": "C Cis D Dis E F Fis G Gis A Ais H"
+  },
+  "fileName": {
+    "demo": "Demo",
+    "master": "Master",
+    "stems": "Stems",
+    "take": "Take {n}",
+    "dry": "trocken",
+    "processed": "bearbeitet",
+    "notes": "Noten",
+    "report": "Abweichungen"
+  },
+  "exports": {
+    "title": "Exportieren",
+    "mix": "Der Mix",
+    "demo": "Demo (−14 LUFS, −1 dBTP)",
+    "master": "Master (ohne Limiter)",
+    "wav": "WAV 24 Bit",
+    "flac": "FLAC 24 Bit",
+    "mp3": "MP3 320 kbit/s",
+    "mixNote": "48 kHz, Stereo, mit Hall und Echo der Summe.",
+    "tracks": "Spuren und Takes",
+    "stems": "Stems",
+    "stemsZip": "Alle Stems (ZIP)",
+    "take": "Take {n}",
+    "takePlayed": "Take {n} (im Mix)",
+    "dry": "Trocken",
+    "processed": "Bearbeitet",
+    "noTakes": "Keine Takes",
+    "takesNote": "Ein Stem ist die Spur nach Fader und Panorama, ohne die Summe. Trocken: der Take, wie er in seine Kette geht (korrigiert, wo seine Korrekturen gerendert sind). Bearbeitet: durch die Kette seiner Spur.",
+    "notes": "Noten und Bericht",
+    "midi": "MIDI (korrigierte Noten)",
+    "csv": "Abweichungsbericht (CSV)",
+    "paper": "Bericht zum Drucken",
+    "notesNote": "Die MIDI-Datei enthält die gesungenen Noten in korrigierter Tonhöhe (Pitch Bends) und Zeit. Der Bericht listet jede gesungene Note: Ziel, gesungene Tonhöhe, Abweichung, Einsatz, Vorschlag und Entscheidung.",
+    "made": "{name} gespeichert: {lufs}, {tp}, {length}",
+    "madeFile": "{name} gespeichert",
+    "madeRows": {
+      "one": "{name} mit {count} Note gespeichert",
+      "other": "{name} mit {count} Noten gespeichert"
+    }
+  },
+  "report": {
+    "title": "Abweichungsbericht",
+    "paperTitle": "Abweichungen: {title}",
+    "print": "Drucken oder als PDF speichern",
+    "empty": "Noch kein Take hat eine Analyse. Öffne die Sitzung einmal in der Bearbeitung.",
+    "facts": {
+      "one": "{count} Note im Mix · mittlere Abweichung {before} ct, nach den Korrekturen {after} ct · mehr als 20 ct daneben: {open}",
+      "other": "{count} Noten im Mix · mittlere Abweichung {before} ct, nach den Korrekturen {after} ct · mehr als 20 ct daneben: {open}"
+    },
+    "chart": "Abweichung jeder Note von {name} über die Zeit, wie gesungen und nach den Korrekturen",
+    "legendSung": "Wie gesungen",
+    "legendCorrected": "Nach den Korrekturen",
+    "legendBand": "±20 ct",
+    "cents": "{value} ct",
+    "seconds": "{value} s",
+    "yes": "ja",
+    "no": "nein",
+    "col": {
+      "track": "Spur",
+      "take": "Take",
+      "played": "Im Mix",
+      "note": "Note",
+      "time": "Zeit (s)",
+      "measure": "Takt",
+      "beat": "Schlag",
+      "syllable": "Silbe",
+      "target": "Ziel",
+      "sung": "Gesungen",
+      "error": "Abweichung (ct)",
+      "corrected": "Nach Korrektur (ct)",
+      "onset": "Einsatz (ms)",
+      "correctedOnset": "Einsatz nach Korrektur (ms)",
+      "suggestion": "Vorschlag",
+      "decision": "Entscheidung"
+    },
+    "decision": {
+      "accepted": "angenommen",
+      "rejected": "abgelehnt",
+      "open": "offen",
+      "none": "—"
+    }
+  },
+  "publish": {
+    "title": "In der Bibliothek veröffentlichen",
+    "library": "Bibliothek",
+    "noLibrary": "Es gibt keine Bibliothek, in die du schreiben darfst. Die Bibliothek eines Bereichs, den du bearbeitest, kann die Aufnahme aufnehmen.",
+    "piece": "Stück",
+    "noPiece": "Kein Stück",
+    "scorePiece": "{title} (aus den Noten)",
+    "recordingTitle": "Titel der Aufnahme",
+    "performers": "Ausführende",
+    "performersHint": "Namen, durch Kommas getrennt",
+    "year": "Jahr",
+    "voicing": "Besetzung",
+    "voicingHint": "z. B. SATB mit VP",
+    "stems": "Auch die Stems veröffentlichen",
+    "stemsNote": {
+      "one": "{count} Stimme als eigene Spur der Aufnahme",
+      "other": "{count} Stimmen, jede als eigene Spur der Aufnahme"
+    },
+    "targetNote": {
+      "demo": "Der Mix geht als Demo (−14 LUFS, −1 dBTP), versiegelt als FLAC 24 Bit.",
+      "master": "Der Mix geht als Master (ohne Limiter), versiegelt als FLAC 24 Bit."
+    },
+    "go": "Veröffentlichen",
+    "whole": "Gesamt",
+    "done": "Die Aufnahme ist in der Bibliothek.",
+    "open": "Aufnahme öffnen",
+    "close": "Schließen"
+  },
+  "session": {
+    "title": "Sitzung als Datei",
+    "analysis": "Mit den Analysen",
+    "analysisNote": "Öffnet sich auf einem anderen Gerät sofort; ohne sie wird dort jeder Take neu analysiert.",
+    "history": "Mit dem Rückgängig-Verlauf",
+    "historyNote": "Jeder Schritt der Bearbeitung, um nach dem Import zurückzugehen.",
+    "zip": "ZIP mit den Aufnahmen",
+    "zipNote": {
+      "one": "Alles: die Sitzung und {count} Datei, die Takes Bit für Bit.",
+      "other": "Alles: die Sitzung und {count} Dateien, die Takes Bit für Bit."
+    },
+    "json": "JSON ohne die Aufnahmen",
+    "jsonNote": "Nur der Aufbau: Spuren, Bearbeitungen, der Mix. Takes ohne ihren Ton fallen beim Import weg."
+  },
+  "import": {
+    "button": "Sitzung importieren",
+    "title": "Sitzung importieren",
+    "note": "Ein ZIP oder JSON aus „Sitzung als Datei“. Die Sitzung kommt als neue hinzu; hier wird nichts ersetzt.",
+    "file": "Datei wählen …",
+    "progress": "{done} von {total} Dateien",
+    "reading": "Datei wird gelesen",
+    "stop": "Anhalten",
+    "done": "Importiert: Spuren {tracks}, Takes {takes}.",
+    "open": "Sitzung öffnen"
+  },
+  "about": {
+    "title": "Über das Cantorium",
+    "back": "Zurück zum Studio",
+    "privateTitle": "Nichts verlässt deinen Browser",
+    "private": "Deine Aufnahmen, ihre Analyse und jede Korrektur werden auf diesem Gerät berechnet und versiegelt im Studio deines Bereichs gespeichert.",
+    "privateSealed": "Der Dienst speichert nur versiegelte Daten: Er kann die Takes nicht hören und die Noten nicht lesen.",
+    "privateNoCloud": "Keine Cloud-KI und kein Audiodienst wird gerufen — nicht für die Tonhöhe, nicht zum Rendern, nicht zum Entrauschen.",
+    "privateModels": "Modelle werden einmal als Dateien von diesem Server geladen und laufen hier; du kannst sie abschalten oder aus einer Datei installieren.",
+    "privateExports": "Exporte werden direkt auf deinem Computer gespeichert. Veröffentlichen versiegelt den Mix neu in eine Bibliothek deiner Wahl.",
+    "budgetTitle": "Downloadgröße je Teil",
+    "budgetNote": "Was die erste Nutzung jedes Teils höchstens laden darf, gegen das, was sie jetzt lädt. Das Cantorium selbst lädt nichts dazu.",
+    "colTier": "Teil",
+    "colModels": "Modelle",
+    "colBuild": "Laufzeit",
+    "colSize": "Download",
+    "colBudget": "Höchstens",
+    "mb": "{value} MB",
+    "nothing": "nichts",
+    "noModel": "nur eigener Code",
+    "noRuntime": "keine",
+    "build": {
+      "wasm": "ONNX Runtime (WebAssembly)",
+      "webgpu": "ONNX Runtime (WebGPU)"
+    },
+    "tier": {
+      "base": "Cantorium",
+      "f0-live": "Tonhöhe beim Singen",
+      "f0-offline": "Tonhöhe nach der Aufnahme",
+      "f0-robust": "Tonhöhe, robust",
+      "render-A": "Rendern, schnell",
+      "render-B": "Rendern, hohe Qualität",
+      "render-C": "Rendern mit dem Vocoder",
+      "denoise": "Entrauschungsmodell",
+      "align-A": "Textausrichtung"
+    }
+  }
+}

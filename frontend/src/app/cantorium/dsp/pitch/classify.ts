@@ -8,13 +8,15 @@
  *   VOICED     sounding and periodic: the pitch track gives it a pitch (without a track: flatness < 0.1, under 2500 zero
  *              crossings per second, less than 30 % of its energy above 4 kHz);
  *   SILENCE    not sounding;
- *   the rest   sounding but not voiced is noise. It is cut into runs of one spectral kind — "bright" (≥ 25 % of the energy above
- *              4 kHz, or ≥ 3500 zero crossings per second: sibilants, bursts) and "dull" (the rest) — and each run decides:
- *                UNVOICED  a run of ≤ 250 ms that touches a voiced frame (within 10 ms: the consonant before a vowel, the final
- *                          one after it), or any bright run;
- *                BREATH    a dull run of ≥ 100 ms at least 12 dB under the voiced level that does not touch the vowels
- *                          (typically between phrases) — and any dull run of ≥ 150 ms;
- *                UNVOICED  what is left (short dull noise).
+ *   the rest   sounding but not voiced is noise. It is cut into runs of one spectral kind — "sibilant" (≥ 70 % of the energy
+ *              above 4 kHz) and other noise — and each run decides:
+ *                UNVOICED  a sibilant run; a run of ≤ 250 ms that touches a voiced frame (within 10 ms: the consonant before a
+ *                          vowel, the final one after it); of a longer run that touches a vowel, the 150 ms next to it (a breath
+ *                          straight into a consonant);
+ *                BREATH    the rest of a run when it lasts ≥ 100 ms at least 12 dB under the voiced level, or ≥ 150 ms — a breath
+ *                          is long, soft and between the vowels, while its spectrum overlaps the plosives' (zero crossings and the
+ *                          share above 4 kHz did not separate them on the synthetic breaths);
+ *                UNVOICED  what is left (short noise).
  *
  * Measured on `synthVoice` with consonants, finals and breaths (`scripts/cantorium/pitch.mjs`). Pure.
  */
@@ -22,7 +24,7 @@
 import { BREATH, SILENCE, UNVOICED, VOICED } from '../types';
 
 /** The frame features the classifier reads. */
-export interface ClassInput {
+interface ClassInput {
   readonly rmsDb: Float32Array;
   readonly flatness: Float32Array;
   readonly zcr: Float32Array;
@@ -62,26 +64,30 @@ export function classifyFrames(f: ClassInput): Uint8Array {
     else cls[i] = 255;
   }
   const touch = Math.max(1, Math.round(0.01 / f.hop));
-  const bright = (i: number): boolean => f.hf[i]! >= 0.25 || f.zcr[i]! >= 3500;
-  const nearVoiced = (a: number, b: number): boolean => {
-    for (let k = Math.max(0, a - touch); k < a; k += 1) if (cls[k] === VOICED) return true;
-    for (let k = b; k < Math.min(n, b + touch); k += 1) if (cls[k] === VOICED) return true;
+  const near = Math.round(0.15 / f.hop);
+  const sibilant = (i: number): boolean => f.hf[i]! >= 0.7;
+  const voicedIn = (a: number, b: number): boolean => {
+    for (let k = Math.max(0, a); k < Math.min(n, b); k += 1) if (cls[k] === VOICED) return true;
     return false;
   };
+  const mark = (a: number, b: number, c: number) => { for (let k = a; k < b; k += 1) cls[k] = c; };
   for (let i = 0; i < n;) {
     if (cls[i] !== 255) { i += 1; continue; }
-    const kind = bright(i);
+    const kind = sibilant(i);
     let j = i;
-    while (j < n && cls[j] === 255 && bright(j) === kind) j += 1;
-    const dur = (j - i) * f.hop;
-    let e = 0;
-    for (let k = i; k < j; k += 1) e += 10 ** (f.rmsDb[k]! / 10);
-    const level = 10 * Math.log10(e / (j - i));
-    const touches = nearVoiced(i, j);
-    let c: number = UNVOICED;
-    if (kind || (touches && dur <= 0.25)) c = UNVOICED;
-    else if ((dur >= 0.1 && level <= voiceLevel - 12 && !touches) || dur >= 0.15) c = BREATH;
-    for (let k = i; k < j; k += 1) cls[k] = c;
+    while (j < n && cls[j] === 255 && sibilant(j) === kind) j += 1;
+    const before = voicedIn(i - touch, i), after = voicedIn(j, j + touch);
+    if (kind || ((before || after) && (j - i) * f.hop <= 0.25)) { mark(i, j, UNVOICED); i = j; continue; }
+    let a = i, b = j;
+    if (after) { b = Math.max(a, j - near); mark(b, j, UNVOICED); }
+    if (before) { const e = Math.min(b, i + near); mark(i, e, UNVOICED); a = e; }
+    if (b > a) {
+      let e = 0;
+      for (let k = a; k < b; k += 1) e += 10 ** (f.rmsDb[k]! / 10);
+      const level = 10 * Math.log10(e / (b - a));
+      const dur = (b - a) * f.hop;
+      mark(a, b, (dur >= 0.1 && level <= voiceLevel - 12) || dur >= 0.15 ? BREATH : UNVOICED);
+    }
     i = j;
   }
   return cls;

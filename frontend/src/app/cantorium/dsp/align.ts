@@ -30,7 +30,7 @@ import { placeNotes, stableOf } from './align/place';
 import type { Span } from './align/place';
 import { alignHits } from './align/hits';
 
-export interface AlignOptions {
+interface AlignOptions {
   /** `hmm` (default): DTW, then the note-level Viterbi; `dtw`: the DTW map alone. */
   readonly method?: 'hmm' | 'dtw';
   /** The hits of the take, for unpitched written notes (vocal percussion). */

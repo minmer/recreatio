@@ -104,7 +104,7 @@ function fromPlain(value: unknown, arrays: readonly Typed[]): unknown {
 const align8 = (n: number): number => (n + 7) & ~7;
 
 /** An analysis as plain bytes (not yet compressed). Pure. */
-export function packAnalysis(analysis: TakeAnalysis): Uint8Array {
+function packAnalysis(analysis: TakeAnalysis): Uint8Array {
   const arrays: Typed[] = [];
   const value = toPlain(analysis, arrays);
   const head = new TextEncoder().encode(JSON.stringify({ v: 1, arrays: arrays.map((a) => [typeName(a), a.length]), value }));
@@ -123,7 +123,7 @@ export function packAnalysis(analysis: TakeAnalysis): Uint8Array {
 }
 
 /** … and back. Pure. */
-export function unpackAnalysis(bytes: Uint8Array): TakeAnalysis {
+function unpackAnalysis(bytes: Uint8Array): TakeAnalysis {
   if (bytes.length < 12 || MAGIC.some((b, i) => bytes[i] !== b)) throw new StudioError('brokenFile');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(4, true) !== 1) throw new StudioError('newerFormat');
@@ -151,7 +151,7 @@ async function through(bytes: Uint8Array, stream: CompressionStream | Decompress
 }
 
 /** The cache file's bytes: packed, gzip'd where possible. */
-export async function encodeAnalysis(analysis: TakeAnalysis): Promise<Uint8Array> {
+async function encodeAnalysis(analysis: TakeAnalysis): Promise<Uint8Array> {
   const packed = packAnalysis(analysis);
   return typeof CompressionStream === 'undefined' ? packed : through(packed, new CompressionStream('gzip'));
 }
@@ -199,12 +199,12 @@ export async function saveAnalysis(store: LibraryStore, takeId: string, analysis
   return doc;
 }
 
-export type CachedAnalysis =
+type CachedAnalysis =
   | { readonly state: 'ok'; readonly analysis: TakeAnalysis }
   | { readonly state: 'recompute'; readonly reason: 'missing' | 'version' | 'unreadable' };
 
 /**
- * THE CACHE OF A TAKE, if it is of `version` — the caller's `ANALYSIS_VERSION` (`dsp/pipeline.ts`, the version its analysis worker
+ * THE CACHE OF A TAKE, if it is of `version` — the caller's `ANALYSIS_VERSION` (`dsp/types.ts`, the version its analysis worker
  * writes; passed in, so that opening a cache does not load the analysis code on the page); otherwise what to do and why.
  */
 export async function loadAnalysis(store: LibraryStore, take: TakeDoc, version: number): Promise<CachedAnalysis> {

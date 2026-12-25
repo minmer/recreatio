@@ -27,6 +27,7 @@ export interface NoiseProfile {
 const LO_DB = 5;
 const HI_DB = 12;
 const RELEASE_MS = 60;
+const DB_PER_LN = 10 / Math.LN10;
 
 /** The frame size at a sample rate: about 21 ms, a power of two. */
 function sizeAt(sr: number): number {
@@ -62,7 +63,7 @@ function frameInto(x: Float32Array, start: number, w: Float64Array, out: Float64
 function splitPowers(re: Float64Array, im: Float64Array, pa: Float64Array, pb: Float64Array): void {
   const n = re.length;
   for (let k = 0; k <= n / 2; k += 1) {
-    const j = (n - k) % n;
+    const j = k === 0 ? 0 : n - k;
     const pr = re[k]!, pi = im[k]!, qr = re[j]!, qi = im[j]!;
     const ar = pr + qr, ai = pi - qi, br = pi + qi, bi = pr - qr;
     pa[k] = 0.25 * (ar * ar + ai * ai);
@@ -98,8 +99,9 @@ export function noiseProfile(roomTone: Float32Array, sr: number): NoiseProfile |
 }
 
 /**
- * A noise profile from the take itself: its quietest frames (the lowest tenth, and at least 15 dB under the median of the
- * sung frames), when there are at least about 0.2 s of them. Null when the take has no pauses to learn from.
+ * A noise profile from the take itself: its pauses, the frames within 3 dB of the quietest tenth — when that tenth lies at least
+ * 20 dB under the loudest tenth (the take has pauses at all) and there are at least about 0.2 s of them. Null otherwise: a take
+ * sung through has no noise to learn from.
  */
 export function noiseProfileFromTake(x: Float32Array, sr: number): NoiseProfile | null {
   const n = sizeAt(sr), hop = n / 2;
@@ -112,9 +114,10 @@ export function noiseProfileFromTake(x: Float32Array, sr: number): NoiseProfile 
     db[j] = 10 * Math.log10(acc / n + 1e-30);
   }
   const sorted = Array.from(db).sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length * 0.5)]!;
   const tenth = sorted[Math.floor(sorted.length * 0.1)]!;
-  const limit = Math.min(tenth, median - 15);
+  const loud = sorted[Math.floor(sorted.length * 0.9)]!;
+  if (tenth > loud - 20) return null;
+  const limit = tenth + 3;
   const starts: number[] = [];
   for (let j = 0; j < count; j += 1) if (db[j]! <= limit && db[j]! > -200) starts.push(j * hop);
   if (starts.length < 16) return null;
@@ -163,7 +166,7 @@ export function denoise(x: Float32Array, profile: NoiseProfile, maxDb: number, m
       if (inv[k] === 0 || v >= hi) m = 1;
       else if (v <= lo) m = 0;
       else {
-        const u = (10 * Math.log10(v) - LO_DB) / (HI_DB - LO_DB);
+        const u = (DB_PER_LN * Math.log(v) - LO_DB) / (HI_DB - LO_DB);
         m = u * u * (3 - 2 * u);
       }
       let gk = floor + (1 - floor) * m;
@@ -176,13 +179,18 @@ export function denoise(x: Float32Array, profile: NoiseProfile, maxDb: number, m
 
   /** Inverse of the pair whose packed spectrum is (re, im), with the two frames' gains, overlap-added at frame t0. */
   const synth = (re: Float64Array, im: Float64Array, ga: Float64Array, gb: Float64Array, t0: number): void => {
-    for (let k = 0; k < n; k += 1) {
-      const b = k <= n / 2 ? k : n - k;
-      const j = (n - k) % n;
-      const s = 0.5 * (ga[b]! + gb[b]!), d = 0.5 * (ga[b]! - gb[b]!);
-      /* Z[k] = s·P[k] + d·conj(P[n − k]). */
-      outRe[k] = s * re[k]! + d * re[j]!;
-      outIm[k] = s * im[k]! - d * im[j]!;
+    /* Z[k] = s·P[k] + d·conj(P[n − k]), with s and d of bin min(k, n − k): bins k and n − k are done together. */
+    const h = n / 2;
+    for (let k = 0; k <= h; k += 1) {
+      const j = k === 0 ? 0 : n - k;
+      const s = 0.5 * (ga[k]! + gb[k]!), d = 0.5 * (ga[k]! - gb[k]!);
+      const pr = re[k]!, pi = im[k]!, qr = re[j]!, qi = im[j]!;
+      outRe[k] = s * pr + d * qr;
+      outIm[k] = s * pi - d * qi;
+      if (j !== k) {
+        outRe[j] = s * qr + d * pr;
+        outIm[j] = s * qi - d * pi;
+      }
     }
     fft4(outRe, outIm, true);
     for (let half = 0; half < 2; half += 1) {
@@ -190,6 +198,10 @@ export function denoise(x: Float32Array, profile: NoiseProfile, maxDb: number, m
       if (t >= frames) break;
       const src = half === 0 ? outRe : outIm;
       const start = startOf(t);
+      if (start >= 0 && start + n <= N) {
+        for (let i = 0; i < n; i += 1) y[start + i] = y[start + i]! + src[i]! * w[i]!;
+        continue;
+      }
       for (let i = 0; i < n; i += 1) {
         const at = start + i;
         if (at >= 0 && at < N) y[at] = y[at]! + src[i]! * w[i]!;

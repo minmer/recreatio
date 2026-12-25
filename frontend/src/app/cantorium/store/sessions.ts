@@ -19,7 +19,7 @@ import { filesOfEntries, mustGet, refOf, saveOf, studioIndex, StudioError, type 
 
 /* -- Sessions ----------------------------------------------------------------------------------------------------------------- */
 
-export interface NewTrack {
+interface NewTrack {
   readonly name: string;
   readonly role: TrackRole;
   readonly part?: TrackDoc['part'];
@@ -66,7 +66,7 @@ export async function createSession(store: LibraryStore, input: NewSession): Pro
 }
 
 /** What may change on a session (its tracks change through the track functions). */
-export type SessionPatch = Partial<Pick<SessionDoc, 'title' | 'work' | 'number' | 'mode' | 'settings' | 'published'>>;
+type SessionPatch = Partial<Pick<SessionDoc, 'title' | 'work' | 'number' | 'mode' | 'settings' | 'published'>>;
 
 export async function updateSession(store: LibraryStore, id: string, patch: SessionPatch): Promise<SessionDoc> {
   const now = mustGet(studioIndex(store).sessions, id).doc;
@@ -131,7 +131,7 @@ export const sessionTracks = (store: LibraryStore, sessionId: string): readonly 
 export const trackTakes = (store: LibraryStore, trackId: string): readonly Doc<TakeDoc>[] => studioIndex(store).takesOf.get(trackId) ?? [];
 
 /** A list with one id moved to a place (clamped). Pure. */
-export function moveIn(list: readonly string[], id: string, to: number): string[] {
+function moveIn(list: readonly string[], id: string, to: number): string[] {
   const rest = list.filter((x) => x !== id);
   const at = Math.max(0, Math.min(rest.length, Math.round(to)));
   return [...rest.slice(0, at), id, ...rest.slice(at)];
@@ -147,7 +147,7 @@ export async function addTrack(store: LibraryStore, sessionId: string, track: Ne
 }
 
 /** What may change on a track (its takes change through `takes.ts`). */
-export type TrackPatch = Partial<Pick<TrackDoc, 'name' | 'role' | 'part' | 'voice' | 'guide' | 'comp' | 'active' | 'color' | 'tier' | 'hard'>>;
+type TrackPatch = Partial<Pick<TrackDoc, 'name' | 'role' | 'part' | 'voice' | 'guide' | 'comp' | 'active' | 'color' | 'tier' | 'hard'>>;
 
 export async function updateTrack(store: LibraryStore, id: string, patch: TrackPatch): Promise<TrackDoc> {
   const now = mustGet(studioIndex(store).tracks, id).doc;
@@ -243,7 +243,7 @@ export interface SessionRow {
   readonly updatedAt: string;
 }
 
-export interface SessionGroup {
+interface SessionGroup {
   /** `null`: sessions without a work. */
   readonly work: string | null;
   readonly numbers: readonly { readonly number: string | null; readonly sessions: readonly SessionRow[] }[];

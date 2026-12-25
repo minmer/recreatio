@@ -1,12 +1,19 @@
 /**
  * 2026-12-25 — TIER B, THE WORLD VOCODER as a tier renderer (order §5.2): a segment is analysed with the original f0 (CheapTrick
- * envelope, D4C aperiodicity with LoveTrain) and resynthesised with the target f0, so the formants stay where they were; a formant
- * shift warps the envelope's frequency axis by 2^(st/12). Only voiced frames are processed: frames without a pitch, frames LoveTrain
- * finds aperiodic and voiced runs shorter than 20 ms are the input sample by sample (consonants and breaths untouched), with a
- * raised-cosine crossfade of 6 ms inside each voiced run at its boundaries (none at the segment's own edges — the render frame
- * splices there). The pulse train of every run is phase-aligned to the input over its first 30 ms, so the crossfade into it and
- * the splice before it meet a waveform in step. WORLD: M. Morise, F. Yokomori, K. Ozawa (IEICE 2016); reference implementation
- * mmorise/World, modified BSD licence, copyright Masanori Morise. Pure; workers and Node (`documentation/CANTORIUM.md`, tier B).
+ * envelope every 5 ms frame, D4C aperiodicity with LoveTrain every second frame, interpolated between — it halves the analysis;
+ * the interpolated bands differ from computed ones by 0.6–1.7 dB on average, within D4C's own frame-to-frame scatter) and
+ * resynthesised with the target f0, so the formants stay where they were; a formant shift warps the envelope's frequency axis by
+ * 2^(st/12). The full D4C is used (with LoveTrain), not the older Platinum estimate.
+ *
+ * Only voiced frames are processed: frames without a pitch, frames LoveTrain finds aperiodic and voiced runs shorter than 20 ms
+ * are the input sample by sample (consonants and breaths untouched), with a raised-cosine crossfade of 6 ms inside each voiced run
+ * at its boundaries (none at the segment's own edges — the render frame splices there). The pulse train of every run is
+ * phase-aligned to the input over its first 30 ms, so the crossfade into it and the splice before it meet a waveform in step, and
+ * its level follows the input's (power smoothed over 160 ms, ±6 dB at most): CheapTrick lifts sharp formant peaks by 1–3 dB, which
+ * would otherwise be a level jump at the splice.
+ *
+ * WORLD: M. Morise, F. Yokomori, K. Ozawa (IEICE 2016); reference implementation mmorise/World, modified BSD licence, copyright
+ * Masanori Morise. Pure; workers and Node (`documentation/CANTORIUM.md`, tier B).
  */
 
 import { F0_MIN, centsToHz } from '../../types';
@@ -17,7 +24,7 @@ import { D4C, D4C_THRESHOLD, aperiodicityBins } from './d4c';
 import { MinimumPhase } from './realFft';
 import { Synthesizer, type VoicedRun } from './synthesis';
 
-export interface TierBStats {
+interface TierBStats {
   analysisMs: number;
   synthesisMs: number;
   /** Frames analysed and resynthesised. */
@@ -28,11 +35,11 @@ export interface TierBStats {
   fftSize: number;
 }
 
-export interface TierBOptions {
-  /** The session's A4 in Hz: the cents are on the MIDI scale at it (default 440). */
-  readonly a4?: number;
+interface TierBOptions {
   /** The crossfade between the input and the resynthesis at voicing boundaries, ms (default 6). */
   readonly fadeMs?: number;
+  /** Keep the vocoder's own level instead of following the input's (default false; for measuring the vocoder alone). */
+  readonly ownLevel?: boolean;
   /** Filled with what the call did (benchmarks). */
   readonly stats?: TierBStats;
 }
@@ -42,6 +49,10 @@ const MIN_RUN = 4;
 /** The highest f0 resynthesised (Hz); above it frames are copied. */
 const MAX_HZ = 2000;
 const PROBE_S = 0.03;
+/** Level following: two box filters of this length on the power (a 160 ms triangle), gain within ±6 dB. */
+const LEVEL_BOX_S = 0.08;
+const LEVEL_MIN = 0.5;
+const LEVEL_MAX = 2;
 
 interface Engine {
   readonly rand: Randn;
@@ -101,19 +112,46 @@ function bestLag(x: Float32Array, from: number, probe: Float64Array, period: num
   return den < 0 ? best + Math.max(-0.5, Math.min(0.5, (0.5 * (y0 - y2)) / den)) : best;
 }
 
+/** Twice a centred moving average of `width` samples (prefix sums): a triangle of twice the width. In place. */
+function smoothTwice(v: Float64Array, width: number, prefix: Float64Array): void {
+  const n = v.length, h = width >> 1;
+  for (let pass = 0; pass < 2; pass += 1) {
+    prefix[0] = 0;
+    for (let i = 0; i < n; i += 1) prefix[i + 1] = prefix[i]! + v[i]!;
+    for (let i = 0; i < n; i += 1) {
+      const lo = Math.max(0, i - h), hi = Math.min(n, i + h + 1);
+      v[i] = (prefix[hi]! - prefix[lo]!) / (hi - lo);
+    }
+  }
+}
+
+/** Scale the resynthesis `y` (samples `from`… of the input) so its smoothed power follows the input's. */
+function followLevel(x: Float32Array, from: number, y: Float64Array, width: number): void {
+  const n = y.length;
+  const px = new Float64Array(n), py = new Float64Array(n), prefix = new Float64Array(n + 1);
+  for (let i = 0; i < n; i += 1) { const a = x[from + i]!; px[i] = a * a; py[i] = y[i]! * y[i]!; }
+  smoothTwice(px, width, prefix);
+  smoothTwice(py, width, prefix);
+  for (let i = 0; i < n; i += 1) {
+    const g = Math.sqrt((px[i]! + 1e-14) / (py[i]! + 1e-14));
+    y[i] = y[i]! * (g < LEVEL_MIN ? LEVEL_MIN : g > LEVEL_MAX ? LEVEL_MAX : g);
+  }
+}
+
 /**
  * Render a segment with tier B. `cents` is the original pitch per `hop` (seconds) frame from the segment's first sample (NaN
- * unvoiced), `target` the wanted pitch (NaN: unchanged), `formantSemitones` a formant shift. The output has the segment's length
- * and timing. The same input always gives the same output.
+ * unvoiced), `target` the wanted pitch (NaN: unchanged), `formantSemitones` a formant shift, `a4` the tuning of the cents
+ * (6900 = A4 = `a4` Hz). The output has the segment's length and timing. The same input always gives the same output.
  */
 export const tierB = ((segment: Float32Array, sr: number, hop: number, cents: Float32Array, target: Float32Array, formantSemitones: number,
-  options: TierBOptions = {}): Float32Array => {
+  a4 = 440, options: TierBOptions = {}): Float32Array => {
   const t0 = performance.now();
   const out = segment.slice();
   const len = segment.length;
   const H = hop * sr;
-  const frames = len === 0 ? 0 : Math.min(cents.length, Math.floor((len - 1) / H) + 1);
-  const a4 = options.a4 ?? 440;
+  /* Frames whose centre lies in the segment; of those, the ones with a pitch given. */
+  const segmentFrames = len === 0 ? 0 : Math.floor((len - 1) / H) + 1;
+  const frames = Math.min(cents.length, segmentFrames);
   const maxHz = Math.min(MAX_HZ, sr / 4);
   const hz = new Float64Array(frames);
   const tz = new Float64Array(frames);
@@ -128,7 +166,7 @@ export const tierB = ((segment: Float32Array, sr: number, hop: number, cents: Fl
     tz[f] = Math.min(maxHz, Math.max(F0_MIN, wanted));
     if (h < lowest) lowest = h;
   }
-  /* A bass below WORLD's 71 Hz floor needs a longer envelope transform (4096 at 48 kHz down to 35 Hz). */
+  /* A bass below WORLD's 71 Hz floor needs a longer envelope transform (4096 at 48 kHz, down to 35 Hz). */
   const n = cheapTrickFftSize(sr, lowest);
   const bins = n / 2 + 1;
   const engine = engineFor(sr, n);
@@ -148,6 +186,7 @@ export const tierB = ((segment: Float32Array, sr: number, hop: number, cents: Fl
   }
 
   const alpha = 2 ** (formantSemitones / 12);
+  const bands = d4c.bands;
   const envBuf = new Float64Array(bins);
   const apBuf = new Float64Array(bins);
   const tmp = new Float64Array(bins);
@@ -155,24 +194,30 @@ export const tierB = ((segment: Float32Array, sr: number, hop: number, cents: Fl
   const la = new Float64Array(bins);
   const re = new Float64Array(bins);
   const im = new Float64Array(bins);
-  const coarse = new Float64Array(d4c.bands);
+  const one = new Float64Array(bands);
   const fade = Math.max(1, Math.round(((options.fadeMs ?? 6) * sr) / 1000));
   let analysisMs = performance.now() - t0, synthesisMs = 0, analysed = 0, pulses = 0;
 
   for (const [a, b] of runs) {
     const ta = performance.now();
     const count = b - a + 1;
+    /* D4C on every second frame and the last, linearly interpolated (dB) between. */
+    const coarse = new Float64Array(count * bands);
+    for (let i = 0; i < count; i += 1) {
+      if (i % 2 === 1 && i !== count - 1) continue;
+      d4c.coarse(segment, (a + i) * hop, hz[a + i]!, one);
+      coarse.set(one, i * bands);
+    }
+    for (let i = 1; i < count - 1; i += 2) for (let k = 0; k < bands; k += 1) coarse[i * bands + k] = 0.5 * (coarse[(i - 1) * bands + k]! + coarse[(i + 1) * bands + k]!);
     const run: VoicedRun = {
       a, b, f0: tz.slice(a, b + 1),
       hpr: new Float32Array(count * bins), hpi: new Float32Array(count * bins),
       har: new Float32Array(count * bins), hai: new Float32Array(count * bins)
     };
     for (let f = a; f <= b; f += 1) {
-      const t = f * hop;
-      cheapTrick.frame(segment, t, hz[f]!, envBuf);
+      cheapTrick.frame(segment, f * hop, hz[f]!, envBuf);
       if (alpha !== 1) warpEnvelope(envBuf, alpha, bins, tmp);
-      d4c.coarse(segment, t, hz[f]!, coarse);
-      aperiodicityBins(coarse, d4c.bands, sr, n, apBuf);
+      aperiodicityBins(coarse.subarray((f - a) * bands, (f - a + 1) * bands), bands, sr, n, apBuf);
       for (let k = 0; k < bins; k += 1) {
         const ap2 = apBuf[k]! * apBuf[k]!;
         const e = envBuf[k]!;
@@ -191,15 +236,16 @@ export const tierB = ((segment: Float32Array, sr: number, hop: number, cents: Fl
 
     /* The run's span: frame a's half hop before to frame b's half hop after (to the segment's edge where it touches one). */
     const from = a === 0 ? 0 : Math.max(0, Math.round((a - 0.5) * H));
-    const to = b === frames - 1 ? len : Math.min(len, Math.round((b + 0.5) * H));
+    const to = b === segmentFrames - 1 ? len : Math.min(len, Math.round((b + 0.5) * H));
     const span = to - from;
     /* Phase alignment: a probe from phase 0, its lag against the input, the pulse train shifted by it. */
     const probe = new Float64Array(Math.min(span, Math.round(PROBE_S * sr)));
     synth.run(run, H, from, from + probe.length, 0, probe, from);
     const lag = bestLag(segment, from, probe, sr / tz[a]!);
-    const phase0 = ((-tz[a]! * lag) / sr % 1 + 1) % 1;
+    const phase0 = ((((-tz[a]! * lag) / sr) % 1) + 1) % 1;
     const y = new Float64Array(span);
     pulses += synth.run(run, H, from, to, phase0, y, from);
+    if (options.ownLevel !== true) followLevel(segment, from, y, Math.round(LEVEL_BOX_S * sr));
     /* Crossfades inside the run, none at the segment's edges. */
     const fadeIn = from > 0 ? Math.min(fade, span >> 1) : 0;
     const fadeOut = to < len ? Math.min(fade, span >> 1) : 0;

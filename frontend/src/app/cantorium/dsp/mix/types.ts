@@ -29,8 +29,9 @@ export interface TrackChain {
   readonly mute: boolean;
   readonly solo: boolean;
   readonly highpass: { readonly on: boolean; readonly hz: number };
-  /** Spectral gating from the session's room tone; never more than `maxDb` reduction. */
-  readonly denoise: { readonly on: boolean; readonly maxDb: number; readonly mix: number };
+  /** Spectral gating from the session's room tone; never more than `maxDb` reduction. `model`: the mixer uses the denoise model
+   *  instead (DeepFilterNet3, `models/`), worked out on the main thread; the chain's own code ignores it. */
+  readonly denoise: { readonly on: boolean; readonly maxDb: number; readonly mix: number; readonly model?: boolean };
   readonly declick: { readonly on: boolean; readonly mix: number };
   /** Breaths found and lowered by `db` (never removed). */
   readonly breath: { readonly on: boolean; readonly db: number };

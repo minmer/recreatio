@@ -2,7 +2,7 @@
  * 2026-12-24 (guardians order §3, §4, §7) — WHAT THE HOST'S BOX SAYS before a challenge and above a person. Pure (the texts come in
  * through `t`), no React: the host (MapView) renders the line and the buttons in its own box above the thing.
  * <code>
- *   challengeNeed(w, state, target)     how much a challenge would still ask (the lights of all its stages) of how many questions
+ *   challengeNeed(w, state, target)     how much a challenge would still ask (the lights of all its guardians) of how many questions
  *   challengeBox(t, need, kind)         the line ("Hier ist noch alles neu. Kennst du es schon? Dann zeig es.") and the buttons
  *                                       Herausfordern (+ Mit Fundament on a tower with towers beneath to win) + Kennenlernen (always)
  *   missingLine(t, n)                   the box above a tower: "Noch 3 Fragen fehlen."
@@ -17,7 +17,7 @@ import type { ModelState } from '../model';
 import { lifeOf, startChallenge, type ChallengeTarget, type ChallengeWorld } from '../model/challenge';
 
 export interface ChallengeNeed {
-  /** The lights of every guardian it would bring (all stages): the questions still missing. */
+  /** The lights of every guardian it would bring: the questions still missing. */
   readonly missing: number;
   /** All question groups of the target: every tower of the region (won ones too), the tower, the tower with its foundation — so
    *  "everything is new" is said only where nothing at all is known yet. */
@@ -29,7 +29,7 @@ export interface ChallengeNeed {
 /** How much a challenge of `target` would still ask now. */
 export function challengeNeed(w: ChallengeWorld, state: ModelState, target: ChallengeTarget): ChallengeNeed {
   const cs = startChallenge(w, state, target, state.now, 'preview');
-  const towers = [...new Set(cs.stages.flat())];
+  const towers = [...new Set(cs.towers)];
   let missing = 0, all = 0;
   const taking: string[] = [];
   for (const id of towers) {

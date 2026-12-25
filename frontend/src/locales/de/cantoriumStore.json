@@ -1,0 +1,37 @@
+{
+  "errors": {
+    "noStudio": "Dieser Bereich hat kein Cantorium.",
+    "notFound": "Dieses Element gibt es im Studio nicht (mehr).",
+    "wrongKind": "Dieses Element ist von einer anderen Art.",
+    "notInSession": "Dieses Element gehört nicht zur Sitzung.",
+    "noAudio": "Der Take hat kein Audio.",
+    "channelsDiffer": "Die Kanäle des Takes sind unterschiedlich lang.",
+    "audioUnopenable": "Die Audiodatei ließ sich nicht öffnen.",
+    "audioMismatch": "Die Audiodatei hat {samples} Samples statt {expected}.",
+    "tooBig": "Zu groß zum Speichern: {mb} MB (höchstens {max} MB).",
+    "notSession": "Das ist keine Sitzung des Cantoriums.",
+    "newerFormat": "Diese Datei stammt aus einer neueren Version der App.",
+    "brokenFile": "Die Datei ist beschädigt.",
+    "noJson": "Die Datei ist kein lesbares JSON.",
+    "recoveredNoTrack": "Wähle die Sitzung und die Spur für diesen Take.",
+    "trackOfOtherSession": "Die Spur gehört zu einer anderen Sitzung.",
+    "noGzip": "Dieser Browser kann die Analyse nicht entpacken (kein gzip)."
+  },
+  "importWarnings": {
+    "takeWithoutAudio": "Take „{take}“ kam ohne sein Audio und wurde ausgelassen.",
+    "scoreWithoutFile": "Die Notendatei fehlte; die Sitzung kam ohne sie.",
+    "roomToneWithoutFile": "Der Raumton fehlte; nimm ihn vor dem ersten Take neu auf.",
+    "analysisWithoutFile": "Die Analyse von Take „{take}“ fehlte; sie wird neu berechnet."
+  },
+  "scoreErrors": {
+    "badXml": "Die Datei ist kein wohlgeformtes XML.",
+    "notMusicXml": "Das ist keine MusicXML-Datei (.musicxml, .mxl oder .xml).",
+    "notZip": "Die .mxl-Datei ist kein gültiges ZIP-Archiv.",
+    "zip64": "Die .mxl-Datei nutzt ZIP64, das nicht unterstützt wird. Exportiere sie neu als einfache .mxl oder .musicxml.",
+    "zipMethod": "Die .mxl-Datei ist auf eine Art komprimiert, die nicht unterstützt wird.",
+    "zipBroken": "Die .mxl-Datei ist beschädigt.",
+    "mxlNoRoot": "Die .mxl-Datei sagt nicht, wo ihre Noten liegen (META-INF/container.xml).",
+    "inflate": "Die .mxl-Datei ließ sich nicht entpacken.",
+    "timewise": "Timewise-MusicXML wird nicht unterstützt; exportiere die Noten als partwise MusicXML."
+  }
+}

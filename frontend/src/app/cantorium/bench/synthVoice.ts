@@ -7,7 +7,7 @@
  */
 
 export type Vowel = 'a' | 'e' | 'i' | 'o' | 'u' | 'y';
-export type Consonant = 's' | 'sz' | 't' | 'k' | 'p' | 'm' | 'n' | 'l' | 'w';
+type Consonant = 's' | 'sz' | 't' | 'k' | 'p' | 'm' | 'n' | 'l' | 'w';
 
 /** Formant frequencies (Hz) and bandwidths, an average adult voice. */
 export const FORMANTS: Readonly<Record<Vowel, readonly number[]>> = {
@@ -19,8 +19,9 @@ export const FORMANTS: Readonly<Record<Vowel, readonly number[]>> = {
   y: [420, 1550, 2450, 3400, 4500]
 };
 const BANDWIDTHS = [70, 90, 120, 150, 200];
+const FORMANT_GAINS = [1, 0.7, 0.35, 0.2, 0.1];
 
-export interface SynthNote {
+interface SynthNote {
   readonly midi: number;
   /** Vowel onset (the musical onset), seconds. */
   readonly start: number;
@@ -38,7 +39,7 @@ export interface SynthNote {
   readonly gainDb?: number;
 }
 
-export interface SynthOptions {
+interface SynthOptions {
   readonly sr: number;
   readonly a4?: number;
   readonly levelDb?: number;
@@ -69,7 +70,7 @@ export interface SynthOptions {
   readonly tail?: number;
 }
 
-export interface SynthTruth {
+interface SynthTruth {
   readonly hop: number;
   /** Pitch in cents per frame (MIDI scale at a4), NaN where unvoiced. */
   readonly cents: Float32Array;
@@ -252,7 +253,7 @@ export function synthVoice(notes: readonly SynthNote[], options: SynthOptions): 
     let y = saw;
     /* Cascade: each resonator shapes the spectrum; a parallel mix keeps the higher formants audible. */
     let sum = 0;
-    for (let k = 0; k < 5; k += 1) sum += res[k]!.run(y) * [1, 0.7, 0.35, 0.2, 0.1][k]!;
+    for (let k = 0; k < 5; k += 1) sum += res[k]!.run(y) * FORMANT_GAINS[k]!;
     y = sum * 0.25;
     audio[s] = y * amp[s]!;
   }
@@ -329,7 +330,7 @@ export function synthVoice(notes: readonly SynthNote[], options: SynthOptions): 
   };
 }
 
-export type DrumHit = 'kick' | 'snare' | 'hat';
+type DrumHit = 'kick' | 'snare' | 'hat';
 
 /** Vocal percussion: kicks (a falling sine with a click), snares (noise and a tone), hats (short high noise). */
 export function synthVP(hits: readonly { readonly at: number; readonly kind: DrumHit }[], sr: number, length: number, seed = 7): Float32Array {

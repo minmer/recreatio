@@ -51,7 +51,7 @@ public sealed partial class AiMcpTools
         var secrets = ctx.Items[AiMcp.SecretsKey] as List<string> ?? [];
         var connection = ctx.Items[AiMcpConnections.ConnectionKey] as AiMcpConnections.Opened;
         var access = connection is not null ? "connection" : ctx.GetRouteValue("link") is not null ? "link" : "token";
-        const string privacy = "Structure and configuration only: no learner progress, answers, statistics or personal data are part of any snapshot or of this overview. Areas outside this access never appear — not even their names; a parent shown here is the nearest authorized one.";
+        const string privacy = "Structure and configuration only: no learner progress, answers, statistics or personal data are part of any snapshot or of this overview — except that a shared Cantorium carries a summary of its recording sessions (per note: deviations in cents and ms, corrections, open suggestions; never audio, never a singer's name; get_cantorium_sessions). Areas outside this access never appear — not even their names; a parent shown here is the nearest authorized one.";
         var manage = connection is not null ? AiMcp.ManageUrl(config) : null;
         var note = connection is not null
             ? "This is a managed connection: the user adds, renews or removes areas in Recreatio (manageUrl) and they change here at the next call, without reconnecting."
@@ -129,7 +129,7 @@ public sealed partial class AiMcpTools
             return new AccessArea(Ids.ToText(g.Key), first.Name, node.Parent is Guid parent ? Ids.ToText(parent) : null, node.Depth,
                 node.Children.Select(Ids.ToText).ToList(), first.Expires.ToString("O"), g.Any(l => l.Whole), ReadOnlyPermissions,
                 libraries.Where(l => l.Value.Area == g.Key).Select(l => CollectionOf(l.Key, l.Value.Kind))
-                    .OrderBy(c => c.Part switch { "books" => 0, "writing" => 1, _ => 2 }).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+                    .OrderBy(c => c.Part switch { "books" => 0, "writing" => 1, "studio" => 3, _ => 2 }).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
         }).OrderBy(a => a.Depth).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         return new AccessOverview(access, connection?.Expires.ToString("O"), manage,

@@ -41,7 +41,8 @@
     "passed": "Kiedyś zdobyta, ale przygasła: powtórz ją",
     "side": "Po twojej stronie",
     "pick": "Niech zapyta jako następny",
-    "next": "Zapyta jako następny"
+    "next": "Zapyta jako następny",
+    "waits": "Jego grupa czeka: zapyta później"
   },
   "next": "Następny"
 }

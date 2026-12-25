@@ -1,0 +1,123 @@
+/**
+ * 2026-12-25 — WHAT THE EXPORTS MAKE (documentation/CANTORIUM.md "Mix", order §7.3), every file at 48 kHz (the mix rate; takes of
+ * another rate are resampled on the way into the mix worker), 24-bit for WAV and FLAC:
+ *
+ *   mixFile        the whole mix at a target — demo (−14 LUFS integrated, −1 dBTP) or master (no limiting) — as WAV, FLAC or MP3
+ *                  320 kbps (`dsp/codec/mp3.ts`), with what it measured;
+ *   stemsZip       a stereo stem per track (after its fader and pan, without the bus and the sends) in one ZIP (`phone/zipStore.ts`);
+ *   takeFile       one take, dry (as it goes into the chain: corrected where its edits are rendered) or processed (through its
+ *                  track's chain, after the fader, before the pan);
+ *   midiFile       the sung notes at their corrected centers (`midiExport.ts`);
+ *   reportTracks   what the deviation report reads (`report.ts`): every take's analysis from the cache and the written notes.
+ *
+ * File names from the session's title (`store/studioJson.ts` `exportName`) with a word of the caller (through `t`). Browser glue.
+ */
+
+import type { LibraryStore } from '../../../library/libraryStore';
+import { uniqueNames, zipStore } from '../../../phone/zipStore';
+import type { MixClient } from '../../analysis/mixClient';
+import type { EncodeFormat } from '../../analysis/mix.worker';
+import { sessionScore, trackTargets } from '../../analysis/client';
+import type { BusChain, TrackChain } from '../../dsp/mix/types';
+import type { Doc } from '../../store/docs';
+import type { SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
+import { exportName } from '../../store/studioJson';
+import type { MixTrack, TrackInput } from '../mix/mixEngine';
+import { MIX_RATE } from '../mix/mixAudio';
+import { playedTakes, takeAnalysis } from '../mix/mixSources';
+import { sessionMidi, type MidiTrackIn } from './midiExport';
+import type { ReportTrack } from './report';
+
+export type AudioFormat = 'wav' | 'flac' | 'mp3';
+
+const ENCODE: Readonly<Record<AudioFormat, EncodeFormat>> = { wav: 'wav24', flac: 'flac24', mp3: 'mp3-320' };
+const MIME: Readonly<Record<AudioFormat, string>> = { wav: 'audio/wav', flac: 'audio/flac', mp3: 'audio/mpeg' };
+
+/** What an export needs of the mixer. */
+interface ExportMixer {
+  readonly client: MixClient;
+  readonly order: () => MixTrack[];
+  readonly bus: BusChain;
+}
+
+interface MadeFile {
+  readonly blob: Blob;
+  readonly name: string;
+}
+
+const fileOf = (bytes: Uint8Array, format: AudioFormat, name: string): MadeFile =>
+  ({ blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: MIME[format] }), name: exportName(name, format) });
+
+/** THE MIX AS A FILE at a target, with its loudness. */
+export async function mixFile(mixer: ExportMixer, target: 'demo' | 'master', format: AudioFormat, name: string): Promise<MadeFile & {
+  readonly lufs: number; readonly truePeakDb: number; readonly seconds: number; readonly channels: readonly Float32Array[];
+}> {
+  const r = await mixer.client.mix(mixer.bus, mixer.order(), { target });
+  const bytes = await mixer.client.encode([r.left, r.right], r.sr, ENCODE[format]);
+  return { ...fileOf(bytes, format, name), lufs: r.lufs, truePeakDb: r.truePeakDb, seconds: r.left.length / r.sr, channels: [r.left, r.right] };
+}
+
+/** A stem per track (stereo, after fader and pan, no bus), each encoded; muted tracks too (a stem is the voice, not the mix). */
+export async function stems(mixer: ExportMixer, tracks: readonly Doc<TrackDoc>[], format: Exclude<AudioFormat, 'mp3'>, report?: (done: number, total: number) => void): Promise<{ readonly track: string; readonly channels: readonly Float32Array[]; readonly file: MadeFile }[]> {
+  const order = new Map(mixer.order().map((m) => [m.track, m.chain]));
+  const out: { track: string; channels: Float32Array[]; file: MadeFile }[] = [];
+  const names = uniqueNames(tracks.map((tr, i) => exportName(`${i + 1} ${tr.doc.name}`, format)));
+  for (const [i, tr] of tracks.entries()) {
+    const chain = order.get(tr.id);
+    if (chain === undefined) continue;
+    const channels = await mixer.client.stem(tr.id, { ...chain, mute: false, solo: false }).catch(() => null);
+    report?.(i + 1, tracks.length);
+    if (channels === null || channels.length === 0) continue;
+    const bytes = await mixer.client.encode(channels, MIX_RATE, ENCODE[format]);
+    out.push({ track: tr.id, channels, file: { blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: MIME[format] }), name: names[i]! } });
+  }
+  return out;
+}
+
+/** THE STEMS IN ONE ZIP. */
+export async function stemsZip(mixer: ExportMixer, tracks: readonly Doc<TrackDoc>[], format: Exclude<AudioFormat, 'mp3'>, name: string, report?: (done: number, total: number) => void): Promise<MadeFile> {
+  const made = await stems(mixer, tracks, format, report);
+  return { blob: await zipStore(made.map((m) => m.file)), name: exportName(name, 'zip') };
+}
+
+/** ONE TAKE as a file: dry (`chain` null) or through a chain. */
+export async function takeFile(mixer: ExportMixer, input: TrackInput, chain: TrackChain | null, format: Exclude<AudioFormat, 'mp3'>, name: string): Promise<MadeFile> {
+  const y = await mixer.client.oneOff(input, chain === null ? null : { ...chain, mute: false, solo: false });
+  return fileOf(await mixer.client.encode([y], MIX_RATE, ENCODE[format]), format, name);
+}
+
+/** THE MIDI FILE of the session's tracks as they sound in the mix. */
+export async function midiFile(store: LibraryStore, session: SessionDoc, tracks: readonly Doc<TrackDoc>[], takes: ReadonlyMap<string, Doc<TakeDoc>>, name: string): Promise<MadeFile> {
+  const ins: MidiTrackIn[] = [];
+  for (const tr of tracks) {
+    const parts: MidiTrackIn['takes'][number][] = [];
+    for (const seg of playedTakes(tr.doc)) {
+      const take = takes.get(seg.take);
+      if (take === undefined) continue;
+      const analysis = await takeAnalysis(store, take.doc);
+      if (analysis === null) continue;
+      parts.push({ doc: take.doc, analysis, ...(seg.from === undefined ? {} : { from: seg.from }), ...(seg.to === undefined ? {} : { to: seg.to }) });
+    }
+    ins.push({ name: tr.doc.name, role: tr.doc.role, takes: parts });
+  }
+  const score = await sessionScore(store, session).catch(() => null);
+  const bytes = sessionMidi(ins, score?.tempo ?? null, session.settings.a4);
+  return { blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'audio/midi' }), name: exportName(name, 'mid') };
+}
+
+/** Every take of every track with its analysis (from the cache) and the written notes, for the report. */
+export async function reportTracks(store: LibraryStore, tracks: readonly Doc<TrackDoc>[], takes: ReadonlyMap<string, Doc<TakeDoc>>): Promise<ReportTrack[]> {
+  const out: ReportTrack[] = [];
+  for (const tr of tracks) {
+    const played = new Set(playedTakes(tr.doc).map((s) => s.take));
+    const list: ReportTrack['takes'][number][] = [];
+    for (const [i, id] of tr.doc.takes.entries()) {
+      const take = takes.get(id);
+      if (take === undefined) continue;
+      list.push({ id, lane: i + 1, doc: take.doc, analysis: await takeAnalysis(store, take.doc), played: played.has(id) });
+    }
+    const targets = await trackTargets(store, tr.id).catch(() => []);
+    out.push({ id: tr.id, name: tr.doc.name, role: tr.doc.role, takes: list, targets });
+  }
+  return out;
+}

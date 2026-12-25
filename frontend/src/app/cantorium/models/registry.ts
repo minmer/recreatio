@@ -15,12 +15,12 @@ export type ModelId = 'swiftf0' | 'crepe-tiny' | 'fcpe' | 'rmvpe' | 'pc-nsf-hifi
 export type Fallback = 'pyin' | 'tier-b' | 'spectral-gating' | 'classifier' | ModelId;
 
 /** Where a file is published: the file itself, or one entry of a published archive (unpacked by the script or "install from file"). */
-export interface FileSource {
+interface FileSource {
   readonly url: string;
   readonly archive?: { readonly kind: 'zip' | 'tar.gz'; readonly entry: string; readonly bytes: number; readonly sha256: string };
 }
 
-export interface ModelFile {
+interface ModelFile {
   /** Path under `cantorium/models/` (the app's own origin). */
   readonly name: string;
   readonly bytes: number;
@@ -30,7 +30,7 @@ export interface ModelFile {
 }
 
 /** The input format, exactly as the model was trained (technical, not translated). */
-export interface ModelIo {
+interface ModelIo {
   readonly sampleRate: number;
   /** Frame step of the model's output, seconds. */
   readonly hop: number;
@@ -43,6 +43,11 @@ export interface ModelIo {
 export interface ModelEntry {
   readonly id: ModelId;
   readonly task: ModelTask;
+  /**
+   * Key prefix of its texts in `cantoriumModels.json`: `<text>.about` (what it does), `<text>.attribution` (the credit line the
+   * licence asks for) and, when not available, `<text>.reason` (why it is not shipped).
+   */
+  readonly text: string;
   /** Proper name (not translated). */
   readonly name: string;
   readonly version: string;
@@ -66,7 +71,7 @@ export interface ModelEntry {
   readonly role?: 'live' | 'offline' | 'robust';
   /** In the default download (`scripts/cantorium-models.mjs`) or only with `--all`. */
   readonly set: 'default' | 'all';
-  /** `false`: registered so the panel can say why it is not shipped (`cantoriumModels.models.<id>.reason`). */
+  /** `false`: registered so the panel can say why it is not shipped (`<text>.reason`). */
   readonly available: boolean;
 }
 
@@ -80,10 +85,10 @@ const DFN_FILES: Readonly<Record<'enc.onnx' | 'erb_dec.onnx' | 'df_dec.onnx' | '
   'config.ini': { bytes: 2067, sha256: '415eb925d44990d938fb739f514aa3662c1ec0ea836cff044fa1291b82cb4290' }
 };
 
-/** The models. Texts: `cantoriumModels.models.<id>.about` / `.attribution` (/ `.reason` when not available). */
+/** The models (texts under `text`). */
 export const MODELS: readonly ModelEntry[] = [
   {
-    id: 'swiftf0', task: 'f0', name: 'SwiftF0', version: '0.3.0', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
+    id: 'swiftf0', task: 'f0', text: 'cantoriumModels.models.swiftf0', name: 'SwiftF0', version: '0.3.0', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
     by: 'Lars Nieradzik', homepage: 'https://github.com/lars76/swift-f0', licenceUrl: 'https://github.com/lars76/swift-f0/blob/v0.3.0/LICENSE',
     files: [{
       name: 'swiftf0/model.onnx', bytes: 135090, sha256: '6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22',
@@ -97,7 +102,7 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'pyin', backend: 'wasm', role: 'live', set: 'default', available: true
   },
   {
-    id: 'crepe-tiny', task: 'f0', name: 'CREPE tiny', version: 'torchcrepe 0.0.24 / ONNX 2026-10', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
+    id: 'crepe-tiny', task: 'f0', text: 'cantoriumModels.models.crepeTiny', name: 'CREPE tiny', version: 'tiny (torchcrepe weights), ONNX rev 020de75', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
     by: 'Jong Wook Kim, Justin Salamon, Peter Li, Juan Pablo Bello; torchcrepe by Max Morrison; ONNX export by Scicom',
     homepage: 'https://github.com/marl/crepe', licenceUrl: 'https://github.com/maxrmorrison/torchcrepe/blob/master/LICENSE',
     files: [{
@@ -109,10 +114,10 @@ export const MODELS: readonly ModelEntry[] = [
       outputs: ['salience float32 [T, 360], bins of 20 ct from 1997.38 ct re 10 Hz'],
       frontEnd: 'per-frame mean/std normalisation inside the graph; frame i centred at i·10 ms'
     },
-    fallback: 'pyin', backend: 'wasm', role: 'live', set: 'default', available: true
+    fallback: 'pyin', backend: 'wasm', role: 'offline', set: 'all', available: true
   },
   {
-    id: 'fcpe', task: 'f0', name: 'FCPE', version: 'torchfcpe 0.0.4 (fcpe_c_v001)', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
+    id: 'fcpe', task: 'f0', text: 'cantoriumModels.models.fcpe', name: 'FCPE', version: 'torchfcpe 0.0.4 (fcpe_c_v001)', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
     by: 'CN_ChiTu; ONNX export by Scicom', homepage: 'https://github.com/CNChTu/FCPE', licenceUrl: 'https://github.com/CNChTu/FCPE/blob/main/LICENSE',
     files: [{
       name: 'fcpe/fcpe.onnx', bytes: 47798721, sha256: '1a36aeb24b8695dce42fb18c432deb2ca9cd46567afb1a12e0e16301d524b925',
@@ -126,7 +131,7 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'pyin', backend: 'wasm', role: 'offline', set: 'default', available: true
   },
   {
-    id: 'rmvpe', task: 'f0', name: 'RMVPE', version: 'RVC rmvpe.pt / ONNX 2026-10', licence: 'MIT', codeLicence: 'Apache-2.0', nonCommercial: false,
+    id: 'rmvpe', task: 'f0', text: 'cantoriumModels.models.rmvpe', name: 'RMVPE', version: 'RVC rmvpe.pt, ONNX rev df25b8a', licence: 'MIT', codeLicence: 'Apache-2.0', nonCommercial: false,
     by: 'Haojie Wei, Xueke Cao, Tangpeng Dan, Yueguo Chen; weights by the RVC project; ONNX export by Scicom',
     homepage: 'https://github.com/Dream-High/RMVPE', licenceUrl: 'https://huggingface.co/lj1995/VoiceConversionWebUI',
     files: [{
@@ -141,7 +146,7 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'fcpe', backend: 'webgpu', role: 'robust', set: 'all', available: true
   },
   {
-    id: 'pc-nsf-hifigan', task: 'vocoder', name: 'PC-NSF-HiFiGAN', version: '44.1k-hop512-128bin-2025.02', licence: 'CC-BY-NC-SA-4.0',
+    id: 'pc-nsf-hifigan', task: 'vocoder', text: 'cantoriumModels.models.pcNsfHifigan', name: 'PC-NSF-HiFiGAN', version: '44.1k-hop512-128bin-2025.02', licence: 'CC-BY-NC-SA-4.0',
     codeLicence: 'MIT', nonCommercial: true, by: 'OpenVPI (DiffSinger Community)', homepage: 'https://openvpi.github.io/vocoders/',
     licenceUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
     files: [
@@ -169,8 +174,8 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'tier-b', backend: 'webgpu', set: 'all', available: true
   },
   {
-    id: 'deepfilternet3', task: 'denoise', name: 'DeepFilterNet3', version: '0.5.6', licence: 'MIT OR Apache-2.0', codeLicence: 'MIT OR Apache-2.0',
-    nonCommercial: false, by: 'Hendrik Schröter and contributors', homepage: 'https://github.com/Rikorose/DeepFilterNet',
+    id: 'deepfilternet3', task: 'denoise', text: 'cantoriumModels.models.deepfilternet3', name: 'DeepFilterNet3', version: '0.5.6', licence: 'MIT OR Apache-2.0', codeLicence: 'MIT OR Apache-2.0',
+    nonCommercial: false, by: 'Hendrik Schröter et al.', homepage: 'https://github.com/Rikorose/DeepFilterNet', // i18n-ignore
     licenceUrl: 'https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE-MIT',
     files: (['enc.onnx', 'erb_dec.onnx', 'df_dec.onnx', 'config.ini'] as const).map((entry) => ({
       name: `deepfilternet3/${entry}`,
@@ -188,7 +193,7 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'spectral-gating', backend: 'wasm', set: 'default', available: true
   },
   {
-    id: 'mms-fa', task: 'align', name: 'MMS forced aligner (300M)', version: 'mms-300m-1130 / ONNX q4', licence: 'CC-BY-NC-4.0', codeLicence: 'MIT',
+    id: 'mms-fa', task: 'align', text: 'cantoriumModels.models.mmsFa', name: 'MMS forced aligner (300M)', version: 'mms-300m-1130 / ONNX q4', licence: 'CC-BY-NC-4.0', codeLicence: 'MIT',
     nonCommercial: true, by: 'Meta AI (Massively Multilingual Speech); converted by Mahmoud Ashraf; ONNX by onnx-community',
     homepage: 'https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner', licenceUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
     files: [{
@@ -203,13 +208,13 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'classifier', backend: 'webgpu', set: 'all', available: true
   },
   {
-    id: 'bigvgan-v2', task: 'vocoder', name: 'BigVGAN v2', version: 'bigvgan_v2_44khz_128band_512x', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
+    id: 'bigvgan-v2', task: 'vocoder', text: 'cantoriumModels.models.bigvganV2', name: 'BigVGAN v2', version: 'bigvgan_v2_44khz_128band_512x', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
     by: 'NVIDIA (Sang-gil Lee, Wei Ping, Boris Ginsburg, Bryan Catanzaro, Sungroh Yoon)', homepage: 'https://github.com/NVIDIA/BigVGAN',
     licenceUrl: 'https://github.com/NVIDIA/BigVGAN/blob/main/LICENSE', files: [], io: null,
     fallback: 'tier-b', backend: 'webgpu', set: 'all', available: false
   },
   {
-    id: 'pc-ddsp', task: 'vocoder', name: 'pc-ddsp CombSub', version: '—', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
+    id: 'pc-ddsp', task: 'vocoder', text: 'cantoriumModels.models.pcDdsp', name: 'pc-ddsp CombSub', version: '—', licence: 'MIT', codeLicence: 'MIT', nonCommercial: false,
     by: 'yxlllc', homepage: 'https://github.com/yxlllc/pc-ddsp', licenceUrl: 'https://github.com/yxlllc/pc-ddsp/blob/master/LICENSE', files: [], io: null,
     fallback: 'tier-b', backend: 'webgpu', set: 'all', available: false
   }
@@ -264,7 +269,7 @@ export const SIZE_BUDGET: readonly { readonly tier: string; readonly build: OrtB
 
 /* -- Third-party code and published algorithms (the "O programie / licencje" panel) ------------------------------------------ */
 
-export interface CodeEntry {
+interface CodeEntry {
   readonly id: string;
   /** Proper name (not translated). */
   readonly name: string;

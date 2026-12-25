@@ -24,9 +24,9 @@ const CLASSES = 31;
 const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
 const SR = 16000;
 const FRAME = 0.02;
-const POLISH: Readonly<Record<string, string>> = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
+const POLISH: Readonly<Record<string, string>> = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' }; // i18n-ignore
 
-export interface RomanLetter {
+interface RomanLetter {
   readonly token: number;
   readonly letter: string;
   /** Index of the syllable it belongs to. */

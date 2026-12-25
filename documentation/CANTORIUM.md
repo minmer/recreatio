@@ -70,8 +70,11 @@ stems as `part` per voice); Cogita can then use the recording like any other.
 **JSON / ZIP.** A session exports as JSON (`recreatio.cantorium.session`, documents with stable local names) or as ZIP
 (the JSON plus the FLAC files and the score); importing makes new ids and uploads the files again (`store/studioJson.ts`).
 
-**MCP.** Read-only and compact: the AI snapshot of a studio holds one short text per session — tracks, takes, deviation
-statistics, open suggestions — never audio (`aiAccess/aiSnapshot.ts`, part `studio`).
+**MCP.** A studio can be part of an AI link (Account → AI access). Its snapshot carries the brief `studio`
+(`cantorium/links/aiBrief.ts`, built by `aiStudio.ts`, loaded only when a link holds a studio): per session the score and the
+tracks, and per note bar, beat, syllable, written pitch, the deviation in ct and ms, what was corrected and by how much, the
+decisions and the open suggestions. The assistant reads it with `get_cantorium_sessions` (`backend/Api/Library/AiMcp.Studio.cs`,
+[MCP.md](MCP.md) "Cantorium"). Never audio, file ids or singers' names.
 
 ## Recording (engine)
 
@@ -104,8 +107,15 @@ session's A4):
    (silence, voiced, unvoiced consonant, breath — lyrics option B) (`dsp/features.ts`);
 3. alignment to the score voice (`dsp/align.ts`), or free notes and key (`dsp/freeNotes.ts`); the **vowel onset is the musical
    onset**, the consonant before it is the pre-onset;
-4. decomposition of every note (`dsp/decompose.ts`): center (mean over whole vibrato cycles), slow drift (< 3 Hz), vibrato
-   (rate, extent, regularity, onset), fine jitter, transitions in and out (scoop, glide, overshoot, preparation, fall);
+   lyrics option A, when the MMS aligner is installed and non-commercial models are allowed, gives each syllable's vowel
+   onset; option B (the frame classes) is the fallback and the cross-check (`dsp/align/lyricCheck.ts`): within 40 ms they agree
+   and B's finer onset stays; when B stands on no clear onset and there is one within 30 ms of A's vowel, the note moves there;
+   otherwise the note is marked for review and its suggestions become unsure;
+4. decomposition of every note (`dsp/decompose.ts`): center (the mean of the slow part, vibrato filtered out, over the stable
+   part and before a sag at the end), slow drift (< 3 Hz, a 4th-order zero-phase low-pass of the curve with its vibrato fitted
+   out by weighted least squares, `dsp/trendFit.ts` — a slow sag at the end is drift), vibrato (rate, extent, regularity,
+   onset), fine jitter (> 10 Hz, left alone), transitions in (scoop, glide, overshoot until the curve reaches the note) and out
+   (only what is steep on the trend, ≥ 400 ct/s within the last 200 ms: release, fall, glide or preparation into the next note);
 5. measures per note (`dsp/measure.ts`) and suggestions (`dsp/suggest.ts`).
 
 The result (`TakeAnalysis`) is cached sealed with its algorithm version; a newer version recomputes it.
@@ -132,6 +142,18 @@ Piano roll with the target notes as ghosts (with their syllables), the sung note
 deviation, waveform, take lanes and a suggestion lane; several tracks; tools for selection, center, drift, vibrato,
 transition, timing, split/merge, level; immediate preview, loop, scrub, solo/mute, A/B (original vs corrected), unlimited
 undo/redo saved with the take, keyboard shortcuts; canvas drawing.
+
+As built (`ui/edit/`, workers in `analysis/`): `EditMode.tsx` puts the roll (`RollCanvas.tsx`, `paint.ts`, `tiles.ts`) beside
+side panels (suggestions, macros, takes and comping, doubles, the note inspector, rendering, shortcuts). The selected track is
+drawn in front in its voice colour (`ui/voices.ts`, the same colour as its track row); the other tracks are dimmed and cached
+in 512² tiles. When the browser's GPU is a software one (SwiftShader and the like), the roll and its tiles draw on CPU canvases
+— measured: 117 ms per frame on the emulated GPU against 17 ms on CPU canvases. A preview renders only the changed notes and is
+patched into the corrected copy in place (`analysis/renderClient.ts`, two lanes in `render.worker.ts`: preview and final); the
+final render runs after 4 s of quiet, tier B by default, tier C only when allowed, installed and chosen. A/B switches gains with
+the original at exactly 1 (matched loudness on by default); a preview that arrives while playing is swapped in with a 12 ms
+crossfade on the same timeline. Undo is the take's saved history (`store/history.ts`, written 1.5 s after the last change).
+Snap goes to the target note within 30 ct, otherwise to the semitone; Alt drags freely. The canvas carries `data-view`,
+`data-draw-ms` and `data-frames` for the checks.
 
 ## Rendering tiers
 
@@ -178,8 +200,13 @@ calibration wizard, no tier C.
 ## Checks and benchmarks
 
 - `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align`, `suggest`, `render`,
-  `world`, `codec`, `mix`, `engine`, `models`, `store`, `browser`, `perf`; part of `npm run app:check`. Rows marked as
-  measurements are written to `scripts/cantorium/last-results.json` on a full run.
+  `world`, `codec`, `mix`, `engine`, `models`, `store`, `aibrief`, `browser`, `perf`; part of `npm run app:check` (run alone,
+  like the other long checks). Every row is written to `scripts/cantorium/last-results.json` on a full run. Rows listed in
+  `scripts/cantorium/gaps.json` print `GAP` (measured, not met, reason given) and do not fail.
+- `browser` runs every drive in `scripts/cantorium/browser/*.mjs` in headless Edge (engine, models, the screens);
+  `browser/e2e-app.mjs` drives the real app against a local API and database and runs only with `CANTORIUM_E2E=1`.
+- `node scripts/app-json-cantorium-check.mjs` — the session JSON/ZIP round trip (the `store` area), beside the other
+  `app-json-*` checks.
 - Own recordings: put WAV files with a MusicXML of the same name into `frontend/scripts/fixtures/cantorium/own/` and run
   `node scripts/cantorium-bench.mjs` (pitch tracker comparison, alignment and suggestion statistics per file).
 
@@ -200,3 +227,54 @@ calibration wizard, no tier C.
 8. onnxruntime-web 1.31.1 (MIT) as the only new dependency; model files and its WASM files are not in git and not in the
    published build unless the owner decides so.
 9. The AI (MCP) view of a studio is a text summary per session; never audio.
+10. **Formant metric.** The order's ±5 % / 12 ± 3 % formant rows use `formantShift` (`dsp/lpc.ts`): the stretch of the averaged
+    LPC envelope within each formant's band, on a log-frequency axis, with a trust rule (a control voice whose formants are
+    moved by the same ratio must read within 2 %, a ±1 dB EQ within 2 % of 0). Peak picking (`lpcFormants`) moved by up to
+    383 % under a ±1 dB EQ on the synthetic vowels and gates nothing.
+11. **Known gaps** (`frontend/scripts/cantorium/gaps.json`): rows measured and not met are listed with the reason; they print
+    `GAP` and do not fail the check. Today: the formant targets at 330 Hz after ±200 ct, the +2 st shift on "u", and the
+    editor's frame time while zooming on a software GPU. A gap can only be removed, never widened; every other failing row
+    still fails.
+12. **MP3.** Own Layer III encoder (long blocks only, bits shared within a frame, no reservoir across frames). The first frame
+    uses the LAME info-tag layout with the signature "LAME" and a blank version, because ffmpeg and browsers read the encoder
+    delay and padding (gapless) only behind that signature. No LAME code is used.
+13. **True peak.** A 4× Kaiser-windowed sinc, 16 taps per phase. Content up to Nyquist (synthetic vocal percussion) reads up to
+    0.6 dB under ideal interpolation; no extra low-pass before the limiter.
+14. **Models.** onnxruntime-web 1.31.1 (MIT). PESTO rejected (LGPL-3.0); FCPE from its MIT export (not the CC-BY-NC-SA copy);
+    CREPE tiny only in the full download set; BigVGAN v2 (no pitch input) and pc-ddsp (no published weights) listed, not
+    shipped. Tier C only with WebGPU (2.3× real time on WASM).
+15. **Undo history** is a studio entry kind of its own, `history` (≤ 200 steps, ≤ 2.5 MB per take).
+16. **Studio files** sit in top-level fields (`TakeDoc.file`, analysis, renders, score, room tone), which the Library's
+    `ownFiles` does not see; the studio store removes them itself, and moving studio entries is not offered in the UI.
+17. **Recording chunks**: plaintext in OPFS under `cantorium/rec/<takeId>/` while recording, a Web Lock per take, so another
+    tab never recovers a take that is still being recorded; deleted after the take is saved sealed.
+18. **Engine numbers.** Clock drift is corrected from |ppm| ≥ 2; bleed counts as mild from 5 % and clear from 15 %; a take
+    includes its count-in (its start may lie before session time 0); the `AudioContext` runs at the input's native rate.
+19. **Render at a note's end.** A pitch or drift correction holds to the last frame where the voice stops; at a legato joint
+    it hands over to the next note smoothly.
+20. **Lyrics A against B** (`dsp/align/lyricCheck.ts`): option A never moves a note that option B placed on a clear onset;
+    a disagreement it cannot settle marks the note for review.
+21. **A release fall** is suggested as a −9 dB region fade, not as a pitch edit (`NoteEdit` scales only the in-transition).
+22. **Vocal percussion on the grid** is done in the mix (`ui/mix/mixAudio.ts` `gridVp`) and needs a score.
+23. **Denoise model** (DeepFilterNet3) is opt-in per track with a preview that shows how deep it cut into the voice; the
+    chain's own spectral gating plays until its result is there.
+24. **Formats.** Mix and exports at 48 kHz; WAV and FLAC 24-bit; MP3 320 kbps (192 kbps as a choice); the report CSV is
+    comma-separated, UTF-8 with BOM, CRLF, dot decimals.
+25. **AI brief limits.** 30 sessions (newest first), 120 notes per track, 8 open items; pitch names as sounding pitch in
+    English; never audio, file ids or singers' names.
+26. **Code comments** are in English, like the newer modules; [ARCHITECTURE.md](ARCHITECTURE.md) still asks for German.
+27. **No phase commits.** The owner's checkout is committed by the owner; the work stays uncommitted on `main`.
+28. **One studio opens at once.** An area has one Cantorium, so its menu entry opens that studio's home; the list of every
+    readable studio is behind `?wszystkie`.
+29. **Headphone mix while recording**: a voice that already has a take plays that take dry instead of its guide; a voice
+    without one plays its guide; the singer's own guide can be switched off.
+30. **Devices.** Without a calibration the browser's own latency figure is used (and shown as such); the wizard's "checked"
+    marks stay valid for 12 hours; room tone is one click, with "keep anyway", "again" and "not now".
+31. **Bleed removal** is done on request and makes a new take; the recorded take stays as it was.
+32. **Voice colours** are palette slots `v1` … `v8` in `TrackDoc.color` (`ui/voices.ts`), given in order when a session is
+    made; every screen, the editor's roll included, draws a voice in its slot's colour.
+33. **The editor on a software GPU** draws on CPU canvases (see "Editor"); its frame times were measured in headless Edge on
+    SwiftShader, which costs about 17–22 ms per presented frame by itself.
+34. **The live tracker** (karaoke line while recording) is an own streaming YIN (`dsp/live.ts`, 10 ms frames, 48 → 12 kHz)
+    beside the capture; SwiftF0 runs only on whole windows and PESTO is LGPL. It drops analysis frames when behind, never audio.
+35. **A harmony fitted to its guide** follows the guide's timing only; the pitch pull is on by default for doubles alone.

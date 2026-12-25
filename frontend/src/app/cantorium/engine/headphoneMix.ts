@@ -51,7 +51,7 @@ export function sourceGains(s: MixSource): readonly [number, number] {
 
 /* -- building the sources ----------------------------------------------------------------------------------------------------- */
 
-export interface GuideVoice {
+interface GuideVoice {
   readonly partId: string;
   readonly voice: string;
   readonly levelDb: number;

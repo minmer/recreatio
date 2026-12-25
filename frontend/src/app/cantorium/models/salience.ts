@@ -13,7 +13,7 @@ import { resample } from '../dsp/resample';
 import { f32, out32, type ModelRunner } from './runner';
 import { candidatesToTrack, frameCount, framesToTrack } from './f0Frames';
 
-export type SalienceModel = 'fcpe' | 'rmvpe' | 'crepe-tiny';
+type SalienceModel = 'fcpe' | 'rmvpe' | 'crepe-tiny';
 
 const SR = 16000;
 const STEP = 160;

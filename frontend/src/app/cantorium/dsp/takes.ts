@@ -45,7 +45,7 @@ export function phrasesFromNotes(analysis: TakeAnalysis, at: number, minGap = PH
   }));
 }
 
-export interface Aspects {
+interface Aspects {
   readonly pitch: number;
   readonly timing: number;
   readonly stability: number;
@@ -61,12 +61,12 @@ export interface NoteScore {
   readonly aspects: Aspects;
 }
 
-export interface ScoreReason {
+interface ScoreReason {
   readonly key: string;
   readonly values: Readonly<Record<string, number>>;
 }
 
-export interface PhraseScore {
+interface PhraseScore {
   readonly index: number;
   readonly from: number;
   readonly to: number;
@@ -164,16 +164,21 @@ function inPhrase(notes: readonly NoteEval[], p: Phrase, at: number): { notes: N
   return { notes: notes.filter((n) => at + n.note.start >= p.from - 0.05 && at + n.note.start < p.to), missing: [] };
 }
 
+/** The score of a set of notes before the missing share: the weighted aspects, times the clipping share. */
+function baseOf(notes: readonly NoteEval[]): number {
+  if (notes.length === 0) return 0;
+  const mean = meanAspects(notes);
+  return (0.4 * mean.pitch + 0.3 * mean.timing + 0.15 * mean.stability + 0.15 * mean.noise) * (mean.clipping / 100);
+}
+
 function phraseScore(index: number, p: Phrase, notes: readonly NoteEval[], at: number, duration: number): PhraseScore {
   const got = inPhrase(notes, p, at);
   const covered = at <= p.from + 0.02 && at + duration >= p.to - 0.02;
   const expected = Math.max(1, p.targets.length > 0 ? p.targets.length : got.notes.length);
   const share = covered ? (expected - got.missing.length) / expected : 0;
-  const mean = meanAspects(got.notes);
-  const aspects: Aspects = round({ ...mean, missing: 100 * share });
-  const base = got.notes.length === 0 ? 0 : (0.4 * mean.pitch + 0.3 * mean.timing + 0.15 * mean.stability + 0.15 * mean.noise) * (mean.clipping / 100);
+  const aspects: Aspects = round({ ...meanAspects(got.notes), missing: 100 * share });
   return {
-    index, from: p.from, to: p.to, score: roundTo(base * share * share, 0.1), aspects, reasons: reasonsOf(aspects, got.notes, got.missing.length),
+    index, from: p.from, to: p.to, score: roundTo(baseOf(got.notes) * share * share, 0.1), aspects, reasons: reasonsOf(aspects, got.notes, got.missing.length),
     notes: got.notes.map((n) => n.id), missing: got.missing
   };
 }
@@ -196,7 +201,7 @@ export function scoreTake(analysis: TakeAnalysis, targets: readonly TargetNote[]
 
 /* -- The auto-comp ----------------------------------------------------------------------------------------------------- */
 
-export interface CompTake {
+interface CompTake {
   readonly id: string;
   readonly analysis: TakeAnalysis;
   /** Session time (s) of the take's first sample. */
@@ -261,6 +266,29 @@ export function autoComp(takes: readonly CompTake[], phrases: readonly Phrase[],
     return { segments: [{ take: l.take.id, from: l.take.at, to: l.take.at + l.take.analysis.duration, fadeMs: 10 }], auto: true };
   }
 
+  /* The note another take sang best for a target this one missed (the patch it would get). */
+  const donorOf = (target: number, k: number): { lane: number; note: NoteEval } | null => {
+    let best: { lane: number; note: NoteEval } | null = null;
+    for (let j = 0; j < lanes.length; j += 1) {
+      if (j === k) continue;
+      const n = lanes[j]!.notes.find((x) => x.target === target);
+      if (n !== undefined && (best === null || n.score > best.note.score)) best = { lane: j, note: n };
+    }
+    return best;
+  };
+  /* A take with a missing note is judged as it would sound patched (two more cuts cost a little). */
+  const worth = (i: number, k: number): number => {
+    const own = scores[i]![k]!;
+    if (own.notes.length === 0 || own.aspects.missing === 0) return -1e6;
+    if (own.missing.length === 0) return own.score;
+    const patches = own.missing.map((t) => donorOf(t, k)).filter((x) => x !== null);
+    const p = sorted[i]!;
+    const notes = [...inPhrase(lanes[k]!.notes, p, lanes[k]!.take.at).notes, ...patches.map((x) => x.note)];
+    const expected = Math.max(1, p.targets.length);
+    const share = (expected - (own.missing.length - patches.length)) / expected;
+    return Math.max(own.score, baseOf(notes) * share * share - 3 * patches.length);
+  };
+
   /* Viterbi over phrases: the sum of phrase scores minus the cost of every switch. */
   const cost = options.switchCost ?? 5;
   const K = lanes.length;
@@ -268,9 +296,7 @@ export function autoComp(takes: readonly CompTake[], phrases: readonly Phrase[],
   for (let i = 0; i < sorted.length; i += 1) {
     value.push([]); from.push([]);
     for (let k = 0; k < K; k += 1) {
-      const own = scores[i]![k]!;
-      const usable = own.aspects.missing > 0 || own.notes.length > 0;
-      const here = usable ? own.score : -1e6;
+      const here = worth(i, k);
       if (i === 0) { value[i]!.push(here); from[i]!.push(-1); continue; }
       let bv = -Infinity, bk = 0;
       for (let j = 0; j < K; j += 1) {
@@ -304,14 +330,10 @@ export function autoComp(takes: readonly CompTake[], phrases: readonly Phrase[],
     switchTo(k, prevTo - 0.15, p.from + 0.05);
     for (const target of [...own.missing].sort((x, y) => x - y)) {
       /* The take that sang this note best, and the chosen take's neighbours around it. */
-      let donor = -1, dn: NoteEval | null = null;
-      for (let j = 0; j < lanes.length; j += 1) {
-        if (j === k) continue;
-        const n = lanes[j]!.notes.find((x) => x.target === target);
-        if (n !== undefined && (dn === null || n.score > dn.score)) { donor = j; dn = n; }
-      }
-      if (dn === null) continue;
-      const d = span(lanes[donor]!, dn);
+      const got = donorOf(target, k);
+      if (got === null) continue;
+      const donor = got.lane;
+      const d = span(lanes[donor]!, got.note);
       const near = lane.notes.filter((x) => x.target !== null && p.targets.includes(x.target)).map((x) => ({ t: x.target!, s: span(lane, x) }));
       const before = near.filter((x) => x.t < target).sort((x, y) => y.s.end - x.s.end)[0];
       const after = near.filter((x) => x.t > target).sort((x, y) => x.s.pre - y.s.pre)[0];

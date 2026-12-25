@@ -213,6 +213,13 @@ What each import may do, in short (the descriptions say it in full):
 - **addresses** — aliases and domains the app can set; the preview lists what remains outside (DNS, hosting, the
   service's origins).
 
+- **cantorium** (2026-12-25, CANTORIUM.md) — one session: `{ format: "recreatio.cantorium.session", version: 1, session,
+  tracks, takes, mixes, voices?, histories?, files }`, as JSON (files named, not carried) or as a ZIP with the takes, renders and
+  score inside (`cantorium/store/studioJson.ts`: `exportSession`, `sessionZip`, `importSession`, `importSessionZip`). Options
+  leave out the analyses (made again on opening) and the undo histories. An import makes new ids and keeps every reference
+  inside the session; what it cannot place it lists as warnings. Large audio travels pieced. Check
+  `app-json-cantorium-check` (= the area `store` of `app-cantorium-check`).
+
 ## Checked in a browser
 
 `scratchpad/…/argdesign/json-parts-browser.mjs` (LocalDB only, after `json-api.mjs`) opens every panel the way a

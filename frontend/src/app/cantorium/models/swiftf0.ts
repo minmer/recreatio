@@ -22,7 +22,7 @@ const LEFT = 11;
 const AHEAD = 10;
 const SILENCE_PEAK = 1e-3;
 
-export interface SwiftOptions {
+interface SwiftOptions {
   readonly a4?: number;
   /** Search band, Hz (clipped to the model's 46.875–2093.75 Hz). */
   readonly fmin?: number;

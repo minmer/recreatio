@@ -10,7 +10,7 @@ export const FLOOR_DB = -120;
 /** A sample at or above this (linear) counts as clipped (−0.1 dBFS: converters clip a hair below full scale). */
 export const CLIP_LEVEL = 0.989;
 /** Where the advice wants the peaks of the loudest phrase. */
-export const TARGET_PEAK_DB = -12;
+const TARGET_PEAK_DB = -12;
 
 export const dbOf = (linear: number): number => (linear > 0 ? Math.max(FLOOR_DB, 20 * Math.log10(linear)) : FLOOR_DB);
 export const gainOf = (db: number): number => 10 ** (db / 20);
@@ -49,7 +49,7 @@ const PHASE_TAPS = designPhases();
  * Streaming true peak of one channel: keeps the last 12 samples; `push` returns the largest |value| of the 4× oversampled
  * signal over the samples given (`x[offset + i * stride]`, `count` samples).
  */
-export class TruePeak {
+class TruePeak {
   private readonly hist = new Float64Array(TAPS * 2);
   private pos = 0;
 
@@ -81,7 +81,7 @@ export class TruePeak {
 }
 
 /** True peak (linear) of a whole signal. */
-export function truePeakOf(x: Float32Array): number {
+function truePeakOf(x: Float32Array): number {
   const tp = new TruePeak();
   let max = tp.push(x, x.length);
   /* Let the interpolator ring out the last samples. */
@@ -116,7 +116,7 @@ export interface TakeLevels {
   readonly clips: number;
 }
 
-export interface MeterOptions {
+interface MeterOptions {
   readonly rmsWindowS?: number;
   readonly holdS?: number;
   /** Measure the true peak (48 multiplications per sample); off for the idle meter. */
@@ -245,7 +245,7 @@ export function levelsOf(channels: readonly Float32Array[]): TakeLevels {
 
 /* -- gain advice -------------------------------------------------------------------------------------------------------------- */
 
-export type GainState = 'none' | 'veryLow' | 'low' | 'good' | 'hot' | 'clip';
+type GainState = 'none' | 'veryLow' | 'low' | 'good' | 'hot' | 'clip';
 
 export interface GainAdvice {
   readonly state: GainState;

@@ -171,7 +171,7 @@
 .rg-box .wk-btn.rg-tile { flex-direction: column; gap: 0.1rem; min-height: 0; padding: 0.3rem 0.25rem; font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.05; }
 .rg-box .wk-btn.rg-tile svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .rg-box .rg-tile-word { display: grid; gap: 0.1rem; }
-.rg-box .rg-tile-sub { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
+.rg-box .rg-tile-sub { font-weight: 400; opacity: 0.8; } /* <small> is already a size smaller: no own font-size (style ratchet) */
 /* 2026-12-25 (the owner: "in the start … there should be the three parts, one under the other") — THE HOUSE: Learn, Listen, Lab as
    full-width rows, each with its full text (wraps, never cut); accepted ways stand as smaller rows under Learn. Holds at 360 px. */
 .wk-above.rg-box.is-rows { width: min(19rem, 86vw); }
@@ -334,6 +334,8 @@
 /* 2026-12-25 — the arena's cell over the card's (z-index): the answer's spark flies from the card up to the guardian over both. */
 .rg-duel-arena { position: relative; z-index: 2; min-height: 0; min-width: 0; display: grid; padding-top: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)); }
 .rg-duel-arena > .cg-arena { height: 100%; border-radius: 0; background: none; }
+/* 2026-12-25 (GUARDIANS-ORDER §4) — groups: the group bar over the amphitheatre, the arena takes the rest. */
+.rg-duel-arena.has-groups { grid-template-rows: auto minmax(0, 1fr); }
 .rg-duel-arena > .cg-arena.mo-fade { animation-duration: var(--mo-open); }
 .rg-duel-foot { position: absolute; left: 0; right: 0; bottom: var(--wk-space-2); z-index: 2; display: flex; justify-content: center; padding: 0 var(--wk-space-3); pointer-events: none; }
 .rg-duel > .rg-run { position: relative; inset: auto; z-index: 1; display: grid; align-content: start; justify-items: center; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-2) var(--wk-space-3) calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-3)); background: none; }

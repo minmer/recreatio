@@ -18,7 +18,7 @@ import type { TakePlan } from './transport';
 
 /** Where the recordings lie (relative to the storage root). */
 export const REC_DIR = 'cantorium/rec';
-export const JOURNAL_FORMAT = 'recreatio.cantorium.rec';
+const JOURNAL_FORMAT = 'recreatio.cantorium.rec';
 
 export type StoreKind = 'opfs-sync' | 'opfs' | 'idb' | 'memory';
 
@@ -96,11 +96,14 @@ const bytesOf = (x: Float32Array): Uint8Array => new Uint8Array(x.buffer, x.byte
 /** Default chunk length: one second. */
 export const chunkFramesFor = (sr: number): number => Math.round(sr);
 
-/** The journal of a take: the valid one of the two slots with the higher `seq`, or null. */
+/**
+ * The journal of a take: the valid one of the two slots with the higher `seq`, or null. A slot that cannot be read (its file
+ * held by a writer, a broken store) throws — only a missing or torn slot counts as absent.
+ */
 export async function readJournal(store: ChunkStore, takeId: string): Promise<RecJournal | null> {
   let best: RecJournal | null = null;
   for (const slot of [0, 1]) {
-    const bytes = await store.read(journalPath(takeId, slot)).catch(() => null);
+    const bytes = await store.read(journalPath(takeId, slot));
     if (bytes === null || bytes.length === 0) continue;
     try {
       const j = JSON.parse(new TextDecoder().decode(bytes)) as RecJournal;
@@ -270,4 +273,37 @@ export async function chunkNumbers(store: ChunkStore, takeId: string): Promise<n
 /** The take ids that have a folder under `REC_DIR`. */
 export async function takeIds(store: ChunkStore): Promise<string[]> {
   return [...await store.list(REC_DIR)];
+}
+
+/* -- takes being written: a Web Lock per take, seen by every tab and worker of the origin, gone when its holder dies ------------- */
+
+const LOCK_PREFIX = 'cantorium.rec:';
+interface Locks {
+  request(name: string, options: { readonly ifAvailable: boolean }, fn: (lock: unknown) => Promise<void>): Promise<void>;
+  query(): Promise<{ readonly held?: readonly { readonly name?: string }[] }>;
+}
+const locks = (): Locks | null => (globalThis as { navigator?: { locks?: Locks } }).navigator?.locks ?? null;
+
+/** Mark a take as being written until the returned release is called (or its holder dies). Null without Web Locks. */
+export function lockTake(takeId: string): Promise<(() => void) | null> {
+  const l = locks();
+  if (l === null) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    l.request(LOCK_PREFIX + takeId, { ifAvailable: true }, (lock) => {
+      if (lock === null) { resolve(null); return Promise.resolve(); }
+      return new Promise<void>((release) => resolve(() => release()));
+    }).catch(() => resolve(null));
+  });
+}
+
+/** The takes some tab or worker of this origin is writing now (the recovery leaves them alone). */
+export async function lockedTakes(): Promise<Set<string>> {
+  const l = locks();
+  if (l === null) return new Set();
+  try {
+    const held = (await l.query()).held ?? [];
+    return new Set(held.map((h) => h.name ?? '').filter((n) => n.startsWith(LOCK_PREFIX)).map((n) => n.slice(LOCK_PREFIX.length)));
+  } catch {
+    return new Set();
+  }
 }

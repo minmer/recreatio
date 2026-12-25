@@ -89,9 +89,6 @@ export class BitWriter {
   /** The bytes from `from` to the current (byte-aligned) end, as a view into the buffer. */
   view(from = 0): Uint8Array { return this.buf.subarray(from, this.pos); }
 
-  /** Overwrite one byte already written. */
-  patch(at: number, byte: number): void { this.buf[at] = byte; }
-
   /** A copy of everything written (pending bits padded with zeros). */
   bytes(): Uint8Array {
     this.alignZero();
@@ -111,12 +108,6 @@ export class BitReader {
     this.buf = bytes;
     this.pos = byteOffset;
   }
-
-  /** The bit position in the stream. */
-  get bitPos(): number { return this.pos * 8 - this.have; }
-
-  /** True when every bit has been read. */
-  get atEnd(): boolean { return this.have === 0 && this.pos >= this.buf.length; }
 
   private fill(): void {
     const buf = this.buf;

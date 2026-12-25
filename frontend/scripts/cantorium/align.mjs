@@ -156,11 +156,15 @@ export async function run(kit) {
     export { alignToScore } from '${A}cantorium/dsp/align';
     export { freeNotes, detectKey, snapTargets } from '${A}cantorium/dsp/freeNotes';
     export { measureNotes } from '${A}cantorium/dsp/measure';
+    export { crossCheckLyrics } from '${A}cantorium/dsp/align/lyricCheck';
     export { analyseTake } from '${A}cantorium/dsp/pipeline';
     export { decompose } from '${A}cantorium/dsp/decompose';
     export { trackPyin } from '${A}cantorium/dsp/pyin';
     export { frameFeatures } from '${A}cantorium/dsp/features';
-    export { synthVoice } from '${A}cantorium/bench/synthVoice';
+    export { detectHits } from '${A}cantorium/dsp/vpHits';
+    export { synthVoice, synthVP } from '${A}cantorium/bench/synthVoice';
+    export { parseMusicXml } from '${A}music/score/musicxml';
+    export { voicesOf, timedNotes } from '${A}music/score/tempo';
   `, 'align');
   const rows = [];
   const R = (name, value, unit, limit, ok) => rows.push(kit.row('align', name, value, unit, limit, ok));
@@ -182,19 +186,32 @@ export async function run(kit) {
   };
   const synth = (notes, opts = {}) => m.synthVoice(notes, { sr: ALIGN_SR, vibrato: { rate: 5.5, extent: 50 }, fine: 3, breathGap: 0.35, noiseDb: -70, seed: 5, ...opts });
 
-  /* -- 1. Alignment on clean renders, three ranges -------------------------------------------------------------------- */
+  /* -- 1. Alignment on clean renders: three ranges, two seeds each (room noise at −70 and −48 dBFS) ------------------- */
   let sung = 0, right = 0, extras = 0;
   const errs = [];
   const wrongAll = [];
-  for (const [label, base, seed, extraOpts] of [['lead', 60, 3, {}], ['bass', 43, 4, { formantScale: 0.9 }], ['high', 72, 5, { formantScale: 1.12 }]]) {
-    const take = makeTake(melodyAt(base), { seed, offset: 2.5 });
-    const { audio, truth } = synth(take.synth, extraOpts);
+  /* The same takes without the score (free mode): how many notes it finds, and its onsets against the nearest sung note. */
+  let freeExact = 0, freeTakes = 0;
+  const freeCounts = [], freeErrs = [];
+  const VOICES = [['lead', 60, {}], ['bass', 43, { formantScale: 0.9 }], ['high', 72, { formantScale: 1.12 }]];
+  for (const [label, base, extraOpts] of VOICES) for (const [seed, noiseDb] of [[3, -70], [17, -48]]) {
+    const take = makeTake(melodyAt(base), { seed: seed + base, offset: 2.5 });
+    const { audio, truth } = synth(take.synth, { ...extraOpts, noiseDb, seed });
     const { track, features } = analyse(audio, truth);
     const local = take.targets.map((t) => ({ ...t, start: t.start - 2.5, end: t.end - 2.5 }));
     const al = m.alignToScore(track, features, local);
     const s = score(al, take.truth);
     sung += s.sung; right += s.right; extras += s.extras; errs.push(...s.onsetErr);
     wrongAll.push(...s.wrong.map((w) => `${label}: ${w}`));
+    const free = m.freeNotes(track, features);
+    freeTakes += 1;
+    if (free.notes.length === take.truth.length) freeExact += 1;
+    freeCounts.push(`${label} ${free.notes.length}/${take.truth.length}`);
+    for (const n of free.notes) {
+      let best = Infinity;
+      for (const t of take.truth) if (Math.abs(n.start - t.on) < Math.abs(best)) best = n.start - t.on;
+      freeErrs.push(Math.abs(best) * 1000);
+    }
   }
   R('f0 source for the alignment rows', source, '', '', null);
   R('clean renders: notes mapped to the right written note', (100 * right) / sung, '%', '100 %', right === sung);
@@ -202,6 +219,9 @@ export async function run(kit) {
   R('clean renders: vowel-onset error, 90th percentile', quant(errs, 0.9), 'ms', '', null);
   R('clean renders: extra notes found (none sung)', extras, '', '0', null);
   if (wrongAll.length > 0) R('clean renders: wrong mappings', wrongAll.slice(0, 4).join('; '), '', '', null);
+  R('clean renders, free mode: takes with exactly the sung number of notes', `${freeExact} of ${freeTakes} (${freeCounts.join(', ')})`, '', '', null);
+  R('clean renders, free mode: onset error to the nearest sung note, median', quant(freeErrs, 0.5), 'ms', '', null);
+  R('clean renders, free mode: onset error, 90th percentile', quant(freeErrs, 0.9), 'ms', '', null);
 
   /* -- 2. Robustness -------------------------------------------------------------------------------------------------- */
   const phrase = melodyAt(60).slice(0, 16);
@@ -215,12 +235,13 @@ export async function run(kit) {
     R('skipped note: the others mapped right', `${s.right}/${s.sung}`, '', '', null);
   }
   {
-    /* An extra note a third above, with its own consonant, between t3 and t4 (t4 sung a little later to make room). */
-    const take = makeTake(phrase, { seed: 8, timing: { 4: 0.32, 5: 0.25, 6: 0.2 } });
+    /* An extra note a fourth below t3, with its own consonant, after t3 (sung shorter); every later note sung 0.3 s later. */
+    const late = Object.fromEntries(phrase.map((_, i) => [i, i >= 4 ? 0.3 : 0]));
+    const take = makeTake(phrase, { seed: 8, late });
     const t3 = take.synth[3], t4 = take.synth[4];
     t3.end = Math.min(t3.end, t3.start + 0.25);
-    const ex = { midi: t3.midi + 4, start: t3.end + 0.09, end: t4.start - (t4.consonantMs ?? 0) / 1000 - 0.05, consonant: 't', consonantMs: 50 };
-    const take2 = { ...take, synth: [...take.synth, ex].sort((a, b) => a.start - b.start) };
+    const ex = { midi: t3.midi - 5, start: t3.end + 0.09, end: t4.start - (t4.consonantMs ?? 0) / 1000 - 0.05, consonant: 't', consonantMs: 50 };
+    const take2 = { ...take, synth: [...take.synth, ex].sort((x, y) => x.start - y.start) };
     take2.truth[3] = { ...take2.truth[3], end: t3.end };
     const { audio, truth } = synth(take2.synth);
     const { track, features } = analyse(audio, truth);
@@ -321,8 +342,8 @@ export async function run(kit) {
     const r = rng(31);
     const spec = [];
     let beats = 0;
-    while (beats < 290) {
-      const len = [0.5, 1, 1, 1, 1.5, 2][Math.floor(r() * 6)];
+    while (beats < 298) {
+      const len = [0.5, 0.5, 1, 1, 1, 1.5][Math.floor(r() * 6)];
       const n = { midi: 55 + Math.floor(r() * 14), beats: len };
       if (r() < 0.5) n.cons = ['t', 's', 'm', 'k', 'l', 'p'][Math.floor(r() * 6)];
       else if (r() < 0.6) n.legato = true;
@@ -330,12 +351,13 @@ export async function run(kit) {
       spec.push(n);
       beats += len + (n.rest ?? 0);
     }
-    const take = makeTake(spec, { seed: 32, bpm: 100, lead: 1 });
+    /* The take starts 1.5 s into the session: written times are session times, the result is take-relative. */
+    const take = makeTake(spec, { seed: 32, bpm: 100, lead: 1, offset: 1.5 });
     const { audio } = synth(take.synth);
     const seconds = audio.length / ALIGN_SR;
     let result = null, failed = null;
     try {
-      result = m.analyseTake(audio, ALIGN_SR, { role: 'lead', targets: take.targets, beatSeconds: () => 0.6 });
+      result = m.analyseTake(audio, ALIGN_SR, { role: 'lead', targets: take.targets, beatSeconds: () => 0.6, offset: 1.5 });
     } catch (e) {
       if (!isStub(e)) throw e;
       failed = e.stack?.split('\n').find((l) => /dsp\//.test(l)) ?? 'a stub';
@@ -348,8 +370,143 @@ export async function run(kit) {
       const s = score(result.align, take.truth);
       R('pipeline: notes mapped right (3-minute take)', (100 * s.right) / s.sung, '%', '', null);
       R('pipeline: vowel-onset error, median (3-minute take)', quant(s.onsetErr, 0.5), 'ms', '', null);
+      const byId = new Map(result.measures.map((x) => [x.id, x]));
+      const dev = [];
+      take.truth.forEach((tr, i) => { const x = byId.get(`t${i}`); if (tr !== null && x?.onsetMs != null) dev.push(Math.abs(x.onsetMs - tr.timing * 1000)); });
+      R('pipeline: measured onset vs sung timing (offset 1.5 s), median deviation', quant(dev, 0.5), 'ms', '', null);
       R('pipeline: suggestions', result.suggestions.length, '', '', null);
     }
   }
+
+  /* -- 6. Free mode end to end: the G major melody without a score -------------------------------------------------- */
+  {
+    const g = [67, 71, 74, 72, 71, 69, 67, 66, 67, 69, 71, 67];
+    const spec = g.map((midi, i) => ({ midi, beats: i === 11 ? 3 : 1.5, ...(i % 3 === 1 ? { legato: true } : { cons: ['s', 'm', 't', 'l'][i % 4] }) }));
+    const take = makeTake(spec, { seed: 41, rubato: 0.05, detune: 25 });
+    const { audio } = synth(take.synth);
+    const res = m.analyseTake(audio, ALIGN_SR, { role: 'harmony' });
+    const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    R('free pipeline: notes, key', `${res.align.notes.length} notes, ${res.key === null ? 'no key' : `${names[res.key.tonic]} ${res.key.mode}`}`, '', '12 notes, G major', null);
+    const errsP = [];
+    res.measures.forEach((x, i) => { if (x.pitchError !== null && res.align.notes.length === 12) errsP.push(Math.abs(x.pitchError - take.truth[i].detune)); });
+    R('free pipeline: pitch error vs injected detune (snapped targets), max deviation', quant(errsP, 1), 'ct', '', null);
+  }
+
+  /* -- 7. The quartet fixture: each sung voice rendered with its lyrics and injected errors (±40 ms, ±30 ct) ----------- */
+  {
+    const { readFile } = await import('node:fs/promises');
+    const file = `${kit.FIXTURES}/music/cantorium-quartet.musicxml`;
+    let xml = null;
+    try { xml = await readFile(file, 'utf8'); } catch { /* not there */ }
+    let score0 = null;
+    if (xml !== null) { try { score0 = m.parseMusicXml(xml); } catch (e) { if (!isStub(e)) throw e; } }
+    if (score0 === null) R('quartet fixture: alignment', 'fixture or parser missing', '', '', null);
+    else {
+      const voices = m.voicesOf(score0);
+      let qs = 0, qr = 0, qv = 0;
+      const qe = [];
+      for (const [vi, v] of voices.entries()) {
+        const tn = m.timedNotes(score0, v.partId, v.voice);
+        if (tn.length === 0 || tn.some((t) => t.unpitched === true)) continue;
+        const take = singTimed(tn, 50 + vi);
+        const { audio, truth } = synth(take.synth, { seed: 60 + vi, formantScale: tn[0].midi < 55 ? 0.9 : 1 });
+        const { track, features } = analyse(audio, truth);
+        const s = score(m.alignToScore(track, features, tn), take.truth);
+        qs += s.sung; qr += s.right; qv += 1; qe.push(...s.onsetErr);
+      }
+      R(`quartet fixture, ${qv} sung voices: notes mapped right`, (100 * qr) / qs, '%', '100 %', qr === qs);
+      R('quartet fixture: vowel-onset error, median', quant(qe, 0.5), 'ms', '≤ 20', quant(qe, 0.5) <= 20);
+      /* The VP part: unpitched notes against the take's hits. */
+      const vp = voices.find((v) => { const t = m.timedNotes(score0, v.partId, v.voice); return t.length > 0 && t.every((x) => x.unpitched === true); });
+      if (vp !== undefined) {
+        const tn = m.timedNotes(score0, vp.partId, vp.voice);
+        const sound = new Map(vp.notes.map((n) => [n.id, n.sound ?? '']));
+        const r = rng(71);
+        const hits = tn.map((t) => {
+          const snd = (sound.get(t.id) ?? '').toLowerCase();
+          return { at: t.start + (r() * 2 - 1) * 0.02, kind: snd.includes('kick') ? 'kick' : snd.includes('snare') ? 'snare' : 'hat' };
+        });
+        const audio = m.synthVP(hits, ALIGN_SR, tn[tn.length - 1].end + 1);
+        const { track } = m.trackPyin(audio, ALIGN_SR);
+        const features = m.frameFeatures(audio, ALIGN_SR, track);
+        const found = m.detectHits(audio, ALIGN_SR, features);
+        const al = m.alignToScore(track, features, tn, { hits: found });
+        const byId = new Map(al.notes.map((n) => [n.id, n]));
+        let right = 0;
+        hits.forEach((h, i) => { const n = byId.get(`t${tn[i].index}`); if (n !== undefined && Math.abs(n.start - h.at) <= 0.03) right += 1; });
+        R(`quartet fixture, VP part (${tn.length} hits): hits mapped to their written note`, (100 * right) / tn.length, '%', '', null);
+      }
+    }
+  }
+  /* -- 7. Lyrics option A (MMS vowels) checked against option B (the frame classes), `dsp/align/lyricCheck.ts` ------------- */
+  {
+    const take = makeTake(melodyAt(60), { seed: 81, offset: 0 });
+    const { audio, truth } = synth(take.synth, { seed: 81 });
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const r = rng(82);
+    const onOf = (i) => take.truth[i]?.on;
+    const errOf = (notes, pick) => notes.filter((n) => n.target !== null && onOf(n.target) !== undefined && pick(n)).map((n) => Math.abs(n.start - onOf(n.target)) * 1000);
+    const truthVowels = take.truth.map((t, i) => (t === null ? null : { target: i, at: t.on + (r() * 2 - 1) * 0.008 })).filter((v) => v !== null);
+    /* (a) A right: nothing gets worse. */
+    const a1 = m.crossCheckLyrics(al, features, truthVowels);
+    const before = quant(errOf(al.notes, () => true), 0.5), after = quant(errOf(a1.align.notes, () => true), 0.5);
+    R(`lyrics A right (±8 ms): agreed / moved / disputed of ${truthVowels.length}`, `${a1.check.agreed} / ${a1.check.moved} / ${a1.check.disputed}`, '', '', null);
+    R('lyrics A right: vowel-onset error median, B alone → with A', `${before.toFixed(1)} → ${after.toFixed(1)}`, 'ms', 'not worse (+1 ms)', after <= before + 1);
+    /* (b) A wrong by 150 ms on every 4th note: those notes never move away from the truth, they are marked for review. */
+    const wrongA = new Set(truthVowels.filter((_, k) => k % 4 === 1).map((v) => v.target));
+    const a2 = m.crossCheckLyrics(al, features, truthVowels.map((v) => (wrongA.has(v.target) ? { ...v, at: v.at + 0.15 } : v)));
+    const worse = a2.align.notes.filter((n, i) => wrongA.has(n.target) && Math.abs(n.start - onOf(n.target)) > Math.abs(al.notes[i].start - onOf(n.target)) + 0.005).length;
+    const flagged = a2.align.notes.filter((n) => wrongA.has(n.target) && n.review === true).length;
+    R(`lyrics A wrong by 150 ms on ${wrongA.size} notes: notes moved away from the truth`, worse, '', '0', worse === 0);
+    R('lyrics A wrong by 150 ms: of those notes marked for review', `${flagged} of ${wrongA.size}`, '', 'all', flagged === wrongA.size);
+    /* (c) B wrong: notes with a clear consonant onset placed 50 ms late; A (right) brings them back. */
+    const CLEAR = new Set(['s', 'sz', 't', 'k', 'p']);
+    const late = new Set(take.written.map((w, i) => (CLEAR.has(w.cons) ? i : -1)).filter((i) => i >= 0));
+    const shifted = { ...al, notes: al.notes.map((n) => (late.has(n.target) ? { ...n, start: n.start + 0.05, stable: [Math.max(n.stable[0], n.start + 0.05), n.stable[1]] } : n)) };
+    const a3 = m.crossCheckLyrics(shifted, features, truthVowels);
+    const back = errOf(a3.align.notes, (n) => late.has(n.target));
+    R(`lyrics B placed ${late.size} consonant onsets 50 ms late, A right: error after the check, median`, quant(back, 0.5), 'ms', '≤ 10', quant(back, 0.5) <= 10);
+    R('lyrics B late: notes moved back by A', `${a3.check.moved} of ${late.size}`, '', '', null);
+  }
+
   return rows;
+}
+
+/** Polish spelling → the synthesiser's consonant and vowel of a syllable. */
+const INITIAL = [['sz', 'sz'], ['cz', 'sz'], ['ch', 'sz'], ['rz', 'sz'], ['dz', 't'], ['ś', 's'], ['s', 's'], ['c', 's'], ['ć', 's'], ['z', 's'], ['ż', 'sz'], ['ź', 's'], ['t', 't'], ['d', 't'], ['k', 'k'], ['g', 'k'], ['p', 'p'], ['b', 'p'], ['m', 'm'], ['n', 'n'], ['ń', 'n'], ['l', 'l'], ['ł', 'w'], ['w', 'w'], ['r', 'l'], ['h', 'sz'], ['f', 's']];
+const VOWEL = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', y: 'y', ó: 'u', ą: 'o', ę: 'e' };
+
+/** Sing timed notes (a voice of a score) with ±40 ms and ±30 ct errors: consonants from the lyrics, legato under melismas. */
+function singTimed(tn, seed) {
+  const r = rng(seed);
+  const cons = tn.map((t) => {
+    const w = (t.lyric ?? '').toLowerCase();
+    const hit = INITIAL.find(([p]) => w.startsWith(p));
+    return hit === undefined ? undefined : hit[1];
+  });
+  const vowel = tn.map((t) => { for (const ch of (t.lyric ?? '').toLowerCase()) if (VOWEL[ch] !== undefined) return VOWEL[ch]; return 'a'; });
+  const onsets = [];
+  tn.forEach((t, i) => {
+    let on = t.start + (r() * 2 - 1) * 0.04;
+    if (i > 0) on = Math.max(on, onsets[i - 1] + 0.12);
+    onsets.push(Math.max(0.05 + (cons[i] === undefined ? 0 : 0.12), on));
+  });
+  const synth = [], truth = [];
+  tn.forEach((t, i) => {
+    const next = tn[i + 1];
+    const joined = next !== undefined && Math.abs(next.start - t.end) < 1e-6;
+    const legatoNext = joined && cons[i + 1] === undefined;
+    let end;
+    if (legatoNext) end = onsets[i + 1];
+    else if (joined) end = onsets[i + 1] - (CONS_MS[cons[i + 1]] ?? 70) / 1000 - 0.03;
+    else end = t.end - 0.05;
+    end = Math.max(end, onsets[i] + 0.1);
+    const detune = Math.round((r() * 2 - 1) * 30);
+    const note = { midi: t.midi, start: onsets[i], end, vowel: vowel[i], detune };
+    if (cons[i] !== undefined) { note.consonant = cons[i]; note.consonantMs = CONS_MS[cons[i]] ?? 70; }
+    synth.push(note);
+    truth.push({ on: onsets[i], pre: onsets[i] - (note.consonantMs ?? 0) / 1000, end, detune, timing: onsets[i] - t.start, midi: t.midi });
+  });
+  return { synth, truth };
 }

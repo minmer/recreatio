@@ -40,42 +40,96 @@ export function lpc(x: Float32Array, from: number, n: number, order: number): { 
 }
 
 /**
- * The first `count` formants (Hz) of a voiced stretch: the signal is resampled to 11 025 Hz, LPC of order 12 on frames of 30 ms,
- * the envelope's peaks above 150 Hz averaged over the frames (median per formant). NaN where a formant was not found.
+ * Formants (Hz) of a voiced stretch: the signal is resampled to 11 025 Hz, LPC of order 12 on frames of 30 ms every 10 ms, the
+ * frames' log envelopes averaged, and the peaks of that average above 150 Hz (refined with a parabola). Without `near`: the first
+ * `count` peaks. With `near` (expected formants, e.g. those of a reference): for each, the peak closest to it on a log scale within a
+ * factor of 1.5 — so a peak missing or added between two formants cannot shift every formant after it (which made the first-peaks
+ * reading jump by several hundred per cent on harmonic-rich vowels). NaN where none was found.
  */
-export function lpcFormants(x: Float32Array, sr: number, from: number, to: number, count = 3): number[] {
-  const rate = 11025;
+export function lpcFormants(x: Float32Array, sr: number, from: number, to: number, count = 3, near?: readonly number[]): number[] {
+  const { env, frames } = lpcEnvelope(x, sr, from, to);
+  if (frames === 0) return Array.from({ length: near?.length ?? count }, () => NaN);
+  const rate = ENV_RATE, size = ENV_SIZE, half = size / 2;
+  const peaks: number[] = [];
+  const low = Math.ceil((150 / rate) * size);
+  for (let i = Math.max(1, low); i < half - 1; i++) {
+    if (env[i]! > env[i - 1]! && env[i]! >= env[i + 1]!) {
+      const d = env[i - 1]! - 2 * env[i]! + env[i + 1]!;
+      const shift = d === 0 ? 0 : (0.5 * (env[i - 1]! - env[i + 1]!)) / d;
+      peaks.push(((i + shift) * rate) / size);
+    }
+  }
+  if (near === undefined) return Array.from({ length: count }, (_, k) => peaks[k] ?? NaN);
+  return near.map((want) => {
+    let best = NaN, dist = Math.log(1.5);
+    for (const p of peaks) { const d = Math.abs(Math.log(p / want)); if (d < dist) { dist = d; best = p; } }
+    return best;
+  });
+}
+
+const ENV_RATE = 11025;
+const ENV_SIZE = 1024;
+
+/** The LPC log envelope (natural log of power, `ENV_SIZE / 2` bins up to 5 512 Hz) averaged over 30 ms frames every 10 ms. */
+function lpcEnvelope(x: Float32Array, sr: number, from: number, to: number): { readonly env: Float64Array; readonly frames: number } {
+  const rate = ENV_RATE;
   const part = x.subarray(Math.max(0, Math.floor(from * sr)), Math.min(x.length, Math.ceil(to * sr)));
   const y = sr === rate ? Float32Array.from(part) : resample(part, sr, rate);
-  const n = Math.round(0.03 * rate);
-  const hop = Math.round(0.01 * rate);
-  const order = 12;
-  const size = nextPow2(1024);
-  const found: number[][] = Array.from({ length: count }, () => []);
-  const re = new Float64Array(size);
-  const im = new Float64Array(size);
+  const n = Math.round(0.03 * rate), hop = Math.round(0.01 * rate), order = 12;
+  const size = nextPow2(ENV_SIZE), half = size / 2;
+  const re = new Float64Array(size), im = new Float64Array(size);
+  const env = new Float64Array(half);
+  let frames = 0;
   for (let at = 0; at + n <= y.length; at += hop) {
     const { a } = lpc(y, at, n, order);
     re.fill(0); im.fill(0);
     for (let i = 0; i <= order; i++) re[i] = a[i]!;
     fft(re, im, false);
-    const half = size / 2;
-    const env = new Float64Array(half);
-    for (let i = 0; i < half; i++) env[i] = -Math.log(re[i]! * re[i]! + im[i]! * im[i]! + 1e-20);
-    const peaks: number[] = [];
-    const low = Math.ceil((150 / rate) * size);
-    for (let i = Math.max(1, low); i < half - 1 && peaks.length < count; i++) {
-      if (env[i]! > env[i - 1]! && env[i]! >= env[i + 1]!) {
-        const d = env[i - 1]! - 2 * env[i]! + env[i + 1]!;
-        const shift = d === 0 ? 0 : (0.5 * (env[i - 1]! - env[i + 1]!)) / d;
-        peaks.push(((i + shift) * rate) / size);
-      }
-    }
-    for (let k = 0; k < peaks.length; k++) found[k]!.push(peaks[k]!);
+    for (let i = 0; i < half; i++) env[i] = env[i]! - Math.log(re[i]! * re[i]! + im[i]! * im[i]! + 1e-20);
+    frames += 1;
   }
-  return found.map((list) => {
-    if (list.length === 0) return NaN;
-    const sorted = [...list].sort((p, q) => p - q);
-    return sorted[Math.floor(sorted.length / 2)]!;
+  if (frames > 0) for (let i = 0; i < half; i++) env[i] = env[i]! / frames;
+  return { env, frames };
+}
+
+/**
+ * How far each formant of `ref` moved in `x` (both `[from, to)` seconds), as a ratio − 1 (0.05 = 5 % higher): the averaged LPC log
+ * envelopes compared on a log-frequency axis within ±35 % of each formant, and the stretch of `x`'s envelope (±25 %) that fits
+ * `ref`'s best after removing the level difference. No peak picking, so an ambiguous peak between two harmonics cannot jump: the whole
+ * shape around the formant decides. Meant for two signals at the same pitch (a render and a fresh rendering at the target pitch), so
+ * the harmonic bias of LPC is the same in both. NaN where a band leaves 150–5 400 Hz.
+ */
+export function formantShift(x: Float32Array, ref: Float32Array, sr: number, from: number, to: number, formants: readonly number[]): number[] {
+  const a = lpcEnvelope(x, sr, from, to), b = lpcEnvelope(ref, sr, from, to);
+  if (a.frames === 0 || b.frames === 0) return formants.map(() => NaN);
+  const bin = ENV_SIZE / ENV_RATE;
+  const at = (env: Float64Array, f: number) => {
+    const u = f * bin, i = Math.floor(u);
+    if (i < 0 || i + 1 >= env.length) return NaN;
+    return env[i]! + (env[i + 1]! - env[i]!) * (u - i);
+  };
+  const points = 96, span = Math.log(1.35), reach = Math.log(1.25), steps = 250;
+  return formants.map((F) => {
+    if (!(F / 1.35 / 1.25 >= 150 && F * 1.35 * 1.25 <= 5400)) return NaN;
+    const want: number[] = [];
+    for (let p = 0; p < points; p++) want.push(at(b.env, F * Math.exp(-span + (2 * span * p) / (points - 1))));
+    const cost = (s: number) => {
+      let mean = 0;
+      const d: number[] = [];
+      for (let p = 0; p < points; p++) { const v = at(a.env, F * Math.exp(-span + (2 * span * p) / (points - 1) + s)) - want[p]!; d.push(v); mean += v; }
+      mean /= points;
+      let e = 0;
+      for (const v of d) e += (v - mean) * (v - mean);
+      return e;
+    };
+    let best = 0, low = Infinity;
+    const costs: number[] = [];
+    for (let k = 0; k <= 2 * steps; k++) { const c = cost(-reach + (reach * k) / steps); costs.push(c); if (c < low) { low = c; best = k; } }
+    let s = -reach + (reach * best) / steps;
+    if (best > 0 && best < 2 * steps) {
+      const c0 = costs[best - 1]!, c1 = costs[best]!, c2 = costs[best + 1]!, d = c0 - 2 * c1 + c2;
+      if (d > 0) s += ((0.5 * (c0 - c2)) / d) * (reach / steps);
+    }
+    return Math.exp(s) - 1;
   });
 }

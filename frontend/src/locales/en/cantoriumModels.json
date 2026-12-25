@@ -1,0 +1,141 @@
+{
+  "panel": {
+    "title": "About the Cantorium: models and licences",
+    "lede": "The Cantorium works without any model: pitch, rendering, noise reduction and lyrics run on its own code. The models below make parts of it better. They load from this server only when they are used, and then stay on this device.",
+    "ncLabel": "Allow non-commercial models",
+    "ncNote": "Some models may only be used non-commercially (Creative Commons NC). When this is off, the Cantorium uses permissive models and its own code instead.",
+    "backend": "Compute on",
+    "runtime": "ONNX Runtime Web {version} (MIT) runs the models: {wasm} MB for the processor, {webgpu} MB with WebGPU — downloaded once, with the first model.",
+    "models": "Models",
+    "version": "version {version}",
+    "licence": "Weights: {weights} · code: {code}",
+    "by": "by {by}",
+    "fallback": "Without it: {name}",
+    "use": "Use this model",
+    "onDevice": "{size} MB on this device",
+    "firstDownload": "First use downloads {size} MB (with the runtime).",
+    "tested": {
+      "one": "Runs on {build} with {count} thread.",
+      "other": "Runs on {build} with {count} threads."
+    }
+  },
+  "backend": {
+    "auto": "Automatic",
+    "webgpu": "Graphics card (WebGPU)",
+    "wasm": "Processor (WASM)"
+  },
+  "build": {
+    "webgpu": "the graphics card (WebGPU)",
+    "wasm": "the processor (WASM)"
+  },
+  "device": {
+    "checking": "Checking this device…",
+    "gpu": "This device has WebGPU.",
+    "noGpu": "This device has no WebGPU: models run on the processor, which is slower."
+  },
+  "task": {
+    "f0": "Pitch",
+    "vocoder": "Voice rendering (tier C)",
+    "denoise": "Noise reduction",
+    "align": "Lyrics alignment"
+  },
+  "tag": {
+    "nc": "Non-commercial",
+    "commercial": "Commercial use allowed"
+  },
+  "status": {
+    "checking": "Checking…",
+    "cached": "On this device",
+    "server": "Ready to download",
+    "missing": "Not installed",
+    "unavailable": "Not shipped",
+    "ncOff": "Off (non-commercial)"
+  },
+  "action": {
+    "download": "Download ({size} MB)",
+    "test": "Test on this device",
+    "remove": "Remove from this device",
+    "homepage": "Project page",
+    "licence": "Licence"
+  },
+  "install": {
+    "title": "Install from file",
+    "lede": "When this server has no models, download the files from the project pages and pick them here — the model files or the archives they come in. Every file is checked by its SHA-256 before it is kept on this device.",
+    "pick": "Choose files…",
+    "working": "Checking {file}…",
+    "done": {
+      "one": "{count} file installed.",
+      "other": "{count} files installed."
+    },
+    "unmatched": {
+      "one": "{count} file matched no model.",
+      "other": "{count} files matched no model."
+    }
+  },
+  "loader": {
+    "notInstalled": "This model is not installed on the server. Install it from a file or ask the operator.",
+    "verifyFailed": "The file does not match its checksum and was not kept.",
+    "network": "The download was interrupted. Try again.",
+    "ncOff": "Non-commercial models are switched off on this device.",
+    "unavailable": "This model is not available.",
+    "noGpu": "Not available on this device: it needs WebGPU.",
+    "failed": "The model could not be started: {message}",
+    "progress": "{file}: {loaded} of {total} MB",
+    "progressBar": "Download progress"
+  },
+  "fallback": {
+    "pyin": "pYIN (built in)",
+    "tierB": "tier B (built in)",
+    "spectralGating": "spectral gating (built in)",
+    "classifier": "the vowel and consonant classifier (built in)"
+  },
+  "code": {
+    "title": "Code and methods",
+    "lede": "Libraries inside the Cantorium and the published methods it implements in its own code.",
+    "package": "library",
+    "algorithm": "method",
+    "own": "own implementation",
+    "licence": "licence {licence}",
+    "source": "source"
+  },
+  "models": {
+    "swiftf0": {
+      "about": "A very small pitch tracker for the live display while singing.",
+      "attribution": "SwiftF0 by Lars Nieradzik, MIT licence."
+    },
+    "crepeTiny": {
+      "about": "A small pitch tracker, kept for comparison.",
+      "attribution": "CREPE by Jong Wook Kim, Justin Salamon, Peter Li and Juan Pablo Bello; torchcrepe weights by Max Morrison; ONNX conversion by Scicom; MIT licence."
+    },
+    "fcpe": {
+      "about": "Accurate pitch of whole takes.",
+      "attribution": "FCPE (torchfcpe) by CN_ChiTu, MIT licence; ONNX conversion by Scicom."
+    },
+    "rmvpe": {
+      "about": "The most robust pitch tracker, also with accompaniment or noise in the take; best with a graphics card.",
+      "attribution": "RMVPE by Haojie Wei et al. (Apache-2.0); weights of the RVC project (MIT); ONNX conversion by Scicom."
+    },
+    "pcNsfHifigan": {
+      "about": "A neural voice for large pitch changes (tier C): the voice is synthesised again at the new pitch, with its own timbre. Needs a graphics card to keep up with playback.",
+      "attribution": "PC-NSF-HiFiGAN by OpenVPI (DiffSinger community), licensed under CC BY-NC-SA 4.0: non-commercial use only; changed versions of the model must be shared under the same licence. The Cantorium uses it unchanged."
+    },
+    "deepfilternet3": {
+      "about": "Removes room noise and hum from takes.",
+      "attribution": "DeepFilterNet3 by Hendrik Schröter and contributors, MIT or Apache-2.0."
+    },
+    "mmsFa": {
+      "about": "Finds where each syllable of the lyrics is sung, in many languages including Polish.",
+      "attribution": "MMS (Massively Multilingual Speech) by Meta AI; forced-alignment model by Mahmoud Ashraf; licensed under CC BY-NC 4.0: non-commercial use only."
+    },
+    "bigvganV2": {
+      "about": "A universal neural vocoder.",
+      "attribution": "BigVGAN by NVIDIA, MIT licence.",
+      "reason": "Not shipped: BigVGAN v2 takes no pitch, so it cannot sing a changed pitch by itself, and there is no official ONNX export. It is the permissive candidate for tier C once a pitch-conditioned version exists."
+    },
+    "pcDdsp": {
+      "about": "A light neural singing vocoder (DDSP, CombSub).",
+      "attribution": "pc-ddsp by yxlllc, MIT licence.",
+      "reason": "Not shipped: there are no published weights. It is the permissive alternative for tier C: train CombSub on your own recordings with the pc-ddsp training code outside the app and export it to ONNX."
+    }
+  }
+}

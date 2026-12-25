@@ -1,0 +1,12 @@
+{
+  "title": "Recordings in the Cantorium",
+  "untitled": "Untitled session",
+  "counts": "{tracks} tracks, {takes} takes",
+  "onCurrent": "on the current score",
+  "onOlder": "on an older score",
+  "onVersion": "on version {version}",
+  "published": {
+    "one": "{count} mix published",
+    "other": "{count} mixes published"
+  }
+}

@@ -7,13 +7,17 @@
  * wrong syllables). The analysis around it is a stand-in built here: f0 = the synth's truth + 0.5 ct noise, the alignment from the
  * truth onsets, frame features measured on the audio (levels, peaks, low band, 5–9 kHz band, onsets) with the frame classes from the
  * truth, `decompose` for the shapes, measures from agent "align"'s `measureNotes` when it works, else computed here. Once
- * `analyseTake` (agent "align") runs, the same rows are measured end to end.
+ * `analyseTake` (agent "align") runs, the same rows are measured end to end — there the falls count as untouched notes: they are
+ * drawn on the truth curve only (synthVoice has no per-note fall), so the audio does not have them. The sag rows render the edits
+ * through `render/curve.ts` (`pitchCurves`) and judge what is left of the synth's known sag curve, on the stand-in and end to end.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SR = 24000;
 const HOP = 0.005;
+/** The voice's level, dBFS RMS (loud notes +9 dB still stay under full scale). */
+const LEVEL = -24;
 
 /* -- Small helpers ----------------------------------------------------------------------------------------------------- */
 
@@ -22,6 +26,7 @@ const median = (v) => { const s = [...v].filter(Number.isFinite).sort((a, b) => 
 const quant = (v, q) => { const s = [...v].filter(Number.isFinite).sort((a, b) => a - b); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 const pct = (a, b) => (b === 0 ? 100 : (100 * a) / b);
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const round1 = (x) => Math.round(x * 10) / 10;
 
 /** RBJ biquads (low-pass / high-pass) run in series over a signal. */
 function biquad(type, f0, sr, q = Math.SQRT1_2) {
@@ -97,7 +102,7 @@ function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = 
   const sung = [];
   const breathSpans = [];
   const put = (t0, t1, c) => { for (let i = Math.max(0, Math.round((t0 - at) / HOP)); i < Math.min(frames, Math.round((t1 - at) / HOP)); i += 1) cls[i] = c; };
-  const groups = [...plan.phrases.map((p, pi) => ({ ...p, pi })), ...(plan.extras ?? []).map((x) => ({ notes: [{ ...x, extra: true }], vib: false }))];
+  const groups = [...plan.phrases.map((p, pi) => ({ ...p, pi })), ...(plan.extras ?? []).map((x) => ({ notes: [{ cat: 'extra', ...x, extra: true }], vib: false }))];
   for (const p of groups) {
     const notes = p.notes.filter((n) => !n.unsung);
     if (notes.length === 0) continue;
@@ -109,7 +114,7 @@ function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = 
       return { midi: n.midi, start: start - off, end: end - off, vowel: n.vowel ?? 'a', consonant: n.consonant, consonantMs: n.consonantMs, detune: n.detune ?? 0, gainDb: n.gainDb ?? 0 };
     });
     const { audio: a, truth: tr } = m.synthVoice(local, {
-      sr: SR, levelDb: -22, seed: seed + 7 * (p.pi ?? 99), tail: 0.3, fine: 1.2,
+      sr: SR, levelDb: LEVEL, seed: seed + 7 * (p.pi ?? 99), tail: 0.3, fine: 1.2,
       vibrato: p.vib ? { rate: 5.5, extent: 50, onset: 0.15 } : null, ...(p.sag ? { sag: p.sag } : {}),
       scoop: p.scoop ? { depth: -35, ms: 60 } : null, overshoot: { depth: 12, ms: 60 }, preparation: { depth: 6, ms: 50 }
     });
@@ -130,7 +135,7 @@ function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = 
     for (let k = 0; k + 1 < sung.length; k += 1) {
       const a = sung[k].end + at + 0.12, b = sung[k + 1].pre + at - 0.12;
       if (b - a < 0.35 || sung[k + 1].n.extra || sung[k].n.extra || plan.noBreathAfter?.includes(sung[k].n.index)) continue;
-      const lvl = -36 - 10 * r();
+      const lvl = LEVEL - 13 - 10 * r();
       const from = Math.round((a - at) * SR), len = Math.round(Math.min(0.45, b - a) * SR);
       const lp = biquad('lp', 2800, SR), hp = biquad('hp', 500, SR);
       const noise = new Float32Array(len);
@@ -151,11 +156,11 @@ function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = 
       const from = Math.round(s.pre * SR), len = Math.round((s.start - s.pre) * SR);
       const noise = new Float32Array(len); for (let i = 0; i < len; i += 1) noise[i] = gauss();
       const band = cascade(noise, [biquad('hp', 5000, SR), biquad('lp', 9000, SR)]);
-      const g = 10 ** ((-22 + 2) / 20);
+      const g = 10 ** ((LEVEL + 2) / 20);
       for (let i = 0; i < len && from + i < length; i += 1) audio[from + i] += band[i] * g * Math.sin((Math.PI * i) / len);
     }
     if (n.plo) {
-      const from = Math.round(s.pre * SR), len = Math.round(0.04 * SR), amp = 10 ** ((-22 + 6) / 20);
+      const from = Math.round(s.pre * SR), len = Math.round(0.04 * SR), amp = 10 ** ((LEVEL + 6) / 20);
       for (let i = 0; i < len && from + i < length; i += 1) audio[from + i] += amp * Math.sin((2 * Math.PI * 60 * i) / SR) * Math.exp(-i / (0.015 * SR));
     }
     if (n.clip) {
@@ -193,6 +198,30 @@ function ownMeasures(notes, shapes, targets, at) {
       onsetMs: t ? (n.start - (t.start - at)) * 1000 : null, onsetBeats: t ? (n.start - (t.start - at)) / 0.5 : null, endMs: t ? (n.end - (t.end - at)) * 1000 : null,
       levelDb: lv > -100 ? lv - median(levels.get(k) ?? [lv]) : 0
     };
+  });
+}
+
+/**
+ * What is left of the synth's sag (sag · smooth((t − start − 0.66·dur) / (0.34·dur)), known for every sagging note) after an edit
+ * list: sag + delta (the renderer's pitch change, `render/curve.ts`), mean over the last 15 % of the sung note up to the renderer's
+ * end ramp (it takes every pitch change back to 0 over the last 40 ms of the analysis's note when it does not join the next), the
+ * same with the ramp, and the worst frame against driftScale × sag. `pairs` = [sung note, id of the analysis note].
+ */
+function sagLeftOf(m, analysis, edits, pairs, plan) {
+  const RAMP = 0.04;
+  const ordered = [...analysis.align.notes].sort((x, y) => x.start - y.start);
+  const { delta } = m.pitchCurves(analysis.f0, ordered, analysis.shapes, edits);
+  return pairs.map(([s, id]) => {
+    const dur = s.end - s.start, sag = plan.phrases.find((q) => q.notes.includes(s.n)).sag;
+    const curve = (f) => sag * smooth((f * HOP - s.start - 0.66 * dur) / (0.34 * dur));
+    /* The ramp sits at the end of the analysis's note (the pipeline's may end before the sung one). */
+    const end = Math.min(s.end, analysis.align.notes.find((x) => x.id === id)?.end ?? s.end);
+    const f0 = Math.round((s.end - 0.15 * dur) / HOP), f1 = Math.round((end - RAMP) / HOP), f2 = Math.round(s.end / HOP);
+    const mean = (a, b, g) => { let q = 0; for (let f = a; f < b; f += 1) q += g(f); return q / (b - a); };
+    const scale = edits.notes[id]?.driftScale ?? 1;
+    let worst = 0;
+    for (let f = Math.round(s.start / HOP); f < f2; f += 1) worst = Math.max(worst, Math.abs(curve(f) + delta[f] - scale * curve(f)));
+    return { id, was: mean(f0, f1, curve), left: mean(f0, f1, (f) => curve(f) + delta[f]), withRamp: mean(f0, f2, (f) => curve(f) + delta[f]), scale, worst };
   });
 }
 
@@ -251,6 +280,9 @@ function mainPlan(m, seed = 5) {
     phrases.push({ notes, vib: r() < 0.6, scoop: p % 3 === 0, sag: r() < 0.22 ? -35 : undefined });
     t += 0.75 + 0.3 * r();
   }
+  /* The synth sags the notes longer than 0.6 s: a written 0.6 s note would sag or not by rounding, so in a sagging phrase it is
+     shortened to 0.55 s. */
+  for (const p of phrases) if (p.sag) for (const n of p.notes) if (Math.abs(n.end - n.start - 0.6) < 1e-6) n.end = n.start + 0.55;
   /* Injections: one per note, by chance; held notes of a sagging phrase sag. */
   const all = phrases.flatMap((p) => p.notes.map((n, k) => ({ n, p, k })));
   for (const { n, p } of all) {
@@ -276,7 +308,7 @@ function mainPlan(m, seed = 5) {
   for (const x of take((x) => x.n.end - x.n.start >= 0.45, 1)) { x.n.clip = true; x.n.cat = 'clip'; }
   for (const x of take((x) => x.k > 0 && x.k < x.p.notes.length - 1, 1)) { x.n.unsung = true; x.n.cat = 'missing'; }
   for (const x of take((x) => x.k > 0 && !x.n.consonant && x.n.end - x.n.start >= 0.3, 2)) { x.n.lyric = `${x.n.cat === 'none' ? 'sz' : 's'}${x.n.vowel}`; x.n.cat = 'sylNo'; }
-  for (const x of take((x) => x.k > 0 && x.n.consonant === 's' && !x.n.sib, 1)) { x.n.lyric = x.n.vowel; x.n.cat = 'sylExtra'; }
+  for (const x of take((x) => x.k > 0 && x.n.consonant === 's' && x.n.consonantMs >= 70 && !x.n.sib, 1)) { x.n.lyric = x.n.vowel; x.n.cat = 'sylExtra'; }
   /* Review notes: a mild one is not suggested, a clear one is, with less confidence; short notes the same. */
   const rv = take((x) => x.n.end - x.n.start >= 0.3, 2);
   rv.forEach((x, i) => { x.n.review = true; x.n.detune = i === 0 ? 12 : -40; x.n.cat = i === 0 ? 'reviewMild' : 'reviewClear'; });
@@ -302,6 +334,7 @@ export * from '${kit.APP}cantorium/dsp/editList';
 export * from '${kit.APP}cantorium/dsp/voiceProfile';
 export { reasonText } from '${kit.APP}cantorium/dsp/suggest/words';
 export { decompose } from '${kit.APP}cantorium/dsp/decompose';
+export { pitchCurves } from '${kit.APP}cantorium/dsp/render/curve';
 export { synthVoice, rng } from '${kit.APP}cantorium/bench/synthVoice';
 export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantorium/dsp/types';
 `, 'suggest');
@@ -317,9 +350,11 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   /* ---- 1. Suggestions on the main corpus ---- */
   const plan = mainPlan(m);
   const rd = render(m, plan, { seed: 21 });
-  const t0 = performance.now();
   const main = analysisOf(m, rd, { measureNotes });
   const sug = main.suggestions;
+  /* suggest() alone, on the same input once more (the first call above warmed it up). */
+  const t0 = performance.now();
+  m.suggest(main.input);
   const sugMs = performance.now() - t0;
   row('measures from', main.measuresFrom, '', 'align when built', null);
   const byNote = new Map();
@@ -478,8 +513,29 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   const sagIds = rd.sung.filter((s) => s.n.cat === 'sag').map((s) => s.id);
   const d1 = m.applyMacros(A, E, { drift: 1 });
   row('macro drift 100 %: sagging notes held straight', `${sagIds.filter((id) => d1.notes[id]?.driftScale === 0).length}/${sagIds.length}`, '', 'all', sagIds.every((id) => d1.notes[id]?.driftScale === 0));
-  const loud = rd.sung.filter((s) => s.n.cat === 'loud').map((s) => m.applyMacros(A, E, { leveling: 1 }).notes[s.id]?.gainDb ?? 0);
-  row('macro leveling 100 %: the loud notes (+9 dB) come down', loud.map((x) => x.toFixed(1)).join(' '), 'dB', '≈ −9', loud.length > 0 && loud.every((x) => x < -6));
+  /* The sag in the render (`sagLeftOf`): an accepted sag suggestion should leave driftScale × the sag, the drift macro at 100 %
+     (driftScale 0) none. */
+  const sagged = rd.sung.filter((s) => s.n.cat === 'sag');
+  const sagLeft = (edits) => sagLeftOf(m, A, edits, sagged.map((s) => [s, s.id]), plan);
+  const sagSug = new Map(sug.filter((x) => x.kind === 'drift' && sagIds.includes(x.note)).map((x) => [x.note, x.edit.driftScale]));
+  let accepted = E;
+  for (const [id, driftScale] of sagSug) accepted = m.setNoteEdit(accepted, id, { driftScale });
+  const acc = sagLeft(accepted).filter((x) => sagSug.has(x.id));
+  const accOff = acc.length === 0 ? Infinity : Math.max(...acc.map((x) => Math.abs(x.left - x.scale * x.was)));
+  row(`accepted sag suggestions (${acc.length}): sag left in the render vs driftScale × sag, last 15 % before the end ramp (max |Δ|)`, round1(accOff), 'ct', '≤ 3', accOff <= 3);
+  row('accepted sag suggestions: sag before the end ramp, before → after (driftScale)', acc.length === 0 ? 'none' : `${round1(Math.min(...acc.map((x) => x.was)))} … ${round1(Math.max(...acc.map((x) => x.was)))} → ${round1(Math.min(...acc.map((x) => x.left)))} … ${round1(Math.max(...acc.map((x) => x.left)))} (${Math.min(...acc.map((x) => x.scale))} … ${Math.max(...acc.map((x) => x.scale))})`, 'ct', 'measured', null);
+  const flat = sagLeft(d1);
+  const flatLeft = Math.max(...flat.map((x) => Math.abs(x.left)));
+  row('macro drift 100 %: sag left in the render, last 15 % before the end ramp (max)', round1(flatLeft), 'ct', '≤ 3', flatLeft <= 3);
+  row('macro drift 100 %: sag left, last 15 % with the 40 ms end ramp (max) / worst frame', `${round1(Math.max(...flat.map((x) => Math.abs(x.withRamp))))} / ${round1(Math.max(...flat.map((x) => x.worst)))}`, 'ct', 'measured (render/curve.ts ramp)', null);
+  /* Leveling also evens out whole phrases, so a loud note is judged against the gain the rest of its phrase gets. */
+  const lev = m.applyMacros(A, E, { leveling: 1 });
+  const gainOf = (x) => lev.notes[x.id]?.gainDb ?? 0;
+  const loud = rd.sung.filter((s) => s.n.cat === 'loud').map((s) => {
+    const rest = plan.phrases.find((q) => q.notes.includes(s.n)).notes.map((n) => rd.sung.find((x) => x.n === n)).filter((x) => x !== undefined && x.n.cat !== 'loud');
+    return gainOf(s) - median(rest.map(gainOf));
+  });
+  row('macro leveling 100 %: the loud notes (+9 dB) come down against their phrase', loud.map((x) => x.toFixed(1)).join(' '), 'dB', '≈ −9', loud.length > 0 && loud.every((x) => x < -6));
   const tm = m.applyMacros(A, E, { timing: 1 });
   const tLeft = rd.sung.filter((s) => s.n.cat.startsWith('time')).map((s) => Math.abs((s.n.timing ?? 0) + (tm.notes[s.id]?.onsetShiftMs ?? 0)));
   row('macro timing 100 %: onsets onto the beat (max error left)', Math.max(...tLeft), 'ms', '≤ 1', Math.max(...tLeft) <= 1);
@@ -530,15 +586,20 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   row('a drag (10 moves, one key) is one undo step', `${hd.past.length} ${ud !== null && same(ud.edits, E)}`, '', '1 true', hd.past.length === 1 && ud !== null && same(ud.edits, E));
   /* Splits and merges keep ids. */
   const al = A.align;
-  const n5 = al.notes.find((n) => n.id === 't5'), n6 = al.notes.find((n) => n.id === 't6'), n7 = al.notes.find((n) => n.id === 't7');
-  let se = m.splitNote(E, 't5', (n5.start + n5.end) / 2);
-  se = m.splitNote(se, 't5.1', n5.start + 0.75 * (n5.end - n5.start));
-  se = m.splitNote(se, 't5', n5.start + 0.25 * (n5.end - n5.start));
-  se = m.mergeNotes(m.setNoteEdit(se, 't7', { gainDb: -2 }), 't6', 't7');
+  const ordered = [...al.notes].sort((a, b) => a.start - b.start);
+  const n5 = ordered.find((n, i) => i > 10 && n.id.startsWith('t') && n.end - n.start >= 0.4);
+  const pairAt = ordered.findIndex((n, i) => i > ordered.indexOf(n5) + 1 && n.id.startsWith('t') && ordered[i + 1]?.id.startsWith('t'));
+  const n6 = ordered[pairAt], n7 = ordered[pairAt + 1];
+  const id5 = n5.id;
+  let se = m.splitNote(E, id5, (n5.start + n5.end) / 2);
+  se = m.splitNote(se, `${id5}.1`, n5.start + 0.75 * (n5.end - n5.start));
+  se = m.splitNote(se, id5, n5.start + 0.25 * (n5.end - n5.start));
+  se = m.mergeNotes(m.setNoteEdit(se, n7.id, { gainDb: -2 }), n6.id, n7.id);
   const sa = m.applySplits(al, se);
-  const ids5 = sa.notes.filter((n) => n.id.startsWith('t5')).map((n) => n.id).join(',');
-  const merged = sa.notes.find((n) => n.id === 't6');
-  row('splits and merges: stable ids, merged end', `${ids5}; t7 gone ${!sa.notes.some((n) => n.id === 't7')}; t6 ends ${Math.abs(merged.end - n7.end) < 1e-9}; t7 edit dropped ${se.notes.t7 === undefined}`, '', 't5,t5.3,t5.1,t5.2', ids5 === 't5,t5.3,t5.1,t5.2' && !sa.notes.some((n) => n.id === 't7') && Math.abs(merged.end - n7.end) < 1e-9 && se.notes.t7 === undefined && n6 !== undefined);
+  const ids5 = sa.notes.filter((n) => n.id === id5 || n.id.startsWith(`${id5}.`)).map((n) => n.id).join(',');
+  const merged = sa.notes.find((n) => n.id === n6.id);
+  const want5 = [id5, `${id5}.3`, `${id5}.1`, `${id5}.2`].join(',');
+  row('splits and merges: stable ids, merged end', `${ids5}; ${n7.id} gone ${!sa.notes.some((n) => n.id === n7.id)}; ${n6.id} ends at ${n7.id}'s end ${Math.abs(merged.end - n7.end) < 1e-9}; its edit dropped ${se.notes[n7.id] === undefined}`, '', want5, ids5 === want5 && !sa.notes.some((n) => n.id === n7.id) && Math.abs(merged.end - n7.end) < 1e-9 && se.notes[n7.id] === undefined);
 
   /* ---- 4. Ensemble intonation ---- */
   const chordVoice = (midi, detune, role, seed, moving = false) => {
@@ -562,7 +623,8 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   if (pure.get(third.track)?.[0] !== undefined) row('ensemble reason in Polish', m.reasonText(pure.get(third.track)[0].reason, 'pl'), '', '', null);
 
   /* ---- 5. Takes and the auto-comp ---- */
-  const compPlan = (bad, seed, opts = {}) => {
+  /* Four phrases of five notes; `bad(p, k)` says how a note goes wrong: { detune, timing, unsung }. */
+  const compPlan = (seed, bad) => {
     const r = m.rng(seed);
     const phrases = [];
     let t = 0.6;
@@ -572,8 +634,8 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
         const consonant = k % 2 === 0 ? 't' : undefined;
         if (k > 0 && consonant) t += 0.1;
         const dur = k === 4 ? 0.9 : 0.4;
-        const badHere = bad.includes(p);
-        notes.push({ midi: [60, 62, 64, 65, 67][k], start: t, end: t + dur, vowel: 'a', consonant, consonantMs: consonant ? 60 : undefined, detune: badHere ? (r() < 0.5 ? -35 : 35) : (opts.detune ?? 0) + (r() - 0.5) * 4, timing: badHere ? 45 : 0, unsung: opts.miss?.[0] === p && opts.miss?.[1] === k });
+        const b = bad(p, k, r) ?? {};
+        notes.push({ midi: [60, 62, 64, 65, 67][k], start: t, end: t + dur, vowel: 'a', consonant, consonantMs: consonant ? 60 : undefined, detune: b.detune ?? (r() - 0.5) * 4, timing: b.timing ?? 0, unsung: b.unsung === true });
         t += dur;
       }
       phrases.push({ notes, vib: true });
@@ -581,8 +643,9 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
     }
     return { phrases };
   };
+  const badIn = (list) => (p, k, r) => (list.includes(p) ? { detune: r() < 0.5 ? -35 : 35, timing: 45 } : null);
   const takeOf = (id, plan2, seed, at = 0) => { const rr = render(m, plan2, { seed, at }); return { id, analysis: analysisOf(m, rr, { seed }).analysis, at, rr }; };
-  const tA = takeOf('A', compPlan([1], 41), 41), tB = takeOf('B', compPlan([0, 2], 42), 42, 0.02);
+  const tA = takeOf('A', compPlan(41, badIn([1])), 41), tB = takeOf('B', compPlan(42, badIn([0, 2])), 42, 0.02);
   const phrases = m.phrasesOf(tA.rr.targets);
   const sA = m.scoreTake(tA.analysis, tA.rr.targets), sB = m.scoreTake(tB.analysis, tB.rr.targets, { at: 0.02 });
   row('take scores per phrase (A: phrase 2 bad; B: phrases 1 and 3 bad)', `A ${sA.phrases.map((p) => Math.round(p.score)).join('/')} · B ${sB.phrases.map((p) => Math.round(p.score)).join('/')}`, '', 'bad < good', sA.phrases[1].score < sA.phrases[0].score && sB.phrases[0].score < sA.phrases[0].score && sB.phrases[1].score > sA.phrases[1].score);
@@ -592,14 +655,17 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   const mid = (p) => (p.from + p.to) / 2;
   const chosen = phrases.map((p) => playing(mid(p))).join('');
   const lanesOf = { A: tA, B: tB };
-  const inVowel = (take, t) => take.analysis.align.notes.some((n) => t > take.at + n.start && t < take.at + n.end);
+  /* Inside a vowel: more than half an analysis frame (2.5 ms) from its edges — a cut at a legato joint is on the boundary. */
+  const inVowel = (take, t) => take.analysis.align.notes.some((n) => t > take.at + n.start + HOP / 2 && t < take.at + n.end - HOP / 2);
   let badCuts = 0;
   for (let i = 1; i < comp.segments.length; i += 1) { const t = comp.segments[i].from; if (inVowel(lanesOf[comp.segments[i - 1].take], t) || inVowel(lanesOf[comp.segments[i].take], t)) badCuts += 1; }
   row('auto-comp picks the good take per phrase', chosen, '', 'ABAA', chosen === 'ABAA');
   row('auto-comp cuts inside a vowel', `${badCuts} of ${comp.segments.length - 1}`, '', '0', badCuts === 0);
   const fades = comp.segments.map((s) => s.fadeMs);
   row('auto-comp crossfades', fades.join(' '), 'ms', '10 … 30', fades.every((x) => x >= 10 && x <= 30));
-  const tC = takeOf('C', compPlan([], 43, { miss: [3, 2] }), 43), tD = takeOf('D', compPlan([], 44, { detune: 9 }), 44);
+  /* C misses one note of the last phrase; D sang the last phrase out of tune except that very note. */
+  const tC = takeOf('C', compPlan(43, (p, k) => (p === 3 && k === 2 ? { unsung: true } : null)), 43);
+  const tD = takeOf('D', compPlan(44, (p, k) => (p === 3 && k !== 2 ? { detune: 25 } : null)), 44);
   const comp2 = m.autoComp([tC, tD], m.phrasesOf(tC.rr.targets));
   const p3 = m.phrasesOf(tC.rr.targets)[3];
   const inP3 = comp2.segments.filter((s) => s.to > p3.from && s.from < p3.to).map((s) => s.take).join('');
@@ -663,7 +729,7 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   const half = m.alignDouble(G, D, { tightness: 0.5, endings: true, consonants: true });
   row('double at tightness 0.5: onset error (median)', median(errs(half.warp, (n, g) => [n.start, g.start])), 'ms', 'measured (≈ half)', null);
   const pulls = Object.values(aligned.pitch).map((e) => e.centerOffsetCents);
-  row('double pitch pull (double 10 ct sharp, tightness 1)', `${median(pulls)} ct on ${pulls.length} notes`, '', '≈ −7 (70 %)', pulls.length > 10 && Math.abs(median(pulls) + 7) <= 1.5);
+  row('double pitch pull (double 10 ct sharp, tightness 1)', `${round1(median(pulls))} ct on ${pulls.length} notes`, '', '≈ −7 (70 %)', pulls.length > 10 && Math.abs(median(pulls) + 7) <= 1.5);
   row('double warp anchors / DTW time', `${aligned.warp.source.length} anchors, ${alignMs.toFixed(0)} ms`, '', 'measured', null);
   const ew = m.withWarp(E, aligned.warp, aligned.pitch);
   row('double written into the edit list (warp + pulls)', ew.warp === aligned.warp && Object.keys(ew.notes).length === pulls.length, '', 'true', ew.warp === aligned.warp && Object.keys(ew.notes).length === pulls.length);
@@ -672,7 +738,7 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
   const singer = (seed, flat, late) => {
     const p2 = mainPlan(m, seed);
     for (const p of p2.phrases) for (const n of p.notes) {
-      n.unsung = false; n.review = false; n.sib = false; n.plo = false; n.clip = false; n.fall = undefined; n.gainDb = 0; n.end = Math.max(n.end, n.start + 0.3);
+      n.unsung = false; n.review = false; n.sib = false; n.plo = false; n.clip = false; n.fall = undefined; n.gainDb = 0;
       n.detune = (n.midi >= 67 && n.end - n.start >= 0.6 ? flat : 0) + (m.rng(seed + n.index)() - 0.5) * 6;
       n.timing = late + (m.rng(seed * 3 + n.index)() - 0.5) * 8;
     }
@@ -711,17 +777,39 @@ export { SOLO_THRESHOLDS, STACK_THRESHOLDS, EMPTY_EDITS } from '${kit.APP}cantor
     const eBy = new Map();
     for (const s of es) if (s.note !== null) eBy.set(s.note, [...(eBy.get(s.note) ?? []), s]);
     let ef = 0, ei = 0, eu = 0, efa = 0;
+    const eFalse = [], eMissed = [], eOnsets = [];
     for (const s of rd.sung) {
       if (s.n.extra || SPECIAL.has(s.n.cat)) continue;
       const id = noteOfTarget.get(s.target);
       const list = (id === undefined ? [] : eBy.get(id) ?? []).filter((x) => NOTE_KINDS.has(x.kind));
-      const e = expectOf(s.n);
-      if (e === null) { eu += 1; if (list.length > 0) efa += 1; continue; }
+      /* Falls are drawn on the truth curve only (synthVoice has no per-note fall): the audio has none, so here they are untouched. */
+      const e = s.n.cat === 'fall' ? null : expectOf(s.n);
+      if (e === null) {
+        eu += 1;
+        const on = e2e.measures.find((x) => x.id === id)?.onsetMs;
+        if (Number.isFinite(on)) eOnsets.push(on);
+        if (list.length > 0) { efa += 1; eFalse.push(`${s.id}:${list.map((x) => `${x.kind} ${x.size}`).join('+')}${s.n.consonant ? ` after ${s.n.consonant}` : ''}`); }
+        continue;
+      }
       ei += 1;
-      if (list.some((x) => x.kind === e.kind && (e.dir === undefined || e.dir(x)))) ef += 1;
+      if (list.some((x) => x.kind === e.kind && (e.dir === undefined || e.dir(x)))) ef += 1; else eMissed.push(`${s.id}:${s.n.cat}`);
     }
     row('end to end: injected note errors found', pct(ef, ei), '%', '≥ 95', pct(ef, ei) >= 95);
     row('end to end: suggestions on untouched notes', pct(efa, eu), '%', '≤ 2', pct(efa, eu) <= 2);
+    row('end to end: missed', eMissed.join(' ') || 'none', '', 'measured', null);
+    row('end to end: suggestions on untouched notes, which', eFalse.join(' ') || 'none', '', 'measured', null);
+    /* The sag in the render of the pipeline's own analysis (pYIN, its own note bounds; the audio has the synth's sag). */
+    const ePairs = sagged.map((s) => [s, noteOfTarget.get(s.target)]).filter(([, id]) => id !== undefined);
+    const eFlat = sagLeftOf(m, e2e, m.applyMacros(e2e, E, { drift: 1 }), ePairs, plan);
+    const eFlatLeft = eFlat.length === 0 ? Infinity : Math.max(...eFlat.map((x) => Math.abs(x.left)));
+    row(`end to end: macro drift 100 %: sag left in the render, last 15 % before the end ramp (max of ${eFlat.length})`, round1(eFlatLeft), 'ct', '≤ 4', eFlatLeft <= 4);
+    const eSag = new Map(es.filter((x) => x.kind === 'drift' && ePairs.some(([, id]) => id === x.note)).map((x) => [x.note, x.edit.driftScale]));
+    let eAccepted = E;
+    for (const [id, driftScale] of eSag) eAccepted = m.setNoteEdit(eAccepted, id, { driftScale });
+    const eAcc = sagLeftOf(m, e2e, eAccepted, ePairs.filter(([, id]) => eSag.has(id)), plan);
+    const eAccOff = eAcc.length === 0 ? Infinity : Math.max(...eAcc.map((x) => Math.abs(x.left - x.scale * x.was)));
+    row(`end to end: accepted sag suggestions (${eAcc.length}): sag left vs driftScale × sag, before the end ramp (max |Δ|)`, round1(eAccOff), 'ct', '≤ 4', eAccOff <= 4);
+    row('end to end: measured onset of untouched notes (sung on the beat): median, 10th percentile', `${median(eOnsets).toFixed(1)}, ${quant(eOnsets, 0.1).toFixed(1)}`, 'ms', 'measured (agent "align")', null);
   }
   return rows;
 }

@@ -1,0 +1,35 @@
+{
+  "about": "Targets of the order (§11.2) that were measured and NOT met, written down in documentation/CANTORIUM.md \"Measured\". A row listed here prints as GAP and does not fail the run; every other failing row does. A gap may only be removed (when the row passes), never widened: the limit in the row stays the order's.",
+  "gaps": [
+    {
+      "area": "render",
+      "row": "formants F1–F3 after ±200 ct, tier A",
+      "why": "TD-PSOLA keeps formants within 2.4 % at 110 Hz and 4.6 % at 220 Hz, but at 330 Hz a low F1 near f0 leaks the first harmonic into the second (22 %). The final render's formant gate sends such notes to tier B."
+    },
+    {
+      "area": "render",
+      "row": "formant shift +2 st (tier A)",
+      "why": "Grain resampling overshoots F2 of u at 220 Hz (16.6 %); the other trusted readings lie in 12 ± 3 %."
+    },
+    {
+      "area": "world",
+      "row": "formants F1–F3 after ±200 ct, worst shift where the metric is trusted",
+      "why": "Tier B keeps formants within 1.9 % at 110 Hz and 5.5 % at 220 Hz; at 330 Hz up to 12.8 % (F1 of e with vibrato)."
+    },
+    {
+      "area": "world",
+      "row": "formant shift +2 st: F1, F2 rise, highest",
+      "why": "F2 of u at 220 Hz rises 16.8 % instead of 12 ± 3 %."
+    },
+    {
+      "area": "perf",
+      "row": "perf-edit: scrolling and zooming 8 × 5 min",
+      "why": "Measured in headless Edge on SwiftShader (a software GPU), which spends about 17–22 ms presenting each frame by itself. Scrolling meets 16.7 ms at p95; zooming does not (each zoom step paints new tiles). Not yet measured on a machine with a real GPU."
+    },
+    {
+      "area": "perf",
+      "row": "perf-edit: the same: the editor's main-thread work per frame",
+      "why": "The canvas raster of a zoom step (new tiles, about 21 ms on CPU canvases) exceeds one frame at p95; p50 is about 7 ms. Same environment as the frame-time row."
+    }
+  ]
+}

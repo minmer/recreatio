@@ -10,7 +10,7 @@ import { detectCaps, withWorkerCaps, type WorkerCaps } from './caps';
 import { listDevices, micPermission, profileFor } from './devices';
 import type { ReadyFacts } from './ready';
 
-export interface WizardFacts {
+interface WizardFacts {
   readonly inputId: string | null;
   readonly outputId: string | null;
   readonly sampleRate: number | null;

@@ -95,6 +95,8 @@ public static partial class AiAccess
         public JsonElement Works { get; init; }
         /// <summary>2026-12-20 — nur ein Skryptorium: seine Kazania, Strukturen und Veröffentlichungen (<c>get_sermons</c>).</summary>
         public JsonElement Sermons { get; init; }
+        /// <summary>2026-12-25 — only a Cantorium (<c>studio</c>): its sessions per track and note, for a coach (<c>get_cantorium_sessions</c>, cantorium/links/aiBrief.ts).</summary>
+        public JsonElement Studio { get; init; }
         /// <summary>2026-12-06 — die Werke liessen sich im Browser nicht rechnen: warum (<c>worksFailed</c>).</summary>
         public string? WorksFailed { get; init; }
         public List<Item> Items { get; } = [];
@@ -207,6 +209,7 @@ public static partial class AiAccess
             /* 2026-11-15 — nur ein Skryptorium: seine Werke (scriptorium/work/workBrief.ts) — get_work_briefing, get_work_context, get_work_checks. */
             Works = part == "writing" && root.TryGetProperty("works", out var works) && works.ValueKind == JsonValueKind.Array ? works : default,
             Sermons = part == "writing" && root.TryGetProperty("sermons", out var sermons) && sermons.ValueKind == JsonValueKind.Object ? sermons : default,
+            Studio = part == "studio" && root.TryGetProperty("studio", out var studio) && studio.ValueKind == JsonValueKind.Object ? studio : default,
             WorksFailed = part == "writing" ? Str(root, "worksFailed") : null,
             Version = version
         };

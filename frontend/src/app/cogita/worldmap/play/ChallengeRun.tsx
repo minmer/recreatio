@@ -38,7 +38,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { afterPaint } from '../../../core/afterPaint';
-import { useT, type Lang } from '../../../core/i18n';
+import { useT, type Lang, type T } from '../../../core/i18n';
 import { newId } from '../../../core/ids';
 import { useCardsAhead } from '../../ahead';
 import type { Card } from '../../cardBasics';
@@ -50,8 +50,9 @@ import type { CogitaLibrary } from '../../store';
 import { ownLast, pickVariant } from '../../variants';
 import { VIA, type ModelState, type ModelWorld } from '../model';
 import {
-  answerChallenge, gaveWayWrites, guardianTone, lifeOf, nextAsk, preferGuardian, retreat, skipAsk, startChallenge, triesSpent,
-  type AnswerEffect, type ChallengeState, type ChallengeTarget, type ChallengeWorld
+  answerChallenge, chooseMode, gaveWayWrites, GROUP_MAX, guardianTone, lifeOf, nextAsk, preferGuardian, queueGroup, retreat, skipAsk,
+  standingIn, startChallenge, takeQueued, triesSpent,
+  type AnswerEffect, type ChallengeGroup, type ChallengeMode, type ChallengeState, type ChallengeTarget, type ChallengeWorld
 } from '../model/challenge';
 import { brightOf, fmtTime } from './challengeBox';
 import { QuestionScreen, type ScreenWho } from './QuestionScreen';
@@ -90,10 +91,55 @@ export interface MapMoment {
    * and how right it was (0 wrong … 1 right): the spark of that colour flies from there to the asker's life. Absent: no spark.
    */
   readonly spark?: { readonly x: number; readonly y: number; readonly score: number };
+  /**
+   * 2026-12-25 (owner: "let the user make this decision … I can select which batch I want as the beginning") — the start's gathering
+   * with more than GROUP_MAX guardians or more than one sector: the learner chooses all at once or in groups, and the first group. The
+   * host shows the choice where the card stands and waits (no timer; a tap on the arena does not end it).
+   */
+  readonly choose?: ChoiceOffer;
 }
 
-/** How a moment ended: on (also after a tap that skips), the host closes the run (a retreat), or a chosen guardian asks next. */
-export type MomentEnd = 'continue' | 'retreat' | { readonly prefer: string };
+/** The choice at the start: how many stand, in how many sectors, the groups (each with its name and how many stand in it), the default. */
+export interface ChoiceOffer {
+  readonly count: number;
+  readonly sectors: number;
+  readonly groups: readonly { readonly index: number; readonly name: string; readonly count: number }[];
+  readonly mode: ChallengeMode;
+  /** The default comes from this device's last choice. */
+  readonly kept: boolean;
+  readonly group: number;
+}
+
+/**
+ * How a moment ended: on (also after a tap that skips), the host closes the run (a retreat), a chosen guardian asks next, 2026-12-25
+ * a group chosen in the group bar (`group`; with `mode`: the choice at the start), or the learner goes back to the map (`leave`).
+ */
+export type MomentEnd = 'continue' | 'retreat' | 'leave' | { readonly prefer: string } | { readonly group: number; readonly mode?: ChallengeMode };
+
+/** 2026-12-25 — a group's name: its sub-region's (or the target's), a part of a split one with its number ("Powstanie 2"). */
+export const groupName = (t: T, nameOf: (id: string) => string, g: ChallengeGroup): string =>
+  (g.part > 0 ? t('cogitaChallenge.groups.part', { name: nameOf(g.key), n: g.part }) : nameOf(g.key));
+
+/** This device's last choice (all at once / in groups): offered as the default, never forced. */
+const KEPT_MODE = 'cg-ch-groups';
+function keptMode(): ChallengeMode | null {
+  try { const v = globalThis.localStorage?.getItem(KEPT_MODE); return v === 'all' || v === 'groups' ? v : null; } catch { return null; }
+}
+function keepMode(m: ChallengeMode): void {
+  try { globalThis.localStorage?.setItem(KEPT_MODE, m); } catch { /* no storage: nothing kept */ }
+}
+
+/** The choice for this run, or null when there is nothing to choose (at most GROUP_MAX standing in one sector). */
+export function choiceOf(t: T, nameOf: (id: string) => string, s: ChallengeState): ChoiceOffer | null {
+  if (s.done) return null;
+  const count = standingIn(s);
+  const sectors = s.sectors.filter((sec) => sec.towers.some((x) => { const g = s.guardians.get(x); return g !== undefined && !g.gaveWay && g.lights.length > 0; })).length;
+  const groups = s.groups.map((g, index) => ({ index, name: groupName(t, nameOf, g), count: standingIn(s, index) })).filter((g) => g.count > 0);
+  if (groups.length <= 1 || (count <= GROUP_MAX && sectors <= 1)) return null;
+  const kept = keptMode();
+  const group = groups.some((g) => g.index === s.active) ? s.active : groups[0]!.index;
+  return { count, sectors, groups, mode: kept ?? (count > GROUP_MAX ? 'groups' : 'all'), kept: kept !== null, group };
+}
 
 export interface ChallengeRunProps {
   readonly world: ChallengeWorld;
@@ -130,6 +176,11 @@ export interface ChallengeRunProps {
    * with every pick (the same guardian twice counts twice).
    */
   readonly pick?: { readonly tower: string; readonly n: number };
+  /**
+   * 2026-12-25 — a group chosen in the host's group bar (`n` changes with every choice): it asks after the open question and "Dalej"
+   * (the host marks it "next" meanwhile); during a moment the host ends the moment with { group } instead.
+   */
+  readonly group?: { readonly index: number; readonly n: number };
   readonly onMode?: (mode: PlayMode) => void;
   /** Checks: the run's id and clock. */
   readonly id?: string;
@@ -255,8 +306,11 @@ export function ChallengeRun(p: ChallengeRunProps) {
     onModeRef.current?.('result');
   };
 
-  const goOn = async (s: ChallengeState): Promise<void> => {
+  const goOn = async (s0: ChallengeState): Promise<void> => {
     if (endRef.current !== null) return;
+    /* 2026-12-25 — a group switched to meanwhile asks now (never while a question was open). */
+    let s = s0;
+    if (s.queued !== null) { s = takeQueued(s); setCs(s); }
     const a = s.done ? null : nextAsk(world, s);
     if (a === null) { finish('done', s); return; }
     const next: Shown = { n: (shownRef.current?.n ?? 0) + 1, ask: a, card: cardFor(a.group) };
@@ -276,21 +330,28 @@ export function ChallengeRun(p: ChallengeRunProps) {
     setAway(false);
   };
 
-  /** A chosen guardian asks next; a retreat ends the run. True: the run goes on. */
+  /** A chosen guardian asks next, a chosen group after this question (with `mode`: the start's choice); a retreat ends the run, "‹ Map"
+   *  leaves it. True: the run goes on. */
   const took = (e: MomentEnd | void): boolean => {
     if (e === 'retreat') { finish('retreat', latest()); return false; }
-    if (typeof e === 'object' && e !== null && typeof e.prefer === 'string') {
-      const pd = pending.current;
-      if (pd !== null) pending.current = { ...pd, next: preferGuardian(pd.next, e.prefer) };
-      else setCs(preferGuardian(csRef.current!, e.prefer));
-    }
+    if (e === 'leave') { leave(); return false; }
+    if (typeof e !== 'object' || e === null) return true;
+    const pd = pending.current;
+    const apply = (f: (s: ChallengeState) => ChallengeState): void => { if (pd !== null) pending.current = { ...pd, next: f(pd.next) }; else setCs(f(csRef.current!)); };
+    if ('prefer' in e) apply((s) => preferGuardian(s, e.prefer));
+    else if (e.mode !== undefined) { const m = e.mode; keepMode(m); apply((s) => chooseMode(s, m, e.group)); }
+    else apply((s) => queueGroup(s, e.group));
     return true;
   };
 
   const repeat = p.target.kind === 'repeat';
-  const gatherLine = (s: ChallengeState): string => {
+  /** The line when a group is over and the next one asks (groups mode). */
+  const groupLine = (s: ChallengeState): string => {
+    const g = s.groups[s.active];
+    return g === undefined ? '' : t('cogitaChallenge.gather.group', { n: s.active + 1, all: s.groups.length, name: groupName(t, nameOf, g), count: standingIn(s, s.active) });
+  };
+  const gatherLine = (): string => {
     if (repeat) return t('cogitaChallenge.repeat.gather');
-    if (s.stage > 0) return t('cogitaChallenge.gather.next', { name: nameOf(s.gathering.key) });
     if (p.target.kind === 'tower') return t('cogitaChallenge.gather.tower', { name: nameOf(p.target.tower) });
     if (p.target.kind === 'foundation') return t('cogitaChallenge.gather.foundation', { name: nameOf(p.target.tower) });
     return t('cogitaChallenge.gather.region');
@@ -305,8 +366,16 @@ export function ChallengeRun(p: ChallengeRunProps) {
       onStateRef.current?.(csRef.current!);
       void (async () => {
         const s = csRef.current!;
-        if (!s.done && nextAsk(world, s) !== null && took(await moment({ kind: 'gather', state: s, line: gatherLine(s) }))) await goOn(csRef.current!);
-        else if (endRef.current === null) await goOn(csRef.current!);
+        if (!s.done && nextAsk(world, s) !== null) {
+          /* 2026-12-25 — more than GROUP_MAX, or more than one sector: the learner chooses (all at once / in groups, the first group);
+             else everybody at once (nothing to choose, nothing forced). A guardian picked meanwhile: the default, his group, he first. */
+          const offer = choiceOf(t, nameOf, s);
+          if (offer === null) setCs(chooseMode(s, 'all'));
+          const e = await moment({ kind: 'gather', state: csRef.current!, line: gatherLine(), ...(offer === null ? {} : { choose: offer }) });
+          if (offer !== null && typeof e === 'object' && e !== null && 'prefer' in e) setCs(chooseMode(csRef.current!, offer.mode, csRef.current!.groupOf.get(e.prefer) ?? offer.group));
+          else if (offer !== null && (e === 'continue' || e === undefined)) setCs(chooseMode(csRef.current!, offer.mode, offer.group));
+          if (took(e)) await goOn(csRef.current!);
+        } else if (endRef.current === null) await goOn(csRef.current!);
       })();
     }
     return () => { alive.current = false; onModeRef.current?.('panel'); };
@@ -326,10 +395,9 @@ export function ChallengeRun(p: ChallengeRunProps) {
         if (!took(await moment({ kind: 'gaveWay', state: csRef.current!, effect, line }))) return;
       }
       const s = csRef.current!;
-      if (effect.stageDone && !s.done && nextAsk(world, s) !== null) {
-        /* The next sub-region's guardians step into a new arena: nobody stands at its centre yet. */
-        atCentre.current = null;
-        if (!took(await moment({ kind: 'gather', state: s, line: gatherLine(s) }))) return;
+      if (effect.groupDone && !s.done && s.mode === 'groups' && nextAsk(world, s) !== null) {
+        /* 2026-12-25 — the group is over: the next one (queued, else the next open one) asks now; everybody stands where he stood. */
+        if (!took(await moment({ kind: 'gather', state: s, line: groupLine(s) }))) return;
       }
       await goOn(csRef.current!);
       return;
@@ -358,7 +426,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
     /* A guardian who came over cannot go back: his tower is kept at once (the rest of the run cannot undo it). The picture waits. */
     if (effect.gaveWay.length > 0 && !repeat) void p.model.keep(gaveWayWrites(next, effect.gaveWay, now));
     pending.current = { right, ask: q.ask, next, effect, ms, card, score: Math.max(0, Math.min(1, Number.isFinite(o.correctness) ? o.correctness : right ? 1 : 0)) };
-    setComing(next.done ? null : nextAsk(world, next));
+    setComing(next.done ? null : nextAsk(world, takeQueued(next)));
   };
 
   /** "Dalej": the answer is taken on; the reaction plays. */
@@ -412,9 +480,24 @@ export function ChallengeRun(p: ChallengeRunProps) {
       if (!busy.current && shownRef.current?.ask.tower === pk.tower) return;
       took({ prefer: pk.tower });
       const pd = pending.current;
-      if (pd !== null) setComing(pd.next.done ? null : nextAsk(world, pd.next));
+      if (pd !== null) setComing(pd.next.done ? null : nextAsk(world, takeQueued(pd.next)));
     });
   }, [p.pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every pick once
+
+  /* 2026-12-25 — a group chosen in the host's bar: the same rule as a pick — the open question stays; the group asks after its answer
+     and "Dalej" (`queued`, the host marks it "next"); the asking group again takes a queued switch back. */
+  const groupN = useRef(p.group?.n ?? 0);
+  useEffect(() => {
+    const gq = p.group;
+    if (gq === undefined || gq.n === groupN.current) return;
+    groupN.current = gq.n;
+    afterPaint(() => {
+      if (!alive.current || endRef.current !== null || leaving.current) return;
+      took({ group: gq.index });
+      const pd = pending.current;
+      if (pd !== null) setComing(pd.next.done ? null : nextAsk(world, takeQueued(pd.next)));
+    });
+  }, [p.group?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every choice once
 
   /* What the next question needs loads while this one is read. */
   useCardsAhead(() => (coming === null ? [] : (cardsByGroup.get(coming.group) ?? []).slice(0, 4)), coming === null ? null : `${coming.tower}:${coming.group}`);
@@ -496,8 +579,15 @@ export function ChallengeRun(p: ChallengeRunProps) {
  * The quiet line the host shows during a moment (a tap on it, Enter, Space or Escape skips). The host places it and resolves the
  * moment with `onEnd` (also on a tap on its arena, on its own timer, on a picked guardian). `quiet` (2026-12-25: the answer's own
  * reaction, the card stays seen): the host shows it to screen readers only, so its button leaves the tab order (the keys still skip).
+ * 2026-12-25 — the start's gathering with a choice (`moment.choose`): the choice instead of the line (`ChoicePanel`); `onChoice` hears
+ * it as the learner sets it (the host's arena shows the groups lit and dimmed before "Start").
  */
-export function ChallengeMoment({ moment, onEnd, quiet = false }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean }) {
+export function ChallengeMoment(p: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean; readonly onChoice?: (mode: ChallengeMode, group: number) => void }) {
+  return p.moment.choose !== undefined ? <ChoicePanel offer={p.moment.choose} line={p.moment.line} onEnd={p.onEnd} {...(p.onChoice === undefined ? {} : { onChoice: p.onChoice })} />
+    : <MomentLine moment={p.moment} onEnd={p.onEnd} {...(p.quiet === undefined ? {} : { quiet: p.quiet })} />;
+}
+
+function MomentLine({ moment, onEnd, quiet = false }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean }) {
   const t = useT();
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
@@ -513,5 +603,73 @@ export function ChallengeMoment({ moment, onEnd, quiet = false }: { readonly mom
         <span className="cg-ch-moment-line" role="status">{moment.line}</span>
       </button>
     </div>
+  );
+}
+
+/**
+ * 2026-12-25 (owner: "there should be the possibility to batch them so that I don't have all the guardians at once, but let the user
+ * make this decision … I can select which batch I want as the beginning") — THE CHOICE at the start, where the card stands: how many
+ * guardians stand and in how many sectors; all at once (everybody may ask) or in groups (one group asks, the others wait dimmed in
+ * their sectors) and, in groups, which group begins (each with its name and how many stand in it). The default is this device's last
+ * choice ("your last choice"), never forced. "Start" ends the moment with the choice (it is kept); "Map" (and Escape) leaves the run.
+ * Nothing here moves (a choice is a plain change).
+ */
+function ChoicePanel({ offer, line, onEnd, onChoice }: { readonly offer: ChoiceOffer; readonly line: string; readonly onEnd: (e: MomentEnd) => void; readonly onChoice?: (mode: ChallengeMode, group: number) => void }) {
+  const t = useT();
+  const [mode, setMode] = useState<ChallengeMode>(offer.mode);
+  const [group, setGroup] = useState(offer.group);
+  const hear = useRef(onChoice);
+  hear.current = onChoice;
+  useEffect(() => { hear.current?.(mode, group); }, [mode, group]);
+  const head = useRef<HTMLHeadingElement | null>(null);
+  const id = useMemo(() => `cg-ch-choice-${newId().slice(0, 8)}`, []);
+  useEffect(() => { head.current?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent): void => {
+      if (ev.defaultPrevented || ev.key !== 'Escape') return;
+      ev.preventDefault();
+      onEnd('leave');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onEnd]);
+  const opt = (m: ChallengeMode, name: string, says: string) => (
+    <label className={mode === m ? 'cg-ch-choice-opt is-on' : 'cg-ch-choice-opt'} data-ch-mode={m}>
+      <input type="radio" name={`${id}-mode`} value={m} checked={mode === m} onChange={() => setMode(m)} />
+      <span className="cg-ch-choice-text">
+        <span className="cg-ch-choice-name">{name}</span>
+        <span className="cg-ch-choice-says">{says}</span>
+        {offer.kept && offer.mode === m && <span className="cg-ch-choice-kept">{t('cogitaChallenge.choice.kept')}</span>}
+      </span>
+    </label>
+  );
+  return (
+    <form className="cg-ch-moment cg-ch-choice" data-ch-moment="gather" data-ch-choice={mode} aria-labelledby={`${id}-h`} onSubmit={(ev) => { ev.preventDefault(); onEnd({ mode, group }); }}>
+      <p className="cg-ch-choice-line">{line}</p>
+      <h2 className="cg-ch-title" id={`${id}-h`} tabIndex={-1} ref={head}>{t('cogitaChallenge.choice.title', { count: offer.count })}</h2>
+      {offer.sectors > 1 && <p className="cg-ch-note">{t('cogitaChallenge.choice.sectors', { count: offer.sectors })}</p>}
+      <fieldset className="cg-ch-choice-set">
+        <legend className="cg-ch-choice-legend">{t('cogitaChallenge.choice.how')}</legend>
+        {opt('all', t('cogitaChallenge.choice.all', { count: offer.count }), t('cogitaChallenge.choice.allSays'))}
+        {opt('groups', t('cogitaChallenge.choice.groups', { count: offer.groups.length }), t('cogitaChallenge.choice.groupsSays', { count: GROUP_MAX }))}
+      </fieldset>
+      {mode === 'groups' && (
+        <fieldset className="cg-ch-choice-set">
+          <legend className="cg-ch-choice-legend">{t('cogitaChallenge.choice.first')}</legend>
+          <div className="cg-ch-choice-groups">
+            {offer.groups.map((g) => (
+              <label key={g.index} className={g.index === group ? 'cg-ch-choice-group is-on' : 'cg-ch-choice-group'} data-ch-group={g.index}>
+                <input type="radio" name={`${id}-group`} value={g.index} checked={g.index === group} onChange={() => setGroup(g.index)} />
+                <span className="cg-ch-choice-gname">{t('cogitaChallenge.groups.segment', { n: g.index + 1, name: g.name, count: g.count })}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div className="cg-ch-buttons">
+        <button type="submit" className="wk-btn" data-ch-go="">{t('cogitaChallenge.choice.go')}</button>
+        <button type="button" className="wk-btn wk-btn-line" data-ch="leave" aria-label={t('cogitaChallenge.ask.backLabel')} onClick={() => onEnd('leave')}>{t('cogitaChallenge.ask.back')}</button>
+      </div>
+    </form>
   );
 }

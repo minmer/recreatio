@@ -59,3 +59,40 @@
 .cg-ch-moment-skip { all: unset; cursor: pointer; min-height: 2.75rem; display: grid; place-items: center; }
 .cg-ch-moment-skip:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; border-radius: var(--wk-radius-sm); }
 .cg-ch-moment .cg-ch-buttons { justify-content: center; width: 100%; }
+
+/* 2026-12-25 (GUARDIANS-ORDER §4) — the choice at the start (`ChoicePanel`, where the card stands): all at once or in groups, and in
+   groups the one to begin with. Nothing here moves (a choice is a plain change). */
+.cg-ch-choice.cg-ch-choice { justify-items: stretch; gap: var(--wk-space-3); width: 100%; padding: var(--wk-space-3); text-align: start; }
+.cg-ch-choice-line { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.cg-ch-choice-set { display: grid; gap: var(--wk-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.cg-ch-choice-legend { margin-bottom: var(--wk-space-1); padding: 0; font-size: var(--wk-text-sm); font-weight: 650; color: var(--wk-ink-2); }
+.cg-ch-choice-opt {
+  display: flex; gap: var(--wk-space-2); align-items: start; min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3); box-sizing: border-box;
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); cursor: pointer;
+}
+.cg-ch-choice-opt.is-on { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
+.cg-ch-choice-opt input, .cg-ch-choice-group input { flex: none; margin: 0.2em 0 0; accent-color: var(--wk-accent); }
+.cg-ch-choice-text { display: grid; gap: 0.1em; min-width: 0; }
+.cg-ch-choice-name { font-size: var(--wk-text-md); font-weight: 650; }
+.cg-ch-choice-says { font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.cg-ch-choice-kept { font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-accent); }
+.cg-ch-choice-groups { display: grid; gap: var(--wk-space-1); max-height: 12.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.cg-ch-choice-group { display: flex; gap: var(--wk-space-2); align-items: center; min-height: 2.75rem; padding: 0 var(--wk-space-3); border: 1px solid transparent; border-radius: var(--wk-radius-sm); cursor: pointer; }
+.cg-ch-choice-group input { margin-top: 0; }
+.cg-ch-choice-group.is-on { border-color: var(--wk-line-strong); background: var(--wk-sunk); }
+.cg-ch-choice-gname { font-size: var(--wk-text-md); overflow-wrap: anywhere; }
+/* "Start" stays in reach: on a short screen the choice scrolls in the card's place, its buttons stay at the foot. */
+.cg-ch-choice .cg-ch-buttons { position: sticky; bottom: 0; z-index: 1; padding: var(--wk-space-2) 0 var(--wk-space-1); background: var(--wk-surface); }
+
+/* The group bar over the arena (`GroupBar`): the line, and one segment per group (sideways scrolling on a narrow screen). */
+.cg-ch-groups { display: grid; gap: var(--wk-space-1); justify-items: center; min-width: 0; padding: var(--wk-space-2) var(--wk-space-3) 0; }
+.cg-ch-groups-now {
+  margin: 0; padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius); background: color-mix(in oklab, var(--wk-surface) 88%, transparent);
+  font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-ink); text-align: center; overflow-wrap: anywhere;
+}
+.cg-ch-groups-bar.wk-seg { display: flex; flex-wrap: nowrap; max-width: 100%; justify-self: center; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.cg-ch-group.wk-seg-opt { flex: none; min-height: 2.75rem; max-width: 12rem; }
+.cg-ch-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-ch-group-n { font-variant-numeric: tabular-nums; color: var(--wk-ink-2); }
+.cg-ch-group-next { padding: 0 var(--wk-space-1); border-radius: var(--wk-radius-sm); background: var(--wk-accent); color: var(--wk-on-accent); font-size: var(--wk-text-xs); font-weight: 650; }
+.cg-ch-group-done { flex: none; width: 1em; height: 1em; }

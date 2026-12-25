@@ -9,7 +9,7 @@ import { gainOf } from './meters';
 import type { Recorder } from './recorder';
 
 /** A small room: stereo exponentially decaying noise, darker as it decays. Pure (seeded). */
-export function reverbImpulse(sr: number, seconds = 0.9, decayS = 0.3, seed = 0x1234567): Float32Array[] {
+export function reverbImpulse(sr: number, seconds = 0.8, decayS = 0.1, seed = 0x1234567): Float32Array[] {
   const n = Math.max(1, Math.round(sr * seconds));
   const out = [new Float32Array(n), new Float32Array(n)];
   let s = seed >>> 0;

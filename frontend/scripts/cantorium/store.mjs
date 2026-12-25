@@ -30,6 +30,7 @@ export async function run(kit) {
     export { EMPTY_EDITS } from '${kit.APP}cantorium/dsp/types';
     export { tracksOf as recordingTracks } from '${kit.APP}library/music';
     export { newId } from '${kit.APP}core/ids';
+    export { isUuid } from '${kit.APP}library/library';
     import { MemoryStore } from '${kit.APP}cogita/memoryBase';
     import type { MediaRef } from '${kit.APP}cogita/schema';
 
@@ -217,7 +218,7 @@ export async function run(kit) {
       if (i === 240) { const { warp: _w, ...rest } = next; next = rest; }
       states.push(next);
     }
-    const past = states.slice(0, 250), present = states[250], future = states.slice(251);
+    const past = states.slice(0, 250), present = states[250], future = states.slice(251).reverse();
     await m.saveEdits(A, takeIds[2], present, { past, future });
     const reloaded = await reload(A);
     const h = m.loadHistory(reloaded, takeIds[2]);
@@ -262,6 +263,50 @@ export async function run(kit) {
     const ok = refs.length === 1 && refs[0].session === created.id && refs[0].tracks === 3 && refs[0].takes === 4 && s.score.sha256.length === 64
       && m.onCurrentScore(refs[0], { fileId: 'f-1' }) && !m.onCurrentScore(refs[0], { fileId: 'f-2', sha256: '00' }) && m.recordingsOf([A], piece.id).length === 0;
     row('a score work’s "recordings in the Cantorium": its session, computed (nothing stored on the Library side)', `${refs.length} session, ${refs[0]?.takes} takes`, '', '1 session, 4 takes', ok);
+  }
+
+  /* -- the rest of the session API: score and room tone back, tracks added/moved, mix, voices, list rows, export names ------------ */
+  {
+    const s = m.studioIndex(A).sessions.get(created.id).doc;
+    const xmlBack = await (await m.loadScoreFile(A, s)).text();
+    const tone = await m.loadRoomTone(A, s, opts);
+    const filesOk = xmlBack.startsWith('<?xml') && xmlBack.includes('score-partwise') && tone !== null && tone.channels[0].length === 3 * SR && s.roomTone?.noiseDb === -78;
+    row('score file and room tone read back as stored', filesOk ? 'yes' : 'no', '', 'yes', filesOk);
+
+    const extra = await m.addTrack(A, created.id, { name: 'Descant', role: 'harmony' }, 1);
+    const names = () => m.sessionTracks(A, created.id).map((t) => t.doc.name).join();
+    const added = names();
+    await m.moveTrack(A, extra, 3);
+    const moved = names();
+    await m.removeTrack(A, extra);
+    const mix = m.sessionMix(A, created.id);
+    await m.saveMix(A, { ...mix.doc, bus: { ...mix.doc.bus, gainDb: -1.5 } });
+    const mixOk = m.sessionMix(A, created.id).id === mix.id && m.sessionMix(A, created.id).doc.bus.gainDb === -1.5;
+    await m.saveMix(A, mix.doc);
+    const tracksOk = added === 'Lead,Descant,Harmony,Bass' && moved === 'Lead,Harmony,Bass,Descant' && names() === 'Lead,Harmony,Bass' && mixOk;
+    row('tracks added at a place, moved, removed; the mix saved over the same entry', tracksOk ? 'yes' : `${added} → ${moved} → ${names()}`, '', 'yes', tracksOk);
+
+    const second = await m.saveVoice(A, { v: 1, name: 'Alto', tendencies: [], strengths: { center: 0.5, drift: 0.5, timing: 0.5, leveling: 0.5 }, takes: 0 });
+    await m.updateTrack(A, harmId, { voice: second });
+    const listed = m.studioVoices(A).map((v) => v.doc.name).join();
+    await m.removeVoice(A, second);
+    const voicesOk = listed === 'Alto,Celebrant' && m.studioVoices(A).length === 1 && m.studioIndex(A).tracks.get(harmId).doc.voice === undefined;
+    row('voice profiles listed by name; removing one clears it from its tracks', voicesOk ? 'yes' : listed, '', 'yes', voicesOk);
+
+    await m.updateSession(A, created.id, { number: 'Nr  2 ' });
+    const rows = m.sessionRows(A);
+    const grouped = m.groupSessions(rows);
+    await m.updateSession(A, created.id, { number: 'Nr 2' });
+    const rowsOk = rows.length === 1 && rows[0].tracks === 3 && rows[0].takes === 4 && grouped.length === 1 && grouped[0].work === 'Musical' && grouped[0].numbers[0].number === 'Nr 2';
+    row('the studio list: one row per session with its tracks and takes, grouped', rowsOk ? `${rows[0].tracks} tracks, ${rows[0].takes} takes` : 'no', '', '3 tracks, 4 takes', rowsOk);
+
+    const index = m.studioRefIndex([A]);
+    const named = m.exportName('Zdrowaś Maryjo — Nr 2 / próba', 'zip');
+    const read = m.readSessionExport(m.sessionJsonText(m.exportSession(A, created.id).doc));
+    let notSession = '';
+    try { m.readSessionExport('{"format":"something.else"}'); } catch (e) { notSession = e.code ?? String(e); }
+    const miscOk = (index.get(score.id) ?? []).length === 1 && named === 'Zdrowas-Maryjo-Nr-2-proba.zip' && Object.keys(read.tracks).length === 3 && Object.keys(read.takes).length === 4 && notSession === 'notSession';
+    row('score index for the Library, export file name, export read back (other formats refused)', miscOk ? 'yes' : `${named}; ${notSession}`, '', 'yes', miscOk);
   }
 
   /* -- grouping for the list ----------------------------------------------------------------------------------------------------- */
@@ -314,7 +359,7 @@ export async function run(kit) {
     const mixAudio = q24(audios[0].map((x, i) => 0.5 * (x + audios[2][i] + audios[3][i])));
     const filesBefore = L.files.size;
     const entryId = await m.publishToLibrary(A, L, {
-      session: created.id, mix: { channels: [mixAudio, mixAudio], sr: SR }, codec,
+      session: created.id, mix: { channels: [mixAudio, mixAudio], sr: SR }, codec, wholeLabel: 'Tutti',
       stems: [leadId, harmId, bassId].map((track, i) => ({ track, audio: { channels: [audios[[0, 2, 3][i]]], sr: SR } }))
     });
     const rec = L.own(entryId);
@@ -331,15 +376,31 @@ export async function run(kit) {
   {
     const takeId = m.newId();
     const audio = q24(voice(55, 4, 21).audio);
-    /* The shape agreed with agent "engine" (`engine/recovery.ts`): { takeId, channels, sr, journal }. */
-    const recovered = { takeId, channels: [audio], sr: SR, journal: { sr: SR, channels: 1, started: Date.UTC(2026, 11, 25, 9, 30), device, latencyMs: 10.4, session: created.id, track: bassId, at: 1.5 } };
-    const first = await m.saveRecoveredTake(A, recovered, {}, opts);
-    const second = await m.saveRecoveredTake(A, recovered, {}, opts);
+    /* The engine's shape (engine/recovery.ts RecordedTake, journal = RecJournal of engine/chunks.ts), a take its tab never finished. */
+    const journal = {
+      format: 'recreatio.cantorium.rec', v: 1, seq: 7, takeId, sr: SR, channels: 1, inputChannels: [0], chunkFrames: SR, device, latencyMs: 10.4,
+      driftPpm: 1.2, session: created.id, track: bassId, started: '2026-12-25T09:30:00.000Z', startFrame: 4800, startAt: 0.1, chunks: 4,
+      frames: audio.length, dropped: 0, finished: false, updated: '2026-12-25T09:30:04.000Z'
+    };
+    const recovered = { takeId, channels: [audio], sr: SR, startAt: 0.1, startFrame: 4800, frames: audio.length, latencyMs: 10.4, driftPpm: 0, peakDb: -6, truePeakDb: -5.8, clipped: false, dropped: 0, missing: 0, complete: false, journal };
+    const first = await m.saveRecoveredTake(A, recovered, { at: 1.5 }, opts);
+    const second = await m.saveRecoveredTake(A, recovered, { at: 1.5 }, opts);
     const back = await m.loadTakeAudio(A, first.take.doc, opts);
     const track = m.studioIndex(A).tracks.get(bassId).doc;
     const ok = first.take.id === takeId && !first.already && second.already && second.take.id === takeId && track.takes.filter((t) => t === takeId).length === 1
-      && first.take.doc.latencyMs === 10.4 && first.take.doc.at === 1.5 && first.take.doc.recordedAt === '2026-12-25T09:30:00.000Z' && back.channels[0].every((x, i) => x === audio[i]);
+      && first.take.doc.latencyMs === 10.4 && first.take.doc.driftPpm === 0 && first.take.doc.peakDb === -6 && first.take.doc.at === 1.5
+      && first.take.doc.recordedAt === '2026-12-25T09:30:00.000Z' && track.active !== takeId && back.channels[0].every((x, i) => x === audio[i]);
     row('crash recovery: a recovered take saved as a take (its id, its journal), saving again keeps one', ok ? 'yes' : 'no', '', 'yes', ok);
+    /* A cycle take: one take per lane (lanesOfTake), each under a fixed id, so a second try after another crash keeps one of each. */
+    const half = audio.length >> 1;
+    const lanes = [{ pass: 1, at: 10, channels: [audio.subarray(0, half)] }, { pass: 2, at: 10, channels: [audio.subarray(half)] }];
+    const ids = [];
+    for (const lane of lanes) ids.push((await m.saveRecoveredTake(A, { ...recovered, channels: lane.channels }, { pass: lane.pass, at: lane.at }, opts)).take.id);
+    const again = [];
+    for (const lane of lanes) again.push(await m.saveRecoveredTake(A, { ...recovered, channels: lane.channels }, { pass: lane.pass, at: lane.at }, opts));
+    const lanesOk = ids[0] !== ids[1] && ids.every((id) => id !== takeId && m.isUuid(id)) && again.every((r, i) => r.already && r.take.id === ids[i])
+      && m.studioIndex(A).tracks.get(bassId).doc.takes.filter((t) => ids.includes(t)).length === 2 && ids[0] === m.laneTakeId(takeId.toUpperCase(), 1);
+    row('crash recovery of a cycle take: one take per lane, fixed ids, saving again keeps one of each', lanesOk ? 'yes' : 'no', '', 'yes', lanesOk);
   }
 
   /* -- deleting leaves nothing behind -------------------------------------------------------------------------------------------- */

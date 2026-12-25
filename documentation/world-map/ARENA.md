@@ -21,8 +21,28 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
   (≥ 52 rem), the arena on the left and the card on the right (at least 22 rem, at most 40 %). The learner's tries stand at the foot of
   the arena (`TriesBar`). Nothing covers the card's buttons (checked).
 - **The arena** (`play/arena/Arena.tsx`, lazy; three.js only in `map3d/gl/arenaScene.ts`, otherwise `ArenaFlat`): one plinth per
-  guardian; a region's round in the shape of its centre (`hubShape` of its rank), a tower's round round. A sub-region after the next
-  gets a new arena (it fades in).
+  guardian; a region's round in the shape of its centre (`hubShape` of its rank), a tower's round round.
+- **Everybody in one amphitheatre** (2026-12-25, owner: "for every tower a separate guardian … 40 guardians in one amphitheater"):
+  every guardian of the target stands from the start, one sector per direct sub-region (`ArenaGuardian.sector`). Up to 12 stand in
+  the loose arc (`ARC_MAX`), with a gap between sectors. With more, `tiersLayout` builds a theatre behind the stage. Each sector is a
+  stand of tiers rising backwards (`ArenaTier`), with aisles between the stands and one down the middle, and nobody stands behind the
+  centre. The rows and column widths are searched so that every target is at least 24 px (`HIT_PX`). Each tier's plinths stand just
+  above the heads in front, and every guardian keeps his plinth in his `hubShape`. The life on tiers is at most one row of dots, else
+  the bar (`LIVES_PX` 6). A stand is only as high as its highest occupied tier. The asker walks along his tier to the nearest aisle,
+  down it, and on to the centre (`ArenaSpot.way`). Targets (`hitCells`) cover his figure and his life, grow to 24 px and are cut apart
+  where they meet. The flat picture (`ArenaFlat`) draws the same tiers, far to near.
+- **All at once or in groups** (`ChallengeRun` `choiceOf` / `ChoicePanel`): with more than 12 guardians or more than one sector, the
+  start's gathering shows a choice in the card's place: how many stand and in how many sectors, "All at once (40)" or "In N groups",
+  and in groups which group begins (name and count). There is no timer, and "Start" stays at the foot (sticky). While the learner
+  chooses, the arena dims the groups that would wait. The last choice is kept per device (`localStorage` `cg-ch-groups`) and offered
+  as "your last choice".
+- **The group bar** (`play/GroupBar.tsx`, above the arena, `.rg-duel-arena.has-groups`): "Group 2 of 5 · Powstanie · 6 guardians"
+  and one segment per group (name, how many still stand, asking / waiting / done ✓). The active segment's fill is the M4 marker. A
+  tap on a waiting segment, or a double click on a waiting guardian, switches the group. While a question is open the switch waits for
+  "Dalej" (`queueGroup` → `takeQueued`) and the segment shows a still "next". During a moment it is at once. All at once, the bar is
+  one line: "All at once · 40 guardians". Waiting guardians are greyer (`DIM_K` towards `DIM_DAY` / `DIM_DARK`) and their life is one
+  short solid bar (`dimLives`). A right answer that takes one of their lives turns that segment (W3, then W4). Lit ↔ waiting changes at
+  once (no movement rule fits a fade: none is used).
 - **The asker steps forward**: the next guardian walks from his plinth to the centre in front of the basin (`arenaModel` `centre`), the
   previous one goes back first. The column behind the centre stays free (2026-12-25: the plinths stand in slots −k … −1, 1 … k, never
   0), so his dots never lie on the guardian behind him — in WebGL and in the flat picture alike (it paints figures and dots far to
@@ -61,7 +81,7 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 | his life | **one row of dots** over his head: a **light red** dot for each question he still holds (`lifeOf`, the same as before), a **light green** one for each taken in this round (`ChallengeState.outs`, those put out by W3 included), the green ones first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
 | a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green. At the asker without such a light: one of his warm lights goes out (the total stays) |
 | his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
-| the learner's tries | at the start: the number of distinct questions missing across every guardian of every stage of the round (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
+| the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
 | tries spent | after that answer's reaction the round ends calmly (end `tries`: "Your tries for this round are used up", what came over stays, the close ones, "Get to know what was missing" first, the time) |
 
 What is asked, in which order, and what counts for learning is unchanged: the tries only decide when the round ends.
@@ -130,7 +150,9 @@ A repetition is a round in the same arena with only the guardians who have somet
 | movement | rule | time |
 |----------|------|------|
 | the map fades out, the arena screen fades in; out again | M3 (`.mo-fade`, `.is-leaving`) | `--mo-change` 180 ms in, `--mo-close` 140 ms out |
-| a new arena for the next sub-region | M3 | 180 ms |
+| the group bar's active segment | M4 (`Marker kind="seg"`) | |
+| a group switch: waiting ↔ lit (colour, the short bar ↔ the dots) | — (no rule fits a fade: at once) | |
+| right: a waiting guardian's light goes out | W3, then W4 on his short bar's segment (W6 if it was his last) | as below |
 | the gathering line (who steps into the arena) | — (a line, read time 1.2 s; reduced/off 0.9 s; a tap skips) | |
 | the asker steps to the centre | W2 (walk): the previous one back 300 ms, the next sets off after 150 ms, 400 ms ease-out (550 ms in all, 400 when nobody stood there) | reduced: cross-fade; off: at once |
 | the end page: the last asker back to his plinth | W2 (walk back) | 300 ms; reduced: cross-fade; off: at once |
@@ -161,7 +183,10 @@ out, she walks on from where she stands.
 
 ## 7. Checks
 
-`app-wm-arena-check` (dots, the spark, the double click / tap and the chip's button), `app-wm-challenge-screen-check` (the back
-button, the spark's start, the pick), `app-wm-challenge-check` (§11 repetition), `app-wm-guardians-check` (colours, tone, the dots'
+`app-wm-arena-check` (dots, the spark, the double click / tap and the chip's button; 4b: theatres of 13–600 in sectors, targets ≥ 24 px
+or the stated least on a phone, waiting guardians, the flat tiers), `app-wm-challenge-screen-check` (the back button, the spark's start,
+the pick; 4/4b: the choice, the kept choice, the group bar, a switch that waits for "Dalej" and one at once in a moment),
+`app-wm-challenge-check` (§8 sectors and groups: 30 / nested / own towers / 40 in 4 / 600, tries of the whole run, lights out at every
+holder; §11 repetition), `app-wm-guardians-check` (colours, tone, the dots'
 grid and contrast, the maps' canvas), `app-wm-motion-check` (P6, 7), `app-wm-overlay-check` (the challenge in the stage; the repetition round — the overlay harness's
 `?conq=1` counts every begun tower as conquered, so its unknown cards are due), `world-stage-drive.mjs story` (S2, S3, S5).

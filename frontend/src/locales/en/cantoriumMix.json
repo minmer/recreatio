@@ -1,0 +1,384 @@
+{
+  "console": "Mixing console",
+  "narrow": "The chains of the tracks open on a bigger screen. Here you can play the mix and set the faders, mute and solo.",
+  "noTracks": "This session has no tracks yet.",
+  "readOnly": "You can only read this studio: the mix plays and exports, but changes are not saved.",
+  "unrendered": {
+    "one": "{count} track plays without its corrections: they are still being rendered, or could not be rendered here.",
+    "other": "{count} tracks play without their corrections: they are still being rendered, or could not be rendered here."
+  },
+  "transport": {
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Position in the mix",
+    "time": "{at} / {length}"
+  },
+  "loud": {
+    "line": "{lufs} · {tp}",
+    "mixing": "Mixing again…",
+    "demoDid": "Demo: brought to −14 LUFS by {gain}",
+    "masterDid": "Master: turned down by {gain} to stay under the ceiling",
+    "masterAsIs": "Master: as mixed, no limiting",
+    "integrated": "Integrated loudness",
+    "truePeak": "True peak",
+    "shortTerm": "Loudest 3 s",
+    "momentary": "Loudest 400 ms",
+    "range": "Loudness range",
+    "normalised": "Gain to the target",
+    "limited": "Limiter, deepest cut"
+  },
+  "target": {
+    "demo": "Demo",
+    "master": "Master",
+    "demoNote": "−14 LUFS integrated and at most −1 dBTP: ready to share.",
+    "masterNote": "No loudness normalisation and no limiting: for mastering elsewhere. Only if a peak would pass the ceiling is the whole mix turned down.",
+    "masterCeiling": "For the master the limiter does not work; the ceiling is only the highest peak the whole mix may reach."
+  },
+  "file": {
+    "title": "File",
+    "exports": "Export…",
+    "publish": "Publish to the Library…",
+    "session": "Session as a file…",
+    "import": "Import a session…"
+  },
+  "role": {
+    "lead": "Lead",
+    "harmony": "Harmony",
+    "bass": "Bass",
+    "vp": "Vocal percussion",
+    "double": "Double",
+    "extra": "Extra voice"
+  },
+  "state": {
+    "raw": "As recorded",
+    "corrected": "Corrected",
+    "unrendered": "Corrections not rendered",
+    "rendering": "Rendering corrections",
+    "loading": "Opening",
+    "empty": "No take"
+  },
+  "strip": {
+    "meter": "Level of {name}",
+    "gain": "Fader",
+    "pan": "Pan",
+    "mute": "Mute {name}",
+    "solo": "Solo {name}",
+    "muteShort": "M",
+    "soloShort": "S",
+    "peak": "Peak {db}"
+  },
+  "pan": {
+    "center": "Centre",
+    "left": "L {value}",
+    "right": "R {value}"
+  },
+  "bus": {
+    "title": "Mix bus",
+    "meter": "Level of the mix",
+    "target": "Target"
+  },
+  "chain": {
+    "title": "Chain of {name}",
+    "reset": "Reset to defaults"
+  },
+  "part": {
+    "highpass": "High-pass",
+    "declick": "Clicks and plosives",
+    "denoise": "Denoise",
+    "breath": "Breaths",
+    "deess": "De-esser",
+    "leveling": "Leveling",
+    "eq": "EQ",
+    "comp": "Compressor",
+    "saturation": "Saturation",
+    "sends": "Sends",
+    "vp": "Vocal percussion",
+    "kick": "Kick enhancement",
+    "sub": "Sub-octave",
+    "reverb": "Reverb",
+    "delay": "Delay",
+    "glue": "Glue compressor",
+    "limiter": "Limiter"
+  },
+  "field": {
+    "frequency": "Frequency",
+    "mix": "Amount",
+    "maxReduction": "At most",
+    "lowerBy": "Lower by",
+    "bandFrom": "From",
+    "bandTo": "To",
+    "thresholdRel": "Threshold",
+    "range": "Range",
+    "amount": "Amount",
+    "gain": "Gain",
+    "q": "Width (Q)",
+    "ratio": "Ratio",
+    "attack": "Attack",
+    "release": "Release",
+    "knee": "Knee",
+    "makeup": "Make-up gain",
+    "drive": "Drive",
+    "reverbSend": "To the reverb",
+    "delaySend": "To the delay",
+    "gridPercent": "Toward the grid",
+    "grid": "Grid",
+    "attackShape": "Attack",
+    "sustainShape": "Sustain",
+    "level": "Level",
+    "busGain": "Mix gain",
+    "length": "Length",
+    "preDelay": "Pre-delay",
+    "return": "Return",
+    "time": "Time",
+    "feedback": "Feedback",
+    "ceiling": "Ceiling"
+  },
+  "did": {
+    "declick": "Last mix: clicks repaired {clicks}, plosives softened {plosives}",
+    "denoise": {
+      "room": "Last mix: noise profile from the room tone",
+      "take": "Last mix: noise profile from the quiet parts of the take",
+      "none": "Last mix: no noise found to remove"
+    },
+    "denoiseModel": "Last run: the model cut the voice by up to {db}",
+    "breaths": {
+      "one": "Last mix: {count} breath lowered",
+      "other": "Last mix: {count} breaths lowered"
+    },
+    "deess": "Last mix: sibilants cut by up to {db}",
+    "leveling": "Last mix: from {from} to {to}",
+    "comp": "Last mix: gain reduction {stages}",
+    "kicks": {
+      "one": "Last mix: {count} kick enhanced",
+      "other": "Last mix: {count} kicks enhanced"
+    }
+  },
+  "denoise": {
+    "method": "Method",
+    "gating": "Spectral gating",
+    "model": "Model (DeepFilterNet3)",
+    "running": "The model is denoising this track on this device…",
+    "deepCut": "The model cut into the voice itself (up to {db}). Listen to both before you keep it; on sustained vowels the chain's own gating is often gentler.",
+    "previewModel": "Listen: model, 8 s",
+    "previewGating": "Listen: spectral gating, 8 s"
+  },
+  "eq": {
+    "preset": "Preset",
+    "own": "Own bands",
+    "type": "Band type",
+    "remove": "Remove",
+    "add": "Add a band",
+    "kind": {
+      "peak": "Peak",
+      "lowshelf": "Low shelf",
+      "highshelf": "High shelf",
+      "highpass": "High-pass",
+      "lowpass": "Low-pass"
+    }
+  },
+  "comp": {
+    "stage": "Stage {n}"
+  },
+  "grid": {
+    "quarter": "Quarter notes",
+    "eighth": "Eighth notes",
+    "sixteenth": "Sixteenth notes",
+    "triplet8": "Eighth triplets",
+    "triplet16": "Sixteenth triplets",
+    "none": "Free session without a score: there is no beat to move the hits toward."
+  },
+  "ir": {
+    "room": "Room",
+    "plate": "Plate",
+    "hall": "Hall"
+  },
+  "unit": {
+    "db": "{value} dB",
+    "dbOff": "off",
+    "hz": "{value} Hz",
+    "khz": "{value} kHz",
+    "ms": "{value} ms",
+    "s": "{value} s",
+    "pct": "{value} %",
+    "ratio": "{value}:1",
+    "lufs": "{value} LUFS",
+    "lufsNone": "—",
+    "dbtp": "{value} dBTP",
+    "lu": "{value} LU",
+    "plusMinus": "± {value}"
+  },
+  "notes": {
+    "names": "C C♯ D D♯ E F F♯ G G♯ A A♯ B"
+  },
+  "fileName": {
+    "demo": "demo",
+    "master": "master",
+    "stems": "stems",
+    "take": "take {n}",
+    "dry": "dry",
+    "processed": "processed",
+    "notes": "notes",
+    "report": "deviations"
+  },
+  "exports": {
+    "title": "Export",
+    "mix": "The mix",
+    "demo": "Demo (−14 LUFS, −1 dBTP)",
+    "master": "Master (no limiting)",
+    "wav": "WAV 24-bit",
+    "flac": "FLAC 24-bit",
+    "mp3": "MP3 320 kbps",
+    "mixNote": "48 kHz, stereo, with the reverb and delay of the bus.",
+    "tracks": "Tracks and takes",
+    "stems": "Stems",
+    "stemsZip": "All stems (ZIP)",
+    "take": "Take {n}",
+    "takePlayed": "Take {n} (in the mix)",
+    "dry": "Dry",
+    "processed": "Processed",
+    "noTakes": "No takes",
+    "takesNote": "A stem is the track after its fader and pan, without the bus. Dry: the take as it goes into its chain (corrected where its corrections are rendered). Processed: through its track's chain.",
+    "notes": "Notes and report",
+    "midi": "MIDI (corrected notes)",
+    "csv": "Deviation report (CSV)",
+    "paper": "Report to print",
+    "notesNote": "The MIDI file has the sung notes at their corrected pitch (pitch bends) and timing. The report lists every sung note: target, sung pitch, deviation, onset, suggestion and decision.",
+    "made": "Saved {name}: {lufs}, {tp}, {length}",
+    "madeFile": "Saved {name}",
+    "madeRows": {
+      "one": "Saved {name} with {count} note",
+      "other": "Saved {name} with {count} notes"
+    }
+  },
+  "report": {
+    "title": "Deviation report",
+    "paperTitle": "Deviations: {title}",
+    "print": "Print or save as PDF",
+    "empty": "No take has an analysis yet. Open the session in Edit once.",
+    "facts": {
+      "one": "{count} note in the mix · mean deviation {before} ct, after the corrections {after} ct · more than 20 ct off: {open}",
+      "other": "{count} notes in the mix · mean deviation {before} ct, after the corrections {after} ct · more than 20 ct off: {open}"
+    },
+    "chart": "Deviation of every note of {name} over time, as sung and after the corrections",
+    "legendSung": "As sung",
+    "legendCorrected": "After the corrections",
+    "legendBand": "±20 ct",
+    "cents": "{value} ct",
+    "seconds": "{value} s",
+    "yes": "yes",
+    "no": "no",
+    "col": {
+      "track": "Track",
+      "take": "Take",
+      "played": "In the mix",
+      "note": "Note",
+      "time": "Time (s)",
+      "measure": "Bar",
+      "beat": "Beat",
+      "syllable": "Syllable",
+      "target": "Target",
+      "sung": "Sung",
+      "error": "Deviation (ct)",
+      "corrected": "After correction (ct)",
+      "onset": "Onset (ms)",
+      "correctedOnset": "Onset after correction (ms)",
+      "suggestion": "Suggestion",
+      "decision": "Decision"
+    },
+    "decision": {
+      "accepted": "accepted",
+      "rejected": "rejected",
+      "open": "open",
+      "none": "—"
+    }
+  },
+  "publish": {
+    "title": "Publish to the Library",
+    "library": "Library",
+    "noLibrary": "There is no Library you may write in. A Library of an area where you edit can take the recording.",
+    "piece": "Piece",
+    "noPiece": "No piece",
+    "scorePiece": "{title} (from the score)",
+    "recordingTitle": "Title of the recording",
+    "performers": "Performers",
+    "performersHint": "Names, separated by commas",
+    "year": "Year",
+    "voicing": "Voicing",
+    "voicingHint": "e.g. SATB with VP",
+    "stems": "Publish the stems too",
+    "stemsNote": {
+      "one": "{count} voice as its own track of the recording",
+      "other": "{count} voices, each as its own track of the recording"
+    },
+    "targetNote": {
+      "demo": "The mix goes as a demo (−14 LUFS, −1 dBTP), sealed as FLAC 24-bit.",
+      "master": "The mix goes as a master (no limiting), sealed as FLAC 24-bit."
+    },
+    "go": "Publish",
+    "whole": "Whole",
+    "done": "The recording is in the Library.",
+    "open": "Open the recording",
+    "close": "Close"
+  },
+  "session": {
+    "title": "Session as a file",
+    "analysis": "With the analyses",
+    "analysisNote": "Opens at once on another device; without them every take is analysed again there.",
+    "history": "With the undo history",
+    "historyNote": "Every step of the editing, to go back after importing.",
+    "zip": "ZIP with the recordings",
+    "zipNote": {
+      "one": "Everything: the session and {count} file, the takes bit for bit.",
+      "other": "Everything: the session and {count} files, the takes bit for bit."
+    },
+    "json": "JSON without the recordings",
+    "jsonNote": "Only the structure: tracks, edits, the mix. Takes without their audio are left out when it is imported."
+  },
+  "import": {
+    "button": "Import a session",
+    "title": "Import a session",
+    "note": "A ZIP or JSON made with \"Session as a file\". The session comes in as a new one; nothing here is replaced.",
+    "file": "Choose a file…",
+    "progress": "{done} of {total} files",
+    "reading": "Reading the file",
+    "stop": "Stop",
+    "done": "Imported: tracks {tracks}, takes {takes}.",
+    "open": "Open the session"
+  },
+  "about": {
+    "title": "About the Cantorium",
+    "back": "Back to the studio",
+    "privateTitle": "Nothing leaves your browser",
+    "private": "Your recordings, their analysis and every correction are worked out on this device and stored sealed in your area's studio.",
+    "privateSealed": "The service stores only sealed data: it cannot hear the takes or read the notes.",
+    "privateNoCloud": "No cloud AI and no audio service is called — not for pitch, not for rendering, not for denoising.",
+    "privateModels": "Models are downloaded once as files from this server and run here; you can turn them off or install them from a file.",
+    "privateExports": "Exports are saved straight to your computer. Publishing seals the mix anew into a Library you choose.",
+    "budgetTitle": "Download size per part",
+    "budgetNote": "What the first use of each part may download at most, against what it downloads now. The base Cantorium downloads nothing extra.",
+    "colTier": "Part",
+    "colModels": "Models",
+    "colBuild": "Runtime",
+    "colSize": "Download",
+    "colBudget": "At most",
+    "mb": "{value} MB",
+    "nothing": "nothing",
+    "noModel": "own code only",
+    "noRuntime": "none",
+    "build": {
+      "wasm": "ONNX Runtime (WebAssembly)",
+      "webgpu": "ONNX Runtime (WebGPU)"
+    },
+    "tier": {
+      "base": "Cantorium",
+      "f0-live": "Pitch while singing",
+      "f0-offline": "Pitch after recording",
+      "f0-robust": "Pitch, robust",
+      "render-A": "Rendering, fast",
+      "render-B": "Rendering, high quality",
+      "render-C": "Rendering with the vocoder",
+      "denoise": "Denoise model",
+      "align-A": "Lyrics alignment"
+    }
+  }
+}

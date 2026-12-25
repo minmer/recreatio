@@ -6,13 +6,13 @@
  *   onsets    peaks of `features.onset` (SuperFlux + level rise) picked as Böck et al. do: the maximum within ±30 ms, at least
  *             0.08 above the mean of the 100 ms before and 70 ms after, at least 0.12, the level above the floor, and at least
  *             40 ms after the previous hit;
- *   timing    refined on the samples: a 0.5 ms peak envelope around the frame; the hit's peak within 40 ms; the onset is the first
+ *   timing    refined on the samples: a 0.5 ms peak envelope around the frame; the hit's peak within −15…+25 ms; the onset is the first
  *             0.5 ms block on the rising edge above floor + 25 % of (peak − floor), the floor being the envelope's minimum in the
  *             30 ms before the peak;
  *   body      until the envelope (2 ms) falls 20 dB under the peak, or the next hit (at most 400 ms);
  *   kind      from the energy the hit ADDS in its first ~ 40 ms (the spectrum after the onset minus the one before it, so a hat on a
- *             ringing kick is still a hat): kick — ≥ 45 % below 150 Hz; hat — ≥ 45 % above 6 kHz; snare — ≥ 25 % in 1–5 kHz with
- *             a body (≥ 4 % in 150–300 Hz), or ≥ 50 % in 1–5 kHz; else other.
+ *             ringing kick is still a hat): kick — ≥ 45 % below 150 Hz; hat — ≥ 60 % above 6 kHz and a body of ≤ 150 ms; snare —
+ *             broad noise (≥ 30 % above 1 kHz) with a body (≥ 10 % in 150–300 Hz), or ≥ 60 % above 1 kHz; else other.
  *
  * Pure; runs in workers and in Node.
  */
@@ -75,8 +75,8 @@ export function detectHits(x: Float32Array, sr: number, features: Features): VpH
   const onsets: { at: number; peak: number; peakAt: number }[] = [];
   for (const i of frames) {
     const t = i * features.hop;
-    /* The peak of the hit: the largest envelope in [t − 25 ms, t + 40 ms]. */
-    const a = toBlock(t - 0.025), b = toBlock(t + 0.04);
+    /* The peak of the hit: the largest envelope in [t − 15 ms, t + 25 ms]. */
+    const a = toBlock(t - 0.015), b = toBlock(t + 0.025);
     let pk = a;
     for (let k = a; k <= b; k += 1) if (env[k]! > env[pk]!) pk = k;
     const f0 = Math.max(0, pk - Math.round(0.03 * sr / eb));
@@ -113,7 +113,7 @@ export function detectHits(x: Float32Array, sr: number, features: Features): VpH
     const from = Math.round(o.at * sr) - Math.round(0.001 * sr);
     power(from, post);
     power(from - n, pre);
-    let low = 0, body = 0, mid = 0, high = 0, total = 0;
+    let low = 0, body = 0, noise = 0, high = 0, total = 0;
     for (let k = 1; k <= half; k += 1) {
       const f = k * binHz;
       const d = Math.max(0, post[k]! - pre[k]!);
@@ -121,7 +121,7 @@ export function detectHits(x: Float32Array, sr: number, features: Features): VpH
       total += d;
       if (f < 150) low += d;
       else if (f < 300) body += d;
-      else if (f >= 1000 && f < 5000) mid += d;
+      if (f >= 1000) noise += d;
       if (f >= 6000) high += d;
     }
     /* The body: until the 2 ms envelope falls 20 dB under the peak, or the next hit. */
@@ -135,11 +135,12 @@ export function detectHits(x: Float32Array, sr: number, features: Features): VpH
       if (m < fall) { end = (k * eb) / sr; break; }
     }
     const share = (v: number) => (total > 0 ? v / total : 0);
-    const sl = share(low), sb = share(body), sm = share(mid), sh = share(high);
+    const sl = share(low), sb = share(body), sn = share(noise), sh = share(high);
+    const length = Math.max(o.at + 0.005, end) - o.at;
     let kind: VpKind = 'other';
     if (sl >= 0.45) kind = 'kick';
-    else if (sh >= 0.45) kind = 'hat';
-    else if ((sm >= 0.25 && sb >= 0.04) || sm >= 0.5) kind = 'snare';
+    else if (sh >= 0.6) kind = length <= 0.15 ? 'hat' : 'other';
+    else if ((sn >= 0.3 && sb >= 0.1) || sn >= 0.6) kind = 'snare';
     hits.push({ at: o.at, end: Math.max(o.at + 0.005, end), kind, strength: o.peak > 0 ? 20 * Math.log10(o.peak) : -120 });
   }
   return hits;

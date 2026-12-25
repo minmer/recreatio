@@ -16,6 +16,7 @@ import { removeFile } from '../cogita/files';
 import type { MediaRef } from '../cogita/schema';
 import { WorkspaceError } from '../core/session';
 import { useT } from '../core/i18n';
+import { viewPath } from '../routes';
 import { ask } from '../ui/dialogs';
 import { itemsOf, TRACK_ROLES, type EntryData } from './libraryKinds';
 import type { LibraryStore } from './libraryStore';
@@ -54,7 +55,7 @@ function shownAs(ref: MediaRef): 'audio' | 'image' | 'pdf' | 'download' {
   return 'download';
 }
 
-export function MusicFiles({ store, data, set, commit, readOnly, which }: {
+export function MusicFiles({ store, data, set, commit, readOnly, which, entryId }: {
   store: LibraryStore;
   data: EntryData;
   /** Namen, Rollen, Reihenfolge — gespeichert wie jedes Feld, kurz nach dem Tippen. */
@@ -63,6 +64,8 @@ export function MusicFiles({ store, data, set, commit, readOnly, which }: {
   commit: (patch: EntryData) => Promise<unknown>;
   readOnly: boolean;
   which: Which;
+  /** The work's id: with it, a MusicXML file of the sheet music offers „Nagraj w Cantorium" (`cantorium/nowa?nuty=…`). */
+  entryId?: string;
 }) {
   const t = useT();
   const items = itemsOf(data, which);
@@ -198,6 +201,9 @@ export function MusicFiles({ store, data, set, commit, readOnly, which }: {
                     <button type="button" className="wk-link-btn" aria-expanded={shown === id} onClick={() => setShown(shown === id ? null : id)}>
                       {shown === id ? t('libraryData.music.collapse') : shownAs(ref) === 'audio' ? t('libraryData.music.listen') : shownAs(ref) === 'download' ? t('common.download') : t('libraryData.music.show')}
                     </button>
+                  )}
+                  {!tracks && entryId !== undefined && ref !== null && /\.(musicxml|mxl|xml)$/i.test(ref.name ?? '') && (
+                    <a className="wk-link-btn" href={`${viewPath('cantorium', 'nowa')}?nuty=${encodeURIComponent(`${store.libraryId}~${entryId}~${id}`)}`}>{t('libraryData.music.recordInCantorium')}</a>
                   )}
                   {!readOnly && (
                     <span className="lib-music-tools">

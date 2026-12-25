@@ -339,6 +339,10 @@ export async function run(kit) {
   /* -- .mxl and encodings --------------------------------------------------------------------------------------------------- */
   const fromMxl = await m.readScoreFile(mxlBytes, 'cantorium-quartet.mxl');
   R('.mxl: same score as the .musicxml', JSON.stringify(fromMxl) === JSON.stringify(q), '', 'true', JSON.stringify(fromMxl) === JSON.stringify(q));
+  const saved = globalThis.DecompressionStream;
+  let viaZlib;
+  try { globalThis.DecompressionStream = undefined; viaZlib = await m.readScoreFile(mxlBytes, 'renamed.bin'); } finally { globalThis.DecompressionStream = saved; }
+  R('.mxl without DecompressionStream (Node zlib), any name', JSON.stringify(viaZlib) === JSON.stringify(q), '', 'true', JSON.stringify(viaZlib) === JSON.stringify(q));
   const utf8 = new TextEncoder().encode(twoText);
   const le = new Uint8Array(2 + twoText.length * 2);
   const be = new Uint8Array(2 + twoText.length * 2);

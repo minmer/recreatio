@@ -88,7 +88,7 @@ that. Not only one of the tower, the first of the tower, but the whole region."
 - `PlayHost.onTrain(towers)` with more than one tower leads ONE way: its target is the last (deepest) tower, `NavSession.all` the whole
   list. `wmPlan.plan(…, { all })` puts every tower of `all` with what it stands on into the queue and conquers each of them (not only
   passable); conquered ones drop out. `all` is kept with the running way (`keptNav`) and the saved one (`SavedWay.all`).
-- The region's „Herausfordern" already walked every open tower of the region and its sub-regions (`model/challenge.ts` `stagesOf`).
+- The region's „Herausfordern" already walked every open tower of the region and its sub-regions (`model/challenge.ts` `sectorsOf`; since 2026-12-25 all of them stand at once, see ARENA.md §1).
 
 ## 5. The one next step blinks (W8, 2026-12-25)
 

@@ -18,8 +18,7 @@ import { audioFile, FLAC_CODEC, readAudio, type AudioCodec, type DecodedAudio } 
 import { mustGet, refOf, saveOf, studioIndex } from './docs';
 
 /** How many finished renders a take keeps. */
-export const RENDERS_KEPT = 3;
-
+const RENDERS_KEPT = 3;
 
 /** The key of a render: what was corrected (`edits`; key order and neutral values do not count — `editsKey`), by which tier, from which analysis version. Pure. */
 export function renderKey(edits: EditList, tier: Tier, analysisV?: number): string {
@@ -30,7 +29,7 @@ export function renderKey(edits: EditList, tier: Tier, analysisV?: number): stri
 type RenderRow = NonNullable<TakeDoc['renders']>[number];
 
 /** The kept renders after one more came in: the new one first, the same key never twice, at most `max`; `dropped` are to delete. Pure. */
-export function pruneRenders(list: readonly RenderRow[], added: RenderRow, max: number = RENDERS_KEPT): { readonly kept: RenderRow[]; readonly dropped: RenderRow[] } {
+function pruneRenders(list: readonly RenderRow[], added: RenderRow, max: number = RENDERS_KEPT): { readonly kept: RenderRow[]; readonly dropped: RenderRow[] } {
   const others = list.filter((r) => r.key !== added.key);
   const same = list.filter((r) => r.key === added.key && r.file.file !== added.file.file);
   const kept = [added, ...others].slice(0, Math.max(1, max));

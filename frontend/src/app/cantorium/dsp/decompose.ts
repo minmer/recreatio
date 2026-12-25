@@ -1,17 +1,21 @@
 /**
  * 2026-12-25 — TAKING A NOTE'S PITCH CURVE APART (documentation/CANTORIUM.md §2.4), the heart of natural correction:
  *
- *   center      the perceived pitch: the mean over whole vibrato cycles of the stable part (no vibrato: its median);
- *   drift       the slow wandering below 3 Hz (zero-phase 4th-order low-pass), around the center;
+ *   center      the perceived pitch: the mean of the slow part (vibrato filtered out) over the stable part, before a sag at its end;
+ *   drift       the slow wandering below 3 Hz (zero-phase 4th-order low-pass of the curve with its vibrato fitted out, `trendFit.ts`),
+ *               around the center — a slow sag at the end included;
  *   vibrato     the 3–10 Hz band: rate (autocorrelation), extent (√2·RMS), regularity, onset;
  *   fine        what is above 10 Hz — left alone, it is life;
- *   transitions scoop, fall, glide, preparation and overshoot at the two ends, from the drift curve.
+ *   transitions scoop, glide and overshoot at the start (until the curve reaches the note's middle); at the end only what is steep
+ *               on the vibrato-free trend (≥ 400 ct/s, at most the last 200 ms): a release, a stylistic fall, the glide or
+ *               preparation into the next note.
  *
  * `decompose` gives the summary per note (`NoteShape`); `noteComponents` gives the curves themselves, which the renderer scales
  * (`render/curve.ts`): a correction adds an offset or scales a component, it never replaces the curve. Pure.
  */
 
 import type { F0Track, Features, NoteShape, SungNote, Transition, Vibrato } from './types';
+import { fitTrend } from './trendFit';
 
 /* -- Zero-phase filters ------------------------------------------------------------------------------------------------- */
 
@@ -42,7 +46,7 @@ function runBiquad(x: Float64Array, f: Biquad): void {
  * Zero-phase low-pass of a frame curve (forward and backward through a 4th-order Butterworth), padded at both ends with the
  * mirrored curve so a short note keeps its ends. `rate` = frames per second.
  */
-export function zeroPhaseLowpass(x: ArrayLike<number>, fc: number, rate: number): Float64Array {
+function zeroPhaseLowpass(x: ArrayLike<number>, fc: number, rate: number): Float64Array {
   const n = x.length;
   if (n === 0) return new Float64Array(0);
   const pad = Math.min(n - 1, Math.round(rate * 0.4));
@@ -58,10 +62,32 @@ export function zeroPhaseLowpass(x: ArrayLike<number>, fc: number, rate: number)
   return y.slice(pad, pad + n);
 }
 
+/**
+ * The 3 Hz low-pass of a curve without its vibrato (forward and backward, as `zeroPhaseLowpass`), its ends continued along the
+ * slope its trend has over the last 50 ms: a mirror bends a sag that levels off at the end back up, and the drift would keep less
+ * of it than there is.
+ */
+function slowAlong(x: Float64Array, trend: Float64Array, rate: number): Float64Array {
+  const n = x.length;
+  if (n < 3) return zeroPhaseLowpass(x, 3, rate);
+  const pad = Math.round(rate * 0.4), k = Math.max(1, Math.min(n - 1, Math.round(rate * 0.05)));
+  const s0 = (trend[k]! - trend[0]!) / k, s1 = (trend[n - 1]! - trend[n - 1 - k]!) / k;
+  const y = new Float64Array(n + 2 * pad);
+  for (let i = 0; i < pad; i += 1) y[i] = trend[0]! - s0 * (pad - i);
+  y.set(x, pad);
+  for (let i = 0; i < pad; i += 1) y[pad + n + i] = trend[n - 1]! + s1 * (i + 1);
+  const sections = butter4(3, rate);
+  for (const f of sections) runBiquad(y, f);
+  y.reverse();
+  for (const f of sections) runBiquad(y, f);
+  y.reverse();
+  return y.slice(pad, pad + n);
+}
+
 /* -- The curve of one note -------------------------------------------------------------------------------------------- */
 
 /** The curves of one note, frame by frame from `from` (frame index of the take) — what the renderer scales. */
-export interface NoteComponents {
+interface NoteComponents {
   readonly from: number;
   readonly to: number;
   readonly center: number;
@@ -197,10 +223,57 @@ function runningMedian(x: Float64Array, w: number): Float64Array {
   return out;
 }
 
+/** A release or a fall moves at least this fast (cents per second, on the vibrato-free trend); a sag is slower and stays drift. */
+const STEEP = 400;
+/** The steep end runs back while the trend still moves at least this fast (ct/s) and at least 30 % of its fastest. */
+const STEEP_LOW = 150;
+/** … and it moves at least this far, cents. */
+const STEEP_MIN = 15;
+
 /**
- * The components of one note; `null` when the note has no pitch at all (unvoiced, VP). The stable part is found first (where a
- * running median stays within 30 cents of the note's middle); only it is filtered, so a scoop or glide never rings into the drift.
- * In the transitions the drift is held at its edge value, vibrato and fine are 0, and the rest is `trans`.
+ * Where the steep end of a trend starts (index), or `t.length` when it has none: the last frame within the last 200 ms that moves at
+ * least `STEEP`, walked back while the trend keeps moving the same way fast enough.
+ */
+function steepEnd(t: Float64Array, fps: number): number {
+  const m = t.length;
+  if (m < 4) return m;
+  const slope = (i: number): number => {
+    const p = Math.max(0, i - 1), q = Math.min(m - 1, i + 1);
+    return ((t[q]! - t[p]!) * fps) / (q - p);
+  };
+  const lim = Math.max(1, m - Math.round(fps * 0.2));
+  let k = m - 1;
+  while (k >= lim && Math.abs(slope(k)) < STEEP) k -= 1;
+  if (k < lim) return m;
+  const dir = Math.sign(slope(k));
+  let j = k, peak = slope(k) * dir;
+  while (j > 0 && slope(j - 1) * dir >= Math.max(STEEP_LOW, 0.3 * peak)) { j -= 1; peak = Math.max(peak, slope(j) * dir); }
+  return (t[m - 1]! - t[j]!) * dir >= STEEP_MIN ? j : m;
+}
+
+/**
+ * Where a deviation at the end of a trend's first `len` frames starts: when the curve without its vibrato (`clean`) ends at least
+ * 12 ct away from the body (the trend's median over the first 60 %), the frame from which the trend is past a fifth of that;
+ * `len` when the end has not moved.
+ */
+function endDeviationAt(trend: Float64Array, clean: Float64Array, len: number, fps: number): number {
+  const head = Array.from(trend.subarray(0, Math.max(1, Math.floor(len * 0.6)))).sort((p, q) => p - q);
+  const base = head[Math.floor(head.length / 2)]!;
+  const tail = Math.max(1, Math.min(len, Math.round(fps * 0.04)));
+  let s = 0;
+  for (let i = len - tail; i < len; i += 1) s += clean[i]!;
+  const dev = s / tail - base;
+  if (Math.abs(dev) < 12) return len;
+  let q = len - 1;
+  while (q > 0 && (trend[q - 1]! - base) * Math.sign(dev) > 0.2 * Math.abs(dev)) q -= 1;
+  return q;
+}
+
+/**
+ * The components of one note; `null` when the note has no pitch at all (unvoiced, VP). The stable part is found first: after the
+ * into-transition (until a running median reaches the note's middle) and before the steep end of the vibrato-free trend (a release,
+ * a fall, a glide); only it is filtered, so a scoop or glide never rings into the drift, while a slow sag is drift. In the
+ * transitions the drift is held at its edge value, vibrato and fine are 0, and the rest is `trans`.
  */
 export function noteComponents(track: F0Track, note: SungNote): NoteComponents | null {
   const [from, to] = framesOf(track, note);
@@ -213,8 +286,8 @@ export function noteComponents(track: F0Track, note: SungNote): NoteComponents |
   const s1 = Math.max(s0 + 1, Math.min(n, Math.round(note.stable[1] / track.hop) - from));
   const mid = [...rough.slice(s0 + Math.floor((s1 - s0) * 0.2), s0 + Math.ceil((s1 - s0) * 0.8))].sort((x, y) => x - y);
   const median = mid.length === 0 ? rough[Math.floor(n / 2)]! : mid[Math.floor(mid.length / 2)]!;
-  /* The into-transition ends where the curve first reaches the note's middle (plus 30 ms); the out-transition starts where it last
-     leaves it. A note that starts or ends near its middle has none. */
+  /* The into-transition ends where the curve first reaches the note's middle (plus 30 ms); a note that starts near its middle has
+     none. */
   const guard = Math.round(fps * 0.03);
   let a = 0;
   if (Math.abs(raw[0]! - median) > 25) {
@@ -222,35 +295,53 @@ export function noteComponents(track: F0Track, note: SungNote): NoteComponents |
     while (a < n - 1 && Math.sign(raw[a]! - median) === side) a += 1;
     a = Math.min(n - 1, a + guard);
   }
-  let b = n;
-  if (Math.abs(raw[n - 1]! - median) > 25) {
-    const side = Math.sign(raw[n - 1]! - median);
-    while (b > a + 1 && Math.sign(raw[b - 1]! - median) === side) b -= 1;
-    b = Math.max(a + 1, b - guard);
-  }
-  /* A transition is short: what lasts longer (a slow sag, a long approach) is drift. */
+  /* An into-transition is short: a longer approach is drift. */
   a = Math.min(a, Math.round(fps * 0.3));
+
+  /*
+   * The curve after the into-transition with its vibrato fitted out (`trendFit.ts`). The out-transition is only the steep end of
+   * its trend — a release, a stylistic fall, the glide or preparation into the next note — and at most the last 200 ms; a slow sag
+   * stays in the stable part, so the drift carries it and `driftScale` straightens all of it.
+   */
+  const hp = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) hp[i] = raw[i]! - rough[i]!;
+  const guess = rateOf(hp, a, n, fps);
+  const fitA = a;
+  const fit = n - a >= 8 ? fitTrend(raw.slice(a), from + a, track.hop, guess.regularity >= 0.35 ? guess.rate : 5.5, false) : null;
+  let b = n;
+  if (fit !== null) {
+    const j = steepEnd(fit.trend, fps);
+    if (j < fit.trend.length) b = Math.max(a + 1, a + j - Math.round(fps * 0.02));
+  }
   b = Math.max(b, n - Math.round(fps * 0.2));
   if (b - a < Math.max(8, n * 0.25)) { a = 0; b = n; }
+  const fitted = fit !== null && a === fitA;
 
+  /* The slow part is filtered from the curve without the fitted vibrato, its ends continued along the trend (`slowAlong`): a 3 Hz
+     low-pass alone keeps a little of a wide vibrato, and at the segment's ends its mirrored padding turns the vibrato's last half
+     cycle into a step of the drift. */
   const seg = raw.slice(a, b);
-  const slowSeg = zeroPhaseLowpass(seg, 3, fps);
+  const noVib = fitted ? fit.clean.slice(0, b - a) : seg;
+  const slowSeg = fitted ? slowAlong(noVib, fit.trend.subarray(0, b - a), fps) : zeroPhaseLowpass(seg, 3, fps);
   const s10Seg = zeroPhaseLowpass(seg, 10, fps);
   const vibSeg = new Float64Array(seg.length);
   for (let i = 0; i < seg.length; i += 1) vibSeg[i] = s10Seg[i]! - slowSeg[i]!;
 
-  /* Center: whole vibrato cycles of the stable part (upward zero crossings of the band), else the median of the raw curve. */
-  const ups: number[] = [];
-  for (let i = 1; i < vibSeg.length; i += 1) if (vibSeg[i - 1]! < 0 && vibSeg[i]! >= 0) ups.push(i);
-  let center = median;
-  if (ups.length >= 3) {
-    let s = 0;
-    for (let i = ups[0]!; i < ups[ups.length - 1]!; i += 1) s += seg[i]!;
-    center = s / (ups[ups.length - 1]! - ups[0]!);
-  } else {
-    const sorted = [...seg].sort((x, y) => x - y);
-    center = sorted[Math.floor(sorted.length / 2)]!;
+  /*
+   * Center: the mean of the slow part (< 3 Hz) over the stable segment, 10 % trimmed at both ends (the filter's edges) and ending
+   * before a deviation at the end (a sag: the pitch a listener hears is the body's). The vibrato is already filtered out, so no
+   * cycles have to be cut at zero crossings — that cut moved the center by up to 3 ct when a crossing shifted by one frame
+   * (measured 2026-12-25 with 0.1 ct of noise); this way the spread is below 0.1 ct.
+   */
+  const t0 = Math.floor(slowSeg.length * 0.1);
+  let t1 = Math.max(t0 + 1, Math.ceil(slowSeg.length * 0.9));
+  if (fitted) {
+    const q = endDeviationAt(fit.trend, fit.clean, b - a, fps);
+    if (q - t0 >= Math.max(4, 0.4 * (t1 - t0))) t1 = Math.min(t1, q);
   }
+  let acc = 0;
+  for (let i = t0; i < t1; i += 1) acc += slowSeg[i]!;
+  const center = acc / (t1 - t0);
 
   const drift = new Float64Array(n), vib = new Float64Array(n), fine = new Float64Array(n), trans = new Float64Array(n);
   const inTransition = new Float32Array(n);
@@ -280,7 +371,8 @@ function shapeOf(id: string, comp: NoteComponents, track: F0Track, features: Fea
   if (b <= a) { a = 0; b = n; }
 
   let lo = Infinity, hi = -Infinity;
-  /* The range inside the stable part, 10 % off each end (the filter's edges and the release are not wandering). */
+  /* The range inside the stable part, 10 % off each end (the filter's edges and the release are not wandering). A slow sag at the
+     end is in the stable part and counts in it; `sag` gives it apart. */
   const da = a + Math.floor((b - a) * 0.1), db = b - Math.floor((b - a) * 0.1);
   for (let i = da; i < db; i += 1) { lo = Math.min(lo, comp.drift[i]!); hi = Math.max(hi, comp.drift[i]!); }
   const driftRange = Number.isFinite(hi - lo) ? hi - lo : 0;

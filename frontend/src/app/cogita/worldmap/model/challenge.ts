@@ -3,27 +3,38 @@
  * texts, no clock of its own. Checked in `scripts/app-wm-challenge-check.mjs`. It replaces the attack and the battle (`attack.ts`,
  * deleted).
  * <code>
- *   target     a region (all its guardians, sub-region by sub-region), one tower, or a tower with its foundation (he and every
- *              unconquered tower he stands on, through unconquered ones)
- *   stages     a region of regions goes leaf region by leaf region, depth first in their order, then the towers standing in the
- *              region itself; a stage with more than STAGE_MAX guardians is split into equal parts (in the world's order) — never a
- *              crowd. A foundation splits the same way, the tower first, then its foundation by distance. Won towers have no guardian
+ *   target     a region (all its guardians), one tower, or a tower with its foundation (he and every unconquered tower he stands on,
+ *              through unconquered ones)
+ *   all        2026-12-25 (owner: "I asked you to have all the guardians for all the towers when I have a region … still I see only 6
+ *              guardians") — EVERY guardian of the target stands from the start (`guardians`, `towers`); there is no hidden cut any
+ *              more (the old STAGE_MAX stages are gone). Won towers have no guardian
+ *   sectors    where they stand in the arena: one sector per DIRECT sub-region of the target, in their order (inside it its towers
+ *              depth first: leaf region by leaf region, then the towers standing in a region itself), then the target's own towers (one
+ *              more sector); a region without sub-regions: one sector; a tower with its foundation: one sector (the tower first, then its
+ *              foundation by distance); a repetition round at the house or a region: by the same walk
+ *   groups     (owner: "let the user make this decision … I can select which batch I want as the beginning") — the sectors in their
+ *              order, a sector of more than GROUP_MAX split into equal numbered parts (`part` of `parts`). The learner chooses at the
+ *              start (`chooseMode`): 'all' — everybody may ask; 'groups' — only the ACTIVE group asks, the others wait (they still
+ *              stand, and what is answered counts at them too). A switch (`queueGroup`) waits in `queued` until the screen goes on
+ *              (`takeQueued`: after "Dalej", never while a question is open); a group whose guardians all came over passes on to the
+ *              queued one, else to the next open one in order (`groupDone`)
  *   life       a guardian's lights = his tower's question groups without fresh evidence that fits the strictest attempts rule
  *              (`lifeOf`; review, laboratory, … answers before are not asked again); groups that cover each other (the same fact)
- *              are one light. At a later stage also without what this run proved, and with what it answered wrongly
- *   right      puts out the light of the question at every guardian of the stage that has it, and of every group it covers
- *              (`covers`, transitive) — at other guardians too. At the asking guardian without such a light: one warm light
- *   wrong      the question stays (its light comes back at every guardian of the stage that holds it), the asking guardian gets one
+ *              are one light
+ *   right      puts out the light of the question at every standing guardian that has it — waiting ones too — and of every group it
+ *              covers (`covers`, transitive). At the asking guardian without such a light: one warm light. A waiting guardian whose
+ *              last light goes out comes over like any other
+ *   wrong      the question stays (its light comes back at every standing guardian that holds it), the asking guardian gets one
  *              more, warm light (at most as many warm lights as his tower has groups) and grows a little (GROW_MAX). Then an easier
- *              question: one this question covers, else one from the tower's foundation (nearest first; a tower outside the run may
- *              ask it as a guest), then the same guardian again
- *   order      a tapped guardian (`preferGuardian`) asks next; else after a wrong answer the easier one, then the guardians to come
- *              back to; else the question that puts out the most lights at once — ties: the deeper tower (greater depth), the
- *              world's order (so one guardian at a time, unless a question elsewhere puts out more), at his tower new questions
- *              before ones answered wrongly. A guardian whose groups ran out while he still has warm lights asks the wrongly
- *              answered ones again (then any of his tower's). Set-aside questions (`skipAsk`) come last
+ *              question: one this question covers, else one from the tower's foundation (nearest first; a waiting guardian, or a tower
+ *              outside the run, may ask it as a guest), then the same guardian again
+ *   order      a tapped guardian (`preferGuardian`; one of a waiting group queues his group) asks next; else after a wrong answer the
+ *              easier one, then the guardians to come back to; else, among those who may ask, the question that puts out the most
+ *              lights at once (at every standing guardian) — ties: the deeper tower (greater depth), the world's order (the run's
+ *              `towers`), at his tower new questions before ones answered wrongly. A guardian whose groups ran out while he still has
+ *              warm lights asks the wrongly answered ones again (then any of his tower's). Set-aside questions (`skipAsk`) come last
  *   end        none of its own: no number of questions, no limit of mistakes, no clock (a late answer is never wrong — `ms` only
- *              sums up the learner's own time). It is done when every guardian of every stage gave way, or the learner retreats
+ *              sums up the learner's own time). It is done when every guardian gave way, or the learner retreats
  *   tries      2026-12-25 (owner): the learner's tries = the distinct questions missing at the start (`triesAt`); every wrong
  *              answer takes one (`wrongs`). None left (`triesSpent`): the screen ends the challenge calmly, exactly like a retreat.
  *              It changes nothing of what is asked or what counts
@@ -82,16 +93,45 @@ export interface Guardian {
 
 export interface Gathering { readonly center: 'region' | 'tower'; readonly key: string }
 
+/** 2026-12-25 — a sector of the arena: one sub-region (or the region's own towers, or the whole target) — neighbouring plinths. */
+export interface ChallengeSector { readonly key: string; readonly towers: readonly string[] }
+
+/** 2026-12-25 — a group of the run (the learner's batch): a sector, or one equal part of a sector larger than GROUP_MAX. */
+export interface ChallengeGroup {
+  /** The sector's key (a region; the target's tower or place). */
+  readonly key: string;
+  /** Its towers, in the run's order. */
+  readonly towers: readonly string[];
+  /** Its number when its sector was split (1 …), else 0; how many parts that sector has (1: not split). */
+  readonly part: number;
+  readonly parts: number;
+  /** Its sector (`ChallengeState.sectors`). */
+  readonly sector: number;
+}
+
+/** 2026-12-25 — everybody may ask, or only the active group. */
+export type ChallengeMode = 'all' | 'groups';
+
 export interface ChallengeState {
   /** The run id; answers are recorded with via = VIA.challenge(id). */
   readonly id: string;
   readonly target: ChallengeTarget;
-  /** Towers per stage (≤ STAGE_MAX each). */
-  readonly stages: readonly (readonly string[])[];
-  readonly stage: number;
-  /** The guardians of the CURRENT stage and those that gave way before. */
+  /** 2026-12-25 — every tower of the run (every guardian stands from the start), sector by sector: the arena's order. */
+  readonly towers: readonly string[];
+  /** Where they stand: one sector per sub-region (in the world's order). */
+  readonly sectors: readonly ChallengeSector[];
+  /** The learner's batches: the sectors, a large one split into equal parts. */
+  readonly groups: readonly ChallengeGroup[];
+  /** Tower → his group (`groups`). */
+  readonly groupOf: ReadonlyMap<string, number>;
+  /** 'all': everybody may ask; 'groups': only the active group (`active`). */
+  readonly mode: ChallengeMode;
+  readonly active: number;
+  /** A group the learner switched to while a question was open: it becomes active when the screen goes on (`takeQueued`). */
+  readonly queued: number | null;
+  /** Every guardian of the run (those who gave way included). */
   readonly guardians: ReadonlyMap<string, Guardian>;
-  /** Where the current stage gathers (a region key or a tower id). */
+  /** Where the run gathers (a region key or a tower id). */
   readonly gathering: Gathering;
   /** A guardian the learner tapped: he asks next. */
   readonly prefer: string | null;
@@ -101,20 +141,18 @@ export interface ChallengeState {
   readonly startedAt: number;
   /** The learner's own answering time (shown at the end; nothing depends on it). */
   readonly ms: number;
-  /** Every guardian of every stage gave way. */
+  /** Every guardian gave way. */
   readonly done: boolean;
   /* -- 2026-12-24: beyond the contract (read-only for the screens) -- */
   /** The model at the start: every life is read from it. */
   readonly base: ModelState;
-  /** Where each stage gathers. */
-  readonly centers: readonly Gathering[];
   /** Groups proven in this run (answered right, or covered) and not answered wrongly since. */
   readonly proven: ReadonlySet<string>;
   /** Per tower the groups answered wrongly at it in this run (also a guest tower outside the run). */
   readonly missed: ReadonlyMap<string, readonly string[]>;
   /** Guardians who ask again after the easier question (the last first). */
   readonly returnTo: readonly string[];
-  /** Towers whose guardian gave way, in that order (every stage). */
+  /** Towers whose guardian gave way, in that order. */
   readonly won: readonly string[];
   /** Per tower how many of its lights went out in this run. */
   readonly outs: ReadonlyMap<string, number>;
@@ -123,7 +161,7 @@ export interface ChallengeState {
   /** The latest moment the machine was told (`answerChallenge` now). */
   readonly lastAt: number;
   /* -- 2026-12-25 (owner, documentation/world-map/ARENA.md): the learner's tries -- */
-  /** The learner's tries at the start: the distinct questions (groups, one per fact) missing at every guardian of every stage. */
+  /** The learner's tries at the start: the distinct questions (groups, one per fact) missing at every guardian of the run. */
   readonly tries: number;
   /** Wrong answers in this run (guest questions too): each takes one of the tries. */
   readonly wrongs: number;
@@ -131,8 +169,11 @@ export interface ChallengeState {
 
 /** The fixed limit of a guardian's growth. */
 export const GROW_MAX = 3;
-/** Never more than this many guardians at once. */
-export const STAGE_MAX = 12;
+/** 2026-12-25 — a group the learner may choose holds at most this many guardians (a larger sector is split into equal parts). It
+ *  never limits who stands in the arena: everybody does. */
+export const GROUP_MAX = 12;
+/** Guardians to come back to after easier questions: at most this many remembered. */
+const RETURN_MAX = 12;
 /** A guardian with at most this many lights left, some of them put out in this run, was close (retreat). */
 export const CLOSE_LIGHTS = 3;
 /** At most this many "close" lines. */
@@ -249,9 +290,9 @@ export function standingGuardians(w: ChallengeWorld, state: ModelState, towers: 
   return out;
 }
 
-/* -- Stages ------------------------------------------------------------------------------------------------------------------- */
+/* -- Sectors and groups (2026-12-25: every guardian stands; the learner chooses all at once or in groups) ------------------------ */
 
-/** Equal parts of at most `max` (30 → 10 + 10 + 10). */
+/** Equal parts of at most `max` (30 → 10 + 10 + 10): the groups the learner may choose (never a limit of who stands). */
 function split<T>(list: readonly T[], max: number): T[][] {
   if (list.length <= max) return list.length === 0 ? [] : [list.slice()];
   const parts = Math.ceil(list.length / max);
@@ -261,30 +302,44 @@ function split<T>(list: readonly T[], max: number): T[][] {
   return out;
 }
 
-function stagesOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget): { stages: string[][]; centers: Gathering[] } {
+/** The arena's sectors of a target: sub-region by sub-region (leaf regions depth first in their order, then a region's own towers). */
+function sectorsOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget): ChallengeSector[] {
   const open = (id: string) => state.towers.get(id)?.conquered === false && groupsOf(w, id).length > 0;
-  const stages: string[][] = [];
-  const centers: Gathering[] = [];
-  const push = (ids: readonly string[], at: Gathering) => { for (const part of split(ids, STAGE_MAX)) { stages.push(part); centers.push(at); } };
+  const sectors: ChallengeSector[] = [];
+  const push = (ids: readonly string[], key: string) => { if (ids.length > 0) sectors.push({ key, towers: ids.slice() }); };
+  /* A region's towers depth first: leaf region by leaf region in their order, then the towers standing in a region itself (`take`
+     says who stands; `seen` keeps each tower once). */
+  const walk = (key: string, take: (id: string) => boolean, guard: number, seen: Set<string>, out: string[]): void => {
+    const world = w.model, r = world.regions.get(key);
+    if (r === undefined) return;
+    const kids = guard < 32 ? r.children.filter((c) => world.regions.has(c)) : [];
+    const inKids = new Set<string>();
+    for (const c of kids) { walk(c, take, guard + 1, seen, out); for (const t of world.regions.get(c)!.towers) inKids.add(t); }
+    for (const t of r.towers) if (!inKids.has(t) && !seen.has(t) && take(t)) { seen.add(t); out.push(t); }
+  };
+  /* 2026-12-25 (owner: "for every tower a separate guardian"; GUARDIANS-ORDER §4: "one sector per sub-region") — one sector per
+     DIRECT sub-region of the target (its towers depth first), then the target's own towers as one more sector; none: one sector. */
+  const bySub = (key: string, take: (id: string) => boolean, seen: Set<string>): void => {
+    const world = w.model, r = world.regions.get(key);
+    if (r === undefined) return;
+    for (const c of r.children.filter((x) => world.regions.has(x))) { const out: string[] = []; walk(c, take, 1, seen, out); push(out, c); }
+    push(r.towers.filter((t) => !seen.has(t) && take(t)).map((t) => { seen.add(t); return t; }), key);
+  };
   if (target.kind === 'repeat') {
-    /* Every tower with something due (conquered or not), in the world's order. */
+    /* Every tower with something due (conquered or not), in the world's order; at the house or a region by its sub-regions. */
     const order = w.model.order;
     const ids = [...target.due.keys()].filter((t) => lifeIn(w, target, state, t).length > 0)
       .sort((a, b) => (order.indexOf(a) - order.indexOf(b)) || (a < b ? -1 : a > b ? 1 : 0));
-    push(ids, { center: target.at === 'tower' ? 'tower' : 'region', key: target.key });
+    if (target.at === 'tower' || !w.model.regions.has(target.key)) push(ids, target.key);
+    else {
+      const due = new Set(ids), seen = new Set<string>();
+      bySub(target.key, (t) => due.has(t), seen);
+      push(ids.filter((t) => !seen.has(t)), target.key);
+    }
   } else if (target.kind === 'region') {
-    const world = w.model;
-    const walk = (key: string, guard: number) => {
-      const r = world.regions.get(key);
-      if (r === undefined) return;
-      const kids = guard < 32 ? r.children.filter((c) => world.regions.has(c)) : [];
-      const inKids = new Set<string>();
-      for (const c of kids) { walk(c, guard + 1); for (const t of world.regions.get(c)!.towers) inKids.add(t); }
-      push(r.towers.filter((t) => !inKids.has(t) && open(t)), { center: 'region', key });
-    };
-    walk(target.region, 0);
+    bySub(target.region, open, new Set());
   } else if (target.kind === 'tower') {
-    if (open(target.tower)) push([target.tower], { center: 'tower', key: target.tower });
+    if (open(target.tower)) push([target.tower], target.tower);
   } else {
     /* He first, then the unconquered towers he stands on (through unconquered ones), nearest first, the deeper first at one distance. */
     const seen = new Set<string>([target.tower]);
@@ -301,9 +356,19 @@ function stagesOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget)
       out.push(...next);
       ring = next;
     }
-    push(out, { center: 'tower', key: target.tower });
+    push(out, target.tower);
   }
-  return { stages, centers };
+  return sectors;
+}
+
+/** The learner's groups: every sector in its order, one of more than GROUP_MAX split into equal numbered parts. */
+export function groupsOfSectors(sectors: readonly ChallengeSector[]): ChallengeGroup[] {
+  const out: ChallengeGroup[] = [];
+  sectors.forEach((s, sector) => {
+    const parts = split(s.towers, GROUP_MAX);
+    parts.forEach((towers, i) => out.push({ key: s.key, towers, part: parts.length > 1 ? i + 1 : 0, parts: parts.length, sector }));
+  });
+  return out;
 }
 
 const fallbackCenter = (target: ChallengeTarget): Gathering => (target.kind === 'region' ? { center: 'region', key: target.region }
@@ -316,49 +381,87 @@ function stillWrong(cs: Pick<ChallengeState, 'missed' | 'proven'>): Set<string> 
   return out;
 }
 
-/** Enter stage `from` (or the first later one where somebody still has lights); towers without lights give way at once. */
-function enterStage(w: ChallengeWorld, cs: ChallengeState, from: number): { state: ChallengeState; gaveWay: string[] } {
-  const guardians = new Map<string, Guardian>();
-  for (const [k, g] of cs.guardians) if (g.gaveWay) guardians.set(k, g);
-  const wrong = stillWrong(cs);
-  const gave: string[] = [];
-  let s = from;
-  for (; s < cs.stages.length; s += 1) {
-    const here = cs.stages[s]!.map((tower): Guardian => {
-      const base = lifeIn(w, cs.target, cs.base, tower);
-      const again = groupsOf(w, tower).filter((g) => wrong.has(g) && !base.includes(g));
-      const lights = oneEach(w, [...base, ...again]).filter((g) => !cs.proven.has(g)).map((group) => ({ group, warm: false }));
-      return { tower, lights, grown: 0, gaveWay: lights.length === 0 };
-    });
-    for (const g of here) { guardians.set(g.tower, g); if (g.gaveWay) gave.push(g.tower); }
-    if (here.some((g) => !g.gaveWay)) break;
-  }
-  const done = s >= cs.stages.length;
-  const stage = Math.max(0, Math.min(s, cs.stages.length - 1));
-  return {
-    state: {
-      ...cs, stage, guardians, gathering: cs.centers[stage] ?? fallbackCenter(cs.target), prefer: null, after: null, returnTo: [], done,
-      won: uniq([...cs.won, ...gave])
-    },
-    gaveWay: gave
-  };
+/** A guardian still standing with something to ask (not come over). */
+const isLive = (cs: Pick<ChallengeState, 'guardians'>, tower: string): boolean => {
+  const g = cs.guardians.get(tower);
+  return g !== undefined && !g.gaveWay && g.lights.length > 0;
+};
+/** Every guardian of group `i` came over (or it does not exist). */
+export const groupOver = (cs: Pick<ChallengeState, 'groups' | 'guardians'>, i: number): boolean =>
+  (cs.groups[i]?.towers ?? []).every((t) => !isLive(cs, t));
+/** The next group after `from` (in order, round) with somebody still standing; `from` itself last; −1: none. */
+function nextOpen(cs: Pick<ChallengeState, 'groups' | 'guardians'>, from: number): number {
+  const n = cs.groups.length;
+  for (let k = 1; k <= n; k += 1) { const i = (((from + k) % n) + n) % n; if (!groupOver(cs, i)) return i; }
+  return -1;
 }
+/** The group that asks now (groups mode): the active one, or — when it is over — the next open one. */
+function askingGroup(cs: Pick<ChallengeState, 'groups' | 'guardians' | 'active'>): number {
+  return groupOver(cs, cs.active) ? nextOpen(cs, cs.active) : cs.active;
+}
+/** Whether `tower` may ask now: everybody in 'all', only the asking group in 'groups'. */
+const inPool = (cs: ChallengeState, tower: string): boolean => cs.mode === 'all' || cs.groupOf.get(tower) === askingGroup(cs);
 
 export function startChallenge(w: ChallengeWorld, state: ModelState, target: ChallengeTarget, now: number, id: string): ChallengeState {
-  const { stages, centers } = stagesOf(w, state, target);
+  const sectors = sectorsOf(w, state, target);
+  const groups = groupsOfSectors(sectors);
+  const towers = sectors.flatMap((s) => s.towers);
+  const groupOf = new Map<string, number>();
+  groups.forEach((g, i) => { for (const t of g.towers) groupOf.set(t, i); });
+  /* Every guardian stands from the start; one without lights (nothing missing) comes over at once. */
+  const guardians = new Map<string, Guardian>();
+  const won: string[] = [];
+  for (const tower of towers) {
+    const lights = lifeIn(w, target, state, tower).map((group) => ({ group, warm: false }));
+    guardians.set(tower, { tower, lights, grown: 0, gaveWay: lights.length === 0 });
+    if (lights.length === 0) won.push(tower);
+  }
   const s0: ChallengeState = {
-    id, target, stages, stage: 0, guardians: new Map(), gathering: centers[0] ?? fallbackCenter(target), prefer: null, after: null, asked: 0,
-    startedAt: now, ms: 0, done: stages.length === 0, base: state, centers, proven: new Set(), missed: new Map(), returnTo: [], won: [],
-    outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, target, stages), wrongs: 0
+    id, target, towers, sectors, groups, groupOf, mode: groups.length > 1 ? 'groups' : 'all', active: 0, queued: null, guardians,
+    gathering: fallbackCenter(target), prefer: null, after: null, asked: 0, startedAt: now, ms: 0, done: false, base: state, proven: new Set(),
+    missed: new Map(), returnTo: [], won, outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, target, towers), wrongs: 0
   };
-  return stages.length === 0 ? s0 : enterStage(w, s0, 0).state;
+  const first = groupOver(s0, 0) ? nextOpen(s0, 0) : 0;
+  return { ...s0, active: Math.max(0, first), done: towers.every((t) => !isLive(s0, t)) };
 }
+
+/**
+ * 2026-12-25 — the learner's choice at the start (or later): everybody at once, or in groups beginning with `group` (an open one;
+ * else the first open one). Nothing that was answered changes; what waited for the old group (an easier question, those to come back
+ * to) is let go, a tapped guardian stays only when he may ask now.
+ */
+export function chooseMode(cs: ChallengeState, mode: ChallengeMode, group = cs.active): ChallengeState {
+  const g = Number.isInteger(group) && group >= 0 && group < cs.groups.length && !groupOver(cs, group) ? group : Math.max(0, nextOpen(cs, group - 1));
+  const s: ChallengeState = { ...cs, mode: mode === 'groups' && cs.groups.length > 1 ? 'groups' : 'all', active: g, queued: null };
+  return { ...s, after: null, returnTo: [], prefer: s.prefer !== null && inPool(s, s.prefer) ? s.prefer : null };
+}
+
+/** The active group becomes `group` now (the screen calls it only when no question is open; `takeQueued`). */
+export function switchGroup(cs: ChallengeState, group: number): ChallengeState {
+  if (cs.mode !== 'groups' || !Number.isInteger(group) || group < 0 || group >= cs.groups.length || groupOver(cs, group)) return cs.queued === null ? cs : { ...cs, queued: null };
+  if (group === askingGroup(cs)) return { ...cs, active: group, queued: null };
+  return chooseMode(cs, 'groups', group);
+}
+
+/** A switch while a question is open: the group waits in `queued` (the screen shows it as "next"); the same group again: no switch. */
+export function queueGroup(cs: ChallengeState, group: number): ChallengeState {
+  if (cs.mode !== 'groups' || !Number.isInteger(group) || group < 0 || group >= cs.groups.length || groupOver(cs, group)) return cs;
+  if (group === askingGroup(cs)) return cs.queued === null ? cs : { ...cs, queued: null, prefer: cs.prefer !== null && inPool(cs, cs.prefer) ? cs.prefer : null };
+  return { ...cs, queued: group };
+}
+
+/** The screen goes on (after "Dalej", a moment, the start): a queued group becomes active. */
+export const takeQueued = (cs: ChallengeState): ChallengeState => (cs.queued === null ? cs : switchGroup(cs, cs.queued));
+
+/** 2026-12-25 — how many guardians still stand in group `i` (and in the run: `i` absent). */
+export const standingIn = (cs: Pick<ChallengeState, 'groups' | 'guardians' | 'towers'>, i?: number): number =>
+  (i === undefined ? cs.towers : cs.groups[i]?.towers ?? []).filter((t) => isLive(cs, t)).length;
 
 /* -- Tries (2026-12-25) ------------------------------------------------------------------------------------------------------- */
 
-/** The distinct questions missing at the start across every tower of every stage (a group shared by towers, or the same fact, once). */
-function triesAt(w: ChallengeWorld, state: ModelState, target: ChallengeTarget, stages: readonly (readonly string[])[]): number {
-  return oneEach(w, uniq(stages.flat().flatMap((t) => lifeIn(w, target, state, t)))).length;
+/** The distinct questions missing at the start across every tower of the run (a group shared by towers, or the same fact, once). */
+function triesAt(w: ChallengeWorld, state: ModelState, target: ChallengeTarget, towers: readonly string[]): number {
+  return oneEach(w, uniq(towers.flatMap((t) => lifeIn(w, target, state, t)))).length;
 }
 
 /** What is left of the learner's tries (never below 0). Nothing asked or counted depends on it — only when the challenge ends. */
@@ -369,25 +472,33 @@ export const triesSpent = (cs: Pick<ChallengeState, 'tries' | 'wrongs' | 'done'>
 
 /* -- Who asks next ------------------------------------------------------------------------------------------------------------ */
 
-const isActive = (cs: ChallengeState, tower: string): boolean => {
-  const g = cs.guardians.get(tower);
-  return g !== undefined && !g.gaveWay && g.lights.length > 0 && (cs.stages[cs.stage] ?? []).includes(tower);
+/** He stands, has lights, and may ask now (everybody in 'all'; the asking group in 'groups'). */
+const isActive = (cs: ChallengeState, tower: string): boolean => isLive(cs, tower) && inPool(cs, tower);
+/** Who may ask now, in the run's order. */
+const activeOf = (cs: ChallengeState): Guardian[] => (cs.done ? [] : cs.towers.filter((t) => isActive(cs, t)).map((t) => cs.guardians.get(t)!));
+/** Every guardian still standing (waiting ones too): what an answer reaches. */
+const liveOf = (cs: ChallengeState): Guardian[] => (cs.done ? [] : cs.towers.filter((t) => isLive(cs, t)).map((t) => cs.guardians.get(t)!));
+/** The run's order as an index (the tie-break), cached per run. */
+const ORDER = new WeakMap<readonly string[], ReadonlyMap<string, number>>();
+const orderOf = (cs: ChallengeState): ReadonlyMap<string, number> => {
+  let m = ORDER.get(cs.towers);
+  if (m === undefined) { m = new Map(cs.towers.map((t, i) => [t, i] as const)); ORDER.set(cs.towers, m); }
+  return m;
 };
-const activeOf = (cs: ChallengeState): Guardian[] => (cs.done ? [] : (cs.stages[cs.stage] ?? []).filter((t) => isActive(cs, t)).map((t) => cs.guardians.get(t)!));
 
-/** Per group the active guardians with a light for it (not warm). */
+/** Per group the standing guardians with a light for it (not warm) — waiting ones too: a right answer puts theirs out as well. */
 function litBy(cs: ChallengeState): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const g of activeOf(cs)) for (const l of g.lights) if (!l.warm) { const x = out.get(l.group) ?? []; if (!x.includes(g.tower)) x.push(g.tower); out.set(l.group, x); }
+  for (const g of liveOf(cs)) for (const l of g.lights) if (!l.warm) { const x = out.get(l.group) ?? []; if (!x.includes(g.tower)) x.push(g.tower); out.set(l.group, x); }
   return out;
 }
 
-/** How many lights a right answer to `group` asked at `tower` puts out (at every guardian of the stage). */
+/** How many lights a right answer to `group` asked at `tower` puts out (at every standing guardian). */
 function lightsOutOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, tower: string, group: string): number {
   const hit = new Set<string>();
   for (const g of [group, ...coversList(w, group)]) for (const t of lit.get(g) ?? []) hit.add(`${t}|${g}`);
   const own = cs.guardians.get(tower);
-  if (own !== undefined && isActive(cs, tower) && !hit.has(`${tower}|${group}`) && own.lights.some((l) => l.warm)) hit.add(`${tower}|~warm`);
+  if (own !== undefined && isLive(cs, tower) && !hit.has(`${tower}|${group}`) && own.lights.some((l) => l.warm)) hit.add(`${tower}|~warm`);
   return hit.size;
 }
 
@@ -406,12 +517,12 @@ function candidatesOf(w: ChallengeWorld, cs: ChallengeState, g: Guardian): { gro
 
 function bestOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, gs: readonly Guardian[], phase: Phase): Plan | null {
   let best: { plan: Plan; key: readonly number[] } | null = null;
-  const stage = cs.stages[cs.stage] ?? [];
+  const order = orderOf(cs);
   for (const g of gs) {
     const own = groupsOf(w, g.tower);
     for (const c of candidatesOf(w, cs, g)) {
       const out = lightsOutOf(w, cs, lit, g.tower, c.group);
-      const key = [cs.skipped.has(`${g.tower}|${c.group}`) ? 1 : 0, -out, -depthOf(w, g.tower), stage.indexOf(g.tower), c.tier, own.indexOf(c.group), hash(`${cs.id}|${c.group}|${cs.asked}`) % 1000];
+      const key = [cs.skipped.has(`${g.tower}|${c.group}`) ? 1 : 0, -out, -depthOf(w, g.tower), order.get(g.tower) ?? -1, c.tier, own.indexOf(c.group), hash(`${cs.id}|${c.group}|${cs.asked}`) % 1000];
       if (best === null || less(key, best.key)) best = { plan: { tower: g.tower, group: c.group, lightsOut: out, phase }, key };
     }
   }
@@ -419,10 +530,11 @@ function bestOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, 
 }
 const less = (a: readonly number[], b: readonly number[]): boolean => { for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! < b[i]!; return false; };
 
-/** A tower holding `group`: an active guardian with its light first, else the first tower of the world holding it. */
-function holderOf(w: ChallengeWorld, lit: ReadonlyMap<string, readonly string[]>, group: string): string | null {
+/** A tower holding `group`: a standing guardian with its light first (one who may ask now before a waiting one, then the deeper),
+ *  else the first tower of the world holding it. */
+function holderOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, group: string): string | null {
   const l = lit.get(group);
-  if (l !== undefined && l.length > 0) return [...l].sort((a, b) => depthOf(w, b) - depthOf(w, a))[0]!;
+  if (l !== undefined && l.length > 0) return [...l].sort((a, b) => (inPool(cs, a) ? 0 : 1) - (inPool(cs, b) ? 0 : 1) || depthOf(w, b) - depthOf(w, a))[0]!;
   return w.model.groups.get(group)?.towers[0] ?? null;
 }
 
@@ -441,8 +553,8 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
   /* 2026-12-25 — a repetition asks only what is due: an easier question only among the lit ones (no new question, no guest). */
   const repeat = cs.target.kind === 'repeat';
   const covered = coversList(w, group);
-  for (const c of covered) { const t = holderOf(w, lit, c); if (t !== null && (lit.get(c)?.length ?? 0) > 0 && ok(c, t)) return plan(t, c); }
-  if (!repeat) for (const c of covered) { const t = holderOf(w, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
+  for (const c of covered) { const t = holderOf(w, cs, lit, c); if (t !== null && (lit.get(c)?.length ?? 0) > 0 && ok(c, t)) return plan(t, c); }
+  if (!repeat) for (const c of covered) { const t = holderOf(w, cs, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
   const seen = new Set<string>([tower]);
   let ring = [tower];
   for (let guard = 0; guard < 256 && ring.length > 0; guard += 1) {
@@ -493,9 +605,15 @@ export function nextAsk(w: ChallengeWorld, cs: ChallengeState): { readonly tower
   return p === null ? null : { tower: p.tower, group: p.group, lightsOut: p.lightsOut };
 }
 
-/** A tapped guardian (of the current stage, still standing) asks next. */
+/**
+ * A tapped guardian (still standing) asks next. 2026-12-25 — one of a waiting group (groups mode) brings his group with him: it waits
+ * in `queued` (it becomes active when the screen goes on, `takeQueued`), then he asks first.
+ */
 export function preferGuardian(cs: ChallengeState, tower: string): ChallengeState {
-  return isActive(cs, tower) ? { ...cs, prefer: tower } : cs;
+  if (!isLive(cs, tower) || cs.done) return cs;
+  if (inPool(cs, tower)) return { ...cs, prefer: tower, ...(cs.queued !== null ? { queued: null } : {}) };
+  const g = cs.groupOf.get(tower);
+  return g === undefined ? cs : { ...cs, prefer: tower, queued: g };
 }
 
 /** 2026-12-24 — set a question aside (a skip: nothing counts, nothing changes); it comes again only when nothing else is left. */
@@ -515,18 +633,18 @@ export interface AnswerEffect {
   readonly right: boolean;
   /** Also at other guardians (shared groups, covers). */
   readonly putOut: readonly { readonly tower: string; readonly group: string }[];
-  /** Towers whose guardian gave way now (also those of a next stage that had nothing left). */
+  /** Towers whose guardian gave way now (waiting ones too: what was answered counts at them). */
   readonly gaveWay: readonly string[];
   /** The guardian that grew (wrong answer). */
   readonly grew: string | null;
-  /** The current stage is over (the next sub-region gathers, or everything is done). */
-  readonly stageDone: boolean;
+  /** 2026-12-25 — groups mode: the asking group is over (the queued group, else the next open one asks now; or everything is done). */
+  readonly groupDone: boolean;
 }
 
 export function answerChallenge(
   w: ChallengeWorld, cs: ChallengeState, ask: { readonly tower: string; readonly group: string }, right: boolean, ms: number, now: number
 ): { readonly state: ChallengeState; readonly effect: AnswerEffect } {
-  if (cs.done) return { state: cs, effect: { right, putOut: [], gaveWay: [], grew: null, stageDone: false } };
+  if (cs.done) return { state: cs, effect: { right, putOut: [], gaveWay: [], grew: null, groupDone: false } };
   const plan = planOf(w, cs);
   const phase: Phase = plan !== null && plan.tower === ask.tower && plan.group === ask.group ? plan.phase : 'best';
   const guardians = new Map(cs.guardians);
@@ -534,7 +652,9 @@ export function answerChallenge(
   const missed = new Map(cs.missed);
   const outs = new Map(cs.outs);
   const putOut: { tower: string; group: string }[] = [];
-  const act = activeOf(cs);
+  /* Everybody standing — a waiting group too: the same question counts wherever it stands. */
+  const act = liveOf(cs);
+  const asking = cs.mode === 'groups' ? askingGroup(cs) : -1;
   let grew: string | null = null;
   if (right) {
     const targets = new Set([ask.group, ...coversList(w, ask.group)]);
@@ -554,7 +674,7 @@ export function answerChallenge(
     }
     for (const t of targets) proven.add(t);
   } else {
-    /* The question stays: its light comes back at every guardian of the stage holding it; the asking one gets a warm light and grows. */
+    /* The question stays: its light comes back at every standing guardian holding it; the asking one gets a warm light and grows. */
     for (const g of act) {
       if (!groupsOf(w, g.tower).includes(ask.group)) continue;
       let lights = g.lights;
@@ -583,20 +703,22 @@ export function answerChallenge(
     after = { kind: 'easier', tower: ask.tower, group: ask.group };
     if (phase !== 'again' && isActive({ ...cs, guardians }, ask.tower) && returnTo[returnTo.length - 1] !== ask.tower) returnTo.push(ask.tower);
   }
-  returnTo = returnTo.filter((t) => !(guardians.get(t)?.gaveWay ?? true)).slice(-STAGE_MAX);
+  returnTo = returnTo.filter((t) => !(guardians.get(t)?.gaveWay ?? true)).slice(-RETURN_MAX);
   const prefer = cs.prefer === ask.tower || (cs.prefer !== null && (guardians.get(cs.prefer)?.gaveWay ?? true)) ? null : cs.prefer;
   let state: ChallengeState = {
     ...cs, guardians, proven, missed, outs, after, returnTo, prefer, asked: cs.asked + 1, wrongs: cs.wrongs + (right ? 0 : 1), ms: cs.ms + Math.max(0, Number.isFinite(ms) ? ms : 0),
     lastAt: Math.max(cs.lastAt, Number.isFinite(now) ? now : cs.lastAt), won: uniq([...cs.won, ...gaveNow])
   };
-  const stageDone = (state.stages[state.stage] ?? []).every((t) => state.guardians.get(t)?.gaveWay === true);
-  let gaveWay = gaveNow;
-  if (stageDone) {
-    const e = enterStage(w, state, state.stage + 1);
-    state = e.state;
-    gaveWay = [...gaveNow, ...e.gaveWay];
+  const done = state.towers.every((t) => !isLive(state, t));
+  /* Groups mode: the asking group is over — the queued group asks now, else the next open one in order (what waited for the old
+     group lets go; a tapped guardian stays when he belongs to the new one). */
+  const groupDone = asking >= 0 && groupOver(state, asking);
+  if (groupDone && !done) {
+    const q = state.queued !== null && !groupOver(state, state.queued) ? state.queued : null;
+    state = chooseMode({ ...state, queued: null }, 'groups', q ?? nextOpen(state, asking));
   }
-  return { state, effect: { right, putOut, gaveWay, grew, stageDone } };
+  if (done) state = { ...state, done: true, queued: null };
+  return { state, effect: { right, putOut, gaveWay: gaveNow, grew, groupDone } };
 }
 
 /* -- Retreat and the marks ---------------------------------------------------------------------------------------------------- */
@@ -614,7 +736,8 @@ export interface RetreatResult {
 
 /** Retreat (or the end): what is won stays won; the others are as before; at most two "close" lines; what to learn. */
 export function retreat(w: ChallengeWorld, cs: ChallengeState): RetreatResult {
-  const reached = cs.stages.slice(0, cs.stage + 1).flat();
+  /* 2026-12-25 — everybody stood in the arena from the start (a waiting group too). */
+  const reached = cs.towers;
   const left = reached.filter((t) => { const g = cs.guardians.get(t); return g !== undefined && !g.gaveWay && g.lights.length > 0; });
   const lightsOf = (t: string) => cs.guardians.get(t)?.lights.length ?? 0;
   const close = left.filter((t) => (cs.outs.get(t) ?? 0) > 0 && lightsOf(t) <= CLOSE_LIGHTS)

@@ -1,0 +1,6397 @@
+{
+ "at": "2026-12-25T15:42:02.209Z",
+ "rows": [
+  {
+   "area": "score",
+   "name": "quartet: parts / voices",
+   "value": "5/5",
+   "unit": "",
+   "limit": "5/5",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: notes and rests per part (S/A/T/B/VP)",
+   "value": "42/42/42/28/80",
+   "unit": "",
+   "limit": "42/42/42/28/80",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: lyrics per part",
+   "value": "39/39/39/25/0",
+   "unit": "",
+   "limit": "39/39/39/25/0",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: timed notes (ties merged, rests out)",
+   "value": "40/40/40/25/75",
+   "unit": "",
+   "limit": "40/40/40/25/75",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: measures / length (quarters)",
+   "value": "16/56",
+   "unit": "",
+   "limit": "16/56, m. 9 at 32",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: tempo map",
+   "value": "0:92 32:76",
+   "unit": "",
+   "limit": "0:92 32:76",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: time signatures",
+   "value": "m1@0:4/4 m9@32:3/4",
+   "unit": "",
+   "limit": "m1@0:4/4 m9@32:3/4",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: key",
+   "value": "1 major",
+   "unit": "",
+   "limit": "1 major",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "quartet: title / composer / lyricist",
+   "value": "Wieczór — Kwartet próbny / Cantorium / Cantorium",
+   "unit": "",
+   "limit": "Wieczór — Kwartet próbny / Cantorium / Cantorium",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "tempo change: seconds at the change and after (error)",
+   "value": 0,
+   "unit": "s",
+   "limit": "< 1e-9",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "tempo: secondsAt ↔ quartersAt round trip (max error)",
+   "value": 7.1054e-15,
+   "unit": "q/s",
+   "limit": "< 1e-9",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "ties: S m. 8→9 over the tempo and time change (end error)",
+   "value": 0,
+   "unit": "s",
+   "limit": "< 1e-9",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "ties: B m. 4→5 merged (end in quarters)",
+   "value": 17,
+   "unit": "q",
+   "limit": "17",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "lyrics: one word „śpie-wa-my” (syllabic)",
+   "value": "śpie:begin wa:middle my:end",
+   "unit": "",
+   "limit": "śpie:begin wa:middle my:end",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "lyrics: extend over the melisma (score and timed)",
+   "value": "true/true",
+   "unit": "",
+   "limit": "true/true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "tenor: transpose −12, sounding pitch, divisions 4 → 8",
+   "value": "-12 55 22,33",
+   "unit": "",
+   "limit": "-12 55 22,33",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "dynamics: marks (p×4 mf×5 f×4, wedge)",
+   "value": 15,
+   "unit": "",
+   "limit": "15, crescendo@16, wedge-stop@24",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "dynamics: in force on the notes (m. 1, 5, 7)",
+   "value": "p mf f",
+   "unit": "",
+   "limit": "p mf f",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "VP: percussion, unpitched, instrument sounds",
+   "value": "true 65 true",
+   "unit": "",
+   "limit": "true 65 true, Kick / Hi-hat",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "beatOf: m. 9 at 33.5 q",
+   "value": "9/9/2.5",
+   "unit": "",
+   "limit": "9/9/2.5",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "note ids unique and stable across re-parse",
+   "value": 234,
+   "unit": "",
+   "limit": "234 ids, same score",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "two voices: voices, notes, lyrics, timed",
+   "value": "2 12/8 9/8 12/8",
+   "unit": "",
+   "limit": "2 12/8 9/8 12/8",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "pickup: measure \"0\", 1 quarter, first note on beat 4",
+   "value": "0 1 4",
+   "unit": "",
+   "limit": "0 1 4",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "repeats not expanded (measures / length)",
+   "value": "4/13",
+   "unit": "",
+   "limit": "4/13",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "metronome with dotted beat unit → quarters per minute",
+   "value": "0:90",
+   "unit": "",
+   "limit": "0:90",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "chord: top note first, the others in chord",
+   "value": "78 [74]",
+   "unit": "",
+   "limit": "78 [74]",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "grace: on the beat, 60 ms taken from the main note",
+   "value": 60,
+   "unit": "ms",
+   "limit": "60, main note after it",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "triplets: starts 4, 4⅓, 4⅔ q",
+   "value": "4.0000 4.3333 4.6667",
+   "unit": "q",
+   "limit": "4 4.3333 4.6667",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "<forward> in voice 2: next note at 4 q",
+   "value": 4,
+   "unit": "q",
+   "limit": "4",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "melisma over triplets; <sound dynamics> as the nearest mark",
+   "value": "true mf@0 p@5",
+   "unit": "",
+   "limit": "true mf@0 p@5",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": ".mxl: same score as the .musicxml",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": ".mxl without DecompressionStream (Node zlib), any name",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "encodings: UTF-8, UTF-8 BOM, UTF-16 LE/BE BOM",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "broken .mxl → stable error code",
+   "value": "score.notZip",
+   "unit": "",
+   "limit": "score.notZip",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "robustness: entities, CDATA, comments, DOCTYPE subset, unknown elements, odd attributes, elision",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "voicesOf: pitched voices first, percussion last",
+   "value": "P1,DR",
+   "unit": "",
+   "limit": "P1,DR",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "timewise: read as the same partwise score",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "errors: stable codes",
+   "value": "score.notMusicXml score.badXml score.badXml",
+   "unit": "",
+   "limit": "score.notMusicXml score.badXml score.badXml",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "speed: parse 200 bars × 8 parts (12800 notes, 3.0 MB), best of 5",
+   "value": 110.15,
+   "unit": "ms",
+   "limit": "< 300",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "speed: the same, first run (JIT warm-up included)",
+   "value": 182.32,
+   "unit": "ms",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "score",
+   "name": "speed: timedNotes of all 8 voices",
+   "value": 15.028,
+   "unit": "ms",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "score",
+   "name": "guide: held-note pitch by autocorrelation, A4 = 440 and 442 (max error)",
+   "value": 0.30459,
+   "unit": "ct",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "reference tone: pitch (max error) / peak",
+   "value": "0.000 / -13.11",
+   "unit": "ct / dBFS",
+   "limit": "≤ 2 / ≤ −12",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "guide: 3 minutes at 48 kHz (bright, 360 notes), best of 3",
+   "value": 31.552,
+   "unit": "ms",
+   "limit": "< 300",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "guide: the same, first run",
+   "value": 32.865,
+   "unit": "ms",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "score",
+   "name": "guide: soprano of the quartet and the VP hits render (finite, audible)",
+   "value": "7.6 ms, VP peak 0.148",
+   "unit": "",
+   "limit": "finite, VP > 0.01",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "click: onsets on the beat times (56 beats, 3 sounds, max error)",
+   "value": 0.49886,
+   "unit": "samples",
+   "limit": "≤ 1, accents on bar starts",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "click: count-in 2 bars of 3/4 at ♩=76 before m. 9 (length, onsets)",
+   "value": "4.736842 s, 0.4736842104612151 samples",
+   "unit": "",
+   "limit": "4.736842 s, ≤ 1",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "MIDI with the tempo map: read back (times max error)",
+   "value": 0.3384,
+   "unit": "ms",
+   "limit": "≤ 1, notes/keys/channels/RPN",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "MIDI at 120 bpm (no map): read back (times max error)",
+   "value": 0.25815,
+   "unit": "ms",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "MIDI: pitch bends (max error against midi + cents)",
+   "value": 0.011719,
+   "unit": "ct",
+   "limit": "≤ 0.05",
+   "ok": true
+  },
+  {
+   "area": "score",
+   "name": "MIDI: ticks follow the score (m. 9 beat 2 at 33 q)",
+   "value": 0.0030984,
+   "unit": "ms",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "f0 center error, stable notes 42–1200 Hz (max |mean est−truth| same frames; worst 45 Hz i vib -40 dB)",
+   "value": 0.35276,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "f0 center via decompose(est) − decompose(truth), same notes (max)",
+   "value": 0.7085,
+   "unit": "ct",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "f0 frames found in the stable parts",
+   "value": 100,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "f0 center error at 44.1 kHz, 42–1200 Hz with vibrato (max)",
+   "value": 0.30252,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "f0 center error, vowels i and u 42–1100 Hz, −40 dB (max)",
+   "value": 0.15564,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "voicing onset after silence or consonants: est − truth (median / max |Δ|)",
+   "value": "5 / 10",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "voicing end: est − truth (median / max |Δ|)",
+   "value": "0 / 10",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "vibrato found on notes with vibrato (36)",
+   "value": 36,
+   "unit": "notes",
+   "limit": "= 36",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "vibrato rate error, 4.5–7 Hz (max)",
+   "value": 0.019337,
+   "unit": "Hz",
+   "limit": "≤ 0.2",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "vibrato extent error against the synthesised extent, ±20–80 ct (max)",
+   "value": 8.9368,
+   "unit": "%",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "vibrato extent error against decompose of the truth curve (max)",
+   "value": 3.8175,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "vibrato extent error at 55 and 82 Hz (bass), 4.5–7 Hz (max)",
+   "value": 12.001,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "voicing F-measure (all material; truth voiced = amplitude > 0.2)",
+   "value": 99.236,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "voicing precision / recall",
+   "value": "99.7 / 98.8",
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "octave errors (frames > 600 ct off) among voiced frames",
+   "value": 0,
+   "unit": "%",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "fusion: one track, no prior — max |change|",
+   "value": 0,
+   "unit": "ct",
+   "limit": "< 0.01, voicing unchanged",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "fusion: one good track + candidates + agreeing prior — frames changed > 1 ct",
+   "value": 0,
+   "unit": "frames",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "fusion: prior an octave below the singer throughout — frames changed",
+   "value": 0,
+   "unit": "frames",
+   "limit": "0 (octave guard)",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "octave repair with a second tracker (67 injected frames; share left wrong)",
+   "value": 0,
+   "unit": "%",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "octave repair with the score prior only",
+   "value": 0,
+   "unit": "%",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "octave repair with candidates + prior",
+   "value": 0,
+   "unit": "%",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "octave errors left without help (one track, no prior: unchanged by design)",
+   "value": 100,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "fusion: pitch invented where every tracker is unvoiced",
+   "value": 0,
+   "unit": "frames",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "frame classes: accuracy on synthesised vowels, consonants, breaths, silence",
+   "value": 99.475,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "frame classes: recall silence / voiced / unvoiced / breath",
+   "value": "98 / 100 / 100 / 100",
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "sibilance band: \"s\" against the vowel after it (mean sibDb)",
+   "value": 37.151,
+   "unit": "dB",
+   "limit": "≥ 10",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "live tracker vs offline pYIN, held notes 110–880 Hz with vibrato, 48 and 44.1 kHz (mean |Δ|, worst note)",
+   "value": 1.7556,
+   "unit": "ct",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "live tracker time per 128-sample block (average)",
+   "value": 0.024221,
+   "unit": "ms",
+   "limit": "< 0.2",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "live tracker: one push of 1.5 s computes only the latest frames",
+   "value": 2,
+   "unit": "frames",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "live tracker on a phrase (consonants, scoops, leaps): octave errors / frames > 50 ct off",
+   "value": "0.35 / 2.8",
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "VP hits found (70 hits, −18…0 dB, hat pairs 60 ms apart)",
+   "value": 98.571,
+   "unit": "%",
+   "limit": "≥ 95",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "VP extra hits (no truth within 30 ms)",
+   "value": 0,
+   "unit": "hits",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "VP kind accuracy (kick / snare / hat)",
+   "value": 100,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "VP onset error (median |Δ|)",
+   "value": 0.20475,
+   "unit": "ms",
+   "limit": "≤ 5",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "VP onset error (90th percentile)",
+   "value": 0.46126,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "speed: pYIN, 180 s at 48 kHz",
+   "value": 0.7687,
+   "unit": "s",
+   "limit": "≤ 5",
+   "ok": true
+  },
+  {
+   "area": "pitch",
+   "name": "speed: frame features (with classes)",
+   "value": 0.77741,
+   "unit": "s",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "pitch",
+   "name": "speed: pYIN + features together",
+   "value": 1.5461,
+   "unit": "s",
+   "limit": "≤ 8",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "f0 source for the alignment rows",
+   "value": "pyin",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "clean renders: notes mapped to the right written note",
+   "value": 100,
+   "unit": "%",
+   "limit": "100 %",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "clean renders: vowel-onset error, median",
+   "value": 1.0946,
+   "unit": "ms",
+   "limit": "≤ 20",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "clean renders: vowel-onset error, 90th percentile",
+   "value": 4.3245,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "clean renders: extra notes found (none sung)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "clean renders, free mode: takes with exactly the sung number of notes",
+   "value": "6 of 6 (lead 24/24, lead 24/24, bass 24/24, bass 24/24, high 24/24, high 24/24)",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "clean renders, free mode: onset error to the nearest sung note, median",
+   "value": 1.1612,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "clean renders, free mode: onset error, 90th percentile",
+   "value": 4.4743,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "skipped note: it is in `missing`",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "skipped note: the others mapped right",
+   "value": "15/15",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "extra note: found as x<n>",
+   "value": "x0",
+   "unit": "",
+   "limit": "x<n>",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "extra note: the written notes mapped right",
+   "value": "16/16",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "late entry by 300 ms: notes mapped right",
+   "value": "16/16",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "late entry by 300 ms: vowel-onset error, median",
+   "value": 0.85323,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "repeated pitch ×4 with unvoiced consonants: notes split and mapped",
+   "value": "6/6",
+   "unit": "",
+   "limit": "6/6",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "repeated pitch ×4 with unvoiced consonants: onset error, max",
+   "value": 5.1142,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "repeated pitch ×4 with nasal consonants: notes split and mapped",
+   "value": "6/6",
+   "unit": "",
+   "limit": "6/6",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "repeated pitch ×4 with nasal consonants: onset error, max",
+   "value": 6.2354,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "held note cut short: its end error",
+   "value": 5.3045,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "method dtw (map only, cross-check): notes mapped right",
+   "value": "16/16",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "free mode: notes found on a 12-note melody with vibrato",
+   "value": 12,
+   "unit": "",
+   "limit": "12",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "free mode: key of a G major melody",
+   "value": "G major",
+   "unit": "",
+   "limit": "G major",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "free mode: notes snapped to the written scale tone",
+   "value": 12,
+   "unit": "",
+   "limit": "12",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "measures: pitch error vs injected detune, stable notes (20), max deviation",
+   "value": 0.6326,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "measures: pitch error vs injected detune, short notes (28), max deviation",
+   "value": 4.7262,
+   "unit": "ct",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "measures: onset vs injected timing error, max deviation",
+   "value": 6,
+   "unit": "ms",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "measures: onset vs injected timing error, median deviation",
+   "value": 0.78922,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: 180 s take, 304 notes, total time",
+   "value": 2.5352,
+   "unit": "s",
+   "limit": "≤ 15",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage pyin",
+   "value": 798.44,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage features",
+   "value": 737.47,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage hits",
+   "value": 0.1143,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage align",
+   "value": 307.47,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage fuse",
+   "value": 58.333,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage realign",
+   "value": 317.83,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage decompose",
+   "value": 131.49,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage key",
+   "value": 0.2553,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage measure",
+   "value": 0.978,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: stage suggest",
+   "value": 182.86,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: notes mapped right (3-minute take)",
+   "value": 100,
+   "unit": "%",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: vowel-onset error, median (3-minute take)",
+   "value": 1.1069,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: measured onset vs sung timing (offset 1.5 s), median deviation",
+   "value": 1.1069,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "pipeline: suggestions",
+   "value": 502,
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "free pipeline: notes, key",
+   "value": "12 notes, G major",
+   "unit": "",
+   "limit": "12 notes, G major",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "free pipeline: pitch error vs injected detune (snapped targets), max deviation",
+   "value": 0.82014,
+   "unit": "ct",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "quartet fixture, 4 sung voices: notes mapped right",
+   "value": 100,
+   "unit": "%",
+   "limit": "100 %",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "quartet fixture: vowel-onset error, median",
+   "value": 1.0725,
+   "unit": "ms",
+   "limit": "≤ 20",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "quartet fixture, VP part (75 hits): hits mapped to their written note",
+   "value": 100,
+   "unit": "%",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "lyrics A right (±8 ms): agreed / moved / disputed of 24",
+   "value": "24 / 0 / 0",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "lyrics A right: vowel-onset error median, B alone → with A",
+   "value": "0.6 → 0.6",
+   "unit": "ms",
+   "limit": "not worse (+1 ms)",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "lyrics A wrong by 150 ms on 6 notes: notes moved away from the truth",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "lyrics A wrong by 150 ms: of those notes marked for review",
+   "value": "6 of 6",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "lyrics B placed 9 consonant onsets 50 ms late, A right: error after the check, median",
+   "value": 8.8706,
+   "unit": "ms",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "lyrics B late: notes moved back by A",
+   "value": "9 of 9",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "measures from",
+   "value": "align",
+   "unit": "",
+   "limit": "align when built",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "injected note errors found (pitch, drift, timing, level, release, syllable)",
+   "value": 99.065,
+   "unit": "%",
+   "limit": "≥ 95",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "suggestions on untouched notes (nothing or below leave)",
+   "value": 0,
+   "unit": "%",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "injected notes with a further suggestion of another kind",
+   "value": 0,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "missed (first 6)",
+   "value": "t40:fall",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "notes in the corpus",
+   "value": 202,
+   "unit": "",
+   "limit": "~ 200",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "pitch ±12 ct found (strength mild)",
+   "value": "19/19, strength 19/19",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "pitch ±25 ct found (strength clear)",
+   "value": "12/12, strength 12/12",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "pitch ±40 ct found (strength clear)",
+   "value": "16/16, strength 16/16",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "pitch ±4 ct (below leave) left alone",
+   "value": "23/23",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accepted pitch edit: error left (max over the found)",
+   "value": 1.5,
+   "unit": "ct",
+   "limit": "< 2",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accepted pitch edit: error left (median)",
+   "value": 0.2,
+   "unit": "ct",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "vibrato changed by any suggestion",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "drift suggestions: driftScale range",
+   "value": "0.45 … 0.55",
+   "unit": "",
+   "limit": "0.4 … 0.6, never 0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "review notes: mild left alone, clear suggested with less confidence",
+   "value": "mild 1/1, clear 1/1 at 0.23 (others ≥ 0.72)",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "short notes (100 ms): mild left alone, clear suggested",
+   "value": "mild 2/2, clear 2/2",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "stylistic falls at phrase ends (120 ct / 200 ms) left alone",
+   "value": "2/2",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "injected problems found (sibilance, plosive, clip, breath, missing, extra)",
+   "value": 100,
+   "unit": "%",
+   "limit": "≥ 95",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "problems: per kind found",
+   "value": "sib 5/5, plo 4/4, clip 1/1, breath 29/29, missing 1/1, extra 1/1",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "problem suggestions where nothing was injected",
+   "value": "sib 0, plo 0, breath 0, clip 0, noise 0",
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "breath cuts within −12 … −6 dB (never removed)",
+   "value": "-12 … -8.5",
+   "unit": "dB",
+   "limit": "−12 … −6",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "reasons without words or with an unfilled value (en, de, pl)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "a reason in Polish",
+   "value": "40 ct za wysoko",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "suggest() time, ~200 notes",
+   "value": 127.76,
+   "unit": "ms",
+   "limit": "measured (analysis budget §10)",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "noise floor −46 dBFS warned, −75 dBFS not",
+   "value": "true / false",
+   "unit": "",
+   "limit": "true / false",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "stacked thresholds: ±12 ct become clear",
+   "value": "6/19",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "profile \"late onsets\": late-onset suggestions surer",
+   "value": "13/13",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "ids stable for the same analysis",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro center 100 %: every note onto its target (max error left)",
+   "value": 0.049981,
+   "unit": "ct",
+   "limit": "≤ 0.05",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro center 70 %: clear errors move 70 % of the way",
+   "value": "0.698 … 0.701",
+   "unit": "",
+   "limit": "0.70 ± 0.01",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro center 70 %: errors under 8 ct move less",
+   "value": "0.29 … 0.42",
+   "unit": "",
+   "limit": "< 0.7",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro center 0 %: offsets removed",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macros leave hand-edited notes (unless asked)",
+   "value": "3 / -40.3",
+   "unit": "ct",
+   "limit": "3 / moved",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macros never touch the vibrato",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro effects = what applying changes (counts)",
+   "value": "149/149 89/89 30/30 190/190",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro drift 100 %: sagging notes held straight",
+   "value": "14/14",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accepted sag suggestions (14): sag left in the render vs driftScale × sag, last 15 % before the end ramp (max |Δ|)",
+   "value": 1,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accepted sag suggestions: sag before the end ramp, before → after (driftScale)",
+   "value": "-28.2 … -27 → -16.1 … -12.7 (0.45 … 0.55)",
+   "unit": "ct",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "macro drift 100 %: sag left in the render, last 15 % before the end ramp (max)",
+   "value": 2.1,
+   "unit": "ct",
+   "limit": "≤ 3",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro drift 100 %: sag left, last 15 % with the 40 ms end ramp (max) / worst frame",
+   "value": "6.9 / 34.5",
+   "unit": "ct",
+   "limit": "measured (render/curve.ts ramp)",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "macro leveling 100 %: the loud notes (+9 dB) come down against their phrase",
+   "value": "-9.9 -12.0 -9.5 -8.3 -9.4 -7.6",
+   "unit": "dB",
+   "limit": "≈ −9",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "macro timing 100 %: onsets onto the beat (max error left)",
+   "value": 0,
+   "unit": "ms",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accept all: every edit and region written, every id accepted",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "reject an accepted suggestion: its edit taken back",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accept per phrase: only suggestions inside it",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "accept \"everything above 20 ct\"",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "isEmpty: empty and zero-valued lists, not a 1 ct offset",
+   "value": "true true false",
+   "unit": "",
+   "limit": "true true false",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "editsKey stable across key order and neutral values, changes with a value or the tier",
+   "value": "true true true (A-9165e6f5b279684b)",
+   "unit": "",
+   "limit": "true true true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "undo all 150 steps → the start, redo all → the end",
+   "value": "150 true true",
+   "unit": "",
+   "limit": "150 true true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "history of 300 steps compacted to ≤ 200, survives JSON",
+   "value": "200 true",
+   "unit": "",
+   "limit": "200 true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "a drag (10 moves, one key) is one undo step",
+   "value": "1 true",
+   "unit": "",
+   "limit": "1 true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "splits and merges: stable ids, merged end",
+   "value": "t13,t13.3,t13.1,t13.2; t16 gone true; t15 ends at t16's end true; its edit dropped true",
+   "unit": "",
+   "limit": "t13,t13.3,t13.1,t13.2",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "held chords found (one, three voices; the moving line not in it)",
+   "value": "1 chord(s), 3 voices, root 0",
+   "unit": "",
+   "limit": "1, 3, 0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "ensemble: the voice 15 ct sharp is flagged, the others not",
+   "value": "fifth 1 (-15 ct), third 0, bass 0, moving 0",
+   "unit": "",
+   "limit": "fifth ≈ −15, others 0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "ensemble pure intervals: the major third",
+   "value": -13.7,
+   "unit": "ct",
+   "limit": "≈ −14 (−13.7 ± 1.5)",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "ensemble pure intervals: the (sharp) fifth, the bass stays",
+   "value": "-13.1 ct, bass 0",
+   "unit": "",
+   "limit": "≈ +2 − 15, bass 0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "ensemble reason in Polish",
+   "value": "Tercja wielka w stroju naturalnym: −14 ct",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "take scores per phrase (A: phrase 2 bad; B: phrases 1 and 3 bad)",
+   "value": "A 99/50/99/99 · B 48/100/50/99",
+   "unit": "",
+   "limit": "bad < good",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "take reason in Polish",
+   "value": "Intonacja: średnio 34 ct od właściwej wysokości",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "auto-comp picks the good take per phrase",
+   "value": "ABAA",
+   "unit": "",
+   "limit": "ABAA",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "auto-comp cuts inside a vowel",
+   "value": "0 of 2",
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "auto-comp crossfades",
+   "value": "10 10 10",
+   "unit": "ms",
+   "limit": "10 … 30",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "auto-comp: a missing note is taken from the other take (2 switches in that phrase)",
+   "value": "CDC, cuts in vowels 0",
+   "unit": "",
+   "limit": "CDC, 0",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "double: onset error before aligning (median)",
+   "value": 25.5,
+   "unit": "ms",
+   "limit": "measured (±40 ms injected)",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double: onset error after aligning at tightness 1 (median)",
+   "value": 0,
+   "unit": "ms",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "double: onset error after aligning, 90th percentile",
+   "value": 1.7764e-12,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double: consonant start error with \"consonants\" (median)",
+   "value": 4.4409e-13,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double: note end error with \"endings\" (median)",
+   "value": 8.8218,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double without \"consonants\": consonants keep their length (max change)",
+   "value": 3.5527e-12,
+   "unit": "ms",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "double at tightness 0: the warp is the identity",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "double at tightness 0.5: onset error (median)",
+   "value": 12.75,
+   "unit": "ms",
+   "limit": "measured (≈ half)",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double pitch pull (double 10 ct sharp, tightness 1)",
+   "value": "-6.9 ct on 16 notes",
+   "unit": "",
+   "limit": "≈ −7 (70 %)",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "double warp anchors / DTW time",
+   "value": "191 anchors, 7 ms",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "double written into the edit list (warp + pulls)",
+   "value": true,
+   "unit": "",
+   "limit": "true",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "voice profile: tendencies found",
+   "value": "flatHighSustained 13.4, lateOnsets 16.1, scoops 11.2",
+   "unit": "",
+   "limit": "flatHighSustained ≈ 12, lateOnsets ≈ 18",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "voice profile: range and vibrato",
+   "value": "5498–6899 ct, 5.52 Hz ±48.1 ct",
+   "unit": "",
+   "limit": "G3–A4, 5.5 Hz ±50 ct",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "voice profile updated by a clean take: tendencies weaker, takes counted, strengths learned",
+   "value": "gone ms, 3 takes, center 0.8, timing 0.5",
+   "unit": "",
+   "limit": "< 18, 3, center up, timing down",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "a tendency in Polish",
+   "value": "Za nisko na wysokich, trzymanych dźwiękach: średnio 13,4 ct (13 nut)",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: analyseTake time",
+   "value": 4025.6,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: injected note errors found",
+   "value": 98.077,
+   "unit": "%",
+   "limit": "≥ 95",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: suggestions on untouched notes",
+   "value": 1.1236,
+   "unit": "%",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: missed",
+   "value": "t84:time15 t124:time15",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: suggestions on untouched notes, which",
+   "value": "t103:timing 17.2",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: macro drift 100 %: sag left in the render, last 15 % before the end ramp (max of 14)",
+   "value": 3.3,
+   "unit": "ct",
+   "limit": "≤ 4",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: accepted sag suggestions (14): sag left vs driftScale × sag, before the end ramp (max |Δ|)",
+   "value": 1.6,
+   "unit": "ct",
+   "limit": "≤ 4",
+   "ok": true
+  },
+  {
+   "area": "suggest",
+   "name": "end to end: measured onset of untouched notes (sung on the beat): median, 10th percentile",
+   "value": "1.0, -2.1",
+   "unit": "ms",
+   "limit": "measured (agent \"align\")",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "null test: empty edit list, difference",
+   "value": "−∞ (bit-exact)",
+   "unit": "dB",
+   "limit": "< −90",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "null test: only zero/neutral values, difference",
+   "value": "−∞ (bit-exact)",
+   "unit": "dB",
+   "limit": "< −90",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "formants F1–F3 after ±200 ct, tier A: worst shift where the metric is trusted (82 of 180)",
+   "value": 22.438,
+   "unit": "%",
+   "limit": "≤ 5",
+   "ok": false
+  },
+  {
+   "area": "render",
+   "name": "formants, tier A: worst trusted case",
+   "value": "e 330 Hz +200 vib F1: 22.4 %",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct at 110 Hz: trusted 37 of 60, worst",
+   "value": 2.3932,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct at 220 Hz: trusted 27 of 60, worst",
+   "value": 4.6018,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct at 330 Hz: trusted 18 of 60, worst",
+   "value": 22.438,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct, F1: trusted 4 of 60, worst",
+   "value": 22.438,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct, F2: trusted 32 of 60, worst",
+   "value": 4.6018,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct, F3: trusted 46 of 60, worst",
+   "value": 3.1139,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct, median shift (trusted)",
+   "value": 0.52402,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formants after ±200 ct, worst reading incl. untrusted",
+   "value": 23.005,
+   "unit": "%",
+   "limit": "measured (o 220 Hz -200 F2)",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "harmonic envelope < 4 kHz vs the reference (RMS, level removed): median / worst",
+   "value": "2.60 / 7.66",
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formant gate on clean shifts (±50 … ±200 ct, 96 notes): max",
+   "value": 24.62,
+   "unit": "%",
+   "limit": "≤ 5: 8 flagged (i 330 Hz +200: 6.8 dB, i 330 Hz -200: 7.7 dB, u 330 Hz +200: 7.1 dB, i 330 Hz -200 vib: 6.1 dB, u 330 Hz +200 vib: 6.2 dB, u 330 Hz -200 vib: 7.2 dB, i 330 Hz -100: 7.4 dB, i 330 Hz -100 vib: 6.1 dB)",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formant gate: true envelope error of the flagged notes (min) vs the passed ones (90th percentile / max)",
+   "value": "6.08 vs 4.46 / 6.68",
+   "unit": "dB",
+   "limit": "flags only renders that are really off: min(flagged) > p90(passed)",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "phasiness gate on clean shifts: max",
+   "value": -34.4,
+   "unit": "dB",
+   "limit": "≤ -30: 0 of 96 flagged",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "level gate on clean shifts: max |Δ|",
+   "value": 0.7,
+   "unit": "dB",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "phasiness gate on rough noise (< 1 kHz, −15 dB, 9 notes): min",
+   "value": -26.13,
+   "unit": "dB",
+   "limit": "> -30: 9 of 9 flagged",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "formant gate on formants moved 9 % (9 notes): min",
+   "value": 6.99,
+   "unit": "%",
+   "limit": "> 5: 9 of 9 flagged",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "gates on a pitch track an octave off (9 notes, tier A)",
+   "value": 4,
+   "unit": "of 9 flagged",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "pitch: rendered center vs wanted (max |error|), 32 notes",
+   "value": 0.96795,
+   "unit": "ct",
+   "limit": "≤ 2 (worst: a 110 Hz -45 ct vib)",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "vibrato kept: rate (max |Δ|), center shifts only",
+   "value": 0.027833,
+   "unit": "Hz",
+   "limit": "≤ 0.2",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "vibrato kept: extent (max |ratio − 1|)",
+   "value": 1.0666,
+   "unit": "%",
+   "limit": "≤ 10",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "round trip +50/−50: pitch back (max |error|)",
+   "value": 0.083621,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "round trip +50/−50: log-spectral distance (worst)",
+   "value": 11.759,
+   "unit": "dB",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "round trip +50/−50: SNR against the original (worst)",
+   "value": 21.559,
+   "unit": "dB",
+   "limit": "info (PSOLA keeps the waveform only up to a fraction of a period)",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "timing: onset moved +40 ms lands at (error)",
+   "value": 1.3139e-7,
+   "unit": "ms",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "timing: the consonant before keeps its length (|Δ|)",
+   "value": 3.4129e-8,
+   "unit": "ms",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "timing: the next note's onset unchanged (|shift|)",
+   "value": 0.000015692,
+   "unit": "ms",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "timing: the previous note unchanged (|shift|)",
+   "value": 0.0000010962,
+   "unit": "ms",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "timing: output length unchanged",
+   "value": 0,
+   "unit": "samples",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "timing, legato: the joint moved +30 ms lands at (error)",
+   "value": 0.00409,
+   "unit": "ms",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "unvoiced frames of an edited note untouched (max |Δ|, consonant)",
+   "value": 0,
+   "unit": "",
+   "limit": "= 0",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "VP: hit moved +20 ms lands at (error), pitch edit ignored",
+   "value": 0.000011395,
+   "unit": "ms",
+   "limit": "≤ 0.5",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "VP: the next hit unchanged (|shift|)",
+   "value": 1.0568e-8,
+   "unit": "ms",
+   "limit": "≤ 0.5",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "±700 ct renders: finite, same length",
+   "value": "yes",
+   "unit": "",
+   "limit": "gates: +700: all gates pass; -700: all gates pass",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "splices: largest jump at a fade vs the original's local maximum",
+   "value": 0,
+   "unit": "dB",
+   "limit": "≤ 3 (5 fades; worst timing)",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "region gain −6 dB applied (inside the region)",
+   "value": -6,
+   "unit": "dB",
+   "limit": "−6 ± 0.05",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "region gain: outside untouched (|Δ|)",
+   "value": 0,
+   "unit": "dB",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "track +2 dB and note −3 dB",
+   "value": "2.00 / -1.00",
+   "unit": "dB",
+   "limit": "+2 / −1 ± 0.05",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "breath region −8 dB (breath lowered, not removed)",
+   "value": -8,
+   "unit": "dB",
+   "limit": "−8 ± 0.3",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "de-essing −10 dB: 5–9 kHz in the \"s\" / below 3 kHz",
+   "value": "-7.3 / -0.4",
+   "unit": "dB",
+   "limit": "info (dynamic)",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "formant shift +2 st (tier A): F1, F2 rise, lowest / highest (trusted 7 of 20)",
+   "value": "10.8 / 16.6",
+   "unit": "%",
+   "limit": "12 ± 3 (farthest: u 220 Hz F2)",
+   "ok": false
+  },
+  {
+   "area": "render",
+   "name": "robot effect (track.hard): residual vibrato / center error",
+   "value": "1.34 / -0.02",
+   "unit": "ct",
+   "limit": "≤ 3 / ≤ 2",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "vibrato rate ×1.2 / depth ×0.5: measured ratios",
+   "value": "1.205 / 0.511",
+   "unit": "",
+   "limit": "info",
+   "ok": null
+  },
+  {
+   "area": "render",
+   "name": "async: a note asking for tier C is rendered by it",
+   "value": "1 span(s), 1 call(s)",
+   "unit": "",
+   "limit": "≥ 1",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "final: a note failing a gate on A is re-rendered with B, the result says so",
+   "value": "t0 A→B (formant)",
+   "unit": "",
+   "limit": "fallback (preview: 1 failing gate(s), only reported)",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "speed: one 1 s note edit (preview, min of 15)",
+   "value": 4.9808,
+   "unit": "ms",
+   "limit": "≤ 15 (median 6.2 ms, machine shared)",
+   "ok": true
+  },
+  {
+   "area": "render",
+   "name": "speed: 100 edited notes of a 3-minute take (final, tier A, min of 2)",
+   "value": 599.88,
+   "unit": "ms",
+   "limit": "≤ 2000",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "formants F1–F3 after ±200 ct, worst shift where the metric is trusted (80 of 180)",
+   "value": 12.834,
+   "unit": "%",
+   "limit": "≤ 5",
+   "ok": false
+  },
+  {
+   "area": "world",
+   "name": "formants: worst trusted case",
+   "value": "e 330 Hz +200 ct vibrato F1: 12.8 %",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct at 110 Hz: trusted 37 of 60, worst",
+   "value": 1.9161,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct at 220 Hz: trusted 27 of 60, worst",
+   "value": 5.524,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct at 330 Hz: trusted 16 of 60, worst",
+   "value": 12.834,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct, F1: trusted 3 of 60, worst",
+   "value": 12.834,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct, F2: trusted 32 of 60, worst",
+   "value": 5.524,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct, F3: trusted 45 of 60, worst",
+   "value": 3.1109,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct, median shift (trusted)",
+   "value": 0.44814,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after ±200 ct, worst reading incl. untrusted",
+   "value": 24.301,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants: worst reading incl. untrusted at",
+   "value": "u 330 Hz +200 ct vibrato F2",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formants after analysis/synthesis alone, worst shift",
+   "value": 9.837,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "envelope at the target harmonics < 5 kHz vs the reference, RMS: median",
+   "value": 1.9893,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "envelope at the target harmonics < 5 kHz vs the reference, RMS: worst",
+   "value": 4.7831,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "pitch after ±200 ct, mean error (a, all f0)",
+   "value": 0.077046,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "identity (target = cents): log-spectral distance",
+   "value": 3.0233,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "identity: SNR",
+   "value": 1.292,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "identity: level",
+   "value": -0.010508,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "identity: the vocoder's own level (level following off)",
+   "value": 1.3026,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "identity, level following off: log-spectral distance",
+   "value": 3.1325,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "identity: pitch, mean offset",
+   "value": 0.0056406,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "identity: pitch, RMS per frame",
+   "value": 1.5293,
+   "unit": "ct",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "round trip +50/−50 ct: log-spectral distance",
+   "value": 3.7459,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "round trip: SNR",
+   "value": 1.8429,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "round trip: level",
+   "value": -0.010383,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "round trip: pitch back, mean offset",
+   "value": 0.039091,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "round trip: pitch, RMS per frame",
+   "value": 1.7157,
+   "unit": "ct",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "unvoiced frames: samples not bit-exact",
+   "value": 0,
+   "unit": "",
+   "limit": "0 of 69600",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "formant shift +2 st: F1, F2 rise, lowest (trusted 7 of 20)",
+   "value": 10.963,
+   "unit": "%",
+   "limit": "12 ± 3",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "formant shift +2 st: F1, F2 rise, highest",
+   "value": 16.835,
+   "unit": "%",
+   "limit": "12 ± 3",
+   "ok": false
+  },
+  {
+   "area": "world",
+   "name": "formant shift: farthest case",
+   "value": "u 220 Hz F2",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "formant shift +2 st: left against the fresh voice, worst",
+   "value": 4.918,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "a4 = 442 Hz, +100 ct: pitch error",
+   "value": 0.0040202,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "45 Hz -150 ct: pitch error",
+   "value": 0.0013833,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "45 Hz -150 ct: level",
+   "value": -0.034765,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "55 Hz +120 ct: pitch error",
+   "value": 0.0054246,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "55 Hz +120 ct: level",
+   "value": 0.024607,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "880 Hz -120 ct: pitch error",
+   "value": 0.0062956,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "880 Hz -120 ct: level",
+   "value": -0.00055015,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "1100 Hz +80 ct: pitch error",
+   "value": 0.013844,
+   "unit": "ct",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "1100 Hz +80 ct: level",
+   "value": 0.00072357,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed: 1 s note at 55 Hz, analysis + synthesis (fastest of 5)",
+   "value": 175.9,
+   "unit": "ms",
+   "limit": "≤ 250",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "speed at 55 Hz: CPU time (median of 5)",
+   "value": 203,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed at 55 Hz: analysis / synthesis (last run)",
+   "value": "171 / 11",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed: 1 s note at 110 Hz, analysis + synthesis (fastest of 5)",
+   "value": 107.21,
+   "unit": "ms",
+   "limit": "≤ 250",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "speed at 110 Hz: CPU time (median of 5)",
+   "value": 110,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed at 110 Hz: analysis / synthesis (last run)",
+   "value": "98 / 10",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed: 1 s note at 220 Hz, analysis + synthesis (fastest of 5)",
+   "value": 106.26,
+   "unit": "ms",
+   "limit": "≤ 250",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "speed at 220 Hz: CPU time (median of 5)",
+   "value": 126,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed at 220 Hz: analysis / synthesis (last run)",
+   "value": "104 / 18",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed: 1 s note at 330 Hz, analysis + synthesis (fastest of 5)",
+   "value": 107.49,
+   "unit": "ms",
+   "limit": "≤ 250",
+   "ok": true
+  },
+  {
+   "area": "world",
+   "name": "speed at 330 Hz: CPU time (median of 5)",
+   "value": 125,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "world",
+   "name": "speed at 330 Hz: analysis / synthesis (last run)",
+   "value": "101 / 21",
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "FLAC 16-bit round trip: differing samples (10 signals)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC 16-bit STREAMINFO MD5 wrong",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC 24-bit round trip: differing samples (10 signals)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC 24-bit STREAMINFO MD5 wrong",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC size / PCM size, synthVoice 24-bit mono (−66 dBFS floor)",
+   "value": 0.63255,
+   "unit": "",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "FLAC size / PCM size, synthVoice 16-bit mono (dithered)",
+   "value": 0.44904,
+   "unit": "",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "FLAC MB per minute, 48 kHz 24-bit mono synthVoice",
+   "value": 5.4652,
+   "unit": "MB",
+   "limit": "written (WAV: 8.64)",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "FLAC encode, 3 min mono 48 kHz 24-bit (best of 3)",
+   "value": 1.0241,
+   "unit": "s",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC decode, 3 min mono 48 kHz 24-bit (best of 3)",
+   "value": 0.20963,
+   "unit": "s",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "FLAC 3 min round trip: differing samples",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "ffmpeg decodes our FLAC (strict CRC): errors / differing files of 14",
+   "value": "0 / 0",
+   "unit": "",
+   "limit": "0 / 0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "our decoder on ffmpeg FLAC (7 settings): errors / differing of 70",
+   "value": "0 / 0",
+   "unit": "",
+   "limit": "0 / 0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "ffmpeg STREAMINFO MD5 ≠ ours (same samples)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV float32 round trip: largest difference",
+   "value": 0,
+   "unit": "",
+   "limit": "0 (exact)",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV pcm24 round trip: largest error",
+   "value": 0.5,
+   "unit": "LSB",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV pcm16 round trip without dither: largest error",
+   "value": 0.5,
+   "unit": "LSB",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV pcm16 with TPDF dither: RMS error (TPDF + rounding ≈ 0.5)",
+   "value": 0.49837,
+   "unit": "LSB",
+   "limit": "0.4 … 0.6",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV pcm16 with TPDF dither: largest error (bound 1.5)",
+   "value": 1.4551,
+   "unit": "LSB",
+   "limit": "< 1.5",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV pcm16 of a 16-bit signal: bit-exact (no second dither)",
+   "value": 0,
+   "unit": "LSB",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV EXTENSIBLE 24-bit with odd LIST, bext, JUNK: differing samples",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "WAV from ffmpeg (u8, s16, s24, s32, f32, f64; stereo and 6 ch): worst error",
+   "value": 0.99219,
+   "unit": "LSB",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 encode, 3 min stereo 44.1 kHz 192 kbit/s (best of 3)",
+   "value": 5.2119,
+   "unit": "s",
+   "limit": "≤ 6",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 3 min at 192 kbit/s: bytes as bit rate (incl. info frame)",
+   "value": 192.07,
+   "unit": "kbit/s",
+   "limit": "≈ 192",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 rejects 3 channels with a code",
+   "value": "mp3-channels",
+   "unit": "",
+   "limit": "mp3-channels",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 44.1 kHz 128 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 34.129,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 44.1 kHz 192 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 40.261,
+   "unit": "dB",
+   "limit": "≥ 20",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 44.1 kHz 256 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 43.235,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 44.1 kHz 320 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 45.159,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 mono 44.1 kHz 192 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 47.856,
+   "unit": "dB",
+   "limit": "≥ 20",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 48 kHz 128 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 34.699,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 48 kHz 192 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 40.482,
+   "unit": "dB",
+   "limit": "≥ 20",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 48 kHz 256 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 43.186,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 stereo 48 kHz 320 kbit/s, two sung voices: SNR after ffmpeg (worst channel)",
+   "value": 44.588,
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MP3 decoded by ffmpeg (strict): files with errors of 9",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 decoded length − input length, worst (info tag: delay and padding)",
+   "value": 0,
+   "unit": "samples",
+   "limit": "≤ 1152 (one frame)",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 decoded vs input: lag of the best SNR, worst",
+   "value": 0,
+   "unit": "samples",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 without the info frame: ffmpeg errors / delay found",
+   "value": "0 / 1057",
+   "unit": "samples",
+   "limit": "0 / 1057",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 of 0, 1 and 1000 samples: files wrong (errors or length)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "MP3 pre-echo before percussive hits (long blocks only), 192 kbit/s",
+   "value": -45.813,
+   "unit": "dB re hit",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "MLS orders 2–20: circular autocorrelation not two-valued; 21–24 unbalanced",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "sweep 20 Hz–20 kHz 1 s: first/last sample (10 ms fades)",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, MLS order 16, clean delays 0 / 37.3 / 480.6 / 12345.25: worst error",
+   "value": 0.011795,
+   "unit": "samples",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, MLS order 16, 100 Hz–8 kHz + noise at 10 dB SNR: worst error",
+   "value": 0.0089828,
+   "unit": "samples",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, MLS order 16, band-limited and noisy: lowest clarity",
+   "value": 68.23,
+   "unit": "",
+   "limit": "≥ 3",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, sweep 1 s, clean delays 0 / 37.3 / 480.6 / 12345.25: worst error",
+   "value": 0.000010362,
+   "unit": "samples",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, sweep 1 s, 100 Hz–8 kHz + noise at 10 dB SNR: worst error",
+   "value": 0.010149,
+   "unit": "samples",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "latency, sweep 1 s, band-limited and noisy: lowest clarity",
+   "value": 11.883,
+   "unit": "",
+   "limit": "≥ 3",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "summarizeRuns: median of runs (one outlier, one with clarity 2.5)",
+   "value": 480.55,
+   "unit": "samples",
+   "limit": "480.55, used 4",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "summarizeRuns: spread of the middle three of five",
+   "value": 0.0020833,
+   "unit": "ms",
+   "limit": "0.00208",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "drift ±50 / 7.3 / 0 ppm over 60 s (band-limited, noisy): worst error",
+   "value": 0.0035007,
+   "unit": "ppm",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "drift: lowest confidence",
+   "value": 0.98113,
+   "unit": "",
+   "limit": "> 0.5",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "drift +50 ppm after correctDrift: remaining",
+   "value": 0.0041225,
+   "unit": "ppm",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "drift test of 60 s (resampling + estimate), per case",
+   "value": 1.6913,
+   "unit": "s",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "bleed correlation, take without leak (other voices + click in the phones)",
+   "value": 0.0033165,
+   "unit": "",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "bleed correlation, take without leak, the phones play the sung melody",
+   "value": 0.0078759,
+   "unit": "",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "bleed correlation, leak -17.4 dB re voice",
+   "value": 0.096883,
+   "unit": "",
+   "limit": "> 5 × without",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "bleed lag found, leak -17.4 dB (at 70 samples, band-passed)",
+   "value": 72,
+   "unit": "samples",
+   "limit": "65 … 85",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "removeBleed, 60 s take, leak -17.4 dB re voice: bleed reduced",
+   "value": 22.426,
+   "unit": "dB",
+   "limit": "≥ 15",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "removeBleed, 60 s take, 512 taps: time",
+   "value": 1.5472,
+   "unit": "s",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "bleed correlation, leak -23.4 dB re voice",
+   "value": 0.049493,
+   "unit": "",
+   "limit": "> 5 × without",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "bleed lag found, leak -23.4 dB (at 70 samples, band-passed)",
+   "value": 72,
+   "unit": "samples",
+   "limit": "65 … 85",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "removeBleed, 60 s take, leak -23.4 dB re voice: bleed reduced",
+   "value": 16.443,
+   "unit": "dB",
+   "limit": "≥ 15",
+   "ok": true
+  },
+  {
+   "area": "codec",
+   "name": "removeBleed, leak -16.8 dB swinging ±3 dB at 0.07 Hz: fixed filter / NLMS μ 0.002",
+   "value": "12.2 / 12.1",
+   "unit": "dB",
+   "limit": "written",
+   "ok": null
+  },
+  {
+   "area": "codec",
+   "name": "removeBleed on a take without bleed: voice SNR change (room noise −62 dBFS)",
+   "value": 1.2108e-8,
+   "unit": "dB",
+   "limit": "< 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "Tech 3341 case 1: 1 kHz −23 dBFS stereo",
+   "value": -22.993,
+   "unit": "LUFS",
+   "limit": "−23.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "1 kHz −20 dBFS stereo",
+   "value": -19.993,
+   "unit": "LUFS",
+   "limit": "−20.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "Tech 3341 case 2: 1 kHz −33 dBFS",
+   "value": -32.993,
+   "unit": "LUFS",
+   "limit": "−33.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "Tech 3341 case 3: −36/−23/−36 dBFS (relative gate)",
+   "value": -23.014,
+   "unit": "LUFS",
+   "limit": "−23.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "Tech 3341 case 4: −72/−36/−23/−36/−72 dBFS (both gates)",
+   "value": -23.014,
+   "unit": "LUFS",
+   "limit": "−23.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "Tech 3341 case 5: −26/−20/−26 dBFS",
+   "value": -22.979,
+   "unit": "LUFS",
+   "limit": "−23.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "alternating −36 / −26 dBFS (5 s each) against the gating rules",
+   "value": 0.0066965,
+   "unit": "LU",
+   "limit": "± 0.1 (expected -28.60)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "K-weighting formula vs the BS.1770 48 kHz table (max coefficient error)",
+   "value": 9.623e-12,
+   "unit": "",
+   "limit": "< 1e-5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "true peak: 0 dBFS samples, fs/4 sine at 45° (inter-sample peak)",
+   "value": 3.1273,
+   "unit": "dBTP",
+   "limit": "+3.0 ± 0.2 (sample peak 0.00 dBFS)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "true peak: 997 Hz sine at amplitude 0.5",
+   "value": -6.0152,
+   "unit": "dBTP",
+   "limit": "−6.02 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "true peak: 20 kHz sine at amplitude 0.5 (interpolator near Nyquist)",
+   "value": -6.2396,
+   "unit": "dBTP",
+   "limit": "−6.02 ± 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "null: every stage off, 0 dB, centre → L = R = x·cos(π/4)",
+   "value": 0,
+   "unit": "",
+   "limit": "= 0 (bit exact)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "null: sends at −120 dB come back empty",
+   "value": 0,
+   "unit": "samples",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "pan law: hard left keeps the power (L² + R²)",
+   "value": 0,
+   "unit": "dB",
+   "limit": "0 ± 0.01",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "high-pass 100 Hz (4th order) at 100 Hz",
+   "value": -3.0103,
+   "unit": "dB",
+   "limit": "−3.0 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "high-pass 100 Hz (4th order) at 50 Hz",
+   "value": -24.1,
+   "unit": "dB",
+   "limit": "−24 ± 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "EQ lead preset at 3.2 kHz (presence +2 dB)",
+   "value": 1.9975,
+   "unit": "dB",
+   "limit": "+2 ± 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "EQ lead preset at 1 kHz (untouched)",
+   "value": 0.055856,
+   "unit": "dB",
+   "limit": "0 ± 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "compressor: 12 dB over the threshold at 4:1 → 9 dB less",
+   "value": 9.0302,
+   "unit": "dB",
+   "limit": "9 ± 0.3",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "leveling: phrases 12 dB apart, amount 0.5 → apart",
+   "value": 5.999,
+   "unit": "dB",
+   "limit": "6 ± 1 (before 12.0 dB)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "leveling: gains stay within ±6 dB",
+   "value": 5.9633,
+   "unit": "dB",
+   "limit": "≤ 6",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "denoise: −45 dBFS white noise, 3 s room tone → noise in pauses down",
+   "value": 11.991,
+   "unit": "dB",
+   "limit": "10 … 12",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "denoise: voiced level change (worst note)",
+   "value": 0.010815,
+   "unit": "dB",
+   "limit": "< 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "denoise: the profile came from the room tone",
+   "value": "room",
+   "unit": "",
+   "limit": "room",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "denoise: musical noise — kurtosis ratio of the residual (pauses)",
+   "value": 1.2035,
+   "unit": "",
+   "limit": "≤ 1.35 (log ratio ≤ 0.3)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "denoise: profile from the take itself → noise in pauses down",
+   "value": 11.993,
+   "unit": "dB",
+   "limit": "measured (profile: take)",
+   "ok": null
+  },
+  {
+   "area": "mix",
+   "name": "breaths (4) lowered by the set 8 dB (worst deviation)",
+   "value": 1.5255e-8,
+   "unit": "dB",
+   "limit": "≤ 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "breaths: consonants (unvoiced) untouched (worst)",
+   "value": 2.7594e-8,
+   "unit": "dB",
+   "limit": "≤ 0.2",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "breaths from BREATH frames (features fallback)",
+   "value": 4,
+   "unit": "breaths",
+   "limit": "4, within 10 ms",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "de-esser: a burst 8 dB above the voice's typical sibilance → down",
+   "value": 4.7799,
+   "unit": "dB",
+   "limit": "≥ 4",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "de-esser: typical sibilants (largest reduction)",
+   "value": 0.65593,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "mix",
+   "name": "de-esser: vowels unchanged (worst note)",
+   "value": 0.000002047,
+   "unit": "dB",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "declick: a clean voice is left alone (detections, max change)",
+   "value": 0,
+   "unit": "events",
+   "limit": "0 (max change 0.0e+0)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "declick: clicks found (5 in pauses, 5 in vowels)",
+   "value": 10,
+   "unit": "of 10",
+   "limit": "≥ 9",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "declick: click error energy against the clean voice reduced",
+   "value": 21.656,
+   "unit": "dB",
+   "limit": "≥ 15",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "plosive: low burst (< 160 Hz) against the static high-pass alone",
+   "value": 10.947,
+   "unit": "dB",
+   "limit": "≥ 6",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "plosive: detections (one burst; the low sung onset is not one)",
+   "value": 1,
+   "unit": "",
+   "limit": "1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "plosive: vowels unchanged (worst)",
+   "value": 0,
+   "unit": "dB",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "saturation ×2: alias energy off the harmonics (7 kHz, drive 1)",
+   "value": -25.901,
+   "unit": "dB",
+   "limit": "≤ base rate − 10 (base rate -13.3 dB)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "saturation: a −40 dBFS signal passes at unity",
+   "value": -0.0094616,
+   "unit": "dB",
+   "limit": "0 ± 0.05",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "reverb IRs: RT60 at 500 Hz and 2 kHz against the design (worst)",
+   "value": 5.0625,
+   "unit": "%",
+   "limit": "≤ 10 (room 500 Hz 0.69 s, room 2000 Hz 0.57 s, plate 500 Hz 1.76 s, plate 2000 Hz 1.85 s, hall 500 Hz 2.29 s, hall 2000 Hz 1.95 s)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "reverb: correlation of the ears in the tail (plate)",
+   "value": -0.0077552,
+   "unit": "",
+   "limit": "|ρ| < 0.3",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "reverb: FFT convolution against the direct sum (max error)",
+   "value": -145.59,
+   "unit": "dB",
+   "limit": "< −100",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "delay: echoes of an impulse at 100 ms and 200 ms",
+   "value": 0,
+   "unit": "samples",
+   "limit": "≤ 2",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "VP kick thump: energy < 120 Hz on kicks (least, 6 thumps)",
+   "value": 2.8679,
+   "unit": "dB",
+   "limit": "≥ +1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "VP kick thump: snares unchanged below 120 Hz (worst)",
+   "value": 0,
+   "unit": "dB",
+   "limit": "≤ 0.1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "VP kick finder (no hits given): thumps on the 6 kicks, none elsewhere",
+   "value": 6,
+   "unit": "thumps",
+   "limit": "6 (6 on kicks)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "VP transient shaper (attack 0.5): crest factor of kicks and snares rises (least)",
+   "value": 1.2075,
+   "unit": "dB",
+   "limit": "> 0.5",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "sub-octave: follows f0/2 per cycle (95th percentile, vibrato ±30 ct)",
+   "value": 1.9394,
+   "unit": "ct",
+   "limit": "≤ 5 (max 2.20, 136 cycles)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "sub-octave: level against the voice at −8 dB (worst note)",
+   "value": 0.10592,
+   "unit": "dB",
+   "limit": "≤ 1",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "demo export: integrated loudness of the mix",
+   "value": -14.007,
+   "unit": "LUFS",
+   "limit": "−14.0 ± 0.3 (reported -14.007)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "demo export: true peak of the mix",
+   "value": -1.02,
+   "unit": "dBTP",
+   "limit": "≤ −1.0 (reported -1.020)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "true peak: screened scan against the exhaustive one (demo mix)",
+   "value": 0,
+   "unit": "dB",
+   "limit": "0 (exhaustive -1.020 dBTP)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "true peak: ideal band-limited 4× interpolation of the demo mix (near-Nyquist under-read of a 4× meter)",
+   "value": -0.39057,
+   "unit": "dBTP",
+   "limit": "measured (meter -1.02 dBTP)",
+   "ok": null
+  },
+  {
+   "area": "mix",
+   "name": "demo export: limiter gain reduction / normalisation",
+   "value": 1.1766,
+   "unit": "dB",
+   "limit": "measured (gain 2.3 dB, LRA 2.3 LU)",
+   "ok": null
+  },
+  {
+   "area": "mix",
+   "name": "master target: not normalised",
+   "value": 0,
+   "unit": "dB",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "master target: true peak",
+   "value": -2.1383,
+   "unit": "dBTP",
+   "limit": "≤ −1.0 (reported -2.138)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "solo wins: the bus plays only the soloed track",
+   "value": 0,
+   "unit": "",
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "limiter: true peak after limiting a signal at 3.6 dBTP",
+   "value": -1.02,
+   "unit": "dBTP",
+   "limit": "≤ −1.0",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "limiter: a signal under the ceiling passes unchanged",
+   "value": 0,
+   "unit": "",
+   "limit": "0 (bit exact)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "speed: processTrack, 3 min mono 48 kHz, default lead chain (with sends)",
+   "value": 852.72,
+   "unit": "ms",
+   "limit": "≤ 1500 (best of 2)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "speed: processTrack, 3 min, every stage on (saturation too)",
+   "value": 1319.6,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "mix",
+   "name": "speed: processBus, 8 tracks × 3 min (plate, delay, glue, demo)",
+   "value": 972.11,
+   "unit": "ms",
+   "limit": "≤ 1500 (best of 2)",
+   "ok": true
+  },
+  {
+   "area": "mix",
+   "name": "speed: that bus — loudness and true peak",
+   "value": -14,
+   "unit": "LUFS",
+   "limit": "measured (-2.59 dBTP)",
+   "ok": null
+  },
+  {
+   "area": "engine",
+   "name": "ring: random interleavings, frames out of order or wrong",
+   "value": 0,
+   "unit": "",
+   "limit": "= 0 of 400 000 (2 ch, across the 2^32 wrap)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "ring: overflow counts the frames that did not fit",
+   "value": 144,
+   "unit": "frames",
+   "limit": "= 144 (200 + 200 into 256)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "ring: two threads flat out, frames wrong or lost",
+   "value": 0,
+   "unit": "",
+   "limit": "= 0 of 4 000 000 (2 ch, ring of 4096)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "ring: two threads flat out, throughput",
+   "value": 1097.5,
+   "unit": "× real time",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "engine",
+   "name": "ring: real-time producer, consumer polling every 10 ms — dropped",
+   "value": 0,
+   "unit": "frames",
+   "limit": "= 0 (3 s, 128-frame quanta)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "chunks: files of a 3.50 s take (1 s chunks + 2 journal slots)",
+   "value": 6,
+   "unit": "files",
+   "limit": "0..3.f32 (192 000 B each, last shorter) + journal-0/1.json",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: finished take rebuilt bit-exact",
+   "value": 168000,
+   "unit": "frames",
+   "limit": "= 168000, max |Δ| = 0",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: take interrupted midway — audio lost after the last flush",
+   "value": 140,
+   "unit": "ms",
+   "limit": "≤ 256 ms (flush every ¼ s), the rest bit-exact",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: two interleaved channels apart again",
+   "value": 2,
+   "unit": "channels",
+   "limit": "bit-exact",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: newest journal slot torn → the other slot is used",
+   "value": 168000,
+   "unit": "frames",
+   "limit": "= 168000",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: missing middle chunk filled with silence, time line kept",
+   "value": 48000,
+   "unit": "frames",
+   "limit": "= 48000 missing, length unchanged",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "chunks: store fails mid-take → goes on in memory, take whole",
+   "value": 168000,
+   "unit": "frames",
+   "limit": "= 168000, one warning",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: takes found on opening, discarded after saving",
+   "value": 3,
+   "unit": "takes",
+   "limit": "take-a, take-crash, take-st → without take-crash",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: a take being written (Web Lock) is left alone",
+   "value": 1,
+   "unit": "takes",
+   "limit": "take-st while take-a is held → both after",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: files that cannot be read yet → not offered, never silence",
+   "value": 0,
+   "unit": "takes",
+   "limit": "= 0 offered; reading throws",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "writer: chunks + meters per second of audio",
+   "value": 2.953,
+   "unit": "ms/s",
+   "limit": "≤ 20 ms/s (< 2 % of a core)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: count-in 1 bar 4/4 at 120",
+   "value": 2,
+   "unit": "s",
+   "limit": "= 2",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: count-in 2 bars 6/8 at ♩ = 90",
+   "value": 4,
+   "unit": "s",
+   "limit": "= 4",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: count-in 2 bars 3/4 at 100",
+   "value": 3.6,
+   "unit": "s",
+   "limit": "= 3.6",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: pre-roll rounded up to whole beats",
+   "value": 1.5,
+   "unit": "s",
+   "limit": "1.2 s at 120 → 1.5",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: punch plan (ref 1 s, count-in 2 s, pre-roll 2 s, 10–20 s)",
+   "value": 15.5,
+   "unit": "s (τ stop)",
+   "limit": "lead 3, play from 8, record τ 1 → 15.5, punch 10–20",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: session ↔ transport time round trip",
+   "value": 0,
+   "unit": "s",
+   "limit": "≤ 1e-9",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: take placed with the latency taken off",
+   "value": 5.988,
+   "unit": "s",
+   "limit": "= 8 − 2 − 0.012 = 5.988",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: cycle 4–8 s × 3 → lanes on the right session time",
+   "value": 0.011414,
+   "unit": "samples",
+   "limit": "3 lanes, each sample within ±1 of its session time",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: cycle stopped 0.3 s into pass 3 → that pass left out",
+   "value": 2,
+   "unit": "lanes",
+   "limit": "= 2 (a pass needs ≥ 0.5 s)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: punch into a comp splits the lane underneath",
+   "value": 3,
+   "unit": "segments",
+   "limit": "a −2–10 · b 10–20 · a 20–30",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "transport: auto-stop after 3 s of silence (only after singing)",
+   "value": 5.98,
+   "unit": "s",
+   "limit": "≈ 6 (sang 2–3 s)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: inter-sample peak sine (fs/4, 45°) — sample peak",
+   "value": -3.0103,
+   "unit": "dBFS",
+   "limit": "≈ −3.01",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: inter-sample peak sine — true peak (4× polyphase)",
+   "value": -0.077792,
+   "unit": "dBTP",
+   "limit": "0 ± 0.3",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: 997 Hz sine at −6.02 dBFS — RMS",
+   "value": -9.0319,
+   "unit": "dBFS",
+   "limit": "−9.03 ± 0.05",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: 997 Hz sine at −6.02 dBFS — true peak",
+   "value": -6.0206,
+   "unit": "dBTP",
+   "limit": "−6.02 ± 0.1",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: clip held until reset (2 ch)",
+   "value": 1,
+   "unit": "",
+   "limit": "held, then cleared",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "meters: levels of a finished take (true peak)",
+   "value": -0.077792,
+   "unit": "dBTP",
+   "limit": "0 ± 0.3",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "gain advice: peaks around −12 dBFS (7 cases)",
+   "value": 0,
+   "unit": "wrong",
+   "limit": "= 0",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "room tone: −60 dBFS noise floor measured",
+   "value": -60.05,
+   "unit": "dBFS",
+   "limit": "−60 ± 1, no warning",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "room tone: −50 dBFS → warning (above −55)",
+   "value": -50.03,
+   "unit": "dBFS",
+   "limit": "warning",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "room tone: a 0.2 s cough does not raise the floor",
+   "value": -62.027,
+   "unit": "dBFS",
+   "limit": "≤ −60",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "room tone: mains hum named",
+   "value": 50,
+   "unit": "Hz",
+   "limit": "= 50, key hum",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "monitor: reverb impulse decays",
+   "value": -73.664,
+   "unit": "dB",
+   "limit": "≤ −40 (last vs first 100 ms)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "live: tracker keeps up — frames, none skipped",
+   "value": 1707,
+   "unit": "frames",
+   "limit": "= 1707, 0 skipped",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "live: tracker at 140 % of real time — the live view skips",
+   "value": 64.25,
+   "unit": "% of audio",
+   "limit": "≈ 64 % skipped (half a core), frame times exact",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "live: real LiveTracker through the feed — frames per second",
+   "value": 98.333,
+   "unit": "frames/s",
+   "limit": "≥ 95 (10 ms frames), none skipped",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "live: real LiveTracker through the feed — median pitch error",
+   "value": 0.005816,
+   "unit": "ct",
+   "limit": "≤ 10 on voiced frames",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "live: real LiveTracker cost",
+   "value": 11.896,
+   "unit": "ms/s",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "engine",
+   "name": "live: a failing tracker switches the live view off",
+   "value": 1,
+   "unit": "",
+   "limit": "off, no error",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "headphone mix: levels, constant-power pan, mute, offsets",
+   "value": 1,
+   "unit": "",
+   "limit": "exact sums",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "headphone mix: a source cut to a loop span (zero-padded)",
+   "value": 0,
+   "unit": "",
+   "limit": "sample 10 = 0, 11 = 1",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: simulated loopback, 1234 samples",
+   "value": 1234,
+   "unit": "samples",
+   "limit": "1234 ± 1",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: same, capture began later (frame bookkeeping)",
+   "value": 1234,
+   "unit": "samples",
+   "limit": "1234 ± 1",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: five runs summarised",
+   "value": 25.708,
+   "unit": "ms",
+   "limit": "25.708 ms, verdict good",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: unclear runs → \"unclear\"",
+   "value": 2,
+   "unit": "runs used",
+   "limit": "< 3 → unclear",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: drift of a capture running 25 ppm fast",
+   "value": 24.99,
+   "unit": "ppm",
+   "limit": "25 ± 3",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "calibration: device profile written",
+   "value": 25.708,
+   "unit": "ms",
+   "limit": "latency, spread, drift, date",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "bleed: none / some / much of the mix in the take",
+   "value": 0.099198,
+   "unit": "corr.",
+   "limit": "none < mild < clear (none < … < clear)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "bleed: nothing played → no bleed",
+   "value": 0,
+   "unit": "corr.",
+   "limit": "= 0",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "recovery: a measured drift is corrected on the take",
+   "value": 95996,
+   "unit": "frames",
+   "limit": "96000 × (1 − 40e-6) ± 2",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "caps: Chrome/Edge, Firefox, Safari, Android app, http, isolated",
+   "value": "studio/reduced/reduced/rough",
+   "unit": "",
+   "limit": "studio/reduced/reduced/rough, path port (sab when isolated)",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "caps: the writer worker adds what only workers see (OPFS sync)",
+   "value": 1,
+   "unit": "",
+   "limit": "opfsSync from the worker",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "ready: \"everything ready\" check (13 situations)",
+   "value": 0,
+   "unit": "wrong",
+   "limit": "= 0",
+   "ok": true
+  },
+  {
+   "area": "engine",
+   "name": "words: engine keys present in en, de, pl",
+   "value": 71,
+   "unit": "keys",
+   "limit": "all present",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "npm packages in the Cantorium/music code, transitively (21: react, loose-envify, js-tokens, onnxruntime-web, flatbuffers, guid-typescript, long, onnxruntime-common, platform, protobufjs, @protobufjs/aspromise, @protobufjs/base64, @protobufjs/codegen, @protobufjs/eventemitter, @protobufjs/fetch, @protobufjs/float, @protobufjs/path, @protobufjs/pool, @protobufjs/utf8, @types/node, undici-types)",
+   "value": " | : not installed",
+   "unit": "",
+   "limit": "MIT/BSD/Apache/ISC/zlib/0BSD/Unlicense",
+   "ok": false
+  },
+  {
+   "area": "models",
+   "name": "licence check catches GPL behind MIT and LGPL, accepts \"MIT OR GPL\" (self-test)",
+   "value": "caught",
+   "unit": "",
+   "limit": "caught",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "every imported npm package is listed in the registry's code list (the licence panel)",
+   "value": " | ",
+   "unit": "",
+   "limit": "all listed",
+   "ok": false
+  },
+  {
+   "area": "models",
+   "name": "code list: every licence permissive or our own implementation",
+   "value": "23 entries",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "onnxruntime-web imported only as types (runtime loaded from cantorium/models/ort/)",
+   "value": "types only",
+   "unit": "",
+   "limit": "types only",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "registry: 9 models with licence, source, size, sha256, nonCommercial, input format; NC → permissive fallback",
+   "value": "complete",
+   "unit": "",
+   "limit": "complete",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "every model's about / attribution (/ reason) text in en, de, pl",
+   "value": "all there",
+   "unit": "",
+   "limit": "all there",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "registry and code list: no GPL/AGPL/LGPL anywhere",
+   "value": "none",
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "public/cantorium/models: 11 model files (586.2 MB with the runtime) — each in the registry with size and sha256",
+   "value": "all registered",
+   "unit": "",
+   "limit": "all registered",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "public/cantorium/models/ort: 6 runtime files = onnxruntime-web 1.31.1 dist (MIT)",
+   "value": "identical",
+   "unit": "",
+   "limit": "identical",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "public/cantorium/models is git-ignored (.gitignore \"*\")",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "registry RUNTIME matches node_modules/onnxruntime-web",
+   "value": "matches",
+   "unit": "",
+   "limit": "matches",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "NC switched off: no NC model is chosen, every task has a path (f0: fcpe, vocoder: tier-b, denoise: deepfilternet3, align: classifier)",
+   "value": "none NC",
+   "unit": "",
+   "limit": "none NC",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "NC allowed (default): tier C and lyrics option A are chosen",
+   "value": "pc-nsf-hifigan, mms-fa",
+   "unit": "",
+   "limit": "pc-nsf-hifigan, mms-fa",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "settings parse field by field (bad backend → auto, unknown ids dropped)",
+   "value": "{\"allowNonCommercial\":false,\"backend\":\"auto\",\"off\":[\"fcpe\"]}",
+   "unit": "",
+   "limit": "NC off, auto, [fcpe]",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget base (no runtime)",
+   "value": 0,
+   "unit": "MB",
+   "limit": "≤ 0 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget f0-live (wasm + swiftf0)",
+   "value": 15.062,
+   "unit": "MB",
+   "limit": "≤ 16 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget f0-offline (wasm + swiftf0, fcpe)",
+   "value": 62.861,
+   "unit": "MB",
+   "limit": "≤ 64 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget f0-robust (webgpu + rmvpe)",
+   "value": 214.72,
+   "unit": "MB",
+   "limit": "≤ 220 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget render-A (no runtime)",
+   "value": 0,
+   "unit": "MB",
+   "limit": "≤ 0 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget render-B (no runtime)",
+   "value": 0,
+   "unit": "MB",
+   "limit": "≤ 0 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget render-C (webgpu + pc-nsf-hifigan)",
+   "value": 85.493,
+   "unit": "MB",
+   "limit": "≤ 90 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget denoise (wasm + deepfilternet3)",
+   "value": 23.517,
+   "unit": "MB",
+   "limit": "≤ 25 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "size budget align-A (webgpu + mms-fa)",
+   "value": 270.33,
+   "unit": "MB",
+   "limit": "≤ 280 MB",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "mixed-radix FFT 960: max error against the direct DFT / round trip",
+   "value": "4.10e-11 / 1.96e-15",
+   "unit": "",
+   "limit": "< 1e-9",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "mixed-radix FFT 960: time per transform",
+   "value": 0.12334,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "archives: ZIP (stored, deflated) and TAR entries read back bit-exact",
+   "value": "exact",
+   "unit": "",
+   "limit": "exact",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "loader sha256 (crypto.subtle) = node:crypto",
+   "value": "equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "Polish romanised with the syllable kept per letter",
+   "value": "zmilujsiez [0001112223]",
+   "unit": "",
+   "limit": "zmilujsiez",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "CTC Viterbi alignment on known emissions",
+   "value": "3-5 8-12 15-15",
+   "unit": "",
+   "limit": "3-5 8-12 15-15",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "CTC: a doubled letter needs a blank between (two spans)",
+   "value": 2,
+   "unit": "spans",
+   "limit": "2",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "DeepFilterNet frame with an identity network: output = input (STFT, ERB, deep filter, chunks)",
+   "value": -153.09,
+   "unit": "dB",
+   "limit": "< −90",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "DeepFilterNet ERB bands: 32 bands, ≥ 2 bins, 481 bins in all",
+   "value": "32 / 2 / 481",
+   "unit": "",
+   "limit": "32 / 2 / 481",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at 45 Hz)",
+   "value": 0.358,
+   "unit": "ct",
+   "limit": "≤ 3 (pitch target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: stable notes within ±3 ct / off by > 50 ct / without pitch (none)",
+   "value": "26 / 0 / 0",
+   "unit": "of 26",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: frames found in the stable parts",
+   "value": 100,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: voicing F-measure / octave errors",
+   "value": "0.995 / 0.00 %",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: vibrato rate / extent error via decompose (max; 0 notes without vibrato found)",
+   "value": "0.019 Hz / 8.9 %",
+   "unit": "",
+   "limit": "±0.2 Hz / ±10 %",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 pyin: time per minute of 48 kHz audio (JS)",
+   "value": 0.30804,
+   "unit": "s/min",
+   "limit": "3 min ≤ 15 s → ≤ 5 s/min",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at 45 Hz)",
+   "value": 29.93,
+   "unit": "ct",
+   "limit": "≤ 3 (pitch target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: stable notes within ±3 ct / off by > 50 ct / without pitch (42 Hz, 45 Hz)",
+   "value": "18 / 0 / 3",
+   "unit": "of 26",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: frames found in the stable parts",
+   "value": 85.447,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: voicing F-measure / octave errors",
+   "value": "0.947 / 0.00 %",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: vibrato rate / extent error via decompose (max; 0 notes without vibrato found)",
+   "value": "0.059 Hz / 47.3 %",
+   "unit": "",
+   "limit": "±0.2 Hz / ±10 %",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 swiftf0: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
+   "value": 1.4412,
+   "unit": "s/min",
+   "limit": "3 min ≤ 15 s → ≤ 5 s/min",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at 45 Hz)",
+   "value": 16.203,
+   "unit": "ct",
+   "limit": "≤ 3 (pitch target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: stable notes within ±3 ct / off by > 50 ct / without pitch (none)",
+   "value": "15 / 1 / 0",
+   "unit": "of 26",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: frames found in the stable parts",
+   "value": 99.48,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: voicing F-measure / octave errors",
+   "value": "0.989 / 1.65 %",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: vibrato rate / extent error via decompose (max; 0 notes without vibrato found)",
+   "value": "0.019 Hz / 38.7 %",
+   "unit": "",
+   "limit": "±0.2 Hz / ±10 %",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 crepe-tiny: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
+   "value": 42.543,
+   "unit": "s/min",
+   "limit": "3 min ≤ 15 s → ≤ 5 s/min",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at 42 Hz)",
+   "value": 28.797,
+   "unit": "ct",
+   "limit": "≤ 3 (pitch target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: stable notes within ±3 ct / off by > 50 ct / without pitch (42 Hz, 1200 Hz)",
+   "value": "19 / 2 / 3",
+   "unit": "of 26",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: frames found in the stable parts",
+   "value": 87.474,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: voicing F-measure / octave errors",
+   "value": "0.950 / 0.00 %",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: vibrato rate / extent error via decompose (max; 0 notes without vibrato found)",
+   "value": "0.017 Hz / 8.9 %",
+   "unit": "",
+   "limit": "±0.2 Hz / ±10 %",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 fcpe: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
+   "value": 5.4426,
+   "unit": "s/min",
+   "limit": "3 min ≤ 15 s → ≤ 5 s/min",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: center error on stable notes 42–1200 Hz (max over notes found and within 50 ct; worst at 45 Hz)",
+   "value": 10.413,
+   "unit": "ct",
+   "limit": "≤ 3 (pitch target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: stable notes within ±3 ct / off by > 50 ct / without pitch (1200 Hz)",
+   "value": "21 / 1 / 1",
+   "unit": "of 26",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: frames found in the stable parts",
+   "value": 91.684,
+   "unit": "%",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: voicing F-measure / octave errors",
+   "value": "0.963 / 0.91 %",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: vibrato rate / extent error via decompose (max; 0 notes without vibrato found)",
+   "value": "0.019 Hz / 8.5 %",
+   "unit": "",
+   "limit": "±0.2 Hz / ±10 %",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "f0 rmvpe: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
+   "value": 16.055,
+   "unit": "s/min",
+   "limit": "3 min ≤ 15 s → ≤ 5 s/min",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "SwiftF0: 30 s windows with context = one pass (max pitch difference, 40 s note)",
+   "value": 0.000068577,
+   "unit": "ct",
+   "limit": "< 0.5",
+   "ok": true
+  },
+  {
+   "area": "models",
+   "name": "tier C (PC-NSF-HiFiGAN): pitch after ±200 ct, vowels a e i o u at 131–262 Hz (max)",
+   "value": 0.057393,
+   "unit": "ct",
+   "limit": "±5",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "tier C: formants F1–F3 (LPC) vs a synthesised reference at the target pitch, ±200 ct (median / worst)",
+   "value": "2.5 % / 168.5 % (o F2)",
+   "unit": "",
+   "limit": "±5 % (tiers A, B target)",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "tier C: formants F1–F3 (LPC) of the output vs the input — formants kept (median / worst)",
+   "value": "1.4 % / 42.3 % (u F1)",
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "tier C: copy synthesis log-spectral distance, voiced frames to 15 kHz (mean)",
+   "value": 10.358,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "tier C: real-time factor, ORT WASM 1 thread (WebGPU is the intended backend)",
+   "value": 1.9315,
+   "unit": "× real time",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (limit 12 dB): noise in the pauses lowered (−45 dBFS noise)",
+   "value": 11.138,
+   "unit": "dB",
+   "limit": "≤ 12–13",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (limit 12 dB): SNR on synthetic sung notes before → after (sample by sample)",
+   "value": "34.1 → 9.5",
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (limit 12 dB): level of the synthetic sung notes against the clean voice",
+   "value": -1.7397,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
+   "value": 3.4287,
+   "unit": "s/min",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (no limit): noise in the pauses lowered (−45 dBFS noise)",
+   "value": 24.281,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (no limit): SNR on synthetic sung notes before → after (sample by sample)",
+   "value": "34.1 → 7.0",
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "denoise DeepFilterNet3 (no limit): level of the synthetic sung notes against the clean voice",
+   "value": -2.1424,
+   "unit": "dB",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "MMS aligner: vowel onset error on synthetic syllables (median; synthetic vowels are not speech)",
+   "value": 60,
+   "unit": "ms",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "MMS aligner: path score (mean log-probability per frame)",
+   "value": -0.13889,
+   "unit": "",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "models",
+   "name": "MMS aligner: time per minute of audio (ORT WASM, 1 thread, 4-bit weights)",
+   "value": 95.436,
+   "unit": "s/min",
+   "limit": "measured",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "codec in use for takes",
+   "value": "flac",
+   "unit": "",
+   "limit": "FLAC 24-bit (agent codec)",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "studio of an area: the oldest studio row of that area, none elsewhere",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "session: 3 tracks and 4 takes saved, reloaded (order, lanes, comp, guide, voice)",
+   "value": "3 tracks, lanes 2/1/1",
+   "unit": "",
+   "limit": "3 tracks, lanes 2/1/1",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "take audio round trip, 24-bit: largest sample difference",
+   "value": 0,
+   "unit": "",
+   "limit": "0 (bit-exact)",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "take audio: stored file = the same audio encoded again (bytes)",
+   "value": "equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "a saved take never changes its audio (file, length, bits, rate refused)",
+   "value": "kept",
+   "unit": "",
+   "limit": "kept",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "take file size per minute (48 kHz mono 24-bit, FLAC)",
+   "value": 5.4157,
+   "unit": "MB",
+   "limit": "WAV 8.6 MB; FLAC about half",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "saving a take, per minute of audio (encode + upload + write, in memory)",
+   "value": 419.27,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "deleting a take removes its file and its lane",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "analysis cache round trip: typed arrays and numbers bit-exact (NaN, -0, Infinity kept)",
+   "value": "equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "analysis cache file per minute of take (gzip, byte-shuffled)",
+   "value": 201.6,
+   "unit": "KiB",
+   "limit": "plain JSON 2562 KiB",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "analysis cache: save time per minute of take",
+   "value": 90.562,
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "analysis cache: same version → cached; other version / none / broken → recompute",
+   "value": "ok; recompute:version; missing; unreadable",
+   "unit": "",
+   "limit": "ok; version; missing; unreadable",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "render key: same edits in another key order → same; other edits or tier → other",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "render cache: 5 renders of a take → the 3 newest kept, 2 files removed",
+   "value": "3 kept, +3 files",
+   "unit": "",
+   "limit": "3 kept, +3 files",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "render cache: a kept render plays back as stored",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "render cache dropped at once (renders are only a cache)",
+   "value": 3,
+   "unit": "files",
+   "limit": "3",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "undo history: 300 steps saved and restored exactly (250 undo, 50 redo)",
+   "value": "equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "undo history entry, 300 steps (as stored, JSON before sealing)",
+   "value": 17.433,
+   "unit": "KiB",
+   "limit": "whole lists 528 KiB; entry max 4 MiB",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "undo history: bytes per step",
+   "value": 59.4,
+   "unit": "B",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "undo history over the entry limit: oldest steps folded, present and redo kept",
+   "value": "48 undo left in 8 KiB",
+   "unit": "",
+   "limit": "present + 50 redo kept",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "debounced history saving: 3 quick changes → 1 write (take + history together)",
+   "value": "1 write(s)",
+   "unit": "",
+   "limit": "1",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "history whose present differs from the take: kept as undo before the take’s edits",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "a score work’s \"recordings in the Cantorium\": its session, computed (nothing stored on the Library side)",
+   "value": "1 session, 4 takes",
+   "unit": "",
+   "limit": "1 session, 4 takes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "score file and room tone read back as stored",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "tracks added at a place, moved, removed; the mix saved over the same entry",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "voice profiles listed by name; removing one clears it from its tracks",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "the studio list: one row per session with its tracks and takes, grouped",
+   "value": "3 tracks, 4 takes",
+   "unit": "",
+   "limit": "3 tracks, 4 takes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "score index for the Library, export file name, export read back (other formats refused)",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "sessions grouped by work and number (natural order, newest first)",
+   "value": "as expected",
+   "unit": "",
+   "limit": "Antyfony:-(5) | Musical:-(6),Nr 2(42),Nr 10(1) | -:-(3)",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "JSON alone → import: the structure, takes left out with a warning each",
+   "value": "3 tracks, 0 takes, 6 warnings",
+   "unit": "",
+   "limit": "3 tracks, 0 takes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "ZIP export → import into a second studio: same documents (ids renamed)",
+   "value": "equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "ZIP export → import: every file bit-for-bit (takes, analysis, room tone, score)",
+   "value": "7 equal",
+   "unit": "",
+   "limit": "equal",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "ZIP export + import of the session (in memory)",
+   "value": 20.039,
+   "unit": "ms",
+   "limit": "ZIP 3117 KiB",
+   "ok": null
+  },
+  {
+   "area": "store",
+   "name": "import keeps the undo histories",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "a newer export version is refused, not guessed",
+   "value": "newerFormat",
+   "unit": "",
+   "limit": "newerFormat",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "publish: a Library recording with the whole and 3 voice tracks, files sealed into the Library",
+   "value": "4 tracks (whole/part/part/part)",
+   "unit": "",
+   "limit": "whole + 3 parts",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "publish: the session records where its mix went (the Library stores no link back)",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "crash recovery: a recovered take saved as a take (its id, its journal), saving again keeps one",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "crash recovery of a cycle take: one take per lane, fixed ids, saving again keeps one of each",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "files follow their entries: none orphaned, none missing; track and session delete take all",
+   "value": "clean",
+   "unit": "",
+   "limit": "clean",
+   "ok": true
+  },
+  {
+   "area": "store",
+   "name": "a document over one envelope (4 MiB) is refused before sending",
+   "value": "tooBig",
+   "unit": "",
+   "limit": "tooBig",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "fixture: bass voice, its notes, the wrong note",
+   "value": "Bas (P4/1), 25 notes, note 9: bar 5 „dum”",
+   "unit": "",
+   "limit": "a bass voice with lyrics",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "bass take analysed (pipeline, end to end)",
+   "value": 0.74996,
+   "unit": "s",
+   "limit": "40 s of singing",
+   "ok": null
+  },
+  {
+   "area": "aibrief",
+   "name": "session: title, work, number, mode, A4, score from the Library (ids only)",
+   "value": "Wieczór / Pieśni wieczorne / Nr 3, score, 440 Hz, library entry-score",
+   "unit": "",
+   "limit": "Wieczór / Pieśni wieczorne / Nr 3, score, 440 Hz, library entry-score",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "bass track: role, score voice, the take that counts (analysed)",
+   "value": "bass, Bas, lane 1 ok",
+   "unit": "",
+   "limit": "bass, Bas, lane 1 ok",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note: its bar and syllable",
+   "value": "bar 5, beat 3, „dum” (dum dum dum), G2",
+   "unit": "",
+   "limit": "bar 5, „dum”",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note: pitch, sung 25 ct flat",
+   "value": -25,
+   "unit": "ct",
+   "limit": "−25 ± 6",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note: onset, sung 40 ms late",
+   "value": 41,
+   "unit": "ms",
+   "limit": "+40 ± 15",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note: the brief rounds the measured values (ct, ms integers)",
+   "value": "-24.76 ct → -25, 40.87 ms → 41",
+   "unit": "",
+   "limit": "integers",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note: open suggestions",
+   "value": "timing clear 41 (onsetLate); pitch clear 25 (pitchFlat)",
+   "unit": "",
+   "limit": "pitch (flat) open",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "a note corrected by hand: the correction and what remains",
+   "value": "fix {\"ct\":10,\"byHand\":true}, ct 0 → 10",
+   "unit": "",
+   "limit": "fix ct +10 by hand, after = ct + 10",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "bass track: notes listed of sung (only those with something to say)",
+   "value": "4 of 25",
+   "unit": "",
+   "limit": "< 25",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "bass track: stats (pitch mean |ct|, onset mean |ms|), open, todo",
+   "value": "1.1 ct, 2.6 ms, open 4 (4 clear), todo 4",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "aibrief",
+   "name": "soprano take without analysis: said as missing",
+   "value": "missing",
+   "unit": "",
+   "limit": "missing",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "analysis of an older version: said as \"version\", no notes",
+   "value": "version",
+   "unit": "",
+   "limit": "version",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "note limit 1: the clearest problem stays, the cut is counted",
+   "value": "1 kept (t24), cut 3",
+   "unit": "",
+   "limit": "1 kept, cut 3",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "snapshot: v 2, part studio, one light entry per session, the brief in studio",
+   "value": "v 2, studio, 1 entry (session)",
+   "unit": "",
+   "limit": "v 2, studio, 1 entry (session)",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "snapshot: no audio, no file id (takes, analyses, score)",
+   "value": "none",
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "aibrief",
+   "name": "snapshot size (JSON, one session, 2 tracks)",
+   "value": 3.3838,
+   "unit": "KiB",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "aibrief",
+   "name": "building the brief: first time / again (digests and score kept per tab)",
+   "value": "8 / 1",
+   "unit": "ms",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "aibrief",
+   "name": "the wrong note in the brief",
+   "value": "{\"id\":\"t9\",\"at\":11.78,\"bar\":\"5\",\"beat\":3,\"syl\":\"dum\",\"words\":\"dum dum dum\",\"pitch\":\"G2\",\"ct\":-25,\"ms\":41,\"endMs\":-93,\"open\":[{\"kind\":\"timing\",\"strength\":\"clear\",\"size\":41,\"conf\":0.84,\"why\":\"onsetLate\",\"values\":{\"ms\":41}},{\"kind\":\"pitch\",\"strength\":\"clear\",\"size\":25,\"conf\":0.84,\"why\":\"pitchFlat\",\"values\":{\"cents\":25}}]}",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "Edge: capabilities (plain page)",
+   "value": "noSab",
+   "unit": "",
+   "limit": "information: gaps on a not isolated page",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "Edge, MessagePort path: take length",
+   "value": 220500,
+   "unit": "frames",
+   "limit": "= 5 s × 44100 (exact frames)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge, MessagePort path: take against the fake microphone",
+   "value": 1,
+   "unit": "corr.",
+   "limit": "≥ 0.99",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge, MessagePort path: worst quarter second (no dropped samples)",
+   "value": 0.9998,
+   "unit": "corr.",
+   "limit": "≥ 0.98 ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge, MessagePort path: storage while recording",
+   "value": "opfs-sync",
+   "unit": "",
+   "limit": "opfs-sync (sync handles in the worker)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: live meters and pitch while recording",
+   "value": 43.2,
+   "unit": "meter posts/s",
+   "limit": "≤ 60/s; pitch frames 495 (438 voiced)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: OfflineAudioContext loopback, 1234 samples (DelayNode)",
+   "value": 1234,
+   "unit": "samples",
+   "limit": "1234 ± 1",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: same loopback through the capture worklet + writer",
+   "value": 1234,
+   "unit": "samples",
+   "limit": "1234 ± 1",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: renderer killed 3 s into a take → recovered from OPFS",
+   "value": 3.0186,
+   "unit": "s",
+   "limit": "≥ 2.57 s (meters said 3.07 s), not complete; found after 0.3 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: recovered take against the fake microphone",
+   "value": 1,
+   "unit": "corr.",
+   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.99994) ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: IndexedDB fallback — recorded and found by the recovery",
+   "value": 88200,
+   "unit": "frames",
+   "limit": "= 2 s × 44100 (exact), bit-exact, complete",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: recovery leaves a take alone while recording and until saved (Web Lock)",
+   "value": "false/false/true",
+   "unit": "offered",
+   "limit": "false/false/true (recording / done, unsaved / studio closed)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: capabilities (COOP/COEP page)",
+   "value": "—",
+   "unit": "",
+   "limit": "information: SharedArrayBuffer available",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "Edge, SharedArrayBuffer ring (COOP/COEP): take length",
+   "value": 220500,
+   "unit": "frames",
+   "limit": "= 5 s × 44100 (exact frames)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge, SharedArrayBuffer ring: take against the fake microphone",
+   "value": 1,
+   "unit": "corr.",
+   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.99986) ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "Edge: errors in the page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: incremental preview laid over the copy = a full preview of the same edits (6 steps, largest sample difference)",
+   "value": 0,
+   "unit": "",
+   "limit": "≤ 1e-6; one note +30 ct: whole 151 ms, Δ 0.0e+0; a second note: incremental 31 ms, Δ 0.0e+0; the first again: incremental 28 ms, Δ 0.0e+0; a level edit: incremental 18 ms, Δ 0.0e+0; a region (whole take again): whole 47 ms, Δ 0.0e+0; a note after the region: incremental 16 ms, Δ 0.0e+0",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: incremental preview of a one-note change (slowest of the incremental steps, Node)",
+   "value": 31.125,
+   "unit": "ms",
+   "limit": "< a whole-take preview (91 ms for 12.8 s)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: keys → actions (undo/redo, play, A/B, tools, nudges, accept/reject, help, zoom)",
+   "value": "16/16",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: pitch tool: snap to the target (±30 ct), else the semitone; whole cents; Alt free",
+   "value": "4/4; drag 1 st → 120 ct, Alt 5 px → 35.7 ct",
+   "unit": "",
+   "limit": "4/4; +120 (lands on 7000); +35.7",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: comp: a phrase taken from another take; its border dragged",
+   "value": "A:0-3 B:3-6 A:6-10",
+   "unit": "",
+   "limit": "A:0-3 B:3-6 A:6-10; moved → A:0-2.5 B:2.5-6 A:6-10",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: studio in memory: 3 tracks, 3 of 4 takes analysed by the analysis worker first",
+   "value": 3,
+   "unit": "takes",
+   "limit": "3; notes 10/10/10, suggestions 7/8/6; 2.0 s ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: Edycja opens: the roll drawn, the notes counted",
+   "value": 0.324,
+   "unit": "s",
+   "limit": "≤ 5 s; 10 notes, 3 frames",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: a take not analysed yet: analysed when the editor asks, progress shown per stage",
+   "value": 5,
+   "unit": "stages seen",
+   "limit": "≥ 2 (decoded → pitch model → pitch traced → pitch tracks joined → saving); then 24 notes in 1.0 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: suggestions panel: grouped by kind, with reason, size and confidence",
+   "value": 11,
+   "unit": "suggestions",
+   "limit": "≥ 1; kinds pitch, interval, level; first: 28 ct sharpClear28 ct73 % sure",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: accept all: the edits and the marks saved with the take",
+   "value": 11,
+   "unit": "accepted",
+   "limit": "= 11; 6 notes edited; saved in 1.8 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: Ctrl+Z takes the acceptance back (edits and marks), Ctrl+Shift+Z brings it again — both saved",
+   "value": "undone / redone",
+   "unit": "",
+   "limit": "undone / redone",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: Ctrl+A, ↑ ↑ ↑, Shift+↑: every note +13 ct, saved",
+   "value": 10,
+   "unit": "notes",
+   "limit": "all 10 at +13 ct (13 ct)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: four undos: back to the untouched take",
+   "value": "untouched",
+   "unit": "",
+   "limit": "untouched",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: pitch tool (key 2), drag one semitone up: snapped onto the next semitone",
+   "value": 123.6,
+   "unit": "ct",
+   "limit": "+50…+150, lands 0.02 ct from a semitone (≤ 0.15); tool center, cursor over the note \"pitch\"",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: pitch tool with Alt: free, no snap",
+   "value": 37,
+   "unit": "ct",
+   "limit": "37 ± 5.3 (one pixel = 5.1 ct); canvas top 128.6875→128.6875, view top 7960.71→7960.71",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: instant preview (tier A) of the last one-note change, in the render worker",
+   "value": 13,
+   "unit": "ms",
+   "limit": "≤ 100 ms and incremental (\"changed notes only, 13 ms\")",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: final render (background, tier B: tier C not installed here)",
+   "value": 74,
+   "unit": "ms",
+   "limit": "≤ 5000 for 13 s (\"rendered with tier B in 74 ms\"); render panel: Instant previewchanged notes only, 13 msFinal renderrendered with tier B in 74 msRenderer per noteA: 2 notesTier C (neural)not installed or not allowed — tier B",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: A/B: B pressed → the original at the output, sample for sample (largest difference over 2.1 s)",
+   "value": "-Infinity",
+   "unit": "dBFS",
+   "limit": "≤ −120 (exact); button \"B: corrected\" → aria-pressed true; 157184 samples recorded, peak 0.720; 0 swaps while recording; shift -142080; worst at -1.000 s, 0 samples differ from -1.000 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: A/B: B again → the corrected take: differs inside the edited note, equal outside it",
+   "value": "-22.4 / −∞",
+   "unit": "dB rms inside / max outside",
+   "limit": "inside > −40, outside ≤ −120; 163712 samples, 0 swaps, shift -142080; matched loudness off for this one; outside: 0 samples differ, worst at -1.000 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: a preview arriving while playing: taken over on the same time line (unedited stretch across the swap)",
+   "value": -125.41,
+   "unit": "dBFS",
+   "limit": "≤ −100 (a 12 ms crossfade of equal samples), ≥ 1 swap while recording (1); shift -142080",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: S splits the selected note at the playhead (one note more), Ctrl+Z joins it again",
+   "value": 11,
+   "unit": "notes",
+   "limit": "one more than before; undone true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: lasso on empty ground selects the notes inside it",
+   "value": 4,
+   "unit": "notes",
+   "limit": "4 (the first four, 0.3–5.2 s)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: note panel for the selection: the values as numbers",
+   "value": 11,
+   "unit": "fields",
+   "limit": "≥ 8",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: macro \"center\" at 100 %: the affected notes shown, applied in one step, one undo takes it back",
+   "value": 10,
+   "unit": "notes edited",
+   "limit": "> 2; \"8 notes change\"; undone true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: takes scored per phrase; Auto-comp written to the track",
+   "value": 1,
+   "unit": "segments",
+   "limit": "≥ 1; 1 phrases in the table; 1:0.0–13.0",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: \"Fit to the guide\": the double warped onto the lead (withWarp), undoable",
+   "value": "kept",
+   "unit": "warp points",
+   "limit": "> 0; aligned true; undone true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: undo survives leaving the editor (history kept with the take)",
+   "value": "yes",
+   "unit": "",
+   "limit": "undo enabled after the reload and it works (2 → 1 edited notes)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: ? opens the shortcuts sheet, Esc closes it",
+   "value": 24,
+   "unit": "shortcuts",
+   "limit": "≥ 20; closed true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: phone (390 px): listen and accept, no tools, a calm note, no sideways scrolling",
+   "value": "1 tab, tools hidden",
+   "unit": "",
+   "limit": "1 tab, tools hidden, note shown, page 390 px ≤ 391, a suggestion accepted and saved (true)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: without write access: only the select tool, no accept buttons, a note says why",
+   "value": "1 tool, 0 accept buttons",
+   "unit": "",
+   "limit": "1, 0; \"Preview…You can listen and look; changes need write access to this studio.\"",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: the editor in Polish",
+   "value": "yes",
+   "unit": "",
+   "limit": "Odtwórz, Pętla (OdtwórzB: poprawionePętlaZaznaczWysokośćDryfWibratoPrzejścieCzasPodzie)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: errors in the page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: screenshots",
+   "value": "C:\\Users\\AKM~1.LAP\\AppData\\Local\\Temp\\cantorium-shots\\ui-edit",
+   "unit": "",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: demo (4 voices × 20 s), integrated loudness",
+   "value": -14,
+   "unit": "LUFS",
+   "limit": "−14 ± 0.5",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: demo, true peak",
+   "value": -1.609,
+   "unit": "dBTP",
+   "limit": "≤ −1.0 (+0.1)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: first mix (every chain runs)",
+   "value": 1112.1,
+   "unit": "ms",
+   "limit": "≤ 3000 for 4 × 20 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: a fader and a pan moved — no chain runs again",
+   "value": 270.07,
+   "unit": "ms",
+   "limit": "≤ first mix / 2 (1112 ms), 0 chains run",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: demo as WAV 24-bit / 48 kHz, measured on the file",
+   "value": -14,
+   "unit": "LUFS",
+   "limit": "−14 ± 0.5; 24-bit, 48000 Hz",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: demo as WAV, true peak on the file",
+   "value": -1.609,
+   "unit": "dBTP",
+   "limit": "≤ −1.0 (+0.1)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: demo as FLAC 24-bit, true peak on the file",
+   "value": -1.609,
+   "unit": "dBTP",
+   "limit": "≤ −1.0 (+0.1); 24-bit",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: demo as MP3 320 kbps (own encoder)",
+   "value": 320.8,
+   "unit": "kbps",
+   "limit": "320 ± 10 over the mix (22.02 s with the tails, 863 KiB); encoded in 438 ms",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: master, integrated loudness (no normalisation)",
+   "value": -14.748,
+   "unit": "LUFS",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: mix engine: master, true peak against the ceiling",
+   "value": -2.3574,
+   "unit": "dBTP",
+   "limit": "≤ -1 (+0.05); limiter cut 0.00 dB; gain 0.00 dB",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: master 12 dB hotter: turned down by gain only, transients kept",
+   "value": -10.643,
+   "unit": "dB",
+   "limit": "< 0, true peak -1.00 dBTP ≤ ceiling, limiter 0",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: solo the bass = every other track muted (largest sample difference)",
+   "value": 0,
+   "unit": "",
+   "limit": "0 (both 22.02 s)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: comp: equal-power crossfade at a cut, largest sample step",
+   "value": 0.085545,
+   "unit": "",
+   "limit": "≤ the take's own largest step (0.2128)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: VP onto the grid (100 %, eighths): onset after the move",
+   "value": 0,
+   "unit": "ms off",
+   "limit": "≤ 1 ms (from ±20–25 ms)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: VP onto the grid (50 %): half the way",
+   "value": 0.5,
+   "unit": "",
+   "limit": "0.5",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: denoise preview: cut into the voice (same / −6 dB / pauses gated)",
+   "value": "0.00 / 6.02 / 0.00",
+   "unit": "dB",
+   "limit": "0 / 6.02 / < 1",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: deviation CSV: BOM, header of 16, one line per note, quoted cells",
+   "value": "2 lines",
+   "unit": "",
+   "limit": "2 notes; n2: 30 ct → 0 ct after the correction, accepted",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix: MIDI of the corrected notes: format 1, a tempo track and one per voice",
+   "value": 3,
+   "unit": "tracks",
+   "limit": "MThd, 3 tracks (tempo + 2 voices)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: studio in memory: 4 tracks, 5 takes analysed by the analysis worker",
+   "value": 5,
+   "unit": "takes",
+   "limit": "5; notes 12/12/12/62/13; 4.3 s ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: first mix on the page (open → loudness shown)",
+   "value": 3.135,
+   "unit": "s",
+   "limit": "≤ 20 s; -14 LUFS, -1.61 dBTP",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: demo target as shown",
+   "value": -14,
+   "unit": "LUFS",
+   "limit": "−14 ± 0.5, true peak ≤ −0.9",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: the corrected alto: rendered by the render client, then mixed",
+   "value": "corrected",
+   "unit": "",
+   "limit": "corrected (else \"unrendered\" is shown); all: raw corrected raw raw raw",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: play (a real tap): the mix plays, the bus meter moves",
+   "value": 0.89895,
+   "unit": "level 0…1",
+   "limit": "> 0 while playing; time 0:01.0 / 0:18.0",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: a fader moved while playing (master): heard without stopping",
+   "value": 897,
+   "unit": "ms",
+   "limit": "≤ 1500 ms from the move to the new mix; -14.52 → -16.78 LUFS; still playing",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: master: no normalisation, true peak under the ceiling",
+   "value": -4.06,
+   "unit": "dBTP",
+   "limit": "≤ −0.95",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: denoise model not installed here: only the chain's own gating, no choice offered",
+   "value": "gating",
+   "unit": "",
+   "limit": "gating (the model appears once installed and allowed)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: VP in a free session: the grid says why it cannot move the hits",
+   "value": "note shown",
+   "unit": "",
+   "limit": "note shown, the slider off",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: phone (390 px): strips as rows, the chains wait for a bigger screen (a calm note)",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes, no sideways scrolling (page 390 px wide)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: \"File → Export…\" opens the exports",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export demo WAV: loudness of the file",
+   "value": -14,
+   "unit": "LUFS",
+   "limit": "−14 ± 0.5; 24-bit 48000 Hz, -1.61 dBTP, Ave-verum-test-demo.wav",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export demo MP3 320: loudness of the decoded file",
+   "value": -14.024,
+   "unit": "LUFS",
+   "limit": "−14 ± 0.6; 321 kbps, true peak -1.61 dBTP (information)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export master WAV: true peak of the file",
+   "value": -2.1331,
+   "unit": "dBTP",
+   "limit": "≤ −0.95 (the ceiling, by gain); -14.52 LUFS",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export master FLAC 24-bit",
+   "value": 24,
+   "unit": "bit",
+   "limit": "24, 48 kHz, 18.0 s, -14.52 LUFS",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export stems: one ZIP, a stem per track",
+   "value": 4,
+   "unit": "files",
+   "limit": "4; 18.4 MB",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export a take dry and processed (WAV 24-bit, 48 kHz)",
+   "value": "16.0 s / 16.0 s",
+   "unit": "",
+   "limit": "both mono 24-bit; 10 take buttons (5 takes × 2)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export MIDI of the corrected notes",
+   "value": 5,
+   "unit": "tracks",
+   "limit": "5 (tempo + 4 voices)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: export the deviation report (CSV)",
+   "value": 112,
+   "unit": "lines",
+   "limit": "header + one per sung note, UTF-8 BOM, CRLF; Track,Take,In the mix,Note,Time (s),Bar,Beat,Syllable,Target",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: report to print: a table and a pitch chart per track",
+   "value": 3,
+   "unit": "charts",
+   "limit": "≥ 3 (VP has no pitch); rows 111",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: session as ZIP: session.json and every file",
+   "value": 11,
+   "unit": "files",
+   "limit": "≥ 1 + 5 takes + analyses; 6.9 MB",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: import the ZIP again (the window of the studio home): a new session, same tracks and takes",
+   "value": "4 tracks, 5 takes",
+   "unit": "",
+   "limit": "= 4 tracks, 5 takes; warnings none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: publish to a Library: a recording with the whole and a stem per voice",
+   "value": 5,
+   "unit": "tracks",
+   "limit": "5 (Whole, Sopran, Alt, Bas, Beatbox); link #/workspace/library/library-ui/01a2addb-b464-76ed-a4e0-a0952213ee8a",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: licences page: never leaves the browser, the models manager, the size budget",
+   "value": 9,
+   "unit": "tiers",
+   "limit": "9; models panel mounted true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: the mixer in Polish",
+   "value": "yes",
+   "unit": "",
+   "limit": "Odtwórz, Plik (Odtwórz0:00.0 / 0:18.0−14,0 LUFS · −1,6 dBTPDemo: doprowadzo)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: errors in the page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-mix Edge: screenshots",
+   "value": "C:\\Users\\AKM~1.LAP\\AppData\\Local\\Temp\\cantorium-shots\\ui-mix",
+   "unit": "",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: errors in words (en): store 16, score 9, import 4, browser 6",
+   "value": 35,
+   "unit": "of 35",
+   "limit": "all, no key or {placeholder} left; tooBig: “Too large to save: 5.0 MB (at most 4.0 MB).”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: errors in words (de): store 16, score 9, import 4, browser 6",
+   "value": 35,
+   "unit": "of 35",
+   "limit": "all, no key or {placeholder} left; tooBig: “Zu groß zum Speichern: 5.0 MB (höchstens 4.0 MB).”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: errors in words (pl): store 16, score 9, import 4, browser 6",
+   "value": 35,
+   "unit": "of 35",
+   "limit": "all, no key or {placeholder} left; tooBig: “Za duże do zapisania: 5.0 MB (najwyżej 4.0 MB).”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: new session from the quartet fixture: one track per voice, roles from the names",
+   "value": 5,
+   "unit": "tracks",
+   "limit": "5: Sopran, Alt, Tenor, Bas, VP — got Sopran, Alt, Tenor, Bas, VP (lead, harmony, harmony, bass, vp); title “Wieczór — Kwartet próbny”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: practice scoring: exact / 30 ct high / an octave low / silent (hit-near-miss)",
+   "value": "40-0-0 / 0-40-0 / 40-0-0 / 0-0-40",
+   "unit": "of 40",
+   "limit": "all hit / all near / all hit (folded) / all miss; 2 phrases; ±25/±50 ct",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio: transport loop: wrap 1/5/7/10.5 s in 2–6 s; regions cleaned",
+   "value": "1 / 5 / 3 / 2.5",
+   "unit": "s",
+   "limit": "1 / 5 / 3 / 2.5; reversed → ordered, too short → none, past the end → cut ([{\"from\":2,\"to\":6},null,{\"from\":90,\"to\":100}])",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the studio list: two studios in two areas, the read-only one marked",
+   "value": 2,
+   "unit": "studios",
+   "limit": "2: Choir studioParish choir · changed 24 Dec 2026 | Quartet studioVocal quartet · changed 20 Dec 2026 · read only",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: a studio can be founded in the area without one (one per area)",
+   "value": "offered",
+   "unit": "",
+   "limit": "offered (Youth group or a private area)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: studio home: sessions grouped by work (A–Z, without a work last), then number",
+   "value": "3 works",
+   "unit": "",
+   "limit": "Christmas carols [—: Silent night] / Missa brevis [No. 1: Agnus Dei, Kyrie; No. 2: Gloria] / Without a work [—: Warm-up] — got Christmas carols [—: Silent night] / Missa brevis [No. 1: Agnus Dei, Kyrie; No. 2: Gloria] / Without a work [—: Warm-up]",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: a session row: tracks, takes, when",
+   "value": "free singing · 4 tracks · 1 take · changed 1 Jan, 01:00",
+   "unit": "",
+   "limit": "the Kyrie: 4 tracks · 1 take",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: new session: the quartet MusicXML gives 5 voices with roles",
+   "value": 5,
+   "unit": "voices",
+   "limit": "Sopran, Alt, Tenor, Bas, VP — got Sopran, Alt, Tenor, Bas, VP (lead, harmony, harmony, bass, vp); title “Wieczór — Kwartet próbny”;  “Wieczór — Kwartet próbny”: 5 voices.",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: create: the session with its score, 6 tracks (a double guided by the soprano)",
+   "value": "6 tracks",
+   "unit": "",
+   "limit": "6 in 0.1 s; score cantorium-quartet.musicxml; double: {\"track\":\"01a2addb-f8fc-7fd4-aa64-c95fb433916a\",\"tightness\":0.6,\"endings\":true,\"consonants\":true}",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the session frame: three tabs, recording first, the tracks listed",
+   "value": "Recording / Editing / Mix",
+   "unit": "",
+   "limit": "Recording / Editing / Mix, record mode with 6 tracks",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the tabs switch the mode (one transport stays)",
+   "value": "mix / edit / record",
+   "unit": "",
+   "limit": "mix / edit / record; errors of the other modes (theirs): none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: room tone before the first take: recorded and kept with the session",
+   "value": "kept",
+   "unit": "",
+   "limit": "kept in 5.3 s; the fake microphone sings, so the noise warning came (kept anyway)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the input meter with the microphone open",
+   "value": -6.5,
+   "unit": "dBFS peak",
+   "limit": "a level shows (peak −6.5 · RMS −12.7 dBFS)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: record: the button names the armed track and the take number",
+   "value": " Record take 1 on Sopran",
+   "unit": "",
+   "limit": "Record take 1 on Sopran",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: a take of 4 s of music (stopped at session time ≥ 4 s), the count-in kept before 0",
+   "value": 4.916,
+   "unit": "s of music",
+   "limit": "≥ 4, ends where stopped (4.95 s ± 0.35); starts at -2.671 s (count-in −2.61 s − latency); 7.59 s in all; recording began 0.5 s after the tap",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the take appears in the soprano's lane",
+   "value": "yes",
+   "unit": "",
+   "limit": "saved and drawn 0.5 s after stop; after-take box “Take saved”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: after the take the same track stays armed (a retake is next)",
+   "value": " Record take 2 on Sopran",
+   "unit": "",
+   "limit": "Record take 2 on Sopran",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the take: voice present, latency from the browser (not calibrated), bleed measured",
+   "value": "-1.1 dBFS",
+   "unit": "peak",
+   "limit": "peak > −40; latency 62.0 ms, calibrated false; bleed {\"correlation\":0.006710334319620924,\"removed\":false}; karaoke true",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the new take analysed in the background (real analysis worker)",
+   "value": "done",
+   "unit": "",
+   "limit": "done (the tag goes); ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: errors while recording and saving",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: after a saved take nothing is offered for recovery (capture discarded)",
+   "value": "nothing",
+   "unit": "",
+   "limit": "nothing",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: devices: permission, input open, headphones, level check",
+   "value": "ok/ok/ok/warn",
+   "unit": "",
+   "limit": "ok/ok/ok/ok or warn; level advice “A little loud (peaks at -1.1 dBFS). Turn the input gain down by about 11 dB.” after 9.1 s",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the ready check: 12 items; latency not measured here, so not ready",
+   "value": 12,
+   "unit": "items",
+   "limit": "12; browser:ok permission:ok input:ok output:ok sampleRate:ok calibration:todo drift:warn headphones:ok level:warn roomTone:todo storage:ok persistent:warn; “ 2 things are still open.”",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: devices on a phone: a calm note, the browser's gaps and the ready list",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes; no sideways scrolling (390 px)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: errors on the devices page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: practice: sing along with live scoring, nothing stored",
+   "value": "So far: 5 on pitch, 0 close, 31 off of 36 notes.",
+   "unit": "",
+   "limit": "a phrase scored while singing (Phrase 1: 5 of 36 notes on pitch · on average 142 cents low); takes 2 → 2 (unchanged)",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: errors in practice",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: phone (390 px): no sideways scrolling on the list, home, dialog and session",
+   "value": "390/390/390/390",
+   "unit": "px",
+   "limit": "≤ 391 each",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: the studio home in Polish (plurals)",
+   "value": "Nowa sesja",
+   "unit": "",
+   "limit": "Nowa sesja; swobodny śpiew · 4 ścieżki · 0 ujęć · zmienione 1 sty, 01:00",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: errors in the Polish page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-studio Edge: screenshots",
+   "value": "C:\\Users\\AKM~1.LAP\\AppData\\Local\\Temp\\cantorium-shots\\ui-studio",
+   "unit": "",
+   "limit": "information",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: studio: 8 tracks × 5 min, one take analysed in the analysis worker",
+   "value": 5.4311,
+   "unit": "s",
+   "limit": "information (§10: a 3-minute take ≤ 15 s, so ≈ 25 s for 5 min); 244 notes, 60001 f0 frames, 154 suggestions; synth 2.8 s, saving 8 takes 16.0 s",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: Edycja open with 8 analysed tracks",
+   "value": 1.882,
+   "unit": "s",
+   "limit": "information; 9 frames drawn, tiles painted/scaled 0/0",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: idle frame interval (the machine with the other checks running)",
+   "value": 16.8,
+   "unit": "ms p95",
+   "limit": "information; p50 16.7 ms, max 16.8 ms over 91 frames; 16 logical CPUs",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: the browser's GPU",
+   "value": "software",
+   "unit": "",
+   "limit": "information; ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) — so the roll draws on CPU canvases (an emulated GPU canvas measured 117 ms p50 per frame here)",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: the machine while measuring (this browser, the other agents' checks and everything else)",
+   "value": 80,
+   "unit": "% of the CPUs busy",
+   "limit": "information; 16 logical CPUs — the frame times below are measured under this load",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: scrolling and zooming 8 × 5 min (one wheel event per frame): frame time",
+   "value": 33.3,
+   "unit": "ms p95",
+   "limit": "≤ 16.7; p50 16.7 ms, 46 of 372 frames over 25 ms; this browser's floor (a bare canvas of the roll's size filled every frame) p50 16.7 / p95 16.8 ms",
+   "ok": false
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: the same: the editor's main-thread work per frame (event, roll draw, layout and paint on the page's thread)",
+   "value": 19,
+   "unit": "ms p95",
+   "limit": "≤ 16.7; p50 6.6 ms, max 27.0 ms over 372 frames (372 events)",
+   "ok": false
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: the same: the roll's own draw (tiles of the 7 dimmed tracks + the selected one live)",
+   "value": 8.1,
+   "unit": "ms p95",
+   "limit": "information; p50 1.6 ms, max 13.3 ms over 231 draws",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: the same by gesture: frame time p50/p95 ms",
+   "value": 6,
+   "unit": "gestures",
+   "limit": "information; zoom in 16.7/83.3 (work 20.2, draw 8.1, 10 tiles painted); scroll 16.7/33.3 (work 15.6, draw 5.2, 22 tiles painted); zoom 16.7/33.4 (work 22.4, draw 10.8, 46 tiles painted); pitch scroll 16.7/16.8 (work 9.0, draw 2.3, 4 tiles painted); pitch zoom 16.7/33.4 (work 16.1, draw 6.3, 32 tiles painted); scroll back 16.7/16.7 (work 12.3, draw 4.9, 18 tiles painted)",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: real wheel input (CDP, scroll and Ctrl-zoom alternating): frame interval",
+   "value": 16.8,
+   "unit": "ms p95",
+   "limit": "information; p50 16.7 ms, max 33.3 ms over 150 frames",
+   "ok": null
+  },
+  {
+   "area": "perf",
+   "name": "perf-edit: errors in the page",
+   "value": 0,
+   "unit": "",
+   "limit": "none",
+   "ok": true
+  }
+ ]
+}

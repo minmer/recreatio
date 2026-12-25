@@ -1,0 +1,234 @@
+{
+  "record": {
+    "phone": "Ein Telefon nimmt grobe Takes auf: gut für Ideen und zum Üben. Für das Studio nimm einen Computer mit Kopfhörern.",
+    "readOnly": "Du kannst hier zuhören; Aufnehmen braucht Schreibrecht im Bereich.",
+    "record": "Take {n} auf {name} aufnehmen",
+    "stop": "Stopp",
+    "recording": "{name} wird aufgenommen…",
+    "recordingCycle": "{name} wird im Zyklus aufgenommen: jeder Durchgang wird eine eigene Bahn…",
+    "recordingPunch": "Punch-in auf {name}…",
+    "fromPlayhead": "Beginnt an der Abspielposition, mit Einzählen und Vorlauf.",
+    "willPunch": "Punch: nur die Schleife ersetzt, was darunter liegt.",
+    "willCycle": "Zyklus: die Schleife immer wieder, eine Bahn je Durchgang."
+  },
+  "input": {
+    "title": "Eingang",
+    "input": "Eingang",
+    "output": "Ausgang (Kopfhörer)",
+    "channel": "Kanal",
+    "channelN": "Kanal {n}",
+    "default": "Systemstandard",
+    "inputN": "Eingang {n}",
+    "outputN": "Ausgang {n}",
+    "open": "Das Mikrofon öffnen",
+    "close": "Das Mikrofon schließen",
+    "rate": "{khz} kHz",
+    "calibrated": "Latenz {ms} ms (kalibriert)",
+    "uncalibrated": "nicht kalibriert: die Schätzung des Browsers ({ms} ms) wird verwendet."
+  },
+  "meter": {
+    "label": "Eingangspegel",
+    "numbers": "Spitze {peak} · RMS {rms} · True Peak {tp} dBFS",
+    "numbersIdle": "Spitze {peak} · RMS {rms} dBFS",
+    "clip": "CLIP",
+    "clipReset": "Übersteuerungsmarke: klicken zum Zurücksetzen"
+  },
+  "karaoke": {
+    "label": "Noten und Live-Tonhöhe von {name}",
+    "noNotes": "Keine Noten für diese Stimme: nur die Live-Tonhöhenlinie."
+  },
+  "tracks": {
+    "title": "Spuren",
+    "add": "Spur hinzufügen",
+    "none": "Noch keine Spuren.",
+    "newName": "{role} {n}",
+    "voice": "Notenstimme",
+    "arm": "Scharf schalten",
+    "armed": "Scharf",
+    "armHint": "Der Take wird in die scharf geschaltete Spur aufgenommen",
+    "monitor": "Mithören",
+    "monitorHint": "Dich selbst über den Browser hören (direktes Mithören am Audio-Interface ist besser)",
+    "menu": "Mehr: {name}",
+    "remove": "Die Spur entfernen",
+    "removeTitle": "„{name}“ entfernen?",
+    "removeBody": {
+      "one": "Die Spur und ihr {count} Take werden für alle im Bereich gelöscht.",
+      "other": "Die Spur und ihre {count} Takes werden für alle im Bereich gelöscht."
+    }
+  },
+  "lanes": {
+    "none": "Noch keine Takes.",
+    "number": "#{n}",
+    "play": "Take {n} abspielen",
+    "meta": "bei {at} · {length}",
+    "clipped": "übersteuert",
+    "bleed": "Übersprechen {percent} %",
+    "bleedRemoved": "Übersprechen entfernt",
+    "bleedHint": "Wie viel der Kopfhörermischung das Mikrofon erreicht hat",
+    "plays": "spielt",
+    "note": "Notiz",
+    "editNote": "Eine Notiz schreiben",
+    "usePlay": "Diesen Take spielen",
+    "menu": "Mehr: Take {n}",
+    "deleteTitle": "Take {n} löschen?",
+    "deleteBody": "Sein Audio wird für alle im Bereich gelöscht. Das lässt sich nicht rückgängig machen.",
+    "analysis": {
+      "queued": "Analyse wartet",
+      "running": "wird analysiert",
+      "done": "analysiert",
+      "failed": "Analyse fehlgeschlagen",
+      "unavailable": "wird beim Öffnen analysiert"
+    }
+  },
+  "phones": {
+    "title": "Kopfhörermischung und Take-Optionen",
+    "mix": "In den Kopfhörern",
+    "level": "{what}: {db} dB",
+    "guide": "Die anderen Stimmen (Führung)",
+    "ownGuide": "Meine eigene Stimme als Führung",
+    "ownGuideNote": "Standardmäßig aus: die Führung der Stimme, die du singst.",
+    "ownGuideLevel": "Meine eigene Führung",
+    "tracks": "Aufgenommene Spuren",
+    "reference": "Bezugston",
+    "referenceNote": "Der erste Ton deiner Stimme, vor dem Einzählen.",
+    "monitor": "Mithörpegel",
+    "take": "Der Take",
+    "countIn": {
+      "one": "Einzählen {count} Takt, Vorlauf {s} s (Einstellungen der Sitzung).",
+      "other": "Einzählen {count} Takte, Vorlauf {s} s (Einstellungen der Sitzung)."
+    },
+    "punch": "Punch-in",
+    "punchNote": "Nur die Schleife wird ersetzt, mit kurzen Überblendungen.",
+    "cycle": "Zyklus",
+    "cycleNote": "Wiederholt die Schleife; jeder Durchgang wird eine eigene Bahn.",
+    "needsLoop": "Lege zuerst eine Schleife in der Transportleiste fest.",
+    "passes": "Durchgänge",
+    "untilStopped": "bis zum Stopp",
+    "passesN": {
+      "one": "{count} Durchgang",
+      "other": "{count} Durchgänge"
+    },
+    "autoStop": "Nach Stille stoppen",
+    "autoStopOff": "aus",
+    "autoStopS": "nach {s} s"
+  },
+  "roomTone": {
+    "title": "Raumton",
+    "lede": "Vor dem ersten Take: {s} Sekunden des stillen Raums. Bleib still; die Bereinigung lernt daraus das Rauschen.",
+    "openAndRecord": "Mikrofon öffnen und aufnehmen",
+    "record": "Den Raumton aufnehmen",
+    "again": "Noch einmal aufnehmen",
+    "keepAnyway": "Trotzdem behalten",
+    "skip": "Jetzt nicht"
+  },
+  "after": {
+    "saving": {
+      "one": "Der Take wird gespeichert",
+      "other": "{count} Bahnen werden gespeichert"
+    },
+    "saved": {
+      "one": "Take gespeichert",
+      "other": "{count} Bahnen gespeichert"
+    },
+    "failed": {
+      "one": "Der Take konnte nicht gespeichert werden",
+      "other": "Die {count} Bahnen konnten nicht gespeichert werden"
+    },
+    "failedBody": "{why} Der Take bleibt auf diesem Computer; die Seite des Studios bietet an, ihn erneut zu speichern.",
+    "progress": "{pct} % gespeichert",
+    "dropped": "{ms} ms konnten nicht rechtzeitig weitergegeben werden und fehlen.",
+    "missing": "{ms} ms wurden mit Stille gefüllt.",
+    "lanes": {
+      "one": "Der Zyklus ergab {count} Bahn.",
+      "other": "Der Zyklus ergab {count} Bahnen, eine je Durchgang."
+    },
+    "pass": "Durchgang {n}",
+    "removeBleed": "Das Übersprechen entfernen",
+    "keep": "So behalten, wie aufgenommen",
+    "cleaned": "Ein bereinigter Take wurde neben dem Original gespeichert; er spielt jetzt.",
+    "cleanedNote": "Übersprechen entfernt"
+  },
+  "devices": {
+    "title": "Geräte",
+    "lede": "Wähle den Eingang und die Kopfhörer, miss die Latenz und prüfe, ob alles bereit ist.",
+    "phone": "Kalibrieren braucht einen Computer mit Kopfhörern. Auf einem Telefon kannst du üben und grobe Takes aufnehmen; die Latenzschätzung des Browsers wird verwendet.",
+    "step": "{n}.",
+    "permissionTitle": "Mikrofonfreigabe",
+    "allow": "Das Mikrofon erlauben",
+    "devicesTitle": "Eingang und Ausgang",
+    "pickOutput": "Die Kopfhörer wählen",
+    "opened": "Eingang offen: {khz} kHz, {channels} Kanäle.",
+    "headphonesTitle": "Geschlossene Kopfhörer",
+    "headphones": "Ich trage geschlossene Kopfhörer",
+    "headphonesNote": "Führung und Klick dürfen das Mikrofon nicht erreichen. Offene Kopfhörer oder Lautsprecher sprechen in jeden Take über.",
+    "levelTitle": "Pegel",
+    "levelLede": "Singe {s} Sekunden lang deine lauteste Phrase; der Rat zielt auf Spitzen um −12 dBFS.",
+    "levelRun": "Den Pegel prüfen ({s} s)",
+    "latencyTitle": "Latenz",
+    "latencyLede": "Ein Testsignal läuft {runs}-mal vom Ausgang zurück in den Eingang: halte eine Kopfhörermuschel ans Mikrofon oder verbinde Ausgang und Eingang mit einem Kabel. Der Median wird behalten; die Streuung zeigt, wie stabil er ist.",
+    "latencyRun": "Die Latenz messen",
+    "run": "Lauf {n}: {ms} ms (Klarheit {clarity} %)",
+    "measuring": "Es wird gemessen",
+    "drift": "Auch die Taktdrift prüfen ({s} s)",
+    "driftNote": "Nur für getrennte Ein- und Ausgabegeräte: ihre Takte können auseinanderlaufen. Der Test spielt {s} Sekunden Rauschen.",
+    "driftResult": "Taktdrift {ppm} ppm (Sicherheit {confidence} %).",
+    "roomLede": "Drei Sekunden des stillen Raums: das Grundrauschen dieses Ortes.",
+    "browserTitle": "Dieser Browser und sein Speicher",
+    "noGaps": "Es fehlt nichts.",
+    "storage": "Speicher: {used} MB belegt, {free} MB frei.",
+    "persist": "Den Browser bitten, die Daten des Studios zu behalten",
+    "readyTitle": "Alles bereit?",
+    "ready": "Alles ist bereit für die Aufnahme.",
+    "notReady": {
+      "one": "{count} Punkt ist noch offen.",
+      "other": "{count} Punkte sind noch offen."
+    },
+    "optional": "optional",
+    "toStep": "Zum Schritt",
+    "state": {
+      "ok": "ok",
+      "warn": "Warnung",
+      "fail": "fehlgeschlagen",
+      "todo": "offen"
+    },
+    "item": {
+      "browser": "Browser",
+      "permission": "Freigabe",
+      "input": "Eingang",
+      "output": "Ausgang",
+      "sampleRate": "Abtastrate",
+      "calibration": "Latenz",
+      "drift": "Taktdrift",
+      "headphones": "Kopfhörer",
+      "level": "Pegel",
+      "roomTone": "Raumton",
+      "storage": "Speicher",
+      "persistent": "Daten behalten"
+    }
+  },
+  "practice": {
+    "title": "Üben",
+    "lede": "Singe mit der Führung und sieh deine Tonhöhe live. Nichts wird gespeichert.",
+    "session": "Sitzung",
+    "free": "Frei (ohne Noten)",
+    "voice": "Stimme",
+    "speed": "Tempo",
+    "speedN": "{pct} %",
+    "guide": "Die Führung meiner Stimme hören",
+    "others": "Die anderen Stimmen hören",
+    "start": "Start",
+    "stop": "Stopp",
+    "nothingStored": "Üben bleibt nur im Speicher und wird am Ende vergessen.",
+    "legend": "Getroffen: innerhalb ±{hit} Cent · nah: innerhalb ±{near} Cent.",
+    "total": {
+      "one": "Bisher: {hit} getroffen, {near} nah, {miss} daneben von {count} Ton.",
+      "other": "Bisher: {hit} getroffen, {near} nah, {miss} daneben von {count} Tönen."
+    },
+    "phrase": {
+      "one": "Phrase {n}: {hit} von {count} Ton getroffen",
+      "other": "Phrase {n}: {hit} von {count} Tönen getroffen"
+    },
+    "sharp": "im Mittel {cents} Cent zu hoch",
+    "flat": "im Mittel {cents} Cent zu tief"
+  }
+}

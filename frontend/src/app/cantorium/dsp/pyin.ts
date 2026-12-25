@@ -14,10 +14,15 @@
  *   4. refinement the period again at the FULL rate around that candidate with a window of two periods (at least 4 ms, at most
  *                 25 ms), a parabola through the minimum (`refineLag`): sub-cent precision on stable notes, and a span short enough
  *                 not to smooth vibrato (no median filter anywhere). A frame whose refined span is aperiodic (ap > 0.5 — a window
- *                 that straddles an onset or a consonant) is unvoiced.
+ *                 that straddles an onset or a consonant) is unvoiced;
+ *   5. edges      the search window straddles an onset for ~ 10–15 ms after the vowel starts; the frames before a voiced run (and
+ *                 after it) join it, up to 40 ms, while their two-period span stays periodic (ap ≤ 0.25) at the run's pitch
+ *                 (±50 ct) — voicing then starts within ~ 5 ms of where the voice reaches a fifth of its level.
  *
- * Output at `hop` from t = i·hop: cents on the MIDI scale at `a4`, NaN when unvoiced; `voiced` = the voicing posterior; `conf` =
- * voicing posterior × periodicity of the refined span (exp(−ap / 0.15)), 0 when unvoiced — so a fusion can weight by it.
+ * Output at `hop` from t = i·hop: cents on the MIDI scale at `a4`, NaN when unvoiced; `voiced` = the voicing posterior (≥ 0.5
+ * exactly where there is a pitch: capped at 0.49 where the refinement vetoed, raised to 0.5 where an edge joined); `conf` = voicing
+ * posterior × periodicity of the refined span (exp(−ap / 0.15)), half of that at joined edges, 0 when unvoiced — so a fusion can
+ * weight by it.
  * Candidates (cents, probability) per frame for the octave repair in `dsp/f0.ts`; the chosen one carries the refined pitch.
  * Pure; runs in workers and in Node. Accuracy and speed: the `pitch` rows of `scripts/app-cantorium-check.mjs`.
  */
@@ -27,7 +32,7 @@ import { decodePitch, voicingPosterior, type CandidateTable } from './pitch/hmm'
 import { TroughList, YinFrames, appendTroughs, refineLag, troughProbabilities } from './pitch/yin';
 import { F0_MAX, F0_MIN, HOP, centsToHz, hzToCents, type F0Candidate, type F0Candidates, type F0Track } from './types';
 
-export interface PyinOptions {
+interface PyinOptions {
   readonly a4?: number;
   readonly hop?: number;
   readonly fmin?: number;
@@ -42,6 +47,8 @@ const MAX_CANDIDATES = 6;
 const BIN = 20;
 /** A refined span this aperiodic is not voiced. */
 const AP_VETO = 0.5;
+/** A frame at the edge of a voiced run joins it when its span is at most this aperiodic. */
+const EDGE_AP = 0.25;
 /** Where the two searches meet, Hz. */
 const SPLIT = 230;
 
@@ -148,6 +155,33 @@ export function trackPyin(x: Float32Array, sr: number, options?: PyinOptions): {
     outConf[i] = posterior[i]! * Math.exp(-ap / 0.15);
     chosen[i] = pick;
   }
+
+  /* 5. The edges of every voiced run, again with the short window: the long search window straddles an onset for ~ 10–15 ms
+     after the vowel starts, the two-period span does not. Frames are added while the span stays periodic at the run's pitch. */
+  const edgeFrames = Math.round(0.04 / hop);
+  const extend = (from: number, dir: number): void => {
+    let ref = outCents[from]!;
+    for (let k = 1, f = from + dir; k <= edgeFrames && f >= 0 && f < frames && Number.isNaN(outCents[f]!); k += 1, f += dir) {
+      const guide = sr / centsToHz(ref, a4);
+      const refined = refineLag(x, f * hop * sr, guide, cycles, minW, maxW, 2);
+      if (refined === null || refined.ap > EDGE_AP) break;
+      const c = hzToCents(sr / refined.lag, a4);
+      if (Math.abs(c - ref) > 50) break;
+      outCents[f] = c;
+      posterior[f] = Math.max(posterior[f]!, 0.5);
+      outConf[f] = 0.5 * Math.exp(-refined.ap / 0.15);
+      ref = c;
+    }
+  };
+  const edges: number[] = [];
+  for (let i = 0; i < frames; i += 1) {
+    if (Number.isNaN(outCents[i]!)) continue;
+    if (i > 0 && Number.isNaN(outCents[i - 1]!)) edges.push(i, -1);
+    if (i + 1 < frames && Number.isNaN(outCents[i + 1]!)) edges.push(i, 1);
+  }
+  for (let e = 0; e < edges.length; e += 2) extend(edges[e]!, edges[e + 1]!);
+  /* `voiced` ≥ 0.5 exactly where there is a pitch: a frame the refinement found aperiodic keeps its posterior, capped below. */
+  for (let i = 0; i < frames; i += 1) if (Number.isNaN(outCents[i]!) && posterior[i]! >= 0.5) posterior[i] = 0.49;
 
   const candidateFrames: F0Candidate[][] = new Array<F0Candidate[]>(frames);
   for (let i = 0; i < frames; i += 1) {

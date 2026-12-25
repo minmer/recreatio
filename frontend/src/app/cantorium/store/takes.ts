@@ -5,8 +5,9 @@
  * the bit depth; corrections are edit lists, renders are a cache (`renders.ts`). Saving a take and adding it to its track's lanes is
  * one write (all or nothing); a failed write takes the uploaded file away again.
  *
- * Also: the take the recording engine recovered after a crash (`engine/recovery.ts`: `{ takeId, channels, sr, journal }`) — saved
- * under the id it was recorded with, so saving it twice keeps one take — and the room tone of a session (3 s before the first take).
+ * Also: the take the recording engine recovered after a crash (`engine/recovery.ts` `RecordedTake`: `{ takeId, channels, sr, journal }`
+ * and its levels) — each lane saved under an id fixed by the recording's id, so saving it twice keeps one take — and the room tone of
+ * a session (3 s before the first take).
  */
 
 import type { LibraryStore } from '../../library/libraryStore';
@@ -21,7 +22,7 @@ import { filesOfDoc, mustGet, refOf, saveOf, studioIndex, StudioError, type Doc 
 /* -- Saving a take ------------------------------------------------------------------------------------------------------------ */
 
 /** A take as the recorder hands it over (`engine/recorder.ts`), placed in a session and on a track. */
-export interface NewTake {
+interface NewTake {
   readonly session: string;
   readonly track: string;
   readonly channels: readonly Float32Array[];
@@ -43,19 +44,19 @@ export interface NewTake {
   readonly id?: string;
 }
 
-export interface FileOptions {
+interface FileOptions {
   readonly codec?: AudioCodec;
   readonly onProgress?: (done: number, total: number) => void;
   readonly signal?: AbortSignal;
 }
 
-export interface SaveTakeOptions extends FileOptions {
+interface SaveTakeOptions extends FileOptions {
   /** Make it the track's playing take (default: when the track has neither an active take nor a comp). */
   readonly activate?: boolean;
 }
 
 /** The track a new take goes onto: its lanes with the take at the end, and the take playing when asked (or nothing else plays). */
-export function trackWithTake(track: TrackDoc, takeId: string, activate?: boolean): TrackDoc {
+function trackWithTake(track: TrackDoc, takeId: string, activate?: boolean): TrackDoc {
   const takes = track.takes.includes(takeId) ? track.takes : [...track.takes, takeId];
   const plays = activate ?? (track.active === undefined && track.comp === undefined);
   return { ...track, takes, ...(plays ? { active: takeId } : {}) };
@@ -106,10 +107,10 @@ export async function loadTakeAudio(store: LibraryStore, take: TakeDoc, options:
 /* -- Changing a take: never its audio ------------------------------------------------------------------------------------------ */
 
 /** What may change on a stored take. Its audio (file, rate, length, bits, device, time of recording) never does. */
-export type TakePatch = Partial<Pick<TakeDoc, 'at' | 'edits' | 'accepted' | 'rejected' | 'bleed' | 'aligned' | 'note'>>;
+type TakePatch = Partial<Pick<TakeDoc, 'at' | 'edits' | 'accepted' | 'rejected' | 'bleed' | 'aligned' | 'note'>>;
 
 /** A take with a patch: only the fields of `TakePatch`, whatever else the patch carries. Pure. */
-export function patchTake(doc: TakeDoc, patch: TakePatch): TakeDoc {
+function patchTake(doc: TakeDoc, patch: TakePatch): TakeDoc {
   const allowed: (keyof TakePatch)[] = ['at', 'edits', 'accepted', 'rejected', 'bleed', 'aligned', 'note'];
   const next: Record<string, unknown> = { ...doc };
   for (const key of allowed) if (key in patch) { const v = patch[key]; if (v === undefined) delete next[key]; else next[key] = v; }
@@ -152,19 +153,53 @@ export async function deleteTake(store: LibraryStore, id: string): Promise<void>
 
 /* -- A take recovered after a crash ------------------------------------------------------------------------------------------- */
 
-/** What the recording engine rebuilt from its chunks (`engine/recovery.ts`). */
-export interface RecoveredTake {
+/** What the recording engine rebuilt from its chunks (`engine/recovery.ts` `RecordedTake`; only these of its fields are read). */
+interface RecoveredTake {
   readonly takeId: string;
   readonly channels: readonly Float32Array[];
   readonly sr: number;
-  /** The journal written while recording (sr, channels, start, device, latency — and the session and track, when it knew them). */
+  /** The journal written while recording (`RecJournal`: started, device, latency — and the session and track, when it knew them). */
   readonly journal: Readonly<Record<string, unknown>>;
+  /** As the engine finished it: latency to take off, drift corrected by resampling (absent: none), levels (absent: measured here). */
+  readonly latencyMs?: number;
+  readonly driftPpm?: number;
+  readonly peakDb?: number;
+  readonly clipped?: boolean;
+}
+
+/**
+ * Where a recovered take goes: `session`/`track`/`device` when the journal did not know them; `at` its session time (latency off);
+ * `pass` one lane of a cycle take (`lanesOfTake` gives each lane's channels and `at`) — every lane is a take of its own.
+ */
+interface RecoveredPlace {
+  readonly session?: string;
+  readonly track?: string;
+  readonly device?: DeviceProfile;
+  readonly at?: number;
+  readonly pass?: number;
+}
+
+/**
+ * The id of the take of lane `pass` of the recording `takeId`: pass 0 is the recording's own id, any other a fixed id made from it
+ * (the same on every try, so saving a lane twice keeps one take). Pure.
+ */
+export function laneTakeId(takeId: string, pass: number): string {
+  const id = takeId.toLowerCase();
+  if (pass === 0) return id;
+  const s = `${id}/${pass}`;
+  let a = 0x811c9dc5;
+  let b = 0x050c5d1f;
+  for (let i = 0; i < s.length; i++) {
+    a = Math.imul(a ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return `${id.slice(0, 24)}${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0').slice(0, 4)}`;
 }
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
-/** The device profile the journal names, if it names a whole one. Pure. */
+/** The device profile the journal names, if it names a whole one (`null`: recorded without a calibrated profile). Pure. */
 function journalDevice(v: unknown): DeviceProfile | undefined {
   if (!isObject(v) || typeof v.inputId !== 'string' || typeof v.sampleRate !== 'number') return undefined;
   return v as unknown as DeviceProfile;
@@ -180,27 +215,27 @@ function journalStart(j: Readonly<Record<string, unknown>>): string | undefined 
 
 /**
  * A RECOVERED TAKE AS A TAKE: placed where the journal says (or `where` says, when the journal did not know), under the id it was
- * recorded with (a UUID; another id gets a new one). `already`: it had been saved before — the engine may delete its chunks now.
+ * recorded with (`laneTakeId`; an id that is no UUID gets a new one). Not made the playing take. `already`: it had been saved
+ * before. When every lane is saved (`already` or not), the engine deletes the chunks (`discardTake`).
  */
 export async function saveRecoveredTake(
-  store: LibraryStore, recovered: RecoveredTake,
-  where: { readonly session?: string; readonly track?: string; readonly at?: number; readonly device?: DeviceProfile } = {},
-  options: FileOptions = {}
+  store: LibraryStore, recovered: RecoveredTake, where: RecoveredPlace = {}, options: FileOptions = {}
 ): Promise<{ readonly take: Doc<TakeDoc>; readonly already: boolean }> {
   const j = recovered.journal;
-  const id = isUuid(recovered.takeId) ? recovered.takeId.toLowerCase() : newId();
+  const id = isUuid(recovered.takeId) ? laneTakeId(recovered.takeId, where.pass ?? 0) : newId();
   const known = studioIndex(store).takes.get(id);
   if (known !== undefined) return { take: known, already: true };
   const session = text(j.session) ?? text(j.sessionId) ?? where.session;
   const track = text(j.track) ?? text(j.trackId) ?? where.track;
   const device = journalDevice(j.device) ?? where.device;
   if (session === undefined || track === undefined || device === undefined) throw new StudioError('recoveredNoTrack', { take: recovered.takeId });
-  const latencyMs = num(j.latencyMs) ?? num(j.latency) ?? device.latencyMs;
-  const at = num(j.at) ?? where.at ?? 0;
+  const latencyMs = num(recovered.latencyMs) ?? num(j.latencyMs) ?? device.latencyMs;
   const recordedAt = journalStart(j);
   const take = await saveTake(store, {
-    id, session, track, channels: recovered.channels, sr: recovered.sr, at, latencyMs,
-    driftPpm: num(j.driftPpm) ?? device.driftPpm, device, ...(recordedAt === undefined ? {} : { recordedAt })
+    id, session, track, channels: recovered.channels, sr: recovered.sr, at: where.at ?? num(j.at) ?? 0, latencyMs,
+    driftPpm: num(recovered.driftPpm) ?? 0, device,
+    ...(recovered.peakDb === undefined || recovered.clipped === undefined ? {} : { peakDb: recovered.peakDb, clipped: recovered.clipped }),
+    ...(recordedAt === undefined ? {} : { recordedAt })
   }, { ...options, activate: false });
   return { take, already: false };
 }

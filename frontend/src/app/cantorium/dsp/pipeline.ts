@@ -15,18 +15,21 @@
  *   suggest    the suggestions (`suggest.ts`).
  *
  * TIMES. `x` is the take; its sample 0 sits at session time `offset` (`TakeDoc.at`). Written times (`TargetNote.start/end`) are
- * session times; they are shifted by −offset once, here, and everything in the result — notes, measures, suggestions, the
- * targets handed to `suggest` — is take-relative (seconds from the take's first sample). `beatSeconds` is asked at session time.
+ * session times; they are shifted by −offset once, here, and everything in the result — notes, measures, suggestions — is
+ * take-relative (seconds from the take's first sample). `suggest` gets the targets in session time together with `offset`, as
+ * its input defines; `beatSeconds` is asked at session time.
+ * Only the written notes the take covers (±0.5 s) take part: a punch-in take is not "missing" the rest of the voice; a take that
+ * covers no written note at all is analysed in free mode.
  *
- * FREE MODE (no targets, not a VP take): each free note `f<n>` has `target = n`; the targets handed to `suggest` are
- * `snapTargets(notes, shapes, key, track)` — index n, `midi` = the nearest scale tone of the note's center, the note's own times.
- * The stored analysis keeps `key`, so the same targets can be rebuilt from it at any time.
+ * FREE MODE (no targets, not a VP take): each free note `f<n>` has `target = n`; the targets handed to `measureNotes` and (in
+ * session time) to `suggest` are `snapTargets(notes, shapes, key, track)` — index n, `midi` = the nearest scale tone of the
+ * note's center, the note's own times. The stored analysis keeps `key`, so the same targets can be rebuilt from it at any time.
  *
  * The features are computed once, with the pYIN track (the fusion changes octaves, not voicing). Pure: no DOM, no `window`.
  */
 
 import type { F0Prior, F0Track, Features, SungNote, TakeAnalysis, TargetNote, Thresholds, TrackRole } from './types';
-import { SOLO_THRESHOLDS, STACK_THRESHOLDS } from './types';
+import { ANALYSIS_VERSION, SOLO_THRESHOLDS, STACK_THRESHOLDS } from './types';
 import { trackPyin } from './pyin';
 import { frameFeatures } from './features';
 import { fuseF0 } from './f0';
@@ -37,11 +40,10 @@ import { decompose } from './decompose';
 import { alignToScore } from './align';
 import { freeNotes, detectKey, snapTargets } from './freeNotes';
 import { measureNotes } from './measure';
+import { crossCheckLyrics, type LyricVowel } from './align/lyricCheck';
+import type { VoiceDoc } from '../store/model';
 
-/** The version of the stored analysis (bumped when its shape changes). */
-export const ANALYSIS_VERSION = 1;
-
-export interface AnalyseOptions {
+interface AnalyseOptions {
   readonly a4?: number;
   readonly role: TrackRole;
   /** The voice's written notes, session times; none: free mode (or hits only for a VP take). */
@@ -57,6 +59,11 @@ export interface AnalyseOptions {
   readonly offset?: number;
   /** Alignment method: `hmm` (default) or `dtw` (the coarse map alone). */
   readonly method?: 'hmm' | 'dtw';
+  /** The singer's voice profile, for `suggest` (a suggestion that matches a known tendency is surer). */
+  readonly profile?: VoiceDoc | null;
+  /** Lyrics option A (the MMS aligner, `models/`): each syllable's vowel onset, seconds in the take; checked against the alignment
+   *  (`align/lyricCheck.ts`). Absent: option B alone. */
+  readonly lyricVowels?: readonly LyricVowel[];
 }
 
 /** Share of the whole run each stage ends at (for `progress`). */
@@ -65,6 +72,9 @@ const STAGE_END: Readonly<Record<string, number>> = {
 };
 
 const STACKED: readonly TrackRole[] = ['harmony', 'bass', 'double'];
+
+/** Written notes this far outside the take (s) still belong to it (a late or early singer). */
+const SPAN_MARGIN = 0.5;
 
 /** The octave-repair prior: per frame of each note, the pitch it means (in the octave it was sung) and how far the singer may be. */
 function priorOf(track: F0Track, notes: readonly SungNote[], meant: (note: SungNote) => number, sigma: number): F0Prior {
@@ -118,8 +128,11 @@ export function analyseTake(x: Float32Array, sr: number, options: AnalyseOptions
   const offset = options.offset ?? 0;
   const role = options.role;
   const thresholds = options.thresholds ?? (STACKED.includes(role) ? STACK_THRESHOLDS : SOLO_THRESHOLDS);
-  /* Written times → take-relative, once. */
-  const local: TargetNote[] = (options.targets ?? []).map((t) => ({ ...t, start: t.start - offset, end: t.end - offset }));
+  /* Written times → take-relative, once; only the written notes the take covers (±0.5 s) — a punch-in take is not missing the rest. */
+  const duration = x.length / sr;
+  const local: TargetNote[] = (options.targets ?? [])
+    .map((t) => ({ ...t, start: t.start - offset, end: t.end - offset }))
+    .filter((t) => t.end > -SPAN_MARGIN && t.start < duration + SPAN_MARGIN);
   const beatLocal = options.beatSeconds === undefined ? undefined : (at: number) => options.beatSeconds!(at + offset);
 
   const pyin = trackPyin(x, sr, { a4 });
@@ -142,7 +155,9 @@ export function analyseTake(x: Float32Array, sr: number, options: AnalyseOptions
     : priorOf(pyin.track, first.notes, (note) => middleOf(pyin.track, note), 250);
   const f0 = fuseF0([pyin.track, ...(options.extraTracks ?? [])], pyin.candidates, prior);
   done('fuse');
-  const align = alignOn(f0);
+  const placed = alignOn(f0);
+  const checked = options.lyricVowels === undefined || options.lyricVowels.length === 0 || !scored ? null : crossCheckLyrics(placed, features, options.lyricVowels);
+  const align = checked?.align ?? placed;
   done('realign');
   const shapes = decompose(f0, features, align.notes);
   done('decompose');
@@ -151,8 +166,13 @@ export function analyseTake(x: Float32Array, sr: number, options: AnalyseOptions
   const targets = scored ? local : snapTargets(align.notes, shapes, key, f0);
   const measures = measureNotes(f0, features, align, targets, shapes, beatLocal);
   done('measure');
-  const suggestions = suggest({ track: f0, features, align, targets, shapes, measures, role, thresholds });
+  /* `suggest` reads the targets in session time and places the take with `offset`. */
+  const sessionTargets = offset === 0 ? targets : targets.map((t) => ({ ...t, start: t.start + offset, end: t.end + offset }));
+  const suggestions = suggest({
+    track: f0, features, align, targets: sessionTargets, shapes, measures, role, thresholds, offset,
+    ...(options.profile === undefined ? {} : { profile: options.profile })
+  });
   done('suggest');
   timing.total = performance.now() - t0;
-  return { v: ANALYSIS_VERSION, sr, duration: x.length / sr, f0, features, align, shapes, measures, suggestions, key, timing };
+  return { v: ANALYSIS_VERSION, sr, duration, f0, features, align, shapes, measures, suggestions, key, timing, ...(checked === null ? {} : { lyrics: checked.check }) };
 }

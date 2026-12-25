@@ -6,8 +6,9 @@
  *             a smaller one less (the fraction is center^p, p rising from 1 at pitchClear to 3 at 0 ct) — so what is nearly in tune
  *             stays nearly untouched until the macro is near 100 %. The error is the one the suggestion measured (on a sagging held
  *             note: its body), else the note's measure. Notes marked for review are moved only when they carry a suggestion.
- *   drift     scales the slow wandering (< 3 Hz) of notes that wander: driftScale = 1 − drift·w, w from 0 at 5 ct of range to 1 at
- *             25 ct. The vibrato is a different component and is never touched.
+ *   drift     scales the slow wandering (< 3 Hz) of notes that wander or sag: driftScale = 1 − drift·w, w from 0 at 5 ct to 1 at
+ *             25 ct of the larger of the range and 1.25 × the sag — both measured on the note's body with its vibrato fitted out
+ *             (`suggest/body.ts`; the shape's when a note has no body). The vibrato is a different component and is never touched.
  *   timing    moves vowel onsets towards the beat, by the same rule as the center with the timing thresholds.
  *   leveling  evens out notes within their phrase and phrases within their dynamics mark (a p phrase stays softer than an f one):
  *             gain = −leveling · deviation, at most ±12 dB.
@@ -21,6 +22,7 @@
 import { SOLO_THRESHOLDS, type EditList, type NoteEdit, type TakeAnalysis, type TargetNote, type Thresholds } from './types';
 import { dynamicRank, notePhrases, prevailingRank, targetPhrases } from './suggest/phrases';
 import { clamp, median, roundTo } from './suggest/stats';
+import { bodiesOf, sagOfBody } from './suggest/body';
 
 export interface Macros {
   readonly center?: number;
@@ -32,7 +34,7 @@ export interface Macros {
   readonly includeByHand?: boolean;
 }
 
-export interface MacroOptions {
+interface MacroOptions {
   readonly thresholds?: Thresholds;
   /** The voice's target notes (session time) — their phrases and dynamics marks steer the leveling. */
   readonly targets?: readonly TargetNote[];
@@ -75,6 +77,7 @@ function plan(analysis: TakeAnalysis, macros: Macros, options: MacroOptions): Pl
   const put = (id: string, k: MacroName, v: number | null) => out.set(id, { ...out.get(id), [k]: v });
   const shapes = new Map(analysis.shapes.map((s) => [s.id, s]));
   const measures = new Map(analysis.measures.map((m) => [m.id, m]));
+  const bodies = macros.drift === undefined ? null : bodiesOf(analysis);
   const pitchSug = new Map(analysis.suggestions.filter((s) => s.kind === 'pitch' && s.note !== null && s.edit?.centerOffsetCents !== undefined).map((s) => [s.note!, -s.edit!.centerOffsetCents!]));
 
   for (const n of analysis.align.notes) {
@@ -88,7 +91,9 @@ function plan(analysis: TakeAnalysis, macros: Macros, options: MacroOptions): Pl
       }
     }
     if (macros.drift !== undefined && pitched && n.end - n.start >= 0.3) {
-      const w = clamp((Math.max(shape!.driftRange, 1.25 * Math.abs(shape!.sag)) - 5) / 20, 0, 1);
+      const body = bodies?.get(n.id);
+      const range = body === undefined ? shape!.driftRange : body.range, sag = body === undefined ? shape!.sag : sagOfBody(body);
+      const w = clamp((Math.max(range, 1.25 * Math.abs(sag)) - 5) / 20, 0, 1);
       const v = roundTo(1 - clamp(macros.drift, 0, 1) * w, 0.01);
       put(n.id, 'drift', v >= 0.995 ? null : v);
     }
@@ -152,7 +157,7 @@ export function applyMacros(analysis: TakeAnalysis, edits: EditList, macros: Mac
   return { ...edits, notes };
 }
 
-export interface MacroEffect {
+interface MacroEffect {
   /** Notes whose value would change. */
   readonly notes: number;
   /** The largest change (cents, scale, ms, dB). */

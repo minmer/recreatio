@@ -5,8 +5,8 @@
  * pays a little more than a capped note for voiced frames (unexplained singing becomes extra material). Entering a note costs a
  * time prior around its expected onset (the DTW map) and earns the onset function; leaving costs a looser prior around its
  * expected end and a duration prior (log ratio of the sung to the expected length, from the entry frame of the best path into
- * the state — the usual explicit-duration approximation of an HSMM). A note lasts at least a few frames (an entry occupies them
- * at once); a note can be skipped (missing) for a fixed cost; notes may follow each other directly (legato). Each note is
+ * the state — the usual explicit-duration approximation of an HSMM); a strong onset inside a note after its first 50 ms costs
+ * (it is the next syllable). A note lasts at least a few frames (an entry occupies them at once); a note can be skipped (missing) for a fixed cost; notes may follow each other directly (legato). Each note is
  * searched only within ±1.2 s of its expected place, so the pass is linear in the take's length. Pure.
  */
 
@@ -39,6 +39,9 @@ const DUR_SHORT = 0.5;
 const DUR_LONG = 0.8;
 const CAP_DUR = 20;
 const ONSET_BONUS = 1.5;
+/** A strong onset inside a note, after its first INSIDE_AFTER frames, is a new syllable: its cost per frame and unit of onset. */
+const ONSET_INSIDE = 3;
+const INSIDE_AFTER = 10;
 const LEGATO = 0.5;
 const WINDOW = 1.2;
 
@@ -146,7 +149,11 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
         /* Note i: stay, enter from gap i (occupying minDur frames at once), or follow note i − 1 directly (legato). */
         const cents = notes[i]!.cents;
         const stay = past(s, t - 1);
-        if (stay < Infinity) { best = stay + noteCost(obs, t, cents); from = 0; entered = since[((t - 1) % R) * S + s]!; }
+        if (stay < Infinity) {
+          entered = since[((t - 1) % R) * S + s]!;
+          const inside = t - entered > INSIDE_AFTER ? ONSET_INSIDE * Math.max(0, obs.onset[t]! - 0.3) : 0;
+          best = stay + noteCost(obs, t, cents) + inside; from = 0;
+        }
         const d = minDur[i]!;
         const first = t - d + 1;
         if (first >= 0) {

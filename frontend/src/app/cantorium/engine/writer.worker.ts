@@ -5,11 +5,13 @@
  * meters every block (peak, RMS, true peak, clip) and feeds the live pitch tracker within a time budget, posting meters and pitch
  * to the page at most 60 times a second — the live view drops frames, the recording never drops audio. When a take stops it
  * rebuilds the take from its chunks (the same code as the crash recovery), corrects a measured clock drift and hands it over.
+ * From its first chunk until the page discards it (saved), a take is under a Web Lock (`lockTake`): the recovery of any tab
+ * leaves it alone while this worker lives.
  */
 
 import { LiveTracker } from '../dsp/live';
 import type { WorkerCaps } from './caps';
-import { ChunkWriter, type ChunkStore, type StoreKind } from './chunks';
+import { ChunkWriter, lockTake, type ChunkStore, type StoreKind } from './chunks';
 import { LiveFeed, type PitchFrame } from './liveFeed';
 import { Meter } from './meters';
 import { hasSyncHandles, memoryChunkStore, openChunkStore } from './opfs';
@@ -53,6 +55,9 @@ let take: Take | null = null;
 let scratch = new Float32Array(0);
 let mono = new Float32Array(0);
 let polling = false;
+/** Releases of the Web Locks of the takes written here, until they are discarded. */
+const locked = new Map<string, () => void>();
+const unlock = (takeId: string): void => { locked.get(takeId)?.(); locked.delete(takeId); };
 
 function errorOf(e: unknown): string {
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
@@ -117,6 +122,8 @@ async function finish(t: Take): Promise<void> {
     const done = finalizeTake(raw, t.meter.take());
     post({ type: 'done', take: done, storage: t.writer.stores[t.writer.stores.length - 1]!.kind, skipped: t.live?.skipped ?? 0 }, done.channels.map((c) => c.buffer as ArrayBuffer));
   } catch (e) {
+    /* What lies stored is left to the recovery. */
+    unlock(t.id);
     post({ type: 'error', key: 'cantoriumEngine.errors.writerFailed', detail: errorOf(e) });
   } finally {
     if (take === t) take = null;
@@ -171,11 +178,16 @@ async function fromMain(m: ToWriter): Promise<void> {
       lastFlush: now, lastLevel: now, read: 0, end: null, finishing: false
     };
     take = t;
+    if (s.kind !== 'memory') {
+      const release = await lockTake(j.takeId);
+      if (release !== null) locked.set(j.takeId, release);
+    }
     await writer.begin();
     post({ type: 'begun', takeId: j.takeId, storage: s.kind as StoreKind });
     if (ring !== null && !polling) { polling = true; setTimeout(poll, POLL_MS); }
   } else if (m.type === 'discard') {
     if (store !== null) await discardTake(store, m.takeId);
+    unlock(m.takeId);
     post({ type: 'discarded', takeId: m.takeId });
   } else {
     const caps: WorkerCaps = {

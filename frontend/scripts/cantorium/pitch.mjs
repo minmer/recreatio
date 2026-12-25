@@ -95,6 +95,48 @@ export async function run(kit) {
   R('f0 center via decompose(est) − decompose(truth), same notes (max)', worstDec, 'ct', 'measured', null);
   R('f0 frames found in the stable parts', (100 * stableFound) / stableAll, '%', 'measured', null);
 
+  /* The same at 44.1 kHz (another decimation: 14.7 kHz and 3.7 kHz), and the hard vowels i/u at every height with −40 dB. */
+  {
+    let worst44 = 0, worstHard = 0;
+    for (const sr of [44100, 48000]) {
+      const notes = [];
+      let t = 0.3;
+      const hard = [42, 55, 82, 110, 165, 220, 330, 440, 660, 880, 1100];
+      for (const hz of sr === 44100 ? pitches : hard) for (const v of sr === 44100 ? ['a'] : ['i', 'u']) { notes.push(noteAt(hz, 440, t, t + 0.7, { vowel: v })); t += 0.95; }
+      const { audio, truth } = m.synthVoice(notes, { sr, vibrato: sr === 44100 ? { rate: 6, extent: 40 } : null, noiseDb: -40, seed: 13 });
+      const { track } = m.trackPyin(audio, sr);
+      for (const n of sungFromTruth(truth)) {
+        const fm = frameMean(track, truth, n.stable[0], n.stable[1]);
+        const e = Number.isNaN(fm.mean) ? Infinity : Math.abs(fm.mean);
+        if (sr === 44100) worst44 = Math.max(worst44, e); else worstHard = Math.max(worstHard, e);
+      }
+      voicing(track, truth, acc);
+    }
+    R('f0 center error at 44.1 kHz, 42–1200 Hz with vibrato (max)', worst44, 'ct', '≤ 3', worst44 <= 3);
+    R('f0 center error, vowels i and u 42–1100 Hz, −40 dB (max)', worstHard, 'ct', '≤ 3', worstHard <= 3);
+  }
+
+  /* Voicing onsets: the first voiced frame after silence or a consonant, against the truth's (voice above a fifth of its level). */
+  {
+    const notes = [];
+    let t = 0.3;
+    const cons = [undefined, 's', 't', 'k', 'p', 'm', 'n', 'sz'];
+    for (let i = 0; i < 32; i += 1) { notes.push({ midi: 40 + ((i * 7) % 31), start: t, end: t + 0.5, vowel: VOWELS[i % 5], consonant: cons[i % 8], consonantMs: 80 }); t += 0.9; }
+    const { audio, truth } = m.synthVoice(notes, { sr: SR, noiseDb: -55, seed: 8 });
+    const { track } = m.trackPyin(audio, SR);
+    const late = [], early = [];
+    notes.forEach((n) => {
+      const a = Math.round((n.start - 0.12) / HOP);
+      let ft = -1, fe = -1, lt = -1, le = -1;
+      for (let f = a; f < a + 60; f += 1) { if (ft < 0 && !Number.isNaN(truth.cents[f])) ft = f; if (fe < 0 && !Number.isNaN(track.cents[f])) fe = f; }
+      for (let f = Math.round(n.end / HOP) - 20; f < Math.round(n.end / HOP) + 40; f += 1) { if (!Number.isNaN(truth.cents[f])) lt = f; if (!Number.isNaN(track.cents[f])) le = f; }
+      late.push((fe - ft) * HOP * 1000);
+      early.push((le - lt) * HOP * 1000);
+    });
+    R('voicing onset after silence or consonants: est − truth (median / max |Δ|)', `${median(late)} / ${Math.max(...late.map(Math.abs))}`, 'ms', 'measured', null);
+    R('voicing end: est − truth (median / max |Δ|)', `${median(early)} / ${Math.max(...early.map(Math.abs))}`, 'ms', 'measured', null);
+  }
+
   /* -- 2. Vibrato rate and extent through decompose: 4.5–7 Hz, ±20–±80 ct, at 110/220/440 Hz. -- */
   let rateErr = 0, extErr = 0, extErrRef = 0, missingVib = 0, vibNotes = 0;
   for (const rate of [4.5, 5.5, 6.5, 7]) for (const extent of [20, 50, 80]) {
@@ -116,6 +158,17 @@ export async function run(kit) {
   R('vibrato rate error, 4.5–7 Hz (max)', rateErr, 'Hz', '≤ 0.2', rateErr <= 0.2);
   R('vibrato extent error against the synthesised extent, ±20–80 ct (max)', 100 * extErr, '%', '≤ 10', extErr <= 0.1);
   R('vibrato extent error against decompose of the truth curve (max)', 100 * extErrRef, '%', 'measured', null);
+  /* Bass notes: the two-period window is long (55 Hz: 25 ms + the lag) and smooths a fast vibrato. */
+  {
+    let worstBass = 0;
+    for (const rate of [4.5, 5.5, 7]) for (const extent of [20, 50]) {
+      const notes = [55, 82].map((hz, i) => noteAt(hz, 440, 0.3 + i * 1.9, 0.3 + i * 1.9 + 1.6, { vowel: 'o' }));
+      const { audio, truth } = m.synthVoice(notes, { sr: SR, vibrato: { rate, extent }, noiseDb: -50, seed: 21 });
+      const est = m.decompose(m.trackPyin(audio, SR).track, null, sungFromTruth(truth));
+      for (const sh of est) worstBass = Math.max(worstBass, sh.vibrato === null ? 1 : Math.abs(sh.vibrato.extent / extent - 1));
+    }
+    R('vibrato extent error at 55 and 82 Hz (bass), 4.5–7 Hz (max)', 100 * worstBass, '%', 'measured', null);
+  }
 
   /* -- 3. Phrases: legato leaps (an octave too), scoops, overshoot, drift, consonants, breaths — three voices. -- */
   const phrases = [];
@@ -271,10 +324,10 @@ export async function run(kit) {
   /* -- 6. The live tracker against offline pYIN on held notes; time per 128-sample block. -- */
   {
     let worstLive = 0, frames = 0, blocks = 0, ms = 0;
-    for (const hz of [110, 220, 440, 880]) {
-      const { audio } = m.synthVoice([noteAt(hz, 440, 0.2, 2.2, { vowel: 'a' })], { sr: SR, vibrato: { rate: 5.5, extent: 40 }, noiseDb: -50, seed: 5 });
-      const { track } = m.trackPyin(audio, SR);
-      const live = new m.LiveTracker(SR);
+    for (const [sr, hz] of [[SR, 110], [SR, 220], [SR, 440], [SR, 880], [44100, 165], [44100, 660]]) {
+      const { audio } = m.synthVoice([noteAt(hz, 440, 0.2, 2.2, { vowel: 'a' })], { sr, vibrato: { rate: 5.5, extent: 40 }, noiseDb: -50, seed: 5 });
+      const { track } = m.trackPyin(audio, sr);
+      const live = new m.LiveTracker(sr);
       const got = [];
       for (let s = 0; s < audio.length; s += 128) {
         const block = audio.subarray(s, Math.min(audio.length, s + 128));
@@ -295,28 +348,53 @@ export async function run(kit) {
       frames += errs.length;
       worstLive = Math.max(worstLive, errs.reduce((s, e) => s + e, 0) / Math.max(1, errs.length));
     }
-    R('live tracker vs offline pYIN, held notes 110–880 Hz with vibrato (mean |Δ|, worst note)', worstLive, 'ct', '≤ 10', worstLive <= 10 && frames > 500);
+    R('live tracker vs offline pYIN, held notes 110–880 Hz with vibrato, 48 and 44.1 kHz (mean |Δ|, worst note)', worstLive, 'ct', '≤ 10', worstLive <= 10 && frames > 500);
     R('live tracker time per 128-sample block (average)', ms / blocks, 'ms', '< 0.2', ms / blocks < 0.2);
     const big = new m.LiveTracker(SR);
     const { audio } = m.synthVoice([noteAt(220, 440, 0.1, 1.5)], { sr: SR, seed: 6 });
     const out = big.push(audio);
     R('live tracker: one push of 1.5 s computes only the latest frames', out.length, 'frames', '≤ 2', out.length <= 2 && out.length >= 1);
+    /* A phrase with consonants, scoops and breaths, against the truth. */
+    const notes = [];
+    const r = m.rng(3);
+    let t = 0.3;
+    const cons = ['s', 't', 'k', 'p', 'm', 'n', 'sz', undefined];
+    for (let i = 0; i < 30; i += 1) {
+      const dur = 0.2 + r() * 0.4, legato = i % 3 !== 0, start = legato ? t : t + 0.1;
+      notes.push({ midi: 45 + Math.floor(r() * 24), start, end: start + dur, vowel: VOWELS[i % 5], consonant: legato ? undefined : cons[i % 8] });
+      t = start + dur + (legato ? 0.01 : 0.25);
+    }
+    const phrase = m.synthVoice(notes, { sr: SR, vibrato: { rate: 5.5, extent: 40 }, noiseDb: -55, breathGap: 0.3, scoop: { depth: -50, ms: 70 }, seed: 9 });
+    const live = new m.LiveTracker(SR);
+    let both = 0, octave = 0, wide = 0;
+    for (let s = 0; s < phrase.audio.length; s += 128) {
+      for (const fr of live.push(phrase.audio.subarray(s, s + 128))) {
+        const y = phrase.truth.cents[Math.round(fr.t / HOP)];
+        if (Number.isNaN(fr.cents) || Number.isNaN(y)) continue;
+        both += 1;
+        const d = Math.abs(fr.cents - y);
+        if (d > 600) octave += 1; else if (d > 50) wide += 1;
+      }
+    }
+    R('live tracker on a phrase (consonants, scoops, leaps): octave errors / frames > 50 ct off', `${((100 * octave) / both).toFixed(2)} / ${((100 * wide) / both).toFixed(1)}`, '%', 'measured', null);
   }
 
   /* -- 7. Vocal percussion: hits found, kinds, onset precision. -- */
   {
+    /* A groove of 16ths at 125 ms with ±10 ms of play, hat pairs 60 ms apart, each hit at its own level (−18 … 0 dB), a room floor. */
     const r = m.rng(77);
     const truthHits = [];
     const kinds = ['kick', 'snare', 'hat'];
-    for (let slot = 0; slot < 64; slot += 1) {
-      const at = 0.3 + slot * 0.15 + (r() - 0.5) * 0.02;
+    for (let slot = 0; slot < 96; slot += 1) {
+      const at = 0.3 + slot * 0.125 + (r() - 0.5) * 0.02;
       const beat = slot % 4;
       const kind = beat === 0 ? (slot % 8 === 0 ? 'kick' : 'snare') : r() < 0.35 ? null : kinds[Math.floor(r() * 3)];
-      if (kind !== null) truthHits.push({ at, kind });
+      if (kind === null) continue;
+      truthHits.push({ at, kind });
+      if (kind === 'hat' && r() < 0.4) truthHits.push({ at: at + 0.06, kind: 'hat' });
     }
-    const length = 0.3 + 64 * 0.15 + 0.5;
-    /* Each hit at its own level (−12 … 0 dB) and a room floor. */
-    const gains = truthHits.map(() => 10 ** ((-12 * r()) / 20));
+    const length = 0.3 + 96 * 0.125 + 0.5;
+    const gains = truthHits.map(() => 10 ** ((-18 * r()) / 20));
     const mixed = new Float32Array(Math.ceil(length * SR));
     truthHits.forEach((h, k) => {
       const one = m.synthVP([h], SR, length, 3 + k);
@@ -336,7 +414,7 @@ export async function run(kit) {
       errs.push(bd * 1000);
       if (found[best].kind === h.kind) kindOk += 1;
     }
-    R(`VP hits found (${truthHits.length} hits, −12…0 dB)`, (100 * errs.length) / truthHits.length, '%', '≥ 95', errs.length >= 0.95 * truthHits.length);
+    R(`VP hits found (${truthHits.length} hits, −18…0 dB, hat pairs 60 ms apart)`, (100 * errs.length) / truthHits.length, '%', '≥ 95', errs.length >= 0.95 * truthHits.length);
     R('VP extra hits (no truth within 30 ms)', found.length - used.size, 'hits', 'measured', null);
     R('VP kind accuracy (kick / snare / hat)', (100 * kindOk) / Math.max(1, errs.length), '%', 'measured', null);
     R('VP onset error (median |Δ|)', median(errs), 'ms', '≤ 5', median(errs) <= 5);

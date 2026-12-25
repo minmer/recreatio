@@ -30,7 +30,7 @@ const hzToMel = (f: number): number => (f < 1000 ? (3 * f) / 200 : 15 + Math.log
 const melToHz = (m: number): number => (m < 15 ? (200 * m) / 3 : 1000 * Math.exp((m - 15) * LOG_STEP));
 
 /** librosa's `filters.mel(sr, n_fft, n_mels, fmin, fmax)` (Slaney scale, Slaney norm): [mels × (n_fft/2 + 1)] row-major. */
-export function slaneyMelBank(sr: number, nFft: number, mels: number, fmin: number, fmax: number): Float32Array {
+function slaneyMelBank(sr: number, nFft: number, mels: number, fmin: number, fmax: number): Float32Array {
   const bins = nFft / 2 + 1;
   const bank = new Float32Array(mels * bins);
   const lo = hzToMel(fmin), hi = hzToMel(fmax);
@@ -53,7 +53,7 @@ let bankCache: Float32Array | null = null;
  * The model's mel of 44.1 kHz audio: [frames × 128] row-major, frames = ⌊len / 512⌋; frame i covers the output samples
  * [512·i, 512·(i+1)). `keyshift` (semitones) moves the spectral envelope (DiffSinger's key shift).
  */
-export function nsfMel(y: Float32Array, keyshift = 0): { readonly mel: Float32Array; readonly frames: number } {
+function nsfMel(y: Float32Array, keyshift = 0): { readonly mel: Float32Array; readonly frames: number } {
   const bank = (bankCache ??= slaneyMelBank(SR, N_FFT, MELS, FMIN, FMAX));
   const bins = N_FFT / 2 + 1;
   const pad = (N_FFT - HOP) / 2;
@@ -136,7 +136,7 @@ async function vocode(run: ModelRunner, mel: Float32Array, f0: Float32Array, fra
   return out;
 }
 
-export interface NsfOptions {
+interface NsfOptions {
   /** The session's A4 (cents → Hz). */
   readonly a4?: number;
 }

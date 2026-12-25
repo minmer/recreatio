@@ -1,0 +1,37 @@
+{
+  "errors": {
+    "noStudio": "This area has no Cantorium.",
+    "notFound": "This item does not exist (any more) in the studio.",
+    "wrongKind": "This item is of another kind.",
+    "notInSession": "This item does not belong to the session.",
+    "noAudio": "The take has no audio.",
+    "channelsDiffer": "The channels of the take differ in length.",
+    "audioUnopenable": "The audio file could not be opened.",
+    "audioMismatch": "The audio file has {samples} samples instead of {expected}.",
+    "tooBig": "Too large to save: {mb} MB (at most {max} MB).",
+    "notSession": "This is not a Cantorium session.",
+    "newerFormat": "This file comes from a newer version of the app.",
+    "brokenFile": "The file is damaged.",
+    "noJson": "The file is not readable JSON.",
+    "recoveredNoTrack": "Choose the session and the track for this take.",
+    "trackOfOtherSession": "The track belongs to another session.",
+    "noGzip": "This browser cannot unpack the analysis (no gzip)."
+  },
+  "importWarnings": {
+    "takeWithoutAudio": "Take “{take}” came without its audio and was left out.",
+    "scoreWithoutFile": "The score file was missing; the session came without it.",
+    "roomToneWithoutFile": "The room tone was missing; record it again before the first take.",
+    "analysisWithoutFile": "The analysis of take “{take}” was missing; it is computed again."
+  },
+  "scoreErrors": {
+    "badXml": "The file is not well-formed XML.",
+    "notMusicXml": "This is not a MusicXML file (.musicxml, .mxl or .xml).",
+    "notZip": "The .mxl file is not a valid ZIP archive.",
+    "zip64": "The .mxl file uses ZIP64, which is not supported. Export it again as a plain .mxl or .musicxml.",
+    "zipMethod": "The .mxl file is compressed in a way that is not supported.",
+    "zipBroken": "The .mxl file is damaged.",
+    "mxlNoRoot": "The .mxl file does not say where its score is (META-INF/container.xml).",
+    "inflate": "The .mxl file could not be unpacked.",
+    "timewise": "Timewise MusicXML is not supported; export the score as partwise MusicXML."
+  }
+}

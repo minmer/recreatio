@@ -365,13 +365,15 @@ function challengeRun(mw, target, knows, id, at = T0) {
     const q = M.nextAsk(cw, cs);
     const tr = M.trainingOf(mw, st, M.readRank(mw, st, r.key, M.DEFAULT_MODEL_SETTINGS.ranks));
     if (q === null || !r.towers.includes(q.tower) || tr.to !== 2 || tr.towers.length === 0) bad.push(r.key);
-    if (cs.stages.some((x) => x.length === 0 || x.length > M.STAGE_MAX)) bad.push(`${r.key}:stages`);
-    if (cs.stages.flat().length !== r.towers.length || !cs.stages.flat().every((t) => r.towers.includes(t))) bad.push(`${r.key}:towers`);
+    /* 2026-12-25 — everybody stands (no hidden cut); the learner's groups at most GROUP_MAX, every tower in exactly one. */
+    if (cs.groups.some((x) => x.towers.length === 0 || x.towers.length > M.GROUP_MAX)) bad.push(`${r.key}:groups`);
+    const inGroups = cs.groups.flatMap((x) => x.towers);
+    if (cs.towers.length !== r.towers.length || inGroups.length !== r.towers.length || !inGroups.every((t) => r.towers.includes(t))) bad.push(`${r.key}:towers`);
   }
-  check('Herausfordern / Kennenlernen: every region at every level can be challenged (each of its towers in exactly one stage of at most STAGE_MAX) and has a training', bad, []);
-  const leaf = [...g10.mw.regions.values()].find((r) => r.key !== M.ROOT && r.children.length === 0 && r.towers.length <= M.STAGE_MAX);
+  check('Herausfordern / Kennenlernen: every region at every level can be challenged (all its towers stand, each in exactly one group of at most GROUP_MAX) and has a training', bad, []);
+  const leaf = [...g10.mw.regions.values()].find((r) => r.key !== M.ROOT && r.children.length === 0 && r.towers.length <= M.GROUP_MAX);
   const lc = M.startChallenge(M.challengeWorldOf(g10.mw), M.buildModel(g10.mw, [], T0), { kind: 'region', region: leaf.key }, T0, 'leaf');
-  check('challenge: a leaf region (no sub-regions, at most STAGE_MAX towers) is one stage, gathered round its own centre', [lc.stages.length, lc.stages[0].length, lc.gathering], [1, leaf.towers.length, { center: 'region', key: leaf.key }]);
+  check('challenge: a leaf region (no sub-regions, at most GROUP_MAX towers) is one sector and one group, gathered round its own centre', [lc.sectors.length, lc.groups.length, lc.towers.length, lc.gathering], [1, 1, leaf.towers.length, { center: 'region', key: leaf.key }]);
 }
 {
   const world = G.readWorld({ entries: [{ id: 'A', kinds: ['topic'], label: 'A', refs: [] }, ...['a', 'b', 'c'].map((q) => ({ id: q, kinds: ['question'], label: q, refs: [{ field: 'about', to: 'A' }] }))], cards: ['a', 'b', 'c'].map((q) => ({ key: q, question: q, about: ['A'] })), flows: [] });

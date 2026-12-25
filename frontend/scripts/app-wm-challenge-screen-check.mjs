@@ -14,11 +14,17 @@
  *      here (his dots stand over him in the arena); who asks as data — and no clock, no timer, no progress bar.
  * In a browser (headless Edge/Chrome; `harness/challenge.tsx`: the run inside the map's run page, the synthetic world of
  * `harness/challengeWorld.ts`, a fake learner, a fake host map), at 390x844 with touch and at 1280x800 with a mouse:
- *   4. a region of two sub-regions answered all right: they gather first, every question is recorded with the run's `via`, the
- *      sub-regions come one after the other, the end is calm with the time; with `covers` fewer questions than there are groups,
+ *   4. a region of two sub-regions answered all right: they gather first — 2026-12-25 with the choice (4 guardians, 2 sectors, the
+ *      groups Pierwsi 2 · Dalsi 2): taken as offered all at once (one gathering), or chosen in groups with Dalsi first (Dalsi asks
+ *      first, then a second gathering for Pierwsi; the choice is kept on the device and offered again as "your last choice") — every
+ *      question is recorded with the run's `via`, the end is calm with the time; with `covers` fewer questions than there are groups,
  *      without it exactly as many; 2026-12-25 (owner, ARENA.md): every answer stays on the card with "Dalej" (right ones too) and
  *      nothing on the map moves before that tap; after it the moment carries the spark's start: the middle of the chosen option,
  *      score 1;
+ *  4b. 2026-12-25 the choice on the screen ("Alle auf einmal (4)" / "In 2 Gruppen", the groups with names and counts) and the map's
+ *      group bar (as MapView has it): the bar's line and segments with their counts and states; a switch while a question is open
+ *      waits (the segment says "next", the same question stays), after "Dalej" the chosen group asks; during a moment it is at once;
+ *      the tries never change;
  *   5. always wrong: after each wrong answer the right answer and its explanation with "Dalej"; after "Dalej" the map says his
  *      strength rises (one line, the spark from the chosen wrong option, score 0), he gets a warm light and grows; 2026-12-25 (owner):
  *      the learner's tries = the questions missing at the start (izaak: 2); every wrong answer (a guest's too) takes one; with none
@@ -185,8 +191,8 @@ if (findBrowser() === null) {
   const SHOTS = process.env.SHOTS ?? 'C:/Users/AKM.LAPTOP-AKM/AppData/Local/Temp/claude/s/408688534574/scratchpad/shots-screens';
   try { mkdirSync(SHOTS, { recursive: true }); } catch { /* no folder: no pictures */ }
   const work = mkdtempSync(join(tmpdir(), 'wm-ch-page-'));
-  const style = '.h-stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#dfe7d6,#c9d8c0)}.h-map{position:absolute;inset:0}.h-moment{position:absolute;left:0;right:0;bottom:24px;z-index:9;display:grid;justify-items:center}.h-away{visibility:hidden}';
-  const pre = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(style)};document.head.appendChild(s);try{localStorage.clear()}catch(e){}})()`;
+  const style = '.h-stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#dfe7d6,#c9d8c0)}.h-map{position:absolute;inset:0}.h-moment{position:absolute;left:0;right:0;bottom:24px;z-index:9;display:grid;justify-items:center}.h-away{visibility:hidden}.h-bar{position:absolute;top:0;left:0;right:0;z-index:10;display:grid;justify-items:center}';
+  const pre = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(style)};document.head.appendChild(s);if(!/[?&]keep=1/.test(location.search)){try{localStorage.clear()}catch(e){}}})()`;
   const pages = {};
   for (const lang of ['de', 'pl', 'en']) pages[lang] = await buildPage(join(work, lang), 'challenge', join(FE, 'scripts/harness/challenge.tsx'), { alias, pre, body: 'margin:0;padding:0', lang });
   const VIEWS = [{ tag: 'phone', w: 390, h: 844, touch: true }, { tag: 'desk', w: 1280, h: 800, touch: false }];
@@ -248,10 +254,17 @@ if (findBrowser() === null) {
     const tag = view.tag;
     /* 4. a region of two sub-regions, all right — with covers and without */
     for (const covers of [true, false]) {
-      await open('de', `target=region&key=r:ojcowie${covers ? '' : '&covers=0'}`, view);
+      await open('de', `target=region&key=r:ojcowie${covers ? '' : '&covers=0&choose=groups:1'}`, view);
       check(`4 ${tag}: the page runs`, await err(), null);
       await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
       check(`4 ${tag}: before the first question the guardians gathered (one quiet line)`, await H(`h.moments.length > 0 ? [h.moments[0].kind, h.moments[0].line] : null`), ['gather', 'Die Wächter dieser Region treten in die Arena']);
+      /* 2026-12-25 (owner: "let the user make this decision") — two sub-regions: the start offers all at once or in groups. */
+      const offer = await H(`h.moments[0]?.choose ?? null`);
+      check(`4 ${tag}: two sub-regions → the start offers the choice: 4 guardians in 2 sectors, the groups Pierwsi 2 · Dalsi 2, nothing kept yet`,
+        offer === null ? null : [offer.count, offer.sectors, offer.groups.map((g) => [g.name, g.count]), offer.kept], [4, 2, [['Pierwsi', 2], ['Dalsi', 2]], false]);
+      check(`4 ${tag}: ${covers ? 'taken as offered (4 ≤ 12): all at once' : 'chosen: in groups, Dalsi first — Jakub or Józef asks first'}`,
+        await H(`(() => { const s = h.states[h.states.length - 1]; return [s.mode, s.active, s.groups]; })()`), covers ? ['all', 0, [2, 2]] : ['groups', 1, [2, 2]]);
+      if (!covers) check(`4 ${tag}: the first question is Dalsi's`, await H(`(() => { const q = document.querySelector('[data-ch-screen]:not(.is-away)'); return ['jakub', 'jozef'].includes(q?.dataset.chWho ?? ''); })()`), true);
       if (covers) {
         const first = await now();
         check(`9 ${tag}: the back button at the top left, at least 44 px, its word "Karte"; no circle`, JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-ch-back]'); const r = e.getBoundingClientRect(); return [r.left < 40, r.top < 60, r.width >= 44, r.height >= 44, e.textContent.trim(), !document.querySelector('[data-ch-circle], .cg-ch-circle')]; })())`)), [true, true, true, true, 'Karte', true]);
@@ -298,9 +311,67 @@ if (findBrowser() === null) {
       check(`4 ${tag}${covers ? '' : ' (no covers)'}: the run ends by itself once every guardian gave way`, await api.eval(`document.querySelector('[data-ch-end]')?.dataset.chEnd ?? null`), 'done');
       check(`4 ${tag}${covers ? '' : ' (no covers)'}: ${covers ? 'covers: fewer questions than the 9 groups' : 'without covers: all 9 groups asked'}`, covers ? n < 9 && n >= 5 : n, covers ? true : 9);
       check(`4 ${tag}: every answer recorded as an ordinary answer with the run's via, once`, [recs.length, recs.every((r) => r[1] === 1 && /challenge/.test(String(r[2]))), new Set(recs.map((r) => r[2])).size], [n, true, 1]);
-      check(`4 ${tag}: sub-region after sub-region (a second gathering)`, await H(`h.moments.filter((m) => m.kind === 'gather').length`), 2);
+      check(`4 ${tag}: ${covers ? 'all at once: one gathering (nobody waits)' : 'in groups: group after group (a second gathering: Pierwsi after Dalsi)'}`,
+        await H(`h.moments.filter((m) => m.kind === 'gather').map((m) => m.line)`),
+        covers ? ['Die Wächter dieser Region treten in die Arena'] : ['Die Wächter dieser Region treten in die Arena', 'Gruppe 1 von 2: Pierwsi — 2 Wächter fragen jetzt']);
       check(`4 ${tag}: the end is calm: the time, one button back`, [await api.eval(`!!document.querySelector('[data-ch-end=done] [data-ch-time]')`), await api.eval(`document.querySelectorAll('[data-ch-end] button').length`)], [true, 1]);
       if (covers) { await textOk('de', `${tag} end`); await shot(`end-done-de-${view.w}x${view.h}`); }
+      if (!covers) {
+        /* The choice is kept on this device and offered again (never forced). */
+        check(`4 ${tag}: the choice is kept on this device`, await api.eval(`localStorage.getItem('cg-ch-groups')`), 'groups');
+        await open('de', 'target=region&key=r:ojcowie&keep=1', view);
+        await api.until(`!!(window.__h && window.__h.moments.length > 0)`, 4000);
+        const again = await H(`h.moments[0]?.choose ?? null`);
+        check(`4 ${tag}: the next challenge offers the kept choice as the default ("your last choice"): in groups`, again === null ? null : [again.mode, again.kept], ['groups', true]);
+        await api.eval(`(localStorage.clear(), true)`);
+      }
+    }
+
+    /* 4b. 2026-12-25 (owner: "there should be the real sign that I see, okay, here I have this batch") — the choice on the screen and
+       the map's group bar: in groups, Pierwsi first; the bar shows both groups with their counts; a switch while a question is open
+       waits ("next") and the open question stays; after its answer and "Dalej" the chosen group asks; during a moment a switch is at once. */
+    {
+      await open('de', 'target=region&key=r:ojcowie&covers=0&hold=1&bar=1', view);
+      await api.until(`!!document.querySelector('[data-ch-choice]')`, 5000);
+      const panel = JSON.parse(await api.eval(`JSON.stringify((() => { const f = document.querySelector('[data-ch-choice]'); return { title: f.querySelector('.cg-ch-title')?.textContent, modes: [...f.querySelectorAll('[data-ch-mode] .cg-ch-choice-name')].map((e) => e.textContent), on: f.dataset.chChoice }; })())`));
+      check(`4b ${tag}: the choice says how many stand and offers "Alle auf einmal (4)" / "In 2 Gruppen" (the default: all at once)`, panel, { title: '4 Wächter stehen in der Arena', modes: ['Alle auf einmal (4)', 'In 2 Gruppen'], on: 'all' });
+      await tap('[data-ch-choice] [data-ch-mode=groups]', view);
+      await api.until(`!!document.querySelector('[data-ch-choice] [data-ch-group]')`, 2000);
+      check(`4b ${tag}: in groups — which group begins, each with its name and count`, await api.eval(`[...document.querySelectorAll('[data-ch-choice] [data-ch-group] .cg-ch-choice-gname')].map((e) => e.textContent)`), ['Gruppe 1 · Pierwsi · 2 Wächter', 'Gruppe 2 · Dalsi · 2 Wächter']);
+      await shot(`choice-de-${view.w}x${view.h}`);
+      await tap('[data-ch-choice] [data-ch-go]', view);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]') && !!document.querySelector('[data-ch-groups=groups]')`, 5000);
+      const bar = () => api.eval(`JSON.stringify((() => { const b = document.querySelector('[data-ch-groups]'); if (!b) return null; return { kind: b.dataset.chGroups, active: b.dataset.chGroupsActive, now: b.querySelector('.cg-ch-groups-now')?.textContent, seg: [...b.querySelectorAll('[data-ch-group]')].map((e) => [e.dataset.chGroupState, Number(e.dataset.chGroupCount), e.dataset.chGroupNext ?? '']) }; })())`).then((s) => JSON.parse(s));
+      check(`4b ${tag}: the group bar: "Gruppe 1 von 2 · Pierwsi · 2 Wächter", two segments (asking 2 · waiting 2)`, await bar(), { kind: 'groups', active: '0', now: 'Gruppe 1 von 2 · Pierwsi · 2 Wächter', seg: [['active', 2, ''], ['waiting', 2, '']] });
+      const q0 = await now();
+      await tap('[data-ch-groups] [data-ch-group="1"]', view);
+      await api.sleep(250);
+      const b1 = await bar(), q1 = await now();
+      check(`4b ${tag}: a switch while a question is open waits: the segment says "next", the same question stays, the run's group is queued`,
+        [b1?.seg[1]?.[2], q1?.card === q0?.card, q1?.who === q0?.who, await H(`(() => { const s = h.states[h.states.length - 1]; return [s.active, s.queued]; })()`)], ['1', true, true, [0, 1]]);
+      await shot(`groups-next-de-${view.w}x${view.h}`);
+      await answer(true, view);
+      await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
+      /* the moment (right) waits in hold: release it, the chosen group asks */
+      await api.until(`!!document.querySelector('.h-moment')`, 3000);
+      await H(`(h.release(), true)`);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))') || !!document.querySelector('.h-moment')`, 4000);
+      /* a gave-way moment (Abraham or Izaak had one question left?) — release whatever stands until a question shows */
+      for (let i = 0; i < 3 && await api.eval(`!!document.querySelector('.h-moment')`); i += 1) { await H(`(h.release(), true)`); await api.sleep(200); }
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 4000);
+      const b2 = await bar(), q2 = await now();
+      check(`4b ${tag}: after "Dalej" the chosen group asks (Dalsi: Jakub or Józef); the bar moved, nothing marked "next"`, [b2?.active, ['jakub', 'jozef'].includes(q2?.who ?? ''), b2?.seg.map((x) => x[2])], ['1', true, ['', '']]);
+      await shot(`groups-switched-de-${view.w}x${view.h}`);
+      /* during a moment: at once */
+      await answer(true, view);
+      await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
+      await api.until(`!!document.querySelector('.h-moment')`, 3000);
+      await H(`(h.group(0), true)`);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 4000);
+      for (let i = 0; i < 3 && await api.eval(`!!document.querySelector('.h-moment')`); i += 1) { await H(`(h.release(), true)`); await api.sleep(200); }
+      const q3 = await now();
+      check(`4b ${tag}: a switch during a moment is at once: the moment ends, Pierwsi asks next (Abraham or Izaak)`, [await H(`h.states[h.states.length - 1].active`), ['abraham', 'izaak'].includes(q3?.who ?? '')], [0, true]);
+      check(`4b ${tag}: the tries never changed by switching (9 questions)`, await H(`[...new Set(h.states.map((s) => s.tries))]`), [9]);
     }
 
     /* 5. always wrong (one guardian). 2026-12-25 (owner): the tries — izaak misses 2 questions, so two wrong answers end the run
@@ -477,7 +548,8 @@ if (findBrowser() === null) {
     const view = VIEWS[0];
     await open('en', 'target=region&key=r:ojcowie&hold=1', view);
     await api.until(`!!document.querySelector('[data-ch-moment=gather]')`, 4000);
-    check('4 the gathering line over the map (en)', await api.eval(`document.querySelector('[data-ch-moment] .cg-ch-moment-line')?.textContent`), 'The guardians of this region step into the arena');
+    /* 2026-12-25 — two sub-regions: the line stands over the start's choice ("Start" below takes the default). */
+    check('4 the gathering line over the map (en; over the start\'s choice)', await api.eval(`document.querySelector('[data-ch-moment] .cg-ch-moment-line, [data-ch-moment] .cg-ch-choice-line')?.textContent`), 'The guardians of this region step into the arena');
     await shot('moment-gather-en-390x844');
     await textOk('en', 'moment');
     await tap('[data-ch-moment] button', view);

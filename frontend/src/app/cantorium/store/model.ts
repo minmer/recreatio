@@ -16,8 +16,8 @@ export const TRACK = 'track';
 export const TAKE = 'take';
 export const MIX = 'mix';
 export const VOICE = 'voice';
-export const STUDIO_ENTRY_KINDS = [SESSION, TRACK, TAKE, MIX, VOICE] as const;
-
+/** The saved undo/redo history of a take, one per take (`store/history.ts`). */
+export const HISTORY = 'history';
 /** Where a session's score came from. The sealed copy (`file`) is what the session uses; the link says which version it was. */
 export interface ScoreSource {
   /** `import`: a MusicXML file brought into the session; `library`: a file of a Library `score` work (also reached from a Scriptorium entry). */
@@ -44,6 +44,8 @@ export interface SessionSettings {
   readonly click: { readonly on: boolean; readonly levelDb: number; readonly sound: 'wood' | 'beep' | 'soft' };
   /** Tempo factor for practice (1 = as written). Recording always uses 1. */
   readonly tempoScale?: number;
+  /** Free mode: the tempo and meter of the time line (`ui/session/sessionScore.ts`; absent: 90 bpm in 4/4). */
+  readonly free?: { readonly bpm: number; readonly beats: number; readonly beatType: 2 | 4 | 8 };
 }
 
 export const DEFAULT_SETTINGS: SessionSettings = {
@@ -86,6 +88,7 @@ export interface TrackDoc {
   readonly comp?: Comp;
   /** Without a comp: the take that plays. */
   readonly active?: string;
+  /** The voice colour as a slot word, `v1` … `v8` (`ui/voices.ts`). */
   readonly color?: string;
   readonly tier?: Tier;
   /** Hard "robot" tuning as an effect, chosen on purpose. */
@@ -141,7 +144,7 @@ export interface TakeDoc {
   readonly peakDb: number;
   readonly clipped: boolean;
   readonly recordedAt: string;
-  /** The analysis cache (`analysis/cache.ts`): a gzip file in this studio, of algorithm version `analysisV`. */
+  /** The analysis cache (`store/analysisCache.ts`): a gzip file in this studio, of algorithm version `analysisV`. */
   readonly analysis?: { readonly file: MediaRef; readonly v: number };
   readonly edits: EditList;
   /** Finished renders (the cache, sealed): key = `renderKey(edits, tier)` (`store/renders.ts`), newest first; at most a few kept. */

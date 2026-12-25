@@ -270,12 +270,323 @@ async function runWav(kit, m, exe, dir) {
   return rows;
 }
 
+/** A Gaussian generator. */
+const gaussOf = (r) => () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r());
+
+/** RBJ biquad (Butterworth Q) as coefficients. */
+function biquad(kind, f, sr) {
+  const w = (2 * Math.PI * f) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2);
+  const b = kind === 'lp' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [(1 + c) / 2, -(1 + c), (1 + c) / 2];
+  const a0 = 1 + al;
+  return { b0: b[0] / a0, b1: b[1] / a0, b2: b[2] / a0, a1: (-2 * c) / a0, a2: (1 - al) / a0 };
+}
+function runBiquad(x, q, reverse = false) {
+  const y = new Float64Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let k = 0; k < x.length; k += 1) {
+    const i = reverse ? x.length - 1 - k : k;
+    const v = x[i];
+    const o = q.b0 * v + q.b1 * x1 + q.b2 * x2 - q.a1 * y1 - q.a2 * y2;
+    x2 = x1; x1 = v; y2 = y1; y1 = o; y[i] = o;
+  }
+  return y;
+}
+/** Zero-phase band limit (forward and backward: the delay stays exact): high-pass and low-pass. */
+function zeroPhaseBand(x, sr, hp, lp) {
+  let y = x;
+  for (const q of [biquad('hp', hp, sr), biquad('lp', lp, sr)]) y = runBiquad(runBiquad(y, q), q, true);
+  return y;
+}
+/** A causal headphone leak path: band-pass, a main path and one reflection. */
+function leakPath(x, sr, delay, gain) {
+  const y = runBiquad(runBiquad(x, biquad('hp', 400, sr)), biquad('lp', 5000, sr));
+  const out = new Float32Array(x.length);
+  const d2 = delay + Math.round(0.0031 * sr);
+  for (let i = 0; i < x.length; i += 1) out[i] = gain * ((i >= delay ? y[i - delay] : 0) - 0.35 * (i >= d2 ? y[i - d2] : 0));
+  return out;
+}
+
+/** `x` delayed by `d` samples (fractional, band-limited: a phase ramp in the frequency domain), length `len`. */
+function fracDelay(m, x, d, len) {
+  let n = 1;
+  while (n < len + x.length + 4096) n *= 2;
+  const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < x.length; i += 1) re[i] = x[i];
+  m.fft(re, im);
+  for (let k = 0; k < n; k += 1) {
+    const f = k <= n / 2 ? k : k - n;
+    const ph = (-2 * Math.PI * f * d) / n;
+    const c = Math.cos(ph), s = Math.sin(ph);
+    const a = re[k], b = im[k];
+    re[k] = a * c - b * s; im[k] = a * s + b * c;
+  }
+  m.fft(re, im, true);
+  return Float64Array.from({ length: len }, (_, i) => re[i]);
+}
+const power = (x, from = 0, to = x.length) => { let s = 0; for (let i = from; i < to; i += 1) s += x[i] * x[i]; return s / Math.max(1, to - from); };
+const db = (x) => 10 * Math.log10(x);
+
+async function runLatency(kit, m) {
+  const rows = [];
+  const sr = 48000;
+  /* The test signals. */
+  let mlsBad = 0;
+  for (let order = 2; order <= 20; order += 1) {
+    const s = m.mls(order);
+    const n = s.length;
+    let len = 1; while (len < n) len *= 2;
+    /* Circular autocorrelation of an m-sequence: n at 0, −1 everywhere else. */
+    const re = new Float64Array(2 * len), im = new Float64Array(2 * len);
+    for (let i = 0; i < n; i += 1) { re[i] = s[i]; re[i + n] = s[i]; }
+    const br = new Float64Array(2 * len), bi = new Float64Array(2 * len);
+    for (let i = 0; i < n; i += 1) br[i] = s[i];
+    m.fft(re, im); m.fft(br, bi);
+    for (let k = 0; k < 2 * len; k += 1) { const a = re[k], b = im[k]; re[k] = a * br[k] + b * bi[k]; im[k] = b * br[k] - a * bi[k]; }
+    m.fft(re, im, true);
+    let worst = Math.abs(re[0] - n);
+    for (let tau = 1; tau < n; tau += 1) worst = Math.max(worst, Math.abs(re[tau] + 1));
+    if (n !== 2 ** order - 1 || worst > 1e-3 * n + 1e-6) { mlsBad += 1; console.log(`  mls ${order}: off by ${worst}`); }
+  }
+  for (let order = 21; order <= 24; order += 1) {
+    const s = m.mls(order);
+    let minus = 0;
+    for (let i = 0; i < s.length; i += 1) if (s[i] < 0) minus += 1;
+    if (minus !== 2 ** (order - 1)) { mlsBad += 1; console.log(`  mls ${order}: ${minus} of −1`); }
+  }
+  rows.push(kit.row(A, 'MLS orders 2–20: circular autocorrelation not two-valued; 21–24 unbalanced', mlsBad, '', '0', mlsBad === 0));
+  const sw = m.sweep(sr, 1, 20, 20000);
+  rows.push(kit.row(A, 'sweep 20 Hz–20 kHz 1 s: first/last sample (10 ms fades)', Math.max(Math.abs(sw[0]), Math.abs(sw[sw.length - 1])), '', '0', sw.length === sr && Math.abs(sw[0]) < 1e-9 && Math.abs(sw[sw.length - 1]) < 1e-9));
+
+  /* Latency: delays with a headphone-to-mic band (100 Hz–8 kHz, zero phase) and 10 dB SNR, both test signals. */
+  const g = gaussOf(seeded(21));
+  const delays = [0, 37.3, 480.6, 12345.25];
+  for (const [name, played] of [['MLS order 16', m.mls(16)], ['sweep 1 s', sw]]) {
+    let worstClean = 0, worstNoisy = 0, minClarity = Infinity;
+    for (const d of delays) {
+      const len = played.length + Math.ceil(d) + 9600;
+      const delayed = fracDelay(m, played, d, len);
+      const clean = Float32Array.from(delayed);
+      const band = zeroPhaseBand(delayed, sr, 100, 8000);
+      const sigP = power(band, Math.ceil(d), Math.ceil(d) + played.length);
+      const nAmp = Math.sqrt(sigP / 10);
+      const noisy = Float32Array.from(band, (v) => v + nAmp * g());
+      const a = m.estimateLatency(played, clean, sr);
+      const b = m.estimateLatency(played, noisy, sr);
+      worstClean = Math.max(worstClean, Math.abs(a.samples - d));
+      worstNoisy = Math.max(worstNoisy, Math.abs(b.samples - d));
+      minClarity = Math.min(minClarity, b.clarity);
+      if (Math.abs(b.samples - d) > 0.1 || Math.abs(a.samples - d) > 0.1) console.log(`  latency ${name} d=${d}: got ${b.samples} (clean ${a.samples}) clarity ${b.clarity}`);
+    }
+    rows.push(kit.row(A, `latency, ${name}, clean delays 0 / 37.3 / 480.6 / 12345.25: worst error`, worstClean, 'samples', '≤ 0.1', worstClean <= 0.1));
+    rows.push(kit.row(A, `latency, ${name}, 100 Hz–8 kHz + noise at 10 dB SNR: worst error`, worstNoisy, 'samples', '≤ 0.1', worstNoisy <= 0.1));
+    rows.push(kit.row(A, `latency, ${name}, band-limited and noisy: lowest clarity`, minClarity, '', '≥ 3', minClarity >= 3));
+  }
+  /* Five runs, one an outlier with a clear peak, one unclear. */
+  const runs = [480.4, 480.7, 900.2, 480.5, 480.6].map((s, i) => ({ samples: s, ms: (s / sr) * 1000, clarity: i === 1 ? 2.5 : 40 }));
+  const sum = m.summarizeRuns(runs);
+  rows.push(kit.row(A, 'summarizeRuns: median of runs (one outlier, one with clarity 2.5)', sum.samples, 'samples', '480.55, used 4', Math.abs(sum.samples - 480.55) < 1e-9 && sum.used === 4));
+  const all = m.summarizeRuns([480.4, 480.7, 480.5, 480.6, 480.55].map((s) => ({ samples: s, ms: (s / sr) * 1000, clarity: 50 })));
+  rows.push(kit.row(A, 'summarizeRuns: spread of the middle three of five', all.spreadMs, 'ms', `${((0.1 / sr) * 1000).toFixed(5)}`, Math.abs(all.spreadMs - (0.1 / sr) * 1000) < 1e-9 && Math.abs(all.samples - 480.55) < 1e-9));
+
+  /* Drift: 60 s of noise played, recorded through a band, delayed and stretched, with noise. */
+  const r60 = gaussOf(seeded(33));
+  const played60 = Float32Array.from({ length: 60 * sr }, () => 0.3 * r60());
+  let worstDrift = 0, minConf = 1, worstAfter = 0;
+  const tDrift0 = performance.now();
+  for (const ppm of [50, -50, 7.3, 0]) {
+    const eps = ppm * 1e-6;
+    const D = 1234.5;
+    const pos = Float64Array.from({ length: Math.round((60 * sr + D) * (1 + eps)) + 2000 }, (_, j) => j / (1 + eps) - D);
+    const rec = Float32Array.from(zeroPhaseBand(m.readAt(played60, pos), sr, 100, 8000), (v) => v + 0.03 * r60());
+    const est = m.estimateDrift(played60, rec, sr);
+    worstDrift = Math.max(worstDrift, Math.abs(est.ppm - ppm));
+    minConf = Math.min(minConf, est.confidence);
+    if (Math.abs(est.ppm - ppm) > 2) console.log(`  drift ${ppm}: got ${est.ppm} (confidence ${est.confidence})`);
+    if (ppm === 50) {
+      const fixed = m.correctDrift(rec, est.ppm);
+      worstAfter = Math.abs(m.estimateDrift(played60, fixed, sr).ppm);
+    }
+  }
+  const driftMs = (performance.now() - tDrift0) / 4;
+  rows.push(kit.row(A, 'drift ±50 / 7.3 / 0 ppm over 60 s (band-limited, noisy): worst error', worstDrift, 'ppm', '≤ 2', worstDrift <= 2));
+  rows.push(kit.row(A, 'drift: lowest confidence', minConf, '', '> 0.5', minConf > 0.5));
+  rows.push(kit.row(A, 'drift +50 ppm after correctDrift: remaining', worstAfter, 'ppm', '≤ 2', worstAfter <= 2));
+  rows.push(kit.row(A, 'drift test of 60 s (resampling + estimate), per case', driftMs / 1000, 's', 'written', null));
+
+  /*
+   * Bleed. The headphone mix: two other voices of the score (a third above, a fifth below) and a click; the singer sings the
+   * melody. The leak: band-passed 400 Hz–5 kHz, 70 samples late, one reflection 3.1 ms later.
+   */
+  const secs = 60;
+  const n = secs * sr;
+  const notes = Math.floor((secs - 1) / 1.2);
+  const melody = (shift, detune, transpose) => Array.from({ length: notes }, (_, i) => ({ midi: [60, 62, 64, 65, 67, 65, 64, 62][i % 8] + transpose, start: 0.4 + i * 1.2 + shift, end: 1.45 + i * 1.2 + shift, vowel: ['a', 'o', 'e', 'u'][i % 4], detune }));
+  const harm1 = m.synthVoice(melody(0, 0, 4), { sr, vibrato: null, seed: 11, levelDb: -20, tail: 1 }).audio;
+  const harm2 = m.synthVoice(melody(0, 0, -7), { sr, vibrato: null, seed: 13, levelDb: -20, tail: 1, formantScale: 0.9 }).audio;
+  const click = m.synthVP(Array.from({ length: Math.floor(secs / 0.6) }, (_, i) => ({ at: 0.4 + i * 0.6, kind: i % 2 === 0 ? 'kick' : 'hat' })), sr, secs);
+  const playedMix = Float32Array.from({ length: n }, (_, i) => (harm1[i] ?? 0) + (harm2[i] ?? 0) + 0.5 * (click[i] ?? 0));
+  const voice = m.synthVoice(melody(0.02, -8, 0), { sr, vibrato: { rate: 5.5, extent: 40 }, seed: 12, levelDb: -16, noiseDb: -200, tail: 1 }).audio.subarray(0, n);
+  const rn = gaussOf(seeded(44));
+  const room = Float32Array.from({ length: n }, () => 10 ** (-62 / 20) * rn());
+  const dry = Float32Array.from({ length: n }, (_, i) => (voice[i] ?? 0) + room[i]);
+  const bc0 = m.bleedCorrelation(dry, playedMix, sr);
+  rows.push(kit.row(A, 'bleed correlation, take without leak (other voices + click in the phones)', bc0.correlation, '', 'written', null));
+  /* The worst case for the detector: the singer sings the very melody the phones play. */
+  const unison = m.synthVoice(melody(0, 0, 0), { sr, vibrato: null, seed: 15, levelDb: -20, tail: 1 }).audio;
+  const unisonMix = Float32Array.from({ length: n }, (_, i) => (unison[i] ?? 0) + 0.5 * (click[i] ?? 0));
+  rows.push(kit.row(A, 'bleed correlation, take without leak, the phones play the sung melody', m.bleedCorrelation(dry, unisonMix, sr).correlation, '', 'written', null));
+  for (const [gainDb, moving] of [[-14, false], [-20, false], [-14, true]]) {
+    const leak = leakPath(playedMix, sr, 70, 10 ** (gainDb / 20));
+    if (moving) for (let i = 0; i < n; i += 1) leak[i] *= 10 ** ((3 * Math.sin((2 * Math.PI * 0.07 * i) / sr)) / 20);
+    const re = db(power(leak) / power(voice)).toFixed(1);
+    const wet = Float32Array.from({ length: n }, (_, i) => dry[i] + leak[i]);
+    const reductionOf = (out) => db(power(leak) / power(Float32Array.from(out, (v, i) => v - dry[i])));
+    if (moving) {
+      const fixed = reductionOf(m.removeBleed(wet, playedMix, sr));
+      const tracked = reductionOf(m.removeBleed(wet, playedMix, sr, { mu: 0.002 }));
+      rows.push(kit.row(A, `removeBleed, leak ${re} dB swinging ±3 dB at 0.07 Hz: fixed filter / NLMS μ 0.002`, `${fixed.toFixed(1)} / ${tracked.toFixed(1)}`, 'dB', 'written', null));
+      continue;
+    }
+    const bc1 = m.bleedCorrelation(wet, playedMix, sr);
+    rows.push(kit.row(A, `bleed correlation, leak ${re} dB re voice`, bc1.correlation, '', '> 5 × without', bc1.correlation > 5 * bc0.correlation));
+    rows.push(kit.row(A, `bleed lag found, leak ${re} dB (at 70 samples, band-passed)`, bc1.lagSamples, 'samples', '65 … 85', bc1.lagSamples >= 65 && bc1.lagSamples <= 85));
+    const tb = await kit.timed(() => m.removeBleed(wet, playedMix, sr));
+    const reduction = reductionOf(tb.value);
+    rows.push(kit.row(A, `removeBleed, ${secs} s take, leak ${re} dB re voice: bleed reduced`, reduction, 'dB', '≥ 15', reduction >= 15));
+    if (gainDb === -14) rows.push(kit.row(A, `removeBleed, ${secs} s take, 512 taps: time`, tb.ms / 1000, 's', 'written', null));
+  }
+  const cleaned = m.removeBleed(dry, playedMix, sr);
+  const snrBefore = db(power(voice) / power(room));
+  const snrAfter = db(power(voice) / power(Float32Array.from(cleaned, (v, i) => v - voice[i])));
+  rows.push(kit.row(A, 'removeBleed on a take without bleed: voice SNR change (room noise −62 dBFS)', snrBefore - snrAfter, 'dB', '< 0.5', snrBefore - snrAfter < 0.5));
+  return rows;
+}
+
+/** Two singers panned apart (the sung test signal of the MP3 rows). */
+function sungStereo(m, sr, secs) {
+  const notes = Array.from({ length: Math.ceil(secs / 1.2) }, (_, i) => ({ midi: [57, 60, 62, 64, 65, 64, 62, 60][i % 8], start: 0.2 + i * 1.2, end: 1.25 + i * 1.2, vowel: ['a', 'o', 'e', 'u'][i % 4], consonant: i % 3 === 0 ? 's' : undefined }));
+  const a = m.synthVoice(notes, { sr, vibrato: { rate: 5.5, extent: 45 }, seed: 21, levelDb: -14, noiseDb: -70 }).audio;
+  const b = m.synthVoice(notes.map((x) => ({ ...x, midi: x.midi - 5, vowel: 'o' })), { sr, vibrato: { rate: 5, extent: 30 }, seed: 22, levelDb: -17, noiseDb: -70, formantScale: 0.9 }).audio;
+  const n = Math.round(secs * sr);
+  const l = new Float32Array(n), r = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) { const x = a[i] ?? 0, y = b[i] ?? 0; l[i] = x + 0.45 * y; r[i] = 0.45 * x + y; }
+  return [l, r];
+}
+
+/** Decode an MP3 with ffmpeg (strict): { ok, err, channels } with the decoded samples per channel. */
+function ffmpegMp3(exe, dir, bytes, nch) {
+  const file = join(dir, 'x.mp3'), raw = join(dir, 'x.f32');
+  writeFileSync(file, bytes);
+  const d = ffmpeg(exe, ['-err_detect', 'crccheck+bitstream+buffer+explode', '-i', file, '-f', 'f32le', '-c:a', 'pcm_f32le', raw]);
+  if (!d.ok) return { ok: false, err: d.err, channels: [] };
+  const buf = readFileSync(raw);
+  const all = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
+  const n = Math.floor(all.length / nch);
+  const channels = Array.from({ length: nch }, (_, c) => { const x = new Float32Array(n); for (let i = 0; i < n; i += 1) x[i] = all[i * nch + c]; return x; });
+  return { ok: d.err === '', err: d.err, channels };
+}
+
+/** SNR (dB) of `y` against `x` with `y` shifted by `lag`, and the lag in ±range with the least error (3 s, every 11th sample). */
+function snrAt(x, y, lag) {
+  let num = 0, den = 0;
+  for (let i = 0; i < x.length; i += 1) { const e = (y[i + lag] ?? 0) - x[i]; num += e * e; den += x[i] * x[i]; }
+  return 10 * Math.log10(den / Math.max(num, 1e-30));
+}
+function bestLag(x, y, range) {
+  let best = 0, bestErr = Infinity;
+  const end = Math.min(x.length - range, range + 132300);
+  for (let lag = -range; lag <= range; lag += 1) {
+    let e = 0;
+    for (let i = range; i < end; i += 11) { const d = (y[i + lag] ?? 0) - x[i]; e += d * d; }
+    if (e < bestErr) { bestErr = e; best = lag; }
+  }
+  return best;
+}
+
+async function runMp3(kit, m, exe, dir) {
+  const rows = [];
+  const secs = 12;
+  /* Speed first: three minutes of stereo at 192 kbit/s, best of three. */
+  const tenth = sungStereo(m, 44100, secs);
+  const long = [new Float32Array(44100 * 180), new Float32Array(44100 * 180)];
+  for (let c = 0; c < 2; c += 1) for (let i = 0; i < long[c].length; i += 1) long[c][i] = tenth[c][i % tenth[c].length];
+  let enc = null;
+  for (let k = 0; k < 3; k += 1) { const t = await kit.timed(() => m.encodeMp3(long, 44100, 192)); if (enc === null || t.ms < enc.ms) enc = t; }
+  rows.push(kit.row(A, 'MP3 encode, 3 min stereo 44.1 kHz 192 kbit/s (best of 3)', enc.ms / 1000, 's', '≤ 6', enc.ms <= 6000));
+  const kbpsEff = (enc.value.length * 8) / 180 / 1000;
+  rows.push(kit.row(A, 'MP3 3 min at 192 kbit/s: bytes as bit rate (incl. info frame)', kbpsEff, 'kbit/s', '≈ 192', Math.abs(kbpsEff - 192) < 1));
+  try { m.encodeMp3([tenth[0], tenth[1], tenth[0]], 44100, 192); rows.push(kit.row(A, 'MP3 rejects 3 channels with a code', 'no error', '', 'mp3-channels', false)); }
+  catch (e) { rows.push(kit.row(A, 'MP3 rejects 3 channels with a code', e.message, '', 'mp3-channels', e.message === 'mp3-channels')); }
+  if (exe === null) {
+    rows.push(kit.row(A, 'MP3 decoded by ffmpeg (SNR, errors, duration)', 'skipped (no ffmpeg)', '', '', null));
+    return rows;
+  }
+  /* Every rate and bit rate, stereo; mono at 192. */
+  let errors = 0, files = 0, worstLen = 0, worstLag = 0;
+  const cases = [];
+  for (const sr of [44100, 48000]) {
+    const st = sungStereo(m, sr, secs);
+    for (const kbps of [128, 192, 256, 320]) cases.push({ sr, kbps, ch: st, name: `stereo ${sr / 1000} kHz ${kbps}` });
+    if (sr === 44100) cases.push({ sr, kbps: 192, ch: [st[0]], name: 'mono 44.1 kHz 192' });
+  }
+  for (const c of cases) {
+    const bytes = m.encodeMp3(c.ch, c.sr, c.kbps);
+    const d = ffmpegMp3(exe, dir, bytes, c.ch.length);
+    files += 1;
+    if (!d.ok) { errors += 1; console.log(`  ffmpeg on MP3 ${c.name}: ${d.err}`); continue; }
+    const n = c.ch[0].length;
+    worstLen = Math.max(worstLen, Math.abs(d.channels[0].length - n));
+    let snr = Infinity;
+    for (let k = 0; k < c.ch.length; k += 1) {
+      worstLag = Math.max(worstLag, Math.abs(bestLag(c.ch[k], d.channels[k], 1200)));
+      snr = Math.min(snr, snrAt(c.ch[k], d.channels[k], 0));
+    }
+    const hard = c.kbps === 192;
+    rows.push(kit.row(A, `MP3 ${c.name} kbit/s, two sung voices: SNR after ffmpeg (worst channel)`, snr, 'dB', hard ? '≥ 20' : 'written', hard ? snr >= 20 : null));
+  }
+  rows.push(kit.row(A, `MP3 decoded by ffmpeg (strict): files with errors of ${files}`, errors, '', '0', errors === 0));
+  rows.push(kit.row(A, 'MP3 decoded length − input length, worst (info tag: delay and padding)', worstLen, 'samples', '≤ 1152 (one frame)', worstLen <= 1152));
+  rows.push(kit.row(A, 'MP3 decoded vs input: lag of the best SNR, worst', worstLag, 'samples', '0', worstLag === 0));
+  /* Without the info frame (readers that ignore it): the audio frames alone decode, one silent frame + the codec delay. */
+  const st = sungStereo(m, 44100, 4);
+  const full = m.encodeMp3(st, 44100, 192);
+  const bare = full.subarray(Math.floor((144000 * 192) / 44100));
+  const db = ffmpegMp3(exe, dir, bare, 2);
+  const bareLag = db.ok ? bestLag(st[0], db.channels[0], 1200) : NaN;
+  rows.push(kit.row(A, 'MP3 without the info frame: ffmpeg errors / delay found', db.ok ? `0 / ${bareLag}` : db.err, 'samples', '0 / 1057', db.ok && bareLag === 1057));
+  /* Tiny inputs. */
+  let tinyBad = 0;
+  for (const len of [0, 1, 1000]) {
+    const x = Float32Array.from({ length: len }, (_, i) => Math.sin(i / 7) * 0.5);
+    const d = ffmpegMp3(exe, dir, m.encodeMp3([x], 48000, 128), 1);
+    if (!d.ok || d.channels[0].length !== len) { tinyBad += 1; console.log(`  MP3 of ${len} samples: ${d.err} ${d.channels[0]?.length}`); }
+  }
+  rows.push(kit.row(A, 'MP3 of 0, 1 and 1000 samples: files wrong (errors or length)', tinyBad, '', '0', tinyBad === 0));
+  /* Pre-echo of long blocks: level in the 12 ms before percussive hits, relative to the 12 ms after. */
+  const hits = Array.from({ length: 10 }, (_, i) => ({ at: 0.3 + i * 0.35, kind: i % 2 ? 'hat' : 'kick' }));
+  const vp = m.synthVP(hits, 44100, 4);
+  const dv = ffmpegMp3(exe, dir, m.encodeMp3([vp], 44100, 192), 1);
+  if (dv.ok) {
+    let pre = 0, post = 0;
+    const w = Math.round(0.012 * 44100);
+    for (const h of hits) {
+      const at = Math.round(h.at * 44100);
+      for (let k = at - w; k < at - 8; k += 1) pre += dv.channels[0][k] ** 2;
+      for (let k = at; k < at + w; k += 1) post += vp[k] ** 2;
+    }
+    rows.push(kit.row(A, 'MP3 pre-echo before percussive hits (long blocks only), 192 kbit/s', 10 * Math.log10(pre / post), 'dB re hit', 'written', null));
+  }
+  return rows;
+}
+
 export async function run(kit) {
   const m = await kit.bundle(`
 export { encodeFlac, decodeFlac } from '${kit.APP}cantorium/dsp/codec/flac';
 export { encodeWav, decodeWav } from '${kit.APP}cantorium/dsp/codec/wav';
-${existsSync(join(kit.FRONTEND, 'src/app/cantorium/dsp/codec/mp3.ts')) ? `export { encodeMp3 } from '${kit.APP}cantorium/dsp/codec/mp3';` : ''}
+export { encodeMp3 } from '${kit.APP}cantorium/dsp/codec/mp3';
 export * from '${kit.APP}cantorium/dsp/latency';
+export { fft } from '${kit.APP}cantorium/dsp/fft';
+export { readAt } from '${kit.APP}cantorium/dsp/resample';
 export { synthVoice, synthVP } from '${kit.APP}cantorium/bench/synthVoice';
 `, 'codec');
   const exe = findFfmpeg();
@@ -285,13 +596,11 @@ export { synthVoice, synthVP } from '${kit.APP}cantorium/bench/synthVoice';
     const rows = [];
     if (only.includes('flac')) rows.push(...await runFlac(kit, m, exe, dir));
     if (only.includes('wav')) rows.push(...await runWav(kit, m, exe, dir));
-    if (only.includes('mp3') && typeof runMp3 === 'function') rows.push(...await runMp3(kit, m, exe, dir));
-    if (only.includes('latency') && typeof runLatency === 'function') rows.push(...await runLatency(kit, m));
+    if (only.includes('mp3')) rows.push(...await runMp3(kit, m, exe, dir));
+    if (only.includes('latency')) rows.push(...await runLatency(kit, m));
     return rows;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const runMp3 = undefined;
-const runLatency = undefined;

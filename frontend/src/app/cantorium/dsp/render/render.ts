@@ -58,7 +58,7 @@ export interface GateResult { readonly note: string; readonly gate: 'splice' | '
 /** A note that failed a gate on one tier and was rendered again with the next. */
 export interface TierFallback { readonly note: string; readonly from: Tier; readonly to: Tier; readonly gate: GateResult['gate'] }
 
-export interface RenderResult {
+interface RenderResult {
   readonly audio: Float32Array;
   /** What was rendered, seconds of the rendered time line; `note` when the span holds one edited note. */
   readonly spans: readonly { readonly from: number; readonly to: number; readonly note: string | null; readonly tier: Tier }[];
@@ -229,7 +229,8 @@ function gatesOf(ctx: Context, span: SpanPlan, geo: Geometry, piece: Float32Arra
   const g: GateInput = {
     x: ctx.x, sr: ctx.sr, piece, pieceFrom: geo.from, map: ctx.map, a4: ctx.a4,
     originalAt: (t) => curveAt(ctx.job.f0.cents, t / ctx.hop),
-    targetAt: (t) => targetAtFrame(ctx, t / ctx.hop)
+    targetAt: (t) => targetAtFrame(ctx, t / ctx.hop),
+    ...(ctx.formant === null ? {} : { formantAt: (t: number) => curveAt(ctx.formant!, t / ctx.hop) })
   };
   const out = span.notes.filter((n) => n.hit === undefined).flatMap((n) => noteGates(g, n));
   if (!span.whole) {

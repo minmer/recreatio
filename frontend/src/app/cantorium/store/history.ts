@@ -4,7 +4,7 @@
  *
  * <b>Where it lives — decided by size.</b> An edit list is small (a 3-minute lead with every note corrected: ~20–40 kB of JSON); two
  * hundred whole edit lists are not (several MB — beyond one sealed entry, and written again with every step). So the history is NOT
- * a field of the take but an entry of its own, kind `history` (`HISTORY` in `docs.ts`), one per take, and it is stored as steps:
+ * a field of the take but an entry of its own, kind `history` (`HISTORY` in `model.ts`), one per take, and it is stored as steps:
  * the oldest edit list whole (`base`) and then, per step, only what changed — per note the new `NoteEdit` (or `null`: gone), per
  * other field of the edit list its new value (or `null`). A typical step (one note moved, one macro on a phrase) is tens to hundreds of
  * bytes, so thousands of steps fit; only when the entry would outgrow one envelope are the oldest steps folded into `base`.
@@ -19,10 +19,8 @@ import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
 import type { EditList, NoteEdit } from '../dsp/types';
 import type { History } from '../dsp/editList';
-import { TAKE, type TakeDoc } from './model';
-import { docBytes, editsOf, ENTRY_MAX, HISTORY, mustGet, saveOf, studioIndex, StudioError } from './docs';
-import { canonicalJson } from './renders';
-
+import { HISTORY, TAKE, type TakeDoc } from './model';
+import { docBytes, editsOf, ENTRY_MAX, mustGet, saveOf, studioIndex, StudioError } from './docs';
 
 /** One step: per note its new edit (`null`: none any more), per other field of the edit list its new value (`null`: absent). */
 interface EditStep {
@@ -41,10 +39,18 @@ export interface HistoryDoc {
   readonly savedAt: string;
 }
 
+/** JSON with sorted keys and no `undefined` — the same value always gives the same text. Pure. */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+}
+
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson(a) === canonicalJson(b);
 
 /** What changed from one edit list to the next. Pure. */
-export function diffEdits(a: EditList, b: EditList): EditStep {
+function diffEdits(a: EditList, b: EditList): EditStep {
   const n: Record<string, NoteEdit | null> = {};
   for (const id of new Set([...Object.keys(a.notes), ...Object.keys(b.notes)])) {
     const x = a.notes[id];
@@ -60,7 +66,7 @@ export function diffEdits(a: EditList, b: EditList): EditStep {
 }
 
 /** The next edit list from a step. Pure. */
-export function applyStep(a: EditList, step: EditStep): EditList {
+function applyStep(a: EditList, step: EditStep): EditList {
   const notes: Record<string, NoteEdit> = { ...a.notes };
   for (const [id, edit] of Object.entries(step.n ?? {})) { if (edit === null) delete notes[id]; else notes[id] = edit; }
   const out: Record<string, unknown> = { ...a, notes };

@@ -59,8 +59,8 @@ export interface TakePlan {
   readonly end: number;
 }
 
-export const DEFAULT_FADE_MS = 10;
-export const DEFAULT_TAIL_S = 0.5;
+const DEFAULT_FADE_MS = 10;
+const DEFAULT_TAIL_S = 0.5;
 
 export function planTake(req: TakeRequest): TakePlan {
   const referenceS = Math.max(0, req.referenceS ?? 0);

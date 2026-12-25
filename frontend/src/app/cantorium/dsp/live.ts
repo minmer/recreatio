@@ -19,7 +19,7 @@
 import { decimationKernel } from './pitch/decimate';
 import { hzToCents } from './types';
 
-export interface LiveFrame {
+interface LiveFrame {
   readonly t: number;
   readonly cents: number;
   readonly conf: number;

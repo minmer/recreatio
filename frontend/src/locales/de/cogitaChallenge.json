@@ -39,7 +39,56 @@
     "region": "Die Wächter dieser Region treten in die Arena",
     "tower": "{name} tritt in die Arena",
     "foundation": "Die Wächter von {name} und seinem Fundament treten in die Arena",
-    "next": "Weiter nach {name}: Seine Wächter treten in die Arena"
+    "group": {
+      "one": "Gruppe {n} von {all}: {name} — {count} Wächter fragt jetzt",
+      "other": "Gruppe {n} von {all}: {name} — {count} Wächter fragen jetzt"
+    }
+  },
+  "groups": {
+    "label": "Gruppen der Wächter",
+    "part": "{name} {n}",
+    "now": {
+      "one": "Gruppe {n} von {all} · {name} · {count} Wächter",
+      "other": "Gruppe {n} von {all} · {name} · {count} Wächter"
+    },
+    "all": {
+      "one": "Alle auf einmal · {count} Wächter",
+      "other": "Alle auf einmal · {count} Wächter"
+    },
+    "segment": {
+      "one": "Gruppe {n} · {name} · {count} Wächter",
+      "other": "Gruppe {n} · {name} · {count} Wächter"
+    },
+    "next": "als Nächste",
+    "state": {
+      "active": "fragt jetzt",
+      "waiting": "wartet",
+      "done": "geschafft"
+    }
+  },
+  "choice": {
+    "title": {
+      "one": "{count} Wächter steht in der Arena",
+      "other": "{count} Wächter stehen in der Arena"
+    },
+    "sectors": {
+      "one": "In {count} Sektor, einer für jede Teilregion",
+      "other": "In {count} Sektoren, einer für jede Teilregion"
+    },
+    "how": "Wie sollen sie fragen?",
+    "all": "Alle auf einmal ({count})",
+    "allSays": "Jeder Wächter darf fragen; du triffst sie alle, gemischt.",
+    "groups": {
+      "one": "In {count} Gruppe",
+      "other": "In {count} Gruppen"
+    },
+    "groupsSays": {
+      "one": "Eine Gruppe fragt nach der anderen (höchstens {count} Wächter); die anderen warten in ihren Sektoren.",
+      "other": "Eine Gruppe fragt nach der anderen (höchstens {count} Wächter); die anderen warten in ihren Sektoren."
+    },
+    "kept": "Deine letzte Wahl",
+    "first": "Welche Gruppe beginnt?",
+    "go": "Los geht’s"
   },
   "moment": {
     "wrong": {

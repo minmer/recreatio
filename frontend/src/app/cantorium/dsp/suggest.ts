@@ -4,13 +4,15 @@
  * (`reason.key` under `cantoriumWords.reason` with rounded values), how sure it is, and the edit that accepting it writes.
  *
  *   pitch     |center error| < pitchLeave → nothing; < pitchClear → mild; above → clear. The edit is a whole-note
- *             `centerOffsetCents = −error`: vibrato, scoops, overshoot and preparation stay. On a held note that sags, the error is
- *             measured on the body of the note (before the sag), so the sag is not mistaken for a detuned note. Notes marked for
- *             review, short notes (< 120 ms) and notes without a stable part get a pitch suggestion only when it is clear.
- *   drift     a held note (≥ 600 ms) wandering over more than 25 ct, or whose end sags (or rises) more than 20 ct → `driftScale`
- *             0.6 … 0.4 (never 0 by suggestion; the vibrato is a different component and stays).
- *   release   an accidental fall at a note's end (≥ 50 ct over ≥ 80 ms while the note is still loud) → a mild fade of the fall's tail
- *             (region gain); a deep, long fall at a phrase end (> 80 ct over > 150 ms) is a style and is left alone.
+ *             `centerOffsetCents = −error`: vibrato, scoops, overshoot and preparation stay. The error is the measure's, moved to the
+ *             pitch of the note's body (`suggest/body.ts`: vibrato fitted out, a sag or fall at the end left out); a short note
+ *             (< 0.2 s) is judged on the pitch it reaches after its glide. Notes marked for review, short notes (< 120 ms) and notes
+ *             without a stable part get a pitch suggestion only when it is clear.
+ *   drift     a held note (≥ 600 ms) wandering over more than 25 ct, or whose end sags (or rises) more than 20 ct slowly (built up
+ *             over ≥ 130 ms) → `driftScale` 0.6 … 0.4 (never 0 by suggestion; the vibrato is a different component and stays).
+ *   release   an accidental fall at a note's end that is not legato (≥ 30 ct below the body over 100–180 ms, while the note is
+ *             still loud) → a fade of the fall's tail (region gain −9 dB; mild, clear from 60 ct); a deep fall at a phrase end
+ *             (> 80 ct) is a style and is left alone (and so is a sag that deep there).
  *   timing    the vowel onset against the beat (timeLeave / timeClear) → `onsetShiftMs = −error`; at phrase ends the release against
  *             the written end, with the clear threshold as its leave threshold → `endShiftMs`. Vocal percussion: `vp-timing`.
  *   level     a note more than 6 dB off its phrase's median, unless the score's dynamics explain it → `gainDb` = half the difference.
@@ -22,16 +24,16 @@
  * session, whose time the targets use. Pure — runs in the analysis worker and in Node.
  */
 
-import { noteComponents } from './decompose';
 import type { Alignment, F0Track, Features, NoteMeasure, NoteShape, SungNote, Suggestion, TargetNote, Thresholds, TrackRole } from './types';
 import type { VoiceDoc } from '../store/model';
 import { featureSuggestions } from './suggest/regions';
 import { syllableSuggestions } from './suggest/lyrics';
 import { dynamicRank, notePhrases, prevailingRank, targetPhrases } from './suggest/phrases';
 import { clamp, median, roundTo } from './suggest/stats';
+import { BODY_MIN_S, SAG_MIN_S, lateCenter, noteBody, sagOfBody, type NoteBody } from './suggest/body';
 import { tendenciesOf } from './voiceProfile';
 
-export interface SuggestInput {
+interface SuggestInput {
   readonly track: F0Track;
   readonly features: Features;
   readonly align: Alignment;
@@ -58,7 +60,19 @@ interface Ctx {
   readonly phraseRank: number | null;
   readonly unsure: boolean;
   readonly pitched: boolean;
+  /** The body (`suggest/body.ts`) of a pitched note of at least 0.2 s. */
+  readonly body: NoteBody | null;
+  /** A shorter note: the pitch it reaches (NaN otherwise). */
+  readonly late: number;
+  /** The next note starts within 60 ms: the end glides into it. */
+  readonly legatoOut: boolean;
 }
+
+/** A fall at the release counts from this depth (cents below the body) and this length (from its first fifth: a fall of ≥ 100 ms). */
+const FALL_MIN = 30;
+const FALL_MIN_S = 0.075;
+/** Deeper than this at a phrase end, a fall is a style. */
+const STYLE_FALL = 80;
 
 const PITCH_TENDENCIES = new Set(['flatHighSustained', 'sharpHighSustained', 'flatLow', 'sharpLow', 'sharpLoud', 'flatSoft']);
 const TIMING_TENDENCIES = new Set(['lateOnsets', 'earlyOnsets']);
@@ -105,6 +119,8 @@ function contexts(input: SuggestInput): Ctx[] {
   const phraseMedian = new Map([...phraseLevels].map(([p, v]) => [p, median(v)]));
 
   const pitchedTrack = input.role !== 'vp';
+  const order = [...notes].sort((a, b) => a.start - b.start);
+  const nextOf = new Map(order.map((n, i) => [n.id, order[i + 1] ?? null]));
   return notes.map((note) => {
     const shape = shapes.get(note.id) ?? null;
     const target = targetOf(note);
@@ -125,49 +141,40 @@ function contexts(input: SuggestInput): Ctx[] {
         levelDb: lv > -100 ? lv - med : 0
       };
     }
+    const pitched = pitchedTrack && note.hit === undefined && target?.unpitched !== true && shape !== null && Number.isFinite(shape.center);
+    const next = nextOf.get(note.id) ?? null;
+    const dur = note.end - note.start;
     return {
-      note, shape, m, target, dur: note.end - note.start,
+      note, shape, m, target, dur,
       phraseEnd: lastOf.has(note.id),
       phraseRank: ranks[phraseOf.get(note.id) ?? -1] ?? null,
       unsure: note.review === true || note.confidence < 0.5,
-      pitched: pitchedTrack && note.hit === undefined && target?.unpitched !== true && shape !== null && Number.isFinite(shape.center)
+      pitched,
+      body: pitched && dur >= BODY_MIN_S ? noteBody(input.track, note, shape, next) : null,
+      late: pitched && dur < BODY_MIN_S ? lateCenter(input.track, note) : NaN,
+      legatoOut: next !== null && next.start - note.end < 0.06
     };
   });
 }
 
-/**
- * The sag of a held note. `decompose` measures it on the drift of the stable part; when the slow sag runs on into the note's end,
- * the last part is taken as an out-transition "fall". A held note that already sags (≤ −10 ct) and ends in a moderate fall
- * (20–60 ct) sags by most of that fall.
- */
+/** The slow end deviation of a held note (negative = sags): the body's when it has one, else the measure's. */
 function sagOf(c: Ctx): number {
-  const sag = c.m.sag;
-  const out = c.shape?.out;
-  if (c.dur >= 0.6 && out !== undefined && out.kind === 'fall' && sag <= -10 && out.depth <= -20 && out.depth >= -60) return Math.min(sag, 0.8 * out.depth);
-  return sag;
+  return c.body !== null ? sagOfBody(c.body) : c.m.sag;
 }
 
-/** The pitch error of a held note that sags, measured on its body (before the sag): center + the drift in the note's middle. */
-function bodyError(track: F0Track, c: Ctx): number | null {
+/** The pitch error of the note's body (or of where a short note arrives), from the measure moved by the better center. */
+function errorOf(c: Ctx): number | null {
   const e = c.m.pitchError;
   if (e === null || !Number.isFinite(e)) return null;
-  if (c.dur < 0.6 || c.shape === null || Math.abs(sagOf(c)) <= 20) return e;
-  const comp = noteComponents(track, c.note);
-  if (comp === null) return e;
-  const n = comp.drift.length;
-  let a = 0, b = n;
-  while (a < n && comp.inTransition[a] === 1) a += 1;
-  while (b > a && comp.inTransition[b - 1] === 1) b -= 1;
-  if (b - a < 8) return e;
-  let s = 0, k = 0;
-  for (let i = a + Math.floor((b - a) * 0.2); i < a + Math.floor((b - a) * 0.6); i += 1) { s += comp.drift[i]!; k += 1; }
-  return k > 0 ? e + s / k : e;
+  if (c.shape === null || !Number.isFinite(c.shape.center)) return e;
+  const own = c.body !== null ? c.body.center : c.late;
+  return Number.isFinite(own) ? e + (own - c.shape.center) : e;
 }
 
 /** How much surer a suggestion is because the singer's profile knows this tendency. */
 function boost(profile: VoiceDoc | null | undefined, c: Ctx, keys: ReadonlySet<string>): number {
   if (profile === null || profile === undefined || c.shape === null) return 1;
-  const found = tendenciesOf(profile, { center: c.shape.center, dur: c.dur, pitchError: c.m.pitchError, onsetMs: c.m.onsetMs, levelDb: c.m.levelDb, sag: c.m.sag, into: c.shape.into });
+  const found = tendenciesOf(profile, { center: c.shape.center, dur: c.dur, pitchError: c.m.pitchError, onsetMs: c.m.onsetMs, levelDb: c.m.levelDb, sag: sagOf(c), into: c.shape.into });
   return found.some((k) => keys.has(k)) ? 1.15 : 1;
 }
 
@@ -175,7 +182,7 @@ const conf = (x: number): number => roundTo(clamp(x, 0.05, 0.99), 0.01);
 
 function pitchRule(input: SuggestInput, c: Ctx, free: boolean): Suggestion | null {
   if (!c.pitched) return null;
-  const e = bodyError(input.track, c);
+  const e = errorOf(c);
   if (e === null) return null;
   const { pitchLeave: leave, pitchClear: clear } = input.thresholds;
   const a = Math.abs(e);
@@ -206,7 +213,8 @@ function pitchRule(input: SuggestInput, c: Ctx, free: boolean): Suggestion | nul
 
 function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
   if (!c.pitched || c.shape === null || c.dur < 0.6) return null;
-  const range = c.m.driftRange, sag = sagOf(c);
+  const range = c.body?.range ?? c.m.driftRange, sag = sagOf(c);
+  if (c.phraseEnd && sag < -STYLE_FALL) return null;
   const sagBad = Math.abs(sag) > 20, wander = range > 25;
   if (!sagBad && !wander) return null;
   const excess = Math.max(range - 25, Math.abs(sag) - 20, 0);
@@ -226,24 +234,30 @@ function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
 }
 
 function releaseRule(input: SuggestInput, c: Ctx): Suggestion | null {
-  if (!c.pitched || c.shape === null || c.shape.out.kind !== 'fall') return null;
-  /* A fall that ends a slow sag is the drift rule's. */
-  if (sagOf(c) !== c.m.sag) return null;
-  const depth = -c.shape.out.depth, len = c.shape.out.end - c.shape.out.start;
-  if (depth < 50 || len < 0.08) return null;
-  if (c.phraseEnd && depth > 80 && len > 0.15) return null;
+  if (!c.pitched || c.shape === null || c.unsure || c.legatoOut) return null;
+  let depth: number, len: number, start: number;
+  if (c.body !== null) {
+    /* A slow deviation is the drift rule's. */
+    if (c.body.endLen < FALL_MIN_S || c.body.endLen >= SAG_MIN_S) return null;
+    depth = -c.body.endDev; len = c.body.endLen; start = c.body.endFrom;
+  } else {
+    if (c.shape.out.kind !== 'fall') return null;
+    depth = -c.shape.out.depth; len = c.shape.out.end - c.shape.out.start; start = c.shape.out.start;
+    if (len < 0.08) return null;
+  }
+  if (depth < FALL_MIN || (c.phraseEnd && depth > STYLE_FALL)) return null;
   /* Only while the note still sounds: a fall inside the fade-out is not heard. */
   const f = input.features, hop = f.hop;
   let s = 0, k = 0;
-  for (let i = Math.floor(c.shape.out.start / hop); i < Math.ceil((c.shape.out.start + len / 2) / hop) && i < f.rmsDb.length; i += 1) { s += 10 ** (f.rmsDb[i]! / 10); k += 1; }
+  for (let i = Math.floor(start / hop); i < Math.ceil((start + len / 2) / hop) && i < f.rmsDb.length; i += 1) { s += 10 ** (f.rmsDb[i]! / 10); k += 1; }
   const fallDb = k > 0 && s > 0 ? 10 * Math.log10(s / k) : -120;
   if (fallDb < c.shape.levelDb - 12) return null;
-  if (c.unsure) return null;
-  const from = c.shape.out.start + 0.35 * len;
+  const from = start + 0.35 * len;
   return {
-    id: `release:${c.note.id}`, note: c.note.id, kind: 'release', strength: 'mild', confidence: conf(0.5 * c.note.confidence),
+    id: `release:${c.note.id}`, note: c.note.id, kind: 'release', strength: depth >= 2 * FALL_MIN ? 'clear' : 'mild',
+    confidence: conf((depth >= 2 * FALL_MIN ? 0.6 : 0.5) * c.note.confidence),
     reason: { key: 'releaseFall', values: { cents: Math.round(depth), ms: Math.round(len * 1000) } }, edit: null,
-    region: { id: `release:${c.note.id}`, from, to: c.shape.out.end + 0.03, gainDb: -9 }, at: from, size: Math.round(depth)
+    region: { id: `release:${c.note.id}`, from, to: c.note.end + 0.03, gainDb: -9 }, at: from, size: Math.round(depth)
   };
 }
 

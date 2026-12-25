@@ -33,13 +33,13 @@ const CONV_AHEAD = 2;
 const ALPHA = 0.99;
 
 /** The three networks of the export. */
-export interface DfnRunners {
+interface DfnRunners {
   readonly enc: ModelRunner;
   readonly erbDec: ModelRunner;
   readonly dfDec: ModelRunner;
 }
 
-export interface DenoiseOptions {
+interface DenoiseOptions {
   /** Most the noise is lowered, dB (0 or ≥ 100: no limit). */
   readonly attenLimDb?: number;
   /** Frames per model run (100 per second). */

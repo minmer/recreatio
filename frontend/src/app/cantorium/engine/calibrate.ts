@@ -19,10 +19,10 @@ export const MLS_ORDER = 14;
 export const MAX_LATENCY_S = 0.5;
 export const DRIFT_TEST_S = 60;
 /** Runs needed for a calibration to count. */
-export const MIN_RUNS = 3;
+const MIN_RUNS = 3;
 
-export const BLEED_MILD = 0.05;
-export const BLEED_CLEAR = 0.15;
+const BLEED_MILD = 0.05;
+const BLEED_CLEAR = 0.15;
 
 /** Align a capture to the frame a signal was scheduled at: the part of `captured` from that frame on (zero-padded if it began later). */
 function fromFrame(captured: Float32Array, capturedStart: number, playedStart: number): Float32Array {
@@ -61,7 +61,7 @@ export function driftSignal(sr: number, seconds = DRIFT_TEST_S, seed = 0x2545f49
   return out;
 }
 
-export type CalibrationVerdict = 'good' | 'unsteady' | 'unclear';
+type CalibrationVerdict = 'good' | 'unsteady' | 'unclear';
 
 export interface CalibrationResult {
   readonly latencyMs: number;
@@ -104,7 +104,7 @@ export function makeProfile(d: ProfileDevices, result: CalibrationResult, driftP
 
 /* -- bleed -------------------------------------------------------------------------------------------------------------------- */
 
-export type BleedLevel = 'none' | 'mild' | 'clear';
+type BleedLevel = 'none' | 'mild' | 'clear';
 
 export interface BleedResult {
   readonly correlation: number;

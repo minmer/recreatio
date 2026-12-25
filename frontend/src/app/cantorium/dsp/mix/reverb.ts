@@ -38,9 +38,9 @@ function seeded(seed: number): () => number {
   };
 }
 
-export type IrKind = 'room' | 'plate' | 'hall';
+type IrKind = 'room' | 'plate' | 'hall';
 
-export interface StereoIr {
+interface StereoIr {
   readonly kind: IrKind;
   readonly sr: number;
   readonly left: Float32Array;
@@ -241,29 +241,41 @@ export function convolveInto(x: Float32Array, ir: StereoIr, outL: Float32Array, 
   const size = Math.min(whole, Math.max(1 << 16, Math.min(1 << 20, 2 ** Math.ceil(Math.log2(2 * L)))));
   const B = size - L + 1;
   const H = spectrumOf(ir, size);
-  const re = new Float64Array(size), im = new Float64Array(size), tr = new Float64Array(size), ti = new Float64Array(size);
+  const re = new Float64Array(size), im = new Float64Array(size);
+  const lr = new Float64Array(size), li = new Float64Array(size), rr = new Float64Array(size), ri = new Float64Array(size);
   const g = gain / size;
   const outLen = Math.min(outL.length, outR.length);
+  const { lr: hlr, li: hli, rr: hrr, ri: hri } = H;
   for (let s = 0; s < N; s += 2 * B) {
-    re.fill(0); im.fill(0);
     const e1 = Math.min(N, s + B), e2 = Math.min(N, s + 2 * B);
     for (let i = s; i < e1; i += 1) re[i - s] = x[i]!;
+    re.fill(0, e1 - s);
     for (let i = s + B; i < e2; i += 1) im[i - s - B] = x[i]!;
+    im.fill(0, Math.max(0, e2 - s - B));
     fftScrambled(re, im);
-    for (let ear = 0; ear < 2; ear += 1) {
-      const hr = ear === 0 ? H.lr : H.rr, hi = ear === 0 ? H.li : H.ri;
-      for (let k = 0; k < size; k += 1) {
-        const a = re[k]!, b = im[k]!, c = hr[k]!, d = hi[k]!;
-        tr[k] = a * c - b * d;
-        ti[k] = a * d + b * c;
+    /* Both ears from one sweep over the input's spectrum. */
+    for (let k = 0; k < size; k += 1) {
+      const a = re[k]!, b = im[k]!;
+      const c = hlr[k]!, d = hli[k]!, e = hrr[k]!, f = hri[k]!;
+      lr[k] = a * c - b * d;
+      li[k] = a * d + b * c;
+      rr[k] = a * e - b * f;
+      ri[k] = a * f + b * e;
+    }
+    ifftScrambled(lr, li, false);
+    ifftScrambled(rr, ri, false);
+    /* Real parts: the first block convolved; imaginary parts: the second, B samples later. */
+    const o1 = s + offset, o2 = s + B + offset;
+    const lim1 = Math.min(size, outLen - o1), lim2 = Math.min(size, outLen - o2);
+    for (let i = Math.max(0, -o1); i < lim1; i += 1) {
+      outL[o1 + i] = outL[o1 + i]! + g * lr[i]!;
+      outR[o1 + i] = outR[o1 + i]! + g * rr[i]!;
+    }
+    if (s + B < N) {
+      for (let i = Math.max(0, -o2); i < lim2; i += 1) {
+        outL[o2 + i] = outL[o2 + i]! + g * li[i]!;
+        outR[o2 + i] = outR[o2 + i]! + g * ri[i]!;
       }
-      ifftScrambled(tr, ti, false);
-      const out = ear === 0 ? outL : outR;
-      /* Real part: the first block convolved; imaginary part: the second, B samples later. */
-      const o1 = s + offset, o2 = s + B + offset;
-      const lim1 = Math.min(size, outLen - o1), lim2 = Math.min(size, outLen - o2);
-      for (let i = Math.max(0, -o1); i < lim1; i += 1) out[o1 + i] = out[o1 + i]! + g * tr[i]!;
-      if (s + B < N) for (let i = Math.max(0, -o2); i < lim2; i += 1) out[o2 + i] = out[o2 + i]! + g * ti[i]!;
     }
   }
 }

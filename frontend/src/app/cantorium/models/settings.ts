@@ -62,7 +62,7 @@ export const isAllowed = (m: ModelEntry, s: ModelSettings): boolean =>
 
 /** Preference per f0 role: the first allowed and installed one wins. */
 const F0_ORDER: Readonly<Record<'live' | 'offline' | 'robust', readonly ModelId[]>> = {
-  live: ['swiftf0', 'crepe-tiny'],
+  live: ['swiftf0'],
   offline: ['fcpe', 'swiftf0', 'crepe-tiny'],
   robust: ['rmvpe', 'fcpe', 'swiftf0']
 };

@@ -8,7 +8,7 @@
  */
 
 import { correctDrift } from '../dsp/latency';
-import { chunkNumbers, chunkPath, readJournal, takeDir, takeIds, type ChunkStore, type RecJournal } from './chunks';
+import { chunkNumbers, chunkPath, lockedTakes, readJournal, takeDir, takeIds, type ChunkStore, type RecJournal } from './chunks';
 import { levelsOf, type TakeLevels } from './meters';
 import { cycleLanes, splitLanes, type Lane } from './transport';
 
@@ -49,7 +49,7 @@ export interface FoundTake {
 }
 
 /** The raw audio of a take as it lies in its chunks. */
-export interface RawTake {
+interface RawTake {
   readonly journal: RecJournal;
   readonly channels: Float32Array[];
   readonly frames: number;
@@ -57,18 +57,37 @@ export interface RawTake {
   readonly missing: number;
 }
 
-/** Every take lying in these stores (the store kinds this device may have used). */
-export async function findTakes(stores: readonly ChunkStore[]): Promise<FoundTake[]> {
+/**
+ * Every take lying in these stores (the store kinds this device may have used), except the takes being written now — by this or
+ * another tab (`busy`, by default the takes under a Web Lock, `lockTake`) — and takes whose files cannot be read yet (still held
+ * by a writer that is going away): a later look finds them.
+ */
+export async function findTakes(stores: readonly ChunkStore[], busy?: ReadonlySet<string>): Promise<FoundTake[]> {
+  const skip = busy ?? await lockedTakes();
   const found: FoundTake[] = [];
   for (const store of stores) {
     const ids = await takeIds(store).catch(() => [] as string[]);
     for (const takeId of ids) {
-      const journal = await readJournal(store, takeId);
-      const chunks = (await chunkNumbers(store, takeId).catch(() => [] as number[])).length;
-      found.push({ takeId, store, journal, chunks });
+      if (skip.has(takeId)) continue;
+      try {
+        const journal = await readJournal(store, takeId);
+        const chunks = (await chunkNumbers(store, takeId)).length;
+        found.push({ takeId, store, journal, chunks });
+      } catch { /* held or unreadable now: not offered (and so never thrown away) */ }
     }
   }
   return found;
+}
+
+/** Ask every store; a store that throws counts only when none answered (a writer's failed store, its fallback going on). */
+async function fromAll<T>(list: readonly ChunkStore[], ask: (s: ChunkStore) => Promise<T>): Promise<T[]> {
+  const out: T[] = [];
+  let err: unknown = null;
+  for (const s of list) {
+    try { out.push(await ask(s)); } catch (e) { err ??= e; }
+  }
+  if (out.length === 0 && err !== null) throw err;
+  return out;
 }
 
 const floatsOf = (bytes: Uint8Array): Float32Array => {
@@ -78,28 +97,25 @@ const floatsOf = (bytes: Uint8Array): Float32Array => {
 };
 
 /**
- * The raw audio of a take, or null without a readable journal. Several stores: a take whose writer went on in a fallback — the
- * newest journal wins, and of each chunk the longest copy.
+ * The raw audio of a take, or null without a journal. Several stores: a take whose writer went on in a fallback — the newest
+ * journal wins, and of each chunk the longest copy. A file that exists but cannot be read throws (never silence in its place:
+ * the chunks are deleted once the take is saved).
  */
 export async function readTake(stores: ChunkStore | readonly ChunkStore[], takeId: string): Promise<RawTake | null> {
   const list = Array.isArray(stores) ? (stores as readonly ChunkStore[]) : [stores as ChunkStore];
   let journal: RecJournal | null = null;
   const numbers = new Set<number>();
-  for (const s of list) {
-    const j = await readJournal(s, takeId);
+  for (const j of await fromAll(list, (s) => readJournal(s, takeId))) {
     if (j !== null && (journal === null || j.seq > journal.seq || (j.finished && !journal.finished))) journal = j;
-    for (const n of await chunkNumbers(s, takeId).catch(() => [] as number[])) numbers.add(n);
   }
+  for (const ns of await fromAll(list, (s) => chunkNumbers(s, takeId))) for (const n of ns) numbers.add(n);
   if (journal === null) return null;
   const ch = journal.channels;
   const cf = journal.chunkFrames;
   const last = numbers.size === 0 ? -1 : Math.max(...numbers);
   const longest = async (n: number): Promise<Uint8Array | null> => {
     let best: Uint8Array | null = null;
-    for (const s of list) {
-      const b = await s.read(chunkPath(takeId, n)).catch(() => null);
-      if (b !== null && (best === null || b.length > best.length)) best = b;
-    }
+    for (const b of await fromAll(list, (s) => s.read(chunkPath(takeId, n)))) if (b !== null && (best === null || b.length > best.length)) best = b;
     return best;
   };
   const parts: (Float32Array | null)[] = [];
@@ -146,7 +162,7 @@ export function finalizeTake(raw: RawTake, levels?: TakeLevels): RecordedTake {
   };
 }
 
-/** Rebuild a found take. Null when its journal cannot be read. */
+/** Rebuild a found take. Null without a journal; throws when its files cannot be read now (try again later). */
 export async function recoverTake(found: Pick<FoundTake, 'store' | 'takeId'>): Promise<RecordedTake | null> {
   const raw = await readTake(found.store, found.takeId);
   return raw === null ? null : finalizeTake(raw);

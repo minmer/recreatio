@@ -28,7 +28,7 @@ import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
 import { t } from '../core/i18n';
 import { API, call, WorkspaceError } from '../core/session';
-import { libraryKindOf, loadLibraries, openLibraries, type LibraryKind } from '../library/library';
+import { libraryKindOf, loadLibraries, openLibraries, STUDIO_KIND, studioRows, type LibraryKind, type LibraryRow } from '../library/library';
 import { storeOf, type LibraryStore } from '../library/libraryStore';
 import type { Readers, ScopePart } from './aiSnapshot';
 import { readManifest, TEXT_KIND } from '../library/sourceText';
@@ -329,6 +329,16 @@ async function syncedAfter(store: LibraryStore): Promise<void> {
 const readersOf = (row: { readonly areaPublic?: boolean; readonly areaRuleAt?: string | null }): Readers =>
   row.areaPublic !== true ? 'members' : row.areaRuleAt != null ? 'everyone' : 'members-until-opened';
 
+/**
+ * 2026-12-25 — WHAT AN AI LINK CAN HOLD: the listed collections and the Cantoria (`studio`) — the lists of the parts leave studios
+ * out (`loadLibraries`, `studioRows`), the panels offer them. `aiPartKind` names a row's kind as the link does.
+ */
+export async function aiCollections(): Promise<LibraryRow[]> {
+  const listed = (await loadLibraries()).libraries;
+  return [...listed, ...studioRows()];
+}
+export const aiPartKind = (row: { readonly kind?: string | null }): LibraryKind => (row.kind === STUDIO_KIND ? STUDIO_KIND : libraryKindOf(row));
+
 /** Die Behälter eines Links, offen und abgeglichen — nur die dieses Bereichs. */
 async function openScope(ring: Ring, areaId: string, libraryIds: readonly string[]): Promise<ScopePart[]> {
   const rows = (await loadLibraries()).libraries.filter((r) => r.areaId === areaId && libraryIds.includes(r.libraryId));
@@ -401,13 +411,28 @@ export async function refreshAiAccess(
     /* Titel und Verweise nur innerhalb der Behälter DIESES Links. */
     const scopeIds = job.access.parts.map((p) => p.libraryId).sort();
     let parts = scopes.get(scopeIds.join(','));
-    if (parts === undefined) { parts = await openScope(ring, areaId, scopeIds); scopes.set(scopeIds.join(','), parts); }
+    /* 2026-12-25 — a studio is built on its own (below): a job of studios only opens no other collection. */
+    if (parts === undefined && job.parts.some((p) => p.kind !== STUDIO_KIND)) { parts = await openScope(ring, areaId, scopeIds); scopes.set(scopeIds.join(','), parts); }
     for (const part of job.parts) {
       try {
+        /*
+          2026-12-25 — THE CANTORIUM (`studio`): its own snapshot, a summary per session for a coach (tracks; per note bar, syllable,
+          cents and ms, what was corrected, what is open — `cantorium/links/aiStudio.ts`, MCP `get_cantorium_sessions`). Its code
+          loads only here, when a link holds a studio.
+        */
+        if (part.kind === STUDIO_KIND) {
+          const { studioSnapshot } = await import('../cantorium/links/aiStudio');
+          const doc = await studioSnapshot(ring, part.libraryId, new Date().toISOString());
+          const sealed = await seal(key, snapshotAad(part.libraryId), await gzip(JSON.stringify(doc)));
+          await uploadSnapshot(areaId, job.access.id, part.libraryId, markWithFormat(part.mark), doc.entries.length, sealed);
+          refreshed += 1;
+          opts.progress?.(refreshed + failed, total);
+          continue;
+        }
         /* 2026-10-24 — mit den vollständigen Texten, die in diesem Behälter liegen; zu gross: ohne sie (die Einträge zuerst). */
         /* 2026-11-23 — was gerade geschieht, mit Zahlen (die Zahl der Behälter allein steht sonst minutenlang still). */
         const say = (detail: string) => opts.progress?.(refreshed + failed, total, detail);
-        const scope = await withTexts(parts, part.libraryId, say);
+        const scope = await withTexts(parts ?? [], part.libraryId, say);
         const madeAt = new Date().toISOString();
         /* 2026-10-30 — eine Baza wiedzy: dazu, was ihr Lernen steuert (`get_knowledge_setup`). */
         const setup = await snapshotSetup(scope, part.libraryId);
