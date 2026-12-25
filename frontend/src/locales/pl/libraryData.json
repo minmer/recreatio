@@ -402,7 +402,7 @@
       },
       "forOthers": {
         "what": "Tekst dla grupy albo dla wszystkich",
-        "how": "tylko jako wydanie, które robi i uaktualnia aplikacja; nigdy nie przenoszone do obszaru publicznego, nigdy kopiowane ręcznie"
+        "how": "oryginał przechodzi na zewnątrz do kręgu, dla którego czytelników jest (zachowuje identyfikator i odnośniki); to, co prywatne, zostaje jako uzupełnienie tego kręgu — nigdy kopia"
       },
       "songbook": {
         "what": "Śpiewnik, modlitewnik",
@@ -431,6 +431,14 @@
       "knowledge": {
         "what": "Co znaczy słowo, pytania, ścieżki, światy",
         "how": "baza wiedzy; wskazuje gotowe dzieła"
+      },
+      "whereToWrite": {
+        "what": "Coś nowego dla grupy, klasy, wszystkich",
+        "how": "otwórz zbiór kręgu, który ma to czytać, i tam pisz: to, co piszesz, stoi w otwartym kręgu, a linia u góry mówi, kto to czyta"
+      },
+      "forSome": {
+        "what": "Część, którą mogą czytać tylko niektórzy: słowa pieśni, pełny tekst, notatki prowadzących",
+        "how": "uzupełnienie w węższym kręgu, w nazwanym otwartym miejscu szerszego tekstu (który zachowuje tylko opis); nigdy nie zmienia słów szerszego"
       }
     }
   },

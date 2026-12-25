@@ -2250,5 +2250,32 @@
   "indexEntrances": {
     "theme": "nach Thema",
     "occasion": "nach Anlass"
+  },
+  "addition": {
+    "label": "Ergänzung",
+    "plural": "Ergänzungen",
+    "says": "Was ein engerer Kreis zu einem Ding eines weiteren hinzufügt: Felder, Listenpunkte, Füllungen offener Stellen, eine Notiz.",
+    "fields": {
+      "of": {
+        "label": "Zu",
+        "says": "Das Ding, das es ergänzt (\"@name\" oder Kennung) — es liegt in einem weiteren Kreis."
+      },
+      "fields": {
+        "label": "Felder",
+        "says": "Feld → Wert, nur Felder, die die Tabelle der Ergänzungen für diese Art erlaubt."
+      },
+      "items": {
+        "label": "Listenpunkte",
+        "says": "Listenfeld → Punkte nach den eigenen des Dings."
+      },
+      "fill": {
+        "label": "Offene Stellen",
+        "says": "Name einer offenen Stelle → die Worte (oder Datei), die sie für Leser dieses Kreises füllen."
+      },
+      "note": {
+        "label": "Notiz",
+        "says": "Die eigene Bemerkung dieses Kreises zum Ding."
+      }
+    }
   }
 }

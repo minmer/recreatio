@@ -1,0 +1,67 @@
+{
+  "format": "recreatio/collection-set",
+  "version": 1,
+  "name": "Example group (made up)",
+  "circles": [
+    { "id": "public", "name": "Everyone", "suggest": "public", "belongsTo": [] },
+    { "id": "participants", "name": "Participants", "suggest": "members", "belongsTo": ["public"] },
+    { "id": "animators", "name": "Animators", "suggest": "members", "belongsTo": ["participants"] },
+    { "id": "priests", "name": "Priests", "suggest": "members", "belongsTo": ["participants"] }
+  ],
+  "parts": [
+    {
+      "circle": "public",
+      "part": "scriptorium",
+      "document": {
+        "format": "recreatio/scriptorium",
+        "version": 1,
+        "entries": [
+          { "kind": "project", "key": "meetings", "data": { "title": "Autumn meetings (made up)", "projectType": "series" } },
+          { "kind": "node", "key": "meeting-1-node", "data": { "project": "@meetings", "title": "Meeting 1", "order": 1, "text": "@meeting-1" } },
+          {
+            "kind": "text",
+            "key": "meeting-1",
+            "data": {
+              "title": "Meeting 1: the bread",
+              "date": "2026-10-04",
+              "body": "We meet at seven.\n\n::: pominięte {miejsce=\"leaflet\" powód=\"for participants\"}\nThe leaflet is handed out at the meeting.\n:::\n\nWe end with a short prayer."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "circle": "participants",
+      "part": "scriptorium",
+      "document": {
+        "format": "recreatio/scriptorium",
+        "version": 1,
+        "entries": [
+          { "kind": "addition", "data": { "of": "@meeting-1", "fill": { "leaflet": "Leaflet: three questions to talk about in pairs (made up)." } } }
+        ]
+      }
+    },
+    {
+      "circle": "animators",
+      "part": "scriptorium",
+      "document": {
+        "format": "recreatio/scriptorium",
+        "version": 1,
+        "entries": [
+          { "kind": "addition", "data": { "of": "@meeting-1", "fields": { "konspekt": "Plan: 10 minutes welcome, 20 minutes pairs, 10 minutes round (made up)." } } }
+        ]
+      }
+    },
+    {
+      "circle": "priests",
+      "part": "scriptorium",
+      "document": {
+        "format": "recreatio/scriptorium",
+        "version": 1,
+        "entries": [
+          { "kind": "addition", "data": { "of": "@meeting-1", "note": "Our own remark: offer confession after the meeting (made up)." } }
+        ]
+      }
+    }
+  ]
+}

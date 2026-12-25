@@ -45,7 +45,7 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | **W5** wrong answer | The guardian grows 13 %, at most 160 %, in 600 ms, and gets one warm light. Arena (owner, 2026-12-25): after the spark (350 ms, partly coloured) the new light red dot grows in from 0.6×. | both | Arena check: 100/113/126/139/152/160/160 %, equal to the map's `growthOf`; the spark lands on the new dot. |
 | **W6** gives way | Bows and fades in 800 ms; 200 ms later the tower (arena: the plinth) sinks for 900 ms and the land changes with it; then flowers in 600 ms. | `map3d/m3Anim.ts`, `m3Guardians.ts`, arena | Arena check (sinking starts only after 200 ms; 5 flowers). |
 | **W7** lock → speech bubble | The lock fades out in 120 ms, then the bubble grows 0.6 → 1 in 220 ms. Seen for the first time, it stands at once. | `regions/rgGuardians.ts` (`TalkTrack`), used by `Map3D.tsx` and `WorldPillars.tsx` | Renderer check; frames end when the change is done. |
-| **W8** blinking red (changed 2026-12-25; was a breathing light 50 ↔ 100 % in 2.4 s) | The one next step blinks red, 25 % → 100 % and back in 1.2 s (`.mo-glow`): the path or the tower that is the way's next step, or the ring round the house while no step is chosen. One thing at a time. A red core with a dark edge and a white halo, so it reads on every ground by day and by night. It is a page overlay (`.rg-blink`, an SVG the renderer re-draws after each of its own frames), so the map draws no frame for it. Reduced or off: steady at 100 %. | `ui/moves.css`, `regions/boxAnchor.ts` (`MapTrace`), `MapView.tsx`, `Map3D.tsx`, `WorldPillars.tsx` | Home check (contrast on every ground in every light, 0 map frames in 2 s while it blinks, steady when reduced or off); motion check 9. |
+| **W8** blinking red (changed 2026-12-25; was a breathing light 50 ↔ 100 % in 2.4 s) | The one next step blinks red, 60 % → 100 % and back in 1.2 s (`.mo-glow`, only on the red core; until the owner's second look the whole trace went down to 25 % and read white on the map): the path or the tower that is the way's next step, a step picked in the strip, or the ring round the house while no step is chosen. One thing at a time. A red core with a dark edge and a thin white halo that stay, so it reads on every ground by day and by night and is red in every phase. It is a page overlay (`.rg-blink`, an SVG the renderer re-draws after each of its own frames), so the map draws no frame for it. Reduced or off: steady at 100 %. | `ui/moves.css`, `regions/boxAnchor.ts` (`MapTrace`), `MapView.tsx`, `Map3D.tsx`, `WorldPillars.tsx` | Home check (contrast on every ground in every light, the low point still red, 0 map frames in 2 s while it blinks, a picked step is what blinks, steady when reduced or off); motion check 9. |
 | **W9** basin | Water rises once, 800 ms, after W6. Map: a water disc on the centre's core. Arena: the basin in front of the guardians; its water *area* is the share won. | `regions/basinClock.ts`, `map3d/gl/models/hub.ts`, `rgDraw.ts`, arena | Arena check (water rises once, to 1/12 then 2/12). |
 
 **The order after a right answer** (W4 at the asker, W3, W4 at the others, W6, W9, then W2 for the next asker and M9):
@@ -117,16 +117,19 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
   is left, kept for the whole round. Repetition rounds with only the guardians who have something due, at home, per region and per
   tower. Stories fade in and out and the speaker stays where she stands. See [ARENA.md](ARENA.md). Checked: challenge-screen
   162/0, challenge 90/0, guardians 102/0, arena 140/0.
-- **Dots over every guardian (owner, 2026-12-25):** one row of dots that wraps into at most 3 rows, never a bar; light red = a
-  life he still has, light green = a life taken (on the map: the questions the learner knows, `StandingGuardian.known`; in the
-  arena: taken in this challenge, W3 included). One dot size per arena; the colours are set once beside `guardianColour`
-  (`LIFE_LEFT`, `LIFE_TAKEN`, a ring by day). After "Dalej" a spark flies from the chosen option or the verdict to the asker's
-  dot (W4/W5 above).
+- **Dots over every guardian (owner, 2026-12-25):** one row of dots; light red = a life he still has, light green = a life
+  taken (on the map: the questions the learner knows, `StandingGuardian.known`; in the arena: taken in this challenge, W3
+  included). One dot size per arena; the colours are set once beside `guardianColour` (`LIFE_LEFT`, `LIFE_TAKEN`, a ring by day).
+  In the arena a dot is never under 8 px on the screen and wraps into at most 2 rows; a longer life makes every guardian of that
+  arena show one segmented bar (the same frame over everybody, one segment per question; W4 grows a segment's height only). Nobody
+  stands behind the centre, so the asker's dots lie over no other guardian. After "Dalej" a spark flies from the chosen option or
+  the verdict to the asker's dot (W4/W5 above); the card stays seen and held while it flies (no line beside it).
 - **‹ Map instead of the circle (owner, 2026-12-25):** the button top left ends a challenge as a retreat with nothing lost and
   goes straight to the map; in a talk it means "later"; Escape does the same. The pause panel is gone.
 - **Double click on a guardian (owner, 2026-12-25):** while more than one guardian still has lives, a double click or double
-  tap on one who has not come over makes him ask next (at once before an answer, after "Dalej" while the verdict shows); the
-  keyboard way is his chip's button "Let him ask next".
+  tap on one who has not come over makes him ask next; the keyboard way is his chip's button "Let him ask next". The open question
+  never changes (owner: "the question should be the same"): he asks after its answer and "Dalej", meanwhile a still word "Next"
+  stands over him (no movement); during a moment the moment ends with him.
 - **The whole island stands still:** above a region of towers the people stand. Their spot is a pure function of a walking clock
   (`m3Walkers.ts` `WalkClock`) that stops at the island and runs on from the same moment closer up, so zooming never makes anyone
   jump. The map asks for no frames while it is held: 0 frames in 2 s at rest at the island with people (before 3–7, software GL),

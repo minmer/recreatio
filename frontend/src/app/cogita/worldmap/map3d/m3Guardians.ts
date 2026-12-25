@@ -151,7 +151,8 @@ export function guardianColour(hue: number, dark: boolean, tone: GuardTone = nul
  * guardian had left and how many are taken … make it coherent for all") — A GUARDIAN'S LIFE IS DOTS, the same in the arena (3D and
  * flat) and on both maps: a light red dot for each question he still holds, a light green one for each question taken (the arena: taken
  * in this challenge; the map: what the map already knows as answered, `StandingGuardian.known`). The taken ones stand first, from the
- * left, as a progress bar fills; never a line, never a bar. A row too wide for his room moves its dots closer down to LIFE_PITCH_MIN of
+ * left, as a progress bar fills; never a line (2026-12-25: in the arena, where a dot would be under 8 px or need more than two rows, one
+ * segmented bar for every guardian: `arenaModel.arenaLives`). A row too wide for his room moves its dots closer down to LIFE_PITCH_MIN of
  * their pitch, then wraps into a second (third: LIFE_ROWS_MAX) row above it; only beyond that they get smaller still (`livesGrid`).
  * Colours checked for contrast (WCAG relative luminance, scratch check of 2026-12-25): the two fills differ in lightness too (light red
  * against light green 1.54 : 1 — a darker and a lighter dot without colour vision); by day each dot has a thin dark ring (the ring

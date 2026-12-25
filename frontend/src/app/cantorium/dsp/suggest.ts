@@ -1,0 +1,326 @@
+/**
+ * 2026-12-25 — THE SUGGESTIONS FOR ONE TAKE (documentation/CANTORIUM.md §3.1–3.3; order §0.3 "suggest, never force", §0.4 "natural
+ * first"). Conservative: nothing is proposed that a listener would not hear as wrong, every suggestion says what and how much
+ * (`reason.key` under `cantoriumWords.reason` with rounded values), how sure it is, and the edit that accepting it writes.
+ *
+ *   pitch     |center error| < pitchLeave → nothing; < pitchClear → mild; above → clear. The edit is a whole-note
+ *             `centerOffsetCents = −error`: vibrato, scoops, overshoot and preparation stay. On a held note that sags, the error is
+ *             measured on the body of the note (before the sag), so the sag is not mistaken for a detuned note. Notes marked for
+ *             review, short notes (< 120 ms) and notes without a stable part get a pitch suggestion only when it is clear.
+ *   drift     a held note (≥ 600 ms) wandering over more than 25 ct, or whose end sags (or rises) more than 20 ct → `driftScale`
+ *             0.6 … 0.4 (never 0 by suggestion; the vibrato is a different component and stays).
+ *   release   an accidental fall at a note's end (≥ 50 ct over ≥ 80 ms while the note is still loud) → a mild fade of the fall's tail
+ *             (region gain); a deep, long fall at a phrase end (> 80 ct over > 150 ms) is a style and is left alone.
+ *   timing    the vowel onset against the beat (timeLeave / timeClear) → `onsetShiftMs = −error`; at phrase ends the release against
+ *             the written end, with the clear threshold as its leave threshold → `endShiftMs`. Vocal percussion: `vp-timing`.
+ *   level     a note more than 6 dB off its phrase's median, unless the score's dynamics explain it → `gainDb` = half the difference.
+ *   problems  clipping, plosives, sibilance, breaths, noise (`suggest/regions.ts`), missing and extra notes, syllables
+ *             (`suggest/lyrics.ts`).
+ *
+ * Thresholds come from the caller (`SOLO_THRESHOLDS`, or `STACK_THRESHOLDS` when the voice is stacked) — never guessed here. Ids are
+ * stable for the same analysis (`<kind>:<note>`; regions `<kind>:<ms>`). Times are take-relative; `offset` places the take in the
+ * session, whose time the targets use. Pure — runs in the analysis worker and in Node.
+ */
+
+import { noteComponents } from './decompose';
+import type { Alignment, F0Track, Features, NoteMeasure, NoteShape, SungNote, Suggestion, TargetNote, Thresholds, TrackRole } from './types';
+import type { VoiceDoc } from '../store/model';
+import { featureSuggestions } from './suggest/regions';
+import { syllableSuggestions } from './suggest/lyrics';
+import { dynamicRank, notePhrases, prevailingRank, targetPhrases } from './suggest/phrases';
+import { clamp, median, roundTo } from './suggest/stats';
+import { tendenciesOf } from './voiceProfile';
+
+export interface SuggestInput {
+  readonly track: F0Track;
+  readonly features: Features;
+  readonly align: Alignment;
+  readonly targets: readonly TargetNote[];
+  readonly shapes: readonly NoteShape[];
+  readonly measures: readonly NoteMeasure[];
+  readonly role: TrackRole;
+  readonly thresholds: Thresholds;
+  /** Session time (s) of the take's first sample; the targets are in session time. Default 0. */
+  readonly offset?: number;
+  /** The singer's voice profile: a suggestion that matches a known tendency is surer. */
+  readonly profile?: VoiceDoc | null;
+}
+
+/** One note with everything the rules read. */
+interface Ctx {
+  readonly note: SungNote;
+  readonly shape: NoteShape | null;
+  readonly m: NoteMeasure;
+  readonly target: TargetNote | null;
+  readonly dur: number;
+  readonly phraseEnd: boolean;
+  /** The prevailing dynamics mark of the phrase (rank), for the level rule. */
+  readonly phraseRank: number | null;
+  readonly unsure: boolean;
+  readonly pitched: boolean;
+}
+
+const PITCH_TENDENCIES = new Set(['flatHighSustained', 'sharpHighSustained', 'flatLow', 'sharpLow', 'sharpLoud', 'flatSoft']);
+const TIMING_TENDENCIES = new Set(['lateOnsets', 'earlyOnsets']);
+const DRIFT_TENDENCIES = new Set(['sagEnds']);
+
+/** The notes with their measures — given by the analysis, or derived here from the shapes and targets when one is missing. */
+function contexts(input: SuggestInput): Ctx[] {
+  const offset = input.offset ?? 0;
+  const notes = input.align.notes;
+  const shapes = new Map(input.shapes.map((s) => [s.id, s]));
+  const measures = new Map(input.measures.map((m) => [m.id, m]));
+  const targets = new Map(input.targets.map((t, i) => [t.index ?? i, t]));
+  const targetOf = (n: SungNote): TargetNote | null => (n.target === null ? null : targets.get(n.target) ?? null);
+
+  /* Phrases: from the score when the notes have targets, else from the gaps between the notes. */
+  const phraseOf = new Map<string, number>();
+  const lastOf = new Set<string>();
+  const ranks: (number | null)[] = [];
+  const byTarget = new Map<number, SungNote[]>();
+  for (const n of notes) if (n.target !== null) byTarget.set(n.target, [...(byTarget.get(n.target) ?? []), n]);
+  if (input.targets.length > 0) {
+    targetPhrases(input.targets).forEach((phrase, p) => {
+      ranks.push(prevailingRank(phrase.map((i) => input.targets[i]!.dynamic)));
+      const sung = phrase.flatMap((i) => byTarget.get(input.targets[i]!.index ?? i) ?? []).sort((a, b) => a.start - b.start);
+      for (const n of sung) phraseOf.set(n.id, p);
+      const last = sung[sung.length - 1];
+      if (last !== undefined) lastOf.add(last.id);
+    });
+  }
+  const loose = notes.filter((n) => !phraseOf.has(n.id));
+  const base = ranks.length;
+  notePhrases(loose).forEach((phrase, p) => {
+    ranks.push(null);
+    for (const i of phrase) phraseOf.set(loose[i]!.id, base + p);
+    lastOf.add(loose[phrase[phrase.length - 1]!]!.id);
+  });
+
+  /* Level against the phrase median, for notes whose measure is missing. */
+  const phraseLevels = new Map<number, number[]>();
+  for (const n of notes) {
+    const lv = shapes.get(n.id)?.levelDb;
+    if (lv !== undefined && lv > -100) phraseLevels.set(phraseOf.get(n.id)!, [...(phraseLevels.get(phraseOf.get(n.id)!) ?? []), lv]);
+  }
+  const phraseMedian = new Map([...phraseLevels].map(([p, v]) => [p, median(v)]));
+
+  const pitchedTrack = input.role !== 'vp';
+  return notes.map((note) => {
+    const shape = shapes.get(note.id) ?? null;
+    const target = targetOf(note);
+    let m = measures.get(note.id) ?? null;
+    if (m === null) {
+      const center = shape?.center ?? NaN;
+      const pitched = target !== null && target.unpitched !== true && Number.isFinite(center);
+      const lv = shape?.levelDb ?? -120;
+      const med = phraseMedian.get(phraseOf.get(note.id)!) ?? lv;
+      m = {
+        id: note.id,
+        pitchError: pitched ? center - target.midi * 100 : null,
+        driftRange: shape?.driftRange ?? 0,
+        sag: shape?.sag ?? 0,
+        onsetMs: target === null ? null : (note.start - (target.start - offset)) * 1000,
+        onsetBeats: null,
+        endMs: target === null ? null : (note.end - (target.end - offset)) * 1000,
+        levelDb: lv > -100 ? lv - med : 0
+      };
+    }
+    return {
+      note, shape, m, target, dur: note.end - note.start,
+      phraseEnd: lastOf.has(note.id),
+      phraseRank: ranks[phraseOf.get(note.id) ?? -1] ?? null,
+      unsure: note.review === true || note.confidence < 0.5,
+      pitched: pitchedTrack && note.hit === undefined && target?.unpitched !== true && shape !== null && Number.isFinite(shape.center)
+    };
+  });
+}
+
+/** The pitch error of a held note that sags, measured on its body (before the sag): center + the drift in the note's middle. */
+function bodyError(track: F0Track, c: Ctx): number | null {
+  const e = c.m.pitchError;
+  if (e === null || !Number.isFinite(e)) return null;
+  if (c.dur < 0.6 || c.shape === null || Math.abs(c.shape.sag) <= 20) return e;
+  const comp = noteComponents(track, c.note);
+  if (comp === null) return e;
+  const n = comp.drift.length;
+  let a = 0, b = n;
+  while (a < n && comp.inTransition[a] === 1) a += 1;
+  while (b > a && comp.inTransition[b - 1] === 1) b -= 1;
+  if (b - a < 8) return e;
+  let s = 0, k = 0;
+  for (let i = a + Math.floor((b - a) * 0.2); i < a + Math.floor((b - a) * 0.6); i += 1) { s += comp.drift[i]!; k += 1; }
+  return k > 0 ? e + s / k : e;
+}
+
+/** How much surer a suggestion is because the singer's profile knows this tendency. */
+function boost(profile: VoiceDoc | null | undefined, c: Ctx, keys: ReadonlySet<string>): number {
+  if (profile === null || profile === undefined || c.shape === null) return 1;
+  const found = tendenciesOf(profile, { center: c.shape.center, dur: c.dur, pitchError: c.m.pitchError, onsetMs: c.m.onsetMs, levelDb: c.m.levelDb, sag: c.m.sag, into: c.shape.into });
+  return found.some((k) => keys.has(k)) ? 1.15 : 1;
+}
+
+const conf = (x: number): number => roundTo(clamp(x, 0.05, 0.99), 0.01);
+
+function pitchRule(input: SuggestInput, c: Ctx, free: boolean): Suggestion | null {
+  if (!c.pitched) return null;
+  const e = bodyError(input.track, c);
+  if (e === null) return null;
+  const { pitchLeave: leave, pitchClear: clear } = input.thresholds;
+  const a = Math.abs(e);
+  if (a < leave) return null;
+  /* Free mode snaps to the nearest scale tone: far from it, the intended note is not known. */
+  if (free && a > 45) return null;
+  const strength = a >= clear ? 'clear' : 'mild';
+  const short = c.dur < 0.12;
+  const noStable = c.note.stable[1] - c.note.stable[0] < 0.05;
+  if ((c.unsure || short || noStable) && strength !== 'clear') return null;
+  let p = strength === 'clear' ? 0.8 + 0.15 * clamp((a - clear) / clear, 0, 1) : 0.5 + 0.3 * clamp((a - leave) / Math.max(1, clear - leave), 0, 1);
+  p *= clamp(c.note.confidence, 0, 1);
+  if (c.unsure) p *= 0.6;
+  if (short || noStable) p *= 0.8;
+  if (free) p *= 0.85;
+  if (c.shape?.vibrato !== null && c.shape?.vibrato !== undefined && c.shape.vibrato.regularity < 0.5) p *= 0.9;
+  p *= boost(input.profile, c, PITCH_TENDENCIES);
+  const sag = c.shape !== null && c.dur >= 0.6 && Math.abs(c.shape.sag) > 20 && c.shape.sag < 0;
+  const key = `pitch${e < 0 ? 'Flat' : 'Sharp'}${c.unsure ? 'Unsure' : sag ? 'Sag' : ''}`;
+  const values: Record<string, number> = { cents: Math.round(a) };
+  if (sag && !c.unsure) values.sag = Math.round(Math.abs(c.shape!.sag));
+  return {
+    id: `pitch:${c.note.id}`, note: c.note.id, kind: 'pitch', strength, confidence: conf(p), reason: { key, values },
+    edit: { centerOffsetCents: roundTo(-e, 0.1) }, at: c.note.start, size: roundTo(a, 0.1)
+  };
+}
+
+function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
+  if (!c.pitched || c.shape === null || c.dur < 0.6) return null;
+  const range = c.m.driftRange, sag = c.m.sag;
+  const sagBad = Math.abs(sag) > 20, wander = range > 25;
+  if (!sagBad && !wander) return null;
+  const excess = Math.max(range - 25, Math.abs(sag) - 20, 0);
+  const strength = range > 40 || Math.abs(sag) > 35 ? 'clear' : 'mild';
+  if (c.unsure && strength !== 'clear') return null;
+  const scale = roundTo(0.6 - 0.2 * clamp(excess / 30, 0, 1), 0.05);
+  let p = (0.6 + 0.3 * clamp(excess / 30, 0, 1)) * clamp(c.note.confidence, 0, 1);
+  if (c.unsure) p *= 0.6;
+  p *= boost(input.profile, c, DRIFT_TENDENCIES);
+  const reason = sagBad
+    ? { key: sag < 0 ? 'driftSag' : 'driftRise', values: { sag: Math.round(Math.abs(sag)) } }
+    : { key: 'driftWander', values: { range: Math.round(range) } };
+  return {
+    id: `drift:${c.note.id}`, note: c.note.id, kind: 'drift', strength, confidence: conf(p), reason,
+    edit: { driftScale: scale }, at: c.note.start, size: roundTo(sagBad ? Math.abs(sag) : range, 0.1)
+  };
+}
+
+function releaseRule(input: SuggestInput, c: Ctx): Suggestion | null {
+  if (!c.pitched || c.shape === null || c.shape.out.kind !== 'fall') return null;
+  const depth = -c.shape.out.depth, len = c.shape.out.end - c.shape.out.start;
+  if (depth < 50 || len < 0.08) return null;
+  if (c.phraseEnd && depth > 80 && len > 0.15) return null;
+  /* Only while the note still sounds: a fall inside the fade-out is not heard. */
+  const f = input.features, hop = f.hop;
+  let s = 0, k = 0;
+  for (let i = Math.floor(c.shape.out.start / hop); i < Math.ceil((c.shape.out.start + len / 2) / hop) && i < f.rmsDb.length; i += 1) { s += 10 ** (f.rmsDb[i]! / 10); k += 1; }
+  const fallDb = k > 0 && s > 0 ? 10 * Math.log10(s / k) : -120;
+  if (fallDb < c.shape.levelDb - 12) return null;
+  if (c.unsure) return null;
+  const from = c.shape.out.start + 0.35 * len;
+  return {
+    id: `release:${c.note.id}`, note: c.note.id, kind: 'release', strength: 'mild', confidence: conf(0.5 * c.note.confidence),
+    reason: { key: 'releaseFall', values: { cents: Math.round(depth), ms: Math.round(len * 1000) } }, edit: null,
+    region: { id: `release:${c.note.id}`, from, to: c.shape.out.end + 0.03, gainDb: -9 }, at: from, size: Math.round(depth)
+  };
+}
+
+function timingRules(input: SuggestInput, c: Ctx): Suggestion[] {
+  const out: Suggestion[] = [];
+  const { timeLeave: leave, timeClear: clear } = input.thresholds;
+  const vp = input.role === 'vp' || c.note.hit !== undefined;
+  const on = c.m.onsetMs;
+  if (on !== null && Number.isFinite(on) && Math.abs(on) >= leave) {
+    const a = Math.abs(on);
+    const strength = a >= clear ? 'clear' : 'mild';
+    if (!c.unsure || strength === 'clear') {
+      let p = (strength === 'clear' ? 0.8 + 0.15 * clamp((a - clear) / clear, 0, 1) : 0.5 + 0.3 * clamp((a - leave) / Math.max(1, clear - leave), 0, 1)) * clamp(c.note.confidence, 0, 1);
+      if (c.unsure) p *= 0.6;
+      p *= boost(input.profile, c, TIMING_TENDENCIES);
+      const key = vp ? (on > 0 ? 'hitLate' : 'hitEarly') : on > 0 ? 'onsetLate' : 'onsetEarly';
+      out.push({
+        id: `${vp ? 'vp-timing' : 'timing'}:${c.note.id}`, note: c.note.id, kind: vp ? 'vp-timing' : 'timing', strength, confidence: conf(p),
+        reason: { key, values: { ms: Math.round(a) } }, edit: { onsetShiftMs: roundTo(-on, 0.5) }, at: c.note.start, size: roundTo(a, 0.1)
+      });
+    }
+  }
+  /* Releases at phrase ends: the end is measured less sharply than an onset, so its leave threshold is the clear one. */
+  const end = c.m.endMs;
+  if (!vp && c.phraseEnd && end !== null && Number.isFinite(end) && Math.abs(end) >= clear && !c.unsure) {
+    const a = Math.abs(end);
+    const strength = a >= 2 * clear ? 'clear' : 'mild';
+    out.push({
+      id: `timing:${c.note.id}:end`, note: c.note.id, kind: 'timing', strength,
+      confidence: conf((strength === 'clear' ? 0.75 : 0.5) * clamp(c.note.confidence, 0, 1)),
+      reason: { key: end > 0 ? 'endLate' : 'endEarly', values: { ms: Math.round(a) } }, edit: { endShiftMs: roundTo(-end, 0.5) },
+      at: c.note.end, size: roundTo(a, 0.1)
+    });
+  }
+  return out;
+}
+
+function levelRule(c: Ctx): Suggestion | null {
+  if (!c.pitched || c.dur < 0.15 || c.unsure) return null;
+  const lv = c.m.levelDb;
+  if (!Number.isFinite(lv) || Math.abs(lv) < 6) return null;
+  /* A louder (softer) mark on this note than the phrase's prevailing one explains the difference. */
+  const own = dynamicRank(c.target?.dynamic);
+  if (own !== null && c.phraseRank !== null && own !== c.phraseRank && Math.sign(own - c.phraseRank) === Math.sign(lv)) return null;
+  const a = Math.abs(lv);
+  return {
+    id: `level:${c.note.id}`, note: c.note.id, kind: 'level', strength: a >= 10 ? 'clear' : 'mild',
+    confidence: conf((0.55 + 0.3 * clamp((a - 6) / 6, 0, 1)) * clamp(c.note.confidence, 0, 1)),
+    reason: { key: lv > 0 ? 'levelLoud' : 'levelSoft', values: { db: roundTo(a, 0.5) } }, edit: { gainDb: roundTo(-lv / 2, 0.5) },
+    at: c.note.start, size: roundTo(a, 0.1)
+  };
+}
+
+/** Target notes that were not sung, and sung material the score does not have. */
+function scoreRules(input: SuggestInput): Suggestion[] {
+  const out: Suggestion[] = [];
+  const offset = input.offset ?? 0;
+  const targets = new Map(input.targets.map((t, i) => [t.index ?? i, t]));
+  for (const i of input.align.missing) {
+    const t = targets.get(i);
+    if (t === undefined) continue;
+    const syllable = t.lyric?.trim();
+    out.push({
+      id: `missing:t${i}`, note: null, kind: 'missing', strength: 'clear', confidence: conf(0.6 + 0.35 * input.align.confidence),
+      reason: syllable ? { key: 'missingSyllable', values: { bar: t.measure, syllable } } : { key: 'missing', values: { bar: t.measure } },
+      edit: null, at: t.start - offset, size: Math.round((t.end - t.start) * 1000)
+    });
+  }
+  for (const n of input.align.notes) {
+    if (n.target !== null || !n.id.startsWith('x')) continue;
+    const len = Math.round((n.end - n.pre) * 1000);
+    out.push({
+      id: `extra:${n.id}`, note: n.id, kind: 'extra', strength: len >= 150 ? 'clear' : 'mild', confidence: conf(0.8 * n.confidence),
+      reason: { key: 'extra', values: { ms: len } }, edit: null, at: n.pre, size: len
+    });
+  }
+  return out;
+}
+
+/** The suggestions for one take (order §3.1–3.2): conservative, each with its reason, confidence and the edit it would write. */
+export function suggest(input: SuggestInput): Suggestion[] {
+  const ctxs = contexts(input);
+  const free = input.align.method === 'free';
+  const out: Suggestion[] = [];
+  for (const c of ctxs) {
+    const one = [pitchRule(input, c, free), driftRule(input, c), releaseRule(input, c), levelRule(c)];
+    for (const s of one) if (s !== null) out.push(s);
+    out.push(...timingRules(input, c));
+  }
+  out.push(...scoreRules(input));
+  const levels = input.shapes.map((s) => s.levelDb).filter((x) => x > -100);
+  out.push(...featureSuggestions(input.features, input.align.notes, levels.length > 0 ? median(levels) : NaN, input.role !== 'vp'));
+  if (input.role !== 'vp') out.push(...syllableSuggestions(input.features, input.align.notes, new Map(input.targets.map((t, i) => [t.index ?? i, t]))));
+  return out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}

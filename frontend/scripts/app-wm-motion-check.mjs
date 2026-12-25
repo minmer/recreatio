@@ -147,10 +147,12 @@ async function fiveTowers(api, tag, touch) {
 async function ownerMap(api, tag, touch) {
   const leaf = await leafWith(api, 3);
   /* the next step's tower is never won yet: its box offers the ways */
-  /* 2026-12-25: the invitation stands at the house (`start`) — then the region's first tower */
+  /* 2026-12-25: the invitation stands at the house (`start`) — then the world's first tower not won yet with questions (a won one has
+     no tiles; the first towers region of the fixture is all won) */
   const nextKey = String(await api.eval(`document.querySelector('.rg-stage').dataset.rgNext ?? ''`));
   const nextTower = nextKey.startsWith('place:') ? nextKey.slice(6) : '';
-  await api.eval(`window.__h.map.current.show('place', ${JSON.stringify(nextTower || leaf.towers[0])})`);
+  const openTower = await J(api, `(() => { const m = window.__h.model; if (!m) return null; return m.world.order.find((id) => m.state.towers.get(id)?.conquered !== true && (m.world.towers.get(id)?.groups.length ?? 0) > 0) ?? null; })()`);
+  await api.eval(`window.__h.map.current.show('place', ${JSON.stringify(nextTower || openTower || leaf.towers[0])})`);
   await api.until(`!!document.querySelector('.rg-box:not([inert])')`, 5000);
   await api.sleep(800);
   const box = await J(api, `(() => { const b = document.querySelector('.rg-box:not([inert])'); return { tiles: [...b.querySelectorAll('.rg-tile')].map((e) => e.dataset.rgAction + ':' + (e.querySelector('[data-rg-tile-icon]')?.dataset.rgTileIcon ?? '')), more: !!b.querySelector('.wk-above-head [data-rg-action=more]'), words: [...b.querySelectorAll('.rg-tile-word')].map((e) => e.textContent) }; })()`);

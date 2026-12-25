@@ -129,6 +129,8 @@ public static partial class Library
         "liturgy" => "liturgy",
         /* 2026-12-25 (0151) — my own notes: only in my personal area (Library.Notes.cs). */
         "notes" => "notes",
+        /* 2026-12-25 (0160) — the Cantorium, the recording studio of an area: one per area, sealed like the rest. */
+        "studio" => "studio",
         _ => null
     };
 
@@ -240,7 +242,7 @@ public static partial class Library
         if (name is null) { await Fail(ctx, StatusCodes.Status400BadRequest, error); return; }
 
         var kind = LibraryKind(body.Kind);
-        if (kind is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka (books), baza wiedzy (knowledge), skryptorium (writing) albo liturgia (liturgy)."); return; }
+        if (kind is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka (books), baza wiedzy (knowledge), skryptorium (writing), liturgia (liturgy) albo Cantorium (studio)."); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
@@ -248,22 +250,22 @@ public static partial class Library
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
+            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", "studio" => "W tym obszarze nie możesz zakładać Cantorium.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
             return;
         }
 
         /*
          * 2026-10-22 — jeder Bereich hat SEINE Bibliothek: wer liest, entscheidet der Bereich, also gibt es je Bereich eine.
-         * 2026-10-23 (0124) — ebenso höchstens ein Skryptorium.
+         * 2026-10-23 (0124) — ebenso höchstens ein Skryptorium. 2026-12-25 (0160) — und ein Cantorium.
          */
-        if (kind is "books" or "writing")
+        if (kind is "books" or "writing" or "studio")
         {
             await using var taken = new SqlCommand("SELECT COUNT(*) FROM app.library WHERE area_id = @area AND kind = @kind;", connection);
             taken.Parameters.AddWithValue("@area", areaId);
             taken.Parameters.AddWithValue("@kind", kind);
             if ((int)(await taken.ExecuteScalarAsync(ctx.RequestAborted))! > 0)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, kind == "writing" ? "Ten obszar ma już swoje skryptorium." : "Ten obszar ma już swoją bibliotekę.");
+                await Fail(ctx, StatusCodes.Status409Conflict, kind == "writing" ? "Ten obszar ma już swoje skryptorium." : kind == "studio" ? "Ten obszar ma już swoje Cantorium." : "Ten obszar ma już swoją bibliotekę.");
                 return;
             }
         }

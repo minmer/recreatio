@@ -419,17 +419,14 @@
   },
   "home": {
     "learn": "Lernen",
-    "learnSays": "Lernen: {name}",
     "repeat": "Wiederholen",
-    "repeatSays": "In der Arena wiederholen: {name}",
     "listen": "Hören",
-    "listenSays": "Hören: {name}",
     "again": "Noch einmal hören",
-    "againSays": "Noch einmal hören: {name}",
     "lab": "Labor",
-    "labSays": "Labor: {name}",
     "workshop": "Werkstatt",
-    "workshopSays": "Werkstatt öffnen: {name}",
-    "edge": "Zum Haus"
+    "edge": "Zum Haus",
+    "wayNext": "Dein Weg: {target} · als Nächstes: {step}",
+    "wayOther": "Dein Weg: {target}",
+    "wayStep": "als Nächstes: {step}"
   }
 }

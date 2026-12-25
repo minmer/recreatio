@@ -2250,5 +2250,32 @@
   "indexEntrances": {
     "theme": "by theme",
     "occasion": "by occasion"
+  },
+  "addition": {
+    "label": "Addition",
+    "plural": "Additions",
+    "says": "What a narrower circle adds to a thing of a wider one: fields, list items, the fillings of open places, a note.",
+    "fields": {
+      "of": {
+        "label": "Of",
+        "says": "The thing it adds to (\"@name\" or id) — it lies in a wider circle."
+      },
+      "fields": {
+        "label": "Fields",
+        "says": "Field → value, only fields the table of additions allows for that kind."
+      },
+      "items": {
+        "label": "List items",
+        "says": "List field → items added after the thing's own."
+      },
+      "fill": {
+        "label": "Open places",
+        "says": "Name of an open place → the words (or file) that fill it for readers of this circle."
+      },
+      "note": {
+        "label": "Note",
+        "says": "This circle's own remark on the thing."
+      }
+    }
   }
 }

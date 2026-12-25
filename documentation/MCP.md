@@ -351,3 +351,10 @@ Interactive stories and audiobooks as episodes played through a flow ([cogita-st
   not be computed carries `worksFailed`; `get_work_briefing` and the other work tools name the reason.
 - Needs the API deploy for `MarkBase` (until then the service reports `fresh` / `SnapshotCurrent` = false for new
   snapshots; the browser decides on its own and does not rebuild in a loop).
+
+## Circles in the snapshots (2026-12-25)
+
+Every collection keeps its own snapshot (`aiAccess/aiSnapshot.ts`). A narrower circle's additions (kind `addition`) stand only
+in that circle's snapshot, each with the id of the thing it adds to (`data.of`, also in `refs`); they are never merged into the
+wider collection's snapshot, so an AI link to the public collection alone shows nothing of them. `get_import_format` lists
+`collection-set` (one import for a set of circles) and its example; `check_import` checks such a set per circle.

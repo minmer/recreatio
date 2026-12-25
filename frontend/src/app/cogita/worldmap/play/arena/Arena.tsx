@@ -17,8 +17,11 @@
  *   pick       2026-12-25 (owner: "a double click on the guardian, if there is more than one guardian, in the arena mode should give a
  *              question from this guardian") — `onPick`: a double click or a double tap on a guardian (the same one twice within
  *              PICK_MS) makes him ask next; the same as the button "Let him ask next" in his chip (the keyboard's way). Only while more
- *              than one guardian still holds lives, and only on one who holds some, has not come over and does not ask now
- *   dots       his life: light green (taken) and light red (held) dots in the arena's one grid (`arenaModel.livesOver`)
+ *              than one guardian still holds lives, and only on one who holds some, has not come over and does not ask now.
+ *              2026-12-25 (owner: "the question should be the same") — the host's open question stays; `next` names the one picked
+ *              meanwhile: a small still mark over his dots ("Next", no movement) until he steps forward
+ *   dots       his life: light green (taken) and light red (held) dots in the arena's one grid (`arenaModel.livesOver`), never under
+ *              8 px; longer lives: one segmented bar for everybody (`arenaLives`). Nobody stands behind the centre (his dots over nobody)
  *   spark      2026-12-25 (the owner's change of W4/W5) — a moment with `spark` (where the answer stood, client px): a small dot in the
  *              answer's colour flies from there to his dot that changes (ARENA_MS.spark), a light page element over the band (it may
  *              leave the band towards the card), placed every frame from the arena's projection; full motion only
@@ -74,6 +77,8 @@ export interface ArenaProps {
   readonly skipAt?: number;
   /** A guardian picked to ask next (a double click / tap on him, or "Let him ask next" in his chip; only when `pickable`). */
   readonly onPick?: (tower: string) => void;
+  /** 2026-12-25 — the one picked to ask after the open question (a still mark over his dots); null / absent: nobody. */
+  readonly next?: string | null;
   /** The band's height in px; absent: CSS (13rem, from 40rem wide 16.25rem; inside the duel screen: its cell). */
   readonly height?: number;
   readonly className?: string;
@@ -110,6 +115,7 @@ export function Arena(p: ArenaProps) {
   const glBox = useRef<HTMLDivElement | null>(null);
   const chipEl = useRef<HTMLDivElement | null>(null);
   const sparkEl = useRef<HTMLDivElement | null>(null);
+  const nextEl = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ readonly w: number; readonly h: number } | null>(null);
   const [mode, setMode] = useState<'gl' | 'flat'>('gl');
   const [flat, setFlat] = useState<ArenaDraw | null>(null);
@@ -176,6 +182,13 @@ export function Arena(p: ArenaProps) {
     const a = ld === null ? null : chipAnchor(ld.L, ld.d, c.id);
     placeAbove(el, a === null ? null : { x: a.x, y: a.y, on: true }, 12, { width: ld?.L.view.w ?? 0, edge: 6 });
   };
+  /** The mark over the one who asks next: placed like the chip (it stands still: he waits on his plinth). */
+  const placeNext = (): void => {
+    const el = nextEl.current, ld = lastDraw.current, id = el?.dataset.arenaNext;
+    if (el === null || id === undefined) return;
+    const a = ld === null ? null : chipAnchor(ld.L, ld.d, id);
+    placeAbove(el, a === null ? null : { x: a.x, y: a.y, on: true }, 4, { width: ld?.L.view.w ?? 0, edge: 4 });
+  };
   /** The spark in flight: transform, colour and opacity only (a CSS variable for the colour), no React state. */
   const placeSpark = (d: ArenaDraw): void => {
     const el = sparkEl.current;
@@ -201,6 +214,7 @@ export function Arena(p: ArenaProps) {
     if (modeRef.current === 'flat') { setFlat(d); arenaStats.renders += 1; arenaStats.flat += 1; arenaStats.last = d; }
     else if (scene.current !== null) { scene.current.draw(s.layout, d, s.dark); arenaStats.renders += 1; arenaStats.last = d; }
     placeChip();
+    placeNext();
   };
   const tick = (): void => {
     loop.current.raf = 0;
@@ -298,6 +312,7 @@ export function Arena(p: ArenaProps) {
 
   /* The chip stands over its guardian as soon as it is there (its size is known only now). */
   useLayoutEffect(() => { placeChip(); }, [chip, lifeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- placed from the last draw
+  useLayoutEffect(() => { placeNext(); }, [p.next, chip, lifeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- placed from the last draw
   /* A guardian who left the arena takes his chip with him. */
   useEffect(() => { if (chip !== null && !p.guardians.some((g) => g.id === chip.id)) setChip(null); }); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -375,22 +390,26 @@ export function Arena(p: ArenaProps) {
   const n = p.guardians.length;
   const label = p.scope === 'tower' ? t('cogitaArena.tower') : t('cogitaArena.centre', { count: n });
   const g = chip === null ? undefined : p.guardians.find((x) => x.id === chip.id);
+  /* Who asks after the open question: marked while he waits (not the asker, not one who came over or has no lives left). */
+  const nx = p.next == null ? undefined : p.guardians.find((x) => x.id === p.next && !x.gaveWay && x.lights > 0 && x.id !== p.asking);
   return (
     <div ref={root} className={`cg-arena${p.dark ? ' is-dark' : ''}${p.className === undefined ? '' : ` ${p.className}`}`} role="group" aria-label={label}
       tabIndex={0} onClick={onClick} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onKeyDown={onKeyDown}
       data-arena={mode} data-arena-rows={layout?.rows ?? 0} data-arena-n={n}>
       <div ref={glBox} className="cg-arena-gl" aria-hidden="true" />
       <div ref={sparkEl} className="cg-arena-spark" aria-hidden="true" data-arena-spark="" />
+      {nx !== undefined && chip?.id !== nx.id && <div ref={nextEl} key={nx.id} className="cg-arena-next" aria-hidden="true" data-arena-next={nx.id}><span className="cg-arena-next-word">{t('cogitaArena.next')}</span></div>}
       {mode === 'flat' && layout !== null && flat !== null && <ArenaFlat layout={layout} draw={flat} dark={p.dark} />}
       {g !== undefined && (
         <div ref={chipEl} key={g.id} className="wk-above cg-arena-chip" data-arena-chip={g.id} data-arena-chip-pinned={chip!.pinned ? '1' : undefined}>
           <div className="wk-above-box mo-above">
             <p className="wk-above-title">{g.name}</p>
             {p.asking === g.id && !g.gaveWay && <p className="wk-above-line" data-arena-chip-asks="">{t('cogitaArena.chip.asks')}</p>}
+            {nx?.id === g.id && <p className="wk-above-line" data-arena-chip-next="">{t('cogitaArena.chip.next')}</p>}
             {!g.gaveWay && <p className="wk-above-line" data-arena-chip-questions={g.lights}>{t('cogitaArena.chip.questions', { count: g.lights })}</p>}
             {!g.gaveWay && g.warm > 0 && <p className="wk-above-line" data-arena-chip-strength={g.warm}>{t('cogitaArena.chip.strength', { count: g.warm })}</p>}
             <p className="wk-above-line" data-arena-chip-known={g.gaveWay ? 'side' : g.tone == null ? 'open' : g.tone.toFixed(2)}>{t(knownKey(g))}</p>
-            {p.onPick !== undefined && pickable(p.guardians, g, p.asking) && (
+            {p.onPick !== undefined && nx?.id !== g.id && pickable(p.guardians, g, p.asking) && (
               <div className="wk-above-actions">
                 <button type="button" className="wk-btn wk-btn-line" data-arena-pick={g.id} onClick={(e) => { e.stopPropagation(); pick(g.id); }}>{t('cogitaArena.chip.pick')}</button>
               </div>
@@ -406,6 +425,7 @@ export function Arena(p: ArenaProps) {
                 : x.faded === true ? t('cogitaArena.faded', { name: x.name, count: x.lights })
                   : t('cogitaArena.guardian', { name: x.name, count: x.lights })}
             {!x.gaveWay && x.warm > 0 ? ` ${t('cogitaArena.chip.strength', { count: x.warm })}` : ''}
+            {nx?.id === x.id ? ` ${t('cogitaArena.chip.next')}` : ''}
           </li>
         ))}
         {p.won > 0 && <li>{t('cogitaArena.won', { pct: Math.round(Math.min(1, p.won) * 100) })}</li>}

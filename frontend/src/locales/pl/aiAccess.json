@@ -48,7 +48,8 @@
     "books": "Biblioteka",
     "writing": "Skryptorium",
     "knowledge": "Baza wiedzy",
-    "liturgy": "Liturgia"
+    "liturgy": "Liturgia",
+    "studio": "Cantorium"
   },
   "days": {
     "30": "miesiąc",

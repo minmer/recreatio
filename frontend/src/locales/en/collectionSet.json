@@ -1,0 +1,58 @@
+{
+  "err": {
+    "format": "Not a set of collections: \"format\" must be \"{format}\".",
+    "version": "\"version\" must be 1.",
+    "name": "The set needs a \"name\" (it remembers which area each circle goes to).",
+    "noCircles": "\"circles\" is empty.",
+    "circleId": "Circle {n}: \"id\" is missing.",
+    "circleTwice": "The circle \"{id}\" stands twice.",
+    "unknownWider": "The circle \"{id}\" belongs to \"{wider}\", which the file does not have.",
+    "cycle": "The circles belong to each other in a ring: one must be the widest.",
+    "part": "Part {n} is not an object.",
+    "partCircle": "Part {n}: the circle \"{circle}\" is not in \"circles\".",
+    "partKind": "Part {n}: \"part\" must be one of {parts}.",
+    "partDoc": "Part {n}: \"document\" is missing.",
+    "partTwice": "The circle \"{circle}\" has two parts \"{part}\": join them into one document.",
+    "noParts": "\"parts\" is empty.",
+    "inward": "The circle \"{circle}\" ({part}) uses \"@{name}\", which only the narrower circle {madeIn} makes. A wider circle never points inwards: describe it as an open place, move it outwards, or leave the link out."
+  },
+  "check": {
+    "zipPart": "{head}: the document lies in the ZIP file \"{path}\" — send the package to check it.",
+    "note": "Checked as a set ({circles}; {parts} parts): every part with its own check against an empty collection; names made by a wider circle of the same file count as known."
+  },
+  "description": "A set of circles in one file: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [ids of wider circles]}], \"parts\": [{\"circle\", \"part\": one of {parts}, \"document\": the document that part's own import takes, or in a ZIP the path of its file}]}. The file never names an area: the person assigns each circle to one of their areas once, and the app remembers it for the next import of the same set. A collection missing there is made with its belongs-to statement. Names (\"@name\", [[words|@name]]) are read over the whole file: a part may use names made in its own circle or a wider one, never in a narrower one — that stops the import. A narrower circle adds to a thing of a wider one with an entry of kind \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name of the thing\", \"fields\": {…}, \"items\": {list: [items]}, \"fill\": {\"place name\": \"words\"}, \"note\": \"…\"}}; an open place in the wider text: ::: pominięte {miejsce=\"place name\" powód=\"…\"} with its description inside. Importing the same file again changes nothing; one undo takes the whole set back.",
+  "suggest": {
+    "public": "everyone",
+    "members": "members",
+    "private": "only me"
+  },
+  "ui": {
+    "title": "Import a set of collections",
+    "lede": "One file (JSON or ZIP) for several circles: public and private beside each other. Nothing is saved before the preview.",
+    "file": "File",
+    "noHead": "The ZIP has no collection-set.json.",
+    "zipMissing": "The ZIP lacks the file \"{path}\".",
+    "circleArea": "„{name}” (suggested readers: {suggest}) goes to the area",
+    "chooseArea": "— choose an area —",
+    "newArea": "A new area is made in Areas, as always.",
+    "preview": "Show what goes where",
+    "willCreate": "The collection is made in this area, with its belongs-to statement.",
+    "liturgyLine": "The liturgy document, checked and saved as in the Liturgy import.",
+    "knowledgeApart": "A knowledge base part is imported in that base (format knowledge-base); this set import checks it but does not save it.",
+    "othersRead": "other people read it",
+    "onlyMe": "only I read it",
+    "more": {
+      "one": "… and {count} more",
+      "other": "… and {count} more"
+    },
+    "tick": "I know that other people read „{name}”.",
+    "save": "Save the whole set",
+    "creating": "Making the collection „{name}” …",
+    "reopen": "The collection „{name}” was made but is not open yet — run the import again.",
+    "saved": "The set „{name}” is saved.",
+    "again": "Run the same import again: what is saved stays unchanged, the rest follows.",
+    "undo": "Undo the last set import",
+    "nothingToUndo": "No set import to undo here.",
+    "undone": "The set „{name}” is taken back."
+  }
+}

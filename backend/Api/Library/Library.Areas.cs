@@ -331,6 +331,8 @@ public static partial class Library
         ("knowledge", "knowledge") => true,
         ("writing", "writing") => true,
         ("liturgy", "liturgy") => true,
+        /* 2026-12-25 (0160) — a session goes from one Cantorium to another (its takes go with it). */
+        ("studio", "studio") => true,
         _ => false
     };
 

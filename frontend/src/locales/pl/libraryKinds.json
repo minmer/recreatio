@@ -2250,5 +2250,32 @@
   "indexEntrances": {
     "theme": "według tematu",
     "occasion": "według okazji"
+  },
+  "addition": {
+    "label": "Uzupełnienie",
+    "plural": "Uzupełnienia",
+    "says": "Co węższy krąg dodaje do rzeczy szerszego: pola, punkty list, wypełnienia otwartych miejsc, notatkę.",
+    "fields": {
+      "of": {
+        "label": "Do",
+        "says": "Rzecz, którą uzupełnia (\"@nazwa\" lub id) — leży w szerszym kręgu."
+      },
+      "fields": {
+        "label": "Pola",
+        "says": "Pole → wartość, tylko pola dozwolone w tabeli uzupełnień dla tego rodzaju."
+      },
+      "items": {
+        "label": "Punkty list",
+        "says": "Pole listy → punkty dodane po własnych rzeczy."
+      },
+      "fill": {
+        "label": "Otwarte miejsca",
+        "says": "Nazwa otwartego miejsca → słowa (lub plik), które je wypełniają dla czytelników tego kręgu."
+      },
+      "note": {
+        "label": "Notatka",
+        "says": "Własna uwaga tego kręgu o rzeczy."
+      }
+    }
   }
 }

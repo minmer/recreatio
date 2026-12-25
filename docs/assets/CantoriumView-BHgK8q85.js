@@ -1,0 +1,1 @@
+import{j as i}from"./vendor-Za3KE53c.js";import{useT as o}from"./i18n-FTU-82kf.js";function s({who:r,trail:n}){const t=o();return i.jsx("p",{className:"wk-note",children:t("cantorium.view.building")})}export{s as CantoriumView};

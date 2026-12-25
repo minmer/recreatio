@@ -24,7 +24,7 @@ import {
 import { day, ManageLink, said } from './aiView';
 
 /* Der Name eines Teils: `aiAccess.part.<kind>`; die Dauer: `aiAccess.panel.days.d<n>`, sonst „n Tage". */
-const PART_ORDER: Readonly<Record<LibraryKind, number>> = { books: 0, writing: 1, knowledge: 2, liturgy: 3, notes: 4 };
+const PART_ORDER: Readonly<Record<LibraryKind, number>> = { books: 0, writing: 1, knowledge: 2, liturgy: 3, notes: 4, studio: 5 };
 const daysLabel = (t: T, d: number): string => (hasKey(`aiAccess.panel.days.d${d}`, t.lang) ? t(`aiAccess.panel.days.d${d}`) : t('aiAccess.panel.daysN', { count: d }));
 
 interface Container {

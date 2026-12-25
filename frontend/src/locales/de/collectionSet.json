@@ -1,0 +1,58 @@
+{
+  "err": {
+    "format": "Kein Satz von Sammlungen: \"format\" muss \"{format}\" sein.",
+    "version": "\"version\" muss 1 sein.",
+    "name": "Der Satz braucht einen \"name\" (damit gemerkt wird, in welchen Bereich jeder Kreis geht).",
+    "noCircles": "\"circles\" ist leer.",
+    "circleId": "Kreis {n}: \"id\" fehlt.",
+    "circleTwice": "Der Kreis \"{id}\" steht zweimal.",
+    "unknownWider": "Der Kreis \"{id}\" gehört zu \"{wider}\", den die Datei nicht hat.",
+    "cycle": "Die Kreise gehören im Ring zueinander: einer muss der weiteste sein.",
+    "part": "Teil {n} ist kein Objekt.",
+    "partCircle": "Teil {n}: der Kreis \"{circle}\" steht nicht in \"circles\".",
+    "partKind": "Teil {n}: \"part\" muss eines von {parts} sein.",
+    "partDoc": "Teil {n}: \"document\" fehlt.",
+    "partTwice": "Der Kreis \"{circle}\" hat zwei Teile \"{part}\": füge sie zu einem Dokument zusammen.",
+    "noParts": "\"parts\" ist leer.",
+    "inward": "Der Kreis \"{circle}\" ({part}) nutzt \"@{name}\", das nur der engere Kreis {madeIn} anlegt. Ein weiterer Kreis zeigt nie nach innen: beschreibe es als offene Stelle, verschiebe es nach außen oder lass den Verweis weg."
+  },
+  "check": {
+    "zipPart": "{head}: das Dokument liegt in der ZIP-Datei \"{path}\" — schicke das Paket, um es zu prüfen.",
+    "note": "Als Satz geprüft ({circles}; {parts} Teile): jeder Teil mit seiner eigenen Prüfung gegen eine leere Sammlung; Namen eines weiteren Kreises derselben Datei gelten als bekannt."
+  },
+  "description": "Ein Satz von Kreisen in einer Datei: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [Kennungen weiterer Kreise]}], \"parts\": [{\"circle\", \"part\": eines von {parts}, \"document\": das Dokument, das der eigene Import dieses Teils nimmt, oder in einem ZIP der Pfad seiner Datei}]}. Die Datei nennt nie einen Bereich: die Person ordnet jeden Kreis einmal einem ihrer Bereiche zu, die App merkt es sich für den nächsten Import desselben Satzes. Eine dort fehlende Sammlung wird mit ihrer Zugehörigkeit angelegt. Namen (\"@name\", [[Worte|@name]]) gelten über die ganze Datei: ein Teil darf Namen seines Kreises oder eines weiteren nutzen, nie eines engeren — das stoppt den Import. Ein engerer Kreis ergänzt ein Ding eines weiteren mit einem Eintrag der Art \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name des Dings\", \"fields\": {…}, \"items\": {Liste: [Punkte]}, \"fill\": {\"Name der Stelle\": \"Worte\"}, \"note\": \"…\"}}; eine offene Stelle im weiteren Text: ::: pominięte {miejsce=\"Name der Stelle\" powód=\"…\"} mit ihrer Beschreibung darin. Derselbe Import noch einmal ändert nichts; ein Rückgängig nimmt den ganzen Satz zurück.",
+  "suggest": {
+    "public": "alle",
+    "members": "Mitglieder",
+    "private": "nur ich"
+  },
+  "ui": {
+    "title": "Einen Satz von Sammlungen importieren",
+    "lede": "Eine Datei (JSON oder ZIP) für mehrere Kreise: öffentlich und privat nebeneinander. Vor der Vorschau wird nichts gespeichert.",
+    "file": "Datei",
+    "noHead": "Das ZIP hat keine collection-set.json.",
+    "zipMissing": "Im ZIP fehlt die Datei \"{path}\".",
+    "circleArea": "„{name}” (vorgeschlagene Leser: {suggest}) geht in den Bereich",
+    "chooseArea": "— Bereich wählen —",
+    "newArea": "Ein neuer Bereich entsteht wie immer unter Bereiche.",
+    "preview": "Zeigen, was wohin geht",
+    "willCreate": "Die Sammlung wird in diesem Bereich angelegt, mit ihrer Zugehörigkeit.",
+    "liturgyLine": "Das Liturgie-Dokument, geprüft und gespeichert wie beim Liturgie-Import.",
+    "knowledgeApart": "Ein Teil einer Wissensbasis wird in dieser Basis importiert (Format knowledge-base); dieser Satzimport prüft ihn, speichert ihn aber nicht.",
+    "othersRead": "andere lesen mit",
+    "onlyMe": "nur ich lese es",
+    "more": {
+      "one": "… und {count} weitere",
+      "other": "… und {count} weitere"
+    },
+    "tick": "Ich weiß, dass andere „{name}” lesen.",
+    "save": "Den ganzen Satz speichern",
+    "creating": "Lege die Sammlung „{name}” an …",
+    "reopen": "Die Sammlung „{name}” wurde angelegt, ist aber noch nicht offen — starte den Import noch einmal.",
+    "saved": "Der Satz „{name}” ist gespeichert.",
+    "again": "Starte denselben Import noch einmal: Gespeichertes bleibt unverändert, der Rest folgt.",
+    "undo": "Den letzten Satzimport rückgängig machen",
+    "nothingToUndo": "Hier gibt es keinen Satzimport zum Rückgängigmachen.",
+    "undone": "Der Satz „{name}” ist zurückgenommen."
+  }
+}

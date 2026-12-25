@@ -217,6 +217,18 @@ on his own what to do"), as built — the house is where the next step is chosen
   "Guide" left the house (the map itself; „?").
 - Learning a region („Kennenlernen") means all of its towers, not the next rank's (`wholeOf`).
 
+**2026-12-25, second look (the owner: "when I have clicked a tower or a path, then the name … should be displayed … I'm not sure
+whether the red blinking of the selected thing is implemented … accept this way … after that, it's available. In the start … the three
+parts, one under the other"), as built** (details: [WAYS.md](WAYS.md) §2, §3, §5, §6):
+
+- A step picked in the strip names itself: kind and full name above its buttons (wrapping, never cut), and its name held on the map at
+  the tower or the middle of the path.
+- The picked step is what blinks. Only the red core blinks, 60 % ↔ 100 %; its dark edge and a thinner white halo stay, so it reads
+  red in every phase (before, the whole trace went down to 25 % and read white).
+- „Zapisz" became „Przyjmij tę drogę" / „Accept this way" / „Diesen Weg übernehmen", by the way and by a picked step. An accepted way
+  leads the house's Learn („Your way: <goal> · next: <step>"), up to two more stand as rows under it; with none, the house picks as before.
+- The house's parts stand one under the other at full width, each with its whole text and no tooltip, also at 360 px.
+
 **What fits now glows, what is still hard is paler, what is done looks done.** Paler never means locked:
 
 - Towers and laboratories can always be entered. If something is missing, the box says in one line what would help first.

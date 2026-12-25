@@ -107,5 +107,147 @@
     "doneIn": "Przeniesiono z powrotem do „{name}”.",
     "leftHistory": "Wersje sprzed przeniesienia",
     "leftNone": "Nie zostały tu żadne wcześniejsze wersje."
+  },
+  "editions": {
+    "title": "Wydania zrobione przez kopię",
+    "lede": "Te publiczne wydania działają dalej. Zastąpienie przenosi oryginał na miejsce wydania (stary adres nadal go otwiera); to, co nie może iść dalej, zostaje tutaj jako uzupełnienie, a kopia znika.",
+    "one": "Zastąp przeniesieniem",
+    "all": {
+      "one": "Zastąp {count} wydanie",
+      "few": "Zastąp wszystkie {count} wydania",
+      "many": "Zastąp wszystkie {count} wydań",
+      "other": "Zastąp wszystkie {count} wydania"
+    },
+    "done": {
+      "one": "{count} wydanie zastąpiono oryginałem.",
+      "few": "{count} wydania zastąpiono oryginałami.",
+      "many": "{count} wydań zastąpiono oryginałami.",
+      "other": "{count} wydania zastąpiono oryginałami."
+    },
+    "refused": "„{title}” zostaje wydaniem: część z niego nie może wejść do tego kręgu (tekst cytowany lub prywatne wydanie)."
+  },
+  "tidy": {
+    "title": "Porządki w zbiorach",
+    "lede": "Wszystkie Twoje zbiory w jednym widoku. Porównaj jeden z innym: które wpisy są gdzie indziej, które tylko tutaj, które pola ma tylko stary. Nic nie jest wybrane z góry; najpierw widzisz podgląd, a jedno cofnięcie przywraca wszystko.",
+    "loading": "Wczytuję zbiory…",
+    "onlyMe": "tylko ja",
+    "opening": "Otwieram zbiory…",
+    "working": "Trwa…",
+    "undoing": "Cofam…",
+    "col": {
+      "name": "Nazwa",
+      "area": "Obszar",
+      "readers": "Kto czyta",
+      "count": "Wpisy",
+      "changed": "Ostatnia zmiana",
+      "linksIn": "Odnośniki do niego",
+      "act": "Działanie"
+    },
+    "compare": "Porównaj z…",
+    "linksNotCounted": "Odnośniki liczą się dopiero, gdy wszystkie zbiory są otwarte w tej karcie.",
+    "openAll": "Otwórz wszystkie",
+    "compareHead": "Porównaj „{name}” z…",
+    "with": "Porównaj z",
+    "choose": "— wybierz —",
+    "allOthers": "wszystkimi innymi zbiorami",
+    "compareRun": "Porównaj",
+    "summary": "{twins} jest gdzie indziej · {only} tylko tutaj · {bookkeeping} zapisów samego zbioru",
+    "twinsHead": "Są gdzie indziej",
+    "allTwins": "Wszystkie: odnośniki do zachowanego, stary usuń",
+    "noTwins": "Wyczyść wybór",
+    "twinLine": "„{old}” → „{kept}” w: {where}",
+    "why": {
+      "day": "ten sam dzień i okazja ({value})",
+      "start": "zapis zaczyna się tak samo („{value}…”)",
+      "isbn": "ten sam ISBN ({value})"
+    },
+    "onlyOld": "Tylko stary ma",
+    "takeOver": "przejmij: {field}",
+    "redirect": "odnośniki prowadzą do zachowanego",
+    "removeOld": "usuń stary",
+    "onlyHead": "Tylko tutaj",
+    "allKeep": "Wszystkie: zostaw",
+    "allRemove": "Wszystkie: usuń",
+    "allMove": "Wszystkie: przenieś do…",
+    "keep": "zostaw tutaj",
+    "remove": "usuń",
+    "moveTo": "przenieś do: {name}",
+    "moveNotOutwards": "Tutaj przenosisz tylko do zbiorów, które czyta nie więcej osób niż ten. Aby coś upublicznić, przenieś to na zewnątrz przy samym wpisie.",
+    "home": "Kopia do cofnięcia trafia do (prywatnego zbioru)",
+    "noHome": "Nie masz prywatnego zbioru do pisania. Najpierw załóż go w swojej przestrzeni („tylko ja”).",
+    "preview": "Pokaż, co się stanie",
+    "plan": {
+      "take": {
+        "one": "{count} pole przejdzie do zachowanych wpisów ({entries})",
+        "few": "{count} pola przejdą do zachowanych wpisów ({entries})",
+        "many": "{count} pól przejdzie do zachowanych wpisów ({entries})",
+        "other": "{count} pola przejdzie do zachowanych wpisów ({entries})"
+      },
+      "stay": "Nie przejdzie, bo zachowany wpis czyta więcej osób: {list}",
+      "redirect": {
+        "one": "{count} wpis gdzie indziej wskaże zachowany zamiast starego (par: {twins})",
+        "few": "{count} wpisy gdzie indziej wskażą zachowany zamiast starego (par: {twins})",
+        "many": "{count} wpisów gdzie indziej wskaże zachowany zamiast starego (par: {twins})",
+        "other": "{count} wpisu gdzie indziej wskaże zachowany zamiast starego (par: {twins})"
+      },
+      "move": {
+        "one": "{count} wpis się przeniesie (z identyfikatorem: odnośniki zostają)",
+        "few": "{count} wpisy się przeniosą (z identyfikatorami: odnośniki zostają)",
+        "many": "{count} wpisów się przeniesie (z identyfikatorami: odnośniki zostają)",
+        "other": "{count} wpisu się przeniesie (z identyfikatorami: odnośniki zostają)"
+      },
+      "forget": {
+        "one": "{count} wpis opuści „{name}” OD RAZU I CAŁKOWICIE: czytają go inni, więc nie ma tam kosza ani starej wersji. Kopia do cofnięcia leży w Twoim prywatnym zbiorze.",
+        "few": "{count} wpisy opuszczą „{name}” OD RAZU I CAŁKOWICIE: czytają go inni, więc nie ma tam kosza ani starej wersji. Kopia do cofnięcia leży w Twoim prywatnym zbiorze.",
+        "many": "{count} wpisów opuści „{name}” OD RAZU I CAŁKOWICIE: czytają go inni, więc nie ma tam kosza ani starej wersji. Kopia do cofnięcia leży w Twoim prywatnym zbiorze.",
+        "other": "{count} wpisu opuści „{name}” OD RAZU I CAŁKOWICIE: czytają go inni, więc nie ma tam kosza ani starej wersji. Kopia do cofnięcia leży w Twoim prywatnym zbiorze."
+      },
+      "remove": {
+        "one": "{count} wpis zostanie usunięty",
+        "few": "{count} wpisy zostaną usunięte",
+        "many": "{count} wpisów zostanie usuniętych",
+        "other": "{count} wpisu zostanie usunięte"
+      },
+      "notOpen": {
+        "one": "{count} zbiór nie jest otwarty w tej karcie: odnośniki z niego nie zostaną przekierowane (otwórz wszystkie wyżej)",
+        "few": "{count} zbiory nie są otwarte w tej karcie: odnośniki z nich nie zostaną przekierowane (otwórz wszystkie wyżej)",
+        "many": "{count} zbiorów nie jest otwartych w tej karcie: odnośniki z nich nie zostaną przekierowane (otwórz wszystkie wyżej)",
+        "other": "{count} zbioru nie jest otwarte w tej karcie: odnośniki z nich nie zostaną przekierowane (otwórz wszystkie wyżej)"
+      },
+      "undo": "Jedno cofnięcie przywraca wszystko („Cofnij ostatnie porządki” niżej)."
+    },
+    "run": "Wykonaj",
+    "done": "Uporządkowano.",
+    "doneWithFailed": {
+      "one": "Uporządkowano — {count} wpisu nie dało się zapisać (nie możesz tam pisać).",
+      "few": "Uporządkowano — {count} wpisów nie dało się zapisać (nie możesz tam pisać).",
+      "many": "Uporządkowano — {count} wpisów nie dało się zapisać (nie możesz tam pisać).",
+      "other": "Uporządkowano — {count} wpisu nie dało się zapisać (nie możesz tam pisać)."
+    },
+    "undo": "Cofnij ostatnie porządki",
+    "nothingToUndo": "Nie ma porządków do cofnięcia.",
+    "undone": "Porządki w „{name}” zostały cofnięte.",
+    "emptyNow": "„{name}” jest teraz pusty. Możesz usunąć ten zbiór.",
+    "deleteSure": {
+      "one": "Rozumiem: „{name}” zniknie na zawsze, z {count} własnym zapisem (dzienniki importu, przynależność).",
+      "few": "Rozumiem: „{name}” zniknie na zawsze, z {count} własnymi zapisami (dzienniki importu, przynależność).",
+      "many": "Rozumiem: „{name}” zniknie na zawsze, z {count} własnymi zapisami (dzienniki importu, przynależność).",
+      "other": "Rozumiem: „{name}” zniknie na zawsze, z {count} własnego zapisu (dzienniki importu, przynależność)."
+    },
+    "deleteCollection": "Usuń pusty zbiór",
+    "collectionGone": "„{name}” został usunięty.",
+    "areaEmpty": "W obszarze „{name}” nie ma nic więcej (tylko jego osoby). Możesz go też usunąć.",
+    "typeName": "Wpisz nazwę obszaru",
+    "deleteArea": "Usuń obszar",
+    "areaGone": "Obszar „{name}” został usunięty."
+  },
+  "blueprint": {
+    "key": "{where}: krąg {i} nie ma poprawnego klucza (albo klucz się powtarza) — pominięty.",
+    "position": "{where}: krąg „{key}” wymienia stanowiska, których szablon nie ma: {list} — pominięty.",
+    "noReaders": "{where}: krąg „{key}” nie ma żadnych czytelników — pominięty.",
+    "belongsUnknown": "{where}: krąg „{key}” należy do „{wider}”, którego nie ma wśród kręgów — ta informacja jest pominięta.",
+    "belongsKind": "{where}: krąg „{key}” i „{wider}” to zbiory różnego rodzaju — nie mogą do siebie należeć.",
+    "belongsReaders": "{where}: niektórzy czytelnicy „{key}” nie czytaliby „{wider}” — kto czyta węższy krąg, musi czytać też szerszy.",
+    "ring": "{where}: kręgi należą do siebie w kółko — informacja zamykająca koło jest pominięta."
   }
 }

@@ -62,6 +62,8 @@ async function appTexts() {
       `export { archiveFormatGuide } from '${app}scriptorium/sermons/archiveFormat';`,
       /* 2026-12-25 — what belongs where, once in the code (`library/belongs.ts`): a format of its own, read by the MCP instructions. */
       `export { belongsTable } from '${app}library/belongs';`,
+      /* 2026-12-25 (order „Circles", package 5) — a whole set of circles in one file. */
+      `export { collectionSetDescription } from '${app}library/collectionSet';`,
       `export { knowledgeSectionDescription } from '${app}scriptorium/work/combinedImport';`,
       `export { pageDescription } from '${app}pages/pageJsonText';`,
       `export { areaDescription } from '${app}areas/areaJsonText';`,
@@ -108,6 +110,7 @@ async function appTexts() {
       liturgy: m.describe(m.LITURGY_JSON),
       library: m.libraryDescription(),
       where: m.belongsTable(),
+      collectionSet: m.collectionSetDescription(),
       workWithText: m.workWithTextPrompt(),
       sourceText: m.sourceTextDescription(),
       knowledge: m.courseDescription(),
@@ -286,6 +289,7 @@ export async function formats() {
   /* 2026-12-08 — der eine Leitfaden zum vollen Text (Struktur, Stellen, Seiten, EPUB/PDF, Prüfliste): an beide Formate des Textes angehängt und als eigenes Format. */
   const sourceGuide = (await readFile('../templates/library/tekst-zrodla-AI.md', 'utf8')).replace(/\r\n/g, '\n').trimEnd();
   const liturgyExample = await readFile('../templates/liturgy/complete-example.json', 'utf8');
+  const collectionSetExample = (await readFile('../templates/library/collection-set-example.json', 'utf8')).replace(/\r\n/g, '\n');
   const liturgyWhere = 'Biblioteka → zbiór rodzaju Liturgia → zakładka „Import / eksport” → „JSON liturgii — eksport i import” (#/workspace/library/<id>/import); także przy każdym wpisie („Ten wpis jako JSON”). Bieżące dane zbioru dokładnie: get_liturgy_library.';
   const list = [
     { id: 'liturgy', group: 'Biblioteka — Liturgia', title: 'Liturgia — cały zbiór (dzieła, wydania, teksty, fragmenty, szablony, obchody, przypisania, reguły, profile)', what: 'Wszystkie dziewięć rodzajów wpisów Liturgii. Znane "id" zmienia w miejscu tylko podane pola (null czyści), nowe "id" dodaje, {"id", "remove": true} usuwa; wszystko sprawdzane razem i zapisywane naraz; nic poza tym nie jest usuwane.', where: liturgyWhere, text: t.liturgy },
@@ -296,6 +300,8 @@ export async function formats() {
     { id: 'knowledge-base', group: 'Cogita', title: 'Baza wiedzy (Cogita) — rodzaje, wpisy, pytania, powtórki', what: 'Cała baza wiedzy albo jej część: rodzaje wpisów (schemat), wpisy, pytania, szablony kart, powtórki, ścieżki, widoki, ustawienia. Ten sam dokument może też zmieniać wpisy po identyfikatorze (tylko wymienione pola) i usuwać je ("remove": true) — podgląd wymienia każde usunięcie, wszystko w jednym zapisie.', where: 'Wiedza → baza wiedzy → „Więcej” → „Import i eksport (JSON)” (#/workspace/knowledge/<id>/json); sam schemat także w „Schematy → Rodzaje wpisów → Schemat jako JSON”.', text: t.knowledge },
     { id: 'knowledge-forms', group: 'Cogita', title: 'Formularze dodawania (Cogita)', what: 'Sposoby dodawania wpisów do bazy wiedzy: pola, wiersze, wartości wybierane raz dla wielu wierszy.', where: 'Wiedza → baza wiedzy → „Schematy” → „Sposoby dodawania” → „Formularz” → „Z JSON (wklej)…”, albo formularz → „Formularz jako JSON”.', text: t.forms },
     { id: 'scriptorium', group: 'Skryptorium', title: 'Skryptorium — własne teksty, wygłoszenia, projekty', what: 'Teksty (np. kazania z planem), ich wygłoszenia, projekty i rodzaje tekstów.', where: 'Skryptorium → skryptorium → zakładka „Import / eksport” → „JSON skryptorium — eksport i import” (#/workspace/scriptorium/<id>/json); także przy każdym wpisie.', text: t.scriptorium },
+    { id: 'collection-set', group: 'Biblioteka', title: 'Zestaw zbiorów — kręgi publiczne i prywatne w jednym pliku', what: 'Kilka kręgów (np. wszyscy ← uczestnicy ← animatorzy), każdy z częściami Biblioteki, Skryptorium, Liturgii albo bazy wiedzy w ich własnych formatach; węższe kręgi uzupełniają rzeczy szerszych wpisami "addition". Plik nie nazywa obszarów: osoba przypisuje kręgi w aplikacji.', where: 'Biblioteka albo Skryptorium → zbiór → Ustawienia → „Importuj zestaw zbiorów” (JSON albo ZIP).', text: t.collectionSet },
+    { id: 'example-collection-set', group: 'Biblioteka', title: 'Przykład zestawu z czterema kręgami', what: 'Zmyślona grupa: publiczne spotkanie z otwartym miejscem, ulotka dla uczestników, plan animatorów, uwaga kapłanów — jeden oryginał i trzy uzupełnienia.', where: 'Jak "collection-set".', text: collectionSetExample },
     { id: 'page', group: 'Strony', title: 'Strona (JSON strony)', what: 'Strona publiczna albo z dostępem: moduły w siatce, slajdy albo prezentacja, menu, wygląd, logika.', where: 'Strony → strona → „Edytuj” → „JSON strony — eksport i import” (#/workspace/pages/<ścieżka>).', text: t.page },
     { id: 'community', group: 'Obszary', title: 'Wspólnota — drzewo jednostek z pozycjami, osobami i ustawieniami (grupa, szkoła z klasami, Domowy Kościół, oaza, turnus, chór, grupa nauki)', what: 'Cała wspólnota naraz: jednostki (obszary pod obszarami), plany budowy podobnych jednostek, pozycje z prawami (prowadzenie, towarzyszenie, współpraca, członkostwo, uczestnictwo), osoby z miejscami (każda dostaje jeden osobisty link z wszystkimi swoimi rolami), ustawienia pięciu kroków (życie, podział, kto co robi, dołączanie, narzędzia i widoczność, strona publiczna). Ten sam dokument zmienia później to samo po kluczach: przeniesienia, nowe osoby, nowa obsada, „remove”.', where: 'Wspólnoty (#/workspace/wspolnoty) → „Nowa wspólnota z JSON”; istniejąca — wspólnota → zakładka „JSON” (#/workspace/wspolnoty/<id>/json). Przewodnik: „guide-community”, przykłady: „example-community-…”.', text: t.community },
     { id: 'area', group: 'Obszary', title: 'Obszar z rodzajem (wydarzenie, grupa, parafia, kurs, szkoła, klasa)', what: 'Wizytówka i narzędzia obszaru danego rodzaju, razem ze stronami.', where: 'Obszary → obszar → zakładka jego rodzaju („Wydarzenie”, „Grupa”, „Parafia / organizacja”, „Kurs”, „Szkoła”, „Klasa”) → „Import i eksport (JSON dla AI)” (#/workspace/areas/<id>/profil).', text: t.area },

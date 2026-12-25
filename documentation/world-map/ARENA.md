@@ -24,21 +24,31 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
   guardian; a region's round in the shape of its centre (`hubShape` of its rank), a tower's round round. A sub-region after the next
   gets a new arena (it fades in).
 - **The asker steps forward**: the next guardian walks from his plinth to the centre in front of the basin (`arenaModel` `centre`), the
-  previous one goes back first. At the top left of the card: **"‹ Map"** (en Map, de Karte, pl Mapa; at least 44 px), beside it who
+  previous one goes back first. The column behind the centre stays free (2026-12-25: the plinths stand in slots −k … −1, 1 … k, never
+  0), so his dots never lie on the guardian behind him — in WebGL and in the flat picture alike (it paints figures and dots far to
+  near, as the scene's depth does). At the top left of the card: **"‹ Map"** (en Map, de Karte, pl Mapa; at least 44 px), beside it who
   asks and one line: how many of his questions wait, his strength. The circle with the figure and its pause are gone (2026-12-25).
 - **The card** (`ChallengeRun` → `QuestionScreen`): the ordinary CardFace. After an answer it shows right or wrong (its own verdict,
   the right answer, the explanation) and **stays until "Dalej"**. Nothing in the arena moves before that tap (`ChallengeRun.pending`).
   Only a guardian who came over is kept at once (`gaveWayWrites`), as before.
-- **After "Dalej"** the reaction plays in the arena, then the next guardian steps forward and his question comes (`onAsk`).
+- **After "Dalej"** the reaction plays in the arena, then the next guardian steps forward and his question comes (`onAsk`). During the
+  answer's own reaction (right / wrong) the card stays seen with its answer, held (`QuestionScreen.hold`: `inert`, the back button
+  still works), so the spark leaves the answer on the card; its line is for screen readers only (`.rg-duel-line.is-quiet`, no chip
+  beside the card). The gathering and "came over" lines still stand where the card stood.
 - **The chip**: hovering a guardian with the mouse, or tapping him, shows a small box above him: his name, how many questions wait
   for the learner, his strength and how well his tower is known. A tap never answers or skips anything. ← → go from guardian to
   guardian, Escape closes.
 - **He asks next** (2026-12-25): a double click or double tap on a guardian (the same one twice within 500 ms, `Arena.PICK_MS`), or
   the button "Let him ask next" in his chip (the keyboard's way: ← →, Tab, Enter). Only while more than one guardian still has lives,
   never on one who came over nor on the one asking (`Arena.pickable`). The host passes it to the run (`ChallengeRun` `pick` →
-  `preferGuardian`): with no answer given yet he asks at once (the open question is not counted), while a verdict shows he asks after
-  "Dalej", during a reaction the reaction ends with him. He steps to the centre with the usual W2 walk. An answer reaches the run
-  only after its verdict is painted (CardFace `afterPaint`, at most 250 ms): the pick is decided after that picture.
+  `preferGuardian`). 2026-12-25 (owner: "after double-clicking of a guardian, the question should be the same, so that there's not
+  the possibility to change the question by double-clicking the guardian"): **the open question never changes** — not its card, its
+  variant or the order of its options. With a question open (answered or not) the pick only decides who asks next: he asks after its
+  answer and "Dalej"; meanwhile a still word "Next" stands over his dots (`Arena` `next`, `.cg-arena-next`, no movement; his chip
+  says "Asks next" and has no pick button). A pick of the one asking now does nothing. During a moment (the gathering, the reaction
+  after "Dalej") the moment ends with him at once. He steps to the centre with the usual W2 walk. An answer reaches the run only
+  after its verdict is painted (CardFace `afterPaint`, at most 250 ms): the pick is decided after that picture, so it lands in the
+  answer's state.
 - **The end page** (all came over, tries spent, a retreat): the last asker walks back to his plinth; the arena stays behind the page.
 - **Leaving**: "‹ Map" or Escape during the questions ends the round as a retreat with nothing lost (an answer on the card is taken
   on; it was recorded when given, a guardian who came over was kept at once) and goes **straight back to the map**, without the end
@@ -48,7 +58,7 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 
 | what | rule (as built) |
 |------|-----------------|
-| his life | **one row of dots** over his head, never a line or a bar: a **light red** dot for each question he still holds (`lifeOf`, the same as before), a **light green** one for each taken in this round (`ChallengeState.outs`, those put out by W3 included), the green ones first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into 2–3 rows (`m3Guardians.livesGrid`). ONE dot size and spacing per arena, chosen so the longest life fits (`arenaGrid`); the camera keeps room for three rows |
+| his life | **one row of dots** over his head: a **light red** dot for each question he still holds (`lifeOf`, the same as before), a **light green** one for each taken in this round (`ChallengeState.outs`, those put out by W3 included), the green ones first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
 | a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green. At the asker without such a light: one of his warm lights goes out (the total stays) |
 | his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
 | the learner's tries | at the start: the number of distinct questions missing across every guardian of every stage of the round (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
@@ -58,6 +68,15 @@ What is asked, in which order, and what counts for learning is unchanged: the tr
 
 No fight words: a guardian whose lights are all out **comes over to the learner's side** — he turns his colour and stays on his plinth.
 The bar says "tries" (de "Versuche", pl "próby").
+
+**How the tries look** (2026-12-25, the owner):
+- Every try always stands: one dot each, up to 12. With more, one bar shows "left of all" beside it.
+- The tries left share one colour from the guardians' tone ramp (`triesHue`: all left is green, then yellow, orange and red as they
+  run out).
+- A spent try is a grey dot, or the grey part of the bar.
+- A coloured dot keeps a dark edge, at least 3:1 against the pill.
+- The colour changes together with the light going out (W4); there is no motion of its own.
+- Checked in `app-wm-tries-check.mjs`.
 
 ## 3. The guardians' colours
 

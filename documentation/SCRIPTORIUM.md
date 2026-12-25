@@ -161,7 +161,9 @@ Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one worksp
 
 - **Decided (owner):** funeral sermons are general and need no special privacy; corrections are public, at their place;
   **source references are public, the sources themselves not necessarily**.
-- **Own decision: a public edition, not a move.** Publishing writes an entry `publication` (`of`: text or project,
+- **2026-12-25: replaced by moving between circles** (see "Circles" below): additions keep what is private, so the two
+  reasons below fall away. Editions made so far keep working and can be replaced one by one or all.
+- **Own decision (2026-12-20): a public edition, not a move.** Publishing writes an entry `publication` (`of`: text or project,
   `source`: the id of the original, `content`, `sig`, files) into the Scriptorium of a **public area**; the original stays
   private and is edited on. Moving (still right for ordinary texts) does not fit: a structure cannot lie in two
   Scriptoria, so "one sermon now, the rest later" would break it; text, node and project carry private things
@@ -466,6 +468,10 @@ the original, the store's history keeps the old version — and the draft goes. 
 
 ## Circles: public and private beside each other (2026-12-25)
 
+Where to write: open the circle that should read it and write there („Gdzie co jest"). Old collections from before are
+tidied up in Settings → „Tidy up collections" (LIBRARY.md, "Tidy up what was there before"): compare, take over, redirect,
+remove; from a public one things leave at once and completely, the undo copy lies in a private collection.
+
 A Scriptorium can belong to wider ones (Settings → who sees → „Belongs to"); the model is in
 [LIBRARY.md](LIBRARY.md), "Circles". In the Scriptorium it means:
 
@@ -475,6 +481,9 @@ A Scriptorium can belong to wider ones (Settings → who sees → „Belongs to"
 - the sermon page shows fillings of open places at their place and the box „Added in narrower circles";
 - the editor's side panel has the circle box: move private work out of a circle others read, make an open place
   from a passage (the words go into a narrower circle, one save over both), links inwards named.
+- moving a text outwards („make public") replaces publishing by copy: the original moves, private work and private fields
+  stay here as the addition, earlier versions stay here; existing editions can be replaced by moving (Settings). The way
+  back joins the addition again. See LIBRARY.md, "Moving outwards and inwards".
 
 ## Printing: LaTeX
 

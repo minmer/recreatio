@@ -34,7 +34,7 @@ import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
 import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
 import { crossName, crossTokensIn, findName, type MissingLink, type NamePlace, type TwiceLink } from './findName';
-import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
+import { ADDITION, kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
 
 /** A positive whole number (the piece size and count of a file in pieces). */
@@ -82,8 +82,9 @@ const WRITING_KINDS_NAMED: Readonly<Record<string, string>> = texts({ text: 'lib
 export const LIBRARY_SPEC: FormatSpec = {
   format: LIBRARY_FORMAT,
   version: LIBRARY_VERSION,
-  kinds: LIBRARY_KINDS,
-  saveOrder: ['person', 'work', 'quote'],
+  /* 2026-12-25 (order „Circles") — additions to things of a wider circle come with the import too. */
+  kinds: [...LIBRARY_KINDS, ADDITION],
+  saveOrder: ['person', 'work', 'quote', 'addition'],
   elsewhere: (kind) => WRITING_KINDS_NAMED[kind] !== undefined
     ? t('libraryData.import.inScriptorium', { kinds: WRITING_KINDS_NAMED[kind]!, format: SCRIPTORIUM_FORMAT })
     : kind === 'comment' ? t('libraryData.import.commentsElsewhere')

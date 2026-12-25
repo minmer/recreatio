@@ -28,6 +28,9 @@ import { ReadersLine } from '../library/ReadersLine';
 import { ADDITION_KIND } from '../library/additions';
 import { CIRCLE_KIND } from '../library/circles';
 import { BelongsBox, CircleLine, CircleMark, useCircleList } from '../library/CircleUi';
+import { ReplaceEditions } from './sermons/ReplaceEditions';
+import { CollectionSetImport } from '../library/CollectionSetImport';
+import { TidyUp } from '../library/TidyUp';
 import { useMissingGate, usePlanOnce } from '../library/MissingLinks';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -486,7 +489,7 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
         summary={t('scriptorium.view.json.summary')}
         lead={t('scriptorium.view.json.lead')}
         fileName={`skryptorium-${library.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.json`}
-        exportDoc={() => format.exportDoc(store.all().filter((e) => kinds.includes(e.kind) && isWritingKind(e.kind)))}
+        exportDoc={() => format.exportDoc(store.all().filter((e) => (kinds.includes(e.kind) && isWritingKind(e.kind)) || e.kind === ADDITION_KIND))}
         description={format.describe}
         preview={preview}
         options={(doc) => gate.options(plan(doc))}
@@ -533,6 +536,9 @@ function Settings({ me, store, library, areas, onChanged }: { me: Me; store: Lib
       <section className="wk-form">
         <h2 className="wk-h2">{t('scriptorium.view.settings.whoSees')}</h2>
         <BelongsBox library={library} store={store} />
+        <ReplaceEditions library={library} store={store} />
+        {library.writes && <CollectionSetImport me={me} areas={areas} />}
+        {library.writes && <TidyUp me={me} areas={areas} />}
         <p>{t(library.writes ? 'scriptorium.view.settings.audience' : 'scriptorium.view.settings.audienceReadOnly', { area: area?.personal === true ? t('scriptorium.view.onlyYou') : area?.name ?? t('scriptorium.view.settings.unknownArea'), audience: audienceWords(library) })}</p>
         <SettleBox store={store} library={library} busy={busy} understood={understood} onUnderstood={setUnderstood} onSettle={() => void act(() => settleLibrary(library.libraryId))} />
       </section>

@@ -172,6 +172,15 @@
 .rg-box .wk-btn.rg-tile svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .rg-box .rg-tile-word { display: grid; gap: 0.1rem; }
 .rg-box .rg-tile-sub { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
+/* 2026-12-25 (the owner: "in the start … there should be the three parts, one under the other") — THE HOUSE: Learn, Listen, Lab as
+   full-width rows, each with its full text (wraps, never cut); accepted ways stand as smaller rows under Learn. Holds at 360 px. */
+.wk-above.rg-box.is-rows { width: min(19rem, 86vw); }
+.rg-box.is-rows .rg-box-tiles { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+.rg-box.is-rows .wk-btn.rg-tile { flex-direction: row; justify-content: flex-start; gap: var(--wk-space-2); min-height: 2.75rem; padding: var(--wk-space-1) var(--wk-space-2); font-size: var(--wk-text-sm); text-align: start; line-height: 1.25; }
+.rg-box.is-rows .wk-btn.rg-tile svg { width: 1.25rem; height: 1.25rem; }
+.rg-box.is-rows .rg-tile-word { min-width: 0; overflow-wrap: anywhere; }
+.rg-box.is-rows .wk-btn.rg-tile[data-rg-home-sub] { margin-inline-start: var(--wk-space-4); font-size: var(--wk-text-xs); }
+.rg-box.is-rows .wk-btn.rg-tile[data-rg-home-sub] svg { width: 1rem; height: 1rem; }
 /* a tower's box may be a little wider than other boxes: the name above and three tiles side by side without breaking every word */
 .wk-above.rg-box.is-tower { max-width: min(21rem, 92vw); }
 /* while its page is open (it grew out of the box) the box is not there; it stands again once the page has shrunk back into it.
@@ -205,25 +214,30 @@
 .rg-centre-name-text { padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink); box-shadow: 0 0 0 1px var(--wk-line); font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 /* 2026-12-25 — further out the regions in the middle name themselves the same way, a little larger (their name, not a tower's). */
 .rg-centre-name.is-region .rg-centre-name-text { font-size: var(--wk-text-sm); font-weight: 700; max-width: 14rem; }
+/* 2026-12-25 (the owner: "when I have clicked a tower or a path, then the name … should be displayed") — the step picked in the strip
+   names itself at its thing, held while it is picked: in full (it wraps), ringed in the blink's red. */
+.rg-centre-name.is-picked { z-index: 6; }
+.rg-centre-name.is-picked .rg-centre-name-text { max-width: min(16rem, 70vw); padding: var(--wk-space-1) var(--wk-space-2); border-radius: var(--wk-radius-sm); background: var(--wk-surface); box-shadow: 0 0 0 2px var(--rg-blink-red); font-size: var(--wk-text-sm); font-weight: 700; white-space: normal; overflow: visible; overflow-wrap: anywhere; text-align: center; line-height: 1.25; }
 .rg-next-invite { pointer-events: auto; position: relative; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.25rem; max-width: min(16rem, 80vw); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid color-mix(in oklab, var(--wk-accent) 55%, var(--wk-line)); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: scale var(--mo-press) var(--mo-out); }
 .rg-next-invite:active { scale: var(--mo-give); }
 .rg-next-invite:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-next-invite-mark { color: var(--wk-accent); }
 /* 2026-12-25 (W8, the owner: "a blinking red") — THE ONE NEXT STEP ON THE GROUND (MapView `trace`): the picture writes the outline of
-   the path or the ring into the two paths after every drawn frame (boxAnchor.ts writeTrace); the blink is the page's (ui/moves.css
-   .mo-glow), so the map draws no frame for it. The red core has a dark edge and a white halo round it: on any ground, by day and by night,
-   one of the two stands out (≥ 3:1 against land, sand, water, trees and floor in every light; red/edge and edge/halo ≥ 4:1 —
-   scripts/app-wm-home-check.mjs). */
+   the path or the ring into its paths after every drawn frame (boxAnchor.ts writeTrace); the blink is the page's (ui/moves.css
+   .mo-glow), so the map draws no frame for it. 2026-12-25 (the owner: "I'm not sure whether the red blinking … is implemented" — at
+   its low point the white casing outshone the red): RED LEADS IN EVERY PHASE — only the red core pulses (60 % → 100 %, over its dark
+   edge: dark red ↔ bright red); the dark edge and a thin white halo stay, for contrast only (one of them ≥ 3:1 against land, sand,
+   water, trees and floor in every light; red/edge and edge/halo ≥ 4:1 — scripts/app-wm-home-check.mjs). */
 .rg-map { --rg-blink-red: #ff1a2e; --rg-blink-edge: #140004; --rg-blink-halo: #ffffff; }
 .rg-blink { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .rg-blink svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .rg-blink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.rg-blink-halo { stroke: var(--rg-blink-halo); stroke-width: 11px; }
-.rg-blink-edge { stroke: var(--rg-blink-edge); stroke-width: 7px; }
-.rg-blink-line { stroke: var(--rg-blink-red); stroke-width: 4px; }
-.rg-blink.is-ring .rg-blink-halo { stroke-width: 10px; }
+.rg-blink-halo { stroke: var(--rg-blink-halo); stroke-width: 10px; }
+.rg-blink-edge { stroke: var(--rg-blink-edge); stroke-width: 8px; }
+.rg-blink-line { stroke: var(--rg-blink-red); stroke-width: 6px; }
+.rg-blink.is-ring .rg-blink-halo { stroke-width: 8px; }
 .rg-blink.is-ring .rg-blink-edge { stroke-width: 6px; }
-.rg-blink.is-ring .rg-blink-line { stroke-width: 3px; }
+.rg-blink.is-ring .rg-blink-line { stroke-width: 4px; }
 /* 2026-12-25 (the owner: "an arrow showing to the home base") — THE ARROW TO THE HOUSE AT THE EDGE (HouseArrow.tsx HomeEdge): a round
    button of 44 px with the house, its tip turned towards it; MapView keeps it off the bottom bar, the box and the corner buttons. */
 .rg-home-edge { position: absolute; left: var(--rg-he-x, 50%); top: var(--rg-he-y, 50%); z-index: 6; translate: -50% -50%; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 2px solid var(--rg-blink-red); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); cursor: pointer; transition: scale var(--mo-press) var(--mo-out); }
@@ -331,19 +345,26 @@
 .rg-duel .cg-ch-top { position: static; }
 /* The moment's line where the card stood (a tap on it skips). */
 .rg-duel-line { display: flex; justify-content: center; align-items: start; min-height: 0; padding-top: var(--wk-space-3); }
+/* 2026-12-25 (owner: the spark starts at the answer) — the answer's own reaction keeps the card seen: its line is for screen readers only
+   (no chip beside the card; the keys and a tap on the arena still skip). */
+.rg-duel-line.is-quiet { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 52rem) and (min-aspect-ratio: 1/1) {
   .rg-duel { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(22rem, 40%); }
   .rg-duel-arena { padding-top: 0; }
   .rg-duel > .rg-run { align-content: center; padding-top: calc(var(--rg-tt, 0px) + var(--wk-space-3)); }
   .rg-duel-foot { bottom: var(--wk-space-4); }
 }
-/* The learner's tries (TriesBar): small lights, a spent one hollow; many: one bar with "left of all". */
-.rg-tries { display: inline-flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 86%, transparent); box-shadow: var(--wk-shadow-pop); color: var(--wk-ink-2); font-size: var(--wk-text-xs); pointer-events: auto; }
+/* The learner's tries (TriesBar): every try stands; the ones left share one colour of the guardians' tone ramp (--rg-tries-h from
+   TriesBar: all left = green, fewer = yellow, orange, red), a spent one is a grey dot; many: one bar (coloured = left, grey = spent)
+   with "left of all" beside it. The dark edge keeps the coloured dots at ≥ 3:1 on the pill; the ghost re-reads its own hue. */
+.rg-tries, .rg-try-ghost { --rg-tries-on: oklch(0.7 0.16 var(--rg-tries-h, 146)); --rg-tries-edge: oklch(0.42 0.11 var(--rg-tries-h, 146)); }
+:root[data-mode='dark'] .rg-tries, :root[data-mode='dark'] .rg-try-ghost { --rg-tries-on: oklch(0.78 0.15 var(--rg-tries-h, 146)); --rg-tries-edge: oklch(0.56 0.12 var(--rg-tries-h, 146)); }
+.rg-tries { --rg-tries-off: color-mix(in oklab, var(--wk-ink-2) 40%, transparent); display: inline-flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 86%, transparent); box-shadow: var(--wk-shadow-pop); color: var(--wk-ink-2); font-size: var(--wk-text-xs); pointer-events: auto; }
 .rg-tries-word { font-weight: 600; }
 .rg-tries-dots { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
-.rg-try { position: relative; width: 0.7rem; height: 0.7rem; border-radius: 50%; box-sizing: border-box; border: 1.5px solid hsl(40 45% 46% / 0.75); background: none; }
-.rg-try.is-on { background: hsl(46 92% 66%); border-color: hsl(40 55% 44% / 0.7); box-shadow: 0 0 0 2px hsl(46 92% 74% / 0.3); }
-.rg-try-ghost { position: absolute; inset: -1.5px; border-radius: 50%; background: hsl(46 92% 66%); pointer-events: none; }
-.rg-tries-bar { position: relative; display: inline-grid; align-items: center; min-width: 7rem; height: 1.1rem; border-radius: var(--wk-radius-pill); border: 1.5px solid hsl(40 45% 46% / 0.75); overflow: hidden; }
-.rg-tries-fill { position: absolute; inset: 0; background: hsl(46 92% 66%); transform-origin: left; transform: scaleX(var(--rg-tries-k, 1)); transition: transform var(--mo-open) var(--mo-out); }
-.rg-tries-count { position: relative; padding: 0 var(--wk-space-2); color: var(--wk-ink); font-variant-numeric: tabular-nums; text-align: center; }
+.rg-try { position: relative; width: 0.7rem; height: 0.7rem; border-radius: 50%; box-sizing: border-box; border: 1.5px solid transparent; background: var(--rg-tries-off); }
+.rg-try.is-on { background: var(--rg-tries-on); border-color: var(--rg-tries-edge); }
+.rg-try-ghost { position: absolute; inset: -1.5px; border-radius: 50%; background: var(--rg-tries-on); pointer-events: none; }
+.rg-tries-bar { position: relative; display: inline-block; min-width: 7rem; height: 0.7rem; border-radius: var(--wk-radius-pill); background: var(--rg-tries-off); overflow: hidden; }
+.rg-tries-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--rg-tries-on); box-shadow: inset 0 0 0 1.5px var(--rg-tries-edge); transform-origin: left; transform: scaleX(var(--rg-tries-k, 1)); transition: transform var(--mo-open) var(--mo-out); }
+.rg-tries-count { color: var(--wk-ink); font-variant-numeric: tabular-nums; }

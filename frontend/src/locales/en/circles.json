@@ -99,5 +99,127 @@
     "doneIn": "Moved back to „{name}”.",
     "leftHistory": "Versions from before it moved",
     "leftNone": "No earlier versions stayed here."
+  },
+  "editions": {
+    "title": "Editions made by copy",
+    "lede": "These public editions keep working. Replacing one moves the original to the edition's place (the old address still opens it); what may not go along stays here as the addition, and the copy goes.",
+    "one": "Replace by moving",
+    "all": {
+      "one": "Replace {count} edition",
+      "other": "Replace all {count} editions"
+    },
+    "done": {
+      "one": "{count} edition replaced by its original.",
+      "other": "{count} editions replaced by their originals."
+    },
+    "refused": "„{title}” stays an edition: part of it may not enter that circle (a quoted text or a private edition)."
+  },
+  "tidy": {
+    "title": "Tidy up collections",
+    "lede": "All your collections at a glance. Compare one with another: which entries exist elsewhere, which only here, which fields only the old one has. Nothing is chosen for you; you see a preview first, and one undo takes it all back.",
+    "loading": "Loading the collections…",
+    "onlyMe": "only me",
+    "opening": "Opening the collections…",
+    "working": "Working…",
+    "undoing": "Undoing…",
+    "col": {
+      "name": "Name",
+      "area": "Area",
+      "readers": "Who reads",
+      "count": "Entries",
+      "changed": "Last change",
+      "linksIn": "Links in",
+      "act": "Action"
+    },
+    "compare": "Compare with …",
+    "linksNotCounted": "Links in are counted only when every collection is open in this tab.",
+    "openAll": "Open all",
+    "compareHead": "Compare „{name}” with …",
+    "with": "Compare with",
+    "choose": "— choose —",
+    "allOthers": "all other collections",
+    "compareRun": "Compare",
+    "summary": "{twins} exist elsewhere · {only} only here · {bookkeeping} records of the collection itself",
+    "twinsHead": "Exist elsewhere",
+    "allTwins": "All: links to the kept one, remove the old one",
+    "noTwins": "Clear the choice",
+    "twinLine": "„{old}” → „{kept}” in {where}",
+    "why": {
+      "day": "same day and occasion ({value})",
+      "start": "transcript begins the same („{value}…”)",
+      "isbn": "same ISBN ({value})"
+    },
+    "onlyOld": "Only the old one has",
+    "takeOver": "take over: {field}",
+    "redirect": "links go to the kept one",
+    "removeOld": "remove the old one",
+    "onlyHead": "Only here",
+    "allKeep": "All: keep",
+    "allRemove": "All: remove",
+    "allMove": "All: move to …",
+    "keep": "keep here",
+    "remove": "remove",
+    "moveTo": "move to {name}",
+    "moveNotOutwards": "Here you only move to collections read by no more people than this one. To make something public, move it outwards from the entry itself.",
+    "home": "The undo copy goes into (a private collection)",
+    "noHome": "You have no private collection to write in. Make one in your own space („only me”) first.",
+    "preview": "Show what will happen",
+    "plan": {
+      "take": {
+        "one": "{count} field taken over into {entries} kept entries",
+        "other": "{count} fields taken over into {entries} kept entries"
+      },
+      "stay": "Not taken over, because more people read the kept one: {list}",
+      "redirect": {
+        "one": "{count} entry elsewhere will name the kept one instead of the old one ({twins} twins)",
+        "other": "{count} entries elsewhere will name the kept one instead of the old one ({twins} twins)"
+      },
+      "move": {
+        "one": "{count} entry moves (with its id: links hold)",
+        "other": "{count} entries move (with their ids: links hold)"
+      },
+      "forget": {
+        "one": "{count} entry leaves „{name}” AT ONCE AND COMPLETELY: others read it, so there is no trash and no old version there. The undo copy lies in your private collection.",
+        "other": "{count} entries leave „{name}” AT ONCE AND COMPLETELY: others read it, so there is no trash and no old version there. The undo copy lies in your private collection."
+      },
+      "remove": {
+        "one": "{count} entry is removed",
+        "other": "{count} entries are removed"
+      },
+      "notOpen": {
+        "one": "{count} collection is not open in this tab: links from it are not redirected (open all above)",
+        "other": "{count} collections are not open in this tab: links from them are not redirected (open all above)"
+      },
+      "undo": "One undo takes all of it back („Undo the last tidy-up” below)."
+    },
+    "run": "Do it",
+    "done": "Tidied up.",
+    "doneWithFailed": {
+      "one": "Tidied up — {count} entry could not be written (you may not write there).",
+      "other": "Tidied up — {count} entries could not be written (you may not write there)."
+    },
+    "undo": "Undo the last tidy-up",
+    "nothingToUndo": "There is no tidy-up to undo.",
+    "undone": "The tidy-up of „{name}” is undone.",
+    "emptyNow": "„{name}” is empty now. You can delete the collection.",
+    "deleteSure": {
+      "one": "I understand: „{name}” goes for good, with {count} record of its own (import records, statement).",
+      "other": "I understand: „{name}” goes for good, with {count} records of its own (import records, statement)."
+    },
+    "deleteCollection": "Delete the empty collection",
+    "collectionGone": "„{name}” is deleted.",
+    "areaEmpty": "Nothing else is in the area „{name}” (only its people). You can delete it too.",
+    "typeName": "Type the area's name",
+    "deleteArea": "Delete the area",
+    "areaGone": "The area „{name}” is deleted."
+  },
+  "blueprint": {
+    "key": "{where}: circle {i} has no usable key (or the key repeats) — left out.",
+    "position": "{where}: circle „{key}” names positions the template does not have: {list} — left out.",
+    "noReaders": "{where}: circle „{key}” says nobody reads it — left out.",
+    "belongsUnknown": "{where}: circle „{key}” belongs to „{wider}”, which is not one of its circles — that line is left out.",
+    "belongsKind": "{where}: circle „{key}” and „{wider}” are collections of different kinds — they cannot belong together.",
+    "belongsReaders": "{where}: some who read „{key}” would not read „{wider}” — a narrower circle's readers must read its wider one too.",
+    "ring": "{where}: the circles belong to each other in a ring — the line closing it is left out."
   }
 }

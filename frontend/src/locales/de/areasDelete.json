@@ -92,6 +92,10 @@
       "one": "{count} Scriptorium",
       "other": "{count} Scriptorien"
     },
+    "studios": {
+      "one": "{count} Cantorium",
+      "other": "{count} Cantorien"
+    },
     "entries": {
       "one": "{count} Eintrag darin",
       "other": "{count} Einträge darin"

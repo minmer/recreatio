@@ -41,6 +41,7 @@
 
 import { finishedIn, finishedState, type FinishedState } from '../library/finished';
 import { LITURGY_KINDS } from '../library/liturgy/kinds';
+import { ADDITION_KIND } from '../library/additions';
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { entitiesOf as liturgicalEntities } from '../library/liturgy/resources';
 import { docEntity as liturgicalDoc } from '../library/liturgy/liturgyJson';
@@ -357,6 +358,8 @@ export function refsOf(entry: { readonly id: string; readonly data: Readonly<Rec
 /** Bibliothek oder Skryptorium: die Einträge der Arten dieses Teils (alte Arten bleiben unter „Stare wpisy", nicht hier). */
 function sourceEntries(part: ScopePart, look: Lookup, quoteCheck: QuoteChecker = () => undefined): SnapshotEntry[] {
   const own = new Set((part.kind === 'liturgy' ? LITURGY_KINDS : part.kind === 'books' ? LIBRARY_KINDS : WRITING_KINDS).map((k) => k.kind));
+  /* 2026-12-25 (order „Circles“, package 7) — a circle's additions stand in its own snapshot only, each with the id of its thing (`of`): never merged into the wider one's. */
+  if (part.kind !== 'liturgy') own.add(ADDITION_KIND);
   const out: SnapshotEntry[] = [];
   /* 2026-11-09 — kanonisch heisst: wie die App exportiert (Teilungen als Stücke, ohne was die App zählt) — importierbar wie es ist. */
   const canonical = part.kind === 'liturgy' ? new Map(liturgicalEntities(part.store.all()).map(e => [e.id, liturgicalDoc(e)])) : null;

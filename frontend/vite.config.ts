@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { build as esbuild, type Plugin as EsbuildPlugin } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 /*
  * 2026-11-01 — KaTeX (Wzory, `ui/tex/`) bringt jede seiner 20 Schriften dreimal: woff2, woff, ttf. Jeder
@@ -56,8 +58,24 @@ const mediaWorker: Plugin = {
   }
 };
 
+/*
+ * 2026-12-25 — DIE MODELLE DES CANTORIUMS (documentation/CANTORIUM.md "Models and licences"): `public/cantorium/models/` hält,
+ * was `scripts/cantorium-models.mjs` geholt hat (git-ignoriert, bis zu Hunderten MB). Vite kopierte es sonst in jeden Bau —
+ * und damit in `docs/`, das in git liegt. Nur mit `CANTORIUM_MODELS=1` gehen sie mit; ohne sie arbeitet das Cantorium mit
+ * seinen eigenen Wegen (pYIN, Stufen A/B), und ein Modell lässt sich aus einer Datei einsetzen.
+ */
+const cantoriumModelsOut = (): Plugin => {
+  let outDir = '';
+  return {
+    name: 'cantorium-models-out',
+    apply: 'build',
+    configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
+    closeBundle() { if (process.env.CANTORIUM_MODELS !== '1' && outDir !== '') rmSync(join(outDir, 'cantorium', 'models'), { recursive: true, force: true }); }
+  };
+};
+
 export default defineConfig({
-  plugins: [katexWoff2, mediaWorker, react()],
+  plugins: [katexWoff2, mediaWorker, cantoriumModelsOut(), react()],
   base: '/',
   server: {
     proxy: {

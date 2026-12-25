@@ -745,7 +745,101 @@ once, in the widest circle it may stand in; narrower circles point outwards and 
     the passage as an open place, move the target outwards, or leave the link out. Such a link is never saved as an
     id in a wider circle.
 
-Checks: `node scripts/app-circles-check.mjs` (sets, two and four circles, the table, open places, show as).
+### Moving outwards and inwards (replaces publishing by copy)
+
+- **„Move to another circle"** (the circle box in the editor's side panel, Library and Scriptorium; `CircleMove.tsx`, plan in
+  `movePlan.ts`). Outwards: the original moves into the chosen wider circle and keeps its id (`LibraryStore.moveTo` with the
+  cleaned data). What may not go along is saved first as this circle's addition (`moveOutWithAddition`; a failed move takes a
+  new addition back): private work (`PRIVATE_WORK`), fields outside `PUBLIC_FIELDS` (they are the `kept` fields of `ADDABLE`,
+  shown to this circle's readers beside the thing), unchecked AI changes, proposed list items. Files that stay behind stay
+  in this collection with the addition; only files that go along are carried.
+- **The preview** names what goes, what stays behind, links readers there could not follow, and offers the things that
+  belong to it here (its node, its deliveries, the targets of its links) to go along. A link not taken along is left out
+  (`leaveLinksOut`: the field stays in the addition); a link inside the words is named — make an open place or take the
+  target along.
+- **Rights travel** (`refusalOf`): a quoted text, a withheld citation, a liturgical text whose edition's `permitted_usage`
+  lacks `share` cannot move outwards; the preview says why and points to the open place.
+- **Inwards, the way back** (`planMoveIn`): the narrower circle's addition is joined into the entry again — fields it lacks,
+  list items, fillings back in the words in place of their open place (`putBack`) — and the addition goes. The preview says
+  honestly that readers of the wider circle may have read or stored it, and how many entries there link to it.
+- **History stays in its circle** (0158, `Library.Areas.cs` MoveAsync): the earlier versions and the version that moves go to
+  `app.library_entry_version_left` under the old collection; the entry starts again at version 1 with today as its day.
+  Readers of the new circle neither receive them nor learn that there are any. Writers of the old circle find them under
+  „Versions from before it moved" on the thing's page there (`LeftHistory`). Without 0158 the move works as before.
+- **What a public collection hands to a visitor** (`GET /library/{id}/open`): never `trash` and `importlog` entries (removed
+  words, undo values); entries moved away come as tombstones, so a visitor's copy drops them. Versions are only for
+  members; files are served by id only under a public epoch (unchanged). Members of the area still read the trash.
+- **Series**: the numbers a reader sees are counted from the parts they can read (`seqOf`), so three public sermons of ten
+  read 1–3 of 3. The stored `order` is a sort key and travels.
+- **Existing editions** (`publication`) keep working. Scriptorium → Settings lists the editions of this circle's texts
+  that lie in a wider circle („Replace by moving", one or all; `ReplaceEditions.tsx`): the original and its deliveries (or
+  the structure and its nodes) move to the edition's place, the rest stays as the addition, the copy is removed. The room
+  (`roomOf`) shows originals lying in the Scriptorium beside editions, under the same address (`?lo=<text>`). The
+  edition code stays until no edition is left.
+
+### One import for a set of circles
+
+- **Format** `recreatio/collection-set` v1 (`collectionSet.ts`; example `templates/library/collection-set-example.json`, four
+  made-up circles): `circles` (id, name, suggest, belongsTo) and `parts` (circle, part: library | scriptorium | liturgy |
+  knowledge, document — or in a ZIP the path of its file, the head file being `collection-set.json`). Each part keeps its
+  own format, planner and rules. The Library and Scriptorium imports take entries of kind `addition` (`ADDITION` in
+  `libraryKinds.ts`); exports include them.
+- **Names over the whole file**: a part may use names made in its circle or a wider one; a name made only in a narrower
+  circle stops the import and says where (`inwardNames`). Inside a part the findName rules hold as always.
+- **In the app** (Settings → „Import a set of collections", `CollectionSetImport.tsx`): each circle is assigned to one of
+  my areas by hand (never guessed; remembered per set name on this device). A missing collection is made in that area
+  with its belongs-to statement (the collections of the same part in the wider circles); a missing area is made in Areas
+  as always. One preview grouped by circle (who reads it, what each part does), a tick for every circle other people read,
+  then saved widest circle first — so a narrower part finds the wider names already stored.
+- **Again, broken off, undo**: importing the same file again changes nothing (an addition without id is matched to the one
+  already there, `pinAdditions`). A broken-off import is run again: what is saved stays, the rest follows. One undo for the
+  whole set: the record (`importlog` with `undo.set`: per collection the entries made and the earlier state of the changed
+  ones) lies in the narrowest circle; „Undo the last set import" takes it all back.
+- **Check**: `check_import` with format `collection-set` checks the file, the names between parts and every part with its own
+  check, per circle (`importCheck/collectionSetCheck.ts`); names made by a wider part of the same file count as known.
+- Knowledge-base parts are checked but saved in the base itself (its own import); recordings are added later as a folder
+  through the Scriptorium's package import, which finds their deliveries.
+
+### Tidy up what was there before
+
+- **Where**: Settings of any collection → „Tidy up collections" (`TidyUp.tsx`, pure part `tidyPlan.ts`). One table of all my
+  collections: name, area, who reads, entries, last change, links in (counted over what is open in the tab; „Open all").
+- **„Compare with …"** one other collection or all others. Twins only by the look-alike rules: a text or delivery of the same
+  day with the same occasion (a text also through its deliveries), a delivery whose transcript begins the same (at least
+  40 letters), a work with the same ISBN (13 digits, hyphens ignored). Each kept entry is the twin of one old entry. The
+  collection's own records (import records, the belongs-to statement, trash) are never compared; they go with it.
+- **Per entry or for all**, nothing ticked in advance: take over a field only the old twin has (into a collection more people
+  read only what moving outwards would carry; its files are copied over), let links go to the kept twin (every open entry
+  that names the old id names the kept one; the kept one learns the old lasting names as aliases), remove the old twin;
+  for an entry only here: keep, remove, or move to a collection read by no more people (outwards goes from the entry
+  itself, package 4).
+- **Preview and undo**: „Show what will happen" lists every change; the undo copy (`importlog` with `undo.tidyId`, in
+  pieces of 100) is written first into a private collection I choose; „Undo the last tidy-up" writes the earlier states
+  back, brings removed entries back (into their collection, or into the private one if that collection is gone) and moves
+  moved entries back. **From a collection others read an entry leaves at once and completely** (`forget`: no trash, no
+  old version, no file), the preview says so in capitals; elsewhere it is removed as always.
+- **The end**: when only its own records are left (and no parts of texts), the collection can be deleted; then, if its area
+  holds nothing else (only its people) and is not my own space, the area too (its name typed).
+
+### Groups, help and the AI copy
+
+- **A group template may bring circles** (`blueprints[].circles`, read by `library/blueprintCircles.ts` from the community
+  format, PEOPLE-AND-GROUPS.md §21): key, words in en/de/pl, kind, `reads` ("everyone" or positions), `writes`, `belongsTo`.
+  Whoever reads a narrower circle must read its wider ones; circles with the same readers share one area — the group's own
+  when all positions read, a public one for "everyone", else one under the group for exactly those positions
+  (`circleHomes`). Made-up example with four circles: `templates/communities/group-four-circles.json`. Making those areas and
+  collections from a template is not built yet: it needs roles granted on new sub-areas, which is the group builder's part.
+- **„Gdzie co jest"** (`belongs.ts`) says where to write: open the circle that should read it and write there; a part only some
+  may read is an addition at a named open place; something for others moves outwards, never a copy.
+- **AI copies**: every collection keeps its own snapshot. An addition stands only in the snapshot of its own circle, with the
+  id of its thing in `of`; nothing is merged into the wider one's snapshot.
+- **On the device**: the sealed copies follow their collection (a deleted or moved-away collection takes its copy along).
+  Signing out empties every store and the device copies; pages that drew fillings from narrower circles draw again
+  without them, and „Show as …" ends (`onLibrariesForgotten`).
+
+Checks: `node scripts/app-circles-check.mjs` (sets, two and four circles, the table, open places, show as, moving a
+series of ten sermons with three made public, rights, the way back, the set import, tidy up 24 entries with 22 twins, a
+group template with four circles, size: ten circles with 1,700 entries).
 
 ## History
 

@@ -119,21 +119,31 @@ export interface QuestionScreenProps {
   readonly who?: { readonly title: string; readonly line?: string };
   /** A map moment shows: the screen stays mounted (the card keeps its answer) but is not seen. */
   readonly away?: boolean;
+  /**
+   * 2026-12-25 (owner: the spark starts at the answer) — the answer's reaction plays in the arena: the card stays seen with its answer
+   * (the spark leaves it from there) but takes nothing (`inert`); the back button still works.
+   */
+  readonly hold?: boolean;
 }
 
 export function QuestionScreen(p: QuestionScreenProps) {
   /* Back from the map after an answer: "Dalej" takes the focus (it could not while it was unseen). */
   const root = useRef<HTMLElement | null>(null);
-  const wasAway = useRef(p.away === true);
+  const wasAway = useRef(p.away === true || p.hold === true);
+  const cardEl = useRef<HTMLDivElement | null>(null);
   /* 2026-12-24 (MOTION-ORDER M9) — the next question rises in (.mo-next, 6 px, 180 ms); the first one stands at once (first showing). */
   const firstAsk = useRef(p.ask);
   useEffect(() => {
-    if (wasAway.current && p.away !== true) root.current?.querySelector<HTMLButtonElement>('[data-card-next]')?.focus({ preventScroll: true });
-    wasAway.current = p.away === true;
-  }, [p.away]);
+    const off = p.away === true || p.hold === true;
+    if (wasAway.current && !off) root.current?.querySelector<HTMLButtonElement>('[data-card-next]')?.focus({ preventScroll: true });
+    wasAway.current = off;
+  }, [p.away, p.hold]);
+  /* Held: seen, but no tap, key or focus reaches the card (React 18 knows no `inert` prop). */
+  useEffect(() => { cardEl.current?.toggleAttribute('inert', p.hold === true && p.away !== true); }, [p.hold, p.away]);
   const f = p.figure;
   return (
     <section ref={root} className={`cg-ch-screen${p.away === true ? ' is-away' : ''}`} data-ch-screen={f.kind} data-ch-who={f.id} aria-hidden={p.away === true ? true : undefined}
+      data-ch-hold={p.hold === true && p.away !== true ? '' : undefined}
       data-ch-lights={f.lights} data-ch-taken={f.taken} data-ch-grown={f.grown} data-ch-tone={f.kind !== 'guardian' ? undefined : f.tone == null ? 'white' : f.tone.toFixed(2)}>
       <header className="cg-ch-top">
         <button type="button" className="wk-btn wk-btn-line cg-ch-back" onClick={p.onBack} aria-label={p.back.label} title={p.back.label} data-ch-back="">
@@ -147,7 +157,7 @@ export function QuestionScreen(p: QuestionScreenProps) {
         )}
       </header>
       {p.status !== undefined && <p className="cg-sr" role="status" data-ch-status="">{p.status}</p>}
-      <div className="cg-ch-card">
+      <div className="cg-ch-card" ref={cardEl}>
         {p.card === null ? (p.noCard ?? null) : (
           <div key={p.ask} className={p.ask === firstAsk.current ? 'cg-ch-ask' : 'cg-ch-ask mo-next'} data-ch-ask={p.ask}>
           <CardFace card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}

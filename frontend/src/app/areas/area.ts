@@ -554,7 +554,7 @@ export interface AreaDeletionPlan {
   /** 2026-12-24 — in Bereiche darunter führen nur noch Links (`linksInside`): löschen nur mit `letGoLinks`. */
   readonly needsLetGoLinks?: boolean;
   readonly blockers: readonly AreaDeletionBlocker[];
-  /** instances, subAreas, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, entries, files, answers, sessions */
+  /** instances, subAreas, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, studios, entries, files, answers, sessions */
   readonly counts: Readonly<Record<string, number>>;
   /** Rollen, die es nur für diesen Bereich gab — sie werden Grabsteine. */
   readonly roles: readonly string[];

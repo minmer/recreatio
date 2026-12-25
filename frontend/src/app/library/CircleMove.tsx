@@ -20,6 +20,27 @@ import { loadVersions, type VersionRow } from '../cogita/versions';
 
 const lower = (id: string) => id.toLowerCase();
 
+/**
+ * ONE THING OUTWARDS: what stays behind is saved first as this circle's addition, then the original moves (keeping its id). A move
+ * that fails takes a new addition back, so nothing half-done is left.
+ */
+export async function moveOutWithAddition(store: LibraryStore, to: LibraryStore, e: Entry, plan: MoveOutPlan): Promise<void> {
+  const had = ownAddition(store, e.id);
+  let made: string | null = null;
+  if (plan.behind.length > 0 || Object.keys(plan.fields).length > 0) {
+    const saved = await store.save({ ...(had === undefined ? {} : { id: had.id }), kind: ADDITION_KIND, data: behindAddition(e.id, plan, had?.data) });
+    if (had === undefined) made = saved.id;
+  }
+  try { await store.moveTo(e.id, to, { kind: e.kind, data: plan.keep }); } catch (err) { if (made !== null) await store.remove(made).catch(() => undefined); throw err; }
+}
+
+/** Links of `data` to things readers of `toId` cannot read (the thing lies narrower and is not public). */
+export function unreadableLinks(store: LibraryStore, data: Entry['data'], toId: string, wider: (a: string, b: string) => boolean): string[] {
+  const readsThere = (home: string) => home === toId || wider(home, toId) || openedLibraryRow(home)?.areaPublic === true;
+  return [...new Set(refsOf({ data }, (k) => store.byKey(k)?.id).map((r) => r.target))]
+    .filter((id) => { const h = store.homeOf(id); return h !== undefined && !readsThere(lower(h.libraryId)); });
+}
+
 export function CircleMove({ store, library, entry }: { store: LibraryStore; library: OpenLibrary; entry: Entry }) {
   const t = useT();
   const sets = useCircles(store);
@@ -71,15 +92,7 @@ export function CircleMove({ store, library, entry }: { store: LibraryStore; lib
   const refused = main?.refused ?? null;
   const anyRefused = view.kind === 'out' && [...view.plans.values()].some((p) => p.refused !== null);
 
-  const moveOut = async (e: Entry, plan: MoveOutPlan) => {
-    const had = ownAddition(store, e.id);
-    let made: string | null = null;
-    if (plan.behind.length > 0 || Object.keys(plan.fields).length > 0) {
-      const saved = await store.save({ ...(had === undefined ? {} : { id: had.id }), kind: ADDITION_KIND, data: behindAddition(e.id, plan, had?.data) });
-      if (had === undefined) made = saved.id;
-    }
-    try { await store.moveTo(e.id, to, { kind: e.kind, data: plan.keep }); } catch (err) { if (made !== null) await store.remove(made).catch(() => undefined); throw err; }
-  };
+  const moveOut = (e: Entry, plan: MoveOutPlan) => moveOutWithAddition(store, to, e, plan);
 
   const run = async () => {
     setBusy(true);

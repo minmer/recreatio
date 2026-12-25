@@ -275,11 +275,11 @@
     "directRun": "Straight to the tower",
     "directNext": "Straight to the next step",
     "directSays": "Skip this review and start the step it stands before right away",
-    "home": "Save",
-    "homeSaved": "Saved",
-    "homeSays": "Keep this way at home (the house on the map): from there the map shows you what to do next on it",
-    "homeSavedSays": "This way is kept at home — press again to take it out",
-    "homeTitle": "Your saved ways",
+    "home": "Accept this way",
+    "homeSaved": "Accepted",
+    "homeSays": "Accept this way: the house on the map then offers its next step under Learn",
+    "homeSavedSays": "This way is accepted — press again to give it up",
+    "homeTitle": "Your accepted ways",
     "homeSteps": {
       "one": "{count} step left",
       "other": "{count} steps left"

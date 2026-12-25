@@ -30,6 +30,8 @@ import { CIRCLE_KIND } from './circles';
 import { BelongsBox, CircleLine, CircleMark, useCircleList } from './CircleUi';
 import { useMissingGate, usePlanOnce } from './MissingLinks';
 import { placedBase } from './namePlaces';
+import { CollectionSetImport } from './CollectionSetImport';
+import { TidyUp } from './TidyUp';
 import { useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -286,7 +288,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   /* 2026-10-23 — Einträge der Arten, die die Bibliothek nicht mehr hält: zum Durchsehen und Löschen. */
   /* 2026-10-24 — und die Texte der Werke (Verzeichnis und Teile): sie gehören hierher, auch ohne eigenen Reiter. */
   /* 2026-12-25 (Circles) — the statement „belongs to" and additions are this Library's own, not old entries. */
-  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind) || kind === CIRCLE_KIND || kind === ADDITION_KIND;
+  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind) || kind === CIRCLE_KIND || kind === ADDITION_KIND || kind === 'importlog';
   const old = oldEntriesOf(store, known).length;
   /* 2026-12-08 — doppelte Einträge (dieselbe ISBN …): ein Reiter, sobald es Vorschläge gibt. */
   const dups = duplicatePairs(store.all().filter((e) => e.kind === 'work' || e.kind === 'person')).length;
@@ -488,6 +490,8 @@ function Settings({ me, store, library, areas, onChanged, libraries = [] }: { me
         <h2 className="wk-h2">{t('library.settings.whoSees')}</h2>
         <p>{t('library.settings.seenBy', { who: audienceWords(library) })}</p>
         <BelongsBox library={library} store={store} />
+        {library.writes && <CollectionSetImport me={me} areas={areas} />}
+        {library.writes && <TidyUp me={me} areas={areas} />}
         {/* 2026-10-23 — statt Porządki: wer schreibt, bestätigt die Regel des Bereichs (vorher liest ein öffentlicher Bereich nichts offen). */}
         <SettleBox store={store} library={library} busy={busy} understood={understood} onUnderstood={setUnderstood} onSettle={() => void act(() => settleLibrary(library.libraryId))} />
         {library.writes && published.length > 0 && (
@@ -650,7 +654,7 @@ function LibraryJson({ store, library, only, filter, label }: {
           ? <>{t('library.json.lead')}</>
           : <>{t('library.json.leadKind', { kind: onlyDef.plural })}</>}
         fileName={`${t('library.json.fileName')}-${library.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}${only === undefined ? '' : `-${only}`}.json`}
-        exportDoc={() => exportLibrary(library.name, store.all().filter((e) => kinds.includes(e.kind) && isLibraryKind(e.kind) && (filter === undefined || filter(e))), store)}
+        exportDoc={() => exportLibrary(library.name, store.all().filter((e) => ((kinds.includes(e.kind) && isLibraryKind(e.kind)) || e.kind === ADDITION_KIND) && (filter === undefined || filter(e))), store)}
         description={libraryDescription}
         preview={preview}
         options={(doc) => gate.options(plan(doc))}

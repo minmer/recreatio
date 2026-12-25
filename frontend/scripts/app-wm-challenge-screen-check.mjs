@@ -22,15 +22,18 @@
  *   5. always wrong: after each wrong answer the right answer and its explanation with "Dalej"; after "Dalej" the map says his
  *      strength rises (one line, the spark from the chosen wrong option, score 0), he gets a warm light and grows; 2026-12-25 (owner):
  *      the learner's tries = the questions missing at the start (izaak: 2); every wrong answer (a guest's too) takes one; with none
- *      left the run ends calmly ("tries", the learn button first) — before, an always-wrong run never ended by itself; a guest is
- *      set aside by the host's pick (2026-12-25, owner: a double click on a guardian) — with no answer given he asks at once;
+ *      left the run ends calmly ("tries", the learn button first) — before, an always-wrong run never ended by itself; the host's
+ *      pick of izaak while a guest asks (2026-12-25, owner: a double click on a guardian; "the question should be the same") keeps
+ *      the guest's question; izaak asks after its answer and "Dalej";
  *   6. win one tower, answer wrongly, the host ends the run in its moment (a retreat): the end page says what is won, at most two
  *      close lines, its first button learns exactly what was missing; the tower that gave way was kept at once (gaveWayWrites);
  *      2026-12-25 (owner) — "‹ Mapa" with a wrong answer on the card: one tap and the map is back (no end page), nothing lost (the
  *      answer recorded and taken on, the tower kept — also when the tap comes right after the verdict, before the card's
  *      after-paint accounting reached the run);
- *   7. without the host's map: a picked guardian asks at once with no answer given, after "Dalej" with one (a pick right after an
- *      answer waits for its accounting too); Escape = the back button;
+ *   7. without the host's map: 2026-12-25 (owner: "after double-clicking of a guardian, the question should be the same") — a pick
+ *      never changes the open question (the same card, the same text and order of options, the same question number): two picks of
+ *      the one asking change nothing at all; a pick of another keeps the card and he asks after its answer and "Dalej"; a pick right
+ *      after an answer waits for its accounting too and also asks after "Dalej"; Escape = the back button;
  *   8. a talk asks exactly the given groups; a wrong answer is shown right and asked again later; at the end the speech bubble, the
  *      own or the general sentence and "Zuhören"; a person with nothing to ask has the bubble at once; "‹ Mapa" (and Escape) = later;
  *   9. no countdown (nothing on the screen changes while one thinks), buttons and the back button at least 44 px, Tab reaches it
@@ -301,8 +304,9 @@ if (findBrowser() === null) {
     }
 
     /* 5. always wrong (one guardian). 2026-12-25 (owner): the tries — izaak misses 2 questions, so two wrong answers end the run
-       calmly; between them the guest (Abraham, an easier question) is set aside by the host's pick (a double click on izaak in the
-       arena) so that izaak asks again at once and the screen shows his strength. Before: through the circle's pause. */
+       calmly; between them the guest (Abraham, an easier question) asks: the host's pick of izaak (a double click on him in the
+       arena) keeps the guest's question (owner: "the question should be the same"); answered right (no try spent) and "Dalej", izaak
+       asks again and the screen shows his strength. */
     await open('pl', 'target=tower&key=izaak', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
     let grownMax = 0, warmMax = 0, stuck = false, nexts = 0, wrongs = 0, circle = null, wrongSpark = null;
@@ -312,11 +316,16 @@ if (findBrowser() === null) {
       if (q0 === null) { stuck = true; break; }
       if (q0.who !== 'izaak') {
         guests.push([q0.who, q0.lights]);
+        const ask0 = await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-ch-ask]')?.dataset.chAsk ?? null`);
         await H(`(h.pick('izaak'), true)`);
+        await api.sleep(450);
+        const kept = [(await now())?.who, await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-ch-ask]')?.dataset.chAsk ?? null`) === ask0];
+        if ((await answer(true, view)) === null) { stuck = true; break; }
+        await dalej(view);
         await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); return !!s && s.dataset.chWho === 'izaak' && !!s.querySelector('[data-card]:not(:has(.cg-option[disabled]))'); })()`, 3000);
         q0 = await now();
         if (q0 === null || q0.who !== 'izaak') { stuck = true; break; }
-        circle = [q0.grown, q0.line.endsWith(' · Siła: 1')];
+        circle = [kept, q0.grown, q0.line.endsWith(' · Siła: 1')];
       }
       const states0 = await H(`h.states.length`);
       const q = await answer(false, view);
@@ -346,7 +355,7 @@ if (findBrowser() === null) {
     await shot(`end-tries-pl-${view.w}x${view.h}`);
     check(`5 ${tag}: he gets a warm light for each wrong answer (2, at most as many as his tower has questions) and grows, no further than his limit`, [warmMax, grownMax === limit, grownMax >= 1 && grownMax <= 4], [2, true, true]);
     check(`5 ${tag}: after a wrong answer an easier question from the foundation: Abraham asks as a guest, with his own lights`, [guests.length >= 1, guests.every(([who, n]) => who === 'abraham' && n > 0)], [true, true]);
-    check(`5 ${tag}: the guest set aside by the host's pick (no answer given): izaak asks at once; his growth and "Siła: 1" in the who line`, circle, [1, true]);
+    check(`5 ${tag}: izaak picked while the guest asks: the guest's question stays; after its answer and "Dalej" izaak asks, his growth and "Siła: 1" in the who line`, circle, [[guests[0]?.[0] ?? 'abraham', true], 1, true]);
     check(`5 ${tag}: a wrong answer's spark starts at the chosen (wrong) option, in the colour of a wrong answer (score 0)`, wrongSpark, [true, 0]);
 
     /* 6. win one tower, a wrong answer, the host ends the run in its moment (a retreat); then "‹ Karte" with an answer on the card */
@@ -389,17 +398,30 @@ if (findBrowser() === null) {
     check(`6 ${tag}: … and loses nothing: the wrong answer was recorded and is taken on (one more asked), the tower that came over stays kept`,
       [wq !== null, await H(`h.records.length`) === asked0[0], await H(`h.states[h.states.length - 1].asked`), await H(`h.kept.length >= 1`)], [true, true, asked0[1] + 1, true]);
 
-    /* 7. without the host's map: the host's pick (2026-12-25, owner: a double click on a guardian) — at once with no answer given,
-       after "Dalej" with one; Escape = the back button. Before: the circle's small pause with its list of guardians. */
+    /* 7. without the host's map: the host's pick (2026-12-25, owner: a double click on a guardian; then: "after double-clicking of a
+       guardian, the question should be the same, so that there's not the possibility to change the question by double-clicking the
+       guardian") — the open question stays; the picked one asks after its answer and "Dalej"; Escape = the back button. */
     await open('de', 'target=foundation&key=jakub&host=none', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
-    const who0 = (await now())?.who;
+    const face = () => api.eval(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); const c = s && s.querySelector('[data-card]'); return c ? { who: s.dataset.chWho, ask: s.querySelector('[data-ch-ask]')?.dataset.chAsk ?? null, card: c.dataset.card, options: [...c.querySelectorAll('.cg-option')].map((b) => b.textContent.trim()), text: c.textContent } : null; })()`);
+    const face0 = await face();
+    const who0 = face0?.who;
     const others = await H(`Object.entries(h.states[h.states.length - 1].guardians).filter(([, g]) => !g.gaveWay && g.lights > 0).map(([k]) => k)`);
     check(`7 ${tag}: the foundation has several guardians who still ask`, [others.length >= 2, others.includes('jakub')], [true, true]);
+    /* two picks of the one asking now: nothing changes (the card, its text, the order of its options, the question's number) */
+    await H(`(h.pick(${JSON.stringify(who0)}), true)`);
+    await api.sleep(350);
+    await H(`(h.pick(${JSON.stringify(who0)}), true)`);
+    await api.sleep(450);
+    check(`7 ${tag}: two picks of the one asking now change nothing — the same question, text and order of options, nothing recorded`, [JSON.stringify(await face()) === JSON.stringify(face0), face0 !== null && face0.options.length >= 2, await H(`h.records.length`)], [true, true, 0]);
+    /* a pick of another: the card stays; he asks after its answer and "Dalej" */
     const pick = others.find((x) => x !== who0) ?? others[0];
     await H(`(h.pick(${JSON.stringify(pick)}), true)`);
-    await api.until(`document.querySelector('[data-ch-screen]:not(.is-away)')?.dataset.chWho === ${JSON.stringify(pick)}`, 3000);
-    check(`7 ${tag}: a guardian picked with no answer given asks at once (nothing recorded for the open question)`, [(await now())?.who, await H(`h.records.length`)], [pick, 0]);
+    await api.sleep(450);
+    check(`7 ${tag}: a pick of another keeps the open question (the same card, text, order and number; nobody else asks)`, [JSON.stringify(await face()) === JSON.stringify(face0), await H(`h.records.length`)], [true, 0]);
+    await answer(false, view);
+    await dalej(view);
+    check(`7 ${tag}: … and he asks after its answer and "Dalej"`, (await now())?.who, pick);
     const pick2 = others.find((x) => x !== pick) ?? others[0];
     await answer(false, view);
     const shownCard = (await now())?.card;

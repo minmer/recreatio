@@ -124,6 +124,12 @@
       "many": "{count} Scriptoriów",
       "other": "{count} Scriptorium"
     },
+    "studios": {
+      "one": "{count} Cantorium",
+      "few": "{count} Cantoria",
+      "many": "{count} Cantoriów",
+      "other": "{count} Cantorium"
+    },
     "entries": {
       "one": "{count} wpis w nich",
       "few": "{count} wpisy w nich",

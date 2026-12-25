@@ -5,6 +5,9 @@
  * white or their tone; a thin outline in the feet's colour keeps a white one readable on the light floor), their dots (2026-12-25: light
  * red / light green in a thin ring, `m3Guardians.lifeColour` / `lifeRing`). It only fades (the wrapper hands it frames of reduced
  * motion). No text: the names are the wrapper's, for screen readers.
+ * 2026-12-25 (coordinator: "dots must belong to their own figure and never be drawn over another figure … coherently in 3D and in the
+ * flat arena") — figures and dots are painted together, far to near (a guardian's dots stand where he stands): a nearer figure covers
+ * a farther one's dots, as the 3D scene's depth does. A bar (`ArenaDraw.bar`): its dark frame, then its segments, as rectangles.
  */
 
 import { lifeColour, lifeRing } from '../../map3d/m3Guardians';
@@ -33,7 +36,9 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
   const pxPer = (x: number, y: number, h: number): number => Math.abs(projectAt(v, x + 0.5, y, h).x - projectAt(v, x - 0.5, y, h).x);
   const b = L.basin, rIn = b.r * BASIN_IN;
   const plinths = [...d.plinths].sort((p, q) => q.y - p.y);
-  const figures = [...d.figures].sort((p, q) => q.y - p.y);
+  /* Far to near: each figure, then the dots standing where it stands (the travelling lights by where they are now). */
+  const items: ({ readonly y: number; readonly k: 0; readonly f: ArenaDraw['figures'][number] } | { readonly y: number; readonly k: 1; readonly l: ArenaDraw['lights'][number]; readonly i: number })[] =
+    [...d.figures.map((f) => ({ y: f.y, k: 0 as const, f })), ...d.lights.map((l, i) => ({ y: l.y, k: 1 as const, l, i }))].sort((p, q) => q.y - p.y || p.k - q.k);
   return (
     <svg className="cg-arena-flat" viewBox={`0 0 ${v.w} ${v.h}`} width={v.w} height={v.h} aria-hidden="true" focusable="false" data-arena-flat="">
       <path d={path(out, (x, y) => [x, y, -L.floor.thick])} fill={css(t.side)} />
@@ -52,7 +57,23 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
           </g>
         );
       })}
-      {figures.map((f) => {
+      {items.map((it) => {
+        if (it.k === 1) {
+          const l = it.l, q = projectAt(v, l.x, l.y, l.z), k = pxPer(l.x, l.y, l.z), c = css(lifeColour(l.g));
+          if (l.h !== undefined) {
+            const w = l.d * k, h = l.h * k;
+            return <rect key={`l${it.i}`} x={q.x - w / 2} y={q.y - h / 2} width={w} height={h} fill={l.edge === true ? ring : c} opacity={l.a} data-arena-light={l.edge === true ? 'frame' : l.g >= 0.5 ? 'taken' : 'left'} />;
+          }
+          const r = (l.d / 2) * k;
+          return (
+            <g key={`l${it.i}`} opacity={l.a} data-arena-light={l.g >= 0.5 ? 'taken' : 'left'}>
+              <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={l.ring > 0 ? (dark ? 0.3 : 0.08) : 0.42} />
+              {l.ring > 0 && <circle cx={q.x} cy={q.y} r={r * 0.5} fill={ring} opacity={0.92 * l.ring} />}
+              <circle cx={q.x} cy={q.y} r={r * 0.4} fill={c} />
+            </g>
+          );
+        }
+        const f = it.f;
         const c = f.colours, s = L.h * f.scale * (0.55 + 0.45 * f.here), k = pxPer(f.x, f.y, f.foot + 0.45 * s);
         const at = (h: number): { readonly x: number; readonly y: number } => projectAt(v, f.x, f.y, f.foot + h * s);
         const feet = at(0.1), body = at(0.45 - 0.03 * f.bow), head = at(0.84 - 0.1 * f.bow);
@@ -62,16 +83,6 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
             <ellipse cx={feet.x + 0.11 * s * k} cy={feet.y} rx={0.13 * s * k} ry={0.1 * s * k} fill={css(c.feet)} />
             <ellipse cx={body.x} cy={body.y} rx={0.22 * s * k} ry={0.24 * s * k} fill={css(c.body)} stroke={css(c.feet)} strokeOpacity={0.55} strokeWidth={0.8} />
             <circle cx={head.x} cy={head.y + 0.17 * f.bow * s * k * 0.3} r={0.15 * s * k} fill={css(c.head)} stroke={css(c.feet)} strokeOpacity={0.55} strokeWidth={0.8} />
-          </g>
-        );
-      })}
-      {d.lights.map((l, i) => {
-        const q = projectAt(v, l.x, l.y, l.z), r = (l.d / 2) * pxPer(l.x, l.y, l.z), c = css(lifeColour(l.g));
-        return (
-          <g key={`l${i}`} opacity={l.a} data-arena-light={l.g >= 0.5 ? 'taken' : 'left'}>
-            <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={l.ring > 0 ? (dark ? 0.3 : 0.08) : 0.42} />
-            {l.ring > 0 && <circle cx={q.x} cy={q.y} r={r * 0.5} fill={ring} opacity={0.92 * l.ring} />}
-            <circle cx={q.x} cy={q.y} r={r * 0.4} fill={c} />
           </g>
         );
       })}

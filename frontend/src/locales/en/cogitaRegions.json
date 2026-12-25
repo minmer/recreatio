@@ -419,17 +419,14 @@
   },
   "home": {
     "learn": "Learn",
-    "learnSays": "Learn: {name}",
     "repeat": "Repeat",
-    "repeatSays": "Repeat in the arena: {name}",
     "listen": "Listen",
-    "listenSays": "Listen: {name}",
     "again": "Hear again",
-    "againSays": "Hear again: {name}",
     "lab": "Laboratory",
-    "labSays": "Laboratory: {name}",
     "workshop": "Workshop",
-    "workshopSays": "Open the workshop: {name}",
-    "edge": "To the house"
+    "edge": "To the house",
+    "wayNext": "Your way: {target} · next: {step}",
+    "wayOther": "Your way: {target}",
+    "wayStep": "next: {step}"
   }
 }

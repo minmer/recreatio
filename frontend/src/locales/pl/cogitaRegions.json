@@ -465,17 +465,14 @@
   },
   "home": {
     "learn": "Ucz się",
-    "learnSays": "Ucz się: {name}",
     "repeat": "Powtórz",
-    "repeatSays": "Powtórz na arenie: {name}",
     "listen": "Słuchaj",
-    "listenSays": "Słuchaj: {name}",
     "again": "Posłuchaj jeszcze raz",
-    "againSays": "Posłuchaj jeszcze raz: {name}",
     "lab": "Laboratorium",
-    "labSays": "Laboratorium: {name}",
     "workshop": "Warsztat",
-    "workshopSays": "Otwórz warsztat: {name}",
-    "edge": "Do domu"
+    "edge": "Do domu",
+    "wayNext": "Twoja droga: {target} · dalej: {step}",
+    "wayOther": "Twoja droga: {target}",
+    "wayStep": "dalej: {step}"
   }
 }

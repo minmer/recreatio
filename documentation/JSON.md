@@ -35,6 +35,7 @@ backup, or prepared by an assistant. The rules are the same everywhere (2026-10-
 | Biblioteka — a text for an existing work | `source-text` | dzieło → „Tekst źródła” → „Dodaj tekst (JSON)” | `library/sourceText.ts` |
 | Biblioteka — quotes of a book | `quotes` | książka → „Cytaty z tej książki” → „Import cytatów z JSON…” | `library/libraryQuotes.ts` |
 | Biblioteka — Liturgia, a whole collection (also `example-liturgy`; current data: MCP `get_liturgy_library`) | `liturgy` | zbiór rodzaju Liturgia → „Import / eksport”; also on each resource page ([LITURGY.md](LITURGY.md)) | `library/liturgy/liturgyJson.ts`, `LiturgyJsonPanel.tsx`, `persistence.ts` |
+| A set of circles: several collections in several areas, public and private beside each other, each part in its own format; additions (`addition`) of narrower circles (example `example-collection-set`) | `collection-set` | Biblioteka or Skryptorium → Ustawienia → „Import a set of collections” (JSON or ZIP) | `library/collectionSet.ts`, `CollectionSetImport.tsx`, check `importCheck/collectionSetCheck.ts` |
 | Wiedza — a knowledge base | `knowledge-base` | Wiedza → baza → „Więcej” → „Import i eksport (JSON)”; Schematy → „Schemat jako JSON” | `cogita/json.ts` |
 | Wiedza — forms for adding | `knowledge-forms` | Schematy → „Sposoby dodawania” → „Z JSON (wklej)…” | `cogita/json.ts` |
 | Skryptorium — texts, deliveries, projects, text types; since 2026-11-15 a work's structure nodes, rules and unit templates (marks on Cogita entries by `@lasting name`; guide `guide-work`, ready kinds `scheme-dzielo` — [WORK.md](WORK.md)) | `scriptorium` | Skryptorium → „Import / eksport”; per entry | `scriptorium/scriptoriumJson.ts` |
@@ -43,7 +44,7 @@ backup, or prepared by an assistant. The rules are the same everywhere (2026-10-
 | Strony — a page (grid, slides, presentation, every module) | `page` | Strony → strona → „Edytuj” → „JSON strony” | `pages/pageJsonText.ts` |
 | Moduły — a form | `form` | Moduły → formularz → „JSON modułu”; on a page „JSON tego modułu” | `pages/pageJsonText.ts`, `forms/formFormat.ts` |
 | Formularze — the list of entries | `form-entries` | Formularze → formularz → „Zgłoszenia” → „JSON listy” | `forms/entriesJson.ts` |
-| Wspólnoty — a tree of units with positions, persons and the five setup steps (0137, COMMUNITIES.md) | `community` | Wspólnoty → „Nowa wspólnota z JSON”; a community → tab JSON | `communities/communityJson.ts` |
+| Wspólnoty — a tree of units with positions, persons and the five setup steps (0137, COMMUNITIES.md); a blueprint may bring `circles` (2026-12-25, example `templates/communities/group-four-circles.json`) | `community` | Wspólnoty → „Nowa wspólnota z JSON”; a community → tab JSON | `communities/communityJson.ts` |
 | Obszary — an area with a kind | `area` | Obszary → obszar → its kind tab → „Import i eksport (JSON dla AI)” | `areas/areaJsonText.ts` |
 | Kalendarz — appointments of one calendar | `calendar` | Kalendarz → „Kalendarze” → „Ustawienia” → „Terminy jako JSON” (readers: „Eksport JSON”) | `calendar/calendarJson.ts`, `calendarJsonRun.ts`, `CalendarJsonSection.tsx` |
 | Kalendarz — schemes and plans | `calendar-scheme`, `calendar-plan` | Kalendarz → „Kalendarze” → „Ustawienia” → schemat / plan | `calendar/schemeJson.ts` |

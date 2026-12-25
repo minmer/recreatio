@@ -123,7 +123,7 @@ export function useNav(): Nav {
     /* Cogita groups Wiedza and Nauka between the library and Skryptorium. */
     knowledge: basic
       ? [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap')]
-      : [entry('library', t('app.view.library'), 'book'), entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap'), entry('scriptorium', t('app.view.scriptorium'), 'compose')],
+      : [entry('library', t('app.view.library'), 'book'), entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap'), entry('scriptorium', t('app.view.scriptorium'), 'compose'), entry('cantorium', t('app.view.cantorium'), 'mic')],
     settings: basic ? [] : [entry('modules', t('app.view.modules'), 'blocks'), entry('addresses', t('app.view.addresses'), 'at')]
   };
 }

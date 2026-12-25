@@ -99,5 +99,127 @@
     "doneIn": "Zurück nach „{name}” verschoben.",
     "leftHistory": "Fassungen von vor dem Verschieben",
     "leftNone": "Hier sind keine früheren Fassungen geblieben."
+  },
+  "editions": {
+    "title": "Durch Kopie gemachte Ausgaben",
+    "lede": "Diese öffentlichen Ausgaben funktionieren weiter. Ersetzen verschiebt das Original an den Ort der Ausgabe (die alte Adresse öffnet es weiter); was nicht mit darf, bleibt hier als Ergänzung, und die Kopie geht.",
+    "one": "Durch Verschieben ersetzen",
+    "all": {
+      "one": "{count} Ausgabe ersetzen",
+      "other": "Alle {count} Ausgaben ersetzen"
+    },
+    "done": {
+      "one": "{count} Ausgabe durch ihr Original ersetzt.",
+      "other": "{count} Ausgaben durch ihre Originale ersetzt."
+    },
+    "refused": "„{title}” bleibt eine Ausgabe: ein Teil davon darf nicht in diesen Kreis (ein zitierter Text oder eine private Ausgabe)."
+  },
+  "tidy": {
+    "title": "Sammlungen aufräumen",
+    "lede": "Alle deine Sammlungen auf einen Blick. Vergleiche eine mit einer anderen: welche Einträge es anderswo gibt, welche nur hier, welche Felder nur die alte hat. Nichts ist vorausgewählt; zuerst siehst du eine Vorschau, und ein Rückgängig nimmt alles zurück.",
+    "loading": "Die Sammlungen werden geladen …",
+    "onlyMe": "nur ich",
+    "opening": "Die Sammlungen werden geöffnet …",
+    "working": "Wird ausgeführt …",
+    "undoing": "Wird rückgängig gemacht …",
+    "col": {
+      "name": "Name",
+      "area": "Bereich",
+      "readers": "Wer liest",
+      "count": "Einträge",
+      "changed": "Zuletzt geändert",
+      "linksIn": "Verweise hinein",
+      "act": "Aktion"
+    },
+    "compare": "Vergleichen mit …",
+    "linksNotCounted": "Verweise hinein werden erst gezählt, wenn alle Sammlungen in diesem Tab offen sind.",
+    "openAll": "Alle öffnen",
+    "compareHead": "„{name}“ vergleichen mit …",
+    "with": "Vergleichen mit",
+    "choose": "— wählen —",
+    "allOthers": "allen anderen Sammlungen",
+    "compareRun": "Vergleichen",
+    "summary": "{twins} gibt es anderswo · {only} nur hier · {bookkeeping} Aufzeichnungen der Sammlung selbst",
+    "twinsHead": "Gibt es anderswo",
+    "allTwins": "Alle: Verweise auf den bleibenden, den alten entfernen",
+    "noTwins": "Auswahl leeren",
+    "twinLine": "„{old}“ → „{kept}“ in {where}",
+    "why": {
+      "day": "gleicher Tag und Anlass ({value})",
+      "start": "Transkript beginnt gleich („{value} …“)",
+      "isbn": "gleiche ISBN ({value})"
+    },
+    "onlyOld": "Nur der alte hat",
+    "takeOver": "übernehmen: {field}",
+    "redirect": "Verweise gehen zum bleibenden",
+    "removeOld": "den alten entfernen",
+    "onlyHead": "Nur hier",
+    "allKeep": "Alle: behalten",
+    "allRemove": "Alle: entfernen",
+    "allMove": "Alle: verschieben nach …",
+    "keep": "hier behalten",
+    "remove": "entfernen",
+    "moveTo": "verschieben nach {name}",
+    "moveNotOutwards": "Hier verschiebst du nur in Sammlungen, die nicht mehr Menschen lesen als diese. Um etwas öffentlich zu machen, verschiebe es beim Eintrag selbst nach außen.",
+    "home": "Die Kopie zum Rückgängigmachen kommt in (eine private Sammlung)",
+    "noHome": "Du hast keine private Sammlung zum Schreiben. Lege zuerst eine in deinem eigenen Bereich („nur ich“) an.",
+    "preview": "Zeigen, was geschieht",
+    "plan": {
+      "take": {
+        "one": "{count} Feld wird in {entries} bleibende Einträge übernommen",
+        "other": "{count} Felder werden in {entries} bleibende Einträge übernommen"
+      },
+      "stay": "Nicht übernommen, weil den bleibenden mehr Menschen lesen: {list}",
+      "redirect": {
+        "one": "{count} Eintrag anderswo nennt danach den bleibenden statt des alten ({twins} Zwillinge)",
+        "other": "{count} Einträge anderswo nennen danach den bleibenden statt des alten ({twins} Zwillinge)"
+      },
+      "move": {
+        "one": "{count} Eintrag zieht um (mit seiner Kennung: Verweise halten)",
+        "other": "{count} Einträge ziehen um (mit ihren Kennungen: Verweise halten)"
+      },
+      "forget": {
+        "one": "{count} Eintrag verlässt „{name}“ SOFORT UND GANZ: andere lesen dort, darum gibt es dort keinen Papierkorb und keine alte Fassung. Die Kopie zum Rückgängigmachen liegt in deiner privaten Sammlung.",
+        "other": "{count} Einträge verlassen „{name}“ SOFORT UND GANZ: andere lesen dort, darum gibt es dort keinen Papierkorb und keine alte Fassung. Die Kopie zum Rückgängigmachen liegt in deiner privaten Sammlung."
+      },
+      "remove": {
+        "one": "{count} Eintrag wird entfernt",
+        "other": "{count} Einträge werden entfernt"
+      },
+      "notOpen": {
+        "one": "{count} Sammlung ist in diesem Tab nicht offen: Verweise aus ihr werden nicht umgelenkt (oben alle öffnen)",
+        "other": "{count} Sammlungen sind in diesem Tab nicht offen: Verweise aus ihnen werden nicht umgelenkt (oben alle öffnen)"
+      },
+      "undo": "Ein Rückgängig nimmt alles zurück („Letztes Aufräumen rückgängig“ unten)."
+    },
+    "run": "Ausführen",
+    "done": "Aufgeräumt.",
+    "doneWithFailed": {
+      "one": "Aufgeräumt — {count} Eintrag ließ sich nicht schreiben (dort darfst du nicht schreiben).",
+      "other": "Aufgeräumt — {count} Einträge ließen sich nicht schreiben (dort darfst du nicht schreiben)."
+    },
+    "undo": "Letztes Aufräumen rückgängig",
+    "nothingToUndo": "Es gibt kein Aufräumen zum Rückgängigmachen.",
+    "undone": "Das Aufräumen von „{name}“ ist rückgängig gemacht.",
+    "emptyNow": "„{name}“ ist jetzt leer. Du kannst die Sammlung löschen.",
+    "deleteSure": {
+      "one": "Ich verstehe: „{name}“ geht für immer, mit {count} eigenen Aufzeichnung (Importprotokolle, Zugehörigkeit).",
+      "other": "Ich verstehe: „{name}“ geht für immer, mit {count} eigenen Aufzeichnungen (Importprotokolle, Zugehörigkeit)."
+    },
+    "deleteCollection": "Die leere Sammlung löschen",
+    "collectionGone": "„{name}“ ist gelöscht.",
+    "areaEmpty": "Im Bereich „{name}“ ist sonst nichts (nur seine Menschen). Du kannst ihn auch löschen.",
+    "typeName": "Den Namen des Bereichs eintippen",
+    "deleteArea": "Den Bereich löschen",
+    "areaGone": "Der Bereich „{name}“ ist gelöscht."
+  },
+  "blueprint": {
+    "key": "{where}: Kreis {i} hat keinen brauchbaren Schlüssel (oder er wiederholt sich) — weggelassen.",
+    "position": "{where}: Kreis „{key}“ nennt Positionen, die die Vorlage nicht hat: {list} — weggelassen.",
+    "noReaders": "{where}: Kreis „{key}“ sagt, dass niemand ihn liest — weggelassen.",
+    "belongsUnknown": "{where}: Kreis „{key}“ gehört zu „{wider}“, das keiner ihrer Kreise ist — diese Angabe ist weggelassen.",
+    "belongsKind": "{where}: Kreis „{key}“ und „{wider}“ sind Sammlungen verschiedener Art — sie können nicht zusammengehören.",
+    "belongsReaders": "{where}: Einige, die „{key}“ lesen, würden „{wider}“ nicht lesen — wer einen engeren Kreis liest, muss auch den weiteren lesen.",
+    "ring": "{where}: Die Kreise gehören im Ring zueinander — die Angabe, die ihn schließt, ist weggelassen."
   }
 }

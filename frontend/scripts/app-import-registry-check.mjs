@@ -117,7 +117,9 @@ try {
     chat: sample(m.CHAT_JSON),
     lamps: sample(m.LAMPS_JSON),
     persons: sample(m.PERSONS_JSON),
-    'workspace-view': sample(m.VIEW_JSON)
+    'workspace-view': sample(m.VIEW_JSON),
+    /* 2026-12-25 (order „Circles”) — the made-up set with four circles. */
+    'collection-set': await template('library/collection-set-example.json')
   };
   const ran = [];
   for (const format of m.CHECK_FORMATS) {

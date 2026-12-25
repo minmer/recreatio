@@ -386,7 +386,7 @@
       },
       "forOthers": {
         "what": "Ein Text für eine Gruppe oder für alle",
-        "how": "nur als Ausgabe, die die App macht und mitführt; nie in einen öffentlichen Bereich verschoben, nie von Hand kopiert"
+        "how": "das Original zieht nach außen in den Kreis, dessen Leser es meint (es behält Kennung und Verweise); was privat bleibt, bleibt als Ergänzung dieses Kreises — nie eine Kopie"
       },
       "songbook": {
         "what": "Ein Liederbuch, ein Gebetbuch",
@@ -415,6 +415,14 @@
       "knowledge": {
         "what": "Was ein Wort bedeutet, Fragen, Wege, Welten",
         "how": "eine Wissensbasis; sie zeigt auf die fertigen Werke"
+      },
+      "whereToWrite": {
+        "what": "Etwas Neues für eine Gruppe, eine Klasse, alle",
+        "how": "die Sammlung des Kreises öffnen, der es lesen soll, und dort schreiben: was du schreibst, steht im geöffneten Kreis, und die Zeile oben sagt, wer es liest"
+      },
+      "forSome": {
+        "what": "Ein Teil, den nur einige lesen dürfen: die Worte eines Liedes, ein voller Text, die Notizen der Leitung",
+        "how": "eine Ergänzung im engeren Kreis, an einer benannten offenen Stelle des weiteren Textes (der nur eine Beschreibung behält); sie ändert nie die Worte des weiteren"
       }
     }
   },

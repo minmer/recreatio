@@ -386,7 +386,7 @@
       },
       "forOthers": {
         "what": "A text for a group or for everyone",
-        "how": "only as an edition the app makes and keeps in step; never moved into a public area, never copied by hand"
+        "how": "the original moves outwards into the circle whose readers it is for (it keeps its id and links); what stays private remains as this circle's addition — never a copy"
       },
       "songbook": {
         "what": "A songbook, a prayer book",
@@ -415,6 +415,14 @@
       "knowledge": {
         "what": "What a word means, questions, paths, worlds",
         "how": "a knowledge base; it points at the finished works"
+      },
+      "whereToWrite": {
+        "what": "Something new for a group, a class, everyone",
+        "how": "open the collection of the circle that should read it and write there: what you write stands in the circle you opened, and the line at the top says who reads it"
+      },
+      "forSome": {
+        "what": "A part only some may read: a song's words, a full text, the leaders' notes",
+        "how": "an addition in the narrower circle, at a named open place of the wider text (which keeps only a description); it never changes the wider one's words"
       }
     }
   },

@@ -1214,6 +1214,14 @@ export class LibraryStore implements Lookup {
     return out;
   }
 
+  /**
+   * 2026-12-25 (order „Circles", package 6) — the files these fields hold in this store, copied into `target` (sealed there anew):
+   * a field taken over from an old twin keeps its recording when the old collection goes. `made`: the copies (drop them on failure).
+   */
+  copyFilesTo(kind: string, data: EntryData, target: LibraryStore): Promise<{ data: EntryData; made: MediaRef[] }> {
+    return this.carryFiles(kind, data, target);
+  }
+
   /** 2026-12-23 — the files an entry of this store owns (they go into the trash with it, `scriptorium/trash.ts`). */
   filesOf(id: string): MediaRef[] {
     return this.ownFiles(this.entries.get(id));
@@ -1532,6 +1540,12 @@ export class LibraryStore implements Lookup {
 
 const stores = new Map<string, LibraryStore>();
 
+/** 2026-12-25 — counted up at every sign-out (`forgetLibraries`): whoever drew from the open stores draws again (`CircleUi.tsx`). */
+let forgottenEpoch = 0;
+const forgottenListeners = new Set<() => void>();
+export const librariesForgottenEpoch = (): number => forgottenEpoch;
+export const onLibrariesForgotten = (listener: () => void): (() => void) => { forgottenListeners.add(listener); return () => { forgottenListeners.delete(listener); }; };
+
 /** 0109 — die Bibliotheken, die dieser Tab schon offen hat (für die Suche, Ctrl K). */
 export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s) => s.loaded);
 
@@ -1547,6 +1561,9 @@ export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s
 export function forgetLibraries(): void {
   cacheOn = null;
   stores.clear();
+  /* 2026-12-25 (order „Circles", package 7) — what a page drew from the narrower circles goes from the page as well */
+  forgottenEpoch += 1;
+  for (const l of forgottenListeners) l();
   notesStore = null;
   forgetLibraryNames();
   void idbForget('library').catch(() => undefined);

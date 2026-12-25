@@ -17,12 +17,16 @@ side, so its first step stood in the middle. Now:
 - only a chain longer than the strip scrolls. The current step is then put in the middle where that is possible (the scroll effect in
   `WayChain`); at the beginning of a way that means no scroll at all;
 - the buttons above a step stay inside the strip. Their place is clamped between „≡" and „Zakończ", with the tip pointing at the step.
-  On a narrow map the „Save" button shows only its house; its word stays in `title` and the accessible name.
+  „Accept this way" shows its word on every screen (until the owner's second look a narrow map showed only its house).
 
 ## 2. A picked step is shown on the map
 
-Pressing a step in the strip picks it. Its buttons stand above it: **go here**, **skip**, **save** and ×. The map shows the step
-(`MapView` prop `wayPick`, built in `WorldLandscape`):
+Pressing a step in the strip picks it. Above it stand its name and its buttons: **go here**, **skip**, **Accept this way** and ×.
+The owner (2026-12-25, second look): "when I have clicked a tower or a path, then the name of the path or towers should be displayed."
+The strip's own labels are short and may be cut, so the pop names the step in full: its kind and its whole name (`WorldPanels.ts`
+`stepName`, `WorldWay.tsx` `PickedName`, `[data-world-picked-name]`), wrapping, never cut; the pop is as wide as the strip allows
+(`--pop-max`) and the chain moves down by the pop's height (`--pop-h`). The map shows the step (`MapView` prop `wayPick`, built in
+`WorldLandscape`):
 
 | what | how |
 |------|-----|
@@ -32,6 +36,7 @@ Pressing a step in the strip picks it. Its buttons stand above it: **go here**, 
 | the camera | flies to the tower and what it stands on directly and is not yet held. The flight is rule **W1**, and it fits into the free part above the strip (the inset of `.rg-under`). The region focus moves to the step's region, so the 3D map draws its roads |
 | what steps aside | no box is open; the invitation pill waits while the step is picked |
 | what blinks | the picked step, in red (§5) |
+| its name | held on the map at the thing (`wayPick.name`, the chip `[data-rg-name-chip="pick"]`): a tower's name at the tower, a path's line name at the middle of its section, with a red ring; it stays while the step is picked (the other name chips hide meanwhile) |
 
 Letting go (×, Escape, or one of its buttons) takes the marks away; the camera stays where it is. Escape gives the focus back to
 the step. A pick by keyboard puts the focus on the first button above it.
@@ -46,17 +51,21 @@ from the learner's state every time, so a saved way never goes stale: what is do
 is no backend change. Only a learner saves ways. At most 12 are kept; past that, the one used longest ago goes. The running way itself
 (`wmNav.ts`) stays in the tab's session as before. When a saved target's running way changes (a fork, a skip), its saved copy follows.
 
-**Save.** The strip's „Save" button (`data-world-way-home`) is a toggle. Pressed means the running way is kept as it is now, and
-pressing it again takes the way out.
+**Accept this way.** The owner: "there should be something like accept this way … And after that, it's available. In the start." The
+strip's button (`data-world-way-home`; pl „Przyjmij tę drogę", de „Diesen Weg übernehmen"; it was „Zapisz") stands by the way and by a
+picked step. It is a toggle: pressed („Accepted") means the running way is kept as it is now, and pressing it again takes the way out.
+An accepted way is a saved way; it then leads the house's Learn (§6).
 
 **The list.** The travel book's first section („Next") lists the saved ways (`HomeWays`): the target, the steps left (or "reached"),
 and the best one marked „now". A row opens to show how its way is built (its chain), with **Go this way** and **Remove**; meanwhile the
 map takes that way's target with its foundation. **Go this way** closes the book. (Until 2026-12-25 the list stood in the house's box.)
 While a way runs, the strip's house button lists them too.
 
-**The house** (2026-12-25, §6) takes the best next thing among the saved ways as its **Learn** choice; a tap starts that step. Only
-a teacher's task comes before them. The invitation („Tutaj: …", `nextKey` = `start`) stands at the house and says „your way goes
-on". With no saved way, Learn is the map's own next step.
+**The house** (2026-12-25, §6) takes the best next thing among the saved ways as its **Learn** choice: „Your way: <goal> · next:
+<step>"; a tap starts that step. Up to two more accepted ways (used last first) stand as rows under it („Your way: <goal>", „next:
+<step>"; `MapWays.others` from `useWays`); a tap glides to that way's next step and opens it. Only a teacher's task comes before them.
+The invitation („Tutaj: …", `nextKey` = `start`) stands at the house and says „your way goes on". With no saved way, Learn is the
+map's own next step.
 
 ### The rule for the best next thing (`wmWays.bestWayNext`)
 
@@ -86,22 +95,29 @@ that. Not only one of the tower, the first of the tower, but the whole region."
 The owner: "the highlighting of the path or the tower, that is one step, should be more clear. So it should be, for example, a blinking
 red." One thing blinks red at a time: the step picked in the strip, else the running way's next step (`MapView` prop `wayStep`,
 `wmWays.stepThing` of `tt.upcoming[0]`) — a travel step its path along the ground, any other step a ring at its tower's foot. With no
-way running, the house blinks (not while its own box is open). The red core (`#ff1a2e`) has a dark edge and a white halo round it (red/edge and edge/halo
-≥ 4:1; the edge or the halo reads ≥ 3:1 on land, sand, water, trees and floor in every light).
+way running, the house blinks (not while its own box is open). The red core (`#ff1a2e`) has a dark edge and a thin white halo round it (red/edge and edge/halo
+≥ 4:1; the edge or the halo reads ≥ 3:1 on land, sand, water, trees and floor in every light). Widths: a path 6 px core, 8 edge,
+10 halo; a ring 4, 6, 8.
+
+The owner's second look: "I'm not sure whether the red blinking of the selected thing is implemented" — the whole trace went down to
+25 %, so at its low point a wide pale halo over the ground read white. Now only the core blinks, from 60 % to 100 %; edge and halo stay.
+At its low point the core over its edge is still plainly red (rgb(161, 16, 29), hue 355°; checked by the home check).
 
 It is a page element (`.rg-blink`, an SVG over the map). The picture writes the outline into it after every drawn frame
 (`MapTrace`, `boxAnchor.ts` `writeTrace`: the 3D map from the lane's ribbon, the simple map from the lane with its rims); the blink is
-CSS (`.mo-glow`, 0.6 s each way, 25 % ↔ 100 %). So the map draws no frame while it blinks. With Animacje „reduced" or „off" it is steady
+CSS (`.mo-glow` on the core, 0.6 s each way, 60 % ↔ 100 %). So the map draws no frame while it blinks. With Animacje „reduced" or „off" it is steady
 red. The soft glow on the ground (`layer.next`) is gone.
 
 ## 6. The house is three choices (2026-12-25)
 
 The owner: "clicking on the home base, there should be a short information with 3 possibilities … the home is selecting on his own
-what to do." The house's box holds at most three tiles, always in this order, and nothing else:
+what to do." Second look: "there should be the three parts, one under the other." The house's box holds at most three parts, always
+in this order and nothing else, stacked one under the other at full width (`BoxSpec.rows`, `.rg-box.is-rows`), each with its whole
+text (it wraps, never cut) and no tooltip; it holds at 360 px:
 
 | choice | what the house picks | a tap |
 |--------|----------------------|-------|
-| **Learn** | the best saved way's next step; else the map's next step while it is learning: a teacher's tower, the arena repetition of a fading region („Repeat"), a chapter's tower, or its whole region; else the first tower ready (foundation first) | glides there (W1) and starts it as „Continue" did (the tower's first way, the whole region's way, the arena) |
+| **Learn** | the best accepted way's next step (with up to two more accepted ways as rows under it); else the map's next step while it is learning: a teacher's tower, the arena repetition of a fading region („Repeat"), a chapter's tower, or its whole region; else the first tower ready (foundation first) | glides there (W1) and starts it as „Continue" did (the tower's first way, the whole region's way, the arena) |
 | **Listen** | the next step's story; else a begun story; else the first one to hear now (not finished, not closed, nobody asking first, its ending not waiting) | the story (a person with a lock asks first) |
 | **Laboratory** | the next step's lab; else a begun one; else the first open one | the lab |
 
@@ -119,7 +135,8 @@ stand in the travel book's „Next" section; the repetition of a region or a tow
 - `worldmap/wmWays.ts`: pure; saved ways, the rule, the way up to a step, where a step is.
 - `worldmap/useWays.tsx`: the host's part. It holds the plans of the saved ways, the best next thing, the house's list, the invitation
   and „Save".
-- `worldmap/WorldWay.tsx`: the strip's pick and its buttons, `HomeButton`, `HomeWays`.
+- `worldmap/WorldWay.tsx`: the strip's pick, its name (`PickedName`) and its buttons, `HomeButton`, `HomeWays`; `WorldPanels.tsx`
+  `stepName` (kind, full name, the short name for the map).
 - `worldmap/regions/MapView.tsx`: `wayPick`, `ways`, `wayStep` (marks, camera, the house's choices, invitation, the red trace, the
   book's list); `HouseArrow.tsx` `HomeEdge`; `boxAnchor.ts` `MapTrace` (written by `Map3D` and `WorldPillars`).
 - `worldmap/model/advice.ts` `wholeOf`, `worldmap/wmPlan.ts` `all`.
@@ -130,8 +147,11 @@ stand in the travel book's „Next" section; the repetition of a region or a tow
 - `scripts/app-wm-ways-check.mjs`: the pure rule and storage, plus a real browser on the harness page `scripts/harness/way.tsx`
   (1280×800 mouse, 390×844 and 360×640 touch):
   - the strip starts left; a later current step stands centred; a short way does not scroll;
-  - a picked step is ringed, framed above the strip and pointed at, and Escape lets go of it;
-  - the house's Learn follows the best way; the travel book lists the ways and shows how each is built; remove and save work.
-- `scripts/app-wm-home-check.mjs`: `wholeOf`, the planner with `all`, `all` kept, the red's contrast; in a real browser the house's
-  choices and where each leads (also by Enter), the blink (W8, no frame of the map, steady with „reduced"/„off", the way's step instead
-  of the house), the edge arrow, a region's „Kennenlernen" = all its open towers.
+  - a picked step is ringed, framed above the strip, named in full above its buttons and on the map, pointed at, and Escape lets go of
+    it; its button reads „Accept this way";
+  - the house's Learn follows the best way; the travel book lists the ways and shows how each is built; remove and accept work.
+- `scripts/app-wm-home-check.mjs`: `wholeOf`, the planner with `all`, `all` kept, the red's contrast and its low point; in a real
+  browser the house's parts (stacked, nothing cut, no tooltip, also at 360×640) and where each leads (also by Enter), accepted ways in
+  Start (the best leads Learn, two more as rows, a row opens its way), the blink (W8 on the core, no frame of the map, steady with
+  „reduced"/„off", the way's step instead of the house, a picked story or tower step is what blinks and is named), the edge arrow, a
+  region's „Kennenlernen" = all its open towers. The way harness takes `?w=hubs` (the world with story lines, labs and stories).

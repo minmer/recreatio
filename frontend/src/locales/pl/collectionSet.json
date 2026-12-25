@@ -1,0 +1,60 @@
+{
+  "err": {
+    "format": "To nie jest zestaw zbiorów: \"format\" musi mieć wartość \"{format}\".",
+    "version": "\"version\" musi wynosić 1.",
+    "name": "Zestaw potrzebuje \"name\" (zapamiętuje, do którego obszaru trafia każdy krąg).",
+    "noCircles": "\"circles\" jest puste.",
+    "circleId": "Krąg {n}: brak \"id\".",
+    "circleTwice": "Krąg \"{id}\" występuje dwa razy.",
+    "unknownWider": "Krąg \"{id}\" należy do \"{wider}\", którego nie ma w pliku.",
+    "cycle": "Kręgi należą do siebie w kółko: jeden musi być najszerszy.",
+    "part": "Część {n} nie jest obiektem.",
+    "partCircle": "Część {n}: kręgu \"{circle}\" nie ma w \"circles\".",
+    "partKind": "Część {n}: \"part\" musi być jednym z: {parts}.",
+    "partDoc": "Część {n}: brak \"document\".",
+    "partTwice": "Krąg \"{circle}\" ma dwie części \"{part}\": połącz je w jeden dokument.",
+    "noParts": "\"parts\" jest puste.",
+    "inward": "Krąg \"{circle}\" ({part}) używa \"@{name}\", które tworzy tylko węższy krąg {madeIn}. Szerszy krąg nigdy nie wskazuje do środka: opisz to jako otwarte miejsce, przenieś na zewnątrz albo pomiń odnośnik."
+  },
+  "check": {
+    "zipPart": "{head}: dokument leży w pliku ZIP \"{path}\" — wyślij paczkę, aby go sprawdzić.",
+    "note": "Sprawdzono jako zestaw ({circles}; części: {parts}): każda część własnym sprawdzeniem wobec pustego zbioru; nazwy tworzone przez szerszy krąg tego samego pliku są znane."
+  },
+  "description": "Zestaw kręgów w jednym pliku: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [id szerszych kręgów]}], \"parts\": [{\"circle\", \"part\": jedno z {parts}, \"document\": dokument, który przyjmuje własny import tej części, albo w ZIP ścieżka jego pliku}]}. Plik nigdy nie nazywa obszaru: osoba raz przypisuje każdy krąg do jednego ze swoich obszarów, a aplikacja zapamiętuje to na następny import tego samego zestawu. Brakujący tam zbiór powstaje z deklaracją przynależności. Nazwy (\"@name\", [[słowa|@name]]) obowiązują w całym pliku: część może używać nazw swojego kręgu lub szerszego, nigdy węższego — to zatrzymuje import. Węższy krąg uzupełnia rzecz szerszego wpisem rodzaju \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@nazwa rzeczy\", \"fields\": {…}, \"items\": {lista: [punkty]}, \"fill\": {\"nazwa miejsca\": \"słowa\"}, \"note\": \"…\"}}; otwarte miejsce w szerszym tekście: ::: pominięte {miejsce=\"nazwa miejsca\" powód=\"…\"} z opisem w środku. Ponowny import tego samego pliku nic nie zmienia; jedno cofnięcie cofa cały zestaw.",
+  "suggest": {
+    "public": "wszyscy",
+    "members": "członkowie",
+    "private": "tylko ja"
+  },
+  "ui": {
+    "title": "Importuj zestaw zbiorów",
+    "lede": "Jeden plik (JSON lub ZIP) dla kilku kręgów: publiczne i prywatne obok siebie. Przed podglądem nic nie jest zapisywane.",
+    "file": "Plik",
+    "noHead": "W ZIP brakuje collection-set.json.",
+    "zipMissing": "W ZIP brakuje pliku \"{path}\".",
+    "circleArea": "„{name}” (proponowani czytelnicy: {suggest}) trafia do obszaru",
+    "chooseArea": "— wybierz obszar —",
+    "newArea": "Nowy obszar tworzy się jak zawsze w Obszarach.",
+    "preview": "Pokaż, co dokąd trafia",
+    "willCreate": "Zbiór powstanie w tym obszarze, z deklaracją przynależności.",
+    "liturgyLine": "Dokument liturgii, sprawdzany i zapisywany jak w imporcie Liturgii.",
+    "knowledgeApart": "Część bazy wiedzy importuje się w tej bazie (format knowledge-base); ten import zestawu ją sprawdza, ale nie zapisuje.",
+    "othersRead": "czytają to inni",
+    "onlyMe": "czytam tylko ja",
+    "more": {
+      "one": "… i jeszcze {count}",
+      "few": "… i jeszcze {count}",
+      "many": "… i jeszcze {count}",
+      "other": "… i jeszcze {count}"
+    },
+    "tick": "Wiem, że „{name}” czytają inni.",
+    "save": "Zapisz cały zestaw",
+    "creating": "Tworzę zbiór „{name}” …",
+    "reopen": "Zbiór „{name}” powstał, ale nie jest jeszcze otwarty — uruchom import jeszcze raz.",
+    "saved": "Zestaw „{name}” zapisany.",
+    "again": "Uruchom ten sam import jeszcze raz: zapisane zostaje bez zmian, reszta dojdzie.",
+    "undo": "Cofnij ostatni import zestawu",
+    "nothingToUndo": "Nie ma tu importu zestawu do cofnięcia.",
+    "undone": "Zestaw „{name}” cofnięty."
+  }
+}

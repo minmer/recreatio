@@ -15,6 +15,7 @@
  */
 
 import { keyFrom } from '../areas/areaJson';
+import type { BlueprintCircle } from '../library/blueprintCircles';
 import type { ProfileKind } from '../areas/profile';
 import { hasKey, t, texts } from '../core/i18n';
 
@@ -290,6 +291,8 @@ export interface Blueprint {
   /** Worunter eine solche Gruppe gewöhnlich liegt: die Art eines Bereichs (`school`) oder der Schlüssel eines Bauplans. */
   readonly under?: string;
   readonly things?: readonly Thing[];
+  /** 2026-12-25 (order „Circles") — the circles a group of this kind brings: readers and writers by position, what belongs to what. */
+  readonly circles?: readonly BlueprintCircle[];
   /** Wie der Name im nächsten Jahr weitergeht, z. B. „{number}{letter}" — gespeichert, angewandt beim Jahreswechsel. */
   readonly rename?: string;
   readonly positions?: readonly string[];

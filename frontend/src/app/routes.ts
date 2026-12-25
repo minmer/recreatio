@@ -459,6 +459,13 @@ export const VIEWS = texts({
   scriptorium: 'app.view.scriptorium',
 
   /*
+   * 2026-12-25 (0160) — DAS CANTORIUM: das Aufnahmestudio für gesungene Stimmen —
+   * Sitzungen zu einem Stück, Spuren, Takes, Vorschläge, Mischung. Neben dem
+   * Skryptorium, aus dessen Partituren es aufnimmt (`documentation/CANTORIUM.md`).
+   */
+  cantorium: 'app.view.cantorium',
+
+  /*
    * 2026-10-24 — WIEDZA: die Bazy wiedzy zum Sammeln, Ordnen, Verbinden und
    * Erkunden (`knowledge/<baza>/wpisy|dodaj|schematy`) — ohne je etwas lernen
    * zu müssen. Dieselben Bazy wie in der Nauka (`cogita/parts.ts`).

@@ -17,6 +17,7 @@ import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
 import { checkKnowledge, checkKnowledgeForms, type KnowledgeSnapshot } from './knowledge';
+import { checkCollectionSet } from './collectionSetCheck';
 import {
   checkAddresses, checkArea, checkBookings, checkCalendar, checkChat, checkCommunity, checkContacts, checkEntries, checkForm,
   checkLamps, checkLibrary, checkLiturgy, checkMasses, checkPage, checkPersons, checkPlan, checkProgress, checkQuotes,
@@ -74,14 +75,16 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   chat: checkChat,
   lamps: checkLamps,
   persons: checkPersons,
-  'workspace-view': checkWorkspaceView
+  'workspace-view': checkWorkspaceView,
+  /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
+  'collection-set': (doc, ctx) => checkCollectionSet(doc, async (format, part) => CHECKERS[format]!(part, {}), (path) => ctx.packageTexts?.get(path))
 };
 
 export const CHECK_FORMATS: readonly string[] = Object.keys(CHECKERS);
 
 /** Die Beispiele und Schemata, die als „knowledge-base" (oder „page") importiert werden — dieselbe Prüfung. */
 const ALIAS: Readonly<Record<string, string>> = {
-  'example-world-page': 'page', 'example-story-page': 'page', 'example-liturgy': 'liturgy'
+  'example-world-page': 'page', 'example-story-page': 'page', 'example-liturgy': 'liturgy', 'example-collection-set': 'collection-set'
 };
 
 const formatOf = (id: string): string => {

@@ -21,6 +21,7 @@ import '../../src/app/cogita/worldmap/play/challenge.css';
 import '../../src/app/cogita/worldmap/worldmap.css';
 import { MapView, type MapViewHandle, type MapWayPick } from '../../src/app/cogita/worldmap/regions/MapView';
 import { NextView, StepSheet } from '../../src/app/cogita/worldmap/WorldWay';
+import { stepName } from '../../src/app/cogita/worldmap/WorldPanels';
 import { useWays } from '../../src/app/cogita/worldmap/useWays';
 import { rgInputOf } from '../../src/app/cogita/worldmap/regions/rgBuild';
 import { islandOf } from '../../src/app/cogita/worldmap/regions/rgIsland';
@@ -29,7 +30,7 @@ import { layersOf, routesInput } from '../../src/app/cogita/worldmap/regions/rgL
 import { lineColours } from '../../src/app/cogita/worldmap/wmColors';
 import { readMapHints } from '../../src/app/cogita/worldmap/regions/rgHints';
 import { storyLines } from '../../src/app/cogita/worldmap/regions/rgLenses';
-import { chemiaShaped, fakeLearner, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
+import { chemiaHubs, chemiaShaped, fakeLearner, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { linesOf } from '../../src/app/cogita/worldmap/wmLines';
 import { stateOf } from '../../src/app/cogita/worldmap/wmState';
@@ -48,16 +49,17 @@ class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
 const q = new URLSearchParams(location.search);
 try { if (q.get('light') !== null) localStorage.setItem('cg-wm-light', q.get('light')!); else localStorage.removeItem('cg-wm-light'); } catch { /* no storage */ }
 
-function dataOf(chem: ChemiaWorld) {
+function dataOf(chem: ChemiaWorld, things: { labs?: unknown; episodes?: unknown } = {}) {
   const input = chem.world;
   const world = readWorld(input);
   const lines = linesOf(world, input.flows);
-  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [] };
+  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [], ...things };
   const uni = routesInput(layerInput as never);
   const layers = layersOf(uni.input);
   const island = islandOf(world, lines, rgInputOf(world, () => undefined, layerInput.hints), islandAnchors(layers));
   const data = {
-    island, map: island.map, hints: layerInput.hints, stories: storyLines(lines, world), layerInput, layers, episodeIns: new Map(), names: new Map(),
+    island, map: island.map, hints: layerInput.hints, stories: storyLines(lines, world), layerInput, layers, episodeIns: new Map(),
+    names: new Map([...layers.stories.map((x) => [x.id, { id: x.id, kind: 'story', name: x.name }] as const), ...layers.labs.map((x) => [x.id, { id: x.id, kind: 'lab', name: x.name }] as const)]),
     lessonIds: uni.lessonIds, leadBy: new Map(), sourceInput: layerInput, layerInput: uni.input, checkInput: { rawHints: undefined, areaTowers: () => undefined, label: (id: string) => id }, tags: worldTags(world)
   };
   return { world, lines, data, labels: new Map([...world.places.values()].map((p) => [p.id, p.label])) };
@@ -167,8 +169,8 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const wayPick = useMemo((): MapWayPick | null => {
     if (wayPicked === null || tt === null) return waysNow.preview;
     const th = stepThing(wayPicked, d.lines);
-    return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, d.lines), place: th.place !== null && d.world.places.has(th.place) ? th.place : null, section: th.section };
-  }, [wayPicked, tt, wayRoute, d, waysNow.preview]);
+    return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, d.lines), place: th.place !== null && d.world.places.has(th.place) ? th.place : null, section: th.section, name: stepName(wayPicked, panel).chip };
+  }, [wayPicked, tt, wayRoute, d, waysNow.preview]); // eslint-disable-line react-hooks/exhaustive-deps
   const under = tt === null ? null : overview ? (
     <div className="cg-wm-waycard" data-world-next-page="">
       <NextView tt={tt} ctx={panel} rules={RULES} just={new Set()} card onPicked={setWayPicked} pick={wayAsk} home={waysNow.home}
@@ -214,7 +216,9 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
 }
 
 function App() {
-  const [d] = useState(() => dataOf(chemiaShaped({ hints: true })));
+  /* `?w=hubs`: a generated world with story lines (ways with story steps, `travel:`); else the chemistry-shaped one (towers only). */
+  const [d] = useState(() => dataOf(q.get('w') === 'hubs' ? (() => { const hw = chemiaHubs(); return { world: hw.world, areas: [], mapHints: hw.mapHints }; })() : chemiaShaped({ hints: true }),
+    q.get('w') === 'hubs' ? (() => { const hw = chemiaHubs(); return { labs: hw.labs, episodes: hw.episodes }; })() : {}));
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);
   return createElement(Host, { d });
 }

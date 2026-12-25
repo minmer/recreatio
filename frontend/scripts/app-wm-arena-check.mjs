@@ -13,11 +13,13 @@
  *   4. the layout: one tower, a triangle centre (5), a pentagon centre of mixed plinths (12), a big centre (40) and more, on phone and
  *      desktop bands: every place on the floor, the centre (where the asker stands, 2026-12-25 "like in a quiz show") on the floor in
  *      front of the arc's middle, stable; no two guardians meet on the screen — at rest, with each one asking (he stands in front of
- *      them at the centre), with everybody grown to the limit, his dots included (a long life in two or three rows) — and all stay
- *      inside the band;
+ *      them at the centre), with everybody grown to the limit, his dots included — and all stay inside the band; 2026-12-25
+ *      (coordinator) — the column behind the centre is free: the asker's dots never lie on another guardian; every dot at least
+ *      DOT_MIN_PX on the screen, never more than LIFE_ROWS_ARENA rows; longer lives: one bar for everybody (the same frame, one
+ *      segment per question, segments BAR_PX high);
  *   5. the frames: the end of a moment is the rest of the props; a tap (skip) is the end at once; 2026-12-25 (owner: dots) — every
- *      life is ONE ROW of dots (rows when long), never a bar: light red = a life he still has, light green = one taken in this
- *      challenge, nothing else; one dot size in an arena; W4 turns the asker's dot red → green, growing to 1.4× and settling in 600 ms;
+ *      life is ONE ROW of dots (two rows when long; longer: the arena's bar): light red = a life he still has, light green = one taken
+ *      in this challenge, nothing else; one dot size in an arena; W4 turns the asker's dot red → green, growing to 1.4× and settling in 600 ms;
  *      W3 sends small green lights; W5 grows the asker by 13 % and a new light red dot grows in from 0.6×; the spark flies from the
  *      answer to the dot that changes in 350 ms (none when reduced); W6 (2026-12-25): he nods and his colours turn from white to his
  *      tone in 800 ms, he stays on his plinth (no fading, no
@@ -25,7 +27,8 @@
  *      centre (400 ms); reduced: no travelling light, the light does not grow, the asker cross-fades; the colours: white for a tower
  *      never conquered, green … red by the tone; the point under a guardian finds him (the chip).
  * In a browser (headless Edge/Chrome, `harness/arena.tsx`), at 390x844 with touch and at 1280x800 with a mouse:
- *   6. the four arenas (1, 5, 12, 40) in WebGL: one render, no frame at rest, no overlap, what is drawn = the rest; a picture of each;
+ *   6. the four arenas (1, 5, 12, 40) in WebGL: one render, no frame at rest, no overlap, what is drawn = the rest, one mark per
+ *      question (dots ≥ DOT_MIN_PX, or the bar); a picture of each;
  *   7. moments: right with spread and a guardian giving way (the basin rises), wrong, gave way, a new asker: frames while they run,
  *      none after, the plan ≤ 5 s, the end = the rest; a tap in the middle lands on the end at once and calls onSkip;
  *      reduced (frames, no W3) and off (no frame at all);
@@ -35,7 +38,8 @@
  *      guardian (touch) shows it and never skips; a tap elsewhere closes it and skips; the arrow keys walk through the guardians;
  *  11. 2026-12-25 (owner: "a double click on the guardian, if there is more than one guardian, in the arena mode should give a
  *      question from this guardian") — a double click (mouse) / double tap (touch) picks him (onPick), a single tap only shows his
- *      chip; the chip's button "Let him ask next" does the same by keyboard; nothing with one guardian left, nor on the asker;
+ *      chip; the chip's button "Let him ask next" does the same by keyboard; nothing with one guardian left, nor on the asker; the one
+ *      the host names as next (`next`, owner: "the question should be the same") has a still "Next" over him, never the asker;
  *  12. the spark in the page: it starts where the answer stood, flies towards the asker and is gone within 500 ms; Animacje off or
  *      reduced: no spark.
  * Pictures: SHOTS=<dir> (default the scratch folder of the order).
@@ -143,11 +147,22 @@ for (const [scope, n] of CASES) for (const [w, h] of BANDS) {
     const d = M.arenaFrame(stateOf(L, guardiansOf(L, { lights: lives, taken: 3, warm: 3, grown }), { ask: { from: null, to: asker, since: -Infinity }, motion: 'off' }), 0);
     const boxes = M.figureBoxes(L, d), ov = M.overlaps(boxes).filter(([x, y]) => x !== asker && y !== asker);
     if (ov.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: ${ov.slice(0, 2).map((p) => p.join('/')).join(' ')} meet`);
+    /* 2026-12-25 (coordinator: the asker's dots lay on the body of the guardian behind him) — his dots (his 4th box) meet nobody */
+    const his = asker === null ? undefined : boxes.filter((b) => b.id === asker)[3];
+    const onOther = his === undefined ? [] : boxes.filter((b) => b.id !== asker && Math.min(b.x1, his.x1) - Math.max(b.x0, his.x0) > 0.5 && Math.min(b.y1, his.y1) - Math.max(b.y0, his.y0) > 0.5);
+    if (onOther.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: his dots on ${onOther[0].id}`);
+    /* … every dot at least DOT_MIN_PX, at most LIFE_ROWS_ARENA rows; else one bar for all (segments BAR_PX high, one frame each) */
+    const seen = (l) => Math.abs(M.projectAt(L.view, l.x + 0.5, l.y, l.z).x - M.projectAt(L.view, l.x - 0.5, l.y, l.z).x) * (l.h === undefined ? l.d * M.DOT_SEEN / M.DOT_BILL : l.h);
+    const marks = d.lights.filter((l) => l.edge !== true), frames = d.lights.filter((l) => l.edge === true);
+    if (marks.length !== d.figures.reduce((k, f) => k + f.lives, 0)) bad.push(`${tag} grown ${grown}: ${marks.length} marks for ${d.figures.reduce((k, f) => k + f.lives, 0)} questions`);
+    if (d.bar === null && (d.grid.rows > M.LIFE_ROWS_ARENA || frames.length > 0 || marks.some((l) => seen(l) < M.DOT_MIN_PX - 0.05))) bad.push(`${tag} grown ${grown}: dots ${Math.min(...marks.map(seen)).toFixed(1)} px in ${d.grid.rows} rows`);
+    if (d.bar !== null && (frames.length !== d.figures.length || marks.some((l) => l.h === undefined || seen(l) < M.BAR_PX - 0.05) || new Set(frames.map((l) => l.d.toFixed(6))).size !== 1)) bad.push(`${tag} grown ${grown}: the bar is not one look for all`);
     const out = boxes.filter((b) => b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > w + 0.5 || b.y1 > h + 0.5);
     if (out.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: ${out[0].id} outside the band`);
   }
 }
-check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them), all inside the band (6 groups × 4 bands × every asker × grown 0/5 × 15 and 33 dots)', bad.slice(0, 6), []);
+check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them, his dots over nobody), all inside the band, dots ≥ 8 px in ≤ 2 rows or one bar for all (6 groups × 4 bands × every asker × grown 0/5 × 15 and 33 dots)', bad.slice(0, 6), []);
+check('4 the column behind the centre stays free: nobody stands within half a column of x = 0 (two or more guardians)', CASES.filter(([, n]) => n > 1).flatMap(([scope, n]) => { const L = M.arenaLayout(scope, members(n, n > 5), 390, 208); return L.spots.filter((s) => Math.abs(s.x) < L.col * 0.5).map((s) => `${n}:${s.id}`); }), []);
 check('4 one tower: one row on a round floor; many guardians: two rows', [M.arenaLayout('tower', members(1), 390, 208).rows, M.arenaLayout('tower', members(1), 390, 208).floor.shape.sides, M.arenaLayout({ sides: 6, star: false }, members(40, true), 390, 208).rows], [1, 0, 2]);
 check('4 each guardian on his own plinth outline (a centre of mixed regions)', M.arenaLayout({ sides: 5, star: false }, members(6, true), 390, 208).spots.map((s) => s.shapeKey), ['s3', 's4', 's5', 's3', 's4', 's5']);
 /* The best of five (a busy machine only slows single runs). */
@@ -185,7 +200,7 @@ const digest = (d) => JSON.stringify({
   /* 2026-12-25 (owner: dots) — one dot size in the arena: the rest's dots. */
   const restD = M.arenaFrame(stateOf(L, after, { ask: { from: null, to: 'g0', since: -Infinity } }), T0 + 99_999);
   const dotD = restD.lights[0]?.d ?? 0;
-  check('5 dots, never a bar: one dot per life (held + taken), every dot the same size, only the two colours (light red 0, light green 1)',
+  check('5 dots (their lives fit two rows): one dot per life (held + taken), every dot the same size, only the two colours (light red 0, light green 1)',
     [restD.lights.length, after.reduce((n, g) => n + g.lights + g.taken, 0), restD.lights.every((l) => Math.abs(l.d - dotD) < 1e-9 && l.ring === 1), [...new Set(restD.lights.map((l) => l.g))].sort()], [after.reduce((n, g) => n + g.lights + g.taken, 0), after.reduce((n, g) => n + g.lights + g.taken, 0), true, [0, 1]]);
   check('5 … the two colours are the ones defined beside guardianColour (light red, light green)', [M.lifeColour(0).map(Math.round), M.lifeColour(1).map(Math.round)], [M.LIFE_LEFT.map(Math.round), M.LIFE_TAKEN.map(Math.round)]);
   const turning = (t) => M.arenaFrame(S(), T0 + t).lights.filter((l) => l.ring === 1 && l.g > 0.001 && l.g < 0.999);
@@ -219,13 +234,20 @@ const digest = (d) => JSON.stringify({
     const xs = d.lights.map((l) => l.x);
     return [d.lights.length, new Set(d.lights.map((l) => r3(l.z))).size, d.lights.map((l) => l.g), xs.every((x, i) => i === 0 || x > xs[i - 1])];
   })(), [3, 1, [1, 0, 0], true]);
-  check('5 a long life wraps: 30 dots in a tower arena fill 2–3 rows of the same size; 3 of 5 guardians with lives 2/12/5 share one dot size', (() => {
-    const L5 = M.arenaLayout('tower', [{ id: 'z', shape: { sides: 3, star: false } }], 390, 208);
-    const d = M.arenaFrame(stateOf(L5, [{ id: 'z', name: 'z', hue: 0.2, shape: { sides: 3, star: false }, lights: 30, taken: 0, warm: 0, grown: 0, gaveWay: false }]), 0);
+  check('5 a long life: 12 in a tower arena on a taller band wrap into 2 rows of dots ≥ 8 px; 30 there, and 2/12/5 of 5 guardians on the phone band, make one bar for all — the same frame over everybody, one segment per question (green first), one height', (() => {
+    const z = { id: 'z', name: 'z', hue: 0.2, shape: { sides: 3, star: false }, taken: 0, warm: 0, grown: 0, gaveWay: false };
+    const LT = M.arenaLayout('tower', [{ id: 'z', shape: { sides: 3, star: false } }], 390, 330);
+    const d12 = M.arenaFrame(stateOf(LT, [{ ...z, lights: 12 }]), 0), d30 = M.arenaFrame(stateOf(LT, [{ ...z, lights: 28, taken: 2 }]), 0);
     const L3 = M.arenaLayout({ sides: 3, star: false }, members(5), 390, 208);
-    const d3 = M.arenaFrame(stateOf(L3, guardiansOf(L3).map((g, i) => ({ ...g, lights: [2, 12, 5, 1, 3][i], taken: 0 }))), 0);
-    return [d.grid.rows >= 2 && d.grid.rows <= 3, new Set(d.lights.map((l) => r3(l.z))).size === d.grid.rows, d.lights.every((l) => Math.abs(l.d - d.lights[0].d) < 1e-9), d3.lights.every((l) => Math.abs(l.d - d3.lights[0].d) < 1e-9), d3.grid.perRow >= 1];
-  })(), [true, true, true, true, true]);
+    const d3 = M.arenaFrame(stateOf(L3, guardiansOf(L3).map((g, i) => ({ ...g, lights: [2, 12, 5, 1, 3][i], taken: i === 1 ? 2 : 0 }))), 0);
+    const segs = (d) => d.lights.filter((l) => l.edge !== true), frames = (d) => d.lights.filter((l) => l.edge === true);
+    const px = (L, l) => Math.abs(M.projectAt(L.view, l.x + 0.5, l.y, l.z).x - M.projectAt(L.view, l.x - 0.5, l.y, l.z).x) * l.d * M.DOT_SEEN / M.DOT_BILL;
+    return [
+      [d12.bar, d12.grid.rows, new Set(d12.lights.map((l) => r3(l.z))).size, d12.lights.every((l) => px(LT, l) >= M.DOT_MIN_PX - 0.05)],
+      [d30.bar !== null, segs(d30).length, frames(d30).length, segs(d30).slice(0, 3).map((l) => l.g), new Set(segs(d30).map((l) => r3(l.z))).size],
+      [d3.bar !== null, segs(d3).length, frames(d3).length, new Set(frames(d3).map((l) => l.d.toFixed(6))).size, new Set(segs(d3).map((l) => (l.h ?? 0).toFixed(6))).size]
+    ];
+  })(), [[null, 2, 2, true], [true, 30, 1, [1, 1, 0], 1], [true, 25, 5, 1, 1]]);
   const w9 = plan.steps.find((s) => s.rule === 'W9').at;
   const level = (t) => (M.arenaFrame(S(), T0 + w9 + t).water[0]?.level ?? 0);
   check('5 W9: the water rises once, to the share won', [level(-10), level(400) > 0 && level(400) < won.to, r3(level(800))], [0, true, r3(won.to)]);
@@ -314,7 +336,8 @@ if (findBrowser() === null) {
     return { total, moving: total === 0 ? c1.frames === c0.frames : c1.frames > c0.frames && c1.raf > c0.raf, resting, end: (await A_('a.drawn()')) === (await A_('a.rest()')) };
   };
   const tapBand = async (view) => {
-    const r = await api.eval(`(() => { const b = document.querySelector('.cg-arena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+    /* the floor in front of the basin (the column behind the centre is free since 2026-12-25: the band's middle may hold the asker) */
+    const r = await api.eval(`(() => { const b = document.querySelector('.cg-arena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.9 }; })()`);
     if (view.touch) { await api.touch('touchStart', [[r.x, r.y]]); await api.touch('touchEnd', []); }
     else await api.click(r.x, r.y);
   };
@@ -330,13 +353,13 @@ if (findBrowser() === null) {
       check(`6 ${tag} ${name}: WebGL, one context, the band ${view.band} px high, nobody overlaps, drawn = rest`, [info.mode, info.contexts, info.h, info.ov, info.same], ['gl', 1, view.band, [], true]);
       check(`6 ${tag} ${name}: it rests (no animation frame at all)`, [await rests(), await A_('a.stats.frames'), await A_('a.raf')], [true, 0, 0]);
       /* 2026-12-25 (owner: dots) — one dot per life, one size in the arena, only light red (0) and light green (1). */
-      const dots = await A_(`(() => { const ls = a.stats.last.lights; const d0 = ls[0]?.d ?? 0; return [ls.length > 0, ls.every((l) => Math.abs(l.d - d0) < 1e-9), [...new Set(ls.map((l) => l.g))].sort().join(','), a.props.guardians.reduce((n, g) => n + g.lights + (g.taken ?? 0), 0) === ls.length]; })()`);
-      check(`6 ${tag} ${name}: dots, never a bar — one per life, one size, light red and light green only`, dots, [true, true, name === 'tower' ? '0' : '0,1', true]);
+      const dots = await A_(`(() => { const all = a.stats.last.lights, ls = all.filter((l) => l.edge !== true), fr = all.filter((l) => l.edge === true), bar = a.stats.last.bar !== null; const d0 = ls[0]?.d ?? 0; return [ls.length > 0, bar ? new Set(ls.map((l) => (l.h ?? 0).toFixed(6))).size === 1 && new Set(fr.map((l) => l.d.toFixed(6))).size === 1 && fr.length === a.props.guardians.length : ls.every((l) => Math.abs(l.d - d0) < 1e-9) && fr.length === 0, [...new Set(ls.map((l) => l.g))].sort().join(','), a.props.guardians.reduce((n, g) => n + g.lights + (g.taken ?? 0), 0) === ls.length]; })()`);
+      check(`6 ${tag} ${name}: one mark per question — dots of one size, or one bar for all (the same frame, segments of one height) — light red and light green only`, dots, [true, true, name === 'tower' ? '0' : '0,1', true]);
       await shot(`arena-${name}-${tag}`);
     }
     /* A long life wraps into rows (g2: 30 lives); nobody meets, it rests as drawn. */
     await open('en', 'scope=s3&n=5&long=30', view);
-    check(`6 ${tag} a long life (30) wraps into 2–3 rows, one dot size for all, nobody overlaps, drawn = rest`, await A_(`(() => { const g = a.grid(), ls = a.stats.last.lights; return [g.rows >= 2 && g.rows <= 3, ls.every((l) => Math.abs(l.d - ls[0].d) < 1e-9), a.boxes().overlaps, a.drawn() === a.rest()]; })()`), [true, true, [], true]);
+    check(`6 ${tag} a long life (30): never more than 2 rows (here one bar for all: the same frame, one segment height), nobody overlaps, drawn = rest`, await A_(`(() => { const g = a.grid(), all = a.stats.last.lights, ls = all.filter((l) => l.edge !== true), fr = all.filter((l) => l.edge === true); return [g.rows <= 2, a.stats.last.bar !== null && new Set(ls.map((l) => (l.h ?? 0).toFixed(6))).size === 1 && new Set(fr.map((l) => l.d.toFixed(6))).size === 1, a.boxes().overlaps, a.drawn() === a.rest()]; })()`), [true, true, [], true]);
     await shot(`arena-long-life-${tag}`);
     await open('en', 'scope=s3&n=5&long=30&dark=1', view);
     await shot(`arena-long-life-dark-${tag}`);
@@ -471,6 +494,20 @@ if (findBrowser() === null) {
     check(`11 ${tag} a double ${how} on a guardian: he asks next (picked once), his chip closes, nothing skipped`, [await A_('a.picks'), await api.eval(`!document.querySelector('[data-arena-chip]')`), (await A_('a.skips')) - skips0], [['g4'], true, 0]);
     await twice(await A_("a.spot('g0')"));
     check(`11 ${tag} … never the one asking now (g0 at the centre)`, await A_('a.picks'), ['g4']);
+    /* 2026-12-25 (owner: "the question should be the same") — the host names the one picked meanwhile: a still "Next" over his dots,
+       never over the asker; his chip says so and has no pick button; no frame for it (the arena rests) */
+    await A_("a.set({ next: 'g4' })");
+    await api.sleep(250);
+    const nx = await api.eval(`(() => { const e = document.querySelector('[data-arena-next]'); return e ? [e.dataset.arenaNext, e.dataset.aboveOn, e.textContent, getComputedStyle(e).visibility, e.getAnimations({ subtree: true }).length] : null; })()`);
+    check(`11 ${tag} "Next" stands still over the one picked (g4): placed, seen, no animation; the arena rests`, [nx, await rests()], [['g4', '1', 'Next', 'visible', 0], true]);
+    await tapAt(await A_("a.spot('g4')"));
+    await api.sleep(650);
+    check(`11 ${tag} … his chip says "Asks next" and has no pick button (the mark gives the chip its place)`, [await api.eval(`document.querySelector('[data-arena-chip-next]')?.textContent ?? null`), await api.eval(`!document.querySelector('[data-arena-pick]')`), await api.eval(`!document.querySelector('[data-arena-next]')`)], ['Asks next', true, true]);
+    await api.key('Escape');
+    await A_("a.set({ next: 'g0' })");
+    await api.sleep(200);
+    check(`11 ${tag} … never over the one asking now`, await api.eval(`!document.querySelector('[data-arena-next]')`), true);
+    await A_('a.set({ next: null })');
     if (!view.touch) {
       /* The keyboard: the arrows walk to g1, Tab reaches his chip's button, Enter picks him (M1 press, no new movement). */
       await api.eval("document.querySelector('.cg-arena').focus()");

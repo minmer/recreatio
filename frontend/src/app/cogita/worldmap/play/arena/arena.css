@@ -26,6 +26,16 @@
 .cg-arena-chip .wk-above-line { font-size: var(--wk-text-xs); }
 /* 2026-12-25 (owner: a double click picks a guardian) — his chip's "Let him ask next": a whole touch target (M1 press: .wk-btn). */
 .cg-arena-chip .wk-above-actions .wk-btn { min-height: 2.75rem; }
+/* 2026-12-25 (owner: "the question should be the same") — the one picked to ask after the open question: a small still word over his
+   dots (placed by Arena.tsx like the chip, transform only; no movement of its own). The chip over him takes its place. */
+.cg-arena-next {
+  position: absolute; left: 0; top: 0; z-index: 2; visibility: hidden; width: max-content; pointer-events: none; will-change: transform;
+}
+.cg-arena-next-word {
+  display: block; padding: 0 var(--wk-space-2); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-pill);
+  background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-xs); font-weight: 650;
+  line-height: 1.6; white-space: nowrap;
+}
 .cg-arena-gl { pointer-events: none; }
 /* 2026-12-25 (the owner's change of W4/W5) — the spark: a small dot in the answer's colour flying from the card to the guardian's dot,
    placed, sized and coloured every frame by Arena.tsx (`--cg-spark*`; no transition of its own); unseen while nothing flies. It may

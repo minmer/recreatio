@@ -178,10 +178,11 @@ public static partial class AiAccess
         "books" => "Biblioteka",
         "writing" => "Skryptorium",
         "liturgy" => "Liturgia",
+        "studio" => "Cantorium",
         _ => "Baza wiedzy"
     };
 
-    private static int PartOrder(string part) => part switch { "books" => 0, "writing" => 1, _ => 2 };
+    private static int PartOrder(string part) => part switch { "books" => 0, "writing" => 1, "studio" => 3, _ => 2 };
 
     /// <summary>
     /// Eine Abschrift lesen — <c>null</c>, wenn sie nicht Format 1 ist oder
@@ -1141,6 +1142,7 @@ public static partial class AiAccess
         "liturgy" => "Liturgia — kanoniczne teksty, wydania, fragmenty, kalendarze, szablony i reguły; format importu: liturgy",
         "books" => "Biblioteka — źródła: dzieła, cytaty, osoby",
         "writing" => "Skryptorium — własne teksty, ich wygłoszenia, projekty i rodzaje tekstów",
+        "studio" => "Cantorium — sesje nagrań głosu: ścieżki, nagrania, odchylenia od nut i otwarte sugestie (tylko krótkie podsumowania, nigdy dźwięk)",
         _ => "Baza wiedzy (Cogita) — wpisy własnych rodzajów, pytania"
     };
 

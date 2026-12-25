@@ -11,6 +11,13 @@
  *   show as     „Show as …" reads the circle and its wider ones only; a visitor only the public ones
  *   move        a series of ten sermons, three made public: what goes, what stays behind, links left out, rights refused,
  *               the way back joins the addition again
+ *   set         `recreatio/collection-set`: four circles in order, names between parts, a name pointing inwards stops it,
+ *               the whole set checked per circle, an addition matched to the one there (a second import changes nothing)
+ *   tidy        an old public collection of 24 entries, 22 twins in the new one: twins found by day+occasion, transcript and
+ *               ISBN; two fields taken over; links elsewhere redirected; the rest moved; the old one empty but its records
+ *   size        1,700 entries, 250 recordings, ten circles: sets and a comparison measured
+ *   template    a group template brings four circles as data: readers and writers by position, what belongs to what,
+ *               one area per set of readers; wrong lines left out with a warning
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
@@ -28,6 +35,12 @@ await writeFile(entry, `
 export * as C from '${app}library/circles';
 export * as A from '${app}library/additions';
 export * as M from '${app}library/movePlan';
+export * as S from '${app}library/collectionSet';
+export * as T from '${app}library/tidyPlan';
+export * as BC from '${app}library/blueprintCircles';
+export { readCommunity } from '${app}communities/communityJson';
+export { pinAdditions } from '${app}library/CollectionSetImport';
+export { checkImport } from '${app}importCheck/registry';
 export { parseMarkup, markupPlaces } from '${app}library/libraryMarkup';
 export { Blocks, PlaceFillsContext } from '${app}library/markupView';
 export { renderToStaticMarkup } from 'react-dom/server';
@@ -188,6 +201,169 @@ const draw = (markup, lk, fills) => {
     { id: 'a1', kind: A.ADDITION_KIND, data: { ...add0, fill: { piosenka: 'Słowa piosenki.' } } });
   ok(back.joined === 'a1' && back.filled === 1 && back.data.body === 'Przed.\n\nSłowa piosenki.\n\nPo.' && back.data.improve.length === 1 && back.data.status === 'ready', 'move: the way back joins the addition again, the words back at their place');
   eq(M.putBack('x', 'none', 'y'), 'x', 'move: a place that is not there leaves the words unchanged');
+}
+
+/* == one import for a set of circles ========================================================================================== */
+{
+  const { S } = X;
+  const { readFile } = await import('node:fs/promises');
+  const example = JSON.parse(await readFile('../templates/library/collection-set-example.json', 'utf8'));
+  const read = S.readSet(example);
+  ok('set' in read && read.set.circles.map((c) => c.id).join() === 'public,participants,animators,priests' && read.set.parts[0].circle === 'public', 'set: four circles widest first, parts in that order');
+  eq(S.inwardNames(read.set), [], 'set: the narrower parts use the names of the wider one — allowed');
+  const bad = structuredClone(example);
+  bad.parts[0].document.entries[2].data.body += '\n\nSee [[the plan|@animators-plan]].';
+  bad.parts[2].document.entries.push({ kind: 'text', key: 'animators-plan', data: { title: 'Plan' } });
+  const r2 = S.readSet(bad);
+  const inward = S.inwardNames(r2.set);
+  ok(inward.length === 1 && inward[0].circle === 'public' && inward[0].madeIn[0] === 'animators', 'set: a wider circle using a name made only in a narrower one is found');
+  const cyc = structuredClone(example); cyc.circles[0].belongsTo = ['priests'];
+  ok('errors' in S.readSet(cyc), 'set: circles belonging to each other in a ring are refused');
+  ok('errors' in S.readSet({ format: S.COLLECTION_SET_FORMAT, version: 1, name: 'x', circles: [{ id: 'a' }], parts: [{ circle: 'b', part: 'library', document: {} }] }), 'set: a part of an unknown circle is refused');
+  const checked = await X.checkImport('collection-set', example);
+  ok(checked.ok && checked.changes.some((l) => l.startsWith('Everyone · scriptorium')) && checked.changes.some((l) => l.startsWith('Participants · scriptorium')), 'set: the check runs every part with its own check, per circle — ' + checked.messages.map((m) => m.text).join(' | '));
+  const blocked = await X.checkImport('collection-set', bad);
+  ok(!blocked.ok && blocked.messages.some((m) => m.text.includes('@animators-plan')), 'set: the check stops at a name pointing inwards');
+  const store = { libraryId: 'priv', all: () => [{ id: 'a1', kind: A.ADDITION_KIND, data: { of: 't1' } }], byKey: (k) => (k === 'meeting-1' ? { id: 't1' } : undefined), get: (id) => (id === 't1' ? { id } : undefined) };
+  const pinned = X.pinAdditions({ entries: [{ kind: 'addition', data: { of: '@meeting-1', note: 'x' } }] }, store);
+  eq(pinned.entries[0].id, 'a1', 'set: an addition without id is matched to the one already there — a second import changes it in place');
+}
+
+/* -- writing, and a full text only for its readers -------------------------------------------------------------------------- */
+{
+  const sets = C.circleSets([{ libraryId: 'priv', wider: ['pub'] }]);
+  const isPublic = (id) => id === 'pub';
+  /* what is written stands where it was written: an addition of the private circle never carries the public one's words */
+  eq(A.notAllowed('text', { fields: { date: '2020-01-01', title: 'Other' } }).sort(), ['fields.date', 'fields.title'], 'writing: an addition in the private circle cannot change the public text\'s title or day');
+  const beside = A.combine({ id: 't1', kind: 'text', data: { body: 'Public words.' } }, [{ entry: { id: 'z', kind: A.ADDITION_KIND, data: A.additionData('t1', { fields: { body: 'Private words.' } }) }, libraryId: 'priv', of: 't1' }], ['pub', 'priv']);
+  ok(beside.fields.some((f) => f.key === 'body' && f.from === 'priv' && f.value === 'Private words.'), 'writing: private words stand beside the public ones, marked with their circle — never instead');
+  ok(A.notAllowed('text', { fields: { project: 'p1' } }).length === 0, 'writing: what the private circle may add to a public text it adds (its own field beside it)');
+  /* a public book, its full text in the private library: found only by whoever reads the private circle */
+  const stores = { pub: [{ id: 'b1', kind: 'work', data: { title: 'A made-up book' } }], priv: [{ id: 'ft', kind: 'sourcetext', data: { work: 'b1', text: 'the silent harbour at dawn' } }] };
+  const find = (as, word) => [...C.readByCircle(sets, 'priv', as, isPublic)].flatMap((id) => stores[id] ?? []).filter((e) => JSON.stringify(e.data).includes(word)).map((e) => e.id);
+  eq(find('priv', 'harbour'), ['ft'], 'library: the full text is found by a reader of the private circle');
+  eq(find('visitor', 'harbour'), [], 'library: a visitor searching finds nothing of the full text');
+  eq(find('visitor', 'made-up book'), ['b1'], 'library: a visitor finds the public book');
+}
+
+/* -- tidy up: an old public collection, 24 entries, 22 twins ---------------------------------------------------------------- */
+{
+  const { T } = X;
+  const old = [];
+  const kept = [];
+  for (let i = 1; i <= 8; i += 1) {
+    const date = `2019-0${i}-1${i}`;
+    old.push({ id: `ot${i}`, kind: 'text', key: `old-text-${i}`, data: { title: `Old sermon ${i}`, occasion: `Sunday ${i}`, ...(i <= 4 ? { date } : {}), ...(i === 1 ? { summary: 'Only the old one says this.' } : {}) } });
+    old.push({ id: `od${i}`, kind: 'delivery', data: { texts: [`ot${i}`], date, occasion: `Sunday ${i}`, transcript: `Dear friends, this is the made-up transcript number ${i} of an old public collection.` } });
+    kept.push({ id: `nt${i}`, kind: 'text', key: `text-${i}`, data: { title: `Sermon ${i}`, occasion: `sunday  ${i}`, date } });
+    /* two deliveries are found only by the beginning of the transcript (another day written down) */
+    kept.push({ id: `nd${i}`, kind: 'delivery', data: { texts: [`nt${i}`], date: i <= 6 ? date : '2020-01-01', occasion: `Sunday ${i}`, transcript: `Dear friends, this is the made-up transcript number ${i} of an old public collection.` } });
+  }
+  for (let i = 1; i <= 6; i += 1) {
+    const isbn = ['9780306406157', '9783161484100', '9781861972712', '9780140449136', '9780199535569', '9780262033848'][i - 1];
+    old.push({ id: `ow${i}`, kind: 'work', data: { title: `Book ${i}`, isbn: isbn.replace(/^(\d{3})(\d{1})/, '$1-$2-'), ...(i === 2 ? { publisher: 'Made-up Press' } : {}) } });
+    kept.push({ id: `nw${i}`, kind: 'work', data: { title: `Book ${i} (new)`, isbn } });
+  }
+  old.push({ id: 'ox1', kind: 'text', data: { title: 'A text without a day', body: 'It names [[the first one|@ot1]] and [[a book|@ow2]].' } });
+  old.push({ id: 'ox2', kind: 'person', data: { name: 'A made-up author' } });
+  old.push({ id: 'olog', kind: 'importlog', data: { at: '2020-01-01', changes: [] } });
+  const mine = [{ id: 'p1', kind: 'text', data: { title: 'My notes', body: 'See [[the old sermon|@ot3]] and [[the old book|@ow5]].' } }, { id: 'p2', kind: 'delivery', data: { texts: ['ot2'], date: '2025-01-01' } }];
+  const O = { libraryId: 'old', entries: old };
+  const N = { libraryId: 'new', entries: kept };
+  const P = { libraryId: 'mine', entries: mine };
+  eq(old.filter((e) => !T.BOOKKEEPING.has(e.kind)).length, 24, 'tidy: the old collection holds 24 entries (and its import record)');
+  const cmp = T.compareCollections(O, [N]);
+  eq(cmp.twins.length, 22, 'tidy: 22 twins found');
+  eq(cmp.onlyHere.map((e) => e.id).sort(), ['ox1', 'ox2'], 'tidy: two only here');
+  eq(cmp.bookkeeping, 1, 'tidy: the import record is the collection\'s own, never compared');
+  eq(new Set(cmp.twins.map((t) => t.why)), new Set(['day', 'start', 'isbn']), 'tidy: all three look-alike rules found twins');
+  ok(cmp.twins.find((t) => t.old.id === 'ot6')?.kept.id === 'nt6', 'tidy: a text without its own day is found through its delivery');
+  ok(cmp.twins.find((t) => t.old.id === 'od7')?.why === 'start', 'tidy: a delivery written down on another day is found by its transcript');
+  ok(cmp.twins.find((t) => t.old.id === 'ow3')?.kept.id === 'nw3', 'tidy: a work is found by its ISBN, hyphens or not');
+  eq(new Set(cmp.twins.map((t) => t.kept.id)).size, 22, 'tidy: every kept entry is the twin of one old entry only');
+  const t1 = cmp.twins.find((t) => t.old.id === 'ot1');
+  const w2 = cmp.twins.find((t) => t.old.id === 'ow2');
+  eq(t1.only, ['summary'], 'tidy: the field only the old twin has is offered');
+  ok(w2.only.includes('publisher') && !w2.only.includes('title'), 'tidy: a field both have is not offered');
+  ok(cmp.twins.every((t) => !t.only.some((f) => f.startsWith('_'))), 'tidy: marks of the app are never offered');
+  const pairs = cmp.twins.map((t) => ({ from: t.old.id, to: t.kept.id }));
+  /* two taken over, as chosen — nothing chosen in advance */
+  const t1After = T.keptAfter(t1, ['summary'], pairs, true);
+  const w2After = T.keptAfter(w2, ['publisher'], pairs, true);
+  ok(t1After.summary === 'Only the old one says this.' && w2After.publisher === 'Made-up Press', 'tidy: two fields taken over into the kept twins');
+  ok(t1After._aliases.includes('old-text-1'), 'tidy: the kept twin learns the old lasting name (citations by name still find it)');
+  /* links redirected everywhere, except in what goes anyway */
+  const removing = new Set(cmp.twins.map((t) => t.old.id));
+  const plan = T.redirectPlan([O, N, P], pairs, removing);
+  eq(plan.map((r) => r.entry.id).sort(), ['ox1', 'p1', 'p2'], 'tidy: the entries that name old twins are rewritten (mine and the ones only here)');
+  const allAfter = JSON.stringify(plan.map((r) => r.data));
+  ok(!/\bo[tdw]\d\b/.test(allAfter) && allAfter.includes('nt3') && allAfter.includes('nw5') && allAfter.includes('nt2'), 'tidy: after it no link names an old twin');
+  /* outwards only what a move carries */
+  const outward = T.mayTakeOver({ id: 'q', kind: 'text', data: { summary: 's', questions: [{ q: 'x' }] } }, ['summary', 'questions'], true);
+  eq([outward.go, outward.stay], [['summary'], ['questions']], 'tidy: into a collection more people read only what moving outwards carries');
+  eq(T.mayTakeOver({ id: 'q', kind: 'text', data: { questions: [{ q: 'x' }] } }, ['questions'], false).go, ['questions'], 'tidy: inwards everything chosen');
+  /* the end: twins removed, the two only-here moved — the old collection holds only its record */
+  const left = old.filter((e) => !removing.has(e.id) && e.id !== 'ox1' && e.id !== 'ox2');
+  ok(T.emptyButBookkeeping(left, 0) && !T.emptyButBookkeeping(left, 3), 'tidy: empty but its own record → it may be deleted (never with parts of texts left)');
+  ok(T.areaHoldsNothing({ members: 3, roles: 2, libraries: 0, pages: 0 }) && !T.areaHoldsNothing({ members: 3, calendars: 1 }), 'tidy: the area goes too only when it holds nothing but its people');
+}
+
+/* -- size: 1,700 entries, 250 recordings, ten circles --------------------------------------------------------------------- */
+{
+  const { T } = X;
+  const circles = Array.from({ length: 10 }, (_, i) => ({ libraryId: `c${i}`, entries: [] }));
+  for (let i = 0; i < 1700; i += 1) {
+    const c = circles[i % 10];
+    const kind = i < 250 ? 'work' : i % 2 === 0 ? 'text' : 'delivery';
+    c.entries.push({ id: `e${i}`, kind, data: kind === 'work' ? { title: `Recording ${i}`, workType: 'recording', tracks: [{ file: { file: `f${i}`, name: 'a.mp3' } }] } : kind === 'text' ? { title: `Text ${i}`, date: `2020-01-${String(i % 28 + 1).padStart(2, '0')}`, occasion: `o${i}` } : { texts: [`e${i - 1}`], date: '2020-02-01', occasion: `o${i - 1}`, transcript: `A made-up transcript that is long enough to count, number ${i}.` } });
+  }
+  for (let i = 1; i < 10; i += 1) circles[i].entries.push({ id: `s${i}`, kind: C.CIRCLE_KIND, data: { wider: [`c${i - 1}`] } });
+  const st = circles.map((c) => ({ libraryId: c.libraryId, all: () => c.entries }));
+  const t0 = performance.now();
+  const sets = C.setsOfStores(st);
+  const t1 = performance.now();
+  const cmp = T.compareCollections(circles[9], circles.slice(0, 9));
+  const t2 = performance.now();
+  ok(sets.setOf('c9').length === 10, 'size: ten circles in one set');
+  ok(cmp.twins.length === 0 && cmp.onlyHere.length === 170, 'size: a comparison of one circle with nine others');
+  console.log(`size: sets over 10 circles / 1,700 entries ${(t1 - t0).toFixed(1)} ms; comparing 170 with 1,530 ${(t2 - t1).toFixed(1)} ms`);
+  ok(t1 - t0 < 200 && t2 - t1 < 500, 'size: both well under a frame budget on this machine');
+  /* a page of one thing in the widest circle: its additions in the nine narrower ones (one addition each, 1,700 entries around) */
+  for (let i = 1; i < 10; i += 1) circles[i].entries.push({ id: `a${i}`, kind: A.ADDITION_KIND, data: { of: 'e0', note: 'x' } });
+  const t3 = performance.now();
+  let found = 0;
+  for (let n = 0; n < 100; n += 1) found = A.additionsTo('e0', st.slice(1)).length;
+  const t4 = performance.now();
+  eq(found, 9, 'size: the additions of nine circles found for one thing');
+  console.log(`size: additions of one thing over nine circles ${((t4 - t3) / 100).toFixed(2)} ms per page draw`);
+}
+
+/* -- a group template with four circles ------------------------------------------------------------------------------------ */
+{
+  const { BC } = X;
+  const { readFile } = await import('node:fs/promises');
+  const doc = JSON.parse(await readFile('../templates/communities/group-four-circles.json', 'utf8'));
+  const read = X.readCommunity(doc);
+  ok('doc' in read, 'template: the made-up four-circle template is a community document');
+  const bp = read.doc.blueprints[0];
+  eq(bp.circles.map((c) => c.key), ['everyone', 'participants', 'animators', 'priests'], 'template: four circles read from the blueprint');
+  eq(read.warnings.filter((w) => w.includes('circle') || w.includes('Circle')), [], 'template: no warning about its circles');
+  const homes = BC.circleHomes(bp.circles, bp.positions);
+  eq([...homes.entries()].map(([k, h]) => [k, h.area, h.positions ?? []]), [['everyone', 'public', []], ['participants', 'group', []], ['animators', 'own', ['animators']], ['priests', 'own', ['priests']]], 'template: one area per set of readers — public, the group, one each for animators and priests');
+  ok(BC.circleWord(bp.circles[2], 'de') === 'Animateure' && BC.circleWord(bp.circles[2], 'pl') === 'Animatorzy', 'template: words in three languages');
+  const w = [];
+  const bad = BC.readBlueprintCircles([
+    { key: 'a', reads: ['x'] },
+    { key: 'b', reads: ['priests'], belongsTo: ['c'] },
+    { key: 'c', reads: ['animators'], belongsTo: [] },
+    { key: 'd', reads: ['priests'], belongsTo: ['e'] }, { key: 'e', reads: ['priests'], belongsTo: ['d'] },
+    { key: 'f', kind: 'books', reads: 'everyone', belongsTo: ['c'] }
+  ], ['priests', 'animators'], 'T', w);
+  ok(!bad.some((c) => c.key === 'a') && w.some((m) => m.includes('"a"') || m.includes('„a”')), 'template: a circle naming an unknown position is left out');
+  eq(bad.find((c) => c.key === 'b').belongsTo, [], 'template: a narrower circle whose readers would not read the wider one loses that line');
+  ok(bad.find((c) => c.key === 'd').belongsTo.length + bad.find((c) => c.key === 'e').belongsTo.length === 1, 'template: a ring is cut at the line closing it');
+  eq(bad.find((c) => c.key === 'f').belongsTo, [], 'template: circles of different kinds never belong together');
+  ok(w.length >= 4, 'template: every line left out is said');
 }
 
 await rm(workspace, { recursive: true, force: true });

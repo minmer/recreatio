@@ -1,0 +1,38 @@
+{
+  "format": "recreatio/community",
+  "version": 1,
+  "name": "Retreat group (made-up example with four circles)",
+  "positions": [
+    { "key": "priests", "name": "Priests", "words": { "en": "Priests", "de": "Priester", "pl": "Księża" }, "rights": "lead" },
+    { "key": "animators", "name": "Animators", "words": { "en": "Animators", "de": "Animateure", "pl": "Animatorzy" }, "rights": "member", "link": { "days": 365 } },
+    { "key": "participants", "name": "Participants", "words": { "en": "Participants", "de": "Teilnehmende", "pl": "Uczestnicy" }, "rights": "participant", "link": { "days": 60 } }
+  ],
+  "blueprints": [
+    {
+      "key": "retreat-group",
+      "name": "Retreat group",
+      "words": { "en": "A retreat group with four circles", "de": "Eine Exerzitiengruppe mit vier Kreisen", "pl": "Grupa rekolekcyjna z czterema kręgami" },
+      "positions": ["priests", "animators", "participants"],
+      "things": ["chat", "calendar"],
+      "circles": [
+        {
+          "key": "everyone", "kind": "writing", "reads": "everyone", "writes": ["priests", "animators"],
+          "words": { "en": "Everyone", "de": "Alle", "pl": "Wszyscy" }
+        },
+        {
+          "key": "participants", "kind": "writing", "reads": ["participants", "animators", "priests"], "writes": ["animators", "priests"], "belongsTo": ["everyone"],
+          "words": { "en": "Participants", "de": "Teilnehmende", "pl": "Uczestnicy" }
+        },
+        {
+          "key": "animators", "kind": "writing", "reads": ["animators"], "writes": ["animators"], "belongsTo": ["participants"],
+          "words": { "en": "Animators", "de": "Animateure", "pl": "Animatorzy" }
+        },
+        {
+          "key": "priests", "kind": "writing", "reads": ["priests"], "writes": ["priests"], "belongsTo": ["participants"],
+          "words": { "en": "Priests", "de": "Priester", "pl": "Księża" }
+        }
+      ]
+    }
+  ],
+  "unit": { "key": "group", "name": "Retreat group", "from": "retreat-group" }
+}

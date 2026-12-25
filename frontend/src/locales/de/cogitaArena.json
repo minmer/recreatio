@@ -30,6 +30,8 @@
     "fading": "Erobert: Er verblasst ein wenig",
     "passed": "Einmal erobert, aber verblasst: Wiederhole ihn",
     "side": "Auf deiner Seite",
-    "pick": "Er soll als Nächster fragen"
-  }
+    "pick": "Er soll als Nächster fragen",
+    "next": "Fragt als Nächster"
+  },
+  "next": "Als Nächster"
 }

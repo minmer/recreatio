@@ -618,10 +618,11 @@ public static class AreaDeletion
               WHERE calendar_id IN (SELECT id FROM app.calendar WHERE area_id IN (SELECT id FROM #dead))
                  OR visibility_area_id IN (SELECT id FROM #dead)) AS items,
             (SELECT COUNT(*) FROM app.task WHERE area_id IN (SELECT id FROM #dead)) AS tasks,
-            (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind NOT IN (N'knowledge', N'writing', N'notes')) AS libraries,
+            (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind NOT IN (N'knowledge', N'writing', N'notes', N'studio')) AS libraries,
             (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind = N'notes') AS notes,
             (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind = N'knowledge') AS knowledgeBases,
             (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind = N'writing') AS scriptoria,
+            (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind = N'studio') AS studios,
             (SELECT COUNT(*) FROM app.library_entry WHERE library_id IN (SELECT id FROM #libs) AND deleted_at IS NULL) AS entries,
             (SELECT COUNT(*) FROM app.library_file WHERE library_id IN (SELECT id FROM #libs)) AS files,
             (SELECT COUNT(*) FROM app.learn_batch b

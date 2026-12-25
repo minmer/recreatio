@@ -15,8 +15,11 @@
  *   life     2026-12-25 (owner: "always there should be the dots … light green and light red … coherent for all") — one row of dots
  *            over his head: light green for each question taken in this challenge (`taken`, first, from the left), light red for each
  *            he still holds (`lights`); a wrong answer adds one more light red dot to the same row (his strength: he also grows, W5).
- *            ONE grid for the whole arena (`livesGrid` of the longest life in his room): the same dot size and spacing over every
- *            guardian; a row too long moves closer, then wraps into a second (third) row above; never a line or a bar
+ *            ONE grid for the whole arena (`arenaLives` of the longest life in his room): the same dot size and spacing over every
+ *            guardian; a row too long moves closer, then wraps into a second row above. 2026-12-25 (coordinator: "the dots are tiny
+ *            and wrap into many rows") — a dot is never smaller than DOT_MIN_PX on the screen; a life that would need more than
+ *            LIFE_ROWS_ARENA rows of such dots turns, for every guardian of the arena at once, into ONE segmented bar (the same dark
+ *            frame, as wide as his room, over everybody; in it one light green / light red segment per question of his)
  *   colour   white: his tower was never conquered; green … yellow … orange … red: conquered, by how well it is known (`tone`,
  *            `model/challenge.guardianTone`) — a red one stays red in the round (conquered, but it passed)
  *   ask      he steps off his plinth and walks to the centre (W2 in the arena: 400 ms, `--mo-out`); the one who asked before walks
@@ -42,7 +45,7 @@
  */
 
 import { hubOutline, hubInradius, type HubShape } from '../../regions/hubShape';
-import { FADED_ALPHA, growthOf, guardianColour, hashOf, LIFE_DISC, LIFE_NEW, LIFE_PITCH_MIN, LIFE_ROWS_MAX, lifeAt, lifeTurnScale, livesGrid, livesGridAs, type GuardTone, type LivesGrid } from '../../map3d/m3Guardians';
+import { FADED_ALPHA, growthOf, guardianColour, hashOf, LIFE_DISC, LIFE_NEW, LIFE_PITCH_MIN, LIFE_ROWS_MAX, lifeAt, lifeTurnScale, livesGridAs, type GuardTone, type LivesGrid } from '../../map3d/m3Guardians';
 import type { Rgb } from '../../map3d/m3Types';
 
 /* -- What the host gives ----------------------------------------------------------------------------------------------------------- */
@@ -395,6 +398,9 @@ export interface ArenaLayout {
   readonly spots: readonly ArenaSpot[];
   readonly byId: ReadonlyMap<string, ArenaSpot>;
   readonly view: ArenaView;
+  /** 2026-12-25 — CSS px per world unit across the screen where it is least (the farthest guardian's head, or the centre): the dots'
+   *  least size on the screen is set from it (`arenaLives`). */
+  readonly px: number;
 }
 
 const PLINTH_R = 0.5, PLINTH_H = 0.18, STEP = 0.8, ROW_GAP = 0.7, BOX_K = 0.92, BOX_K2 = 0.78, U_K = 0.2, UP_K = 0.2;
@@ -424,6 +430,12 @@ const depthAt = (v: ArenaView, y: number, h: number): number => {
 };
 
 /**
+ * 2026-12-25 (coordinator: the asker's dots lay on the body of the guardian behind him) — the column behind the centre stays free: with
+ * two or more guardians the slots are −k … −1, 1 … k (never 0), so the one who asks stands in a gap of the arc, his dots over nobody.
+ */
+const slotOf = (j: number, n: number): number => { if (n <= 1) return 0; const k = Math.ceil(n / 2); return j < k ? j - k : j - k + 1; };
+
+/**
  * The places on a floor of outer radius R (`outline` already × R), or null when the basin, the centre or one guardian would not stand
  * on it. The columns are even ON THE SCREEN: the back row and the step in front keep the screen column of their place in the front
  * row (`v`: the camera of this floor — a farther point lies a little further out, a nearer one a little further in), so the second row
@@ -436,11 +448,11 @@ function placeAll(ids: readonly string[], outline: readonly number[], R: number,
   const c = centreOf(st);
   if (!insideBy(outline, c.x, c.y, mf)) return null;
   const baseY = st.by + st.rb + STEP + PLINTH_R + 0.15;
-  const half = Math.max(1, ((n - 1) / 2) * st.col);
+  const half = Math.max(1, (n <= 1 ? 0 : Math.ceil(n / 2)) * st.col);
   const ex = v.eye[0], mid = 0.8;
   for (let j = 0; j < n; j += 1) {
     const id = ids[j]!;
-    const xi = n === 1 ? 0 : (j - (n - 1) / 2) * st.col + jit(id, 'x') * 0.03 * st.col;
+    const xi = n === 1 ? 0 : slotOf(j, n) * st.col + jit(id, 'x') * 0.03 * st.col;
     /* A loose arc round the basin: its ends come a little towards the learner; each a little irregular (stable per tower). */
     const front = baseY - (0.12 * xi * xi) / half + jit(id, 'y') * 0.14;
     const row: 0 | 1 = st.rows === 2 && j % 2 === 1 ? 1 : 0;
@@ -530,10 +542,12 @@ export function arenaLayout(scope: ArenaScope, members: readonly Pick<ArenaGuard
     return { id: g.id, index: i, shape: g.shape, shapeKey: shapeKey(g.shape), x: p.x, y: p.y, fx: centre.x, fy: centre.y, sx: p.sx, sy: p.sy, row: p.row, lightsW };
   });
   const key = `${scope === 'tower' ? 'tower' : shapeKey(scope)}|${Math.round(W)}x${Math.round(H)}|${members.map((g) => `${g.id}:${shapeKey(g.shape)}`).join(',')}`;
+  const pxAt = (x: number, y: number, z: number): number => Math.abs(projectAt(view, x + 0.5, y, z).x - projectAt(view, x - 0.5, y, z).x);
+  const px = Math.min(pxAt(centre.x, centre.y, HEAD_TOP), ...spots.map((s) => pxAt(s.x, s.y, PLINTH_H + HEAD_TOP)));
   return {
     key, floor: { shape: floorShape, R, outline, thick: thickOf(R) }, basin: { x: 0, y: st.by, r: st.rb, rim }, centre,
     h: GUARD_H, plinthR: PLINTH_R, plinthH: PLINTH_H, step: STEP, u: U_K, lightsUp: UP_K,
-    rows: st.rows, col: st.col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view
+    rows: st.rows, col: st.col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view, px
   };
 }
 
@@ -589,7 +603,13 @@ export interface ArenaPlinth { readonly id: string; readonly hue: number; readon
 /** A dot (a billboard): its middle, diameter (world units: DOT_BILL × the pitch; the visible dot is LIFE_DISC of the pitch), its colour
  *  on the way light red (`g` 0: a life he holds) … light green (1: taken; `m3Guardians.lifeColour`), opacity; `ring` 0 … 1: its thin
  *  dark ring (`lifeRing`; the travelling light has none, only a soft glow). */
-export interface ArenaLight { readonly x: number; readonly y: number; readonly z: number; readonly d: number; readonly g: number; readonly a: number; readonly ring: number }
+export interface ArenaLight {
+  readonly x: number; readonly y: number; readonly z: number; readonly d: number; readonly g: number; readonly a: number; readonly ring: number;
+  /** 2026-12-25 — a bar's segment or frame (a flat rectangle facing the camera): `d` its width, `h` its height; absent: a round dot. */
+  readonly h?: number;
+  /** The bar's frame: drawn in the ring's dark colour, under its segments. */
+  readonly edge?: boolean;
+}
 /** 2026-12-25 — the spark in flight (band px): its middle, its diameter, its colour (`g` as a dot's), its opacity. */
 export interface ArenaSpark { readonly x: number; readonly y: number; readonly d: number; readonly g: number; readonly a: number }
 export interface ArenaFlower { readonly x: number; readonly y: number; readonly size: number; readonly tone: number; readonly k: number; readonly a: number }
@@ -610,6 +630,8 @@ export interface ArenaDraw {
   readonly water: readonly ArenaWater[];
   /** 2026-12-25 — the arena's one grid of dots now (the same pitch and row length over every guardian). */
   readonly grid: LivesGrid;
+  /** 2026-12-25 — the lives drawn as one segmented bar (its segments' height and the frame round them, world units); null: dots. */
+  readonly bar: { readonly h: number; readonly pad: number } | null;
   /** The spark in flight (null: none now). */
   readonly spark: ArenaSpark | null;
 }
@@ -653,41 +675,46 @@ const DOT = { x: 0, y: 0 }, DOT_B = { x: 0, y: 0 };
  * A dot that turns (a right answer: W4, `kTurn`) changes its colour along the way and grows and settles (full motion; reduced: only the
  * colour); a dot that comes (a wrong answer: W5, `kCome`) grows in from LIFE_NEW × and fades in (reduced: only fades); the others glide
  * to their new places (the row centred anew, or a grid that changed) within the same W5. `k` −1: not begun. Returns where dot `want`
- * stands now (the spark's target) in `hit` when given.
+ * stands now (the spark's target) in `hit` when given. The arena's lives after the moment a bar (`LA.bar`): a dark frame first, then
+ * one segment per life (the turn grows only its height, so it never covers a neighbour).
  */
-function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha: number, GB: LivesGrid, GA: LivesGrid,
+function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha: number, LB: ArenaLives, LA: ArenaLives,
   nB: number, tB: number, nA: number, tA: number, kTurn: number, kCome: number, motion: ArenaMotion, want = -1, hit?: [number, number, number, number]): void {
   const full = motion === 'full';
-  const gB = livesGridAs(GB, nB), gA = livesGridAs(GA, nA);
-  const moved = nA !== nB || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow;
+  const GB = LB.grid, GA = LA.grid, bar = LA.bar > 0;
+  /* A bar: everybody's the same frame (his room), his own segments in it (a long life: thinner ones). */
+  const gB = bar ? barRow(LA, nB) : livesGridAs(GB, nB), gA = bar ? barRow(LA, nA) : livesGridAs(GA, nA);
+  const moved = nA !== nB || gB.pitch !== gA.pitch || gB.perRow !== gA.perRow;
   const glide = !moved ? 1 : kCome < 0 ? 0 : full ? moOut(clamp01(kCome)) : kCome >= 1 ? 1 : 0;
   const pitch = gB.pitch + (gA.pitch - gB.pitch) * glide;
   const turn = kTurn < 0 ? 0 : moOut(clamp01(kTurn)), come = kCome < 0 ? 0 : moOut(clamp01(kCome));
   const n = Math.max(nA, nB);
+  const gap = bar && pitch * LA.px >= BAR_GAP_FROM ? BAR_GAP_PX / LA.px : 0;
+  if (bar && n > 0 && alpha > 0.003) out.push({ x: cx, y: cy, z: cz, d: LA.w, h: LA.bar + 2 * LA.pad, g: 0, a: alpha, ring: 1, edge: true });
   for (let i = 0; i < n; i += 1) {
     const inA = i < nA, inB = i < nB;
     if (inA) lifeAt(gA, i, DOT); else lifeAt(gB, i, DOT);
     if (inB) lifeAt(gB, i, DOT_B); else { DOT_B.x = DOT.x; DOT_B.y = DOT.y; }
     const x = cx + DOT_B.x + (DOT.x - DOT_B.x) * glide, z = cz + DOT_B.y + (DOT.y - DOT_B.y) * glide;
     /* The spark's target: where this dot stands (a new one: where it will come, at its full size), drawn yet or not. */
-    if (i === want && hit !== undefined) { hit[0] = x; hit[1] = cy; hit[2] = z; hit[3] = DOT_BILL * gA.pitch; }
+    if (i === want && hit !== undefined) { hit[0] = x; hit[1] = cy; hit[2] = z; hit[3] = bar ? 2 * LA.bar : DOT_BILL * gA.pitch; }
     const g0 = i < tB ? 1 : 0, g1 = i < tA ? 1 : 0;
-    let g = g1, d = DOT_BILL * pitch, a = alpha;
+    let g = g1, d = bar ? pitch - gap : DOT_BILL * pitch, h = LA.bar, a = alpha;
     if (inA && inB && g0 !== g1) {
       g = g0 + (g1 - g0) * turn;
-      if (full && kTurn > 0 && kTurn < 1) d *= lifeTurnScale(kTurn);
+      if (full && kTurn > 0 && kTurn < 1) { if (bar) h *= lifeTurnScale(kTurn); else d *= lifeTurnScale(kTurn); }
     } else if (inA && !inB) {
       /* W5: a new light red dot. */
       if (kCome < 0) continue;
       a = alpha * come;
-      if (full && kCome < 1) d *= LIFE_NEW + (1 - LIFE_NEW) * come;
+      if (full && kCome < 1) { const s = LIFE_NEW + (1 - LIFE_NEW) * come; d *= s; h *= s; }
     } else if (!inA && inB) {
       /* A dot that goes (the life got shorter: never in a run, kept for odd input). */
       if (kCome >= 1) continue;
       g = g0; a = alpha * (1 - come);
     }
     if (a <= 0.003) continue;
-    out.push({ x, y: cy, z, d, g, a, ring: 1 });
+    out.push(bar ? { x, y: cy, z, d, h, g, a, ring: 1 } : { x, y: cy, z, d, g, a, ring: 1 });
   }
 }
 
@@ -701,8 +728,40 @@ export const SPARK_PX = 12;
 /** A guardian's lives before and after the moment: dots and how many of them are taken. */
 interface LivesBA { readonly nB: number; readonly tB: number; readonly nA: number; readonly tA: number; readonly b: ArenaBefore }
 
-/** The arena's one grid of dots for the longest life `n` (in his room `w`, at the natural pitch `u`). */
-export const arenaGrid = (L: Pick<ArenaLayout, 'u' | 'spots'>, n: number): LivesGrid => livesGrid(Math.max(1, n), L.spots[0]?.lightsW ?? 1, L.u);
+/**
+ * 2026-12-25 (coordinator: "the dots are tiny and wrap into many rows … a readable minimum size … above some count ONE coherent
+ * segmented progress bar, the same look for every guardian; never many rows of tiny dots") — a dot is never smaller on the screen than
+ * DOT_MIN_PX (its ring included, at the farthest guardian: `ArenaLayout.px`); a life longer than LIFE_ROWS_ARENA rows of such dots in his
+ * room makes the whole arena draw bars: one frame as wide as his room over every guardian (dark, BAR_PAD_PX round the segments), in it
+ * one BAR_PX high segment per question of his (light green first), a BAR_GAP_PX gap between two of them while a segment is at least
+ * BAR_GAP_FROM px wide (else they join into one filled bar: green for the share taken).
+ */
+export const DOT_MIN_PX = 8;
+export const LIFE_ROWS_ARENA = 2;
+export const BAR_PX = 7, BAR_PAD_PX = 1.5, BAR_GAP_PX = 1, BAR_GAP_FROM = 4;
+/** The visible share of a dot's pitch: its ring's outer edge (half of the billboard's half, `arenaScene` LIGHT_FS; ArenaFlat alike): LIFE_DISC. */
+export const DOT_SEEN = 0.5 * DOT_BILL;
+/** The arena's lives: its one grid (a bar: of the longest life), the bar's segments' height and the frame round them (0: dots), the
+ *  room's width (world units) and the screen's px per world unit. */
+export interface ArenaLives { readonly grid: LivesGrid; readonly bar: number; readonly pad: number; readonly w: number; readonly px: number }
+/** One guardian's segments of a bar: `n` of them filling the frame (the same frame for everybody). */
+const barRow = (Lv: ArenaLives, n: number): LivesGrid => livesGridAs({ n, pitch: (Lv.w - 2 * Lv.pad) / Math.max(1, n), perRow: Math.max(1, n), rows: 0, w: 0, h: 0 }, n);
+
+/** The arena's one grid for the longest life `n` (in his room, at the natural pitch `u`, never under DOT_MIN_PX on the screen). */
+export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number): ArenaLives {
+  const N = Math.max(1, Number.isFinite(n) ? Math.round(n) : 1);
+  const W = L.spots[0]?.lightsW ?? 1, k = L.px > 0 && Number.isFinite(L.px) ? L.px : 1e6;
+  const at = (pitch: number, perRow: number): LivesGrid => livesGridAs({ n: N, pitch, perRow, rows: 0, w: 0, h: 0 }, N);
+  const least = DOT_MIN_PX / DOT_SEEN / k, p0 = Math.max(L.u, least), floor = Math.max(LIFE_PITCH_MIN * L.u, least), span = N - 1 + LIFE_DISC;
+  if (span * p0 <= W + 1e-9) return { grid: at(p0, N), bar: 0, pad: 0, w: W, px: k };
+  if (W / span >= floor) return { grid: at(W / span, N), bar: 0, pad: 0, w: W, px: k };
+  const most = Math.max(1, Math.floor(W / floor - LIFE_DISC + 1 + 1e-9)), rows = Math.ceil(N / most);
+  if (rows <= LIFE_ROWS_ARENA) return { grid: at(floor, Math.ceil(N / rows)), bar: 0, pad: 0, w: W, px: k };
+  const pad = BAR_PAD_PX / k;
+  return { grid: at((W - 2 * pad) / N, N), bar: BAR_PX / k, pad, w: W, px: k };
+}
+/** The arena's one grid of dots (or bar segments) for the longest life `n`. */
+export const arenaGrid = (L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number): LivesGrid => arenaLives(L, n).grid;
 
 /**
  * Everything the arena draws at `now`. Pure: the props (after), the moment and its plan, the asker's change, the basin's two shares,
@@ -738,8 +797,8 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     lives.set(g.id, { nB, tB, nA, tA, b });
     maxB = Math.max(maxB, nB); maxA = Math.max(maxA, nA);
   }
-  /* ONE grid for the arena: the longest life fits his room; everybody's dots the same size and spacing. */
-  const GB = arenaGrid(L, maxB), GA = arenaGrid(L, maxA);
+  /* ONE grid for the arena: the longest life fits his room; everybody's dots the same size and spacing (or everybody a bar). */
+  const LB = arenaLives(L, maxB), LA = arenaLives(L, maxA), GB = LB.grid, GA = LA.grid;
   const sparkTo = sSpark?.towers[0] ?? null;
   const hit: [number, number, number, number] = [0, 0, 0, -1];
   for (const g of s.guardians) {
@@ -781,7 +840,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const kTurn = lv.tA !== lv.tB ? (isAsker ? kW4a : kW4b) : 1;
     const kCome = lv.nA !== lv.nB || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow ? kW5 : 1;
     const want = g.id !== sparkTo ? -1 : m?.kind === 'right' ? lv.tB : lv.nA > lv.nB ? lv.nB : Math.max(0, lv.nA - 1);
-    livesOver(lights, p.x, p.y, top, la, GB, GA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit);
+    livesOver(lights, p.x, p.y, top, la, LB, LA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit);
   }
   /* W3: a small green light travels from the asker to each guardian whose easier knowledge was contained (with a short trail). */
   if (mc !== null && s.motion === 'full' && kW3 >= 0 && kW3 < 1) {
@@ -819,7 +878,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const level = reduced ? (kb >= 1 ? wt : wf) : wf + (wt - wf) * moMove(kb);
     if (level > 0.005) water.push({ level, a: 1 });
   }
-  return { figures, plinths, lights, flowers: [], water, grid: GA, spark };
+  return { figures, plinths, lights, flowers: [], water, grid: GA, bar: LA.bar > 0 ? { h: LA.bar, pad: LA.pad } : null, spark };
 }
 
 /** Until when the arena needs frames (performance.now() ms); 0 or the past: it rests. */
@@ -857,8 +916,9 @@ export function figureBoxes(L: ArenaLayout, d: ArenaDraw): ScreenBox[] {
     }
     const sp = L.byId.get(f.id);
     if (sp === undefined) continue;
-    const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2, up = livesUp(d, f.lives);
-    out.push(box(f.id, [projectAt(v, f.x - lw, f.y, top - 0.5 * L.u), projectAt(v, f.x + lw, f.y, top - 0.5 * L.u), projectAt(v, f.x - lw, f.y, top + up + 0.85 * L.u), projectAt(v, f.x + lw, f.y, top + up + 0.85 * L.u)]));
+    const top = f.foot + tall + L.lightsUp + 0.5 * L.u, lw = sp.lightsW / 2, up = livesUp(d, f.lives), r = livesHalf(d);
+    const lo = top - Math.max(0.5 * L.u, r), hi = top + up + Math.max(0.85 * L.u, r);
+    out.push(box(f.id, [projectAt(v, f.x - lw, f.y, lo), projectAt(v, f.x + lw, f.y, lo), projectAt(v, f.x - lw, f.y, hi), projectAt(v, f.x + lw, f.y, hi)]));
   }
   return out;
 }
@@ -887,11 +947,13 @@ export function guardianAt(L: ArenaLayout, d: ArenaDraw, x: number, y: number, s
 }
 /** How far his top row of dots stands over the bottom one (world units): the arena's grid, his number of dots. */
 const livesUp = (d: Pick<ArenaDraw, 'grid'>, n: number): number => { const G = livesGridAs(d.grid, n); return Math.max(0, G.rows - 1) * G.pitch; };
+/** Half the height of one row of his life over its middle (world units): a dot's visible radius, or half the bar with its frame. */
+const livesHalf = (d: Pick<ArenaDraw, 'grid' | 'bar'>): number => (d.bar === null ? (DOT_SEEN * d.grid.pitch) / 2 : d.bar.h / 2 + d.bar.pad);
 /** Where a chip over a guardian points (px): just over his dots (their top row). */
 export function chipAnchor(L: ArenaLayout, d: ArenaDraw, id: string): { readonly x: number; readonly y: number } | null {
   const f = d.figures.find((g) => g.id === id);
   if (f === undefined) return null;
   const tall = HEAD_TOP * L.h * f.scale;
-  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + livesUp(d, f.lives) + 1.5 * L.u);
+  const p = projectAt(L.view, f.x, f.y, f.foot + tall + L.lightsUp + 0.5 * L.u + livesUp(d, f.lives) + Math.max(L.u, livesHalf(d) + 0.5 * L.u));
   return { x: p.x, y: p.y };
 }

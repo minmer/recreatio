@@ -75,8 +75,15 @@ export function useWays(o: {
       label: t('cogitaWorld.way.start'),
       open: () => o.open(best.way, best.step),
       go: () => o.start(best.way, best.step),
-      target: best.way.target
-    }
+      target: best.way.target,
+      step: stepText(best.step, ctx)
+    },
+    /* 2026-12-25 (the owner: "accept this way … after that, it's available. In the start") — the other accepted ways under the house's
+       Learn, the one used last first. */
+    others: plans.filter((x) => x.plan.steps[0] !== undefined && x.way.target !== best?.way.target).sort((a, b) => b.way.used - a.way.used).map((x) => {
+      const step = x.plan.steps[0]!;
+      return { target: x.way.target, key: stepKeyOnMap(step, lines), step: stepText(step, ctx), go: () => o.start(x.way, step) };
+    })
   };
   const savedNow = nav === null ? undefined : kept.find((w) => w.target === nav.target);
   const isSaved = nav !== null && savedNow !== undefined && !wayDiffers(savedNow, nav);

@@ -1820,8 +1820,32 @@ const TRASH: LibKind = {
 };
 localize([TRASH]);
 
+/**
+ * 2026-12-25 (order „Circles", packages 3 and 5) — AN ADDITION of a narrower circle to a thing of a wider one (`additions.ts`):
+ * `of` names the thing (a name of a wider part of the same import, or a stored one), the rest is what the table `ADDABLE` allows.
+ * A kind of its own so that the Library and Scriptorium imports take it; never a tab of its own (the lists show it at its thing).
+ */
+export const ADDITION: LibKind = {
+  kind: 'addition',
+  label: 'libraryKinds.addition.label',
+  plural: 'libraryKinds.addition.plural',
+  says: 'libraryKinds.addition.says',
+  keyed: false,
+  fields: [
+    { key: 'of', label: 'libraryKinds.addition.fields.of.label', type: 'ref', says: 'libraryKinds.addition.fields.of.says' },
+    { key: 'fields', label: 'libraryKinds.addition.fields.fields.label', type: 'json', says: 'libraryKinds.addition.fields.fields.says' },
+    { key: 'items', label: 'libraryKinds.addition.fields.items.label', type: 'json', says: 'libraryKinds.addition.fields.items.says' },
+    { key: 'fill', label: 'libraryKinds.addition.fields.fill.label', type: 'json', says: 'libraryKinds.addition.fields.fill.says' },
+    { key: 'note', label: 'libraryKinds.addition.fields.note.label', type: 'markup', says: 'libraryKinds.addition.fields.note.says' }
+  ],
+  title: (data, look) => { const of = look.get(str(data, 'of')); return of === undefined ? t('libraryKinds.addition.label') : `${t('libraryKinds.addition.label')}: ${entryTitle(of, look)}`; },
+  sort: (entry) => str(entry.data, 'of'),
+  example: { data: { of: '@meeting-1', fill: { leaflet: 'Words of the leaflet (made up).' }, note: 'For the participants.' } } // i18n-ignore
+};
+localize([ADDITION]);
+
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
-export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, TRASH, ...LIBRARY_KINDS, ...LITURGY_KINDS];
+export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, TRASH, ADDITION, ...LIBRARY_KINDS, ...LITURGY_KINDS];
 
 export const isLibraryKind = (kind: string): boolean => LIBRARY_KINDS.some((k) => k.kind === kind);
 export const isWritingKind = (kind: string): boolean => WRITING_KINDS.some((k) => k.kind === kind);

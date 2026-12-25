@@ -31,7 +31,7 @@ import { mergeOpenPoints } from './openPoints';
 import { readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
 import { t } from '../core/i18n';
 import { isUuid } from '../library/library';
-import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { ADDITION, ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
 import { sermonExample } from './sermons/formatExample';
@@ -81,8 +81,9 @@ const SOURCES_NAMED: Readonly<Record<string, string>> = { work: 'scriptorium.jso
 const BASE_SPEC: FormatSpec = {
   format: SCRIPTORIUM_FORMAT,
   version: SCRIPTORIUM_VERSION,
-  kinds: WRITING_KINDS,
-  saveOrder: ['texttype', 'unittemplate', 'worktemplate', 'station', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
+  /* 2026-12-25 (order „Circles") — additions to things of a wider circle come with the import too. */
+  kinds: [...WRITING_KINDS, ADDITION],
+  saveOrder: ['texttype', 'unittemplate', 'worktemplate', 'station', 'project', 'node', 'text', 'delivery', 'rule', 'addition', 'importlog'],
   elsewhere: (kind) => SOURCES_NAMED[kind] !== undefined
     ? t('scriptorium.json.elsewhere.sources', { what: t(SOURCES_NAMED[kind]), format: LIBRARY_FORMAT })
     : kind === 'comment' ? t('scriptorium.json.elsewhere.comment')

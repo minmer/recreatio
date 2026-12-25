@@ -96,20 +96,24 @@ void main() {
 }
 `;
 /** A dot that always faces the camera (2026-12-25): its fill to 0.4 of its radius, a thin dark ring to 0.5 (readable on the light floor),
- *  a faint glow beyond (stronger at night: `uHalo`). The travelling light (ring 0): fill and glow only. */
+ *  a faint glow beyond (stronger at night: `uHalo`). The travelling light (ring 0): fill and glow only. 2026-12-25 — a bar's segment
+ *  or frame (`aB` > 0: its height ÷ its width): a flat rectangle facing the camera, filled (the frame in the ring's colour). */
 const LIGHT_VS = /* glsl */ `
 attribute vec4 aP;
 attribute vec4 aL;
 attribute float aRing;
+attribute float aB;
 varying vec2 vUv;
 varying vec4 vL;
 varying float vRing;
+varying float vB;
 void main() {
   vec4 mv = viewMatrix * vec4(aP.xyz, 1.0);
-  mv.xy += position.xy * aP.w;
+  mv.xy += position.xy * vec2(aP.w, aB > 0.0 ? aP.w * aB : aP.w);
   vUv = position.xy * 2.0;
   vL = aL;
   vRing = aRing;
+  vB = aB;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -119,11 +123,13 @@ uniform float uHalo;
 varying vec2 vUv;
 varying vec4 vL;
 varying float vRing;
+varying float vB;
 vec4 over(vec4 s, vec4 d) {
   float a = s.a + d.a * (1.0 - s.a);
   return a <= 0.0001 ? vec4(0.0) : vec4((s.rgb * s.a + d.rgb * d.a * (1.0 - s.a)) / a, a);
 }
 void main() {
+  if (vB > 0.0) { gl_FragColor = vL; return; }
   float r = length(vUv);
   if (r > 1.0) discard;
   float core = 1.0 - smoothstep(0.38, 0.42, r);
@@ -279,15 +285,15 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
   const lightMat = new ShaderMaterial({ vertexShader: LIGHT_VS, fragmentShader: LIGHT_FS, uniforms: { uRingCol: { value: c01(DAY.ring) }, uHalo: { value: 0.08 } }, transparent: true, depthWrite: false, depthTest: true });
   let lightCap = 0;
   let lightMesh: InstancedMesh | null = null;
-  let aP: InstancedBufferAttribute | null = null, aL: InstancedBufferAttribute | null = null, aR: InstancedBufferAttribute | null = null;
+  let aP: InstancedBufferAttribute | null = null, aL: InstancedBufferAttribute | null = null, aR: InstancedBufferAttribute | null = null, aB: InstancedBufferAttribute | null = null;
   const ensureLights = (n: number): void => {
     if (n <= lightCap && lightMesh !== null) return;
     let c = Math.max(32, lightCap);
     while (c < n) c *= 2;
     if (lightMesh !== null) { root.remove(lightMesh); lightMesh.dispose(); }
     lightCap = c;
-    aP = new InstancedBufferAttribute(new Float32Array(c * 4), 4); aL = new InstancedBufferAttribute(new Float32Array(c * 4), 4); aR = new InstancedBufferAttribute(new Float32Array(c), 1);
-    lightGeo.setAttribute('aP', aP); lightGeo.setAttribute('aL', aL); lightGeo.setAttribute('aRing', aR);
+    aP = new InstancedBufferAttribute(new Float32Array(c * 4), 4); aL = new InstancedBufferAttribute(new Float32Array(c * 4), 4); aR = new InstancedBufferAttribute(new Float32Array(c), 1); aB = new InstancedBufferAttribute(new Float32Array(c), 1);
+    lightGeo.setAttribute('aP', aP); lightGeo.setAttribute('aL', aL); lightGeo.setAttribute('aRing', aR); lightGeo.setAttribute('aB', aB);
     lightMesh = new InstancedMesh(lightGeo, lightMat, c);
     lightMesh.frustumCulled = false; lightMesh.matrixAutoUpdate = false; lightMesh.renderOrder = 10; lightMesh.count = 0;
     root.add(lightMesh);
@@ -407,16 +413,18 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
       flowers.commit(d.flowers.length);
       /* Lights. */
       ensureLights(d.lights.length);
-      const P = aP!.array as Float32Array, C = aL!.array as Float32Array, Rg = aR!.array as Float32Array;
+      const P = aP!.array as Float32Array, C = aL!.array as Float32Array, Rg = aR!.array as Float32Array, Bs = aB!.array as Float32Array;
+      const edge = dark ? LIFE_RING_NIGHT : LIFE_RING_DAY;
       d.lights.forEach((l, i) => {
-        const c = lifeColour(l.g);
+        const c = l.edge === true ? edge : lifeColour(l.g);
         P[i * 4] = l.x; P[i * 4 + 1] = l.z; P[i * 4 + 2] = -l.y; P[i * 4 + 3] = l.d;
         C[i * 4] = c[0] / 255; C[i * 4 + 1] = c[1] / 255; C[i * 4 + 2] = c[2] / 255; C[i * 4 + 3] = l.a;
         Rg[i] = l.ring;
+        Bs[i] = l.h === undefined ? 0 : l.h / Math.max(1e-9, l.d);
       });
       lightMesh!.count = d.lights.length;
       lightMesh!.visible = d.lights.length > 0;
-      aP!.needsUpdate = true; aL!.needsUpdate = true; aR!.needsUpdate = true;
+      aP!.needsUpdate = true; aL!.needsUpdate = true; aR!.needsUpdate = true; aB!.needsUpdate = true;
       renderer.render(scene, camera);
     },
     resize(w, h, dpr) {

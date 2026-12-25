@@ -54,7 +54,7 @@ import { PLAY_AFTER_MS } from './WorldFlight';
 import { arrowGone, arrowWanted, keepArrowGone, leftSomething } from './regions/tourArrow';
 import { tourSeen } from './regions/tourSeen';
 import { useRunFit } from './wmRunFit';
-import { NavPanel, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
+import { NavPanel, stepName, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
 import type { PlayEvent } from './WorldPillars';
 import { WorldRun } from './WorldRun';
 import { unitMap } from '../variants';
@@ -1150,8 +1150,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const wayPick = useMemo((): MapWayPick | null => {
     if (wayPicked === null || tt === null) return waysNow.preview;
     const th = stepThing(wayPicked, lines);
-    return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, lines), place: th.place !== null && world.places.has(th.place) ? th.place : null, section: th.section };
-  }, [wayPicked, tt, wayRoute, lines, world, waysNow.preview]);
+    return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, lines), place: th.place !== null && world.places.has(th.place) ? th.place : null, section: th.section, name: stepName(wayPicked, panel).chip };
+  }, [wayPicked, tt, wayRoute, lines, world, waysNow.preview]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fullOf, setFullOf] = useState<string | null>(null);
   const [repeatAt, setRepeatAt] = useState(keptRepeatAt);
   const homePool = useMemo(() => homeRepeatPool(state), [state]);

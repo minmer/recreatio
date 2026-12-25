@@ -211,7 +211,11 @@ export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'st
  * frames them in the free part of the stage (above the strip). `house`: a saved way opened in the house's box — the box stays open
  * and the house is framed with it.
  */
-export interface MapWayPick { readonly key: string; readonly route: readonly string[]; readonly place: string | null; readonly section: string | null; readonly house?: boolean }
+export interface MapWayPick {
+  readonly key: string; readonly route: readonly string[]; readonly place: string | null; readonly section: string | null; readonly house?: boolean;
+  /** 2026-12-25 — the picked step's short name, held on the map at the thing while it is picked (a story: its line; else its tower). */
+  readonly name?: string;
+}
 /**
  * 2026-12-25 (the owner: "the home is the place where the arrow shows me: here you have something to do") — THE SAVED WAYS ON THE
  * MAP: `home` stands in the house's box; `next` (the best next thing among them, `wmWays.bestWayNext`) takes the invitation of the next
@@ -220,7 +224,9 @@ export interface MapWayPick { readonly key: string; readonly route: readonly str
  */
 export interface MapWays {
   readonly home: ReactNode;
-  readonly next: { readonly key: string; readonly reason: string; readonly label: string; readonly open: () => void; readonly go: () => void; readonly target?: string } | null;
+  readonly next: { readonly key: string; readonly reason: string; readonly label: string; readonly open: () => void; readonly go: () => void; readonly target?: string; readonly step?: string } | null;
+  /** 2026-12-25 — the other accepted ways with a next step (the one used last first): rows under the house's Learn. */
+  readonly others?: readonly { readonly target: string; readonly key: string; readonly step: string; readonly go: () => void }[];
 }
 
 /** What the host shell asks of the map by hand. */
@@ -371,6 +377,8 @@ interface BoxSpec {
   readonly after?: ReactNode;
   readonly more?: SheetSpec | null;
   readonly attrs?: Readonly<Record<string, string | number>>;
+  /** 2026-12-25 — the buttons as full-width rows one under the other, as many as given (the house). */
+  readonly rows?: true;
   readonly close: () => void;
 }
 /** The next step as the map shows it: its thing (box key), why, about how long, its one button, how to open its box. */
@@ -481,6 +489,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const prevCs = useRef<ChallengeState | null>(null);
   /** 2026-12-25 — the last guardian picked in the arena (`n` counts the picks: ChallengeRun's `pick`). */
   const [pickReq, setPickReq] = useState<{ readonly tower: string; readonly n: number } | null>(null);
+  /** 2026-12-25 (owner: "the question should be the same") — the one picked while a question is open: he asks after it (a still mark). */
+  const [nextPick, setNextPick] = useState<string | null>(null);
   const onRunState = (s: ChallengeState): void => { prevCs.current = chStateRef.current; chStateRef.current = s; setChState(s); };
   const [moment, setMoment] = useState<MomentNow | null>(null);
   /* 2026-12-25 — the challenge screen's arena; the screen fades out (M3) before it goes. */
@@ -1730,6 +1740,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const members = d.members.includes(tower) ? d.members : [...d.members, tower];
     const fromStands = d.asking !== null && d.asking !== tower && members.includes(d.asking);
     const now = performance.now();
+    setNextPick(null);
     setDuel({ ...d, members, asking: tower, ...(chain ? { skipAt: now } : {}) });
     const w = { resolve, tm: 0 };
     askWait.current = w;
@@ -1745,6 +1756,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
    *  arena (a double click / tap, or his chip's button) asks next: a moment showing ends with him, else the run takes him. */
   const arenaPick = (id: string): void => {
     if (momentRef.current !== null) { endMoment({ prefer: id }, true); return; }
+    setNextPick(id);
     setPickReq((q) => ({ tower: id, n: (q?.n ?? 0) + 1 }));
   };
   const closeChallenge = (then?: () => void) => {
@@ -1756,7 +1768,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     endAsk();
     const done = () => {
       leavingRef.current = false;
-      setMoment(null); setChallenge(null); setChState(null); chStateRef.current = null; prevCs.current = null; setGatherAt(null); setGaveLog([]); setBasinAt(null); setDuel(null); setDuelLeaving(false);
+      setMoment(null); setChallenge(null); setChState(null); setNextPick(null); chStateRef.current = null; prevCs.current = null; setGatherAt(null); setGaveLog([]); setBasinAt(null); setDuel(null); setDuelLeaving(false);
       if (then !== undefined) then(); else window.setTimeout(() => openNextRef.current(true), 0);
     };
     /* M3 — the screen fades out over the map (with "Animations: off" it is gone at once). */
@@ -1777,13 +1789,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         {duel !== null && (
           <Suspense fallback={null}>
             <Arena key={`s${duel.stage}`} className="mo-fade" scope={duel.scope} guardians={arenaGuards} asking={duelOver ? null : duel.asking} moment={duel.am} won={arenaWon} dark={duel.dark}
-              motion={motion} weak={weakMotion()} skipAt={duel.skipAt} onSkip={arenaTap} onPick={arenaPick} />
+              motion={motion} weak={weakMotion()} skipAt={duel.skipAt} onSkip={arenaTap} onPick={arenaPick} next={duelOver ? null : nextPick} />
           </Suspense>
         )}
         {triesNow !== null && triesNow.all > 0 && <div className="rg-duel-foot"><TriesBar left={triesNow.left} all={triesNow.all} motion={motion} /></div>}
       </div>
       <div className="rg-run rg-duel-card">
-        {moment !== null && <div className="rg-duel-line" data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} /></div>}
+        {moment !== null && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-line'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} quiet={moment.m.kind === 'right' || moment.m.kind === 'wrong'} /></div>}
         <ChallengeRun world={cw} model={{ world: mdl.world, state: mst, keep: mdl.keep }} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup} nameOf={runName}
           target={challenge} {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} onMode={onPlayMode} showMap={showMoment} onAsk={onAsk} onState={onRunState} {...(pickReq === null ? {} : { pick: pickReq })}
           onLearn={(towers) => { const go = p.play?.onTrain; closeChallenge(() => { if (go !== undefined && towers.length > 0) go(towers); }); }} onClose={() => closeChallenge()} />
@@ -2313,8 +2325,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     saved ways and the house's own rows stand in the travel book; the repetition in every region's and tower's box.
   */
   type HomeKind = 'learn' | 'listen' | 'lab';
+  /* 2026-12-25 (the owner: "three parts, one under the other") — rows with their full text: no native tooltip over the box. */
   const homeTile = (kind: HomeKind, word: string, name: string, to: string, says: string, run: () => void): BoxBtn => ({
-    key: `home-${kind}`, label: t(`cogitaRegions.home.${word}`), sub: name, title: t(`cogitaRegions.home.${word}Says`, { name }), icon: kind,
+    key: `home-${kind}`, label: t(`cogitaRegions.home.${word}`), sub: name, icon: kind,
     run: () => { setStartPanel(false); run(); }, data: { 'rg-home-choice': kind, 'rg-home-to': to, 'rg-home-says': says, ...(kind === 'learn' ? { 'rg-house-go': to } : {}) }
   });
   const glideToKey = (key: string) => { const sp = spotOfKey(key); if (sp !== null) nearTo([sp.x, sp.y], [], 150); };
@@ -2329,8 +2342,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const towerGo = (id: string) => { const b = towerBtns(id).find((x) => x.key !== 'tour'); if (b !== undefined) b.run(); else pickTower(id); };
   const homeLearn = (): BoxBtn | null => {
     if (wayFirst !== null) {
+      /* 2026-12-25 (the owner: "accept this way … and after that, it's available") — an accepted way leads Learn: its goal and next step. */
       const w = wayFirst, name = w.target !== undefined && world.places.has(w.target) ? short(w.target) : '';
-      return homeTile('learn', 'learn', name, w.key, 'way', () => { glideToKey(w.key); w.go(); });
+      const says = w.step !== undefined && name !== '' ? t('cogitaRegions.home.wayNext', { target: name, step: w.step }) : name;
+      return homeTile('learn', 'learn', says, w.key, 'way', () => { glideToKey(w.key); w.go(); });
     }
     const n = next;
     if (n !== null && nt !== null) {
@@ -2380,9 +2395,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (n.kind === 'chapter') return n.step.kind === 'towers' ? 'learn' : n.step.kind === 'lab' ? 'lab' : 'listen';
     return 'learn';
   };
+  /** Up to two more accepted ways, as rows under Learn (their goal, their next step). */
+  const homeWays = (): BoxBtn[] => (p.canLearn ? p.ways?.others ?? [] : []).filter((o) => o.target !== wayFirst?.target && world.places.has(o.target)).slice(0, 2).map((o) => ({
+    key: `home-way:${o.target}`, label: t('cogitaRegions.home.wayOther', { target: short(o.target) }), sub: t('cogitaRegions.home.wayStep', { step: o.step }), icon: 'learn', line: true,
+    run: () => { setStartPanel(false); glideToKey(o.key); o.go(); }, data: { 'rg-home-sub': o.target, 'rg-home-to': o.key }
+  }));
   const homeChoices = (): BoxBtn[] => {
     const allDone = nextKnown && next === null && wayFirst === null;
-    const list = [allDone ? null : homeLearn(), homeListen(allDone), homeLab(allDone)].filter((b): b is BoxBtn => b !== null);
+    const learn = allDone ? null : homeLearn();
+    const list = [learn, ...(learn === null ? [] : homeWays()), homeListen(allDone), homeLab(allDone)].filter((b): b is BoxBtn => b !== null);
     const pick = homePick();
     const main = list.find((b) => b.key === `home-${pick ?? ''}`)?.key ?? list[0]?.key;
     return list.map((b) => (b.key === main ? b : { ...b, line: true }));
@@ -2397,7 +2418,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const tiles = homeChoices();
     /* nothing to choose: the one line (all done, or still loading: nothing) */
     if (tiles.length === 0) return { ...base, line: nextKnown && next === null ? t('cogitaRegions.box.allDone') : null, buttons: [] };
-    return { ...base, line: null, buttons: tiles, attrs: { ...base.attrs, 'data-rg-home-choices': tiles.length } };
+    return { ...base, line: null, buttons: tiles, rows: true, attrs: { ...base.attrs, 'data-rg-home-choices': tiles.filter((b) => b.data?.['rg-home-sub'] === undefined).length } };
   };
   const box = boxNow();
   const boxEl = useRef<HTMLDivElement | null>(null);
@@ -2511,7 +2532,23 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     ? centreNames.filter((k) => k !== arrowKey && (k.startsWith('place:') ? map.towers.has(k.slice(6)) : map.nodes.has(k.slice(7))))
     : NO_NAME_KEYS;
   const namesKey = namesShown.join(' ');
-  const namesAt = useMemo((): readonly MapBoxAt[] => namesShown.flatMap((k) => { const a = anchorOfKey(k); return a === null ? [] : [{ anchor: a, el: nameRef(k) }]; }), [namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-25 (the owner: "when I have clicked a tower or a path, then the name of the path or towers should be displayed") — the step
+     picked in the strip names itself at its thing while it is picked: a tower above the tower, a story at the middle of its path. */
+  const pickName = wp === null || wp.house === true || wp.name === undefined || wp.name === '' || covering || book || moreSpec !== null ? null : wp.name;
+  const pickAnchor = ((): BoxAnchor | null => {
+    if (pickName === null || wp === null) return null;
+    const sc = wp.section === null ? undefined : lines.sections.get(wp.section);
+    if (sc !== undefined) {
+      const a = island.pos.get(endTower(lines, sc.from)) ?? island.home, b = island.pos.get(endTower(lines, sc.to)) ?? island.home;
+      return { kind: 'lane', id: sc.id, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+    }
+    return wp.place !== null && map.towers.has(wp.place) ? { kind: 'tower', id: wp.place } : null;
+  })();
+  const pickNameKey = pickAnchor === null ? '' : `${wp?.key ?? ''}|${anchorKey(pickAnchor)}`;
+  const namesAt = useMemo((): readonly MapBoxAt[] => [
+    ...(pickAnchor === null ? [] : [{ anchor: pickAnchor, el: nameRef('pick') }]),
+    ...namesShown.flatMap((k) => { const a = anchorOfKey(k); return a === null ? [] : [{ anchor: a, el: nameRef(k) }]; })
+  ], [namesKey, pickNameKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrowAt = useMemo((): MapBoxAt | null => { const a = arrowKey === null ? null : anchorOfKey(arrowKey); return a === null ? null : { anchor: a, el: arrowEl }; }, [arrowKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     2026-12-25 (W8, the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red") —
@@ -2972,7 +3009,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     </section>
   );
 
-  const boxButtons: readonly BoxBtn[] = box === null ? [] : [
+  const boxButtons: readonly BoxBtn[] = box === null ? [] : box.rows === true ? box.buttons : [
     ...box.buttons.slice(0, box.more != null && !box.buttons.some((b) => b.icon !== undefined) ? 2 : 3),
     ...(box.more != null && !box.buttons.some((b) => b.icon !== undefined) ? [{ key: 'more', label: t('cogitaRegions.box.more'), run: () => openMore(box.key), line: true, data: { 'rg-more': box.key } }] : [])
   ];
@@ -2993,7 +3030,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         </div>
         {traceAt !== null && (
           <div ref={traceEl} className={`rg-blink is-${traceAt.target.kind}`} aria-hidden="true" data-rg-blink={traceId} data-rg-blink-home={stepNow === null ? '1' : ''}>
-            <svg className="mo-glow"><path className="rg-blink-halo" /><path className="rg-blink-edge" /><path className="rg-blink-line" /></svg>
+            <svg><path className="rg-blink-halo" /><path className="rg-blink-edge" /><path className="rg-blink-line mo-glow" /></svg>
           </div>
         )}
         {/* r7: one back step per DEPTH (keyed by depth, not by region or tower): moving to a sibling region or choosing another tower keeps
@@ -3008,7 +3045,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         {book && <LevelBack key="k" onBack={closeBook} />}
         {hintEl}
         {box !== null && (
-          <div ref={boxRef} className={`wk-above rg-box is-${box.kind}`} role="dialog" aria-label={box.title} data-rg-box={box.kind} data-rg-box-key={box.key} onPointerDown={pressBox} onPointerDownCapture={boxPressIn} onClickCapture={boxClickIn} onWheel={wheelThrough} {...(box.attrs ?? {})}>
+          <div ref={boxRef} className={`wk-above rg-box is-${box.kind}${box.rows === true ? ' is-rows' : ''}`} role="dialog" aria-label={box.title} data-rg-box={box.kind} data-rg-box-key={box.key} onPointerDown={pressBox} onPointerDownCapture={boxPressIn} onClickCapture={boxClickIn} onWheel={wheelThrough} {...(box.attrs ?? {})}>
            <div key={box.key} className="wk-above-box mo-above">
             <div className="wk-above-head">
               {box.mark}
@@ -3040,6 +3077,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
                 <span>{wayFirst !== null ? t('cogitaRegions.invite.way') : inviteText(next)}</span>
               </button>
             )}
+          </div>
+        )}
+        {pickAnchor !== null && pickName !== null && (
+          <div key={`pick:${pickNameKey}`} ref={(e) => { nameRef('pick').current = e; }} className="wk-above rg-centre-name is-picked" aria-hidden="true" data-rg-name-chip="pick" data-rg-pick-name={wp?.key ?? ''}>
+            <span className="rg-centre-name-text">{pickName}</span>
           </div>
         )}
         {namesShown.map((k) => {

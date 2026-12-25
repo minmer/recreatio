@@ -58,6 +58,7 @@ const LearnView = lazy(() => import('../cogita/LearnView').then((m) => ({ defaul
 const ClassPage = lazy(() => import('../cogita/classes/ClassPage').then((m) => ({ default: m.ClassPage })));
 /* 2026-10-23 — das Skryptorium erst, wenn es geöffnet wird. */
 const ScriptoriumView = lazy(() => import('../scriptorium/ScriptoriumView').then((m) => ({ default: m.ScriptoriumView })));
+const CantoriumView = lazy(() => import('../cantorium/ui/CantoriumView').then((m) => ({ default: m.CantoriumView })));
 
 /* 2026-10-17 — SMS und Kontakte (Ausgabe „sms") als eigenes Bündel: wer kein Telefon damit hat, lädt es nie. */
 const SmsApp = lazy(() => import('../phone/SmsApp'));
@@ -189,13 +190,13 @@ function StartLoading() {
 /** 2026-11-05 — welcher Teil der Anwendung eine Ansicht ist: seine eigene Sprache, wenn jemand eine gewählt hat (core/i18n.tsx). */
 const SECTION_OF: Partial<Record<View, Section>> = {
   areas: 'areas', calendar: 'calendar', tasks: 'calendar', chat: 'chat', forms: 'forms', modules: 'forms', pages: 'pages',
-  library: 'library', scriptorium: 'scriptorium', knowledge: 'knowledge', learn: 'learn', masses: 'masses', bookings: 'bookings',
+  library: 'library', scriptorium: 'scriptorium', cantorium: 'cantorium', knowledge: 'knowledge', learn: 'learn', masses: 'masses', bookings: 'bookings',
   wspolnoty: 'communities', roles: 'roles', addresses: 'addresses', sms: 'sms', contacts: 'sms', lamps: 'lamps',
   registry: 'registry', sprawy: 'reports', account: 'account'
 };
 
 /** Ansichten, die ihren Titel selbst tragen. */
-const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'knowledge', 'learn', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings']);
+const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings']);
 
 /** Unter welchem Namen eine Ansicht steht — Zadania unter Kalendarz. */
 const TITLE_OF: Partial<Record<View, View>> = { tasks: 'calendar' };
@@ -269,6 +270,7 @@ function Inside({ view, trail, desk, who, onChanged }: {
   if (view === 'chat') return <ChatView who={who} trail={trail} />;
   if (view === 'library') return <LibraryView who={who} trail={trail} />;
   if (view === 'scriptorium') return <Suspense fallback={<Loading />}><ScriptoriumView who={who} trail={trail} /></Suspense>;
+  if (view === 'cantorium') return <Suspense fallback={<Loading />}><CantoriumView who={who} trail={trail} /></Suspense>;
   /* 2026-10-24 — Cogita in zwei Teilen: Wiedza (Einträge, Dodaj, Schematy) und Nauka, dieselben Bazy (`cogita/parts.ts`). */
   if (view === 'knowledge') return <Suspense fallback={<Loading />}><LearnView who={who} trail={trail} part="knowledge" /></Suspense>;
   if (view === 'klasa') return <Suspense fallback={<Loading />}><ClassPage trail={trail} who={who} /></Suspense>;

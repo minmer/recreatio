@@ -2014,6 +2014,11 @@ step; what carries none follows.
   `{ "base", "words" }`. `rename` is stored; nothing applies it yet.
 - **The starting templates are data** (`groups/blueprints/*.json`, read with `import.meta.glob`). No code names one
   of them; `app-group-blueprints-check` makes sure.
+- **Circles** (2026-12-25, order „Circles"): a blueprint may carry `circles` — the collections that belong together, with
+  words in en/de/pl, `kind`, `reads` ("everyone" or positions), `writes` and `belongsTo` (read by
+  `library/blueprintCircles.ts`; LIBRARY.md "Groups, help and the AI copy"; example
+  `templates/communities/group-four-circles.json`). They are stored with the template; making them is not part of the
+  creation yet.
 - **One request** (`groups/groupCreate.ts`, `POST /workspace/groups`, `Areas/Groups.cs`). The browser computes
   every piece with the usual builders: the area with its admin certificate, the kind (only when the template names
   one), one role per position (kind `group`, held and led by the creating person) with its grant and certificate at

@@ -121,6 +121,21 @@ export function stepText(step: PlanStep, ctx: PanelCtx): string {
   }
 }
 
+/**
+ * 2026-12-25 (the owner: "when I have clicked a tower or a path, then the name of the path or towers should be displayed") — a step's
+ * name in full: its kind, what it is (a story: its line, from → to; any other step: its tower) and the short name the map shows at the
+ * thing (a story: its line; else the tower).
+ */
+export function stepName(step: PlanStep, ctx: PanelCtx): { readonly kind: string; readonly name: string; readonly chip: string } {
+  const kind = ctx.t(`cogitaWorld.way.kind.${step.kind}`);
+  if (step.kind === 'travel') {
+    const s = ctx.state.lines.sections.get(step.section);
+    return { kind, name: stepText(step, ctx), chip: s === undefined ? step.section : lineOf(ctx, s)?.name ?? s.line };
+  }
+  const name = ctx.nameOf(step.place);
+  return { kind, name, chip: name };
+}
+
 export function stepMeta(step: PlanStep, ctx: PanelCtx, rules: readonly LevelRule[]): string {
   const { t, state } = ctx;
   switch (step.kind) {

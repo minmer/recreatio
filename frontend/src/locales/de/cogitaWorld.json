@@ -275,11 +275,11 @@
     "directRun": "Direkt zum Turm",
     "directNext": "Direkt zum nächsten Schritt",
     "directSays": "Diese Wiederholung überspringen und den Schritt danach sofort beginnen",
-    "home": "Merken",
-    "homeSaved": "Gemerkt",
-    "homeSays": "Diesen Weg zu Hause merken (das Haus auf der Karte): von dort zeigt dir die Karte, was auf ihm als Nächstes dran ist",
-    "homeSavedSays": "Dieser Weg ist zu Hause gemerkt — noch einmal drücken nimmt ihn heraus",
-    "homeTitle": "Deine gemerkten Wege",
+    "home": "Diesen Weg übernehmen",
+    "homeSaved": "Übernommen",
+    "homeSays": "Diesen Weg übernehmen: das Haus auf der Karte bietet dann unter „Lernen“ seinen nächsten Schritt an",
+    "homeSavedSays": "Dieser Weg ist übernommen — noch einmal drücken gibt ihn wieder auf",
+    "homeTitle": "Deine übernommenen Wege",
     "homeSteps": {
       "one": "noch {count} Schritt",
       "other": "noch {count} Schritte"

@@ -11,15 +11,21 @@
  *        stands on; a conquered one is not planned again; without `all` the way ends at the target;
  *     D3 the saved way keeps `all` (wmWays round trip; another `all` differs);
  *     B1 the red line, its dark edge and its white halo: red/edge and edge/halo ≥ 4:1, and edge or halo ≥ 3:1 against land, sand,
- *        water, trees and the floor in every map light (day by the hour, light, dark).
+ *        water, trees and the floor in every map light (day by the hour, light, dark); at its low point (60 % over its edge) the core
+ *        is still plainly red (hue within 20° of red, saturation ≥ 0.6) — red leads in every phase.
  *   IN A REAL BROWSER (headless Edge/Chrome; the overlay harness `?w=hubs` — stories and laboratories; the way harness `?way=deep` — a
  *   running way), at 1280×800 with a mouse and 390×844 with touch:
- *     A  the house box holds only its choices (1–3 tiles in the order learn · listen · lab, one filled, each with its thing's name; no
- *        line, no rows); each leads there in one tap (Learn: the tower's way or the whole region; Listen: the story; Lab: the lab);
- *        Enter on a tile works the same;
- *     B  the house blinks while no way runs (W8 .mo-glow: 0.6 s each way, 25 % ↔ 100 %, red over white), the map draws no frame
+ *     A  the house box holds only its choices (1–3 rows in the order learn · listen · lab, one filled, each with its thing's name; no
+ *        line, no tooltip), stacked one under the other at full width, nothing cut (also at 360×640); each leads there in one tap
+ *        (Learn: the tower's way or the whole region; Listen: the story; Lab: the lab); Enter on a row works the same;
+ *     A2 accepted ways (way harness `?saved=…`): the best leads Learn („your way: <goal> · next: <step>"), up to two more stand as rows
+ *        under it, and a tap on one opens that way at its next step;
+ *     B  the house blinks while no way runs (W8 .mo-glow on the red core only: 0.6 s each way, 60 % ↔ 100 %), the map draws no frame
  *        meanwhile; steady and fully there with Animacje "reduced" and "off"; a running way's next step blinks instead (its path or
  *        its tower), the house does not, and no invitation stands over the map;
+ *     B2 a step picked in the strip (way harness `?w=hubs`: a story step and a tower step) is what blinks — a story its path, a tower a
+ *        ring at it — and it names itself: kind and full name above its buttons (wrapping, never cut), its short name held on the map at
+ *        the thing; „Accept this way" stands among its buttons;
  *     C  the house out of the picture: the arrow at the edge (≥ 44 px, inside the stage, never over the box or the corner buttons); a
  *        tap — and Enter — brings the house back with its choices open, and the arrow goes;
  *     D4 a region's „Get to know": every unconquered tower of it with questions, foundation first.
@@ -136,6 +142,13 @@ const M = await import(pathToFileURL(join(work, 'home.mjs')).href);
       }
     }
     ok(worst.k >= 3, `B1 the trace stands out on every ground in every light (edge or halo; weakest ${worst.k.toFixed(2)}:1 at ${worst.at}; ≥ 3)`);
+    const moves = readFileSync(join(FE, 'src/app/ui/moves.css'), 'utf8');
+    const low = Number((/@keyframes mo-glow \{ from \{ opacity: ([0-9.]+);/.exec(moves) ?? [])[1] ?? NaN);
+    const mix = red.map((c, i) => c * low + edge[i] * (1 - low));
+    const [r, g, bl] = mix.map((c) => c / 255), mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+    const hue = d === 0 ? 0 : mx === r ? (60 * ((g - bl) / d) + 360) % 360 : mx === g ? 60 * ((bl - r) / d) + 120 : 60 * ((r - g) / d) + 240;
+    const sat = mx + mn === 0 ? 0 : d / (1 - Math.abs(mx + mn - 1));
+    ok(low >= 0.6 && (hue <= 20 || hue >= 340) && sat >= 0.6, `B1 at its low point (${low * 100} % over the edge) the core is still red: rgb(${mix.map((c) => Math.round(c)).join(', ')}), hue ${hue.toFixed(0)}°, saturation ${sat.toFixed(2)}`);
   }
 }
 rmSync(work, { recursive: true, force: true });
@@ -182,8 +195,8 @@ if (findBrowser() === null) {
     return true;
   };
   const enter = async (b) => { await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); };
-  const BLINK = `(() => { const e = document.querySelector('[data-rg-blink]'); if (!e) return null; const svg = e.querySelector('svg'), line = e.querySelector('.rg-blink-line'), halo = e.querySelector('.rg-blink-halo'), cs = getComputedStyle(svg); return { key: e.dataset.rgBlink, home: e.dataset.rgBlinkHome, shown: e.dataset.rgBlinkShown ?? '', anim: cs.animationName, dur: cs.animationDuration, iter: cs.animationIterationCount, dir: cs.animationDirection, opacity: cs.opacity, d: (line.getAttribute('d') ?? '').length, same: line.getAttribute('d') === halo.getAttribute('d'), red: getComputedStyle(line).stroke, halo: getComputedStyle(halo).stroke }; })()`;
-  const HOUSE = `(() => { const b = document.querySelector('[data-rg-house]'); if (!b) return null; const tiles = [...b.querySelectorAll('[data-rg-home-choice]')]; return { kinds: tiles.map((e) => e.dataset.rgHomeChoice), to: tiles.map((e) => e.dataset.rgHomeTo), filled: tiles.filter((e) => !e.classList.contains('wk-btn-line')).length, subs: tiles.map((e) => e.querySelector('.rg-tile-sub')?.textContent ?? ''), line: !!b.querySelector('[data-rg-box-line]'), rows: b.querySelectorAll('.rg-box-rows, [data-world-home-ways], .rg-row, .rg-box-list').length, other: [...b.querySelectorAll('.wk-above-actions > button')].filter((e) => !e.dataset.rgHomeChoice).length, small: tiles.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length }; })()`;
+  const BLINK = `(() => { const e = document.querySelector('[data-rg-blink]'); if (!e) return null; const line = e.querySelector('.rg-blink-line'), halo = e.querySelector('.rg-blink-halo'), cs = getComputedStyle(line); return { key: e.dataset.rgBlink, home: e.dataset.rgBlinkHome, shown: e.dataset.rgBlinkShown ?? '', anim: cs.animationName, dur: cs.animationDuration, iter: cs.animationIterationCount, dir: cs.animationDirection, opacity: cs.opacity, d: (line.getAttribute('d') ?? '').length, same: line.getAttribute('d') === halo.getAttribute('d'), red: getComputedStyle(line).stroke, halo: getComputedStyle(halo).stroke, haloOn: halo.getAnimations().length, svgOn: e.querySelector('svg').getAnimations().length }; })()`;
+  const HOUSE = `(() => { const b = document.querySelector('[data-rg-house]'); if (!b) return null; const tiles = [...b.querySelectorAll('[data-rg-home-choice]')]; return { kinds: tiles.map((e) => e.dataset.rgHomeChoice), to: tiles.map((e) => e.dataset.rgHomeTo), filled: tiles.filter((e) => !e.classList.contains('wk-btn-line')).length, subs: tiles.map((e) => e.querySelector('.rg-tile-sub')?.textContent ?? ''), titled: tiles.filter((e) => e.hasAttribute('title')).length, cut: tiles.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length, stacked: tiles.every((e, i) => i === 0 || e.getBoundingClientRect().top >= tiles[i - 1].getBoundingClientRect().bottom - 1) && tiles.every((e) => e.getBoundingClientRect().width >= b.querySelector('.rg-box-tiles').getBoundingClientRect().width - 2), line: !!b.querySelector('[data-rg-box-line]'), rows: b.querySelectorAll('.rg-box-rows, [data-world-home-ways], .rg-row, .rg-box-list').length, other: [...b.querySelectorAll('.wk-above-actions > button')].filter((e) => !e.dataset.rgHomeChoice).length, small: tiles.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length }; })()`;
   let b = null;
   const shot = async (name) => { if (SHOTS !== null) await b.shot(join(SHOTS, `${name}.png`)); };
   const openOv = async (query, w, h, touch, motion = 'full') => {
@@ -216,10 +229,10 @@ if (findBrowser() === null) {
         ok(inv.next === 'start' && inv.invite, `${tag}: B no way runs — the invitation stands at the house`, inv);
         const bl = await J(b, BLINK);
         ok(bl !== null && bl.home === '1' && bl.key.startsWith('ring:'), `${tag}: B the house blinks (a ring at its foot)`, bl);
-        ok(bl !== null && bl.anim === 'mo-glow' && bl.dur === '0.6s' && bl.iter === 'infinite' && bl.dir === 'alternate', `${tag}: B it blinks by W8 (.mo-glow, 0.6 s each way, alternate, endless)`, bl);
+        ok(bl !== null && bl.anim === 'mo-glow' && bl.dur === '0.6s' && bl.iter === 'infinite' && bl.dir === 'alternate' && bl.haloOn === 0 && bl.svgOn === 0, `${tag}: B its red core blinks by W8 (.mo-glow, 0.6 s each way, alternate, endless); edge and halo stay`, bl);
         ok(bl !== null && bl.shown === '1' && bl.d > 20 && bl.same && bl.red === 'rgb(255, 26, 46)' && bl.halo === 'rgb(255, 255, 255)', `${tag}: B the ring is drawn — red, with its dark edge and white halo`, bl);
         const kf = await J(b, `(() => { const r = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).find((x) => x.type === 7 && x.name === 'mo-glow'); return r ? [...r.cssRules].map((k) => [k.keyText, k.style.opacity]) : null; })()`);
-        same(kf, [['0%', '0.25'], ['100%', '1']], `${tag}: B from 25 % to 100 %`);
+        same(kf, [['0%', '0.6'], ['100%', '1']], `${tag}: B from 60 % to 100 % (red leads in every phase)`);
         const fr = await frames(b, 2000);
         const busy = await b.eval(`window.__m3?.busy?.() === true`);
         ok(fr === 0 && !busy, `${tag}: B while it blinks the map draws no frame (${fr} in 2 s, 3D busy ${busy})`);
@@ -230,7 +243,8 @@ if (findBrowser() === null) {
         const order = ['learn', 'listen', 'lab'];
         ok(hb !== null && hb.kinds.length >= 1 && hb.kinds.length <= 3 && hb.kinds.every((k, i) => i === 0 || order.indexOf(k) > order.indexOf(hb.kinds[i - 1])), `${tag}: A the house holds 1–3 choices, learn · listen · lab (${hb?.kinds.join(' · ')})`, hb);
         ok(hb !== null && hb.filled === 1 && hb.subs.every((s) => s.length > 0) && hb.small === 0, `${tag}: A one choice is the house's own pick (filled), each names its thing, each at least 44 px`, hb);
-        ok(hb !== null && !hb.line && hb.rows === 0 && hb.other === 0, `${tag}: A no text line, no rows, no other buttons`, hb);
+        ok(hb !== null && !hb.line && hb.rows === 0 && hb.other === 0 && hb.titled === 0, `${tag}: A no text line, no lists, no other buttons, no native tooltip`, hb);
+        ok(hb !== null && hb.stacked && hb.cut === 0, `${tag}: A the parts stand one under the other at full width, nothing cut`, hb);
         const blOpen = await J(b, BLINK);
         ok(blOpen === null, `${tag}: B with its box open the house does not blink`, blOpen);
         await shot(`home-house-${w}x${h}-${light}`);
@@ -288,6 +302,14 @@ if (findBrowser() === null) {
         }
       }
     }
+    /* A — at 360×640 the stacked house still holds (inside the stage, nothing cut) */
+    if (await openOv('w=hubs&light=day', 360, 640, true)) {
+      ok(await openHouse(true), '360x640: A the invitation opens the house');
+      const hb = await J(b, HOUSE);
+      const fit = await J(b, `(() => { const x = document.querySelector('[data-rg-house]').getBoundingClientRect(), s = document.querySelector('.rg-stage').getBoundingClientRect(); return x.left >= s.left - 1 && x.right <= s.right + 1 && x.top >= s.top - 1 && x.bottom <= s.bottom + 1; })()`);
+      ok(hb !== null && hb.stacked && hb.cut === 0 && hb.small === 0 && fit, `360x640: A the house holds — ${hb?.kinds.join(' · ')} stacked, nothing cut, ≥ 44 px, inside the stage`, hb);
+      await shot('start-360x640-day');
+    } else fails.push('360x640: page not ready');
     /* B — reduced and off: steady */
     for (const motion of ['reduced', 'off']) {
       if (!(await openOv('w=hubs', 1280, 800, false, motion))) { fails.push(`${motion}: page not ready`); continue; }
@@ -314,6 +336,68 @@ if (findBrowser() === null) {
         const fr = await frames(b, 2000);
         ok(fr === 0, `${tag}: B while the step blinks the map draws no frame (${fr} in 2 s)`);
         await shot(`way-step-${w}x${h}-${light}`);
+      }
+    }
+    /* B2 — a picked step blinks and names itself (a story step and a tower step; the world with story lines) */
+    for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+      for (const light of ['day', 'dark']) {
+        const tag = `pick ${w}x${h} ${light}`;
+        await b.size(w, h, touch);
+        await b.open(`way=deep&w=hubs&light=${light}`, 1500);
+        if (!(await b.until(`!!document.querySelector('[data-rg-map]') && !!window.__h && typeof window.__h.deep === 'string' && window.__h.deep !== '' && !!window.__h.tt`, 20000))) { fails.push(`${tag}: page not ready`); continue; }
+        await b.sleep(3500);
+        const story = await J(b, `Object.keys(window.__h.names).find((id) => window.__h.planOf(id).slice(1).some((k) => k.startsWith('travel:'))) ?? null`);
+        ok(story !== null, `${tag}: B2 a way with a story step exists`, story);
+        if (story === null) continue;
+        await b.eval(`window.__h.lead(${JSON.stringify(story)})`);
+        await b.sleep(2500);
+        for (const kind of ['travel', 'run']) {
+          const key = await J(b, `[...document.querySelectorAll('[data-world-way-show]')].map((e) => e.dataset.worldWayShow).find((k) => k.startsWith('${kind}:')) ?? null`);
+          ok(key !== null, `${tag}: B2 the strip has a ${kind} step`, key);
+          if (key === null) continue;
+          await b.eval(`document.querySelector('[data-world-way-show=${JSON.stringify(key)}]').scrollIntoView({ inline: 'center' })`);
+          await b.sleep(300);
+          ok(await press(b, `[data-world-way-show=${JSON.stringify(key)}]`, touch), `${tag}: B2 the ${kind} step can be picked`);
+          await b.until(`document.querySelector('[data-world-picked-name]')?.dataset.worldPickedName === ${JSON.stringify(key)}`, 4000);
+          await b.sleep(2500);
+          const got = await J(b, `(() => { const bl = document.querySelector('[data-rg-blink]'), nm = document.querySelector('[data-world-picked-name]'), chip = document.querySelector('[data-rg-name-chip="pick"]'), acc = document.querySelector('[data-world-picked] [data-world-way-home]'); const r = (e) => e === null ? null : e.getBoundingClientRect(), st = r(document.querySelector('.rg-stage')), c = r(chip); return { picked: window.__h.picked, blink: bl?.dataset.rgBlink ?? null, blinks: document.querySelectorAll('[data-rg-blink]').length, name: nm?.textContent ?? '', nameCut: nm === null ? true : nm.scrollWidth > nm.clientWidth + 1, chip: chip?.textContent ?? '', chipOn: c !== null && st !== null && c.width > 0 && c.left >= st.left - 1 && c.right <= st.right + 1 && c.top >= st.top - 1, accept: acc?.textContent ?? '' }; })()`);
+          ok(got.picked === key && got.blinks === 1 && (kind === 'travel' ? got.blink === 'lane:' + key.slice(7) : got.blink?.startsWith('ring:') === true), `${tag}: B2 the picked ${kind} step is what blinks (${got.blink})`, { got, key });
+          ok(got.name.length > 8 && !got.nameCut, `${tag}: B2 its kind and full name above its buttons ("${got.name}")`, got);
+          ok(got.chip.length > 0 && got.chipOn, `${tag}: B2 its name held on the map at the thing ("${got.chip}")`, got);
+          ok(/Przyjmij|Accept|übernehmen/.test(got.accept), `${tag}: B2 „Accept this way" among its buttons ("${got.accept}")`, got);
+          if (SHOTS !== null) {
+            for (const [phase, ms] of [['low', 0], ['high', 600]]) {
+              await b.eval(`(() => { for (const el of document.querySelectorAll('.rg-blink *')) for (const a of el.getAnimations()) { a.pause(); a.currentTime = ${ms}; } return 1; })()`);
+              await b.sleep(150);
+              await shot(`pick-${kind}-${phase}-${w}x${h}-${light}`);
+            }
+          }
+          await b.key('Escape');
+          await b.sleep(400);
+        }
+      }
+    }
+    /* A2 — accepted ways in Start: the best leads Learn, two more as rows under it; a row opens its way at its next step */
+    for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+      for (const light of ['day', 'dark']) {
+        const tag = `accepted ${w}x${h} ${light}`;
+        await b.size(w, h, touch);
+        await b.open(`saved=deep,p59,p63&w=hubs&seed=0.6&light=${light}`, 1500);
+        if (!(await b.until(`!!document.querySelector('[data-rg-map]') && !!window.__h && typeof window.__h.deep === 'string' && window.__h.deep !== '' && window.__h.ways().length === 3`, 20000))) { fails.push(`${tag}: page not ready`); continue; }
+        await b.sleep(3500);
+        ok(await openHouse(touch), `${tag}: A2 the invitation opens the house`);
+        const hb = await J(b, `(() => { const x = document.querySelector('[data-rg-house]'); if (!x) return null; const all = [...x.querySelectorAll('[data-rg-home-choice], [data-rg-home-sub]')]; return { order: all.map((e) => e.dataset.rgHomeChoice ?? 'way:' + e.dataset.rgHomeSub), learn: x.querySelector('[data-rg-home-choice=learn]')?.textContent ?? '', says: x.querySelector('[data-rg-home-choice=learn]')?.dataset.rgHomeSays ?? '', subs: [...x.querySelectorAll('[data-rg-home-sub]')].map((e) => ({ target: e.dataset.rgHomeSub, text: e.textContent, left: e.getBoundingClientRect().left })), learnLeft: x.querySelector('[data-rg-home-choice=learn]')?.getBoundingClientRect().left ?? 0, titled: all.filter((e) => e.hasAttribute('title')).length, cut: all.filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
+        ok(hb !== null && hb.says === 'way' && /Twoja droga|Your way|Dein Weg/.test(hb.learn) && /dalej|next|Nächstes/.test(hb.learn), `${tag}: A2 the best accepted way leads Learn ("${hb?.learn}")`, hb);
+        ok(hb !== null && hb.subs.length === 2 && hb.order[0] === 'learn' && hb.order[1].startsWith('way:') && hb.order[2].startsWith('way:') && hb.subs.every((x) => x.left > hb.learnLeft + 4), `${tag}: A2 two more accepted ways stand as rows under Learn (${hb?.order.join(' · ')})`, hb);
+        ok(hb !== null && hb.titled === 0 && hb.cut === 0, `${tag}: A2 full text, no native tooltip`, hb);
+        await shot(`start-accepted-${w}x${h}-${light}`);
+        if (light === 'dark' || hb === null || hb.subs.length === 0) continue;
+        const target = hb.subs[0].target;
+        ok(await press(b, `[data-rg-home-sub=${JSON.stringify(target)}]`, touch), `${tag}: A2 the row of ${target} can be pressed`);
+        await b.sleep(1500);
+        const after = await J(b, `({ target: window.__h.nav()?.target ?? null, sheet: window.__h.sheet, house: !!document.querySelector('[data-rg-house]') })`);
+        const first = await J(b, `window.__h.planOf(${JSON.stringify(target)})[0] ?? null`);
+        ok(after.target === target && after.sheet === first && !after.house, `${tag}: A2 the row opens that way at its next step (${after.target} · ${after.sheet})`, { after, first });
       }
     }
     const bad = b.problems.filter((x) => !/favicon|Failed to load resource/.test(x));

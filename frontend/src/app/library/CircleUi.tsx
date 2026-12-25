@@ -20,7 +20,7 @@ import { additionsTo, combine, type Combined } from './additions';
 import { CIRCLE_KIND, readByCircle, setsOfStores, statementData, statementEntry, statementOf, widerChoices, type CircleSets } from './circles';
 import { containerPath, openedLibraryKind, openedLibraryNames, openedLibraryRow, type OpenLibrary } from './library';
 import { kindOf, type LibEntry } from './libraryKinds';
-import { loadedStores, type LibraryStore } from './libraryStore';
+import { librariesForgottenEpoch, loadedStores, onLibrariesForgotten, type LibraryStore } from './libraryStore';
 import { parseMarkup } from './libraryMarkup';
 import { Blocks, PlaceFillsContext } from './markupView';
 
@@ -33,9 +33,11 @@ function MarkupBlock({ source, look }: { source: string; look: LibraryStore }) {
 
 /** The sets over every open store; recomputed when one changes (a store's revision moves with its peers'). */
 export function useCircles(store: Pick<LibraryStore, 'revision'> | null): CircleSets {
+  /* 2026-12-25 — after signing out the open stores are gone: the page draws again, without what narrower circles added */
+  const forgotten = useSyncExternalStore(onLibrariesForgotten, librariesForgottenEpoch, librariesForgottenEpoch);
   const stamp = loadedStores().map((s) => `${s.libraryId}:${s.revision}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => setsOfStores(loadedStores()), [stamp, store?.revision]);
+  return useMemo(() => setsOfStores(loadedStores()), [stamp, store?.revision, forgotten]);
 }
 
 export const circleName = (libraryId: string): string => openedLibraryNames().get(libraryId) ?? openedLibraryNames().get(libraryId.toLowerCase()) ?? '';
@@ -54,8 +56,10 @@ type ShowAs = { readonly here: string; readonly as: string | 'visitor' } | null;
 let showAsNow: ShowAs = null;
 const showAsListeners = new Set<() => void>();
 export const setShowAs = (next: ShowAs): void => { showAsNow = next; for (const l of showAsListeners) l(); };
+/* signing out ends „Show as …" too */
+onLibrariesForgotten(() => setShowAs(null));
 const onShowAs = (l: () => void) => { showAsListeners.add(l); return () => { showAsListeners.delete(l); }; };
-export const useShowAs = (): ShowAs => useSyncExternalStore(onShowAs, () => showAsNow);
+export const useShowAs = (): ShowAs => useSyncExternalStore(onShowAs, () => showAsNow, () => showAsNow);
 
 /**
  * Which collections the page reads now: every open one — or, while „Show as …" is on for this set, only what a reader of that

@@ -9,7 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { stepAction, stepMeta, stepText, type PanelCtx } from './WorldPanels';
+import { stepAction, stepMeta, stepName, stepText, type PanelCtx } from './WorldPanels';
 import { stepKey, type Timetable } from './wmNav';
 import type { PlanStep } from './wmPlan';
 import type { LevelRule } from './wmRuns';
@@ -296,6 +296,10 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
       const bar = found !== null && getComputedStyle(found).position === 'absolute' ? found : null;
       const rightGap = bar === null || bar === undefined ? 0 : [...bar.children].filter((c) => !(c as HTMLElement).classList.contains('cg-wm-stripmore')).reduce((n, c) => n + (c as HTMLElement).offsetWidth + 8, 0);
       const leftGap = (bar?.querySelector<HTMLElement>('.cg-wm-stripmore')?.offsetWidth ?? 0) + 8;
+      /* 2026-12-25 — a picked step says its name above its buttons: the pop wraps within the room beside the bar, and the chain makes
+         room for it below (it is never cut). */
+      b0.style.setProperty('--pop-max', `${Math.max(160, Math.round(wr.width - leftGap - rightGap))}px`);
+      w.style.setProperty('--pop-h', `${Math.round(b0.offsetHeight)}px`);
       const half = b0.offsetWidth / 2;
       const x = Math.max(half + leftGap, Math.min(wr.width - half - rightGap, cx));
       b0.style.left = `${Math.round(x)}px`;
@@ -332,27 +336,30 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
         <div className="cg-wm-stepwrap" ref={wrap}>
           {ctx.canLearn && anchor !== null && (
             <div className="cg-wm-steppop" ref={pop} {...(pickedPart === undefined ? {} : { 'data-world-picked': stepKey(pickedPart.step) })}>
+              {/* The name stands in its own slot and every branch is one row of buttons: the row and its first button stay the same
+                  elements when a pick ends, so the go button's autoFocus does not take the focus Escape gives back to the step. */}
+              {pickedPart !== undefined && <PickedName step={pickedPart.step} ctx={ctx} />}
               {pickedPart === undefined ? (
                 next !== undefined && (
-                  <>
+                  <span className="cg-wm-steprow">
                     <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} title={stepText(next, ctx)} data-world-next-go={next.kind}>{t('cogitaWorld.way.start')} ▶</button>
                     <DirectButton d={direct?.(next) ?? null} t={t} />
                     <HomeButton home={home} t={t} />
-                  </>
+                  </span>
                 )
               ) : pickedPart.state === 'skipped' ? (
-                <>
+                <span className="cg-wm-steprow">
                   {onRestore !== undefined && <button type="button" className="wk-btn" onClick={() => { setPicked(null); onRestore(pickedPart.step); }} title={t('cogitaWorld.way.partOf', { n: nAt(stepKey(pickedPart.step)), all })} data-world-picked-restore={stepKey(pickedPart.step)}>{t('cogitaWorld.way.restore')}</button>}
                   <button type="button" className="cg-wm-wayx" onClick={() => setPicked(null)} aria-label={t('cogitaWorld.panel.close')} data-world-picked-close="">×</button>
-                </>
+                </span>
               ) : (
-                <>
+                <span className="cg-wm-steprow">
                   <button type="button" className="wk-btn cg-wm-go" onClick={() => { setPicked(null); onGo(pickedPart.step); }} title={stepText(pickedPart.step, ctx)} data-world-picked-go={stepKey(pickedPart.step)}>{t('cogitaWorld.way.goHere')} ▶</button>
                   <DirectButton d={direct?.(pickedPart.step) ?? null} t={t} onBefore={() => setPicked(null)} />
                   {onSkip !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={() => { setPicked(null); onSkip(pickedPart.step); }} title={t('cogitaWorld.way.skipSays')} data-world-picked-skip={stepKey(pickedPart.step)}>{t('cogitaWorld.way.skip')} ↷</button>}
                   <HomeButton home={home} t={t} />
                   <button type="button" className="cg-wm-wayx" onClick={() => setPicked(null)} aria-label={t('cogitaWorld.panel.close')} data-world-picked-close="">×</button>
-                </>
+                </span>
               )}
             </div>
           )}
@@ -419,6 +426,13 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
 function DirectButton({ d, t, onBefore }: { d: { readonly label: string; readonly go: () => void } | null; t: PanelCtx['t']; onBefore?: () => void }) {
   if (d === null) return null;
   return <button type="button" className="wk-btn wk-btn-line" onClick={() => { onBefore?.(); d.go(); }} title={t('cogitaWorld.way.directSays')} data-world-direct="">{d.label} ⏭</button>;
+}
+
+/** 2026-12-25 (the owner: "when I have clicked a tower or a path, then the name … should be displayed") — the picked step's kind and full
+    name above its buttons (it wraps, never cut). */
+function PickedName({ step, ctx }: { step: PlanStep; ctx: PanelCtx }) {
+  const n = stepName(step, ctx);
+  return <p className="cg-wm-stepname" data-world-picked-name={stepKey(step)}><span className="cg-wm-stepname-kind">{n.kind}</span> <span className="cg-wm-stepname-name">{n.name}</span></p>;
 }
 
 /** The house of the map (own strokes, in the colour of the text) — where saved ways are kept. */

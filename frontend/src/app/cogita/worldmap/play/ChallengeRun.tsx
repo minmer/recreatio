@@ -23,8 +23,9 @@
  *              map") — the circle and its pause are gone: "‹ Map" (or Escape) ends the run as a retreat with nothing lost (an answer
  *              on the card is taken on) and the host's map comes back at once (`onClose`, no end page)
  *   pick       2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — the host's
- *              `pick` (a double click / tap on a guardian in its arena, or his chip's button): he asks next (preferGuardian); with
- *              no answer given yet at once (the open question does not count), after an answer once "Dalej" is tapped
+ *              `pick` (a double click / tap on a guardian in its arena, or his chip's button): he asks next (preferGuardian).
+ *              2026-12-25 (owner: "the question should be the same") — the open question never changes by a pick: he asks after
+ *              its answer and "Dalej" (the host marks him meanwhile); the one asking now cannot be picked; during a moment at once
  *   end        all came over: calm, the learner's own time · a retreat from the host or tries spent: what is won, at most
  *              two close lines ("Isaak: only 1 question was missing."), the first button learns exactly what was missing, the time
  *   repeat     2026-12-25 (owner) — a repetition round (target `repeat`): the same screen and flow with only the guardians who have
@@ -207,6 +208,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const answeredRef = useRef<null | 'right' | 'wrong'>(null);
   const setAnswered = (a: null | 'right' | 'wrong'): void => { answeredRef.current = a; setAnsweredNow(a); };
   const [away, setAway] = useState(false);
+  /** 2026-12-25 — the answer's reaction (right / wrong) plays: the card stays seen, held (the spark starts on it). */
+  const [hold, setHold] = useState(false);
   const busy = useRef(false);
   const [end, setEnd] = useState<End | null>(null);
   const endRef = useRef<End | null>(null);
@@ -229,13 +232,15 @@ export function ChallengeRun(p: ChallengeRunProps) {
     return byKey.get(key) ?? null;
   };
 
-  /* The host shows its moment; the question screen stays mounted but unseen. */
+  /* The host shows its moment; the question screen stays mounted but unseen. 2026-12-25 (owner: the spark starts at the answer) — the
+     answer's own reaction (right / wrong) keeps the card seen and held: the spark leaves the answer on it; the rest (gather, gave way)
+     shows its line where the card stood. */
   const moment = async (m: MapMoment): Promise<MomentEnd | void> => {
     const show = showRef.current;
     if (show === undefined) return undefined;
     busy.current = true;
-    setAway(true);
-    try { return await show(m); } catch { return undefined; } finally { busy.current = false; if (alive.current && endRef.current === null) setAway(false); }
+    if (m.kind === 'right' || m.kind === 'wrong') setHold(true); else setAway(true);
+    try { return await show(m); } catch { return undefined; } finally { busy.current = false; if (alive.current && endRef.current === null) { setAway(false); setHold(false); } }
   };
 
   const finish = (how: End['how'], s: ChallengeState): void => {
@@ -391,10 +396,12 @@ export function ChallengeRun(p: ChallengeRunProps) {
     });
   };
 
-  /* 2026-12-25 (owner) — a guardian picked in the host's arena asks next: with no answer given yet at once (the open question does
-     not count), after an answer with "Dalej" (the preference waits in the answer's state); during a moment the host ends it with
-     { prefer } instead. An answer just given reaches the run after its verdict is painted (CardFace `afterPaint`): the pick is
-     decided after that picture too, so it never takes a verdict for an open question. */
+  /* 2026-12-25 (owner: "after double-clicking of a guardian, the question should be the same, so that there's not the possibility to
+     change the question by double-clicking the guardian") — a guardian picked in the host's arena only decides who asks NEXT: the
+     open question (its card, its variant, its order of options) never changes; he asks after its answer and "Dalej" (the preference
+     waits in the state, or in the answer's state when one is on the card). A pick of the one who asks now does nothing. During a
+     moment the host ends it with { prefer } instead (he steps forward at once). An answer just given reaches the run after its verdict
+     is painted (CardFace `afterPaint`): the pick is decided after that picture too, so it lands in the answer's state. */
   const pickN = useRef(p.pick?.n ?? 0);
   useEffect(() => {
     const pk = p.pick;
@@ -402,8 +409,10 @@ export function ChallengeRun(p: ChallengeRunProps) {
     pickN.current = pk.n;
     afterPaint(() => {
       if (!alive.current || endRef.current !== null || leaving.current) return;
+      if (!busy.current && shownRef.current?.ask.tower === pk.tower) return;
       took({ prefer: pk.tower });
-      if (answeredRef.current === null && !busy.current && shownRef.current !== null) void goOn(csRef.current!);
+      const pd = pending.current;
+      if (pd !== null) setComing(pd.next.done ? null : nextAsk(world, pd.next));
     });
   }, [p.pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every pick once
 
@@ -462,7 +471,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const whoLine = [t('cogitaChallenge.ask.left', { count }), warm > 0 ? t('cogitaArena.chip.strength', { count: warm }) : ''].filter((x) => x !== '').join(' · ');
   return (
     <div className="cg-ch-run" ref={runEl} data-ch-run="ask" data-ch-answered={answered ?? undefined}>
-      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} away={away}
+      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} away={away} hold={hold}
         back={{ word: t('cogitaChallenge.ask.back'), label: t('cogitaChallenge.ask.backLabel') }} onBack={leave}
         status={t('cogitaChallenge.ask.status', { name, count })}
         who={{ title: t('cogitaChallenge.ask.who', { name }), line: whoLine }}
@@ -485,9 +494,10 @@ export function ChallengeRun(p: ChallengeRunProps) {
 
 /**
  * The quiet line the host shows during a moment (a tap on it, Enter, Space or Escape skips). The host places it and resolves the
- * moment with `onEnd` (also on a tap on its arena, on its own timer, on a picked guardian).
+ * moment with `onEnd` (also on a tap on its arena, on its own timer, on a picked guardian). `quiet` (2026-12-25: the answer's own
+ * reaction, the card stays seen): the host shows it to screen readers only, so its button leaves the tab order (the keys still skip).
  */
-export function ChallengeMoment({ moment, onEnd }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void }) {
+export function ChallengeMoment({ moment, onEnd, quiet = false }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean }) {
   const t = useT();
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
@@ -499,7 +509,7 @@ export function ChallengeMoment({ moment, onEnd }: { readonly moment: MapMoment;
   }, [onEnd]);
   return (
     <div className="cg-ch-moment" data-ch-moment={moment.kind}>
-      <button type="button" className="cg-ch-moment-skip" aria-label={`${moment.line}. ${t('cogitaChallenge.moment.skip')}`} onClick={() => onEnd('continue')}>
+      <button type="button" className="cg-ch-moment-skip" aria-label={`${moment.line}. ${t('cogitaChallenge.moment.skip')}`} onClick={() => onEnd('continue')} tabIndex={quiet ? -1 : undefined}>
         <span className="cg-ch-moment-line" role="status">{moment.line}</span>
       </button>
     </div>

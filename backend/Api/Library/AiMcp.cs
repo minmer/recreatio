@@ -280,6 +280,7 @@ public sealed partial class AiMcpTools
         "liturgy" => $"{app}/#/workspace/library/{Ids.ToText(item.From.LibraryId)}/resource/{item.Id}",
         "books" => $"{app}/#/workspace/library/{Ids.ToText(item.From.LibraryId)}/{item.Id}",
         "writing" => $"{app}/#/workspace/scriptorium/{Ids.ToText(item.From.LibraryId)}/{item.Id}",
+        "studio" => $"{app}/#/workspace/cantorium/{Ids.ToText(item.From.LibraryId)}/{item.Id}",
         _ => $"{app}/#/workspace/knowledge/{Ids.ToText(item.From.LibraryId)}/wpisy/{item.Id}"
     };
 

@@ -40,7 +40,7 @@ export type PublishedAs = 'explicit' | 'implicit';
  * 2026-10-23 — und `writing`: ein Skryptorium (Texte, Wygłoszenia, Projekte,
  * eigene Rodzaje tekstów); die Bibliothek hält seitdem nur Quellen.
  */
-export type LibraryKind = 'books' | 'knowledge' | 'writing' | 'liturgy' | 'notes';
+export type LibraryKind = 'books' | 'knowledge' | 'writing' | 'liturgy' | 'notes' | 'studio';
 
 /**
  * 2026-12-25 (package 5) — MY NOTES (`notes`): a collection only in a personal area, one per area, only for its person. Every entry
@@ -49,6 +49,11 @@ export type LibraryKind = 'books' | 'knowledge' | 'writing' | 'liturgy' | 'notes
  */
 export const NOTES_KIND = 'notes';
 export const NOTE_ROW_KIND = 'note';
+/**
+ * 2026-12-25 — THE CANTORIUM (`studio`, 0160, documentation/CANTORIUM.md): recordings and everything done to them, one per area. Its rows
+ * never reach the lists of the other parts (`shownLibraryRow` leaves them out); the Cantorium reads them with `studioRows()`.
+ */
+export const STUDIO_KIND = 'studio';
 /** The kinds that are shown. A kind this browser does not know (a newer service) is not shown at all. */
 const SHOWN_KINDS: ReadonlySet<string> = new Set(['books', 'knowledge', 'writing', 'liturgy']);
 /** Rows from before 0110 carry no kind: they are libraries. */
@@ -73,7 +78,7 @@ export interface LibraryRow {
 }
 
 /** The kinds a list shows (every kind but my notes). */
-export type ShownKind = Exclude<LibraryKind, 'notes'>;
+export type ShownKind = Exclude<LibraryKind, 'notes' | 'studio'>;
 /**
  * The kind of a listed row. Only rows that `loadLibraries` lets through come here (`shownLibraryRow`): a row without a kind is from
  * before 0110 and a library; my notes and kinds this browser does not know never reach a list (2026-12-25).
@@ -122,12 +127,17 @@ export const loadLibraries = async (from: From = 'service'): Promise<{ libraries
   /* 2026-12-25 — my notes stay out of every list (`notesRowOf`), and so does a kind this browser does not know. */
   notesRows.clear();
   for (const row of list.libraries) if (row.kind === NOTES_KIND) notesRows.set(row.areaId.toLowerCase(), row);
+  studioRowsNow.length = 0;
+  for (const row of list.libraries) if (row.kind === STUDIO_KIND) studioRowsNow.push(row);
   return { ...list, libraries: list.libraries.filter(shownLibraryRow) };
 };
 
 /** 2026-12-25 — the notes collection of a personal area, as the last list named it (only its person ever gets it). */
 const notesRows = new Map<string, LibraryRow>();
 export const notesRowOf = (areaId: string): LibraryRow | undefined => notesRows.get(areaId.toLowerCase());
+/** 2026-12-25 — the Cantoria (`studio`) this account may read, as the last list named them (one per area). */
+const studioRowsNow: LibraryRow[] = [];
+export const studioRows = (): readonly LibraryRow[] => studioRowsNow;
 export const isNotesLibrary = (libraryId: string): boolean => [...notesRows.values()].some((r) => r.libraryId.toLowerCase() === libraryId.toLowerCase());
 
 /** 0109 — die Namen, die dieser Tab schon geöffnet hat (für die Suche, Ctrl K); nur im Speicher. */
@@ -154,8 +164,8 @@ export const partOf = (row: { readonly kind?: string | null }): PartView => (lib
 
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
 export const containerPath = (libraryId: string, ...trail: readonly string[]): string =>
-  viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : 'library', libraryId, ...trail);
-export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); notesRows.clear(); };
+  viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : openedLibraryKind(libraryId) === STUDIO_KIND ? 'cantorium' : 'library', libraryId, ...trail);
+export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); notesRows.clear(); studioRowsNow.length = 0; };
 
 export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
   /* 2026-12-20 — nebeneinander (jeder Bereich kostete eine Frage, eine nach der anderen), und die Schlüssel zuerst aus der Abschrift. */
@@ -168,7 +178,7 @@ export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<
       // Nicht lesbar — die Bibliothek steht trotzdem da, ohne Namen.
     }
     openedNames.set(row.libraryId, name);
-    openedKinds.set(row.libraryId, libraryKindOf(row));
+    openedKinds.set(row.libraryId, row.kind === STUDIO_KIND ? STUDIO_KIND : libraryKindOf(row));
     openedRows.set(row.libraryId, row);
     if (row.writes) openedWrites.add(row.libraryId); else openedWrites.delete(row.libraryId);
     return { ...row, name };
@@ -186,7 +196,7 @@ export async function createLibrary(ring: Ring, areaId: string, name: string, ki
   if (kind === 'notes') return createNotes(ring, areaId);
   const libraryId = newId();
   const { epoch, key } = await newest(ring, areaId);
-  const fallback = kind === 'knowledge' ? 'Baza wiedzy' : kind === 'writing' ? 'Skryptorium' : kind === 'liturgy' ? 'Liturgia' : 'Biblioteka';
+  const fallback = kind === 'knowledge' ? 'Baza wiedzy' : kind === 'writing' ? 'Skryptorium' : kind === 'liturgy' ? 'Liturgia' : kind === STUDIO_KIND ? 'Cantorium' : 'Biblioteka';
   await call('/workspace/libraries', {
     method: 'POST',
     body: JSON.stringify({ libraryId, areaId, epoch, kind, nameSealed: toBase64Url(await sealText(key, nameAad(libraryId), name.trim() || fallback)) })

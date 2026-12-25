@@ -10,6 +10,7 @@
  */
 
 import { freeKey } from '../areas/areaJson';
+import { readBlueprintCircles } from '../library/blueprintCircles';
 import { describe, keyLines, pretty, textNode, type JsonNode } from '../core/jsonTree';
 import { PROFILE_KINDS, type ProfileKind } from '../areas/profile';
 import { t } from '../core/i18n';
@@ -305,6 +306,8 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
     const pagesBy = readPagesBy(r.pagesBy, at, warnings);
     const extra = readExtra(r.extra, at, warnings);
     const things = readThings(r.things, at, warnings);
+    /* 2026-12-25 (order „Circles", package 7) — the circles a group of this kind brings, as data (`library/blueprintCircles.ts`). */
+    const circles = readBlueprintCircles(r.circles, has(r, 'positions') ? list(r.positions).map(str).filter((k) => k !== '') : positions.map((p) => p.key), at, warnings);
     blueprints.push({
       key, name: name.slice(0, 120),
       ...(KINDS.has(str(r.kind)) ? { kind: str(r.kind) as ProfileKind } : {}),
@@ -316,6 +319,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       ...(readWords(r.words) === undefined ? {} : { words: readWords(r.words) }),
       ...(KEY.test(str(r.under)) ? { under: str(r.under) } : {}),
       ...(things === undefined ? {} : { things }),
+      ...(circles === undefined ? {} : { circles }),
       ...(str(r.rename) === '' ? {} : { rename: str(r.rename).slice(0, 60) })
     });
   }

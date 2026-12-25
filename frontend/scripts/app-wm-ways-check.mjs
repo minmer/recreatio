@@ -16,11 +16,13 @@
  *     A. the strip starts at the left (1280×800 mouse, 390×844 and 360×640 touch); only a longer way scrolls; a later current step stands
  *        in the middle; a short way does not scroll; the buttons above a step stay inside the strip;
  *     B. a step picked (a real click / tap) is ringed on the map and drawn as a chosen tower (its foundation), framed above the strip,
- *        the pop offers go / skip / save and points at the step, the invitation steps aside; Escape lets go and gives the focus back; a
+ *        the pop names it (kind and full name above its buttons, never cut) and its name is held on the map at the thing; the pop offers
+ *        go / skip / „Accept this way" and points at the step, the invitation steps aside; Escape lets go and gives the focus back; a
  *        keyboard pick puts the focus on the pop;
- *     C. saved ways: the house's „Learn" follows the best one (a review first) and the invitation at the house says the way goes on;
- *        the house lists no ways — the travel book does (steps left, the best marked), a row shows how its way is built and the map takes
- *        it; remove; „Learn" takes the way and starts its step; „Save" toggles the running way (2026-12-25: the house is three choices).
+ *     C. accepted (saved) ways: the house's „Learn" follows the best one (a review first) and the invitation at the house says the way
+ *        goes on; the house shows no list — at most two more accepted ways as rows under „Learn" (app-wm-home-check) —, the travel book
+ *        lists them (steps left, the best marked), a row shows how its way is built and the map takes it; remove; „Learn" takes the way
+ *        and starts its step; „Accept this way" toggles the running way (2026-12-25: the house is three parts, one under the other).
  *
  * No browser found: the browser part FAILS — unless NO_BROWSER=1 (then it is skipped). SHOTS=<dir> also writes PNGs.
  *   node scripts/app-wm-ways-check.mjs
@@ -177,7 +179,11 @@ if (findBrowser() === null) {
       await b.sleep(2600);
       const p = await b.eval(`(() => { const L = window.__h.layer, card = document.querySelector('.cg-wm-waycard').getBoundingClientRect(), st = document.querySelector('.rg-stage').getBoundingClientRect(), pop = document.querySelector('[data-world-picked]'); return { mark: L.mark, chain: L.chain ? L.chain.tower : null, next: L.next, invite: !!document.querySelector('[data-rg-next-invite]'), spot: window.__h.spotOfStep(${JSON.stringify(key)}), card: card.top, stage: [st.left, st.top, st.right], pop: pop ? pop.dataset.worldPicked : null, go: !!document.querySelector('[data-world-picked-go]'), skip: !!document.querySelector('[data-world-picked-skip]'), home: !!document.querySelector('[data-world-way-home]'), open: document.querySelector('[data-rg-open]')?.dataset.rgOpen ?? '' }; })()`);
       ok(p.mark !== null && p.chain === place && p.next === null, `${tag}: the picked tower is ringed and drawn as a chosen tower (its foundation), the next step's light waits`, { mark: p.mark, chain: p.chain, next: p.next });
-      ok(p.pop === key && p.go && p.skip && p.home, `${tag}: the pop offers go / skip / save for the picked step`, p);
+      ok(p.pop === key && p.go && p.skip && p.home, `${tag}: the pop offers go / skip / „Accept this way" for the picked step`, p);
+      const nm = await b.eval(`(() => { const n = document.querySelector('[data-world-picked] [data-world-picked-name]'), chip = document.querySelector('[data-rg-name-chip="pick"]'), pop = document.querySelector('.cg-wm-steppop').getBoundingClientRect(), card = document.querySelector('.cg-wm-waycard').getBoundingClientRect(); return { key: n?.dataset.worldPickedName ?? null, text: n?.textContent ?? '', cut: n === null || n.scrollWidth > n.clientWidth + 1, place: window.__h.names[${JSON.stringify(place)}], chip: chip?.textContent ?? '', chipKey: chip?.dataset.rgPickName ?? null, inside: pop.left >= card.left - 1 && pop.right <= card.right + 1, home: document.querySelector('[data-world-way-home]')?.textContent ?? '' }; })()`);
+      ok(nm.key === key && nm.text.includes(nm.place) && !nm.cut && nm.inside, `${tag}: the pop names the picked step in full above its buttons (${nm.text})`, nm);
+      ok(nm.chip === nm.place && nm.chipKey === `step:${key}`, `${tag}: the picked tower's name is held on the map at it`, nm);
+      ok(/Przyjmij tę drogę|Accept this way|Diesen Weg übernehmen/.test(nm.home), `${tag}: the save button reads „Accept this way" (${nm.home})`, nm);
       ok(!p.invite && p.open === '', `${tag}: no box and no invitation cover the map while a step is picked`, { invite: p.invite, open: p.open });
       ok(p.spot !== null && p.spot.y < p.card && p.spot.y > p.stage[1] && p.spot.x > p.stage[0] && p.spot.x < p.stage[2], `${tag}: the camera frames the picked tower in the free part above the strip`, p);
       const tip = await b.eval(`(() => { const pop = document.querySelector('.cg-wm-steppop'), li = document.querySelector('[data-world-way-part=${JSON.stringify(key)}]'); const a = pop.getBoundingClientRect(), q = li.getBoundingClientRect(); return { aim: a.left + a.width / 2 + parseFloat(pop.style.getPropertyValue('--tip') || '0'), step: q.left + q.width / 2 }; })()`);

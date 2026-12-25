@@ -582,3 +582,7 @@ audio.lib-music-view { inline-size: 100%; }
 .lib-circle-preview { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; min-width: 0; overflow-wrap: anywhere; }
 .lib-circle-preview p { margin: 0; }
 .lib-left-version { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font: inherit; padding: var(--wk-space-2); border: 1px dotted var(--wk-line); border-radius: var(--wk-radius-sm); }
+/* 2026-12-25 (order „Circles", package 6) — tidy up: the fields only the old twin has, one per line */
+.lib-tidy-fields { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-1) 0; padding: var(--wk-space-1) var(--wk-space-2); border: 1px dotted var(--wk-line); border-radius: var(--wk-radius-sm); min-width: 0; }
+.lib-tidy-fields > legend { padding: 0 var(--wk-space-1); }
+.lib-tidy .wk-table td, .lib-tidy .wk-table th { overflow-wrap: anywhere; }
