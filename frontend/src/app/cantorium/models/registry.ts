@@ -142,7 +142,7 @@ export const MODELS: readonly ModelEntry[] = [
   },
   {
     id: 'pc-nsf-hifigan', task: 'vocoder', name: 'PC-NSF-HiFiGAN', version: '44.1k-hop512-128bin-2025.02', licence: 'CC-BY-NC-SA-4.0',
-    codeLicence: 'Apache-2.0', nonCommercial: true, by: 'OpenVPI (DiffSinger Community)', homepage: 'https://openvpi.github.io/vocoders/',
+    codeLicence: 'MIT', nonCommercial: true, by: 'OpenVPI (DiffSinger Community)', homepage: 'https://openvpi.github.io/vocoders/',
     licenceUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
     files: [
       {
@@ -188,7 +188,7 @@ export const MODELS: readonly ModelEntry[] = [
     fallback: 'spectral-gating', backend: 'wasm', set: 'default', available: true
   },
   {
-    id: 'mms-fa', task: 'align', name: 'MMS forced aligner (300M)', version: 'mms-300m-1130 / ONNX q4', licence: 'CC-BY-NC-4.0', codeLicence: 'CC-BY-NC-4.0',
+    id: 'mms-fa', task: 'align', name: 'MMS forced aligner (300M)', version: 'mms-300m-1130 / ONNX q4', licence: 'CC-BY-NC-4.0', codeLicence: 'MIT',
     nonCommercial: true, by: 'Meta AI (Massively Multilingual Speech); converted by Mahmoud Ashraf; ONNX by onnx-community',
     homepage: 'https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner', licenceUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
     files: [{

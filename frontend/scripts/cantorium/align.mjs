@@ -1,0 +1,351 @@
+/**
+ * 2026-12-25 — CHECK AREA `align` (documentation/CANTORIUM.md §11.2): score alignment, free mode, key detection, measures and the
+ * full analysis pipeline, on synthetic sung takes with known truth (`bench/synthVoice.ts`).
+ *
+ *   alignment   100 % of the sung notes mapped to the right written note on clean renders (rubato ±100 ms, per-note timing
+ *               errors ±40 ms and detune ±30 ct, legato, consonant onsets, breaths between phrases) in three ranges; median vowel-
+ *               onset error ≤ 20 ms; the 90th percentile written down;
+ *   robustness  a skipped note, an extra note, a late entry (300 ms), a repeated pitch split at its consonants, nasal consonants,
+ *               a held note cut short — measured;
+ *   free mode   12 notes with vibrato → 12 notes; a G major melody → G major;
+ *   measures    pitch error = injected detune ±3 ct; onset = injected timing error ±10 ms;
+ *   pipeline    a 3-minute 48 kHz take (≈ 300 notes) analysed end to end ≤ 15 s, the stage times as rows.
+ *
+ * While the pitch tracker and the features (agent "pitch") are stubs, the alignment rows run on a stand-in built here: the
+ * synthesiser's own pitch truth with a little noise, and frame features from the audio. The row "f0 source" says which was used.
+ */
+
+const ALIGN_SR = 48000;
+
+/** A seeded generator (mulberry32). */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const CONS_MS = { s: 100, sz: 120, t: 50, k: 55, p: 45, m: 70, n: 70, l: 60, w: 60 };
+const isStub = (e) => e instanceof Error && /not built yet/.test(e.message);
+
+/**
+ * A melody: written notes (beats) and how they are sung. `spec` items: { midi, beats, cons?, legato?, rest? (beats after) }.
+ * Returns the synth notes, the written targets (session times = take time + offset) and the truth per written note.
+ */
+function makeTake(spec, o = {}) {
+  const bpm = o.bpm ?? 100, spb = 60 / bpm, lead = o.lead ?? 0.6, offset = o.offset ?? 0;
+  const r = rng(o.seed ?? 3);
+  const rubato = o.rubato ?? 0.1, jitter = o.jitter ?? 0.04, detuneMax = o.detune ?? 30;
+  const ph = r() * 6.28;
+  const rub = (t) => rubato * (0.7 * Math.sin((2 * Math.PI * t) / 9 + ph) + 0.3 * Math.sin((2 * Math.PI * t) / 3.7 + 2 * ph));
+  let t = lead;
+  const written = spec.map((n) => {
+    const w = { ...n, start: t, end: t + n.beats * spb };
+    t = w.end + (n.rest ?? 0) * spb;
+    return w;
+  });
+  /* Sung onsets: written + rubato + jitter (monotonic, at least 120 ms apart). */
+  const onsets = [];
+  written.forEach((w, i) => {
+    let on = w.start + rub(w.start) + (o.timing?.[i] ?? (r() * 2 - 1) * jitter) + (o.late?.[i] ?? 0);
+    if (i > 0) on = Math.max(on, onsets[i - 1] + 0.12);
+    onsets.push(on);
+  });
+  const detunes = written.map((_, i) => o.detunes?.[i] ?? Math.round((r() * 2 - 1) * detuneMax));
+  const synth = [];
+  const truth = [];
+  for (let i = 0; i < written.length; i += 1) {
+    const w = written[i];
+    if (o.skip?.includes(i)) { truth.push(null); continue; }
+    const next = written[i + 1];
+    const nextOn = i + 1 < written.length ? onsets[i + 1] : Infinity;
+    const nextCons = next?.cons === undefined ? 0 : (CONS_MS[next.cons] ?? 70) / 1000;
+    let end;
+    if (next !== undefined && next.legato === true && next.cons === undefined && (w.rest ?? 0) === 0 && !o.skip?.includes(i + 1)) end = nextOn;
+    else if ((w.rest ?? 0) > 0 || next === undefined) end = w.end + rub(w.end) - 0.05;
+    else end = nextOn - nextCons - 0.04;
+    if (o.cut?.[i] !== undefined) end = onsets[i] + o.cut[i];
+    end = Math.max(end, onsets[i] + 0.1);
+    const note = { midi: w.midi, start: onsets[i], end, vowel: w.vowel ?? 'a', detune: detunes[i] };
+    if (w.cons !== undefined) { note.consonant = w.cons; note.consonantMs = CONS_MS[w.cons] ?? 70; }
+    synth.push(note);
+    truth.push({ on: onsets[i], pre: w.cons === undefined ? onsets[i] : onsets[i] - (CONS_MS[w.cons] ?? 70) / 1000, end, detune: detunes[i], timing: onsets[i] - w.start, midi: w.midi });
+  }
+  for (const x of o.extra ?? []) synth.push(x);
+  synth.sort((a, b) => a.start - b.start);
+  const targets = written.map((w, i) => ({
+    id: `P1/1/${i}`, index: i, start: w.start + offset, end: w.end + offset, startQ: 0, endQ: 0, midi: w.midi, measure: 1, beat: 1, lyric: `la${i}`
+  }));
+  return { synth, targets, truth, written };
+}
+
+/** A stand-in f0 track from the synthesiser's truth (±1 ct noise) and features from the audio. */
+function standIn(audio, sr, truth) {
+  const hop = 0.005;
+  const n = truth.cents.length;
+  const r = rng(11);
+  const cents = new Float32Array(n), voiced = new Float32Array(n), conf = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const c = truth.cents[i];
+    if (Number.isNaN(c)) { cents[i] = NaN; continue; }
+    cents[i] = c + (r() - 0.5) * 2;
+    voiced[i] = 1; conf[i] = 1;
+  }
+  const rmsDb = new Float32Array(n), zcr = new Float32Array(n), cls = new Uint8Array(n), onset = new Float32Array(n);
+  const half = Math.round(0.006 * sr);
+  for (let i = 0; i < n; i += 1) {
+    const c = Math.round(i * hop * sr);
+    let e = 0, z = 0, cnt = 0;
+    for (let k = Math.max(1, c - half); k < Math.min(audio.length, c + half); k += 1) { e += audio[k] * audio[k]; if ((audio[k] >= 0) !== (audio[k - 1] >= 0)) z += 1; cnt += 1; }
+    rmsDb[i] = cnt > 0 && e > 0 ? 10 * Math.log10(e / cnt) : -120;
+    zcr[i] = cnt > 0 ? (z / cnt) * sr : 0;
+    cls[i] = !Number.isNaN(cents[i]) ? 1 : rmsDb[i] < -58 ? 0 : zcr[i] > 2500 ? 2 : 3;
+  }
+  for (let i = 0; i < n; i += 1) onset[i] = Math.max(0, Math.min(1, (rmsDb[i] - rmsDb[Math.max(0, i - 3)]) / 20));
+  const zeros = new Float32Array(n);
+  const track = { hop, a4: 440, cents, voiced, conf, source: 'truth+noise' };
+  const features = { hop, rmsDb, peakDb: rmsDb, flatness: zeros, zcr, hf: zeros, sibDb: zeros, lowDb: zeros, flux: onset, onset, cls };
+  return { track, features };
+}
+
+/** Evaluate an alignment against the truth of the written notes. */
+function score(al, truth) {
+  const byId = new Map(al.notes.map((n) => [n.id, n]));
+  let sung = 0, right = 0;
+  const onsetErr = [];
+  const wrong = [];
+  truth.forEach((tr, i) => {
+    if (tr === null) return;
+    sung += 1;
+    const n = byId.get(`t${i}`);
+    if (n === undefined) { wrong.push(`t${i} missing`); return; }
+    const ov = Math.min(n.end, tr.end) - Math.max(n.start, tr.on);
+    if (ov >= 0.5 * (tr.end - tr.on)) { right += 1; onsetErr.push(Math.abs(n.start - tr.on) * 1000); }
+    else wrong.push(`t${i} at ${n.start.toFixed(3)}–${n.end.toFixed(3)} (truth ${tr.on.toFixed(3)}–${tr.end.toFixed(3)})`);
+  });
+  const extras = al.notes.filter((n) => n.target === null).length;
+  return { sung, right, onsetErr, wrong, extras };
+}
+
+const quant = (v, q) => { if (v.length === 0) return NaN; const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.round(q * (s.length - 1)))]; };
+
+/* The melodies. */
+const PHRASES = [
+  [
+    { midi: 0, beats: 1 }, { midi: 2, beats: 1, cons: 't' }, { midi: 4, beats: 1, legato: true }, { midi: 5, beats: 0.5, cons: 'm' },
+    { midi: 7, beats: 0.5, legato: true }, { midi: 9, beats: 1, cons: 's' }, { midi: 7, beats: 1, legato: true }, { midi: 4, beats: 2, cons: 'l', rest: 1 }
+  ],
+  [
+    { midi: 5, beats: 1, cons: 'p' }, { midi: 5, beats: 1, cons: 'k' }, { midi: 4, beats: 0.5, legato: true }, { midi: 2, beats: 0.5, legato: true },
+    { midi: 0, beats: 1, cons: 'n' }, { midi: 2, beats: 1, cons: 'sz' }, { midi: 4, beats: 1.5, legato: true }, { midi: 2, beats: 1.5, cons: 't', rest: 1 }
+  ],
+  [
+    { midi: 7, beats: 1, cons: 's' }, { midi: 9, beats: 0.5, legato: true }, { midi: 11, beats: 0.5, legato: true }, { midi: 12, beats: 1, cons: 'k' },
+    { midi: 11, beats: 1, cons: 'w' }, { midi: 9, beats: 1, legato: true }, { midi: 7, beats: 1, cons: 'p' }, { midi: 0, beats: 3, cons: 'm' }
+  ]
+];
+const melodyAt = (base) => PHRASES.flat().map((n) => ({ ...n, midi: base + n.midi }));
+
+export async function run(kit) {
+  const A = kit.APP;
+  const m = await kit.bundle(`
+    export { alignToScore } from '${A}cantorium/dsp/align';
+    export { freeNotes, detectKey, snapTargets } from '${A}cantorium/dsp/freeNotes';
+    export { measureNotes } from '${A}cantorium/dsp/measure';
+    export { analyseTake } from '${A}cantorium/dsp/pipeline';
+    export { decompose } from '${A}cantorium/dsp/decompose';
+    export { trackPyin } from '${A}cantorium/dsp/pyin';
+    export { frameFeatures } from '${A}cantorium/dsp/features';
+    export { synthVoice } from '${A}cantorium/bench/synthVoice';
+  `, 'align');
+  const rows = [];
+  const R = (name, value, unit, limit, ok) => rows.push(kit.row('align', name, value, unit, limit, ok));
+
+  /* Pitch and features: the real ones when built, else the stand-in. */
+  let source = 'pyin';
+  const analyse = (audio, truth) => {
+    if (source === 'pyin') {
+      try {
+        const { track } = m.trackPyin(audio, ALIGN_SR);
+        const features = m.frameFeatures(audio, ALIGN_SR, track);
+        return { track, features };
+      } catch (e) {
+        if (!isStub(e)) throw e;
+        source = 'stand-in (truth + noise)';
+      }
+    }
+    return standIn(audio, ALIGN_SR, truth);
+  };
+  const synth = (notes, opts = {}) => m.synthVoice(notes, { sr: ALIGN_SR, vibrato: { rate: 5.5, extent: 50 }, fine: 3, breathGap: 0.35, noiseDb: -70, seed: 5, ...opts });
+
+  /* -- 1. Alignment on clean renders, three ranges -------------------------------------------------------------------- */
+  let sung = 0, right = 0, extras = 0;
+  const errs = [];
+  const wrongAll = [];
+  for (const [label, base, seed, extraOpts] of [['lead', 60, 3, {}], ['bass', 43, 4, { formantScale: 0.9 }], ['high', 72, 5, { formantScale: 1.12 }]]) {
+    const take = makeTake(melodyAt(base), { seed, offset: 2.5 });
+    const { audio, truth } = synth(take.synth, extraOpts);
+    const { track, features } = analyse(audio, truth);
+    const local = take.targets.map((t) => ({ ...t, start: t.start - 2.5, end: t.end - 2.5 }));
+    const al = m.alignToScore(track, features, local);
+    const s = score(al, take.truth);
+    sung += s.sung; right += s.right; extras += s.extras; errs.push(...s.onsetErr);
+    wrongAll.push(...s.wrong.map((w) => `${label}: ${w}`));
+  }
+  R('f0 source for the alignment rows', source, '', '', null);
+  R('clean renders: notes mapped to the right written note', (100 * right) / sung, '%', '100 %', right === sung);
+  R('clean renders: vowel-onset error, median', quant(errs, 0.5), 'ms', '≤ 20', quant(errs, 0.5) <= 20);
+  R('clean renders: vowel-onset error, 90th percentile', quant(errs, 0.9), 'ms', '', null);
+  R('clean renders: extra notes found (none sung)', extras, '', '0', null);
+  if (wrongAll.length > 0) R('clean renders: wrong mappings', wrongAll.slice(0, 4).join('; '), '', '', null);
+
+  /* -- 2. Robustness -------------------------------------------------------------------------------------------------- */
+  const phrase = melodyAt(60).slice(0, 16);
+  {
+    const take = makeTake(phrase, { seed: 7, skip: [9] });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const s = score(al, take.truth);
+    R('skipped note: it is in `missing`', al.missing.includes(9) ? 'yes' : `no (missing ${JSON.stringify(al.missing)})`, '', 'yes', null);
+    R('skipped note: the others mapped right', `${s.right}/${s.sung}`, '', '', null);
+  }
+  {
+    /* An extra note a third above, with its own consonant, between t3 and t4 (t4 sung a little later to make room). */
+    const take = makeTake(phrase, { seed: 8, timing: { 4: 0.32, 5: 0.25, 6: 0.2 } });
+    const t3 = take.synth[3], t4 = take.synth[4];
+    t3.end = Math.min(t3.end, t3.start + 0.25);
+    const ex = { midi: t3.midi + 4, start: t3.end + 0.09, end: t4.start - (t4.consonantMs ?? 0) / 1000 - 0.05, consonant: 't', consonantMs: 50 };
+    const take2 = { ...take, synth: [...take.synth, ex].sort((a, b) => a.start - b.start) };
+    take2.truth[3] = { ...take2.truth[3], end: t3.end };
+    const { audio, truth } = synth(take2.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take2.targets);
+    const xs = al.notes.filter((n) => n.target === null);
+    const hit = xs.find((n) => Math.min(n.end, ex.end) - Math.max(n.start, ex.start) > 0.5 * (ex.end - ex.start));
+    const s = score(al, take2.truth);
+    R('extra note: found as x<n>', hit !== undefined ? hit.id : `no (${xs.length} extras)`, '', 'x<n>', null);
+    R('extra note: the written notes mapped right', `${s.right}/${s.sung}`, '', '', null);
+  }
+  {
+    const take = makeTake(phrase, { seed: 9, rubato: 0.02, jitter: 0.005, late: Object.fromEntries(phrase.map((_, i) => [i, 0.3])) });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const s = score(al, take.truth);
+    R('late entry by 300 ms: notes mapped right', `${s.right}/${s.sung}`, '', '', null);
+    R('late entry by 300 ms: vowel-onset error, median', quant(s.onsetErr, 0.5), 'ms', '', null);
+  }
+  for (const [label, conses] of [['unvoiced', ['t', 'k', 's', 'p']], ['nasal', ['m', 'n', 'm', 'n']]]) {
+    const rep = [{ midi: 62, beats: 1 }, ...conses.map((c) => ({ midi: 64, beats: 1, cons: c })), { midi: 62, beats: 2, cons: 'l' }];
+    const take = makeTake(rep, { seed: 10 });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const s = score(al, take.truth);
+    R(`repeated pitch ×4 with ${label} consonants: notes split and mapped`, `${s.right}/${s.sung}`, '', `${s.sung}/${s.sung}`, null);
+    R(`repeated pitch ×4 with ${label} consonants: onset error, max`, quant(s.onsetErr, 1), 'ms', '', null);
+  }
+  {
+    const take = makeTake(phrase, { seed: 12, cut: { 7: 0.35 } });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const n7 = al.notes.find((n) => n.id === 't7');
+    R('held note cut short: its end error', n7 === undefined ? 'missing' : Math.abs(n7.end - take.truth[7].end) * 1000, 'ms', '', null);
+  }
+  {
+    const take = makeTake(phrase, { seed: 13 });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const dtw = m.alignToScore(track, features, take.targets, { method: 'dtw' });
+    const s = score(dtw, take.truth);
+    R('method dtw (map only, cross-check): notes mapped right', `${s.right}/${s.sung}`, '', '', null);
+  }
+
+  /* -- 3. Free mode and key ------------------------------------------------------------------------------------------- */
+  {
+    /* 12 notes, G major, with vibrato, mixed legato and consonants. */
+    const g = [67, 71, 74, 72, 71, 69, 67, 66, 67, 69, 71, 67];
+    const spec = g.map((midi, i) => ({ midi, beats: i === 11 ? 3 : 1.5, ...(i % 3 === 1 ? { legato: true } : { cons: ['s', 'm', 't', 'l'][i % 4] }) }));
+    const take = makeTake(spec, { seed: 14, rubato: 0.05, detune: 15 });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const free = m.freeNotes(track, features);
+    R('free mode: notes found on a 12-note melody with vibrato', free.notes.length, '', '12', free.notes.length === 12);
+    const shapes = m.decompose(track, features, free.notes);
+    const key = m.detectKey(free.notes, shapes);
+    const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const got = key === null ? 'none' : `${names[key.tonic]} ${key.mode}`;
+    R('free mode: key of a G major melody', got, '', 'G major', got === 'G major');
+    const snapped = m.snapTargets(free.notes, shapes, key, track);
+    const snapRight = free.notes.length === 12 ? snapped.filter((t, i) => t.midi === g[i]).length : 0;
+    R('free mode: notes snapped to the written scale tone', snapRight, '', '12', null);
+  }
+
+  /* -- 4. Measures ---------------------------------------------------------------------------------------------------- */
+  {
+    const spec = melodyAt(60);
+    const r = rng(21);
+    const detunes = spec.map(() => Math.round((r() * 2 - 1) * 40));
+    const timing = spec.map(() => Math.round((r() * 2 - 1) * 60) / 1000);
+    const take = makeTake(spec, { seed: 22, rubato: 0, timing, detunes });
+    const { audio, truth } = synth(take.synth);
+    const { track, features } = analyse(audio, truth);
+    const al = m.alignToScore(track, features, take.targets);
+    const shapes = m.decompose(track, features, al.notes);
+    const measures = m.measureNotes(track, features, al, take.targets, shapes, () => 0.6);
+    const byId = new Map(measures.map((x) => [x.id, x]));
+    const pErr = [], tErr = [];
+    take.truth.forEach((tr, i) => {
+      const x = byId.get(`t${i}`);
+      if (tr === null || x === undefined) return;
+      if (x.pitchError !== null) pErr.push(Math.abs(x.pitchError - tr.detune));
+      if (x.onsetMs !== null) tErr.push(Math.abs(x.onsetMs - tr.timing * 1000));
+    });
+    R('measures: pitch error vs injected detune, max deviation', quant(pErr, 1), 'ct', '≤ 3', quant(pErr, 1) <= 3);
+    R('measures: onset vs injected timing error, max deviation', quant(tErr, 1), 'ms', '≤ 10', quant(tErr, 1) <= 10);
+    R('measures: onset vs injected timing error, median deviation', quant(tErr, 0.5), 'ms', '', null);
+  }
+
+  /* -- 5. The pipeline end to end: 3 minutes, ≈ 300 notes ------------------------------------------------------------- */
+  {
+    const r = rng(31);
+    const spec = [];
+    let beats = 0;
+    while (beats < 290) {
+      const len = [0.5, 1, 1, 1, 1.5, 2][Math.floor(r() * 6)];
+      const n = { midi: 55 + Math.floor(r() * 14), beats: len };
+      if (r() < 0.5) n.cons = ['t', 's', 'm', 'k', 'l', 'p'][Math.floor(r() * 6)];
+      else if (r() < 0.6) n.legato = true;
+      if (r() < 0.1) n.rest = 1;
+      spec.push(n);
+      beats += len + (n.rest ?? 0);
+    }
+    const take = makeTake(spec, { seed: 32, bpm: 100, lead: 1 });
+    const { audio } = synth(take.synth);
+    const seconds = audio.length / ALIGN_SR;
+    let result = null, failed = null;
+    try {
+      result = m.analyseTake(audio, ALIGN_SR, { role: 'lead', targets: take.targets, beatSeconds: () => 0.6 });
+    } catch (e) {
+      if (!isStub(e)) throw e;
+      failed = e.stack?.split('\n').find((l) => /dsp\//.test(l)) ?? 'a stub';
+    }
+    if (result === null) {
+      R(`pipeline: ${seconds.toFixed(0)} s take, ${spec.length} notes, total time`, `stub (${String(failed).trim().replace(/^at /, '')})`, '', '≤ 15 s', false);
+    } else {
+      R(`pipeline: ${seconds.toFixed(0)} s take, ${spec.length} notes, total time`, result.timing.total / 1000, 's', '≤ 15', result.timing.total <= 15000);
+      for (const [k, v] of Object.entries(result.timing)) if (k !== 'total') R(`pipeline: stage ${k}`, v, 'ms', '', null);
+      const s = score(result.align, take.truth);
+      R('pipeline: notes mapped right (3-minute take)', (100 * s.right) / s.sung, '%', '', null);
+      R('pipeline: vowel-onset error, median (3-minute take)', quant(s.onsetErr, 0.5), 'ms', '', null);
+      R('pipeline: suggestions', result.suggestions.length, '', '', null);
+    }
+  }
+  return rows;
+}
