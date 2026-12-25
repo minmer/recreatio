@@ -498,7 +498,17 @@ export interface ImportRemoval {
   /** Bei einem Dokument: seine Art. */
   readonly kind?: DocKind;
   readonly title: string;
+  /** 2026-12-25 (package 2) — only because the whole world (`"wholeWorld": true`) does not contain it; not asked for by name. */
+  readonly world?: true;
+  /** 2026-12-25 (package 2) — how many texts of the Scriptorium point at it (only when the UI gave `pointedBy`, `planImport`). */
+  readonly texts?: number;
 }
+
+/**
+ * 2026-12-25 (package 2) — WHAT TEXTS POINT AT, given by the UI (`cogita/importTexts.ts`, joint 2 `textsAbout`): for these ids,
+ * how many texts point at each (only those with at least one). This file stays pure — the service's import check plans without it.
+ */
+export type PointedBy = (ids: readonly string[]) => ReadonlyMap<string, number>;
 
 /**
  * 2026-11-03 — DIESELBEN KENNUNGEN FÜR DASSELBE DOKUMENT. Die Vorschau, die Durchsicht und das Speichern planen ein
@@ -604,6 +614,11 @@ const PART_MAX = 100;
  *
  * Bleibt, mit Hinweis: was die Datei nicht enthält, aber nennt (eine Kennung oder ein bleibender Name in einem Wert) —
  * sonst verlöre die Datei still, worauf sie selbst zeigt.
+ *
+ * 2026-12-25 (package 2) — A SECOND, DIFFERENT REASON: what TEXTS of the Scriptorium point at (`planImport` option `pointedBy`,
+ * given by the UI). Such a removal stays in the list, marked `world` with its `texts`, and the review starts it unticked
+ * („17 texts point here"; `importReview.ts` `defaultDecisions`) — the owner may still tick it. What the FILE points at never
+ * becomes a removal at all (above). The service's import check has no texts and plans as before.
  */
 function wholeWorldOf(
   lib: CogitaLibrary, doc: Readonly<Record<string, unknown>>, format: string,
@@ -649,14 +664,14 @@ function wholeWorldOf(
     if (!lib.isOwn(e.id) || named.has(e.id) || !belongs(lib.entry(e.id)?.data ?? e.data)) continue;
     const title = lib.label(e) || e.id;
     if (pointed.has(e.id)) { kept.push(title); continue; }
-    out.push({ id: e.id, target: 'entity', title });
+    out.push({ id: e.id, target: 'entity', title, world: true });
   }
   for (const kind of WHOLE_WORLD_DOCS) {
     for (const d of lib.docs(kind)) {
       if (!lib.isOwn(d.id) || named.has(d.id) || !belongs(d.data)) continue;
       const title = docTitle(kind, d.data);
       if (kind !== 'qpath' && pointed.has(d.id)) { kept.push(title); continue; }
-      out.push({ id: d.id, target: 'doc', kind, title });
+      out.push({ id: d.id, target: 'doc', kind, title, world: true });
     }
   }
   if (kept.length > 0) warnings.push(t('cogitaData.import.wholeWorldKept', { count: kept.length, list: listedNames(kept) }));
@@ -673,7 +688,7 @@ function wholeWorldOf(
  * EIN DOKUMENT PLANEN — was angelegt, was geändert würde, und was nicht geht.
  * Nichts wird gespeichert; das tut `applyImport` nach der Rückfrage.
  */
-export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly ids?: ImportIds } = {}): ImportPlan | { error: string } {
+export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly ids?: ImportIds; readonly pointedBy?: PointedBy } = {}): ImportPlan | { error: string } {
   if (!isObject(doc)) return { error: t('cogitaData.import.notJson') };
   /* 2026-11-03 — eine neue Kennung je Stelle im Dokument, bei jeder Planung dieselbe (`importIds`). */
   const memo = opts.ids ?? importIds(lib, doc);
@@ -922,7 +937,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     /* 2026-11-03 — was wegfällt, mit dem Eintrag UND dem Feld (auf dem Bildschirm nach dem Zapis steht es so). */
     const fieldName = (path: readonly string[]) => { const f = path[0] === undefined ? undefined : fieldOf(entityKinds, path[0]); return f === undefined ? path.join('.') : `${f.label} (${f.key})`; };
     /* 2026-12-11 (Schichten, D47) — "owner" einer gebundenen Frage nennt ein Dokument (Odcinek, Arkusz, Zajęcia): aufgelöst, wenn die Dokumente geplant sind. */
-    const { owner: rawOwner, ...rawData } = (isObject(raw.data) ? raw.data : {}) as Record<string, unknown>;
+    const { owner: rawOwner, _ref: _fileName, _refs: _fileNames, ...rawData } = (isObject(raw.data) ? raw.data : {}) as Record<string, unknown>;
     const data = isObject(raw.data) ? refsIn(rawData, (r) => resolveRef(r), (missing, path) => warnings.push(t('cogitaData.import.entryFieldMissing', { entry: str(raw.ref) || i + 1, field: fieldName(path), why: missingWhy(missing) })), modeAt) : {};
     const { id, isNew, marks, alias } = ids[i]!;
     if (rawOwner !== undefined) owners.set(id, rawOwner);
@@ -1070,7 +1085,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     const { kind, raw, lastingRef, byName } = d;
     const id = d.id!;
     const isNew = d.isNew!;
-    const { ref: _ref, id: _id, ...rest } = raw;
+    /* 2026-12-25 (package 2) — names are given by "ref" only: a "_ref" / "_refs" the file writes itself never replaces the stored ones (`keepNames`). */
+    const { ref: _ref, id: _id, _ref: _fileName, _refs: _fileNames, ...rest } = raw;
     const label = docTitle(kind, rest);
     let data: Record<string, unknown>;
     if (kind === 'anchor') {
@@ -1211,6 +1227,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...resolved.warnings);
   /* 2026-12-10 — "state": "remove": die Uwaga geht im selben Zapis; offene Uwagi an Geändertem/Gelöschtem, die die Datei nicht nennt: Warnung. */
   for (const r of resolved.removals) if (!removing.has(r.id)) { removing.add(r.id); removals.push(r); }
+  /* 2026-12-25 (package 2) — how many texts point at each removal (the UI's `pointedBy`): a whole-world one then starts unticked. */
+  if (opts.pointedBy !== undefined && removals.length > 0) {
+    const counts = opts.pointedBy(removals.map((r) => r.id));
+    removals.forEach((r, i) => { const n = counts.get(r.id) ?? 0; if (n > 0) removals[i] = { ...r, texts: n }; });
+  }
   if (format === COURSE_FORMAT) warnings.push(...feedbackLeftOpen(lib, new Set([...removing, ...entities.filter((e) => !e.isNew && changedData(lib.entry(e.id)?.data, e.data)).map((e) => e.id)]), resolved.named));
 
   /* 2026-10-25 — fremde Namen: ein anderes Dokument hat diese Einträge angelegt. */

@@ -212,9 +212,7 @@
   "lastContact": {
     "missing": "Hier nicht geöffnet: {stores}",
     "partly": "Manche Stellen waren gerade nicht zu erreichen.",
-    "none": "Noch kein Kontakt gefunden.",
-    "open": "Auch sie öffnen",
-    "opening": "Wird geöffnet…"
+    "none": "Noch kein Kontakt gefunden."
   },
   "known": {
     "contacts": "Adressbuch",
@@ -242,7 +240,6 @@
     "next": "Nächste",
     "last": "Letzte",
     "none": "Kein Termin hier nennt diese Person.",
-    "lookThere": "Auch dort nachsehen",
     "calendar": "Kalender"
   }
 }

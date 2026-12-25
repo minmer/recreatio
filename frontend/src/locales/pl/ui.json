@@ -112,5 +112,21 @@
     "add": "Dodaj",
     "addTo": "Dodaj do: {label}",
     "remove": "Usuń „{word}”"
+  },
+  "missing": {
+    "line": {
+      "one": "Nie otwarto: {names}.",
+      "few": "Nie otwarto: {names}.",
+      "many": "Nie otwarto: {names}.",
+      "other": "Nie otwarto: {names}."
+    },
+    "open": {
+      "one": "Otwórz ją też",
+      "few": "Otwórz je też",
+      "many": "Otwórz je też",
+      "other": "Otwórz je też"
+    },
+    "opening": "Otwieranie…",
+    "unnamed": "biblioteka bez nazwy"
   }
 }

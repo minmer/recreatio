@@ -1,0 +1,19 @@
+{
+  "texts": {
+    "title": "Where I spoke about this",
+    "looking": "Looking through your texts…",
+    "none": "No text of yours points here yet.",
+    "untitled": "Untitled text",
+    "list": "Texts that point here, newest first",
+    "deliveries": {
+      "one": "{count} delivery",
+      "other": "{count} deliveries"
+    }
+  },
+  "address": {
+    "copy": "Copy address",
+    "copied": "Address copied",
+    "says": "A lasting link to this tower: it stays valid when an improved version of the world is imported into this base.",
+    "manual": "The browser did not let it copy. The address:"
+  }
+}

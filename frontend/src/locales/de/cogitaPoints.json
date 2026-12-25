@@ -1,0 +1,19 @@
+{
+  "texts": {
+    "title": "Wo ich darüber gesprochen habe",
+    "looking": "Deine Texte werden durchgesehen…",
+    "none": "Noch zeigt kein Text von dir hierher.",
+    "untitled": "Text ohne Titel",
+    "list": "Texte, die hierher zeigen, die neuesten zuerst",
+    "deliveries": {
+      "one": "{count} Vortrag",
+      "other": "{count} Vorträge"
+    }
+  },
+  "address": {
+    "copy": "Adresse kopieren",
+    "copied": "Adresse kopiert",
+    "says": "Ein bleibender Link zu diesem Turm: Er gilt weiter, wenn eine verbesserte Fassung der Welt in diese Basis importiert wird.",
+    "manual": "Der Browser lässt das Kopieren nicht zu. Die Adresse:"
+  }
+}

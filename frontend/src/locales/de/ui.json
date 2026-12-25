@@ -106,5 +106,17 @@
     "add": "Hinzufügen",
     "addTo": "Hinzufügen zu: {label}",
     "remove": "„{word}“ entfernen"
+  },
+  "missing": {
+    "line": {
+      "one": "Nicht geöffnet: {names}.",
+      "other": "Nicht geöffnet: {names}."
+    },
+    "open": {
+      "one": "Auch öffnen",
+      "other": "Auch öffnen"
+    },
+    "opening": "Wird geöffnet …",
+    "unnamed": "eine Bibliothek ohne Namen"
   }
 }

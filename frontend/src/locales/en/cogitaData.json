@@ -785,7 +785,15 @@
       "one": "{count} item",
       "other": "{count} items"
     },
-    "gone": "To delete: {count} — {words} (each listed below, each can be unchecked)."
+    "gone": "To delete: {count} — {words} (each listed below, each can be unchecked).",
+    "textsHere": {
+      "one": "{count} text points here",
+      "other": "{count} texts point here"
+    },
+    "goneKept": {
+      "one": "{count} of them stays unless you tick it: texts point at it.",
+      "other": "{count} of them stay unless you tick them: texts point at them."
+    }
   },
   "reviewPanel": {
     "checkingWorlds": "Checking references to other worlds…",
@@ -828,7 +836,11 @@
     "editProposal": "Correct the proposal",
     "backToProposal": "Back to the proposal",
     "editedValue": "Corrected value: {name}",
-    "paragraphsHint": "Paragraphs are separated by an empty line."
+    "paragraphsHint": "Paragraphs are separated by an empty line.",
+    "textsKeep": {
+      "one": "Unticked: {count} item that texts point at — it stays. Tick it to delete it anyway.",
+      "other": "Unticked: {count} items that texts point at — they stay. Tick one to delete it anyway."
+    }
   },
   "worlds": {
     "doc": {

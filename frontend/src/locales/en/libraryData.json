@@ -336,18 +336,6 @@
     "here": "this Scriptorium",
     "hereLibrary": "this Library"
   },
-  "notOpen": {
-    "line": {
-      "one": "Not opened: {names}.",
-      "other": "Not opened: {names}."
-    },
-    "open": {
-      "one": "Open it too",
-      "other": "Open them too"
-    },
-    "opening": "Opening…",
-    "unnamed": "a library without a name"
-  },
   "belongs": {
     "title": "What belongs where",
     "ask": "Ask in this order: does it organise who, when, where? — Recreatio. Am I still working on it? — Scriptorium. Is it finished, to be used? — the shelf. Is it the wording of what is prayed and sung together? — Liturgia. Is it knowledge to connect, remember or learn? — Cogita.",

@@ -3,12 +3,13 @@
  * (`traces.ts`). Without a source, or without a line and nothing missing, the section stays away.
  *
  * What was not looked at is said in one line (rule 10), with one button when a source can open it; then the lines are
- * asked again. Stand-in: the line is drawn here until the common line for missing stores exists in `ui/` (joint 3).
+ * asked again (joint 3, `ui/Missing.tsx`). Without anything that could open them, the line stands alone.
  */
 
 import { useState } from 'react';
 
 import { fmtDate, useT } from '../core/i18n';
+import { Missing } from '../ui/Missing';
 import { closeSheet } from './personStore';
 import type { PersonRef } from './refs';
 import { PERSON_ORDER, registerPersonSection, type SectionResult } from './sections';
@@ -22,15 +23,9 @@ interface Data {
 function LastContactView({ data }: { data: Data }) {
   const t = useT();
   const [found, setFound] = useState(data.found);
-  const [busy, setBusy] = useState(false);
   const openRest = async () => {
-    setBusy(true);
-    try {
-      await Promise.all(found.openers.map((open) => open().catch(() => undefined)));
-      setFound(await lastContactOf(data.refs, new AbortController().signal));
-    } finally {
-      setBusy(false);
-    }
+    await Promise.all(found.openers.map((open) => open().catch(() => undefined)));
+    setFound(await lastContactOf(data.refs, new AbortController().signal));
   };
   return (
     <>
@@ -45,13 +40,9 @@ function LastContactView({ data }: { data: Data }) {
         </ul>
       )}
       {found.lines.length === 0 && <p className="wk-side-quiet">{t('people.lastContact.none')}</p>}
-      {found.missing.length > 0 && (
-        <p className="wk-side-locked" data-trace-missing="">
-          {t('people.lastContact.missing', { stores: found.missing.join(', ') })}
-          {found.openers.length > 0 && (
-            <>{' '}<button type="button" className="wk-link-btn" disabled={busy} onClick={() => void openRest()}>{busy ? t('people.lastContact.opening') : t('people.lastContact.open')}</button></>
-          )}
-        </p>
+      {found.missing.length > 0 && found.openers.length > 0 && <Missing stores={found.missing.map((name) => ({ name }))} onOpen={openRest} />}
+      {found.missing.length > 0 && found.openers.length === 0 && (
+        <p className="wk-side-locked" data-trace-missing="">{t('people.lastContact.missing', { stores: found.missing.join(', ') })}</p>
       )}
       {found.failed && <p className="wk-side-quiet">{t('people.lastContact.partly')}</p>}
     </>

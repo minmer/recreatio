@@ -825,7 +825,19 @@
       "many": "{count} elementach",
       "other": "{count} elementach"
     },
-    "gone": "Do usunięcia: {count} — {words} (każde wymienione niżej, można je odznaczyć)."
+    "gone": "Do usunięcia: {count} — {words} (każde wymienione niżej, można je odznaczyć).",
+    "textsHere": {
+      "one": "{count} tekst wskazuje tutaj",
+      "few": "{count} teksty wskazują tutaj",
+      "many": "{count} tekstów wskazuje tutaj",
+      "other": "{count} tekstu wskazuje tutaj"
+    },
+    "goneKept": {
+      "one": "{count} z nich zostaje, jeśli go nie zaznaczysz: wskazują na nie teksty.",
+      "few": "{count} z nich zostają, jeśli ich nie zaznaczysz: wskazują na nie teksty.",
+      "many": "{count} z nich zostaje, jeśli ich nie zaznaczysz: wskazują na nie teksty.",
+      "other": "{count} z nich zostaje, jeśli ich nie zaznaczysz: wskazują na nie teksty."
+    }
   },
   "reviewPanel": {
     "checkingWorlds": "Sprawdzanie odwołań do innych światów…",
@@ -874,7 +886,13 @@
     "editProposal": "Popraw propozycję",
     "backToProposal": "Wróć do propozycji",
     "editedValue": "Poprawiona wartość: {name}",
-    "paragraphsHint": "Akapity oddziela pusta linia."
+    "paragraphsHint": "Akapity oddziela pusta linia.",
+    "textsKeep": {
+      "one": "Nie zaznaczone: {count} element, na który wskazują teksty — zostaje. Zaznacz go, aby mimo to usunąć.",
+      "few": "Nie zaznaczone: {count} elementy, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć.",
+      "many": "Nie zaznaczone: {count} elementów, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć.",
+      "other": "Nie zaznaczone: {count} elementu, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć."
+    }
   },
   "worlds": {
     "doc": {

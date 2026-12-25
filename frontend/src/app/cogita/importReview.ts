@@ -8,13 +8,16 @@
  * <code>
  *   changesOf(lib, plan)             die Liste der Änderungen eines Plans
  *   defaultDecisions(changes)        Neues an, Änderungen an Bestehendem aus
+ *   settled(changes, decisions)      2026-12-25 — removals not chosen by hand follow their default (texts counted again)
  *   decidedPlan(lib, plan, …)        der Plan mit nur dem Angenommenen (und den geänderten Werten) — und was ihn blockiert
- *   importSession(lib, doc, media?) EIN Plan je Dokument und Stand: Vorschau, Durchsicht und Speichern sehen dieselben Kennungen
+ *   importSession(lib, doc, media?, pointing?) EIN Plan je Dokument und Stand: Vorschau, Durchsicht und Speichern sehen dieselben Kennungen
  *   changeSummary(changes)           in Worten: wie viel neu ist und wie viel sich ändert
  * </code>
  *
  * 2026-11-03 — LÖSCHUNGEN (`"remove": true`): jede einzeln (`x:<id>`), mit ihrem Namen und dem, was einen Verweis darauf
  * verliert; vorgeschlagen angenommen (das Dokument verlangt sie ausdrücklich), abwählbar. Nichts geht still.
+ * 2026-12-25 (package 2) — with `pointing` (the UI's count of texts, joint 2) every removal says „17 texts point here", and one that
+ * only the whole world asks for starts unticked (`kept`). Without it (the service's check) everything is as before.
  *
  * Nichts davon speichert; `applyImport` schreibt den entschiedenen Plan, in einem Zug.
  */
@@ -62,12 +65,33 @@ export interface ImportChange {
    * vorgeschlagen angenommen, wie eine Löschung — das Dokument verlangt es, und es ändert keinen Inhalt.
    */
   readonly resolves?: true;
+  /** 2026-12-25 (package 2) — a removal: how many texts of the Scriptorium point at it (`ImportRemoval.texts`). */
+  readonly texts?: number;
+  /**
+   * 2026-12-25 (package 2) — a removal only the whole world asks for, and texts point at it: it starts UNTICKED (it stays), and the
+   * owner may still tick it. An explicit `"remove": true` starts ticked as before, with its count.
+   */
+  readonly kept?: true;
 }
 
 export interface Decisions {
   readonly accepted: ReadonlySet<string>;
   /** Geänderte Vorschläge: der Text (für `blocks`: Absätze, getrennt durch eine Leerzeile; für `json`: JSON). */
   readonly edited: ReadonlyMap<string, string>;
+  /**
+   * 2026-12-25 (package 2) — the removals the owner ticked or unticked by hand. Every other removal follows its default while the
+   * texts are counted again (a library opened later: `settled`). Without it (`undefined`) `accepted` is taken as it is.
+   */
+  readonly chosen?: ReadonlySet<string>;
+}
+
+/**
+ * 2026-12-25 (package 2) — WHAT TEXTS POINT AT, as the UI gives it to a review (`cogita/importTexts.ts`; this file stays pure).
+ * `stamp` changes whenever what was looked at changes (a library opened, a text changed): the plan is then made again.
+ */
+export interface ImportTexts {
+  readonly stamp: string;
+  readonly count: (ids: readonly string[]) => ReadonlyMap<string, number>;
 }
 
 /* -- Gleich oder nicht ------------------------------------------------------------------------- */
@@ -225,9 +249,13 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
     const fx = removalEffects(lib, plan, new Set(removals.map((r) => r.id)));
     for (const r of removals) {
       const who = fx.unlinked.get(r.id) ?? [];
+      /* 2026-12-25 (package 2) — texts are a reason of their own: „17 texts point here" (and „nothing points to it" only when nothing does). */
+      const texts = r.texts ?? 0;
+      const inBase = who.length > 0 ? t('cogitaData.review.unlinkedFrom', { list: who.length > 8 ? t('cogitaData.import.listedMore', { list: who.slice(0, 8).join(', '), count: who.length - 8 }) : who.join(', ') }) : texts > 0 ? '' : t('cogitaData.review.nothingPoints');
       out.push({
         id: `x:${r.id}`, target: r.target, targetId: r.id, isNew: false, remove: true, title: r.title, beforeText: '',
-        afterText: who.length === 0 ? t('cogitaData.review.nothingPoints') : t('cogitaData.review.unlinkedFrom', { list: who.length > 8 ? t('cogitaData.import.listedMore', { list: who.slice(0, 8).join(', '), count: who.length - 8 }) : who.join(', ') }), edit: null
+        afterText: [inBase, texts > 0 ? t('cogitaData.review.textsHere', { count: texts }) : ''].filter(Boolean).join(' · '), edit: null,
+        ...(texts > 0 ? { texts } : {}), ...(texts > 0 && r.world === true ? { kept: true as const } : {})
       });
     }
   }
@@ -254,9 +282,33 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
   return out;
 }
 
-/** Vorgeschlagen: alles Neue an, jede Änderung an Bestehendem aus — sie wird erst angenommen. */
+/**
+ * Vorgeschlagen: alles Neue an, jede Änderung an Bestehendem aus — sie wird erst angenommen. 2026-12-25 (package 2): a removal
+ * of the whole world that texts point at (`kept`) starts unticked.
+ */
 export function defaultDecisions(changes: readonly ImportChange[]): Decisions {
-  return { accepted: new Set(changes.filter((c) => c.isNew || c.remove === true || c.fills === true || c.resolves === true).map((c) => c.id)), edited: new Map() };
+  return { accepted: new Set(changes.filter((c) => c.isNew || (c.remove === true && c.kept !== true) || c.fills === true || c.resolves === true).map((c) => c.id)), edited: new Map(), chosen: new Set() };
+}
+
+/**
+ * 2026-12-25 (package 2) — THE DECISIONS, SETTLED AGAINST THE CHANGES AS THEY ARE NOW: a removal the owner did not tick or untick
+ * by hand (`chosen`) follows its default — so when a library is opened and texts are counted again, what they point at goes
+ * unticked by itself, and what the owner chose stays chosen. `null`: the defaults. Decisions without `chosen` stay as they are.
+ */
+export function settled(changes: readonly ImportChange[], decisions: Decisions | null): Decisions {
+  const base = defaultDecisions(changes);
+  if (decisions === null) return base;
+  const chosen = decisions.chosen;
+  if (chosen === undefined) return decisions;
+  let accepted: Set<string> | null = null;
+  for (const c of changes) {
+    if (c.remove !== true || chosen.has(c.id)) continue;
+    const want = base.accepted.has(c.id);
+    if (want === decisions.accepted.has(c.id)) continue;
+    accepted ??= new Set(decisions.accepted);
+    if (want) accepted.add(c.id); else accepted.delete(c.id);
+  }
+  return accepted === null ? decisions : { ...decisions, accepted };
 }
 
 /* -- Der entschiedene Plan ------------------------------------------------------------------------- */
@@ -388,14 +440,17 @@ export interface ImportSession {
  * der Baza, mit den Kennungen dieses Dokuments (`importIds`): ändert sich der Stand (ein Abgleich), wird neu geplant —
  * mit denselben Kennungen, und die Annahmen gelten weiter.
  */
-export function importSession(lib: CogitaLibrary, doc: unknown, media?: () => LayerMedia | undefined): ImportSession {
+export function importSession(lib: CogitaLibrary, doc: unknown, media?: () => LayerMedia | undefined, pointing?: () => ImportTexts | null): ImportSession {
   const ids = importIds(lib, doc);
-  let at: { revision: number; texts: number; plan: ImportPlan | { error: string }; changes: readonly ImportChange[] } | null = null;
+  let at: { revision: number; texts: number; pointing: string; plan: ImportPlan | { error: string }; changes: readonly ImportChange[] } | null = null;
   const now = () => {
+    /* 2026-12-25 (package 2) — what texts point at (the UI's, joint 2): counted again when a library opens (`stamp`). */
+    const told = pointing?.() ?? null;
+    const stamp = told?.stamp ?? '';
     /* 2026-12-21 — the texts of a text lab that came in the meantime let its solution be tried */
-    if (at === null || at.revision !== lib.revision || at.texts !== textsHeld()) {
-      const plan = planImport(lib, doc, { ids });
-      at = { revision: lib.revision, texts: textsHeld(), plan, changes: 'error' in plan ? [] : changesOf(lib, plan) };
+    if (at === null || at.revision !== lib.revision || at.texts !== textsHeld() || at.pointing !== stamp) {
+      const plan = planImport(lib, doc, { ids, ...(told === null ? {} : { pointedBy: told.count }) });
+      at = { revision: lib.revision, texts: textsHeld(), pointing: stamp, plan, changes: 'error' in plan ? [] : changesOf(lib, plan) };
     }
     return at;
   };
@@ -405,7 +460,7 @@ export function importSession(lib: CogitaLibrary, doc: unknown, media?: () => La
     decide: (decisions) => {
       const { plan, changes } = now();
       if ('error' in plan) return plan;
-      return decidedPlan(lib, plan, changes, decisions ?? defaultDecisions(changes), media?.());
+      return decidedPlan(lib, plan, changes, settled(changes, decisions), media?.());
     }
   };
 }
@@ -429,6 +484,8 @@ export function changeSummary(changes: readonly ImportChange[]): string[] {
   return [
     fresh.length === 0 ? t('cogitaData.review.freshNone') : t('cogitaData.review.fresh', { count: fresh.length, words: words(fresh) }),
     edits.length === 0 ? t('cogitaData.review.editsNone') : t('cogitaData.review.edits', { count: edits.length, touched: t('cogitaData.review.touched', { count: touched }), words: words(edits) }),
-    ...(gone.length === 0 ? [] : [t('cogitaData.review.gone', { count: gone.length, words: words(gone) })])
+    ...(gone.length === 0 ? [] : [t('cogitaData.review.gone', { count: gone.length, words: words(gone) })]),
+    /* 2026-12-25 (package 2) — what texts point at stays unless ticked. */
+    ...(gone.some((c) => c.kept === true) ? [t('cogitaData.review.goneKept', { count: gone.filter((c) => c.kept === true).length })] : [])
   ];
 }

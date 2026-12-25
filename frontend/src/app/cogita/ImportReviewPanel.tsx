@@ -7,6 +7,10 @@
  * 2026-11-03 — EIN PLAN JE DOKUMENT (`importSession`): die Vorschau, die Durchsicht und das Speichern sehen dieselben
  * Kennungen für das Neue. Vorher plante das Speichern neu — mit neuen Kennungen —, die Annahmen trafen nichts mehr,
  * und alles Neue fiel still weg. Was den Zapis blockiert, steht hier, bevor jemand speichert.
+ *
+ * 2026-12-25 (package 2) — A WORLD OVER THE OLD ONE: each removal says how many texts point at it („17 texts point here",
+ * `importTexts.ts`, joint 2); one that only the whole world asks for starts unticked. Under the list the line of joint 3 names
+ * the Scriptoria that were not looked at; opening them counts again.
  */
 
 import { useContext, useRef, useState, type ReactNode } from 'react';
@@ -16,7 +20,9 @@ import { useT, withLang } from '../core/i18n';
 import type { JsonPreview } from '../ui/JsonPanel';
 import { calcAroundOf, calcImportNotes, type CalcImportNotes } from './calc/calcCheck';
 import { ImportBlocked, structurePreview, type ImportPlan } from './json';
-import { changeSummary, defaultDecisions, editedValue, editText, importSession, type Decisions, type ImportChange, type ImportSession } from './importReview';
+import { changeSummary, editedValue, editText, importSession, settled, type Decisions, type ImportChange, type ImportSession } from './importReview';
+import { importTexts, loadImportTexts, type ReviewTexts } from './importTexts';
+import { Missing } from '../ui/Missing';
 import type { CogitaLibrary } from './store';
 import type { LayerMedia } from './layers/layerChecks';
 import { TexText } from '../ui/tex/Tex';
@@ -77,12 +83,22 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     return null;
   };
   const sessions = useRef<{ lib: CogitaLibrary; map: WeakMap<object, ImportSession> } | null>(null);
+  /* 2026-12-25 (package 2) — what texts point at (joint 2, `importTexts.ts`): every plan counts them once they are loaded. */
   const session = (doc: unknown): ImportSession => {
-    if (typeof doc !== 'object' || doc === null) return importSession(lib, doc, () => mediaNow.current);
+    if (typeof doc !== 'object' || doc === null) return importSession(lib, doc, () => mediaNow.current, importTexts);
     if (sessions.current === null || sessions.current.lib !== lib) sessions.current = { lib, map: new WeakMap() };
     let one = sessions.current.map.get(doc);
-    if (one === undefined) { one = importSession(lib, doc, () => mediaNow.current); sessions.current.map.set(doc, one); }
+    if (one === undefined) { one = importSession(lib, doc, () => mediaNow.current, importTexts); sessions.current.map.set(doc, one); }
     return one;
+  };
+  /*
+    2026-12-25 (package 2) — A WORLD OVER THE OLD ONE: as soon as a plan deletes anything, the texts that point at it are counted
+    (joint 2 is loaded then, not before). A library opened from the line of joint 3 makes them be counted again.
+  */
+  const [, setTextsTick] = useState(0);
+  const askPointing = (plan: ImportPlan): void => {
+    if ((plan.removals ?? []).length === 0 || importTexts() !== null) return;
+    void loadImportTexts().then(() => setTextsTick((n) => n + 1));
   };
   const decisionsFor = (doc: unknown): Decisions | null => (review !== null && review.doc === doc ? review.decisions : null);
   /* 2026-12-21 — the texts of the document's text labs, out of the Library, once per document and state: then the plan is made again
@@ -115,6 +131,7 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const plan = one.plan();
     if ('error' in plan) return plan;
     askTexts(doc, plan);
+    askPointing(plan);
     const changes = one.changes();
     const changed = new Set(changes.filter((c) => !c.isNew).map((c) => c.targetId));
     const cross = crossOf(doc, plan);
@@ -128,7 +145,8 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
       <>
         {advice.length > 0 && <div className="cg-muted" data-import-advice={advice.length}><MessageList lines={advice} /></div>}
         <ImportReview lib={lib} session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
-          incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''} />
+          incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''}
+          texts={importTexts()} onTextsOpened={() => setTextsTick((n) => n + 1)} />
       </>
     );
   };
@@ -144,10 +162,15 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
   return { preview, options, decide, plan: (doc) => session(doc).plan() };
 }
 
-function ImportReview({ lib, session, decisions, onDecisions, incoming }: { lib: CogitaLibrary; session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string }) {
+function ImportReview({ lib, session, decisions, onDecisions, incoming, texts, onTextsOpened }: {
+  lib: CogitaLibrary; session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string;
+  /** 2026-12-25 (package 2) — what texts point at: `null` while joint 2 loads. */
+  texts: ReviewTexts | null; onTextsOpened: () => void;
+}) {
   const t = useT();
   const changes = session.changes();
-  const now = decisions ?? defaultDecisions(changes);
+  /* 2026-12-25 (package 2) — a removal not chosen by hand follows its default, also after the texts were counted again. */
+  const now = settled(changes, decisions);
   const fresh = changes.filter((c) => c.isNew);
   const edits = changes.filter((c) => !c.isNew && c.remove !== true);
   /* 2026-11-03 — die Löschungen des Dokuments: jede beim Namen, abwählbar. */
@@ -158,18 +181,22 @@ function ImportReview({ lib, session, decisions, onDecisions, incoming }: { lib:
   const plan = session.plan();
   if (changes.length === 0) return null;
 
+  /* 2026-12-25 (package 2) — what is ticked or unticked here is chosen by hand (`chosen`): a new count of texts never changes it. */
   const set = (ids: readonly string[], on: boolean) => {
     const accepted = new Set(now.accepted);
     for (const id of ids) if (on) accepted.add(id); else accepted.delete(id);
-    onDecisions({ accepted, edited: now.edited });
+    onDecisions({ accepted, edited: now.edited, chosen: new Set([...(now.chosen ?? []), ...ids]) });
   };
   const edit = (id: string, text: string | null) => {
     const edited = new Map(now.edited);
     if (text === null) edited.delete(id); else edited.set(id, text);
     const accepted = new Set(now.accepted);
     if (text !== null) accepted.add(id);
-    onDecisions({ accepted, edited });
+    onDecisions({ ...now, accepted, edited });
   };
+  /* 2026-12-25 (package 2) — the Scriptoria the count of texts did not look at (joint 3); after opening them it counts again. */
+  const notOpen = texts === null ? [] : texts.missing.map((s) => ({ name: s.name, libraryId: s.libraryId }));
+  const keptForTexts = gone.filter((c) => c.kept === true).length;
   const freshOn = fresh.filter((c) => now.accepted.has(c.id)).length;
   const goneOn = gone.filter((c) => now.accepted.has(c.id)).length;
   const editsOn = edits.filter((c) => now.accepted.has(c.id)).length;
@@ -226,10 +253,12 @@ function ImportReview({ lib, session, decisions, onDecisions, incoming }: { lib:
             <button type="button" className="wk-link-btn" onClick={() => set(gone.map((c) => c.id), false)}>{t('cogitaData.reviewPanel.noneOf')}</button>
           </div>
           <p className="cg-muted">{t('cogitaData.reviewPanel.goneNote')}</p>
+          {keptForTexts > 0 && <p className="cg-muted" data-review-texts-kept={keptForTexts}>{t('cogitaData.reviewPanel.textsKeep', { count: keptForTexts })}</p>}
+          <Missing stores={notOpen} onOpen={async () => { if (texts !== null) await texts.open(); onTextsOpened(); }} />
           {incoming !== '' && <p className="wk-note" data-review-incoming="">{incoming}</p>}
           <ul className="cg-review-new">
             {gone.map((c) => (
-              <li key={c.id}>
+              <li key={c.id} {...(c.texts === undefined ? {} : { 'data-review-texts': c.texts })}>
                 <label className="pe-check">
                   <input type="checkbox" checked={now.accepted.has(c.id)} onChange={(e) => set([c.id], e.target.checked)} data-review-remove={c.targetId} />
                   <span><TexText text={c.title} /><span className="cg-muted"> — {c.afterText}</span></span>

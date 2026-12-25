@@ -352,22 +352,6 @@
     "here": "to Skryptorium",
     "hereLibrary": "ta Biblioteka"
   },
-  "notOpen": {
-    "line": {
-      "one": "Nie otwarto: {names}.",
-      "few": "Nie otwarto: {names}.",
-      "many": "Nie otwarto: {names}.",
-      "other": "Nie otwarto: {names}."
-    },
-    "open": {
-      "one": "Otwórz też",
-      "few": "Otwórz też",
-      "many": "Otwórz też",
-      "other": "Otwórz też"
-    },
-    "opening": "Otwieranie…",
-    "unnamed": "biblioteka bez nazwy"
-  },
   "belongs": {
     "title": "Co gdzie należy",
     "ask": "Pytaj w tej kolejności: czy porządkuje kto, kiedy, gdzie? — Recreatio. Czy jeszcze nad tym pracuję? — Skryptorium. Czy jest gotowe, do użytku? — półka. Czy to brzmienie tego, co razem się modli i śpiewa? — Liturgia. Czy to wiedza do łączenia, zapamiętania, nauki? — Cogita.",

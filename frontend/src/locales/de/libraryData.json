@@ -336,18 +336,6 @@
     "here": "dieses Skriptorium",
     "hereLibrary": "diese Bibliothek"
   },
-  "notOpen": {
-    "line": {
-      "one": "Nicht geöffnet: {names}.",
-      "other": "Nicht geöffnet: {names}."
-    },
-    "open": {
-      "one": "Auch öffnen",
-      "other": "Auch öffnen"
-    },
-    "opening": "Wird geöffnet …",
-    "unnamed": "eine Bibliothek ohne Namen"
-  },
   "belongs": {
     "title": "Was wohin gehört",
     "ask": "In dieser Reihenfolge fragen: Ordnet es, wer, wann, wo? — Recreatio. Arbeite ich noch daran? — Skriptorium. Ist es fertig, zum Gebrauch? — das Regal. Ist es der Wortlaut dessen, was gemeinsam gebetet und gesungen wird? — Liturgia. Ist es Wissen zum Verbinden, Behalten, Lernen? — Cogita.",

@@ -1974,7 +1974,7 @@ window. The window then gathers what this browser can open about him, and says w
   - `texts`: Scriptorium texts that point at him (`library/pointsAt.ts`), with "open them too" for stores not yet
     opened.
   Calls are not known. The section shows a "none" line, and one line naming what was not looked at, with a button
-  when a source can open it.
+  when a source can open it (the common line of joint 3, `ui/Missing.tsx`).
 - **Whom an appointment names** (0153): a sealed field `people` on appointments (`calendar_field`), a JSON list of
   `{ ref, name }` sealed like the notes, so the same readers read it (`calendar/namedPeople.ts`). It is chosen in
   the editor under "More → People" from the address book, the members of the calendar's group and its register

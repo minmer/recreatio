@@ -166,7 +166,7 @@ target too, `kind:id` (`addressRead.ts`, a stand-in until `core/address.ts` exis
 **What points here** (2026-12-25, joint 2, `pointsAt.ts`): `pointsAt(targets)` gives every hit (the thing, its store, the place
 in the target, the field, the day) and `missing`: the stores this account may read that are not open in this tab;
 `openStores(missing)` is the one button; `textsAbout(targets)` only texts with their deliveries, newest first. The box
-„Powiązania" says in one line which stores it did not look at (`MissingStores.tsx`, a stand-in for Cogita's `<Missing>`) and
+„Powiązania" says in one line which stores it did not look at (Cogita's `ui/Missing.tsx`) and
 opens them; when nothing is missing it says nothing.
 
 **A name finds its target, or says so** (2026-12-25, `findName.ts`, `namePlaces.ts`): every import of the Library and the

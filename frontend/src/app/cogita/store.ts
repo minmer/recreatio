@@ -335,6 +335,29 @@ export type BatchItem =
   | { readonly sort: 'entity'; readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>> }
   | { readonly sort: 'doc'; readonly kind: DocKind; readonly id: string; readonly data: Readonly<Record<string, unknown>> };
 
+/**
+ * 2026-12-25 (Cogita package 2) — THE NAMES OF AN ENTRY SURVIVE EVERY SAVE: the lasting name it has (`_ref`) stays, and the
+ * names it carries from merges (`_refs`) are only ever added to. Texts and other bases name it by them (`@@handle:@name`), so a
+ * file, an editor or a mark that brings another `_ref` or a shorter `_refs` changes neither; a name it did not have yet may come.
+ * Every save of an entity, a kind and a document goes through here (`app-ref-names-check.mjs`).
+ */
+export function keepNames(before: Readonly<Record<string, unknown>> | undefined, data: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : []);
+  const out: Record<string, unknown> = { ...data };
+  if (typeof before?._ref === 'string' && before._ref !== '') out._ref = before._ref;
+  const own = typeof out._ref === 'string' ? out._ref.toLowerCase() : '';
+  const seen = new Set<string>();
+  const carried: string[] = [];
+  for (const name of [...names(before?._refs), ...names(data._refs)]) {
+    const key = name.toLowerCase();
+    if (key === own || seen.has(key)) continue;
+    seen.add(key);
+    carried.push(name);
+  }
+  if (carried.length > 0) out._refs = carried; else delete out._refs;
+  return out;
+}
+
 /* -- Die Baza wiedzy --------------------------------------------------------------------- */
 
 interface Memo {
@@ -872,7 +895,7 @@ export class CogitaLibrary {
     const before = input.id === undefined ? undefined : this.store.own(input.id);
     sameSort(before, 'entity');
     const plain = before?.kind ?? plainKindOf(input.kinds);
-    const data = entryData({ kinds: input.kinds, data: input.data }, plain, { ...(before?.data ?? {}), ...(input.marks ?? {}) });
+    const data = keepNames(before?.data, entryData({ kinds: input.kinds, data: input.data }, plain, { ...(before?.data ?? {}), ...(input.marks ?? {}) }));
     return { ...(input.id === undefined ? {} : { id: input.id }), kind: plain, ...(before?.key === undefined ? {} : { key: before.key }), data };
   }
 
@@ -941,7 +964,7 @@ export class CogitaLibrary {
     sameSort(before, 'kind');
     const keep = Object.fromEntries(Object.entries({ ...(before?.data ?? {}), ...(marks ?? {}) }).filter(([key]) => key.startsWith('_')));
     /* Die Kennung des Entwurfs bleibt — sonst zeigen ein Verweis auf sich selbst, die Auswahl danach und importierte Einträge ins Leere. */
-    return { id: kind.id, kind: 'kind', data: { ...keep, ...kindDoc(kind) } };
+    return { id: kind.id, kind: 'kind', data: keepNames(before?.data, { ...keep, ...kindDoc(kind) }) };
   }
 
   saveDoc(kind: DocKind, data: Readonly<Record<string, unknown>>, id?: string): Promise<Entry> {
@@ -954,7 +977,7 @@ export class CogitaLibrary {
     sameSort(before, kind);
     /* 2026-10-25 — was das Dokument mit `_` trug (der bleibende Name aus einem Import `_ref`, sein Dokument `_refDoc`), überlebt das Ändern im Editor: sonst verdoppelte der nächste Import das Dokument. */
     const keep = Object.fromEntries(Object.entries(before?.data ?? {}).filter(([key]) => key.startsWith('_')));
-    return { id: id ?? newId(), kind, data: { ...keep, ...data } };
+    return { id: id ?? newId(), kind, data: keepNames(before?.data, { ...keep, ...data }) };
   }
 
   async saveSettings(patch: Partial<Record<keyof CogitaSettings, unknown>>): Promise<Entry> {

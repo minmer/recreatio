@@ -20,6 +20,7 @@ import { registerTraces } from '../people/traces';
 import { viewPath } from '../routes';
 import { loadAgenda, openAgenda, type AgendaOccurrence, type OpenedItem } from './agenda';
 import { namesAny } from './namedPeople';
+import { Missing } from '../ui/Missing';
 
 /** So far back and ahead the calendars are looked at. */
 export const BACK_DAYS = 365;
@@ -134,22 +135,15 @@ function AppointmentList({ list, label }: { list: readonly Appointment[]; label:
 function AppointmentsView({ data }: { data: SectionData }) {
   const t = useT();
   const [found, setFound] = useState(data.found);
-  const [busy, setBusy] = useState(false);
   const lookEverywhere = async () => {
-    setBusy(true);
-    try { setFound(await appointmentsAt(data.refs, true)); } catch { /* stays as it is */ } finally { setBusy(false); }
+    try { setFound(await appointmentsAt(data.refs, true)); } catch { /* stays as it is */ }
   };
   return (
     <div data-person-appointments="">
       <AppointmentList list={found.next} label={t('people.appointments.next')} />
       <AppointmentList list={found.last} label={t('people.appointments.last')} />
       {found.next.length === 0 && found.last.length === 0 && <p className="wk-side-quiet">{t('people.appointments.none')}</p>}
-      {found.notLooked.length > 0 && (
-        <p className="wk-side-locked" data-appointments-missing="">
-          {t('people.lastContact.missing', { stores: found.notLooked.join(', ') })}{' '}
-          <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void lookEverywhere()}>{t('people.appointments.lookThere')}</button>
-        </p>
-      )}
+      <Missing stores={found.notLooked.map((name) => ({ name }))} onOpen={lookEverywhere} />
     </div>
   );
 }

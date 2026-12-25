@@ -106,5 +106,17 @@
     "add": "Add",
     "addTo": "Add to: {label}",
     "remove": "Remove “{word}”"
+  },
+  "missing": {
+    "line": {
+      "one": "Not opened: {names}.",
+      "other": "Not opened: {names}."
+    },
+    "open": {
+      "one": "Open it too",
+      "other": "Open them too"
+    },
+    "opening": "Opening…",
+    "unnamed": "a library without a name"
   }
 }

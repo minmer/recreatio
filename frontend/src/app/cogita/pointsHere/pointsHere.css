@@ -1,0 +1,19 @@
+/* 2026-12-25 — „Where I spoke about this" and „Copy address" (TextsHere.tsx, CopyAddress.tsx): quiet, one line per text, phone first. */
+
+.cg-ph { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-ph-title { margin: 0; font-size: var(--wk-text-md); }
+.cg-ph-quiet { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+.cg-ph-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.cg-ph-row { display: grid; gap: var(--wk-space-1); min-width: 0; padding-bottom: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
+.cg-ph-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.cg-ph-link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--wk-space-2); min-height: 2.75rem; align-content: center; color: var(--wk-ink); text-decoration: none; border-radius: var(--wk-radius-sm); }
+.cg-ph-link:hover .cg-ph-name { text-decoration: underline; }
+.cg-ph-link:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.cg-ph-day { flex: none; color: var(--wk-muted); font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
+.cg-ph-name { flex: 1 1 12rem; min-width: 0; color: var(--wk-accent); font-weight: 600; overflow-wrap: anywhere; }
+.cg-ph .wk-missing { margin: 0; }
+
+.cg-ph-address { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.cg-ph-address .wk-btn { display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.75rem; }
+.cg-ph-address-manual { display: grid; gap: var(--wk-space-1); flex: 1 1 100%; min-width: 0; }
+.cg-ph-address-field { width: 100%; min-width: 0; font: inherit; font-size: var(--wk-text-sm); }

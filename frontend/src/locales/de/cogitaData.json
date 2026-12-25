@@ -785,7 +785,15 @@
       "one": "{count} Element",
       "other": "{count} Elementen"
     },
-    "gone": "Zu löschen: {count} — {words} (jedes unten aufgeführt, jedes lässt sich abwählen)."
+    "gone": "Zu löschen: {count} — {words} (jedes unten aufgeführt, jedes lässt sich abwählen).",
+    "textsHere": {
+      "one": "{count} Text verweist hierher",
+      "other": "{count} Texte verweisen hierher"
+    },
+    "goneKept": {
+      "one": "{count} davon bleibt, wenn du es nicht ankreuzt: Texte verweisen darauf.",
+      "other": "{count} davon bleiben, wenn du sie nicht ankreuzt: Texte verweisen darauf."
+    }
   },
   "reviewPanel": {
     "checkingWorlds": "Prüfe Verweise auf andere Welten…",
@@ -828,7 +836,11 @@
     "editProposal": "Vorschlag korrigieren",
     "backToProposal": "Zurück zum Vorschlag",
     "editedValue": "Korrigierter Wert: {name}",
-    "paragraphsHint": "Absätze werden durch eine Leerzeile getrennt."
+    "paragraphsHint": "Absätze werden durch eine Leerzeile getrennt.",
+    "textsKeep": {
+      "one": "Nicht angekreuzt: {count} Element, auf das Texte verweisen — es bleibt. Kreuze es an, um es trotzdem zu löschen.",
+      "other": "Nicht angekreuzt: {count} Elemente, auf die Texte verweisen — sie bleiben. Kreuze eines an, um es trotzdem zu löschen."
+    }
   },
   "worlds": {
     "doc": {

@@ -32,7 +32,10 @@ await writeFile(entry, `
 export { memoryBase, MemoryStore } from '${app}cogita/memoryBase';
 export { applyImport, exportCourse, importProblems, ImportBlocked, planImport, WHOLE_WORLD_DOCS } from '${app}cogita/json';
 export { saveParts, SAVE_PART_CHARS, SAVE_PART_ITEMS } from '${app}library/library';
-export { changesOf, changeSummary, decidedPlan, defaultDecisions, importSession } from '${app}cogita/importReview';
+export { changesOf, changeSummary, decidedPlan, defaultDecisions, importSession, settled } from '${app}cogita/importReview';
+export { importTexts, loadImportTexts } from '${app}cogita/importTexts';
+export { storeOf } from '${app}library/libraryStore';
+export { openLibraries } from '${app}library/library';
 export { CogitaLibrary } from '${app}cogita/store';
 export { readView } from '${app}cogita/views';
 export { gaugeFromMarks } from '${app}cogita/knowing';

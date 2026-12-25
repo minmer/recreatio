@@ -220,9 +220,7 @@
   "lastContact": {
     "missing": "Nie otwarte tutaj: {stores}",
     "partly": "Niektórych miejsc nie udało się teraz zapytać.",
-    "none": "Nie znaleziono jeszcze kontaktu.",
-    "open": "Otwórz je też",
-    "opening": "Otwieranie…"
+    "none": "Nie znaleziono jeszcze kontaktu."
   },
   "known": {
     "contacts": "Książka adresowa",
@@ -250,7 +248,6 @@
     "next": "Najbliższe",
     "last": "Ostatnie",
     "none": "Żaden termin tutaj nie wymienia tej osoby.",
-    "lookThere": "Sprawdź też tam",
     "calendar": "Kalendarz"
   }
 }

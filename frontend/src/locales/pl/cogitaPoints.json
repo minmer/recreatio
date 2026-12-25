@@ -1,0 +1,21 @@
+{
+  "texts": {
+    "title": "Gdzie była o tym mowa",
+    "looking": "Przeglądanie twoich tekstów…",
+    "none": "Żaden twój tekst jeszcze tu nie wskazuje.",
+    "untitled": "Tekst bez tytułu",
+    "list": "Teksty, które tu wskazują, od najnowszego",
+    "deliveries": {
+      "one": "{count} wygłoszenie",
+      "few": "{count} wygłoszenia",
+      "many": "{count} wygłoszeń",
+      "other": "{count} wygłoszenia"
+    }
+  },
+  "address": {
+    "copy": "Kopiuj adres",
+    "copied": "Adres skopiowany",
+    "says": "Stały link do tej wieży: pozostaje ważny, gdy do tej bazy zostanie zaimportowana ulepszona wersja świata.",
+    "manual": "Przeglądarka nie pozwoliła skopiować. Adres:"
+  }
+}

@@ -1,8 +1,9 @@
 # MOTION-ORDER: report (2026-12-25)
 
 Answer to [MOTION-ORDER.md](MOTION-ORDER.md), §8. It also covers the owner's feedback during the order: the map items P1–P6
-(including the guardians' arena) and the story player items S1–S6. Nothing is committed. The changes are on `main`, uncommitted;
-part of them was already in the owner's commits `06f91a85f` and `75eeafe4e`.
+(including the guardians' arena), the story player items S1–S6 and the owner's wishes of 2026-12-25 (names, paths, closed things,
+ways, the arena screen, a resting island). Nothing is committed by me. The changes are on `main`, uncommitted; part of them is
+already in the owner's commits (`06f91a85f`, `75eeafe4e`, and the "FIxed minor issues" commits up to `296ea5ec1`).
 
 Browser checks ran in headless Edge (SwiftShader for WebGL), at 390×844 with touch and at 1280×800 with a mouse, with
 Animacje set to full, reduced and off, unless a line says otherwise. "Check" names a script in `frontend/scripts/`.
@@ -127,15 +128,22 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 
 ## 5. Commands run (in `frontend/`)
 
+Final run on 2026-12-25, after the owner's wishes:
+
 | Command | Result |
 |---|---|
-| `npx tsc --noEmit -p .` | exit 0 |
-| `npm run app:i18n` | ok: 30 775 keys × 3 languages, "hard-coded text left: 1" (not from this order) |
-| `npm run app:style` | one FAIL, as before the order: `wk-hint` 557 > 553 (from other work, not this order). The motion counts are 0 / 5 / 44 / 254 against the hand-set limits 0 / 5 / 53 / 274. |
-| `node scripts/app-wm-motion-check.mjs` | 151/151 |
-| `node scripts/app-wm-overlay-check.mjs` | 1297/1297 |
-| `node scripts/app-wm-arena-check.mjs` | 87/87 (arena agent) |
-| `npm run app:check` | APPCHECK |
+| `npx tsc --noEmit -p .` | 1 error, in `forms/FormOffice.tsx` (another session's work in progress); none in Cogita |
+| `npm run app:i18n` | ok: 31 362 keys × 3 languages, "hard-coded text left: 1" (not from this order) |
+| `npm run app:style` | 3 FAILs, none from this order (no added font-size, `wk-hint` or inline style in its diff): font-size 13 > 12, `wk-hint` 557 > 553, inline style 89 > 88. The motion counts are 0 / 5 / 44 / 254 against the hand-set limits 0 / 5 / 53 / 274. |
+| `node scripts/app-wm-motion-check.mjs` | 195/195 (alone) |
+| `node scripts/app-wm-overlay-check.mjs` | passed in the full run (it now waits until a box stands still before measuring it) |
+| `npm run app:check` | 233 of 245 files pass. Alone, these pass as well: wm-motion 195/195, wm-loading 71/0, wm-model 141/0, levels 22/22, scene-screen 45/45, work-overview 49/49 (timings under the load of the parallel run). Left: wm-map "tower box … one line" (the other session's tower box); wm-3d "coast 600" (3.26), wm-spacing stability and time, json-check "animation: scene" — all three fail on `06f91a85` too; cogita-check, the two AI guides (`wywod-guide.mjs`, `ksiazka-guide.mjs`) no longer match the Library's descriptions (Library side); style (above). |
+
+**Check scripts brought to the new intended behaviour** (each says why in a comment): bench-frame (M2 ghosts are `inert`), guardians
+(W timings, colours), lab-stage (`cogitaArena` words), 3D r9 (path strength), challenge-screen (`CIRCLE_GROW` 4, no fight words,
+tries), motion (names, arena from "Dalej", island at rest), overlay (arena screen, repetition, box at rest), map (routes on trunks,
+`closed:`), feedback2, station base re-pinned (ribbon triangles of the bundled paths), world-stage-drive (the speaker stays). The
+import-check bundle stubs the arena scene (`no-arena-gl`); `ImportCheck.js` is generated again.
 
 **Chat, calendar and forms (§7):**
 - Forms (FormFlow, FormOffice) were among the 19 bar screens the controls agent measured: 0 px size change.
@@ -203,7 +211,8 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 3. **Segment marker (M4):** should it be a square fill or a pill? And the line under the bar moves with it; is that acceptable?
 4. **A focus bug in the chat's ⋮ menu (PopMenu) with the keyboard, older than this order:** fix it?
 5. **The done tick of M6** ignores taps for 900 ms. Keep that, or let a tap start again?
-6. **`wk-hint` 557 > 553** comes from other work. Bring it down, or raise the baseline (yours to decide)?
+6. **The style counts over their limits** (`wk-hint` 557 > 553, font-size 13 > 12, inline style 89 > 88) come from other work.
+   Bring them down, or raise the baseline (yours to decide)?
 7. **Story:** is the 1 s overlap right even where an episode set its own pause? Is the fade of the last second acceptable?
 8. **Leftovers I did not touch:**
    - Delete `media/storyAudio.ts`, or move its helpers?

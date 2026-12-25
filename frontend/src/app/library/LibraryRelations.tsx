@@ -27,7 +27,7 @@ import { loadedStores, type Entry, type LibraryStore } from './libraryStore';
 import { pagesUsing, type PageUse } from './pageUses';
 import { hitHref, hitTitle, isBooksStore, whereText } from './refLabels';
 import { passageHits, referenceIndex, type Hit } from './refIndex';
-import { MissingStores } from './MissingStores';
+import { Missing } from '../ui/Missing';
 import { openStores, storesNotOpen } from './pointsAt';
 
 interface Row { readonly entry: Entry; readonly store: LibraryStore; readonly places: string[] }
@@ -75,7 +75,7 @@ function RowList({ rows }: { rows: readonly Row[] }) {
 function Reach(_props: { store: LibraryStore }) {
   const [, setTick] = useState(0);
   const missing = storesNotOpen();
-  return <MissingStores stores={missing} onOpen={() => openStores(missing).then(() => setTick((n) => n + 1))} />;
+  return <Missing stores={missing} onOpen={() => openStores(missing).then(() => setTick((n) => n + 1))} />;
 }
 
 /* -- Die Seiten ------------------------------------------------------------------------------------ */
