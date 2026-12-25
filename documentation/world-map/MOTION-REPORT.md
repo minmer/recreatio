@@ -116,7 +116,7 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
   comes over (no fight words). Colours: white = never conquered, then green → yellow → orange → red by how much of the holding time
   is left, kept for the whole round. Repetition rounds with only the guardians who have something due, at home, per region and per
   tower. Stories fade in and out and the speaker stays where she stands. See [ARENA.md](ARENA.md). Checked: challenge-screen
-  162/0, challenge 90/0, guardians 102/0, arena 140/0.
+  166/0, challenge 90/0, guardians 102/0, arena 147/0.
 - **Dots over every guardian (owner, 2026-12-25):** one row of dots; light red = a life he still has, light green = a life
   taken (on the map: the questions the learner knows, `StandingGuardian.known`; in the arena: taken in this challenge, W3
   included). One dot size per arena; the colours are set once beside `guardianColour` (`LIFE_LEFT`, `LIFE_TAKEN`, a ring by day).

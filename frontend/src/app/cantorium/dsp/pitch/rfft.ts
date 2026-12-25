@@ -91,7 +91,14 @@ export class RealFft {
   forward(x: ArrayLike<number>, from: number, len: number, re: Float64Array, im: Float64Array, window?: Float64Array): void {
     const h = this.h, zr = this.zr, zi = this.zi;
     const last = x.length;
-    for (let m = 0; m < h; m += 1) {
+    if (window === undefined && from >= 0 && from + len <= last) {
+      /* The common case: the whole span inside `x`, no window. */
+      const pairs = len >> 1;
+      for (let m = 0; m < pairs; m += 1) { zr[m] = x[from + 2 * m]!; zi[m] = x[from + 2 * m + 1]!; }
+      let m = pairs;
+      if ((len & 1) === 1) { zr[m] = x[from + len - 1]!; zi[m] = 0; m += 1; }
+      for (; m < h; m += 1) { zr[m] = 0; zi[m] = 0; }
+    } else for (let m = 0; m < h; m += 1) {
       const i0 = 2 * m, i1 = i0 + 1;
       const a0 = from + i0, a1 = from + i1;
       let v0 = i0 < len && a0 >= 0 && a0 < last ? x[a0]! : 0;

@@ -102,6 +102,7 @@ export class Capture {
   readonly pitchOff = new Emitter<string>();
   private readonly waiting = new Map<string, { resolve: (t: RecordedTake) => void; reject: (e: unknown) => void; promise: Promise<RecordedTake> }>();
   private readonly starting = new Map<string, (frame: number) => void>();
+  private readonly discarding = new Map<string, () => void>();
   private begun: ((storage: StoreKind) => void) | null = null;
   private capsWait: ((c: WorkerCaps) => void) | null = null;
   private current: string | null = null;
@@ -181,6 +182,7 @@ export class Capture {
         break;
       }
       case 'caps': this.capsWait?.(m.caps); this.capsWait = null; break;
+      case 'discarded': this.discarding.get(m.takeId)?.(); this.discarding.delete(m.takeId); break;
       case 'error': {
         const err = new EngineError(m.key, {}, m.detail);
         if (this.current !== null) { const w = this.waiting.get(this.current); this.waiting.delete(this.current); this.current = null; w?.reject(err); }
@@ -188,7 +190,6 @@ export class Capture {
         this.warnings.emit({ takeId: '', key: m.key });
         break;
       }
-      default: break;
     }
   }
 
@@ -243,11 +244,7 @@ export class Capture {
   /** Delete a take's chunks on this device (after the store saved it sealed). */
   discard(takeId: string): Promise<void> {
     return new Promise((resolve) => {
-      const prev = this.writer.onmessage;
-      this.writer.onmessage = (e: MessageEvent<FromWriter>) => {
-        if (e.data.type === 'discarded' && e.data.takeId === takeId) { this.writer.onmessage = prev; resolve(); }
-        else this.fromWriter(e.data);
-      };
+      this.discarding.set(takeId, resolve);
       this.writer.postMessage({ type: 'discard', takeId } satisfies ToWriter);
     });
   }
