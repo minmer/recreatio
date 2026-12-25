@@ -5,12 +5,13 @@
  * never a source: any of them may be dropped at any time (`dropRenders`) and is made again from the take and its edits. Previews
  * (tier A while editing) live only in memory and never come here.
  *
- * The key: FNV-1a (32-bit, two seeds → 64 bits as hex) over the canonical JSON of the edit list (keys sorted, absent fields left
- * out), so the same corrections give the same key on every device.
+ * The key: `editsKey` of `dsp/editList.ts` (64-bit FNV-1a over the canonical edit list, neutral values left out) and the analysis
+ * version, so the same corrections give the same key on every device.
  */
 
 import type { LibraryStore } from '../../library/libraryStore';
 import type { MediaRef } from '../../cogita/schema';
+import { editsKey } from '../dsp/editList';
 import type { EditList, Tier } from '../dsp/types';
 import { TAKE, type TakeDoc } from './model';
 import { audioFile, FLAC_CODEC, readAudio, type AudioCodec, type DecodedAudio } from './audio';
@@ -27,19 +28,10 @@ export function canonicalJson(value: unknown): string {
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
 }
 
-function fnv1a(text: string, seed: number): number {
-  let h = seed >>> 0;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h >>> 0;
-}
-
-/** The key of a render: what was corrected (`edits`), by which tier, from which analysis version. Pure. */
+/** The key of a render: what was corrected (`edits`; key order and neutral values do not count — `editsKey`), by which tier, from which analysis version. Pure. */
 export function renderKey(edits: EditList, tier: Tier, analysisV?: number): string {
-  const text = `${canonicalJson(edits)}|${tier}|${analysisV ?? ''}`;
-  return `${fnv1a(text, 0x811c9dc5).toString(16).padStart(8, '0')}${fnv1a(text, 0x050c5d1f).toString(16).padStart(8, '0')}`;
+  const key = editsKey(edits, tier);
+  return analysisV === undefined ? key : `${key}-a${analysisV}`;
 }
 
 type RenderRow = NonNullable<TakeDoc['renders']>[number];

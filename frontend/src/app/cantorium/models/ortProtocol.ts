@@ -17,8 +17,7 @@ export type OrtJob =
     readonly target: Float32Array; readonly formantSemitones: number; readonly a4: number;
   }
   | { readonly op: 'denoise'; readonly audio: Float32Array; readonly sr: number; readonly attenLimDb: number }
-  | { readonly op: 'align'; readonly audio: Float32Array; readonly sr: number; readonly syllables: readonly string[] }
-  | { readonly op: 'release' };
+  | { readonly op: 'align'; readonly audio: Float32Array; readonly sr: number; readonly syllables: readonly string[] };
 
 export type OrtRequest = OrtJob & { readonly id: number };
 

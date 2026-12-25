@@ -121,7 +121,7 @@ export class Synthesizer {
       const w = q - lo, v = 1 - w;
       const oLo = (lo - a) * bins, oHi = (hi - a) * bins;
       const f = run.f0[lo - a]! * v + run.f0[hi - a]! * w;
-      const interval = j + 1 < count ? this.pulseAt[j + 1]! - at : Math.max(1, Math.round(sr / f));
+      const interval = Math.min(n, j + 1 < count ? this.pulseAt[j + 1]! - at : Math.max(1, Math.round(sr / f)));
       /* The periodic response at this time, delayed by `frac` samples: × e^{−j2πk·frac/n} by rotation. */
       const theta = (2 * Math.PI * frac) / n;
       const ct = Math.cos(theta), st = Math.sin(theta);

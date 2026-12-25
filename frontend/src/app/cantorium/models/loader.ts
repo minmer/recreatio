@@ -47,7 +47,7 @@ const cacheOpen = async (): Promise<Cache | null> => {
 async function store(file: Wanted, bytes: Uint8Array): Promise<void> {
   const cache = await cacheOpen();
   if (cache === null) return;
-  await cache.put(fileUrl(file.name), new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length), 'X-Sha256': file.sha256 } }));
+  await cache.put(fileUrl(file.name), new Response(bytes as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length), 'X-Sha256': file.sha256 } }));
 }
 
 /** Is the file in the cache (its size as registered)? */
@@ -150,7 +150,7 @@ export async function installFromFiles(picked: readonly Blob[], onProgress?: (p:
       const entries = isZip(bytes) ? await readZip(bytes, (n) => names.has(n), inflate('deflate-raw')) : readTar(await inflate('gzip')(bytes), (n) => names.has(n));
       for (const one of inArchive) {
         const entry = entries.get(one.file.from.archive!.entry);
-        if (entry === undefined || entry.length !== one.file.bytes || (await sha256Hex(entry)) !== one.file.sha256) continue;
+        if (entry === undefined || entry.length !== one.file.bytes || (await sha256Hex(entry as Uint8Array<ArrayBuffer>)) !== one.file.sha256) continue;
         await store(one.file, entry);
         installed.push({ model: one.model, file: one.file.name });
         found = true;
