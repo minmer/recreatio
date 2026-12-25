@@ -256,7 +256,7 @@ async function gestures2d(api, vp, tag) {
      in the middle of the map at first): the first of a few spots where every finger lands on the canvas */
   const bare = async (pts) => api.eval(`${JSON.stringify(pts)}.every(([x, y]) => document.elementFromPoint(x, y)?.matches('canvas[data-world-canvas]') === true)`);
   const spot = async (k, fr, fingers) => { for (const [fx, fy] of fr) { const x = k.left + k.w * fx, y = k.top + k.h * fy; if (await bare(fingers(x, y))) return [x, y]; } return [k.left + k.w * fr[0][0], k.top + k.h * fr[0][1]]; };
-  const [px, py] = await spot(k0, [[0.35, 0.4], [0.35, 0.62], [0.3, 0.25], [0.6, 0.7]], (x, y) => [[x, y], [x + 84, y + 24]]);
+  const px = k0.left + k0.w * 0.35, py = k0.top + k0.h * 0.4;
   /* wheel in at the cursor */
   await api.mouse('mouseMoved', px, py);
   await api.wheel(px, py, -240);
@@ -267,13 +267,14 @@ async function gestures2d(api, vp, tag) {
   const k2 = await camNow();
   ok(drift(k1, k2, px, py) <= 1, `${tag}: wheel zoom out keeps the point under the cursor (${drift(k1, k2, px, py).toFixed(2)} px)`);
   /* Ctrl + drag turns (and tilts) about the point where it began */
-  await api.mouse('mouseMoved', px, py);
-  await api.mouse('mousePressed', px, py, { modifiers: 2 });
-  for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', px + 14 * i, py + 4 * i, { buttons: 1, button: 'left', modifiers: 2 });
-  await api.mouse('mouseReleased', px + 84, py + 24, { modifiers: 2 });
+  const [dx, dy] = await spot(k2, [[0.35, 0.4], [0.35, 0.62], [0.3, 0.25], [0.6, 0.7]], (x, y) => [[x, y], [x + 84, y + 24]]);
+  await api.mouse('mouseMoved', dx, dy);
+  await api.mouse('mousePressed', dx, dy, { modifiers: 2 });
+  for (let i = 1; i <= 6; i += 1) await api.mouse('mouseMoved', dx + 14 * i, dy + 4 * i, { buttons: 1, button: 'left', modifiers: 2 });
+  await api.mouse('mouseReleased', dx + 84, dy + 24, { modifiers: 2 });
   const k3 = await camNow();
   ok(Math.abs(k3.cam.rot - k2.cam.rot) > 10, `${tag}: Ctrl + drag turns the map (${k2.cam.rot.toFixed(1)} -> ${k3.cam.rot.toFixed(1)})`);
-  ok(drift(k2, k3, px, py) <= 1, `${tag}: the turn keeps the point where the drag began (${drift(k2, k3, px, py).toFixed(2)} px)`);
+  ok(drift(k2, k3, dx, dy) <= 1, `${tag}: the turn keeps the point where the drag began (${drift(k2, k3, dx, dy).toFixed(2)} px)`);
   /* two fingers: twist and spread about their midpoint */
   const [mx, my] = await spot(k3, [[0.5, 0.45], [0.5, 0.62], [0.5, 0.28], [0.5, 0.72]], (x, y) => [[x - 50, y], [x + 50, y], [x - 82, y - 37], [x + 82, y + 37]]);
   const pair = (d, a) => [[mx - Math.cos(a) * d, my - Math.sin(a) * d], [mx + Math.cos(a) * d, my + Math.sin(a) * d]];
