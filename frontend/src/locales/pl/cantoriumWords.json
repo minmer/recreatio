@@ -1,0 +1,109 @@
+{
+  "reason": {
+    "pitchFlat": "{cents} ct za nisko",
+    "pitchSharp": "{cents} ct za wysoko",
+    "pitchFlatSag": "{cents} ct za nisko; trzymany dźwięk opada o {sag} ct na końcu",
+    "pitchSharpSag": "{cents} ct za wysoko; trzymany dźwięk opada o {sag} ct na końcu",
+    "pitchFlatUnsure": "{cents} ct za nisko — dźwięk był trudny do rozpoznania, posłuchaj przed przyjęciem",
+    "pitchSharpUnsure": "{cents} ct za wysoko — dźwięk był trudny do rozpoznania, posłuchaj przed przyjęciem",
+    "driftSag": "Trzymany dźwięk opada o {sag} ct na końcu",
+    "driftRise": "Trzymany dźwięk podnosi się o {sag} ct na końcu",
+    "driftWander": "Wysokość trzymanego dźwięku pływa w zakresie {range} ct",
+    "releaseFall": "Na końcu dźwięk opada o {cents} ct w ciągu {ms} ms, kiedy jeszcze brzmi",
+    "onsetLate": "Wejście {ms} ms za późno",
+    "onsetEarly": "Wejście {ms} ms za wcześnie",
+    "endLate": "Zakończenie {ms} ms za późno",
+    "endEarly": "Zakończenie {ms} ms za wcześnie",
+    "hitLate": "Uderzenie {ms} ms za późno",
+    "hitEarly": "Uderzenie {ms} ms za wcześnie",
+    "levelLoud": "{db} dB głośniej niż reszta frazy",
+    "levelSoft": "{db} dB ciszej niż reszta frazy",
+    "clip": "Przesterowanie przez {ms} ms (szczyt {db} dBFS): żadna korekta tego nie naprawi — nagraj ten fragment jeszcze raz albo zmniejsz czułość wejścia",
+    "plosive": "Głoska wybuchowa „strzela”: niskie uderzenie na spółgłosce — ściszone o {cut} dB na {ms} ms",
+    "sibilance": "Ostra głoska sycząca, {db} dB głośniejsza niż zwykle",
+    "breath": "Oddech {db} dB pod głosem — ściszony o {cut} dB, zachowany",
+    "noise": "Szum tła na poziomie {db} dBFS (powyżej −55): cichsze pomieszczenie albo redukcja szumów w miksie",
+    "missing": "Nie zaśpiewano nuty w takcie {bar}",
+    "missingSyllable": "Nie zaśpiewano „{syllable}” w takcie {bar}",
+    "extra": "Dodatkowy dźwięk ({ms} ms), którego nie ma w nutach",
+    "syllableNoConsonant": "„{syllable}”: nie słychać spółgłoski na początku",
+    "syllableExtraConsonant": "„{syllable}” zaczyna się od samogłoski, a przed nią słychać spółgłoskę ({ms} ms)",
+    "intervalSharp": "{cents} ct za wysoko względem akordu",
+    "intervalFlat": "{cents} ct za nisko względem akordu",
+    "pure": {
+      "minorSecond": "Sekunda mała w stroju naturalnym: {shift} ct",
+      "majorSecond": "Sekunda wielka w stroju naturalnym: {shift} ct",
+      "minorThird": "Tercja mała w stroju naturalnym: {shift} ct",
+      "majorThird": "Tercja wielka w stroju naturalnym: {shift} ct",
+      "fourth": "Kwarta czysta w stroju naturalnym: {shift} ct",
+      "tritone": "Tryton w stroju naturalnym: {shift} ct",
+      "fifth": "Kwinta czysta w stroju naturalnym: {shift} ct",
+      "minorSixth": "Seksta mała w stroju naturalnym: {shift} ct",
+      "majorSixth": "Seksta wielka w stroju naturalnym: {shift} ct",
+      "minorSeventh": "Septyma mała w stroju naturalnym: {shift} ct",
+      "majorSeventh": "Septyma wielka w stroju naturalnym: {shift} ct"
+    }
+  },
+  "kind": {
+    "pitch": "Wysokość",
+    "drift": "Pływanie",
+    "timing": "Rytm",
+    "release": "Koniec dźwięku",
+    "level": "Głośność",
+    "clip": "Przesterowanie",
+    "plosive": "Głoska wybuchowa",
+    "sibilance": "Głoski syczące",
+    "breath": "Oddech",
+    "noise": "Szum",
+    "missing": "Brakująca nuta",
+    "extra": "Dodatkowa nuta",
+    "syllable": "Sylaba",
+    "interval": "Strój akordu",
+    "vp-timing": "Rytm perkusji"
+  },
+  "strength": {
+    "mild": "Łagodna",
+    "clear": "Wyraźna"
+  },
+  "tendency": {
+    "flatHighSustained": { "one": "Za nisko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuta)", "few": "Za nisko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuty)", "many": "Za nisko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nut)", "other": "Za nisko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuty)" },
+    "sharpHighSustained": { "one": "Za wysoko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuta)", "few": "Za wysoko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuty)", "many": "Za wysoko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nut)", "other": "Za wysoko na wysokich, trzymanych dźwiękach: średnio {size} ct ({count} nuty)" },
+    "flatLow": { "one": "Za nisko w dolnym rejestrze: średnio {size} ct ({count} nuta)", "few": "Za nisko w dolnym rejestrze: średnio {size} ct ({count} nuty)", "many": "Za nisko w dolnym rejestrze: średnio {size} ct ({count} nut)", "other": "Za nisko w dolnym rejestrze: średnio {size} ct ({count} nuty)" },
+    "sharpLow": { "one": "Za wysoko w dolnym rejestrze: średnio {size} ct ({count} nuta)", "few": "Za wysoko w dolnym rejestrze: średnio {size} ct ({count} nuty)", "many": "Za wysoko w dolnym rejestrze: średnio {size} ct ({count} nut)", "other": "Za wysoko w dolnym rejestrze: średnio {size} ct ({count} nuty)" },
+    "sharpLoud": { "one": "Za wysoko przy głośnym śpiewie: średnio {size} ct ({count} nuta)", "few": "Za wysoko przy głośnym śpiewie: średnio {size} ct ({count} nuty)", "many": "Za wysoko przy głośnym śpiewie: średnio {size} ct ({count} nut)", "other": "Za wysoko przy głośnym śpiewie: średnio {size} ct ({count} nuty)" },
+    "flatSoft": { "one": "Za nisko przy cichym śpiewie: średnio {size} ct ({count} nuta)", "few": "Za nisko przy cichym śpiewie: średnio {size} ct ({count} nuty)", "many": "Za nisko przy cichym śpiewie: średnio {size} ct ({count} nut)", "other": "Za nisko przy cichym śpiewie: średnio {size} ct ({count} nuty)" },
+    "lateOnsets": { "one": "Spóźnione wejścia: średnio {size} ms ({count} nuta)", "few": "Spóźnione wejścia: średnio {size} ms ({count} nuty)", "many": "Spóźnione wejścia: średnio {size} ms ({count} nut)", "other": "Spóźnione wejścia: średnio {size} ms ({count} nuty)" },
+    "earlyOnsets": { "one": "Przedwczesne wejścia: średnio {size} ms ({count} nuta)", "few": "Przedwczesne wejścia: średnio {size} ms ({count} nuty)", "many": "Przedwczesne wejścia: średnio {size} ms ({count} nut)", "other": "Przedwczesne wejścia: średnio {size} ms ({count} nuty)" },
+    "sagEnds": { "one": "Trzymane dźwięki opadają na końcu: średnio {size} ct ({count} nuta)", "few": "Trzymane dźwięki opadają na końcu: średnio {size} ct ({count} nuty)", "many": "Trzymane dźwięki opadają na końcu: średnio {size} ct ({count} nut)", "other": "Trzymane dźwięki opadają na końcu: średnio {size} ct ({count} nuty)" },
+    "scoops": { "one": "Podjeżdżanie do dźwięku od dołu: średnio {size} ct ({count} nuta)", "few": "Podjeżdżanie do dźwięku od dołu: średnio {size} ct ({count} nuty)", "many": "Podjeżdżanie do dźwięku od dołu: średnio {size} ct ({count} nut)", "other": "Podjeżdżanie do dźwięku od dołu: średnio {size} ct ({count} nuty)" }
+  },
+  "macro": {
+    "center": "Środek wysokości",
+    "drift": "Pływanie wysokości",
+    "timing": "Rytm",
+    "leveling": "Wyrównanie głośności",
+    "retune": "Szybkość korekty",
+    "retuneMs": "{ms} ms",
+    "includeByHand": "Uwzględnij nuty poprawione ręcznie",
+    "effect": { "one": "Zmieni się {count} nuta", "few": "Zmienią się {count} nuty", "many": "Zmieni się {count} nut", "other": "Zmieni się {count} nuty" }
+  },
+  "take": {
+    "score": "{score} na 100",
+    "aspect": {
+      "pitch": "Intonacja",
+      "timing": "Rytm",
+      "stability": "Stabilność",
+      "noise": "Szum",
+      "clipping": "Przesterowanie",
+      "missing": "Kompletność"
+    },
+    "reason": {
+      "pitch": "Intonacja: średnio {cents} ct od właściwej wysokości",
+      "timing": "Rytm: średnio {ms} ms od miary",
+      "stability": "Niestabilne trzymane dźwięki: średnio {cents} ct pływania",
+      "noise": "Szum: głos tylko {db} dB nad tłem",
+      "clipping": { "one": "Przesterowanie w {count} nucie", "few": "Przesterowanie w {count} nutach", "many": "Przesterowanie w {count} nutach", "other": "Przesterowanie w {count} nuty" },
+      "missing": { "one": "Brakuje {count} nuty", "few": "Brakuje {count} nut", "many": "Brakuje {count} nut", "other": "Brakuje {count} nuty" }
+    }
+  }
+}

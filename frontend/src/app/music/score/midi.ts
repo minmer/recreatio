@@ -40,7 +40,10 @@ class Out {
   done(): Uint8Array { return this.buf.slice(0, this.length); }
 }
 
-/** An event at a tick; `order` sorts events of one tick: note-offs, then bends and controllers, then note-ons. */
+/**
+ * One message (or meta event) at a tick; `order` sorts events of one tick: note-offs, then bends and controllers, then note-ons
+ * (the sort is stable, so events of one order keep the order they were added in).
+ */
 interface Ev { readonly tick: number; readonly order: number; readonly data: readonly number[] }
 
 function chunk(out: Out, events: Ev[]): void {
@@ -94,8 +97,9 @@ export function encodeMidi(tracks: readonly MidiTrack[], tempo: readonly TempoPo
     else { ch = nextChannel; nextChannel = (nextChannel + 1) % 16; if (nextChannel === 9) nextChannel = 10; }
     const events: Ev[] = [{ tick: 0, order: 0, data: meta(0x03, utf8.encode(track.name)) }];
     if (ch !== 9) {
-      const cc = 0xb0 | ch;
-      events.push({ tick: 0, order: 1, data: [cc, 101, 0, cc, 100, 0, cc, 6, BEND_RANGE_CENTS / 100, cc, 38, 0, cc, 101, 127, cc, 100, 127] });
+      // RPN 0 (pitch-bend range) = 2 semitones 0 cents, then RPN null; one message per event (each has its own delta time).
+      const rpn: readonly (readonly [number, number])[] = [[101, 0], [100, 0], [6, BEND_RANGE_CENTS / 100], [38, 0], [101, 127], [100, 127]];
+      for (const [c, v] of rpn) events.push({ tick: 0, order: 1, data: [0xb0 | ch, c, v] });
     }
     let bend = 8192;
     const notes = [...track.notes].filter((n) => Number.isFinite(n.start) && Number.isFinite(n.end) && Number.isFinite(n.midi)).sort((a, b) => a.start - b.start);

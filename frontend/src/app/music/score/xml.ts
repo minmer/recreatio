@@ -3,16 +3,23 @@
  * that MusicXML reads in a worker and in Node. It keeps element names, attributes (any order, either quote), text and CDATA, and
  * decodes the predefined entities and character references (`&amp;`, `&#x105;`, `&#261;`). Comments, processing instructions and
  * the DOCTYPE (with an internal subset) are skipped; entities declared in a DTD stay as written. Namespace prefixes are dropped
- * from element names. One pass over the text with `indexOf`; no regular expressions in the loop. Pure.
+ * from element names. One pass over the text with `indexOf`; no regular expressions in the loop; no copies of layout whitespace.
+ * Pure.
  */
 
 export interface XmlElement {
   readonly name: string;
   readonly attrs: Readonly<Record<string, string>>;
-  readonly children: XmlElement[];
-  /** The element's own text (entities decoded, CDATA included), not trimmed; text after a child element is layout, not kept. */
-  text: string;
+  /** Read-only: elements without children share one frozen empty list. */
+  readonly children: readonly XmlElement[];
+  /** The element's text (entities decoded, CDATA included, not trimmed); blank text between tags is layout and not kept. */
+  readonly text: string;
 }
+
+/** An element while it is built. */
+interface Node { readonly name: string; readonly attrs: Readonly<Record<string, string>>; children: XmlElement[]; text: string }
+const NO_ATTRS: Record<string, string> = Object.freeze({}) as Record<string, string>;
+const NO_CHILDREN: XmlElement[] = Object.freeze([]) as unknown as XmlElement[];
 
 const NAMED: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
@@ -60,17 +67,21 @@ function skipDoctype(text: string, at: number): number {
  * Mismatched end tags close up to the matching open element (lenient, like the files notation programs write).
  */
 export function parseXml(text: string): XmlElement {
-  const root: XmlElement = { name: '#document', attrs: {}, children: [], text: '' };
-  const stack: XmlElement[] = [root];
+  const root: Node = { name: '#document', attrs: NO_ATTRS, children: [], text: '' };
+  const stack: Node[] = [root];
   let pos = 0;
   const n = text.length;
   while (pos < n) {
-    const lt = text.indexOf('<', pos);
+    let lt = text.indexOf('<', pos);
+    if (lt < 0) lt = n;
     const top = stack[stack.length - 1]!;
-    // Text of an element that already has children is layout whitespace (MusicXML has no mixed content): not kept.
-    const keep = stack.length > 1 && top.children.length === 0;
-    if (lt < 0) { if (keep) top.text += decode(text.slice(pos)); break; }
-    if (lt > pos && keep) top.text += decode(text.slice(pos, lt));
+    // Blank text between tags is layout: skipped without a copy.
+    if (lt > pos && stack.length > 1) {
+      let k = pos;
+      while (k < lt && isSpace(text.charCodeAt(k))) k++;
+      if (k < lt) top.text += decode(text.slice(pos, lt));
+    }
+    if (lt >= n) break;
     const c1 = text.charCodeAt(lt + 1);
     if (c1 === 33 /* ! */) {
       if (text.startsWith('<!--', lt)) {
@@ -94,9 +105,12 @@ export function parseXml(text: string): XmlElement {
     if (c1 === 47 /* / */) {
       const end = text.indexOf('>', lt + 2);
       if (end < 0) throw new Error('score.badXml');
-      const name = localName(text.slice(lt + 2, end).trim());
-      for (let k = stack.length - 1; k > 0; k--) {
-        if (stack[k]!.name === name) { stack.length = k; break; }
+      if (end - lt - 2 === top.name.length && text.startsWith(top.name, lt + 2)) stack.length--;
+      else {
+        const name = localName(text.slice(lt + 2, end).trim());
+        for (let k = stack.length - 1; k > 0; k--) {
+          if (stack[k]!.name === name) { stack.length = k; break; }
+        }
       }
       pos = end + 1;
       continue;
@@ -106,7 +120,7 @@ export function parseXml(text: string): XmlElement {
     while (i < n) { const c = text.charCodeAt(i); if (isSpace(c) || c === 62 || c === 47) break; i++; }
     const name = localName(text.slice(lt + 1, i));
     if (name === '') throw new Error('score.badXml');
-    const attrs: Record<string, string> = {};
+    let attrs: Record<string, string> = NO_ATTRS;
     let selfClosing = false;
     for (;;) {
       while (i < n && isSpace(text.charCodeAt(i))) i++;
@@ -117,6 +131,7 @@ export function parseXml(text: string): XmlElement {
       const nameStart = i;
       while (i < n) { const d = text.charCodeAt(i); if (d === 61 || isSpace(d) || d === 62 || d === 47) break; i++; }
       const attrName = text.slice(nameStart, i);
+      if (attrs === NO_ATTRS) attrs = {};
       while (i < n && isSpace(text.charCodeAt(i))) i++;
       if (text.charCodeAt(i) !== 61 /* = */) { if (attrName === '') throw new Error('score.badXml'); attrs[attrName] = ''; continue; }
       i++;
@@ -128,8 +143,9 @@ export function parseXml(text: string): XmlElement {
       attrs[attrName] = decode(text.slice(i + 1, end));
       i = end + 1;
     }
-    const el: XmlElement = { name, attrs, children: [], text: '' };
-    top.children.push(el);
+    const el: Node = { name, attrs, children: NO_CHILDREN, text: '' };
+    if (top.children === NO_CHILDREN) top.children = [el];
+    else top.children.push(el);
     if (!selfClosing) stack.push(el);
     pos = i;
   }

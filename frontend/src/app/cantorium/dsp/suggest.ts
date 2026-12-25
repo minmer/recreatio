@@ -203,7 +203,7 @@ function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
   let p = (0.6 + 0.3 * clamp(excess / 30, 0, 1)) * clamp(c.note.confidence, 0, 1);
   if (c.unsure) p *= 0.6;
   p *= boost(input.profile, c, DRIFT_TENDENCIES);
-  const reason = sagBad
+  const reason: Suggestion['reason'] = sagBad
     ? { key: sag < 0 ? 'driftSag' : 'driftRise', values: { sag: Math.round(Math.abs(sag)) } }
     : { key: 'driftWander', values: { range: Math.round(range) } };
   return {

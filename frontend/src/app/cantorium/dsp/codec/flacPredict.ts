@@ -103,12 +103,7 @@ export class Analyzer {
       const w = this.window(n);
       const y = this.windowed;
       for (let i = 0; i < n; i += 1) y[i] = s[i]! * w[i]!;
-      const r = new Float64Array(maxOrder + 1);
-      for (let lag = 0; lag <= maxOrder; lag += 1) {
-        let acc = 0;
-        for (let i = lag; i < n; i += 1) acc += y[i]! * y[i - lag]!;
-        r[lag] = acc;
-      }
+      const r = autocorrelation(y, n, maxOrder);
       if (r[0]! > 0) {
         r[0] = r[0]! * (1 + 1e-9);
         const sets = levinson(r, maxOrder);
@@ -118,7 +113,9 @@ export class Analyzer {
           const est = (n - o) * Math.max(0, 0.5 * Math.log2(err) + 1.2) + o * (precision + b);
           if (est < estBits) { estBits = est; estOrder = o; }
         }
-        const tryOrders = estOrder === sets.length ? [estOrder] : [estOrder, sets.length];
+        /* The highest order too when the estimate is close to it (its windowed error understates long predictors). */
+        const top = sets.length;
+        const tryOrders = estOrder >= top - 2 || estOrder < 1 ? [top] : [estOrder];
         for (const o of tryOrders) {
           if (o < 1) continue;
           const q = quantize(sets[o - 1]!.a, precision);
@@ -166,18 +163,14 @@ const fold1 = (r: number): number => (r >= 0 ? 2 * r : -2 * r - 1);
 
 /** The folded FIXED residual of `order` into `out[order..n)` and its Rice plan (null when a residual leaves 32 bits). */
 function fixedResidual(s: Int32Array, n: number, order: number, out: Uint32Array): RicePlan | null {
-  for (let i = order; i < n; i += 1) {
-    let r: number;
-    switch (order) {
-      case 0: r = s[i]!; break;
-      case 1: r = s[i]! - s[i - 1]!; break;
-      case 2: r = s[i]! - 2 * s[i - 1]! + s[i - 2]!; break;
-      case 3: r = s[i]! - 3 * s[i - 1]! + 3 * s[i - 2]! - s[i - 3]!; break;
-      default: r = s[i]! - 4 * s[i - 1]! + 6 * s[i - 2]! - 4 * s[i - 3]! + s[i - 4]!;
-    }
-    if (r >= 2147483648 || r < -2147483648) return null;
-    out[i] = fold1(r);
-  }
+  let lo = 0, hi = 0;
+  const put = (i: number, r: number) => { if (r < lo) lo = r; if (r > hi) hi = r; out[i] = r >= 0 ? 2 * r : -2 * r - 1; };
+  if (order === 0) for (let i = 0; i < n; i += 1) put(i, s[i]!);
+  else if (order === 1) for (let i = 1; i < n; i += 1) put(i, s[i]! - s[i - 1]!);
+  else if (order === 2) for (let i = 2; i < n; i += 1) put(i, s[i]! - 2 * s[i - 1]! + s[i - 2]!);
+  else if (order === 3) for (let i = 3; i < n; i += 1) put(i, s[i]! - 3 * s[i - 1]! + 3 * s[i - 2]! - s[i - 3]!);
+  else for (let i = 4; i < n; i += 1) put(i, s[i]! - 4 * s[i - 1]! + 6 * s[i - 2]! - 4 * s[i - 3]! + s[i - 4]!);
+  if (hi >= 2147483648 || lo < -2147483648) return null;
   return ricePlan(out, n, order);
 }
 
@@ -185,14 +178,41 @@ function fixedResidual(s: Int32Array, n: number, order: number, out: Uint32Array
 function lpcResidual(s: Int32Array, n: number, coefs: Int32Array, shift: number, out: Uint32Array): RicePlan | null {
   const order = coefs.length;
   const inv = 2 ** -shift;
-  for (let i = order; i < n; i += 1) {
+  let lo = 0, hi = 0;
+  const head = Math.min(n, MAX_LPC);
+  for (let i = order; i < head; i += 1) {
     let sum = 0;
     for (let j = 0; j < order; j += 1) sum += coefs[j]! * s[i - 1 - j]!;
     const r = s[i]! - Math.floor(sum * inv);
-    if (r >= 2147483648 || r < -2147483648) return null;
-    out[i] = fold1(r);
+    if (r < lo) lo = r; if (r > hi) hi = r;
+    out[i] = r >= 0 ? 2 * r : -2 * r - 1;
   }
+  /* From sample 12 on: twelve taps in registers (unused ones are zero). */
+  const c = new Float64Array(MAX_LPC);
+  c.set(coefs);
+  const c0 = c[0]!, c1 = c[1]!, c2 = c[2]!, c3 = c[3]!, c4 = c[4]!, c5 = c[5]!, c6 = c[6]!, c7 = c[7]!, c8 = c[8]!, c9 = c[9]!, c10 = c[10]!, c11 = c[11]!;
+  for (let i = Math.max(order, head); i < n; i += 1) {
+    const sum = c0 * s[i - 1]! + c1 * s[i - 2]! + c2 * s[i - 3]! + c3 * s[i - 4]! + c4 * s[i - 5]! + c5 * s[i - 6]!
+      + c6 * s[i - 7]! + c7 * s[i - 8]! + c8 * s[i - 9]! + c9 * s[i - 10]! + c10 * s[i - 11]! + c11 * s[i - 12]!;
+    const r = s[i]! - Math.floor(sum * inv);
+    if (r < lo) lo = r; if (r > hi) hi = r;
+    out[i] = r >= 0 ? 2 * r : -2 * r - 1;
+  }
+  if (hi >= 2147483648 || lo < -2147483648) return null;
   return ricePlan(out, n, order);
+}
+
+/** Autocorrelation lags 0..max (≤ 12) in one pass, the last twelve samples held in registers. */
+function autocorrelation(y: Float64Array, n: number, max: number): Float64Array {
+  let r0 = 0, r1 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0, r8 = 0, r9 = 0, r10 = 0, r11 = 0, r12 = 0;
+  let p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, p6 = 0, p7 = 0, p8 = 0, p9 = 0, p10 = 0, p11 = 0, p12 = 0;
+  for (let i = 0; i < n; i += 1) {
+    const v = y[i]!;
+    r0 += v * v; r1 += v * p1; r2 += v * p2; r3 += v * p3; r4 += v * p4; r5 += v * p5; r6 += v * p6;
+    r7 += v * p7; r8 += v * p8; r9 += v * p9; r10 += v * p10; r11 += v * p11; r12 += v * p12;
+    p12 = p11; p11 = p10; p10 = p9; p9 = p8; p8 = p7; p7 = p6; p6 = p5; p5 = p4; p4 = p3; p3 = p2; p2 = p1; p1 = v;
+  }
+  return Float64Array.of(r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12).subarray(0, max + 1);
 }
 
 /** Predictor sets of every order 1..max: `a[j]` multiplies x[i−1−j]; `err` is the remaining (windowed) energy. */

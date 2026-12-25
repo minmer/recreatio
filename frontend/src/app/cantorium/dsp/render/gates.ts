@@ -20,7 +20,7 @@ import { lpcFormants } from '../lpc';
 import { centsToHz, type SungNote } from '../types';
 import type { GateResult } from './render';
 import { measureFade } from './splice';
-import { mapForward, type TimeMap } from './timemap';
+import { mapForward, mapInverse, type TimeMap } from './timemap';
 
 /** The limits of the gates: splice dB, level |dB|, phasiness dB, formant %. */
 export const GATE_LIMITS = { splice: -20, level: 1, phasiness: 4, formant: 5 } as const;
@@ -109,7 +109,7 @@ export function noteGates(g: GateInput, note: SungNote): GateResult[] {
   const c = (a + b) / 2;
   const ma = Math.max(a, c - 0.075), mb = Math.min(b, c + 0.075);
   if (mb - ma >= 0.06) {
-    const inverse = (t: number) => (map === null ? t : inverseOf(map, t));
+    const inverse = (t: number) => (map === null ? t : mapInverse(map, t));
     const hIn = harmonicity(x, sr, 0, ma, mb, g.originalAt, g.a4);
     const hOut = harmonicity(piece, sr, origin, M(ma), M(mb), (t) => g.targetAt(inverse(t)), g.a4);
     if (Number.isFinite(hIn) && Number.isFinite(hOut)) {
@@ -128,20 +128,6 @@ export function noteGates(g: GateInput, note: SungNote): GateResult[] {
     if (any) out.push({ note: note.id, gate: 'formant', value: round(worst * 100), ok: worst * 100 <= GATE_LIMITS.formant });
   }
   return out;
-}
-
-/** Inverse of the map at a rendered time, seconds (a binary search over its anchors). */
-function inverseOf(map: TimeMap, tau: number): number {
-  const { src, dst } = map;
-  const n = src.length;
-  if (tau <= dst[0]!) return src[0]! + (tau - dst[0]!);
-  if (tau >= dst[n - 1]!) return src[n - 1]! + (tau - dst[n - 1]!);
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) {
-    const m = (lo + hi) >> 1;
-    if (dst[m]! <= tau) lo = m; else hi = m;
-  }
-  return src[lo]! + ((src[hi]! - src[lo]!) * (tau - dst[lo]!)) / Math.max(1e-12, dst[hi]! - dst[lo]!);
 }
 
 /** The splice gates of a piece's two fades (the original is the take itself there: the map is the identity at a span's edges). */

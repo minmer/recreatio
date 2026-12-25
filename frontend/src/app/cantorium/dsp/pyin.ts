@@ -2,9 +2,12 @@
  * 2026-12-25 — pYIN, THE OFFLINE PITCH TRACKER (documentation/CANTORIUM.md §2.1), after Mauch & Dixon 2014 ("pYIN: a fundamental
  * frequency estimator using probabilistic threshold distributions") on de Cheveigné & Kawahara's YIN (2002). Written from the papers.
  *
- *   1. search     the take decimated to ~8 kHz (`pitch/decimate.ts`; 48 kHz → 8 kHz), one frame per hop (5 ms) centred on t = i·hop,
- *                 a 25 ms integration window (one period of 40 Hz); the cumulative-mean-normalised difference by FFT and the
- *                 probabilistic thresholds give up to six candidates per frame with probabilities (`pitch/yin.ts`);
+ *   1. search     two searches per 5 ms frame centred on t = i·hop, each with a window sized for its band (`pitch/yin.ts`):
+ *                   high  230 Hz … fmax at ~16 kHz with an 8 ms window (two periods of 250 Hz: high notes are not smeared and their
+ *                         dips are sampled finely enough — at 8 kHz a 1200 Hz voice was taken for its sub-harmonic);
+ *                   low   fmin … 230 Hz at ~4 kHz with a 25 ms window (one period of 40 Hz);
+ *                 the take is decimated by integer factors (`pitch/decimate.ts`; 48 kHz → 16 kHz → 4 kHz). The troughs of both,
+ *                 in ascending period, get pYIN's threshold probabilities: up to six candidates per frame;
  *   2. voicing    forward–backward over voiced/unvoiced with the candidate mass as evidence (`pitch/hmm.ts`);
  *   3. path       Viterbi over 20-cent bins inside every voiced run, ±160 ct per hop (follows vibrato and legato leaps, refuses
  *                 octave jumps — the numbers are in `pitch/hmm.ts`); the frame takes the candidate nearest to its bin;
@@ -16,12 +19,12 @@
  * Output at `hop` from t = i·hop: cents on the MIDI scale at `a4`, NaN when unvoiced; `voiced` = the voicing posterior; `conf` =
  * voicing posterior × periodicity of the refined span (exp(−ap / 0.15)), 0 when unvoiced — so a fusion can weight by it.
  * Candidates (cents, probability) per frame for the octave repair in `dsp/f0.ts`; the chosen one carries the refined pitch.
- * Pure; runs in workers and in Node. Speed: see the `pitch` rows of `scripts/app-cantorium-check.mjs`.
+ * Pure; runs in workers and in Node. Accuracy and speed: the `pitch` rows of `scripts/app-cantorium-check.mjs`.
  */
 
 import { decimate } from './pitch/decimate';
 import { decodePitch, voicingPosterior, type CandidateTable } from './pitch/hmm';
-import { YinFrames, refineLag, troughCandidates } from './pitch/yin';
+import { TroughList, YinFrames, appendTroughs, refineLag, troughProbabilities } from './pitch/yin';
 import { F0_MAX, F0_MIN, HOP, centsToHz, hzToCents, type F0Candidate, type F0Candidates, type F0Track } from './types';
 
 export interface PyinOptions {
@@ -29,8 +32,6 @@ export interface PyinOptions {
   readonly hop?: number;
   readonly fmin?: number;
   readonly fmax?: number;
-  /** Rate of the candidate search, Hz (the take is decimated by an integer factor to about this). Default 8000. */
-  readonly rate?: number;
   /** Periods in the refinement window. Default 2. */
   readonly cycles?: number;
 }
@@ -41,6 +42,26 @@ const MAX_CANDIDATES = 6;
 const BIN = 20;
 /** A refined span this aperiodic is not voiced. */
 const AP_VETO = 0.5;
+/** Where the two searches meet, Hz. */
+const SPLIT = 230;
+
+/** One search band: its signal, its frames, where its spans start. */
+interface Search {
+  readonly frames: YinFrames;
+  readonly rate: number;
+  readonly fLo: number;
+  readonly fHi: number;
+  /** Offset from the frame centre to the span start, samples at `rate`. */
+  readonly back: number;
+}
+
+function search(x: Float32Array, rate: number, fLo: number, fHi: number, window: number, midHz: number): Search {
+  /* Lags cover the band with a margin, so a trough at its edge is still interior. */
+  const tauMax = Math.ceil((rate / fLo) * 1.06) + 1;
+  const tauMin = Math.max(2, Math.floor((rate / fHi) * 0.94) - 1);
+  const w = Math.round(rate * window);
+  return { frames: new YinFrames(x, { rate, tauMin, tauMax, w }), rate, fLo, fHi, back: (w + rate / midHz) / 2 };
+}
 
 /** pYIN: the pitch track (5 ms hop) with voicing, and the candidates per frame for the octave repair. */
 export function trackPyin(x: Float32Array, sr: number, options?: PyinOptions): { readonly track: F0Track; readonly candidates: F0Candidates } {
@@ -49,41 +70,41 @@ export function trackPyin(x: Float32Array, sr: number, options?: PyinOptions): {
   const fmin = options?.fmin ?? F0_MIN;
   const fmax = options?.fmax ?? F0_MAX;
   const cycles = options?.cycles ?? 2;
-  const factor = Math.max(1, Math.round(sr / (options?.rate ?? 8000)));
-  const rate = sr / factor;
-  const xd = factor === 1 ? x : decimate(x, factor);
-  const tauMax = Math.ceil(rate / fmin) + 1;
-  const tauMin = Math.max(2, Math.floor(rate / fmax) - 1);
-  const w = Math.max(tauMax - 1, Math.round(rate * 0.025));
-  const yin = new YinFrames(xd, { rate, tauMin, tauMax, w });
+  const lowHz = fmin * 0.97, highHz = fmax * 1.03;
+
+  /* The two signals: ~16 kHz, and ~4 kHz from it. */
+  const f1 = Math.max(1, Math.round(sr / 16000));
+  const x1 = f1 === 1 ? x : decimate(x, f1);
+  const r1 = sr / f1;
+  const f2 = Math.max(1, Math.round(r1 / 4000));
+  const x2 = f2 === 1 ? x1 : decimate(x1, f2);
+  const r2 = r1 / f2;
+  const searches: Search[] = [];
+  if (highHz > SPLIT) searches.push(search(x1, r1, Math.max(SPLIT, lowHz), highHz, 0.008, 400));
+  if (lowHz < SPLIT) searches.push(search(x2, r2, lowHz, Math.min(SPLIT, highHz), 0.025, 100));
   const frames = Math.floor(x.length / sr / hop) + 1;
 
   /* 1. Candidates per frame. */
   const stride = MAX_CANDIDATES;
   const count = new Uint8Array(frames);
-  const lag = new Float32Array(frames * stride);
+  const period = new Float32Array(frames * stride);
   const value = new Float32Array(frames * stride);
   const prob = new Float32Array(frames * stride);
   const cents = new Float32Array(frames * stride);
   const evidence = new Float32Array(frames);
-  const lowHz = fmin * 0.97, highHz = fmax * 1.03;
-  const tauMid = rate / 150;
+  const list = new TroughList();
   for (let i = 0; i < frames; i += 1) {
-    const c = i * hop * rate;
-    if (!yin.frame(Math.round(c - (w + tauMid) / 2))) continue;
-    const got = troughCandidates(yin, lag, value, prob, i * stride, stride);
-    let kept = 0, sum = 0;
+    list.n = 0;
+    const t = i * hop;
+    for (const s of searches) if (s.frames.frame(Math.round(t * s.rate - s.back))) appendTroughs(s.frames, s.fLo, s.fHi, list);
+    const got = troughProbabilities(list, period, value, prob, i * stride, stride);
+    let sum = 0;
     for (let k = 0; k < got; k += 1) {
       const at = i * stride + k;
-      const hz = rate / lag[at]!;
-      if (hz < lowHz || hz > highHz) continue;
-      const to = i * stride + kept;
-      lag[to] = lag[at]!; value[to] = value[at]!; prob[to] = prob[at]!;
-      cents[to] = hzToCents(hz, a4);
+      cents[at] = hzToCents(1 / period[at]!, a4);
       sum += prob[at]!;
-      kept += 1;
     }
-    count[i] = kept;
+    count[i] = got;
     evidence[i] = Math.min(1, sum);
   }
   const table: CandidateTable = { stride, count, cents, p: prob };
@@ -117,11 +138,11 @@ export function trackPyin(x: Float32Array, sr: number, options?: PyinOptions): {
       const d = Math.abs(cents[i * stride + k]! - binCents);
       if (d <= dist) { dist = d; pick = k; }
     }
-    const guide = pick >= 0 ? lag[i * stride + pick]! * factor : sr / centsToHz(binCents, a4);
+    const guide = pick >= 0 ? period[i * stride + pick]! * sr : sr / centsToHz(binCents, a4);
     const refined = refineLag(x, i * hop * sr, guide, cycles, minW, maxW, Math.max(3, Math.ceil(guide * 0.04)));
-    const period = refined === null ? guide : refined.lag;
+    const lag = refined === null ? guide : refined.lag;
     const ap = refined === null ? (pick >= 0 ? value[i * stride + pick]! : 1) : refined.ap;
-    const hz = sr / period;
+    const hz = sr / lag;
     if (ap > AP_VETO || hz < lowHz || hz > highHz) continue;
     outCents[i] = hzToCents(hz, a4);
     outConf[i] = posterior[i]! * Math.exp(-ap / 0.15);
@@ -130,12 +151,12 @@ export function trackPyin(x: Float32Array, sr: number, options?: PyinOptions): {
 
   const candidateFrames: F0Candidate[][] = new Array<F0Candidate[]>(frames);
   for (let i = 0; i < frames; i += 1) {
-    const list: F0Candidate[] = [];
+    const one: F0Candidate[] = [];
     for (let k = 0; k < count[i]!; k += 1) {
       const at = i * stride + k;
-      list.push({ cents: k === chosen[i] ? outCents[i]! : cents[at]!, p: prob[at]! });
+      one.push({ cents: k === chosen[i] ? outCents[i]! : cents[at]!, p: prob[at]! });
     }
-    candidateFrames[i] = list;
+    candidateFrames[i] = one;
   }
   return {
     track: { hop, a4, cents: outCents, voiced: posterior, conf: outConf, source: 'pyin' },

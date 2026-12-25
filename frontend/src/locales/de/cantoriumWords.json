@@ -1,0 +1,109 @@
+{
+  "reason": {
+    "pitchFlat": "{cents} ct zu tief",
+    "pitchSharp": "{cents} ct zu hoch",
+    "pitchFlatSag": "{cents} ct zu tief; der gehaltene Ton sinkt am Ende um {sag} ct",
+    "pitchSharpSag": "{cents} ct zu hoch; der gehaltene Ton sinkt am Ende um {sag} ct",
+    "pitchFlatUnsure": "{cents} ct zu tief – der Ton war schwer zu erkennen, vor dem Übernehmen anhören",
+    "pitchSharpUnsure": "{cents} ct zu hoch – der Ton war schwer zu erkennen, vor dem Übernehmen anhören",
+    "driftSag": "Der gehaltene Ton sinkt am Ende um {sag} ct",
+    "driftRise": "Der gehaltene Ton steigt am Ende um {sag} ct",
+    "driftWander": "Der gehaltene Ton schwankt über {range} ct",
+    "releaseFall": "Am Ende fällt der Ton um {cents} ct in {ms} ms, solange er noch klingt",
+    "onsetLate": "Setzt {ms} ms zu spät ein",
+    "onsetEarly": "Setzt {ms} ms zu früh ein",
+    "endLate": "Das Ende kommt {ms} ms zu spät",
+    "endEarly": "Das Ende kommt {ms} ms zu früh",
+    "hitLate": "Der Schlag kommt {ms} ms zu spät",
+    "hitEarly": "Der Schlag kommt {ms} ms zu früh",
+    "levelLoud": "{db} dB lauter als der Rest der Phrase",
+    "levelSoft": "{db} dB leiser als der Rest der Phrase",
+    "clip": "Übersteuert für {ms} ms (Spitze {db} dBFS): keine Korrektur kann das reparieren – neu aufnehmen oder die Eingangsverstärkung senken",
+    "plosive": "Ein Plosiv-Pop: ein tiefer Stoß am Konsonanten – um {cut} dB für {ms} ms abgesenkt",
+    "sibilance": "Scharfe Zischlaute, {db} dB über den üblichen",
+    "breath": "Ein Atemzug {db} dB unter der Stimme – um {cut} dB abgesenkt, nicht entfernt",
+    "noise": "Hintergrundrauschen bei {db} dBFS (über −55): ein ruhigerer Raum oder Rauschminderung im Mix",
+    "missing": "Die Note in Takt {bar} wurde nicht gesungen",
+    "missingSyllable": "„{syllable}“ in Takt {bar} wurde nicht gesungen",
+    "extra": "Eine zusätzliche Note ({ms} ms), die nicht in den Noten steht",
+    "syllableNoConsonant": "„{syllable}“: der Konsonant am Anfang ist nicht zu hören",
+    "syllableExtraConsonant": "„{syllable}“ beginnt mit einem Vokal, aber davor ist ein Konsonant von {ms} ms zu hören",
+    "intervalSharp": "{cents} ct zu hoch gegenüber dem Akkord",
+    "intervalFlat": "{cents} ct zu tief gegenüber dem Akkord",
+    "pure": {
+      "minorSecond": "Kleine Sekunde in reiner Stimmung: {shift} ct",
+      "majorSecond": "Große Sekunde in reiner Stimmung: {shift} ct",
+      "minorThird": "Kleine Terz in reiner Stimmung: {shift} ct",
+      "majorThird": "Große Terz in reiner Stimmung: {shift} ct",
+      "fourth": "Reine Quarte in reiner Stimmung: {shift} ct",
+      "tritone": "Tritonus in reiner Stimmung: {shift} ct",
+      "fifth": "Reine Quinte in reiner Stimmung: {shift} ct",
+      "minorSixth": "Kleine Sexte in reiner Stimmung: {shift} ct",
+      "majorSixth": "Große Sexte in reiner Stimmung: {shift} ct",
+      "minorSeventh": "Kleine Septime in reiner Stimmung: {shift} ct",
+      "majorSeventh": "Große Septime in reiner Stimmung: {shift} ct"
+    }
+  },
+  "kind": {
+    "pitch": "Tonhöhe",
+    "drift": "Drift",
+    "timing": "Timing",
+    "release": "Ausklang",
+    "level": "Pegel",
+    "clip": "Übersteuerung",
+    "plosive": "Plosiv",
+    "sibilance": "Zischlaute",
+    "breath": "Atem",
+    "noise": "Rauschen",
+    "missing": "Fehlende Note",
+    "extra": "Zusätzliche Note",
+    "syllable": "Silbe",
+    "interval": "Akkordstimmung",
+    "vp-timing": "Timing der Perkussion"
+  },
+  "strength": {
+    "mild": "Leicht",
+    "clear": "Deutlich"
+  },
+  "tendency": {
+    "flatHighSustained": { "one": "Zu tief auf hohen, gehaltenen Tönen: im Mittel {size} ct ({count} Note)", "other": "Zu tief auf hohen, gehaltenen Tönen: im Mittel {size} ct ({count} Noten)" },
+    "sharpHighSustained": { "one": "Zu hoch auf hohen, gehaltenen Tönen: im Mittel {size} ct ({count} Note)", "other": "Zu hoch auf hohen, gehaltenen Tönen: im Mittel {size} ct ({count} Noten)" },
+    "flatLow": { "one": "Zu tief auf tiefen Tönen: im Mittel {size} ct ({count} Note)", "other": "Zu tief auf tiefen Tönen: im Mittel {size} ct ({count} Noten)" },
+    "sharpLow": { "one": "Zu hoch auf tiefen Tönen: im Mittel {size} ct ({count} Note)", "other": "Zu hoch auf tiefen Tönen: im Mittel {size} ct ({count} Noten)" },
+    "sharpLoud": { "one": "Zu hoch beim lauten Singen: im Mittel {size} ct ({count} Note)", "other": "Zu hoch beim lauten Singen: im Mittel {size} ct ({count} Noten)" },
+    "flatSoft": { "one": "Zu tief beim leisen Singen: im Mittel {size} ct ({count} Note)", "other": "Zu tief beim leisen Singen: im Mittel {size} ct ({count} Noten)" },
+    "lateOnsets": { "one": "Setzt spät ein: im Mittel {size} ms ({count} Note)", "other": "Setzt spät ein: im Mittel {size} ms ({count} Noten)" },
+    "earlyOnsets": { "one": "Setzt früh ein: im Mittel {size} ms ({count} Note)", "other": "Setzt früh ein: im Mittel {size} ms ({count} Noten)" },
+    "sagEnds": { "one": "Gehaltene Töne sinken am Ende: im Mittel {size} ct ({count} Note)", "other": "Gehaltene Töne sinken am Ende: im Mittel {size} ct ({count} Noten)" },
+    "scoops": { "one": "Schleift Töne von unten an: im Mittel {size} ct ({count} Note)", "other": "Schleift Töne von unten an: im Mittel {size} ct ({count} Noten)" }
+  },
+  "macro": {
+    "center": "Tonhöhenmitte",
+    "drift": "Tonhöhendrift",
+    "timing": "Timing",
+    "leveling": "Pegelausgleich",
+    "retune": "Korrekturgeschwindigkeit",
+    "retuneMs": "{ms} ms",
+    "includeByHand": "Von Hand bearbeitete Noten einbeziehen",
+    "effect": { "one": "{count} Note ändert sich", "other": "{count} Noten ändern sich" }
+  },
+  "take": {
+    "score": "{score} von 100",
+    "aspect": {
+      "pitch": "Intonation",
+      "timing": "Timing",
+      "stability": "Stabilität",
+      "noise": "Rauschen",
+      "clipping": "Übersteuerung",
+      "missing": "Vollständigkeit"
+    },
+    "reason": {
+      "pitch": "Intonation: im Mittel {cents} ct daneben",
+      "timing": "Timing: im Mittel {ms} ms neben dem Schlag",
+      "stability": "Unruhige gehaltene Töne: im Mittel {cents} ct Drift",
+      "noise": "Rauschen: die Stimme liegt nur {db} dB über dem Raum",
+      "clipping": { "one": "Übersteuert in {count} Note", "other": "Übersteuert in {count} Noten" },
+      "missing": { "one": "{count} Note fehlt", "other": "{count} Noten fehlen" }
+    }
+  }
+}

@@ -4,8 +4,9 @@
  * tolerant, the cost capped so a wrong note at the right time stays that note); a gap wants silence, consonants and breaths, and
  * pays a little more than a capped note for voiced frames (unexplained singing becomes extra material). Entering a note costs a
  * time prior around its expected onset (the DTW map) and earns the onset function; leaving costs a looser prior around its
- * expected end — the duration priors of an HSMM, put on the transitions. A note lasts at least a few frames (an entry occupies
- * them at once); a note can be skipped (missing) for a fixed cost; notes may follow each other directly (legato). Each note is
+ * expected end and a duration prior (log ratio of the sung to the expected length, from the entry frame of the best path into
+ * the state — the usual explicit-duration approximation of an HSMM). A note lasts at least a few frames (an entry occupies them
+ * at once); a note can be skipped (missing) for a fixed cost; notes may follow each other directly (legato). Each note is
  * searched only within ±1.2 s of its expected place, so the pass is linear in the take's length. Pure.
  */
 
@@ -30,9 +31,13 @@ const NOTE_UNVOICED = 2.5;
 const NOTE_SILENT = 3;
 const MISSING = 20;
 const SIGMA_ON = 0.1;
-const CAP_ON = 6;
+const CAP_ON = 8;
 const SIGMA_OFF = 0.25;
 const CAP_OFF = 3;
+/** Duration prior: log-ratio sigmas for a note shorter / longer than expected, and the cap. */
+const DUR_SHORT = 0.5;
+const DUR_LONG = 0.8;
+const CAP_DUR = 20;
 const ONSET_BONUS = 1.5;
 const LEGATO = 0.5;
 const WINDOW = 1.2;
@@ -67,7 +72,7 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
   if (K === 0 || n === 0) return notes.map(() => null);
   const S = 2 * K + 1;
   /* Windows per state [start, end) in frames, monotonic in the state index. */
-  const nStart = new Int32Array(K), nEnd = new Int32Array(K), minDur = new Int32Array(K);
+  const nStart = new Int32Array(K), nEnd = new Int32Array(K), minDur = new Int32Array(K), expDur = new Float64Array(K);
   for (let i = 0; i < K; i += 1) {
     const nt = notes[i]!;
     /* Clamped into the take (a note outside it can only be skipped) and kept monotonic. */
@@ -75,6 +80,7 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
     nEnd[i] = Math.min(n, Math.max(nStart[i]! + 1, Math.ceil((nt.off + WINDOW) / hop)));
     if (i > 0) { nStart[i] = Math.max(nStart[i]!, nStart[i - 1]!); nEnd[i] = Math.max(nEnd[i]!, nEnd[i - 1]!); }
     minDur[i] = Math.max(3, Math.min(8, Math.round((0.4 * (nt.off - nt.on)) / hop)));
+    expDur[i] = Math.max(4, (nt.off - nt.on) / hop);
   }
   const sStart = new Int32Array(S), sEnd = new Int32Array(S);
   for (let s = 0; s < S; s += 1) {
@@ -96,17 +102,22 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
   const bpOff = new Int32Array(n + 1);
   for (let t = 0; t < n; t += 1) bpOff[t + 1] = bpOff[t]! + (hi[t]! - lo[t]! + 1);
   const bp = new Uint8Array(bpOff[n]!);
-  const R = 9; /* ring of past frames: ≥ max minDur + 1 */
+  /* Rings of the last frames: the path costs, and for note states the frame the best path entered them. */
+  const R = 9;
   const ring = new Float64Array(R * S).fill(Infinity);
+  const since = new Int32Array(R * S);
   const active = (s: number, t: number): boolean => t >= 0 && t < n && sStart[s]! <= t && t < sEnd[s]! && s >= lo[t]! && s <= hi[t]!;
   const past = (s: number, t: number): number => (active(s, t) ? ring[(t % R) * S + s]! : Infinity);
   const entry = (i: number, t: number): number => {
     const dt = t * hop - notes[i]!.on;
     return Math.min(CAP_ON, (0.5 * dt * dt) / (SIGMA_ON * SIGMA_ON)) - ONSET_BONUS * onsetNear(obs, t);
   };
-  const exit = (i: number, t: number): number => {
+  /* Leaving note i at frame t (its end), having entered it at frame `from`. */
+  const exit = (i: number, t: number, from: number): number => {
     const dt = t * hop - notes[i]!.off;
-    return Math.min(CAP_OFF, (0.5 * dt * dt) / (SIGMA_OFF * SIGMA_OFF));
+    const r = Math.log(Math.max(1, t - from) / expDur[i]!);
+    const sd = r < 0 ? DUR_SHORT : DUR_LONG;
+    return Math.min(CAP_OFF, (0.5 * dt * dt) / (SIGMA_OFF * SIGMA_OFF)) + Math.min(CAP_DUR, (0.5 * r * r) / (sd * sd));
   };
   for (let t = 0; t < n; t += 1) {
     const row = (t % R) * S;
@@ -114,7 +125,7 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
     for (let s = lo[t]!; s <= hi[t]!; s += 1) {
       if (!(sStart[s]! <= t && t < sEnd[s]!)) continue;
       const i = s >> 1;
-      let best = Infinity, from = 0;
+      let best = Infinity, from = 0, entered = 0;
       if (s % 2 === 0) {
         /* Gap i: stay, leave note i − 1, or skip note i − 1 (missing) within this frame. */
         if (t === 0 && s === 0) { best = g; from = 3; }
@@ -122,7 +133,10 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
         if (stay < best) { best = stay; from = 0; }
         if (i > 0) {
           const left = past(s - 1, t - 1);
-          if (left < Infinity) { const v = left + exit(i - 1, t) + g; if (v < best) { best = v; from = 1; } }
+          if (left < Infinity) {
+            const v = left + exit(i - 1, t, since[((t - 1) % R) * S + s - 1]!) + g;
+            if (v < best) { best = v; from = 1; }
+          }
           if (active(s - 2, t)) {
             const skip = ring[row + s - 2]! + MISSING;
             if (skip < best) { best = skip; from = 2; }
@@ -132,7 +146,7 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
         /* Note i: stay, enter from gap i (occupying minDur frames at once), or follow note i − 1 directly (legato). */
         const cents = notes[i]!.cents;
         const stay = past(s, t - 1);
-        if (stay < Infinity) { best = stay + noteCost(obs, t, cents); from = 0; }
+        if (stay < Infinity) { best = stay + noteCost(obs, t, cents); from = 0; entered = since[((t - 1) % R) * S + s]!; }
         const d = minDur[i]!;
         const first = t - d + 1;
         if (first >= 0) {
@@ -140,14 +154,18 @@ export function searchNotes(obs: Obs, notes: readonly SearchNote[]): Found {
           for (let u = first; u <= t; u += 1) block += noteCost(obs, u, cents);
           const before = first - 1;
           const fromGap = before < 0 ? (s === 1 ? 0 : Infinity) : past(s - 1, before);
-          if (fromGap < Infinity) { const v = fromGap + entry(i, first) + block; if (v < best) { best = v; from = 1; } }
+          if (fromGap < Infinity) { const v = fromGap + entry(i, first) + block; if (v < best) { best = v; from = 1; entered = first; } }
           if (i > 0 && before >= 0) {
             const prev = past(s - 2, before);
-            if (prev < Infinity) { const v = prev + exit(i - 1, first) * 0.5 + entry(i, first) + LEGATO + block; if (v < best) { best = v; from = 2; } }
+            if (prev < Infinity) {
+              const v = prev + exit(i - 1, first, since[(before % R) * S + s - 2]!) * 0.5 + entry(i, first) + LEGATO + block;
+              if (v < best) { best = v; from = 2; entered = first; }
+            }
           }
         }
       }
       ring[row + s] = best;
+      since[row + s] = entered;
       bp[bpOff[t]! + s - lo[t]!] = from;
     }
   }

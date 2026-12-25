@@ -13,7 +13,6 @@
 
 import type { LibraryStore } from '../../library/libraryStore';
 import { isObject } from '../../core/jsonKit';
-import { ANALYSIS_VERSION } from '../dsp/pipeline';
 import type { TakeAnalysis } from '../dsp/types';
 import { TAKE, type TakeDoc } from './model';
 import { mustGet, refOf, saveOf, studioIndex, StudioError } from './docs';
@@ -204,8 +203,11 @@ export type CachedAnalysis =
   | { readonly state: 'ok'; readonly analysis: TakeAnalysis }
   | { readonly state: 'recompute'; readonly reason: 'missing' | 'version' | 'unreadable' };
 
-/** THE CACHE OF A TAKE, if it is of this version (`ANALYSIS_VERSION` unless said); otherwise what to do and why. */
-export async function loadAnalysis(store: LibraryStore, take: TakeDoc, version: number = ANALYSIS_VERSION): Promise<CachedAnalysis> {
+/**
+ * THE CACHE OF A TAKE, if it is of `version` — the caller's `ANALYSIS_VERSION` (`dsp/pipeline.ts`, the version its analysis worker
+ * writes; passed in, so that opening a cache does not load the analysis code on the page); otherwise what to do and why.
+ */
+export async function loadAnalysis(store: LibraryStore, take: TakeDoc, version: number): Promise<CachedAnalysis> {
   const ref = refOf(take.analysis?.file);
   if (ref === null || take.analysis === undefined) return { state: 'recompute', reason: 'missing' };
   if (take.analysis.v !== version) return { state: 'recompute', reason: 'version' };

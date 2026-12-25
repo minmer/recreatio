@@ -1,0 +1,109 @@
+{
+  "reason": {
+    "pitchFlat": "{cents} ct flat",
+    "pitchSharp": "{cents} ct sharp",
+    "pitchFlatSag": "{cents} ct flat; the held note sags {sag} ct at the end",
+    "pitchSharpSag": "{cents} ct sharp; the held note sags {sag} ct at the end",
+    "pitchFlatUnsure": "{cents} ct flat — the note was hard to detect, listen before you accept",
+    "pitchSharpUnsure": "{cents} ct sharp — the note was hard to detect, listen before you accept",
+    "driftSag": "The held note sags {sag} ct at the end",
+    "driftRise": "The held note rises {sag} ct at the end",
+    "driftWander": "The held note wanders over {range} ct",
+    "releaseFall": "The note falls {cents} ct over {ms} ms at its end, while it still sounds",
+    "onsetLate": "Comes in {ms} ms late",
+    "onsetEarly": "Comes in {ms} ms early",
+    "endLate": "The release comes {ms} ms late",
+    "endEarly": "The release comes {ms} ms early",
+    "hitLate": "The hit comes {ms} ms late",
+    "hitEarly": "The hit comes {ms} ms early",
+    "levelLoud": "{db} dB louder than the rest of the phrase",
+    "levelSoft": "{db} dB softer than the rest of the phrase",
+    "clip": "Clipped for {ms} ms (peak {db} dBFS): no edit can repair this — record it again or lower the input gain",
+    "plosive": "A plosive pop: a low thump at the consonant — lowered by {cut} dB for {ms} ms",
+    "sibilance": "Harsh sibilance, {db} dB above the usual",
+    "breath": "A breath {db} dB below the voice — lowered by {cut} dB, kept",
+    "noise": "Background noise at {db} dBFS (above −55): a quieter room, or noise reduction in the mix",
+    "missing": "The note in bar {bar} was not sung",
+    "missingSyllable": "“{syllable}” in bar {bar} was not sung",
+    "extra": "An extra note ({ms} ms) that is not in the score",
+    "syllableNoConsonant": "“{syllable}”: the consonant at its start cannot be heard",
+    "syllableExtraConsonant": "“{syllable}” starts with a vowel, but a consonant of {ms} ms is heard before it",
+    "intervalSharp": "{cents} ct sharp against the chord",
+    "intervalFlat": "{cents} ct flat against the chord",
+    "pure": {
+      "minorSecond": "Minor second in just intonation: {shift} ct",
+      "majorSecond": "Major second in just intonation: {shift} ct",
+      "minorThird": "Minor third in just intonation: {shift} ct",
+      "majorThird": "Major third in just intonation: {shift} ct",
+      "fourth": "Perfect fourth in just intonation: {shift} ct",
+      "tritone": "Tritone in just intonation: {shift} ct",
+      "fifth": "Perfect fifth in just intonation: {shift} ct",
+      "minorSixth": "Minor sixth in just intonation: {shift} ct",
+      "majorSixth": "Major sixth in just intonation: {shift} ct",
+      "minorSeventh": "Minor seventh in just intonation: {shift} ct",
+      "majorSeventh": "Major seventh in just intonation: {shift} ct"
+    }
+  },
+  "kind": {
+    "pitch": "Pitch",
+    "drift": "Drift",
+    "timing": "Timing",
+    "release": "Release",
+    "level": "Level",
+    "clip": "Clipping",
+    "plosive": "Plosive",
+    "sibilance": "Sibilance",
+    "breath": "Breath",
+    "noise": "Noise",
+    "missing": "Missing note",
+    "extra": "Extra note",
+    "syllable": "Syllable",
+    "interval": "Chord tuning",
+    "vp-timing": "Beat timing"
+  },
+  "strength": {
+    "mild": "Mild",
+    "clear": "Clear"
+  },
+  "tendency": {
+    "flatHighSustained": { "one": "Flat on high held notes: {size} ct on average ({count} note)", "other": "Flat on high held notes: {size} ct on average ({count} notes)" },
+    "sharpHighSustained": { "one": "Sharp on high held notes: {size} ct on average ({count} note)", "other": "Sharp on high held notes: {size} ct on average ({count} notes)" },
+    "flatLow": { "one": "Flat on low notes: {size} ct on average ({count} note)", "other": "Flat on low notes: {size} ct on average ({count} notes)" },
+    "sharpLow": { "one": "Sharp on low notes: {size} ct on average ({count} note)", "other": "Sharp on low notes: {size} ct on average ({count} notes)" },
+    "sharpLoud": { "one": "Sharp when singing loud: {size} ct on average ({count} note)", "other": "Sharp when singing loud: {size} ct on average ({count} notes)" },
+    "flatSoft": { "one": "Flat when singing soft: {size} ct on average ({count} note)", "other": "Flat when singing soft: {size} ct on average ({count} notes)" },
+    "lateOnsets": { "one": "Comes in late: {size} ms on average ({count} note)", "other": "Comes in late: {size} ms on average ({count} notes)" },
+    "earlyOnsets": { "one": "Comes in early: {size} ms on average ({count} note)", "other": "Comes in early: {size} ms on average ({count} notes)" },
+    "sagEnds": { "one": "Held notes sag at the end: {size} ct on average ({count} note)", "other": "Held notes sag at the end: {size} ct on average ({count} notes)" },
+    "scoops": { "one": "Scoops into notes from below: {size} ct on average ({count} note)", "other": "Scoops into notes from below: {size} ct on average ({count} notes)" }
+  },
+  "macro": {
+    "center": "Pitch center",
+    "drift": "Pitch drift",
+    "timing": "Timing",
+    "leveling": "Leveling",
+    "retune": "Retune speed",
+    "retuneMs": "{ms} ms",
+    "includeByHand": "Include notes I edited by hand",
+    "effect": { "one": "{count} note changes", "other": "{count} notes change" }
+  },
+  "take": {
+    "score": "{score} of 100",
+    "aspect": {
+      "pitch": "Intonation",
+      "timing": "Timing",
+      "stability": "Steadiness",
+      "noise": "Noise",
+      "clipping": "Clipping",
+      "missing": "Completeness"
+    },
+    "reason": {
+      "pitch": "Intonation: {cents} ct off on average",
+      "timing": "Timing: {ms} ms off the beat on average",
+      "stability": "Unsteady held notes: {cents} ct of drift on average",
+      "noise": "Noise: the voice is only {db} dB above the room",
+      "clipping": { "one": "Clipped in {count} note", "other": "Clipped in {count} notes" },
+      "missing": { "one": "{count} note missing", "other": "{count} notes missing" }
+    }
+  }
+}

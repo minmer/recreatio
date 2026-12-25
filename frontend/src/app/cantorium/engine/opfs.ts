@@ -16,8 +16,8 @@ import { REC_DIR, type ChunkStore, type StoreKind } from './chunks';
 /* -- types the DOM library of this TypeScript does not carry ------------------------------------------------------------------ */
 
 interface SyncHandle {
-  write(buffer: BufferSource, options?: { at?: number }): number;
-  read(buffer: BufferSource, options?: { at?: number }): number;
+  write(buffer: ArrayBufferView, options?: { at?: number }): number;
+  read(buffer: ArrayBufferView, options?: { at?: number }): number;
   getSize(): number;
   truncate(size: number): void;
   flush(): void;
@@ -162,7 +162,7 @@ async function opfsWritableStore(): Promise<ChunkStore> {
     try {
       if (!keep) await w.truncate(0);
       await w.seek(at);
-      await w.write(bytes);
+      await w.write(bytes as Uint8Array<ArrayBuffer>);
     } finally {
       await w.close();
     }
@@ -240,6 +240,13 @@ async function idbStore(): Promise<ChunkStore> {
     return null;
   };
   const range = (path: string): IDBKeyRange => IDBKeyRange.bound(`${path}/`, `${path}/\uffff`);
+  const flush = async (path: string): Promise<void> => {
+    const parts = growing.get(path);
+    if (parts === undefined) return;
+    const whole = concat(parts);
+    parts.splice(0, parts.length, whole);
+    await idbDo(db, 'readwrite', (s) => s.put(whole, path));
+  };
   return {
     kind: 'idb',
     async append(path, bytes) {
@@ -251,15 +258,9 @@ async function idbStore(): Promise<ChunkStore> {
       }
       parts.push(bytes.slice());
     },
-    async flush(path) {
-      const parts = growing.get(path);
-      if (parts === undefined) return;
-      const whole = concat(parts);
-      parts.splice(0, parts.length, whole);
-      await idbDo(db, 'readwrite', (s) => s.put(whole, path));
-    },
+    flush,
     async close(path) {
-      await this.flush(path);
+      await flush(path);
       growing.delete(path);
     },
     async write(path, bytes) { await idbDo(db, 'readwrite', (s) => s.put(bytes.slice(), path)); },

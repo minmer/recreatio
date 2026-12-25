@@ -25,7 +25,8 @@ export async function run(kit) {
     export { pickStudio } from '${S}studio';
     export { synthVoice } from '${kit.APP}cantorium/bench/synthVoice';
     export { encodeFlac, decodeFlac } from '${kit.APP}cantorium/dsp/codec/flac';
-    export { ANALYSIS_VERSION } from '${kit.APP}cantorium/dsp/pipeline';
+    /* The analysis version as dsp/pipeline.ts writes it; the store takes it as a parameter, so a fixed number does here. */
+    export const ANALYSIS_VERSION = 1;
     export { EMPTY_EDITS } from '${kit.APP}cantorium/dsp/types';
     export { tracksOf as recordingTracks } from '${kit.APP}library/music';
     export { newId } from '${kit.APP}core/ids';
@@ -166,12 +167,12 @@ export async function run(kit) {
     row('analysis cache file per minute of take (gzip, byte-shuffled)', bytes / 1024, 'KiB', `plain JSON ${Math.round(raw / 1024)} KiB`, null);
     row('analysis cache: save time for a one-minute take', ms, 'ms', '', null);
     const take = m.studioIndex(A).takes.get(takeIds[0]).doc;
-    const ok = await m.loadAnalysis(A, take);
+    const ok = await m.loadAnalysis(A, take, m.ANALYSIS_VERSION);
     const stale = await m.loadAnalysis(A, take, m.ANALYSIS_VERSION + 1);
-    const none = await m.loadAnalysis(A, m.studioIndex(A).takes.get(takeIds[1]).doc);
+    const none = await m.loadAnalysis(A, m.studioIndex(A).takes.get(takeIds[1]).doc, m.ANALYSIS_VERSION);
     /* A broken file (never opened in this tab): recompute, not a failure. */
     A.files.set('corrupt-file', new Blob([new Uint8Array([0x1f, 0x8b, 1, 2, 3])]));
-    const unreadable = await m.loadAnalysis(A, { ...take, analysis: { ...take.analysis, file: { ...take.analysis.file, file: 'corrupt-file' } } });
+    const unreadable = await m.loadAnalysis(A, { ...take, analysis: { ...take.analysis, file: { ...take.analysis.file, file: 'corrupt-file' } } }, m.ANALYSIS_VERSION);
     A.files.delete('corrupt-file');
     const okAll = ok.state === 'ok' && same(ok.analysis, analysis) && stale.state === 'recompute' && stale.reason === 'version' && none.state === 'recompute' && none.reason === 'missing' && unreadable.state === 'recompute' && unreadable.reason === 'unreadable';
     row('analysis cache: same version → cached; other version / none / broken → recompute', `${ok.state}; ${stale.state}:${stale.reason}; ${none.reason}; ${unreadable.reason}`, '', 'ok; version; missing; unreadable', okAll);

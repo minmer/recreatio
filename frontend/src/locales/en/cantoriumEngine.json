@@ -1,0 +1,159 @@
+{
+  "caps": {
+    "insecure": "Recording needs a secure connection (https). Open the Cantorium from the app's own address.",
+    "noMicrophone": "This browser gives no access to a microphone.",
+    "noWorklet": "This browser cannot record in the studio (AudioWorklet is missing). Use a current Chrome, Edge, Firefox or Safari.",
+    "noStorage": "This browser offers no storage for recordings on this device, so a crash could lose a take.",
+    "phone": "On a phone the Cantorium plays, takes comments and records rough takes. Analysis and editing need a desktop computer.",
+    "noOpfs": "No private file system here: takes are kept in IndexedDB while recording (just as safe, a little slower).",
+    "noOpfsSync": "Recording files are written without sync handles (a little slower, just as safe).",
+    "noOutputChoice": "The output device cannot be chosen in this browser; the system's default output is used.",
+    "outputByElement": "The output device is reached through an audio element; calibrate again after changing it.",
+    "noWebgpu": "No WebGPU: analysis and rendering run on the processor (slower).",
+    "noWebcodecs": "No WebCodecs: encoding uses the built-in encoders (slower).",
+    "noSab": "Audio passes from the recorder to the writer as messages (the normal way here, without shared memory).",
+    "noPersist": "This browser cannot be asked to keep the studio's data; it may clear it when space runs short."
+  },
+  "mode": {
+    "studio": "Full studio",
+    "reduced": "Studio with fewer speed-ups",
+    "rough": "Rough takes only"
+  },
+  "gain": {
+    "none": "No signal. Check the input, the channel and the microphone cable.",
+    "veryLow": "Far too quiet (peaks at {peak} dBFS). Turn the input gain up by about {db} dB.",
+    "low": "A little quiet (peaks at {peak} dBFS). Turn the input gain up by about {db} dB.",
+    "good": "Good level: peaks at {peak} dBFS.",
+    "hot": "A little loud (peaks at {peak} dBFS). Turn the input gain down by about {db} dB.",
+    "clip": "Clipping! Turn the input gain down by about {db} dB and record again."
+  },
+  "roomTone": {
+    "quiet": "Room tone: {db} dBFS — quiet enough.",
+    "noisy": "Room tone: {db} dBFS — louder than {limit} dBFS. Switch off fans and close the window, or move the microphone.",
+    "hum": "Room tone: {db} dBFS, mostly mains hum at {hz} Hz. Check cables, the power supply and the ground."
+  },
+  "ready": {
+    "browser": {
+      "blocked": "This browser cannot record here — see the notes below.",
+      "phone": "A phone: rough takes only.",
+      "reduced": "Recording works; some speed-ups are missing in this browser.",
+      "studio": "This browser has everything the studio uses."
+    },
+    "permission": {
+      "granted": "The microphone is allowed.",
+      "denied": "The microphone is blocked. Allow it in the browser's site settings.",
+      "ask": "Allow the microphone."
+    },
+    "input": {
+      "none": "No input device found.",
+      "missing": "The chosen input is not connected.",
+      "chosen": "Input: {name}"
+    },
+    "output": {
+      "missing": "The chosen output is not connected; the default output is used.",
+      "chosen": "Output: {name}",
+      "choose": "Choose the output (headphones).",
+      "default": "Output: the system's default."
+    },
+    "sampleRate": {
+      "unknown": "The sample rate is known once the input is open.",
+      "usual": "Sample rate: {rate} Hz.",
+      "high": "Sample rate: {rate} Hz (high; takes get large).",
+      "odd": "Unusual sample rate: {rate} Hz. Set the interface to 48000 Hz if you can."
+    },
+    "calibration": {
+      "fresh": {
+        "one": "Latency measured: {ms} ms ({count} day ago).",
+        "other": "Latency measured: {ms} ms ({count} days ago)."
+      },
+      "unsteady": "Latency {ms} ms, but the runs spread by {spread} ms. Calibrate again with a firm loopback.",
+      "none": "Measure the latency of these devices.",
+      "otherDevices": "The devices changed: measure the latency again.",
+      "otherRate": "The sample rate changed: measure the latency again.",
+      "old": {
+        "one": "The latency was measured {count} day ago (more than {limit} days): measure again.",
+        "other": "The latency was measured {count} days ago (more than {limit} days): measure again."
+      }
+    },
+    "drift": {
+      "oneDevice": "Input and output are one device: no clock drift.",
+      "corrected": "The clocks drift by {ppm} ppm; takes are corrected automatically.",
+      "none": "Clock drift: {ppm} ppm — nothing to correct.",
+      "untested": "Two devices: test the clock drift once (60 seconds)."
+    },
+    "headphones": {
+      "confirmed": "Closed headphones confirmed.",
+      "confirm": "Put on closed headphones and confirm: the guide and the click must not reach the microphone."
+    },
+    "level": {
+      "check": "Sing your loudest phrase to check the level."
+    },
+    "roomTone": {
+      "record": "Record 3 seconds of silence (the room tone).",
+      "quiet": "Room tone: {db} dBFS.",
+      "noisy": "Room tone: {db} dBFS — noisier than {limit} dBFS.",
+      "hum": "Room tone: {db} dBFS with mains hum at {hz} Hz (more than {limit} dBFS)."
+    },
+    "storage": {
+      "unknown": "The free storage space is not known.",
+      "full": {
+        "one": "Only {mb} MB free (about {count} minute of recording). Free some space first.",
+        "other": "Only {mb} MB free (about {count} minutes of recording). Free some space first."
+      },
+      "low": {
+        "one": "{mb} MB free — about {count} minute of recording.",
+        "other": "{mb} MB free — about {count} minutes of recording."
+      },
+      "enough": {
+        "one": "{mb} MB free — about {count} minute of recording.",
+        "other": "{mb} MB free — about {count} minutes of recording."
+      }
+    },
+    "persistent": {
+      "granted": "The browser keeps the studio's data.",
+      "refused": "The browser did not promise to keep the studio's data; save takes soon.",
+      "unknown": "It is not known whether the browser keeps the studio's data."
+    }
+  },
+  "calibration": {
+    "good": "Latency {ms} ms (spread {spread} ms over {used} of {runs} runs).",
+    "unsteady": "Latency {ms} ms, but the runs spread by {spread} ms. Check the loopback and measure again.",
+    "unclear": "The test signal did not come back clearly ({used} of {runs} runs). Connect a loopback cable or hold the headphone to the microphone, and turn the output up."
+  },
+  "bleed": {
+    "none": "No bleed from the headphones ({percent} %).",
+    "mild": "A little of the headphone mix reached the microphone ({percent} %). It can be removed.",
+    "clear": "The headphone mix reached the microphone clearly ({percent} %). Remove it, or record again with closed headphones and less level."
+  },
+  "storage": {
+    "opfs-sync": "Kept on this device while recording (private file system).",
+    "opfs": "Kept on this device while recording (private file system, without sync handles).",
+    "idb": "Kept on this device while recording (IndexedDB).",
+    "memory": "Kept in memory only — not safe against a crash."
+  },
+  "path": {
+    "sab": "Audio passes through shared memory.",
+    "port": "Audio passes as messages from the audio thread to the writer."
+  },
+  "monitor": {
+    "latency": "Monitoring through the browser: {ms} ms round trip.",
+    "advice": "Direct monitoring on the audio interface is better: you hear yourself without delay."
+  },
+  "live": {
+    "off": "The live pitch view is off for this take; the recording is not affected."
+  },
+  "errors": {
+    "noSab": "Shared memory is not available on this page.",
+    "workletFailed": "The recorder could not be started in the audio engine.",
+    "writerFailed": "The recording could not be written.",
+    "busy": "A take is already being recorded.",
+    "closed": "The recorder was closed.",
+    "permission": "The microphone is not allowed.",
+    "noDevice": "The chosen input device was not found.",
+    "deviceBusy": "The input device is in use by another program.",
+    "microphone": "The microphone could not be opened.",
+    "noStorage": "No storage on this device: takes are kept in memory only until they are saved.",
+    "storageFailed": "Writing to this device failed (storage full?). The take goes on in memory — save it right after recording.",
+    "overflow": "{ms} ms of audio could not be passed on in time and are missing from this take."
+  }
+}

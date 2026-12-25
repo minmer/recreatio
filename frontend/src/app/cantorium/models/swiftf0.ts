@@ -15,8 +15,8 @@ import { frameCount, framesToTrack } from './f0Frames';
 
 const SR = 16000;
 const STEP = 256;
-export const SWIFT_FMIN = 46.875;
-export const SWIFT_FMAX = 2093.75;
+const SWIFT_FMIN = 46.875;
+const SWIFT_FMAX = 2093.75;
 const WINDOW = 1875;
 const LEFT = 11;
 const AHEAD = 10;
