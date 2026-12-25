@@ -20,13 +20,6 @@ import { mustGet, refOf, saveOf, studioIndex } from './docs';
 /** How many finished renders a take keeps. */
 export const RENDERS_KEPT = 3;
 
-/** JSON with sorted keys and no `undefined` — the same value always gives the same text. Pure. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-}
 
 /** The key of a render: what was corrected (`edits`; key order and neutral values do not count — `editsKey`), by which tier, from which analysis version. Pure. */
 export function renderKey(edits: EditList, tier: Tier, analysisV?: number): string {

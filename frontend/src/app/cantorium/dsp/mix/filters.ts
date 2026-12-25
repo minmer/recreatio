@@ -102,7 +102,7 @@ export function runBiquad(x: Float32Array, f: Biquad, out: Float32Array = x): Fl
  * Run two sections in one pass (a 4th-order filter): the two recursions interleave, which is faster than two passes and keeps
  * one memory sweep. `out` may be `x`.
  */
-export function runPair(x: Float32Array, f: Biquad, g: Biquad, out: Float32Array = x): Float32Array {
+function runPair(x: Float32Array, f: Biquad, g: Biquad, out: Float32Array = x): Float32Array {
   const fb0 = f.b0, fb1 = f.b1, fb2 = f.b2, fa1 = f.a1, fa2 = f.a2;
   const gb0 = g.b0, gb1 = g.b1, gb2 = g.b2, ga1 = g.a1, ga2 = g.a2;
   let p1 = 0, p2 = 0, q1 = 0, q2 = 0;
@@ -155,5 +155,3 @@ export function responseDb(f: Biquad, hz: number, sr: number): number {
 /** The coefficient of a one-pole smoother with time constant `ms` at `rate` updates per second: y += (1 − c)·(x − y). */
 export const poleOf = (ms: number, rate: number): number => (ms <= 0 ? 0 : Math.exp(-1000 / (ms * rate)));
 
-export const dbToGain = (db: number): number => 10 ** (db / 20);
-export const gainToDb = (g: number): number => (g <= 0 ? -Infinity : 20 * Math.log10(g));

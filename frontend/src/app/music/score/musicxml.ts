@@ -6,8 +6,9 @@
  * unpitched display position → MIDI with `unpitched`, rests, chords, grace and cue notes, ties from `<tie>` and `<tied>`,
  * `<time-modification>` through the durations), `<backup>`/`<forward>`, voices and staves, lyrics (the first verse; syllabic,
  * text, extend; elisions join with their text or "‿"), dynamics (`<dynamics>` and `<sound dynamics>` as the nearest mark),
- * wedges (marks `crescendo`, `diminuendo`, `wedge-stop`), tempo (`<sound tempo>`, else `<metronome>` with beat unit and dots),
- * time and key signatures, measure numbers (an implicit pickup keeps its label "0"), transposing parts (`<transpose>`: notes are
+ * wedges (marks `crescendo`, `diminuendo`, `wedge-stop`), tempo (`<sound tempo>`, else `<metronome>` with beat unit and dots;
+ * 120 before the first mark unless it stands in the first measure), time and key signatures (keys at concert pitch), measure
+ * numbers (an implicit pickup keeps its label "0"; a measure is as long as its parts fill it), transposing parts (`<transpose>`: notes are
  * stored at SOUNDING pitch, the part keeps `transpose`), title, composer and lyricist. Not read: repeats and jumps (not expanded),
  * articulations, slurs, layout. Errors are stable codes: `score.badXml`, `score.notMusicXml`.
  */
