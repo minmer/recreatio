@@ -1,0 +1,169 @@
+{
+  "caps": {
+    "insecure": "Nagrywanie wymaga bezpiecznego połączenia (https). Otwórz Cantorium pod własnym adresem aplikacji.",
+    "noMicrophone": "Ta przeglądarka nie daje dostępu do mikrofonu.",
+    "noWorklet": "Ta przeglądarka nie może nagrywać w studiu (brak AudioWorklet). Użyj aktualnego Chrome, Edge, Firefoxa lub Safari.",
+    "noStorage": "Ta przeglądarka nie daje miejsca na nagrania na tym urządzeniu; awaria mogłaby zabrać nagranie.",
+    "phone": "Na telefonie Cantorium odtwarza, przyjmuje komentarze i nagrywa szkicowe nagrania. Analiza i edycja wymagają komputera.",
+    "noOpfs": "Brak prywatnego systemu plików: podczas nagrywania nagrania trafiają do IndexedDB (równie bezpiecznie, trochę wolniej).",
+    "noOpfsSync": "Pliki nagrania są zapisywane bez uchwytów synchronicznych (trochę wolniej, równie bezpiecznie).",
+    "noOutputChoice": "W tej przeglądarce nie można wybrać urządzenia wyjściowego; używane jest domyślne wyjście systemu.",
+    "outputByElement": "Urządzenie wyjściowe jest obsługiwane przez element audio; po zmianie skalibruj ponownie.",
+    "noWebgpu": "Brak WebGPU: analiza i renderowanie działają na procesorze (wolniej).",
+    "noWebcodecs": "Brak WebCodecs: kodowanie używa wbudowanych koderów (wolniej).",
+    "noSab": "Dźwięk przechodzi z rejestratora do zapisu jako wiadomości (tutaj zwykła droga, bez pamięci współdzielonej).",
+    "noPersist": "Tej przeglądarki nie można poprosić o zachowanie danych studia; przy braku miejsca może je usunąć."
+  },
+  "mode": {
+    "studio": "Pełne studio",
+    "reduced": "Studio z mniejszą liczbą przyspieszeń",
+    "rough": "Tylko szkicowe nagrania"
+  },
+  "gain": {
+    "none": "Brak sygnału. Sprawdź wejście, kanał i kabel mikrofonu.",
+    "veryLow": "O wiele za cicho (szczyty przy {peak} dBFS). Zwiększ wzmocnienie wejścia o około {db} dB.",
+    "low": "Trochę za cicho (szczyty przy {peak} dBFS). Zwiększ wzmocnienie wejścia o około {db} dB.",
+    "good": "Dobry poziom: szczyty przy {peak} dBFS.",
+    "hot": "Trochę za głośno (szczyty przy {peak} dBFS). Zmniejsz wzmocnienie wejścia o około {db} dB.",
+    "clip": "Przesterowanie! Zmniejsz wzmocnienie wejścia o około {db} dB i nagraj jeszcze raz."
+  },
+  "roomTone": {
+    "quiet": "Szum pomieszczenia: {db} dBFS — wystarczająco cicho.",
+    "noisy": "Szum pomieszczenia: {db} dBFS — głośniej niż {limit} dBFS. Wyłącz wentylatory, zamknij okno albo przestaw mikrofon.",
+    "hum": "Szum pomieszczenia: {db} dBFS, głównie przydźwięk sieci {hz} Hz. Sprawdź kable, zasilacz i uziemienie."
+  },
+  "ready": {
+    "browser": {
+      "blocked": "Ta przeglądarka nie może tu nagrywać — zobacz uwagi poniżej.",
+      "phone": "Telefon: tylko szkicowe nagrania.",
+      "reduced": "Nagrywanie działa; w tej przeglądarce brakuje niektórych przyspieszeń.",
+      "studio": "Ta przeglądarka ma wszystko, czego używa studio."
+    },
+    "permission": {
+      "granted": "Mikrofon jest dozwolony.",
+      "denied": "Mikrofon jest zablokowany. Zezwól na niego w ustawieniach strony w przeglądarce.",
+      "ask": "Zezwól na mikrofon."
+    },
+    "input": {
+      "none": "Nie znaleziono urządzenia wejściowego.",
+      "missing": "Wybrane wejście nie jest podłączone.",
+      "chosen": "Wejście: {name}"
+    },
+    "output": {
+      "missing": "Wybrane wyjście nie jest podłączone; używane jest wyjście domyślne.",
+      "chosen": "Wyjście: {name}",
+      "choose": "Wybierz wyjście (słuchawki).",
+      "default": "Wyjście: domyślne wyjście systemu."
+    },
+    "sampleRate": {
+      "unknown": "Częstotliwość próbkowania będzie znana po otwarciu wejścia.",
+      "usual": "Częstotliwość próbkowania: {rate} Hz.",
+      "high": "Częstotliwość próbkowania: {rate} Hz (wysoka; nagrania będą duże).",
+      "odd": "Nietypowa częstotliwość próbkowania: {rate} Hz. Jeśli możesz, ustaw interfejs na 48000 Hz."
+    },
+    "calibration": {
+      "fresh": {
+        "one": "Zmierzone opóźnienie: {ms} ms ({count} dzień temu).",
+        "few": "Zmierzone opóźnienie: {ms} ms ({count} dni temu).",
+        "many": "Zmierzone opóźnienie: {ms} ms ({count} dni temu).",
+        "other": "Zmierzone opóźnienie: {ms} ms ({count} dnia temu)."
+      },
+      "unsteady": "Opóźnienie {ms} ms, ale pomiary rozchodzą się o {spread} ms. Skalibruj ponownie z pewną pętlą zwrotną.",
+      "none": "Zmierz opóźnienie tych urządzeń.",
+      "otherDevices": "Urządzenia się zmieniły: zmierz opóźnienie ponownie.",
+      "otherRate": "Częstotliwość próbkowania się zmieniła: zmierz opóźnienie ponownie.",
+      "old": {
+        "one": "Opóźnienie zmierzono {count} dzień temu (ponad {limit} dni): zmierz ponownie.",
+        "few": "Opóźnienie zmierzono {count} dni temu (ponad {limit} dni): zmierz ponownie.",
+        "many": "Opóźnienie zmierzono {count} dni temu (ponad {limit} dni): zmierz ponownie.",
+        "other": "Opóźnienie zmierzono {count} dnia temu (ponad {limit} dni): zmierz ponownie."
+      }
+    },
+    "drift": {
+      "oneDevice": "Wejście i wyjście to jedno urządzenie: brak dryfu zegara.",
+      "corrected": "Zegary rozchodzą się o {ppm} ppm; nagrania są korygowane automatycznie.",
+      "none": "Dryf zegara: {ppm} ppm — nie ma czego korygować.",
+      "untested": "Dwa urządzenia: sprawdź raz dryf zegara (60 sekund)."
+    },
+    "headphones": {
+      "confirmed": "Słuchawki zamknięte potwierdzone.",
+      "confirm": "Załóż słuchawki zamknięte i potwierdź: głos prowadzący i klik nie mogą trafić do mikrofonu."
+    },
+    "level": {
+      "check": "Zaśpiewaj swoją najgłośniejszą frazę, aby sprawdzić poziom."
+    },
+    "roomTone": {
+      "record": "Nagraj 3 sekundy ciszy (szum pomieszczenia).",
+      "quiet": "Szum pomieszczenia: {db} dBFS.",
+      "noisy": "Szum pomieszczenia: {db} dBFS — głośniej niż {limit} dBFS.",
+      "hum": "Szum pomieszczenia: {db} dBFS z przydźwiękiem sieci {hz} Hz (ponad {limit} dBFS)."
+    },
+    "storage": {
+      "unknown": "Nie wiadomo, ile jest wolnego miejsca.",
+      "full": {
+        "one": "Wolne tylko {mb} MB (około {count} minuta nagrania). Najpierw zwolnij miejsce.",
+        "few": "Wolne tylko {mb} MB (około {count} minuty nagrania). Najpierw zwolnij miejsce.",
+        "many": "Wolne tylko {mb} MB (około {count} minut nagrania). Najpierw zwolnij miejsce.",
+        "other": "Wolne tylko {mb} MB (około {count} minuty nagrania). Najpierw zwolnij miejsce."
+      },
+      "low": {
+        "one": "Wolne {mb} MB — około {count} minuta nagrania.",
+        "few": "Wolne {mb} MB — około {count} minuty nagrania.",
+        "many": "Wolne {mb} MB — około {count} minut nagrania.",
+        "other": "Wolne {mb} MB — około {count} minuty nagrania."
+      },
+      "enough": {
+        "one": "Wolne {mb} MB — około {count} minuta nagrania.",
+        "few": "Wolne {mb} MB — około {count} minuty nagrania.",
+        "many": "Wolne {mb} MB — około {count} minut nagrania.",
+        "other": "Wolne {mb} MB — około {count} minuty nagrania."
+      }
+    },
+    "persistent": {
+      "granted": "Przeglądarka zachowuje dane studia.",
+      "refused": "Przeglądarka nie obiecała zachować danych studia; zapisuj nagrania niedługo po nagraniu.",
+      "unknown": "Nie wiadomo, czy przeglądarka zachowuje dane studia."
+    }
+  },
+  "calibration": {
+    "good": "Opóźnienie {ms} ms (rozrzut {spread} ms w {used} z {runs} pomiarów).",
+    "unsteady": "Opóźnienie {ms} ms, ale pomiary rozchodzą się o {spread} ms. Sprawdź pętlę zwrotną i zmierz ponownie.",
+    "unclear": "Sygnał testowy nie wrócił wyraźnie ({used} z {runs} pomiarów). Podłącz kabel pętli zwrotnej albo przyłóż słuchawkę do mikrofonu i podgłośnij wyjście."
+  },
+  "bleed": {
+    "none": "Brak przesłuchu ze słuchawek ({percent} %).",
+    "mild": "Trochę miksu ze słuchawek trafiło do mikrofonu ({percent} %). Można to usunąć.",
+    "clear": "Miks ze słuchawek wyraźnie trafił do mikrofonu ({percent} %). Usuń go albo nagraj ponownie w słuchawkach zamkniętych i ciszej."
+  },
+  "storage": {
+    "opfs-sync": "Podczas nagrywania zabezpieczone na tym urządzeniu (prywatny system plików).",
+    "opfs": "Podczas nagrywania zabezpieczone na tym urządzeniu (prywatny system plików, bez uchwytów synchronicznych).",
+    "idb": "Podczas nagrywania zabezpieczone na tym urządzeniu (IndexedDB).",
+    "memory": "Tylko w pamięci — niezabezpieczone przed awarią."
+  },
+  "path": {
+    "sab": "Dźwięk przechodzi przez pamięć współdzieloną.",
+    "port": "Dźwięk przechodzi jako wiadomości z wątku audio do zapisu."
+  },
+  "monitor": {
+    "latency": "Odsłuch przez przeglądarkę: {ms} ms w obie strony.",
+    "advice": "Lepszy jest bezpośredni odsłuch na interfejsie audio: słyszysz się bez opóźnienia."
+  },
+  "live": {
+    "off": "Podgląd wysokości dźwięku na żywo jest wyłączony dla tego nagrania; nie wpływa to na nagranie."
+  },
+  "errors": {
+    "noSab": "Pamięć współdzielona nie jest dostępna na tej stronie.",
+    "workletFailed": "Nie udało się uruchomić rejestratora w silniku audio.",
+    "writerFailed": "Nie udało się zapisać nagrania.",
+    "busy": "Trwa już nagrywanie.",
+    "closed": "Rejestrator został zamknięty.",
+    "permission": "Mikrofon nie jest dozwolony.",
+    "noDevice": "Nie znaleziono wybranego urządzenia wejściowego.",
+    "deviceBusy": "Urządzenie wejściowe jest używane przez inny program.",
+    "microphone": "Nie udało się otworzyć mikrofonu.",
+    "noStorage": "Brak miejsca na tym urządzeniu: nagrania są tylko w pamięci, dopóki nie zostaną zapisane.",
+    "storageFailed": "Zapis na tym urządzeniu się nie powiódł (brak miejsca?). Nagranie trwa dalej w pamięci — zapisz je zaraz po nagraniu.",
+    "overflow": "{ms} ms dźwięku nie zostało przekazane na czas i brakuje ich w tym nagraniu."
+  }
+}

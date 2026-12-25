@@ -1,0 +1,159 @@
+{
+  "caps": {
+    "insecure": "Aufnehmen braucht eine sichere Verbindung (https). Öffne das Cantorium unter der eigenen Adresse der App.",
+    "noMicrophone": "Dieser Browser gibt keinen Zugriff auf ein Mikrofon.",
+    "noWorklet": "Dieser Browser kann im Studio nicht aufnehmen (AudioWorklet fehlt). Nimm ein aktuelles Chrome, Edge, Firefox oder Safari.",
+    "noStorage": "Dieser Browser bietet keinen Speicher für Aufnahmen auf diesem Gerät; ein Absturz könnte einen Take kosten.",
+    "phone": "Auf dem Handy spielt das Cantorium ab, nimmt Kommentare an und nimmt grobe Takes auf. Analyse und Bearbeitung brauchen einen Desktop-Rechner.",
+    "noOpfs": "Kein privates Dateisystem hier: Takes liegen während der Aufnahme in IndexedDB (genauso sicher, etwas langsamer).",
+    "noOpfsSync": "Die Aufnahmedateien werden ohne Sync-Handles geschrieben (etwas langsamer, genauso sicher).",
+    "noOutputChoice": "Das Ausgabegerät lässt sich in diesem Browser nicht wählen; es gilt die Standardausgabe des Systems.",
+    "outputByElement": "Das Ausgabegerät wird über ein Audio-Element erreicht; nach einem Wechsel neu kalibrieren.",
+    "noWebgpu": "Kein WebGPU: Analyse und Rendering laufen auf dem Prozessor (langsamer).",
+    "noWebcodecs": "Kein WebCodecs: Kodieren nutzt die eingebauten Encoder (langsamer).",
+    "noSab": "Der Ton geht als Nachrichten vom Rekorder zum Schreiber (hier der normale Weg, ohne gemeinsamen Speicher).",
+    "noPersist": "Dieser Browser lässt sich nicht bitten, die Daten des Studios zu behalten; bei Platzmangel kann er sie löschen."
+  },
+  "mode": {
+    "studio": "Volles Studio",
+    "reduced": "Studio mit weniger Beschleunigung",
+    "rough": "Nur grobe Takes"
+  },
+  "gain": {
+    "none": "Kein Signal. Prüfe den Eingang, den Kanal und das Mikrofonkabel.",
+    "veryLow": "Viel zu leise (Spitzen bei {peak} dBFS). Dreh die Eingangsverstärkung um etwa {db} dB auf.",
+    "low": "Etwas leise (Spitzen bei {peak} dBFS). Dreh die Eingangsverstärkung um etwa {db} dB auf.",
+    "good": "Guter Pegel: Spitzen bei {peak} dBFS.",
+    "hot": "Etwas laut (Spitzen bei {peak} dBFS). Dreh die Eingangsverstärkung um etwa {db} dB zurück.",
+    "clip": "Übersteuert! Dreh die Eingangsverstärkung um etwa {db} dB zurück und nimm noch einmal auf."
+  },
+  "roomTone": {
+    "quiet": "Raumton: {db} dBFS — leise genug.",
+    "noisy": "Raumton: {db} dBFS — lauter als {limit} dBFS. Schalte Lüfter aus, schließ das Fenster oder stell das Mikrofon um.",
+    "hum": "Raumton: {db} dBFS, vor allem Netzbrummen bei {hz} Hz. Prüfe Kabel, Netzteil und Erdung."
+  },
+  "ready": {
+    "browser": {
+      "blocked": "Dieser Browser kann hier nicht aufnehmen — siehe die Hinweise unten.",
+      "phone": "Ein Handy: nur grobe Takes.",
+      "reduced": "Aufnehmen geht; einige Beschleunigungen fehlen in diesem Browser.",
+      "studio": "Dieser Browser hat alles, was das Studio nutzt."
+    },
+    "permission": {
+      "granted": "Das Mikrofon ist erlaubt.",
+      "denied": "Das Mikrofon ist gesperrt. Erlaube es in den Website-Einstellungen des Browsers.",
+      "ask": "Erlaube das Mikrofon."
+    },
+    "input": {
+      "none": "Kein Eingabegerät gefunden.",
+      "missing": "Der gewählte Eingang ist nicht angeschlossen.",
+      "chosen": "Eingang: {name}"
+    },
+    "output": {
+      "missing": "Der gewählte Ausgang ist nicht angeschlossen; es gilt die Standardausgabe.",
+      "chosen": "Ausgang: {name}",
+      "choose": "Wähle den Ausgang (Kopfhörer).",
+      "default": "Ausgang: die Standardausgabe des Systems."
+    },
+    "sampleRate": {
+      "unknown": "Die Abtastrate ist bekannt, sobald der Eingang offen ist.",
+      "usual": "Abtastrate: {rate} Hz.",
+      "high": "Abtastrate: {rate} Hz (hoch; Takes werden groß).",
+      "odd": "Ungewöhnliche Abtastrate: {rate} Hz. Stell das Interface wenn möglich auf 48000 Hz."
+    },
+    "calibration": {
+      "fresh": {
+        "one": "Latenz gemessen: {ms} ms (vor {count} Tag).",
+        "other": "Latenz gemessen: {ms} ms (vor {count} Tagen)."
+      },
+      "unsteady": "Latenz {ms} ms, aber die Durchgänge streuen um {spread} ms. Kalibriere noch einmal mit fester Rückführung.",
+      "none": "Miss die Latenz dieser Geräte.",
+      "otherDevices": "Die Geräte haben sich geändert: miss die Latenz neu.",
+      "otherRate": "Die Abtastrate hat sich geändert: miss die Latenz neu.",
+      "old": {
+        "one": "Die Latenz wurde vor {count} Tag gemessen (mehr als {limit} Tage): miss neu.",
+        "other": "Die Latenz wurde vor {count} Tagen gemessen (mehr als {limit} Tage): miss neu."
+      }
+    },
+    "drift": {
+      "oneDevice": "Ein- und Ausgang sind ein Gerät: keine Taktdrift.",
+      "corrected": "Die Takte driften um {ppm} ppm; Takes werden automatisch korrigiert.",
+      "none": "Taktdrift: {ppm} ppm — nichts zu korrigieren.",
+      "untested": "Zwei Geräte: teste die Taktdrift einmal (60 Sekunden)."
+    },
+    "headphones": {
+      "confirmed": "Geschlossene Kopfhörer bestätigt.",
+      "confirm": "Setz geschlossene Kopfhörer auf und bestätige: Führungsstimme und Klick dürfen nicht ins Mikrofon gelangen."
+    },
+    "level": {
+      "check": "Sing deine lauteste Phrase, um den Pegel zu prüfen."
+    },
+    "roomTone": {
+      "record": "Nimm 3 Sekunden Stille auf (den Raumton).",
+      "quiet": "Raumton: {db} dBFS.",
+      "noisy": "Raumton: {db} dBFS — lauter als {limit} dBFS.",
+      "hum": "Raumton: {db} dBFS mit Netzbrummen bei {hz} Hz (mehr als {limit} dBFS)."
+    },
+    "storage": {
+      "unknown": "Der freie Speicherplatz ist nicht bekannt.",
+      "full": {
+        "one": "Nur {mb} MB frei (etwa {count} Minute Aufnahme). Schaff zuerst Platz.",
+        "other": "Nur {mb} MB frei (etwa {count} Minuten Aufnahme). Schaff zuerst Platz."
+      },
+      "low": {
+        "one": "{mb} MB frei — etwa {count} Minute Aufnahme.",
+        "other": "{mb} MB frei — etwa {count} Minuten Aufnahme."
+      },
+      "enough": {
+        "one": "{mb} MB frei — etwa {count} Minute Aufnahme.",
+        "other": "{mb} MB frei — etwa {count} Minuten Aufnahme."
+      }
+    },
+    "persistent": {
+      "granted": "Der Browser behält die Daten des Studios.",
+      "refused": "Der Browser hat nicht zugesagt, die Daten des Studios zu behalten; speichere Takes bald.",
+      "unknown": "Es ist nicht bekannt, ob der Browser die Daten des Studios behält."
+    }
+  },
+  "calibration": {
+    "good": "Latenz {ms} ms (Streuung {spread} ms über {used} von {runs} Durchgängen).",
+    "unsteady": "Latenz {ms} ms, aber die Durchgänge streuen um {spread} ms. Prüfe die Rückführung und miss neu.",
+    "unclear": "Das Testsignal kam nicht klar zurück ({used} von {runs} Durchgängen). Steck ein Loopback-Kabel ein oder halte den Kopfhörer ans Mikrofon, und dreh die Ausgabe lauter."
+  },
+  "bleed": {
+    "none": "Kein Übersprechen aus dem Kopfhörer ({percent} %).",
+    "mild": "Ein wenig vom Kopfhörermix ist ins Mikrofon gelangt ({percent} %). Es lässt sich entfernen.",
+    "clear": "Der Kopfhörermix ist deutlich ins Mikrofon gelangt ({percent} %). Entferne ihn, oder nimm mit geschlossenen Kopfhörern und weniger Pegel neu auf."
+  },
+  "storage": {
+    "opfs-sync": "Während der Aufnahme auf diesem Gerät gesichert (privates Dateisystem).",
+    "opfs": "Während der Aufnahme auf diesem Gerät gesichert (privates Dateisystem, ohne Sync-Handles).",
+    "idb": "Während der Aufnahme auf diesem Gerät gesichert (IndexedDB).",
+    "memory": "Nur im Arbeitsspeicher — nicht sicher gegen einen Absturz."
+  },
+  "path": {
+    "sab": "Der Ton geht durch gemeinsamen Speicher.",
+    "port": "Der Ton geht als Nachrichten vom Audio-Thread zum Schreiber."
+  },
+  "monitor": {
+    "latency": "Abhören über den Browser: {ms} ms Rundweg.",
+    "advice": "Direktes Abhören am Audio-Interface ist besser: du hörst dich ohne Verzögerung."
+  },
+  "live": {
+    "off": "Die Live-Tonhöhenanzeige ist für diesen Take aus; die Aufnahme ist davon nicht betroffen."
+  },
+  "errors": {
+    "noSab": "Gemeinsamer Speicher ist auf dieser Seite nicht verfügbar.",
+    "workletFailed": "Der Rekorder ließ sich in der Audio-Engine nicht starten.",
+    "writerFailed": "Die Aufnahme konnte nicht geschrieben werden.",
+    "busy": "Es wird schon ein Take aufgenommen.",
+    "closed": "Der Rekorder wurde geschlossen.",
+    "permission": "Das Mikrofon ist nicht erlaubt.",
+    "noDevice": "Das gewählte Eingabegerät wurde nicht gefunden.",
+    "deviceBusy": "Das Eingabegerät wird von einem anderen Programm benutzt.",
+    "microphone": "Das Mikrofon ließ sich nicht öffnen.",
+    "noStorage": "Kein Speicher auf diesem Gerät: Takes liegen nur im Arbeitsspeicher, bis sie gesichert sind.",
+    "storageFailed": "Schreiben auf diesem Gerät ist fehlgeschlagen (Speicher voll?). Der Take läuft im Arbeitsspeicher weiter — sichere ihn gleich nach der Aufnahme.",
+    "overflow": "{ms} ms Ton konnten nicht rechtzeitig weitergegeben werden und fehlen in diesem Take."
+  }
+}

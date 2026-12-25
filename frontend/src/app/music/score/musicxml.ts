@@ -120,6 +120,49 @@ function readLyric(el: XmlElement): ScoreLyric | undefined {
   return extend ? { text, syllabic: combined, extend: true } : { text, syllabic: combined };
 }
 
+/** What the reader uses of a `<note>`, found in one pass over its children. */
+interface NoteFields {
+  grace: boolean;
+  chord: boolean;
+  cue: boolean;
+  /** In divisions. */
+  duration: number;
+  pitch?: XmlElement;
+  unpitched?: XmlElement;
+  tieStart: boolean;
+  tieStop: boolean;
+  voice: string;
+  staff: number;
+  lyrics?: XmlElement[];
+  instrument?: string;
+}
+
+function noteFields(el: XmlElement): NoteFields {
+  const f: NoteFields = { grace: false, chord: false, cue: false, duration: 0, tieStart: false, tieStop: false, voice: '1', staff: 1 };
+  const tie = (type: string | undefined): void => {
+    if (type === 'start' || type === 'continue') f.tieStart = true;
+    if (type === 'stop' || type === 'continue') f.tieStop = true;
+  };
+  for (const c of el.children) {
+    switch (c.name) {
+      case 'grace': f.grace = true; break;
+      case 'chord': f.chord = true; break;
+      case 'cue': f.cue = true; break;
+      case 'duration': { const d = Number(c.text.trim()); if (finite(d)) f.duration = d; break; }
+      case 'pitch': f.pitch = c; break;
+      case 'unpitched': f.unpitched = c; break;
+      case 'tie': tie(c.attrs.type); break;
+      case 'notations': for (const t of c.children) if (t.name === 'tied') tie(t.attrs.type); break;
+      case 'voice': { const v = c.text.trim(); if (v !== '') f.voice = v; break; }
+      case 'staff': { const st = Number(c.text.trim()); if (c.text.trim() !== '' && finite(st)) f.staff = st; break; }
+      case 'lyric': (f.lyrics ??= []).push(c); break;
+      case 'instrument': if (c.attrs.id !== undefined) f.instrument = c.attrs.id; break;
+      default: break;
+    }
+  }
+  return f;
+}
+
 /** The part list: names, abbreviations and the instrument names of each part. */
 function readPartList(root: XmlElement): Map<string, { name: string; abbreviation?: string; instruments: Map<string, string> }> {
   const out = new Map<string, { name: string; abbreviation?: string; instruments: Map<string, string> }>();
@@ -217,58 +260,43 @@ function readPart(id: string, measures: readonly XmlElement[], head: MeasureHead
           break;
         }
         case 'note': {
-          const grace = child(el, 'grace') !== undefined;
-          const isChord = child(el, 'chord') !== undefined && last !== undefined;
-          const dur = grace ? 0 : Math.max(0, (numberOf(el, 'duration') || 0) / divisions);
-          if (child(el, 'cue') !== undefined) { if (!isChord) { cursor += dur; reach = Math.max(reach, cursor); } break; }
+          const f = noteFields(el);
+          const isChord = f.chord && last !== undefined;
+          const dur = f.grace ? 0 : Math.max(0, f.duration / divisions);
+          if (f.cue) { if (!isChord) { cursor += dur; reach = Math.max(reach, cursor); } break; }
           let midi: number | null = null;
           let unpitched = false;
-          const pitch = child(el, 'pitch');
-          if (pitch !== undefined) {
-            const step = STEP[textOf(pitch, 'step')] ?? 0;
-            const alter = numberOf(pitch, 'alter');
-            const octave = numberOf(pitch, 'octave');
+          if (f.pitch !== undefined) {
+            const step = STEP[textOf(f.pitch, 'step')] ?? 0;
+            const alter = numberOf(f.pitch, 'alter');
+            const octave = numberOf(f.pitch, 'octave');
             midi = (finite(octave) ? octave + 1 : 5) * 12 + step + (finite(alter) ? alter : 0) + transpose;
-          } else {
-            const un = child(el, 'unpitched');
-            if (un !== undefined) {
-              unpitched = true;
-              part.percussion = true;
-              const octave = numberOf(un, 'display-octave');
-              midi = child(un, 'display-step') === undefined || !finite(octave) ? 71 : (octave + 1) * 12 + (STEP[textOf(un, 'display-step')] ?? 0);
-            }
+          } else if (f.unpitched !== undefined) {
+            unpitched = true;
+            part.percussion = true;
+            const octave = numberOf(f.unpitched, 'display-octave');
+            const step = textOf(f.unpitched, 'display-step');
+            midi = step === '' || !finite(octave) ? 71 : (octave + 1) * 12 + (STEP[step] ?? 0);
           }
-          let tieStart = false;
-          let tieStop = false;
-          const mark = (type: string | undefined): void => {
-            if (type === 'start' || type === 'continue') tieStart = true;
-            if (type === 'stop' || type === 'continue') tieStop = true;
-          };
-          for (const tie of childrenOf(el, 'tie')) mark(tie.attrs.type);
-          for (const n of childrenOf(el, 'notations')) for (const tied of childrenOf(n, 'tied')) mark(tied.attrs.type);
-          const member: Member = { midi, tieStart, tieStop };
+          const member: Member = { midi, tieStart: f.tieStart, tieStop: f.tieStop };
           let note: RawNote;
           if (isChord) {
             note = last!;
             note.members.push(member);
           } else {
-            const voice = textOf(el, 'voice') || '1';
-            const staff = numberOf(el, 'staff');
-            note = { voice, staff: finite(staff) ? staff : 1, mi, offset: cursor, duration: dur, unpitched, grace, members: [member] };
+            note = { voice: f.voice, staff: f.staff, mi, offset: cursor, duration: dur, unpitched, grace: f.grace, members: [member] };
             part.notes.push(note);
             last = note;
             cursor += dur;
             reach = Math.max(reach, cursor);
           }
-          for (const l of childrenOf(el, 'lyric')) {
+          for (const l of f.lyrics ?? []) {
             const lyric = readLyric(l);
             if (lyric === undefined) continue;
-            const key = l.attrs.number ?? '1';
-            (note.lyrics ??= []).push({ key, lyric });
+            (note.lyrics ??= []).push({ key: l.attrs.number ?? '1', lyric });
           }
-          const instrument = child(el, 'instrument')?.attrs.id;
-          if (note.sound === undefined && instrument !== undefined) {
-            const name = info?.instruments.get(instrument);
+          if (note.sound === undefined && f.instrument !== undefined) {
+            const name = info?.instruments.get(f.instrument);
             if (name !== undefined) note.sound = name;
           }
           break;
