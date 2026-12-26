@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useT } from '../core/i18n';
 import { ADDITION_KIND, additionData, cutPassage, freePlaceName, inwardLinks, ownAddition, placeBlock, PRIVATE_WORK, splitPrivateWork } from './additions';
 import { circleName, CircleMark, sayError, useCircles } from './CircleUi';
+import { moveAside } from './heldAside';
 import { openedLibraryRow, type OpenLibrary } from './library';
 import { itemsOf, str, type EntryData } from './libraryKinds';
 import { loadedStores, saveTogether, type Entry, type LibraryStore } from './libraryStore';
@@ -53,10 +54,8 @@ export function CircleTools({ store, library, entry }: { store: LibraryStore; li
     if (split === null || privateStore === undefined) return;
     setBusy(true);
     try {
-      const had = ownAddition(privateStore, entry.id);
-      const items: Record<string, unknown[]> = { ...Object.fromEntries(Object.entries(record(had?.data.items)).map(([k, v]) => [k, Array.isArray(v) ? v : []])) };
-      for (const [k, v] of Object.entries(split.items)) items[k] = [...(items[k] ?? []), ...v];
-      await both(split.keep, privateStore, additionData(entry.id, { fields: record(had?.data.fields), items, fill: record(had?.data.fill), note: str(had?.data ?? {}, 'note') }));
+      /* 2026-12-26 — one way for one entry and for all of them (`heldAside.ts`): nothing twice, no two points with one id */
+      await moveAside(store, [entry], privateStore);
       toast(t('circles.tools.privateMoved', { name: circleName(privateStore.libraryId) }));
     } catch (e) { sayError(e); } finally { setBusy(false); }
   };

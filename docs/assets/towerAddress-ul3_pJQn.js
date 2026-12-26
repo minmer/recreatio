@@ -1,0 +1,1 @@
+import{b as l}from"./here-DY28NyK3.js";function e(n,r,o,i){return n("swiat",...l(o!==null&&o!==i?o:null,{kind:"tower",id:r}))}function s(n,r){return`${r.origin!==""&&r.origin!=="null"?`${r.origin}${r.pathname}`:r.href.replace(/[?#].*$/,"")}${n.startsWith("#")?n:`#${n}`}`}export{s as f,e as t};

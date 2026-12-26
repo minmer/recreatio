@@ -12,5 +12,77 @@
       "many": "{count} spraw, notatek i propozycji zostaje pominiętych: ten obszar jest publiczny, a nie masz na nie węższego zbioru.",
       "other": "{count} sprawy, notatki lub propozycji zostaje pominięte: ten obszar jest publiczny, a nie masz na nie węższego zbioru."
     }
+  },
+  "open": {
+    "title": "Co wtedy mógłby przeczytać każdy",
+    "titleNow": "Co może przeczytać każdy",
+    "look": "Zobacz, co leży tu dla wszystkich",
+    "failed": "Nie udało się odczytać zbiorów tego obszaru. Spróbuj ponownie.",
+    "none": "W tym obszarze nie ma biblioteki, Skryptorium ani bazy wiedzy.",
+    "rule": "Każdy widzi słowa tekstu, także tam, gdzie nikt jeszcze nie sprawdził importu. Otwarte sprawy, notatki, prywatna praca i propozycje nie są pokazywane. Nie powinny tu w ogóle leżeć, bo klucz do tego obszaru ma każdy.",
+    "texts": {
+      "one": "{count} tekst",
+      "few": "{count} teksty",
+      "many": "{count} tekstów",
+      "other": "{count} tekstu"
+    },
+    "others": {
+      "one": "{count} inny wpis",
+      "few": "{count} inne wpisy",
+      "many": "{count} innych wpisów",
+      "other": "{count} innego wpisu"
+    },
+    "unchecked": {
+      "one": "{count} tekst niesprawdzony przez nikogo",
+      "few": "{count} teksty niesprawdzone przez nikogo",
+      "many": "{count} tekstów niesprawdzonych przez nikogo",
+      "other": "{count} tekstu niesprawdzonego przez nikogo"
+    },
+    "private": {
+      "one": "{count} element prywatnej pracy",
+      "few": "{count} elementy prywatnej pracy",
+      "many": "{count} elementów prywatnej pracy",
+      "other": "{count} elementu prywatnej pracy"
+    },
+    "held": {
+      "one": "{count} wpis ze sprawą, która go wstrzymuje",
+      "few": "{count} wpisy ze sprawą, która je wstrzymuje",
+      "many": "{count} wpisów ze sprawą, która je wstrzymuje",
+      "other": "{count} wpisu ze sprawą, która go wstrzymuje"
+    },
+    "heldHere": "wstrzymane przez otwartą sprawę",
+    "proposed": {
+      "one": "{count} propozycja",
+      "few": "{count} propozycje",
+      "many": "{count} propozycji",
+      "other": "{count} propozycji"
+    },
+    "notChecked": "nikt tego nie sprawdził",
+    "quoted": "cudze słowa",
+    "base": {
+      "one": "Wszystko w tej bazie wiedzy, {count} wpis, z pytaniami i odpowiedziami",
+      "few": "Wszystko w tej bazie wiedzy, {count} wpisy, z pytaniami i odpowiedziami",
+      "many": "Wszystko w tej bazie wiedzy, {count} wpisów, z pytaniami i odpowiedziami",
+      "other": "Wszystko w tej bazie wiedzy, {count} wpisu, z pytaniami i odpowiedziami"
+    },
+    "closed": "Pozostaje zamknięte, dopóki nie otworzysz go na jego stronie",
+    "first": {
+      "one": "Obejrzyj najpierw ({count})",
+      "few": "Obejrzyj najpierw ({count})",
+      "many": "Obejrzyj najpierw ({count})",
+      "other": "Obejrzyj najpierw ({count})"
+    },
+    "all": "Pokaż wszystkie ({count})",
+    "fewer": "Mniej",
+    "move": "Przenieś prywatną pracę i propozycje do „{name}”",
+    "moved": {
+      "one": "{count} element leży teraz w „{name}”.",
+      "few": "{count} elementy leżą teraz w „{name}”.",
+      "many": "{count} elementów leży teraz w „{name}”.",
+      "other": "{count} elementu leży teraz w „{name}”."
+    },
+    "noNarrower": "Nie masz na to węższego zbioru w obszarze, który pozostaje zamknięty. Utwórz go tam i zaznacz w ustawieniach, że należy do tego.",
+    "confirm": "Otwórz dla wszystkich",
+    "anyway": "Mimo to otwórz dla wszystkich"
   }
 }

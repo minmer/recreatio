@@ -43,6 +43,8 @@ import { WhoReads } from '../people/WhoReadsBox';
 const AiAccessPanel = later(() => import('../aiAccess/AiAccessPanel').then((m) => m.AiAccessPanel));
 /* 0133 — der ganze Bereich als JSON (für eine KI): auch für einen Bereich, der noch keinen Rodzaj hat. */
 const AreaJsonPanel = later(() => import('./AreaJsonPanel').then((m) => m.AreaJsonPanel));
+/* 2026-12-26 — before the area is opened for everyone: what would become readable (`OpenArea.tsx`). */
+const OpenArea = later(() => import('./OpenArea').then((m) => m.OpenArea));
 /* 2026-12-23 — Phase 0, P0.3: die Schlüssel der persönlichen Links (Annahme, Plätze sichern, alte Links) — nur admin. */
 const SeatSecurePanel = later(() => import('../seats/SeatSecurePanel').then((m) => m.SeatSecurePanel));
 
@@ -230,6 +232,10 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
   };
 
   const mine = area.myLevel === 'admin';
+
+  /* 2026-12-26 — opening a closed area first shows what would become readable; `'look'`: the same for an open one. */
+  const [opening, setOpening] = useState<PublicLevel | 'look' | null>(null);
+  useEffect(() => { setOpening(null); }, [area.areaId, area.publicLevel]);
 
   /*
    * 2026-12-23 — Phase 0 (§14.3 A2), dieselbe Regel wie `Area.MayDrop` im Dienst: einen ANDEREN nimmt nur hinaus,
@@ -542,10 +548,18 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
                   : t('areas.page.publicWrite')
               }))}
               busy={busy || ring === null}
-              onPick={(level) => void onAct(t('areas.page.changingPublic'), () => openTo(level))}
+              onPick={(level) => { if (level !== 'none' && area.publicLevel === 'none' && ring !== null) setOpening(level); else void onAct(t('areas.page.changingPublic'), () => openTo(level)); }}
             />
           ) : (
             <p className="wk-empty">{t('areas.page.leaderControls')}</p>
+          )}
+
+          {mine && ring !== null && opening !== null && (
+            <OpenArea key={opening} areaId={area.areaId} ring={ring} level={opening === 'look' || opening === 'none' ? null : opening} busy={busy} onCancel={() => setOpening(null)}
+              onOpen={() => { const level = opening; if (level !== 'look') void onAct(t('areas.page.changingPublic'), () => openTo(level)); }} />
+          )}
+          {mine && ring !== null && opening === null && area.publicLevel !== 'none' && (
+            <p><button type="button" className="wk-link-btn" onClick={() => setOpening('look')} data-open-look="">{t('visitorSees.open.look')}</button></p>
           )}
 
           {/*

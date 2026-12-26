@@ -132,7 +132,7 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
   const added = useCombinedAll(things, lib, store);
   const work = useMemo(() => pageWork(text, sermon.deliveries, home, library.writes && (author || writesIn(home)), added), [text, sermon.deliveries, home, library.writes, author, added]);
   const fromOf = useMemo(() => new Map<object, string>([...work.notes, ...work.points, ...[...work.corrections.values()].flat()].map((m) => [m.what, m.from])), [work]);
-  const mark = useCallback((what: object): ReactNode => { const from = fromOf.get(what); return from === undefined || from === lib.toLowerCase() ? null : <CircleMark libraryId={from} />; }, [fromOf, lib]);
+  const mark = useCallback((what: object): ReactNode => { const from = fromOf.get(what); return from === undefined || from === home ? null : <CircleMark libraryId={from} />; }, [fromOf, home]);
   /* the notes of every circle are drawn on the board of a text that is only read here; on my own only its own (the board saves) */
   const boardText = useMemo(() => (author || work.notes.length === 0 ? text : withNotes(text, work.notes)), [author, text, work.notes]);
   const save = useCallback((inputs: readonly SaveInput[]) => desk.save(inputs), [desk]);
@@ -173,7 +173,7 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
 
           <Konspekt sermon={sermon} desk={desk} />
 
-          <StillOpen groups={work.groups} here={lib} />
+          <StillOpen groups={work.groups} home={home} />
 
           <Deliveries desk={desk} sermon={sermon} work={work} mark={mark} leaveOut={placed} dels={dels} names={names} pointCount={flat.filter((p) => !p.skipped && p.kind !== 'block').length}
             chosenId={pb.delivery?.id ?? null} onChoose={chooseDelivery} transcriptHref={(d) => at('transkrypt', chosen, d)}
@@ -327,7 +327,7 @@ function Konspekt({ sermon, desk }: { sermon: Sermon; desk: SermonDesk }) {
 /* -- Still open ------------------------------------------------------------------------------------------------------------------ */
 
 /** What is open on this sermon, per circle, with the numbers of that circle's desk — and the way there. */
-function StillOpen({ groups, here }: { groups: PageWork['groups']; here: string }) {
+function StillOpen({ groups, home }: { groups: PageWork['groups']; home: string }) {
   const t = useT();
   const bus = usePlayerBus();
   if (groups.length === 0) return null;
@@ -338,15 +338,15 @@ function StillOpen({ groups, here }: { groups: PageWork['groups']; here: string 
         <details key={g.from} className="wk-fold" data-sermon-open={`${g.points.length}:${g.check}`}>
           <summary>
             {[g.points.length === 0 ? '' : t('sermonPage.work.points', { count: g.points.length }), g.check === 0 ? '' : t('sermonPage.work.check', { count: g.check })].filter((x) => x !== '').join(' · ')}
-            {g.from !== here.toLowerCase() && <> <CircleMark libraryId={g.from} /></>}
+            {g.from !== home && <> <CircleMark libraryId={g.from} /></>}
           </summary>
-          <ul className="sm-materials">
+          <div className="sm-pg-notes"><ul>
             {g.points.map((p, i) => (
               <li key={`${p.id}-${i}`}>
                 {p.at !== null && p.delivery !== null && <button type="button" className="lib-mark-time" onClick={() => bus?.play(p.delivery!, p.at!)} aria-label={t('sermonPage.transcript.playFrom', { time: timeText(p.at) })}>▶ {timeText(p.at)}</button>}{' '}{p.text}
               </li>
             ))}
-          </ul>
+          </ul></div>
           <p><a className="wk-link" href={viewPath('scriptorium', g.from, 'warsztat', g.points.length > 0 ? DESK_WORDS.decide : DESK_WORDS.corrections)}>{t('sermonPage.work.desk')}</a></p>
         </details>
       ))}

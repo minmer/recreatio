@@ -386,7 +386,7 @@ export async function runSet({ set, docOf, open }: SetInput, ticked: Pick<SetPre
       say(head);
       const aside = asideFor(set, p.circle, p.part, host.isPublic);
       const planned = await planPart(p, docOf(p), { store, sources: host.around(), isPublic: host.isPublic(p.circle), aside: aside === null ? null : stores.get(keyOf(aside, p.part)) ?? null, files: allotted.of.get(p.index) ?? [], texts: open.texts, take: open.take });
-      if ('error' in planned) throw new WorkspaceError(`${head}: ${planned.error}`);
+      if ('error' in planned) throw new WorkspaceError([head, planned.error].join(': '));
       const lost = planned.missing.filter((m) => m.unchecked !== true && !accepted.has(linkPrint(m)));
       if (lost.length > 0) throw new WorkspaceError(t('collectionSet.ui.newMissing', { count: lost.length, list: lost.slice(0, 5).map((m) => m.ref).join(', ') }));
       if (planned.nothing) continue;

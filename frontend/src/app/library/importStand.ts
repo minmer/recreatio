@@ -46,7 +46,7 @@ export function standLine(drafts: readonly Draft[], base: Look): string | null {
   }
   /* the same count as the desk's (`workshopModel.ts`): with the points of additions, without drafts of a new version */
   for (const d of [...counted, ...added]) {
-    if (isRevisionDraft({ id: d.id, kind: d.kind, data: d.data })) continue;
+    if (isRevisionDraft(d)) continue;
     for (const q of openPointsIn(d.kind, d.data)) {
       points += 1;
       if (str(q, 'hold') === 'yes') held += 1;

@@ -758,7 +758,38 @@ once, in the widest circle it may stand in; narrower circles point outwards and 
   additions stand in a box „Added in narrower circles" (`AdditionsBox`). A filling whose place disappeared waits
   there under „without a place" until it is placed again or removed.
 - **Writing an addition:** in the narrower circle the read-only thing has the addition editor: places, the
-  permitted fields, list items one per line, files and tracks, a note.
+  permitted fields, list items one per line, files and tracks, a note. An item keeps what the line does not show (moment,
+  answer, file); an item the editor cannot write is left alone.
+- **On the desk and on the page** (2026-12-26): the desk of a narrower circle (`workshop/workshopModel.ts`, `deskLists`)
+  also reads the additions — the row shows the thing it belongs to and its moment, the answer is saved **in the addition**
+  (`answerAdded`). Accepting a correction that lies in an addition asks once whether everyone may see it (`settleAdded`):
+  yes → it goes to the delivery in the wider circle and leaves the addition, both in one save; no → it stays, accepted.
+  On the sermon's page, read in the narrower circle, notes, open points and corrections stand at their plan point or
+  moment (`sermons/page/pageWork.ts`), marked with the circle's name; only for display, nothing is saved into the wider entry.
+  One function counts open points for the desk, the import's preview and the page: `openPointsIn` (`openPoints.ts`).
+
+### What a visitor sees
+
+One decision, in code only in `library/visitorSees.ts`:
+
+| | |
+| --- | --- |
+| the words of a finished text | shown — also when nobody has checked yet what an import wrote (`aiUnchecked`) |
+| proposed items (`proposed: "yes"`) | not shown, not in what a visitor can fetch |
+| private work (`PRIVATE_WORK`: open points, notes to improve, threads, decisions …) | not shown, not in what a visitor can fetch |
+| the marks `aiUnchecked`, `aiFields` | not shown (the author sees them) |
+
+A public area hands out its entries sealed as they lie, and everybody has the key: not showing is not enough. So
+`heldBack` takes these things **out of the entry** and `heldAside.ts` puts them into the addition of my narrower private
+circle: by the set import, by the button in the circle box, and before an area is opened. `visitorData` is the same decision
+for the page a visitor reads and for „Show as … visitor", for what still lies there from before.
+
+**Before an area becomes public** (`areas/OpenArea.tsx`, over the switch in the area's settings): how many texts and other
+entries would become readable, how many texts nobody has checked, how many hold private work, proposed items, held points
+or somebody else's words, each in a list that leads there. „Move private work" takes it out of all entries at once into
+the narrower circle's additions, one save per collection. The narrower circle must lie in another area that is not public;
+without one the panel says so. The switch itself stays a decision of its own. An area that is already open has the same list
+under „See what lies here for everyone".
 - **The editor's circle box** (`CircleTools`, Scriptorium side panel):
   - in a circle others read, private work (`PRIVATE_WORK`: notes to improve, open points, threads, decisions …)
     does not stay: one button moves it into my narrowest private circle's addition — both saved together;
@@ -814,15 +845,28 @@ once, in the widest circle it may stand in; narrower circles point outwards and 
   my areas by hand (never guessed; remembered per set name on this device). A missing collection is made in that area
   with its belongs-to statement (the collections of the same part in the wider circles); a missing area is made in Areas
   as always. One preview grouped by circle (who reads it, what each part does), a tick for every circle other people read,
-  then saved widest circle first — so a narrower part finds the wider names already stored.
+  then saved. The preview runs the same steps as the import, into copies in memory (`collectionSetRun.ts`), so its counts,
+  files and missing links are the ones the run will meet.
+- **Order**: the widest circle first; inside a circle Library, **knowledge base**, Scriptorium, Liturgia. The knowledge base
+  goes through Cogita's own planner (new entries and plain changes; what needs a look there stays and is said; nothing is
+  deleted). A missing base is made, not opened to visitors, and refused in an area that is already public.
+- **Links**: every plan gets the open bases, also the one just saved. What still finds no target goes through the same gate
+  as in the ordinary import (`useMissingGate`).
+- **Files** (`collectionSetFiles.ts`): from the same ZIP, or chosen beside it now or later. **A file goes only to the circle
+  whose document names it**, by its whole path; named in two circles, each gets its own copy. The preview says per circle
+  how many go up, how large they are and what is missing; a file nobody names is listed and not uploaded. A loose file
+  (only a name) takes the one missing path with that name; with two such paths it is left out.
+- **Into a public area** nothing goes that a visitor may not receive („What a visitor sees"): it is held aside in the
+  narrowest circle of the set that is not public.
 - **Again, broken off, undo**: importing the same file again changes nothing (an addition without id is matched to the one
-  already there, `pinAdditions`). A broken-off import is run again: what is saved stays, the rest follows. One undo for the
-  whole set: the record (`importlog` with `undo.set`: per collection the entries made and the earlier state of the changed
-  ones) lies in the narrowest circle; „Undo the last set import" takes it all back.
+  already there, `pinAdditions`). A broken-off import is run again: what is saved stays, the rest follows, file by file. The
+  same file after an import without files and links adds only what is missing. One undo for the whole set
+  (`collectionSetUndo.ts`): the head record lies in the narrowest circle, the earlier states beside what they are about, in
+  the same collection. They are written before the entries. „Undo the last set import" takes it all back, files and the
+  belongs-to statements too; what somebody changed afterwards is named first. Collections and areas made on the way stay, empty.
 - **Check**: `check_import` with format `collection-set` checks the file, the names between parts and every part with its own
-  check, per circle (`importCheck/collectionSetCheck.ts`); names made by a wider part of the same file count as known.
-- Knowledge-base parts are checked but saved in the base itself (its own import); recordings are added later as a folder
-  through the Scriptorium's package import, which finds their deliveries.
+  check, per circle (`importCheck/collectionSetCheck.ts`); names made by a wider part of the same file count as known. With
+  the ZIP it also says which named files are missing and which files nobody names.
 
 ### Tidy up what was there before
 
@@ -863,7 +907,10 @@ once, in the widest circle it may stand in; narrower circles point outwards and 
 
 Checks: `node scripts/app-circles-check.mjs` (sets, two and four circles, the table, open places, show as, moving a
 series of ten sermons with three made public, rights, the way back, the set import, tidy up 24 entries with 22 twins, a
-group template with four circles, size: ten circles with 1,700 entries).
+group template with four circles, size: ten circles with 1,700 entries). `node scripts/app-set-import-check.mjs` (the ZIP with
+a base, two circles, an addition and files: import, again, broken off, undo, over an older version without files; the desk's
+answers; what a visitor receives). `node scripts/app-circles-desk-check.mjs [folder for pictures]` (the same in the browser:
+desk, page, addition editor, opening an area, set import; 320/360/1280 px, three languages, dark, keyboard).
 
 ## History
 

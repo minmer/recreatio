@@ -582,7 +582,13 @@ export class LibraryStore implements Lookup {
     for (const other of bus) if (other !== this) other.peerChanged();
   }
 
-  private put(entry: Entry): void {
+  /** 2026-12-26 — how an entry is shown to a reader without an account (`visitorSees.ts`); `null`: as it is. */
+  private dress: ((kind: string, data: Entry['data']) => Entry['data']) | null = null;
+  /** Only for a store that never writes: what it holds is not what lies there. */
+  dressAs(dress: (kind: string, data: Entry['data']) => Entry['data']): void { this.dress = dress; }
+
+  private put(given: Entry): void {
+    const entry = this.dress === null ? given : { ...given, data: this.dress(given.kind, given.data) };
     const before = this.entries.get(entry.id);
     if (before !== undefined) this.unindex(before);
     this.entries.set(entry.id, entry);

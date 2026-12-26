@@ -39,13 +39,36 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-early-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export * from '${app}cogita/early/earlyPack';
-export { dueQuestions } from '${app}cogita/early/earlyFind';
+export { dueQuestions, packFromService } from '${app}cogita/early/earlyFind';
 export { recordEarly } from '${app}cogita/early/earlyKeep';
 export { Learner } from '${app}cogita/learn';
 export { dueAt } from '${app}cogita/knowness';
+export { sealEntry } from '${app}library/library';
 `);
+/* This device's store in memory; one key opens the made-up area; the service answers from `rows` and notes what it was asked. */
+await writeFile(join(workspace, 'idb.ts'), `
+export const COPY_STORES = ['copies', 'copyIndex', 'files'] as const;
+export type StoreName = string;
+const disk = (globalThis as any).__disk as Map<string, unknown>;
+export const idbGet = async (s: string, k: string) => disk.get(s + '|' + k) ?? null;
+export const idbPut = async (s: string, k: string, v: unknown) => { disk.set(s + '|' + k, v); return true; };
+export const idbDelete = async (s: string, k: string) => { disk.delete(s + '|' + k); };
+export const idbKeys = async (s: string, p = '') => [...disk.keys()].filter((k) => k.startsWith(s + '|' + p)).map((k) => k.slice(s.length + 1));
+export const idbClear = async () => undefined;
+export const idbForget = async () => undefined;
+`);
+await writeFile(join(workspace, 'chat.ts'), `
+export * from '${app}chat/chat.ts';
+export const areaKeysFor = async () => new Map([[1, (globalThis as any).__areaKey]]);
+`);
+globalThis.__disk = new Map();
+globalThis.__areaKey = crypto.getRandomValues(new Uint8Array(32));
 await build({ entryPoints: { e: join(workspace, 'entry.ts') }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty' }, jsx: 'automatic',
-  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, external: ['node:*'], nodePaths: [join(process.cwd(), 'node_modules')] });
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: 'https://api.test' }) }, external: ['node:*'], nodePaths: [join(process.cwd(), 'node_modules')],
+  plugins: [{ name: 'stubs', setup(b) {
+    b.onResolve({ filter: /[\\/]idb$/ }, () => ({ path: join(workspace, 'idb.ts') }));
+    b.onResolve({ filter: /chat[\\/]chat$/ }, (a) => (/earlyFind/.test(a.importer) ? { path: join(workspace, 'chat.ts') } : undefined));
+  } }] });
 globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'e.js')).href);
 await rm(workspace, { recursive: true, force: true });
@@ -84,6 +107,26 @@ const wrong = (days) => ({ at: now - days * DAY, correctness: 0 });
   const got = M.dueQuestions([a(1, id(1), 40), a(2, id(2), 80), a(3, id(3), 0.01), a(4, id(4), 40, 0), a(5, 'template:entry', 90), a(2, id(2), 80)], now);
   check('3 the due questions of the answers, the longest overdue first; no template’s card', got.ids, [id(2), id(1)]);
   check('3 … an answer read twice counts once', got.marks.get(id(2)).length, 1);
+
+  const row = async (n, data) => ({ entryId: id(n), kind: 'entity', epoch: 1, sealed: await M.sealEntry(globalThis.__areaKey, { v: 1, id: id(n), kind: 'entity', data: { _kinds: ['question'], ...data } }), version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', deletedAt: null, publishedAt: null, publishedAs: null });
+  const rows = [await row(1, { form: 'text', prompt: 'Capital of Poland?', answers: ['Warsaw'] }), await row(2, { form: 'truefalse', prompt: 'Water is wet.', value: true }), await row(3, { form: 'text', prompt: 'x', answers: ['y'] })];
+  const asked = [];
+  const realFetch = globalThis.fetch; // put back below: the browser part talks to the browser with it
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    asked.push(url.pathname + (url.searchParams.get('ids') === null ? '' : ` ${url.searchParams.get('ids').split(',').length}`));
+    const ids = url.searchParams.get('ids')?.split(',');
+    return new Response(JSON.stringify({ now: new Date().toISOString(), entries: rows.filter((r) => ids === undefined || ids.includes(r.entryId)) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const answers = [a(1, id(1), 40), a(2, id(2), 80), a(3, id(3), 0.01)].map((x) => ({ ...x, direction: '', fingerprint: '' }));
+  globalThis.__disk.set('progress|local:lib:l:me', { answers });
+  const pack = await M.packFromService({}, { libraryId: 'lib', areaId: 'area' }, { kind: 'local', id: 'me' }, () => true);
+  check('3 a new device: only the due questions are fetched, and stand ready to be asked', [asked, pack?.items.map((x) => [x.card.key, x.card.prompt[0].text, x.card.answer.form])],
+    [['/workspace/library/lib/entries 2'], [[id(2), 'Water is wet.', 'truefalse'], [id(1), 'Capital of Poland?', 'text']]]);
+  check('3 … nothing of it is kept as the world', [...globalThis.__disk.keys()].filter((k) => k.startsWith('library|')), []);
+  asked.length = 0;
+  check('3 … and nothing is fetched once nobody waits', [await M.packFromService({}, { libraryId: 'lib', areaId: 'area' }, { kind: 'local', id: 'me' }, () => false), asked], [null, []]);
+  globalThis.fetch = realFetch;
 }
 
 /* 4 — into the learner */
@@ -131,27 +174,28 @@ if (findBrowser() === null || process.env.NO_BROWSER === '1') {
   await Promise.all([
     part(1280, 860, async (h) => {
       const { api } = h;
-      await api.open('w=gospels&gfx=simple&store=2500&cards=900&code=300&learner=900&hold=1&early=3', 200);
-      check('5 the question stands while the entries still open', await api.until('document.querySelector("[data-early-question]") !== null', 2200) && await api.eval('document.querySelector("[data-harness=store]") !== null'));
+      await api.open('w=gospels&gfx=simple&store=6000&cards=900&code=300&learner=900&hold=1&early=3', 200);
+      check('5 the question stands while the entries still open', await api.until('document.querySelector("[data-early-question]") !== null', 15000) && await api.eval('document.querySelector("[data-harness=store]") !== null'));
       await api.sleep(100);
       check('5 … in the place of the page (the loading layer rests under it), with what loads now', await api.eval('[document.querySelector("[data-harness=store]").getClientRects().length, document.querySelector("[data-early-line]").textContent.length > 3]'), [0, true]);
       await h.shot('1-page');
-      await h.choose('2'); await h.send(); await api.sleep(200);
-      check('5 answered right while it loads: the verdict stays, the next question on request', [await api.eval('document.querySelector("[data-early-question]").dataset.earlyDone'), await h.next()], ['right', 'Następne pytanie']);
+      await h.choose('2'); await h.send();
+      check('5 answered right while it loads: the verdict stays, the next question on request', [await api.until('document.querySelector("[data-early-done=right]") !== null', 5000), await h.next()], [true, 'Następne pytanie']);
       await api.sleep(150);
       check('5 the next question', await h.q(), 'early-2');
       await api.eval(`(() => { const i = document.querySelector('[data-early-question] input'); i.focus(); window.__input = i; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'map'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
       check('5 the map takes the page: the same field moves into its layer, with what was typed and the cursor', await api.until('document.querySelector("[data-early-slot] [data-early-question]") !== null', 20000)
-        && await api.sleep(400) === undefined && await api.eval('[document.querySelector("[data-early-question] input") === window.__input, window.__input.value, document.activeElement === window.__input || document.activeElement.outerHTML.slice(0, 200)]'), [true, 'map', true]);
+        && await api.sleep(1500) === undefined && await api.eval('[document.querySelector("[data-early-question] input") === window.__input, window.__input.value, document.activeElement === window.__input || document.activeElement.outerHTML.slice(0, 200)]'), [true, 'map', true]);
       await h.shot('2-over-the-map');
       check('5 not loaded yet: no way in', await api.eval('[document.querySelector("[data-early-ready]").dataset.earlyReady, document.querySelector("[data-early-go]") === null]'), ['0', true]);
       await api.eval('window.__release()');
       check('5 loaded, not answered: „Open now", the map waits', [await h.ready(), await api.eval('document.querySelector("[data-early-go]") !== null'), await h.gate()], [true, true, 'closed']);
       await h.shot('3-ready');
       await api.eval(`(() => { const i = window.__input; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'mapa'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-      await h.send(); await api.sleep(250);
-      check('5 answered right: the verdict is seen', [await h.q(), await h.gate()], ['early-2', 'closed']);
-      check('5 … then the map opens by itself, without the question', [await h.open(), await h.q()], [true, null]);
+      await api.eval(`(() => { const at = window.__at = {}; new MutationObserver(() => { const now = performance.now(); if (document.querySelector('[data-early-done="right"]') !== null) at.right ??= now; if (document.querySelector('[data-world-gate="open"]') !== null) at.open ??= now; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true }); })()`);
+      await h.send();
+      check('5 answered right: the map opens by itself, without the question', [await h.open(), await h.q()], [true, null]);
+      check('5 … after the verdict was seen', await api.eval('window.__at.open - window.__at.right >= 1000'));
       check('5 both answers were handed over', await api.eval('window.__lh.said.map((a) => [a.card.key, a.correctness])'), [['early-1', 1], ['early-2', 1]]);
     }),
     part(390, 800, async (h) => {

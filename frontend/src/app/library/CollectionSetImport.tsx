@@ -67,7 +67,7 @@ async function openHost(me: Me, set: CollectionSet, areaOf: (circle: string) => 
       const id = await createLibrary(me.ring, areaOf(circle), name, PART_KIND[part] as LibraryKind);
       await read();
       const store = storeFor(rows.find((r) => lower(r.libraryId) === lower(id)));
-      if (store === null) throw new WorkspaceError(`${name}: ${id}`);
+      if (store === null) throw new WorkspaceError([name, id].join(': '));
       return store;
     },
     around: () => sources,
@@ -194,6 +194,7 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
   return (
     <details className="wk-fold lib-set-import" data-collection-set="">
       <summary>{t('collectionSet.ui.title')}</summary>
+      <div className="lib-fold-body">
       <p className="wk-note">{t('collectionSet.ui.lede')}</p>
       <label className="wk-field"><span className="wk-label">{t('collectionSet.ui.file')}</span>
         <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { const list = [...(e.target.files ?? [])]; void choose(list, false); }} data-collection-set-file="" /></label>
@@ -236,10 +237,11 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
           <button type="button" className="wk-btn" disabled={busy || !ticked || !fits || preview.said.failed || preview.said.nothing} onClick={() => void save()} data-collection-set-save="">{preview.said.nothing ? t('collectionSet.ui.nothingToSave') : t('collectionSet.ui.save')}</button>
         </div>
       )}
-      <p className="wk-note" role="status" aria-live="polite" data-collection-set-stage="">{stage}</p>
+      <p className={stage === '' ? undefined : 'wk-note'} role="status" aria-live="polite" data-collection-set-stage="">{stage}</p>
       {failed !== null && <p className="wk-error" role="alert" data-collection-set-failed="">{failed}</p>}
       {done !== null && <div role="status" data-collection-set-done=""><p className="wk-done">{done.text}</p>{done.warnings.length > 0 && <MessageList className="wk-json-warn" lines={done.warnings} />}</div>}
       <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => void undo()} data-collection-set-undo="">{t('collectionSet.ui.undo')}</button>
+      </div>
     </details>
   );
 }
@@ -264,8 +266,10 @@ function PartView({ said, need }: { said: PartPreview; need: { readonly text: st
       {files.missing.length > 0 && (
         <details className="wk-fold" data-collection-set-missing={files.missing.length}>
           <summary>{t('collectionSet.files.missing', { count: files.missing.length })}</summary>
-          <p className="wk-note">{t('collectionSet.files.missingSays')}</p>
-          <ul className="wk-list">{files.missing.map((m, i) => <li key={i}><code>{m.path}</code> · {m.title || '—'}</li>)}</ul>
+          <div className="lib-fold-body">
+            <p>{t('collectionSet.files.missingSays')}</p>
+            <ul className="wk-list">{files.missing.map((m, i) => <li key={i}><code>{m.path}</code> · {m.title || '—'}</li>)}</ul>
+          </div>
         </details>
       )}
       {files.tooBig.length > 0 && <ul className="wk-warn">{files.tooBig.map((m, i) => <li key={i}>{t('collectionSet.files.tooBig', { path: m.path, size: sizeWords(m.size), limit: sizeWords(m.limit) })}</li>)}</ul>}

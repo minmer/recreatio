@@ -18,9 +18,27 @@
   },
   "check": {
     "zipPart": "{head}: dokument leży w pliku ZIP \"{path}\" — wyślij paczkę, aby go sprawdzić.",
-    "note": "Sprawdzono jako zestaw ({circles}; części: {parts}): każda część własnym sprawdzeniem wobec pustego zbioru; nazwy tworzone przez szerszy krąg tego samego pliku są znane."
+    "note": "Sprawdzono jako zestaw ({circles}; części: {parts}): każda część własnym sprawdzeniem wobec pustego zbioru; nazwy tworzone przez szerszy krąg tego samego pliku są znane.",
+    "files": {
+      "one": "wymienia {count} plik",
+      "few": "wymienia {count} pliki",
+      "many": "wymienia {count} plików",
+      "other": "wymienia {count} pliku"
+    },
+    "filesMissing": {
+      "one": "w paczce brakuje {count} wymienionego pliku: {list}",
+      "few": "w paczce brakuje {count} wymienionych plików: {list}",
+      "many": "w paczce brakuje {count} wymienionych plików: {list}",
+      "other": "w paczce brakuje {count} wymienionego pliku: {list}"
+    },
+    "nobody": {
+      "one": "{count} pliku nie wymienia żadna część i nie zostanie przesłany: {list}",
+      "few": "{count} plików nie wymienia żadna część i nie zostaną przesłane: {list}",
+      "many": "{count} plików nie wymienia żadna część i nie zostaną przesłane: {list}",
+      "other": "{count} pliku nie wymienia żadna część i nie zostanie przesłany: {list}"
+    }
   },
-  "description": "Zestaw kręgów w jednym pliku: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [id szerszych kręgów]}], \"parts\": [{\"circle\", \"part\": jedno z {parts}, \"document\": dokument, który przyjmuje własny import tej części, albo w ZIP ścieżka jego pliku}]}. Plik nigdy nie nazywa obszaru: osoba raz przypisuje każdy krąg do jednego ze swoich obszarów, a aplikacja zapamiętuje to na następny import tego samego zestawu. Brakujący tam zbiór powstaje z deklaracją przynależności. Nazwy (\"@name\", [[słowa|@name]]) obowiązują w całym pliku: część może używać nazw swojego kręgu lub szerszego, nigdy węższego — to zatrzymuje import. Węższy krąg uzupełnia rzecz szerszego wpisem rodzaju \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@nazwa rzeczy\", \"fields\": {…}, \"items\": {lista: [punkty]}, \"fill\": {\"nazwa miejsca\": \"słowa\"}, \"note\": \"…\"}}; otwarte miejsce w szerszym tekście: ::: pominięte {miejsce=\"nazwa miejsca\" powód=\"…\"} z opisem w środku. Ponowny import tego samego pliku nic nie zmienia; jedno cofnięcie cofa cały zestaw.",
+  "description": "Zestaw kręgów w jednym pliku: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [id szerszych kręgów]}], \"parts\": [{\"circle\", \"part\": jedno z {parts}, \"document\": dokument, który przyjmuje własny import tej części, albo w ZIP ścieżka jego pliku}]}. Plik nigdy nie nazywa obszaru: osoba raz przypisuje każdy krąg do jednego ze swoich obszarów, a aplikacja zapamiętuje to na następny import tego samego zestawu. Brakujący tam zbiór powstaje z deklaracją przynależności. Nazwy (\"@name\", [[słowa|@name]]) obowiązują w całym pliku: część może używać nazw swojego kręgu lub szerszego, nigdy węższego — to zatrzymuje import. Węższy krąg uzupełnia rzecz szerszego wpisem rodzaju \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@nazwa rzeczy\", \"fields\": {…}, \"items\": {lista: [punkty]}, \"fill\": {\"nazwa miejsca\": \"słowa\"}, \"note\": \"…\"}}; otwarte miejsce w szerszym tekście: ::: pominięte {miejsce=\"nazwa miejsca\" powód=\"…\"} z opisem w środku. Pliki z ZIP-a są przesyłane w tym samym przebiegu: plik trafia tylko do kręgu, którego dokument go wymienia (\"package\": \"ścieżka w ZIP-ie\"); wymieniony w dwóch kręgach — każdy zbiór dostaje własną kopię; plik, którego nikt nie wymienia, jest wypisany i nie jest przesyłany; brakujące nagrania można wybrać później tym samym importem. Baza wiedzy jest zapisywana przed tekstami, więc ich odnośniki \"@@handle:@name\" ją znajdują. Ponowny import tego samego pliku dodaje tylko to, czego brakuje; jedno cofnięcie cofa cały zestaw, także pliki.",
   "suggest": {
     "public": "wszyscy",
     "members": "członkowie",

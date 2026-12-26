@@ -10,7 +10,8 @@
  *   answered  still loading: „Next question". Ready: right → the world opens by itself after `SEEN_MS`; wrong → the right answer stays
  *             until one goes on
  *   ready     unanswered: „Open the world now" beside the question
- *   ends      no question left, „Not now", or the map was left: the usual loading layer until this world is left
+ *   ends      no question left, or the map was left: the usual loading layer for the rest of this load; „No questions now": until this
+ *             world is left
  * </code>
  * The answers are ordinary review answers; the learner of the world records them (`earlyKeep.ts`).
  */
@@ -35,7 +36,7 @@ import './early.css';
 /** A right answer is seen for so long before the world opens. */
 export const SEEN_MS = 1_100;
 /** The stage has come in and given out the hand after so long. */
-const SETTLE_MS = 400;
+const SETTLE_MS = 1_500;
 /** A layer that goes and comes back within this time was handed over, not left. */
 const HANDOVER_MS = 150;
 
@@ -152,8 +153,10 @@ export function EarlyQuestion({ id, on, name, find, onAnswer, children }: EarlyP
     let frame = 0;
     const back = () => {
       const f = field.current;
-      if (f === null || !node.contains(f)) return;
-      if (document.activeElement !== f) f.focus({ preventScroll: true });
+      const hand = document.activeElement;
+      /* Somebody took another control meanwhile: it is theirs. */
+      if (f === null || !node.contains(f) || (hand !== f && hand?.matches('input, textarea, select, button, a') === true)) return;
+      if (hand !== f) f.focus({ preventScroll: true });
       if (Date.now() < until) frame = window.requestAnimationFrame(back);
     };
     back();

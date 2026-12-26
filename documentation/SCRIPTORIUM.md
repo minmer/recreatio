@@ -478,7 +478,10 @@ A Scriptorium can belong to wider ones (Settings → who sees → „Belongs to"
 - the line „You write in … · also shown …" and „Show as …" under the readers line;
 - the wider circle's texts, deliveries and nodes stand in the lists of the narrower one, marked with its name; a
   click shows them read-only with this circle's additions and the addition editor;
-- the sermon page shows fillings of open places at their place and the box „Added in narrower circles";
+- the sermon page shows fillings of open places at their place and the box „Added in narrower circles"; notes to improve,
+  open points and corrections of an addition stand at their plan point or moment, as they do for an entry of its own;
+- the desk shows open points and corrections that lie in additions, saves the answer there, and asks once before an
+  accepted correction goes out to everyone (LIBRARY.md, "Additions and open places");
 - the editor's side panel has the circle box: move private work out of a circle others read, make an open place
   from a passage (the words go into a narrower circle, one save over both), links inwards named.
 - moving a text outwards („make public") replaces publishing by copy: the original moves, private work and private fields

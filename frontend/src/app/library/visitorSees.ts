@@ -14,7 +14,7 @@
  * (`heldAside.ts`) — before the area is opened (`areas/OpenArea.tsx`) and whenever an import writes into a public area.
  * `visitorData` is the same decision for the page a visitor reads, for what still lies there from before.
  *
- * Pure — `scripts/app-circles-import-check.mjs`.
+ * Pure — `scripts/app-set-import-check.mjs`.
  */
 
 import { heldPoint } from '../scriptorium/openPoints';

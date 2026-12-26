@@ -7,6 +7,8 @@
  *   older        the set was imported without files, base and links: the same ZIP adds only what is missing
  *   whose file   a PDF named only in the narrower part does not hang at the project whose name it carries; a file nobody names is listed
  *   answers      a point answered and a correction taken in the addition stay so when the ZIP comes again
+ *   the desk     a point and a correction of an addition stand on the desk and at their place on the page, with the same numbers as the
+ *                preview; answered there; the wider entry changes only for the correction I let out, both in one save
  *   public       nothing private and nothing proposed lies in a public circle (nor is given to a visitor)
  *
  *   node scripts/app-set-import-check.mjs
@@ -30,6 +32,10 @@ export * as S from '${app}library/collectionSet';
 export * as V from '${app}library/visitorSees';
 export * as H from '${app}library/heldAside';
 export * as W from '${app}scriptorium/workshop/workshopModel';
+export * as A from '${app}library/additions';
+export * as P from '${app}scriptorium/sermons/page/pageWork';
+export { itemsFromLines } from '${app}library/AdditionEditor';
+export { saveTogether } from '${app}library/libraryStore';
 export { statementOf } from '${app}library/circles';
 export { CogitaLibrary } from '${app}cogita/store';
 export { zipStore } from '${app}phone/zipStore';
@@ -40,7 +46,7 @@ await build({
   outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-const { R, U, F, S, V, H, W, statementOf, CogitaLibrary, zipStore } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+const { R, U, F, S, V, H, W, A, P, itemsFromLines, saveTogether, statementOf, CogitaLibrary, zipStore } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -196,6 +202,68 @@ const home = place();
   await R.runSet(whole, p, home, quiet);
   ok(!mine.all().some((e) => e.kind === 'addition' && e.data.items?.corrections !== undefined), 'answers: a correction I let out does not come back into the addition');
   ok(pub.ownByKey('quiet-said').data.corrections.length === 1 && pub.ownByKey('quiet-said').data.corrections[0].proposed === undefined, 'answers: and stays taken outside');
+}
+
+/* == the desk and the page ============================================================================================================ */
+{
+  const there = place();
+  const asked = structuredClone(narrow);
+  asked.entries[0].data.items.improve.push({ kind: 'unclear', point: 'p1', text: 'At a point.' });
+  asked.entries[0].data.items.questions.push({ id: 'q2', text: 'Who was there?' });
+  asked.entries[1].data.items.questions = [{ id: 'q1', text: 'What bell is this?', at: '0:01' }];
+  asked.entries[1].data.items.corrections.push({ at: '0:01', was: 'lamp', right: 'lantern' }, { at: '0:01', was: 'The', right: 'A' });
+  const open = await openZip([await zipOf(PARTS, { ...DOCS, 'parts/narrow.json': asked }, FILES)]);
+  const preview = await R.previewSet(open, there);
+  ok(partOf(preview, 'me', 'scriptorium').lines.some((l) => l.includes('3 open points')), `numbers: the preview counts the points of additions — ${partOf(preview, 'me', 'scriptorium').lines.join(' | ')}`);
+  await R.runSet(open, preview, there, quiet);
+  const pub = at(there, 'all', 'scriptorium');
+  const mine = at(there, 'me', 'scriptorium');
+  const text = pub.ownByKey('quiet');
+  const said = pub.ownByKey('quiet-said');
+  let desk = W.deskLists(mine);
+  eq([desk.decide.length, desk.listen.length, desk.corrections.length], [3, 2, 3], 'desk: the points and corrections of additions stand there');
+  ok(W.deskLists(pub).decide.length === 0, 'desk: the wider circle\'s desk says nothing of them');
+  const point = desk.decide.find((p) => p.text === 'Was it really dawn?');
+  ok(point.entry.id === text.id && point.at === 1 && point.addition.kind === 'addition' && desk.corrections[0].delivery.id === said.id, 'desk: with the thing it belongs to and its moment');
+
+  const page = () => {
+    const things = [pub.own(text.id), pub.own(said.id)];
+    const added = new Map(things.map((e) => [e.id, A.combine(e, A.additionsTo(e.id, [mine]))]));
+    return P.pageWork(things[0], [things[1]], pub.libraryId, true, added);
+  };
+  let w = page();
+  const group = w.groups.find((g) => g.from === mine.libraryId.toLowerCase());
+  eq([group.points.length, group.check], [3, 3], 'numbers: the page says what the desk says');
+  ok(w.points.filter((p) => p.what.at === 1 && p.what.delivery === said.id).length === 2 && w.corrections.get(said.id).length === 3, 'page: points and corrections at their moment of the recording');
+  ok(P.notePlaced(w.notes.find((n) => n.what.text === 'At a point.').what, (id) => id === 'p1', [said]) && !P.notePlaced(w.notes.find((n) => n.what.text !== 'At a point.').what, () => true, [said]), 'page: a note at its plan point; one without a place stays in the list');
+
+  const outside = JSON.stringify([pub.own(text.id).data, pub.own(said.id).data]);
+  await mine.saveAll([{ id: point.addition.id, kind: 'addition', data: W.answerAdded(point.addition.data, point.id, 'Yes.') }]);
+  const settle = async (was, how) => {
+    const c = W.deskLists(mine).corrections.find((x) => x.was === was);
+    const next = W.settleAdded(mine.own(c.addition.id).data, c.id, how, pub.own(said.id).data);
+    await saveTogether([...(next.delivery === null ? [] : [await pub.prepareSave([{ id: said.id, kind: 'delivery', key: said.key, data: next.delivery }])]), await mine.prepareSave([{ id: c.addition.id, kind: 'addition', data: next.addition }])]);
+  };
+  await settle('lamp', 'here');
+  await settle('The', 'refuse');
+  ok(JSON.stringify([pub.own(text.id).data, pub.own(said.id).data]) === outside, 'desk: an answer, a correction kept here and a refused one change nothing in the wider circle');
+  const before = pub.own(said.id).data;
+  await settle('lid', 'out');
+  const { corrections, ...others } = pub.own(said.id).data;
+  eq(others, before, 'desk: of the wider delivery only the corrections change');
+  ok(corrections.length === 1 && corrections[0].right === 'lit' && corrections[0].proposed === undefined, 'desk: the correction I let out stands there, taken');
+  const left = mine.all().find((e) => e.kind === 'addition' && e.data.of === said.id).data.items;
+  eq(left.corrections.map((c) => [c.was, c.proposed ?? '']), [['lamp', '']], 'desk: it left the addition; the one kept here stays, taken');
+  desk = W.deskLists(mine);
+  w = page();
+  eq([desk.decide.length, desk.corrections.length], [2, 0], 'desk: what is answered is gone');
+  eq(w.groups.map((g) => [g.points.length, g.check]), [[2, 0]], 'numbers: and the page says the same');
+  ok(mine.own(point.addition.id).data.items.questions.find((q) => q.id === point.id).answer === 'Yes.' && mine.own(point.addition.id).data.items.materials.length === 1, 'desk: the answer lies in the addition, the rest of it untouched');
+
+  const items = mine.own(point.addition.id).data.items.questions;
+  const typed = itemsFromLines('questions', items, 'Was it really dawn?\nWho was there, then?\nA new one?');
+  ok(typed[0] === items[0] && typed.length === 3 && typed[2].id !== items[0].id && typed[2].id !== items[1].id, 'form: a line that did not change keeps its moment and its answer');
+  eq(itemsFromLines('corrections', left.corrections, ''), left.corrections, 'form: corrections, which are no lines, are not lost');
 }
 
 /* == broken off, continued, taken back, again ========================================================================================= */

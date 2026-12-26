@@ -18,9 +18,21 @@
   },
   "check": {
     "zipPart": "{head}: the document lies in the ZIP file \"{path}\" — send the package to check it.",
-    "note": "Checked as a set ({circles}; {parts} parts): every part with its own check against an empty collection; names made by a wider circle of the same file count as known."
+    "note": "Checked as a set ({circles}; {parts} parts): every part with its own check against an empty collection; names made by a wider circle of the same file count as known.",
+    "files": {
+      "one": "names {count} file",
+      "other": "names {count} files"
+    },
+    "filesMissing": {
+      "one": "{count} file it names is not in the package: {list}",
+      "other": "{count} files it names are not in the package: {list}"
+    },
+    "nobody": {
+      "one": "{count} file is named by no part and is not uploaded: {list}",
+      "other": "{count} files are named by no part and are not uploaded: {list}"
+    }
   },
-  "description": "A set of circles in one file: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [ids of wider circles]}], \"parts\": [{\"circle\", \"part\": one of {parts}, \"document\": the document that part's own import takes, or in a ZIP the path of its file}]}. The file never names an area: the person assigns each circle to one of their areas once, and the app remembers it for the next import of the same set. A collection missing there is made with its belongs-to statement. Names (\"@name\", [[words|@name]]) are read over the whole file: a part may use names made in its own circle or a wider one, never in a narrower one — that stops the import. A narrower circle adds to a thing of a wider one with an entry of kind \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name of the thing\", \"fields\": {…}, \"items\": {list: [items]}, \"fill\": {\"place name\": \"words\"}, \"note\": \"…\"}}; an open place in the wider text: ::: pominięte {miejsce=\"place name\" powód=\"…\"} with its description inside. Importing the same file again changes nothing; one undo takes the whole set back.",
+  "description": "A set of circles in one file: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [ids of wider circles]}], \"parts\": [{\"circle\", \"part\": one of {parts}, \"document\": the document that part's own import takes, or in a ZIP the path of its file}]}. The file never names an area: the person assigns each circle to one of their areas once, and the app remembers it for the next import of the same set. A collection missing there is made with its belongs-to statement. Names (\"@name\", [[words|@name]]) are read over the whole file: a part may use names made in its own circle or a wider one, never in a narrower one — that stops the import. A narrower circle adds to a thing of a wider one with an entry of kind \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name of the thing\", \"fields\": {…}, \"items\": {list: [items]}, \"fill\": {\"place name\": \"words\"}, \"note\": \"…\"}}; an open place in the wider text: ::: pominięte {miejsce=\"place name\" powód=\"…\"} with its description inside. Files of the ZIP go up in the same run: a file goes only to the circle whose document names it (\"package\": \"path in the ZIP\"); named in two circles, each collection gets its own copy; a file nobody names is listed and not uploaded; missing recordings can be chosen later with the same import. A knowledge base is saved before the texts, so their links \"@@handle:@name\" find it. Importing the same file again adds only what is missing; one undo takes the whole set back, the files too.",
   "suggest": {
     "public": "everyone",
     "members": "members",

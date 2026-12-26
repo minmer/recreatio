@@ -569,6 +569,10 @@ audio.lib-music-view { inline-size: 100%; }
 .lib-filled { margin: var(--wk-space-2) 0; display: grid; gap: var(--wk-space-2); min-width: 0; }
 .lib-filled-part { padding-left: var(--wk-space-2); border-left: 2px dotted var(--wk-line); min-width: 0; overflow-wrap: anywhere; }
 .lib-filled-head { margin: 0 0 var(--wk-space-1); }
+/* before an area is opened (`areas/OpenArea.tsx`): long names and buttons stay inside on a phone */
+.lib-open-area, .lib-open-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-2); min-width: 0; }
+.lib-open-area > *, .lib-open-part > * { margin: 0; }
+.lib-open-area .wk-btn { white-space: normal; max-width: 100%; }
 .lib-added { margin: var(--wk-space-3) 0; min-width: 0; }
 .lib-added-list { display: grid; gap: var(--wk-space-2); margin: 0; }
 .lib-added-row { display: grid; gap: var(--wk-space-1); min-width: 0; }
@@ -579,6 +583,9 @@ audio.lib-music-view { inline-size: 100%; }
 .lib-addition-places { border: 0; padding: 0; margin: 0 0 var(--wk-space-2); display: grid; gap: var(--wk-space-2); }
 .lib-elsewhere { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .lib-circle-move, .lib-circle-place { margin-top: var(--wk-space-2); }
+.lib-fold-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-2); justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.lib-fold-body > * { margin: 0; max-width: 100%; }
+.lib-fold-body > .wk-field, .lib-fold-body > .lib-circle-preview { width: 100%; }
 .lib-circle-preview { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; min-width: 0; overflow-wrap: anywhere; }
 .lib-circle-preview p { margin: 0; }
 .lib-left-version { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font: inherit; padding: var(--wk-space-2); border: 1px dotted var(--wk-line); border-radius: var(--wk-radius-sm); }

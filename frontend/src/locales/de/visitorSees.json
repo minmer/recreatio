@@ -8,5 +8,59 @@
       "one": "{count} offene Sache, Notiz oder Vorschlag bleibt weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür.",
       "other": "{count} offene Sachen, Notizen und Vorschläge bleiben weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür."
     }
+  },
+  "open": {
+    "title": "Was dann alle lesen könnten",
+    "titleNow": "Was alle lesen können",
+    "look": "Ansehen, was hier für alle liegt",
+    "failed": "Die Sammlungen dieses Bereichs konnten nicht gelesen werden. Versuche es noch einmal.",
+    "none": "In diesem Bereich liegt keine Bibliothek, kein Skriptorium und keine Wissensbasis.",
+    "rule": "Alle sehen die Worte eines Textes, auch wenn einen Import noch niemand geprüft hat. Offene Punkte, Notizen, private Arbeit und vorgeschlagene Einträge werden nicht gezeigt. Sie sollten hier gar nicht liegen, denn den Schlüssel dieses Bereichs haben alle.",
+    "texts": {
+      "one": "{count} Text",
+      "other": "{count} Texte"
+    },
+    "others": {
+      "one": "{count} anderer Eintrag",
+      "other": "{count} andere Einträge"
+    },
+    "unchecked": {
+      "one": "{count} Text, den niemand geprüft hat",
+      "other": "{count} Texte, die niemand geprüft hat"
+    },
+    "private": {
+      "one": "{count} Stück private Arbeit",
+      "other": "{count} Stücke private Arbeit"
+    },
+    "held": {
+      "one": "{count} Eintrag mit einem Punkt, der ihn zurückhält",
+      "other": "{count} Einträge mit einem Punkt, der sie zurückhält"
+    },
+    "heldHere": "von einem offenen Punkt zurückgehalten",
+    "proposed": {
+      "one": "{count} vorgeschlagener Eintrag",
+      "other": "{count} vorgeschlagene Einträge"
+    },
+    "notChecked": "niemand hat es geprüft",
+    "quoted": "Worte eines anderen",
+    "base": {
+      "one": "Alles in dieser Wissensbasis, {count} Eintrag, mit Fragen und Antworten",
+      "other": "Alles in dieser Wissensbasis, {count} Einträge, mit Fragen und Antworten"
+    },
+    "closed": "Bleibt geschlossen, bis du sie auf ihrer eigenen Seite öffnest",
+    "first": {
+      "one": "Zuerst ansehen ({count})",
+      "other": "Zuerst ansehen ({count})"
+    },
+    "all": "Alle {count} zeigen",
+    "fewer": "Weniger",
+    "move": "Private Arbeit und Vorschläge nach „{name}” verschieben",
+    "moved": {
+      "one": "{count} Stück liegt jetzt in „{name}”.",
+      "other": "{count} Stücke liegen jetzt in „{name}”."
+    },
+    "noNarrower": "Du hast dafür keine engere Sammlung in einem Bereich, der geschlossen bleibt. Lege dort eine an und sage in ihren Einstellungen, dass sie zu dieser gehört.",
+    "confirm": "Für alle öffnen",
+    "anyway": "Trotzdem für alle öffnen"
   }
 }

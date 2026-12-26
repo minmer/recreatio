@@ -80,7 +80,7 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
-  'collection-set': (doc, ctx) => checkCollectionSet(doc, async (format, part) => CHECKERS[format]!(part, {}), (path) => ctx.packageTexts?.get(path))
+  'collection-set': (doc, ctx) => checkCollectionSet(doc, async (format, part) => CHECKERS[format]!(part, {}), (path) => ctx.packageTexts?.get(path), ctx.packageFiles)
 };
 
 export const CHECK_FORMATS: readonly string[] = Object.keys(CHECKERS);

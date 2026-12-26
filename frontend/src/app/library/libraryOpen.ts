@@ -32,6 +32,7 @@ import { seatsToTry, unlockSeat } from '../seats/seatUnlock';
 import { fieldRefs, type LibEntry } from './libraryKinds';
 import { refsOf } from './refIndex';
 import { accountStore, libraryCacheOn, readOnlyStore, type Entry, type LibraryStore } from './libraryStore';
+import { visitorData } from './visitorSees';
 import { TEXT_KINDS } from './sourceText';
 
 let reader: AreaReader | null = null;
@@ -115,6 +116,7 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
       if (pending !== null && since === null && ids === undefined && kinds === undefined) { const r = pending; pending = null; return r; }
       return loadOpen(libraryId, since, ids, kinds);
     }, keysOf);
+    store.dressAs(visitorData);
   } else {
     /* Der Weg eines Mitglieds (oder eines Links): die Liste der Bibliotheken nennt den Bereich — 2026-10-22 auch einer Baza wiedzy. */
     const row = await memberRow(libraryId);

@@ -26,10 +26,11 @@ type Item = Record<string, unknown>;
 const record = (v: unknown): Item => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Item : {});
 const listOf = (v: unknown): Item[] => (Array.isArray(v) ? v.filter((x): x is Item => typeof x === 'object' && x !== null) : []);
 
-export function privateCircleOf(store: Pick<LibraryStore, 'libraryId'>): LibraryStore | null {
+/** `opening`: an area that is about to be opened for everyone — nothing in it is a private place any more. */
+export function privateCircleOf(store: Pick<LibraryStore, 'libraryId'>, opening?: string): LibraryStore | null {
   const here = store.libraryId.toLowerCase();
   const narrower = setsOfStores(loadedStores()).places.get(here)?.narrower ?? [];
-  const mine = loadedStores().filter((s) => { const row = openedLibraryRow(s.libraryId); return row?.writes === true && row.areaPublic !== true; });
+  const mine = loadedStores().filter((s) => { const row = openedLibraryRow(s.libraryId); return row?.writes === true && row.areaPublic !== true && row.areaId !== opening; });
   return [...narrower].reverse().map((id) => mine.find((s) => s.libraryId.toLowerCase() === id)).find((s) => s !== undefined) ?? null;
 }
 

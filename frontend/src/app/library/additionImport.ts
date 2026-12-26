@@ -12,7 +12,7 @@
  *   fields, fill      key by key: named ones replace, others stay
  * </code>
  *
- * Pure — `scripts/app-circles-import-check.mjs`.
+ * Pure — `scripts/app-set-import-check.mjs`.
  */
 
 import { bareItem, mergeItems } from '../scriptorium/sermons/proposals';

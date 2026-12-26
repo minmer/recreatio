@@ -8,5 +8,59 @@
       "one": "{count} point, note or proposed item is left out: this area is public, and there is no narrower collection of yours for it.",
       "other": "{count} points, notes and proposed items are left out: this area is public, and there is no narrower collection of yours for them."
     }
+  },
+  "open": {
+    "title": "What everyone could read then",
+    "titleNow": "What everyone can read",
+    "look": "See what lies here for everyone",
+    "failed": "The collections of this area could not be read. Try again.",
+    "none": "There is no library, Scriptorium or knowledge base in this area.",
+    "rule": "Everyone sees the words of a text, also where nobody has checked an import yet. Open points, notes, private work and proposed items are not shown. They should not lie here at all, because everyone has the key to this area.",
+    "texts": {
+      "one": "{count} text",
+      "other": "{count} texts"
+    },
+    "others": {
+      "one": "{count} other entry",
+      "other": "{count} other entries"
+    },
+    "unchecked": {
+      "one": "{count} text nobody has checked",
+      "other": "{count} texts nobody has checked"
+    },
+    "private": {
+      "one": "{count} piece of private work",
+      "other": "{count} pieces of private work"
+    },
+    "held": {
+      "one": "{count} entry with a point that holds it back",
+      "other": "{count} entries with a point that holds them back"
+    },
+    "heldHere": "held back by an open point",
+    "proposed": {
+      "one": "{count} proposed item",
+      "other": "{count} proposed items"
+    },
+    "notChecked": "nobody has checked it",
+    "quoted": "somebody else’s words",
+    "base": {
+      "one": "Everything in this knowledge base, {count} entry, with questions and answers",
+      "other": "Everything in this knowledge base, {count} entries, with questions and answers"
+    },
+    "closed": "Stays closed until you open it on its own page",
+    "first": {
+      "one": "Look at this first ({count})",
+      "other": "Look at these first ({count})"
+    },
+    "all": "Show all {count}",
+    "fewer": "Fewer",
+    "move": "Move private work and proposed items into “{name}”",
+    "moved": {
+      "one": "{count} piece now lies in “{name}”.",
+      "other": "{count} pieces now lie in “{name}”."
+    },
+    "noNarrower": "You have no narrower collection for it in an area that stays closed. Create one there and say in its settings that it belongs to this one.",
+    "confirm": "Open it for everyone",
+    "anyway": "Open it for everyone all the same"
   }
 }

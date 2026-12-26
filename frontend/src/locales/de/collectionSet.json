@@ -18,9 +18,21 @@
   },
   "check": {
     "zipPart": "{head}: das Dokument liegt in der ZIP-Datei \"{path}\" — schicke das Paket, um es zu prüfen.",
-    "note": "Als Satz geprüft ({circles}; {parts} Teile): jeder Teil mit seiner eigenen Prüfung gegen eine leere Sammlung; Namen eines weiteren Kreises derselben Datei gelten als bekannt."
+    "note": "Als Satz geprüft ({circles}; {parts} Teile): jeder Teil mit seiner eigenen Prüfung gegen eine leere Sammlung; Namen eines weiteren Kreises derselben Datei gelten als bekannt.",
+    "files": {
+      "one": "nennt {count} Datei",
+      "other": "nennt {count} Dateien"
+    },
+    "filesMissing": {
+      "one": "{count} genannte Datei fehlt im Paket: {list}",
+      "other": "{count} genannte Dateien fehlen im Paket: {list}"
+    },
+    "nobody": {
+      "one": "{count} Datei nennt kein Teil, sie wird nicht hochgeladen: {list}",
+      "other": "{count} Dateien nennt kein Teil, sie werden nicht hochgeladen: {list}"
+    }
   },
-  "description": "Ein Satz von Kreisen in einer Datei: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [Kennungen weiterer Kreise]}], \"parts\": [{\"circle\", \"part\": eines von {parts}, \"document\": das Dokument, das der eigene Import dieses Teils nimmt, oder in einem ZIP der Pfad seiner Datei}]}. Die Datei nennt nie einen Bereich: die Person ordnet jeden Kreis einmal einem ihrer Bereiche zu, die App merkt es sich für den nächsten Import desselben Satzes. Eine dort fehlende Sammlung wird mit ihrer Zugehörigkeit angelegt. Namen (\"@name\", [[Worte|@name]]) gelten über die ganze Datei: ein Teil darf Namen seines Kreises oder eines weiteren nutzen, nie eines engeren — das stoppt den Import. Ein engerer Kreis ergänzt ein Ding eines weiteren mit einem Eintrag der Art \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name des Dings\", \"fields\": {…}, \"items\": {Liste: [Punkte]}, \"fill\": {\"Name der Stelle\": \"Worte\"}, \"note\": \"…\"}}; eine offene Stelle im weiteren Text: ::: pominięte {miejsce=\"Name der Stelle\" powód=\"…\"} mit ihrer Beschreibung darin. Derselbe Import noch einmal ändert nichts; ein Rückgängig nimmt den ganzen Satz zurück.",
+  "description": "Ein Satz von Kreisen in einer Datei: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [Kennungen weiterer Kreise]}], \"parts\": [{\"circle\", \"part\": eines von {parts}, \"document\": das Dokument, das der eigene Import dieses Teils nimmt, oder in einem ZIP der Pfad seiner Datei}]}. Die Datei nennt nie einen Bereich: die Person ordnet jeden Kreis einmal einem ihrer Bereiche zu, die App merkt es sich für den nächsten Import desselben Satzes. Eine dort fehlende Sammlung wird mit ihrer Zugehörigkeit angelegt. Namen (\"@name\", [[Worte|@name]]) gelten über die ganze Datei: ein Teil darf Namen seines Kreises oder eines weiteren nutzen, nie eines engeren — das stoppt den Import. Ein engerer Kreis ergänzt ein Ding eines weiteren mit einem Eintrag der Art \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name des Dings\", \"fields\": {…}, \"items\": {Liste: [Punkte]}, \"fill\": {\"Name der Stelle\": \"Worte\"}, \"note\": \"…\"}}; eine offene Stelle im weiteren Text: ::: pominięte {miejsce=\"Name der Stelle\" powód=\"…\"} mit ihrer Beschreibung darin. Die Dateien des ZIP gehen im selben Lauf hinauf: eine Datei geht nur in den Kreis, dessen Dokument sie nennt (\"package\": \"Pfad im ZIP\"); nennen sie zwei Kreise, bekommt jede Sammlung ihre eigene Kopie; eine Datei, die niemand nennt, wird aufgelistet und nicht hochgeladen; fehlende Aufnahmen können später mit demselben Import gewählt werden. Eine Wissensbasis wird vor den Texten gespeichert, damit deren Verweise \"@@handle:@name\" sie finden. Derselbe Import noch einmal fügt nur hinzu, was fehlt; ein Rückgängig nimmt den ganzen Satz zurück, auch die Dateien.",
   "suggest": {
     "public": "alle",
     "members": "Mitglieder",
