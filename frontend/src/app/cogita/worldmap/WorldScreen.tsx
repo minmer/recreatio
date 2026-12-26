@@ -35,7 +35,7 @@ import { useFollowView } from '../follow/followView';
 import { WorldCard } from '../learnNext/WorldCard';
 import { doneGo, takeGo } from '../learnNext/worldGo';
 import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
-import { afterStageBack } from '../../ui/stage/stageStore';
+import { afterStageBack, stepNow } from '../../ui/stage/stageStore';
 import { leaveTo } from '../leaveTo';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldLoading } from './WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from './worldLoad';
@@ -45,6 +45,13 @@ import '../follow/follow.css';
 /** Ist dieser Widok eine Weltkarte? */
 export const isWorldView = (data: unknown): boolean =>
   typeof data === 'object' && data !== null && ((data as { landscape?: { style?: unknown } }).landscape?.style === 'world');
+
+/** The address names a thing of a world (`…/swiat[/<view>]/wieza/<id>`). */
+const thingIn = (hash: string): boolean => {
+  const tail = parsePath(hash.split('?')[0]!).tail;
+  const at = tail.indexOf('swiat');
+  return at >= 0 && readWorldTrail(tail.slice(at + 1)).focus !== null;
+};
 
 export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryCards }: { trail: readonly string[]; learner: Learner | null; cards: readonly Card[] | null; cardsFailed?: boolean; retryCards?: () => void }) {
   const t = useT();
@@ -101,8 +108,17 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   */
   const go = useRef<HTMLButtonElement | null>(null);
   const [left, setLeft] = useState(0);
+  /*
+    2026-12-26 — a link inside the world that leads to another thing of it (the card "next" at the end of a laboratory): to the stage a new
+    address is a way out, so the map opens again there instead of leaving the learner before the entrance.
+  */
+  const [round, setRound] = useState(0);
+  const mapAt = useRef('');
+  useEffect(() => { if (open) mapAt.current = window.location.hash; }, [open, round]);
   const leaveWorld = useCallback(() => {
-    const back = backOf(window.location.hash);
+    const now = window.location.hash;
+    if (takeGo() !== null || (now !== mapAt.current && stepNow() === undefined && thingIn(now))) { setRound((n) => n + 1); return; }
+    const back = backOf(now);
     if (back !== null) { afterStageBack(() => leaveTo(back, back)); return; }
     setAsked(false);
     setLeft((n) => n + 1);
@@ -149,7 +165,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
         <MapStartsFull.Provider value>
           <MapFullLeave.Provider value={leaveWorld}>
             <MapPartOf.Provider value={t('stage.backWorkspace')}>
-              <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId} focus={focus}
+              <WorldLandscape key={`${doc.id}:${round}`} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId} focus={focus}
                 onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
             </MapPartOf.Provider>
           </MapFullLeave.Provider>

@@ -55,7 +55,7 @@ const REGION = /^(~rank\.|~chapter\.)(.+?)(\.since)?$/;
 const EARLIEST = ['~award.', '~chapter.', '~gave.', '~rules.'] as const;
 const HIGHEST = '~labstage.';
 /** Two values of one key: `withChanges` of `learn.ts`; otherwise the first one stays. */
-const both = (key: string, first: number, other: number): number =>
+export const mergedValue = (key: string, first: number, other: number): number =>
   (EARLIEST.some((p) => key.startsWith(p)) ? Math.min(first, other) : key.startsWith(HIGHEST) ? Math.max(first, other) : first);
 
 const timeOf = (at: string): number => { const n = Date.parse(at); return Number.isFinite(n) ? n : 0; };
@@ -142,7 +142,7 @@ export function withFrom(own: Progress, i: FromIn): Progress {
         for (const flow of copiesOf(pos.flow)) putPlace({ ...pos, flow, ...(pos.inside === undefined ? {} : { inside: pos.inside.map((x) => ({ ...x, flow: copiesOf(x.flow)[0] ?? x.flow })) }) });
       }
     }
-    const put = (k: string, v: number) => { const had = values[k]; values[k] = had === undefined || !Number.isFinite(had) ? v : both(k, had, v); };
+    const put = (k: string, v: number) => { const had = values[k]; values[k] = had === undefined || !Number.isFinite(had) ? v : mergedValue(k, had, v); };
     for (const [k, v] of Object.entries(p.values)) {
       const region = REGION.exec(k);
       if (region !== null && region[2]!.startsWith('h:')) {

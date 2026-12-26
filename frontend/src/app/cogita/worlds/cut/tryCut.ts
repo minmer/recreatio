@@ -240,12 +240,12 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
       const q = where.map((s) => s.progress.positions.get(flow)).find((z) => z !== undefined);
       if (q === undefined || q.at < p.at || (q.at === p.at && show(q) !== show(p))) out.push({ what: 'place', of: p.flow, before: show(p), after: q === undefined ? null : show(q) });
     }
-    /* Values that name something: where it is now; all others in every world. A region is told by its number (`from.ts`): not here. */
+    /* Values that name something: where it is now. A region is told by its number (`from.ts`): not here. */
     for (const [k, v] of Object.entries(b.progress.values)) {
       if (/^~(rank|chapter)\.h:/.test(k)) continue;
       const key = k.replace(/[0-9a-f-]{36}/gi, renamed);
       const ids = [...idsAnywhere(key)];
-      for (const s of ids.length === 0 ? after : anywhere(ids[0]!)) {
+      for (const s of ids.length === 0 ? [] : anywhere(ids[0]!)) {
         const w = s.progress.values[key];
         if (w !== v && !(key !== k && w !== undefined)) out.push({ what: 'value', of: k, before: v, after: w ?? null });
       }
@@ -260,6 +260,15 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
     /* The record of a copy ("<id>~<tag>", `from.ts`) is the answer it was made of. */
     for (const id of b.progress.answers.keys()) if (!kept.has(id) && !kept.has(id.replace(/~[0-9a-f]{1,8}$/i, ''))) lost += 1;
     if (lost > 0) out.push({ what: 'answers', of: b.lib.libraryId, before: b.progress.answers.size, after: b.progress.answers.size - lost });
+  }
+  /* Values of a world as a whole (the first award, a counter): in every world that comes from it; of two that were joined as `from.ts` puts them together. */
+  for (const s of after) {
+    const mine = s.lib.libraryId, from = new Set(readFrom(s.lib.settingsEntry()?.data).map((f) => f.id));
+    const was = new Map<string, number>();
+    for (const b of [...before.filter((x) => x.lib.libraryId === mine), ...before.filter((x) => x.lib.libraryId !== mine && from.has(x.lib.libraryId))]) {
+      for (const [k, v] of Object.entries(b.progress.values)) if (idsAnywhere(k).size === 0 && !/^~(rank|chapter)\.h:/.test(k)) { const had = was.get(k); was.set(k, had === undefined ? v : mergedValue(k, had, v)); }
+    }
+    for (const [k, v] of was) if (s.progress.values[k] !== v) out.push({ what: 'value', of: k, before: v, after: s.progress.values[k] ?? null });
   }
   return out;
 }

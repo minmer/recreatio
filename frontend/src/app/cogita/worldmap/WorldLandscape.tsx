@@ -1620,15 +1620,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, [focusKey, gateOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     2026-12-26 (COGITA-ORDER D1) — A TASK IN THE ADDRESS (`?go=`, `learnNext/worldGo.ts`: taken out of it at once), done once as soon as the map
-    can be used: a short round of a region (nothing due there any more: the region itself), go on with a path, show a region.
+    can be used (another one opens the map anew, `WorldScreen.tsx`): a short round of a region (nothing due there any more: the region itself), go on with a path, show a region.
   */
   const [goNow, setGoNow] = useState(() => (onPick !== null ? null : takeGo()));
-  useEffect(() => {
-    if (onPick !== null) return undefined;
-    const look = () => { const task = takeGo(); if (task !== null) setGoNow(task); };
-    window.addEventListener('hashchange', look);
-    return () => window.removeEventListener('hashchange', look);
-  }, [onPick === null]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (goNow === null || !gateOpen) return;
     doneGo();
