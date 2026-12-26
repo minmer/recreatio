@@ -8,7 +8,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { useAhead } from '../core/ahead';
-import { useT } from '../core/i18n';
+import { LangScope, useT } from '../core/i18n';
 import type { Who } from '../core/session';
 import { learnShellAllows } from '../cogita/classes/classModel';
 import { chooseShell } from '../cogita/classes/shellChoice';
@@ -75,7 +75,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
         <HeaderSlotContext.Provider value={slot}>
           <ViewGuard>
             <Suspense fallback={<Loading />}>
-              {home || !allowed ? <LearnerHome who={who} /> : <Workspace spot={spot} who={who} />}
+              {home || !allowed ? <LangScope section="learn"><LearnerHome who={who} /></LangScope> : <Workspace spot={spot} who={who} />}
             </Suspense>
           </ViewGuard>
         </HeaderSlotContext.Provider>

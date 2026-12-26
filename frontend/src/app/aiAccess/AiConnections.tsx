@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { fmtDate, tOr, useT, type T } from '../core/i18n';
+import { MadeAgo } from './AiMadeAgo';
 import type { Ring } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
@@ -242,6 +243,7 @@ function ConnectedArea({ area, name, list, containers, busy, onRenew, onRemove }
               <strong>{nameOf(p.libraryId, p.kind)}</strong>{' '}
               <span className="wk-tag">{t(`aiAccess.part.${p.kind}`)}</span>{' '}
               {p.madeFrom === null ? t('aiAccess.area.notReady') : p.fresh ? t('aiAccess.area.fresh') : t('aiAccess.area.stale')}
+              {p.madeAt !== null && <> · <MadeAgo at={p.madeAt} /></>}
             </li>
           ))}
         </ul>

@@ -23,9 +23,9 @@
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { t } from '../core/i18n';
+import { t as tNow } from '../core/i18n';
 
-import { tilesPath, VIEWS, viewPath, type Spot } from '../routes';
+import { tilesPath, viewPath, type Spot } from '../routes';
 
 /** Eine Stufe des Weges. */
 export interface Crumb {
@@ -109,7 +109,7 @@ export function useCrumbs(mine: readonly Crumb[]): void {
  * der man steht, sieht aus wie ein Weg weiter und ist keiner — deshalb wird
  * er hier abgeraeumt und nicht bei jedem Aufrufer einzeln.
  */
-export function trailOf(spot: Spot, deep: readonly Crumb[]): readonly Crumb[] {
+export function trailOf(spot: Spot, deep: readonly Crumb[], t: (key: string) => string = tNow): readonly Crumb[] {
   /*
    * 2026-10-16 — DER WEG BEGINNT BEI DER ANSICHT. „Warsztat" davor war der
    * Weg nach Hause; den trägt jetzt die Seitenleiste, die immer da ist. Der Weg
@@ -120,7 +120,7 @@ export function trailOf(spot: Spot, deep: readonly Crumb[]): readonly Crumb[] {
   if (spot.kind === 'tiles') out.push({ label: t('shell.nav.home'), href: null });
 
   if (spot.kind === 'view') {
-    out.push({ label: VIEWS[spot.view], href: viewPath(spot.view) });
+    out.push({ label: t(`app.view.${spot.view}`), href: viewPath(spot.view) });
     out.push(...deep);
   }
 

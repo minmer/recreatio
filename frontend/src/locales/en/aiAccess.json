@@ -176,12 +176,12 @@
       "other": "from {from} · valid until {until} · used {count} times, last {last}"
     },
     "partFresh": {
-      "one": "{count} entry · current (from {date})",
-      "other": "{count} entries · current (from {date})"
+      "one": "{count} entry · current · made {when}",
+      "other": "{count} entries · current · made {when}"
     },
     "partStale": {
-      "one": "{count} entry · to refresh (from {date})",
-      "other": "{count} entries · to refresh (from {date})"
+      "one": "{count} entry · to refresh · made {when}",
+      "other": "{count} entries · to refresh · made {when}"
     },
     "creatorLeft": "Doesn't work: the person who created it no longer runs this area. Delete it and create a new one.",
     "cannotShow": "This link can't be shown on this device (no key of this area).",
@@ -255,5 +255,16 @@
     "tooLarge": "The file is too large to check.",
     "failed": "The file could not be sent. Try again.",
     "privacy": "The link works for 30 minutes and only for this assistant; the file is not stored in Recreatio."
+  },
+  "time": {
+    "now": "just now ({time})",
+    "ago": "{ago} ({time})",
+    "last": "Last snapshot for AI:",
+    "none": "none yet",
+    "changed": {
+      "one": "{count} collection changed since",
+      "other": "{count} collections changed since"
+    },
+    "open": "AI access"
   }
 }

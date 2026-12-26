@@ -59,7 +59,7 @@ export const saveError = () => t('calendar.saveFailed');   // outside components
 
 - **In components: `const t = useT()`** — it follows a page's, a part's or a section's own language. Name it `t`
   (the check finds keys by `t('…')`).
-- **Outside components: `t(key)`** (the app's language) or **`tIn(lang, key)`** (a given language). Helpers that
+- **Outside components: `t(key)`** (the language spoken right now: that of the open part or page, otherwise the app's) or **`tIn(lang, key)`** (a given language). Helpers that
   build text for a scoped part take a `t: T` or `lang: Lang` parameter.
 - **Never call `t()` at module top level** (`const LABELS = { a: t('x.a') }`): it would run once, before a scope
   or a changed language. Keep keys in constants and translate when drawing: `const LABELS = { a: 'x.a' }` …
@@ -84,19 +84,31 @@ export const saveError = () => t('calendar.saveFailed');   // outside components
 
 Three levels, the most specific wins:
 
-1. **The app** — chosen per device on *Account → Language* (`#/workspace/account/jezyk`); without a choice, the
+1. **The app** — chosen on *Account → Language* (`#/workspace/account/jezyk`); without a choice, the
    browser's language when it is one of the three, otherwise English. Stored as `recreatio.lang`; changing it
-   reloads the page.
+   reloads the page. A choice of the device: the account only fills it in where nobody has chosen yet.
 2. **A part of the app** — on the same page, each section (Calendar, Learning, Library …, `SECTIONS` in
    `core/i18n.tsx`) may have its own language (`recreatio.lang.sections`). The workspace wraps every view in
-   `<LangScope section=…>`; a new view gets an entry in `SECTION_OF` (`workspace/Workspace.tsx`), a new section
+   `<LangScope section=…>`, title and tabs included; a new view gets an entry in `SECTION_OF` (`workspace/Workspace.tsx`), a new section
    an id in `SECTIONS` and a name in `i18n.section.*`.
 3. **A page and a module of a page** — the page's author sets `"lang"` on the page and, if needed, on single
    modules (page editor: under the page kind and in each module's settings; page JSON: `"lang"` on the page and
    on modules, `null` removes it). Stored without a migration: the page's in its look (`look.lang` in
    `page_theme`, next to `look.style`), a module's in its layout (`layout.lang`, `pages/layout.ts`). Rendering
-   goes through `InLang` (`pages/pageLang.tsx`). Visitors see that language whatever their own is. A knowledge
-   base speaks its `language` setting on the learning screens (`baseLang`, `cogita/lang.ts`).
+   goes through `InLang` (`pages/pageLang.tsx`). Visitors see that language whatever their own is. The editor saves
+   the language at once, alone; whatever else is unsaved stays unsaved and is not lost by saving something else. A
+   knowledge base speaks its `language` setting on the learning screens — unless the person chose a language for
+   Learning (or Knowledge) themselves: that goes first (`baseLang`, `cogita/lang.ts`). The content keeps the language
+   of the base (`contentLangOf`: words in drawings, checks of texts, the export).
+
+**What is spoken right now** (2026-12-26). `<LangScope section>` and a page with its own language (`main`) also set the
+language of the bare `t()`, `appLang()`, `fmtDate` and `fmtNumber`, so a part is whole in its language, including texts
+from helpers. There is one such scope at a time. The frame (menu, search, breadcrumbs) uses `useT()` and stays with the
+app; `<LangHere>` gives questions and messages the language of what caused them.
+
+**The choices belong to the account** (2026-12-26, `core/langSync.ts`). Each part's choice is remembered on the device and,
+sealed, in the account (`core/prefs.ts`, `lang.<part>` = `de@<time>`); the newest wins. Another browser, the phone or an
+emptied storage takes them over after sign-in. Check: `node scripts/app-language-check.mjs`.
 
 Any subtree can get its own language with `<LangScope lang={…}>`; the language is loaded on demand and the
 subtree gets `lang="…"` for screen readers and hyphenation. `<LangScope bare>` sets only the language, without

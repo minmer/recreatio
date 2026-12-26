@@ -51,13 +51,13 @@ const stateAad = (accountId: string) => aad('account', 'state', accountId, Field
  * Morgen offen stand, überschrieb so alles, was das Telefon inzwischen gewählt hatte (die Nummer eines Gesprächs war „vergessen").
  *   remote   der Stand des Dienstes, zuletzt gelesen (oder geschrieben) — vor dem Schreiben frisch geholt
  *   dirty    was hier geändert und noch nicht angekommen ist; hinaus geht `remote` + `dirty`
- * Was ein Telefon und ein Browser teilen (`FOLLOWS`: SMS, Nummern, Archiv), zeigt nach dem Schreiben wieder den Stand des Dienstes;
+ * Was ein Telefon und ein Browser teilen (`FOLLOWS`: SMS, Nummern, Archiv, die Sprache der Teile), zeigt nach dem Schreiben wieder den Stand des Dienstes;
  * Ansichten und Filter bleiben in dieser Karte, wie man sie gewählt hat.
  */
 let remote: Stored = EMPTY;
 let remoteAt = 0;
 let dirty: Stored = EMPTY;
-const FOLLOWS = /^(sms|phone)\./;
+const FOLLOWS = /^(sms|phone|lang)\./;
 /** So lange gilt der gelesene Stand vor dem Schreiben als frisch; nach einer Pause sieht die Karte beim Zurückkommen nach. */
 const FRESH_MS = 5_000;
 const LOOK_MS = 60_000;
@@ -367,6 +367,28 @@ export async function remembered(scope: string, fallback: string): Promise<strin
   await load();
   return state.values[scope] ?? fallback;
 }
+
+/**
+ * 2026-12-26 — DER SCHLÜSSEL IST DA (`shell/Unlock.tsx`). War die Karte beim Laden verschlossen, ging die Hülle nicht auf, und bis zum
+ * nächsten Neuladen fehlte alles Gemerkte. Jetzt wird sie gleich gelesen; was inzwischen hier gewählt wurde, bleibt.
+ */
+export function keysCame(): void {
+  if (sealer !== null) return;
+  loaded = null;
+  asked = null;
+  void load();
+}
+
+/** Hat der DIENST den Stand gesagt (nicht nur die Abschrift dieses Geräts)? Erst dann weiss man, was dem Konto fehlt. */
+export async function serviceSaid(): Promise<boolean> {
+  await load();
+  return asked !== null && await asked;
+}
+
+/** Die Werte unter einem Anfang, jetzt — und wer Bescheid will, wenn sich der Stand ändert (`core/langSync.ts`). */
+export const valuesUnder = (prefix: string): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.entries(state.values).filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]));
+export const onRemembered = subscribe;
 
 /**
  * Viele kleine Werte unter einem gemeinsamen Anfang (`sms.line:<Gespräch>`) — jeder für sich gemerkt, damit zwei Geräte, die

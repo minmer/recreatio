@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { useT } from '../core/i18n';
 
+import { keysCame } from '../core/prefs';
 import { forgetKeys } from '../core/ringOf';
 import { keepsKey, unlock, WorkspaceError, type Who } from '../core/session';
 import { PasswordInput } from '../ui/PasswordInput';
@@ -36,6 +37,7 @@ export function Unlock({ who, onDone, why }: {
 
       // Der Bund wurde ohne Schlüssel gebaut und ist jetzt überholt.
       forgetKeys();
+      keysCame();
       onDone();
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('shell.unlock.failed'));

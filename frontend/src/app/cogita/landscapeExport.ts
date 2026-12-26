@@ -20,7 +20,7 @@ import { nameIn } from './json';
 import { landscapeInput } from './landscapeData';
 import { readNest } from './landscapeNest';
 import { landscapeWords } from './landscapeWords';
-import { baseLang } from './lang';
+import { contentLangOf } from './lang';
 import { nestAsRegions, topicGraphOf } from './levelMap';
 import { worldLayout } from './worldLayout';
 import { cardEntities, questionIds } from './prerequisites';
@@ -50,7 +50,7 @@ export interface LandscapeLayoutDoc {
 export function landscapeLayouts(lib: CogitaLibrary, cards: readonly Card[]): LandscapeLayoutDoc[] {
   const name = nameIn(lib);
   const ref = (id: string): string => `@${name(id)}`;
-  const words = landscapeWords(baseLang(lib));
+  const words = landscapeWords(contentLangOf(lib));
   /* Was gefragt werden kann — und die Einheiten von Erzählungen (sie stehen auch ohne eigene Karten). */
   const askable = new Set(cards.filter((c) => c.template !== '~page').flatMap((c) => cardEntities(c)));
   for (const d of lib.docs('flow')) { const unit = readFlow(d.id, d.data).unit; if (unit !== undefined) askable.add(unit); }

@@ -38,7 +38,7 @@ export const SEARCH_EVENT = 'recreatio:search';
 /** SMS, Kontakte und Lampy nur, wo es das Telefon gibt (`usePhoneShown`). */
 const PHONE_VIEWS: ReadonlySet<View> = new Set<View>(['sms', 'contacts', 'lamps']);
 
-const viewEntry = (v: View, t: T): SearchEntry => ({ id: `view:${v}`, label: VIEWS[v], kind: t('shell.search.kind.view'), href: viewPath(v) });
+const viewEntry = (v: View, t: T): SearchEntry => ({ id: `view:${v}`, label: t(`app.view.${v}`), kind: t('shell.search.kind.view'), href: viewPath(v) });
 
 /**
  * Die Teile des Arbeitsplatzes — sie stehen da, bevor etwas geladen ist. 2026-11-05: beim Öffnen gebaut, in der

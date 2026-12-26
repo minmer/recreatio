@@ -11,7 +11,8 @@ import type { ReactNode } from 'react';
 
 import { LangScope, type Lang } from '../core/i18n';
 
-export function InLang({ lang, children }: { lang: Lang | null | undefined; children: ReactNode }) {
-  return lang == null ? <>{children}</> : <LangScope lang={lang} bare>{children}</LangScope>;
+/** `main` (2026-12-26): die ganze Seite — auch die Texte aus Hilfsfunktionen sprechen dann ihre Sprache. */
+export function InLang({ lang, main = false, children }: { lang: Lang | null | undefined; main?: boolean; children: ReactNode }) {
+  return lang == null ? <>{children}</> : <LangScope lang={lang} main={main} bare>{children}</LangScope>;
 }
 

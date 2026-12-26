@@ -176,12 +176,12 @@
       "other": "ab {from} · gültig bis {until} · {count}-mal genutzt, zuletzt {last}"
     },
     "partFresh": {
-      "one": "{count} Eintrag · aktuell (vom {date})",
-      "other": "{count} Einträge · aktuell (vom {date})"
+      "one": "{count} Eintrag · aktuell · erstellt {when}",
+      "other": "{count} Einträge · aktuell · erstellt {when}"
     },
     "partStale": {
-      "one": "{count} Eintrag · aufzufrischen (vom {date})",
-      "other": "{count} Einträge · aufzufrischen (vom {date})"
+      "one": "{count} Eintrag · aufzufrischen · erstellt {when}",
+      "other": "{count} Einträge · aufzufrischen · erstellt {when}"
     },
     "creatorLeft": "Funktioniert nicht: die Person, die ihn erstellt hat, führt diesen Bereich nicht mehr. Lösche ihn und erstelle einen neuen.",
     "cannotShow": "Dieser Link lässt sich auf diesem Gerät nicht zeigen (kein Schlüssel dieses Bereichs).",
@@ -255,5 +255,16 @@
     "tooLarge": "Die Datei ist zu groß zum Prüfen.",
     "failed": "Die Datei konnte nicht gesendet werden. Versuche es noch einmal.",
     "privacy": "Der Link gilt 30 Minuten und nur für diesen Assistenten; die Datei wird in Recreatio nicht gespeichert."
+  },
+  "time": {
+    "now": "gerade eben ({time})",
+    "ago": "{ago} ({time})",
+    "last": "Letzte Abschrift für die KI:",
+    "none": "noch keine",
+    "changed": {
+      "one": "{count} Sammlung seither geändert",
+      "other": "{count} Sammlungen seither geändert"
+    },
+    "open": "KI-Zugang"
   }
 }

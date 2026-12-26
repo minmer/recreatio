@@ -21,6 +21,7 @@ import {
   aiCollections, aiLinkOf, aiPartKind, createAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts,
   type AiAccessList, type AiAccessRow, type AiPart
 } from './aiAccess';
+import { LastMade, madeWords, useMinutes } from './AiMadeAgo';
 import { day, ManageLink, said } from './aiView';
 
 /* Der Name eines Teils: `aiAccess.part.<kind>`; die Dauer: `aiAccess.panel.days.d<n>`, sonst „n Tage". */
@@ -132,6 +133,7 @@ export function AiAccessPanel({ area, ring }: { area: AreaRow; ring: Ring | null
         unavailable ? <p className="wk-empty">{t('aiAccess.panel.unavailable')}</p> : error === null ? <Loading lines={2} /> : null
       ) : (
         <>
+          <p className="wk-ai-last"><LastMade list={list} /></p>
           {list.accesses.length > 0 && (
             <ul className="wk-link-list">
               {list.accesses.map((row) => (
@@ -185,6 +187,7 @@ function AccessItem({ row, list, area, ring, containers, justMade, busy, nameOf,
   const [link, setLink] = useState<string | null>(justMade);
   const [extend, setExtend] = useState(false);
   const [editParts, setEditParts] = useState(false);
+  const now = useMinutes();
   const t = useT();
 
   useEffect(() => { if (justMade !== null) setLink(justMade); }, [justMade]);
@@ -214,7 +217,7 @@ function AccessItem({ row, list, area, ring, containers, justMade, busy, nameOf,
             <strong>{nameOf(part)}</strong>{' '}
             <span className="wk-tag">{t(`aiAccess.part.${part.kind}`)}</span>{' '}
             {part.madeFrom === null ? t('aiAccess.area.notReady')
-              : t(part.fresh ? 'aiAccess.panel.partFresh' : 'aiAccess.panel.partStale', { count: part.entries ?? 0, date: day(part.madeAt ?? row.createdAt) })}
+              : t(part.fresh ? 'aiAccess.panel.partFresh' : 'aiAccess.panel.partStale', { count: part.entries ?? 0, when: madeWords(part.madeAt ?? row.createdAt, Math.max(now, Date.now()), t) })}
           </li>
         ))}
       </ul>

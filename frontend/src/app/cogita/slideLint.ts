@@ -6,7 +6,7 @@
  */
 
 import type { KindDef } from './schema';
-import { baseLang, type Lang } from './lang';
+import { contentLangOf, type Lang } from './lang';
 import { slideWords } from './slideWords';
 import { listRestarts, TEXT_COLORS, unknownColors } from '../library/libraryMarkup';
 import { blocksMarkup, blocksOf as blocksIn } from '../library/blocks';
@@ -113,5 +113,5 @@ export function slideImportWarnings(lib: CogitaLibrary, plan: PlanPart): string[
     const def = plan.kinds.find((x) => x.id === k)?.def ?? lib.kind(k);
     return (def?.fields ?? []).filter((f) => f.type === 'markup').map((f) => f.key);
   });
-  return slideLintOf(plan, blocksOf, baseLang(lib), markupOf);
+  return slideLintOf(plan, blocksOf, contentLangOf(lib), markupOf);
 }

@@ -30,7 +30,7 @@ import { newId } from '../core/ids';
 import {
   BREAKPOINTS, byReadingOrder, canPlace, cellWidth, cells, COLUMNS, firstFreeCell, frameFor, hitAt,
   MIN_COL_SPAN, MIN_ROW_SPAN, pixelSize, resized, snapColSpan, snapRowSpan, validCells, withFrame,
-  langOfLayout, withLang, type Breakpoint, type Frame, type Handle, type Layout
+  langOfLayout, type Breakpoint, type Frame, type Handle, type Layout
 } from './layout';
 import { useT, type Lang } from '../core/i18n';
 import { LangPick } from '../ui/LangPick';
@@ -64,8 +64,10 @@ const HANDLES: readonly Handle[] = [
   'top-left', 'top', 'top-right', 'left', 'right', 'bottom-left', 'bottom', 'bottom-right'
 ];
 
-export function PageBuilder({ parts, onChange: report, busy, onOpenModule, path = null }: {
+export function PageBuilder({ parts, onChange: report, busy, onOpenModule, onPartLang, path = null }: {
   parts: readonly DraftPart[];
+  /** 2026-12-26 — die Sprache eines Bausteins speichert die Seite sofort (`PageEditor.setPartLang`). */
+  onPartLang: (partId: string, lang: Lang | null) => void;
 
   /** 0063 — die Adresse der Seite: an ihr liegen die Bilder und Dateien der Bausteine. */
   path?: string | null;
@@ -313,9 +315,6 @@ export function PageBuilder({ parts, onChange: report, busy, onOpenModule, path 
     areaId == null ? null : seen.find((a) => a.areaId === areaId)?.name ?? t('pages.builder.otherArea');
   const setAudience = (partId: string, areaId: string | null) =>
     onChange(parts.map((p) => (p.id === partId ? { ...p, audienceAreaId: areaId } : p)));
-  /* 2026-11-05 — die Sprache eines Bausteins liegt in seiner Anordnung (`layout.lang`). */
-  const setLang = (partId: string, lang: Lang | null) =>
-    onChange(parts.map((p) => (p.id === partId ? { ...p, layout: withLang(p.layout, lang) } : p)));
 
   return (
     <div className="pb">
@@ -428,7 +427,7 @@ export function PageBuilder({ parts, onChange: report, busy, onOpenModule, path 
           path={path}
           onSet={(patch) => setConfigMany(chosen.id, patch)}
           onAudience={(areaId) => setAudience(chosen.id, areaId)}
-          onLang={(lang) => setLang(chosen.id, lang)}
+          onLang={(lang) => onPartLang(chosen.id, lang)}
           onPickModule={(moduleId) => setModule(chosen.id, moduleId)}
           onMadeModule={(moduleId) => {
             const next = withModule(chosen.id, moduleId);

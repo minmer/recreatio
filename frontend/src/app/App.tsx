@@ -37,6 +37,7 @@ import { SignIn } from './shell/SignIn';
 import { Widget } from './pages/Widget';
 import { Loading } from './ui/Loading';
 import { rich, useT } from './core/i18n';
+import { startLangSync } from './core/langSync';
 import { isClassMember, onClassMember } from './cogita/classes/classMember';
 
 /*
@@ -275,6 +276,8 @@ export function App() {
     automatic('away', () => refreshAway(who));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [whoId, who?.masterKeySealed, who?.ownMasterSealed, who?.keyKeeping]);
+  /* 2026-12-26 — die gewählten Sprachen der Teile gehören dem Konto, nicht einem Browser. */
+  useEffect(() => (whoId === null || cut ? undefined : startLangSync()), [whoId, cut]);
   useEffect(() => {
     if (whoId === null || cut) return;
     void import('./core/idb').then(async ({ idbKeys }) => {

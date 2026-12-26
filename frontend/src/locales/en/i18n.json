@@ -12,6 +12,7 @@
   "partLangNote": "Without a choice, the part speaks the language of its page.",
   "followPage": "Like the page",
   "followVisitor": "Like the visitor",
+  "langSaved": "Language saved.",
   "section": {
     "workspace": "Workspace",
     "areas": "Areas",
@@ -26,6 +27,7 @@
     "learn": "Learning",
     "masses": "Masses and services",
     "bookings": "Bookings",
+    "people": "People",
     "communities": "Communities",
     "roles": "Roles",
     "addresses": "Addresses",

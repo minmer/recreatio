@@ -28,7 +28,7 @@ import { Icon } from '../ui/icons';
 
 export function Crumbs({ spot }: { spot: Spot }) {
   const t = useT();
-  const trail = trailOf(spot, useDeepCrumbs());
+  const trail = trailOf(spot, useDeepCrumbs(), t);
   if (trail.length < 2) return null;
 
   const up = stepUp(trail);

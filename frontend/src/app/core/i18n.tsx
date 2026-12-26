@@ -9,14 +9,19 @@
  * <b>Drei Ebenen der Wahl.</b> Die Sprache der Anwendung (je Gerät, `recreatio.lang`), darüber je
  * Teil der Anwendung eine eigene (`recreatio.lang.sections`, z. B. Nauka auf Deutsch), darüber je
  * Seite und je Baustein einer Seite die, die ihr Autor festgelegt hat — als `<LangScope>` um den
- * Teilbaum. `useT()` folgt dem nächsten Scope, das blanke `t()` der Sprache der Anwendung.
+ * Teilbaum. `useT()` folgt dem nächsten Scope.
+ *
+ * 2026-12-26 — <b>Das blanke `t()` spricht, was gerade auf dem Bildschirm steht.</b> Bisher folgte es immer der
+ * Anwendung, und ein Teil mit eigener Sprache stand halb in der anderen (Daten, Fehler, Listen aus Hilfsfunktionen).
+ * Der Teil, der offen ist (`<LangScope section>`), und eine Seite mit eigener Sprache (`main`) melden sie hier an
+ * (`here`); davon gibt es immer nur einen. Der Rahmen (Menü, Suche, Weg) nimmt `useT()` und bleibt bei der Anwendung.
  *
  * <b>Ein Speicher auf `globalThis`.</b> Die Prüfskripte bündeln einzelne Module mit esbuild, jedes
  * mit seiner eigenen Kopie dieses Moduls; über `globalThis` sehen alle dieselben Wörterbücher
  * (`scripts/i18n-node.mjs` füllt sie in Node).
  */
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export type Lang = 'en' | 'de' | 'pl';
 export const LANGS: readonly Lang[] = ['en', 'de', 'pl'];
@@ -37,6 +42,10 @@ type Params = Readonly<Record<string, string | number>>;
 
 interface Store {
   app: Lang;
+  /** Die Sprache des offenen Teils oder der offenen Seite; fehlt sie, gilt `app`. */
+  here?: Lang | null;
+  /** Hat der MENSCH sie für diesen Teil gewählt? Dann geht sie der Sprache einer Baza vor (`cogita/lang.ts`). */
+  picked?: Lang | null;
   dicts: Partial<Record<Lang, Record<string, Dictionary>>>;
   loading: Partial<Record<Lang, Promise<void>>>;
   loader: ((lang: Lang) => Promise<Record<string, Dictionary>>) | null;
@@ -85,6 +94,8 @@ export function loadLang(lang: Lang): Promise<void> {
 
 const KEY_APP = 'recreatio.lang';
 const KEY_SECTIONS = 'recreatio.lang.sections';
+/* 2026-12-26 — wann auf diesem Gerät gewählt wurde; daran hängt der Abgleich mit dem Konto (`core/langSync.ts`). */
+const KEY_AT = 'recreatio.lang.at';
 
 const readStore = (key: string): string | null => {
   try { return globalThis.localStorage?.getItem(key) ?? null; } catch { return null; }
@@ -111,7 +122,11 @@ export function initialLang(): Lang {
 /** Hat jemand die Sprache selbst gewählt (oder folgt sie dem Browser)? */
 export const langChosen = (): boolean => isLang(readStore(KEY_APP));
 
-export const appLang = (): Lang => S.app;
+/** Die Sprache, die gerade gesprochen wird: die des offenen Teils (oder der offenen Seite), sonst die der Anwendung. */
+export const appLang = (): Lang => S.here ?? S.app;
+
+/** Was der Mensch für den offenen Teil gewählt hat — `null`: nichts, er folgt der Anwendung. */
+export const pickedLang = (): Lang | null => S.picked ?? null;
 
 /**
  * 2026-11-15 — ETWAS IN EINER ANDEREN SPRACHE RECHNEN (der Druck eines Werks in seiner Sprache): für die Dauer von
@@ -120,8 +135,10 @@ export const appLang = (): Lang => S.app;
  */
 export function withLang<R>(lang: Lang, fn: () => R): R {
   const was = S.app;
+  const here = S.here;
   S.app = lang;
-  try { return fn(); } finally { S.app = was; }
+  S.here = null;
+  try { return fn(); } finally { S.app = was; S.here = here; }
 }
 
 /**
@@ -132,6 +149,8 @@ export function withLang<R>(lang: Lang, fn: () => R): R {
 export function setAppLang(lang: Lang | null, persist = true): void {
   if (persist) {
     writeStore(KEY_APP, lang);
+    stamp('app', Date.now());
+    for (const one of chosen) one();
     globalThis.location?.reload();
     return;
   }
@@ -143,7 +162,7 @@ export function setAppLang(lang: Lang | null, persist = true): void {
 /** Die Teile der Anwendung, die eine eigene Sprache haben können (Bezeichnungen: `i18n.section.<id>`). */
 export const SECTIONS = [
   'workspace', 'areas', 'calendar', 'chat', 'forms', 'pages', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn',
-  'masses', 'bookings', 'communities', 'roles', 'addresses', 'sms', 'lamps', 'registry', 'reports', 'account', 'lab'
+  'masses', 'bookings', 'people', 'communities', 'roles', 'addresses', 'sms', 'lamps', 'registry', 'reports', 'account', 'lab'
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
@@ -164,8 +183,66 @@ export function setSectionLang(section: Section, lang: Lang | null): void {
   if (lang === null) delete all[section];
   else all[section] = lang;
   writeStore(KEY_SECTIONS, JSON.stringify(all));
+  stamp(section, Date.now());
   if (lang !== null) void loadLang(lang);
   notify();
+  for (const one of chosen) one();
+}
+
+/* -- Die Wahl und das Konto (2026-12-26) -------------------------------------- */
+
+/** Wofür eine Sprache gewählt wird: die ganze Anwendung oder ein Teil. */
+export type LangPart = Section | 'app';
+/** Eine Wahl und wann sie fiel. `lang` null: ausdrücklich keine eigene; `at` 0: aus der Zeit davor. */
+export interface LangMark { readonly lang: Lang | null; readonly at: number }
+export type LangMarks = Partial<Record<LangPart, LangMark>>;
+
+const chosen = new Set<() => void>();
+/** Meldet jede Wahl, die jemand auf diesem Gerät trifft. */
+export function onLangChosen(fn: () => void): () => void {
+  chosen.add(fn);
+  return () => { chosen.delete(fn); };
+}
+
+function stamps(): Partial<Record<LangPart, number>> {
+  try {
+    const raw = JSON.parse(readStore(KEY_AT) ?? '{}') as Record<string, unknown>;
+    const out: Partial<Record<LangPart, number>> = {};
+    for (const one of ['app', ...SECTIONS] as const) { const n = raw[one]; if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[one] = n; }
+    return out;
+  } catch { return {}; }
+}
+const stamp = (part: LangPart, at: number): void => writeStore(KEY_AT, JSON.stringify({ ...stamps(), [part]: at }));
+
+/** Was auf diesem Gerät gewählt ist — nur, wofür jemand gewählt hat. */
+export function langMarks(): LangMarks {
+  const at = stamps();
+  const own = sectionLangs();
+  const app = readStore(KEY_APP);
+  const out: LangMarks = {};
+  if (isLang(app) || at.app !== undefined) out.app = { lang: isLang(app) ? app : null, at: at.app ?? 0 };
+  for (const one of SECTIONS) if (own[one] !== undefined || at[one] !== undefined) out[one] = { lang: own[one] ?? null, at: at[one] ?? 0 };
+  return out;
+}
+
+/** Was das Konto weiss, auf dieses Gerät legen — ohne Neuladen; die Sprache der Anwendung wechselt, sobald ihre Wörter da sind. */
+export async function takeLangMarks(marks: LangMarks): Promise<void> {
+  const all: Record<string, Lang> = { ...sectionLangs() };
+  let parts = false;
+  for (const one of SECTIONS) {
+    const mark = marks[one];
+    if (mark === undefined) continue;
+    parts = true;
+    if (mark.lang === null) delete all[one]; else { all[one] = mark.lang; void loadLang(mark.lang); }
+    stamp(one, mark.at);
+  }
+  if (parts) { writeStore(KEY_SECTIONS, JSON.stringify(all)); notify(); }
+  if (marks.app === undefined) return;
+  writeStore(KEY_APP, marks.app.lang);
+  stamp('app', marks.app.at);
+  const lang = initialLang();
+  await loadLang(lang);
+  if (langLoaded(lang) && lang !== S.app) setAppLang(lang, false);
 }
 
 /**
@@ -221,19 +298,19 @@ export function tIn(lang: Lang, key: string, params?: Params): string {
   return fill(msg, params);
 }
 
-/** Ein Text in der Sprache der Anwendung — für Code ausserhalb von Komponenten. In Komponenten: `useT()`. */
-export const t = (key: string, params?: Params): string => tIn(S.app, key, params);
+/** Ein Text in der Sprache, die gerade gesprochen wird (`appLang`) — für Code ausserhalb von Komponenten. In Komponenten: `useT()`. */
+export const t = (key: string, params?: Params): string => tIn(appLang(), key, params);
 
 /** Gibt es diesen Schlüssel (in der Sprache, sonst auf Englisch)? Für Schlüssel aus Daten (`kind.${x}`). */
-export const hasKey = (key: string, lang: Lang = S.app): boolean => find(lang, key) !== undefined || find(DEFAULT_LANG, key) !== undefined;
+export const hasKey = (key: string, lang: Lang = appLang()): boolean => find(lang, key) !== undefined || find(DEFAULT_LANG, key) !== undefined;
 
 /** Ein Text, dessen Schlüssel aus Daten kommt — mit eigenem Rückfall, wenn es ihn nicht gibt. */
-export const tOr = (key: string, fallback: string, params?: Params, lang: Lang = S.app): string =>
+export const tOr = (key: string, fallback: string, params?: Params, lang: Lang = appLang()): string =>
   hasKey(key, lang) ? tIn(lang, key, params) : fallback;
 
 /**
  * Eine Tabelle von Bezeichnungen, die wie früher als Objekt gelesen wird (`VIEWS.calendar`), deren Text aber erst
- * beim Lesen geholt wird — in der Sprache der Anwendung zu diesem Zeitpunkt. Für Tabellen, die andere Module
+ * beim Lesen geholt wird — in der Sprache, die in dem Augenblick gesprochen wird (der Rahmen nimmt `useT()`). Für Tabellen, die andere Module
  * importieren: `export const VIEWS = texts({ calendar: 'workspace.view.calendar', … })`.
  */
 export function texts<K extends string>(keys: Readonly<Record<K, string>>): Readonly<Record<K, string>> {
@@ -271,21 +348,43 @@ export function useT(): T {
  * ohne beide gilt die Sprache darüber. Bis die Sprache geladen ist, steht die darüber.
  */
 /* `bare`: nur die Sprache, kein Rahmen im DOM — wo Regeln mit `>` (`.wk-card > …`) an den Kindern hängen (Bausteine einer Seite). */
-export function LangScope({ lang, section, bare = false, children }: { lang?: Lang | null; section?: Section; bare?: boolean; children: ReactNode }) {
+/* `section` und `main` (2026-12-26): was hier steht, ist die ganze Ansicht — das blanke `t()` spricht dann ihre Sprache. */
+export function LangScope({ lang, section, main = false, bare = false, children }: { lang?: Lang | null; section?: Section; main?: boolean; bare?: boolean; children: ReactNode }) {
   const parent = useLang();
   useSyncExternalStore(subscribe, () => S.version, () => S.version);
-  const wanted = (isLang(lang) ? lang : null) ?? (section !== undefined ? sectionLang(section) : null) ?? parent;
+  const own = section !== undefined ? sectionLang(section) : null;
+  const wanted = (isLang(lang) ? lang : null) ?? own ?? parent;
   const [, bump] = useState(0);
   useEffect(() => {
     if (!langLoaded(wanted)) void loadLang(wanted).then(() => bump((n) => n + 1));
   }, [wanted]);
   const now = langLoaded(wanted) ? wanted : parent;
+  const whole = main || section !== undefined;
+  /* Schon beim Zeichnen: die Kinder rechnen ihre Texte gleich danach. Der Effekt räumt auf und sagt es denen daneben (`LangHere`). */
+  if (whole) { S.here = now; S.picked = own; }
+  useLayoutEffect(() => {
+    if (!whole) return undefined;
+    S.here = now;
+    S.picked = own;
+    for (const one of spoken) one();
+    return () => { S.here = null; S.picked = null; for (const one of spoken) one(); };
+  }, [whole, now, own]);
   if (bare) return <LangContext.Provider value={now}>{children}</LangContext.Provider>;
   return (
     <LangContext.Provider value={now}>
       <div lang={now} className="wk-lang-scope">{children}</div>
     </LangContext.Provider>
   );
+}
+
+/* Wer neben dem offenen Teil steht und trotzdem seine Sprache spricht (Rückfragen, Meldungen). */
+const spoken = new Set<() => void>();
+const onSpoken = (fn: () => void) => { spoken.add(fn); return () => { spoken.delete(fn); }; };
+
+/** 2026-12-26 — die Rückfragen und Meldungen (`ui/dialogs.tsx`) in der Sprache dessen, was sie auslöst: ihr Text kommt von dort. */
+export function LangHere({ children }: { children: ReactNode }) {
+  const lang = useSyncExternalStore(onSpoken, appLang, appLang);
+  return <LangContext.Provider value={langLoaded(lang) ? lang : null}>{children}</LangContext.Provider>;
 }
 
 /** Zeichnet erst, wenn die Sprache der Anwendung geladen ist (die Einstiege: `mount.tsx`, Vorschau, Labor). */
@@ -334,11 +433,11 @@ function kept<F>(all: Map<string, F>, key: string, make: () => F): F {
 }
 
 /** Ein Datum in der Sprache (`opts` wie bei `Intl.DateTimeFormat`). */
-export const fmtDate = (d: Date | number, opts: Intl.DateTimeFormatOptions, lang: Lang = S.app): string =>
+export const fmtDate = (d: Date | number, opts: Intl.DateTimeFormatOptions, lang: Lang = appLang()): string =>
   kept(DATES, `${lang}${new Date().getTimezoneOffset()}${JSON.stringify(opts)}`, () => new Intl.DateTimeFormat(localeOf(lang), opts)).format(d);
 
 /** Eine Zahl in der Sprache. */
-export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions, lang: Lang = S.app): string =>
+export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions, lang: Lang = appLang()): string =>
   kept(NUMBERS, `${lang}${opts === undefined ? '' : JSON.stringify(opts)}`, () => new Intl.NumberFormat(localeOf(lang), opts)).format(n);
 
 /**
@@ -346,7 +445,7 @@ export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions, lang: Lang
  * erst ab 10 000 und mit schmalem geschütztem Leerzeichen (U+202F, wie in Naturwissenschaft und SI), englisch wie `Intl` („12,345.6").
  * Nur die Anzeige — gespeichert und verglichen wird die Zahl.
  */
-export function fmtDecimal(n: number, lang: Lang = S.app): string {
+export function fmtDecimal(n: number, lang: Lang = appLang()): string {
   if (!Number.isFinite(n)) return String(n);
   const f = new Intl.NumberFormat(localeOf(lang), { maximumFractionDigits: 10 });
   if (lang === 'en' || typeof f.formatToParts !== 'function') return f.format(n);
@@ -355,7 +454,7 @@ export function fmtDecimal(n: number, lang: Lang = S.app): string {
 }
 
 /** Ein Wert, wie ihn eine Tabelle als Text trägt („0.20", „4.5"): nur eine reine Dezimalzahl bekommt das Komma der Sprache — die Ziffern bleiben (auch Nullen am Ende). */
-export function fmtDecimalText(s: string, lang: Lang = S.app): string {
+export function fmtDecimalText(s: string, lang: Lang = appLang()): string {
   if (lang === 'en' || !/^\s*[-+−]?\d+\.\d+\s*$/.test(s)) return s;
   return s.replace('.', ',');
 }

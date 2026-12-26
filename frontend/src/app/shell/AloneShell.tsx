@@ -24,7 +24,7 @@
  */
 
 import { lazy, Suspense } from 'react';
-import { useT } from '../core/i18n';
+import { LangScope, useT } from '../core/i18n';
 
 import { phoneHere } from '../phone/here';
 import { viewPath } from '../routes';
@@ -75,7 +75,9 @@ export default function AloneShell({ tab, trail, state, onSignIn, onFull, onRetr
       <main className="wk-main">
         <ViewGuard>
           <Suspense fallback={<Loading />}>
-            {shown === 'sms' ? <SmsApp who={null} trail={trail} /> : <AwayLearn who={null} me={null} trail={trail} />}
+            <LangScope section={shown === 'sms' ? 'sms' : 'learn'}>
+              {shown === 'sms' ? <SmsApp who={null} trail={trail} /> : <AwayLearn who={null} me={null} trail={trail} />}
+            </LangScope>
           </Suspense>
         </ViewGuard>
       </main>

@@ -211,7 +211,7 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
   /* 2026-11-05 — DIE SPRACHE DER SEITE (`look.lang`): gesetzt, sieht jeder Besucher sie; sonst seine eigene. */
   const pageLook = readLook(page.theme);
   return (
-    <InLang lang={pageLook.lang}>
+    <InLang lang={pageLook.lang} main>
     <WithSeat path={page.path}>
       <PageAccessContext.Provider value={page.access ?? null}>
       <PersonProvider path={page.path}>

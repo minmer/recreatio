@@ -12,6 +12,7 @@
   "partLangNote": "Bez wyboru moduł mówi językiem swojej strony.",
   "followPage": "Jak strona",
   "followVisitor": "Jak odwiedzający",
+  "langSaved": "Język zapisany.",
   "section": {
     "workspace": "Warsztat",
     "areas": "Obszary",
@@ -26,6 +27,7 @@
     "learn": "Nauka",
     "masses": "Msze i nabożeństwa",
     "bookings": "Rezerwacje",
+    "people": "Osoby",
     "communities": "Wspólnoty",
     "roles": "Role",
     "addresses": "Adresy",

@@ -24,7 +24,7 @@ import { AreaWorldSettings } from './worldmap/WorldLevels';
 import { DEPENDENCY_KINDS, DEPENDENCY_LABEL, type DependencyKind } from './knowness';
 import { intakeOf } from './learn';
 import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
-import { baseLang, LANG_LABEL, LANGS } from './lang';
+import { baseLang, contentLangOf, LANG_LABEL, LANGS } from './lang';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
 import { describeRules, NEW_RULES, type LiveRules } from './rules';
 import { areaTemplates, readTemplate, templateData, type RulesTemplate } from './rulesTemplates';
@@ -127,7 +127,7 @@ export function CogitaSettings() {
       {/* 2026-11-04 (Prompt 9) — die Sprache der Lernbildschirme (Krajobraz, Ścieżka, Powtórka); ohne Wahl erkannt aus der Baza. */}
       <section className="cg-card" data-settings-language="">
         <h3>{t('cogitaEditSettings.language.title')}</h3>
-        <p className="cg-muted">{t('cogitaEditSettings.language.hint', { lang: LANG_LABEL[baseLang(lib)] })}</p>
+        <p className="cg-muted">{t('cogitaEditSettings.language.hint', { lang: LANG_LABEL[contentLangOf(lib)] })}</p>
         <select value={settings.language ?? ''} disabled={busy} onChange={(e) => void save({ language: e.target.value || undefined })}>
           <option value="">{t('cogitaEditSettings.language.detect')}</option>
           {LANGS.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}

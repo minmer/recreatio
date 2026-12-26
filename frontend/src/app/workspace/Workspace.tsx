@@ -17,7 +17,7 @@
 import { LangScope, rich, useT, type Section } from '../core/i18n';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
-import { formsPath, pageSteps, PATH_SHAPE, ROOT_STEP, tilesPath, viewPath, VIEWS, type Spot, type View } from '../routes';
+import { formsPath, pageSteps, PATH_SHAPE, ROOT_STEP, tilesPath, viewPath, type Spot, type View } from '../routes';
 import { useCrumbs } from '../shell/crumbTrail';
 import { useOnline } from '../chat/chatFeatures';
 import { FormOffice } from '../forms/FormOffice';
@@ -133,8 +133,9 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   }
 
   if (spot.kind === 'view') {
+    /* 2026-12-26 — der Titel und die Reiter stehen mit darin: ein Teil mit eigener Sprache ist ganz in ihr. */
     return (
-      <>
+      <LangScope section={SECTION_OF[spot.view] ?? 'workspace'}>
         {/*
           NUR, WENN NICHTS DARIN OFFEN IST.
 
@@ -151,27 +152,30 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
           (ein Reiter, „⋯"). Biblioteka und Nauka tragen ihren Titel selbst.
         */}
         {spot.trail.length === 0 && !OWN_TITLE.has(spot.view) && (
-          <PageHeader title={VIEWS[TITLE_OF[spot.view] ?? spot.view]} />
+          <ViewTitle view={TITLE_OF[spot.view] ?? spot.view} />
         )}
 
         {/* Zadania sind ein Reiter des Kalenders, kein eigener Ort. */}
         {spot.trail.length === 0 && (spot.view === 'calendar' || spot.view === 'tasks') && <CalendarTabs at={spot.view} />}
 
-        <LangScope section={SECTION_OF[spot.view] ?? 'workspace'}>
-          <Inside
-            view={spot.view}
-            trail={spot.trail}
-            desk={desk ?? null}
-            who={who}
-            onChanged={() => void look()}
-          />
-        </LangScope>
-      </>
+        <Inside
+          view={spot.view}
+          trail={spot.trail}
+          desk={desk ?? null}
+          who={who}
+          onChanged={() => void look()}
+        />
+      </LangScope>
     );
   }
 
   /* 0094 — die Seite des Warsztat ist ein Widok (`WorkspaceHome`): was neu ist, Termine, Teile auf Wunsch. */
-  return desk == null ? <StartLoading /> : <WorkspaceHome who={who} desk={desk} />;
+  return desk == null ? <StartLoading /> : <LangScope section="workspace"><WorkspaceHome who={who} desk={desk} /></LangScope>;
+}
+
+function ViewTitle({ view }: { view: View }) {
+  const t = useT();
+  return <PageHeader title={t(`app.view.${view}`)} />;
 }
 
 /** 2026-12-20 — Ansichten, die ohne den Schreibtisch (`loadDesk`) nichts zeigen können; jede andere öffnet sich gleich. */
@@ -189,7 +193,7 @@ function StartLoading() {
 
 /** 2026-11-05 — welcher Teil der Anwendung eine Ansicht ist: seine eigene Sprache, wenn jemand eine gewählt hat (core/i18n.tsx). */
 const SECTION_OF: Partial<Record<View, Section>> = {
-  areas: 'areas', calendar: 'calendar', tasks: 'calendar', chat: 'chat', forms: 'forms', modules: 'forms', pages: 'pages',
+  areas: 'areas', people: 'people', calendar: 'calendar', tasks: 'calendar', chat: 'chat', forms: 'forms', modules: 'forms', pages: 'pages',
   library: 'library', scriptorium: 'scriptorium', cantorium: 'cantorium', knowledge: 'knowledge', learn: 'learn', masses: 'masses', bookings: 'bookings',
   wspolnoty: 'communities', roles: 'roles', addresses: 'addresses', sms: 'sms', contacts: 'sms', lamps: 'lamps',
   registry: 'registry', sprawy: 'reports', account: 'account'

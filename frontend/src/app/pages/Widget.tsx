@@ -157,7 +157,7 @@ export function Widget({ partId, pagePath }: { partId: string | null; pagePath: 
     );
 
   return (
-    <InLang lang={pageLang}>
+    <InLang lang={pageLang} main>
     <div className="wk-widget" ref={box}>
       {body}
       <div className="wk-widget-bottom">

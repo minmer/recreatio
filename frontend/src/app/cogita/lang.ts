@@ -6,9 +6,13 @@
  *
  * 2026-11-05 — Die Worte stehen in `src/locales/<sprache>/cogitaLearn.json`; `words(lang)` & Co. holen sie mit
  * `tFor(lang)`. Ohne Einstellung und ohne erkennbare Sprache spricht die Baza die Sprache der Anwendung.
+ *
+ * 2026-12-26 — WER FÜR DIE NAUKA SELBST EINE SPRACHE WÄHLT (Konto → Sprache), BEKOMMT SIE: bisher sprang sie in jeder Welt auf
+ * die der Baza zurück. `baseLang` ist die Sprache der Worte der Anwendung, `contentLangOf` die des Inhalts (Zahlen und Worte in
+ * Zeichnungen, Prüfungen der Texte, der Export) — die bleibt, wie der Autor schrieb.
  */
 
-import { appLang, langLoaded, loadLang, localeOf, tFor, type Lang, type T } from '../core/i18n';
+import { appLang, langLoaded, loadLang, localeOf, pickedLang, tFor, type Lang, type T } from '../core/i18n';
 import { forkWords, partWords, type PartKind, type PathFork } from './pathLayout';
 import type { CogitaLibrary } from './store';
 
@@ -41,9 +45,12 @@ function detectLang(texts: readonly string[]): Lang | null {
   return best === de ? 'de' : best === en ? 'en' : 'pl';
 }
 
+/** Die Sprache der Worte rund um eine Baza: die eigene Wahl des Menschen für diesen Teil, sonst die der Baza. */
+export const baseLang = (lib: CogitaLibrary): Lang => pickedLang() ?? contentLangOf(lib);
+
 /** Die Sprache einer Baza: aus den Ustawienia, sonst erkannt aus ihren Worten, sonst die der Anwendung. */
 const DETECTED = new WeakMap<object, { revision: number; lang: Lang }>();
-export function baseLang(lib: CogitaLibrary): Lang {
+export function contentLangOf(lib: CogitaLibrary): Lang {
   const set = lib.settings().language;
   if (set === 'pl' || set === 'de' || set === 'en') return set;
   const had = DETECTED.get(lib.store);

@@ -41,6 +41,8 @@ import { WhoReads } from '../people/WhoReadsBox';
 
 /** 0126 — Dostęp dla AI: erst geladen, wenn die Karte offen ist. */
 const AiAccessPanel = later(() => import('../aiAccess/AiAccessPanel').then((m) => m.AiAccessPanel));
+/* 2026-12-26 — when the last snapshot for AI was made, on the first tab of the area. */
+const AreaAiTime = later(() => import('../aiAccess/AiMadeAgo').then((m) => m.AreaAiTime));
 /* 0133 — der ganze Bereich als JSON (für eine KI): auch für einen Bereich, der noch keinen Rodzaj hat. */
 const AreaJsonPanel = later(() => import('./AreaJsonPanel').then((m) => m.AreaJsonPanel));
 /* 2026-12-26 — before the area is opened for everyone: what would become readable (`OpenArea.tsx`). */
@@ -328,6 +330,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
       )}
 
       {/* -- Przegląd: was neu ist, Termine, Rozmowy, Formulare, Menschen, Seiten, Zugang -- */}
+      {area.personal !== true && tab === 'przeglad' && <AreaAiTime areaId={area.areaId} />}
       {area.personal !== true && tab === 'przeglad' && <AreaOverview who={who} desk={desk} area={area} />}
 
       {/* -- Ustawienia: Administrator danych (2026-10-17: EINE Stelle für alle Formulare), Rozmowa, Klucze -- */}

@@ -12,7 +12,7 @@ import { readOnlyStore } from '../../library/libraryStore';
 import { dueAt, type Mark } from '../knowness';
 import { holderKey, readOwn, type AnswerRecord, type Holder } from '../learn';
 import { CogitaLibrary } from '../store';
-import { baseLang } from '../lang';
+import { contentLangOf } from '../lang';
 import { pickEarly, readPack, type EarlyPack } from './earlyPack';
 
 export const packName = (libraryId: string, holder: Holder): string => `early:${libraryId.toLowerCase()}:${holderKey(holder)}`;
@@ -61,5 +61,5 @@ export async function packFromService(ring: Ring, library: { readonly libraryId:
   if (!going()) return null;
   const lib = new CogitaLibrary(store, false);
   const { cards } = await lib.cards();
-  return { v: 1, lang: baseLang(lib), items: pickEarly(cards, (c) => (marks.get(c.key) ?? []).filter((m) => m.fingerprint === '' || m.fingerprint === c.fingerprint), dueAt, now) };
+  return { v: 1, lang: contentLangOf(lib), items: pickEarly(cards, (c) => (marks.get(c.key) ?? []).filter((m) => m.fingerprint === '' || m.fingerprint === c.fingerprint), dueAt, now) };
 }

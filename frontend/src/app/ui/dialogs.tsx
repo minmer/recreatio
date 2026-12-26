@@ -18,7 +18,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { t, useT } from '../core/i18n';
+import { LangHere, t, useT } from '../core/i18n';
 
 import { Modal, usePortal } from './Modal';
 import { Icon } from './icons';
@@ -188,9 +188,9 @@ function ToastHost() {
 /** Die Wirte — einmal im Rahmen. */
 export function UiHosts() {
   return (
-    <>
+    <LangHere>
       <AskHost />
       <ToastHost />
-    </>
+    </LangHere>
   );
 }

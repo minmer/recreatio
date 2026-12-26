@@ -186,16 +186,16 @@
       "other": "od {from} · ważny do {until} · użyty {count} razy, ostatnio {last}"
     },
     "partFresh": {
-      "one": "{count} wpis · aktualny (z {date})",
-      "few": "{count} wpisy · aktualny (z {date})",
-      "many": "{count} wpisów · aktualny (z {date})",
-      "other": "{count} wpisów · aktualny (z {date})"
+      "one": "{count} wpis · aktualny · zrobiony {when}",
+      "few": "{count} wpisy · aktualny · zrobiony {when}",
+      "many": "{count} wpisów · aktualny · zrobiony {when}",
+      "other": "{count} wpisów · aktualny · zrobiony {when}"
     },
     "partStale": {
-      "one": "{count} wpis · do odświeżenia (z {date})",
-      "few": "{count} wpisy · do odświeżenia (z {date})",
-      "many": "{count} wpisów · do odświeżenia (z {date})",
-      "other": "{count} wpisów · do odświeżenia (z {date})"
+      "one": "{count} wpis · do odświeżenia · zrobiony {when}",
+      "few": "{count} wpisy · do odświeżenia · zrobiony {when}",
+      "many": "{count} wpisów · do odświeżenia · zrobiony {when}",
+      "other": "{count} wpisów · do odświeżenia · zrobiony {when}"
     },
     "creatorLeft": "Nie działa: osoba, która go utworzyła, nie prowadzi już tego obszaru. Usuń go i utwórz nowy.",
     "cannotShow": "Tego linku nie da się pokazać na tym urządzeniu (brak klucza tego obszaru).",
@@ -273,5 +273,18 @@
     "tooLarge": "Plik jest za duży do sprawdzenia.",
     "failed": "Nie udało się wysłać pliku. Spróbuj jeszcze raz.",
     "privacy": "Link działa 30 minut i tylko dla tego asystenta; plik nie jest zapisywany w Recreatio."
+  },
+  "time": {
+    "now": "przed chwilą ({time})",
+    "ago": "{ago} ({time})",
+    "last": "Ostatni odpis dla AI:",
+    "none": "jeszcze nie ma",
+    "changed": {
+      "one": "{count} zbiór zmieniony od tego czasu",
+      "few": "{count} zbiory zmienione od tego czasu",
+      "many": "{count} zbiorów zmienionych od tego czasu",
+      "other": "{count} zbioru zmienionego od tego czasu"
+    },
+    "open": "Dostęp dla AI"
   }
 }

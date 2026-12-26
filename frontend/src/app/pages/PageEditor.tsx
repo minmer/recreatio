@@ -13,12 +13,12 @@
  * ein Schalter.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadPage, pageModeOf, pageViewOf, savePage, savePageLook, savePageSubject, saveParts, toDraft, type DraftPart, type PageMode, type PageView } from './page';
 import { wholePartOf } from './PageWhole';
 import { partOf } from './parts/registry';
-import { useBreakpoint } from './layout';
+import { useBreakpoint, withLang } from './layout';
 import { MassOffice } from '../masses/MassOffice';
 import { MenuEditor } from './MenuEditor';
 import { PageBuilder } from './PageBuilder';
@@ -38,11 +38,14 @@ import { toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { PageResponsible } from './PageResponsible';
 import type { PageResponsible as Responsible } from '../areas/controllers';
-import { useT } from '../core/i18n';
+import { useT, type Lang } from '../core/i18n';
 import { LangPick } from '../ui/LangPick';
 import { ChangeLine } from '../roles/ChangeLine';
 import { changeThing } from '../roles/change';
 import { WhoReads } from '../people/WhoReadsBox';
+
+/** Was ein Knopf speichert: Titel und Text, das Thema der Seite, die Bausteine mit dem Aussehen — oder alles neu. */
+type Saved = 'text' | 'subject' | 'modules' | 'all';
 
 export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   path: string;
@@ -102,8 +105,15 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   /* 0129 — wer für die Seite geradesteht (`undefined`: nicht geladen). */
   const [responsible, setResponsible] = useState<Responsible | null | undefined>(undefined);
 
+  /* 2026-12-26 — was gespeichert wurde. Alles andere, was noch offen ist, bleibt beim Neuladen stehen (vorher war es fort). */
+  const open = useRef({ dirty, lookDirty, subjectDirty });
+  open.current = { dirty, lookDirty, subjectDirty };
+
   /* `quiet`: ohne „Wczytywanie…" dazwischen — nach einem Import bleibt das JSON-Fach mit seinem Ergebnis stehen. */
-  const look = useCallback(async (quiet = false) => {
+  const look = useCallback(async (quiet = false, saved: Saved = 'all') => {
+    const keep = saved === 'all' ? { dirty: false, lookDirty: false, subjectDirty: false }
+      : saved === 'modules' ? { dirty: false, lookDirty: false, subjectDirty: open.current.subjectDirty }
+      : { ...open.current, ...(saved === 'subject' ? { subjectDirty: false } : {}) };
     if (!quiet) setReady(false);
     setFailed(null);
 
@@ -111,30 +121,38 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       const page = await loadPage(path);
       setLocked(page.locked === true);
       setSealedPage(page.seal != null);
-      setTitle(page.title ?? '');
-      setLead(page.lead ?? '');
-      setParts(page.parts.map(toDraft));
+      if (saved === 'all' || saved === 'text') {
+        setTitle(page.title ?? '');
+        setLead(page.lead ?? '');
+      }
+      if (!keep.dirty) setParts(page.parts.map(toDraft));
       setLogic(page.logic ?? null);
-      setMode(pageModeOf(page.mode));
-      setPageLook(readLook(page.theme));
-      setSubject(readSubject(page.subject ?? null));
+      if (!keep.lookDirty) {
+        setMode(pageModeOf(page.mode));
+        setPageLook(readLook(page.theme));
+      }
+      stored.current = { parts: page.parts.map(toDraft), mode: pageModeOf(page.mode), look: readLook(page.theme) };
+      if (!keep.subjectDirty) setSubject(readSubject(page.subject ?? null));
       /* `undefined` (ein Dienst von vorher schickt es nicht) ist kein „niemand". */
       setResponsible(page.responsible);
     } catch {
-      // Eine Adresse ohne Seite ist der Normalfall beim ersten Mal.
-      setTitle('');
-      setLead('');
-      setParts([]);
-      setLogic(null);
-      setMode('page');
-      setPageLook(NO_LOOK);
-      setSubject(null);
-      setResponsible(undefined);
+      // Eine Adresse ohne Seite ist der Normalfall beim ersten Mal. Nach einem Speichern bleibt stehen, was da steht.
+      stored.current = null;
+      if (saved === 'all') {
+        setTitle('');
+        setLead('');
+        setParts([]);
+        setLogic(null);
+        setMode('page');
+        setPageLook(NO_LOOK);
+        setSubject(null);
+        setResponsible(undefined);
+      }
     }
 
-    setDirty(false);
-    setLookDirty(false);
-    setSubjectDirty(false);
+    setDirty(keep.dirty);
+    setLookDirty(keep.lookDirty);
+    setSubjectDirty(keep.subjectDirty);
     /* §15 — nach jedem Laden (auch nach dem Speichern) den Verlauf neu lesen. */
     setLoaded((n) => n + 1);
 
@@ -144,14 +162,65 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
 
   useEffect(() => { void look(); }, [look]);
 
+  /*
+   * 2026-12-26 — DIE SPRACHE EINER SEITE ODER EINES BAUSTEINS WIRD GLEICH GESPEICHERT. Sie stand nur im Bild und ging mit jedem anderen
+   * Speichern (Titel, Thema, ein geöffneter Baustein) oder beim Weggehen verloren. Hinaus geht nur sie: der zuletzt gespeicherte Stand
+   * mit der neuen Sprache — was sonst noch offen ist, bleibt offen.
+   */
+  const stored = useRef<{ readonly parts: readonly DraftPart[]; readonly mode: PageMode; readonly look: Look } | null>(null);
+  const saveLang = async (todo: () => Promise<void>): Promise<boolean> => {
+    setBusy(t('pages.editor.saving'));
+    setFailed(null);
+    try {
+      await todo();
+      toast(t('i18n.langSaved'), { kind: 'ok' });
+      return true;
+    } catch (e) {
+      setFailed(e instanceof WorkspaceError ? e.message : t('pages.editor.failed'));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  /* Wer einen Baustein aufschlägt, verlässt die Seite: das Aussehen geht mit hinaus. */
+  const saveOpen = async (next: readonly DraftPart[]): Promise<void> => {
+    await saveParts(path, next);
+    if (lookDirty) await savePageLook(path, { mode, theme: writeLook(pageLook) });
+  };
+  const inLang = (had: Look, lang: Lang | null): Look => {
+    const { lang: _was, ...rest } = had;
+    return lang === null ? rest : { ...rest, lang };
+  };
+  const setPageLang = (lang: Lang | null): void => {
+    setPageLook(inLang(pageLook, lang));
+    const was = stored.current;
+    if (was === null) { setLookDirty(true); return; }
+    void saveLang(async () => {
+      const next = inLang(was.look, lang);
+      await savePageLook(path, { mode: was.mode, theme: writeLook(next) });
+      stored.current = { ...was, look: next };
+    }).then((ok) => { if (!ok) setLookDirty(true); });
+  };
+  const setPartLang = (partId: string, lang: Lang | null): void => {
+    setParts((had) => had.map((p) => (p.id === partId ? { ...p, layout: withLang(p.layout, lang) } : p)));
+    const was = stored.current;
+    /* Ein Baustein, den es im Dienst noch nicht gibt, geht mit den übrigen hinaus. */
+    if (was === null || !was.parts.some((p) => p.id === partId)) { setDirty(true); return; }
+    void saveLang(async () => {
+      const next = was.parts.map((p) => (p.id === partId ? { ...p, layout: withLang(p.layout, lang) } : p));
+      await saveParts(path, next);
+      stored.current = { ...was, parts: next };
+    }).then((ok) => { if (!ok) setDirty(true); });
+  };
+
   /** `true`, wenn es geklappt hat — dann darf der Aufrufer „Zapisane" sagen. */
-  const act = async (what: string, todo: () => Promise<unknown>): Promise<boolean> => {
+  const act = async (what: string, todo: () => Promise<unknown>, saved: Saved = 'modules'): Promise<boolean> => {
     setBusy(what);
     setFailed(null);
 
     try {
       await todo();
-      await look();
+      await look(false, saved);
       return true;
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('pages.editor.failed'));
@@ -212,7 +281,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           e.preventDefault();
           if (busy === null && title.trim() !== '') {
             void act(t('pages.editor.saving'), () =>
-              savePage(path, { title: title.trim(), lead: lead.trim() === '' ? null : lead.trim() })
+              savePage(path, { title: title.trim(), lead: lead.trim() === '' ? null : lead.trim() }), 'text'
             ).then((ok) => { if (ok) toast(t('pages.editor.saved'), { kind: 'ok' }); });
           }
         }}
@@ -254,7 +323,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         <SubjectSettings value={subject} busy={busy !== null} onChange={(next) => { setSubject(next); setSubjectDirty(true); }} />
         <div className="wk-actions">
           <button type="button" className="wk-btn" disabled={busy !== null || !subjectDirty}
-            onClick={() => void act(t('pages.editor.savingSubject'), () => savePageSubject(path, writeSubject(subject)))}>
+            onClick={() => void act(t('pages.editor.savingSubject'), () => savePageSubject(path, writeSubject(subject)), 'subject')}>
             {busy ?? t('pages.editor.saveSubject')}
           </button>
         </div>
@@ -281,11 +350,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       <div className="wk-field" title={t('i18n.pageLangNote')}>
         <span>{t('i18n.pageLang')}</span>
         <LangPick value={pageLook.lang ?? null} follow={t('i18n.followVisitor')} label={t('i18n.pageLang')} disabled={busy !== null}
-          onChange={(lang) => {
-            const { lang: _was, ...rest } = pageLook;
-            setPageLook(lang === null ? rest : { ...rest, lang });
-            setLookDirty(true);
-          }} />
+          onChange={setPageLang} />
       </div>
 
       {mode === 'presentation' ? (
@@ -304,7 +369,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           onLook={(next) => { setPageLook(next); setLookDirty(true); }}
           onOpenModule={(moduleId, next) => {
             setParts(next);
-            void act(t('pages.editor.savingModules'), () => saveParts(path, next)).then(() => {
+            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
               setDirty(false);
               onOpenModule(moduleId);
             });
@@ -322,7 +387,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           onLook={(next) => { setPageLook(next); setLookDirty(true); }}
           onOpenModule={(moduleId, next) => {
             setParts(next);
-            void act(t('pages.editor.savingModules'), () => saveParts(path, next)).then(() => {
+            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
               setDirty(false);
               onOpenModule(moduleId);
             });
@@ -355,6 +420,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         path={path}
         busy={busy !== null}
         onChange={(next) => { setParts(next); setDirty(true); }}
+        onPartLang={setPartLang}
 
         /*
           ERST SPEICHERN, DANN HINÜBER. Was der Editor gerade geändert hat,
@@ -366,7 +432,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         onOpenModule={(moduleId, next) => {
           setParts(next);
 
-          void act(t('pages.editor.savingModules'), () => saveParts(path, next)).then(() => {
+          void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
             setDirty(false);
             onOpenModule(moduleId);
           });

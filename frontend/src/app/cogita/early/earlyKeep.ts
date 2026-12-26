@@ -12,7 +12,7 @@ import { answerEvidence } from '../cards';
 import type { Card } from '../cardBasics';
 import { storedGiven } from '../CardFace';
 import { dueAt } from '../knowness';
-import { baseLang } from '../lang';
+import { contentLangOf } from '../lang';
 import { renamer, type Holder, type Learner } from '../learn';
 import type { CogitaLibrary } from '../store';
 import { groupMarks } from '../variants';
@@ -90,7 +90,7 @@ export function packOf(lib: CogitaLibrary, learner: Learner, cards: readonly Car
   const by = new Map(cards.map((c) => [c.key, c] as const));
   const marks = groupMarks(cards, (key) => learner.marks(key, by.get(key)?.fingerprint, rename));
   const scope = reviewScopeFor(lib, cards, learner, now);
-  return { v: 1, lang: baseLang(lib), items: pickEarly(cards, (c) => marks(c.key), (m) => dueAt(m, learner.spacing), now, (c) => !learner.progress.suspended.has(c.key) && reviewable(c.key, scope)) };
+  return { v: 1, lang: contentLangOf(lib), items: pickEarly(cards, (c) => marks(c.key), (m) => dueAt(m, learner.spacing), now, (c) => !learner.progress.suspended.has(c.key) && reviewable(c.key, scope)) };
 }
 
 export function useEarlyKeep(o: { readonly libraryId: string; readonly lib: CogitaLibrary; readonly learner: Learner | null; readonly cards: readonly Card[] | null; readonly holder: Holder | null }): void {

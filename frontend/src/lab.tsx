@@ -28,7 +28,7 @@ import HelperWorker from './app/lab/particles/helper.worker?worker&inline';
 import './app/app.css';
 import './app/ui/ui.css';
 import './locales';
-import { startI18n, t } from './app/core/i18n';
+import { initialLang, sectionLang, startI18n, t } from './app/core/i18n';
 import { startTheme } from './app/core/theme';
 
 const RELOADED = 'recreatio.lab.reloaded';
@@ -75,7 +75,7 @@ async function isolate(): Promise<boolean> {
 async function start(): Promise<void> {
   /* 2026-11-05 — die Sprache wie in der Anwendung (core/i18n.tsx). */
   startTheme();
-  await startI18n();
+  await startI18n(sectionLang('lab') ?? initialLang());
   if (await isolate()) return;
   const [{ ParticleLab }, { BOILING_SCENE, PARTICLE_PRESETS }] = await Promise.all([
     import('./app/lab/particles/ParticleLab'),

@@ -22,7 +22,7 @@ import { Segment } from '../../../ui/Segment';
 import { TexText } from '../../../ui/tex/Tex';
 import { WorkButton } from '../../../ui/WorkButton';
 import { holderOfMe } from '../../holders';
-import { baseLang } from '../../lang';
+import { contentLangOf } from '../../lang';
 import { BASES_CHANGED } from '../../sources';
 import { WORLD_HANDLE, type CogitaLibrary } from '../../store';
 import { useAsync, useBusy, useCtx } from '../../ui';
@@ -124,7 +124,7 @@ function Divide({ me }: { me: Me }) {
 
   const look = async (): Promise<void> => {
     setSeen(null); setTried(null); setFailed(null);
-    const lang = baseLang(lib);
+    const lang = contentLangOf(lib);
     if (LANGS.includes(lang)) await loadLang(lang);
     const plan = await planCutNow({ ring: me.ring, lib }, choice, withLang(lang, () => tNow('worldCut.commonName', { name: own })));
     setSeen({ plan, p: await previewCut(lib, plan, { nears: await allNears(me).catch(() => []), trial: false }) });

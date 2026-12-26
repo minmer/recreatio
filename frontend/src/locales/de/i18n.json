@@ -12,6 +12,7 @@
   "partLangNote": "Ohne Wahl spricht der Baustein die Sprache seiner Seite.",
   "followPage": "Wie die Seite",
   "followVisitor": "Wie der Besucher",
+  "langSaved": "Sprache gespeichert.",
   "section": {
     "workspace": "Arbeitsplatz",
     "areas": "Bereiche",
@@ -26,6 +27,7 @@
     "learn": "Lernen",
     "masses": "Messen und Gottesdienste",
     "bookings": "Reservierungen",
+    "people": "Personen",
     "communities": "Gemeinschaften",
     "roles": "Rollen",
     "addresses": "Adressen",
