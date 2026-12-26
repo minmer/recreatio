@@ -164,7 +164,9 @@
 /* 2026-12-24 (MOTION-ORDER M2) — no pause for presses any more: MapView swallows only the click of the press that opened the box. */
 .rg-box .wk-above-actions { gap: var(--wk-space-2); }
 .rg-box .wk-above-actions .wk-btn, .rg-box .rg-row { min-height: 2.75rem; min-width: 2.75rem; }
-.rg-box .wk-above-actions .wk-btn { flex: 1 1 auto; justify-content: center; }
+.rg-box .wk-above-actions .wk-btn { flex: 1 1 auto; justify-content: center; max-width: 100%; }
+/* 2026-12-26 (the owner: "the next layout problem") — a button with a long name (a way to another tower) wraps inside the box, never wider than it. */
+.rg-box .wk-above-actions:not(.rg-box-tiles) .wk-btn { min-width: min(2.75rem, 100%); height: auto; padding-block: var(--wk-space-1); white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.25; }
 /* 2026-12-24 (the owner) — the three ways as symbol tiles (MapView TileMark): the symbol above its short word; "⋯" in the head. */
 /* 2026-12-25 (the owner) — smaller tiles (the box gets smaller with them): the symbol, the word, its short second line. */
 .rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--wk-space-2); }

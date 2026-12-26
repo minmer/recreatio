@@ -84,5 +84,22 @@
     "markLine": "{name}: ein Wort antippen oder vom ersten bis zum letzten Wort ziehen. Mit zwei Fingern scrollen.",
     "split": "Das Stück hier in zwei teilen",
     "join": "Die zwei Stücke zu einem zusammenfügen"
+  },
+  "sheet": {
+    "foldAll": "Alle zuklappen",
+    "unfoldAll": "Alle aufklappen",
+    "marks": {
+      "one": "{count} Markierung",
+      "other": "{count} Markierungen"
+    },
+    "bigger": "Mehr Platz für {name}",
+    "smaller": "Weniger Platz für {name}",
+    "grip": "{name} verschieben: ziehen, mit den Pfeiltasten oder antippen für Knöpfe",
+    "move": "{name} verschieben",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "left": "In die linke Spalte",
+    "right": "In die rechte Spalte",
+    "table": "Die Texte"
   }
 }

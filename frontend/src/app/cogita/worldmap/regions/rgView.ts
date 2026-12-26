@@ -93,12 +93,13 @@ export function viewScene(base: Scene, island: Island, extent: Scene['extent'], 
 
 /**
  * 2026-12-25 (owner: "easier to understand that these paths aren't everywhere") — HOW FAR THE CALM PATHS REACH: inside the focused
- * region (the circle round its towers) every trail lies as it is; beyond, it fades with its distance (its nearest point) and is gone
- * TRAIL_FADE.far × the radius further out (at least TRAIL_FADE.min units). Quarter steps (0 = not drawn), the same for both pictures;
- * a path on the shown way, the chosen one and the chosen tower's own stand in full whatever their distance. Once per island and focus.
+ * region (the circle round its towers) and round it up to TRAIL_FADE.far × the radius further out (at least TRAIL_FADE.min units; its
+ * nearest point) every trail lies in full; beyond, it is not drawn (2026-12-26, the owner: "normally drawn without transparency" — until
+ * then it faded in quarter steps). The same for both pictures; a path on the shown way, the chosen one and the chosen tower's own stand
+ * whatever their distance. Once per island and focus.
  */
 export const TRAIL_FADE = { far: 0.9, min: 240 } as const;
-/** The fade of a line (its nearest point) round the focus — the circle round `towers`: 1 inside, quarter steps out to 0. */
+/** Whether a line is drawn (its nearest point) round the focus — the circle round `towers`: 1 within its reach, else 0. */
 export function fadeAround(island: Island, towers: ReadonlySet<string>): (pts: readonly number[]) => number {
   let cx = 0, cy = 0, n = 0;
   for (const id of towers) { const p = island.pos.get(id); if (p !== undefined) { cx += p[0]; cy += p[1]; n += 1; } }
@@ -110,7 +111,7 @@ export function fadeAround(island: Island, towers: ReadonlySet<string>): (pts: r
     let best = Infinity;
     for (let i = 0; i + 1 < d.length; i += 2) best = Math.min(best, Math.hypot(d[i]! - cx, d[i + 1]! - cy));
     const t = Math.max(0, Math.min(1, (best - R) / reach));
-    return Math.ceil((1 - t * t * (3 - 2 * t)) * 4) / 4;
+    return t < 1 ? 1 : 0;
   };
 }
 const FADES = new WeakMap<Island, Map<string, readonly number[]>>();
@@ -125,26 +126,6 @@ export function trailFadeOf(island: Island, at: string, towers: ReadonlySet<stri
   return out;
 }
 
-/**
- * 2026-12-25 — the calm stories on the ground: every strand of the stories' net that a shown, not chosen story runs on — once, with the
- * stories on it (`ids`) and its fade round the focus (`fadeAround`; 1 without a focus); 0 is not drawn. Null: no story with a net.
- */
-function routeStrandsOf(island: Island, routes: readonly RouteMark[], focus: ReadonlySet<string> | null): RegionLayer['routeStrands'] | null {
-  const calm = routes.filter((rt) => !rt.strong && rt.net !== undefined && rt.segs !== undefined);
-  const net = calm[0]?.net;
-  if (net === undefined) return null;
-  const onSeg = new Map<number, string[]>();
-  for (const rt of calm) for (const k of rt.segs!) { const l = onSeg.get(k); if (l === undefined) onSeg.set(k, [rt.id]); else if (!l.includes(rt.id)) l.push(rt.id); }
-  const fade = focus === null ? () => 1 : fadeAround(island, focus);
-  const out: { points: readonly number[]; ids: readonly string[]; fade: number }[] = [];
-  for (const st of net.strands) {
-    const ids = [...new Set(st.members.flatMap((m) => onSeg.get(m) ?? []))];
-    if (ids.length === 0) continue;
-    const f = fade(st.points);
-    if (f > 0) out.push({ points: st.points, ids, fade: f });
-  }
-  return out;
-}
 
 /**
  * 2026-12-25 (owner: "these three paths are next to each other, then combine them") — THE LANES ALONG THE TRAILS: every lane runs on
@@ -665,13 +646,15 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     /* A laboratory at the island is tapped as the towers are: not at all (the regions and hubs take the taps there). */
     return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: onHub || (mine && level > 0), low3d, ...extra }];
   });
-  /* Routes: none at the island; through the focused region one thin line per story and lesson; the chosen one strong. */
+  /* Routes: only of what is chosen — a story whose box is open, its person tapped, a lens set by hand, today's lesson. 2026-12-26 (the
+     owner: "these paths connected to a story are visible, but I don't understand why, because I hadn't selected a person, a story"):
+     no line of a story nobody chose (until then every story of the focus lay as a calm path). */
   const told: LayerItem | null = o.told == null ? null : { kind: 'story', id: o.told };
   const everyRoute = routesOf(island, layers, told ?? item);
   const allRoutes = level === 0 ? everyRoute.filter((rt) => told !== null && rt.id === told.id) : everyRoute;
   const today = item === null ? o.today ?? null : null;
   const drawnStarts = new Set(buildings.map((b) => b.id));
-  const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong || (focusSet !== null && itemTowers(layers, { kind: rt.kind === 'lesson' ? 'lesson' : 'story', id: rt.id }).some((t) => focusSet.has(t))))
+  const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong)
     /* Round 5: a route whose start has no symbol drawn here gets its own small flag (never a coloured line without a sign). */
     .map((rt) => ({ ...rt, sign: !drawnStarts.has(rt.id) }));
   /* 2026-12-25 (owner) — where each story of the focus begins whose sign stands nowhere else here: the renderers draw its flag with the
@@ -723,7 +706,6 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   /* 2026-12-23 (ledger L9): a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
   const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.trail === undefined ? {} : { trail: r.trail }), ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
   const pathFade = level === 0 || focusSet === null || focusSet.size === 0 ? undefined : trailFadeOf(island, at!, focusSet);
-  const routeStrands = routeStrandsOf(island, routes, level === 0 || focusSet === null || focusSet.size === 0 ? null : focusSet);
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
       /* GUARDIANS-ORDER §7: no letters over the people any more — MapView gives each her speech bubble or lock (`talk`). */
@@ -732,7 +714,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     }),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }), ...(routeStrands === null ? {} : { routeStrands }),
+    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }),
     closed: closedOf(layers, o.noLearner === true), ...(startSigns.length === 0 ? {} : { startSigns }),
     muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null
       : (o.lookAt == null || o.needsOf === undefined ? null : lookMusterOf(island, o.lookAt, o.needsOf, o.buildsOf ?? (() => []), o.conquered, begun)) ?? musterOf(island, at, o.conquered, begun),

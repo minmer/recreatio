@@ -600,9 +600,11 @@ function planOf(w: ChallengeWorld, cs: ChallengeState): Plan | null {
  * tower's foundation), then the same guardian again; else the question that puts out the most lights at once (ties: the deeper
  * tower); a guardian whose groups ran out while he has warm lights asks the wrongly answered ones again. Null only when done.
  */
-export function nextAsk(w: ChallengeWorld, cs: ChallengeState): { readonly tower: string; readonly group: string; readonly lightsOut: number } | null {
+export function nextAsk(w: ChallengeWorld, cs: ChallengeState): { readonly tower: string; readonly group: string; readonly lightsOut: number; readonly easier?: string } | null {
   const p = planOf(w, cs);
-  return p === null ? null : { tower: p.tower, group: p.group, lightsOut: p.lightsOut };
+  /* 2026-12-26 (the owner: "how is it possible that after a wrong question a new guardian came?") — an easier question says after whose
+     question it comes (`easier`): the screen tells it, and that he asks again afterwards. */
+  return p === null ? null : { tower: p.tower, group: p.group, lightsOut: p.lightsOut, ...(p.phase === 'easier' && cs.after !== null ? { easier: cs.after.tower } : {}) };
 }
 
 /**
@@ -614,6 +616,17 @@ export function preferGuardian(cs: ChallengeState, tower: string): ChallengeStat
   if (inPool(cs, tower)) return { ...cs, prefer: tower, ...(cs.queued !== null ? { queued: null } : {}) };
   const g = cs.groupOf.get(tower);
   return g === undefined ? cs : { ...cs, prefer: tower, queued: g };
+}
+
+/**
+ * 2026-12-26 (owner: a guardian always asks the same question, also after the learner went to others and came back) — may a question
+ * he asked before and that was never answered still be asked: he still stands and it was not answered right meanwhile (at another
+ * guardian, or by a question covering it) — or it is one of those he may ask now. A guest: as long as it was not answered right.
+ */
+export function stillAsks(w: ChallengeWorld, cs: ChallengeState, ask: { readonly tower: string; readonly group: string }): boolean {
+  const g = cs.guardians.get(ask.tower);
+  if (g === undefined) return !cs.proven.has(ask.group);
+  return !g.gaveWay && (!cs.proven.has(ask.group) || candidatesOf(w, cs, g).some((c) => c.group === ask.group));
 }
 
 /** 2026-12-24 — set a question aside (a skip: nothing counts, nothing changes); it comes again only when nothing else is left. */

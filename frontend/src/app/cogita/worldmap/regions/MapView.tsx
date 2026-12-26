@@ -453,6 +453,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const [choice, setChoice] = useState<Partial<Record<Lens, string>>>(
     p.initial?.lens !== undefined && p.initial.choice !== undefined ? { [p.initial.lens]: p.initial.choice }
       : p.initial?.item !== undefined ? { [LENS_OF[p.initial.item.kind]]: p.initial.item.id } : {});
+  /*
+    2026-12-26 (the owner: "these paths connected to a story are visible … I hadn't selected a person, a story") — a lens that only came
+    with an item's box goes with it: the box closed, the map is the plain map again. Only a lens set by hand (or by the page) stays.
+  */
+  const itemLens = useRef(p.initial?.item !== undefined && p.initial.lens === undefined);
+  useEffect(() => { if (panel === null && itemLens.current) { itemLens.current = false; setLens('map'); } }, [panel]);
   const node = at === null ? null : map.nodes.get(at) ?? null;
   const path = useMemo(() => pathTo(map, at), [map, at]);
   const level = focusLevel(map, at);
@@ -1043,6 +1049,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     setTower(null); setLead(false); setRegionPanel(false); setPanel(it);
     const l = LENS_OF[it.kind];
     setLens(l);
+    itemLens.current = l !== 'map';
     if (l !== 'map') setChoice((c) => ({ ...c, [l]: it.id }));
     /*
       Still: the camera stands; a panel coming up does not fly back to an older box either. 2026-12-23 (Z6, C.6 on a phone) — but it
@@ -1054,7 +1061,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }
-    setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setWalkerCard(null); setLens(pk.lens);
+    setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setWalkerCard(null); setLens(pk.lens); itemLens.current = false;
     if (pk.id !== null) setChoice((c) => ({ ...c, [pk.lens]: pk.id! }));
   };
   /** 2026-12-19 (map round 4) — the field at a ground point: its tower, deepest region and the region path; null: the sea or Start. */
@@ -1503,7 +1510,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     <div className="rg-lensbar" data-rg-lens={lens}>
       <div className="rg-lenses" role="group" aria-label={t('cogitaRegions.lens.label')}>
         {LENSES.map((l) => (
-          <button key={l} type="button" className={`rg-lens${lens === l ? ' is-on' : ''}${emptyNote(l) !== null ? ' is-empty' : ''}`} aria-pressed={lens === l} onClick={() => { setLens(l); setPanel(null); }} title={emptyNote(l) ?? t(`cogitaRegions.lens.says.${l}`)} data-rg-lens-pick={l}>
+          <button key={l} type="button" className={`rg-lens${lens === l ? ' is-on' : ''}${emptyNote(l) !== null ? ' is-empty' : ''}`} aria-pressed={lens === l} onClick={() => { itemLens.current = false; setLens(l); setPanel(null); }} title={emptyNote(l) ?? t(`cogitaRegions.lens.says.${l}`)} data-rg-lens-pick={l}>
             {t(`cogitaRegions.lens.${l}`)}
           </button>
         ))}
@@ -1781,7 +1788,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** 2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — a guardian picked in the
    *  arena (a double click / tap, or his chip's button) asks next: a moment showing ends with him, else the run takes him. */
   const arenaPick = (id: string): void => {
-    /* 2026-12-25 — a moment behind the card is one while a question is open: he asks after that question (it never changes). */
+    /* A moment behind the card is one while a question is open: 2026-12-26 he asks at once, the open question waits at its guardian. */
     if (momentRef.current !== null && momentRef.current.m.behind !== true) { endMoment({ prefer: id }, true); return; }
     /* 2026-12-25 — a waiting guardian: his group asks after the open question (its segment marked "next"). */
     const cs = chStateRef.current, gi = cs?.groupOf.get(id);

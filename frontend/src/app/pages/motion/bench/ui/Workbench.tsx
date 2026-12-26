@@ -26,7 +26,7 @@ import { useT } from '../../../../core/i18n';
 import { dropLeaving, leaveAbove } from '../../../../ui/above';
 import { Icon, type IconName } from '../../../../ui/icons';
 import { holdBare } from '../../../../ui/stage/stageStore';
-import type { Address, BenchCorners, BenchObject, HandOnObject, MeasureValue } from '../benchTypes';
+import type { Address, BenchCorners, BenchObject, HandOnObject, MeasureValue, ObjectZoom } from '../benchTypes';
 import type { BenchController, BenchMode, MessageAction } from '../useBench';
 import { AskRow, askFieldKey, asksNumber, TextBody } from './AskRow';
 import { iconOf, KitIcon, Swatch, useSize } from './bits';
@@ -89,6 +89,8 @@ const CORNER_TL = { w: 72, h: 72 };
 const CORNER_BL = { w: 64, h: 64 };
 const CORNER_BR = { w: 80, h: 80 };
 const NONE = { w: 0, h: 0 };
+/** The most of the bench's height that what rises may take. */
+const RISE_MAX = 0.88;
 /** How long a message stands in the line (then the calm sentence of the state comes back). */
 const MESSAGE_MS = 4500;
 
@@ -164,6 +166,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
     /* the box: at most `boxMax` of the height; with the calculator open the object keeps `objectMinCalc` of the whole height */
     const max = withCalc ? Math.max(0, h - d.objectMinCalc * size.height - 56) : h * (d.boxMax ?? 0.45);
     root.style.setProperty('--bn-box-max', `${Math.floor(Math.max(120, max))}px`);
+    /* 2026-12-26 — what rises (a question, the help, a result) is as tall as what it holds, up to most of the bench: it is read whole */
+    root.style.setProperty('--bn-rise-max', `${Math.floor(Math.max(120, withCalc ? max : h * RISE_MAX))}px`);
   });
 
   /* -- the calculator open for the number being asked: its answer slot is the field, the ask's own row folds away (WB-FRAME-25) -- */
@@ -515,6 +519,19 @@ function PulseRing({ bench }: { readonly bench: BenchController }) {
   return <span ref={ref} key={p.n} className="bn-pulse" aria-hidden="true" data-bn-pulse="" />;
 }
 
+/** 2026-12-26 — − and + of an object that zooms smoothly (a text). */
+function ZoomPair({ zooms }: { readonly zooms: ObjectZoom }) {
+  const t = useT();
+  const now = () => (zooms.can(-1) ? 1 : 0) + (zooms.can(1) ? 2 : 0);
+  const can = useSyncExternalStore(zooms.subscribe, now, now);
+  return (
+    <span className="bn-zoom-pair">
+      <button type="button" onClick={() => zooms.by(-1)} disabled={(can & 1) === 0} aria-label={t('bench.zoom.out')} title={t('bench.zoom.out')} data-bn-zoom-by="-1"><Icon name="minus" /></button>
+      <button type="button" onClick={() => zooms.by(1)} disabled={(can & 2) === 0} aria-label={t('bench.zoom.in')} title={t('bench.zoom.in')} data-bn-zoom-by="1"><Icon name="plus" /></button>
+    </span>
+  );
+}
+
 /** One object; it fills its place, scrolls and zooms by itself. A second object has its × in its own corner, and the zoom stands small. */
 function ObjectPane({ bench, object, slot, corners }: { readonly bench: BenchController; readonly object: BenchObject; readonly slot: 0 | 1; readonly corners: BenchCorners }) {
   const t = useT();
@@ -553,10 +570,12 @@ function ObjectPane({ bench, object, slot, corners }: { readonly bench: BenchCon
             ))}
           </button>
         )}
-        <button type="button" className="bn-chip-s" onClick={() => bench.setZoom(object.id, ((view.zoom + 1) % 3) as 0 | 1 | 2)}
-          aria-label={t('bench.zoom.label', { level: zoomWord })} title={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
-          <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>
-        </button>
+        {object.zooms !== undefined ? <ZoomPair zooms={object.zooms} /> : (
+          <button type="button" className="bn-chip-s" onClick={() => bench.setZoom(object.id, ((view.zoom + 1) % 3) as 0 | 1 | 2)}
+            aria-label={t('bench.zoom.label', { level: zoomWord })} title={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
+            <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>
+          </button>
+        )}
         {(slot === 1 || bench.objects.size > 1) && (
           <button type="button" className="bn-chip-s" onClick={() => bench.openPanel(bench.panel?.kind === 'shelf' ? null : { kind: 'shelf', slot })}
             aria-expanded={bench.panel?.kind === 'shelf'} aria-label={t('bench.shelf.of', { name: object.name })} title={t('bench.shelf.of', { name: object.name })} data-bn-name={object.id}>

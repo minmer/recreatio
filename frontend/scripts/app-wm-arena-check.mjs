@@ -46,7 +46,7 @@
  *      guardian (touch) shows it and never skips; a tap elsewhere closes it and skips; the arrow keys walk through the guardians;
  *  11. 2026-12-25 (owner: "a double click on the guardian, if there is more than one guardian, in the arena mode should give a
  *      question from this guardian") — a double click (mouse) / double tap (touch) picks him (onPick), a single tap only shows his
- *      chip; the chip's button "Let him ask next" does the same by keyboard; nothing with one guardian left, nor on the asker; the one
+ *      chip; the chip's button "Let him ask" does the same by keyboard; nothing with one guardian left, nor on the asker; the one
  *      the host names as next (`next`, owner: "the question should be the same") has a still "Next" over him, never the asker;
  *  12. the spark in the page: it starts where the answer stood, flies towards the asker and is gone within 500 ms; Animacje off or
  *      reduced: no spark.
@@ -167,17 +167,17 @@ for (const [scope, n] of CASES) for (const [w, h] of BANDS) {
     const his = asker === null ? undefined : boxes.filter((b) => b.id === asker)[3];
     const onOther = his === undefined ? [] : boxes.filter((b) => b.id !== asker && Math.min(b.x1, his.x1) - Math.max(b.x0, his.x0) > 0.5 && Math.min(b.y1, his.y1) - Math.max(b.y0, his.y0) > 0.5);
     if (onOther.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: his dots on ${onOther[0].id}`);
-    /* … every dot at least DOT_MIN_PX, at most LIFE_ROWS_ARENA rows; else one bar for all (segments BAR_PX high, one frame each) */
+    /* … every dot at least DOT_MIN_PX, at most LIFE_ROWS_ARENA rows (the tiers: DOT_MIN_TIERS, LIFE_ROWS_TIERS); else one bar for all (segments BAR_PX high, one frame each) */
     const seen = (l) => Math.abs(M.projectAt(L.view, l.x + 0.5, l.y, l.z).x - M.projectAt(L.view, l.x - 0.5, l.y, l.z).x) * (l.h === undefined ? l.d * M.DOT_SEEN / M.DOT_BILL : l.h);
     const marks = d.lights.filter((l) => l.edge !== true), frames = d.lights.filter((l) => l.edge === true);
     if (marks.length !== d.figures.reduce((k, f) => k + f.lives, 0)) bad.push(`${tag} grown ${grown}: ${marks.length} marks for ${d.figures.reduce((k, f) => k + f.lives, 0)} questions`);
-    if (d.bar === null && (d.grid.rows > M.LIFE_ROWS_ARENA || frames.length > 0 || marks.some((l) => seen(l) < M.DOT_MIN_PX - 0.05))) bad.push(`${tag} grown ${grown}: dots ${Math.min(...marks.map(seen)).toFixed(1)} px in ${d.grid.rows} rows`);
+    if (d.bar === null && (d.grid.rows > (L.kind === 'tiers' ? M.LIFE_ROWS_TIERS : M.LIFE_ROWS_ARENA) || frames.length > 0 || marks.some((l) => seen(l) < (L.kind === 'tiers' ? M.DOT_MIN_TIERS : M.DOT_MIN_PX) - 0.05))) bad.push(`${tag} grown ${grown}: dots ${Math.min(...marks.map(seen)).toFixed(1)} px in ${d.grid.rows} rows`);
     if (d.bar !== null && (frames.length !== d.figures.length || marks.some((l) => l.h === undefined || seen(l) < M.BAR_PX - 0.05) || new Set(frames.map((l) => l.d.toFixed(6))).size !== 1)) bad.push(`${tag} grown ${grown}: the bar is not one look for all`);
     const out = boxes.filter((b) => b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > w + 0.5 || b.y1 > h + 0.5);
     if (out.length > 0) bad.push(`${tag} grown ${grown} asker ${asker}: ${out[0].id} outside the band`);
   }
 }
-check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them, his dots over nobody), all inside the band, dots ≥ 8 px in ≤ 2 rows or one bar for all (6 groups × 4 bands × every asker × grown 0/5 × 15 and 33 dots)', bad.slice(0, 6), []);
+check('4 every arena: on the floor, the centre in front, stable, nobody meets anybody (the asker stands in front of them, his dots over nobody), all inside the band, dots ≥ 8 px in ≤ 2 rows (the tiers, 2026-12-26: ≥ 6 px in ≤ 4 rows) or one bar for all (6 groups × 4 bands × every asker × grown 0/5 × 15 and 33 dots)', bad.slice(0, 6), []);
 check('4 the column behind the centre stays free: nobody stands within half a column of x = 0 (two or more guardians)', CASES.filter(([, n]) => n > 1).flatMap(([scope, n]) => { const L = M.arenaLayout(scope, members(n, n > 5), 390, 208); return L.spots.filter((s) => Math.abs(s.x) < L.col * 0.5).map((s) => `${n}:${s.id}`); }), []);
 check('4 one tower: one row on a round floor; up to ARC_MAX (12) the arc (8: two rows); more: the tiers (2026-12-25)', [M.arenaLayout('tower', members(1), 390, 208).rows, M.arenaLayout('tower', members(1), 390, 208).floor.shape.sides, M.ARC_MAX, M.arenaLayout({ sides: 5, star: false }, members(12, true), 390, 208).kind, M.arenaLayout({ sides: 4, star: false }, members(8, true), 1280, 260).kind, M.arenaLayout({ sides: 6, star: false }, members(13, true), 390, 208).kind, M.arenaLayout({ sides: 6, star: false }, members(40, true), 390, 208).kind], [1, 0, 12, 'arc', 'arc', 'tiers', 'tiers']);
 check('4 each guardian on his own plinth outline (a centre of mixed regions)', M.arenaLayout({ sides: 5, star: false }, members(6, true), 390, 208).spots.map((s) => s.shapeKey), ['s3', 's4', 's5', 's3', 's4', 's5']);
@@ -617,7 +617,7 @@ if (findBrowser() === null) {
     const skips0 = await A_('a.skips');
     await tapAt(await A_("a.spot('g1')"));
     await api.sleep(650);
-    check(`11 ${tag} a single ${how} on a guardian: only his chip (with "Let him ask next"), no pick, no skip`, [await A_('a.picks.length'), await api.eval(`document.querySelector('[data-arena-chip]')?.dataset.arenaChip ?? null`), await api.eval(`document.querySelector('[data-arena-pick]')?.textContent ?? null`), (await A_('a.skips')) - skips0], [0, 'g1', 'Let him ask next', 0]);
+    check(`11 ${tag} a single ${how} on a guardian: only his chip (with "Let him ask"), no pick, no skip`, [await A_('a.picks.length'), await api.eval(`document.querySelector('[data-arena-chip]')?.dataset.arenaChip ?? null`), await api.eval(`document.querySelector('[data-arena-pick]')?.textContent ?? null`), (await A_('a.skips')) - skips0], [0, 'g1', 'Let him ask', 0]);
     await shot(`arena-chip-pick-${tag}`);
     await twice(await A_("a.spot('g4')"));
     check(`11 ${tag} a double ${how} on a guardian: he asks next (picked once), his chip closes, nothing skipped`, [await A_('a.picks'), await api.eval(`!document.querySelector('[data-arena-chip]')`), (await A_('a.skips')) - skips0], [['g4'], true, 0]);
@@ -650,7 +650,7 @@ if (findBrowser() === null) {
       await api.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
       await api.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
       await api.sleep(150);
-      check(`11 ${tag} keys: the asker's chip has no pick button; on g1 Tab reaches "Let him ask next" (focus ring, ≥ 44 px), Enter picks him`, [onAsker, focused, await A_('a.picks')], [['g0', true], ['g1', true, true], ['g4', 'g1']]);
+      check(`11 ${tag} keys: the asker's chip has no pick button; on g1 Tab reaches "Let him ask" (focus ring, ≥ 44 px), Enter picks him`, [onAsker, focused, await A_('a.picks')], [['g0', true], ['g1', true, true], ['g4', 'g1']]);
     }
     /* One guardian with lives left (the others came over): nobody is picked, his chip has no such button. */
     await open('en', 'scope=s3&n=5&gave=1,2,3,4&ask=-1&pick=1', view);
@@ -658,7 +658,7 @@ if (findBrowser() === null) {
     await twice(await A_("a.spot('g2')"));
     await tapAt(await A_("a.spot('g0')"));
     await api.sleep(250);
-    check(`11 ${tag} one guardian left with lives: a double ${how} picks nobody (nor one who came over), his chip has no "Let him ask next"`, [await A_('a.picks.length'), await api.eval(`document.querySelector('[data-arena-chip]')?.dataset.arenaChip ?? null`), await api.eval(`!document.querySelector('[data-arena-pick]')`)], [0, 'g0', true]);
+    check(`11 ${tag} one guardian left with lives: a double ${how} picks nobody (nor one who came over), his chip has no "Let him ask"`, [await A_('a.picks.length'), await api.eval(`document.querySelector('[data-arena-chip]')?.dataset.arenaChip ?? null`), await api.eval(`!document.querySelector('[data-arena-pick]')`)], [0, 'g0', true]);
   }
   /* 12. The spark in the page (2026-12-25, the owner's change of W4/W5): from the answer to the asker's dot within 500 ms; none with
      Animacje off or reduced. */

@@ -1049,7 +1049,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       /* 2026-12-18 (round 5) — the map: at levels 1–2 every road very lightly (background); strong only the way shown. */
       const rgFaint = !regions.lanesShown.has(l.section);
       if (rgFaint && !regions.faintLanes) continue;
-      /* 2026-12-25 ("these paths aren't everywhere"): a calm path fades with its distance from the focus (`regions.pathFade`, quarter steps). */
+      /* 2026-12-25 ("these paths aren't everywhere"): a calm path is drawn only round the focus (`regions.pathFade`). */
       const chosenLane = regions.chosenPath != null && (l.section === regions.chosenPath || l.sections.includes(regions.chosenPath));
       const fade = !rgFaint || chosenLane || regions.pathFade === undefined ? 1 : regions.pathFade[scene.trails?.laneTrail[i] ?? -1] ?? 1;
       if (fade <= 0) continue;
@@ -2027,6 +2027,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (a.kind === 'home') at = topOf(HOME_MARK);
       else if (a.kind === 'tower') {
         const d = drawn.find((x) => x.id === a.id); const t0 = topOf(a.id); at = t0 === null ? null : [t0[0], t0[1] - (d?.ry ?? 0)];
+        /* 2026-12-26 — above the banner of a conquered one too (and its star), never over the tower. */
+        const pl = d === undefined ? undefined : scene.places.find((q) => q.id === a.id);
+        if (at !== null && d !== undefined && pl?.conquered === true) at = [at[0], Math.min(at[1], t0![1] - bannerPx(d.rx, v.lift, phone ? 'phone' : 'desktop') - (pl.perfect ? 14 : 4))];
         /* 2026-12-24 (GUARDIANS §3): his guardian stands on the tower — the box and the arrow stand above his lights, never over his head. */
         const g = at === null ? undefined : guardHits.current.slice(0, guardHitsN.current).find((q) => q.tower === a.id && Math.abs(q.fx - at![0]) < 40);
         if (at !== null && g !== undefined) at = [at[0], Math.min(at[1], g.ty - 4)];

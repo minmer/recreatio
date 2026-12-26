@@ -164,8 +164,7 @@ float vnoise(vec2 p) {
     paved     walked (`SceneLane.style === 'walked'`; an attack-conquest never paves) — the same family, paler stone with a firmer, darker
               kerb; far away the cobbles melt into the plain stone colour
   Borders: one continuous cool slate line (h ≈ 245–255°, never brown, stone or orange — orange is the frontier of one's own land), the
-  top level stronger than sub-regions. On ground that still shows the group colours the paths step back (PATH_ON_TINT); on green
-  ground (grass, or what is mine) they show fully. `app-wm-paths-look-check` measures every pair in OKLab, light and dark, also under
+  top level stronger than sub-regions. The paths show fully on every ground. `app-wm-paths-look-check` measures every pair in OKLab, light and dark, also under
   red-green colour blindness. Replaces the lean to orange of 2026-12-20 (PATH_ORANGE).
 */
 export interface PathLook {
@@ -183,15 +182,12 @@ export interface PathLook {
   /** The soft glow on the ground at the thing of the next step. */
   readonly glow: Rgb;
 }
-/** How opaque a path lies on ground that still shows the group colours (on grass and on what is mine: 1). */
-export const PATH_ON_TINT = 0.7;
-/** How opaque the paths that are not part of a choice lie once something is chosen. */
-export const PATH_BACK = 0.3;
 /**
- * 2026-12-24 (the owner: "the paths are very sharp — show them only as propositions") — how opaque a path lies while nothing is chosen
- * (both pictures): a soft offer on the ground; only a chosen tower's own paths and the shown way stand in full.
+ * How opaque the paths lie: on ground that still shows the group colours, beside something chosen, with nothing chosen. 2026-12-26 (the
+ * owner: "no path is shown — they should be normally drawn without transparency") — all three in full, everywhere (they were 0.7, 0.3
+ * and 0.55: together a tenth to a third of a path, which vanished on the bright ground). What is chosen stands out by its width and edge.
  */
-export const PATH_SOFT = 0.55;
+export const PATH_ON_TINT = 1, PATH_BACK = 1, PATH_SOFT = 1;
 /** The kerb's share of a paved path's width (each side). */
 export const KERB_SHARE = 0.2;
 /** Widths in world units (3D ribbons) and the least width on the screen (px) — readable from afar. */

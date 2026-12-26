@@ -137,6 +137,8 @@
     "skip": "Inne pytanie",
     "region": "Wyzwanie: {name}",
     "who": "{name} pyta",
+    "easier": "Najpierw łatwiejsze pytanie, które do tego prowadzi. Potem znów pyta „{name}”.",
+    "easierSame": "Najpierw łatwiejsze pytanie, które do tego prowadzi.",
     "back": "Mapa",
     "backLabel": "Wróć do mapy",
     "left": {

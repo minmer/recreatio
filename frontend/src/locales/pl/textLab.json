@@ -90,5 +90,24 @@
     "markLine": "{name}: dotknij słowa albo przeciągnij od pierwszego do ostatniego słowa. Przewijaj dwoma palcami.",
     "split": "Przetnij tu kawałek na dwa",
     "join": "Scal dwa kawałki w jeden"
+  },
+  "sheet": {
+    "foldAll": "Zwiń wszystkie",
+    "unfoldAll": "Rozwiń wszystkie",
+    "marks": {
+      "one": "{count} zaznaczenie",
+      "few": "{count} zaznaczenia",
+      "many": "{count} zaznaczeń",
+      "other": "{count} zaznaczenia"
+    },
+    "bigger": "Więcej miejsca: {name}",
+    "smaller": "Mniej miejsca: {name}",
+    "grip": "Przesuń {name}: przeciągnij, użyj strzałek albo dotknij, by pokazać przyciski",
+    "move": "Przesuń {name}",
+    "up": "W górę",
+    "down": "W dół",
+    "left": "Do lewej kolumny",
+    "right": "Do prawej kolumny",
+    "table": "Teksty"
   }
 }

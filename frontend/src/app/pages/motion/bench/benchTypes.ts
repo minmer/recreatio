@@ -293,6 +293,13 @@ export interface HandOnObject {
   readonly choices?: Readonly<Record<string, string>>;
 }
 
+/** 2026-12-26 — the smooth zoom of an object: one step nearer or farther, whether there is one, and when that changes. */
+export interface ObjectZoom {
+  readonly by: (step: 1 | -1) => void;
+  readonly can: (step: 1 | -1) => boolean;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
 export interface ObjectViewProps {
   readonly object: BenchObject;
   readonly view: BenchView;
@@ -406,6 +413,11 @@ export interface BenchObject {
   lastMade?(): Address | null;
   /** 2026-12-22 (FRAME, WB-FRAME-18) — the zoom level it opens at (a circuit: 0, everything; a text: 1, reading — the default). */
   readonly zoomStart?: 0 | 1 | 2;
+  /** 2026-12-26 — it zooms SMOOTHLY by itself (a text: the size of its letters): the bench shows − and + instead of the three levels. */
+  readonly zooms?: ObjectZoom;
+  /** 2026-12-26 — where the object keeps its view (the size of the letters, how its sheets lie) for the session: told by the bench
+   *  before it is drawn. View only: never in `snapshot`. Optional. */
+  keepView?(key: string): void;
   /**
    * 2026-12-24 (SCREEN §7) — where a thing stands on the screen (viewport px), so that the bench keeps the one box clear of it and pulses
    * it once ("Show on the bench"). `null`: not drawn now. Optional.

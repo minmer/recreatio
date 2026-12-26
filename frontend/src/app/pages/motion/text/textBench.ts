@@ -25,6 +25,7 @@ import { isExprError, isList, isRecord, makeRecord, newEnv, toNum, truth, type E
 import { wordForm, wordsOf } from '../../../library/words';
 import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, MarkKind, Step, StepName } from '../bench/benchTypes';
 import { segmentAddress, verseOf, wordAt, type TextSource, type TextThing } from './textModel';
+import { clampScale, readLook, START_LOOK, ZOOM, type TableLook } from './textTable';
 import { textStateOf, type TextRun, type TextSeg, type TextState } from './textRun';
 
 export type TextAt =
@@ -96,6 +97,12 @@ export interface TextHost {
   ownsAddress(a: Address): boolean;
   /** 2026-12-24 (SCREEN §9) — what the view asks the learner now (a lifted handle: "tap the word…"); the bench says it (`notice`). */
   tell(text: string | null): void;
+  /** 2026-12-26 — how the learner laid the texts on the table and how large the letters are (`textTable.ts`): a view, never the work. */
+  look(): TableLook;
+  setLook(next: TableLook): void;
+  onLook(hear: () => void): () => void;
+  /** − and + of the bench: the view makes the step (around the middle of what is seen). */
+  onZoomStep(hear: (step: 1 | -1) => void): () => void;
   /** 2026-12-24 (SCREEN §7) — the view says where a thing stands (`rectOf`). */
   onRect(answer: (at: TextAt) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null): () => void;
 }
@@ -575,6 +582,30 @@ export class TextObject implements BenchObject, TextHost {
     if (keptBy(state) !== null) return;
     this.run.load(textStateOf(state));
   }
+  /* -- 2026-12-26 — the view: the table and the letters, for the session --------------------------------------------------------- */
+
+  private table: TableLook = START_LOOK;
+  private tableKey: string | null = null;
+  private readonly lookers = new Set<() => void>();
+  private readonly zoomers = new Set<(step: 1 | -1) => void>();
+  readonly zooms = {
+    by: (step: 1 | -1): void => { for (const f of [...this.zoomers]) f(step); },
+    can: (step: 1 | -1): boolean => clampScale(this.table.scale) !== (step > 0 ? ZOOM.max : ZOOM.min),
+    subscribe: (listener: () => void): (() => void) => this.onLook(listener)
+  };
+  keepView(key: string): void {
+    this.tableKey = key;
+    try { const kept = sessionStorage.getItem(key); if (kept !== null) this.table = readLook(JSON.parse(kept)); } catch { /* as it opens */ }
+  }
+  look(): TableLook { return this.table; }
+  setLook(next: TableLook): void {
+    this.table = next;
+    if (this.tableKey !== null) try { sessionStorage.setItem(this.tableKey, JSON.stringify(next)); } catch { /* only for now */ }
+    for (const f of [...this.lookers]) f();
+  }
+  onLook(hear: () => void): () => void { this.lookers.add(hear); return () => { this.lookers.delete(hear); }; }
+  onZoomStep(hear: (step: 1 | -1) => void): () => void { this.zoomers.add(hear); return () => { this.zoomers.delete(hear); }; }
+
   /** 2026-12-24 (SCREEN §9) — what it asks now (a handle lifted: the next word tapped takes it there), never drawn over itself. */
   private told: string | null = null;
   private readonly hearers = new Set<() => void>();

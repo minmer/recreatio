@@ -28,7 +28,7 @@
 .tx-text { min-width: 0; }
 .tx-head { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--wk-space-1); padding: var(--wk-space-1) 0; background: var(--wk-surface); border-bottom: 1px solid var(--wk-line); font-size: var(--wk-text-sm); font-weight: 700; }
 .tx-v { margin: 0 0 var(--wk-space-2); overflow-wrap: anywhere; }
-.tx-loc { margin-inline-end: var(--wk-space-1); color: var(--wk-ink-2); font-size: var(--wk-text-xs); font-weight: 700; vertical-align: super; line-height: 1; }
+.tx-loc { margin-inline-end: var(--wk-space-1); color: var(--wk-ink-2); font-size: max(var(--wk-text-xs), 0.68em); font-weight: 700; vertical-align: super; line-height: 1; }
 
 /* a word: tall enough for a finger; the marks of the layers on it */
 .tx-w { position: relative; padding-block: 0.2em; cursor: pointer; }
@@ -58,7 +58,7 @@
 @keyframes tx-flash { 50% { background: color-mix(in srgb, var(--wk-accent) 55%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .tx-seg { transition: none; } .tx-seg.is-flash { animation: none; box-shadow: 0 0 0 3px var(--wk-accent); } }
 .tx-hold { white-space: nowrap; }
-.tx-letter { display: inline-grid; place-items: center; min-width: 1.35em; padding: 0 0.15em; margin-inline-end: 0.2em; border-radius: var(--wk-radius-xs); border: 1px solid var(--tx, var(--wk-line-strong)); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-xs); font-weight: 700; line-height: 1.4; }
+.tx-letter { display: inline-grid; place-items: center; min-width: 1.35em; padding: 0 0.15em; margin-inline-end: 0.2em; border-radius: var(--wk-radius-xs); border: 1px solid var(--tx, var(--wk-line-strong)); background: var(--wk-surface); color: var(--wk-ink); font-size: max(var(--wk-text-xs), 0.68em); font-weight: 700; line-height: 1.4; }
 .tx-num { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 0.25em; margin-inline: 0.15em; border-radius: var(--wk-radius-pill); background: var(--wk-ink); color: var(--wk-surface); font-size: var(--wk-text-xs); font-weight: 700; line-height: 1; }
 .tx-num.is-asked { background: var(--wk-surface); color: var(--wk-ink); outline: 1px dashed var(--wk-ink); }
 .tx-noted .ui-icon { width: 0.9em; height: 0.9em; }
@@ -254,3 +254,46 @@
 .txo-lens { position: absolute; top: 0; left: 0; z-index: var(--wk-z-header); max-inline-size: calc(100% - var(--wk-space-2)); overflow: hidden; padding: var(--wk-space-1) var(--wk-space-3); border-radius: var(--wk-radius-pill); background: var(--wk-ink); color: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-md); line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .txo-lens > b { font-weight: 700; }
 .txo-lens-side { opacity: 0.7; }
+
+/* 2026-12-26 — SMOOTH ZOOM (TextView.tsx `scaleTo`): the letters of the words, not of the buttons */
+.txo.is-zoom-1 .tx-text { font-size: calc(1em * var(--txo-k, 1)); }
+
+/* 2026-12-26 — SEVERAL TEXTS AS SHEETS ON A TABLE (textTable.ts, TextSheet.tsx). The bar on top holds "fold all"; it is as high as the
+   bench's circle and small row, which stand on it, so no text runs under them. Each sheet: its head always there, below it the text in a
+   scroller of its own (as tall as --txo-h0/1/2 allow; whole: no limit, the table scrolls). */
+.txo.is-table { padding: 0 var(--wk-space-4) calc(var(--txo-end, 0px) + var(--wk-space-3)); background: var(--wk-sunk); }
+.txo-bar { position: sticky; inset-block-start: 0; z-index: calc(var(--wk-z-header) + 1); display: flex; align-items: center; margin-inline: calc(-1 * var(--wk-space-4)); min-block-size: max(var(--txo-bar-min, 0px), calc(var(--txo-tap) + var(--wk-space-2))); padding-inline: calc(var(--wk-space-4) + var(--txo-lead-w, 0px)) calc(var(--wk-space-4) + var(--txo-trail-w, 0px)); background: var(--wk-sunk); }
+.txo-all { display: inline-flex; align-items: center; gap: var(--wk-space-2); min-block-size: var(--txo-tap); padding: 0 var(--wk-space-3); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; line-height: 1.2; cursor: pointer; }
+.txo-table { position: relative; display: flex; align-items: flex-start; gap: var(--wk-space-4); }
+.txo-column { position: relative; flex: 1 1 0; min-inline-size: 0; display: grid; gap: var(--wk-space-4); align-content: start; }
+.txo-column.is-wide { flex-grow: 2; }
+.txo-column.is-narrow { flex-grow: 0.6; }
+.txo-sheet { position: relative; min-inline-size: 0; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.txo-sheet.is-held { opacity: 0.55; }
+.txo-sheet-head { position: sticky; inset-block-start: var(--txo-bar-h, 0px); z-index: var(--wk-z-header); display: flex; align-items: center; min-block-size: var(--txo-tap); padding-inline-end: var(--wk-space-1); border-radius: var(--wk-radius) var(--wk-radius) 0 0; border-block-end: 1px solid var(--wk-line); background: var(--wk-surface); line-height: 1.3; }
+.txo-sheet.is-folded > .txo-sheet-head { position: static; border-radius: var(--wk-radius); border-block-end: 0; }
+.txo-sheet-h { flex: 1 1 auto; min-inline-size: 0; margin: 0; font: inherit; }
+.txo-sheet-name { display: flex; align-items: center; gap: var(--wk-space-2); inline-size: 100%; min-block-size: var(--txo-tap); padding: var(--wk-space-1) var(--wk-space-3); border: 0; border-radius: var(--wk-radius); background: none; color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); font-weight: 700; text-align: start; cursor: pointer; }
+.txo-sheet-name > .ui-icon { flex: none; }
+.txo-sheet-name[aria-expanded='false'] > .ui-icon { rotate: -90deg; }
+.txo-sheet-title { flex: 0 1 auto; min-inline-size: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.txo-sheet-marks { flex: none; color: var(--wk-ink-2); font-size: var(--wk-text-xs); font-weight: 400; }
+.txo-grip { touch-action: none; cursor: grab; }
+.txo-grip[aria-expanded='true'] { background: var(--wk-accent-soft); }
+.txo-sheet-ways { display: flex; justify-content: flex-end; gap: var(--wk-space-1); padding: var(--wk-space-1); border-block-end: 1px solid var(--wk-line); }
+.txo-sheet-body { position: relative; overflow: hidden auto; padding: var(--wk-space-4) var(--wk-space-4) var(--wk-space-5); touch-action: pan-y; }
+.txo.is-marking .txo-sheet-body { touch-action: none; }
+.txo-sheet.is-size-0 > .txo-sheet-body { max-block-size: var(--txo-h0, 12rem); }
+.txo-sheet.is-size-1 > .txo-sheet-body { max-block-size: var(--txo-h1, 20rem); }
+.txo-sheet.is-size-2 > .txo-sheet-body { max-block-size: var(--txo-h2, 40rem); }
+.txo.is-table.is-lining { padding-inline: var(--wk-space-4); }
+.txo.is-lining .txo-sheet-body { padding-inline: var(--wk-space-5); }
+.txo-sheet-name:focus-visible, .txo-all:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
+/* a sheet on its way: a bar where it would lie; at the right edge a column of its own */
+.txo-sheet.is-drop::before, .txo-column.is-drop::after { content: ''; position: absolute; inset-inline: 0; block-size: var(--wk-space-1); border-radius: var(--wk-radius-pill); background: var(--wk-accent); pointer-events: none; }
+.txo-sheet.is-drop::before { inset-block-start: calc(-1 * var(--wk-space-4) / 2 - var(--wk-space-1) / 2); }
+.txo-column.is-drop::after { inset-block-end: calc(-1 * var(--wk-space-4) / 2 - var(--wk-space-1) / 2); }
+.txo-free { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: 6rem; min-block-size: 12rem; border: 2px dashed var(--wk-accent); border-radius: var(--wk-radius); background: color-mix(in srgb, var(--wk-accent-soft) 80%, transparent); pointer-events: none; }
+.txo-free.is-drop { border-style: solid; background: var(--wk-accent-soft); }
+/* a low screen (a phone on its side): the bar scrolls away with the text */
+@media (max-height: 30rem) { .txo-bar, .txo-sheet-head { position: static; } }

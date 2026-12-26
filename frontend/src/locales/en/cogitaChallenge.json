@@ -111,6 +111,8 @@
     "skip": "Another question",
     "region": "Challenge: {name}",
     "who": "{name} asks",
+    "easier": "First an easier question that leads there. Then “{name}” asks again.",
+    "easierSame": "First an easier question that leads there.",
     "back": "Map",
     "backLabel": "Back to the map",
     "left": {

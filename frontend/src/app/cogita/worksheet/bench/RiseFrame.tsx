@@ -8,7 +8,7 @@
  *          panel is a few lines high
  */
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
@@ -18,6 +18,9 @@ export function RiseFrame({ title, onClose, what, head, foot, children }: {
   readonly head?: ReactNode; readonly foot?: ReactNode; readonly children: ReactNode;
 }) {
   const t = useT();
+  /* 2026-12-26 — another question (or another thing) begins at its first line, however far the one before was scrolled */
+  const body = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => { if (body.current !== null) body.current.scrollTop = 0; }, [title, what]);
   return (
     <section className="wsb-rise" aria-label={title} data-wsb-rise={what}>
       <div className="wsb-rise-head">
@@ -25,7 +28,7 @@ export function RiseFrame({ title, onClose, what, head, foot, children }: {
         {head}
         <button type="button" className="bn-icon" onClick={onClose} aria-label={t('cogitaWorksheet.bench.close')} title={t('cogitaWorksheet.bench.close')} data-wsb-rise-close=""><Icon name="down" /></button>
       </div>
-      <div className="wsb-rise-body">{children}</div>
+      <div ref={body} className="wsb-rise-body">{children}</div>
       {foot != null && foot !== false && <div className="wsb-rise-foot">{foot}</div>}
     </section>
   );

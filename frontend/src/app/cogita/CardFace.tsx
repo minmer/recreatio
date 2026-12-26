@@ -190,6 +190,10 @@ function tapPair(was: Pairing, side: 'l' | 'r', at: number): Pairing {
   return { pairs: without((x, y) => (side === 'l' ? x === at : y === at)), pick: { side, at } };
 }
 
+/** 2026-12-26 — the order a card shows its parts in, kept by whoever shows the SAME open question again later (a challenge's guardian the
+ *  learner comes back to): filled at the first showing, used at every later one. Absent: every showing mixes anew. */
+export interface Arranged { view?: { readonly options: readonly number[]; readonly left: readonly number[]; readonly right: readonly number[]; readonly start: readonly string[] } }
+
 /** 2026-10-31 — die rechte Spalte der Paare: Stelle auf dem Bildschirm → Stelle in der Karte; ab zwei nie gerade gegenüber. */
 const awayOrder = (n: number): number[] => shuffleAway(Array.from({ length: n }, (_, i) => i), Math.random);
 
@@ -240,8 +244,10 @@ const cardNameOf = (card: Card): string => {
   return `${(space >= 16 ? words.slice(0, space) : words.slice(0, 40)).replace(/[\s,;:.!?–—-]+$/u, '')}…`;
 };
 
-export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc, onGraded, hints: lead }: {
+export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc, onGraded, hints: lead, arranged }: {
   card: Card;
+  /** 2026-12-26 — the order of its parts, kept by whoever shows this open question again (`Arranged`). */
+  arranged?: Arranged;
   /**
    * 2026-12-23 (WORKSHEET W10) — a lab question opens as the bench: it tells by which card its answer is graded (the world's
    * constraints, `withSceneKits`), and shows the card's hints one after another (`lead`: those of the card around it).
@@ -297,7 +303,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
    * gespeicherten, oft zeitlichen Folge — ein zweites Mischen hier könnte genau sie zurückbringen). Gegeben wird weiter
    * in den Stellen der Karte — Prüfung und Wortlaut bleiben gleich.
    */
-  const view = useMemo(() => ({
+  const view = useMemo(() => (arranged?.view !== undefined ? arranged.view : {
     options: a.form === 'one' || a.form === 'many' ? shownOrder(a.options.length) : [],
     left: a.form === 'match' ? a.left.map((_l, i) => i) : [],
     right: a.form === 'match' ? awayOrder(a.right.length) : [],
@@ -305,6 +311,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     start: a.form === 'order' ? (a.items.length > 0 ? shuffleAway(a.items, Math.random) : [...a.shown]) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [card.key, card.fingerprint]);
+  if (arranged !== undefined) arranged.view = view;
   /* 2026-12-10 — pictures on the options (`optionDrawings`, in the order of `a.options` — the shown order follows `view.options`). */
   const pictured = (a.form === 'one' || a.form === 'many') && (card.optionDrawings?.some((x) => x !== '') ?? false);
 
@@ -700,8 +707,10 @@ export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; en
 
 /* -- Frage, Antwort, Urteil ------------------------------------------------------------------- */
 
-export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats, onSkip }: {
+export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats, onSkip, arranged }: {
   card: Card;
+  /** 2026-12-26 — the order of its parts, kept while the question waits unanswered (`Arranged`). */
+  arranged?: Arranged;
   /**
    * 2026-11-10 (Eigentümer: „jede Kartenansicht bietet ‚Statistik dieser Karte‘, immer an derselben Stelle mit demselben Zeichen") —
    * die Antworten des Lernenden; ohne sie (kein Lernender) kein Knopf.
@@ -788,7 +797,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       {/* 2026-11-20 (Eigentümer) — eine Rückmeldung zu dieser Karte für die KI, die die Baza baut (nur wer schreibt). */}
       <FeedbackButton lib={lib ?? fbCtx?.lib} target={cardTarget(card)} />
       {stats != null && statsOpen && <div className="cg-card-history cg-face-statsbox" data-card-stats-open=""><CardHistory marks={stats.marks()} {...(stats.spacing === undefined ? {} : { spacing: stats.spacing })} /></div>}
-      {/* 2026-11-12 — zwei Teile (sonst display: contents, wie bisher): im Vollbild der Weltkarte zwei feste Spalten, die Frage bleibt stehen (wmRunFit.ts). */}
+      {/* 2026-11-12 — two parts, `display: contents`: the question, and what the answer adds under it (wmRunFit.ts, QuestionScreen.tsx). */}
       <div className="cg-face-main">
       {head}
       {/* 2026-12-21 — how hard it is, when the author says so. */}
@@ -819,7 +828,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
         </div>
       )}
       {/* Die Antwort bleibt, wo sie war — gesperrt, mit ihren Marken; „Sprawdź” wird an seiner Stelle „Dalej” (2026-10-31). */}
-      <AnswerInput card={card} autoFocus={autoFocus} lang={L} calc={ownCalc} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel}
+      <AnswerInput card={card} autoFocus={autoFocus} {...(arranged === undefined ? {} : { arranged })} lang={L} calc={ownCalc} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel}
         onGraded={onGraded} hints={{ all: hints, shown: hinted, more: () => setHinted((n) => Math.min(hints.length, n + 1)) }} onSubmit={(given) => {
         noteAnswerSource(pressed.current?.isConnected === true ? pressed.current : document.activeElement, card.key);
         const outcome = withHints(checkCard(graded.current ?? card, given, rule), hinted, HINT_COST);

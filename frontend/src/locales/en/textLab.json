@@ -84,5 +84,22 @@
     "markLine": "{name}: tap a word, or drag from the first word to the last. Scroll with two fingers.",
     "split": "Cut the piece in two here",
     "join": "Join the two pieces into one"
+  },
+  "sheet": {
+    "foldAll": "Fold all",
+    "unfoldAll": "Unfold all",
+    "marks": {
+      "one": "{count} mark",
+      "other": "{count} marks"
+    },
+    "bigger": "More room for {name}",
+    "smaller": "Less room for {name}",
+    "grip": "Move {name}: drag it, use the arrow keys, or tap for buttons",
+    "move": "Move {name}",
+    "up": "Move up",
+    "down": "Move down",
+    "left": "Move to the left column",
+    "right": "Move to the right column",
+    "table": "The texts"
   }
 }

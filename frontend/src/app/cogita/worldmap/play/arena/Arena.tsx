@@ -16,12 +16,14 @@
  *              known. A tap on a guardian never skips and never answers; a tap elsewhere closes the box and skips
  *   pick       2026-12-25 (owner: "a double click on the guardian, if there is more than one guardian, in the arena mode should give a
  *              question from this guardian") — `onPick`: a double click or a double tap on a guardian (the same one twice within
- *              PICK_MS) makes him ask next; the same as the button "Let him ask next" in his chip (the keyboard's way). Only while more
+ *              PICK_MS) makes him ask next; the same as the button "Let him ask" in his chip (the keyboard's way). Only while more
  *              than one guardian still holds lives, and only on one who holds some, has not come over and does not ask now.
- *              2026-12-25 (owner: "the question should be the same") — the host's open question stays; `next` names the one picked
+ *              2026-12-25 (owner: "the question should be the same") — 2026-12-26: he asks at once, everyone keeps his own open question
+ *              (the host's `ChallengeRun`); with an answer on the card he asks after it: `next` names the one picked
  *              meanwhile: a small still mark over his dots ("Next", no movement) until he steps forward
  *   dots       his life: light green (taken) and light red (held) dots in the arena's one grid (`arenaModel.livesOver`), never under
- *              8 px; longer lives: one segmented bar for everybody (`arenaLives`). Nobody stands behind the centre (his dots over nobody)
+ *              8 px (2026-12-26, owner: "the dots show me how many questions … 2 rows or more" — the tiers: 6 px, up to 4 rows where
+ *              the room allows); longer lives: one segmented bar for everybody (`arenaLives`). Nobody stands behind the centre (his dots over nobody)
  *   spark      2026-12-25 (the owner's change of W4/W5) — a moment with `spark` (where the answer stood, client px): a small dot in the
  *              answer's colour flies from there to his dot that changes (ARENA_MS.spark), a light page element over the band (it may
  *              leave the band towards the card), placed every frame from the arena's projection; full motion only
@@ -42,7 +44,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useT } from '../../../../core/i18n';
 import { placeAbove } from '../../../../ui/above';
 import {
-  arenaFrame, arenaLayout, arenaPlan, arenaUntil, chipAnchor, guardianAt, momentCounts, takeMoment,
+  arenaFrame, arenaLayout, arenaPlan, arenaUntil, chipAnchor, figureBoxes, guardianAt, momentCounts, takeMoment,
   type ArenaAsk, type ArenaDraw, type ArenaGuardian, type ArenaLayout, type ArenaMoment, type ArenaMotion, type ArenaPlan, type ArenaScope, type ArenaState
 } from './arenaModel';
 import { ArenaFlat } from './ArenaFlat';
@@ -56,6 +58,8 @@ export { arenaPlan, askMs, ARENA_MS, ARENA_TOTAL_MAX } from './arenaModel';
 
 /** Two taps (or clicks) on the same guardian within this many ms: a double tap — he asks next. */
 export const PICK_MS = 500;
+/** The chip's distance to its guardian and to the band's edges (px). */
+const CHIP_GAP = 12, CHIP_EDGE = 6;
 /** Whether a guardian may be picked to ask next: more than one still holds lives, he is one of them, he has not come over, he does not
  *  ask now. */
 export const pickable = (gs: readonly ArenaGuardian[], g: ArenaGuardian | undefined, asking: string | null): boolean =>
@@ -80,7 +84,7 @@ export interface ArenaProps {
   readonly onSkip?: () => void;
   /** performance.now() of the host's own skip: whatever began before it stands at its end. */
   readonly skipAt?: number;
-  /** A guardian picked to ask next (a double click / tap on him, or "Let him ask next" in his chip; only when `pickable`). */
+  /** A guardian picked to ask next (a double click / tap on him, or "Let him ask" in his chip; only when `pickable`). */
   readonly onPick?: (tower: string) => void;
   /** 2026-12-25 — the one picked to ask after the open question (a still mark over his dots); null / absent: nobody. */
   readonly next?: string | null;
@@ -185,7 +189,28 @@ export function Arena(p: ArenaProps) {
     const c = chipRef.current, el = chipEl.current, ld = lastDraw.current;
     if (c === null || el === null) return;
     const a = ld === null ? null : chipAnchor(ld.L, ld.d, c.id);
-    placeAbove(el, a === null ? null : { x: a.x, y: a.y, on: true }, 12, { width: ld?.L.view.w ?? 0, edge: 6 });
+    /*
+      2026-12-26 (the owner: "fix the overlapping") — over him only where there is room: the band stands at the top of the screen, and a
+      chip over a guardian at the back was cut by the window's edge. Else it stands beside him, on the side with more room, inside the
+      band; with no room beside him either (a phone), under his feet.
+    */
+    const roof = CHIP_EDGE;
+    const w = el.offsetWidth, h = el.offsetHeight, W = ld?.L.view.w ?? 0, H = ld?.L.view.h ?? 0;
+    const body = a === null || ld === null || a.y - CHIP_GAP - h >= roof ? [] : figureBoxes(ld.L, ld.d).filter((b) => b.id === c.id);
+    if (a === null || body.length === 0) {
+      delete el.dataset.arenaChipSide;
+      placeAbove(el, a === null ? null : { x: a.x, y: a.y, on: true }, CHIP_GAP, { width: W, edge: CHIP_EDGE });
+      return;
+    }
+    const x0 = Math.min(...body.map((b) => b.x0)), x1 = Math.max(...body.map((b) => b.x1)), y1 = Math.max(...body.map((b) => b.y1));
+    const right = W - x1, side = Math.max(right, x0) >= w + CHIP_GAP + CHIP_EDGE;
+    const left = side ? (right >= x0 ? x1 + CHIP_GAP : x0 - CHIP_GAP - w) : Math.max(CHIP_EDGE, Math.min((x0 + x1) / 2 - w / 2, W - w - CHIP_EDGE));
+    const top = side ? Math.max(roof, Math.min(a.y, Math.max(roof, H - h - CHIP_EDGE))) : y1 + CHIP_EDGE;
+    el.dataset.arenaChipSide = side ? (right >= x0 ? 'right' : 'left') : 'below';
+    el.style.setProperty('--wk-above-tip', side ? (right >= x0 ? '0px' : '100%') : '50%');
+    el.style.setProperty('--wk-above-gap', '0px');
+    el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    el.style.visibility = 'visible';
   };
   /** The mark over the one who asks next: placed like the chip (it stands still: he waits on his plinth). */
   const placeNext = (): void => {

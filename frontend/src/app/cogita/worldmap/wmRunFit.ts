@@ -1,109 +1,109 @@
 /**
- * 2026-11-12 (Eigentümer: „im Vollbild den ganzen freien Platz nehmen und so skalieren, dass sich nach einer Antwort nichts
- * bewegt — alles bleibt sichtbar an seiner Stelle; nicht oben etwas Kleines und darunter alles leer") — EIN TEIL IM VOLLBILD
- * PASST SICH EIN:
+ * 2026-11-12, one column since 2026-12-26 — A PART ON THE FULL SCREEN FITS ITSELF IN:
  * <code>
- *   --run-zoom   der ganze Teil wächst mit dem Fenster (Basis BASE_W × BASE_H, höchstens MAX_ZOOM; nie kleiner als 1)
- *   wide         ist genug Platz (WIDE_MIN breit, WIDE_MIN_H hoch, nach dem Zoom), steht eine Frage in zwei festen Spalten:
- *                links Frage und Antwort (sie bleiben, wo sie sind), rechts, was nach der Antwort kommt (Urteil, Erklärung,
- *                die Statistik der Karte) — rollt in sich, statt die Seite zu verlängern
- *   --face-h     die Höhe der Karte: vom oberen Rand der Karte bis zum unteren Rand des Teils (beides gemessen)
+ *   --run-zoom   the whole part grows with the window (base BASE_W × BASE_H, at most MAX_ZOOM); a long question takes it back until the
+ *                question, its answers and room for what the answer adds (RESERVE) are in the picture, at least MIN_ZOOM
+ *   --face-pad   the free space above a short question
+ *   wide         there is room (WIDE_MIN × WIDE_MIN_H after the zoom): the slides of a flow may use it
  * </code>
- * Gemessen mit ResizeObserver (Fenster) und MutationObserver (eine neue Frage, ein neues Thema darüber) — einmal je Bild.
+ * 2026-12-26 (the owner: "after showing the right answer the display isn't showing the whole … another example of bad layouting") — the
+ * two fixed halves are gone: the left one cut long answers behind "Next", the right one stood empty until the answer, and each scrolled
+ * in itself. A card is ONE centred column, as in the arena and in the stories; only the place itself scrolls. Fitted ONCE per question
+ * (and per window size): the answer changes neither the size nor the place of what stands there; what it adds lies below, and when that
+ * does not fit, the place glides down until its end is in the picture — never past the button that goes on.
  */
 
 import { useEffect, type RefObject } from 'react';
+import { motionLevel } from '../../ui/motion';
 
 const BASE_W = 1000;
 const BASE_H = 700;
 const MAX_ZOOM = 1.5;
 const WIDE_MIN = 860;
 const WIDE_MIN_H = 460;
-/** Unten frei (CSS-Pixel im gezoomten Teil). */
-const BOTTOM = 20;
-/** 2026-12-25 — the card that stands in two columns: not one in a story (`.cg-ep`, one column there — worldmap.css, episode.css). */
-const RUN_FACE = '.cg-face:not(.cg-ep *)';
+/** The least size of a long question (an order with many pieces). */
+const MIN_ZOOM = 0.85;
+/** Room kept free under the answers for the verdict and a short explanation (CSS px in the zoomed part). */
+const RESERVE = 190;
+/** Free space above a short question: at most this. */
+const PAD_MAX = 96;
+/** Free below the end of what the answer added (px on the screen). */
+const BOTTOM = 16;
 
 function runFit(w: number, h: number): { zoom: number; wide: boolean } {
   const zoom = Math.max(1, Math.min(MAX_ZOOM, w / BASE_W, h / BASE_H));
   return { zoom, wide: w / zoom >= WIDE_MIN && h / zoom >= WIDE_MIN_H };
 }
 
-/** So klein darf ein Teil höchstens werden, damit eine lange Frage (eine Reihenfolge mit vielen Teilen) ganz zu sehen ist. */
-const MIN_ZOOM = 0.7;
-/** Der Abstand über der Frage: höchstens so viel (Teil der Höhe), weniger, wenn die Frage den Platz braucht. */
-const PAD_SHARE = 0.09;
-const PAD_MAX = 96;
-
-/*
-  2026-11-12 (Eigentümer: „solche Situationen sind beim Skalieren zu vermeiden" — eine Reihenfolge mit sechs Teilen, „Sprawdź"
-  unter dem Rand) — JE FRAGE EINMAL EINGEPASST: zuerst der Abstand über der Frage weniger, dann der ganze Teil kleiner, bis die
-  linke Spalte (Frage, Antworten, „Sprawdź") ganz zu sehen ist. Danach (die Antwort) bleibt alles, wie es ist — nichts bewegt
-  sich; nur bei einer neuen Frage oder einer anderen Fenstergrösse wird neu eingepasst.
-*/
 export function useRunFit(ref: RefObject<HTMLElement | null>, on: boolean): void {
   useEffect(() => {
     const el = ref.current;
     if (!on || el === null) return undefined;
     let raf = 0;
-    let fitted = '';
-    let zoom = 1, pad = 0;
-    /* Die Höhe der Karte bei diesem Zoom (vom oberen Rand der Karte bis unten, ohne was darunter steht). */
-    const faceHeight = (face: HTMLElement, h: number) => {
-      const box = el.getBoundingClientRect(), fr = face.getBoundingClientRect();
-      const top = fr.top - box.top;
-      const bottomPad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
-      /* Was unter der Karte steht (z. B. „Zacznij od nowa"), bleibt mit im Bild. */
-      const content = face.closest('.cg-wm-runzoom') ?? face;
-      const trailing = Math.max(0, content.getBoundingClientRect().bottom - fr.bottom);
-      const avail = Math.max(240, (h - bottomPad - top - trailing) / zoom - BOTTOM);
-      const next = `${Math.floor(avail)}px`;
-      if (face.style.getPropertyValue('--face-h') !== next) face.style.setProperty('--face-h', next);
+    let fitted = '', shown = '';
+    const setZoom = (z: number) => el.style.setProperty('--run-zoom', z.toFixed(3));
+    /** How high the question stands (screen px) and what is left for it, from the card's upper edge to the end of the place. */
+    const room = (face: HTMLElement, h: number) => {
+      const fr = face.getBoundingClientRect();
+      const top = fr.top - el.getBoundingClientRect().top + el.scrollTop;
+      const pad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+      return { need: fr.height, have: h - top - pad };
     };
-    const apply = (face: HTMLElement | null, h: number) => {
-      el.style.setProperty('--run-zoom', zoom.toFixed(3));
-      if (face === null) return;
-      face.style.setProperty('--main-pad', `${Math.round(pad)}px`);
-      faceHeight(face, h);
+    /** What the answer added is brought into the picture, once per answer. */
+    const reveal = (face: HTMLElement, h: number) => {
+      const after = face.querySelector<HTMLElement>('.cg-face-after');
+      const last = after?.lastElementChild ?? null;
+      const key = after === null || after.childElementCount === 0 || face.querySelector('.is-revealed') === null ? '' : face.dataset.card ?? 'card';
+      if (key === shown) return;
+      shown = key;
+      if (key === '' || last === null) return;
+      const box = el.getBoundingClientRect();
+      const over = last.getBoundingClientRect().bottom + BOTTOM - (box.top + h);
+      if (over <= 0) return;
+      /* Never past the button that goes on (it stands over the verdict). */
+      const next = face.querySelector<HTMLElement>('.cg-answer-actions, .cg-next');
+      const first = next ?? after!.firstElementChild!;
+      const by = Math.min(over, Math.max(0, first.getBoundingClientRect().top - box.top - BOTTOM));
+      if (by > 0) el.scrollBy({ top: by, behavior: motionLevel() === 'full' ? 'smooth' : 'auto' });
     };
     const fit = () => {
       raf = 0;
-      /*
-        2026-11-14 (Eigentümer: „das Neuskalieren und der verdeckte ‚Dalej' kommen davon, dass sich beim Antworten die Grösse ändert") —
-        gemessen OHNE die Bildlaufleiste: erscheint sie nach einer Antwort (Urteil, Erklärung), änderte sich sonst die Breite, und der
-        ganze Teil skalierte neu (die Antwort sprang, „Dalej" rutschte nach unten). Die Leiste hat ihren Platz ohnehin (scrollbar-gutter).
-      */
-      /* Mit dem freigehaltenen Platz der Leiste (scrollbar-gutter: stable) ist die Innenbreite fest — und nie breiter als der Teil (sonst rollte er seitwärts). */
+      /* The inner width without the scroll bar (its room is always kept: scrollbar-gutter), so a bar appearing never rescales. */
       const w = el.clientWidth, h = el.clientHeight;
       if (w === 0 || h === 0) return;
       const base = runFit(w, h);
-      if (base.wide) el.setAttribute('data-run-wide', ''); else el.removeAttribute('data-run-wide');
-      const face = el.querySelector<HTMLElement>(RUN_FACE);
-      if (face === null || !base.wide) {
-        zoom = base.zoom;
-        el.style.setProperty('--run-zoom', zoom.toFixed(3));
-        face?.style.removeProperty('--face-h');
+      el.toggleAttribute('data-run-wide', base.wide);
+      const face = el.querySelector<HTMLElement>('.cg-face');
+      if (face === null || face.closest('.cg-ep') !== null) {
+        /* A story keeps one size from slide to question (its reading column). */
+        setZoom(base.zoom);
         fitted = '';
+        if (face === null) shown = ''; else reveal(face, h);
         return;
       }
       const key = `${face.dataset.card ?? ''}|${w}x${h}`;
-      /* Dieselbe Frage: nur die Höhe nachführen (etwas darüber oder darunter änderte sich), Zoom und Abstand bleiben. */
-      if (key === fitted) { faceHeight(face, h); return; }
-      fitted = key;
-      zoom = base.zoom;
-      pad = Math.min(PAD_MAX, h * PAD_SHARE) / zoom;
-      apply(face, h);
-      for (let i = 0; i < 6; i += 1) {
-        const main = face.querySelector<HTMLElement>('.cg-face-main');
-        if (main === null) break;
-        const over = main.scrollHeight - main.clientHeight;
-        if (over <= 1) break;
-        if (pad > 0) { pad = Math.max(0, pad - over - 2); apply(face, h); continue; }
-        if (zoom <= MIN_ZOOM) break;
-        zoom = Math.max(MIN_ZOOM, zoom * (main.clientHeight / main.scrollHeight) * 0.98);
-        apply(face, h);
+      if (key !== fitted) {
+        fitted = key;
+        el.scrollTop = 0;
+        let zoom = base.zoom;
+        face.style.setProperty('--face-pad', '0px');
+        setZoom(zoom);
+        for (let i = 0; i < 4 && zoom > MIN_ZOOM; i += 1) {
+          const { need, have } = room(face, h);
+          /* Room for the verdict takes the zoom back to 1; only the question itself may take it below. */
+          const want = need + (zoom > 1 ? RESERVE * zoom : 0);
+          if (want <= have) break;
+          const next = Math.max(zoom > 1 ? 1 : MIN_ZOOM, zoom * (have / want) * 0.99);
+          if (next === zoom) break;
+          zoom = next;
+          setZoom(zoom);
+        }
+        const { need, have } = room(face, h);
+        const free = Math.max(0, have - need - RESERVE * zoom);
+        face.style.setProperty('--face-pad', `${Math.round(Math.min(PAD_MAX, free / 2 / zoom))}px`);
+        face.dataset.runZoom = zoom.toFixed(2);
       }
-      face.dataset.runZoom = zoom.toFixed(2);
+      reveal(face, h);
     };
     const ask = () => { if (raf === 0) raf = requestAnimationFrame(fit); };
     const ro = new ResizeObserver(ask);

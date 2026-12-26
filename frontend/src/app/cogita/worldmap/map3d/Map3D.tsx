@@ -34,11 +34,12 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
+import { BANNER_MIN_PX, BANNER_POLE, PLAZA_R } from './m3Banner';
 import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
-import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
+import { mouseOrbit, twoFinger, twoStarted, type Finger } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
 import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, WalkClock, type M3Walker, type WalkerLead } from './m3Walkers';
@@ -163,9 +164,9 @@ interface Gesture {
   readonly touch: boolean;
   /** r8 Part 3: the ground point the gesture holds (x, y, height) — the pivot of a turn, the grabbed point of a pan. */
   readonly pivot?: Vec3;
-  /** Two fingers: where they started, and the gesture's kind once decided (`m3Gesture.twoModeOf`). */
+  /** Two fingers: where they started, and whether they have moved (`m3Gesture.twoStarted`). */
   readonly fingers?: readonly [Finger, Finger];
-  mode?: TwoMode | null;
+  began?: boolean;
 }
 
 /**
@@ -790,7 +791,22 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (b !== undefined) p = projectGround(M, v, b.x, b.y, groundAt(m, b.x, b.y, amp) + TOWER_CAP * 2);
     } else if (a.kind === 'tower') {
       const tw = m.towers.get(a.id);
-      if (tw !== undefined) p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
+      if (tw !== undefined) {
+        const top = groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP;
+        p = projectGround(M, v, tw.x, tw.y, top);
+        /*
+          2026-12-26 (the owner: "show the panel a little bit higher so it isn't covering the tower itself") — above EVERYTHING of the
+          tower as it is seen: the far rim of its top (from above it lies higher in the picture than the middle), the banner of a
+          conquered one (never shorter than BANNER_MIN_PX) with its star.
+        */
+        if (p.w > 0) {
+          let up = p.y;
+          const r = tw.r * (tw.conquered ? PLAZA_R : 1);
+          for (let i = 0; i < 8; i += 1) { const q = projectGround(M, v, tw.x + r * Math.cos((i * Math.PI) / 4), tw.y + r * Math.sin((i * Math.PI) / 4), top); if (q.w > 0) up = Math.min(up, q.y); }
+          if (tw.conquered) up = Math.min(up, projectGround(M, v, tw.x, tw.y, top + BANNER_POLE * tw.r * 1.1).y, p.y - BANNER_MIN_PX[tierRef.current] - 4) - (tw.perfect ? 8 : 0);
+          p = { ...p, y: up };
+        }
+      }
       /* 2026-12-24 (GUARDIANS §3): his guardian stands on the tower — the box and the arrow stand above his lights, never over his head. */
       const g = p === null ? undefined : guardSpots.current.slice(0, guardN.current).find((q) => q.tower === a.id && Math.abs(q.fx - p!.x) < 40);
       if (p !== null && g !== undefined) p = { ...p, y: Math.min(p.y, g.ty - 4) };
@@ -1330,7 +1346,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (pts.length >= 2) {
       const a = pts[0]!, b = pts[1]!;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      gesture.current = { kind: 'two', cam: c, x: mx, y: my, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), moved: 99, t0: performance.now(), touch: true, pivot: pivotAt(c, mx, my), fingers: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], mode: null };
+      gesture.current = { kind: 'two', cam: c, x: mx, y: my, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), moved: 99, t0: performance.now(), touch: true, pivot: pivotAt(c, mx, my), fingers: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }] };
     } else {
       const orbit = e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey || e.shiftKey);
       /* r8 Part 3: a turn pivots on the ground under the cursor; a pan holds the ground under the finger (at its own height). */
@@ -1354,12 +1370,12 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const pts = [...pointers.current.values()];
       if (pts.length < 2) return;
       const a = pts[0]!, b = pts[1]!;
-      /* r8 Part 3 (m3Gesture): both fingers up or down together tilt; otherwise turn with the fingers + pinch + pan, about the ground under them. */
+      /* m3Gesture (2026-12-26): turn, tilt, pinch and pan at once, about the ground under them. */
       const f0 = g.fingers, P0 = g.pivot;
       if (f0 === undefined || P0 === undefined) return;
-      if (g.mode == null) g.mode = twoModeOf(f0[0], f0[1], a, b);
-      if (g.mode == null) return;
-      setCam(twoFinger(g.cam, v, m.span, L, P0, g.mode, f0[0], f0[1], a, b));
+      if (g.began !== true && !twoStarted(f0[0], f0[1], a, b)) return;
+      g.began = true;
+      setCam(twoFinger(g.cam, v, m.span, L, P0, f0[0], f0[1], a, b));
       return;
     }
     g.moved = Math.max(g.moved, Math.hypot(x - g.x, y - g.y));

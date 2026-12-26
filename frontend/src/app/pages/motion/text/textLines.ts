@@ -138,6 +138,58 @@ export function routeLinks(links: readonly LinkToDraw[], o: RouteOptions): LinkR
   return out;
 }
 
+/* -- 2026-12-26 — links between two sheets of the table (`textTable.ts`) ------------------------------------------------------ */
+
+/** One end of a link that goes from sheet to sheet (px of the table). */
+export interface AcrossEnd {
+  /** The left and right edge of its sheet. */
+  readonly l: number;
+  readonly r: number;
+  /** Its words on one line, when they are seen; else null: the sheet is folded, or the words are scrolled out of it. */
+  readonly line: LineBox | null;
+  /** Where the line touches the sheet's edge when the words are not seen. */
+  readonly y: number;
+}
+export interface AcrossLink { readonly id: string; readonly ends: readonly [AcrossEnd, AcrossEnd] }
+
+/**
+ * A link between two sheets runs in the free strip between the columns (sheets in one column: in the strip beside it), never over the
+ * words of either: out of its word into the gap of its line, along the gap to the strip, up or down it, and in again the same way.
+ */
+export function routeAcross(links: readonly AcrossLink[], o: { readonly lh: number; readonly gap: number }): LinkRoute[] {
+  return links.map(({ id, ends }, k) => {
+    const [a, b] = ends;
+    const midOf = (e: AcrossEnd): number => (e.line === null ? e.y : cy(e.line));
+    const [u, w] = midOf(a) <= midOf(b) ? [a, b] : [b, a];
+    const off = ((k % 3) - 1) * (o.gap / 4);
+    let x: number;
+    if (u.r <= w.l) x = (u.r + w.l) / 2;
+    else if (w.r <= u.l) x = (w.r + u.l) / 2;
+    else {
+      const from = (e: AcrossEnd): number => (e.line === null ? (e.l + e.r) / 2 : (e.line.l + e.line.r) / 2);
+      x = from(u) + from(w) <= u.l + u.r ? Math.min(u.l, w.l) - o.gap / 2 : Math.max(u.r, w.r) + o.gap / 2;
+    }
+    x += off;
+    /* from the word (or the sheet's edge) to the strip */
+    const out = (e: AcrossEnd, below: boolean): [number, number][] => {
+      if (e.line === null) return [[x < (e.l + e.r) / 2 ? e.l : e.r, e.y], [x, e.y]];
+      const mx = (e.line.l + e.line.r) / 2;
+      const gy = cy(e.line) + (below ? 1 : -1) * (o.lh / 2) + off / 2;
+      return [[mx, below ? e.line.b : e.line.t], [mx, gy], [x, gy]];
+    };
+    const pts: [number, number][] = [...out(u, true), ...out(w, midOf(w) - midOf(u) < o.lh).reverse()];
+    const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);
+    return {
+      id,
+      d: pts.map((q, i) => `${i === 0 ? 'M' : 'L'}${round(q[0])} ${round(q[1])}`).join(' '),
+      pts: pts.map((q) => [round(q[0]), round(q[1])] as const),
+      ends: [pts[0]!, pts[pts.length - 1]!],
+      mid: [round(x + 9), round((pts[0]![1] + pts[pts.length - 1]![1]) / 2)],
+      box: { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }
+    };
+  });
+}
+
 /** How far a point lies from a route (px): the nearest of its straight pieces. */
 export function distanceTo(route: Pick<LinkRoute, 'pts'>, x: number, y: number): number {
   let best = Infinity;

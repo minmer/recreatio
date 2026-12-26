@@ -426,8 +426,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       trodden   not walked yet — brown earth (a laboratory's road from a tower not yet conquered too)
       paved     walked (`SceneLane.style === 'walked'`; an attack-conquest never paves) — light stone with a kerb (Start's roads, a
                 laboratory's open road)
-    Nothing chosen: every path in full, stepping back only where the ground still shows group colours (`onTint`: on grass and on what
-    is mine fully). Once something is chosen (a tower, a route, a flow) the paths that are not part of it step back (PATH_BACK); the
+    Every path lies in full (2026-12-26, the owner: "normally drawn without transparency"; PATH_SOFT, PATH_ON_TINT and PATH_BACK are 1); the
     shown way keeps its material, full and a little wider, with a gold edge; the chosen path (`layer.chosenPath`, its box open) keeps
     its material, wider, with a light edge. The station keeps its own colours (traces), the two states as dashed and solid.
     Replaces r9's see-through paths (QUIET 0.25) and the lean to one orange (2026-12-20).
@@ -459,7 +458,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     `scene.trails` (the region map, `rgTrails.ts`) every strand of ground is ONE ribbon for every road and lane on it: a shared trunk
     never darkens by overlapping see-through ribbons, and it is a little wider (TRUNK_K) where several paths share it. A strand takes
     the strongest of what runs on it — shown or chosen if any is (a chosen tower's own path keeps its whole trunk in full), paved if
-    any is walked, the least faded (`layer.pathFade`: calm paths fade away from the focus) — and is tapped as the chosen pickable
+    any is walked, drawn if any is (`layer.pathFade`: calm paths only round the focus) — and is tapped as the chosen pickable
     lane, else the shown one, else the first. The station and hosts without trails draw every road and lane as its own ribbon.
     Start's roads and the harbours' are paved; a laboratory's road from a tower not yet conquered is trodden (2026-12-23, ledger L9).
   */
@@ -497,18 +496,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       ribbons.push({ ...r, paths: on.map((x) => x.id) });
     });
   }
-  /* 2026-12-25: the calm stories from their net (`layer.routeStrands`), every stretch once — faded round the focus, a shared trunk wider;
-     tapped as the first story on it that answers a tap now. The station keeps one ribbon per route. */
-  const byStrands = !station && layer.routeStrands !== undefined;
-  if (byStrands) layer.routeStrands!.forEach((st, n) => {
-    const id = st.ids.find((x) => pickable(x));
-    const r = path(`rstrand:${n}`, 'route', st.points, false, false, false, 2, id === undefined ? null : { kind: 'route', id }, st.fade, st.ids.length > 1 ? TRUNK_K : 1);
-    ribbons.push({ ...r, paths: st.ids });
-  });
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     const chosen = chosenPath !== null && rt.id === chosenPath;
-    if (byStrands && !rt.strong && !chosen && rt.net !== undefined) continue;
     const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = pickable(rt.id) ? { kind: 'route' as const, id: rt.id } : null;
     /* A route not chosen is a path like every other (trodden: a story's way says nothing of what was walked); a strong one shows its own colour. */
     if (!rt.strong) { ribbons.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }

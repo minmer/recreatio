@@ -293,7 +293,7 @@
 .cg-prompt.is-lines { text-align: left; }
 /* 2026-10-18 — die Karte mittig: Frage, Antwort, Urteil und „Dalej" in der Mitte; die Wahlmöglichkeiten in einer mittigen Spalte. */
 .cg-face { justify-self: center; text-align: center; }
-/* 2026-11-12 — die zwei Teile einer Karte zählen sonst nicht (im Vollbild der Weltkarte: zwei Spalten, worldmap.css). */
+/* 2026-11-12 — die zwei Teile einer Karte zählen nicht: eine Spalte, überall. */
 .cg-face-main, .cg-face-after { display: contents; }
 .cg-face .cg-answer, .cg-face .cg-options { width: 100%; max-width: 34rem; margin-inline: auto; }
 .cg-face .cg-answer .cg-row, .cg-face .wk-actions { justify-content: center; }

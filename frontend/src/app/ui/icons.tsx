@@ -119,7 +119,12 @@ export const ICON_PATHS = {
   chart: <><path d="M3 3v18h18" /><path d="m7 15 4-5 3 3 5-7" /></>,
   /* -- 2026-12-25 (a text on the bench: cut a piece in two, join two pieces into one) -- */
   cut: <><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9" /><path d="M14.5 14.5 20 20" /><path d="M8.1 8.1 12 12" /></>,
-  join: <><path d="M2 12h6" /><path d="M22 12h-6" /><path d="M12 3v18" /><path d="m5 9 3 3-3 3" /><path d="m19 9-3 3 3 3" /></>
+  join: <><path d="M2 12h6" /><path d="M22 12h-6" /><path d="M12 3v18" /><path d="m5 9 3 3-3 3" /><path d="m19 9-3 3 3 3" /></>,
+  /* -- 2026-12-26 (the texts of the bench as sheets on a table: move, more room, less room) -- */
+  grip: <><circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" /></>,
+  taller: <><path d="m7 8 5-5 5 5" /><path d="m7 16 5 5 5-5" /><path d="M12 3v18" /></>,
+  lower: <><path d="m7 4 5 5 5-5" /><path d="m7 20 5-5 5 5" /></>,
+  ahead: <path d="M5 12h14m-7-7 7 7-7 7" />
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICON_PATHS;

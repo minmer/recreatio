@@ -25,7 +25,7 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
-import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_BACK, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 import { basins2D } from './basinClock';
 import type { RouteNet } from './rgView';
@@ -143,11 +143,9 @@ export interface RegionLayer {
   readonly faintLanes: boolean;
   /**
    * 2026-12-25 ("these paths aren't everywhere", `rgView.trailFadeOf`) — per trail (`island.trails`: a lane's `scene.trails.laneTrail`, a
-   * road's `trail`) how strongly its calm path lies: 1 in the focused region, quarter steps further away, 0 not drawn. Absent: all 1.
+   * road's `trail`) whether its path is drawn: 1 in and round the focused region, 0 further away. Absent: all 1.
    */
   readonly pathFade?: readonly number[];
-  /** 2026-12-25 — the calm stories' lines, each stretch once (`rgView.routeStrandsOf`): the stories on it and its fade round the focus. Absent: per route. */
-  readonly routeStrands?: readonly { readonly points: readonly number[]; readonly ids: readonly string[]; readonly fade: number }[];
   /** 2026-12-25 (owner) — stories and laboratories not open to the learner yet: their own symbol with the closed badge (`drawClosedBadge`: the lock on a disc). */
   readonly closed?: ReadonlySet<string>;
   /** 2026-12-25 — where each story of the focus begins whose sign is drawn nowhere else here (drawn only while it is `closed`). */
@@ -714,7 +712,7 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   if (layer.roads.length > 0) {
     /* 2026-12-24 (order §5): roads are paths of the two states — paved (Start's, a laboratory's open road), trodden (a laboratory's road
        from a tower not yet conquered, 2026-12-23 "overgrown"). */
-    /* 2026-12-25: along the trails (`rgTrails.ts`), fading with their distance from the focus like the lanes (`layer.pathFade`). */
+    /* 2026-12-25: along the trails (`rgTrails.ts`), as far round the focus as the lanes (`layer.pathFade`). */
     const byFade = new Map<number, { readonly paved: Path2D; readonly trodden: Path2D }>();
     for (const r of layer.roads) {
       const fade = r.trail === undefined ? 1 : layer.pathFade?.[r.trail] ?? 1;
@@ -727,9 +725,9 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   }
 }
 
-/** 2026-12-24 (order §5): how strongly the paths lie — on the 2D land the group colours always show (PATH_ON_TINT); once something is chosen the rest steps back. */
+/** How strongly the paths lie (`m3Own`): on the 2D land the group colours always show (PATH_ON_TINT); once something is chosen the rest at PATH_BACK. */
 export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'routes'>): number =>
-  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? Math.min(PATH_ON_TINT, 0.35) * 0.8 : PATH_ON_TINT * PATH_SOFT;
+  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? PATH_ON_TINT * PATH_BACK : PATH_ON_TINT * PATH_SOFT;
 
 /**
  * 2026-12-24 (order §5) — THE TWO PATH MATERIALS in the 2D picture (screen paths; the same numbers as the 3D ribbons, `m3Own.pathLook`):
@@ -799,17 +797,6 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
   const signs: { id: string; box: ScreenBox }[] = [];
   const lines: { id: string; segs: [number, number, number, number][] }[] = [];
   const order = [...layer.routes].sort((a, b) => Number(a.strong) - Number(b.strong));
-  /* 2026-12-25: the calm stories from their net, every stretch once — fading round the focus, a shared trunk a little wider. */
-  if (layer.routeStrands !== undefined) {
-    const groups = new Map<string, { readonly path: Path2D; readonly fade: number; readonly wide: number }>();
-    for (const st of layer.routeStrands) {
-      const wide = st.ids.length > 1 ? TRUNK_2D : 1, key = `${st.fade}|${wide}`;
-      let g = groups.get(key);
-      if (g === undefined) { g = { path: new Path2D(), fade: st.fade, wide }; groups.set(key, g); }
-      screenPath(g.path, v, st.points);
-    }
-    for (const g of [...groups.values()].sort((a, b) => a.fade - b.fade || a.wide - b.wide)) strokePaths(ctx, pal, g.path, null, pathWeight(layer) * g.fade, false, g.wide);
-  }
   for (const rt0 of order) {
     const rt = rt0.role === true ? { ...rt0, colour: darkOn(rt0.colour, pal) } : rt0;
     if (rt.points.length < 4) continue;
@@ -831,7 +818,7 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
     if (rt.strong) {
       ctx.strokeStyle = rgbCss(chosen ? pathLookOn(pal).chosenEdge : haloOn(pal)); ctx.lineWidth = chosen ? 10 : 7.5; ctx.stroke(path);
       ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = chosen ? 5.5 : 4; ctx.stroke(path);
-    } else if (chosen || layer.routeStrands === undefined || rt.net === undefined) {
+    } else {
       /* 2026-12-24 (order §5): a route not chosen is a path like every other — trodden earth (a story's way says nothing of what was walked). */
       strokePaths(ctx, pal, path, null, pathWeight(layer), chosen);
     }

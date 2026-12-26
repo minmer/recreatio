@@ -28,8 +28,11 @@
  *              on the card is taken on) and the host's map comes back at once (`onClose`, no end page)
  *   pick       2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — the host's
  *              `pick` (a double click / tap on a guardian in its arena, or his chip's button): he asks next (preferGuardian).
- *              2026-12-25 (owner: "the question should be the same") — the open question never changes by a pick: he asks after
- *              its answer and "Dalej" (the host marks him meanwhile); the one asking now cannot be picked; during a moment at once
+ *              2026-12-26 (owner: "double clicking … should give me the possibility to get a question from this specific guardian …
+ *              always the same question of this guardian, even if switching to the 1st, the 2nd, the 3rd and returning") — he asks AT
+ *              ONCE; the question left open waits at its guardian: everyone keeps his question (`kept`: the same card, the same order
+ *              of its options) until it is answered, so a double click never swaps a question for another one. With an answer on the
+ *              card he asks after "Dalej" (the host marks him meanwhile); the one asking now cannot be picked
  *   end        all came over: calm, the learner's own time · a retreat from the host or tries spent: what is won, at most
  *              two close lines ("Isaak: only 1 question was missing."), the first button learns exactly what was missing, the time
  *   repeat     2026-12-25 (owner) — a repetition round (target `repeat`): the same screen and flow with only the guardians who have
@@ -46,7 +49,7 @@ import { useT, type Lang, type T } from '../../../core/i18n';
 import { newId } from '../../../core/ids';
 import { useCardsAhead } from '../../ahead';
 import type { Card } from '../../cardBasics';
-import { storedGiven } from '../../CardFace';
+import { storedGiven, type Arranged } from '../../CardFace';
 import type { Outcome } from '../../check';
 import { gradeOf } from '../../knowness';
 import type { Learner } from '../../learn';
@@ -55,7 +58,7 @@ import { ownLast, pickVariant } from '../../variants';
 import { VIA, type ModelState, type ModelWorld } from '../model';
 import {
   answerChallenge, chooseMode, gaveWayWrites, GROUP_MAX, guardianTone, lifeOf, nextAsk, preferGuardian, queueGroup, retreat, skipAsk,
-  standingIn, startChallenge, takeQueued, triesSpent,
+  standingIn, startChallenge, stillAsks, takeQueued, triesSpent,
   type AnswerEffect, type ChallengeGroup, type ChallengeMode, type ChallengeState, type ChallengeTarget, type ChallengeWorld
 } from '../model/challenge';
 import { brightOf, fmtTime } from './challengeBox';
@@ -182,7 +185,7 @@ export interface ChallengeRunProps {
   /** Back to the map (the end page's button, and "‹ Map" / Escape during the questions). */
   readonly onClose: () => void;
   /**
-   * 2026-12-25 (owner) — a guardian picked in the host's arena (a double click / tap, or his chip's button) asks next; `n` changes
+   * 2026-12-25 (owner) — a guardian picked in the host's arena (a double click / tap, or his chip's button) asks now; `n` changes
    * with every pick (the same guardian twice counts twice).
    */
   readonly pick?: { readonly tower: string; readonly n: number };
@@ -198,7 +201,8 @@ export interface ChallengeRunProps {
 }
 
 type Ask = NonNullable<ReturnType<typeof nextAsk>>;
-interface Shown { readonly n: number; readonly ask: Ask; readonly card: Card | null }
+/** A question on the screen; `arranged`: the order its card showed its options in (kept while the question waits at its guardian). */
+interface Shown { readonly n: number; readonly ask: Ask; readonly card: Card | null; readonly arranged: Arranged }
 interface End {
   readonly how: 'done' | 'retreat' | 'tries';
   readonly won: readonly string[];
@@ -278,6 +282,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const endRef = useRef<End | null>(null);
   const [coming, setComing] = useState<Ask | null>(null);
   const variants = useRef(new Set<string>());
+  /** 2026-12-26 — the question each guardian asked and that is not answered yet: he asks it again until it is. */
+  const kept = useRef(new Map<string, Shown>());
   const alive = useRef(true);
   const started = useRef(false);
   /** The guardian standing at the centre now (the host's arena): the same one asking again does not step again. */
@@ -327,7 +333,10 @@ export function ChallengeRun(p: ChallengeRunProps) {
     if (s.queued !== null) { s = takeQueued(s); setCs(s); }
     const a = s.done ? null : nextAsk(world, s);
     if (a === null) { finish('done', s); return; }
-    const next: Shown = { n: (shownRef.current?.n ?? 0) + 1, ask: a, card: cardFor(a.group) };
+    const had = kept.current.get(a.tower);
+    const next: Shown = had !== undefined && stillAsks(world, s, had.ask) ? { ...had, n: (shownRef.current?.n ?? 0) + 1 }
+      : { n: (shownRef.current?.n ?? 0) + 1, ask: a, card: cardFor(a.group), arranged: {} };
+    if (next.card !== null) kept.current.set(a.tower, next);
     /* He steps to the centre (the host's arena) before his question comes; the card is away meanwhile. */
     const step = askRef.current;
     if (step !== undefined && atCentre.current !== a.tower && atOnce) void step(a.tower, s).catch(() => undefined);
@@ -336,6 +345,9 @@ export function ChallengeRun(p: ChallengeRunProps) {
       setAway(true);
       try { await step(a.tower, s); } catch { /* he asks anyway */ } finally { busy.current = false; }
       if (!alive.current || endRef.current !== null) return;
+      /* 2026-12-26 — another one picked while he walked to the centre: that one asks. */
+      const to = csRef.current!.prefer;
+      if (to !== null && to !== a.tower) { atCentre.current = a.tower; return goOn(csRef.current!, true); }
     }
     atCentre.current = a.tower;
     shownRef.current = next;
@@ -489,6 +501,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const s0 = csRef.current;
     if (q === null || s0 === null || q.card === null || answeredRef.current !== null || endRef.current !== null) return;
     const card = q.card;
+    kept.current.delete(q.ask.tower);
     const right = gradeOf(o.correctness) === 'correct';
     setAnswered(right ? 'right' : 'wrong');
     learner.record(card, o.correctness, { via: repeat ? VIA.repeat(s0.id) : VIA.challenge(s0.id), ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
@@ -536,11 +549,12 @@ export function ChallengeRun(p: ChallengeRunProps) {
   };
 
   /* 2026-12-25 (owner: "after double-clicking of a guardian, the question should be the same, so that there's not the possibility to
-     change the question by double-clicking the guardian") — a guardian picked in the host's arena only decides who asks NEXT: the
-     open question (its card, its variant, its order of options) never changes; he asks after its answer and "Dalej" (the preference
-     waits in the state, or in the answer's state when one is on the card). A pick of the one who asks now does nothing. During a
-     moment the host ends it with { prefer } instead (he steps forward at once). An answer just given reaches the run after its verdict
-     is painted (CardFace `afterPaint`): the pick is decided after that picture too, so it lands in the answer's state. */
+     change the question by double-clicking the guardian"), 2026-12-26 (owner: a double click gives his question; coming back to the
+     first one gives the first one's same question) — a guardian picked in the host's arena asks at once; the open question waits at its
+     guardian unanswered (`kept`: its card, its variant, its order of options) and comes back with him. With an answer on the card he
+     asks after "Dalej" (the preference waits in the answer's state). A pick of the one who asks now does nothing. During a moment the
+     host ends it with { prefer } instead. An answer just given reaches the run after its verdict is painted (CardFace `afterPaint`):
+     the pick is decided after that picture too, so it lands in the answer's state. */
   const pickN = useRef(p.pick?.n ?? 0);
   useEffect(() => {
     const pk = p.pick;
@@ -549,9 +563,10 @@ export function ChallengeRun(p: ChallengeRunProps) {
     afterPaint(() => {
       if (!alive.current || endRef.current !== null || leaving.current) return;
       if (!busy.current && shownRef.current?.ask.tower === pk.tower) return;
-      took({ prefer: pk.tower });
+      if (!took({ prefer: pk.tower })) return;
       const pd = pending.current;
       if (pd !== null) setComing(pd.next.done ? null : nextAsk(world, takeQueued(pd.next)));
+      else if (!busy.current && shownRef.current !== null) void goOn(csRef.current!, true);
     });
   }, [p.pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps -- every pick once
 
@@ -622,10 +637,13 @@ export function ChallengeRun(p: ChallengeRunProps) {
   const name = nameOf(shown.ask.tower);
   const { warm, ...figure } = guardianWho(world, cs, shown.ask.tower);
   const count = figure.lights ?? 0;
-  const whoLine = [t('cogitaChallenge.ask.left', { count }), warm > 0 ? t('cogitaArena.chip.strength', { count: warm }) : ''].filter((x) => x !== '').join(' · ');
+  /* 2026-12-26 — after a wrong answer another guardian may ask first: the line says why he is here and who comes back. */
+  const from = shown.ask.easier;
+  const easier = from === undefined ? '' : from === shown.ask.tower ? t('cogitaChallenge.ask.easierSame') : t('cogitaChallenge.ask.easier', { name: nameOf(from) });
+  const whoLine = easier !== '' ? easier : [t('cogitaChallenge.ask.left', { count }), warm > 0 ? t('cogitaArena.chip.strength', { count: warm }) : ''].filter((x) => x !== '').join(' · ');
   return (
     <div className="cg-ch-run" ref={runEl} data-ch-run="ask" data-ch-answered={answered ?? undefined}>
-      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} away={away} hold={hold}
+      <QuestionScreen figure={figure} ask={`${runId}:${shown.n}`} card={shown.card} arranged={shown.arranged} away={away} hold={hold}
         back={{ word: t('cogitaChallenge.ask.back'), label: t('cogitaChallenge.ask.backLabel') }} onBack={leave}
         status={t('cogitaChallenge.ask.status', { name, count })}
         who={{ title: t('cogitaChallenge.ask.who', { name }), line: whoLine }}
@@ -637,7 +655,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
           <div className="cg-ch-panel" data-ch-nocard="">
             <p className="cg-ch-note">{t('cogitaChallenge.ask.noCard')}</p>
             <div className="cg-ch-buttons">
-              <button type="button" className="wk-btn" data-ch="skip" onClick={() => { const a = shownRef.current?.ask; if (a !== undefined) { const n = skipAsk(world, csRef.current!, a); setCs(n); void goOn(n); } }}>{t('cogitaChallenge.ask.skip')}</button>
+              <button type="button" className="wk-btn" data-ch="skip" onClick={() => { const a = shownRef.current?.ask; if (a !== undefined) { kept.current.delete(a.tower); const n = skipAsk(world, csRef.current!, a); setCs(n); void goOn(n); } }}>{t('cogitaChallenge.ask.skip')}</button>
               <button type="button" className="wk-btn wk-btn-line" data-ch="retreat" onClick={() => finish('retreat', latest())}>{t('cogitaChallenge.pause.retreat')}</button>
             </div>
           </div>

@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import type { Lang } from '../../../core/i18n';
 import type { Card } from '../../cardBasics';
-import { CardFace, type CardStats } from '../../CardFace';
+import { CardFace, type Arranged, type CardStats } from '../../CardFace';
 import type { Outcome } from '../../check';
 import type { CogitaLibrary } from '../../store';
 import { Icon } from '../../../ui/icons';
@@ -118,6 +118,8 @@ export interface QuestionScreenProps {
   readonly line?: string | null;
   /** Read out to screen readers when it changes (who asks, how many are missing). */
   readonly status?: string;
+  /** 2026-12-26 — the order of the card's parts, kept while the question waits at its guardian (CardFace `Arranged`). */
+  readonly arranged?: Arranged;
   /** Shown instead of the card when there is none. */
   readonly noCard?: ReactNode;
   /** Beside the back button: who asks, and one quiet line under it (how many of his questions wait, his strength). */
@@ -325,7 +327,7 @@ export function QuestionScreen(p: QuestionScreenProps) {
           <div key={p.ask} ref={askEl} className={p.ask === firstAsk.current ? 'cg-ch-ask' : 'cg-ch-ask mo-next'} data-ch-ask={p.ask}>
             {/* the card's surface (in the arena screen its frame): it grows when the answer is revealed */}
             <div className="cg-ch-frame" ref={frameEl}>
-              <CardFace card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
+              <CardFace card={p.card} {...(p.arranged === undefined ? {} : { arranged: p.arranged })} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
                 {...(p.stats == null ? {} : { stats: p.stats })} onAnswered={p.onAnswered}
                 {...(onNext === undefined ? {} : { onNext })} {...(p.nextLabel === undefined ? {} : { nextLabel: p.nextLabel })}
                 foot={p.line == null || p.line === '' ? undefined : <p className="cg-ch-line" data-ch-line="">{p.line}</p>} />

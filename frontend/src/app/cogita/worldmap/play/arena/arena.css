@@ -21,10 +21,12 @@
 .cg-arena:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
 /* The chip over a guardian: the kit's box above its thing, a little smaller. */
 .cg-arena-chip { max-width: min(15rem, 80vw); }
+/* 2026-12-26 — beside or under him (no room over him inside the band: Arena.tsx `placeChip`): no pointer. */
+.cg-arena-chip[data-arena-chip-side] .wk-above-box::after { display: none; }
 .cg-arena-chip .wk-above-box { gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); }
 .cg-arena-chip .wk-above-title { font-size: var(--wk-text-sm); }
 .cg-arena-chip .wk-above-line { font-size: var(--wk-text-xs); }
-/* 2026-12-25 (owner: a double click picks a guardian) — his chip's "Let him ask next": a whole touch target (M1 press: .wk-btn). */
+/* 2026-12-25 (owner: a double click picks a guardian) — his chip's "Let him ask": a whole touch target (M1 press: .wk-btn). */
 .cg-arena-chip .wk-above-actions .wk-btn { min-height: 2.75rem; }
 /* 2026-12-25 (owner: "the question should be the same") — the one picked to ask after the open question: a small still word over his
    dots (placed by Arena.tsx like the chip, transform only; no movement of its own). The chip over him takes its place. */

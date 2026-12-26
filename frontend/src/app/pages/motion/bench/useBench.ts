@@ -480,7 +480,11 @@ export function useBench(o: UseBenchOptions): BenchController {
   const snap = (x: BenchObject): string => { try { return JSON.stringify(x.snapshot() ?? null); } catch { return 'null'; } };
   const loadInto = (x: BenchObject, text: string): void => { try { x.load(JSON.parse(text)); } catch { /* a broken snapshot stays out */ } };
   /* taken when an object is first seen, before anything is laid on it */
-  for (const x of o.objects) if (!initial.current.has(x)) initial.current.set(x, snap(x));
+  for (const x of o.objects) if (!initial.current.has(x)) {
+    initial.current.set(x, snap(x));
+    /* 2026-12-26 — how the learner laid its view, for the session (never part of the work) */
+    if (memoryKey !== '') x.keepView?.(`bn-view:${memoryKey}:${x.id}`);
+  }
   const sign = o.sign ?? '';
   const loaded = useRef<string | null>(null);
   /* the groups the author prepared in an object's own kit (a text kit's categories) stand in the registry from the start (no undo) */

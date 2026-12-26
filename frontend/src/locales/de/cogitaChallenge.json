@@ -111,6 +111,8 @@
     "skip": "Eine andere Frage",
     "region": "Herausforderung: {name}",
     "who": "{name} fragt",
+    "easier": "Zuerst eine leichtere Frage, die dorthin führt. Danach fragt „{name}“ wieder.",
+    "easierSame": "Zuerst eine leichtere Frage, die dorthin führt.",
     "back": "Karte",
     "backLabel": "Zurück zur Karte",
     "left": {

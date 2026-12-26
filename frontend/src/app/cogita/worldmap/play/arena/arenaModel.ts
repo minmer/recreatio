@@ -428,6 +428,10 @@ export interface ArenaLayout {
   /** 2026-12-25 — CSS px per world unit across the screen where it is least (the farthest guardian's head, or the centre): the dots'
    *  least size on the screen is set from it (`arenaLives`). */
   readonly px: number;
+  /** 2026-12-26 — the tiers: how many rows of dots a life may take (the room kept over every head; absent: one). */
+  readonly lifeRows?: number;
+  /** The tiers: the world units kept over the first row of dots for more rows (a row more only where its pitch fits in it). */
+  readonly lifeRoom?: number;
   /** 2026-12-25 — 'arc': a few in one sector (one or two rows round the basin); 'tiers': the amphitheatre (`tiers`, one stand per sector). */
   readonly kind: 'arc' | 'tiers';
   readonly tiers: readonly ArenaTier[];
@@ -471,8 +475,14 @@ export const GROW_TIERS = 1.3;
 /** Every standing guardian's target on the screen is at least this many CSS px wide and high (`hitCells`), never over a neighbour's. */
 export const HIT_PX = 24;
 /** The tiers keep this much over every head for his life (px: what the ring of one row of the least dots, or the bar's frame, stands
- *  out over the room kept in world units). A life on the tiers is one row of dots or the bar (never a second row). */
-const LIVES_PX = 6;
+ *  out over the room kept in world units). 2026-12-26 (owner: "the dots show me how many questions are needed … make it in 2 rows or
+ *  more") — a life on the tiers is up to LIFE_ROWS_TIERS rows of dots (one row and the room of the others in px), the bar only beyond; where the room for them would make the guardians
+ *  smaller than HIT_PX (many on a phone), one row (`ArenaLayout.lifeRows`). */
+export const LIFE_ROWS_TIERS = 4;
+/** … and only while the guardians keep at least this share of their size with one row. */
+const ROWS_KEEP = 0.8;
+/** The px kept over a head for `rows` rows of dots at `pxK` px per world unit (a row: the closest pitch of his dots, never under 9 px). */
+const livesPxOf = (rows: number, pxK: number): number => 6 + (rows - 1) * 1.15 * Math.max(DOT_MIN_TIERS / DOT_SEEN, LIFE_PITCH_MIN * U_K * pxK);
 /** The layout's key: the scope, the band, and who stands (his outline, his sector) in which order. */
 const layoutKey = (scope: ArenaScope, members: readonly ArenaMember[], W: number, H: number): string =>
   `${scope === 'tower' ? 'tower' : shapeKey(scope)}|${Math.round(W)}x${Math.round(H)}|${members.map((g) => `${g.id}:${shapeKey(g.shape)}:${g.sector ?? 0}`).join(',')}`;
@@ -691,11 +701,12 @@ function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: numb
 
   interface Try {
     readonly R: number; readonly col: number; readonly cols: Cols; readonly z: readonly number[]; readonly spread: readonly number[];
-    readonly view: ArenaView; readonly colPx: number; readonly tierPx: number; readonly px: number; readonly ok: boolean;
+    readonly view: ArenaView; readonly colPx: number; readonly tierPx: number; readonly px: number; readonly ok: boolean; readonly room: number;
   }
-  const tryOne = (R: number, col: number): Try => {
+  const tryOne = (R: number, col: number, rows: number): Try => {
     const cols = columnsOf(R), lightsW = Math.min(1.35, 0.9 * col);
     let pxK = Math.max(4, H / (R * 2.4 + 3));
+    let LIVES_PX = livesPxOf(rows, pxK);
     const z: number[] = Array.from({ length: R }, (_, r) => r * Math.max(0.3, TIER_TOP + LIVES_PX / pxK - TIER_D * Math.tan(elev)));
     let spread: number[] = Array.from({ length: R }, () => 1);
     const xOf = (cx: number, r: number): number => cx * col * spread[r]!;
@@ -718,7 +729,8 @@ function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: numb
     for (let pass = 0; pass < 4; pass += 1) {
       /* Each tier's height: the front of its plinths 2 px over the heads and lives of the tier in front, on the screen. */
       for (let r = 1; r < R; r += 1) {
-        const want = sy(yAt(r - 1), z[r - 1]! + TIER_LIP + PLINTH_H + TIER_TOP) - LIVES_PX - 2;
+        const want = sy(yAt(r - 1), z[r - 1]! + TIER_LIP + PLINTH_H + TIER_TOP) - 2
+          - 6 - ((LIVES_PX - 6) / pxK) * Math.max(pxK, pxOf(yAt(r - 1), z[r - 1]! + TIER_LIP + PLINTH_H + TIER_TOP));
         let zr = Math.max(z[r - 1]!, z[r]!);
         for (let it = 0; it < 3; it += 1) {
           const s1 = sy(yAt(r) - 0.3, zr + TIER_LIP + PLINTH_H), slope = sy(yAt(r) - 0.3, zr + TIER_LIP + PLINTH_H + 1) - s1;
@@ -731,6 +743,7 @@ function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: numb
       const d0 = depthAt(view, yAt(0), z[0]! + TIER_LIP + 0.8);
       spread = Array.from({ length: R }, (_, r) => depthAt(view, yAt(r), z[r]! + TIER_LIP + 0.8) / d0);
       pxK = Math.max(1, Math.min(...Array.from({ length: R }, (_, r) => pxOf(yAt(r), z[r]! + TIER_LIP + PLINTH_H + HEAD_TOP))));
+      LIVES_PX = livesPxOf(rows, pxK);
       view = frameView(points(), W, H, elev);
     }
     const h0 = z[0]! + TIER_LIP + 0.8;
@@ -742,16 +755,27 @@ function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: numb
       tierPx = Math.min(tierPx, foot - above);
     }
     const px = Math.min(pxOf(centre.y, HEAD_TOP), ...Array.from({ length: R }, (_, r) => pxOf(yAt(r), z[r]! + TIER_LIP + PLINTH_H + HEAD_TOP)));
-    return { R, col, cols, z, spread, view, colPx, tierPx, px, ok: colPx >= HIT_PX + 0.5 && tierPx >= HIT_PX + 0.5 };
+    return { R, col, cols, z, spread, view, colPx, tierPx, px, ok: colPx >= HIT_PX + 0.5 && tierPx >= HIT_PX + 0.5, room: (LIVES_PX - 6) / pxK };
   };
-  let best: Try | null = null;
-  for (const col of COLS_T) for (let R = 1; R <= Math.max(1, Math.min(n, 18)); R += 1) {
-    const c = tryOne(R, col);
-    const better = best === null || (c.ok && !best.ok)
-      || (c.ok === best.ok && (c.ok ? c.px > best.px * 1.001 : Math.min(c.colPx, c.tierPx) > Math.min(best.colPx, best.tierPx) * 1.001));
-    if (better) best = c;
+  const bestFor = (rows: number, from: number, to: number): Try | null => {
+    let b: Try | null = null;
+    for (const col of COLS_T) for (let R = from; R <= to; R += 1) {
+      /* One long row seen from its middle: many rows of dots lean into the neighbour's at its ends — two at most, in wider columns. */
+      if (R === 1 && (rows > 2 || (rows > 1 && col < 1.2))) continue;
+      const c = tryOne(R, col, rows);
+      const better = b === null || (c.ok && !b.ok)
+        || (c.ok === b.ok && (c.ok ? c.px > b.px * 1.001 : Math.min(c.colPx, c.tierPx) > Math.min(b.colPx, b.tierPx) * 1.001));
+      if (better) b = c;
+    }
+    return b;
+  };
+  /* One row first; more rows (the most that fit) near that shape, while every target stays whole and the heads nearly as large. */
+  let best = bestFor(1, 1, Math.max(1, Math.min(n, 18)))!, lifeRows = 1;
+  if (best.ok) for (let rows = LIFE_ROWS_TIERS; rows > 1; rows -= 1) {
+    const c = bestFor(rows, Math.max(Math.min(2, best.R), best.R - 1), best.R);
+    if (c !== null && c.ok && c.px >= ROWS_KEEP * best.px) { best = c; lifeRows = rows; break; }
   }
-  const { R, col, cols, z, spread, view } = best!;
+  const { R, col, cols, z, spread, view } = best;
   const lightsW = Math.min(1.35, 0.9 * col);
   const xOn = (cx: number, r: number): number => cx * col * spread[r]!;
   const at = placeOf(R);
@@ -787,7 +811,7 @@ function tiersLayout(scope: ArenaScope, members: readonly ArenaMember[], w: numb
     key: layoutKey(scope, members, W, H), floor: { shape: floorShape, R: Rf, outline, thick }, basin: { x: 0, y: 0, r: rb, rim }, centre,
     h: GUARD_H, plinthR: PLINTH_R, plinthH: PLINTH_H, step: STEP, u: U_K, lightsUp: UP_K,
     rows: R, col, spots, byId: new Map(spots.map((s) => [s.id, s] as const)), view, px,
-    kind: 'tiers', tiers, growMax: GROW_TIERS, sectors: new Set(runs.map((r) => r.sector)).size
+    kind: 'tiers', lifeRows, lifeRoom: best.room, tiers, growMax: GROW_TIERS, sectors: new Set(runs.map((r) => r.sector)).size
   };
 }
 
@@ -999,6 +1023,8 @@ interface LivesBA { readonly nB: number; readonly tB: number; readonly nA: numbe
  * BAR_GAP_FROM px wide (else they join into one filled bar: green for the share taken).
  */
 export const DOT_MIN_PX = 8;
+/** 2026-12-26 — the least dot on the tiers (many guardians): smaller, so that the questions can still be counted there. */
+export const DOT_MIN_TIERS = 6;
 export const LIFE_ROWS_ARENA = 2;
 export const BAR_PX = 7, BAR_PAD_PX = 1.5, BAR_GAP_PX = 1, BAR_GAP_FROM = 4;
 /** The visible share of a dot's pitch: its ring's outer edge (half of the billboard's half, `arenaScene` LIGHT_FS; ArenaFlat alike): LIFE_DISC. */
@@ -1010,15 +1036,15 @@ export interface ArenaLives { readonly grid: LivesGrid; readonly bar: number; re
 const barRow = (Lv: ArenaLives, n: number): LivesGrid => livesGridAs({ n, pitch: (Lv.w - 2 * Lv.pad) / Math.max(1, n), perRow: Math.max(1, n), rows: 0, w: 0, h: 0 }, n);
 
 /** The arena's one grid for the longest life `n` (in his room, at the natural pitch `u`, never under DOT_MIN_PX on the screen). */
-export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'> & Partial<Pick<ArenaLayout, 'kind'>>, n: number): ArenaLives {
+export function arenaLives(L: Pick<ArenaLayout, 'u' | 'spots' | 'px'> & Partial<Pick<ArenaLayout, 'kind' | 'lifeRows' | 'lifeRoom'>>, n: number): ArenaLives {
   const N = Math.max(1, Number.isFinite(n) ? Math.round(n) : 1);
   const W = L.spots[0]?.lightsW ?? 1, k = L.px > 0 && Number.isFinite(L.px) ? L.px : 1e6;
   const at = (pitch: number, perRow: number): LivesGrid => livesGridAs({ n: N, pitch, perRow, rows: 0, w: 0, h: 0 }, N);
-  const least = DOT_MIN_PX / DOT_SEEN / k, p0 = Math.max(L.u, least), floor = Math.max(LIFE_PITCH_MIN * L.u, least), span = N - 1 + LIFE_DISC;
+  const least = (L.kind === 'tiers' ? DOT_MIN_TIERS : DOT_MIN_PX) / DOT_SEEN / k, p0 = Math.max(L.u, least), floor = Math.max(LIFE_PITCH_MIN * L.u, least), span = N - 1 + LIFE_DISC;
   if (span * p0 <= W + 1e-9) return { grid: at(p0, N), bar: 0, pad: 0, w: W, px: k };
   if (W / span >= floor) return { grid: at(W / span, N), bar: 0, pad: 0, w: W, px: k };
   const most = Math.max(1, Math.floor(W / floor - LIFE_DISC + 1 + 1e-9)), rows = Math.ceil(N / most);
-  if (rows <= (L.kind === 'tiers' ? 1 : LIFE_ROWS_ARENA)) return { grid: at(floor, Math.ceil(N / rows)), bar: 0, pad: 0, w: W, px: k };
+  if (rows <= (L.kind === 'tiers' ? Math.min(L.lifeRows ?? 1, 1 + Math.floor((L.lifeRoom ?? 0) / floor + 1e-6)) : LIFE_ROWS_ARENA)) return { grid: at(floor, Math.ceil(N / rows)), bar: 0, pad: 0, w: W, px: k };
   const pad = BAR_PAD_PX / k;
   return { grid: at((W - 2 * pad) / N, N), bar: BAR_PX / k, pad, w: W, px: k };
 }

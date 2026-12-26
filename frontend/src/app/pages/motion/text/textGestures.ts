@@ -2,7 +2,7 @@
  * 2026-12-22 — WHAT A FINGER MEANT ON A TEXT (order §6.5, ledger G1/G2), as a pure decision so that it can be checked without a
  * browser. The text's view (`TextView.tsx`) asks it while a pointer moves and when it is let go:
  *
- *   two fingers                     always scroll and zoom (`zoom`)
+ *   two fingers                     always scroll and zoom (`zoom`); 2026-12-26: the letters grow and shrink smoothly (`pinchFactor`)
  *   no movement, let go             a tap (`tap`): the word, or the verse when it was its number — however long it was held
  *   a drag with a marking tool      it marks (`mark`), in every direction (2026-12-25; before: sideways only)
  *   a drag without a tool           a finger scrolls (`scroll`); a mouse, which has its wheel to scroll, takes a range (`range`)
@@ -57,7 +57,9 @@ export const GESTURE = {
   /** …at most this fast (px per frame). */
   edgeSpeed: 14,
   /** The small window above a finger that shows the word under it (px between the finger and the window's lower edge). */
-  lens: 56
+  lens: 56,
+  /** Two fingers that scroll side by side never keep their distance exactly: they zoom only beyond this many px. */
+  pinch: 16
 } as const;
 
 /** How far a pointer of this kind may wander and still tap (the same limit starts a drag). */
@@ -75,7 +77,14 @@ export function classify(p: PointerPath): Gesture {
   return p.marking ? 'mark' : 'scroll';
 }
 
-/** Two fingers: how far apart they are now against the start → one level of zoom in (1), out (-1), or none yet (0). */
+/** Two fingers: how many times larger the letters are now than when the fingers came down; null: they only scroll (so far). */
+export function pinchFactor(startDistance: number, nowDistance: number, zooming: boolean): number | null {
+  if (!(startDistance > 0) || !(nowDistance > 0)) return null;
+  if (!zooming && Math.abs(nowDistance - startDistance) <= GESTURE.pinch) return null;
+  return nowDistance / startDistance;
+}
+
+/** Two fingers in a view a kit's step laid open (the overview, one verse): how far apart they are now against the start → one level of zoom in (1), out (-1), or none yet (0). */
 export function pinchStep(startDistance: number, nowDistance: number): -1 | 0 | 1 {
   if (!(startDistance > 0) || !(nowDistance > 0)) return 0;
   const r = nowDistance / startDistance;

@@ -14,15 +14,17 @@
 /* in the stage the place gives the height — also when the calculator's dock takes the bottom of it (a page keeps a screen high) */
 .wk-stage .wsb, .wk-stage .lqb { min-height: 0; }
 
-/* the slot of the frame (Workbench `rise`) */
-.bn-rise { grid-area: list; display: flex; min-height: 0; max-height: var(--bn-list-max, 50%); overflow: hidden; border-top: 1px solid var(--wk-line-strong); box-shadow: var(--wk-shadow-pop); background: var(--wk-surface); }
-.bn-rise[hidden] { display: none; }
+/* what rises (its slot `.bn-rise` is the frame's, bench.css) */
 .wsb-rise { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: var(--bn-panel-w); margin: 0 auto; }
 .wsb-rise-head { display: flex; align-items: center; gap: var(--wk-space-2); min-height: var(--wk-control-h); padding: 0 var(--wk-space-1) 0 var(--wk-space-4); border-bottom: 1px solid var(--wk-line); }
 .wsb-rise-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wsb-rise-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-3) var(--wk-space-4) var(--wk-space-4); display: flex; flex-direction: column; gap: var(--wk-space-3); }
 .wsb-rise-body > * { margin-block: 0; }
-.wsb-rise-body .cg-context-question, .wsb-rise-body .wsp-pane, .wsb-rise-body .ws-task { margin: 0; }
+/* 2026-12-26 (owner: "the question should be centered, and there is enough place that everything is rightly shown") — one column in the
+   middle; the panel grows with it, and only this body scrolls */
+.wsb-rise-body > * { flex: none; width: 100%; max-width: 46rem; margin-inline: auto; box-sizing: border-box; }
+.wsb-rise-foot { justify-content: center; }
+.wsb-rise-body .cg-context-question, .wsb-rise-body .wsp-pane, .wsb-rise-body .ws-task { margin-block: 0; }
 
 /* beside the title: the dots of the questions; below the body, never scrolled away: the one thing to do next */
 .wsb-rise-head > .ws-dots { flex: 0 1 12rem; min-width: 0; }
