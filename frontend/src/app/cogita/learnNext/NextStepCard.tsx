@@ -71,7 +71,7 @@ export function NextStepBody({ now, lib, href, learner, title, beside, main, onS
   const btn = `wk-btn${quiet ? ' wk-btn-line' : ''} cg-next-btn`;
   const free = elseHref(lib, href, next !== null || failed);
   /* Everything is known: the step itself is "look around freely", one way there is enough. */
-  const other = beside !== undefined ? beside : words !== null && words.href === free && words.what !== 'choose' ? null
+  const other = beside !== undefined ? beside : next !== null && words?.what === 'done' ? null
     : <a className="wk-link-btn cg-next-else" href={free} onClick={(e) => followNoted(e)} data-next-else="">{t('cogitaNext.card.else')}</a>;
   const chooses = words?.what === 'choose' && sets && learner !== null ? words.regions ?? [] : null;
   return (

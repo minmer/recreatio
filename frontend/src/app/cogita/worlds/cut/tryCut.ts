@@ -31,7 +31,7 @@ import { nameKey } from '../heightRead';
 import { readNear, type Near } from '../near';
 import { crossOf, targetWorld } from '../outerRefs';
 import { collectProofs, provenOf, provingInto } from '../proofs';
-import { farIds, heldBack, readBefore, readFrom, withFrom } from './from';
+import { farIds, heldBack, mergedValue, readBefore, readFrom, withFrom } from './from';
 import type { CutPlan, JoinPlan } from './plan';
 import { idsAnywhere } from './refs';
 

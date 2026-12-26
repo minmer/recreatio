@@ -25,6 +25,7 @@ import type { Card } from '../cardBasics';
 import { baseWorldViewOf, classViewOf } from '../classes/subWorld';
 import { LivePanel } from '../follow/LivePanel';
 import { useFollowLive } from '../follow/followHost';
+import { parsePath } from '../../routes';
 import type { Learner } from '../learn';
 import { useRunRewards } from '../RewardsEditor';
 import { useCtx } from '../ui';

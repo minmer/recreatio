@@ -193,7 +193,7 @@ await useLocale('en');
   ok(w[0].includes(`swiat/`) && w[0].includes(encodeURIComponent(tower)), 'N4 a tower: its lasting address in the world');
   check('N4 a story, a laboratory', [w[1], w[2]], [href('odcinki', story.id), href('arkusze', lab.id)]);
   check('N4 a path and a round: a task for the map', [M.goOf(w[3]), M.goOf(w[4])], [{ what: 'path', id: p1.id }, { what: 'review', id: leaves[0] }]);
-  check('N4 choose, and nothing left: the map', [w[5], w[11]], [href('swiat'), href('swiat')]);
+  check('N4 choose: the entrance; nothing left: the whole map, open', [w[5], M.withoutGo(w[11]), M.goOf(w[11])], [href('swiat'), href('swiat'), { what: 'region', id: M.model.ROOT }]);
   check('N4 choose: the regions with their names', M.nextWords(steps[5][1], { baseName: 'Made up', t: M.t, href }).regions.every((r) => r.name !== '' && r.name !== r.key), true);
 }
 

@@ -58,7 +58,7 @@ export function nextWords(next: BaseNext, i: NameIn & { readonly href: (...tail:
   const lab = (id: string, say: string): NextWords => ({ what: 'lab', say, button: t('cogitaNext.go.lab'), href: href('arkusze', id) });
   const region = (key: string): NextWords => ({ what: 'region', say: t('cogitaRegions.next.towersRegion', { name: name.region(key) }), button: t('cogitaNext.go.region'), href: key === ROOT ? map : withGo(map, { what: 'region', id: key }) });
   const stage = (id: string): number => next.labStages.get(id) ?? 0;
-  if (step === null) return { what: 'done', say: t('cogitaNext.done'), button: t('cogitaNext.openMap'), href: map };
+  if (step === null) return { what: 'done', say: t('cogitaNext.done'), button: t('cogitaNext.openMap'), href: withGo(map, { what: 'region', id: ROOT }) };
   switch (step.kind) {
     case 'teacher': return tower(step.tower, t('cogitaRegions.next.teacher', { name: name.tower(step.tower) }));
     case 'resume': {

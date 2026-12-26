@@ -50,7 +50,7 @@ export function WorldCard({ title, learner, cards, failed, button, onOpen }: {
     return regions < 2 ? t('cogitaNext.start.towers', { count: towers }) : t('cogitaNext.start.regions', { count: towers, regions });
   }, [own, next, t]);
   /* Where the step itself is only "open the map", one button says it. */
-  const plain = words !== null && words.href === href('swiat') && !(words.what === 'choose' && learner !== null);
+  const plain = words !== null && (words.what === 'done' || words.href === href('swiat')) && !(words.what === 'choose' && learner !== null);
   const open = (first: boolean): ReactNode => (
     <button ref={button} type="button" className={`wk-btn${first ? '' : ' wk-btn-line'} cg-next-btn`} title={t('cogitaWorld.map.startNote')} onClick={onOpen} data-world-start-go=""><Icon name="map" />{t('cogitaNext.openMap')}</button>
   );
