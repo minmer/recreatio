@@ -9,8 +9,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import {
-  AUDIENCES, COMPANION_ROLES, CORRECTION_KINDS, FICTION_KINDS, ids, itemsOf, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, SERMON_KINDS, str, tagsOf, TERM_KINDS, TEXT_ORIGINS, WORK_LANGS, type EntryData
+  AUDIENCES, COMPANION_ROLES, CORRECTION_KINDS, FICTION_KINDS, GAP_KINDS, ids, itemsOf, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, SERMON_KINDS, str, tagsOf, TERM_KINDS, TEXT_ORIGINS, WORK_LANGS, type EntryData
 } from '../../library/libraryKinds';
+import { CONTEXT_KIND, isContextItem } from './context';
 import { useEntryDraft } from '../../library/entryDraft';
 import type { Entry, LibraryStore } from '../../library/libraryStore';
 import { RefPicker } from '../../library/LibraryPick';
@@ -166,9 +167,11 @@ export function RecordingsEditor({ store, data, set, commit, readOnly }: { store
         <p key={str(r, 'id') || i} className="sm-item-line">
           <input value={str(r, 'label')} disabled={readOnly} placeholder={mediaOf(r.file)?.name ?? t('sermons.recording.label')} aria-label={t('sermons.recording.label')}
             onChange={(e) => set({ recordings: list.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+          {mediaOf(r.file) !== null && <label className="wk-check"><input type="checkbox" checked={str(r, 'silenced') === 'yes'} disabled={readOnly} onChange={(e) => set({ recordings: list.map((x, j) => { if (j !== i) return x; const { silenced: _s, ...rest } = x; return e.target.checked ? { ...rest, silenced: 'yes' } : rest; }) })} /> {t('sentence.file.isSilenced')}</label>}
           {!readOnly && <button type="button" className="wk-link-btn lib-danger-link" onClick={() => commit({ recordings: list.filter((_, j) => j !== i) })}>{t('common.remove')}</button>}
         </p>
       ))}
+      {(list.length > 0 || itemsOf(data, 'gaps').length > 0) && <GapsEditor data={data} set={set} readOnly={readOnly} />}
       {!readOnly && (
         <div className="wk-actions">
           <UploadButton store={store} accept="audio/*,video/*,.m4a,.mp3,.opus,.ogg" label={t('sermons.recording.add')} disabled={false} onDone={(file) => commit(addRecording(data, file))} />
@@ -198,6 +201,31 @@ function ItemBox({ item, readOnly, onChange, onRemove, children }: { item: Item;
         {!readOnly && <button type="button" className="wk-link-btn lib-danger-link" onClick={onRemove}>{t('common.remove')}</button>}
       </div>
     </li>
+  );
+}
+
+/** 2026-12-26 — the muted and left-out places of a recording: every reader sees where, how long and why. */
+function GapsEditor({ data, set, readOnly }: { data: EntryData; set: SetData; readOnly: boolean }) {
+  const t = useT();
+  const list = useList(data, 'gaps', set);
+  return (
+    <details className="wk-fold" open={list.items.length > 0 || undefined} data-gaps-editor="">
+      <summary>{t('sentence.gaps.title')} ({list.items.length})</summary>
+      <p className="lib-meta">{t('sentence.gaps.says')}</p>
+      <ul className="sm-items">
+        {list.items.map((g, i) => (
+          <ItemBox key={str(g, 'id') || i} item={g} readOnly={readOnly} onChange={(x) => list.change(i, x)} onRemove={() => list.remove(i)}>
+            <div className="sm-item-line">
+              <input className="sm-at" value={str(g, 'at')} disabled={readOnly} placeholder="0:00" aria-label={t('sentence.gaps.at')} onChange={(e) => list.change(i, { at: e.target.value.trim() })} />
+              <input className="sm-at" value={str(g, 'length')} disabled={readOnly} placeholder="0:08" aria-label={t('sentence.gaps.length')} onChange={(e) => list.change(i, { length: e.target.value.trim() })} />
+              <Choice value={str(g, 'kind')} options={GAP_KINDS} label={t('sentence.gaps.kind')} readOnly={readOnly} onChange={(v) => list.change(i, { kind: v })} />
+            </div>
+            <label className="wk-field"><span>{t('sentence.gaps.why')}</span><input value={str(g, 'reason')} disabled={readOnly} onChange={(e) => list.change(i, { reason: e.target.value })} /></label>
+          </ItemBox>
+        ))}
+      </ul>
+      {!readOnly && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => list.add({ kind: 'muted' })}>{t('sentence.gaps.add')}</button></div>}
+    </details>
   );
 }
 
@@ -327,8 +355,11 @@ export function ParallelsEditor({ desk, data, set, readOnly, self }: { desk: Ser
   );
 }
 
-/** Berichtigungen: jede mit ihrer Zeit (aus dem Player) und dem Wortlaut im Transkript (markieren, übernehmen). */
-export function CorrectionsEditor({ data, set, now, onSeek, readOnly }: { data: EntryData; set: SetData; now: () => number | null; onSeek: (text: string) => void; readOnly: boolean }) {
+/**
+ * Berichtigungen: jede mit ihrer Zeit (aus dem Player) und dem Wortlaut im Transkript (markieren, übernehmen).
+ * 2026-12-26 — `context`: only the context notes of the same list (`context.ts`), else only the corrections.
+ */
+export function CorrectionsEditor({ data, set, now, onSeek, readOnly, context = false }: { context?: boolean; data: EntryData; set: SetData; now: () => number | null; onSeek: (text: string) => void; readOnly: boolean }) {
   const t = useT();
   const list = useList(data, 'corrections', set);
   const marked = (): string => {
@@ -340,7 +371,7 @@ export function CorrectionsEditor({ data, set, now, onSeek, readOnly }: { data: 
   return (
     <>
       <ul className="sm-items">
-        {list.items.map((c, i) => (
+        {list.items.map((c, i) => isContextItem(c) === context && (
           <ItemBox key={str(c, 'id') || i} item={c} readOnly={readOnly} onChange={(x) => list.change(i, x)} onRemove={() => list.remove(i)}>
             <div className="sm-item-line">
               <input className="sm-at" value={str(c, 'at')} disabled={readOnly} inputMode="numeric" placeholder="0:00" aria-label={t('scriptorium.delivery.timeInRecording')} onChange={(e) => list.change(i, { at: e.target.value.trim() })} />
@@ -349,15 +380,15 @@ export function CorrectionsEditor({ data, set, now, onSeek, readOnly }: { data: 
               <Choice value={str(c, 'kind')} options={CORRECTION_KINDS} label={t('sermons.correction.kind')} readOnly={readOnly} onChange={(v) => list.change(i, { kind: v })} />
             </div>
             <label className="wk-field"><span>{t('sermons.correction.quote')}</span><input value={str(c, 'quote')} disabled={readOnly} onChange={(e) => list.change(i, { quote: e.target.value })} /></label>
-            <label className="wk-field"><span>{t('sermons.correction.was')}</span><textarea rows={2} value={str(c, 'was')} disabled={readOnly} onChange={(e) => list.change(i, { was: e.target.value })} /></label>
-            <label className="wk-field"><span>{t('sermons.correction.right')}</span><textarea rows={2} value={str(c, 'right')} disabled={readOnly} onChange={(e) => list.change(i, { right: e.target.value })} /></label>
+            <label className="wk-field"><span>{context ? t('sermonPage.context.alone') : t('sermons.correction.was')}</span><textarea rows={2} value={str(c, 'was')} disabled={readOnly} onChange={(e) => list.change(i, { was: e.target.value })} /></label>
+            <label className="wk-field"><span>{context ? t('sermonPage.context.meant') : t('sermons.correction.right')}</span><textarea rows={2} value={str(c, 'right')} disabled={readOnly} onChange={(e) => list.change(i, { right: e.target.value })} /></label>
           </ItemBox>
         ))}
       </ul>
       {!readOnly && (
         <div className="wk-actions">
           {/* `onMouseDown`: die Markierung im Transkript bleibt, bis sie gelesen ist. */}
-          <button type="button" className="wk-btn wk-btn-line wk-btn-small" title={t('sermons.correction.hint')} onMouseDown={(e) => e.preventDefault()} onClick={() => list.add({ kind: 'error', ...(time() === '' ? {} : { at: time() }), ...(marked() === '' ? {} : { quote: marked() }) })}>{t('sermons.correction.add')}</button>
+          <button type="button" className="wk-btn wk-btn-line wk-btn-small" title={t('sermons.correction.hint')} onMouseDown={(e) => e.preventDefault()} onClick={() => list.add({ kind: context ? CONTEXT_KIND : 'error', ...(time() === '' ? {} : { at: time() }), ...(marked() === '' ? {} : { quote: marked() }) })}>{context ? t('sermonPage.context.add') : t('sermons.correction.add')}</button>
         </div>
       )}
     </>

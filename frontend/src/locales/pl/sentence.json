@@ -1,0 +1,162 @@
+{
+  "entrance": "Sprawdź zdanie",
+  "lede": "Wklej zdanie i zobacz, czy stoi w nagraniu lub tekście — i co stoi przed nim i po nim.",
+  "mode": {
+    "label": "Czego szukasz",
+    "words": "Słowa",
+    "sentence": "Zdanie"
+  },
+  "toList": "Wszystkie kazania i teksty",
+  "field": "Zdanie",
+  "placeholder": "Wklej tu słowa, także napisy z fragmentu filmu",
+  "when": "Data lub rok (jeśli znasz)",
+  "whenPlaceholder": "2024 albo 12.05.2024",
+  "whenBad": "To nie jest data: wpisz 2024 albo 12.05.2024. Szukamy bez niej.",
+  "go": "Sprawdź",
+  "stays": "To, co tu wpiszesz, zostaje w tej przeglądarce. Nie jest wysyłane ani zapisywane.",
+  "copyLink": "Kopiuj link z tymi słowami",
+  "linkCopied": "Link skopiowany. Zawiera te słowa.",
+  "opening": "Otwieranie archiwum…",
+  "reading": "Czytanie archiwum: {percent}%",
+  "looking": "Szukanie: {percent}%",
+  "answer": "Odpowiedź",
+  "cropped": {
+    "one": "Porównano tylko pierwsze słowo.",
+    "few": "Porównano tylko pierwsze {count} słowa.",
+    "many": "Porównano tylko pierwszych {count} słów.",
+    "other": "Porównano tylko pierwsze {count} słowa."
+  },
+  "here": {
+    "title": "Te słowa tu stoją."
+  },
+  "similar": {
+    "title": "Stoi tu coś podobnego, ale nie te słowa."
+  },
+  "none": {
+    "title": "Nie znaleziono.",
+    "says": "Tych słów nie ma w {what}.",
+    "empty": "Nie ma tu jeszcze nic opublikowanego, co można by przeszukać.",
+    "silent": {
+      "one": "Jeszcze jedno nagranie nie ma transkrypcji i nie dało się go przeszukać.",
+      "few": "Jeszcze {count} nagrania nie mają transkrypcji i nie dało się ich przeszukać.",
+      "many": "Jeszcze {count} nagrań nie ma transkrypcji i nie dało się ich przeszukać.",
+      "other": "Jeszcze {count} nagrania nie mają transkrypcji i nie dało się ich przeszukać."
+    }
+  },
+  "short": {
+    "title": "Poproszę o kilka słów więcej.",
+    "says": {
+      "one": "Potrzebne jest co najmniej jedno słowo.",
+      "few": "Potrzebne są co najmniej {count} słowa.",
+      "many": "Potrzeba co najmniej {count} słów.",
+      "other": "Potrzebne są co najmniej {count} słowa."
+    }
+  },
+  "count": {
+    "recordings": {
+      "one": "{count} nagraniu",
+      "few": "{count} nagraniach",
+      "many": "{count} nagraniach",
+      "other": "{count} nagraniach"
+    },
+    "texts": {
+      "one": "{count} tekście",
+      "few": "{count} tekstach",
+      "many": "{count} tekstach",
+      "other": "{count} tekstach"
+    },
+    "both": "{recordings} i {texts} opublikowanych tutaj",
+    "years": "{what} (od {from} do {to})"
+  },
+  "mine": {
+    "title": "Widzisz to tylko Ty: „{name}”"
+  },
+  "notThen": "Nic z datą {when}. Znaleziono w innym dniu:",
+  "together": "Zdanie złożono z dwóch różnych miejsc. Nie padły one jedno po drugim:",
+  "also": {
+    "one": "Te słowa stoją jeszcze w {count} miejscu",
+    "few": "Te słowa stoją jeszcze w {count} miejscach",
+    "many": "Te słowa stoją jeszcze w {count} miejscach",
+    "other": "Te słowa stoją jeszcze w {count} miejscach"
+  },
+  "alsoSimilar": {
+    "one": "Jeszcze jedno podobne miejsce",
+    "few": "Jeszcze {count} podobne miejsca",
+    "many": "Jeszcze {count} podobnych miejsc",
+    "other": "Jeszcze {count} podobne miejsca"
+  },
+  "showAll": "Pokaż wszystkie",
+  "about": "około {time}",
+  "inText": "w tekście pisanym",
+  "pasted": "Wklejone słowa",
+  "stands": "Co jest w nagraniu",
+  "standsText": "Co jest w tekście",
+  "skipped": {
+    "one": "Pomiędzy stoi jeszcze jeden akapit.",
+    "few": "Pomiędzy stoją jeszcze {count} akapity.",
+    "many": "Pomiędzy stoi jeszcze {count} akapitów.",
+    "other": "Pomiędzy stoją jeszcze {count} akapity."
+  },
+  "wholeText": "Do całego tekstu",
+  "wholeRecording": "Do całego nagrania",
+  "wholeTranscript": "Do całej transkrypcji",
+  "listenFrom": "Słuchaj od {time}",
+  "quoted": "„{word}”",
+  "diff": {
+    "counts": {
+      "one": "Stoi tu {here} z {count} słowa.",
+      "few": "Stoją tu {here} z {count} słów.",
+      "many": "Stoi tu {here} z {count} słów.",
+      "other": "Stoją tu {here} z {count} słów."
+    },
+    "near": {
+      "one": "Jedno ma inną końcówkę lub brzmi podobnie.",
+      "few": "{count} mają inną końcówkę lub brzmią podobnie.",
+      "many": "{count} ma inną końcówkę lub brzmi podobnie.",
+      "other": "{count} mają inną końcówkę lub brzmią podobnie."
+    },
+    "missing": "Nie ma tu: {words}",
+    "extra": "Są tu, a nie ma ich w zdaniu: {words}",
+    "cut": {
+      "one": "Między tymi dwiema częściami brakuje jednego słowa:",
+      "few": "Między tymi dwiema częściami brakuje {count} słów:",
+      "many": "Między tymi dwiema częściami brakuje {count} słów:",
+      "other": "Między tymi dwiema częściami brakuje {count} słów:"
+    },
+    "goesOn": "Druga część zaczyna się w {time}.",
+    "turned": "To zmienia sens: {words}"
+  },
+  "print": "Porównywane są tylko słowa. Transkrypcje przygotował program, a potem je poprawiono, więc rozstrzyga nagranie. Nie wszystko, co powiedziano, zostało nagrane.",
+  "file": {
+    "length": "Długość {time}",
+    "sha": "SHA-256 pliku:",
+    "save": "Zapisz plik w oryginale",
+    "saving": "Pobieranie pliku…",
+    "failed": "Nie udało się otworzyć pliku.",
+    "silenced": "To kopia z wyciszeniami: niektórych miejsc w niej nie słychać.",
+    "isSilenced": "kopia z wyciszeniami",
+    "unmeasured": "Długość i SHA-256 nie są jeszcze obliczone; stanie się to, gdy odtworzysz nagranie.",
+    "measure": "Oblicz teraz",
+    "measuring": "Obliczanie…"
+  },
+  "gaps": {
+    "title": "Miejsca, których nie słychać",
+    "says": "Każdy czytelnik widzi te miejsca, ich długość i powód.",
+    "muted": "wyciszone",
+    "leftOut": "pominięte",
+    "seconds": {
+      "one": "{count} sekunda",
+      "few": "{count} sekundy",
+      "many": "{count} sekund",
+      "other": "{count} sekundy"
+    },
+    "reason": "powód: {reason}",
+    "noReason": "nie podano powodu",
+    "unnamed": "Niektóre miejsca tej kopii są wyciszone. Nie zapisano jeszcze, które.",
+    "at": "Czas w nagraniu",
+    "length": "Jak długo (0:08)",
+    "kind": "Co zrobiono",
+    "why": "Powód, dla każdego czytelnika",
+    "add": "Dodaj miejsce"
+  }
+}

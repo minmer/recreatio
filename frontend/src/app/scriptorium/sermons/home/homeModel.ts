@@ -425,6 +425,8 @@ function pointAtTime(data: EntryData, at: number): string {
 /**
  * ONE SEARCH across titles, summaries and core sentences, plan points, bodies and transcripts. All words must be in the item;
  * a hit says where the first word stands. A transcript hit names the delivery, the second and the point spoken there.
+ * 2026-12-26 — its mode „a sentence" is `findSentence` (`sentence/sentence.ts`) over the same items (`sentence/sources.ts`): words in their order,
+ * across paragraphs, with what is missing between them.
  */
 export function searchArchive(query: string, items: readonly ArchiveItem[], limit = 80): SearchHit[] {
   const words = fold(query).split(/\s+/).filter((w) => w.length > 0);

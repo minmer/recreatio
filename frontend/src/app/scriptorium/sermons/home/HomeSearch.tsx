@@ -9,6 +9,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { timeText } from '../../sermon';
+import { viewPath } from '../../../routes';
 import { homePath, sermonPath } from '../modes';
 import { withMoment } from '../page/pageModel';
 import type { SermonDesk } from '../useSermonDesk';
@@ -37,6 +38,8 @@ export function HomeSearch({ desk, items, words, filter }: { desk: SermonDesk; i
         <input type="search" value={query} placeholder={t('sermonHome.search.placeholder')} aria-label={t('sermonHome.search.label')} onChange={(e) => setQuery(e.target.value)} />
         <button type="submit" className="wk-btn wk-btn-small">{t('sermonHome.search.go')}</button>
       </form>
+      {/* 2026-12-26 — the other mode of the one search; it lives on the shelf, over every collection */}
+      <p className="sm-links"><a className="wk-link" href={viewPath('library', 'polka', 'zdanie')} data-home-sentence="">{t('sentence.entrance')}</a></p>
       {list !== null && (
         <p className="sh-facts" data-search-list={list}>{t(`sermonHome.search.list.${list}`, { count: pool.length })}{' '}
           <a className="wk-link" href={homePath(id, 'szukaj', query.trim() === '' ? '-' : query.trim())}>{t('sermonHome.search.everything')}</a></p>

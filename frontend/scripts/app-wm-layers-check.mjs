@@ -183,7 +183,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('lessonNoTowers', codes({ lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['lessonNoTowers']);
   {
     const texts = await Promise.all(['en', 'de', 'pl'].map(async (l) => JSON.parse(await readFile(`src/locales/${l}/cogitaMapView.json`, 'utf8'))));
-    check('every check code (11, with hubLab since 2026-12-23) has a text in en, de and pl', [C.VIEW_CHECKS.length, C.VIEW_CHECKS.filter((c) => texts.every((j) => typeof j.check?.[c] === 'string' && j.check[c].length > 0)).length], [11, 11]);
+    check('every check code (14, with the three of the build forms since 2026-12-26) has a text in en, de and pl', [C.VIEW_CHECKS.length, C.VIEW_CHECKS.filter((c) => texts.every((j) => typeof j.check?.[c] === 'string' && j.check[c].length > 0)).length], [14, 14]);
   }
   /* 2026-12-19 (map round 3) — a thing in the hubs of two regions: reported once, at the second listing, the first wins. */
   {

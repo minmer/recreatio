@@ -684,7 +684,15 @@ export const CORRECTION_KINDS = [
   { value: 'error', label: 'libraryKinds.correctionKinds.error' },
   { value: 'imprecise', label: 'libraryKinds.correctionKinds.imprecise' },
   { value: 'slip', label: 'libraryKinds.correctionKinds.slip' },
-  { value: 'update', label: 'libraryKinds.correctionKinds.update' }
+  { value: 'update', label: 'libraryKinds.correctionKinds.update' },
+  /* 2026-12-26 — not a mistake: words easily taken out of their context (`scriptorium/sermons/context.ts`) */
+  { value: 'context', label: 'libraryKinds.correctionKinds.context' }
+] as const;
+
+/** 2026-12-26 — why something of a recording is not heard. */
+export const GAP_KINDS = [
+  { value: 'muted', label: 'libraryKinds.gapKinds.muted' },
+  { value: 'left-out', label: 'libraryKinds.gapKinds.leftOut' }
 ] as const;
 
 export const TERM_KINDS = [
@@ -885,8 +893,19 @@ const RECORDING_ITEM: readonly LibField[] = [
   { key: 'file', label: 'libraryKinds.recordingItem.file.label', type: 'media', says: 'libraryKinds.recordingItem.file.says' },
   /* 2026-12-23 — the timed transcript (WebVTT) beside the recording; paths in an import package until the files are there. */
   { key: 'vtt', label: 'libraryKinds.recordingItem.vtt.label', type: 'media', says: 'libraryKinds.recordingItem.vtt.says' },
+  /* 2026-12-26 — this file is a silenced copy (`sermons/recording/facts.ts`); where, says the delivery's `gaps`. */
+  { key: 'silenced', label: 'libraryKinds.recordingItem.silenced.label', type: 'select', options: YES_NO, says: 'libraryKinds.recordingItem.silenced.says' },
   { key: 'package', label: 'libraryKinds.recordingItem.package.label', type: 'line', says: 'libraryKinds.recordingItem.package.says' },
   { key: 'vttPackage', label: 'libraryKinds.recordingItem.vttPackage.label', type: 'line', says: 'libraryKinds.recordingItem.vttPackage.says' }
+];
+
+/** 2026-12-26 — a place where the recording is muted or something was left out: where, how long, why. Public, always. */
+const GAP_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'at', label: 'libraryKinds.gapItem.at.label', type: 'line', says: 'libraryKinds.gapItem.at.says' },
+  { key: 'length', label: 'libraryKinds.gapItem.length.label', type: 'line', says: 'libraryKinds.gapItem.length.says' },
+  { key: 'kind', label: 'libraryKinds.gapItem.kind.label', type: 'select', options: GAP_KINDS, says: 'libraryKinds.gapItem.kind.says' },
+  { key: 'reason', label: 'libraryKinds.gapItem.reason.label', type: 'line', says: 'libraryKinds.gapItem.reason.says' }
 ];
 
 const CORRECTION_ITEM: readonly LibField[] = [
@@ -1022,6 +1041,7 @@ const DELIVERY: LibKind = {
     /* 2026-12-20 — das Nagranie als Datei, und was daran falsch war, an seiner Stelle. */
     { key: 'recordings', label: 'libraryKinds.delivery.fields.recordings.label', type: 'items', item: RECORDING_ITEM, says: 'libraryKinds.delivery.fields.recordings.says' },
     { key: 'corrections', label: 'libraryKinds.delivery.fields.corrections.label', type: 'items', item: CORRECTION_ITEM, says: 'libraryKinds.delivery.fields.corrections.says' },
+    { key: 'gaps', label: 'libraryKinds.delivery.fields.gaps.label', type: 'items', item: GAP_ITEM, says: 'libraryKinds.delivery.fields.gaps.says' },
     /* 0134 — eine Lekcja in einer Klasse. */
     { key: 'classArea', label: 'libraryKinds.delivery.fields.classArea.label', type: 'line', says: 'libraryKinds.delivery.fields.classArea.says' },
     { key: 'state', label: 'libraryKinds.delivery.fields.state.label', type: 'select', options: LESSON_STATES, get says() { return t('libraryKinds.delivery.fields.state.says', { list: LESSON_STATES.map((s) => `"${s.value}" (${s.label})`).join(', ') }); } },
@@ -1770,7 +1790,7 @@ function localize(node: unknown, seen = new Set<object>()): void {
   }
 }
 localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
-  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
+  WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, GAP_KINDS, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
   WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS,
   PUBLICATION, SERMON_KINDS, AUDIENCES, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, CORRECTION_KINDS, TERM_KINDS,
   STATION, COMPANION_ROLES, TEXT_ORIGINS, FICTION_KINDS, TEXT_USES, BOARD_LINK_KINDS, IMPROVE_KINDS, IMPROVE_STATES, STATION_ROLES]);

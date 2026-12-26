@@ -438,7 +438,15 @@
     "publicWaiting": "Public area, awaiting confirmation: soon everyone reads everything here."
   },
   "stand": {
-    "line": "After the import: {shelf} finished on the shelf · {workshop} in the workshop · {points} open points ({held} held back)"
+    "line": "After the import: {shelf} finished on the shelf · {workshop} in the workshop · {points} open points ({held} held back)",
+    "corrections": {
+      "one": "{count} correction to approve",
+      "other": "{count} corrections to approve"
+    },
+    "context": {
+      "one": "{count} context note to approve",
+      "other": "{count} context notes to approve"
+    }
   },
   "lookalike": {
     "head": "Look like stored texts (no mistake if meant; nothing is changed): {list}",

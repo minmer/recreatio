@@ -414,7 +414,10 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
           ...(typeof o.mime === 'string' && o.mime.trim() !== '' ? { mime: o.mime } : {}),
           ...(typeof o.library === 'string' && isUuid(o.library) ? { library: o.library } : {}),
           /* 2026-12-23 — a file in pieces (a long recording, `cogita/media/fileLimit.ts`) keeps how it is stored, or it cannot be opened. */
-          ...(o.pieced === true && wholeNumber(o.piece) && wholeNumber(o.pieces) ? { pieced: true, piece: o.piece, pieces: o.pieces } : {})
+          ...(o.pieced === true && wholeNumber(o.piece) && wholeNumber(o.pieces) ? { pieced: true, piece: o.piece, pieces: o.pieces } : {}),
+          /* 2026-12-26 — what was measured of a recording goes along; it is never asked for. */
+          ...(typeof o.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(o.sha256) ? { sha256: o.sha256.toLowerCase() } : {}),
+          ...(wholeNumber(o.seconds) ? { seconds: o.seconds } : {}), ...(wholeNumber(o.bytes) ? { bytes: o.bytes } : {})
         };
       }
       case 'select': {

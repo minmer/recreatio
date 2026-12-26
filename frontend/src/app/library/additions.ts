@@ -45,7 +45,7 @@ export interface Addable {
 export const ADDABLE: Readonly<Record<string, Addable>> = {
   text: { fields: ['summary', 'konspekt', 'further', 'source', 'fictionNote', 'body'], items: ['materials', 'parallels', 'improve', 'questions'], places: ['body', 'further', 'konspekt', 'source'], itemPlaces: ['materials'],
     kept: ['textType', 'project', 'status', 'targetWords', 'revises'] },
-  delivery: { fields: ['summary', 'transcript', 'audio', 'video'], items: ['recordings', 'corrections', 'questions'], places: ['transcript'], itemPlaces: ['recordings'],
+  delivery: { fields: ['summary', 'transcript', 'audio', 'video'], items: ['recordings', 'corrections', 'gaps', 'questions'], places: ['transcript'], itemPlaces: ['recordings'],
     kept: ['classArea', 'state', 'homework'] },
   node: { fields: ['purpose', 'synopsis', 'notes', 'why', 'intro', 'konspekt'], items: ['materials', 'terms', 'thread', 'decisions', 'questions', 'sources'], places: ['intro', 'konspekt'], itemPlaces: ['materials'],
     kept: ['role', 'brings', 'targetWords', 'targetMinutes', 'targetPages', 'status', 'skip', 'template', 'marks', 'review', 'passages', 'about', 'revises'] },

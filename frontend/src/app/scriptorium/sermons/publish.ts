@@ -41,7 +41,9 @@ export const PUBLIC_FIELDS: Readonly<Record<string, readonly string[]>> = {
   text: ['title', 'subtitle', 'date', 'occasion', 'place', 'readings', 'summary', 'plan', 'body', 'further', 'audio', 'video', 'kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'konspekt', 'materials', 'parallels',
     /* 2026-12-23 — the board (without the notes: only those marked public go, below), whose text and in which language, the picture. */
     'use', 'board', 'improve', 'origin', 'source', 'fiction', 'fictionNote', 'lang', 'picture'],
-  delivery: ['texts', 'date', 'occasion', 'place', 'audience', 'readings', 'audio', 'video', 'duration', 'summary', 'transcript', 'recordings', 'corrections', 'lang', 'coverage', 'added'],
+  delivery: ['texts', 'date', 'occasion', 'place', 'audience', 'readings', 'audio', 'video', 'duration', 'summary', 'transcript', 'recordings', 'corrections', 'lang', 'coverage', 'added',
+    /* 2026-12-26 — the muted and left-out places of a recording: a reader's gap is named, never silent. */
+    'gaps'],
   node: ['project', 'parent', 'order', 'title', 'text', 'split', 'variant', 'tags', 'intro', 'konspekt', 'readings', 'terms', 'materials', 'picture',
     /* 2026-12-25 — its topics (words); `about` names knowledge entries by id and stays behind (order „Circles", package 4). */
     'topics'],

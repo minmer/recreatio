@@ -702,12 +702,16 @@
         "says": "Hochgeladene Aufnahmen; eine Aufnahme anderswo steht in \"audio\" oder \"video\""
       },
       "corrections": {
-        "label": "Fehler und Berichtigungen",
-        "says": "Was am Gesagten falsch oder ungenau war und was stimmt — öffentlich, an seiner Stelle gezeigt. Was ein Import weglässt, bleibt."
+        "label": "Berichtigungen und Zusammenhang",
+        "says": "Was am Gesagten falsch oder ungenau war und was stimmt; mit \"kind\": \"context\" eine Notiz an Worten, die leicht missbraucht werden (kein Fehler, eigens gezählt und überschrieben). Öffentlich, an seiner Stelle gezeigt. Was ein Import weglässt, bleibt; eine bestätigte Kontextnotiz behält die Worte des Autors, wenn ein Import sie wieder bringt."
       },
       "lang": {
         "label": "Sprache",
         "says": "\"pl\", \"de\", \"en\" …"
+      },
+      "gaps": {
+        "label": "Stellen, die nicht zu hören sind",
+        "says": "Die stummgeschalteten und ausgelassenen Stellen der Aufnahme: wo, wie lang und warum. Immer öffentlich mit der Aufnahme, damit eine Lücke nie wie Verbergen aussieht"
       }
     }
   },
@@ -1766,7 +1770,8 @@
     "error": "Fehler",
     "imprecise": "Ungenau",
     "slip": "Versprecher",
-    "update": "Aktualisierung"
+    "update": "Aktualisierung",
+    "context": "Zusammenhang"
   },
   "termKinds": {
     "term": "Begriff",
@@ -1869,6 +1874,10 @@
     "vttPackage": {
       "label": "VTT-Pfad im Paket",
       "says": "Ohne ihn wird eine .vtt gleichen Namens neben der Aufnahme genommen."
+    },
+    "silenced": {
+      "label": "Stummgeschaltete Kopie",
+      "says": "\"yes\", wenn in dieser Datei etwas stummgeschaltet wurde; die Stellen stehen in \"gaps\" des Vortrags"
     }
   },
   "correctionItem": {
@@ -1882,15 +1891,15 @@
     },
     "was": {
       "label": "Was falsch war",
-      "says": "Was falsch oder ungenau war, in einem Satz"
+      "says": "Was falsch oder ungenau war, in einem Satz; bei \"context\": wie die Worte für sich allein klingen"
     },
     "right": {
       "label": "Richtig ist",
-      "says": "Die richtige Aussage, mit Quelle, wenn es eine gibt"
+      "says": "Die richtige Aussage, mit Quelle, wenn es eine gibt; bei \"context\": was gemeint war, aus dem, was davor und danach steht"
     },
     "kind": {
       "label": "Art",
-      "says": "\"error\", \"imprecise\", \"slip\" (Versprecher) oder \"update\""
+      "says": "\"error\", \"imprecise\", \"slip\" (Versprecher), \"update\" — oder \"context\": kein Fehler, sondern Worte, die leicht aus dem Zusammenhang gerissen werden; mit genauem \"quote\" und seiner Zeit \"at\""
     }
   },
   "shared": {
@@ -2276,6 +2285,28 @@
         "label": "Notiz",
         "says": "Die eigene Bemerkung dieses Kreises zum Ding."
       }
+    }
+  },
+  "gapKinds": {
+    "muted": "Stummgeschaltet",
+    "leftOut": "Ausgelassen"
+  },
+  "gapItem": {
+    "at": {
+      "label": "Zeit",
+      "says": "Wo in dieser Aufnahme (mm:ss)"
+    },
+    "length": {
+      "label": "Länge",
+      "says": "Wie lang die stumme oder ausgelassene Stelle ist (mm:ss, z. B. \"0:08\")"
+    },
+    "kind": {
+      "label": "Art",
+      "says": "\"muted\" (Stille in der Aufnahme) oder \"left-out\" (herausgeschnitten)"
+    },
+    "reason": {
+      "label": "Grund",
+      "says": "Warum, in Worten für alle Leser, z. B. \"der Name einer Person\"; nie die verborgenen Worte selbst"
     }
   }
 }

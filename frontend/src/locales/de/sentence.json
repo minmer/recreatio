@@ -1,0 +1,138 @@
+{
+  "entrance": "Einen Satz prüfen",
+  "lede": "Einen Satz einfügen und sehen, ob er in einer Aufnahme oder einem Text steht – und was davor und danach steht.",
+  "mode": {
+    "label": "Wonach gesucht wird",
+    "words": "Wörter",
+    "sentence": "Ein Satz"
+  },
+  "toList": "Alle Predigten und Texte",
+  "field": "Der Satz",
+  "placeholder": "Die Worte hier einfügen, auch die Untertitel eines Ausschnitts",
+  "when": "Datum oder Jahr (wer es weiß)",
+  "whenPlaceholder": "2024 oder 12.05.2024",
+  "whenBad": "Das ist kein Datum: 2024 oder 12.05.2024 schreiben. Gesucht wird ohne es.",
+  "go": "Prüfen",
+  "stays": "Was hier steht, bleibt in diesem Browser. Es wird nicht gesendet und nicht gespeichert.",
+  "copyLink": "Link mit diesen Worten kopieren",
+  "linkCopied": "Link kopiert. Die Worte stehen darin.",
+  "opening": "Das Archiv wird geöffnet …",
+  "reading": "Das Archiv wird gelesen: {percent} %",
+  "looking": "Es wird gesucht: {percent} %",
+  "answer": "Antwort",
+  "cropped": {
+    "one": "Nur das erste Wort wurde verglichen.",
+    "other": "Nur die ersten {count} Wörter wurden verglichen."
+  },
+  "here": {
+    "title": "Diese Worte stehen hier."
+  },
+  "similar": {
+    "title": "Hier steht etwas Ähnliches, aber nicht diese Worte."
+  },
+  "none": {
+    "title": "Nicht gefunden.",
+    "says": "Diese Worte stehen nicht in {what}.",
+    "empty": "Hier ist noch nichts veröffentlicht, was sich durchsuchen ließe.",
+    "silent": {
+      "one": "Eine weitere Aufnahme hat kein Transkript und ließ sich nicht durchsuchen.",
+      "other": "{count} weitere Aufnahmen haben kein Transkript und ließen sich nicht durchsuchen."
+    }
+  },
+  "short": {
+    "title": "Bitte ein paar Worte mehr.",
+    "says": {
+      "one": "Mindestens ein Wort ist nötig.",
+      "other": "Mindestens {count} Wörter sind nötig."
+    }
+  },
+  "count": {
+    "recordings": {
+      "one": "der einen Aufnahme",
+      "other": "den {count} Aufnahmen"
+    },
+    "texts": {
+      "one": "dem einen Text",
+      "other": "den {count} Texten"
+    },
+    "both": "{recordings} und {texts}, die hier veröffentlicht sind",
+    "years": "{what} (vom {from} bis zum {to})"
+  },
+  "mine": {
+    "title": "Nur du siehst das: „{name}“"
+  },
+  "notThen": "Nichts mit {when}. Gefunden wurde es an einem anderen Tag:",
+  "together": "Der Satz ist aus zwei verschiedenen Stellen zusammengesetzt. Sie wurden nicht nacheinander gesagt:",
+  "also": {
+    "one": "Die Worte stehen an einer weiteren Stelle",
+    "other": "Die Worte stehen an {count} weiteren Stellen"
+  },
+  "alsoSimilar": {
+    "one": "Eine weitere ähnliche Stelle",
+    "other": "{count} weitere ähnliche Stellen"
+  },
+  "showAll": "Alle zeigen",
+  "about": "etwa {time}",
+  "inText": "im geschriebenen Text",
+  "pasted": "Was du eingefügt hast",
+  "stands": "Was in der Aufnahme steht",
+  "standsText": "Was im Text steht",
+  "skipped": {
+    "one": "Dazwischen steht noch ein Absatz.",
+    "other": "Dazwischen stehen noch {count} Absätze."
+  },
+  "wholeText": "Zum ganzen Text",
+  "wholeRecording": "Zur ganzen Aufnahme",
+  "wholeTranscript": "Zum ganzen Transkript",
+  "listenFrom": "Ab {time} anhören",
+  "quoted": "„{word}“",
+  "diff": {
+    "counts": {
+      "one": "{here} von {count} Wort steht hier.",
+      "other": "{here} von {count} Wörtern stehen hier."
+    },
+    "near": {
+      "one": "Eines hat eine andere Endung oder klingt ähnlich.",
+      "other": "{count} haben eine andere Endung oder klingen ähnlich."
+    },
+    "missing": "Stehen hier nicht: {words}",
+    "extra": "Stehen hier, aber nicht im Satz: {words}",
+    "cut": {
+      "one": "Zwischen diesen beiden Teilen fehlt ein Wort:",
+      "other": "Zwischen diesen beiden Teilen fehlen {count} Wörter:"
+    },
+    "goesOn": "Der zweite Teil beginnt bei {time}.",
+    "turned": "Das ändert den Sinn: {words}"
+  },
+  "print": "Verglichen werden nur Worte. Die Transkripte hat eine Maschine geschrieben, danach wurden sie verbessert: Es gilt die Aufnahme. Nicht alles Gesagte ist aufgenommen.",
+  "file": {
+    "length": "Länge {time}",
+    "sha": "SHA-256 der Datei:",
+    "save": "Die Datei speichern, wie sie ist",
+    "saving": "Die Datei wird geholt …",
+    "failed": "Die Datei ließ sich nicht öffnen.",
+    "silenced": "Das ist eine stummgeschaltete Kopie: Einige Stellen sind darin nicht zu hören.",
+    "isSilenced": "stummgeschaltete Kopie",
+    "unmeasured": "Länge und SHA-256 sind noch nicht berechnet; das geschieht, wenn du die Aufnahme abspielst.",
+    "measure": "Jetzt berechnen",
+    "measuring": "Wird berechnet …"
+  },
+  "gaps": {
+    "title": "Stellen, die nicht zu hören sind",
+    "says": "Alle Leser sehen diese Stellen, wie lang sie sind und warum.",
+    "muted": "stummgeschaltet",
+    "leftOut": "ausgelassen",
+    "seconds": {
+      "one": "{count} Sekunde",
+      "other": "{count} Sekunden"
+    },
+    "reason": "Grund: {reason}",
+    "noReason": "kein Grund angegeben",
+    "unnamed": "Einige Stellen dieser Kopie sind stumm. Welche, ist noch nicht vermerkt.",
+    "at": "Zeit in der Aufnahme",
+    "length": "Wie lange (0:08)",
+    "kind": "Was geschah",
+    "why": "Grund, für alle Leser",
+    "add": "Stelle hinzufügen"
+  }
+}

@@ -284,6 +284,10 @@ export interface MediaRef {
   readonly mime?: string;
   /** 0110 — in welcher Bibliothek (oder Baza wiedzy) sie liegt; fehlt: in der, deren Eintrag sie zeigt. */
   readonly library?: string;
+  /** 2026-12-26 — of a sound or film, measured where it goes up (`media/mediaFacts.ts`): the SHA-256 of the file as it is, its length, its size. */
+  readonly sha256?: string;
+  readonly seconds?: number;
+  readonly bytes?: number;
 }
 
 export interface GeoPoint {

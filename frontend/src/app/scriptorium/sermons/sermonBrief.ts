@@ -21,6 +21,7 @@ import { litDayName } from './litDay';
 import { pictureOfText, readPicture, type Picture, type PictureAt } from './picture';
 import { uncheckedOf } from './proposals';
 import { missingIn } from './publish';
+import { isContext } from './context';
 import { correctionsOf, hasRecording, isSermon, placesOf, positionOf, sermonDeliveries, sermonOf, sermonsIn, sharedAt, structuresOf, variantName, type DayOf, type Place, type SermonLook, type SharedPart } from './sermonModel';
 import { stationName, stationOverlaps, stationsIn, whereOf, type Station } from './stations';
 import { strandKeysIn, strandsOf } from './strands';
@@ -260,7 +261,7 @@ export function sermonBrief(look: SermonLook, dayOf: DayOf, nameOf: (id: string)
       materials: itemsOf(s.text.data, 'materials').length, parallels: itemsOf(s.text.data, 'parallels').flatMap((p) => ids(p, 'ref')),
       deliveries: s.deliveries.map((d) => said({
         id: d.id, date: str(d.data, 'date'), occasion: str(d.data, 'occasion'), recording: hasRecording(d), transcriptWords: str(d.data, 'transcript').split(/\s+/).filter(Boolean).length,
-        corrections: correctionsOf(d.data).length, unchecked: pending(d)
+        corrections: correctionsOf(d.data).filter((c) => !isContext(c)).length, contextNotes: correctionsOf(d.data).filter(isContext).length, unchecked: pending(d)
       })),
       unchecked: pending(s.text), missing: missingIn(s, look),
       updatedAt: [s.text, ...s.deliveries].map(updated).sort().pop()

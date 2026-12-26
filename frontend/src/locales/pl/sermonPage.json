@@ -42,7 +42,13 @@
       "many": "{count} poprawek",
       "other": "{count} poprawek"
     },
-    "which": "Które wygłoszenie"
+    "which": "Które wygłoszenie",
+    "context": {
+      "one": "{count} uwaga o kontekście",
+      "few": "{count} uwagi o kontekście",
+      "many": "{count} uwag o kontekście",
+      "other": "{count} uwagi o kontekście"
+    }
   },
   "views": {
     "label": "Widoki kazania",
@@ -190,6 +196,25 @@
       "many": "{count} sprostowań do zatwierdzenia",
       "other": "{count} sprostowania do zatwierdzenia"
     },
-    "desk": "Odpowiedz na biurku"
+    "desk": "Odpowiedz na biurku",
+    "context": {
+      "one": "{count} uwaga o kontekście do zatwierdzenia",
+      "few": "{count} uwagi o kontekście do zatwierdzenia",
+      "many": "{count} uwag o kontekście do zatwierdzenia",
+      "other": "{count} uwagi o kontekście do zatwierdzenia"
+    }
+  },
+  "context": {
+    "title": "Kontekst",
+    "alone": "Samo brzmi tak:",
+    "meant": "Co miało być powiedziane",
+    "says": "Dla słów, które łatwo wyrwać z kontekstu. To nie błąd: odwiedzający widzą uwagę tuż przy słowach.",
+    "add": "Uwaga o kontekście w tym miejscu",
+    "mark": {
+      "one": "Kontekst",
+      "few": "Kontekst ({count})",
+      "many": "Kontekst ({count})",
+      "other": "Kontekst ({count})"
+    }
   }
 }

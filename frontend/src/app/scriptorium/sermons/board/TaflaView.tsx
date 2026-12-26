@@ -34,7 +34,7 @@ import { deliveryNames, PointPanel, useArticle } from '../page/SermonViews';
 import { pictureOfText } from '../picture';
 import { SeriesPicture } from '../pictures/SeriesPicture';
 import { usePlayerBus, usePlayerNow } from '../playerBus';
-import { placesOf, type SermonLook } from '../sermonModel';
+import { placesOf, type Correction, type SermonLook } from '../sermonModel';
 import { sermonScene, tonesFor, wayOf, type BoardSceneWay } from './boardScene';
 import { SceneRefLook } from './sceneRef';
 import { NoteAdd, NoteList, type NoteAct } from './TaflaNotes';
@@ -56,6 +56,8 @@ export interface TaflaProps {
   readonly save?: (inputs: readonly SaveInput[]) => Promise<boolean>;
   readonly openFile?: (ref: MediaRef) => Promise<string | null>;
   /** Where a point's other places lead (Cogita entry, block, chapter …): an address, or null. */
+  /** 2026-12-26 — context notes by plan point: named under the board (never drawn into it), a tap opens them in the point's panel. */
+  readonly contexts?: ReadonlyMap<string, readonly Correction[]>;
   readonly hrefOf?: (what: { readonly kind: 'text' | 'block' | 'entry'; readonly id: string; readonly point?: string }) => string | null;
 }
 
@@ -66,7 +68,7 @@ const PIN_REST = 900;
 
 type Pins = Record<string, { x: number; y: number }>;
 
-export function TaflaView({ text, look, deliveries, point, onPoint, author, save, openFile, hrefOf }: TaflaProps) {
+export function TaflaView({ text, look, deliveries, point, onPoint, author, save, openFile, hrefOf, contexts }: TaflaProps) {
   const t = useT();
   const [box, width] = useWidth();
   const narrow = width > 0 && width < NARROW;
@@ -328,7 +330,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
 
   const panel: ReactNode = row === undefined ? null : (
     <div className="tf-panel" data-board-panel={row.point.id}>
-      <PointPanel row={row} dels={dels} names={names} art={art} notes={null} block={block} onClose={() => { setNoteFocus(null); onPoint(null); }} />
+      <PointPanel row={row} dels={dels} names={names} art={art} notes={null} block={block} contexts={contexts?.get(row.point.id) ?? []} look={look} onClose={() => { setNoteFocus(null); onPoint(null); }} />
       {entries.length > 0 && (
         <section className="tf-panel-part">
           <h4 className="lib-h">{t('sermonBoard.panel.entries')}</h4>
@@ -408,6 +410,15 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
             tones={tones} onThing={onThing} onPin={onPin} onStation={onStation} />
           {!narrow && panel !== null && <aside className="tf-float" aria-label={t('sermonBoard.panel.label')}>{panel}</aside>}
         </div>
+        {contexts !== undefined && contexts.size > 0 && (
+          <div className="tf-context" role="group" aria-label={t('sermonPage.context.title')}>
+            {[...contexts].map(([id, list]) => (
+              <button key={id} type="button" className="sm-context-mark" aria-pressed={point === id} onClick={() => onPoint(point === id ? null : id)} data-context-point={id}>
+                {t('sermonPage.context.mark', { count: list.length })}: {pointName(id)}
+              </button>
+            ))}
+          </div>
+        )}
         {notesOn && <NoteList notes={shownNotes} data={text.data} names={names} pointName={pointName} {...(writes ? { onAct } : {})} onFly={flyToNote} busy={busy} title={t('sermonBoard.notes.list')} />}
         {narrow && panel !== null && <aside className="tf-sheet" aria-label={t('sermonBoard.panel.label')}>{panel}</aside>}
       </div>

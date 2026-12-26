@@ -221,7 +221,8 @@ export function islandHash(input: RgInput, lines: Lines, anchors: readonly Layer
   const areas = new Set<string>();
   for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}${weights ? `|w${t.questions ?? 1}` : ''}`); for (const a of t.areas) areas.add(a); }
   for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
-  parts.push(`h:${JSON.stringify(input.hints.regions)}`);
+  /* 2026-12-26 — "build": "chain" says what holds without a word: it moves nothing, so the island stays the same. */
+  parts.push(`h:${JSON.stringify(input.hints.regions, (key, value: unknown) => (key === 'build' && value === 'chain' ? undefined : value))}`);
   if (input.hints.look !== undefined) parts.push(`look:${input.hints.look}`);
   for (const s of [...lines.sections.values()].filter((x) => x.from !== x.to).map((x) => `${x.from}>${x.to}`).sort()) parts.push(s);
   for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}${a.edge === true ? '|edge' : ''}${a.core === undefined ? '' : `|c:${a.core.join(',')}`}${a.pinned === true ? '|pin' : ''}${a.start === undefined ? '' : `|s:${a.start}`}`);
@@ -351,9 +352,10 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     leaves.set(n.key, { key: n.key, rings: rings.get(n.key) ?? [], entry: [n.entry[0] * S, n.entry[1] * S], deep: d === null ? [n.centre[0] * S, n.centre[1] * S] : xy(d[0], d[1]), cells: (nodeCells.get(n.key) ?? []).map(([q, r]) => xy(q, r)) });
   }
   const depthOf = new Map(input.towers.map((t) => [t.id, t.depth] as const));
+  const sets = new Map([...map.nodes.values()].flatMap((n) => (n.children.length > 0 || n.set === undefined ? [] : [[n.key, n.set] as const])));
   const placed = placeTowers({
     towers: [...map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depthOf.get(t.id) ?? 0 })),
-    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings }),
+    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings }), ...(sets.size === 0 ? {} : { sets }),
     /* 2026-12-23: the laboratories after every tower, by what they need (`core`); what they only use pulls softly, `at` pins. */
     ...(labAnchors.length === 0 ? {} : {
       labs: labAnchors.map((a) => ({ id: a.id, needs: a.core ?? [], uses: a.towers.filter((t) => !(a.core ?? []).includes(t)), ...(a.at === undefined ? {} : { at: a.at }) })),

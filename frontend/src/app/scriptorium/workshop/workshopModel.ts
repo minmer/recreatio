@@ -8,6 +8,8 @@
  *   Zdecyduj      open points not answered (`questions` on text, delivery, node, project — `openPoints.ts`)
  *   Odsłuchaj     the same with a moment (`at`) in a recording
  *   Sprostowania  corrections of a transcript an import proposed (`proposed: "yes"` in a delivery's `corrections`)
+ *   Kontekst      2026-12-26: context notes an import proposed (`kind: "context"`, `sermons/context.ts`) — no corrections, a list of their
+ *                 own, sermon by sermon (`contextStops`, `settleNotes`)
  *   Additions     2026-12-26: the three lists also read what this collection ADDS to things of a wider circle (`library/additions.ts`): the
  *                 item shows the thing it belongs to, the answer is saved in the addition (`answerItem`, `settleItem`)
  *   Gotowe        the status that says finished; a draft with `revises` is written over its original, which keeps its id, its
@@ -24,7 +26,7 @@ import { ids, itemsOf, str, type EntryData, type LibEntry } from '../../library/
 import { isBlock } from '../sermons/blocks';
 import { hasRecording, structuresOf, type SermonLook } from '../sermons/sermonModel';
 import { secondsOf } from '../sermon';
-import { openPointsIn } from '../openPoints';
+import { openCorrectionsIn, openPointsIn } from '../openPoints';
 import { bareItem } from '../sermons/proposals';
 
 /** An entry as a store holds it — `updatedAt` when the store knows it. */
@@ -104,15 +106,17 @@ export interface DeskCorrection {
 }
 
 export interface DeskLists {
+  /** Context notes, not among the corrections. */
+  readonly context: readonly DeskCorrection[];
   readonly decide: readonly DeskPoint[];
   readonly listen: readonly DeskPoint[];
   readonly corrections: readonly DeskCorrection[];
 }
 
-export const DESK_LISTS = ['decide', 'listen', 'corrections'] as const;
+export const DESK_LISTS = ['decide', 'listen', 'corrections', 'context'] as const;
 export type DeskList = (typeof DESK_LISTS)[number];
 /** The words of the address (`warsztat/<word>`). */
-export const DESK_WORDS: Readonly<Record<DeskList, string>> = { decide: 'zdecyduj', listen: 'odsluchaj', corrections: 'sprostowania' };
+export const DESK_WORDS: Readonly<Record<DeskList, string>> = { decide: 'zdecyduj', listen: 'odsluchaj', corrections: 'sprostowania', context: 'kontekst' };
 export const deskListOf = (word: string | undefined): DeskList | null => DESK_LISTS.find((l) => DESK_WORDS[l] === word) ?? null;
 
 const order = (e: LibEntry): string => str(e.data, 'date') || stamp(e);
@@ -122,7 +126,7 @@ const itemsIn = (addition: EntryData): EntryData => (typeof addition.items === '
 const whose = (e: LibEntry, look: SermonLook): { readonly entry: LibEntry; readonly addition?: LibEntry } =>
   (e.kind === ADDITION_KIND ? { entry: look.get(str(e.data, 'of')) ?? e, addition: e } : { entry: e });
 
-/** The three lists of the desk, the newest thing first; drafts of a new version are left out (their original asks). */
+/** The lists of the desk, the newest thing first; drafts of a new version are left out (their original asks). */
 export function deskLists(look: SermonLook): DeskLists {
   const all = look.all().filter((e) => !isRevisionDraft(e));
   const decide: DeskPoint[] = [];
@@ -133,18 +137,19 @@ export function deskLists(look: SermonLook): DeskLists {
     }
   }
   const corrections: DeskCorrection[] = [];
+  const context: DeskCorrection[] = [];
   for (const d of all) {
-    if (d.kind !== 'delivery' && d.kind !== ADDITION_KIND) continue;
+    const waiting = openCorrectionsIn(d.kind, d.data);
+    if (waiting.corrections.length + waiting.context.length === 0) continue;
     const { entry: delivery, ...by } = whose(d, look);
-    for (const c of itemsOf(d.kind === ADDITION_KIND ? itemsIn(d.data) : d.data, 'corrections')) {
-      if (str(c, 'proposed') !== 'yes') continue;
+    for (const c of [...waiting.corrections, ...waiting.context]) {
       const at = str(c, 'at').trim();
-      corrections.push({ delivery, ...by, id: str(c, 'id'), was: str(c, 'was'), right: str(c, 'right'), quote: str(c, 'quote'), at: at === '' ? null : secondsOf(at) });
+      (waiting.context.includes(c) ? context : corrections).push({ delivery, ...by, id: str(c, 'id'), was: str(c, 'was'), right: str(c, 'right'), quote: str(c, 'quote'), at: at === '' ? null : secondsOf(at) });
     }
   }
   decide.sort((a, b) => order(b.entry).localeCompare(order(a.entry)));
-  corrections.sort((a, b) => order(b.delivery).localeCompare(order(a.delivery)));
-  return { decide, listen: decide.filter((p) => p.at !== null), corrections };
+  for (const list of [corrections, context]) list.sort((a, b) => order(b.delivery).localeCompare(order(a.delivery)));
+  return { decide, listen: decide.filter((p) => p.at !== null), corrections, context };
 }
 
 /** The patch that answers a point (an empty answer: done without words). */
@@ -205,6 +210,58 @@ export function settleAdded(addition: EntryData, id: string, how: 'refuse' | 'he
     addition: withList(addition, 'corrections', list.filter((c) => c !== one)),
     delivery: { ...delivery, corrections: twin === undefined ? [...there, { ...said, id: free }] : there.map((c) => { if (c !== twin) return c; const { proposed: _q, ...rest } = c; return rest; }) }
   };
+}
+
+/* -- Context notes, sermon by sermon (2026-12-26) ---------------------------------------------------------------------------------------- */
+
+export interface ContextStop {
+  /** The text (or the delivery, when its text is not open here): the word of the address. */
+  readonly id: string;
+  /** What it is called by: the text, else the delivery. */
+  readonly entry: LibEntry;
+  /** In the order they are heard. */
+  readonly notes: readonly DeskCorrection[];
+}
+
+/** The context notes grouped by their sermon, the newest sermon first. */
+export function contextStops(notes: readonly DeskCorrection[], look: SermonLook): ContextStop[] {
+  const by = new Map<string, DeskCorrection[]>();
+  for (const n of notes) { const id = ids(n.delivery.data, 'texts')[0] ?? n.delivery.id; by.set(id, [...(by.get(id) ?? []), n]); }
+  return [...by].map(([id, list]) => ({
+    id, entry: look.get(id) ?? list[0]!.delivery,
+    notes: [...list].sort((a, b) => order(a.delivery).localeCompare(order(b.delivery)) || a.delivery.id.localeCompare(b.delivery.id) || (a.at ?? 0) - (b.at ?? 0))
+  }));
+}
+
+export const noteKey = (n: DeskCorrection): string => `${n.addition?.id ?? n.delivery.id}:${n.id}`;
+
+export interface NoteWords { readonly was: string; readonly right: string; /** Not wanted at all: it goes. */ readonly refuse?: boolean }
+
+/**
+ * ONE SERMON'S NOTES ACCEPTED AT ONCE, with the words as I left them: what every touched entry holds afterwards (`null`: an addition that is
+ * empty and goes). `out`: may this delivery take them (everyone may see them)? `read`: the data as it is now.
+ */
+export function settleNotes(notes: readonly DeskCorrection[], words: ReadonlyMap<string, NoteWords>, out: (deliveryId: string) => boolean, read: (id: string) => EntryData | undefined): Map<string, EntryData | null> {
+  const after = new Map<string, EntryData | null>();
+  const now = (id: string): EntryData | undefined => (after.has(id) ? after.get(id) ?? undefined : read(id));
+  for (const n of notes) {
+    const said = words.get(noteKey(n)) ?? { was: n.was, right: n.right };
+    const reworded = (list: readonly Record<string, unknown>[]) => list.map((c) => (str(c, 'id') === n.id && str(c, 'kind') === 'context' ? { ...c, was: said.was.trim(), right: said.right.trim() } : c));
+    if (n.addition === undefined) {
+      const data = now(n.delivery.id);
+      if (data === undefined) continue;
+      const next = { ...data, corrections: reworded(itemsOf(data, 'corrections')) };
+      after.set(n.delivery.id, { ...next, ...correctionPatch(next, n.id, said.refuse !== true) });
+      continue;
+    }
+    const data = now(n.addition.id);
+    if (data === undefined) continue;
+    const there = said.refuse !== true && out(n.delivery.id) ? now(n.delivery.id) : undefined;
+    const next = settleAdded({ ...data, items: { ...itemsIn(data), corrections: reworded(itemsOf(itemsIn(data), 'corrections')) } }, n.id, said.refuse === true ? 'refuse' : there === undefined ? 'here' : 'out', there);
+    after.set(n.addition.id, next.addition);
+    if (next.delivery !== null) after.set(n.delivery.id, next.delivery);
+  }
+  return after;
 }
 
 /** The text a delivery or a point belongs to, and the delivery whose recording holds its moment. */

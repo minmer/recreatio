@@ -8,6 +8,7 @@
  *   ?lv=rok        Gruppen: nowe · rok (Kirchenjahr) · czytania · cykle · tematy
  *   ?lk=  ?la=  ?lt=   Rodzaj, Hörer, Thema      ?ld=  ?lc=   Tag, Lesejahr      ?lb=J 6,24-35  Stelle der Schrift
  *   ?ls=<struktura>    ?lq=  Suche
+ *   ?lv=zdanie  „a sentence" (`sentence/`): does it stand here?     ?lz=<words>&lzd=<day>  only in a link somebody copied   — 2026-12-26
  *   ?lg=pl  language    ?lr=<strand>  one strand (with ?ls= read through all days)   — 2026-12-23
  * </code>
  */
@@ -121,10 +122,12 @@ export function structuresWithStrand(room: Room, key: string): WorkModel[] {
 
 export const ROOM_VIEWS = ['new', 'year', 'readings', 'series', 'topics'] as const;
 export type RoomView = (typeof ROOM_VIEWS)[number];
+/** 2026-12-26 — an order of the list, or the page „does this sentence stand here?". */
+export type RoomMode = RoomView | 'sentence';
 /** Im JSON der Seite und in der Adresse polnisch, wie bei den anderen Bausteinen. */
-const VIEW_WORDS: Readonly<Record<RoomView, string>> = { new: 'nowe', year: 'rok', readings: 'czytania', series: 'cykle', topics: 'tematy' };
-export const viewWord = (view: RoomView): string => VIEW_WORDS[view];
-export const viewOf = (word: string | null | undefined): RoomView | null => ROOM_VIEWS.find((v) => VIEW_WORDS[v] === word || v === word) ?? null;
+const VIEW_WORDS: Readonly<Record<RoomMode, string>> = { new: 'nowe', year: 'rok', readings: 'czytania', series: 'cykle', topics: 'tematy', sentence: 'zdanie' };
+export const viewWord = (view: RoomMode): string => VIEW_WORDS[view];
+export const viewOf = (word: string | null | undefined): RoomMode | null => ([...ROOM_VIEWS, 'sentence'] as const).find((v) => VIEW_WORDS[v] === word?.trim().toLowerCase() || v === word) ?? null;
 
 export interface RoomFilter {
   readonly kind: string;

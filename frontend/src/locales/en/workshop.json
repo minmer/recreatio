@@ -29,7 +29,11 @@
       "title": "Approve corrections",
       "says": "Corrections of a transcript an import proposed."
     },
-    "start": "One after the other"
+    "start": "One after the other",
+    "context": {
+      "title": "Context notes",
+      "says": "Notes at words that are easily misused, sermon by sermon."
+    }
   },
   "publish": {
     "title": "Publish",
@@ -101,5 +105,22 @@
   },
   "page": {
     "edit": "Edit the text"
+  },
+  "context": {
+    "of": "Sermon {n} of {count}",
+    "ask": "May everyone see these notes?",
+    "askSays": "Your answer holds for the whole list. Everyone means: whoever reads “{names}”.",
+    "yes": "Yes, everyone",
+    "no": "No, they stay here only",
+    "leaveOut": "Leave this note out",
+    "keep": "Keep it after all",
+    "out": "This note is thrown away when you accept the rest.",
+    "accept": {
+      "one": "Accept the note of this sermon",
+      "other": "Accept the {count} notes of this sermon"
+    },
+    "acceptNone": "Throw these notes away",
+    "answerFirst": "First answer the question above.",
+    "saved": "The notes of this sermon are saved."
   }
 }

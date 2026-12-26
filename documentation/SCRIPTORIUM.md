@@ -121,7 +121,8 @@ Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one worksp
 | recording | `delivery.recordings` — files (`{id, label, file}`, sealed; audio/video up to 500 MB in pieces, a VTT up to 50 MB) — or `audio` / `video` addresses |
 | transcript | `delivery.transcript`; a paragraph may begin with its time, `[12:30] …`. Pasted SRT / VTT becomes such paragraphs (`transcript.ts`) |
 | Konspekt | `text.konspekt` (markup) |
-| corrections | `delivery.corrections`: `{id, at, quote, was, right, kind}` — `quote` finds the words in the transcript, `at` the moment; kinds `error` / `imprecise` / `slip` |
+| corrections | `delivery.corrections`: `{id, at, quote, was, right, kind}` — `quote` finds the words in the transcript, `at` the moment; kinds `error` / `imprecise` / `slip`, and `context`, which is no mistake ("Context notes" below) |
+| gaps | `delivery.gaps`: `{id, at, length, kind: "muted" \| "left-out", reason}` — places that cannot be heard, always public ("The recording as it was") |
 | materials | `text.materials`: `{id, kind, label, url \| file \| ref, locator, note}` — link, source, own text, picture, handout |
 | parallels | `text.parallels`: `{id, ref, relation, note}`; sermons on the same reading are found by themselves |
 | tags | `text.kinds`, `audience`, `topics`, `about` (entries of a knowledge base), `litDay` + `litCycle`, `readings` |
@@ -199,7 +200,7 @@ Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one worksp
   → footnotes and sources → previous / next, the same day for others, the whole. Parts without content do not appear.
 - **The address** carries everything: `?lo=` sermon, `lm` second, `lw` which delivery, `lv` order, `lk` kind, `la`
   audience, `lt` topic, `ld` day, `lc` year, `lb` Scripture, `ls` structure, `lq` search. Opening is a step of the browser's
-  history, a filter is not.
+  history, a filter is not. `?lv=zdanie` is "Check a sentence" (below); only there `lz` / `lzd` (its words and date).
 
 ### Modes
 
@@ -399,7 +400,8 @@ Library shelf (LIBRARY.md, "The shelf"). Nothing is stored for it: every list is
   from today on), then by the last change: running series, works, the musical, single texts, drafts of a new version. A chapter
   is reached through its work, a sermon of a running series through the series. "Everything in progress" opens the rest in place.
 - **The desk**, shown only when it holds something: *Zdecyduj* (open points without an answer), *Odsłuchaj* (those with a moment
-  `at`), *Zatwierdź sprostowania* (corrections an import proposed). `warsztat/<zdecyduj|odsluchaj|sprostowania>[/<n>]` shows one
+  `at`), *Zatwierdź sprostowania* (corrections an import proposed), and the context notes, a list of their own ("Context
+  notes" below). `warsztat/<zdecyduj|odsluchaj|sprostowania>[/<n>]` shows one
   item at a time with a link to its place (the recording at its second, `?t=`); after an answer the list is read again, so the
   next one follows.
 - **Opublikuj**: what changed since it was published, and the publish view. There the preview shows what nobody has read yet as
@@ -465,6 +467,65 @@ the original, the store's history keeps the old version — and the draft goes. 
   - After the undo the database holds every overwritten envelope as an old version (1 578) and the trash copies: an undo
     does not make data disappear. Only emptying the trash (and „Zapomnij", package 5) does.
   - Not rehearsed: the upload of the file bytes and the HTTP / sign-in around the save.
+
+## Context notes (2026-12-26)
+
+A correction item with `kind: "context"` („Kontekst" / „Zusammenhang" / „Context") says what a sentence means where it stands, when
+it is easily misused on its own. `was` holds how the words sound alone, `right` the context. It is **not a mistake**: it is
+counted and headed separately everywhere (desk, page, preview, import), `was` is quiet and never struck through.
+Code: `sermons/context.ts` (what it is, where its passage begins, the text to copy), `page/ContextNote.tsx`.
+
+- **Shown without a tap:** in the transcript at the quoted words; beside the player while its passage plays; after a link or a
+  search hit (`?t=`), which then begins at the beginning of the passage. In Tafla and Konspekt the plan point carries a small
+  mark that opens it; nothing is drawn into the picture. Copying words that carry a note copies date, title, the link to
+  the second and the note with them.
+- **Accepting:** a list of its own on the desk (`workshop/ContextDesk.tsx`), one question for the whole list, „May everyone see
+  these notes?", then sermon by sermon. A sermon's notes go to the delivery in the wider circle in one save; the same import
+  again brings none back. There is no button that accepts everything at once.
+- **Before an area is opened** (`areas/OpenArea.tsx`) every sermon with context notes nobody accepted is named, with the way there.
+- Check: `app-context-check` (PART=flow | views).
+
+## Check a sentence (2026-12-26)
+
+"Did he say this?" — somebody pastes a sentence and sees whether these words stand in a published recording or text, what
+stands before and after, and hears it. Code: `sermons/sentence/` — `sentence.ts` (pure: comparing), `sources.ts` (what is
+searched), `SentenceCheck.tsx` (the screen). It is a mode of the search that exists, over the same sermons and items; no second
+index. No name of an author is in the code.
+
+- **Entrances:** the page module `sermons` with `"view": "zdanie"` (give it a page of its own and its address is the short link
+  for people); the search of the public room (`?lv=zdanie`); „Check a sentence" on every sermon's page; the shelf
+  (`#/workspace/library/polka/zdanie`).
+- **Comparing** is only comparing words, no AI. Case, punctuation, accents and filler words do not matter; other endings and
+  a misheard word count as "nearly the same". It goes over paragraph borders, and through transcripts, prepared texts and
+  articles. Input: from 3 to 160 words, also subtitles of a clip (rolling lines count once). A date or a year, when given,
+  brings that day first. Order: how much of the sentence stands there, the recording before the text, then the newer.
+- **Three answers.** *These words stand here* — the passage with the words marked, the context note open, the player 5 seconds
+  earlier, the way to all of it. *Something similar stands here, but not these words* — both side by side, with what is
+  missing, what stands there instead, and every piece that was cut out with its number of words. *Not found* — with the
+  numbers of recordings and texts published here, counted at that moment, and the recordings without a transcript. Never
+  "false" or "not said".
+- **Strict on purpose:** a sentence with more than two words left out in the middle is never "these words stand here"; nor one where a
+  word is replaced by quite another, or where a word that turns the meaning („nie", "not", „nur") is missing, also directly
+  before or after the quoted words. Two halves from two texts are two places, and the page says so.
+- **Privacy.** What is typed is not sent, stored or put into the address; only „Copy link" puts it into a link. A visitor's
+  page asks for nothing beyond the public collection, so a narrower circle can change neither the answer nor its time. Signed in,
+  hits of my own circles that are not public stand under the answer in a list of their own.
+- A time inside a paragraph is reckoned from its words and said as "about".
+- Check: `app-sentence-check` (PART=flow | big | views) — with 3.4 million characters of transcripts on a processor slowed four
+  times.
+
+## The recording as it was (2026-12-26)
+
+Under a recording stand its length, its SHA-256 and a button that saves the file as it is, so that a clip can be compared
+with the original. Code: `sermons/recording/`, `core/sha256.ts`, `cogita/media/mediaFacts.ts`.
+
+- The file reference carries `sha256`, `seconds`, `bytes`, measured in the browser when a sound or film goes up
+  (`LibraryStore.upload`). For recordings that lay there before: when their author plays them, or with the button beside
+  them — not on its own while the device saves data. It is written where the recording lies, and only if I may write there.
+- An edition made before shows them after it is published again.
+- `recordings[].silenced: "yes"` says that this file is a silenced copy. `gaps` say where something is muted or left out, how
+  long and why; they stand under every player, at every answer of „Check a sentence", and always go out with an edition.
+  Both are entered in the delivery's editor or come with an import.
 
 ## Circles: public and private beside each other (2026-12-25)
 
@@ -630,6 +691,7 @@ stores nothing of the Cantorium.
 
 ## Checks
 
+- `app-context-check.mjs`, `app-sentence-check.mjs` (2026-12-26): the three chapters above, with made-up data and a browser.
 - `app-sermon-check.mjs` (2026-12-20): capture, transcript, liturgical day, the four cases in `templates/sermons/` (Sunday from a
   recording only; retreat 4 days × 3 + men; Roraty 20 days; funeral with a source that is not public) from import over
   proposals and publishing in steps to the visitor's page, the room's filters, the modes, the prompt, the MCP brief.

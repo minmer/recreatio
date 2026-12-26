@@ -423,6 +423,9 @@ everything is read from the open stores of all my areas (writing stores, Liturgi
 - **Szukaj** (`polka/szukaj/<words>`): titles, summaries, plans, transcripts and words of songs; finished things first,
   then "in the workshop"; books below; a button searches the full texts of books (fetches their text parts). A hit in a
   transcript opens the sermon at that second (`?t=`).
+- **A sentence** (`polka/zdanie`, 2026-12-26): the second mode of the same search — do these words stand in something published,
+  and where (SCRIPTORIUM.md, "Check a sentence"). The answer is what a visitor gets from my public Scriptoria; hits of the
+  other circles stand under it, marked.
 - **Temat** (`polka/temat[/<node>]`): the nodes of an index structure of kind theme (my questions); a question's page
   lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it. When
   the question names towers of a world (`about`), one button „Ucz się” at the end opens the world at the one next tower
@@ -786,7 +789,7 @@ for the page a visitor reads and for „Show as … visitor", for what still lie
 
 **Before an area becomes public** (`areas/OpenArea.tsx`, over the switch in the area's settings): how many texts and other
 entries would become readable, how many texts nobody has checked, how many hold private work, proposed items, held points
-or somebody else's words, each in a list that leads there. „Move private work" takes it out of all entries at once into
+or somebody else's words, each in a list that leads there; and every sermon with context notes nobody accepted. „Move private work" takes it out of all entries at once into
 the narrower circle's additions, one save per collection. The narrower circle must lie in another area that is not public;
 without one the panel says so. The switch itself stays a decision of its own. An area that is already open has the same list
 under „See what lies here for everyone".

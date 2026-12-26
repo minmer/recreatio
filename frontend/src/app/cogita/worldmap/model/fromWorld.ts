@@ -40,7 +40,7 @@ export function pathTargetsOf(lines: Lines): Map<string, string[]> {
 }
 
 /** The regions of the map, every level. */
-export const regionsIn = (map: RgMap): ModelRegionIn[] => [...map.nodes.values()].map((n) => ({ key: n.key, parent: n.parent, towers: n.towers }));
+export const regionsIn = (map: RgMap): ModelRegionIn[] => [...map.nodes.values()].map((n) => ({ key: n.key, parent: n.parent, towers: n.towers, ...(n.set === undefined ? {} : { set: n.set }) }));
 
 /** The level rules in force (`EffectiveWorld`): 0 levels → one rule at knownShare. */
 export function rulesOf(eff: { readonly levels: number; readonly rules: readonly LevelRuleIn[]; readonly knownShare: number }): LevelRuleIn[] {

@@ -941,7 +941,7 @@
     "titleHint": "e.g. Lectorium",
     "scriptorium": "Public Scriptorium",
     "view": "To start with",
-    "viewHint": "nowe (newest), rok (liturgical year), czytania (Scripture), cykle (series), tematy (topics) — visitors can switch",
+    "viewHint": "nowe (newest), rok (liturgical year), czytania (Scripture), cykle (series), tematy (topics) — visitors can switch; zdanie: the page “does this sentence stand here?”",
     "kind": "Only this kind",
     "kindHint": "e.g. Sunday, retreat, Roraty, funeral",
     "audience": "Only for this audience",

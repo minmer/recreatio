@@ -38,7 +38,11 @@
       "one": "{count} Berichtigung",
       "other": "{count} Berichtigungen"
     },
-    "which": "Welches Wygłoszenie"
+    "which": "Welches Wygłoszenie",
+    "context": {
+      "one": "{count} Notiz zum Zusammenhang",
+      "other": "{count} Notizen zum Zusammenhang"
+    }
   },
   "views": {
     "label": "Ansichten des Kazanie",
@@ -174,6 +178,21 @@
       "one": "{count} Berichtigung zu bestätigen",
       "other": "{count} Berichtigungen zu bestätigen"
     },
-    "desk": "Auf dem Schreibtisch beantworten"
+    "desk": "Auf dem Schreibtisch beantworten",
+    "context": {
+      "one": "{count} Notiz zum Zusammenhang zu bestätigen",
+      "other": "{count} Notizen zum Zusammenhang zu bestätigen"
+    }
+  },
+  "context": {
+    "title": "Zusammenhang",
+    "alone": "Für sich allein klingt es so:",
+    "meant": "Was gemeint war",
+    "says": "Für Worte, die leicht aus dem Zusammenhang gerissen werden. Kein Fehler: Besucher sehen die Notiz direkt neben den Worten.",
+    "add": "Notiz zum Zusammenhang an dieser Stelle",
+    "mark": {
+      "one": "Zusammenhang",
+      "other": "Zusammenhang ({count})"
+    }
   }
 }

@@ -4,7 +4,7 @@
  * one player (`usePlayerNow`); the workspace page and the Lektorium page draw the same components (readers without notes).
  */
 
-import { useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { useT, type T } from '../../../core/i18n';
 import { IMPROVE_KINDS, str, type LibEntry, type Lookup } from '../../../library/libraryKinds';
@@ -15,7 +15,10 @@ import type { ImproveNote } from '../boardData';
 import { SERMON_VIEWS, type SermonViewKind } from '../modes';
 import { usePlayerBus, usePlayerNow } from '../playerBus';
 import { correctionsOf, type Correction } from '../sermonModel';
+import { isContext, passageAt } from '../context';
+import { highlight, rangeOfWords } from '../wordRange';
 import { placeOf } from '../transcript';
+import { ContextNote, copyWithNotes, type CopySource } from './ContextNote';
 import { articleChunks, excerptOf, pointNow, segmentAt, segmentPoints, type Chunk, type DeliveryAt, type PointRow } from './pageModel';
 import type { PagePoint } from './pageWork';
 
@@ -92,7 +95,7 @@ export function NowBar({ dels, names, rows, onPoint }: { dels: readonly Delivery
  * in the spoken order and ↺ when it was moved. The point being spoken is marked; a click chooses a point (and, while a recording
  * plays, jumps to where the point starts in it).
  */
-export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty }: {
+export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty, contexts, look }: {
   rows: readonly PointRow[];
   dels: readonly DeliveryAt[];
   names: ReadonlyMap<string, string>;
@@ -100,6 +103,9 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
   onPoint: (id: string | null) => void;
   drawPoint: (row: PointRow) => ReactNode;
   empty: ReactNode;
+  /** 2026-12-26 — context notes by the point spoken then (`notesByPoint`): a small mark, a tap opens them. */
+  contexts?: ReadonlyMap<string, readonly Correction[]>;
+  look: Lookup;
 }) {
   const t = useT();
   const now = usePlayerNow();
@@ -107,6 +113,7 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
   const loaded = dels.find((d) => d.delivery.id === now.delivery);
   const speaking = now.playing || now.seconds > 0 ? pointNow(loaded, now.seconds) : null;
   const marked = markedOf(dels);
+  const [noted, setNoted] = useState<string | null>(null);
   const list = useRef<HTMLOListElement | null>(null);
   useEffect(() => {
     if (chosen === null) return;
@@ -140,6 +147,12 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
                   {row.point.skipped && <span className="sm-pg-kind is-skipped">{t('sermonPage.plan.skipped')}</span>}
                   {drawPoint(row)}
                 </div>
+                {(contexts?.get(id)?.length ?? 0) > 0 && (
+                  <div className="sm-context-point">
+                    <button type="button" className="sm-context-mark" aria-expanded={noted === id} onClick={() => setNoted(noted === id ? null : id)} data-context-point={id}>{t('sermonPage.context.mark', { count: contexts!.get(id)!.length })}</button>
+                    {noted === id && contexts!.get(id)!.map((n, i) => <ContextNote key={n.id} note={n} look={look} prefix={`pc-${id}-${i}-`} quote />)}
+                  </div>
+                )}
                 {marked.size > 0 && !row.point.skipped && row.point.kind !== 'block' && (
                   <ul className="sm-pg-cells" aria-label={t('sermonPage.plan.cells')}>
                     {row.cells.filter((c) => marked.has(c.delivery)).map((cell) => {
@@ -183,6 +196,7 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
 /**
  * TRANSKRYPT — the chosen delivery's transcript with its times: the paragraph sounding now and the point being spoken are marked,
  * the plan points stand as headings in the margin where they begin, corrections stand in the text. A search hit (`?t=`) is marked.
+ * 2026-12-26 — a context note stands open before its paragraph, its words marked in it; copying them takes the note along.
  */
 /** What stands at its moment in the transcript besides the delivery's own corrections (2026-12-26); `mark`: the circle a piece lies in. */
 export interface TranscriptWork {
@@ -192,7 +206,7 @@ export interface TranscriptWork {
   readonly mark: (what: object) => ReactNode;
 }
 
-export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, empty, work }: {
+export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, empty, work, source }: {
   d: DeliveryAt | null;
   rows: ReadonlyMap<string, PointRow>;
   chosen: string | null;
@@ -202,6 +216,8 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
   prefix: string;
   empty: ReactNode;
   work?: TranscriptWork;
+  /** What copied words with a context note say about where they come from. */
+  source: CopySource;
 }) {
   const t = useT();
   const now = usePlayerNow();
@@ -218,24 +234,35 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
   const here = d !== null && now.delivery === d.delivery.id;
   const current = here && (now.playing || now.seconds > 0) ? segmentAt(segments, now.seconds) : -1;
   const speaking = here ? pointNow(d ?? undefined, now.seconds) : null;
+  /* 2026-12-26 — a link near a context note leads to the whole passage from its beginning */
+  const passage = useMemo(() => (hit === null ? null : passageAt(corrections.filter(isContext), segments, hit)), [hit, corrections, segments]);
   const hitAt = hit === null ? -1 : segmentAt(segments, hit);
+  const words = (i: number): Element | null => box.current?.querySelector(`[data-words="${i}"]`) ?? null;
+  useEffect(() => highlight('sm-context', corrections.flatMap((c, j) => {
+    const el = isContext(c) && placed[j] !== null ? words(placed[j]!) : null;
+    const range = el === null ? null : rangeOfWords(el, c.quote);
+    return range === null ? [] : [range];
+  })), [corrections, placed, segments]);
 
   useEffect(() => { keepInBox(box.current, box.current?.querySelector('[data-now]')); }, [current]);
   useEffect(() => { if (chosen !== null) keepInBox(box.current, box.current?.querySelector(`[data-mark="${CSS.escape(chosen)}"]`)); }, [chosen]);
-  useEffect(() => { if (hitAt >= 0) keepInBox(box.current, box.current?.querySelector('[data-hit]')); }, [hitAt]);
+  useEffect(() => { if (hitAt >= 0) keepInBox(box.current, box.current?.querySelector('[data-hit]')); }, [hitAt, passage]);
 
   if (d === null || segments.length === 0) return <div className="sm-pg-empty">{empty}</div>;
   const id = d.delivery.id;
+  const noteExtra = (c: Correction): ReactNode => (work === undefined ? null : <>{c.proposed && <> · {t('sermonPage.work.toCheck')}</>} {work.mark(c)}</>);
   return (
-    <div className="sm-pg-transcript" data-sermon-part="transcript">
+    <div className="sm-pg-transcript" data-sermon-part="transcript"
+      onCopy={(e) => copyWithNotes(e, segments.flatMap((_, i) => { const notes = corrections.filter((c, j) => isContext(c) && placed[j] === i); return notes.length === 0 ? [] : [{ el: words(i), notes, d, whole: true }]; }), source)}>
+      {corrections.map((c, j) => isContext(c) && placed[j] === null && <ContextNote key={c.id} note={c} look={look} prefix={`${prefix}u${j}-`} extra={noteExtra(c)} quote />)}
       <div className="sm-pg-tr-box lib-body" ref={box} tabIndex={0} role="region" aria-label={t('sermonPage.views.transkrypt')}>
         {segments.map((s, i) => {
           const p = marks[i] ?? null;
           const starts = p !== null && p !== (marks[i - 1] ?? null);
           const row = p === null ? undefined : rows.get(p);
-          const cls = ['sm-pg-seg', i === current ? 'is-now' : '', p !== null && p === chosen ? 'is-chosen' : '', p !== null && p === speaking ? 'is-speaking' : '', i === hitAt ? 'is-hit' : ''].filter(Boolean).join(' ');
+          const cls = ['sm-pg-seg', i === current ? 'is-now' : '', p !== null && p === chosen ? 'is-chosen' : '', p !== null && p === speaking ? 'is-speaking' : '', passage !== null && i >= passage.first && i <= passage.last && i >= 0 ? 'is-hit' : ''].filter(Boolean).join(' ');
           return (
-            <div key={i} className={cls} {...(i === current ? { 'data-now': '' } : {})} {...(i === hitAt ? { 'data-hit': '' } : {})} {...(starts ? { 'data-mark': p } : {})}>
+            <div key={i} className={cls} {...(i === current ? { 'data-now': '' } : {})} {...(passage !== null && i === passage.first ? { 'data-hit': '' } : {})} {...(starts ? { 'data-mark': p } : {})}>
               <div className="sm-pg-seg-side">
                 {starts && row !== undefined && (
                   <button type="button" className="sm-pg-mark" aria-pressed={p === chosen} onClick={() => onPoint(p === chosen ? null : p)}>
@@ -247,8 +274,9 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
                 )}
               </div>
               <div className="sm-pg-seg-text">
-                <Markup source={s.text} look={look} prefix={`${prefix}s${i}-`} />
-                {corrections.map((c, j) => placed[j] === i && (
+                {corrections.map((c, j) => isContext(c) && placed[j] === i && <ContextNote key={c.id} note={c} look={look} prefix={`${prefix}x${j}-`} extra={noteExtra(c)} />)}
+                <div className="sm-pg-seg-words" data-words={i}><Markup source={s.text} look={look} prefix={`${prefix}s${i}-`} /></div>
+                {corrections.map((c, j) => !isContext(c) && placed[j] === i && (
                   <aside key={c.id} className="sm-fix" data-sermon-fix={c.id}>
                     <span className="sm-correction-kind">{t('sermonPage.transcript.correction')}{c.proposed && work !== undefined && <> · {t('sermonPage.work.toCheck')}</>} {work?.mark(c)}</span>
                     {c.was !== '' && <p className="sm-was">{c.was}</p>}
@@ -348,7 +376,7 @@ export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, em
  * THE PANEL OF A POINT — for each delivery the transcript excerpt and ▶ for exactly this stretch (or „pominięte"), the article's
  * paragraph, the building block it comes from („used in N sermons"), and — for the author only — open notes to improve.
  */
-export function PointPanel({ row, dels, names, art, notes, block, onClose, points = [], mark }: {
+export function PointPanel({ row, dels, names, art, notes, block, onClose, points = [], mark, contexts = [], look }: {
   row: PointRow;
   dels: readonly DeliveryAt[];
   names: ReadonlyMap<string, string>;
@@ -360,6 +388,9 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose, point
   /** 2026-12-26 — open points whose moment falls into this point's stretch; `mark`: the circle a piece lies in. */
   points?: readonly PagePoint[];
   mark?: (what: object) => ReactNode;
+  /** The context notes of this point's stretch. */
+  contexts?: readonly Correction[];
+  look: Lookup;
 }) {
   const t = useT();
   const bus = usePlayerBus();
@@ -372,6 +403,7 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose, point
         <h3 className="sm-pg-panel-title"><span className="sm-pg-mark-no">{row.number}</span> {pointWords(row)}</h3>
         <button type="button" className="wk-link-btn" onClick={onClose}>{t('sermonPage.panel.close')}</button>
       </header>
+      {contexts.map((n, i) => <ContextNote key={n.id} note={n} look={look} prefix={`pp-${row.point.id}-${i}-`} extra={mark === undefined ? null : <> {mark(n)}</>} quote />)}
       {marked.size > 0 && (
         <ul className="sm-pg-panel-said">
           {row.cells.filter((c) => marked.has(c.delivery)).map((cell) => {

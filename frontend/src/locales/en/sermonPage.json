@@ -38,7 +38,11 @@
       "one": "{count} correction",
       "other": "{count} corrections"
     },
-    "which": "Which delivery"
+    "which": "Which delivery",
+    "context": {
+      "one": "{count} context note",
+      "other": "{count} context notes"
+    }
   },
   "views": {
     "label": "Views of the sermon",
@@ -174,6 +178,21 @@
       "one": "{count} correction to approve",
       "other": "{count} corrections to approve"
     },
-    "desk": "Answer on the desk"
+    "desk": "Answer on the desk",
+    "context": {
+      "one": "{count} context note to approve",
+      "other": "{count} context notes to approve"
+    }
+  },
+  "context": {
+    "title": "Context",
+    "alone": "On its own it sounds like:",
+    "meant": "What was meant",
+    "says": "For words that are easily taken out of their context. Not a mistake: visitors see the note right beside the words.",
+    "add": "Context note at this moment",
+    "mark": {
+      "one": "Context",
+      "other": "Context ({count})"
+    }
   }
 }

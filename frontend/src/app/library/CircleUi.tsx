@@ -14,7 +14,7 @@
 
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { useT } from '../core/i18n';
+import { useT, type T } from '../core/i18n';
 import { toast } from '../ui/dialogs';
 import { additionsTo, combine, type Combined } from './additions';
 import { CIRCLE_KIND, readByCircle, setsOfStores, statementData, statementEntry, statementOf, widerChoices, type CircleSets } from './circles';
@@ -213,11 +213,13 @@ export function CircleFills({ entry, here, store, children }: { entry: LibEntry 
 }
 
 /** An added item in a line: a correction as „was → right", a point with its answer, else its words, its name or its file. */
-function itemWords(item: Record<string, unknown>): ReactNode {
+function itemWords(item: Record<string, unknown>, t: T): ReactNode {
   const was = plain(item.was);
   const right = plain(item.right);
+  /* 2026-12-26 — a context note is no change: how it sounds alone, quietly, behind what was meant */
+  if (item.kind === 'context') return <>{right}{was !== '' && <span className="lib-meta"> · {t('sermonPage.context.alone')} {was}</span>}</>;
   if (was !== '' || right !== '') return <>{was !== '' && <del>{was}</del>}{was !== '' && right !== '' && ' → '}{right !== '' && <ins>{right}</ins>}</>;
-  const words = plain(item.text) || plain(item.label) || plain(item.title) || plain(item.term) || plain(item.note) || plain((item.file as { name?: string } | undefined)?.name) || plain(item.url) || '—';
+  const words = plain(item.text) || plain(item.label) || plain(item.title) || plain(item.term) || plain(item.note) || plain(item.reason) || plain((item.file as { name?: string } | undefined)?.name) || plain(item.url) || '—';
   const at = plain(item.at);
   const answer = plain(item.answer);
   return <>{at !== '' && <span className="lib-meta">{at} </span>}{words}{answer !== '' && <> — {answer}</>}</>;
@@ -244,8 +246,8 @@ export function AdditionsBox({ entry, here, store, leaveOut }: { entry: LibEntry
     )),
     ...combined.items.filter((it) => leaveOut?.(it.key, it.item) !== true).map((it, i) => (
       <div key={`i${i}`} className="lib-added-row" data-added-item={it.key}>
-        <dt>{label(it.key)} <CircleMark libraryId={it.from} /></dt>
-        <dd>{itemWords(it.item)}</dd>
+        <dt>{it.key === 'corrections' && it.item.kind === 'context' ? t('sermonPage.context.title') : label(it.key)} <CircleMark libraryId={it.from} /></dt>
+        <dd>{itemWords(it.item, t)}</dd>
       </div>
     )),
     ...combined.notes.map((n, i) => (

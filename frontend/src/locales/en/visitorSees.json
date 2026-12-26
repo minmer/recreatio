@@ -61,6 +61,10 @@
     },
     "noNarrower": "You have no narrower collection for it in an area that stays closed. Create one there and say in its settings that it belongs to this one.",
     "confirm": "Open it for everyone",
-    "anyway": "Open it for everyone all the same"
+    "anyway": "Open it for everyone all the same",
+    "context": {
+      "one": "The context notes of {count} sermon are not accepted yet. Its recording would be readable without them.",
+      "other": "The context notes of {count} sermons are not accepted yet. Their recordings would be readable without them."
+    }
   }
 }

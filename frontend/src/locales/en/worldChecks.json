@@ -268,6 +268,7 @@
     },
     "dimensions": {
       "message": "Dimensions of the world ({total} towers, {chain} in a chain): levels of detail {levels} (blocks {blocks}, deepened towers {deepenings}, overviews {overviews}); threads across the order: stories {stories}, tags across parts {tags}, joining towers {joins}.",
+      "regions": "Regions: {chains} built as a chain, {sets} as a set.",
       "fix": "A good world uses several dimensions over the same towers: the order of the source, levels of detail, and threads (a character, a topic) — guide-good-world 1.2a."
     }
   },

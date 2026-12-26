@@ -36,12 +36,17 @@
  *   regions[].question  2026-12-24 (map use order §6) — one short sentence (at most 200 characters): what the region, read as a
  *            chapter, wants to know. Shown in the region's box and in the choice of the next region. Absent: the question of the story
  *            that forms the region's chapter (`stories[].question`), else no question — the app never invents one (`model/chapters.ts`).
+ *   regions[].build  2026-12-26 — how the region is built: "chain" (each tower needs the one before) or "set" (they stand side by side on a
+ *            shared foundation); regions[].base: the foundation of a set, one or more towers, also outside the region. Without "build" the
+ *            form is detected (`rgForm.ts`) — then "base" says nothing.
  *   look     2026-12-19 — "station" (the abstract research-station look) or absent (today's landscape). Hubs and their clearings
  *            exist only when the world names a hub or a look: a world without either renders exactly as before.
  */
 
 export const HINT_KEYS = ['regions', 'short', 'at', 'stories', 'labs', 'look'] as const;
-const REGION_KEYS = ['name', 'question', 'towers', 'areas', 'regions', 'hub'];
+const REGION_KEYS = ['name', 'question', 'towers', 'areas', 'regions', 'hub', 'build', 'base'];
+/** 2026-12-26 — how a region may say it is built. */
+const BUILDS = ['chain', 'set'] as const;
 /** 2026-12-19 (map round 3) — the keys of a region's hub. */
 const HUB_KEYS = ['intro', 'things'];
 /** The looks a world may ask for (absent: today's landscape). */
@@ -68,6 +73,10 @@ export interface RegionHint {
   readonly hub?: HubHint;
   /** 2026-12-24 — the region's question as a chapter (one short sentence, trimmed, at most 200 characters). */
   readonly question?: string;
+  /** 2026-12-26 — how it is built; absent: detected (`rgForm.ts`). */
+  readonly build?: (typeof BUILDS)[number];
+  /** 2026-12-26 — what a set stands on (towers, also outside the region). */
+  readonly base?: readonly string[];
 }
 
 /** A region's hub (`regions[].hub`): `at` in bulk with the hub as the place. */
@@ -137,6 +146,9 @@ export function readOpenRule(v: unknown): OpenRule | null {
   return Number.isInteger(n) && n >= 1 ? { atLeast: n } : null;
 }
 
+/** "chain" | "set" (any case), else `undefined` (detected). */
+const readBuild = (v: unknown): RegionHint['build'] => BUILDS.find((b) => b === str(v).toLowerCase());
+
 /** Reads `settings.mapHints` (anything else: no hints). Limits: 60 regions, names 60 characters. */
 export function readMapHints(raw: unknown): MapHints {
   if (!isObject(raw)) return NO_HINTS;
@@ -145,7 +157,9 @@ export function readMapHints(raw: unknown): MapHints {
     budget -= 1;
     const hub = isObject(o.hub) ? { ...(str(o.hub.intro) === '' ? {} : { intro: str(o.hub.intro) }), things: uniq(strs(o.hub.things)).slice(0, 40) } : undefined;
     const question = str(o.question).slice(0, 200);
-    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [], ...(hub === undefined ? {} : { hub }), ...(question === '' ? {} : { question }) };
+    const build = readBuild(o.build);
+    const base = uniq(strs(o.base));
+    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [], ...(hub === undefined ? {} : { hub }), ...(question === '' ? {} : { question }), ...(build === undefined ? {} : { build }), ...(base.length === 0 ? {} : { base }) };
   }).filter((r) => r.towers.length > 0 || r.areas.length > 0 || r.regions.length > 0));
   const regions = read(raw.regions, 1);
   const short = new Map<string, string>();
@@ -191,11 +205,14 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
   const out: HintProblem[] = [];
   for (const k of Object.keys(raw)) if (!(HINT_KEYS as readonly string[]).includes(k)) out.push({ kind: 'unknownKey', key: k, where: 'mapHints' });
   const each = (name: string, keys: readonly string[]) => list(raw[name]).forEach((o, i) => { for (const k of Object.keys(o)) if (!keys.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `mapHints.${name}[${i}]` }); });
+  const shown = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v)).slice(0, 40);
   const nested = (v: unknown, where: string, depth: number): void => list(v).forEach((o, i) => {
     for (const k of Object.keys(o)) if (!REGION_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}]` });
     if (o.hub !== undefined && !isObject(o.hub)) out.push({ kind: 'badValue', key: 'hub', where: `${where}[${i}]`, value: JSON.stringify(o.hub).slice(0, 40) });
     if (isObject(o.hub)) for (const k of Object.keys(o.hub)) if (!HUB_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}].hub` });
     if (o.question !== undefined && (typeof o.question !== 'string' || o.question.trim().length > 200)) out.push({ kind: 'badValue', key: 'question', where: `${where}[${i}]`, value: (typeof o.question === 'string' ? o.question : JSON.stringify(o.question) ?? '').slice(0, 40) });
+    if (o.build !== undefined && readBuild(o.build) === undefined) out.push({ kind: 'badValue', key: 'build', where: `${where}[${i}]`, value: shown(o.build) });
+    if (o.base !== undefined && !(typeof o.base === 'string' || (Array.isArray(o.base) && o.base.every((x) => typeof x === 'string')))) out.push({ kind: 'badValue', key: 'base', where: `${where}[${i}]`, value: shown(o.base) });
     if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
   });
   nested(raw.regions, 'mapHints.regions', 1);
@@ -203,7 +220,6 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
   each('at', AT_KEYS);
   each('stories', STORY_KEYS);
   each('labs', LAB_KEYS);
-  const shown = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v)).slice(0, 40);
   list(raw.stories).forEach((o, i) => {
     for (const key of ['colour', 'color']) if (o[key] !== undefined && readColour(o[key]) === undefined) out.push({ kind: 'badValue', key, where: `mapHints.stories[${i}]`, value: shown(o[key]) });
   });
@@ -223,7 +239,7 @@ export interface HintRef {
 }
 
 /**
- * Every reference in (raw or resolved) `mapHints`, at every depth: region towers / areas, `short.of` (a tower or an area — both have
+ * Every reference in (raw or resolved) `mapHints`, at every depth: region towers / areas / base, `short.of` (a tower or an area — both have
  * names on the map), `at.of` (a lab, an episode or a lesson — `placed`), `at.tower`, `stories[].of` (an episode or a class session — one route kind, round 4),
  * its `start` (a tower, unless "edge") and the four role lists, `labs[].of` (a worksheet), its `needs` and `uses`.
  */
@@ -238,6 +254,7 @@ export function hintRefs(raw: unknown): HintRef[] {
   const nested = (v: unknown, where: string, depth: number): void => list(v).forEach((o, i) => {
     many(o.towers, `${where}[${i}].towers`, 'tower');
     many(o.areas, `${where}[${i}].areas`, 'area');
+    many(o.base, `${where}[${i}].base`, 'tower');
     if (isObject(o.hub)) { many(o.hub.things, `${where}[${i}].hub.things`, 'placed'); one(o.hub.intro, `${where}[${i}].hub.intro`, 'flow'); }
     if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
   });

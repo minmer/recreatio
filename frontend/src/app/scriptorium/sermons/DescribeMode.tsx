@@ -130,6 +130,13 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
               <CorrectionsEditor data={said.data} set={said.set} now={player.now} onSeek={seekText} readOnly={readOnly} />
             </section>
           )}
+          {hasSaid && (
+            <section className="sm-edit" data-sermon-edit="context">
+              <h3 className="sm-edit-title">{t('sermons.page.context')}</h3>
+              <p className="lib-meta">{t('sermonPage.context.says')}</p>
+              <CorrectionsEditor context data={said.data} set={said.set} now={player.now} onSeek={seekText} readOnly={readOnly} />
+            </section>
+          )}
           <Part title={t('sermons.describe.tags')} kind="text" data={text.data} set={text.set} fields={['kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'readings']} readOnly={readOnly}>
             <DayFields desk={desk} date={date} day={str(text.data, 'litDay')} cycle={str(text.data, 'litCycle')} readOnly={readOnly} onChange={(litDay, litCycle) => text.set({ litDay, litCycle })} />
             <label className="wk-field"><span>{t('sermons.fields.readings')}</span><input value={str(text.data, 'readings')} disabled={readOnly} placeholder={t('sermons.readings.placeholder')} onChange={(e) => text.set({ readings: e.target.value })} /></label>

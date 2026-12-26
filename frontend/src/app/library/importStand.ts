@@ -10,7 +10,7 @@
 
 import { t } from '../core/i18n';
 import { isFinished, isRevisionDraft } from './finished';
-import { openPointsIn } from '../scriptorium/openPoints';
+import { openCorrectionsIn, openPointsIn } from '../scriptorium/openPoints';
 import { ADDITION_KIND } from './additions';
 import { ids, str, type EntryData, type LibEntry } from './libraryKinds';
 
@@ -32,7 +32,7 @@ function overlay(drafts: readonly Draft[], base: Look): { get(id: string): LibEn
 export function standLine(drafts: readonly Draft[], base: Look): string | null {
   const counted = drafts.filter((d) => COUNTED.has(d.kind));
   const added = drafts.filter((d) => d.kind === ADDITION_KIND);
-  if (counted.length === 0 && !added.some((d) => openPointsIn(d.kind, d.data).length > 0)) return null;
+  if (counted.length === 0 && !added.some((d) => openPointsIn(d.kind, d.data).length + openCorrectionsIn(d.kind, d.data).corrections.length + openCorrectionsIn(d.kind, d.data).context.length > 0)) return null;
   const look = overlay(drafts, base);
   const delivered = new Set<string>();
   for (const e of look.all()) if (e.kind === 'delivery') for (const id of ids(e.data, 'texts')) delivered.add(id);
@@ -40,6 +40,8 @@ export function standLine(drafts: readonly Draft[], base: Look): string | null {
   let workshop = 0;
   let points = 0;
   let held = 0;
+  let corrections = 0;
+  let context = 0;
   for (const d of counted) {
     const entry = look.get(d.id)!;
     if (isFinished(entry, look, delivered)) shelf += 1; else workshop += 1;
@@ -47,12 +49,15 @@ export function standLine(drafts: readonly Draft[], base: Look): string | null {
   /* the same count as the desk's (`workshopModel.ts`): with the points of additions, without drafts of a new version */
   for (const d of [...counted, ...added]) {
     if (isRevisionDraft(d)) continue;
+    const waiting = openCorrectionsIn(d.kind, d.data);
+    corrections += waiting.corrections.length;
+    context += waiting.context.length;
     for (const q of openPointsIn(d.kind, d.data)) {
       points += 1;
       if (str(q, 'hold') === 'yes') held += 1;
     }
   }
-  return t('libraryData.stand.line', { shelf, workshop, points, held });
+  return [t('libraryData.stand.line', { shelf, workshop, points, held }), corrections === 0 ? '' : t('libraryData.stand.corrections', { count: corrections }), context === 0 ? '' : t('libraryData.stand.context', { count: context })].filter((x) => x !== '').join(' · ');
 }
 
 const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

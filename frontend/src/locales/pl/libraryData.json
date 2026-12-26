@@ -454,7 +454,19 @@
     "publicWaiting": "Obszar publiczny, czeka na potwierdzenie: wkrótce każdy przeczyta tu wszystko."
   },
   "stand": {
-    "line": "Po imporcie: {shelf} gotowych na półce · {workshop} w warsztacie · {points} otwartych spraw ({held} wstrzymanych)"
+    "line": "Po imporcie: {shelf} gotowych na półce · {workshop} w warsztacie · {points} otwartych spraw ({held} wstrzymanych)",
+    "corrections": {
+      "one": "{count} sprostowanie do zatwierdzenia",
+      "few": "{count} sprostowania do zatwierdzenia",
+      "many": "{count} sprostowań do zatwierdzenia",
+      "other": "{count} sprostowania do zatwierdzenia"
+    },
+    "context": {
+      "one": "{count} uwaga o kontekście do zatwierdzenia",
+      "few": "{count} uwagi o kontekście do zatwierdzenia",
+      "many": "{count} uwag o kontekście do zatwierdzenia",
+      "other": "{count} uwagi o kontekście do zatwierdzenia"
+    }
   },
   "lookalike": {
     "head": "Podobne do zapisanych tekstów (to nie błąd, jeśli zamierzone; nic się nie zmienia): {list}",

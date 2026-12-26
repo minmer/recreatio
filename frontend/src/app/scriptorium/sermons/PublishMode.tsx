@@ -11,7 +11,8 @@ import type { SaveInput } from '../../library/libraryStore';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { settleLibrary } from '../../library/library';
-import { str, type LibEntry } from '../../library/libraryKinds';
+import { itemsOf, str, type LibEntry } from '../../library/libraryKinds';
+import { isContextItem } from './context';
 import { patchNode } from '../work/workModel';
 import { checkedPatch, uncheckedOf } from './proposals';
 import type { SermonLook } from './sermonModel';
@@ -300,13 +301,13 @@ function readLook(look: SermonLook, read: ReadonlySet<string>): SermonLook {
 /** Which parts of the visitor's page hold what nobody has read yet (the marks of `sermons.css`). */
 const PART_OF: Readonly<Record<string, string>> = {
   summary: 'konspekt', konspekt: 'konspekt', plan: 'views', body: 'views', board: 'views', transcript: 'views', further: 'further',
-  corrections: 'corrections', materials: 'materials', parallels: 'parallels', improve: ''
+  corrections: 'corrections', context: 'context', materials: 'materials', parallels: 'parallels', improve: ''
 };
 function unreadParts(entries: readonly LibEntry[]): string[] {
   const out = new Set<string>();
   for (const e of entries) {
     const u = uncheckedOf(e.kind, e.data);
-    for (const f of [...u.fields, ...u.items.map((i) => i.list)]) { const part = PART_OF[f] ?? 'head'; if (part !== '') out.add(part); }
+    for (const f of [...u.fields, ...u.items.map((i) => (i.list === 'corrections' && itemsOf(e.data, 'corrections').some((c) => str(c, 'id') === i.id && isContextItem(c)) ? 'context' : i.list))]) { const part = PART_OF[f] ?? 'head'; if (part !== '') out.add(part); }
   }
   return [...out];
 }

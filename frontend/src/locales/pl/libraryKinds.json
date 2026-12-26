@@ -702,12 +702,16 @@
         "says": "Wgrane nagrania; nagranie gdzie indziej wpisz w \"audio\" albo \"video\""
       },
       "corrections": {
-        "label": "Błędy i poprawki",
-        "says": "Co w wypowiedzi było błędne albo nieprecyzyjne i jak jest poprawnie — publiczne, pokazywane w swoim miejscu. Czego import nie podaje, to zostaje."
+        "label": "Poprawki i kontekst",
+        "says": "Co w wypowiedzi było błędne albo nieprecyzyjne i jak jest poprawnie; z \"kind\": \"context\" uwaga przy słowach, których łatwo nadużyć (nie błąd, liczona i nagłówkowana osobno). Publiczne, pokazywane w swoim miejscu. Czego import nie podaje, to zostaje; zatwierdzona uwaga o kontekście zachowuje słowa autora, gdy import przyniesie ją ponownie."
       },
       "lang": {
         "label": "Język",
         "says": "„pl”, „de”, „en” …"
+      },
+      "gaps": {
+        "label": "Miejsca, których nie słychać",
+        "says": "Wyciszone i pominięte miejsca nagrania: gdzie, jak długo i dlaczego. Zawsze publiczne razem z nagraniem, żeby luka nigdy nie wyglądała na ukrywanie"
       }
     }
   },
@@ -1766,7 +1770,8 @@
     "error": "Błąd",
     "imprecise": "Nieprecyzyjnie",
     "slip": "Przejęzyczenie",
-    "update": "Aktualizacja"
+    "update": "Aktualizacja",
+    "context": "Kontekst"
   },
   "termKinds": {
     "term": "Pojęcie",
@@ -1869,6 +1874,10 @@
     "vttPackage": {
       "label": "Ścieżka VTT w paczce",
       "says": "Bez niej brany jest plik .vtt o tej samej nazwie obok nagrania."
+    },
+    "silenced": {
+      "label": "Kopia z wyciszeniami",
+      "says": "\"yes\", gdy w tym pliku coś wyciszono; miejsca podaje \"gaps\" wygłoszenia"
     }
   },
   "correctionItem": {
@@ -1882,15 +1891,15 @@
     },
     "was": {
       "label": "Co było nie tak",
-      "says": "Co było błędne albo nieprecyzyjne, jednym zdaniem"
+      "says": "Co było błędne albo nieprecyzyjne, jednym zdaniem; przy \"context\": jak te słowa brzmią same"
     },
     "right": {
       "label": "Jak jest poprawnie",
-      "says": "Poprawne stwierdzenie, ze źródłem, jeśli jest"
+      "says": "Poprawne stwierdzenie, ze źródłem, jeśli jest; przy \"context\": co miało być powiedziane, z tego, co stoi przed i po"
     },
     "kind": {
       "label": "Rodzaj",
-      "says": "\"error\", \"imprecise\", \"slip\" (przejęzyczenie) albo \"update\""
+      "says": "\"error\", \"imprecise\", \"slip\" (przejęzyczenie), \"update\" — albo \"context\": nie błąd, lecz słowa, które łatwo wyrwać z kontekstu; podaj dokładny \"quote\" i jego czas \"at\""
     }
   },
   "shared": {
@@ -2276,6 +2285,28 @@
         "label": "Notatka",
         "says": "Własna uwaga tego kręgu o rzeczy."
       }
+    }
+  },
+  "gapKinds": {
+    "muted": "Wyciszone",
+    "leftOut": "Pominięte"
+  },
+  "gapItem": {
+    "at": {
+      "label": "Czas",
+      "says": "Gdzie w tym nagraniu (mm:ss)"
+    },
+    "length": {
+      "label": "Długość",
+      "says": "Jak długie jest wyciszone lub pominięte miejsce (mm:ss, np. \"0:08\")"
+    },
+    "kind": {
+      "label": "Rodzaj",
+      "says": "\"muted\" (cisza w nagraniu) albo \"left-out\" (wycięte)"
+    },
+    "reason": {
+      "label": "Powód",
+      "says": "Dlaczego, słowami dla każdego czytelnika, np. \"nazwisko osoby\"; nigdy same ukryte słowa"
     }
   }
 }

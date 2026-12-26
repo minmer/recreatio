@@ -23,7 +23,7 @@ export const sermonExample = () => ({
     } },
     { kind: 'delivery', key: 'day1-adults-said', data: {
       texts: ['@day1-adults'], date: '2026-03-08', transcript: x('transcript'), summary: x('summary'),
-      corrections: [{ at: '6:12', quote: x('quote'), was: x('was'), right: x('right'), kind: 'error' }]
+      corrections: [{ at: '6:12', quote: x('quote'), was: x('was'), right: x('right'), kind: 'error' }, { at: '9:40', quote: x('contextQuote'), was: x('contextWas'), right: x('contextRight'), kind: 'context' }]
     } }
   ]
 });

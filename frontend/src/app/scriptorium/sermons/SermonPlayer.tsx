@@ -13,7 +13,7 @@ import { useT } from '../../core/i18n';
 import { str, type EntryData } from '../../library/libraryKinds';
 import { mediaOf } from '../../library/music';
 import { MediaPlayer } from '../SermonParts';
-import { mediaFile, timeLink } from '../sermon';
+import { mediaFile, timeLink, timeText } from '../sermon';
 import { recordingsOf } from './sermonModel';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
@@ -71,13 +71,15 @@ export function usePlayer(data: EntryData): PlayerHandle {
   return useMemo(() => ({ media, seek, now, wanted, clear }), [seek, now, wanted, clear]);
 }
 
-export function SermonPlayer({ data, player, openFile, onTime, onPlaying }: {
+export function SermonPlayer({ data, player, openFile, onTime, onPlaying, from = null }: {
   data: EntryData;
   player: PlayerHandle;
   openFile: OpenFile;
   onTime?: (seconds: number) => void;
   /** 2026-12-23 — the lead recording started or stopped (the page's `PlayerBus` follows it). */
   onPlaying?: (playing: boolean) => void;
+  /** 2026-12-26 — where the lead recording begins when it is started here (a sentence that was found); else at its beginning. */
+  from?: number | null;
 }) {
   const t = useT();
   const tracks = tracksOf(data);
@@ -92,8 +94,8 @@ export function SermonPlayer({ data, player, openFile, onTime, onPlaying }: {
           <div key={x.key} className="sm-track">
             {x.label !== '' && <span className="sm-track-label">{x.label}</span>}
             {x.file !== null
-              ? <FilePlayer key={x.file.file} file={x.file} video={x.kind === 'video'} openFile={openFile} media={ref} start={first ? player.wanted : null} onStarted={player.clear} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />
-              : <UrlPlayer url={x.url} kind={x.kind} media={ref} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />}
+              ? <FilePlayer key={x.file.file} file={x.file} video={x.kind === 'video'} openFile={openFile} media={ref} start={first ? player.wanted : null} from={first ? from : null} onStarted={player.clear} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />
+              : <UrlPlayer url={x.url} kind={x.kind} media={ref} from={first ? from : null} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />}
           </div>
         );
       })}
@@ -102,7 +104,7 @@ export function SermonPlayer({ data, player, openFile, onTime, onPlaying }: {
   );
 }
 
-function UrlPlayer({ url, kind, media, onTime, onPlaying }: { url: string; kind: 'audio' | 'video'; media?: MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void; onPlaying?: (playing: boolean) => void }) {
+function UrlPlayer({ url, kind, media, onTime, onPlaying, from }: { url: string; from: number | null; kind: 'audio' | 'video'; media?: MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void; onPlaying?: (playing: boolean) => void }) {
   useEffect(() => {
     const el = media?.current;
     if (el === null || el === undefined || (onTime === undefined && onPlaying === undefined)) return undefined;
@@ -115,16 +117,25 @@ function UrlPlayer({ url, kind, media, onTime, onPlaying }: { url: string; kind:
     el.addEventListener('ended', off);
     return () => { el.removeEventListener('timeupdate', tick); el.removeEventListener('play', on); el.removeEventListener('pause', off); el.removeEventListener('ended', off); };
   }, [media, onTime, onPlaying, url]);
-  return <MediaPlayer url={url} kind={kind} media={media} />;
+  useEffect(() => {
+    const el = media?.current;
+    if (el === null || el === undefined || from === null) return undefined;
+    const go = () => { if (el.currentTime < 0.5) el.currentTime = from; };
+    if (el.readyState >= 1) go();
+    el.addEventListener('loadedmetadata', go);
+    return () => el.removeEventListener('loadedmetadata', go);
+  }, [media, from, url]);
+  return <MediaPlayer url={from === null ? url : timeLink(url, from) ?? url} kind={kind} media={media} />;
 }
 
 /** Eine versiegelte Datei: geholt auf ein Tippen (ein Nagranie hat leicht 30 MB), dann spielt sie und springt. */
-function FilePlayer({ file, video, openFile, media, start, onStarted, onTime, onPlaying }: {
+function FilePlayer({ file, video, openFile, media, start, from, onStarted, onTime, onPlaying }: {
   file: MediaRef;
   video: boolean;
   openFile: OpenFile;
   media?: MutableRefObject<HTMLMediaElement | null>;
   start: number | null;
+  from: number | null;
   onStarted: () => void;
   onTime?: (seconds: number) => void;
   onPlaying?: (playing: boolean) => void;
@@ -156,8 +167,8 @@ function FilePlayer({ file, video, openFile, media, start, onStarted, onTime, on
   if (url === null) {
     return (
       <p className="sm-load">
-        <button type="button" className="wk-btn" disabled={state === 'loading'} onClick={() => load(0)} data-sermon-play="">
-          {state === 'loading' ? t('sermons.player.loading') : video ? t('sermons.player.watch') : t('sermons.player.listen')}
+        <button type="button" className="wk-btn" disabled={state === 'loading'} onClick={() => load(from ?? 0)} data-sermon-play="">
+          {state === 'loading' ? t('sermons.player.loading') : from !== null && from > 0 ? t('sentence.listenFrom', { time: timeText(from) }) : video ? t('sermons.player.watch') : t('sermons.player.listen')}
         </button>
         {state === 'failed' && <span className="wk-error">{t('sermons.player.failed')}</span>}
       </p>

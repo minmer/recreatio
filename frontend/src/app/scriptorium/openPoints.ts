@@ -36,6 +36,17 @@ export function pointsIn(kind: string, data: EntryData): Point[] {
 }
 export const openPointsIn = (kind: string, data: EntryData): Point[] => pointsIn(kind, data).filter((p) => !isAnswered(p) && str(p, 'text').trim() !== '');
 
+/**
+ * 2026-12-26 — what waits in a delivery's `corrections` for the author's yes (of an addition: those it adds): the corrections, and beside
+ * them the context notes, which are no mistakes (`sermons/context.ts`). ONE COUNT for the desk, the preview of an import, the sermon page and
+ * the panel before an area is opened.
+ */
+export function openCorrectionsIn(kind: string, data: EntryData): { readonly corrections: Point[]; readonly context: Point[] } {
+  const all = (kind === ADDITION_KIND ? itemsOf((data.items ?? {}) as EntryData, 'corrections') : kind === 'delivery' ? itemsOf(data, 'corrections') : [])
+    .filter((c) => str(c, 'proposed') === 'yes' && str(c, 'was').trim() + str(c, 'right').trim() !== '');
+  return { corrections: all.filter((c) => str(c, 'kind') !== 'context'), context: all.filter((c) => str(c, 'kind') === 'context') };
+}
+
 /** The first point that keeps this entry from the public — its words, or null. */
 export function heldPoint(data: EntryData): string | null {
   const held = itemsOf(data, 'questions').find(isHeld);

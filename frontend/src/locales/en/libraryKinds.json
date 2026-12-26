@@ -702,12 +702,16 @@
         "says": "Uploaded recordings; a recording elsewhere goes into \"audio\" or \"video\""
       },
       "corrections": {
-        "label": "Errors and corrections",
-        "says": "What was wrong or imprecise in what was said and what is correct — public, shown at its place. Items left out of an import stay."
+        "label": "Corrections and context",
+        "says": "What was wrong or imprecise in what was said and what is correct; with \"kind\": \"context\" a note at words that are easily misused (not a mistake, counted and headed separately). Public, shown at its place. Items left out of an import stay; an accepted context note keeps the author's words when an import brings it again."
       },
       "lang": {
         "label": "Language",
         "says": "\"pl\", \"de\", \"en\" …"
+      },
+      "gaps": {
+        "label": "Places that cannot be heard",
+        "says": "The muted and left-out places of the recording: where, how long and why. Always public with the recording, so that a gap never looks like hiding something"
       }
     }
   },
@@ -1766,7 +1770,8 @@
     "error": "Error",
     "imprecise": "Imprecise",
     "slip": "Slip of the tongue",
-    "update": "Update"
+    "update": "Update",
+    "context": "Context"
   },
   "termKinds": {
     "term": "Term",
@@ -1869,6 +1874,10 @@
     "vttPackage": {
       "label": "VTT path in the package",
       "says": "Without it, a .vtt of the same name beside the recording is taken."
+    },
+    "silenced": {
+      "label": "Silenced copy",
+      "says": "\"yes\" when this file is a copy in which something was silenced; name the places in the delivery's \"gaps\""
     }
   },
   "correctionItem": {
@@ -1882,15 +1891,15 @@
     },
     "was": {
       "label": "What was wrong",
-      "says": "What was wrong or imprecise, in one sentence"
+      "says": "What was wrong or imprecise, in one sentence; with \"context\": how the words sound on their own"
     },
     "right": {
       "label": "What is correct",
-      "says": "The correct statement, with its source if there is one"
+      "says": "The correct statement, with its source if there is one; with \"context\": what was meant, from what stands before and after"
     },
     "kind": {
       "label": "Kind",
-      "says": "\"error\", \"imprecise\", \"slip\" (of the tongue) or \"update\""
+      "says": "\"error\", \"imprecise\", \"slip\" (of the tongue), \"update\" — or \"context\": not a mistake, but words easily taken out of their context; give the exact \"quote\" and its moment \"at\""
     }
   },
   "shared": {
@@ -2276,6 +2285,28 @@
         "label": "Note",
         "says": "This circle's own remark on the thing."
       }
+    }
+  },
+  "gapKinds": {
+    "muted": "Muted",
+    "leftOut": "Left out"
+  },
+  "gapItem": {
+    "at": {
+      "label": "Time",
+      "says": "Where in this recording (mm:ss)"
+    },
+    "length": {
+      "label": "Length",
+      "says": "How long the muted or left-out place is (mm:ss, e.g. \"0:08\")"
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "\"muted\" (silence in the recording) or \"left-out\" (cut away)"
+    },
+    "reason": {
+      "label": "Reason",
+      "says": "Why, in words every reader may see, e.g. \"the name of a person\"; never the hidden words themselves"
     }
   }
 }

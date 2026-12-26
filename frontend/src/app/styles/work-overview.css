@@ -128,6 +128,11 @@
 .ws-item > * { margin: 0; }
 .ws-point { font-size: var(--wk-text-lg); }
 .ws-quote { margin: 0; padding-left: var(--wk-space-3); border-left: 3px solid var(--wk-line); color: var(--wk-muted); }
+.ws-notes { display: grid; gap: var(--wk-space-4); padding: 0; list-style: none; }
+.ws-note { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.ws-note > * { margin: 0; }
+.ws-note + .ws-note { padding-top: var(--wk-space-4); border-top: 1px solid var(--wk-line); }
+.ws-note.is-out .ws-quote { opacity: 0.6; }
 .ws-change del { color: var(--wk-muted); }
 .ws-change ins { text-decoration: none; font-weight: 600; }
 .ws-finish { display: grid; gap: var(--wk-space-2); }

@@ -115,7 +115,8 @@ button.sm-pg-cell:hover { border-color: var(--sm-pg-accent); }
 .sm-pg-seg-side { display: grid; gap: var(--wk-space-1); justify-items: start; min-width: 0; }
 .sm-pg-seg-text { min-width: 0; overflow-wrap: anywhere; }
 .sm-pg-seg-text > :first-child { margin-top: 0; }
-.sm-pg-seg-text > :last-child { margin-bottom: 0; }
+.sm-pg-seg-text > :last-child, .sm-pg-seg-words > :last-child { margin-bottom: 0; }
+.sm-pg-seg-words > :first-child { margin-top: 0; }
 .sm-pg-seg.is-speaking { border-left-color: var(--wk-line); }
 .sm-pg-seg.is-chosen { border-left-color: var(--sm-pg-accent); background: var(--wk-soft); }
 .sm-pg-seg.is-now { background: var(--wk-accent-soft); }

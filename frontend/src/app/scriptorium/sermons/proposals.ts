@@ -15,6 +15,7 @@
 
 import type { ImportBase } from '../../library/libraryJson';
 import { ids, itemsOf, str, tagsOf, type EntryData } from '../../library/libraryKinds';
+import { sameNote } from './context';
 
 /** Je Art: die Felder, die öffentlich werden und darum eine Prüfung brauchen, und die Listen, deren Punkte einzeln zählen. */
 export const CHECKED_FIELDS: Readonly<Record<string, readonly string[]>> = {
@@ -29,6 +30,9 @@ type Item = Record<string, unknown>;
 /** What an item says, whatever its id and its mark: two items that say the same are one. */
 export const bareItem = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
 
+/** Whether `there` is an accepted context note about the same words as `coming`. */
+export const acceptedNote = (there: Item, coming: Item): boolean => there.proposed !== 'yes' && sameNote(there, coming);
+
 /** Die Punkte einer Liste nach einem Import: bekannte behalten ihre Kennung, neue und geänderte sind Vorschläge, ungenannte bleiben. */
 export function mergeItems(before: readonly Item[], incoming: readonly Item[]): Item[] {
   const used = new Set<Item>();
@@ -41,6 +45,9 @@ export function mergeItems(before: readonly Item[], incoming: readonly Item[]): 
     out.push({ ...item, id });
   };
   const next = incoming.map((one) => {
+    /* 2026-12-26 — a context note I accepted is mine, also with words I changed: the file does not bring its own words back */
+    const mine = before.find((b) => !used.has(b) && acceptedNote(b, one));
+    if (mine !== undefined) { used.add(mine); return mine; }
     const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && bareItem(b) === bareItem(one));
     if (match !== undefined) used.add(match);
     const { proposed: _given, ...rest } = one;

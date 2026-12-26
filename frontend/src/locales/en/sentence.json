@@ -1,0 +1,138 @@
+{
+  "entrance": "Check a sentence",
+  "lede": "Paste a sentence and see whether it stands in a recording or text, and what stands before and after it.",
+  "mode": {
+    "label": "What to search for",
+    "words": "Words",
+    "sentence": "A sentence"
+  },
+  "toList": "All sermons and texts",
+  "field": "The sentence",
+  "placeholder": "Paste the words here, also the subtitles of a clip",
+  "when": "Date or year (optional)",
+  "whenPlaceholder": "2024 or 2024-05-12",
+  "whenBad": "This is not a date: write 2024 or 2024-05-12. The search goes on without it.",
+  "go": "Check",
+  "stays": "What you write stays in this browser. It is not sent or stored.",
+  "copyLink": "Copy link with these words",
+  "linkCopied": "Link copied. The words stand in it.",
+  "opening": "Opening the archive …",
+  "reading": "Reading the archive: {percent}%",
+  "looking": "Looking: {percent}%",
+  "answer": "Answer",
+  "cropped": {
+    "one": "Only the first word was compared.",
+    "other": "Only the first {count} words were compared."
+  },
+  "here": {
+    "title": "These words stand here."
+  },
+  "similar": {
+    "title": "Something similar stands here, but not these words."
+  },
+  "none": {
+    "title": "Not found.",
+    "says": "These words do not stand in {what}.",
+    "empty": "There is nothing published here yet that could be searched.",
+    "silent": {
+      "one": "One more recording has no transcript and could not be searched.",
+      "other": "{count} more recordings have no transcript and could not be searched."
+    }
+  },
+  "short": {
+    "title": "A few more words, please.",
+    "says": {
+      "one": "At least one word is needed.",
+      "other": "At least {count} words are needed."
+    }
+  },
+  "count": {
+    "recordings": {
+      "one": "the one recording",
+      "other": "the {count} recordings"
+    },
+    "texts": {
+      "one": "the one text",
+      "other": "the {count} texts"
+    },
+    "both": "{recordings} and {texts} published here",
+    "years": "{what} (from {from} to {to})"
+  },
+  "mine": {
+    "title": "Only you see this: “{name}”"
+  },
+  "notThen": "Nothing with {when}. What was found is from another day:",
+  "together": "The sentence is put together from two different places. They were not said one after the other:",
+  "also": {
+    "one": "The words stand in one more place",
+    "other": "The words stand in {count} more places"
+  },
+  "alsoSimilar": {
+    "one": "One more similar place",
+    "other": "{count} more similar places"
+  },
+  "showAll": "Show all",
+  "about": "about {time}",
+  "inText": "in the written text",
+  "pasted": "What you pasted",
+  "stands": "What stands in the recording",
+  "standsText": "What stands in the text",
+  "skipped": {
+    "one": "One more paragraph stands between them.",
+    "other": "{count} more paragraphs stand between them."
+  },
+  "wholeText": "To the whole text",
+  "wholeRecording": "To the full recording",
+  "wholeTranscript": "To the full transcript",
+  "listenFrom": "Listen from {time}",
+  "quoted": "“{word}”",
+  "diff": {
+    "counts": {
+      "one": "{here} of {count} word stands here.",
+      "other": "{here} of {count} words stand here."
+    },
+    "near": {
+      "one": "One has another ending or sounds alike.",
+      "other": "{count} have another ending or sound alike."
+    },
+    "missing": "Do not stand here: {words}",
+    "extra": "Stand here, but not in the sentence: {words}",
+    "cut": {
+      "one": "Between these two parts one word is missing:",
+      "other": "Between these two parts {count} words are missing:"
+    },
+    "goesOn": "The second part begins at {time}.",
+    "turned": "This changes the meaning: {words}"
+  },
+  "print": "Only words are compared. The transcripts were made by a machine and corrected, so the recording decides. Not everything that was said is recorded.",
+  "file": {
+    "length": "Length {time}",
+    "sha": "SHA-256 of the file:",
+    "save": "Save the file as it is",
+    "saving": "Getting the file …",
+    "failed": "The file could not be opened.",
+    "silenced": "This is a silenced copy: some places cannot be heard in it.",
+    "isSilenced": "silenced copy",
+    "unmeasured": "Length and SHA-256 are not counted yet; this happens when you play the recording.",
+    "measure": "Count now",
+    "measuring": "Counting …"
+  },
+  "gaps": {
+    "title": "Places that cannot be heard",
+    "says": "Every reader sees these places, how long they are and why.",
+    "muted": "muted",
+    "leftOut": "left out",
+    "seconds": {
+      "one": "{count} second",
+      "other": "{count} seconds"
+    },
+    "reason": "reason: {reason}",
+    "noReason": "no reason is given",
+    "unnamed": "Some places of this copy are silenced. Which ones is not written down yet.",
+    "at": "Time in the recording",
+    "length": "How long (0:08)",
+    "kind": "What happened",
+    "why": "Reason, for every reader",
+    "add": "Add a place"
+  }
+}

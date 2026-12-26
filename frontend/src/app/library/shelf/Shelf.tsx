@@ -11,6 +11,9 @@
  *   #/workspace/library/polka/droga[/&lt;filter&gt;]            the places of service; series · booklets · articles · films
  * </code>
  *
+ *   #/workspace/library/polka/zdanie                    2026-12-26 — the same search, mode „a sentence" (`sermons/sentence/`): first what
+ *                                                       everybody reads, then my own circles, each a list of its own; the words are in no address
+ *
  * Every row opens the same page as in the Scriptorium (`itemHref`, `sermonPath`), under the same address.
  */
 
@@ -33,6 +36,11 @@ import { litDayName } from '../../scriptorium/sermons/litDay';
 import { sermonPath } from '../../scriptorium/sermons/modes';
 import { withMoment } from '../../scriptorium/sermons/page/pageModel';
 import { audienceLabel } from '../../scriptorium/sermons/sermonModel';
+import type { Room } from '../../scriptorium/sermons/room';
+import type { SentenceSource } from '../../scriptorium/sermons/sentence/sentence';
+import { SentenceCheck, type SentenceGroup } from '../../scriptorium/sermons/sentence/SentenceCheck';
+import { circleGroup, findHref, fromSermon, publicRoom } from '../../scriptorium/sermons/sentence/sources';
+import { openedLibraryRow } from '../library';
 import { latexFileName, textToLatex } from '../../scriptorium/latex';
 import { LearnHere } from '../../cogita/learnHere/LearnHere';
 import {
@@ -43,6 +51,8 @@ import { todayIso, type Shelf } from './useShelf';
 import { WHERE, WhereIsWhat } from './WhereIsWhat';
 
 export const SHELF = 'polka';
+/** The mode „a sentence" of the one search. */
+export const SENTENCE = 'zdanie';
 export const shelfPath = (...trail: readonly string[]): string => viewPath('library', SHELF, ...trail);
 
 /* -- On top of the Library -------------------------------------------------------------------------------------------------------- */
@@ -79,6 +89,47 @@ export function ShelfTop({ shelf }: { shelf: Shelf }) {
   );
 }
 
+/** The two modes of the one search. */
+function SearchMode({ now }: { now: 'words' | 'sentence' }) {
+  const t = useT();
+  return (
+    <nav className="wk-seg sh-mode" aria-label={t('sentence.mode.label')} data-search-mode={now}>
+      {([['words', 'szukaj'], ['sentence', SENTENCE]] as const).map(([mode, path]) => (
+        <a key={mode} className={mode === now ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} aria-current={mode === now ? 'page' : undefined} href={shelfPath(path)}>{t(`sentence.mode.${mode}`)}</a>
+      ))}
+    </nav>
+  );
+}
+
+function SentencePage({ shelf }: { shelf: Shelf }) {
+  const t = useT();
+  const { parts, storeOf } = shelf;
+  const { open, mine } = useMemo(() => {
+    const rooms = new Map<string, Room>();
+    const own: SentenceGroup[] = [];
+    for (const p of parts) {
+      const store = storeOf(p.libraryId);
+      if (store === undefined) continue;
+      if (openedLibraryRow(p.libraryId)?.areaPublic === true) rooms.set(p.libraryId, publicRoom(store)); else own.push(circleGroup(p, store));
+    }
+    const of = (s: SentenceSource): Room | undefined => rooms.get(s.libraryId ?? '');
+    const group: SentenceGroup = {
+      key: 'open', sources: [...rooms].flatMap(([id, room]) => room.sermons.map((s) => fromSermon(s, id))),
+      look: (s) => of(s)?.look ?? storeOf(s.libraryId ?? '')!, openFile: (s) => (ref) => storeOf(s.libraryId ?? '')?.openFile(of(s)?.fileOf(ref) ?? ref) ?? Promise.resolve(null),
+      /* an edition is opened where its text lies */
+      href: (f) => findHref(storeOf(f.source.libraryId ?? '')?.homeOf(f.source.id)?.libraryId ?? f.source.libraryId ?? '', f)
+    };
+    return { open: group, mine: own };
+  }, [parts, storeOf]);
+  return (
+    <div className="sh-body" data-shelf-sentence="">
+      <SearchMode now="sentence" />
+      <p className="wk-lede">{t('sentence.lede')}</p>
+      <SentenceCheck open={open} mine={mine} opening={shelf.opening} keep="shelf" prefix="shz-" />
+    </div>
+  );
+}
+
 function SearchBar({ words }: { words: string }) {
   const t = useT();
   const [query, setQuery] = useState(words);
@@ -100,6 +151,7 @@ export function ShelfPage({ shelf, trail }: { shelf: Shelf; trail: readonly stri
   const entrance: Entrance | 'szukaj' = isEntrance(first) ? first : 'szukaj';
   /* 2026-12-25 (package 8) — the help page „Gdzie co jest" */
   if (first === WHERE) return <div className="sh-home shelf" data-shelf-page={WHERE}><p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p><WhereIsWhat /></div>;
+  if (first === SENTENCE) return <div className="sh-home shelf" data-shelf-page={SENTENCE}><p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p><SentencePage shelf={shelf} /></div>;
   return (
     <div className="sh-home shelf" data-shelf-page={entrance}>
       <p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p>
@@ -459,6 +511,7 @@ function SearchPage({ shelf, words }: { shelf: Shelf; words: string }) {
   const nothing = found.finished.length === 0 && found.workshop.length === 0 && books.length === 0;
   return (
     <div className="sh-body" data-shelf-search={words}>
+      <SearchMode now="words" />
       <SearchBar words={words} />
       {words.trim() === '' ? <p className="wk-empty">{t('shelf.search.hint')}</p> : (
         <>

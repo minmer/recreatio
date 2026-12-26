@@ -58,8 +58,9 @@ export function useShelf(me: Me, rows: readonly OpenLibrary[] | null): Shelf {
     /* Read only: the shelf offers nothing of the workshop (no "add a place of service"). */
     return { library: { ...row, writes: false }, store: byId.get(part.libraryId)!, stations: part.stations, structures: part.structures, byId: part.byId, states: null };
   }, [writing, byId]);
+  const storeById = useCallback((id: string) => byId.get(id), [byId]);
   return {
-    parts, lookOf, storeOf: (id) => byId.get(id), dayOf, liturgy,
+    parts, lookOf, storeOf: storeById, dayOf, liturgy,
     books: stores.filter((s) => bookRows.some((r) => r.libraryId === s.libraryId) && s.loaded),
     opening: stores.some((s) => !s.loaded), any: parts.some((p) => p.finished.length > 0)
   };

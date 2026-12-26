@@ -282,6 +282,7 @@
     },
     "dimensions": {
       "message": "Wymiary świata (wież: {total}, w łańcuchu: {chain}): poziomy szczegółowości {levels} (bloki {blocks}, pogłębione wieże {deepenings}, przeglądy {overviews}); wątki w poprzek porządku: opowieści {stories}, tagi przez części {tags}, wieże łączące {joins}.",
+      "regions": "Regiony: jako łańcuch {chains}, jako zbiór {sets}.",
       "fix": "Dobry świat korzysta z kilku wymiarów na tych samych wieżach: porządku źródła, poziomów szczegółowości i wątków (postać, temat) — guide-good-world 1.2a."
     }
   },

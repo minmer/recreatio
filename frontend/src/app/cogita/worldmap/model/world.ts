@@ -61,6 +61,8 @@ export interface ModelRegionIn {
   readonly parent: string | null;
   /** All its towers, also those of its sub-regions. */
   readonly towers: readonly string[];
+  /** 2026-12-26 — it is written as a set (`RgRegion.set`): what it stands on (also outside it), and the order its towers are learned in. */
+  readonly set?: { readonly base: readonly string[]; readonly order: readonly string[] };
 }
 
 export interface ModelWorldInput {
@@ -122,6 +124,8 @@ export interface ModelRegion {
   readonly effort: number;
   /** Core towers (computed and marked), most dependants first. */
   readonly core: readonly string[];
+  /** 2026-12-26 — a region written as a set: its base, its towers in the order of its list (known towers only). */
+  readonly set?: { readonly base: readonly string[]; readonly order: readonly string[] };
 }
 
 export interface ModelWorld {
@@ -239,11 +243,13 @@ export function buildModelWorld(input: ModelWorldInput): ModelWorld {
   }
   const marked = new Set((input.core ?? []).filter((t) => known.has(t)));
   const regions = new Map<string, ModelRegion>();
+  const setAt = new Map(given.flatMap((r) => (r.set === undefined ? [] : [[r.key, { base: r.set.base.filter((t) => known.has(t)), order: r.set.order.filter((t) => known.has(t)) }] as const])));
   for (const k of allKeys) {
     const list = towersOf.get(k)!;
+    const set = setAt.get(k);
     regions.set(k, {
       key: k, parent: k === ROOT ? null : parentOf.get(k)!, children: children.get(k) ?? [], towers: list, level: k === ROOT ? 0 : levelOf(k), below: below(k),
-      effort: list.reduce((s, id) => s + towers.get(id)!.effort, 0), core: coreOf(list, (id) => towers.get(id)?.builds ?? [], marked)
+      effort: list.reduce((s, id) => s + towers.get(id)!.effort, 0), core: coreOf(list, (id) => towers.get(id)?.builds ?? [], marked), ...(set === undefined ? {} : { set })
     });
   }
   const pathTargets = new Map<string, ReadonlySet<string>>([...(input.pathTargets ?? new Map<string, readonly string[]>())].map(([f, ts]) => [f, new Set(ts)] as const));

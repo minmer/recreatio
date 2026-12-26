@@ -11,6 +11,9 @@
  *              neighbours ask for — the mean of its prerequisites already placed, the region it links to across the border, and
  *              its place on the region's axis (foundations toward the side the region is entered from, advanced towers inland).
  *              Spots nobody takes stay as clearings. With `previous`, a known tower keeps the spot at its old place first
+ *   sets       2026-12-26 (owner) — a region written as a SET (`rgForm.ts`): its base takes the site at the entrance, the others the
+ *              sites nearest to it, dealt out by their angle around it — a fan in the order of the region's list, its first tower at the
+ *              left (or upper) end. A base outside the region: the fan opens toward it. The springs leave the base where it is
  *   settle     a short relaxation in the spirit of the classic map (`wmLayout.ts`): prerequisite springs pull direct neighbours a
  *              little closer (down to NEAR_D), a tether holds each tower near its spot, the hard minimum (NEAR_D for a direct
  *              prerequisite, FAR_D for any other pair) and the border (MARGIN) are kept at every step
@@ -116,6 +119,8 @@ export interface PlaceInput {
   readonly clearings?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
   /** Feedback 2026-12-19 (point 11): room for slopes between fields of very different height (default on; false: as before). */
   readonly slopes?: boolean;
+  /** 2026-12-26 — the deepest regions built as sets: what each stands on (also towers of other regions), its towers in the order of its list. */
+  readonly sets?: ReadonlyMap<string, { readonly base: readonly string[]; readonly order: readonly string[] }>;
   /** 2026-12-23 — a deepest region → its top-level region (a laboratory's region: see the header). Absent: every region is its own top. */
   readonly topOf?: ReadonlyMap<string, string>;
 }
@@ -302,7 +307,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     const lo = Math.min(i, j), hi = Math.max(i, j);
     if (related.has(pairKey(lo, hi))) continue;
     related.add(pairKey(lo, hi));
-    if (towerLeaf[lo] === towerLeaf[hi]) springs.push([lo, hi]);
+    if (towerLeaf[lo] === towerLeaf[hi] && input.sets?.get(towerLeaf[lo]!)?.base.some((id) => id === a || id === b) !== true) springs.push([lo, hi]);
   }
   for (const l of towerNeeds) l.sort((p, q) => p - q);
   for (const l of builds) l.sort((p, q) => p - q);
@@ -409,7 +414,61 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       if (best >= 0) taken[best] = 1;
     }
   }
-  for (const phase of labs.length === 0 ? [0] : [0, 1]) for (const leaf of [...byLeaf.keys()].sort(byCode)) {
+  /** The candidate of a region farthest from every tower placed and from these points — where no site is left. */
+  const roomiest = (leaf: string, more: readonly (readonly [number, number])[], extra: number): [number, number] => {
+    const [cx, cy] = centreOf.get(leaf) ?? [0, 0];
+    const L = input.leaves.get(leaf);
+    let fx = L?.deep[0] ?? cx, fy = L?.deep[1] ?? cy, fd = -1;
+    for (const c of candOf.get(leaf) ?? []) {
+      let dmin = FAR_D * 2;
+      for (const j of placedGrid.near(c.x, c.y, buf)) dmin = Math.min(dmin, Math.hypot(xs[j]! - c.x, ys[j]! - c.y));
+      for (const p of more) dmin = Math.min(dmin, Math.hypot(p[0] - c.x, p[1] - c.y));
+      if (dmin > fd + 1e-9 && !inClearing(c.x, c.y, extra) && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
+    }
+    return [fx, fy];
+  };
+  /**
+   * 2026-12-26 — a region built as a set (see the header): its base at the entrance, the rest a fan behind it. Laid out after every region
+   * was placed as a chain would be — the others keep the places they have without the word "set", and a base outside stands already.
+   */
+  const fanOut = (leaf: string, { base, order }: { readonly base: readonly string[]; readonly order: readonly string[] }): void => {
+    const L = input.leaves.get(leaf);
+    const here = order.map((id) => index.get(id)).filter((i): i is number => i !== undefined && towerLeaf[i] === leaf);
+    if (L === undefined || here.length === 0) return;
+    const sites = sitesOf.get(leaf) ?? [];
+    for (const s of sites) taken[s] = 0;
+    /* The base and what it stands on in this region. */
+    const front = new Set<number>();
+    const add = (i: number): void => { if (towerLeaf[i] !== leaf || front.has(i)) return; front.add(i); for (const j of towerNeeds[i]!) add(j); };
+    const bases = base.map((id) => index.get(id)).filter((i): i is number => i !== undefined);
+    for (const i of bases) add(i);
+    const outer = front.size > 0 ? undefined : bases[0];
+    const [cx, cy] = centreOf.get(leaf)!;
+    let ux = cx - (outer === undefined ? L.entry[0] : xs[outer]!), uy = cy - (outer === undefined ? L.entry[1] : ys[outer]!);
+    if (Math.hypot(ux, uy) < 1e-6) { ux = cx; uy = cy; }
+    if (Math.hypot(ux, uy) < 1e-6) { ux = 0; uy = -1; }
+    const ul = Math.hypot(ux, uy);
+    ux /= ul; uy /= ul;
+    /* What the fan opens from: the entrance, then the base itself. */
+    const lo = Math.min(0, ...sites.map((s) => (sx[s]! - cx) * ux + (sy[s]! - cy) * uy));
+    let px = cx + ux * lo, py = cy + uy * lo;
+    const spots = (k: number): [number, number][] => {
+      const best = sites.filter((s) => taken[s] !== 1).map((s) => [s, (sx[s]! - px) ** 2 + (sy[s]! - py) ** 2] as const).sort((p, q) => p[1] - q[1] || p[0] - q[0]).slice(0, k);
+      const out = best.map(([s]): [number, number] => { taken[s] = 1; return [sx[s]!, sy[s]!]; });
+      while (out.length < k) { out.push(roomiest(leaf, out, 0)); fallback += 1; }
+      return out;
+    };
+    for (const i of here.filter((x) => front.has(x))) put(i, ...spots(1)[0]!);
+    const from = outer ?? here.find((i) => bases.includes(i));
+    if (from !== undefined) { px = xs[from]!; py = ys[from]!; }
+    /* Dealt out from the fan's left (upper) end: how far round a spot lies. */
+    const side = -uy > 1e-6 || (Math.abs(uy) <= 1e-6 && ux > 0) ? 1 : -1;
+    const round = ([x, y]: readonly [number, number]): number => Math.atan2(((x - px) * -uy + (y - py) * ux) * side, (x - px) * ux + (y - py) * uy);
+    const rest = here.filter((i) => !front.has(i));
+    const fan = spots(rest.length).sort((p, q) => round(p) - round(q) || Math.hypot(p[0] - px, p[1] - py) - Math.hypot(q[0] - px, q[1] - py));
+    rest.forEach((i, k) => put(i, ...fan[k]!));
+  };
+  const placeLeaf = (phase: 0 | 1, leaf: string): void => {
     /* 2026-12-21: along the region's axis in the order of their heights — low and high towers side by side would level each other's ground. */
     const tw = (towersIn.get(leaf) ?? []).slice().sort((a, b) => units[a]! - units[b]! || list[a]!.depth - list[b]!.depth || a - b);
     const L = input.leaves.get(leaf);
@@ -483,16 +542,14 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       }
       if (best >= 0) { taken[best] = 1; put(i, sx[best]!, sy[best]!); continue; }
       /* No site left (a region too small for its towers): the candidate of the region farthest from every tower placed. */
-      let fx = L?.deep[0] ?? cx, fy = L?.deep[1] ?? cy, fd = -1;
-      for (const c of candOf.get(leaf) ?? []) {
-        let dmin = FAR_D * 2;
-        for (const j of placedGrid.near(c.x, c.y, buf)) dmin = Math.min(dmin, Math.hypot(xs[j]! - c.x, ys[j]! - c.y));
-        if (dmin > fd + 1e-9 && !inClearing(c.x, c.y, lab === null ? 0 : LAB_CLEAR) && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
-      }
-      put(i, fx, fy);
-      if (lab === null) fallback += 1; else labFallback += 1;
+      put(i, ...roomiest(leaf, [], lab === null ? 0 : LAB_CLEAR));
+      if (lab !== null) labFallback += 1; else if (input.sets?.has(leaf) !== true) fallback += 1;
     }
-  }
+  };
+  const leavesHere = [...byLeaf.keys()].sort(byCode);
+  for (const leaf of leavesHere) placeLeaf(0, leaf);
+  for (const [leaf, set] of [...(input.sets ?? [])].sort((p, q) => byCode(p[0], q[0]))) fanOut(leaf, set);
+  if (labs.length > 0) for (const leaf of leavesHere) placeLeaf(1, leaf);
 
   /* -- 3. Settle --------------------------------------------------------------------------------------------------------------------- */
   /* Room around each tower's home: while it stays within room − m of home, it is inside with margin m (no border test needed). */

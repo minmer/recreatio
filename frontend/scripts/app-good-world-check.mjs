@@ -68,7 +68,7 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
   const sections = ['1.0 How to use this guide', '1.0a Ask the owner first', '1.0b What no longer holds (26 December 2026)', '1.1 What a good world does', '1.2 Building blocks',
     '1.2a A world is many-dimensional, not a text', '1.2b Four structures and their boundaries', '1.3 Towers', '1.4 Questions', '1.5 Slides and text', '1.6 Paths and branching',
     '1.7 Self-study and teaching: one story, alone or with a teacher', '1.7a Stories and laboratories', '1.8 Map, tags and world size',
-    '1.8a The world model: one measure, the Guardians of Knowledge, ranks, laboratories, helpers (26 December 2026)', '1.8b Several worlds side by side (the owner, 26 December 2026)',
+    '1.8a The world model: one measure, the Guardians of Knowledge, ranks, laboratories, helpers (26 December 2026)', '1.8b Several worlds side by side (the owner, 26 December 2026)', '1.8c Chain or set: how a region is built (the owner, 26 December 2026)',
     '1.9 Process', '1.10 Improving a world', '1.11 Working with subagents', '1.12 Integrity and communication', '1.13 Checklist', '1.13a Quality marks and how to recognise them',
     '1.14 What the current worlds show (25 December 2026)', '1.15 Leftovers: possible, but not built any more (25 December 2026)', 'Key to the item numbers (added for agents)'];
   check('I1: the guide carries every section in order and no other, served whole (parts joined = the file)', [
@@ -105,7 +105,11 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
     '**all groups of a won tower below 30 %**, or the tower would fall within a day: it **warns**',
     '**all groups below 10 %**: the tower **falls**',
     'On **every** tower stands its Guardian',
-    'Send the finished file through the MCP import check (I12).'
+    'Send the finished file through the MCP import check (I12).',
+    /* 1.8c — Kette oder Menge */
+    '**In most material the set is the better form.**',
+    'could a learner who knows the overview, but not this prerequisite, follow the path of the tower? If yes, it is no prerequisite.',
+    'Do not flatten mechanically, and do not chain mechanically.'
   ];
   check('I1: verbatim key sentences (four structures, one measure, paths, lessons, laboratories, arena, Guardians, import check) — none is missing', sentences.filter((x) => !file.includes(x)), []);
 

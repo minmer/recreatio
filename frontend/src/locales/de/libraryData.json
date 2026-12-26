@@ -438,7 +438,15 @@
     "publicWaiting": "Öffentlicher Bereich, Bestätigung ausstehend: bald liest jeder alles hier."
   },
   "stand": {
-    "line": "Nach dem Import: {shelf} fertig im Regal · {workshop} in der Werkstatt · {points} offene Punkte ({held} zurückgehalten)"
+    "line": "Nach dem Import: {shelf} fertig im Regal · {workshop} in der Werkstatt · {points} offene Punkte ({held} zurückgehalten)",
+    "corrections": {
+      "one": "{count} Berichtigung zu bestätigen",
+      "other": "{count} Berichtigungen zu bestätigen"
+    },
+    "context": {
+      "one": "{count} Notiz zum Zusammenhang zu bestätigen",
+      "other": "{count} Notizen zum Zusammenhang zu bestätigen"
+    }
   },
   "lookalike": {
     "head": "Ähneln gespeicherten Texten (kein Fehler, wenn gewollt; nichts wird geändert): {list}",

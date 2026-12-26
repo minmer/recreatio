@@ -59,7 +59,7 @@ import { episodeTowerRefs, readClassSession, readEpisode } from './layers/layers
 import { readWorkspace, taskItems, tasksOf, type WsTask } from './workspace/workspace';
 import { worldKitSource } from '../pages/motion/bench/worldKits';
 import { readModelSettings } from './worldmap/model/settings';
-import { regionsWithoutQuestion } from './worldmap/regions/rgChecks';
+import { regionBuilds, regionsWithoutQuestion } from './worldmap/regions/rgChecks';
 import { rgInputOf } from './worldmap/regions/rgBuild';
 import { readMapHints } from './worldmap/regions/rgHints';
 import { episodeIn, lessonIn } from './worldmap/regions/rgLayers';
@@ -672,18 +672,24 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   if (placement.length > 0) add({ code: 'explore.retired', weight: 'info', message: t('worldChecks.explore.retired.message', { count: placement.length, list: listOf(placement.map((x) => quoted(flowRef(x.id).label))) }), fix: t('worldChecks.explore.retired.fix'), entity: flowRef(placement[0]!.id), path: flowRef(placement[0]!.id), step: str(placement[0]!.step!.id) });
   const episodes = lib.docs('episode').filter((d) => lib.isOwn(d.id)).map((d) => readEpisode(d.id, d.data as Record<string, unknown>));
   const dims = worldDimensions(world, lines, net, episodes.map((e) => ({ id: e.id, towers: episodeTowerRefs(e) })));
+  /* Die Gebiete der Karte (`settings.mapHints`), für ihre Bauform hier und ihre Fragen unten. */
+  const hints = readMapHints(lib.settingsEntry()?.data.mapHints);
+  const areas = new Map<string, string[]>();
+  if (hints.regions.length > 0) for (const tw of rgInputOf(world, (id) => str(lib.entity(id)?.data._part) || undefined, hints).towers) for (const a of new Set([...(tw.part === undefined ? [] : [tw.part]), ...tw.areas])) areas.set(a, [...(areas.get(a) ?? []), tw.id]);
+  const regionInput = { hints, isTower: isPlace, needs: (id: string) => world.places.get(id)?.needs ?? [], areaTowers: (a: string) => areas.get(a) };
   if (dims.towers >= DIMENSIONS_FROM) {
     const threads = dims.threads.stories.length + dims.threads.crossTags.length + dims.threads.joins.length;
     if (dims.linear) add({ code: 'world.linear', weight: 'should', message: t('worldChecks.world.linear.message', { count: dims.inChain, total: dims.towers }), fix: t('worldChecks.world.linear.fix') });
     if (dims.depth.levels === 1) add({ code: 'world.oneLevel', weight: 'should', message: t('worldChecks.world.oneLevel.message', { total: dims.towers }), fix: t('worldChecks.world.oneLevel.fix') });
     if (threads === 0) add({ code: 'world.noThreads', weight: 'should', message: t('worldChecks.world.noThreads.message', { total: dims.towers }), fix: t('worldChecks.world.noThreads.fix') });
+    const builds = regionBuilds(regionInput);
     add({
       code: 'world.dimensions', weight: 'info',
       message: t('worldChecks.world.dimensions.message', {
         levels: dims.depth.levels, blocks: dims.depth.blocks, deepenings: dims.depth.deepenings, overviews: dims.depth.overviews.length,
         stories: dims.threads.stories.length, tags: dims.threads.crossTags.length, joins: dims.threads.joins.length,
         chain: dims.inChain, total: dims.towers
-      }),
+      }) + (builds.chain + builds.set === 0 ? '' : ` ${t('worldChecks.world.dimensions.regions', { chains: builds.chain, sets: builds.set })}`),
       fix: t('worldChecks.world.dimensions.fix')
     });
   }
@@ -735,15 +741,12 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     });
   }
   /* Dieselben Gebiete, Geschichten und Stunden wie auf der Karte (`useMapData.ts`), ohne sie zu zeichnen. */
-  const hints = readMapHints(lib.settingsEntry()?.data.mapHints);
   if (hints.regions.length > 0) {
     const towerOf = (r: string): string | null => { const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? '' : r; return isPlace(id) ? id : null; };
-    const areas = new Map<string, string[]>();
-    for (const tw of rgInputOf(world, (id) => str(lib.entity(id)?.data._part) || undefined, hints).towers) for (const a of new Set([...(tw.part === undefined ? [] : [tw.part]), ...tw.areas])) areas.set(a, [...(areas.get(a) ?? []), tw.id]);
     const told = lib.docs('episode').map((d) => episodeIn(readEpisode(d.id, d.data), towerOf));
     const towersOfEpisode = new Map(told.map((e) => [e.id, [...e.parts.flatMap((p) => p.towers), ...e.towers]] as const));
     const quiet = regionsWithoutQuestion({
-      hints, isTower: isPlace, needs: (id) => world.places.get(id)?.needs ?? [], areaTowers: (a) => areas.get(a), episodes: told,
+      ...regionInput, episodes: told,
       lessons: lib.docs('classsession').map((d) => lessonIn(readClassSession(d.id, d.data), towerOf, (it) => [...it.links.towers, ...(it.kind === 'episode' ? towersOfEpisode.get(it.episode) ?? [] : [])]))
     });
     if (quiet.length > 0) add({ code: 'region.noQuestion', weight: 'info', message: t('worldChecks.region.noQuestion.message', { count: quiet.length, list: listOf(quiet.map((r) => quoted(r.name)), 12) }), fix: t('worldChecks.region.noQuestion.fix', { path: quiet[0]!.path }) });

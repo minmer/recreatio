@@ -17,10 +17,10 @@
  * Pure — `scripts/app-set-import-check.mjs`.
  */
 
-import { heldPoint } from '../scriptorium/openPoints';
+import { heldPoint, openCorrectionsIn } from '../scriptorium/openPoints';
 import { uncheckedCount } from '../scriptorium/sermons/proposals';
 import { ADDABLE, ADDITION_KIND, PRIVATE_WORK } from './additions';
-import type { EntryData, LibEntry } from './libraryKinds';
+import { ids, str, type EntryData, type LibEntry } from './libraryKinds';
 
 type Item = Record<string, unknown>;
 const record = (v: unknown): Item => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Item : {});
@@ -110,6 +110,30 @@ export interface OpeningOf {
   /** Texts nobody has checked after an import. */
   readonly unchecked: number;
   readonly rows: readonly BeforeOpen[];
+}
+
+/** A sermon whose context notes nobody has accepted yet: its recording would stand there without them. */
+export interface NotesLeft {
+  /** The text (or the delivery, when the text is not here). */
+  readonly entry: LibEntry;
+  readonly count: number;
+  /** The collection the notes lie in — its desk accepts them. */
+  readonly libraryId: string;
+}
+
+/** The sermons of a collection with context notes not accepted yet, in it or in the additions of the narrower ones. */
+export function contextLeft(libraryId: string, entries: readonly LibEntry[], narrower: readonly { readonly libraryId: string; all(): readonly LibEntry[] }[]): NotesLeft[] {
+  const here = new Map(entries.map((e) => [e.id, e]));
+  const out = new Map<string, { entry: LibEntry; count: number; libraryId: string }>();
+  const add = (delivery: LibEntry | undefined, count: number, from: string): void => {
+    if (delivery === undefined || delivery.kind !== 'delivery' || count === 0) return;
+    const entry = here.get(ids(delivery.data, 'texts')[0] ?? '') ?? delivery;
+    const key = `${from}:${entry.id}`;
+    out.set(key, { entry, libraryId: from, count: (out.get(key)?.count ?? 0) + count });
+  };
+  for (const e of entries) if (e.kind === 'delivery') add(e, openCorrectionsIn(e.kind, e.data).context.length, libraryId);
+  for (const s of narrower) for (const a of s.all()) if (a.kind === ADDITION_KIND) add(here.get(str(a.data, 'of')), openCorrectionsIn(a.kind, a.data).context.length, s.libraryId);
+  return [...out.values()].sort((a, b) => str(b.entry.data, 'date').localeCompare(str(a.entry.data, 'date')));
 }
 
 /** Bookkeeping a visitor never receives (`Library.Areas.cs` HiddenFromVisitors) or that carries no content. */

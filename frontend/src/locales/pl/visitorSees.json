@@ -83,6 +83,12 @@
     },
     "noNarrower": "Nie masz na to węższego zbioru w obszarze, który pozostaje zamknięty. Utwórz go tam i zaznacz w ustawieniach, że należy do tego.",
     "confirm": "Otwórz dla wszystkich",
-    "anyway": "Mimo to otwórz dla wszystkich"
+    "anyway": "Mimo to otwórz dla wszystkich",
+    "context": {
+      "one": "Uwagi o kontekście {count} kazania nie są jeszcze zatwierdzone. Jego nagranie byłoby dostępne bez nich.",
+      "few": "Uwagi o kontekście {count} kazań nie są jeszcze zatwierdzone. Ich nagrania byłyby dostępne bez nich.",
+      "many": "Uwagi o kontekście {count} kazań nie są jeszcze zatwierdzone. Ich nagrania byłyby dostępne bez nich.",
+      "other": "Uwagi o kontekście {count} kazania nie są jeszcze zatwierdzone. Nagrania byłyby dostępne bez nich."
+    }
   }
 }

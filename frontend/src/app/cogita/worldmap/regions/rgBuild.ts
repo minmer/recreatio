@@ -19,6 +19,9 @@
  *   Nesting   (2026-12-18) a region with more than LEAF_MAX towers is split again, so every level shows 3–8 parts and towers
  *             appear only where a level holds ~8–15: nested hints first, then the next level of the world's own hierarchy (areas,
  *             also area kinds linked by a `"structure": "up"` field — Chemia's "Dziedzina"), only then the prerequisites
+ *   Sets      (2026-12-26) a region whose author wrote "build": "set" (`rgForm.ts`; never one that is only detected) keeps the order of
+ *             its list: `RgRegion.set` tells the island (the fan, `rgPlace.ts`) and the learning (`model/advice.ts`); where nothing but
+ *             the prerequisites would split it — its towers have none among themselves — it is cut along that list
  *   Order     the region most others build on lies next to Start (inside a region: next to the side it is entered from); then,
  *             one by one, the region that builds most on those placed
  *   Land      hex cells; each top region a disc-like seed next to the regions it is connected to, then all grow together (round
@@ -33,6 +36,7 @@
 
 import { fnv1a } from '../wmLayout';
 import type { World } from '../wmTypes';
+import { regionForm } from './rgForm';
 import type { MapHints, RegionHint } from './rgHints';
 
 /* -- Input -------------------------------------------------------------------------------------------------------------------- */
@@ -95,6 +99,13 @@ export function rgInputOf(world: World, partOf: (id: string) => string | undefin
 export type RegionSource = 'hint' | 'part' | 'area' | 'proposal';
 export type TowerRole = 'border' | 'core' | 'edge' | 'inner';
 
+/** 2026-12-26 — a region written as a set: what it stands on (known towers; also outside it), and its towers in the order of its list,
+ *  each after what it needs in the region. */
+export interface RegionSet {
+  readonly base: readonly string[];
+  readonly order: readonly string[];
+}
+
 export interface RgRegion {
   readonly key: string;
   /** The region it lies in (null: top level). */
@@ -123,6 +134,8 @@ export interface RgRegion {
   readonly box: readonly [number, number, number, number];
   /** 2026-12-24 — the author's question of this region as a chapter (`mapHints.regions[].question`; hint regions only). */
   readonly question?: string;
+  /** 2026-12-26 — it is written as a set, or it is a part the app cut from one. */
+  readonly set?: RegionSet;
 }
 
 export interface RgTower {
@@ -204,6 +217,8 @@ interface Group {
   hint?: RegionHint;
   /** How deep in the hint tree (0: top). */
   hintLevel?: number;
+  /** Written as a set (`setOf`), or a part of one. */
+  set?: RegionSet | undefined;
   merged?: boolean;
   children: Group[];
 }
@@ -432,6 +447,11 @@ function childrenOf(node: Group, level: number, ctx: Ctx): Group[] | null {
   const k = Math.max(3, Math.min(PARTS_MAX, Math.round(ids.length / 12)));
   const max = Math.ceil(ids.length / k) + 3;
   const min = Math.max(4, Math.floor(ids.length / k / 2));
+  if (node.set !== undefined) {
+    const { order } = node.set;
+    return Array.from({ length: k }, (_, i) => order.slice(Math.round((i * order.length) / k), Math.round(((i + 1) * order.length) / k)))
+      .map((list, i): Group => ({ ...groupOf(`${node.key}/r:${list[0]}`, 'proposal', null, i), towers: new Set(list) }));
+  }
   const proposed = propose(ids.map((id) => ctx.byId.get(id)!), min, max, `${node.key}/`, ctx);
   return proposed.length >= 2 ? capParts(proposed, ctx) : null;
 }
@@ -459,14 +479,42 @@ function capParts(kids: Group[], ctx: Ctx): Group[] {
   return list;
 }
 
+/** The towers of a hinted region as its list names them: its own, those of its areas, then its sub-regions. */
+function listedIn(h: RegionHint, inside: ReadonlySet<string>, ctx: Ctx): string[] {
+  const out = h.towers.filter((id) => inside.has(id));
+  const all = [...inside].sort((a, b) => ctx.order.get(a)! - ctx.order.get(b)!);
+  for (const area of h.areas) out.push(...all.filter((id) => ctx.byId.get(id)!.areas.includes(area)));
+  for (const r of h.regions) out.push(...listedIn(r, inside, ctx));
+  return out;
+}
+
+/** 2026-12-26 — the set a hinted region is written as (`undefined`: it is none): base first, then its list, no tower before what it needs here. */
+function setOf(h: RegionHint | undefined, inside: ReadonlySet<string>, ctx: Ctx): RegionSet | undefined {
+  if (h?.build !== 'set') return undefined;
+  const needs = (id: string): readonly string[] => ctx.byId.get(id)?.needs ?? [];
+  const base = regionForm(h, inside, needs).base.filter((id) => ctx.byId.has(id));
+  const order = new Set<string>();
+  const put = (id: string, open: ReadonlySet<string>): void => {
+    if (!inside.has(id) || order.has(id) || open.has(id)) return;
+    for (const n of needs(id)) put(n, new Set([...open, id]));
+    order.add(id);
+  };
+  for (const id of [...base, ...listedIn(h, inside, ctx), ...[...inside].sort((a, b) => ctx.order.get(a)! - ctx.order.get(b)!)]) put(id, new Set());
+  return { base, order: [...order] };
+}
+
 /** Splits recursively; a split into one part goes one level deeper instead. */
 function nest(node: Group, level: number, ctx: Ctx): void {
+  node.set = setOf(node.hint, node.towers, ctx) ?? node.set;
   let kids = childrenOf(node, level, ctx);
   for (let guard = 0; kids !== null && kids.length === 1 && guard < DEPTH_MAX; guard += 1) {
     const only = kids[0]!;
-    kids = childrenOf({ ...only, key: node.key, name: node.name }, level, ctx);
+    node.set = setOf(only.hint, only.towers, ctx) ?? node.set;
+    kids = childrenOf({ ...only, key: node.key, name: node.name, set: node.set }, level, ctx);
   }
   node.children = kids ?? [];
+  /* A part the app cut from a set is one, too; a hinted sub-region says for itself how it is built. */
+  if (node.set !== undefined) for (const k of node.children) if (k.hint === undefined) k.set = { base: node.set.base, order: node.set.order.filter((id) => k.towers.has(id)) };
   for (const k of node.children) nest(k, level + 1, ctx);
 }
 
@@ -911,7 +959,7 @@ export function regionMapOf(input: RgInput): RgMap {
       key: k, parent: parentOf.get(k) ?? null, children: g.children.map((c) => c.key), level: levelOf.get(k)!, towers: list, source: g.source, name: g.name,
       central, inside: all === 0 ? 1 : kept / all, pulling, buildsOn: siblingsBuildOn.get(k) ?? [], centre: leafCentre.get(k)!, entry: entryOf.get(k) ?? [0, 0],
       box: pts.length === 0 ? [-CELL, -CELL, CELL, CELL] : [Math.min(...xs) - CELL, Math.min(...ys) - CELL, Math.max(...xs) + CELL, Math.max(...ys) + CELL],
-      ...(g.source === 'hint' && g.hint?.question !== undefined ? { question: g.hint.question } : {})
+      ...(g.source === 'hint' && g.hint?.question !== undefined ? { question: g.hint.question } : {}), ...(g.set === undefined ? {} : { set: g.set })
     });
   }
   const regions = placedOrder.map((k) => nodes.get(k)!);

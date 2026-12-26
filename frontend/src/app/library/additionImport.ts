@@ -8,14 +8,14 @@
  *   questions         added, never answered, reopened or removed by a file
  *   corrections       a new one is proposed (`proposed: "yes"`) and stands on the desk until I take or refuse it
  *   other lists       known items stay as they are (with their stored file), new ones are added, what the file leaves out stays
- *   already outside   an item I let out into the wider entry is not brought back
+ *   already outside   an item I let out into the wider entry is not brought back (a context note also when I changed its words)
  *   fields, fill      key by key: named ones replace, others stay
  * </code>
  *
  * Pure — `scripts/app-set-import-check.mjs`.
  */
 
-import { bareItem, mergeItems } from '../scriptorium/sermons/proposals';
+import { acceptedNote, bareItem, mergeItems } from '../scriptorium/sermons/proposals';
 import { mergePoints } from '../scriptorium/openPoints';
 import { ADDITION_KIND, ownAddition } from './additions';
 import { str, type EntryData, type LibEntry } from './libraryKinds';
@@ -56,7 +56,7 @@ function keepFile(before: readonly Item[], item: Item): Item {
 export function joinList(list: string, before: readonly Item[], incoming: readonly Item[], outside: readonly Item[] = []): Item[] {
   if (list === 'questions') return mergePoints(before, incoming);
   const out = new Set(outside.map(bareItem));
-  const coming = incoming.map((i) => keepFile(before, i)).filter((i) => !out.has(bareItem(i)));
+  const coming = incoming.map((i) => keepFile(before, i)).filter((i) => !out.has(bareItem(i)) && !outside.some((o) => acceptedNote(o, i)));
   const merged = mergeItems(before, coming);
   if (list === 'corrections') return merged;
   /* Only a correction waits for my yes here; elsewhere the mark stands when the file (or the stored item) carries it. */

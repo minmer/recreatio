@@ -950,7 +950,9 @@ function shareHints(raw: unknown, idOf: ReturnType<typeof ownIdOf>, on: On, home
       old += 1;
       const inner = regions(r.regions, `${was_}/`, `${now}/`);
       const { regions: _r, ...rest } = r;
-      const one: Record<string, unknown> = { ...(mapped(rest, 'there', true) as Record<string, unknown>), ...(inner.length === 0 ? {} : { regions: inner }) };
+      /* 2026-12-26 — what a set stands on may stay over here: it is named across, never dropped. */
+      const base = r.base === undefined ? {} : { base: mapped(r.base, 'there', false) };
+      const one: Record<string, unknown> = { ...(mapped(rest, 'there', true) as Record<string, unknown>), ...base, ...(inner.length === 0 ? {} : { regions: inner }) };
       if (!lives(was_) && rowsIn(one.towers).length === 0 && inner.length === 0) { for (const k of Object.keys(was)) if (k.startsWith(`${now}/`)) delete was[k]; continue; }
       was[now] = was_;
       out.push(one);

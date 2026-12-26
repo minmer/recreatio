@@ -29,7 +29,11 @@
       "title": "Berichtigungen bestätigen",
       "says": "Berichtigungen einer Abschrift, die ein Import vorschlug."
     },
-    "start": "Eins nach dem anderen"
+    "start": "Eins nach dem anderen",
+    "context": {
+      "title": "Notizen zum Zusammenhang",
+      "says": "Notizen an Worten, die leicht missbraucht werden, Predigt für Predigt."
+    }
   },
   "publish": {
     "title": "Veröffentlichen",
@@ -101,5 +105,22 @@
   },
   "page": {
     "edit": "Text bearbeiten"
+  },
+  "context": {
+    "of": "Predigt {n} von {count}",
+    "ask": "Dürfen alle diese Notizen sehen?",
+    "askSays": "Die Antwort gilt für die ganze Liste. Alle heißt: wer „{names}” liest.",
+    "yes": "Ja, alle",
+    "no": "Nein, sie bleiben nur hier",
+    "leaveOut": "Diese Notiz weglassen",
+    "keep": "Doch behalten",
+    "out": "Diese Notiz wird verworfen, wenn du die übrigen bestätigst.",
+    "accept": {
+      "one": "Die Notiz dieser Predigt bestätigen",
+      "other": "Die {count} Notizen dieser Predigt bestätigen"
+    },
+    "acceptNone": "Diese Notizen verwerfen",
+    "answerFirst": "Beantworte zuerst die Frage oben.",
+    "saved": "Die Notizen dieser Predigt sind gespeichert."
   }
 }

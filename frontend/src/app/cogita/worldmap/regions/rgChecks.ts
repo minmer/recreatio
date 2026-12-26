@@ -6,10 +6,15 @@
  *   unknownRef      a reference in mapHints (any depth, with its path) names nothing of the right kind in this world
  *   regionEmpty     a region whose towers and areas hold no tower of the map (not drawn)
  *   towerTwice      a tower listed directly in two regions at the same depth (the first listing wins)
- *   regionLoose     a region (≥ 5 towers) whose towers hardly need each other: under 0.2 prerequisites per tower stay inside it
+ *   regionLoose     a CHAIN (≥ 5 towers) whose towers hardly need each other: under 0.2 prerequisites per tower stay inside it
  *                   (2026-12-18: no longer "under 80 % stay inside" — a prerequisite into an EARLIER sibling region is the normal
  *                   build of a subject and is never reported; 2026-12-19: no order or acyclicity
- *                   between sibling regions is checked — regions are thematic groups, prerequisites cross them both ways)
+ *                   between sibling regions is checked — regions are thematic groups, prerequisites cross them both ways;
+ *                   2026-12-26: a region that is a set — it says so, or is detected, `rgForm.ts` — is never reported)
+ *   regionNoBase    2026-12-26 — a region that says "set" whose towers share no direct prerequisite and that names no "base"
+ *   regionBaseUnused  2026-12-26 — a named "base" that towers of the set do not stand on, directly or through others (names them)
+ *   regionChainByOrder  2026-12-26 — a question, no mistake: a chain of ≥ 8 towers, each needing exactly the one before it. Is that
+ *                   needed, or only the order of the source? Asked once per line: at the innermost region that is one
  *   storyNoTowers   an episode that links no tower of the map (no route)
  *   storyRoleTwice  a tower in two role lists of one story (the first role wins: required › refreshed › taught › story)
  *   storySideNeeded a "story" (side knowledge) tower that a taught or refreshed tower of the same story needs
@@ -25,9 +30,10 @@ import { t } from '../../../core/i18n';
 import { isCross } from '../../worlds/outerRefs';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
 import { defaultHub, hintKey, hubPlanOf, WORLD_HUB, type HubAnchor } from './rgHubs';
+import { LOOSE_PER_TOWER, regionForm, type RegionForm } from './rgForm';
 import { layersOf, routesInput, storyOf, type LabIn, type LayersInput } from './rgLayers';
 
-export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice', 'hubLab'] as const;
+export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'regionNoBase', 'regionBaseUnused', 'regionChainByOrder', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice', 'hubLab'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
 
 export interface ViewWarning {
@@ -51,9 +57,10 @@ export interface ViewCheckInput extends LayersInput {
   readonly isIntro?: (id: string) => boolean;
 }
 
-/** A region is loose when fewer than this many prerequisites per tower stay inside it (and it holds at least LOOSE_MIN_TOWERS towers). */
-export const LOOSE_PER_TOWER = 0.2;
+/** A chain is loose (`LOOSE_PER_TOWER`) only from this many towers. */
 const LOOSE_MIN_TOWERS = 5;
+/** From this many towers in one line the check asks whether they need each other. */
+const LINE_MIN_TOWERS = 8;
 
 const uniq = (xs: readonly string[]): string[] => [...new Set(xs)];
 
@@ -80,6 +87,13 @@ function deepestOf(nodes: readonly Node[]): Map<string, number> {
   return at;
 }
 
+/** All towers under a node: its own deepest ones and those of its sub-regions. */
+function underOf(nodes: readonly Node[], deepest: ReadonlyMap<string, number>): Set<string>[] {
+  const under = nodes.map(() => new Set<string>());
+  for (const [tower, i] of deepest) for (let n = i; n >= 0; n = nodes[n]!.parent) under[n]!.add(tower);
+  return under;
+}
+
 const WANT_KEY: Readonly<Record<HintWant, string>> = {
   tower: 'cogitaMapView.want.tower', area: 'cogitaMapView.want.area', towerOrArea: 'cogitaMapView.want.towerOrArea',
   episode: 'cogitaMapView.want.episode', route: 'cogitaMapView.want.route', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed', flow: 'cogitaMapView.want.flow'
@@ -91,11 +105,43 @@ const STANDS_KEY = {
   needs: ['cogitaMapView.labWhere.needs', 'cogitaMapView.labWhere.needsIn'],
   uses: ['cogitaMapView.labWhere.uses', 'cogitaMapView.labWhere.usesIn']
 } as const;
-/** How many tower names a message lists before "…". */
+/** How many tower names a message lists before "…"; the towers that miss their base are the work list of the message. */
 const NAMES_SHOWN = 3;
+const MISSING_SHOWN = 12;
 
 /** Its towers went to another world by a cut. */
 const wentAway = (r: RegionHint): boolean => r.towers.some(isCross) || r.areas.some(isCross) || r.regions.some(wentAway);
+
+/** Everything a tower stands on, directly or through others. */
+function foundationOf(id: string, needs: (id: string) => readonly string[]): Set<string> {
+  const out = new Set<string>();
+  const stack = [...needs(id)];
+  while (stack.length > 0) { const n = stack.pop()!; if (n !== id && !out.has(n)) { out.add(n); stack.push(...needs(n)); } }
+  return out;
+}
+
+/** Do these towers stand in one line: every one needs exactly one tower, the one before it (the first: nothing among them)? */
+function isLine(inside: ReadonlySet<string>, needs: (id: string) => readonly string[]): boolean {
+  const before = new Set<string>();
+  let first = 0;
+  for (const id of inside) {
+    const all = uniq(needs(id));
+    if (!all.some((n) => inside.has(n))) { first += 1; continue; }
+    if (all.length !== 1 || before.has(all[0]!)) return false;
+    before.add(all[0]!);
+  }
+  return first === 1;
+}
+
+/** 2026-12-26 (`world.dimensions`) — how many regions of the hints are chains and how many are sets, of those with towers of their own. */
+export function regionBuilds(input: ViewCheckInput): Readonly<Record<RegionForm['build'], number>> {
+  const nodes = regionNodes(input.hints ?? NO_HINTS, input);
+  const deepest = deepestOf(nodes);
+  const under = underOf(nodes, deepest);
+  const out = { chain: 0, set: 0 };
+  for (const i of new Set(deepest.values())) out[regionForm(nodes[i]!.hint, under[i]!, input.needs).build] += 1;
+  return out;
+}
 
 export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   const out: ViewWarning[] = [];
@@ -123,9 +169,7 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   /* -- Regions ------------------------------------------------------------------------------------------------------------- */
   const nodes = regionNodes(hints, input);
   const deepest = deepestOf(nodes);
-  /* All towers under a node (its own deepest ones and those of its sub-regions). */
-  const under = nodes.map(() => new Set<string>());
-  for (const [tower, i] of deepest) for (let n = i; n >= 0; n = nodes[n]!.parent) under[n]!.add(tower);
+  const under = underOf(nodes, deepest);
   nodes.forEach((n, i) => { if (under[i]!.size === 0 && n.own.length === 0 && !wentAway(n.hint)) add('regionEmpty', { name: n.hint.name }, [], n.path); });
   /* The same tower directly in two regions of the same depth. */
   const direct = new Map<string, { depth: number; path: string }>();
@@ -160,7 +204,7 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
     const leaf = home === null ? null : most(leaves.filter((i) => topNode(i) === home));
     return leaf === null ? null : nodes[leaf]!.hint.name;
   };
-  const listed = (ids: readonly string[]): string => ids.slice(0, NAMES_SHOWN).map(name).join(', ') + (ids.length > NAMES_SHOWN ? ', …' : '');
+  const listed = (ids: readonly string[], max = NAMES_SHOWN): string => ids.slice(0, max).map(name).join(', ') + (ids.length > max ? ', …' : '');
   const standsOf = (lab: LabIn): string => {
     const hint = hints.labs.get(lab.id);
     const at = hints.at.get(lab.id);
@@ -187,15 +231,33 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
       else add('hubTwice', { thing: name(th), first: had }, [th], where);
     });
   }
-  /* A region whose towers hardly need each other: under LOOSE_PER_TOWER prerequisites inside per tower (from LOOSE_MIN_TOWERS towers). */
+  /* How each region is built (`rgForm.ts`): a chain whose towers hardly need each other; a set without a base, or whose towers do not stand on it. */
+  const forms = nodes.map((n, i) => regionForm(n.hint, under[i]!, input.needs));
   nodes.forEach((n, i) => {
     const inside = under[i]!;
-    if (inside.size < LOOSE_MIN_TOWERS) return;
-    let edges = 0;
-    for (const tower of inside) for (const p of input.needs(tower)) if (inside.has(p)) edges += 1;
-    if (edges / inside.size >= LOOSE_PER_TOWER) return;
-    add('regionLoose', { name: n.hint.name, towers: inside.size, edges }, [...inside], n.path);
+    const form = forms[i]!;
+    if (form.build === 'chain') {
+      if (inside.size < LOOSE_MIN_TOWERS || form.edges / inside.size >= LOOSE_PER_TOWER) return;
+      add('regionLoose', { name: n.hint.name, towers: inside.size, edges: form.edges }, [...inside], n.path);
+      return;
+    }
+    if (form.base.length === 0) { if (inside.size > 1) add('regionNoBase', { name: n.hint.name, towers: inside.size }, [...inside], n.path); return; }
+    if (n.hint.build !== 'set') return;
+    for (const base of (n.hint.base ?? []).filter(input.isTower)) {
+      /* What the base itself stands on lies before it. */
+      const before = foundationOf(base, input.needs);
+      const missing = [...inside].filter((id) => !form.base.includes(id) && !before.has(id) && !foundationOf(id, input.needs).has(base));
+      if (missing.length > 0) add('regionBaseUnused', { name: n.hint.name, base: name(base), towers: listed(missing, MISSING_SHOWN) }, [base, ...missing], n.path);
+    }
   });
+  /* One line through a whole region, asked at the innermost region that is one (the sub-regions stand after their parent in the list). */
+  const asked = new Set<number>(), above = new Set<number>();
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    if (above.has(i) || forms[i]!.build !== 'chain' || under[i]!.size < LINE_MIN_TOWERS || !isLine(under[i]!, input.needs)) continue;
+    asked.add(i);
+    for (let p = nodes[i]!.parent; p >= 0; p = nodes[p]!.parent) above.add(p);
+  }
+  nodes.forEach((n, i) => { if (asked.has(i)) add('regionChainByOrder', { name: n.hint.name, towers: under[i]!.size }, [...under[i]!], n.path); });
 
   /* -- Stories ------------------------------------------------------------------------------------------------------------- */
   for (const ep of input.episodes ?? []) {

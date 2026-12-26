@@ -29,7 +29,11 @@
       "title": "Zatwierdź sprostowania",
       "says": "Sprostowania transkrypcji zaproponowane przez import."
     },
-    "start": "Po kolei"
+    "start": "Po kolei",
+    "context": {
+      "title": "Uwagi o kontekście",
+      "says": "Uwagi przy słowach, których łatwo nadużyć, kazanie po kazaniu."
+    }
   },
   "publish": {
     "title": "Opublikuj",
@@ -105,5 +109,24 @@
   },
   "page": {
     "edit": "Edytuj tekst"
+  },
+  "context": {
+    "of": "Kazanie {n} z {count}",
+    "ask": "Czy wszyscy mogą widzieć te uwagi?",
+    "askSays": "Odpowiedź dotyczy całej listy. Wszyscy, czyli każdy, kto czyta „{names}”.",
+    "yes": "Tak, wszyscy",
+    "no": "Nie, zostają tylko tutaj",
+    "leaveOut": "Pomiń tę uwagę",
+    "keep": "Jednak zostaw",
+    "out": "Ta uwaga zostanie odrzucona, gdy zatwierdzisz pozostałe.",
+    "accept": {
+      "one": "Zatwierdź uwagę tego kazania",
+      "few": "Zatwierdź {count} uwagi tego kazania",
+      "many": "Zatwierdź {count} uwag tego kazania",
+      "other": "Zatwierdź {count} uwagi tego kazania"
+    },
+    "acceptNone": "Odrzuć te uwagi",
+    "answerFirst": "Najpierw odpowiedz na pytanie powyżej.",
+    "saved": "Uwagi tego kazania są zapisane."
   }
 }

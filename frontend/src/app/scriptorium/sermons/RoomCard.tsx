@@ -9,7 +9,8 @@
  * </code>
  *
  * Der ganze Zustand steht in der Adresse (`room.ts`): ein Kazanie, eine Stelle darin und eine gefilterte Liste lassen sich
- * verschicken. Öffnen ist ein Schritt in der Geschichte des Browsers — „zurück" führt zur Liste, nicht von der Seite.
+ * verschicken. 2026-12-26 — `?lv=zdanie` (or the module's setting `view`) is the page „does this sentence stand here?" (`sentence/`); the
+ * words come into the address only by „Copy link". Öffnen ist ein Schritt in der Geschichte des Browsers — „zurück" führt zur Liste, nicht von der Seite.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -33,8 +34,11 @@ import { litDayName } from './litDay';
 import { publicationsIn } from './publish';
 import {
   ARCHIVE_KINDS, choicesFor, FILTER_PARAMS, filterSermons, groupSermons, langName, langOfSermon, NO_FILTER, roomOf, ROOM_VIEWS, seasonOfGroup, strandName,
-  structuresWithStrand, viewOf, viewWord, type Group, type Room, type RoomFilter, type RoomView
+  structuresWithStrand, viewOf, viewWord, type Group, type Room, type RoomFilter, type RoomMode, type RoomView
 } from './room';
+import type { BlobOf } from './recording/RecordingFacts';
+import { SentenceCheck, type SentenceGroup } from './sentence/SentenceCheck';
+import { circleGroup, fromSermon, myCircles } from './sentence/sources';
 import { momentOf, SermonPage, type SermonWays } from './SermonPage';
 import { audienceLabel, hasRecording, kindLabel, positionOf, variantName, type Sermon } from './sermonModel';
 import type { OpenFile } from './SermonPlayer';
@@ -45,7 +49,7 @@ const PAGE = 40;
 const inOneLine = (text: string): string => text.trim().replace(/^(\d+[.)]|[-*])\s+/, '').replace(/\n+\s*(\d+[.)]|[-*])\s+/g, ' · ');
 const sameWord = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-interface Where { readonly open: string | null; readonly moment: number | null; readonly delivery: string | null; readonly view: RoomView | null; readonly filter: RoomFilter }
+interface Where { readonly open: string | null; readonly moment: number | null; readonly delivery: string | null; readonly view: RoomMode | null; readonly filter: RoomFilter }
 
 function readWhere(): Where {
   const filter = Object.fromEntries((Object.keys(FILTER_PARAMS) as (keyof RoomFilter)[]).map((k) => [k, hashParam(FILTER_PARAMS[k]) ?? ''])) as unknown as RoomFilter;
@@ -63,8 +67,23 @@ function addressOf(w: Where): string {
   put('lv', w.view === null ? null : viewWord(w.view));
   for (const key of Object.keys(FILTER_PARAMS) as (keyof RoomFilter)[]) put(FILTER_PARAMS[key], w.filter[key]);
   const next = params.toString();
-  return `${window.location.pathname}${window.location.search}${base}${next === '' ? '' : `?${next}`}`;
+  /* a page opened without `#…`: what follows a bare "?" would belong to the server, and nobody would read it */
+  return `${window.location.pathname}${window.location.search}${base === '' && next !== '' ? '#/' : base}${next === '' ? '' : `?${next}`}`;
 }
+
+/** 2026-12-26 — the words of a link to „a sentence": put there by „Copy link", taken out as soon as somebody writes. */
+const WORDS = 'lz';
+const WORDS_DAY = 'lzd';
+const withWords = (address: string, text: string, when: string): string => {
+  /* the part behind `#`: what stands before it („?fbclid=…“) is not ours */
+  const at = address.indexOf('?', Math.max(0, address.indexOf('#')));
+  const [base, query] = at < 0 || !address.includes('#') ? [address, ''] : [address.slice(0, at), address.slice(at + 1)];
+  const params = new URLSearchParams(query);
+  if (text === '') params.delete(WORDS); else params.set(WORDS, text);
+  if (text === '' || when === '') params.delete(WORDS_DAY); else params.set(WORDS_DAY, when);
+  const next = params.toString();
+  return next === '' ? base : `${base}?${next}`;
+};
 
 /** Der Zustand in der Adresse. Ein anderes Kazanie ist ein Schritt, ein Filter keiner. */
 function useWhere(): [Where, (patch: Partial<Where>) => void] {
@@ -78,7 +97,7 @@ function useWhere(): [Where, (patch: Partial<Where>) => void] {
   const go = useCallback((patch: Partial<Where>) => {
     const was = readWhere();
     const next = { ...was, ...patch };
-    const step = next.open !== was.open;
+    const step = next.open !== was.open || (next.view === 'sentence') !== (was.view === 'sentence');
     window.history[step ? 'pushState' : 'replaceState'](window.history.state, '', addressOf(next));
     setWhere(next);
   }, []);
@@ -111,20 +130,21 @@ export function RoomCard({ library, title, view, preset, size, whole = false, pr
     const value = (list: readonly { readonly value: string; readonly label: string }[], word: string) => list.find((o) => sameWord(o.value, word) || sameWord(o.label, word))?.value ?? word.trim();
     const series = all.structures.find((m) => m.project.id === preset.series || sameWord(str(m.project.data, 'title'), preset.series))?.project.id ?? preset.series;
     const kept = filterSermons(all.sermons, { ...NO_FILTER, kind: value(SERMON_KINDS, preset.kind), audience: value(AUDIENCES, preset.audience), topic: preset.topic, series, lang: (preset.lang ?? '').trim().toLowerCase(), strand: (preset.strand ?? '').trim() });
-    return kept.length === all.sermons.length ? all : { ...all, sermons: kept };
+    return { whole: all, kept: kept.length === all.sermons.length ? all : { ...all, sermons: kept } };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, revision, library, preset.kind, preset.audience, preset.topic, preset.series, preset.lang, preset.strand]);
   const openFile = useCallback<OpenFile>((ref) => (store === null ? Promise.resolve(null) : store.openFile(ref)), [store]);
+  const blobOf = useCallback<BlobOf>((ref) => (store === null ? Promise.resolve(null) : store.fileBlob(ref)), [store]);
   const big = whole || size.height === 'tall';
 
   if (state === 'loading') return <div className="sm-room"><Head title={title} /><Loading label={t('common.loading')} /></div>;
   if (store === null || room === null) return <div className="sm-room"><Head title={title} /><p className="wk-card-text">{t('sermons.room.notPublic')}</p></div>;
-  return <RoomView room={room} title={title} initial={viewOf(view) ?? 'new'} openFile={openFile} size={size} big={big} prefix={prefix} />;
+  return <RoomView room={room.kept} whole={room.whole} library={library} title={title} initial={viewOf(view) ?? 'new'} openFile={openFile} blobOf={blobOf} size={size} big={big} prefix={prefix} />;
 }
 
 const Head = ({ title }: { title: string }) => (title === '' ? null : <h2 className="wk-card-title">{title}</h2>);
 
-function RoomView({ room, title, initial, openFile, size, big, prefix }: { room: Room; title: string; initial: RoomView; openFile: OpenFile; size: PartSize; big: boolean; prefix: string }) {
+function RoomView({ room, whole, library, title, initial, openFile, blobOf, size, big, prefix }: { room: Room; /** Everything published here, whatever the page chose. */ whole: Room; library: string; title: string; initial: RoomMode; openFile: OpenFile; blobOf: BlobOf; size: PartSize; big: boolean; prefix: string }) {
   const t = useT();
   const [where, go] = useWhere();
   const top = useRef<HTMLDivElement | null>(null);
@@ -136,19 +156,30 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
     open: (id) => { go({ open: id, moment: null, delivery: null }); toTop(); },
     filter: (patch) => { go({ open: null, moment: null, delivery: null, filter: { ...NO_FILTER, ...patch } }); toTop(); },
     delivery: (id) => go({ delivery: id, moment: null }),
-    link: (at) => `${window.location.origin}${addressOf({ ...readWhere(), moment: at })}`
+    link: (at) => `${window.location.origin}${withWords(addressOf({ ...readWhere(), moment: at }), '', '')}`,
+    sentence: () => { go({ open: null, moment: null, delivery: null, view: 'sentence' }); toTop(); }
   }), [go, toTop]);
 
   /* 2026-12-23 — the picture of a series lives in the public room: its file is the edition's copy. */
   const roomFile = useCallback<OpenFile>((ref) => openFile(room.fileOf(ref)), [openFile, room]);
 
   if (where.open !== null) {
-    const sermon = room.sermons.find((s) => s.id === where.open);
+    /* a sentence is looked for in everything that is published — its sermon opens also where the page shows only some */
+    const sermon = room.sermons.find((s) => s.id === where.open) ?? whole.sermons.find((s) => s.id === where.open);
     return (
       <div className="sm-room" ref={top}>
         <button type="button" className="wk-link-btn" onClick={() => { go({ open: null, moment: null, delivery: null }); toTop(); }}>{t('sermons.room.back')}</button>
         {sermon === undefined ? <p className="wk-note">{t('sermons.room.gone')}</p>
-          : <SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} />}
+          : <SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} blobOf={blobOf} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} />}
+      </div>
+    );
+  }
+  if ((where.view ?? initial) === 'sentence') {
+    return (
+      <div className="sm-room" ref={top}>
+        <Head title={title} />
+        {big && <p><button type="button" className="wk-link-btn" onClick={() => { go({ view: initial === 'sentence' ? 'new' : initial }); toTop(); }} data-room-list="">{t('sentence.toList')}</button></p>}
+        <SentenceHere room={whole} library={library} openFile={openFile} prefix={`${prefix}z-`} />
       </div>
     );
   }
@@ -169,11 +200,42 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
   );
 }
 
+/* -- 2026-12-26: does this sentence stand here? ------------------------------------------------------------------- */
+
+const linkedWords = (): { text: string; when: string } | null => { const text = hashParam(WORDS); return text === null ? null : { text, when: hashParam(WORDS_DAY) ?? '' }; };
+
+function SentenceHere({ room, library, openFile, prefix }: { room: Room; library: string; openFile: OpenFile; prefix: string }) {
+  const open = useMemo<SentenceGroup>(() => ({
+    key: library, sources: room.sermons.map((s) => fromSermon(s)), look: () => room.look, openFile: () => (ref) => openFile(room.fileOf(ref)),
+    href: (f) => withWords(addressOf({ ...readWhere(), open: f.source.id, moment: f.delivery === null ? null : f.at, delivery: f.delivery?.id ?? null }), '', '')
+  }), [room, library, openFile]);
+  /* My circles that are not public: only when I am signed in, after the public answer, in a list of their own. A visitor asks for nothing here. */
+  const [mine, setMine] = useState<readonly SentenceGroup[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void myCircles(library).then((all) => { if (alive) setMine(all.map((c) => circleGroup(c.library, c.store))); }, () => undefined);
+    return () => { alive = false; };
+  }, [library]);
+  const [start, setStart] = useState(linkedWords);
+  useEffect(() => {
+    /* another link to this page while it is open */
+    const on = () => { const next = linkedWords(); if (next !== null) setStart(next); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return (
+    <SentenceCheck key={start === null ? '' : `${start.text}|${start.when}`} open={open} mine={mine} start={start} keep={library} prefix={prefix}
+      linkOf={(a) => `${window.location.origin}${withWords(addressOf({ ...readWhere(), open: null, moment: null, delivery: null, view: 'sentence', filter: NO_FILTER }), a.text, a.when)}`}
+      onTyped={() => { if (hashParam(WORDS) !== null) window.history.replaceState(window.history.state, '', withWords(addressOf(readWhere()), '', '')); }} />
+  );
+}
+
 /* -- Die Liste ---------------------------------------------------------------------------------------------- */
 
-function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Room; where: Where; initial: RoomView; go: (patch: Partial<Where>) => void; ways: SermonWays; openFile: OpenFile; prefix: string }) {
+function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Room; where: Where; initial: RoomMode; go: (patch: Partial<Where>) => void; ways: SermonWays; openFile: OpenFile; prefix: string }) {
   const t = useT();
-  const view = where.view ?? initial;
+  const mode = where.view ?? initial;
+  const view: RoomView = mode === 'sentence' ? 'new' : mode;
   const f = where.filter;
   const set = (patch: Partial<RoomFilter>) => go({ filter: { ...f, ...patch } });
   const rows = useMemo(() => filterSermons(room.sermons, f), [room, f]);
@@ -195,6 +257,7 @@ function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Ro
         <input type="search" value={f.query} placeholder={t('sermons.room.search')} aria-label={t('sermons.room.search')} onChange={(e) => set({ query: e.target.value })} />
         <input type="search" className="sm-bible" value={f.bible} placeholder={t('sermons.room.bible')} aria-label={t('sermons.room.bible')} onChange={(e) => set({ bible: e.target.value })} />
       </div>
+      <p className="sm-links"><button type="button" className="wk-link-btn" onClick={() => go({ view: 'sentence' })} data-room-sentence="">{t('sentence.entrance')}</button></p>
       <details className="sm-filters" open={active.some((k) => k !== 'query' && k !== 'bible') || undefined}>
         <summary>{t('sermons.room.filters')}</summary>
         <div className="lib-filters">

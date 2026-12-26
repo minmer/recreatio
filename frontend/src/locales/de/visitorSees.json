@@ -61,6 +61,10 @@
     },
     "noNarrower": "Du hast dafür keine engere Sammlung in einem Bereich, der geschlossen bleibt. Lege dort eine an und sage in ihren Einstellungen, dass sie zu dieser gehört.",
     "confirm": "Für alle öffnen",
-    "anyway": "Trotzdem für alle öffnen"
+    "anyway": "Trotzdem für alle öffnen",
+    "context": {
+      "one": "Die Notizen zum Zusammenhang von {count} Predigt sind noch nicht bestätigt. Ihre Aufnahme stünde ohne sie da.",
+      "other": "Die Notizen zum Zusammenhang von {count} Predigten sind noch nicht bestätigt. Ihre Aufnahmen stünden ohne sie da."
+    }
   }
 }

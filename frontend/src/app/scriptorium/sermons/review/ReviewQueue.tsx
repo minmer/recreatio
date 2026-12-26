@@ -8,7 +8,8 @@
 import { useRef } from 'react';
 
 import { useT, type T } from '../../../core/i18n';
-import { IMPROVE_KINDS, kindOf, str, type LibEntry } from '../../../library/libraryKinds';
+import { IMPROVE_KINDS, itemsOf, kindOf, str, type LibEntry } from '../../../library/libraryKinds';
+import { isContextItem } from '../context';
 import { dateWords } from '../../sermon';
 import { patchNode } from '../../work/workModel';
 import { reviewPath, sermonPath, structurePath } from '../modes';
@@ -146,7 +147,7 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
 function TaskRow({ desk, task, onCheck }: { desk: SermonDesk; task: ReviewTask; onCheck: (what: { field?: string; list?: string; id?: string }) => void }) {
   const t = useT();
   const value = proposedValue(task);
-  const what = task.kind === 'field' ? fieldName(task.entry.kind, task.field ?? '') : t('sermonHome.review.item', { list: fieldName(task.entry.kind, task.list ?? '') });
+  const what = task.kind === 'field' ? fieldName(task.entry.kind, task.field ?? '') : t('sermonHome.review.item', { list: task.list === 'corrections' && itemsOf(task.entry.data, 'corrections').some((c) => str(c, 'id') === task.item && isContextItem(c)) ? t('sermonPage.context.title') : fieldName(task.entry.kind, task.list ?? '') });
   return (
     <li className="sr-task" data-task={task.kind} data-task-field={task.field ?? task.list ?? ''}>
       <span className="sr-task-what">{entryName(task.entry, t)} · {what}</span>

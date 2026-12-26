@@ -39,7 +39,7 @@ No world can be good without knowing for whom it is built and in what situation 
 7. **Which edition, translation or commentary is authoritative,** and may it be quoted?
 8. **Scope:** what must be covered completely, what is only background?
 9. **Level of detail:** what must be known exactly (dates, numbers, quotations, formulas), and what must be understood?
-10. **What is one tower in this material** (a thought, a scene, a lesson), and in which orders should the learner be able to walk it (the order of the source, persons, topics — 1.2a)?
+10. **What is one tower in this material** (a thought, a scene, a lesson), and in which orders should the learner be able to walk it (the order of the source, persons, topics — 1.2a), and is each region a chain or a set (1.8c)?
 11. **Anything that deserves special attention?**
 12. **Which stories** should run through the world, in which form (told, a podcast, a film, a game), and who may start them without knowing anything yet (1.7a)? Say at once that the guide does not describe yet in full how they are built.
 13. **Anything else** the owner wants to add or ask?
@@ -59,6 +59,7 @@ The owner went through the whole guide and decided anew. Left what older worlds,
 | A tower has 8–12 question groups | a tower takes about 4–6 minutes to answer, added up from the `"time"` and `"difficulty"` of its questions; their number is a result, never a goal | 1.3 |
 | `"time"` and `"difficulty"` left out on most questions, `"time"` only for long ones | both on **every** question, also when they are 1 | 1.4 |
 | A region whose name is a question or a whole sentence, or a region without a question | a short title in `"name"`, the question as the subtitle in `"question"` | 1.8 |
+| A region is always "a group that is built up together"; towers chained in the order of the source | two forms, decided region by region: a chain, or a set of towers side by side on a shared foundation — mostly the better one | 1.8c |
 | A picture or a map "only where it helps" — in practice mostly none | a nudge is looked for at every question, slide, story step and scene; leaving it out is the exception and has a reason | 1.5 |
 | The sentences about building stories and laboratories read as the complete rule | a general description; the full explanation is in progress | 1.7a |
 | Three forms and a lesson form as a fourth | four basic structures: towers, paths, laboratories, stories; a lesson is a story played with a teacher | 1.2b, 1.7 |
@@ -150,8 +151,8 @@ Build at least these dimensions over one set of towers:
 **Rules.**
 - **Nothing is copied.** A thread does not retell the scenes; it links them and adds only what is new: the comparison, the development, the connecting question.
 - **The order of the source stays one dimension among several** — neither the only one nor hidden.
-- **Plan the dimensions before the towers.** List the levels of detail, the main characters and the topics first (intake question 10); then cut the towers so that each can stand on several ways (one scene = one tower, not one chapter = one tower when a chapter holds three scenes).
-- **Check it.** `get_world_checks` reports `world.linear` (the towers form one line, like a text), `world.oneLevel` (no levels of detail), `world.noThreads` (no order across the source), and `world.dimensions` (info: what the world has).
+- **Plan the dimensions before the towers.** List the levels of detail, the main characters and the topics first (intake question 10); then cut the towers so that each can stand on several ways (one scene = one tower, not one chapter = one tower when a chapter holds three scenes). Then decide for every region whether it is a chain or a set (1.8c): the order of the source alone never makes a prerequisite.
+- **Check it.** `get_world_checks` reports `world.linear` (the towers form one line, like a text), `world.oneLevel` (no levels of detail), `world.noThreads` (no order across the source), and `world.dimensions` (info: what the world has, also how many of its regions are chains and how many are sets).
 
 ## 1.2b Four structures and their boundaries
 
@@ -573,6 +574,7 @@ Rules that keep the world good:
     | `"name": "Dlaczego sól rozpuszcza się w wodzie?"` | the question goes into `"question"`, the name is "Sole" |
     | `"name": "Sole i ich właściwości w roztworach wodnych"` | "Sole" |
     | `"question": "Sole i ich właściwości"` | a real question somebody wants answered |
+  - **Chain or set.** Every region says how it is built: `"build": "chain"` or `"build": "set"`, a set also its `"base"` (1.8c).
   - **`mapHints` is one field.** An import replaces it as a whole (1.9, 6). Whoever adds a question to one region reads the stored `mapHints` first (`get_knowledge_setup`) and sends all of it again; otherwise the other regions are gone.
   - **The chapter has the same steps everywhere:** the question (the first part of its story) → its towers → its laboratory → the answer (the last part of the story). A missing step is left out; towers alone are a complete chapter. A conquered chapter stays conquered, also when its towers fade.
   - **A place to begin.** At least one region needs nothing before it: its first towers have no prerequisites, and one story there has `"needs": []`. When several regions are possible, the app offers two or three, first those whose prerequisites are won; the order of the list in `mapHints.regions` is only a hint.
@@ -625,10 +627,10 @@ The app computes everything the learner sees on the map — won towers, warnings
   - **The end:** when all have come over, when the learner goes back to the map, or when his tries are used up (as many as questions were open at the start; every wrong answer takes one). What is won stays won, and the right answers of a broken-off round count like any others.
   - **What this asks of the author:** `covers`; every question understandable on its own (1.4), because it stands alone on the screen; variant groups, so that the second try is not the same question; and in every tower an easier question to fall back on.
   - **Repetition is a round of its own:** only the Guardians come who have something due, and they ask exactly that. It counts like every review. You provide nothing.
-- **Teach me or conquer.** A region and a tower offer both. "Teach me" leads along the paths, in a region along all its open towers, foundation first — so write good paths (1.6).
+- **Teach me or conquer.** A region and a tower offer both. "Teach me" leads along the paths, in a region along all its open towers, foundation first (in a region written as a set: its base, then the order of its list, 1.8c) — so write good paths (1.6).
 - **One next step.** The house offers first: learn (the learner's saved way, what warns, or the next tower of the chapter) and listen (the next story he can hear). Unfolded, it shows everything possible now, also laboratories (one he has begun or can begin) and repetition. They appear only where the world has what they need: regions with a beginning, stories with `needs` and `introduces`, laboratories with their towers.
 - **The words are peaceful.** No attack, enemy, battle or defeat, on the map and in what you write for it (`before`, `welcome`, region questions, rank names). A war may of course be the subject of a history world.
-- **Region.** Its share is weighted by effort (high towers count more): not discovered, discovered, mastered. Regions may need each other, also in a circle and also a later one: that is the normal build of a subject. A circle of the towers themselves is an error. The map's check for authors warns only of a region of 5 or more towers whose towers hardly need each other (`regionLoose`).
+- **Region.** Its share is weighted by effort (high towers count more): not discovered, discovered, mastered. Regions may need each other, also in a circle and also a later one: that is the normal build of a subject. A circle of the towers themselves is an error. Of the prerequisites, the map's check for authors looks only at how a region is built (1.8c): at a chain of 5 or more towers that hardly need each other (`regionLoose`), at a set without a foundation (`regionNoBase`) or with towers that do not stand on it (`regionBaseUnused`), and it asks about a chain that may be nothing but the order of the source (`regionChainByOrder`).
 - **Ranks** read a region: 1 under the first threshold; 2 from it and every core tower started; 3 from the second and every core tower conquered; 4 from the third and the region's laboratories finished (a region without a laboratory reaches 4 at the third threshold). Never awarded, computed, and a rank wobbles for `graceDays` before it drops. They are shown only in the travel book. Core towers are computed (the towers most others build on); mark more with `ranks.core`. Settings, all optional:
 
 ```json
@@ -649,7 +651,7 @@ The app computes everything the learner sees on the map — won towers, warnings
   - **Let the computer check every task**: a question with a correct answer (steps, `final`, formula, or a scene with a goal; scope `"worksheet"`), or bench work with `"goal"`, `"check"` or `"criteria"` (guide-workspaces 18). Give the question a `"group"` where the knowledge belongs to the world (1.7a); a right answer then counts for the group and its tower too. A missing group is only a hint.
 - **Helpers.** A helper group (`settings.helpers`) is a set of characters tied to episodes (stories); it is freed once by `freedBy` (a short first story — default the first listed — or `"any"`), then travels the island. The people show a speech bubble or a lock like every person of a story (1.7a). The episodes must name towers (`needs`, `introduces`, links) (`helper.noTowers` otherwise).
 - **Figures.** `figures.knights` (default on) draws the small people of the towers already won; leave it out unless the owner wants none. `figures.defenders` draws nothing and is not written any more.
-- **Author checks.** Of the map — `check_import` warnings for a base with `mapHints` and the panel "Sprawdzenie mapy (dla autorów)": `regionLoose`. Of the world — `get_world_checks` and "Kontrola świata" (they never block): `helper.noTowers`; `laboratory.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches); `question.noCovers`. `get_world_checks` does not report `regionLoose`.
+- **Author checks.** Of the map — `check_import` warnings for a base with `mapHints` and the panel "Sprawdzenie mapy (dla autorów)": `regionLoose`, `regionNoBase`, `regionBaseUnused`, `regionChainByOrder` (1.8c). Of the world — `get_world_checks` and "Kontrola świata" (they never block): `helper.noTowers`; `laboratory.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches); `question.noCovers`. `get_world_checks` does not report the checks of the map.
 
 ## 1.8b Several worlds side by side (the owner, 26 December 2026)
 
@@ -662,11 +664,33 @@ The app computes everything the learner sees on the map — won towers, warnings
 - **A world that has grown too large is cut into several**: the owner does it in the app (Set up → "Divide or put together"), never a file. For example mechanics, electricity, modern physics and the foundations that all others need. Everything goes on working: the names (`@name`), the learners' progress, prerequisites, stories, tags, links. Prepare for it: parts with few prerequisites into each other, foundations without any into the others, never a circle between parts (above, "Splitting a huge world into parts").
 - **One world has one home, and others may add to it.** The **home base** lies in one area; that is where the world really is: its settings, its schema, its map. Bases in other areas with other rights may **add** to it. Example: a public world about physics, and beside it the discussion of one particular book that only a few may see. Whoever may see both reads one common world; whoever may see only the public one sees a complete world and no trace of the other: no grey tower, no gap, no number that does not fit. So the home base must stand by itself: nothing in it needs, names or counts what lies in an addition. An addition may build on the home base, and it never changes it.
 
+## 1.8c Chain or set: how a region is built (the owner, 26 December 2026)
+
+Before you plan towers, decide for every region how it is built, and write the decision into the plan. There are two forms.
+
+- **A chain:** every tower needs the one before. Right where the material itself builds: a proof, a derivation, a skill learned step by step, a story whose scenes cannot be understood out of order.
+- **A set (flat):** the towers stand side by side on a shared foundation, usually an overview tower, and do not need each other. Right where a learner could sensibly begin with any of them once he has the overview: the scenes of a part of a book, the persons, places and motifs in the discussion of a work, the pericopes of a block, the events of a period, the substances of a class.
+
+**In most material the set is the better form.** Take the chain only where you can say, tower by tower, what the next one cannot be understood without.
+
+**The test for every "Wymaga":** could a learner who knows the overview, but not this prerequisite, follow the path of the tower? If yes, it is no prerequisite. The order of the source is not a prerequisite: it stays as the order of the region's `"towers"` list, as tags and as the line.
+
+**Inside a set, links stay only where they are real:** a tower that continues the scene before it; a joining tower, which requires exactly the towers it compares (a relation needs both persons). A region may therefore be a set with a few short chains in it.
+
+**Regions of different form stand side by side in one world:** the scenes of a part as a set, the development of one person through her thread towers as a chain.
+
+**The price, to be weighed and reported:** prerequisites also feed implied knowledge (`settings.implied`, 1.8), tower height and the order on the map. In a flat region a right answer says less about the towers beside it. Do not flatten mechanically, and do not chain mechanically.
+
+**Write it into the world:** `"build": "chain" | "set"` and, for a set, `"base"` on the region (`guide-world-map` §5d, with an example of each form). Without it the app detects the form.
+
+- **What the app does with a written set.** Its base stands at the entrance of the region, the other towers behind it as a fan in the order of the list. "Teach me" and the next step take the base first when it is not known, then the towers in the order of the list; the learner may choose any open tower. Nothing changes in what counts as known, won or mastered.
+- **What detection cannot do.** It only decides which warnings apply; the fan and the order of learning come with the written `"build": "set"` alone. And a region that holds its own overview tower counts as a chain until it says "set", because the links to the overview lie inside it. So write the form on every region.
+
 ## 1.9 Process
 
 0. **Ask the owner** (1.0a) and store the answers (`settings.audience`). Do nothing else before.
 1. **Read** (1.0) and state the format dates you rely on.
-2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the title and the question of every region (1.8), the dimensions (1.2a), the stories the owner asked for with what each needs and introduces (1.7a). Check for equal steps, measured in minutes (1.3), and for no cycles.
+2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the title and the question of every region (1.8), the build form of every region — chain or set — with one sentence of reason (1.8c), the dimensions (1.2a), the stories the owner asked for with what each needs and introduces (1.7a). Check for equal steps, measured in minutes (1.3), and for no cycles.
 3. **Pilot.** Write a few complete towers — path, help slides, variant groups — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. If he then expressly wants everything at once, deliver it and name the risk. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
 4. **A new base:** connect its library sources (Settings → sources, `settings.sources`) **before** the world import; otherwise references to library works are blocking errors.
 5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (10) and the owner's walk (3). **When the import check cannot be reached** (a large file breaks the connection): send it in pieces, then without `run`; if that fails too, run your own validators, say openly what is unchecked, and ask the owner to look at the import preview. **Expected map notes:** `map.unreachableSteps` appears on paths with help steps (help is reached only from wrong answers) — also in Fizyka; it is not a defect — report it only when a step of the main way is listed. Since 11 December 2026 `map.lineStartsMid` is reported per path only when the mid start is on the main way (help steps excluded; the rest is one aggregated info line), and `map.cardsWithoutSlide` only for towers where no slide of the tower's story unit comes before a question group at all (the rest is one world-level info line): a group is taught by the slides of its unit as a whole, not by one slide per question. This applies to every Recreatio import you prepare.
@@ -683,7 +707,7 @@ The app computes everything the learner sees on the map — won towers, warnings
 - **Read the intake and the feedback first:** `settings.audience` (if it is empty, ask the questions of 1.0a), then `get_feedback` for the base, with `state: "open"`. Fix what users reported. Keep what they marked as good.
 - **Mark or delete what you handled — always.** Every feedback item you acted on goes into the import file (I6): `{"id": "<id>", "state": "done", "note": "what changed"}` when you fixed it (it stays, with the note), or `{"id": "<id>", "state": "remove"}` when it is no longer relevant (obsolete, about something you removed, a duplicate) — the item is deleted in the same save. An item may point at an entry the same file removes. The preview and `check_import` warn about open feedback on entries your file changes or deletes but does not name. Name the ids in your report.
 - Run `get_world_checks` and treat its findings as the to-do list next to the feedback; start with everything must, then `path.wrongSameAsRight`, `mistakeTag.noHelp`, `path.repeatsAtEnd`, `path.roads`, `story.noNeeds` and `tower.longConquest`. Where the world differs from the recommended standard (for example three conquest levels), ask the owner whether to switch, and do not switch silently.
-- **Bringing an older world to this state.** The list in 1.0b is the work list. In this order: what stands wrong in front of learners (questions that give themselves away, help that only repeats, empty openings and closings, texts about the app), then the groups (one thing in several ways), then `"time"` and `"difficulty"` on every question, then the size of the towers — only now, because only the two numbers show which tower is too long —, then what is missing (a nudge at questions and slides, `covers`, `needs` and `introduces`), then the build (regions with a title and a question, parts). Towers, questions and their `ref`s stay wherever the thing stays the same.
+- **Bringing an older world to this state.** The list in 1.0b is the work list. In this order: what stands wrong in front of learners (questions that give themselves away, help that only repeats, empty openings and closings, texts about the app), then the groups (one thing in several ways), then `"time"` and `"difficulty"` on every question, then the size of the towers — only now, because only the two numbers show which tower is too long —, then the prerequisites, region by region, with the test of 1.8c (write the form on the region, and report per region how many links were kept and how many dropped), then what is missing (a nudge at questions and slides, `covers`, `needs` and `introduces`), then the build (regions with a title and a question, parts). Towers, questions and their `ref`s stay wherever the thing stays the same.
 - **When a world counts as renewed.** Not when some of its towers are better, but when all of this is true of the whole world: every question has both numbers; every tower lies at about 4 to 6 minutes by them, or you can say why not; every region has a short title and a question; every question and every slide was looked through for a nudge. Count it, and give the counts in your report ("time and difficulty on 812 of 812 questions"). What is not done yet, say so.
 - Apply a fix in one world to another world only after asking. Propose it, though.
 
@@ -719,6 +743,7 @@ The app computes everything the learner sees on the map — won towers, warnings
 - [ ] A story's `needs` names only towers and single questions (no `story.needsKind`); its person asks only those before the story; `before` / `welcome` (if any) are one or two friendly sentences (no `story.sayLong`).
 - [ ] `"covers"` stands on the questions that join several things, and only where a right answer really contains the easier question; no `preview.covers` findings, no `question.noCovers`.
 - [ ] Every region has a short title in `"name"` (no question, no sentence), its question as the subtitle in `"question"`, and about 8–15 towers (or 3–8 subregions); one region needs nothing before it (1.8).
+- [ ] Every region is a chain or a set on purpose (1.8c); "Wymaga" holds only what a tower cannot be understood without; no `regionLoose`, `regionNoBase`, `regionBaseUnused`; every `regionChainByOrder` was looked at.
 - [ ] The first story of a region raises its question in the first part and answers it in the last; nothing a tower needs stands only in the last part.
 - [ ] Every slide is linked to its tower, or deliberately to none (road slide); no line above a slide says who speaks.
 - [ ] Every structure keeps its task (1.2b): no path through several towers, no story that works through every tower like a path, no story with tasks and findings, no laboratory where the learner only watches.
@@ -787,7 +812,8 @@ A world is good when one can read off the built world itself that every part doe
 | A title that is a title | one to three words in `name`, no question, no sentence | reading |
 | A real question as the subtitle | one sentence in `question` that somebody wants answered, not a heading; its towers answer it together | no `region.noQuestion`; reading |
 | Right size | 3–8 parts per level, about 8–15 towers where towers stand | counting |
-| Belongs together | its towers build on each other | no `regionLoose` (map check) |
+| Built as a chain on purpose | you can say, tower by tower, what the next one cannot be understood without; `"build": "chain"` | no `regionLoose`; every `regionChainByOrder` looked at (map check) |
+| Built as a set on purpose | whoever has the base can begin with any tower; links among the towers only where they are real; `"build": "set"` with its `"base"` | no `regionNoBase`, no `regionBaseUnused` (map check) |
 | A place to begin | one region without prerequisites, with a story open to everyone | reading; `story.noNeeds` |
 
 **Towers**
@@ -901,6 +927,8 @@ The owner's feedback of 25 and 26 December 2026 shows the defects no check finds
 What Pismo Święte learned the hard way: it rewrote 4,665 of its 6,737 choice questions because they gave themselves away, although the statistics had shown nothing.
 
 Not judged: „Lituriga – baza wiedzy" (a fact base without towers), LAAG and „Lekcja – Historia" (temporary).
+
+**To be looked through with 1.8c:** "Pismo Święte" (509 of 574 towers in a chain) and "Literatura".
 
 **The same everywhere:** the option statistics fire in every world, above all "the correct option is the shortest" — a writing habit, not the defect of one world. No world uses `"covers"` yet. Eight worlds still hold old question paths (`paths.retired`); importing the whole world deletes them.
 

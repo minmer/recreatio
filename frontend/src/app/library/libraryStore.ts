@@ -676,8 +676,11 @@ export class LibraryStore implements Lookup {
     if (!fileFits(file)) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: limitMb(file) }));
     const newest = await this.writeKey();
     if (goesPieced(file)) {
-      const { uploadPieces } = await import('../cogita/media/mediaStore');
-      return uploadPieces(this.libraryId, newest, file, onProgress, signal);
+      const [{ probeMedia, uploadPieces }, { mediaFacts }] = await Promise.all([import('../cogita/media/mediaStore'), import('../cogita/media/mediaFacts')]);
+      const probe = await probeMedia(file);
+      /* 2026-12-26 — its length and SHA-256 are counted once, here, and go along in the reference. */
+      const [ref, facts] = await Promise.all([uploadPieces(this.libraryId, newest, file, onProgress, signal, probe), probe.mime.startsWith('audio/') || probe.mime.startsWith('video/') ? mediaFacts(file, file.name, probe).catch(() => ({})) : {}]);
+      return { ...ref, ...facts };
     }
     signal?.throwIfAborted();
     const ref = await uploadFile(this.libraryId, newest, file);

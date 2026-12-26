@@ -6,6 +6,7 @@
  *   #/workspace/scriptorium/<id>                             the workshop („W toku", the desk, Opublikuj, Dodaj, the quiet line)
  *   #/workspace/scriptorium/<id>/warsztat/<zdecyduj|odsluchaj|sprostowania>[/<n>]
  *                                                            one item of a desk list at a time; after an answer the next follows
+ *   …/warsztat/kontekst[/<text id>]                          context notes, sermon by sermon (`ContextDesk.tsx`)
  * </code>
  *
  * 2026-12-26 — a point or a correction that lies in an ADDITION of this collection shows the thing it belongs to and is answered in the
@@ -31,9 +32,10 @@ import { dateWords, timeText } from '../sermon';
 import { reviewPath, sermonPath, sermonsPath, structurePath } from '../sermons/modes';
 import { withMoment } from '../sermons/page/pageModel';
 import { reviewQueue, tasksLeft } from '../sermons/review/reviewModel';
+import { ContextDesk } from './ContextDesk';
 import { useSermonDesk, type SermonDesk } from '../sermons/useSermonDesk';
 import {
-  answerAdded, answerPatch, correctionPatch, DESK_LISTS, DESK_WORDS, deskListOf, deskLists, inProgress, placeOf, settleAdded,
+  answerAdded, answerPatch, contextStops, correctionPatch, DESK_LISTS, DESK_WORDS, deskListOf, deskLists, inProgress, placeOf, settleAdded,
   type DeskCorrection, type DeskList, type DeskPoint, type InProgress
 } from './workshopModel';
 
@@ -49,8 +51,10 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 const todayIso = (): string => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 export function Workshop({ me, store, library, trail }: { me: Me; store: LibraryStore; library: OpenLibrary; trail: readonly string[] }) {
+  const t = useT();
   const desk = useSermonDesk(me, store, library);
   const list = deskListOf(trail[0]);
+  if (list === 'context') return <ContextDesk desk={desk} at={trail[1] ?? ''} pathOf={(id) => workshopPath(library.libraryId, DESK_WORDS.context, id)} placeHref={(e, at) => placeHref(desk, e, at)} ownerName={(e) => ownerName(desk, e, t)} />;
   if (list !== null) return <DeskQueue desk={desk} list={list} index={Number(trail[1] ?? '0') || 0} />;
   return <WorkshopHome desk={desk} />;
 }
@@ -140,7 +144,9 @@ function WorkshopHome({ desk }: { desk: SermonDesk }) {
                 <h3 className="lib-section">{t(`workshop.desk.${l}.title`)} <span className="lib-count">{lists[l].length}</span></h3>
                 <p className="lib-row-meta">{t(`workshop.desk.${l}.says`)}</p>
                 <ul className="ws-peek">
-                  {(l === 'corrections' ? lists.corrections : lists[l]).slice(0, PEEK).map((item, i) => (
+                  {l === 'context' ? contextStops(lists.context, store).slice(0, PEEK).map((s) => (
+                    <li key={s.id}><a className="wk-link" href={workshopPath(lib, DESK_WORDS.context, s.id)}>{ownerName(desk, s.entry, t)}</a> <span className="lib-row-meta">{s.notes.length}</span></li>
+                  )) : lists[l].slice(0, PEEK).map((item, i) => (
                     <li key={`${l}-${i}`}><a className="wk-link" href={workshopPath(lib, DESK_WORDS[l], String(i))}>{peekWords(desk, item, t)}</a></li>
                   ))}
                 </ul>
@@ -193,7 +199,7 @@ function DeskQueue({ desk, list, index }: { desk: SermonDesk; list: DeskList; in
   const revision = store.revision;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lists = useMemo(() => deskLists(store), [store, revision]);
-  const items: readonly (DeskPoint | DeskCorrection)[] = list === 'corrections' ? lists.corrections : lists[list];
+  const items: readonly (DeskPoint | DeskCorrection)[] = lists[list];
   const at = Math.max(0, Math.min(index, items.length - 1));
   const item = items[at];
   const [answer, setAnswer] = useState('');

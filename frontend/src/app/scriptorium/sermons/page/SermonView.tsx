@@ -38,9 +38,11 @@ import { AccentScope, SeriesPicture } from '../pictures/SeriesPicture';
 import { PlayerBusContext, usePlayerBus } from '../playerBus';
 import { aroundOf, audienceLabel, kindLabel, sameReading, sermonOf, sharedAt, variantName, type Place, type Sermon } from '../sermonModel';
 import { SermonPlayer } from '../SermonPlayer';
+import { RecordingFacts, RecordingGaps } from '../recording/RecordingFacts';
+import { measureRecordings, unmeasured } from '../recording/facts';
 import { whereOf } from '../stations';
 import type { SermonDesk } from '../useSermonDesk';
-import { deliveryAt, defaultView, momentInHash, pointRows, viewsOf, type DeliveryAt, type PointRow } from './pageModel';
+import { deliveryAt, defaultView, momentInHash, pointRows, viewsOf, withMoment, type DeliveryAt, type PointRow } from './pageModel';
 import { usePageBus } from './pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './SermonViews';
 import { TextFactsLine } from './TextFacts';
@@ -49,6 +51,8 @@ import { AdditionsBox, CircleFills, CircleMark, readableNow, useCircles, useComb
 import { visitorData } from '../../../library/visitorSees';
 import { isAnswered } from '../../openPoints';
 import { DESK_WORDS } from '../../workshop/workshopModel';
+import { isContext, notesByPoint, passageAt } from '../context';
+import { ContextNote, ContextNow, type CopySource } from './ContextNote';
 import { noteDelivery, notePlaced, pageWork, withNotes, type PageWork } from './pageWork';
 
 /** The page as another reader sees it („Show as …”): nothing to change; for a visitor what `visitorSees.ts` decides. */
@@ -119,11 +123,25 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
   const pb = usePageBus(sermon.deliveries, said, chooseDelivery);
   const current = dels.find((d) => d.delivery.id === pb.delivery?.id) ?? null;
   const openFile = useCallback((ref: MediaRef) => store.openFile(ref), [store]);
+  const blobOf = useCallback((ref: MediaRef) => store.fileBlob(ref), [store]);
+  /*
+   * 2026-12-26 — length and SHA-256 of a recording that lay here before: counted when its author plays it, and written at its file where the
+   * recording lies (a measure of the file, no word of anybody). Not while the device saves data; the button does it at once.
+   */
+  const said1 = pb.delivery;
+  const saidHome = ((said1 as { libraryId?: string } | null)?.libraryId ?? lib);
+  const measures = said1 !== null && library.writes && (saidHome === lib || writesIn(saidHome));
+  const measureNow = useCallback((d: LibEntry) => {
+    const at = store.homeOf(d.id);
+    return at === undefined ? Promise.resolve(false) : import('../../../cogita/media/mediaFacts').then((m) => measureRecordings(at, d.id, (blob, name) => m.mediaFacts(blob, name)));
+  }, [store]);
+  const heard = pb.onPlaying;
+  const onPlaying = useCallback((on: boolean) => {
+    heard(on);
+    const saves = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    if (on && measures && said1 !== null && !saves && unmeasured(said1.data).length > 0) void measureNow(said1).catch(() => undefined);
+  }, [heard, measures, said1, measureNow]);
 
-  /* a search hit's moment: the recording is fetched and starts there */
-  const pbDelivery = pb.delivery?.id ?? null;
-  const play = pb.bus.play;
-  useEffect(() => { if (hit !== null && pbDelivery !== null) play(pbDelivery, hit); }, [hit, pbDelivery, play]);
 
   /* 2026-12-26 — written only where it lies: a text of a wider circle is read here, never saved here (rule 2) */
   const home = ((text as { libraryId?: string }).libraryId ?? lib).toLowerCase();
@@ -131,6 +149,18 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
   const things = useMemo(() => [text, ...sermon.deliveries], [text, sermon.deliveries]);
   const added = useCombinedAll(things, lib, store);
   const work = useMemo(() => pageWork(text, sermon.deliveries, home, library.writes && (author || writesIn(home)), added), [text, sermon.deliveries, home, library.writes, author, added]);
+  const contexts = useMemo(() => new Map([...work.corrections].map(([id, list]) => [id, list.map((c) => c.what).filter(isContext)])), [work]);
+  const contextPoints = useMemo(() => notesByPoint(dels, (id) => contexts.get(id) ?? []), [dels, contexts]);
+  /* a search hit's moment: the recording is fetched and starts there — near a context note at the beginning of its passage */
+  const pbDelivery = pb.delivery?.id ?? null;
+  const play = pb.bus.play;
+  const passage = useMemo(() => (hit === null || current === null ? null : passageAt(contexts.get(current.delivery.id) ?? [], current.segments, hit)), [hit, current, contexts]);
+  const from = passage?.from ?? hit;
+  useEffect(() => { if (from !== null && pbDelivery !== null) play(pbDelivery, from); }, [from, pbDelivery, play]);
+  const source: CopySource = {
+    title: sermon.title, date: dateWords(str(current?.delivery.data ?? {}, 'date') || sermon.date, t.lang),
+    link: (s) => `${window.location.origin}${window.location.pathname}${withMoment(at('transkrypt', null, current?.delivery.id ?? null), s)}`
+  };
   const fromOf = useMemo(() => new Map<object, string>([...work.notes, ...work.points, ...[...work.corrections.values()].flat()].map((m) => [m.what, m.from])), [work]);
   const mark = useCallback((what: object): ReactNode => { const from = fromOf.get(what); return from === undefined || from === home ? null : <CircleMark libraryId={from} />; }, [fromOf, home]);
   /* the notes of every circle are drawn on the board of a text that is only read here; on my own only its own (the board saves) */
@@ -177,7 +207,10 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
 
           <Deliveries desk={desk} sermon={sermon} work={work} mark={mark} leaveOut={placed} dels={dels} names={names} pointCount={flat.filter((p) => !p.skipped && p.kind !== 'block').length}
             chosenId={pb.delivery?.id ?? null} onChoose={chooseDelivery} transcriptHref={(d) => at('transkrypt', chosen, d)}
-            player={pb.delivery === null ? null : <SermonPlayer data={pb.delivery.data} player={pb.player} openFile={openFile} onTime={pb.onTime} onPlaying={pb.onPlaying} />} />
+            player={pb.delivery === null ? null : <><SermonPlayer data={pb.delivery.data} player={pb.player} openFile={openFile} onTime={pb.onTime} onPlaying={onPlaying} /><ContextNow d={current} notes={contexts.get(pb.delivery.id) ?? []} passage={passage} look={store} prefix="spg-x-" />
+              <RecordingGaps data={pb.delivery.data} onSeek={(s) => { pb.player.seek(s); }} />
+              <RecordingFacts data={pb.delivery.data} openFile={openFile} blobOf={blobOf} {...(measures ? { measure: () => measureNow(pb.delivery!) } : {})} />
+              <p className="sm-links"><a className="wk-link" href={viewPath('library', 'polka', 'zdanie')} data-sermon-sentence="">{t('sentence.entrance')}</a></p></>} />
 
           <section className="sm-pg-middle" aria-label={t('sermonPage.views.label')} data-sermon-part="views">
             <ViewTabs view={shown} href={(v) => at(v, chosen, said)} only={viewsOf(text, sermon.deliveries)} />
@@ -186,21 +219,21 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
               <div className="sm-pg-view-main">
                 {shown === 'tafla' ? (
                   <TaflaView text={boardText} look={store} deliveries={sermon.deliveries} point={chosen} onPoint={choosePoint} author={author || work.notes.length > 0}
-                    {...(author ? { save } : {})} openFile={openFile} hrefOf={hrefOf} />
+                    {...(author ? { save } : {})} openFile={openFile} hrefOf={hrefOf} contexts={contextPoints} />
                 ) : shown === 'transkrypt' ? (
                   <>
                     {sermon.deliveries.length > 1 && <DeliverySwitch dels={dels} names={names} chosenId={current?.delivery.id ?? null} href={(d) => at('transkrypt', chosen, d)} />}
-                    <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={choosePoint} hit={hit} look={store} prefix="spg-t-" work={transcriptWork} empty={empty(t('sermonPage.transcript.empty'), false)} />
+                    <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={choosePoint} hit={hit} look={store} prefix="spg-t-" work={transcriptWork} source={source} empty={empty(t('sermonPage.transcript.empty'), false)} />
                   </>
                 ) : shown === 'artykul' ? (
                   <ArticleView art={art} rows={rowMap} dels={dels} chosen={chosen} onPoint={choosePoint} look={store} prefix="spg-a-" author={author} empty={empty(t('sermonPage.article.empty'), true)} />
                 ) : (
-                  <PlanView rows={rows} dels={dels} names={names} chosen={chosen} onPoint={choosePoint} drawPoint={(r) => <Markup source={r.point.text} look={store} prefix={`spg-p-${r.point.id}-`} />}
+                  <PlanView rows={rows} dels={dels} names={names} chosen={chosen} onPoint={choosePoint} drawPoint={(r) => <Markup source={r.point.text} look={store} prefix={`spg-p-${r.point.id}-`} />} contexts={contextPoints} look={store}
                     empty={empty(sermon.deliveries.length > 0 ? t('sermonPage.plan.emptyRecorded') : t('sermonPage.plan.empty'), true)} />
                 )}
               </div>
               {shown !== 'tafla' && row !== undefined && (
-                <PointPanel row={row} dels={dels} names={names} art={art} notes={notes} points={rowPoints} mark={mark} block={blockOf(row)} onClose={() => choosePoint(null)} />
+                <PointPanel row={row} dels={dels} names={names} art={art} notes={notes} points={rowPoints} mark={mark} contexts={contextPoints.get(row.point.id) ?? []} look={store} block={blockOf(row)} onClose={() => choosePoint(null)} />
               )}
             </div>
           </section>
@@ -335,9 +368,9 @@ function StillOpen({ groups, home }: { groups: PageWork['groups']; home: string 
     <section className="sm-pg-part" data-sermon-part="open">
       <h2 className="lib-section">{t('sermonPage.work.title')}</h2>
       {groups.map((g) => (
-        <details key={g.from} className="wk-fold" data-sermon-open={`${g.points.length}:${g.check}`}>
+        <details key={g.from} className="wk-fold" data-sermon-open={`${g.points.length}:${g.check}`} data-sermon-open-context={g.context}>
           <summary>
-            {[g.points.length === 0 ? '' : t('sermonPage.work.points', { count: g.points.length }), g.check === 0 ? '' : t('sermonPage.work.check', { count: g.check })].filter((x) => x !== '').join(' · ')}
+            {[g.points.length === 0 ? '' : t('sermonPage.work.points', { count: g.points.length }), g.check === 0 ? '' : t('sermonPage.work.check', { count: g.check }), g.context === 0 ? '' : t('sermonPage.work.context', { count: g.context })].filter((x) => x !== '').join(' · ')}
             {g.from !== home && <> <CircleMark libraryId={g.from} /></>}
           </summary>
           <div className="sm-pg-notes"><ul>
@@ -347,7 +380,7 @@ function StillOpen({ groups, home }: { groups: PageWork['groups']; home: string 
               </li>
             ))}
           </ul></div>
-          <p><a className="wk-link" href={viewPath('scriptorium', g.from, 'warsztat', g.points.length > 0 ? DESK_WORDS.decide : DESK_WORDS.corrections)}>{t('sermonPage.work.desk')}</a></p>
+          <p><a className="wk-link" href={viewPath('scriptorium', g.from, 'warsztat', g.points.length > 0 ? DESK_WORDS.decide : g.check > 0 ? DESK_WORDS.corrections : DESK_WORDS.context)}>{t('sermonPage.work.desk')}</a></p>
         </details>
       ))}
     </section>
@@ -391,7 +424,9 @@ function Deliveries({ desk, sermon, work, mark, leaveOut, dels, names, pointCoun
           const on = d.delivery.id === chosenId;
           const where = whereOf(data, desk.stations, { date: str(data, 'date') });
           const counts = countsOf(d, pointCount);
-          const corrections = (work.corrections.get(d.delivery.id) ?? []).map((c) => c.what);
+          const all = (work.corrections.get(d.delivery.id) ?? []).map((c) => c.what);
+          const corrections = all.filter((c) => !isContext(c));
+          const context = all.filter(isContext);
           const hasText = d.segments.length > 0;
           return (
             <li key={d.delivery.id} className={on ? 'sm-pg-del is-on' : 'sm-pg-del'} data-sermon-delivery={d.delivery.id}>
@@ -417,6 +452,19 @@ function Deliveries({ desk, sermon, work, mark, leaveOut, dels, names, pointCoun
                             {c.kind !== '' && <span className="sm-correction-kind">{CORRECTION_KINDS.find((k) => k.value === c.kind)?.label ?? c.kind}</span>}{' '}
                             {c.was !== '' && <span className="sm-was">{c.was}</span>}{c.was !== '' && c.right !== '' && ' → '}{c.right !== '' && <span className="sm-right">{c.right}</span>}
                             {c.proposed && <span className="lib-meta"> · {t('sermonPage.work.toCheck')}</span>} {mark(c)}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {context.length > 0 && (
+                    <div className="sm-pg-fixes" data-sermon-contexts={context.length}>
+                      <h3 className="lib-h">{t('sermonPage.delivery.context', { count: context.length })}</h3>
+                      <ul>
+                        {context.map((c, i) => (
+                          <li key={`${c.id}-${i}`}>
+                            {c.at !== null && <button type="button" className="lib-mark-time" onClick={() => bus?.play(d.delivery.id, c.at!)} aria-label={t('sermonPage.transcript.playFrom', { time: timeText(c.at) })}>▶ {timeText(c.at)}</button>}
+                            <ContextNote note={c} look={desk.store} prefix={`spg-dc-${i}-`} extra={<>{c.proposed && <> · {t('sermonPage.work.toCheck')}</>} {mark(c)}</>} quote />
                           </li>
                         ))}
                       </ul>

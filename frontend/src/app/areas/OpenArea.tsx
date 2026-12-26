@@ -14,8 +14,10 @@ import type { Ring } from '../core/keys';
 import { sayError } from '../library/CircleUi';
 import { moveAside, privateCircleOf } from '../library/heldAside';
 import { containerPath, loadLibraries, openedLibraryNames, openLibraries, type OpenLibrary } from '../library/library';
-import { storeOf, type LibraryStore } from '../library/libraryStore';
-import { openingOf, type BeforeOpen } from '../library/visitorSees';
+import { loadedStores, storeOf, type LibraryStore } from '../library/libraryStore';
+import { contextLeft, openingOf, type BeforeOpen, type NotesLeft } from '../library/visitorSees';
+import { viewPath } from '../routes';
+import { DESK_WORDS } from '../scriptorium/workshop/workshopModel';
 import { toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 
@@ -57,7 +59,7 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
     return () => { alive = false; };
   }, [areaId, ring]);
 
-  const parts = useMemo(() => (seen ?? []).map(({ library, store }) => ({ library, store, opening: store === null ? null : openingOf(store.all()), to: store === null ? null : privateCircleOf(store, areaId) })),
+  const parts = useMemo(() => (seen ?? []).map(({ library, store }) => ({ library, store, opening: store === null ? null : openingOf(store.all()), notes: store === null ? [] : contextLeft(store.libraryId, store.all(), loadedStores().filter((s) => s.libraryId !== store.libraryId)), to: store === null ? null : privateCircleOf(store, areaId) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [seen, turn, areaId]);
   const rows = parts.flatMap((p) => p.opening?.rows ?? []);
@@ -85,7 +87,7 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
             </p>
           )}
           <p className="wk-note">{t('visitorSees.open.rule')}</p>
-          {parts.map(({ library, store, opening, to }) => {
+          {parts.map(({ library, store, opening, to, notes }) => {
             const held = (opening?.rows ?? []).some((r) => r.privateCount + r.proposedCount > 0);
             return (
               <div key={library.libraryId} className="lib-open-part" data-open-library={library.libraryId}>
@@ -94,6 +96,7 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
                   {library.areaRuleAt === null ? t('visitorSees.open.closed') : opening === null ? t('visitorSees.open.base', { count: library.entries })
                     : `${t('visitorSees.open.texts', { count: opening.texts })} · ${t('visitorSees.open.others', { count: opening.others })}`}
                 </p>
+                {notes.length > 0 && store !== null && <NotesFirst notes={notes} store={store} />}
                 {opening !== null && opening.rows.length > 0 && <LookFirst rows={opening.rows} library={library} store={store!} />}
                 {held && store !== null && library.writes && (to === null
                   ? <p className="wk-warn">{t('visitorSees.open.noNarrower')}</p>
@@ -104,10 +107,30 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
         </>
       )}
       <p className="wk-actions">
-        {level !== null && <button type="button" className="wk-btn" disabled={busy || moving || seen === null} onClick={onOpen} data-open-confirm="">{total.priv + total.proposed > 0 ? t('visitorSees.open.anyway') : t('visitorSees.open.confirm')}</button>}
+        {level !== null && <button type="button" className="wk-btn" disabled={busy || moving || seen === null} onClick={onOpen} data-open-confirm="">{total.priv + total.proposed > 0 || parts.some((p) => p.notes.length > 0) ? t('visitorSees.open.anyway') : t('visitorSees.open.confirm')}</button>}
         <button type="button" className="wk-link-btn" disabled={busy} onClick={onCancel}>{level === null ? t('common.close') : t('common.cancel')}</button>
       </p>
     </section>
+  );
+}
+
+/** Sermons whose context notes nobody accepted yet: their recordings would be public without them. Each row leads to its place on the desk. */
+function NotesFirst({ notes, store }: { notes: readonly NotesLeft[]; store: LibraryStore }) {
+  const t = useT();
+  return (
+    <div className="wk-warn" data-open-context={notes.length}>
+      <p>{t('visitorSees.open.context', { count: new Set(notes.map((n) => n.entry.id)).size })}</p>
+      <ul className="lib-list">
+        {notes.map((n) => (
+          <li key={`${n.libraryId}:${n.entry.id}`}>
+            <a className="lib-row" href={viewPath('scriptorium', n.libraryId, 'warsztat', DESK_WORDS.context, n.entry.id)}>
+              <span className="lib-row-title">{store.title(n.entry)}</span>
+              <span className="lib-row-meta">{t('sermonPage.delivery.context', { count: n.count })}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

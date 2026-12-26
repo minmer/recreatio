@@ -5,6 +5,8 @@
  *               attackable towers (lowest first), until the effort the next rank misses is covered; a chosen tower whose foundation
  *               is not conquered brings that foundation along. Ordered for the explanation paths: foundation first (depth, then the
  *               world's order). Each tower with its own paths (`pathsOf`)
+ *               2026-12-26 — a region written as a SET (`regions/rgForm.ts`): its base first, then the order of its list; a base outside
+ *               the region that is not won yet comes before everything, with what it stands on (`learnOrder`, `baseMissing`)
  *   situations  at most three per visit, one per kind, in this order: wobble ("Rang wackelt" — a held rank about to drop),
  *               defence (towers that warn: "Sole: 2 wieże blakną"), ready (attackable towers: "3 gotowe do ataku"), story (the
  *               next part of a story whose required towers are all conquered). Each is the strongest of its kind among the parts
@@ -38,13 +40,35 @@ export function pathsOf(world: ModelWorld): ReadonlyMap<string, readonly string[
   return out;
 }
 
+/** The order the towers of a region are learned in: foundation first (depth, then the world's order); a region written as a set: as its list says. */
+function learnOrder(world: ModelWorld, region: string): (a: string, b: string) => number {
+  const at = new Map((world.regions.get(region)?.set?.order ?? []).map((id, i) => [id, i] as const));
+  const order = new Map(world.order.map((id, i) => [id, i] as const));
+  return (a, b) => (at.get(a) ?? at.size) - (at.get(b) ?? at.size) || world.towers.get(a)!.depth - world.towers.get(b)!.depth || (order.get(a) ?? 0) - (order.get(b) ?? 0);
+}
+
+/** What a region written as a set still lacks outside itself: its base and what that stands on, as far as it is not won — foundation first. */
+export function baseMissing(world: ModelWorld, state: ModelState, region: string): string[] {
+  const r = world.regions.get(region);
+  const inside = new Set(r?.towers ?? []);
+  const wanted = new Set<string>();
+  const stack = (r?.set?.base ?? []).filter((id) => !inside.has(id));
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (wanted.has(id) || state.towers.get(id)?.conquered === true) continue;
+    wanted.add(id);
+    stack.push(...world.towers.get(id)?.needs ?? []);
+  }
+  return [...wanted].sort(learnOrder(world, world.root));
+}
+
 export function trainingOf(world: ModelWorld, state: ModelState, reading: RankReading, paths: ReadonlyMap<string, readonly string[]> = pathsOf(world)): Training {
   const region = reading.region;
   const r = world.regions.get(region);
   const next = reading.next;
   if (r === undefined || next === null) return { region, to: null, towers: [], effort: 0, missing: 0, paths: new Map() };
   const conquered = (id: string) => state.towers.get(id)?.conquered === true;
-  const order = new Map(world.order.map((id, i) => [id, i] as const));
+  const byLearning = learnOrder(world, region);
   const inRegion = new Set(r.towers);
   const chosen = new Set<string>();
   let effort = 0;
@@ -60,27 +84,27 @@ export function trainingOf(world: ModelWorld, state: ModelState, reading: RankRe
     }
   };
   for (const id of [...next.coreToStart, ...next.coreToConquer]) take(id);
-  const ready = attackableIn(world, state, region).sort((a, b) => world.towers.get(a)!.depth - world.towers.get(b)!.depth || order.get(a)! - order.get(b)!);
+  const ready = attackableIn(world, state, region).sort(byLearning);
   for (const id of ready) { if (effort >= next.effort - 1e-9) break; take(id); }
   /* Not enough ready towers: the lowest open ones (with their foundation). */
   if (effort < next.effort - 1e-9) {
-    for (const id of r.towers.slice().sort((a, b) => world.towers.get(a)!.depth - world.towers.get(b)!.depth || order.get(a)! - order.get(b)!)) {
+    for (const id of r.towers.slice().sort(byLearning)) {
       if (effort >= next.effort - 1e-9) break;
       take(id);
     }
   }
-  const towers = [...chosen].sort((a, b) => world.towers.get(a)!.depth - world.towers.get(b)!.depth || order.get(a)! - order.get(b)!);
+  const towers = [...chosen].sort(byLearning);
   return { region, to: next.rank, towers, effort, missing: next.effort, paths: new Map(towers.map((t) => [t, paths.get(t) ?? []] as const)) };
 }
 
 /** The whole region (owner 2026-12-25: "learn a whole region" leaves every tower known): every unconquered tower of the region and
- *  its sub-regions (`ModelRegion.towers` holds both) that has questions, foundation first (depth, then the world's order). No rank: `to` is null. */
+ *  its sub-regions (`ModelRegion.towers` holds both) that has questions, foundation first (`learnOrder`; before them the base of a set, when it lies
+ *  outside and is not known). No rank: `to` is null. */
 export function wholeOf(world: ModelWorld, state: ModelState, region: string, paths: ReadonlyMap<string, readonly string[]> = pathsOf(world)): Training {
   const r = world.regions.get(region);
   if (r === undefined) return { region, to: null, towers: [], effort: 0, missing: 0, paths: new Map() };
-  const order = new Map(world.order.map((id, i) => [id, i] as const));
-  const towers = [...new Set(r.towers)].filter((id) => (world.towers.get(id)?.groups.length ?? 0) > 0 && state.towers.get(id)?.conquered !== true)
-    .sort((a, b) => world.towers.get(a)!.depth - world.towers.get(b)!.depth || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  const own = [...new Set(r.towers)].filter((id) => state.towers.get(id)?.conquered !== true).sort(learnOrder(world, region));
+  const towers = [...(own.length === 0 ? [] : baseMissing(world, state, region)), ...own].filter((id) => (world.towers.get(id)?.groups.length ?? 0) > 0);
   const effort = towers.reduce((s, t) => s + world.towers.get(t)!.effort, 0);
   return { region, to: null, towers, effort, missing: effort, paths: new Map(towers.map((t) => [t, paths.get(t) ?? []] as const)) };
 }

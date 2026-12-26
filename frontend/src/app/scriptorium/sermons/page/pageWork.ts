@@ -6,6 +6,7 @@
  *   a note         at its plan point (the panel of the point, the board), else at its moment in the transcript
  *   an open point  at its moment in the transcript and in the panel of the point being spoken then; without a moment: in „Still open"
  *   a correction   in the transcript and at its delivery
+ *   a context note the same places as a correction, and at the plan point spoken then; never counted as one (`../context.ts`)
  *   groups         „Still open", per circle — the numbers of that circle's desk for this sermon (`workshopModel.deskLists`)
  * </code>
  *
@@ -17,6 +18,7 @@ import { str, type LibEntry } from '../../../library/libraryKinds';
 import { openPointsIn } from '../../openPoints';
 import { secondsOf } from '../../sermon';
 import { notesOf, type ImproveNote } from '../boardData';
+import { isContext } from '../context';
 import { correctionsOf, hasRecording, type Correction } from '../sermonModel';
 
 export interface PagePoint {
@@ -35,7 +37,7 @@ export interface PageWork {
   readonly notes: readonly WorkMark<ImproveNote>[];
   readonly points: readonly WorkMark<PagePoint>[];
   readonly corrections: ReadonlyMap<string, readonly WorkMark<Correction>[]>;
-  readonly groups: readonly { readonly from: string; readonly points: readonly PagePoint[]; readonly check: number }[];
+  readonly groups: readonly { readonly from: string; readonly points: readonly PagePoint[]; readonly check: number; /** Context notes not accepted yet — no corrections. */ readonly context: number }[];
 }
 
 /** The delivery whose recording a moment of the text means: the newest with one (as on the desk, `placeOf`). */
@@ -74,10 +76,11 @@ export function pageWork(text: LibEntry, deliveries: readonly LibEntry[], home: 
     }
   }
   const circles = [...new Set([own, ...points.map((p) => p.from), ...[...corrections.values()].flat().map((c) => c.from)])];
-  const groups = circles.map((from) => ({
-    from, points: points.filter((p) => p.from === from).map((p) => p.what),
-    check: from === own && !mine ? 0 : [...corrections.values()].flat().filter((c) => c.from === from && c.what.proposed).length
-  })).filter((g) => g.points.length + g.check > 0);
+  const groups = circles.map((from) => {
+    const waiting = from === own && !mine ? [] : [...corrections.values()].flat().filter((c) => c.from === from && c.what.proposed);
+    const context = waiting.filter((c) => isContext(c.what)).length;
+    return { from, points: points.filter((p) => p.from === from).map((p) => p.what), check: waiting.length - context, context };
+  }).filter((g) => g.points.length + g.check + g.context > 0);
   return { notes: notes.filter((n) => n.what.state === 'open'), points, corrections, groups };
 }
 

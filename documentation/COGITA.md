@@ -2608,6 +2608,14 @@ since 2026-12-20 the last questions of a path count too — they belong to its l
   `null`s for the next import. A `drawing`, unknown fields, empty values and switches that are off do not count; `flash` is not looked at.
 - `region.noQuestion` (info, `regionsWithoutQuestion` in `worldmap/regions/rgChecks.ts`): regions of `mapHints` at any depth without
   `"question"` whose first story (the chapter's, the hub rule of `rgHubs.ts`) has none either; one finding with the list.
+- **How a region is built** (`worldmap/regions/rgForm.ts`; guide-good-world 1.8c): a *chain* (each tower needs the one before) or a *set*
+  (towers side by side on a shared base). `mapHints.regions[].build` / `.base` say it; without `build` it is detected: enough prerequisites
+  inside (`LOOSE_PER_TOWER`) → chain, else `SET_SHARE` (80 %) of the towers share one direct prerequisite → set, else chain. Map checks
+  (`rgChecks.ts`): `regionLoose` for chains only, `regionNoBase`, `regionBaseUnused`, `regionChainByOrder` (a question). Detection changes only
+  the checks and the count in `world.dimensions`. A **written** set also changes the map (`rgPlace.ts`: the base at the entrance, the others a
+  fan in the order of the list; over 20 towers it is cut along the list) and the order of learning (`model/advice.ts`, `model/nextStep.ts`: the base
+  first, also when it stands outside, then the list). Chains keep their places: `"build": "chain"` does not even change the island's hash.
+  Check: `scripts/app-wm-region-form-check.mjs`.
 - `explore.retired` (info): flows that still have the step of the old placement test; the fix points to the arena. Like `paths.retired`.
 - `laboratory.noCheck` (should) was `fortress.noCheck`: a task is checked by a question with a right answer or by a goal / check / criteria on the
   bench; no question group is needed (a missing one is the info `layer.boundNoGroup`). `AiMcp.WorldChecks.cs` `CodeNow` reads the old name in old

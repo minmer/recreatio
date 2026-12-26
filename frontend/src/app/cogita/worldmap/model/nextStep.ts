@@ -15,7 +15,8 @@
  *               gives that child's step. A towers step of a leaf region names one tower: the first that can be attacked now
  *               (`attackableIn`) in `training` order (trainingOf: foundation first), else among the step's missing towers and their
  *               unconquered foundations inside the region by depth, then world order (the order trainingOf uses), else the first
- *               missing target tower
+ *               missing target tower. 2026-12-26: in a region written as a set (`regions/rgForm.ts`) its base comes first, also when it
+ *               stands outside the region, then the order of its list
  *               2026-12-26: what is closed (`closed`: a story whose person still asks, a laboratory whose towers are missing) is never the
  *               step. Instead, in this order: the way that opens it, when its next tower stands in this region; the region's next open step;
  *               the way that opens it, wherever it stands. The way: of its missing towers and their foundations the first that can be won
@@ -28,7 +29,7 @@
  * at all is left.
  */
 
-import { fadingIn } from './advice';
+import { baseMissing, fadingIn } from './advice';
 import { dayOf } from './extras';
 import { storyEndingWaits, type Chapter, type ChapterStep } from './chapters';
 import { LAB_STAGES } from './labStage';
@@ -100,11 +101,13 @@ export function chapterTower(i: Pick<NextStepIn, 'world' | 'state' | 'training'>
   const r = world.regions.get(region);
   const missing = step.towers ?? [];
   if (r === undefined || missing.length === 0) return undefined;
+  const base = baseMissing(world, state, region).find((t) => needsMet(world, state, t));
+  if (base !== undefined) return base;
   /* The missing towers with their unconquered foundations inside the region. */
   const wanted = towersBelow(i, missing, new Set(r.towers));
   const ready = new Set(attackableIn(world, state, region));
   const trained = i.training?.(region) ?? [];
-  for (const t of trained) if (wanted.includes(t) && ready.has(t)) return t;
+  for (const t of r.set?.order ?? trained) if (wanted.includes(t) && ready.has(t)) return t;
   return wanted.find((t) => ready.has(t)) ?? missing[0];
 }
 
@@ -133,7 +136,9 @@ export function chapterStepOf(i: NextStepIn, region: string, guard = 0): NextSte
     }
     if (s.kind === 'towers') {
       const tower = chapterTower(i, region, step);
-      return { kind: 'chapter', region, step, ...(tower === undefined ? {} : { tower }) };
+      /* The base of a set may stand in another region: the step names the region where it stands. */
+      const at = tower === undefined || i.world.regions.get(region)?.towers.includes(tower) === true ? region : leafOf(i.world, tower);
+      return { kind: 'chapter', region: at, step, ...(tower === undefined ? {} : { tower }) };
     }
     const thing = s.story ?? s.lab;
     if (thing === undefined || !closed(thing)) return { kind: 'chapter', region, step };
