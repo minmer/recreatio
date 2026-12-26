@@ -2069,7 +2069,8 @@ Who waits for a world gets a review question at once; what loads goes on behind 
   Only of towers already won, one of a group of variants, and only questions complete in themselves (no picture, drawing, map, laboratory, code).
 - **Why at once**: this device keeps up to 12 whole questions per base and person, sealed (`~early:…`, `core/copies.ts`), chosen again a few seconds after each change
   (`useEarlyKeep`). Without them (a new device) the service gives the person's answers, and only the due questions are fetched, not the world (`earlyFind.ts`; questions written by
-  hand only, not cards of a template).
+  hand only, not cards of a template). Which towers are won is then read from the learner's stored marks (`askedAgain`); a paused question is never asked. Who has neither a
+  mark nor an answer from a tower's run learns without towers and may be asked everything due.
 - **On the screen** (`EarlyQuestion.tsx`, around a base in `LearnView`): with the loading layer (after 300 ms), in the place of the page; when the map takes the page, in the card of its
   layer — the same node moves (`earlyStage.ts`), so what is typed stays. Answered while it loads: "Next question". Ready and unanswered: "Open now"; the loaded map waits (its gate in
   `WorldLandscape`). Ready and answered right: it opens by itself after about a second; wrong: the right answer stays until one goes on. "No questions now" holds until the world is left.
