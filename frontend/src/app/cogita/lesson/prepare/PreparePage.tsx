@@ -28,7 +28,7 @@ import { TogetherFields } from '../TogetherFields';
 import type { StepTarget } from '../useLessonEngine';
 import { LessonSheet, type SheetFor } from './LessonSheet';
 import { readySteps } from './prepFacts';
-import { addPart, beginWith, dropPart, leaveOut, lessonOf, movePart, newPrep, prepOf, samePrep, type Prep } from './prepModel';
+import { addPart, beginWith, dropPart, leaveOut, lessonOf, movePart, newPrep, prepOf, samePrep, showPupils, type Prep } from './prepModel';
 import { lessonReady, type ReadyLine } from './ready';
 import { Rehearsal } from './Rehearsal';
 import { teachStories, teachStory } from './stories';
@@ -39,11 +39,11 @@ import './prepare.css';
 /** So long after the last change a saved preparation is saved again. */
 const KEEP_AFTER = 900;
 
-export function PreparePage({ trail, whom, go }: { trail: readonly string[]; whom: readonly WhomArea[]; go: (...tail: string[]) => void }) {
+export function PreparePage({ trail, whom }: { trail: readonly string[]; whom: readonly WhomArea[] }) {
   const t = useT();
   const { lib, me, href } = useCtx();
   const [storyId, planId] = trail;
-  /* A saved one is looked for in all my classes: the address knows only the story. Opened once; what is saved here keeps its address. */
+  /* A saved one is looked for in all my classes: the address knows only the story. Opened once; what is saved here gets its address without a step in the history. */
   const [first] = useState(planId);
   const plan = useAsync(first === undefined || me === null ? null : async () => {
     for (const w of whom) { const found = (await loadClassWork(lib, me, w.areaId)).prepared.find((p) => p.sessionId === first); if (found !== undefined) return found; }
@@ -54,7 +54,7 @@ export function PreparePage({ trail, whom, go }: { trail: readonly string[]; who
   if (first !== undefined && plan === undefined) return <Loading />;
   if (plan === null || (first === undefined && story === null)) return <div className="cg">{back}<p className="wk-error" data-prep-gone="">{t('cogitaLessons.prepare.gone')}</p></div>;
   const begun = plan === undefined ? newPrep(story!.name, story!.part, firstWhom(whom, lib.libraryId)) : prepOf(plan);
-  return <Preparing begun={begun} plan={plan ?? null} whom={whom} back={back} emptyStory={plan === undefined && story!.part === null ? story!.name : null} onSaved={(id) => go('lekcje', storyId!, id)} />;
+  return <Preparing begun={begun} plan={plan ?? null} whom={whom} back={back} emptyStory={plan === undefined && story!.part === null ? story!.name : null} onSaved={(id) => window.history.replaceState(window.history.state, '', href('lekcje', storyId!, id))} />;
 }
 
 function Preparing({ begun, plan, whom, back, emptyStory, onSaved }: {
@@ -173,7 +173,7 @@ function Preparing({ begun, plan, whom, back, emptyStory, onSaved }: {
                 </span>
               )}
               {isFlowPart(p) && p.start !== undefined && (
-                <span className="cg-muted cg-prep-start">{t('cogitaLessons.prepare.beginsWith', { name: nameOf(skipKey(p.flow, p.start.step)) })}{' '}
+                <span className="cg-muted cg-prep-start"><span>{t('cogitaLessons.prepare.beginsWith', { name: nameOf(skipKey(p.flow, p.start.step)) })}</span>
                   <button type="button" className="wk-link-btn cg-prep-tap" onClick={() => setPrep((x) => beginWith(x, p.flow, null))} data-prep-from-first="">{t('cogitaLessons.go.beginFirst')}</button></span>
               )}
             </li>
@@ -201,7 +201,8 @@ function Preparing({ begun, plan, whom, back, emptyStory, onSaved }: {
         <div className="cg-prep-fields">
           {PUPILS_FRONT_BUILT && area !== null && !area.own && (
             <label className="wk-field"><span>{t('cogitaDesk.desk.pupils')}</span>
-              <select value={prep.pupils ?? 'same'} onChange={(e) => setPrep((p) => ({ ...p, pupils: e.target.value as PupilsShow }))} data-prep-pupils="">
+              <select value={prep.pupils ?? ''} onChange={(e) => { const show = e.target.value as PupilsShow | ''; setPrep((p) => showPupils(p, show === '' ? null : show)); }} data-prep-pupils="">
+                <option value="">{t('cogitaLessons.prepare.pupilsAuto')}</option>
                 {PUPILS_SHOWS.map((s) => <option key={s} value={s}>{t(`cogitaDesk.desk.show.${s}`)}</option>)}</select></label>
           )}
           <label className="wk-field"><span>{t('cogitaLesson.host.showVotes')}</span>

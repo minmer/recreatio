@@ -21,6 +21,8 @@
   "path": "You left the path to {name} in the middle.",
   "pathOpen": "You left a path in the middle.",
   "goalStory": "Your goal is the story “{name}”.",
+  "opens": "For “{thing}” you need {name} first.",
+  "waits": "“{thing}” is still closed. The map shows what it needs.",
   "facts": {
     "due": {
       "one": "{count} question is due.",

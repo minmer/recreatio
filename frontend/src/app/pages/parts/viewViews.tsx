@@ -153,7 +153,7 @@ function MapOf({ lib, list, onOpen, onLearn }: { lib: CogitaLibrary; list: reado
 
 export function ViewView({ config, ctx }: { config: ViewConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.view);
   const scope = scopeOf(ctx.moduleId);
   const [state, setState] = useScope(scope);
   const [learning, setLearning] = useState<{ ids: readonly string[]; title: string } | null>(null);

@@ -146,12 +146,17 @@ export function buildHeightMap(lib: CogitaLibrary, world: World, island: Island,
     if (p === undefined) { const s = new Set<string>(); for (let k: string | null = key; k !== null && !s.has(k); k = nodes.get(k)?.parent ?? null) s.add(k); p = s; pathMemo.set(key, p); }
     return p;
   };
+  /* Wer diese Baza liest, liest vielleicht nicht die, aus der sie Türme nimmt: ein Gebiet heisst hier nur nach etwas Eigenem. */
+  const nameOf = (r: { readonly key: string; readonly name: string | null; readonly central: string }, towers: readonly number[]): string => {
+    const area = /(?:^|\/)a:([^/]+)(?:\/~)*$/.exec(r.key)?.[1];
+    return r.name !== null && (area === undefined || lib.isOwn(area)) ? short(r.name) : labelOf(at.has(r.central) ? r.central : own[towers[0]!]!);
+  };
   const regions = [...nodes.values()]
     .map((r) => ({ r, towers: r.towers.map((t) => at.get(t)).filter((i): i is number => i !== undefined).sort((a, b) => a - b) }))
     .filter((x) => x.towers.length > 0)
     .sort((a, b) => a.r.level - b.r.level || a.towers[0]! - b.towers[0]! || (a.r.key < b.r.key ? -1 : 1))
     .map(({ r, towers }): HeightRegion => ({
-      name: r.name === null ? labelOf(r.central) : short(r.name), level: r.level, towers,
+      name: nameOf(r, towers), level: r.level, towers,
       ring: outline(island, (l) => l >= 0 && leaf[l] !== undefined && pathOf(leaf[l]!).has(r.key), RING_POINTS)
     }));
 

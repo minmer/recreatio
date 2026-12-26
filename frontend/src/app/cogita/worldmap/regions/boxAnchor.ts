@@ -10,18 +10,21 @@
  *            story's place `x, y`
  *   lane     the middle of a path (a lane section); `x, y` when the picture has no such lane
  *   point    a ground point (map units): a region's centre (its hub), a story's or a lesson's sign, a route's middle
+ *   clear    2026-12-26 (the owner: "the panel should be higher. Not directly on the center, so the center is fully available to see it") —
+ *            the radius on the ground (map units) that stays free round the middle of Start, a centre or a tower: its rings and signs. The
+ *            box stands above the far rim of that circle (`hangOver`)
  * </code>
  */
 
 import { ABOVE_GAP } from '../../../ui/above';
 
 export type BoxAnchor =
-  | { readonly kind: 'home' }
-  | { readonly kind: 'tower'; readonly id: string }
+  | { readonly kind: 'home'; readonly clear?: number }
+  | { readonly kind: 'tower'; readonly id: string; readonly clear?: number }
   | { readonly kind: 'lab'; readonly id: string; readonly x: number; readonly y: number }
   | { readonly kind: 'walker'; readonly id: string; readonly x: number; readonly y: number }
   | { readonly kind: 'lane'; readonly id: string; readonly x: number; readonly y: number }
-  | { readonly kind: 'point'; readonly x: number; readonly y: number };
+  | { readonly kind: 'point'; readonly x: number; readonly y: number; readonly clear?: number };
 
 /** The open box and its anchor (the element is MapView's; the picture only moves it). */
 export interface MapBoxAt {
@@ -47,24 +50,41 @@ export function inParent(el: HTMLElement, picture: HTMLElement, x: number, y: nu
  */
 const CORNER_W = 66, CORNER_H = 62;
 export function boxOver(x: number, y: number, top: number, w: number, h: number, width: number): number {
-  if (!(top < y)) return y;
-  const left = Math.max(8, Math.min(x - w / 2, width - 8 - w)), beside = left < CORNER_W || left + w > width - CORNER_W;
-  return Math.max(top, Math.min(y, (beside ? CORNER_H : 8) + h + ABOVE_GAP));
+  return !(top < y) ? y : Math.max(top, Math.min(y, roomOver(x, w, h, width)));
 }
+/** The least `y` a box of `w` × `h` can hang from without leaving the picture at the top or standing between the round buttons. */
+function roomOver(x: number, w: number, h: number, width: number): number {
+  const left = Math.max(8, Math.min(x - w / 2, width - 8 - w)), beside = left < CORNER_W || left + w > width - CORNER_W;
+  return (beside ? CORNER_H : 8) + h + ABOVE_GAP;
+}
+
+/** The ground points of the circle that stays free (an anchor's `clear`); nothing without one. */
+export const clearRing = (a: BoxAnchor, x: number, y: number): readonly (readonly [number, number])[] =>
+  ((a.kind === 'home' || a.kind === 'tower' || a.kind === 'point') && a.clear !== undefined && a.clear > 0 ? ringPoints(x, y, a.clear) : []);
+
+/**
+ * 2026-12-26 — THE BOX (or the invitation) CLEAR OF ITS THING: it hangs from `over` — the highest of the thing's top, of the far rim of
+ * its rings and of who stands round it — as far as the picture's upper edge allows (`boxOver`). What it lacks to stand clear (px) is
+ * written on it (`data-above-lacks`): MapView lets the camera glide down by so much, once, when the box opens — never further than
+ * the rings' near rim (`foot`) stays in the picture (`height`).
+ */
+export function hangOver(el: HTMLElement, x: number, y: number, over: number, foot: number, width: number, height: number): number {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const lacks = String(Math.round(Math.max(0, Math.min(roomOver(x, w, h, width) - over, height - 8 - foot))));
+  if (el.dataset.aboveLacks !== lacks) el.dataset.aboveLacks = lacks;
+  return boxOver(x, y, over, w, h, width);
+}
+/** What the open box lacks to stand clear of its thing (0: nothing, or its thing has no rings). */
+export const lacksOver = (el: HTMLElement): number => { const v = Number(el.dataset.aboveLacks ?? 0); return Number.isFinite(v) ? v : 0; };
 
 /*
  * 2026-12-25 (the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red"; W8) —
- * THE ONE NEXT STEP, TRACED ON THE GROUND: a path section (its line along the ground) or a ring at a foot (a tower, the house). The
- * element is MapView's (an <svg> over the picture, blinking by CSS); the picture that is shown writes the projected outline into its
+ * THE ONE NEXT STEP ON THE GROUND: a ring at a foot (a tower, the house). 2026-12-26 (the owner: the ways stay as they are) — never a
+ * path any more: a step along a path has its ring at the tower that path leads to. The element is MapView's (an <svg> over the picture, blinking by CSS); the picture that is shown writes the projected outline into its
  * <path>s after every drawn frame — at rest it draws nothing, so the blink costs no frame of the map.
- * <code>
- *   lane   a path section by its id; `ends` (map units) when the picture has no such lane: a straight line between its two ends
- *   ring   a circle on the ground round `x, y` of radius `r` (map units)
- * </code>
+ * `x, y, r`: a circle on the ground (map units).
  */
-export type TraceTarget =
-  | { readonly kind: 'lane'; readonly id: string; readonly ends: readonly [number, number, number, number] }
-  | { readonly kind: 'ring'; readonly x: number; readonly y: number; readonly r: number };
+export interface TraceTarget { readonly kind: 'ring'; readonly x: number; readonly y: number; readonly r: number }
 
 export interface MapTrace {
   readonly target: TraceTarget;
@@ -72,7 +92,7 @@ export interface MapTrace {
 }
 
 export const traceKey = (tr: MapTrace | null | undefined): string =>
-  (tr == null ? '' : tr.target.kind === 'lane' ? `lane:${tr.target.id}` : `ring:${Math.round(tr.target.x)},${Math.round(tr.target.y)},${Math.round(tr.target.r)}`);
+  (tr == null ? '' : `ring:${Math.round(tr.target.x)},${Math.round(tr.target.y)},${Math.round(tr.target.r)}`);
 
 /** How many points a ring is drawn with. */
 export const TRACE_RING_STEPS = 28;

@@ -192,7 +192,8 @@ export async function startFollow(lib: CogitaLibrary, me: Me, klass: { readonly 
   if (had !== null) { await hold(had); return; }
   const config: FollowConfig = { title: klass.name, follow: true, classArea: klass.areaId, library: lib.libraryId };
   const row = await createSessionFrom(lib, me, { areaId: klass.areaId, kind: 'lesson', title: klass.name, joinLink: false, joinCode: false, state: 'running' }, config,
-    { library: lib.libraryId, lesson: true, follow: true, className: klass.name });
+    /* 2026-12-26 — not the class's name: `meta` lies open at the service; the name stands sealed in `config` and in the title. */
+    { library: lib.libraryId, lesson: true, follow: true });
   /*
     2026-11-26 — zwei Geräte zugleich: beide legten eine an. Danach wird noch einmal gesucht — gibt es eine ältere, wird die eigene neue
     gleich geschlossen und die ältere geführt (alle wählen nach derselben Regel, `oldestFirst`).

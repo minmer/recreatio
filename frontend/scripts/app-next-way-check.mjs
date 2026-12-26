@@ -157,7 +157,7 @@ async function theWay() {
     await h.shot('6-won-phone-light');
     await h.click('[data-ch="map"]');
     await h.wait('[data-rg-next-invite]', 10_000);
-    check('W8 won: on the map stands the next step, too, and it leads on (no round for what was won a minute ago)', (await h.text('[data-rg-next-invite]') ?? '').replace(/^\W+/, ''), 'Here: your next tower');
+    check('W8 won: on the map stands the next step, too, and it leads on (no round for what was won a minute ago)', [await h.text('[data-rg-next-invite]'), await b.eval(`document.querySelector('[data-rg-next-invite]')?.getAttribute('aria-label') ?? ''`)], ['Here', 'Here: your next tower']); // 2026-12-26 (owner): one word on the map, the rest is its name
     await h.shot('7-map-next-phone-light');
     await out(b, h);
 

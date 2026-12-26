@@ -30,7 +30,8 @@
  *  11. 2026-12-25 (owner, ARENA.md) — a repetition round (target `repeat`): only the towers given with something due stand (a conquered
  *      one too), each with exactly its due groups; the tries are those questions; all right: done, every one "came over", nothing to
  *      keep; a wrong answer: a warm light and growth, the easier question only among the lit ones (never a guest, never a new one);
- *      its answers (VIA.repeat) are review answers: after a reload they are known
+ *      its answers (VIA.repeat) are review answers: after a reload they are known; 2026-12-26 (owner) — what a won tower has to repeat
+ *      is what its circle counts (`repeatAt`), and his dots have the colour of how well each question is known now (`repeatDots`)
  *
  *   node scripts/app-wm-challenge-check.mjs
  */
@@ -570,6 +571,26 @@ function agree(name, cw, who, before, r) {
   const lone = M.startChallenge(cw, st, { kind: 'repeat', at: 'tower', key: 'B', due: new Map([['B', ['g/B/0']]]) }, T0, 'rep2');
   const lw = M.answerChallenge(cw, lone, M.nextAsk(cw, lone), false, 3000, T0 + 5000);
   check('repeat: one tower alone — after a wrong answer he asks again (no guest from A, whose groups are not due)', [lone.gathering, M.nextAsk(cw, lw.state)?.tower, M.triesSpent(lw.state)], [{ center: 'tower', key: 'B' }, 'B', true]);
+  /* 2026-12-26 (owner: "if there is a tower with questions to repeat there should be the possibility to repeat them") */
+  {
+    const w4 = world([['W', [], 5], ['N', [], 2]], { regions: [{ key: 'reg', parent: null, towers: ['W', 'N'] }] }), c4 = M.challengeWorldOf(w4);
+    const g = w4.towers.get('W').groups;
+    /* 0 just now (firm), 1 an hour ago, 2 three hours ago (due), 3 long ago (forgotten), 4 won with the tower, never answered; N one right answer */
+    const recs = [ans(g[3], T0 - 60 * 24 * 60 * MIN, 1, 'rev'), ans(g[2], T0 - 180 * MIN, 1, 'rev'), ans(g[1], T0 - 60 * MIN, 1, 'rev'), ans(g[0], T0 - MIN, 1, 'rev'), ans(g[2], T0 - 179 * MIN, 1, M.VIA.challenge('r9')), ans('g/N/0', T0 - 60 * MIN, 1, 'rev')];
+    const s4 = M.buildModel(w4, recs, T0, { gave: M.gaveOf(M.gaveWayWrites({ id: 'r9', lastAt: 0 }, ['W'], T0 - 100 * MIN)) });
+    const tw = s4.towers.get('W'), at = M.repeatAt(s4, c4, 'W');
+    check('repeatAt: a won tower offers what its circle counts as due, and what was answered and is forgotten; never what is firm; a tower not won nothing here',
+      [tw.conquered, at.includes(g[0]), at.includes(g[1]), at.includes(g[2]), at.includes(g[3]), at.length >= tw.circle.due, M.repeatAt(s4, c4, 'N')], [true, false, true, true, true, true, []]);
+    const r4 = M.startChallenge(c4, s4, { kind: 'repeat', at: 'tower', key: 'W', due: new Map([['W', at]]) }, T0, 'rep5');
+    const d0 = M.repeatDots(c4, r4, 'W');
+    truth('repeatDots: one dot per question of the round, the best known first, without steps (an hour ago between red and green, long ago red)',
+      d0.length === at.length && d0.every((x, i) => i === 0 || x <= d0[i - 1]) && d0[0] > 0.2 && d0[0] < 1 && d0.at(-1) === 0, JSON.stringify(d0.map((x) => Math.round(x * 100) / 100)));
+    const q1 = M.nextAsk(c4, r4), right = M.answerChallenge(c4, r4, q1, true, 3000, T0 + 5000).state, d1 = M.repeatDots(c4, right, 'W');
+    check('repeatDots: a right answer turns its dot green, every other keeps place and colour', [d1.length, d1.filter((x, i) => x !== d0[i]).length, d1.some((x, i) => x === 1 && d0[i] !== 1), M.takenOf(c4, right, 'W')], [d0.length, 1, true, 1]);
+    const q2 = M.nextAsk(c4, right), wrongAt = M.answerChallenge(c4, right, q2, false, 3000, T0 + 9000).state, d2 = M.repeatDots(c4, wrongAt, 'W');
+    check('repeatDots: a wrong one makes its dot red and adds a red one; the answered one stays green', [d2.length, d2.at(-1), d2.filter((x) => x === 1).length], [d0.length + 1, 0, 1]);
+    check('repeatDots: a conquest has none (its dots stay red and green)', M.repeatDots(c4, M.startChallenge(c4, s4, { kind: 'tower', tower: 'N' }, T0, 'r10'), 'N'), null);
+  }
   check('repeat: nothing due — done at once', M.startChallenge(cw, st, { kind: 'repeat', at: 'home', key: 'reg', due: new Map() }, T0, 'rep3').done, true);
 }
 

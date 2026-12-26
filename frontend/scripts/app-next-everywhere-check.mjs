@@ -6,6 +6,8 @@
  *      not at its first step, not once it is travelled
  *   N3 the goal: a region, a tower (its region), a story (also when not begun; gone when it is finished), kept as a place `goal:<base>`
  *      that shows in no list of stories; the region the learner is in wins over it on the map
+ *   N3b a story that is closed (its person still asks) is never offered: the tower that leads to it, on the map and without it; a story on a flow
+ *      left halfway goes on, the one left last first; the ending that waits leads to the towers it waits for
  *   N4 words and an address for every kind of step, in three languages (no key left, no empty button)
  *   N4b a class task "repeat": what is due at a tower counts as on the map (won towers only, each question group once)
  *   N5 the task in the address (`go`): written, read once, taken out, everything else stays
@@ -150,7 +152,7 @@ ok(stepOf(facts(0)).step.kind === 'choose' || leaves.length < 2, 'N3 without a g
   ok(here.kind === 'chapter' && here.region === leaves[0], 'N3 on the map the region one is in comes first');
 }
 {
-  const s1 = stepOf(await withGoal({ kind: 'story', id: story.id }));
+  const s1 = stepOf(await withGoal({ kind: 'story', id: story.id }, facts(4)));
   check('N3 a story, not begun', [s1.step.kind, s1.step.what, s1.step.id], ['resume', 'story', story.id]);
   const done = stepOf(await withGoal({ kind: 'story', id: story.id }, facts(0), [{ flow: M.EPISODE_POSITION(story.id), step: '', done: true, visited: [] }]));
   ok(!(done.step?.kind === 'resume' && done.step.id === story.id), 'N3 a finished story is no goal any more');
@@ -159,6 +161,52 @@ ok(stepOf(facts(0)).step.kind === 'choose' || leaves.length < 2, 'N3 without a g
   check('N3 kept as a place of the learner', [place.flow, place.step], [M.GOAL_POSITION(lib.libraryId), `story:${story.id}`]);
   ok([...lib.docs('episode'), ...lib.docs('flow')].every((d) => d.id !== place.flow && M.EPISODE_POSITION(d.id) !== place.flow), 'N3 it is the place of no story and no flow');
   ok(M.goalOf('another-base', positions(place)) === null, 'N3 it belongs to this base only');
+}
+
+console.log('N3b closed things, stories left halfway');
+{
+  /* A learner with a goal that is closed: the tower that leads to it, and why. */
+  const goal = await withGoal({ kind: 'story', id: story.id });
+  const r = stepOf(goal);
+  const missing = r.layers.stories.find((x) => x.id === story.id).missing;
+  const below = (id) => [id, ...(r.model.towers.get(id)?.needs ?? []).flatMap(below)];
+  ok(missing.length > 0 && r.step.opens === story.id && missing.flatMap(below).includes(r.step.tower), 'N3b the goal is a closed story: a tower that leads to it');
+  check('N3b the same on the map', mapStep(goal), r.step);
+  for (const n of [0, 1, 2, 3, 4]) {
+    const x = stepOf(facts(n), { fadingDay: M.model.offerDayOf(NOW) });
+    const named = x.step?.what === 'story' ? x.step.id : x.step?.step?.story;
+    const closed = M.model.closedOf({ mdl: { world: x.model, state: x.state }, stories: x.layers.stories, labs: x.layers.labs, labStages: x.labStages });
+    ok(named === undefined || !closed.has(named), `N3b learner ${n}: the step is no closed story (${closed.size} closed)`);
+  }
+  check('N3b in words: for what, and the tower', (() => { const w = M.nextWords(r, { baseName: 'Made up', t: M.t, href }); return [w.what, w.say.includes(r.still.data.docName.get(story.id)), w.href.includes(encodeURIComponent(r.step.tower))]; })(), ['tower', true, true]);
+  const waits = M.nextWords({ ...r, step: { kind: 'chapter', region: leaves[0], step: { kind: 'question', state: 'now' }, waits: story.id } }, { baseName: 'Made up', t: M.t, href });
+  check('N3b closed, and nothing here opens it: named, its region shown', [waits.what, waits.say.includes(r.still.data.docName.get(story.id)), M.goOf(waits.href)], ['region', true, { what: 'region', id: leaves[0] }]);
+}
+{
+  /* Two stories open to everybody: one of parts, one on a flow. */
+  const doc = structuredClone(madeUpWorld(SMALL).doc);
+  const steps = [0, 1, 2, 3].map((k) => ({ id: `w${k}`, type: 'show', config: { of: `@mu/t${k}/s0` } }));
+  doc.flows.push({ ref: '@mu/told', name: 'Told', use: 'episode', graph: { nodes: [...steps, { id: 'end', type: 'end', config: {} }], edges: steps.map((x, k) => ({ id: `e${k}`, from: x.id, out: 'next', to: k < 3 ? `w${k + 1}` : 'end' })) } });
+  const told = { ...doc.episodes[0], needs: [] };
+  doc.episodes = [told, { ref: '@mu/walked', name: 'Walked', kind: 'story', needs: [], introduces: ['@mu/t0', '@mu/t1'], flow: '@mu/told' }];
+  const made = await M.memoryBase(doc, { libraryId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d5', areaId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d2' });
+  if ('error' in made) throw new Error(made.error);
+  const two = made.lib, twoCards = (await two.cards('learn')).cards;
+  const [parts, walked] = ['Story 1', 'Walked'].map((name) => M.episodesOf(two).find((e) => e.name.startsWith(name)));
+  const at2 = (...list) => M.nextOfBase(two, twoCards, learnerOf([], { positions: positions(...list) }), { now: NOW });
+  const inWalk = { flow: M.EPISODE_POSITION(walked.id), step: 'w2@7', visited: ['w0', 'w1', 'w2'] };
+  const inParts = (step, at) => ({ flow: M.EPISODE_POSITION(parts.id), step, visited: [], at });
+  check('N3b a story on a flow, left halfway, goes on', at2(inWalk).step, { kind: 'resume', what: 'story', id: walked.id, part: 'w2' });
+  ok(at2({ ...inWalk, step: 'w0@0', visited: ['w0'] }).step.kind !== 'resume', 'N3b … only opened: not begun');
+  ok(at2({ ...inWalk, done: true }).step.what !== 'story', 'N3b … finished: not again');
+  check('N3b of two stories the one left last', [at2(inWalk, inParts('s2@4', NOW - 9e6)).step.id, at2(inWalk, inParts('s2@4', NOW - 1)).step.id], [walked.id, parts.id]);
+  /* Heard up to its ending (the last part waits for the towers of its region): the towers, not "go on listening". */
+  const end = `s${parts.segments.length}`, before = `s${parts.segments.length - 1}`;
+  const alone = await M.memoryBase({ ...doc, episodes: [told], flows: doc.flows.slice(0, -1) }, { libraryId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d6', areaId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d2' });
+  if ('error' in alone) throw new Error(alone.error);
+  const only = M.episodesOf(alone.lib)[0];
+  const waiting = M.nextOfBase(alone.lib, (await alone.lib.cards('learn')).cards, learnerOf([], { positions: positions({ flow: M.EPISODE_POSITION(only.id), step: `${before}@end`, visited: [], at: NOW - 1 }) }), { now: NOW });
+  check('N3b before the ending that waits: its towers', [waiting.layers.stories[0].progress.at, waiting.step.kind, waiting.step.step?.kind], [end, 'chapter', 'towers']);
 }
 
 console.log('N4 words and an address');

@@ -54,9 +54,11 @@ export async function openPageBase(libraryId: string, withSources = true, classA
   return lib;
 }
 
-export function usePageBase(libraryId: string, classArea?: string): PageBase {
-  const [lib, setLib] = useState<CogitaLibrary | null | undefined>(undefined);
+/** `want`: what the page shows of it — where that went to another world since (4d), it is that world. */
+export function usePageBase(libraryId: string, classArea?: string, want?: string): PageBase {
+  const [first, setLib] = useState<CogitaLibrary | null | undefined>(undefined);
   const [, setTick] = useState(0);
+  const lib = useLed(first, want, setTick);
   useEffect(() => {
     if (libraryId === '') { setLib(null); return undefined; }
     let alive = true;
@@ -82,6 +84,28 @@ export function usePageBase(libraryId: string, classArea?: string): PageBase {
     lib, name: '', writes: false, keyOf, keyIn, sources, me: null, who: null, href: () => '#'
   }), [lib, keyOf, keyIn, sources]);
   return { lib, ctx };
+}
+
+/** 2026-12-26 (4d) — a page names a thing of a world that was cut or joined since: the world where it stands now. One that never was: itself, at once. */
+function useLed(first: CogitaLibrary | null | undefined, want: string | undefined, again: (next: (n: number) => number) => void): CogitaLibrary | null | undefined {
+  const moved = first != null && !first.store.partial && first.settingsEntry()?.data.movedTo !== undefined;
+  const [led, setLed] = useState<{ readonly of: CogitaLibrary; readonly want: string | undefined; readonly lib: CogitaLibrary } | null>(null);
+  useEffect(() => {
+    if (!moved) return undefined;
+    let alive = true;
+    void ledPage(first, want).catch(() => first).then((lib) => { if (alive) setLed({ of: first, want, lib }); });
+    return () => { alive = false; };
+  }, [first, moved, want]);
+  const lib = !moved ? first : led !== null && led.of === first && led.want === want ? led.lib : undefined;
+  useEffect(() => (lib == null || lib === first ? undefined : lib.store.subscribe(() => again((n) => n + 1))), [lib, first, again]);
+  return lib;
+}
+async function ledPage(lib: CogitaLibrary, want: string | undefined): Promise<CogitaLibrary> {
+  const { emptied, idHere, leadOn, movedFrom } = await import('./worlds/leadOn');
+  const open = (id: string) => openPageBase(id, false);
+  if (want !== undefined && want !== '' && idHere(lib, want) === undefined) return (await leadOn(lib, want, open))?.lib ?? lib;
+  if (emptied(lib)) for (const id of movedFrom(lib)) { const now = await open(id); if (now !== null) return now; }
+  return lib;
 }
 
 export interface BaseChoice {

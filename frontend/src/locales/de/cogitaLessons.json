@@ -50,7 +50,7 @@
     "name": "Name",
     "whom": "Für wen",
     "choose": "Klasse wählen",
-    "classSays": "Gespeichert für {class}. Wer diese Klasse leitet, findet sie auf jedem eigenen Gerät.",
+    "classSays": "Für {class}. Ist sie gespeichert, findet sie auf dem eigenen Gerät, wer diese Klasse leitet.",
     "codeSays": "Wer mitmacht, kommt beim Beginn mit einem Code oder Link dazu.",
     "start": "Stunde beginnen",
     "walk": "Durchgehen",
@@ -67,6 +67,7 @@
     "stepsSays": "Ein Tipp führt zum Schritt und zeigt seine beiden Seiten. Der kleine Knopf lässt einen Schritt weg.",
     "more": "Abstimmungen, Uhr und was die Klasse sieht",
     "world": "Was {class} von der Welt sieht",
+    "pupilsAuto": "Von selbst: „Schau nach vorn“, wenn eine Leinwand läuft",
     "worldSays": "Dort blendest du Regionen und Türme aus oder ein."
   },
   "ready": {

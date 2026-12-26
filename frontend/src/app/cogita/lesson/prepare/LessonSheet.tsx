@@ -50,7 +50,8 @@ export function LessonSheet({ of, title, whom, prep, rows, content, notesAt, onB
         <button type="button" className="wk-btn wk-btn-line" onClick={onBack} data-sheet-back="">{t('cogitaLessons.sheet.back')}</button>
         <button type="button" className="wk-btn" onClick={() => window.print()} data-sheet-print="">{t('cogitaLessons.sheet.print')}</button>
       </div>
-      <article className="cg-sheet" data-sheet={of}>
+      {/* Paper is light, whatever the app is (`ui/schemes.css`: the colours hold for this element). */}
+      <article className="cg-sheet" data-sheet={of} data-scheme="sand" data-mode="light">
         <header>
           <p className="cg-sheet-kind">{forTeacher ? t('cogitaLessons.sheet.forTeacher') : t('cogitaLessons.sheet.name')}{forTeacher && whom !== '' && <> · {whom}</>}</p>
           <h1><TexText text={title} /></h1>

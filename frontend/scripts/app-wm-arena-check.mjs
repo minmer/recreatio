@@ -356,6 +356,21 @@ const digest = (d) => JSON.stringify({
   check('5 W5: one more dot, light red (a life he has again)', [nW(700) - nW(-1), SW(700).lights.filter((l) => l.g === 0).length - SW(-1).lights.filter((l) => l.g === 0).length], [1, 1]);
   const dW = SW(-1).lights[0].d, coming = (t) => SW(t).lights.filter((l) => l.a < 0.999 && l.g === 0);
   check('5 W5: … it grows in from 0.6× and fades in (half-way: smaller, half-seen), then stands as the others', [coming(150).length, coming(150).every((l) => l.d / dW > M.LIFE_NEW - 0.01 && l.d / dW < 1 && l.a > 0 && l.a < 1), coming(700).length, SW(700).lights.every((l) => Math.abs(l.d - SW(700).lights[0].d) < 1e-9)], [1, true, 0, true]);
+  /* 2026-12-26 (the owner: "the colour … is referring to the knowness and is gradual from red by yellow to green") — a repetition: each dot
+     in its own colour (`dots`); a right answer turns the one it was about, a wrong one reddens it while the new red one comes. */
+  {
+    const own = (lights, taken, dots, more = {}) => guardiansOf(L).map((g) => (g.id === 'g0' ? { ...g, lights, taken, warm: 0, dots, ...more } : { ...g, lights: 0, taken: 0, warm: 0, dots: [] }));
+    const ask0 = { from: null, to: 'g0', since: -Infinity }, gsOf = (d) => d.lights.filter((l) => l.ring === 1).map((l) => r3(l.g));
+    const was = [0.8, 0.37, 0], rest0 = M.arenaFrame(stateOf(L, own(3, 0, was), { ask: ask0 }), 0);
+    check('5 a repetition: each dot in the colour of how well its question is known, without steps (three different ones), none put out yet', [gsOf(rest0), rest0.lights.map((l) => l.taken), new Set(was.map((g) => M.lifeColour(g).map(Math.round).join())).size], [was, [false, false, false], 3]);
+    const ofG0 = { lights: 3, taken: 0, warm: 0, grown: 0, gaveWay: false, dots: was };
+    const mr = { kind: 'right', since: T0, tower: 'g0', putOut: ['g0'], gaveWay: [], before: { g0: ofG0 } };
+    const R0 = (t) => M.arenaFrame(stateOf(L, own(2, 1, [0.8, 1, 0]), { moment: mr, plan: M.arenaPlan(mr, {}, 'full'), ask: ask0 }), T0 + t);
+    check('5 … right: the dot of that question turns green, the others keep their place and colour', [gsOf(R0(0)), gsOf(R0(250))[1] > 0.37 && gsOf(R0(250))[1] <= 1, gsOf(R0(5000))], [was, true, [0.8, 1, 0]]);
+    const mx = { kind: 'wrong', since: T0, tower: 'g0', before: { g0: ofG0 } };
+    const X0 = (t) => M.arenaFrame(stateOf(L, own(4, 0, [0, 0.37, 0, 0], { grown: 1, warm: 1 }), { moment: mx, plan: M.arenaPlan(mx, {}, 'full'), ask: ask0 }), T0 + t);
+    check('5 … wrong: its dot turns red and one red dot comes', [gsOf(X0(0)).slice(0, 3), gsOf(X0(5000))], [was, [0, 0.37, 0, 0]]);
+  }
   /* The spark (2026-12-25, the owner's change of W4/W5): from the answer (band px) to his dot that changes, then W4 / W5. */
   const START = { x: 120, y: 200 };
   const ms_ = { ...m, spark: { x: 0, y: 0, score: 1 } }, planS = M.arenaPlan(ms_, {}, 'full');

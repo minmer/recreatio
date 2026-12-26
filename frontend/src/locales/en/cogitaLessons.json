@@ -50,7 +50,7 @@
     "name": "Name",
     "whom": "For whom",
     "choose": "Choose a class",
-    "classSays": "Saved for {class}. Everybody who leads this class finds it on their devices.",
+    "classSays": "For {class}. Everybody who leads this class finds it on their devices once it is saved.",
     "codeSays": "Pupils join with a code or a link when the lesson starts.",
     "start": "Start the lesson",
     "walk": "Go through it",
@@ -67,6 +67,7 @@
     "stepsSays": "A tap goes to the step and shows both sides of it. The small button leaves a step out.",
     "more": "Votes, clock and what the class sees",
     "world": "What {class} sees of the world",
+    "pupilsAuto": "By itself: “Look to the front” when a big screen is on",
     "worldSays": "There you hide regions and towers or open them."
   },
   "ready": {

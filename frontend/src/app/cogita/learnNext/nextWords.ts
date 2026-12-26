@@ -7,6 +7,8 @@
  *   a laboratory   `…/arkusze/<id>`
  *   a path, a round, a region   `…/swiat?go=…` (`worldGo.ts`)
  *   choose         two or three regions: no address — a tap makes one the goal
+ *   what is closed (2026-12-26)   never offered: the tower that leads to it, and for what (`opens`); a story or a laboratory that nothing here
+ *                  opens is named, and its region shown (`waits`)
  *   null           nothing is left: "you know everything here", and the map
  *   a base of facts (`factsWords`)   a story, a flow `…/przebiegi/<id>/graj`, the reviews `…/nauka`
  * </code>
@@ -78,6 +80,8 @@ export function nextWords(next: BaseNext, i: NameIn & { readonly href: (...tail:
     case 'choose': return { what: 'choose', say: t('cogitaRegions.next.choose'), button: t('cogitaNext.openMap'), href: map, regions: step.regions.map((key) => ({ key, name: name.region(key) })) };
     default: {
       const s = step.step;
+      if (step.waits !== undefined) return { ...region(step.region), say: t('cogitaNext.waits', { thing: name.thing(step.waits) }) };
+      if (step.opens !== undefined && step.tower !== undefined) return tower(step.tower, t('cogitaNext.opens', { thing: name.thing(step.opens), name: name.tower(step.tower) }));
       if (s.kind === 'towers') return step.tower === undefined ? region(step.region) : tower(step.tower, t('cogitaRegions.next.towers', { region: name.region(step.region), name: name.tower(step.tower) }));
       if (s.kind === 'lab' && s.lab !== undefined) return lab(s.lab, t('cogitaRegions.next.lab', { name: name.thing(s.lab), stage: stage(s.lab), of: LAB_STAGES }));
       if (s.story !== undefined) return story(s.story, t(s.kind === 'answer' ? 'cogitaRegions.next.answer' : 'cogitaRegions.next.question', { name: name.thing(s.story) }), t(s.kind === 'answer' ? 'cogitaNext.go.storyOn' : 'cogitaNext.go.story'));

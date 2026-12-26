@@ -50,6 +50,8 @@ export interface EpisodeIn {
   readonly outer?: readonly string[];
   readonly before?: string;
   readonly welcome?: string;
+  /** 2026-12-26 — a story played on a flow: how many steps it has (its place names a step, not a part); absent: a story of parts. */
+  readonly steps?: number;
 }
 
 /** A worksheet (lab), reduced (`labIn`). */
@@ -75,7 +77,12 @@ export interface LessonIn {
 
 /** Where a learner is in an episode (`FlowPosition` at `episode:<id>`: step `<segment>@<sec>`, `done`). */
 export interface StoryPosition {
+  /** The part the learner is in; at the end of one: the next one. A story on a flow: its step. */
   readonly part?: string;
+  /** A story on a flow: how many of its steps lie behind the learner. */
+  readonly walked?: number;
+  /** When the place was kept (ms): of several stories begun the one left last goes on first. */
+  readonly when?: number;
   readonly done?: boolean;
 }
 
@@ -133,7 +140,10 @@ export interface StoryLayer {
   readonly outer?: readonly OuterNeed[];
   /** Refreshed towers the learner lacks — re-explained briefly on the way. */
   readonly refresh: readonly string[];
-  readonly progress?: { readonly partsDone: number; readonly partsTotal: number; readonly done: boolean; readonly at?: string };
+  /** `at`: the part the learner is in (a story on a flow: the step). 2026-12-26 — on a flow the steps are its parts: a story left halfway is begun, whichever kind it is. */
+  readonly progress?: { readonly partsDone: number; readonly partsTotal: number; readonly done: boolean; readonly at?: string; readonly when?: number };
+  /** 2026-12-26 — its own "needs" of this world as its person asks them (`EpisodeIn.needRefs`; those of another world: `outer`), for whoever asks whether it is open (`model/nextStepInput.ts`). */
+  readonly needRefs?: readonly string[];
 }
 
 export type LabAnchor = { readonly kind: 'at'; readonly tower: string } | { readonly kind: 'centre'; readonly towers: readonly string[] };
@@ -261,12 +271,11 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
   const at = hints.at.get(ep.id);
   const pos = input.storyAt?.(ep.id);
   const partIndex = pos?.part === undefined ? -1 : ep.parts.findIndex((p) => p.id === pos.part);
-  const progress = pos === undefined ? undefined : pos.done === true
-    ? { partsDone: ep.parts.length, partsTotal: ep.parts.length, done: true }
-    : partIndex < 0 ? undefined : {
-      partsDone: partIndex, partsTotal: ep.parts.length, done: false,
-      ...(() => { const t = ep.parts[partIndex]!.towers.find(isTower); return t === undefined ? {} : { at: t }; })()
-    };
+  const total = ep.steps ?? ep.parts.length;
+  const when = pos?.when === undefined ? {} : { when: pos.when };
+  const progress = pos === undefined ? undefined : pos.done === true ? { partsDone: total, partsTotal: total, done: true }
+    : ep.steps !== undefined ? (pos.part === undefined ? undefined : { partsDone: Math.min(total, pos.walked ?? 0), partsTotal: total, done: false, at: pos.part, ...when })
+      : partIndex < 0 ? undefined : { partsDone: partIndex, partsTotal: total, done: false, at: ep.parts[partIndex]!.id, ...when };
   return {
     id: ep.id, name: ep.name, ...(hint?.question === undefined ? {} : { question: hint.question }), ...(hint?.colour === undefined ? {} : { colour: hint.colour }),
     start, ...(at !== undefined && isTower(at) ? { at } : start.kind === 'tower' ? { at: start.tower } : {}),
@@ -281,7 +290,7 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
       ? stations.filter((s) => s.role === 'taught' || s.role === 'refreshed').flatMap((s) => outerOf(input.outerNeeds?.(s.tower) ?? []).map((ref) => ({ ref, by: s.tower })))
       : (ep.needs !== undefined ? ep.outer ?? [] : outerOf(hint?.required ?? [])).map((ref) => ({ ref }))),
     refresh: stations.filter((s) => s.role === 'refreshed' && !conquered(s.tower)).map((s) => s.tower),
-    ...(progress === undefined ? {} : { progress })
+    ...(progress === undefined ? {} : { progress }), ...(ep.needRefs === undefined ? {} : { needRefs: ep.needRefs.filter((x) => !x.startsWith('@@')) })
   };
 }
 
@@ -388,12 +397,19 @@ export function lessonIn(s: ClassSession, tower: TowerOf, itemTowers?: (item: Cl
   };
 }
 
-/** A stored episode position step (`<segment>@<sec>` or a story spot) → the part id, if it names one of the episode's segments. */
-export function storyPositionOf(ep: Pick<EpisodeIn, 'parts'>, pos: { readonly step?: string; readonly done?: boolean } | undefined): StoryPosition | undefined {
+/**
+ * A stored episode position step (`<segment>@<sec>`) → the part id, if it names one of the episode's segments; `<segment>@end`: this part is
+ * heard, the learner stands before the next one (2026-12-26). A story on a flow (`steps`): its step, and how many lie behind.
+ */
+export function storyPositionOf(ep: Pick<EpisodeIn, 'parts' | 'steps'>, pos: { readonly step?: string; readonly done?: boolean; readonly visited?: readonly string[]; readonly at?: number } | undefined): StoryPosition | undefined {
   if (pos === undefined) return undefined;
-  const seg = (pos.step ?? '').split('@')[0] ?? '';
-  const part = ep.parts.some((p) => p.id === seg) ? seg : undefined;
-  return { ...(part === undefined ? {} : { part }), ...(pos.done === true ? { done: true } : {}) };
+  const [seg = '', sec = ''] = (pos.step ?? '').split('@');
+  const i = ep.parts.findIndex((p) => p.id === seg);
+  const part = ep.steps !== undefined ? (seg === '' ? undefined : seg) : i < 0 ? undefined : (sec === 'end' ? ep.parts[i + 1] : undefined)?.id ?? seg;
+  return {
+    ...(part === undefined ? {} : { part, ...(ep.steps === undefined ? {} : { walked: Math.max(0, (pos.visited?.length ?? 0) - 1) }), ...(pos.at === undefined ? {} : { when: pos.at }) }),
+    ...(pos.done === true ? { done: true } : {})
+  };
 }
 
 /**

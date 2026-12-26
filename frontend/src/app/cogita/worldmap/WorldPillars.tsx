@@ -30,27 +30,26 @@ import type { T } from '../../core/i18n';
 import { useMotion } from '../../ui/motion';
 import type { WorldCam } from '../worldView';
 import { mix, rgbCss, roleColour, type Rgb } from './wmColors';
-import type { LockSymbol } from './wmConditions';
 import { nameCovered, pickAt, type DrawnPillar, type PickGrid } from './wmPick';
 import { depth, fitViewIn, FORE_HIGH, FORE_LOW, holdPoint, maxZoom, stageHeightFor, toGrd, toScr, viewOf } from './wmCamera';
 import { BEACH, coastDiscs, islandOf } from './wmIsland';
 import { greyPlace, type RouteFocus } from './wmFocus';
-import { dueLevel, laneOn, laneStroke, LANE_RANK, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
-import { along, baseRaster, LOD_DOT, nearSmall, partLine, simplifyLevel, canvasDpr, detailFits, discNamesShown, groundView, laneIndex, lodOf, meets, minZoom, nearestLane, wantsDetail, withRims } from './wmLod';
+import { dueLevel, laneOn, laneStroke, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
+import { along, baseRaster, LOD_DOT, nearSmall, simplifyLevel, canvasDpr, detailFits, discNamesShown, groundView, laneIndex, lodOf, meets, minZoom, nearestLane, wantsDetail, withRims } from './wmLod';
 import { pillarHeight } from './wmState';
 import { scoreHue } from '../scoreColour';
 import { MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from './regions/rgOutline';
-import { COUNT_MS, drawBorders, drawGroundMarks, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, pathWeight, strokePaths, haloOn, inkOn, paintRelief, paintTints, PULSE_MS, READY, tintKey, drawOutline, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
-import { PATH_PX } from './map3d/m3Own';
+import { COUNT_MS, drawBorders, drawGroundMarks, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoutes, drawStops, drawWays, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, PULSE_MS, READY, tintKey, drawOutline, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
+import { groundWaysOf, stationShown } from './regions/rgWays';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
 import { declutterAbove, placeAbove } from '../../ui/above';
 import { basins2D } from './regions/basinClock';
-import { anchorKey, boxOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
+import { anchorKey, boxOver, clearRing, hangOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
 import { fitLives, type GuardianPose, GUARD_REACH, GUARD_TOP, guardDotPx, guardHeightFlat, guardianColour, guardiansFirst, guardLod, hueOf, IN_HAND, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown, wholeWorld } from './map3d/m3Guardians';
 import { GuardianFrame, type HandPole } from './map3d/m3GuardianFrame';
@@ -87,9 +86,6 @@ const RING_IN = 0.5;
 const WARN_PATCH = 1.7;
 /** 2026-12-25 (the conquered look) — a conquered tower's ring is narrower (as in 3D): the pale stone stays its top. */
 const HELD_RING_IN = 0.76;
-
-/** Ab diesem Zoom tragen gesperrte Wege ihr Schloss (fern bleibt die Karte ruhig). */
-const LOCKS_FROM = 0.9;
 
 /**
  * 2026-11-10 — DIE SCHEIBEN unter einem Turm: jede gleich hoch (Einheiten); höchstens so viele gezeichnet. Streifen ab so vielen
@@ -260,8 +256,6 @@ export interface PillarsProps {
   readonly heightScale: number;
   /** Die Abschnitte eines Weges, der leuchten soll (die Blase, die Navigation). */
   readonly route?: readonly string[] | null;
-  /** Spätere Schritte nur blass (die Navigation, §8.3). */
-  readonly faint?: readonly string[] | null;
   readonly chosen?: string | null;
   readonly t: T;
   /** Fallbacks when the layer has no `onPoint` (static uses): a tower, a road. */
@@ -271,7 +265,7 @@ export interface PillarsProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
-  /** 2026-12-25 (W8, the owner) — the one next step traced on the ground (a path or a ring), written after every draw. */
+  /** 2026-12-25 (W8, the owner) — the ring of the one next step on the ground, written after every draw. */
   readonly trace?: MapTrace | null;
   /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
    *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
@@ -304,8 +298,6 @@ export interface PillarsProps {
    */
   readonly hold?: boolean;
   readonly playAfter?: number;
-  /** 2026-11-24 (Klasse wählen) — Abschnitte, die die Klasse nicht sieht: grau und gestrichelt. */
-  readonly hiddenLanes?: ReadonlySet<string> | null;
   /**
    * 2026-11-24 (Tryb prowadzony) — die Kamera als Ausschnitt nach jeder Änderung (die Lehrerin führt), und GEFÜHRT: die Kamera
    * kommt von aussen (`follow`), keine Eingabe, keine Knöpfe.
@@ -338,9 +330,6 @@ export interface PillarsProps {
 
 /** 2026-11-12 (Prompt 27) — unter dieser Nähe sind Knoten nur ein umrandeter Punkt. */
 const MARKS_FULL = DEEP_FROM;
-
-/** Was `laneStroke` als Weg zum Ziel nimmt (oder null). */
-type LaneFocus = Parameters<typeof laneStroke>[1];
 
 /** Der Stand eines Knotens aus seinen Spuren: wartet (erreicht, keine Wahl getroffen), unterwegs, gegangen, neu, gesperrt. */
 type MarkState = 'locked' | 'new' | 'going' | 'done' | 'waiting';
@@ -382,26 +371,6 @@ type Palette = MapPalette;
  * (wie eine Deckkraft). 2026-12-04 (Eigentümer) — gegangen liegt in der Mitte zwischen gehbar (`new`) und gesperrt; mit Ziel das
  * Gegangene in der Mitte zwischen dem Weg und dem Grau.
  */
-/** 2026-12-06 — die zwei Goldtöne der gegangenen Pfade (tief für helles Land, hell für dunkles oder graues). */
-const GOLD_DEEP: Rgb = [167, 125, 20];
-const GOLD_BRIGHT: Rgb = [255, 214, 92];
-const relLum = (c: Rgb): number => { const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-const contrastOf = (a: Rgb, b: Rgb): number => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-
-const INK_OF: Readonly<Record<'new' | 'known' | 'walked' | 'locked' | 'grey', number>> = { new: 0.28, known: 0.5, walked: 0.51, locked: 0.74, grey: 0.7 };
-export function laneColour(tone: LaneStroke['tone'], pal: Palette, land: Rgb): Rgb {
-  if (tone === 'route' || tone === 'current') return pal.lit;
-  /*
-    2026-12-06 (Eigentümer: „die gegangenen Pfade golden — man sieht, was geschafft ist, und hat das Gefühl eines Erfolgs") — GEGANGEN IST GOLD:
-    deckend, von zwei Goldtönen der, der sich stärker vom Land abhebt (ein dünner Strich muss in jedem Licht zu sehen sein: hell am
-    Mittag ein tiefes Gold, in der Dämmerung auf grauem Land ein helles — Kontrast mindestens 2, `app-wm-lod-check`). Die Breite bleibt die des
-    Gesperrten (`LANE_QUIET`).
-  */
-  if (tone === 'walked') return contrastOf(GOLD_DEEP, land) >= contrastOf(GOLD_BRIGHT, land) ? GOLD_DEEP : GOLD_BRIGHT;
-  if (tone === 'done') return mix(pal.lit, mix(pal.ink, land, INK_OF.grey), 0.5);
-  return mix(pal.ink, land, INK_OF[tone]);
-}
-
 /** Grau in einer Ansicht, die den Ort nicht meint — deckend, nur ohne Farbe (wie im Krajobraz). */
 const greyOf = (c: Rgb, pal: Palette): Rgb => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return mix([l, l, l], pal.haze, 0.45); };
 
@@ -429,42 +398,6 @@ interface Playing {
 
 
 
-
-/** Das Schloss nach dem Typ der fehlenden Bedingung (§4.4, §10.3) — klein, in Bodeneinheiten. */
-function drawLock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, symbol: LockSymbol, colour: string, bg: string): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.arc(0, 0, size * 1.05, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = size * 0.22; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const s = size * 0.62;
-  switch (symbol) {
-    case 'review':
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.8, -Math.PI * 0.2, Math.PI * 1.4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(s * 0.75, -s * 0.75); ctx.lineTo(s * 0.68, -s * 0.05); ctx.lineTo(s * 0.05, -s * 0.35); ctx.stroke();
-      break;
-    case 'story':
-      ctx.strokeRect(-s * 0.8, -s * 0.65, s * 1.6, s * 1.3); ctx.beginPath(); ctx.moveTo(0, -s * 0.65); ctx.lineTo(0, s * 0.65); ctx.stroke();
-      break;
-    case 'value':
-      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.8, 0); ctx.closePath(); ctx.fill();
-      break;
-    case 'time':
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.lineTo(0, 0); ctx.lineTo(s * 0.4, s * 0.2); ctx.stroke();
-      break;
-    case 'place':
-      ctx.beginPath(); ctx.arc(0, -s * 0.25, s * 0.5, Math.PI, 0); ctx.lineTo(0, s * 0.9); ctx.closePath(); ctx.fill();
-      break;
-    case 'unknown':
-      ctx.beginPath(); ctx.arc(0, -s * 0.25, s * 0.42, Math.PI * 1.1, Math.PI * 0.35); ctx.lineTo(0, s * 0.25); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, s * 0.72, s * 0.1, 0, Math.PI * 2); ctx.fill();
-      break;
-    default:
-      ctx.beginPath(); ctx.arc(0, -s * 0.15, s * 0.42, Math.PI, 0); ctx.stroke();
-      ctx.fillRect(-s * 0.62, -s * 0.15, s * 1.24, s * 0.95);
-  }
-  ctx.restore();
-}
 
 interface GroundLayer {
   /** Die Bäume flach im Boden (fern) — sonst stehen sie im Bild. */
@@ -555,8 +488,8 @@ const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 export const NO_NAMES: readonly MapBoxAt[] = [];
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, trace = null, names = NO_NAMES, compact = false, full = false,
-    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
+  const { scene, pillarWidth, heightScale, route = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, trace = null, names = NO_NAMES, compact = false, full = false,
+    lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, onCamera, follow = null, following = false, regions,
     palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages, tools = true } = props;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -656,7 +589,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const peopleHits = useRef<{ id: string; fx: number; fy: number; tx: number; ty: number; top: number }[]>([]);
   const badgesRef = useRef<{ readonly key: string; readonly box: ScreenBox }[]>([]);
   const discsRef = useRef<DrawnDiscs[]>([]);
-  const [hoverLane, setHoverLane] = useState<string | null>(null);
   /* 2026-12-04 — der Turm unter der Maus: nur er (und der gewählte) trägt die Namen seiner Scheiben. */
   const [hoverPlace, setHoverPlace] = useState<string | null>(null);
   /* 2026-11-12 (Prompt 27) — ein Knoten unter der Maus („j:<Knoten>"): er wird laut. */
@@ -770,28 +702,21 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     glideTo(m.x, m.y);
   }, [scene, glideTo]);
 
-  /* Die Striche der Spuren hängen am Stand, am Ziel und an der Wahl für eine Klasse — einmal gerechnet, nicht je Bild. */
-  const strokeOf = (l: SceneLane, f: LaneFocus, shown?: ReadonlySet<string>): LaneStroke =>
-    hiddenLanes == null ? (regions.dimLanes !== null && f === null && l.sections.length > 0 && l.sections.every((id) => regions.dimLanes!.has(id)) && (shown === undefined || !laneOn(l, shown))
-      ? { width: 0.85, dash: [], tone: 'grey', dots: false } : laneStroke(l, f, shown))
-      /* Im Wahlmodus für eine Klasse: sichtbar = kräftig und durchgezogen, ausgeblendet = dünn, grau, gestrichelt — klar zu unterscheiden. */
-      : l.sections.length > 0 && l.sections.every((id) => hiddenLanes.has(id)) ? { width: 1.2, dash: [2, 3.5], tone: 'grey', dots: false }
-        : { width: 3, dash: [], tone: 'walked', dots: false };
-  const laneStrokes = useMemo(() => scene.lanes.map((l) => strokeOf(l, focus)), [scene, focus, hiddenLanes, regions]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Je Strichart ein Schlüssel (dieselbe Art: derselbe Pfad im Bild). */
-  const strokeKeys = useMemo(() => laneStrokes.map((k) => `${k.tone}|${k.width}|${k.dash.join(',')}`), [laneStrokes]);
+  /* 2026-12-26 — the ways themselves lie on the ground, always alike (`rgWays.ts`, `drawWays`); a lane's state only says where a ring stands (the
+     changing places below). */
+  const ways = useMemo(() => groundWaysOf(scene, regions.roads, new Set([...regions.lanesShown, ...(regions.chosenPath == null ? [] : [regions.chosenPath])])), [scene, regions]);
+  const stationWays = useMemo(() => (regions.station === true ? stationShown(scene, regions) : null), [scene, regions]);
   /* Umsteigeorte: deutlich nur, wo gerade ein offener Weg beginnt, der Neues bringt — je Stand einmal (fern zählen Vertiefungen nicht, sie sind dann nicht zu sehen). */
   const hubSets = useMemo(() => {
     const of = (withDeep: boolean): ReadonlySet<string> => {
-      const strokes = scene.lanes.map((l, i) => ({ l, k: laneStrokes[i] })).filter((x) => withDeep || !x.l.deep);
+      const strokes = scene.lanes.map((l) => ({ l, k: laneStroke(l, focus) })).filter((x) => withDeep || !x.l.deep);
       const hubs = new Set(strokes.filter((x) => x.k.tone === 'new' || x.k.tone === 'route' || x.k.tone === 'current').map((x) => x.l.fromId));
       return hubs;
     };
     return { near: of(true), far: of(false) };
-  }, [scene, laneStrokes]);
+  }, [scene, focus]);
   /* 2026-12-04 — die Spuren vorgerechnet: Punkte mit Rand, Rahmen, das Raster ihrer Strecken (`wmLod.ts`). */
   const lanesIx = useMemo(() => laneIndex(scene.lanes, pillarWidth), [scene, pillarWidth]);
-  const loopLanes = useMemo(() => new Set(scene.loops.map((l) => l.section)), [scene]);
   /* Die Farben je Ort (Oberseite, Mantel, leiser Ring) als fertige Zeichenketten, solange Licht, Stand und Ferne gleich bleiben. */
   const colours = useRef(new Map<string, { readonly pal: string; readonly grey: boolean; readonly held: boolean; readonly sat: number; readonly farQ: number; readonly from: Rgb; readonly top: Rgb; readonly side: Rgb; readonly topCss: string; readonly sideCss: string; readonly restCss: string }>());
   /* Die Insel und ihre Bäume: einmal je Gestalt — immer die der ganzen Welt (2026-11-22: auch, wenn nur ein Ausschnitt gezeichnet ist). */
@@ -1013,7 +938,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     {
       const gv = groundView(v, size.w, size.h, 24);
       canvas.dataset.wmRgBorders = String(drawBorders(ctx, v, regions, rgEdge.parentR, rgEdge.boxes, [gv.x0, gv.y0, gv.x1, gv.y1], pal));
-      drawRoads(ctx, v, regions, pal);
+      /* 2026-12-26: every way, on the ground and over its lines (borders), under everything that stands. */
+      const wn = drawWays(ctx, v, ways, pal, groundView(v, size.w, size.h, 24), stationWays);
+      canvas.dataset.wmWays = `${ways.strands.length}:${wn.drawn}:${wn.lit}`;
       /* 2026-12-19 (owner): the hovered unit's border lit (fading in, the previous one fading out). */
       const ol = olRef.current, tn = performance.now(), fd = motion !== 'off';
       if (ol.was !== null) drawOutline(ctx, v, ol.was.lines, 1 - outlineAlpha(tn - ol.t1, fd), pal);
@@ -1021,112 +948,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       canvas.dataset.wmRgOutline = ol.now === null ? '' : `${ol.now.key}:${ol.now.lines.length}`;
     }
 
-    /*
-      2026-11-10 (Eigentümer: „keine Farbe je Erzählung; Farbe nur für den Stand und den gewählten Weg") — DIE SPUREN nach ihrem
-      Stand (`laneStroke`); mit gewähltem Ziel der offene Weg in der Farbe des Weges, der jetzige Schritt kräftiger, das Gegangene
-      dünn, alles andere grau. Je Spur ein Winkel kurz vor dem Ende: die Richtung.
-      2026-12-04 (Eigentümer: „beim Hinein- und Herauszoomen ändert sich die Breite der Wege nicht gleich — ein Verzug") — je Bild
-      in BILDPUNKTEN gezogen: dieselbe Breite bei jedem Zoom, sofort. Nur Spuren, deren Rahmen im Bild liegt; je Strichart EIN
-      Pfad (Punkte, die näher als 1,5 Bildpunkte am vorigen liegen, fallen weg — fern wird eine Spur von selbst einfach).
-    */
-    const neutralL = mix(pal.surface, pal.ink, 0.12);
-    const landL = focus === null ? pal.land : mix(pal.land, neutralL, 0.55);
-    const seenL = groundView(v, size.w, size.h, 24);
     const deepL = v.s >= DEEP_FROM;
-    const groups = new Map<string, { readonly k: LaneStroke; readonly path: Path2D; readonly colour: string }>();
-    const chev = new Map<string, { readonly path: Path2D; readonly width: number; readonly colour: string; readonly rank: number }>();
-    const locks: { x: number; y: number; symbol: LockSymbol; colour: string }[] = [];
     const hubs = deepL ? hubSets.near : hubSets.far;
-    let lanesShown = 0;
-    const { ca, sa, fore, s: vs, ox, oy } = v;
-    const vcx = v.cx, vcy = v.cy;
-    /* Die Stufe der Vereinfachung: so grob, wie der Zoom erlaubt (unter einem halben Bildpunkt Abweichung). */
-    const lvl = simplifyLevel(vs);
-    const chevron = (path: Path2D, m: { readonly x: number; readonly y: number; readonly a: number }, size0: number) => {
-      const [x, y] = toScr(v, m.x, m.y, 0);
-      const [x2, y2] = toScr(v, m.x + Math.cos(m.a), m.y + Math.sin(m.a), 0);
-      const an = Math.atan2(y2 - y, x2 - x), co = Math.cos(an), si = Math.sin(an);
-      path.moveTo(x - co * size0 - si * size0, y - si * size0 + co * size0);
-      path.lineTo(x + co * size0 * 0.8, y + si * size0 * 0.8);
-      path.lineTo(x - co * size0 + si * size0, y - si * size0 - co * size0);
-    };
-    for (let i = 0; i < scene.lanes.length; i += 1) {
-      const l = scene.lanes[i];
-      const k = laneStrokes[i];
-      if (l.deep && !deepL) continue;
-      /* 2026-12-18 (round 5) — the map: at levels 1–2 every road very lightly (background); strong only the way shown. */
-      const rgFaint = !regions.lanesShown.has(l.section);
-      if (rgFaint && !regions.faintLanes) continue;
-      /* 2026-12-25 ("these paths aren't everywhere"): a calm path is drawn only round the focus (`regions.pathFade`). */
-      const chosenLane = regions.chosenPath != null && (l.section === regions.chosenPath || l.sections.includes(regions.chosenPath));
-      const fade = !rgFaint || chosenLane || regions.pathFade === undefined ? 1 : regions.pathFade[scene.trails?.laneTrail[i] ?? -1] ?? 1;
-      if (fade <= 0) continue;
-      const geo = lanesIx.geo[i];
-      if (!meets(geo, seenL)) continue;
-      lanesShown += 1;
-      /*
-        2026-12-24 (order §5) — PATHS HAVE TWO STATES: without a goal and outside the class pick every lane is a path of its material —
-        trodden earth (not walked yet) or paved stone (walked: `style === 'walked'`; an attack never paves), `rgDraw.strokePaths`. The
-        shown way keeps its material, full, over a gold edge; the chosen path (its box open) wider with a light edge. Replaces the faint
-        grey hairline of round 5.
-      */
-      const material = hiddenLanes == null && focus === null;
-      const key = material ? `~rg:${rgFaint ? 'f' : 's'}:${Math.round(fade * 4)}:${l.style === 'walked' ? 'w' : 't'}${chosenLane ? ':c' : ''}` : strokeKeys[i];
-      let gr = groups.get(key);
-      if (gr === undefined) { gr = material ? { k: { width: PATH_PX.paved, dash: [], tone: rgFaint ? 'grey' : 'route', dots: false }, path: new Path2D(), colour: key } : { k, path: new Path2D(), colour: rgbCss(laneColour(k.tone, pal, landL)) }; groups.set(key, gr); }
-      const p = geo.lods[lvl];
-      let lx = 0, ly = 0;
-      for (let q = 0; q < p.length; q += 2) {
-        const dx = p[q] - vcx, dy = p[q + 1] - vcy;
-        const sx = ox + (dx * ca - dy * sa) * vs, sy = oy - (dx * sa + dy * ca) * fore * vs;
-        if (q === 0) gr.path.moveTo(sx, sy);
-        else if (q === p.length - 2 || Math.abs(sx - lx) + Math.abs(sy - ly) >= 1.5) gr.path.lineTo(sx, sy);
-        else continue;
-        lx = sx; ly = sy;
-      }
-      /* Der Winkel der Richtung (und am Weg ein zweiter, grösserer) — nur, wo die Spur im Bild lang genug ist. */
-      if (rgFaint || material || k.tone === 'grey' || geo.len * vs < 36) continue;
-      const lead = k.tone === 'route' || k.tone === 'current';
-      const cw = Math.max(1, k.width * 0.6);
-      const ck = `${k.tone}|${cw}`;
-      let ch = chev.get(ck);
-      if (ch === undefined) { ch = { path: new Path2D(), width: cw, colour: gr.colour, rank: LANE_RANK[k.tone] }; chev.set(ck, ch); }
-      chevron(ch.path, geo.at84, 2.2 + k.width * 0.4);
-      if (lead) {
-        let big = chev.get(`${k.tone}|lead`);
-        if (big === undefined) { big = { path: new Path2D(), width: 1.8, colour: gr.colour, rank: LANE_RANK[k.tone] }; chev.set(`${k.tone}|lead`, big); }
-        chevron(big.path, geo.at55, 4.5);
-      }
-      /* Gesperrt aus einem anderen Grund als einem Turm (Kenntnis, Wiederholung, …): sein Zeichen, erst nah. */
-      if (k.tone === 'locked' && l.requires.length === 0 && l.symbol !== null && v.s >= LOCKS_FROM) {
-        const [x, y] = toScr(v, geo.at20.x, geo.at20.y, 0);
-        locks.push({ x, y, symbol: l.symbol, colour: gr.colour });
-      }
-    }
+    const { fore, s: vs } = v;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const laneStyles: string[] = [];
-    const weight = pathWeight(regions);
-    for (const gr of [...groups.values()].sort((x, y) => LANE_RANK[x.k.tone] - LANE_RANK[y.k.tone] || (x.colour < y.colour ? -1 : 1))) {
-      if (gr.colour.startsWith('~rg:')) {
-        /* A material path: `~rg:<faint f | shown s>:<fade 1–4 quarters>:<trodden t | walked w>[:c chosen]` — sorted so the fainter lie
-           under the stronger and the stone over the earth where trails share a trunk (2026-12-25). */
-        const [, fs, fq, wt, ch] = gr.colour.split(':');
-        const mt = wt === 'w' ? 'p' : 't';
-        if (fs === 's' && ch === undefined) { ctx.setLineDash([]); ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = PATH_PX.paved * 1.25 + 3; ctx.stroke(gr.path); }
-        strokePaths(ctx, pal, mt === 't' ? gr.path : null, mt === 'p' ? gr.path : null, fs === 's' ? 1 : weight * (Number(fq) / 4), ch === 'c');
-        laneStyles.push(`${mt === 'p' ? 'paved' : 'trodden'}:${fs === 's' ? 'shown' : 'calm'}${ch === 'c' ? ':chosen' : ''}`);
-        continue;
-      }
-      if (gr.k.tone === 'route' || gr.k.tone === 'current') { ctx.setLineDash([]); ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = gr.k.width + 3; ctx.stroke(gr.path); }
-      ctx.setLineDash(gr.k.dash);
-      ctx.strokeStyle = gr.colour;
-      ctx.lineWidth = gr.k.width;
-      ctx.stroke(gr.path);
-      laneStyles.push(`${gr.k.tone}:${gr.k.width}:${gr.k.dash.length > 0 ? 'dash' : 'solid'}:${gr.colour}`);
-    }
-    ctx.setLineDash([]);
-    for (const ch of [...chev.values()].sort((x, y) => x.rank - y.rank)) { ctx.strokeStyle = ch.colour; ctx.lineWidth = ch.width; ctx.stroke(ch.path); }
-    for (const lk of locks) drawLock(ctx, lk.x, lk.y, 4.5, lk.symbol, lk.colour, rgbCss(pal.land));
     /* Umsteigeorte: ein Ring auf dem Boden — deutlich nur, wo gerade ein offener Weg beginnt, der Neues bringt. */
     {
       const ringOn = new Path2D(), ringOff = new Path2D();
@@ -1150,44 +975,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       ctx.beginPath(); ctx.ellipse(x, y, hm.r * vs, hm.r * vs * fore, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = rgbCss(pal.casing); ctx.lineWidth = 2; ctx.stroke();
     }
-    canvas.dataset.wmLanesShown = String(lanesShown);
     canvas.dataset.wmMoving = moving ? '1' : '';
-    canvas.dataset.wmLaneStyles = laneStyles.join(' ');
-
-    /* Ein Weg leuchtet (Blase, Navigation): breit unter den Säulen. */
-    const glowLanes = (ids: readonly string[] | null, strong: boolean) => {
-      if (ids === null || ids.length === 0) return;
-      const set = new Set(ids);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const lane of scene.lanes) {
-        if (!laneOn(lane, set)) continue;
-        ctx.strokeStyle = rgbCss(strong ? pal.lit : mix(pal.lit, pal.floor, 0.55));
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = strong ? 7 : 3;
-        ctx.beginPath();
-        for (let i = 0; i < lane.points.length; i += 2) { const [sx, sy] = toScr(v, lane.points[i], lane.points[i + 1]); if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); }
-        ctx.stroke();
-        ctx.strokeStyle = rgbCss(strong ? mix(pal.lit, pal.ink, 0.25) : mix(pal.lit, pal.floor, 0.3));
-        ctx.lineWidth = strong ? 3 : 1.6;
-        ctx.stroke();
-      }
-    };
-    glowLanes(faint, false);
-    glowLanes(route, true);
-    /* Der überfahrene Pfad: dezent, breit und weich unter ihm. */
-    if (hoverLane !== null) {
-      const lane = scene.lanes.find((l) => l.section === hoverLane);
-      if (lane !== undefined) {
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = rgbCss(mix(pal.lit, pal.floor, 0.45));
-        ctx.lineWidth = 9;
-        ctx.beginPath();
-        const pts = withRims(lane, pillarWidth);
-        for (let i = 0; i < pts.length; i += 2) { const [sx, sy] = toScr(v, pts[i], pts[i + 1]); if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); }
-        ctx.stroke();
-      }
-    }
-    canvas.dataset.wmHoverLane = hoverLane ?? '';
 
     /* 2026-12-18 — the map: connectors and buildings on the ground (under the pillars); the region names of this zoom. */
     let rgNames: PlannedName[] = [];
@@ -1197,8 +985,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const shownArea = new Map(regions.areas.map((a) => [a.key, a.force ? 1 : 0] as const));
       /* Round 5: the chosen tower's foundation on the ground (under the routes and the pillars). */
       drawGroundMarks(ctx, v, regions, pal);
-      canvas.dataset.wmRgChain = regions.chain === null ? '' : String(drawChain(ctx, v, regions.chain, pal));
-      /* 2026-12-19: the hubs (plaza, rings, spokes while focused) under the routes; the chosen lab's docking lines. */
+      /* 2026-12-26: the station look only — the landscape lays no line over its ground. */
+      canvas.dataset.wmRgChain = regions.chain === null ? '' : regions.station === true ? String(drawChain(ctx, v, regions.chain, pal)) : '0';
+      /* 2026-12-19: the hubs (plaza, rings; the station: spokes while focused) under the routes; the station: the chosen lab's docking lines. */
       hubsRef.current = drawHubs(ctx, v, regions, pal, size.w, size.h);
       canvas.dataset.wmRgHubs = String(hubsRef.current.length);
       canvas.dataset.wmRgDocks = String(drawDocks(ctx, v, regions, pal));
@@ -1752,81 +1541,29 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Die Namen der Türme stehen in ihrer Oberseite (oben); die Schrift bleibt für das Folgende gesetzt. */
     ctx.font = NAME_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     /*
-      2026-11-10 (Eigentümer: „die Beschreibung des Pfades gehört an den Pfad") — DER NAME AM PFAD: bei jedem Pfad, der Neues
-      bringt (kräftig), und bei den gezeigten (Hover, gewählt, Fahrplan); entlang seiner Mitte, aufrecht lesbar, in der Farbe
-      des Pfades; nie über einem Turm, einem Turmnamen oder einem anderen Pfadnamen; nur, wo der Pfad lang genug ist.
+      2026-11-10 (Eigentümer: „ein gewählter Pfad zeigt je Folie und Frage einen Punkt") — auf dem gewählten Weg (und nur dort: `route`) je
+      Folie ein Punkt, je Frage eine Raute, ein Przegląd als Zeichen, ein Abstecher als Schleife an seinem Schritt. 2026-12-26: nothing else
+      stands on or beside a way — no progress painted along it, no parted lines, no loops of ways nobody chose.
     */
     {
       const shown = new Set(route ?? []);
-      const deepNow = v.s >= DEEP_FROM;
-      /* Die gezeigten zuerst (sie gewinnen), dann die längsten. */
       const lenOf = (pts: readonly number[]) => { let s = 0; for (let i = 2; i < pts.length; i += 2) s += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return s; };
       const screenOf = (i: number) => { const pts = lanesIx.geo[i].lods[simplifyLevel(v.s)]; const out: number[] = []; for (let q = 0; q < pts.length; q += 2) { const [sx, sy] = toScr(v, pts[q], pts[q + 1], 0); out.push(sx, sy); } return out; };
-      /*
-        2026-11-10 (Eigentümer: „nicht gewählte Pfade grob, ohne Punkte; ein gewählter Pfad zeigt je Folie und Frage einen Punkt") —
-        Punkte, Zeichen der Art und Przegląd nur auf gewählten Spuren (dem Weg); was in der Erzählung auseinandergeht und wieder
-        zusammenkommt (Verpackungen, Abstecher), als Linien ohne Punkte — erst nah oder gewählt.
-        2026-12-04 — nur die Spuren, die hier etwas tragen (Fortschritt, Punkte, Verpackungen nah, Abstecher) und im Bild liegen,
-        werden auf den Schirm gerechnet (vorher jede Spur in jedem Bild — auf grossen Karten der grösste Teil der Zeit).
-      */
-      const near = v.s >= LOCKS_FROM;
       const seenM = groundView(v, size.w, size.h, 16);
       const every: { l: SceneLane; sp: number[]; len: number; k: LaneStroke }[] = [];
-      for (let i = 0; i < scene.lanes.length; i += 1) {
+      if (shown.size > 0) for (let i = 0; i < scene.lanes.length; i += 1) {
         const l = scene.lanes[i];
-        if (l.deep && !deepNow) continue;
-        if (focus !== null && !laneOn(l, focus.remaining) && !laneOn(l, focus.done)) continue;
-        const k = shown.size > 0 && laneOn(l, shown) ? strokeOf(l, focus, shown) : laneStrokes[i];
-        const busy = (l.state !== 'travelled' && l.marks.length > 0 && l.seen.some(Boolean)) || k.dots || (l.variants !== null && near) || loopLanes.has(l.section);
-        if (!busy || !meets(lanesIx.geo[i], seenM)) continue;
+        if (!laneOn(l, shown)) continue;
+        const k = laneStroke(l, focus, shown);
+        if (!k.dots || !meets(lanesIx.geo[i], seenM)) continue;
         const sp = screenOf(i);
         const len = lenOf(sp);
         if (len >= 14) every.push({ l, sp, len, k });
       }
       let markCount = 0;
-      let variantCount = 0;
-      let progressCount = 0;
       const halo0 = rgbCss(mix(pal.surface, pal.land, 0.1));
       for (const { l, sp, len, k: stroke } of every) {
         const col = stroke.tone === 'route' || stroke.tone === 'current' ? pal.lit : mix(pal.ink, pal.land, stroke.tone === 'locked' ? 0.6 : 0.3);
-        /*
-          2026-11-14 (Eigentümer: „eine begonnene Erzählung: der Pfad bis zur Folie, an der man steht, gefärbt") — DER FORTSCHRITT IN EINER
-          SPUR: bis zum zuletzt gesehenen Schritt (dort, wo sein Punkt steht) kräftig in der Farbe des Weges — auch ohne Punkte.
-        */
-        if (l.state !== 'travelled' && l.marks.length > 0 && l.seen.some(Boolean)) {
-          const upTo = (l.seen.lastIndexOf(true) + 1) / (l.marks.length + 1);
-          /* 2026-12-04 — das Stück bis dorthin in einem Gang (nicht 25-mal von vorn gemessen). */
-          const part = partLine(sp, upTo);
-          const mid = along(sp, upTo / 2);
-          behind(boxOf(part, 8), groundDepth(mid.x, mid.y), () => {
-            ctx.setLineDash([]); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            const path = () => { ctx.beginPath(); for (let q = 0; q < part.length; q += 2) { if (q === 0) ctx.moveTo(part[0], part[1]); else ctx.lineTo(part[q], part[q + 1]); } };
-            path(); ctx.strokeStyle = halo0; ctx.lineWidth = stroke.width + 4; ctx.stroke();
-            path(); ctx.strokeStyle = rgbCss(pal.lit); ctx.lineWidth = stroke.width + 1.5; ctx.stroke();
-          });
-          progressCount += 1;
-        }
-        /* Dieselben Karten anders verpackt: der Pfad teilt sich sichtbar in N Teile und kommt wieder zusammen (nah oder gewählt). */
-        if (l.variants !== null && len >= 30 && (near || stroke.dots)) { const vr = l.variants; behind(boxOf(sp, 14), groundDepth(along(sp, 0.5).x, along(sp, 0.5).y), () => {
-          /* 2026-11-12 (Eigentümer: „alle Pfade gleich gezeichnet") — die Teilwege wie die Spur selbst: dieselbe Farbe, Breite und Strichelung. */
-          ctx.strokeStyle = rgbCss(laneColour(stroke.tone, pal, pal.land)); ctx.lineWidth = stroke.width; ctx.lineCap = 'round'; ctx.setLineDash(stroke.dash);
-          for (let k = 1; k <= vr.more; k += 1) {
-            const off = (k % 2 === 1 ? 1 : -1) * (6 + 4 * Math.floor((k - 1) / 2));
-            ctx.beginPath();
-            for (let q = 0; q <= 16; q += 1) {
-              const u = q / 16;
-              const at = along(sp, vr.from + (vr.to - vr.from) * u);
-              const bump = Math.sin(Math.PI * u) * off;
-              const x = at.x - Math.sin(at.a) * bump, y = at.y + Math.cos(at.a) * bump;
-              if (q === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-          }
-          ctx.setLineDash([]);
-          variantCount += 1;
-        }); }
-        /* 2026-11-22 (Eigentümer) — das kleine Schloss am Tor eines Zweiges (mit den Namen der verlangten Türme) fällt weg; die Schlösser auf gesperrten Spuren bleiben. */
-        if (!stroke.dots) continue;
         /* Je Folie ein Punkt, je Frage eine Raute, in ihrer Reihenfolge; gesehen gefüllt, sonst hohl; der nächste trägt einen Ring. */
         const n = l.marks.length;
         const room = Math.max(0, Math.floor((len - 26) / 10));
@@ -1865,8 +1602,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         }
       }
       canvas.dataset.wmPathMarks = String(markCount);
-      canvas.dataset.wmVariants = String(variantCount);
-      canvas.dataset.wmLaneProgress = String(progressCount);
       /*
         2026-11-10 (Eigentümer: „ein Abstecher ist eine Schleife an genau diesem Schritt") — DIE ABSTECHER: eine kleine Schleife neben
         dem Pfad an der Stelle des Schrittes; ihre Schritte als Punkte nur nah auf einem gewählten Pfad.
@@ -1876,16 +1611,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       for (const lp of scene.loops) {
         const it = laneAt.get(lp.section);
         if (it === undefined || it.len < 30) continue;
-        /* 2026-12-04 — fern (unter der Nähe der Zeichen) nur auf gewählten Spuren: sonst ist eine grosse Karte voller Kringel. */
-        if (v.s < MARKS_FULL && !it.k.dots) continue;
         const at = along(it.sp, lp.at);
         const nx = -Math.sin(at.a), ny = Math.cos(at.a);
         const R0 = 10;
         const cx = at.x + nx * R0, cy = at.y + ny * R0;
-        const lc = rgbCss(it.k.dots ? pal.lit : mix(pal.ink, pal.land, 0.4));
+        const lc = rgbCss(pal.lit);
         ctx.strokeStyle = lc; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.stroke();
-        const n = v.s >= 1.2 && it.k.dots ? Math.min(lp.marks.length, 9) : 0;
+        const n = v.s >= 1.2 ? Math.min(lp.marks.length, 9) : 0;
         const a0 = Math.atan2(-ny, -nx);
         for (let k = 0; k < n; k += 1) {
           const i = n === lp.marks.length ? k : Math.round((k * (lp.marks.length - 1)) / Math.max(1, n - 1));
@@ -2107,6 +1840,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (bx === null || bel === null || pausedRef.current) continue;
       const a = bx.anchor;
       let at: [number, number] | null = null;
+      /* 2026-12-26 — the highest of who stands round it (3D: Map3D `placeOne`). */
+      let over = Infinity;
       if (a.kind === 'home') at = topOf(HOME_MARK);
       else if (a.kind === 'tower') {
         const d = drawn.find((x) => x.id === a.id); const t0 = topOf(a.id); at = t0 === null ? null : [t0[0], t0[1] - (d?.ry ?? 0)];
@@ -2129,21 +1864,29 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         at = toScr(v, a.x, a.y, 0);
         /* 2026-12-26 — the guardians gathered round a chosen centre stand under its box, never behind it (as far as the box is wide). */
         const half = bel.offsetWidth / 2 + 12, lift = Math.max(v.lift, 0.6), up = guardHeightFlat(1 / Math.max(1e-6, v.s * lift), phone ? 'phone' : 'desktop') * GUARD_TOP;
-        let over = at[1];
+        over = at[1];
         for (const s of gf.standRound(a.x, a.y)) { const [x, y] = toScr(v, s.x, s.y, 0); if (Math.abs(x - at[0]) < half) over = Math.min(over, y - up * v.s * lift - LIGHTS_UP - 14); }
-        if (over < at[1]) at = [at[0], boxOver(at[0], at[1], over, bel.offsetWidth, bel.offsetHeight, size.w)];
+        if (a.clear === undefined && over < at[1]) at = [at[0], boxOver(at[0], at[1], over, bel.offsetWidth, bel.offsetHeight, size.w)];
       }
+      /* 2026-12-26 (the owner: the centre, or the tower, "fully available to see it") — above the far rim of its rings, too. */
+      const mid = a.kind === 'home' ? scene.home ?? undefined : a.kind === 'tower' ? scene.places.find((q) => q.id === a.id) : a.kind === 'point' ? a : undefined;
+      const rim = at === null || mid === undefined ? [] : clearRing(a, mid.x, mid.y);
+      if (at !== null && rim.length > 0) {
+        let foot = at[1];
+        over = Math.min(over, at[1]);
+        for (const [x, y] of rim) { const q = toScr(v, x, y, 0); over = Math.min(over, q[1] - 4); foot = Math.max(foot, q[1]); }
+        at = [at[0], hangOver(bel, at[0], at[1], over, foot, size.w, size.h)];
+      } else if (bel.dataset.aboveLacks !== undefined) delete bel.dataset.aboveLacks;
       const k = canvas.clientWidth / Math.max(1, size.w);
       /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
       placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true }, undefined, { width: (bel.offsetParent as HTMLElement | null)?.clientWidth ?? canvas.clientWidth });
       if (bx === boxNow.current[0]) canvas.dataset.wmBox = anchorKey(a);
     }
-    /* 2026-12-25 (W8) — the next step's trace on the ground: its lane (with its rims) or a ring. */
+    /* 2026-12-25 (W8) — the next step's ring on the ground (2026-12-26: never a path). */
     const tr = traceNow.current, trEl = tr?.el.current ?? null;
     if (tr !== null && trEl !== null && !pausedRef.current) {
       const a = tr.target, k = canvas.clientWidth / Math.max(1, size.w);
-      const lane = a.kind === 'lane' ? scene.lanes.find((l) => l.section === a.id) : undefined;
-      const raw = a.kind === 'ring' ? ringPoints(a.x, a.y, a.r).flat() : lane !== undefined && lane.points.length >= 2 ? withRims(lane, pillarWidth) : [...a.ends];
+      const raw = ringPoints(a.x, a.y, a.r).flat();
       const pts: { x: number; y: number }[] = [];
       for (let i = 0; i + 1 < raw.length; i += 2) { const [sx, sy] = toScr(v, raw[i]!, raw[i + 1]!, 0); pts.push({ x: sx, y: sy }); }
       writeTrace(trEl, canvas, pts, k);
@@ -2157,12 +1900,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmGoal = goal ?? '';
     canvas.dataset.wmTasks = String(tasks?.size ?? 0);
     canvas.dataset.wmRoute = (route ?? []).join(' ');
-    canvas.dataset.wmFaint = (faint ?? []).join(' ');
     canvas.dataset.wmPlaying = play === null || play.t0 === Infinity ? '' : String(play.pb.id);
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion, guardians, wholeS, people, shelfDiscs]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, chosen, t, lit, portals, goal, tasks, focus, hoverMark, markStates, ways, stationWays, hubSets, lanesIx, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion, guardians, wholeS, people, shelfDiscs]);
 
   /* 2026-12-25 (the map at rest: 0 frames) — paused under the 3D map nothing is drawn, so no frame is asked for either (it followed
      every camera cut of the 3D map with an empty frame); coming back it draws at once (the `paused` effect below). */
@@ -2254,12 +1996,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const figureAt = (): { readonly target: RgTarget; readonly box: ScreenBox } | null => {
       const reach = touch ? GUARD_REACH.touch : GUARD_REACH.mouse;
       let best: { readonly target: RgTarget; readonly d: number; readonly box: ScreenBox } | null = null;
+      /* 2026-12-26 — one who is walking (to what is chosen, or home) never takes a tap from the tower right under the pointer. */
+      const passes = (i: number): boolean => (guards.current.poses[i]?.step ?? -1) >= 0 && regions.level > 0 && hit(x, y) !== null;
       const consider = (s: { readonly fx: number; readonly fy: number; readonly tx: number; readonly ty: number }, target: RgTarget): void => {
         const dx = s.tx - s.fx, dy = s.ty - s.fy, l2 = dx * dx + dy * dy, u = l2 < 1e-9 ? 0 : clamp01(((x - s.fx) * dx + (y - s.fy) * dy) / l2);
         const d = Math.hypot(x - s.fx - u * dx, y - s.fy - u * dy);
         if (d <= reach && (best === null || d < best.d)) best = { target, d, box: [Math.min(s.fx, s.tx) - 8, s.ty, Math.max(s.fx, s.tx) + 8, s.fy] };
       };
-      for (let i = 0; i < guardHitsN.current; i += 1) { const s = guardHits.current[i]!; consider(s, { kind: 'guardian', id: s.tower }); }
+      for (let i = 0; i < guardHitsN.current; i += 1) { const s = guardHits.current[i]!; if (!passes(s.i)) consider(s, { kind: 'guardian', id: s.tower }); }
       for (const s of peopleHits.current) consider(s, { kind: 'walker', id: s.id });
       const b = best as { readonly target: RgTarget; readonly box: ScreenBox } | null;
       return b === null ? null : { target: b.target, box: b.box };
@@ -2336,7 +2080,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-12-18 (round 4) — the map: roads only where they are drawn and tappable (a region of towers). */
     if (!regions.pickRoads) return null;
     const pp = regions.pathPick;
-    const i = nearestLane(lanesIx, gx, gy, 5 / v.s, (k) => (scene.lanes[k].deep && v.s < DEEP_FROM) || (!regions.faintLanes && !regions.lanesShown.has(scene.lanes[k].section)) || (regions.onPoint !== undefined && (pp === undefined || !pp.has(scene.lanes[k].section))));
+    const i = nearestLane(lanesIx, gx, gy, 5 / v.s, (k) => (regions.onPoint !== undefined && (pp === undefined || !pp.has(scene.lanes[k].section))));
     return i < 0 ? null : scene.lanes[i].section;
   };
 
@@ -2414,8 +2158,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
             if (sign) request();
           }
         }
-        const lane = id === null && mark === null ? hitLane(p.x, p.y) : null;
-        if (lane !== hoverLane) setHoverLane(lane);
         if (id !== hoverPlace) setHoverPlace(id);
       }
       return;
@@ -2658,7 +2400,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
         <canvas ref={canvasRef} className={`cg-wm-canvas${paused ? ' is-hidden' : ''}`} tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
-          onPointerLeave={(e) => { if (regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } setHoverLane(null); setHoverMark(null); setHoverPlace(null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" data-world-paused={paused ? '1' : ''} />
+          onPointerLeave={(e) => { if (regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } setHoverMark(null); setHoverPlace(null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" data-world-paused={paused ? '1' : ''} />
         {over}
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
         {/* 2026-11-24 — geführt: nichts lässt sich bewegen oder anklicken (ein Schild über dem Bild). */}
@@ -2706,12 +2448,5 @@ export function TowerButtons({ buttons }: { readonly buttons: readonly TowerButt
       ))}
     </>
   );
-}
-
-/** Der Rahmen einer Linie auf dem Schirm (mit Rand). */
-function boxOf(pts: readonly number[], pad: number): { x0: number; y0: number; x1: number; y1: number } {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
-  return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
 }
 

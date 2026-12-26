@@ -22,7 +22,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { declutterAbove, placeAbove } from '../../../ui/above';
-import { anchorKey, boxOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
+import { anchorKey, boxOver, clearRing, hangOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
@@ -36,6 +36,7 @@ import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
 import { BANNER_MIN_PX, BANNER_POLE, PLAZA_R } from './m3Banner';
 import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { WAY_W } from './m3Own';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
@@ -80,7 +81,7 @@ export interface Map3DProps {
   /** 2026-12-24/25 (the owner) — at rest, the names of the towers (close up) or regions in the middle of the picture, nearest first
    *  (placed the same way; one that would cover a nearer one, the box or the arrow waits hidden). */
   readonly names?: readonly MapBoxAt[];
-  /** 2026-12-25 (W8, the owner) — the one next step traced on the ground (a path or a ring), written after every drawn frame. */
+  /** 2026-12-25 (W8, the owner) — the ring of the one next step on the ground, written after every drawn frame. */
   readonly trace?: MapTrace | null;
   /** 2026-12-24 (order §5) — the paths that answer a tap now (the chosen tower's own); absent or empty: no path is a target. */
   readonly pathPick?: ReadonlySet<string>;
@@ -198,6 +199,8 @@ export interface Map3DStoryHandle extends Map3DHandle {
   groundAt(sx: number, sy: number): readonly [number, number] | null;
   /** Slide the camera so this ground point stands in the middle — the zoom, the turn and the tilt kept (a tap never zooms out). */
   slideTo(x: number, y: number): void;
+  /** 2026-12-26 — a box over the map changed its size: one frame places it over its thing again. */
+  placeBoxes(): void;
 }
 
 export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(props, ref) {
@@ -797,18 +800,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (names.length > 0) declutterAbove(names.map((nm) => nm.el.current), [P.current.box?.el.current ?? null, P.current.arrow?.el.current ?? null]);
     placeTrace(now, M);
   }
-  /** The next step's trace: its lane's ribbon (or its two ends) or a ring, on the ground; behind the camera the line breaks. */
+  /** The next step's ring on the ground; behind the camera the line breaks. */
   function placeTrace(now: number, M: CamMatrices): void {
     const tr = P.current.trace ?? null, el = tr?.el.current ?? null, m = model.current, st = stage.current;
     if (tr === null || el === null || m === null || st === null) return;
     const v = vp.current, amp = ampNow(now), a = tr.target;
     const at = (x: number, y: number) => { const q = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); return q.w > 0 ? q : null; };
-    const pts: ({ x: number; y: number } | null)[] = [];
-    if (a.kind === 'lane') {
-      const rb = m.input.ribbons.find((r) => r.key === `lane:${a.id}`);
-      if (rb !== undefined && rb.points.length >= 4) for (let i = 0; i + 1 < rb.points.length; i += 2) pts.push(at(rb.points[i]!, rb.points[i + 1]!));
-      else pts.push(at(a.ends[0], a.ends[1]), at(a.ends[2], a.ends[3]));
-    } else for (const [x, y] of ringPoints(a.x, a.y, a.r)) pts.push(at(x, y));
+    const pts = ringPoints(a.x, a.y, a.r).map(([x, y]) => at(x, y));
     writeTrace(el, st, pts);
   }
   function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
@@ -816,12 +814,15 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (bx === null || el === null || m === null || st === null) return;
     const v = vp.current, amp = ampNow(now), a = bx.anchor;
     let p: { x: number; y: number; w: number } | null = null;
+    /* 2026-12-26 — its middle on the ground (the circle that stays free, `clearRing`) and the highest of who stands round it. */
+    let mid: { readonly x: number; readonly y: number } | null = null, over = Infinity;
     if (a.kind === 'home') {
       const b = m.input.buildings.find((x) => x.kind === 'start') ?? m.input.hubs.find((x) => x.key === '~start');
-      if (b !== undefined) p = projectGround(M, v, b.x, b.y, groundAt(m, b.x, b.y, amp) + TOWER_CAP * 2);
+      if (b !== undefined) { mid = b; p = projectGround(M, v, b.x, b.y, groundAt(m, b.x, b.y, amp) + TOWER_CAP * 2); }
     } else if (a.kind === 'tower') {
       const tw = m.towers.get(a.id);
       if (tw !== undefined) {
+        mid = tw;
         const top = groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP;
         p = projectGround(M, v, tw.x, tw.y, top);
         /*
@@ -849,20 +850,29 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (sw !== undefined) { const { foot, head } = walkerOnScreen(sw, now, M); const top = walkerTop(sw, head); p = { x: top.x, y: top.y, w: Math.min(foot.w, head.w) }; }
       else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 4);
     } else if (a.kind === 'lane') {
-      const rb = m.input.ribbons.find((r) => r.key === `lane:${a.id}`);
-      if (rb !== undefined && rb.points.length >= 4) { const k = Math.floor(rb.points.length / 4) * 2; const x = rb.points[k]!, y = rb.points[k + 1]!; p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); }
+      const ln = m.input.laneLines?.get(a.id);
+      if (ln !== undefined && ln.length >= 4) { const k = Math.floor(ln.length / 4) * 2; const x = ln[k]!, y = ln[k + 1]!; p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); }
       else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 1);
     } else {
       p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 2);
+      mid = a;
       /* 2026-12-26 — the guardians gathered round a chosen centre stand under its box, never behind it (as far as the box is wide). */
       const half = el.offsetWidth / 2 + 12, up = guardDraw.current.height * GUARD_TOP;
-      let over = p.y;
+      over = p.y;
       for (const s of guards.current.standRound(a.x, a.y)) {
         const q = projectGround(M, v, s.x, s.y, groundAt(m, s.x, s.y, amp) + up);
         if (q.w > 0 && Math.abs(q.x - p.x) < half) over = Math.min(over, q.y - LIGHTS_UP - 14);
       }
-      if (over < p.y) p = { ...p, y: boxOver(p.x, p.y, over, el.offsetWidth, el.offsetHeight, v.w) };
+      if (a.clear === undefined && over < p.y) p = { ...p, y: boxOver(p.x, p.y, over, el.offsetWidth, el.offsetHeight, v.w) };
     }
+    /* 2026-12-26 (the owner: the centre, or the tower, "fully available to see it") — above the far rim of its rings, too. */
+    const ring = p === null || p.w <= 0 || mid === null ? [] : clearRing(a, mid.x, mid.y);
+    if (p !== null && ring.length > 0) {
+      let foot = p.y;
+      over = Math.min(over, p.y);
+      for (const [x, y] of ring) { const q = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); if (q.w > 0) { over = Math.min(over, q.y - 4); foot = Math.max(foot, q.y); } }
+      p = { ...p, y: hangOver(el, p.x, p.y, over, foot, v.w, v.h) };
+    } else if (el.dataset.aboveLacks !== undefined) delete el.dataset.aboveLacks;
     /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
     placeAbove(el, p === null ? null : { ...inParent(el, st, p.x, p.y), on: p.w > 0 }, undefined, { width: (el.offsetParent as HTMLElement | null)?.clientWidth ?? st.clientWidth });
     if (bx === P.current.box) st.dataset.m3Box = anchorKey(a);
@@ -896,11 +906,18 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const v = vp.current;
     /* 2026-12-24 (GUARDIANS-ORDER §3): a guardian — the nearest within reach of his body and lights (feet to the lights' top). While they
        stand gathered round a region's middle (a challenge) he goes before its name (`guardiansFirst`); else after the names. */
+    const pk = pickIndexNow(now);
+    const ray = rayAt(M, v, x, y);
+    const amp = ampNow(now);
+    let under: ReturnType<typeof raycast> | undefined;
+    const hitNow = (): ReturnType<typeof raycast> => (under === undefined ? (under = pk === null ? null : raycast(pk.index, m.terrain, amp, pk.hMax, ray.o, ray.d, M.far)) : under);
+    /* 2026-12-26 — one who is walking (to what is chosen, or home) never takes a tap from the tower right under the pointer. */
+    const passes = (i: number): boolean => (guards.current.poses[i]?.step ?? -1) >= 0 && hitNow()?.proxy?.target.kind === 'tower';
     const guardNear = (): { readonly id: string; readonly d: number; readonly box: ScreenBox } | null => {
       let g: { readonly id: string; readonly d: number; readonly box: ScreenBox } | null = null;
       for (let i = 0, reach = touch ? GUARD_REACH.touch : GUARD_REACH.mouse; i < guardN.current; i += 1) {
         const s = guardSpots.current[i]!, d = walkerPxDistance({ x: s.fx, y: s.fy }, { x: s.tx, y: s.ty }, x, y);
-        if (d <= reach && (g === null || d < g.d)) g = { id: s.tower, d, box: [Math.min(s.fx, s.tx) - 8, s.ty, Math.max(s.fx, s.tx) + 8, s.fy] };
+        if (d <= reach && (g === null || d < g.d) && !passes(s.i)) g = { id: s.tower, d, box: [Math.min(s.fx, s.tx) - 8, s.ty, Math.max(s.fx, s.tx) + 8, s.fy] };
       }
       return g;
     };
@@ -935,10 +952,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (guard !== null && (walker === null || guard.d < walker.d)) return { target: { kind: 'guardian', id: guard.id }, box: guard.box };
     if (walker !== null && walker.d <= (touch ? WALKER_CLOSE.touch : WALKER_CLOSE.mouse)) return walkerHit!;
     /* 2 Things standing on the ground (raycast). */
-    const pk = pickIndexNow(now);
-    const ray = rayAt(M, v, x, y);
-    const amp = ampNow(now);
-    const hit = pk === null ? null : raycast(pk.index, m.terrain, amp, pk.hMax, ray.o, ray.d, M.far);
+    const hit = hitNow();
     if (walkerHit !== null && hit?.kind !== 'proxy') return walkerHit;
     /* 2026-12-19 (owner, evening, point 9): the ray meets the sea before any land (`waterUnder`: the rendered ground's height against
        the water plane) → water: nothing is picked, no tolerance reaches across the coast; the map takes it as one level up. */
@@ -962,26 +976,27 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     /*
       3 Paths — 2026-12-24 (order §5 "paths can be tapped only from a tower"): no connector is a target; a lane or a route only while it is
       one of the chosen tower's own paths (`pathPick`), with a small reach beside the line. Without a chosen tower the tap goes to the ground.
+      2026-12-26: the ways are part of the ground — a lane answers along its own line (`laneLines`); the ribbons are the station look's.
     */
     const pp = P.current.pathPick;
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h);
     let bestR: { d: number; target: M3Target; rank: number } | null = null;
-    for (const rb of pp === undefined || pp.size === 0 ? [] : m.input.ribbons) {
-      if (rb.target === null) continue;
-      const tid = rb.target.kind === 'lane' || rb.target.kind === 'route' ? rb.target.id : null;
-      if (tid === null || !pp!.has(tid)) continue;
+    const tryLine = (line: readonly number[], width: number, rank: number, target: M3Target): void => {
       const pts: [number, number][] = [];
-      for (let i = 0; i + 1 < rb.points.length; i += 2) {
-        const p = projectGround(M, v, rb.points[i]!, rb.points[i + 1]!, groundAt(m, rb.points[i]!, rb.points[i + 1]!, amp) + 0.4);
+      for (let i = 0; i + 1 < line.length; i += 2) {
+        const p = projectGround(M, v, line[i]!, line[i + 1]!, groundAt(m, line[i]!, line[i + 1]!, amp) + 0.4);
         if (p.w > 0) pts.push([p.x, p.y]);
       }
-      if (pts.length < 2) continue;
+      if (pts.length < 2) return;
       const d = polyDist(pts, x, y);
-      const widthPx = rb.width / Math.max(1e-6, pxK * c3dist());
-      const reach = Math.max(widthPx / 2, 2) + (touch ? 4 : 2);
-      if (d <= reach && (bestR === null || rb.rank > bestR.rank || (rb.rank === bestR.rank && d < bestR.d))) bestR = { d, target: rb.target, rank: rb.rank };
+      const reach = Math.max(width / Math.max(1e-6, pxK * c3dist()) / 2, 2) + (touch ? 4 : 2);
+      if (d <= reach && (bestR === null || rank > bestR.rank || (rank === bestR.rank && d < bestR.d))) bestR = { d, target, rank };
+    };
+    if (pp !== undefined && pp.size > 0) {
+      if (m.input.ways !== undefined) for (const id of pp) { const ln = m.input.laneLines?.get(id); if (ln !== undefined) tryLine(ln, WAY_W.walked, 0, { kind: 'lane', id }); }
+      for (const rb of m.input.ribbons) if (rb.target !== null && (rb.target.kind === 'lane' || rb.target.kind === 'route') && pp.has(rb.target.id)) tryLine(rb.points, rb.width, rb.rank, rb.target);
     }
-    if (bestR !== null) return { target: bestR.target, box: [x - 10, y - 10, x + 10, y + 10] };
+    if (bestR !== null) return { target: (bestR as { target: M3Target }).target, box: [x - 10, y - 10, x + 10, y + 10] };
     /* 5 The ground. */
     /* Feedback 2026-12-19 (point 10): the towerless coastal margin is shore — like the water, one level up (no region spreads onto it). */
     if (hit?.kind === 'ground') return { target: { kind: 'ground', x: hit.x, y: hit.y, ...(isShore(m, hit.x, hit.y) ? { water: true } : {}) }, box: [x - 6, y - 6, x + 6, y + 6] };
@@ -1046,8 +1061,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (tw === undefined) return null;
       p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
     } else {
-      /* 2026-12-25: a lane's own line (the ribbons are strands of the trails now). */
-      const pts = m.input.laneLines?.get(id) ?? m.input.ribbons.find((r) => r.key === `lane:${id}` || r.paths?.includes(id) === true)?.points;
+      /* 2026-12-25: a lane's own line. */
+      const pts = m.input.laneLines?.get(id) ;
       if (pts === undefined || pts.length < 2) return null;
       const k = Math.floor(pts.length / 4) * 2;
       const x = pts[k]!, y = pts[k + 1]!;
@@ -1165,7 +1180,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     },
     moving: () => gesture.current !== null || flight.current !== null,
     flyLeft: () => { const f = flight.current; return f === null ? 0 : Math.max(0, f.t0 + f.ms - performance.now()); },
-    slideTo: (x: number, y: number) => { const c = cam.current; if (c !== null) flyToCam({ ...c, x, y }); }
+    slideTo: (x: number, y: number) => { const c = cam.current; if (c !== null) flyToCam({ ...c, x, y }); },
+    placeBoxes: () => kick()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 

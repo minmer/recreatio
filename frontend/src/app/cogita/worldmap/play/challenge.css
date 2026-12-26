@@ -27,6 +27,9 @@
 .cg-ch-gone.cg-ch-gone { position: fixed; margin: 0; max-width: none; pointer-events: none; }
 /* Touch: every answer of the card at least 44 px high here (the card is the ordinary one). */
 .cg-ch-card .cg-option, .cg-ch-card .cg-next { min-height: 2.75rem; }
+/* 2026-12-26 — what stays at the panel's foot stands above its soft edge (ui/softEdges.ts), never in it. */
+.wk-edges .cg-answer > .cg-answer-actions { bottom: var(--wk-edge-foot); background: linear-gradient(to bottom, transparent, var(--wk-surface) var(--wk-space-2)); }
+.wk-edges .cg-answer .cg-next, .wk-edges .cg-answer > .cg-check { bottom: calc(var(--wk-edge-foot) + var(--wk-space-2)); }
 .cg-ch-line { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
 
 /* The small figure (the talk's end panel). */
@@ -85,7 +88,7 @@
 .cg-ch-choice-group.is-on { border-color: var(--wk-line-strong); background: var(--wk-sunk); }
 .cg-ch-choice-gname { font-size: var(--wk-text-md); overflow-wrap: anywhere; }
 /* "Start" stays in reach: on a short screen the choice scrolls in the card's place, its buttons stay at the foot. */
-.cg-ch-choice .cg-ch-buttons { position: sticky; bottom: 0; z-index: 1; padding: var(--wk-space-2) 0 var(--wk-space-1); background: var(--wk-surface); }
+.cg-ch-choice .cg-ch-buttons { position: sticky; bottom: var(--wk-edge-foot, 0px); z-index: 1; padding: var(--wk-space-2) 0 var(--wk-space-1); background: var(--wk-surface); }
 
 /* The group bar over the arena (`GroupBar`): the line, and one segment per group (sideways scrolling on a narrow screen). */
 .cg-ch-groups { display: grid; gap: var(--wk-space-1); justify-items: center; min-width: 0; padding: var(--wk-space-2) var(--wk-space-3) 0; }

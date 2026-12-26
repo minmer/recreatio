@@ -48,7 +48,6 @@ interface MapDraw {
   readonly tasks: ReadonlySet<string> | null;
   /** Unter dem Bild der Karte (der Weg Schritt für Schritt). */
   readonly under: ReactNode;
-  readonly hiddenLanes: ReadonlySet<string> | null;
 }
 
 /** Was ein Modus unterdrückt (für die anderen und für die Karte). */
@@ -150,7 +149,7 @@ interface ComposedModes {
   readonly intercept: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
 }
 
-const DRAW_KEYS: readonly (keyof MapDraw)[] = ['lit', 'goal', 'tasks', 'under', 'hiddenLanes'];
+const DRAW_KEYS: readonly (keyof MapDraw)[] = ['lit', 'goal', 'tasks', 'under'];
 const has = (o: object | undefined, key: string): boolean => o !== undefined && Object.prototype.hasOwnProperty.call(o, key);
 const shown = (b: ReactNode): boolean => b !== undefined && b !== null && b !== false;
 

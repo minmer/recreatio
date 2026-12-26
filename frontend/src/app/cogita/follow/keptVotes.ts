@@ -61,7 +61,7 @@ function tidy(now: number): void {
   } catch { /* nothing to tidy */ }
 }
 
-export interface Counted { readonly index: number; readonly card: Card; readonly given: unknown }
+export interface Counted { readonly index: number; readonly card: Card; readonly given: unknown; /** When it was shown (clock of the service, ms). */ readonly at: number }
 
 /**
  * WHAT IS TO BE DONE WITH THE OWN ANSWERS (pure): `count` — shown, and the first round of a question about a tower; `settled` — every answer
@@ -71,7 +71,7 @@ export function votesToCount(opened: readonly Opened[], sent: ReadonlyMap<number
   const questions = new Map(bodies<LessonQuestionEvent>(opened, 'question').map((q) => [q.body.index, q.body] as const));
   const polls = new Set(bodies<LessonPollEvent>(opened, 'poll').map((p) => p.body.index));
   const over = new Set(bodies<{ index: number }>(opened, 'pollend').map((p) => p.body.index));
-  const reveals = new Map(bodies<LessonRevealEvent>(opened, 'reveal').map((r) => [r.body.index, r.body] as const));
+  const reveals = new Map(bodies<LessonRevealEvent>(opened, 'reveal').map((r) => [r.body.index, r] as const));
   const count: Counted[] = [];
   const done: number[] = [];
   for (const [index, given] of sent) {
@@ -80,13 +80,25 @@ export function votesToCount(opened: readonly Opened[], sent: ReadonlyMap<number
     const reveal = reveals.get(index);
     if (q !== undefined && reveal !== undefined) {
       done.push(index);
-      if (q.round <= 1 && q.predict !== true && (reveal.card.about ?? []).length > 0) count.push({ index, card: reveal.card, given });
+      if (q.round <= 1 && q.predict !== true && (reveal.body.card.about ?? []).length > 0) count.push({ index, card: reveal.body.card, given, at: Date.parse(reveal.event.createdAt) || 0 });
     } else if (polls.has(index) && over.has(index)) done.push(index);
   }
   return { count, settled: done };
 }
 
-interface Learns { record: (card: Card, correctness: number, extras?: { via?: string; given?: string }) => unknown }
+/** The pupil's learner, as far as it is needed here (`../learn.ts` `Learner`). */
+interface Learns {
+  readonly progress: { readonly answers: ReadonlyMap<string, { readonly key: string; readonly via?: string; readonly at: number }> };
+  record: (card: Card, correctness: number, extras?: { via?: string; given?: string }, at?: number) => unknown;
+  flush: () => Promise<unknown>;
+}
+
+/** The same answer is known by its question, its lesson and the moment it was shown (two devices, two readings of the clock: a few seconds). */
+const SAME_MOMENT = 5000;
+export const countedBefore = (answers: Iterable<{ readonly key: string; readonly via?: string; readonly at: number }>, key: string, via: string, at: number): boolean => {
+  for (const a of answers) if (a.key === key && a.via === via && Math.abs(a.at - at) < SAME_MOMENT) return true;
+  return false;
+};
 
 /** A "no" of the service that stays a no; anything else (no network, a busy service) is tried again. */
 const refused = (e: unknown): boolean => {
@@ -184,14 +196,25 @@ export function useKeptVotes({ sessionId, epoch, sessionKey, participant, device
     })();
   }, [participant, device, offset, sessionKey, epoch]);
 
-  /* What was shown counts — once the pupil's learner is here. */
+  /*
+    What was shown counts — once the pupil's learner is here. It is looked after only when the learner has put it away (`flush`: sent, or
+    waiting in this browser): loaded again in between, it is counted then, and what was counted already is recognised.
+  */
+  const counting = useRef(new Set<number>());
   useEffect(() => {
     if (!loaded) return;
     const now = votesToCount(opened, sent, settled);
-    if (now.settled.length === 0 || (now.count.length > 0 && learner === null)) return;
-    for (const one of now.count) learner!.record(one.card, correct(one.card, one.given), { via: sessionId, given: givenTextSafe(one.card, one.given) });
-    setSettled((was) => new Set([...was, ...now.settled]));
-  }, [loaded, opened, sent, settled, learner, sessionId]);
+    const settle = (list: readonly number[]) => { if (list.length > 0) setSettled((was) => new Set([...was, ...list])); };
+    settle(now.settled.filter((i) => !now.count.some((c) => c.index === i)));
+    const fresh = now.count.filter((c) => !counting.current.has(c.index));
+    if (learner === null || fresh.length === 0) return;
+    for (const one of fresh) {
+      counting.current.add(one.index);
+      const at = one.at === 0 ? Date.now() : one.at - offset;
+      if (!countedBefore(learner.progress.answers.values(), one.card.key, sessionId, at)) learner.record(one.card, correct(one.card, one.given), { via: sessionId, given: givenTextSafe(one.card, one.given) }, at);
+    }
+    void learner.flush().then(() => settle(fresh.map((c) => c.index)), (e: unknown) => { console.warn('follow: the answers of the lesson wait in this window', e); });
+  }, [loaded, opened, sent, settled, learner, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* The lesson is over: a vote that was never shown stays uncounted, as in every lesson — nothing is waited for any longer. */
   useEffect(() => {

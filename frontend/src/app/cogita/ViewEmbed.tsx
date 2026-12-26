@@ -18,7 +18,7 @@ import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 
 export function ViewEmbed({ viewId, libraryId }: { viewId: string; libraryId: string }) {
-  const { lib } = usePageBase(libraryId);
+  const { lib } = usePageBase(libraryId, undefined, viewId);
   /* Lebendig: ändert jemand die Baza in diesem Tab (Nauka), holt der Widok den Stand vom Dienst nach. */
   useEffect(() => {
     if (lib == null) return undefined;

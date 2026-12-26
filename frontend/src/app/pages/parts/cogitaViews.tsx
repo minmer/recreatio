@@ -137,7 +137,7 @@ function TeacherLink({ library, area }: { library: string; area: string | null }
  */
 export function RevisionView({ config, ctx }: { config: RevisionConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.revision);
   /*
    * 2026-11-01 — „NASTĘPNA LEKCJA": der Baustein stellt sich auf die Powtórka um, die die gelaufene nennt (`next`) — mit
    * ihrem Bereich für die Antworten, ihren Karten, ihrem Namen; die Seite neu geladen, gilt wieder die eingestellte.
@@ -207,7 +207,7 @@ export function RevisionView({ config, ctx }: { config: RevisionConfig; ctx: Par
 /** Ein Przebieg der Baza wiedzy selbst — Schritte, Fragen und Dateien aus ihren Einträgen. */
 export function FlowView({ config, ctx }: { config: FlowConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.flow);
   const who = usePageLearner(lib, answersArea(config.answers));
   const learner = who.learner;
   const [view, setView] = useState<'play' | 'stats' | null>(null);
@@ -365,7 +365,7 @@ export function EntityCardView({ config, ctx }: { config: EntityConfig; ctx: Par
   const subject = useEntitySubject();
   const library = config.library !== '' ? config.library : subject?.library ?? '';
   const entry = config.entry !== '' ? config.entry : subject !== null && subject.library === library ? subject.chosen ?? '' : '';
-  const { lib, ctx: cg } = usePageBase(library);
+  const { lib, ctx: cg } = usePageBase(library, undefined, entry);
   if (entry === '' && subject !== null) return <><Head title={config.title || t('moduleDataCogita.v.entry')} /><p className="wk-card-muted">{t('moduleDataCogita.v.pickEntryTop')}</p></>;
   if (entry === '' || library === '') return <><Head title={config.title || t('moduleDataCogita.v.entry')} /><p className="wk-card-muted">{t('moduleDataCogita.v.pickEntry')}</p></>;
   if (lib == null || cg === null) return <Closed title={config.title || t('moduleDataCogita.v.entry')} lib={lib} />;
@@ -483,7 +483,7 @@ export function TopicExplorerView({ config }: { config: TopicsConfig; ctx: PartC
 /** Die Karte des Wissens einer Powtórka — aus den Einträgen der Baza selbst, im eigenen Nebel. */
 export function KnowledgeMapView({ config, ctx }: { config: MapConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.revision);
   const learner = usePageLearner(lib, answersArea(lib?.docs('revision').find((e) => e.id === config.revision)?.data.storageAreaId)).learner;
   const [chosen, setChosen] = useState<string | null>(null);
   const [learning, setLearning] = useState<string | null>(null);
@@ -644,7 +644,7 @@ function SeatLearn({ seat, config, tall }: { seat: SeatView; config: SeatLearnCo
  */
 function SeatLearnOffice({ config, row, subject }: { config: SeatLearnConfig; row: DeskRow; subject: EntrySubject }) {
   const t = useT();
-  const { lib } = usePageBase(config.library);
+  const { lib } = usePageBase(config.library, undefined, config.revision);
   const rename = useRename(lib);
   const scope = useScope(lib, config.revision, rename);
   const all = useAsync(lib == null || config.revision !== '' ? null : () => lib.cards('learn').then((r) => r.cards), [lib, lib?.revision, config.revision]);
@@ -718,7 +718,7 @@ const NO_FEED: ReadonlySet<string> = new Set(['feed']);
 
 /** Was die Bausteine „Punkty i seria" und „Statystyki na żywo" teilen: Baza, Lernender, Regel des Ortes (der Seite gemeldet), Umfang. */
 function usePlace(config: RewardsConfig) {
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.revision);
   const who = usePageLearner(lib);
   const rules = usePlaceRules(lib, config.rewards);
   usePlaceRewards(lib?.libraryId ?? null, lib == null ? null : rules);

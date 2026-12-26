@@ -35,7 +35,7 @@ import { isOffline } from '../core/reach';
 import { keepsKey, WorkspaceError, type Who } from '../core/session';
 import { loadLibraries, openLibraries, type LibraryRow } from '../library/library';
 import { storeOf, type LibraryStore } from '../library/libraryStore';
-import { classOfBase } from './classes/classes';
+import { classFor } from './worlds/leadOn';
 import { keepSealedFile, loadFiles } from './files';
 import { holderOfMe, targetFor } from './holders';
 import { intakeOf, Learner } from './learn';
@@ -256,7 +256,7 @@ async function walk(who: Who, me: Me, base: Base, want: { readonly films: boolea
   set('progress', { status: 'now' });
   const holder = holderOfMe(me);
   /* Where the answers go is asked while there is a network: without one the copy says it (the class, its intake, the own area). */
-  await targetFor(lib, holder, base.writes ? null : await classOfBase(base.libraryId));
+  await targetFor(lib, holder, base.writes ? null : await classFor(lib));
   for (const doc of lib.docs('revision')) if (typeof doc.data.storageAreaId === 'string' && doc.data.storageAreaId !== '') await intakeOf(doc.data.storageAreaId);
   const learner = new Learner(base.libraryId, holder, null);
   await along(learner, lib);

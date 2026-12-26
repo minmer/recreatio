@@ -430,6 +430,7 @@
     "tour": "Rozpocznij wprowadzenie"
   },
   "invite": {
+    "here": "Tutaj",
     "start": "Zacznij tutaj",
     "teacher": "Tutaj: od nauczyciela",
     "resumeStory": "Tutaj: słuchaj dalej",
@@ -499,6 +500,14 @@
     "conquerWorldSub": "jego strażnicy przychodzą grupami"
   },
   "know": {
+    "warns": {
+      "day": "Wiedza blednie: powtórz w ciągu doby, inaczej wieża upadnie.",
+      "later": "Wiedza blednie: powtórz, zanim wieża upadnie."
+    },
+    "star": {
+      "full": "W pełni zdobyta",
+      "open": "Jeszcze nie w pełni: brakuje rundy, w której każda odpowiedź od razu jest dobra."
+    },
     "firm": "pewne: {count}",
     "due": "do powtórki: {count}",
     "unknown": "nieznane: {count}",

@@ -388,6 +388,7 @@
     "tour": "Start the introduction"
   },
   "invite": {
+    "here": "Here",
     "start": "Start here",
     "teacher": "Here: from your teacher",
     "resumeStory": "Here: go on listening",
@@ -451,6 +452,14 @@
     "conquerWorldSub": "its guardians come in groups"
   },
   "know": {
+    "warns": {
+      "day": "Your knowledge is fading: repeat it within a day, or the tower falls.",
+      "later": "Your knowledge is fading: repeat it before the tower falls."
+    },
+    "star": {
+      "full": "Fully won",
+      "open": "Not fully won yet: one round with every answer right the first time is missing."
+    },
     "firm": "{count} firm",
     "due": "{count} to repeat",
     "unknown": "{count} not known",

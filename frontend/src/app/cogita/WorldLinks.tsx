@@ -29,6 +29,7 @@ import { spacingFor } from './spacing';
 import { KNOWN } from './knowness';
 import type { Card } from './cardBasics';
 import type { CogitaLibrary, WorldRef } from './store';
+import { useStands } from './worlds/leadOn';
 import {
   crossOf, crossRefsIn, crossText, openWorld, readableBases, refOfTarget, resolveCross, summaryOf, withWorld, handleOfLib,
   type CrossFound, type CrossRef, type CrossTarget, type WorldStatus
@@ -69,12 +70,6 @@ export function useWorlds(handles: readonly string[]): ReadonlyMap<string, World
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib, me, key, worldsKey]);
   return map;
-}
-
-/** Eine einzige Welt. */
-export function useWorld(handle: string | null): WorldHere {
-  const all = useWorlds(handle === null ? [] : [handle]);
-  return handle === null ? LOADING : all.get(handle) ?? LOADING;
 }
 
 const wordsOf = (ctx: CogitaCtx | null): WorldWords => worldWords(ctx === null ? 'pl' : baseLang(ctx.lib));
@@ -143,11 +138,27 @@ interface Resolved {
 /** Die Verweise in andere Welten, aufgelöst — `null`, solange eine Welt noch öffnet. */
 export function useCrossTargets(refs: readonly CrossFound[]): readonly Resolved[] | null {
   const worlds = useWorlds(refs.map((r) => r.handle));
-  if (refs.some((r) => (worlds.get(r.handle) ?? LOADING).status === 'loading')) return null;
-  return refs.map((ref) => {
-    const here = worlds.get(ref.handle) ?? LOADING;
-    return { ref, here, target: here.lib === null ? null : resolveCross(here.lib, ref.ref) };
-  });
+  const settle = useSettled(refs, worlds);
+  if (settle === null) return null;
+  return refs.map((ref) => ({ ref, ...settle(ref) }));
+}
+
+/** Welt und Ziel eines Verweises — auch wenn das Ding inzwischen in einer anderen Welt steht (4d, `worlds/leadOn.ts`). `null`: noch unterwegs. */
+function useSettled(refs: readonly CrossRef[], worlds: ReadonlyMap<string, WorldHere>): ((ref: CrossRef) => { readonly here: WorldHere; readonly target: CrossTarget | null }) | null {
+  const me = useContext(CogitaContext)?.me ?? null;
+  const moved = useStands(refs.map((r) => ({ key: crossText(r), lib: worlds.get(r.handle)?.lib ?? null, ref: r.ref })), me);
+  if (moved.asking || refs.some((r) => (worlds.get(r.handle) ?? LOADING).status === 'loading')) return null;
+  return (ref) => {
+    const here = worlds.get(ref.handle) ?? LOADING, now = moved.of.get(crossText(ref));
+    if (now !== undefined && here.world !== null) return { here: { ...here, lib: now.lib, world: { ...here.world, id: now.lib.libraryId, name: now.name || here.world.name } }, target: now.target };
+    return { here, target: here.lib === null ? null : resolveCross(here.lib, ref.ref) };
+  };
+}
+/** Ein einziger Verweis; solange unterwegs: `loading`. */
+function useCross(cross: CrossRef | null): { readonly here: WorldHere; readonly target: CrossTarget | null } {
+  const refs = useMemo(() => (cross === null ? [] : [cross]), [cross?.handle, cross?.ref]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settle = useSettled(refs, useWorlds(refs.map((r) => r.handle)));
+  return cross === null || settle === null ? { here: LOADING, target: null } : settle(cross);
 }
 
 /**
@@ -228,9 +239,8 @@ export function WorldCard({ cross, world, name, target, state, W, onEnter }: { c
 export function CrossLink({ token, label }: { token: string; label: ReactNode }) {
   const ctx = useContext(CogitaContext);
   const cross = crossOf(token);
-  const here = useWorld(cross?.handle ?? null);
+  const { here, target } = useCross(cross);
   const W = wordsOf(ctx);
-  const target = cross === null || here.lib === null ? null : resolveCross(here.lib, cross.ref);
   const text = label ?? target?.title ?? cross?.ref ?? token;
   if (cross === null || target === null || here.lib === null) {
     const off = here.status !== 'loading' && ctx?.writes === true;
@@ -260,9 +270,8 @@ export function CrossDetourStep({ cross, label, holder, W, next, onExit, onEnter
   onEnter: (world: CogitaLibrary, name: string, flowId: string) => void;
 }) {
   const ctx = useContext(CogitaContext);
-  const here = useWorld(cross.handle);
+  const { here, target } = useCross(cross);
   const WW = wordsOf(ctx);
-  const target = here.lib === null ? null : resolveCross(here.lib, cross.ref);
   const flow = target !== null && target.kind === 'flow' ? target : null;
   const targets = useMemo(() => (flow === null ? [] : [flow]), [flow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const standing = useWorldStanding(here.lib, holder, targets, WW);
@@ -525,13 +534,13 @@ export function useBrokenWorldLinks(): readonly BrokenLink[] | null {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib, lib?.revision]);
-  const worlds = useWorlds(all.map((x) => x.ref.handle));
+  const settle = useSettled(all.map((x) => x.ref), useWorlds(all.map((x) => x.ref.handle)));
   if (all.length === 0) return [];
-  if (all.some((x) => (worlds.get(x.ref.handle) ?? LOADING).status === 'loading')) return null;
+  if (settle === null) return null;
   return all.flatMap((x): BrokenLink[] => {
-    const here = worlds.get(x.ref.handle) ?? LOADING;
+    const { here, target } = settle(x.ref);
     const world = here.world?.name ?? `@${x.ref.handle}`;
     if (here.status === 'unknown' || here.status === 'unreadable') return [{ ...x, why: here.status, world }];
-    return here.lib !== null && resolveCross(here.lib, x.ref.ref) === null ? [{ ...x, why: 'broken', world }] : [];
+    return here.lib !== null && target === null ? [{ ...x, why: 'broken', world }] : [];
   });
 }

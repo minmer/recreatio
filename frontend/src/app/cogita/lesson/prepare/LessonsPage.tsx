@@ -32,13 +32,13 @@ import './prepare.css';
 /** From so many stories on there is a field to find one. */
 const FIND_FROM = 9;
 
-export function LessonsPage({ trail, go }: { trail: readonly string[]; go: (...tail: string[]) => void }) {
+export function LessonsPage({ trail }: { trail: readonly string[] }) {
   const t = useT();
   const { me } = useCtx();
   const whom = useWhom();
   if (me === null) return <p className="wk-lede">{t('cogitaLessons.needAccount')}</p>;
   if (whom === null) return <Loading />;
-  return trail[0] === undefined ? <Overview whom={whom} /> : <PreparePage key={trail[0]} trail={trail} whom={whom} go={go} />;
+  return trail[0] === undefined ? <Overview whom={whom} /> : <PreparePage key={trail[0]} trail={trail} whom={whom} />;
 }
 
 function Overview({ whom }: { whom: readonly WhomArea[] }) {

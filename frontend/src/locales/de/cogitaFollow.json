@@ -59,7 +59,9 @@
     "bannerExplore": "Selbst erkunden — die Lehrkraft hat dich hierher gestellt",
     "lookBack": "Zurück zur Lehrkraft",
     "bannerPath": "Selbst ab der Folie der Lehrkraft — vor und zurück, wie du willst",
-    "roomSending": "deine Antwort ist unterwegs…"
+    "roomSending": "deine Antwort ist unterwegs…",
+    "roomKept": "keine Verbindung – deine Antwort bleibt hier",
+    "kept": "Deine Antwort bleibt auf diesem Gerät und wird gesendet, sobald du wieder verbunden bist."
   },
   "console": {
     "start": "Die Klasse live führen",

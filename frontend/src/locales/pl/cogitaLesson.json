@@ -184,7 +184,6 @@
     "notLead": "Lekcje tej klasy może planować tylko ktoś, kto ją prowadzi.",
     "toClasses": "Klasy",
     "title": "Lekcje klasy {name}",
-    "lede": "Zaplanuj lekcję: wybierz, gdzie się zaczyna i do której wieży prowadzi — droga pomiędzy pojawi się sama (tak jak „Prowadź mnie tutaj”). Potem pomijaj, dodawaj i przesuwaj części, zapisz plan i zacznij go jednym kliknięciem.",
     "new": "Nowy plan",
     "none": "Nie ma jeszcze zapisanego planu.",
     "noSuch": "Takiego planu nie ma (już).",
@@ -248,7 +247,6 @@
     "deleteAsk": "Usunąć plan „{title}”?",
     "deleteSays": "Lekcje przeprowadzone według niego zostają.",
     "cardButton": "Zaplanuj lekcję",
-    "fromMap": "Zaplanuj dłuższą lekcję do tego miejsca",
     "checkCount": {
       "one": "{count} pytanie",
       "few": "{count} pytania",

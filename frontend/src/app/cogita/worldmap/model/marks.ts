@@ -23,6 +23,12 @@
  * One value per tower: a new one deletes the older ones of the host (`null`). The marks of the arena stay as they are. What a mark does to
  * the tower: `towers.ts` (`TowerMark`).
  *
+ * WHAT ANOTHER WORLD PROVED HERE (2026-12-26, documentation/COGITA-WORLDS.md 4c) stays between the learner and their picture. The learner
+ * values go to the area of a class, too: a mark, a rank or a chapter that the answers of this world do not explain would tell its teacher that
+ * something was answered in another one. So only what this world says BY ITSELF is stored (`byItself`, `toStore`); the rest is computed anew
+ * from the proofs, which lie in the picture (only the learner opens it). A tower is seen fallen only when it fell with the proofs, too — so
+ * nothing is ended before the other worlds were asked (`ends`): the map knows the learner a moment earlier than what they say.
+ *
  * THE SPACING a learner's towers were last computed with is one value more, `~spacing.used` (`spacingSign`: both numbers in one). When it
  * differs, the towers are computed once with the old spacing (`keptMarks`).
  */
@@ -30,7 +36,8 @@
 import type { Spacing } from '../../knowness';
 import { DAY, type AnswerIn, type GroupState } from './evidence';
 import { markOf, type TowerMark } from './towers';
-import { buildModel, GAVE_PREFIX, gaveKey, gaveOf, type Gave, type ModelOptions, type ModelState, type ModelWorld } from './world';
+import { CHAPTER_PREFIX } from './chapters';
+import { applyGave, applyProven, buildModel, GAVE_PREFIX, gaveKey, gaveOf, leaningOn, type Gave, type ModelOptions, type ModelState, type ModelWorld } from './world';
 
 /** What to write: a number, or `null` to delete (only marks of the host are ever deleted). */
 export type MarkWrites = Readonly<Record<string, number | null>>;
@@ -56,20 +63,46 @@ function sankWithin(g: GroupState | undefined, from: number, to: number): boolea
   return false;
 }
 
-/** The marks this state asks for: usually none. After they are stored, the same state asks for none. `refresh`: see the header. */
-export function marksDue(world: ModelWorld, state: ModelState, values: Readonly<Record<string, number>>, refresh = true): MarkWrites {
-  const due = marksIn(world, state, values, false);
-  return refresh || Object.keys(due).length > 0 ? marksIn(world, state, values, true) : due;
+/** This world by itself, without what others prove here (header). */
+export interface ByItself { readonly state: ModelState; /** Towers with a question another world proves. */ readonly leaning: ReadonlySet<string> }
+/** `null`: nothing is proved here from outside. `gave`: the marks that are stored (without those only held in this tab). */
+export function byItself(world: ModelWorld, state: ModelState, gave: Gave | undefined): ByItself | null {
+  if (state.options.proven === undefined || state.options.proven.size === 0) return null;
+  const leaning = leaningOn(world, state);
+  if (leaning.size === 0) return null;
+  const bare = applyProven(world, state, undefined);
+  return { state: gave === undefined ? bare : applyGave(world, bare, gave), leaning };
+}
+/** What of `changes` may be stored: no win of a tower and no conquest of a region that this world by itself does not show. */
+export function toStore(world: ModelWorld, alone: ByItself | null, changes: MarkWrites): MarkWrites {
+  if (alone === null) return changes;
+  const kept = (tower: string): boolean => !alone.leaning.has(tower) || alone.state.towers.get(tower)?.phase === 'won';
+  return Object.fromEntries(Object.entries(changes).filter(([key, v]) => {
+    if (v === null) return true;
+    if (key.startsWith(CHAPTER_PREFIX)) return (world.regions.get(key.slice(CHAPTER_PREFIX.length))?.towers ?? []).every(kept);
+    if (!key.startsWith(GAVE_PREFIX)) return true;
+    const dot = key.indexOf('.', GAVE_PREFIX.length);
+    return markOf(key.slice(GAVE_PREFIX.length, dot), v).kind === 'fell' || kept(key.slice(dot + 1));
+  }));
 }
 
-function marksIn(world: ModelWorld, state: ModelState, values: Readonly<Record<string, number>>, refresh: boolean): MarkWrites {
+/** The marks this state asks for: usually none. After they are stored, the same state asks for none. `refresh`: see the header. */
+export function marksDue(world: ModelWorld, state: ModelState, values: Readonly<Record<string, number>>, refresh = true, alone: ByItself | null = null, ends = true): MarkWrites {
+  const due = marksIn(world, state, values, false, alone, ends);
+  return refresh || Object.keys(due).length > 0 ? marksIn(world, state, values, true, alone, ends) : due;
+}
+
+function marksIn(world: ModelWorld, state: ModelState, values: Readonly<Record<string, number>>, refresh: boolean, alone: ByItself | null, ends = true): MarkWrites {
   const out: Record<string, number | null> = {};
   const stored = storedMarks(values);
   const since = state.options.since ?? -Infinity;
   const now = Math.floor(state.now);
   for (const id of world.order) {
-    const t = state.towers.get(id)!;
-    if (t.groups === 0 || t.phase === 'never') continue;
+    const shown = state.towers.get(id)!;
+    if (shown.groups === 0 || shown.phase === 'never' || (!ends && shown.phase !== 'won')) continue;
+    /* Won with the help of another world: only what this one says by itself (header). */
+    const t = shown.phase === 'won' && alone !== null && alone.leaning.has(id) ? alone.state.towers.get(id)! : shown;
+    if (t !== shown && t.phase !== 'won') continue;
     const had = stored.get(id) ?? [];
     let run: string, at: number;
     if (t.phase === 'won') {
@@ -77,7 +110,7 @@ function marksIn(world: ModelWorld, state: ModelState, values: Readonly<Record<s
       if (t.known === 0) continue;
       const wonAt = t.wonAt ?? 0;
       const mark = had.reduce<Stored | null>((n, m) => (m.kind !== 'fell' && m.at >= wonAt && m.at >= since && (m.kind !== 'kept' || now < m.at + DAY) && (n === null || m.at > n.at) ? m : n), null);
-      if (mark !== null && !(refresh && now > mark.at && world.towers.get(id)!.groups.some((g) => sankWithin(state.groups.get(g), mark.at, now)))) continue;
+      if (mark !== null && !(refresh && now > mark.at && world.towers.get(id)!.groups.some((g) => sankWithin((t === shown ? state : alone!.state).groups.get(g), mark.at, now)))) continue;
       run = `w${Math.min(9, t.level)}`; at = Math.max(now, Math.ceil(wonAt));
     } else {
       /* Only what could win it again needs an end. */
@@ -134,13 +167,17 @@ export function towerWrites(i: {
   readonly sign: number | null; readonly held: Readonly<Record<string, number>> | null; readonly refresh: boolean;
   /** Only a part of the world is shown (header). */
   readonly part?: boolean;
+  /** This world by itself, when another one proves something here (`byItself`). */
+  readonly alone?: ByItself | null;
+  /** What was seen fallen may be ended (default); `false`: other worlds may still hold it, they are being asked. */
+  readonly ends?: boolean;
 }): MarkWrites {
   if (i.part === true) {
     const has = storedMarks(i.values);
-    return Object.fromEntries(Object.entries(marksIn(i.world, i.state, i.values, false)).filter(([k]) => !has.has(k.slice(k.indexOf('.', GAVE_PREFIX.length) + 1))));
+    return Object.fromEntries(Object.entries(marksIn(i.world, i.state, i.values, false, i.alone ?? null)).filter(([k]) => !has.has(k.slice(k.indexOf('.', GAVE_PREFIX.length) + 1))));
   }
   const signed = i.sign === null || i.values[SPACING_USED_KEY] === i.sign ? {} : { ...i.held, [SPACING_USED_KEY]: i.sign };
-  return { ...signed, ...marksDue(i.world, i.state, { ...i.values, ...signed }, i.refresh || Object.keys(signed).length > 0) };
+  return { ...signed, ...marksDue(i.world, i.state, { ...i.values, ...signed }, i.refresh || Object.keys(signed).length > 0, i.alone ?? null, i.ends !== false) };
 }
 
 /** `gave` with marks that are not stored yet. */

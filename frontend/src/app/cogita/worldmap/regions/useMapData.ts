@@ -14,6 +14,8 @@ import { t, useT } from '../../../core/i18n';
 
 import type { Card } from '../../cardBasics';
 import { readClassSession, readEpisode } from '../../layers/layers';
+import { episodeFlowOf } from '../../episode/episodeLib';
+import { isFlowEpisode } from '../../story/storyCore';
 import { storyFits, storyUse } from '../../story/storyMode';
 import { itemLinks } from '../../classSession/sessionModel';
 import { sessionWorldOf } from '../../classSession/sessionWorld';
@@ -75,6 +77,8 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
     try {
       const read = readEpisode(d.id, d.data);
       let ep = episodeIn(read, tower, refId);
+      /* 2026-12-26 — on a flow its place is a step: without them a story left halfway looked never begun (and its person locked again). */
+      if (isFlowEpisode(read)) ep = { ...ep, steps: episodeFlowOf(lib, read)?.graph.nodes.length ?? 0 };
       if (teaching !== undefined) {
         const use = storyUse(lib, read);
         if (!storyFits(use, teaching)) hidden.add(ep.id);

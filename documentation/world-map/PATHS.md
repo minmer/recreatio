@@ -1,4 +1,4 @@
-# Paths on the region map — trails, look, reach (2026-12-25)
+# Paths on the region map — trails, look, reach (2026-12-25; on the grass for good 2026-12-26)
 
 Owner: "The paths should be more in this manner, in this color, and try to combine them so that there is not a huge mass of them …
 these three paths are next to each other, then combine them … easier to understand that these paths aren't everywhere." With it
@@ -30,6 +30,11 @@ The rules, with numbers in world units (`TRAIL`; a tower's full radius is about 
 **Why not force-directed bundling?** It pulls lines across towers. Here a path only ever takes over a line that already lies beside
 it, which the track router laid clear of every tower, and every bend is checked.
 
+**The strands of a path always meet (2026-12-26).** The owner's pictures showed ways that break off and go on a little further. A path may
+change from one trail straight to another with no stretch of its own between them; its line (`drawn`) went on, but no strand lay there, and 3D
+draws strands. In generated worlds of 160 to 300 towers with 40 to 60 stories that was 8 to 29 places, up to 156 units long; worlds with few stories
+have none. Such a stretch is now a strand too (`joinAt`). The lines of the paths and the towers are the same as before.
+
 **Who uses the trails:**
 
 - the roads (`island.roads`: Start's, the laboratories', the harbours'; `trail` = its index);
@@ -49,66 +54,57 @@ trunk stay one line at every zoom level.
 | generated 160 / 40 stories | 133 | 559 | 75 % (25 % of what is drawn is shared, up to 9 paths on a trunk) | 150–300 ms |
 | generated 300 / 60 stories | 221 | 876 | 77 % | ~200 ms |
 
-## 2. Drawn once in 3D, as a union in 2D
+## 2. The ways lie on the grass, all of them, always (2026-12-26)
 
-- **3D** (`m3FromRegions`): with `scene.trails`, every strand is **one ribbon** (`trail:<n>`, `paths` = the lane ids and
-  `road:<key>` on it). So a shared trunk never darkens from see-through ribbons lying on top of each other. Where several paths share
-  a strand it is 1.2× wider (`TRUNK_K`). A strand takes the strongest of what runs on it:
-  - shown or chosen if any of its paths is, so the chosen tower's own path keeps its whole trunk in full;
-  - paved if any is walked;
-  - the least faded.
+The owner: "The paths that went and the not went paths should be displayed directly on the grass … all the paths are staying for all time. It
+isn't changing. The only thing, if a path is selected to get to a tower, then it's shown." So one list feeds both pictures
+(`regions/rgWays.ts` `groundWaysOf`): every strand of the trails, at every level and distance, with two marks per strand:
 
-  Its tap target is the chosen pickable lane, else the shown one, else the first. The station look and hosts without trails still
-  draw one ribbon per road and lane.
-- **2D** (`WorldPillars` lanes, `rgDraw.drawRoads`): every path is stroked along `drawn`. Paths in one group form one canvas path,
-  and the union of its strokes is opaque, so it never darkens. Groups are sorted fainter first and earth before stone, so the
-  stronger one shows on a shared trunk, the same as in 3D.
+- **walked** — a lane walked, or a road whose tower is conquered (a laboratory's road: the tower it comes from). The only thing about a way
+  that changes, and only by walking it;
+- **lit** — a CHOSEN way to a tower: the way the learner is on (or the picked step of the strip), the way asked for ("Show the way"), the
+  path picked from its tower.
 
-## 3. Paths aren't everywhere
+Focus, zoom, a chosen tower, a story, a mode, an open box: nothing else is asked.
 
-- At the island level (0) no path is drawn at all, as before: only regions.
-- At levels 1–2 a calm path fades with its distance from the focused region (`rgView.trailFadeOf`, `TRAIL_FADE`):
-  - full inside the circle round the focus's towers;
-  - then smoothstep down, in quarter steps, to nothing at 0.9 × that radius further out (at least 240 units).
+- **3D** (`map3d/m3Ways.ts`, `TERRAIN_FS`): the ways are no geometry. The terrain shader asks for every ground pixel how far the nearest way is
+  and paints it into the ground: a grid over the island (`wayFieldOf`, built once per island) knows per cell the few pieces of ways near it;
+  the pieces are exact lines, so the edge is sharp at every zoom. What is walked or lit is one byte per piece and glides like the rest
+  (`GLIDE_MS`). Hence no strip standing above the grass, and
+  no draw call for the ways. *Until then* a way was a ribbon lying 0.6 units and more above the ground.
+- **2D** (`rgDraw.drawWays`): the same strands, flat on the land, one canvas path per look.
+- **A tap** still reaches only the chosen tower's own paths (`pathPick`), in 3D along the lane's own line (`Map3DInput.laneLines`).
+- **The station look** keeps its own traces with its own rules (`m3FromRegions.stationLines`, 2D `rgWays.stationShown`, `pathFade`).
 
-  Both pictures use these same steps (`layer.pathFade`, per trail). The shown way, the chosen path and the chosen tower's own paths
-  stand in full whatever their distance. The steps are computed once per island and focus.
-- 2026-12-26 (owner: "they should be normally drawn without transparency"): a path that is drawn is opaque. Fading with the distance
-  still decides where paths end; the weights for calm and pale paths are all 1.
-- 2026-12-26 (owner: "these paths connected to a story are visible … I hadn't selected a story"): **a story's line is drawn only for
-  the chosen, told or today's story.** The calm lines of the stories that merely pass a region are gone, so the net of section 5 now
-  serves only the chosen ones and lessons.
-- 2026-12-26: **a path keeps its place.** Left in the middle, it opens again at the slide where it was left. Its box says so and also
-  offers "From the beginning" (`MapView` `pathPaused`).
-- 2026-12-26: **a repetition stands at a conquered tower** (`wmWays.reviewPlace`): at the last conquered tower its questions come
-  from. Before, the ring stood round the tower the step led to, conquered or not. With no such tower nothing is marked.
+## 3. Switched off with it in the landscape
 
-## 4. The look (`m3Own.pathLook`, `pathLook2d`, `rgDraw.strokePaths`, `RIBBON_FS`)
+The paths' end with the distance from the focus and at the island; the gold edge when a tower is merely tapped; the pale walked part of a
+way; the coloured lines of stories, lessons and the self-study flow (flags, stops and checkpoints stay); the foundation's links, the hubs'
+spokes, a laboratory's docking lines; paved stone and its kerb; locks, arrows, parted lines and the progress along a lane in the simple map,
+its glow under the pointer; the picker's hidden paths in grey; the red line along the next step's path (its ring stays, W8).
 
-- **Trodden** (not walked yet) is **light sandy earth**, as in the photo:
-  - 3D light: OKLCh 0.85 / 0.05 / 82°, lighter than the grass;
-  - 3D dark: a muted tan, 0.68 / 0.046 / 78°;
-  - 2D: the same sand, its lightness taken from the land (0.26 darker on light land, 0.32 lighter on dark land), because the flat
-    2D land is lighter than any grass.
+Kept from 2026-12-26 (morning): **a path keeps its place** — left in the middle, it opens again at the slide where it was left, its box says so
+and offers "From the beginning" (`MapView` `pathPaused`); **a repetition stands at a conquered tower** (`wmWays.reviewPlace`): at the last
+conquered tower its questions come from, with no such tower nothing is marked.
 
-  On a pale or sandy region in 3D (ground within `SAND_GAP` 0.16 of the sand's lightness) the sand keeps its hue and takes that
-  gap below the ground (`m3Ground.sandOf`, per vertex, when the ribbons are rebuilt). It has no outline:
-  - 3D: frayed edges, where a slow wave and a fine noise along each side let the grass grow in, a lighter worn middle, and the
-    grass at its sides a little darker (a soft margin);
-  - 2D: a feathered edge, made of a wide faint band (0.2), a half-strong one (0.55) and the core.
-- **Paved** (walked) is the same family: paler stone (0.955 light / 0.88 dark) with a **firmer, darker kerb** and cobbles close up.
-- Chosen and shown are unchanged:
-  - the shown way: full, with a gold edge;
-  - the chosen path: wider, with a light edge;
-  - while nothing is chosen, PATH_SOFT; once a tower is chosen, PATH_BACK for the rest.
+## 4. The look (`m3Own.pathLook`, `pathLook2d`, `WAY_W`, `WAYS_GLSL`)
 
-`app-wm-paths-look-check` measures every pair, light and dark, in 3D and in 2D (2D now with `pathLook2d`), also under colour
-blindness. Since the owner asked for one sandy family:
+- **Every way is sandy earth trodden into the grass**, as in the photo: light 0.82 / 0.06 / 78°, dark 0.63 / 0.05 / 74° (OKLCh); on the flat 2D land
+  the same earth with the lightness taken from the land. Its edge is frayed by the same blades as the grass, the middle barer, the grass
+  beside it a little pressed. No outline, one colour on every ground.
+- **Walked** is the same earth **a little** more worn: lighter, 6 instead of 5 units wide. No stone, no kerb.
+- **Chosen**: the choice's gold on the same line, the same width.
+- Never thinner than `WAY_MIN_PX` (2 px), so the whole island shows its ways; reckoned across the way, so one running away from the eye does
+  not grow wider.
+- A way goes on over the line of a border.
 
-- the old "trodden is brown (hue 40–80°)" became "sandy earth (hue 65–95°, chroma 0.035–0.08)";
-- "brown and stone far apart ≥ 20" became "≥ 8 (colour blind ≥ 6)": up close the kerb tells them apart (g–P counts the kerb).
+`app-wm-paths-look-check` measures earth, worn, chosen, borders and frontier against each other and every ground, light and dark, 3D and 2D, also
+under colour blindness (walked and not walked at least 4 and at most 16 apart: told apart, but one family).
 
 ## 5. The stories' routes: curved, bundled, faded (2026-12-25)
+
+2026-12-26: their lines are no longer painted in the landscape (section 3). The geometry below still carries the stops, the flags and the people
+who walk along a story, and the station look draws it.
 
 Before, a story's route ran straight from gate to hub to tower, and routes on the same stretch ran side by side with small offsets.
 In a world with many stories that made long parallel straight lines, the new "mass". Now (`rgView.routesOf`, `routeNet`):
@@ -131,7 +127,5 @@ In a world with many stories that made long parallel straight lines, the new "ma
   their own, in their colour with their casing, over the net and never faded. Its start flag, its stops and its person walking along
   its line stay as they were.
 - Lessons (only while chosen) are curved the same way, on their own.
-- The 2D lanes' shared trunks still draw at one width: their strands are not known per lane group, and that is not cheap.
-- `Map3DInput.laneLines` gives every lane's line, because a lane's own ribbon no longer exists once it lies on a strand. The 3D
-  pointer spot of a section (`spot`) uses it; the box over a picked path (`placeOne`, anchor `lane`) still looks for `lane:<id>` and
-  so stands at the middle of the path's two towers.
+- `Map3DInput.laneLines` gives every lane's line: for a tap, the 3D pointer spot of a section (`spot`), the box over a picked path (`placeOne`,
+  anchor `lane`) and the people walking.

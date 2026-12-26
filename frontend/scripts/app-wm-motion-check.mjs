@@ -18,6 +18,8 @@
  *   the owner: the box of a tower shows the ways as symbol tiles with "⋯" in its head; a chosen thing stays chosen while one zooms
  *   out and one tap beside it lets it go; close up the tower nearest the middle shows its name; the next step invites ("Here: …")
  *   and a tap on the invitation opens its box.
+ *   W2 (2026-12-26): nobody comes by a zoom; the chosen centre's helpers come, each once, and go home when it is let go.
+ *   ONLY=who runs that part alone; ONLY=five the five quick taps, three times.
  * No browser found: FAIL — unless NO_BROWSER=1 (then SKIP). SHOTS=<dir> writes PNGs.
  */
 import { mkdtempSync, mkdirSync } from 'node:fs';
@@ -285,6 +287,42 @@ async function islandRest(api, vp, gfx, world) {
 }
 
 /* -- 7 + 9: the order after a right answer, the frames during a question ----------------------------------------------------------------- */
+/* -- W2 on the map (2026-12-26, 08:55, the owner: "only after touching or clicking, not by zooming into a region") — zoomed in until a
+   region of towers is the current one, nothing chosen: nobody comes, nobody leaves his tower, no wall. Its centre chosen: the guardians
+   who may help stand round it, nobody stands on their towers meanwhile, and none of the small men comes too. Let go: all at home. No
+   frame at rest in any of the three. ------------------------------------------------------------------------------------------------ */
+async function whoComes(api, vp, gfx) {
+  const g3 = gfx === 'full', tag = `${vp.join('x')} ${g3 ? '3D' : '2D'} who comes`;
+  const touch = await load(api, vp, `gfx=${gfx}${g3 ? `&tier=${touchOf(vp)}&wmdebug=1` : ''}&n=86&seed=0.45&mix=1`);
+  if (g3) await api.until(`!!window.__m3 && window.__m3.stats().status === 'ready' && !window.__m3.busy()`, 60000);
+  await settled(api);
+  const st = await J(api, `(() => { const r = document.querySelector('.rg-stage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const now = () => J(api, `(() => { const L = window.__h.layer, G = ${g3 ? 'window.__m3.guardians()' : '[]'}; return { level: document.querySelector('.rg-stage').dataset.rgFocusLevel, open: document.querySelector('.rg-stage').dataset.rgOpen ?? '',
+    gather: L.gather?.members ?? [], men: (L.muster?.helpers.length ?? 0) + (L.chain?.helpers.length ?? 0), away: G.filter((g) => !g.onTop).map((g) => g.tower), twice: new Set(G.map((g) => g.tower)).size !== G.length }; })()`);
+  let z = await now();
+  for (let i = 0; i < 24 && z.level !== '2'; i += 1) { await api.wheel(st.x, st.y, -240); await api.sleep(700); z = await now(); }
+  await settled(api);
+  z = await now();
+  ok(z.level === '2' && z.open === '' && z.gather.length === 0 && z.men === 0 && z.away.length === 0, `${tag}: zoomed into a region of towers, nothing chosen — nobody comes (${JSON.stringify(z)})`);
+  const r0 = await frames(api, 2000);
+  const key = await api.eval(`(() => { const m = window.__h.model, n = window.__h.d.nodes.find((r) => r.children.length === 0 && r.towers.filter((t) => m.state.towers.get(t)?.conquered !== true && (m.world.towers.get(t)?.groups.length ?? 0) > 0).length >= 2); if (!n) return null; window.__h.map.current.show('region', n.key); return n.key; })()`);
+  await api.sleep(1500);
+  await settled(api);
+  const c = await now();
+  ok(key !== null && c.gather.length >= 2 && c.men === 0 && !c.twice && (!g3 || (c.away.length > 0 && c.away.every((id) => c.gather.includes(id)))), `${tag}: its centre chosen — the guardians come, each once (${JSON.stringify({ ...c, key })})`);
+  const r1 = await frames(api, 2000);
+  await shot(api, `who-${vp[0]}-${gfx}`);
+  await api.key('Escape');
+  await api.sleep(1200);
+  await settled(api);
+  const h = await now();
+  ok(h.open === '' && h.gather.length === 0 && h.men === 0 && h.away.length === 0 && !h.twice, `${tag}: let go — everybody is on his tower again (${JSON.stringify(h)})`);
+  const r2 = await frames(api, 2000);
+  ok(r0 === 0 && r1 === 0 && r2 === 0, `${tag}: no frame at rest: ${r0} · ${r1} · ${r2} in 2 s`);
+  return touch;
+}
+const touchOf = (vp) => (vp[0] < 800 ? 'phone' : 'desktop');
+
 async function rightOrder(api, vp, query, tap, motion = 'full') {
   const touch = await load(api, vp, query, motion);
   await api.eval(`window.__h.map.current.show('region', 'h:0')`);
@@ -371,8 +409,18 @@ async function conquest(api, vp, gfx) {
 }
 
 let api = null;
-try {
+run: try {
   api = await launch({ page: html, width: 390, height: 844 });
+  /* 2026-12-26 — who comes, and when */
+  if (process.env.ONLY !== 'five') for (const [vp, gfx] of [[[390, 844], 'full'], [[390, 844], 'simple'], [[1280, 800], 'full']]) await whoComes(api, vp, gfx);
+  if (process.env.ONLY === 'who') break run;
+  if (process.env.ONLY === 'five') {
+    for (let i = 0; i < 3; i += 1) for (const vp of [[390, 844], [1280, 800]]) {
+      const touch = await load(api, vp, 'gfx=simple');
+      await fiveTowers(api, `${vp.join('x')} 2D`, touch);
+    }
+    break run;
+  }
   /* W6 end state (the conquered look) */
   for (const vp of [[390, 844], [1280, 800]]) for (const gfx of ['simple', 'full']) await conquest(api, vp, gfx);
   for (const vp of [[390, 844], [1280, 800]]) {

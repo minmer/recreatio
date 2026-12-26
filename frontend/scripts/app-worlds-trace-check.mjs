@@ -11,6 +11,8 @@
  *      in either alone is there in both; nothing of the learner's own file is lost
  *   5. what the home gives to others — export, setup for AI, index, height map, world check, cards — is to the letter the same with an
  *      addition open and joined beside it
+ *   6. any other world, not only an addition: what it proves here (`covers`) wins towers, and the learner values — which the class opens — say
+ *      nothing that the answers given here do not say
  *
  *   node scripts/app-worlds-trace-check.mjs
  */
@@ -59,6 +61,8 @@ export { exportProgress } from '${app}cogita/progressJson';
 export { learnerModel } from '${app}cogita/worldmap/learnerTowers';
 export { linesOf } from '${app}cogita/worldmap/wmLines';
 export { effectiveWorldFor } from '${app}cogita/worldmap/wmReview';
+export { byItself, toStore, gaveOf, readModelSettings, spacingSign, towerWrites } from '${app}cogita/worldmap/model';
+export { readRegions, writesOf } from '${app}cogita/worldmap/play/playModel';
 export { newWrapPair } from '${app}core/crypto';
 `);
 await build({
@@ -330,6 +334,13 @@ assert.ok(!there.includes('h1.zq') && !JSON.stringify(bodies).includes('~picture
   await both.flush();
   const count = await alike(4, 3);
   assert.deepEqual([both.progress.suspended.has(h('q8')), both.progress.suspended.has(z('q5')), both.progress.values.gold, both.progress.values['~streak.n'], both.progress.positions.get(h('f4'))?.done, both.progress.runs.size], [true, true, 5, 4, true, 2]);
+  /* The home can no longer be read, or is not its home any more: what was won in the addition is won there. */
+  {
+    const left = new m.CogitaLibrary(add.store, false);
+    const c = await model(add, addAlone), d = await model(left, addAlone);
+    assert.ok(left.sourceList().length === 0 && won(c, add).length > 0);
+    assert.deepEqual(won(c, add).filter((id) => !won(d, add).includes(id)), [], 'without its home the addition keeps every tower won');
+  }
   /* What is learned in one of them alone is there in both. */
   const answers = both.progress.answers.size;
   homeAlone.record(cardOf(homeCards, h('q15')), 1, {}, now); await homeAlone.flush();
@@ -360,7 +371,89 @@ assert.ok(!there.includes('h1.zq') && !JSON.stringify(bodies).includes('~picture
   /* The addition alone, for somebody who cannot open the home: complete, and it says nothing but its own link. */
   const lone = new m.CogitaLibrary(add.store, false);
   assert.equal((await lone.cards('learn')).cards.length, addCards.length);
+  /* The other way round: whoever reads the addition may not read the home. Its height map is made with the home open, and holds only its own towers. */
+  assert.ok(add.sourceList().some((x) => x.store.libraryId === HOME));
+  const map = await m.heightMapOf(add);
+  assert.deepEqual([map.refs.filter((r) => !r.startsWith('zqadd/')), map.ids.length], [[], 6], 'the height map of the addition holds no tower of the home');
   ok('what the home gives to others is the same to the letter with an addition beside it: export, setup for AI, height map, checks, cards, search, counts');
+}
+
+/* -- 6. What another world proves here -------------------------------------------------------------------------------------------------------- */
+/*
+ * Not an addition: any world, also a closed one, whose question "covers" one of this world. What it proves wins towers here, and the map
+ * stores marks, ranks and chapters with the learner values — which the class of this world opens, too. Nothing there may say that something
+ * was answered elsewhere: the values are exactly those of a learner who gave the same answers here and nothing anywhere else.
+ */
+{
+  const now = Date.now(), OTHER = '00000000-0000-4000-8000-0000000000cc';
+  const b = await m.baseWorldOf(home), at = { world: b.world, lines: m.linesOf(b.world, b.flows) };
+  const regionsOf = (w) => [...w.regions].filter(([, r]) => r.towers.length > 0).map(([k]) => k);
+  /** What the open map does (`useWorldModel.ts`): look, store what is due, until nothing is. */
+  const look = async (l, chapters) => {
+    let shown;
+    for (let round = 0; round < 3; round += 1) {
+      const { model: world, state } = m.learnerModel(home, at, b.cards, l, m.effectiveWorldFor(home, l), now);
+      const values = l.progress.values, alone = m.byItself(world, state, m.gaveOf(values));
+      const read = (s) => m.readRegions({ world, state: s, ranks: m.readModelSettings(undefined).value.ranks, values, now, lang: 'en' });
+      const won = [...state.towers].filter(([, t]) => t.phase === 'won').map(([id]) => id);
+      const writes = {
+        ...m.towerWrites({ world, state, values, sign: m.spacingSign(l.spacing), held: null, refresh: true, alone }), ...m.writesOf(read(alone?.state ?? state)),
+        ...m.toStore(world, alone, { ...Object.fromEntries(regionsOf(world).filter((k) => values[`~chapter.${k}`] === undefined && chapters(k, won, world)).map((k) => [`~chapter.${k}`, now])), ...Object.fromEntries(won.filter((id) => values[`~gave.run-1.${id}`] === undefined).map((id) => [`~gave.run-1.${id}`, now])) })
+      };
+      if (Object.keys(writes).length > 0) await l.keepModelValues(writes);
+      shown = { won: won.sort(), ranks: [...read(state).values()].reduce((n, r) => n + r.rank, 0), writes: round === 2 ? Object.keys(writes) : [] };
+    }
+    await l.flush();
+    return shown;
+  };
+  const visit = async (role, proven) => {
+    ids.me = role; service.who = role; holder.roleId = role;
+    service.rows = service.rows.filter((r) => r.holderRoleId === role);
+    const l = new m.Learner(HOME, holder, atHome.target);
+    await l.load();
+    l.subscribe(() => undefined);
+    if (proven !== null) l.sayBeside({ proven });
+    for (const c of homeCards.filter((x) => own.has(x.question))) l.record(c, 1, { via: 'placement' }, now - 3_600_000);
+    await l.flush();
+    const shown = await look(l, (k, won, world) => world.regions.get(k).towers.every((id) => won.includes(id)));
+    const values = deeds(await stored(HOME, homeIntake)).values;
+    /* Opened anew, on another device: what was won with the other world's help is still won. */
+    const again = new m.Learner(HOME, holder, atHome.target);
+    await again.load();
+    if (proven !== null) again.sayBeside({ proven });
+    const { state } = m.learnerModel(home, at, b.cards, again, m.effectiveWorldFor(home, again), now);
+    assert.deepEqual([...state.towers].filter(([, t]) => t.phase === 'won').map(([id]) => id).sort(), shown.won);
+    assert.deepEqual(shown.writes, [], 'and then nothing is due any more');
+    return { shown, values };
+  };
+  /* The first questions are answered here; every other one was proved somewhere else. */
+  const asked = [...new Set(homeCards.map((c) => c.question))];
+  const own = new Set(asked.slice(0, Math.floor(asked.length / 3)));
+  const proven = new Map(asked.filter((q) => !own.has(q)).map((q) => [q, [{ at: now - 7_200_000, source: OTHER }]]));
+  const aloneHere = await visit('role-alone', null), helped = await visit('role-helped', proven);
+  assert.ok(aloneHere.shown.won.length > 0 && helped.shown.won.length > aloneHere.shown.won.length + 2 && helped.shown.ranks > aloneHere.shown.ranks, `${aloneHere.shown.won.length} and ${helped.shown.won.length} won`);
+  const plain = (v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k.startsWith('~gave.') || k.startsWith('~chapter.') || k === '~rules.measure' ? 'moment' : x]));
+  assert.deepEqual(plain(helped.values), plain(aloneHere.values), 'the learner values of this world say nothing that its own answers do not say');
+  /* A tower that a proof of another world alone still holds: the map knows the learner before it knows what the others say, and must not end it then. */
+  {
+    ids.me = 'role-held'; service.who = ids.me; holder.roleId = ids.me;
+    const l = new m.Learner(HOME, holder, atHome.target);
+    await l.load();
+    l.subscribe(() => undefined);
+    const state = () => { const { model: world, state: st } = m.learnerModel(home, at, b.cards, l, m.effectiveWorldFor(home, l), now); return { world, st }; };
+    const { world } = state();
+    const id = world.order.find((x) => world.towers.get(x).groups.length >= 3), old = now - 30 * 3_600_000;
+    const mine = homeCards.filter((c) => world.towers.get(id).groups.includes(world.cardGroup.get(c.key)));
+    for (const c of mine) l.record(c, 1, { via: 'placement' }, old);
+    await l.keepModelValues({ '~rules.measure': old - 1000, [`~gave.w1.${id}`]: old + 1000 });
+    const writes = () => { const { world: w, st } = state(); return m.towerWrites({ world: w, state: st, values: l.progress.values, sign: null, held: null, refresh: true, alone: m.byItself(w, st, m.gaveOf(l.progress.values)), ends: l.beside?.ready === true }); };
+    assert.deepEqual([state().st.towers.get(id).phase, writes()], ['fallen', {}], 'nothing is ended before the others were asked');
+    l.sayBeside({ proven: new Map([[mine[0].question, [{ at: now - 12 * 3_600_000, source: OTHER }]]]), ready: true });
+    assert.deepEqual([state().st.towers.get(id).phase, writes()], ['won', {}], 'one proof holds it, and it is not marked anew');
+    l.sayBeside({ proven: new Map(), ready: true });
+    assert.deepEqual(Object.keys(writes()).sort(), [`~gave.f.${id}`, `~gave.w1.${id}`], 'known to be fallen: ended');
+  }
+  ok(`what another world proves here: ${helped.shown.won.length} towers won instead of ${aloneHere.shown.won.length}, and the key of the class opens the same ${Object.keys(helped.values).length} values as without it`);
 }
 
 console.log(`\napp-worlds-trace-check: ${passed} passed`);

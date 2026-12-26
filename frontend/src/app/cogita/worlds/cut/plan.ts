@@ -21,7 +21,8 @@
  *               IN BOTH LISTS: in `moves`, and in the part of its NEW library with its unchanged version (the service moves first)
  *               `data` is plain here: `LibraryStore.prepareSave` of a store of that library seals it; everything else moves sealed
  * </code>
- * STATES (`record.data.state`), each step may be repeated, the ids never change (`newIds` out of the record go into the next `planCut`):
+ * STATES, each step may be repeated, the ids never change (`newIds` out of the record go into the next `planCut`). Carried out in `run.ts`; stored
+ * (`record.data.state`) are planned, moved and done: whether the bases exist and the pieces are uploaded is asked anew, not remembered.
  * <code>
  *   planned   the record is stored                                            → create the bases (one that is there already: go on)
  *   made      the bases exist                                                 → seal the parts, upload them in pieces (stage; pieces live one hour)
@@ -49,7 +50,7 @@
  * <code>
  *   from = readFrom(settings), before = readBefore(settings)              of the world he learns in; from.length === 0: nothing of this is needed
  *   others       his progress in every library of `from` (`readOwn`), once per opening; one that can not be read is missing, and is asked again
- *   progress     withFrom(own, { libraryId, from, others, has: (id) => lib.entry(id) !== undefined || far(id), suspendedAt })   far = farIds(before)
+ *   progress     withFrom(own, { libraryId, from, others, has: (id) => lib.entry(id) !== undefined || far(id) })   far = farIds(before)
  *                anew after every read. THE RESULT IS NEVER STORED BACK: new batches hold only what is new
  *   the model    modelInputOf / fromWorld.ts read `before` from the settings themselves
  *   proofs       collectProofs(into, silent, had, read, heldBack({ from, before, answers: progress.answers, model, question, namesOf, isVote }))

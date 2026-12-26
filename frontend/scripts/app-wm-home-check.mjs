@@ -254,7 +254,7 @@ if (findBrowser() === null) {
         ok(await press(b, '[data-rg-home-more]', touch), `${tag}: A3 the button at the top can be pressed`);
         await b.sleep(900);
         const all = await J(b, `(() => { const x = document.querySelector('[data-rg-house]'), list = x?.querySelector('[data-rg-home-all]'), st = document.querySelector('.rg-stage').getBoundingClientRect(), r = x.getBoundingClientRect(); if (!list) return null; const gs = [...list.querySelectorAll('[data-rg-home-group]')]; const btn = x.querySelector('[data-rg-home-more]'); return { groups: gs.map((g) => [g.dataset.rgHomeGroup, g.querySelectorAll('button').length, g.querySelector('h4').textContent]), open: btn.getAttribute('aria-expanded'), first: btn.getBoundingClientRect().top < list.getBoundingClientRect().top, small: [...x.querySelectorAll('button')].filter((e) => e.offsetWidth < 44 || e.offsetHeight < 44).length, wide: list.scrollWidth - list.clientWidth, out: [r.left < st.left - 1, r.right > st.right + 1, r.top < st.top - 1, r.bottom > st.bottom + 1], twice: (() => { const to = [...list.querySelectorAll('[data-rg-home-to]')].map((e) => e.dataset.rgHomeTo); return to.length - new Set(to).size; })() }; })()`);
-        const groupOrder = ['listen', 'learn', 'labs', 'repeat'];
+        const groupOrder = ['learn', 'listen', 'labs', 'repeat']; // 2026-12-26 08:55 (owner): "learn, listen, after that the laboratory and the repetition"
         ok(all !== null && all.open === 'true' && all.first && all.groups.length >= 2 && all.groups.every(([k, n, w1], i) => n > 0 && w1 !== '' && (i === 0 || groupOrder.indexOf(k) > groupOrder.indexOf(all.groups[i - 1][0]))), `${tag}: A3 everything possible now in groups, none empty (${all?.groups.map((g) => `${g[0]} ${g[1]}`).join(' · ')})`, all);
         ok(all !== null && all.small === 0 && all.wide <= 1 && all.out.every((x) => !x) && all.twice === 0, `${tag}: A3 each at least 44 px, nothing twice, the box inside the map`, all);
         await shot(`home-all-${w}x${h}-${light}`);
@@ -343,8 +343,8 @@ if (findBrowser() === null) {
         await b.sleep(5000);
         const first = await b.eval(`window.__h.tt.upcoming[0]`);
         const bl = await J(b, BLINK);
-        const want = first.startsWith('travel:') ? `lane:${first.slice(7)}` : 'ring:';
-        ok(bl !== null && bl.home === '' && (want === 'ring:' ? bl.key.startsWith('ring:') : bl.key === want), `${tag}: B the way's next step blinks (${first} → ${bl?.key})`, bl);
+        /* 2026-12-26 (the owner: the ways on the grass stay as they are): always a ring — for a travel step at the tower its path leads to. */
+        ok(bl !== null && bl.home === '' && bl.key.startsWith('ring:'), `${tag}: B the way's next step blinks (${first} → ${bl?.key})`, bl);
         ok(await b.eval(`!document.querySelector('[data-rg-next-invite]') && document.querySelectorAll('[data-rg-blink]').length === 1`), `${tag}: B one thing blinks; no invitation over the map`);
         const fr = await frames(b, 2000);
         ok(fr === 0, `${tag}: B while the step blinks the map draws no frame (${fr} in 2 s)`);
@@ -374,7 +374,7 @@ if (findBrowser() === null) {
           await b.until(`document.querySelector('[data-world-picked-name]')?.dataset.worldPickedName === ${JSON.stringify(key)}`, 4000);
           await b.sleep(2500);
           const got = await J(b, `(() => { const bl = document.querySelector('[data-rg-blink]'), nm = document.querySelector('[data-world-picked-name]'), chip = document.querySelector('[data-rg-name-chip="pick"]'), acc = document.querySelector('[data-world-picked] [data-world-way-home]'); const r = (e) => e === null ? null : e.getBoundingClientRect(), st = r(document.querySelector('.rg-stage')), c = r(chip); return { picked: window.__h.picked, blink: bl?.dataset.rgBlink ?? null, blinks: document.querySelectorAll('[data-rg-blink]').length, name: nm?.textContent ?? '', nameCut: nm === null ? true : nm.scrollWidth > nm.clientWidth + 1, chip: chip?.textContent ?? '', chipOn: c !== null && st !== null && c.width > 0 && c.left >= st.left - 1 && c.right <= st.right + 1 && c.top >= st.top - 1, accept: acc?.textContent ?? '' }; })()`);
-          ok(got.picked === key && got.blinks === 1 && (kind === 'travel' ? got.blink === 'lane:' + key.slice(7) : got.blink?.startsWith('ring:') === true), `${tag}: B2 the picked ${kind} step is what blinks (${got.blink})`, { got, key });
+          ok(got.picked === key && got.blinks === 1 && got.blink?.startsWith('ring:') === true, `${tag}: B2 the picked ${kind} step is what blinks (${got.blink})`, { got, key });
           ok(got.name.length > 8 && !got.nameCut, `${tag}: B2 its kind and full name above its buttons ("${got.name}")`, got);
           ok(got.chip.length > 0 && got.chipOn, `${tag}: B2 its name held on the map at the thing ("${got.chip}")`, got);
           ok(/Przyjmij|Accept|übernehmen/.test(got.accept), `${tag}: B2 „Accept this way" among its buttons ("${got.accept}")`, got);

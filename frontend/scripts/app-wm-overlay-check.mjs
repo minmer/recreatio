@@ -424,6 +424,56 @@ async function repetition(api, vp, tag) {
   if (found !== null) await measure(api, `${tag} tower box with the repetition row`);
 }
 
+/* 2026-12-26 08:55 (the owner's seven pictures) — a won tower's box: its star in words, "Repeat (n)" wherever its circle has something due,
+   "Conquer fully" while the star is empty, never a next step or a road; the same on its page. The box and the invitation ("Here", one
+   word) stand above the rings of their thing. A scrolling panel says on which side there is more, and only there it fades. */
+const RL = JSON.parse(readFileSync(new URL('../src/locales/pl/cogitaRegions.json', import.meta.url), 'utf8'));
+async function wonBox(api, vp, gfx, tag) {
+  await api.size(vp[0], vp[1], vp[0] < 800);
+  await api.open(`gfx=${gfx}&mix=1&warn=1&seed=0.4&own=1&star=1&bar=0`, 900);
+  ok(await ready(api), `${tag}: page ready`);
+  await api.eval(`window.__h.enter('page')`);
+  await api.sleep(900);
+  /* the invitation: one word, its reason as its name, at least 44 px to tap, clear of the house's rings */
+  const chip = JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-rg-next-invite]'); if (!e) return null; const r = e.getBoundingClientRect(), h = window.__h.map.current.spot('home', ''), s = document.querySelector('.rg-stage').getBoundingClientRect(), hit = parseFloat(getComputedStyle(e, '::after').height); return { text: e.textContent, name: e.getAttribute('aria-label') ?? '', w: r.width, hit, gap: h ? s.top + h.y - r.bottom : null }; })())`));
+  ok(chip !== null && chip.text === RL.invite.here && chip.name.length > 3 && chip.w >= 44 && chip.hit >= 44, `${tag}: the invitation says one word, its reason is its name (${JSON.stringify(chip)})`);
+  const won = JSON.parse(await api.eval(`JSON.stringify([...window.__h.model.state.towers].filter(([, t]) => t.conquered && t.groups > 0).map(([id, t]) => [id, t.circle, !t.warns ? null : t.fallsAt !== null && t.fallsAt - window.__h.model.state.now < 864e5 ? 'day' : 'later']))`));
+  const due = won.filter(([, c, warns]) => c.due > 0 && warns === null).slice(0, 2), firm = won.filter(([, c]) => c.due === 0 && c.unknown === 0).slice(0, 2);
+  ok(due.length === 2 && firm.length === 2, `${tag}: the learner has won towers with and without something due`);
+  /* a won tower that warns says so in words, with the repetition beside it; every other one does not */
+  const fading = ['day', 'later'].flatMap((x) => won.filter(([, , warns]) => warns === x).slice(0, 1));
+  ok(fading.length === 2, `${tag}: two won towers warn, one falls within a day`);
+  const stars = new Set();
+  for (const [id, c, warns] of [...due, ...firm, ...fading]) {
+    await place(api, 'place', id);
+    await api.until(`document.querySelector('.rg-box:not([inert])')?.dataset.rgBoxKey === ${JSON.stringify('place:' + id)}`, 6000);
+    await api.sleep(1100);
+    const box = JSON.parse(await api.eval(`JSON.stringify((() => { const b = document.querySelector('.rg-box:not([inert])'); return { repeat: Number(b.querySelector('[data-rg-repeat=tower]')?.dataset.rgRepeatCount ?? 0), star: b.querySelector('[data-rg-star]')?.dataset.rgStar ?? null, says: b.querySelector('[data-rg-star]')?.textContent ?? '', warns: b.querySelector('[data-rg-warns]')?.dataset.rgWarns ?? null, fades: b.querySelector('[data-rg-warns]')?.textContent ?? '', full: !!b.querySelector('[data-rg-action=full]'), road: !!b.querySelector('[data-rg-action^="r:"]'), buttons: b.querySelectorAll('.wk-above-actions button').length }; })())`));
+    stars.add(box.star);
+    ok(c.due > 0 ? box.repeat >= 1 : box.repeat === 0, `${tag}: ${id} "Repeat (n)" exactly where something is due (${JSON.stringify(c)}, ${JSON.stringify(box)})`);
+    ok(box.says.includes(RL.know.star[box.star]) && box.full === (box.star === 'open') && !box.road, `${tag}: ${id} the star in words, "Conquer fully" while it is empty, no road (${JSON.stringify(box)})`);
+    ok(box.warns === warns && (warns === null || (box.fades === RL.know.warns[warns] && box.repeat >= 1)), `${tag}: ${id} says in words that it warns, exactly when it does (${warns}; ${JSON.stringify(box)})`);
+    await measure(api, `${tag} a won tower's box`);
+    if (id === due[0][0]) {
+      await shot(api, `${tag}-won`);
+      await api.eval(`document.querySelector('.rg-box:not([inert]) [data-rg-action=more]')?.click()`);
+      ok(await api.until(`!!document.querySelector('.rg-page [data-rg-station-won] [data-rg-repeat=tower]') && !document.querySelector('.rg-page [data-rg-station-won] [data-rg-action^="r:"]')`, 4000), `${tag}: ${id} its page offers the same repetition, no road among its own buttons`);
+      const edge = `(() => { const p = document.querySelector('.rg-page-body.wk-edges'); if (!p) return null; return JSON.stringify({ edges: p.dataset.edges ?? '', more: p.scrollHeight - p.clientHeight > 1, mask: (getComputedStyle(p).maskImage || getComputedStyle(p).webkitMaskImage || 'none') !== 'none', top: getComputedStyle(p).getPropertyValue('--wk-over-top').trim() }); })()`;
+      const e0 = JSON.parse(await api.eval(edge));
+      ok(e0 !== null && (e0.more ? e0.edges === 'below' && e0.mask : e0.edges === '' && !e0.mask), `${tag}: at its top the page fades only below, and only when there is more (${JSON.stringify(e0)})`);
+      if (e0?.more) {
+        await api.eval(`(() => { const p = document.querySelector('.rg-page-body.wk-edges'); p.scrollTop = p.scrollHeight; })()`);
+        await api.sleep(300);
+        const e1 = JSON.parse(await api.eval(edge));
+        ok(e1.edges === 'above' && e1.mask, `${tag}: at its end only above (${JSON.stringify(e1)})`);
+      }
+      await api.eval(`document.querySelector('.rg-page [data-rg-more-back]')?.click()`);
+      await api.sleep(500);
+    }
+  }
+  ok(stars.has('full') && stars.has('open'), `${tag}: both stars were seen (${[...stars].join(' · ')})`);
+}
+
 async function persistence(api, tag) {
   await api.size(390, 844, true);
   await api.open('gfx=simple', 800);
@@ -467,6 +517,7 @@ try {
   for (const vp of [[390, 844], [1366, 768]]) {
     for (const m of ['embedded', 'screen']) {
       const tag = `${vp[0]}x${vp[1]} ${m} 3D`;
+      if (!want(tag)) continue;
       console.log(tag);
       await scenario(api, vp, m, vp[0] < 800 ? 'tier=phone' : 'tier=desktop', tag);
     }
@@ -477,14 +528,15 @@ try {
     console.log(tag);
     await attack(api, vp, 'screen', 'gfx=simple', tag);
   }
-  await attack(api, [390, 844], 'page', 'gfx=simple', '390x844 page challenge');
-  await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded challenge');
+  if (want('390x844 page challenge')) await attack(api, [390, 844], 'page', 'gfx=simple', '390x844 page challenge');
+  if (want('1366x768 embedded challenge')) await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded challenge');
   console.log('390x844 screen challenge 3D');
-  await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen challenge 3D');
+  if (want('390x844 screen challenge 3D')) await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen challenge 3D');
   for (const vp of [[390, 844], [1280, 800]]) { const tag = `${vp[0]}x${vp[1]} repetition`; if (!want(tag)) continue; console.log(tag); await repetition(api, vp, tag); }
+  for (const [vp, gfx] of [[[390, 844], 'full'], [[360, 740], 'simple'], [[1366, 768], 'full']]) { const tag = `${vp[0]}x${vp[1]} won tower ${gfx}`; if (!want(tag)) continue; console.log(tag); await wonBox(api, vp, gfx, tag); }
   for (const vp of [[1366, 768], [390, 844]]) { const tag = `${vp[0]}x${vp[1]} 2D gestures`; if (!want(tag)) continue; console.log(tag); await gestures2d(api, vp, tag); }
-  await persistence(api, 'mode changes');
-  await noFullscreen(api, 'no Fullscreen API');
+  if (want('mode changes')) await persistence(api, 'mode changes');
+  if (want('no Fullscreen API')) await noFullscreen(api, 'no Fullscreen API');
   const bad = api.problems.filter((p) => !/favicon|Failed to load resource/.test(p));
   ok(bad.length === 0, `page errors: ${JSON.stringify(bad.slice(0, 3))}`);
 } catch (e) {

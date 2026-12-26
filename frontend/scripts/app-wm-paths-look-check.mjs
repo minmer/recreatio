@@ -1,13 +1,13 @@
 /**
  * 2026-12-24 (order "information above the thing", §5) — PATHS AND BORDERS TOLD APART, IN NUMBERS. From the real colours of the map
  * (`map3d/m3Own.pathLook`, the real ground: `m3Grass.grassColour`, `m3FromRegions.groundTint`, `m3Own.mineColour`, `rgDraw.tintOf`,
- * the palettes of `wmDaylight`) the OKLab distance (ΔE × 100) between border, sub-border, trodden path, paved path and the ground —
+ * the palettes of `wmDaylight`) the OKLab distance (ΔE × 100) between border, sub-border, a way (earth), a walked way (worn) and the ground —
  * light and dark, on green ground (grass, what is mine) and on ground that still shows group colours (every hue round the circle), in
  * the 3D and the 2D picture, with normal vision and under red-green colour blindness (Viénot, Brettel & Mollon 1999: protanopia,
- * deuteranopia, in linear RGB). A path on group colours is measured as the eye sees it: laid on the ground with PATH_ON_TINT.
- * A paved path counts its kerb (its darker edges): on very light 2D land the light stone shows by its kerb.
- * Also: the border is never brown, stone-coloured or orange (its hue is cool, far from the frontier's orange); the 3D input carries
- * the two materials and no orange lean; the 2D lane colour of a walked lane is the paved stone.
+ * deuteranopia, in linear RGB).
+ * Also: the border is never brown, stone-coloured or orange (its hue is cool, far from the frontier's orange).
+ * 2026-12-26 (the owner: the ways lie on the grass, "it isn't changing"): one sandy earth for every way, a walked one only A LITTLE more
+ * worn (told apart, never a second material: no stone, no kerb); the gold of a chosen way apart from both. No opacity: a way is ground.
  * 2026-12-24 (guardians order §6, the mood): the FRONTIER of one's own land is a soft, warm orange and a thin line — told apart from
  * the paths too (normal and colour blind), its hue warm orange, its chroma held back (not loud), its line and glow narrow.
  *
@@ -29,6 +29,7 @@ export { groundTint } from './map3d/m3FromRegions';
 export { tintOf, pathLookOn } from './regions/rgDraw';
 export { mapPalette } from './wmDaylight';
 export { oklch, roleColour, groupTint } from './wmColors';
+export { groundWaysOf } from './regions/rgWays';
 `;
 await build({
   stdin: { contents: entry, resolveDir: WM, loader: 'ts', sourcefile: 'paths-look-entry.ts' }, bundle: true, format: 'esm', platform: 'node',
@@ -56,8 +57,10 @@ const sim = (c, m) => { if (m === null) return c; const l = c.map(lin); return m
 const dE = (a, b, m) => 100 * Own.deltaE(sim(a, m), sim(b, m));
 
 /* -- Thresholds (ΔE_OK × 100) ----------------------------------------------------------------------------------------------- */
-const MIN = { pair: 8, border: 12 };
-const MIN_CVD = { pair: 6, border: 10 };
+const MIN = { pair: 8, border: 12, walked: 4 };
+const MIN_CVD = { pair: 6, border: 10, walked: 3 };
+/** 2026-12-26: a walked way is the same earth, a little more worn — at most this far from the others. */
+const MAX_WALKED = 16;
 
 /* -- The grounds ------------------------------------------------------------------------------------------------------------ */
 const looks = [['light', X.mapPalette('light', 12)], ['dark', X.mapPalette('dark', 12)], ['day 7h', X.mapPalette('day', 7)], ['day 19h', X.mapPalette('day', 19)], ['day 23h', X.mapPalette('day', 23)]];
@@ -79,13 +82,14 @@ for (const [name, pal] of looks) {
     const tinted = picture === '3D'
       ? hues.flatMap((h) => [0.12, 0.4].map((s) => X.groundTint(h, pal.land, pal.dark, s)))
       : hues.flatMap((h) => [0.12, 0.4].map((s) => X.tintOf({ hue: h, strength: s, dim: false }, pal)));
-    for (const [kind, grounds, a] of [['green', green, 1], ['tinted', tinted, Own.PATH_ON_TINT]]) {
+    const lit = picture === '3D' ? X.roleColour('choice', dark ? 'dark' : 'light') : pal.lit;
+    for (const [kind, grounds] of [['green', green], ['tinted', tinted]]) {
       for (const [vision, m] of Object.entries(CVD)) {
-        const min = { gT: Infinity, gP: Infinity, gB: Infinity, gS: Infinity, TP: Infinity, BT: Infinity, BP: Infinity, ST: Infinity, SP: Infinity };
+        const min = { gE: Infinity, gW: Infinity, gB: Infinity, gS: Infinity, EW: Infinity, BE: Infinity, BW: Infinity, SE: Infinity, SW: Infinity, CE: Infinity, CW: Infinity };
         for (const g of grounds) {
-          const T = Own.onGround(L.trodden, g, a), P = Own.onGround(L.paved, g, a), K = Own.onGround(L.kerb, g, a);
+          const E = L.earth, W = L.worn;
           const B = Own.onGround(L.border, g, Own.BORDER_A.top), S = Own.onGround(L.borderSub, g, Own.BORDER_A.sub);
-          const v = { gT: dE(T, g, m), gP: Math.max(dE(P, g, m), dE(K, g, m)), gB: dE(B, g, m), gS: dE(S, g, m), TP: dE(T, P, m), BT: dE(B, T, m), BP: dE(B, P, m), ST: dE(S, T, m), SP: dE(S, P, m) };
+          const v = { gE: dE(E, g, m), gW: dE(W, g, m), gB: dE(B, g, m), gS: dE(S, g, m), EW: dE(E, W, m), BE: dE(B, E, m), BW: dE(B, W, m), SE: dE(S, E, m), SW: dE(S, W, m), CE: dE(lit, E, m), CW: dE(lit, W, m) };
           for (const k of Object.keys(min)) min[k] = Math.min(min[k], v[k]);
         }
         rows.push({ name, picture, kind, vision, ...min });
@@ -94,16 +98,17 @@ for (const [name, pal] of looks) {
   }
 }
 const f = (v) => v.toFixed(1).padStart(5);
-console.log('least ΔE_OK×100 over every ground of the kind:  g = ground, T = trodden, P = paved (with kerb), B = border, S = sub-border');
-console.log('look      pic  ground  vision  |  g–T   g–P   g–B   g–S   T–P   B–T   B–P   S–T   S–P');
-for (const r of rows) console.log(`${r.name.padEnd(9)} ${r.picture}   ${r.kind.padEnd(6)}  ${r.vision.padEnd(6)}  | ${[r.gT, r.gP, r.gB, r.gS, r.TP, r.BT, r.BP, r.ST, r.SP].map(f).join(' ')}`);
+console.log('least ΔE_OK×100 over every ground of the kind:  g = ground, E = a way (earth), W = walked (worn), B = border, S = sub-border, C = chosen');
+console.log('look      pic  ground  vision  |  g–E   g–W   g–B   g–S   E–W   B–E   B–W   S–E   S–W   C–E   C–W');
+for (const r of rows) console.log(`${r.name.padEnd(9)} ${r.picture}   ${r.kind.padEnd(6)}  ${r.vision.padEnd(6)}  | ${[r.gE, r.gW, r.gB, r.gS, r.EW, r.BE, r.BW, r.SE, r.SW, r.CE, r.CW].map(f).join(' ')}`);
 for (const r of rows) {
   const t = r.vision === 'normal' ? MIN : MIN_CVD;
   const bad = [];
-  for (const k of ['gT', 'gP', 'TP', 'BT', 'BP', 'ST', 'SP']) if (r[k] < t.pair) bad.push(`${k} ${r[k].toFixed(1)}`);
+  for (const k of ['gE', 'gW', 'BE', 'BW', 'SE', 'SW', 'CE', 'CW']) if (r[k] < t.pair) bad.push(`${k} ${r[k].toFixed(1)}`);
   for (const k of ['gB']) if (r[k] < t.border) bad.push(`${k} ${r[k].toFixed(1)}`);
   if (r.gS < t.pair) bad.push(`gS ${r.gS.toFixed(1)}`);
-  check(`${r.name} ${r.picture} on ${r.kind} ground, ${r.vision}: border ≥ ${t.border}, every other pair ≥ ${t.pair}`, bad.length === 0, bad.join(', '));
+  if (r.EW < t.walked || r.EW > MAX_WALKED) bad.push(`EW ${r.EW.toFixed(1)}`);
+  check(`${r.name} ${r.picture} on ${r.kind} ground, ${r.vision}: border ≥ ${t.border}, every other pair ≥ ${t.pair}, walked ${t.walked} … ${MAX_WALKED} from not walked`, bad.length === 0, bad.join(', '));
 }
 
 /* -- What the border and the paths are not ---------------------------------------------------------------------------------- */
@@ -111,14 +116,12 @@ const lch = (c) => { const [Lk, A, B] = Own.oklab(c); return [Lk, Math.hypot(A, 
 for (const dark of [false, true]) {
   const L = Own.pathLook(dark), tag = dark ? 'dark' : 'light';
   const mine = X.roleColour('mine', dark ? 'dark' : 'light');
-  const [, Cb, hb] = lch(L.border), [, Cs, hs] = lch(L.borderSub), [, Ct, ht] = lch(L.trodden), [Lp, Cp] = lch(L.paved);
+  const [, Cb, hb] = lch(L.border), [, Cs, hs] = lch(L.borderSub), [Le, Ce, he] = lch(L.earth), [Lw, Cw, hw] = lch(L.worn);
   check(`${tag}: the borders are cool slate (hue 220–270°, chroma ≥ 0.04) — never brown, stone or orange`, [hb, hs].every((h) => h >= 220 && h <= 270) && Cb >= 0.04 && Cs >= 0.04, `${hb.toFixed(0)}° ${hs.toFixed(0)}°`);
   check(`${tag}: the border stands apart from the frontier of one's own land (ΔE×100 ≥ 20, also protan/deutan)`, Object.values(CVD).every((m) => dE(L.border, mine, m) >= 20 && dE(L.borderSub, mine, m) >= 20), Object.values(CVD).map((m) => `${dE(L.border, mine, m).toFixed(0)}|${dE(L.borderSub, mine, m).toFixed(0)}`).join(' '));
-  /* 2026-12-25 (the owner's photo: "the paths should be more in this manner, in this colour"): trodden is light sandy earth, paved the same
-     family — paler stone that shows by its firmer kerb (measured above with the kerb, g–P). Was: brown earth (hue 40–80°, chroma ≥ 0.05)
-     and, far away, brown and stone ≥ 20 apart; one sandy family keeps them closer, still apart without the kerb (≥ 8, colour blind ≥ 6). */
-  check(`${tag}: trodden is sandy earth (hue 65–95°, chroma 0.035–0.08), paved is pale stone (L ≥ 0.8, chroma ≤ 0.03)`, ht >= 65 && ht <= 95 && Ct >= 0.035 && Ct <= 0.08 && Lp >= 0.8 && Cp <= 0.03, `trodden ${ht.toFixed(0)}° C ${Ct.toFixed(3)}, paved L ${Lp.toFixed(2)} C ${Cp.toFixed(3)}`);
-  check(`${tag}: far away (plain stone, no kerb) sand and stone still apart (ΔE×100 ≥ ${MIN.pair}, protan/deutan ≥ ${MIN_CVD.pair})`, Object.entries(CVD).every(([v, m]) => dE(L.trodden, L.paved, m) >= (v === 'normal' ? MIN.pair : MIN_CVD.pair)), Object.values(CVD).map((m) => dE(L.trodden, L.paved, m).toFixed(0)).join('/'));
+  /* 2026-12-25 (the owner's photo: "the paths should be more in this manner, in this colour"): light sandy earth. 2026-12-26: walked is the
+     same earth a little barer (a little lighter, as sandy) — the paved stone with its kerb is gone. */
+  check(`${tag}: every way is sandy earth (hue 65–95°, chroma 0.035–0.08), walked a little lighter`, [[Ce, he], [Cw, hw]].every(([C, h]) => h >= 65 && h <= 95 && C >= 0.035 && C <= 0.08) && Lw > Le && Lw - Le <= 0.12, `earth L ${Le.toFixed(2)} ${he.toFixed(0)}° C ${Ce.toFixed(3)}, worn L ${Lw.toFixed(2)} ${hw.toFixed(0)}° C ${Cw.toFixed(3)}`);
   check(`${tag}: the ring of the open box and its casing stand apart (ΔE×100 ≥ 50)`, dE(L.ring, L.ringCasing, null) >= 50);
 }
 /* -- The frontier (2026-12-24, the mood): a soft, warm orange, not a thick band — and never mistaken for a path ------------------- */
@@ -126,17 +129,26 @@ for (const dark of [false, true]) {
   const P = Own.PLAYER, [, Cf, hf] = lch(P), F = Own.OWN_CHOSEN;
   for (const dark of [false, true]) {
     const L = Own.pathLook(dark), tag = dark ? 'dark' : 'light';
-    const pairs = [['trodden', L.trodden], ['paved', L.paved], ['kerb', L.kerb]];
+    const pairs = [['earth', L.earth], ['worn', L.worn]];
     const low = Object.entries(CVD).map(([v, m]) => [v, Math.min(...pairs.map(([, c]) => dE(P, c, m)))]);
-    check(`${tag}: the frontier stands apart from the paths (trodden, paved, kerb: ΔE×100 ≥ ${MIN.pair}, protan/deutan ≥ ${MIN_CVD.pair})`,
+    check(`${tag}: the frontier stands apart from the ways (earth, worn: ΔE×100 ≥ ${MIN.pair}, protan/deutan ≥ ${MIN_CVD.pair})`,
       low.every(([v, d]) => d >= (v === 'normal' ? MIN.pair : MIN_CVD.pair)), low.map(([v, d]) => `${v} ${d.toFixed(1)}`).join(', '));
   }
   check('the frontier is a soft, warm orange (hue 35–55°, chroma 0.11–0.17: not the loud 0.2 of before)', hf >= 35 && hf <= 55 && Cf >= 0.11 && Cf <= 0.17, `${hf.toFixed(0)}° C ${Cf.toFixed(3)}`);
   check('the frontier is a thin line, not a thick band (line ≤ the focused border, glow ≤ 10 px at ≤ 0.6)', Own.FRONTIER_PX <= Own.BORDER_PX.focus && F.glowPx <= 10 && F.glow <= 0.6, `line ${Own.FRONTIER_PX} px, glow ${F.glowPx} px × ${F.glow}`);
 }
 check('the orange lean of the paths is gone (no PATH_ORANGE in the 3D input builder)', !/PATH_ORANGE/.test(readFileSync(join(WM, 'map3d/m3FromRegions.ts'), 'utf8')));
-/* 2026-12-26 (owner: "no path is shown — they should be normally drawn without transparency") */
-check('weights: a path is opaque — on group colours, with nothing chosen and beside a chosen thing', Own.PATH_ON_TINT === 1 && Own.PATH_BACK === 1 && Own.PATH_SOFT === 1);
+/* 2026-12-26 (owner: "no path is shown — they should be normally drawn without transparency"; "it isn't changing") */
+check('no weights any more: nothing makes a way paler, thinner or thicker (no PATH_BACK, PATH_SOFT, PATH_ON_TINT, kerb)', ['PATH_ON_TINT', 'PATH_BACK', 'PATH_SOFT', 'KERB_SHARE', 'PATH_W', 'PATH_PX'].every((k) => !(k in Own)) && Own.WAY_W.walked / Own.WAY_W.unwalked <= 1.25 && Own.WAY_W.walked >= Own.WAY_W.unwalked);
+{
+  /* A strand is lit exactly by a chosen way over it, walked exactly by the learner — nothing else is asked. */
+  const lane = (section, style) => ({ section, sections: [section], style, points: [0, 0, 10, 0] });
+  const scene = { lanes: [lane('a', 'walked'), lane('b', 'open'), lane('c', 'open')] };
+  const W = (lit) => X.groundWaysOf(scene, [{ key: 'start:x', points: [0, 0, 5, 5], walked: true }, { key: 'start:y', points: [0, 0, 6, 6] }], new Set(lit));
+  const none = W([]), b = W(['b']), y = W(['start:y']);
+  check('the way to a first tower is its road from Start: chosen, that road is coloured', [...y.lit].join('') === '00001' && [...y.walked].join('') === '10010', [...y.lit].join(''));
+  check('every way is there, chosen or not; the choice colours its own way only and no other thing changes', none.strands.length === 5 && b.strands === none.strands && [...none.walked].join('') === '10010' && [...b.walked].join('') === '10010' && [...none.lit].join('') === '00000' && [...b.lit].join('') === '01000', `${[...b.walked].join('')} ${[...b.lit].join('')}`);
+}
 check('borders: the top level stronger than sub-regions (width and opacity)', Own.BORDER_PX.top > Own.BORDER_PX.sub && Own.BORDER_A.top > Own.BORDER_A.sub);
 
 console.log(`\n${passed} passed, ${failed} failed`);

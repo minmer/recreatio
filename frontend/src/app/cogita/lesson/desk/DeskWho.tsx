@@ -10,11 +10,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { TexText } from '../../../ui/tex/Tex';
 import { answerText } from '../../CardFace';
-import type { FlowContent } from '../../FlowPlayer';
+import { EntityView, type FlowContent } from '../../FlowPlayer';
 import type { Flow } from '../../flow';
 import type { OwnThing } from '../../follow/followModel';
 import { lastHeard, ownCounts, ownRows, type OwnRow } from '../../follow/pupilWhere';
-import { SlideBody } from '../../SlideView';
+import { publicEntity } from '../../publish';
 import { shownSlideOf } from '../../story/storyCore';
 import type { Opened, RoomPulse } from '../../sessionEvents';
 import { useCtx } from '../../ui';
@@ -97,7 +97,7 @@ function StepLook({ step, flow, content, onFront }: { step: string; flow: Flow |
   return (
     <div className="cg-who-look" data-own-look={step}>
       {card !== null && <><p><TexText text={card.prompt.map((p) => p.text).join(' ')} /></p><p>{t('cogitaFollow.desk.answer')} <strong><TexText text={answerText(card)} /></strong></p></>}
-      {card === null && entity !== undefined && <SlideBody lib={lib} entity={entity} />}
+      {card === null && entity !== undefined && <EntityView entity={publicEntity(lib, entity)} />}
       {onFront !== null && <button type="button" className="wk-btn wk-btn-line" onClick={onFront} data-own-to-front={step}>{t('cogitaFollow.desk.toFront')}</button>}
     </div>
   );

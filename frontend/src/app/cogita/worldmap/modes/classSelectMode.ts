@@ -17,7 +17,7 @@ export function classSelectMode(sel: ClassSelect, opts: {
     active: true,
     exclusive: true,
     draw: {
-      lit: sel.lit, goal: null, tasks: null, under: null, hiddenLanes: sel.hiddenLanes
+      lit: sel.lit, goal: null, tasks: null, under: null
     },
     pick: {
       place: sel.pickPlace,

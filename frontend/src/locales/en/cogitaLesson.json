@@ -166,7 +166,6 @@
     "notLead": "Only someone who leads this class can plan its lessons.",
     "toClasses": "Classes",
     "title": "Lessons of {name}",
-    "lede": "Plan a lesson: choose where it starts and which tower it leads to — the way between comes by itself (the same as „Lead me here\"). Then leave out, add and move parts, save the plan and start it with one click.",
     "new": "New plan",
     "none": "No saved plan yet.",
     "noSuch": "This plan does not exist (any more).",
@@ -224,7 +223,6 @@
     "deleteAsk": "Delete the plan „{title}\"?",
     "deleteSays": "The lessons that were held with it stay.",
     "cardButton": "Plan a lesson",
-    "fromMap": "Plan a longer lesson to here",
     "checkCount": {
       "one": "{count} question",
       "other": "{count} questions"

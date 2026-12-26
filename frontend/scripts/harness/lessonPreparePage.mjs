@@ -9,6 +9,6 @@ export const buildPreparePage = (outDir, world, lang = 'en') => buildPage(outDir
   lang, pre: `window.__world = ${JSON.stringify(world).replaceAll('</', '<\\/')};`, body: 'margin:0;padding:12px',
   alias: [
     [/^\.\.?\/(media\/)?mediaStore$/, `${HERE}/stubPictures.ts`], [/maplibre-gl-worker\.mjs\?url$/, `${HERE}/stubMapWorker.ts`],
-    [/^(\.\.\/)+areas\/area$/, `${HERE}/stubAreaKeys.ts`], [/^(\.\.\/)+classes\/classes$/, `${HERE}/stubClasses.ts`]
+    [/^(\.\.\/)+areas\/area$/, `${HERE}/stubAreaKeys.ts`], [/^(\.\.?\/)+classes\/classes$/, `${HERE}/stubClasses.ts`]
   ]
 });

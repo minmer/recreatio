@@ -688,6 +688,8 @@ function ClassLead({ where, title }: { where: Where; title: string }) {
         <nav className="cl-learn-links wk-actions" aria-label={t('cogitaClass.page.more')}>
           {/* 2026-11-26 — geführt wird auf der Weltkarte der Nauka (dort „Na żywo"); diese Seite zeigt die Karte der Klasse nur. */}
           {view !== null && <a className="wk-btn" href={viewPath('learn', where.libraryId, 'swiat', view)} data-class-lead-world=""><Icon name="map" />{t('cogitaWorld.screen.leadThere')}</a>}
+          {/* 2026-12-26 (COGITA-ORDER F7) — one tap to what is prepared for this class, and to go on where a lesson stopped. */}
+          <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'lekcje')} data-class-lead-lessons=""><Icon name="flow" />{t('cogitaLessons.title')}</a>
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'klasy')}><Icon name="users" />{t('cogitaClass.page.toClasses')}</a>
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'postepy', where.areaId)}>{t('cogitaClass.page.toProgress')}</a>
         </nav>

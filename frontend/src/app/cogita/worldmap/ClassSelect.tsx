@@ -44,7 +44,6 @@ export interface ClassSelect {
   readonly classes: readonly Target[];
   readonly bar: ReactNode;
   readonly lit: ReadonlySet<string> | null;
-  readonly hiddenLanes: ReadonlySet<string> | null;
   readonly pickPlace: (id: string) => void;
   readonly pickLane: (section: string) => void;
 }
@@ -319,7 +318,6 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     classes,
     bar,
     lit: active && seen !== null ? seen.places : null,
-    hiddenLanes,
     pickPlace,
     pickLane
   };

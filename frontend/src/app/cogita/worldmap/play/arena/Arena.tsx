@@ -182,7 +182,7 @@ export function Arena(p: ArenaProps) {
     () => (size === null || size.w < 2 || size.h < 2 ? null : arenaLayout(propsRef.current.scope, propsRef.current.guardians, size.w, size.h)),
     [scopeKey, memberKey, size] // eslint-disable-line react-hooks/exhaustive-deps -- the keys stand for scope and guardians
   );
-  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.dim === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
+  const lifeKey = p.guardians.map((g) => `${g.id}:${g.lights}:${g.taken ?? 0}:${g.dots?.map((x) => x.toFixed(3)).join(',') ?? ''}:${g.warm}:${g.grown}:${g.gaveWay ? 1 : 0}:${g.faded === true ? 1 : 0}:${g.dim === true ? 1 : 0}:${g.hue.toFixed(3)}:${g.tone == null ? '-' : g.tone.toFixed(3)}`).join(',');
   const momentKey = p.moment === null ? '' : `${p.moment.kind}|${p.moment.since}|${p.moment.tower}|${(p.moment.putOut ?? []).join(',')}|${(p.moment.gaveWay ?? []).join(',')}`;
 
   /** The chip follows its guardian (every frame while he walks): transform only, no React state. */

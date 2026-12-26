@@ -17,54 +17,24 @@
  *   · Somebody changed an entry since: `CutStopped('stale')`, nothing has moved; the screen shows the plan anew.
  *   · `giveUp`: only while nothing has moved. The record goes first, and with it every commit that is still on its way; then the empty bases.
  * The old base is never deleted: the answers given in it are read from there (`from.ts`).
- * Checked in `scripts/app-worlds-cut-check.mjs` (without a service) and in a drive through the real one.
+ * Checked in a drive through the real service (26 December 2026: stopped after every step, on two devices, with lost answers); the plan and the
+ * record in `scripts/app-worlds-cut-check.mjs`, the page in `scripts/app-worlds-cut-page-check.mjs`.
  */
 
-import { isObject } from '../../../core/jsonKit';
 import type { Ring } from '../../../core/keys';
 import { WorkspaceError } from '../../../core/session';
 import { createLibraryAs, deleteLibrary, loadLibraries, moveTogether, newest, openLibraries, sealEntry, type OpenLibrary, type PutEntryRow } from '../../../library/library';
 import { cleanData, loadedStores, storeOf, type LibraryStore } from '../../../library/libraryStore';
 import type { CogitaLibrary } from '../../store';
 import { COMPUTED_KINDS } from '../../worldIndex';
-import { planCut, planJoin, type CutChoice, type CutPlan, type JoinPlan, type NewIds, type PlanBase } from './plan';
+import { planCut, planJoin, type CutChoice, type CutPlan, type JoinPlan, type NewIds, type RefusalCode } from './plan';
+import { recordsOf, unfinished, type CutRecord } from './records';
+
+export { recordsOf, unfinished, type CutRecord } from './records';
 
 export type CutPlanned = CutPlan | JoinPlan;
 /** What the person sees: where it is. */
 export type RunStep = 'record' | 'seal' | 'make' | 'send' | 'finish';
-export type StoredState = 'planned' | 'moved' | 'done';
-
-/** What the record in the old base says. */
-export interface CutRecord {
-  readonly id: string;
-  readonly what: 'cut' | 'join';
-  readonly state: StoredState;
-  readonly at: string;
-  readonly newIds: NewIds;
-  /** Cutting: what was chosen, the old and the new world, the common base. */
-  readonly choice?: CutChoice;
-  readonly here?: PlanBase;
-  readonly there?: PlanBase;
-  readonly common?: PlanBase;
-  /** Joining: the one that holds everything, and the other. */
-  readonly into?: PlanBase;
-  readonly gone?: PlanBase;
-}
-
-const base = (v: unknown): PlanBase | undefined => (isObject(v) && typeof v.id === 'string' ? { id: v.id, name: typeof v.name === 'string' ? v.name : '' } : undefined);
-/** The cuts and joins this base has a record of, the youngest last. */
-export function recordsOf(lib: Pick<CogitaLibrary, 'store'>): CutRecord[] {
-  return lib.store.all().filter((e) => e.kind === 'importlog' && (e.data.what === 'cut' || e.data.what === 'join') && isObject(e.data.newIds)).map((e): CutRecord => {
-    const { what, state, at, newIds, choice, here, there, common, into, gone } = e.data;
-    const some = { here: base(here), there: base(there), common: base(common), into: base(into), gone: base(gone) };
-    return {
-      id: e.id, what: what as CutRecord['what'], state: state === 'moved' || state === 'done' ? state : 'planned', at: typeof at === 'string' ? at : '', newIds: newIds as unknown as NewIds,
-      ...(isObject(choice) ? { choice: choice as unknown as CutChoice } : {}), ...Object.fromEntries(Object.entries(some).filter(([, v]) => v !== undefined))
-    };
-  }).sort((a, b) => (a.at < b.at ? -1 : 1));
-}
-/** One that was begun and is not at its end (of two, the older one first). */
-export const unfinished = (lib: Pick<CogitaLibrary, 'store'>): CutRecord | null => recordsOf(lib).find((r) => r.state !== 'done') ?? null;
 
 export interface RunWith {
   readonly ring: Ring;
@@ -73,8 +43,12 @@ export interface RunWith {
   /** Joining: the other one. */
   readonly other?: CogitaLibrary;
   readonly step?: (step: RunStep, done: number, total: number) => void;
+  /** Asked with a plan that was made anew, before anything of it is done: it may throw (`goOn`). */
+  readonly check?: (plan: CutPlanned) => Promise<void>;
 }
 
+/** A plan nobody may carry out. */
+export class PlanRefused extends Error { constructor(readonly code: RefusalCode) { super(code); } }
 /** Nothing has moved. `stale`: somebody changed something since the plan was made (`count` entries). `other`: another one is not finished yet. */
 export class CutStopped extends Error { constructor(readonly why: 'stale' | 'other', readonly count = 0) { super(why); } }
 
@@ -91,12 +65,12 @@ const optionsOf = (rows: readonly OpenLibrary[], lib: CogitaLibrary) => {
 };
 
 /** The plan for a new cut, with everything the rows of the bases say. `commonName`: how the common base is called, in the language of the world. */
-export async function planCutNow(w: RunWith, choice: CutChoice, commonName?: string): Promise<CutPlan> {
-  return planCut(w.lib, choice, { ...optionsOf(await rowsNow(w.ring), w.lib), ...(commonName === undefined ? {} : { commonName }) });
+export async function planCutNow(w: RunWith, choice: CutChoice, commonName?: string, newIds?: NewIds): Promise<CutPlan> {
+  return planCut(w.lib, choice, { ...optionsOf(await rowsNow(w.ring), w.lib), ...(commonName === undefined ? {} : { commonName }), ...(newIds === undefined ? {} : { newIds }) });
 }
-export async function planJoinNow(w: RunWith): Promise<JoinPlan> {
+export async function planJoinNow(w: RunWith, newIds?: NewIds): Promise<JoinPlan> {
   const rows = await rowsNow(w.ring), other = w.other!;
-  return planJoin(w.lib, other, { nameA: optionsOf(rows, w.lib).name, nameB: optionsOf(rows, other).name, mayWrite: optionsOf(rows, w.lib).mayWrite });
+  return planJoin(w.lib, other, { nameA: optionsOf(rows, w.lib).name, nameB: optionsOf(rows, other).name, mayWrite: optionsOf(rows, w.lib).mayWrite, ...(newIds === undefined ? {} : { newIds }) });
 }
 /** The plan of a record that waits, made anew: the same choice and the same ids. The day is that of now: the cut happens now. */
 export async function replan(w: RunWith, r: CutRecord): Promise<CutPlanned> {
@@ -113,7 +87,7 @@ const statusOf = (e: unknown): number => (e as { readonly status?: number } | nu
 
 /** THE PLAN, CARRIED OUT. It comes back when everything is done; thrown, the record says where it stands. */
 export async function carryOut(plan: CutPlanned, w: RunWith): Promise<void> {
-  if (plan.refused.length > 0) throw new Error(plan.refused[0]!.code);
+  if (plan.refused.length > 0) throw new PlanRefused(plan.refused[0]!.code);
   const { store } = w.lib;
   const step = w.step ?? (() => undefined);
   /* The record may be there already (its answer was lost, another device wrote it). */
@@ -180,7 +154,10 @@ export async function goOn(w: RunWith, r: CutRecord): Promise<void> {
   await freshen([w.lib.store]);
   const now = recordsOf(w.lib).find((x) => x.id === r.id);
   if (now === undefined) return;
-  if (now.state === 'planned') await carryOut(await replan(w, now), w); else await finish(w, now);
+  if (now.state !== 'planned') { await finish(w, now); return; }
+  const plan = await replan(w, now);
+  if (plan.refused.length === 0) await w.check?.(plan);
+  await carryOut(plan, w);
 }
 
 /** What is left when everything has moved. Each piece may be done again. */

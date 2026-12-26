@@ -134,6 +134,29 @@ assert.deepEqual(m.readHeightMap(JSON.parse(JSON.stringify(maps[2]))), maps[2]);
   assert.deepEqual([holed.proves, holed.provesRefs], [proves, provesRefs], 'a broken line takes its name with it');
   assert.ok(!('provesRefs' in m.readHeightMap({ ...maps[2], provesRefs: provesRefs.slice(1) })), 'names that do not fit the lines are none');
 }
+/* A base that draws towers from another one: whoever reads it may not read that one. Its map names nothing of it, also not a region after one of its towers. */
+{
+  const small = (p, names) => ({
+    format: 'recreatio.cogita.course', version: 1, name: p, settings: { handle: p }, flows: [],
+    kinds: [{ ref: `@${p}/topic`, name: 'Topic', label: '{name}', fields: [{ key: 'name', label: 'Name', type: 'line' }, { key: 'needs', label: 'Needs', type: 'ref', to: [], multi: true, prerequisite: 'up' }] }],
+    entities: names.flatMap((name, n) => [
+      { ref: `@${p}/t${n}`, kinds: [`@${p}/topic`], data: { name, ...(n === 0 ? {} : { needs: [`@${p}/t0`] }) } },
+      { ref: `@${p}/q${n}`, kinds: ['question'], data: { form: 'one', prompt: `${name}?`, about: [`@${p}/t${n}`], options: ['a', 'b'], correct: [0] } }
+    ])
+  });
+  const made = async (p, names, id) => { const x = await m.memoryBase(small(p, names), { libraryId: id }); assert.ok(!('error' in x), x.error); return x.lib; };
+  const far = await made('far', ['secret root', 'secret one', 'secret two', 'secret three'], '00000000-0000-7000-8000-0000000000f1');
+  const near = await made('near', ['near root', 'near one', 'near two'], '00000000-0000-7000-8000-0000000000f2');
+  /* Everything here stands on the root over there: it is the central tower of their common region. */
+  const root = near.byImportRef('near/t0', 'entity'), base = far.byImportRef('far/t0', 'entity').id;
+  await near.store.save({ id: root.id, kind: root.kind, data: { ...near.entry(root.id).data, needs: [base] } });
+  const wide = new m.CogitaLibrary(near.store, false);
+  wide.setSources([{ store: far.store, name: 'Far', kind: 'knowledge' }]);
+  const { world } = await m.baseWorldOf(wide), map = await m.heightMapOf(wide);
+  assert.deepEqual([[...world.places.keys()].filter((id) => !wide.isOwn(id)).length, map.ids.length], [4, 3], 'towers of both in this world, its own on the map');
+  assert.ok(map.regions.length > 0 && !JSON.stringify(map).includes('secret'), `nothing on this map is called like something of the other base: ${map.regions.map((r) => r.name)}`);
+  ok('a map made with towers of another base names nothing of it');
+}
 const { outer: _o, asks: _a, proves: _p, ...thin } = JSON.parse(JSON.stringify(maps[0]));
 assert.deepEqual(m.readHeightMap(thin), maps[0], 'empty lists may be missing (cleanData)');
 for (const broken of [null, {}, { ...maps[0], v: 1 }, { ...maps[0], labels: maps[0].labels.slice(1) }, { ...maps[0], needs: maps[0].needs.map(() => [9999]) }, { layout: [] }]) assert.equal(m.readHeightMap(broken), null);

@@ -97,7 +97,7 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 | what | rule (as built) |
 |------|-----------------|
 | his life | **one row of dots** over his head, one for each question of his tower: a **light green** one for each question that is **known** (knowness ≥ 10 %, `knownAt`) when the round starts, also when it is due for repetition, and for each one answered right (or proven by another one, W3) in this round; a **light red** one for each other question, also when its last answer was right (`lifeOf`; `takenOf` counts the green ones). The green ones stand first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
-| known questions | are not asked (2026-12-26, the owner), also when they are due; what is due comes in a repetition round (§4) |
+| known questions | are not asked (2026-12-26, the owner), also when they are due; what is due comes in a repetition round (§4), whose dots have their own colours |
 | a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green **and stays green until the round ends, however long it takes**. At the asker without such a light: one of his warm lights goes out (the total stays) |
 | his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
 | the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
@@ -177,11 +177,19 @@ tower to learn, not a repetition. A conquered tower's box has one repeat button.
 
 A repetition is a round in the same arena with only the guardians who have something due (`ChallengeTarget` `repeat`):
 
-- **What is due**: the map's own rule, `wmViews.dueOf` (on a conquered tower everything not "known", elsewhere what is being learnt;
-  never a suspended or implied card), mapped to question groups (`MapView.repeatDue`). The review spacing stays the learner's own.
-- **Where**: the house's box ("Repeat in the arena · N", beside the saved ways: everything due in the world, the world's star as the
-  arena), a region's box (its towers, the region's shape) and a tower's box (that tower). In those two boxes the entry is a quiet row
-  under the tiles (`BoxSpec.after`: the three tiles stay the box's first thing); it appears only while something is due there.
+- **What is due**: for the world, a region and a tower not won, the map's own rule, `wmViews.dueOf` (what is being learnt, on a
+  conquered tower everything not "known"; never a suspended or implied card, never one not answered yet), mapped to question groups
+  (`MapView.repeatDue`). **At a won tower itself** (2026-12-26) the measure says it, with the numbers of its knowledge circle
+  (`model/challenge.repeatAt`): every group between 10 and 100 %, and those below 10 % that were answered. The review spacing stays
+  the learner's own.
+- **Where**: the house's box ("Repeat in the arena · N", its last group: everything due in the world, the world's star as the
+  arena), a region's box (its towers, the region's shape) and a tower's box and page (that tower). In the boxes of a region and of a
+  tower not won the entry is a quiet row under the tiles (`BoxSpec.after`: the three tiles stay the box's first thing); at a won
+  tower it is the first button. It appears only while something is due there.
+- **The dots** (2026-12-26, owner: "the colour … is referring to the knowness and is gradual from red by yellow to green"): one per
+  question of the round, the best known first, each in the colour of how well it is known now, without steps (`repeatDots` →
+  `ArenaGuardian.dots` 0 … 1 → `lifeColour`, 256 cached steps). Right: its dot turns green (W4). Wrong: its dot turns red while the new red
+  one comes in (W5). A conquest keeps light red and light green.
 - **The round**: each guardian's lights are exactly his due questions; the tries are their number. The same flow: the asker steps
   forward, the card waits for "Dalej", right puts a light out, wrong raises his strength; after a wrong answer an easier question only
   from what is lit in the round (never a new question of the foundation, never a guest).
@@ -199,6 +207,20 @@ run through all cards with its own rules (`wmRuns.ts`), shown in the same layout
 another guardian steps forward; then the first one asks again. The card says so in one line (`ChallengeRun`, `easier`).
 **Not in a repetition, and not for a tower that was already conquered when the run began** (owner, 2026-12-26): there the easier question
 comes only from the same tower's own lit questions; if it has none, the same guardian asks again (`model/challenge.ts` `easierOf`).
+
+## 4a. A won tower's box, the centre's box, the panel's edge (2026-12-26)
+
+- **A won tower** (`MapView.wonBtns`): its circle in numbers, its levels, its star in words (`KnowCircle`, `m3Banner.starOf`: gold "Fully won";
+  empty "Not fully won yet: one round with every answer right the first time is missing") and at most two buttons: "Repeat (n)" and
+  "Conquer fully". While it warns (`TowerState.warns`), one line says so in words ("Your knowledge is fading: repeat it before the tower
+  falls"; "within a day" only when `fallsAt` is less than 24 hours away). No next step and no road: these stand at the centre, in the menu and on the map. Its page shows the same buttons.
+- **The centre**: closed Learn and Listen; "Everything possible now" unfolds learn, listen, laboratories, repetition.
+- **The invitation** says one word ("Here"); what waits is its accessible name, the reason its title.
+- **Boxes and the invitation stand above the rings** of their thing (`BoxAnchor.clear`, `boxAnchor.hangOver`). Where the picture has no
+  room above, the box hangs at its upper edge and the camera glides once by what is missing (`data-above-lacks`).
+- **The soft edge** (`ui/softEdges.ts` + `.wk-edges` in `ui/kit.css`): a scrolling panel fades out on the side where more is hidden, at
+  most 1.75 rem and never more than is hidden. No motion of its own. Used by the card's panel, the choice of groups, the house's list,
+  the pages, the travel book and the help. What sticks to the foot stands above the fade.
 
 ## 5. Movements and their rules
 

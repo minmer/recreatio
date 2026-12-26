@@ -2,7 +2,8 @@
  * 2026-12-26 — GRUPPEN VON WELTEN (documentation/COGITA-WORLDS.md, 4b): jede Welt sagt selbst, wozu sie gehört (`settings.groups`,
  * höchstens GROUPS_MAX). Es gibt keine Liste der Gruppe irgendwo: sie ist, was ihre lesbaren Welten sagen.
  * <code>
- *   Name          der mit dem jüngsten `at` unter den lesbaren Welten; umbenannt wird in allen, in denen man schreibt
+ *   Name          der mit dem jüngsten `at` unter den lesbaren Welten; umbenannt wird in allen, in denen man schreibt. Eine Zeit, die es
+ *                 noch nicht gibt, zählt nicht: sonst nennte eine Welt die Gruppe für alle und für immer
  *   Mitglieder    die Welten, die sie nennen — nie eine Ergänzung (sie hat ein Zuhause und steht dort)
  *   needsBetween  wie viele Türme, Geschichten und Labore der einen etwas in der anderen brauchen (die Lage der Karte)
  * </code>
@@ -45,12 +46,16 @@ const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export const membersOf = <W extends Grouped>(groupId: string, nears: readonly W[]): W[] =>
   nears.filter((w) => w.home === undefined && w.groups.some((g) => g.id === groupId.toLowerCase()));
 
+/** Um so viel darf die Uhr eines anderen Geräts vorgehen. */
+const AHEAD_MS = 86_400_000;
+
 /** Alle Gruppen dieser Welten, nach Namen. */
-export function groupsIn(nears: readonly Grouped[]): FoundGroup[] {
+export function groupsIn(nears: readonly Grouped[], now = Date.now()): FoundGroup[] {
   const newest = new Map<string, WorldGroup>();
+  const real = (g: WorldGroup): WorldGroup => { const at = Date.parse(g.at); return Number.isFinite(at) && at <= now + AHEAD_MS ? g : { ...g, at: '' }; };
   for (const w of nears) {
     if (w.home !== undefined) continue;
-    for (const g of w.groups) {
+    for (const g of w.groups.map(real)) {
       const had = newest.get(g.id);
       if (had === undefined || g.at > had.at || (g.at === had.at && byCode(g.name, had.name) < 0)) newest.set(g.id, g);
     }

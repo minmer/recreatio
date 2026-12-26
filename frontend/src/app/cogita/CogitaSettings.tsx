@@ -35,6 +35,9 @@ import { EntityPicker, entityNameTex, OriginTag, useAsync, useBusy, useCtx } fro
 import { TexText } from '../ui/tex/Tex';
 import { rich, useT } from '../core/i18n';
 import { GroupsSetting } from './worlds/GroupsSetting';
+import { CutSetting } from './worlds/cut/CutSetting';
+import { neededBy } from './worlds/leadOn';
+import { basesOf } from './worlds/near';
 
 export function CogitaSettings() {
   const t = useT();
@@ -71,6 +74,7 @@ export function CogitaSettings() {
       <OtherWorlds libraries={libraries} />
       <HomeBox />
       <GroupsSetting libraries={libraries} />
+      <CutSetting />
 
       <section className="cg-card">
         <h3>{t('cogitaEditSettings.storage.title')}</h3>
@@ -172,6 +176,8 @@ function BaseSection({ areas }: { areas: readonly AreaRow[] }) {
   const [confirm, setConfirm] = useState('');
   const { busy, failed, run } = useBusy();
   const area = areas.find((a) => a.areaId === lib.areaId);
+  /* 2026-12-26 (4d) — a world that was divided or put together still holds answers of the others. */
+  const needed = neededBy(lib, useAsync(me === null ? null : () => basesOf(me), [me, lib]) ?? []);
   if (me === null) return null;
   return (
     <section className="cg-card">
@@ -184,10 +190,14 @@ function BaseSection({ areas }: { areas: readonly AreaRow[] }) {
       <p className="wk-hint">{t('cogitaEditSettings.base.area', { area: area?.personal === true ? t('cogitaEditSettings.onlyYou') : area?.name ?? t('cogitaEditSettings.base.unknownArea') })}</p>
       <details>
         <summary>{t('cogitaEditSettings.base.delete')}</summary>
+        {needed.length > 0 ? <p className="wk-warn" data-settings-needed={needed.length}>{t('worldCut.needed', { names: needed.join(', ') })}</p> : (
+        <>
         <p className="wk-hint">{t('cogitaEditSettings.base.deleteHint')}</p>
         <label className="wk-field"><span>{t('cogitaEditSettings.base.typeName')}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
         <button type="button" className="wk-btn lib-btn-danger" disabled={busy || confirm.trim() !== name.trim()}
           onClick={() => void run(async () => { await deleteLibrary(lib.libraryId); window.dispatchEvent(new Event(BASES_CHANGED)); window.location.hash = viewPath('knowledge'); })}>{t('cogitaEditSettings.base.deleteForever')}</button>
+        </>
+        )}
       </details>
       {failed !== null && <p className="wk-error">{failed}</p>}
     </section>

@@ -36,7 +36,8 @@ const ALLOWED = {
   'cogita/RunClosing.tsx': 'what a finished run unlocked (readiness), not a review list',
   'cogita/PathLearn.tsx': 'learning along the path — learning is not a regular review',
   'cogita/worldmap/wmState.ts': 'defines reviewable',
-  'cogita/worldmap/wmReview.ts': 'the scope of the rule itself: reportDueFor passes reviewScopeFor into reportDue (Step 3 · 3)'
+  'cogita/worldmap/wmReview.ts': 'the scope of the rule itself: reportDueFor passes reviewScopeFor into reportDue (Step 3 · 3)',
+  'cogita/worlds/joinedLearner.ts': 'a home and its addition: reportDue of each base gets its own reviewScopeFor'
 };
 
 async function* files(dir) {

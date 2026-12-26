@@ -6,8 +6,9 @@
  * <code>
  *   heights   the layer's factor per tower × the classic full height inside the focused deepest region; every other tower LOW_H
  *             (2026-12-19 evening); a conquered tower in focus is a low plinth — 2026-12-25 the pale plaza with its banner (`held`, `m3Banner.ts`)
- *   ribbons   Start's roads, the flow lanes (faint at levels 1–2, strong on the shown way), the routes of the layers (side by side
- *             where they share a stretch), the chosen tower's foundation and its whole way, the focused region's outline
+ *   ways      2026-12-26 — every way of the island at every level, painted into the ground (`regions/rgWays.ts`, `m3Ways.ts`): walked a
+ *             little more worn, a chosen way to a tower in its colour; nothing else ever changes them
+ *   ribbons   the station look's own lines (`stationLines`); the landscape has none
  * </code>
  */
 
@@ -18,7 +19,8 @@ import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene, type SceneLane } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_SOFT, PATH_W, pathLook, REST_C } from './m3Own';
+import { groundWaysOf } from '../regions/rgWays';
+import { PALE_K, pathLook, REST_C, WAY_W } from './m3Own';
 import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
@@ -58,7 +60,6 @@ export function colourOf(parent: Rgb, i: number, n: number, level: number): Rgb 
   variant with the largest smallest difference. Deeper parts take their child's variant. The hover still lifts one (shader), the
   palette's fade carries the change. Revises "discover the parts by hovering" (owner, phone feedback).
 */
-/* 2026-12-24 (order §5): the paths' lean to one orange (2026-12-20) is gone — a path is earth (trodden) or stone (paved), `m3Own.pathLook`. */
 /** Variant offsets: [ΔL, chroma ×, Δhue °]; the first is the family colour itself. */
 export const VARIANTS: readonly (readonly [number, number, number])[] = [
   [0, 1, 0], [0.06, 0.85, 7], [-0.06, 1.15, -7], [0.03, 1.25, -12], [-0.035, 0.75, 12], [0.075, 1.1, -4], [-0.075, 0.9, 4]
@@ -255,6 +256,58 @@ export function octilinear(pts: readonly number[], tol: number): number[] {
   return out;
 }
 
+const NO_RIBBONS: readonly M3Ribbon[] = [];
+
+/**
+ * THE STATION'S LINES (round 3 part B, §3 — the station look keeps its own rules): the roads and lanes as circuit traces, walked solid,
+ * not walked dashed, the shown way with a gold edge, a chosen one wider with a light edge; the routes; the chosen tower's foundation
+ * and its way (the pulses run on it); the chosen laboratory's docking lines (needs solid, uses dashed); the focused hub's spokes.
+ * Every trace runs at 0, 45 or 90 degrees.
+ */
+function stationLines(o: FromRegions, pal: MapPalette, roles: M3Roles, ink: Rgb, onLight: (c: Rgb, role: boolean | undefined) => Rgb): M3Ribbon[] {
+  const { layer, scene } = o, chain = layer.chain, chosenPath = layer.chosenPath ?? null, chosenEdge = pathLook(pal.dark).chosenEdge, CHOSEN_K = 1.6;
+  const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
+  /* 2026-12-24 (§5): a line is a pick target only while it is one of the chosen tower's own paths (`pathPick`); a host without
+     `pathPick` keeps the older rule (`pickRoads`: lines only in a deepest region). */
+  const pickable = (id: string): boolean => (layer.pathPick !== undefined ? layer.pathPick.has(id) : layer.pickRoads === true);
+  const near = (trail: number | undefined): boolean => trail === undefined || trail < 0 || (layer.pathFade?.[trail] ?? 1) > 0;
+  const out: M3Ribbon[] = [];
+  const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], walked: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target']): M3Ribbon => ({
+    key, kind, points, colour: walked ? mix(roles.chain, ink, 0.35) : mix(pal.land, roles.structure, 0.85), width: (walked ? WAY_W.walked : WAY_W.unwalked) * (chosen ? CHOSEN_K : strong ? 1.25 : 1) * 0.8,
+    style: walked ? 'solid' : 'dash', strength: strong || chosen ? 1 : walked ? 0.9 : 0.5, casing: strong || chosen, ...(chosen ? { edge: chosenEdge } : strong ? { edge: roles.choice } : {}), rank, target
+  });
+  for (const r of layer.roads) if (near(r.trail)) out.push(path(`road:${r.key}`, 'road', r.points, r.overgrown !== true, false, false, 0, null));
+  if (layer.level > 0) {
+    scene.lanes.forEach((l: SceneLane, i) => {
+      const strong = l.sections.some((s) => strongSet.has(s));
+      if (!strong && !layer.faintLanes) return;
+      if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) return;
+      const chosen = chosenPath !== null && (l.section === chosenPath || l.sections.includes(chosenPath));
+      if (!strong && !chosen && !near(scene.trails?.laneTrail[i])) return;
+      out.push(path(`lane:${l.section}`, 'lane', l.points, l.style === 'walked', strong, chosen, strong ? 5 : 1, pickable(l.section) ? { kind: 'lane', id: l.section } : null));
+    });
+  }
+  for (const rt of layer.routes) {
+    if (rt.points.length < 4) continue;
+    const chosen = chosenPath !== null && rt.id === chosenPath;
+    const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = pickable(rt.id) ? { kind: 'route' as const, id: rt.id } : null;
+    /* A route not chosen is a trace like every other; a strong one shows its own colour. */
+    if (!rt.strong) { out.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }
+    out.push({ key: `route:${rt.id}`, kind: 'route', points: pts, colour: onLight(rt.colour, rt.role), width: chosen ? 6.5 * CHOSEN_K : 6.5, style: 'solid', strength: 1, casing: true, ...(chosen ? { edge: chosenEdge } : {}), rank: 6, target });
+  }
+  if (chain !== null) {
+    chain.links.forEach((l, i) => {
+      const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
+      if (l.up) out.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: roles.chain, width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
+      else out.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: l.near ? mix(roles.chain, ink, 0.25) : roles.chain, width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
+      if (chain.wayOnGround && l.way) out.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
+    });
+  }
+  (layer.docks ?? []).forEach((d, i) => out.push({ key: `dock:${i}`, kind: 'chain', points: [d.a[0], d.a[1], d.b[0], d.b[1]], colour: mix(roles.chain, ink, 0.2), width: 2.2, style: d.need ? 'solid' : 'dash', strength: 0.9, casing: false, rank: 4, target: null }));
+  for (const h of layer.hubs ?? []) if (h.focused) h.spokes.forEach((p, i) => out.push({ key: `spoke:${h.key}:${i}`, kind: 'chain', points: [h.x, h.y, p[0], p[1]], colour: mix(pal.land, roles.chain, 0.8), width: 1.1, style: 'solid', strength: 0.55, casing: false, rank: 0, target: null }));
+  return out.map((r) => ({ ...r, points: r.key.startsWith('spoke:') ? r.points : octilinear(r.points, r.kind === 'chain' && r.points.length === 4 ? 0 : 9), width: r.width * (r.kind === 'way' ? 0.62 : 0.55) }));
+}
+
 export function map3DInputOf(o: FromRegions): Map3DInput {
   const { layer, scene, heightScale: hs } = o;
   /* Round 3 part B: the station look has its own light (dark by default, the lab mode inverted); every other world keeps the day's. */
@@ -421,106 +474,16 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   if (layer.start !== null && !worldHub) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
 
-  /* -- Ribbons ----------------------------------------------------------------------------------------------------------------------- */
+  /* -- The ways and the station's lines --------------------------------------------------------------------------------------------- */
   /*
-    2026-12-24 (order "information above the thing", §5) — PATHS HAVE TWO STATES (`m3Own.pathLook`, the same numbers as the 2D picture):
-      trodden   not walked yet — brown earth (a laboratory's road from a tower not yet conquered too)
-      paved     walked (`SceneLane.style === 'walked'`; an attack-conquest never paves) — light stone with a kerb (Start's roads, a
-                laboratory's open road)
-    Every path lies in full (2026-12-26, the owner: "normally drawn without transparency"; PATH_SOFT, PATH_ON_TINT and PATH_BACK are 1); the
-    shown way keeps its material, full and a little wider, with a gold edge; the chosen path (`layer.chosenPath`, its box open) keeps
-    its material, wider, with a light edge. The station keeps its own colours (traces), the two states as dashed and solid.
-    Replaces r9's see-through paths (QUIET 0.25) and the lean to one orange (2026-12-20).
+    2026-12-26 (the owner: "all the paths are staying for all time … The only thing, if a path is selected to get to a tower, then it's
+    shown") — every way of the island lies in the ground (`rgWays.ts`), at every level; coloured only while it is a chosen way: the way
+    the learner is on or asked for (`lanesShown`, `route`), the path picked from its tower (`chosenPath`). No strip is laid over the
+    ground any more: no road, story line, foundation link, docking line or spoke.
   */
-  const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
-  const chosenSome = chain !== null || strongSet.size > 0 || layer.routes.some((rt) => rt.strong);
-  const look = pathLook(pal.dark);
-  const calm = chosenSome ? PATH_BACK : PATH_SOFT;
-  const chosenPath = layer.chosenPath ?? null;
-  /* 2026-12-24 (§5): a line is a pick target only while it is one of the chosen tower's own paths (`pathPick`); a host without
-     `pathPick` keeps the older rule (`pickRoads`: lines only in a deepest region). */
-  const pickable = (id: string): boolean => (layer.pathPick !== undefined ? layer.pathPick.has(id) : layer.pickRoads === true);
-  const ribbons: M3Ribbon[] = [];
-  /** 2026-12-25: a strand several paths share is this much wider (a trunk). */
-  const TRUNK_K = 1.2;
-  /** One path ribbon of either material (`strong`: on the shown way; `chosen`: its box is open). */
-  const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], paved: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target'], fade = 1, wide = 1): M3Ribbon => {
-    const w = (paved ? PATH_W.paved : PATH_W.trodden) * (chosen ? PATH_W.chosenK : strong ? 1.25 : 1) * wide;
-    const lit = strong || chosen;
-    if (station) {
-      return { key, kind, points, colour: paved ? mix(roles.chain, ink, 0.35) : mix(pal.land, roles.structure, 0.85), width: w * 0.8, style: paved ? 'solid' : 'dash',
-        strength: lit ? 1 : paved ? Math.max(calm * 0.9, 0.04) : calm * 0.5, casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), rank, target };
-    }
-    return { key, kind, points, colour: paved ? look.paved : look.trodden, width: w, style: 'solid', material: paved ? 'paved' : 'trodden', strength: lit ? 1 : calm * fade,
-      casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), ...(lit ? {} : { onTint: PATH_ON_TINT }), rank: chosen ? rank + 4 : rank, target };
-  };
-  /*
-    2026-12-25 (owner: "these three paths are next to each other, then combine them … these paths aren't everywhere") — THE TRAILS. With
-    `scene.trails` (the region map, `rgTrails.ts`) every strand of ground is ONE ribbon for every road and lane on it: a shared trunk
-    never darkens by overlapping see-through ribbons, and it is a little wider (TRUNK_K) where several paths share it. A strand takes
-    the strongest of what runs on it — shown or chosen if any is (a chosen tower's own path keeps its whole trunk in full), paved if
-    any is walked, drawn if any is (`layer.pathFade`: calm paths only round the focus) — and is tapped as the chosen pickable
-    lane, else the shown one, else the first. The station and hosts without trails draw every road and lane as its own ribbon.
-    Start's roads and the harbours' are paved; a laboratory's road from a tower not yet conquered is trodden (2026-12-23, ledger L9).
-  */
-  type Item = { readonly id: string; readonly kind: 'road' | 'lane'; readonly points: readonly number[]; readonly trail: number; readonly paved: boolean; readonly strong: boolean; readonly chosen: boolean; readonly rank: number; readonly target: M3Ribbon['target']; readonly fade: number };
-  const items: Item[] = [];
-  const fadeOf = (trail: number): number => (trail < 0 ? 1 : layer.pathFade?.[trail] ?? 1);
-  for (const r of layer.roads) items.push({ id: `road:${r.key}`, kind: 'road', points: r.points, trail: r.trail ?? -1, paved: r.overgrown !== true, strong: false, chosen: false, rank: 0, target: null, fade: fadeOf(r.trail ?? -1) });
-  if (layer.level > 0) {
-    scene.lanes.forEach((l: SceneLane, i) => {
-      const strong = l.sections.some((s) => strongSet.has(s));
-      if (!strong && !layer.faintLanes) return;
-      if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) return;
-      const chosen = chosenPath !== null && (l.section === chosenPath || l.sections.includes(chosenPath));
-      const trail = scene.trails?.laneTrail[i] ?? -1;
-      items.push({ id: l.section, kind: 'lane', points: l.points, trail, paved: l.style === 'walked', strong, chosen, rank: strong ? 5 : 1, target: pickable(l.section) ? { kind: 'lane', id: l.section } : null, fade: strong || chosen ? 1 : fadeOf(trail) });
-    });
-  }
-  const trails = station ? undefined : scene.trails;
-  const onTrail = new Map<number, Item[]>();
-  for (const it of items) {
-    if (trails !== undefined && it.trail >= 0) { const l = onTrail.get(it.trail); if (l === undefined) onTrail.set(it.trail, [it]); else l.push(it); continue; }
-    if (it.fade <= 0) continue;
-    ribbons.push(path(it.kind === 'road' ? it.id : `lane:${it.id}`, it.kind, it.points, it.paved, it.strong, it.chosen, it.rank, it.target, it.fade));
-  }
-  if (trails !== undefined && onTrail.size > 0) {
-    trails.strands.forEach((st, n) => {
-      const on: Item[] = [];
-      let carried = 0;
-      for (const m of st.members) { const l = onTrail.get(m); if (l !== undefined) { on.push(...l); carried += 1; } }
-      if (on.length === 0) return;
-      const strong = on.some((x) => x.strong), chosen = on.some((x) => x.chosen), fade = Math.max(...on.map((x) => x.fade));
-      if (fade <= 0) return;
-      const target = (on.find((x) => x.chosen && x.target !== null) ?? on.find((x) => x.strong && x.target !== null) ?? on.find((x) => x.target !== null))?.target ?? null;
-      const r = path(`trail:${n}`, on.every((x) => x.kind === 'road') ? 'road' : 'lane', st.points, on.some((x) => x.paved), strong, chosen, Math.max(...on.map((x) => x.rank)), target, fade, carried > 1 ? TRUNK_K : 1);
-      ribbons.push({ ...r, paths: on.map((x) => x.id) });
-    });
-  }
-  for (const rt of layer.routes) {
-    if (rt.points.length < 4) continue;
-    const chosen = chosenPath !== null && rt.id === chosenPath;
-    const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = pickable(rt.id) ? { kind: 'route' as const, id: rt.id } : null;
-    /* A route not chosen is a path like every other (trodden: a story's way says nothing of what was walked); a strong one shows its own colour. */
-    if (!rt.strong) { ribbons.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }
-    ribbons.push({ key: `route:${rt.id}`, kind: 'route', points: pts, colour: onLight(rt.colour, rt.role), width: chosen ? 6.5 * PATH_W.chosenK : 6.5, style: 'solid', strength: 1, casing: true, ...(chosen ? { edge: look.chosenEdge } : {}), rank: 6, target });
-  }
-  if (chain !== null) {
-    chain.links.forEach((l, i) => {
-      const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
-      if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: roles.chain, width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
-      else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: l.near ? mix(roles.chain, ink, 0.25) : roles.chain, width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
-      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
-    });
-  }
-  /*
-    Round 3 part B — the chosen lab's docking lines (to what it needs solid, to what it uses dashed): only while it is chosen (the
-    layer has none otherwise). The focused hub's spokes: thin lines to its region's towers, under the plaza.
-  */
-  (layer.docks ?? []).forEach((d, i) => ribbons.push({ key: `dock:${i}`, kind: 'chain', points: [d.a[0], d.a[1], d.b[0], d.b[1]], colour: mix(roles.chain, ink, 0.2), width: 2.2, style: d.need ? 'solid' : 'dash', strength: 0.9, casing: false, rank: 4, target: null }));
-  for (const h of layer.hubs ?? []) if (h.focused) h.spokes.forEach((p, i) => ribbons.push({ key: `spoke:${h.key}:${i}`, kind: 'chain', points: [h.x, h.y, p[0], p[1]], colour: mix(pal.land, roles.chain, 0.8), width: 1.1, style: 'solid', strength: 0.55, casing: false, rank: 0, target: null }));
-  /* Round 3 part B (§3): in the station every trace runs at 0, 45 or 90 degrees, thinner (circuit-board style). */
-  const traces = !station ? ribbons : ribbons.map((r) => ({ ...r, points: r.kind === 'chain' && r.points.length === 4 && !r.key.startsWith('spoke:') ? octilinear(r.points, 0) : r.key.startsWith('spoke:') ? r.points : octilinear(r.points, 9), width: r.width * (r.kind === 'way' ? 0.62 : 0.55) }));
+  const lit = new Set([...layer.lanesShown, ...(o.route ?? []), ...(layer.chosenPath == null ? [] : [layer.chosenPath])]);
+  const ways = station ? undefined : groundWaysOf(scene, layer.roads, lit);
+  const ribbons = station ? stationLines(o, pal, roles, ink, onLight) : NO_RIBBONS;
   /* r9: no outline strip round the focused region — its parts' own colours and the ground's border lines (drawn in the terrain itself,
      never broken by the relief) mark it; the strip floated and broke into pieces on the terraces. */
 
@@ -570,7 +533,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
-    regions, towers, labs, buildings, ribbons: traces, laneLines: new Map(items.filter((x) => x.kind === 'lane').map((x) => [x.id, x.points] as const)),
+    regions, towers, labs, buildings, ribbons, ...(ways === undefined ? {} : { ways }), laneLines: new Map(scene.lanes.map((l) => [l.section, l.points] as const)),
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,

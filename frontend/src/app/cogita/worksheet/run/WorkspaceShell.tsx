@@ -50,6 +50,7 @@ import { OpenStoreContext } from './Fold';
 import { deviceRead, deviceWrite, positionStore, type OpenStore } from './openParts';
 import { usePrepared } from './TeachPath';
 import { TaskRun, type RunCtx } from './TaskRun';
+import type { OnWhere } from '../../follow/pupilWhere';
 import { HOME, recordsTo, WS_TABS, type RunAt, type WsTab } from './taskRunModel';
 import './workspace.css';
 

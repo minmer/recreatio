@@ -76,11 +76,14 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
   const loose = pupil === 'map' && mirrored && ((mine && now.pupils === 'front') || moves);
   /* Let loose, the map stays where the pupil has it: another camera of the teacher does not pull it away (another map of the world does). */
   const held = useRef<FollowMapState | null>(null);
-  held.current = !loose || map === null ? null : held.current !== null && held.current.view === map.view ? held.current : map;
-  const seen = held.current ?? map;
+  const kept: FollowMapState | null = !loose || map === null ? null : held.current !== null && held.current.view === map.view ? held.current : map;
+  held.current = kept;
+  const seen = kept ?? map;
   /* 2026-12-07 — selbst erkunden: die eigene Karte (bedienbar, eigener Fortschritt), dorthin gestellt, wo die Lehrerin ist. Die Leinwand bleibt geführt. */
   const explore = (now.mode === 'explore' || now.mode === 'path') && !projector;
-  const run = now.mode === 'path' && !projector && !isOwnRun(now.run) ? now.run : null;
+  /* A run from the desk opens in its own player; said as a plain yes or no, so the older kind keeps its type. */
+  const byDesk: boolean = isOwnRun(now.run);
+  const run = now.mode === 'path' && !projector && !byDesk ? now.run : null;
   /* Nur eine neue Meldung (ihr `at`) stellt die Karte neu hin — der Abruf jede Sekunde baut sonst stets ein neues Objekt. */
   const view = useMemo(() => (seen === null ? null : { map: seen, explore, loose, run }), [seen?.at, seen?.view, seen === null, explore, loose, run?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   /* "Look to the front" and the own players need no map behind them. */
@@ -99,7 +102,7 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
       {!projector && <p className="cg-follow-banner" role="status"><span className="cg-follow-dot" aria-hidden="true" />{pupil === 'own' ? t('cogitaFollow.own.banner') : run !== null ? t('cogitaFollow.screen.bannerPath') : explore ? t('cogitaFollow.screen.bannerExplore') : t('cogitaFollow.screen.banner')}{now.config !== null && now.config.title !== '' && <> · <TexText text={now.config.title} /></>}
         {room !== null && (
           <span className={`cg-follow-room is-${room.state}`} data-follow-room-state={room.state}>
-            {room.state === 'ok' ? ((room.waiting ?? 0) > 0 ? t('cogitaFollow.screen.roomSending') : room.joined ? t('cogitaFollow.screen.roomOk') : t('cogitaFollow.screen.roomJoining'))
+            {(room.waiting ?? 0) > 0 && room.state !== 'ok' ? t('cogitaFollow.screen.roomKept') : room.state === 'ok' ? ((room.waiting ?? 0) > 0 ? t('cogitaFollow.screen.roomSending') : room.joined ? t('cogitaFollow.screen.roomOk') : t('cogitaFollow.screen.roomJoining'))
               : room.state === 'teacher-away' ? t('cogitaFollow.screen.roomTeacherAway') : t('cogitaFollow.screen.roomDown')}
           </span>
         )}
@@ -119,7 +122,7 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
         {overlay && (projector || pupil === 'lesson') && (
           <div className="cg-follow-content" data-follow-content={now.content}>
             {projector ? <LessonScreen opened={opened} title={now.config?.title ?? ''} />
-              : <ZoomView watch={`${lesson.step?.flow ?? ''}:${lesson.step?.step ?? ''}`} lead={toFront}><LessonPlay sessionId={session.sessionId} opened={opened} slots={slots} learner={null} sent={sent} onVote={onVote ?? (() => undefined)} /></ZoomView>}
+              : <ZoomView watch={`${lesson.step?.flow ?? ''}:${lesson.step?.step ?? ''}`} lead={toFront}><LessonPlay sessionId={session.sessionId} opened={opened} slots={slots} learner={null} sent={sent} onTheWay={(room?.waiting ?? 0) > 0} onVote={onVote ?? (() => undefined)} /></ZoomView>}
           </div>
         )}
         {pupil === 'front' && <PupilFront title={now.config?.title ?? ''} onShow={() => setMine(true)} last={revealed === null || !sent.has(revealed.index) || lesson.vote?.kind !== 'question' || lesson.vote.q.predict === true ? null : wordOf(revealed.card, sent.get(revealed.index))} />}

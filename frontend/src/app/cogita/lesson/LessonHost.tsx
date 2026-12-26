@@ -380,12 +380,14 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
  * geht in den eigenen Fortschritt (wie eine Antwort in einer Powtórka); die zweite Runde (nach dem Gespräch mit dem
  * Nachbarn) zählt für die Klasse, nicht noch einmal für einen selbst. Ohne Schlüssel (nur der Code) stehen Buchstaben da.
  */
-export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: {
+export function LessonPlay({ sessionId, opened, slots, learner, sent, onTheWay = false, onVote }: {
   sessionId: string;
   opened: readonly Opened[];
   slots: readonly { readonly index: number; readonly form: string; readonly count: number }[];
   learner: { record: (card: Card, correctness: number, extras?: { via?: string; given?: string; tags?: readonly string[] }) => unknown } | null;
   sent: ReadonlyMap<number, unknown>;
+  /** 2026-12-26 — the last answer is kept on this device and has not arrived yet (`follow/keptVotes.ts`). */
+  onTheWay?: boolean;
   /** `letter`: this device saw only the letters of the big screen (`letters.ts`). */
   onVote: (index: number, given: unknown, letter?: boolean) => void;
 }) {
@@ -444,7 +446,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
             <AnswerInput card={v.q.card} disabled={mine !== undefined} chosen={mine} onSubmit={(given) => onVote(index, given)} />
           </section>
         )}
-        {v.reveal === null && mine !== undefined && <p className="cg-muted" data-lesson-sent="">{t('cogitaLesson.student.sent')}</p>}
+        {v.reveal === null && mine !== undefined && <p className="cg-muted" data-lesson-sent={onTheWay ? 'kept' : ''}>{t(onTheWay ? 'cogitaFollow.screen.kept' : 'cogitaLesson.student.sent')}</p>}
         {v.reveal === null && now.tally !== null && <TallyBars bars={liveBars(v.q.card, now.tally.counts, v.q.order)} votes={now.tally.votes} form={v.q.card.answer.form} reveal={false} />}
         {/* Aufgedeckt: dieselbe Karte, wie nach dem Prüfen beim Lernen — richtig grün, die eigene falsche rot. */}
         {v.reveal !== null && (

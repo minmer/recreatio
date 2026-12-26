@@ -114,7 +114,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('story: missing required towers for this learner; refreshed towers he lacks (e is conquered → none)', [s.required, s.missing, s.refresh, s.derived], [['d'], ['d'], [], false]);
   check('story: checkpoints after the last station of their part (a part without stations: the one before), by time only: none',
     s.checkpoints.map((c) => c.station ?? null), [0, 2, null]);
-  check('story: progress — in part s2 of 3, at its first tower', s.progress, { partsDone: 1, partsTotal: 3, done: false, at: 'f' });
+  check('story: progress — in part s2 of 3 (`at`: the part, which the map names)', s.progress, { partsDone: 1, partsTotal: 3, done: false, at: 's2' });
   const plain = L.layersOf({ ...world, episodes: [episode] }).stories[0];
   check('story without hints: every linked tower taught; required derived (direct prerequisites outside the story); start at the first station',
     [plain.stations.map((x) => x.role), plain.required, plain.derived, plain.start, plain.missing, plain.progress], [['taught', 'taught', 'taught', 'taught'], ['d', 'c'], true, { kind: 'tower', tower: 'e' }, ['d', 'c'], undefined]);
@@ -122,6 +122,14 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('story: a tower given a role but not linked joins the stations (after the linked ones)', L.layersOf({ ...world, hints: roleExtra, episodes: [episode] }).stories[0].stations.map((x) => x.tower), ['e', 'f', 'g', 'h', 'a']);
   check('story: finished → all parts done', L.layersOf({ ...world, episodes: [episode], storyAt: () => ({ done: true }) }).stories[0].progress, { partsDone: 3, partsTotal: 3, done: true });
   check('story position from a stored step "<segment>@<sec>"', [L.storyPositionOf(episode, { step: 's2@14.5' }), L.storyPositionOf(episode, { step: 'x', done: true }), L.storyPositionOf(episode, undefined)], [{ part: 's2' }, { done: true }, undefined]);
+  check('story position at the end of a part: the learner stands before the next one; at the end of the last one: there', [L.storyPositionOf(episode, { step: 's1@end' }).part, L.storyPositionOf(episode, { step: 's3@end' }).part], ['s2', 's3']);
+  /* 2026-12-26 — a story on a flow: its place names a step. Left halfway it is begun, and how far is counted in steps. */
+  const walk = { ...episode, parts: [], steps: 8 };
+  const kept = L.storyPositionOf(walk, { step: 'n3@12.5', visited: ['n1', 'n2', 'n3'], at: 77 });
+  check('a story on a flow: its step, how many lie behind, when it was left', kept, { part: 'n3', walked: 2, when: 77 });
+  const on = (pos) => L.layersOf({ ...world, episodes: [walk], storyAt: () => L.storyPositionOf(walk, pos) }).stories[0].progress;
+  check('… its progress halfway, only opened, finished, never opened', [on({ step: 'n3@0', visited: ['n1', 'n2', 'n3'] }), on({ step: 'n1@0', visited: ['n1'] }), on({ step: 'n8@0', done: true }), on(undefined)],
+    [{ partsDone: 2, partsTotal: 8, done: false, at: 'n3' }, { partsDone: 0, partsTotal: 8, done: false, at: 'n1' }, { partsDone: 8, partsTotal: 8, done: true }, undefined]);
 }
 
 /* -- 4. Labs, lessons, anchors ------------------------------------------------------------------------------------------------- */

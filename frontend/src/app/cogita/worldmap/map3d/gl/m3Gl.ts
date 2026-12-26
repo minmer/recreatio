@@ -123,6 +123,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const comeFade = { value: 0 }, goneFade = { value: 0 };
   const goneSet = createRibbons(scene, U, ground.hU, goneFade, 2.1), comeSet = createRibbons(scene, U, ground.hU, comeFade, 2.2);
   const NO_LINES: readonly M3Ribbon[] = [];
+  let wayT0 = -1e9;
   let lines: { shown: readonly M3Ribbon[] | null; split: ReturnType<typeof splitRibbons> | null; t0: number } = { shown: null, split: null, t0: 0 };
   const gems = new Map<string, Rgb>();
   /* 2026-12-19: two outline sets (the shown one and the one fading out), rebuilt only when their unit or the terrain changes. */
@@ -202,6 +203,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const g1 = (key: string, v: number): number => glide.to(key, [v], now, gliding)[0]!;
     if (modelChanged) {
       ground.update(model, pal, inkOf(pal));
+      /* 2026-12-26: a way walked or chosen glides into its look like everything else (the ways themselves never change). */
+      if (ground.waysChanged()) wayT0 = gliding ? now : -1e9;
       if (inp.ribbons !== lines.shown) {
         const split = lines.shown === null || !gliding ? null : splitRibbons(lines.shown, inp.ribbons);
         lines = { shown: inp.ribbons, split: split !== null && split.come.length + split.gone.length > 0 ? split : null, t0: now };
@@ -222,6 +225,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     /* Round 4: field borders among the towers (a region of towers, a chosen tower), faint one level up, none at the island. */
     ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.attention, inp.roles.knowledge);
     ground.tint(anim.tintAt(now));
+    ground.ways(glideK(now - wayT0));
     ground.ownLook((globalThis as { __m3OwnLook?: OwnLook }).__m3OwnLook ?? OWN_CHOSEN);
     {
       /* 2026-12-19 (owner, evening): a hovered region (or hub) is much stronger — its fields' hue, with the outline's fade. */

@@ -8,7 +8,8 @@
  * labs, stories and a path — station: its look), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"),
  * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), bar=0 (no host bar: the host shows one
  * only in some modes, such as a class pick — pictures of the plain map are taken without it).
- * mix=1: the known towers in five kinds from firm to fallen (2026-12-26). `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
+ * mix=1: the known towers in five kinds from firm to fallen (2026-12-26), with warn=1 two of them warn. own=1: a won tower has the buttons of the learner's map
+ * (`modes/learnerMode.tsx`: a road on, "conquer fully"), `__h.tapped` says which was pressed; star=1: every second won tower is fully won. `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
 import { createElement, Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -170,7 +171,9 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
       const right = (key: string, ago: number) => m.set(`m${k}`, { key, at: now - ago * DAY + (k++), correctness: 1, via: 'rev' });
       const firm = [40, 39, 36, 29, 14, 0.05], due = [40, 39, 36, 29], lost = [40];
       const kinds = [[firm, firm, firm], [firm, due, lost], [due, due, due], [due, lost, lost], [lost, lost, lost]];
-      ids.forEach((id, n) => d.world.places.get(id)!.cards.forEach((key, j) => { for (const ago of kinds[n % kinds.length]![j % 3]!) right(key, ago); }));
+      /* warn=1: the first two towers that would only be due warn — answered once 22 hours ago (it falls within a day), twice two months ago (it holds longer). */
+      const fades = q.get('warn') === '1' ? [[0.9], [60, 59]] : [];
+      ids.forEach((id, n) => { const w = n % kinds.length === 2 ? fades[Math.floor(n / kinds.length)] : undefined; d.world.places.get(id)!.cards.forEach((key, j) => { for (const ago of w ?? kinds[n % kinds.length]![j % 3]!) right(key, ago); }); });
       learner.answers = m;
       learner.values = { ...learner.values, '~rules.measure': now - 90 * DAY };
       return;
@@ -186,6 +189,8 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     let i = 0;
     if (model.state) for (const [id, tw] of model.state.towers) {
       lv[id] = conq && tw.level > 0 ? 2 : Math.min(2, tw.level);
+      if (q.get('star') === '1' && lv[id]! >= 1 && i % 2 === 1) perfect.push(id);
+      if (q.get('star') === '1') i += 1;
       if (q.get('held') !== '1' || lv[id]! < 2) continue;
       const kind = i % 4;
       i += 1;
@@ -198,7 +203,11 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   useEffect(() => {
     Object.assign(H.__h, { model, map: mapRef, enter, exit, mode: () => full, d: { regions: d.data.map.regions.map((r) => ({ key: r.key, towers: r.towers.length, children: r.children.length })), nodes: [...d.data.map.nodes.values()].map((r) => ({ key: r.key, towers: r.towers, children: r.children })), towers: [...d.world.places.keys()], needs: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.needs])), cards: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.cards])), stories: d.data.layers.stories.map((s) => s.id) } });
   });
-  const buttons = (id: string) => [{ key: 'learn', label: 'Ucz się', onClick: () => { (H.__h as { tapped?: string }).tapped = id; } }, { key: 'odkryj', label: 'Odkryj', line: true, onClick: () => undefined }];
+  const tap = (what: string) => () => { (H.__h as { tapped?: string }).tapped = what; };
+  const buttons = (id: string) => (q.get('own') === '1' && state.places.get(id)?.conquered === true ? [
+    { key: 'r:way', label: '→ Temat dalej', onClick: tap(`road:${id}`) },
+    ...(state.places.get(id)?.perfect === true ? [] : [{ key: 'full', label: t('cogitaWorld.panel.conquerFully'), line: true, onClick: tap(`full:${id}`) }])
+  ] : [{ key: 'learn', label: 'Ucz się', onClick: () => { (H.__h as { tapped?: string }).tapped = id; } }, { key: 'odkryj', label: 'Odkryj', line: true, onClick: () => undefined }]);
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf: (id: string) => d.labels.get(id) ?? id,
     lineColour: lineColours(d.lines, 'light'), pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons, canLearn: true, act, goal: null, levels: 2,

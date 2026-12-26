@@ -524,7 +524,9 @@ flag when cards were due.
   - The flowers of a fallen guardian stay only while the challenge's `gaveWay` is in the layer.
   - Seen straight from above (tilt near 88°) the cloth is edge-on.
 
-## The helpers come to what one zooms onto (2026-12-25, the owner)
+## The helpers come to what one zooms onto (2026-12-25, the owner) — taken back on 2026-12-26
+
+*(Replaced the next morning by "Who comes, and when": a zoom sends nobody. `lookMusterOf`, `lookTower` and `LOOK_SHARE` are gone. What stood here:)*
 
 The owner: "when I'm only focused on a part because I'm going through it, then the persons aren't traveling to this tower or to the
 center. Only if I selected it directly by clicking it, then they are coming." Asked which case, the owner chose zooming.
@@ -574,7 +576,7 @@ region's towers, never on a won one, and pale and about 30 px high; and after a 
 | A won tower has no guardian, its banner stands on the plaza | He holds **the banner in his hand** (`IN_HAND`, `GuardianFrame.bannerAt`), in his tone, without dots. There is never a second banner: the tower draws its own only while he is no figure (`carries`), so on the overview the banners stand as before |
 | A fallen tower's guardian is half transparent | Full red (tone 0) and solid, with all his dots red |
 | The colours run in 32 steps | In 1000 (`TONE_PARTS`): no visible step |
-| Who helps a chosen tower are the small grey men; the guardians gather only in a challenge | **The guardians of the towers beneath come down and gather round it** (never won or fallen, `challengeNeed` "foundation"); his own stays on the top. A centre whose box is open: all of its region who are not won (`mdl.standing`). W2; with reduced motion they stand there at once. The men stay away meanwhile |
+| Who helps a chosen tower are the small grey men; the guardians gather only in a challenge | **The guardians of the towers beneath come down and gather round it** (never won or fallen, `challengeNeed` "foundation"); his own stays on the top. A centre whose box is open: all of its region who are not won (`mdl.standing`). W2; with reduced motion they stand there at once. The men stay away (since 08:55: always, see "Who comes, and when") |
 | The level ring on a won tower's top | **The knowledge circle** (`map3d/m3Circle.ts`): the whole circle is all question groups; from the top clockwise green (100 % and more), orange (10–100 %), red (below 10 %). The numbers and the levels stand in words in the tower's box (`regions/KnowCircle.tsx`). A tower not won keeps its levels on the crown |
 | "Check what you already know": the placement test (`explore`) of a region or a path | **Gone.** The arena of that size takes its place: whole world (the house, everything unfolded, under "to learn": "Conquer the whole world"), region, sub-region, tower, tower with its foundation. An old `explore` step is passed over at once (`flow.ts` `RETIRED_STEPS`), also when a place was saved on it; what the test gave stays stored and counts (`~placed`) |
 
@@ -610,6 +612,28 @@ late on a blocked main thread and was counted as "one frame in two seconds".
 order and colours), `app-wm-placement-check` (the old step is passed over, nothing offers it, old results stay, a challenge of every size),
 `app-wm-motion-check` (W2 and rest).
 
+## Who comes, and when; the banner in the middle; the empty star (2026-12-26, 08:55, the owner)
+
+The owner, with a picture of a wall and walkers round a centre that had not been touched: "only after touching or clicking, not by zooming into a
+region … if I'm clicking on a tower, the guardian of the tower stays on the tower, but the others come, so they are disappearing from their
+tower … and they're coming with their dots."
+
+*Why they walked:* not the guardians, but the older small grey men (`rgView.musterOf`). They were drawn for the region the map stands in — and
+that changes with every zoom and push of the map — and, close up, for the tower nearest the middle (`lookMusterOf`). They also came to a won
+tower one had tapped, while the guardians of the same towers stood on them: the same person twice.
+
+| Older decision | Now |
+|---|---|
+| The region a zoom makes the current one, or the tower in the middle, draws its men | **Only what is chosen** (a tap, a click, Enter, the way to it in a box) draws anybody, and only while it is chosen |
+| The men build a wall round the centre or the tower | On the learner's own map the **guardians themselves** come, with their dots, without a wall; no other men there, whatever is chosen (`MapView` `layer`). Men and wall stay where a map draws no guardians: a class picker, a guest, the station look — there too only for what is chosen (`LayerInput.centreChosen`) |
+| When the choice ends they stand on their towers again at once | They **walk home** (W2 backwards: the walk, then 400 ms up). Another thing chosen: who is needed there walks on from where he is, the others go home; one on his way turns at once (`GuardianFrame.gathered`, `slotFrom`, `homeWay`). While he is away nobody stands on his tower. Reduced motion: there and back at once |
+| With the banner he stands behind the middle of the knowledge circle | **In its middle**, as on every other tower, in both pictures |
+| A won tower shows a star only when it is fully won (`perfect`: a round with every question right the first time) | Won, but not that yet: **the same star, pale and empty** (`m3Banner.starOf` 'open'; from a pole of `STAR_OPEN_PX` 22 px on). None where nothing can be reached (a world without levels, a tower without questions) and none on a map without a learner. The tower's box says the same in words |
+| A guardian under the pointer goes before the towers | Not while he walks: then the tower right under the pointer has the tap (five quick taps from tower to tower had closed a box) |
+
+Checks: `app-wm-guardians-check` 12 (there, on, back; 40 random changes of mind without a jump; the star's rule), `app-wm-feedback2-check` "look"
+(no region that is only looked at draws anybody), `app-wm-motion-check` "who comes" (`ONLY=who`: zoomed, chosen, let go; no frame at rest).
+
 ## 26 December 2026 — two fingers on the map never zoom the page
 
 The owner: "sometimes the zoom gives a zoom into the page, so that the buttons at the margins are disappearing". The canvas stopped the
@@ -618,3 +642,25 @@ stage does: `touch-action: pan-x pan-y` on `.rg-stage` and on the stage while it
 for Ctrl + wheel, a trackpad and Safari's gesture. A page zoomed before (in a text, a story) is whole again when the map opens; if a browser
 does not allow that, the fingers belong to the page until it is whole (`html[data-page-zoomed]`). Texts and stories may still be zoomed.
 Checks: `app-wm-page-zoom-check`, `app-map-start-check` S6 (`ONLY=S6`).
+
+## The ways on the grass (2026-12-26, 08:55, the owner)
+
+"The paths … should be displayed directly on the grass … all the paths are staying for all time. It isn't changing. The only thing, if a path is
+selected to get to a tower, then it's shown."
+
+| Older decision | Now |
+|---|---|
+| Paths end with the distance from the focus, none on the whole island | **Every way, at every level, always the same** (`regions/rgWays.ts`) |
+| Trodden earth / paved stone with a kerb | One earth; **walked is only a little more worn** |
+| A tapped tower draws its way, its foundation and its links | A tap changes no way. Gold only on a **chosen way**: the one the learner is on, the one asked for ("Show the way"), a path picked from its tower |
+| A chosen, told or today's story and the self-study flow have a coloured line | No line; flags, stops and checkpoints stay |
+| The next step's path blinks | Only the ring at its tower (W8) |
+
+*The gaps:* not the borders and not the bends — where a path changed from one bundled trail straight to another, no strand was laid between them
+(PATHS.md §1). That stretch is laid now. Checked and ruled out: the old strips sinking into the ground (0 of 38 679 units along them).
+
+*Into the ground:* the ground shader itself paints the ways (`map3d/m3Ways.ts`): no strip above the grass, no draw call. The station look keeps its
+own traces. Everything that was switched off, the look and the numbers: PATHS.md §§2–4.
+
+Checks: `app-wm-3d-check` 9 (the same strands at every level and with a tower chosen, worn exactly where walked, a chosen way colours only its own
+strands, no gap along any lane or road, the lookup finds the nearest way), `app-wm-map-check` 9, `app-wm-paths-look-check`.

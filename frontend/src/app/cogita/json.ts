@@ -2461,4 +2461,9 @@ ${t('cogitaDataFormat.aiPrompt.answerOnly', { format: what === 'flow' ? FLOW_FOR
 ${t('cogitaDataFormat.aiPrompt.useRefs')}
 
 ${courseDescription(lib)}
-${t('cogitaDataFormat.a
+${t('cogitaDataFormat.aiPrompt.source')}
+"""
+${source.trim()}
+"""
+`;
+}

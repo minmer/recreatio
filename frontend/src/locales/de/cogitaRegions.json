@@ -388,6 +388,7 @@
     "tour": "Einführung starten"
   },
   "invite": {
+    "here": "Hier",
     "start": "Hier beginnen",
     "teacher": "Hier: von deiner Lehrkraft",
     "resumeStory": "Hier: weiterhören",
@@ -451,6 +452,14 @@
     "conquerWorldSub": "ihre Wächter kommen in Gruppen"
   },
   "know": {
+    "warns": {
+      "day": "Das Wissen verblasst: Wiederhole es innerhalb eines Tages, sonst fällt der Turm.",
+      "later": "Das Wissen verblasst: Wiederhole es, bevor der Turm fällt."
+    },
+    "star": {
+      "full": "Ganz erobert",
+      "open": "Noch nicht ganz erobert: Es fehlt eine Runde, in der jede Antwort auf Anhieb stimmt."
+    },
     "firm": "{count} sicher",
     "due": "{count} zu wiederholen",
     "unknown": "{count} nicht gewusst",

@@ -2,10 +2,9 @@
  * 2026-12-26 (the owner: "the paths … should be displayed directly on the grass and every coloring and so on is going on it") — THE WAYS
  * PAINTED INTO THE GROUND of the 3D map. Pure (no three.js); `gl/m3Ground.ts` makes textures of it, the terrain shader reads them.
  * <code>
- *   why        until now a way was a strip of its own, laid over the ground a little higher: its corners followed the coarse height
- *              grid, the ground between them (a field's edge, a terrace step, the finer patch near the camera) rose through it — the
- *              gaps where a way crossed a border or the ground bent. Now a way has no height and no surface: the ground's own pixels
- *              ask how far the nearest way is. It follows every bend by itself and cannot sink, float or tear
+ *   why        until now a way was a strip of its own, laid over the ground a little higher. Now it has no height and no surface: the
+ *              ground's own pixels ask how far the nearest way is. It follows every bend by itself and cannot float or stand out.
+ *              (The gaps in the owner's pictures were not the strip's: strands of the trails did not meet, see `rgTrails.ts` step 7)
  *   field      a grid over the ways' box; every cell knows the pieces of ways that pass within `reach` of it (`cells`: first entry and
  *              count; `segs`: the pieces, once per cell; `strand`: whose piece). A pixel looks at its own cell only — most cells are
  *              empty, there it costs one texture read
@@ -15,7 +14,7 @@
  * </code>
  */
 
-import type { GroundWays } from '../regions/rgWays';
+import { straighten, type GroundWays } from '../regions/rgWays';
 import { WAY_MIN_PX, WAY_W } from './m3Own';
 
 export interface WayField {
@@ -33,32 +32,6 @@ export interface WayField {
 
 /** Entries per texture row, and the most pieces one cell keeps (the nearest to its middle first; the shader's loop). */
 export const WAY_ROW = 1024, WAY_MAX = 40;
-/** How far a line may leave the way it stands for (world units) — far below what is seen. */
-const TOLERANCE = 0.3;
-
-/** A way with the points left out that lie on the line between their neighbours (Douglas–Peucker). */
-export function straighten(p: readonly number[], tol = TOLERANCE): number[] {
-  const n = p.length >> 1;
-  if (n <= 2) return p.slice(0, n * 2);
-  const keep = new Uint8Array(n);
-  keep[0] = 1; keep[n - 1] = 1;
-  const todo: [number, number][] = [[0, n - 1]];
-  while (todo.length > 0) {
-    const [a, b] = todo.pop()!;
-    const ax = p[a * 2]!, ay = p[a * 2 + 1]!, dx = p[b * 2]! - ax, dy = p[b * 2 + 1]! - ay, L2 = dx * dx + dy * dy;
-    let far = tol, at = -1;
-    for (let i = a + 1; i < b; i += 1) {
-      const qx = p[i * 2]! - ax, qy = p[i * 2 + 1]! - ay, u = L2 === 0 ? 0 : Math.max(0, Math.min(1, (qx * dx + qy * dy) / L2));
-      const d = Math.hypot(qx - dx * u, qy - dy * u);
-      if (d > far) { far = d; at = i; }
-    }
-    if (at >= 0) { keep[at] = 1; todo.push([a, at], [at, b]); }
-  }
-  const out: number[] = [];
-  for (let i = 0; i < n; i += 1) if (keep[i] === 1) out.push(p[i * 2]!, p[i * 2 + 1]!);
-  return out;
-}
-
 const toSeg = (x: number, y: number, s: readonly [number, number, number, number]): number => {
   const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy, u = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / L2));
   return Math.hypot(x - s[0] - dx * u, y - s[1] - dy * u);

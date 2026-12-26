@@ -1883,7 +1883,7 @@ check('goals and lines follow the one logic', [
   const T = (tail, prefer) => { const r = PARTS.cogitaTrail(tail, prefer); return [r.part, r.tail.join('/')]; };
   /* 2026-12-26 — `parts.ts` holds the addresses only; what stands in the menu, and for whom: `menu.ts` (`app-cogita-menu-check.mjs`). */
   check('the words of Wiedza', [...PARTS.KNOWLEDGE], ['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia']);
-  check('the words of Nauka (2026-12-26: `lekcje`) — every one of them leads there', [[...PARTS.LEARN], [...PARTS.LEARN].filter((w) => PARTS.partOfTab(w) !== 'learn')], [['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'postepy', 'mapa', 'karty', 'grafiki', 'nagrody', 'klasy', 'przeglad', 'odcinki', 'arkusze', 'zajecia', 'lekcje'], []]);
+  check('the words of Nauka (2026-12-26: `lekcje`, `swiaty`) — every one of them leads there', [[...PARTS.LEARN], [...PARTS.LEARN].filter((w) => PARTS.partOfTab(w) !== 'learn')], [['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'postepy', 'mapa', 'karty', 'grafiki', 'nagrody', 'klasy', 'przeglad', 'odcinki', 'arkusze', 'zajecia', 'lekcje', 'swiaty'], []]);
   check('Schematy: three independent categories', [...PARTS.SCHEMA_PARTS], ['rodzaje', 'dodawanie', 'wyswietlanie']);
   check('old addresses lead on: schemat, schemat/<kind>, schemat/formularz/<id>, wpisy/dodaj/<id>, wpisy/nowy/<kind>', [
     T(['schemat']), T(['schemat', 'k1']), T(['schemat', 'formularz']), T(['schemat', 'formularz', 'f1']), T(['wpisy', 'dodaj', 'f1']), T(['wpisy', 'nowy', 'k1'])

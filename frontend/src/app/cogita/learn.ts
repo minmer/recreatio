@@ -619,10 +619,16 @@ export async function allPages(load: (after: string | null) => Promise<BatchPage
   }
 }
 
-/** `kinds` (2026-12-26): nur diese Arten — ein älterer Dienst gibt trotzdem alle, wer fragt, siebt selbst (`readOwn`). */
-export function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, since: string | null, after: string | null = null, kinds?: readonly BatchKind[]): Promise<BatchPage> {
+/**
+ * `kinds` (2026-12-26): nur diese Arten — ein älterer Dienst gibt trotzdem alle, wer fragt, siebt selbst (`readOwn`). Wer so fragt, will wissen,
+ * was DIESE Person dort tat: der Dienst gibt die Stapel aller Personen des Kontos, die der anderen fallen hier weg.
+ */
+export async function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, since: string | null, after: string | null = null, kinds?: readonly BatchKind[]): Promise<BatchPage> {
   const query = `?libraryId=${encodeURIComponent(libraryId)}${since === null ? '' : `&since=${encodeURIComponent(since)}`}${after === null ? '' : `&after=${encodeURIComponent(after)}`}${kinds === undefined ? '' : `&kinds=${kinds.join(',')}`}`;
-  return call(holder.kind === 'role' ? `/workspace/learn/batches${query}` : `${seatPath(holder.token)}/learn/batches${query}`);
+  if (holder.kind !== 'role') return call(`${seatPath(holder.token)}/learn/batches${query}`);
+  const page: BatchPage = await call(`/workspace/learn/batches${query}`);
+  const mine = holder.roleId.toLowerCase();
+  return kinds === undefined || !Array.isArray(page.batches) ? page : { ...page, batches: page.batches.filter((b) => b.holderRoleId == null || b.holderRoleId.toLowerCase() === mine) };
 }
 
 /** 2026-11-01 — ein Bereich, in den Antworten zu einer Baza gingen (nur Zahlen; nur Bereiche, die ich lese). */
@@ -1050,7 +1056,8 @@ export async function newerThere(holder: Exclude<Holder, { kind: 'local' }>, lib
   const kinds = ['answers', 'run', 'values', 'suspend'] as const;
   try {
     const page = await loadOwnBatches(holder, libraryId, since === '' ? null : since, null, kinds);
-    return (page.batches ?? []).some((b) => (kinds as readonly string[]).includes(b.kind) && b.createdAt > since);
+    /* Mehr als eine Seite: etwas kam dazu (oder eine andere Person lernte viel — dann wird einmal zu oft gerechnet). */
+    return page.more === true || (page.batches ?? []).some((b) => (kinds as readonly string[]).includes(b.kind) && b.createdAt > since);
   } catch (e) {
     if (e instanceof WorkspaceError) return null;
     throw e;
@@ -1101,6 +1108,8 @@ export async function answeredThere(holder: Holder, libraryId: string): Promise<
     for (const kinds of [['values', 'suspend', 'position', 'run'], ['answers', 'snapshots']] as const) {
       const page = await loadOwnBatches(holder, libraryId, null, null, kinds);
       if (Array.isArray(page.batches) && page.batches.length > 0) return true;
+      /* Eine ganze Seite nur von anderen Personen des Kontos: nicht zu sagen — das hält niemanden auf. */
+      if (page.more === true) return null;
     }
     return false;
   } catch (e) {

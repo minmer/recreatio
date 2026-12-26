@@ -92,7 +92,8 @@ export function viewScene(base: Scene, island: Island, extent: Scene['extent'], 
 }
 
 /**
- * 2026-12-25 (owner: "easier to understand that these paths aren't everywhere") — HOW FAR THE CALM PATHS REACH: inside the focused
+ * 2026-12-25, since 2026-12-26 the station look only (the landscape's ways all lie on the ground, always: `rgWays.ts`) — HOW FAR THE
+ * CALM TRACES REACH: inside the focused
  * region (the circle round its towers) and round it up to TRAIL_FADE.far × the radius further out (at least TRAIL_FADE.min units; its
  * nearest point) every trail lies in full; beyond, it is not drawn (2026-12-26, the owner: "normally drawn without transparency" — until
  * then it faded in quarter steps). The same for both pictures; a path on the shown way, the chosen one and the chosen tower's own stand
@@ -625,7 +626,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
       key, x: hb.x, y: hb.y, r: hb.r, ring: hb.ring, level: hb.level, rank: hb.rank, group: hb.group, name: key === WORLD_HUB ? '' : o.regionName(key).join(' '),
       shares: sharesOf(counts), done: counts[2], total: towers.length, ...(intro === undefined ? {} : { intro: { id: intro.id, x: intro.x, y: intro.y } }),
       dim: emphOf(key) === 0, emph: emphOf(key), pick: true, focused,
-      spokes: focused ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []
+      spokes: focused && o.station === true ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []
     }];
   });
   const buildings: RegionBuilding[] = [...island.anchors.values()].flatMap((s) => {
@@ -676,8 +677,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   else if (tower === null && stageSet === null && focusSet !== null) dimmed = new Set(allTowers.filter((id) => !focusSet.has(id)));
   if (told !== null && dimmed !== null) for (const t of itemTowers(layers, told)) dimmed.delete(t);
   /*
-    Round 5 — ROADS: at levels 1–2 every road very lightly (background, `faintLanes`); strong only the way being shown (the whole
-    way to a chosen tower, the chosen self-study flow). Junctions of the region at level 2.
+    2026-12-26 — THE CHOSEN WAY (`lanesShown`: the way the learner is on or asked for): coloured on the ground; every other way lies
+    there as always (`rgWays.ts`). Junctions of the region at level 2.
   */
   const lanesShown = new Set<string>(o.extraLanes ?? []);
   const junctionsShown = new Set<string>();
@@ -703,28 +704,31 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   /* r9: no connectors (the arrows between neighbouring regions did nothing when tapped and only cluttered the borders); the island
      still knows them (`island.connectors`), the map no longer draws them. */
   const connectors: RegionLayer['connectors'] = [];
-  /* 2026-12-23 (ledger L9): a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
-  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.trail === undefined ? {} : { trail: r.trail }), ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
-  const pathFade = level === 0 || focusSet === null || focusSet.size === 0 ? undefined : trailFadeOf(island, at!, focusSet);
+  /* Every road at every level (2026-12-26; the station: none at the island), `walked` once its tower is conquered. 2026-12-23 (ledger L9):
+     a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
+  const station = o.station === true;
+  const roads = station && level === 0 ? [] : island.roads.map((r) => { const lab = r.key.startsWith('lab:'), won = o.conquered(lab ? r.from : r.to);
+    return { key: r.key, points: r.points, ...(r.trail === undefined ? {} : { trail: r.trail }), ...(won ? { walked: true } : lab ? { overgrown: true } : {}) }; });
+  const pathFade = !station || level === 0 || focusSet === null || focusSet.size === 0 ? undefined : trailFadeOf(island, at!, focusSet);
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
       /* GUARDIANS-ORDER §7: no letters over the people any more — MapView gives each her speech bubble or lock (`talk`). */
       const st = o.noLearner === true ? undefined : layers?.stories.find((x) => x.id === rt.id), waits = st === undefined ? null : storyWaits(st);
       return { ...rt, ...(waits === null ? {} : { waits }) };
     }),
-    level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
+    ...(station ? { station: true as const } : {}), level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }),
+    attackable, faintLanes: station && level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }),
     closed: closedOf(layers, o.noLearner === true), ...(startSigns.length === 0 ? {} : { startSigns }),
     muster: at === null || o.centreChosen !== true || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null : musterOf(island, at, o.conquered, begun),
-    relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
+    relief: o.relief !== false, hubs, docks: station ? docksOf(island, layers, item) : [],
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
     ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.onPin === undefined ? {} : { onPin: o.onPin }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
     ...(o.owner === undefined ? {} : { owner: o.owner })
   };
 }
 
-/** 2026-12-19 — the chosen lab's docking lines: from its spot to each tower it needs (solid) and uses (dashed); none unless a lab is chosen. */
+/** 2026-12-19 — the chosen lab's docking lines (2026-12-26: the station look only): from its spot to each tower it needs (solid) and uses (dashed); none unless a lab is chosen. */
 export function docksOf(island: Island, layers: MapLayers | null, item: LayerItem | null): NonNullable<RegionLayer['docks']> {
   if (layers === null || item?.kind !== 'lab') return [];
   const lab = layers.labs.find((l) => l.id === item.id);

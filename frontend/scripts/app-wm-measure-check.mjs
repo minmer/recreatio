@@ -518,6 +518,14 @@ const shuffle = (list, rnd) => { const l = list.slice(); for (let i = l.length -
   check('B enough known at once wins, whatever it took: 9 of 10 at the third try (75/90, no openAt), 19 of 20 (75/85/95)', [M.buildModel(ten, miss, t + MIN).towers.get('A').phase, M.buildModel(world([['A', [], 20]], strict), twenty, t + MIN).towers.get('A').phase], ['won', 'won']);
   check('B … above the winning level the attempts count as before', [M.buildModel(world([['A', [], 10]]), miss, t + MIN).towers.get('A').level, M.buildModel(world([['A', [], 10]]), miss.slice(1), t + MIN).towers.get('A').level], [1, 2]);
 
+  /* The own path first never makes a win weaker (it does not count at all): wrong and right there, then right in the arena = right in the arena. */
+  const onPath = hand([['A', [], 4]], { win: 1, pathTargets: { flow: ['A'] } });
+  const holds = (list) => { const x = M.buildModel(onPath, list, t + MIN, { since: S - 50 * DAY }).towers.get('A'); return [x.phase, x.warns, (x.fallsAt - t) / FIRST]; };
+  const four = (g) => [0, 1, 2, 3].flatMap((i) => g(`g/A/${i}`));
+  check('the own path before the arena takes nothing from the win; a wrong answer in the arena itself does (right again within 5 minutes: a 5-minute step)',
+    [holds(four((g) => [ans(g, t - 16000, 0, 'flow'), ans(g, t - 8000, 1, 'flow'), ans(g, t, 1, 'challenge:r')])), holds(four((g) => [ans(g, t, 1, 'challenge:r')])), holds(four((g) => [ans(g, t - 8000, 0, 'challenge:r'), ans(g, t, 1, 'challenge:r')]))],
+    [['won', false, TO_GONE], ['won', false, TO_GONE], ['won', true, TO_GONE / 3]]);
+
   /* Random learners and worlds. In the same world the marks change nothing, ever; in a changed one nothing that was won and marked is lost,
      and what falls later has no known question left. */
   let same = 0, differs = 0, kept = 0, lost = 0, wrongFall = 0, max = 0;

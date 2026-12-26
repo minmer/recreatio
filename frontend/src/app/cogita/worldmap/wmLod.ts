@@ -100,26 +100,6 @@ export function simplifyLevel(s: number): number {
   return level;
 }
 
-/** Der Anfang einer Linie bis zum Anteil `t` (0–1) ihrer Länge, in einem Gang. */
-export function partLine(p: ArrayLike<number>, t: number): number[] {
-  if (p.length < 4) return Array.from(p);
-  let total = 0;
-  for (let i = 2; i < p.length; i += 2) total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  let want = total * Math.max(0, Math.min(1, t));
-  const out = [p[0], p[1]];
-  for (let i = 2; i < p.length; i += 2) {
-    const seg = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-    if (want <= seg) {
-      const k = seg === 0 ? 0 : want / seg;
-      out.push(p[i - 2] + (p[i] - p[i - 2]) * k, p[i - 1] + (p[i + 1] - p[i - 1]) * k);
-      return out;
-    }
-    out.push(p[i], p[i + 1]);
-    want -= seg;
-  }
-  return out;
-}
-
 /** Eine Spur, fertig für das Bild: Punkte (mit Rand), Rahmen, Länge — Weltkoordinaten. */
 export interface LaneGeo {
   /** Die feinsten Punkte (Stufe 0, mit Rand): Treffen, Punkte der Schritte, Rahmen und Länge. */

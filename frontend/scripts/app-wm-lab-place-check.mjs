@@ -12,7 +12,7 @@
  *   3. size       one size for every laboratory: the house's walls within ±15 % of a tower's width, its ridge within ±15 % of an
  *                 ordinary tower's height (the median of a new learner's towers at work height); the flat map's mark a tower's size
  *   4. roads      a road from every tower it needs (`lab:<lab>:<tower>`), from that tower to the laboratory, overgrown while the tower
- *                 is not conquered; none at the island level; the island's hash changes with a laboratory's needs
+ *                 is not conquered; the same at every level (2026-12-26); the island's hash changes with a laboratory's needs
  *
  *   node scripts/app-wm-lab-place-check.mjs
  */
@@ -288,7 +288,8 @@ for (const [name, w] of worlds) {
   const L2 = H.view(leaf).layer, L0 = H.view(null).layer;
   const woda = L2.roads.filter((r) => r.key.startsWith('lab:lab-woda:'));
   check('in its region the roads are shown, overgrown while the needed tower is not conquered (a new learner: all of them)', woda.length > 0 && woda.every((r) => r.overgrown === true));
-  check('none at the island level (as Start\'s roads)', L0.roads.length === 0);
+  /* 2026-12-26 (the owner: "all the paths are staying for all time"; was: none at the island level). */
+  check('the same roads at the island level (as Start\'s roads)', L0.roads.length === L2.roads.length && L0.roads.every((r, i) => r.key === L2.roads[i].key && r.overgrown === L2.roads[i].overgrown && r.walked === L2.roads[i].walked));
   const C = X.hubbed({ held: [H.layers.labs.find((l) => l.id === 'lab-woda').needs[0]] });
   const cw = C.view(C.island.anchors.get('lab-woda').leaf).layer.roads.filter((r) => r.key.startsWith('lab:lab-woda:'));
   const need = C.layers.labs.find((l) => l.id === 'lab-woda').needs;

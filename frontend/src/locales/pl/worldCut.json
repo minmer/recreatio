@@ -1,0 +1,338 @@
+{
+  "title": "Podział i łączenie światów",
+  "set": "Ze świata, który bardzo urósł, można zrobić dwa, a dwa światy można znowu połączyć w jeden. Nikt nie traci żadnej wieży. Najpierw zobaczysz, co by się stało. Nic się nie zmieni, dopóki nie klikniesz ostatniego przycisku.",
+  "setOpen": "Zobacz",
+  "setWaiting": "Dokończ",
+  "commonName": "{name} · wspólne",
+  "notYours": "Podzielić ten świat może tylko ktoś, kto może w nim pisać.",
+  "notHere": "Ten świat należy do innego. Dzielić i łączyć można tylko światy samodzielne.",
+  "needed": "Tego świata nie można usunąć, dopóki istnieją: {names}. Leżą tu wcześniejsze odpowiedzi albo rzeczy, z których wspólnie korzystają.",
+  "small": "Nie ma tu jeszcze czego dzielić: ten świat ma mniej niż dwie wieże.",
+  "reading": "Czytam świat …",
+  "notOffered": "Na razie ta strona tylko pokazuje, co by się stało. Wykonać tego jeszcze nie można.",
+  "mode": {
+    "cut": "Podziel",
+    "join": "Połącz"
+  },
+  "choose": {
+    "title": "Co ma się stać osobnym światem?",
+    "says": "Zaznacz regiony albo tematy. Razem z wieżami pójdzie wszystko, co do nich należy: pytania, ścieżki, obrazy.",
+    "regions": "Regiony",
+    "tags": "Wybierz według tematów",
+    "inside": "Tylko część",
+    "around": "Wokół „{name}”",
+    "sum": {
+      "one": "Do nowego świata idzie {count} z {all} wież.",
+      "few": "Do nowego świata idą {count} z {all} wież.",
+      "many": "Do nowego świata idzie {count} z {all} wież.",
+      "other": "Do nowego świata idzie {count} z {all} wież."
+    },
+    "all": "Zaznaczone są wszystkie wieże. Co najmniej jedna musi tu zostać.",
+    "name": "Nazwa nowego świata",
+    "handle": "Krótka nazwa do linków",
+    "handleHint": "Małe litery bez polskich znaków, cyfry i łączniki. Tak wskazują na niego inne światy."
+  },
+  "look": "Pokaż, co by się stało",
+  "preview": "Co by się stało",
+  "facts": {
+    "towers": {
+      "one": "{count} wieża",
+      "few": "{count} wieże",
+      "many": "{count} wież",
+      "other": "{count} wieży"
+    },
+    "questions": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "paths": {
+      "one": "{count} ścieżka",
+      "few": "{count} ścieżki",
+      "many": "{count} ścieżek",
+      "other": "{count} ścieżki"
+    },
+    "stories": {
+      "one": "{count} opowieść",
+      "few": "{count} opowieści",
+      "many": "{count} opowieści",
+      "other": "{count} opowieści"
+    },
+    "labs": {
+      "one": "{count} laboratorium",
+      "few": "{count} laboratoria",
+      "many": "{count} laboratoriów",
+      "other": "{count} laboratorium"
+    },
+    "sessions": {
+      "one": "{count} zajęcia klasy",
+      "few": "{count} zajęcia klasy",
+      "many": "{count} zajęć klasy",
+      "other": "{count} zajęć klasy"
+    }
+  },
+  "says": {
+    "stays": "Ten świat",
+    "fresh": "Nowy świat",
+    "which": "Które wieże",
+    "more": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    },
+    "needs": "potrzebuje",
+    "shows": "pokazuje",
+    "links": "wskazuje na",
+    "proves": "liczy się razem z",
+    "torn": "{here} tu, {there} tam; będzie w „{world}”",
+    "copyIn": "kopia w „{world}”",
+    "names": "„{world}”:",
+    "entries": "Wpisy",
+    "clash": {
+      "name": "to co innego niż",
+      "copy": "było kopią, ale od tego czasu coś zmieniono:"
+    },
+    "shared": "Tematy i inne wspólne wpisy"
+  },
+  "line": {
+    "needs": {
+      "one": "{count} raz wieża albo ścieżka potrzebuje czegoś z drugiego świata. Kto się uczy, widzi, co to jest, i może się tam wybrać.",
+      "few": "{count} razy wieża albo ścieżka potrzebuje czegoś z drugiego świata. Kto się uczy, widzi, co to jest, i może się tam wybrać.",
+      "many": "{count} razy wieża albo ścieżka potrzebuje czegoś z drugiego świata. Kto się uczy, widzi, co to jest, i może się tam wybrać.",
+      "other": "{count} razy wieża albo ścieżka potrzebuje czegoś z drugiego świata. Kto się uczy, widzi, co to jest, i może się tam wybrać."
+    },
+    "torn": {
+      "one": "{count} opowieść, laboratorium albo zajęcia dotyka obu światów. Trafi tam, gdzie jest większość wież, i dalej będzie działać.",
+      "few": "{count} opowieści, laboratoria albo zajęcia dotykają obu światów. Każde trafi tam, gdzie jest większość jego wież, i dalej będzie działać.",
+      "many": "{count} opowieści, laboratoriów albo zajęć dotyka obu światów. Każde trafi tam, gdzie jest większość jego wież, i dalej będzie działać.",
+      "other": "{count} opowieści, laboratorium albo zajęć dotyka obu światów. Każde trafi tam, gdzie jest większość jego wież, i dalej będzie działać."
+    },
+    "away": {
+      "one": "{count} część zajęć otworzy się w drugim świecie, a nie w czasie lekcji.",
+      "few": "{count} części zajęć otworzą się w drugim świecie, a nie w czasie lekcji.",
+      "many": "{count} części zajęć otworzy się w drugim świecie, a nie w czasie lekcji.",
+      "other": "{count} części zajęć otworzy się w drugim świecie, a nie w czasie lekcji."
+    },
+    "between": {
+      "one": "{count} pytanie dotyczy obu stron. Będzie w obu światach.",
+      "few": "{count} pytania dotyczą obu stron. Będą w obu światach.",
+      "many": "{count} pytań dotyczy obu stron. Będą w obu światach.",
+      "other": "{count} pytania dotyczy obu stron. Będą w obu światach."
+    },
+    "copies": {
+      "one": "{count} wpis jest potrzebny po obu stronach i zostanie skopiowany.",
+      "few": "{count} wpisy są potrzebne po obu stronach i zostaną skopiowane.",
+      "many": "{count} wpisów jest potrzebnych po obu stronach i zostanie skopiowanych.",
+      "other": "{count} wpisu jest potrzebne po obu stronach i zostanie skopiowane."
+    },
+    "links": {
+      "one": "{count} odwołanie stanie się linkiem do drugiego świata.",
+      "few": "{count} odwołania staną się linkami do drugiego świata.",
+      "many": "{count} odwołań stanie się linkami do drugiego świata.",
+      "other": "{count} odwołania stanie się linkami do drugiego świata."
+    },
+    "common": {
+      "one": "{count} wpis, z którego korzystają oba światy, trafi do „{name}”: rodzaje wpisów, szablony kart, tematy.",
+      "few": "{count} wpisy, z których korzystają oba światy, trafią do „{name}”: rodzaje wpisów, szablony kart, tematy.",
+      "many": "{count} wpisów, z których korzystają oba światy, trafi do „{name}”: rodzaje wpisów, szablony kart, tematy.",
+      "other": "{count} wpisu, z których korzystają oba światy, trafi do „{name}”: rodzaje wpisów, szablony kart, tematy."
+    },
+    "loose": {
+      "one": "{count} para kart liczy się dziś nawzajem. Dla nowych odpowiedzi już nie będzie, gdy karty znajdą się w dwóch światach.",
+      "few": "{count} pary kart liczą się dziś nawzajem. Dla nowych odpowiedzi już nie będą, gdy karty znajdą się w dwóch światach.",
+      "many": "{count} par kart liczy się dziś nawzajem. Dla nowych odpowiedzi już nie będzie, gdy karty znajdą się w dwóch światach.",
+      "other": "{count} pary kart liczy się dziś nawzajem. Dla nowych odpowiedzi już nie będzie, gdy karty znajdą się w dwóch światach."
+    },
+    "unclear": {
+      "one": "{count} odwołanie zapisano tak, że nie da się go bezpiecznie zmienić. Zostanie, jak jest, i może prowadzić donikąd.",
+      "few": "{count} odwołania zapisano tak, że nie da się ich bezpiecznie zmienić. Zostaną, jak są, i mogą prowadzić donikąd.",
+      "many": "{count} odwołań zapisano tak, że nie da się ich bezpiecznie zmienić. Zostaną, jak są, i mogą prowadzić donikąd.",
+      "other": "{count} odwołania zapisano tak, że nie da się ich bezpiecznie zmienić. Zostaną, jak są, i mogą prowadzić donikąd."
+    },
+    "staying": {
+      "one": "{count} inny wpis zostaje w „{world}”.",
+      "few": "{count} inne wpisy zostają w „{world}”.",
+      "many": "{count} innych wpisów zostaje w „{world}”.",
+      "other": "{count} innego wpisu zostaje w „{world}”."
+    },
+    "files": {
+      "one": "{count} obraz lub plik zostaje zapisany przy „{world}”. Pokazują go oba światy.",
+      "few": "{count} obrazy i pliki zostają zapisane przy „{world}”. Pokazują je oba światy.",
+      "many": "{count} obrazów i plików zostaje zapisanych przy „{world}”. Pokazują je oba światy.",
+      "other": "{count} obrazu i pliku zostaje zapisane przy „{world}”. Pokazują je oba światy."
+    },
+    "additions": {
+      "one": "{count} uzupełnienie świata „{world}” nazywa coś, co się przenosi. Zostaje uzupełnieniem świata „{world}”, a jego linki prowadzą dalej.",
+      "few": "{count} uzupełnienia świata „{world}” nazywają coś, co się przenosi. Zostają uzupełnieniami świata „{world}”, a ich linki prowadzą dalej.",
+      "many": "{count} uzupełnień świata „{world}” nazywa coś, co się przenosi. Zostają uzupełnieniami świata „{world}”, a ich linki prowadzą dalej.",
+      "other": "{count} uzupełnienia świata „{world}” nazywa coś, co się przenosi. Zostają uzupełnieniami świata „{world}”, a ich linki prowadzą dalej."
+    },
+    "neighbours": {
+      "one": "{count} inny twój świat nazywa coś, co się przenosi. Jego linki prowadzą dalej.",
+      "few": "{count} inne twoje światy nazywają coś, co się przenosi. Ich linki prowadzą dalej.",
+      "many": "{count} innych twoich światów nazywa coś, co się przenosi. Ich linki prowadzą dalej.",
+      "other": "{count} innego twojego świata nazywa coś, co się przenosi. Ich linki prowadzą dalej."
+    },
+    "clashes": {
+      "one": "{count} krótka nazwa oznacza dwie różne rzeczy. Zmień nazwę jednej z nich, a wtedy się uda.",
+      "few": "{count} krótkie nazwy oznaczają po dwie różne rzeczy. Zmień za każdym razem jedną z nazw, a wtedy się uda.",
+      "many": "{count} krótkich nazw oznacza po dwie różne rzeczy. Zmień za każdym razem jedną z nazw, a wtedy się uda.",
+      "other": "{count} krótkiej nazwy oznacza po dwie różne rzeczy. Zmień za każdym razem jedną z nazw, a wtedy się uda."
+    },
+    "together": {
+      "one": "{count} kopia znowu staje się jednym ze swoim oryginałem.",
+      "few": "{count} kopie znowu stają się jednym ze swoimi oryginałami.",
+      "many": "{count} kopii znowu staje się jednym ze swoimi oryginałami.",
+      "other": "{count} kopii znowu staje się jednym ze swoimi oryginałami."
+    },
+    "healed": {
+      "one": "{count} link między oboma światami stanie się zwykłym odwołaniem.",
+      "few": "{count} linki między oboma światami staną się zwykłymi odwołaniami.",
+      "many": "{count} linków między oboma światami stanie się zwykłymi odwołaniami.",
+      "other": "{count} linku między oboma światami stanie się zwykłymi odwołaniami."
+    },
+    "left": {
+      "one": "{count} wpis zostaje w „{world}”.",
+      "few": "{count} wpisy zostają w „{world}”.",
+      "many": "{count} wpisów zostaje w „{world}”.",
+      "other": "{count} wpisu zostaje w „{world}”."
+    }
+  },
+  "unknown": {
+    "title": "Czego stąd nie widać",
+    "otherAdditions": "Uzupełnień tego świata, których nie możesz czytać.",
+    "otherWorlds": "Innych światów, których nie możesz czytać, a które nazywają coś stąd.",
+    "otherLearners": "Tego, co zdobyli inni. Dla nich obowiązują te same zasady co dla ciebie, ale wypróbować można tu tylko twoje własne wieże.",
+    "whoLearns": "Tego, czy ktoś się tu właśnie uczy.",
+    "unsentAnswers": "Odpowiedzi, które czekają na urządzeniu bez sieci. Jeszcze dotrą i nadal będą się liczyć.",
+    "linksOutside": "Linków na stronach, w tekstach i wiadomościach. Prowadzą dalej do właściwego świata."
+  },
+  "trial": {
+    "title": "Wypróbuj, niczego nie zmieniając",
+    "says": "Oba światy zostaną obliczone tutaj, w twojej przeglądarce, i porównane z dzisiejszym stanem: wieża po wieży, ze wszystkim, co udało ci się zdobyć. Nic się nie zapisuje.",
+    "do": "Wypróbuj",
+    "same": "Wypróbowane. Dla ciebie wszystko zostaje, jak jest: każda wieża, każda odpowiedź, każde miejsce w opowieści.",
+    "differs": "Dla ciebie coś byłoby potem inne. Tak więc się nie da. Wybierz inaczej albo daj nam znać.",
+    "towers": {
+      "one": "{count} wieża byłaby inna.",
+      "few": "{count} wieże byłyby inne.",
+      "many": "{count} wież byłoby innych.",
+      "other": "{count} wieży byłoby inne."
+    },
+    "places": {
+      "one": "{count} miejsce na ścieżce lub w opowieści byłoby inne.",
+      "few": "{count} miejsca na ścieżkach lub w opowieściach byłyby inne.",
+      "many": "{count} miejsc na ścieżkach lub w opowieściach byłoby innych.",
+      "other": "{count} miejsca na ścieżkach lub w opowieściach byłoby inne."
+    },
+    "answers": {
+      "one": "W {count} świecie brakowałoby odpowiedzi.",
+      "few": "W {count} światach brakowałoby odpowiedzi.",
+      "many": "W {count} światach brakowałoby odpowiedzi.",
+      "other": "W {count} świata brakowałoby odpowiedzi."
+    },
+    "values": {
+      "one": "Jeszcze {count} rzecz byłaby inna, na przykład stopień albo odłożona karta.",
+      "few": "Jeszcze {count} rzeczy byłyby inne, na przykład stopnie albo odłożone karty.",
+      "many": "Jeszcze {count} rzeczy byłoby innych, na przykład stopnie albo odłożone karty.",
+      "other": "Jeszcze {count} rzeczy byłoby inne, na przykład stopnie albo odłożone karty."
+    },
+    "errors": {
+      "one": "Sprawdzenie świata znalazłoby {count} nowy błąd. Zobacz go, zanim zaczniesz.",
+      "few": "Sprawdzenie świata znalazłoby {count} nowe błędy. Zobacz je, zanim zaczniesz.",
+      "many": "Sprawdzenie świata znalazłoby {count} nowych błędów. Zobacz je, zanim zaczniesz.",
+      "other": "Sprawdzenie świata znalazłoby {count} nowego błędu. Zobacz je, zanim zaczniesz."
+    },
+    "findings": {
+      "one": "Sprawdzenie świata dałoby {count} nową wskazówkę. Niczego nie wstrzymuje; możesz ją zobaczyć potem.",
+      "few": "Sprawdzenie świata dałoby {count} nowe wskazówki. Niczego nie wstrzymują; możesz je zobaczyć potem.",
+      "many": "Sprawdzenie świata dałoby {count} nowych wskazówek. Niczego nie wstrzymują; możesz je zobaczyć potem.",
+      "other": "Sprawdzenie świata dałoby {count} nowej wskazówki. Niczego nie wstrzymują; możesz je zobaczyć potem."
+    }
+  },
+  "do": {
+    "title": "Podziel świat",
+    "cut": "Podziel teraz",
+    "joinTitle": "Połącz światy",
+    "join": "Połącz teraz",
+    "fresh": "„{name}” staje się osobnym światem. Czytać i pisać mogą w nim ci sami ludzie co tutaj.",
+    "into": "Wszystko z „{gone}” przechodzi do „{into}”.",
+    "keeps": "Kto się tu uczy, zachowuje każdą wieżę, każdą odpowiedź i każde miejsce. Klasy działają dalej jak dotąd.",
+    "links": "Stare linki i adresy prowadzą dalej tam, gdzie rzeczy będą potem.",
+    "moment": "Przez kilka sekund nikt nie może tu nic zapisać. Najlepsza jest spokojna pora, nie środek lekcji.",
+    "stay": "Nie usuwaj później „{name}”: dotychczasowe odpowiedzi zostają zapisane właśnie tam.",
+    "stayEmpty": "„{name}” będzie potem pusty. Nie usuwaj go: dotychczasowe odpowiedzi zostają zapisane tam, a stare linki prowadzą przez niego dalej.",
+    "back": "W każdej chwili możesz tu znowu połączyć oba światy."
+  },
+  "run": {
+    "cut": "Świat jest dzielony",
+    "join": "Światy są łączone",
+    "check": "Jeszcze jedna próba, z obecnym stanem",
+    "record": "Zapisanie planu",
+    "seal": "Szyfrowanie w twojej przeglądarce",
+    "make": "Zakładanie nowego świata",
+    "send": "Przeniesienie wszystkiego naraz",
+    "finish": "Klasy i mapy",
+    "leave": "Możesz opuścić tę stronę. Jeśli połączenie się zerwie, praca ruszy tu dalej od miejsca, w którym stanęła.",
+    "again": "Zobacz jeszcze raz",
+    "stopped": "Praca stanęła"
+  },
+  "waiting": {
+    "title": "Zaczęte i jeszcze nieskończone",
+    "cut": "„{name}” miał się stać osobnym światem.",
+    "join": "„{gone}” miał przejść do „{into}”.",
+    "planned": "Praca stanęła, zanim cokolwiek się przeniosło. Wszyscy nadal widzą wszystko, jak było.",
+    "moved": "Wszystko jest już przeniesione i bezpieczne. Brakuje tylko ostatnich kroków, dla klas i map.",
+    "on": "Dokończ",
+    "giveUp": "Zostaw wszystko, jak było"
+  },
+  "done": {
+    "cut": "Świat jest podzielony",
+    "join": "Światy są połączone",
+    "says": "Wszystko jest na swoim miejscu i nikt nic nie stracił.",
+    "close": "Wróć do strony"
+  },
+  "join": {
+    "title": "Który świat ma tu przejść?",
+    "says": "Wszystko z drugiego świata przechodzi do „{name}”.",
+    "which": "Drugi świat",
+    "row": "{name} · {towers}",
+    "kin": "{name} · {towers} · wydzielony z tego",
+    "none": "Nie ma innego świata, który można by połączyć z tym. Musi leżeć w tym samym obszarze, musisz móc w nim pisać, a jego mapa musiała być już choć raz otwarta.",
+    "sum": "Wieże w „{into}”: {a}, w „{gone}”: {b}. Potem wszystkie są w „{into}”."
+  },
+  "failed": {
+    "differs": "Od czasu próby coś się zmieniło i dla ciebie nie wszystko zostałoby takie samo. Nic się nie przeniosło. Zobacz to jeszcze raz.",
+    "stale": {
+      "one": "Ktoś zmienił w międzyczasie {count} wpis. Nic się nie przeniosło. Dokończ, a zmiana będzie uwzględniona.",
+      "few": "Ktoś zmienił w międzyczasie {count} wpisy. Nic się nie przeniosło. Dokończ, a zmiany będą uwzględnione.",
+      "many": "Ktoś zmienił w międzyczasie {count} wpisów. Nic się nie przeniosło. Dokończ, a zmiany będą uwzględnione.",
+      "other": "Ktoś zmienił w międzyczasie {count} wpisu. Nic się nie przeniosło. Dokończ, a zmiany będą uwzględnione."
+    },
+    "other": "W tym świecie zaczęto już coś innego i jeszcze tego nie skończono. Najpierw dokończ tamto.",
+    "unknown": "To się nie udało. Nic nie przepadło. Spróbuj jeszcze raz."
+  },
+  "refused": {
+    "partial": "Wczytana jest tylko część tego świata. Otwórz go w całości i spróbuj jeszcze raz.",
+    "nothingChosen": "Nie wybrano żadnej wieży.",
+    "everythingChosen": "Wybrane są wszystkie wieże. Co najmniej jedna musi zostać.",
+    "unknownChoice": "Czegoś z wybranych rzeczy już nie ma. Zostaw wszystko, jak było, i wybierz od nowa.",
+    "noName": "Nowy świat potrzebuje nazwy.",
+    "badHandle": "Krótka nazwa może mieć tylko małe litery bez polskich znaków, cyfry i łączniki.",
+    "handleTaken": "Krótka nazwa „{what}” jest już zajęta. Wybierz inną.",
+    "sourceMissing": "Nie da się otworzyć źródła „{what}”. Bez niego nie wiadomo, co do siebie należy.",
+    "sourcesFull": "Nie ma miejsca na kolejne źródło (najwyżej {max}). Usuń takie, które nie jest już potrzebne.",
+    "worldsFull": "Lista innych światów jest pełna (najwyżej {max}). Usuń taki, który nie jest już potrzebny.",
+    "groupsFull": "Ten świat należy już do tylu grup, ile można ({max}). Najpierw wypisz go z jednej z nich.",
+    "tooManyMoves": "To za dużo naraz: wpisów {count}, najwyżej {max}. Wybierz mniejszą część.",
+    "tooManyEntries": "To za dużo naraz: zmienionych wpisów {count}, najwyżej {max}. Wybierz mniejszą część.",
+    "tooBig": "To za dużo na jeden krok. Wybierz mniejszą część.",
+    "notSettled": "Ten świat jest otwarty dla wszystkich, ale nikt tego jeszcze nie potwierdził. Potwierdź to w ustawieniach, tam, gdzie jest napisane, kto widzi świat.",
+    "noWrite": "Nie możesz pisać w „{what}”.",
+    "otherArea": "Oba światy leżą w różnych obszarach. Połączyć można tylko światy z tego samego obszaru.",
+    "sameName": "Niektóre krótkie nazwy oznaczają dwie różne rzeczy. Są wymienione niżej.",
+    "nothingToJoin": "Nie ma tu czego łączyć."
+  }
+}

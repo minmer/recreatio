@@ -68,11 +68,13 @@ const answerOf = (path: string, method: string, body: any): unknown => {
   return { session: row, seatId: null, keys: [], intake: false };
 };
 win.fetch = async (input: unknown, init?: { method?: string; body?: unknown }) => {
-  const url = String(input instanceof Request ? input.url : input).replace(/^file:\/\/(\/[A-Za-z]:)?/, '');
+  const url = String(input instanceof Request ? input.url : input).replace(/^[a-z]+:\/\/[^/]*/i, '');
   if (typeof init?.body === 'string') given.push(init.body);
   const found = answerOf(url, init?.method ?? 'GET', typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
   return new Response(JSON.stringify(found ?? { error: 'not here' }), { status: found === undefined ? 404 : 200, headers: { 'content-type': 'application/json' } });
 };
+/* No live channel: the room asks again and again (`useEvents`), and nothing leaves this page. */
+win.WebSocket = class { constructor() { throw new Error('no network here'); } };
 win.print = () => { win.__printed = (win.__printed ?? 0) + 1; };
 
 void (async () => {
@@ -117,7 +119,12 @@ void (async () => {
     config: async (id: string) => { const all = (await readConfig(rows.find((r) => r.sessionId === id)!)).filter((e) => e.kind === 'config'); return { ...(all.at(-1)!.body as object), read: readLessonConfig(all.at(-1)!.body) }; },
     configs: async (id: string) => (await readConfig(rows.find((r) => r.sessionId === id)!)).filter((e) => e.kind === 'config').length,
     /** The same account on another device: what was kept in this browser is not there. */
-    otherDevice: (hash: string) => { localStorage.clear(); sessionStorage.clear(); root?.unmount(); root = null; location.hash = hash; mount(); },
+    otherDevice: async (hash: string) => {
+      root?.unmount(); root = null;
+      /* A place that filled the screen takes its step out of the history first. */
+      await new Promise((r) => setTimeout(r, 300));
+      localStorage.clear(); sessionStorage.clear(); location.hash = hash; mount();
+    },
     note: (step: string) => (lib.byImportRef('m/f', 'flow')!.data as any).graph.nodes.find((n: any) => n.id === step).config.teacher ?? null
   };
 
@@ -128,7 +135,7 @@ void (async () => {
     const go = (...tail: string[]) => { location.hash = tail.join('/'); };
     if (tab === 'sesje') return <SessionsTab trail={trail} go={(...rest) => go('sesje', ...rest)} />;
     if (tab === 'karte') return <section className="cg-card"><h3>Class 5a</h3><ClassStart klass={{ areaId: 'class-5a', name: 'Class 5a' }} /></section>;
-    return <LessonsPage trail={trail} go={go} />;
+    return <LessonsPage trail={trail} />;
   }
   mount();
   win.__ready = true;

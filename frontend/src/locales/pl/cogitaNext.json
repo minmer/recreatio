@@ -21,6 +21,8 @@
   "path": "Ścieżka do celu „{name}” została przerwana w połowie.",
   "pathOpen": "Jedna ze ścieżek została przerwana w połowie.",
   "goalStory": "Twój cel to opowieść „{name}”.",
+  "opens": "Do „{thing}” potrzebujesz najpierw: {name}.",
+  "waits": "„{thing}” jest jeszcze zamknięte. Mapa pokazuje, czego brakuje.",
   "facts": {
     "due": {
       "one": "Do powtórzenia: {count} pytanie.",

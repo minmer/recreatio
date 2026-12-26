@@ -1,0 +1,274 @@
+{
+  "title": "Divide or put together",
+  "set": "A world that has grown large can become two, and two worlds can become one again. Nobody loses a tower. First you see what would happen, and nothing changes until you say so.",
+  "setOpen": "Look at it",
+  "setWaiting": "Go on",
+  "commonName": "{name} · common",
+  "notYours": "Only somebody who may write in this world can divide it.",
+  "notHere": "This world is part of another one. Only a world of its own can be divided or put together with another.",
+  "needed": "This world cannot be deleted while there is: {names}. Answers given earlier, or things they share, lie here.",
+  "small": "There is nothing to divide yet: this world has fewer than two towers.",
+  "reading": "Reading the world …",
+  "notOffered": "So far this page only shows what would happen. Doing it is not switched on yet.",
+  "mode": {
+    "cut": "Divide",
+    "join": "Put together"
+  },
+  "choose": {
+    "title": "What should become a world of its own?",
+    "says": "Tick regions or topics. Everything that belongs to their towers goes with them: questions, paths, pictures.",
+    "regions": "Regions",
+    "tags": "Choose by topic",
+    "inside": "Only a part of it",
+    "around": "Around “{name}”",
+    "sum": {
+      "one": "{count} of {all} towers goes to the new world.",
+      "other": "{count} of {all} towers go to the new world."
+    },
+    "all": "All towers are ticked. At least one has to stay here.",
+    "name": "Name of the new world",
+    "handle": "Short name for links",
+    "handleHint": "Small letters, digits and hyphens. Other worlds use it to point to this one."
+  },
+  "look": "Show what would happen",
+  "preview": "What would happen",
+  "facts": {
+    "towers": {
+      "one": "{count} tower",
+      "other": "{count} towers"
+    },
+    "questions": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    },
+    "paths": {
+      "one": "{count} path",
+      "other": "{count} paths"
+    },
+    "stories": {
+      "one": "{count} story",
+      "other": "{count} stories"
+    },
+    "labs": {
+      "one": "{count} laboratory",
+      "other": "{count} laboratories"
+    },
+    "sessions": {
+      "one": "{count} class session",
+      "other": "{count} class sessions"
+    }
+  },
+  "says": {
+    "stays": "This world",
+    "fresh": "The new world",
+    "which": "Which towers",
+    "more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
+    "needs": "needs",
+    "shows": "shows",
+    "links": "points to",
+    "proves": "goes with",
+    "torn": "{here} here, {there} there; it will be in “{world}”",
+    "copyIn": "copy in “{world}”",
+    "names": "“{world}”:",
+    "entries": "Entries",
+    "clash": {
+      "name": "is not the same as",
+      "copy": "was a copy, and has been changed since:"
+    },
+    "shared": "Topics and other shared entries"
+  },
+  "line": {
+    "needs": {
+      "one": "{count} time a tower or a path needs something from the other world. Learners see what it is and can travel there.",
+      "other": "{count} times a tower or a path needs something from the other world. Learners see what it is and can travel there."
+    },
+    "torn": {
+      "one": "{count} story, laboratory or class session touches both worlds. It goes where most of its towers are and still works.",
+      "other": "{count} stories, laboratories or class sessions touch both worlds. Each goes where most of its towers are and still works."
+    },
+    "away": {
+      "one": "{count} part of a class session will open in the other world, not inside the lesson.",
+      "other": "{count} parts of class sessions will open in the other world, not inside the lesson."
+    },
+    "between": {
+      "one": "{count} question asks about both sides. Both worlds will have it.",
+      "other": "{count} questions ask about both sides. Both worlds will have them."
+    },
+    "copies": {
+      "one": "{count} thing is needed on both sides and will be copied.",
+      "other": "{count} things are needed on both sides and will be copied."
+    },
+    "links": {
+      "one": "{count} reference becomes a link into the other world.",
+      "other": "{count} references become links into the other world."
+    },
+    "common": {
+      "one": "{count} thing that both worlds use goes to “{name}”: kinds of entries, card templates, topics.",
+      "other": "{count} things that both worlds use go to “{name}”: kinds of entries, card templates, topics."
+    },
+    "loose": {
+      "one": "{count} pair of cards counts for one another today. For new answers it will not, once they are in two worlds.",
+      "other": "{count} pairs of cards count for one another today. For new answers they will not, once they are in two worlds."
+    },
+    "unclear": {
+      "one": "{count} reference is written in a way that cannot be changed safely. It stays as it is and may lead nowhere.",
+      "other": "{count} references are written in a way that cannot be changed safely. They stay as they are and may lead nowhere."
+    },
+    "staying": {
+      "one": "{count} other entry stays in “{world}”.",
+      "other": "{count} other entries stay in “{world}”."
+    },
+    "files": {
+      "one": "{count} picture or file stays stored with “{world}”. Both worlds show it.",
+      "other": "{count} pictures and files stay stored with “{world}”. Both worlds show them."
+    },
+    "additions": {
+      "one": "{count} addition to “{world}” names things that go. It stays an addition to “{world}”, and its links lead on.",
+      "other": "{count} additions to “{world}” name things that go. They stay additions to “{world}”, and their links lead on."
+    },
+    "neighbours": {
+      "one": "{count} other world of yours names things that go. Its links lead on.",
+      "other": "{count} other worlds of yours name things that go. Their links lead on."
+    },
+    "clashes": {
+      "one": "{count} short name stands for two different things. Rename one of them, then this works.",
+      "other": "{count} short names stand for two different things. Rename one of each, then this works."
+    },
+    "together": {
+      "one": "{count} copy becomes one with its original again.",
+      "other": "{count} copies become one with their originals again."
+    },
+    "healed": {
+      "one": "{count} link between the two worlds becomes an ordinary reference.",
+      "other": "{count} links between the two worlds become ordinary references."
+    },
+    "left": {
+      "one": "{count} entry stays in “{world}”.",
+      "other": "{count} entries stay in “{world}”."
+    }
+  },
+  "unknown": {
+    "title": "What cannot be seen from here",
+    "otherAdditions": "Additions to this world that you may not read.",
+    "otherWorlds": "Other worlds that you may not read and that name something here.",
+    "otherLearners": "What others have won. The same rules hold for them as for you, but only your own towers can be tried here.",
+    "whoLearns": "Whether somebody is learning here right now.",
+    "unsentAnswers": "Answers that wait on a device without a network. They still arrive and still count.",
+    "linksOutside": "Links in pages, texts and messages. They lead on to the right world."
+  },
+  "trial": {
+    "title": "Try it without changing anything",
+    "says": "Both worlds are worked out here in your browser and compared with today, tower by tower, with everything you have won. Nothing is saved.",
+    "do": "Try it",
+    "same": "Tried. For you everything stays as it is: every tower, every answer, every place in a story.",
+    "differs": "Something would not be the same for you. So it cannot be done this way. Choose differently, or tell us.",
+    "towers": {
+      "one": "{count} tower would be different.",
+      "other": "{count} towers would be different."
+    },
+    "places": {
+      "one": "{count} place on a path or in a story would be different.",
+      "other": "{count} places on paths or in stories would be different."
+    },
+    "answers": {
+      "one": "Answers would be missing in {count} world.",
+      "other": "Answers would be missing in {count} worlds."
+    },
+    "values": {
+      "one": "{count} other thing would be different, such as a rank or a card you put aside.",
+      "other": "{count} other things would be different, such as ranks or cards you put aside."
+    },
+    "errors": {
+      "one": "The check of the world would find {count} new mistake. Look at it before you divide or put together.",
+      "other": "The check of the world would find {count} new mistakes. Look at them before you divide or put together."
+    },
+    "findings": {
+      "one": "The check of the world would give {count} new hint. It holds nothing up; you can look at it afterwards.",
+      "other": "The check of the world would give {count} new hints. They hold nothing up; you can look at them afterwards."
+    }
+  },
+  "do": {
+    "title": "Divide the world",
+    "cut": "Divide now",
+    "joinTitle": "Put the worlds together",
+    "join": "Put together now",
+    "fresh": "“{name}” becomes a world of its own. The same people can read it and write in it as here.",
+    "into": "Everything from “{gone}” moves into “{into}”.",
+    "keeps": "Whoever learns here keeps every tower, every answer and every place. Classes go on as before.",
+    "links": "Old links and addresses lead on to where things are then.",
+    "moment": "For a few seconds nobody can save here. A quiet time is best, not the middle of a lesson.",
+    "stay": "Do not delete “{name}” later: the answers given so far stay stored there.",
+    "stayEmpty": "“{name}” is empty afterwards. Do not delete it: the answers given so far stay stored there, and it leads old links on.",
+    "back": "You can put the two together again here at any time."
+  },
+  "run": {
+    "cut": "The world is being divided",
+    "join": "The worlds are being put together",
+    "check": "Trying once more with today's state",
+    "record": "Noting what is planned",
+    "seal": "Encrypting in your browser",
+    "make": "Making the new world",
+    "send": "Moving everything at once",
+    "finish": "Classes and maps",
+    "leave": "You can leave this page. If the connection breaks, it goes on here where it stopped.",
+    "again": "Look at it again",
+    "stopped": "It stopped"
+  },
+  "waiting": {
+    "title": "Begun and not finished",
+    "cut": "“{name}” was to become a world of its own.",
+    "join": "“{gone}” was to move into “{into}”.",
+    "planned": "It stopped before anything moved. Everybody still sees everything as it was.",
+    "moved": "Everything has moved and is safe. Only the last steps are missing, for classes and maps.",
+    "on": "Go on",
+    "giveUp": "Leave everything as it was"
+  },
+  "done": {
+    "cut": "The world is divided",
+    "join": "The worlds are together",
+    "says": "Everything is in its place, and nobody has lost anything.",
+    "close": "Back to the page"
+  },
+  "join": {
+    "title": "Which world should come here?",
+    "says": "Everything from the other world moves into “{name}”.",
+    "which": "The other world",
+    "row": "{name} · {towers}",
+    "kin": "{name} · {towers} · divided from this one",
+    "none": "There is no other world to put together with this one. It has to be in the same area, you have to be able to write in it, and its map must have been opened once.",
+    "sum": "“{into}” has {a} towers, “{gone}” has {b}. Afterwards all of them are in “{into}”."
+  },
+  "failed": {
+    "differs": "Since the trial something has changed, and now not everything would stay the same for you. Nothing has moved. Look at it again.",
+    "stale": {
+      "one": "Somebody has changed {count} entry in the meantime. Nothing has moved. Go on, and the change is included.",
+      "other": "Somebody has changed {count} entries in the meantime. Nothing has moved. Go on, and the changes are included."
+    },
+    "other": "Something else was begun in this world and is not finished yet. Finish that first.",
+    "unknown": "That did not work. Nothing is lost. Try again."
+  },
+  "refused": {
+    "partial": "Only a part of this world is loaded. Open it whole, then try again.",
+    "nothingChosen": "No tower is chosen.",
+    "everythingChosen": "All towers are chosen. At least one has to stay.",
+    "unknownChoice": "Something that was chosen is no longer there. Leave everything as it was and choose again.",
+    "noName": "The new world needs a name.",
+    "badHandle": "The short name may only have small letters, digits and hyphens.",
+    "handleTaken": "The short name “{what}” is already used. Choose another one.",
+    "sourceMissing": "The source “{what}” cannot be opened. Without it, it is not clear what belongs together.",
+    "sourcesFull": "There is no room for one more source (at most {max}). Remove one that is no longer needed.",
+    "worldsFull": "The list of other worlds is full (at most {max}). Remove one that is no longer needed.",
+    "groupsFull": "This world is already in {max} groups. Take it out of one of them first.",
+    "tooManyMoves": "That is too much at once: {count} entries, at most {max}. Choose a smaller part.",
+    "tooManyEntries": "That is too much at once: {count} changed entries, at most {max}. Choose a smaller part.",
+    "tooBig": "That is too large to do at once. Choose a smaller part.",
+    "notSettled": "This world is open to everybody, but nobody has confirmed that yet. Confirm it in the settings, under who can see the world.",
+    "noWrite": "You may not write in “{what}”.",
+    "otherArea": "The two worlds are in different areas. Only worlds of the same area can be put together.",
+    "sameName": "Some short names stand for two different things. They are listed below.",
+    "nothingToJoin": "There is nothing to put together here."
+  }
+}

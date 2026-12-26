@@ -122,3 +122,7 @@
 .cg-own-screen > * { margin: 0; max-width: 60rem; }
 .cg-own-screen > h2 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.2; }
 .cg-own-screen-n { color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
+/* An answer is tapped with a thumb: never lower than 44 px, however small the text had to become. */
+.cg-follow .cg-lesson-student .cg-option { min-height: 2.75rem; }
+.cg-follow .cg-lesson-student .cg-lesson-letter { font-size: max(0.75rem, calc(var(--cg-fit-size) * 0.8)); }
+.cg-follow-banner > .cg-follow-dot { flex: none; }

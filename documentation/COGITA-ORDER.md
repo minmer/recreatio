@@ -652,8 +652,8 @@ If the time does not suffice, what can wait without leaving a hole: "Look throug
 | 2 Import | **built** (2026-12-26), see "As built: the import" |
 | 3a Lesson-only stories hidden · 3 The learner's way | **built** · **built** (2026-12-26), see "As built: the learner's way" |
 | 4 Desk and notes | **built** (2026-12-26), see "As built: the desk" |
-| 5 Pupils, on their own, together | open |
-| 6 Lessons page and preparation | open |
+| 5 Pupils, on their own, together | **built** (2026-12-26), see "As built: pupils and on their own, together" |
+| 6 Lessons page and preparation | **built** (2026-12-26), see "As built: lessons and preparation" |
 
 ### As built: the desk (package 4, 2026-12-26)
 
@@ -672,6 +672,40 @@ Described in `COGITA.md`, "The teacher's desk". Where it differs from the design
 
 For the next packages: **5**: `PUPILS_FRONT_BUILT`, `FOLLOW_PUPILS`, `followNow().pupils`, `FollowRun` `episode` / `lab` / `resume`. **6**: `startClassLesson`, `classLessons` ("Go on at: …"), `useDeskRows` and `deskStepName`
 (the steps with their notes), `DeskNotes` to read, `NotesForm` to write. A **prepared** lesson carries no `follow` in its config; by that the two are told apart (`isPlanSession`, `loadPlans`).
+
+### As built: pupils and on their own, together (package 5, 2026-12-26)
+
+Described in `COGITA.md`, "The pupils' devices in a lesson" and "On their own, together". Where it differs from the design above, and why:
+
+| Design | Built | Why |
+| --- | --- | --- |
+| the big screen is seen by `present` | it says so itself: `big-screen` (plain: a number of the window, on or off), at once, every minute, when it closes | `present` cannot tell it from the teacher's own device |
+| the teacher chooses `front` at the start | said by nobody: `front` as long as a big screen is open, otherwise `same`; a word of the teacher (⋮ → Pupils' devices) holds | nothing to think of when the lesson begins; lessons led on the map keep what they had |
+| `setFollowMode` | the desk sends `follow-mode` itself (`desk/DeskOwn.tsx` `useOwn`), without a new action of the lesson | `followHost` belongs to the map; the desk also runs on a device that does not lead there |
+| a story or a laboratory | also a path and the questions of a tower (`arena`) | the order asks for all four |
+| `flow`, `step` only for a story | never empty, also for a laboratory (`worksheet:<id>`) and a tower (`arena:<tower>`), and `focus` holds a map | the website of before asks for both and then shows the story, or the map, instead of nothing |
+| "On your own again" sends the same `run` | "Go on with …" stands first in the choice | one place for it |
+| `FollowLive` hands the learner to `LessonPlay` | `follow/keptVotes.ts` counts, once, when the answer is shown | it also keeps the answer while there is no network, over a reload, and when the lesson ended while the phone was away |
+| the enlarged slide is dragged | it scrolls (one finger, arrow keys, mouse drag) | a gesture of its own would take away the page's |
+
+For the next packages: `onWhere` (`follow/pupilWhere.ts` `OnWhere`) is what any player may say of the pupil's place; `ownRunNow(opened)` says whether the class is on its own.
+
+### As built: lessons and preparation (package 6, 2026-12-26)
+
+Described in `COGITA.md`, "Lessons and their preparation". Where it differs from the design above, and why:
+
+| Design | Built | Why |
+| --- | --- | --- |
+| `explore/ItemView.tsx` taken out of "Look through", for a list with both sides of every step | `Rehearsal.tsx`: the desk itself over a stream that lives only in the tab (`useRehearsal.ts`) | the teacher sees the real big screen and the real pupil's device, and tries a question the way a pupil will; nothing is drawn twice. The whole lesson at a glance is the printed sheet |
+| `lessonReady(lib, episode, …)` | `ready.ts` weighs facts, `prepFacts.ts` gathers them | the rules can be read and checked without a base |
+| `needs`: towers most of the class has not won | names what the stories build on, with a link to the progress of the class | the progress of a class is opened answer by answer (its intake); too slow for a page one opens in passing |
+| "Set the towers of this story as the class's task" | a link to the class's world, where tasks are set | the tool stands there |
+| Start on the class page for the teacher | a link to Lessons there; the one tap is on the Lessons page and on the class's card | the class page opens the base without the teacher's keys |
+| the old planner hidden | `klasy/<class>/plan` under the heading "Older", new plans still possible there | a way through towers can be planned nowhere else |
+| – | a lesson that runs in the class is stopped (after a question), not ended, when another one starts | it stays under "Go on at: …" |
+
+A teacher who may only **read** the base but leads a class can prepare and start lessons and sessions: the service asks for the right to write only in the area of the class
+(`Cogita.Session.cs`). No right was changed; `SessionsTab` now shows them the form, for their classes only.
 
 ### As built: the menu (package 1, 2026-12-26)
 
@@ -734,9 +768,9 @@ Described in `COGITA.md` §14.1a; the files stand in `ARCHITECTURE.md` (`cogita/
 | the base's own sentence = "description in the settings" | a new setting `description` (one sentence, at most 300 characters; Set up, import and export); without one the card says how many regions and towers there are | there was no such setting |
 | "Start", then the tour, then `choose` on the map | the two or three regions stand on the card itself; a tap makes one the goal | one step less, and the map still never opens by itself |
 | the fallback without regions, if they are too slow | not needed | made-up world of 600 towers and 6 000 questions, busy machine: 1.4 to 3.4 s the first time (after the first paint, in pauses; the map finds it ready), 0.1 to 0.6 s for another learner, 0.01 to 0.2 s again |
-| `nextStep.ts` does not change | the same; `nextStepInput.ts` offers no round while nothing warns but what was answered **today** | lost, the path walked, won: such a tower warns from the first minute, and the next step was "a short round" with the question just answered |
+| `nextStep.ts` does not change | the same; `nextStepInput.ts` offers no round while nothing warns but what was answered **today** | a tower won right after wrong answers may warn from the first minute, and the next step was "a short round" with the question just answered |
 | `?go=` taken out once it is done | taken out **before** the map opens (`takeGo`), done as soon as the map can be used | the open map lays its steps over that entry of the history: × came back to it, and the map opened again |
-| the card at the end of `LabAfter.tsx` | also under "finished" on the list of a laboratory without a page "result" (`LabNext`) | most laboratories have no such page |
+| the card at the end of `LabAfter.tsx` | also under "finished" on the list of a laboratory without a page "result", and when it is opened again as a free workshop (`LabNext`) | most laboratories have no such page |
 | – | a link at the end of a story or a laboratory opened by its own address leads where it says (`ui/FullFrame.tsx`); a task inside a laboratory keeps the place open (`leaveTo.ts` `stepInside`); a link from a place on the map to another thing of the world opens the map there (`WorldScreen.tsx`, once the old map's steps are out of the history: `chat/backStep.ts` `afterStepsBack`) | before, every one of them ended on the map, where the thing lies, or before the entrance |
 | Reviews: only the plans with something due | the others under a fold; the daily goal and the spacing line stay | nothing of yesterday is lost |
 | "not known" in the progress lines is red | pale | what was never learned is pale on the map, too |

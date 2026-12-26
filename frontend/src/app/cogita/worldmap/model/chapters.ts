@@ -6,7 +6,8 @@
  *              the region at stage 10) → answer (the last part of its story)
  *              no story: no question / answer · no laboratory: no lab step · a story with one part (or none: a flow episode) counts
  *              as the question only · towers alone are a complete chapter · nothing at all: steps [] (never conquered, the UI shows nothing)
- *   done       question: partsDone ≥ 1 (or the story done) · answer: the story done · lab: one of the chapter's labs at stage ≥ 10
+ *   done       question: partsDone ≥ 1 (or the story done; a story without parts — on a flow, its `partsDone` are steps — only when it is
+ *              done) · answer: the story done · lab: one of the chapter's labs at stage ≥ 10
  *              (LAB_STAGES) · towers of a region whose parts are towers: all its `core` towers conquered — when the region has no core
  *              (small regions: no tower has enough dependants inside, `world.ts` coreOf), its TOPS: the towers no other tower of the
  *              region builds on. Chosen because they are what the region leads up to: conquering them proves the region's end, and
@@ -101,7 +102,7 @@ export interface ChaptersIn {
   readonly values?: Readonly<Record<string, number>>;
 }
 
-const CHAPTER_PREFIX = '~chapter.';
+export const CHAPTER_PREFIX = '~chapter.';
 /** The learner value of a conquered chapter: the moment it was first conquered (ms). */
 export const CHAPTER_KEY = (region: string): string => `${CHAPTER_PREFIX}${region}`;
 
@@ -152,7 +153,7 @@ export function chaptersOf(i: ChaptersIn): ReadonlyMap<string, Chapter> {
     const p = story?.progress;
     if (story !== undefined) {
       const first = story.parts[0]?.id;
-      raw.push({ kind: 'question', done: p !== undefined && (p.done || p.partsDone >= 1), story: story.id, ...(first === undefined ? {} : { part: first }) });
+      raw.push({ kind: 'question', done: p !== undefined && (p.done || (story.parts.length > 0 && p.partsDone >= 1)), story: story.id, ...(first === undefined ? {} : { part: first }) });
     }
     let targets: string[] = [];
     const kids = guard < 32 ? r.children.filter((c) => world.regions.has(c)).map((c) => build(c, guard + 1)).filter((c) => c.steps.length > 0) : [];

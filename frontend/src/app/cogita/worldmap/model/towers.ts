@@ -201,6 +201,9 @@ export function towerStateOf(id: string, input: TowerInput, rules: readonly Leve
   };
 }
 
+/** How well one question group is known at `now`, 0 (10 % or less) … 1 (firm, 100 % or more) without steps: a dot's colour in a repetition. */
+export const toneOfGroup = (h: Held | null | undefined, now: number): number => Math.max(0, Math.min(1, (knownessIn(h, now) - FORGOTTEN) / (KNOWN - FORGOTTEN)));
+
 /**
  * HOW WELL A TOWER IS KNOWN NOW, 0 … 1 without steps — the colour of his Guardian (green 1, over yellow and orange to red 0).
  * Each group gives 0 (unknown, 10 %) … 1 (firm, 100 % or more); their sum is measured against the groups the win needs. So a tower
@@ -211,7 +214,7 @@ export function toneOf(t: TowerState, now: number): number | null {
   if (t.phase === 'fallen') return 0;
   if (t.groups === 0) return 1;
   let sum = 0;
-  for (const h of t.held) sum += Math.max(0, Math.min(1, (knownessIn(h, now) - FORGOTTEN) / (KNOWN - FORGOTTEN)));
+  for (const h of t.held) sum += toneOfGroup(h, now);
   return Math.min(1, sum / (t.groups * t.needs));
 }
 

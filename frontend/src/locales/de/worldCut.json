@@ -1,0 +1,274 @@
+{
+  "title": "Teilen oder zusammenlegen",
+  "set": "Aus einer Welt, die groß geworden ist, können zwei werden, und zwei Welten können wieder eine werden. Niemand verliert einen Turm. Zuerst siehst du, was geschehen würde. Bis du es auslöst, ändert sich nichts.",
+  "setOpen": "Ansehen",
+  "setWaiting": "Weitermachen",
+  "commonName": "{name} · gemeinsam",
+  "notYours": "Nur wer in dieser Welt schreiben darf, kann sie teilen.",
+  "notHere": "Diese Welt gehört zu einer anderen. Teilen oder zusammenlegen lassen sich nur eigenständige Welten.",
+  "needed": "Diese Welt lässt sich nicht löschen, solange es diese Welten gibt: {names}. Hier liegen frühere Antworten oder etwas, das sie gemeinsam benutzen.",
+  "small": "Hier gibt es noch nichts zu teilen: Diese Welt hat weniger als zwei Türme.",
+  "reading": "Die Welt wird gelesen …",
+  "notOffered": "Diese Seite zeigt vorerst nur, was geschehen würde. Ausführen lässt es sich noch nicht.",
+  "mode": {
+    "cut": "Teilen",
+    "join": "Zusammenlegen"
+  },
+  "choose": {
+    "title": "Was soll eine eigene Welt werden?",
+    "says": "Kreuze Regionen oder Themen an. Alles, was zu ihren Türmen gehört, geht mit: Fragen, Wege, Bilder.",
+    "regions": "Regionen",
+    "tags": "Nach Themen wählen",
+    "inside": "Nur einen Teil davon",
+    "around": "Rund um „{name}“",
+    "sum": {
+      "one": "{count} von {all} Türmen geht in die neue Welt.",
+      "other": "{count} von {all} Türmen gehen in die neue Welt."
+    },
+    "all": "Alle Türme sind angekreuzt. Mindestens einer muss hier bleiben.",
+    "name": "Name der neuen Welt",
+    "handle": "Kurzer Name für Links",
+    "handleHint": "Kleinbuchstaben, Ziffern und Bindestriche. Damit verweisen andere Welten auf diese."
+  },
+  "look": "Zeigen, was geschehen würde",
+  "preview": "Was geschehen würde",
+  "facts": {
+    "towers": {
+      "one": "{count} Turm",
+      "other": "{count} Türme"
+    },
+    "questions": {
+      "one": "{count} Frage",
+      "other": "{count} Fragen"
+    },
+    "paths": {
+      "one": "{count} Weg",
+      "other": "{count} Wege"
+    },
+    "stories": {
+      "one": "{count} Geschichte",
+      "other": "{count} Geschichten"
+    },
+    "labs": {
+      "one": "{count} Labor",
+      "other": "{count} Labore"
+    },
+    "sessions": {
+      "one": "{count} Unterrichtsstunde",
+      "other": "{count} Unterrichtsstunden"
+    }
+  },
+  "says": {
+    "stays": "Diese Welt",
+    "fresh": "Die neue Welt",
+    "which": "Welche Türme",
+    "more": {
+      "one": "und {count} weiterer Eintrag",
+      "other": "und {count} weitere"
+    },
+    "needs": "braucht",
+    "shows": "zeigt",
+    "links": "verweist auf",
+    "proves": "zählt zusammen mit",
+    "torn": "{here} hier, {there} dort; liegt dann in „{world}“",
+    "copyIn": "Kopie in „{world}“",
+    "names": "„{world}“:",
+    "entries": "Einträge",
+    "clash": {
+      "name": "ist etwas anderes als",
+      "copy": "war eine Kopie und wurde seitdem geändert:"
+    },
+    "shared": "Themen und andere gemeinsame Einträge"
+  },
+  "line": {
+    "needs": {
+      "one": "{count}-mal braucht ein Turm oder ein Weg etwas aus der anderen Welt. Wer lernt, sieht, was es ist, und kann dorthin reisen.",
+      "other": "{count}-mal braucht ein Turm oder ein Weg etwas aus der anderen Welt. Wer lernt, sieht, was es ist, und kann dorthin reisen."
+    },
+    "torn": {
+      "one": "{count} Geschichte, Labor oder Unterrichtsstunde berührt beide Welten. Sie liegt dann dort, wo die meisten ihrer Türme sind, und funktioniert weiter.",
+      "other": "{count} Geschichten, Labore oder Unterrichtsstunden berühren beide Welten. Jede liegt dann dort, wo die meisten ihrer Türme sind, und funktioniert weiter."
+    },
+    "away": {
+      "one": "{count} Teil einer Unterrichtsstunde öffnet sich dann in der anderen Welt, nicht mehr in der Stunde.",
+      "other": "{count} Teile von Unterrichtsstunden öffnen sich dann in der anderen Welt, nicht mehr in der Stunde."
+    },
+    "between": {
+      "one": "{count} Frage betrifft beide Seiten. Beide Welten haben sie dann.",
+      "other": "{count} Fragen betreffen beide Seiten. Beide Welten haben sie dann."
+    },
+    "copies": {
+      "one": "{count} Eintrag wird auf beiden Seiten gebraucht und kopiert.",
+      "other": "{count} Einträge werden auf beiden Seiten gebraucht und kopiert."
+    },
+    "links": {
+      "one": "{count} Verweis wird zu einem Link in die andere Welt.",
+      "other": "{count} Verweise werden zu Links in die andere Welt."
+    },
+    "common": {
+      "one": "{count} Eintrag, den beide Welten benutzen, kommt nach „{name}“: Arten von Einträgen, Kartenvorlagen, Themen.",
+      "other": "{count} Einträge, die beide Welten benutzen, kommen nach „{name}“: Arten von Einträgen, Kartenvorlagen, Themen."
+    },
+    "loose": {
+      "one": "{count} Paar von Karten zählt heute füreinander. Für neue Antworten gilt das nicht mehr, sobald die Karten in zwei Welten liegen.",
+      "other": "{count} Paare von Karten zählen heute füreinander. Für neue Antworten gilt das nicht mehr, sobald die Karten in zwei Welten liegen."
+    },
+    "unclear": {
+      "one": "{count} Verweis ist so geschrieben, dass er sich nicht sicher ändern lässt. Er bleibt, wie er ist, und führt vielleicht ins Leere.",
+      "other": "{count} Verweise sind so geschrieben, dass sie sich nicht sicher ändern lassen. Sie bleiben, wie sie sind, und führen vielleicht ins Leere."
+    },
+    "staying": {
+      "one": "{count} weiterer Eintrag bleibt in „{world}“.",
+      "other": "{count} weitere Einträge bleiben in „{world}“."
+    },
+    "files": {
+      "one": "{count} Bild oder Datei bleibt bei „{world}“ gespeichert. Beide Welten zeigen es.",
+      "other": "{count} Bilder und Dateien bleiben bei „{world}“ gespeichert. Beide Welten zeigen sie."
+    },
+    "additions": {
+      "one": "{count} Ergänzung zu „{world}“ nennt etwas, das umzieht. Sie bleibt eine Ergänzung zu „{world}“, und ihre Links führen weiter.",
+      "other": "{count} Ergänzungen zu „{world}“ nennen etwas, das umzieht. Sie bleiben Ergänzungen zu „{world}“, und ihre Links führen weiter."
+    },
+    "neighbours": {
+      "one": "{count} andere Welt von dir nennt etwas, das umzieht. Ihre Links führen weiter.",
+      "other": "{count} andere Welten von dir nennen etwas, das umzieht. Ihre Links führen weiter."
+    },
+    "clashes": {
+      "one": "{count} kurzer Name steht für zwei verschiedene Dinge. Benenne eines davon um, dann geht es.",
+      "other": "{count} kurze Namen stehen für je zwei verschiedene Dinge. Benenne jeweils eines davon um, dann geht es."
+    },
+    "together": {
+      "one": "{count} Kopie wird wieder eins mit ihrem Original.",
+      "other": "{count} Kopien werden wieder eins mit ihren Originalen."
+    },
+    "healed": {
+      "one": "{count} Link zwischen den beiden Welten wird ein gewöhnlicher Verweis.",
+      "other": "{count} Links zwischen den beiden Welten werden gewöhnliche Verweise."
+    },
+    "left": {
+      "one": "{count} Eintrag bleibt in „{world}“.",
+      "other": "{count} Einträge bleiben in „{world}“."
+    }
+  },
+  "unknown": {
+    "title": "Was sich von hier aus nicht sehen lässt",
+    "otherAdditions": "Ergänzungen zu dieser Welt, die du nicht lesen darfst.",
+    "otherWorlds": "Andere Welten, die du nicht lesen darfst und die etwas von hier nennen.",
+    "otherLearners": "Was andere gewonnen haben. Für sie gelten dieselben Regeln wie für dich, ausprobieren lässt es sich hier aber nur mit deinen eigenen Türmen.",
+    "whoLearns": "Ob hier gerade jemand lernt.",
+    "unsentAnswers": "Antworten, die auf einem Gerät ohne Netz warten. Sie kommen noch an und zählen weiterhin.",
+    "linksOutside": "Links auf Seiten, in Texten und in Nachrichten. Sie führen weiter in die richtige Welt."
+  },
+  "trial": {
+    "title": "Ausprobieren, ohne etwas zu ändern",
+    "says": "Beide Welten werden hier in deinem Browser ausgerechnet und mit heute verglichen, Turm für Turm, mit allem, was du gewonnen hast. Gespeichert wird nichts.",
+    "do": "Ausprobieren",
+    "same": "Ausprobiert. Für dich bleibt alles, wie es ist: jeder Turm, jede Antwort, jede Stelle in einer Geschichte.",
+    "differs": "Für dich wäre danach etwas anders. So geht es also nicht. Wähle anders oder sag uns Bescheid.",
+    "towers": {
+      "one": "{count} Turm wäre anders.",
+      "other": "{count} Türme wären anders."
+    },
+    "places": {
+      "one": "{count} Stelle auf einem Weg oder in einer Geschichte wäre anders.",
+      "other": "{count} Stellen auf Wegen oder in Geschichten wären anders."
+    },
+    "answers": {
+      "one": "In {count} Welt würden Antworten fehlen.",
+      "other": "In {count} Welten würden Antworten fehlen."
+    },
+    "values": {
+      "one": "Noch {count} Angabe wäre anders, etwa ein Rang oder eine zurückgestellte Karte.",
+      "other": "Noch {count} Angaben wären anders, etwa Ränge oder zurückgestellte Karten."
+    },
+    "errors": {
+      "one": "Die Prüfung der Welt würde {count} neuen Fehler finden. Sieh ihn dir vorher an.",
+      "other": "Die Prüfung der Welt würde {count} neue Fehler finden. Sieh sie dir vorher an."
+    },
+    "findings": {
+      "one": "Die Prüfung der Welt würde {count} neuen Hinweis geben. Er hält nichts auf; du kannst ihn danach ansehen.",
+      "other": "Die Prüfung der Welt würde {count} neue Hinweise geben. Sie halten nichts auf; du kannst sie danach ansehen."
+    }
+  },
+  "do": {
+    "title": "Die Welt teilen",
+    "cut": "Jetzt teilen",
+    "joinTitle": "Die Welten zusammenlegen",
+    "join": "Jetzt zusammenlegen",
+    "fresh": "„{name}“ wird eine eigene Welt. Lesen und schreiben können dort dieselben Menschen wie hier.",
+    "into": "Alles aus „{gone}“ zieht nach „{into}“ um.",
+    "keeps": "Wer hier lernt, behält jeden Turm, jede Antwort und jede Stelle. Klassen gehen weiter wie bisher.",
+    "links": "Alte Links und Adressen führen dorthin, wo die Dinge dann sind.",
+    "moment": "Ein paar Sekunden lang kann niemand hier speichern. Am besten passt eine ruhige Zeit, nicht mitten in einer Stunde.",
+    "stay": "Lösche „{name}“ später nicht: Die bisherigen Antworten bleiben dort gespeichert.",
+    "stayEmpty": "„{name}“ ist danach leer. Lösche sie nicht: Die bisherigen Antworten bleiben dort gespeichert, und alte Links führen über sie weiter.",
+    "back": "Du kannst beide hier jederzeit wieder zusammenlegen."
+  },
+  "run": {
+    "cut": "Die Welt wird geteilt",
+    "join": "Die Welten werden zusammengelegt",
+    "check": "Noch einmal ausprobieren, mit dem Stand von jetzt",
+    "record": "Aufschreiben, was geplant ist",
+    "seal": "In deinem Browser verschlüsseln",
+    "make": "Die neue Welt anlegen",
+    "send": "Alles auf einmal umziehen",
+    "finish": "Klassen und Karten",
+    "leave": "Du kannst diese Seite verlassen. Reißt die Verbindung ab, geht es hier dort weiter, wo es stehen blieb.",
+    "again": "Noch einmal ansehen",
+    "stopped": "Es ist stehen geblieben"
+  },
+  "waiting": {
+    "title": "Begonnen und noch nicht fertig",
+    "cut": "„{name}“ sollte eine eigene Welt werden.",
+    "join": "„{gone}“ sollte nach „{into}“ umziehen.",
+    "planned": "Es blieb stehen, bevor etwas umgezogen ist. Alle sehen noch alles, wie es war.",
+    "moved": "Alles ist umgezogen und sicher. Es fehlen nur die letzten Schritte, für Klassen und Karten.",
+    "on": "Weitermachen",
+    "giveUp": "Alles lassen, wie es war"
+  },
+  "done": {
+    "cut": "Die Welt ist geteilt",
+    "join": "Die Welten sind zusammengelegt",
+    "says": "Alles ist an seinem Platz, und niemand hat etwas verloren.",
+    "close": "Zurück zur Seite"
+  },
+  "join": {
+    "title": "Welche Welt soll hierher kommen?",
+    "says": "Alles aus der anderen Welt zieht nach „{name}“ um.",
+    "which": "Die andere Welt",
+    "row": "{name} · {towers}",
+    "kin": "{name} · {towers} · aus dieser geteilt",
+    "none": "Es gibt keine andere Welt, die sich mit dieser zusammenlegen lässt. Sie muss im selben Bereich liegen, du musst in ihr schreiben können, und ihre Karte muss schon einmal geöffnet worden sein.",
+    "sum": "Türme in „{into}“: {a}, in „{gone}“: {b}. Danach sind alle in „{into}“."
+  },
+  "failed": {
+    "differs": "Seit dem Ausprobieren hat sich etwas geändert, und für dich bliebe nicht mehr alles gleich. Umgezogen ist nichts. Sieh es dir noch einmal an.",
+    "stale": {
+      "one": "Jemand hat inzwischen {count} Eintrag geändert. Umgezogen ist nichts. Mach weiter, dann ist die Änderung dabei.",
+      "other": "Jemand hat inzwischen {count} Einträge geändert. Umgezogen ist nichts. Mach weiter, dann sind die Änderungen dabei."
+    },
+    "other": "In dieser Welt wurde schon etwas anderes begonnen und ist noch nicht fertig. Bring zuerst das zu Ende.",
+    "unknown": "Das hat nicht geklappt. Verloren ist nichts. Versuche es noch einmal."
+  },
+  "refused": {
+    "partial": "Von dieser Welt ist nur ein Teil geladen. Öffne sie ganz und versuche es dann noch einmal.",
+    "nothingChosen": "Es ist kein Turm gewählt.",
+    "everythingChosen": "Alle Türme sind gewählt. Mindestens einer muss bleiben.",
+    "unknownChoice": "Etwas von der Auswahl gibt es nicht mehr. Lass alles, wie es war, und wähle neu.",
+    "noName": "Die neue Welt braucht einen Namen.",
+    "badHandle": "Der kurze Name darf nur Kleinbuchstaben, Ziffern und Bindestriche haben.",
+    "handleTaken": "Den kurzen Namen „{what}“ gibt es schon. Wähle einen anderen.",
+    "sourceMissing": "Die Quelle „{what}“ lässt sich nicht öffnen. Ohne sie ist nicht klar, was zusammengehört.",
+    "sourcesFull": "Für eine weitere Quelle ist kein Platz (höchstens {max}). Entferne eine, die nicht mehr gebraucht wird.",
+    "worldsFull": "Die Liste der anderen Welten ist voll (höchstens {max}). Entferne eine, die nicht mehr gebraucht wird.",
+    "groupsFull": "Diese Welt gehört schon zu {max} Gruppen. Nimm sie zuerst aus einer heraus.",
+    "tooManyMoves": "Das ist zu viel auf einmal: {count} Einträge, höchstens {max}. Wähle einen kleineren Teil.",
+    "tooManyEntries": "Das ist zu viel auf einmal: {count} geänderte Einträge, höchstens {max}. Wähle einen kleineren Teil.",
+    "tooBig": "Das ist zu groß für einen einzigen Schritt. Wähle einen kleineren Teil.",
+    "notSettled": "Diese Welt ist für alle offen, aber das hat noch niemand bestätigt. Bestätige es in den Einstellungen, dort, wo steht, wer die Welt sieht.",
+    "noWrite": "In „{what}“ darfst du nicht schreiben.",
+    "otherArea": "Die beiden Welten liegen in verschiedenen Bereichen. Zusammenlegen lassen sich nur Welten desselben Bereichs.",
+    "sameName": "Einige kurze Namen stehen für zwei verschiedene Dinge. Sie stehen unten.",
+    "nothingToJoin": "Hier gibt es nichts zusammenzulegen."
+  }
+}

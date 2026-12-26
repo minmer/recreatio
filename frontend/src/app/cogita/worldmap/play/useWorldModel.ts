@@ -19,7 +19,7 @@ import { winLevelOf, type RunRecord } from '../wmRuns';
 import type { Lines, World } from '../wmTypes';
 import type { RgMap } from '../regions/rgBuild';
 import {
-  buildModelWorld, challengeWorldOf, DEFAULT_RULES, fadingIn, gaveSignature, guardiansOf, keptMarks, lifeOf, MEASURE_SINCE_KEY, measureDayOf, personAsks, spacingBefore, spacingSign, SPACING_USED_KEY, towerWrites, withMarks, standingGuardians, storyTalk, STREAK_N, streakStep,
+  buildModelWorld, byItself, challengeWorldOf, DEFAULT_RULES, fadingIn, gaveSignature, guardiansOf, keptMarks, lifeOf, MEASURE_SINCE_KEY, measureDayOf, personAsks, spacingBefore, spacingSign, SPACING_USED_KEY, towerWrites, withMarks, standingGuardians, storyTalk, STREAK_N, streakStep, toStore,
   modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
   type ChallengeWorld, type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type PersonNeeds, type Situation, type StandingGuardian,
   type StoryOffer, type Talk, type Training, type WorldModelSettings
@@ -93,6 +93,8 @@ export interface WorldModel {
   situations(at: string | null, stories?: readonly StoryOffer[]): Situation[];
   /** The friendly streak (days with a counted answer, rest days do not break it; 0 none). */
   readonly streak: number;
+  /** 2026-12-26 — won, and also without what other worlds prove here: only that may count for something the class sees (badges). */
+  wonHere(tower: string): boolean;
   /** Store learner values (`~gave.`, `~chapter.`, …); never throws. */
   keep(changes: Readonly<Record<string, number | null>>): Promise<void>;
   /* -- 2026-12-24 (guardians order) ------------------------------------------------------------------------------------------- */
@@ -179,17 +181,25 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   const signStored = values[SPACING_USED_KEY];
   const held = useMemo(() => {
     const was = mw === null || progress === null || spacing === undefined ? null : spacingBefore(values, spacing);
-    return was === null ? null : keptMarks(mw!, answers.values(), Date.now(), {
+    if (was === null) return null;
+    const how = {
       ...(i.isVote === undefined ? {} : { isVote: i.isVote }), ...(i.isTask === undefined ? {} : { isTask: i.isTask }),
-      ...(i.classOnly === undefined ? {} : { classOnly: i.classOnly }), ...own, ...(beside?.proven === undefined ? {} : { proven: beside.proven })
-    }, was);
+      ...(i.classOnly === undefined ? {} : { classOnly: i.classOnly }), ...own
+    };
+    /* `own`: what of them may be stored (`marks.ts`: nothing another world proved). */
+    const at = Date.now(), mine = keptMarks(mw!, answers.values(), at, how, was);
+    return { own: mine, all: beside?.proven === undefined ? mine : keptMarks(mw!, answers.values(), at, { ...how, proven: beside.proven }, was) };
   }, [mw, learner, progress === null, sign, signStored]); // eslint-disable-line react-hooks/exhaustive-deps -- once per change of the spacing, not per answer
   /* The marks (`~gave.<run>.<tower>`): a guardian that gave way in the arena wins his tower at that moment; the host's own (`marks.ts`). */
-  const gaveNow = withMarks(own.gave, held);
+  const gaveNow = withMarks(own.gave, held?.all ?? null);
   const gaveSig = gaveSignature(gaveNow);
   const gave = useMemo(() => gaveNow, [gaveSig]); // eslint-disable-line react-hooks/exhaustive-deps -- by content
   const now = useMemo(() => Date.now(), [keeper, progress, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
   const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now, gave, beside)), [keeper, answers, answers.size, now, gave, beside]);
+  /* 2026-12-26 — this world without what others prove here: only that is stored, because a class opens the learner values (`model/marks.ts`). */
+  const alone = useMemo(() => (mw === null || state === null ? null : byItself(mw, state, withMarks(own.gave, held?.own ?? null))), [mw, state, gaveSig]); // eslint-disable-line react-hooks/exhaustive-deps -- the marks by content
+  const aloneNow = useRef(alone);
+  aloneNow.current = alone;
 
   const fort = useMemo(() => (mw === null || state === null || i.fortresses === undefined ? null : fortressStates(mw, state, i.fortresses)), [mw, state, i.fortresses]);
   /* 2026-12-23 (C.8) — the laboratories' stages, when the host gives them, decide the regions' "laboratories finished" */
@@ -202,10 +212,11 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   );
 
   const ready = mw !== null && state !== null && learner !== null;
-  const keep = useCallback(async (changes: Readonly<Record<string, number | null>>): Promise<void> => {
+  const keep = useCallback(async (asked: Readonly<Record<string, number | null>>): Promise<void> => {
+    const changes = mw === null ? asked : toStore(mw, aloneNow.current, asked);
     if (learner?.keepModelValues === undefined || Object.keys(changes).length === 0) return;
     try { await learner.keepModelValues(changes); } catch { /* the next change tries again */ }
-  }, [learner]);
+  }, [learner, mw]);
 
   /*
    * WHAT THE TOWERS NEED STORED, all in one write, when the learner's progress is there (never in a render): the day of the change (once), the
@@ -220,17 +231,18 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     const out: Record<string, number | null> = {};
     const day = measureDayOf(values, openedAt.current);
     if (day !== null) out[MEASURE_SINCE_KEY] = day;
-    Object.assign(out, towerWrites({ world: mw, state, values, sign, held, refresh, part: i.part === true }));
+    Object.assign(out, towerWrites({ world: mw, state, values, sign, held: held?.own ?? null, refresh, part: i.part === true, alone, ends: beside?.ready === true }));
     const sig = Object.keys(out).sort().join('|');
     marked.current = { of: learner, sig, looked: refresh ? now : last.looked };
     if (sig !== '' && sig !== last.sig) void keep(out);
-  }, [ready, progress, mw, state, values, now, sign, held, learner, keep, i.part]);
+  }, [ready, progress, mw, state, values, now, sign, held, learner, keep, i.part, alone, beside?.ready]);
 
   /* Store the held rank and the start of a wobble — in an effect, once per distinct change. */
   const wrote = useRef('');
   useEffect(() => {
     if (!ready) return;
-    const w = writesOf(regions);
+    /* The ranks this world says by itself (`alone`). */
+    const w = writesOf(alone === null || mw === null ? regions : readRegions({ world: mw, state: alone.state, ranks: ms.ranks, values, now, lang: i.lang, ...(fortressBy === null ? {} : { fortress: fortressBy }) }));
     if (w === null) return;
     const sig = JSON.stringify(w);
     if (sig === wrote.current) return;
@@ -259,6 +271,7 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     fading: (k) => (mw === null || state === null ? [] : fadingIn(mw, state, k)),
     situations: (at, stories) => (mw === null || state === null ? [] : situationsOf({ world: mw, state, at, rank: (k) => regions.get(k)?.view ?? null, ...(stories ?? i.stories) === undefined ? {} : { stories: (stories ?? i.stories)! } })),
     streak: values[STREAK_N] ?? 0,
+    wonHere: (tower) => (alone?.leaning.has(tower) === true ? alone.state : state)?.towers.get(tower)?.phase === 'won',
     keep,
     challengeWorld: cw,
     lifeOf: (tower) => (cw === null || state === null ? [] : lifeOf(cw, state, tower)),
@@ -266,5 +279,5 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     standing: (towers) => (cw === null || state === null ? [] : standingGuardians(cw, state, towers)),
     personAsks: (needs) => (cw === null || state === null ? [] : personAsks(cw, state, needs)),
     storyTalk: (needs, begun) => (cw === null || state === null ? { talk: 'bubble', asks: [] } : storyTalk(cw, state, needs, { begun: begun === true }))
-  }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories, cw]);
+  }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories, cw, alone]);
 }

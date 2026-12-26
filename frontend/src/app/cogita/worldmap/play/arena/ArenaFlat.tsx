@@ -81,11 +81,11 @@ export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: Arena
           const l = it.l, q = projectAt(v, l.x, l.y, l.z), k = pxPer(l.x, l.y, l.z), c = css(lifeColour(l.g));
           if (l.h !== undefined) {
             const w = l.d * k, h = l.h * k;
-            return <rect key={`l${it.i}`} x={q.x - w / 2} y={q.y - h / 2} width={w} height={h} fill={l.edge === true ? ring : c} opacity={l.a} data-arena-light={l.edge === true ? 'frame' : l.g >= 0.5 ? 'taken' : 'left'} />;
+            return <rect key={`l${it.i}`} x={q.x - w / 2} y={q.y - h / 2} width={w} height={h} fill={l.edge === true ? ring : c} opacity={l.a} data-arena-light={l.edge === true ? 'frame' : l.taken ?? l.g >= 0.5 ? 'taken' : 'left'} />;
           }
           const r = (l.d / 2) * k;
           return (
-            <g key={`l${it.i}`} opacity={l.a} data-arena-light={l.g >= 0.5 ? 'taken' : 'left'}>
+            <g key={`l${it.i}`} opacity={l.a} data-arena-light={l.taken ?? l.g >= 0.5 ? 'taken' : 'left'}>
               <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={l.ring > 0 ? (dark ? 0.3 : 0.08) : 0.42} />
               {l.ring > 0 && <circle cx={q.x} cy={q.y} r={r * 0.5} fill={ring} opacity={0.92 * l.ring} />}
               <circle cx={q.x} cy={q.y} r={r * 0.4} fill={c} />

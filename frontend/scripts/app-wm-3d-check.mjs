@@ -10,7 +10,8 @@
  *   7. LOD and tiers: trees grow with the zoom, deeper borders by level, phone/desktop tier, DPR caps, the budget numbers;
  *   8. the terrain: CPU heights are the mesh's, continuous; the region raster finds the regions; borders exist between neighbours;
  *   9. the builder from synthetic worlds (86 and 600 towers, regions as in the regions view): what stands at each level, colours,
- *      ribbons, labs; the CPU model (trees never on a tower);
+ *      the ways on the grass (2026-12-26: every way at every level, one state each, no gap, no strip laid over the ground), labs; the
+ *      CPU model (trees never on a tower);
  *  10. three.js stays in the lazy chunk: Map3D's own bundle has no WebGLRenderer; the GL part is a separate chunk.
  *  13. 2026-12-25 the conquered look: the banner's colour follows the held tone (the guardians' hues); its pole never shorter than
  *      BANNER_MIN_PX at the farthest zoom (measured by projecting the kit's instance matrices); a conquered tower differs from a stub
@@ -40,7 +41,7 @@ export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
 export { map3DInputOf, ownOf, LOW_H } from './map3d/m3FromRegions';
-export { PATH_BACK, PATH_ON_TINT, PATH_SOFT, pathLook } from './map3d/m3Own';
+export * as Ways from './map3d/m3Ways';
 export * as Fields from './regions/rgFields';
 export { pathTo } from './regions/rgBuild';
 export * as Tower from './map3d/gl/models/tower';
@@ -214,26 +215,45 @@ for (const NP of [86, 600]) {
   check(`builder ${NP}: in the focused region towers stand at full height (own part + discs)`, fullIn.length > 0 && fullIn.every((t) => t.height >= t.discs * t.discH - 1e-6 && t.height > 2.6), `${fullIn.length}`);
   check(`builder ${NP}: a conquered tower is a low plinth with its band, washed towers keep 0–1`, leaf.towers.every((t) => !t.conquered || t.height <= 2.6 + 1e-6) && leaf.towers.every((t) => t.wash >= 0 && t.wash <= 1 && t.band.length === 3));
   check(`builder ${NP}: deepest regions have rings, every region a tint`, isl.regions.filter((r) => r.leaf).every((r) => r.rings.length > 0 && r.rings.every((g) => g.length >= 6 && g.length % 2 === 0)) && isl.regions.every((r) => r.tint.length === 3));
-  check(`builder ${NP}: ribbons are polylines with a width; lanes only below the island level`, [isl, leaf, levels.tower].every((i) => i.ribbons.every((r) => r.points.length >= 4 && r.points.length % 2 === 0 && r.width > 0)) && !isl.ribbons.some((r) => r.kind === 'lane'));
-  /* 2026-12-19 (map round 3, §4): one colour system, the roles handed over; hubs in every world (owner 2026-12-19), no look without the hints.
-     2026-12-24 (order §5, replaces "lanes one neutral colour, strong lanes gold"): every lane is a path of one of two materials —
-     trodden earth or paved stone (`m3Own.pathLook`), paved exactly where the lane was walked; the shown way keeps its material with a
-     gold edge (the choice role); the way of a chosen tower gold. */
+  /* 2026-12-26 (the owner: "all the paths are staying for all time. It isn't changing. The only thing, if a path is selected to get to a
+     tower, then it's shown"; replaces: ribbons from the region level on, trodden / paved, gold edges) — no strip lies on the grass of the
+     landscape; every way of the island is there at the island, a region, a deepest region and with a tower chosen: the same strands, the
+     same walked ones, none coloured; only a chosen way (the route, a picked path) is lit — and changes nothing else. */
+  check(`builder ${NP}: nothing is laid over the ground (no ribbon at any level, with a tower chosen too)`, [isl, levels.top, leaf, levels.tower].every((i) => i.ribbons.length === 0));
   {
     const ins = [isl, levels.top, leaf, levels.tower];
-    const gold = (i) => i.roles.choice.join(',');
-    const styleOf = new Map(s.view(leafKey, null).scene.lanes.map((l) => [l.section, l.style]));
-    /* 2026-12-25: a strand of the trails (`trail:<n>`) is one ribbon for all paths on it (`paths`): paved where any of its lanes was
-       walked (or a paved road shares it). Was: one ribbon per lane, keyed `lane:<section>`. */
-    const pathsOf = (r) => r.paths ?? [r.key.slice(5)];
-    const lanesOk = ins.every((i) => { const L = X.pathLook(i.palette.dark); return i.ribbons.filter((r) => r.kind === 'lane').every((r) => {
-      const ids = pathsOf(r), walked = ids.some((id) => styleOf.get(id) === 'walked'), road = ids.some((id) => id.startsWith('road:'));
-      return (r.material === 'paved' ? walked || road : !walked) && r.colour.join(',') === (r.material === 'paved' ? L.paved : L.trodden).join(',');
-    }); });
-    const lanes = ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'lane'));
-    const strongLanes = lanes.filter((r) => r.casing);
-    check(`builder ${NP}: roles handed over; lanes trodden or paved (paved = walked), the shown way with a gold edge, the way gold (the choice role)`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length > 0 && i.look === undefined)
-      && lanes.length > 0 && lanesOk && strongLanes.every((r) => r.edge !== undefined && r.edge.join(',') === gold(isl)) && ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'way')).every((r) => r.colour.join(',') === gold(isl)), `${lanes.length} lanes, ${strongLanes.length} strong`);
+    check(`builder ${NP}: roles and hubs handed over, no look without the hints`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length > 0 && i.look === undefined));
+    check(`builder ${NP}: every way at every level, the same whatever is focused or chosen (${isl.ways.strands.length} strands)`, isl.ways.strands.length > 0 && ins.every((i) => i.ways.strands === isl.ways.strands && i.ways.key === isl.ways.key && i.ways.lit.every((x) => x === 0)));
+    const v = s.view(leafKey, null), T = v.scene.trails;
+    const of = (l, i) => isl.ways.strands.flatMap((st, n) => (st.members.includes(T.laneTrail[i]) ? [n] : []));
+    const byLane = v.scene.lanes.map((l, i) => ({ l, on: of(l, i) }));
+    const walkedOk = byLane.every(({ l, on }) => on.length > 0 && (l.style !== 'walked' || on.every((n) => isl.ways.walked[n] === 1)));
+    const roads = new Set(v.layer.roads.filter((r) => r.walked === true).flatMap((r) => isl.ways.strands.flatMap((st, n) => (st.members.includes(r.trail) ? [n] : []))));
+    const gone = new Set(byLane.filter(({ l }) => l.style === 'walked').flatMap(({ on }) => on));
+    check(`builder ${NP}: a way is worn exactly where the learner has walked (a lane, or a conquered tower's road)`, walkedOk && [...isl.ways.walked].every((w, n) => (w === 1) === (gone.has(n) || roads.has(n))), `${gone.size} by lanes, ${roads.size} by roads`);
+    const pickL = byLane[Math.floor(byLane.length / 2)], input = (more) => X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafKey, chosen: null, goal: null, ...more });
+    const lit = input({ route: [pickL.l.section] }), one = input({ layer: { ...v.layer, chosenPath: pickL.l.section } });
+    const litOk = (w) => w.strands === isl.ways.strands && [...w.walked].join('') === [...isl.ways.walked].join('') && [...w.lit].every((x, n) => (x === 1) === pickL.on.includes(n));
+    check(`builder ${NP}: a chosen way (the route, a path picked from its tower) is coloured on its own strands (${pickL.on.length}) and nothing else changes`, litOk(lit.ways) && litOk(one.ways));
+    /* No gap: along every lane and road the ground's own lookup (the shader's twin) finds a way right there, on every kind of ground. */
+    const f = X.Ways.wayFieldOf(isl.ways.strands), lines = [...v.scene.lanes.map((l) => l.points), ...v.layer.roads.map((r) => r.points)];
+    let holes = 0, asked = 0, wrong = 0;
+    const seg = (x, y, p, k) => { const dx = p[k] - p[k - 2], dy = p[k + 1] - p[k - 1], L2 = dx * dx + dy * dy, u = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - p[k - 2]) * dx + (y - p[k - 1]) * dy) / L2)); return Math.hypot(x - p[k - 2] - dx * u, y - p[k - 1] - dy * u); };
+    for (const p of lines) for (let k = 2; k + 1 < p.length; k += 2) {
+      const L = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]);
+      for (let d = 0; d <= L; d += 4) { const u = L === 0 ? 0 : d / L, q = X.Ways.wayAt(f, p[k - 2] + (p[k] - p[k - 2]) * u, p[k - 1] + (p[k + 1] - p[k - 1]) * u); asked += 1; if (q === null || q.d > 2.5) holes += 1; }
+    }
+    /* … and beside the ways it finds the nearest of all of them, up to its reach. */
+    for (let k = 0; k < 400; k += 1) {
+      const st = isl.ways.strands[Math.floor(rnd() * isl.ways.strands.length)].points, i = 2 * Math.floor(rnd() * (st.length / 2)), x = st[i] + (rnd() - 0.5) * 2.4 * f.reach, y = st[i + 1] + (rnd() - 0.5) * 2.4 * f.reach;
+      let d = Infinity;
+      for (const { points: p } of isl.ways.strands) for (let j = 2; j + 1 < p.length; j += 2) d = Math.min(d, seg(x, y, p, j));
+      const q = X.Ways.wayAt(f, x, y);
+      if (Math.abs((q === null ? f.reach : q.d) - Math.min(d, f.reach)) > 0.65) wrong += 1;
+    }
+    const cells = [...f.cells].filter((_, i) => i % 4 === 3), busy = cells.filter((n) => n > 0);
+    check(`builder ${NP}: no gap in any way (${asked} points along ${lines.length} lanes and roads), the lookup finds the nearest way`, holes === 0 && wrong === 0, `${holes} holes, ${wrong} of 400 wrong`);
+    check(`builder ${NP}: the ways cost the ground little (cells with a way ${busy.length} of ${cells.length}, ${(f.entries / Math.max(1, busy.length)).toFixed(1)} pieces each, at most ${Math.max(...busy)})`, busy.length / cells.length < 0.75 && f.entries / busy.length < 12 && Math.max(...busy) <= X.Ways.WAY_MAX);
   }
   const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
   /* 2026-12-22 (order C.8): a lab is the same house at a stage 0–10 — no seals, no defenders (without `labStages` every lab stands at 0). */
@@ -930,19 +950,12 @@ for (const NP of [86, 600]) {
     const leafTowersT = leafT.filter((t) => t.kind === 'tower');
     /* Evening 2026-12-19 (point 5): in a deepest region also the towers of other regions (one click switches region and tower). */
     const others = leafTowersT.filter((t) => !leafTowers.has(t.id)).length;
-    check(`pick ${NP}: at the island and a region of regions no tower and no line can be picked (${bad.join(' / ')}); in a deepest region every tower (${leafTowersT.length}, ${others} of other regions) and its lines (${leafT.filter(lineT).length})`,
-      bad.every((x) => x === 0) && leafTowersT.length === levels.leaf.towers.length && others > 0 && (levels.leaf.ribbons.every((r) => r.kind !== 'lane' && r.kind !== 'route') || leafT.some(lineT)));
-    /* 2026-12-24 (MAP-USE-ORDER §5): with `pathPick` (the chosen tower's own paths) exactly those lines are targets, at every level;
-       an empty `pathPick` (no tower chosen) makes no line a target, also in a deepest region. */
+    check(`pick ${NP}: at the island and a region of regions no tower and no line can be picked (${bad.join(' / ')}); in a deepest region every tower (${leafTowersT.length}, ${others} of other regions), no line lies over the ground`,
+      bad.every((x) => x === 0) && leafTowersT.length === levels.leaf.towers.length && others > 0 && !leafT.some(lineT));
+    /* 2026-12-24 (MAP-USE-ORDER §5): only the chosen tower's own paths (`pathPick`) answer a tap. 2026-12-26: the ways are ground — the
+       picture finds the tapped one along its own line (`laneLines`, Map3D), so every lane must have one. */
     const vLeaf = worlds[NP].s.view(worlds[NP].leafKey, null);
-    /* 2026-12-25: lanes ride on strands (`paths`: the lane ids and roads a strand carries). */
-    const laneIds = [...new Set(levels.leaf.ribbons.filter((r) => r.kind === 'lane').flatMap((r) => r.paths ?? [r.key.slice(5)]).filter((id) => !id.startsWith('road:')))];
-    const one = laneIds[0];
-    const withPick = (ids) => X.map3DInputOf({ island: worlds[NP].s.island, layer: { ...vLeaf.layer, pathPick: new Set(ids) }, scene: vLeaf.scene, palette: worlds[NP].s.palette, heightScale: 1, pillarWidth: 1, focus: worlds[NP].leafKey, chosen: null, goal: null });
-    const picked = one === undefined ? [] : withPick([one]).ribbons.filter((r) => r.target !== null && lineT(r.target));
-    const none = withPick([]).ribbons.filter((r) => r.target !== null && lineT(r.target)).length;
-    check(`pick ${NP}: a line is a target only while the chosen tower's paths name it (one named: ${picked.length} target(s), all that lane; none named: ${none})`,
-      one !== undefined && picked.length >= 1 && picked.every((r) => r.target.id === one) && none === 0);
+    check(`pick ${NP}: every lane has its own line for a tap, a name and a walker (${levels.leaf.laneLines.size})`, vLeaf.scene.lanes.length > 0 && vLeaf.scene.lanes.every((l) => (levels.leaf.laneLines.get(l.section)?.length ?? 0) >= 4));
   }
   /* The legend explains ownership and the three border levels, in all three languages. */
   const legendKeys = ['ownHeld', 'ownContested', 'ownLost', 'ownNew', 'frontier', 'borderGroup', 'borderRegion', 'borderField', 'relief'];
@@ -1080,16 +1093,9 @@ for (const NP of [86, 600]) {
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   for (const NP of [86, 600]) {
     const W = worlds[NP], L = W.levels;
-    /* 2026-12-24 (order §5, replaces r9's see-through paths at 0.25): nothing chosen — every path a soft offer (PATH_SOFT; the owner,
-       MOTION-ORDER feedback P2: "show them only as propositions"), stepping back further on ground that still shows group colours
-       (onTint); a tower chosen — the paths not part of it step back (PATH_BACK). */
-    const calm = (i) => i.ribbons.filter((r) => r.kind === 'road' || ((r.kind === 'lane' || r.kind === 'route') && !r.casing));
-    /* 2026-12-26 (owner: "they should be normally drawn without transparency") — a drawn path is always whole; what is too far is not drawn. */
-    const stepOf = (r) => r.strength === 1;
-    check(`r9 ${NP}: every drawn path is opaque, with nothing chosen and with a tower chosen`,
-      calm(L.top).length > 0 && calm(L.top).every((r) => stepOf(r, X.PATH_SOFT) && r.onTint === X.PATH_ON_TINT) && calm(L.top).some((r) => Math.abs(r.strength - X.PATH_SOFT) < 1e-9) && calm(L.tower).every((r) => stepOf(r, X.PATH_BACK)), `${calm(L.top).length} ${calm(L.tower).length}`);
     check(`r9 ${NP}: no connectors and no outline strip round the focus`, [L.island, L.top, L.leaf, L.tower].every((i) => i.connectors.length === 0 && !i.ribbons.some((r) => r.kind === 'focus')));
-    /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: every link drawn, and its towers stand. */
+    /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: its towers stand. 2026-12-26: no link is laid over
+       the grass for it (the owner: choosing a tower changes nothing about the ways). */
     const s = W.s, needs = (id) => s.world.places.get(id)?.needs ?? [];
     const below = (t) => { const seen = new Set(), st = [t]; while (st.length > 0) { const a = st.pop(); for (const n of needs(a)) if (!seen.has(n)) { seen.add(n); st.push(n); } } return seen; };
     const leafOf = (id) => s.map.regionOf.get(id);
@@ -1098,15 +1104,9 @@ for (const NP of [86, 600]) {
       const [tid, bl] = pick;
       const v = s.view(leafOf(tid), tid);
       const inp = X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafOf(tid), chosen: tid, goal: null });
-      const links = new Set();
-      for (const a of [tid, ...bl]) for (const n of needs(a)) links.add(`${n}>${a}`);
-      /* (the way's first step from Start, when it begins there, is one more link) */
-      const home = s.island.home;
-      const solid = inp.ribbons.filter((r) => r.kind === 'chain' && r.style === 'solid' && !(r.points[0] === home[0] && r.points[1] === home[1]));
       const outside = [...bl].filter((id) => leafOf(id) !== leafOf(tid));
       const stand = outside.every((id) => inp.towers.find((t) => t.id === id).height > 2.6 * 1.5);
-      check(`r9 ${NP}: a chosen tower shows its WHOLE foundation (${links.size} links, ${outside.length} towers outside its region) — strong, and those towers stand`,
-        solid.length === links.size && solid.every((r) => r.strength >= 0.85) && stand, `${solid.length} vs ${links.size}, stand ${stand}`);
+      check(`r9 ${NP}: the towers a chosen tower stands on stand up, also outside its region (${outside.length}); no line is drawn for it`, stand && inp.ribbons.length === 0 && inp.ways.key === L.top.ways.key, `stand ${stand}`);
     }
     /* Own colours: siblings told apart (OKLab distance between their hues), inside the focus the tints stronger than outside it. */
     const regs = L.top.regions;
@@ -1172,7 +1172,7 @@ for (const NP of [86, 600]) {
      instance matrices projected with the camera (pole: the translation up by the y scale). */
   for (const NP of [86, 600]) {
     const W = worlds[NP], m = W.model, isl = W.levels.island;
-    const list = isl.towers.map((t, i) => ({ t: i % 3 === 0 ? { ...t, conquered: true, attackable: false, held: 0.3 + (0.7 * ((i * 7) % 10)) / 9, perfect: i % 9 === 0 } : t, foot: 0, h: t.height, flag: 1 }));
+    const list = isl.towers.map((t, i) => ({ t: i % 3 === 0 ? { ...t, conquered: true, attackable: false, held: 0.3 + (0.7 * ((i * 7) % 10)) / 9, perfect: i % 9 === 0, ...(i % 9 === 0 ? {} : { starOpen: true }) } : t, foot: 0, h: t.height, flag: 1 }));
     const want = list.filter((d) => d.t.conquered).length, stars = list.filter((d) => d.t.conquered && d.t.perfect).length;
     const span = Math.max(m.input.box[2] - m.input.box[0], m.input.box[3] - m.input.box[1]);
     for (const [tier, vp] of [['phone', { w: 390, h: 844 }], ['desktop', { w: 1280, h: 800 }]]) {
@@ -1193,6 +1193,11 @@ for (const NP of [86, 600]) {
         check(`conquered look ${NP} ${tier} at the ${far} zoom (${dist.toFixed(0)} u): every conquered tower carries its banner (${dr.banners}/${want}, ★ ${dr.stars}/${stars}); the shortest pole on the screen ${min.toFixed(1)} px ≥ ${B.BANNER_MIN_PX[tier]} px (${shown} measured; the kit's estimate ${dr.minPx.toFixed(1)})`,
           dr.banners === want && mesh.count === want && dr.stars === stars && shown > want * 0.5 && min >= B.BANNER_MIN_PX[tier] - 0.5);
       }
+      /* 2026-12-26 — won, not fully yet: an empty ★ close up (no view: any size), none where the pole is a speck. */
+      const farOpen = kit.drawn().open;
+      kit.update(list, isl.palette, 0);
+      check(`conquered look ${NP} ${tier}: an empty ★ over every banner won but not fully (${kit.drawn().open}/${want - stars}), beside the gold ones (${kit.drawn().stars}/${stars}); none at the farthest zoom (${farOpen})`,
+        kit.drawn().open === want - stars && kit.drawn().stars === stars && farOpen === 0);
       kit.dispose();
     }
   }

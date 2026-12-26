@@ -25,7 +25,8 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
-import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_BACK, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, pathLook2d, RING_PX, WAY_MIN_PX, WAY_W, type PathLook } from '../map3d/m3Own';
+import { wayLinesOf, wayLod, type GroundWays } from './rgWays';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 import type { KnowCircle } from '../map3d/m3Circle';
 import { basins2D } from './basinClock';
@@ -104,8 +105,8 @@ export interface RegionLayer {
   readonly connectors: readonly RegionConnectorMark[];
   /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a laboratory upright, level 2 in its own region only). */
   readonly buildings: readonly RegionBuilding[];
-  /** Start's roads, the harbours', and (2026-12-23) a laboratory's from each tower it needs — `overgrown` while that tower is not conquered. */
-  readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean; readonly trail?: number }[];
+  /** Start's roads, the harbours', and (2026-12-23) a laboratory's from each tower it needs — `overgrown` while that tower is not conquered; `walked` once the tower a road leads to (a laboratory's: comes from) is. */
+  readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean; readonly walked?: boolean; readonly trail?: number }[];
   /** Routes of the layers (stories, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
   /** Every story's way at every level, drawn or not: the 3D map's story walkers go along them. */
@@ -120,9 +121,11 @@ export interface RegionLayer {
   readonly pickTowers: ReadonlySet<string> | null;
   /** Roads (flow lanes) that can be tapped. */
   readonly pickRoads: boolean;
-  /** Lanes (sections) and junctions drawn at this level. */
+  /** 2026-12-26 — the chosen way (the way the learner is on or asked for: its sections, coloured on the ground, `rgWays.ts`); the junctions drawn at this level. */
   readonly lanesShown: ReadonlySet<string>;
   readonly junctionsShown: ReadonlySet<string>;
+  /** 2026-12-26 — the "station" look: it keeps its own lines (foundation links, docking lines, spokes, routes); the landscape shows none of them. */
+  readonly station?: true;
   /** Towers that may carry a name at this level. */
   readonly nameable: ReadonlySet<string>;
   /** Start's place (names and badges keep clear of its house); null: none. */
@@ -140,11 +143,11 @@ export interface RegionLayer {
   readonly towerLabel?: (id: string) => string;
   /** Round 5: towers ready to attack now (a bright dot on their top at levels 1–2). */
   readonly attackable: ReadonlySet<string>;
-  /** Round 5: every road drawn very lightly at this level (levels 1–2); `lanesShown` are the strong ones. */
+  /** The station look only: its traces beside the shown ones (levels 1–2). The landscape's ways always lie on the ground (`rgWays.ts`). */
   readonly faintLanes: boolean;
   /**
    * 2026-12-25 ("these paths aren't everywhere", `rgView.trailFadeOf`) — per trail (`island.trails`: a lane's `scene.trails.laneTrail`, a
-   * road's `trail`) whether its path is drawn: 1 in and round the focused region, 0 further away. Absent: all 1.
+   * road's `trail`) whether its trace is drawn: 1 in and round the focused region, 0 further away. The station look only; absent: all 1.
    */
   readonly pathFade?: readonly number[];
   /** 2026-12-25 (owner) — stories and laboratories not open to the learner yet: their own symbol with the closed badge (`drawClosedBadge`: the lock on a disc). */
@@ -166,7 +169,7 @@ export interface RegionLayer {
   readonly onPin?: (x: number, y: number, on: boolean) => void;
   /** 2026-12-19 (map round 3) — the hubs shown at this level (empty unless the world names a hub or a look). */
   readonly hubs?: readonly HubMark[];
-  /** 2026-12-19 — the chosen lab's docking lines (world points: its spot → each tower it needs or uses); only while it is chosen. */
+  /** 2026-12-19 — the chosen lab's docking lines (world points: its spot → each tower it needs or uses); only while it is chosen, the station look only. */
   readonly docks?: readonly { readonly a: readonly [number, number]; readonly b: readonly [number, number]; readonly need: boolean }[];
   /** 2026-12-19 (map round 4, §5) — whose a tower's field is: held · contested (needs revision) · lost (was mine) · new; absent: the classic state. */
   readonly owner?: (id: string) => 'held' | 'contested' | 'lost' | 'new';
@@ -175,7 +178,7 @@ export interface RegionLayer {
   */
   /** The paths that answer a tap now: only those directly connected with the chosen tower (lane section ids, route ids). Absent or empty: no path is a target — the tap goes to the ground. */
   readonly pathPick?: ReadonlySet<string>;
-  /** The path whose box is open (a lane section id or a route id): keeps its material, wider, with a light edge. */
+  /** The path picked from its tower (a lane section id or a route id; its box is open): a chosen way, coloured on the ground. */
   readonly chosenPath?: string | null;
   /** What the open box is about, marked on the ground (map units): a ring around it. */
   readonly mark?: { readonly x: number; readonly y: number; readonly r: number } | null;
@@ -705,61 +708,33 @@ export function drawBorders(ctx: CanvasRenderingContext2D, v: View, layer: Regio
   return n;
 }
 
-/** Start's roads and the lens line (on the ground, under the pillars). */
-export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): void {
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
-  if (layer.roads.length > 0) {
-    /* 2026-12-24 (order §5): roads are paths of the two states — paved (Start's, a laboratory's open road), trodden (a laboratory's road
-       from a tower not yet conquered, 2026-12-23 "overgrown"). */
-    /* 2026-12-25: along the trails (`rgTrails.ts`), as far round the focus as the lanes (`layer.pathFade`). */
-    const byFade = new Map<number, { readonly paved: Path2D; readonly trodden: Path2D }>();
-    for (const r of layer.roads) {
-      const fade = r.trail === undefined ? 1 : layer.pathFade?.[r.trail] ?? 1;
-      if (fade <= 0) continue;
-      let g = byFade.get(fade);
-      if (g === undefined) { g = { paved: new Path2D(), trodden: new Path2D() }; byFade.set(fade, g); }
-      screenPath(r.overgrown === true ? g.trodden : g.paved, v, r.points);
-    }
-    for (const [fade, g] of [...byFade].sort((a, b) => a[0] - b[0])) strokePaths(ctx, pal, g.trodden, g.paved, pathWeight(layer) * fade);
-  }
-}
-
-/** How strongly the paths lie (`m3Own`): on the 2D land the group colours always show (PATH_ON_TINT); once something is chosen the rest at PATH_BACK. */
-export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'routes'>): number =>
-  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? PATH_ON_TINT * PATH_BACK : PATH_ON_TINT * PATH_SOFT;
-
 /**
- * 2026-12-24 (order §5) — THE TWO PATH MATERIALS in the 2D picture (screen paths; the same numbers as the 3D ribbons, `m3Own.pathLook`):
- * trodden earth, paved stone over its darker kerb; `chosen` (its box open): wider, with a light edge. Opaque: laid on the land with
- * `weight`. 2026-12-25 (the owner's photo): the trodden path is sand (`m3Own.pathLook2d`) with a FEATHERED edge — a wide faint
- * band, a narrower half-strong one, the core — no outline; the paved one keeps its firm kerb.
+ * 2026-12-26 (the owner: "displayed directly on the grass … staying for all time") — THE WAYS of the simple map (`rgWays.ts`; the 3D
+ * ground shader paints the same ones): every way flat on the land, over the borders and under everything that stands — walked a little
+ * more worn, a chosen way in the choice's gold on the same line at the same width. At most three strokes with their soft edge, whatever
+ * the number of ways; only those in the picture. Returns how many strands lie in it and how many of them are coloured.
  */
-/** 2026-12-25 — the trodden path's feathered edge: the outer band's and the inner band's share of the path's weight. */
-export const TRAIL_FEATHER = [0.2, 0.55] as const;
-/** 2026-12-25 — a 2D trunk (a strand several paths share) is this much wider, as in 3D (`m3FromRegions` TRUNK_K). */
-export const TRUNK_2D = 1.2;
-export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trodden: Path2D | null, paved: Path2D | null, weight: number, chosen = false, wide = 1): void {
-  const L = pathLookOn(pal), k = (chosen ? PATH_PX.chosenK : 1) * wide, w = chosen ? 1 : weight;
+export function drawWays(ctx: CanvasRenderingContext2D, v: View, ways: GroundWays, pal: MapPalette, seen: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }, only: Uint8Array | null = null): { readonly drawn: number; readonly lit: number } {
+  const L = pathLookOn(pal), lod = wayLod(v.s), lines = wayLinesOf(ways.strands);
+  const earth = new Path2D(), worn = new Path2D(), lit = new Path2D();
+  let drawn = 0, nLit = 0;
+  lines.forEach((l, n) => {
+    if (only !== null && only[n] === 0) return;
+    if (l.box[2] < seen.x0 || l.box[0] > seen.x1 || l.box[3] < seen.y0 || l.box[1] > seen.y1) return;
+    drawn += 1;
+    const on = ways.lit[n] === 1;
+    screenPath(on ? lit : ways.walked[n] === 1 ? worn : earth, v, l.lods[lod]!);
+    if (on) nLit += 1;
+  });
+  const wEarth = Math.max(WAY_MIN_PX, WAY_W.unwalked * v.s), wWorn = Math.max(WAY_MIN_PX * 1.15, WAY_W.walked * v.s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
-  if (chosen) {
-    ctx.strokeStyle = rgbCss(L.chosenEdge); ctx.lineWidth = PATH_PX.paved * k + 3;
-    if (trodden !== null) ctx.stroke(trodden);
-    if (paved !== null) ctx.stroke(paved);
-  }
-  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a faint wider underlay gives them a soft edge; 2026-12-25:
-     the trodden one in two steps (feathered, like trodden grass at a footpath's sides). */
-  if (!chosen) {
-    if (trodden !== null) {
-      ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * TRAIL_FEATHER[0])); ctx.lineWidth = PATH_PX.trodden * k + 4.2; ctx.stroke(trodden);
-      ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * TRAIL_FEATHER[1])); ctx.lineWidth = PATH_PX.trodden * k + 1.8; ctx.stroke(trodden);
-    }
-    if (paved !== null) { ctx.strokeStyle = rgbCss(onGround(L.kerb, pal.land, w * 0.28)); ctx.lineWidth = PATH_PX.paved * k + 2 * PATH_PX.kerb + 2.4; ctx.stroke(paved); }
-  }
-  if (trodden !== null) { ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w)); ctx.lineWidth = PATH_PX.trodden * k; ctx.stroke(trodden); }
-  if (paved !== null) {
-    ctx.strokeStyle = rgbCss(onGround(L.kerb, pal.land, w)); ctx.lineWidth = PATH_PX.paved * k + 2 * PATH_PX.kerb; ctx.stroke(paved);
-    ctx.strokeStyle = rgbCss(onGround(L.paved, pal.land, w)); ctx.lineWidth = PATH_PX.paved * k; ctx.stroke(paved);
-  }
+  const lay = (p: Path2D, c: Rgb, w: number): void => {
+    ctx.strokeStyle = `rgba(${c.map(Math.round).join(',')},0.35)`; ctx.lineWidth = w * 1.25 + 1.2; ctx.stroke(p);
+    ctx.strokeStyle = rgbCss(c); ctx.lineWidth = w; ctx.stroke(p);
+  };
+  lay(earth, L.earth, wEarth); lay(worn, L.worn, wWorn);
+  if (nLit > 0) lay(lit, pal.lit, wWorn);
+  return { drawn, lit: nLit };
 }
 
 /**
@@ -787,8 +762,8 @@ export function drawGroundMarks(ctx: CanvasRenderingContext2D, v: View, layer: P
 }
 
 /**
- * The routes of the layers, on the ground: quiet ones thin in their colour mixed with the land, the chosen one strong with a casing.
- * Routes sharing a stretch run side by side. Checkpoints of a strong story as small flags.
+ * The routes of the layers: where each begins (its flag) and its checkpoints. 2026-12-26: no line of a story or a lesson is laid over the
+ * ground (the stops carry its numbers); the station look keeps its strong ones, side by side where they share a stretch.
  */
 export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): RouteHits {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -809,17 +784,14 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
       const nx = (-(by - ay) / len) * off, ny = ((bx - ax) / len) * off;
       segs.push([ax + nx, ay + ny, bx + nx, by + ny]);
     }
-    const path = new Path2D();
-    segs.forEach(([ax, ay, bx, by], i) => { if (i === 0 || Math.hypot(ax - segs[i - 1]![2], ay - segs[i - 1]![3]) > 0.5) path.moveTo(ax, ay); else path.lineTo(ax, ay); path.lineTo(bx, by); });
-    lines.push({ id: rt.id, segs });
-    ctx.setLineDash([]);
-    const chosen = layer.chosenPath != null && layer.chosenPath === rt.id;
-    if (rt.strong) {
+    if (layer.station === true) {
+      const path = new Path2D();
+      segs.forEach(([ax, ay, bx, by], i) => { if (i === 0 || Math.hypot(ax - segs[i - 1]![2], ay - segs[i - 1]![3]) > 0.5) path.moveTo(ax, ay); else path.lineTo(ax, ay); path.lineTo(bx, by); });
+      lines.push({ id: rt.id, segs });
+      ctx.setLineDash([]);
+      const chosen = layer.chosenPath != null && layer.chosenPath === rt.id;
       ctx.strokeStyle = rgbCss(chosen ? pathLookOn(pal).chosenEdge : haloOn(pal)); ctx.lineWidth = chosen ? 10 : 7.5; ctx.stroke(path);
       ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = chosen ? 5.5 : 4; ctx.stroke(path);
-    } else {
-      /* 2026-12-24 (order §5): a route not chosen is a path like every other — trodden earth (a story's way says nothing of what was walked). */
-      strokePaths(ctx, pal, path, null, pathWeight(layer), chosen);
     }
     n += 1;
     if (rt.sign === true && segs.length > 0) {
@@ -1037,7 +1009,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, 
   body(); ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke();
 }
 
-/** The foundation of the chosen tower on the ground: its prerequisite links (direct ones stronger) and those to its dependants. */
+/** The foundation of the chosen tower on the ground: its prerequisite links (direct ones stronger) and those to its dependants (2026-12-26: the station look only). */
 export function drawChain(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, pal: MapPalette): number {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const down = new Path2D(), near = new Path2D(), up = new Path2D();

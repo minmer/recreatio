@@ -1369,13 +1369,13 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | Rule | When | What moves | Values |
 |---|---|---|---|
 | **W1 Camera** | one goes to a thing | it glides there, slow at the beginning and the end | 700 ms nearby, at most 900 ms. A touch stops it exactly where it is |
-| **W2 Guardians gather** | a challenge begins; since 2026-12-26 also: a tower not won, or a centre, is chosen on the map | they step down and walk to the centre (to the chosen thing) | 400 ms down, then at most 1.7 s walking, each 120 ms after the one before. Everything together at most 3.3 s |
+| **W2 Guardians gather** | a challenge begins; since 2026-12-26 also: a tower not won, or a centre, is chosen on the map (never by a zoom) | they step down and walk to the centre (to the chosen thing); the choice over, the same way back, up at the end | 400 ms down, then at most 1.7 s walking, each 120 ms after the one before. Everything together at most 3.3 s |
 | **W3 Knowledge spreads** | a right answer contains easier knowledge | light runs along the paths to the other towers | 1000 ms for every path, no matter how long |
 | **W4 A dot turns green** (the owner's change, 2026-12-25: "from the question that was answered, the color green or red … is going to the Guardian, and the dot is changing the color"; until then a light grew to 2.4 times and faded) | a question is settled | first the spark: a small dot in the answer's colour flies from the chosen answer (else the verdict) to the asker's dot, in a small arc; then that dot turns from light red to light green, grows to 1.4 times and settles. Dots that W3 reaches at other guardians turn the same way, without a spark | the spark 350 ms (`--mo-move`, 12 px growing to the dot's size), the turn 600 ms (`--mo-out`). Reduced: no spark, the colour only; off: at once |
 | **W5 A guardian gets stronger** (the owner's change, 2026-12-25) | a wrong answer | the spark (light red; between red and green for a partly right answer) flies to where his new dot will stand; a new light red dot grows into his row from 0.6 times and fades in, the others glide to their places; he grows | the spark 350 ms; 13 % per mistake, at most 160 %, in 600 ms. Reduced: no spark, fades |
 | **W6 A tower is won** | the last light is out | guardian, tower, land, flowers | guardian bows and fades 800 ms. After 200 ms the tower sinks for 900 ms and the land changes colour with it. Then the flowers come up in 600 ms |
 | **W7 Lock becomes speech bubble** | the person is content | the lock fades, the bubble grows | 120 ms, then 0.6 to 1 in 220 ms |
-| **W8 Next step** | always, at one thing only: the running way's next step (its path or its tower), else the house | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
+| **W8 Next step** | always, at one thing only: the running way's next step (a ring at its tower; 2026-12-26: never its path, the ways on the grass stay as they are), else the house | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 | **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
 
@@ -2653,6 +2653,44 @@ Shown on the desk and in the author's editor (`NotesEditor.tsx`), nowhere else: 
 reads the base has its key, so nothing personal and no secret belongs into them. Whoever writes a graph out for others calls `withoutNotes`; a new file that reads the notes must be named in the check.
 
 Checks: `app-lesson-desk-check.mjs` (order, letters, config, and a whole lesson led at 390×844 in a real browser), `app-teacher-notes-check.mjs` (format, round trip, and a marker word through every way out).
+
+### The pupils' devices in a lesson (2026-12-26)
+
+`follow/FollowScreen.tsx` decides, `follow/followView.ts` (pure) says what stands there. The picture belongs to the device: nothing a pupil does there moves anybody else's.
+
+- **A question comes by itself** and goes away again when it is closed. In between: **"Look to the front"** (`PupilFront.tsx`) as long as a big screen is open (`big-screen`, `bigScreen.ts`), otherwise what the big screen would show. The teacher can say otherwise (⋮ → Pupils' devices, `follow-pupils`).
+- **"Show it here"** takes the big screen onto the own device: a slide is enlarged with two fingers or − and + and moved (`lesson/ZoomView.tsx`), the map is moved as always; "Look to the front" goes back.
+  On a map the class looks at together there is "Move the map myself"; nothing of the learner's own map opens meanwhile, and "Follow the teacher again" brings back the teacher's picture (a lesson led from the desk has none: the map as it opens).
+- **An answer is never lost** (`follow/keptVotes.ts`): it is sealed at once, lies on the device until the service has it, under the same number every time; after a reload the question shows it as given. When the teacher shows the result, the first round of a question about
+  a tower counts for the pupil, once, also after a reload, and also when the lesson ended while the phone was away (then at the next visit). A prediction, a second round and a question of the class do not count, as before.
+
+### On their own, together (2026-12-26)
+
+⋮ → **"On their own"** on the desk (and the same in the wide layout): this story from here or from its beginning, a laboratory or a tower of the step, anything else of the base (`lesson/desk/ownThings.ts`). One tap, and every device opens it in the own player with the own learner
+(`follow/OwnRun.tsx`): whoever has a place goes on there, the others begin where the teacher said. The big screen shows the title and how many are done, no names.
+
+- It is the known word `follow-mode { mode: 'path', run }`; `run` may carry `episode`, `lab`, `arena`, `resume`, `title`. No new kind of session, no change of the service.
+- **Where each one is** (`lesson/desk/DeskWho.tsx`): not begun, on the way (furthest back first), done; "away" after a minute without a sign. The device sends `progress { participant, what, id, step, done, total, state, at }` sealed for the teacher (`follow/pupilWhere.ts`), at most every 5 s: the place,
+  never an answer. A tap on a step shows it; "Show this step at the front" calls all back to it.
+- **"Back to the front"** is one button: `follow-mode { mode: 'mirror' }`. The players close as with ×; the place of a story, a path and a laboratory is the learner's, the run through a tower lies sealed on the device (`follow/sealedNote.ts`). "On their own" again goes on exactly there, also after a reload
+  or with the phone closed in between. The lesson stands where it stood; no vote is opened a second time.
+- **"Teach this story"** stands on a story of the world map while the map is used for leading: it opens the preparation of that story.
+- The website of before beside this one: shows the slides, lets answer, opens the same story from the teacher's step, and shows the map for a laboratory or a tower.
+
+Checks: `app-own-together-check.mjs` (the rules; and desk, big screen and two pupils in one real browser over a service that is the page itself, `scripts/harness/ownTogether.*`; `OWN_SHOTS=<folder>` keeps pictures, `OWN_MORE='dark=1'` or `'lang=de'` the same in the dark or in German), `app-follow-check.mjs`.
+
+### Lessons and their preparation (2026-12-26)
+
+The page **Lessons** of teacher mode (`lekcje`, `lesson/prepare/LessonsPage.tsx`): what runs or was stopped halfway ("Go on at: …"), what is prepared (one tap starts it), the stories that can be taught (those for both and those only with a
+teacher, and flows with `"use": "lesson"` that belong to no story), and "Older": plans of the old planner, units, class sessions.
+
+- **Preparing** (`lekcje/<story>[/<prepared>]`, `PreparePage.tsx`): for whom (a class one leads, or the base with a code), which stories in which order, what is left out, where a story begins, who sees the votes. It says what is missing (`ready.ts`), and never stops anybody from starting.
+- **Going through it** (`Rehearsal.tsx`): the desk of the lesson over a stream that lives only in this tab (`useRehearsal.ts`): both sides of every step, the notes, every question to try. Nothing is sent, nothing counts. Whoever writes in the base writes the notes here too.
+- **Saved** as before the lesson planner's plans: a paused session of the class's area without a code (`lessonApi.ts` `savePlan`), its `config` sealed under the area's key; a plan of the old planner has `plan` in it (`isOldPlan`), a lesson with a class `follow`. After the first "Save" every change is kept by itself. For another class a preparation of its own is made.
+- **Started** (`work.ts` `startPrepared`): a class → `startClassLesson`, the base → `createLesson`. The preparation stays for the next time. When another lesson runs in the class, the teacher is asked and that one is stopped where it stands. The same start stands on the card of the class (`ClassStart.tsx`).
+- **On paper** (`LessonSheet.tsx`): for the teacher with all notes and right answers, for the pupils without any; the same numbers and letters on both.
+
+Check: `app-lesson-prepare-check.mjs` (the rules; and in a real browser over a service that is the page itself: prepared, gone through, started on another device, both sheets, what the service was given).
 
 ### A class from a base, joined by QR code (2026-11-22)
 

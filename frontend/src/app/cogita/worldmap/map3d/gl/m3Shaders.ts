@@ -4,9 +4,10 @@
  * the ground's bounce below) from the palette (`wmDaylight`), in the palette's own sRGB space (no tone mapping), fogged into the sky.
  * <code>
  *   terrain   relief = aRel × uAmp on the GPU; normals from the stored gradients; region tint from the leaf-id raster + a palette
- *             texture; borders from a linear-filtered distance field (crisp at every zoom, at least ~1 px); contour lines of the relief
+ *             texture; borders from a linear-filtered distance field (crisp at every zoom, at least ~1 px); contour lines of the relief;
+ *             the ways, part of the ground itself (2026-12-26, `m3Ways.WAYS_GLSL`)
  *   sea       opaque plane: depth tint towards the beach (shore raster), fresnel to the sky, slow ripples (still when uRipple = 0)
- *   ribbons   draped strips: the side offset in the vertex shader (never thinner than a minimum in px), dashes and dots by length
+ *   ribbons   draped strips (the station's traces, the hover outline): the side offset in the vertex shader (never thinner than a minimum in px), dashes and dots by length
  *   kit       instanced low-poly models: per vertex a part (0 instance colour, 1 fixed vertex colour, 2 glowing instance colour),
  *             per instance a colour (rgb, a = glow); trees sway with uTime
  *   tower     the instanced body: disc bands below, the own part above, a lighter cap, desaturation by the wash
@@ -16,7 +17,8 @@
  */
 
 import { GRASS_MEAN, GRASS_TILE } from '../m3Grass';
-import { BORDER_A, BORDER_PX, GROUND_GLSL, KERB_SHARE, OWN_GLSL, RING_PX } from '../m3Own';
+import { BORDER_A, BORDER_PX, GROUND_GLSL, OWN_GLSL, RING_PX } from '../m3Own';
+import { WAYS_GLSL } from '../m3Ways';
 
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
@@ -195,6 +197,7 @@ varying float vInner;
 ${HEX_EDGE}
 ${OWN_GLSL}
 ${GROUND_GLSL}
+${WAYS_GLSL}
 /*
   Feedback 2026-12-19 (phone, point 4) — PLAIN TERRAIN, clean: the land colour, a touch lighter (and a hair warmer) with height
   (hypsometric, TERRAIN_HYPSO at the top of the staircase) and a very soft mottling in two broad world-space octaves (240 / 90 units,
@@ -329,8 +332,10 @@ void main() {
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
   /* 2026-12-20: the blades — full on plain ground, quieter under a region's colour (its hue stays), none on rock. */
+  float blade = 1.0;
   if (uStation < 0.5) {
     vec2 gr = grassAt(g);
+    blade = gr.x;
     /* 2026-12-24 (the mood): the grass shows through a region's colour — blades 0.48 (was 0.34) and their warmth 0.4 under a tint
        (the mean colour stays: the blades average to 1). */
     float k = mix(0.48, 0.62, plainW) * (1.0 - steep * 0.7);
@@ -412,6 +417,13 @@ void main() {
     float a = (1.0 - smoothstep(w, w + 1.0, d)) * max(uContourK, uStation * 0.7) * smoothstep(0.3, 3.0, vRel) * (1.0 - smoothstep(0.18, 0.4, fw));
     col = uStation > 0.5 ? mix(col, uBorderSub, a * mix(0.3, 0.5, major)) : mix(col, col * 0.8, a * mix(0.45, 0.75, major));
   }
+  /*
+    2026-12-26 (the owner: "displayed directly on the grass … staying for all time") — THE WAYS, after everything else on the ground and
+    before the light: they bend, darken and brighten with it, and go on over a border. Only their own state is asked, never the
+    focus, the ownership or the zoom.
+  */
+  vec2 wayX = dFdx(g), wayY = dFdy(g);
+  if (uWayOn > 0.5 && vDepth > 0.0) col = withWays(col, g, wayX, wayY, blade);
   /*
     Round 3 part B (§3) — THE STATION'S GROUND: a faint hex lattice on the island's own cells, its lines carrying the region's tint
     a little stronger than the fill (the fill stays within its 14 %); the contours above are its only relief texture.
@@ -545,11 +557,7 @@ void main() {
 
 export const RIBBON_FS = /* glsl */ `
 ${LIGHT}
-${GROUND_GLSL}
 uniform float uFade;
-/* 2026-12-24 (order §5): the kerb of a paved path as a factor on its stone (pathLook.kerb / pathLook.paved, per channel). */
-uniform vec3 uKerb;
-const float KERB_SHARE = ${KERB_SHARE.toFixed(3)};
 varying float vAlong;
 varying float vSide;
 varying vec4 vStyle;
@@ -559,8 +567,6 @@ varying vec3 vN;
 void main() {
   float w = vStyle.y;
   float edge = fwidth(vSide);
-  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a soft edge (the outer ~quarter of each side feathers
-     close up; a thin path far away keeps its one-pixel edge, so it stays clearly visible). */
   /* 2026-12-24 (the owner: "not sharp — propositions"): the outer half of each side feathers (far away its middle stays full). */
   float a = 1.0 - smoothstep(1.0 - clamp(edge * 2.0, 0.5, 0.9), 1.0, abs(vSide));
   if (vStyle.x > 0.5 && vStyle.x < 1.5) {
@@ -575,27 +581,7 @@ void main() {
     a *= 1.0 - smoothstep(rr - fwidth(r) * 1.2, rr, r);
     if (a <= 0.01) discard;
   }
-  vec3 base = vCol.rgb;
-  if (vStyle.x > 2.5 && vStyle.x < 3.5) {
-    /* PAVED (walked): light stone; a darker kerb along both edges; close up cobbles in three offset rows, far away plain stone. */
-    float kerb = smoothstep(1.0 - 2.0 * KERB_SHARE - edge, 1.0 - 2.0 * KERB_SHARE, abs(vSide));
-    float across = (vSide * 0.5 + 0.5) * 3.0, u = vAlong / max(w * 0.36, 0.6) + floor(across) * 0.5;
-    float du = max(fwidth(u), 1e-4), dv = max(fwidth(across), 1e-4);
-    float lu = min(fract(u), 1.0 - fract(u)) / du, lv = min(fract(across), 1.0 - fract(across)) / dv;
-    float mortar = (1.0 - smoothstep(0.5, 1.5, min(lu, lv))) * (1.0 - smoothstep(0.15, 0.4, du));
-    base = mix(base * (1.0 - 0.14 * mortar), base * uKerb, kerb);
-  } else if (vStyle.x > 3.5) {
-    /* TRODDEN (not walked yet): 2026-12-25 (the owner's photo of a footpath) sandy earth trodden into the grass — its edges frayed
-       where the grass grows in (a slow wave along each side and a fine one), a lighter worn middle, a calm mottle; all fading far away. */
-    float near = 1.0 - smoothstep(0.2, 0.6, fwidth(vAlong) / max(w, 0.5));
-    float nz = vnoise(vec2(vAlong * 0.45, vSide * 1.3 + 3.0));
-    float nb = vnoise(vec2(vAlong * 0.11 + 7.0, sign(vSide) * 3.0));
-    a *= 1.0 - near * smoothstep(0.5 + 0.3 * nb + 0.12 * nz, 1.0, abs(vSide)) * 0.85;
-    /* The grass at its sides is pressed and a little darker: a soft margin (never a line), so the sand reads on light ground too. */
-    base *= 1.0 - 0.18 * smoothstep(0.4, 0.95, abs(vSide));
-    base *= 1.0 + near * (0.07 * (1.0 - abs(vSide)) - 0.06 * (nz - 0.5));
-  }
-  vec3 c = shade(base, normalize(normalize(vN) + vec3(0.0, 0.7, 0.0)), 1.0);
+  vec3 c = shade(vCol.rgb, normalize(normalize(vN) + vec3(0.0, 0.7, 0.0)), 1.0);
   gl_FragColor = vec4(fogged(c, vW), a * vStyle.z * uFade);
 }
 `;

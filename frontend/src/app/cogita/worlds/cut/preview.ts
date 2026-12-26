@@ -73,6 +73,8 @@ export interface PreviewOptions {
   /** The own progress of whoever is looking, as stored, by library: with it the plan is tried. */
   readonly held?: Held;
   readonly now?: number;
+  /** `false`: only what the plan itself says — no trial, no findings (they take the most time). */
+  readonly trial?: boolean;
 }
 
 const entriesOf = (plan: { readonly moves: readonly PlanMove[]; readonly parts: readonly PlanPart[] }): Entries => {
@@ -129,7 +131,7 @@ export async function previewCut(lib: CogitaLibrary, plan: CutPlan, options: Pre
   const nears = options.nears ?? [];
   const additions = new Set(additionsOf(lib.libraryId, nears).map((n) => n.libraryId));
   const naming = namingOf(lib, gone, nears);
-  const trial = plan.refused.length > 0 ? null : await tryPlan([lib], plan, options.held === undefined ? [] : [options.held], options.now);
+  const trial = plan.refused.length > 0 || options.trial === false ? null : await tryPlan([lib], plan, options.held === undefined ? [] : [options.held], options.now);
   return {
     refused: plan.refused, here: world('here'), there: world('there'), common: plan.common === null ? null : { ...plan.common, kinds: plan.lists.common }, lists: plan.lists, entries: entriesOf(plan),
     additions: naming.filter((n) => additions.has(n.id)), neighbours: naming.filter((n) => !additions.has(n.id)), unknown: UNKNOWN,
@@ -157,7 +159,7 @@ export async function previewJoin(a: CogitaLibrary, b: CogitaLibrary, plan: Join
   const nears = (options.nears ?? []).filter((n) => n.libraryId !== a.libraryId && n.libraryId !== b.libraryId);
   const additions = new Set(additionsOf(b.libraryId, nears).map((n) => n.libraryId));
   const naming = namingOf(b, new Set(plan.moves.map((m) => m.entryId)), nears);
-  const trial = plan.refused.length > 0 ? null : await tryPlan([a, b], plan, options.held === undefined ? [] : [options.held], options.now);
+  const trial = plan.refused.length > 0 || options.trial === false ? null : await tryPlan([a, b], plan, options.held === undefined ? [] : [options.held], options.now);
   return {
     refused: plan.refused, clashes: plan.clashes, into: plan.into, gone: plan.gone, towers: plan.towers, lists: plan.lists, entries: entriesOf(plan),
     additions: naming.filter((n) => additions.has(n.id)), neighbours: naming.filter((n) => !additions.has(n.id)), unknown: UNKNOWN,

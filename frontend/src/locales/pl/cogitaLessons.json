@@ -50,7 +50,7 @@
     "name": "Nazwa",
     "whom": "Dla kogo",
     "choose": "Wybierz klasę",
-    "classSays": "Zapisywana dla: {class}. Kto prowadzi tę klasę, znajdzie ją na każdym swoim urządzeniu.",
+    "classSays": "Dla: {class}. Gdy ją zapiszesz, znajdzie ją na swoim urządzeniu każdy, kto prowadzi tę klasę.",
     "codeSays": "Uczniowie dołączą kodem albo linkiem, gdy lekcja się zacznie.",
     "start": "Zacznij lekcję",
     "walk": "Przejdź całą",
@@ -67,6 +67,7 @@
     "stepsSays": "Dotknięcie prowadzi do kroku i pokazuje obie jego strony. Mały przycisk pomija krok.",
     "more": "Głosowania, zegar i co widzi klasa",
     "world": "Co {class} widzi ze świata",
+    "pupilsAuto": "Samo: „Spójrz do przodu”, gdy działa duży ekran",
     "worldSays": "Tam ukryjesz albo pokażesz regiony i wieże."
   },
   "ready": {

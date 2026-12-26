@@ -21,6 +21,8 @@
   "path": "Den Pfad zu {name} hast du mittendrin verlassen.",
   "pathOpen": "Einen Pfad hast du mittendrin verlassen.",
   "goalStory": "Dein Ziel ist die Geschichte „{name}“.",
+  "opens": "Für „{thing}“ brauchst du zuerst {name}.",
+  "waits": "„{thing}“ ist noch zu. Die Karte zeigt, was dafür fehlt.",
   "facts": {
     "due": {
       "one": "{count} Frage ist fällig.",

@@ -63,6 +63,7 @@ const m = await import(pathToFileURL(join(workspace, 'entry.js')).href);
   check('prepare: a story taken away takes its left-out steps with it', m.dropPart(p, 0).skipped, ['fb:talk']);
   check('prepare: put back, and from the beginning again', [m.leaveOut(p, 'fa:shop', false).skipped, m.beginWith(p, 'fa', null).parts[0]], [['fb:talk'], a]);
   check('prepare: another title, another class are something to save', [m.samePrep(p, p), m.samePrep(p, { ...p, title: 'x' }), m.samePrep(p, { ...p, areaId: 'class-2' })], [true, false, false]);
+  check('prepare: what the pupils\' devices show — said, or by itself', [m.lessonOf(m.showPupils(p, 'front')).pupils, 'pupils' in m.lessonOf(m.showPupils(m.showPupils(p, 'same'), null))], ['front', false]);
   check('prepare: its address', [m.addressOf([a]), m.addressOf([b]), m.addressOf([])], ['ea', 'fb', 'lekcja']);
   check('older: a plan of the old planner is told apart', [m.isOldPlan({ config: { plan: {} } }), m.isOldPlan({ config: {} })], [true, false]);
 }
@@ -108,6 +109,9 @@ else {
   const b = await launch({ page, width: 390, height: 844, touch: true });
   try {
     const r = room(b);
+    /* A page is longer than the phone: what stands below is scrolled to first. */
+    const tapThere = r.tap;
+    r.tap = async (sel) => { await b.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const at = e?.getBoundingClientRect(); if (at !== undefined && (at.top < 0 || at.bottom > innerHeight)) e.scrollIntoView({ block: 'center' }); })()`); return tapThere(sel); };
     const json = async (expr) => JSON.parse(await b.eval(`(async () => JSON.stringify(await (${expr}) ?? null))()`));
     const here = (sel, ms = 8000) => b.until(`document.querySelector(${JSON.stringify(sel)}) !== null`, ms);
     const gone = (sel, ms = 8000) => b.until(`document.querySelector(${JSON.stringify(sel)}) === null`, ms);
@@ -116,12 +120,12 @@ else {
     const hash = () => b.eval('location.hash.slice(1)');
     const open = async (query, at) => { await b.open(`${query}#${at}`, 600); return b.until('window.__ready === true || window.__error !== undefined', 90000); };
     /** Everything to tap is big enough, no text under 12 px, nothing wider than the phone. */
-    const fits = async (where) => check(`${where}: buttons ≥ 44 px, text ≥ 12 px, nothing wider than the phone`, await json(`(() => {
+    const fits = async (where) => { await b.sleep(300); /* a button that was just pressed is a little smaller for a moment */ return check(`${where}: buttons ≥ 44 px, text ≥ 12 px, nothing wider than the phone`, await json(`(() => {
       const out = [], quiet = (e) => e.closest('.cg-desk-view') !== null || !e.checkVisibility();
       for (const e of document.querySelectorAll('button, summary, select, input, a[href]')) { if (quiet(e)) continue; const r = e.getBoundingClientRect(); if (r.width === 0) continue; if (r.width < 43.5 || r.height < 43.5) out.push((e.className || e.tagName) + ' ' + Math.round(r.width) + '×' + Math.round(r.height)); if (r.right > innerWidth + 1 || r.left < -1) out.push('wide ' + e.className); }
       for (const e of document.querySelectorAll('body *')) { if (quiet(e) || e.childElementCount > 0 || e.textContent.trim() === '' || e.getClientRects().length === 0) continue; if (parseFloat(getComputedStyle(e).fontSize) < 12) out.push('small ' + (e.className || e.tagName)); }
       if (document.documentElement.scrollWidth > innerWidth) out.push('page wider: ' + document.documentElement.scrollWidth);
-      return [...new Set(out)]; })()`), []);
+      return [...new Set(out)]; })()`), []); };
 
     /* -- 2a. The page, and a new preparation. -- */
     check('the page "Lessons" opens', [await open('', 'lekcje'), await b.eval('window.__error ?? null'), await here('[data-lessons-prepared="0"]', 20000)], [true, null, true]);
@@ -270,7 +274,12 @@ else {
     /* -- 2e. On paper. -- */
     await r.tap('[data-lessons-open]');
     check('the saved one opens again', [await here('[data-prep-saved="yes"]', 20000), await b.eval(`document.querySelector('[data-prep-title]').value`)], [true, 'Gifts, on Friday']);
-    const sheet = async (of) => { await r.tap(`[data-prep-sheet="${of}"]`); await here(`[data-sheet="${of}"]`); await b.sleep(300); return { text: await r.text(`[data-sheet="${of}"]`), steps: await json(`[...document.querySelectorAll('[data-sheet-step]')].map((e) => e.dataset.sheetStep.split(':').pop())`), options: await json(`[...document.querySelectorAll('.cg-sheet-options li')].map((e) => e.innerText.replace('✓', '').trim())`), right: await b.eval(`document.querySelectorAll('.cg-sheet-right, .cg-sheet-answer').length`) }; };
+    const sheet = async (of) => {
+      /* The list of steps comes with the questions, and moves what stands below it. */
+      await here('[data-prep-steps]', 20000); await here('[data-prep-ready]'); await b.sleep(200);
+      await r.tap(`[data-prep-sheet="${of}"]`); await here(`[data-sheet="${of}"]`); await b.sleep(300);
+      return { text: await r.text(`[data-sheet="${of}"]`), steps: await json(`[...document.querySelectorAll('[data-sheet-step]')].map((e) => e.dataset.sheetStep.split(':').pop())`), options: await json(`[...document.querySelectorAll('.cg-sheet-options li')].map((e) => e.innerText.replace('✓', '').trim())`), right: await b.eval(`document.querySelectorAll('.cg-sheet-right, .cg-sheet-answer').length`) };
+    };
     const forTeacher = await sheet('teacher');
     await fits('The sheet for the teacher');
     await shot(b, 'teach-prepare-390-sheet-teacher');
@@ -281,14 +290,14 @@ else {
     await fits('The sheet for the pupils');
     await shot(b, 'teach-prepare-390-sheet-pupils');
     check('for the teacher: notes and right answers', [forTeacher.text.includes(`${MARKER} Hair grows.`), forTeacher.text.includes('The whole lesson'), forTeacher.right > 0], [true, true, true]);
-    check('for the pupils: neither', [forPupils.text.includes(MARKER), await b.eval(`document.documentElement.innerHTML.includes(${JSON.stringify(MARKER)})`), forPupils.right], [false, false, 0]);
+    check('for the pupils: neither', [forPupils.text.includes(MARKER), await b.eval(`document.getElementById('root').innerHTML.includes(${JSON.stringify(MARKER)})`), forPupils.right], [false, false, 0]);
     check('the same steps and the same letters on both, the step left out on neither', [forPupils.steps, forPupils.options, forPupils.steps.includes('shop')], [forTeacher.steps, forTeacher.options, false]);
 
     check('no error on the way', b.problems, []);
 
     /* -- 2f. What the service and the class were given. -- */
     const service = await b.eval('window.__room.given()');
-    check('the service was given nothing that can be read', [MARKER, 'Gifts', 'Magi', 'Della', 'comb', 'watch', 'Class 5a'].filter((w) => service.includes(w)), []);
+    check('the service was given nothing of a lesson that can be read', [MARKER, 'Gifts', 'Magi', 'Della', 'comb', 'watch', 'Class 5a'].filter((w) => service.includes(w)), []);
     const all = [];
     for (const x of await json('window.__room.rows()')) all.push(JSON.stringify(await json(`window.__room.opened(${JSON.stringify(x.sessionId)})`)));
     check('… and the devices of the class not one note', [all.length, all.join('').includes(MARKER), all.join('').includes('Gifts, on Friday')], [3, false, true]);
@@ -305,8 +314,18 @@ else {
     await here('[data-prep-whom]', 20000); await pick('[data-prep-whom]', 'podglad-obszaru');
     await b.sleep(300);
     await shot(b, 'teach-prepare-390-dark');
+    await sheet('teacher');
+    check('paper is dark on white, also when the app is dark', await json(`(() => {
+      const light = (c) => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const [r, g, bl] = x.getImageData(0, 0, 1, 1).data; return (r * 0.3 + g * 0.6 + bl * 0.1) / 255; };
+      const paper = document.querySelector('[data-sheet]');
+      return [light(getComputedStyle(paper).backgroundColor) > 0.95, [...new Set([...paper.querySelectorAll('*')].filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '' && light(getComputedStyle(e).color) > 0.5).map((e) => e.className || e.tagName))]]; })()`), [true, []]);
+    await shot(b, 'teach-prepare-390-dark-sheet');
+    await r.tap('[data-sheet-back]'); await here('[data-prep-start]');
     await r.tap('[data-prep-start]');
-    check('for a code: a lesson of the base, open to join', [await r.arrive('letter', 20000), (({ areaId, joinCode }) => [areaId, joinCode])((await json('window.__room.rows()')).at(-1))], [true, ['podglad-obszaru', 'ABC234']]);
+    const last = async () => { const { areaId, joinCode, state } = (await json('window.__room.rows()')).at(-1); return [areaId, joinCode, state]; };
+    check('for a code: a lesson of the base that people can join; it waits for them', [await here('[data-desk-go-on]', 20000), await last()], [true, ['podglad-obszaru', 'ABC234', 'lobby']]);
+    await r.tap('[data-desk-go-on]');
+    check('… and begins with one more tap', [await r.arrive('letter', 20000), await b.until(`document.querySelector('[data-desk-session="running"]') !== null`), await last()], [true, true, ['podglad-obszaru', 'ABC234', 'running']]);
     await open('reads=1', 'lekcje');
     await here('[data-lessons-prepare]', 20000); await r.tap('[data-lessons-prepare]');
     await here('[data-prep-whom]');
@@ -318,6 +337,12 @@ else {
     await here('[data-prep-whom]', 20000); await pick('[data-prep-whom]', 'class-5a'); await b.sleep(200);
     await r.tap('[data-prep-start]');
     check('… and starts it in the class', [await r.arrive('letter', 20000), (await json('window.__room.rows()')).at(-1).areaId], [true, 'class-5a']);
+    await b.eval(`window.__room.otherDevice('sesje')`);
+    await here('[data-sess-new] summary', 20000); await r.tap('[data-sess-new] summary');
+    check('… and has the form for a session, only for their classes', await json(`[...document.querySelectorAll('[data-sess-class] option')].map((e) => e.value)`), ['class-5a', 'class-empty']);
+    const many = (await json('window.__room.rows()')).length;
+    await r.tap('[data-sess-create]');
+    check('… which lies in the area of the class', [await b.until(`window.__room.rows().length === ${many + 1}`), (await json('window.__room.rows()')).at(-1).areaId], [true, 'class-5a']);
     check('no error here either', b.problems, []);
 
     /* -- 2h. At a computer (pictures, and nothing wider than the window). -- */

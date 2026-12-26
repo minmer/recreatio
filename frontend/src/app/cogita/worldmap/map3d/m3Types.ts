@@ -12,6 +12,7 @@
  */
 
 import type { HubRank } from '../regions/hubShape';
+import type { GroundWays } from '../regions/rgWays';
 import type { M3Walker } from './m3Walkers';
 import type { GuardiansDrawn } from './m3Guardians';
 
@@ -220,7 +221,7 @@ export interface M3Roles {
   readonly mine: Rgb; readonly losing: Rgb;
 }
 
-/** A draped ribbon: roads, lanes, routes, story trails, the chosen tower's foundation and its whole way. */
+/** A line laid over the ground: the station look's traces, the hover outline. The landscape's ways are in the ground (`Map3DInput.ways`). */
 export interface M3Ribbon {
   readonly key: string;
   readonly kind: 'road' | 'lane' | 'route' | 'chain' | 'way' | 'focus';
@@ -238,20 +239,8 @@ export interface M3Ribbon {
   readonly rank: number;
   /** What a tap on it is; null: not tappable. */
   readonly target: M3Target | null;
-  /**
-   * 2026-12-24 (order §5) — a path's material: `trodden` (not walked yet: brown earth) or `paved` (walked: light stone with a kerb,
-   * cobbles close up, plain stone far away). Absent: a plain line (chains, docks, spokes, the station's traces).
-   */
-  readonly material?: 'trodden' | 'paved';
-  /** The colour of its casing (absent: the neutral casing) — a chosen path's light edge, the shown way's gold. */
+  /** The colour of its casing (absent: the neutral casing) — a chosen trace's light edge, the shown way's gold. */
   readonly edge?: Rgb;
-  /** How opaque it lies where the ground still shows group colours (on grass and on what is mine: fully); absent: everywhere alike. */
-  readonly onTint?: number;
-  /**
-   * 2026-12-25 — a strand of the trails (`regions/rgTrails.ts`, key `trail:<n>`): the paths that run on it — lane section ids and
-   * `road:<key>` — drawn once for all of them.
-   */
-  readonly paths?: readonly string[];
 }
 
 /** One connector per pair of neighbouring regions named at this level: a soft band across the border with a chevron. */
@@ -306,7 +295,9 @@ export interface Map3DInput {
   readonly labs: readonly M3Lab[];
   readonly buildings: readonly M3Building[];
   readonly ribbons: readonly M3Ribbon[];
-  /** 2026-12-25 — every drawn lane's own line (its section id → world points): the ribbons are strands of the trails now (`M3Ribbon.paths`). */
+  /** 2026-12-26 — every way of the island, painted into the ground (`regions/rgWays.ts`, `m3Ways.ts`); absent: the station look. */
+  readonly ways?: GroundWays;
+  /** Every lane's own line (its section id → world points): for taps on a chosen tower's paths, boxes over a path and spots on it. */
   readonly laneLines?: ReadonlyMap<string, readonly number[]>;
   readonly connectors: readonly M3Connector[];
   readonly figures: readonly M3Figure[];

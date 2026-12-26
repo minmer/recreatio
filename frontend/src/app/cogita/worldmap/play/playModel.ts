@@ -48,7 +48,7 @@ export interface LearnerOptionsIn {
  * 2026-12-26 — WHAT OTHER WORLDS SAY ABOUT THIS LEARNER HERE (`worlds/beside.ts` collects it and keeps it at the learner, `Learner.beside`):
  * the map and everybody who asks without the map read it from there. Absent: nothing is known of other worlds, and nothing holds anybody up.
  */
-export interface Beside { readonly proven?: Proven; readonly outer?: OuterLook }
+export interface Beside { readonly proven?: Proven; readonly outer?: OuterLook; /** They were all asked once. */ readonly ready?: boolean }
 
 export function learnerOptions(i: LearnerOptionsIn): Pick<ModelOptions, 'since' | 'guardians' | 'credits' | 'gave' | 'spacing' | 'byCards'> {
   const values = i.values ?? {};

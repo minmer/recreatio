@@ -1,6 +1,8 @@
 /* 2026-12-26 — the card with the one next step (NextStepCard.tsx): one sentence, one button, one quiet way to something else.
    Movement: M7 (mo-swap) where the words take the place of the quiet line; the buttons press with M1 like every .wk-btn. */
-.cg-next {
+/* 2026-12-26 — "section": the question card's button "Next" has the class cg-next, too. Without it this rule gave that button the card's
+   ground and border wherever the card had been loaded, and its dark words stood unreadable on dark (the owner's picture of the arena). */
+section.cg-next {
   display: grid;
   gap: var(--wk-space-2);
   min-width: 0;
@@ -9,7 +11,7 @@
   border-radius: var(--wk-radius);
   background: var(--wk-surface);
 }
-.cg-next.is-bare { padding: 0; border: 0; background: none; }
+section.cg-next.is-bare { padding: 0; border: 0; background: none; }
 .cg-next-title { margin: 0; font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
 .cg-next-say { margin: 0; font-size: var(--wk-text-md); line-height: 1.5; color: var(--wk-ink); overflow-wrap: anywhere; }
 .cg-next-say.is-finding { color: var(--wk-muted); }

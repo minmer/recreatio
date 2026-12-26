@@ -64,3 +64,27 @@ const world = (word) => ({
   ],
   views: [{ ref: '@m/v', name: 'The world', landscape: { style: 'world' } }]
 });
+
+/**
+ * The same world with a laboratory of two tasks, both about the tower, and two more questions of the tower: for a class on its own
+ * (`app-own-together-check.mjs`).
+ */
+export const ownWorld = () => {
+  const w = lessonWorld('');
+  const task = (id, title, text, final) => ({ id, title, text, towers: ['@m/t1'], groups: ['magi'], steps: [], final });
+  const inLab = (ref, data) => question(ref, { group: 'magi', scope: 'worksheet', owner: '@m/lab', ...data });
+  return {
+    ...w,
+    entities: [
+      ...w.entities,
+      question('@m/q-year', { form: 'one', prompt: 'When was the story printed?', options: ['1805', '1905', '2005'], correct: [1], group: 'magi' }),
+      question('@m/q-wise', { form: 'truefalse', prompt: 'The writer calls these two the wisest.', correct: true, group: 'magi' }),
+      inLab('@m/q-purse', { form: 'one', prompt: 'How much money does Della have?', options: ['$1.87', '$18.70', '$187'], correct: [0] }),
+      inLab('@m/q-chain', { form: 'one', prompt: 'The chain costs $21. How much is missing?', options: ['$19.13', '$20.13', '$22.87'], correct: [0] })
+    ],
+    worksheets: [{
+      ref: '@m/lab', name: 'The purse', story: 'One dollar and eighty-seven cents, and a gift to buy.',
+      phases: [{ id: 'p1', name: 'The money', purpose: 'core', tasks: [task('t1', 'Count the money', 'Look into the purse.', '@m/q-purse'), task('t2', 'What is missing', 'The chain is dear.', '@m/q-chain')] }]
+    }]
+  };
+};

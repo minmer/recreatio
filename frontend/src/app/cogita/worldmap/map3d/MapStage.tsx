@@ -63,6 +63,8 @@ export interface StageHandle {
   flyLeft(): number;
   /** Slide to a ground point, the zoom kept. */
   slideTo(x: number, y: number): void;
+  /** 2026-12-26 — a box over the map changed its size: it is placed over its thing again. */
+  placeBoxes(): void;
   /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
   groundAt(sx: number, sy: number): readonly [number, number] | null;
   /** 2026-12-24 (GUARDIANS-ORDER §9) — the map's light, chosen in the host's travel book (`tools: false` takes the buttons off the map). */
@@ -262,6 +264,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     moving: () => (readyRef.current ? m3.current?.moving() ?? false : pillars.current?.moving() ?? false),
     flyLeft: () => (readyRef.current ? m3.current?.flyLeft() ?? 0 : pillars.current?.flyLeft() ?? 0),
     slideTo: (x, y) => { pillars.current?.slideTo(x, y); m3.current?.slideTo(x, y); },
+    placeBoxes: () => { if (readyRef.current) m3.current?.placeBoxes(); else pillars.current?.redraw(); },
     light: () => light,
     setLight: (l) => onLight(l)
   }), [p.scene, light, onLight]);

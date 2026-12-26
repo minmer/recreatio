@@ -32,7 +32,7 @@ import '../../cogita/play.css';
 
 export function PlayView({ config, ctx }: { config: PlayConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.revision || config.towers[0] || config.questions[0]);
   const head = config.title === '' ? null : <h2 className="wk-card-title">{config.title}</h2>;
   if (lib == null || cg === null) return <>{head}{lib === undefined ? <Loading /> : <p className="wk-card-muted">{t('moduleDataCogita.v.closed')}</p>}</>;
   return <CogitaContext.Provider value={cg}>{head}<Play lib={lib} config={config} moduleId={ctx.moduleId} /></CogitaContext.Provider>;

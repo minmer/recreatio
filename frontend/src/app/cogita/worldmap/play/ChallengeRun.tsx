@@ -47,6 +47,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { afterPaint } from '../../../core/afterPaint';
 import { useT, type Lang, type T } from '../../../core/i18n';
 import { newId } from '../../../core/ids';
+import { softEdges } from '../../../ui/softEdges';
 import { useCardsAhead } from '../../ahead';
 import type { Card } from '../../cardBasics';
 import { storedGiven, type Arranged } from '../../CardFace';
@@ -754,7 +755,7 @@ function ChoicePanel({ offer, line, onEnd, onChoice }: { readonly offer: ChoiceO
       {mode === 'groups' && (
         <fieldset className="cg-ch-choice-set">
           <legend className="cg-ch-choice-legend">{t('cogitaChallenge.choice.first')}</legend>
-          <div className="cg-ch-choice-groups">
+          <div ref={softEdges} className="cg-ch-choice-groups wk-edges">
             {offer.groups.map((g) => (
               <label key={g.index} className={g.index === group ? 'cg-ch-choice-group is-on' : 'cg-ch-choice-group'} data-ch-group={g.index}>
                 <input type="radio" name={`${id}-group`} value={g.index} checked={g.index === group} onChange={() => setGroup(g.index)} />

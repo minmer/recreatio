@@ -89,7 +89,7 @@ function RehearsalIn({ prep, own, from, onSkip, onBegin, onLeave, label }: Rehea
   const ended = at !== null && at.kind === 'end';
   const atKey = at === null || at.kind === 'end' ? null : stepKeyOf(at);
   const flow = at?.flow ?? '';
-  const step = at === null || at.kind === 'end' ? '' : at.step ?? '';
+  const step = at !== null && at.kind !== 'end' && 'step' in at ? at.step ?? '' : '';
   const row = rows.find((r) => r.row === 'step' && r.key === atKey);
 
   /* Straight to a step, once the class (nobody) stands at the first one. */
@@ -170,7 +170,7 @@ function RehearsalIn({ prep, own, from, onSkip, onBegin, onLeave, label }: Rehea
           {(engine.failed ?? failed) !== null && <p className="wk-error" role="alert">{engine.failed ?? failed}</p>}
         </div>
         <div className="cg-desk-read">
-          {ended ? <p className="cg-desk-over" data-desk-end="">{t('cogitaDesk.desk.over')}</p> : <>{draft?.step === step && draft.flow === flow && step !== '' ? null : <DeskNotes key={atKey ?? ''} notes={notes} lib={lib} />}{writer(step)}</>}
+          {ended ? <p className="cg-desk-over" data-desk-end="">{t('cogitaDesk.desk.over')}</p> : <>{draft !== null && draft.step === step && draft.flow === flow ? null : <DeskNotes key={atKey ?? ''} notes={notes} lib={lib} />}{writer(step)}</>}
           {row !== undefined && row.row === 'step' && (
             <div className="cg-prep-step" data-prep-step={row.key}>
               {row.canLeave && <button type="button" className="wk-btn wk-btn-line" aria-pressed={left} onClick={() => { engine.skip(row.key, !left); onSkip(row.key, !left); }} data-prep-leave="">

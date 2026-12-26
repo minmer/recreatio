@@ -59,7 +59,9 @@
     "bannerExplore": "Odkrywaj sam — nauczyciel ustawił cię tutaj",
     "lookBack": "Wróć do nauczyciela",
     "bannerPath": "Samodzielnie od slajdu nauczyciela — naprzód i wstecz, jak chcesz",
-    "roomSending": "twoja odpowiedź jest w drodze…"
+    "roomSending": "twoja odpowiedź jest w drodze…",
+    "roomKept": "brak połączenia – twoja odpowiedź tu czeka",
+    "kept": "Twoja odpowiedź czeka na tym urządzeniu i zostanie wysłana, gdy tylko wróci połączenie."
   },
   "console": {
     "start": "Prowadź klasę na żywo",

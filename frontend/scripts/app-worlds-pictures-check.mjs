@@ -79,7 +79,7 @@ export { memoryBase } from '${app}cogita/memoryBase';
 export { applyImport, planImport } from '${app}cogita/json';
 export { loadedStores, setLibraryCache } from '${app}library/libraryStore';
 export { sealEntry } from '${app}library/library';
-export { Learner, absorb, answeredThere, EMPTY_PROGRESS, mergePosition, openForArea, openForHolder, openOwn, pending, placesToSend, readOwn, sealBatch, sealForHolder } from '${app}cogita/learn';
+export { Learner, absorb, answeredThere, EMPTY_PROGRESS, keepPictureIn, mergePosition, newerThere, openForArea, openForHolder, openOwn, pending, placesToSend, readOwn, sealBatch, sealForHolder } from '${app}cogita/learn';
 export { learnerFlows } from '${app}cogita/flowFacts';
 export { leftSomething } from '${app}cogita/worldmap/regions/tourArrow';
 export { learnerModel } from '${app}cogita/worldmap/learnerTowers';
@@ -116,7 +116,7 @@ Date.now = () => realNow() + shift;
 
 const LATEST = new Set(['position', 'values', 'suspend']);
 const OWN = '00000000-0000-7000-8000-0000000000a1', CLASS = '00000000-0000-7000-8000-0000000000a2', HOME = '00000000-0000-7000-8000-0000000000a3';
-const service = { off: false, signedOut: false, oldKinds: false, rows: [], entries: new Map(), readable: [], open: new Set(), log: [], accounts: new Map(), hulls: new Map(), intake: null, last: 0 };
+const service = { off: false, signedOut: false, oldKinds: false, rows: [], entries: new Map(), readable: [], open: new Set(), log: [], /* another person of the same account: the service gives the batches of both */ also: null, accounts: new Map(), hulls: new Map(), intake: null, last: 0 };
 const stamp = () => { service.last = Math.max(service.last + 1, Date.now()); return new Date(service.last).toISOString(); };
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input));
@@ -163,7 +163,7 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (path === '/workspace/learn/batches') {
     const kinds = service.oldKinds ? undefined : q.get('kinds')?.split(','), since = q.get('since');
-    const rows = service.rows.filter((r) => r.libraryId === q.get('libraryId') && r.holderRoleId === service.who && (kinds === undefined || kinds.includes(r.kind)) && (since === null || Date.parse(r.createdAt) >= Date.parse(since) - 2000));
+    const rows = service.rows.filter((r) => r.libraryId === q.get('libraryId') && (r.holderRoleId === service.who || r.holderRoleId === service.also) && (kinds === undefined || kinds.includes(r.kind)) && (since === null || Date.parse(r.createdAt) >= Date.parse(since) - 2000));
     return json({ now: stamp(), forArea: false, more: false, next: null, batches: rows.map((r) => ({ batchId: r.batchId, libraryId: r.libraryId, areaId: r.areaId, holderRoleId: r.holderRoleId, holderSeatId: null, kind: r.kind, sealed: r.sealed, key: r.keyForHolder, createdAt: r.createdAt, areaEpoch: null })) });
   }
   return json({ error: `unexpected ${method} ${path}` }, 404);
@@ -555,7 +555,7 @@ try {
     const m4 = await open(t4, M);
     await settle(t4, m4);
     const there = t4.m.besideOf(m4.learner).thereOf('@@phys:@phys/t1');
-    assert.deepEqual([there?.near.libraryId, there?.ref, t4.m.besideOf(m4.learner).outer('@@phys:@phys/t1', Date.now())], [X, '@phys/t1', 'lacks'], 'the tower stands in the third world now');
+    assert.deepEqual([there?.near.libraryId, there?.ref, t4.m.besideOf(m4.learner).outer('@@phys:@phys/t1', Date.now())], [X, '@phys/t1', 'unknown'], 'the tower stands in the third world now; what she did where it stood counts there, so nothing is held against her before its first picture (4d)');
     m4.close();
     service.entries.set(P, keepP); service.entries.set(M, keepM); service.readable = [P, M, C]; written.set(P, base);
     ok('a circle across the border holds nobody; a tower that moved is looked for where it went');
@@ -760,6 +760,21 @@ try {
     }
     service.open = new Set();
     ok('without an account: the picture stays in this browser, open worlds that this one names count, closed ones do not');
+
+    /* Two persons in one account (a parent and a child): the service gives the batches of both, each opens only their own. */
+    {
+      const parent = await person('role-parent'), child = await person('role-child');
+      const target = { areaId: OWN, intake: null }, answer = { id: 'a1', key: 'k', question: 'q', direction: '', fingerprint: '', at: Date.now(), correctness: 1 };
+      const put = async (who, body) => { service.rows.push({ ...await m.sealBatch(P, who.holder, target, { v: 1, ...body }), createdAt: stamp() }); };
+      service.who = 'role-child'; service.also = 'role-parent';
+      await put(parent, { kind: 'position', positions: [{ flow: 'story', step: 's1', visited: [], at: 5 }] });
+      await put(parent, { kind: 'answers', answers: [answer] });
+      assert.deepEqual([await m.answeredThere(child.holder, P), (await m.readOwn(child.holder, P, ['position'], null)).any, await m.newerThere(child.holder, P, '')], [false, false, false], 'what the other person did is not theirs');
+      assert.equal(await m.keepPictureIn(child.holder, P, target, await m.sealForHolder(child.holder, P, 'x')), true, 'their picture is kept beside the places of the other person');
+      assert.deepEqual([await m.answeredThere(child.holder, P), await m.answeredThere(parent.holder, P), service.rows.filter((r) => r.holderRoleId === 'role-parent').length], [true, true, 2]);
+      service.also = null;
+      ok('two persons in one account: what one did elsewhere counts for nobody else, and the picture of each is kept');
+    }
 
     const big = await m.memoryBase(madeUpGroup(1, { towers: 60, questions: 300 })[0].doc);
     const [fast, quiet] = [await big.lib.cards('learn'), await new big.lib.constructor(big.lib.store, false).cards('learn', { quiet: true })];

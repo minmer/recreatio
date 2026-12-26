@@ -48,7 +48,9 @@ export function LabAfter({ ctx }: { ctx: RunCtx }) {
 
 /** The next step alone: on the list of a finished laboratory (`TaskList.tsx`), which has no page "result" when it asks for none. */
 export function LabNext({ ctx }: { ctx: RunCtx }) {
-  return ctx.keep && ctx.learner !== null ? <NextStepCard learner={ctx.learner} /> : null;
+  /* A finished laboratory opened again is a free workshop: it keeps nothing, but the learner is there and has a next step. */
+  const learner = ctx.keep ? ctx.learner : ctx.workshop === true ? ctx.record?.learner ?? null : null;
+  return learner !== null ? <NextStepCard learner={learner} /> : null;
 }
 
 function LabBuilt({ ctx }: { ctx: RunCtx }) {

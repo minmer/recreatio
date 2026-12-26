@@ -16,6 +16,7 @@ import { toast } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { Modal } from '../../ui/Modal';
+import { useTeachChoice } from '../lesson/teachChoice';
 import { useBusy, useCtx } from '../ui';
 import { homeChoice, leansOnHome, saveHome } from './home';
 import { JOINED_ON } from './joined';
@@ -35,7 +36,10 @@ export function HomeLine({ side, joined }: { readonly side: Side; readonly joine
   const t = useT();
   const { lib, name, me, writes, base } = useCtx();
   const home = useHome(lib, me);
-  const additions = useAdditions(lib, me);
+  const found = useAdditions(lib, me);
+  /* Who leads a lesson shows this page to others: no word of an addition, which they may not know. */
+  const leading = useTeachChoice(lib.libraryId) === 'lead' && side === 'learn';
+  const additions = leading ? [] : found;
   if (home === null && additions.length === 0) return null;
   const readers = base?.areaPublic === true ? t('circles.readers.everyone') : t('circles.readers.members');
   /* Not looked at yet: nothing is claimed about the home. */

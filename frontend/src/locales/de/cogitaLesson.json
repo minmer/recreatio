@@ -166,7 +166,6 @@
     "notLead": "Nur wer diese Klasse leitet, kann ihre Stunden planen.",
     "toClasses": "Klassen",
     "title": "Stunden von {name}",
-    "lede": "Eine Stunde planen: wähle, wo sie beginnt und zu welchem Turm sie führt — der Weg dazwischen kommt von selbst (wie „Führe mich hierher“). Dann Teile auslassen, hinzufügen und verschieben, den Plan speichern und mit einem Klick beginnen.",
     "new": "Neuer Plan",
     "none": "Noch kein gespeicherter Plan.",
     "noSuch": "Diesen Plan gibt es (nicht mehr).",
@@ -224,7 +223,6 @@
     "deleteAsk": "Den Plan „{title}“ löschen?",
     "deleteSays": "Die Stunden, die mit ihm gehalten wurden, bleiben.",
     "cardButton": "Stunde planen",
-    "fromMap": "Eine längere Stunde hierher planen",
     "checkCount": {
       "one": "{count} Frage",
       "other": "{count} Fragen"

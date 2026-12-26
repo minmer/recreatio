@@ -32,6 +32,8 @@
  *            and wrap into many rows") — a dot is never smaller than DOT_MIN_PX on the screen; a life that would need more than
  *            LIFE_ROWS_ARENA rows of such dots turns, for every guardian of the arena at once, into ONE segmented bar (the same dark
  *            frame, as wide as his room, over everybody; in it one light green / light red segment per question of his)
+ *            2026-12-26 (owner) — in a repetition the dots are what is due: each in the colour of how well its question is known now, red
+ *            … yellow … green without steps (`dots`, `model/challenge.repeatDots`); a right answer turns it green (W4), a wrong one red (with W5)
  *   colour   white: his tower was never conquered; green … yellow … orange … red: conquered, by how well it is known (`tone`,
  *            `model/challenge.guardianTone`); a fallen one is full red, not transparent (2026-12-26), and stays red in the round
  *   ask      he steps off his plinth and walks to the centre (W2 in the arena: 400 ms, `--mo-out`); the one who asked before walks
@@ -82,6 +84,9 @@ export interface ArenaGuardian {
   /** 2026-12-26 — the questions known at the start or answered right in this round (`model/challenge.takenOf`): light green dots, first
    *  (absent: 0). */
   readonly taken?: number;
+  /** 2026-12-26 — a repetition: the colour of each of his dots in their order, 0 red … 1 green (`model/challenge.repeatDots`; as many as
+   *  `lights` + `taken`). Absent: a conquest (the taken ones green, first; the held ones red). */
+  readonly dots?: readonly number[];
   /** How many of his lives were won back by wrong answers (his strength: the chip and the screen readers say it; drawn as any red dot). */
   readonly warm: number;
   /** Growth steps (wrong answers): 13 % each, never more than 160 % of his size. */
@@ -99,7 +104,7 @@ export interface ArenaGuardian {
 }
 
 /** A guardian as he was before a moment (the host knows it exactly). */
-export interface ArenaBefore { readonly lights: number; readonly taken?: number; readonly warm?: number; readonly grown: number; readonly gaveWay: boolean; readonly tone?: GuardTone }
+export interface ArenaBefore { readonly lights: number; readonly taken?: number; readonly dots?: readonly number[]; readonly warm?: number; readonly grown: number; readonly gaveWay: boolean; readonly tone?: GuardTone }
 
 /** What an answer did (the host's moment); the guardians handed over with it are the state AFTER it. */
 export interface ArenaMoment {
@@ -896,6 +901,8 @@ export interface ArenaLight {
   readonly h?: number;
   /** The bar's frame: drawn in the ring's dark colour, under its segments. */
   readonly edge?: boolean;
+  /** 2026-12-26 — a repetition's dot: whether it is put out (`g` says how well it is known); absent: `g` says it. */
+  readonly taken?: boolean;
 }
 /** 2026-12-25 — the spark in flight (band px): its middle, its diameter, its colour (`g` as a dot's), its opacity. */
 export interface ArenaSpark { readonly x: number; readonly y: number; readonly d: number; readonly g: number; readonly a: number }
@@ -963,10 +970,12 @@ const DOT = { x: 0, y: 0 }, DOT_B = { x: 0, y: 0 };
  * colour); a dot that comes (a wrong answer: W5, `kCome`) grows in from LIFE_NEW × and fades in (reduced: only fades); the others glide
  * to their new places (the row centred anew, or a grid that changed) within the same W5. `k` −1: not begun. Returns where dot `want`
  * stands now (the spark's target) in `hit` when given. The arena's lives after the moment a bar (`LA.bar`): a dark frame first, then
- * one segment per life (the turn grows only its height, so it never covers a neighbour).
+ * one segment per life (the turn grows only its height, so it never covers a neighbour). `dB`, `dA` (a repetition): the dots' own colours before
+ * and after; one that sinks (a wrong answer) changes with `kCome`, without growing.
  */
 function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha: number, LB: ArenaLives, LA: ArenaLives,
-  nB: number, tB: number, nA: number, tA: number, kTurn: number, kCome: number, motion: ArenaMotion, want = -1, hit?: [number, number, number, number], solid = false): void {
+  nB: number, tB: number, nA: number, tA: number, kTurn: number, kCome: number, motion: ArenaMotion, want = -1, hit?: [number, number, number, number], solid = false,
+  dB?: readonly number[], dA?: readonly number[]): void {
   const full = motion === 'full';
   const GB = LB.grid, GA = LA.grid, bar = LA.bar > 0;
   /* A bar: everybody's the same frame (his room), his own segments in it (a long life: thinner ones). */
@@ -985,11 +994,11 @@ function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha:
     const x = cx + DOT_B.x + (DOT.x - DOT_B.x) * glide, z = cz + DOT_B.y + (DOT.y - DOT_B.y) * glide;
     /* The spark's target: where this dot stands (a new one: where it will come, at its full size), drawn yet or not. */
     if (i === want && hit !== undefined) { hit[0] = x; hit[1] = cy; hit[2] = z; hit[3] = bar ? 2 * LA.bar : DOT_BILL * gA.pitch; }
-    const g0 = i < tB ? 1 : 0, g1 = i < tA ? 1 : 0;
+    const g0 = dB?.[i] ?? (i < tB ? 1 : 0), g1 = dA?.[i] ?? (i < tA ? 1 : 0);
     let g = g1, d = bar ? pitch - gap : DOT_BILL * pitch, h = LA.bar, a = alpha;
     if (inA && inB && g0 !== g1) {
-      g = g0 + (g1 - g0) * turn;
-      if (full && kTurn > 0 && kTurn < 1) { if (bar) h *= lifeTurnScale(kTurn); else d *= lifeTurnScale(kTurn); }
+      g = g0 + (g1 - g0) * (g1 > g0 ? turn : come);
+      if (full && g1 > g0 && kTurn > 0 && kTurn < 1) { if (bar) h *= lifeTurnScale(kTurn); else d *= lifeTurnScale(kTurn); }
     } else if (inA && !inB) {
       /* W5: a new light red dot. */
       if (kCome < 0) continue;
@@ -1001,7 +1010,8 @@ function livesOver(out: ArenaLight[], cx: number, cy: number, cz: number, alpha:
       g = g0; a = alpha * (1 - come);
     }
     if (a <= 0.003) continue;
-    out.push(bar ? { x, y: cy, z, d, h, g, a, ring: 1 } : { x, y: cy, z, d, g, a, ring: 1 });
+    const own = dA === undefined ? {} : { taken: g >= 0.999 };
+    out.push(bar ? { x, y: cy, z, d, h, g, a, ring: 1, ...own } : { x, y: cy, z, d, g, a, ring: 1, ...own });
   }
 }
 
@@ -1013,7 +1023,7 @@ const mixColours = (a: FigureColours, b: FigureColours, k: number): FigureColour
 export const SPARK_PX = 12;
 
 /** A guardian's lives before and after the moment: dots and how many of them are taken. */
-interface LivesBA { readonly nB: number; readonly tB: number; readonly nA: number; readonly tA: number; readonly b: ArenaBefore }
+interface LivesBA { readonly nB: number; readonly tB: number; readonly nA: number; readonly tA: number; readonly b: ArenaBefore; readonly dB?: readonly number[]; readonly dA?: readonly number[] }
 
 /**
  * 2026-12-25 (coordinator: "the dots are tiny and wrap into many rows … a readable minimum size … above some count ONE coherent
@@ -1095,7 +1105,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
         : m.kind === 'wrong' && isAsker ? { lights: Math.max(0, g.lights - 1), taken, grown: Math.max(0, g.grown - 1), gaveWay: g.gaveWay, tone: g.tone ?? null }
           : { ...g, gaveWay: g.gaveWay && !falls, tone: falls ? null : g.tone ?? null });
     const tA = taken, nA = Math.max(0, g.lights) + tA, tB = Math.max(0, b.taken ?? tA), nB = Math.max(0, b.lights) + tB;
-    lives.set(g.id, { nB, tB, nA, tA, b });
+    lives.set(g.id, { nB, tB, nA, tA, b, ...(g.dots === undefined ? {} : { dB: given?.dots ?? g.dots, dA: g.dots }) });
     /* The grid is the lit guardians' (a waiting one shows one short bar). */
     if (g.dim !== true) { maxB = Math.max(maxB, nB); maxA = Math.max(maxA, nA); }
   }
@@ -1144,10 +1154,14 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const la = Math.min(1, alpha);
     const isAsker = mc !== null && g.id === mc.asker;
     const kTurn = lv.tA !== lv.tB ? (isAsker ? kW4a : kW4b) : 1;
-    const kCome = lv.nA !== lv.nB || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow ? kW5 : 1;
-    const want = g.id !== sparkTo ? -1 : m?.kind === 'right' ? lv.tB : lv.nA > lv.nB ? lv.nB : Math.max(0, lv.nA - 1);
-    if (dim) livesOver(lights, p.x, p.y, top, la, LD, LD, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, lv.nA !== lv.nB ? kW5 : 1, s.motion, want, hit, true);
-    else livesOver(lights, p.x, p.y, top, la, LB, LA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit);
+    const { dB, dA } = lv;
+    const sinks = dB !== undefined && dA !== undefined && dB.some((x, i) => (dA[i] ?? 1) < x);
+    const kCome = lv.nA !== lv.nB || sinks || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow ? kW5 : 1;
+    /* The dot the spark flies to: the first that turns (a repetition: the one of this question), else the first held one. */
+    const turned = dB === undefined || dA === undefined ? -1 : dB.findIndex((x, i) => x < 1 && dA[i] === 1);
+    const want = g.id !== sparkTo ? -1 : m?.kind === 'right' ? (turned >= 0 ? turned : lv.tB) : lv.nA > lv.nB ? lv.nB : Math.max(0, lv.nA - 1);
+    if (dim) livesOver(lights, p.x, p.y, top, la, LD, LD, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, lv.nA !== lv.nB || sinks ? kW5 : 1, s.motion, want, hit, true, dB, dA);
+    else livesOver(lights, p.x, p.y, top, la, LB, LA, lv.nB, lv.tB, lv.nA, lv.tA, kTurn, kCome, s.motion, want, hit, false, dB, dA);
   }
   /* W3: a small green light travels from the asker to each guardian whose easier knowledge was contained (with a short trail). */
   if (mc !== null && s.motion === 'full' && kW3 >= 0 && kW3 < 1) {

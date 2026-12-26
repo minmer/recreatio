@@ -130,44 +130,27 @@ export const dueLevel = (share: number): 'few' | 'some' | 'many' => (share < 0.2
 /** Liegt eine Spur auf einem Weg (auch über eine ihrer anderen Verpackungen)? */
 export const laneOn = (l: Pick<SceneLane, 'sections'>, ids: ReadonlySet<string>): boolean => l.sections.some((id) => ids.has(id));
 
-/** Wie eine Spur gezeichnet wird (Bildpunkte): Breite, Strich (leer: durchgezogen), Ton. Rein — `app-wm-shapes-check` prüft es. */
+/** Der Stand einer Spur in Worten: was die Ringe der Umsteigeorte und die Zeichen eines gewählten Weges lesen. Rein — `app-wm-shapes-check`. */
 export interface LaneStroke {
-  readonly width: number;
-  readonly dash: readonly number[];
   readonly tone: 'route' | 'current' | 'done' | 'grey' | 'walked' | 'known' | 'new' | 'locked';
   /** Punkte je Folie und Frage nur auf gewählten Spuren. */
   readonly dots: boolean;
 }
 
 /**
- * 2026-11-10 — DIE STRICHE: gestrichelt, was Neues bringt (dichter, je weniger neu ist), dünn durchgezogen, was nichts Neues
- * bringt, gesperrt blass gestrichelt. Mit gewähltem Ziel: der offene Weg kräftig in der Farbe des Weges (der jetzige Schritt noch
- * kräftiger), das Gegangene dünn, alles andere grau. Punkte nur auf dem gewählten Weg.
- * 2026-12-04 (Eigentümer: „Wege, die man nicht gehen kann, etwas dünner — immer dünner als die, die man jetzt gehen kann; die
- * gegangenen so dünn wie die, die man nicht gehen kann, durchgezogen statt gestrichelt, in der Deckkraft zwischen beiden") —
- * die Breiten sind Bildpunkte (bei jedem Zoom dieselben): gesperrt und gegangen `LANE_QUIET`, gehbar mehr; der Ton
- * (`laneColour` im Zeichner) setzt gegangen zwischen gehbar und gesperrt. Die Striche in Vierteln (wenige Stricharten: je eine
- * ein Pfad).
+ * 2026-11-10 — DER TON einer Spur: gesperrt, gegangen, nichts Neues, Neues; mit gewähltem Ziel: der offene Weg (der jetzige Schritt für sich),
+ * das Gegangene, alles andere. Punkte nur auf dem gewählten Weg. 2026-12-26 (the owner: the ways on the grass never change) — no width,
+ * no dash and no colour of a way follow from it any more (`regions/rgWays.ts`).
  */
-export const LANE_QUIET = 0.85;
 export function laneStroke(l: SceneLane, focus: { readonly remaining: ReadonlySet<string>; readonly done: ReadonlySet<string>; readonly current: string | null } | null, selected: ReadonlySet<string> = new Set()): LaneStroke {
-  const pattern = (share: number): number[] => { const k = Math.round(Math.max(0, Math.min(1, share)) * 4) / 4; return [1.5 + 4.5 * k, 1.5 + 3.5 * k]; };
   const on = (set: ReadonlySet<string>) => l.sections.some((id) => set.has(id));
   if (focus !== null) {
-    if (focus.current !== null && l.sections.includes(focus.current)) return { width: 4.4, dash: [], tone: 'current', dots: true };
-    if (on(focus.remaining)) return { width: 3.2, dash: [], tone: 'route', dots: true };
-    if (on(focus.done)) return { width: 1.1, dash: [], tone: 'done', dots: false };
-    return { width: 1.1, dash: [], tone: 'grey', dots: false };
+    if (focus.current !== null && l.sections.includes(focus.current)) return { tone: 'current', dots: true };
+    if (on(focus.remaining)) return { tone: 'route', dots: true };
+    return { tone: on(focus.done) ? 'done' : 'grey', dots: false };
   }
-  const dots = on(selected);
-  if (l.state === 'locked') return { width: LANE_QUIET, dash: pattern(l.fresh), tone: 'locked', dots };
-  if (l.style === 'walked') return { width: LANE_QUIET, dash: [], tone: 'walked', dots };
-  if (l.style === 'known') return { width: 1.2, dash: [], tone: 'known', dots };
-  return { width: 1.8, dash: pattern(l.fresh), tone: 'new', dots };
+  return { tone: l.state === 'locked' ? 'locked' : l.style === 'walked' ? 'walked' : l.style === 'known' ? 'known' : 'new', dots: on(selected) };
 }
-
-/** In welcher Reihenfolge die Stricharten gezeichnet werden (später liegt oben): was man gehen kann, zuletzt. */
-export const LANE_RANK: Readonly<Record<LaneStroke['tone'], number>> = { grey: 0, locked: 1, done: 2, walked: 2, known: 3, new: 4, route: 5, current: 6 };
 
 /** 2026-11-10 — ein Knoten zwischen Türmen auf der Karte: eine Gabelung (k Wege) oder ein Tor (wo verlangte Türme zusammenkommen). */
 interface SceneJunction {

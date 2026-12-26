@@ -1,14 +1,15 @@
 /**
  * 2026-12-18 (r7, Part F) — THE GROUND of the 3D map (lazy chunk): terrain tiles (one draw call each, frustum-culled, rebuilt only
- * per layout hash / relief key), the region textures (leaf ids, border distances, the tint palette per input), the sea, the draped
- * ribbons (one draw call for all) and the contact shadows/halos.
+ * per layout hash / relief key), the region textures (leaf ids, border distances, the tint palette per input), the ways in the ground
+ * (2026-12-26, `m3Ways.ts`: no draw call of their own), the sea, the draped ribbons (one draw call for all) and the contact shadows/halos.
  * r8 Part 4: close up a finer terrain patch (its own mesh and height texture; the coarse tiles under it hidden) and a finer region
  * raster (leaf ids + border distances) around the camera's target; the border and shore textures with mipmaps + anisotropy.
  */
 
 import { grassColour, GRASS_PX, grassTile } from '../m3Grass';
-import { GLOW_R, LOSING, OWN_CHOSEN, oklab, ownUniforms, PATH_W, pathLook, SAND_GAP, type OwnLook } from '../m3Own';
-import { oklch } from '../../wmColors';
+import { GLOW_R, LOSING, OWN_CHOSEN, ownUniforms, pathLook, type OwnLook } from '../m3Own';
+import { WAY_ROW, wayFieldOf, wayState, type WayField } from '../m3Ways';
+import type { GroundWays } from '../../regions/rgWays';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
@@ -118,7 +119,10 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /* 2026-12-20: the grass (`m3Grass`) — its blades and the plain ground's green. */
     uGrass: { value: null as DataTexture | null }, uGrassC: { value: [0.44, 0.6, 0.29] },
     /* 2026-12-24 (order §3, §7): the ring round the thing whose box is open, the glow at the next step (w: on), their colours. */
-    uMark: { value: [0, 0, 0, 0] }, uNext: { value: [0, 0, 0, 0] }, uRingC: { value: [1, 1, 1] }, uRingK: { value: [0, 0, 0] }, uGlowC: { value: [1, 0.95, 0.7] }
+    uMark: { value: [0, 0, 0, 0] }, uNext: { value: [0, 0, 0, 0] }, uRingC: { value: [1, 1, 1] }, uRingK: { value: [0, 0, 0] }, uGlowC: { value: [1, 0.95, 0.7] },
+    /* 2026-12-26: the ways (`m3Ways.WAYS_GLSL`) — off (no way, the station), the field's cells and pieces, what is walked and coloured. */
+    uWayOn: { value: 0 }, uWayCells: { value: null as DataTexture | null }, uWaySegs: { value: null as DataTexture | null }, uWayState: { value: null as DataTexture | null },
+    uWayBox: { value: [0, 0, 1, 1] }, uWayN: { value: [0, 0] }, uWayK: { value: 1 }, uWayEarth: { value: [0.7, 0.6, 0.45] }, uWayWorn: { value: [0.8, 0.7, 0.55] }, uWayLit: { value: [0.9, 0.7, 0.2] }
   };
   {
     const gt = tex(grassTile(), GRASS_PX, GRASS_PX, true, Math.max(1, aniso));
@@ -274,6 +278,34 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     else { old?.dispose(); tU.uPal.value = tex(palShown.slice(), 256, rows, false); }
   };
 
+  /* 2026-12-26 — the ways: the field once per island, their state when it changes (from what is on the screen now). */
+  let wayField: WayField | null = null, wayNow: GroundWays | null = null, wayWas: { walked: Float32Array; lit: Float32Array } | null = null, wayMoved = false;
+  const setWays = (m: M3Model) => {
+    const w = m.input.ways, f = w === undefined ? null : wayFieldOf(w.strands);
+    tU.uWayOn.value = f === null ? 0 : 1;
+    if (w === undefined || f === null) return;
+    const fresh = f !== wayField;
+    if (fresh) {
+      wayField = f; wayNow = null;
+      tU.uWayCells.value?.dispose(); tU.uWaySegs.value?.dispose(); tU.uWayState.value?.dispose(); tU.uWayState.value = null;
+      tU.uWayCells.value = tex(f.cells, f.w, f.h, false);
+      const seg = new DataTexture(f.segs, WAY_ROW, f.segs.length / (WAY_ROW * 4), RGBAFormat, FloatType);
+      seg.magFilter = NearestFilter; seg.minFilter = NearestFilter; seg.generateMipmaps = false; seg.flipY = false; seg.needsUpdate = true;
+      tU.uWaySegs.value = seg;
+      tU.uWayBox.value = [f.x0, f.y0, f.cell, f.reach]; tU.uWayN.value = [f.w, f.h];
+    }
+    if (wayNow?.key === w.key) return;
+    /* From what is shown (also mid-way through an earlier change); the first look stands at once. */
+    const k = tU.uWayK.value, had = wayNow, from = wayWas;
+    const mid = (now: Uint8Array, was: Float32Array | undefined): Float32Array => Float32Array.from(now, (v, i) => (was?.[i] ?? v) + (v - (was?.[i] ?? v)) * k);
+    wayWas = had === null ? { walked: Float32Array.from(w.walked), lit: Float32Array.from(w.lit) } : { walked: mid(had.walked, from?.walked), lit: mid(had.lit, from?.lit) };
+    wayMoved = had !== null;
+    wayNow = w;
+    tU.uWayK.value = wayMoved ? 0 : 1;
+    const data = wayState(f, w, wayWas), old = tU.uWayState.value;
+    if (old !== null) { (old.image.data as Uint8Array).set(data); old.needsUpdate = true; } else tU.uWayState.value = tex(data, WAY_ROW, data.length / (WAY_ROW * 4), false);
+  };
+
   const setShore = (m: M3Model) => {
     if (shoreKey === m.shore) return;
     shoreKey = m.shore;
@@ -290,7 +322,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
   return {
     group,
     update(m: M3Model, pal: M3Palette, ink: Rgb): void {
-      setTiles(m); setFine(m); setRaster(m); setShore(m);
+      setTiles(m); setFine(m); setRaster(m); setShore(m); setWays(m);
       tU.uLand.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.sand);
       tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.5 : 0.6;
       tU.uGrassC.value = rgb01(grassColour(pal.land, pal.dark));
@@ -299,6 +331,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       void ink;
       tU.uBorderTop.value = rgb01(look.border); tU.uBorderSub.value = rgb01(look.borderSub);
       tU.uRingC.value = rgb01(look.ring); tU.uRingK.value = rgb01(look.ringCasing); tU.uGlowC.value = rgb01(look.glow);
+      tU.uWayEarth.value = rgb01(look.earth); tU.uWayWorn.value = rgb01(look.worn); tU.uWayLit.value = rgb01(m.input.roles.choice);
       const mk = m.input.mark, nx = m.input.next;
       tU.uMark.value = mk === undefined ? [0, 0, 0, 0] : [mk.x, mk.y, Math.max(1, mk.r), 1];
       tU.uNext.value = nx === undefined ? [0, 0, 0, 0] : [nx.x, nx.y, GLOW_R, 1];
@@ -326,6 +359,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /** r9: the reveal of a newly focused region (centre, reach, progress 0 … 1) and the colour of its scan line. */
     /** 2026-12-19: the region tints this frame (0 … 1 from the previous focus to the current one). */
     tint(k: number): void { showPal(k); },
+    /** 2026-12-26 — whether the last input changed a way's look, and how far the ways have gone over to it (0 … 1). */
+    waysChanged(): boolean { const c = wayMoved; wayMoved = false; return c; },
+    ways(k: number): void { tU.uWayK.value = k; },
     /** 2026-12-19 (owner, evening): the ownership look (the chosen one; the study harness sets others through `__m3OwnLook`). */
     ownLook(l: OwnLook): void { const u = ownUniforms(l); tU.uOwnNot.value = u.not; tU.uOwnMine.value = u.mine; tU.uGlowPx.value = u.glowPx; tU.uPlayer.value = u.player; },
     /** 2026-12-19 (owner, evening): the hovered region (and the one fading out), each with its opacity — its fields show more of their hue. */
@@ -365,7 +401,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       for (const t of tiles) t.mesh.geometry.dispose();
       fineMesh?.geometry.dispose(); hU.uHeightF.value?.dispose(); tU.uBordersF.value?.dispose(); tU.uIdsF.value?.dispose();
       terrainMat.dispose(); terrainSeed.geometry.dispose(); seaMat.dispose(); sea.geometry.dispose();
-      tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); tU.uOwn.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
+      tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); tU.uOwn.value?.dispose(); tU.uWayCells.value?.dispose(); tU.uWaySegs.value?.dispose(); tU.uWayState.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
       parent.remove(group);
     }
   };
@@ -374,67 +410,13 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
 /* -- Ribbons -------------------------------------------------------------------------------------------------------------------------- */
 
 const STYLE = { solid: 0, dash: 1, dot: 2 } as const;
-/** 2026-12-24 (order §5): the two path materials in the shader's style slot (paved: stone with a kerb and cobbles; trodden: earth). */
-const MATERIAL = { paved: 3, trodden: 4 } as const;
 
 /** Minimum width in px of a ribbon (strong ones stay readable from afar). */
-const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.material !== undefined ? Math.max(PATH_W.minPx, r.strength >= 0.9 && r.casing ? 3 : 0) : r.strength >= 0.9 ? 2.6 : 1.3);
-
-/**
- * 2026-12-24 (order §5) — is the ground at a point green (1: plain grass, or a field that is mine) or does it still show a group colour
- * (0)? Read once per vertex when the ribbons are rebuilt (never per frame), from the same raster and tints as the terrain shader.
- */
-function greenOf(m: M3Model): (x: number, y: number) => number {
-  const R = m.raster, inp = m.input, land = inp.palette.land;
-  const byKey = new Map(inp.regions.map((r) => [r.key, r] as const));
-  const own = R.fields !== undefined ? inp.own : undefined;
-  const green = new Uint8Array(R.leaves.length);
-  for (let k = 1; k < R.leaves.length; k += 1) {
-    const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
-    const plain = r === undefined || (r.tint[0] === land[0] && r.tint[1] === land[1] && r.tint[2] === land[2]);
-    const st = own?.state[k - 1];
-    green[k] = plain || st === 'held' || st === 'contested' ? 1 : 0;
-  }
-  return (x, y) => {
-    const i = Math.floor((x - R.x0) / R.texel), j = Math.floor((y - R.y0) / R.texel);
-    if (i < 0 || j < 0 || i >= R.w || j >= R.h) return 1;
-    const o = (j * R.w + i) * 4, leaf = R.ids[o]! + 256 * R.ids[o + 1]!;
-    return leaf === 0 ? 1 : green[leaf] ?? 1;
-  };
-}
-
-/**
- * 2026-12-25 (the sand of the photo, `m3Own.pathLook`) — THE TRODDEN SAND ON THE GROUND UNDER IT: on grass the sand is lighter than the
- * ground; where a region's colour is about as light as the sand itself (a pale or sandy region) the path keeps its hue and chroma and
- * takes the lightness it needs — SAND_GAP below that ground (above it on dark ground). Per vertex, from the same raster and tints as
- * `greenOf`; computed when the ribbons are rebuilt, never per frame.
- */
-function sandOf(m: M3Model, sand: Rgb, dark: boolean): (x: number, y: number) => Rgb {
-  const R = m.raster, inp = m.input, land = inp.palette.land;
-  const byKey = new Map(inp.regions.map((r) => [r.key, r] as const));
-  const [sL, sa, sb] = oklab(sand), C = Math.hypot(sa, sb), h = ((Math.atan2(sb, sa) * 180) / Math.PI + 360) % 360;
-  const on = (ground: Rgb): Rgb => {
-    const gL = oklab(ground)[0];
-    if (Math.abs(sL - gL) >= SAND_GAP) return sand;
-    return oklch(Math.max(0.3, Math.min(0.9, dark ? gL + SAND_GAP : gL - SAND_GAP)), C, h);
-  };
-  const plain = on(grassColour(land, dark));
-  const at: Rgb[] = [plain];
-  for (let k = 1; k < R.leaves.length; k += 1) {
-    const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
-    at.push(r === undefined || (r.tint[0] === land[0] && r.tint[1] === land[1] && r.tint[2] === land[2]) ? plain : on(r.tint));
-  }
-  return (x, y) => {
-    const i = Math.floor((x - R.x0) / R.texel), j = Math.floor((y - R.y0) / R.texel);
-    if (i < 0 || j < 0 || i >= R.w || j >= R.h) return plain;
-    const o = (j * R.w + i) * 4, leaf = R.ids[o]! + 256 * R.ids[o + 1]!;
-    return at[leaf] ?? plain;
-  };
-}
+const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.strength >= 0.9 ? 2.6 : 1.3);
 
 export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }, order = 2) {
   /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
-  const rU = { uPxK: { value: 0.001 }, uFade: fade, uKerb: { value: [0.7, 0.7, 0.7] }, ...hU };
+  const rU = { uPxK: { value: 0.001 }, uFade: fade, ...hU };
   const mat = new ShaderMaterial({
     vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, uniforms: { ...U, ...rU }, transparent: true, depthWrite: false,
     /* r9: both faces — a strip's winding follows the direction it was drawn in; with back faces culled half the ways (Start's roads,
@@ -453,9 +435,7 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
   return {
     mesh,
     update(m: M3Model, pal: M3Palette): void {
-      /* 2026-12-24: the raster and the ownership too — a path steps back where the ground shows group colours (`greenOf`). */
-      { const L = pathLook(pal.dark); rU.uKerb.value = [0, 1, 2].map((i) => L.kerb[i]! / Math.max(1, L.paved[i]!)); }
-      const sig: unknown[] = [m.input.ribbons, m.terrain, m.raster, m.input.own?.key ?? '', m.input.regions];
+      const sig: unknown[] = [m.input.ribbons, m.terrain];
       if (Array.isArray(key) && sig.every((v, i) => (key as unknown[])[i] === v)) return;
       key = sig;
       const T = m.terrain;
@@ -464,15 +444,7 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
       const pos: number[] = [], side: number[] = [], style: number[] = [], col: number[] = [], along: number[] = [], idx: number[] = [];
       const order = [...m.input.ribbons].sort((a, b) => a.rank - b.rank);
       const casing = mixRgb(pal.surface, pal.floor, 0.3);
-      let green: ((x: number, y: number) => number) | null = null;
-      let sandAt: ((x: number, y: number) => Rgb) | null = null;
-      const sand = pathLook(pal.dark).trodden;
       const strip = (r: M3Ribbon, c: Rgb, width: number, strength: number, sty: number, lift: number, mp: number) => {
-        const onTint = r.onTint;
-        if (onTint !== undefined && green === null) green = greenOf(m);
-        /* The trodden sand itself (not its casing) takes its lightness from the ground under it. */
-        const sandy = r.material === 'trodden' && c === r.colour;
-        if (sandy && sandAt === null) sandAt = sandOf(m, sand, pal.dark);
         /* Resample the polyline every half grid cell (it follows the terrain). */
         const p = r.points;
         const pts: number[] = [];
@@ -496,9 +468,8 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
           for (const sd of [-1, 1]) {
             pos.push(x, lift, -y);
             side.push(nx, ny);
-            style.push(sty, width, onTint === undefined || green === null ? strength : strength * (onTint + (1 - onTint) * green(x, y)), sd);
-            const cc = sandy ? sandAt!(x, y) : c;
-            col.push(cc[0] / 255, cc[1] / 255, cc[2] / 255, mp);
+            style.push(sty, width, strength, sd);
+            col.push(c[0] / 255, c[1] / 255, c[2] / 255, mp);
             along.push(dist);
           }
           if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);
@@ -506,9 +477,9 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
       };
       for (const r of order) {
         const lift = 0.6 + r.rank * 0.05;
-        /* 2026-12-24: a path's casing is its edge (the chosen path's light one, the shown way's gold); a material lies as strong as said. */
+        /* 2026-12-24: a trace's casing is its edge (the chosen one's light one, the shown way's gold). */
         if (r.casing) strip(r, r.edge ?? casing, r.width + 2.6, 0.9 * Math.max(0.5, r.strength), STYLE.solid, lift - 0.02, minPx(r) + 1.6);
-        strip(r, r.colour, r.width, r.material !== undefined ? r.strength : 0.35 + 0.65 * r.strength, r.material !== undefined ? MATERIAL[r.material] : STYLE[r.style], lift, minPx(r));
+        strip(r, r.colour, r.width, 0.35 + 0.65 * r.strength, STYLE[r.style], lift, minPx(r));
       }
       geo.dispose();
       const g = new BufferGeometry();

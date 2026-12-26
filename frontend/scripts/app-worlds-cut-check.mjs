@@ -9,7 +9,9 @@
  *   5. a cut of a cut, with a third world that names things of the first;
  *   6. joining: equal names for different things, a copy that was changed;
  *   7. 600 towers, 6 000 questions, 8 regions, 20 stories, 10 laboratories, 5 learners;
- *   8. dice: other worlds, other learners, other choices (`seeds`).
+ *   8. dice: other worlds, other learners, other choices (`seeds`);
+ *   9. afterwards: what a learner deletes or changes, old addresses, what can be chosen, which base may not be deleted.
+ * Carrying it out (`run.ts`) is checked against a real service; its page in `app-worlds-cut-page-check.mjs`.
  *
  *   node scripts/app-worlds-cut-check.mjs                all of it (in 8 three worlds)
  *   node scripts/app-worlds-cut-check.mjs small          without 7
@@ -35,6 +37,12 @@ await build({
     export * from './cogita/worlds/cut/preview';
     export * from './cogita/worlds/cut/from';
     export * from './cogita/worlds/cut/refs';
+    export * from './cogita/worlds/cut/choose';
+    export * from './cogita/worlds/cut/records';
+    export { leadOn, ledTrail, movedFrom, emptied, neededBy, stands, standsNow } from './cogita/worlds/leadOn';
+    export { along, fromSign } from './cogita/worlds/cut/along';
+    export { backHere, originOf } from './cogita/worlds/cut/fromLearner';
+    export { readWithOld } from './cogita/worlds/proofs';
     export { memoryBase, MemoryStore } from './cogita/memoryBase';
     export { CogitaLibrary, readSettings } from './cogita/store';
     export { setClassView } from './cogita/classes/subWorld';
@@ -428,6 +436,97 @@ ok('joined again: as the two, and as the one before');
   }
   assert.equal(differ, 0);
   ok('one name for two things, or a copy that was changed: stopped and listed; after joining every entry says what it said');
+}
+
+/* == 9. Afterwards ============================================================================================================================ */
+
+{
+  /* A base that was never cut nor joined: nobody is asked anything, and nothing is another than before all this. */
+  {
+    const own = [...five[2].values()][0], nobody = () => { throw new Error('asked'); }, learner = { brings: null, holder: { kind: 'local' }, progress: own };
+    assert.equal(lib1.settingsEntry().data.from ?? lib1.settingsEntry().data.before ?? lib1.settingsEntry().data.movedTo, undefined);
+    assert.equal(m.withFrom(own, { libraryId: HERE, from: [], others: new Map() }), own, 'the very same object');
+    await m.along(learner, lib1);
+    assert.equal(learner.brings, null, 'the learner of a base without "from" brings nothing');
+    assert.equal(m.fromSign(lib1), '');
+    assert.equal(await m.backHere(lib1, learner, nobody), undefined, 'and no answer is held back');
+    let reads = 0;
+    await m.readWithOld({ libraryId: HERE, from: [] }, HERE, null, async () => { reads += 1; return { answers: [], now: '' }; });
+    assert.equal(reads, 1, 'a neighbour is read once, as before');
+    for (const ref of [idNo(987654), '@nowhere']) { assert.equal(await m.leadOn(lib1, ref, nobody), null); assert.equal(await m.ledTrail(lib1, ['landscape', ref], nobody), null); assert.equal(m.stands(lib1, ref), false); assert.equal(await m.standsNow(lib1, ref, null), null); }
+    assert.equal(m.stands(lib1, w1.at('@mu/t1')), true);
+    assert.deepEqual(m.neededBy(lib1, [{ libraryId: HERE, name: 'x' }]), []);
+    ok('a base without "from": the same object, no question to anybody, nothing held back, no other address');
+  }
+
+  /* What is said since the cut goes before what the old world still holds. */
+  const t9 = w1.at('@mu/t9'), placed = `~placed.${t9}`, card = (await b1.cards('learn')).cards[0].key;
+  const from = m.readFrom(b1.settingsEntry().data);
+  const old = progress({ values: { [placed]: 5, '~award.first': 100, streak: 4 }, suspended: new Set([card]) });
+  const see = (own, rows = from, there = old) => m.withFrom(progress(own), { libraryId: b1.libraryId, from: rows, others: new Map([[HERE, there]]) });
+  assert.equal(see({}).values[placed], 5);
+  assert.ok(see({}).suspended.has(card));
+  assert.equal(see({ values: { [m.GONE + placed]: 9 } }).values[placed], undefined, 'deleted here: gone, though the old world still has it');
+  assert.equal(see({ values: { [m.GONE + placed]: 9, [placed]: 7 } }).values[placed], 7);
+  assert.equal(see({ values: { [m.GONE + m.offKey(card)]: 9 } }).suspended.has(card), false, 'a card asked again stays asked');
+  assert.equal(see({ values: { '~award.first': 300 } }).values['~award.first'], 100, 'an award keeps its first day');
+  const whole_ = [{ ...from[0], whole: true }];
+  assert.equal(see({ values: { [placed]: 3 } }, whole_).values[placed], 5, 'joined in whole: a thing that lived there has the word it had there');
+  assert.equal(see({ values: { [placed]: 3 } }).values[placed], 3, 'cut out of it: the word said here');
+  const once = see({ values: { [placed]: 3 } });
+  assert.deepEqual(m.withFrom(once, { libraryId: b1.libraryId, from, others: new Map([[HERE, old]]) }).values, once.values, 'twice is as once');
+  ok('deleted, changed, asked again since the cut: that counts, and the old world cannot bring it back');
+
+  /* An old address leads on: after one cut, after two, after joining; into a closed world it leads nowhere. */
+  const worlds = (list) => { const by = new Map([...list].map((l) => [l.libraryId, l])); return (id) => Promise.resolve(by.get(id) ?? null); };
+  const open = worlds(cut1.libs.values());
+  assert.deepEqual(m.movedFrom(a1), [b1.libraryId]);
+  assert.deepEqual(m.movedFrom(lib1), []);
+  for (const id of plan1.towers.there) for (const ref of [id, `@${lib1.entry(id).data._ref}`]) { const to = await m.leadOn(a1, ref, open); assert.deepEqual([to?.lib.libraryId, to?.id], [b1.libraryId, id]); }
+  assert.equal(await m.leadOn(a1, t9, () => Promise.resolve(null)), null, 'who may not read the new world');
+  assert.equal(await m.leadOn(a1, idNo(987654), open), null, 'what was never there');
+  assert.deepEqual(await m.ledTrail(a1, ['landscape', t9], open), { libraryId: b1.libraryId, trail: ['landscape', t9] });
+  assert.equal(await m.ledTrail(a1, ['landscape', plan1.towers.here[0]], open), null, 'what stayed stays');
+  const plan2 = await m.planCut(b1, { name: 'Roads', handle: 'roads', towers: small.facts.regions[1].slice(4).map(w1.at) }, { name: 'Rivers', at: '2026-12-26T11:59:20.000Z' });
+  const twice = m.applyPlan([...cut1.libs.values()], plan2), far = plan2.towers.there[0];
+  const at2 = worlds([...cut1.libs.values(), ...twice.values()]);
+  assert.equal((await m.leadOn(a1, far, at2))?.lib.libraryId, plan2.there.id, 'cut twice');
+  assert.equal(m.emptied(a1), false);
+  const left = back1.libs.get(b1.libraryId), again = worlds(back1.libs.values());
+  assert.equal(m.emptied(left), true);
+  assert.deepEqual(await m.ledTrail(left, ['landscape', t9], again), { libraryId: HERE, trail: ['landscape', t9] });
+  assert.deepEqual(await m.ledTrail(left, [], again), { libraryId: HERE, trail: [] });
+  assert.equal(await m.ledTrail(left, [], () => Promise.resolve(null)), null);
+  for (const [copy, of] of join1.lists.together) { const to = await m.leadOn(left, copy, again); if (left.libraryId === b1.libraryId && b1.store.own(copy) !== undefined && back1.libs.get(HERE).store.own(of) !== undefined) assert.deepEqual([to?.lib.libraryId, to?.id], [HERE, of], 'a copy that fell together again'); }
+  ok('an old address leads on after one cut, after two and after joining; nowhere, where one may not read');
+
+  /* Which base may not be deleted: the answers from before the cut lie in the old one, the common one holds what both share. */
+  const bases = [[HERE, 'Made up'], [b1.libraryId, 'Rivers'], [idNo(4), 'Else']].map(([libraryId, name]) => ({ libraryId, name }));
+  assert.deepEqual(m.neededBy(a1, bases), ['Rivers']);
+  assert.deepEqual(m.neededBy(left, bases), ['Made up']);
+  assert.deepEqual(m.neededBy(cut1.libs.get(plan1.common.id), bases).sort(), ['Made up', 'Rivers']);
+  assert.deepEqual([m.neededBy(lib1, bases), m.neededBy(b1, bases), m.neededBy(a1, bases.slice(2))], [[], [], []]);
+  ok('a base others still need says which ones');
+
+  /* What can be chosen, and the choice as towers. */
+  const all = m.choosablesOf(await m.readForCut(lib1));
+  assert.deepEqual([all.towers.length, all.regions.length], [24, 3]);
+  assert.deepEqual([...new Set(all.regions.flatMap((r) => r.towers))].length, 24);
+  const red = w1.at('@mu/tag/red'), top = all.tags.find((t) => t.key === w1.at('@mu/tag/all'));
+  assert.deepEqual([...top.inside.find((t) => t.key === red).towers].sort(), [2, 10, 11, 12].map((i) => w1.at(`@mu/t${i}`)).sort());
+  assert.deepEqual(m.towersOf(all, new Set(['h:1'])).sort(), [...plan1.towers.there].sort());
+  assert.equal(m.towersOf(all, new Set([top.key])).length, 6);
+  assert.deepEqual(m.towersOf(all, new Set()), []);
+  const asTowers = await m.planCut(lib1, { name: 'Rivers', handle: 'rivers', towers: m.towersOf(all, new Set(['h:1'])) }, { name: 'Made up', at: CUT_AT, newIds: plan1.newIds });
+  assert.deepEqual(asTowers.moves, plan1.moves);
+  ok('regions and topics to choose, each with its towers; the choice as towers makes the same plan');
+
+  /* The record: what is written down, and what is still open. */
+  const record = (state) => { const x = new m.MemoryStore(HERE, AREA, true); x.adopt([...lib1.store.all(), { id: plan1.record.id, kind: 'importlog', version: 1, data: { ...plan1.record.data, state } }]); return { store: x }; };
+  assert.deepEqual(['planned', 'moved', 'done'].map((s) => m.unfinished(record(s))?.state), ['planned', 'moved', undefined]);
+  const [r] = m.recordsOf(record('planned'));
+  assert.deepEqual([r.what, r.newIds, r.there.id], ['cut', plan1.newIds, plan1.there.id]);
+  ok('the record in the old base says what was begun, with the ids it was planned with');
 }
 
 /* == 7. 600 towers ============================================================================================================================== */

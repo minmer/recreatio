@@ -164,6 +164,9 @@ function segAt(o: Owner, s: number): number {
 
 const ck = (gx: number, gy: number): number => (gx + 32768) * 65536 + (gy + 32768);
 
+/** Strands that end closer than this to each other meet (far less than a way is wide). */
+const JOIN = 0.5;
+
 export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObstacle[] = []): Trails {
   const t0 = now();
   const n = paths.length;
@@ -389,13 +392,32 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
     }
     return { cuts, ids };
   });
-  /* 7. Per path its strands in order and its drawn line (the strands' own points: shared stretches coincide exactly). */
+  /*
+    7. Per path its strands in order and its drawn line (the strands' own points: shared stretches coincide exactly).
+    2026-12-26 (the owner's pictures: a way breaks off and goes on a little further) — a path may change from one trail straight to another
+    with no stretch of its own between them: its line went on, but no strand lay there. That stretch is a strand too (`joins`, one for all
+    paths that step over between the same two points), so the strands of a path always meet.
+  */
+  const joins = new Map<string, { readonly id: number; readonly members: number[] }>();
+  const joinAt = (k: number, ax: number, ay: number, bx: number, by: number): number => {
+    const a = `${ax},${ay}`, b = `${bx},${by}`, key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    let j = joins.get(key);
+    if (j === undefined) { j = { id: strands.length, members: [] }; joins.set(key, j); strands.push({ points: [ax, ay, bx, by], members: j.members }); }
+    if (!j.members.includes(k)) j.members.push(k);
+    return j.id;
+  };
   const route: number[][] = [], drawn: number[][] = [], breaks: number[][] = [];
   for (let k = 0; k < n; k += 1) {
     const list: number[] = [], line: number[] = [], cut: number[] = [];
     const add = (id: number, reverse: boolean) => {
-      if (list[list.length - 1] !== id) { if (line.length >= 4) cut.push(line.length / 2 - 1); list.push(id); }
       const p = strands[id]!.points;
+      const fx = p[reverse ? p.length - 2 : 0]!, fy = p[reverse ? p.length - 1 : 1]!, lx = line[line.length - 2], ly = line[line.length - 1];
+      if (list[list.length - 1] !== id && lx !== undefined && ly !== undefined && Math.hypot(fx - lx, fy - ly) > JOIN) {
+        if (line.length >= 4) cut.push(line.length / 2 - 1);
+        list.push(joinAt(k, lx, ly, fx, fy));
+        line.push(fx, fy);
+      }
+      if (list[list.length - 1] !== id) { if (line.length >= 4) cut.push(line.length / 2 - 1); list.push(id); }
       const step = (px: number, py: number) => { if (line.length >= 2 && Math.abs(px - line[line.length - 2]!) + Math.abs(py - line[line.length - 1]!) < 1e-6) return; line.push(px, py); };
       if (!reverse) for (let i = 0; i + 1 < p.length; i += 2) step(p[i]!, p[i + 1]!);
       else for (let i = p.length - 2; i >= 0; i -= 2) step(p[i]!, p[i + 1]!);

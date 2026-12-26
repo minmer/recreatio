@@ -220,7 +220,7 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
         const ask = asking.current;
         const where = async (from: From) => targetFor(parts?.addition ?? lib, holder, ask === undefined ? override : await ask(from) ?? override, from);
         if (parts !== undefined && joined !== null) {
-          const there = async (from: From) => targetFor(parts.home, holder, parts.homeWrites === true ? undefined : await (await import('./classes/classes')).classOfBase(parts.home.libraryId, from), from);
+          const there = async (from: From) => targetFor(parts.home, holder, parts.homeWrites === true ? undefined : await (await import('./worlds/leadOn')).classFor(parts.home, from), from);
           joined.aimHome(there('service'), holder.kind === 'role' ? there('kept') : undefined).catch((e: unknown) => {
             if (alive) { setHeld(null); setFailed(e instanceof Error ? e.message : t('cogitaData.holders.loadFailed')); setLoading(null); }
           });

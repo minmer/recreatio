@@ -8,6 +8,7 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 
 import { useMotion } from '../../../ui/motion';
+import { softEdges } from '../../../ui/softEdges';
 import { hueOf } from '../map3d/m3Guardians';
 import { hubShape } from '../regions/hubShape';
 import { weakMotion } from '../regions/mapFeel';
@@ -48,7 +49,7 @@ export function RunArena(p: Omit<Parameters<typeof WorldRun>[0], 'onTell' | 'pla
           </Suspense>
         )}
       </div>
-      <div className="rg-run rg-duel-card"><div className="cg-ch-frame"><WorldRun {...run} placed onTell={tell} /></div></div>
+      <div ref={softEdges} className="rg-run rg-duel-card wk-edges"><div className="cg-ch-frame"><WorldRun {...run} placed onTell={tell} /></div></div>
     </section>
   );
 }

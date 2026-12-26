@@ -59,7 +59,9 @@
     "bannerExplore": "Explore on your own — the teacher placed you here",
     "lookBack": "Back to the teacher",
     "bannerPath": "On your own from the teacher’s slide — go forward and back as you like",
-    "roomSending": "your answer is on its way…"
+    "roomSending": "your answer is on its way…",
+    "roomKept": "not connected — your answer is kept",
+    "kept": "Your answer is kept on this device and is sent as soon as you are connected again."
   },
   "console": {
     "start": "Lead the class live",

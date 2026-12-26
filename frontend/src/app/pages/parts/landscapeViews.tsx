@@ -37,7 +37,7 @@ const LandscapeView = later(() => import('../../cogita/LandscapeView').then((m) 
 
 export function LandscapeModuleView({ config, ctx }: { config: LandscapeConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.views[0]);
   const scope = scopeOf(ctx.moduleId);
   const [state, setState] = useScope(scope);
   /* Wählt die Seite oben einen Eintrag dieser Baza, wählt ein Klick dort — sonst öffnet er sich hier. */

@@ -59,7 +59,7 @@
  */
 
 import { knownAt } from './evidence';
-import { toneOf, type TowerPhase, type TowerState } from './towers';
+import { toneOf, toneOfGroup, type TowerPhase, type TowerState } from './towers';
 import { coverClosure, gaveKey, type ModelState, type ModelWorld } from './world';
 
 /* -- Shapes ------------------------------------------------------------------------------------------------------------------- */
@@ -249,6 +249,44 @@ function lifeIn(w: ChallengeWorld, target: ChallengeTarget, state: ModelState, t
 export function takenOf(w: ChallengeWorld, cs: Pick<ChallengeState, 'target' | 'base' | 'outs'>, tower: string): number {
   const known = cs.target.kind === 'repeat' ? 0 : Math.max(0, oneEach(w, groupsOf(w, tower)).length - lifeOf(w, cs.base, tower).length);
   return known + (cs.outs.get(tower) ?? 0);
+}
+
+/**
+ * 2026-12-26 (the owner: "if there is a tower with questions to repeat there should be the possibility to repeat them") — WHAT A WON TOWER HAS
+ * TO REPEAT NOW, asked at the tower itself (its box, its page), from the one measure and the same numbers as its circle: every question
+ * group due (10 – 100 %), also one won without an answer (a credit, a covered question) and one the paths count as known through what
+ * builds on it; and every group sunk below 10 % that the learner has answered. What was never known stays for "conquer fully". Not won:
+ * nothing here (the map's review rule speaks, `wmViews.dueOf`, as in the repetition of a region and of the whole world).
+ */
+export function repeatAt(state: ModelState, w: ChallengeWorld, tower: string): readonly string[] {
+  const now = state.now;
+  if (state.towers.get(tower)?.conquered !== true) return [];
+  return groupsOf(w, tower).filter((g) => {
+    const s = state.groups.get(g);
+    if (s === undefined || (s.held !== null && s.held.firmUntil > now)) return false;
+    return s.answered || knownAt(s, now);
+  });
+}
+
+/**
+ * 2026-12-26 (the owner: "the colour … is referring to the knowness and is gradual from red by yellow to green") — THE DOTS OF A GUARDIAN IN A
+ * REPETITION, as many as his lights and what was put out: first the questions due at the start, the best known first — each in the
+ * colour of how well it is known (0 red … 1 green, without steps; answered right in this round: 1, answered wrong: 0); then what came
+ * back with wrong answers (put out: 1, held: 0). Each keeps its place through the round. `null`: a conquest (his dots are red and green).
+ */
+export function repeatDots(w: ChallengeWorld, cs: Pick<ChallengeState, 'target' | 'base' | 'outs' | 'guardians' | 'missed'>, tower: string): readonly number[] | null {
+  const g = cs.guardians.get(tower);
+  if (cs.target.kind !== 'repeat' || g === undefined) return null;
+  const now = cs.base.now, wrong = new Set([...cs.missed.values()].flat());
+  const tone = (k: string): number => (wrong.has(k) ? 0 : toneOfGroup(cs.base.groups.get(k)?.held, now));
+  const held = g.lights.filter((l) => !l.warm).map((l) => l.group);
+  const due = lifeIn(w, cs.target, cs.base, tower).map((k) => ({ k, at: toneOfGroup(cs.base.groups.get(k)?.held, now) })).sort((a, b) => b.at - a.at).map((x) => x.k);
+  const dots = due.map((k) => (held.includes(k) ? tone(k) : 1));
+  for (const k of held) if (!due.includes(k)) dots.push(tone(k));
+  const out = Math.max(0, (cs.outs.get(tower) ?? 0) - due.filter((k) => !held.includes(k)).length);
+  for (let i = 0; i < out; i += 1) dots.push(1);
+  for (const l of g.lights) if (l.warm) dots.push(0);
+  return dots;
 }
 
 /** 2026-12-25 — how many questions a repetition round of these due groups asks at least (the same fact once). */

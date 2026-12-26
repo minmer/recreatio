@@ -46,7 +46,7 @@ const entries = {
   island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
   layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`,
   hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`, labMark: `${W}labMark.ts`,
-  banner: `${W}map3d/m3Banner.ts`, rgBanner: `${W}regions/rgBanner.ts`
+  banner: `${W}map3d/m3Banner.ts`, rgBanner: `${W}regions/rgBanner.ts`, ways: `${W}regions/rgWays.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -54,7 +54,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO, LM, BN, RB] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO, LM, BN, RB, WY] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -664,9 +664,11 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   /* Owner 2026-12-19 (evening, point 3): above a deepest region every tower is small and equal (FLAT); the work heights only inside the
      focused deepest region (was: every tower full at every level). The terrain stays constant (app-wm-3d-check). */
   /* 2026-12-23 (owner): a laboratory stands like a tower — drawn at the island as the towers are, and as little tappable. */
-  check('level 0 (island): towers small and equal, no roads / junctions / free symbols (only hub satellites, and the laboratories standing like towers: not tappable) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
+  /* 2026-12-26 (the owner: "all the paths are staying for all time. It isn't changing"): every road at every level, the island too (was: none there). */
+  check('level 0 (island): towers small and equal, no lane coloured, no junctions / free symbols (only hub satellites, and the laboratories standing like towers: not tappable) / routes, every road there, nothing but regions and hubs tappable, no tower names', [
     L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.filter((b) => b.hub === undefined && b.kind !== 'lab').length, L0.buildings.filter((b) => b.kind === 'lab').map((b) => `${b.id}:${b.pick}`).sort(), L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
-  ], [0, [RD.FLAT], 0, 0, 0, ['ws1:false', 'ws2:false', 'ws3:false'], 0, 0, null, false, 0]);
+  ], [0, [RD.FLAT], 0, 0, 0, ['ws1:false', 'ws2:false', 'ws3:false'], 0, isl.roads.length, null, false, 0]);
+  check('roads: the same at every level and for every choice; walked where the learner has conquered the tower they lead to (a laboratory\'s: come from)', choices.every((c) => { const l = layerFor(c); return l.roads.length === isl.roads.length && l.roads.every((r) => (r.walked === true) === conq250(r.key.startsWith('lab:') ? r.from : r.to)); }), true);
   /* r9: no connectors drawn (the arrows between regions did nothing); the island still computes them. */
   check('level 0: every top region named with a badge, no connector arrows drawn (the island still knows its connectors)', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.length, isl.connectors.filter((x) => x.parent === null).length > 0], [[...tops].sort(), true, 0, true]);
   const fitS = Math.min(390, 520) / (2 * ext.radius);
@@ -713,9 +715,9 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const sib = new Set(bigLeaf.parent === null ? [] : isl.map.nodes.get(bigLeaf.parent).towers);
   const inLeaf = new Set(bigLeaf.towers);
   const laneTouches = [...L2.lanesShown].every((sid) => { const s = lines250.sections.get(sid); return inLeaf.has(V.endTower(lines250, s.from)) || inLeaf.has(V.endTower(lines250, s.to)); });
-  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, all others small; every road drawn faintly (none strong) and tappable; every tower tappable (evening: another region's tower switches in one click); free labs low buildings (labs on hubs are satellites)`, [
+  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, all others small; no lane coloured (the ways lie there as everywhere) and tappable; every tower tappable (evening: another region's tower switches in one click); free labs low buildings (labs on hubs are satellites)`, [
     L2.level, vals(L2, bigLeaf.towers), vals(L2, [...sib].filter((id) => !inLeaf.has(id))), vals(L2, ids250.filter((id) => !sib.has(id) && !inLeaf.has(id))),
-    L2.faintLanes && L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick && b.hub === undefined).every((b) => b.low3d === (b.kind === 'lab'))
+    L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick && b.hub === undefined).every((b) => b.low3d === (b.kind === 'lab'))
   ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.FLAT] : [], [RD.FLAT], true, true, true, [...ids250].sort(), true]);
   check('level 2: a junction shown only on the region\'s own roads; help loops only for the chosen tower', [[...L2.junctionsShown].every((j) => inLeaf.has(V.endTower(lines250, lines250.junctions.get(j).from))), V.viewScene(baseScene, isl, ext, lines250, null).loops.length], [true, 0]);
   check('levels: the stagger order runs outward from the focus (nearest first)', (() => { const ks = [...L2.heights.keys()]; const c = isl.areas.get(bigLeaf.key).at; const d = (id) => Math.hypot(isl.pos.get(id)[0] - c[0], isl.pos.get(id)[1] - c[1]); return d(ks[0]) <= d(ks[ks.length - 1]); })(), true);
@@ -847,6 +849,20 @@ for (const n of [12, 40]) {
   console.log(`info stability on other worlds (seeds 3, 11, 21, 31, 41): ${perSeed.join(', ')} of 250 towers moved more than 4 cells`);
 }
 
+/* 2026-12-26 (the owner's pictures: ways that break off and go on a little further): in worlds with many stories a path changed from one trail
+   straight to another with nothing laid between (8–29 places, up to 156 units). The strands of every path meet, and its line is theirs. */
+for (const [places, stories, seed] of [[160, 40, 3], [300, 60, 7]]) {
+  const b0 = F.generatedWorld({ places, stories, seed }), w0 = G.readWorld(b0), T = IS.islandFresh(w0, L.linesOf(w0, b0.flows), inputOf(w0), []).trails;
+  const pt = (p, i) => `${p[i]},${p[i + 1]}`, laid = new Set();
+  for (const { points: p } of T.strands) for (let i = 2; i + 1 < p.length; i += 2) { laid.add(`${pt(p, i - 2)}|${pt(p, i)}`); laid.add(`${pt(p, i)}|${pt(p, i - 2)}`); }
+  let gaps = 0, own = 0;
+  T.drawn.forEach((p, k) => {
+    for (let i = 2; i + 1 < p.length; i += 2) if (Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) > 0.5 && !laid.has(`${pt(p, i - 2)}|${pt(p, i)}`)) gaps += 1;
+    if (T.route[k].every((id) => T.strands[id].members.includes(k))) own += 1;
+  });
+  check(`trails: ${places} towers, ${stories} stories — every stretch of every path (${T.drawn.length}) is laid by a strand that knows the path`, [gaps, own], [0, T.drawn.length]);
+}
+
 /* Time: the island (built once per input) and the region overlay of one frame. */
 for (const n of [250, 600]) {
   const w = generated(n);
@@ -862,6 +878,7 @@ for (const n of [250, 600]) {
   const ctx = fakeCtx();
   const e = V.islandExtent(last);
   const frame = [];
+  const ways = WY.groundWaysOf({ lanes: [], trails: { strands: last.trails.strands, laneTrail: [] } }, lay.roads, new Set());
   const radius = new Map(lay.areas.map((a) => [a.key, a.radius]));
   const parentR = lay.edges.map((x) => (x.parent === null ? Infinity : radius.get(x.parent) ?? Infinity));
   const boxes = lay.edges.map((x) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < x.points.length; i += 2) { x0 = Math.min(x0, x.points[i]); x1 = Math.max(x1, x.points[i]); y0 = Math.min(y0, x.points[i + 1]); y1 = Math.max(y1, x.points[i + 1]); } return [x0, y0, x1, y1]; });
@@ -869,7 +886,7 @@ for (const n of [250, 600]) {
     const v = camAt(e.cx, e.cy, s);
     const t0 = performance.now();
     RD.drawBorders(ctx, v, lay, parentR, boxes, [-1e9, -1e9, 1e9, 1e9], ink);
-    RD.drawRoads(ctx, v, lay, ink);
+    RD.drawWays(ctx, v, ways, ink, { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 });
     RD.drawMarks(ctx, v, lay, new Map(lay.areas.map((a) => [a.key, RD.nameShown(a, s)])), ink, 390, 520);
     RD.planNames(ctx, v, lay, 390, 520);
     frame.push(performance.now() - t0);
@@ -954,8 +971,8 @@ for (const n of [250, 600]) {
   console.log(`info example: ${world.places.size} towers, ${data.map.regions.length} top regions (${data.map.sources.join(' › ')}), ${data.island.anchors.size} anchors: ${[...data.island.anchors.values()].map((s) => `${s.kind}=${s.form}`).join(' ')}`);
   const state = M.stateOf(world, lines, M.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
   const nameOf = (id) => world.entries.get(id)?.label ?? id;
-  const html = (initial, mapCheck = false) => M.renderToStaticMarkup(M.createElement(M.MapView, {
-    data, world, lines, state, t: M.t, nameOf, lineColour: new Map(), pillarWidth: 1, heightScale: 1, buttons: () => [], canLearn: true,
+  const html = (initial, mapCheck = false, more = {}) => M.renderToStaticMarkup(M.createElement(M.MapView, {
+    ...more, data, world, lines, state, t: M.t, nameOf, lineColour: new Map(), pillarWidth: 1, heightScale: 1, buttons: () => [], canLearn: true,
     act: { review: () => undefined }, goal: null, levels: 3, mapCheck, under: null, initial, teacher: true,
     routeLink: (to, id, lesson) => (lesson ? (to === 'self' ? `#/zajecia/${id}/sam` : `#/zajecia/${id}`) : to === 'self' ? `#/odcinki/${id}` : null)
   }));
@@ -989,6 +1006,10 @@ for (const n of [250, 600]) {
     /data-rg-more="story"[^>]*data-rg-route-kind="lesson"/.test(panels.lesson), panels.lesson.includes(`href="#/zajecia/${les?.id}/sam"`), panels.lesson.includes(`href="#/zajecia/${les?.id}"`),
     /data-rg-more="story"[^>]*data-rg-route-kind="episode"/.test(panels.story), panels.story.includes(`href="#/odcinki/${story.id}"`), panels.story.includes('data-rg-lead-class') && (data.leadBy.has(story.id) || panels.story.includes('data-rg-lead-none'))
   ], [true, true, true, true, true, true]);
+  { /* 2026-12-26 (COGITA-ORDER F5): while the map leads a class, a story offers "Teach this story" — a class session, which leads itself, does not. */
+    const teach = { teachStory: () => undefined }, inBox = boxOf(html(at0.story, false, teach)), onPage = html({ ...at0.story, more: true }, false, teach);
+    check('teach this story: in the box of a story (still at most three buttons) and on its page, not for a class session and not without leading', [inBox.html.includes(`data-rg-teach="${story.id}"`), inBox.buttons <= 3, onPage.includes(`data-rg-teach="${story.id}"`), onPage.includes('data-rg-lead-none'), [html(at0.lesson, false, teach), html({ ...at0.lesson, more: true }, false, teach), boxes.story.html, panels.story].some((h) => h.includes('data-rg-teach'))], [true, true, true, false, false]);
+  }
   const homeR = data.map.regions.find((r) => r.towers.some((t) => les?.stations.some((x) => x.tower === t))) ?? data.map.regions[0];
   const rp = html({ at: homeR.key, regionPanel: true, more: true });
   check('region page: "Lessons and episodes" lists every route through it (one kind), a writer can mark today\'s lesson', [rp.includes(M.t('cogitaRegions.region.routes')), /data-rg-route-kind="lesson"/.test(rp), /data-rg-today=/.test(rp)], [true, true, true]);
@@ -1057,7 +1078,8 @@ for (const n of [250, 600]) {
   check('chosen tower: the chain mark — the whole foundation, its dependants, ONE way, helpers by state (≤ 36, counts = foundation)', [cm !== null, cm.links.filter((l) => l.up).length === builds250(deep).filter((id) => isl.pos.has(id)).length, cm.links.filter((l) => l.way).length === wayIds.ids.length - 1 + (wayIds.fromStart ? 1 : 0), cm.helpers.length <= EF.HELPERS_MAX, cm.counts.full + cm.counts.half + cm.counts.hollow === EF.chainOf(deep, needs250, builds250).below.filter((id) => isl.pos.has(id)).length], [true, true, true, true, true]);
   check('chosen tower: everything outside its chain and dependants fades; the tower and its foundation stay', [LT.dimmed.has(deep), EF.chainOf(deep, needs250, builds250).below.some((id) => LT.dimmed.has(id))], [false, false]);
   check('ready to attack: the layer marks exactly the ready towers', [...LT.attackable], [ids250[0]]);
-  check('roads: faint at levels 1–2, not at the island', [layerFor({}).faintLanes, layerFor({ at: isl.map.regions[0].key }).faintLanes, LT.faintLanes], [false, true, true]);
+  /* 2026-12-26: a way has no strength of its own any more — neither level, focus nor a chosen tower fades or colours one. */
+  check('roads: nothing fades a way (no path fade in the landscape), a chosen tower colours none', [layerFor({}), layerFor({ at: isl.map.regions[0].key }), LT].map((l) => [l.pathFade === undefined, l.lanesShown.size, l.dimLanes]), [[true, 0, null], [true, 0, null], [true, 0, null]]);
   const LR = layerFor({ at: homeOf({ kind: 'story', id: 'ep1' }), item: { kind: 'story', id: 'ep1' } });
   check('routes: every coloured line knows whether it carries its own start sign (none twice where a harbour already stands)', [LR.routes.length > 0, LR.routes.every((r) => typeof r.sign === 'boolean')], [true, true]);
 }
@@ -1213,11 +1235,12 @@ for (const n of [250, 600]) {
   /* Evening 2026-12-19 (owner, point 4): every hub at every level — the focused one most (emph 2), its path and children less (1), the
      rest quiet (0, dim); never hidden. */
   const emphOf = (l) => Object.fromEntries(l.hubs.map((h) => [h.key, h.emph]));
-  check('layer: hubs shown — every hub at every level (never hidden); the island: Start most, the group hubs second; a group: itself most, Start and its 3 parts second; a region of towers: itself most (focused, spokes to its towers)', [
+  check('layer: hubs shown — every hub at every level (never hidden); the island: Start most, the group hubs second; a group: itself most, Start and its 3 parts second; a region of towers: itself most (focused; its spokes only in the station look)', [
     l0.hubs.length === isl.hubs.size && l1.hubs.length === isl.hubs.size && l2.hubs.length === isl.hubs.size, emphOf(l0)[HB.WORLD_HUB], Object.entries(emphOf(l1)).filter(([, e]) => e >= 1).map(([k, e]) => k + ':' + e).sort(), emphOf(l2)[keyOf.get('Węgiel i skały')], l2.hubs.filter((h) => h.focused).map((h) => [h.key, h.spokes.length])
-  ], [true, 2, [HB.WORLD_HUB + ':1', 'h:1:2', 'h:1/h:0:1', 'h:1/h:1:1', 'h:1/h:2:1'].sort(), 2, [[keyOf.get('Węgiel i skały'), towersOf.get('Węgiel i skały').length]]]);
+  ], [true, 2, [HB.WORLD_HUB + ':1', 'h:1:2', 'h:1/h:0:1', 'h:1/h:1:1', 'h:1/h:2:1'].sort(), 2, [[keyOf.get('Węgiel i skały'), 0]]]);
   check('layer: things at a shown hub are satellites at every level (the island: Start\'s and the group hubs\' things); the laboratories stand like towers at every level, tappable inside the focus (2026-12-23)', [l0.buildings.filter((b) => b.hub !== undefined).map((b) => b.id).sort(), l1.buildings.some((b) => b.id === 'lab-woda' && b.hub === undefined && b.pick && b.low3d === false), l0.buildings.filter((b) => b.kind === 'lab').length, l0.buildings.some((b) => b.kind === 'lab' && b.pick)], [['ep-span'], true, labs.length, false]);
-  check('layer: docking lines only for the chosen lab (needs solid, uses dashed)', [l2.docks.length, L0(keyOf.get('Węgiel i skały'), { kind: 'lab', id: 'lab-mineraly' }).docks.map((d) => d.need)], [0, [true, true, false]]);
+  /* 2026-12-26: its roads lie on the grass for all time — no docking lines are laid over them in the landscape (the station look keeps them). */
+  check('layer: no docking lines in the landscape, a chosen laboratory changes none of the ways', [l2.docks.length, L0(keyOf.get('Węgiel i skały'), { kind: 'lab', id: 'lab-mineraly' }).docks.length], [0, 0]);
   check('layer: region tints at most 14 % (GROUP_TINT_MAX), whatever the conquest', l0.areas.every((a) => a.strength <= CO.GROUP_TINT_MAX + 1e-9), true);
 
   /* (d) Colours: the role table — every line / ring role against the ground ≥ 3 : 1; neighbouring roles ≥ 25 % apart in luminance. */

@@ -1,14 +1,14 @@
 /**
- * 2026-12-04 — GROSSE WELTKARTEN (`src/app/cogita/worldmap/wmLod.ts`, die Striche in `wmScene.ts`, ihre Töne in
- * `WorldPillars.tsx`), ohne Browser:
+ * 2026-12-04 — GROSSE WELTKARTEN (`src/app/cogita/worldmap/wmLod.ts`, der Stand der Wege in `wmScene.ts` und
+ * `regions/rgWays.ts`), ohne Browser:
  *   1. Spuren vereinfacht (nie mehr als die Toleranz neben der Linie, die Enden bleiben), die Stufe nach dem Zoom (unter einem
- *      halben Bildpunkt), der Anfang einer Linie in einem Gang;
+ *      halben Bildpunkt);
  *   2. das Raster der Strecken: dieselbe Spur wie die Suche über alle, Rahmen und Länge, die Randstücke wie `withRims`;
  *   3. das Rechteck des Bodens im Bild (jede Ecke des Schirms liegt darin), Weglassen ausserhalb;
  *   4. die Stufen der Säulen, die Namen der Scheiben, die Grenze hinaus (die eingepasste Welt liegt nie darunter), die Auflösung,
  *      die Grundlage und der Ausschnitt des Bodens;
- *   5. die Regel des Eigentümers für die Wege: gesperrt immer dünner als gehbar, gegangen so dünn wie gesperrt und
- *      durchgezogen, im Ton zwischen gehbar und gesperrt — in jedem Licht (Tageszeit, hell, dunkel); mit Ziel ebenso;
+ *   5. die Wege auf dem Gras (2026-12-26): ihr Ton nach dem Stand und dem Ziel; in jedem Licht hebt sich der Boden eines Weges vom Land
+ *      ab, der gegangene ein wenig mehr, der gewählte von beiden;
  *   6. die Bäume einer grossen Welt über die ganze Insel verteilt (nicht nur links), höchstens MAX_TREES, gleich je Welt.
  *
  *   node scripts/app-wm-lod-check.mjs
@@ -25,7 +25,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-wm-lod-'));
 const W = 'src/app/cogita/worldmap/';
 const entries = {
   lod: `${W}wmLod.ts`, scene: `${W}wmScene.ts`, graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, geo: `${W}wmGeometry.ts`,
-  colors: `${W}wmColors.ts`, fx: `${W}wmFixtures.ts`, island: `${W}wmIsland.ts`, camera: `${W}wmCamera.ts`, daylight: `${W}wmDaylight.ts`, pillars: `${W}WorldPillars.tsx`
+  colors: `${W}wmColors.ts`, fx: `${W}wmFixtures.ts`, island: `${W}wmIsland.ts`, camera: `${W}wmCamera.ts`, daylight: `${W}wmDaylight.ts`, draw: `${W}regions/rgDraw.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -33,7 +33,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [LOD, SC, G, L, S, GEO, C, F, IS, CAM, DL, WP] = await Promise.all(Object.keys(entries).map(load));
+const [LOD, SC, G, L, S, GEO, C, F, IS, CAM, DL, RD] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -60,8 +60,6 @@ const rnd = (() => { let a = 7; return () => { a = (a * 16807) % 2147483647; ret
   check('simplify: no original point lies further than the tolerance from the simplified line; ends kept; coarser = fewer points', [fine.d <= 0.35 + 1e-9, coarse.d <= 6 + 1e-9, fine.ends, coarse.n < fine.n], [true, true, [0, 0, 280, zig[zig.length - 1]], true]);
   const lv = [0.01, 0.05, 0.2, 0.5, 1, 3].map((s) => LOD.simplifyLevel(s));
   check('simplify: the level follows the zoom — coarser when far, the deviation on screen ≤ ½ pixel', [lv, [0.01, 0.05, 0.2, 0.5, 1, 3].every((s, i) => LOD.SIMPLIFY_TOL[lv[i]] * s <= 0.5 || lv[i] === 0), lv.every((x, i) => i === 0 || x <= lv[i - 1])], [[3, 2, 1, 0, 0, 0], true, true]);
-  const line = [0, 0, 10, 0, 10, 10];
-  check('partLine: the first half of a 20-unit line ends at its middle; t = 1 is the whole line', [LOD.partLine(line, 0.5), LOD.partLine(line, 1)], [[0, 0, 10, 0], [0, 0, 10, 0, 10, 10]]);
 }
 
 /* -- 2. Die Spuren einer grossen Welt ------------------------------------------------------------------------------------------ */
@@ -143,36 +141,21 @@ const big = (() => {
 {
   const base = big.scene.lanes[0];
   const lane = (o) => ({ ...base, ...o });
-  const locked = SC.laneStroke(lane({ state: 'locked', style: 'new', fresh: 1 }), null);
-  const lockedFew = SC.laneStroke(lane({ state: 'locked', style: 'new', fresh: 0.2 }), null);
-  const walked = SC.laneStroke(lane({ state: 'travelled', style: 'walked', fresh: 0 }), null);
-  const known = SC.laneStroke(lane({ state: 'idle', style: 'known', fresh: 0 }), null);
-  const fresh = SC.laneStroke(lane({ state: 'grow', style: 'new', fresh: 1 }), null);
-  check('lanes: locked (cannot go now) always thinner than every open lane', [locked.width < known.width, locked.width < fresh.width, lockedFew.width === locked.width], [true, true, true]);
-  check('lanes: walked as thin as locked and solid (not dashed); locked stays dashed; open with new cards is the boldest', [walked.width === locked.width, walked.dash, locked.dash.length > 0, fresh.width >= known.width && fresh.width > walked.width], [true, [], true, true]);
-  check('lanes: widths are screen pixels — nothing in the stroke depends on the zoom (one pattern per quarter of new cards)', [new Set([0, 0.1, 0.2, 0.3].map((f) => SC.laneStroke(lane({ state: 'grow', style: 'new', fresh: f }), null).dash.join(','))).size <= 2, typeof SC.laneStroke.length], [true, 'number']);
+  /* 2026-12-26 (the owner: "all the paths are staying for all time. It isn't changing"; replaces: thinner, dashed, bolder by state) — a lane's
+     state is only a word now; what the grass shows is the same for all, the walked ones a little more worn. */
+  const tone = (o, f = null) => SC.laneStroke(lane(o), f).tone;
+  check('lanes: the word for each state', [tone({ state: 'locked', style: 'new' }), tone({ state: 'travelled', style: 'walked' }), tone({ state: 'idle', style: 'known' }), tone({ state: 'grow', style: 'new' })], ['locked', 'walked', 'known', 'new']);
   const f = { remaining: new Set(['x']), done: new Set([base.section]), current: null };
-  const fDone = SC.laneStroke(base, f), fGrey = SC.laneStroke(lane({ sections: ['zz'] }), f), fRoute = SC.laneStroke(lane({ sections: ['x'] }), f);
-  check('lanes with a goal: walked as thin as the grey rest and solid; the way ahead bolder', [fDone.tone, fDone.width === fGrey.width, fDone.dash, fRoute.width > fDone.width], ['done', true, [], true]);
-  check('lanes: draw order — what you can walk now lies on top', [SC.LANE_RANK.locked < SC.LANE_RANK.known, SC.LANE_RANK.walked < SC.LANE_RANK.new, SC.LANE_RANK.grey < SC.LANE_RANK.done, SC.LANE_RANK.done < SC.LANE_RANK.route], [true, true, true, true]);
-  /* Der Ton: gegangen zwischen gehbar und gesperrt — als Abstand zum Land (wie eine Deckkraft), in jedem Licht. */
-  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  let between = 0, lights = 0, focusBetween = 0;
+  check('lanes with a goal: walked, the way ahead, the rest', [tone({}, f), tone({ sections: ['x'] }, f), tone({ sections: ['zz'] }, f)], ['done', 'route', 'grey']);
+  const lum = (c) => { const k = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * k(c[0]) + 0.7152 * k(c[1]) + 0.0722 * k(c[2]); };
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  let seen = 0, lights = 0;
   for (const light of DL.MAP_LIGHTS) for (const hour of light === 'day' ? [1, 6.25, 9, 13, 16, 18.75, 20.25] : [12]) {
-    const pal = DL.mapPalette(light, hour);
-    const d = (tone) => Math.abs(lum(WP.laneColour(tone, pal, pal.land)) - lum(pal.land));
+    const pal = DL.mapPalette(light, hour), L = RD.pathLookOn(pal);
     lights += 1;
-    /* 2026-12-06 (Eigentümer) — gegangen ist GOLD (warm, deutlich vom Land abgesetzt: Kontrast ≥ 2), gesperrt bleibt das Leiseste. */
-    const w = WP.laneColour('walked', pal, pal.land);
-    const rel = (c) => { const f = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-    const ratio = (a, b) => { const [hi, lo] = [rel(a), rel(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-    const gold = w[0] > w[2] + 60 && w[1] > w[2] + 40 && w[0] >= w[1];
-    if (gold && ratio(w, pal.land) >= 2 && d('locked') < d('new') && d('locked') < d('known')) between += 1;
-    const dr = (tone) => { const c = WP.laneColour(tone, pal, pal.land); return Math.hypot(c[0] - pal.lit[0], c[1] - pal.lit[1], c[2] - pal.lit[2]); };
-    if (dr('route') < dr('done') && dr('done') < dr('grey')) focusBetween += 1;
+    if (ratio(L.earth, pal.land) >= 1.5 && ratio(L.worn, pal.land) > ratio(L.earth, pal.land)) seen += 1;
   }
-  check('lanes: walked is gold and stands out from the land (contrast ≥ 2) in every light (day phases, light, dark); locked is the quietest', between, lights);
-  check('lanes with a goal: walked lies between the way and the grey in every light', focusBetween, lights);
+  check('ways: in every light the earth stands out from the land of the simple map (contrast ≥ 1.5), a walked way a little more', seen, lights);
 }
 
 /* -- 6. Bäume auf einer grossen Welt -------------------------------------------------------------------------------------- */

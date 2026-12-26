@@ -54,7 +54,13 @@ const one = [g('g1', 'Nature', '1')];
 assert.deepEqual([m.withGroup(one, g('g1', 'Nature', '2')), m.withGroup(one, g('g1', 'New', '2')), m.withGroup(one, g('g2', 'Art', '2')).length], [null, [g('g1', 'New', '2')], 2]);
 assert.equal(m.withGroup(Array.from({ length: m.GROUPS_MAX }, (_, i) => g(`x${i}`, 'x', '')), g('g2', 'Art', '2')), null);
 assert.deepEqual(m.withoutGroup(one, 'G1'), []);
-ok('groups: read, the newest name counts, additions are no members, joining, renaming, leaving');
+{
+  /* One world of a group says a moment that never comes: it does not name the group for everybody for ever. A clock a little ahead still counts. */
+  const w = (libraryId, name, at) => ({ libraryId, groups: [{ id: 'g', name, at }] }), hour = 3_600_000, iso = (t) => new Date(t).toISOString(), now = Date.now();
+  const name = (...worlds) => m.groupsIn(worlds)[0].name;
+  assert.deepEqual([name(w('a', 'Ours', iso(now - hour)), w('b', 'Theirs', '9999-12-31T00:00:00.000Z')), name(w('a', 'Ours', iso(now - hour)), w('b', 'Theirs', 'zzz')), name(w('a', 'Ours', iso(now - hour)), w('b', 'Theirs', iso(now + hour)))], ['Ours', 'Ours', 'Theirs']);
+}
+ok('groups: read, the newest name counts (never one from the future), additions are no members, joining, renaming, leaving');
 
 /* -- 2. Who needs whom ---------------------------------------------------------------------------------------------------------- */
 

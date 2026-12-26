@@ -509,6 +509,20 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-above-title { margin: 0; font-size: var(--wk-text-md); font-weight: 650; overflow-wrap: anywhere; }
 .wk-above-line { margin: 0; color: var(--wk-ink-2); overflow-wrap: anywhere; }
 .wk-above-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+
+/* 2026-12-26 (the owner: "the top and the bottom of the scroll should have a transparent gradient on the scroll side, to show that there is
+   something more") — a scrolling panel fades into nothing on the side where more is hidden, as far as something is hidden (at most
+   --wk-edge); everything seen: no edge at all. ui/softEdges.ts writes how much is hidden (--wk-over-top, --wk-over-foot) and
+   data-edges. What sticks to the panel's foot stands above the fade: bottom: var(--wk-edge-foot). */
+.wk-edges {
+  --wk-edge: 1.75rem;
+  --wk-edge-top: min(var(--wk-edge), var(--wk-over-top, 0px));
+  --wk-edge-foot: min(var(--wk-edge), var(--wk-over-foot, 0px));
+}
+.wk-edges[data-edges] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--wk-edge-top), #000 calc(100% - var(--wk-edge-foot)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--wk-edge-top), #000 calc(100% - var(--wk-edge-foot)), transparent);
+}
 .wk-above-actions > .wk-btn { touch-action: manipulation; }
 
 /* 2026-12-24 (MOTION-ORDER M5) — der Schalter (ui/Switch.tsx): die Worte links, der Schalter rechts; der Knopf gleitet 18 px

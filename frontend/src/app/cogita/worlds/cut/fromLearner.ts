@@ -13,7 +13,7 @@
  *   areaProgressOf             the class view: each pupil with what he did before the cut
  *   backHere(lib, learner)     which answers of a neighbour prove nothing here (`from.ts` heldBack), with his model
  * </code>
- * Checked in `scripts/app-worlds-cut-check.mjs` and against the real service in `night/tmp/cut` (drive of 2026-12-26).
+ * Checked in `scripts/app-worlds-cut-check.mjs` and in a drive through the real service (26 December 2026).
  */
 
 import { WorkspaceError } from '../../../core/session';
@@ -130,6 +130,19 @@ class FromWorlds implements Brings {
 /** THE LEARNER OF THIS WORLD BRINGS ALONG what he has where it came from. Before `load`; again: nothing changes. */
 export function bringAlong(learner: Learner, lib: CogitaLibrary): void {
   if (learner.brings === null && originOf(lib).from.length > 0) learner.brings = new FromWorlds(lib, learner.holder);
+}
+
+/**
+ * WHAT SOMEBODY HAS IN THESE WORLDS, AS STORED — and in those they came from: what a trial needs (`tryCut.ts`). Read anew. What the service
+ * refuses counts as nothing; what cannot be reached fails: a trial that knows only half would say that nothing changes.
+ */
+export async function heldOf(libs: readonly CogitaLibrary[], holder: Holder): Promise<ReadonlyMap<string, Progress>> {
+  const ids = new Set(libs.flatMap((l) => [l.libraryId, ...originOf(l).others]));
+  return new Map(await Promise.all([...ids].map(async (id) => {
+    const one = new Learner(id, holder, null);
+    if (!await one.loadWhole() && !refused(one.missed)) throw one.missed ?? new WorkspaceError('');
+    return [id, one.progress] as const;
+  })));
 }
 
 /* -- The class view ------------------------------------------------------------------------------------------------------------------ */

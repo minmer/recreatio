@@ -94,17 +94,18 @@ that. Not only one of the tower, the first of the tower, but the whole region."
 
 The owner: "the highlighting of the path or the tower, that is one step, should be more clear. So it should be, for example, a blinking
 red." One thing blinks red at a time: the step picked in the strip, else the running way's next step (`MapView` prop `wayStep`,
-`wmWays.stepThing` of `tt.upcoming[0]`) — a travel step its path along the ground, any other step a ring at its tower's foot. With no
+`wmWays.stepThing` of `tt.upcoming[0]`) — a ring at its tower's foot, for a travel step at the tower its path leads to (2026-12-26: no line along the
+path any more; the way itself has the chosen way's gold on the grass, see PATHS.md). With no
 way running, the house blinks (not while its own box is open). The red core (`#ff1a2e`) has a dark edge and a thin white halo round it (red/edge and edge/halo
-≥ 4:1; the edge or the halo reads ≥ 3:1 on land, sand, water, trees and floor in every light). Widths: a path 6 px core, 8 edge,
-10 halo; a ring 4, 6, 8.
+≥ 4:1; the edge or the halo reads ≥ 3:1 on land, sand, water, trees and floor in every light). Widths: core 4 px,
+edge 6, halo 8.
 
 The owner's second look: "I'm not sure whether the red blinking of the selected thing is implemented" — the whole trace went down to
 25 %, so at its low point a wide pale halo over the ground read white. Now only the core blinks, from 60 % to 100 %; edge and halo stay.
 At its low point the core over its edge is still plainly red (rgb(161, 16, 29), hue 355°; checked by the home check).
 
 It is a page element (`.rg-blink`, an SVG over the map). The picture writes the outline into it after every drawn frame
-(`MapTrace`, `boxAnchor.ts` `writeTrace`: the 3D map from the lane's ribbon, the simple map from the lane with its rims); the blink is
+(`MapTrace`, `boxAnchor.ts` `writeTrace`: both pictures the ring's points on the ground); the blink is
 CSS (`.mo-glow` on the core, 0.6 s each way, 60 % ↔ 100 %). So the map draws no frame while it blinks. With Animacje „reduced" or „off" it is steady
 red. The soft glow on the ground (`layer.next`) is gone.
 

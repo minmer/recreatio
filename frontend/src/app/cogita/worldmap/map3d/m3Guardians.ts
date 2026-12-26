@@ -207,8 +207,8 @@ export const LIFE_RING_DAY: Rgb = oklch(0.36, 0.03, 60);
 export const LIFE_RING_NIGHT: Rgb = oklch(0.3, 0.02, 270);
 /** The ring round every dot on this ground. */
 export const lifeRing = (dark: boolean): Rgb => (dark ? LIFE_RING_NIGHT : LIFE_RING_DAY);
-/** Steps of the way between the two (cached colours). */
-export const LIFE_STEPS = 32;
+/** Steps of the way between the two (cached colours; 2026-12-26: so many that no step is seen — a repetition colours every dot by how well it is known). */
+export const LIFE_STEPS = 256;
 const LIFE_COLOURS: Rgb[] = [];
 /**
  * A dot's colour: `g` 0 (a life he still has: light red) … 1 (taken: light green), on the tones' way through orange and yellow

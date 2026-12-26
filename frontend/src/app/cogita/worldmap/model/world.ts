@@ -455,6 +455,12 @@ function provenLists(world: ModelWorld, proven: Proven | undefined): Map<string,
   return out;
 }
 const isOuter = (c: Classified): boolean => c.covered === true && c.via.startsWith(OUTER_VIA);
+/** 2026-12-26 — the towers with a question that another world proves here (`marks.ts` byItself). */
+export function leaningOn(world: ModelWorld, state: Pick<ModelState, 'answers'>): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const [g, list] of state.answers) if (list.some(isOuter)) for (const t of world.groups.get(g)?.towers ?? []) out.add(t);
+  return out;
+}
 
 const MARKS = new WeakMap<Gave, ReadonlyMap<string, readonly TowerMark[]>>();
 /** Tower → its marks (`towers.ts` TowerMark), oldest first (cached per marks). */

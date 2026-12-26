@@ -65,6 +65,12 @@ export const leaveOut = (prep: Prep, key: string, out: boolean): Prep => {
   return { ...prep, skipped: out ? [...others, key] : others };
 };
 
+/** What the pupils' devices show between questions; `null`: by itself — "Look to the front" when a big screen is there (`../../follow/followModel.ts`). */
+export function showPupils(prep: Prep, show: PupilsShow | null): Prep {
+  const { pupils: _was, ...rest } = prep;
+  return show === null ? rest : { ...rest, pupils: show };
+}
+
 /** The story `flow` begins with this step (`null`: at its beginning). */
 export const beginWith = (prep: Prep, flow: string, step: string | null): Prep => ({
   ...prep,

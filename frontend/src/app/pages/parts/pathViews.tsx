@@ -46,7 +46,7 @@ function entryOf(lib: CogitaLibrary, said: string): string | null {
 
 export function PathView({ config, ctx }: { config: PathConfig; ctx: PartContext }) {
   const t = useT();
-  const { lib, ctx: cg } = usePageBase(config.library);
+  const { lib, ctx: cg } = usePageBase(config.library, undefined, config.flow || config.entry || config.view);
   const who = usePageLearner(lib, answersArea(config.answers));
   const learner = who.learner;
   const cards = useAsync(lib == null ? null : () => lib.cards('page').then((r) => r.cards), [lib, lib?.revision]);

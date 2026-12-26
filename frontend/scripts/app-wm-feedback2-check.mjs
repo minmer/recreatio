@@ -357,7 +357,8 @@ for (const NP of [86, 600]) {
     const badH = inp.hubs.filter((h) => inMargin(h.x, h.y)).length;
     const badP = (inp.padsAt ?? []).filter((p) => inMargin(p.x, p.y)).length;
     let badL = 0;
-    for (const r of inp.ribbons) for (let i = 0; i + 1 < r.points.length; i += 2) if (Terrain.innerDepth(t, r.points[i], r.points[i + 1]) < -2) { badL += 1; break; }
+    /* 2026-12-26: the ways are in the ground (`ways`), no ribbon lies on the landscape any more. */
+    for (const r of [...inp.ribbons, ...inp.ways.strands]) for (let i = 0; i + 1 < r.points.length; i += 2) if (Terrain.innerDepth(t, r.points[i], r.points[i + 1]) < -2) { badL += 1; break; }
     /* A tap in the margin is the water's (Map3D.pickAt: isShore → water → one level up). */
     let shoreN = 0, shoreOk = 0, landOk = 0, landN = 0, soft = 0, cliff = 0, coastN = 0, landCells = 0, innerCells = 0;
     const ch = Terrain.coastCharacter(t.coastSeed ?? 0, Sp);

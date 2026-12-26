@@ -310,26 +310,24 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   check('labels: a long name wraps onto lines (the last one cut with "…")', [WP.wrapText(fake, 'Freier Fall im Vakuum', 70, 3), WP.wrapText(fake, 'Ein sehr langer Name eines Turmes', 60, 2)], [['Freier Fall', 'im Vakuum'], ['Ein sehr', 'langer Na…']]);
 }
 
-/* §2 Pfade: keine Farbe je Erzählung; dick = gegangen, dünn = nichts Neues, gestrichelt = Neues (dichter, je weniger neu). */
+/* §2 Pfade: keine Farbe je Erzählung; der Stand als Wort (2026-12-26: Breite, Strich und Farbe folgen ihm nicht mehr — die Wege liegen auf dem Gras). */
 {
   const made = SH.fork();
   const w0 = open(made);
   const homeA = [...w0.lines.sections.values()].find((s) => s.from === T.HOME);
   const toB = w0.scene.lanes.find((l) => l.toId === 'B');
-  check('paths: a path that brings new cards is dashed', [toB.style, toB.fresh, SC.laneStroke(toB, null).dash.length > 0], ['new', 1, true]);
+  check('paths: a path that brings new cards is new', [toB.style, toB.fresh], ['new', 1]);
   const walked = open(made, F.fakeLearner({ progress: { 'f/1': { visited: [...homeA.steps] } } }));
   const wa = walked.scene.lanes.find((l) => l.section === homeA.id);
-  /* 2026-12-04 (Eigentümer) — gegangen: so dünn wie gesperrt, durchgezogen, im Ton zwischen offen und gesperrt. */
-  check('paths: a walked path is as thin as a locked one and solid', [wa.style, SC.laneStroke(wa, null).dash, SC.laneStroke(wa, null).width < SC.laneStroke({ ...toB, state: 'grow' }, null).width && SC.laneStroke(wa, null).width === SC.laneStroke({ ...toB, state: 'locked' }, null).width], ['walked', [], true]);
+  check('paths: a walked path is walked, a locked one locked', [wa.style, SC.laneStroke(wa, null).tone, SC.laneStroke({ ...toB, state: 'locked' }, null).tone], ['walked', 'walked', 'locked']);
   const knowAll = Object.fromEntries(w0.world.places.get('B').cards.map((k) => [k, 2]));
   const wk = open(made, F.fakeLearner({ knowness: knowAll, levels: { A: 1 } }));
   const known = wk.scene.lanes.find((l) => l.toId === 'B');
   const fresh = wk.scene.lanes.find((l) => l.toId === 'C');
-  check('paths: walkable but nothing new (its cards are known from elsewhere): thin and solid — thinner than an open path with new cards', [known.style, SC.laneStroke(known, null).dash, fresh.style, SC.laneStroke(known, null).width < SC.laneStroke(fresh, null).width], ['known', [], 'new', true]);
+  check('paths: walkable but nothing new (its cards are known from elsewhere) is known, not new', [known.style, SC.laneStroke(known, null).tone, fresh.style], ['known', 'known', 'new']);
   const part = open(made, F.fakeLearner({ knowness: { [w0.world.places.get('B').cards[0]]: 2 } })).scene.lanes.find((l) => l.toId === 'B');
-  const period = (l) => SC.laneStroke(l, null).dash.reduce((a, b) => a + b, 0);
-  check('paths: partly known — still dashed, the dashes denser the fewer cards are new', [part.style, Math.round(part.fresh * 100), period(part) < period(toB)], ['new', 67, true]);
-  check('paths: no colour per story — the stroke depends only on the state', SC.laneStroke({ ...toB, color: [255, 0, 0] }, null), SC.laneStroke({ ...toB, color: [0, 0, 255] }, null));
+  check('paths: partly known — still new, with the share of its new cards', [part.style, Math.round(part.fresh * 100)], ['new', 67]);
+  check('paths: no colour per story — the tone depends only on the state', SC.laneStroke({ ...toB, color: [255, 0, 0] }, null), SC.laneStroke({ ...toB, color: [0, 0, 255] }, null));
   check('paths: not chosen → no dots; chosen → a dot per slide and question (questions another shape)', [SC.laneStroke(toB, null).dots, SC.laneStroke(toB, null, new Set([toB.section])).dots, toB.marks.filter((m) => m === 'question').length], [false, true, 3]);
   check('paths: direction data — every track from its origin to its target', w0.scene.lanes.every((l) => l.points.length >= 4), true);
   const J = junctionOf(w0, made.choice);
