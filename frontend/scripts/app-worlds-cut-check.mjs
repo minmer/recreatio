@@ -6,7 +6,8 @@
  *      slides, tags, looks, class views, feedback, files, the settings of the three bases;
  *   3. answers given after the cut: they count where they counted, also after joining — and mistakes made on both sides of one question do
  *      not add up; what was answered between a cut, a join and another cut counts in both worlds of today;
- *   4. what refuses before anything happens; the same ids when a plan is made anew; a version that no longer fits;
+ *   4. what refuses before anything happens; the same ids when a plan is made anew; a version that no longer fits; what was written between
+ *      the last look and the commit goes where its tower is, for a cut and for a join;
  *   5. a cut of a cut, with a third world that names things of the first;
  *   6. joining: equal names for different things, a copy that was changed;
  *   7. 600 towers, 6 000 questions, 8 regions, 20 stories, 10 laboratories, 5 learners;
@@ -40,6 +41,7 @@ await build({
     export * from './cogita/worlds/cut/refs';
     export * from './cogita/worlds/cut/choose';
     export * from './cogita/worlds/cut/records';
+    export { lateOf } from './cogita/worlds/cut/late';
     export { leadOn, ledTrail, movedFrom, emptied, neededBy, stands, standsNow } from './cogita/worlds/leadOn';
     export { along, fromSign } from './cogita/worlds/cut/along';
     export { backHere, originOf } from './cogita/worlds/cut/fromLearner';
@@ -169,6 +171,38 @@ const round1 = await whole([lib1], [back1.libs.get(HERE)], five);
 if (!round1.same) { console.log('JOIN from the first\n' + wrong(round1)); await explain([lib1], [...back1.libs.values()], five, round1); }
 assert.ok(round1.same, 'after cut and join as at the beginning');
 ok('joined again: as the two, and as the one before');
+
+/* == 1b. Written between the last look and the commit ================================================================================== */
+
+{
+  const seen = '2027-01-01T00:00:00.0000000Z', after = '2027-01-01T00:00:00.4000000Z';
+  const q = small.facts, [north, south] = [plan1.towers.there[0], plan1.towers.here[0]];
+  assert.ok(q !== undefined);
+  let n = 0;
+  const entry = (data, kind = 'entity', createdAt = after) => ({ id: idNo(9000 + (n += 1)), libraryId: '', kind, data, version: 1, epoch: 1, createdAt, updatedAt: createdAt, publishedAt: null, publishedAs: null });
+  const question = (about, more = {}, at_) => entry({ form: 'one', prompt: 'Written late', about: [about], options: ['a', 'b'], correct: [0], _kinds: ['question'], ...more }, 'entity', at_);
+  const ids = (list) => list.map((x) => x.entry.id);
+  const there = b1.store.all(), here = a1.store.all();
+  const named = here.find((e) => e.data._ref !== undefined && (e.data._kinds ?? []).includes('question') && !there.some((x) => x.id === e.id) && !plan1.lists.copies.some((c) => c.of === e.id || c.id === e.id));
+  /* A cut. */
+  const record = { what: 'cut', seen, newIds: plan1.newIds };
+  const goes = question(north, { covers: [named.id] }), stays = question(south), remark = entry({ about: [goes.id], text: 'Unclear' }, 'feedback'), early = question(north, {}, seen);
+  const old = [...here, goes, stays, remark, early], at_ = { old: HERE, next: b1.libraryId };
+  const late = m.lateOf(record, old, there, at_);
+  assert.deepEqual(ids(late).sort(), [goes.id, remark.id].sort(), 'the question to a tower that went, and the remark on it');
+  assert.deepEqual(late.find((x) => x.entry === goes).data.covers, [`@@made-up:@${named.data._ref}`]);
+  assert.equal(late.find((x) => x.entry === remark).data, remark.data, 'as it lies there');
+  assert.deepEqual(m.lateOf(record, old.filter((e) => e !== goes && e !== remark), [...there, goes, remark], at_), [], 'the second time there is nothing');
+  assert.deepEqual(m.lateOf({ ...record, seen: undefined }, old, there, at_), []);
+  assert.deepEqual(m.lateOf(record, [...here, ...plan1.lists.copies.map((c) => ({ ...lib1.store.own(c.of), id: c.id, createdAt: after }))], there, at_), [], 'what the plan made itself stays');
+  /* A join: everything goes, a copy is its original again, a name across is one of here. */
+  const whole_ = back1.libs.get(HERE).store.all(), twin = plan1.lists.copies.find((c) => c.kind === 'entity' && b1.store.own(c.id) !== undefined && back1.libs.get(HERE).store.own(c.id) === undefined);
+  const back = question(north, { covers: [twin.id, `@@made-up:@${named.data._ref}`] });
+  const all = m.lateOf({ what: 'join', seen, newIds: join1.newIds }, [...(back1.libs.get(b1.libraryId)?.store.all() ?? []), back, early], whole_, { old: b1.libraryId, next: HERE });
+  assert.deepEqual(ids(all), [back.id]);
+  assert.deepEqual(all[0].data.covers, [twin.of, named.id]);
+}
+ok('written between the last look and the commit: it follows its tower, cutting and joining, and only once');
 
 /* == 2. Every rule by itself ============================================================================================================ */
 
@@ -402,9 +436,9 @@ ok('joined again: as the two, and as the one before');
       const two = await known([a1, b1], h, (g) => g.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, (u) => same.get(u) ?? u)), now = await known(one, h, (g) => g);
       let seen = 0;
       for (const [g, l] of two) for (const [i, k] of l.entries()) if (k >= 0.1) { seen += 1; assert.ok((now.get(g)?.[i] ?? 0) >= k * 0.9999, `${what}: ${g} ${k} -> ${now.get(g)?.[i]} (${i})`); }
-      assert.ok(seen > 0, what);
       const t = await m.tryPlan([a1, b1], late, [h], WHEN);
       assert.ok(t.same, `${what}: ${wrong(t)}`);
+      return seen;
     };
     const twin = plan1.lists.copies.find((c) => parts.some(([, k]) => k.question === c.of) && parts.some(([, k]) => k.question === c.id));
     const [[lo, co], [lc, cc]] = [twin.of, twin.id].map((q) => parts.find(([, k]) => k.question === q));
@@ -417,12 +451,13 @@ ok('joined again: as the two, and as the one before');
     }
     /* What proved something in the other world goes on proving it, also when its card is left out now. */
     const across = parts.filter(([l, c]) => (l.store.own(c.question)?.data.covers ?? []).some((v) => typeof v === 'string' && v.startsWith('@@')) && !plan1.lists.copies.some((k) => k.of === c.question || k.id === c.question));
-    assert.ok(across.length > 0);
+    let still = 0;
     for (const [l, c] of across.slice(0, 4)) {
       const h = answer(nobody, l, c, 11.9, 1), p = h.get(l.libraryId);
-      await atLeast(h, 'a proof across');
-      await atLeast(new Map([...h, [l.libraryId, { ...p, suspended: new Set([c.key]) }]]), 'a proof across, its card left out');
+      assert.ok(await atLeast(h, 'a proof across') > 0);
+      still += await atLeast(new Map([...h, [l.libraryId, { ...p, suspended: new Set([c.key]) }]]), 'a proof across, its card left out');
     }
+    assert.ok(still > 0, 'proofs of cards left out');
   }
   ok('joined: every question is known at least as well as on its better side, then and later; proofs across stay');
 
@@ -666,4 +701,54 @@ ok('joined again: as the two, and as the one before');
   assert.deepEqual([...top.inside.find((t) => t.key === red).towers].sort(), [2, 10, 11, 12].map((i) => w1.at(`@mu/t${i}`)).sort());
   assert.deepEqual(m.towersOf(all, new Set(['h:1'])).sort(), [...plan1.towers.there].sort());
   assert.equal(m.towersOf(all, new Set([top.key])).length, 6);
-  assert.deepEqual(m.t
+  assert.deepEqual(m.towersOf(all, new Set()), []);
+  const asTowers = await m.planCut(lib1, { name: 'Rivers', handle: 'rivers', towers: m.towersOf(all, new Set(['h:1'])) }, { name: 'Made up', at: CUT_AT, newIds: plan1.newIds });
+  assert.deepEqual(asTowers.moves, plan1.moves);
+  ok('regions and topics to choose, each with its towers; the choice as towers makes the same plan');
+
+  /* The record: what is written down, and what is still open. */
+  const record = (state) => { const x = new m.MemoryStore(HERE, AREA, true); x.adopt([...lib1.store.all(), { id: plan1.record.id, kind: 'importlog', version: 1, data: { ...plan1.record.data, state } }]); return { store: x }; };
+  assert.deepEqual(['planned', 'moved', 'done'].map((s) => m.unfinished(record(s))?.state), ['planned', 'moved', undefined]);
+  const [r] = m.recordsOf(record('planned'));
+  assert.deepEqual([r.what, r.newIds, r.there.id], ['cut', plan1.newIds, plan1.there.id]);
+  ok('the record in the old base says what was begun, with the ids it was planned with');
+}
+
+/* == 7. 600 towers ============================================================================================================================== */
+
+if (process.argv[2] !== 'small') {
+  const start = Date.now(), took = () => `${((Date.now() - start) / 1000).toFixed(1)} s`;
+  const big = madeUpWorld({ ...LARGE, seed: 11 });
+  const w = await furnish(await baseOf(rich(big.doc), HERE));
+  const lib = reading(w.lib);
+  w.towers = big.facts.towers.map(w.at);
+  const people = await learners(lib, w, { sample: 0.3 });
+  console.log(`     made (${lib.store.all().length} entries): ${took()}`);
+  const read = await m.readForCut(lib);
+  const t0 = Date.now();
+  const plan = m.planCutOf(read, { name: 'Late', handle: 'late', regions: ['h:4', 'h:5', 'h:6', 'h:7'] }, { name: 'Made up', at: CUT_AT });
+  const planned = Date.now() - t0;
+  assert.deepEqual(plan.refused, []);
+  const bytes = plan.parts.map((p) => JSON.stringify(p).length);
+  const settingsKB = (data) => Math.round(JSON.stringify(data ?? null).length / 1024), settingsOf = plan.parts.map((p) => p.save.find((s) => s.kind === 'settings'));
+  console.log(`     planned in ${planned} ms: ${plan.towers.here.length} + ${plan.towers.there.length} towers, ${plan.moves.length} moves, ${plan.parts.reduce((n, p) => n + p.save.length, 0)} entries written (${Math.round(bytes.reduce((a, b) => a + b, 0) / 1024)} kB), settings ${settingsOf.map((s) => `${settingsKB(s.data)} (before the cut: ${settingsKB(s.data.before)})`).join(' + ')} kB: ${took()}`);
+  const cut = await m.tryPlan([lib], plan, people, NOW);
+  if (!cut.same) { console.log(wrong(cut)); await explain([lib], [...cut.libs.values()], people, cut); }
+  assert.ok(cut.same, '600 towers after the cut');
+  console.log(`     tried: ${took()}`);
+  const [a, b] = libsOf(cut, plan);
+  const join_ = await m.planJoin(a, b, { nameA: 'Made up', nameB: 'Late', at: '2026-12-26T11:59:30.000Z' });
+  assert.deepEqual(join_.refused, []);
+  const back = m.applyPlan([a, b], join_);
+  const round = await whole([lib], [back.get(HERE)], people);
+  if (!round.same) { console.log(wrong(round)); await explain([lib], [...back.values()], people, round); }
+  assert.ok(round.same, '600 towers after joining');
+  ok(`600 towers, 6 000 questions, five learners: the same after the cut and after joining again (${took()})`);
+}
+
+/* 3 and 6: a path to both sides, whose questions are copied; 2: placed by a question of both sides. */
+assert.deepEqual(await dice([2, 3, 6]), []);
+ok('three more worlds, by the dice');
+
+await rm(workspace, { recursive: true, force: true });
+console.log(`${passed} passed`);

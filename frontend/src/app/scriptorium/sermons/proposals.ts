@@ -26,7 +26,8 @@ export const CHECKED_FIELDS: Readonly<Record<string, readonly string[]>> = {
 export const ITEM_LISTS: Readonly<Record<string, readonly string[]>> = { text: ['materials', 'parallels', 'improve'], delivery: ['corrections'], node: ['materials'], project: ['materials'] };
 
 type Item = Record<string, unknown>;
-const bare = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+/** What an item says, whatever its id and its mark: two items that say the same are one. */
+export const bareItem = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
 
 /** Die Punkte einer Liste nach einem Import: bekannte behalten ihre Kennung, neue und geänderte sind Vorschläge, ungenannte bleiben. */
 export function mergeItems(before: readonly Item[], incoming: readonly Item[]): Item[] {
@@ -40,10 +41,10 @@ export function mergeItems(before: readonly Item[], incoming: readonly Item[]): 
     out.push({ ...item, id });
   };
   const next = incoming.map((one) => {
-    const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && bare(b) === bare(one));
+    const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && bareItem(b) === bareItem(one));
     if (match !== undefined) used.add(match);
     const { proposed: _given, ...rest } = one;
-    if (match !== undefined && bare(match) === bare(one)) return match;
+    if (match !== undefined && bareItem(match) === bareItem(one)) return match;
     return { ...rest, ...(match === undefined ? {} : { id: match.id }), proposed: 'yes' };
   });
   /* Erst, was schon da war (an seiner Stelle), dann das Neue. */

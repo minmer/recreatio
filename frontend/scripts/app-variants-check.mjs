@@ -254,11 +254,11 @@ const stateFor = (cards, m, key) => M.groupState(cards, marksFrom(m))(key);
   check('format description carries the complete example verbatim', text.includes(JSON.stringify(M.VARIANTS_EXAMPLE)), true);
   check('format description names the key, the setup field and the world check', ['GRUPY WARIANTÓW (2026-12-06)', '"group": "<name>"', 'cards.variants', 'tower.longConquest', 'PORADNIK DLA AUTORA'].filter((k) => !text.includes(k)), []);
 
-  /* Die Kontrolle der Welt: ein Turm, dessen Durchgang mehr als 12 Fragen fragt (13 ohne Gruppe), mit Gruppen nicht mehr. */
-  const many = (grouped) => ({
+  /* The check of a world: a tower is measured in time — 13 ordinary questions (6.5 min) are too long, as 7 groups not; 14 quick ones fit, 5 long ones do not. */
+  const many = (grouped, count = 13, weight = {}) => ({
     format: 'recreatio.cogita.course',
     kinds: [{ ref: '@w/k/turm', name: 'Turm', label: '{name}', fields: [{ key: 'name', label: 'Nazwa', type: 'line' }] }],
-    entities: [{ ref: '@w/turm', kind: '@w/k/turm', data: { name: 'Wieża' } }, ...Array.from({ length: 13 }, (_, i) => ({ ref: `@w/q/${i}`, kind: 'question', data: { form: 'one', prompt: `Pytanie ${i}?`, options: ['a', 'b'], correct: [0], about: ['@w/turm'], ...(grouped ? { group: `w/${Math.floor(i / 2)}` } : {}) } }))],
+    entities: [{ ref: '@w/turm', kind: '@w/k/turm', data: { name: 'Wieża' } }, ...Array.from({ length: count }, (_, i) => ({ ref: `@w/q/${i}`, kind: 'question', data: { form: 'one', prompt: `Pytanie ${i}?`, options: ['a', 'b'], correct: [0], about: ['@w/turm'], ...weight, ...(grouped ? { group: `w/${Math.floor(i / 2)}` } : {}) } }))],
     views: [{ ref: '@w/mapa', name: 'Mapa', mode: 'landscape', landscape: { style: 'world' }, steps: [{ type: 'source', kind: '@w/k/turm' }] }]
   });
   const longOf = async (doc) => {
@@ -268,6 +268,8 @@ const stateFor = (cards, m, key) => M.groupState(cards, marksFrom(m))(key);
     return report.findings.filter((f) => f.code === 'tower.longConquest').length;
   };
   check('get_world_checks: tower.longConquest for 13 ungrouped questions, none when grouped into 7 groups', [await longOf(many(false)), await longOf(many(true))], [1, 0]);
+  check('get_world_checks: tower.longConquest counts minutes, not questions (14 × 0.6 no, 12 × 1 no, 5 × 2.5 × 1.2 yes, 2 groups of long variants no)',
+    [await longOf(many(false, 14, { time: 0.6 })), await longOf(many(false, 12)), await longOf(many(false, 5, { time: 2.5, difficulty: 1.2 })), await longOf(many(true, 4, { time: 4 }))], [0, 0, 1, 0]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

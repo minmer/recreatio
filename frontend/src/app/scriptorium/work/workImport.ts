@@ -13,6 +13,7 @@
 import { applyImport, type AlsoSave } from '../../cogita/json';
 import { t } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
+import type { HeldPart } from '../../library/heldAside';
 import { saveImport } from '../../library/importSave';
 import { kindOf } from '../../library/libraryKinds';
 import { saveTogether, type LibraryStore } from '../../library/libraryStore';
@@ -38,6 +39,10 @@ export async function runScriptoriumImport(store: LibraryStore, planned: Scripto
   const combined = planned as CombinedPlan;
   const blocked = combined.blocked ?? [];
   if (blocked.length > 0) throw new WorkspaceError(t('workLinked.nothingSaved', { reasons: blocked.slice(0, 8).join(' · '), count: blocked.length }));
+  /* 2026-12-26 — into a public area: what a visitor may not receive lies in the narrower circle BEFORE the public entries are written, so
+     a run that breaks off between the two loses nothing and shows nothing (`library/heldAside.ts`). */
+  const held = (planned as { readonly held?: HeldPart }).held;
+  if (held !== undefined) await held.store.saveAll(held.inputs);
   const knowledge = combined.knowledge;
   const follows = combined.follows ?? [];
   if (knowledge === undefined && follows.length === 0) return saveScriptorium(store, planned, stage);

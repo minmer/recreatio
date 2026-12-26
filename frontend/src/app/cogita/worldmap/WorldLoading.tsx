@@ -14,16 +14,18 @@
  * </code>
  */
 
-import { Component, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
 import { fmtNumber, useT, type T } from '../../core/i18n';
+import { currentPhase } from '../../core/loading';
 import { useOffline } from '../../core/reach';
 import { LoadPanel } from '../../ui/LoadPanel';
+import { setStage, useEarlyHeld } from '../early/earlyStage';
 import { isDocKind } from '../kinds';
 import type { LearnerLoading } from '../holders';
 import type { Learner } from '../learn';
 import type { CogitaCtx } from '../ui';
-import { NO_FACTS, phasesOf, worldScreenLoadId, type LoadFacts, type Phase, type PhaseId } from './worldLoad';
+import { allDone, NO_FACTS, phasesOf, worldScreenLoadId, type LoadFacts, type Phase, type PhaseId } from './worldLoad';
 import './worldLoading.css';
 
 /** Whose progress loads: the own, a place's (a link), or a named person's. */
@@ -85,9 +87,17 @@ const lineText = (t: T, p: Phase): string => {
 export function WorldLoading({ id, facts, whose, retry, actions, mode, leaving = false }: WorldLoadingProps) {
   const t = useT();
   const phases = useMemo(() => phasesOf(facts), [facts]);
+  /* 2026-12-26 — what loads is told to the question one may answer meanwhile (`early/EarlyQuestion.tsx`); over the map it stands in this card. */
+  const held = useEarlyHeld(id);
+  const now = currentPhase(phases);
+  const line = now === null ? '' : lineText(t, now);
+  const state = leaving || allDone(phases) ? 'ready' : now?.status === 'failed' ? 'failed' : 'loading';
+  const fraction = now?.fraction ?? null;
+  useEffect(() => { setStage(id, { state, line, fraction }); }, [id, state, line, fraction]);
+  const slot = useCallback((el: HTMLDivElement | null) => setStage(id, { slot: el }), [id]);
   return (
     <LoadPanel id={id} title={t('cogitaWorldLoad.title')} readyText={t('cogitaWorldLoad.ready')} offline={facts.offline} actions={actions} mode={mode} leaving={leaving}
-      className="cg-wl" mark="world"
+      className="cg-wl" mark="world" {...(held && mode === 'over' && !leaving ? { instead: <div ref={slot} data-early-slot="" /> } : {})}
       phases={phases.map((p) => ({ id: p.id, status: p.status, title: phaseTitle(t, p.id, whose), line: lineText(t, p), lineKey: p.line.key, fraction: p.fraction, retry: retry?.[p.id] }))} />
   );
 }

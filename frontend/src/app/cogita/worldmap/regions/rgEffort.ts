@@ -6,7 +6,7 @@
  *   chainOf       a chosen tower's whole foundation (every tower it rests on, nearest first, with the next step towards it) and the
  *                 towers that directly need it
  *   helperOf      what a tower of the foundation sends: a full figure (conquered), a half one (begun), a hollow one (untouched)
- *   battleOf      the size of the battle for a tower: questions still missing, minutes by the questions' "time", the smaller start
+ *   battleOf      the size of the battle for a tower: questions still missing, the smaller start (no minutes: the owner, 2026-12-26)
  *   fitLine       a one-line hint of at most HINT_MAX characters (the name shortened, never the numbers)
  *   stackHeight   the height drawn while a tower grows: disc by disc through its discs, then its own part
  * </code>
@@ -15,9 +15,6 @@
 
 /** A hint line: at most this many characters. */
 export const HINT_MAX = 60;
-
-/** Seconds one question of "time" 1 takes on average (a question's `"time"` multiplies it; absent: 1). */
-export const SECONDS_PER_QUESTION = 30;
 
 /* -- Terrain of effort ------------------------------------------------------------------------------------------------------------ */
 
@@ -236,25 +233,20 @@ export function helperFigures(states: readonly HelperState[]): { readonly figure
 export interface Battle {
   /** Questions still missing for the tower and its whole foundation (the classic height in cards). */
   readonly questions: number;
-  /** About how many minutes (by the questions' "time"), rounded. */
-  readonly minutes: number;
   /** Not yet conquered towers right under it (the smaller battles first); 0: none. */
   readonly smaller: number;
   readonly size: 'none' | 'small' | 'medium' | 'large';
 }
 
-/** Minutes rounded the way one says them: to 1 under 10, to 5 under 60, then to 10. */
-export const roundMinutes = (m: number): number => (m <= 0 ? 0 : m < 10 ? Math.max(1, Math.round(m)) : m < 60 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10);
-
 /**
  * The battle: `missing(id)` the cards a tower itself still lacks, `discs` the not-conquered towers it rests on (the classic discs),
- * `time(id)` the mean "time" of a tower's questions (1 by default), `smaller` the not-conquered direct prerequisites.
+ * `smaller` the not-conquered direct prerequisites.
  */
-export function battleOf(id: string, o: { readonly missing: (id: string) => number; readonly discs: readonly string[]; readonly time: (id: string) => number; readonly smaller: number }): Battle {
-  let questions = 0, seconds = 0;
-  for (const t of [id, ...o.discs]) { const m = Math.max(0, o.missing(t)); questions += m; seconds += m * Math.max(0.1, o.time(t)) * SECONDS_PER_QUESTION; }
+export function battleOf(id: string, o: { readonly missing: (id: string) => number; readonly discs: readonly string[]; readonly smaller: number }): Battle {
+  let questions = 0;
+  for (const t of [id, ...o.discs]) questions += Math.max(0, o.missing(t));
   const size = questions === 0 ? 'none' : questions < 15 ? 'small' : questions < 40 ? 'medium' : 'large';
-  return { questions, minutes: roundMinutes(seconds / 60), smaller: o.smaller, size };
+  return { questions, smaller: o.smaller, size };
 }
 
 /** Feedback 2026-12-19 (point 6): a tower's direct prerequisites — conquered (done) of all (total). */

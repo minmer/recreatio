@@ -49,6 +49,11 @@ final class Edition {
         PhoneWork.outboxSoon(context.getApplicationContext());
     }
 
+    /** Der Dienst wurde gefragt (geweckt oder im Takt): liegt noch etwas fürs Archiv, geht es jetzt (2026-12-26). */
+    static void tick(Context context) {
+        PhoneWork.tick(context.getApplicationContext());
+    }
+
     /** Wohin das Symbol „SMS" führt — die Liste der Gespräche. */
     static final String SMS_ENTRY = "https://recreatio.pl/#/workspace/sms";
 

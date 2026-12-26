@@ -1089,6 +1089,13 @@ export class LibraryStore implements Lookup {
     return newest;
   }
 
+  /**
+   * 2026-12-26 — ids this store does not hold but the service remembers (removed by the undo of an import): id → the version of the
+   * tombstone. A save under such an id brings the entry back instead of being refused (`collectionSetUndo.ts`).
+   */
+  private readonly returning = new Map<string, number>();
+  expectReturn(versions: ReadonlyMap<string, number>): void { for (const [id, v] of versions) this.returning.set(id, v); }
+
   /** Versiegeln und schreiben — der Speicher kennt den Eintrag danach; wer zeichnet, erfährt es über `changed()`. */
   private async write(input: SaveInput, newest: { epoch: number; key: Uint8Array }): Promise<Entry> {
     const ready = await this.prepare(input, newest);
@@ -1116,7 +1123,7 @@ export class LibraryStore implements Lookup {
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
     return {
-      row: { entryId: id, kind: this.notes ? NOTE_ROW_KIND : input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? 0 },
+      row: { entryId: id, kind: this.notes ? NOTE_ROW_KIND : input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? this.returning.get(id) ?? 0 },
       kind: input.kind, ...(key === undefined ? {} : { key }), data,
       before: before === undefined ? undefined : { createdAt: before.createdAt, publishedAt: before.publishedAt, publishedAs: before.publishedAs }
     };
@@ -1243,6 +1250,9 @@ export class LibraryStore implements Lookup {
     if (entry !== undefined && entry.kind === ADDITION_KIND) {
       const lists = entry.data.items;
       const all = typeof lists === 'object' && lists !== null && !Array.isArray(lists) ? Object.values(lists as Record<string, unknown>) : [];
+      /* 2026-12-26 — and in the fillings of open places. */
+      const fill = entry.data.fill;
+      if (typeof fill === 'object' && fill !== null && !Array.isArray(fill)) all.push(Object.values(fill as Record<string, unknown>));
       return all.flatMap((list) => (Array.isArray(list) ? list : [])).flatMap((item) => (typeof item === 'object' && item !== null ? Object.values(item as Record<string, unknown>) : []))
         .flatMap((v) => { const ref = mediaOf(v); return ref !== null && (ref.library ?? this.libraryId) === this.libraryId ? [ref] : []; });
     }

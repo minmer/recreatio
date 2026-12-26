@@ -177,6 +177,57 @@ public static partial class Chat
         });
     }
 
+    /// <summary>Was von einer Nachricht (<c>app.chat_message</c>) hinausgeht — die Spalten zu <see cref="SealedRow"/>.</summary>
+    private static readonly string MessageColumns = $"""
+        id, author_role_id, epoch, body_sealed, created_at, deleted_at, signature, signed_at,
+        author_access_id, version, edited_at, deleted_by_role_id, deleted_by_access_id, topic_id, author_person_id,
+        CASE WHEN {Takedowns.Exists("message", "chat_message.id")} THEN 1 ELSE 0 END AS blocked
+        """;
+
+    private const int MessageColumnCount = 16;
+
+    /// <summary>Eine Zeile von <see cref="MessageColumns"/>, wie der Browser sie bekommt.</summary>
+    private static object SealedRow(SqlDataReader reader)
+    {
+        Guid? authorRole = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+        Guid? authorSeat = reader.IsDBNull(8) ? null : reader.GetGuid(8);
+        Guid? byRole = reader.IsDBNull(11) ? null : reader.GetGuid(11);
+        Guid? bySeat = reader.IsDBNull(12) ? null : reader.GetGuid(12);
+        var deleted = !reader.IsDBNull(5);
+
+        /* 0130 — nach einer Meldung gesperrt: der Inhalt geht an niemanden hinaus, die Stelle bleibt. */
+        var blocked = reader.GetInt32(15) == 1;
+
+        return new
+        {
+            messageId = Ids.ToText(reader.GetGuid(0)),
+            authorRoleId = authorRole is null ? null : Ids.ToText(authorRole.Value),
+            authorSeatId = authorSeat is null ? null : Ids.ToText(authorSeat.Value),
+            epoch = reader.GetInt32(2),
+            bodySealed = blocked || reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
+            blocked,
+            createdAt = reader.GetDateTimeOffset(4),
+            deletedAt = deleted ? reader.GetDateTimeOffset(5) : (DateTimeOffset?)null,
+            signature = Base64Url.Encode((byte[])reader[6]),
+            signedAt = reader.GetDateTimeOffset(7),
+
+            /* 0058 — die wievielte Fassung, und seit wann bearbeitet. */
+            version = reader.GetInt32(9),
+            editedAt = reader.IsDBNull(10) ? (DateTimeOffset?)null : reader.GetDateTimeOffset(10),
+
+            /* Wer gelöscht hat: der Verfasser selbst oder wer moderiert — davon hängt ab, wer zurückholen darf. */
+            deletedBy = !deleted ? null
+                : (byRole is not null && byRole == authorRole) || (bySeat is not null && bySeat == authorSeat) ? "author"
+                : "moderator",
+
+            /* 0068 — zu welchem Thema. */
+            topicId = reader.IsDBNull(13) ? null : Ids.ToText(reader.GetGuid(13)),
+
+            /* 0095 — welche Person durch die Rolle sprach (fehlt bei älteren Nachrichten und bei Plätzen). */
+            authorPersonId = reader.IsDBNull(14) ? null : Ids.ToText(reader.GetGuid(14))
+        };
+    }
+
     /// <summary>
     /// Die Nachrichten eines Chats, versiegelt — fuer ein Mitglied und fuer
     /// einen Platz dieselben. Verfasser ist eine Rolle ODER ein Platz (0053).
@@ -201,9 +252,7 @@ public static partial class Chat
         var messages = new List<object>();
 
         await using (var cmd = new SqlCommand($"""
-            SELECT TOP {take} id, author_role_id, epoch, body_sealed, created_at, deleted_at, signature, signed_at,
-                   author_access_id, version, edited_at, deleted_by_role_id, deleted_by_access_id, topic_id, author_person_id,
-                   CASE WHEN {Takedowns.Exists("message", "chat_message.id")} THEN 1 ELSE 0 END
+            SELECT TOP {take} {MessageColumns}
             FROM app.chat_message
             WHERE chat_id = @chat AND schedule_state = N'sent'
               {(topic is null ? "" : "AND topic_id = @topic")}
@@ -225,43 +274,7 @@ public static partial class Chat
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
-                Guid? authorRole = reader.IsDBNull(1) ? null : reader.GetGuid(1);
-                Guid? authorSeat = reader.IsDBNull(8) ? null : reader.GetGuid(8);
-                Guid? byRole = reader.IsDBNull(11) ? null : reader.GetGuid(11);
-                Guid? bySeat = reader.IsDBNull(12) ? null : reader.GetGuid(12);
-                var deleted = !reader.IsDBNull(5);
-
-                /* 0130 — nach einer Meldung gesperrt: der Inhalt geht an niemanden hinaus, die Stelle bleibt. */
-                var blocked = reader.GetInt32(15) == 1;
-
-                messages.Add(new
-                {
-                    messageId = Ids.ToText(reader.GetGuid(0)),
-                    authorRoleId = authorRole is null ? null : Ids.ToText(authorRole.Value),
-                    authorSeatId = authorSeat is null ? null : Ids.ToText(authorSeat.Value),
-                    epoch = reader.GetInt32(2),
-                    bodySealed = blocked || reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
-                    blocked,
-                    createdAt = reader.GetDateTimeOffset(4),
-                    deletedAt = deleted ? reader.GetDateTimeOffset(5) : (DateTimeOffset?)null,
-                    signature = Base64Url.Encode((byte[])reader[6]),
-                    signedAt = reader.GetDateTimeOffset(7),
-
-                    /* 0058 — die wievielte Fassung, und seit wann bearbeitet. */
-                    version = reader.GetInt32(9),
-                    editedAt = reader.IsDBNull(10) ? (DateTimeOffset?)null : reader.GetDateTimeOffset(10),
-
-                    /* Wer gelöscht hat: der Verfasser selbst oder wer moderiert — davon hängt ab, wer zurückholen darf. */
-                    deletedBy = !deleted ? null
-                        : (byRole is not null && byRole == authorRole) || (bySeat is not null && bySeat == authorSeat) ? "author"
-                        : "moderator",
-
-                    /* 0068 — zu welchem Thema. */
-                    topicId = reader.IsDBNull(13) ? null : Ids.ToText(reader.GetGuid(13)),
-
-                    /* 0095 — welche Person durch die Rolle sprach (fehlt bei älteren Nachrichten und bei Plätzen). */
-                    authorPersonId = reader.IsDBNull(14) ? null : Ids.ToText(reader.GetGuid(14))
-                });
+                messages.Add(SealedRow(reader));
             }
         }
 

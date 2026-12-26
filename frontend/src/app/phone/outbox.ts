@@ -120,12 +120,15 @@ export function pendingOf(
   entries: readonly OutboxEntry[], conversation: string,
   archived: readonly { readonly box: string; readonly body: string; readonly at: number }[]
 ): OutboxEntry[] {
+  const there = (m: OutboxMessage) => archived.some((a) => a.box !== 'in' && a.body === m.body && a.at >= m.createdAt - 60_000);
   return entries.filter((e) => {
     const m = e.message;
     if (m === null || m.conversation !== conversation) return false;
     switch (e.state) {
       case 'cancelled': return e.takenAt !== null && e.closedAt === null;
-      case 'sent': return !archived.some((a) => a.box !== 'in' && a.body === m.body && a.at >= m.createdAt - 60_000);
+      case 'sent': return !there(m);
+      /* 2026-12-26 — schon im Archiv, aber noch nicht als gesendet gemeldet: sie stünde sonst einen Augenblick zweimal da. */
+      case 'taken': return (m.sendAt !== null && m.sendAt > Date.now()) || !there(m);
       case 'failed': return !entries.some((o) => o.id !== e.id && o.message?.conversation === conversation && o.message.body === m.body
         && o.message.createdAt > m.createdAt);
       default: return true;

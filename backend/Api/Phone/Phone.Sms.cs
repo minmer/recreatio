@@ -75,22 +75,28 @@ public static partial class Phone
     /// Platz — und alle Abdrücke, damit ein Telefon nichts doppelt schickt.
     /// Wer nur liest (der Browser, alle halbe Minute), fragt ohne sie
     /// (<c>?keys=false</c>): bei Zehntausenden Nachrichten ist das ein Megabyte.
+    /// 2026-12-26 — <c>since</c>: nur die Stapel seit dann (<c>partial</c>), mit den Zahlen des Ganzen. Stimmt
+    /// <c>total</c> nicht mit dem überein, was der Browser dann hat, wurde etwas entfernt — er fragt noch einmal ganz.
     /// </summary>
-    private static async Task ArchiveAsync(HttpContext ctx, Db db, Guid areaId, bool? keys)
+    private static async Task ArchiveAsync(HttpContext ctx, Db db, Guid areaId, bool? keys, string? since)
     {
         var withKeys = keys != false;
+        if (!SinceOf(since, out var from)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (await AllowedAsync(ctx, db, connection, areaId, Capability.Read) is null) return;
 
         await using var cmd = new SqlCommand($"""
-            SELECT id, message_count, DATALENGTH(sealed), created_at, {(withKeys ? "message_keys" : "CAST(NULL AS varbinary(16))")}, summary, epoch
+            SELECT id, message_count, DATALENGTH(sealed), created_at, {(withKeys ? "message_keys" : "CAST(NULL AS varbinary(16))")},
+                   CASE WHEN @since IS NULL OR created_at > @since THEN summary END, epoch
             FROM app.phone_sms_batch WHERE area_id = @area ORDER BY created_at, id;
             """, connection);
         cmd.Parameters.AddWithValue("@area", areaId);
+        cmd.Parameters.Add("@since", System.Data.SqlDbType.DateTimeOffset).Value = (object?)from ?? DBNull.Value;
 
         var batches = new List<object>();
         using var prints = new MemoryStream();
         long messages = 0, bytes = 0;
+        var total = 0;
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         {
             while (await reader.ReadAsync(ctx.RequestAborted))
@@ -99,7 +105,8 @@ public static partial class Phone
                 var size = Convert.ToInt64(reader.GetValue(2));
                 messages += count;
                 bytes += size;
-                batches.Add(new
+                total++;
+                if (from is null || reader.GetDateTimeOffset(3) > from) batches.Add(new
                 {
                     batchId = Ids.ToText(reader.GetGuid(0)),
                     count,
@@ -122,6 +129,8 @@ public static partial class Phone
             messages,
             bytes,
             limit = MaxArchiveBytes,
+            total,
+            partial = from is not null,
             keys = withKeys ? Base64Url.Encode(prints.ToArray()) : ""
         });
     }

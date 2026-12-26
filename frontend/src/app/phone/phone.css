@@ -258,6 +258,20 @@
   font-size: var(--wk-text-xs);
 }
 .ph-item-line .ch-i { width: 0.75rem; height: 0.75rem; }
+
+/* 2026-12-26 — die Gruppen eines Menschen gleich neben seinem Namen: der Name behält seinen Platz, die Gruppen nehmen den Rest. */
+.ph-chat-list .ch-item-top:has(.ph-item-groups) .ch-item-title { flex: 0 1 auto; }
+.ph-item-groups {
+  display: inline-flex;
+  flex: 1 2 0;
+  align-items: center;
+  min-width: 4.5rem;
+  color: var(--wk-muted);
+  font-size: var(--wk-text-xs);
+}
+.ph-item-groups > * + * { margin-left: var(--wk-space-1); }
+.ph-item-groups > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-item-groups .ch-i { flex: none; width: 0.75rem; height: 0.75rem; }
 .ph-item-count { flex: none; color: var(--wk-muted); font-size: var(--wk-text-xs); font-variant-numeric: tabular-nums; }
 
 /* Das Gespräch füllt das Fenster unter der Kopfleiste — wie eine Rozmowa auf dem Telefon. Die Klasse an

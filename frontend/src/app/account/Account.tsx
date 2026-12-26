@@ -28,6 +28,7 @@ import { Modal } from '../ui/Modal';
 import { PersonCard } from './PersonCard';
 import { PersonsJsonPanel } from './PersonsJsonPanel';
 import { TRANSFER, TransferPage } from './TransferPage';
+import { Choice } from './Choice';
 import { LANGUAGE, LanguagePage } from './LanguagePage';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
 import { appearance } from '../core/theme';
@@ -561,29 +562,6 @@ function MySeats({ ring }: { ring: Ring }) {
 
       <p className="wk-hint">{t('account.seats.hint')}</p>
     </>
-  );
-}
-
-/**
- * Eine Wahl, die aussieht wie eine Wahl.
- *
- * Kein Schalter: benannte Möglichkeiten untereinander, jede mit dem, was sie
- * kostet — als Karten mit einem Kreis (`ui-choice`). Ein Schalter zeigt nur
- * eine Seite und nennt die andere nicht.
- */
-function Choice({ name, chosen, title, onPick, children }: {
-  name: string;
-  chosen: boolean;
-  title: string;
-  onPick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="ui-choice" data-chosen={chosen}>
-      <input type="radio" name={name} checked={chosen} onChange={() => { if (!chosen) onPick(); }} />
-      <span className="ui-choice-title">{title}</span>
-      <span className="ui-choice-text">{children}</span>
-    </label>
   );
 }
 

@@ -64,7 +64,12 @@ export { worldFiles } from '${app}cogita/worldOffline';
 export { Learner } from '${app}cogita/learn';
 export { stale, askSince } from '${app}cogita/learnerCopy';
 export { openingRange } from '${app}calendar/calendarModel';
-export { likelyNext } from '${app}chat/chatAhead';
+export { likelyNext, chatTasks } from '${app}chat/chatAhead';
+export * as lanes from '${app}core/lanes';
+export { ahead, automatic, aheadState, resetAhead } from '${app}core/ahead';
+export { readPreload, preloads, preloadMode, setPreloadMode } from '${app}core/preload';
+export { keptRoom, roomOfRow, withNewest } from '${app}chat/chat';
+export { startEarlier, earlierFrom, takeEarlier } from '${app}chat/earlier';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'),
@@ -531,6 +536,130 @@ try {
 
     const chat = (chatId, lastMessageAt, unread = 0, archived = false) => ({ chatId, lastMessageAt, unread, preferences: { archived } });
     check('7 the conversations made ready: with news first, then the latest; never archived or empty ones', M.likelyNext([chat('old', '2026-01-01'), chat('late', '2026-12-01'), chat('news', '2026-06-01', 2), chat('gone', '2026-12-19', 1, true), chat('empty', null)], 3).map((c) => c.chatId), ['news', 'late', 'old']);
+  }
+
+  /* ══ 8. Loading ahead by choice, and who goes first ═══════════════════════════════════════════════════════════════════════════════ */
+  {
+    const world = { busy: false, mode: 'light', now: 1000, online: true };
+    const env = { quiet: (run) => queueMicrotask(run), idle: (run) => queueMicrotask(run), online: () => world.online, local: false, thrifty: () => false, hidden: () => false, now: () => world.now, busy: () => world.busy, wanted: (least) => M.preloads(least, world.mode) };
+    const make = () => {
+      const a = M.createAhead(env);
+      const begun = [];
+      const task = (key, when, least) => ({ key, kind: 'data', when, ...(least === undefined ? {} : { least }), run: () => { begun.push([key, M.lanes.laneNow()].join(' ')); return Promise.resolve(); } });
+      return { a, begun, task };
+    };
+    {
+      const { a, begun, task } = make();
+      world.busy = true;
+      a.offer([task('auto', 'auto'), task('full', 'idle', 'full'), task('light', 'idle'), task('soon', 'soon'), task('next', 'next')]);
+      await rest();
+      check('8 somebody waits for an answer: only what belongs to the open view begins', begun, ['next now']);
+      world.busy = false; a.wake(); await rest();
+      check('8 nobody waits: first what was prepared, last what the app does by itself — each in its layer', begun.slice(1), ['soon ahead', 'light ahead', 'auto auto']);
+      check('8 what was not chosen stays out', a.state().waiting, ['full']);
+      world.mode = 'full'; a.wake(); await rest();
+      check('8 „everything" is chosen: it goes on at once', begun.slice(4), ['full ahead']);
+    }
+    {
+      const { a, begun, task } = make();
+      world.mode = 'off';
+      a.offer([task('light', 'idle'), task('soon', 'soon'), task('auto', 'auto')]); await rest();
+      check('8 „nothing": no choice is prepared; the running lesson and the automatic things go on', begun, ['soon ahead', 'auto auto']);
+      world.mode = 'light'; world.busy = true;
+      const b = make();
+      b.a.offer([b.task('held', 'idle')]); await rest();
+      check('8 held back', b.begun, []);
+      world.now += 30_000; b.a.wake(); await rest();
+      check('8 … but not for ever', b.begun, ['held ahead']);
+      b.a.reset(); a.reset();
+    }
+    check('8 the choice: nothing, unless something known was chosen', [M.readPreload(null), M.readPreload('x'), M.readPreload('light'), M.readPreload('full'), M.preloads('light', 'off'), M.preloads('full', 'light'), M.preloads('light', 'full')], ['off', 'off', 'light', 'full', false, false, true]);
+
+    /* The lanes themselves, at the one way to the service. */
+    {
+      const { lanes } = M;
+      const settled = () => new Promise((r) => setTimeout(r, 200));
+      await settled();
+      check('8 nobody asks: quiet', lanes.busy(), false);
+      let release;
+      service.hold = new Promise((r) => { release = r; });
+      service.answers.set('/workspace/notifications', { a: 1 });
+      service.answers.set('/workspace/libraries', { a: 1 });
+      const low = lanes.asLane('ahead', () => M.call('/workspace/libraries'));
+      await rest();
+      check('8 a question asked ahead holds nobody back', lanes.busy(), false);
+      const asked = M.call('/workspace/notifications');
+      check('8 a question somebody waits for does', [lanes.busy(), lanes.laneNow()], [true, 'now']);
+      let woke = 0;
+      const off = lanes.onQuiet(() => { woke += 1; });
+      release(); service.hold = null;
+      await Promise.all([low, asked]);
+      check('8 right after an answer often comes the next question: still busy', lanes.busy(), true);
+      await settled();
+      check('8 then it is quiet, and who waits is told once', [lanes.busy(), woke], [false, 1]);
+      service.answers.delete('/workspace/libraries');
+      await lanes.asLane('ahead', () => M.call('/workspace/libraries')).catch(() => undefined);
+      await M.call('/workspace/libraries').catch(() => undefined);
+      await settled();
+      check('8 a refusal ends the wait too', lanes.busy(), false);
+      off();
+      let ran = 0;
+      M.automatic('x', () => { ran += 1; }); M.automatic('x', () => { ran += 1; throw new Error('quiet'); });
+      check('8 automatic: not at once', ran, 0);
+      for (let i = 0; i < 40 && ran < 2; i += 1) await new Promise((r) => setTimeout(r, 25));
+      check('8 automatic: every call runs once, a failure harms nobody', ran, 2);
+      M.resetAhead();
+    }
+
+    /* What is made ready of the conversations. */
+    const row = (n, over = {}) => ({ chatId: 'c' + n, areaId: 'a', lastMessageAt: `2026-12-${String(n).padStart(2, '0')}`, unread: 0, preferences: { archived: false }, ...over });
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n));
+    const keys = (where, mode, current) => M.chatTasks(null, rows, where, mode, current).map((t) => t.key.replace('/workspace/chat/', '').replace(/:2026.*$/, ''));
+    check('8 conversations, nothing chosen', [keys('start', 'off'), keys('list', 'off')], [[], []]);
+    check('8 a little: one question, the newest message of each — five once the list is open', [keys('start', 'light'), keys('list', 'light')], [['chats-latest:1'], ['chats-latest:5']]);
+    check('8 everything: at the start the six likeliest, in the list all but the open one', [keys('start', 'full').length, keys('list', 'full', 'c8').length, keys('list', 'full', 'c8').includes('chat:c8')], [7, 8, false]);
+
+    /* A room that was never opened, from the list and the newest messages. */
+    const msg = (id, at, epoch = 1) => ({ messageId: id, createdAt: at, epoch, authorRoleId: null, authorSeatId: null, bodySealed: 'x', deletedAt: null });
+    const ids = (list) => list.map((m) => m.messageId);
+    check('8 newer messages are put behind an older page when they reach it', ids(M.withNewest([msg('1', 'a'), msg('2', 'b')], [msg('2', 'b'), msg('3', 'c')])), ['1', '2', '3']);
+    check('8 … and left out when something is missing between', ids(M.withNewest([msg('1', 'a')], [msg('8', 'x'), msg('9', 'y')])), ['1']);
+    const member = (roleId, kind, ...capabilities) => ({ roleId, kind, wrapPublicKey: '', capabilities });
+    const room = M.roomOfRow({ ...row(1), kind: 'seat', seatId: 's', seatName: 'Anna Example', seats: 1, pendingSeats: 0, names: [], members: [member('me', 'person', 'write'), member('other', 'person', 'write'), member('acc', 'account', 'admin')] }, [msg('1', 'a', 2), msg('2', 'b', 3)], (id) => id !== 'other');
+    check('8 the room from the list: my writing roles, the newest epoch, whose conversation it is', [room.writers, room.currentEpoch, room.seats.map((x) => x.name), room.certifiers], [['me'], 3, ['Anna Example'], []]);
+
+    /* The same from this device, with everything between: the answers kept sealed, a write in the conversation, a later page. */
+    {
+      const R = await newTab(); await R.signInWithKey('user1', anna.key); await R.openCopies(anna.who);
+      const uuid = (n) => `cccccccc-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      const id = uuid(1), path = `/workspace/chat/${id}`;
+      const line = { chatId: id, areaId: AREA, areaName: 'x', kind: 'group', createdAt: '', lastMessageAt: '2026-12-02', unread: 1, seats: 0, pendingSeats: 0, names: [], members: [member('me', 'person', 'write')] };
+      service.answers.set('/workspace/chats', { chats: [line] });
+      service.answers.set('/workspace/chats/hidden', { hidden: [] });
+      service.answers.set('/workspace/chats/latest?take=5', { chats: [{ chatId: id, messages: [msg('n1', '2026-12-01'), msg('n2', '2026-12-02')] }] });
+      const mineOnly = (role) => role === 'me';
+      const opened = () => R.keptRoom(id, mineOnly).then(([found, page]) => [found.chatId, ids(page.messages)], (e) => (e instanceof R.NotKept ? 'wait' : String(e)));
+      await new Promise((r) => setTimeout(r, 5));
+      await R.call('/workspace/chats'); await R.call('/workspace/chats/hidden').catch(() => undefined); await rest();
+      check('8 never opened and nothing loaded ahead: the service is waited for', await opened(), 'wait');
+      await R.call('/workspace/chats/latest?take=5'); await rest();
+      check('8 loaded ahead: the room opens from this device', await opened(), [id, ['n1', 'n2']]);
+      service.answers.set(path, { ...line, seats: [], writers: [], certifiers: [], currentEpoch: 1, postingPolicy: 'members', readAt: null });
+      service.answers.set(`${path}/messages`, { messages: [msg('n0', '2026-11-30'), msg('n1', '2026-12-01')] });
+      await R.call(path); await R.call(`${path}/messages`); await rest();
+      check('8 its last page is here too, a little older: the newer message stands behind it', await opened(), [id, ['n0', 'n1', 'n2']]);
+      await new Promise((r) => setTimeout(r, 5));
+      await R.call(`${path}/messages`, { method: 'POST', body: '{}' }); await rest();
+      check('8 after a change of one’s own there nothing older is shown', await opened(), 'wait');
+    }
+
+    /* The earlier pages of the open one. */
+    let e = M.startEarlier('m10');
+    check('8 earlier: nothing here yet — the service is asked', [M.takeEarlier(e, 'm10', 2), M.earlierFrom(e, msg('m10', 'z')).messageId], [null, 'm10']);
+    e = { ...e, messages: ['m7', 'm8', 'm9'].map((id) => msg(id, id)), end: true };
+    check('8 earlier: another first message — not from here', M.takeEarlier(e, 'm9', 2), null);
+    const one = M.takeEarlier(e, 'm10', 2), two = M.takeEarlier(one.rest, 'm8', 2);
+    check('8 earlier: page after page to the beginning, no question', [ids(one.page), ids(two.page), two.rest.messages.length, M.earlierFrom(e, msg('m10', 'z'))], [['m8', 'm9'], ['m7'], 0, null]);
   }
 } finally {
   await rm(workspace, { recursive: true, force: true }).catch(() => undefined);

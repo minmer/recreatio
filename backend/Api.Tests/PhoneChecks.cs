@@ -28,6 +28,23 @@ internal static class PhoneChecks
         check(!Phone.SummaryOf(Kernel.Base64Url.Encode(new byte[8001]), out _) && !Phone.SummaryOf(Kernel.Base64Url.Encode(new byte[47]), out _)
             && !Phone.SummaryOf("not base64!", out _), "a summary between 48 bytes and 8000, readable");
 
+        /* 2026-12-26 — Telefon und Browser im Gespräch (Phone.Live.cs). */
+        check(Phone.KnownKeys(Kernel.Base64Url.Encode(new byte[32]), out var asked) && asked.Length == 32
+            && !Phone.KnownKeys(Kernel.Base64Url.Encode(new byte[17]), out _) && !Phone.KnownKeys("", out _) && !Phone.KnownKeys(null, out _)
+            && !Phone.KnownKeys(Kernel.Base64Url.Encode(new byte[16 * 401]), out _), "asking for prints: 1 to 400, 16 bytes each");
+        var wanted = new HashSet<UInt128> { 1, 2 };
+        var found = new List<UInt128>();
+        var held = new byte[48];
+        held[15] = 7; held[31] = 2; held[47] = 2;
+        Phone.Match(held, wanted, found);
+        check(found.Count == 1 && found[0] == (UInt128)2 && wanted.SetEquals([(UInt128)1]), "a print is found once, the unknown stays open");
+        var eyes = new Phone.Watchers();
+        var area = Guid.NewGuid();
+        var at = DateTimeOffset.Parse("2026-12-26T12:00:00Z");
+        check(!eyes.Watched(area, at) && eyes.Look(area, at) && eyes.Watched(area, at), "somebody starts to watch: the phone is woken once");
+        check(!eyes.Look(area, at.AddSeconds(5)) && eyes.Watched(area, at.AddSeconds(29)) && !eyes.Watched(area, at.AddSeconds(31)), "watching ends by itself");
+        check(!eyes.Look(area, at.AddMinutes(2)) && eyes.Look(area, at.AddMinutes(8)), "looking again soon does not wake it again, later it does");
+
         check(Phone.OutboxSealed(Kernel.Base64Url.Encode(new byte[200]), out var queued) && queued.Length == 200, "0116: a sealed message for the phone");
         check(!Phone.OutboxSealed(Kernel.Base64Url.Encode(new byte[64 * 1024 + 1]), out _) && !Phone.OutboxSealed(null, out _), "at most 64 KB, never empty");
         check(Phone.DeviceName("  Pixel 8\n") == "Pixel 8" && Phone.DeviceName(" ") is null && Phone.DeviceName(new string('x', 120))!.Length == 80,

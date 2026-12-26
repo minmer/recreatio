@@ -78,6 +78,8 @@ import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldChunkBoundary, Wor
 import { NO_FACTS, worldScreenLoadId, type LoadFacts, type PhaseId } from './worldmap/worldLoad';
 import { markClassMember } from './classes/classMember';
 import { leaveTo } from './leaveTo';
+import { useEarlyKeep } from './early/earlyKeep';
+import { earlyReady } from './early/earlyStage';
 import { useBeside } from './worlds/useBeside';
 import { learnersOf } from './worlds/home';
 import { HomeLine } from './worlds/HomeBox';
@@ -176,6 +178,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const { side, trail: at, entry } = menu.place;
   const tab = menu.waiting || joined.lib === undefined ? '' : at[0]!;
   const tail = at.slice(1);
+  /* 2026-12-26 — any page but the world stands as soon as the base is here. */
+  useEffect(() => { if (tab !== '' && tab !== 'swiat') earlyReady(worldScreenLoadId(lib.libraryId)); }, [tab, lib.libraryId]);
   /* What the pages of learning show: both worlds as one — the others, and an author's look at the learners, the base by itself. */
   const both = joined.lib != null && TOGETHER.has(tab) && !(tab === 'postepy' && writes && tail[0] !== 'ja') ? joined.lib : null;
   const shown = both ?? lib;
@@ -194,6 +198,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const [made] = useAsyncKeep(() => (part === 'learn' && joined.lib !== undefined ? shown.cards('learn').then((r) => ({ of: shown, cards: r.cards })) : Promise.resolve(null)), [shown, shown.revision, part, cardsTry]);
   /* Never the cards of the one world with the towers of the other. */
   const cards = made == null ? made : made.of === shown ? made.cards : undefined;
+  /* 2026-12-26 — what was answered while this loaded, and the questions for the next time (`early/earlyKeep.ts`). */
+  useEarlyKeep({ libraryId: lib.libraryId, lib: shown, learner: learning, cards: cards ?? null, holder });
   /* The world screen's program, again after a failed download (`WorldChunkBoundary`). */
   const [worldTry, setWorldTry] = useState(0);
   const WorldScreen = useMemo(() => (worldTry === 0 ? WorldScreenLazy : lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })))), [worldTry]);

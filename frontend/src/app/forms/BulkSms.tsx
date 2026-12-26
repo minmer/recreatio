@@ -11,7 +11,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { newId } from '../core/ids';
 import { t as tr, useT } from '../core/i18n';
-import { WorkspaceError } from '../core/session';
+import { whoIsThere, WorkspaceError } from '../core/session';
+import { nameIndex } from '../phone/contactStore';
+import { chooseLine, contactsOf, useLineRules, usePhoneLines } from '../phone/lines';
 import { Phone, type BatchRequest, type PhoneStatus } from '../phone/native';
 import { smsParts } from '../phone/numbers';
 import { aheadWhen, localInput } from '../phone/smsShared';
@@ -81,6 +83,18 @@ export default function BulkSms({ source, name, rows, off, fields, labelOf, draf
 
   const sims = status?.sims ?? [];
   const sub = subId ?? status?.defaultSubId ?? sims[0]?.subId ?? -1;
+  /* 2026-12-26 — mit zwei Karten geht jede von der Nummer hinaus, die für diesen Menschen gewählt ist (oder für seine Gruppe). */
+  const lines = usePhoneLines();
+  const { groupRules, threadRules } = useLineRules();
+  const ownSub = async (): Promise<(to: string) => number | undefined> => {
+    if (subId !== null || lines.length < 2) return () => undefined;
+    const who = await whoIsThere();
+    const contacts = nameIndex(who === null ? [] : await contactsOf(who));
+    return (to) => {
+      const choice = chooseLine({ peers: [to], lines, contacts, groupRules, threadRules });
+      return choice.why === 'thread' || choice.why === 'group' ? choice.line?.subId : undefined;
+    };
+  };
   const start = later ? new Date(when).getTime() : Date.now();
   const startOk = !later || (Number.isFinite(start) && start > Date.now() && start < Date.now() + 60 * 86_400_000);
   const parts = useMemo(() => Math.max(1, ...people.slice(0, 200).map((r) => smsParts(draft(r)).parts)), [people, draft]);
@@ -109,6 +123,7 @@ export default function BulkSms({ source, name, rows, off, fields, labelOf, draf
     const left: Left[] = [];
     try {
       const before = await alreadySent(source);
+      const subFor = await ownSub();
       const here = new Set<string>();
       for (const [i, target] of chosen.entries()) {
         setDone(i);
@@ -124,7 +139,8 @@ export default function BulkSms({ source, name, rows, off, fields, labelOf, draf
         const same = `${target.one.dial}|${body}`;
         if (here.has(same)) { left.push({ target, why: 'twice', note: t('phoneSend.bulk.twice') }); continue; }
         here.add(same);
-        const item: Item = { key: target.key, to: target.one.dial, name: target.row.name, label: target.label, body };
+        const from = subFor(target.one.dial);
+        const item: Item = { key: target.key, to: target.one.dial, name: target.row.name, label: target.label, body, ...(from === undefined ? {} : { subId: from }) };
         if (before.has(same) && !again) { left.push({ target, why: 'before', note: t('phoneSend.bulk.before') }); continue; }
         items.push(item);
       }
@@ -216,7 +232,8 @@ export default function BulkSms({ source, name, rows, off, fields, labelOf, draf
       {sims.length > 1 && (
         <label className="wk-field">
           <span>{t('phoneSend.bulk.from')}</span>
-          <select value={sub} disabled={busy} onChange={(e) => setSubId(Number(e.target.value))}>
+          <select value={subId ?? ''} disabled={busy} onChange={(e) => setSubId(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">{t('phoneSend.bulk.fromOwn', { name: sims.find((s) => s.subId === sub)?.name ?? '' })}</option>
             {sims.map((s) => <option key={s.subId} value={s.subId}>{s.name}{s.number !== null && s.number !== '' ? ` · ${s.number}` : ''}</option>)}
           </select>
         </label>

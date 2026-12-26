@@ -37,7 +37,7 @@ import {
 import type { AudienceForm, AudienceMode } from '../areas/audience';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
-import { callFrom, dropKeptExcept, wasCopy, type From } from '../core/copies';
+import { callFrom, dropKeptExcept, NotKept, wasCopy, type From } from '../core/copies';
 import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
 import { call, WorkspaceError } from '../core/session';
@@ -235,6 +235,63 @@ async function withoutHidden<P extends { readonly messages: readonly SealedMessa
 /** 2026-12-20 — die letzte Seite der Nachrichten: die eine, von der dieses Gerät eine Abschrift hält. */
 export const lastMessages = (chatId: string, from: From = 'service'): Promise<{ messages: readonly SealedMessage[]; asOf?: string }> =>
   withoutHidden(chatId, hiddenMarks(from), callFrom<{ messages: readonly SealedMessage[]; asOf?: string }>(from, `${chatPath(chatId)}/messages`));
+
+/* -- 2026-12-26: im Voraus geladen (`chatAhead.ts`) ---------------------------------------------------- */
+
+/** Die neuesten Nachrichten JEDER Rozmowa in einer Antwort, versiegelt. */
+export interface LatestMessages { readonly chats: readonly { readonly chatId: string; readonly messages: readonly SealedMessage[] }[] }
+export const loadLatest = (take: number, from: From = 'service', about?: string): Promise<LatestMessages> =>
+  callFrom(from, `/workspace/chats/latest?take=${take}`, about);
+
+type RoomPage = readonly [found: ChatDetail, page: { readonly messages: readonly SealedMessage[]; readonly asOf?: string }];
+
+/**
+ * Eine Rozmowa, die noch nie offen war, aus dem, was die Liste und ihre neuesten Nachrichten sagen — für das erste Bild, bis der Dienst
+ * antwortet (`useRoom`: bis dahin wird nichts versiegelt). Wer schreiben darf, ist hier nur vermutet, aus den Stufen der Mitglieder. Rein.
+ */
+export function roomOfRow(row: ChatRow, messages: readonly SealedMessage[], holds: (roleId: string) => boolean): ChatDetail {
+  const { unread: _unread, seats: _seats, pendingSeats: _pending, seatName, ...rest } = row;
+  const may = row.kind === 'channel' ? ['admin'] : ['write', 'admin'];
+  return {
+    ...rest,
+    postingPolicy: row.kind === 'channel' ? 'admins' : 'members',
+    currentEpoch: messages.reduce((top, m) => Math.max(top, m.epoch), 0),
+    readAt: null,
+    writers: row.members.filter((m) => m.kind !== 'account' && holds(m.roleId) && m.capabilities.some((c) => may.includes(c))).map((m) => m.roleId),
+    certifiers: [], moderators: [],
+    seats: row.seatId == null ? [] : [{ seatId: row.seatId, name: seatName ?? null, areaId: row.seatAreaId, wrapPublicKey: null, epochs: [] }]
+  };
+}
+
+/** Eine ältere Seite mit den neuesten dahinter — nur, wenn sie aneinander reichen (sonst fehlte dazwischen etwas, ohne dass man es sähe). Rein. */
+export function withNewest(page: readonly SealedMessage[], latest: readonly SealedMessage[]): readonly SealedMessage[] {
+  const here = new Set(page.map((m) => m.messageId));
+  if (!latest.some((m) => here.has(m.messageId))) return page;
+  const last = page[page.length - 1]!.createdAt;
+  return [...page, ...latest.filter((m) => !here.has(m.messageId) && m.createdAt >= last)];
+}
+
+/** Was dieses Gerät von einer Rozmowa hat: ihre letzte Seite, sonst die neuesten Nachrichten — wirft, wenn beides fehlt. */
+export async function keptRoom(chatId: string, holds: (roleId: string) => boolean): Promise<RoomPage> {
+  const few = async (): Promise<readonly SealedMessage[]> => {
+    const of = async (take: number) => {
+      const { chats } = await withLatest(take);
+      return chats.find((c) => c.chatId === chatId)?.messages ?? [];
+    };
+    const withLatest = (take: number) => loadLatest(take, 'kept', chatPath(chatId));
+    const [five, one] = await Promise.all([of(5).catch(() => []), of(1).catch(() => [])]);
+    const all = five.length === 0 ? one : withNewest(five, one);
+    return shownMessages(chatId, all, await hiddenMarks('kept').catch(() => new Map<string, string>()));
+  };
+  const [full, latest] = await Promise.all([
+    Promise.all([loadChat(chatId, 'kept'), lastMessages(chatId, 'kept')]).catch(() => null), few()
+  ]);
+  if (full !== null) return [full[0], { ...full[1], messages: withNewest(full[1].messages, latest) }];
+  if (latest.length === 0) throw new NotKept(chatPath(chatId));
+  const row = (await loadChats('kept')).chats.find((c) => c.chatId === chatId);
+  if (row === undefined) throw new NotKept(chatPath(chatId));
+  return [roomOfRow(row, latest, holds), { messages: latest }];
+}
 
 export const loadMessages = (
   chatId: string, page: { before?: string; after?: string; changed?: string; beforeId?: string; afterId?: string; limit?: number } = {}

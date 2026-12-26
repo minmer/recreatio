@@ -28,6 +28,7 @@ import { announceForget, borrow, serve, type Held, type HeldKey, type Way } from
 import { device, knownDevice, openKept, sealKept, type Device } from './kept';
 import { openMasterKey, openOwnMaster, sealOwnMaster, signInKeyOf } from './keys';
 import { t } from './i18n';
+import { began, laneNow, type Lane } from './lanes';
 import { noteReach } from './reach';
 
 export type { HeldKey, Way } from './keyring';
@@ -250,9 +251,12 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
   /* Nur das Konto selbst hat Abschriften: kein Link, kein Platz, keine Frage mit eigenem Kopf oder eigener Geduld. */
   if (!reads || linkProofs !== null || Object.keys(init).length > 0 || Object.keys(extra).length > 0) {
     if (!reads) writes += 1;
+    const lane = laneNow();
+    const over = began(lane);
     try {
-      return (await (await ask(path, init, extra)).json()) as T;
+      return (await (await ask(path, init, extra, lane)).json()) as T;
     } finally {
+      over();
       if (!reads) { writes += 1; copies?.wrote(path); }
     }
   }
@@ -271,8 +275,10 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
 async function readText(path: string): Promise<string> {
   const keeper = copies !== null && copies.covers(path) ? copies : null;
   const askedAt = Date.now();
+  const lane = laneNow();
+  const over = began(lane);
   try {
-    const text = await (await ask(path, {}, {})).text();
+    const text = await (await ask(path, {}, {}, lane)).text();
     keeper?.keep(path, text, askedAt);
     return text;
   } catch (e) {
@@ -284,6 +290,8 @@ async function readText(path: string): Promise<string> {
       keeper.drop(path);
     }
     throw e;
+  } finally {
+    over();
   }
 }
 
@@ -294,7 +302,8 @@ class Refused extends WorkspaceError {
   }
 }
 
-async function ask(path: string, init: RequestInit, extra: Readonly<Record<string, string>>): Promise<Response> {
+/** 2026-12-26 — `lane` (`core/lanes.ts`): was im Voraus oder von selbst gefragt wird, lässt dem den Vortritt, worauf jemand wartet. */
+async function ask(path: string, init: RequestInit, extra: Readonly<Record<string, string>>, lane: Lane): Promise<Response> {
   let response: Response;
   try {
     const links = linkProofs === null ? [] : await linkProofs().catch(() => [] as readonly string[]);
@@ -303,6 +312,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
       // Die Sitzung reist im Keks — ohne das schickt der Browser ihn bei einer
       // fremden Herkunft nicht mit.
       credentials: 'include',
+      ...(lane === 'now' ? {} : { priority: 'low' as const }),
       headers: {
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': typeof init.body === 'string' ? 'application/json' : 'application/octet-stream' } : {}),

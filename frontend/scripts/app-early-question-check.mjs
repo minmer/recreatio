@@ -1,0 +1,197 @@
+/**
+ * 2026-12-26 — A QUESTION WHILE THE WORLD LOADS (`src/app/cogita/early/`).
+ *
+ * Without a browser (pure):
+ *   1. which questions: known (right the last time) and due, the longest overdue first; never one just answered, never a new one, never one
+ *      last answered wrong; one per group of variants; only complete in themselves (no picture, drawing, map, code); the world's own `take`
+ *   2. the pack and the waiting answers as text: read back, damaged text is nothing
+ *   3. without a pack: the questions behind the answers of the service that are due
+ *   4. the answer goes into the learner like any other: with its own time, once, for the cards that ask the same; a question the world no
+ *      longer has is let go
+ * In a browser (the real loading path on a synthetic world, `harness/loading.tsx?early=`):
+ *   5. the question stands with the loading layer, the same one (with what is typed) when the map takes the page; next question while it
+ *      loads; loaded: „Open now", and the map waits; a right answer opens it by itself, a wrong one only on request
+ *   6. a fast load, no question, „No questions now", a failed load: the usual way
+ *
+ *   node scripts/app-early-question-check.mjs    (NO_BROWSER=1: the browser part is skipped; SHOTS=<dir>: screenshots; ONLY=1|2|3: one of its three
+ *                                                 browsers, on a busy computer)
+ */
+import { useLocale } from './i18n-node.mjs';
+await useLocale('en');
+import { build } from 'esbuild';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { findBrowser, launch } from './harness/cdp.mjs';
+import { buildLoading } from './harness/build.mjs';
+
+let failed = 0;
+let passed = 0;
+const check = (name, got, want = true) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) { passed += 1; console.log(`ok   ${name}`); }
+  else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
+};
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-early-'));
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+await writeFile(join(workspace, 'entry.ts'), `
+export * from '${app}cogita/early/earlyPack';
+export { dueQuestions } from '${app}cogita/early/earlyFind';
+export { recordEarly } from '${app}cogita/early/earlyKeep';
+export { Learner } from '${app}cogita/learn';
+export { dueAt } from '${app}cogita/knowness';
+`);
+await build({ entryPoints: { e: join(workspace, 'entry.ts') }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty' }, jsx: 'automatic',
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, external: ['node:*'], nodePaths: [join(process.cwd(), 'node_modules')] });
+globalThis.BroadcastChannel = undefined;
+const M = await import(pathToFileURL(join(workspace, 'e.js')).href);
+await rm(workspace, { recursive: true, force: true });
+
+const DAY = 86_400_000;
+const now = Date.now();
+const card = (key, more = {}) => ({ question: key, direction: '', key, prompt: [{ text: `What is ${key}?` }], answer: { form: 'one', options: ['a', 'b'], correct: 0 }, explain: [], fingerprint: `f-${key}`, varies: false, requires: [], ...more });
+const right = (days) => ({ at: now - days * DAY, correctness: 1 });
+const wrong = (days) => ({ at: now - days * DAY, correctness: 0 });
+
+/* 1 — which questions */
+{
+  const marks = { old: [right(50), right(40)], older: [right(90), right(80)], fresh: [right(0.01)], wrong: [right(50), wrong(40)], g1: [right(60)], g2: [right(60)], pic: [right(99)], notWon: [right(99)] };
+  const cards = [card('old'), card('older'), card('fresh'), card('wrong'), card('new'), card('g1', { group: 'group:x' }), card('g2', { group: 'group:x' }),
+    card('pic', { prompt: [{ text: 'x', media: { id: 'm' } }] }), card('notWon')];
+  const items = M.pickEarly(cards, (c) => marks[c.key] ?? [], (m) => M.dueAt(m), now, (c) => c.key !== 'notWon');
+  const keys = items.map((x) => x.card.key);
+  check('1 the longest overdue first', keys.indexOf('older') < keys.indexOf('old') && keys.includes('old'));
+  check('1 … never a new one, one just answered, one last answered wrong, one with a picture, one of a tower not won', ['new', 'fresh', 'wrong', 'pic', 'notWon'].filter((k) => keys.includes(k)), []);
+  check('1 … one of a group of variants', keys.filter((k) => k.startsWith('g')).length, 1);
+  check('1 nothing due: the one due soonest, if it rested', M.inOrder([{ card: card('a'), due: now + 9 * DAY, last: now - 2 * DAY }, { card: card('b'), due: now + 2 * DAY, last: now - 2 * DAY }, { card: card('c'), due: now + DAY, last: now - 3_600_000 }], now).map((x) => x.card.key), ['b', 'a']);
+  check('1 … and none asked before', M.inOrder(items, now, new Set(['older']))[0].card.key !== 'older');
+  check('1 not askable: code, a drawing, a map, a bound question, a table in the text', [card('x', { answer: { form: 'code' } }), card('x', { drawing: '{}' }), card('x', { map: {} }), card('x', { scope: 'class' }), card('x', { explanation: '```chart\n1\n```' })].map(M.askable), [false, false, false, false, false]);
+  check('1 at most twelve', M.pickEarly(Array.from({ length: 40 }, (_, i) => card(`n${i}`)), () => [right(50)], (m) => M.dueAt(m), now).length, 12);
+
+  /* 2 — as text */
+  const back = M.readPack(JSON.stringify({ v: 1, lang: 'de', items: [...items, { due: 1, last: 1, card: { key: 'broken' } }] }));
+  check('2 the pack is read back, a broken question left out', [back.lang, back.items.map((x) => x.card.key)], ['de', keys]);
+  check('2 damaged or missing text is nothing', [M.readPack('{'), M.readPack(null), M.readPack('{"v":2,"items":[]}'), M.readAnswers('nope'), M.readAnswers(null)], [null, null, null, [], []]);
+}
+
+/* 3 — without a pack */
+{
+  const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+  const a = (n, q, days, correctness = 1) => ({ id: `a${n}`, key: q, question: q, at: now - days * DAY, correctness, fingerprint: 'f' });
+  const got = M.dueQuestions([a(1, id(1), 40), a(2, id(2), 80), a(3, id(3), 0.01), a(4, id(4), 40, 0), a(5, 'template:entry', 90), a(2, id(2), 80)], now);
+  check('3 the due questions of the answers, the longest overdue first; no template’s card', got.ids, [id(2), id(1)]);
+  check('3 … an answer read twice counts once', got.marks.get(id(2)).length, 1);
+}
+
+/* 4 — into the learner */
+{
+  const learner = new M.Learner('lib', { kind: 'local', id: 'x' }, null);
+  const cards = [card('k', { facts: ['e#1'] }), card('same', { facts: ['e#1'] })];
+  const answer = (key, more = {}) => ({ id: `s-${key}`, card: card(key), given: 0, correctness: 1, ms: 900, at: now - 60_000, ...more });
+  check('4 recorded; a question that is gone is let go', M.recordEarly([answer('k'), answer('gone')], learner, cards), 1);
+  const all = [...learner.progress.answers.values()];
+  const main = all.find((x) => x.key === 'k');
+  check('4 … with its own time, as a review', [main.at, main.via.startsWith('repeat:early-'), main.correctness, main.given], [now - 60_000, true, 1, '"a"']);
+  check('4 … never twice', [M.recordEarly([answer('k')], learner, cards), learner.progress.answers.size], [0, all.length]);
+}
+
+/* -- The browser part ---------------------------------------------------------------------------------------------------------- */
+if (findBrowser() === null || process.env.NO_BROWSER === '1') {
+  if (process.env.NO_BROWSER === '1') console.log('SKIP browser part (NO_BROWSER=1)');
+  else { failed += 1; console.error('FAIL no browser found (set NO_BROWSER=1 to skip the browser part)'); }
+} else {
+  const dir = await mkdtemp(join(tmpdir(), 'app-early-page-'));
+  const page = await buildLoading(dir);
+  const SHOTS = process.env.SHOTS ?? null;
+  if (SHOTS !== null) mkdirSync(SHOTS, { recursive: true });
+  let nth = 0;
+  const part = async (width, height, run) => {
+    nth += 1;
+    if (process.env.ONLY !== undefined && process.env.ONLY !== String(nth)) return;
+    const api = await launch({ page, width, height });
+    const h = {
+      api,
+      shot: async (name) => { if (SHOTS !== null) await api.shot(join(SHOTS, `${name}.png`)); },
+      q: () => api.eval('document.querySelector("[data-early-question]")?.dataset.earlyQuestion ?? null'),
+      gate: () => api.eval('document.querySelector("[data-world-gate]")?.dataset.worldGate ?? null'),
+      open: () => api.until(`document.querySelector('[data-world-gate="open"]') !== null`, 30000),
+      asked: () => api.until('document.querySelector("[data-early-question]") !== null', 15000),
+      ready: () => api.until(`document.querySelector('[data-early-ready="1"]') !== null`, 30000),
+      press: (sel) => api.eval(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (b === null) return false; b.click(); return true; })()`),
+      choose: (text) => api.eval(`(() => { const b = [...document.querySelectorAll('[data-early-question] button, [data-early-question] label, [data-early-question] [role=radio]')].find((x) => x.textContent.trim().replace(/^[A-E]\\s*/, '') === ${JSON.stringify(text)}); if (!b) return [...document.querySelectorAll('[data-early-question] button')].map((x) => x.textContent); b.click(); return true; })()`),
+      send: () => api.eval(`(() => { const b = [...document.querySelectorAll('[data-early-question] button')].find((x) => x.textContent.trim().startsWith('Sprawdź')); if (b) b.click(); return b !== undefined; })()`),
+      next: () => api.eval(`(() => { const b = [...document.querySelectorAll('[data-early-question] button')].find((x) => /^(Następne pytanie|Otwórz)$/.test(x.textContent.trim())); if (b) b.click(); return b?.textContent.trim() ?? null; })()`)
+    };
+    try { await run(h); } finally { await api.close(); }
+  };
+
+  await Promise.all([
+    part(1280, 860, async (h) => {
+      const { api } = h;
+      await api.open('w=gospels&gfx=simple&store=2500&cards=900&code=300&learner=900&hold=1&early=3', 200);
+      check('5 the question stands while the entries still open', await api.until('document.querySelector("[data-early-question]") !== null', 2200) && await api.eval('document.querySelector("[data-harness=store]") !== null'));
+      await api.sleep(100);
+      check('5 … in the place of the page (the loading layer rests under it), with what loads now', await api.eval('[document.querySelector("[data-harness=store]").getClientRects().length, document.querySelector("[data-early-line]").textContent.length > 3]'), [0, true]);
+      await h.shot('1-page');
+      await h.choose('2'); await h.send(); await api.sleep(200);
+      check('5 answered right while it loads: the verdict stays, the next question on request', [await api.eval('document.querySelector("[data-early-question]").dataset.earlyDone'), await h.next()], ['right', 'Następne pytanie']);
+      await api.sleep(150);
+      check('5 the next question', await h.q(), 'early-2');
+      await api.eval(`(() => { const i = document.querySelector('[data-early-question] input'); i.focus(); window.__input = i; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'map'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      check('5 the map takes the page: the same field moves into its layer, with what was typed and the cursor', await api.until('document.querySelector("[data-early-slot] [data-early-question]") !== null', 20000)
+        && await api.sleep(400) === undefined && await api.eval('[document.querySelector("[data-early-question] input") === window.__input, window.__input.value, document.activeElement === window.__input || document.activeElement.outerHTML.slice(0, 200)]'), [true, 'map', true]);
+      await h.shot('2-over-the-map');
+      check('5 not loaded yet: no way in', await api.eval('[document.querySelector("[data-early-ready]").dataset.earlyReady, document.querySelector("[data-early-go]") === null]'), ['0', true]);
+      await api.eval('window.__release()');
+      check('5 loaded, not answered: „Open now", the map waits', [await h.ready(), await api.eval('document.querySelector("[data-early-go]") !== null'), await h.gate()], [true, true, 'closed']);
+      await h.shot('3-ready');
+      await api.eval(`(() => { const i = window.__input; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'mapa'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await h.send(); await api.sleep(250);
+      check('5 answered right: the verdict is seen', [await h.q(), await h.gate()], ['early-2', 'closed']);
+      check('5 … then the map opens by itself, without the question', [await h.open(), await h.q()], [true, null]);
+      check('5 both answers were handed over', await api.eval('window.__lh.said.map((a) => [a.card.key, a.correctness])'), [['early-1', 1], ['early-2', 1]]);
+    }),
+    part(390, 800, async (h) => {
+      const { api } = h;
+      await api.open('w=gospels&gfx=simple&store=700&cards=200&code=100&learner=200&early=3', 200);
+      check('5 (phone) loaded, still the first question', [await h.ready(), await h.q()], [true, 'early-1']);
+      await h.shot('4-phone');
+      check('5 (phone) nothing is wider than the screen', await api.eval('document.documentElement.scrollWidth <= window.innerWidth'));
+      await h.choose('3'); await h.send(); await api.sleep(1700);
+      check('5 answered wrong: the right answer stays until one goes on', [await h.gate(), await api.eval('document.querySelector("[data-early-question]")?.dataset.earlyDone')], ['closed', 'wrong']);
+      await h.shot('5-phone-wrong');
+      check('5 … „Open" opens the map', [await h.next(), await h.open(), await h.q()], ['Otwórz', true, null]);
+
+      await api.open('w=gospels&gfx=simple&store=700&cards=200&code=100&learner=200&early=3', 200);
+      await h.ready(); await h.press('[data-early-go]');
+      check('5 „Open now" without an answer opens the map; nothing is recorded', [await h.open(), await api.eval('window.__lh.said.length')], [true, 0]);
+
+      await api.open('w=gospels&gfx=simple&store=700&cards=200&code=100&learner=200&early=3&calm=1', 200);
+      check('5 the entrance of the world is ready as well', await h.ready());
+      await h.press('[data-early-go]'); await api.sleep(100);
+      check('5 … and stands there at once', await api.eval('(document.querySelector("[data-world-start-go]")?.getClientRects().length ?? 0) > 0'));
+    }),
+    part(1280, 860, async (h) => {
+      const { api } = h;
+      const seen = async () => api.eval('window.__seen === true');
+      const watch = 'new MutationObserver(() => { if (document.querySelector("[data-early-question]") !== null) window.__seen = true; }).observe(document.documentElement, { subtree: true, childList: true })';
+      await api.open('w=gospels&gfx=simple&store=0&cards=0&code=0&learner=0&early=3&calm=1', 0); await api.eval(watch);
+      await api.until('document.querySelector("[data-world-start-go]") !== null', 8000); await api.sleep(500);
+      check('6 a fast load asks nothing', await seen(), false);
+      await api.open('w=gospels&gfx=simple&store=6000&cards=200&code=100&learner=200&early=1', 200); await h.asked();
+      await h.choose('2'); await h.send(); await api.sleep(150); await h.next(); await api.sleep(100);
+      check('6 no question left while it still loads: the usual loading layer, then the map', [await h.q(), await h.open()], [null, true]);
+      await api.open('w=gospels&gfx=simple&store=6000&cards=200&code=100&learner=200&early=3', 200); await h.asked();
+      check('6 „No questions now": the loading layer for the rest of this load', [await h.press('[data-early-leave]'), await api.sleep(150), await h.q(), await api.eval('document.querySelector("[data-world-loading]").getClientRects().length > 0'), await h.open(), await h.q()], [true, null, null, true, true, null]);
+      await api.open('w=gospels&gfx=simple&store=900&cards=200&code=100&learner=200&early=3&fail=store', 700);
+      check('6 the load fails: the question gives way to „Try again"', await api.until('document.querySelector("[data-early-question]") === null && (document.querySelector("[data-world-load-retry]")?.getClientRects().length ?? 0) > 0', 6000));
+    })
+  ]);
+  await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

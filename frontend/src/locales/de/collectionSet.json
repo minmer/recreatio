@@ -38,7 +38,6 @@
     "preview": "Zeigen, was wohin geht",
     "willCreate": "Die Sammlung wird in diesem Bereich angelegt, mit ihrer Zugehörigkeit.",
     "liturgyLine": "Das Liturgie-Dokument, geprüft und gespeichert wie beim Liturgie-Import.",
-    "knowledgeApart": "Ein Teil einer Wissensbasis wird in dieser Basis importiert (Format knowledge-base); dieser Satzimport prüft ihn, speichert ihn aber nicht.",
     "othersRead": "andere lesen mit",
     "onlyMe": "nur ich lese es",
     "more": {
@@ -50,9 +49,85 @@
     "creating": "Lege die Sammlung „{name}” an …",
     "reopen": "Die Sammlung „{name}” wurde angelegt, ist aber noch nicht offen — starte den Import noch einmal.",
     "saved": "Der Satz „{name}” ist gespeichert.",
-    "again": "Starte denselben Import noch einmal: Gespeichertes bleibt unverändert, der Rest folgt.",
     "undo": "Den letzten Satzimport rückgängig machen",
     "nothingToUndo": "Hier gibt es keinen Satzimport zum Rückgängigmachen.",
-    "undone": "Der Satz „{name}” ist zurückgenommen."
+    "undone": "Der Satz „{name}” ist zurückgenommen.",
+    "planning": "Es wird geprüft, was wohin kommt …",
+    "starting": "Der Import beginnt …",
+    "nothingHere": "Nichts Neues, nichts zu ändern.",
+    "nothingNew": "Der Satz „{name}“ ist hier schon vollständig: keine Änderungen.",
+    "nothingToSave": "Keine Änderungen",
+    "newMissing": {
+      "one": "{count} Link hat seit der Vorschau kein Ziel mehr ({list}). Sieh dir die Vorschau noch einmal an.",
+      "other": "{count} Links haben seit der Vorschau kein Ziel mehr ({list}). Sieh dir die Vorschau noch einmal an."
+    },
+    "stopped": "Der Import ist stehen geblieben: {reason} Was gespeichert ist, bleibt. Importiere denselben Satz noch einmal, dann geht es hier weiter."
+  },
+  "part": {
+    "library": "Bibliothek",
+    "knowledge": "Wissensbasis",
+    "scriptorium": "Skriptorium",
+    "liturgy": "Liturgie"
+  },
+  "knowledge": {
+    "wholeWorld": "„wholeWorld“ gilt hier nicht: Der Import eines Satzes löscht nichts in der Wissensbasis.",
+    "open": {
+      "one": "{count} Änderung an vorhandenem Wissen braucht deinen Blick und wird hier nicht gemacht. Importiere diesen Teil in der Wissensbasis, um zu entscheiden.",
+      "other": "{count} Änderungen an vorhandenem Wissen brauchen deinen Blick und werden hier nicht gemacht. Importiere diesen Teil in der Wissensbasis, um zu entscheiden."
+    },
+    "unnamed": {
+      "one": "{count} Eintrag hat keinen bleibenden Namen („thema/name“): Der nächste Import erkennt ihn nicht und würde ihn noch einmal anlegen.",
+      "other": "{count} Einträge haben keinen bleibenden Namen („thema/name“): Der nächste Import erkennt sie nicht und würde sie noch einmal anlegen."
+    },
+    "publicArea": "Dieser Bereich ist öffentlich, und eine neue Wissensbasis wäre sofort für Besucher offen. Wähle einen nicht öffentlichen Bereich, oder lege die Basis in diesem Bereich zuerst selbst an."
+  },
+  "files": {
+    "notJson": "„{name}“ ist kein gültiges JSON.",
+    "reading": "Dateien werden gelesen …",
+    "add": "Aufnahmen oder andere Dateien dazugeben (jetzt oder später)",
+    "chosen": {
+      "one": "{count} Datei gewählt, {size}",
+      "other": "{count} Dateien gewählt, {size}"
+    },
+    "goUp": {
+      "one": "{count} Datei wird hochgeladen, {size}",
+      "other": "{count} Dateien werden hochgeladen, {size}"
+    },
+    "kept": {
+      "one": "{count} Datei ist schon da",
+      "other": "{count} Dateien sind schon da"
+    },
+    "missing": {
+      "one": "{count} Datei ist genannt, aber nicht gewählt",
+      "other": "{count} Dateien sind genannt, aber nicht gewählt"
+    },
+    "missingSays": "Gib sie oben dazu, oder importiere jetzt und wähle denselben Satz später noch einmal: Nur was fehlt, wird hochgeladen.",
+    "missingLine": "Fehlt noch: {path} ({title})",
+    "tooBig": "Zu groß, wird nicht hochgeladen: {path} ({size}, erlaubt sind {limit})",
+    "nobody": {
+      "one": "{count} Datei wird nirgends genannt und nicht hochgeladen",
+      "other": "{count} Dateien werden nirgends genannt und nicht hochgeladen"
+    }
+  },
+  "undo": {
+    "reading": "Der letzte Satz-Import wird gesucht …",
+    "title": "Import von „{name}“ zurücknehmen?",
+    "body": "Neue Einträge, die mit ihren Dateien wieder gehen: {removes}. Einträge, die werden wie vorher: {restores}. Sammlungen, die der Import angelegt hat, bleiben leer stehen.",
+    "confirm": "Zurücknehmen",
+    "later": {
+      "one": "{count} Eintrag wurde nach dem Import geändert",
+      "other": "{count} Einträge wurden nach dem Import geändert"
+    },
+    "laterToo": "Auch diese zurücknehmen",
+    "laterKeep": "Diese behalten",
+    "kept": {
+      "one": "{count} nach dem Import geänderter Eintrag blieb erhalten.",
+      "other": "{count} nach dem Import geänderte Einträge blieben erhalten."
+    },
+    "closed": {
+      "one": "{count} Sammlung dieses Imports lässt sich hier gerade nicht öffnen, darum wurde nichts zurückgenommen.",
+      "other": "{count} Sammlungen dieses Imports lassen sich hier gerade nicht öffnen, darum wurde nichts zurückgenommen."
+    },
+    "running": "Wird zurückgenommen …"
   }
 }

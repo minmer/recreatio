@@ -160,5 +160,20 @@
     "deliveryLangPlaceholder": "wie der Text",
     "block": "Dieser Text ist ein Baustein (Kazania übernehmen ihn)",
     "role": "Rolle für den Tag"
+  },
+  "work": {
+    "title": "Noch offen",
+    "point": "Offener Punkt",
+    "note": "Zu verbessern",
+    "toCheck": "noch nicht bestätigt",
+    "points": {
+      "one": "{count} offener Punkt",
+      "other": "{count} offene Punkte"
+    },
+    "check": {
+      "one": "{count} Berichtigung zu bestätigen",
+      "other": "{count} Berichtigungen zu bestätigen"
+    },
+    "desk": "Auf dem Schreibtisch beantworten"
   }
 }

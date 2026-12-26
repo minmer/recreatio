@@ -42,7 +42,7 @@ useAhead(() => [{ key: 'file:…', kind: 'media', when: 'next', run: () => fileU
 ```
 
 A task is a key (it runs once, whoever offers it) and a `run` that fills the cache the view reads from anyway. `when` is
-`next` (three at once), `soon` (two) or `idle` (one, never on a hidden page); `kind` is `code`, `data`, `media` or `work`
+`next` (three at once), `soon` (two), `idle` (one, never on a hidden page) or `auto` (one, last of all); `kind` is `code`, `data`, `media` or `work`
 (computing, in the browser's idle time). It starts after the picture, a failure is silent, and a view that goes takes back what
 has not begun. With a data saver or a very slow network, only the very next file is fetched. A task must never write, mark as
 read or count as an answer.
@@ -50,9 +50,37 @@ read or count as an answer.
 | Who offers | What |
 |---|---|
 | `cogita/ahead.ts` | the shown question's explanation, the next 7 questions, the next two steps of a story: pictures, sound, formulas, drawings, maps, Python |
-| `chat/chatAhead.ts` | the six conversations most likely to be opened: messages, keys, topics, newest pictures |
-| `workspace/workspaceAhead.ts` | areas, modules, calendars, the days the calendar opens with |
-| `cogita/worldsAhead.ts` | the news of the kept worlds |
+| `chat/chatAhead.ts` | conversations, see the table below |
+| `workspace/workspaceAhead.ts` | areas, modules, people, calendars, the days the calendar opens with |
+| `calendar/CalendarApp.tsx`, `people/GroupPicks.tsx`, `people/PeopleGroup.tsx` | the days beside, the forms of the groups |
+| `cogita/worldsAhead.ts` | the news of the kept worlds (`auto`) |
+
+### How much, chosen on each device (2026-12-26)
+
+Account → Storage on this device → "Loading ahead" (`core/preload.ts`). It applies to every `idle` task; a heavy one says
+`least: 'full'`. The next step of a running lesson (`next`, `soon`) and computing without a network are not choices and always run.
+
+| | Off (default) | A little | Everything |
+|---|---|---|---|
+| The app opens | – | lists, the newest message of every conversation | the five newest, and the six likeliest conversations ready |
+| The chat list opens | – | the five newest messages of every conversation | every conversation: last page, keys, topics; pictures of the likeliest |
+| A conversation is open | – | – | its earlier pages to the beginning (`chat/earlier.ts`, sealed, in memory) |
+| Calendar | – | the next days, weeks or month | also one back and two ahead |
+| People | – | the forms of the group opened last | of the last three; on a group's page all other forms |
+
+The newest messages of all conversations come in one answer: `GET /workspace/chats/latest?take=1..10` (`Chat.Latest.cs`), with
+the limits of the list and the messages. A service without it: the six likeliest conversations, one by one. A conversation that was
+never opened shows them at once (`keptRoom` in `chat/chat.ts`) until the service answers; nothing is sealed before that.
+
+### Who goes first (`core/lanes.ts`)
+
+1. **now**: what somebody waits for, and refreshing what is on the screen. Every question is this, unless begun by `ahead`.
+2. **ahead**: `soon` and `idle`. Begins only while no question of the first layer is on its way (and 150 ms after the last one).
+3. **auto**: `automatic(name, run)`: reminders, handing on keys, the archive of text messages, contacts, lamp timers, checks of worlds.
+   Begins only when nothing of the second layer can begin.
+
+Held back for 30 s, a task begins all the same, so that one hanging answer cannot stop the others for good. Questions of the second and
+third layer carry the browser's low priority. A new background job belongs into `automatic`, never something a person just asked for.
 
 **Answers are not loaded.** A question arrives with its right answer. What made answering slow was the device recomputing
 the map, the rewards and the evidence before it painted the verdict. `core/afterPaint.ts` runs that work after the picture,

@@ -65,8 +65,8 @@
   },
   "storage": {
     "title": "Speicher auf diesem Gerät",
-    "sub": "Kopien für schnelles Öffnen, Welten ohne Internet",
-    "searchHint": "offline Kopien Platz Cache leeren ohne Internet",
+    "sub": "Im Voraus laden, Kopien für schnelles Öffnen, Welten ohne Internet",
+    "searchHint": "offline Kopien Platz Cache leeren ohne Internet im voraus laden vorladen daten",
     "lede": "Recreatio behält hier verschlüsselte Kopien, damit es sich sofort öffnet und auch ohne Internet etwas zeigt. Beim Abmelden werden sie gelöscht.",
     "strict": "Dieses Gerät behält keine Kopien, weil auch dein Schlüssel nicht hier bleibt. Ändern kannst du das unter <a>Sicherheit und Schlüssel</a>.",
     "worlds": "Welten auf diesem Gerät",
@@ -89,5 +89,21 @@
     "awayByWorld": "Eingeschaltet, weil eine Welt auf diesem Gerät liegt.",
     "awayPrice": "Das Gerät prüft dann dein Passwort selbst. Wer dein Gerät hat und an seinen Speicher kommt, könnte dort Passwörter ausprobieren — nimm ein langes.",
     "awayFailed": "Das konnte nicht geändert werden. Prüfe deine Internetverbindung."
+  },
+  "preload": {
+    "title": "Im Voraus laden",
+    "lede": "Recreatio kann Dinge laden, bevor du sie öffnest, damit sie sofort da sind. Das geschieht nur, während sonst nichts geladen wird. Die Einstellung gilt für dieses Gerät.",
+    "off": {
+      "title": "Aus",
+      "text": "Alles wird erst beim Öffnen geladen. Verbraucht am wenigsten Daten."
+    },
+    "light": {
+      "title": "Ein wenig",
+      "text": "Die letzten Nachrichten jedes Chats, die nächsten Tage im Kalender und die zuletzt geöffnete Gruppe."
+    },
+    "full": {
+      "title": "Alles",
+      "text": "Ganze Chats, mehr Tage im Kalender und die Formulare deiner Gruppen. Verbraucht am meisten Daten, am besten mit WLAN."
+    }
   }
 }

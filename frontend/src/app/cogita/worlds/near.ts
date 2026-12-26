@@ -207,7 +207,7 @@ export async function allNears(me: Pick<Me, 'ring'>): Promise<Near[]> {
 /** EINMAL AM TAG alle lesbaren Welten, eine nach der anderen, wenn niemand wartet (`core/ahead.ts`; ein Schlüssel gilt dort nur einmal, darum der Tag darin). */
 export async function nearAhead(me: Pick<Me, 'ring'>): Promise<void> {
   const day = new Date().toISOString().slice(0, 10);
-  ahead((await basesOf(me)).map((row) => ({ key: `near:${day}:${row.libraryId}`, kind: 'data' as const, when: 'idle' as const, run: () => nearOf({ me }, row.libraryId) })));
+  ahead((await basesOf(me)).map((row) => ({ key: `near:${day}:${row.libraryId}`, kind: 'data' as const, when: 'auto' as const, run: () => nearOf({ me }, row.libraryId) })));
 }
 
 /* -- Die eigene Höhenkarte ----------------------------------------------------------------------------------------------------------- */

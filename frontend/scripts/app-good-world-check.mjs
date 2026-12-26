@@ -78,7 +78,13 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
     /* 1.0a, 1.2b, 1.3 — zuerst fragen, vier Strukturen, ein Maß */
     'Before planning, ask the owner **in one short message, in his language**',
     'Every structure has exactly one task.',
-    'A tower has **8–12 question groups**',
+    'A tower is measured in **time**, never in the number of its questions.',
+    '**A tower takes about 4 to 6 minutes.**',
+    /* 2026-12-26 (owner) — the four duties, and what is not finished yet */
+    '**A region has a short title and, beneath it, its question as the subtitle**',
+    '**Every question carries `"time"` and `"difficulty"`.**',
+    '**Where a nudge is possible and sensible, it goes in.**',
+    'The real, full explanation of how a good story and a good laboratory are built is **in progress**.',
     'A group is **known** from 10 % on.',
     "Answers on the tower's **own path** never win it",
     'Two in every new world, in `levelsSetup`: 75 % of the groups (`"attempts": "any"`) and 90 % (`"attempts": "one"`), with `openAt: 1`.',

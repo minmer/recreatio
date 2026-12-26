@@ -24,7 +24,8 @@
  *                     out. Asked, it could take a won tower away; whoever wants it asks it again
  *   apart, side       … while it was two cards, each world had its own state of it. The better one goes on as it was: the answers of that side
  *                     (`side`: where the copies of this row lived) count as they are, those of the other one do not — put into one row they give a
- *                     state neither world had, with two mistakes in a row, or a shorter interval. All of them stay stored
+ *                     state neither world had, with two mistakes in a row, or a shorter interval. All of them stay stored. Better: known longer, by
+ *                     the rules of the model (own path, votes, a placement, what other questions prove); if equal, by its own answers alone
  *   ~echo.<card>      … and what a right answer proved ACROSS the border while the two were two goes on being proven, half as long as an answer of
  *                     one's own, as before (`before.ts` ECHO, `join.ts`): the answer is seen a second time under this name
  *   heldBack          which answers of a neighbour prove nothing here: what is read here already (`was`, `before.cards`), votes, a tower's
@@ -36,11 +37,12 @@
  */
 
 import { mergePosition, type AnswerRecord, type FlowPosition, type Progress } from '../../learn';
-import { FORGOTTEN, gradeOf, stateOf, type Snapshot } from '../../knowness';
+import { FORGOTTEN, gradeOf, type Snapshot } from '../../knowness';
 import { goalOf, GOAL_POSITION } from '../../learnNext/goal';
 import type { CogitaLibrary } from '../../store';
 import { groupId, readGroup } from '../../variants';
-import type { ModelWorld } from '../../worldmap/model';
+import { MEASURE_SINCE_KEY, PLACED_PREFIX, type ModelWorld } from '../../worldmap/model';
+import { DAY, groupStateOf, reachAt, type Classified, type Seed } from '../../worldmap/model/evidence';
 import type { RunRecord } from '../../worldmap/wmRuns';
 import type { CameFrom } from '../near';
 import { PICTURE_FLOW } from '../types';
@@ -64,6 +66,11 @@ export interface FromIn {
   /** The group of variants an answer belongs to; absent: the card itself. A vote in a lesson? */
   readonly unit?: (a: AnswerRecord) => string;
   readonly isVote?: (via: string) => boolean;
+  /** The towers a question belongs to; does a path (`via`) lead to one of them (its answers do not count there)? */
+  readonly towersOf?: (question: string) => readonly string[];
+  readonly leadsTo?: (via: string, towers: readonly string[]) => boolean;
+  /** The questions this one covers. */
+  readonly coversOf?: (question: string) => readonly string[];
 }
 
 /** … only what is stored here counts for this key. */
@@ -207,7 +214,7 @@ export function withFrom(own: Progress, i: FromIn): Progress {
     for (const there of gone) for (const k of [hereOf(there), ...copiesOf(there)]) if (k !== undefined && (f.whole !== true || k.length >= 36 || REGION.test(k))) closed.add(k);
   }
   const two = i.from.filter((f) => f.apart !== undefined);
-  if (two.length > 0) { const echoes = echoesIn(answers, two, i); betterSide(answers, came, two, i); for (const a of echoes) answers.set(a.id, a); }
+  if (two.length > 0) { const echoes = echoesIn(answers, two, i); betterSide(answers, came, two, values, i); for (const a of echoes) answers.set(a.id, a); }
   return { answers, snapshots, positions, runs, values, suspended };
 }
 
@@ -274,11 +281,31 @@ export function heldBack(i: HeldBackIn): (a: { readonly question: string; readon
 
 /* -- Two that are one again ------------------------------------------------------------------------------------------------------ */
 
-/** What `withFrom` asks of the world itself: which variants are one, which `via` is a lesson. */
-export const unitsIn = (lib: Pick<CogitaLibrary, 'entry'>): Pick<FromIn, 'unit' | 'isVote'> => ({
-  unit: (a) => { const g = readGroup(lib.entry(a.question.split(':')[0]!)?.data.group); return g === undefined ? a.key : groupId(g); },
-  isVote: (via) => isId(via) && lib.entry(via)?.kind === 'classsession'
-});
+/** What `withFrom` asks of the world itself: which variants are one, which `via` is a lesson, which path leads where. */
+export const unitsIn = (lib: Pick<CogitaLibrary, 'entry'>): Pick<FromIn, 'unit' | 'isVote' | 'towersOf' | 'leadsTo' | 'coversOf'> => {
+  const read = new Map<string, readonly string[]>();
+  const named = (id: string, field: string): readonly string[] => {
+    const k = `${field}:${id}`;
+    let l = read.get(k);
+    if (l === undefined) { const v = lib.entry(id)?.data[field]; l = v === undefined ? [] : [...idsAnywhere(JSON.stringify(v))]; read.set(k, l); }
+    return l;
+  };
+  const about = (id: string): readonly string[] => named(id, 'about');
+  /* Where a path leads: to the towers it names, and to those its questions are about. */
+  const ends = new Map<string, ReadonlySet<string>>();
+  const endsOf = (flow: string, data: unknown): ReadonlySet<string> => {
+    let s = ends.get(flow);
+    if (s === undefined) { s = new Set([...idsAnywhere(JSON.stringify(data))].flatMap((id) => [id, ...about(id)])); ends.set(flow, s); }
+    return s;
+  };
+  return {
+    unit: (a) => { const g = readGroup(lib.entry(a.question.split(':')[0]!)?.data.group); return g === undefined ? a.key : groupId(g); },
+    isVote: (via) => isId(via) && lib.entry(via)?.kind === 'classsession',
+    towersOf: about,
+    coversOf: (q) => named(q, 'covers'),
+    leadsTo: (via, towers) => { const flow = isId(via) ? lib.entry(via) : undefined; return flow?.kind === 'flow' && towers.some((t) => endsOf(via, flow.data).has(t)); }
+  };
+};
 
 const spanOf = (f: CameFrom): readonly [number, number] => [Date.parse(f.apart ?? '') || 0, ms(f.at)];
 
@@ -296,15 +323,41 @@ function echoesIn(answers: ReadonlyMap<string, AnswerRecord>, rows: readonly Cam
   return out;
 }
 
-/** How long a card with these answers is known (`worldmap/model/evidence.ts` reachAt). */
-function knownFor(list: readonly AnswerRecord[]): number {
-  const s = stateOf(list);
-  return s === null || gradeOf(s.q) === 'wrong' ? 0 : s.at + (Math.max(1, s.interval) * ((10 * s.q * s.q) / (FORGOTTEN * FORGOTTEN) - 1)) / 9;
+/** How long a question is known by these answers, by what the other side answered right and by a placement (`worldmap/model/evidence.ts`). */
+function knownFor(list: readonly AnswerRecord[], beside: readonly AnswerRecord[], values: Readonly<Record<string, number>>, i: FromIn): readonly [number, number] {
+  const towers = [...new Set([...list, ...beside].flatMap((a) => i.towersOf?.(a.question.split(':')[0]!) ?? []))];
+  const read = (a: AnswerRecord, covered: boolean): Classified[] => {
+    const via = (a.via ?? '').trim();
+    if (via === 'podglad' || (via !== '' && (i.isVote?.(via) === true || i.before?.votes.has(via) === true || i.leadsTo?.(via, towers) === true))) return [];
+    return [{ at: a.at, correctness: a.correctness, source: 'review', via, ...(covered ? { covered } : {}) }];
+  };
+  const seeds: Seed[] = towers.flatMap((t) => { const at = values[`${PLACED_PREFIX}${t}`] ?? 0; return at > 0 ? [{ at: Math.max(at, values[MEASURE_SINCE_KEY] ?? 0), interval: DAY }] : []; });
+  const { held } = groupStateOf('', [...list.flatMap((a) => read(a, false)), ...beside.flatMap((a) => (gradeOf(a.correctness) === 'correct' ? read(a, true) : []))], {}, seeds);
+  return [held?.knownUntil ?? 0, reachAt(held?.real ?? null, FORGOTTEN)];
+}
+
+/** Which right answers proved a question besides its own: by its id, or by the name of its group (`before.covers`). */
+function proving(answers: ReadonlyMap<string, AnswerRecord>, i: FromIn): ReadonlyMap<string, readonly AnswerRecord[]> {
+  const closed = new Map<string, ReadonlySet<string>>(), out = new Map<string, AnswerRecord[]>();
+  const provedBy = (a: AnswerRecord): ReadonlySet<string> => {
+    let s = closed.get(a.key);
+    if (s === undefined) {
+      const seen = new Set<string>(), todo = [...i.coversOf?.(a.question.split(':')[0]!) ?? []];
+      while (todo.length > 0) { const q = todo.pop()!; if (seen.has(q)) continue; seen.add(q); todo.push(...i.coversOf?.(q) ?? []); }
+      for (const card of [a.key, ECHO + a.key]) { const far = i.before?.cards.get(card); if (far !== undefined) for (const g of i.before!.covers.get(far) ?? []) seen.add(g); }
+      s = seen;
+      closed.set(a.key, s);
+    }
+    return s;
+  };
+  for (const a of answers.values()) if (gradeOf(a.correctness) === 'correct') for (const q of provedBy(a)) { const l = out.get(q); if (l === undefined) out.set(q, [a]); else l.push(a); }
+  return out;
 }
 
 /** Of a question that was in both worlds, the answers of the side where it was known longer; those of the other side leave the view. */
-function betterSide(answers: Map<string, AnswerRecord>, came: ReadonlyMap<string, 'a' | 'b'>, rows: readonly CameFrom[], i: FromIn): void {
+function betterSide(answers: Map<string, AnswerRecord>, came: ReadonlyMap<string, 'a' | 'b'>, rows: readonly CameFrom[], values: Readonly<Record<string, number>>, i: FromIn): void {
   const unit = i.unit ?? ((a: AnswerRecord) => a.key);
+  const proved = proving(answers, i);
   for (const apart of [...new Set(rows.filter((f) => f.side !== undefined).map((f) => f.apart!))].sort()) {
     const its = rows.filter((f) => f.side !== undefined && f.apart === apart);
     const since = Date.parse(apart) || 0, until = Math.max(...its.map((f) => ms(f.at)));
@@ -319,9 +372,11 @@ function betterSide(answers: Map<string, AnswerRecord>, came: ReadonlyMap<string
       const side = came.get(a.id) ?? (copies.get(twin) === 'a' ? 'b' : 'a');
       (a.at < since ? s.first : s[side]).push(a);
     }
-    for (const { first, a, b } of units.values()) {
+    for (const [u, { first, a, b }] of units) {
       if (a.length + b.length === 0) continue;
-      const less = knownFor([...first, ...b]) > knownFor([...first, ...a]) ? a : b;
+      const others = [...new Set([u, ...[...a, ...b].map((x) => x.question.split(':')[0]!)].flatMap((q) => proved.get(q) ?? []))].filter((x) => x.at < until);
+      const ofA = knownFor([...first, ...a], [...b, ...others], values, i), ofB = knownFor([...first, ...b], [...a, ...others], values, i);
+      const less = (ofB[0] - ofA[0] || ofB[1] - ofA[1]) > 0 ? a : b;
       for (const x of less) answers.delete(x.id);
     }
   }

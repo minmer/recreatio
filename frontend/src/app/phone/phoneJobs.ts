@@ -16,6 +16,7 @@
  * eine Weile her ist — und nie zweimal zugleich.
  */
 
+import { automatic } from '../core/ahead';
 import { t } from '../core/i18n';
 import { remembered, setValue } from '../core/prefs';
 import { whoIsThere, WorkspaceError, type Who } from '../core/session';
@@ -29,11 +30,17 @@ import { BOOK_PREF, syncBook, type BookDone } from './phoneBook';
 import { LOCKED, openArea, openPhone, type PhoneCtx } from './phoneContext';
 import { toast } from '../ui/dialogs';
 import { archivePhone, type ArchiveProgress } from './smsArchive';
+import { archiveDue, mustFetch, phonePause, pulseOf, type PulseAnswer } from './live';
+import { background } from '../core/platform';
 
 /** Gehen Bilder aus MMS mit ins Archiv? `on` (Vorgabe) oder `off`. */
 export const MEDIA_PREF = 'phone.media';
 
 let archiving: Promise<ArchiveProgress> | null = null;
+/** Warum der letzte Lauf nicht alles hineinbrachte (nur in dieser geöffneten App) — `null`: alles gut. */
+let trouble: string | null = null;
+let archiveTried = 0;
+export const archiveTrouble = (): string | null => trouble;
 let writing: ReturnType<typeof toPhone> | null = null;
 
 /**
@@ -42,12 +49,17 @@ let writing: ReturnType<typeof toPhone> | null = null;
  */
 export function archiveNow(who: Who, source: PhoneSource, options: { full?: boolean; onProgress?: (p: ArchiveProgress) => void } = {}): Promise<ArchiveProgress> {
   if (archiving === null) {
+    archiveTried = Date.now();
     archiving = (async () => {
       const { areaId, settings } = await archiveArea(who);
       const ctx = await openArea(who, areaId);
       const media = (await remembered(MEDIA_PREF, 'on')) !== 'off';
       return archivePhone(ctx, source, { media, choice: settings, full: options.full, onProgress: options.onProgress });
     })().finally(() => { archiving = null; });
+    archiving.then(
+      (done) => { trouble = done.failed > 0 ? t('phoneArchive.setup.trouble', { count: done.failed, error: done.problem ?? '' }) : null; },
+      (e: unknown) => { trouble = e instanceof Error && e.message !== '' ? e.message : t('phoneArchive.setup.failed'); }
+    );
   }
   return archiving;
 }
@@ -91,7 +103,10 @@ export async function runPhoneJob(job: string): Promise<Record<string, unknown>>
     if (job === 'archive') {
       /* Von selbst erst, wenn das Archiv eingerichtet ist (Rolle gewählt oder einmal von Hand archiviert). */
       if ((await archiveSettings()).areaId === null) return { ok: true, skipped: 'not set up' };
-      return { ok: true, ...(await archiveNow(who, source)) };
+      const done = await archiveNow(who, source);
+      /* Was eben hinausging, kam vielleicht aus dem Browser: gleich melden, solange der Läufer schon wach ist. */
+      if (await hasResults(source).catch(() => false)) await outboxNow(who, source).catch(() => undefined);
+      return { ...done, ok: done.failed === 0, ...(done.problem !== null ? { error: done.problem } : {}) };
     }
     if (job === 'contacts') {
       /* Erst herein, dann hinaus — dann steht das Neue gleich in beidem. Geht das Lesen nicht, bleibt das Schreiben. */
@@ -114,6 +129,12 @@ export function outboxNow(who: Who, source: PhoneSource): ReturnType<typeof runO
   return sending;
 }
 
+/** Ist eine aus dem Browser gesendet (oder gescheitert), und der Dienst weiss es noch nicht? — nur im Telefon nachgesehen. */
+async function hasResults(source: PhoneSource): Promise<boolean> {
+  const { entries } = await source.scheduled();
+  return entries.some((e) => e.outboxId !== undefined && (e.state === 'sent' || e.state === 'failed'));
+}
+
 /** Einmal je Leben der App — darum bleiben Zeitgeber und Zuhörer unten bis zum Ende stehen (kein Leck). */
 let started = false;
 
@@ -121,7 +142,7 @@ let started = false;
  * KURZ NACH DEM START der App (Ausgabe „sms"): merken, dass es das Telefon
  * gibt (dann stehen SMS und Kontakte auch im Browser im Menü), das Adressbuch
  * auffrischen, wenn es länger als eine Stunde her ist (Änderungen aus dem
- * Browser), und archivieren, was seit einer halben Stunde dazukam.
+ * Browser), und das Archiv aktuell halten, solange die App offen ist.
  */
 export function startPhone(who: Who): void {
   if (started || !phoneHere()) return;
@@ -144,38 +165,97 @@ export function startPhone(who: Who): void {
     void readBook().then(async (some) => { if (some) await contactsNow(await openPhone(who), pluginSource, true); }).catch(() => undefined);
   });
 
+  /*
+   * 2026-12-26 — DAS ARCHIV BLEIBT AKTUELL, solange die App offen ist (`live.ts`):
+   *
+   *   eine Nachricht kam oder ging   zwei Sekunden später ins Netz (mehrere auf einmal zusammen)
+   *   beim Öffnen, beim Zurückkommen,
+   *   einmal in der Minute           ein Blick NUR ins Telefon: ist dort etwas neuer als der letzte ganze Lauf? Erst dann ins Netz.
+   *
+   * Ist die App zu, tut dasselbe der Hintergrund (`PhoneWork`).
+   *
+   * Archiviert wird von selbst erst, wenn jemand das Archiv eingerichtet hat — die Rolle gewählt
+   * oder einmal „Archiwizuj teraz" gedrückt. Vorher käme alles in den eigenen Bereich, bevor man
+   * sich für eine Rolle und die Gespräche entschieden hat.
+   */
+  const visible = () => document.visibilityState === 'visible';
+  const keepArchive = async (): Promise<void> => {
+    if (!visible() || archiving !== null || (await archiveSettings()).areaId === null) return;
+    const status = await Phone.status();
+    if (!status.smsRead) return;
+    const newest = (await Phone.threads({ limit: 1 })).threads[0]?.date ?? null;
+    if (!archiveDue({ newest, archivedAt: status.archivedAt, incomplete: trouble !== null, triedAt: archiveTried, now: Date.now() })) return;
+    await archiveNow(who, pluginSource);
+  };
+  /* 2026-12-26 — von selbst: erst, wenn niemand auf etwas wartet (`core/lanes.ts`, dritte Schicht). */
+  const archiveQuietly = () => automatic('sms-archive', keepArchive);
+
   window.setTimeout(() => {
-    void (async () => {
+    automatic('phone-contacts', () => (async () => {
       const status = await Phone.status();
       const hour = 3600_000;
       const fresh = status.contacts && await readBook();
       if (status.contacts && (fresh || status.contactsSyncedAt === null || Date.now() - status.contactsSyncedAt > hour)) {
         await contactsNow(await openPhone(who), pluginSource).catch(() => undefined);
       }
-      /*
-       * Archiviert wird von selbst erst, wenn jemand das Archiv eingerichtet hat — die Rolle gewählt
-       * oder einmal „Archiwizuj teraz" gedrückt. Vorher käme alles in den eigenen Bereich, bevor man
-       * sich für eine Rolle und die Gespräche entschieden hat.
-       */
-      const settings = await archiveSettings();
-      if (status.smsRead && settings.areaId !== null
-        && (status.archivedAt === null || Date.now() - status.archivedAt > hour / 2)) {
-        await archiveNow(who, pluginSource).catch(() => undefined);
-      }
-    })().catch(() => undefined);
+    })().catch(() => undefined).then(() => {
+      archiveQuietly();
+      window.setInterval(archiveQuietly, 60_000);
+      document.addEventListener('visibilitychange', archiveQuietly);
+    }));
     /* 2026-10-18 — die Timer der Lampen: was anderswo geändert wurde, gilt ab jetzt auch auf diesem Telefon. */
-    void import('../lamps/timerStart').then((m) => m.startLamps(who)).catch(() => undefined);
+    automatic('lamps', () => import('../lamps/timerStart').then((m) => m.startLamps(who)));
   }, 8000);
 
-  /*
-   * 0116 — solange die App offen ist: jede Minute nachsehen, ob im Browser etwas auf dieses
-   * Telefon wartet (ohne Firebase gibt es sonst nur das Fragen im Takt, alle 15 Minuten).
-   */
-  const look = () => {
-    if (document.visibilityState !== 'visible') return;
-    void archiveSettings().then((s) => (s.areaId === null ? undefined : outboxNow(who, pluginSource))).catch(() => undefined);
+  /* Eine Nachricht kam oder ging: gleich hinauf. Kommt während des Laufs noch eine, danach noch einmal. */
+  let soon = 0;
+  const archiveSoon = () => {
+    window.clearTimeout(soon);
+    soon = window.setTimeout(() => {
+      void (async () => {
+        if (!visible() || (await archiveSettings()).areaId === null) return;
+        if (archiving !== null) { await archiving.catch(() => undefined); archiveSoon(); return; }
+        await archiveNow(who, pluginSource);
+        if (await hasResults(pluginSource)) await outboxNow(who, pluginSource);
+      })().catch(() => undefined);
+    }, 2000);
   };
-  window.setTimeout(look, 12_000);
-  window.setInterval(look, 60_000);
-  document.addEventListener('visibilitychange', look);
+  void Phone.addListener('smsChanged', archiveSoon).catch(() => undefined);
+
+  /*
+   * 0116 — solange die App offen ist: wartet im Browser etwas auf dieses Telefon? 2026-12-26 — gefragt wird der Puls (`live.ts`):
+   * jede Minute, alle sieben Sekunden, solange dort jemand auf die SMS schaut, und sofort, wenn der Dienst weckt. Die Warteschlange
+   * selbst wird nur geholt, wenn etwas wartet.
+   */
+  let timer = 0;
+  let asking = false;
+  let again = false;
+  const seen = new Map<string, string>();
+  const look = async (): Promise<void> => {
+    window.clearTimeout(timer);
+    if (!visible()) return;
+    if (asking) { again = true; return; }
+    asking = true;
+    let answers: PulseAnswer[] = [];
+    try {
+      const settings = await archiveSettings();
+      const areas = settings.areaId === null ? [] : [...new Set([settings.areaId, ...Object.values(settings.areas)])].filter((a) => a !== '');
+      answers = await Promise.all(areas.map((a) => pulseOf(a, 'quiet')));
+      const fetch = areas.length > 0 && answers.some((a, i) => mustFetch(a, seen.get(areas[i])));
+      if (fetch || (areas.length > 0 && await hasResults(pluginSource))) {
+        await outboxNow(who, pluginSource);
+        answers.forEach((a, i) => { if (a !== null && a !== 'absent') seen.set(areas[i], a.outbox); });
+      }
+    } catch {
+      // beim nächsten Mal
+    } finally {
+      asking = false;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void look(), again ? 500 : phonePause(answers));
+      again = false;
+    }
+  };
+  window.setTimeout(() => void look(), 12_000);
+  document.addEventListener('visibilitychange', () => void look());
+  background.onCheck(() => { void look(); void keepArchive().catch(() => undefined); });
 }

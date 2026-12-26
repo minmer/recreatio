@@ -37,6 +37,7 @@ public static partial class Phone
         app.MapDelete("/workspace/phone/{areaId:guid}/contact/{id:guid}", RemoveContactAsync);
 
         MapSms(app);
+        MapLive(app);
         MapFiles(app);
         MapOutbox(app);
         MapShares(app);

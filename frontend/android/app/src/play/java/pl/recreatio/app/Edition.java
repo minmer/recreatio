@@ -32,6 +32,10 @@ final class Edition {
     static void wake(Context context) {
     }
 
+    /** Der Dienst wurde gefragt — diese Ausgabe archiviert nichts. */
+    static void tick(Context context) {
+    }
+
     /** Ein Start über ein eigenes Symbol der Ausgabe (2026-10-26) — diese hat keines. */
     static void adjust(Intent intent) {
     }

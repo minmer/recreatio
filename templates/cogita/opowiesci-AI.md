@@ -4,6 +4,8 @@ Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda o
 
 > **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat: wieże, w których sprawdza się i powtarza wiedzę, ścieżki, które spokojnie wyjaśniają, i opowieści ponad nimi. Ten przewodnik mówi, jak to zapisać.
 >
+> **W przygotowaniu (26 grudnia 2026).** Pełne wyjaśnienie, jak buduje się dobrą opowieść, dopiero powstaje. Część 12 podaje obowiązującą składnię i ogólny opis — to jeszcze nie jest gotowa metoda. Części 1–11 (ścieżki) obowiązują bez zmian. Co robić do tego czasu: guide-good-world §1.7a.
+>
 > **Trzy poziomy (właściciel, 20 grudnia 2026).** Części 1–11 mówią o **ścieżce** — wyjaśnieniu prowadzącym do jednej wieży (w aplikacji i w formacie nazywa się ono też „opowieścią z jednostką”): spokojnie, po kolei, wybór tylko tam, gdzie coś daje, bez spisu treści na początku i bez powtórki na końcu (§7). Część 12 mówi o **opowieści** w pełnym sensie — odcinku przez kilka wież, który jak wieża czegoś wymaga i coś wprowadza, w dowolnej formie, z pytaniami w środku albo bez nich; po nim aplikacja zawsze daje te same trzy możliwości sprawdzenia. Dróg do pytania (`paths`) już nie ma. Lekcja nie jest osobną budowlą: to opowieść grana z nauczycielem (§8h).
 >
 > **Co ten przewodnik nazywa „czytane, już nie budowane”** (26 grudnia 2026): aplikacja nadal to otwiera, w nowych światach tego nie ma — krok "review" (§7), krok "explore" (§8e), `"speaker"` (§12.8), osobna ścieżka do lekcji dla wieży (§8i).

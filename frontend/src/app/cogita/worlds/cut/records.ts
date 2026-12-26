@@ -16,6 +16,8 @@ export interface CutRecord {
   readonly state: StoredState;
   readonly at: string;
   readonly newIds: NewIds;
+  /** When the youngest entry was written that the plan knew (the clock of the service): whatever is younger came in between (`late.ts`). */
+  readonly seen?: string;
   /** Cutting: what was chosen, the old and the new world, the common base. */
   readonly choice?: CutChoice;
   readonly here?: PlanBase;
@@ -30,11 +32,11 @@ const base = (v: unknown): PlanBase | undefined => (isObject(v) && typeof v.id =
 /** The cuts and joins this base has a record of, the youngest last. */
 export function recordsOf(lib: Pick<CogitaLibrary, 'store'>): CutRecord[] {
   return lib.store.all().filter((e) => e.kind === 'importlog' && (e.data.what === 'cut' || e.data.what === 'join') && isObject(e.data.newIds)).map((e): CutRecord => {
-    const { what, state, at, newIds, choice, here, there, common, into, gone } = e.data;
+    const { what, state, at, newIds, seen, choice, here, there, common, into, gone } = e.data;
     const some = { here: base(here), there: base(there), common: base(common), into: base(into), gone: base(gone) };
     return {
       id: e.id, what: what as CutRecord['what'], state: state === 'moved' || state === 'done' ? state : 'planned', at: typeof at === 'string' ? at : '', newIds: newIds as unknown as NewIds,
-      ...(isObject(choice) ? { choice: choice as unknown as CutChoice } : {}), ...Object.fromEntries(Object.entries(some).filter(([, v]) => v !== undefined))
+      ...(typeof seen === 'string' ? { seen } : {}), ...(isObject(choice) ? { choice: choice as unknown as CutChoice } : {}), ...Object.fromEntries(Object.entries(some).filter(([, v]) => v !== undefined))
     };
   }).sort((a, b) => (a.at < b.at ? -1 : 1));
 }

@@ -35,6 +35,7 @@ import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
 import { placeWarnings } from './placeCheck';
 import { crossName, crossTokensIn, findName, type MissingLink, type NamePlace, type TwiceLink } from './findName';
+import { mergeAdditions } from './additionImport';
 import { ADDITION, kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
 
@@ -136,7 +137,7 @@ export function exportLibrary(name: string, entries: readonly LibEntry[], look?:
 
 /* -- Herein ----------------------------------------------------------------------------------- */
 
-interface ImportDraft {
+export interface ImportDraft {
   readonly id: string;
   readonly kind: string;
   readonly key?: string;
@@ -508,6 +509,8 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
       const kept = keepScoreVersions(one.existing.data, data);
       if (kept.length > 0) warnings.push(t('libraryData.import.versionKept', { title: String(given.title ?? one.key ?? '').slice(0, 60), versions: kept.join(', ') }));
     }
+    /* 2026-12-26 — what an addition carries is joined with the stored one: nothing answered or accepted there is undone (`additionImport.ts`). */
+    if (one.kind === ADDITION.kind) mergeAdditions([{ id: one.id, kind: one.kind, existing: one.existing !== undefined, data }], (id) => base.get(id));
     const key = one.key ?? one.existing?.key;
     if (one.existing !== undefined && JSON.stringify(one.existing.data) === JSON.stringify(data) && (one.existing.key ?? '') === (key ?? '')) {
       unchanged += 1;

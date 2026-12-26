@@ -160,5 +160,20 @@
     "deliveryLangPlaceholder": "as the text",
     "block": "This text is a building block (sermons include it)",
     "role": "role for the day"
+  },
+  "work": {
+    "title": "Still open",
+    "point": "Open point",
+    "note": "To improve",
+    "toCheck": "not approved yet",
+    "points": {
+      "one": "{count} open point",
+      "other": "{count} open points"
+    },
+    "check": {
+      "one": "{count} correction to approve",
+      "other": "{count} corrections to approve"
+    },
+    "desk": "Answer on the desk"
   }
 }

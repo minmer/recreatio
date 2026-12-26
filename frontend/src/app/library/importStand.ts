@@ -9,8 +9,10 @@
  */
 
 import { t } from '../core/i18n';
-import { isFinished } from './finished';
-import { ids, itemsOf, str, type EntryData, type LibEntry } from './libraryKinds';
+import { isFinished, isRevisionDraft } from './finished';
+import { openPointsIn } from '../scriptorium/openPoints';
+import { ADDITION_KIND } from './additions';
+import { ids, str, type EntryData, type LibEntry } from './libraryKinds';
 
 interface Draft { readonly id: string; readonly kind: string; readonly existing: boolean; readonly data: EntryData; readonly key?: string }
 interface Look { get(id: string): LibEntry | undefined; all?(): readonly LibEntry[] }
@@ -29,7 +31,8 @@ function overlay(drafts: readonly Draft[], base: Look): { get(id: string): LibEn
 /** „After the import: N finished on the shelf · M in the workshop · K open points (H held back)" — null when nothing counts. */
 export function standLine(drafts: readonly Draft[], base: Look): string | null {
   const counted = drafts.filter((d) => COUNTED.has(d.kind));
-  if (counted.length === 0) return null;
+  const added = drafts.filter((d) => d.kind === ADDITION_KIND);
+  if (counted.length === 0 && !added.some((d) => openPointsIn(d.kind, d.data).length > 0)) return null;
   const look = overlay(drafts, base);
   const delivered = new Set<string>();
   for (const e of look.all()) if (e.kind === 'delivery') for (const id of ids(e.data, 'texts')) delivered.add(id);
@@ -40,8 +43,11 @@ export function standLine(drafts: readonly Draft[], base: Look): string | null {
   for (const d of counted) {
     const entry = look.get(d.id)!;
     if (isFinished(entry, look, delivered)) shelf += 1; else workshop += 1;
-    for (const q of itemsOf(d.data, 'questions')) {
-      if (str(q, 'done') === 'yes' || str(q, 'answer').trim() !== '') continue;
+  }
+  /* the same count as the desk's (`workshopModel.ts`): with the points of additions, without drafts of a new version */
+  for (const d of [...counted, ...added]) {
+    if (isRevisionDraft({ id: d.id, kind: d.kind, data: d.data })) continue;
+    for (const q of openPointsIn(d.kind, d.data)) {
       points += 1;
       if (str(q, 'hold') === 'yes') held += 1;
     }

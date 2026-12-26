@@ -22,7 +22,7 @@ import {
 } from './routes';
 import { forget as forgetState } from './core/prefs';
 import { shellSeenHere, useShell } from './cogita/classes/shellChoice';
-import { resetAhead } from './core/ahead';
+import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
 import { knownDevice } from './core/kept';
 import { onReach, reachable } from './core/reach';
@@ -272,7 +272,7 @@ export function App() {
   const whoId = who?.accountId ?? null;
   useEffect(() => {
     if (who == null) return;
-    void refreshAway(who).catch(() => undefined);
+    automatic('away', () => refreshAway(who));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [whoId, who?.masterKeySealed, who?.ownMasterSealed, who?.keyKeeping]);
   useEffect(() => {

@@ -208,7 +208,6 @@
     },
     "towerDone": "{name}: erobert",
     "ready": "bereit zum Herausfordern",
-    "minutes": "etwa {time}",
     "smaller": {
       "one": "oder zuerst {count} kleinerer darunter",
       "other": "oder zuerst {count} kleinere darunter"
@@ -235,10 +234,6 @@
     },
     "road": "Weg: {name}",
     "start": "Start — hier beginnt die Welt",
-    "time": {
-      "min": "{count} Min.",
-      "hours": "{count} Std."
-    },
     "hub": "Zentrum von {name}: {done} von {total} erobert",
     "lose": {
       "left": {
@@ -271,8 +266,8 @@
   },
   "battle": {
     "size": {
-      "one": "{size}: etwa {count} Frage, etwa {time}.",
-      "other": "{size}: etwa {count} Fragen, etwa {time}."
+      "one": "{size}: etwa {count} Frage.",
+      "other": "{size}: etwa {count} Fragen."
     },
     "smaller": {
       "one": "Oder zuerst {count} kleinerer Turm darunter.",
@@ -281,8 +276,8 @@
     "none": "Erobert — es fehlt nichts mehr.",
     "helpers": "Darunter: {full} erobert · {half} begonnen · {hollow} unberührt.",
     "questions": {
-      "one": "Etwa {count} Frage, etwa {time}.",
-      "other": "Etwa {count} Fragen, etwa {time}."
+      "one": "Etwa {count} Frage.",
+      "other": "Etwa {count} Fragen."
     }
   },
   "prereq": {
@@ -302,7 +297,6 @@
     "finished": "Du bist sie bis zum Ende gegangen"
   },
   "box": {
-    "about": "etwa {time}",
     "helpsFirst": "zuerst: {name}",
     "regionDone": "Erobert",
     "foundations": "Seine Grundlagen fehlen noch — du kannst trotzdem hinein.",
@@ -315,7 +309,7 @@
       "other": "{count} Regionen sind jetzt leichter zu erreichen"
     },
     "nextStep": "Nächster Schritt",
-    "pathTo": "Nach {name} · etwa {time}",
+    "pathTo": "Nach {name}",
     "pathStart": "Vom Anfang",
     "go": "Los",
     "listen": "Anhören",

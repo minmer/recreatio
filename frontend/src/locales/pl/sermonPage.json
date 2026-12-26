@@ -172,5 +172,24 @@
     "deliveryLangPlaceholder": "jak tekst",
     "block": "Ten tekst jest klockiem (kazania go włączają)",
     "role": "rola na ten dzień"
+  },
+  "work": {
+    "title": "Jeszcze otwarte",
+    "point": "Otwarta sprawa",
+    "note": "Do poprawki",
+    "toCheck": "jeszcze niezatwierdzone",
+    "points": {
+      "one": "{count} otwarta sprawa",
+      "few": "{count} otwarte sprawy",
+      "many": "{count} otwartych spraw",
+      "other": "{count} otwartej sprawy"
+    },
+    "check": {
+      "one": "{count} sprostowanie do zatwierdzenia",
+      "few": "{count} sprostowania do zatwierdzenia",
+      "many": "{count} sprostowań do zatwierdzenia",
+      "other": "{count} sprostowania do zatwierdzenia"
+    },
+    "desk": "Odpowiedz na biurku"
   }
 }

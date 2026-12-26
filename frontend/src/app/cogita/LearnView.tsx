@@ -43,6 +43,9 @@ import { loadDue, type DueRow } from './learn';
 import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from './live';
 import { AwayLearn } from './AwayLearn';
 import { StoreWorldLoading } from './worldmap/WorldLoading';
+import { worldScreenLoadId } from './worldmap/worldLoad';
+import { EarlyWorld } from './early/EarlyQuestion';
+import { EarlyLoads } from './early/earlyStage';
 import './cogita.css';
 import { Loading } from '../ui/Loading';
 import { Swap, useRememberedRows } from '../ui/swap';
@@ -143,8 +146,16 @@ function LearnHome({ me, who, trail, part }: { me: Me; who: Who; trail: readonly
     : <Overview me={me} who={who} bases={bases} areas={areas} />;
 }
 
+interface BaseProps { me: Me; who: Who; base: OpenLibrary; trail: readonly string[]; part: CogitaPart }
+
+/** 2026-12-26 — around it, for every address: a question to answer while its world loads (`early/EarlyQuestion.tsx`). */
+function KnowledgeBase(props: BaseProps) {
+  const { me, base, trail, part } = props;
+  return <EarlyWorld key={base.libraryId} me={me} base={base} id={worldScreenLoadId(base.libraryId)} on={part === 'learn' && (trail[0] === undefined || trail[0] === 'swiat')}><OpenBase {...props} /></EarlyWorld>;
+}
+
 /** Eine Baza wiedzy: ihr Speicher, abgeglichen, und darin Cogita — der Teil Wiedza oder Nauka. */
-function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base: OpenLibrary; trail: readonly string[]; part: CogitaPart }) {
+function OpenBase({ me, who, base, trail, part }: BaseProps) {
   /* 2026-12-10 — eine grosse Welt in Teilen: vor dem Laden fragen, welche Teile (`WorldParts.tsx`); bis dahin gleicht der Speicher nicht ab. */
   const gate = useWorldGate(storeOf(me.ring, base), base.libraryId, base.writes, part);
   const { store, failed } = useLibraryStore(me.ring, base, gate.hold);
@@ -154,7 +165,7 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
   /* 2026-12-19 — the world screen: its loading layer from the first entry on (counted, with a retry), not a line of text. */
   if (!store.loaded && part === 'learn' && trail[0] === 'swiat') return <><PageHeader title={base.name} /><StoreWorldLoading store={store} failed={failed} /></>;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
-  if (!store.loaded) return <p className="wk-lede">{t('cogitaLearnRun.learnView.opening')}</p>;
+  if (!store.loaded) return <>{part === 'learn' && trail[0] === undefined && <EarlyLoads id={worldScreenLoadId(base.libraryId)} />}<p className="wk-lede">{t('cogitaLearnRun.learnView.opening')}</p></>;
   /* 2026-10-17 — gezählt im Speicher, nicht aus der Liste beim Öffnen: die Zahl wächst mit, während man hinzufügt (Formularze dodawania). */
   const entries = store.all().filter((e) => !isDocKind(e.kind)).length;
   return (

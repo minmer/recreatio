@@ -40,6 +40,8 @@ export const KEPT: readonly RegExp[] = [
   new RegExp(`^/workspace/person/${ID}/values$`),
   new RegExp(`^/workspace/area/${ID}/(keys|members|names|import-keys)$`),
   new RegExp(`^/area/${ID}/key(\\?epoch=\\d+)?$`),
+  /* the newest messages of every conversation in one answer (`chat/chatAhead.ts`) */
+  /^\/workspace\/chats\/latest\?take=\d+$/,
   /* the conversations: who takes part, the last page, topics, what one may do there */
   new RegExp(`^/workspace/chat/${ID}(/(messages|topics|features|marks))?$`),
   /* the calendar and the tasks of the days that were shown — whole days: „from this very second" is asked once and never again */
@@ -202,14 +204,15 @@ async function store(path: string, text: string, at: number): Promise<void> {
   }
 }
 
-async function find(path: string, anyAge: boolean): Promise<string | null> {
+/** `about`: another path the answer speaks of — after a write there it is not shown early either. */
+async function find(path: string, anyAge: boolean, about: string = path): Promise<string | null> {
   const by = opened;
   if (by === null) return null;
   const slot = slotOf(by.accountId, path);
   const row = await idbGet<Row>('copies', slot);
   if (row === null) return null;
   const at = Math.max(row.at, checkedAt.get(path) ?? 0);
-  if (!anyAge && at <= Math.max(wroteAt.get('') ?? 0, wroteAt.get(scopeOf(path)) ?? 0)) return null;
+  if (!anyAge && at <= Math.max(wroteAt.get('') ?? 0, wroteAt.get(scopeOf(path)) ?? 0, wroteAt.get(scopeOf(about)) ?? 0)) return null;
   try {
     const text = await openText(by.key, copyAad(by.accountId, path), row.sealed);
     if (!usedNow.has(path)) { usedNow.add(path); void idbPut('copyIndex', slot, { at: row.at, used: Date.now(), size: row.sealed.length } satisfies Note); }
@@ -282,9 +285,9 @@ export type From = 'service' | 'kept';
 /** This device keeps no (current) copy of it: the view waits for the service. */
 export class NotKept extends Error {}
 
-export async function callFrom<T>(from: From, path: string): Promise<T> {
+export async function callFrom<T>(from: From, path: string, about?: string): Promise<T> {
   if (from === 'service') return call<T>(path);
-  const text = await find(path, false);
+  const text = await find(path, false, about);
   if (text === null) throw new NotKept(path);
   return JSON.parse(text) as T;
 }

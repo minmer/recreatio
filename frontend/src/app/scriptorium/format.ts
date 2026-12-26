@@ -13,6 +13,7 @@ import type { EntryFormat } from '../library/LibraryEntryBoxes';
 import { loadedStores, type LibraryStore } from '../library/libraryStore';
 import { PUBLICATION_KIND } from '../library/libraryKinds';
 import type { NamePlace } from '../library/findName';
+import { holdBackPlan, privateCircleOf } from '../library/heldAside';
 import { knowledgePlace, storePlaces } from '../library/namePlaces';
 import { entryByNameIn, entryRefIn, kindRefIn, type ScriptoriumLens } from './lens';
 import { exportScriptorium, scriptoriumDescription } from './scriptoriumJson';
@@ -65,9 +66,16 @@ function publishedIn(store: LibraryStore): (id: string) => boolean {
   return (id) => sources.has(id.toLowerCase());
 }
 
-/** `isPublic` (2026-12-23): the Scriptorium lies in a public area — the import refuses texts of `origin: quoted`. */
-export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false): EntryFormat => ({
-  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store), places: placesIn(store, lens) }),
+/**
+ * `isPublic` (2026-12-23): the Scriptorium lies in a public area — the import refuses texts of `origin: quoted`. 2026-12-26: and what
+ * a visitor may not receive (`visitorSees.ts`) goes with the same import into my narrower circle (`aside`; not given: the one that is
+ * open), never into the public entries.
+ */
+export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false, aside?: LibraryStore | null): EntryFormat => ({
+  plan: (doc) => {
+    const plan = planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store), places: placesIn(store, lens) });
+    return !isPublic || 'error' in plan ? plan : holdBackPlan(plan, store, aside === undefined ? privateCircleOf(store) : aside);
+  },
   exportDoc: (entries) => exportScriptorium(name, entries, store),
   describe: () => `${scriptoriumDescription()}\n\n${knowledgeSectionDescription()}`
 });

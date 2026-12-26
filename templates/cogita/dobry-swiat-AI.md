@@ -1,6 +1,6 @@
 # The guide: what a good world is
 
-*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 26 December 2026. Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
+*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 26 December 2026, evening. Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
 
 > **The model (the owner, 26 December 2026).** A world has **four basic structures**, and each has exactly one task.
 > **Towers** hold the knowledge: a small piece of it with its question groups, won by answering, kept by knowing. Testing and repetition belong to the towers and to nothing else.
@@ -9,7 +9,15 @@
 > **Stories** tell: they run through several towers, say what they need and what they introduce, and take any form (told, heard, watched, played). **A lesson is not a fifth structure:** it is a story played with a teacher.
 > Everything is read from **one measure**: how well a question group is known.
 >
-> *What no longer holds since 26 December 2026 stands in 1.0b — read it when you know an older state of this guide.*
+> *What no longer holds since 26 December 2026 stands in 1.0b — read it when you know an older state of this guide, also one from the morning of that day.*
+
+> **Four duties that are most often missed.** They hold for every new world and for every world that is renewed:
+> 1. **A region has a short title and, beneath it, its question as the subtitle** (1.8).
+> 2. **Every question carries `"time"` and `"difficulty"`.** 1 is an ordinary question: somebody who sees it for the first time understands and answers it in about 30 seconds (1.4).
+> 3. **A tower is measured in minutes,** added up from these two numbers — never in the number of its questions (1.3). The minutes are for the builder only; no learner ever sees them (1.4).
+> 4. **Something that helps quietly stands beside every question, slide, story step and scene** — a map, a graphic, a line of extra information — wherever it is possible, sensible, and gives nothing away (1.5).
+
+> **Not finished yet: how stories and laboratories are built.** What this guide, `guide-stories` (part 12), `guide-layers`, `guide-workspaces` and `guide-kits` say about it is a general description; the syntax in them is valid. The real, full explanation of how a good story and a good laboratory are built is **in progress**. What to do until it is there: 1.7a.
 
 ## 1.0 How to use this guide
 
@@ -33,7 +41,7 @@ No world can be good without knowing for whom it is built and in what situation 
 9. **Level of detail:** what must be known exactly (dates, numbers, quotations, formulas), and what must be understood?
 10. **What is one tower in this material** (a thought, a scene, a lesson), and in which orders should the learner be able to walk it (the order of the source, persons, topics — 1.2a)?
 11. **Anything that deserves special attention?**
-12. **Which stories** should run through the world, in which form (told, a podcast, a film, a game), and who may start them without knowing anything yet (1.7a)?
+12. **Which stories** should run through the world, in which form (told, a podcast, a film, a game), and who may start them without knowing anything yet (1.7a)? Say at once that the guide does not describe yet in full how they are built.
 13. **Anything else** the owner wants to add or ask?
 
 When a world exists and only a few towers are added, most answers already stand in `settings.audience`: ask only what is missing.
@@ -44,10 +52,15 @@ Do **not** ask what happens after a mistake: that is fixed for every world (1.6)
 
 ## 1.0b What no longer holds (26 December 2026)
 
-The owner went through the whole guide and decided anew. Left what older worlds, older chats and older states of this guide say; right what holds now.
+The owner went through the whole guide and decided anew. Left what older worlds, older chats and older states of this guide say; right what holds now. The first five rows came in the evening of that day.
 
 | Before | Now | Where |
 |---|---|---|
+| A tower has 8–12 question groups | a tower takes about 4–6 minutes to answer, added up from the `"time"` and `"difficulty"` of its questions; their number is a result, never a goal | 1.3 |
+| `"time"` and `"difficulty"` left out on most questions, `"time"` only for long ones | both on **every** question, also when they are 1 | 1.4 |
+| A region whose name is a question or a whole sentence, or a region without a question | a short title in `"name"`, the question as the subtitle in `"question"` | 1.8 |
+| A picture or a map "only where it helps" — in practice mostly none | a nudge is looked for at every question, slide, story step and scene; leaving it out is the exception and has a reason | 1.5 |
+| The sentences about building stories and laboratories read as the complete rule | a general description; the full explanation is in progress | 1.7a |
 | Three forms and a lesson form as a fourth | four basic structures: towers, paths, laboratories, stories; a lesson is a story played with a teacher | 1.2b, 1.7 |
 | A tower is won in one run, or by "fresh" answers that count at least a day | one measure, knowness: a group is known from 10 % on; the arena, or enough groups known at the same moment | 1.3, 1.8a |
 | A tower fades when single questions are due | it warns when all its groups are below 30 % and falls only when all are below 10 % | 1.8a |
@@ -56,7 +69,7 @@ The owner went through the whole guide and decided anew. Left what older worlds,
 | No choice at the start of a path; two ways "rarely" | a choice wherever it really gives something, also at the start; also several parts in free order | 1.6 |
 | An introductory slide "Na tej drodze: …" with a list of topics | no table of contents; an introduction only when it tells something | 1.6 |
 | A recap slide after three mistakes; a closing slide on every path | a short list to remember, only where it helps | 1.6 |
-| Split a tower whose path has more than about 12 steps | the length of a path does not matter; the tower has 8–12 groups | 1.3, 1.6 |
+| Split a tower whose path has more than about 12 steps | the length of a path does not matter; the tower is measured in time | 1.3, 1.6 |
 | Lessons with 5–12 steps and times | no numbers and no times; the teacher decides | 1.7 |
 | Laboratories with 3–8 tasks, 20–60 minutes, the last one "alone" without help | about 12 tasks at most, help always, every task can be repeated for a higher level | 1.7a |
 | The whole standard toolbox on every bench | only the tools the open tasks need | 1.7a |
@@ -68,7 +81,7 @@ The owner went through the whole guide and decided anew. Left what older worlds,
 
 A good world brings a learner as fast as possible, but safely, to knowledge that they did not have before: it reacts to what they answered, explains exactly what is missing, and moves on quickly once they understand. Above everything else, a world is many-dimensional, not a text (1.2a). Ten principles follow:
 
-1. **Every tower is one step forward, of roughly equal size.** It is neither a trivial definition nor several new ideas at once.
+1. **Every tower is one step forward, of roughly equal size** — the size is measured in time (1.3). It is neither a trivial definition nor several new ideas at once.
 2. **One path leads to one tower, always.** A path may also end at an outer fork that leads to several towers. A path never runs through several towers.
 3. **A path explains what its tower asks, and nothing else.** Its length does not matter; every slide leads to a question group of the tower (1.6).
 4. **Errors steer the way.** Every wrong answer leads to an explanation written for it; every frequent error has its own (1.6).
@@ -77,7 +90,7 @@ A good world brings a learner as fast as possible, but safely, to knowledge that
 7. **The map stays readable.** Every slide and question belongs to a tower (except class questions, road slides, slides of a story and questions deliberately left in a laboratory), prerequisites are direct, and names are short.
 8. **The towers are shared; a tower's path is for one learner.** A learner alone and a class with its teacher conquer the same towers. A class meets them through a story played with the teacher, never through a second path per tower (1.7).
 9. **Every structure keeps its task** (1.2b). When one starts doing another's task, it is rebuilt as that other one. What an existing building block can do gets no second one.
-10. **The more text, the worse it is read.** Everything that does not help goes. What helps is shown rather than described (1.5, "Show it").
+10. **The more text, the worse it is read.** Everything that does not help goes. What helps is shown rather than described, quietly and beside the text (1.5, "Show it").
 
 ## 1.2 Building blocks
 
@@ -88,11 +101,11 @@ A new world consists of seven parts of the **base**; everything else is a layer 
 | World | one knowledge base with its own schema and `handle` | the whole map | one field that keeps growing |
 | Settings | `settings`: `handle`, `worlds` (1.8b), `sources` (the libraries), `audience` (1.0a), `levelsSetup` (1.3), `implied` (1.8), `ranks` and `helpers` (1.8a), `mapHints` (regions, short names; never coordinates) | nothing | how the world is read and judged |
 | Area (Dziedzina) | kind with `"structure": "up"` hierarchy | colour, not a border | orientation, placement by area |
-| Region | `mapHints.regions`: a name, its towers or areas, one question (1.8) | a land with a centre; regions nest | a chapter: question → towers → laboratory → answer |
+| Region | `mapHints.regions`: a short title, its question as the subtitle, its towers or areas (1.8) | a land with a centre; regions nest | a chapter: question → towers → laboratory → answer |
 | Tag | hierarchical label on towers (see 1.8) | filter, slice of the map | competition, stage, thread |
 | Tower (Temat nauki) | one entry | pillar | one step; the only place where knowledge is tested and repeated |
 | Block (rare) | field with `"part": "up"` | disc with towers on it | a large topic made of parts |
-| Question | kind `question`, `about` = tower | dot on the line | tests the tower; the card belongs to the question |
+| Question | kind `question`, `about` = tower, with `time` and `difficulty` (1.4) | dot on the line | tests the tower; the card belongs to the question |
 | Variant group | `"group": "<name>"` on questions of one step | nothing | variants of one step count as one unit (1.3) |
 | Slide | slide kind; "wyjaśnia" = tower (empty for a road slide) | dot on the line | explains |
 | Unit (Jednostka opowieści) | one per **path** (the name is old: it has nothing to do with stories), "Wymaga" = ticket | start and ticket of the line | what must be known before the path |
@@ -131,6 +144,7 @@ Build at least these dimensions over one set of towers:
 2. **Threads across the order.** Get to know several scenes by following one line through them:
    - **a main character** ("Achilles from the quarrel to Priam's tent", "Peter in the Gospels") — a story (`episodes`, 1.7a) through the scenes where the person acts, and a tag for the person;
    - **a topic** that jumps through the source ("Rage in the Iliad") — a story or a tag, and **joining towers** that compare scenes ("Wymaga" names two scenes that do not build on each other).
+   - Until the explanation of stories is ready (1.7a), a tag and joining towers are enough for a thread; `world.noThreads` is then no reason to build a story the owner did not ask for.
 3. **Bridges** to other books and worlds (1.6) — the same scene seen from another source.
 
 **Rules.**
@@ -165,10 +179,21 @@ Use them so: **in a path**, when a graphic helps at all, the base graphic, which
 
 ## 1.3 Towers
 
-- **Size.** A tower has **8–12 question groups**; in physics and mathematics also fewer, when each needs more time. It may hold more questions, because variants of one step form one group (below). The length of its path does not matter (1.6). Split a tower with more groups or with several new ideas; merge one that is too small with its neighbour. `get_world_checks` reports `tower.longConquest` above 12.
+- **Size.** A tower is measured in **time**, never in the number of its questions. The only question is: how long does somebody need who answers this tower for the first time? Every question group counts once, with 30 seconds × `"time"` × `"difficulty"` (the mean of its variants; what the two numbers mean: 1.4). **A tower takes about 4 to 6 minutes.** These three towers have the same size:
+
+  | Tower | Its groups | Time |
+  |---|---|---|
+  | Names and dates, short questions | 14 groups with `time` 0.6, `difficulty` 1 | 14 × 0.6 × 30 s = about 4 minutes |
+  | Ordinary questions | 10 groups with 1 and 1 | 10 × 30 s = 5 minutes |
+  | Physics with calculations | 2 groups with 1 and 1, 3 groups with `time` 2.5 and `difficulty` 1.2 | (2 + 3 × 2.5 × 1.2) × 30 s = 5.5 minutes |
+
+  - **Never add or drop a question to reach a number,** neither 12 nor 10 nor 6. First write what the one step needs, then estimate the two numbers, then add up.
+  - **Clearly longer than 6 minutes:** the tower usually holds several steps — split it. **Clearly shorter than 4:** look whether it is only half a step that belongs to its neighbour; a small but complete step may stay.
+  - The path does not count, and its length does not matter (1.6). More variants of a step do not make a tower longer, because they are one group (below).
+  - `get_world_checks` reports `tower.longConquest` above 6 minutes. It counts a question without the two numbers as 30 seconds, so its answer is only as good as your numbers.
 - **Variant groups** (`"group": "<name>"` on the question). The question on the path, its easier check after a mistake and the spare variants of the same step form one group, usually 2–4 questions; name it after tower and step (`"newton2/a"`). Questions with the same `"group"` share one computed state (the latest answer to any variant decides; intervals run from the group's last answer) and count as **one unit** in reviews, due counts, a tower's conquest and its level percentages; a review or conquest shows the variant known least, while a flow step still asks exactly the question it names. Group only what tests the same step and has the same `about`; all rules, warnings and a complete example: the `knowledge-base` format, section "Grupy wariantów (2026-12-06)".
 - **A group asks one thing in several ways.** Where possible, three or four really different ones: a choice, a picture, an example from life, a calculation, a "why". **The measure: whoever has understood it once can answer them all; whoever has learned one by heart cannot.** Not a group: "Where was the last battle?", "Who commanded at Kock?", "Did Warsaw fall before Kock?" — three facts, and the second gives away the first. Those are three groups.
-- **`fact` and `share`** are not for variants: they make questions that ask overlapping parts (pairs, sentences, gaps) share those parts, and they copy each answer into the other cards. They do not make a review or a conquest shorter in the count of units (`tower.longConquest`); only in the arena do two questions with the same fact share one dot. Use `group` for variants of one step.
+- **`fact` and `share`** are not for variants: they make questions that ask overlapping parts (pairs, sentences, gaps) share those parts, and they copy each answer into the other cards. They do not make a review or a conquest shorter, because each question still counts as a group of its own (`tower.longConquest`); only in the arena do two questions with the same fact share one dot. Use `group` for variants of one step.
 - **Questions.**
   - 1–2 key questions (`"core": true`).
   - **No class questions.** A tower holds only what every learner must answer alone, in self-study, in reviews and in the levels. Votes, predictions and opinions of a class live in a lesson (1.7).
@@ -202,6 +227,46 @@ Use them so: **in a path**, when a graphic helps at all, the base graphic, which
 - `one` and `many`: every option has its own sentence in `"feedback"` (one per option, same order) that says why it is right or wrong. `get_world_checks`: `question.noFeedback`.
 - Every other form: the question's `"explanation"` (2–4 sentences shown right after the answer). `get_world_checks`: `question.noExplanation`.
 - **Every question names the slide that explains it** in `"explain"` (entries opened from the question after the answer — also in reviews, where the path is not around). `get_world_checks`: `question.noExplainSlide`.
+
+**Time and difficulty on every question — a must.** Every question carries two decimal numbers from 0.2 to 10, `"time"` and `"difficulty"`, also when both are 1: then one sees that the question was weighed and not forgotten.
+- **`"time"` — how long it takes.** 1 is an ordinary question: somebody who sees it **for the first time** needs about **30 seconds** to read it, understand it and answer. A longer question gets the multiple. Estimate the seconds and divide by 30: 15 seconds are 0.5, 45 seconds 1.5, two minutes 4. Everything the learner has to do counts: reading the options, a passage or a map, calculating, writing.
+- **`"difficulty"` — how hard the answer is to find** for the learner in `settings.audience` who has just walked the path. 1 is ordinary; 0.7–0.9 means that he only recognises something; 1.3–1.5 means several steps of thought, a trap, or two things from different places to join; 2 and more is only for the few hardest.
+- **Keep the two apart.** Long but simple raises only `"time"`, short but tricky only `"difficulty"`.
+
+| Question | `time` | `difficulty` |
+|---|---|---|
+| True or false, one sentence | 0.5 | 0.8 |
+| One of four, short options | 1 | 1 |
+| One of four, every option a long sentence | 1.5 | 1 |
+| One of four, short, but two towers have to be joined | 1 | 1.5 |
+| Match six pairs | 2 | 1 |
+| A calculation in one step, the result typed | 2 | 1 |
+| Read a passage of about 150 words and mark the place | 3 | 1.2 |
+| A calculation in three steps | 4 | 1.4 |
+
+- **Most questions lie near 1,** because when everything is hard, nothing is. But a tower in which every question has exactly the same two numbers was probably not weighed.
+- **Variants of a group** each have their own numbers. When they lie far apart (1 and 3), they hardly test the same step (1.3).
+- **What the numbers do:** they give the size of the tower (1.3), multiply the usual points of a right answer, and `"time"` multiplies the clocks of a live contest. They never press the learner (1.8a) and never change what counts as known.
+- **The minutes stay in the background.** The learner sees them nowhere: not on the map, not at a tower, not at a question. So do not write them anywhere he reads either — no "about 5 minutes" in a name, a slide, a prompt or a story.
+- **Check them in the pilot** (1.9): where the owner needed clearly longer than the number says, the number or the question is wrong.
+
+**One question with everything it needs.** The map shows where Troy lay, although the question asks for a person, and it gives nothing away. The prompt names the book and the scene, so that the question stands alone in a review.
+
+```json
+{"ref": "@iliada/q/hektor-zona", "kinds": ["question"], "data": {
+  "form": "one",
+  "prompt": "W szóstej pieśni „Iliady” Hektor, zanim wróci do walki, żegna się przy Bramie Skajskiej z żoną i małym synem. Jak ma na imię jego żona?",
+  "map": "view: 39.6, 26.0 @ 6\npin: 39.957, 26.239 Troja, dziś w Turcji",
+  "options": ["Andromacha", "Helena", "Hekabe", "Briseida"],
+  "correct": [0],
+  "feedback": [
+    "Tak. Andromacha prosi go, żeby został na murach; Hektor odpowiada, że wstydziłby się wtedy przed Trojanami.",
+    "Helena jest żoną Menelaosa; do Troi przywiózł ją Parys, brat Hektora.",
+    "Hekabe to matka Hektora; to ona chce mu przynieść wina, żeby odpoczął.",
+    "Briseida jest branką Achillesa; o nią wybucha spór na początku „Iliady”."],
+  "about": ["@iliada/hektor-i-andromacha"], "explain": ["@iliada/s/pozegnanie-1"], "group": "hektor-i-andromacha/zona",
+  "time": 1, "difficulty": 0.8}}
+```
 
 **Options.**
 - Wrong options are credible: same field and register, often a real fact from elsewhere, never silly; a separate claim, not the correct one with an error pasted in.
@@ -266,10 +331,35 @@ Use them so: **in a path**, when a graphic helps at all, the base graphic, which
   - **Web sources that are not in the Library** are footnotes, never a "Źródło: …" paragraph: `[^1]` in the text and `[^1]: Publisher, [Title](https://…), year.` at the end of the slide. Library works stay library citations `[@key, locator]`.
 - **Original languages.** Write the original first and the transliteration in italics after it: ἀποκάλυψις (*apokalypsis*). Check Greek against a dictionary of NT and LXX forms. Write Hebrew with consonants only.
 - **Literature.** A reading tower tells nothing that comes later in the book.
-- **Show it — nudging.** Look actively, in every question, slide and story, for something that can be **shown**: it helps to understand quickly and stays in the memory by itself. Sulphuric acid with its molecule; the Bzura on the map, although the question asks who commanded; the street in Warsaw where it happened, so that the learner says "I drove past there". Three rules:
-  - **If the picture gives the answer away, it comes after the answer,** in the explanation — or the place itself is asked (`point`).
+- **Show it — nudging.** A nudge is something small beside the text that helps without being asked for: a map, a graphic, a picture, or one quiet line of extra information. It describes what is given, puts it into place, time or size, or adds something good to know. Nobody has to look at it, and no question asks it. But whoever sees it understands faster and remembers it by itself: "I drove past there."
+  - **It is a duty to look for one** — at every question, every slide, every step of a story and every scene of a presentation, also where the text does not ask for it. **Where a nudge is possible and sensible, it goes in.** Leaving it out is the exception, and the reason stands in your builder's notes: it would only repeat the sentence, it would give something away, or there is nothing true to show.
+
+  | What is given | What can stand beside it |
+  |---|---|
+  | a place, a way, a battle, a birthplace | a map — also when the question asks who commanded |
+  | a person | half a line saying who that was; the years of life; a picture |
+  | a date, an age | a short timeline: what else happened then |
+  | a number | a comparison ("as heavy as a small car"), a chart |
+  | a substance, a device, a part of the body | its molecule, its circuit, a sketch |
+  | an order, a cause, a family | a small diagram or a tree |
+  | a foreign or old word | the original, how it is said, what it literally means |
+
+  | Where | Map or graphic | Quiet line |
+  |---|---|---|
+  | Question, before the answer | `"map"`, `"drawing"`, `"optionDrawings"`, or a block (`map`, `chart`, `timeline`, `diagram`, `tree`, a table) in the `"prompt"` | half a sentence in the prompt itself. Footnotes and links are not shown in a prompt |
+  | Question, after the answer | the same blocks in `"explanation"` | a sentence, a footnote, a link |
+  | Slide | a block, a `"drawing"` on the step, a base graphic, a place to tap | a footnote, a last line in grey, a part to unfold |
+  | Story, lesson, presentation | as on a slide; a small picture at the edge of the scene | as on a slide |
+
+  How the quiet ones are written: a footnote `^[one short sentence]`; a grey line `[one short sentence]{.gray}` (grey always means "extra"); a place that opens a map when it is tapped `[[Kock|map:51.6417,22.4417]]`; a part to unfold with `::: details Title` on its own line, the text, and `:::` on its own line.
+
+  - **Quiet means quiet.** One nudge at a question or a slide, seldom two; small, beside or below; one short line, never a second text. Everything is understandable without it. What the learner *must* look at is no nudge but the subject itself: then the text says where to look.
+  - **It never gives away what must not be known yet:**
+    - the answer to this question or to another question of the tower — the pupil who combines well (1.4) also reads the pins, the labels, the caption and where the map is centred;
+    - in a story, what comes later: the end, the guilty one, the place it leads to;
+    - in a lesson, the result before the vote; in a reading tower, what comes later in the book.
+  - **The test:** cover the text and look only at the nudge. Can one answer the question, or guess how the story goes on? Then the nudge comes later: into the `"explanation"`, onto the help slide, into the step where it is known anyway. Or ask the place itself (`point`).
   - **The same thing always has the same picture** on the path, in the question and in the review. Only seeing it again fixes it.
-  - **Only where it helps** (1.1, 10).
 - **A map wherever a slide explains position, border, way or front.** The map carries the explanation, the text says only what to look at. Build a sequence up on the same map (first the line on the Vistula, then its shift; then the annexed lands; then the rest). The map shows today's borders: draw historical ones as `line` or `region` with coordinates checked in a source.
 - **Drawings** where they explain (chart, diagram, tree, timeline, `animation`/`drawing` for forces, motion, rays, circuits), always with words that say the same thing; the MCP examples (I8) are suggestions, never templates.
 - **Drawings that move** (`"drawing"` with `"vars"`, `"controls"`, `"sim"` on a `show` step; details and examples: `guide-visuals` §9a–9b).
@@ -290,7 +380,7 @@ Use them so: **in a path**, when a graphic helps at all, the base graphic, which
 
 **A path is the world's reference work.** It is written like a good teacher who explains to one person, calmly and in the order that makes the thing clear. It is the lowest level of the world: whoever wants to know how something works walks or opens the path. It does not test and does not repeat — the tower does (1.3).
 
-**What stands on a path.** Exactly the information its tower asks, and how these 8–12 things hang together; a little context where it is needed, nothing additional. **Test every slide: which question group of the tower needs it?** None — then the slide is superfluous, or a question is missing. The length does not matter: a path may have a hundred slides if they lead to these groups.
+**What stands on a path.** Exactly the information its tower asks, and how these things hang together; a little context where it is needed, no additional slides. (A quiet nudge beside a slide, 1.5, is no additional slide: it belongs there.) **Test every slide: which question group of the tower needs it?** None — then the slide is superfluous, or a question is missing. The length does not matter: a path may have a hundred slides if they lead to these groups.
 
 **The beginning.** A path starts with the thing itself, tied to what the learner already knows. No table of contents ("Na tej drodze: …" with a list of topics), no "Ruszamy?", no choice with one possibility. An introduction is right when it **tells** something the rest needs: who listens to the parable, and why it is told. Who already knows goes to the arena; `skipWhen` shortens the way for him without asking (`"skipWhen": {"type": "knowness", "of": "@topic", "band": "learned"}` on a main slide).
 
@@ -406,6 +496,14 @@ What is no longer built (1.15; the app still opens old ones): a teaching path pe
 
 ## 1.7a Stories and laboratories
 
+> **In progress — not finished yet (26 December 2026).** This section is only a general description. The real, full explanation of how a story and how a laboratory should be built, step by step and with examples, is being written; this box goes away when it is there. Until then:
+> - **Build towers, questions, paths and regions.** They are complete without a story and without a laboratory, and a missing one is no defect of the world.
+> - **Build a story or a laboratory only when the owner asks for one.** Tell him that this part of the guide is not finished, and agree the form with him on one small example before you write the rest.
+> - **What exists stays.** Do not rebuild or delete a story or a laboratory because of a general sentence here. Mend only what is plainly wrong: a wrong fact, a task nobody can solve, a `must` finding.
+> - **Do not fill the gap with rules of your own,** and do not present a general sentence from here to the owner as a fixed rule.
+>
+> Certain are only the four structures and their boundaries (1.2b), that the computer checks every task, that a story says what it needs and what it introduces, and the syntax in the format guides.
+
 The towers and their question groups are the **one core** of a world. Above the towers and their paths, a world may have **layers** that walk through the same core differently — read `guide-layers` before building one, `guide-stories` for a story and `guide-workspaces` and `guide-kits` for a laboratory:
 
 - **Stories** (`episodes`) are the level above the paths: they span **several towers**, and several stories may run through the same towers. Everything goes that tells: a novel, an audio play, a podcast, a film, a story the learner plays.
@@ -423,7 +521,7 @@ The towers and their question groups are the **one core** of a world. Above the 
 - **Laboratories** (worksheets with brief, resources, methods, tasks, findings and deliverable): a problem the learner solves with material, on the map a house he rebuilds (1.8a). Everything is checked by the computer; free text is never graded (a write part of the deliverable is kept but not assessed). The tasks form a graph, not a chain: every open task may be worked on at any time; the learner may do three today and take his time with the others. The same worksheet can be printed (A4, the answer key separately).
 
 **What makes a good laboratory.**
-- **One problem.** Every task brings its solution nearer. About 12 tasks at most, as with a tower; more only where it really makes sense, for example when the whole laboratory works through one single text. No minutes.
+- **One problem.** Every task brings its solution nearer. About 12 tasks at most; more only where it really makes sense, for example when the whole laboratory works through one single text. No minutes.
 - **A goal says exactly what is to be done, and exactly that is checked:** "Build a blinker that blinks once a second", "Join the number with the note it comes from, and mark it as a claim to check". What the task demands is checked, and what is checked is said.
 - **After doing, understanding:** questions that check whether the learner understood what he saw or measured ("Look at the course of the voltage" — then: "Why does it fall more slowly at the end?").
 - **Only the tools the open tasks need** (`toolbox`, `guide-kits` §13.3). A template may hold tools for many tasks and levels of difficulty; a sub-template and every task choose their part (`"from"` for tools of a later task). Never take over the whole standard toolbox. Every tool says in one sentence what it does and what it is for.
@@ -459,7 +557,23 @@ Rules that keep the world good:
 - A new world starts with about 20 towers of the final world (after the pilot, 1.9) and grows from general to detailed: orientation, outline, part-by-part reading, then study towers. 20 towers for a novel is too thin; about 75 was right for "Dżuma".
 - **Regions:** a region is a chapter. `mapHints.regions` (`guide-world-map` §5d) orders the towers into named regions, up to four levels deep.
   - **Size.** 3–8 parts on every level; towers stand directly only where a region has about 8–15 of them.
-  - **One question.** Every region gets `"question"`: one sentence (at most 200 characters) that a learner wants answered and that its towers together answer ("Why does salt dissolve in water?"), not a heading ("Salts"). Without it the app takes the question of the region's first story, otherwise none.
+  - **A short title, and the question beneath it as the subtitle.** Every region has both, on every level, also a region that only holds other regions:
+    - `"name"` is the **title**: one to three words, at most about 30 characters, a heading ("Sole", "Wrzesień 1939"). Never a question, never a sentence.
+    - `"question"` is the **subtitle**: one sentence that a learner wants answered and that the towers of the region answer together; best under 80 characters, at most 200. It does not repeat the title, and it is no heading.
+
+    ```json
+    {"settings": {"mapHints": {"regions": [
+      {"name": "Sole", "question": "Dlaczego sól rozpuszcza się w wodzie?", "towers": ["@tlenki", "@kwasy", "@sole"]},
+      {"name": "Wrzesień 1939", "question": "Dlaczego kampania wrześniowa trwała tylko pięć tygodni?", "areas": ["@dzial-kampania"]}
+    ]}}}
+    ```
+
+    | Wrong | Right |
+    |---|---|
+    | `"name": "Dlaczego sól rozpuszcza się w wodzie?"` | the question goes into `"question"`, the name is "Sole" |
+    | `"name": "Sole i ich właściwości w roztworach wodnych"` | "Sole" |
+    | `"question": "Sole i ich właściwości"` | a real question somebody wants answered |
+  - **`mapHints` is one field.** An import replaces it as a whole (1.9, 6). Whoever adds a question to one region reads the stored `mapHints` first (`get_knowledge_setup`) and sends all of it again; otherwise the other regions are gone.
   - **The chapter has the same steps everywhere:** the question (the first part of its story) → its towers → its laboratory → the answer (the last part of the story). A missing step is left out; towers alone are a complete chapter. A conquered chapter stays conquered, also when its towers fade.
   - **A place to begin.** At least one region needs nothing before it: its first towers have no prerequisites, and one story there has `"needs": []`. When several regions are possible, the app offers two or three, first those whose prerequisites are won; the order of the list in `mapHints.regions` is only a hint.
 
@@ -527,8 +641,7 @@ The app computes everything the learner sees on the map — won towers, warnings
 ```
 
 `thresholds`: three ascending shares (1–100) for ranks 2–4. `names`: four names per language en/de/pl (or one list of four for all); conditions never change. `graceDays` 0–60. Problems and unresolved `@refs` are reported by `check_import` with their path (`settings.ranks.thresholds`, `settings.helpers[0].freedBy`).
-- **Time.** There is no clock in a challenge, on a path or in a story, and a late answer is never wrong. Only live contests have one; there it is multiplied by the question's `"time"` factor (default 1): give 2–3 only to questions that really need long calculation or reading. Leave it out everywhere else.
-- **Difficulty and work.** Two decimal numbers, 1 = an ordinary question (left out: 1), range 0.2–10: **`"difficulty"`** — how hard it is to *find* the answer, `"time"` — how much *work* it is. A right answer is worth the usual points × `"difficulty"` × `"time"`: 0.8 for something easier than the rest, 1.3–1.5 for several steps of thought, a trap, something to combine from two places, 2 and more only for the few hardest; long but simple = only `"time"`. Leave most questions without either: when everything is hard, nothing is. It changes points only, never what is known or the way through the towers.
+- **No clock.** There is no clock in a challenge, on a path or in a story, and a late answer is never wrong. Only live contests have one. `"time"` and `"difficulty"` on every question (1.4) therefore never press anybody: they say how big a tower is and what an answer is worth.
 - **A laboratory = a worksheet, on the map a ruin the learner rebuilds.** Every laboratory, in every subject, is the same house in stages 0–10: a ruin, then cleared, foundation, scaffold, half walls, walls, openings, roof beams, roof, windows and door, and at 10 finished, with light in the windows (the simple graphics show one mark in three states). The stage is the finished share of its tasks **by their `"weight"`** (default 1, the weight of the assessment) in tenths, rounded down: the first finished task gives at least stage 1, stage 10 only when everything is done. Knowledge in the towers, reviews and fading never move it, and the highest stage is kept. The author writes nothing for it, and nothing of its content is shown on the map: its name says what it is about.
   - **It stands like a tower.** The towers it needs (`"needs"` in `mapHints.labs`, else the towers of its `"review"` phases) are its prerequisites. So it is placed after them, in the region holding most of them, raised and sized like a tower with those prerequisites, with a road from each; it never stands at a hub (guide-world-map §11.2).
   - **Going in is always possible.** While needed towers are missing, it shows a small lock and its box names them as what would help; this closes nothing. Going in, the camera goes closer to the building and the bench grows out of it; going out, the bench shrinks back into it and the camera returns to where it stood. One device setting reduces this to a soft change (`guide-world-map` §9.1).
@@ -540,26 +653,26 @@ The app computes everything the learner sees on the map — won towers, warnings
 
 ## 1.8b Several worlds side by side (the owner, 26 December 2026)
 
-*This section says what the owner wants. Links (`@@handle:@name`), parts, groups, prerequisites and `covers` across worlds are live; what is marked* planned *is not. Until the `knowledge-base` format describes a key as live, do not write it; but cut and name your worlds so that it can follow.*
+*This section says what the owner wants, and all of it is live: links (`@@handle:@name`), parts, groups, prerequisites and `covers` across worlds, home and additions, cutting a world. Write only the keys that the `knowledge-base` format describes.*
 
 - **One world at a time.** Only the world one is in is loaded. Going into another one loads that one. Several worlds may form a **group** (`"groups"` in the settings), for example all of physics or everything for one competition. On the map of the group every world is a round island, larger or smaller by its size, with gaps between them; worlds with many prerequisites into each other lie side by side, and one travels from island to island.
 - **Joined, not copied.** What another world already teaches is named there (`@@physics:@phys/force`), never told again. Link words in slides, questions, laboratory questions and whole topics.
 - **Real prerequisites across worlds.** A tower that builds on a tower of another world says so in "Wymaga", and it holds like one inside the world. For this the world knows of the others only two things: how their towers are built up (the same for everybody), and for each needed tower whether the learner **has it or not**. When he does not have it: go there and win it. Reviews and warnings stay in the world where the thing is taught. **One exception:** where the learner cannot reach the other world, the prerequisite does not hold him up, and he sees nothing of it.
 - **A right answer can count in another world.** A question in physics asks the learner to rearrange an equation: whoever does it right has shown that he can do it, and the world of mathematics need not ask him again. The key is the same as inside one world, `covers` (1.4), with the question of the other world as its target. The same strictness: only where a right answer is impossible without the other.
-- **A world that has grown too large is cut into several** (*planned as a tool*): for example mechanics, electricity, modern physics and the foundations that all others need. Everything goes on working: the names (`@name`), the learners' progress, prerequisites, stories, tags, links. Prepare for it: parts with few prerequisites into each other, foundations without any into the others, never a circle between parts (above, "Splitting a huge world into parts").
+- **A world that has grown too large is cut into several**: the owner does it in the app (Set up → "Divide or put together"), never a file. For example mechanics, electricity, modern physics and the foundations that all others need. Everything goes on working: the names (`@name`), the learners' progress, prerequisites, stories, tags, links. Prepare for it: parts with few prerequisites into each other, foundations without any into the others, never a circle between parts (above, "Splitting a huge world into parts").
 - **One world has one home, and others may add to it.** The **home base** lies in one area; that is where the world really is: its settings, its schema, its map. Bases in other areas with other rights may **add** to it. Example: a public world about physics, and beside it the discussion of one particular book that only a few may see. Whoever may see both reads one common world; whoever may see only the public one sees a complete world and no trace of the other: no grey tower, no gap, no number that does not fit. So the home base must stand by itself: nothing in it needs, names or counts what lies in an addition. An addition may build on the home base, and it never changes it.
 
 ## 1.9 Process
 
 0. **Ask the owner** (1.0a) and store the answers (`settings.audience`). Do nothing else before.
 1. **Read** (1.0) and state the format dates you rely on.
-2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the dimensions (1.2a), the stories with what each needs and introduces. Check for equal steps and for no cycles.
+2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the title and the question of every region (1.8), the dimensions (1.2a), the stories the owner asked for with what each needs and introduces (1.7a). Check for equal steps, measured in minutes (1.3), and for no cycles.
 3. **Pilot.** Write a few complete towers — path, help slides, variant groups — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. If he then expressly wants everything at once, deliver it and name the risk. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
 4. **A new base:** connect its library sources (Settings → sources, `settings.sources`) **before** the world import; otherwise references to library works are blocking errors.
 5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (10) and the owner's walk (3). **When the import check cannot be reached** (a large file breaks the connection): send it in pieces, then without `run`; if that fails too, run your own validators, say openly what is unchecked, and ask the owner to look at the import preview. **Expected map notes:** `map.unreachableSteps` appears on paths with help steps (help is reached only from wrong answers) — also in Fizyka; it is not a defect — report it only when a step of the main way is listed. Since 11 December 2026 `map.lineStartsMid` is reported per path only when the mid start is on the main way (help steps excluded; the rest is one aggregated info line), and `map.cardsWithoutSlide` only for towers where no slide of the tower's story unit comes before a question group at all (the rest is one world-level info line): a group is taught by the slides of its unit as a whole, not by one slide per question. This applies to every Recreatio import you prepare.
 6. **Deliver one file** that holds the whole world, not a chain of patches (`"wholeWorld": true` when the file is the whole base). **An import adds, it does not replace an entry:** a field the file does not name stays as it was; `"field": null` deletes it; a list replaces the whole old list. So a file that no longer names an old field has not removed it. Removals go into it explicitly (`{"ref": …, "remove": true}`); before removing, check with `get_entry` that nothing else points to the entry. A file holds at most **20,000 elements, removals included** (the format's limit; Fizyka is one file of about 10,500). A world above that, or above about 400 towers, is split: one shared file without `"part"` and `"wholeWorld"`, then one idempotent file per part with `"part"` and `"wholeWorld": true` (1.8, "Splitting a huge world into parts"). Never import yourself: the owner imports, and the MCP is read-only. **Tell the owner** what waits for him on the import page: plain changes are switched on; serious ones (a deletion, a shorter list, another right answer, another prerequisite) wait for his own yes or no, one by one, and nothing is written before he presses the button.
 7. **Change through the builder.** Keep the world's source in a builder script, never hand-edit output JSON, and rebuild after every change. Give the owner the builder with the file, or keep it in the repository. If it is lost, the base itself is the source: read it back with `search_entries` (`includeData`) and `get_knowledge_setup`, and build from that.
-8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, flash, option-length statistics, repeated parts and the centre of the options, dates and other extras in options, the number of right options in `many`, every slide of a path tied to a question group, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, no repetition at the end of a path, groups per tower. Also test the flows for dead ends, and prove every scene of a laboratory twice (1.7a). Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
+8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, flash, option-length statistics, repeated parts and the centre of the options, dates and other extras in options, the number of right options in `many`, every slide of a path tied to a question group, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, no repetition at the end of a path, `"time"` and `"difficulty"` on every question, the minutes per tower (1.3), a title and a question for every region, a nudge or a noted reason for every question and slide (1.5). Also test the flows for dead ends, and prove every scene of a laboratory twice (1.7a). Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
 9. **The blind test** (1.4) over all new questions, tower by tower.
 10. **Review once — not optional.** A model that did not write the text does one correctness review and one walk-through from the learner's point of view, with concrete findings. Then do **one** repair, and stop.
 11. **When the owner points out one error,** search the whole world for the same kind of error before you report back.
@@ -570,7 +683,8 @@ The app computes everything the learner sees on the map — won towers, warnings
 - **Read the intake and the feedback first:** `settings.audience` (if it is empty, ask the questions of 1.0a), then `get_feedback` for the base, with `state: "open"`. Fix what users reported. Keep what they marked as good.
 - **Mark or delete what you handled — always.** Every feedback item you acted on goes into the import file (I6): `{"id": "<id>", "state": "done", "note": "what changed"}` when you fixed it (it stays, with the note), or `{"id": "<id>", "state": "remove"}` when it is no longer relevant (obsolete, about something you removed, a duplicate) — the item is deleted in the same save. An item may point at an entry the same file removes. The preview and `check_import` warn about open feedback on entries your file changes or deletes but does not name. Name the ids in your report.
 - Run `get_world_checks` and treat its findings as the to-do list next to the feedback; start with everything must, then `path.wrongSameAsRight`, `mistakeTag.noHelp`, `path.repeatsAtEnd`, `path.roads`, `story.noNeeds` and `tower.longConquest`. Where the world differs from the recommended standard (for example three conquest levels), ask the owner whether to switch, and do not switch silently.
-- **Bringing an older world to this state.** The list in 1.0b is the work list. In this order: what stands wrong in front of learners (questions that give themselves away, help that only repeats, empty openings and closings, texts about the app), then the groups (one thing in several ways), then what is missing (maps and pictures, `covers`, `needs` and `introduces`), then the build (regions with a question, parts). Towers, questions and their `ref`s stay wherever the thing stays the same.
+- **Bringing an older world to this state.** The list in 1.0b is the work list. In this order: what stands wrong in front of learners (questions that give themselves away, help that only repeats, empty openings and closings, texts about the app), then the groups (one thing in several ways), then `"time"` and `"difficulty"` on every question, then the size of the towers — only now, because only the two numbers show which tower is too long —, then what is missing (a nudge at questions and slides, `covers`, `needs` and `introduces`), then the build (regions with a title and a question, parts). Towers, questions and their `ref`s stay wherever the thing stays the same.
+- **When a world counts as renewed.** Not when some of its towers are better, but when all of this is true of the whole world: every question has both numbers; every tower lies at about 4 to 6 minutes by them, or you can say why not; every region has a short title and a question; every question and every slide was looked through for a nudge. Count it, and give the counts in your report ("time and difficulty on 812 of 812 questions"). What is not done yet, say so.
 - Apply a fix in one world to another world only after asking. Propose it, though.
 
 ## 1.11 Working with subagents
@@ -597,14 +711,14 @@ The app computes everything the learner sees on the map — won towers, warnings
 **Structure**
 - [ ] Many-dimensional, not a text (1.2a); `world.linear`, `world.oneLevel` and `world.noThreads` are absent.
 - [ ] Equal steps, direct prerequisites, no cycles.
-- [ ] Every tower has questions whose `about` is that tower; 8–12 question groups, fewer where each needs much time (no `tower.longConquest`); a group asks one thing in several ways.
+- [ ] Every tower has questions whose `about` is that tower and takes about 4–6 minutes, added up from `"time"` and `"difficulty"` (no `tower.longConquest`); no question was added or dropped to reach a number; a group asks one thing in several ways.
 - [ ] Every tower has a self-study path with `"use": "self"`; no tower has a second, teaching path; every story says which of the four kinds it is (1.7).
 - [ ] Every slide of a path leads to a question group of its tower; no table of contents at the start, no choice with one possibility; every choice really gives something (`path.roads`).
 - [ ] No path ends with a block of questions, a review, a question asked before or a retelling (no `path.repeatsAtEnd`); a list to remember only where it helps.
 - [ ] Every story says what it needs and what it introduces (no `story.noNeeds`, no `story.needsBoth`); at least one is open to everyone (`"needs": []`), if the world has stories.
 - [ ] A story's `needs` names only towers and single questions (no `story.needsKind`); its person asks only those before the story; `before` / `welcome` (if any) are one or two friendly sentences (no `story.sayLong`).
 - [ ] `"covers"` stands on the questions that join several things, and only where a right answer really contains the easier question; no `preview.covers` findings, no `question.noCovers`.
-- [ ] Every region has a name, a question and about 8–15 towers (or 3–8 subregions); one region needs nothing before it (1.8).
+- [ ] Every region has a short title in `"name"` (no question, no sentence), its question as the subtitle in `"question"`, and about 8–15 towers (or 3–8 subregions); one region needs nothing before it (1.8).
 - [ ] The first story of a region raises its question in the first part and answers it in the last; nothing a tower needs stands only in the last part.
 - [ ] Every slide is linked to its tower, or deliberately to none (road slide); no line above a slide says who speaks.
 - [ ] Every structure keeps its task (1.2b): no path through several towers, no story that works through every tower like a path, no story with tasks and findings, no laboratory where the learner only watches.
@@ -612,7 +726,8 @@ The app computes everything the learner sees on the map — won towers, warnings
 - [ ] Forks describe themselves; labels ≤ 32 characters, hints ≤ 100.
 - [ ] Levels are 75 % any and 90 % one, or the owner decided to keep another setting.
 - [ ] Implied knowledge set (`settings.implied`, `alwaysAsk` on traps, `evidence: false` where a tower proves nothing below it).
-- [ ] World model (1.8a): no fighting words in what you wrote for the map; `"time"` only on questions that really need long; helpers and laboratories (if any) have towers and checkable tasks; `get_world_checks` shows none of `helper.noTowers`, `question.noPath`, and no `laboratory.noCheck`.
+- [ ] World model (1.8a): no fighting words in what you wrote for the map; helpers and laboratories (if any) have towers and checkable tasks; `get_world_checks` shows none of `helper.noTowers`, `question.noPath`, and no `laboratory.noCheck`.
+- [ ] Stories and laboratories were built only because the owner asked for them, after he heard that their full explanation is still in progress (1.7a).
 - [ ] Laboratories: every question checkable; each question without a group went through bind / build a tower / laboratory only; every scene proved twice; no free text graded; only the tools the tasks need; every goal says exactly what is checked; about 12 tasks at most.
 - [ ] No leftover of 1.15 in a new world: no own revisions, collections, templates or fact kinds, no class sessions, no units, no own kinds for a story or a character.
 
@@ -621,7 +736,8 @@ The app computes everything the learner sees on the map — won towers, warnings
 - [ ] The blind test is passed: the pupil who combines well finds nothing (1.4) — no extras in options, one thing per question, no centre, no fixed number of right options, no question that gives away its neighbour.
 - [ ] No wrong option that is true for a kind reader; every claim to judge has its author; quotation marks only round exact words; disputed readings name whose reading is asked.
 - [ ] Nothing general; each question is self-contained.
-- [ ] Pictures and maps looked for actively; none gives the answer away; the same thing has the same picture everywhere.
+- [ ] Every question has `"time"` and `"difficulty"`, estimated and not copied: 1 = 30 seconds for somebody who sees it for the first time (1.4).
+- [ ] A nudge stands at every question where one is possible and sensible, otherwise the reason is noted (1.5); none gives an answer away, neither this one nor a neighbour's; the same thing has the same picture everywhere.
 - [ ] Every question is taught by a slide in its chain and names it in `"explain"`.
 - [ ] Feedback on every answer: `"feedback"` per option, `"explanation"` for the other forms; the correct option is longest in ≤ 30 %.
 - [ ] Every wrong answer reaches its own explaining slide (no `path.wrongSameAsRight`, no `path.helpRepeatsMain`), which says why and is enough by itself; frequent tags have their own help (`byTag`); `then: "continue"` unless the owner wants `retry`.
@@ -630,6 +746,7 @@ The app computes everything the learner sees on the map — won towers, warnings
 
 **Text**
 - [ ] One thought per task or explanation slide; story slides hold the learner; the rhythm of slides and questions thought over for each path.
+- [ ] A nudge stands at every slide, story step and scene where one is possible and sensible, otherwise the reason is noted; it is quiet, and none tells what comes later (1.5).
 - [ ] A map wherever position, border, way or front is explained.
 - [ ] No meta-text and no hesitation; disputed points only in "Dla dociekliwych"; help slides do not infantilise.
 - [ ] Quotes checked with `read_text`; own interpretations marked; library citations with exact places.
@@ -659,7 +776,7 @@ A world is good when one can read off the built world itself that every part doe
 | Several levels of detail | overview towers that scene towers build on; deepenings as `detour` | `world.dimensions` shows at least 2 levels; no `world.oneLevel` |
 | Threads across the source | stories through several towers, tags across parts, joining towers | no `world.noThreads` |
 | Not one long chain | few towers have only one prerequisite and one successor; from 90 % the world counts as a text | no `world.linear`; "in a chain" in `world.dimensions` |
-| Equal steps | every tower has 8–12 question groups, fewer where each needs much time | no `tower.longConquest` |
+| Equal steps | every tower takes about 4–6 minutes: its groups × 30 seconds × `time` × `difficulty` | no `tower.longConquest`; adding up |
 | Nothing twice | every fact, question and explanation once, linked | reading |
 | Audience stored | `settings.audience` describes learner, situation and purpose | `get_knowledge_setup`, section `settings` |
 
@@ -667,7 +784,8 @@ A world is good when one can read off the built world itself that every part doe
 
 | Mark | How you recognise it | Check |
 |---|---|---|
-| A real question | one sentence somebody wants answered, not a heading; its towers answer it together | reading |
+| A title that is a title | one to three words in `name`, no question, no sentence | reading |
+| A real question as the subtitle | one sentence in `question` that somebody wants answered, not a heading; its towers answer it together | no `region.noQuestion`; reading |
 | Right size | 3–8 parts per level, about 8–15 towers where towers stand | counting |
 | Belongs together | its towers build on each other | no `regionLoose` (map check) |
 | A place to begin | one region without prerequisites, with a story open to everyone | reading; `story.noNeeds` |
@@ -693,6 +811,7 @@ A world is good when one can read off the built world itself that every part doe
 | Choices that give something | different pictures for one thing, or parts in free order; no empty choice | `path.roads` |
 | Help after every mistake | an own help slide that says **why**, enough by itself; then an easier question of the same group | no `path.wrongSameAsRight`, `path.helpRepeatsMain`, `mistakeTag.noHelp` |
 | No closing block | it ends when the thing is explained; a list to remember only where it helps | no `path.repeatsAtEnd` |
+| Shows something | a map, a graphic or a quiet line at every slide where one is possible | counting; reading |
 
 **Questions**
 
@@ -700,7 +819,8 @@ A world is good when one can read off the built world itself that every part doe
 |---|---|---|
 | Graded by the computer | no `flash` | no `question.flash` |
 | Does not give the answer away | the pupil who combines well finds nothing (1.4) | the blind test; `tower.*Correct`; feedback of category "answer" |
-| Shows something | a picture or map where one helps, without the answer | reading |
+| Weighed | `time` and `difficulty` on every question, estimated from 30 seconds for an ordinary one | counting; reading |
+| Shows something | a map, a graphic or a quiet line at every question where one is possible, without any answer | counting; the blind test (1.4) |
 | Answerable from what was shown | everything needed was explained before or lies in the material | `question.untaught` covers only the slide chain; reading |
 | Stands alone | book, place and person named | reading |
 | Feedback on every answer | `feedback` per option, otherwise `explanation` | no `question.noFeedback`, `question.noExplanation` |
@@ -709,7 +829,7 @@ A world is good when one can read off the built world itself that every part doe
 
 The owner's feedback of 25 and 26 December 2026 shows the defects no check finds: dates in the options of "Where was the last battle?"; Hans Frank and Kraków in one option; an order question that shows the years, so one only orders numbers; a prompt that gives 30 and 50 and asks for the difference; a claim about burning barrels without its witness; a question that asks a judgement the given texts do not carry.
 
-**Stories**
+**Stories** — general marks only; the full explanation is in progress (1.7a)
 
 | Mark | How you recognise it | Check |
 |---|---|---|
@@ -732,7 +852,7 @@ The owner's feedback of 25 and 26 December 2026 shows the defects no check finds
 | Every error has its explanation | every wrong option of the vote has a tag and its own explaining step |
 | Free | no times; every step can be skipped without breaking the next |
 
-**Laboratories**
+**Laboratories** — general marks only; the full explanation is in progress (1.7a)
 
 | Mark | How you recognise it | Check |
 |---|---|---|

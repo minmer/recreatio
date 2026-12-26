@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { automatic } from '../core/ahead';
 import { background, native, notices, type BackgroundStatus } from '../core/platform';
 import {
   applyBackground, current, loadDevices, loadSettings, dropDevice, markSeen, onToast, planReminders, refresh, saveSettings,
@@ -84,7 +85,7 @@ export function NotifyBell({ who }: { who: Who }) {
     const plan = () => {
       if (Date.now() - last < 5 * 60_000) return;
       last = Date.now();
-      void planFor(who).catch(() => undefined);
+      automatic('reminders', () => planFor(who));
     };
     plan();
     const every = window.setInterval(plan, REMINDERS_EVERY);

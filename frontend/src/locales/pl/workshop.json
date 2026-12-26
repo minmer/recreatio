@@ -70,7 +70,13 @@
     "answerIt": "Odpowiedz",
     "doneWithout": "Zrobione bez odpowiedzi",
     "previous": "Poprzednie",
-    "skip": "Pomiń"
+    "skip": "Pomiń",
+    "addedHere": "zapisane w",
+    "thingClosed": "Coś, co nie jest tu otwarte",
+    "letOutAsk": "Czy wszyscy, którzy czytają „{name}”, mogą zobaczyć to sprostowanie?",
+    "letOutPublic": "Ten zbiór jest publiczny.",
+    "letOut": "Tak, pokaż wszystkim",
+    "keepHere": "Nie, tylko tutaj"
   },
   "finish": {
     "button": "Gotowe",

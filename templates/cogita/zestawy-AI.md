@@ -2,6 +2,8 @@
 
 *Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, texts, programs, anything with parts — and the workbench they lie on. State: 23 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them, which tools he has and how it is judged. 26 December 2026: only the tools the open tasks need, no last task `"alone"`. Every complete example below is run by the app's own checks — copy it and change it.*
 
+> **In progress (26 December 2026).** The full explanation of how a good laboratory is built is still being written. This guide gives the valid syntax and a general description of kits, scenes and tasks; it is not the finished method yet. What to do until then: `guide-good-world` 1.7a.
+
 ## 1. The idea
 
 The app knows **no subject**. It knows parts with values and ports, connections, places, time, one solver and one way of drawing. Everything else is written in **kits**: JSON documents that say which parts there are, what flows between them, which equations hold, what changes in time, at which limit something burns. A circuit, a titration, a concept map and a table on the board are four kits on the same engine.

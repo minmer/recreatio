@@ -54,6 +54,13 @@ export function planForget(all: readonly Look[], ids: readonly string[], filesOf
     const undo = Array.isArray(e.data.undo) ? e.data.undo : [];
     const keptChanges = changes.filter((c) => !names(c));
     const keptUndo = undo.filter((u) => !names(u));
+    /* 2026-12-26 — the record of a set import (`collectionSetUndo.ts`): what it created and the words of before, without the forgotten one. */
+    if (isObject(e.data.undo) && Array.isArray(e.data.undo.parts)) {
+      const goes = (x: unknown): boolean => (typeof x === 'string' ? gone.has(lower(x)) : names(x));
+      const parts = e.data.undo.parts.map((p) => (!isObject(p) ? p : { ...p, created: (Array.isArray(p.created) ? p.created : []).filter((x) => !goes(x)), before: (Array.isArray(p.before) ? p.before : []).filter((x) => !goes(x)) }));
+      if (JSON.stringify(parts) !== JSON.stringify(e.data.undo.parts)) rewrite.push({ id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data: { ...e.data, undo: { ...e.data.undo, parts } } });
+      continue;
+    }
     if (keptChanges.length === changes.length && keptUndo.length === undo.length) continue;
     if (keptChanges.length === 0 && keptUndo.length === 0) { gone.add(lower(e.id)); continue; }
     rewrite.push({

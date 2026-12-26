@@ -1,0 +1,12 @@
+{
+  "import": {
+    "aside": {
+      "one": "{count} point, note or proposed item is not for visitors: it goes into „{name}”.",
+      "other": "{count} points, notes and proposed items are not for visitors: they go into „{name}”."
+    },
+    "leftOut": {
+      "one": "{count} point, note or proposed item is left out: this area is public, and there is no narrower collection of yours for it.",
+      "other": "{count} points, notes and proposed items are left out: this area is public, and there is no narrower collection of yours for them."
+    }
+  }
+}

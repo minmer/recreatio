@@ -354,7 +354,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
       )}
       {author && (
         <div className="tf-panel-part">
-          {pointNotes.length > 0 && <NoteList notes={pointNotes} data={text.data} names={names} pointName={pointName} onAct={onAct} busy={busy} title={t('sermonBoard.panel.notes')} />}
+          {pointNotes.length > 0 && <NoteList notes={pointNotes} data={text.data} names={names} pointName={pointName} {...(writes ? { onAct } : {})} busy={busy} title={t('sermonBoard.panel.notes')} />}
           {writes && <NoteAdd onAdd={onAddNote} busy={busy} />}
         </div>
       )}
@@ -408,7 +408,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
             tones={tones} onThing={onThing} onPin={onPin} onStation={onStation} />
           {!narrow && panel !== null && <aside className="tf-float" aria-label={t('sermonBoard.panel.label')}>{panel}</aside>}
         </div>
-        {notesOn && <NoteList notes={shownNotes} data={text.data} names={names} pointName={pointName} onAct={onAct} onFly={flyToNote} busy={busy} title={t('sermonBoard.notes.list')} />}
+        {notesOn && <NoteList notes={shownNotes} data={text.data} names={names} pointName={pointName} {...(writes ? { onAct } : {})} onFly={flyToNote} busy={busy} title={t('sermonBoard.notes.list')} />}
         {narrow && panel !== null && <aside className="tf-sheet" aria-label={t('sermonBoard.panel.label')}>{panel}</aside>}
       </div>
     </SceneRefLook.Provider>

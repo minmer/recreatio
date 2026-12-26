@@ -1,6 +1,7 @@
 /**
- * WER HINTER EINER NUMMER STEHT (2026-12-26) — im Kopf eines SMS-Gesprächs: die Einträge der Formulare, in denen diese
- * Nummer steht („Bierzmowanie 2027 · Anna Nowak · telefon mamy"), mit dem Weg in die Kanzlei und zur Person.
+ * WER HINTER EINER NUMMER STEHT (2026-12-26) — im Kopf eines SMS-Gesprächs: ihre Gruppen (`numberGroups.ts`) und die
+ * Einträge der Formulare, in denen diese Nummer steht („Bierzmowanie 2027 · Anna Nowak · telefon mamy"), mit dem Weg in
+ * die Kanzlei und zur Person.
  *
  * Gesucht wird nur in diesem Browser, in den Formularen, die das Konto führt (`knownPeople.ts`); keine Nummer geht zum
  * Dienst. Dieselbe Nummer kann zu mehreren Menschen gehören (eine Mutter, drei Kinder) — darum steht jeder Eintrag für
@@ -17,6 +18,7 @@ import { formEntries, type KnownEntry } from '../people/knownPeople';
 import { PersonName } from '../people/PersonName';
 import { viewPath } from '../routes';
 import { Modal } from '../ui/Modal';
+import { useNumberGroups } from './numberGroups';
 import { phoneKey, phoneShown } from './numbers';
 
 /** Die Einträge mit dieser Nummer, neueste zuerst. Rein. */
@@ -40,21 +42,34 @@ function useEntries(number: string, who: Who | null): readonly KnownEntry[] {
   return found;
 }
 
-/** Das Plättchen im Kopf — nur, wenn es Einträge gibt. `named`: der Name steht schon als Titel da (ein Kontakt). */
+/** Das Plättchen im Kopf — nur, wenn es Gruppen oder Einträge gibt. `named`: der Name steht schon als Titel da (ein Kontakt). */
 export function Connections({ number, who, named }: { number: string; who: Who | null; named: boolean }) {
   const t = useT();
   const found = useEntries(number, who);
+  const groups = useNumberGroups(who)(number);
   const [open, setOpen] = useState(false);
-  if (found.length === 0) return null;
+  if (found.length === 0 && groups.length === 0) return null;
   const key = phoneKey(number);
   const names = [...new Set(found.map((e) => e.name))];
   return (
     <>
       <button type="button" className="ph-linked" title={t('phoneSend.linked.title')} onClick={() => setOpen(true)}>
-        <Icon name="form" />{found.length === 1 ? `${found[0].name} · ${found[0].form}` : t('phoneSend.linked.count', { count: found.length })}
+        {groups.length > 0 ? <><Icon name="users" />{groups.map((g) => g.name).join(', ')}</>
+          : <><Icon name="form" />{found.length === 1 ? `${found[0].name} · ${found[0].form}` : t('phoneSend.linked.count', { count: found.length })}</>}
       </button>
       {open && (
         <Modal title={t('phoneSend.linked.of', { number: phoneShown(number) })} onClose={() => setOpen(false)}>
+          {groups.length > 0 && (
+            <>
+              <h3 className="ph-section-title">{t('phoneSend.linked.groups')}</h3>
+              <ul className="ph-out-list">
+                {groups.map((g) => (
+                  <li key={g.name} className="ph-out-item">{g.href === null ? <span>{g.name}</span> : <a className="wk-link" href={g.href}>{g.name}</a>}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {found.length > 0 && <h3 className="ph-section-title">{t('phoneSend.linked.entries')}</h3>}
           <ul className="ph-out-list">
             {found.map((e) => {
               const label = e.phones.find((p) => p.key === key)?.label ?? null;

@@ -30,8 +30,8 @@ const text = async (p) => (await readFile(p, 'utf8')).replace(/\r\n/g, '\n');
 /* -- Der Leitfaden ------------------------------------------------------------------------------------------------------------ */
 const guide = await text('../templates/cogita/weltkarte-AI.md');
 check('guide: Polish, with the eight points of §9', [
-  /* 2026-12-26 (guide-good-world 1.3) — die Grösse eines Turms nach Fragengruppen, nicht mehr nach Minuten. */
-  /jeden temat = jedno miejsce/i.test(guide) && /8–12 grup pytań/.test(guide) && !/4–8 minut|zwykle 10–15/.test(guide),
+  /* 2026-12-26 (guide-good-world 1.3) — the size of a tower in minutes, added up from "time" and "difficulty", never in the number of questions. */
+  /jeden temat = jedno miejsce/i.test(guide) && /mierzy się czasem, nigdy liczbą pytań: ok\. 4–6 minut/.test(guide) && !/8–12 grup|4–8 minut|zwykle 10–15/.test(guide),
   guide.includes('"part": "up"') && /nigdy[^.]*"prerequisite"/i.test(guide),
   guide.includes('"prerequisite": "up"') && /BEZPOŚREDNIO/.test(guide),
   /Jeden przebieg = jedna linia/.test(guide) && guide.includes('"about"'),

@@ -1024,7 +1024,7 @@ for (const n of [250, 600]) {
     [hintOf({ at: data.map.leafOf.get(exTower), hint: { kind: 'tower', id: exTower } }), nameOf(exTower)]
   ];
   check('hover: a region and a tower show only their name (a long one shortened) — no line, no button', hints.map(([h, name]) => h !== null && h.text.length > 0 && !h.button && (name === null || h.text === name || (h.text.endsWith('…') && name.startsWith(h.text.slice(0, -1))))), hints.map(() => true));
-  check('tower page: the battle (questions, minutes, the smaller way) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), /data-rg-battle-minutes="\d+"/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
+  check('tower page: the battle (questions, the smaller way; no minutes — the owner, 2026-12-26) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), !/\d+ (min\b|h\b|godz|Min\.|Std)/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
   /* 2026-12-24 (GUARDIANS-ORDER §9): the signs live in "?" (`initial.help` for a static render; `initial.legend` opens the travel book). */
   const lg = html({ help: true });
   const rows = [...lg.matchAll(/data-rg-legend-row="([a-zA-Z]+)"/g)].map((m) => m[1]);
@@ -1049,8 +1049,8 @@ for (const n of [250, 600]) {
   check('growth: a change inside one disc stays smooth (no step at the end)', [EF.stackHeight(1, 0, 2.6, 7, 3), EF.stackHeight(0.5, 0, 2.6, 7, 3)], [2.6, 1.3]);
   check('growth: 300–600 ms each; the stagger one wave of at most 480 ms (2 ms each at least, so very many towers take longer)', [EF.growMs(0, 150), EF.growMs(1000, 150), EF.staggerMs(1), EF.staggerMs(5), EF.staggerMs(40) * 40 <= 480, EF.staggerMs(600)], [300, 600, 0, 24, true, 2]);
   /* Battle size and the one line. */
-  const bt = EF.battleOf('a', { missing: (id) => ({ a: 10, b: 20 })[id] ?? 0, discs: ['b'], time: (id) => (id === 'b' ? 2 : 1), smaller: 1 });
-  check('battle: questions of the tower and its discs, minutes by "time" (30 s each), size', [bt.questions, bt.minutes, bt.size, bt.smaller, EF.battleOf('x', { missing: () => 0, discs: [], time: () => 1, smaller: 0 }).size], [30, 25, 'medium', 1, 'none']);
+  const bt = EF.battleOf('a', { missing: (id) => ({ a: 10, b: 20 })[id] ?? 0, discs: ['b'], smaller: 1 });
+  check('battle: questions of the tower and its discs, size', [bt.questions, bt.size, bt.smaller, EF.battleOf('x', { missing: () => 0, discs: [], smaller: 0 }).size], [30, 'medium', 1, 'none']);
   const long = EF.fitLine((n) => `${n}: duża bitwa, ok. 91 pytań`, 'Bardzo długa nazwa wieży o kwasach i zasadach w roztworach wodnych');
   check('one line: shortened to 60 characters with "…", short lines untouched', [long.length <= 60, long.includes('…'), EF.fitLine((n) => n, 'Tlen')], [true, true, 'Tlen']);
   /* The chain, the one way, the helpers. */

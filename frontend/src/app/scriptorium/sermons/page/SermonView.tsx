@@ -23,21 +23,20 @@ import type { Me } from '../../../core/me';
 import type { Who } from '../../../core/session';
 import { useT } from '../../../core/i18n';
 import type { MediaRef } from '../../../cogita/schema';
-import { CORRECTION_KINDS, ids, itemsOf, MATERIAL_KINDS, PARALLEL_KINDS, str, TERM_KINDS } from '../../../library/libraryKinds';
+import { CORRECTION_KINDS, ids, itemsOf, MATERIAL_KINDS, PARALLEL_KINDS, str, TERM_KINDS, type LibEntry } from '../../../library/libraryKinds';
 import { mediaOf } from '../../../library/music';
 import type { SaveInput } from '../../../library/libraryStore';
 import { viewPath } from '../../../routes';
 import { countsLine, dateWords, timeText } from '../../sermon';
 import { flatPlan, includersOf } from '../blocks';
 import { TaflaView } from '../board/TaflaView';
-import { notesOf } from '../boardData';
 import { companionsOf, type Companion } from '../companions';
 import { litDayName } from '../litDay';
 import { blockPath, sermonPath, sermonsPath, structurePath, topicPath, type SermonViewKind } from '../modes';
 import { pictureOfText } from '../picture';
 import { AccentScope, SeriesPicture } from '../pictures/SeriesPicture';
 import { PlayerBusContext, usePlayerBus } from '../playerBus';
-import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sermonOf, sharedAt, variantName, type Place, type Sermon } from '../sermonModel';
+import { aroundOf, audienceLabel, kindLabel, sameReading, sermonOf, sharedAt, variantName, type Place, type Sermon } from '../sermonModel';
 import { SermonPlayer } from '../SermonPlayer';
 import { whereOf } from '../stations';
 import type { SermonDesk } from '../useSermonDesk';
@@ -46,16 +45,34 @@ import { usePageBus } from './pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './SermonViews';
 import { TextFactsLine } from './TextFacts';
 import { FinishBar } from '../../workshop/FinishBar';
-import { AdditionsBox, CircleFills } from '../../../library/CircleUi';
+import { AdditionsBox, CircleFills, CircleMark, readableNow, useCircles, useCombinedAll, useShowAs, writesIn } from '../../../library/CircleUi';
+import { visitorData } from '../../../library/visitorSees';
+import { isAnswered } from '../../openPoints';
+import { DESK_WORDS } from '../../workshop/workshopModel';
+import { noteDelivery, notePlaced, pageWork, withNotes, type PageWork } from './pageWork';
 
-export function SermonView({ desk, textId, view, point, delivery }: { desk: SermonDesk; me: Me; who: Who; textId: string; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
+/** The page as another reader sees it („Show as …”): nothing to change; for a visitor what `visitorSees.ts` decides. */
+const asVisitor = (e: LibEntry): LibEntry => ({ ...e, data: visitorData(e.kind, e.data) });
+
+export function SermonView({ desk: given, textId, view, point, delivery }: { desk: SermonDesk; me: Me; who: Who; textId: string; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
   const t = useT();
-  const { store } = desk;
+  const { store } = given;
   const revision = store.revision;
+  const sets = useCircles(store);
+  const show = useShowAs();
+  const here = given.library.libraryId;
+  const as = show !== null && sets.setOf(here).includes(show.here.toLowerCase()) ? show.as : null;
+  const desk = useMemo<SermonDesk>(() => (as === null ? given : { ...given, library: { ...given.library, writes: false } }), [given, as]);
   const entry = store.get(textId);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sermon = useMemo(() => desk.byId.get(textId) ?? (entry?.kind === 'text' ? sermonOf(entry, store, desk.dayOf) : null), [desk.byId, textId, entry, store, revision, desk.dayOf]);
-  if (sermon === null) {
+  const seen = useMemo<Sermon | null>(() => {
+    if (sermon === null || as === null) return sermon;
+    if (!readableNow(sets, here, show)((sermon.text as { libraryId?: string }).libraryId ?? here)) return null;
+    if (as !== 'visitor') return sermon;
+    return { ...sermon, text: asVisitor(sermon.text), deliveries: sermon.deliveries.map(asVisitor), main: sermon.main === null ? null : asVisitor(sermon.main) };
+  }, [sermon, as, sets, here, show]);
+  if (seen === null) {
     return (
       <div className="sm-pg sm-pg-missing">
         <p className="wk-empty">{t('sermonPage.missing')}</p>
@@ -63,7 +80,7 @@ export function SermonView({ desk, textId, view, point, delivery }: { desk: Serm
       </div>
     );
   }
-  return <Page key={textId} desk={desk} sermon={sermon} view={view} point={point} delivery={delivery} />;
+  return <Page key={textId} desk={desk} sermon={seen} view={view} point={point} delivery={delivery} />;
 }
 
 function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermon: Sermon; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
@@ -108,7 +125,16 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
   const play = pb.bus.play;
   useEffect(() => { if (hit !== null && pbDelivery !== null) play(pbDelivery, hit); }, [hit, pbDelivery, play]);
 
-  const author = library.writes;
+  /* 2026-12-26 — written only where it lies: a text of a wider circle is read here, never saved here (rule 2) */
+  const home = ((text as { libraryId?: string }).libraryId ?? lib).toLowerCase();
+  const author = library.writes && store.own(text.id) !== undefined;
+  const things = useMemo(() => [text, ...sermon.deliveries], [text, sermon.deliveries]);
+  const added = useCombinedAll(things, lib, store);
+  const work = useMemo(() => pageWork(text, sermon.deliveries, home, library.writes && (author || writesIn(home)), added), [text, sermon.deliveries, home, library.writes, author, added]);
+  const fromOf = useMemo(() => new Map<object, string>([...work.notes, ...work.points, ...[...work.corrections.values()].flat()].map((m) => [m.what, m.from])), [work]);
+  const mark = useCallback((what: object): ReactNode => { const from = fromOf.get(what); return from === undefined || from === lib.toLowerCase() ? null : <CircleMark libraryId={from} />; }, [fromOf, lib]);
+  /* the notes of every circle are drawn on the board of a text that is only read here; on my own only its own (the board saves) */
+  const boardText = useMemo(() => (author || work.notes.length === 0 ? text : withNotes(text, work.notes)), [author, text, work.notes]);
   const save = useCallback((inputs: readonly SaveInput[]) => desk.save(inputs), [desk]);
   const hrefOf = useCallback((what: { readonly kind: 'text' | 'block' | 'entry'; readonly id: string; readonly point?: string }) =>
     (what.kind === 'block' ? blockPath(lib, what.id) : what.kind === 'text' ? sermonPath(lib, what.id, null, what.point ?? null) : null), [lib]);
@@ -118,7 +144,18 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
     if (id === null) return null;
     return { title: r.point.include !== null ? r.point.text : r.point.block?.title ?? '', href: blockPath(lib, id), used: includersOf(id, store).length };
   };
-  const notes = row === undefined || !author ? null : notesOf(text.data).filter((n) => n.state === 'open' && n.point === row.point.id);
+  const notes = row === undefined ? null : work.notes.map((n) => n.what).filter((n) => n.point === row.point.id);
+  const rowPoints = row === undefined ? [] : work.points.map((p) => p.what).filter((p) => p.at !== null && row.cells.some((c) => c.delivery === p.delivery && c.stretch !== null && p.at! >= c.stretch.from && (c.stretch.to === null || p.at! < c.stretch.to)));
+  const saidHere = current?.delivery.id ?? null;
+  const transcriptWork = {
+    corrections: (work.corrections.get(saidHere ?? '') ?? []).map((c) => c.what),
+    points: work.points.map((p) => p.what).filter((p) => p.delivery === saidHere),
+    notes: work.notes.map((n) => n.what).filter((n) => noteDelivery(n, sermon.deliveries) === saidHere),
+    mark
+  };
+  /* what stands at its place on this page is not said a second time in „Added in other circles" */
+  const placed = (key: string, item: Record<string, unknown>): boolean =>
+    key === 'questions' ? !isAnswered(item) : key === 'corrections' ? true : key === 'improve' && (str(item, 'state') === 'done' || str(item, 'state') === 'dropped' || notePlaced({ point: str(item, 'point').trim(), at: str(item, 'at').trim(), delivery: str(item, 'delivery').trim() }, (id) => rowMap.has(id), sermon.deliveries));
   const empty = (words: string, write: boolean): ReactNode => (
     <>
       <p className="wk-empty">{words}</p>
@@ -136,7 +173,9 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
 
           <Konspekt sermon={sermon} desk={desk} />
 
-          <Deliveries desk={desk} sermon={sermon} dels={dels} names={names} pointCount={flat.filter((p) => !p.skipped && p.kind !== 'block').length}
+          <StillOpen groups={work.groups} here={lib} />
+
+          <Deliveries desk={desk} sermon={sermon} work={work} mark={mark} leaveOut={placed} dels={dels} names={names} pointCount={flat.filter((p) => !p.skipped && p.kind !== 'block').length}
             chosenId={pb.delivery?.id ?? null} onChoose={chooseDelivery} transcriptHref={(d) => at('transkrypt', chosen, d)}
             player={pb.delivery === null ? null : <SermonPlayer data={pb.delivery.data} player={pb.player} openFile={openFile} onTime={pb.onTime} onPlaying={pb.onPlaying} />} />
 
@@ -146,12 +185,12 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
             <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
               <div className="sm-pg-view-main">
                 {shown === 'tafla' ? (
-                  <TaflaView text={text} look={store} deliveries={sermon.deliveries} point={chosen} onPoint={choosePoint} author={author}
+                  <TaflaView text={boardText} look={store} deliveries={sermon.deliveries} point={chosen} onPoint={choosePoint} author={author || work.notes.length > 0}
                     {...(author ? { save } : {})} openFile={openFile} hrefOf={hrefOf} />
                 ) : shown === 'transkrypt' ? (
                   <>
                     {sermon.deliveries.length > 1 && <DeliverySwitch dels={dels} names={names} chosenId={current?.delivery.id ?? null} href={(d) => at('transkrypt', chosen, d)} />}
-                    <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={choosePoint} hit={hit} look={store} prefix="spg-t-" empty={empty(t('sermonPage.transcript.empty'), false)} />
+                    <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={choosePoint} hit={hit} look={store} prefix="spg-t-" work={transcriptWork} empty={empty(t('sermonPage.transcript.empty'), false)} />
                   </>
                 ) : shown === 'artykul' ? (
                   <ArticleView art={art} rows={rowMap} dels={dels} chosen={chosen} onPoint={choosePoint} look={store} prefix="spg-a-" author={author} empty={empty(t('sermonPage.article.empty'), true)} />
@@ -161,12 +200,12 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
                 )}
               </div>
               {shown !== 'tafla' && row !== undefined && (
-                <PointPanel row={row} dels={dels} names={names} art={art} notes={notes} block={blockOf(row)} onClose={() => choosePoint(null)} />
+                <PointPanel row={row} dels={dels} names={names} art={art} notes={notes} points={rowPoints} mark={mark} block={blockOf(row)} onClose={() => choosePoint(null)} />
               )}
             </div>
           </section>
 
-          <AdditionsBox entry={text} here={desk.library.libraryId} store={store} />
+          <AdditionsBox entry={text} here={desk.library.libraryId} store={store} leaveOut={placed} />
           <MaterialsAndParallels desk={desk} sermon={sermon} openFile={openFile} />
           <Companions desk={desk} sermon={sermon} openFile={openFile} />
           <SharedParts desk={desk} sermon={sermon} blocks={flat.filter((p) => p.include !== null).map((p) => ({ id: p.include!, title: p.text, point: p.id }))} />
@@ -285,11 +324,44 @@ function Konspekt({ sermon, desk }: { sermon: Sermon; desk: SermonDesk }) {
   );
 }
 
+/* -- Still open ------------------------------------------------------------------------------------------------------------------ */
+
+/** What is open on this sermon, per circle, with the numbers of that circle's desk — and the way there. */
+function StillOpen({ groups, here }: { groups: PageWork['groups']; here: string }) {
+  const t = useT();
+  const bus = usePlayerBus();
+  if (groups.length === 0) return null;
+  return (
+    <section className="sm-pg-part" data-sermon-part="open">
+      <h2 className="lib-section">{t('sermonPage.work.title')}</h2>
+      {groups.map((g) => (
+        <details key={g.from} className="wk-fold" data-sermon-open={`${g.points.length}:${g.check}`}>
+          <summary>
+            {[g.points.length === 0 ? '' : t('sermonPage.work.points', { count: g.points.length }), g.check === 0 ? '' : t('sermonPage.work.check', { count: g.check })].filter((x) => x !== '').join(' · ')}
+            {g.from !== here.toLowerCase() && <> <CircleMark libraryId={g.from} /></>}
+          </summary>
+          <ul className="sm-materials">
+            {g.points.map((p, i) => (
+              <li key={`${p.id}-${i}`}>
+                {p.at !== null && p.delivery !== null && <button type="button" className="lib-mark-time" onClick={() => bus?.play(p.delivery!, p.at!)} aria-label={t('sermonPage.transcript.playFrom', { time: timeText(p.at) })}>▶ {timeText(p.at)}</button>}{' '}{p.text}
+              </li>
+            ))}
+          </ul>
+          <p><a className="wk-link" href={viewPath('scriptorium', g.from, 'warsztat', g.points.length > 0 ? DESK_WORDS.decide : DESK_WORDS.corrections)}>{t('sermonPage.work.desk')}</a></p>
+        </details>
+      ))}
+    </section>
+  );
+}
+
 /* -- Deliveries ------------------------------------------------------------------------------------------------------------------ */
 
-function Deliveries({ desk, sermon, dels, names, pointCount, chosenId, onChoose, transcriptHref, player }: {
+function Deliveries({ desk, sermon, work, mark, leaveOut, dels, names, pointCount, chosenId, onChoose, transcriptHref, player }: {
   desk: SermonDesk;
   sermon: Sermon;
+  work: PageWork;
+  mark: (what: object) => ReactNode;
+  leaveOut: (key: string, item: Record<string, unknown>) => boolean;
   dels: readonly DeliveryAt[];
   names: ReadonlyMap<string, string>;
   pointCount: number;
@@ -319,7 +391,7 @@ function Deliveries({ desk, sermon, dels, names, pointCount, chosenId, onChoose,
           const on = d.delivery.id === chosenId;
           const where = whereOf(data, desk.stations, { date: str(data, 'date') });
           const counts = countsOf(d, pointCount);
-          const corrections = correctionsOf(data);
+          const corrections = (work.corrections.get(d.delivery.id) ?? []).map((c) => c.what);
           const hasText = d.segments.length > 0;
           return (
             <li key={d.delivery.id} className={on ? 'sm-pg-del is-on' : 'sm-pg-del'} data-sermon-delivery={d.delivery.id}>
@@ -339,16 +411,18 @@ function Deliveries({ desk, sermon, dels, names, pointCount, chosenId, onChoose,
                     <div className="sm-pg-fixes">
                       <h3 className="lib-h">{t('sermonPage.delivery.corrections', { count: corrections.length })}</h3>
                       <ul>
-                        {corrections.map((c) => (
-                          <li key={c.id}>
+                        {corrections.map((c, i) => (
+                          <li key={`${c.id}-${i}`}>
                             {c.at !== null && <button type="button" className="lib-mark-time" onClick={() => bus?.play(d.delivery.id, c.at!)} aria-label={t('sermonPage.transcript.playFrom', { time: timeText(c.at) })}>▶ {timeText(c.at)}</button>}{' '}
                             {c.kind !== '' && <span className="sm-correction-kind">{CORRECTION_KINDS.find((k) => k.value === c.kind)?.label ?? c.kind}</span>}{' '}
                             {c.was !== '' && <span className="sm-was">{c.was}</span>}{c.was !== '' && c.right !== '' && ' → '}{c.right !== '' && <span className="sm-right">{c.right}</span>}
+                            {c.proposed && <span className="lib-meta"> · {t('sermonPage.work.toCheck')}</span>} {mark(c)}
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
+                  <AdditionsBox entry={d.delivery} here={lib} store={desk.store} leaveOut={leaveOut} />
                 </div>
               ) : (
                 <p className="sm-pg-del-links">

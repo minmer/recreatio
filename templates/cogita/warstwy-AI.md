@@ -2,6 +2,8 @@
 
 *Guide `guide-layers` for every AI agent that adds stories (`episodes`: audio plays, films, slides) or laboratories (`worksheets`) to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 26 December 2026: a lesson is a story played with a teacher (6); class sessions (`classSessions`) and teaching paths are still read, not built any more. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
 
+> **In progress (26 December 2026).** The full explanation of how good stories and good laboratories are built is still being written. This guide gives the valid syntax and a general description; it is not the finished method yet. What to do until then: `guide-good-world` 1.7a.
+
 ## 1. One core, several ways through it
 
 A world has four structures: **towers**, **paths**, **laboratories** and **stories** (`guide-good-world` 1.2b). A lesson is no fifth one: it is a story played with a teacher.

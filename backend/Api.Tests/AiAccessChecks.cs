@@ -787,7 +787,7 @@ internal static class AiAccessChecks
         string Line(AiMcpTools.CheckImportResult r, string handle, string target) => (Said(r.Advice).SingleOrDefault(x => x.Contains($"@@{handle}:")) ?? $"none for {handle}").Replace(handle, "W").Replace(target, "T");
         check(Line(checkedNow, "tajne", "@t/x") == Line(checkedNow, "nikt", "@n/x") && !lines.Contains("Tajna"), $"several worlds: not shared and unknown give the same note, never an error: {lines}");
         var settings = All(await Check(three, fiz, $$"""{ "format": "recreatio.cogita.course", "version": 1, "name": "x", "settings": { "worlds": [ { "id": "{{gone}}", "handle": "nowe", "name": "Nowe" } ], "sources": [ { "id": "{{geo}}", "name": "Geometria" } ] } }"""));
-        check(settings.Contains("worlds") && settings.Contains("sources") && !settings.Contains("Tajna") && !settings.Contains("tajne") && !settings.Contains("Stara biblioteka"), $"several worlds: a change of the settings shows no name of a base that is not shared: {settings}");
+        check(settings.Contains("Other worlds it names") && settings.Contains("Sources") && !settings.Contains("Tajna") && !settings.Contains("tajne") && !settings.Contains("Stara biblioteka"), $"several worlds: a change of the settings shows no name of a base that is not shared: {settings}");
         const string naming = """{ "format": "recreatio.cogita.course", "version": 1, "name": "x", "entities": [ { "ref": "@mat/pochodna", "data": { "zob": ["@@dodatek:@dod/calka"] } } ] }""";
         var quiet = await Check(three, mat, naming);
         var held = await Check(four, mat, naming);

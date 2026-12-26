@@ -23,9 +23,11 @@
  */
 
 import { aad, derive, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url } from '../core/crypto';
+import { t } from '../core/i18n';
 import { newId } from '../core/ids';
+import { reachable } from '../core/reach';
 import { API, call } from '../core/session';
-import type { NativeMessage, PhoneSource } from './native';
+import type { NativeMessage, NativeThread, PhoneSource } from './native';
 import { phoneKey } from './numbers';
 import type { PhoneCtx } from './phoneContext';
 
@@ -129,6 +131,9 @@ export interface ArchiveProgress {
   readonly conversations: number;
   readonly of: number;
   readonly done: boolean;
+  /** Gespräche, die diesmal nicht ganz hineinkamen (der nächste Lauf versucht es wieder), und warum das erste. */
+  readonly failed: number;
+  readonly problem: string | null;
 }
 
 /** Was in ein Archiv kommt: alle Gespräche (auch neue) oder die gewählten. */
@@ -142,8 +147,12 @@ export interface ArchiveChoice {
 const MAX_MEDIA = 10 * 1024 * 1024;
 const BATCH_MESSAGES = 400;
 const BATCH_TEXT = 1_500_000;
-/** Mehr Stapel hat ein Gespräch nicht, ohne dass ein Telefon sie zusammenlegt. */
+/** Mehr KLEINE Stapel hat ein Gespräch nicht, ohne dass ein Telefon sie zusammenlegt. */
 const COMPACT_OVER = 6;
+/** Klein: unter der Hälfte eines vollen. Grosse bleiben, wie sie sind — sonst ginge ein langes Gespräch jedes Mal ganz hin und her. */
+const SMALL_BATCH = BATCH_MESSAGES / 2;
+/** Bis zu so vielen Gesprächen mit Neuem fragt das Telefon nach den Abdrücken; sind es mehr, holt es alle auf einmal. */
+const ASK_UNDER = 20;
 
 const batchAad = (id: string) => aad('phone', 'sms', id, Field.SmsArchive, 1);
 const outlineAad = (id: string) => aad('phone', 'sms-summary', id, Field.SmsArchive, 1);
@@ -272,14 +281,58 @@ export function conversationsOf(outlines: readonly { readonly batchId: string; r
 
 /* -- Was der Dienst hat ------------------------------------------------------------------------ */
 
-/** `withKeys`: auch die Abdrücke (das Telefon, um nichts doppelt zu schicken) — wer nur liest, braucht sie nicht. */
-async function archiveSummary(ctx: PhoneCtx, withKeys = true): Promise<ArchiveSummary> {
-  const found = await call<{ batches: readonly ArchiveBatch[]; messages: number; bytes: number; limit: number; keys: string }>(
-    `${base(ctx)}/sms${withKeys ? '' : '?keys=false'}`);
-  const raw = found.keys === '' ? new Uint8Array(0) : fromBase64Url(found.keys);
+interface ArchiveReply {
+  readonly batches: readonly ArchiveBatch[]; readonly messages: number; readonly bytes: number; readonly limit: number; readonly keys: string;
+  /** 2026-12-26 — nur die Stapel seit `since`; `total`: so viele sind es im Ganzen. */
+  readonly partial?: boolean; readonly total?: number;
+}
+
+/** Was zuletzt da war, je Bereich — beim nächsten Nachsehen kommt nur, was seither dazukam. */
+const listSeen = new Map<string, readonly ArchiveBatch[]>();
+
+/**
+ * Das Bekannte und das Neue zusammen — `null`: so geht es nicht auf (etwas wurde entfernt), dann muss alles neu kommen.
+ * Der Dienst schickt zwei Sekunden Überlappung; was schon da ist, zählt einmal.
+ */
+export function mergeBatches<B extends { readonly batchId: string }>(had: readonly B[], fresh: readonly B[], total: number): readonly B[] | null {
+  const ids = new Set(had.map((b) => b.batchId));
+  const out = [...had, ...fresh.filter((b) => !ids.has(b.batchId))];
+  return out.length === total ? out : null;
+}
+
+const keySet = (text: string): Set<string> => {
+  const raw = text === '' ? new Uint8Array(0) : fromBase64Url(text);
   const keys = new Set<string>();
   for (let at = 0; at + 16 <= raw.length; at += 16) keys.add(toBase64Url(raw.slice(at, at + 16)));
-  return { batches: found.batches, messages: found.messages, bytes: found.bytes, limit: found.limit, keys };
+  return keys;
+};
+
+/** `withKeys`: auch die Abdrücke (das Telefon, um nichts doppelt zu schicken) — wer nur liest, braucht sie nicht. */
+async function archiveSummary(ctx: PhoneCtx, withKeys = true): Promise<ArchiveSummary> {
+  const had = withKeys ? undefined : listSeen.get(ctx.areaId);
+  const since = had === undefined || had.length === 0 ? null : had.reduce((a, b) => (b.createdAt > a ? b.createdAt : a), had[0].createdAt);
+  const listOf = (query: string) => call<ArchiveReply>(`${base(ctx)}/sms${query}`);
+  let found = await listOf(withKeys ? '' : `?keys=false${since === null ? '' : `&since=${encodeURIComponent(since)}`}`);
+  let batches: readonly ArchiveBatch[] | null = found.batches;
+  if (found.partial === true) {
+    batches = mergeBatches(had ?? [], found.batches, found.total ?? -1);
+    if (batches === null) { found = await listOf('?keys=false'); batches = found.batches; }
+  }
+  listSeen.set(ctx.areaId, batches);
+  return { batches, messages: found.messages, bytes: found.bytes, limit: found.limit, keys: keySet(found.keys) };
+}
+
+/** Welche dieser Abdrücke das Archiv schon hat — `null`: der Dienst kennt die Frage noch nicht (dann alle holen). */
+async function knownPrints(ctx: PhoneCtx, prints: readonly string[]): Promise<Set<string> | null> {
+  if (prints.length === 0) return new Set();
+  const keys = new Uint8Array(16 * prints.length);
+  prints.forEach((p, i) => keys.set(fromBase64Url(p), 16 * i));
+  try {
+    return keySet((await call<{ known: string }>(`${base(ctx)}/sms/known`, { method: 'POST', body: JSON.stringify({ keys: toBase64Url(keys) }) })).known);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  }
 }
 
 /*
@@ -430,8 +483,18 @@ export async function loadAll(ctx: PhoneCtx, onProgress?: (done: number, total: 
 interface PhoneState {
   readonly v: 2;
   readonly area: string;
-  readonly threads: Readonly<Record<string, { readonly sms: number; readonly mms: number; readonly date: number }>>;
+  readonly threads: Readonly<Record<string, ThreadMark>>;
 }
+
+interface ThreadMark {
+  readonly sms: number;
+  readonly mms: number;
+  readonly date: number;
+  /** 2026-12-26 — so viele kleine Stapel hat dieses Telefon seit dem letzten Zusammenlegen abgelegt. */
+  readonly n?: number;
+}
+
+const upToDate = (mark: ThreadMark | undefined, thread: NativeThread): boolean => mark !== undefined && mark.date > 0 && mark.date >= thread.date;
 
 function readState(text: string, area: string): PhoneState {
   try {
@@ -450,40 +513,65 @@ function readState(text: string, area: string): PhoneState {
  *
  * Bricht es ab (Netz, das Tageslimit für Dateien), steht die Marke des Gesprächs
  * dort, wo zuletzt alles sicher abgelegt war; der nächste Lauf macht weiter.
+ *
+ * 2026-12-26 — EIN Gespräch, das nicht geht (ein Bild, das der Dienst nicht nimmt), hält die
+ * anderen nicht mehr auf: vorher endete dort jeder Lauf, und alles dahinter blieb für immer alt.
+ * Nur ohne Netz ist Schluss. Als „archiviert um …" gilt ein Lauf erst, wenn alles hineinkam — und zwar der
+ * Augenblick, in dem er BEGANN: was währenddessen kam, gilt so noch nicht als archiviert.
+ *
+ * 2026-12-26 — für EINE neue Nachricht gehen jetzt nur noch sie selbst und ihr Abdruck übers Netz. Vorher holte jeder
+ * Lauf die Abdrücke aller Nachrichten und danach, zum Zusammenlegen, die Übersichten aller Stapel. Ist im Telefon nichts
+ * Neues, fragt er den Dienst gar nicht.
  */
 export async function archivePhone(
   ctx: PhoneCtx, source: PhoneSource,
   options: { readonly media: boolean; readonly choice: ArchiveChoice; readonly full?: boolean; readonly onProgress?: (p: ArchiveProgress) => void }
 ): Promise<ArchiveProgress> {
-  const summary = await archiveSummary(ctx);
+  const startedAt = Date.now();
   const printer = await printerOf(ctx);
   let state = options.full === true ? readState('', ctx.areaId) : readState((await source.archiveState()).state, ctx.areaId);
   const { threads } = await source.threads({ limit: 5000 });
   const chosen = threads.filter((t) => choiceIncludes(options.choice, conversationKey(t.addresses)));
+  const due = chosen.filter((t) => !upToDate(state.threads[t.threadId], t));
   const lineOf = lineFinder((await source.lines()).lines);
+
+  /* Was das Archiv kennt: bei wenigem nachgefragt, bei vielem (das erste Mal, „alles noch einmal") einmal alles geholt. */
+  const keys = new Set<string>();
+  let whole = false;
+  const learnAll = async () => { for (const k of (await archiveSummary(ctx)).keys) keys.add(k); whole = true; };
+  if (options.full === true || due.length > ASK_UNDER) await learnAll();
+  const learn = async (prints: readonly string[]) => {
+    if (whole) return;
+    const some = await knownPrints(ctx, prints.filter((p) => !keys.has(p)));
+    if (some === null) await learnAll(); else for (const k of some) keys.add(k);
+  };
 
   let seen = 0;
   let added = 0;
   let known = 0;
   let media = 0;
   let conversations = 0;
-  const touched = new Set<string>();
-  const report = (done: boolean): ArchiveProgress => ({ seen, added, known, media, conversations, of: chosen.length, done });
+  const crowded = new Map<string, string>();
+  let failed = 0;
+  let problem: string | null = null;
+  const report = (done: boolean): ArchiveProgress => ({ seen, added, known, media, conversations, of: chosen.length, done, failed, problem });
 
-  for (const thread of chosen) {
+  const one = async (thread: NativeThread): Promise<void> => {
     conversations++;
     const key = conversationKey(thread.addresses);
     const mark = state.threads[thread.threadId];
-    if (mark !== undefined && mark.date > 0 && mark.date >= thread.date) { options.onProgress?.(report(false)); continue; }
+    if (upToDate(mark, thread)) { options.onProgress?.(report(false)); return; }
 
     let at = { sms: mark?.sms ?? 0, mms: mark?.mms ?? 0 };
+    let n = mark?.n ?? 0;
     let blocked = false;
     let pending: ArchivedMessage[] = [];
     let size = 0;
     const flush = async () => {
       if (pending.length === 0) return;
       await storeBatch(ctx, key, pending);
-      touched.add(key);
+      if (pending.length < SMALL_BATCH) n++;
+      if (n >= COMPACT_OVER) crowded.set(key, thread.threadId);
       added += pending.length;
       pending = [];
       size = 0;
@@ -491,14 +579,18 @@ export async function archivePhone(
 
     for (;;) {
       const page = await source.exportMessages({ threadId: thread.threadId, afterSms: at.sms, afterMms: at.mms, limit: 200 });
-      for (const n of page.messages) {
+      const plains = page.messages.map((m) => fromNative(m, lineOf));
+      const prints: string[] = [];
+      for (const plain of plains) prints.push(await printOf(printer, plain));
+      await learn(prints);
+      for (const [index, message] of page.messages.entries()) {
         seen++;
-        const plain = fromNative(n, lineOf);
-        const print = await printOf(printer, plain);
-        if (summary.keys.has(print)) { known++; continue; }
+        const plain = plains[index];
+        const print = prints[index];
+        if (keys.has(print)) { known++; continue; }
 
         const parts: ArchivedPart[] = [];
-        for (const [i, p] of n.parts.entries()) {
+        for (const [i, p] of message.parts.entries()) {
           const kept = plain.parts[i];
           if (!options.media) { parts.push({ ...kept, skipped: 'off' }); continue; }
           if (p.size > MAX_MEDIA) { parts.push({ ...kept, skipped: 'big' }); continue; }
@@ -519,7 +611,7 @@ export async function archivePhone(
           media++;
         }
 
-        summary.keys.add(print);
+        keys.add(print);
         pending.push({ ...plain, key: print, parts });
         size += plain.body.length + 200;
         if (pending.length >= BATCH_MESSAGES || size >= BATCH_TEXT) await flush();
@@ -528,31 +620,51 @@ export async function archivePhone(
       at = { sms: page.nextSms, mms: page.nextMms };
       blocked = blocked || page.blocked === true;
       /* Nach jeder Seite gemerkt: ein Abbruch verliert höchstens, was noch nicht abgelegt war. */
-      state = { ...state, threads: { ...state.threads, [thread.threadId]: { ...at, date: 0 } } };
+      state = { ...state, threads: { ...state.threads, [thread.threadId]: { ...at, date: 0, n } } };
       await source.setArchiveState({ state: JSON.stringify(state) });
       if (page.done) break;
     }
 
     /* Ganz durch — und nichts, das noch hinausgeht: das Gespräch ist bis zu seinem Datum im Archiv. */
-    state = { ...state, threads: { ...state.threads, [thread.threadId]: { ...at, date: blocked ? 0 : thread.date } } };
-    await source.setArchiveState({ state: JSON.stringify(state), at: Date.now() });
+    state = { ...state, threads: { ...state.threads, [thread.threadId]: { ...at, date: blocked ? 0 : thread.date, n } } };
+    await source.setArchiveState({ state: JSON.stringify(state) });
     options.onProgress?.(report(false));
+  };
+
+  for (const thread of chosen) {
+    try {
+      await one(thread);
+    } catch (e) {
+      if (!reachable()) throw e;
+      failed++;
+      problem ??= e instanceof Error && e.message !== '' ? e.message : t('phoneArchive.setup.failed');
+      options.onProgress?.(report(false));
+    }
   }
 
-  if (touched.size > 0) await compactSome(ctx, touched).catch(() => undefined);
-  await source.setArchiveState({ state: JSON.stringify(state), at: Date.now() });
+  if (crowded.size > 0) {
+    try {
+      await compactSome(ctx, new Set(crowded.keys()));
+      const threads: Record<string, ThreadMark> = { ...state.threads };
+      for (const id of crowded.values()) if (threads[id] !== undefined) threads[id] = { ...threads[id], n: 0 };
+      state = { ...state, threads };
+    } catch {
+      // beim nächsten Mal
+    }
+  }
+  await source.setArchiveState({ state: JSON.stringify(state), ...(failed === 0 ? { at: startedAt } : {}) });
   return report(true);
 }
 
 /**
  * ZUSAMMENLEGEN: jeder Lauf bringt einem Gespräch einen kleinen Stapel; sind es mehr als
- * sechs, werden sie einer (oder wenige grosse) — neu abgelegt, dann die alten entfernt.
+ * sechs kleine, werden sie einer (oder wenige grosse) — neu abgelegt, dann die alten entfernt.
  * Geht dabei etwas schief, liegt eine Nachricht höchstens zweimal da; gelesen wird sie
  * einmal (derselbe Abdruck).
  */
 async function compactSome(ctx: PhoneCtx, conversations: ReadonlySet<string>): Promise<void> {
   const summary = await archiveSummary(ctx, false);
-  const outlines = await outlinesOf(ctx, summary.batches);
+  const outlines = await outlinesOf(ctx, summary.batches.filter((b) => b.count < SMALL_BATCH));
   for (const conv of conversationsOf(outlines)) {
     if (!conversations.has(conv.key) || conv.batches.length <= COMPACT_OVER) continue;
     const messages = await readBatches(ctx, conv.batches);

@@ -77,8 +77,8 @@
   },
   "storage": {
     "title": "Pamięć na tym urządzeniu",
-    "sub": "Kopie do szybkiego otwierania, światy bez internetu",
-    "searchHint": "offline kopie miejsce pamięć wyczyść bez internetu",
+    "sub": "Wczytywanie z wyprzedzeniem, kopie do szybkiego otwierania, światy bez internetu",
+    "searchHint": "offline kopie miejsce pamięć wyczyść bez internetu wczytywanie z wyprzedzeniem dane",
     "lede": "Recreatio przechowuje tu zaszyfrowane kopie, żeby otwierać się od razu i pokazywać coś także bez internetu. Wylogowanie je usuwa.",
     "strict": "To urządzenie nie przechowuje kopii, bo nie zostaje tu także Twój klucz. Możesz to zmienić w <a>Bezpieczeństwo i klucze</a>.",
     "worlds": "Światy na tym urządzeniu",
@@ -101,5 +101,21 @@
     "awayByWorld": "Włączone, bo na tym urządzeniu jest zachowany świat.",
     "awayPrice": "Urządzenie sprawdza wtedy hasło samo. Kto ma Twoje urządzenie i dostanie się do jego pamięci, mógłby próbować tam haseł — wybierz długie.",
     "awayFailed": "Nie udało się tego zmienić. Sprawdź połączenie z internetem."
+  },
+  "preload": {
+    "title": "Wczytywanie z wyprzedzeniem",
+    "lede": "Recreatio może wczytać różne rzeczy, zanim je otworzysz, żeby były od razu. Robi to tylko wtedy, gdy nic innego się nie wczytuje. Ustawienie dotyczy tego urządzenia.",
+    "off": {
+      "title": "Wyłączone",
+      "text": "Wszystko wczytuje się dopiero po otwarciu. Zużywa najmniej danych."
+    },
+    "light": {
+      "title": "Trochę",
+      "text": "Ostatnie wiadomości każdej rozmowy, najbliższe dni w kalendarzu i ostatnio otwarta grupa."
+    },
+    "full": {
+      "title": "Wszystko",
+      "text": "Całe rozmowy, więcej dni w kalendarzu i formularze Twoich grup. Zużywa najwięcej danych, najlepiej przez Wi-Fi."
+    }
   }
 }

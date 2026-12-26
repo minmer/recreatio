@@ -60,6 +60,7 @@ public static partial class Chat
         /* 0105 — eine Rozmowa löschen (für alle). */
         MapRemove(app);
         app.MapGet("/workspace/chats", ListAsync);
+        app.MapGet("/workspace/chats/latest", LatestAsync);
         app.MapPost("/workspace/chats", CreateAsync);
         app.MapGet("/workspace/chat/{id:guid}", ShowAsync);
         app.MapGet("/workspace/chat/{id:guid}/messages", MessagesAsync);

@@ -7,7 +7,7 @@
  *
  * Query: w=gospels|chemia|600 · store, cards, code, learner = simulated ms of each step (0: at once) · fail=store|cards|progress|code
  * (the first attempt fails; „Spróbuj ponownie" succeeds) · due=<share of the seeded towers answered long ago> · gfx=simple|full · hold=1 (the gate waits for window.__release()) ·
- * offline=1 (navigator.onLine false). `window.__lh`: the learner, the timeline of phase changes, the gate, helpers.
+ * offline=1 (navigator.onLine false) · early=<n> (2026-12-26: n questions of this device to answer meanwhile, `cogita/early`; the answers in `__lh.said`). `window.__lh`: the learner, the timeline of phase changes, the gate, helpers.
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -25,6 +25,8 @@ import { entriesOf, learnerFactsOf, StoreWorldLoading, whoseOf, WorldChunkBounda
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from '../../src/app/cogita/worldmap/worldLoad';
 import type { WorldScreen as WorldScreenT } from '../../src/app/cogita/worldmap/WorldScreen';
 import { WorldScreen as RealWorldScreen } from '../../src/app/cogita/worldmap/WorldScreen';
+import { EarlyQuestion } from '../../src/app/cogita/early/EarlyQuestion';
+import type { EarlyItem, EarlyPack } from '../../src/app/cogita/early/earlyPack';
 import { rearm } from './pressStart';
 
 class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
@@ -217,4 +219,17 @@ function App() {
   return <div className="cg" data-harness="nauka"><Nauka /></div>;
 }
 
-createRoot(document.getElementById('root')!).render(createElement(Catch, null, createElement(App)));
+/* -- early=<n>: a question while it loads (the pack of this device; made up) ---------------------------------------------------- */
+const EARLY = num('early', 0);
+const long = Date.now() - 40 * 86_400_000;
+const earlyCard = (n: number) => ({ question: `early-${n}`, direction: '', key: `early-${n}`, prompt: [{ text: n === 2 ? 'Napisz słowo „mapa".' : `Ile to jest ${n} + ${n}?` }],
+  answer: n === 2 ? { form: 'text', accepted: ['mapa'], rule: { algorithm: 'anchors', similar: true, ignorePunctuation: false, threshold: 1, caseSensitive: false } } : { form: 'one', options: [String(n * 2), String(n * 2 + 1), String(n * 2 + 3)], correct: 0 },
+  explain: [], fingerprint: `f${n}`, varies: false, requires: [] });
+const said: unknown[] = [];
+H.__lh.said = said;
+const pack: EarlyPack = { v: 1, lang: 'pl', items: Array.from({ length: EARLY }, (_, i) => ({ card: earlyCard(i + 1), due: long + i, last: long - 1 })) as unknown as EarlyItem[] };
+const find = async () => pack;
+const onSaid = (a: unknown) => { said.push(a); };
+
+createRoot(document.getElementById('root')!).render(createElement(Catch, null, EARLY === 0 ? createElement(App)
+  : <EarlyQuestion id={worldScreenLoadId(LIB)} on name="Świat syntetyczny" find={find} onAnswer={onSaid}><App /></EarlyQuestion>));

@@ -172,6 +172,7 @@
     "now": "teraz",
     "at": "o wybranej porze",
     "from": "Z numeru",
+    "fromOwn": "Numer wybrany dla osoby lub jej grupy, w przeciwnym razie {name}",
     "sum": {
       "one": "{count} wiadomość, koniec około: {end}.",
       "few": "{count} wiadomości, koniec około: {end}.",
@@ -215,8 +216,11 @@
     }
   },
   "linked": {
-    "title": "Wpisy w formularzach z tym numerem",
-    "of": "Wpisy w formularzach: {number}",
+    "title": "Grupy i wpisy w formularzach z tym numerem",
+    "of": "Powiązania: {number}",
+    "groups": "Grupy",
+    "entries": "Wpisy w formularzach",
+    "inGroups": "Grupy: {names}",
     "count": {
       "one": "{count} wpis w formularzach",
       "few": "{count} wpisy w formularzach",

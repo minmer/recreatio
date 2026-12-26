@@ -25,7 +25,8 @@ function NoteItem({ note, data, names, pointName, onAct, onFly, busy }: {
   data: EntryData;
   names: ReadonlyMap<string, string>;
   pointName: (id: string) => string;
-  onAct: (act: NoteAct) => void;
+  /** Absent: the notes are only read here (2026-12-26 — a text of a wider circle, or notes another circle adds). */
+  onAct?: (act: NoteAct) => void;
   onFly?: (note: ImproveNote) => void;
   busy: boolean;
 }) {
@@ -54,7 +55,7 @@ function NoteItem({ note, data, names, pointName, onAct, onFly, busy }: {
           <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => bus.play(note.delivery, at)}
             aria-label={t('sermonBoard.notes.playAt', { delivery: names.get(note.delivery) ?? '', at: note.at })}>▶ {note.at}</button>
         )}
-        {note.state === 'open' ? (
+        {onAct === undefined ? null : note.state === 'open' ? (
           <>
             {change !== null && (
               <button type="button" className="wk-btn wk-btn-small" disabled={busy} title={t(`sermonBoard.notes.actSays.${change}`)}
@@ -69,8 +70,8 @@ function NoteItem({ note, data, names, pointName, onAct, onFly, busy }: {
         ) : (
           <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy} onClick={() => onAct({ type: 'state', note, state: 'open', plan: false })}>{t('sermonBoard.notes.act.reopen')}</button>
         )}
-        <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" disabled={busy} aria-pressed={note.public}
-          onClick={() => onAct({ type: 'public', note, shown: !note.public })}>{note.public ? t('sermonBoard.notes.makePrivate') : t('sermonBoard.notes.makePublic')}</button>
+        {onAct !== undefined && <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" disabled={busy} aria-pressed={note.public}
+          onClick={() => onAct({ type: 'public', note, shown: !note.public })}>{note.public ? t('sermonBoard.notes.makePrivate') : t('sermonBoard.notes.makePublic')}</button>}
       </div>
     </li>
   );
@@ -82,7 +83,7 @@ export function NoteList({ notes, data, names, pointName, onAct, onFly, busy, ti
   data: EntryData;
   names: ReadonlyMap<string, string>;
   pointName: (id: string) => string;
-  onAct: (act: NoteAct) => void;
+  onAct?: (act: NoteAct) => void;
   onFly?: (note: ImproveNote) => void;
   busy: boolean;
   title: string;
@@ -93,7 +94,7 @@ export function NoteList({ notes, data, names, pointName, onAct, onFly, busy, ti
       <h4 className="lib-h">{title}</h4>
       {notes.length === 0 ? <p className="wk-empty">{t('sermonBoard.notes.empty')}</p> : (
         <ul className="tf-note-list">
-          {notes.map((n) => <NoteItem key={n.id} note={n} data={data} names={names} pointName={pointName} onAct={onAct} {...(onFly === undefined ? {} : { onFly })} busy={busy} />)}
+          {notes.map((n) => <NoteItem key={n.id} note={n} data={data} names={names} pointName={pointName} {...(onAct === undefined ? {} : { onAct })} {...(onFly === undefined ? {} : { onFly })} busy={busy} />)}
         </ul>
       )}
     </section>

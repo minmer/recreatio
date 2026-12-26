@@ -220,7 +220,6 @@
     },
     "towerDone": "{name}: zdobyta",
     "ready": "można podjąć wyzwanie",
-    "minutes": "ok. {time}",
     "smaller": {
       "one": "albo najpierw {count} mniejsza pod spodem",
       "few": "albo najpierw {count} mniejsze pod spodem",
@@ -253,10 +252,6 @@
     },
     "road": "Droga: {name}",
     "start": "Start — tu zaczyna się świat",
-    "time": {
-      "min": "{count} min",
-      "hours": "{count} godz."
-    },
     "hub": "Centrum: {name} — zdobyte {done} z {total}",
     "lose": {
       "left": {
@@ -301,10 +296,10 @@
   },
   "battle": {
     "size": {
-      "one": "{size}: ok. {count} pytanie, ok. {time}.",
-      "few": "{size}: ok. {count} pytania, ok. {time}.",
-      "many": "{size}: ok. {count} pytań, ok. {time}.",
-      "other": "{size}: ok. {count} pytania, ok. {time}."
+      "one": "{size}: ok. {count} pytanie.",
+      "few": "{size}: ok. {count} pytania.",
+      "many": "{size}: ok. {count} pytań.",
+      "other": "{size}: ok. {count} pytania."
     },
     "smaller": {
       "one": "Albo najpierw {count} mniejsza wieża pod spodem.",
@@ -315,10 +310,10 @@
     "none": "Zdobyta — nic już nie brakuje.",
     "helpers": "Pod spodem: {full} zdobyte · {half} zaczęte · {hollow} nietknięte.",
     "questions": {
-      "one": "Ok. {count} pytanie, ok. {time}.",
-      "few": "Ok. {count} pytania, ok. {time}.",
-      "many": "Ok. {count} pytań, ok. {time}.",
-      "other": "Ok. {count} pytania, ok. {time}."
+      "one": "Ok. {count} pytanie.",
+      "few": "Ok. {count} pytania.",
+      "many": "Ok. {count} pytań.",
+      "other": "Ok. {count} pytania."
     }
   },
   "prereq": {
@@ -338,7 +333,6 @@
     "finished": "Przebyta do końca"
   },
   "box": {
-    "about": "ok. {time}",
     "helpsFirst": "najpierw: {name}",
     "regionDone": "Zdobyty",
     "foundations": "Brakuje jeszcze jego podstaw — mimo to możesz wejść.",
@@ -353,7 +347,7 @@
       "other": "{count} regiony są teraz łatwiej dostępne"
     },
     "nextStep": "Następny krok",
-    "pathTo": "Do: {name} · ok. {time}",
+    "pathTo": "Do: {name}",
     "pathStart": "Od początku",
     "go": "Idź",
     "listen": "Posłuchaj",

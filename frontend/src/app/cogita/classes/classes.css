@@ -268,7 +268,10 @@
 /* 2026-12-07 — auf der Seite der Klasse liegt der Hinweis über der Karte in voller Grösse (z dialog − 1). */
 .cl-watch.is-page { z-index: var(--wk-z-dialog); }
 /* 2026-12-26 — the same over a whole page of the stage, above its bar (`ui/fullPage.ts` liftApp). */
-html.wk-app-call.wk-stage-open .cl-watch { z-index: calc(var(--wk-z-dialog) + 1); bottom: calc(var(--wk-control-h) + var(--wk-space-4)); }
+html.wk-app-call.wk-stage-open .cl-watch:not(:has(> .is-full)) { z-index: calc(var(--wk-z-dialog) + 1); bottom: calc(var(--wk-control-h) + var(--wk-space-4)); }
+/* … and over the other thing the class is shown (a lesson behind a contest, a contest behind a lesson): at the foot, and that view ends above it. */
+html.wk-app-over.wk-app-call .cl-watch:not(:has(> .is-full)) { z-index: calc(var(--wk-z-dialog) + 1); bottom: var(--wk-space-3); }
+html.wk-app-over.wk-app-call :is(.cl-session.is-full, .cg-follow-overlay) { box-sizing: border-box; padding-bottom: 10.5rem; }
 .cl-session.is-banner { box-shadow: var(--wk-shadow-pop); }
 .cl-session-acts { display: flex; align-items: center; gap: var(--wk-space-2); }
 .cl-session-countdown { display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; margin: 0; font-weight: 600; }

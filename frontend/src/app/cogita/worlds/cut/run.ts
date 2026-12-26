@@ -8,7 +8,7 @@
  *   2 seal     every changed and new entry, with the newest key of the area, in memory. Nobody sees anything yet
  *   3 make     the empty bases, with the ids of the record — right before the commit: for others they exist, empty, for these seconds only
  *   4 commit   all moves and changes in one transaction; it carries the record with the state 'moved'. All or nothing
- *   5 finish   the classes that learn with the old world get the new one, too · height maps · the copy for AI · the record says 'done'
+ *   5 finish   what was written in the old base between the last look and the commit follows (`late.ts`) · the classes that learn with the old world get the new one, too · height maps · the copy for AI · the record says 'done'
  * </code>
  * STORED are only 'planned', 'moved' and 'done': what lies between is seen in the bases themselves. So it goes on from the record alone, on
  * another device, too: 'planned' → a new plan with the same ids (`replan`), 'moved' → `finish`. Everything may be done twice.
@@ -28,6 +28,7 @@ import { createLibraryAs, deleteLibrary, loadLibraries, moveTogether, newest, op
 import { cleanData, loadedStores, storeOf, type LibraryStore } from '../../../library/libraryStore';
 import type { CogitaLibrary } from '../../store';
 import { COMPUTED_KINDS } from '../../worldIndex';
+import { lateOf } from './late';
 import { planCut, planJoin, type CutChoice, type CutPlan, type JoinPlan, type NewIds, type RefusalCode } from './plan';
 import { recordsOf, unfinished, type CutRecord } from './records';
 
@@ -104,6 +105,8 @@ export async function carryOut(plan: CutPlanned, w: RunWith): Promise<void> {
   /* -- 2. Sealed, here -- */
   const { epoch, key } = await newest(w.ring, store.areaId);
   const keys = new Map([w.lib, ...(w.other === undefined ? [] : [w.other])].flatMap((l) => [l.store, ...l.sourceList().map((s) => s.store)]).flatMap((s) => s.all().map((e) => [e.id, e.key] as const)));
+  /* The youngest entry the plan knew: what is younger after the commit came in between (`late.ts`). */
+  const seen = [store, ...(w.other === undefined ? [] : [w.other.store])].flatMap((s) => s.all()).reduce((at, e) => (Date.parse(e.createdAt) > Date.parse(at) ? e.createdAt : at), had.createdAt);
   const total = plan.parts.reduce((n, p) => n + p.save.length, 0);
   let done = 0;
   step('seal', 0, total);
@@ -113,7 +116,7 @@ export async function carryOut(plan: CutPlanned, w: RunWith): Promise<void> {
     for (let i = 0; i < p.save.length; i += 200) {
       entries.push(...await Promise.all(p.save.slice(i, i + 200).map(async (s): Promise<PutEntryRow> => {
         const name = s.key ?? keys.get(s.id);
-        const sealed = await sealEntry(key, { v: 1, id: s.id, kind: s.kind, ...(name === undefined ? {} : { key: name }), data: cleanData(s.data, s.kind) });
+        const sealed = await sealEntry(key, { v: 1, id: s.id, kind: s.kind, ...(name === undefined ? {} : { key: name }), data: cleanData(s.id === plan.record.id ? { ...s.data, seen } : s.data, s.kind) });
         return { entryId: s.id, kind: s.kind, epoch, sealed, version: s.id === plan.record.id ? had.version : s.version };
       })));
       done = Math.min(total, done + 200);
@@ -173,7 +176,7 @@ async function finish(w: RunWith, r: CutRecord): Promise<void> {
   if (r.state === 'done') return;
   const area = store.areaId;
   const worlds = r.what === 'cut' ? [r.here!.id, r.there!.id] : [r.into!.id];
-  const total = worlds.length + 3;
+  const total = worlds.length + 4;
   let done = 0;
   const next = () => { done += 1; step('finish', done, total); };
   step('finish', 0, total);
@@ -182,6 +185,9 @@ async function finish(w: RunWith, r: CutRecord): Promise<void> {
   const { basesOf, nearOf } = await import('../near');
   await basesOf({ ring }, true);
   const open = async (libraryId: string): Promise<LibraryStore> => { const s = storeOf(ring, { libraryId, areaId: area }); await s.sync(); return s; };
+  next();
+
+  await carryLate(w, r, open);
   next();
 
   /* Who learnt with the old world learns with the new one, too: his answers go where the class reads them (`classes.ts` classOfBase). */
@@ -211,6 +217,28 @@ async function finish(w: RunWith, r: CutRecord): Promise<void> {
   const last = store.own(r.id);
   if (last !== undefined && last.data.state !== 'done') await store.saveAll([{ id: r.id, kind: 'importlog', data: { ...last.data, state: 'done' } }]);
   next();
+}
+
+/** What was written in the old base between the last look and the commit goes where its towers are now. Again: there is nothing left. */
+async function carryLate(w: RunWith, r: CutRecord, open: (libraryId: string) => Promise<LibraryStore>): Promise<void> {
+  const from = r.what === 'cut' ? r.here!.id : r.gone!.id, to = r.what === 'cut' ? r.there!.id : r.into!.id;
+  for (let round = 0; ; round += 1) {
+    const old = await open(from), next = await open(to);
+    const late = lateOf(r, old.all(), next.all(), { old: from, next: to });
+    if (late.length === 0) return;
+    const { epoch, key } = await newest(w.ring, old.areaId);
+    const entries = await Promise.all(late.filter((x) => x.data !== x.entry.data).map(async ({ entry: e, data }): Promise<PutEntryRow> => ({
+      entryId: e.id, kind: e.kind, epoch, sealed: await sealEntry(key, { v: 1, id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data: cleanData(data, e.kind) }), version: e.version
+    })));
+    try {
+      await moveTogether(late.map(({ entry: e }) => ({ entryId: e.id, from, to, version: e.version })), entries.length === 0 ? [] : [{ libraryId: to, entries, remove: [] }]);
+      await freshen([old, next]);
+      return;
+    } catch (e) {
+      /* Whoever wrote it writes on, or another device carries it, too: look again. */
+      if (round >= 3 || !(e instanceof WorkspaceError) || (e.verdict !== 'stale' && e.verdict !== 'conflict')) throw e;
+    }
+  }
 }
 
 /** NOTHING OF IT AFTER ALL — only while nothing has moved (`false`: it has). */

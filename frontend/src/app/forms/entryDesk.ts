@@ -515,7 +515,7 @@ export const seatAreasOf = (desk: EntryDesk): readonly string[] => [...new Set(d
 /** Die Bereiche des Formulars selbst — sein eigener, dann die seiner Fragen (0080, für die Rozmowa). */
 export const formAreasOf = (desk: EntryDesk): readonly (string | null)[] => [desk.module?.areaId ?? null, ...seatAreasOf(desk)];
 
-const KEEP_MS = 3 * 60_000;
+export const DESK_KEEP_MS = 3 * 60_000;
 const kept = new Map<string, { ring: Ring; at: number; desk: Promise<EntryDesk> }>();
 const listeners = new Map<string, Set<() => void>>();
 
@@ -543,7 +543,7 @@ async function readDesk(formId: string, ring: Ring): Promise<EntryDesk> {
  */
 export function loadEntryDesk(formId: string, ring: Ring): Promise<EntryDesk> {
   const was = kept.get(formId);
-  if (was !== undefined && was.ring === ring && Date.now() - was.at < KEEP_MS) return was.desk;
+  if (was !== undefined && was.ring === ring && Date.now() - was.at < DESK_KEEP_MS) return was.desk;
 
   const desk = readDesk(formId, ring);
   kept.set(formId, { ring, at: Date.now(), desk });

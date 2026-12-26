@@ -15,12 +15,12 @@ import { keepsKey, type Who } from '../core/session';
 import { loadTex } from '../ui/tex/Tex';
 
 const CODE: readonly AheadTask[] = [
-  { key: 'code:world', kind: 'code', when: 'idle', run: () => import('./worldmap/WorldScreen') },
-  { key: 'code:world3d', kind: 'code', when: 'idle', run: () => import('./worldmap/map3d/gl/m3Gl') },
-  { key: 'code:charts', kind: 'code', when: 'idle', run: () => import('./KnowCharts') },
-  { key: 'code:tex', kind: 'code', when: 'idle', run: () => loadTex() },
-  { key: 'code:visuals', kind: 'code', when: 'idle', run: () => import('../library/visuals/Visuals') },
-  { key: 'code:drawing', kind: 'code', when: 'idle', run: () => import('../pages/motion/LiveDrawing') }
+  { key: 'code:world', kind: 'code', when: 'auto', run: () => import('./worldmap/WorldScreen') },
+  { key: 'code:world3d', kind: 'code', when: 'auto', run: () => import('./worldmap/map3d/gl/m3Gl') },
+  { key: 'code:charts', kind: 'code', when: 'auto', run: () => import('./KnowCharts') },
+  { key: 'code:tex', kind: 'code', when: 'auto', run: () => loadTex() },
+  { key: 'code:visuals', kind: 'code', when: 'auto', run: () => import('../library/visuals/Visuals') },
+  { key: 'code:drawing', kind: 'code', when: 'auto', run: () => import('../pages/motion/LiveDrawing') }
 ];
 const BREATH_MS = 6000;
 /** One look per this long, however often the page comes to the front. */
@@ -35,7 +35,7 @@ export function useWorldsAhead(who: Who): void {
       if (document.visibilityState === 'hidden') return;
       back();
       back = ahead([{
-        key: `worlds:${who.accountId}:${Math.floor(Date.now() / LOOK_MS)}`, kind: 'data', when: 'idle',
+        key: `worlds:${who.accountId}:${Math.floor(Date.now() / LOOK_MS)}`, kind: 'data', when: 'auto',
         run: async () => {
           if ((await idbKeys('offline', worldPrefix(who.accountId))).length === 0) return;
           if (!coded) { coded = true; ahead(CODE); }

@@ -15,6 +15,9 @@
  *                           nothing is uploaded twice, no material is added twice
  *   a recording named nowhere  said where it fits by the date and time in its name (`deliveryFor`, the one function of
  *                           folder, Zapis and package) — never attached on its own: the document names it
+ *   an addition             (2026-12-26) the files of its list items and fillings, the same way: "items": {"materials": [{"package": …}]}
+ *   a set of circles        (2026-12-26, `strict`) every file goes only where a document names it by its whole path: nothing is paired,
+ *                           guessed or hung at a project on its own (`library/collectionSetFiles.ts` lists what nobody names)
  *   larger than 50 MB       not uploaded; a warning, and a web address in its place when the author gives one
  * </code>
  */
@@ -96,7 +99,7 @@ const pathKeyOf = (sub: string): string => (sub === 'file' ? 'package' : `${sub}
 const entriesOf = (doc: unknown): unknown[] => (Array.isArray(doc) ? doc : isObj(doc) && Array.isArray(doc.entries) ? doc.entries : []);
 
 const titleOf = (raw: Json, data: Json): string =>
-  str(data, 'title').trim() || str(data, 'name').trim() || str(data, 'place').trim() || str(data, 'date').trim() || (typeof raw.key === 'string' ? raw.key : '');
+  str(data, 'title').trim() || str(data, 'name').trim() || str(data, 'place').trim() || str(data, 'date').trim() || (typeof raw.key === 'string' ? raw.key : '') || str(data, 'of').trim();
 
 /** The records of one entry's data that have media sub-fields with a path key. */
 function recordSlots(kind: string, data: Json, at: readonly (string | number)[], entry: number, title: string, out: FileSlot[]): void {
@@ -121,12 +124,33 @@ function recordSlots(kind: string, data: Json, at: readonly (string | number)[],
   }
 }
 
+/** The kind whose list field holds files with a path in the package — for the lists of an addition, which carries no kind of its own. */
+const ADDED_KINDS = ['text', 'delivery'] as const;
+const holdsPackage = (kind: string, field: string): boolean => (kindOf(kind)?.fields.find((f) => f.key === field)?.item ?? []).some((s) => s.key === 'package');
+
+/** The files an addition names: in its list items (`items.materials[]`, `items.recordings[]`) and in its fillings (`fill.<place>`). */
+function additionSlots(data: Json, at: readonly (string | number)[], entry: number, title: string, out: FileSlot[]): void {
+  if (isObj(data.items)) {
+    for (const [field, list] of Object.entries(data.items)) {
+      const kind = ADDED_KINDS.find((k) => holdsPackage(k, field));
+      if (kind !== undefined) recordSlots(kind, { [field]: list }, [...at, 'items'], entry, title, out);
+    }
+  }
+  if (isObj(data.fill)) {
+    for (const [place, value] of Object.entries(data.fill)) {
+      const path = isObj(value) && typeof value.package === 'string' ? cleanPath(value.package) : '';
+      if (path !== '') out.push({ at: [...at, 'fill', place], entry, kind: 'text', title, field: 'materials', sub: 'file', pathKey: 'package', path, attached: hasMedia((value as Json).file) });
+    }
+  }
+}
+
 /** Every place of the document that names a file of the package. */
 export function fileSlots(doc: unknown): FileSlot[] {
   const out: FileSlot[] = [];
   entriesOf(doc).forEach((raw, i) => {
     if (!isObj(raw) || typeof raw.kind !== 'string' || !isObj(raw.data)) return;
     const title = titleOf(raw, raw.data);
+    if (raw.kind === 'addition') { additionSlots(raw.data, [i, 'data'], i, title, out); return; }
     recordSlots(raw.kind, raw.data, [i, 'data'], i, title, out);
     /* A node may bring its text along (`"text": {…}`, scriptoriumJson `liftTexts`). */
     if (raw.kind === 'node' && isObj(raw.data.text)) recordSlots('text', raw.data.text, [i, 'data', 'text'], i, titleOf(raw, raw.data.text as Json) || title, out);
@@ -177,6 +201,8 @@ export interface PrepareOptions {
   readonly addresses?: ReadonlyMap<string, string>;
   /** 2026-12-23 — ids for the entries without id and key (`packageIds`), so their stored twins are found as well. */
   readonly ids?: (index: number) => string;
+  /** 2026-12-26 — only what the document itself names, by its whole path (a set of circles: nothing is guessed between them). */
+  readonly strict?: boolean;
 }
 
 /** The stored entry an entry of the document changes (by id, else by key) — as the import resolves it. */
@@ -205,10 +231,17 @@ function storedEntryOf(list: unknown[], slot: FileSlot, look: StoredLook | undef
 
 const storedDataOf = (list: unknown[], slot: FileSlot, look: StoredLook | undefined): EntryData | undefined => storedEntryOf(list, slot, look)?.data;
 
+/** Where a slot's records stand inside the entry's data: `['recordings']`, `['items', 'materials']`, `['fill', '<place>']`, `['picture']`. */
+const holderPath = (slot: FileSlot): readonly string[] =>
+  slot.at.slice(slot.at[2] === 'text' && slot.kind === 'text' ? 3 : 2).filter((x): x is string => typeof x === 'string');
+const valueAt = (data: unknown, path: readonly string[]): unknown => path.reduce<unknown>((v, k) => (isObj(v) ? v[k] : undefined), data);
+const withValue = (data: Json, path: readonly string[], value: unknown): Json =>
+  (path.length === 0 ? data : { ...data, [path[0]!]: path.length === 1 ? value : withValue(isObj(data[path[0]!]) ? data[path[0]!] as Json : {}, path.slice(1), value) });
+
 /** The stored twin of a record: same `id`, else the same path under the same key. */
 function storedTwin(stored: EntryData | undefined, slot: FileSlot, record: Json): Json | undefined {
   if (stored === undefined) return undefined;
-  const value = stored[slot.field];
+  const value = valueAt(stored, holderPath(slot));
   const list = Array.isArray(value) ? value.filter(isObj) : isObj(value) ? [value] : [];
   const id = typeof record.id === 'string' && record.id !== '' ? record.id : null;
   return (id === null ? undefined : list.find((r) => r.id === id))
@@ -254,10 +287,12 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   const paths = files.map((f) => cleanPath(f.path)).filter((p) => p !== '' && p.toLowerCase() !== PACKAGE_DOC);
   const sizeOf = new Map(files.map((f) => [cleanPath(f.path), f.size]));
   const used = new Set<string>();
+  const strict = options.strict === true;
+  const find = (path: string): string | undefined => (strict ? paths.find((p) => p.toLowerCase() === cleanPath(path).toLowerCase()) : findPath(paths, path));
 
   /* 1. x.vtt beside x.mp3 — the recording names its timed transcript. */
   const paired: { media: string; vtt: string; title: string }[] = [];
-  for (const slot of fileSlots(copy)) {
+  for (const slot of strict ? [] : fileSlots(copy)) {
     if (slot.sub !== 'file' || !AUDIO_VIDEO.has(ext(slot.path))) continue;
     const record = recordAt(list, slot.at);
     const def = kindOf(slot.kind)?.fields.find((f) => f.key === slot.field);
@@ -275,7 +310,7 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   const projects = list.map((raw, i) => ({ raw, i })).filter((x): x is { raw: Json; i: number } => isObj(x.raw) && x.raw.kind === 'project');
   const pdfs: { path: string; project: string }[] = [];
   const loosePdfs: string[] = [];
-  for (const path of paths.filter((p) => ext(p) === 'pdf' && !named.has(p))) {
+  for (const path of strict ? [] : paths.filter((p) => ext(p) === 'pdf' && !named.has(p))) {
     const folder = cleanPath(path).includes('/') ? slug(cleanPath(path).split('/')[0]!) : '';
     const name = slug(baseName(path).replace(/\.pdf$/, ''));
     const target = projects.find((p) => projectSlug(p.raw).some((s) => s === folder))
@@ -315,7 +350,7 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
     if (str(storedOf(raw, options.look)?.data ?? {}, 'transcript').trim() !== '') return;
     const recordings = Array.isArray(data.recordings) ? data.recordings.filter(isObj) : [];
     for (const r of recordings) {
-      const vtt = typeof r.vttPackage === 'string' ? findPath(paths, r.vttPackage) : undefined;
+      const vtt = typeof r.vttPackage === 'string' ? find(r.vttPackage) : undefined;
       const text = vtt === undefined ? undefined : options.texts?.get(vtt) ?? options.texts?.get(cleanPath(r.vttPackage as string));
       if (vtt === undefined || text === undefined || text.trim() === '') continue;
       const transcript = transcriptFrom(text);
@@ -334,7 +369,7 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   /* 2026-12-23 — the limit of THIS file (`cogita/media/fileLimit.ts`): recordings in pieces up to 500 MB, the rest 50 MB. */
   const tooBig: (FileSlot & { size: number; address: string; limit: number })[] = [];
   for (const slot of slots) {
-    const found = findPath(paths, slot.path);
+    const found = find(slot.path);
     if (found !== undefined) used.add(found);
     if (slot.attached) { kept.push(slot); continue; }
     if (found === undefined) { missing.push(slot); continue; }
@@ -462,8 +497,9 @@ export function attachStored(
   if (twin === undefined) return null;
   const next: Json = { ...twin, [slot.sub]: { ...ref } };
   extra?.(next);
-  const value = stored.data[slot.field];
-  const data: EntryData = { ...stored.data, [slot.field]: Array.isArray(value) ? value.map((r) => (r === twin ? next : r)) : next };
+  const path = holderPath(slot);
+  const value = valueAt(stored.data, path);
+  const data: EntryData = withValue(stored.data as Json, path, Array.isArray(value) ? value.map((r) => (r === twin ? next : r)) : next);
   const key = (stored as { key?: unknown }).key;
   return { id: stored.id, kind: stored.kind, ...(typeof key === 'string' && key !== '' ? { key } : {}), data };
 }

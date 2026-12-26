@@ -8,6 +8,8 @@
  *   Zdecyduj      open points not answered (`questions` on text, delivery, node, project — `openPoints.ts`)
  *   Odsłuchaj     the same with a moment (`at`) in a recording
  *   Sprostowania  corrections of a transcript an import proposed (`proposed: "yes"` in a delivery's `corrections`)
+ *   Additions     2026-12-26: the three lists also read what this collection ADDS to things of a wider circle (`library/additions.ts`): the
+ *                 item shows the thing it belongs to, the answer is saved in the addition (`answerItem`, `settleItem`)
  *   Gotowe        the status that says finished; a draft with `revises` is written over its original, which keeps its id, its
  *                 name and its links (decision 10), and the draft goes
  *   Nowa wersja   a draft of its own with `revises: <id>` — the original stays on the shelf until „Gotowe"
@@ -17,11 +19,13 @@
  */
 
 import { isFinished, isRevisionDraft, REVISES, REVISING_KINDS } from '../../library/finished';
+import { ADDITION_KIND, additionData } from '../../library/additions';
 import { ids, itemsOf, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { isBlock } from '../sermons/blocks';
 import { hasRecording, structuresOf, type SermonLook } from '../sermons/sermonModel';
 import { secondsOf } from '../sermon';
-import { isAnswered, OPEN_POINT_KINDS } from '../openPoints';
+import { openPointsIn } from '../openPoints';
+import { bareItem } from '../sermons/proposals';
 
 /** An entry as a store holds it — `updatedAt` when the store knows it. */
 export type Stamped = LibEntry & { readonly updatedAt?: string };
@@ -79,7 +83,10 @@ export function inProgress(look: SermonLook, today: string): InProgress[] {
 /* -- The desk ---------------------------------------------------------------------------------------------------------------------- */
 
 export interface DeskPoint {
+  /** The thing it is about (of a point in an addition: the thing added to — or the addition itself, when that thing is not open here). */
   readonly entry: LibEntry;
+  /** The addition that holds it. */
+  readonly addition?: LibEntry;
   readonly id: string;
   readonly text: string;
   /** The moment in a recording, in seconds — `null` without one. */
@@ -88,6 +95,7 @@ export interface DeskPoint {
 
 export interface DeskCorrection {
   readonly delivery: LibEntry;
+  readonly addition?: LibEntry;
   readonly id: string;
   readonly was: string;
   readonly right: string;
@@ -109,25 +117,29 @@ export const deskListOf = (word: string | undefined): DeskList | null => DESK_LI
 
 const order = (e: LibEntry): string => str(e.data, 'date') || stamp(e);
 
+const itemsIn = (addition: EntryData): EntryData => (typeof addition.items === 'object' && addition.items !== null ? addition.items as EntryData : {});
+/** The thing an entry of a list is about, and the addition that says it. */
+const whose = (e: LibEntry, look: SermonLook): { readonly entry: LibEntry; readonly addition?: LibEntry } =>
+  (e.kind === ADDITION_KIND ? { entry: look.get(str(e.data, 'of')) ?? e, addition: e } : { entry: e });
+
 /** The three lists of the desk, the newest thing first; drafts of a new version are left out (their original asks). */
 export function deskLists(look: SermonLook): DeskLists {
   const all = look.all().filter((e) => !isRevisionDraft(e));
   const decide: DeskPoint[] = [];
   for (const e of all) {
-    if (!OPEN_POINT_KINDS.has(e.kind)) continue;
-    for (const p of itemsOf(e.data, 'questions')) {
-      if (isAnswered(p) || str(p, 'text').trim() === '') continue;
+    for (const p of openPointsIn(e.kind, e.data)) {
       const at = str(p, 'at').trim();
-      decide.push({ entry: e, id: str(p, 'id'), text: str(p, 'text').trim(), at: at === '' ? null : secondsOf(at) });
+      decide.push({ ...whose(e, look), id: str(p, 'id'), text: str(p, 'text').trim(), at: at === '' ? null : secondsOf(at) });
     }
   }
   const corrections: DeskCorrection[] = [];
   for (const d of all) {
-    if (d.kind !== 'delivery') continue;
-    for (const c of itemsOf(d.data, 'corrections')) {
+    if (d.kind !== 'delivery' && d.kind !== ADDITION_KIND) continue;
+    const { entry: delivery, ...by } = whose(d, look);
+    for (const c of itemsOf(d.kind === ADDITION_KIND ? itemsIn(d.data) : d.data, 'corrections')) {
       if (str(c, 'proposed') !== 'yes') continue;
       const at = str(c, 'at').trim();
-      corrections.push({ delivery: d, id: str(c, 'id'), was: str(c, 'was'), right: str(c, 'right'), quote: str(c, 'quote'), at: at === '' ? null : secondsOf(at) });
+      corrections.push({ delivery, ...by, id: str(c, 'id'), was: str(c, 'was'), right: str(c, 'right'), quote: str(c, 'quote'), at: at === '' ? null : secondsOf(at) });
     }
   }
   decide.sort((a, b) => order(b.entry).localeCompare(order(a.entry)));
@@ -149,6 +161,49 @@ export function correctionPatch(data: EntryData, id: string, take: boolean): Ent
     corrections: take
       ? list.map((c) => { if (str(c, 'id') !== id) return c; const { proposed: _p, ...rest } = c; return rest; })
       : list.filter((c) => str(c, 'id') !== id)
+  };
+}
+
+/* -- An answer that lies in an addition (2026-12-26) ----------------------------------------------------------------------------------- */
+
+/** The addition with one of its lists changed; `null`: nothing is left of it. */
+function withList(addition: EntryData, list: string, items: readonly unknown[]): EntryData | null {
+  const { of: _of, items: _items, fields, fill, note, ...rest } = addition;
+  const next = additionData(str(addition, 'of'), {
+    fields: fields as Record<string, unknown> | undefined, fill: fill as Record<string, unknown> | undefined, note: typeof note === 'string' ? note : undefined,
+    items: { ...itemsIn(addition), [list]: [...items] } as Record<string, unknown[]>
+  } as Parameters<typeof additionData>[1]);
+  return Object.keys(next).length === 1 ? null : { ...rest, ...next };
+}
+
+/** The addition after its point is answered. */
+export const answerAdded = (addition: EntryData, pointId: string, answer: string): EntryData =>
+  withList(addition, 'questions', itemsOf(answerPatch(itemsIn(addition), pointId, answer), 'questions')) ?? addition;
+
+export interface SettledCorrection {
+  /** The addition afterwards; `null`: it is empty and goes. */
+  readonly addition: EntryData | null;
+  /** The delivery of the wider circle afterwards — only for a correction that may be shown there. */
+  readonly delivery: EntryData | null;
+}
+
+/**
+ * A correction that lies in an addition: refused, it goes; taken for this circle, it stays there without its mark; let out, it leaves the
+ * addition and stands in the delivery of the wider circle, taken. Nothing else of the wider delivery changes.
+ */
+export function settleAdded(addition: EntryData, id: string, how: 'refuse' | 'here' | 'out', delivery?: EntryData): SettledCorrection {
+  if (how !== 'out' || delivery === undefined) return { addition: withList(addition, 'corrections', itemsOf(correctionPatch(itemsIn(addition), id, how !== 'refuse'), 'corrections')), delivery: null };
+  const list = itemsOf(itemsIn(addition), 'corrections');
+  const one = list.find((c) => str(c, 'id') === id);
+  if (one === undefined) return { addition, delivery: null };
+  const { proposed: _p, ...said } = one;
+  const there = itemsOf(delivery, 'corrections');
+  const twin = there.find((c) => bareItem(c) === bareItem(said));
+  let free = str(said, 'id') || 'c1';
+  for (let n = 1; there.some((c) => str(c, 'id') === free); n += 1) free = `c${n}`;
+  return {
+    addition: withList(addition, 'corrections', list.filter((c) => c !== one)),
+    delivery: { ...delivery, corrections: twin === undefined ? [...there, { ...said, id: free }] : there.map((c) => { if (c !== twin) return c; const { proposed: _q, ...rest } = c; return rest; }) }
   };
 }
 

@@ -637,12 +637,22 @@ reading the world 0.3 to 0.6 s, the model 0.35 to 0.4 s; between them the run gi
 - **Values of a thing in a world joined whole** go before the own ones: it lived there. The design let the own value win always.
 - **A question of both sides, left out on one and asked again on the other, stays left out when the worlds are joined.** Asked, it took away a won tower
   (found by the check). Whoever wants it asks it again.
-- **Mistakes on both sides of one question do not add up after joining** (`from[].apart`, since when it was two cards): both together took away towers
-  that were won in either world. They stay stored; right answers of both sides count. The trial of joining takes more (won, known, open) for no difference.
+- **After joining, a question of both sides goes on with its better side** (`from[].apart`, since when it was two cards; `side`, where the copy lived;
+  `from.ts` betterSide): the side on which it stays known longer, reckoned like the model does (own path, votes, placements, what other questions prove).
+  The answers of both in one row gave a state neither world had: two mistakes in a row, or a shorter interval. All of them stay stored. The trial of
+  joining takes more (won, known, open) for no difference.
+- **What a right answer proved across the border while there were two worlds stays proven after joining** (`~echo.<card>` in `before`), also when its card
+  is left out now: between worlds a card left out goes on proving, inside one world it does not.
+- **What remains:** when a question was fresher on one side and is known longer on the other, the longer one goes on, and what was right on the other
+  counts as a proof (half as long). For some hours or days it can be less fresh than it was over there, never unknown earlier. More would need a second
+  row of answers per question in `worldmap/model`.
 - **Cut, learnt, joined, cut again:** what was answered in a world in between, under a thing's own name, belongs to the copy made of it today, too
   (`plan.ts`, `join.ts` again: a further row of `from` for the older worlds). Without it a won tower could close.
 - **What was written after the plan stops it:** right before the commit both bases are read once more; an entry the plan does not know (`homes`, `read`) is
   `stale`. Otherwise a new question or a remark would stay behind, away from its tower.
+- **What is written between that look and the commit follows** (`late.ts`; `run.ts` carryLate, the first thing after the commit): the record says when the
+  youngest entry was written that the plan knew (`seen`); whatever is younger in the old base goes to the world of its towers, after a join to the one that
+  holds everything. On any device, and again without harm. Only NEW entries: one that was changed meanwhile and moves stops the commit itself.
 - **An old file** cannot undo a cut: the common base stays a source although the file does not name it (`settingsFile.ts` isShared; no "remove" in the
   settings either), and a tower that lives in the new world is not made here a second time (`homeChecks.ts`).
 - **What does not follow by itself** (planned live lessons, learning steps and pupils' pages by a link, page parts over a whole world, AI access for chosen

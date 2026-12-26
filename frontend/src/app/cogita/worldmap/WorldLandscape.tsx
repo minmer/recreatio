@@ -106,6 +106,7 @@ import { learnerButtons, learnerMode } from './modes/learnerMode';
 import { useTeacherMode } from './modes/teacherMode';
 import { useTowerPicture } from '../worlds/useWorlds';
 import { OuterNeeds } from './OuterNeeds';
+import { useEarlyHeld } from '../early/earlyStage';
 import { entriesOf, learnerFactsOf, phaseTitle, useOffline, whoseOf, WorldLoading } from './WorldLoading';
 import { allDone, FADE_MS, phasesOf, sessionOf, type LoadFacts } from './worldLoad';
 import { setGraphicsChoice, useGraphicsChoice } from './wmGraphics';
@@ -478,15 +479,17 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const loadedAll = allDone(phases);
   const [gateOpen, setGateOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /* 2026-12-26 — a question is being answered while this loads: the loaded map waits for it (`early/EarlyQuestion.tsx`). */
+  const asking = useEarlyHeld(loadKey);
   useEffect(() => {
-    if (!loadedAll || gateOpen) return undefined;
+    if (!loadedAll || gateOpen || asking) return undefined;
     const session = sessionOf(loadKey);
     const fade = session.shown && motion === 'full';
     session.finished = true;
     setGateOpen(true);
     if (fade) setLeaving(true);
     return undefined;
-  }, [loadedAll, gateOpen, loadKey, motion]);
+  }, [loadedAll, gateOpen, asking, loadKey, motion]);
   useEffect(() => {
     if (!leaving) return undefined;
     const id = window.setTimeout(() => setLeaving(false), FADE_MS);
@@ -1878,7 +1881,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
             : <MapView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} buttons={towerButtons} tour={{ arrow: houseArrow, seenKey: scope, onArrowGone: arrowAway }} canLearn={learner !== null && (!following || mm.camera.following)/* a pupil who only moves the class's map starts nothing on it */} act={act}
               goal={mm.draw.goal ?? null} levels={eff.levels} mapCheck={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
-              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
+              routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes}
               compact={compact} full={full !== null} pathPaused={pathPaused} lastPath={lastPath} learnGoal={learnGoal} {...(learner === null || following ? {} : { onLearnGoal: (g) => void keepGoal(learner, lib.libraryId, g) })} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
               playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={walking ? 0 : PLAY_AFTER_MS}
               tasks={mm.draw.tasks ?? null} portals={portals} modeLit={mm.draw.lit ?? null}

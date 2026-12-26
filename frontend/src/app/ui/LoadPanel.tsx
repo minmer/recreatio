@@ -47,6 +47,8 @@ export interface LoadPanelProps {
   /** Everything is here: the panel fades out (it lets everything through already). */
   readonly leaving?: boolean;
   readonly className?: string;
+  /** 2026-12-26 — in the card instead of the phases (`cogita/early`: a question while one waits); then the panel shows at once. */
+  readonly instead?: ReactNode;
   /** What is said when nothing is left to load. */
   readonly readyText?: string;
   /** The data attributes carry this word (`data-world-loading …`), for the checks of a part that has its own. */
@@ -59,7 +61,7 @@ function Bar({ fraction, name }: { fraction: number | null; name: string }) {
   return <span ref={ref} className={`ui-load-bar${fraction === null ? ' is-open' : ''}`} aria-hidden="true" {...{ [name]: fraction === null ? '' : fraction.toFixed(3) }}><span /></span>;
 }
 
-export function LoadPanel({ id, title, phases, offline = false, actions, mode = 'inline', leaving = false, className, readyText, mark }: LoadPanelProps) {
+export function LoadPanel({ id, title, phases, offline = false, actions, mode = 'inline', leaving = false, className, instead, readyText, mark }: LoadPanelProps) {
   const t = useT();
   const motion = useMotion();
   const session = useMemo(() => sessionOf(id), [id]);
@@ -67,7 +69,8 @@ export function LoadPanel({ id, title, phases, offline = false, actions, mode = 
     session.mounted += 1;
     return () => { session.mounted -= 1; session.lastSeen = Date.now(); };
   }, [session]);
-  const [visible, setVisible] = useState(() => layerVisible(session));
+  const [due, setVisible] = useState(() => layerVisible(session));
+  const visible = due || instead !== undefined;
   useEffect(() => {
     if (visible) { session.shown = true; return undefined; }
     const tm = window.setTimeout(() => setVisible(true), Math.max(0, session.startedAt + SHOW_AFTER_MS - Date.now()));
@@ -82,7 +85,7 @@ export function LoadPanel({ id, title, phases, offline = false, actions, mode = 
   return (
     <div className={`ui-load is-${mode}${visible ? '' : ' is-hidden'}${leaving ? ' is-leaving' : ''}${fade ? ' can-fade' : ''}${className === undefined ? '' : ` ${className}`}`} aria-busy={!leaving}
       {...data('loading', current?.id ?? 'done')} {...data('loading-visible', visible ? '1' : '0')}>
-      <section className="ui-load-card" aria-label={title}>
+      {instead !== undefined ? <div className="ui-load-card is-early">{instead}</div> : <section className="ui-load-card" aria-label={title}>
         <h3 className="ui-load-title">{title}</h3>
         <p className="ui-load-now" role="status" aria-live="polite" {...data('loading-now')}>
           {current === null ? readyText ?? t('load.ready') : current.status === 'failed' ? t('load.failedNow', { phase: current.title }) : current.line}
@@ -106,7 +109,7 @@ export function LoadPanel({ id, title, phases, offline = false, actions, mode = 
         </ol>
         {offline && <p className="wk-note ui-load-offline" {...data('loading-offline')}>{t('load.offline')}</p>}
         {actions != null && <div className="ui-load-actions" {...data('loading-actions')}>{actions}</div>}
-      </section>
+      </section>}
     </div>
   );
 }

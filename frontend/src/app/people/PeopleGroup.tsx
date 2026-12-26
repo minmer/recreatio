@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useAhead } from '../core/ahead';
 import { useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import { stepKindsIn } from '../forms/entryDesk';
@@ -24,7 +25,7 @@ import { bookingTagClass, bookingTags, progressOf } from '../steps/steps';
 import { later } from '../ui/later';
 import { Segment } from '../ui/Segment';
 import { GroupCards } from './GroupPicks';
-import { chatOf, useDesks, useGroups, usePairs, useSeatChats, type SeatChat } from './groupLoad';
+import { chatOf, deskTask, useDesks, useGroups, usePairs, useSeatChats, type SeatChat } from './groupLoad';
 import {
   around, entriesOfPerson, filterGroup, formOfFilter, groupFiltered, groupFilterText, mainForms, NO_GROUP_FILTER, peopleOf, peopleOfArea,
   readGroupFilter, stateMatches, STATES, type GroupFilter, type GroupPerson, type PeopleGroup as Group
@@ -98,6 +99,8 @@ function GroupBody({ g, all, person }: { g: Group; all: ReturnType<typeof useGro
   const others = useMemo(() => mainForms(all.modules).filter((m) => !g.forms.some((f) => f.moduleId === m.moduleId)), [all.modules, g.forms]);
   const wanted = formOfFilter(filter.form);
   const own = g.forms.some((m) => m.moduleId === wanted);
+  /* 2026-12-26 — „alles" im Voraus (`core/preload.ts`): die anderen Formulare, für den Filter und die Seite eines Menschen. */
+  useAhead(() => (ring == null || desks === null ? [] : others.map((m) => deskTask(m.moduleId, ring, 'full'))), [ring, desks === null, others]);
   const beside = useDesks(wanted === null || own ? [] : [wanted], ring);
 
   const people = useMemo(() => (g.kind === 'area' ? peopleOfArea(all.list?.rows ?? [], g.key.slice('area:'.length)) : desks === null ? null : peopleOf(desks, pairs, t.lang)), [g, all.list, desks, pairs, t.lang]);

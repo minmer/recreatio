@@ -1237,7 +1237,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       for (const q of vis) {
         if (regions.owner?.(q.p.id) !== 'contested') continue;
         ctx.beginPath(); ctx.ellipse(q.X, q.Yb, q.rx * WARN_PATCH, q.ry * WARN_PATCH, 0, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${warn.map(Math.round).join(',')},0.45)`; ctx.fill();
+        ctx.fillStyle = rgbCss(mix(pal.land, warn, 0.45)); ctx.fill();
         ctx.strokeStyle = rgbCss(warn); ctx.lineWidth = 1.5; ctx.stroke();
       }
     }

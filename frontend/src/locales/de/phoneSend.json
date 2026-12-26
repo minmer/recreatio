@@ -150,6 +150,7 @@
     "now": "jetzt",
     "at": "zu einer gewählten Zeit",
     "from": "Von Nummer",
+    "fromOwn": "Die für die Person oder ihre Gruppe gewählte Nummer, sonst {name}",
     "sum": {
       "one": "{count} Nachricht, fertig etwa: {end}.",
       "other": "{count} Nachrichten, fertig etwa: {end}."
@@ -183,8 +184,11 @@
     }
   },
   "linked": {
-    "title": "Formulareinträge mit dieser Nummer",
-    "of": "Formulareinträge: {number}",
+    "title": "Gruppen und Formulareinträge mit dieser Nummer",
+    "of": "Verbindungen: {number}",
+    "groups": "Gruppen",
+    "entries": "Formulareinträge",
+    "inGroups": "Gruppen: {names}",
     "count": {
       "one": "{count} Formulareintrag",
       "other": "{count} Formulareinträge"

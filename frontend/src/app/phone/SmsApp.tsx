@@ -38,8 +38,10 @@ import { ARCHIVE_PREF, readSettings, saveSettings, type ArchiveSettings } from '
 import { Composer } from './Composer';
 import { contactMatches, phoneLabelText, type Contact } from './contactStore';
 import { Connections } from './Connections';
-import { chooseLine, contactsOf, lineKeyOf, lineName, useContactIndex, useLineRules, usePhoneLines, whyIcon, whyText, type LineChoice } from './lines';
+import { chooseLine, contactsOf, lineKeyOf, lineName, rulesSettled, useContactIndex, useHeldSub, useLineRules, usePhoneLines, whyIcon, whyText, type LineChoice } from './lines';
 import { LinesView } from './LinesView';
+import { GroupsBeside } from './GroupsBeside';
+import { useNumberGroups } from './numberGroups';
 import { placeQuery, useListPlace } from './listPlace';
 import { Phone, pluginSource, type NativeMessage, type NativeThread, type PhoneStatus, type ScheduledEntry, type ThreadPage } from './native';
 import { avatarIcon, phoneKey, phoneShown } from './numbers';
@@ -302,7 +304,9 @@ function Threads({ who }: { who: Who | null }) {
   const [blockedOpen, setBlockedOpen] = useState(false);
   const lines = usePhoneLines();
   const contacts = useContactIndex(who);
-  const { groupRules, threadRules } = useLineRules();
+  const { groupRules, threadRules, ready } = useLineRules();
+  const settled = rulesSettled(who, ready, groupRules, contacts);
+  const groupsOf = useNumberGroups(who);
   const more = useButtonMenu();
   const top = useBarHeight();
   useCrumbs([]);
@@ -336,14 +340,14 @@ function Threads({ who }: { who: Who | null }) {
   /* Antworten aus der Meldung nehmen dieselbe Karte — das Telefon erfährt die Regeln je Gespräch. */
   const pushed = useRef('');
   useEffect(() => {
-    if (threads === null || lines.length < 2) return;
+    if (threads === null || lines.length < 2 || !settled) return;
     const subs: Record<string, number> = {};
     for (const th of threads) subs[th.threadId] = lineOf.get(th.threadId)?.subId ?? -1;
     const text = JSON.stringify(subs);
     if (text === pushed.current) return;
     pushed.current = text;
     void Phone.threadSubs({ subs }).catch(() => undefined);
-  }, [threads, lineOf, lines]);
+  }, [threads, lineOf, lines, settled]);
 
   const q = query.trim();
   const shown = useMemo(
@@ -431,6 +435,7 @@ function Threads({ who }: { who: Who | null }) {
           <span className="ch-item-main">
             <span className="ch-item-top">
               <strong className="ch-item-title">{title}</strong>
+              {th.addresses.length === 1 && <GroupsBeside groups={groupsOf(th.addresses[0])} />}
               <time className="ch-item-time" dateTime={new Date(th.date).toISOString()}>{listTime(new Date(th.date).toISOString())}</time>
             </span>
             <span className="ch-item-bottom">
@@ -600,7 +605,10 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   const opened = useRef(false);
   const lines = usePhoneLines();
   const contacts = useContactIndex(who);
-  const { groupRules, threadRules, setThreadRule } = useLineRules();
+  const { groupRules, threadRules, setThreadRule, ready } = useLineRules();
+  /* Solange die Regeln nicht da sind (offline, die ersten Augenblicke), gilt die Karte, die sich das Telefon gemerkt hat. */
+  const settled = rulesSettled(who, ready, groupRules, contacts);
+  const held = useHeldSub(threadId);
   const settings = useArchive();
   const top = useBarHeight();
   useRoomFrame();
@@ -676,15 +684,15 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
 
   /* Die Karte: gewählt, nach Gruppe, wo zuletzt etwas kam, die des Telefons. */
   const lastSub = useMemo(() => [...(messages ?? [])].reverse().find((m) => m.box === 'in' && m.subId !== null)?.subId ?? null, [messages]);
-  const choice = useMemo(() => chooseLine({ peers, lines, contacts, groupRules, threadRules, lastSub, defaultSub: status?.defaultSubId ?? null }),
-    [peers, lines, contacts, groupRules, threadRules, lastSub, status]);
+  const choice = useMemo(() => chooseLine({ peers, lines, contacts, groupRules, threadRules, lastSub: settled ? lastSub : held ?? lastSub, defaultSub: status?.defaultSubId ?? null }),
+    [peers, lines, contacts, groupRules, threadRules, lastSub, status, settled, held]);
   const sub = choice.line?.subId ?? status?.defaultSubId ?? null;
 
   /* Antworten aus der Meldung nehmen dieselbe Karte. */
   useEffect(() => {
-    if (lines.length < 2 || choice.line === null) return;
+    if (lines.length < 2 || choice.line === null || !settled || messages === null) return;
     void Phone.threadSubs({ subs: { [threadId]: choice.why === 'default' ? -1 : choice.line.subId } }).catch(() => undefined);
-  }, [threadId, choice, lines]);
+  }, [threadId, choice, lines, settled, messages]);
 
   /* Bearbeiten: erst steht der Text im Feld (und als Entwurf), dann geht die nicht gesendete fort. */
   const editUnsent = useCallback((m: NativeMessage) => {

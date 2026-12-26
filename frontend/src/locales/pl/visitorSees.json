@@ -1,0 +1,16 @@
+{
+  "import": {
+    "aside": {
+      "one": "{count} sprawa, notatka lub propozycja nie jest dla gości: trafi do „{name}”.",
+      "few": "{count} sprawy, notatki lub propozycje nie są dla gości: trafią do „{name}”.",
+      "many": "{count} spraw, notatek i propozycji nie jest dla gości: trafią do „{name}”.",
+      "other": "{count} sprawy, notatki lub propozycji nie jest dla gości: trafią do „{name}”."
+    },
+    "leftOut": {
+      "one": "{count} sprawa, notatka lub propozycja zostaje pominięta: ten obszar jest publiczny, a nie masz na nią węższego zbioru.",
+      "few": "{count} sprawy, notatki lub propozycje zostają pominięte: ten obszar jest publiczny, a nie masz na nie węższego zbioru.",
+      "many": "{count} spraw, notatek i propozycji zostaje pominiętych: ten obszar jest publiczny, a nie masz na nie węższego zbioru.",
+      "other": "{count} sprawy, notatki lub propozycji zostaje pominięte: ten obszar jest publiczny, a nie masz na nie węższego zbioru."
+    }
+  }
+}

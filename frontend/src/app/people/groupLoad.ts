@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { ChatRow } from '../chat/chat';
+import type { AheadTask } from '../core/ahead';
 import type { Ring } from '../core/keys';
 import { appLang } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
-import { loadEntryDesk, onDeskChange, type EntryDesk } from '../forms/entryDesk';
+import { DESK_KEEP_MS, loadEntryDesk, onDeskChange, type EntryDesk } from '../forms/entryDesk';
 import { loadModules, type FormGroup, type ModuleRow } from '../modules/module';
 import { chatsNow, useKept } from '../workspace/viewData';
 import { notesNow, subscribeNotes } from './notes';
@@ -61,6 +62,11 @@ export function usePairs(): readonly NotePair[] {
   }, []);
   return pairs;
 }
+
+/** A form's entries, fetched before somebody opens them (`core/ahead.ts`); `loadEntryDesk` keeps them for a few minutes. */
+export const deskTask = (formId: string, ring: Ring, least: 'light' | 'full'): AheadTask => ({
+  key: `desk:${formId}:${Math.floor(Date.now() / DESK_KEEP_MS)}`, kind: 'data', when: 'idle', least, run: () => loadEntryDesk(formId, ring)
+});
 
 /** The offices of several forms, each read on its own; read again when something in one changes. `null`: not yet. */
 export function useDesks(formIds: readonly string[], ring: Ring | null | undefined): { desks: readonly EntryDesk[] | null; failed: readonly string[] } {

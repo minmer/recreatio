@@ -15,6 +15,7 @@
  * Open points never go public (not in `PUBLIC_FIELDS`). Pure — `scripts/app-archive-data-check.mjs`.
  */
 
+import { ADDITION_KIND } from '../library/additions';
 import { itemsOf, str, type EntryData, type LibEntry } from '../library/libraryKinds';
 
 export const OPEN_POINT_KINDS: ReadonlySet<string> = new Set(['project', 'node', 'text', 'delivery']);
@@ -24,6 +25,16 @@ type Point = Record<string, unknown>;
 const words = (p: Point): string => str(p, 'text').trim().replace(/\s+/g, ' ').toLowerCase();
 export const isAnswered = (p: Point): boolean => str(p, 'answer').trim() !== '' || str(p, 'done') === 'yes';
 const isHeld = (p: Point): boolean => str(p, 'hold') === 'yes' && str(p, 'done') !== 'yes';
+
+/**
+ * 2026-12-26 — the points of an entry — of an addition, those it adds to its thing. ONE COUNT for the desk, the preview of an import and the
+ * sermon page: `openPointsIn` (not answered, with words).
+ */
+export function pointsIn(kind: string, data: EntryData): Point[] {
+  if (kind === ADDITION_KIND) return itemsOf((data.items ?? {}) as EntryData, 'questions');
+  return OPEN_POINT_KINDS.has(kind) ? itemsOf(data, 'questions') : [];
+}
+export const openPointsIn = (kind: string, data: EntryData): Point[] => pointsIn(kind, data).filter((p) => !isAnswered(p) && str(p, 'text').trim() !== '');
 
 /** The first point that keeps this entry from the public — its words, or null. */
 export function heldPoint(data: EntryData): string | null {

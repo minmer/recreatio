@@ -160,21 +160,27 @@ export function BelongsBox({ library, store }: { library: OpenLibrary; store: Li
 
 /* -- one thing with what the circles add -------------------------------------------------------------------------------------- */
 
+function combinedOf(entry: LibEntry, here: string, sets: CircleSets, show: ShowAs): Combined | null {
+  const home = (entry as { libraryId?: string }).libraryId?.toLowerCase() ?? here.toLowerCase();
+  const readable = readableNow(sets, here, show);
+  const narrower = sets.places.get(home)?.narrower ?? [];
+  if (narrower.length === 0) return null;
+  const adds = additionsTo(entry.id, loadedStores().filter((s) => narrower.includes(s.libraryId.toLowerCase()) && readable(s.libraryId)));
+  return adds.length === 0 ? null : combine(entry, adds, [home, ...narrower]);
+}
+
+/** 2026-12-26 — the same for several things of one page (a sermon and its deliveries), by id. */
+export function useCombinedAll(entries: readonly LibEntry[], here: string, store: Pick<LibraryStore, 'revision'> | null): ReadonlyMap<string, Combined> {
+  const sets = useCircles(store);
+  const show = useShowAs();
+  return useMemo(() => new Map(entries.flatMap((e) => { const c = combinedOf(e, here, sets, show); return c === null ? [] : [[e.id, c] as const]; })), [entries, here, sets, show]);
+}
+
 /** What the open, readable circles add to a thing (the widest first); nothing when it takes part in no set. */
 export function useCombined(entry: LibEntry | undefined, here: string, store: Pick<LibraryStore, 'revision'> | null): { readonly combined: Combined | null; readonly sets: CircleSets } {
   const sets = useCircles(store);
   const show = useShowAs();
-  const combined = useMemo(() => {
-    if (entry === undefined) return null;
-    const home = (entry as { libraryId?: string }).libraryId?.toLowerCase() ?? here.toLowerCase();
-    const readable = readableNow(sets, here, show);
-    const narrower = sets.places.get(home)?.narrower ?? [];
-    if (narrower.length === 0) return null;
-    const stores = loadedStores().filter((s) => narrower.includes(s.libraryId.toLowerCase()) && readable(s.libraryId));
-    const adds = additionsTo(entry.id, stores);
-    if (adds.length === 0) return null;
-    return combine(entry, adds, [home, ...narrower]);
-  }, [entry, here, sets, show]);
+  const combined = useMemo(() => (entry === undefined ? null : combinedOf(entry, here, sets, show)), [entry, here, sets, show]);
   return { combined, sets };
 }
 
@@ -206,13 +212,24 @@ export function CircleFills({ entry, here, store, children }: { entry: LibEntry 
   return value === null ? <>{children}</> : <PlaceFillsContext.Provider value={value}>{children}</PlaceFillsContext.Provider>;
 }
 
+/** An added item in a line: a correction as „was → right", a point with its answer, else its words, its name or its file. */
+function itemWords(item: Record<string, unknown>): ReactNode {
+  const was = plain(item.was);
+  const right = plain(item.right);
+  if (was !== '' || right !== '') return <>{was !== '' && <del>{was}</del>}{was !== '' && right !== '' && ' → '}{right !== '' && <ins>{right}</ins>}</>;
+  const words = plain(item.text) || plain(item.label) || plain(item.title) || plain(item.term) || plain(item.note) || plain((item.file as { name?: string } | undefined)?.name) || plain(item.url) || '—';
+  const at = plain(item.at);
+  const answer = plain(item.answer);
+  return <>{at !== '' && <span className="lib-meta">{at} </span>}{words}{answer !== '' && <> — {answer}</>}</>;
+}
+
 const plain = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
 /**
  * WHAT THE OTHER CIRCLES ADD to a thing, below it: fields beside the wider one's (marked, never instead), list items, notes, and
- * fillings whose place is gone („without a place"). Nothing when nothing is added.
+ * fillings whose place is gone („without a place"). Nothing when nothing is added. `leaveOut`: items the page shows at their place.
  */
-export function AdditionsBox({ entry, here, store }: { entry: LibEntry | undefined; here: string; store: LibraryStore | null }) {
+export function AdditionsBox({ entry, here, store, leaveOut }: { entry: LibEntry | undefined; here: string; store: LibraryStore | null; leaveOut?: (key: string, item: Record<string, unknown>) => boolean }) {
   const t = useT();
   const { combined } = useCombined(entry, here, store);
   if (entry === undefined || combined === null) return null;
@@ -225,10 +242,10 @@ export function AdditionsBox({ entry, here, store }: { entry: LibEntry | undefin
         <dd>{store !== null && typeof f.value === 'string' && f.value.includes('\n') ? <MarkupBlock source={f.value} look={store} /> : plain(f.value)}</dd>
       </div>
     )),
-    ...combined.items.map((it, i) => (
+    ...combined.items.filter((it) => leaveOut?.(it.key, it.item) !== true).map((it, i) => (
       <div key={`i${i}`} className="lib-added-row" data-added-item={it.key}>
         <dt>{label(it.key)} <CircleMark libraryId={it.from} /></dt>
-        <dd>{plain(it.item.text) || plain(it.item.label) || plain(it.item.title) || plain(it.item.note) || plain((it.item.file as { name?: string } | undefined)?.name) || '—'}</dd>
+        <dd>{itemWords(it.item)}</dd>
       </div>
     )),
     ...combined.notes.map((n, i) => (
@@ -238,6 +255,7 @@ export function AdditionsBox({ entry, here, store }: { entry: LibEntry | undefin
       </div>
     ))
   ];
+  if (rows.length + combined.placeless.length === 0 && leaveOut !== undefined) return null;
   return (
     <section className="lib-added" data-additions={entry.id} aria-label={t('circles.added.title')}>
       {rows.length > 0 && <><h3 className="lib-section">{t('circles.added.title')}</h3><dl className="lib-added-list">{rows}</dl></>}

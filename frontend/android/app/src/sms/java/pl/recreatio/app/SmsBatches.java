@@ -126,7 +126,7 @@ final class SmsBatches {
     /**
      * Eine Wysyłka anlegen: {@code id}, {@code name}, {@code source}, {@code startAt}, {@code windowMs},
      * {@code subId}, {@code texts} (die Sätze der Meldungen, in der Sprache der App) und
-     * {@code items} = [{key, to, name, label, body}]. Dieselbe {@code id} noch einmal: nichts Neues.
+     * {@code items} = [{key, to, name, label, body, subId?}]. Dieselbe {@code id} noch einmal: nichts Neues.
      */
     static synchronized JSONObject add(Context context, JSONObject in) throws JSONException {
         String id = in.optString("id", "");
@@ -148,6 +148,8 @@ final class SmsBatches {
                     .put("n", i).put("key", one.optString("key", "")).put("to", to).put("name", one.optString("name", ""))
                     .put("label", one.optString("label", "")).put("body", body)
                     .put("state", "waiting").put("at", at[i]).put("tries", 0));
+            /* Die Karte, die für diesen Menschen gilt — ohne sie die der Wysyłka. */
+            if (one.optInt("subId", -1) >= 0) own.getJSONObject(i).put("subId", one.optInt("subId"));
         }
         JSONObject batch = new JSONObject()
                 .put("id", id).put("name", in.optString("name", "")).put("source", in.optString("source", ""))
@@ -190,8 +192,10 @@ final class SmsBatches {
                 .forEach((b) -> {
                     try { out.put(summary(b)); } catch (JSONException ignored) { /* unlesbar */ }
                 });
+        boolean freed = freed(context);
         SharedPreferences prefs = prefs(context);
         String hold = prefs.getLong("holdUntil", 0) > System.currentTimeMillis() ? prefs.getString("holdWhy", null) : null;
+        if (freed) kick(context);
         return new JSONObject().put("batches", out).put("hold", hold == null ? JSONObject.NULL : hold);
     }
 
@@ -285,6 +289,31 @@ final class SmsBatches {
         prefs(context).edit().putLong("holdUntil", System.currentTimeMillis() + ms).putString("holdWhy", why).apply();
     }
 
+    /** Wartete alles darauf, dass dies die SMS-App ist, und ist sie es jetzt: gleich weiter, nicht erst nach der Pause. */
+    private static boolean freed(Context context) {
+        SharedPreferences prefs = prefs(context);
+        if (prefs.getLong("holdUntil", 0) == 0 || !"default".equals(prefs.getString("holdWhy", null))) return false;
+        if (prefs.getBoolean("refused", false) || !DefaultSms.mayWrite(context)) return false;
+        prefs.edit().remove("holdUntil").remove("holdWhy").apply();
+        return true;
+    }
+
+    /** Die Karte einer Nachricht: ihre eigene, sonst die der Wysyłka. */
+    private static int subOf(JSONObject batch, JSONObject e) {
+        int own = e.optInt("subId", -1);
+        return own >= 0 ? own : batch.optInt("subId", -1);
+    }
+
+    /** Sendet gerade eine Wysyłka (nicht angehalten, noch nicht fertig)? */
+    static synchronized boolean running(Context context) {
+        try {
+            for (JSONObject batch : all(context).values()) if (!batch.optBoolean("paused") && busy(batch)) return true;
+        } catch (JSONException ignored) {
+            // dann keine
+        }
+        return false;
+    }
+
     private static boolean busy(JSONObject batch) throws JSONException {
         JSONArray items = batch.getJSONArray("items");
         for (int i = 0; i < items.length(); i++) {
@@ -313,7 +342,7 @@ final class SmsBatches {
             }
         }
         if (due != null && due.optLong("at") <= now && free <= now) {
-            if (!context.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(context))) {
+            if (!DefaultSms.mayWrite(context)) {
                 hold(context, "default", 5 * 60_000);
             } else {
                 send(context, from, due);
@@ -325,6 +354,7 @@ final class SmsBatches {
 
     /** Ab wann wieder eine hinaus darf. Wurde die Uhr zurückgestellt, gilt eine Sperre von „später" nicht. */
     private static long freeAt(Context context, long now) {
+        freed(context);
         SharedPreferences prefs = prefs(context);
         return Math.max(Math.min(prefs.getLong("nextAllowed", 0), now + 120_000), Math.min(prefs.getLong("holdUntil", 0), now + 15 * 60_000));
     }
@@ -350,7 +380,7 @@ final class SmsBatches {
     private static void send(Context context, JSONObject batch, JSONObject e) throws JSONException {
         long now = System.currentTimeMillis();
         int parts = 1;
-        try { parts = SmsSender.partsOf(context, e.optString("body"), batch.optInt("subId", -1)); } catch (RuntimeException ignored) { /* dann eins */ }
+        try { parts = SmsSender.partsOf(context, e.optString("body"), subOf(batch, e)); } catch (RuntimeException ignored) { /* dann eins */ }
         e.put("state", "sending").put("startedAt", now).put("tries", e.optInt("tries") + 1).put("parts", parts);
         e.remove("row");
         e.remove("got");
@@ -364,10 +394,17 @@ final class SmsBatches {
         }
         prefs(context).edit().putLong("nextAllowed", now + BatchPlan.gap(parts) + new Random().nextInt(4000)).apply();
         try {
-            Uri row = SmsSender.sendSmsRow(context, e.optString("to"), e.optString("body"), batch.optInt("subId", -1), true);
+            Uri row = SmsSender.sendSmsRow(context, e.optString("to"), e.optString("body"), subOf(batch, e), true);
+            prefs(context).edit().remove("refused").apply();
             e.put("row", row.toString());
             save(context, batch);
             PhonePlugin.changed(SmsStore.threadOf(context, row));
+        } catch (SmsSender.NotStored refused) {
+            /* Das Telefon liess nichts aufschreiben: gesendet ist nichts, und ohne Zeile gäbe es keine Gewissheit. In fünf Minuten wieder. */
+            e.put("state", "waiting").put("tries", Math.max(0, e.optInt("tries") - 1));
+            save(context, batch);
+            prefs(context).edit().putBoolean("refused", true).apply();
+            hold(context, "default", 5 * 60_000);
         } catch (RuntimeException failure) {
             Log.w(TAG, "batch sms", failure);
             if (!e.has("row")) {

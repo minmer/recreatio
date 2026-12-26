@@ -382,7 +382,7 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
 }
 
 /** Files that lie in the base their entry comes to need no address. */
-function homeFiles(data: Record<string, unknown>, library: string): Record<string, unknown> {
+export function homeFiles(data: Record<string, unknown>, library: string): Record<string, unknown> {
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) { let changed = false; const l = v.map((x) => { const y = walk(x); if (y !== x) changed = true; return y; }); return changed ? l : v; }
     if (!isObject(v)) return v;

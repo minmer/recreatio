@@ -43,7 +43,7 @@ import java.util.concurrent.Executors;
  *   contacts, writeContacts, dropLocal, contactsSoon, bookState, setBookState
  *   exportMessages, archiveState, setArchiveState, requestSmsRead
  *   lines, setLine, schedule, unschedule, scheduled, forgetScheduled
- *   mute, mutes, block, unblock, blocked, deleteThread, threadSubs   (2026-10-19, {@link Spam})
+ *   mute, mutes, block, unblock, blocked, deleteThread, threadSubs, threadSub   (2026-10-19, {@link Spam})
  *   unsent, dropUnsent, unsentList   (2026-10-26: was nicht hinausging — zählen, löschen, lesen)
  *   batchAdd, batches, batch, batchPause, batchCancel, batchRetry, batchForget   (2026-12-26, {@link SmsBatches})
  * </code>
@@ -139,12 +139,7 @@ public class PhonePlugin extends Plugin {
     /* -- Wer diese App ist ---------------------------------------------------------------------- */
 
     private boolean isDefault() {
-        Context c = context();
-        if (Build.VERSION.SDK_INT >= 29) {
-            RoleManager roles = c.getSystemService(RoleManager.class);
-            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_SMS)) return roles.isRoleHeld(RoleManager.ROLE_SMS);
-        }
-        return c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c));
+        return DefaultSms.is(context());
     }
 
     private JSONArray sims() {
@@ -565,6 +560,18 @@ public class PhonePlugin extends Plugin {
             JSONObject subs = data.optJSONObject("subs");
             if (subs != null) Spam.threadSubs(context(), subs);
             return null;
+        });
+    }
+
+    /** Die Karte, die für ein Gespräch zuletzt galt ({@code subId} oder null) — solange die Regeln des Kontos nicht da sind. */
+    @PluginMethod
+    public void threadSub(PluginCall call) {
+        String id = call.getData().getString("threadId", "");
+        on(SCREEN, call, () -> {
+            int sub = id.matches("[0-9]{1,18}") ? Spam.threadSub(context(), Long.parseLong(id)) : -1;
+            JSObject out = new JSObject();
+            out.put("subId", sub < 0 ? JSONObject.NULL : sub);
+            return out;
         });
     }
 

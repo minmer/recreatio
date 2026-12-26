@@ -80,6 +80,8 @@ export function useNextStep(i: NextIn): NextNow {
   const t = useT();
   const { lib, learner, href, baseName } = i;
   const progress = useProgress(learner);
+  /* What the other worlds say of this learner comes later than the progress (`worlds/beside.ts`): the towers that need them change with it. */
+  const beside = learner?.beside ?? null;
   const teaching = useTeachChoice(lib.libraryId) === 'lead';
   const tasks = useTasks(lib, i.me, learner);
   const [own, setOwn] = useState<readonly Card[] | null>(() => lib.cardsReady('learn') ?? null);
@@ -120,7 +122,7 @@ export function useNextStep(i: NextIn): NextNow {
       }).catch(() => { if (alive) setGot({ of: lib, next: null, facts: null, free: 'swiat', m: null }); });
     });
     return () => { alive = false; stop(); };
-  }, [lib, rev, cards, learner, progress, waits, teaching, tasks, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps -- `only` by content
+  }, [lib, rev, cards, learner, progress, beside, waits, teaching, tasks, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps -- `only` by content
 
   return useMemo<NextNow>(() => {
     if (got === null || got.of !== lib) return WAITING;

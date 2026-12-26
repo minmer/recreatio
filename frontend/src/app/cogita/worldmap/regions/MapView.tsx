@@ -164,8 +164,6 @@ export interface MapViewProps {
   readonly under: ReactNode;
   /** Where the view opens (default: the world, lens "map") — for static renders in checks. */
   readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean; readonly more?: boolean; readonly help?: boolean };
-  /** Round 5: a question's "time" (1 by default) by card key — the minutes of a battle. */
-  readonly cardTime?: (card: string) => number;
   /**
    * Round 4 — where a route is played alone ("self") or led in class ("lead"): the existing episode / class session screens
    * (`href('odcinki', id)`, `href('zajecia', id, 'sam')`, `href('zajecia', session)`); null: not available.
@@ -430,7 +428,7 @@ interface BoxSpec {
   readonly close: () => void;
 }
 /** The next step as the map shows it: its thing (box key), why, about how long, its one button, how to open its box. */
-type NextThing = { readonly key: string; readonly reason: string; readonly time: string | null; readonly go: BoxBtn | null; readonly select: () => void; readonly auto?: false };
+type NextThing = { readonly key: string; readonly reason: string; readonly go: BoxBtn | null; readonly select: () => void; readonly auto?: false };
 /** 2026-12-25 (W8) — the red ring of the next step is this much wider than the ring of a chosen thing (it stands outside it). */
 const TRACE_RING = 1.25;
 /** The box key of a next step's thing (the house for a choice). */
@@ -1431,20 +1429,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
 
   /* -- Round 5: one line on hover, the panel on a click (or a second tap) ----------------------------------------------------- */
-  const cardTime = p.cardTime;
-  const timeOf = (id: string): number => {
-    const cards = world.places.get(id)?.cards ?? [];
-    if (cardTime === undefined || cards.length === 0) return 1;
-    let sum = 0;
-    for (const c of cards) sum += cardTime(c);
-    return sum / cards.length;
-  };
   const battle = (id: string): Battle => battleOf(id, {
-    missing: (x) => state.places.get(x)?.missing ?? 0, discs: baseScene.byId.get(id)?.discs ?? [], time: timeOf,
+    missing: (x) => state.places.get(x)?.missing ?? 0, discs: baseScene.byId.get(id)?.discs ?? [],
     smaller: needsOf(id).filter((n) => !conquered(n)).length
   });
-  /** Minutes as words: up to two hours in minutes, beyond in whole hours. */
-  const timeText = (m: number): string => (m < 120 ? t('cogitaRegions.hint.time.min', { count: m }) : t('cogitaRegions.hint.time.hours', { count: Math.round(m / 60) }));
 
   /** The region a point on the ground stands for at this level (what a tap there would open); null: the sea, or towers here. */
   const groundRegion = (x: number, y: number): string | null => {
@@ -2143,9 +2131,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           ); })()}
           {/* 2026-12-26 — a won tower: what its box offers (repeat what is due, conquer fully). */}
           {(() => { const own = conquered(id) ? wonBtns(id) : []; return own.length === 0 ? null : <div className="rg-actions" data-rg-station-won="">{own.map(pageBtn)}</div>; })()}
-          {/* Round 5: the size — questions, minutes, the smaller way in; who already helps. */}
-          <p className="rg-state" data-rg-battle={bt.size} data-rg-battle-questions={bt.questions} data-rg-battle-minutes={bt.minutes} data-rg-battle-smaller={bt.smaller}>
-            {bt.size === 'none' ? t('cogitaRegions.battle.none') : t('cogitaRegions.battle.questions', { count: bt.questions, time: timeText(bt.minutes) })}
+          {/* Round 5: the size — questions, the smaller way in; who already helps. 2026-12-26 (owner): no minutes anywhere; "time" works in the background. */}
+          <p className="rg-state" data-rg-battle={bt.size} data-rg-battle-questions={bt.questions} data-rg-battle-smaller={bt.smaller}>
+            {bt.size === 'none' ? t('cogitaRegions.battle.none') : t('cogitaRegions.battle.questions', { count: bt.questions })}
             {bt.size !== 'none' && bt.smaller > 0 ? ` ${t('cogitaRegions.battle.smaller', { count: bt.smaller })}` : ''}
           </p>
           {!conquered(id) && <p className="rg-state" data-rg-prereq-row=""><PrereqBar prereq={mst === null || mdl?.world == null ? prereqOf(needsOf(id), conquered) : prereqOf(neededIn(mdl.world, mst, id), hasNeeded(mst, id))} t={t} /></p>}
@@ -2350,7 +2338,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
 
   /* -- 2026-12-24 (MAP-USE-ORDER §3, §7) — THE BOX ABOVE THE THING and THE NEXT STEP ----------------------------------------------- */
-  const minutesOf = (id: string): string => timeText(battle(id).minutes);
   /* GUARDIANS-ORDER §4: „conquer at once" is the challenge of the tower now (where the model is there). */
   const towerBtns = (id: string): BoxBtn[] => (p.canLearn ? towerButtons(id) : []).filter((b) => !(canPlay && b.key === 'conquer')).map((b) => ({
     key: b.key, label: b.label, run: () => { b.peek?.(false); b.onClick(); },
@@ -2421,56 +2408,56 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const enter = (id: string): BoxBtn => ({ key: 'enter', label: t('stage.lab.enter'), run: () => labGo(id), data: { 'rg-next-go': 'enter' } });
     const towerThing = (id: string, reason: string): NextThing => {
       const b = towerBtns(id).find((x) => x.key !== 'tour');
-      return { key, reason, time: minutesOf(id), go: b === undefined ? null : { ...b, data: { ...(b.data ?? {}), 'rg-next-go': b.key } }, select: () => pickTower(id) };
+      return { key, reason, go: b === undefined ? null : { ...b, data: { ...(b.data ?? {}), 'rg-next-go': b.key } }, select: () => pickTower(id) };
     };
     switch (n.kind) {
       case 'teacher': return towerThing(n.tower, t('cogitaRegions.next.teacher', { name: short(n.tower) }));
       case 'resume':
         /* A story that is the goal comes first also when it is not begun (`nextStepInput.ts`). */
-        if (n.what === 'story') return { key, reason: t((layers.stories.find((s) => s.id === n.id)?.progress?.partsDone ?? 0) !== 0 ? 'cogitaRegions.next.resumeStory' : 'cogitaNext.goalStory', { name: storyName(n.id) }), time: null, go: listen(n.id), select: () => openStory(n.id) };
+        if (n.what === 'story') return { key, reason: t((layers.stories.find((s) => s.id === n.id)?.progress?.partsDone ?? 0) !== 0 ? 'cogitaRegions.next.resumeStory' : 'cogitaNext.goalStory', { name: storyName(n.id) }), go: listen(n.id), select: () => openStory(n.id) };
         if (n.what === 'path') {
           const to = lines.sections.get(n.id)?.to;
           return {
-            key, reason: to !== undefined && world.places.has(to) ? t('cogitaNext.path', { name: short(to) }) : t('cogitaNext.pathOpen'), time: null,
+            key, reason: to !== undefined && world.places.has(to) ? t('cogitaNext.path', { name: short(to) }) : t('cogitaNext.pathOpen'),
             go: { key: 'travel', label: t('cogitaNext.go.path'), run: () => { setLane(null); p.act.travel(n.id); }, data: { 'rg-next-go': 'path' } }, select: () => { if (lane !== n.id) pickLane(n.id); }
           };
         }
-        return { key, reason: t('cogitaRegions.next.resumeLab', { name: itemName(n.id), stage: labStageOf(n.id), of: LAB_STAGES }), time: null, go: enter(n.id), select: () => openItem({ kind: 'lab', id: n.id }) };
+        return { key, reason: t('cogitaRegions.next.resumeLab', { name: itemName(n.id), stage: labStageOf(n.id), of: LAB_STAGES }), go: enter(n.id), select: () => openItem({ kind: 'lab', id: n.id }) };
       case 'fading': {
         const name = playName(n.region);
         const cards = [...new Set(n.towers.flatMap((id) => { const due = dueOf(state, id); return due.length > 0 ? due : state.places.get(id)?.cards ?? []; }))].filter((k) => state.asked(k));
         /* 2026-12-26 (owner) — never answered there (a credit that faded): nothing to repeat, the tower itself is the step */
         if (cards.length === 0 && n.towers.length > 0) return towerThing(n.towers[0]!, t('cogitaRegions.next.fading', { name, count: n.towers.length }));
         return {
-          key, reason: t('cogitaRegions.next.fading', { name, count: n.towers.length }), time: null,
+          key, reason: t('cogitaRegions.next.fading', { name, count: n.towers.length }),
           go: { key: 'review', label: t('cogitaRegions.badge.actReview'), run: () => { markFading(); p.act.review(cards, t('cogitaRegions.region.reviewTitle', { name })); }, data: { 'rg-next-go': 'review' } },
           select: () => { markFading(); if (map.nodes.has(n.region)) goTo(n.region, true); }
         };
       }
-      case 'choose': return { key, reason: t('cogitaRegions.next.choose'), time: null, go: null, select: openStart };
+      case 'choose': return { key, reason: t('cogitaRegions.next.choose'), go: null, select: openStart };
       default: {
         const st = n.step;
         /* 2026-12-26 — the thing itself is still closed: the tower that opens it, or the region where one sees what it waits for (`learnNext/nextWords.ts` says the same). */
         const thingName = (id: string) => (layers.stories.some((x) => x.id === id) ? storyName(id) : itemName(id));
-        if (n.waits !== undefined) return { key, reason: t('cogitaNext.waits', { thing: thingName(n.waits) }), time: null, go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+        if (n.waits !== undefined) return { key, reason: t('cogitaNext.waits', { thing: thingName(n.waits) }), go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
         if (n.opens !== undefined && n.tower !== undefined) return towerThing(n.tower, t('cogitaNext.opens', { thing: thingName(n.opens), name: short(n.tower) }));
         if (st.kind === 'towers') {
           if (n.tower !== undefined && mdl?.world != null && mst !== null && mdl.world.towers.has(n.tower) && !needsMet(mdl.world, mst, n.tower)) return towerThing(n.tower, t('cogitaNext.waits', { thing: short(n.tower) }));
           if (n.tower !== undefined) return towerThing(n.tower, t('cogitaRegions.next.towers', { region: playName(n.region), name: short(n.tower) }));
-          return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), time: null, go: canPlay && p.canLearn ? { key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), run: () => regionTrain(n.region) } : null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+          return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), go: canPlay && p.canLearn ? { key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), run: () => regionTrain(n.region) } : null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
         }
-        if (st.kind === 'lab' && st.lab !== undefined) { const lab = st.lab; return { key, reason: t('cogitaRegions.next.lab', { name: itemName(lab), stage: labStageOf(lab), of: LAB_STAGES }), time: null, go: enter(lab), select: () => openItem({ kind: 'lab', id: lab }) }; }
-        if (st.story !== undefined) { const sid = st.story; return { key, reason: t(st.kind === 'answer' ? 'cogitaRegions.next.answer' : 'cogitaRegions.next.question', { name: storyName(sid) }), time: null, go: listen(sid), select: () => openStory(sid) }; }
-        return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), time: null, go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+        if (st.kind === 'lab' && st.lab !== undefined) { const lab = st.lab; return { key, reason: t('cogitaRegions.next.lab', { name: itemName(lab), stage: labStageOf(lab), of: LAB_STAGES }), go: enter(lab), select: () => openItem({ kind: 'lab', id: lab }) }; }
+        if (st.story !== undefined) { const sid = st.story; return { key, reason: t(st.kind === 'answer' ? 'cogitaRegions.next.answer' : 'cogitaRegions.next.question', { name: storyName(sid) }), go: listen(sid), select: () => openStory(sid) }; }
+        return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
       }
     }
   };
   /* 2026-12-25 — a saved way's next thing: a tap on the invitation shows the way in its strip (never by itself: no `auto`). */
   const nt: NextThing | null = wayFirst !== null
-    ? { key: wayFirst.key, reason: wayFirst.reason, time: null, go: { key: 'way', label: wayFirst.label, run: wayFirst.go, data: { 'rg-next-go': 'way' } }, select: wayFirst.open, auto: false }
+    ? { key: wayFirst.key, reason: wayFirst.reason, go: { key: 'way', label: wayFirst.label, run: wayFirst.go, data: { 'rg-next-go': 'way' } }, select: wayFirst.open, auto: false }
     : thingOfNext(next);
   const isNext = (key: string) => nt !== null && nextKey !== null && nt.key === key;
-  const reasonLine = (key: string): string | null => (isNext(key) && nt !== null ? (nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`) : null);
+  const reasonLine = (key: string): string | null => (isNext(key) && nt !== null ? nt.reason : null);
   const nextGo = (key: string): BoxBtn[] => (isNext(key) && nt?.go != null ? [nt.go] : []);
   /** The first existing step of a region (the house's „Begin" and its choice). */
   const beginRegion = (k: string) => {
@@ -2544,7 +2531,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         attrs: { 'data-rg-conquered': conquest }, close: () => setConquest(null)
       };
     }
-    /* §5 — a path of the chosen tower: where it leads, about how long; „Go". */
+    /* §5 — a path of the chosen tower: where it leads; „Go". */
     if (lane !== null) {
       const sc = lines.sections.get(lane);
       if (sc !== undefined) {
@@ -2552,7 +2539,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         const a = island.pos.get(from) ?? island.home, b = island.pos.get(to) ?? island.home;
         return {
           key: `section:${lane}`, kind: 'path', anchor: { kind: 'lane', id: lane, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }, title: lines.lines.get(sc.line)?.name ?? nameOf(sc.line),
-          line: world.places.has(to) ? t('cogitaRegions.box.pathTo', { name: short(to), time: minutesOf(to) }) : t('cogitaRegions.box.pathStart'),
+          line: world.places.has(to) ? t('cogitaRegions.box.pathTo', { name: short(to) }) : t('cogitaRegions.box.pathStart'),
           /* 2026-12-26 (owner: "the paths between towers should have the possibility to return to the moment where something was paused") */
           buttons: !p.canLearn ? [] : p.pathPaused?.(lane) === true ? [
             { key: 'go', label: t('cogitaRegions.box.resume'), run: () => { setLane(null); p.act.travel(lane); }, data: { 'rg-path-go': lane, 'rg-path-resume': '' } },
@@ -3365,7 +3352,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         <section className="rg-book-sec" data-rg-book-sec="next">
           <h3>{t('cogitaRegions.book.next')}</h3>
           {!p.canLearn ? <p className="rg-note">{t('cogitaRegions.box.worldGuest')}</p> : !nextKnown ? null : nt === null ? <p className="rg-note">{t('cogitaRegions.box.allDone')}</p> : <>
-            <p data-rg-book-next={nt.key}>{nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`}</p>
+            <p data-rg-book-next={nt.key}>{nt.reason}</p>
             <div className="rg-actions">
               {nt.go !== null && <button type="button" className="wk-btn" onClick={() => { closeBook(); nt.go?.run(); }} data-rg-book-go="">{nt.go.label}</button>}
               <button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); flyAlways.current = true; nt.select(); }} data-rg-book-show="">{t('cogitaRegions.book.show')}</button>

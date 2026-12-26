@@ -79,7 +79,8 @@ const PlanApply = lazy(() => import('./PlanApply'));
 const CalendarJsonSection = lazy(() => import('./CalendarJsonSection'));
 import { loadTasks, markSkipped, openTasks, type OpenTask } from './tasks';
 import { groupName } from '../areas/WhoSees';
-import { keptFirst } from '../core/copies';
+import { useAhead } from '../core/ahead';
+import { copiesOf, keptFirst } from '../core/copies';
 import { Loading } from '../ui/Loading';
 import { fmtDate, useT } from '../core/i18n';
 
@@ -282,6 +283,19 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
     })();
     return () => { alive = false; };
   }, [me.ring, fromMs, toMs, tick, scoped]);
+
+  /* 2026-12-26 — die Tage daneben, wenn dieses Gerät im Voraus lädt (`core/preload.ts`): „weiter", und mit „alles" auch „zurück" und eins mehr. */
+  const shownAt = data?.from === fromMs && data.to === toMs;
+  useAhead(() => (!shownAt || scoped || copiesOf() === null ? [] : ([[1, 'light'], [-1, 'full'], [2, 'full']] as const).map(([steps, least]) => {
+    const side = steps < 0 ? -1 : 1;
+    let at = anchor;
+    for (let n = 0; n < Math.abs(steps); n += 1) at = stepView(view, at, side);
+    const { from, to } = viewRange(view, at);
+    return {
+      key: `calendar:${from.getTime()}:${to.getTime()}:${Math.floor(Date.now() / 600_000)}`, kind: 'data' as const, when: 'idle' as const, least,
+      run: () => Promise.all([loadAgenda(from, to), loadTasks(from, to), loadBookings(from, to)])
+    };
+  })), [shownAt, scoped, view, fromMs, toMs, tick]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
 

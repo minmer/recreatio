@@ -1,7 +1,8 @@
 /**
  * 2026-12-26 — WAS DIE SEITE EINER GRUPPE UND IHR FELD IN DEN USTAWIENIA WISSEN MÜSSEN (documentation/COGITA-WORLDS.md, 4b).
  * <code>
- *   useNears      die lesbaren Welten, wie sie sich selbst beschreiben: zuerst, was der Tab und das Gerät schon wissen, dann der Dienst. Diese
+ *   useNears      die lesbaren Welten, wie sie sich selbst beschreiben: zuerst, was der Tab und das Gerät schon wissen, dann der Dienst — der
+ *                 wird jedes Mal neu gefragt: sonst fehlte eine Welt, die in diesem Tab erst entstand oder in die Gruppe kam. Diese
  *                 Welt immer, wie sie jetzt ist. Ohne Konto: nur die Welten, die diese nennt. Eine nicht lesbare gibt es hier nicht
  *   usePictures   welche Türme der Lernende in jeder davon hat (`beside.ts`); für die offene Welt ohne Bild gerechnet, ohne die Karte
  * </code>
@@ -16,7 +17,7 @@ import type { CogitaLibrary } from '../store';
 import { isPublicBase } from '../visibility';
 import { stampOf } from '../worldIndex';
 import { shortId } from './heightRead';
-import { allNears, basesOf, heightHere, nearKept, nearNow, nearOf, onNear, readNear, type Near } from './near';
+import { basesOf, heightHere, nearKept, nearNow, nearOf, onNear, readNear, type Near } from './near';
 import type { TowerPicture } from './types';
 
 export interface NearsNow {
@@ -46,7 +47,9 @@ export function useNears(lib: CogitaLibrary, name: string, me: Pick<Me, 'ring'> 
         open = isPublicBase(rows.find((r) => r.libraryId === here));
         await Promise.all(rows.map(async (r) => put(nearNow(r.libraryId) ?? await nearKept(me, r.libraryId).catch(() => null))));
         say();
-        const all = await allNears(me);
+        const list = await basesOf(me, true), all = new Array<Near | null>(list.length).fill(null);
+        let next = 0;
+        await Promise.all([0, 1, 2, 3].map(async () => { while (next < list.length) { const i = next++; all[i] = await nearOf({ me }, list[i]!.libraryId, true).catch(() => null); } }));
         got.clear();
         all.forEach(put);
       }

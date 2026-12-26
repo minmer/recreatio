@@ -13,8 +13,8 @@
  * einmal. Wer mehrere Archive lesen darf (das eigene, das der Kancelaria), wählt.
  *
  * 2026-10-18 — im Browser ANTWORTEN (0116): das Telefon mit der Nummer der Rozmowa
- * sendet, gleich oder zur gewählten Zeit; Liste und Gespräch sehen alle halbe Minute
- * nach, was dazukam. Lange drücken wählt Nachrichten — „Wyświetl" zeigt sie gross.
+ * sendet, gleich oder zur gewählten Zeit; Liste und Gespräch zeigen nach wenigen Sekunden,
+ * was dazukam (`live.ts`). Lange drücken wählt Nachrichten — „Wyświetl" zeigt sie gross.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -43,7 +43,9 @@ import { OwnLines } from './LinesView';
 import { Phone, pluginSource, type NativeThread, type PhoneStatus } from './native';
 import { avatarIcon, phoneKey, phoneShown, smsParts } from './numbers';
 import { cancelReply, loadOutbox, pendingOf, queueReply, type OutboxEntry } from './outbox';
-import { archiveNow, archiveRunning, MEDIA_PREF } from './phoneJobs';
+import { archiveNow, archiveRunning, archiveTrouble, MEDIA_PREF } from './phoneJobs';
+import { GroupsBeside } from './GroupsBeside';
+import { useNumberGroups } from './numberGroups';
 import { openArea, openPhone, type PhoneCtx } from './phoneContext';
 import {
   archivedFileUrl, archiveIndex, conversationKey, loadAll, loadConversation, readableArchives,
@@ -55,8 +57,9 @@ import { daysLabel, LINK_SAMPLE, linkedText, shareAlbum, shareDays, shareFilesAs
 import { placeQuery, useListPlace } from './listPlace';
 import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { ForwardButton, PlanDialog, PlannedRow, SmsHeader, SmsLog, useRoomFrame, type SmsItem } from './smsChat';
+import { useArchivePulse } from './live';
 import { draftOf, keepDraft } from './smsDrafts';
-import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, timeOf, type SearchMode } from './smsShared';
+import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, shortWhen, timeOf, type SearchMode } from './smsShared';
 import './phone.css';
 import { phoneHere } from './here';
 import { personRef } from '../people/refs';
@@ -71,7 +74,7 @@ interface ArchiveOption { readonly areaId: string; readonly name: string; readon
 const indexSeen = new Map<string, { summary: ArchiveSummary; conversations: ArchivedConversation[] }>();
 const conversationSeen = new Map<string, ArchivedMessage[]>();
 
-/** Wie oft Liste und Gespräch nachsehen, ob das Telefon Neues archiviert hat. */
+/** Kennt der Dienst den Puls (`live.ts`) noch nicht: wie oft Liste und Gespräch dann nachsehen. */
 const INDEX_EVERY = 30_000;
 
 export function SmsArchiveView({ who, trail }: { who: Who; trail: readonly string[] }) {
@@ -128,14 +131,31 @@ export function SmsArchiveView({ who, trail }: { who: Who; trail: readonly strin
     void reload(ctx).catch((e: unknown) => setFailed(e instanceof WorkspaceError ? e.message : t('phoneArchive.loadFailed')));
   }, [ctx, reload, t]);
 
-  /* Neues vom Telefon (eine Antwort, die kam): alle halbe Minute, solange das Fenster vorn ist. */
+  /* Neues vom Telefon (eine Antwort, die kam): der Puls alle paar Sekunden, geladen wird nur, wenn sich etwas getan hat. */
+  const pulse = useArchivePulse(ctx?.areaId ?? null, !native);
+  const [retry, setRetry] = useState(0);
+  const loadedAt = useRef<string | null>(null);
+  useEffect(() => { loadedAt.current = null; }, [ctx]);
+  const loaded = index?.summary.batches.length ?? null;
   useEffect(() => {
-    if (ctx === null) return undefined;
+    if (ctx === null || pulse.archive === null || loaded === null || loadedAt.current === pulse.archive) return undefined;
+    /* Der erste Stempel gehört meistens zu dem, was eben geladen wurde: dann stimmt die Zahl der Stapel. */
+    if (loadedAt.current === null && pulse.archive.startsWith(`${loaded}.`)) { loadedAt.current = pulse.archive; return undefined; }
+    const stamp = pulse.archive;
+    let timer = 0;
+    loadedAt.current = stamp;
+    void reload(ctx).catch(() => { loadedAt.current = ''; timer = window.setTimeout(() => setRetry((n) => n + 1), 5000); });
+    return () => window.clearTimeout(timer);
+    // `loaded` nur für den ersten Vergleich.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx, pulse.archive, reload, loaded === null, retry]);
+  useEffect(() => {
+    if (ctx === null || !pulse.absent) return undefined;
     const look = () => { if (document.visibilityState === 'visible') void reload(ctx).catch(() => undefined); };
     const every = window.setInterval(look, INDEX_EVERY);
     document.addEventListener('visibilitychange', look);
     return () => { window.clearInterval(every); document.removeEventListener('visibilitychange', look); };
-  }, [ctx, reload]);
+  }, [ctx, reload, pulse.absent]);
 
   /* Die eigenen Nummern, die das Archiv kennt — von ihnen kann eine Antwort ausgehen. */
   const lines = useMemo(() => [...new Set((index?.conversations ?? []).map((c) => c.lastLine).filter((l): l is string => l !== null && l !== ''))], [index]);
@@ -155,7 +175,7 @@ export function SmsArchiveView({ who, trail }: { who: Who; trail: readonly strin
     if (conversation === null) return <p className="wk-empty">{t('phoneArchive.noConversation')}</p>;
     return (
       <ArchiveConversation key={conversation.key} who={who} ctx={ctx} conversation={conversation} title={titleOf(conversation)} names={names} back={listHref} native={native}
-        lines={lines} mayWrite={mayWrite} />
+        lines={lines} mayWrite={mayWrite} stamp={pulse.absent ? null : pulse.outbox ?? ''} />
     );
   }
 
@@ -221,6 +241,7 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
   const [all, setAll] = useState<readonly ArchivedMessage[] | null>(null);
   const [loadingAll, setLoadingAll] = useState<string | null>(null);
   const top = useBarHeight();
+  const groupsOf = useNumberGroups(who);
   useCrumbs(native ? [{ label: t('phoneSms.menu.archive'), href: null }] : []);
 
   /* Ein anderes Archiv: die Suche im Text beginnt von vorn. */
@@ -329,6 +350,7 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
                           <span className="ch-item-main">
                             <span className="ch-item-top">
                               <strong className="ch-item-title">{title}</strong>
+                              {c.peers.length === 1 && <GroupsBeside groups={groupsOf(c.peers[0])} />}
                               {c.last > 0 && <time className="ch-item-time">{listTime(new Date(c.last).toISOString())}</time>}
                             </span>
                             <span className="ch-item-bottom">
@@ -437,7 +459,8 @@ function ArchiveSetup({ who, settings, conversations, ownName, onArchived }: {
     try {
       const done = await archiveNow(who, pluginSource, { full, onProgress: setProgress });
       setProgress(done);
-      toast(done.added === 0 ? t('phoneArchive.setup.upToDate') : t('phoneArchive.setup.added', { count: done.added }));
+      toast(done.failed > 0 ? t('phoneArchive.setup.trouble', { count: done.failed, error: done.problem ?? '' })
+        : done.added === 0 ? t('phoneArchive.setup.upToDate') : t('phoneArchive.setup.added', { count: done.added }));
       onArchived();
       refresh();
     } catch (e) {
@@ -519,7 +542,9 @@ function ArchiveSetup({ who, settings, conversations, ownName, onArchived }: {
       <p>
         {t('phoneArchive.setup.whole')}
         {' '}{settings.areaId === null ? t('phoneArchive.setup.notOn') : t('phoneArchive.setup.auto')}
+        {settings.areaId !== null && status !== null && status.archivedAt !== null ? ` ${t('phoneArchive.setup.lastRun', { when: shortWhen(status.archivedAt) })}` : ''}
       </p>
+      {!running && archiveTrouble() !== null && <p className="wk-warn">{archiveTrouble()}</p>}
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={running || status?.smsRead === false} onClick={() => void run(false)}>
           <UiIcon name="archive" />{running ? t('phoneArchive.setup.running') : t('phoneArchive.setup.run')}
@@ -541,22 +566,25 @@ function ArchiveSetup({ who, settings, conversations, ownName, onArchived }: {
 const STEP = 200;
 const OUTBOX_EVERY = 15_000;
 
-/** Was dem Telefon gegeben wurde — alle 15 Sekunden nachgesehen, solange das Fenster vorn ist. */
-function useOutbox(ctx: PhoneCtx, on: boolean): [readonly OutboxEntry[], () => void] {
+/** Was dem Telefon gegeben wurde — neu geholt, wenn der Stempel des Pulses ein anderer ist (`null`: kein Puls, dann alle 15 Sekunden). */
+function useOutbox(ctx: PhoneCtx, on: boolean, stamp: string | null): [readonly OutboxEntry[], () => void] {
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!on) return undefined;
     let alive = true;
+    let again = 0;
     const look = () => {
       if (document.visibilityState !== 'visible') return;
-      void loadOutbox(ctx).then((found) => { if (alive) setEntries(found); }).catch(() => undefined);
+      void loadOutbox(ctx).then((found) => { if (alive) setEntries(found); })
+        .catch(() => { if (alive && stamp !== null) again = window.setTimeout(look, 5000); });
     };
     look();
+    if (stamp !== null) return () => { alive = false; window.clearTimeout(again); };
     const every = window.setInterval(look, OUTBOX_EVERY);
     document.addEventListener('visibilitychange', look);
     return () => { alive = false; window.clearInterval(every); document.removeEventListener('visibilitychange', look); };
-  }, [ctx, on, tick]);
+  }, [ctx, on, tick, stamp]);
   return [entries, useCallback(() => setTick((n) => n + 1), [])];
 }
 
@@ -580,9 +608,11 @@ function outboxMeta(entry: OutboxEntry, t: T): { text: string; future: boolean }
  * was unterwegs ist, bis es im Archiv steht; unten das Feld. Auf dem Telefon (Archiwum)
  * bleibt es zum Lesen — geschrieben wird in SMS.
  */
-function ArchiveConversation({ who, ctx, conversation, title, names, back, native, lines, mayWrite }: {
+function ArchiveConversation({ who, ctx, conversation, title, names, back, native, lines, mayWrite, stamp }: {
   who: Who; ctx: PhoneCtx; conversation: ArchivedConversation; title: string; names: ReadonlyMap<string, string>; back: string; native: boolean;
   lines: readonly string[]; mayWrite: boolean;
+  /** Der Stempel der Warteschlange (`live.ts`) — `null`: der Dienst kennt keinen. */
+  stamp: string | null;
 }) {
   const t = useT();
   const seenKey = `${ctx.areaId}:${conversation.key}`;
@@ -591,7 +621,7 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
   /* Die älteste gezeigte — sie bleibt, wenn Neues dazukommt; sonst rutschte das Fenster, und wer weiter oben liest, verlöre seine Stelle. */
   const [oldest, setOldest] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [outbox, reloadOutbox] = useOutbox(ctx, !native);
+  const [outbox, reloadOutbox] = useOutbox(ctx, !native, stamp);
   const [search, setSearch] = useState('');
   /* 2026-12-06 — „Multimedia, pliki i linki": hier die Verweise (und was das Archiv an Dateien kennt). */
   const [shelfOpen, setShelfOpen] = useState(false);

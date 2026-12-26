@@ -1,0 +1,12 @@
+{
+  "import": {
+    "aside": {
+      "one": "{count} offene Sache, Notiz oder Vorschlag ist nicht für Besucher und kommt nach „{name}“.",
+      "other": "{count} offene Sachen, Notizen und Vorschläge sind nicht für Besucher und kommen nach „{name}“."
+    },
+    "leftOut": {
+      "one": "{count} offene Sache, Notiz oder Vorschlag bleibt weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür.",
+      "other": "{count} offene Sachen, Notizen und Vorschläge bleiben weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür."
+    }
+  }
+}

@@ -244,6 +244,7 @@ function ContactList({ contacts, native, status, busy, onJson, onImportPhone, on
   /* 2026-10-19 — eine Gruppe kann ihre eigene Nummer für SMS haben (zwei Karten im Telefon). */
   const lines = usePhoneLines();
   const { groupRules, setGroupRule } = useLineRules();
+  const ruleLine = group === null ? null : findLine(lines, groupRules[group]);
   const [bookIn, setBookIn] = useRemembered(BOOK_PREF, '');
   useCrumbs([]);
 
@@ -319,7 +320,7 @@ function ContactList({ contacts, native, status, busy, onJson, onImportPhone, on
       {group !== null && native && lines.length > 1 && (
         <label className="wk-field ph-group-line">
           <span>{t('phoneContacts.app.groupLine', { group })}</span>
-          <select value={findLine(lines, groupRules[group]) === null ? '' : groupRules[group]} onChange={(e) => setGroupRule(group, e.target.value === '' ? null : e.target.value)}>
+          <select value={ruleLine === null ? '' : lineKeyOf(ruleLine)} onChange={(e) => setGroupRule(group, e.target.value === '' ? null : e.target.value)}>
             <option value="">{t('phoneLines.defaultNumber')}</option>
             {lines.map((l) => <option key={l.subId} value={lineKeyOf(l)}>{lineText(l)}</option>)}
           </select>

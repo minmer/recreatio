@@ -6,8 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type AreaRow, loadAreas, loadMembers } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
+import { automatic } from '../core/ahead';
 import { useT, type T } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
+import { usePreloadMode } from '../core/preload';
 import { WorkspaceError } from '../core/session';
 import { KIND, shortId } from '../roles/RolePicker';
 import { viewPath } from '../routes';
@@ -61,6 +63,7 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
   const [chats, setChats] = useState<readonly ChatRow[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const areas = useAreas();
+  const preload = usePreloadMode();
   const more = useButtonMenu();
 
   /* 2026-12-20 — beim Öffnen zuerst, was dieses Gerät von zuletzt weiss (`keptFirst`), danach nur noch der Dienst. */
@@ -81,7 +84,7 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
       setFailed(null);
 
       /* Wer mit Link auf seinen Schlüssel wartet, bekommt ihn jetzt — leise, im Hintergrund. */
-      void deliverPending(me.ring, found);
+      if (found.some((c) => c.pendingSeats > 0)) automatic('seat-keys', () => deliverPending(me.ring, found));
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('chat.list.loadFailed'));
     }
@@ -104,7 +107,7 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
   }, [current, look]);
 
   /* 2026-12-20 — die Rozmowy, die wohl als Nächstes aufgehen, liegen bereit (`chatAhead.ts`). */
-  useEffect(() => (chats == null ? undefined : chatsAhead(me.ring, chats, current)), [chats, current, me.ring]);
+  useEffect(() => (chats == null ? undefined : chatsAhead(me.ring, chats, 'list', preload, current)), [chats, current, me.ring, preload]);
 
   const titles = useTitles(me, chats ?? [], areas);
   const self = chats?.find((c) => c.kind === 'self');

@@ -243,6 +243,7 @@ internal static class ChatDeleteChecks
                 await OneAfterTheOtherAsync();
                 await SharedSideAsync();
                 await SwitchOffAsync();
+                await LatestAsync();
             }
             finally
             {
@@ -372,6 +373,58 @@ internal static class ChatDeleteChecks
 
             check(await RemoveAsync(chat, area, "direct", a.Account, t0.AddSeconds(1), perSide: false) && await RowsAsync(chat) == 0,
                 "chat delete: with the switch off, one delete removes the direct chat for both, as before");
+        }
+
+        /// <summary>2026-12-26 — die letzten Nachrichten aller Rozmowy in einer Antwort (<c>Chat.ReadLatestAsync</c>): dieselben Grenzen wie die Liste.</summary>
+        private async Task LatestAsync()
+        {
+            var a = await AccountAsync("k");
+            var b = await AccountAsync("l");
+            var stranger = await AccountAsync("m");
+            var t0 = now.AddMinutes(-5);
+
+            async Task<List<Chat.LatestChat>> ReadAsync(Guid account, int take)
+            {
+                var mine = await RolesOfAsync(account);
+                await using var c = await OpenAsync();
+                return await Chat.ReadLatestAsync(c, account, mine, take, default);
+            }
+            static List<string> Ids_(Chat.LatestChat one) =>
+                one.Messages.Select(m => JsonNode.Parse(JsonSerializer.Serialize(m))!["messageId"]!.GetValue<string>()).ToList();
+
+            var groupArea = await AreaAsync("Gruppe");
+            await MemberAsync(a.Person, groupArea, "admin", a.Person);
+            await MemberAsync(b.Person, groupArea, "read", a.Person);
+            var group = await ChatAsync(groupArea, "group", a.Person);
+            var sent = new List<Guid>();
+            for (var i = 0; i < 7; i++) sent.Add(await MessageAsync(group, a.Person, t0.AddSeconds(i)));
+            await MessageAsync(group, a.Person, t0.AddSeconds(8), "pending");
+
+            var directArea = await AreaAsync("Rozmowa");
+            await MemberAsync(a.Person, directArea, "admin", a.Person);
+            await MemberAsync(b.Person, directArea, "write", a.Person);
+            var direct = await ChatAsync(directArea, "direct", a.Person, b.Person);
+            await MessageAsync(direct, a.Person, t0.AddSeconds(20));
+
+            var one = await ReadAsync(b.Account, 1);
+            check(one.Select(x => x.Chat).SequenceEqual([direct, group]) && one.All(x => x.Messages.Count == 1) && Ids_(one[1])[0] == Ids.ToText(sent[6]),
+                "chat latest: every readable chat, the last moved first, each with its newest sent message (a waiting one is not there)");
+            var five = await ReadAsync(b.Account, 5);
+            check(Ids_(five[1]).SequenceEqual(sent.Skip(2).Select(Ids.ToText)), "chat latest: five of each, the oldest first");
+            check((await ReadAsync(b.Account, 999))[1].Messages.Count == 7 && (await ReadAsync(b.Account, -3))[1].Messages.Count == 1,
+                "chat latest: the number asked for stays within its limits");
+            check((await ReadAsync(stranger.Account, 5)).Count == 0, "chat latest: a stranger gets nothing");
+
+            await RemoveAsync(direct, directArea, "direct", b.Account, t0.AddSeconds(21));
+            check((await ReadAsync(b.Account, 5)).Select(x => x.Chat).SequenceEqual([group]) && (await ReadAsync(a.Account, 5)).Count == 2,
+                "chat latest: a chat deleted for oneself is not there, for the other it is");
+            await MessageAsync(direct, a.Person, t0.AddSeconds(22));
+            check((await ReadAsync(b.Account, 5))[0] is var back && back.Chat == direct && back.Messages.Count == 1,
+                "chat latest: written again — only what came after deleting");
+
+            await ExecAsync("UPDATE app.chat_message SET body_sealed = CONVERT(varbinary(max), REPLICATE(CONVERT(varchar(max), 'x'), 9000)) WHERE chat_id = @c;", ("@c", group));
+            var heavy = (await ReadAsync(b.Account, 5)).Single(x => x.Chat == group);
+            check(Ids_(heavy).SequenceEqual([Ids.ToText(sent[6])]), "chat latest: long messages — the newest always, older ones only up to the limit");
         }
 
         private async Task CleanupAsync()

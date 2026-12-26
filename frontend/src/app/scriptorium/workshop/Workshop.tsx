@@ -8,17 +8,24 @@
  *                                                            one item of a desk list at a time; after an answer the next follows
  * </code>
  *
+ * 2026-12-26 — a point or a correction that lies in an ADDITION of this collection shows the thing it belongs to and is answered in the
+ * addition. Approving a correction there asks once whether it may be shown to everyone who reads the thing: then it goes into the delivery
+ * of the wider circle and leaves the addition, both in one save.
+ *
  * The lists: `workshopModel.ts`. The quiet line counts what imports proposed and nobody read (`review/reviewModel.ts`).
  */
 
 import { useMemo, useState } from 'react';
 
 import { fmtDate, useT, type T } from '../../core/i18n';
+import { ADDITION_KIND } from '../../library/additions';
+import { CircleMark, circleName, writesIn } from '../../library/CircleUi';
 import type { Me } from '../../core/me';
-import type { OpenLibrary } from '../../library/library';
+import { openedLibraryRow, type OpenLibrary } from '../../library/library';
 import { ids, str, type LibEntry } from '../../library/libraryKinds';
-import type { LibraryStore } from '../../library/libraryStore';
+import { saveTogether, type LibraryStore } from '../../library/libraryStore';
 import { viewPath } from '../../routes';
+import { toast } from '../../ui/dialogs';
 import { patchNode } from '../work/workModel';
 import { dateWords, timeText } from '../sermon';
 import { reviewPath, sermonPath, sermonsPath, structurePath } from '../sermons/modes';
@@ -26,7 +33,7 @@ import { withMoment } from '../sermons/page/pageModel';
 import { reviewQueue, tasksLeft } from '../sermons/review/reviewModel';
 import { useSermonDesk, type SermonDesk } from '../sermons/useSermonDesk';
 import {
-  answerPatch, correctionPatch, DESK_LISTS, DESK_WORDS, deskListOf, deskLists, inProgress, placeOf,
+  answerAdded, answerPatch, correctionPatch, DESK_LISTS, DESK_WORDS, deskListOf, deskLists, inProgress, placeOf, settleAdded,
   type DeskCorrection, type DeskList, type DeskPoint, type InProgress
 } from './workshopModel';
 
@@ -61,17 +68,21 @@ function itemHref(desk: SermonDesk, item: InProgress): string {
 /** Where a point or a correction is: the entry, the recording at its second. */
 function placeHref(desk: SermonDesk, entry: LibEntry, at: number | null): string {
   const lib = desk.library.libraryId;
+  /* a thing of a wider circle: a sermon on its page here (its marks stand there), everything else where it is read with what is added */
+  if (entry.kind === ADDITION_KIND) return viewPath('scriptorium', lib, entry.id);
+  if (desk.store.own(entry.id) === undefined && entry.kind !== 'text' && entry.kind !== 'delivery') return viewPath('scriptorium', lib, entry.id);
   if (entry.kind === 'node') { const project = ids(entry.data, 'project')[0]; return project === undefined ? viewPath('scriptorium', lib) : viewPath('scriptorium', lib, project, 'struktura', entry.id); }
   if (entry.kind === 'project') return desk.structures.some((m) => m.project.id === entry.id) ? structurePath(lib, entry.id) : viewPath('scriptorium', lib, entry.id);
   const place = placeOf(entry, desk.store);
   if (place.text === null) return viewPath('scriptorium', lib, entry.id);
-  if (!desk.byId.has(place.text) && desk.store.get(place.text) !== undefined && entry.kind === 'text') return viewPath('scriptorium', lib, entry.id);
+  if (!desk.byId.has(place.text) && desk.store.get(place.text) !== undefined && entry.kind === 'text' && (place.delivery === null || desk.store.own(entry.id) !== undefined)) return viewPath('scriptorium', lib, entry.id);
   const href = sermonPath(lib, place.text, at !== null && place.delivery !== null ? 'transkrypt' : null, null, place.delivery);
   return withMoment(href, place.delivery === null ? null : at);
 }
 
 /** What an entry of the desk is, in a few words. */
 function ownerName(desk: SermonDesk, entry: LibEntry, t: T): string {
+  if (entry.kind === ADDITION_KIND) return t('workshop.queue.thingClosed');
   if (entry.kind === 'delivery') {
     const text = desk.store.get(ids(entry.data, 'texts')[0] ?? '');
     const date = str(entry.data, 'date');
@@ -187,20 +198,47 @@ function DeskQueue({ desk, list, index }: { desk: SermonDesk; list: DeskList; in
   const item = items[at];
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
+  /** The correction (its key) for which „may everyone see it?" is being asked. */
+  const [asking, setAsking] = useState('');
 
   const back = <p className="sh-crumbs"><a className="wk-link" href={viewPath('scriptorium', lib)}>{t('workshop.queue.back')}</a></p>;
   if (item === undefined) {
     return <div className="ws-queue" data-desk-queue={list} data-desk-left="0">{back}<h2 className="wk-h2">{t(`workshop.desk.${list}.title`)}</h2><p className="wk-note">{t('workshop.queue.nothing')}</p></div>;
   }
   const entry = 'delivery' in item ? item.delivery : item.entry;
-  /* The item at this place is now the next one: the list is read again after every answer. */
-  const save = async (patch: Record<string, unknown>) => {
-    setBusy(true);
-    const live = store.get(entry.id) ?? entry;
-    const ok = await desk.save([patchNode(live, patch)], t('workshop.queue.saved'));
-    setBusy(false);
-    if (ok) { setAnswer(''); if (at > 0 && at >= items.length - 1) window.location.hash = workshopPath(lib, DESK_WORDS[list], String(at - 1)); }
+  const added = item.addition;
+  const itemKey = `${added?.id ?? entry.id}:${item.id}`;
+  /* The wider circle a taken correction may go to: where the delivery lies, if I write there. */
+  const wide = added === undefined || entry.kind !== 'delivery' ? undefined : store.homeOf(entry.id);
+  const mayLetOut = wide !== undefined && wide !== store && writesIn(wide.libraryId);
+  const saveAdded = async (how: { answer: string } | { correction: 'refuse' | 'here' | 'out' }): Promise<boolean> => {
+    const live = store.own(added!.id);
+    if (live === undefined) return false;
+    try {
+      if ('answer' in how) {
+        await store.saveAll([{ id: live.id, kind: ADDITION_KIND, data: answerAdded(live.data, item.id, how.answer) }]);
+      } else {
+        const there = how.correction === 'out' ? wide?.own(entry.id) : undefined;
+        if (how.correction === 'out' && there === undefined) return false;
+        const next = settleAdded(live.data, item.id, how.correction, there?.data);
+        const mine = await store.prepareSave(next.addition === null ? [] : [{ id: live.id, kind: ADDITION_KIND, data: next.addition }], next.addition === null ? [live.id] : []);
+        await saveTogether(next.delivery === null || there === undefined || wide === undefined ? [mine]
+          : [await wide.prepareSave([{ id: there.id, kind: there.kind, ...(there.key === undefined ? {} : { key: there.key }), data: next.delivery }]), mine]);
+      }
+      toast(t('workshop.queue.saved'), { kind: 'ok' });
+      return true;
+    } catch (e) { toast(e instanceof Error ? e.message : String(e), { kind: 'error' }); return false; }
   };
+  /* The item at this place is now the next one: the list is read again after every answer. */
+  const save = async (run: () => Promise<boolean>) => {
+    setBusy(true);
+    const ok = await run();
+    setBusy(false);
+    if (ok) { setAsking(''); setAnswer(''); if (at > 0 && at >= items.length - 1) window.location.hash = workshopPath(lib, DESK_WORDS[list], String(at - 1)); }
+  };
+  const live = () => store.get(entry.id) ?? entry;
+  const reply = (words: string) => save(() => (added !== undefined ? saveAdded({ answer: words }) : desk.save([patchNode(live(), answerPatch(live().data, item.id, words))], t('workshop.queue.saved'))));
+  const settle = (how: 'refuse' | 'here' | 'out') => save(() => (added !== undefined ? saveAdded({ correction: how }) : desk.save([patchNode(live(), correctionPatch(live().data, item.id, how !== 'refuse'))], t('workshop.queue.saved'))));
   const step = (n: number) => workshopPath(lib, DESK_WORDS[list], String(n));
 
   return (
@@ -210,8 +248,8 @@ function DeskQueue({ desk, list, index }: { desk: SermonDesk; list: DeskList; in
         <h2 className="wk-h2">{t(`workshop.desk.${list}.title`)}</h2>
         <p className="sr-progress-words" role="status">{t('workshop.queue.of', { n: at + 1, count: items.length })}</p>
       </header>
-      <article className="ws-item" data-desk-item={'delivery' in item ? item.id : `${entry.id}:${item.id}`}>
-        <p className="lib-row-meta">{ownerName(desk, entry, t)}{item.at !== null ? ` · ${timeText(item.at)}` : ''}</p>
+      <article className="ws-item" data-desk-item={'delivery' in item ? item.id : `${entry.id}:${item.id}`} {...(added === undefined ? {} : { 'data-desk-addition': added.id })}>
+        <p className="lib-row-meta">{ownerName(desk, entry, t)}{item.at !== null ? ` · ${timeText(item.at)}` : ''}{added !== undefined && <> · {t('workshop.queue.addedHere')} <CircleMark libraryId={lib} /></>}</p>
         {'delivery' in item ? (
           <>
             {item.quote !== '' && <blockquote className="ws-quote">{item.quote}</blockquote>}
@@ -219,17 +257,26 @@ function DeskQueue({ desk, list, index }: { desk: SermonDesk; list: DeskList; in
           </>
         ) : <p className="ws-point">{item.text}</p>}
         <p><a className="wk-link" href={placeHref(desk, entry, item.at)} data-desk-open="">{item.at !== null ? t('workshop.queue.openAt', { time: timeText(item.at) }) : t('workshop.queue.open')}</a></p>
-        {library.writes && ('delivery' in item ? (
+        {library.writes && ('delivery' in item && asking === itemKey && wide !== undefined ? (
+          <div className="ws-ask" role="group" aria-label={t('workshop.queue.letOutAsk', { name: circleName(wide.libraryId) || t('circles.unnamed') })} data-desk-ask="">
+            <p>{t('workshop.queue.letOutAsk', { name: circleName(wide.libraryId) || t('circles.unnamed') })}{openedLibraryRow(wide.libraryId)?.areaPublic === true && <> {t('workshop.queue.letOutPublic')}</>}</p>
+            <p className="wk-actions">
+              <button type="button" className="wk-btn" disabled={busy} autoFocus onClick={() => void settle('out')} data-desk-out="">{t('workshop.queue.letOut')}</button>
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void settle('here')} data-desk-here="">{t('workshop.queue.keepHere')}</button>
+              <button type="button" className="wk-link-btn" disabled={busy} onClick={() => setAsking('')}>{t('common.cancel')}</button>
+            </p>
+          </div>
+        ) : 'delivery' in item ? (
           <p className="wk-actions">
-            <button type="button" className="wk-btn" disabled={busy} onClick={() => void save(correctionPatch(entry.data, item.id, true))} data-desk-take="">{t('workshop.queue.take')}</button>
-            <button type="button" className="wk-link-btn lib-danger-link" disabled={busy} onClick={() => void save(correctionPatch(entry.data, item.id, false))} data-desk-refuse="">{t('workshop.queue.refuse')}</button>
+            <button type="button" className="wk-btn" disabled={busy} onClick={() => { if (mayLetOut) setAsking(itemKey); else void settle('here'); }} data-desk-take="">{t('workshop.queue.take')}</button>
+            <button type="button" className="wk-link-btn lib-danger-link" disabled={busy} onClick={() => void settle('refuse')} data-desk-refuse="">{t('workshop.queue.refuse')}</button>
           </p>
         ) : (
-          <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void save(answerPatch(entry.data, item.id, answer)); }}>
+          <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void reply(answer); }}>
             <label className="wk-field"><span>{t('workshop.queue.answer')}</span><textarea rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} /></label>
             <p className="wk-actions">
               <button type="submit" className="wk-btn" disabled={busy || answer.trim() === ''} data-desk-answer="">{t('workshop.queue.answerIt')}</button>
-              <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void save(answerPatch(entry.data, item.id, ''))} data-desk-done="">{t('workshop.queue.doneWithout')}</button>
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void reply('')} data-desk-done="">{t('workshop.queue.doneWithout')}</button>
             </p>
           </form>
         ))}

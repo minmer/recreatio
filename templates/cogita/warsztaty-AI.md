@@ -2,6 +2,8 @@
 
 *Guide `guide-workspaces` for every AI agent that builds a problem-solving workspace in Recreatio/Cogita — a laboratory, an engineering mission, a historical investigation, a literary analysis, a proof, a design task. State: 26 December 2026 (a worksheet on one workbench: 18; help always, every task again for a higher level, only the tools the open tasks need: 18.5). Read `guide-good-world` first (what a good world is) and `guide-layers` (the layers and the knowledge model); the exact syntax of every key is in the `knowledge-base` format, section "Warsztaty" — this guide says what to build and why. A short importable example: `example-workspace`.*
 
+> **In progress (26 December 2026).** The full explanation of how a good laboratory is built is still being written. This guide gives the valid syntax and a general description; it is not the finished method yet. What to do until then: `guide-good-world` 1.7a.
+
 ## 1. Three layers, three jobs
 
 | Layer | Organizes | Its unit | The learner … |

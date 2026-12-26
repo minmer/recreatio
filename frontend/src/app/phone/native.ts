@@ -256,7 +256,10 @@ export interface BatchRequest {
   readonly subId: number;
   /** Die Sätze der Meldungen, mit {done}, {total}, {bad}. */
   readonly texts: { readonly progress: string; readonly done: string; readonly problems: string };
-  readonly items: readonly { readonly key: string; readonly to: string; readonly name: string; readonly label: string; readonly body: string }[];
+  readonly items: readonly { readonly key: string; readonly to: string; readonly name: string; readonly label: string; readonly body: string;
+    /** Die Karte für diesen Menschen — ohne sie die der Wysyłka. */
+    readonly subId?: number;
+  }[];
 }
 
 /* -- Der Baustein der App -------------------------------------------------------------------- */
@@ -313,6 +316,8 @@ interface PhonePluginApi {
   dropUnsent(o: { before: number; threadId?: string }): Promise<{ deleted: number }>;
   /** Die Karte je Gespräch für Antworten aus der Meldung — {Gespräch: subId}, -1 = keine eigene. */
   threadSubs(o: { subs: Record<string, number> }): Promise<void>;
+  /** 2026-12-26 — die Karte, die für ein Gespräch zuletzt galt (`null`: keine eigene). */
+  threadSub(o: { threadId: string }): Promise<{ subId: number | null }>;
   /** 2026-12-26 — dieselben, zum Lesen: neueste zuerst. */
   unsentList(o: { before: number }): Promise<{ messages: NativeMessage[] }>;
   /** Eine Wysyłka anlegen — dieselbe `id` noch einmal ändert nichts. */

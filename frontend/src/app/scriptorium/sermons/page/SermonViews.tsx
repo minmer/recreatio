@@ -10,13 +10,14 @@ import { useT, type T } from '../../../core/i18n';
 import { IMPROVE_KINDS, str, type LibEntry, type Lookup } from '../../../library/libraryKinds';
 import { parseMarkup, plainText, type Block } from '../../../library/libraryMarkup';
 import { Blocks, countNotes, NoteList, type Notes } from '../../../library/markupView';
-import { dateWords, pointKindLabel, timeText } from '../../sermon';
+import { dateWords, pointKindLabel, secondsOf, timeText } from '../../sermon';
 import type { ImproveNote } from '../boardData';
 import { SERMON_VIEWS, type SermonViewKind } from '../modes';
 import { usePlayerBus, usePlayerNow } from '../playerBus';
-import { correctionsOf } from '../sermonModel';
+import { correctionsOf, type Correction } from '../sermonModel';
 import { placeOf } from '../transcript';
 import { articleChunks, excerptOf, pointNow, segmentAt, segmentPoints, type Chunk, type DeliveryAt, type PointRow } from './pageModel';
+import type { PagePoint } from './pageWork';
 
 /* -- Small pieces ------------------------------------------------------------------------------------------------------------ */
 
@@ -183,7 +184,15 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
  * TRANSKRYPT — the chosen delivery's transcript with its times: the paragraph sounding now and the point being spoken are marked,
  * the plan points stand as headings in the margin where they begin, corrections stand in the text. A search hit (`?t=`) is marked.
  */
-export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, empty }: {
+/** What stands at its moment in the transcript besides the delivery's own corrections (2026-12-26); `mark`: the circle a piece lies in. */
+export interface TranscriptWork {
+  readonly corrections: readonly Correction[];
+  readonly points: readonly PagePoint[];
+  readonly notes: readonly ImproveNote[];
+  readonly mark: (what: object) => ReactNode;
+}
+
+export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, empty, work }: {
   d: DeliveryAt | null;
   rows: ReadonlyMap<string, PointRow>;
   chosen: string | null;
@@ -192,6 +201,7 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
   look: Lookup;
   prefix: string;
   empty: ReactNode;
+  work?: TranscriptWork;
 }) {
   const t = useT();
   const now = usePlayerNow();
@@ -199,7 +209,11 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
   const box = useRef<HTMLDivElement | null>(null);
   const segments = useMemo(() => d?.segments ?? [], [d]);
   const marks = useMemo(() => (d === null ? [] : segmentPoints(d.segments, d.stretches)), [d]);
-  const corrections = useMemo(() => (d === null ? [] : correctionsOf(d.delivery.data)), [d]);
+  const corrections = useMemo(() => work?.corrections ?? (d === null ? [] : correctionsOf(d.delivery.data)), [d, work]);
+  const asides = useMemo(() => [
+    ...(work?.points ?? []).filter((p) => p.at !== null).map((p) => ({ what: p as object, key: `p-${p.id}`, kind: 'point' as const, text: p.text, at: p.at! })),
+    ...(work?.notes ?? []).flatMap((n) => { const at = secondsOf(n.at); return at === null ? [] : [{ what: n as object, key: `n-${n.id}`, kind: 'note' as const, text: n.text || n.sentence, at }]; })
+  ].map((a) => ({ ...a, i: Math.max(0, segmentAt(segments, a.at)) })), [work, segments]);
   const placed = useMemo(() => corrections.map((c) => placeOf(c, segments)), [corrections, segments]);
   const here = d !== null && now.delivery === d.delivery.id;
   const current = here && (now.playing || now.seconds > 0) ? segmentAt(segments, now.seconds) : -1;
@@ -236,9 +250,15 @@ export function TranscriptView({ d, rows, chosen, onPoint, hit, look, prefix, em
                 <Markup source={s.text} look={look} prefix={`${prefix}s${i}-`} />
                 {corrections.map((c, j) => placed[j] === i && (
                   <aside key={c.id} className="sm-fix" data-sermon-fix={c.id}>
-                    <span className="sm-correction-kind">{t('sermonPage.transcript.correction')}</span>
+                    <span className="sm-correction-kind">{t('sermonPage.transcript.correction')}{c.proposed && work !== undefined && <> · {t('sermonPage.work.toCheck')}</>} {work?.mark(c)}</span>
                     {c.was !== '' && <p className="sm-was">{c.was}</p>}
                     <div className="sm-right"><Markup source={c.right} look={look} prefix={`${prefix}c${j}-`} /></div>
+                  </aside>
+                ))}
+                {asides.map((a, j) => a.i === i && (
+                  <aside key={`${a.key}-${j}`} className="sm-fix" data-sermon-aside={a.kind}>
+                    <span className="sm-correction-kind">{t(`sermonPage.work.${a.kind}`)} · {timeText(a.at)} {work?.mark(a.what)}</span>
+                    <div><Markup source={a.text} look={look} prefix={`${prefix}w${j}-`} /></div>
                   </aside>
                 ))}
               </div>
@@ -328,7 +348,7 @@ export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, em
  * THE PANEL OF A POINT — for each delivery the transcript excerpt and ▶ for exactly this stretch (or „pominięte"), the article's
  * paragraph, the building block it comes from („used in N sermons"), and — for the author only — open notes to improve.
  */
-export function PointPanel({ row, dels, names, art, notes, block, onClose }: {
+export function PointPanel({ row, dels, names, art, notes, block, onClose, points = [], mark }: {
   row: PointRow;
   dels: readonly DeliveryAt[];
   names: ReadonlyMap<string, string>;
@@ -337,6 +357,9 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose }: {
   notes: readonly ImproveNote[] | null;
   block: { readonly title: string; readonly href: string | null; readonly used: number } | null;
   onClose: () => void;
+  /** 2026-12-26 — open points whose moment falls into this point's stretch; `mark`: the circle a piece lies in. */
+  points?: readonly PagePoint[];
+  mark?: (what: object) => ReactNode;
 }) {
   const t = useT();
   const bus = usePlayerBus();
@@ -393,7 +416,20 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose }: {
               <li key={n.id} className={n.proposed ? 'is-proposed' : undefined}>
                 <span className="sm-pg-kind">{kindName(n.kind)}</span> {n.text}
                 {n.sentence !== '' && <q className="sm-pg-sentence">{n.sentence}</q>}
-                {n.at !== '' && <span className="lib-meta"> · {n.delivery !== '' ? `${names.get(n.delivery) ?? ''} ` : ''}{n.at}</span>}
+                {n.at !== '' && <span className="lib-meta"> · {n.delivery !== '' ? `${names.get(n.delivery) ?? ''} ` : ''}{n.at}</span>} {mark?.(n)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {points.length > 0 && (
+        <div className="sm-pg-panel-part sm-pg-notes" data-sermon-panel-points={points.length}>
+          <h4 className="lib-h">{t('sermonPage.work.title')}</h4>
+          <ul>
+            {points.map((p, i) => (
+              <li key={`${p.id}-${i}`}>
+                {p.at !== null && p.delivery !== null && <button type="button" className="lib-mark-time" onClick={() => bus?.play(p.delivery!, p.at!)} aria-label={t('sermonPage.transcript.playFrom', { time: timeText(p.at) })}>▶ {timeText(p.at)}</button>}{' '}
+                {p.text} {mark?.(p)}
               </li>
             ))}
           </ul>

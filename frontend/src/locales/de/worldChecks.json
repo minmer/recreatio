@@ -80,8 +80,8 @@
       "fix": "Die App mischt die Möglichkeiten beim Zeigen (Lernende sehen diese Reihenfolge nicht), aber die gespeicherte Reihenfolge zeigt eine Gewohnheit des Autors und ist das, was Exporte, Ausdrucke und andere Werkzeuge lesen. Schreib die richtige Möglichkeit an wechselnde Stellen — keine Stelle mehr als 45 %."
     },
     "longConquest": {
-      "message": "Turm {name}: wer ihn gewinnen will, beantwortet {count} Fragen in einer Runde ({cards} Karten) — mehr als etwa {max} Fragengruppen entmutigen.",
-      "fix": "Stell Fragen, die dasselbe auf andere Weise fragen, in eine \"group\": eine Runde fragt eine Frage je Gruppe. Ein Turm hat etwa 8 bis {max} Gruppen; bleibt mehr übrig, teile ihn in zwei Türme."
+      "message": "Turm {name}: jede seiner {count} Fragengruppen einmal zu beantworten dauert etwa {minutes} min ({cards} Karten) — mehr als etwa {max} min ermüdet.",
+      "fix": "Prüfe zuerst \"time\" und \"difficulty\" seiner Fragen: 1 ist eine gewöhnliche Frage von etwa 30 Sekunden, und eine Frage ohne die beiden Zahlen zählt als 1. Stell dann Fragen, die dasselbe auf andere Weise fragen, in eine \"group\": sie zählt einmal. Dauert der Turm immer noch länger, teile ihn in zwei; richtig sind etwa 4 bis {max} min, gleich wie viele Fragen das sind."
     },
     "sameCount": {
       "message": "Turm {name}: in {count} von {total} Fragen mit mehreren richtigen Möglichkeiten sind es genau {right} — wer das merkt, muss nicht mehr nachdenken.",
@@ -688,7 +688,7 @@
         "one": "{count} Region der Karte hat keine Frage: {list}.",
         "other": "{count} Regionen der Karte haben keine Frage: {list}."
       },
-      "fix": "Gib jeder Region in settings.mapHints eine \"question\" (das erste: {path}): einen Satz, dessen Antwort ein Lernender wissen will und den ihre Türme zusammen beantworten, keine Überschrift. Oder lass die erste Geschichte der Region sie stellen (mapHints.stories[].question)."
+      "fix": "Gib jeder Region in settings.mapHints eine \"question\" (die erste: {path}), den Untertitel unter ihrem kurzen Titel: einen Satz, dessen Antwort ein Lernender wissen will und den ihre Türme zusammen beantworten, keine Überschrift. Oder lass die erste Geschichte der Region sie stellen (mapHints.stories[].question)."
     }
   },
   "scene": {

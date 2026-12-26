@@ -52,6 +52,13 @@ final class SmsSender {
     /** Wenn der Netzbetreiber nichts sagt: so gross darf eine MMS sein. */
     private static final int MMS_DEFAULT_MAX = 300 * 1024;
 
+    /** Das Telefon nahm die Zeile nicht in den Speicher — gesendet wurde nichts. */
+    static final class NotStored extends RuntimeException {
+        NotStored() {
+            super("not stored");
+        }
+    }
+
     private SmsSender() {
     }
 
@@ -102,6 +109,8 @@ final class SmsSender {
         ArrayList<String> pieces = sms.divideMessage(body);
         long thread = SmsStore.threadFor(context, Collections.singleton(address));
         Uri row = SmsStore.insertOutbox(context, address, body, sub, thread);
+        /* Wer nicht schreiben darf, bekommt eine Adresse ohne Zeile (…/0): eine Wysyłka könnte dann nicht sagen, was daraus wurde. */
+        if (report && (row == null || "0".equals(row.getLastPathSegment()))) throw new NotStored();
         if (row == null) throw new IllegalStateException("Nie udało się zapisać wiadomości.");
 
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

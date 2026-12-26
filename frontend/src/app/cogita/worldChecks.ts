@@ -36,6 +36,7 @@ import { landscapeImportWarnings } from './landscapeImport';
 import { isPredict, readUse, stepEntryOf } from './modes';
 import { questionCentre } from './questionCentre';
 import { choicesOf, formsOfField, noneRight, QUESTION_TYPES, showOf } from './questionTypes';
+import { questionWeight } from './rules';
 import { fieldsOf } from './schema';
 import { slideImportWarnings } from './slideLint';
 import { placeImportWarnings } from './placeImport';
@@ -244,8 +245,12 @@ function worldView(lib: CogitaLibrary): { id: string; kinds: string[] } | null {
   return null;
 }
 
-/** 2026-12-06 — wie viele Fragen ein Durchgang eines Turms höchstens fragen sollte (eine je Gruppe von Fassungen). */
-export const CONQUEST_MAX = 12;
+/**
+ * 2026-12-26 (owner, guide-good-world 1.3) — a tower is measured in time, not in the number of its questions: every unit (a group of
+ * variants, or a question without one) counts once with 30 seconds × "time" × "difficulty"; more than this many minutes is too long.
+ */
+const TOWER_MINUTES = 6;
+const QUESTION_MINUTES = 0.5;
 
 export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCheckReport {
   const findings: WorldFinding[] = [];
@@ -378,16 +383,25 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   }
 
   /* -- Türme: Schlüsselfragen, die längste und die Stelle der richtigen Möglichkeit (Fragen für eine Abstimmung gehören nicht hierher) -- */
-  const unitByKey = new Map(input.cards.map((c) => [c.key, unitOf(c)] as const));
+  const cardByKey = new Map(input.cards.map((c) => [c.key, c] as const));
   for (const place of world.places.values()) {
     const qs = [...new Set(place.cards.map(questionOfCard).filter((x): x is string => x !== undefined && byId.has(x) && isQuestion(x)))];
     if (qs.length === 0) continue;
     const tower = ref(place.id);
     const at = { entity: tower, tower };
     const core = place.cards.some((k) => world.cards.get(k)?.core === true);
-    /* 2026-12-06 (Fassungen, `variants.ts`) — ein Durchgang fragt eine Frage je Einheit (Gruppe oder Frage ohne Gruppe): mehr als CONQUEST_MAX ist zu viel. */
-    const asks = new Set(place.cards.map((k) => unitByKey.get(k) ?? k)).size;
-    if (asks > CONQUEST_MAX) add({ code: 'tower.longConquest', weight: 'should', message: t('worldChecks.tower.longConquest.message', { name: quoted(tower.label), count: asks, cards: place.cards.length, max: CONQUEST_MAX }), fix: t('worldChecks.tower.longConquest.fix', { max: CONQUEST_MAX }), ...at });
+    /* How long the tower takes: one question per unit (`variants.ts`), the mean of its variants. */
+    const units = new Map<string, number[]>();
+    for (const k of place.cards) {
+      const card = cardByKey.get(k);
+      const unit = card === undefined ? k : unitOf(card);
+      units.set(unit, [...(units.get(unit) ?? []), questionWeight(card)]);
+    }
+    const minutes = [...units.values()].reduce((sum, w) => sum + w.reduce((a, b) => a + b, 0) / w.length, 0) * QUESTION_MINUTES;
+    if (minutes > TOWER_MINUTES + 1e-6) {
+      const values = { name: quoted(tower.label), minutes: Math.max(TOWER_MINUTES + 1, Math.round(minutes)), count: units.size, cards: place.cards.length, max: TOWER_MINUTES };
+      add({ code: 'tower.longConquest', weight: 'should', message: t('worldChecks.tower.longConquest.message', values), fix: t('worldChecks.tower.longConquest.fix', { max: TOWER_MINUTES }), ...at });
+    }
     if (!core) add({ code: 'tower.noCore', weight: 'should', message: t('worldChecks.tower.noCore.message', { name: quoted(tower.label) }), fix: t('worldChecks.tower.noCore.fix'), ...at });
     /*
       2026-12-26 (1.4) — „Kilka z kilku": wie viele richtig sind. Gezählt werden Fragen, die immer alle Sätze zeigen (mit "show" wechselt

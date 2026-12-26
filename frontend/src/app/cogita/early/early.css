@@ -1,0 +1,15 @@
+/* 2026-12-26 — the question while a world loads (`EarlyQuestion.tsx`): in the place of the page, or in the card of the map's loading layer. */
+
+.cg-early-under:not([hidden]) { display: contents; }
+.cg-early-home { display: grid; justify-items: center; padding: var(--wk-space-4) 0; }
+.cg-early-home[hidden] { display: none; }
+.cg-early-home > .cg-early-node { width: min(100%, 40rem); }
+.cg-early { display: grid; gap: var(--wk-space-4); min-width: 0; }
+.cg-early-head { display: grid; gap: var(--wk-space-2); }
+.cg-early-head > .ui-load-bar { grid-area: auto; }
+.cg-early-title { margin: 0; font-weight: 600; }
+.cg-early-line { margin: 0; min-height: 1.4em; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.cg-early-go { justify-self: start; }
+.cg-early-foot { margin: 0; text-align: center; }
+/* The card of the map's layer grows for the question. */
+.ui-load-card.is-early { width: min(100%, 40rem); }

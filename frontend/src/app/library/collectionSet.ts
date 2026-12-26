@@ -20,7 +20,8 @@ import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 
 export const COLLECTION_SET_FORMAT = 'recreatio/collection-set';
-export const SET_PARTS = ['library', 'scriptorium', 'liturgy', 'knowledge'] as const;
+/** In the order they are saved within a circle: the knowledge base before the texts whose links point into it (2026-12-26). */
+export const SET_PARTS = ['library', 'knowledge', 'scriptorium', 'liturgy'] as const;
 export type SetPart = (typeof SET_PARTS)[number];
 /** The import format each part's document is checked and planned as (`importCheck/registry.ts`). */
 export const PART_FORMAT: Readonly<Record<SetPart, string>> = { library: 'library', scriptorium: 'scriptorium', liturgy: 'liturgy', knowledge: 'knowledge-base' };

@@ -80,8 +80,8 @@
       "fix": "The app shuffles the options when it shows them (learners do not see this order), but the stored order shows a habit of the author and is what exports, prints and other tools read. Vary where you write the correct option — no place more than 45 %."
     },
     "longConquest": {
-      "message": "Tower {name}: whoever wants to win it answers {count} questions in one round ({cards} cards) — more than about {max} question groups discourage.",
-      "fix": "Put questions that ask the same thing in another way into one \"group\": a round asks one question per group. A tower holds about 8 to {max} groups; if more things remain, split it into two towers."
+      "message": "Tower {name}: answering each of its {count} question groups once takes about {minutes} min ({cards} cards) — more than about {max} min tires.",
+      "fix": "First check \"time\" and \"difficulty\" of its questions: 1 is an ordinary question of about 30 seconds, and a question without the two numbers counts as 1. Then put questions that ask the same thing in another way into one \"group\": it counts once. If the tower still takes longer, split it into two; about 4 to {max} min are right, however many questions that is."
     },
     "sameCount": {
       "message": "Tower {name}: in {count} of {total} questions with several right options the number of right ones is {right} — whoever notices it no longer has to think.",
@@ -688,7 +688,7 @@
         "one": "{count} region of the map has no question: {list}.",
         "other": "{count} regions of the map have no question: {list}."
       },
-      "fix": "Give each region a \"question\" in settings.mapHints (the first one: {path}): one sentence a learner wants answered and that its towers answer together, not a heading. Or let the first story of the region raise it (mapHints.stories[].question)."
+      "fix": "Give each region a \"question\" in settings.mapHints (the first one: {path}), the subtitle beneath its short title: one sentence a learner wants answered and that its towers answer together, not a heading. Or let the first story of the region raise it (mapHints.stories[].question)."
     }
   },
   "scene": {

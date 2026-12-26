@@ -38,7 +38,6 @@
     "preview": "Show what goes where",
     "willCreate": "The collection is made in this area, with its belongs-to statement.",
     "liturgyLine": "The liturgy document, checked and saved as in the Liturgy import.",
-    "knowledgeApart": "A knowledge base part is imported in that base (format knowledge-base); this set import checks it but does not save it.",
     "othersRead": "other people read it",
     "onlyMe": "only I read it",
     "more": {
@@ -50,9 +49,85 @@
     "creating": "Making the collection „{name}” …",
     "reopen": "The collection „{name}” was made but is not open yet — run the import again.",
     "saved": "The set „{name}” is saved.",
-    "again": "Run the same import again: what is saved stays unchanged, the rest follows.",
     "undo": "Undo the last set import",
     "nothingToUndo": "No set import to undo here.",
-    "undone": "The set „{name}” is taken back."
+    "undone": "The set „{name}” is taken back.",
+    "planning": "Looking at what goes where …",
+    "starting": "The import begins …",
+    "nothingHere": "Nothing new, nothing to change.",
+    "nothingNew": "The set „{name}” is already complete here: no changes.",
+    "nothingToSave": "No changes",
+    "newMissing": {
+      "one": "{count} link lost its target since the preview ({list}). Look at the preview again.",
+      "other": "{count} links lost their target since the preview ({list}). Look at the preview again."
+    },
+    "stopped": "The import stopped: {reason} What is saved stays. Import the same set again and it goes on from here."
+  },
+  "part": {
+    "library": "Library",
+    "knowledge": "Knowledge base",
+    "scriptorium": "Scriptorium",
+    "liturgy": "Liturgy"
+  },
+  "knowledge": {
+    "wholeWorld": "\"wholeWorld\" is not used here: the import of a set deletes nothing in the knowledge base.",
+    "open": {
+      "one": "{count} change to existing knowledge needs your look and is not made here. Import this part in the knowledge base to decide.",
+      "other": "{count} changes to existing knowledge need your look and are not made here. Import this part in the knowledge base to decide."
+    },
+    "unnamed": {
+      "one": "{count} entry has no lasting name (\"topic/name\"): the next import cannot recognise it and would add it again.",
+      "other": "{count} entries have no lasting name (\"topic/name\"): the next import cannot recognise them and would add them again."
+    },
+    "publicArea": "This area is public, and a new knowledge base would be open to visitors at once. Choose an area that is not public, or make the base in this area yourself first."
+  },
+  "files": {
+    "notJson": "\"{name}\" is not valid JSON.",
+    "reading": "Reading the files …",
+    "add": "Add recordings or other files (now or later)",
+    "chosen": {
+      "one": "{count} file chosen, {size}",
+      "other": "{count} files chosen, {size}"
+    },
+    "goUp": {
+      "one": "{count} file is uploaded, {size}",
+      "other": "{count} files are uploaded, {size}"
+    },
+    "kept": {
+      "one": "{count} file is already there",
+      "other": "{count} files are already there"
+    },
+    "missing": {
+      "one": "{count} file is named but not chosen",
+      "other": "{count} files are named but not chosen"
+    },
+    "missingSays": "Add them above, or import now and choose the same set again later: only what is missing is uploaded.",
+    "missingLine": "Still missing: {path} ({title})",
+    "tooBig": "Too large, not uploaded: {path} ({size}, the limit is {limit})",
+    "nobody": {
+      "one": "{count} file is named nowhere and is not uploaded",
+      "other": "{count} files are named nowhere and are not uploaded"
+    }
+  },
+  "undo": {
+    "reading": "Looking for the last set import …",
+    "title": "Take back the import of „{name}”?",
+    "body": "New entries that go, with their files: {removes}. Entries that become as before: {restores}. Collections made by the import stay, empty.",
+    "confirm": "Take it back",
+    "later": {
+      "one": "{count} entry was changed after the import",
+      "other": "{count} entries were changed after the import"
+    },
+    "laterToo": "Take these back too",
+    "laterKeep": "Keep these",
+    "kept": {
+      "one": "{count} entry changed after the import was kept.",
+      "other": "{count} entries changed after the import were kept."
+    },
+    "closed": {
+      "one": "{count} collection of this import cannot be opened here now, so nothing was taken back.",
+      "other": "{count} collections of this import cannot be opened here now, so nothing was taken back."
+    },
+    "running": "Taking it back …"
   }
 }

@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { t } from '../core/i18n';
-import { useRemembered } from '../core/prefs';
+import { setValue, useRemembered, useRememberedAll } from '../core/prefs';
 import type { Who } from '../core/session';
 import { loadContacts, nameIndex, type Contact } from './contactStore';
 import { Phone, type Line } from './native';
@@ -26,8 +26,19 @@ import { openPhone } from './phoneContext';
 import { conversationKey } from './smsArchive';
 import { phoneHere } from './here';
 
+/*
+ * 2026-12-26 — jede Wahl steht für sich (`sms.line:<Gespräch>`, `sms.groupLine:<Gruppe>`; '' = keine). Vorher lagen alle in EINEM
+ * Text: wer auf zwei Geräten wählte, verlor die Wahl des anderen. Die alten Texte gelten weiter, bis jemand neu wählt.
+ */
 const GROUP_LINES = 'sms.groupLines';
 const THREAD_LINES = 'sms.threadLines';
+const GROUP_LINE = 'sms.groupLine:';
+const THREAD_LINE = 'sms.line:';
+
+/** Die Regeln: das Einzelne vor dem alten Text; eine leere heisst „keine". Rein. */
+export function joinRules(old: LineRules, own: LineRules): LineRules {
+  return Object.fromEntries(Object.entries({ ...old, ...own }).filter(([, key]) => key !== ''));
+}
 
 type LineRules = Readonly<Record<string, string>>;
 
@@ -48,8 +59,9 @@ export const lineKeyOf = (l: Pick<Line, 'number' | 'slot'>): string => {
   return k !== '' ? k : `sim:${l.slot}`;
 };
 
+/** Die Karte zu einer Regel. `sim:0` gilt weiter, wenn die Karte ihre Nummer erst später nennt (oder man sie einträgt). */
 export const findLine = (lines: readonly Line[], key: string | null | undefined): Line | null =>
-  key === null || key === undefined || key === '' ? null : lines.find((l) => lineKeyOf(l) === key) ?? null;
+  key === null || key === undefined || key === '' ? null : lines.find((l) => lineKeyOf(l) === key) ?? lines.find((l) => `sim:${l.slot}` === key) ?? null;
 
 export const lineName = (l: Pick<Line, 'name' | 'slot'>): string => (l.name.trim() !== '' ? l.name.trim() : `SIM ${l.slot + 1}`);
 
@@ -186,22 +198,38 @@ export function useContactIndex(who: Who | null): ReadonlyMap<string, Contact> {
 
 /** Die Regeln (am Konto) — lesen und ändern. */
 export function useLineRules() {
-  const [groupText, setGroupText] = useRemembered(GROUP_LINES, '{}');
-  const [threadText, setThreadText] = useRemembered(THREAD_LINES, '{}');
-  const groupRules = useMemo(() => readRules(groupText), [groupText]);
-  const threadRules = useMemo(() => readRules(threadText), [threadText]);
+  const [groupText, , ready] = useRemembered(GROUP_LINES, '{}');
+  const [threadText] = useRemembered(THREAD_LINES, '{}');
+  const groupOwn = useRememberedAll(GROUP_LINE);
+  const threadOwn = useRememberedAll(THREAD_LINE);
+  const groupRules = useMemo(() => joinRules(readRules(groupText), groupOwn), [groupText, groupOwn]);
+  const threadRules = useMemo(() => joinRules(readRules(threadText), threadOwn), [threadText, threadOwn]);
   /** Die Nummer einer Gruppe — `renamedFrom`: so hiess sie vorher (deren Regel fällt weg). */
   const setGroupRule = useCallback((group: string, key: string | null, renamedFrom?: string) => {
-    const next = { ...readRules(groupText) };
-    if (renamedFrom !== undefined && renamedFrom !== group) delete next[renamedFrom];
-    if (key === null) delete next[group]; else next[group] = key;
-    setGroupText(JSON.stringify(next));
-  }, [groupText, setGroupText]);
+    if (renamedFrom !== undefined && renamedFrom !== group) setValue(GROUP_LINE + renamedFrom, '');
+    setValue(GROUP_LINE + group, key ?? '');
+  }, []);
   const setThreadRule = useCallback((peers: readonly string[], key: string | null) => {
-    const next = { ...readRules(threadText) };
     const conversation = conversationKey(peers);
-    if (key === null) delete next[conversation]; else next[conversation] = key;
-    setThreadText(JSON.stringify(next));
-  }, [threadText, setThreadText]);
-  return { groupRules, threadRules, setGroupRule, setThreadRule };
+    if (conversation !== '') setValue(THREAD_LINE + conversation, key ?? '');
+  }, []);
+  return { groupRules, threadRules, setGroupRule, setThreadRule, ready };
+}
+
+/**
+ * Stehen die Regeln und wem sie gelten schon da? Ohne Konto (offline) und in den ersten Augenblicken nicht — dann gilt, was sich das
+ * Telefon für das Gespräch gemerkt hat (`Phone.threadSub`), und es wird ihm nichts Neues gesagt.
+ */
+export const rulesSettled = (who: Who | null, ready: boolean, groupRules: LineRules, contacts: ReadonlyMap<string, unknown>): boolean =>
+  who !== null && ready && (contacts.size > 0 || Object.keys(groupRules).length === 0);
+
+/** Die zuletzt geltende Karte eines Gesprächs, wie das Telefon sie kennt — `null`: keine eigene. */
+export function useHeldSub(threadId: string): number | null {
+  const [held, setHeld] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void Phone.threadSub({ threadId }).then((r) => { if (alive) setHeld(r.subId); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [threadId]);
+  return held;
 }

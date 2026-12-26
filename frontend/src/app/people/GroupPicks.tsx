@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 
+import { useAhead } from '../core/ahead';
 import { fmtDate, useT } from '../core/i18n';
-import { useGroups, type Groups } from './groupLoad';
+import { useOfficeRing } from '../forms/entrySubject';
+import { deskTask, useGroups, type Groups } from './groupLoad';
 import type { PeopleGroup } from './peopleGroups';
 import { groupPath } from './peoplePaths';
 
@@ -54,12 +56,21 @@ export function GroupCards({ all, now = null }: { all: Groups; now?: string | nu
   );
 }
 
+/** 2026-12-26 — the people of the groups opened last, ready before the tap (`core/preload.ts`): the last one, with „everything" three. */
+function useGroupsAhead({ groups, opened }: Groups): void {
+  const { ring } = useOfficeRing();
+  const last = (groups ?? []).filter((g) => opened.has(g.key)).slice(0, 3);
+  useAhead(() => (ring == null ? [] : last.flatMap((g, i) => g.forms.map((m) => deskTask(m.moduleId, ring, i === 0 ? 'light' : 'full')))), [ring, last.map((g) => g.key).join(',')]);
+}
+
 export function GroupPicks() {
   const t = useT();
+  const all = useGroups();
+  useGroupsAhead(all);
   return (
     <section className="wk-group-picks" aria-label={t('peopleGroup.groups')}>
       <h2 className="wk-h2">{t('peopleGroup.groups')}</h2>
-      <GroupCards all={useGroups()} />
+      <GroupCards all={all} />
     </section>
   );
 }

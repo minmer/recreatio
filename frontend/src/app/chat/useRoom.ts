@@ -10,6 +10,9 @@
  *   load        was gerade geholt wird, für die Tafel (`ui/LoadPanel.tsx`) — nur zu sehen, wenn es keine Abschrift gibt
  * </code>
  *
+ * <b>Das Frühere</b> (2026-12-26): wer „alles" im Voraus laden lässt (`core/preload.ts`), hat die Seiten davor bis zum Anfang schon da,
+ * versiegelt (`earlier.ts`); „früher" nimmt sie von dort. Sonst fragt es den Dienst, wie immer.
+ *
  * <b>`confirmed`</b>: der Dienst hat geantwortet, nicht die Abschrift. Erst dann gilt, bis wohin gelesen war; erst dann wird jemand
  * vorgestellt; und GESCHRIEBEN wird nur mit dem, was er sagte (`settled`): ein Schlüssel von gestern öffnet noch alles, aber versiegelt
  * wird unter dem jüngsten — sonst läse mit, wer inzwischen gegangen ist.
@@ -17,19 +20,23 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useAhead } from '../core/ahead';
 import { wasCopy, type From } from '../core/copies';
 import type { Ring } from '../core/keys';
 import { t } from '../core/i18n';
 import { Unreachable, WorkspaceError } from '../core/session';
 import type { Shown } from './ChatKit';
+import { earlierFrom, startEarlier, takeEarlier, type Earlier } from './earlier';
 import {
-  areaKeys, areaKeysFor, chatKeysOf, chatPath, deliverSeatKeys, keyHolderOf, lastMessages, loadChat, loadMessages, openMessage, openNames,
+  areaKeys, areaKeysFor, chatKeysOf, chatPath, deliverSeatKeys, keptRoom, keyHolderOf, lastMessages, loadChat, loadMessages, openMessage, openNames,
   type ChatDetail, type SealedMessage
 } from './chat';
 
 /** Eine volle Seite: es gibt wohl noch Früheres. */
 const PAGE = 60;
 const POLL_MS = 4000;
+/** So viel Früheres im Voraus auf einmal. */
+const EARLY = 200;
 
 /** Was beim Öffnen gerade geschieht. */
 export interface RoomLoad {
@@ -90,6 +97,10 @@ export function useRoom({ ring, chatId }: { readonly ring: Ring; readonly chatId
   /** Was nur die Abschrift zeigte: es weicht der Seite des Dienstes. */
   const onlyKept = useRef(new Set<string>());
   const now = useRef<RoomNow | null>(null);
+  /** Die Seiten davor, schon geholt. */
+  const early = useRef<Earlier>(startEarlier(null));
+  const [earlyPages, setEarlyPages] = useState(0);
+  const [visit] = useState(() => `${Date.now()}`);
 
   const open = useCallback(async (keys: ReadonlyMap<number, Uint8Array>, messages: readonly SealedMessage[], onOne?: () => void): Promise<Shown[]> =>
     Promise.all(messages.map(async (message) => {
@@ -162,7 +173,9 @@ export function useRoom({ ring, chatId }: { readonly ring: Ring; readonly chatId
   }, []);
 
   const pass = useCallback(async (from: From, alive: () => boolean): Promise<void> => {
-    const asked = [loadChat(chatId, from), lastMessages(chatId, from)] as const;
+    /* Von diesem Gerät: die letzte Seite, oder was im Voraus geladen wurde (`chatAhead.ts`). */
+    const kept = from === 'kept' ? keptRoom(chatId, (id) => ring.maySign(id)) : null;
+    const asked = kept !== null ? [kept.then((had) => had[0]), kept.then((had) => had[1])] as const : [loadChat(chatId, from), lastMessages(chatId, from)] as const;
     void asked[1].catch(() => undefined);
     const found = await asked[0];
     if (!alive()) return;
@@ -189,7 +202,7 @@ export function useRoom({ ring, chatId }: { readonly ring: Ring; readonly chatId
       place(opened);
     }
     setMore(total >= PAGE);
-  }, [chatId, open, place, take]);
+  }, [chatId, open, place, ring, take]);
 
   /* Das erste Bild: die Abschrift, und zugleich der Dienst. */
   useEffect(() => {
@@ -217,6 +230,7 @@ export function useRoom({ ring, chatId }: { readonly ring: Ring; readonly chatId
     const { messages, asOf: at } = await loadMessages(chatId, { changed: asOf.current });
     if (at !== undefined) asOf.current = at;
     if (messages.length === 0) return;
+    early.current = { ...early.current, messages: early.current.messages.map((m) => messages.find((one) => one.messageId === m.messageId) ?? m) };
     const opened = await open(held, messages);
     setShown((was) => (was ?? []).map((w) => opened.find((o) => o.message.messageId === w.message.messageId) ?? w));
   }, [chatId, open]);
@@ -254,11 +268,41 @@ export function useRoom({ ring, chatId }: { readonly ring: Ring; readonly chatId
   const earlier = useCallback(async () => {
     const first = shown?.[0];
     if (first === undefined) return;
+    const ready = takeEarlier(early.current, first.message.messageId, PAGE);
+    if (ready !== null) {
+      early.current = ready.rest;
+      const lying = await open(talk, ready.page);
+      setShown((was) => [...lying, ...(was ?? [])]);
+      setMore(ready.rest.messages.length > 0 || !ready.rest.end);
+      return;
+    }
     const { messages } = await loadMessages(chatId, { before: first.message.createdAt, beforeId: first.message.messageId });
     const opened = await open(talk, messages);
     setShown((was) => [...opened, ...(was ?? [])]);
     setMore(messages.length >= PAGE);
   }, [chatId, shown, talk, open]);
+
+  /* „Alles" im Voraus: eine Seite nach der anderen, bis zum Anfang — nur, wenn niemand wartet. */
+  const firstId = shown?.[0]?.message.messageId;
+  useAhead(() => {
+    const first = shown?.[0]?.message;
+    if (!confirmed || !more || first === undefined) return [];
+    if (early.current.at !== first.messageId) early.current = startEarlier(first.messageId);
+    const at = early.current;
+    const before = earlierFrom(at, first);
+    if (before === null) return [];
+    return [{
+      key: `chat-earlier:${chatId}:${visit}:${before.messageId}`, kind: 'data', when: 'idle', least: 'full',
+      run: async () => {
+        const { messages } = await loadMessages(chatId, { before: before.createdAt, beforeId: before.messageId, limit: EARLY });
+        /* Inzwischen wurde anders weitergelesen: diese Seite passt nicht mehr davor. */
+        const was = early.current;
+        if ((was.messages[0]?.messageId ?? was.at) !== before.messageId) return;
+        early.current = { ...was, messages: [...messages, ...was.messages], end: messages.length < EARLY };
+        setEarlyPages((n) => n + 1);
+      }
+    }];
+  }, [chatId, confirmed, more, firstId, earlyPages]);
 
   return { chat, area, talk, names, shown, setShown, more, failed, unreadAfter, confirmed, load, look, settled, earlier, pullChanged };
 }

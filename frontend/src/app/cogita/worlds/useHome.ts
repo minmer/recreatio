@@ -42,7 +42,7 @@ export function useAdditions(lib: Pick<CogitaLibrary, 'libraryId'>, me: Pick<Me,
       const ask = async (id: string): Promise<void> => { const n = await nearOf({ me }, id).catch(() => null); if (n === null) kept.delete(id); else kept.set(id, n); say(); };
       /* What was an addition when this device last looked is asked at once; what it never saw, when nobody waits. */
       for (const n of additionsOf(here, kept.values())) void ask(n.libraryId);
-      if (alive && unknown.length > 0) ahead(unknown.map((id) => ({ key: `home:${here}:${id}`, kind: 'data' as const, when: 'idle' as const, run: () => ask(id) })));
+      if (alive && unknown.length > 0) ahead(unknown.map((id) => ({ key: `home:${here}:${id}`, kind: 'data' as const, when: 'soon' as const, run: () => ask(id) })));
     }).catch(() => undefined);
     return () => { alive = false; off(); };
   }, [here, me]);

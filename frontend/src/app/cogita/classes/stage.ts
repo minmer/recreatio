@@ -43,16 +43,24 @@ export function useStage(id: string, wants: boolean, at: number): boolean {
 /**
  * 2026-12-26 — OVER A WHOLE PAGE TOO: a pupil's map fills the screen as a place of the stage, and what the class is shown is drawn in the
  * page behind it. `over`: it lies on top, the places of the page under it; a place opened from inside it (`InClassOver`) over it again.
- * `call`: only its line at the foot is seen over the map. `null`: nothing.
+ * `call`: only its line at the foot is seen over the map. `null`: nothing. Esc in it never closes the map under it: the stage looks a
+ * moment later whether someone used the key (`stageStore.ts` listen).
  */
 export function useOverPage(how: 'over' | 'call' | null): void {
   useLayoutEffect(() => (how === null ? undefined : liftApp(how)), [how]);
   useLayoutEffect(() => {
     if (how !== 'over') return undefined;
     const cls = document.documentElement.classList;
-    const say = () => { const l = stageEntries(); cls.toggle('wk-app-inner', l[l.length - 1]?.spec.inLesson === true); };
+    /* The stage under it is out of reach for the keyboard too. */
+    const reach = (on: boolean) => document.querySelector('.wk-stage-host')?.toggleAttribute('inert', !on);
+    const say = () => { const l = stageEntries(), inner = l[l.length - 1]?.spec.inLesson === true; cls.toggle('wk-app-inner', inner); reach(inner); };
     say();
     const off = subscribeStage(say);
-    return () => { off(); cls.remove('wk-app-inner'); };
+    /* Whoever hears the key last marks it as used: the lesson's own listeners have had it by then. */
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !cls.contains('wk-app-inner')) window.addEventListener('keydown', (x) => { if (x === e) x.preventDefault(); }, { once: true });
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => { off(); window.removeEventListener('keydown', esc, true); cls.remove('wk-app-inner'); reach(true); };
   }, [how]);
 }

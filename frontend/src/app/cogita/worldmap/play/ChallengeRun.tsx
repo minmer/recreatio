@@ -597,7 +597,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
   /* Escape = the back button (a moment showing takes it first: it skips). */
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || endRef.current !== null || busy.current) return;
+      if (ev.key !== 'Escape' || ev.defaultPrevented || underLesson() || endRef.current !== null || busy.current) return;
       ev.preventDefault();
       leave();
     };
@@ -684,13 +684,16 @@ export function ChallengeMoment(p: { readonly moment: MapMoment; readonly onEnd:
     : <MomentLine moment={p.moment} onEnd={p.onEnd} quiet={p.quiet === true || p.moment.behind === true} />;
 }
 
+/** 2026-12-26 — a lesson lies over the whole page (`classes/stage.ts` useOverPage): its keys are not for the run under it. */
+const underLesson = (): boolean => document.querySelector('.wk-stage-host[inert]') !== null;
+
 function MomentLine({ moment, onEnd, quiet = false }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean }) {
   const t = useT();
   const keys = moment.behind !== true;
   useEffect(() => {
     if (!keys) return undefined;
     const onKey = (ev: KeyboardEvent): void => {
-      if (ev.defaultPrevented) return;
+      if (ev.defaultPrevented || underLesson()) return;
       if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onEnd('continue'); }
     };
     window.addEventListener('keydown', onKey);
@@ -725,7 +728,7 @@ function ChoicePanel({ offer, line, onEnd, onChoice }: { readonly offer: ChoiceO
   useEffect(() => { head.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
-      if (ev.defaultPrevented || ev.key !== 'Escape') return;
+      if (ev.defaultPrevented || underLesson() || ev.key !== 'Escape') return;
       ev.preventDefault();
       onEnd('leave');
     };

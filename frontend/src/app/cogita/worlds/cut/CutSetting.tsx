@@ -13,7 +13,7 @@ import { unfinished } from './records';
 /** The word of the page's address: `ustawienia/podzial`. */
 export const CUT_WORD = 'podzial';
 /** THE SWITCH: off = no card in the settings and no page behind the address, until a fresh review has said that nobody loses anything by a cut. */
-export const CUT_ON: boolean = false;
+export const CUT_ON: boolean = true;
 export const cuttable = (lib: CogitaLibrary): boolean => {
   const map = baseWorldViewOf(lib);
   const data = lib.docs('view').find((v) => v.id === map)?.data as { readonly landscape?: { readonly style?: string } } | undefined;

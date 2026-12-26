@@ -86,8 +86,8 @@
       "fix": "Aplikacja tasuje odpowiedzi przy pokazywaniu (uczący się nie widzą tej kolejności), ale zapisana kolejność zdradza nawyk autora i to ją czytają eksporty, wydruki i inne narzędzia. Zapisuj poprawną odpowiedź na różnych miejscach — żadne miejsce ponad 45 %."
     },
     "longConquest": {
-      "message": "Wieża {name}: kto chce ją zdobyć, odpowiada w jednej rundzie na {count} pytań ({cards} kart) — więcej niż około {max} grup pytań zniechęca.",
-      "fix": "Pytania, które pytają o to samo inaczej, umieść w jednej \"group\": runda zadaje jedno pytanie z każdej grupy. Wieża ma około 8 do {max} grup; jeśli zostaje więcej, podziel ją na dwie wieże."
+      "message": "Wieża {name}: jedna odpowiedź na każdą z jej grup pytań (razem {count}, kart: {cards}) zajmuje około {minutes} min — więcej niż około {max} min męczy.",
+      "fix": "Najpierw sprawdź \"time\" i \"difficulty\" jej pytań: 1 to zwykłe pytanie na około 30 sekund, a pytanie bez tych dwóch liczb liczy się jako 1. Potem pytania, które pytają o to samo inaczej, umieść w jednej \"group\": liczy się raz. Jeśli wieża nadal trwa dłużej, podziel ją na dwie; dobre jest około 4 do {max} min, bez względu na to, ile to pytań."
     },
     "sameCount": {
       "message": "Wieża {name}: w {count} z {total} pytań z kilkoma poprawnymi możliwościami poprawnych jest dokładnie {right} — kto to zauważy, nie musi już myśleć.",
@@ -708,7 +708,7 @@
         "many": "{count} regionów mapy nie ma pytania: {list}.",
         "other": "{count} regionu mapy nie ma pytania: {list}."
       },
-      "fix": "Daj każdemu regionowi \"question\" w settings.mapHints (pierwszy: {path}): jedno zdanie, na które uczący się chce znać odpowiedź i na które odpowiadają razem jego wieże, nie nagłówek. Albo niech postawi je pierwsza opowieść regionu (mapHints.stories[].question)."
+      "fix": "Daj każdemu regionowi \"question\" w settings.mapHints (pierwszy: {path}), podtytuł pod jego krótkim tytułem: jedno zdanie, na które uczący się chce znać odpowiedź i na które odpowiadają razem jego wieże, nie nagłówek. Albo niech postawi je pierwsza opowieść regionu (mapHints.stories[].question)."
     }
   },
   "scene": {

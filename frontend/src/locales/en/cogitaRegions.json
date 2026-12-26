@@ -208,7 +208,6 @@
     },
     "towerDone": "{name}: conquered",
     "ready": "ready for a challenge",
-    "minutes": "about {time}",
     "smaller": {
       "one": "or first {count} smaller one below",
       "other": "or first {count} smaller ones below"
@@ -235,10 +234,6 @@
     },
     "road": "Road: {name}",
     "start": "Start — the world begins here",
-    "time": {
-      "min": "{count} min",
-      "hours": "{count} h"
-    },
     "hub": "Hub of {name}: {done} of {total} conquered",
     "lose": {
       "left": {
@@ -271,8 +266,8 @@
   },
   "battle": {
     "size": {
-      "one": "{size}: about {count} question, about {time}.",
-      "other": "{size}: about {count} questions, about {time}."
+      "one": "{size}: about {count} question.",
+      "other": "{size}: about {count} questions."
     },
     "smaller": {
       "one": "Or first {count} smaller tower below it.",
@@ -281,8 +276,8 @@
     "none": "Conquered — nothing is missing.",
     "helpers": "Below it: {full} conquered · {half} begun · {hollow} untouched.",
     "questions": {
-      "one": "About {count} question, about {time}.",
-      "other": "About {count} questions, about {time}."
+      "one": "About {count} question.",
+      "other": "About {count} questions."
     }
   },
   "prereq": {
@@ -302,7 +297,6 @@
     "finished": "You have walked it to the end"
   },
   "box": {
-    "about": "about {time}",
     "helpsFirst": "first: {name}",
     "regionDone": "Conquered",
     "foundations": "Its foundations are still missing — you can go in anyway.",
@@ -315,7 +309,7 @@
       "other": "{count} regions are now easier to reach"
     },
     "nextStep": "Next step",
-    "pathTo": "To {name} · about {time}",
+    "pathTo": "To {name}",
     "pathStart": "From the start",
     "go": "Go",
     "listen": "Listen",

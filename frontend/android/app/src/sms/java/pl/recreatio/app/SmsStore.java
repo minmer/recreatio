@@ -283,7 +283,7 @@ final class SmsStore {
      * Nur als SMS-App des Telefons (sonst darf sie nicht schreiben). Gibt zurück, wie viele gingen.
      */
     static int ungroup(Context context) {
-        if (!context.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(context))) return 0;
+        if (!DefaultSms.mayWrite(context)) return 0;
         ContentResolver cr = context.getContentResolver();
         List<Long> groups = new ArrayList<>();
         try (Cursor c = cr.query(CONVERSATIONS, new String[] { "_id", "recipient_ids" }, null, null, null)) {

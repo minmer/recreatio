@@ -24,7 +24,33 @@ import { toast } from '../ui/dialogs';
 const FILE_LISTS: ReadonlySet<string> = new Set(['files', 'tracks']);
 
 const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
-const linesOf = (items: readonly Record<string, unknown>[]): string => items.map((i) => str(i, 'text')).filter((x) => x !== '').join('\n');
+/** How an item reads as one line of the form: its words, else its name. Items without either are kept, unseen. */
+const wordKey = (item: Record<string, unknown>): 'text' | 'label' | 'title' | 'term' | null =>
+  (['text', 'label', 'title', 'term'] as const).find((k) => str(item, k).trim() !== '') ?? null;
+const lineOf = (item: Record<string, unknown>): string => { const k = wordKey(item); return k === null ? '' : str(item, k).replace(/\s*\n\s*/g, ' ').trim(); };
+const linesOf = (items: readonly Record<string, unknown>[]): string => items.map(lineOf).filter((x) => x !== '').join('\n');
+
+/**
+ * 2026-12-26 — THE LINES BACK INTO ITEMS, LOSING NOTHING: a line that reads as before is the item it was (with its moment, its answer, its
+ * file); a line that stands where one stood is that item with new words; a new line is a new item; items that do not show as a line stay.
+ */
+export function itemsFromLines(key: string, before: readonly Record<string, unknown>[], text: string): Record<string, unknown>[] {
+  const shown = before.filter((i) => lineOf(i) !== '');
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  const left = new Set(shown);
+  const same = lines.map((l) => { const hit = [...left].find((i) => lineOf(i) === l); if (hit !== undefined) left.delete(hit); return hit; });
+  const ids = new Set(before.map((i) => str(i, 'id')));
+  const fresh = (): string => { for (let n = 1; ; n += 1) if (!ids.has(`q${n}`)) { ids.add(`q${n}`); return `q${n}`; } };
+  const out = lines.map((l, i) => {
+    const hit = same[i];
+    if (hit !== undefined) return hit;
+    /* the same number of lines: the one at this place was reworded */
+    const was = lines.length === shown.length && left.has(shown[i]!) ? shown[i]! : undefined;
+    if (was !== undefined) { left.delete(was); return { ...was, [wordKey(was)!]: l }; }
+    return key === 'questions' ? { id: fresh(), text: l } : key === 'terms' ? { term: l } : key === 'materials' ? { label: l } : { text: l };
+  });
+  return [...out, ...before.filter((i) => lineOf(i) === '')];
+}
 
 /** The page of a thing that lies elsewhere. Not in a set (or the other one is not wider): only the way there, as before. */
 export function ThingElsewhere({ store, library, entryId, homeId, elsewhere, openThere }: {
@@ -76,6 +102,8 @@ export function AdditionEditor({ store, library, thing }: { store: LibraryStore;
   const [items, setItems] = useState<Record<string, Record<string, unknown>[]>>(start.items);
   const [fill, setFill] = useState<Record<string, unknown>>(start.fill);
   const [note, setNote] = useState(start.note);
+  /** The lines as they are being typed, per list (an empty line in the middle of typing stays). */
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const places = placesOf(thing);
   const data = (): EntryData => additionData(thing.id, { fields, items, fill, note });
@@ -116,8 +144,8 @@ export function AdditionEditor({ store, library, thing }: { store: LibraryStore;
       {table.items.filter((k) => !FILE_LISTS.has(k)).map((key) => (
         <label key={key} className="wk-field">
           <span className="wk-label">{label(key)} · {t('circles.addition.onePerLine')}</span>
-          <textarea className="wk-input" rows={3} value={linesOf(items[key] ?? [])}
-            onChange={(e) => setItems({ ...items, [key]: e.target.value.split('\n').map((line, i) => (key === 'questions' ? { id: `q${i + 1}`, text: line } : { text: line })).filter((x) => x.text.trim() !== '') })}
+          <textarea className="wk-input" rows={3} value={typed[key] ?? linesOf(items[key] ?? [])}
+            onChange={(e) => { setTyped({ ...typed, [key]: e.target.value }); setItems({ ...items, [key]: itemsFromLines(key, start.items[key] ?? [], e.target.value) }); }}
             data-addition-items={key} />
         </label>
       ))}

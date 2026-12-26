@@ -150,6 +150,7 @@
     "now": "now",
     "at": "at a chosen time",
     "from": "From number",
+    "fromOwn": "The number chosen for the person or their group, otherwise {name}",
     "sum": {
       "one": "{count} message, finished at about: {end}.",
       "other": "{count} messages, finished at about: {end}."
@@ -183,8 +184,11 @@
     }
   },
   "linked": {
-    "title": "Form entries with this number",
-    "of": "Form entries: {number}",
+    "title": "Groups and form entries with this number",
+    "of": "Connections: {number}",
+    "groups": "Groups",
+    "entries": "Form entries",
+    "inGroups": "Groups: {names}",
     "count": {
       "one": "{count} form entry",
       "other": "{count} form entries"

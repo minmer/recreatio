@@ -38,7 +38,6 @@
     "preview": "Pokaż, co dokąd trafia",
     "willCreate": "Zbiór powstanie w tym obszarze, z deklaracją przynależności.",
     "liturgyLine": "Dokument liturgii, sprawdzany i zapisywany jak w imporcie Liturgii.",
-    "knowledgeApart": "Część bazy wiedzy importuje się w tej bazie (format knowledge-base); ten import zestawu ją sprawdza, ale nie zapisuje.",
     "othersRead": "czytają to inni",
     "onlyMe": "czytam tylko ja",
     "more": {
@@ -52,9 +51,107 @@
     "creating": "Tworzę zbiór „{name}” …",
     "reopen": "Zbiór „{name}” powstał, ale nie jest jeszcze otwarty — uruchom import jeszcze raz.",
     "saved": "Zestaw „{name}” zapisany.",
-    "again": "Uruchom ten sam import jeszcze raz: zapisane zostaje bez zmian, reszta dojdzie.",
     "undo": "Cofnij ostatni import zestawu",
     "nothingToUndo": "Nie ma tu importu zestawu do cofnięcia.",
-    "undone": "Zestaw „{name}” cofnięty."
+    "undone": "Zestaw „{name}” cofnięty.",
+    "planning": "Sprawdzam, co dokąd trafi…",
+    "starting": "Import się zaczyna…",
+    "nothingHere": "Nic nowego, nic do zmiany.",
+    "nothingNew": "Zestaw „{name}” jest tu już kompletny: bez zmian.",
+    "nothingToSave": "Bez zmian",
+    "newMissing": {
+      "one": "{count} odnośnik stracił cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz.",
+      "few": "{count} odnośniki straciły cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz.",
+      "many": "{count} odnośników straciło cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz.",
+      "other": "{count} odnośnika straciło cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz."
+    },
+    "stopped": "Import się zatrzymał: {reason} To, co zapisane, zostaje. Zaimportuj ten sam zestaw jeszcze raz, a import ruszy od tego miejsca."
+  },
+  "part": {
+    "library": "Biblioteka",
+    "knowledge": "Baza wiedzy",
+    "scriptorium": "Skryptorium",
+    "liturgy": "Liturgia"
+  },
+  "knowledge": {
+    "wholeWorld": "„wholeWorld” tu nie działa: import zestawu niczego nie usuwa z bazy wiedzy.",
+    "open": {
+      "one": "{count} zmiana istniejącej wiedzy wymaga Twojej decyzji i nie zostanie tu wykonana. Zaimportuj tę część w bazie wiedzy, aby zdecydować.",
+      "few": "{count} zmiany istniejącej wiedzy wymagają Twojej decyzji i nie zostaną tu wykonane. Zaimportuj tę część w bazie wiedzy, aby zdecydować.",
+      "many": "{count} zmian istniejącej wiedzy wymaga Twojej decyzji i nie zostanie tu wykonanych. Zaimportuj tę część w bazie wiedzy, aby zdecydować.",
+      "other": "{count} zmiany istniejącej wiedzy wymagają Twojej decyzji i nie zostaną tu wykonane. Zaimportuj tę część w bazie wiedzy, aby zdecydować."
+    },
+    "unnamed": {
+      "one": "{count} wpis nie ma stałej nazwy („temat/nazwa”): następny import go nie rozpozna i dodałby go jeszcze raz.",
+      "few": "{count} wpisy nie mają stałej nazwy („temat/nazwa”): następny import ich nie rozpozna i dodałby je jeszcze raz.",
+      "many": "{count} wpisów nie ma stałej nazwy („temat/nazwa”): następny import ich nie rozpozna i dodałby je jeszcze raz.",
+      "other": "{count} wpisu nie ma stałej nazwy („temat/nazwa”): następny import ich nie rozpozna i dodałby je jeszcze raz."
+    },
+    "publicArea": "Ten obszar jest publiczny, więc nowa baza wiedzy byłaby od razu otwarta dla gości. Wybierz obszar niepubliczny albo najpierw sam utwórz bazę w tym obszarze."
+  },
+  "files": {
+    "notJson": "„{name}” nie jest poprawnym plikiem JSON.",
+    "reading": "Czytam pliki…",
+    "add": "Dodaj nagrania lub inne pliki (teraz albo później)",
+    "chosen": {
+      "one": "Wybrano {count} plik, {size}",
+      "few": "Wybrano {count} pliki, {size}",
+      "many": "Wybrano {count} plików, {size}",
+      "other": "Wybrano {count} pliku, {size}"
+    },
+    "goUp": {
+      "one": "{count} plik zostanie przesłany, {size}",
+      "few": "{count} pliki zostaną przesłane, {size}",
+      "many": "{count} plików zostanie przesłanych, {size}",
+      "other": "{count} pliku zostanie przesłane, {size}"
+    },
+    "kept": {
+      "one": "{count} plik już jest",
+      "few": "{count} pliki już są",
+      "many": "{count} plików już jest",
+      "other": "{count} pliku już jest"
+    },
+    "missing": {
+      "one": "{count} plik jest wymieniony, ale nie został wybrany",
+      "few": "{count} pliki są wymienione, ale nie zostały wybrane",
+      "many": "{count} plików jest wymienionych, ale nie zostało wybranych",
+      "other": "{count} pliku jest wymienione, ale nie zostało wybrane"
+    },
+    "missingSays": "Dodaj je powyżej albo zaimportuj teraz i później wybierz ten sam zestaw jeszcze raz: przesłane zostanie tylko to, czego brakuje.",
+    "missingLine": "Nadal brakuje: {path} ({title})",
+    "tooBig": "Za duży, nie zostanie przesłany: {path} ({size}, limit to {limit})",
+    "nobody": {
+      "one": "{count} plik nie jest nigdzie wymieniony i nie zostanie przesłany",
+      "few": "{count} pliki nie są nigdzie wymienione i nie zostaną przesłane",
+      "many": "{count} plików nie jest nigdzie wymienionych i nie zostanie przesłanych",
+      "other": "{count} pliku nie jest nigdzie wymienione i nie zostanie przesłane"
+    }
+  },
+  "undo": {
+    "reading": "Szukam ostatniego importu zestawu…",
+    "title": "Cofnąć import „{name}”?",
+    "body": "Nowe wpisy, które znikną razem z plikami: {removes}. Wpisy, które wrócą do poprzedniego stanu: {restores}. Zbiory utworzone przez import zostaną, puste.",
+    "confirm": "Cofnij",
+    "later": {
+      "one": "{count} wpis zmieniono po imporcie",
+      "few": "{count} wpisy zmieniono po imporcie",
+      "many": "{count} wpisów zmieniono po imporcie",
+      "other": "{count} wpisu zmieniono po imporcie"
+    },
+    "laterToo": "Cofnij także te",
+    "laterKeep": "Te zostaw",
+    "kept": {
+      "one": "Został {count} wpis zmieniony po imporcie.",
+      "few": "Zostały {count} wpisy zmienione po imporcie.",
+      "many": "Zostało {count} wpisów zmienionych po imporcie.",
+      "other": "Zostało {count} wpisu zmienionego po imporcie."
+    },
+    "closed": {
+      "one": "{count} zbioru z tego importu nie da się teraz otworzyć, więc niczego nie cofnięto.",
+      "few": "{count} zbiorów z tego importu nie da się teraz otworzyć, więc niczego nie cofnięto.",
+      "many": "{count} zbiorów z tego importu nie da się teraz otworzyć, więc niczego nie cofnięto.",
+      "other": "{count} zbioru z tego importu nie da się teraz otworzyć, więc niczego nie cofnięto."
+    },
+    "running": "Cofam…"
   }
 }

@@ -52,7 +52,13 @@ final class Lines {
             int subId = info.getSubscriptionId();
             String known = numberOf(context, subs, info);
             String typed = own.getString("sub:" + subId, null);
-            String number = known != null ? known : typed;
+            /*
+             * 2026-12-26 — manchmal nennt das Telefon die Nummer eine Weile nicht (nach dem Einschalten, ohne Netz). Die Wahl
+             * „von dieser Nummer" hängt an ihr: dann gilt die zuletzt genannte, sonst schiene die Wahl vergessen.
+             */
+            String seen = own.getString("seen:" + subId, null);
+            if (known != null && !known.equals(seen)) own.edit().putString("seen:" + subId, known).apply();
+            String number = known != null ? known : typed != null ? typed : seen;
             out.put(new JSONObject()
                     .put("subId", subId)
                     .put("slot", info.getSimSlotIndex())

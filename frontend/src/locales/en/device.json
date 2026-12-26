@@ -65,8 +65,8 @@
   },
   "storage": {
     "title": "Storage on this device",
-    "sub": "Copies for fast opening, worlds without the internet",
-    "searchHint": "offline copies space cache clear without internet",
+    "sub": "Loading ahead, copies for fast opening, worlds without the internet",
+    "searchHint": "offline copies space cache clear without internet preload loading ahead data",
     "lede": "Recreatio keeps encrypted copies here so that it opens at once and still shows something without the internet. Signing out removes them.",
     "strict": "This device keeps no copies, because your key is not kept here either. You can change this in <a>Security and keys</a>.",
     "worlds": "Worlds on this device",
@@ -89,5 +89,21 @@
     "awayByWorld": "On, because a world is kept on this device.",
     "awayPrice": "The device then checks your password itself. Someone who has your device and gets into its storage could try out passwords there — choose a long one.",
     "awayFailed": "This could not be changed. Check your internet connection."
+  },
+  "preload": {
+    "title": "Loading ahead",
+    "lede": "Recreatio can load things before you open them, so that they are there at once. It does this only while nothing else is loading. This setting applies to this device.",
+    "off": {
+      "title": "Off",
+      "text": "Everything is loaded when you open it. Uses the least data."
+    },
+    "light": {
+      "title": "A little",
+      "text": "The last messages of every conversation, the next days in the calendar and the group you opened last."
+    },
+    "full": {
+      "title": "Everything",
+      "text": "Whole conversations, more days in the calendar and the forms of your groups. Uses the most data; best with Wi-Fi."
+    }
   }
 }

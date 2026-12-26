@@ -14,6 +14,7 @@ import { clearCopies, copiesSize } from '../core/copies';
 import { rich, useT } from '../core/i18n';
 import { tidyFiles } from '../core/keptFiles';
 import { useMe } from '../core/me';
+import { PRELOAD_MODES, setPreloadMode, usePreloadMode } from '../core/preload';
 import { useOffline } from '../core/reach';
 import { keepsKey, type Who } from '../core/session';
 import { viewPath } from '../routes';
@@ -21,10 +22,30 @@ import { useCrumbs } from '../shell/crumbTrail';
 import { toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
+import { Choice } from './Choice';
 
 const marks = { a: (s: string, key: number) => <a key={key} className="wk-link" href={viewPath('account', 'bezpieczenstwo')}>{s}</a> };
 
 interface Room { readonly answers: number; readonly files: number; readonly all: number | null }
+
+/** 2026-12-26 (owner) — how much is loaded before it is opened (`core/preload.ts`), here on this device; without a choice: nothing. */
+function PreloadChoice() {
+  const t = useT();
+  const mode = usePreloadMode();
+  return (
+    <section className="wk-box" aria-labelledby="storage-preload">
+      <div className="wk-box-head"><h2 className="wk-box-title" id="storage-preload">{t('device.preload.title')}</h2></div>
+      <div className="wk-box-body">
+        <p>{t('device.preload.lede')}</p>
+        <div className="ui-choices" role="radiogroup" aria-labelledby="storage-preload">
+          {PRELOAD_MODES.map((one) => (
+            <Choice key={one} name="preload" chosen={mode === one} title={t(`device.preload.${one}.title`)} onPick={() => setPreloadMode(one)}>{t(`device.preload.${one}.text`)}</Choice>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function StoragePage({ who }: { who: Who }) {
   const t = useT();
@@ -77,6 +98,8 @@ export function StoragePage({ who }: { who: Who }) {
   return (
     <div className="wk-narrow ui-page" data-storage="kept">
       <PageHeader title={t('device.storage.title')} meta={t('device.storage.lede')} />
+
+      <PreloadChoice />
 
       {me !== null && <KeptWorlds who={who} me={me} droppable />}
       {worlds !== null && worlds.length === 0 && (
