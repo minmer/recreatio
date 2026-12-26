@@ -9,6 +9,7 @@
 import type { MediaRef } from '../../cogita/schema';
 import type { EditList, Tier, TrackRole } from '../dsp/types';
 import type { TrackChain, BusChain } from '../dsp/mix/types';
+import type { Learned, PrefKey } from '../dsp/regie/types';
 
 /** The entry kinds of a studio. */
 export const SESSION = 'session';
@@ -18,6 +19,8 @@ export const MIX = 'mix';
 export const VOICE = 'voice';
 /** The saved undo/redo history of a take, one per take (`store/history.ts`). */
 export const HISTORY = 'history';
+/** 2026-12-26 — What the control room keeps about a track, one per track (`store/review.ts`). */
+export const REVIEW = 'review';
 /** 2026-12-25 — A copy of one file of the model registry (a model's or ONNX Runtime's), so every device of the account loads it from here. */
 export const MODEL = 'model';
 
@@ -202,4 +205,119 @@ export interface VoiceDoc {
   /** Preferred macro strengths 0..1. */
   readonly strengths: { readonly center: number; readonly drift: number; readonly timing: number; readonly leveling: number };
   readonly takes: number;
+  /** The studio's own singer: learns for every track that names no profile (`store/review.ts` `learningVoice`). */
+  readonly singer?: boolean;
+  /** 2026-12-26 — What the control room learned from the singer's answers. */
+  readonly learned?: Learned;
+}
+
+/* -- The control room's document of a track ---------------------------------------------------------------------------------- */
+
+/** What the singer heard at a mark. */
+export const CHIPS = ['high', 'low', 'early', 'late', 'tone', 'word', 'noise', 'artefact', 'loud', 'soft'] as const;
+export type Chip = (typeof CHIPS)[number];
+
+/** A press of the listening pass: when, the phrase, and the note it was about. */
+export interface ReviewMark {
+  readonly kind: 'wrong' | 'beautiful';
+  /** Session time heard at the press. */
+  readonly at: number;
+  readonly made: string;
+  /** The phrase, session s. */
+  readonly from: number;
+  readonly to: number;
+  readonly take?: string;
+  readonly note?: string;
+  readonly chips?: readonly Chip[];
+  /** `fixed`: a remedy was taken · `left`: stays as it is · `again`: on the retake list. */
+  readonly state: 'open' | 'fixed' | 'left' | 'again';
+}
+
+/** One of the two versions of a question: a take, its corrections (0: as sung … 1: as proposed; absent: as it is), another cut. */
+export interface VersionRef {
+  readonly take: string;
+  readonly strength?: number;
+  readonly cut?: number;
+}
+
+export type QuestionKind = 'take' | 'edit' | 'strength' | 'cut';
+
+/** An answer: the place, the two versions, how they differ (1 − 2), the choice and what else was heard. */
+export interface ReviewAnswer {
+  readonly from: number;
+  readonly to: number;
+  readonly kind: QuestionKind;
+  readonly a: VersionRef;
+  readonly b: VersionRef;
+  readonly diff: Readonly<Record<PrefKey, number>>;
+  readonly choice: 'a' | 'b' | 'same' | 'neither';
+  readonly context: 'alone' | 'choir';
+  readonly made: string;
+}
+
+/** A phrase no automatic step touches: chosen by the singer, or kept because it is beautiful. */
+export interface ReviewLock {
+  readonly from: number;
+  readonly to: number;
+  readonly by: 'chosen' | 'kept';
+  readonly made: string;
+}
+
+/** A place to sing again: what and how (words under `cantoriumRegie.retake.reason`). */
+export interface ReviewRetake {
+  readonly from: number;
+  readonly to: number;
+  /** `me`: asked for by the singer; `analysis`: weak in every take. */
+  readonly by: 'me' | 'analysis';
+  readonly state: 'open' | 'done' | 'dropped';
+  readonly reason: { readonly key: string; readonly note?: number; readonly values?: Readonly<Record<string, number>> };
+  readonly rounds: number;
+  readonly made: string;
+}
+
+export interface ReviewLists {
+  readonly marks: Readonly<Record<string, ReviewMark>>;
+  readonly answers: Readonly<Record<string, ReviewAnswer>>;
+  readonly locks: Readonly<Record<string, ReviewLock>>;
+  readonly retakes: Readonly<Record<string, ReviewRetake>>;
+}
+
+/** What a step of the control room changed, as it was before (null: it was not there), and a print of what the step left behind. */
+export interface ReviewStep {
+  readonly id: string;
+  readonly label: string;
+  readonly made: string;
+  readonly lists?: { readonly [K in keyof ReviewLists]?: Readonly<Record<string, ReviewLists[K][string] | null>> };
+  readonly comp?: { readonly was: Comp | null; readonly applied: readonly CompSegment[] | null; readonly left: string };
+  /** Per take: its edits before, a print of those the step left; and where it sat before and after a move. */
+  readonly takes?: Readonly<Record<string, { readonly was?: EditList; readonly left?: string; readonly at?: readonly [number, number] }>>;
+  readonly learned?: readonly string[];
+  readonly skipped?: readonly string[];
+  readonly heard?: string | null;
+}
+
+export type PhraseState = 'good' | 'mine' | 'question' | 'again' | 'missing';
+
+/** Where the voice stands, kept for the assistant (`links/aiBrief.ts`), which has no analyses to work it out from. */
+export interface ReviewSummary {
+  readonly at: string;
+  readonly phrases: readonly { readonly from: number; readonly to: number; readonly words: string; readonly state: PhraseState; readonly take: number | null; readonly score: number | null }[];
+  readonly questions: readonly { readonly from: number; readonly kind: QuestionKind; readonly a: number; readonly b: number }[];
+  readonly minutes: number;
+}
+
+export interface ReviewDoc extends ReviewLists {
+  readonly v: 1;
+  readonly session: string;
+  readonly track: string;
+  /** The comp as the control room last wrote it: a phrase that plays something else now was chosen by hand in the editor. */
+  readonly applied?: readonly CompSegment[];
+  /** Questions the Cantorium was told to decide itself. */
+  readonly skipped?: readonly string[];
+  /** When the voice was last listened through. */
+  readonly heard?: string;
+  /** The singer's own pace: mean seconds per question, mark and retake, and from how many. */
+  readonly pace?: Readonly<Partial<Record<'question' | 'mark' | 'retake', { readonly s: number; readonly n: number }>>>;
+  readonly undo: readonly ReviewStep[];
+  readonly summary?: ReviewSummary;
 }

@@ -1,7 +1,7 @@
 /**
  * 2026-12-25 — A SESSION AS JSON AND AS ZIP (documentation/CANTORIUM.md "JSON, ZIP and MCP", order §7.3). The JSON
  * (`format: "recreatio.cantorium.session"`, version 1) holds the documents of one session — the session, its tracks, their takes
- * with edits, the mix, the voice profiles its tracks name, the takes' saved histories — with every id rewritten to a stable local
+ * with edits, the mix, the voice profiles its tracks name, the takes' saved histories, the tracks' reviews (the control room's marks, answers, locks and retakes) — with every id rewritten to a stable local
  * name (`@session`, `@track-2`, `@take-2-1`, `@voice-1`) and every file named by its path in the ZIP (`files/take-2-1.flac`). The ZIP
  * (stored, `phone/zipStore.ts`) is `session.json` plus those files: the takes' FLAC as stored (bit for bit), their analysis caches
  * (optional), the room tone and the score copy. Renders are a cache and never travel.
@@ -18,8 +18,9 @@ import { zipStore } from '../../phone/zipStore';
 import { readZip } from '../../cogita/media/zipRead';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
-import { HISTORY, MIX, SESSION, TAKE, TRACK, VOICE, type MixDoc, type SessionDoc, type TakeDoc, type TrackDoc, type VoiceDoc } from './model';
-import { mustGet, readMix, readSession, readTake, readTrack, readVoice, refOf, saveOf, studioIndex, StudioError } from './docs';
+import { HISTORY, MIX, REVIEW, SESSION, TAKE, TRACK, VOICE, type MixDoc, type ReviewDoc, type SessionDoc, type TakeDoc, type TrackDoc, type VoiceDoc } from './model';
+import { mustGet, readMix, readReview, readSession, readTake, readTrack, readVoice, refOf, saveOf, studioIndex, StudioError } from './docs';
+import { reviewRenamed } from './review';
 import { trackWithoutTake } from './takes';
 import type { HistoryDoc } from './history';
 
@@ -42,6 +43,8 @@ interface SessionExport {
   readonly voices: Readonly<Record<string, VoiceDoc>>;
   /** Per take name. */
   readonly histories: Readonly<Record<string, HistoryDoc>>;
+  /** Per track name: marks, answers, locks and the retake list of the control room (without its undo steps). */
+  readonly reviews: Readonly<Record<string, ReviewDoc>>;
   /** Per path: what the file is. */
   readonly files: Readonly<Record<string, FileNote>>;
 }
@@ -79,7 +82,9 @@ export function exportSession(store: LibraryStore, sessionId: string, options: {
     names.set(t.id, `@track-${i + 1}`);
     (index.takesOf.get(t.id) ?? []).forEach((k, j) => names.set(k.id, `@take-${i + 1}-${j + 1}`));
   });
-  const voiceIds = [...new Set(tracks.map((t) => t.doc.voice).filter((v): v is string => v !== undefined && index.voices.has(v)))];
+  /* The profiles the tracks name, and the singer's own, which learned from the reviews. */
+  const singer = tracks.some((t) => index.reviews.has(t.id)) ? [...index.voices.values()].find((v) => v.doc.singer === true)?.id : undefined;
+  const voiceIds = [...new Set([...tracks.map((t) => t.doc.voice), singer].filter((v): v is string => v !== undefined && index.voices.has(v)))];
   voiceIds.forEach((v, i) => names.set(v, `@voice-${i + 1}`));
   const name = (id: string | undefined): string | undefined => (id === undefined ? undefined : names.get(id));
 
@@ -93,7 +98,10 @@ export function exportSession(store: LibraryStore, sessionId: string, options: {
   const trackOut: Record<string, TrackDoc> = {};
   const takeOut: Record<string, TakeDoc> = {};
   const histories: Record<string, HistoryDoc> = {};
+  const reviews: Record<string, ReviewDoc> = {};
   for (const t of tracks) {
+    const review = index.reviews.get(t.id)?.doc;
+    if (review !== undefined) reviews[names.get(t.id)!] = reviewRenamed(review, '@session', names.get(t.id)!, (id) => names.get(id));
     const lanes = index.takesOf.get(t.id) ?? [];
     const d = t.doc;
     const guideTrack = name(d.guide?.track);
@@ -132,7 +140,7 @@ export function exportSession(store: LibraryStore, sessionId: string, options: {
   };
   const doc: SessionExport = {
     format: SESSION_FORMAT, version: SESSION_VERSION, exportedAt: new Date().toISOString(),
-    session: sessionOut, tracks: trackOut, takes: takeOut, ...(mixOut === undefined ? {} : { mix: mixOut }), voices, histories, files: notes
+    session: sessionOut, tracks: trackOut, takes: takeOut, ...(mixOut === undefined ? {} : { mix: mixOut }), voices, histories, reviews, files: notes
   };
   return { doc, files };
 }
@@ -177,6 +185,7 @@ export function readSessionExport(value: unknown): SessionExport {
   return {
     format: SESSION_FORMAT, version: v.version, exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '', session,
     tracks: recordOf(v.tracks, readTrack), takes: recordOf(v.takes, readTake), ...(mix === null ? {} : { mix }), voices: recordOf(v.voices, readVoice),
+    reviews: recordOf(v.reviews, readReview),
     histories: recordOf(v.histories, (d) => (d.v === 1 && isObject(d.base) ? d as unknown as HistoryDoc : null)),
     files: recordOf(v.files, (d) => (typeof d.type === 'string' ? d as unknown as FileNote : null))
   };
@@ -219,7 +228,7 @@ export async function importSession(
   const index = studioIndex(store);
   const voiceSaves: SaveInput[] = [];
   for (const [n, v] of Object.entries(doc.voices)) {
-    const same = [...index.voices.values()].find((x) => x.doc.name.trim().toLowerCase() === v.name.trim().toLowerCase() && v.name.trim() !== '');
+    const same = [...index.voices.values()].find((x) => (v.singer === true && x.doc.singer === true) || x.doc.name.trim().toLowerCase() === v.name.trim().toLowerCase() && v.name.trim() !== '');
     const id = same?.id ?? newId();
     ids.set(n, id);
     if (same === undefined) voiceSaves.push(saveOf(id, VOICE, v));
@@ -286,6 +295,9 @@ export async function importSession(
       } satisfies TakeDoc));
       const h = doc.histories[n];
       if (h !== undefined) saves.push(saveOf(newId(), HISTORY, { ...h, take: id(n)!, session: sessionId } satisfies HistoryDoc));
+    }
+    for (const [n, r] of Object.entries(doc.reviews)) {
+      if (doc.tracks[n] !== undefined) saves.push(saveOf(newId(), REVIEW, reviewRenamed(r, sessionId, id(n)!, id)));
     }
     if (doc.mix !== undefined) {
       const tracks = Object.fromEntries(Object.entries(doc.mix.tracks).filter(([n]) => id(n) !== undefined).map(([n, chain]) => [id(n)!, chain]));

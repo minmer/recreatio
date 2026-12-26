@@ -12,7 +12,7 @@ import type { LibraryStore, SaveInput } from '../../library/libraryStore';
 import { newId } from '../../core/ids';
 import type { TrackRole } from '../dsp/types';
 import {
-  DEFAULT_SETTINGS, MIX, SESSION, TRACK, VOICE,
+  DEFAULT_SETTINGS, MIX, REVIEW, SESSION, TRACK, VOICE,
   type MixDoc, type ScoreSource, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
 } from './model';
 import { filesOfEntries, mustGet, refOf, saveOf, studioIndex, StudioError, type Doc } from './docs';
@@ -77,13 +77,13 @@ export async function updateSession(store: LibraryStore, id: string, patch: Sess
   return doc;
 }
 
-/** Everything of a session: its tracks, their takes, the mix, the takes' histories. */
+/** Everything of a session: its tracks, their takes, the mix, the takes' histories, the tracks' reviews. */
 function sessionEntries(store: LibraryStore, id: string): string[] {
   const index = studioIndex(store);
   const tracks = [...index.tracks.values()].filter((t) => t.doc.session === id).map((t) => t.id);
   const takes = [...index.takes.values()].filter((t) => t.doc.session === id).map((t) => t.id);
   const histories = takes.map((t) => index.histories.get(t)).filter((h): h is string => h !== undefined);
-  const mixes = store.all().filter((e) => e.kind === MIX && e.data.session === id).map((e) => e.id);
+  const mixes = store.all().filter((e) => (e.kind === MIX || e.kind === REVIEW) && e.data.session === id).map((e) => e.id);
   return [id, ...tracks, ...takes, ...histories, ...mixes];
 }
 
@@ -175,7 +175,8 @@ export async function removeTrack(store: LibraryStore, trackId: string): Promise
   const track = mustGet(index.tracks, trackId);
   const session = mustGet(index.sessions, track.doc.session);
   const takes = (index.takesOf.get(trackId) ?? []).map((t) => t.id);
-  const remove = [trackId, ...takes, ...takes.map((t) => index.histories.get(t)).filter((h): h is string => h !== undefined)];
+  const reviews = store.all().filter((e) => e.kind === REVIEW && e.data.track === trackId).map((e) => e.id);
+  const remove = [trackId, ...takes, ...takes.map((t) => index.histories.get(t)).filter((h): h is string => h !== undefined), ...reviews];
   const saves: SaveInput[] = [saveOf(session.id, SESSION, { ...session.doc, tracks: session.doc.tracks.filter((t) => t !== trackId) })];
   for (const other of index.tracksOf.get(session.id) ?? []) {
     if (other.id === trackId || other.doc.guide?.track !== trackId) continue;

@@ -15,7 +15,8 @@ import { isUuid } from '../../library/library';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
 import { EMPTY_EDITS, type EditList } from '../dsp/types';
-import { SESSION, TAKE, TRACK, type DeviceProfile, type SessionDoc, type TakeDoc, type TrackDoc } from './model';
+import { REVIEW, SESSION, TAKE, TRACK, type DeviceProfile, type SessionDoc, type TakeDoc, type TrackDoc } from './model';
+import { reviewWithoutTake } from './review';
 import { audioFile, checkChannels, FLAC_CODEC, levelOf, readAudio, type AudioCodec, type DecodedAudio } from './audio';
 import { filesOfDoc, mustGet, refOf, saveOf, studioIndex, StudioError, type Doc } from './docs';
 
@@ -139,7 +140,7 @@ export function trackWithoutTake(track: TrackDoc, takeId: string): TrackDoc {
   return next as unknown as TrackDoc;
 }
 
-/** DELETE A TAKE with its files (audio, analysis cache, renders) and its saved history, in one write. */
+/** DELETE A TAKE with its files (audio, analysis cache, renders) and its saved history, and out of the track's review, in one write. */
 export async function deleteTake(store: LibraryStore, id: string): Promise<void> {
   const index = studioIndex(store);
   const take = mustGet(index.takes, id);
@@ -147,7 +148,10 @@ export async function deleteTake(store: LibraryStore, id: string): Promise<void>
   const history = index.histories.get(id);
   const remove = [id, ...(history === undefined ? [] : [history])];
   const files = filesOfDoc(TAKE, take.entry.data, store.libraryId);
-  await store.saveAll(changed.map((t) => saveOf(t.id, TRACK, trackWithoutTake(t.doc, id))), undefined, remove);
+  const review = index.reviews.get(take.doc.track);
+  await store.saveAll([
+    ...changed.map((t) => saveOf(t.id, TRACK, trackWithoutTake(t.doc, id))), ...(review === undefined ? [] : [saveOf(review.id, REVIEW, reviewWithoutTake(review.doc, id))])
+  ], undefined, remove);
   await store.removeFiles(files);
 }
 

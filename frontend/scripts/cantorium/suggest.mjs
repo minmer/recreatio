@@ -89,7 +89,7 @@ function featuresOf(audio, sr, cls) {
  * gainDb, lyric, unsung, sib, plo, clip, fall, review }] }], `extras` = sung notes outside the score. Returns the audio, the
  * truth per frame, the targets, the sung notes (ids, take times), the frame classes and the breaths.
  */
-function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = {}) {
+export function render(m, plan, { seed = 11, noiseDb = -75, breaths = true, at = 0 } = {}) {
   const r = m.rng(seed), gauss = gaussOf(r);
   const targets = [];
   plan.phrases.forEach((p) => p.notes.forEach((n) => { n.index = targets.length; targets.push({ id: `P1/1/${targets.length}`, index: targets.length, start: n.start, end: n.end, startQ: n.start * 2, endQ: n.end * 2, midi: n.midi, measure: 1 + Math.floor(targets.length / 4), beat: 1 + (targets.length % 4), ...(n.lyric === undefined ? {} : { lyric: n.lyric, syllabic: 'single' }), ...(n.dynamic === undefined ? {} : { dynamic: n.dynamic }) }); }));
@@ -226,7 +226,7 @@ function sagLeftOf(m, analysis, edits, pairs, plan) {
 }
 
 /** The stand-in analysis of a rendering. */
-function analysisOf(m, rd, { seed = 3, measureNotes = null, role = 'lead', thresholds } = {}) {
+export function analysisOf(m, rd, { seed = 3, measureNotes = null, role = 'lead', thresholds } = {}) {
   const gauss = gaussOf(m.rng(seed));
   const n = rd.truth.length;
   const cents = new Float32Array(n), voiced = new Float32Array(n), conf = new Float32Array(n);

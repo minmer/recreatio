@@ -193,6 +193,7 @@ export function learnVoice(previous: VoiceDoc | null, name: string, analyses: re
 
   return {
     v: 1, name, tendencies, strengths: learnStrengths(previous?.strengths, decisions), takes: (previous?.takes ?? 0) + analyses.length,
+    ...(previous?.singer === undefined ? {} : { singer: previous.singer }), ...(previous?.learned === undefined ? {} : { learned: previous.learned }),
     ...(range === undefined ? {} : { range }), ...(vibrato === undefined ? {} : { vibrato })
   };
 }

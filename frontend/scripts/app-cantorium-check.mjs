@@ -34,7 +34,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as kit from './cantorium/kit.mjs';
 
-const AREAS = ['score', 'pitch', 'align', 'suggest', 'render', 'world', 'codec', 'mix', 'engine', 'hearing', 'models', 'models-account', 'store', 'aibrief', 'ui', 'browser', 'perf'];
+const AREAS = ['score', 'pitch', 'align', 'suggest', 'regie', 'render', 'world', 'codec', 'mix', 'engine', 'hearing', 'models', 'models-account', 'store', 'aibrief', 'ui', 'browser', 'perf'];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const areas = wanted.length === 0 ? AREAS : AREAS.filter((a) => wanted.includes(a));
 

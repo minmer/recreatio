@@ -13,11 +13,12 @@
  * Only plain data and typed arrays cross (structured clone; big arrays are transferred). Pure types.
  */
 
-import type { Comp, VoiceDoc } from '../store/model';
+import type { Comp, CompSegment, VoiceDoc } from '../store/model';
 import type { AlignedDouble, DoubleOptions } from '../dsp/doubles';
 import type { EnsembleOptions } from '../dsp/ensemble';
 import type { GateResult, TierFallback } from '../dsp/render/render';
-import type { Phrase, TakeScore } from '../dsp/takes';
+import type { CompOptions, Phrase, TakeScore } from '../dsp/takes';
+import type { Facts, Tone } from '../dsp/regie/types';
 import type { LyricVowel } from '../dsp/align/lyricCheck';
 import type { EditList, F0Track, NoteShape, SungNote, Suggestion, TakeAnalysis, TargetNote, Thresholds, Tier, TrackRole } from '../dsp/types';
 import type { Peaks } from './peaks';
@@ -58,6 +59,16 @@ export type AnalysisJob =
   | { readonly op: 'scores'; readonly takes: readonly HeldTake[]; readonly targets: readonly TargetNote[]; readonly thresholds?: Thresholds }
   /** The auto-comp over these takes and phrases (session time). */
   | { readonly op: 'comp'; readonly takes: readonly (HeldTake & { readonly id: string })[]; readonly phrases: readonly Phrase[]; readonly thresholds?: Thresholds }
+  /** The control room: every phrase of every take as facts, with the choice (phrases from the targets, else from the first take). */
+  | { readonly op: 'regie'; readonly takes: readonly HeldTake[]; readonly targets: readonly TargetNote[]; readonly options: CompOptions }
+  /** A stretch of the comp from another take, cut cleanly (`patchPart`), within [lo, hi]. */
+  | { readonly op: 'patch'; readonly takes: readonly HeldTake[]; readonly segments: readonly CompSegment[]; readonly donor: string; readonly from: number; readonly to: number; readonly lo: number; readonly hi: number }
+  /** Another place for the cut near `at` of these segments (the next best one). */
+  | { readonly op: 'recut'; readonly takes: readonly HeldTake[]; readonly segments: readonly CompSegment[]; readonly at: number; readonly lo: number; readonly hi: number }
+  /** Where a take matched to the wrong place belongs: the shift in s (0: nowhere better). */
+  | { readonly op: 'rematch'; readonly take: HeldTake; readonly targets: readonly TargetNote[] }
+  /** How a stretch of a take sounds (session s), for the comparison with an earlier session. */
+  | { readonly op: 'tone'; readonly take: HeldTake; readonly from: number; readonly to: number }
   /** Interval suggestions between the stacked voices of a session. */
   | { readonly op: 'ensemble'; readonly voices: readonly (HeldTake & { readonly track: string; readonly role: TrackRole })[]; readonly options: EnsembleOptions }
   /** A double aligned to its guide. */
@@ -84,6 +95,10 @@ export interface AnalysisReply {
   readonly comp?: Comp;
   readonly ensemble?: readonly (readonly [string, readonly Suggestion[]])[];
   readonly double?: AlignedDouble;
+  readonly facts?: Facts;
+  readonly patch?: { readonly segments: readonly CompSegment[]; readonly cost: number } | null;
+  readonly shift?: number;
+  readonly tone?: Tone | null;
   /** Keys the worker does not hold (it was restarted, or never got them): `hold` them and ask again. */
   readonly missing?: readonly string[];
   /** Not opened: `open` first. */

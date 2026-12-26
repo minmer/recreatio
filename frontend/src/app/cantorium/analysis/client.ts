@@ -22,7 +22,8 @@ import type { Score } from '../../music/score/score';
 import { readScoreFile } from '../../music/score/mxl';
 import type { LibraryStore } from '../../library/libraryStore';
 import type { AlignedDouble, DoubleOptions } from '../dsp/doubles';
-import type { Phrase, TakeScore } from '../dsp/takes';
+import type { CompOptions, Phrase, TakeScore } from '../dsp/takes';
+import type { Facts, Tone } from '../dsp/regie/types';
 import { ANALYSIS_VERSION, STACK_THRESHOLDS, type F0Track, type Suggestion, type TakeAnalysis, type TargetNote } from '../dsp/types';
 import { usableNow, usableSet } from '../models/fetching';
 import { MODELS, type ModelId } from '../models/registry';
@@ -31,7 +32,7 @@ import { alignLyricsModel, trackF0Model } from '../models/ortClient';
 import type { LyricVowel } from '../dsp/align/lyricCheck';
 import { loadAnalysis, saveAnalysis } from '../store/analysisCache';
 import { mustGet, refOf, studioIndex } from '../store/docs';
-import type { Comp, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
+import type { Comp, CompSegment, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
 import { loadScoreFile } from '../store/sessions';
 import { Channel } from './channel';
 import { beatsOf, targetsOf, thresholdsOf } from './inputs';
@@ -477,6 +478,40 @@ export async function autoCompOf(store: LibraryStore, trackId: string, takeIds: 
   const r = await across(store, { op: 'comp', takes: takeIds.map((id) => ({ ...heldOf(store, id), id })), phrases, ...(thresholds === undefined ? {} : { thresholds }) }, takeIds);
   if (r.comp === undefined) throw new Error('cantorium: no comp');
   return r.comp;
+}
+
+/** THE CONTROL ROOM'S FACTS of a track over these takes: every phrase of every take, and the choice (`dsp/takes.ts` `factsOf`). */
+export async function regieFacts(store: LibraryStore, trackId: string, takeIds: readonly string[], options: CompOptions): Promise<Facts> {
+  const index = studioIndex(store);
+  const thresholds = thresholdsOf(mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc);
+  const targets = await trackTargets(store, trackId);
+  const r = await across(store, { op: 'regie', takes: takeIds.map((id) => heldOf(store, id)), targets, options: { ...(thresholds === undefined ? {} : { thresholds }), ...options } }, takeIds);
+  if (r.facts === undefined) throw new Error('cantorium: no facts');
+  return r.facts;
+}
+
+/** A stretch of the comp from another take, cut cleanly; null without a clean place. */
+export async function patchFrom(store: LibraryStore, segments: readonly CompSegment[], donor: string, from: number, to: number, lo: number, hi: number): Promise<readonly CompSegment[] | null> {
+  const keys = [...new Set([...segments.map((s) => s.take), donor])];
+  const r = await across(store, { op: 'patch', takes: keys.map((k) => heldOf(store, k)), segments, donor, from, to, lo, hi }, keys);
+  return r.patch?.segments ?? null;
+}
+
+/** The cut near `at` moved to its next best place; null without one. */
+export async function recutNear(store: LibraryStore, segments: readonly CompSegment[], at: number, lo: number, hi: number): Promise<{ readonly segments: readonly CompSegment[]; readonly cost: number } | null> {
+  const keys = [...new Set(segments.map((s) => s.take))];
+  return (await across(store, { op: 'recut', takes: keys.map((k) => heldOf(store, k)), segments, at, lo, hi }, keys)).patch ?? null;
+}
+
+/** Where a take matched to the wrong place belongs: the shift in s (0: no better place). */
+export async function rematch(store: LibraryStore, takeId: string): Promise<number> {
+  const targets = await trackTargets(store, mustGet(studioIndex(store).takes, takeId).doc.track);
+  return (await across(store, { op: 'rematch', take: heldOf(store, takeId), targets }, [takeId])).shift ?? 0;
+}
+
+/** How a stretch of a take sounds (session s). */
+export async function toneOfTake(store: LibraryStore, takeId: string, from: number, to: number): Promise<Tone | null> {
+  return (await across(store, { op: 'tone', take: heldOf(store, takeId), from, to }, [takeId])).tone ?? null;
 }
 
 /** ENSEMBLE INTONATION between the given (track, take) voices of a session: interval suggestions per track. */

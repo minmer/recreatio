@@ -3,7 +3,8 @@
  * here (`dsp/codec/flac.ts`), its waveform peaks drawn (`peaks.ts`), and the full analysis run (`dsp/pipeline.ts`, progress per
  * stage). The computations across the analyses of a session run here too, on the analyses this worker made or was handed (`hold`):
  * take scores per phrase and the auto-comp (`dsp/takes.ts`), ensemble intonation (`dsp/ensemble.ts`), a double aligned to its guide
- * (`dsp/doubles.ts`), the free-mode targets (`dsp/freeNotes.ts`). One job at a time, in order. No DOM.
+ * (`dsp/doubles.ts`), the free-mode targets (`dsp/freeNotes.ts`), and what the control room asks (`dsp/takes.ts` `factsOf`,
+ * `patchPart`, `recut`; `dsp/regie/tone.ts`). One job at a time, in order. No DOM.
  *
  * Kept: the samples of the last two opened takes (an analysis needs them once), the analyses of up to 24 takes (a session's).
  */
@@ -16,7 +17,8 @@ import { alignDouble } from '../dsp/doubles';
 import { ensembleSuggestions } from '../dsp/ensemble';
 import { snapTargets } from '../dsp/freeNotes';
 import { analyseTake } from '../dsp/pipeline';
-import { autoComp, phrasesFromNotes, phrasesOf, scoreTake } from '../dsp/takes';
+import { rematchShift, toneOf } from '../dsp/regie/tone';
+import { autoComp, factsOf, patchPart, phrasesFromNotes, phrasesOf, recut, scoreTake } from '../dsp/takes';
 import type { TakeAnalysis } from '../dsp/types';
 import { beatSecondsOf } from './inputs';
 import { buildPeaks } from './peaks';
@@ -117,6 +119,30 @@ function handle(req: AnalysisRequest): void {
       const comp = autoComp(req.takes.map((t) => ({ id: t.id, analysis: analyses.get(t.key)!, at: t.at })), req.phrases,
         req.thresholds === undefined ? {} : { thresholds: req.thresholds });
       post({ id, comp, done: true });
+      return;
+    }
+    case 'regie': {
+      const missing = need(req.takes.map((t) => t.key));
+      if (missing.length > 0) { post({ id, missing, done: true }); return; }
+      const takes = req.takes.map((t) => ({ id: t.key, analysis: analyses.get(t.key)!, at: t.at })), first = takes[0];
+      const phrases = req.targets.length > 0 ? phrasesOf(req.targets) : first === undefined ? [] : phrasesFromNotes(first.analysis, first.at);
+      post({ id, facts: factsOf(takes, phrases, req.options), done: true });
+      return;
+    }
+    case 'patch':
+    case 'recut': {
+      const missing = need(req.takes.map((t) => t.key));
+      if (missing.length > 0) { post({ id, missing, done: true }); return; }
+      const takes = req.takes.map((t) => ({ id: t.key, analysis: analyses.get(t.key)!, at: t.at }));
+      post({ id, patch: req.op === 'patch' ? patchPart(takes, req.segments, req.donor, req.from, req.to, req.lo, req.hi) : recut(takes, req.segments, req.at, req.lo, req.hi), done: true });
+      return;
+    }
+    case 'rematch':
+    case 'tone': {
+      const a = analyses.get(req.take.key);
+      if (a === undefined) { post({ id, missing: [req.take.key], done: true }); return; }
+      if (req.op === 'rematch') post({ id, shift: rematchShift(a, req.targets, req.take.at), done: true });
+      else post({ id, tone: toneOf(a, req.from - req.take.at, req.to - req.take.at), done: true });
       return;
     }
     case 'ensemble': {

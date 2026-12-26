@@ -17,8 +17,8 @@ import { WorkspaceError } from '../../core/session';
 import { isObject } from '../../core/jsonKit';
 import { EMPTY_EDITS, type EditList } from '../dsp/types';
 import {
-  DEFAULT_SETTINGS, HISTORY, MIX, MODEL, SESSION, TAKE, TRACK, VOICE,
-  type MixDoc, type ModelFileDoc, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
+  DEFAULT_SETTINGS, HISTORY, MIX, MODEL, REVIEW, SESSION, TAKE, TRACK, VOICE,
+  type MixDoc, type ModelFileDoc, type ReviewDoc, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
 } from './model';
 
 /* -- Errors --------------------------------------------------------------------------------------------------------------------- */
@@ -116,6 +116,16 @@ export function readVoice(data: EntryData): VoiceDoc | null {
   };
 }
 
+/** The review of a track; its lists come back empty when the store dropped them. */
+export function readReview(data: EntryData): ReviewDoc | null {
+  if (data.v !== 1 || typeof data.session !== 'string' || typeof data.track !== 'string') return null;
+  const list = (v: unknown): Record<string, never> => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => isObject(x))) : {}) as Record<string, never>;
+  return {
+    ...(data as unknown as ReviewDoc), v: 1, marks: list(data.marks), answers: list(data.answers), locks: list(data.locks), retakes: list(data.retakes),
+    undo: Array.isArray(data.undo) ? data.undo as ReviewDoc['undo'] : []
+  };
+}
+
 export function readModelFile(data: EntryData): ModelFileDoc | null {
   const file = refOf(data.file);
   if (data.v !== 1 || file === null || typeof data.model !== 'string' || typeof data.name !== 'string') return null;
@@ -169,6 +179,8 @@ export interface StudioIndex {
   readonly mixes: ReadonlyMap<string, Doc<MixDoc>>;
   /** Per take id: the id of its history entry. */
   readonly histories: ReadonlyMap<string, string>;
+  /** Per track id: what the control room keeps about it (two, from two devices at once: the newer one counts). */
+  readonly reviews: ReadonlyMap<string, Doc<ReviewDoc>>;
   /** Per session id: its tracks in the order of `SessionDoc.tracks` (tracks of the session it does not list come last). */
   readonly tracksOf: ReadonlyMap<string, readonly Doc<TrackDoc>[]>;
   /** Per track id: its takes in lane order (`TrackDoc.takes`, then any other take of the track by recording time). */
@@ -190,6 +202,7 @@ export function studioIndex(store: LibraryStore): StudioIndex {
   const voices = new Map<string, Doc<VoiceDoc>>();
   const mixes = new Map<string, Doc<MixDoc>>();
   const histories = new Map<string, string>();
+  const reviews = new Map<string, Doc<ReviewDoc>>();
   const models = new Map<string, Doc<ModelFileDoc>>();
   for (const entry of all) {
     switch (entry.kind) {
@@ -205,6 +218,12 @@ export function studioIndex(store: LibraryStore): StudioIndex {
         break;
       }
       case HISTORY: if (typeof entry.data.take === 'string') histories.set(entry.data.take, entry.id); break;
+      case REVIEW: {
+        const doc = readReview(entry.data);
+        const before = doc === null ? undefined : reviews.get(doc.track);
+        if (doc !== null && (before === undefined || before.entry.updatedAt < entry.updatedAt)) reviews.set(doc.track, { id: entry.id, doc, entry });
+        break;
+      }
       case MODEL: {
         const doc = readModelFile(entry.data);
         const before = doc === null ? undefined : models.get(doc.sha256);
@@ -228,7 +247,7 @@ export function studioIndex(store: LibraryStore): StudioIndex {
     const rest = [...takes.values()].filter((t) => t.doc.track === id && !seen.has(t.id)).sort((a, b) => (a.doc.recordedAt < b.doc.recordedAt ? -1 : 1));
     takesOf.set(id, [...listed, ...rest]);
   }
-  const index: StudioIndex = { sessions, tracks, takes, voices, mixes, histories, tracksOf, takesOf, models };
+  const index: StudioIndex = { sessions, tracks, takes, voices, mixes, histories, reviews, tracksOf, takesOf, models };
   built.set(store, { revision: store.revision, size: all.length, index });
   return index;
 }
