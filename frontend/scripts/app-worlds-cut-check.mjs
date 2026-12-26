@@ -502,6 +502,10 @@ ok('joined again: as the two, and as the one before');
   const joinA = await m.planJoin(second.libs.get(HERE), B2, { nameA: 'Made up', nameB: 'Rivers', at: '2026-12-26T11:59:30.000Z' });
   assert.deepEqual(joinA.refused, []);
   const one = await m.tryPlan([second.libs.get(HERE), B2, C2, second.libs.get(idNo(2))], joinA, held, NOW);
+  const list3 = [one.libs.get(HERE), one.libs.get(C2.libraryId), one.libs.get(idNo(2))];
+  const all25 = await whole([lib1, libT], list3, held);
+  if (!all25.same) { console.log(wrong(all25)); await explain([lib1, libT], list3, held, all25); }
+  assert.ok(all25.same, 'one of the two joined again');
   const joinB = await m.planJoin(one.libs.get(HERE), one.libs.get(C2.libraryId), { nameA: 'Made up', nameB: 'Roads', at: '2026-12-26T11:59:40.000Z' });
   assert.deepEqual(joinB.refused, []);
   const two = await m.tryPlan([one.libs.get(HERE), one.libs.get(C2.libraryId), one.libs.get(idNo(2))], joinB, held, NOW);

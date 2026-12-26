@@ -99,17 +99,17 @@ function namingOf(lib: CogitaLibrary, ids: ReadonlySet<string>, nears: Iterable<
   return out;
 }
 
-const signOf = (f: WorldFinding): string => `${f.code}|${f.entity?.id ?? ''}|${f.tower?.id ?? ''}|${f.path?.id ?? ''}|${f.step ?? ''}`;
+const signOf = (f: WorldFinding, of: ReadonlyMap<string, string>): string => { const id = (x: { readonly id: string } | undefined) => (x === undefined ? '' : of.get(x.id) ?? x.id); return `${f.code}|${id(f.entity)}|${id(f.tower)}|${id(f.path)}|${f.step ?? ''}`; };
 const checked = async (lib: CogitaLibrary): Promise<readonly WorldFinding[]> => worldChecks(lib, { cards: (await lib.cards('learn')).cards }).findings;
-/** The findings of these worlds after a plan that none of `before` had. */
-export async function freshFindings(before: readonly CogitaLibrary[], after: readonly CogitaLibrary[]): Promise<FreshFindings[]> {
+/** The findings of these worlds after a plan that none of `before` had. `copies` (copy → original): what was wrong with the original is not new. */
+export async function freshFindings(before: readonly CogitaLibrary[], after: readonly CogitaLibrary[], copies: ReadonlyMap<string, string> = new Map()): Promise<FreshFindings[]> {
   const had = new Map<string, readonly WorldFinding[]>();
   for (const l of before) had.set(l.libraryId, await checked(l));
-  const known = new Set([...had.values()].flat().map(signOf));
+  const known = new Set([...had.values()].flat().map((f) => signOf(f, copies)));
   const out: FreshFindings[] = [];
   for (const l of after) {
     const all = await checked(l);
-    out.push({ world: l.libraryId, before: had.get(l.libraryId)?.length ?? 0, after: all.length, fresh: all.filter((f) => !known.has(signOf(f))) });
+    out.push({ world: l.libraryId, before: had.get(l.libraryId)?.length ?? 0, after: all.length, fresh: all.filter((f) => !known.has(signOf(f, copies))) });
   }
   return out;
 }
@@ -133,7 +133,7 @@ export async function previewCut(lib: CogitaLibrary, plan: CutPlan, options: Pre
   return {
     refused: plan.refused, here: world('here'), there: world('there'), common: plan.common === null ? null : { ...plan.common, kinds: plan.lists.common }, lists: plan.lists, entries: entriesOf(plan),
     additions: naming.filter((n) => additions.has(n.id)), neighbours: naming.filter((n) => !additions.has(n.id)), unknown: UNKNOWN,
-    ...(trial === null ? {} : { trial, findings: await freshFindings([lib], [plan.here.id, plan.there.id].flatMap((id) => trial.libs.get(id) ?? [])) })
+    ...(trial === null ? {} : { trial, findings: await freshFindings([lib], [plan.here.id, plan.there.id].flatMap((id) => trial.libs.get(id) ?? []), new Map(plan.lists.copies.map((c) => [c.id, c.of] as const))) })
   };
 }
 

@@ -36,7 +36,7 @@ import { useFollowView } from '../follow/followView';
 import { WorldCard } from '../learnNext/WorldCard';
 import { doneGo, takeGo } from '../learnNext/worldGo';
 import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
-import { afterStageBack, stepNow } from '../../ui/stage/stageStore';
+import { afterStageBack } from '../../ui/stage/stageStore';
 import { leaveTo } from '../leaveTo';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldLoading } from './WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from './worldLoad';
@@ -118,7 +118,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   useEffect(() => { if (open) mapAt.current = window.location.hash; }, [open, round]);
   const leaveWorld = useCallback(() => {
     const now = window.location.hash;
-    if (takeGo() !== null || (now !== mapAt.current && stepNow() === undefined && thingIn(now))) { setRound((n) => n + 1); return; }
+    if (takeGo() !== null || (now !== mapAt.current && thingIn(now))) { setRound((n) => n + 1); return; }
     const back = backOf(now);
     if (back !== null) { afterStageBack(() => leaveTo(back, back)); return; }
     setAsked(false);

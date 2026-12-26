@@ -93,10 +93,9 @@ import { linesOf } from '../../worldmap/wmLines';
 import type { Lines, World } from '../../worldmap/wmTypes';
 import { withGroup } from '../groups';
 import { baseWorldOf } from '../heightMap';
-import type { CameFrom } from '../near';
 import { crossText } from '../outerRefs';
 import type { WorldGroup } from '../types';
-import { beforeData, readBefore, readFrom, type BeforeCut, type FarTower } from './before';
+import { beforeData, readBefore, readFrom, type BeforeCut, type FarTower, type From } from './before';
 import { eachRef, idsAnywhere, isId, mapRefs, ownIdOf, swapIds, type RefAt } from './refs';
 
 /* -- Forms ------------------------------------------------------------------------------------------------------------------------ */
@@ -769,7 +768,7 @@ export function planCutOf(read: ReadWorld, choice: CutChoice, options: PlanOptio
 
   /* Where a learner finds what he did: every earlier world too, each with the names things have here. */
   const fromHad = readFrom(raw);
-  const chain = (f: CameFrom, side: Side): CameFrom => {
+  const chain = ({ whole, ...f }: From, side: Side): From => {
     const w: Record<string, string> = {};
     for (const [now, old] of Object.entries(f.was)) {
       if (!isId(now)) { if (side === 'here') w[now] = old; else for (const [n, o] of Object.entries(was.there)) if (o === now) w[n] = old; continue; }
@@ -778,9 +777,9 @@ export function planCutOf(read: ReadWorld, choice: CutChoice, options: PlanOptio
       const c = copyId.get(`${side}|${now}`);
       if (c !== undefined) w[c] = old;
     }
-    return { ...f, was: w };
+    return { ...f, was: w, ...(whole === true && side === 'here' ? { whole } : {}) };
   };
-  const rowsOf = (list: readonly CameFrom[]) => list.filter((f, i) => Object.keys(f.was).length > 0 || !list.some((g, j) => g.id === f.id && (j < i || Object.keys(g.was).length > 0)));
+  const rowsOf = (list: readonly From[]) => list.filter((f, i) => Object.keys(f.was).length > 0 || f.whole === true || !list.some((g, j) => g.id === f.id && (j < i || Object.keys(g.was).length > 0)));
   const fromHere = rowsOf([...fromHad.map((f) => chain(f, 'here')), ...(Object.keys(was.here).length === 0 ? [] : [{ id: hereId, at, was: was.here }])]);
   const fromThere = rowsOf([{ id: hereId, at, was: was.there }, ...fromHad.map((f) => chain(f, 'there'))]);
   const ownCommon = oldCommon?.store.all().find((e) => e.kind === 'settings');

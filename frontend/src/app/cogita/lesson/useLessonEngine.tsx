@@ -191,7 +191,10 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
   const [jump, setJump] = useState<{ step: string; at: number; exit?: string } | null>(null);
   const [thresholds, setThresholds] = useState<Thresholds>(() => keptThresholds(config?.thresholds ?? { high: 0.7, low: 0.3 }));
   const [showVotes, setShowVotes] = useState<ShowVotes>(config?.showVotes ?? 'after');
-  const [stepNow, setStepNow] = useState<LessonStep | null>(null);
+  const [stepNow, showStep] = useState<LessonStep | null>(null);
+  /** The step reported last: until it is drawn, `stepNow` still speaks of the one before. */
+  const reported = useRef<LessonStep | null>(null);
+  const setStepNow = (step: LessonStep | null) => { reported.current = step; showStep(step); };
   const { busy, failed, run } = useBusy();
   /** Every decision and every jump has its own moment (two within one millisecond would count as one). */
   const lastStamp = useRef(0);
@@ -576,8 +579,29 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
     void run(() => send('step', eventOf(step, at, false)));
   };
 
+  /*
+    A device that has just opened the lesson (or gone on with it) is synced before its player has reached the step of the class: a tap in
+    between spoke of the step the player still stood on, and nobody heard it. It is owed instead, and done on arrival.
+  */
+  const [owed, setOwed] = useState<'forward' | 'resend' | null>(null);
+  const onTheWay = (): number => (following.current === null ? 0 : Math.max(0, following.current.until - Date.now()));
+  const acts = { forward, resend };
+  const actsRef = useRef(acts);
+  actsRef.current = acts;
+  const onArrival = (what: 'forward' | 'resend') => { if (onTheWay() > 0 || reported.current !== stepNow) setOwed(what); else acts[what](); };
+  useEffect(() => {
+    if (owed === null) return undefined;
+    const pay = () => { setOwed(null); actsRef.current[owed](); };
+    const left = onTheWay();
+    /* Reported, not drawn yet: the next pass, with the new `stepNow`, pays. */
+    if (left === 0) { if (reported.current === stepNow) pay(); return undefined; }
+    const tm = window.setTimeout(pay, left + 20);
+    return () => window.clearTimeout(tm);
+  }, [owed, stepNow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const goTo = (target: StepTarget) => {
     if (config === null || !synced.current) return;
+    setOwed(null);
     const key = stepKeyOf({ kind: 'show', flow: target.flow, step: target.step });
     if (target.exit === undefined && stepNow !== null && stepKeyOf(stepNow) === key) { resend(); return; }
     sentLast.current = null;
@@ -616,7 +640,7 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
     now, config, loaded: cards !== undefined && content !== null, content, part, partAt, flow, partName, nextPart, stepNow, latestStep, steps, synced: synced.current,
     open, atStep, given, qTally, pTally, advice, lastShow, nextByOrder,
     close, again: () => { if (open?.card !== undefined) void run(() => openQuestion(open.step, open.card!, open.data ?? null, open.round + 1, open.predict === true)); },
-    take, choose, forward, goTo, backStep, back, resend, skipped, skip, restart, pause, goOn,
+    take, choose, forward: () => onArrival('forward'), goTo, backStep, back, resend: () => onArrival('resend'), skipped, skip, restart, pause, goOn,
     together, held, hold: setHeld, narrated, moveAt, thresholds, showVotes, save, busy, failed, run
   };
 }

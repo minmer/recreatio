@@ -14,6 +14,7 @@ import { rich, useT } from '../../core/i18n';
 import { viewPath } from '../../routes';
 import { toast } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
+import { Loading } from '../../ui/Loading';
 import { Modal } from '../../ui/Modal';
 import { useBusy, useCtx } from '../ui';
 import { homeChoice, leansOnHome, saveHome } from './home';
@@ -71,14 +72,14 @@ export function HomeBox() {
       <h3>{t('cogitaAdditions.box.title')}</h3>
       {home === null ? (
         <>
-          <p className="wk-hint">{t('cogitaAdditions.box.none')}</p>
+          <p>{t('cogitaAdditions.box.none')}</p>
           {additions.length > 0
-            ? <p className="wk-hint" data-home-has={additions.length}>{t('cogitaAdditions.line.additions', { count: additions.length })} <Ways list={additions} side="knowledge" />. {t('cogitaAdditions.box.isHome')}</p>
+            ? <p data-home-has={additions.length}>{t('cogitaAdditions.line.additions', { count: additions.length })} <Ways list={additions} side="knowledge" />. {t('cogitaAdditions.box.isHome')}</p>
             : <button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen('make')} data-home-make="">{t('cogitaAdditions.box.make')}</button>}
         </>
       ) : (
         <>
-          <p className="wk-hint">
+          <p>
             {home.near === undefined ? t('cogitaAdditions.box.looking') : home.near === null ? t('cogitaAdditions.line.away')
               : <>{t('cogitaAdditions.line.addsTo')} <Ways list={[home.near]} side="knowledge" />.</>}{' '}
             {t('cogitaAdditions.box.adds')}
@@ -123,7 +124,7 @@ function MakeAddition({ onClose, name }: { readonly onClose: () => void; readonl
     <Modal title={t('cogitaAdditions.dialog.makeTitle', { name })} onClose={onClose}>
       <div className="cg cg-home-dialog" data-home-dialog="make">
         <p>{t('cogitaAdditions.dialog.what')}</p>
-        {nears === null ? <p className="wk-hint">{t('cogitaAdditions.box.looking')}</p> : choices.length === 0 ? <p className="wk-empty">{t('cogitaAdditions.dialog.nowhere')}</p> : (
+        {nears === null ? <Loading label={t('cogitaAdditions.box.looking')} /> : choices.length === 0 ? <p className="wk-empty">{t('cogitaAdditions.dialog.nowhere')}</p> : (
           <label className="wk-field">
             <span>{t('cogitaAdditions.dialog.home')}</span>
             <select value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)} data-home-pick="">

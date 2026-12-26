@@ -9,11 +9,14 @@ import type { CameFrom } from '../near';
 const rows = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 const words = (v: unknown): string[] => rows(v).filter((x): x is string => typeof x === 'string' && x !== '');
 
+/** `whole`: that world was joined into this one, all of it: who names it means this one (`join.ts`). */
+export interface From extends CameFrom { readonly whole?: true }
 /** `settings.from` as `near.ts` reads it. */
-export function readFrom(settings: Readonly<Record<string, unknown>> | undefined): CameFrom[] {
-  return rows(settings?.from).filter(isObject).flatMap((f): CameFrom[] => (typeof f.id !== 'string' || f.id.trim() === '' ? [] : [{
+export function readFrom(settings: Readonly<Record<string, unknown>> | undefined): From[] {
+  return rows(settings?.from).filter(isObject).flatMap((f): From[] => (typeof f.id !== 'string' || f.id.trim() === '' ? [] : [{
     id: f.id.trim(), at: typeof f.at === 'string' ? f.at : '',
-    was: isObject(f.was) ? Object.fromEntries(Object.entries(f.was).filter((x): x is [string, string] => typeof x[1] === 'string')) : {}
+    was: isObject(f.was) ? Object.fromEntries(Object.entries(f.was).filter((x): x is [string, string] => typeof x[1] === 'string')) : {},
+    ...(f.whole === true ? { whole: true as const } : {})
   }]));
 }
 

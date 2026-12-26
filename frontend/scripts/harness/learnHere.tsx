@@ -106,7 +106,8 @@ const learner = new Learner(LIB, { kind: 'local', id: `harness-${Date.now()}` },
 /* -- Which towers the questions name: chosen by the states as this package reads them (checked against the map's own later) ----- */
 const NOW = Date.now();
 const ST = towerStatesOf(lib, CARDS, learner, NOW)!;
-const tone = (id: string) => guardianTone(ST.state(id), NOW) ?? 1;
+/* rounded: several towers are equally faded, and the last digits (another NOW at each load) chose another one of them each time */
+const tone = (id: string) => Math.round((guardianTone(ST.state(id), NOW) ?? 1) * 1e6) / 1e6;
 const conquered = WORLD.order.filter((id) => ST.state(id)?.conquered === true);
 const open = WORLD.order.filter((id) => ST.state(id) !== undefined && ST.state(id)!.conquered !== true);
 const byTone = [...conquered].sort((a, b) => tone(a) - tone(b));

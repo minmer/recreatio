@@ -196,6 +196,13 @@ if (findBrowser() === null) {
     check('… and goes on there', [await b.until(`window.__room.state() === 'running'`, 4000), await r.arrive('own', 10000)], [true, true]);
     await b.sleep(500);
     check('… without showing another step in between', (await r.steps()).slice(before).every((s) => s === 'own'));
+    /* The first moment in which "Next" can be tapped: the lesson has begun here, its player is still on its way to the step of the class. */
+    const early = (await r.steps()).length;
+    await b.eval(`(() => { const see = new MutationObserver(() => { const e = document.querySelector('[data-desk-next]'); if (e === null || e.disabled) return; see.disconnect(); window.__early = document.querySelector('[data-desk]').dataset.deskAt; e.click(); });
+      see.observe(document.body, { subtree: true, childList: true, attributes: true }); window.__room.remount(); })()`);
+    check('Next in the very first moment is not lost', [await r.arrive('end', 10000), (await b.eval('window.__early')).split(':').pop(), (await r.steps()).slice(early)], [true, 'own', ['end']]);
+    await r.tap('[data-desk-back]');
+    check('… and back again', await r.arrive('own'));
     check('… and the steps done are still done', (await r.marks()).filter((x) => /^(letter|vote|comb|way|della|tower) done$/.test(x)).length, 6);
 
     check('Next: the last slide', await r.next('end'));

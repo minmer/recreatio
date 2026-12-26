@@ -4,8 +4,10 @@
  * parts, the same record (here in `a`), the same states.
  *
  * <code>
- *   copies        made by a cut (`from[].was`) fall together again: the original stays, its copy is removed, answers to either count for it
- *   "@@b:@name"   becomes a plain reference; what `b` called a third world by another name is renamed
+ *   copies        made by a cut (`from[].was`) fall together again: the original stays, its copy is removed, answers to either count for it; so do
+ *                 two copies of one thing that lives in a third world. What either of them covers in other worlds, the one that stays covers
+ *   "@@b:@name"   becomes a plain reference; what `b` called a third world by another name is renamed; what was cut off from `b` since is
+ *                 named where it is now (`movedTo`), and `a` says so, too: who calls it by the name of either still finds it
  *   lasting names one name for two different things stops the join; so does a copy that was changed since: `clashes` lists them all
  *   map           `a` keeps its regions (and their numbers: ranks hang on them); those of `b` go into the ones of the same name, or behind them
  *   settings      of `a`; lists (offline, helpers, core towers, dependencies, sources, worlds) united
@@ -23,7 +25,7 @@ import { WORLDS_MAX, type CogitaLibrary, type WorldRef } from '../../store';
 import { baseWorldOf } from '../heightMap';
 import type { CameFrom } from '../near';
 import { crossOf, crossText, targetWorld } from '../outerRefs';
-import { beforeData, readBefore, readFrom, type FarTower } from './before';
+import { beforeData, readBefore, readFrom, type FarTower, type From } from './before';
 import { COMMON_OF, limits, withLibrary, type NewIds, type PlanBase, type PlanMove, type PlanPart, type PlanSave, type Refusal, type RefusalCode } from './plan';
 import { idsAnywhere, isId, mapRefs, ownIdOf, swapIds } from './refs';
 
@@ -110,6 +112,14 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   for (const [rows, mine, theirs] of [[fromA, byA, byB], [fromB, byB, byA]] as const) {
     for (const f of rows) if (f.id === aId || f.id === bId) for (const [now, old] of Object.entries(f.was)) if (mine.has(now) && theirs.has(old) && !kept.has(now) && kept.get(old) !== now) kept.set(now, old);
   }
+  /* Two copies of something that is in neither of the two. */
+  const madeOf = (rows: readonly CameFrom[], mine: ReadonlyMap<string, Entry>): Map<string, string> => {
+    const out = new Map<string, string>();
+    for (const f of rows) for (const [now, old] of Object.entries(f.was)) if (mine.has(now) && !kept.has(now) && !byA.has(old) && !byB.has(old) && !out.has(old)) out.set(old, now);
+    return out;
+  };
+  const copiesA = madeOf(fromA, byA);
+  for (const [old, now] of madeOf(fromB, byB)) { const twin = copiesA.get(old); if (twin !== undefined && twin !== now && !kept.has(now)) kept.set(now, twin); }
   const keep = (id: string): string => { let x = id; for (let n = 0; n < 20 && kept.has(x); n += 1) x = kept.get(x)!; return x; };
   const lives = (id: string): boolean => byA.has(id) || byB.has(id);
 
@@ -124,6 +134,20 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
     worlds.push({ ...w, handle });
   }
   if (worlds.length > WORLDS_MAX) refuse('worldsFull', { count: worlds.length, max: WORLDS_MAX });
+  /* Where else things of the two went before. */
+  const away = [...new Set([...rowsIn(rawA.movedTo), ...rowsIn(rawB.movedTo)].map((x) => (isObject(x) ? x.id : x)).filter((x): x is string => typeof x === 'string' && x !== aId && x !== bId))];
+  /* Worlds that were joined into one of the two before: whoever names them means what is here now. */
+  const husks: ReadonlySet<string> = new Set([...fromA, ...fromB].flatMap((f) => (f.whole === true && f.id !== aId && f.id !== bId ? [f.id] : [])));
+  const family: ReadonlySet<string> = new Set([aId, bId, ...away, ...husks]);
+  const husksNamed = new Set<string>();
+  const elsewhere = away.length === 1 ? worlds.find((w) => w.id === away[0]) : undefined;
+  let rowB: WorldRef | undefined;
+  /** What neither of the two holds any more: named where it can only be, else at the empty base, which knows the way. */
+  const gone_ = (ref: string): string | undefined => {
+    if (elsewhere !== undefined) return crossText({ handle: elsewhere.handle, ref });
+    rowB ??= setA.worlds.find((w) => w.id === bId) ?? (handleB === '' || handleB === handleA || worlds.some((w) => w.handle === handleB) ? undefined : { id: bId, handle: handleB, name: options.nameB });
+    return rowB === undefined ? undefined : crossText({ handle: rowB.handle, ref });
+  };
   let healed = 0;
   /** A reference as an entry of `a` or `b` wrote it. `self`: the entry (a "covers" of itself goes). */
   const mapped = <T>(data: T, inA: boolean, self?: string): T => mapRefs(data, (r) => {
@@ -135,9 +159,10 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
     }
     const mine = inA ? { libraryId: aId, handle: setA.handle, worlds: setA.worlds } : { libraryId: bId, handle: setB.handle, worlds: setB.worlds };
     const world = targetWorld(mine, cross.handle);
-    if (world === aId || world === bId) {
-      const id = (world === aId ? idA : idB)(cross.ref, r.key) ?? (world === aId ? idB : idA)(cross.ref, r.key);
-      if (id === undefined) return undefined;
+    if (world === aId || world === bId || (world !== null && husks.has(world))) {
+      const id = (world === bId ? idB : idA)(cross.ref, r.key) ?? (world === bId ? idA : idB)(cross.ref, r.key);
+      if (id === undefined) husksNamed.add(world);
+      if (id === undefined) { const now = away.length === 0 ? undefined : gone_(cross.ref); return now === r.token ? undefined : now; }
       healed += 1;
       const to = keep(id);
       /* In a text the name stays a name. */
@@ -163,8 +188,17 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   for (const e of ownA) if (known(e)) joined.set(e.id, rewrite(e, true));
   for (const e of ownB) if (known(e)) joined.set(e.id, rewrite(e, false));
   const free = healed;
-  /** For comparing: every reference by its id, whichever way it was written. */
-  const canon = (id: string): Record<string, unknown> => plain(mapRefs(joined.get(id)!, (r) => { const x = r.token.startsWith('@@') || isId(r.token) ? undefined : (byA.has(id) ? idA(r.token, r.key) ?? idB(r.token, r.key) : idB(r.token, r.key) ?? idA(r.token, r.key)); return x === undefined ? undefined : keep(x); }), aId);
+  /** For comparing: every reference by its id, whichever way it was written; one to a third part of the same world by its name alone. "covers" across is no part of it. */
+  const canon = (id: string): Record<string, unknown> => {
+    const { covers, ...data } = joined.get(id)!;
+    const inside = rowsIn(covers).filter((x) => typeof x !== 'string' || !x.startsWith('@@'));
+    return plain(mapRefs({ ...data, covers: inside }, (r) => {
+      const cross = r.token.startsWith('@@') ? crossOf(r.token) : null;
+      if (cross !== null) return family.has(worlds.find((w) => w.handle === cross.handle)?.id ?? bId) ? crossText({ handle: 'same', ref: cross.ref }) : undefined;
+      const x = isId(r.token) ? undefined : (byA.has(id) ? idA(r.token, r.key) ?? idB(r.token, r.key) : idB(r.token, r.key) ?? idA(r.token, r.key));
+      return x === undefined ? undefined : keep(x);
+    }), aId);
+  };
   const mapA = baseWorldViewOf(a), mapB = baseWorldViewOf(b);
   for (const [copy] of kept) {
     const original = keep(copy);
@@ -179,6 +213,12 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
       const there = a.byImportRef(name, sortOf(e));
       if (there !== undefined && !kept.has(there.id) && there.id !== e.id) { clashes.push({ name, kind: sortOf(e), a: there.id, b: e.id, why: 'name' }); break; }
     }
+  }
+  for (const [copy] of kept) {
+    const data = joined.get(copy), original = keep(copy), had = joined.get(original);
+    if (data === undefined || had === undefined) continue;
+    const across = rowsIn(data.covers).filter((x) => typeof x === 'string' && x.startsWith('@@') && !rowsIn(had.covers).includes(x));
+    if (across.length > 0) joined.set(original, { ...had, covers: [...rowsIn(had.covers), ...across] });
   }
   if (clashes.length > 0) refuse('sameName', { count: clashes.length, what: clashes[0]!.name });
 
@@ -227,7 +267,7 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   /* Where a learner finds what he did. */
   const wasB: Record<string, string> = { ...regionsB }, wasA: Record<string, string> = {};
   for (const copy of kept.keys()) { const o = keep(copy); if (byB.has(copy)) wasB[o] = copy; else wasA[o] = copy; }
-  const older = (f: CameFrom, inA: boolean): CameFrom[] => {
+  const older = (f: From, inA: boolean): From[] => {
     const was: Record<string, string> = {};
     for (const [now, old] of Object.entries(f.was)) {
       if (!isId(now)) { if (inA) was[now] = old; else if (f.id !== aId) for (const [n, o] of Object.entries(regionsB)) if (o === now) was[n] = old; continue; }
@@ -236,7 +276,7 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
     }
     return Object.keys(was).length > 0 || (f.id !== aId && f.id !== bId) ? [{ ...f, was }] : [];
   };
-  const from = [{ id: bId, at, was: wasB }, ...(Object.keys(wasA).length === 0 ? [] : [{ id: aId, at, was: wasA }]), ...fromA.flatMap((f) => older(f, true)), ...fromB.flatMap((f) => older(f, false))];
+  const from: From[] = [{ id: bId, at, was: wasB, whole: true }, ...(Object.keys(wasA).length === 0 ? [] : [{ id: aId, at, was: wasA }]), ...fromA.flatMap((f) => older(f, true)), ...fromB.flatMap((f) => older(f, false))];
   const beforeA = readBefore(rawA), beforeB = readBefore(rawB);
   const own = new Map<string, Set<string>>();
   for (const x of [beforeA, beforeB]) for (const [via, groups] of x?.own ?? []) if (!lives(via) || kept.has(via)) { const s = own.get(via) ?? new Set<string>(); for (const g of groups) s.add(swapIds(g, (id) => (kept.has(id) ? keep(id) : undefined))); own.set(via, s); }
@@ -253,13 +293,15 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   const before = beforeData({ votes: new Set([...beforeA?.votes ?? [], ...beforeB?.votes ?? []].filter((v) => !lives(v))), own, towers, builds, cards, covers });
 
   const full = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)));
-  const movedTo = rowsIn(rawA.movedTo).filter((x) => (isObject(x) ? x.id : x) !== bId);
+  const wentTo = (rows: readonly unknown[], not: readonly unknown[]): unknown[] => { const idOf = (x: unknown) => (isObject(x) ? x.id : x); return rows.filter((x, i) => !not.includes(idOf(x)) && rows.findIndex((y) => idOf(y) === idOf(x)) === i); };
+  const movedTo = wentTo([...rowsIn(rawA.movedTo), ...rowsIn(rawB.movedTo)], [aId, bId]);
+  if (rowB !== undefined) worlds.push(rowB);
   saveA.push({
     id: settingsA?.id ?? mint('settings:a'), kind: 'settings', version: settingsA?.version ?? 0,
-    data: full({ ...general, ...(handleA === '' ? {} : { handle: handleA }), mapHints: hints, dependencies: deps, sources, worlds, groups: rowsIn(rawA.groups).length > 0 ? rawA.groups : rawB.groups, movedTo, from, before })
+    data: full({ ...general, ...(handleA === '' ? {} : { handle: handleA }), mapHints: hints, dependencies: deps, sources, worlds: worlds.filter((w) => !husks.has(w.id) || husksNamed.has(w.id)), groups: rowsIn(rawA.groups).length > 0 ? rawA.groups : rawB.groups, movedTo, from, before })
   });
   const { mapHints: _m, dependencies: _d, groups: _g, ...restB } = rawB;
-  const saveB: PlanSave[] = [{ id: settingsB?.id ?? mint('settings:b'), kind: 'settings', version: settingsB?.version ?? 0, data: full({ ...restB, movedTo: [{ id: aId, at }] }) }];
+  const saveB: PlanSave[] = [{ id: settingsB?.id ?? mint('settings:b'), kind: 'settings', version: settingsB?.version ?? 0, data: full({ ...restB, movedTo: [{ id: aId, at }, ...wentTo(rowsIn(rawB.movedTo), [aId, bId])] }) }];
 
   /* The common base calls the towers of `b` by the name of `a` now. */
   const saveCommon = new Map<string, PlanSave[]>();

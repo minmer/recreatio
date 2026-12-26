@@ -32,7 +32,7 @@ export interface JoinedHere {
 }
 
 export function useJoined({ lib, sources, me, learning, classArea }: {
-  readonly lib: CogitaLibrary; readonly sources: SourceState; readonly me: Me | null;
+  readonly lib: CogitaLibrary; readonly sources: SourceState | undefined; readonly me: Me | null;
   /** The side of the base where one learns. */
   readonly learning: boolean;
   readonly classArea: string | null | undefined;
@@ -42,7 +42,7 @@ export function useJoined({ lib, sources, me, learning, classArea }: {
   const leading = useTeachChoice(lib.libraryId) === 'lead';
   const wanted = JOINED_ON && learning && me !== null && !leading && typeof classArea !== 'string' && !lib.store.partial && homeIdOf(lib.store) !== null;
   /* Asked anew when the sources of the addition are there: the home is one of them. */
-  const source = wanted && !sources.loading && classArea === null ? homeSource(lib) : null;
+  const source = wanted && sources?.loading !== true && classArea === null ? homeSource(lib) : null;
   const store = source?.store ?? null;
   const home = useMemo(() => {
     if (store === null) return null;
@@ -70,6 +70,6 @@ export function useJoined({ lib, sources, me, learning, classArea }: {
   const [, setTick] = useState(0);
   const at = joined === null || home === null ? '' : `${home.revision}|${lib.revision}`;
   useEffect(() => { if (joined !== null && joined.refresh()) setTick((n) => n + 1); }, [joined, at]);
-  const waiting = wanted && !alone && (classArea === undefined || sources.loading || (home !== null && !ready));
+  const waiting = wanted && !alone && (classArea === undefined || sources?.loading === true || (home !== null && !ready));
   return useMemo(() => ({ lib: waiting ? undefined : joined, may: home !== null, alone, setAlone }), [waiting, joined, home, alone, setAlone]);
 }

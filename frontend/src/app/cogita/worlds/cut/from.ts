@@ -4,7 +4,7 @@
  *
  * <code>
  *   settings.from     [{ id, at, was: { <new>: <old> } }]   `id`: the other world — or THIS one: a copy made here of a thing that went away. An
- *                     id may stand in several rows. `was`: a copy → what it was copied from; "h:0" → "h:3": a region of the hints of the map,
+ *                     id may stand in several rows, one of them with `whole: true` when all of that world was joined into this one. `was`: a copy → what it was copied from; "h:0" → "h:3": a region of the hints of the map,
  *                     whose key is its number (`worldmap/regions/rgBuild.ts`)
  *   settings.before   what the rules can no longer see here since the cut (`before.ts`), a group being a question group of the model:
  *       votes         [session]              class sessions that live elsewhere now: an answer in them was a vote

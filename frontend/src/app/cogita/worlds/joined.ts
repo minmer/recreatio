@@ -113,7 +113,8 @@ export function additionPart(home: CogitaLibrary, addition: CogitaLibrary): Entr
     const meant = (token: string): string | null => {
       const cross = crossOf(token);
       if (cross !== null) return handles.get(cross.handle) === home.libraryId ? homeNamed(cross.ref)?.id ?? null : null;
-      if (isId(token)) return atHome(token) ? token : null;
+      const byId: boolean = isId(token);
+      if (byId) return atHome(token) ? token : null;
       return token.startsWith('@') && own(token) === undefined ? homeNamed(token)?.id ?? null : null;
     };
     /* A story that plays a path of the home would make it a story there; a question of a story of the home would be asked in it. */
