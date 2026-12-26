@@ -23,6 +23,7 @@ import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
 import { thrown, type RawCheck } from './check';
+import { worldRefNotes, type WorldRefs } from './outer';
 import { calcAroundOf, calcImportNotes } from '../cogita/calc/calcCheck';
 import { isObject, trimmed as str } from '../core/jsonKit';
 import { blocksImport, layerProblems } from '../cogita/layers/layerChecks';
@@ -186,7 +187,7 @@ async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: Cogi
 }
 
 /** `knowledge-base`: ein Kurs, ein Schemat, Einträge, ein Ablauf — gegen die Baza (oder eine leere). */
-export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, run?: number): Promise<RawCheck> {
+export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, run?: number, worldRefs?: WorldRefs): Promise<RawCheck> {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
   const { lib, note, warnings: baseWarnings0 } = await baseFor(base);
@@ -199,10 +200,12 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
      ADVICE that never counts as a warning (WB-KITS-20), the one line for the number questions where nothing is written.
      2026-12-23 (CALC) — against the base checked against (its settings, worksheets, key sets), as the app's import dialog asks. */
   const calc = calcImportNotes(read.value, calcAroundOf(lib));
-  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.warnings];
-  const advice = calc.advice.length === 0 ? {} : { advice: calc.advice };
   const session = importSession(lib, synced.course);
   const plan = session.plan();
+  /* 2026-12-26 — what binds outside, looked up in the bases of the same access; not there to be looked up: one line of advice. */
+  const outer = worldRefs === undefined || 'error' in plan ? { warnings: [], advice: [] } : worldRefNotes(lib, plan, worldRefs);
+  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.warnings, ...outer.warnings];
+  const advice = calc.advice.length + outer.advice.length === 0 ? {} : { advice: [...calc.advice, ...outer.advice] };
   if ('error' in plan) return { errors: [plan.error], note, ...advice };
   const changes = session.changes();
   const decidedFirst = session.decide(acceptAll(changes));

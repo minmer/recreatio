@@ -4,7 +4,7 @@
  * with a real learner) over two worlds in memory, a home and its addition. The learning service is this page (`window.__rows`: sealed batches,
  * as the real one holds them). Somebody who cannot read the addition does not have it here either: it is made, and thrown away.
  *
- * Query: who=both|home|author · lang=pl|en|de · dark=1. The address says which base: `#/workspace/<learn|knowledge>/<base>/…`.
+ * Query: who=both|home|author · undone=1 (no addition yet) · closed=1 (the home is not open to everybody) · lang=pl|en|de · dark=1. The address says which base: `#/workspace/<learn|knowledge>/<base>/…`.
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useEffect, useState, type ReactNode } from 'react';
@@ -32,7 +32,7 @@ class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
   render() { return this.state.e !== null ? createElement('pre', { id: 'err' }, this.state.e) : this.props.children; }
 }
 
-interface World { readonly libraryId: string; readonly areaId: string; readonly name: string; readonly open: boolean; readonly doc: unknown; settings: Record<string, unknown>; map: unknown; hidden?: boolean; writes?: boolean; adds?: string; won: number }
+interface World { readonly libraryId: string; readonly areaId: string; readonly name: string; open: boolean; readonly doc: unknown; settings: Record<string, unknown>; map: unknown; hidden?: boolean; writes?: boolean; adds?: string; won: number }
 interface Row { batchId: string; libraryId: string; areaId: string; holderRoleId: string; kind: string; sealed: string; keyForHolder: string; createdAt: string }
 const q = new URLSearchParams(location.search);
 const WHO = q.get('who') ?? 'both';
@@ -97,6 +97,7 @@ void (async () => {
     if (w.adds !== undefined && q.get('undone') !== '1') { const to = G.__worlds.find((x) => x.libraryId === w.adds)!; await saveHome(made.lib, { libraryId: to.libraryId, name: to.name, handle: 'home' }); }
     w.settings = made.lib.settingsEntry()?.data ?? {};
     w.writes = WHO === 'author';
+    if (q.get('closed') === '1') w.open = false;
     libs.push(made.lib);
   }
   for (const [i, w] of G.__worlds.entries()) {

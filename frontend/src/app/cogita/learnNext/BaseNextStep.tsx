@@ -40,7 +40,7 @@ export function BaseNextStep({ me, libraryId, name, classArea, title }: {
         const lib = await m.openBase(me, libraryId);
         if (lib === null || !alive) return;
         const only = classArea === undefined ? null : sub.classOnly(lib, classArea);
-        const [cards, learner] = await Promise.all([m.cardsOf(lib), m.learnerOf(me, libraryId)]);
+        const [cards, learner] = await Promise.all([m.cardsOf(lib), m.learnerOf(me, lib)]);
         if (alive) setOpened({ lib, cards, learner, only });
       }).catch(() => undefined);
     });

@@ -63,9 +63,9 @@ export interface ClassLesson {
   readonly at: { readonly flow: string; readonly step: string } | null;
 }
 
-/** The lessons of a class that run or were stopped halfway — the newest first. */
-export async function classLessons(lib: CogitaLibrary, me: Me, areaId: string): Promise<ClassLesson[]> {
-  const { sessions } = await loadSessions(areaId, lib.libraryId);
+/** The lessons of a class that run or were stopped halfway — the newest first. `rows`: its sessions, when they are there already. */
+export async function classLessons(lib: CogitaLibrary, me: Me, areaId: string, rows?: readonly SessionRow[]): Promise<ClassLesson[]> {
+  const sessions = rows ?? (await loadSessions(areaId, lib.libraryId)).sessions;
   const keys = await myEpochKeys(me.ring, areaId);
   const out: ClassLesson[] = [];
   for (const s of sessions.filter((x) => x.kind === 'lesson' && x.host && (x.state === 'running' || x.state === 'paused')).slice(0, 40)) {

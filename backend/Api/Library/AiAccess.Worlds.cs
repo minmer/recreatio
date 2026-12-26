@@ -12,11 +12,19 @@ namespace Api;
 ///   Name        jede Baza nennt sich in ihren Ustawienia ("handle": "historia"); welche anderen sie kennt, steht dort unter
 ///               "worlds" ([{"id", "handle", "name"}]). Aufgelöst wird zuerst über die "worlds" der Baza, in der der Verweis
 ///               steht, sonst über eine geteilte Baza, die sich selbst so nennt
-///   Stand       ok — das Ziel liegt in einer Baza dieses Zugangs; outside — die andere Baza ist mit diesem Zugang nicht
-///               geteilt (von ihr wird nichts gesagt, ausser dem Namen, den die verweisende Baza selbst für sie trägt);
-///               broken — die andere Baza ist geteilt, aber das Ziel gibt es dort nicht (mehr)
-///   Regeln      ein Angebot, nie eine Voraussetzung: kein Verweis „@@…" zählt für Reihenfolge, Kenntnis oder Landschaft
+///   Stand       ok — das Ziel liegt in einer Baza dieses Zugangs; outside — unter diesem Namen ist mit diesem Zugang keine Baza
+///               geteilt; broken — die andere Baza ist geteilt, aber das Ziel gibt es dort nicht (mehr)
+///   Regeln      ein Angebot zum Weiterlesen — ausser in den Feldern, die BINDEN (2026-12-26, <see cref="CrossRef.Binds"/>): ein
+///               Verweisfeld mit "prerequisite": "up", "needs" und "covers" einer Frage
 /// </code>
+///
+/// <para>
+/// <b>2026-12-26 — MEHRERE WELTEN</b> (documentation/COGITA-WORLDS.md, 4e). Was eine Baza über ihren Platz unter den anderen sagt, steht in
+/// ihrer Abschrift unter <c>setup.world</c> (<c>frontend/src/app/cogita/worlds/aiWorld.ts</c>): Gruppen, Zuhause, woher sie stammt, wohin
+/// Teile gingen, was sie anderswo braucht. <b>Niemand bekommt diesen Teil, wie er ist</b>: jede Antwort nennt nur Bazy DIESES Zugangs. Eine
+/// nicht geteilte und eine unbekannte sind nicht zu unterscheiden — kein Name, keine Kennung, keine Zahl —, und ein Zuhause sagt nie, dass es
+/// eine Ergänzung hat. Eine geschnittene Welt führt weiter ("movedTo"), solange die neue mit geteilt ist.
+/// </para>
 /// </summary>
 public static partial class AiAccess
 {
@@ -26,8 +34,12 @@ public static partial class AiAccess
     /// <summary>Ein Verweis in eine andere Baza im Zapis: [[Wort|@@historia:@…]].</summary>
     public static readonly Regex CrossMarkup = new(@"\[\[([^\]|]*)\|@@([a-z0-9][a-z0-9_-]{0,39}):([^\]\s]+)\]\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    /// <summary>2026-12-26 — der Anfang eines Verweises, irgendwo in einem Dokument.</summary>
+    private static readonly Regex CrossAnywhere = new("@@([a-z0-9][a-z0-9_-]{0,39}):", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     /// <summary>Ein Verweis in eine andere Baza, wie er in den Daten steht: Feld, Name der Baza, Ziel dort, der eigene Wortlaut.</summary>
-    public sealed record CrossRef(string Field, string Handle, string Ref, string? Label)
+    /// <param name="Binds">2026-12-26 — er bindet: was hier steht, setzt das Ziel voraus, oder eine richtige Antwort beweist es dort ("covers").</param>
+    public sealed record CrossRef(string Field, string Handle, string Ref, string? Label, bool Binds = false)
     {
         /// <summary>Wie er geschrieben wird: "@@historia:@historia/…".</summary>
         public string Text => $"@@{Handle}:{Ref}";
@@ -41,15 +53,30 @@ public static partial class AiAccess
         return m.Success ? (m.Groups[1].Value.ToLowerInvariant(), m.Groups[2].Value) : null;
     }
 
-    /// <summary>Alle Verweise eines Eintrags in andere Bazy — jeder (Name, Ziel) einmal, mit dem Feld, in dem er zuerst steht.</summary>
+    /// <summary>
+    /// 2026-12-26 — BINDET dieses Feld über die Grenze einer Welt? Wie `bindsOutside` (frontend cogita/worlds/outerRefs.ts): ein Verweisfeld mit
+    /// "prerequisite": "up"; an einer Frage auch "covers" (und "needs", falls die Abschrift die Felder der Frage nicht trägt).
+    /// </summary>
+    public static bool BindsOutside(Item item, string field)
+    {
+        string[] kinds = item.Kinds.Length > 0 ? item.Kinds : [item.Kind];
+        if (field is "covers" or "needs" && kinds.Contains("question")) return true;
+        return item.From.Field(kinds, field) is JsonElement f && Str(f, "type") == "ref" && Str(f, "prerequisite") == "up";
+    }
+
+    /// <summary>Alle Verweise eines Eintrags in andere Bazy — jeder (Name, Ziel) einmal, mit dem Feld, in dem er zuerst steht; eines, das bindet, geht vor.</summary>
     public static List<CrossRef> CrossRefsOf(Item item)
     {
         var found = new List<CrossRef>();
         void Add(string field, string handle, string target, string? label)
         {
             handle = handle.ToLowerInvariant();
-            if (found.Any(c => c.Handle == handle && c.Ref == target)) return;
-            found.Add(new CrossRef(field, handle, target, string.IsNullOrWhiteSpace(label) ? null : label.Trim()));
+            var at = found.FindIndex(c => c.Handle == handle && c.Ref == target);
+            if (at >= 0 && found[at].Binds) return;
+            var binds = label is null && BindsOutside(item, field);
+            if (at >= 0 && !binds) return;
+            var one = new CrossRef(field, handle, target, string.IsNullOrWhiteSpace(label) ? null : label.Trim(), binds);
+            if (at >= 0) found[at] = one; else found.Add(one);
         }
         void Walk(string field, JsonElement e, int depth)
         {
@@ -121,7 +148,33 @@ public static partial class AiAccess
         return out_;
     }
 
-    /// <summary>Wohin ein Name aus einer Baza zeigt: die Baza (geteilt oder nicht) und ihr Name.</summary>
+    /* -- 2026-12-26: der Platz unter den anderen (setup.world) ------------------------------------- */
+
+    /// <summary>Eine Gruppe von Welten, wie eine Baza sie nennt ("groups"): Kennung, Name, seit wann er so heisst.</summary>
+    public sealed record GroupName(string Id, string Name, string At);
+
+    /// <summary>Der Teil der Abschrift über andere Welten — <c>null</c>: sie steht für sich, oder die Abschrift ist älter.</summary>
+    internal static JsonElement? WorldPart(Snapshot s) =>
+        s.Setup.ValueKind == JsonValueKind.Object && s.Setup.TryGetProperty("world", out var w) && w.ValueKind == JsonValueKind.Object ? w : null;
+
+    private static List<Guid> IdsIn(Snapshot s, string name) =>
+        WorldPart(s) is JsonElement w && w.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String && Guid.TryParse(x.GetString(), out var id) ? id : Guid.Empty).Where(x => x != Guid.Empty).Distinct().ToList()
+            : [];
+
+    /// <summary>Das Zuhause, das eine Ergänzung nennt.</summary>
+    public static Guid? HomeOf(Snapshot s) => WorldPart(s) is JsonElement w && Guid.TryParse(Str(w, "home"), out var id) ? id : null;
+
+    public static List<GroupName> GroupsOf(Snapshot s)
+    {
+        var found = new List<GroupName>();
+        if (WorldPart(s) is JsonElement w && w.TryGetProperty("groups", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var g in list.EnumerateArray())
+                if (Str(g, "id") is { Length: > 0 } id && Str(g, "name") is { Length: > 0 } name && found.All(x => x.Id != id)) found.Add(new GroupName(id, name, Str(g, "at") ?? ""));
+        return found;
+    }
+
+    /// <summary>Wohin ein Name aus einer Baza zeigt: die Baza und ihr Name — ohne beides, wenn unter ihm keine geteilt ist.</summary>
     public sealed record WorldAt(string Handle, Guid? LibraryId, string? Name, Snapshot? Snap);
 
     /// <summary>Wohin ein Verweis zeigt: Stand (ok / outside / broken), die Baza, das Ziel (ein Eintrag oder eine Erzählung).</summary>
@@ -159,31 +212,76 @@ public static partial class AiAccess
         private readonly Dictionary<string, List<CrossTarget>> crossOut = [];
         private Dictionary<string, List<(Item From, CrossTarget Target)>>? crossIn;
 
+        /// <summary>Die Baza dieses Zugangs mit dieser Kennung — <c>null</c>: nicht geteilt (oder es gibt sie nicht).</summary>
+        public Snapshot? Shared(Guid id) => Parts.FirstOrDefault(p => p.Part == "knowledge" && p.LibraryId == id);
+
         /// <summary>
-        /// Welche Baza ein Name aus der Baza <paramref name="from"/> meint: ihr eigener Name sie selbst; dann ihre "worlds"
-        /// (geteilt: die Abschrift; nicht geteilt: nur der Name, den sie selbst trägt); sonst eine geteilte Baza, die sich so nennt.
+        /// Welche Baza ein Name aus der Baza <paramref name="from"/> meint: ihr eigener Name sie selbst; dann ihre "worlds" (und die des
+        /// Dokuments, <paramref name="also"/>); sonst eine geteilte Baza, die sich so nennt. 2026-12-26: ist sie nicht geteilt, ist die
+        /// Antwort dieselbe wie bei einem unbekannten Namen — auch der Name, den die verweisende für sie trägt, wird nicht gesagt.
         /// </summary>
-        public WorldAt WorldOf(Snapshot from, string handle)
+        public WorldAt WorldOf(Snapshot? from, string handle, IReadOnlyDictionary<string, Guid>? also = null)
         {
             handle = handle.Trim().TrimStart('@').ToLowerInvariant();
-            if (HandleOf(from) == handle) return new WorldAt(handle, from.LibraryId, from.Name, from);
-            if (WorldsOf(from).FirstOrDefault(w => w.Handle == handle) is WorldName named)
-            {
-                var shared = Parts.FirstOrDefault(p => p.LibraryId == named.Id);
-                return new WorldAt(handle, named.Id, shared?.Name ?? named.Name, shared);
-            }
-            var self = Parts.FirstOrDefault(p => p.Part == "knowledge" && HandleOf(p) == handle);
-            return self is null ? new WorldAt(handle, null, null, null) : new WorldAt(handle, self.LibraryId, self.Name, self);
+            if (from is not null && HandleOf(from) == handle) return new WorldAt(handle, from.LibraryId, from.Name, from);
+            var named = also is not null && also.TryGetValue(handle, out var id) ? id : from is null ? null : WorldsOf(from).FirstOrDefault(w => w.Handle == handle)?.Id;
+            var snap = named is Guid one ? Shared(one) : Parts.FirstOrDefault(p => p.Part == "knowledge" && HandleOf(p) == handle);
+            return snap is null ? new WorldAt(handle, null, null, null) : new WorldAt(handle, snap.LibraryId, snap.Name, snap);
         }
 
-        /// <summary>Wohin ein Verweis aus einem Eintrag zeigt.</summary>
-        public CrossTarget Resolve(Snapshot from, CrossRef c)
+        /// <summary>
+        /// 2026-12-26 — WO DAS ZIEL JETZT STEHT: in dieser Baza, sonst dort, wohin sie Teile abgegeben hat ("movedTo"), nach bleibendem Namen
+        /// oder Kennung — nur, soweit die neue geteilt ist. Sonst <c>null</c>, ohne ein Wort darüber.
+        /// </summary>
+        private (Snapshot At, Item? Item, (string Ref, string Name)? Flow)? Standing(Snapshot snap, string target, HashSet<Guid>? seen = null)
         {
-            var world = WorldOf(from, c.Handle);
+            if (ItemIn(snap, target) is Item item) return (snap, item, null);
+            if (FlowIn(snap, target) is (string, string) flow) return (snap, null, flow);
+            if (!(seen ??= []).Add(snap.LibraryId)) return null;
+            foreach (var id in IdsIn(snap, "movedTo"))
+                if (!seen.Contains(id) && Shared(id) is Snapshot next && Standing(next, target, seen) is { } found) return found;
+            return null;
+        }
+
+        /// <summary>Wohin ein Verweis aus einem Eintrag (oder aus einem Dokument für diese Baza) zeigt.</summary>
+        public CrossTarget Resolve(Snapshot? from, CrossRef c, IReadOnlyDictionary<string, Guid>? also = null)
+        {
+            var world = WorldOf(from, c.Handle, also);
             if (world.Snap is not Snapshot snap) return new CrossTarget(c, "outside", world, null, null, null);
-            if (ItemIn(snap, c.Ref) is Item item) return new CrossTarget(c, "ok", world, item, null, null);
-            if (FlowIn(snap, c.Ref) is (string fr, string fn)) return new CrossTarget(c, "ok", world, null, fr, fn);
-            return new CrossTarget(c, "broken", world, null, null, null);
+            if (Standing(snap, c.Ref) is not { } found) return new CrossTarget(c, "broken", world, null, null, null);
+            if (found.At != snap) world = new WorldAt(world.Handle, found.At.LibraryId, found.At.Name, found.At);
+            return new CrossTarget(c, "ok", world, found.Item, found.Flow?.Ref, found.Flow?.Name);
+        }
+
+        /// <summary>
+        /// 2026-12-26 — DIE GRUPPEN unter den Bazy dieses Zugangs (wie `groupsIn`, frontend cogita/worlds/groups.ts): der Name ist der jüngste
+        /// unter den geteilten Mitgliedern; eine Ergänzung ist kein Mitglied. Ob es weitere gibt, sagt niemand.
+        /// </summary>
+        public List<(GroupName Group, List<Snapshot> Members)> Groups()
+        {
+            var found = new List<(GroupName Group, List<Snapshot> Members)>();
+            foreach (var p in Parts.Where(p => p.Part == "knowledge" && HomeOf(p) is null))
+                foreach (var g in GroupsOf(p))
+                {
+                    var at = found.FindIndex(x => x.Group.Id == g.Id);
+                    if (at < 0) { found.Add((g, [p])); continue; }
+                    found[at].Members.Add(p);
+                    if (string.CompareOrdinal(g.At, found[at].Group.At) > 0) found[at] = (g, found[at].Members);
+                }
+            return found;
+        }
+
+        /// <summary>Woher Teile einer Baza stammen und wohin Teile gingen — nur die geteilten.</summary>
+        public List<Snapshot> SharedOf(Snapshot p, string name) => IdsIn(p, name).Select(Shared).OfType<Snapshot>().Where(x => x != p).ToList();
+
+        /// <summary>Welche anderen Bazy eine Baza in ihrem Inhalt nennt, ohne dass unter dem Namen eine geteilt wäre: nur der Name aus dem Inhalt selbst.</summary>
+        public List<string> HandlesOutside(Snapshot p)
+        {
+            var found = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var item in p.Items) foreach (var c in CrossLinksOf(item)) found.Add(c.Cross.Handle);
+            if (p.Setup.ValueKind == JsonValueKind.Object && p.Setup.TryGetProperty("course", out var course))
+                foreach (Match m in CrossAnywhere.Matches(course.GetRawText())) found.Add(m.Groups[1].Value.ToLowerInvariant());
+            return found.Where(h => WorldOf(p, h).Snap is null).ToList();
         }
 
         /// <summary>Alle Verweise eines Eintrags in andere Bazy, aufgelöst.</summary>
@@ -219,7 +317,7 @@ public static partial class AiAccess
         {
             if (CrossOf(text) is not (string handle, string target)) return null;
             foreach (var from in Parts.Where(p => p.Part == "knowledge"))
-                if (WorldOf(from, handle).Snap is Snapshot snap && ItemIn(snap, target) is Item item) return item;
+                if (WorldOf(from, handle).Snap is Snapshot snap && Standing(snap, target)?.Item is Item item) return item;
             return null;
         }
     }
@@ -235,8 +333,8 @@ public static partial class AiAccess
     /// <summary>Wie ein Verweis in eine andere Baza in einem Text heisst.</summary>
     internal static string CrossTitle(CrossTarget t) => t.State switch
     {
-        "ok" => $"{t.World.Name}: {t.Item?.Title ?? t.FlowName} (inny świat, oferta)",
+        "ok" => $"{t.World.Name}: {t.Item?.Title ?? t.FlowName} (inny świat{(t.Cross.Binds ? "" : ", oferta")})",
         "broken" => $"{t.World.Name}: (zerwany odnośnik — nie ma tam „{t.Cross.Ref}”)",
-        _ => t.World.Name is string n ? $"{n}: (poza tym dostępem)" : $"„{t.Cross.Handle}”: (baza poza tym dostępem)"
+        _ => $"„{t.Cross.Handle}”: (baza poza tym dostępem)"
     };
 }

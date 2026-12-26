@@ -9,7 +9,8 @@
  * die Gestalt und schlägt fehl, wenn sie sich ohne neue Fassung geändert hat.
  */
 
-export const SNAPSHOT_FORMAT = 5;
+/* 6 (2026-12-26): what a knowledge base says of other worlds (`setup.world`). */
+export const SNAPSHOT_FORMAT = 6;
 
 const SUFFIX = /:f(\d+)$/u;
 

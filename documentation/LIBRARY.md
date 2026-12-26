@@ -737,6 +737,11 @@ once, in the widest circle it may stand in; narrower circles point outwards and 
 - **Lists** of a narrower circle show the wider circle's things in their place, marked, once (`useCircleList`);
   opening one stays at the narrower address and shows the thing read-only with „open in its own circle" and the
   additions of this circle (`ThingElsewhere`). Counts and search treat one thing as one.
+- **A knowledge base** (2026-12-26) has the same statement with exactly one wider base, its **home**
+  (Cogita → Set up → „Home of this world", `cogita/worlds/home.ts`). The addition uses the home's kinds, templates, looks,
+  drawings and names (`namedAnywhere`); who reads both learns them as one world (`cogita/worlds/joined.ts`), and nothing
+  of the addition is ever stored with the home (`homeGuard.ts`, `app-worlds-trace-check`). Design:
+  [COGITA-WORLDS.md](COGITA-WORLDS.md), step 4a.
 
 ### Additions and open places
 

@@ -12,6 +12,7 @@
 import { isLang, type Dictionary, type Lang } from '../core/i18n';
 import { checkImport } from './registry';
 import { restoreBase, type KnowledgeSnapshot } from './knowledge';
+import { outerChecksFor, useAdditions, type WorldRefs } from './outer';
 import { worldChecks } from '../cogita/worldChecks';
 import { entryWords, stepDrawing } from '../cogita/drawingLayoutImport';
 import { planWithKits, questionWithKits } from '../cogita/questionGraphic';
@@ -43,6 +44,9 @@ interface Input {
   readonly run?: unknown;
   /** 2026-12-21 — the texts the text labs of the document name, out of the Library (`cogita/labTexts.ts`): their solutions are tried on the real words. */
   readonly labTexts?: unknown;
+  /** 2026-12-26 — check_import: what "@@world:@name" leads to among the shared bases, and the shared additions of this base (`outer.ts`). */
+  readonly worldRefs?: unknown;
+  readonly additions?: unknown;
 }
 
 interface I18nStore {
@@ -70,9 +74,10 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   for (const x of Array.isArray(req.packageFiles) ? req.packageFiles : []) {
     if (typeof x === 'object' && x !== null && typeof (x as { path?: unknown }).path === 'string' && typeof (x as { text?: unknown }).text === 'string') packageTexts.set((x as { path: string }).path, (x as { text: string }).text);
   }
+  useAdditions(typeof base?.library === 'string' ? base.library : '', req.additions);
   /* 2026-12-20 — the scenes of the document may compute for so long together (`scene/clock.ts`): the engine stops after 90 s, and the rest of the check needs its time. */
   limitRuns(60_000);
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }), ...(typeof req.run === 'number' && req.run > 0 ? { run: Math.min(120, req.run) } : {}) });
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }), ...(typeof req.run === 'number' && req.run > 0 ? { run: Math.min(120, req.run) } : {}), ...(typeof req.worldRefs === 'object' && req.worldRefs !== null ? { worldRefs: req.worldRefs as WorldRefs } : {}) });
   return JSON.stringify(result);
 }
 
@@ -96,6 +101,15 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
 }
 
 (globalThis as { recreatioWorldChecks?: typeof recreatioWorldChecks }).recreatioWorldChecks = recreatioWorldChecks;
+
+/** 2026-12-26 — the checks between worlds (`get_world_checks`), only for bases of one access (`outer.ts`). `input`: JSON; back: `{findings}`. */
+export async function recreatioOuterChecks(input: string, dicts: string): Promise<string> {
+  const req = JSON.parse(input) as Record<string, unknown>;
+  useDicts(isLang(req.lang) ? req.lang : 'pl', JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
+  return JSON.stringify({ findings: outerChecksFor(req) });
+}
+
+(globalThis as { recreatioOuterChecks?: typeof recreatioOuterChecks }).recreatioOuterChecks = recreatioOuterChecks;
 
 /**
  * 2026-12-06 — DIE LAGE EINES RYSUNEK IM DIENST (MCP `check_drawing`): wo Texte, Zahlen und Titel der Achsen, Teile und die

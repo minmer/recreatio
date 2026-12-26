@@ -195,11 +195,15 @@ export const problemText = (t: ReturnType<typeof useT>) => (p: string): string =
  * „NEUE SITZUNG" in den Sitzungen — auch „Nowa sesja dla klasy" (`forClass`: das Formular offen, die Klasse gewählt). Sofort: zum
  * Pult; später: sie steht in der Liste und wartet.
  */
-export function NewSessionPanel({ onMade, classes, forClass }: { onMade: (id: string, open: boolean) => void; classes: readonly ClassChoice[]; forClass?: string }) {
+export function NewSessionPanel({ onMade, classes, forClass, classOnly = false }: {
+  onMade: (id: string, open: boolean) => void; classes: readonly ClassChoice[]; forClass?: string;
+  /** 2026-12-26 — nur für eine meiner Klassen (wer in der Baza nicht schreibt): die erste ist gewählt, kein anderer Bereich steht zur Wahl. */
+  classOnly?: boolean;
+}) {
   const t = useT();
   const { lib, me } = useCtx();
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
-  const [draft, setDraft] = useState<SessionDraft>(() => draftFor(lib, { classId: forClass }));
+  const [draft, setDraft] = useState<SessionDraft>(() => draftFor(lib, { classId: forClass ?? (classOnly ? classes[0]?.areaId : undefined) }));
   const [note, setNote] = useState<string | null>(null);
   const { busy, failed, run } = useBusy();
   useEffect(() => { void loadAreas().then((r) => setAreas(r.areas)).catch(() => undefined); }, []);
@@ -208,7 +212,7 @@ export function NewSessionPanel({ onMade, classes, forClass }: { onMade: (id: st
     <details className="cg-card" open={forClass !== undefined ? true : undefined} data-sess-new="">
       <summary>{t('cogitaViewsStats.sess.new')}</summary>
       <div className="cg">
-        <SessionFields value={draft} onChange={(d) => { setDraft(d); setNote(null); }} kinds={FORM_KINDS} classes={classes} areas={areas} join="choose" later />
+        <SessionFields value={draft} onChange={(d) => { setDraft(d); setNote(null); }} kinds={FORM_KINDS} classes={classes} areas={classOnly ? undefined : areas} needClass={classOnly} join="choose" later />
         <button type="button" className="wk-btn" disabled={busy} data-sess-create="" onClick={() => void run(async () => {
           const id = await createFromDraft(lib, me, draft, SESSION_KIND_LABEL[draft.kind], problemText(t));
           if (draft.start === 'later') { setNote(t('cogitaViewsStats.sess.form.made')); setDraft((was) => ({ ...was, title: '' })); }

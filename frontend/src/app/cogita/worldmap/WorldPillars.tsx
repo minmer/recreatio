@@ -29,7 +29,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import type { T } from '../../core/i18n';
 import { useMotion } from '../../ui/motion';
 import type { WorldCam } from '../worldView';
-import { mix, rgbCss, type Rgb } from './wmColors';
+import { mix, rgbCss, roleColour, type Rgb } from './wmColors';
 import type { LockSymbol } from './wmConditions';
 import { nameCovered, pickAt, type DrawnPillar, type PickGrid } from './wmPick';
 import { depth, fitViewIn, FORE_HIGH, FORE_LOW, holdPoint, maxZoom, stageHeightFor, toGrd, toScr, viewOf } from './wmCamera';
@@ -58,8 +58,8 @@ import { KNOW_LINE, KNOW_R, knowColour, knowSectors } from './map3d/m3Circle';
 import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
 import { drawFlower, drawGuardDot, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
-import { bannerPx, heldOfPlace, stoneOf } from './map3d/m3Banner';
-import { drawBannerSprite } from './regions/rgBanner';
+import { bannerPx, heldOfPlace, STAR_OPEN_PX, starOf, stoneOf } from './map3d/m3Banner';
+import { drawBannerSprite, drawStarOpen } from './regions/rgBanner';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -83,6 +83,8 @@ const TREE_UPRIGHT = 4.5;
 /** Der Ring der Oberseite: die äussere Hälfte des Radius. */
 const RING_OUT = 0.97;
 const RING_IN = 0.5;
+/** 2026-12-26 — the amber patch under a tower that warns, in its own radii. */
+const WARN_PATCH = 1.7;
 /** 2026-12-25 (the conquered look) — a conquered tower's ring is narrower (as in 3D): the pale stone stays its top. */
 const HELD_RING_IN = 0.76;
 
@@ -639,6 +641,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const guardians = useMemo(() => guardiansFor(regions, scene, scene.places.map((p) => ({ id: p.id, x: p.x, y: p.y, r: p.r * pillarWidth,
     height: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * heightScale })), undefined), [regions, scene, pillarWidth, heightScale]);
   const guards = useRef(new GuardianFrame());
+  /** 2026-12-26 — won, but not fully yet (the learner's own map only): the empty star over the banner (`m3Banner.starOf`). */
+  const starOpen = (q: ScenePlace | undefined): boolean => q !== undefined && regions.circles !== undefined && starOf(q) === 'open';
   const guardPole = useRef<HandPole>({ x: 0, y: 0, base: 0, P: 1 });
   const talks = useRef(new TalkTrack());
   const guardHits = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; h: number })[]>([]);
@@ -1275,7 +1279,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let discNames = 0;
     let dueFlags = 0;
     /* 2026-12-25 (the conquered look) — banners drawn, the shortest pole (px), how many quiet (line art). */
-    let banners = 0, bannerMin = Infinity, bannersQuiet = 0, carried = 0, circlesDrawn = 0;
+    let banners = 0, bannerMin = Infinity, bannersQuiet = 0, carried = 0, circlesDrawn = 0, starsOpen = 0;
     const bannerIds: string[] = [];
     let placedRings = 0;
     /*
@@ -1437,6 +1441,16 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       });
       /* Owner 2026-12-19: no tower names on the map (the tooltip names the hovered one). */
       rgTowerNames = new Set<string>(); void cands;
+    }
+    /* 2026-12-26 (night order, part 2 point 1) — a won tower that warns stands on an amber patch, as its field is amber in 3D; it lies still here. */
+    {
+      const warn = roleColour('attention', pal.dark ? 'dark' : 'light');
+      for (const q of vis) {
+        if (regions.owner?.(q.p.id) !== 'contested') continue;
+        ctx.beginPath(); ctx.ellipse(q.X, q.Yb, q.rx * WARN_PATCH, q.ry * WARN_PATCH, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${warn.map(Math.round).join(',')},0.45)`; ctx.fill();
+        ctx.strokeStyle = rgbCss(warn); ctx.lineWidth = 1.5; ctx.stroke();
+      }
     }
     const lods = { dot: 0, plain: 0, full: 0 };
     let namesHidden = 0;
@@ -1621,6 +1635,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (p.perfect && poleTop !== null) {
         const sr = Math.max(4.5, Math.min(10, rx * 0.3));
         drawStar(ctx, X, poleTop - sr * 1.05, sr, rgbCss(pal.star), rgbCss(pal.ink));
+      } else if (poleTop !== null && !greyed && starOpen(p) && Yt - poleTop >= STAR_OPEN_PX) {
+        /* 2026-12-26 — won, but not fully yet: the same star, pale and empty. */
+        const sr = Math.max(4.5, Math.min(10, rx * 0.3));
+        drawStarOpen(ctx, X, poleTop - sr * 1.2, sr, pal.dark); starsOpen += 1;
       } else if (p.perfect && rx > 3 && !(a.conquered && gf.carries(p.id))) {
         const sr = Math.max(5, Math.min(14, rx * 0.42));
         ctx.fillStyle = rgbCss(mix(top, pal.ink, 0.25));
@@ -1977,7 +1995,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           s.x = fx; s.y = ly; s.u = u; s.w = mk === null || mk.banner === true ? 0 : lightsWidth(gf.totals[i] ?? 0, u); nh += 1;
           /* With the banner in his hand his top is the pole's (and a masterly tower's star over it). */
           const pole = mk?.banner === true ? gf.bannerAt(p.tower, gh, guardPole.current) : null;
-          if (pole !== null) s.ty = Math.min(fy - hPx, toScr(v, pole.x, pole.y, pole.base)[1] - pole.P * v.s * lift - (scene.byId.get(p.tower)?.perfect === true ? 14 : 3));
+          if (pole !== null) s.ty = Math.min(fy - hPx, toScr(v, pole.x, pole.y, pole.base)[1] - pole.P * v.s * lift - (scene.byId.get(p.tower)?.perfect === true || starOpen(scene.byId.get(p.tower)) ? 14 : 3));
         }
         guardHitsN.current = nh;
         /* Lives side by side (the gathered circle) give way to each other; then each guardian is drawn, cut round what stands nearer. */
@@ -2002,6 +2020,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
               ctx.fillStyle = rgbCss(col.head); ctx.strokeStyle = rgbCss(col.feet); ctx.lineWidth = Math.max(0.6, hPx * 0.03);
               ctx.beginPath(); ctx.arc(px - side * 0.5, fy + (py - fy) - hPx * IN_HAND.hand, Math.max(1.2, hPx * IN_HAND.handR), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
               if (t0?.perfect === true) { const sr = Math.max(4.5, Math.min(10, hPx * 0.18)); drawStar(ctx, px, tip - sr * 1.05, sr, rgbCss(pal.star), rgbCss(pal.ink)); }
+              else if (starOpen(t0) && len >= STAR_OPEN_PX) { const sr = Math.max(4.5, Math.min(10, hPx * 0.18)); drawStarOpen(ctx, px, tip - sr * 1.2, sr, dark); starsOpen += 1; }
             });
             continue;
           }
@@ -2011,6 +2030,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           });
         }
         canvas.dataset.wmGuardians = String(nh);
+        canvas.dataset.wmStarsOpen = String(starsOpen);
         canvas.dataset.wmGuardDots = String(dots);
         /* For checks: where the guardians stand on the canvas (x0, y0, x1, y1 — feet to lights — and the canvas width in these px). */
         if (nh > 0) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < nh; i += 1) { const s = hits[i]!; x0 = Math.min(x0, s.fx); x1 = Math.max(x1, s.fx); y0 = Math.min(y0, s.ty); y1 = Math.max(y1, s.fy); } canvas.dataset.wmGuardBox = [x0, y0, x1, y1, size.w].map(Math.round).join(','); } else canvas.dataset.wmGuardBox = '';
@@ -2092,7 +2112,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         const d = drawn.find((x) => x.id === a.id); const t0 = topOf(a.id); at = t0 === null ? null : [t0[0], t0[1] - (d?.ry ?? 0)];
         /* 2026-12-26 — above the banner of a conquered one too (and its star), never over the tower. */
         const pl = d === undefined ? undefined : scene.places.find((q) => q.id === a.id);
-        if (at !== null && d !== undefined && pl?.conquered === true) at = [at[0], Math.min(at[1], t0![1] - bannerPx(d.rx, v.lift, phone ? 'phone' : 'desktop') - (pl.perfect ? 14 : 4))];
+        if (at !== null && d !== undefined && pl?.conquered === true) at = [at[0], Math.min(at[1], t0![1] - bannerPx(d.rx, v.lift, phone ? 'phone' : 'desktop') - (pl.perfect || starOpen(pl) ? 14 : 4))];
         /* 2026-12-24 (GUARDIANS §3): his guardian stands on the tower — the box and the arrow stand above his lights, never over his head. */
         const g = at === null ? undefined : guardHits.current.slice(0, guardHitsN.current).find((q) => q.tower === a.id && Math.abs(q.fx - at![0]) < 40);
         if (at !== null && g !== undefined) at = [at[0], Math.min(at[1], g.ty - 4)];

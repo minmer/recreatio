@@ -23,7 +23,7 @@ import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Rel
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
 import { guardiansOf, storyRegion } from './m3Guardians';
-import { heldOfPlace } from './m3Banner';
+import { heldOfPlace, starOf } from './m3Banner';
 import { knowTurns } from './m3Circle';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { HUB_SAT, SCALE, TOWER_R, type Island } from '../regions/rgIsland';
@@ -385,7 +385,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
       /* 2026-12-25 (the conquered look): how well it is held — its banner's colour (`m3Banner.ts`). */
-      ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p), ...(layer.circles?.has(p.id) === true ? { circle: knowTurns(layer.circles.get(p.id)!) } : {}) } : {}),
+      ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p), ...(layer.circles?.has(p.id) === true ? { circle: knowTurns(layer.circles.get(p.id)!) } : {}), ...(layer.circles !== undefined && starOf(p) === 'open' ? { starOpen: true as const } : {}) } : {}),
       attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio,
       ...(station ? { light: lightOf(p.conquered, p.due || layer.owner?.(p.id) === 'contested', p.sat) } : {})
     });
@@ -537,10 +537,10 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
-  /* Who comes, and round what they build: the chosen tower — or the selected region's centre (round its ring and what stands on it);
-     2026-12-25 (the owner) — or the tower looked at closely, nothing chosen (`MusterMark.tower`): round that tower, as when chosen. */
+  /* Who comes, and round what they build: the chosen tower — or the chosen centre (round its ring and what stands on it). 2026-12-26:
+     only on a map without guardians, and only for what is chosen (`rgView`). */
   const muster = chain === null ? layer.muster ?? null : null, come = chain ?? muster;
-  const toTower = chain !== null ? chain.tower : muster?.tower ?? null;
+  const toTower = chain !== null ? chain.tower : null;
   const at = toTower === null ? undefined : towers.find((x) => x.id === toTower);
   const gather = toTower !== null ? toTower : muster !== null ? `hub:${muster.key}` : null;
   const wallR = toTower === null && muster !== null ? muster.ring + HUB_WALL : at?.r ?? TOWER_R;

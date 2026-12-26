@@ -39,6 +39,7 @@ import { classOfBase } from './classes/classes';
 import { keepSealedFile, loadFiles } from './files';
 import { holderOfMe, targetFor } from './holders';
 import { intakeOf, Learner } from './learn';
+import { along } from './worlds/cut/along';
 import { readMediaDoc, type MediaDoc } from './layers/layers';
 import { dropMedia, keepOffline } from './media/mediaOffline';
 import { mediaAccessOf, rememberMediaAccess } from './media/mediaStore';
@@ -258,6 +259,7 @@ async function walk(who: Who, me: Me, base: Base, want: { readonly films: boolea
   await targetFor(lib, holder, base.writes ? null : await classOfBase(base.libraryId));
   for (const doc of lib.docs('revision')) if (typeof doc.data.storageAreaId === 'string' && doc.data.storageAreaId !== '') await intakeOf(doc.data.storageAreaId);
   const learner = new Learner(base.libraryId, holder, null);
+  await along(learner, lib);
   if (!await learner.keepHere()) throw new WorkspaceError(isOffline() ? t('device.world.noNetwork') : t('device.world.failed'));
   set('progress', { status: 'done', done: learner.progress.answers.size });
 

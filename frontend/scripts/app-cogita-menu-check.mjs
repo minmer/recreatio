@@ -8,7 +8,7 @@
  *   M4 the phone: three entries, never more; what does not stand in the bar stands under "More", nothing twice and nothing lost
  *   M5 every word of the menu exists in English, German and Polish, and no word is left over
  *   M6 "Older" is empty in a base that has nothing old
- *   M7 the lessons (package 6): hidden until `BUILT.lessons`, then the first entry of teacher mode
+ *   M7 the lessons: the first entry of teacher mode, and what a page that is not built yet (`BUILT`) would do
  *   M8 the pages: every word that opens a page has its line in `CogitaHome.tsx`
  * In a browser (headless Edge/Chrome, `harness/cdp.mjs`; the harness `harness/cogitaMenu.tsx`: the real page of a base in memory):
  *   B1 a reader, a teacher, an author see the table of §2 at 390 and 1280 px (light and dark: pictures with a shots folder)
@@ -141,6 +141,11 @@ const ADDRESSES = [];
     ['nagrody/zasady/d1', 'author', W.author, 'nagrody/zasady/d1 · write · setup · rewards'],
     ['nagrody/d1', 'author (old link to the rules)', W.author, 'nagrody/d1 · write · setup · rewards'],
     ['nagrody/d1', 'reader', W.reader, 'nagrody/d1 · learn · progress'],
+    ['lekcje', 'teacher', W.teacher, 'lekcje · learn · lessons'],
+    ['lekcje/s1', 'author who teaches', W.both, 'lekcje/s1 · learn · lessons'],
+    ['lekcje/s1/p1', 'teacher', W.teacher, 'lekcje/s1/p1 · learn · lessons'],
+    ['lekcje', 'may lead, teacher mode off', { ...W.reader, leads: true }, 'lekcje · learn · —'],
+    ['lekcje', 'reader', W.reader, 'swiat · learn · world'],
     ['klasy', 'teacher', W.teacher, 'klasy · learn · classes'],
     ['klasy/c1', 'teacher', W.teacher, 'klasy/c1 · learn · classes'],
     ['klasy/c1/swiat', 'teacher', W.teacher, 'klasy/c1/swiat · learn · classes'],
@@ -212,11 +217,11 @@ const ADDRESSES = [];
     ['learner, facts', 'learn', F.reader, ['reviews progress order flows oldMap', 'lookUp suggest', '']],
     ['learner, facts without flows', 'learn', NOTHING, ['reviews progress order oldMap', 'lookUp suggest', '']],
     ['learner has one menu, also on the address of the entries', 'write', W.reader, ['world stories labs reviews progress', 'lookUp suggest', '']],
-    ['teacher', 'learn', W.teacher, ['world stories labs reviews progress classes live', 'lookUp suggest', '']],
+    ['teacher', 'learn', W.teacher, ['world stories labs reviews progress lessons classes live', 'lookUp suggest', '']],
     ['may lead, teacher mode off: as a learner', 'learn', { ...WORLD, leads: true }, ['world stories labs reviews progress', 'lookUp suggest', '']],
     ['author, side Learn', 'learn', W.author, ['world stories labs reviews progress', '', '']],
     ['author, side Write', 'write', W.author, ['entries import suggestions setup', '', '']],
-    ['author who teaches, side Learn', 'learn', W.both, ['world stories labs reviews progress classes live', '', '']],
+    ['author who teaches, side Learn', 'learn', W.both, ['world stories labs reviews progress lessons classes live', '', '']],
     ['author who teaches, side Write', 'write', W.both, ['entries import suggestions setup', '', '']],
     ['author, facts', 'learn', F.author, ['reviews labs progress order flows oldMap', '', '']]
   ];
@@ -236,7 +241,7 @@ const ADDRESSES = [];
 
   /* ══ M4 — the phone ══ */
   const three = (side, f) => M.standing(M.menuOf(side, f), f, 3).shown.map((e) => e.id).join(' ');
-  check('the three of the phone: learner, learner of facts, teacher, author', [three('learn', W.reader), three('learn', F.reader), three('learn', W.teacher), three('write', W.author)], ['world stories reviews', 'reviews progress flows', 'world classes live', 'entries import setup']);
+  check('the three of the phone: learner, learner of facts, teacher, author', [three('learn', W.reader), three('learn', F.reader), three('learn', W.teacher), three('write', W.author)], ['world stories reviews', 'reviews progress flows', 'world lessons classes', 'entries import setup']);
   check('nothing there: the next one comes in', [three('learn', { ...WORLD, stories: 0 }), three('learn', { ...NOTHING }), three('learn', { ...WORLD, groups: 2 })], ['world reviews progress', 'reviews progress order', 'world stories reviews']);
   check('never more than three, nothing twice, nothing lost — for any width', all.flatMap((f) => ['learn', 'write'].flatMap((s) => {
     const m = M.menuOf(s, f);
@@ -249,11 +254,10 @@ const ADDRESSES = [];
   check('"Older" holds what a world still has', [sees('learn', OLD)[2], sees('write', { ...OLD, writes: true, oldEntries: 2 })[2]], ['classSessions oldMap', 'oldEntries']);
 
   /* ══ M7 — the lessons ══ */
-  check('Lessons: not built yet → no entry, the word leads to the first page', [M.BUILT.lessons, M.placeOf('learn', ['lekcje', 's1'], W.teacher).trail], [false, ['swiat']]);
-  const was = M.BUILT.lessons;
+  check('Lessons: before Classes, on the phone, and its address opens', [M.BUILT.lessons, sees('learn', W.teacher)[0], three('learn', W.teacher), M.placeOf('learn', ['lekcje', 's1'], W.teacher).entry?.id, M.placeOf('learn', ['lekcje'], W.reader).trail], [true, 'world stories labs reviews progress lessons classes live', 'world lessons classes', 'lessons', ['swiat']]);
+  M.BUILT.lessons = false;
+  check('a page that is not built has no entry, and its word leads to the first page', [sees('learn', W.teacher)[0], M.placeOf('learn', ['lekcje', 's1'], W.teacher).trail], ['world stories labs reviews progress classes live', ['swiat']]);
   M.BUILT.lessons = true;
-  check('Lessons: built → before Classes, on the phone, and its address opens', [sees('learn', W.teacher)[0], three('learn', W.teacher), M.placeOf('learn', ['lekcje', 's1'], W.teacher).entry?.id, M.placeOf('learn', ['lekcje'], W.reader).trail], ['world stories labs reviews progress lessons classes live', 'world lessons classes', 'lessons', ['swiat']]);
-  M.BUILT.lessons = was;
 }
 
 /* ══ M5 — the words ══ */
@@ -278,7 +282,7 @@ const ADDRESSES = [];
 {
   const home = await readFile(join(FE, 'src/app/cogita/CogitaHome.tsx'), 'utf8');
   const drawn = new Set([...home.matchAll(/tab === '([^']+)'/g)].map((m) => m[1]));
-  const words = [...PARTS.KNOWLEDGE, ...PARTS.LEARN].filter((w) => w !== 'schemat' && (w !== 'lekcje' || M.BUILT.lessons));
+  const words = [...PARTS.KNOWLEDGE, ...PARTS.LEARN].filter((w) => w !== 'schemat');
   check('every word has its page in CogitaHome.tsx', words.filter((w) => !drawn.has(w)), []);
 }
 
@@ -327,7 +331,7 @@ else {
   const words = JSON.parse(await readFile(join(FE, 'src/locales/pl/cogitaMenu.json'), 'utf8'));
   const PEOPLE = [
     ['reader', 'who=reader', 'learn', 'world stories reviews', 'world stories labs reviews progress'],
-    ['teacher', 'who=teacher', 'learn', 'world classes live', 'world stories labs reviews progress classes live'],
+    ['teacher', 'who=teacher', 'learn', 'world lessons classes', 'world stories labs reviews progress lessons classes live'],
     ['author', 'who=author', 'knowledge', 'entries import setup', 'entries import suggestions setup'],
     ['author-learn', 'who=author', 'learn', 'world stories reviews', 'world stories labs reviews progress'],
     ['facts', 'who=reader&base=facts', 'learn', 'reviews progress flows', 'reviews progress order flows oldMap']
@@ -416,7 +420,7 @@ else {
     const w = (k) => words.menu[k];
     check('B4 a reader of a world with things from earlier', await said('who=reader&base=old&open=1', 'learn'), [w('labs'), w('progress'), '—', w('lookUp'), w('suggest'), w('fromClass'), '—', `[${words.older}]`, w('classSessions'), w('oldMap')]);
     check('B4 a teacher: teacher mode stands there, off', await said('who=teacher&base=world', 'learn'), [w('labs'), w('progress'), '—', words.teacherMode, w('lookUp'), w('suggest')]);
-    check('B4 teacher mode on: ticked, the other entries stay within reach', await said('who=teacher&base=world&teach=1', 'learn'), [w('stories'), w('labs'), w('reviews'), w('progress'), '—', `✓${words.teacherMode}`, w('lookUp'), w('suggest')]);
+    check('B4 teacher mode on: ticked, the other entries stay within reach', await said('who=teacher&base=world&teach=1', 'learn'), [w('stories'), w('labs'), w('reviews'), w('progress'), w('live'), '—', `✓${words.teacherMode}`, w('lookUp'), w('suggest')]);
     check('B4 an author on "Write"', await said('who=author&base=world', 'knowledge'), [w('suggestions'), '—', words.toLearn]);
     check('B4 a page under "More" gives it its name', (await (async () => { await open('who=reader&base=world', 'learn/postepy/ja', 390, 844); return b.eval(BAR); })())?.lit, `more: ${w('progress')}`);
     /* The switch works both ways, and the menu does not jump away from the page. */
@@ -424,7 +428,7 @@ else {
     const tap = async (word) => { await b.eval(MORE); await b.sleep(300); await b.eval(`(() => { [...document.querySelectorAll('.ch-pop [role^="menuitem"]')].find((x) => x.textContent.trim() === ${JSON.stringify(word)})?.click(); })()`); await b.sleep(300); return b.eval(BAR); };
     const on = await tap(words.teacherMode);
     const off = await tap(words.teacherMode);
-    check('B4 teacher mode on and off again', [on?.bar, on?.page, on?.lit, off?.bar, off?.page, off?.lit], ['world classes live', 'nauka', `more: ${w('reviews')}`, 'world stories reviews', 'nauka', 'reviews']);
+    check('B4 teacher mode on and off again', [on?.bar, on?.page, on?.lit, off?.bar, off?.page, off?.lit], ['world lessons classes', 'nauka', `more: ${w('reviews')}`, 'world stories reviews', 'nauka', 'reviews']);
     /* The keyboard: Tab reaches the bar, "More" opens with Enter, the arrows walk, Enter chooses. */
     await open('who=reader&base=world', 'learn', 1280, 800);
     await b.eval(`document.querySelector('.cg-subtabs-more').focus()`);
@@ -442,7 +446,7 @@ else {
   {
     const at = async (query, address) => { await open(query, address, 1280, 800); await b.sleep(400); return b.eval(BAR); };
     check('B5 all stories only with a teacher: a learner has no entry for them', (await at('who=reader&base=world&only=lesson', 'learn'))?.bar, 'world labs reviews progress');
-    check('B5 … in teacher mode they are there', (await at('who=teacher&base=world&only=lesson&teach=1', 'learn'))?.bar, 'world stories labs reviews progress classes live');
+    check('B5 … in teacher mode they are there', (await at('who=teacher&base=world&only=lesson&teach=1', 'learn'))?.bar, 'world stories labs reviews progress lessons classes live');
     check('B5 … who writes sees them always', (await at('who=author&base=world&only=lesson', 'learn'))?.bar, 'world stories labs reviews progress');
     check('B5 … an address to one opens its page and says so', [(await at('who=reader&base=world&only=lesson', 'learn/odcinki/s1'))?.page, await b.eval(`document.querySelector('[data-story-lesson-only]') !== null`)], ['odcinki', true]);
     check('B5 a flow only with a teacher: no entry for a learner', (await at('who=reader&base=facts&only=lesson', 'learn'))?.bar.includes('flows'), false);

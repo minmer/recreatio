@@ -20,8 +20,11 @@ export async function pictures({ ok, out, only = null }) {
   const css = (s) => `document.querySelector(${JSON.stringify(s)})`;
   const need = '[data-outer-needs]';
   const id = (ref) => b.eval(`__needs.ids[${JSON.stringify(ref)}]`);
+  const spot = (sel) => b.eval(`(() => { const e = ${css(sel)}; if (e === null) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  /** A tap where the thing stands still (the box hangs over the map, and the map may still glide). */
   const tap = async (sel) => {
-    const at = await b.eval(`(() => { const e = ${css(sel)}; if (e === null) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    let at = await spot(sel);
+    for (let i = 0; i < 40 && at !== null; i += 1) { await b.sleep(150); const now = await spot(sel); if (now !== null && Math.abs(now[0] - at[0]) + Math.abs(now[1] - at[1]) < 1) break; at = now; }
     if (at === null) return false;
     await b.click(at[0], at[1]);
     return true;
@@ -37,8 +40,8 @@ export async function pictures({ ok, out, only = null }) {
   const small = [];
   /* Everything that is a link here: 44 px high at least, 12 px letters at least, inside the box. */
   const measure = async (where) => {
-    /* The box grows when the other world answers: the map glides once more, so that its name and × stay in sight. */
-    if (!where.startsWith('page') && !(await b.until(`(${css('.rg-box')}?.getBoundingClientRect().top ?? -1) >= 0`, 12_000))) small.push(`${where}: the box stands above the screen`);
+    /* The box grows when the other world answers: the map glides once more, so that it is whole in the picture. */
+    if (!where.startsWith('page') && !(await b.until(`(() => { const r = ${css('.rg-box')}?.getBoundingClientRect(); return r !== undefined && r.top >= 0 && r.left >= 0 && r.right <= innerWidth; })()`, 15_000))) small.push(`${where}: the box is not whole on the screen`);
     const bad = await b.eval(`[...document.querySelectorAll('${need} a')].filter((a) => { const r = a.getBoundingClientRect(); return r.height < 44 || r.right > innerWidth + 0.5 || r.left < -0.5 || a.scrollWidth > a.clientWidth + 1 || parseFloat(getComputedStyle(a).fontSize) < 12; }).length`);
     if (bad !== 0) small.push(`${where}: ${bad}`);
   };
@@ -85,7 +88,7 @@ export async function pictures({ ok, out, only = null }) {
         ok(stands && await b.eval(`${css(`[data-rg-box-tower="${capacitor}"] ${need}`)} === null`), `P ${at}: nothing is missing for sure: the small box stays the name and the ways`);
         if (await b.eval(`${css('.rg-box-more')} !== null`)) { await tap('.rg-box-more'); await b.until(`${css(`.rg-page ${need}`)} !== null`, 20_000); }
         await b.eval(`${css(`.rg-page ${need}`)}?.scrollIntoView({ block: 'center' })`);
-        await b.sleep(600);
+        await b.until(`/still being looked up/.test(${css(`.rg-page ${need}`)}?.textContent ?? '')`, 20_000); await b.sleep(600);
         ok(/still being looked up/.test(await say(`.rg-page ${need}`) ?? ''), `P ${at}: what is not looked at yet is said on its page (${await say(`.rg-page ${need}`)})`);
         await shot('unknown', size, mode);
       }
@@ -111,7 +114,7 @@ export async function pictures({ ok, out, only = null }) {
     }
     ok(JSON.stringify(boxes.away) === JSON.stringify(boxes.none) && boxes.none.texts.every((x) => x.length > 0) && boxes.none.outer === 0, `P not readable: tower, its page, story and laboratory say to the letter what they say in a world that needs nothing outside (${boxes.none.texts.map((x) => x.length).join(', ')} characters)`);
     if (JSON.stringify(boxes.away) !== JSON.stringify(boxes.none)) writeFileSync(join(dir, 'boxes.json'), JSON.stringify(boxes, null, 1)), console.log(JSON.stringify(boxes).slice(0, 3000));
-    ok(small.length === 0, `P every line is at least 44 px high, 12 px letters, inside the screen; every box with its name in sight${small.length === 0 ? '' : ` — ${small.join('; ')}`}`);
+    ok(small.length === 0, `P every line is at least 44 px high, 12 px letters, inside the screen; every box whole in the picture${small.length === 0 ? '' : ` — ${small.join('; ')}`}`);
     const loud = b.problems.filter((x) => !/404|not here|Failed to load/.test(x));
     ok(loud.length === 0, `P no error on the pages${loud.length === 0 ? '' : ` — ${loud.slice(0, 3).join(' | ')}`}`);
   } finally { await b.close(); try { rmSync(dir, { recursive: true, force: true }); } catch { /* locked: temp dir */ } }

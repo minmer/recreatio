@@ -16,7 +16,10 @@
  *
  *   withFrom          own progress + that of the other worlds: answers, snapshots and runs united by their ids; places by `mergePosition`
  *                     (never the picture); values: the earliest award, chapter, mark of the arena and day of the change, the highest stage
- *                     of a laboratory, else the own one; suspended cards: the own list as soon as it was written here, else the old one
+ *                     of a laboratory, else the own one — of a thing that lived in a world joined into this one: the one it had there;
+ *                     suspended cards: of all of them
+ *   ~gone.<key>       a value of the learner: "here only what is stored here counts for this key", for what he deleted or changed since
+ *                     (the older worlds still hold it). A card asked again: <key> = ~off.<card>. Written by `learn.ts` change
  *   heldBack          which answers of a neighbour prove nothing here: what is read here already (`was`, `before.cards`), votes, a tower's
  *                     own path
  * </code>
@@ -47,19 +50,22 @@ export interface FromIn {
   readonly others: ReadonlyMap<string, Progress>;
   /** Is this id a thing of this world (or of its sources), or one the old rules read (`farIds(before)`)? Absent: everything is kept. */
   readonly has?: (id: string) => boolean;
-  /** When the own list of suspended cards was last written here (ms); absent: not known, a list that is there counts. */
-  readonly suspendedAt?: number;
 }
+
+/** … only what is stored here counts for this key. */
+export const GONE = '~gone.';
+/** The key of a suspended card, for `GONE`. */
+export const offKey = (card: string): string => `~off.${card}`;
 
 const REGION = /^(~rank\.|~chapter\.)(.+?)(\.since)?$/;
 const EARLIEST = ['~award.', '~chapter.', '~gave.', '~rules.'] as const;
 const HIGHEST = '~labstage.';
+/** Does this value only ever go one way (a date the earliest, a stage the highest)? */
+export const growsOnly = (key: string): boolean => key.startsWith(HIGHEST) || EARLIEST.some((p) => key.startsWith(p));
 /** Two values of one key: `withChanges` of `learn.ts`; otherwise the first one stays. */
-export const mergedValue = (key: string, first: number, other: number): number =>
-  (EARLIEST.some((p) => key.startsWith(p)) ? Math.min(first, other) : key.startsWith(HIGHEST) ? Math.max(first, other) : first);
+export const mergedValue = (key: string, first: number, other: number): number => (!growsOnly(key) ? first : key.startsWith(HIGHEST) ? Math.max(first, other) : Math.min(first, other));
 
-const timeOf = (at: string): number => { const n = Date.parse(at); return Number.isFinite(n) ? n : 0; };
-const ms = (at: string): number => timeOf(at) || Infinity;
+const ms = (at: string): number => { const n = Date.parse(at); return Number.isFinite(n) && n !== 0 ? n : Infinity; };
 
 /** What tells the record of a copy from the one it was made of: the same every time. */
 const tagOf = (text: string): string => [...idsAnywhere(text)].join('').slice(-8);
@@ -93,6 +99,9 @@ export function withFrom(own: Progress, i: FromIn): Progress {
   const suspended = new Set(own.suspended);
   const mine = i.libraryId.toLowerCase();
   const has = i.has ?? (() => true);
+  /** Here only what is stored here counts … a newer one of the worlds has said so … a newer one of the worlds gave it. */
+  const alone = (k: string): boolean => own.values[GONE + k] !== undefined;
+  const closed = new Set<string>(), given = new Set<string>();
   const snapKey = (s: Snapshot) => (s.direction === '' ? s.question : `${s.question}|${s.direction}`);
   const putAnswer = (a: AnswerRecord) => { if (!answers.has(a.id)) answers.set(a.id, a); };
   const putSnap = (s: Snapshot) => { const k = snapKey(s); const had = snapshots.get(k); if (had === undefined || had.at < s.at) snapshots.set(k, s); };
@@ -142,21 +151,35 @@ export function withFrom(own: Progress, i: FromIn): Progress {
         for (const flow of copiesOf(pos.flow)) putPlace({ ...pos, flow, ...(pos.inside === undefined ? {} : { inside: pos.inside.map((x) => ({ ...x, flow: copiesOf(x.flow)[0] ?? x.flow })) }) });
       }
     }
-    const put = (k: string, v: number) => { const had = values[k]; values[k] = had === undefined || !Number.isFinite(had) ? v : mergedValue(k, had, v); };
-    for (const [k, v] of Object.entries(p.values)) {
+    /** What a key there is here. The number of a region says nothing in another world: only what the cut noted. */
+    const hereOf = (k: string): string | undefined => {
       const region = REGION.exec(k);
-      if (region !== null && region[2]!.startsWith('h:')) {
-        /* The number of a region says nothing in another world: only what the cut noted. */
-        const now = self ? undefined : regions.get(region[2]!);
-        if (now !== undefined) put(`${region[1]}${now}${region[3] ?? ''}`, v);
-        continue;
-      }
-      if (known(k)) put(k, v);
-      for (const c of copiesOf(k)) if (values[c] === undefined) values[c] = v;
+      if (region === null || !region[2]!.startsWith('h:')) return known(k) ? k : undefined;
+      const now = self ? undefined : regions.get(region[2]!);
+      return now === undefined ? undefined : `${region[1]}${now}${region[3] ?? ''}`;
+    };
+    /** Of a thing: in a world that was joined into this one it lived there, and what it had there is the newer word. */
+    const lived = (k: string): boolean => f.whole === true && !self && !given.has(k) && (k.length >= 36 || REGION.test(k));
+    const gone = self ? [] : Object.keys(p.values).filter((k) => k.startsWith(GONE)).map((k) => k.slice(GONE.length));
+    for (const there of gone) {
+      const k = hereOf(there);
+      if (k === undefined || alone(k) || closed.has(k) || !lived(k)) continue;
+      if (k.startsWith('~off.')) suspended.delete(k.slice(5)); else delete values[k];
     }
-    /* Suspended cards: a list written here since then is the last word. */
-    const written = i.suspendedAt !== undefined ? i.suspendedAt >= timeOf(f.at) : !self && own.suspended.size > 0;
-    if (!written) for (const k of p.suspended) { if (known(k)) suspended.add(k); for (const c of copiesOf(k)) suspended.add(c); }
+    for (const [there, v] of Object.entries(p.values)) {
+      if (there.startsWith(GONE)) continue;
+      const k = hereOf(there);
+      if (k !== undefined && !self && !alone(k) && !closed.has(k)) {
+        const had = values[k];
+        values[k] = had === undefined || !Number.isFinite(had) || (lived(k) && !growsOnly(k)) ? v : mergedValue(k, had, v);
+        given.add(k);
+      }
+      if (!REGION.test(there)) for (const c of copiesOf(there)) if (values[c] === undefined && !alone(c) && !closed.has(c)) values[c] = v;
+    }
+    /* Suspended cards: of every world, but for those asked again since. */
+    for (const there of p.suspended) for (const card of [...(known(there) ? [there] : []), ...copiesOf(there)]) if (!alone(offKey(card)) && !closed.has(offKey(card))) suspended.add(card);
+    /* What was deleted there counts for the worlds that are older still. */
+    for (const there of gone) for (const k of [hereOf(there), ...copiesOf(there)]) if (k !== undefined && (f.whole !== true || k.length >= 36 || REGION.test(k))) closed.add(k);
   }
   return { answers, snapshots, positions, runs, values, suspended };
 }

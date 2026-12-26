@@ -8,7 +8,13 @@
       "one": "„@@{handle}“: {count} Bezug in \"covers\" (z. B. {where}: {ref}) — eine richtige Antwort hier zählt auch für diese Frage in der anderen Welt.",
       "other": "„@@{handle}“: {count} Bezüge in \"covers\" (z. B. {where}: {ref}) — eine richtige Antwort hier zählt auch für diese Fragen in der anderen Welt."
     },
-    "down": "{where}: „{ref}“ — ein Feld mit \"prerequisite\": \"down\" kann nicht in eine andere Welt zeigen: sonst bestimmte diese Welt, was die andere voraussetzt. Sag es dort: in dem Turm, der auf diesem aufbaut, mit einem Feld \"prerequisite\": \"up\"."
+    "down": "{where}: „{ref}“ — ein Feld mit \"prerequisite\": \"down\" kann nicht in eine andere Welt zeigen: sonst bestimmte diese Welt, was die andere voraussetzt. Sag es dort: in dem Turm, der auf diesem aufbaut, mit einem Feld \"prerequisite\": \"up\".",
+    "notLooked": {
+      "one": "„@@{handle}“: {count} bindender Verweis ließ sich mit diesem Zugang nicht nachschlagen (z. B. {where}: {ref}). Die App schlägt ihn beim Import nach.",
+      "other": "„@@{handle}“: {count} bindende Verweise ließen sich mit diesem Zugang nicht nachschlagen (z. B. {where}: {ref}). Die App schlägt sie beim Import nach."
+    },
+    "readOnly": "Einstellungen: {keys} sagen nur, woher diese Welt stammt und wessen Ergänzung sie ist. Ein Import ändert daran nichts; das geschieht in der App (Einrichten → Einstellungen).",
+    "groupsMax": "Eine Welt kann zu höchstens {max} Gruppen gehören; der Rest der Liste in der Datei bleibt weg."
   },
   "check": {
     "missing": {

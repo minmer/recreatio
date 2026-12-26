@@ -15,11 +15,12 @@ import { average, DEFAULT_SPACING, knownessOf, KNOWN, levelOf, shareOf, type Lev
 import { spacingFor } from './spacing';
 import { gaugeFromMarks, itemDue, itemKnowness, ownKnowness } from './knowing';
 import { learnerNames } from './learnerNames';
-import { adoptLocal, areaProgress, loadAnswerAreas, localProgress, marksOf, renamer, type AnswerArea, type Learner, type LearnerProgress, type Progress as Answers } from './learn';
+import { marksOf, renamer, type AnswerArea, type Learner, type LearnerProgress, type Progress as Answers } from './learn';
 import { answerIndex, answersOf, cardStats, holdsText, MODELS, spanText, summarize as statsOf, type CardStat, type Model } from './measures';
 import { ClassKnowledge, KnowledgeStats } from './KnowCharts';
 import { AnswerLog, cardLine } from './AnswerLog';
 import { BadgesPage } from './BadgesPage';
+import { adoptLocalOf, answerAreas, classProgress, localOf } from './worlds/cut/along';
 import { learnersOf } from './worlds/home';
 import { baseLang, rewardWords } from './lang';
 import { planFor } from './RevisionRun';
@@ -88,7 +89,7 @@ function Sections<T extends SectionId>({ now, options, onPick, mark }: { now: T;
 export function ProgressTab({ learner, cards, trail, go }: { learner: Learner | null; cards: readonly Card[] | null; trail: readonly string[]; go: (...rest: string[]) => void }) {
   const t = useT();
   const { lib, writes } = useCtx();
-  const found = useAsync(() => loadAnswerAreas(lib.libraryId).catch((): Awaited<ReturnType<typeof loadAnswerAreas>> => ({ areas: [] })), [lib.libraryId]);
+  const found = useAsync(() => answerAreas(lib), [lib.libraryId]);
   if (found === undefined || found === null) return <Loading label={t('cogitaViewsStats.progress.opening')} />;
   const learnersTotal = found.areas.reduce((n, a) => n + a.learners, 0);
   const storage = lib.settings().storageAreaId ?? null;
@@ -125,7 +126,7 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
   const { lib, who } = useCtx();
   const rename = useMemo(() => renamer(lib.merges()), [lib]);
   const [tick, setTick] = useState(0);
-  const local = useAsync(() => localProgress(lib.libraryId), [lib.libraryId, tick]);
+  const local = useAsync(() => localOf(lib), [lib.libraryId, tick]);
   /* 2026-10-28 — die Abschriften gehören einem Konto (`offline.ts`): nur die eigenen. */
   const account = who?.accountId ?? null;
   const offline = useAsync(() => (account === null ? Promise.resolve([]) : offlineList(account)), [account, tick]);
@@ -214,7 +215,7 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
               <h3 className="cg-progress-h">{t('cogitaViewsStats.progress.localTitle')}</h3>
               {local.map((l) => (
                 <span key={l.key} className="cg-row">{t('cogitaViewsStats.progress.localAnswers', { count: l.answers })}
-                  <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => { await adoptLocal(l.key, learnersOf(learner)?.own ?? learner); learner.remember([]); setTick((n) => n + 1); })}>{t('cogitaViewsStats.progress.adopt')}</button>
+                  <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => { await adoptLocalOf(l.key, learnersOf(learner)?.own ?? learner, lib); learner.remember([]); setTick((n) => n + 1); })}>{t('cogitaViewsStats.progress.adopt')}</button>
                 </span>
               ))}
             </section>
@@ -269,7 +270,7 @@ function useClass(area: string) {
          */
         /* 2026-12-25 (Paket 5) — auch über einen zweiten Umschlag: die Annahme einer Klasse gehört den Lehrkräften, nicht nur der, die sie anlegte. */
         const intake = await openIntakePrivate(area, me.ring).catch(() => null);
-        const found = await areaProgress(area, lib.libraryId, intake, (where, epoch) => areaKeys(me.ring, where).then((m) => m.get(epoch)));
+        const found = await classProgress(lib, area, intake, (where, epoch) => areaKeys(me.ring, where).then((m) => m.get(epoch)));
         if (intake === null && found.length === 0) throw new Error('no intake');
         /* Die Namen stehen dort, wo die Menschen sind — beim Formular, im Bereich, darüber (`learnerNames.ts`). */
         const named = await learnerNames(area, found, me, [lib.areaId, lib.settings().storageAreaId]);

@@ -41,7 +41,7 @@ import { CLASS_SESSION_KINDS } from './classSessionModel';
 import { useAsync, useCtx } from '../ui';
 import { bareGuestName, classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
 import {
-  attachBase, classDeletion, classJoinLink, classOpening, closeJoining, deleteClass, groupsToAttach, learnersOf, moveClassUnderBase, myClasses, renewJoinLink,
+  attachBase, classDeletion, classJoinLink, classOpening, closeJoining, deleteClass, groupsToAttach, learnersOf, moveClassUnderBase, myClasses, renewJoinLink, studentsIn,
   type AttachStage, type GroupToAttach
 } from './classes';
 import { blockerLines } from '../../areas/areaDeletionText';
@@ -52,6 +52,8 @@ import { PersonName } from '../../people/PersonName';
 import { refOfHolder } from '../../people/refs';
 import './classes.css';
 
+/* 2026-12-26 (COGITA-ORDER E) — „Beginnen" / „Weiter bei …" mit einem Tipp, und was früher geplant wurde (Pläne, Einheiten). */
+const ClassStart = lazy(() => import('../lesson/prepare/ClassStart').then((m) => ({ default: m.ClassStart })));
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
 /* 2026-12-25 (P5) — „Nowa grupa" von People & Groups, erst beim Klick geladen. */
 const NewGroup = lazy(() => import('../../groups/NewGroup').then((m) => ({ default: m.NewGroup })));
@@ -61,12 +63,6 @@ export interface ConsoleSlots {
   readonly world?: (klass: ClassOf) => ReactNode;
   /** 2026-11-24 — „Przegląd": alles zum Durchgehen (Folien, Fragen, Befunde, Uwagi, Polecenie für die KI), `explore/Explore.tsx`. */
   readonly explore?: (klass: ClassOf) => ReactNode;
-}
-
-/** Wie viele in einer Klasse sind: Konten, die den Code eingelöst haben, und Personen ohne Konto (Plätze der Klasse). */
-async function studentsIn(klass: ClassOf, redeemed: number): Promise<number> {
-  const seats = await loadSeats(klass.areaId).then((r) => r.seats.filter((s) => s.revokedAt === null).length, () => 0);
-  return redeemed + seats;
 }
 
 /** Die ganze Adresse einer Seite mit dem Platz (zum Kopieren, für den QR-Code). */
@@ -347,9 +343,8 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           ? <button type="button" className="wk-btn" onClick={() => { void stopFollow(); }} data-follow-console-stop={klass.areaId}><Icon name="pause" />{t('cogitaFollow.console.stop')}</button>
           : <button type="button" className="wk-btn wk-btn-line" disabled={busy} title={t('cogitaFollow.console.startSays')} onClick={() => act(() => startFollow(lib, me, { areaId: klass.areaId, name: klass.name }))} data-follow-console-start={klass.areaId}><Icon name="eye" />{t('cogitaFollow.console.start')}</button>)}
         <a className="wk-btn wk-btn-line" href={href('postepy', klass.areaId)} data-class-progress={klass.areaId}><Icon name="list" />{t('cogitaClass.card.progress')}</a>
-        <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'plan')} data-class-plan={klass.areaId}><Icon name="flow" />{t('cogitaLesson.plan.cardButton')}</a>
-        {lib.docs('unit').length > 0 && <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'jednostki')} data-class-units={klass.areaId}><Icon name="list" />{t('cogitaUnit.start.cardButton')}</a>}
       </div>
+      <Suspense fallback={null}><ClassStart klass={klass} /></Suspense>
       {dead !== null && klass.joinInvitationId !== null && <DeadCode dead={dead} />}
       {url === null && dead === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
@@ -583,8 +578,8 @@ function ClassLessons({ klass }: { klass: ClassOf }) {
   return (
     <div className="cl-lessons" data-class-lessons="">
       <div className="wk-actions">
-        <a className="wk-btn" href={href('klasy', klass.areaId, 'plan')}><Icon name="flow" />{t('cogitaLesson.plan.cardButton')}</a>
-        {lib.docs('unit').length > 0 && <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'jednostki')}><Icon name="list" />{t('cogitaUnit.start.cardButton')}</a>}
+        {/* 2026-12-26 — beginnen, vorbereiten, die alten Pläne: oben auf der Karte der Klasse (`ClassStart`). */}
+        <a className="wk-btn" href={href('lekcje')} data-class-lessons-page=""><Icon name="flow" />{t('cogitaLessons.card.prepare')}</a>
         {/* 2026-12-06 — eine Sitzung für die Klasse: das Formular der Sitzungen, die Klasse gewählt; ihre Schüler sind ohne Code dabei. */}
         <a className="wk-btn wk-btn-line" href={href('sesje', 'klasa', klass.areaId)} data-class-new-session={klass.areaId}><Icon name="plus" />{t('cogitaClass.session.newForClass')}</a>
       </div>

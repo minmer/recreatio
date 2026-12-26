@@ -139,6 +139,8 @@ const quietMoment = (ms: number): Promise<void> => new Promise<void>((res) => {
   else window.setTimeout(res, 50);
 });
 
+/** A star stands over its banner: gold (fully won) or empty (not fully yet). */
+const starred = (t: M3Tower | undefined): boolean => t !== undefined && (t.perfect || t.starOpen === true);
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
 /** The device's tier and why (r8 Part 4: the `?wmdebug=1` readout shows both). */
@@ -703,7 +705,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       s.x = top.x; s.y = ly; s.u = u; s.w = mk === null || mk.banner === true ? 0 : lightsWidth(gf.totals[i] ?? 0, u);
       /* With the banner in his hand his top is the pole's (a masterly tower's star over it): what stands above him stands above it. */
       const pole = mk?.banner === true ? gf.bannerAt(p.tower, gh, guardPole.current) : null;
-      if (pole !== null) s.ty = Math.min(top.y, projectGround(M, v, pole.x, pole.y, pole.base + pole.P * 1.06).y - (m.towers.get(p.tower)?.perfect === true ? 8 : 0));
+      if (pole !== null) s.ty = Math.min(top.y, projectGround(M, v, pole.x, pole.y, pole.base + pole.P * 1.06).y - (starred(m.towers.get(p.tower)) ? 8 : 0));
       ns += 1;
     }
     guardN.current = ns;
@@ -831,7 +833,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
           let up = p.y;
           const r = tw.r * (tw.conquered ? PLAZA_R : 1);
           for (let i = 0; i < 8; i += 1) { const q = projectGround(M, v, tw.x + r * Math.cos((i * Math.PI) / 4), tw.y + r * Math.sin((i * Math.PI) / 4), top); if (q.w > 0) up = Math.min(up, q.y); }
-          if (tw.conquered) up = Math.min(up, projectGround(M, v, tw.x, tw.y, top + BANNER_POLE * tw.r * 1.1).y, p.y - BANNER_MIN_PX[tierRef.current] - 4) - (tw.perfect ? 8 : 0);
+          if (tw.conquered) up = Math.min(up, projectGround(M, v, tw.x, tw.y, top + BANNER_POLE * tw.r * 1.1).y, p.y - BANNER_MIN_PX[tierRef.current] - 4) - (starred(tw) ? 8 : 0);
           p = { ...p, y: up };
         }
       }

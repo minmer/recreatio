@@ -1116,13 +1116,49 @@ const PICTURE_EVERY = 5 * 60_000;
 
 /* -- Ein Lernender in einer Bibliothek ------------------------------------------------------------ */
 
+/** 2026-12-26 (4d) — WAS EIN LERNENDER AUS ANDEREN WELTEN MITBRINGT (`worlds/cut/fromLearner.ts`; die Regeln: `worlds/cut/from.ts`). */
+export interface Brings {
+  /** Das Eigene hier und das von dort, zusammen — dasselbe Objekt, solange sich nichts geändert hat. */
+  readonly view: (mine: Progress) => Progress;
+  /** Das Eigene wuchs um diesen Stapel. */
+  readonly grew: (had: Progress, now: Progress, body: unknown) => void;
+  /** Was zu diesen Änderungen dazugehört, damit das Alte von dort sie nicht wieder aufhebt. */
+  readonly marks: (next: Progress, values: Readonly<Record<string, number | null>>, suspend: Readonly<Record<string, boolean>>) => Readonly<Record<string, number>>;
+  /** Laden, was dort liegt; wirft, wenn es nicht zu erfahren ist. `target`: wohin, was dort noch wartet. */
+  readonly load: (target: Target | null) => Promise<void>;
+  /** … bis zum Ende geholt? */
+  readonly loadWhole: () => Promise<boolean>;
+  /** … und auf diesem Gerät abgelegt? */
+  readonly keepHere: () => Promise<boolean>;
+  /** Bis wohin alles zusammen gelesen ist. */
+  readonly seen: (here: string) => string;
+  readonly listen: (changed: (() => void) | null) => void;
+}
+
 /**
  * DER LERNENDE — sein Fortschritt in einer Bibliothek, wie er im Browser
  * offen liegt, und was noch hinaus muss. Antworten werden gesammelt und in
  * Stapeln versiegelt (`flush`); geht das Netz nicht, warten sie in der Ablage.
  */
 export class Learner {
-  progress: Progress = EMPTY_PROGRESS;
+  /** Was in DIESER Baza liegt: nur das wird je gesendet, abgelegt und mit dem Dienst verglichen. */
+  private stored: Progress = EMPTY_PROGRESS;
+  /**
+   * SEIN FORTSCHRITT. 2026-12-26 (4d) — in einer Welt, die aus einer anderen kam: dazu, was er dort beantwortet hat (`brings`). Das ist nur
+   * eine Ansicht: nie geht sie hinaus, und nie in die Abschrift.
+   */
+  get progress(): Progress { return this.brings === null ? this.stored : this.brings.view(this.stored); }
+  set progress(p: Progress) { this.stored = p; }
+  /** Was er aus den Welten mitbringt, aus denen diese kam (`worlds/cut/fromLearner.ts` bringAlong; vor dem Laden gesetzt). */
+  brings: Brings | null = null;
+  /** Woran das letzte Holen scheiterte (`null`: es gelang). */
+  missed: WorkspaceError | null = null;
+  /** Dazu, was eben kam — auch in die Ansicht, ohne sie ganz neu zu rechnen (jede Antwort). */
+  private takeIn(body: unknown): void {
+    const had = this.stored;
+    this.stored = absorb(had, body);
+    this.brings?.grew(had, this.stored, body);
+  }
   /** 2026-11-05 — während `load`: wie viele Stapel schon geöffnet sind und wie viele es sind (`null`: noch unbekannt). */
   onLoad?: (done: number, total: number | null) => void;
   private since: string | null = null;
@@ -1195,6 +1231,7 @@ export class Learner {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     if (this.listeners.size === 1) {
+      this.brings?.listen(() => this.changed());
       const key = this.liveKey();
       const set = LIVE.get(key) ?? new Set<Learner>();
       set.add(this);
@@ -1204,6 +1241,7 @@ export class Learner {
     return () => {
       this.listeners.delete(listener);
       if (this.listeners.size > 0) return;
+      this.brings?.listen(null);
       const set = LIVE.get(this.liveKey());
       set?.delete(this);
       if (set !== undefined && set.size === 0) LIVE.delete(this.liveKey());
@@ -1255,19 +1293,20 @@ export class Learner {
   /** 2026-11-02 — was ein anderer Lernender derselben Person festhielt: nur aufnehmen, nicht senden. */
   hear(answers: readonly unknown[], snapshots: readonly unknown[], positions: readonly unknown[] = [], values?: unknown, suspended?: unknown, runs: readonly unknown[] = []): void {
     /* 2026-11-09 (Weltkarte) — ein Durchgang, den ein anderer Baustein derselben Person eben festhielt. */
-    const newRuns = runs.filter((r) => isObject(r) && typeof r.id === 'string' && !this.progress.runs.has(r.id));
-    if (newRuns.length > 0) { this.progress = absorb(this.progress, { kind: 'run', runs: newRuns }); this.changed(); }
-    const fresh = answers.filter((a) => isObject(a) && typeof a.id === 'string' && !this.progress.answers.has(a.id));
-    const moved = positions.filter((p) => isObject(p) && typeof p.flow === 'string' && typeof p.at === 'number' && (this.progress.positions.get(p.flow)?.at ?? -1) < p.at);
+    const newRuns = runs.filter((r) => isObject(r) && typeof r.id === 'string' && !this.stored.runs.has(r.id));
+    if (newRuns.length > 0) { this.takeIn({ kind: 'run', runs: newRuns }); this.changed(); }
+    const fresh = answers.filter((a) => isObject(a) && typeof a.id === 'string' && !this.stored.answers.has(a.id));
+    const moved = positions.filter((p) => isObject(p) && typeof p.flow === 'string' && typeof p.at === 'number' && (this.stored.positions.get(p.flow)?.at ?? -1) < p.at);
     /* 2026-11-05 (Durchsicht) — auch Werte und Sperren: sonst schriebe dieser Baustein beim nächsten Mal seinen alten Stand. */
     const vals: Record<string, number | null> = {};
     if (isObject(values)) for (const [k, v] of Object.entries(values)) if (v === null || (typeof v === 'number' && Number.isFinite(v))) vals[k] = v;
     const sus: Record<string, boolean> = {};
     if (isObject(suspended)) for (const [k, on] of Object.entries(suspended)) if (typeof on === 'boolean') sus[k] = on;
-    const next = withChanges(this.progress, vals, sus);
-    const changes = Object.keys(vals).some((k) => next.values[k] !== this.progress.values[k]) || Object.keys(sus).some((k) => next.suspended.has(k) !== this.progress.suspended.has(k));
+    const next = withChanges(this.stored, vals, sus);
+    const changes = Object.keys(vals).some((k) => next.values[k] !== this.stored.values[k]) || Object.keys(sus).some((k) => next.suspended.has(k) !== this.stored.suspended.has(k));
     if (fresh.length === 0 && moved.length === 0 && !changes) return;
-    this.progress = fresh.length === 0 && moved.length === 0 ? next : absorb(next, { kind: 'answers', answers: fresh, snapshots, positions: moved });
+    if (changes) this.stored = next;
+    if (fresh.length > 0 || moved.length > 0) this.takeIn({ kind: 'answers', answers: fresh, snapshots, positions: moved });
     this.changed();
   }
 
@@ -1307,11 +1346,11 @@ export class Learner {
         if (opened % 25 === 0) this.onLoad?.(opened, total);
         const body = await openOwn(holder, batch);
         if (body === null) continue;
-        this.progress = absorb(this.progress, body);
+        this.stored = absorb(this.stored, body);
         if (!LATEST_KINDS.has(batch.kind)) continue;
         const at = Date.parse(batch.createdAt);
         if (Number.isFinite(at) && at > (this.latestAt.get(batch.kind) ?? 0)) this.latestAt.set(batch.kind, at);
-        if (batch.kind !== 'position') this.progress = withWaiting(this.progress, readWaiting(this.waitKey()));
+        if (batch.kind !== 'position') this.stored = withWaiting(this.stored, readWaiting(this.waitKey()));
       }
     });
     if (this.since === null && complete) this.wholeAt = Date.now();
@@ -1320,15 +1359,17 @@ export class Learner {
     return complete;
   }
 
-  /** Laden: was dieser Browser hat, dann was der Dienst seither hat, dann was noch wartet. */
-  async load(): Promise<void> {
+  /** Laden: was dieser Browser hat, dann was der Dienst seither hat, dann was noch wartet. Mit `brings` auch dies, und nur beides zusammen. */
+  async load(): Promise<void> { await Promise.all([this.loadMine(), this.brings?.load(this.target)]); }
+
+  private async loadMine(): Promise<void> {
     if (this.holder.kind === 'local') {
       /* 2026-11-05 (Durchsicht) — in den jetzigen Stand (was ein anderer Baustein schon sagte, bleibt), dazu, was noch nicht abgelegt ist. */
       const kept = await idbGet<LocalKept>('progress', this.localKey());
-      if (kept !== null) this.progress = withKept(this.progress, kept);
+      if (kept !== null) this.stored = withKept(this.stored, kept);
       const places = this.pendingPositions();
-      if (places.length > 0) { this.progress = absorb(this.progress, { kind: 'position', positions: places }); this.positionsDirty = true; }
-      this.progress = withWaiting(this.progress, readWaiting(this.waitKey()));
+      if (places.length > 0) { this.stored = absorb(this.stored, { kind: 'position', positions: places }); this.positionsDirty = true; }
+      this.stored = withWaiting(this.stored, readWaiting(this.waitKey()));
       this.changed();
       if (this.latestWaits()) void this.syncLatest().catch(() => undefined);
       return;
@@ -1340,7 +1381,7 @@ export class Learner {
      */
     const copy = this.since !== null || this.holder.kind !== 'role' ? null : await openLearnerCopy<LocalKept>(this.libraryId, holderKey(this.holder));
     if (copy === null) { await this.settle(await this.pullQuietly(), false); return; }
-    this.progress = withKept(this.progress, copy.kept);
+    this.stored = withKept(this.stored, copy.kept);
     for (const [kind, at] of Object.entries(copy.latest)) this.latestAt.set(kind, at);
     this.since = askSince(copy);
     this.wholeAt = copy.wholeAt;
@@ -1357,9 +1398,9 @@ export class Learner {
   async keepHere(): Promise<boolean> {
     const holder = this.holder;
     if (holder.kind !== 'role') return false;
-    if (!await this.loadWhole() || this.since === null) return false;
+    if (!await this.loadWhole() || this.since === null || !(await this.brings?.keepHere() ?? true)) return false;
     const who = holderKey(holder);
-    await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since: this.since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.progress) });
+    await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since: this.since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.stored) });
     return await openLearnerCopy<LocalKept>(this.libraryId, who) !== null;
   }
 
@@ -1368,15 +1409,18 @@ export class Learner {
     if (this.since === null) await this.load();
     const pulled = await this.pullQuietly();
     await this.settle(pulled, false);
-    return pulled;
+    return pulled && (await this.brings?.loadWhole() ?? true);
   }
 
   /** Holen; ohne Netz bleibt, was schon da ist (`false`). */
   private async pullQuietly(): Promise<boolean> {
     try {
-      return await this.pull();
+      const whole = await this.pull();
+      this.missed = null;
+      return whole;
     } catch (e) {
       if (!(e instanceof WorkspaceError)) throw e;
+      this.missed = e;
       return false;
     }
   }
@@ -1392,7 +1436,7 @@ export class Learner {
     ahead([{
       key: `learner-copy:${this.libraryId}:${who}:${since}`, kind: 'work', when: 'idle',
       run: async () => {
-        await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.progress) });
+        await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.stored) });
         if (!stale({ wholeAt: this.wholeAt })) return;
         const again = new Learner(this.libraryId, holder, null);
         if (!await again.pull()) return;
@@ -1417,17 +1461,17 @@ export class Learner {
       if (early && LATEST_KINDS.has(batch.kind)) continue;
       const body = await openOwn(holder, queuedAsStored(batch));
       if (body === null) continue;
-      if (!LATEST_KINDS.has(batch.kind)) { this.progress = absorb(this.progress, body); continue; }
+      if (!LATEST_KINDS.has(batch.kind)) { this.stored = absorb(this.stored, body); continue; }
       this.adoptQueued(batch, body, pulled);
       if (pulled) await idbDelete('outbox', outboxKey(holder, batch.batchId));
     }
     /* 2026-11-04 (Prompt 13) — Stellen, die dieser Browser festhielt, aber vielleicht noch nicht hinausgingen (Neuladen, Tab zu). */
     const kept = this.pendingPositions();
-    if (kept.length > 0) { this.progress = absorb(this.progress, { kind: 'position', positions: kept }); this.positionsDirty = true; }
+    if (kept.length > 0) { this.stored = absorb(this.stored, { kind: 'position', positions: kept }); this.positionsDirty = true; }
     /* 2026-11-03 (G) — was in diesem Fenster schon festgehalten wurde (auch noch nicht hinaus). */
     const here = SESSION.get(this.liveKey());
-    if (here !== undefined) this.progress = absorb(this.progress, { kind: 'answers', answers: here.answers, snapshots: here.snapshots, positions: here.positions, runs: here.runs });
-    this.progress = withWaiting(this.progress, readWaiting(this.waitKey()));
+    if (here !== undefined) this.stored = absorb(this.stored, { kind: 'answers', answers: here.answers, snapshots: here.snapshots, positions: here.positions, runs: here.runs });
+    this.stored = withWaiting(this.stored, readWaiting(this.waitKey()));
     this.waiting = (await pending(holder)).length;
     this.changed();
     if (!early) void this.flush().catch(() => undefined);
@@ -1447,7 +1491,7 @@ export class Learner {
       const list = (Array.isArray(body.positions) ? body.positions : [])
         .filter((p): p is FlowPosition => isObject(p) && typeof p.flow === 'string' && typeof p.step === 'string' && typeof p.at === 'number');
       if (list.length === 0) return;
-      this.progress = absorb(this.progress, { kind: 'position', positions: list });
+      this.stored = absorb(this.stored, { kind: 'position', positions: list });
       if (pulled) { for (const p of list) this.keepPending(p); this.positionsDirty = true; }
       return;
     }
@@ -1458,7 +1502,7 @@ export class Learner {
     if (batch.kind === 'values' && isObject(body.values)) {
       for (const [k, v] of Object.entries(body.values)) {
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-        const had = this.progress.values[k];
+        const had = this.stored.values[k];
         if (k.startsWith(LAB_STAGE_PREFIX)) {
           if (had === undefined || v > had) values[k] = v;
           else if (pulled && v < had) higher[k] = had;
@@ -1468,11 +1512,11 @@ export class Learner {
       }
     }
     if (batch.kind === 'suspend' && newer && Array.isArray(body.suspended)) {
-      for (const k of body.suspended) if (typeof k === 'string' && !this.progress.suspended.has(k)) suspend[k] = true;
+      for (const k of body.suspended) if (typeof k === 'string' && !this.stored.suspended.has(k)) suspend[k] = true;
     }
     if (pulled && Object.keys(higher).length > 0) addWaiting(this.waitKey(), higher, {}, Date.now());
     if (pulled) addWaiting(this.waitKey(), values, suspend, idTime(batch.batchId) || Date.now());
-    this.progress = withChanges(this.progress, values, suspend);
+    this.stored = withChanges(this.stored, values, suspend);
   }
 
   /**
@@ -1491,7 +1535,7 @@ export class Learner {
    */
   remember(answers: readonly AnswerRecord[]): void {
     if (answers.length === 0) return;
-    this.progress = absorb(this.progress, { kind: 'answers', answers, snapshots: [] });
+    this.stored = absorb(this.stored, { kind: 'answers', answers, snapshots: [] });
     this.changed();
   }
 
@@ -1502,7 +1546,7 @@ export class Learner {
    */
   async adopt(answers: readonly AnswerRecord[]): Promise<void> {
     if (answers.length === 0) return;
-    this.progress = absorb(this.progress, { kind: 'answers', answers, snapshots: [] });
+    this.stored = absorb(this.stored, { kind: 'answers', answers, snapshots: [] });
     this.changed();
     this.tell(answers, []);
     await this.send({ v: 1, kind: 'answers', answers, snapshots: [] });
@@ -1532,7 +1576,7 @@ export class Learner {
     };
     const marks = [...this.marks(card.key, card.fingerprint), { at, correctness: answer.correctness }];
     const snapshot = snapshotOf(card.question, card.direction, marks, at, this.spacing);
-    this.progress = absorb(this.progress, { kind: 'answers', answers: [answer], snapshots: [snapshot] });
+    this.takeIn({ kind: 'answers', answers: [answer], snapshots: [snapshot] });
     this.fresh.push(answer);
     this.freshSnapshots.set(card.key, snapshot);
     this.changed();
@@ -1576,7 +1620,7 @@ export class Learner {
 
   async keepPosition(position: FlowPosition): Promise<void> {
     const had = this.progress.positions.get(position.flow);
-    this.progress = absorb(this.progress, { kind: 'position', positions: [position] });
+    this.takeIn({ kind: 'position', positions: [position] });
     this.changed();
     /* 2026-11-03 (G) — die anderen Lernenden derselben Person hören die neue Stelle gleich (eine Erzählung „ukończona"). */
     this.tell([], [], [position]);
@@ -1611,17 +1655,17 @@ export class Learner {
   }
 
   /** Das jüngste Bild, versiegelt (`openForHolder`) — `null`: noch keines. */
-  get picture(): string | null { return this.withPicture(this.progress.positions).get(PICTURE_FLOW)?.picture ?? null; }
+  get picture(): string | null { return this.withPicture(this.stored.positions).get(PICTURE_FLOW)?.picture ?? null; }
 
   /** Was andere Welten über diesen Lernenden hier sagen (`worlds/beside.ts` trägt es zusammen; Karte und `learnerTowers` lesen es). */
   beside: Beside | null = null;
   sayBeside(beside: Beside | null): void { this.beside = beside; this.changed(); }
 
   /** Bis hierher ist der Fortschritt beim Dienst gelesen (`TowerPicture.seen`; `''`: noch nicht, oder ohne Konto). */
-  get seen(): string { return this.since ?? ''; }
+  get seen(): string { const here = this.since ?? ''; return this.brings === null ? here : this.brings.seen(here); }
 
   keepPicture(picture: string, soon = false): void {
-    const at = Math.max(Date.now(), (this.withPicture(this.progress.positions).get(PICTURE_FLOW)?.at ?? 0) + 1);
+    const at = Math.max(Date.now(), (this.withPicture(this.stored.positions).get(PICTURE_FLOW)?.at ?? 0) + 1);
     this.ownPicture = { flow: PICTURE_FLOW, step: '', visited: [], at, picture };
     this.positionsDirty = true;
     this.latestSoon(soon ? 0 : PICTURE_EVERY, true);
@@ -1660,17 +1704,17 @@ export class Learner {
     if (!this.known) await this.aimed;
     if (this.target === null) return;
     const holder = this.holder;
-    const before = this.progress;
+    const before = this.stored;
     const complete = await this.pull().catch(() => false);
     /* Was andere Geräte inzwischen schrieben, zeigt sich gleich (nicht erst beim nächsten Neuzeichnen). */
-    if (this.progress !== before) this.changed();
+    if (this.stored !== before) this.changed();
     if (!complete) { this.retryLater(); return; }
     const waiting = readWaiting(this.waitKey());
-    this.progress = withWaiting(this.progress, waiting);
+    this.stored = withWaiting(this.stored, waiting);
     const bodies: BatchBody[] = [];
-    if (Object.keys(waiting.values).length > 0) bodies.push({ v: 1, kind: 'values', values: this.progress.values });
-    if (Object.keys(waiting.suspend).length > 0) bodies.push({ v: 1, kind: 'suspend', suspended: [...this.progress.suspended] });
-    const places = this.positionsDirty ? placesToSend([...this.withPicture(this.progress.positions).values()]) : null;
+    if (Object.keys(waiting.values).length > 0) bodies.push({ v: 1, kind: 'values', values: this.stored.values });
+    if (Object.keys(waiting.suspend).length > 0) bodies.push({ v: 1, kind: 'suspend', suspended: [...this.stored.suspended] });
+    const places = this.positionsDirty ? placesToSend([...this.withPicture(this.stored.positions).values()]) : null;
     if (places !== null) { this.positionsDirty = false; bodies.push({ v: 1, kind: 'position', positions: places }); }
     if (bodies.length === 0) return;
     const target = this.target;
@@ -1708,10 +1752,11 @@ export class Learner {
   */
   private async change(values: Readonly<Record<string, number | null>>, suspend: Readonly<Record<string, boolean>> = {}): Promise<void> {
     if (Object.keys(values).length === 0 && Object.keys(suspend).length === 0) return;
-    addWaiting(this.waitKey(), values, suspend);
-    this.progress = withChanges(this.progress, values, suspend);
+    const all = this.brings === null ? values : { ...values, ...this.brings.marks(withChanges(this.stored, values, suspend), values, suspend) };
+    addWaiting(this.waitKey(), all, suspend);
+    this.stored = withChanges(this.stored, all, suspend);
     this.changed();
-    this.tell([], [], [], values, suspend);
+    this.tell([], [], [], all, suspend);
     await this.syncLatest();
   }
 
@@ -1760,7 +1805,7 @@ export class Learner {
    * vor 0140 wartet er in der Ablage (für sich, `flushOutbox`).
    */
   async keepRun(run: RunRecord): Promise<void> {
-    this.progress = absorb(this.progress, { kind: 'run', runs: [run] });
+    this.takeIn({ kind: 'run', runs: [run] });
     this.changed();
     this.tell([], [], [], {}, {}, [run]);
     await this.send({ v: 1, kind: 'run', runs: [run] });
@@ -1846,8 +1891,8 @@ export class Learner {
   private async writeLocal(): Promise<void> {
     const kept = await idbGet<LocalKept>('progress', this.localKey());
     const waiting = readWaiting(this.waitKey());
-    const p = withWaiting(kept === null ? this.progress : withKept(this.progress, kept), waiting);
-    this.progress = p;
+    const p = withWaiting(kept === null ? this.stored : withKept(this.stored, kept), waiting);
+    this.stored = p;
     const ok = await idbPut('progress', this.localKey(), keptOf({ ...p, positions: this.withPicture(p.positions) }));
     if (!ok) return;
     dropWaiting(this.waitKey(), waiting);

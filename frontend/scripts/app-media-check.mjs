@@ -130,6 +130,7 @@ globalThis.fetch = async (url, init = {}) => {
 const docs = [];
 const lib = {
   libraryId: LIB, areaId: 'area-1', writes: true,
+  fileOwner(ref) { return ref.library ?? this.libraryId; },
   areaOf: (id) => (id === LIB ? 'area-1' : undefined),
   docs: (kind) => (kind === 'media' ? docs : []),
   store: { keysOf: async (epochs) => new Map([...epochs].filter((e) => e === 2).map((e) => [e, epochKey])), writeKeyNow: async () => ({ epoch: 2, key: epochKey }) }

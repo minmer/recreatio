@@ -503,8 +503,12 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
   const save: LessonEngine['save'] = (next) => {
     const from = parts === undefined ? draftRef.current ?? now.config : config;
     if (from === null) return;
-    /* In the class: what the pupils' devices show was perhaps said after the last config — it goes on holding (`followNow`). */
-    const merged: LessonConfig = { ...from, ...(from.follow === true ? { pupils: followNow(opened).pupils } : {}), ...next };
+    /*
+      In the class: what the pupils' devices show was perhaps said after the last config — it goes on holding (`followNow`). Never said:
+      it stays unsaid, and the big screen goes on deciding.
+    */
+    const pupils = from.follow === true ? followNow(opened).pupilsSaid : null;
+    const merged: LessonConfig = { ...from, ...(pupils === null ? {} : { pupils }), ...next };
     if (next.showVotes !== undefined) setShowVotes(next.showVotes);
     if (next.thresholds !== undefined) { setThresholds(next.thresholds); try { localStorage.setItem(THRESHOLDS, JSON.stringify(next.thresholds)); } catch { /* nur jetzt */ } }
     if (parts !== undefined) return;

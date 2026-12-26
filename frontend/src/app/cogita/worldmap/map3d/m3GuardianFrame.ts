@@ -11,12 +11,14 @@
  *   bannerAt(id, h, out)    2026-12-26: the pole of a won tower's banner in its guardian's hand (`h` his height); null: he is no figure now,
  *                           the tower keeps its own
  *   until(g, motion)        until when frames are needed (0: nothing moves)
+ *   onward, home            2026-12-26: who is away when the choice changes walks on from where he is (`slotFrom`) or goes back to his tower
+ *                           (`homeWay`); nobody is in two places: while he is away nobody stands on his tower
  * </code>
  */
 
 import {
-  FLOWER_TONES, GO_MS, GuardianTrack, IN_HAND, RUN_MS, flowerAt, guardiansUntil, momentT, newPose, poseHeight, poseOf, runAt, sinkAt,
-  type GatherSlot, type GuardianMark, type GuardianPose, type GuardiansDrawn, type GuardLod
+  FLOWER_TONES, gatherDelay, gatherEnd, GO_MS, GuardianTrack, homeMs, homeWay, IN_HAND, RUN_MS, flowerAt, guardiansUntil, momentT, newPose, placeOnHome, placeOnWay,
+  poseHeight, poseOf, runAt, sinkAt, slotFrom, type GatherSlot, type GuardianMark, type GuardianPose, type GuardiansDrawn, type GuardLod, type GuardPlace, type HomeWay
 } from './m3Guardians';
 import type { M3Motion, Rgb } from './m3Types';
 
@@ -40,6 +42,14 @@ export class GuardianFrame {
   skipped = -Infinity;
   private key: string | null = null;
   private readonly slots = new Map<string, GatherSlot>();
+  /** The gathering drawn now: its key, the host's start, the start its walks count from; who walks home, and since when. */
+  private gatherKey = '';
+  private gatherSince = 0;
+  private gatherAt = 0;
+  private gatherLast = 0;
+  private readonly homes = new Map<string, HomeWay>();
+  private homeSince = 0;
+  private homeLast = 0;
   private readonly gave = new Map<string, number>();
   private readonly byTower = new Map<string, GuardianMark>();
   private readonly arrive = new Map<string, number>();
@@ -71,26 +81,51 @@ export class GuardianFrame {
     this.arrive.clear();
     if (g?.run != null && motion === 'full' && g.run.since > this.skipped) for (const p of g.run.paths) this.arrive.set(p.to, g.run.since + RUN_MS);
     this.track.update(g?.marks ?? [], now, motion, this.arrive);
-    this.slots.clear();
-    for (const s of g?.gather?.slots ?? []) this.slots.set(s.tower, s);
     this.gave.clear();
     for (const w of g?.gaveWay ?? []) this.gave.set(w.tower, w.since);
     this.byTower.clear();
     for (const m of g?.marks ?? []) this.byTower.set(m.tower, m);
+    this.gathered(g?.gather ?? null, now, motion);
+  }
+
+  /** The gathering of this input: everybody walks from where he is now — on his tower, on his way, at another place — or goes home. */
+  private gathered(ga: GuardiansDrawn['gather'], now: number, motion: M3Motion): void {
+    const key = ga === null ? '' : `${ga.since}|${ga.slots.map((s) => `${s.tower}@${Math.round(s.x)},${Math.round(s.y)}`).join(' ')}`;
+    if (key === this.gatherKey) return;
+    const away = new Map<string, GuardPlace>();
+    if (motion === 'full') {
+      const tg = momentT(this.gatherAt, now, motion, this.skipped), th = momentT(this.homeSince, now, motion, this.skipped);
+      for (const s of this.slots.values()) { const p = placeOnWay(s, tg); if (p !== null) away.set(s.tower, p); }
+      for (const h of this.homes.values()) { const p = placeOnHome(h, th); if (p !== null) away.set(h.tower, p); }
+    }
+    /* The same choice with other places (one of them has won his tower meanwhile): the rest move up from now on. */
+    const again = this.gatherKey !== '' && ga !== null && ga.since === this.gatherSince;
+    this.gatherKey = key; this.gatherSince = ga?.since ?? 0; this.gatherAt = ga === null ? 0 : again ? now : ga.since;
+    this.slots.clear(); this.homes.clear();
+    for (const s of ga?.slots ?? []) { const p = away.get(s.tower); this.slots.set(s.tower, p === undefined ? s : slotFrom(s, p)); away.delete(s.tower); }
+    this.gatherLast = gatherEnd(this.slots.values());
+    this.homeSince = now; this.homeLast = 0;
+    let i = 0;
+    for (const [tower, p] of away) {
+      if (!this.byTower.has(tower) || this.gave.has(tower)) continue;
+      const h = homeWay(tower, p, gatherDelay(i, away.size));
+      this.homes.set(tower, h); this.homeLast = Math.max(this.homeLast, homeMs(h)); i += 1;
+    }
   }
 
   skip(now: number): void { this.skipped = now; this.track.skip(); }
 
   until(g: GuardiansDrawn | undefined, motion: M3Motion): number {
     if (motion !== 'full') return 0;
-    return Math.max(guardiansUntil(g, this.skipped), this.track.until());
+    return Math.max(guardiansUntil(g, this.skipped), this.track.until(),
+      this.slots.size > 0 && this.gatherAt > this.skipped ? this.gatherAt + this.gatherLast + 50 : 0, this.homes.size > 0 && this.homeSince > this.skipped ? this.homeSince + this.homeLast + 50 : 0);
   }
 
   frame(g: GuardiansDrawn | undefined, now: number, motion: M3Motion,
     top: (id: string) => GuardTop | null, ground: (x: number, y: number) => number, look?: (p: GuardianPose, r: number) => GuardLod): void {
     this.n = 0; this.nFigures = 0; this.nRuns = 0; this.nFlowers = 0; this.sink.clear(); this.holds.clear();
     if (g === undefined) return;
-    const tg = g.gather === null ? 0 : momentT(g.gather.since, now, motion, this.skipped);
+    const tg = g.gather === null ? 0 : momentT(this.gatherAt, now, motion, this.skipped), th = this.homes.size === 0 ? 0 : momentT(this.homeSince, now, motion, this.skipped);
     for (const m of g.marks) {
       if (this.gave.has(m.tower) || m.state === 'gaveWay') continue;
       const lights = this.track.lightsAt(m.tower, now);
@@ -99,7 +134,9 @@ export class GuardianFrame {
       const t = top(m.tower);
       if (t === null) continue;
       const slot = g.gather === null ? null : this.slots.get(m.tower) ?? null;
-      this.push(t, slot, tg, null, m, lights, ground, now, look);
+      let back = slot === null && th < Infinity ? this.homes.get(m.tower) ?? null : null;
+      if (back !== null && th >= homeMs(back)) { this.homes.delete(m.tower); back = null; }
+      this.push(t, slot, back === null ? tg : th, null, m, lights, ground, now, look, back);
     }
     for (const [tower, since] of this.gave) {
       /* The sink first: `top` reads it (he stands on the tower as it is now). */
@@ -144,12 +181,10 @@ export class GuardianFrame {
   }
 
   private push(t: GuardTop, slot: GatherSlot | null, tg: number, gave: number | null,
-    m: GuardianMark | null, lights: number, ground: (x: number, y: number) => number, now: number, look?: (p: GuardianPose, r: number) => GuardLod): void {
+    m: GuardianMark | null, lights: number, ground: (x: number, y: number) => number, now: number, look?: (p: GuardianPose, r: number) => GuardLod, back: HomeWay | null = null): void {
     const i = this.n;
     const p = this.poses[i] ?? (this.poses[i] = newPose());
-    poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), ground);
-    /* On his won tower he stands behind the knowledge circle. */
-    if (m?.banner === true && p.onTop) p.y += IN_HAND.back * (t.r ?? 0);
+    poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), ground, back);
     const lod = look === undefined ? 2 : look(p, t.r ?? 0);
     if (lod === 0) return;
     this.lods[i] = lod;

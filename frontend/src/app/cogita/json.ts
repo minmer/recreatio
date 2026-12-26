@@ -60,6 +60,7 @@ import { kitName } from '../pages/motion/scene/kitRefs';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportProblems, crossImportWarnings } from './worldsImport';
 import { homeImportProblems } from './worlds/homeChecks';
+import { settingsIn, settingsOut } from './worlds/settingsFile';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
 import { hintRefs, mapHintsProblems } from './worldmap/regions/rgHints';
 import { mapViewImportWarnings } from './worldmap/regions/rgImport';
@@ -227,7 +228,7 @@ const docJson = (lib: CogitaLibrary, kind: DocKind, id: string, data: Readonly<R
   const graph = kind === 'template' ? { graph: graphOut(readGraph(data.graph), walk) }
     : kind === 'revision' ? { graph: graphOut(migrateRevision(readGraph(data.graph)), walk) }
     : kind === 'flow' ? { graph: graphOut(migratePrerequisites(readGraph(data.graph, true)), walk) } : {};
-  return { ref: `@${name(id)}`, ...(walk(rest) as Record<string, unknown>), ...graph };
+  return { ref: `@${name(id)}`, ...(walk(kind === 'settings' ? settingsOut(lib, rest) : rest) as Record<string, unknown>), ...graph };
 };
 
 /** 2026-10-17 — ein Formularz dodawania: seine Rodzaje und voreingestellten Einträge als `@name`, damit er auch in einer anderen Baza wiedzy gilt. */
@@ -1104,7 +1105,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     const id = d.id!;
     const isNew = d.isNew!;
     /* 2026-12-25 (package 2) — names are given by "ref" only: a "_ref" / "_refs" the file writes itself never replaces the stored ones (`keepNames`). */
-    const { ref: _ref, id: _id, _ref: _fileName, _refs: _fileNames, ...rest } = raw;
+    const { ref: _ref, id: _id, _ref: _fileName, _refs: _fileNames, ...plain } = raw;
+    /* 2026-12-26 — where a world comes from and whose addition it is, a file only tells (`worlds/settingsFile.ts`). */
+    const rest = kind === 'settings' ? settingsIn(lib, plain, warnings, mint) : plain;
     const label = docTitle(kind, rest);
     let data: Record<string, unknown>;
     if (kind === 'anchor') {
@@ -2336,6 +2339,7 @@ ${t('cogitaDataFormat.course.main.s29End')}
 ${t('cogitaDataFormat.course.main.s30Type')}
 ${t('cogitaDataFormat.course.main.s30Adaptive')}
 ${t('cogitaDataFormat.course.main.s30Modes')}
+${t('cogitaDataFormat.course.main.s30Teacher')}
 ${t('cogitaDataFormat.course.main.s30OpenTask')}
 ${t('cogitaDataFormat.course.main.s30Roads')}
 ${t('cogitaDataFormat.course.main.s30PathsFor')}
@@ -2457,9 +2461,4 @@ ${t('cogitaDataFormat.aiPrompt.answerOnly', { format: what === 'flow' ? FLOW_FOR
 ${t('cogitaDataFormat.aiPrompt.useRefs')}
 
 ${courseDescription(lib)}
-${t('cogitaDataFormat.aiPrompt.source')}
-"""
-${source.trim()}
-"""
-`;
-}
+${t('cogitaDataFormat.a

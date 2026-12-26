@@ -74,7 +74,7 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null)
     {
         var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
@@ -89,6 +89,9 @@ public static class ImportCheck
         if (run is > 0) sb.Append(",\"run\":").Append(Math.Min(run.Value, 120).ToString(System.Globalization.CultureInfo.InvariantCulture));
         /* 2026-12-21 — the texts its text labs name (AiMcp.LabTexts.cs). */
         if (labTextsJson is not null) sb.Append(",\"labTexts\":").Append(labTextsJson);
+        /* 2026-12-26 — what its references into other worlds lead to, and the shared additions of the base (AiMcp.Worlds.cs, importCheck/outer.ts). */
+        if (worldRefsJson is not null) sb.Append(",\"worldRefs\":").Append(worldRefsJson);
+        if (additionsJson is not null) sb.Append(",\"additions\":").Append(additionsJson);
         return sb.Append('}').ToString();
     }
 
@@ -100,12 +103,12 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run, labTextsJson), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run, labTextsJson, worldRefsJson, additionsJson), dicts, ct);
     }
 
     /// <summary>
@@ -136,6 +139,15 @@ public static class ImportCheck
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
         return InvokeAsync("recreatioDrawingCheck", () => inputJson, dicts, ct);
+    }
+
+    /// <summary>2026-12-26 — die Befunde zwischen Welten desselben Zugangs (<c>recreatioOuterChecks</c>; <paramref name="inputJson"/>: <c>AiMcpTools.OuterInput</c>).</summary>
+    public static Task<Outcome> RunOuterChecksAsync(string inputJson, string lang, CancellationToken ct)
+    {
+        lang = LanguageOf(lang);
+        var locales = Locales.Value;
+        var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
+        return InvokeAsync("recreatioOuterChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},{inputJson.TrimStart()[1..]}", dicts, ct);
     }
 
     /// <summary>Zu viele Prüfungen zugleich oder zu wenig Speicher: später noch einmal (nichts ist kaputt).</summary>
@@ -241,7 +253,9 @@ public static class ImportCheck
     /// Die Abschrift einer Baza wiedzy so, wie das Skript sie liest (<c>KnowledgeSnapshot</c>, importCheck/knowledge.ts):
     /// Rodzaje, Einträge mit Kennung, Rodzajen, bleibendem Namen und Daten, und <c>setup.course</c>.
     /// </summary>
-    public static string BaseJsonOf(AiAccess.Snapshot p)
+    /// <param name="p">Die Abschrift.</param>
+    /// <param name="settledCourse">2026-12-26 — der Kurs statt des ihren: ohne die Namen von Bazy, die der Leser nicht hat (<c>AiMcp.Worlds.cs</c>).</param>
+    public static string BaseJsonOf(AiAccess.Snapshot p, System.Text.Json.Nodes.JsonObject? settledCourse = null)
     {
         using var buffer = new MemoryStream();
         using (var w = new Utf8JsonWriter(buffer))
@@ -274,7 +288,7 @@ public static class ImportCheck
                 w.WritePropertyName("setup");
                 w.WriteStartObject();
                 w.WritePropertyName("course");
-                course.WriteTo(w);
+                if (settledCourse is not null) settledCourse.WriteTo(w); else course.WriteTo(w);
                 /* 2026-11-22 (I6, I2) — die Uwagi: ein Import erledigt sie an ihrer Kennung; die Kontrolle zählt die offenen. */
                 if (p.Setup.TryGetProperty("feedback", out var feedback) && feedback.ValueKind == JsonValueKind.Array)
                 {

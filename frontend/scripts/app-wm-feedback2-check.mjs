@@ -108,10 +108,10 @@ export function synthetic(NP, know, fresh = false, broad = false) {
   const order = new Map(world.order.map((id, i) => [id, i]));
   const palette = mapPalette('light', 12);
   const needsOf = (id) => world.places.get(id)?.needs ?? [];
-  const input3 = (at, tower = null, told = null, lookAt = null) => {
+  const input3 = (at, tower = null, told = null, centreChosen = false) => {
     const scene = viewScene(base, island, extent, lines, tower);
     const layer = regionLayerOf({
-      island, lines, at, tower, lookAt, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, told, conquered, topIndex, hue, order,
+      island, lines, at, tower, centreChosen, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, told, conquered, topIndex, hue, order,
       progress: (key) => regionProgress(map.nodes.get(key).towers, look, conquered), regionName: (key) => [map.nodes.get(key).name ?? key],
       sub: (x) => x.pct + '%', anchorName: (id) => id, look, ready: (id) => readyNow(state, id), towerLabel: (id) => id,
       needsOf, buildsOf: (id) => world.places.get(id)?.builds ?? [], begun: (id) => look(id) !== 'new'
@@ -412,7 +412,7 @@ for (const NP of [86, 600]) {
       const why = [];
       let seen = 0;
       for (const n of S.map.nodes.values()) {
-        const { layer, inp: q } = S.input3(n.key), open = n.towers.filter((id) => !S.conquered(id)), hub = S.island.hubs.get(n.key);
+        const { layer, inp: q } = S.input3(n.key, null, null, true), open = n.towers.filter((id) => !S.conquered(id)), hub = S.island.hubs.get(n.key);
         if (open.length === 0) { if (q.figures.length > 0) why.push(n.key + ': men though all is conquered'); continue; }
         seen += 1;
         if (q.gather !== 'hub:' + n.key || q.figures.length !== Math.min(open.length, q.figures.length) || q.figures.length > 24 || (open.length <= 24 && q.figures.length !== open.length)) why.push(`${n.key}: ${q.figures.length} men for ${open.length} towers`);
@@ -425,26 +425,12 @@ for (const NP of [86, 600]) {
       check(`wall · ${NP}: every selected region or group (${seen}) gathers its towers not conquered yet at its centre, nobody inside a tower`, seen > 3 && why.length === 0, why.slice(0, 4).join('; '));
       check(`wall · ${NP}: nothing selected: nobody gathers`, S.input3(null).inp.figures.length === 0);
     }
-    /* 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower
-       or to the center") — a tower zoomed onto, nothing chosen (`lookAt`): the same men come as when it is chosen, round it, but
-       without its foundation drawn; when nobody would come to it, the region's centre keeps them. */
+    /* 2026-12-26 (the owner: "only after touching or clicking, not by zooming into a region") — a region that only became the current one
+       (a zoom, a push of the map) draws nobody; a chosen tower draws its men as before. */
     {
-      const why = [];
-      let same = 0, back = 0;
-      for (const id of [...map.towers.keys()].slice(0, 60)) {
-        const leaf = map.leafOf.get(id);
-        const chosen = S.input3(leaf, id).inp, looked = S.input3(leaf, null, null, id), region = S.input3(leaf).inp;
-        const homes = (q) => q.figures.map((f) => f.home).sort().join(' ');
-        if (looked.layer.chain != null) why.push(id + ': its foundation drawn though only looked at');
-        if (chosen.figures.length > 0) {
-          same += 1;
-          if (looked.inp.gather !== id || homes(looked.inp) !== homes(chosen)) why.push(`${id}: looked at ${looked.inp.gather} (${looked.inp.figures.length}), chosen ${chosen.gather} (${chosen.figures.length})`);
-        } else {
-          back += 1;
-          if (looked.inp.gather !== region.gather || homes(looked.inp) !== homes(region)) why.push(`${id}: nobody comes to it, yet the region's men left (${looked.inp.gather})`);
-        }
-      }
-      check(`look · ${NP}: a tower zoomed onto draws the same men as when chosen (${same}), without its foundation; nobody for it: the centre keeps them (${back})`, same > 3 && why.length === 0, why.slice(0, 4).join('; '));
+      const by = [...S.map.nodes.keys()].filter((k) => S.input3(k).inp.figures.length > 0 || S.input3(k).inp.gather !== null);
+      const men = [...map.towers.keys()].slice(0, 60).filter((id) => S.input3(map.leafOf.get(id), id).inp.figures.length > 0).length;
+      check(`look · ${NP}: no region that is only looked at gathers anybody (${S.map.nodes.size}); a chosen tower does (${men})`, by.length === 0 && men > 3, by.slice(0, 4).join('; '));
     }
     /* 11: no slope above 45° within a tower's footprint + 4 units. */
     const am = X.Relief.massifAmp(amp, t.ampRef);

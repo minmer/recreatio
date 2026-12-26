@@ -19,7 +19,7 @@ import { nextTowerIn } from './towerStates';
 export async function nextTowerOf(baseId: string, entryIds: readonly string[], me: Me): Promise<NextTower | null> {
   const lib = await openBase(me, baseId);
   if (lib === null) return null;
-  const [cards, learner] = await Promise.all([cardsOf(lib), learnerOf(me, baseId)]);
+  const [cards, learner] = await Promise.all([cardsOf(lib), learnerOf(me, lib)]);
   return nextTowerIn(lib, cards, learner, entryIds, Date.now());
 }
 

@@ -650,7 +650,7 @@ If the time does not suffice, what can wait without leaving a hole: "Look throug
 | --- | --- |
 | 1 Menu | **built** (2026-12-26), see "As built: the menu" |
 | 2 Import | **built** (2026-12-26), see "As built: the import" |
-| 3a Lesson-only stories hidden · 3 The learner's way | open · open |
+| 3a Lesson-only stories hidden · 3 The learner's way | **built** · **built** (2026-12-26), see "As built: the learner's way" |
 | 4 Desk and notes | **built** (2026-12-26), see "As built: the desk" |
 | 5 Pupils, on their own, together | open |
 | 6 Lessons page and preparation | open |
@@ -724,3 +724,24 @@ Set up → Kinds uses the same list and the same rule for the button (`useImport
 
 Before this package the reading of 10 504 entries took 6.1 s (`flowIssues` in `json.ts` looked for every step in the whole list; now a map). The checks run in the page itself, not in a worker: while
 they run (after the first drawing, and once more after the last decision), a tap waits that long in a base of this size.
+
+### As built: the learner's way (packages 3a and 3, 2026-12-26)
+
+Described in `COGITA.md` §14.1a; the files stand in `ARCHITECTURE.md` (`cogita/learnNext/`, `cogita/reviews/`). Where it differs from the design above, and why:
+
+| Design | Built | Why |
+| --- | --- | --- |
+| the base's own sentence = "description in the settings" | a new setting `description` (one sentence, at most 300 characters; Set up, import and export); without one the card says how many regions and towers there are | there was no such setting |
+| "Start", then the tour, then `choose` on the map | the two or three regions stand on the card itself; a tap makes one the goal | one step less, and the map still never opens by itself |
+| the fallback without regions, if they are too slow | not needed | made-up world of 600 towers and 6 000 questions, busy machine: 1.4 to 3.4 s the first time (after the first paint, in pauses; the map finds it ready), 0.1 to 0.6 s for another learner, 0.01 to 0.2 s again |
+| `nextStep.ts` does not change | the same; `nextStepInput.ts` offers no round while nothing warns but what was answered **today** | lost, the path walked, won: such a tower warns from the first minute, and the next step was "a short round" with the question just answered |
+| `?go=` taken out once it is done | taken out **before** the map opens (`takeGo`), done as soon as the map can be used | the open map lays its steps over that entry of the history: × came back to it, and the map opened again |
+| the card at the end of `LabAfter.tsx` | also under "finished" on the list of a laboratory without a page "result" (`LabNext`) | most laboratories have no such page |
+| – | a link at the end of a story or a laboratory opened by its own address leads where it says (`ui/FullFrame.tsx`); a task inside a laboratory keeps the place open (`leaveTo.ts` `stepInside`); a link from a place on the map to another thing of the world opens the map there (`WorldScreen.tsx`, once the old map's steps are out of the history: `chat/backStep.ts` `afterStepsBack`) | before, every one of them ended on the map, where the thing lies, or before the entrance |
+| Reviews: only the plans with something due | the others under a fold; the daily goal and the spacing line stay | nothing of yesterday is lost |
+| "not known" in the progress lines is red | pale | what was never learned is pale on the map, too |
+| the goal on a story | the button stands on the stories not finished yet, and in a region's box; "at" (the region one stands in on the map) wins over the goal | the map keeps showing what is near |
+| cards outside a base (start page, class) | they say the step and lead there, they write nothing (a choice is made inside) | the learner's place in a base is written only in the base |
+
+**The way was walked** by a made-up learner with the card alone (`frontend/scripts/app-next-way-check.mjs`, page `harness/nextWay.tsx`): first opening → region → arena, lost → path left in the
+middle → card → path → arena, won → next tower → region conquered → story → two towers → laboratory → nothing left → five hours later the round → progress; pictures `night/way-*.png`.

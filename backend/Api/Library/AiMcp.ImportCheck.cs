@@ -147,7 +147,7 @@ public sealed partial class AiMcpTools
         if (documentJson.Length > ImportCheck.MaxDocument) throw new McpException($"invalid: dokument ma {documentJson.Length} znaków — więcej niż {ImportCheck.MaxDocument}.");
 
         string? baseJson = null;
-        string? name = null, id = null, labTexts = null;
+        string? name = null, id = null, labTexts = null, worldRefs = null, additions = null;
         bool? current = null;
         /* 2026-12-06 (C49) — ein Dokument des Skryptorium mit dem Abschnitt "knowledge": das Wissen gegen die genannte Baza. */
         var section = KnowledgeSectionBase(format, documentJson);
@@ -163,13 +163,16 @@ public sealed partial class AiMcpTools
             else p = KnowledgeBaseFor(o, collection);
             if (p is not null)
             {
-                baseJson = ImportCheck.BaseJsonOf(p);
+                baseJson = ImportCheck.BaseJsonOf(p, CourseForCheck(o, p));
                 name = p.Name;
                 id = Ids.ToText(p.LibraryId);
                 current = p.Current;
             }
             /* 2026-12-21 — the words of its text labs, out of the libraries of this access; a question may also show a graphic that stands in the base. */
             labTexts = await LabTextsJsonAsync(o, LabTextNeeds([documentJson, documentJson.Contains("\"drawing\"", StringComparison.Ordinal) ? GraphicsOf(p) : null]), cancellationToken);
+            /* 2026-12-26 — what its references into other worlds lead to, among the shared bases (AiMcp.Worlds.cs). */
+            worldRefs = WorldRefsJson(o, p, documentJson);
+            additions = AdditionsJson(o, p);
         }
 
         /* 2026-12-10 — ein Text der Bibliothek: gegen den gespeicherten Text (Korrekturen, Teilen, Zusammenlegen), wie die Abschrift ihn zeigt. */
@@ -184,7 +187,7 @@ public sealed partial class AiMcpTools
         try
         {
             outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson,
-                package is null ? null : PackageFilesJson(package), run, labTexts);
+                package is null ? null : PackageFilesJson(package), run, labTexts, worldRefs, additions);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }

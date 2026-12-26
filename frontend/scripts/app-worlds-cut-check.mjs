@@ -8,44 +8,45 @@
  *   4. what refuses before anything happens; the same ids when a plan is made anew; a version that no longer fits;
  *   5. a cut of a cut, with a third world that names things of the first;
  *   6. joining: equal names for different things, a copy that was changed;
- *   7. 600 towers, 6 000 questions, 8 regions, 20 stories, 10 laboratories, 5 learners.
+ *   7. 600 towers, 6 000 questions, 8 regions, 20 stories, 10 laboratories, 5 learners;
+ *   8. dice: other worlds, other learners, other choices (`seeds`).
  *
- *   node scripts/app-worlds-cut-check.mjs            (`small`: without 7)
+ *   node scripts/app-worlds-cut-check.mjs                all of it (in 8 three worlds)
+ *   node scripts/app-worlds-cut-check.mjs small          without 7
+ *   node scripts/app-worlds-cut-check.mjs seeds 1-40     only 8, with these; what differs is shown card by card
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
 import { build } from 'esbuild';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { LARGE, madeUpAnswers, madeUpWorld, random } from './lib/madeUpWorld.mjs';
+import { LARGE, madeUpWorld, random } from './lib/madeUpWorld.mjs';
+import { idNo, worldToCut } from './lib/worldToCut.mjs';
 
-const workspace = process.env.CUT_BUNDLE ?? await mkdtemp(join(tmpdir(), 'app-worlds-cut-'));
+const workspace = await mkdtemp(join(tmpdir(), 'app-worlds-cut-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), `
-export * from '${app}cogita/worlds/cut/plan';
-export * from '${app}cogita/worlds/cut/tryCut';
-export * from '${app}cogita/worlds/cut/preview';
-export * from '${app}cogita/worlds/cut/from';
-export * from '${app}cogita/worlds/cut/refs';
-export { memoryBase, MemoryStore } from '${app}cogita/memoryBase';
-export { CogitaLibrary, readSettings } from '${app}cogita/store';
-export { setClassView, saveWorldPreset } from '${app}cogita/classes/subWorld';
-export { EMPTY_PROGRESS } from '${app}cogita/learn';
-export { exportCourse, importProblems, planImport } from '${app}cogita/json';
-export { cleanData } from '${app}library/libraryStore';
-`);
-const T0 = Date.now(), tick = (what) => console.log(`     ${what}: ${((Date.now() - T0) / 1000).toFixed(1)} s`);
-if (process.env.CUT_KEEP === undefined) await build({
-  entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic',
+await build({
+  stdin: { resolveDir: app, sourcefile: 'entry.ts', loader: 'ts', contents: `
+    export * from './cogita/worlds/cut/plan';
+    export * from './cogita/worlds/cut/tryCut';
+    export * from './cogita/worlds/cut/preview';
+    export * from './cogita/worlds/cut/from';
+    export * from './cogita/worlds/cut/refs';
+    export { memoryBase, MemoryStore } from './cogita/memoryBase';
+    export { CogitaLibrary, readSettings } from './cogita/store';
+    export { setClassView } from './cogita/classes/subWorld';
+    export { EMPTY_PROGRESS } from './cogita/learn';
+    export { exportCourse, importProblems, planImport } from './cogita/json';
+  ` },
+  bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', jsx: 'automatic',
   plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } }],
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 globalThis.BroadcastChannel = undefined;
-tick('built');
-const m = await import(pathToFileURL(join(workspace, 'entry.js')).href);
+const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
 let passed = 0;
 const ok = (name) => { passed += 1; console.log(`ok   ${name}`); };
@@ -53,146 +54,11 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
 const NOW = Date.parse('2026-12-26T12:00:00.000Z');
 const CUT_AT = '2026-12-26T11:59:00.000Z';
 const AREA = '00000000-0000-7000-8000-00000000a000';
-const idNo = (n) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const HERE = idNo(1);
 
-/* -- A world with everything in it ------------------------------------------------------------------------------------------------- */
-
-const FILE = idNo(777), CLASS = idNo(888);
-/** The document of `madeUpWorld` with what a cut could tear. The towers of the second land are what is cut off most often. */
-function rich(doc, p = 'mu') {
-  const T = (i) => `@${p}/t${i}`;
-  const d = structuredClone(doc);
-  const e = (ref) => d.entities.find((x) => x.ref === ref);
-  d.kinds.find((k) => k.ref === `@${p}/topic`).fields.push(
-    { key: 'above', label: 'Leads to', type: 'ref', to: [`@${p}/topic`], multi: true, prerequisite: 'down' },
-    { key: 'tags', label: 'Tags', type: 'ref', to: [`@${p}/tag`], multi: true, tag: 'up' },
-    { key: 'where', label: 'Where', type: 'ref', to: [`@${p}/place`] }, { key: 'see', label: 'See also', type: 'ref', to: [`@${p}/topic`], multi: true }
-  );
-  d.kinds.push(
-    { ref: `@${p}/tag`, name: 'Tag', label: '{name}', fields: [{ key: 'name', label: 'Name', type: 'line' }, { key: 'upper', label: 'Upper', type: 'ref', to: [`@${p}/tag`], multi: true, tag: 'up' }] },
-    { ref: `@${p}/place`, name: 'Place', label: '{name}', fields: [{ key: 'name', label: 'Name', type: 'line' }] }
-  );
-  d.entities.push(
-    { ref: `@${p}/tag/all`, kinds: [`@${p}/tag`], data: { name: 'Everything' } }, { ref: `@${p}/tag/red`, kinds: [`@${p}/tag`], data: { name: 'Red', upper: [`@${p}/tag/all`] } },
-    { ref: `@${p}/tag/blue`, kinds: [`@${p}/tag`], data: { name: 'Blue', upper: [`@${p}/tag/all`] } },
-    { ref: `@${p}/place/school`, kinds: [`@${p}/place`], data: { name: 'School' } }, { ref: `@${p}/place/far`, kinds: [`@${p}/place`], data: { name: 'Far away' } }
-  );
-  for (const i of [2, 10, 11, 12]) e(T(i)).data.tags = [`@${p}/tag/red`];
-  for (const i of [3, 18]) e(T(i)).data.tags = [`@${p}/tag/blue`];
-  e(T(1)).data.where = `@${p}/place/school`; e(T(9)).data.where = `@${p}/place/school`; e(T(10)).data.where = `@${p}/place/far`;
-  e(T(3)).data.above = [T(13)]; e(T(8)).data.above = [T(20)];
-  e(T(4)).data.see = [T(14)]; e(T(14)).data.see = [T(4), T(15)];
-  const one = (ref, prompt, about, more = {}) => ({ ref, kinds: ['question'], data: { form: 'one', prompt, about, options: ['Left', 'Right', 'Up'], correct: [1], ...more } });
-  d.entities.push(
-    one(`@${p}/both`, 'Which way do the two topics point?', [T(4), T(12)]), one(`@${p}/both2`, 'Which way do the other two point?', [T(17), T(9)]),
-    one(`@${p}/pair-a`, 'How would you say it at home?', [T(5)], { group: `${p}/pair` }), one(`@${p}/pair-b`, 'How would you say it at school?', [T(13)], { group: `${p}/pair` }),
-    one(`@${p}/chain-a`, 'Which arrow is the last one of the chain?', [T(15)], { covers: [`@${p}/chain-b`] }), one(`@${p}/chain-b`, 'Which arrow is in the middle of it?', [T(6)], { covers: [`@${p}/chain-c`] }),
-    one(`@${p}/chain-c`, 'Which arrow is the first one of all?', [T(9)]),
-    { ref: `@${p}/s/shared`, kinds: [`@${p}/slide`], data: { title: 'For both', text: `A slide of both sides, see [[the fourth|${T(3)}]] and [[the last|${T(15)}]].`, about: T(6) } },
-    { ref: `@${p}/s/loose`, kinds: [`@${p}/slide`], data: { title: 'For nobody', text: 'A slide that is about nothing, shown on both sides.' } }
-  );
-  e(`@${p}/t12/s0`).data.text += ` As we saw at [[the third|${T(2)}]].`;
-  const showFirst = (flow, slides) => {
-    const g = d.flows.find((f) => f.ref === flow);
-    const extra = slides.map((of, k) => ({ id: `x${k}`, type: 'show', config: { of } }));
-    g.graph.nodes.unshift(...extra);
-    extra.forEach((n, k) => g.graph.edges.push({ id: `xe${k}`, from: n.id, out: 'next', to: k + 1 < extra.length ? extra[k + 1].id : g.start, in: 'in' }));
-    g.start = 'x0';
-  };
-  showFirst(`@${p}/f6`, [`@${p}/s/shared`, `@${p}/s/loose`]);
-  showFirst(`@${p}/f11`, [`@${p}/s/shared`, `@${p}/s/loose`]);
-  /* A path to towers of both sides. */
-  const g12 = d.flows.find((f) => f.ref === `@${p}/f12`);
-  g12.graph.nodes.splice(1, 0, { id: 'b0', type: 'question', config: { of: `@${p}/both` } });
-  g12.graph.edges.push({ id: 'be0', from: 'b0', out: 'right', to: 'end', in: 'in' }, { id: 'be1', from: 'b0', out: 'wrong', to: 'end', in: 'in' });
-  g12.graph.edges.find((x) => x.from === 'n0').to = 'b0';
-  /* A flash card of every topic, made by a template: progress hangs on the id of the template and on that of the topic. */
-  d.templates = [{ ref: `@${p}/tpl`, name: 'Name of a topic', kinds: [`@${p}/topic`], direction: 'say it', graph: {
-    nodes: [['a', 'entity', {}], ['b', 'pattern', { text: 'What is it: {0}?', inputs: 1 }], ['c', 'prompt', {}], ['d', 'field', { key: 'name' }], ['e', 'answer.flash', {}], ['f', 'card', {}]].map(([id, type, config], i) => ({ id, type, x: i * 100, y: 0, config })),
-    edges: [['a', 'entities', 'b', 'p0'], ['b', 'text', 'c', 'parts'], ['d', 'values', 'e', 'back'], ['c', 'prompt', 'f', 'prompt'], ['e', 'answer', 'f', 'answer']].map(([from, out, to, into], i) => ({ id: `e${i}`, from, out, to, in: into }))
-  } }];
-  d.settings.dependencies = [{ parent: T(5), child: T(11), kind: 'prerequisite' }, { parent: T(1), child: T(7), kind: 'prerequisite' }, { parent: T(9), child: T(19), kind: 'prerequisite' }];
-  d.settings.language = 'en';
-  d.classSessions = [{ ref: `@${p}/lesson`, name: 'Monday', items: [
-    { id: 'i1', question: `@${p}/q9`, towers: [T(9)], note: 'A vote first.' }, { id: 'i2', slides: [`@${p}/t2/s0`], towers: [T(2)] }, { id: 'i3', question: `@${p}/q1`, towers: [T(1)] }, { id: 'i4', question: `@${p}/q3`, towers: [T(3)] }
-  ] }];
-  return d;
-}
-
-/** A base of a document, and what no file carries: feedback, a class view, things nobody knows. */
-async function baseOf(doc, id, p = 'mu') {
-  const made = await m.memoryBase(doc, { libraryId: id, areaId: AREA });
-  assert.ok(!('error' in made), made.error);
-  const lib = made.writer, { store } = lib;
-  const at = (ref) => { const x = lib.byImportRef(ref, 'entity') ?? lib.byImportRef(ref); assert.ok(x, `no ${ref}`); return x.id; };
-  return { lib, store, at, p };
-}
-async function furnish(w) {
-  const { lib, store, at, p } = w;
-  const put = async (kind, data, key) => (await store.save({ kind, data, ...(key === undefined ? {} : { key }) })).id;
-  const t = (i) => at(`@${p}/t${i}`);
-  w.look = await put('look', { name: 'Quiet', colors: ['#123456'] });
-  w.graphic = await put('graphic', { name: 'A drawing', svg: '<svg/>' });
-  w.reward = await put('reward', { name: 'Rewards', badges: [{ name: 'All of it', of: t(12) }] });
-  w.collection = await put('collection', { name: 'Mixed', list: [t(1), t(12), t(13)] });
-  w.revision = await put('revision', { name: 'Evening', collection: w.collection });
-  w.strange = await put('strange', { about: t(12), says: 'Nobody knows this kind.' });
-  w.feedback = [];
-  for (const i of [1, 12]) w.feedback.push(await put('feedback', { target: { kind: 'entry', entity: t(i), label: 'x' }, category: 'wrong', text: 'Look here.', at: '2026-12-01T00:00:00.000Z', state: 'open' }));
-  w.feedback.push(await put('feedback', { target: { kind: 'step', flow: at(`@${p}/f12`), step: 'n0', label: 'x' }, category: 'wrong', text: 'And here.', at: '2026-12-01T00:00:00.000Z', state: 'open' }));
-  w.classView = await m.setClassView(lib, { areaId: CLASS, name: 'Class 7' }, { tags: [at(`@${p}/tag/red`)], places: [t(1), t(13)], withBase: true }, 'Class 7');
-  await store.save({ ...store.own(t(12)), data: { ...store.own(t(12)).data, picture: { file: FILE, type: 'image/png', name: 'a.png' } } });
-  return w;
-}
-
-/** The base as somebody reads it: an own store, so that nothing is remembered. */
-const reading = (lib) => { const s = new m.MemoryStore(lib.libraryId, lib.areaId, true); s.adopt(lib.store.all()); const l = new m.CogitaLibrary(s, false); l.setSources(lib.sourceList()); return l; };
-
-/* -- Learners -------------------------------------------------------------------------------------------------------------------------- */
-
-const progress = (over = {}) => ({ ...m.EMPTY_PROGRESS, ...over });
-/** Five learners, each with everything that can be kept: answers (some of them votes, some on the tower's own path), places, values, runs … */
-async function learners(lib, w, { sample = 1 } = {}) {
-  const { cards } = await lib.cards('learn');
-  const context = lib.contextCards === undefined ? [] : [];
-  const nameOf = (c) => `${c.entity === undefined ? '' : lib.entry(c.entity)?.data._ref ?? ''}|${c.template === undefined ? '' : 'tpl'}|${c.key.length}|${lib.entry(c.question)?.data._ref ?? ''}`;
-  const flows = lib.docs('flow').map((d) => d.id);
-  const flowOf = new Map(flows.flatMap((f) => (lib.entry(f).data.graph.nodes ?? []).filter((n) => n.type === 'question').map((n) => [n.config.of, f])));
-  const session = lib.docs('classsession')[0]?.id;
-  const towers = [...(w.towers ?? [])];
-  const placesOf = (await m.readForCut(lib)).world.cardPlaces;
-  return [0, 1, 2, 3, 4].map((learner) => {
-    const r = random(77 + learner);
-    /* The fourth learnt here and there, long ago: under the old rules a tower was also won by what builds on it. */
-    const gone = new Set(learner === 3 ? towers.filter(() => r() < 0.45) : []);
-    const holds = (a) => learner !== 3 || !(placesOf.get(a.key) ?? []).some((x) => gone.has(x));
-    const answers = madeUpAnswers([...cards, ...context], { learner, seed: 5, now: NOW, nameOf }).filter(holds).map((a) => {
-      const flow = flowOf.get(a.question.split(':')[0]);
-      const x = r();
-      return x < 0.05 && session !== undefined ? { ...a, via: session } : x < 0.35 && flow !== undefined ? { ...a, via: flow } : a;
-    });
-    const positions = flows.filter(() => r() < 0.4 * sample && learner > 0).map((flow) => ({ flow, step: r() < 0.5 ? 'n0' : 'end', visited: ['n0'], at: NOW - Math.round(r() * 20 * DAY), done: r() < 0.5 }));
-    positions.push({ flow: `goal:${lib.libraryId}`, step: `region:h:1`, visited: [], at: NOW - DAY });
-    const values = {};
-    if (learner > 0) {
-      for (const t of towers) if (r() < 0.05) values[`~placed.${t}`] = Math.round(NOW - r() * 5 * DAY);
-      for (const k of [0, 1, 2]) { values[`~rank.h:${k}`] = 1 + Math.floor(r() * 4); values[`~rank.h:${k}.since`] = NOW - DAY; values[`~chapter.h:${k}`] = NOW - (3 + k) * DAY; }
-      for (const lab of lib.docs('worksheet')) values[`~labstage.${lab.id}`] = 2;
-      values['~award.first'] = NOW - 9 * DAY; values['~streak.n'] = 4; values.points = 120 + learner;
-      const [measure, guards] = [[], [1.5], [2, 4], [30, 100], []][learner];
-      if (measure !== undefined) values['~rules.measure'] = NOW - measure * DAY;
-      if (guards !== undefined) values['~rules.since'] = NOW - guards * DAY;
-      if (towers.length > 0) values[`~gave.run${learner}.${towers[Math.floor(r() * towers.length)]}`] = NOW - 2 * DAY;
-    }
-    const keys = cards.filter(() => r() < 0.02).map((c) => c.key);
-    const runs = towers.filter(() => learner > 1 && r() < 0.2).map((place, k) => ({ id: idNo(900000 + learner * 1000 + k), place, participants: ['p'], startedAt: NOW - 3 * DAY, finishedAt: NOW - 3 * DAY + 60000, cards: 4, firstTry: 3, afterCorrection: 1, attempts: 5 }));
-    return new Map([[lib.libraryId, progress({
-      answers: new Map(answers.map((a) => [a.id, a])), positions: new Map(positions.map((p) => [p.flow, p])), values, suspended: new Set(keys), runs: new Map(runs.map((x) => [x.id, x]))
-    })]]);
-  });
-}
-const COMMON = new Set(['kind', 'template', 'look', 'reward', 'graphic']);
+const CLASS = idNo(888);
+const { rich, baseOf, furnish, reading, progress, learners } = worldToCut(m, { NOW, AREA, CLASS });
+const COMMON = new Set(['kind', 'template', 'look', 'reward', 'graphic', 'kit']);
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : typeof v === 'object' && v !== null ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 const wrong = (trial) => trial.differences.flatMap((d, i) => d.slice(0, 6).map((x) => `learner ${i}: ${JSON.stringify(x)}`)).join('\n');
 
@@ -218,9 +84,11 @@ async function explain(before, after, held, trial) {
 
 const libsOf = (trial, plan) => [trial.libs.get(plan.here.id), trial.libs.get(plan.there.id)];
 const whole = async (before, after, held, renamed = (x) => x) => { const ds = []; for (const h of held) ds.push(m.compare(await m.standingOf(before, h, NOW), await m.standingOf(after, h, NOW), NOW, renamed)); return { differences: ds, same: ds.every((d) => d.length === 0) }; };
-if (process.env.CUT_FUZZ !== undefined) {
-  const [from, to] = process.env.CUT_FUZZ.split('-').map(Number);
-  for (let seed = from; seed <= to; seed += 1) {
+/* == 8. Dice ================================================================================================================================ */
+
+async function dice(seeds) {
+  const failed = [];
+  for (const seed of seeds) {
     const r = random(seed * 31);
     const made = madeUpWorld({ seed, covers: 0.4, across: 0.2 });
     const w = await furnish(await baseOf(rich(made.doc), HERE));
@@ -229,25 +97,26 @@ if (process.env.CUT_FUZZ !== undefined) {
     const people = await learners(lib, w);
     const pick = seed % 3 === 0 ? { towers: w.towers.filter(() => r() < 0.4) } : seed % 3 === 1 ? { regions: [`h:${Math.floor(r() * 3)}`] } : { tags: [w.at('@mu/tag/red')], towers: w.towers.filter(() => r() < 0.1) };
     const plan = await m.planCut(lib, { name: 'Other', handle: 'other', ...pick }, { name: 'Made up', at: CUT_AT });
-    if (plan.refused.length > 0) { console.log(seed, plan.refused); continue; }
+    assert.deepEqual(plan.refused, [], `seed ${seed}`);
     const cut = await m.tryPlan([lib], plan, people, NOW);
-    if (process.env.CUT_Q) {
-      const read = await m.readForCut(lib), q = w.at(`@mu/${process.env.CUT_Q}`), n = (x) => lib.entry(x.split(':')[0])?.data._ref ?? x;
-      console.log('covers', q, [...read.model.covers].filter(([g, l]) => g.includes(q) || l.includes(q)).map(([g, l]) => `${n(g)} → ${l.map(n)}`));
-      for (const l of cut.libs.values()) { const b = m.readBefore(l.settingsEntry()?.data); console.log(l.libraryId.slice(-3), 'before covers', [...b?.covers ?? []].filter(([g, x]) => g.includes(q) || x.includes(q)).map(([g, x]) => `${n(g)} → ${x.map(n)}`), 'cards', [...b?.cards ?? []].length); }
-      console.log('home', plan.homes.get(q), 'towers', (read.model.groups.get(q)?.towers ?? []).map((t) => `${n(t)} ${plan.homes.get(t)}`));
-      for (const a of people[Number(process.env.CUT_L ?? 2)].values()) for (const x of a.answers.values()) if (n(x.question) === process.env.CUT_A) console.log(n(x.question), x.at, x.correctness, x.via && n(x.via), plan.homes.get(x.question), 'towers', (read.model.groups.get(read.model.cardGroup.get(x.key))?.towers ?? []).map(n), 'via leads', (read.targets.get(x.via) ?? []).map(n));
-    }
-    if (!cut.same) { console.log(`SEED ${seed} CUT ${JSON.stringify(pick).slice(0, 60)}\n` + wrong(cut)); await explain([lib], [...cut.libs.values()], people, cut); }
+    if (!cut.same) { console.log(`seed ${seed}, cut ${JSON.stringify(pick).slice(0, 60)}\n${wrong(cut)}`); await explain([lib], [...cut.libs.values()], people, cut); }
     const [a, b] = libsOf(cut, plan);
     const join = await m.planJoin(a, b, { nameA: 'Made up', nameB: 'Other', at: '2026-12-26T11:59:30.000Z' });
-    if (join.refused.length > 0) { console.log(seed, 'JOIN', join.refused, join.clashes.slice(0, 3)); continue; }
+    assert.deepEqual(join.refused, [], `seed ${seed}, joining: ${JSON.stringify(join.clashes.slice(0, 3))}`);
     const back = await m.tryPlan([a, b], join, people, NOW);
     const round = await whole([lib], [back.libs.get(HERE)], people);
-    if (!round.same) { console.log(`SEED ${seed} ROUND\n` + wrong(round)); await explain([lib], [...back.libs.values()], people, round); }
-    console.log(seed, plan.towers.here.length, plan.towers.there.length, cut.same, back.same, round.same);
+    if (!round.same) { console.log(`seed ${seed}, joined again\n${wrong(round)}`); await explain([lib], [...back.libs.values()], people, round); }
+    console.log(`     seed ${seed}: ${plan.towers.here.length} + ${plan.towers.there.length} towers, cut ${cut.same}, joined ${back.same}, as before ${round.same}`);
+    if (!cut.same || !back.same || !round.same) failed.push(seed);
   }
-  process.exit(0);
+  return failed;
+}
+if (process.argv[2] === 'seeds') {
+  const [from, to] = process.argv[3].split('-').map(Number);
+  const failed = await dice(Array.from({ length: (to ?? from) - from + 1 }, (_, i) => from + i));
+  await rm(workspace, { recursive: true, force: true });
+  console.log(failed.length === 0 ? 'all the same' : `failed: ${failed.join(', ')}`);
+  process.exit(failed.length === 0 ? 0 : 1);
 }
 
 /* == 1. The same before, after, and after joining again ============================================================================= */
@@ -356,7 +225,7 @@ ok('joined again: as the two, and as the one before');
   for (const ref of ['@mu/s/shared', '@mu/s/loose']) for (const l of [a1, there1]) assert.ok(l.byImportRef(ref, 'entity') !== undefined, `${ref} on both sides`);
   ok('questions of both sides, variants of one question, shared slides: one on each side, under one name');
 
-  for (const id of [w1.look, w1.graphic, w1.reward, at('@mu/tag/red'), at('@mu/place/school'), at('@mu/topic')]) assert.equal(where(id), common1.libraryId);
+  for (const id of [w1.look, w1.kit, w1.graphic, w1.reward, at('@mu/tag/red'), at('@mu/place/school'), at('@mu/topic')]) assert.equal(where(id), common1.libraryId);
   assert.equal(where(at('@mu/place/far')), there1.libraryId);
   assert.deepEqual([where(w1.feedback[0]), where(w1.feedback[1]), where(w1.feedback[2])], [HERE, there1.libraryId, there1.libraryId]);
   for (const l of [a1, there1]) {
@@ -368,7 +237,7 @@ ok('joined again: as the two, and as the one before');
   }
   assert.equal(there1.store.own(t(12)).data.picture.library, HERE);
   assert.equal(plan1.lists.files, 1);
-  ok('looks, graphics, rewards, tags in the common base; feedback with its thing; a view of the class in both; files say where they lie');
+  ok('looks, kits, graphics, rewards, tags in the common base; feedback with its thing; a view of the class in both; files say where they lie');
 
   const sHere = a1.settings(), sThere = there1.settings(), raw = (l) => l.settingsEntry().data;
   assert.deepEqual([sHere.handle, sThere.handle], ['made-up', 'rivers']);
@@ -423,6 +292,18 @@ ok('joined again: as the two, and as the one before');
   const copy = plan1.lists.copies.find((c) => c.of === at('@mu/both'));
   const o = [a1, b1].find((l) => l.isOwn(copy.of)), c = [a1, b1].find((l) => l.isOwn(copy.id));
   for (const [l, q, other] of [[o, copy.of, copy.id], [c, copy.id, copy.of]]) assert.equal(await known(cut1.libs.values(), with_(nobody, l.libraryId, [await say(l, q, LATER, 2)]), other), true, 'original and copy prove each other');
+  /* What hangs on the number of a region: the rank, the chapter, the goal go to the number it has in the new world, and come back. */
+  const old = five[2].get(HERE);
+  const [now, again] = [(await m.standingOf(cut1.libs.values(), five[2], NOW)).find((x) => x.lib === b1).progress, (await m.standingOf(back1.libs.values(), five[2], NOW)).find((x) => x.lib.libraryId === HERE).progress];
+  for (const k of ['rank', 'chapter']) {
+    assert.ok(old.values[`~${k}.h:1`] !== undefined);
+    assert.equal(now.values[`~${k}.h:0`], old.values[`~${k}.h:1`]);
+    for (const n of [0, 1, 2]) assert.equal(again.values[`~${k}.h:${n}`], old.values[`~${k}.h:${n}`]);
+  }
+  assert.equal(now.positions.get(`goal:${b1.libraryId}`).step, 'region:h:0');
+  assert.equal(again.positions.get(`goal:${HERE}`).step, 'region:h:1');
+  ok('ranks, chapters and the goal follow their region, whatever number it has');
+
   /* What was answered in both worlds since: all of it is there after joining. */
   const people = [];
   for (const held0 of five) {
@@ -502,13 +383,14 @@ ok('joined again: as the two, and as the one before');
   const joinA = await m.planJoin(second.libs.get(HERE), B2, { nameA: 'Made up', nameB: 'Rivers', at: '2026-12-26T11:59:30.000Z' });
   assert.deepEqual(joinA.refused, []);
   const one = await m.tryPlan([second.libs.get(HERE), B2, C2, second.libs.get(idNo(2))], joinA, held, NOW);
-  const list3 = [one.libs.get(HERE), one.libs.get(C2.libraryId), one.libs.get(idNo(2))];
+  /* The empty base stays among them: it says where the things of "rivers" are, for who still calls them so. */
+  const list3 = [HERE, B2.libraryId, C2.libraryId, idNo(2)].map((id) => one.libs.get(id));
   const all25 = await whole([lib1, libT], list3, held);
   if (!all25.same) { console.log(wrong(all25)); await explain([lib1, libT], list3, held, all25); }
   assert.ok(all25.same, 'one of the two joined again');
   const joinB = await m.planJoin(one.libs.get(HERE), one.libs.get(C2.libraryId), { nameA: 'Made up', nameB: 'Roads', at: '2026-12-26T11:59:40.000Z' });
   assert.deepEqual(joinB.refused, []);
-  const two = await m.tryPlan([one.libs.get(HERE), one.libs.get(C2.libraryId), one.libs.get(idNo(2))], joinB, held, NOW);
+  const two = await m.tryPlan(list3, joinB, held, NOW);
   const all3 = await whole([lib1, libT], [two.libs.get(HERE), two.libs.get(idNo(2))], held);
   if (!all3.same) { console.log(wrong(all3)); await explain([lib1, libT], [...two.libs.values()], held, all3); }
   assert.ok(all3.same, 'two cuts, two joins');
@@ -564,7 +446,8 @@ if (process.argv[2] !== 'small') {
   const planned = Date.now() - t0;
   assert.deepEqual(plan.refused, []);
   const bytes = plan.parts.map((p) => JSON.stringify(p).length);
-  console.log(`     planned in ${planned} ms: ${plan.towers.here.length} + ${plan.towers.there.length} towers, ${plan.moves.length} moves, ${plan.parts.reduce((n, p) => n + p.save.length, 0)} entries written (${Math.round(bytes.reduce((a, b) => a + b, 0) / 1024)} kB), settings ${plan.parts.map((p) => Math.round(JSON.stringify(p.save.find((s) => s.kind === 'settings')).length / 1024)).join(' + ')} kB: ${took()}`);
+  const settingsKB = (data) => Math.round(JSON.stringify(data ?? null).length / 1024), settingsOf = plan.parts.map((p) => p.save.find((s) => s.kind === 'settings'));
+  console.log(`     planned in ${planned} ms: ${plan.towers.here.length} + ${plan.towers.there.length} towers, ${plan.moves.length} moves, ${plan.parts.reduce((n, p) => n + p.save.length, 0)} entries written (${Math.round(bytes.reduce((a, b) => a + b, 0) / 1024)} kB), settings ${settingsOf.map((s) => `${settingsKB(s.data)} (before the cut: ${settingsKB(s.data.before)})`).join(' + ')} kB: ${took()}`);
   const cut = await m.tryPlan([lib], plan, people, NOW);
   if (!cut.same) { console.log(wrong(cut)); await explain([lib], [...cut.libs.values()], people, cut); }
   assert.ok(cut.same, '600 towers after the cut');
@@ -578,6 +461,10 @@ if (process.argv[2] !== 'small') {
   assert.ok(round.same, '600 towers after joining');
   ok(`600 towers, 6 000 questions, five learners: the same after the cut and after joining again (${took()})`);
 }
+
+/* 3 and 6: a path to both sides, whose questions are copied; 2: placed by a question of both sides. */
+assert.deepEqual(await dice([2, 3, 6]), []);
+ok('three more worlds, by the dice');
 
 await rm(workspace, { recursive: true, force: true });
 console.log(`${passed} passed`);

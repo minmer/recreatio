@@ -41,6 +41,7 @@ import {
   learnersRole, learnsIn, type AttachFacts, type ClassOf, type GroupDocLike
 } from './classModel';
 import { openedLibraryNames } from '../../library/library';
+import { loadSeats } from '../../seats/seat';
 
 /** Die Baza, für die eine Klasse entsteht. */
 interface ClassBase {
@@ -442,6 +443,20 @@ export async function classJoinLink(me: Me, klass: ClassOf): Promise<ClassJoinLi
   /* Der Bund dieser Ansicht kann älter sein als der Link (eben angelegt): dann der jetzige. */
   const url = await linkUrlOf(me.ring, row) ?? await ringNow().then((ring) => (ring === null ? null : linkUrlOf(ring, row)), () => null);
   return { row, url, state };
+}
+
+/** Wie viele in einer Klasse sind: Konten, die den Code eingelöst haben (`redeemed`), und Personen ohne Konto (Plätze der Klasse). */
+export async function studentsIn(klass: Pick<ClassOf, 'areaId'>, redeemed: number): Promise<number> {
+  const seats = await loadSeats(klass.areaId).then((r) => r.seats.filter((s) => s.revokedAt === null).length, () => 0);
+  return redeemed + seats;
+}
+
+/** 2026-12-26 — dasselbe für eine Klasse, von der nur der Bereich bekannt ist (eine Stunde vorbereiten); `null`: keine Klasse. */
+export async function countStudents(me: Me, libraryId: string, areaId: string): Promise<number | null> {
+  const klass = (await myClasses(true, libraryId)).find((c) => c.areaId.toLowerCase() === areaId.toLowerCase());
+  if (klass === undefined) return null;
+  const link = await classJoinLink(me, klass).catch(() => null);
+  return studentsIn(klass, link?.row.redeemed.filter((r) => r.active).length ?? 0);
 }
 
 const ringNow = async () => { const who = await whoIsThere(); return who === null ? null : (await keysFor(who)).ring; };

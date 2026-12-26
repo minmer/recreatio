@@ -289,15 +289,11 @@ export interface Helper { readonly id: string; readonly state: HelperState; read
 /**
  * Owner 2026-12-20 — A SELECTED REGION (or a group of regions): a man from every tower in it that is not conquered yet comes to its
  * centre, from centre to centre, and they build the wall there (`m3Wall.ts`). `near`: his tower stands in this very region.
+ * 2026-12-26: only where a map has no guardians (a class picker, a guest), and only while the centre is chosen — on the learner's own map
+ * the guardians themselves come (`MapView.helpGather`), and never because of a zoom.
  */
 export interface MusterMark {
   readonly key: string; readonly at: readonly [number, number]; readonly ring: number; readonly helpers: readonly Helper[]; readonly per: number;
-  /**
-   * 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower or
-   * to the center") — the tower looked at closely while nothing is chosen: the men of its foundation come to
-   * it as to a chosen tower, without its box and without its foundation drawn. `key` is then the tower's id; `ring` is unused.
-   */
-  readonly tower?: string;
 }
 
 export interface ChainMark {

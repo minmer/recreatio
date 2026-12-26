@@ -121,9 +121,10 @@ export const guardDotPx = (towerPx: number): number => Math.max(3, Math.min(5.5,
 /**
  * 2026-12-26 (the owner: "he holds the banner") — THE BANNER IN HIS HAND: its pole stands beside him (`side` × his height to the east, in the
  * default view to the right), `pole` × his height long; his hand is a small round form on it, `hand` × his height up. On his won tower he
- * stands a little behind the middle (`back` tower radii to the north): the knowledge circle before him stays free.
+ * stands in the MIDDLE of the knowledge circle, as on every other tower (the owner, 08:55: "the person should stay at the middle with the
+ * flag"; that morning he stood behind it).
  */
-export const IN_HAND = { side: 0.36, pole: 1.55, hand: 0.5, handR: 0.085, back: 0.42 } as const;
+export const IN_HAND = { side: 0.36, pole: 1.55, hand: 0.5, handR: 0.085 } as const;
 /** Where he stands on his tower in the 3D map: the crown's apex over the body's top, in tower radii (`gl/models/tower.ts` APEX; the check compares). */
 export const GUARD_STAND = 0.3;
 /** The top of his head for a person 1 high (the four round forms of `gl/models/figure.ts`: head at 0.84, radius 0.15). */
@@ -398,6 +399,10 @@ export interface GatherSlot {
   /** His start after `since` (ms), stepping down (ms), walking (ms) — and where he leaves his tower (its foot towards his place). */
   readonly delay: number; readonly descend: number; readonly walk: number;
   readonly ex: number; readonly ey: number;
+  /** His tower: its middle and radius (he goes back there). */
+  readonly hx: number; readonly hy: number; readonly hr: number;
+  /** 2026-12-26 — how much of the way down is still before him when he starts (absent: 1, his tower's top; 0: he stands on the ground at `ex`, `ey`). */
+  readonly lift?: number;
 }
 
 /**
@@ -447,13 +452,60 @@ function ringSlots(cx: number, cy: number, members: readonly GatherMember[], min
       tower: o.m.tower, x, y, yaw: Math.atan2(x - cx, y - cy),
       /* W2: one after the other round the ring, STAGGER_MS apart (never the same moment). */
       delay: gatherDelay(from + k, all), descend: descendMs(o.m.h),
-      walk: Math.round(Math.max(WALK_MIN_MS, Math.min(WALK_MAX_MS, (far / GATHER_SPEED) * 1000))), ex, ey
+      walk: walkMsOf(far), ex, ey, hx: o.m.x, hy: o.m.y, hr: o.m.r
     };
   });
   return out;
 }
+/** A walk of `far` map units (ms). */
+const walkMsOf = (far: number): number => Math.round(Math.max(WALK_MIN_MS, Math.min(WALK_MAX_MS, (far / GATHER_SPEED) * 1000)));
 /** When the last of them stands (ms after `since`). */
-export const gatherEnd = (slots: readonly GatherSlot[]): number => slots.reduce((m, s) => Math.max(m, s.delay + s.descend + s.walk), 0);
+export const gatherEnd = (slots: Iterable<GatherSlot>): number => { let m = 0; for (const s of slots) m = Math.max(m, s.delay + s.descend + s.walk); return m; };
+
+/* -- 2026-12-26 (the owner: "they are disappearing from their tower, going to the tower they want to defend") — ON, AND BACK HOME ---- */
+
+/**
+ * Where somebody is who is not on his tower's top: on the ground (`lift` 0) at (x, y), or on his way down or up (`lift` 1 … 0: the share
+ * of the steps still under him) beside (ex, ey), his tower's foot; `yaw` where he looks; `moving`: he is walking or stepping now.
+ */
+export interface GuardPlace { readonly x: number; readonly y: number; readonly lift: number; readonly ex: number; readonly ey: number; readonly yaw: number; readonly moving: boolean; readonly hx: number; readonly hy: number; readonly hr: number }
+/** The way back to his tower: he walks from (x, y) to its foot (ex, ey), then steps up to its top (`lift`: as much of the steps he has already). */
+export interface HomeWay { readonly tower: string; readonly x: number; readonly y: number; readonly yaw: number; readonly delay: number; readonly walk: number; readonly climb: number; readonly lift: number; readonly ex: number; readonly ey: number;
+  readonly hx: number; readonly hy: number; readonly hr: number }
+
+/** Another thing is chosen while he is away: he walks on from where he is — never over his tower, never a jump; one on his way goes at once. */
+export function slotFrom(s: GatherSlot, p: GuardPlace): GatherSlot {
+  const ex = p.lift > 0 ? p.ex : p.x, ey = p.lift > 0 ? p.ey : p.y;
+  return { ...s, ex, ey, lift: p.lift, delay: p.moving ? 0 : s.delay, descend: Math.round(DESCEND_MS * p.lift), walk: walkMsOf(Math.hypot(s.x - ex, s.y - ey)) };
+}
+/** Nothing is chosen any more: the way home (W2 backwards), `delay` ms after the choice ended (one on his way turns at once). */
+export function homeWay(tower: string, p: GuardPlace, delay: number): HomeWay {
+  const home = { tower, x: p.x, y: p.y, yaw: p.yaw, lift: p.lift, hx: p.hx, hy: p.hy, hr: p.hr };
+  if (p.lift > 0) return { ...home, delay: 0, walk: 0, climb: Math.round(DESCEND_MS * (1 - p.lift)), ex: p.ex, ey: p.ey };
+  const dir = Math.atan2(p.x - p.hx, p.y - p.hy), ex = p.hx + Math.sin(dir) * (p.hr + 2), ey = p.hy + Math.cos(dir) * (p.hr + 2);
+  return { ...home, delay: p.moving ? 0 : delay, walk: walkMsOf(Math.hypot(p.x - ex, p.y - ey)), climb: DESCEND_MS, ex, ey };
+}
+/** When he is home (ms after the choice ended). */
+export const homeMs = (h: HomeWay): number => h.delay + h.walk + h.climb;
+/** Where he is on his way to a gathering's place `t` ms after its start; null: still on his tower's top. */
+export function placeOnWay(s: GatherSlot, t: number): GuardPlace | null {
+  const u = t - s.delay, L = s.lift ?? 1, at = { ex: s.ex, ey: s.ey, hx: s.hx, hy: s.hy, hr: s.hr };
+  if (u >= s.descend + s.walk) return { ...at, x: s.x, y: s.y, lift: 0, yaw: s.yaw, moving: false };
+  const yaw = Math.atan2(s.x - s.ex, s.y - s.ey);
+  if (u >= s.descend) { const k = walkK((u - s.descend) / s.walk); return { ...at, x: s.ex + (s.x - s.ex) * k, y: s.ey + (s.y - s.ey) * k, lift: 0, yaw, moving: true }; }
+  if (L <= 0) return { ...at, x: s.ex, y: s.ey, lift: 0, yaw, moving: false };
+  if (u <= 0 && L >= 1) return null;
+  return { ...at, x: s.ex, y: s.ey, lift: L * (1 - Math.max(0, u) / Math.max(1, s.descend)), yaw, moving: true };
+}
+/** Where he is on his way home; null: he is there. */
+export function placeOnHome(h: HomeWay, t: number): GuardPlace | null {
+  const u = t - h.delay, at = { ex: h.ex, ey: h.ey, hx: h.hx, hy: h.hy, hr: h.hr };
+  if (u >= h.walk + h.climb) return null;
+  if (u >= h.walk) return { ...at, x: h.ex, y: h.ey, lift: h.lift + (1 - h.lift) * ((u - h.walk) / Math.max(1, h.climb)), yaw: Math.atan2(h.hx - h.ex, h.hy - h.ey), moving: true };
+  if (u <= 0) return { ...at, x: h.x, y: h.y, lift: h.lift, yaw: h.yaw, moving: false };
+  const k = walkK(u / h.walk);
+  return { ...at, x: h.x + (h.ex - h.x) * k, y: h.y + (h.ey - h.y) * k, lift: 0, yaw: Math.atan2(h.ex - h.x, h.ey - h.y), moving: true };
+}
 
 /* -- Gave way: bow, go, sink, flowers ------------------------------------------------------------------------------------------- */
 
@@ -536,10 +588,11 @@ export const momentT = (since: number, now: number, motion: M3Motion, skipped: n
 
 /**
  * A guardian now: on his tower (`top`: the top's height), or on his way to his place of a gathering (`slot`, `t` ms after its start),
- * or there; giving way `gave` ms ago (null: not). `ground(x, y)`: the ground's height (the simple map: 0).
+ * or there; giving way `gave` ms ago (null: not). `ground(x, y)`: the ground's height (the simple map: 0). `home` (no `slot` then): on
+ * his way back, `t` ms after the choice ended.
  */
 export function poseOf(out: GuardianPose, tower: { readonly id: string; readonly x: number; readonly y: number; readonly top: number }, slot: GatherSlot | null, t: number, gave: number | null,
-  grown: number, ground: (x: number, y: number) => number): GuardianPose {
+  grown: number, ground: (x: number, y: number) => number, home: HomeWay | null = null): GuardianPose {
   out.tower = tower.id; out.x = tower.x; out.y = tower.y; out.foot = tower.top; out.yaw = Math.PI; out.step = -1; out.here = 1; out.bow = 0;
   out.scale = growthOf(grown); out.alpha = 1; out.onTop = true;
   if (slot !== null) {
@@ -549,12 +602,21 @@ export function poseOf(out: GuardianPose, tower: { readonly id: string; readonly
       const k = walkK((u - slot.descend) / slot.walk), x = slot.ex + (slot.x - slot.ex) * k, y = slot.ey + (slot.y - slot.ey) * k;
       out.x = x; out.y = y; out.foot = ground(x, y); out.yaw = Math.atan2(slot.x - slot.ex, slot.y - slot.ey); out.onTop = false;
       out.step = ((Math.hypot(x - slot.ex, y - slot.ey) / GUARD_STRIDE) % 1 + 1) % 1;
-    } else if (u > 0) {
-      /* Stepping down: out to the top's edge first, down beside the tower (softly at both ends). */
-      const k = clamp01(u / slot.descend), kx = easeG(Math.min(1, k * 1.6)), kz = easeG(Math.max(0, (k - 0.25) / 0.75));
-      const x = tower.x + (slot.ex - tower.x) * kx, y = tower.y + (slot.ey - tower.y) * kx;
-      out.x = x; out.y = y; out.foot = tower.top + (ground(slot.ex, slot.ey) - tower.top) * kz; out.yaw = Math.atan2(slot.ex - tower.x, slot.ey - tower.y); out.onTop = false;
-      out.step = (k * 2.4) % 1;
+    } else {
+      const L = slot.lift ?? 1;
+      if (L <= 0) { out.x = slot.ex; out.y = slot.ey; out.foot = ground(slot.ex, slot.ey); out.yaw = Math.atan2(slot.x - slot.ex, slot.y - slot.ey); out.onTop = false; }
+      else if (u > 0 || L < 1) onSteps(out, tower, slot.ex, slot.ey, 1 - L + L * clamp01(u / slot.descend), ground);
+    }
+  } else if (home !== null) {
+    /* 2026-12-26 — W2 backwards: to his tower's foot, up its steps; there he stands on its top again. */
+    const u = t - home.delay;
+    if (u < home.walk || (u <= 0 && home.lift <= 0)) {
+      const k = walkK(Math.max(0, u) / Math.max(1, home.walk)), x = home.x + (home.ex - home.x) * k, y = home.y + (home.ey - home.y) * k;
+      out.x = x; out.y = y; out.foot = ground(x, y); out.yaw = u <= 0 ? home.yaw : Math.atan2(home.ex - home.x, home.ey - home.y); out.onTop = false;
+      if (u > 0) out.step = ((Math.hypot(x - home.x, y - home.y) / GUARD_STRIDE) % 1 + 1) % 1;
+    } else if (u < home.walk + home.climb) {
+      onSteps(out, tower, home.ex, home.ey, (1 - home.lift) * (1 - clamp01((u - home.walk) / home.climb)), ground);
+      out.yaw = Math.atan2(tower.x - home.ex, tower.y - home.ey);
     }
   }
   if (gave !== null) {
@@ -563,6 +625,13 @@ export function poseOf(out: GuardianPose, tower: { readonly id: string; readonly
     if (g.back > 0) { out.x -= Math.sin(out.yaw) * g.back; out.y -= Math.cos(out.yaw) * g.back; }
   }
   return out;
+}
+/** On the steps beside his tower, `k` 0 (its top) … 1 (its foot at `ex`, `ey`): out to the top's edge first, down beside it (softly at both ends). */
+function onSteps(out: GuardianPose, tower: { readonly x: number; readonly y: number; readonly top: number }, ex: number, ey: number, k: number, ground: (x: number, y: number) => number): void {
+  const kx = easeG(Math.min(1, k * 1.6)), kz = easeG(Math.max(0, (k - 0.25) / 0.75));
+  out.x = tower.x + (ex - tower.x) * kx; out.y = tower.y + (ey - tower.y) * kx;
+  out.foot = tower.top + (ground(ex, ey) - tower.top) * kz; out.yaw = Math.atan2(ex - tower.x, ey - tower.y); out.onTop = false;
+  out.step = (k * 2.4) % 1;
 }
 /** An even walk, soft at both ends. */
 const walkK = (u: number): number => { const v = clamp01(u); return v < 0.2 ? (v * v) / 0.4 * 1.25 : v > 0.8 ? 1 - ((1 - v) * (1 - v)) / 0.4 * 1.25 : (v - 0.1) * 1.25; };

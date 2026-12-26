@@ -17,7 +17,9 @@
  *   9. picking: while they gather or stand gathered a guardian goes before the region names (`guardiansFirst`).
  *   10. 2026-12-26 — a guardian at EVERY tower by how close one is (nobody on the whole world, a dot, a figure), never won / won / fallen
  *      (dots, banner in his hand, full red), who comes to a chosen tower and to a chosen centre, one row of circles round a full one;
- *   11. 2026-12-26 — the knowledge circle: its angles, its order, its colours (the same in the map and in the box).
+ *   11. 2026-12-26 — the knowledge circle: its angles, its order, its colours (the same in the map and in the box);
+ *   12. 2026-12-26, 08:55 — to the chosen thing and back: nobody by a zoom, nobody in two places, on to the next chosen thing from where he
+ *      is, home when the choice ends, never a jump; the star over the banner: gold, empty, none.
  *
  *   node scripts/app-wm-guardians-check.mjs
  */
@@ -36,6 +38,7 @@ export * as G from './map3d/m3Guardians';
 export * as C from './model';
 export { GuardianFrame, TRAIL_N } from './map3d/m3GuardianFrame';
 export * as K from './map3d/m3Circle';
+export { starOf } from './map3d/m3Banner';
 export * as Cam from './map3d/m3Camera';
 export { challengeNeed } from './play/challengeBox';
 export { boxOver } from './regions/boxAnchor';
@@ -621,10 +624,59 @@ const segDist = (pts, x, y) => {
   const idx = (id) => { for (let i = 0; i < F.n; i += 1) if (F.towers[i] === id) return i; return -1; };
   const hand = F.bannerAt('side', 40, { x: 0, y: 0, base: 0, P: 0 });
   check('frame: the won one holds the pole beside him, on his feet\'s height; nobody else holds one', F.n === 3 && F.nFigures === 3 && F.carries('side') && !F.carries('mid') && hand !== null && hand.x > 0 && hand.x < 28 && hand.base === 60 && hand.P > 40, JSON.stringify(hand));
-  check('frame: on his won tower he stands behind the knowledge circle\'s middle, the others in the middle', near(F.poses[idx('side')].y, G.IN_HAND.back * 28) && F.poses[idx('mid')].y === 0);
+  check('frame: on his won tower he stands in the middle of the knowledge circle, as the others in the middle of theirs', F.poses[idx('side')].x === 0 && F.poses[idx('side')].y === 0 && F.poses[idx('mid')].y === 0 && F.poses[idx('mid')].x === 300);
   F.frame(g, 1000, 'full', top, () => 0, (p) => (p.x < 100 ? 1 : p.x < 400 ? 2 : 0));
   check('frame: a dot, a figure, nothing — who is nothing costs nothing, who is a dot leaves the banner to his tower', F.n === 2 && F.nFigures === 1 && F.lods[idx('side')] === 1 && F.lods[idx('mid')] === 2 && idx('base') === -1 && !F.carries('side') && F.bannerAt('side', 40, { x: 0, y: 0, base: 0, P: 0 }) === null);
   check('at rest: standing guardians need no frames', F.until(g, 'full') === 0);
+}
+
+/* -- 12 To the chosen thing and back (2026-12-26, 08:55) --------------------------------------------------------------------------- */
+{
+  /* Six towers in a row; three of them come to A, then two others and one of the first to B, then the choice ends. */
+  const at = Object.fromEntries(['A', 'B', 'a', 'b', 'c', 'd'].map((id, i) => [id, { x: (i % 3) * 220, y: Math.floor(i / 3) * 220, r: 28, h: 50 + i * 8 }]));
+  const marks = Object.keys(at).map((tower) => ({ tower, lights: 3, warm: 0, grown: 0, faded: false, hue: Number.NaN, state: 'stand' }));
+  const top = (id) => ({ id, x: at[id].x, y: at[id].y, top: at[id].h, r: at[id].r }), ground = (x, y) => 0.01 * x - 0.02 * y;
+  const drawn = (gather) => G.guardiansOf({ guardians: marks, gather }, (id) => at[id] ?? null, [], () => 46);
+  const to = (id, members, since) => drawn({ x: at[id].x, y: at[id].y, members, since });
+  /* A story of choices: [when, what is chosen], frame by frame; the largest step of anybody between two frames, and who stands where at the end. */
+  const play = (steps, end, motion = 'full', dt = 8) => {
+    const F = new GuardianFrame(), last = new Map(), out = { jump: 0, twice: false, over: 0, until: 0 };
+    let g = drawn(null), k = 0;
+    F.input(g, 0, motion);
+    for (let t = 0; t <= end; t += dt) {
+      while (k < steps.length && steps[k][0] <= t) { g = steps[k][1] === null ? drawn(null) : to(steps[k][1], steps[k][2], t); F.input(g, t, motion); k += 1; }
+      F.frame(g, t, motion, top, ground);
+      if (F.n !== marks.length || new Set(F.towers.slice(0, F.n)).size !== F.n) out.twice = true;
+      for (let i = 0; i < F.n; i += 1) {
+        const p = F.poses[i], was = last.get(F.towers[i]), now = [p.x, p.y, p.foot];
+        if (was !== undefined) out.jump = Math.max(out.jump, Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]));
+        last.set(F.towers[i], now);
+      }
+      if (F.until(g, motion) > t) out.until = t;
+    }
+    out.home = (id) => { const i = F.towers.indexOf(id), p = F.poses[i]; return p.onTop && p.x === at[id].x && p.y === at[id].y && p.foot === at[id].h; };
+    out.slot = (id, there) => { const s = F.standRound(at[there].x, at[there].y).find((q) => q.tower === id), p = F.poses[F.towers.indexOf(id)]; return s !== undefined && near(p.x, s.x) && near(p.y, s.y) && !p.onTop; };
+    return out;
+  };
+  const go = play([[1000, 'A', ['a', 'b', 'c']]], 6000);
+  check('chosen: the helpers leave their towers and stand round it, its own and the rest stay on theirs; nobody twice', !go.twice && ['a', 'b', 'c'].every((id) => go.slot(id, 'A') && !go.home(id)) && ['A', 'B', 'd'].every(go.home));
+  const back = play([[1000, 'A', ['a', 'b', 'c']], [6000, null]], 11000);
+  check('the choice ends: everybody walks home and stands on his own tower again; nobody twice', !back.twice && Object.keys(at).every(back.home));
+  check('home within the time of W2, then no frames', back.until > 6000 && back.until <= 6000 + G.GATHER_MS + 60, String(back.until));
+  /* 8 ms at the fastest walk (WALK_MAX) or on the steps: a few units; a jump would be tens. */
+  const on = play([[1000, 'A', ['a', 'b', 'c']], [6000, 'B', ['c', 'd']], [12000, null]], 17000);
+  check('another thing chosen: who is needed there too walks on from where he stands, who is not goes home', !on.twice && Object.keys(at).every(on.home) && play([[1000, 'A', ['a', 'b', 'c']], [6000, 'B', ['c', 'd']]], 11000).slot('c', 'B'));
+  let worst = 0, all = true;
+  for (let i = 0; i < 40; i += 1) {
+    const T1 = 1000 + rnd() * 3500, T2 = T1 + rnd() * 3500, T3 = T2 + rnd() * 3500, some = () => ['a', 'b', 'c', 'd'].filter(() => rnd() < 0.6);
+    const q = play([[1000, 'A', some()], [T1, 'B', some()], [T2, rnd() < 0.5 ? null : 'A', some()], [T3, null]], T3 + 4000);
+    worst = Math.max(worst, q.jump); if (q.twice || !Object.keys(at).every(q.home)) all = false;
+  }
+  check('chosen, chosen anew, let go in the middle of a walk (40 times): never a jump, all home at the end', all && Math.max(go.jump, back.jump, on.jump, worst) < 6, `largest step in 8 ms: ${Math.max(go.jump, back.jump, on.jump, worst).toFixed(1)} units`);
+  const still = play([[1000, 'A', ['a', 'b', 'c']], [2000, null]], 2100, 'reduced');
+  check('reduced motion: there at once, home at once, no frames', still.until === 0 && Object.keys(at).every(still.home) && play([[1000, 'A', ['a']]], 1008, 'reduced').slot('a', 'A'));
+  const star = (conquered, perfect, levels = 2, total = 4) => X.starOf({ conquered, perfect, levels, total });
+  check('star: gold when fully won, empty when won only, none on a tower not won, without levels or without questions', star(true, true) === 'full' && star(true, false) === 'open' && star(false, false) === null && star(true, false, 0) === null && star(true, false, 2, 0) === null);
 }
 
 /* -- 11 The knowledge circle (2026-12-26) ------------------------------------------------------------------------------------------- */

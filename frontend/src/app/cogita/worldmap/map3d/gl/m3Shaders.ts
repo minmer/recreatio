@@ -280,7 +280,7 @@ void main() {
   tint = mix(tint, mix(landC, tint, 0.45), inF * (1.0 - behind) * smoothstep(0.0, 0.35, uRevealK));
   /*
     2026-12-19 (map round 4, §5) — OWNERSHIP ON THE GROUND (the palette's second half per field, faded like the tints): held — the
-    full tint; contested — amber over it, a slow pulse; lost — dim (its amber outline below); not won yet — desaturated, a little
+    full tint; contested — amber over it, a slow pulse; lost — dim (its red outline below); not won yet — desaturated, a little
     foggy, with its plot around the seat in full colour as far as the share of mastered questions reaches (the texture's G: 0 at the
     seat … 1 at the field's edge).
   */
@@ -309,10 +309,11 @@ void main() {
     vec3 lostC = shiftO(tint, 0.3, -0.04);
     vec3 base = mix(mix(notWon, lostC, meta.a), mineC, mine);
     /* 2026-12-19 (owner, evening): what I am LOSING turns red and blinks softly (~1 Hz); without motion a static red hatch instead.
-       2026-12-24 (guardians order §6, "light is small, no flashes"): it breathes slowly instead (one breath in ~3.3 s, 0.3 … 0.42). */
+       2026-12-24 (guardians order §6, "light is small, no flashes"): it breathes slowly instead (one breath in ~3.3 s, 0.3 … 0.42).
+       2026-12-26 (night order, part 2 point 1) — AMBER: still mine, but it warns; red is only what is lost (its outline below). */
     float pulse = 0.5 + 0.5 * sin(uTime * 1.885);
-    tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.3, 0.42, pulse) : 0.34));
-    if (uPulse < 0.5) tint = mix(tint, uLose * 0.7, meta.b * hatchLine * 0.6);
+    tint = mix(base, uAttn, meta.b * (uPulse > 0.5 ? mix(0.3, 0.42, pulse) : 0.34));
+    if (uPulse < 0.5) tint = mix(tint, uAttn * 0.7, meta.b * hatchLine * 0.6);
   }
   tint = mix(uStation > 0.5 ? uLand : shoreTint, tint, inLand);
   /*
@@ -374,7 +375,7 @@ void main() {
     col = mix(col, uBorderSub, aSub * ${BORDER_A.sub.toFixed(2)} * land);
     col = mix(col, uBorderTop, aTop * ${BORDER_A.top.toFixed(2)} * land);
     if (uOwnOn > 0.5) {
-      /* Round 4: field borders (thin, close up), the amber outline of a lost field, the frontier of my territory at every zoom. */
+      /* Round 4: field borders (thin, close up), the red outline of a lost field, the frontier of my territory at every zoom. */
       float dF = b.b * uReach;
       if (inFine) { vec4 bf = texture(uBordersF, uvf); dF = bf.b < 0.996 ? bf.b * uReachF : max(dF, uReachF); }
       float wF = px * 0.8 * uDpr * 0.5;

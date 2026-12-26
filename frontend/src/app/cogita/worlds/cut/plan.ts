@@ -41,6 +41,8 @@
  *   new world   handle · worlds, groups, sources · from [{ id: <old>, at, was }] and everything the old one named in its `from` · before ·
  *               its share of mapHints, dependencies, ranks, helpers, offline; every other setting as it was
  *   common      commonOf [ids] (that is how the next cut finds it) · worlds · sources · purpose 'work' (never offered as a course)
+ *   joined      the one that holds everything: from + { id: <the other>, whole: true } · movedTo of both
+ *   … left      the empty one: movedTo [{ id: <the one> }, where its things went before] — readable as long as anybody calls it by its name
  * </code>
  * WHAT A LEARNER NEEDS: `withFrom` and `heldBack` in `from.ts`. What he answered BEFORE the cut is read here as his own, by the same rules as
  * before (the settings `before` keep what those rules can not see here any more); only what he answers AFTERWARDS over there comes as a proof.

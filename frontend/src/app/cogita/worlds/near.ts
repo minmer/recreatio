@@ -24,7 +24,7 @@ import { asideStore, forgetPeeks, onLibrariesForgotten, wholeStore, type Entry }
 import { readHandle, readWorlds, type CogitaLibrary, type WorldRef } from '../store';
 import { isPublicBase } from '../visibility';
 import { stampOf } from '../worldIndex';
-import { readBefore } from './cut/before';
+import { readBefore, readFrom } from './cut/before';
 import { readGroups } from './groups';
 import { readHeightMap } from './heightRead';
 import { HEIGHT_KIND, type HeightMap, type WorldGroup } from './types';
@@ -35,8 +35,8 @@ const SLOT = 'near', MADE = 'height';
 /** So lange gilt eine Antwort im Tab. */
 const FRESH_MS = 5 * 60_000;
 
-/** Woher eine Welt stammt (4d: geschnitten oder zusammengelegt): die andere, seit wann, neue Kennung → alte. */
-export interface CameFrom { readonly id: string; readonly at: string; readonly was: Readonly<Record<string, string>> }
+/** Woher eine Welt stammt (4d: geschnitten oder zusammengelegt): die andere, seit wann, neue Kennung → alte. `whole`: die ganze ging hierher. */
+export interface CameFrom { readonly id: string; readonly at: string; readonly was: Readonly<Record<string, string>>; readonly whole?: true }
 
 export interface Near {
   readonly libraryId: string;
@@ -85,10 +85,7 @@ export function readNear(row: { readonly libraryId: string; readonly areaId: str
   return {
     libraryId: row.libraryId, areaId: row.areaId, name: row.name, open: row.open, known: true,
     ...(handle === undefined ? {} : { handle }), worlds: readWorlds(s.worlds), groups: readGroups(s.groups), ...(trimmed(s.storageAreaId) === '' ? {} : { storageAreaId: trimmed(s.storageAreaId) }), ...(home === undefined ? {} : { home }),
-    from: rows(s.from).filter(isObject).flatMap((f): CameFrom[] => (idIn(f) === '' ? [] : [{
-      id: idIn(f), at: typeof f.at === 'string' ? f.at : '',
-      was: isObject(f.was) ? Object.fromEntries(Object.entries(f.was).filter((x): x is [string, string] => typeof x[1] === 'string')) : {}
-    }])),
+    from: readFrom(s),
     movedTo: [...new Set(rows(s.movedTo).map(idIn).filter((x) => x !== ''))],
     sessions: new Set([...entries.filter((e) => e.kind === 'classsession').map((e) => e.id), ...readBefore(s)?.votes ?? []]), map
   };

@@ -199,7 +199,6 @@ const written = new Map();
 async function publish(id, doc, { height = true, again = false } = {}) {
   let base = written.get(id);
   if (again) {
-
     await maker.applyImport(base.writer, maker.planImport(base.writer, doc), () => undefined, [], { get: () => 'ok' });
   } else {
     base = await maker.memoryBase(doc, { libraryId: id, areaId: HOME });
@@ -208,8 +207,11 @@ async function publish(id, doc, { height = true, again = false } = {}) {
   }
   if (height) await maker.rebuildIndex(base.lib.store);
   const saved = new Date(Date.now()).toISOString();
+  /* Where parts of a world went and came from is written by the cut (4d); a file only tells it, and an import leaves it out (`worlds/settingsFile.ts`). */
+  const { from, movedTo } = doc.settings ?? {};
+  const cut = { ...(from === undefined ? {} : { from }), ...(movedTo === undefined ? {} : { movedTo }) };
   const rows = await Promise.all(base.lib.store.all().filter((e) => height || e.kind !== maker.HEIGHT_KIND).map(async (e) => ({
-    name: `${e.kind}|${e.data._ref ?? ''}`, saved, entryId: e.id, kind: e.kind, epoch: 1, sealed: await maker.sealEntry(globalThis.__areaKey, { v: 1, id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data: e.data }),
+    name: `${e.kind}|${e.data._ref ?? ''}`, saved, entryId: e.id, kind: e.kind, epoch: 1, sealed: await maker.sealEntry(globalThis.__areaKey, { v: 1, id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data: e.kind === 'settings' ? { ...e.data, ...cut } : e.data }),
     version: 1, createdAt: e.createdAt, updatedAt: e.updatedAt, deletedAt: null, publishedAt: null, publishedAs: null
   })));
   service.entries.set(id, rows);
@@ -275,7 +277,14 @@ async function open(t, id, { areaId = OWN, offline = false, holder = t.someone.h
 }
 const wait = (ms = 30) => new Promise((r) => { setTimeout(r, ms); });
 /** The neighbours were asked; the map asks for the pictures it needs, they come, and it looks again. */
-const settle = async (t, w) => { t.go(); await w.beside.refresh(); await w.look(); await wait(60); return w.look(); };
+const settle = async (t, w) => {
+  t.go();
+  await w.beside.refresh();
+  let map = await w.look();
+  /* Until none is on its way (at most a minute), not for a fixed time: this machine is sometimes slow. */
+  for (let i = 0; i < 6000 && t.m.picturesComing(); i += 1) { await wait(10); if (!t.m.picturesComing()) map = await w.look(); }
+  return map;
+};
 
 try {
   await publish(P, worldDoc('phys', PHYS, { worlds: [[M, 'math'], [C, 'chem']] }));
@@ -375,7 +384,8 @@ try {
     const n = service.log.length;
     map = await math.look();
     assert.deepEqual(map.ready, ['math/force', 'math/free', 'math/sums'], 'the win in physics opens the tower in mathematics');
-    assert.deepEqual(since(n).filter((l) => l.library === P && l.method === 'GET').map((l) => `${l.path} ${l.kinds}`), []);
+    /* Whoever looks at another world names the kinds it wants; a read of all kinds is physics' own (it fetches, then sends its new picture, by a timer). */
+    assert.deepEqual(since(n).filter((l) => l.library === P && l.kinds !== null).map((l) => `${l.path} ${l.kinds}`), []);
     await phys.send(); await wait();
     const batch = service.rows.find((r) => r.libraryId === P && r.kind === 'position');
     const teacher = await m.openForArea(intake.privateKey, { ...batch, key: batch.keyForArea });
@@ -461,6 +471,7 @@ try {
     assert.deepEqual([map.won, sums().fallsAt], [['math/sums'], first]);
     const near = { libraryId: P, handle: 'phys', worlds: [{ id: M, handle: 'math' }], sessions: new Set(['session-1']), map: { v: 1, ids: [], refs: [], needs: [], outer: [], asks: [], proves: [['q', ['@@math:@math/add']]], provesRefs: ['phys/q'] } };
     const proving = m.provingInto(M, [near]);
+    assert.deepEqual([proving.length, m.provingInto(M, [{ ...near, home: M.toLowerCase() }]).length, m.provingInto(M, [{ ...near, home: C.toLowerCase() }]).length], [1, 0, 1], 'an addition proves nothing in its own home');
     const given = [{ question: 'q', at: 1_000_000, correctness: 1 }, { question: 'q', at: 2_000_000, correctness: 1, via: 'session-1' }, { question: 'q', at: 3_000_000, correctness: 1, via: 'podglad' }, { question: 'q', at: 4_000_000, correctness: 0.4 }, { question: 'other', at: 5_000_000, correctness: 1 }, { question: 'q', at: 1_000_400, correctness: 1 }];
     const got = await m.collectProofs(proving, () => true, null, async () => ({ answers: given, now: 'N1' }));
     assert.deepEqual(got.proofs.in, [['math/add', 1000, 0]], 'one right answer, once');

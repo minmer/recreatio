@@ -74,9 +74,9 @@ export interface MenuEntry {
 
 /**
  * What stands already. A page that is still being built is `false`: its line waits in the list and no menu shows it.
- * `lessons`: COGITA-ORDER package 6 (`lesson/prepare/LessonsPage.tsx`) — then `true` here and the page in `CogitaHome.tsx`.
+ * `lessons`: `lesson/prepare/LessonsPage.tsx` (COGITA-ORDER package 6).
  */
-export const BUILT: { lessons: boolean } = { lessons: false };
+export const BUILT: { lessons: boolean } = { lessons: true };
 
 /** THE list. Its order is the order on the screen (in a base of facts "Reviews" stands first, `menuOf`). */
 export const MENU: readonly MenuEntry[] = [

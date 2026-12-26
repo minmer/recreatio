@@ -8,6 +8,7 @@
  *   the notes           what to say; folded: what they may answer, typical mistakes, background, sources (`DeskNotes.tsx`)
  *   all steps           a tap goes there, a small button leaves one out (`DeskSteps.tsx`)
  *   at the thumb        with a vote: close it (the result is shown at once) or vote again; always: Back · Map · Next
+ *   on their own        (⋮, F5) what the class could do alone; while it does: where each one is, one button "Back to the front" (`DeskOwn.tsx`)
  * </code>
  *
  * It leads with the same engine as the computer (`../useLessonEngine.tsx`); the player that walks the story is a part of the page, but
@@ -34,8 +35,7 @@ import { exitsOf } from '../../flow';
 import type { GraphNode } from '../../graph';
 import { stepKeyOf } from '../../hostSync';
 import { setSessionState, type SessionRow } from '../../live';
-import type { Opened } from '../../sessionEvents';
-import { stepName } from '../../storyPath';
+import type { Opened, RoomPulse } from '../../sessionEvents';
 import { useCtx } from '../../ui';
 import { questionOf, type Send } from '../lessonEvents';
 import { TallyBars } from '../LessonHost';
@@ -47,20 +47,12 @@ import { useLessonEngine, type LessonEngine } from '../useLessonEngine';
 import { DeskNotes } from './DeskNotes';
 import { DeskPictures } from './DeskPictures';
 import { DeskSteps } from './DeskSteps';
+import { OwnChoose, OwnNow, ownRunNow, useOwn } from './DeskOwn';
+import { deskStepName, promptOf, textOf } from './stepName';
 import { asideOf, deskRows, passSteps, type DeskInput, type DeskRow, type DeskWords } from './deskModel';
 import './desk.css';
 
-/** The text of a question, as a line. */
-const promptOf = (content: FlowContent, ref: string): string => content.card(ref)?.prompt.map((p) => p.text).join(' ').trim() ?? '';
-const textOf = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-
-/** What a step is called on the desk: a question by its own words (the teacher knows them), everything else as elsewhere. */
-export function deskStepName(node: GraphNode, content: FlowContent): string {
-  const said = textOf(node.config.title);
-  if (said !== '') return said;
-  if (node.type === 'question') { const prompt = promptOf(content, textOf(node.config.of) || textOf(node.config.card)); if (prompt !== '') return prompt; }
-  return stepName(node, (id) => content.label?.(id) ?? id, { flowName: (id) => content.flow(content.flowRef?.(id) ?? id)?.name ?? null, topicName: () => null });
-}
+export { deskStepName };
 
 /** The steps of a lesson and where its class stands — for the desk, and for whoever shows a prepared lesson. */
 export function useDeskRows(content: FlowContent | null, config: Pick<LessonConfig, 'parts' | 'skipped'> | null, opened: readonly Opened[], partName: LessonEngine['partName']): { readonly rows: readonly DeskRow[]; readonly aside: string | null; readonly notesAt: (flow: string, step: string) => TeacherNotes | null } {
@@ -138,27 +130,31 @@ export interface LessonDeskProps {
   /** The QR code and the link to join (a lesson with a code); who of the class is here. */
   readonly join?: ReactNode;
   readonly who?: ReactNode;
+  /** The room: who was heard when (a lesson of a class). */
+  readonly pulse?: RoomPulse | null;
   /** "Computer layout". */
   readonly onWide?: () => void;
 }
 
-export function LessonDesk({ session, title, opened, slots, send, ready, leading, onLead, onBack, screenHref, join, who, onWide }: LessonDeskProps) {
+export function LessonDesk({ session, title, opened, slots, send, ready, leading, onLead, onBack, screenHref, join, who, pulse, onWide }: LessonDeskProps) {
   const t = useT();
   return (
     <StagePlace spec={{ kind: 'lesson', name: title, address: typeof window === 'undefined' ? '' : window.location.hash, inside: null, look: 'fill', cls: 'cg-desk-place', onLeave: onBack }}>
-      <DeskIn {...{ session, title, opened, slots, send, ready, leading, onLead, onBack, screenHref, join, who, onWide }} label={t('cogitaDesk.desk.open')} />
+      <DeskIn {...{ session, title, opened, slots, send, ready, leading, onLead, onBack, screenHref, join, who, pulse, onWide }} label={t('cogitaDesk.desk.open')} />
     </StagePlace>
   );
 }
 
-function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, screenHref, join, who, onWide, label }: LessonDeskProps & { readonly label: string }) {
+function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, screenHref, join, who, pulse = null, onWide, label }: LessonDeskProps & { readonly label: string }) {
   const t = useT();
   const { lib } = useCtx();
   const running = session.state === 'running';
   const over = session.state === 'finished' || session.state === 'closed';
-  const engine = useLessonEngine({ session, opened, send, ready: ready && running, leading, quiet: true });
+  /* While the class works on its own nothing goes on by itself: no clock closes a vote nobody sees. */
+  const ownNow = ownRunNow(opened) !== null;
+  const engine = useLessonEngine({ session, opened, send, ready: ready && running, leading: leading && !ownNow, quiet: true });
   const { config, content, stepNow, latestStep, open, atStep, qTally, pTally, advice, given, together, now, busy } = engine;
-  const [extra, setExtra] = useState<'join' | 'who' | null>(null);
+  const [extra, setExtra] = useState<'join' | 'who' | 'own' | null>(null);
   const { rows, aside, notesAt } = useDeskRows(content, config, opened, engine.partName);
 
   /* Where the class stands (before the beginning: where it will begin). */
@@ -181,6 +177,8 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
 
   /** Every action takes the lead first, when another device had it. */
   const act = (what: () => void) => { if (!leading) void onLead().catch(() => undefined); what(); };
+  const own = useOwn({ opened, engine, send, act });
+  const flows = useMemo(() => new Set((config?.parts ?? []).flatMap((p) => (isFlowPart(p) ? [p.flow] : []))), [JSON.stringify(config?.parts ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
   const showMap = () => {
     if (onMap) { engine.resend(); return; }
     const view = follow.map === null ? baseWorldViewOf(lib) : null;
@@ -201,11 +199,12 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
   if (!engine.loaded) return <Loading label={t('cogitaLesson.host.loading')} />;
 
   const voters = new Set(given.map((g) => g.participant)).size;
-  const vote = running && atStep && !onMap ? open : null;
-  const ways = running && !onMap && stepNow !== null && (stepNow.kind === 'choice' || stepNow.kind === 'chapters') ? stepNow.options : null;
+  const vote = running && atStep && !onMap && !ownNow ? open : null;
+  const ways = running && !onMap && !ownNow && stepNow !== null && (stepNow.kind === 'choice' || stepNow.kind === 'chapters') ? stepNow.options : null;
   const counts = vote !== null && vote.kind !== 'question' ? pTally?.counts : undefined;
   const last = stepNow !== null && stepNow.kind === 'end' && engine.partAt + 1 >= config.parts.length;
   const items = [
+    running && inClass && !ownNow && { label: t('cogitaFollow.desk.title'), icon: 'user' as const, checked: extra === 'own', onSelect: () => setExtra((x) => (x === 'own' ? null : 'own')) },
     ...(inClass && PUPILS_FRONT_BUILT ? PUPILS_SHOWS.map((show, i) => ({
       label: t(`cogitaDesk.desk.show.${show}`), checked: follow.pupils === show, ...(i === 0 ? { above: t('cogitaDesk.desk.pupils') } : {}), onSelect: () => act(() => engine.save({ pupils: show }))
     })) : []),
@@ -227,6 +226,8 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
           <DeskPictures session={session} opened={opened} slots={slots} title={title} there={now.joined} />
           {over && <p className="cg-desk-over" data-desk-over="">{t('cogitaDesk.desk.notRunning')}</p>}
           {!running && !over && <LessonStart state={session.state} at={row !== undefined && row.row === 'step' ? row.name : ''} busy={busy || !ready} onStart={() => act(engine.goOn)} />}
+          {extra === 'own' && running && !ownNow && <OwnChoose own={own} opened={opened} engine={engine} onDone={() => setExtra(null)} />}
+          {ownNow && <OwnNow own={own} opened={opened} pulse={pulse} content={content} parts={flows} />}
           {extra === 'join' && <section className="cg-desk-extra" data-desk-extra="join">{join}</section>}
           {extra === 'who' && <section className="cg-desk-extra" data-desk-extra="who">{who}</section>}
           {vote !== null && vote.kind === 'question' && vote.card !== undefined && qTally !== null && (
@@ -256,10 +257,15 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
           {ended ? <p className="cg-desk-over" data-desk-end="">{t('cogitaDesk.desk.over')}</p> : <DeskNotes key={atKey ?? ''} notes={notes} lib={lib} />}
           {whole !== null && <details className="cg-desk-whole" data-desk-whole=""><summary>{t('cogitaDesk.notes.whole')}</summary><DeskNotes notes={whole} lib={lib} quiet /></details>}
           <h3 className="cg-desk-h">{t('cogitaDesk.desk.steps')}</h3>
-          <DeskSteps rows={rows} aside={aside} onGo={running ? (s) => act(() => engine.goTo({ flow: s.flow, step: s.step })) : null} onLeave={over ? null : (key, out) => engine.skip(key, out)} />
+          <DeskSteps rows={rows} aside={aside} onGo={!running ? null : ownNow ? (s) => own.show(s.flow, s.step) : (s) => act(() => engine.goTo({ flow: s.flow, step: s.step }))} onLeave={over ? null : (key, out) => engine.skip(key, out)} />
         </div>
       </div>
-      {running && (
+      {running && ownNow && (
+        <div className="cg-desk-nav" data-desk-nav="own">
+          <button type="button" className="wk-btn" disabled={busy} onClick={own.back} title={t('cogitaFollow.desk.backSays')} data-own-back="">{t('cogitaFollow.desk.back')}</button>
+        </div>
+      )}
+      {running && !ownNow && (
         <div className="cg-desk-nav" data-desk-nav="">
           {vote !== null && !vote.closed && <button type="button" className="wk-btn cg-desk-close" disabled={busy} onClick={() => act(engine.close)} data-desk-close="">{t('cogitaDesk.desk.closeShow')}</button>}
           {vote !== null && vote.closed && vote.kind === 'question' && <button type="button" className="wk-btn wk-btn-line cg-desk-close" disabled={busy} onClick={() => act(engine.again)} data-desk-again="">{t('cogitaDesk.desk.again')}</button>}

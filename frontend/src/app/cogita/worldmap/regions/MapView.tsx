@@ -85,6 +85,7 @@ import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
 import { battleOf, chainOf, prereqOf, wayOf, type Battle } from './rgEffort';
 import { KnowCircleSays } from './KnowCircle';
+import { knowColour, knowSectors } from '../map3d/m3Circle';
 import { PrereqBar } from './PrereqBar';
 import { hasNeeded, neededIn, outerStateIn } from '../../worlds/outerNeeds';
 import { layersOf, storyPositionOf, type MapLayers, type StoryLayer } from './rgLayers';
@@ -96,8 +97,9 @@ import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HomeEdge, HouseArrow } from './HouseArrow';
 import { anchorKey, traceKey, type BoxAnchor, type MapBoxAt, type MapTrace, type TraceTarget } from './boxAnchor';
-import { BOX_FRESH_MS, fillOf, levelRegion, LOOK_SHARE, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, SETTLE_MS, tapSlop, TOWER_HIT_PX, weakMotion, type GroundView } from './mapFeel';
+import { BOX_FRESH_MS, fillOf, levelRegion, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, SETTLE_MS, tapSlop, TOWER_HIT_PX, weakMotion, type GroundView } from './mapFeel';
 import { dragThrough, dropLeaving, leaveAbove } from '../../../ui/above';
+import { keepPageStill } from '../../../ui/pageZoom';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
 import './regions.css';
@@ -513,8 +515,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const [hint, setHint] = useState<Hint | null>(null);
   /** 2026-12-25 — the things in the middle of the picture that name themselves at rest (`place:<id>` / `region:<key>`, nearest first). */
   const [centreNames, setCentreNames] = useState<readonly string[]>(NO_NAME_KEYS);
-  /** 2026-12-25 (the owner) — the tower one has zoomed onto (nothing chosen): its helpers come to it (`mapFeel.LOOK_SHARE`). */
-  const [lookTower, setLookTower] = useState<string | null>(null);
   /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — 2026-12-24: her box above her head. */
   const [walkerCard, setWalkerCard] = useState<{ readonly id: string } | null>(null);
   const hintRef = useRef<Hint | null>(null);
@@ -592,6 +592,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   /* -- r8 Part 1: THE STAGE IS THE SCREEN — every control floats on it; the camera keeps the focus out from under them ------------------ */
   const stageRef = useRef<HTMLDivElement | null>(null);
+  /* 2026-12-26 — a pinch or Ctrl + wheel over a box, a name or a button never zooms the page (also a map inside a page). */
+  useEffect(() => (stageRef.current === null ? undefined : keepPageStill(stageRef.current)), []);
   const [stageW, setStageW] = useState(0);
   const narrow = stageW < WIDE_PX;
   const insetNow = useRef<Inset>(NO_INSET);
@@ -657,6 +659,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return m;
   }, [map, state, mst, mdl]);
   const lookOf = (id: string): TowerLook => looks.get(id) ?? 'new';
+  /** 2026-12-26 — the look in words: one that has fallen is not "time to review" any more but no longer the learner's. */
+  const lookSays = (id: string): string => { const mt = mst?.towers.get(id); return mt?.faded === true && !mt.conquered ? t('cogitaRegions.look.fallen') : t(`cogitaRegions.look.${lookOf(id)}`); };
   const conquered = (id: string): boolean => mst?.towers.get(id)?.conquered ?? state.places.get(id)?.conquered === true;
   const progressOf = (r: RgRegion) => regionProgress(r.towers, lookOf, conquered);
   /* Per tower and per region: the top region (its colour). */
@@ -781,7 +785,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseLayer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lookAt: lane === null && wp === null && panel === null && walkerCard === null && !startPanel && !regionPanel && conquest === null ? lookTower : null,
+    island, lines, at, tower, centreChosen: regionPanel,
     lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, noLearner: !p.canLearn, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
@@ -793,7 +797,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id),
     /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = it warns · lost = fallen). */
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return mt.warns ? 'contested' as const : 'held' as const; return mt.faded ? 'lost' as const : 'new' as const; } })
-  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn, lookTower, lane, wp === null, panel === null, startPanel, regionPanel, conquest]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn, regionPanel]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-22 (order C.8) — laboratories have no seals any more: the 3D map draws their building from `labStages` (the host's). */
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
@@ -906,7 +910,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const storyBegun = (s: StoryLayer): boolean => (s.progress?.partsDone ?? 0) > 0 || s.progress?.done === true || s.progress?.at !== undefined;
   /** What a story's person asks before one can talk to him (null: nobody learns here — everything open). */
   const talkOf = (s: StoryLayer): { readonly talk: WalkerTalk; readonly asks: readonly string[]; /** what is missing in another world: named, never asked */ readonly outer?: readonly string[] } | null =>
-    (!ownMap || mdl === null ? null : mdl.storyTalk(storyNeeds(s), storyBegun(s)));
+    (!learnMap || mdl === null ? null : mdl.storyTalk(storyNeeds(s), storyBegun(s))); /* 2026-12-26 — also while the map plays its beginning: a closed story's box never says "Listen" */
   const talks = useMemo((): ReadonlyMap<string, WalkerTalk> | null => {
     if (!ownMap) return null;
     return new Map(layers.stories.map((s) => [s.id, talkOf(s)?.talk ?? 'bubble'] as const));
@@ -950,6 +954,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     tower the guardians of the towers beneath it that a challenge with its foundation takes on (never won or fallen, through such
     ones); to a chosen centre (its box open) all of its region who may. One known question group keeps a won tower's guardian at home.
     His own stays on the chosen tower. They step down and walk there (W2); reduced motion: they stand there.
+    2026-12-26, 08:55 (the owner: "only after touching or clicking, not by zooming into a region") — nobody comes by a zoom or because the
+    level under the picture changes, only to a chosen tower or centre; while they are away nobody stands on their towers, and when the
+    choice ends they walk home, or on to the next chosen thing (`GuardianFrame`).
   */
   const helpKey = tower !== null ? `place:${tower}` : regionPanel && node !== null ? `region:${node.key}` : null;
   const helpers = useMemo((): readonly string[] => {
@@ -1028,10 +1035,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     next: null,
     ...(wanderers === undefined ? {} : { wanderers }), ...(guardMarks === undefined ? {} : { guardians: guardMarks }),
     ...(closedNow === undefined ? {} : { closed: closedNow }), ...(heldTones === undefined ? {} : { held: heldTones }), ...(circles === undefined ? {} : { circles }),
-    /* 2026-12-26 — where the guardians themselves come, the men of the same towers (and the wall they build) stay away: nobody comes twice. */
-    ...(helpGather === null || challenge !== null ? {} : { muster: null, ...(pickChain !== null ? { chain: { ...pickChain.chain, helpers: [] } } : baseLayer.chain === null ? {} : { chain: { ...baseLayer.chain, helpers: [] } }) }),
+    /* 2026-12-26 — on a map with guardians they come themselves: no other men of the same towers (nor the wall they build), whatever is
+       chosen or in the middle of the picture — nobody is there twice. The station draws no guardians: its men come to what is chosen. */
+    ...(guardStand === undefined || stationLook ? {} : { muster: null, ...(pickChain !== null ? { chain: { ...pickChain.chain, helpers: [] } } : baseLayer.chain === null ? {} : { chain: { ...baseLayer.chain, helpers: [] } }) }),
     gather: challenge !== null ? gatherAt : helpGather, lightRun: null, gaveWay: challenge !== null ? gaveLog : []
-  }), [baseLayer, pickChain, pathPick, lane, wp?.key, wp?.section, wp?.house, groundMark?.x, groundMark?.y, groundMark?.r, paleSet, wanderers, guardMarks, challenge, gatherAt, gaveLog, closedNow, heldTones, circles, helpGather]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [baseLayer, pickChain, pathPick, lane, wp?.key, wp?.section, wp?.house, groundMark?.x, groundMark?.y, groundMark?.r, paleSet, wanderers, guardMarks, challenge, gatherAt, gaveLog, closedNow, heldTones, circles, helpGather, guardStand === undefined, stationLook]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstFly = useRef(true);
   useEffect(() => {
@@ -1664,8 +1672,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* GUARDIANS-ORDER §9 — the guardians, their lights and the signs over the people first: what is really on the map now. */
   const gc = guardianColour(0.5, false);
   const legendRows: { key: string; icon: ReactNode; use?: boolean }[] = [
-    { key: 'guardian', use: ownMap, icon: icon(<><circle cx="12" cy="6.5" r="3" fill={rgbCss(gc.head)} /><path d="M7 21q0-11 5-11t5 11z" fill={rgbCss(gc.body)} /></>) },
+    { key: 'guardian', use: ownMap, icon: icon(<><circle cx="12" cy="6.5" r="3" fill={rgbCss(gc.head)} stroke={rgbCss(LIFE_RING_DAY)} /><path d="M7 21q0-11 5-11t5 11z" fill={rgbCss(gc.body)} stroke={rgbCss(LIFE_RING_DAY)} /></>) },
     { key: 'lights', use: ownMap, icon: icon(<><circle cx="5" cy="12" r="2.6" fill={rgbCss(LIFE_TAKEN)} stroke={rgbCss(LIFE_RING_DAY)} /><circle cx="12" cy="12" r="2.6" fill={rgbCss(LIFE_LEFT)} stroke={rgbCss(LIFE_RING_DAY)} /><circle cx="19" cy="12" r="2.6" fill={rgbCss(LIFE_LEFT)} stroke={rgbCss(LIFE_RING_DAY)} /></>) },
+    /* 2026-12-26 — the knowledge circle on a won tower (`m3Circle.ts`). */
+    { key: 'circle', use: ownMap, icon: icon(knowSectors({ firm: 5, due: 4, unknown: 3 }).map((s) => { const at = (a: number) => `${(12 + 9 * Math.sin(a)).toFixed(2)} ${(12 - 9 * Math.cos(a)).toFixed(2)}`; return <path key={s.part} d={`M12 12L${at(s.a0)}A9 9 0 0 1 ${at(s.a1)}Z`} fill={rgbCss(knowColour(s.part, false))} />; })) },
+    /* 2026-12-26 — the star over a won tower's banner: gold, fully won; empty, not fully yet (`m3Banner.starOf`). */
+    { key: 'star', use: ownMap, icon: icon([6.5, 17.5].map((cx, k) => <path key={cx} d={`M${Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5, r = i % 2 === 0 ? 5.2 : 2.3; return `${(cx + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`; }).join('L')}Z`} {...(k === 0 ? { fill: rgbCss(roleColour('choice', 'dark')) } : { className: 'rg-lg-line' })} />)) },
+    { key: 'gather', use: ownMap && !stationLook, icon: icon(<><circle cx="12" cy="12" r="3.5" className="rg-lg-line" />{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={(12 + 8.5 * Math.sin((i * 2 * Math.PI) / 5)).toFixed(2)} cy={(12 - 8.5 * Math.cos((i * 2 * Math.PI) / 5)).toFixed(2)} r="2.1" fill={rgbCss(gc.head)} stroke={rgbCss(LIFE_RING_DAY)} />)}</>) },
     { key: 'talkBubble', use: ownMap && layers.stories.length > 0, icon: icon(<path d="M4 5h16v10H10l-4 4v-4H4z" className="rg-lg-line" />) },
     { key: 'talkLock', use: ownMap && layers.stories.length > 0, icon: icon(<><path d="M8 11V8a4 4 0 0 1 8 0v3" className="rg-lg-line" /><path d="M6 11h12v9H6z" className="rg-lg-inkfill" /></>) },
     /* 2026-12-26 (owner: "I don't understand these houses and arches") */
@@ -1680,14 +1693,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'roleObstacle', icon: swatch('obstacle') },
     /* 2026-12-19 (owner, evening): ownership has its own colours — mine orange-red, losing red; a region's hue never says whose it is. */
     { key: 'roleMine', icon: swatch('mine') },
-    { key: 'roleLosing', icon: swatch('losing', '6 3') },
+    { key: 'roleLosing', icon: swatch('losing') },
     { key: 'roleClass', icon: swatch('klass'), use: lessonIds.size > 0 || layers.lessons.length > 0 },
     { key: 'roleStory', icon: icon(<><path d="M3 9h18" stroke={rgbCss(roleColour('story', 'dark'))} strokeWidth={4} /><path d="M3 16h18" stroke={rgbCss(roleColour('story2', 'dark'))} strokeWidth={4} /></>), use: hasRoutes },
     { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" fill={rgbCss(groupTint(0, 0, 'dark'))} /><path d="M12 6h10v12H12z" fill={rgbCss(groupTint(1, 0, 'dark'))} /></>) },
     { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" fill={rgbCss(roleColour('knowledge', 'dark'))} /></>), use: island.hubs.size > 0 },
     /* 2026-12-19 (map round 4): the ground is territory — four states of a field, the frontier, three levels of border. */
     { key: 'ownHeld', icon: icon(<><path d="M3 6h18v12H3z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('mine', 'dark'), 0.16))} /><path d="M4.5 7.5h15v9h-15z" fill="none" stroke={rgbCss(roleColour('mine', 'dark'))} strokeWidth={3} /></>) },
-    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('losing', 'dark'), 0.45))} />) },
+    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('attention', 'dark'), 0.45))} />) },
     { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7))} stroke={rgbCss(roleColour('losing', 'dark'))} strokeWidth={2} />) },
     { key: 'ownNew', icon: icon(<path d="M3 6h18v12H3z" fill={rgbCss(hueOf(map.regions[0]?.key ?? ''))} />) },
     { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" stroke={rgbCss(roleColour('mine', 'dark'))} strokeWidth={3.5} fill="none" />) },
@@ -1698,7 +1711,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },
     { key: 'storyMen', use: layers.stories.length > 0 && !stationLook, icon: icon(<><circle cx="6" cy="7" r="2.4" className="rg-lg-full" /><path d="M3 17q3-9 6 0z" className="rg-lg-full" /><circle cx="16" cy="11" r="2.4" className="rg-lg-half" /><path d="M13 19v-2q3-6 5 0h4v2z" className="rg-lg-half" /></>) },
-    { key: 'helpers', use: shown.figures, icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
+    { key: 'helpers', use: shown.figures && (!ownMap || stationLook), icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
     { key: 'badge', icon: icon(<><path d="M2 9h9v6H2z" className="rg-lg-strong" /><path d="M11 9h6v6h-6z" className="rg-lg-weak" /><path d="M17 9h5v6h-5z" className="rg-lg-line" /></>) },
     { key: 'goal', icon: icon(<path d="M8 21V4h9l-3 3.5 3 3.5H8" className="rg-lg-goal" />) },
     { key: 'start', icon: icon(<path d="M5 20V12l7-6 7 6v8z" className="rg-lg-inkfill" />) }
@@ -2082,7 +2095,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const ch = chainMarkOf(island, id, needsOf, buildsOf, conquered, begunOf);
     return {
       key: `place:${id}`, panel: 'station', attrs: { 'data-rg-station': id }, title: nameOf(id),
-      badge: <span className="rg-badge" data-rg-look={look}>{t(`cogitaRegions.look.${look}`)}</span>,
+      badge: <span className="rg-badge" data-rg-look={look}>{lookSays(id)}</span>,
       /*
         2026-12-23 (STORY, C6-4 "calm on a phone") — A TOWER'S BUTTONS STAND ONCE: on a narrow map in the sheet at the bottom (in reach of
         the thumb; the buttons over the tower are then left out), on a wide one over the tower (the panel keeps its name and state).
@@ -2108,7 +2121,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           <h4>{t('cogitaRegions.station.title')}</h4>
           {rows.length === 0 ? <p className="rg-note">{t('cogitaRegions.station.nothing')}</p> : rowsOf(rows, 'data-rg-station-row')}
           <p className="rg-state">
-            {t(`cogitaRegions.look.${look}`)}
+            {lookSays(id)}
             {p.levels > 0 && ps !== undefined ? ` · ${t('cogitaRegions.station.level', { level: ps.level, of: p.levels })}` : ''}
             {towerRegion !== null ? ` · ${regionName(towerRegion)}` : ''}
           </p>
@@ -2199,12 +2212,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             {l.method !== undefined && <p className="rg-state">{t('cogitaRegions.labPanel.method', { name: l.method })}</p>}
             {l.needs.length > 0 && <>
               <h4>{t('cogitaRegions.labPanel.needs')}</h4>
-              <ul className="rg-rows">{l.needs.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`), l.missingTowers.includes(id) ? ' is-missing' : ''))}</ul>
+              <ul className="rg-rows">{l.needs.map((id) => towerRow(id, lookSays(id), l.missingTowers.includes(id) ? ' is-missing' : ''))}</ul>
             </>}
             {farOf('lab', l)}
             {l.uses.length > 0 && <>
               <h4>{t('cogitaRegions.labPanel.uses')}</h4>
-              <ul className="rg-rows">{l.uses.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ul>
+              <ul className="rg-rows">{l.uses.map((id) => towerRow(id, lookSays(id)))}</ul>
             </>}
             {l.needs.length === 0 && l.uses.length === 0 && <p className="rg-note">{t('cogitaRegions.building.none')}</p>}
           </>
@@ -2795,13 +2808,16 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       if (b.width < 2 || b.bottom < s.top || b.top > s.bottom) return;
       let top = s.top + 4;
       for (const c of st.querySelectorAll('.rg-ring, .rg-help, .rg-out')) { const r = c.getBoundingClientRect(); if (r.width > 0 && r.right > b.left && r.left < b.right) top = Math.max(top, r.bottom + 8); }
-      const dy = top - b.top;
-      if (dy <= 1) return;
-      const g = pillars.current?.groundAt(s.width / 2, s.height / 2 - dy) ?? null;
+      const dy = Math.max(0, top - b.top);
+      /* 2026-12-26 — cut off at a side (a person at the edge of a phone's picture): just so far that it is whole. */
+      const dx = b.left < s.left ? s.left + 8 - b.left : b.right > s.right ? s.right - 8 - b.right : 0;
+      if (dy <= 1 && dx === 0) return;
+      const g = pillars.current?.groundAt(s.width / 2 - dx, s.height / 2 - dy) ?? null;
       if (g !== null) pillars.current?.slideTo(g[0], g[1]);
     };
     raf = requestAnimationFrame(() => { raf = requestAnimationFrame(check); });
-    /* 2026-12-26 — what a thing needs in another world is known a moment later (`farOf`): the box grows upwards, and is looked at again. */
+    /* 2026-12-26 — what a thing needs in another world is known a moment later (`farOf`): the box grows upwards, and is looked at again;
+       so it is when the map has played its beginning (`playing`: until then the camera and the people still move). */
     const el = boxEl.current;
     let tall = el?.offsetHeight ?? 0;
     const grows = el === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
@@ -2813,7 +2829,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     });
     if (el !== null) grows?.observe(el);
     return () => { cancelAnimationFrame(raf); grows?.disconnect(); };
-  }, [boxKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [boxKey, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const moreSpec = box !== null && (more === box.key || more === '*') ? box.more ?? null : null;
   /*
     2026-12-25 (the owner) — "⋯" LETS THE BOX GROW INTO THE PAGE: the page opens out of the box's own rectangle to the whole map, and
@@ -3001,10 +3017,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     }
     const now = namesInMiddle(v, cands, max, close ? NAME_SHARE : NAME_SHARE_REGIONS);
     setCentreNames((was) => (was.length === now.length && was.every((k, i) => k === now[i]) ? was : now));
-    /* 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower
-       or to the center") — close up, the tower in the very middle draws its helpers as if it were chosen; nothing chosen only. */
-    const look = close && !chosenHeld ? namesInMiddle(v, cands, 1, LOOK_SHARE)[0] ?? null : null;
-    setLookTower(look === null ? null : look.slice('place:'.length));
   };
   /* …also when the map comes to rest without a gesture (the first picture, a flight, a level chosen elsewhere). */
   const nameTm = useRef(0);

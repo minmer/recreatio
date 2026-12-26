@@ -133,7 +133,7 @@ A lesson introduces a topic, like every story: an episode played through a flow 
 | with a teacher only | `"lesson"` |
 
 - **The teacher decides:** no minutes, no number of steps. The teacher may leave out, jump, go back, stop halfway. Build every step so that the next one works when it was skipped.
-- **Two sides of every step.** The class sees the slide, the sound, the vote, the question, the task. What the teacher can say, which answers to expect, the misconceptions and the background never stand on a slide; until the format has a key for them they go into a text of the Scriptorium.
+- **Two sides of every step.** The class sees the slide, the sound, the vote, the question, the task. What the teacher can say, which answers to expect, the misconceptions and the background never stand on a slide: they go into `"teacher"` in the `config` of the step (or at the top of the flow, for the whole lesson) — `{"say", "expect": […], "misconceptions": [{"when", "meet"}], "background", "sources": […]}`, or just a text. Only who leads sees them; they are hidden, not sealed apart, so nothing personal goes there.
 - **Class questions** (votes, predictions): `"use": "lesson"`, **no `about`**, `"predict": true` on the step — they belong to no tower and never count. Understanding questions and the exit ticket are tower questions; they count for each student.
 - A rhythm that has proved itself, and how to write it: `guide-stories` §8h; example `example-lesson`.
 

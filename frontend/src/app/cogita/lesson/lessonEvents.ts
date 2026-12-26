@@ -129,6 +129,12 @@ export function lessonNow(opened: readonly Opened[]): LessonNow {
   return { config, step, vote, tally, joined };
 }
 
+/** 2026-12-26 — is the class being asked right now: a question or a choice of the shown step, not closed yet. */
+export function voteOpen({ vote, step }: Pick<LessonNow, 'vote' | 'step'>): boolean {
+  if (vote === null || step === null) return false;
+  return vote.kind === 'question' ? vote.reveal === null && vote.q.step === step.step : vote.end === null && vote.p.step === step.step;
+}
+
 /** The question event of a vote (its card without the answer, the order of its options). */
 export const questionOf = (opened: readonly Opened[], index: number): LessonQuestionEvent | undefined =>
   lastOf(bodies<LessonQuestionEvent>(opened, 'question').filter((q) => q.body.index === index))?.body;

@@ -33,7 +33,7 @@ import { EntityView } from '../FlowPlayer';
 import { setSessionState, type SessionRow } from '../live';
 import { useTick } from '../contest/clock';
 import { MediaImage } from '../media/MediaImage';
-import { bodies, lastOf, type Opened } from '../sessionEvents';
+import { bodies, lastOf, type Opened, type RoomPulse } from '../sessionEvents';
 import { givenTextSafe, lessonNow, questionOf, type PickedEvent, type Send } from './lessonEvents';
 import type { LessonOption, StepScene } from './lessonStep';
 import { inVoteOrder } from './letters';
@@ -44,6 +44,7 @@ import { LinesHeat } from '../reading/LinesHeatView';
 import { stepKeyOf } from '../hostSync';
 import { LessonFit } from './LessonFit';
 import { useLessonEngine } from './useLessonEngine';
+import { OwnChoose, OwnNow, ownRunNow, useOwn } from './desk/DeskOwn';
 import './lesson.css';
 
 /* Die Ereignisse und was gerade gilt, unter dem alten Namen (die Klasse, die Sitzungen, der Kurs lesen sie von hier). */
@@ -108,7 +109,7 @@ export function PollBars({ options, counts, votes, winner }: { options: readonly
 /* -- Der Leiter ----------------------------------------------------------------------------------------------------- */
 
 /** Der Leiter am Computer: die Erzählung, wie die Klasse sie sieht, daneben das Feld mit der Abstimmung (`useLessonEngine` leitet). */
-export function LessonHost({ session, opened, send, parts, onPartsDone, ready = true, leading = true, onLead }: {
+export function LessonHost({ session, opened, send, parts, onPartsDone, ready = true, leading = true, onLead, pulse = null }: {
   /** 2026-12-21 — dieser Tab macht die selbsttätigen Schritte (Uhr, von selbst weiter); sonst `onLead`: „Prowadź stąd". */
   leading?: boolean;
   onLead?: () => Promise<void>;
@@ -123,13 +124,19 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
    */
   parts?: readonly LessonPart[];
   onPartsDone?: () => void;
+  /** 2026-12-26 — the room of a class: who was heard when (`desk/DeskWho.tsx`). */
+  pulse?: RoomPulse | null;
 }) {
   const t = useT();
-  const engine = useLessonEngine({ session, opened, send, ready, leading, ...(parts === undefined ? {} : { parts }) });
+  /* 2026-12-26 (COGITA-ORDER F5) — a lesson of a class: the class can work on its own, from here as from the desk; meanwhile nothing goes on by itself. */
+  const ownNow = parts === undefined && ownRunNow(opened) !== null;
+  const engine = useLessonEngine({ session, opened, send, ready, leading: leading && !ownNow, ...(parts === undefined ? {} : { parts }) });
   const { now, config, partAt, partName, open, atStep, given, qTally, pTally, advice, lastShow, nextByOrder, stepNow, latestStep, together, held, moveAt, narrated, showVotes, thresholds, take, busy, failed, run } = engine;
   /** Das Feld neben der Folie: am Beamer zu, am Tablet offen. */
   const [panel, setPanel] = useState(true);
   const [askRestart, setAskRestart] = useState(false);
+  const own = useOwn({ opened, engine, send, act: (what) => { if (!leading && onLead !== undefined) void onLead().catch(() => undefined); what(); } });
+  const [ownOpen, setOwnOpen] = useState(false);
 
   if (config === null) return <p className="wk-error">{t('cogitaLesson.host.noConfig')}</p>;
   if (!engine.loaded) return <Loading label={t('cogitaLesson.host.loading')} />;
@@ -140,7 +147,14 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     <aside className="cg-lesson-side" aria-label={t('cogitaLesson.host.panel')} data-lesson-panel="">
       <p className="cg-row-between"><strong>{t('cogitaLesson.host.joined', { count: now.joined })}</strong>
         <button type="button" className="wk-link-btn" onClick={() => setPanel(false)}>{t('cogitaLesson.host.hidePanel')}</button></p>
-      {together?.auto === true && (
+      {parts === undefined && config.follow === true && session.state === 'running' && (ownNow ? (
+        <>
+          <OwnNow own={own} opened={opened} pulse={pulse} content={engine.content} parts={new Set(config.parts.flatMap((p) => ('flow' in p ? [p.flow] : [])))} />
+          <p><button type="button" className="wk-btn" disabled={busy} onClick={own.back} title={t('cogitaFollow.desk.backSays')} data-own-back="">{t('cogitaFollow.desk.back')}</button></p>
+        </>
+      ) : ownOpen ? <OwnChoose own={own} opened={opened} engine={engine} onDone={() => setOwnOpen(false)} />
+        : <p><button type="button" className="wk-btn wk-btn-line" onClick={() => setOwnOpen(true)} data-own-choices="">{t('cogitaFollow.desk.title')}</button></p>)}
+      {together?.auto === true && !ownNow && (
         <p className="cg-row-between" data-lesson-auto={held ? 'held' : moveAt === null ? 'waits' : 'runs'}>
           <span>{held ? t('cogitaLesson.together.held') : moveAt !== null ? <AutoClock at={moveAt} /> : narrated ? t('cogitaLesson.together.narrated') : t('cogitaLesson.together.waits')}</span>
           <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => engine.hold(!held)} data-lesson-hold="">{held ? t('cogitaLesson.together.resume') : t('cogitaLesson.together.hold')}</button>
@@ -149,7 +163,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       {!leading && onLead !== undefined && (together?.auto === true || (together?.seconds ?? 0) > 0) && (
         <p className="cg-muted">{t('cogitaViewsStats.sess.leadElsewhere')} <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void run(onLead)} data-lesson-lead="">{t('cogitaViewsStats.sess.leadTake')}</button></p>
       )}
-      {open === null || !atStep ? <p className="cg-muted">{t('cogitaLesson.host.noVote')}</p> : (
+      {ownNow ? null : open === null || !atStep ? <p className="cg-muted">{t('cogitaLesson.host.noVote')}</p> : (
         <div className="cg-lesson-vote" data-lesson-vote={open.index} data-lesson-round={open.round} data-lesson-closed={open.closed ? '1' : '0'}>
           <p className="cg-muted">{open.kind === 'question' ? t('cogitaLesson.host.voteQuestion', { round: open.round }) : open.kind === 'choice' ? t('cogitaLesson.host.voteWay') : t('cogitaLesson.host.voteOrder')}
             {' · '}{t('cogitaLesson.host.voted', { count: new Set(given.map((g) => g.participant)).size, total: Math.max(now.joined, new Set(given.map((g) => g.participant)).size) })}</p>

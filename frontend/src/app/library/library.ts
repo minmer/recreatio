@@ -185,22 +185,28 @@ export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<
   }));
 }
 
-async function newest(ring: Ring, areaId: string): Promise<{ epoch: number; key: Uint8Array }> {
+/** The key what is written now is sealed with. */
+export async function newest(ring: Ring, areaId: string): Promise<{ epoch: number; key: Uint8Array }> {
   const found = newestKey(await areaKeys(ring, areaId, true));
   if (found === null) throw new WorkspaceError(t('libraryData.store.noKey'));
   return found;
+}
+
+/** 2026-12-26 — the bare container, with an id that is given already: nothing is put into it (a world cut in two, `cogita/worlds/cut/run.ts`). */
+export async function createLibraryAs(ring: Ring, areaId: string, libraryId: string, name: string, kind: LibraryKind): Promise<void> {
+  const { epoch, key } = await newest(ring, areaId);
+  await call('/workspace/libraries', {
+    method: 'POST',
+    body: JSON.stringify({ libraryId, areaId, epoch, kind, nameSealed: toBase64Url(await sealText(key, nameAad(libraryId), name)) })
+  });
 }
 
 export async function createLibrary(ring: Ring, areaId: string, name: string, kind: LibraryKind = 'books'): Promise<string> {
   /* 2026-12-25 — my notes are made only by `createNotes` (own keys, no AI hook). */
   if (kind === 'notes') return createNotes(ring, areaId);
   const libraryId = newId();
-  const { epoch, key } = await newest(ring, areaId);
   const fallback = kind === 'knowledge' ? 'Baza wiedzy' : kind === 'writing' ? 'Skryptorium' : kind === 'liturgy' ? 'Liturgia' : kind === STUDIO_KIND ? 'Cantorium' : 'Biblioteka';
-  await call('/workspace/libraries', {
-    method: 'POST',
-    body: JSON.stringify({ libraryId, areaId, epoch, kind, nameSealed: toBase64Url(await sealText(key, nameAad(libraryId), name.trim() || fallback)) })
-  });
+  await createLibraryAs(ring, areaId, libraryId, name.trim() || fallback, kind);
   /*
     2026-11-22 (guide-good-world §1.3, I7) — eine neue Baza wiedzy beginnt mit den empfohlenen Stufen der Eroberung (2 Stufen: 75 %
     beliebig, 90 % mit einer Korrektur, Pfade ab Stufe 1) — gleich wo sie entsteht. Geht es nicht, bleibt sie ohne (wie bisher).
@@ -457,6 +463,25 @@ export interface TogetherPut {
  * Aufruf nur mit seinem Zeichen genannt. Die Antwort: je Bibliothek, was geschrieben wurde, in der Reihenfolge der Teile.
  */
 export async function putTogether(parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<PutResult[]> {
+  const body = await partsBody(parts, sent);
+  const done = await call<{ parts: (PutResult & { library: string })[] }>('/workspace/library/save-together', { method: 'POST', body: JSON.stringify({ parts: body }) });
+  const byLibrary = new Map(done.parts.map((r) => [r.library.toLowerCase(), r]));
+  return parts.map((p) => byLibrary.get(p.libraryId.toLowerCase()) ?? { saved: 0, entries: [] });
+}
+
+/** 2026-12-26 — one entry that changes its library, as it lies there: its seal, id and version stay. */
+export interface MoveRow { readonly entryId: string; readonly from: string; readonly to: string; readonly version: number }
+/**
+ * 2026-12-26 — MANY ENTRIES INTO ANOTHER LIBRARY AND WHAT CHANGES WITH IT, IN ONE TRANSACTION (`Library.MoveTogether.cs`): all or nothing. An
+ * entry that moves and changes is named in the part of its new library, with the version it had.
+ */
+export async function moveTogether(moves: readonly MoveRow[], parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<{ readonly moved: number; readonly at: string }> {
+  const body = await partsBody(parts, sent);
+  return call('/workspace/library/move-together', { method: 'POST', body: JSON.stringify({ moves, parts: body }) });
+}
+
+/** The parts as one request takes them: what is too large lies there already, in pieces, and is named by its sign. */
+async function partsBody(parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<Record<string, unknown>[]> {
   const split = parts.map((p) => saveParts(p.entries, p.remove));
   const chars = (p: TogetherPut) => p.entries.reduce((n, r) => n + r.sealed.length, 0);
   const items = (p: TogetherPut) => p.entries.length + p.remove.length;
@@ -485,9 +510,7 @@ export async function putTogether(parts: readonly TogetherPut[], sent?: (done: n
     }
     body.push({ library: p.libraryId, stage: token });
   }
-  const done = await call<{ parts: (PutResult & { library: string })[] }>('/workspace/library/save-together', { method: 'POST', body: JSON.stringify({ parts: body }) });
-  const byLibrary = new Map(done.parts.map((r) => [r.library.toLowerCase(), r]));
-  return parts.map((p) => byLibrary.get(p.libraryId.toLowerCase()) ?? { saved: 0, entries: [] });
+  return body;
 }
 
 export const removeEntry = (libraryId: string, entryId: string): Promise<{ deleted: boolean }> =>

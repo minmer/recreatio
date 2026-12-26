@@ -32,7 +32,8 @@ import { basesOf, nearAhead, nearKept, nearNow, nearOf, onNear, type Near } from
 import { inLoop, outerLoops, type OuterWorld } from './outerChecks';
 import { crossOf, crossText, targetWorld } from './outerRefs';
 import { askedOf, NOTHING_THERE, readPicture, stateThere } from './picture';
-import { collectProofs, provenOf, provingInto } from './proofs';
+import { readFrom } from './cut/before';
+import { collectProofs, provenOf, provingInto, readWithOld } from './proofs';
 import { PICTURE_FLOW, type TowerPicture } from './types';
 
 /* -- Die Bilder anderer Welten ------------------------------------------------------------------------------------------------- */
@@ -57,6 +58,8 @@ export function notePicture(holder: Holder, libraryId: string, picture: TowerPic
 /** Alles vergessen (Abmeldung, ein anderes Konto). */
 export const forgetPictures = (): void => { pictures.clear(); };
 onLibrariesForgotten(forgetPictures);
+/** Ist noch ein Bild unterwegs? (die Prüfung wartet darauf, nicht auf die Uhr) */
+export const picturesComing = (): boolean => [...pictures.values()].some((p) => p.asking !== null);
 
 /** Was der Tab weiss, ohne zu warten — `undefined`: noch nicht gefragt; `null`: es gibt keines. */
 export const pictureNow = (holder: Holder, libraryId: string): TowerPicture | null | undefined => pictures.get(keyOf(holder, libraryId))?.picture;
@@ -83,7 +86,9 @@ export function pictureThere(holder: Holder, libraryId: string, fresh = false): 
       const picture = readPicture(await openForHolder(holder, libraryId, text));
       return picture === null ? { picture: kept, sure: false } : { picture, sure: true };
     }
-    const any = read.any ? true : await answeredThere(holder, libraryId);
+    let any = read.any ? true : await answeredThere(holder, libraryId);
+    /* 4d — a world cut out of another one: who has done nothing here yet may have won all of it there. Its picture comes with the next run. */
+    for (const { id } of any === false ? nearNow(libraryId)?.from ?? [] : []) if (any === false && id !== libraryId) any = await answeredThere(holder, id);
     return any === null ? { picture: kept, sure: false } : { picture: any ? null : NOTHING_THERE, sure: true };
   })().then(({ picture, sure }): TowerPicture | null => {
     const now = pictures.get(key);
@@ -233,6 +238,12 @@ class BesideKeeper {
     await Promise.all([...worlds.map((w) => w.id), ...(me === null ? [] : [here])].map(async (id) => { this.nears.set(id, await nearOf({ me, worlds }, id).catch(() => nearNow(id) ?? null)); }));
     if (me === null) { await this.gather(); return; }
     if (first && worlds.length > 0) await this.gather();
+    /* Wohin eine davon Teile abgab (4d, `movedTo`): gehört zu ihrer Antwort — gleich mitgefragt, nicht erst, wenn niemand wartet. */
+    const seen = new Set([here, ...worlds.map((w) => w.id)]);
+    for (let from = [...seen], step = 0; step < 3 && from.length > 0; step += 1) {
+      from = [...new Set(from.flatMap((id) => this.nears.get(id)?.movedTo ?? []))].filter((id) => !seen.has(id));
+      await Promise.all(from.map(async (id) => { seen.add(id); this.nears.set(id, await nearOf({ me }, id).catch(() => nearNow(id) ?? null)); }));
+    }
     const rows = await basesOf(me).catch(() => []);
     for (const { libraryId: id } of rows) if (!worlds.some((w) => w.id === id)) this.nears.set(id, nearNow(id) ?? (first ? await nearKept(me, id).catch(() => null) : this.nears.get(id) ?? null));
     for (const id of [...this.nears.keys()]) if (!worlds.some((w) => w.id === id) && !rows.some((r) => r.libraryId === id)) this.nears.delete(id);
@@ -244,10 +255,15 @@ class BesideKeeper {
     const { lib, learner } = this;
     const here = lib.libraryId;
     /* 4a — an addition to this world proves nothing here: what is won in the home is won in the home alone (a mark of it would be read by its area). */
-    const others = [...this.nears.values()].filter((n): n is Near => n !== null && n.libraryId !== here && n.home !== here.toLowerCase());
+    /* 4d — a world that was joined into this one proves nothing either: its answers are read here as his own. */
+    const cut = lib.settingsEntry()?.data, joined = new Set(readFrom(cut).filter((f) => f.whole === true).map((f) => f.id));
+    const others = [...this.nears.values()].filter((n): n is Near => n !== null && n.libraryId !== here && n.home !== here.toLowerCase() && !joined.has(n.libraryId));
     const readable = new Map(others.map((n) => [shortId(n.libraryId), n] as const));
-    const { proofs } = await collectProofs(provingInto(here, others), (id) => { const n = readable.get(id); return n !== undefined && n.known && n.map !== null; }, this.proofs,
-      (id, since) => readOwn(learner.holder, id, ['answers'], since));
+    const proving = provingInto(here, others);
+    const back = proving.length === 0 || (cut?.from === undefined && cut?.before === undefined) ? undefined : await (await import('./cut/fromLearner')).backHere(lib, learner, (name) => questionNamed(lib, name));
+    const gone = new Set([...joined].map(shortId));
+    const { proofs } = await collectProofs(proving, (id) => { const n = readable.get(id); return gone.has(id) || (n !== undefined && n.known && n.map !== null); }, this.proofs,
+      (id, since) => readWithOld(this.nears.get(id) ?? undefined, id, since, (one, at) => (one === here ? Promise.resolve({ answers: [...learner.progress.answers.values()], now: learner.seen }) : readOwn(learner.holder, one, ['answers'], at))), back);
     this.proofs = proofs;
     this.ready = true;
     this.say();

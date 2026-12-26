@@ -19,7 +19,7 @@
   },
   "settings": {
     "title": "World map: levels",
-    "says": "Conquering a place means answering its cards correctly in one run. With levels, only conquered places are reviewed; without levels, nothing changes.",
+    "says": "A place is won when enough of its questions are known at the same moment, wherever the answers were given. With levels, only won places are reviewed; without levels, nothing changes.",
     "levels": "Levels",
     "levelsNone": "None",
     "levelN": "Level {n}",
@@ -44,7 +44,7 @@
     "fromArea": "set by the course",
     "fromDefault": "default",
     "own": "My world map",
-    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your runs — nothing disappears.",
+    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your answers — no answer is lost.",
     "locked": "The course fixes these settings.",
     "serverOld": "Levels and runs start once the server has been updated. Until then, reviews work as before.",
     "serverOldArea": "The server cannot store runs yet, so levels cannot be switched on. Until it is updated, every learner works with 0 levels.",
@@ -54,7 +54,7 @@
     "openAtConquered": "once it is fully conquered (default)",
     "openAtAlways": "at once — no conquest needed",
     "openAtLevel": "from level {level}",
-    "openAtSays": "Decides whether learners must conquer a tower fully before they may follow its paths, or may go on earlier."
+    "openAtSays": "From this level on a tower counts as won: its guardian holds the banner, and its paths are open. “At once” opens the paths even before that; the tower is then won at level 1. “What counts” matters only for the levels above the winning one."
   },
   "run": {
     "title": "Run · {name}",
@@ -383,11 +383,11 @@
       },
       "guardian": {
         "title": "A Guardian of Knowledge",
-        "text": "On every tower here that is not yours yet stands a Guardian of Knowledge. The small lights above his head are the questions still missing — one light for each."
+        "text": "On every tower stands a Guardian of Knowledge. As long as the tower is not yours, dots hang over his head, one for each question: green ones you know, red ones you do not know yet. Once it is yours, he holds your banner, and his colour shows how well you still know it."
       },
       "challenge": {
         "title": "Challenge him",
-        "text": "Do you already know it? Tap „Challenge“: the guardians gather, and each right answer puts out a light. With no lights left he gives way and the tower is yours. You can retreat at any time; what is yours stays yours. Don't know it yet? „Get to know“."
+        "text": "Do you already know it? Tap “Conquer”: the guardians gather, and each right answer turns a dot green. When all his dots are green he comes over to your side and the tower is yours. You can retreat at any time; every right answer counts all the same. Don’t know it yet? “Teach me”."
       },
       "person": {
         "title": "People who tell stories",

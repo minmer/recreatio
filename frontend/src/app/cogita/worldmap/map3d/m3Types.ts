@@ -109,6 +109,8 @@ export interface M3Tower {
   readonly share: number;
   readonly band: Rgb;
   readonly perfect: boolean;
+  /** 2026-12-26 — won, but not fully yet (`m3Banner.starOf`): an empty star over its banner; on the learner's own map only. */
+  readonly starOpen?: true;
   /** Cards due on a conquered tower: few / some / many (2026-12-25: its banner's colour comes from `held`). */
   readonly due: 'few' | 'some' | 'many' | null;
   /**

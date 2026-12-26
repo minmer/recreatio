@@ -53,7 +53,7 @@ export function CogitaSettings() {
   if (!writes) return <p className="wk-hint">{t('cogitaEditSettings.authorsOnly')}</p>;
 
   return (
-    <div className="cg">
+    <div className="cg cg-setup">
       <BaseSection areas={areas} />
       {/* 2026-11-15 — wozu die Baza da ist: Lernen, oder das Wissen eines Werks im Skryptorium (dann kein Kurs). */}
       <section className="cg-card" data-settings-purpose="">

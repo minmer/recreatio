@@ -3,11 +3,16 @@
  * — ihre Karte (geführt: dieselbe Kamera, dasselbe Gewählte, kein Bedienen), eine Folie, eine Frage zum Beantworten (eine Stimme wie in
  * jeder Stunde) oder eine Wahl. Kein Weiter, kein Wegnavigieren. Dieselbe Ansicht für die Leinwand (ohne Stimme).
  *
+ * 2026-12-26 (documentation/COGITA-ORDER.md F4/F5) — with a big screen in the room a pupil's device says "Look to the front"
+ * (`PupilFront.tsx`); a question comes by itself; what the big screen shows can be taken onto the own device and enlarged or moved there
+ * (`lesson/ZoomView.tsx`; the map: `loose`). On their own (`own`) the thing lies over everything (`OwnRun.tsx`). Answers are kept on the
+ * device until they have arrived, and count for the pupil once they are shown (`keptVotes.ts`).
+ *
  * `FollowGate` sucht für die Klasse (ein Konto: seine Sitzungen; eine Person ohne Konto: die ihres Platzes) eine laufende Folge-Stunde
  * und legt die Ansicht ÜBER die Seite — ist sie zu, ist man wieder, wo man war.
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { myEpochKeys } from '../../areas/area';
 import { useT } from '../../core/i18n';
@@ -19,22 +24,30 @@ import { usePerson } from '../../pages/pagePerson';
 import { TexText } from '../../ui/tex/Tex';
 import { loadSeatChats, seatIdentity } from '../../seats/seatChat';
 import { seatsExactly } from '../../seats/seatKeep';
-import { seatAreaKeys, seatPassOf, type SeatPass } from '../holders';
+import { holderOfKeptSeat, holderOfMe, holderOfSeat, seatAreaKeys, seatPassOf, useLearner, type SeatPass } from '../holders';
 import { LessonPlay, LessonScreen } from '../lesson/LessonHost';
-import { intakeOf } from '../learn';
+import { lessonNow, voteOpen } from '../lesson/lessonEvents';
+import { ZoomView } from '../lesson/ZoomView';
+import { checkCard } from '../cards';
+import { intakeOf, type Holder } from '../learn';
+import { usePageBase } from '../pageBase';
 import { loadSessions, postEvents, sealForIntake, sealForSession, seatSessions, sessionKeyOf, unwrapForSeat, type Credentials, type SessionRow } from '../live';
 import { plains, useEvents, type Opened, type RoomPulse } from '../sessionEvents';
 import { useStage } from '../classes/stage';
 import { followMetaOf, oldestFirst } from './followHost';
-import { followNow } from './followModel';
+import { followNow, isOwnRun, ownThingOf, pupilView, type FollowMapState } from './followModel';
+import { hasOpenVotes, useKeptVotes } from './keptVotes';
+import { PupilFront } from './PupilFront';
+import { ownCounts, ownRows, PROGRESS, whereEvent, whereSender, type OnWhere, type WhereSender } from './pupilWhere';
 import '../classes/classes.css';
 import { FollowViewContext } from './followView';
 import './follow.css';
 
+const OwnRun = lazy(() => import('./OwnRun').then((m) => ({ default: m.OwnRun })));
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
 
 /** Die Ansicht der Klasse (und der Leinwand) aus den Ereignissen einer Folge-Stunde. */
-export function FollowScreen({ session, opened, slots, sent, onVote, projector = false, room = null }: {
+export function FollowScreen({ session, opened, slots, sent, onVote, projector = false, room = null, own = null, clock = Date.now() }: {
   session: SessionRow;
   opened: readonly Opened[];
   slots: readonly { readonly index: number; readonly form: string; readonly count: number }[];
@@ -43,50 +56,90 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
   onVote: ((index: number, given: unknown, letter?: boolean) => void) | null;
   projector?: boolean;
   /** 2026-11-25 (LiveRoom) — beim Schüler: wie die Verbindung steht und ob er angemeldet ist. */
-  room?: { readonly state: RoomState; readonly joined: boolean } | null;
+  room?: { readonly state: RoomState; readonly joined: boolean; /** Answers on their way. */ readonly waiting?: number } | null;
+  /** 2026-12-26 — the pupil's own player while the class works on its own. */
+  own?: ReactNode;
+  /** The clock of the service (ms): is a big screen open? */
+  clock?: number;
 }) {
   const t = useT();
-  const now = followNow(opened, session.state === 'closed');
+  const now = followNow(opened, session.state === 'closed', clock);
+  const lesson = lessonNow(opened);
+  /* This device, this lesson: the pupil took the big screen here (F4); in "the same as the big screen": moves the map alone. */
+  const [mine, setMine] = useState(false);
+  const [moves, setMoves] = useState(false);
+  const pupil = projector ? null : pupilView(now, voteOpen(lesson), mine);
   const size = useMemo(() => partSize({ colSpan: 6, rowSpan: 5 }), []);
   const map = now.map;
+  const overlay = now.content === 'slide' || now.content === 'question' || now.content === 'choice';
+  const mirrored = now.mode === 'mirror';
+  const loose = pupil === 'map' && mirrored && ((mine && now.pupils === 'front') || moves);
+  /* Let loose, the map stays where the pupil has it: another camera of the teacher does not pull it away (another map of the world does). */
+  const held = useRef<FollowMapState | null>(null);
+  held.current = !loose || map === null ? null : held.current !== null && held.current.view === map.view ? held.current : map;
+  const seen = held.current ?? map;
   /* 2026-12-07 — selbst erkunden: die eigene Karte (bedienbar, eigener Fortschritt), dorthin gestellt, wo die Lehrerin ist. Die Leinwand bleibt geführt. */
   const explore = (now.mode === 'explore' || now.mode === 'path') && !projector;
-  const run = now.mode === 'path' && !projector ? now.run : null;
+  const run = now.mode === 'path' && !projector && !isOwnRun(now.run) ? now.run : null;
   /* Nur eine neue Meldung (ihr `at`) stellt die Karte neu hin — der Abruf jede Sekunde baut sonst stets ein neues Objekt. */
-  const view = useMemo(() => (map === null ? null : { map, explore, run }), [map?.at, map?.view, map === null, explore, run?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const overlay = now.content === 'slide' || now.content === 'question' || now.content === 'choice';
+  const view = useMemo(() => (seen === null ? null : { map: seen, explore, loose, run }), [seen?.at, seen?.view, seen === null, explore, loose, run?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* "Look to the front" and the own players need no map behind them. */
+  const mapHere = projector ? now.content !== 'own' : pupil === 'map' || (pupil === 'lesson' && now.pupils === 'same');
+  const toFront = mine && now.pupils === 'front' && mirrored && !voteOpen(lesson)
+    ? <button type="button" className="wk-link-btn" onClick={() => setMine(false)} data-follow-to-front="">‹ {t('cogitaFollow.front.look')}</button> : null;
+  const row = pupil === 'map' && mirrored ? toFront ?? (
+    <button type="button" className="wk-link-btn" onClick={() => setMoves((x) => !x)} data-follow-moves={moves ? '1' : '0'}>{moves ? `‹ ${t('cogitaFollow.front.followAgain')}` : t('cogitaFollow.front.moveMyself')}</button>
+  ) : null;
+  const thing = projector && isOwnRun(now.run) && now.content === 'own' ? ownThingOf(now.run) : null;
+  const count = thing === null ? null : ownCounts(ownRows(opened, thing, null, 0));
+  const revealed = lesson.vote?.kind === 'question' && lesson.vote.reveal !== null && lesson.vote.q.step === lesson.step?.step ? lesson.vote.reveal : null;
   return (
-    <div className={`cg-follow${projector ? ' is-projector' : ''}${explore ? ' is-explore' : ''}`} data-follow-screen={now.content} data-follow-mode={now.mode} data-follow-session={session.sessionId}>
+    <div className={`cg-follow${projector ? ' is-projector' : ''}${explore ? ' is-explore' : ''}${row !== null ? ' has-row' : ''}`} data-follow-screen={now.content} data-follow-pupil={pupil ?? undefined} data-follow-loose={loose ? '1' : undefined} data-follow-mode={now.mode} data-follow-session={session.sessionId}>
       {/* 2026-11-25 (Eigentümer) — die Leinwand wie die einer Stunde: ohne Leiste, die Karte über den ganzen Schirm, Folie und Frage als ihre Leinwand. */}
-      {!projector && <p className="cg-follow-banner" role="status"><span className="cg-follow-dot" aria-hidden="true" />{run !== null ? t('cogitaFollow.screen.bannerPath') : explore ? t('cogitaFollow.screen.bannerExplore') : t('cogitaFollow.screen.banner')}{now.config !== null && now.config.title !== '' && <> · <TexText text={now.config.title} /></>}
+      {!projector && <p className="cg-follow-banner" role="status"><span className="cg-follow-dot" aria-hidden="true" />{pupil === 'own' ? t('cogitaFollow.own.banner') : run !== null ? t('cogitaFollow.screen.bannerPath') : explore ? t('cogitaFollow.screen.bannerExplore') : t('cogitaFollow.screen.banner')}{now.config !== null && now.config.title !== '' && <> · <TexText text={now.config.title} /></>}
         {room !== null && (
           <span className={`cg-follow-room is-${room.state}`} data-follow-room-state={room.state}>
-            {room.state === 'ok' ? (room.joined ? t('cogitaFollow.screen.roomOk') : t('cogitaFollow.screen.roomJoining'))
+            {room.state === 'ok' ? ((room.waiting ?? 0) > 0 ? t('cogitaFollow.screen.roomSending') : room.joined ? t('cogitaFollow.screen.roomOk') : t('cogitaFollow.screen.roomJoining'))
               : room.state === 'teacher-away' ? t('cogitaFollow.screen.roomTeacherAway') : t('cogitaFollow.screen.roomDown')}
           </span>
         )}
       </p>}
+      {row !== null && <div className="cg-follow-row">{row}</div>}
       <div className="cg-follow-body">
-        {now.config !== null && map !== null && view !== null && (
-          <div className={`cg-follow-map${overlay ? ' is-under' : ''}`} data-follow-map={map.view} data-follow-cam={map.cam === null ? '' : `${map.cam.cx.toFixed(1)},${map.cam.cy.toFixed(1)},${map.cam.rot.toFixed(0)}`} aria-hidden={overlay ? true : undefined}>
+        {mapHere && now.config !== null && seen !== null && view !== null && (
+          <div className={`cg-follow-map${overlay ? ' is-under' : ''}`} data-follow-map={seen.view} data-follow-cam={seen.cam === null ? '' : `${seen.cam.cx.toFixed(1)},${seen.cam.cy.toFixed(1)},${seen.cam.rot.toFixed(0)}`} aria-hidden={overlay ? true : undefined}>
             <FollowViewContext.Provider value={view}>
               <Suspense fallback={null}>
-                <ViewView config={{ title: '', library: now.config.library, view: map.view, mode: 'krajobraz', answers: now.config.classArea, rewards: '', switching: false }}
+                <ViewView config={{ title: '', library: now.config.library, view: seen.view, mode: 'krajobraz', answers: now.config.classArea, rewards: '', switching: false }}
                   ctx={{ moduleId: `follow-${session.sessionId}`, size, whole: true }} />
               </Suspense>
             </FollowViewContext.Provider>
           </div>
         )}
-        {overlay && (
+        {overlay && (projector || pupil === 'lesson') && (
           <div className="cg-follow-content" data-follow-content={now.content}>
             {projector ? <LessonScreen opened={opened} title={now.config?.title ?? ''} />
-              : <LessonPlay sessionId={session.sessionId} opened={opened} slots={slots} learner={null} sent={sent} onVote={onVote ?? (() => undefined)} />}
+              : <ZoomView watch={`${lesson.step?.flow ?? ''}:${lesson.step?.step ?? ''}`} lead={toFront}><LessonPlay sessionId={session.sessionId} opened={opened} slots={slots} learner={null} sent={sent} onVote={onVote ?? (() => undefined)} /></ZoomView>}
           </div>
         )}
-        {now.content === 'none' && <p className="cg-follow-wait" data-follow-wait="">{t('cogitaFollow.screen.wait')}</p>}
+        {pupil === 'front' && <PupilFront title={now.config?.title ?? ''} onShow={() => setMine(true)} last={revealed === null || !sent.has(revealed.index) || lesson.vote?.kind !== 'question' || lesson.vote.q.predict === true ? null : wordOf(revealed.card, sent.get(revealed.index))} />}
+        {pupil === 'own' && <div className="cg-follow-content" data-follow-content="own">{own}</div>}
+        {count !== null && (
+          <div className="cg-own-screen" data-own-screen="" data-own-screen-done={count.done} data-own-screen-total={count.total}>
+            <p>{t('cogitaFollow.own.screen')}</p>
+            {now.run?.title !== undefined && <h2><TexText text={now.run.title} /></h2>}
+            {count.total > 0 && <p className="cg-own-screen-n">{t('cogitaFollow.own.screenDone', { done: count.done, count: count.total })}</p>}
+          </div>
+        )}
+        {(projector ? now.content === 'none' : pupil === 'none') && <p className="cg-follow-wait" data-follow-wait="">{t('cogitaFollow.screen.wait')}</p>}
       </div>
     </div>
   );
+}
+
+/** One's own answer in one word, for "Look to the front". */
+function wordOf(card: Parameters<typeof checkCard>[0], given: unknown): 'right' | 'partly' | 'wrong' | null {
+  try { const c = checkCard(card, given).correctness; return c >= 0.999 ? 'right' : c > 0 ? 'partly' : 'wrong'; } catch { return null; }
 }
 
 /* -- Der Schüler: suchen, folgen, abstimmen ------------------------------------------------------------------------------ */
@@ -116,6 +169,10 @@ interface Found {
   readonly name: string;
 }
 
+/** 2026-12-26 — a lesson that ended while this device was away, with answers that were not counted yet: opened once more, unseen (`keptVotes.ts`). */
+const leftOpen = (s: SessionRow, participant: string): boolean => (s.state === 'finished' || s.state === 'closed') && hasOpenVotes(s.sessionId, participant);
+const runningFirst = (a: SessionRow, b: SessionRow): number => Number(b.state === 'running') - Number(a.state === 'running');
+
 const deriveAll = async (sessionId: string, area: ReadonlyMap<number, Uint8Array>): Promise<Map<number, Uint8Array>> => {
   const keys = new Map<number, Uint8Array>();
   for (const [e, k] of area) keys.set(e, await sessionKeyOf(k, sessionId, e));
@@ -140,9 +197,9 @@ function useFollowSession(libraryId: string, me: Me | null | undefined, pass: Se
       if (pass !== null) {
         const { sessions } = await seatSessions(pass.token);
         /* 2026-11-26 — die älteste laufende zuerst: dieselbe, die die Lehrerin übernimmt (`oldestFirst`). */
-        for (const one of [...sessions].sort((a, b) => oldestFirst(a.session, b.session))) {
+        for (const one of [...sessions].sort((a, b) => runningFirst(a.session, b.session) || oldestFirst(a.session, b.session))) {
           const s = one.session;
-          if (s.kind !== 'lesson' || s.state !== 'running' || (s.libraryId ?? '').toLowerCase() !== libraryId.toLowerCase()) continue;
+          if (s.kind !== 'lesson' || !(s.state === 'running' || leftOpen(s, pass.seatId)) || (s.libraryId ?? '').toLowerCase() !== libraryId.toLowerCase()) continue;
           if (!(await followMetaOf(s.sessionId, { seat: pass.token })).follow) continue;
           let area = held.get(s.areaId);
           if (area === undefined || !area.has(s.epoch)) {
@@ -174,7 +231,7 @@ function useFollowSession(libraryId: string, me: Me | null | undefined, pass: Se
       }
       if (me == null) return null;
       const { sessions } = await loadSessions(undefined, libraryId);
-      for (const s of sessions.filter((x) => x.kind === 'lesson' && x.state === 'running' && !x.host).sort(oldestFirst).slice(0, 8)) {
+      for (const s of sessions.filter((x) => x.kind === 'lesson' && (x.state === 'running' || leftOpen(x, me.person.id)) && !x.host).sort((a, b) => runningFirst(a, b) || oldestFirst(a, b)).slice(0, 8)) {
         if (!(await followMetaOf(s.sessionId)).follow) continue;
         const keys = await deriveAll(s.sessionId, await myEpochKeys(me.ring, s.areaId).catch(() => new Map<number, Uint8Array>()));
         if (!keys.has(s.epoch)) { waiting = true; continue; }
@@ -215,11 +272,10 @@ function roomStateOf(pulse: RoomPulse | null, failing: string | null, now: numbe
 const ROOM = { room: true } as const;
 
 /** Folgen: die Ereignisse (jede Sekunde), die eigene Stimme, „ich bin da" — wiederholt, bis es angekommen ist. */
-function FollowLive({ found }: { found: Found }) {
+function FollowLive({ found, holderHere }: { found: Found; /** Who learns here (the same person who follows). */ holderHere: () => Promise<Holder | null> }) {
   const t = useT();
-  const { opened, raw, poke, session, pulse, failing } = useEvents(found.row.sessionId, found.cred, found.keys, null, ROOM);
+  const { opened, raw, poke, session, pulse, failing, ready } = useEvents(found.row.sessionId, found.cred, found.keys, null, ROOM);
   const [intake, setIntake] = useState<Uint8Array | null | undefined>(undefined);
-  const [sent, setSent] = useState<ReadonlyMap<number, unknown>>(new Map());
   const [joined, setJoined] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const device = useMemo(deviceOf, []);
@@ -230,7 +286,7 @@ function FollowLive({ found }: { found: Found }) {
     return () => { alive = false; };
   }, [found.row.areaId]);
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
-  const post = async (kind: 'join' | 'answer', body: unknown) => {
+  const post = async (kind: 'join' | typeof PROGRESS, body: unknown) => {
     const eventId = newId();
     const viaIntake = intake != null;
     const sealed = viaIntake ? await sealForIntake(intake, eventId, body) : await sealForSession(found.keys.get(found.row.epoch)!, eventId, body);
@@ -250,8 +306,42 @@ function FollowLive({ found }: { found: Found }) {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [intake, joined]); // eslint-disable-line react-hooks/exhaustive-deps
   const row = session ?? found.row;
+  const offset = pulse?.offset ?? 0;
   const said = useMemo(() => followNow(opened), [opened]);
   const ended = row.state === 'closed' || row.state === 'finished';
+  /* 2026-12-26 — who learns here, in the base as this class has it: right answers count, and the own places are found (F4, F5). */
+  const [holder, setHolder] = useState<Holder | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let timer = 0;
+    const ask = () => { void holderHere().then((h) => { if (alive) setHolder(h); }, (e: unknown) => { console.warn('follow: the learner could not be opened', e); if (alive) timer = window.setTimeout(ask, 5000); }); };
+    ask();
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [found.row.sessionId, found.participant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const libraryId = said.config?.library ?? '';
+  const base = usePageBase(libraryId, found.row.areaId);
+  const { learner, failed: learnerFailed, retry } = useLearner(base.lib ?? null, holder, found.row.areaId);
+  const sessionKey = found.keys.get(found.row.epoch)!;
+  const { sent, vote, waiting } = useKeptVotes({ sessionId: found.row.sessionId, epoch: found.row.epoch, sessionKey, participant: found.participant, device, cred: found.cred, intake, opened, ready, ended, learner, offset, poke });
+  /* Where this pupil is, one sender for each thing opened. */
+  const ownRun = said.mode === 'path' && isOwnRun(said.run) && !ended ? said.run : null;
+  const ownKey = ownRun === null ? '' : `${ownThingOf(ownRun).what}:${ownThingOf(ownRun).id}`;
+  const sender = useRef<WhereSender | null>(null);
+  const postRef = useRef(post);
+  postRef.current = post;
+  useEffect(() => {
+    if (ownRun === null || intake === undefined) return undefined;
+    const thing = ownThingOf(ownRun);
+    const mine = whereSender((w) => postRef.current(PROGRESS, whereEvent(found.participant, thing, w, Date.now() + offsetRef.current)));
+    sender.current = mine;
+    if (lastWhere.current !== null) mine.tell(lastWhere.current);
+    return () => { mine.stop(); if (sender.current === mine) sender.current = null; lastWhere.current = null; };
+  }, [ownKey, intake === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* The player may speak before the post box of the class is known. */
+  const lastWhere = useRef<Parameters<OnWhere>[0] | null>(null);
+  const offsetRef = useRef(offset);
+  offsetRef.current = offset;
+  const tellWhere = useMemo<OnWhere>(() => (w) => { lastWhere.current = w; sender.current?.tell(w); }, []);
   /*
     2026-12-07 — frei: nichts über der Seite. Sonst liegt die Stunde nur oben, wenn die Lehrerin ihr zuletzt etwas gezeigt hat
     (`classes/stage.ts`) — eine Sitzung, die danach begann, liegt darüber, und die Stunde wartet als Hinweis.
@@ -276,11 +366,12 @@ function FollowLive({ found }: { found: Found }) {
   }
   return (
     <div className="cg-follow-overlay" data-follow-overlay={found.row.sessionId} data-follow-joined={joined ? '1' : '0'}>
-      <FollowScreen session={row} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent} room={{ state, joined }}
-        onVote={(index, given, letter) => {
-          setSent((m) => new Map(m).set(index, given));
-          void post('answer', { participant: found.participant, device, index, given, ...(letter === true ? { letter: true } : {}), at: Date.now() + (pulse?.offset ?? 0) }).catch(() => undefined);
-        }} />
+      <FollowScreen session={row} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent} room={{ state, joined, waiting }} clock={now + offset} onVote={vote}
+        own={ownRun === null ? null : (
+          <Suspense fallback={null}>
+            <OwnRun run={ownRun} library={libraryId} base={base} learner={learner} learnerFailed={learnerFailed === null ? null : retry} sessionKey={sessionKey} keepAs={`${found.row.sessionId}:${found.participant}`} onWhere={tellWhere} />
+          </Suspense>
+        )} />
     </div>
   );
 }
@@ -316,7 +407,9 @@ export function FollowGate({ libraryId, who, aim }: { libraryId: string; who: Wh
     return () => { alive = false; };
   }, [seat?.token, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = useFollowSession(libraryId, asSeat ? null : me, pass, person?.chosen?.name ?? '', setStage);
-  if (found !== null) return <FollowLive key={found.row.sessionId} found={found} />;
+  const holderHere = async (): Promise<Holder | null> => (seat !== null ? holderOfSeat(seat) : kept !== null ? holderOfKeptSeat(kept)
+    : me == null ? null : holderOfMe(me, person?.chosen?.kind === 'role' ? person.chosen.id : me.person.id));
+  if (found !== null) return <FollowLive key={found.row.sessionId} found={found} holderHere={holderHere} />;
   /* Woran es hängt — nur, wenn etwas hängt. */
   const said = passProblem !== null ? { code: 'holder', text: t('cogitaFollow.screen.problemHolder', { why: passProblem }) }
     : stage?.code === 'nokey' ? { code: 'nokey', text: t('cogitaFollow.screen.problemKey') }

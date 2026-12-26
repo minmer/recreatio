@@ -14,6 +14,7 @@ import type { Card } from '../cardBasics';
 import { holderOfMe } from '../holders';
 import { learnFeatures, Learner } from '../learn';
 import type { CogitaLibrary } from '../store';
+import { along } from '../worlds/cut/along';
 import { openWorld } from '../worlds';
 
 /** The bases these entries are in, in the order of the entries (the open stores of this tab first, else `/library/where`). */
@@ -46,7 +47,8 @@ export async function cardsOf(lib: CogitaLibrary): Promise<readonly Card[]> {
 const learners = new WeakMap<Me, Map<string, { readonly learner: Learner; loading: Promise<void> | null }>>();
 
 /** The learner of this account in this base, with what is known now (not read at all, e.g. without network and copy: nothing conquered). */
-export async function learnerOf(me: Me, libraryId: string): Promise<Learner> {
+export async function learnerOf(me: Me, lib: CogitaLibrary): Promise<Learner> {
+  const { libraryId } = lib;
   /* whether the service keeps runs (the levels of the map depend on it), once per window */
   await learnFeatures().catch(() => undefined);
   let mine = learners.get(me);
@@ -54,6 +56,7 @@ export async function learnerOf(me: Me, libraryId: string): Promise<Learner> {
   let held = mine.get(libraryId);
   if (held === undefined) { held = { learner: new Learner(libraryId, holderOfMe(me), null), loading: null }; mine.set(libraryId, held); }
   const h = held;
+  await along(h.learner, lib);
   const loading = h.loading ?? (h.loading = h.learner.load().finally(() => { h.loading = null; }));
   await loading.catch(() => undefined);
   return h.learner;

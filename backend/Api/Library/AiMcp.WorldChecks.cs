@@ -48,7 +48,7 @@ public sealed partial class AiMcpTools
         "path.* (severalTowers, roads, emptyChoice, noQuestions, wrongSameAsRight, helpRepeatsMain, repeatsAtEnd, slidesInRow, questionsInRow), line.ticket, fork.*, mistakeTag.* — one path to one tower, a choice only where it gives something, help after every mistake that says why, no closing block; the two about steps in a row only ask you to look at the rhythm; lessons (\"use\": \"lesson\") are not measured by the rules of paths (1.6, 1.7); " +
         "story.* (noNeeds, needsBoth, needsGap, needsKind, sayLong), with the steps, media and sync of an episode played through a flow, and layer.* — stories over the towers, bound questions with owner, group and base member, links and media (1.7a, guide-layers, guide-stories part 12); " +
         "laboratory.noCheck (its old name: fortress.noCheck) and workspace.* — laboratories: every task has a question with a right answer or a goal, nothing waits on itself, findings have a task and a value (1.7a, guide-workspaces); " +
-        "helper.noTowers, levels.standard, tag.*, slide.long, scene.shippedKit, paths.retired, explore.retired, feedback.open — helpers without towers, other conquest levels than recommended, tags, long slides, a ready-made set of the app where the world should bring its own, old question paths, paths with a step of the former placement test, open feedback; map.* — the notes of the world map for authors (guide-world-map); flow.preview and preview.* — the import preview's own messages for the whole base. " +
+        "helper.noTowers, levels.standard, tag.*, slide.long, scene.shippedKit, paths.retired, explore.retired, feedback.open — helpers without towers, other conquest levels than recommended, tags, long slides, a ready-made set of the app where the world should bring its own, old question paths, paths with a step of the former placement test, open feedback; outer* (outerMissing, outerLoop, outerHidden, outerNeed) — what this base needs or proves in ANOTHER world, worked out by the server only among the bases shared with this access; about any other reference nothing is said here, the app shows it to the owner; map.* — the notes of the world map for authors (guide-world-map); flow.preview and preview.* — the import preview's own messages for the whole base. " +
         "Not defects: map.unreachableSteps on a path with help steps (help is reached only from wrong answers); in a story a dead end that returns to its choice, or a second try with another question of the same group; a question bound to a story or a laboratory is not reported as being without a tower because of that. " +
         "The findings are computed together with the base's AI snapshot in the browser of someone who writes there (rebuilt 45 s after a change while such a tab is open, and right after an import) — they are the state of MadeAt; when SnapshotCurrent is false, run it again after the snapshot is rebuilt. Filter with weight, code (exact or a prefix such as \"tower.\"), entity; page with offset.";
 
@@ -69,8 +69,9 @@ public sealed partial class AiMcpTools
         var p = KnowledgeBaseFor(o, collection)
             ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
         var media = await MediaStatesAsync(db, p, cancellationToken);
+        var (outer, outerNote) = await OuterFindingsFor(o, p, language, cancellationToken);
         return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken, media,
-            () => LabTextsJsonAsync(o, LabTextNeeds(p.Items.Select(x => x.Data.ValueKind == JsonValueKind.Object && x.Data.TryGetProperty("drawing", out var _) ? x.Data.GetRawText() : null).Append(GraphicsOf(p))), cancellationToken));
+            () => LabTextsJsonAsync(o, LabTextNeeds(p.Items.Select(x => x.Data.ValueKind == JsonValueKind.Object && x.Data.TryGetProperty("drawing", out var _) ? x.Data.GetRawText() : null).Append(GraphicsOf(p))), cancellationToken), outer, outerNote);
     }
 
     /// <summary>
@@ -121,7 +122,7 @@ public sealed partial class AiMcpTools
     /// <param name="media">2026-12-11 — der Zustand der Dateien je Medien-Dokument (<see cref="MediaStatesAsync"/>); nur wenn der Dienst selbst rechnet.</param>
     public static async Task<WorldChecksResult> WorldChecksFor(AiAccess.Snapshot p, string? weight = null, string? code = null, string? entity = null,
         int offset = 0, int limit = WorldChecksDefault, string? language = null, CancellationToken cancellationToken = default,
-        IReadOnlyDictionary<string, string>? media = null, Func<Task<string?>>? labTexts = null)
+        IReadOnlyDictionary<string, string>? media = null, Func<Task<string?>>? labTexts = null, IReadOnlyList<WorldFindingInfo>? outer = null, string outerNote = "")
     {
         var mediaJson = media is null || media.Count == 0 ? null : JsonSerializer.Serialize(media);
         var lang = ImportCheck.LanguageOf(language);
@@ -129,7 +130,7 @@ public sealed partial class AiMcpTools
         /* 2026-12-06 — mit der Abschrift im Browser gerechnet (aiSnapshot.ts, setup.worldChecks): nur lesen, filtern, blättern. */
         var inSnapshot = p.Setup.ValueKind == JsonValueKind.Object && p.Setup.TryGetProperty("worldChecks", out var wc) && wc.ValueKind == JsonValueKind.Object ? wc : default;
         if (inSnapshot.ValueKind == JsonValueKind.Object && inSnapshot.TryGetProperty("findings", out var listed) && listed.ValueKind == JsonValueKind.Array)
-            return WorldChecksOfSnapshot(inSnapshot, lang, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit);
+            return WorldChecksOfSnapshot(inSnapshot, lang, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit, outer, outerNote);
         var failedInBrowser = inSnapshot.ValueKind == JsonValueKind.Object && inSnapshot.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String ? err.GetString() : null;
 
         /*
@@ -176,7 +177,7 @@ public sealed partial class AiMcpTools
             WorldChecksMemo[key] = (DateTime.UtcNow, json, ms);
         }
         return WorldChecksOf(json, p.Name, Ids.ToText(p.LibraryId), p.Current, p.MadeAt, weight, code, entity, offset, limit, ms, cached,
-            failedInBrowser is null ? ComputedOnServer : $"{ComputedOnServer} (The browser's own run failed when the snapshot was made: {failedInBrowser})");
+            failedInBrowser is null ? ComputedOnServer : $"{ComputedOnServer} (The browser's own run failed when the snapshot was made: {failedInBrowser})", outer, outerNote);
     }
 
     /// <summary>
@@ -201,18 +202,25 @@ public sealed partial class AiMcpTools
 
     /// <summary>Der Kern von <c>get_world_checks</c> — aus dem JSON des Skripts (Jint), ohne Link prüfbar (<c>Api.Tests</c>).</summary>
     public static WorldChecksResult WorldChecksOf(string json, string collection, string collectionId, bool? current, string? madeAt,
-        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault, long ms = 0, bool cached = false, string? source = null)
+        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault, long ms = 0, bool cached = false, string? source = null,
+        IReadOnlyList<WorldFindingInfo>? outer = null, string outerNote = "")
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
+        root.TryGetProperty("size", out var size);
+        return PageOf(FindingsIn(root), size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, cached, (source ?? "") + outerNote, outer);
+    }
+
+    /// <summary>Die Befunde, wie das Skript sie schreibt (<c>findings</c>).</summary>
+    private static List<WorldFindingInfo> FindingsIn(JsonElement root)
+    {
         static WorldCheckRef? R(JsonElement f, string name) =>
             f.TryGetProperty(name, out var r) && r.ValueKind == JsonValueKind.Object ? new WorldCheckRef(CheckText(r, "id"), CheckText(r, "name"), CheckText(r, "label")) : null;
         var all = new List<WorldFindingInfo>();
         if (root.TryGetProperty("findings", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var f in list.EnumerateArray())
                 all.Add(new WorldFindingInfo(CheckText(f, "code"), CheckText(f, "weight"), CheckText(f, "message"), CheckText(f, "fix"), R(f, "entity"), R(f, "tower"), R(f, "path"), CheckText(f, "step") is { Length: > 0 } step ? step : null));
-        root.TryGetProperty("size", out var size);
-        return PageOf(all, size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, cached, source ?? "");
+        return all;
     }
 
     /// <summary>
@@ -221,7 +229,7 @@ public sealed partial class AiMcpTools
     /// Befund nennt beides mit seiner Stelle. Die Sprache: die gewählte, sonst Englisch, sonst die erste der Abschrift.
     /// </summary>
     public static WorldChecksResult WorldChecksOfSnapshot(JsonElement checks, string lang, string collection, string collectionId, bool? current, string? madeAt,
-        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault)
+        string? weight = null, string? code = null, string? entity = null, int offset = 0, int limit = WorldChecksDefault, IReadOnlyList<WorldFindingInfo>? outer = null, string outerNote = "")
     {
         var texts = checks.TryGetProperty("texts", out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
         JsonElement words = default;
@@ -245,7 +253,7 @@ public sealed partial class AiMcpTools
         var source = ComputedInBrowser
             + (used != lang ? $" The snapshot has no messages in \"{lang}\"; they are in \"{used}\"." : "")
             + (checks.TryGetProperty("dropped", out var d) && d.TryGetInt32(out var dropped) && dropped > 0 ? $" {dropped} more findings did not fit into the snapshot (the last ones, info first)." : "");
-        return PageOf(all, size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, true, source);
+        return PageOf(all, size, collection, collectionId, current, madeAt, weight, code, entity, offset, limit, ms, true, source + outerNote, outer);
     }
 
     private static string CheckText(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
@@ -259,12 +267,14 @@ public sealed partial class AiMcpTools
 
     /// <summary>Filter, Seiten und Zahlen — für beide Herkünfte gleich.</summary>
     private static WorldChecksResult PageOf(List<WorldFindingInfo> all, JsonElement size, string collection, string collectionId, bool? current, string? madeAt,
-        string? weight, string? code, string? entity, int offset, int limit, long ms, bool cached, string source)
+        string? weight, string? code, string? entity, int offset, int limit, long ms, bool cached, string source, IReadOnlyList<WorldFindingInfo>? outer = null)
     {
         static int N(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) ? n : 0;
         var weights = (weight ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(w => w.ToLowerInvariant()).ToHashSet();
         var wantCode = CodeNow((code ?? "").Trim());
         all = all.ConvertAll(f => CodeNow(f.Code) is var now && now != f.Code ? f with { Code = now } : f);
+        /* 2026-12-26 — die Befunde zwischen den geteilten Welten (AiMcp.Worlds.cs), an ihrer Stelle nach Gewicht; ohne sie bleibt die Reihe, wie sie war. */
+        if (outer is { Count: > 0 }) all = [.. all.Concat(outer).OrderBy(f => f.Weight switch { "must" => 0, "should" => 1, _ => 2 })];
         var wantEntity = (entity ?? "").Trim();
         bool Hits(WorldCheckRef? r) => r is not null && (string.Equals(r.Id, wantEntity, StringComparison.OrdinalIgnoreCase)
             || string.Equals(r.Name, wantEntity, StringComparison.OrdinalIgnoreCase) || string.Equals(r.Name, "@" + wantEntity.TrimStart('@'), StringComparison.OrdinalIgnoreCase)

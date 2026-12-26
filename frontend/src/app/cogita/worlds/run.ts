@@ -11,6 +11,8 @@
  *                  anderswo etwas beweist; sonst jede Stunde. Und nur, wenn es still ist (`calm`): die Seite sichtbar, seit 60 s nichts berührt,
  *                  nichts über der Karte, kein sparsames Netz, der Akku nicht fast leer. Im Mobilfunk nur Welten, die auf dem Gerät liegen
  *   abgebrochen    bei der ersten Berührung: nichts ist verloren, jedes fertige Bild steht, das alte gilt bis dahin
+ *   geschnitten    (4d, `cut/`) eine Welt, die aus einer anderen kam: was dort beantwortet wurde, zählt mit. Welche Antwort der Nachbarn hier
+ *                  nichts beweist, weil sie hier schon gilt, weiss erst die offene Welt: ob sie zu öffnen ist, sagt vorher das Zeichen aller Beweise
  * </code>
  * Er schreibt nur Bilder — nie einen Wert des Lernenden (`~rules.*`, Ränge, Serie), nie eine Antwort — und in den eigenen Bereich, nie in den
  * einer Klasse (`learn.ts` keepPictureIn). Was er braucht, gibt `RunEnv`: so läuft dieselbe Regel in der Prüfung
@@ -39,7 +41,8 @@ import { shortId, towerIn } from './heightRead';
 import { basesOf, heightHere, nearKept, nearNow, nearOf, type Near } from './near';
 import { crossOf, targetWorld } from './outerRefs';
 import { askedOf, knownUntilIn, NOTHING_THERE, pictureOf, proofsDiffer, textOf } from './picture';
-import { collectProofs, provenOf, provingInto } from './proofs';
+import { backHere, bringAlong } from './cut/fromLearner';
+import { collectProofs, provenOf, provingInto, readWithOld, type Collected } from './proofs';
 import type { HeightMap, TowerPicture } from './types';
 
 /** DER EINE SCHALTER: `false` — kein Lauf. Eine geladene Welt sammelt dann weiter selbst, was die Nachbarn hier beweisen (`beside.ts`). */
@@ -173,24 +176,31 @@ export async function runOnce(me: Pick<Me, 'ring'>, holder: Exclude<Holder, { ki
       const had = await pictureThere(holder, id, true);
       if (!env.calm()) throw new Stopped();
       const key = `${holderKey(holder)}|${id}`;
-      const { proofs, whole: read } = await collectProofs(provingInto(id, all), silent, gathered.get(key) ?? had, (lib, since) => readOwn(holder, lib, ['answers'], since, env.calm));
+      const cut = near.from.length > 0 || near.movedTo.length > 0;
+      const joined = new Set(near.from.filter((f) => f.whole === true).map((f) => f.id)), gone = new Set([...joined].map(shortId));
+      const collect = (before: Pick<TowerPicture, 'from' | 'in'> | null, back?: Awaited<ReturnType<typeof backHere>>): Promise<Collected> =>
+        collectProofs(provingInto(id, all.filter((n) => !joined.has(n.libraryId))), (short) => gone.has(short) || silent(short), before,
+          (lib, since) => readWithOld(nears.get(lib), lib, since, (one, at) => readOwn(holder, one, ['answers'], at, env.calm)), back);
+      const { proofs, whole: read } = await collect(gathered.get(key) ?? (cut ? null : had));
       if (!env.calm()) throw new Stopped();
       if (!read) { whole = false; continue; }
       gathered.set(key, proofs);
       const names = askedOf(id, (name) => near.map !== null && (towerIn(near.map, `@${name}`) >= 0 || towerIn(near.map, name) >= 0), all);
-      if (!await needed(holder, near, had, proofs, names)) continue;
+      const all0 = cut ? askedSign(proofs.in.map(([q, at, i]) => `${q} ${at} ${proofs.from[i]?.[0] ?? ''}`)) : '';
+      if (!await needed(holder, near, had, proofs, names, cut && await keptText(provedName(holder, id)).catch(() => null) === all0)) continue;
       if (!await mayOpen(me, id, env)) { whole = false; continue; }
       await step();
       const world = await open(me, id);
       if (world === null) { whole = false; continue; }
       opened.push(id);
-      const picture = await workOut(world.lib, holder, had, proofs, names, step);
+      const picture = await workOut(world.lib, holder, had, cut ? (back) => collect(had, back) : proofs, names, step);
       if (picture === null) { whole = false; continue; }
       const own = await personalArea();
       const went = own !== null && await keepPictureIn(holder, id, { ...await targetOf(own), own: true }, await sealForHolder(holder, id, textOf(picture)));
       if (!went) { whole = false; continue; }
       notePicture(holder, id, picture);
       await keepText(askedName(holder, id), askedSign(names)).catch(() => undefined);
+      if (cut) await keepText(provedName(holder, id), all0).catch(() => undefined);
       wrote.push(id);
     }
   } catch (e) {
@@ -214,27 +224,39 @@ const seenEmpty = async (id: string): Promise<boolean> => Date.now() - Number(aw
 const askedName = (holder: Holder, id: string): string => `run-asked:${holderKey(holder)}:${id}`;
 const askedSign = (names: readonly string[]): string => `${names.length}:${fnv1a(JSON.stringify(names))}`;
 
-/** Muss diese Welt gerechnet werden? */
-async function needed(holder: Exclude<Holder, { kind: 'local' }>, near: Near, had: TowerPicture | null, proofs: Pick<TowerPicture, 'from' | 'in'>, names: readonly string[]): Promise<boolean> {
+/** Das Zeichen aller Beweise für eine geschnittene Welt, als ihr Bild entstand. */
+const provedName = (holder: Holder, id: string): string => `run-proved:${holderKey(holder)}:${id}`;
+
+/** Muss diese Welt gerechnet werden? `same`: eine geschnittene, und es kamen keine Beweise dazu. */
+async function needed(holder: Exclude<Holder, { kind: 'local' }>, near: Near, had: TowerPicture | null, proofs: Pick<TowerPicture, 'from' | 'in'>, names: readonly string[], same: boolean): Promise<boolean> {
   const id = near.libraryId;
   /* Eine Welt ohne Türme hat kein Bild. */
   if (near.map === null) return false;
   if (had === NOTHING_THERE || (had?.at === 0 && had.map[0] === '')) return proofs.in.length > 0;
   if (had === null) return true;
-  if (olderThan(had, near.map) || proofsDiffer(had, proofs)) return true;
+  if (olderThan(had, near.map) || (!same && proofsDiffer(had, proofs))) return true;
   if (names.length > 0 && names.some((n) => !had.asked.some(([x]) => x === n)) && await keptText(askedName(holder, id)).catch(() => null) !== askedSign(names)) return true;
-  return await newerThere(holder, id, had.seen) === true;
+  for (const one of new Set([id, ...near.from.map((f) => f.id)])) if (await newerThere(holder, one, had.seen) === true) return true;
+  return false;
 }
 
 /** Die Welt ist offen: ihre Türme für diesen Lernenden, wie die Karte sie rechnet, ohne sie zu zeichnen — und das Bild davon. */
-async function workOut(lib: CogitaLibrary, holder: Exclude<Holder, { kind: 'local' }>, had: TowerPicture | null, proofs: Pick<TowerPicture, 'from' | 'in'>, names: readonly string[], step: () => Promise<void>): Promise<TowerPicture | null> {
+async function workOut(lib: CogitaLibrary, holder: Exclude<Holder, { kind: 'local' }>, had: TowerPicture | null, given: Pick<TowerPicture, 'from' | 'in'> | ((back: Awaited<ReturnType<typeof backHere>>) => Promise<Collected>), names: readonly string[], step: () => Promise<void>): Promise<TowerPicture | null> {
   await lib.cards('learn', { quiet: true });
   await step();
   const learner = new Learner(lib.libraryId, holder, null);
+  bringAlong(learner, lib);
   /* Nicht bis zum Ende gelesen (kein Netz): ein Bild daraus wüsste weniger als das alte. */
   if (!await learner.loadWhole()) return null;
   learner.areaSpacing = lib.settings().spacing;
   await step();
+  let proofs: Pick<TowerPicture, 'from' | 'in'>;
+  if (typeof given === 'function') {
+    const got = await given(await backHere(lib, learner, (name) => questionNamed(lib, name)));
+    if (!got.whole) return null;
+    proofs = got.proofs;
+    await step();
+  } else proofs = given;
   const { world, cards, flows, stamp } = await baseWorldOf(lib);
   await step();
   const lines = linesOf(world, flows);

@@ -44,7 +44,8 @@ import type { EntityConfig, FlowConfig, LiveConfig, LiveStatsConfig, MapConfig, 
 import { Loading } from '../../ui/Loading';
 import { later } from '../../ui/later';
 import { FogMap } from '../../cogita/FogMap';
-import { areaProgress, marksOf, positionFor, renamer, type Progress } from '../../cogita/learn';
+import { marksOf, positionFor, renamer, type Progress } from '../../cogita/learn';
+import { classProgress } from '../../cogita/worlds/cut/along';
 import { spacingFor } from '../../cogita/spacing';
 import { formAreasOf, type DeskRow } from '../../forms/entryDesk';
 import type { EntrySubject } from '../../forms/entrySubject';
@@ -669,7 +670,7 @@ function SeatLearnOffice({ config, row, subject }: { config: SeatLearnConfig; ro
       let read = false;
       for (const area of areas) {
         const intake = await loadIntake(area).then((one) => openIntakeKey(one, ring), () => null).catch(() => null);
-        const rows = await areaProgress(area, lib.libraryId, intake, (where, epoch) => areaKeys(ring, where).then((m) => m.get(epoch))).catch(() => null);
+        const rows = await classProgress(lib, area, intake, (where, epoch) => areaKeys(ring, where).then((m) => m.get(epoch))).catch(() => null);
         if (rows === null) continue;
         read = true;
         const one = rows.find((r) => r.holder.toLowerCase() === holder);

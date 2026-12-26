@@ -17,6 +17,7 @@ import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
 import { checkKnowledge, checkKnowledgeForms, type KnowledgeSnapshot } from './knowledge';
+import type { WorldRefs } from './outer';
 import { checkCollectionSet } from './collectionSetCheck';
 import {
   checkAddresses, checkArea, checkBookings, checkCalendar, checkChat, checkCommunity, checkContacts, checkEntries, checkForm,
@@ -36,13 +37,15 @@ interface CheckContext {
   readonly packageTexts?: ReadonlyMap<string, string>;
   /** 2026-12-20 — run every scene of the document for so many seconds and say what came out (`cogita/sceneRuns.ts`). */
   readonly run?: number;
+  /** 2026-12-26 — what the binding references into other worlds lead to, as far as they are shared with the same access (`outer.ts`). */
+  readonly worldRefs?: WorldRefs;
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
 
 /** Format → Adapter. Die Kennungen sind die von `list_import_formats` (ohne Leitfäden und Beispiele). */
 export const CHECKERS: Readonly<Record<string, Checker>> = {
-  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles, ctx.packageTexts, ctx.run),
+  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles, ctx.packageTexts, ctx.run, ctx.worldRefs),
   'knowledge-forms': (doc, ctx) => checkKnowledgeForms(doc, ctx.base),
   'learn-progress': checkProgress,
   page: checkPage,

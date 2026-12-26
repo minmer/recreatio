@@ -590,7 +590,8 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
 The owner's answers to the intake of guide-good-world 1.0a (who learns, what they bring, the source at hand, alone or in a class,
 what for): free text, at most 4 000 characters (`AUDIENCE_MAX`), Settings → „Dla kogo i w jakiej sytuacji” (`AudienceSetting` in
 `CogitaSettings.tsx`). The app computes nothing from it; import/export keep it, `get_knowledge_setup` returns it (`SETUP_SETTINGS`,
-backend `SettingsKept`). A `"predict": true` step on a flow with `"use": "self"` is a first task that does not count (older worlds had one at the
+backend `SettingsKept`). Beside it `settings.description` (2026-12-26): what this world is, in one sentence of at most 300 characters; it stands
+on the world's entrance (§14.1a). A `"predict": true` step on a flow with `"use": "self"` is a first task that does not count (older worlds had one at the
 opening; guide 1.6 no longer asks for it): `mountain.ts` does not require it on every road and `worldChecks.ts` does not count it
 as a class question.
 
@@ -1567,8 +1568,8 @@ segment (no unit):       slide ─ slide ─ return
 
 ### Links between knowledge bases (2026-11-05, Prompt 24)
 
-Another knowledge base („świat") can be **offered**, never required: Physics at Newton's laws offers History's „Glorious
-Revolution". One reference form everywhere (`cogita/worlds.ts`):
+Another knowledge base („świat") can be **offered**: Physics at Newton's laws offers History's „Glorious Revolution"; since
+2026-12-26 it can also be **required** (COGITA-WORLDS.md). One reference form everywhere (`cogita/worlds.ts`):
 
 ```json
 "@@historia:@historia/rewolucja-1688"
@@ -1585,17 +1586,21 @@ view there. The linking base knows its worlds in its settings — `"worlds": [{"
   starts with `@@`; `markupView.tsx` `MarkupLinks.cross` draws it); a detour step `{"type": "detour", "config": {"flow":
   "@@historia:@historia/f/rewolucja", "label": "Zagłębienie w innym świecie: Historia"}}` — always optional (`detourOf` →
   `optional: true, cross: true`; `"optional": false` only warns), never in this base's cycles, depth or path.
-- **Never a prerequisite**: a `@@` value in a `prerequisite` field is skipped (`prerequisites.ts` `fieldDependencies`);
-  nothing of the other base counts for knowness, landscape, goals or reviews here — everything here resolves only own ids,
-  and `@@…` is none. The target base decides its own order („Najpierw: …").
-- **Import** accepts `@@…` everywhere; nothing blocks (`importProblems` skips them; `refsIn` never treats them as `@name`).
-  Warnings (`worldsImport.ts`): at planning — `@@` in a ref field without `"external": true`; after the preview, once per
+- **Binding or not** (2026-12-26, COGITA-WORLDS.md 4c, `worlds/outerRefs.ts`): it binds in a field with `"prerequisite": "up"`, in
+  `needs` of a story, in the "review" phases of a laboratory and in `covers` of a question; everywhere else it is an offer.
+  `prerequisites.ts` still skips `@@` (order, heights and knowness here stay), the map reads it as `Place.outer`; only a tower that
+  is certainly missing there holds something up (`worldmap/model/world.ts` `hasTower`). The target base decides its own order
+  („Najpierw: …").
+- **Import** accepts `@@…` everywhere; only `"prerequisite": "down"` outside blocks (`crossImportProblems`; `refsIn` never treats them
+  as `@name`). Warnings (`worldsImport.ts`): at planning — what binds, one line per world, and `@@` in a ref field that has neither
+  `"external": true` nor `"prerequisite"`; after the preview, once per
   document and base revision, checked against the other bases with the account (`crossCheckFor`, shown under the plan,
   `ImportReviewPanel.tsx`): unknown handle → searched among readable bases by their `handle`; found → added to `worlds`
   in the same one save (`withWorlds`, „Dodano świat …"), not found → „Nieznany świat …"; world not readable → one line;
   target missing → „… nie ma takiego wpisu, opowieści ani widoku. Zapisze się jako zerwane"; a detour to a non-story; the
-  base's own handle. **Export** keeps the form as written (`refsOut` no longer prefixes `@`); the settings carry `handle`
-  and `worlds`, also in the MCP setup snapshot (`SETUP_SETTINGS`).
+  base's own handle. **Export** keeps the form as written (`refsOut` no longer prefixes `@`); the settings carry `handle`,
+  `worlds` and `groups`, also in the MCP setup snapshot (`SETUP_SETTINGS`), and for reading only `home`, `from`, `movedTo`; an import
+  adds `worlds` and takes none away (`worlds/settingsFile.ts`).
 - **Removal**: before entries are deleted (selection „Usuń", import `remove`), readable bases whose `worlds` name this base
   are scanned (`incomingIn`, `incomingLinksFor`) — the confirmation says „Linki z innych światów: Fizyka — Prawa Newtona →
   Chwalebna rewolucja — tam staną się zerwane …"; it never blocks.
@@ -1617,10 +1622,11 @@ view there. The linking base knows its worlds in its settings — `"worlds": [{"
   `external` and in the detour's „Opowieść" (`nodeFields` `cross`), picker `WorldPicker` (readable bases → entry/story,
   summary and the exact value before saving; adds the world to `worlds`; „Kopiuj jako link w tekście" for markup).
   Settings „Inne światy" (`OtherWorlds`): the own handle and the list of worlds. „Do zrobienia": `useBrokenWorldLinks`.
-- **MCP** (`AiAccess.Worlds.cs`): `get_entry` accepts `@@handle:@name` and returns cross links in `links`/`linkedFrom`
-  with `collectionId`, `collection` (base name), `crossBase: true`, `state` ok/outside/broken; `get_related` follows them
-  between shared bases; `search_entries` takes several collections (`collections` or a comma list, or a handle);
-  `get_knowledge_setup` returns `Handle` and `Worlds`.
+- **MCP** (`AiAccess.Worlds.cs`, `AiMcp.Worlds.cs`; MCP.md "Several worlds"): `get_entry` accepts `@@handle:@name` and returns cross
+  links in `links`/`linkedFrom` with `collectionId`, `collection` (base name), `crossBase: true`, `binds: true` where it binds, `state`
+  ok/outside/broken; `get_related` follows them between shared bases; `search_entries` takes several collections (`collections` or a comma
+  list, or a handle) or a `group`; `get_knowledge_setup` returns `Handle`, `Worlds`, `Groups`, `Home`, `CameFrom`, `MovedTo` — of bases
+  not shared with the access nothing.
 - Docs: `json.ts` („INNE ŚWIATY", field `external`, usage), `opowiesci-AI.md` §8c, `schematy-AI.md` („Inne światy"),
   regenerated `ImportFormats.json` / `ksiazka-AI.md`. Check `scripts/app-worlds-check.mjs` (52).
 
@@ -1931,6 +1937,26 @@ its line; to rename it change its word in the three `cogitaMenu.json`.
   top stands "‹ Set up". `nagrody/zasady[/<document>]` holds only the rules of the rewards, `nagrody` only one's own board.
 - Check: `scripts/app-cogita-menu-check.mjs` — every address with who looks → page, side, lit entry; who sees what; the words in three languages; in a
   browser the bar at 320–1280 px and every address opened.
+
+### 14.1a One clear next step (2026-12-26, `cogita/learnNext/`)
+
+At every moment the learner sees one sentence and one button, and is free to choose something else. **One rule** (`worldmap/model/nextStep.ts`) and **one input** for it
+(`worldmap/model/nextStepInput.ts`): the map and the card (`nextOfBase.ts`, the same model without drawing, computed after the page has painted) name the same step.
+
+- **Where the card stands** (`NextStepCard`): the world's entrance (`WorldCard`), the end of a story, of a path outside the map and of a laboratory, the reviews when nothing is due,
+  an address to a story for lessons only; on the start page and on a class's page one per base (`BaseNextStep`, it writes nothing). Not for a visitor who cannot open the base.
+- **The world's entrance**: the base's own sentence, the next step — at the first opening two or three regions to choose from —, "Open the map", "Your goal", the map of its group of
+  worlds, "Keep on this device". A base of facts (no towers) keeps its pages; its card names a story, a flow or the reviews (`factsNext.ts`).
+- **The goal** (`goal.ts`): a region, a tower or a story, kept as a place of the learner (`goal:<base>`, sealed like every place). No new rule: a region is "the current one", a story
+  comes first. Changed on the entrance, in a region's box, on a story; reached, it falls away.
+- **A path left in the middle** (`worldmap/pausedPath.ts`) is offered by its name and goes on where one stopped.
+- **Into the map with a task**: `…/swiat?go=review:<region>` a short round, `go=path:<section>` this path, `go=region:<region>` show it (`worldGo.ts`). Done once, and out of the address
+  before the map opens.
+- **The round of what fades** is the next step at most once a day, and not for what was answered today.
+- **Reviews** (`nauka`, `reviews/ReviewsPage.tsx`): the round first, then the other regions that fade, then the author's plans with something due. **My progress** begins with a line for
+  each region: firm, to repeat, not known (`reviews/RegionLines.tsx`) — the numbers of the towers' circles.
+- Checks: `app-next-everywhere-check` (the same step with and without the map, goal, path, words, address, time), `app-next-way-check` (a learner led by the card alone, in a browser),
+  `app-story-mode-check` (which story is for whom).
 
 What the pages do:
 
@@ -2619,6 +2645,7 @@ device, the real views fed from the stream —, the vote with its bars, the note
 - **Left out** (`config.skipped`, "flow:step"): the lesson walks past the step, a question counts as answered right for the way on. A choice cannot be left out.
 - **Stop here** = `paused`; go on = running, at the last step of the stream, on any device. A jump back to a step whose vote is closed shows its result; "Vote again" opens a new round.
 - **Back** goes to the step the class came from, not to the one before in the story.
+- A device that has just opened (or gone on with) a lesson is ready before its player has reached the step of the class: "Next" tapped in between is kept and done on arrival (`onArrival` in `useLessonEngine.tsx`).
 - **Letters**: the question carries the `order` of its options; a device with the code alone answers with `letter: true`, and who counts turns it into the option (`lesson/letters.ts`).
 
 **Notes for the teacher**: the key `"teacher"` in the `config` of a step, and at the top of a flow for the whole lesson (`lesson/teacherNotes.ts`; a text, or `say`, `expect`, `misconceptions` [{`when`, `meet`}], `background`, `sources`).

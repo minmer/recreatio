@@ -6,7 +6,7 @@
  * recommended levels and one review plan, imported into memory by the app's own import. The learner is the real one, only nothing of it
  * leaves this page (no service, no keys): `load` and `flush` do nothing. No network, no real data.
  *
- * Query: lang=en|de|pl · dark=1 · gfx=simple. The address: `#/workspace/learn/<base>/…`.
+ * Query: lang=en|de|pl · dark=1 · gfx=simple · home=1 (the card alone, as the start page and a class's page show it). The address: `#/workspace/learn/<base>/…`.
  * `window.__way`: `base`, `ids` (lasting name → id), `learner()`, `later(hours)` (the clock of this page goes on), `know(tower…)`, `go(address)`.
  */
 import { createRoot } from 'react-dom/client';
@@ -15,7 +15,9 @@ import '../../src/app/app.css';
 import '../../src/app/ui/ui.css';
 import doc from '../fixtures/world-story.json';
 import { CogitaHome } from '../../src/app/cogita/CogitaHome';
+import { holderOfMe } from '../../src/app/cogita/holders';
 import { Learner } from '../../src/app/cogita/learn';
+import { BaseNextStep } from '../../src/app/cogita/learnNext/BaseNextStep';
 import { memoryBase } from '../../src/app/cogita/memoryBase';
 import { cogitaTrail, type CogitaPart } from '../../src/app/cogita/parts';
 import { REVISION_PRESETS } from '../../src/app/cogita/presets';
@@ -91,6 +93,7 @@ const person = { id: PERSON, kind: 'person', name: 'A', wrapPublicKey: 'AAAA' };
 const me = { ring: { has: () => true, wrapPrivate: async () => { throw new Error('harness'); }, sign: async () => { throw new Error('harness'); }, areaKeys: new Map() }, roles: [person], person, names: new Map([[PERSON, 'A']]) };
 const who = { accountId: 'harness', loginId: 'harness', masterKeySealed: null };
 
+G.__wayLearner = () => { G.__way.kept ??= new Learner(LIB, holderOfMe(me as never), null); return G.__way.kept; };
 G.__way = {
   base: LIB, ids: {}, kept: null, learner: () => G.__way.kept,
   later: (hours: number) => { ahead += hours * 3_600_000; },
@@ -122,6 +125,11 @@ function App() {
   }, []);
   if (failed !== null) return <pre id="err">{failed}</pre>;
   if (base === null) return <p data-way-loading="">…</p>;
+  if (q.get('home') === '1') return (
+    <div className="wk-root wk-plain"><main className="wk-main" data-harness="next-way"><section className="wk-box">
+      <BaseNextStep me={me as never} libraryId={LIB} name={base.name} title={base.name} />
+    </section></main></div>
+  );
   const tail = parsePath(hash).tail;
   const part: CogitaPart = tail[0] === 'knowledge' ? 'knowledge' : 'learn';
   const library = { libraryId: LIB, areaId: AREA, kind: 'knowledge', epoch: 1, nameSealed: '', name: base.name, writes: false, entries: 24 };

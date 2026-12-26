@@ -141,6 +141,7 @@ PhoneChecks.Run(Check);
 VirtualAreaChecks.Run(Check);
 PageSealChecks.Run(Check);
 AiAccessChecks.Run(Check);
+await AiAccessChecks.WorldsTogetherAsync(Check);
 OriginGuardChecks.Run(Check);
 await TextObjectChecks.RunAsync(Check);
 TextWordChecks.Run(Check);

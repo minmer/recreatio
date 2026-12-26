@@ -19,7 +19,7 @@ const stamp = '2026-12-26T00:00:00.000Z';
 const now = new Map<string, Near>();
 const listeners = new Set<() => void>();
 const near = (w: HarnessWorld): Near => {
-  const entries = G.__stores?.get(w.libraryId)?.all().filter((e) => e.kind === 'settings') ?? [{ id: 's', kind: 'settings', data: w.settings, updatedAt: stamp }];
+  const entries = G.__stores?.get(w.libraryId)?.all().filter((e) => e.kind === 'settings' || e.kind === 'circle') ?? [{ id: 's', kind: 'settings', data: w.settings, updatedAt: stamp }];
   return readNear(w, entries as never, w.map as never);
 };
 export const basesOf = async () => listed().map((w) => ({ libraryId: w.libraryId, areaId: w.areaId, name: w.name, writes: w.writes === true, areaPublic: w.open, areaRuleAt: stamp, kind: 'knowledge', epoch: 1, nameSealed: '', entries: 1, published: 0, createdAt: stamp, updatedAt: stamp }));

@@ -114,7 +114,7 @@ public sealed partial class AiMcpTools
             if (o.Parts.FirstOrDefault(p => p.LibraryId == library) is AiAccess.Snapshot p)
             {
                 var worlds = p.Part == "knowledge"
-                    ? AiAccess.WorldsOf(p).Select(w => new CollectionRelation("linksToBase", w.Handle, Ids.ToText(w.Id), w.Name, o.Parts.Any(x => x.LibraryId == w.Id))).ToList()
+                    ? WorldsShown(o, p).Select(w => new CollectionRelation("linksToBase", w.Handle, w.Id, w.Name, w.Shared == true)).ToList()
                     : [];
                 return new AccessCollection(Ids.ToText(library), p.Name, p.Part, AiAccess.PartLabel(p.Part), true, p.Items.Count, p.MadeAt, p.Current,
                     p.Part == "knowledge" ? p.Handle : null, worlds);

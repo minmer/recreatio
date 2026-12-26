@@ -157,8 +157,10 @@
 .rg-house-glow { position: absolute; left: 50%; top: calc(100% + var(--wk-space-2)); width: 3.5rem; aspect-ratio: 1; translate: -50% -50%; border-radius: var(--wk-radius-pill); background: radial-gradient(circle, color-mix(in oklab, var(--wk-accent) 55%, transparent) 0, color-mix(in oklab, var(--wk-accent) 22%, transparent) 45%, transparent 70%); pointer-events: none; }
 
 /* -- 2026-12-24 (MAP-USE-ORDER.md) — the box above its thing, the circle, the pages ---------------------------------------------------- */
-/* Two quick taps are two taps: no page zoom on the map; the pages scroll with a finger. */
-.rg-stage { touch-action: manipulation; }
+/* Two quick taps are two taps, two fingers are the map's: no page zoom anywhere on the map (2026-12-26, owner: the buttons at the margins
+   slid out; `ui/pageZoom.ts`); the pages scroll with a finger. A page that IS zoomed gets the fingers until it is whole again. */
+.rg-stage { touch-action: pan-x pan-y; }
+html[data-page-zoomed] :is(.rg-stage, .rg-page, .m3-stage, .m3-overlay, .cg-wm-canvas) { touch-action: auto; }
 /* The box (`.wk-above` in ui/kit.css places it): buttons at least 44 × 44 px with 8 px between them, on every device. */
 .rg-box { gap: var(--wk-space-2); }
 /* 2026-12-24 (MOTION-ORDER M2) — no pause for presses any more: MapView swallows only the click of the press that opened the box. */

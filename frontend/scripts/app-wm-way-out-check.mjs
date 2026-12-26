@@ -3,7 +3,7 @@
  * workspace … there should be also the possibility of an X to go out from the world map … a button to return") — INTO THE WORLD AND OUT
  * AGAIN, on the real world screen (`WorldScreen` over the synthetic world of `fixtures/world-story-page.tsx`, `?calm=1`), in a real
  * browser at 390×844 (touch), 360×740 (touch) and 1280×800:
- *   1  the tab shows a calm card: one button, no map, no stage
+ *   1  the tab shows a calm card: one button that opens the map (beside it the next step, COGITA.md §14.1a), no map, no stage
  *   2  its button opens the map on the stage; × with where it leads stands beside "?", ≥ 44 px, over no other circle
  *   3  ×, the browser's Back, Esc and × from deep in the map (a tower's box open) all end on the card, the hand on its button
  *   4  under an open travel book × waits (the book has its own way out)
@@ -31,7 +31,7 @@ const page = await buildPage(dir, 'way-out', join(HERE, 'fixtures/world-story-pa
 const b = await launch({ page, width: 390, height: 844, touch: true });
 const J = async (x) => JSON.parse(await b.eval(`JSON.stringify(${x}) ?? 'null'`));
 const STATE = `(() => { const box = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }; const out = document.querySelector('[data-rg-out]');
-  return { card: document.querySelector('[data-world-start]')?.dataset.worldStart ?? null, buttons: document.querySelectorAll('[data-world-start] button').length, stage: document.querySelectorAll('[data-stage-layer]').length, map: !!document.querySelector('[data-rg-map]'),
+  return { card: document.querySelector('[data-world-start]')?.dataset.worldStart ?? null, buttons: document.querySelectorAll('[data-world-start-go]').length, stage: document.querySelectorAll('[data-stage-layer]').length, map: !!document.querySelector('[data-rg-map]'),
     out: out?.innerText.replace(/\\s+/g, ' ') ?? null, cut: out ? out.querySelector('.rg-out-word').scrollWidth - out.querySelector('.rg-out-word').clientWidth : 0, outAt: box('[data-rg-out]'), ring: box('.rg-ring'), help: box('.rg-help'), focus: document.activeElement?.dataset?.worldStartGo !== undefined, W: innerWidth }; })()`;
 const apart = (a, c) => a.r <= c.l || c.r <= a.l || a.b <= c.t || c.b <= a.t;
 try {
@@ -42,7 +42,7 @@ try {
     await b.until(`!!document.querySelector('[data-world-start]')`, 20000);
     await b.sleep(400);
     const card = await J(STATE);
-    ok(card.card === 'ready' && card.buttons === 1 && card.stage === 0 && !card.map, `${tag}: 1 the tab shows a calm card with one button, no map`, card);
+    ok(card.card === 'ready' && card.buttons === 1 && card.stage === 0 && !card.map, `${tag}: 1 the tab shows a calm card with one button for the map, no map`, card);
     if (SHOTS !== null) await b.shot(join(SHOTS, `way-out-${tag}-card.png`));
     for (const how of ['x', 'back', 'esc', 'deep']) {
       await b.eval(`document.querySelector('[data-world-start-go]').click()`);

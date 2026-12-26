@@ -115,7 +115,8 @@ function knownKey(g: ArenaGuardian): string {
   if (g.gaveWay) return 'cogitaArena.chip.side';
   const tone = g.tone ?? null;
   if (tone === null) return 'cogitaArena.chip.open';
-  return tone >= 0.66 ? 'cogitaArena.chip.well' : tone >= 0.33 ? 'cogitaArena.chip.fading' : 'cogitaArena.chip.passed';
+  /* 2026-12-26 — "once conquered" only when his tower has fallen: one held is held, however red he is. */
+  return tone >= 0.66 ? 'cogitaArena.chip.well' : g.faded === true ? 'cogitaArena.chip.passed' : 'cogitaArena.chip.fading';
 }
 
 export function Arena(p: ArenaProps) {

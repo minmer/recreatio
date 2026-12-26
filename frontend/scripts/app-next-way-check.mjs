@@ -3,15 +3,15 @@
  * "next" alone from the first opening of a small world to the review (`harness/nextWay.tsx`, the real page of a knowledge base):
  *   choose a region → arena → lost → the path, left in the middle → card → path → arena won → region conquered → story → towers →
  *   laboratory → nothing left → later: the round of what fades → reviews page → progress
- * and nowhere stands a page without a next step. Afterwards the entrance, the reviews and the end of a story on a desk, dark, in German and
+ * and nowhere stands a page without a next step. Then the card outside the base (start page, class). Afterwards the entrance, the reviews and the end of a story on a desk, dark, in German and
  * Polish and with reduced motion.
  *
  *   node scripts/app-next-way-check.mjs              everything (about three minutes)
- *   PART=way|looks node scripts/app-next-way-check.mjs
+ *   PART=way|home|looks node scripts/app-next-way-check.mjs
  *   PICTURES=<dir> node scripts/app-next-way-check.mjs   with pictures `way-*.png`
  * No browser: NO_BROWSER=1 skips it.
  */
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -34,7 +34,14 @@ const check = (name, got, want) => {
 
 const pre = '(function(){try{localStorage.clear();localStorage.setItem("cg-wm-graphics","simple");}catch(e){}Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()';
 const dir = await mkdtemp(join(tmpdir(), 'app-next-way-'));
-const page = await buildPage(dir, 'next-way', join(here, 'harness', 'nextWay.tsx'), { pre, body: 'margin:0;padding:0', lang: 'en' });
+/* What a start page opens over the network (`learnHere/learnHereOpen.ts`): here the base and the learner of the page. */
+const open = join(dir, 'open.ts');
+writeFileSync(open, `const G = globalThis as any;
+export const openBase = async () => G.__way.lib;
+export const cardsOf = async (lib: any) => (await lib.cards('learn')).cards;
+export const learnerOf = async () => G.__wayLearner();
+`);
+const page = await buildPage(dir, 'next-way', join(here, 'harness', 'nextWay.tsx'), { pre, body: 'margin:0;padding:0', lang: 'en', alias: [[/learnHere\/learnHereOpen$/, open]] });
 
 /* == The hands ======================================================================================================================= */
 const WAIT = 45_000;
@@ -248,6 +255,24 @@ async function theWay() {
   } finally { await b.close(); }
 }
 
+/* == The card outside the base: the start page, a class's page ========================================================================= */
+async function theHome() {
+  const b = await launch({ page, width: 390, height: 844, touch: true });
+  const h = hands(b);
+  try {
+    await b.open('lang=de&home=1', 400);
+    const first = await h.card();
+    check('H1 on a start page: the step, its way into the base; the choice itself is made there', [first.what, first.to, await b.eval(`${seen('[data-next-region], [data-goal-pick]')}.length`)], ['choose', 'swiat', 0]);
+    await h.shot('start-page-phone-de');
+    await b.eval(`__way.know('@wst/t/voltage', '@wst/t/current')`);
+    await b.until(`${seen('[data-next-step="story"]')}.length > 0`, 8000);
+    const then = await h.card();
+    check('H2 it follows what the learner does', [then.what, /^swiat\/opowiesc\/|^odcinki\//.test(then.to ?? '')], ['story', true]);
+    check('H3 it keeps nothing', await b.eval(`__way.kept.progress.positions.size ?? Object.keys(__way.kept.progress.positions).length`), 0);
+    check('H3 nothing went wrong on the page', b.problems, []);
+  } finally { await b.close(); }
+}
+
 /* == The same card in other looks ===================================================================================================== */
 async function theLooks() {
   for (const look of [
@@ -285,8 +310,9 @@ async function theLooks() {
 }
 
 try {
-  if (PART !== 'looks') await theWay();
-  if (PART !== 'way') await theLooks();
+  if (PART === '' || PART === 'way') await theWay();
+  if (PART === '' || PART === 'home') await theHome();
+  if (PART === '' || PART === 'looks') await theLooks();
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

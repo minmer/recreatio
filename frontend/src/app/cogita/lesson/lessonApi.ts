@@ -9,6 +9,8 @@
  *   plan     2026-11-22 (I11) — eine gespeicherte Planung: eine Stunde OHNE Code und Link, angehalten (paused), nie live;
  *            config wie eine Stunde, dazu `plan` (Anfang, Ziel, Teile — `lessonPlan.ts`). Starten legt eine neue Stunde mit
  *            derselben Einstellung an; der Plan bleibt für das nächste Mal.
+ *   prepared 2026-12-26 (COGITA-ORDER F7, `prepare/`) — the same paused session WITHOUT `plan`: stories prepared for a class, with the
+ *            steps left out (`skipped`) and what the pupils' devices show (`pupils`)
  * </code>
  */
 
@@ -18,12 +20,13 @@ import { newId } from '../../core/ids';
 import { t } from '../../core/i18n';
 import { deleteSession, loadEvents, loadSession, loadSessions, openEvent, postEvents, sealForSession, sessionKeyOf, type SessionRow } from '../live';
 import { createSessionFrom } from '../sessionCore';
+import type { PupilsShow } from '../follow/followModel';
 import type { CogitaLibrary } from '../store';
 import { DEFAULT_THRESHOLDS, isFlowPart, readLessonConfig, type AssignTarget, type LessonConfig, type LessonPart, type ShowVotes, type Thresholds } from './lessonTally';
 import { NEW_TOGETHER, type Together } from './together';
 import { readPlanRun, type PlanRun } from './lessonPlan';
 
-interface NewLesson {
+export interface NewLesson {
   readonly areaId: string;
   readonly title: string;
   readonly parts: readonly LessonPart[];
@@ -35,12 +38,17 @@ interface NewLesson {
   readonly together?: Together;
   /** 2026-12-23 (§14.6) — wie lange Link und Code der Stunde leben (15–240 Minuten); fehlt: 2 h. */
   readonly joinMinutes?: number;
+  /** 2026-12-26 (F7) — what the pupils' devices show between questions, and the steps left out (`skipKey`). */
+  readonly pupils?: PupilsShow;
+  readonly skipped?: readonly string[];
 }
 
 const configOf = (input: NewLesson) => ({
   title: input.title, parts: input.parts, showVotes: input.showVotes ?? 'after', thresholds: input.thresholds ?? DEFAULT_THRESHOLDS,
   ...(input.plan === undefined ? {} : { plan: input.plan }),
-  together: input.together ?? { ...NEW_TOGETHER, seconds: 0 }
+  together: input.together ?? { ...NEW_TOGETHER, seconds: 0 },
+  ...(input.pupils === undefined ? {} : { pupils: input.pupils }),
+  ...(input.skipped === undefined || input.skipped.length === 0 ? {} : { skipped: input.skipped })
 });
 
 /** Eine Stunde anlegen — gibt ihre Kennung zurück (der Leiter öffnet sie gleich). */
@@ -99,9 +107,12 @@ export async function savePlanRun(me: Me, plan: Pick<SavedPlan, 'sessionId' | 'a
   await postEvents(plan.sessionId, [{ eventId, kind: 'plan-run', epoch: plan.epoch, sealed: await sealForSession(await sessionKeyOf(areaKey, plan.sessionId, plan.epoch), eventId, run) }]);
 }
 
-/** Die gespeicherten Planungen einer Klasse für diese Baza — die neuesten zuerst. */
-export async function loadPlans(lib: CogitaLibrary, me: Me, areaId: string): Promise<SavedPlan[]> {
-  const { sessions } = await loadSessions(areaId, lib.libraryId);
+/** 2026-12-26 — a plan of the old planner (its way, its points), not a prepared lesson: it stands under "Older". */
+export const isOldPlan = (p: Pick<SavedPlan, 'config'>): boolean => p.config.plan !== undefined;
+
+/** Die gespeicherten Planungen einer Klasse für diese Baza — die neuesten zuerst. `rows`: ihre Sitzungen, wenn sie schon da sind. */
+export async function loadPlans(lib: CogitaLibrary, me: Me, areaId: string, rows?: readonly SessionRow[]): Promise<SavedPlan[]> {
+  const sessions = rows ?? (await loadSessions(areaId, lib.libraryId)).sessions;
   const keys = await myEpochKeys(me.ring, areaId);
   const out: SavedPlan[] = [];
   for (const s of sessions.filter(isPlanSession).slice(0, 40)) {

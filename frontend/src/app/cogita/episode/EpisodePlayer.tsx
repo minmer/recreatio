@@ -26,6 +26,7 @@ import { keepOffline, keepStoryOffline, mediaSource, offlineWanted } from '../me
 import { SlideBody } from '../SlideView';
 import { Markup, useAsync, useCtx } from '../ui';
 import type { ContextAnswer } from '../layers/ContextQuestion';
+import type { OnWhere } from '../follow/pupilWhere';
 import { AskRun, CheckpointOffer, EndOffer } from './CheckpointSheet';
 import { EndSlides } from './EndSlides';
 import { EpisodeFactsView } from './EpisodeFactsView';
@@ -77,6 +78,15 @@ export interface EpisodePlayerProps {
    * Nur der Segment-Spieler: ein Ablauf (`flow`) hat keine Teile. Einmal erreicht, wird nichts zurückgenommen (`endingWaitIndex`).
    */
   readonly endingWaits?: { readonly text: string } | null;
+  /** 2026-12-26 (COGITA-ORDER F5) — where the learner is: at every new step and at the end; the place only, never an answer. */
+  readonly onWhere?: OnWhere;
+}
+
+/** Tells the place whenever it changes (once at the beginning, too). */
+function useTold(onWhere: OnWhere | undefined, step: string, done: number, total: number, over: boolean): void {
+  const tell = useRef(onWhere);
+  tell.current = onWhere;
+  useEffect(() => { tell.current?.({ step, done, total, state: over ? 'done' : 'here' }); }, [step, done, total, over]);
 }
 
 type Sheet =
@@ -152,7 +162,7 @@ type FlowSheet =
   | { readonly kind: 'end' }
   | { readonly kind: 'finished' };
 
-function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false, onScene, inWorld = false }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
+function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false, onScene, inWorld = false, onWhere }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
   const t = useT();
   const framed = useContext(InFullFrame);
   const { lib } = useCtx();
@@ -179,6 +189,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   const [state, setStateRaw] = useState<WalkState>(() => readWalk(model, stored(), flowStored()));
   const stateRef = useRef(state);
   const setState = useCallback((next: WalkState) => { if (next === stateRef.current) return; stateRef.current = next; setStateRaw(next); }, []);
+  useTold(onWhere, state.spot.step ?? '', Math.round(walkShare(model, state) * model.steps.length), model.steps.length, state.done);
   const [sheet, setSheetRaw] = useState<FlowSheet | null>(() => (stateRef.current.done ? { kind: 'finished' } : null));
   const sheetRef = useRef(sheet);
   const setSheet = useCallback((s: FlowSheet | null) => { sheetRef.current = s; setSheetRaw(s); }, []);
@@ -452,7 +463,7 @@ function endingWaitIndex(tl: { readonly spans: readonly unknown[] }, hi: number,
   return last;
 }
 
-function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose, backLabel, revision = false, endingWaits = null }: EpisodePlayerProps) {
+function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose, backLabel, revision = false, endingWaits = null, onWhere }: EpisodePlayerProps) {
   const t = useT();
   const framed = useContext(InFullFrame);
   const { lib } = useCtx();
@@ -478,6 +489,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const [state, setStateRaw] = useState<EpisodeState>(() => readState(tl, stored()));
   const stateRef = useRef(state);
   const setState = useCallback((next: EpisodeState) => { stateRef.current = next; setStateRaw(next); }, []);
+  useTold(onWhere, tl.spans[state.cursor.seg]?.segment.id ?? '', state.done ? hi - lo + 1 : Math.max(0, Math.min(hi, state.cursor.seg) - lo), hi - lo + 1, state.done);
   const [sheet, setSheetRaw] = useState<Sheet | null>(() => (stateRef.current.done ? { kind: 'finished' } : null));
   const sheetRef = useRef(sheet);
   const setSheet = useCallback((s: Sheet | null) => { sheetRef.current = s; setSheetRaw(s); }, []);

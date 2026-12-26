@@ -23,11 +23,12 @@ export function useFollowViewMode(apply: (map: FollowMapState) => void): MapMode
   return {
     id: 'followView',
     active: true,
-    camera: { follow: map?.cam ?? null },
+    /* 2026-12-26 — "Show it here" (`FollowScreen.tsx`): the pupil looks closer; the camera is theirs, everything else stays the teacher's. */
+    camera: { follow: map?.cam ?? null, ...(view?.loose === true ? { free: true } : {}) },
     menu: { live: null },
     suppress: { tour: true, invite: true },
     hostClass: 'is-follow',
-    hostData: { 'data-world-following': '1' }
+    hostData: { 'data-world-following': view?.loose === true ? 'loose' : '1' }
   };
 }
 

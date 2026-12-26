@@ -12,7 +12,15 @@
       "many": "„@@{handle}”: {count} odwołań w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tych pytań w innym świecie.",
       "other": "„@@{handle}”: {count} odwołania w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tych pytań w innym świecie."
     },
-    "down": "{where}: „{ref}” — pole z \"prerequisite\": \"down\" nie może wskazywać innego świata: wtedy ten świat decydowałby, czego wymaga tamten. Napisz to tam: w wieży, która opiera się na tej, w polu z \"prerequisite\": \"up\"."
+    "down": "{where}: „{ref}” — pole z \"prerequisite\": \"down\" nie może wskazywać innego świata: wtedy ten świat decydowałby, czego wymaga tamten. Napisz to tam: w wieży, która opiera się na tej, w polu z \"prerequisite\": \"up\".",
+    "notLooked": {
+      "one": "„@@{handle}”: {count} wiążącego odwołania nie dało się sprawdzić tym dostępem (np. {where}: {ref}). Aplikacja sprawdzi je przy imporcie.",
+      "few": "„@@{handle}”: {count} wiążących odwołań nie dało się sprawdzić tym dostępem (np. {where}: {ref}). Aplikacja sprawdzi je przy imporcie.",
+      "many": "„@@{handle}”: {count} wiążących odwołań nie dało się sprawdzić tym dostępem (np. {where}: {ref}). Aplikacja sprawdzi je przy imporcie.",
+      "other": "„@@{handle}”: {count} wiążącego odwołania nie dało się sprawdzić tym dostępem (np. {where}: {ref}). Aplikacja sprawdzi je przy imporcie."
+    },
+    "readOnly": "Ustawienia: {keys} mówią tylko, skąd pochodzi ten świat i czyim jest uzupełnieniem. Import niczego w tym nie zmienia; robi się to w aplikacji (Ustawienia → Ustawienia).",
+    "groupsMax": "Świat może należeć najwyżej do {max} grup; reszta listy z pliku zostaje pominięta."
   },
   "check": {
     "missing": {

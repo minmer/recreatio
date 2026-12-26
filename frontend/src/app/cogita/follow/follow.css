@@ -98,3 +98,27 @@
 /* Selbst erkunden: die eigene Karte — bedienbar, mit ihren Knöpfen. */
 .cg-follow.is-explore .cg-follow-banner { background: var(--wk-surface); }
 .cg-follow.is-explore .cg-follow-map { overflow-y: auto; overscroll-behavior: contain; }
+
+/* -- 2026-12-26 (documentation/COGITA-ORDER.md F4): "Look to the front", the big screen on the own device ------------------ */
+.cg-follow-row { flex: none; display: flex; align-items: center; min-height: 2.75rem; padding: 0 var(--wk-space-2); border-bottom: 1px solid var(--wk-line); background: var(--wk-surface); }
+.cg-follow-row .wk-link-btn { min-height: 2.75rem; }
+.cg-follow.has-row .cg-follow-map .cg-wm-stage { height: calc(100dvh - 5.5rem); }
+.cg-front { height: 100%; box-sizing: border-box; overflow-y: auto; display: grid; align-content: center; justify-items: center; gap: var(--wk-space-3); padding: var(--wk-space-4); text-align: center; background: var(--wk-ground); }
+.cg-front > * { margin: 0; max-width: 22rem; }
+.cg-front-say { font-size: var(--wk-text-2xl, 1.75rem); line-height: 1.25; }
+.cg-front-title { font-weight: 600; overflow-wrap: anywhere; }
+.cg-front-says { color: var(--wk-ink-2); }
+.cg-front-last { padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.cg-front-last.is-right { border-color: var(--wk-ok); }
+.cg-front .wk-btn { min-height: 2.75rem; }
+
+/* -- F5: on their own — the player over the lesson; on the big screen only how many are done ------------------------------- */
+.cg-own { position: relative; min-height: 100%; box-sizing: border-box; padding: var(--wk-space-3); background: var(--wk-ground); }
+.cg-own.is-arena { height: 100%; padding: 0; }
+.cg-own-say { min-height: 100%; box-sizing: border-box; display: grid; align-content: center; justify-items: center; gap: var(--wk-space-3); margin: 0; padding: var(--wk-space-4); text-align: center; background: var(--wk-ground); }
+.cg-own-say > * { margin: 0; max-width: 24rem; }
+.cg-own-say .wk-btn { min-height: 2.75rem; }
+.cg-own-screen { height: 100%; box-sizing: border-box; display: grid; align-content: center; justify-items: center; gap: var(--wk-space-4); padding: var(--wk-space-6); text-align: center; background: var(--wk-ground); font-size: clamp(1.25rem, 2.4vw, 2rem); }
+.cg-own-screen > * { margin: 0; max-width: 60rem; }
+.cg-own-screen > h2 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.2; }
+.cg-own-screen-n { color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }

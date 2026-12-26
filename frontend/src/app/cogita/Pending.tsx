@@ -15,7 +15,8 @@
 import { useMemo, useState } from 'react';
 
 import { loadIntake, openIntakeKey } from '../forms/intake';
-import { loadReports, type Report } from './learn';
+import type { Report } from './learn';
+import { reports as reportsOf } from './worlds/cut/along';
 import { linkedOf } from './store';
 import { EntityPicker, entityNameTex, originPath, useAsync, useBusy, useCtx } from './ui';
 import { clipTex } from './texClip';
@@ -68,7 +69,7 @@ export function Pending({ onOpen }: { onOpen: (id: string) => void }) {
 
   const reports = useAsync(me === null || !writes ? null : async () => {
     const intake = await openIntakeKey(await loadIntake(lib.areaId), me.ring);
-    return loadReports(lib.libraryId, intake);
+    return reportsOf(lib, intake);
   }, [me, lib.libraryId, writes]);
 
   const flags = (reports ?? []).filter((r): r is Report => r.kind === 'flags');

@@ -50,8 +50,33 @@ function drop(step: number): void {
     if (owed === 0) return;
     const n = owed;
     owed = 0;
+    going += 1;
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', end);
+      window.clearTimeout(id);
+      going -= 1;
+      if (going === 0) for (const f of waiting.splice(0)) f();
+    };
+    const id = window.setTimeout(end, GOING_MS);
+    window.addEventListener('popstate', end);
     window.history.go(-n);
   });
+}
+
+/*
+ * 2026-12-26 — WHAT OPENS AFTER SOMETHING CLOSED WAITS FOR ITS WAY BACK: the history goes back a moment after `go`; a step laid in between
+ * would be the one it takes, and what has just opened would close again (the map that opens again at another thing, `WorldScreen.tsx`).
+ */
+const GOING_MS = 600;
+let going = 0;
+const waiting: (() => void)[] = [];
+
+/** Run `f` once the steps let go are out of the history (at once when none is on its way). */
+export function afterStepsBack(f: () => void): void {
+  if (going === 0) f(); else waiting.push(f);
 }
 
 /*

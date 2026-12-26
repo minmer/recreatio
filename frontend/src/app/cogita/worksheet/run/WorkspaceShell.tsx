@@ -33,7 +33,7 @@ import { usesBench } from '../bench/benchSheet';
 import { planStandings } from '../../workspace/taskLevels';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
 import { resourceAvailability, type Availability } from '../../workspace/workspaceGraph';
-import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
+import { readWorkspaceState, requiredOf, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
 import { assemblySections } from '../../workspace/workspaceGraph';
 import { placeCard, positionAssembly, readAssembly } from '../../workspace/workspaceEvidence';
 import { materialLookupFrom, withMaterials } from '../../workspace/workspaceLab';
@@ -73,6 +73,8 @@ export interface WorkspaceShellProps {
   readonly onAt?: (at: RunAt) => void;
   /** 2026-12-24 (MAP-USE-ORDER §8.2) — a free workshop (`WorksheetRunProps.workshop`): the learner's state is read, never written. */
   readonly workshop?: boolean;
+  /** 2026-12-26 — the place of the learner, for the teacher's desk (`WorksheetRunProps.onWhere`). */
+  readonly onWhere?: OnWhere;
 }
 
 /** Der Arbeitsraum zu einem Arkusz: aus dem gespeicherten Dokument (die neuen Schlüssel liest nur `readWorkspace`). */
@@ -122,7 +124,7 @@ function useOpenStore(ws: string, library: string, learner: Learner | null, keep
 /** A workshop writes nothing (MAP-USE-ORDER §8.2). */
 const KEEP_NOTHING = (): void => undefined;
 
-export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt, workshop: asWorkshop = false }: WorkspaceShellProps) {
+export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt, workshop: asWorkshop = false, onWhere }: WorkspaceShellProps) {
   const t = useT();
   const { lib, who, seat } = useCtx();
   /* In einer Bühne (Wybór nauki) oder auf der Leinwand der Zajęcia hat das Fenster schon sein „‹" — hier keines mehr. */
@@ -154,6 +156,16 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   /* 2026-12-26 — where every task stands (done / without help / without mistakes), and the whole */
   const standings = useMemo(() => (whole === null ? null : planStandings(whole, position, state.done)), [whole, position, state]);
   const at = routed ?? localAt;
+  const told = useRef(onWhere);
+  told.current = onWhere;
+  const place = useMemo(() => {
+    if (whole === null) return null;
+    const p = workspaceProgress(whole, state);
+    const required = requiredOf(whole);
+    const done = required.filter((id) => p.done.has(id)).length;
+    return { step: p.next ?? '', done: p.finished ? required.length : done, total: required.length, over: p.finished };
+  }, [whole, state]);
+  useEffect(() => { if (place !== null) told.current?.({ step: place.step, done: place.done, total: place.total, state: place.over ? 'done' : 'here' }); }, [place?.step, place?.done, place?.total, place?.over]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     2026-12-13 (L7) — die Stelle im Rollbereich je Ansicht: zurück aus einer Aufgabe steht die Karte/Liste wieder, wo sie war; eine neue
     Ansicht beginnt oben (im eigenen Rollbereich bei 0, im Fluss einer Seite mit dem Kopf des Raums sichtbar — nie mitten im Text).

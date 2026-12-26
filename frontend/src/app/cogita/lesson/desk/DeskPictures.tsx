@@ -6,7 +6,8 @@
  *
  * <code>
  *   the world map   small: a sign (a second map in WebGL would be too much for a phone); large: the map itself
- *   "Look to the front" (`follow-pupils`)   between questions the pupils' picture says so
+ *   "Look to the front" (`follow-pupils`)   between questions the pupils' picture says so (`pupilView`: the rule of the device itself)
+ *   on their own                           the big screen as it is; the pupils' picture is a sign, for everybody is somewhere else
  *   under 360 px    one picture, changed with a switch
  * </code>
  */
@@ -17,10 +18,11 @@ import { useT } from '../../../core/i18n';
 import { Segment } from '../../../ui/Segment';
 import { useWidth } from '../../../ui/useWidth';
 import { FollowScreen } from '../../follow/FollowScreen';
-import { followNow } from '../../follow/followModel';
+import { followNow, pupilView } from '../../follow/followModel';
+import { PupilFront } from '../../follow/PupilFront';
 import type { SessionRow } from '../../live';
 import type { Opened } from '../../sessionEvents';
-import { lessonNow } from '../lessonEvents';
+import { lessonNow, voteOpen } from '../lessonEvents';
 import { LessonPlay, LessonScreen } from '../LessonHost';
 import './desk.css';
 
@@ -44,18 +46,19 @@ export function DeskPictures({ session, opened, slots, title, there }: {
   const [only, setOnly] = useState<Which>('screen');
   const follow = followNow(opened);
   const now = lessonNow(opened);
-  const asking = now.step !== null && now.vote !== null && (now.vote.kind === 'question' ? now.vote.q.step : now.vote.p.step) === now.step.step;
+  const pupil = follow.config === null ? 'lesson' : pupilView(follow, voteOpen(now), false);
   const onMap = follow.config !== null && (follow.content === 'map' || follow.content === 'none');
   const narrow = width > 0 && width < 344;
   const names: Record<Which, string> = { screen: t('cogitaDesk.desk.screen'), pupils: there > 0 ? t('cogitaDesk.desk.pupilsThere', { count: there }) : t('cogitaDesk.desk.pupils') };
   const sign = (text: string) => <p className="cg-desk-sign-card">{text}</p>;
   const inside = (which: Which): ReactNode => {
+    if (follow.content === 'own') return which === 'screen' ? <FollowScreen session={session} opened={opened} slots={slots} sent={NOTHING_SENT} onVote={null} projector /> : sign(t('cogitaFollow.desk.title'));
+    if (which === 'pupils' && pupil === 'front') return <PupilFront title={title} />;
     if (onMap) {
       if (follow.content === 'none') return sign(t('cogitaDesk.desk.wait'));
       return large === which && which === 'screen' ? <FollowScreen session={session} opened={opened} slots={slots} sent={NOTHING_SENT} onVote={null} projector /> : sign(t('cogitaDesk.desk.map'));
     }
     if (which === 'screen') return <LessonScreen opened={opened} title={title} />;
-    if (follow.pupils === 'front' && follow.config !== null && !asking) return sign(t('cogitaDesk.desk.front'));
     return <LessonPlay sessionId={session.sessionId} opened={opened} slots={slots} learner={null} sent={NOTHING_SENT} onVote={() => undefined} />;
   };
   const shown: readonly Which[] = large !== null ? [large] : narrow ? [only] : ['screen', 'pupils'];

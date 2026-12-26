@@ -54,7 +54,7 @@ public static class AiMcp
         "A reconstructed argument of a work: a field whose schema says \"structure\": \"up\" links a step to the step above it. Start at the leading question and call get_related with direction \"in\", fields [that field] and depth 3; continue with another call from every node at depth 3. If the result is truncated (at most 60 nodes per call), its edges still name the steps that did not fit: continue from those too. Order steps by the locator of their reference to the work. " +
         "Learning order in a knowledge base: a field whose schema says \"prerequisite\": \"up\" names what must be known first (\"down\": what builds on this); questions are entries of kind \"question\" whose \"form\" is the type of question, \"about\" what they test and \"needs\" what comes before them. " +
         "What steers learning in a knowledge base — card templates with their weights (tests), revisions, views, flows (in full), collections, anchors, forms, settings, how many cards each template makes, who reads it and the fixed map of every landscape view — comes from get_knowledge_setup, in the shape of the export \"recreatio.cogita.course\" (without entries, without learner progress). It is a snapshot built in the browser of someone who writes there (45 s after the last change while a tab is open, and right after an import): when SnapshotCurrent is false the base changed after it was made. " +
-        "Links between knowledge bases: a value \"@@historia:@historia/rewolucja\" (a field value, inside markup as [[words|@@historia:@…]], or a detour step's flow) points into ANOTHER knowledge base — the one whose lasting name (handle, get_knowledge_setup) is \"historia\"; the linking base lists such bases under worlds. They are offers to read on there, never prerequisites: they never count for order, knowness, landscape, goals or reviews of the linking base, and progress stays in the base where it happens. get_entry and get_related return them as links with crossBase = true, the target's collection name and state (ok / outside = that base is not shared with this access / broken = the target no longer exists); get_entry also accepts \"@@handle:@name\" as id, and search_entries searches several collections at once (collections). " +
+        "Links between knowledge bases: a value \"@@historia:@historia/rewolucja\" (a field value, inside markup as [[words|@@historia:@…]], or a detour step's flow) points into ANOTHER knowledge base — the one whose lasting name (handle, get_knowledge_setup) is \"historia\"; the linking base lists such bases under worlds. They bind in a field whose schema says \"prerequisite\": \"up\", in \"needs\" of a story, in the \"review\" phases of a laboratory (the learner must have that tower there first) and in \"covers\" of a question (a right answer proves that question there, too); everywhere else they are offers to read on. They never change the heights, order or groups of the linking base, and answers stay in the base where they are given. get_entry and get_related return them as links with crossBase = true (binds = true where they bind), the target's collection name and state (ok / outside = no base of that name is shared with this access / broken = the target no longer exists there); get_entry also accepts \"@@handle:@name\" as id, and search_entries searches several collections at once (collections) or the worlds of a group (group). About a base that is not shared nothing is ever said, not even that it exists. " +
         "Tags of a world (knowledge base): reference fields with \"tag\": \"up\" name an entry's tags; a tag's own tag fields name its parent tags (a network with levels, a subtag may have several parents); get_knowledge_setup section \"tags\" lists every tag with its parents, level and the number of towers carrying it and below it — read it before tagging and reuse existing tags. " +
         "Feedback people left in the app on cards, questions and slides of a knowledge base (category good, wrong, answer, language, unclear, hard, easy, display or other, a comment, and the target with lasting names) is read with get_feedback — read it before preparing an update and say which items (by id) you addressed. " +
         "Stories (\"episodes\") have \"needs\" and \"introduces\" and are played as segments, as one recording with markers, or through a flow with \"use\": \"episode\" (\"self\" only alone, \"lesson\" only with a teacher): slides with sound, pictures and text in step with the recording, choices, optional questions, checkpoints — read or listened to; such a flow is no tower path and no line on the map. How to write a good one: get_import_format guide-stories part 12; the keys: knowledge-base, section „Odcinki na przebiegach i media na slajdach”; a short example: example-story; as a presentation page (a flow with \"look\": \"scenes\", \"presentation\": \"<page>\"): example-story-page. A question about the story's own case has \"scope\": \"narrative\" and \"owner\" and stands in the \"group\" of a base question (guide-layers; a complete course: example-layers). Recordings and pictures are optional: declare them in \"media\" (\"package\" = the file name), the owner attaches the files later in the JSON import or as a ZIP. " +
@@ -206,12 +206,12 @@ public sealed partial class AiMcpTools
     public sealed record SearchResult(string? Query, string Match, int Total, int Offset, int Limit, int? NextOffset, IReadOnlyList<SearchHit> Results, string? Note);
     /*
       2026-11-05 (Prompt 24) — CollectionId/Collection: in welchem Zbiór das Ziel liegt (bei einem Verweis in eine andere Baza: wie
-      sie heisst). CrossBase: ein Verweis „@@name:@ziel" in eine ANDERE Baza wiedzy — ein Angebot, nie eine Voraussetzung; State:
-      ok, outside (diese Baza ist mit diesem Zugang nicht geteilt) oder broken (das Ziel gibt es dort nicht mehr); Label: der
-      eigene Wortlaut aus dem Zapis.
+      sie heisst). CrossBase: ein Verweis „@@name:@ziel" in eine ANDERE Baza wiedzy; State: ok, outside (unter diesem Namen ist mit
+      diesem Zugang keine Baza geteilt) oder broken (das Ziel gibt es dort nicht mehr); Label: der eigene Wortlaut aus dem Zapis.
+      2026-12-26 — Binds: true, wenn er bindet (Voraussetzung oder "covers"); sonst fehlt es (ein Angebot).
     */
     public sealed record LinkInfo(string Field, string Id, string? Title, string? Kind, string? Locator, bool Outside, string? Url, string? Ref = null,
-        string? CollectionId = null, string? Collection = null, bool CrossBase = false, string? State = null, string? Label = null);
+        string? CollectionId = null, string? Collection = null, bool CrossBase = false, string? State = null, string? Label = null, bool? Binds = null);
     public sealed record EntryResult(
         string Id, string Title, string Kind, string KindId, IReadOnlyList<string> Kinds, string? Type, string? Key, string? Tell,
         string Collection, string CollectionId, string Part, string Area, string? UpdatedAt, string Url,
@@ -232,8 +232,8 @@ public sealed partial class AiMcpTools
     public sealed record TextSearchResult(string Query, int Total, int Offset, int Limit, int? NextOffset, IReadOnlyList<TextHit> Results, string? Note,
         int? TextsSearched = null, int? TextsTotal = null, int? ContinueFromText = null, IReadOnlyList<string>? NotReadable = null);
     public sealed record RelatedNode(string Id, string Title, string Kind, string? Type, string Collection, string Url, int Depth, string? Text, JsonObject? Data, string? CollectionId = null);
-    /* 2026-11-05 (Prompt 24) — CrossBase: die Kante ist ein Verweis in eine andere Baza wiedzy (ein Angebot, nie eine Voraussetzung). */
-    public sealed record RelatedEdge(string From, string To, string Field, string? Locator, bool CrossBase = false);
+    /* 2026-11-05 (Prompt 24) — CrossBase: die Kante ist ein Verweis in eine andere Baza wiedzy; 2026-12-26 — Binds: true, wenn er bindet, sonst ein Angebot. */
+    public sealed record RelatedEdge(string From, string To, string Field, string? Locator, bool CrossBase = false, bool? Binds = null);
     public sealed record RelatedResult(string Root, IReadOnlyList<RelatedNode> Nodes, IReadOnlyList<RelatedEdge> Edges, int OutsideReferences, bool Truncated);
     public sealed record DocHit(string Id, string Title, string Url);
     public sealed record DocHits(IReadOnlyList<DocHit> Results);
@@ -294,18 +294,20 @@ public sealed partial class AiMcpTools
 
     /// <summary>
     /// 2026-11-05 (Prompt 24) — EIN VERWEIS IN EINE ANDERE BAZA als Link: das Ziel mit seinem Titel und der Baza, in der es liegt
-    /// (Id: seine Kennung; eine Erzählung: ihr „@name"); Ref: der Verweis, wie er geschrieben steht. Nicht geteilt oder zerwany:
-    /// nur der Name der Baza, den die verweisende selbst trägt — nichts über das Ziel.
+    /// (Id: seine Kennung; eine Erzählung: ihr „@name"); Ref: der Verweis, wie er geschrieben steht. Zerwany:
+    /// nur die Baza. Nicht geteilt oder unbekannt: nur der Verweis selbst (2026-12-26: auch nicht der Name, den die verweisende für sie trägt).
     /// </summary>
     private static LinkInfo CrossLinkOf(AiAccess.Opened o, AiAccess.CrossTarget t) => t switch
     {
         { Item: AiAccess.Item to } => new LinkInfo(t.Cross.Field, to.Id, to.Title, to.KindName, null, false, o.Url(to), t.Cross.Text,
-            Ids.ToText(to.From.LibraryId), to.From.Name, true, "ok", t.Cross.Label),
+            Ids.ToText(to.From.LibraryId), to.From.Name, true, "ok", t.Cross.Label, BindsOf(t)),
         { FlowRef: string fr } => new LinkInfo(t.Cross.Field, fr, t.FlowName, "flow", null, false, null, t.Cross.Text,
-            t.World.LibraryId is Guid g ? Ids.ToText(g) : null, t.World.Name, true, "ok", t.Cross.Label),
+            t.World.LibraryId is Guid g ? Ids.ToText(g) : null, t.World.Name, true, "ok", t.Cross.Label, BindsOf(t)),
         _ => new LinkInfo(t.Cross.Field, t.Cross.Text, null, null, null, true, null, t.Cross.Text,
-            t.World.LibraryId is Guid g ? Ids.ToText(g) : null, t.World.Name, true, t.State, t.Cross.Label)
+            t.World.LibraryId is Guid g ? Ids.ToText(g) : null, t.World.Name, true, t.State, t.Cross.Label, BindsOf(t))
     };
+
+    private static bool? BindsOf(AiAccess.CrossTarget t) => t.Cross.Binds ? true : null;
 
     /// <summary>2026-11-05 (Prompt 23, D7) — der bleibende Name eines Eintrags als „@name" (aus dem Import), sonst <c>null</c>.</summary>
     internal static string? RefOf(AiAccess.Item item) => string.IsNullOrWhiteSpace(item.Ref) ? null : "@" + item.Ref.TrimStart('@');
@@ -431,7 +433,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "search_entries", Title = "Szukaj wpisów", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Search or list entries. All words must occur (in title, key, kind or content); case and Polish letters do not matter; words of 1–2 characters count only as whole words, and entries where the words stand together (\"J 21\" in \"J 21,15-17\") come first. Without a query it lists everything in a stable order. Filter by collection (id, name, a knowledge base's lasting name such as \"historia\", or books/writing/knowledge/liturgy) — several at once with collections (or a comma-separated collection) — and kind (kind id or name, e.g. Komentarz, Cytat, Kazanie). Page with offset/limit until nextOffset is null.")]
+    [Description("Search or list entries. All words must occur (in title, key, kind or content); case and Polish letters do not matter; words of 1–2 characters count only as whole words, and entries where the words stand together (\"J 21\" in \"J 21,15-17\") come first. Without a query it lists everything in a stable order. Filter by collection (id, name, a knowledge base's lasting name such as \"historia\", or books/writing/knowledge/liturgy) — several at once with collections (or a comma-separated collection) — or by a group of worlds (group: its id or name, get_knowledge_setup), and kind (kind id or name, e.g. Komentarz, Cytat, Kazanie). Page with offset/limit until nextOffset is null.")]
     public static async Task<SearchResult> SearchEntries(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Words to find; empty to list all.")] string? query = null,
@@ -441,17 +443,18 @@ public sealed partial class AiMcpTools
         [Description("How many results to skip.")] int offset = 0,
         [Description("Also return each entry's full data as stored, with the lasting names (\"@…\") of the entries its ids name (names: id → \"@name\") — read a whole kind (e.g. kind=question) in a few pages of up to 200 (default false).")] bool includeData = false,
         [Description("Several collections at once (each an id, name, lasting name or part), e.g. [\"fizyka\", \"historia\"] — results from all of them, each hit names its collection.")] string[]? collections = null,
+        [Description("Only the knowledge bases that say they belong to this group of worlds (its id or name, as get_knowledge_setup lists it) — among those shared with this access.")] string? group = null,
         CancellationToken cancellationToken = default)
     {
         using var o = await OpenAsync(http, db, config, cancellationToken);
-        return SearchOf(o, query, collection, collections, kind, limit, offset, includeData);
+        return SearchOf(o, query, collection, collections, kind, limit, offset, includeData, group);
     }
 
     /// <summary>
     /// 2026-11-05 (Prompt 24) — der Kern von <c>search_entries</c> (ohne Link prüfbar): ein Zbiór oder mehrere — <c>collections</c>,
     /// oder <c>collection</c> mit Kommas, wenn er als Ganzes keinen Zbiór nennt.
     /// </summary>
-    public static SearchResult SearchOf(AiAccess.Opened o, string? query, string? collection, string[]? collections, string? kind, int limit, int offset, bool includeData)
+    public static SearchResult SearchOf(AiAccess.Opened o, string? query, string? collection, string[]? collections, string? kind, int limit, int offset, bool includeData, string? group = null)
     {
         limit = Math.Clamp(limit, 1, includeData ? 200 : 50);
         offset = Math.Max(0, offset);
@@ -464,7 +467,8 @@ public sealed partial class AiMcpTools
             wanted.AddRange(one || !whole.Contains(',') ? [whole] : whole.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
         if (collections is not null) wanted.AddRange(collections.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()));
-        var (found, all) = AiAccess.FindIn(o.Items, query, wanted, kind);
+        var members = string.IsNullOrWhiteSpace(group) ? null : GroupMembers(o, group);
+        var (found, all) = AiAccess.FindIn(members is null ? o.Items : o.Items.Where(i => members.Contains(i.From)), query, wanted, kind);
         var page = found.Skip(offset).Take(limit).Select(i => new SearchHit(i.Id, i.Title, i.KindName, i.TypeName, i.Key, i.From.Name, i.From.AreaName,
             AiAccess.Snippet(i.Plain, terms), o.Url(i), RefOf(i), includeData ? ObjectOf(i.Data) : null, includeData ? NamesOf(o, i) : null, Ids.ToText(i.From.LibraryId), i.State)).ToList();
         return new SearchResult(terms.Count == 0 ? null : query!.Trim(), terms.Count == 0 ? "list" : all ? "all words" : "some words (nothing had all of them)",
@@ -473,7 +477,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "get_entry", Title = "Wpis", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("One complete entry by id, citation key, lasting name (\"@bosko/turyn\", also \"@<id>\") or a reference into another knowledge base (\"@@historia:@historia/rewolucja\"): its data exactly as stored (references are ids), its lasting name (ref) and the lasting names of the ids in its data (names: id → \"@name\" — the same names as get_knowledge_setup and the import), the meaning of its fields (schema: by default only the fields that have a value in this entry; schema = \"full\" for every field of its kinds, \"none\" to leave it out — get_schema has all kinds), its outgoing references with the field they come from and their locator (links, each with its ref and collection), the entries that refer to it (linkedFrom), and a readable text rendering with titles in place of ids. Links with crossBase = true point into ANOTHER knowledge base (value \"@@handle:@name\"): offers to read on there, never prerequisites — collection names that base, state is ok, outside (that base is not shared with this access) or broken (the target no longer exists there). In Library and Scriptorium, state says whether the entry is finished (\"finished\": on the shelf) or still being built (\"building\": in the workshop — a draft of a new version, a text not yet ready).")]
+    [Description("One complete entry by id, citation key, lasting name (\"@bosko/turyn\", also \"@<id>\") or a reference into another knowledge base (\"@@historia:@historia/rewolucja\"): its data exactly as stored (references are ids), its lasting name (ref) and the lasting names of the ids in its data (names: id → \"@name\" — the same names as get_knowledge_setup and the import), the meaning of its fields (schema: by default only the fields that have a value in this entry; schema = \"full\" for every field of its kinds, \"none\" to leave it out — get_schema has all kinds), its outgoing references with the field they come from and their locator (links, each with its ref and collection), the entries that refer to it (linkedFrom), and a readable text rendering with titles in place of ids. Links with crossBase = true point into ANOTHER knowledge base (value \"@@handle:@name\"): with binds = true the target there is needed first (a field with \"prerequisite\": \"up\") or proved by a right answer (\"covers\"), otherwise it is an offer to read on — collection names that base, state is ok, outside (no base of that name is shared with this access; nothing more is said about it) or broken (the target no longer exists there). In Library and Scriptorium, state says whether the entry is finished (\"finished\": on the shelf) or still being built (\"building\": in the workshop — a draft of a new version, a text not yet ready).")]
     public static async Task<EntryResult> GetEntry(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Entry id (UUID), citation key, lasting name (\"@name\") or \"@@base:@name\".")] string id,
@@ -494,14 +498,14 @@ public sealed partial class AiMcpTools
             [.. o.LinksOf(item).Select(l => LinkOf(o, l)), .. o.CrossLinksOf(item).Select(t => CrossLinkOf(o, t))],
             [.. o.Backlinks(item).Take(100).Select(b => new LinkInfo(b.Link.Field, b.From.Id, b.From.Title, b.From.KindName, b.Link.Locator, false, o.Url(b.From), RefOf(b.From), Ids.ToText(b.From.From.LibraryId), b.From.From.Name)),
              .. o.CrossBacklinks(item).Take(100).Select(b => new LinkInfo(b.Target.Cross.Field, b.From.Id, b.From.Title, b.From.KindName, null, false, o.Url(b.From), RefOf(b.From),
-                 Ids.ToText(b.From.From.LibraryId), b.From.From.Name, true, "ok", b.Target.Cross.Label))],
+                 Ids.ToText(b.From.From.LibraryId), b.From.From.Name, true, "ok", b.Target.Cross.Label, BindsOf(b.Target)))],
             AiAccess.Render(item, o),
             o.Texts.Where(t => t.Work == item.Id).Select(t => new TextRef(t.Id, t.From.Name, t.Parts.Count, t.Parts.Sum(x => x.Words))).ToList(),
             RefOf(item), NamesOf(o, item), item.State);
     }
 
     [McpServerTool(Name = "get_related", Title = "Powiązane wpisy", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Follow references from an entry to reconstruct a network, e.g. a comment with its grounds and objections and theirs in turn. Breadth-first up to depth 1–3; direction out (what it refers to), in (what refers to it) or both; optionally only some fields (e.g. [\"grounds\", \"objections\"]). Returns nodes with their readable text and collection, and the edges with field and locator. References into other knowledge bases (\"@@base:@name\") are followed too when that base is shared — such edges have crossBase = true (offers, never prerequisites). References outside the authorization are only counted.")]
+    [Description("Follow references from an entry to reconstruct a network, e.g. a comment with its grounds and objections and theirs in turn. Breadth-first up to depth 1–3; direction out (what it refers to), in (what refers to it) or both; optionally only some fields (e.g. [\"grounds\", \"objections\"]). Returns nodes with their readable text and collection, and the edges with field and locator. References into other knowledge bases (\"@@base:@name\") are followed too when that base is shared — such edges have crossBase = true (they bind only in a field with \"prerequisite\": \"up\", in a story's \"needs\" and in \"covers\", then binds = true; elsewhere they are offers). References outside the authorization are only counted.")]
     public static async Task<RelatedResult> GetRelated(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Entry id (UUID), citation key, lasting name or \"@@base:@name\" to start from.")] string id,
@@ -549,7 +553,7 @@ public sealed partial class AiMcpTools
                 {
                     if (only is not null && !only.Contains(t.Cross.Field)) continue;
                     if (t.Item is not AiAccess.Item to) { outside++; continue; }
-                    steps.Add((to, new RelatedEdge(at.Id, to.Id, t.Cross.Field, null, true)));
+                    steps.Add((to, new RelatedEdge(at.Id, to.Id, t.Cross.Field, null, true, BindsOf(t))));
                 }
             }
             if (inward)
@@ -562,7 +566,7 @@ public sealed partial class AiMcpTools
                 foreach (var (from, t) in o.CrossBacklinks(at))
                 {
                     if (only is not null && !only.Contains(t.Cross.Field)) continue;
-                    steps.Add((from, new RelatedEdge(from.Id, at.Id, t.Cross.Field, null, true)));
+                    steps.Add((from, new RelatedEdge(from.Id, at.Id, t.Cross.Field, null, true, BindsOf(t))));
                 }
             }
             foreach (var (to, edge) in steps)
@@ -843,13 +847,15 @@ public sealed partial class AiMcpTools
         string CollectionId, string Collection, string Area, string? SnapshotMadeAt, string? Readers,
         IReadOnlyList<SetupSection> Sections, string? Section, int Offset, int? NextOffset, bool Complete,
         JsonObject Document, JsonObject? Cards, string Note, bool SnapshotCurrent = true, string? ChangedAt = null, JsonArray? Landscapes = null,
-        string? Handle = null, IReadOnlyList<WorldInfo>? Worlds = null, JsonArray? Tags = null);
+        string? Handle = null, IReadOnlyList<WorldInfo>? Worlds = null, JsonArray? Tags = null,
+        /* 2026-12-26 — ihr Platz unter den anderen Bazy dieses Zugangs (AiMcp.Worlds.cs). */
+        IReadOnlyList<WorldGroupInfo>? Groups = null, SharedWorld? Home = null, IReadOnlyList<SharedWorld>? CameFrom = null, IReadOnlyList<SharedWorld>? MovedTo = null);
 
     /// <summary>
     /// 2026-11-05 (Prompt 24) — eine andere Baza, auf die diese verweist („worlds" ihrer Ustawienia): ihr Name in Verweisen
-    /// ("@@handle:@ziel"), ihre Kennung, wie sie heisst, und ob sie mit diesem Zugang geteilt ist (null: unbekannt).
+    /// ("@@handle:@ziel"), ihre Kennung und wie sie heisst. 2026-12-26: nicht geteilt — nur der Name aus dem Inhalt dieser Baza (Id und Name null).
     /// </summary>
-    public sealed record WorldInfo(string Handle, string Id, string Name, bool? Shared);
+    public sealed record WorldInfo(string Handle, string? Id, string? Name, bool? Shared);
 
     /// <summary>Wie viele Zeichen ein Ergebnis höchstens trägt — darüber kommt es abschnitts- und stückweise.</summary>
     public const int SetupBudget = 60_000;
@@ -886,7 +892,7 @@ public sealed partial class AiMcpTools
     /// </summary>
     public static readonly HashSet<string> Private = ["marks", "correctness", "knowness", "dueAt", "progress", "learners", "accountId", "answeredAt"];
     /* 2026-11-05 (Prompt 24) — dazu der bleibende Name der Baza (handle) und die Bazy, auf die sie verweist (worlds); 2026-12-04 die Wiedza wynikająca (implied). */
-    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "levelsSetup", "implied", "audience", "description"];
+    private static readonly HashSet<string> SettingsKept = ["ref", "sources", "dependencies", "tags", "motivation", "offline", "joinPage", "handle", "worlds", "groups", "levelsSetup", "implied", "audience", "description"];
 
     public static void Scrub(JsonNode? node, bool named = false)
     {
@@ -938,21 +944,31 @@ public sealed partial class AiMcpTools
             if (any.Part != "knowledge") throw new McpException($"not_found: „{any.Name}” to {AiAccess.PartLabel(any.Part)}, nie baza wiedzy — get_knowledge_setup czyta tylko bazy wiedzy.");
             p = any;
         }
-        return SetupOf(p, section, offset, id => o.Parts.Any(x => x.LibraryId == id));
+        return SetupOf(p, section, offset, o);
     }
 
     /// <summary>Der Kern von <c>get_knowledge_setup</c> — ohne Link und Netz prüfbar (<c>Api.Tests/AiAccessChecks.cs</c>).</summary>
-    public static KnowledgeSetupResult SetupOf(AiAccess.Snapshot p, string? section, int offset, Func<Guid, bool>? shared = null)
+    /// <param name="o">Der geöffnete Zugang: nur seine Bazy werden genannt; ohne ihn keine.</param>
+    public static KnowledgeSetupResult SetupOf(AiAccess.Snapshot p, string? section, int offset, AiAccess.Opened? o = null) =>
+        o is null ? SetupIn(p, section, offset, null) : SetupIn(p, section, offset, o) with
+        {
+            Groups = GroupsShown(o, p) is { Count: > 0 } groups ? groups : null,
+            Home = AiAccess.HomeOf(p) is Guid home && o.Shared(home) is AiAccess.Snapshot h ? SharedWorldOf(h) : null,
+            CameFrom = NullIfNone(o.SharedOf(p, "from").Select(SharedWorldOf).ToList()),
+            MovedTo = NullIfNone(o.SharedOf(p, "movedTo").Select(SharedWorldOf).ToList())
+        };
+
+    private static KnowledgeSetupResult SetupIn(AiAccess.Snapshot p, string? section, int offset, AiAccess.Opened? o)
     {
         /* 2026-11-05 (Prompt 24) — wie diese Baza in Verweisen heisst, und auf welche anderen sie verweist. */
         var handle = p.Handle;
-        var named = AiAccess.WorldsOf(p);
-        IReadOnlyList<WorldInfo>? worlds = named.Count == 0 ? null : named.Select(w => new WorldInfo(w.Handle, Ids.ToText(w.Id), w.Name, shared?.Invoke(w.Id))).ToList();
+        IReadOnlyList<WorldInfo>? worlds = o is not null && WorldsShown(o, p) is { Count: > 0 } shown ? shown : null;
         if (p.Setup.ValueKind != JsonValueKind.Object || !p.Setup.TryGetProperty("course", out var courseEl) || courseEl.ValueKind != JsonValueKind.Object)
             throw new McpException($"not_ready: odpis bazy „{p.Name}” powstał przed 2026-10-30 i nie niesie jeszcze ustawień nauki. Odświeży się po następnej zmianie w bazie albo po otwarciu panelu „Dostęp dla AI” przez kogoś, kto w niej pisze.");
 
         var course = JsonNode.Parse(courseEl.GetRawText())!.AsObject();
         Scrub(course);
+        OnlySharedNames(course, o);
         /* 2026-11-03 (H) — die feste Karte jedes Widoku „landscape" (aus der Struktur allein; nichts vom Lernen). */
         var landscapes = p.Setup.TryGetProperty("landscapes", out var landEl) && landEl.ValueKind == JsonValueKind.Array ? JsonNode.Parse(landEl.GetRawText())!.AsArray() : null;
         if (landscapes is not null) Scrub(landscapes);
@@ -968,7 +984,7 @@ public sealed partial class AiMcpTools
         JsonObject Header() => new() { ["format"] = course["format"]?.DeepClone(), ["version"] = course["version"]?.DeepClone(), ["name"] = course["name"]?.DeepClone() };
         /* 2026-11-03 — ein Odpis älter als die letzte Änderung sagt es, bevor jemand aus ihm schliesst, ein Import fehle. */
         var stale = p.Current ? "" : $"STALE SNAPSHOT: made at {p.MadeAt}, but the knowledge base changed after that (last change {p.ChangedAt}) — anything saved since is not visible here yet; the snapshot is rebuilt by the browser of someone who writes there (right after an import). ";
-        var about = stale + "Document = the knowledge base's export \"recreatio.cogita.course\" WITHOUT entities, in the same shape and with the same lasting names: \"@name\" is an entry's, kind's or document's name from an import (its \"ref\"), otherwise its id — compare with get_import_format knowledge-base. Flows come in full (graph, goals, unit, presentation). Read entries named by \"@…\" with get_entry (id = \"@name\"). Cards = how many cards each template makes now, counted with only the sources inside this authorization; problems = why some entries make none. Landscapes = the fixed world of each view in mode \"landscape\" (the same for every learner since it comes from structure alone): regions built from the prerequisite connections (groups of about 5–12 topics, level by level until 7–20 remain on top; a view with \"nest\" uses the owner's nodes), levels = how many region levels (0: the top shows topics), regions = {key, name, parent, level (1: it holds topics), topics (count), at [q, r] — its place on the map above}, topics = [q, r, \"@topic\", region key] — each topic's place on its region's map (axial hex grid; every map is a fan in front of the learner, distance = depth in the prerequisite chain on that level), top = the keys of the top level — no heights, no bands. A view with \"style\": \"world\" (the world map, guide-world-map) comes instead as {view, name, style: \"world\", home [x, y], places = [x, y, \"@place\", \"@block\" or null] in ground units (a pillar's radius is 28), lines = [{flow, name, stops, deepening, branches}], stations} — the positions every learner sees, no heights. Tags = the world's tags [{ref \"@tag\", name, parents [\"@tag\"], level (0: no parent; else the longest way from a top tag), towers (towers carrying the tag itself, with their block's tags), towersBelow (all towers below it across all levels)}] — a reference field with \"tag\": \"up\" sets them; read them before tagging and reuse them. Episodes (stories), worksheets (laboratories) and the classSessions of older worlds are layers over the same towers and question groups (guide-layers): they reference towers, groups (plain group names), slides, flows and questions by lasting names and never copy them; a question with \"scope\" narrative/worksheet/class and \"owner\" (shown in cards.scopes, also with these sections) counts for its group but is asked only in its owner; media items name their file in a ZIP package (\"package\"). An episode with \"flow\" is played through that flow (marked \"use\": \"episode\"; not a tower path, never a map line); cards.episodeMedia says per episode how many of its steps have audio and sync, which declared media still wait for their file (files are optional and attached later), the total duration and which media are named but not declared. Handle = this base's lasting name in references from other bases (\"@@handle:@name\"); worlds = the other knowledge bases it links to (handle, id, name, shared = whether that base is readable through this access) — such links are offers to read on there, never prerequisites, never part of this base's order, landscape, goals or reviews. No learner progress or answers are included. The snapshot is built in the browser of someone who writes in the base: 45 s after the last change while a tab is open (and right after an import); SnapshotCurrent = false means it is older than the last change.";
+        var about = stale + "Document = the knowledge base's export \"recreatio.cogita.course\" WITHOUT entities, in the same shape and with the same lasting names: \"@name\" is an entry's, kind's or document's name from an import (its \"ref\"), otherwise its id — compare with get_import_format knowledge-base. Flows come in full (graph, goals, unit, presentation). Read entries named by \"@…\" with get_entry (id = \"@name\"). Cards = how many cards each template makes now, counted with only the sources inside this authorization; problems = why some entries make none. Landscapes = the fixed world of each view in mode \"landscape\" (the same for every learner since it comes from structure alone): regions built from the prerequisite connections (groups of about 5–12 topics, level by level until 7–20 remain on top; a view with \"nest\" uses the owner's nodes), levels = how many region levels (0: the top shows topics), regions = {key, name, parent, level (1: it holds topics), topics (count), at [q, r] — its place on the map above}, topics = [q, r, \"@topic\", region key] — each topic's place on its region's map (axial hex grid; every map is a fan in front of the learner, distance = depth in the prerequisite chain on that level), top = the keys of the top level — no heights, no bands. A view with \"style\": \"world\" (the world map, guide-world-map) comes instead as {view, name, style: \"world\", home [x, y], places = [x, y, \"@place\", \"@block\" or null] in ground units (a pillar's radius is 28), lines = [{flow, name, stops, deepening, branches}], stations} — the positions every learner sees, no heights. Tags = the world's tags [{ref \"@tag\", name, parents [\"@tag\"], level (0: no parent; else the longest way from a top tag), towers (towers carrying the tag itself, with their block's tags), towersBelow (all towers below it across all levels)}] — a reference field with \"tag\": \"up\" sets them; read them before tagging and reuse them. Episodes (stories), worksheets (laboratories) and the classSessions of older worlds are layers over the same towers and question groups (guide-layers): they reference towers, groups (plain group names), slides, flows and questions by lasting names and never copy them; a question with \"scope\" narrative/worksheet/class and \"owner\" (shown in cards.scopes, also with these sections) counts for its group but is asked only in its owner; media items name their file in a ZIP package (\"package\"). An episode with \"flow\" is played through that flow (marked \"use\": \"episode\"; not a tower path, never a map line); cards.episodeMedia says per episode how many of its steps have audio and sync, which declared media still wait for their file (files are optional and attached later), the total duration and which media are named but not declared. Handle = this base's lasting name in references from other bases (\"@@handle:@name\"); worlds = the other knowledge bases it links to (handle, id, name); shared = false: under that handle no base is shared with this access, and nothing more is said about it. Such a link binds in a field with \"prerequisite\": \"up\", in \"needs\" of a story, in the \"review\" phases of a laboratory and in \"covers\" of a question; elsewhere it is an offer; it never changes this base's heights, order or groups. Groups = the groups of worlds this base says it belongs to, with their members among the bases shared with this access; home = the base this one is an addition to; cameFrom / movedTo = the worlds it was cut from, and those that parts of it went to (a reference to such a part leads on there) — each only when that base is shared too. A home never says that others add to it. In settings, worlds lists only the shared ones: an import adds to the list and takes nothing away. No learner progress or answers are included. The snapshot is built in the browser of someone who writes in the base: 45 s after the last change while a tab is open (and right after an import); SnapshotCurrent = false means it is older than the last change.";
 
         if (string.IsNullOrWhiteSpace(section))
         {

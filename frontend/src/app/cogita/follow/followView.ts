@@ -10,8 +10,9 @@ import type { FollowMapState, FollowRun } from './followModel';
 /**
  * `explore` (2026-12-07, „selbst erkunden"): die Karte wird nur dorthin GESTELLT (Kamera, Gewähltes, Modus — bei jeder neuen Meldung
  * der Lehrerin), bleibt aber die eigene: bedienbar, mit dem eigenen Fortschritt.
+ * `loose` (2026-12-26, COGITA-ORDER F4): the teacher's map, but this pupil moves and enlarges it on the own device — still no buttons.
  */
-interface FollowView { readonly map: FollowMapState | null; readonly explore?: boolean; readonly run?: FollowRun | null }
+interface FollowView { readonly map: FollowMapState | null; readonly explore?: boolean; readonly loose?: boolean; readonly run?: FollowRun | null }
 
 export const FollowViewContext = createContext<FollowView | null>(null);
 export const useFollowView = (): FollowView | null => useContext(FollowViewContext);

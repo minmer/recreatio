@@ -58,7 +58,8 @@
     "problemNoClass": "The teacher is leading, but this link does not hold the class key (it was not made with the class link). Ask the teacher for a new link to the class.",
     "bannerExplore": "Explore on your own — the teacher placed you here",
     "lookBack": "Back to the teacher",
-    "bannerPath": "On your own from the teacher’s slide — go forward and back as you like"
+    "bannerPath": "On your own from the teacher’s slide — go forward and back as you like",
+    "roomSending": "your answer is on its way…"
   },
   "console": {
     "start": "Lead the class live",
@@ -86,5 +87,64 @@
     "endSays": "Every device leaves it; the students go back to where they were.",
     "takeAsk": "Lead “{name}” from here?",
     "takeSays": "It is being led from another device right now. That device stops sending and shows that it is led from elsewhere."
-  }
+  },
+  "front": {
+    "look": "Look to the front",
+    "says": "When a question comes, it appears here by itself.",
+    "show": "Show it here",
+    "followAgain": "Follow the teacher again",
+    "moveMyself": "Move the map myself",
+    "right": "Your answer was right.",
+    "partly": "Your answer was partly right.",
+    "wrong": "Your answer was not right."
+  },
+  "zoom": {
+    "larger": "Larger",
+    "smaller": "Smaller",
+    "large": "Enlarged – move it by scrolling"
+  },
+  "own": {
+    "banner": "On your own – at your own pace",
+    "done": "You are done. Wait for the others, or look through it once more.",
+    "shut": "You closed it. Your place is kept.",
+    "open": "Open it again",
+    "failed": "Your progress could not be loaded. Nothing is lost.",
+    "again": "Try again",
+    "missing": "This cannot be opened on this device. Tell your teacher.",
+    "screen": "On your own",
+    "screenDone": {
+      "one": "{done} of {count} is done",
+      "other": "{done} of {count} are done"
+    }
+  },
+  "desk": {
+    "title": "On their own",
+    "says": "Each one goes on at their own pace. Who has begun already goes on at their own place.",
+    "on": "The class is working on its own:",
+    "again": "Go on: {name}",
+    "here": "This story, from this step",
+    "start": "This story, from the beginning",
+    "path": "This path, from this step",
+    "pathStart": "This path, from the beginning",
+    "labs": "Laboratories for this step",
+    "arenas": "Conquer a tower",
+    "more": "Something else",
+    "stories": "Stories",
+    "otherLabs": "Laboratories",
+    "nothing": "There is nothing here that could be done alone.",
+    "back": "Back to the front",
+    "backSays": "Everybody sees the big screen again. All keep their places.",
+    "counts": "{done} done · {here} on the way · {none} not begun",
+    "nobody": "Nobody has joined yet.",
+    "away": "away",
+    "notBegun": "not begun",
+    "finished": "done",
+    "ofSteps": "{done} of {total}",
+    "step": "on the way",
+    "showStep": "Show this step: {name}",
+    "hideStep": "Close this step: {name}",
+    "toFront": "Show this step at the front",
+    "answer": "Right answer:"
+  },
+  "teach": "Teach this story"
 }

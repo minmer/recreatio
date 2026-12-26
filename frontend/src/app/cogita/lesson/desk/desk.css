@@ -56,6 +56,25 @@
 .cg-desk-notes dt { font-weight: 600; }
 .cg-desk-notes dd { margin: 0; }
 
+/* On their own (DeskOwn.tsx, DeskWho.tsx): what they could do alone, and where each one is. One line for each, the name of the step under it. */
+.cg-own-choose { justify-items: stretch; }
+.cg-own-group { display: grid; gap: var(--wk-space-2); }
+.cg-own-group h4 { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); font-weight: 600; }
+.cg-own-now { justify-items: stretch; }
+.cg-who summary, .cg-own-more > summary { min-height: 2.75rem; display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); cursor: pointer; list-style: none; }
+.cg-who summary::-webkit-details-marker, .cg-own-more > summary::-webkit-details-marker { display: none; }
+.cg-who summary::after, .cg-own-more > summary::after { content: '▾'; color: var(--wk-ink-2); }
+.cg-who[open] summary::after, .cg-own-more[open] > summary::after { content: '▴'; }
+.cg-who ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.cg-who li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--wk-space-2); min-height: 2.75rem; border-top: 1px solid var(--wk-line); }
+.cg-who-sign { text-align: center; color: var(--wk-ink-2); }
+.cg-who .is-here .cg-who-sign { color: var(--wk-accent); }
+.cg-who .is-done .cg-who-sign { color: var(--wk-ok); }
+.cg-who-name { font-weight: 600; overflow-wrap: anywhere; }
+.cg-who-far { font-size: var(--wk-text-sm); color: var(--wk-ink-2); text-align: end; }
+.cg-who-step { grid-column: 2 / -1; display: flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--wk-ink); font: inherit; text-align: start; text-decoration: underline; text-decoration-color: var(--wk-line-strong, var(--wk-line)); text-underline-offset: 0.25em; cursor: pointer; }
+.cg-who-look { grid-column: 1 / -1; display: grid; gap: var(--wk-space-2); justify-items: start; margin-bottom: var(--wk-space-3); padding: var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); min-width: 0; }
+
 /* The steps. */
 .cg-desk-steps { list-style: none; margin: 0; padding: 0; display: grid; }
 .cg-desk-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border-bottom: 1px solid var(--wk-line); }

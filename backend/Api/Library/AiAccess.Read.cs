@@ -659,7 +659,8 @@ public static partial class AiAccess
             /* 2026-11-05 (Prompt 24) — erst die Verweise in andere Bazy (sonst läse WordsRef „@historia:…" als eigenen Schlüssel). */
             if (text.Contains("@@", StringComparison.Ordinal))
             {
-                if (CrossOf(text) is (string h, string r)) return $"→ {CrossTitle(o.Resolve(item.From, new CrossRef("", h, r, null)))}";
+                if (CrossOf(text) is (string h, string r))
+                    return $"→ {CrossTitle(o.CrossLinksOf(item).FirstOrDefault(t => t.Cross.Handle == h && t.Cross.Ref == r) ?? o.Resolve(item.From, new CrossRef("", h, r, null)))}";
                 text = CrossMarkupText(text, item.From, o);
             }
             text = EmbedRef.Replace(text, m => $"[osadzone: {Title(m.Groups[1].Value.Trim())}]");
@@ -749,13 +750,13 @@ public static partial class AiAccess
                 sb.Append("- ").Append(l.Field).Append(": ").Append(l.Outside ? "(poza tym dostępem)" : $"{Title(l.Id)} [{l.Id}]").Append(l.Locator is null ? "" : $", {l.Locator}").Append('\n');
             sb.Append('\n');
         }
-        /* 2026-11-05 (Prompt 24) — Angebote in anderen Bazy (nie Voraussetzungen), und wer aus anderen Bazy hierher verweist. */
+        /* 2026-11-05 (Prompt 24) — was in anderen Bazy steht: Angebote, 2026-12-26 auch Voraussetzungen („(wymagane)"); und wer aus anderen Bazy hierher verweist. */
         var cross = o.CrossLinksOf(item);
         if (cross.Count > 0)
         {
-            sb.Append("## W innych światach (oferty, nie wymagania)\n");
+            sb.Append("## W innych światach\n");
             foreach (var t in cross)
-                sb.Append("- ").Append(t.Cross.Field).Append(": ").Append(CrossTitle(t)).Append(t.Item is Item to ? $" [{to.Id}]" : t.FlowRef is string fr ? $" [{fr}]" : "").Append(" — ").Append(t.Cross.Text).Append('\n');
+                sb.Append("- ").Append(t.Cross.Field).Append(": ").Append(CrossTitle(t)).Append(t.Item is Item to ? $" [{to.Id}]" : t.FlowRef is string fr ? $" [{fr}]" : "").Append(t.Cross.Binds ? " (wymagane)" : "").Append(" — ").Append(t.Cross.Text).Append('\n');
             sb.Append('\n');
         }
         var crossBack = o.CrossBacklinks(item);

@@ -125,12 +125,12 @@ check('1 the tries in all three languages (Polish plurals)', [words.de['tries.wo
   const region = { kind: 'region', region: 'r:ojcowie' };
   const needNew = M.challengeNeed(w, fresh, region);
   const boxNew = M.challengeBox(de, needNew, 'region');
-  check('2 all new: the honest line and the two buttons (Herausfordern, Kennenlernen)', [boxNew.line, boxNew.buttons.map((b) => b.label)], ['Hier ist noch alles neu. Kennst du es schon? Dann zeig es.', ['Herausfordern', 'Kennenlernen']]);
+  check('2 all new: the honest line and the two buttons, named like the tiles (Erobern, Lehr mich)', [boxNew.line, boxNew.buttons.map((b) => b.label)], ['Hier ist noch alles neu. Kennst du es schon? Dann zeig es.', ['Erobern', 'Lehr mich']]);
   check('2 … it counts every question of the region', [needNew.missing, needNew.all], [9, 9]);
   const part = M.stateOf(mw, ['g:a1', 'g:a2', 'g:i1'], now);
   const needPart = M.challengeNeed(w, part, region);
   const boxPart = M.challengeBox(de, needPart, 'region');
-  check('2 partly known: how much is still open, "Kennenlernen" still beside it', [needPart.missing < needPart.all, /^Noch \d+ von \d+ Fragen sind offen/.test(boxPart.line), boxPart.buttons.map((b) => b.key)], [true, true, ['challenge', 'getToKnow']]);
+  check('2 partly known: how much is still open, "Lehr mich" still beside it', [needPart.missing < needPart.all, /^Noch \d+ von \d+ Fragen sind offen/.test(boxPart.line), boxPart.buttons.map((b) => b.key)], [true, true, ['challenge', 'getToKnow']]);
   /* 2026-12-24: a region with one tower won and the rest untouched is NOT "all new" — the line counts every question of the region. */
   const oneWon = M.stateOf(mw, ['g:a1', 'g:a2'], now);
   const needOne = M.challengeNeed(w, oneWon, region);
@@ -138,9 +138,9 @@ check('1 the tries in all three languages (Polish plurals)', [words.de['tries.wo
   check('2 one tower won, the others untouched: "Noch 7 von 9", never "alles neu"', [needOne.missing, needOne.all, boxOne.line.startsWith('Noch 7 von 9 Fragen sind offen')], [7, 9, true]);
   const all = M.stateOf(mw, ['g:a1', 'g:a2', 'g:i1', 'g:i2', 'g:j1', 'g:j2', 'g:j3', 'g:y1', 'g:y2'], now);
   const boxNone = M.challengeBox(de, M.challengeNeed(w, all, region), 'region');
-  check('2 nothing missing: says so, only "Kennenlernen" (no challenge to start)', [boxNone.line, boxNone.buttons.map((b) => b.key)], ['Hier fehlt nichts mehr.', ['getToKnow']]);
+  check('2 nothing missing: says so, only "Lehr mich" (no challenge to start)', [boxNone.line, boxNone.buttons.map((b) => b.key)], ['Hier fehlt nichts mehr.', ['getToKnow']]);
   const boxTower = M.challengeBox(pl, M.challengeNeed(w, fresh, { kind: 'tower', tower: 'jakub' }), 'tower', 2);
-  check('2 a tower with towers beneath: Podejmij wyzwanie, Z fundamentem, Poznaj', boxTower.buttons.map((b) => b.label), ['Podejmij wyzwanie', 'Z fundamentem', 'Poznaj']);
+  check('2 a tower with towers beneath: Zdobądź, Zdobądź kaskadowo, Naucz mnie', boxTower.buttons.map((b) => b.label), ['Zdobądź', 'Zdobądź kaskadowo', 'Naucz mnie']);
   check('2 the box above a tower: the number missing (de one/other, pl few/many)', [M.missingLine(de, 1), M.missingLine(de, 3), M.missingLine(pl, 3), M.missingLine(pl, 20)],
     ['Noch 1 Frage fehlt.', 'Noch 3 Fragen fehlen.', 'Brakuje jeszcze 3 pytań.', 'Brakuje jeszcze 20 pytań.']);
   const lock = M.personBox(de, { name: 'Rebeka', asks: ['g:i1', 'g:j2'] });

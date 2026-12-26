@@ -21,6 +21,7 @@ import { heldSeats, keyTextOf, recall } from '../seats/seatKeep';
 import type { SeatView } from '../seats/seatContext';
 import { answersArea, placeFor, seatPlaceFor } from './answersTo';
 import { Learner, targetOf, type Holder, type Target } from './learn';
+import { along, fromSign } from './worlds/cut/along';
 import type { CogitaLibrary } from './store';
 import { t } from '../core/i18n';
 
@@ -197,7 +198,9 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => { setFailed(null); setAttempt((n) => n + 1); }, []);
   const key = holder === null ? '' : holder.kind === 'role' ? holder.roleId : holder.kind === 'seat' ? holder.seatId : holder.id;
-  const whose = `${lib?.libraryId ?? ''}|${key}|${override ?? ''}`;
+  /* 2026-12-26 (4d) — a world that was cut or joined while it is open: its learner anew, with what he won before (`worlds/cut`). */
+  const came = fromSign(lib) + (lib?.parts === undefined ? '' : fromSign(lib.parts.home) + fromSign(lib.parts.addition));
+  const whose = `${lib?.libraryId ?? ''}|${key}|${override ?? ''}|${came}`;
   const both = lib?.parts === undefined ? null : lib;
   const asking = useRef(askArea);
   asking.current = askArea;
@@ -212,6 +215,8 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
         const joined = parts === undefined ? null : new (await import('./worlds/joinedLearner')).JoinedLearner(parts, holder);
         if (!alive) return;
         const made = joined ?? new Learner(lib.libraryId, holder, null);
+        if (joined === null) await along(made, lib);
+        if (!alive) return;
         const ask = asking.current;
         const where = async (from: From) => targetFor(parts?.addition ?? lib, holder, ask === undefined ? override : await ask(from) ?? override, from);
         if (parts !== undefined && joined !== null) {
@@ -235,7 +240,7 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     })();
     return () => { alive = false; off(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lib?.libraryId, both, key, override, attempt]);
+  }, [lib?.libraryId, both, key, override, attempt, came]);
   const learner = held !== null && held.key === whose && held.both === both ? held.learner : null;
   /* 2026-11-04 (Prompt 15) — was die Baza für alle einstellt (die Abstände), immer der jetzige Stand ihrer Ustawienia. */
   if (learner !== null && lib !== null) learner.areaSpacing = lib.settings().spacing;

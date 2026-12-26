@@ -1,0 +1,119 @@
+{
+  "title": "Lessons",
+  "lede": "Prepare a lesson at home. In class one tap starts it.",
+  "needAccount": "You need an account to prepare a lesson.",
+  "withCode": "Without a class, with a code to join",
+  "start": "Start",
+  "now": {
+    "title": "Running or stopped halfway",
+    "running": "running now",
+    "stopped": "stopped on {date}",
+    "end": "End it",
+    "endAsk": "End “{name}”?",
+    "endSays": "Nobody can go on with it after that. What the pupils have learned stays."
+  },
+  "prepared": {
+    "title": "Prepared",
+    "none": "Nothing is prepared yet. Choose a story below.",
+    "saved": "saved on {date}",
+    "open": "Open",
+    "more": "More: {name}",
+    "deleteAsk": "Delete the preparation “{name}”?",
+    "deleteSays": "Lessons that were started from it stay. The story stays too."
+  },
+  "stories": {
+    "title": "Stories to teach",
+    "none": "This base has no story to teach yet.",
+    "find": "Find a story",
+    "notFound": "No story has this name.",
+    "prepare": "Prepare"
+  },
+  "older": {
+    "title": "Older",
+    "says": "What was planned before this page. All of it still opens and plays.",
+    "plans": "Lesson plans: {class}",
+    "units": "Units: {class}",
+    "classSessions": "Class sessions",
+    "planner": "The plans saved here still open and play. A new lesson from a story is prepared under “Lessons”. A way through several towers can still be planned here."
+  },
+  "runs": {
+    "ask": "Another lesson is running",
+    "says": "“{name}” is running in {class}. It will be stopped where it stands, and you can go on with it later."
+  },
+  "card": {
+    "start": "Start: {name}",
+    "prepare": "Prepare a lesson"
+  },
+  "prepare": {
+    "title": "Prepare a lesson",
+    "gone": "This lesson is not here any more, or not for your classes.",
+    "name": "Name",
+    "whom": "For whom",
+    "choose": "Choose a class",
+    "classSays": "Saved for {class}. Everybody who leads this class finds it on their devices.",
+    "codeSays": "Pupils join with a code or a link when the lesson starts.",
+    "start": "Start the lesson",
+    "walk": "Go through it",
+    "save": "Save",
+    "notSaved": "Not saved yet.",
+    "saving": "Saving the change …",
+    "saved": "Saved. Changes are saved by themselves.",
+    "stories": "What is taught",
+    "earlier": "Earlier: {name}",
+    "drop": "Take out: {name}",
+    "beginsWith": "Begins with: {name}",
+    "add": "Add a story",
+    "addNone": "Choose a story",
+    "stepsSays": "A tap goes to the step and shows both sides of it. The small button leaves a step out.",
+    "more": "Votes, clock and what the class sees",
+    "world": "What {class} sees of the world",
+    "worldSays": "There you hide regions and towers or open them."
+  },
+  "ready": {
+    "all": "Ready to start",
+    "title": "Before you start",
+    "noFlow": "There are no steps to go through together. {list}",
+    "whom": "Choose for whom the lesson is.",
+    "question": "The question of this step is missing:",
+    "slide": "The slide of this step is missing:",
+    "media": "A picture or sound has no file yet:",
+    "long": "A lot of text for the big screen:",
+    "nobody": "Nobody is in {class} yet.",
+    "noWorld": "{class} does not see anything of the world yet.",
+    "needs": "It builds on: {list}.",
+    "noNotes": "Steps without notes:",
+    "more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
+    "toWorld": "Choose what the class sees",
+    "toProgress": "See what the class knows"
+  },
+  "go": {
+    "title": "Go through the lesson",
+    "says": "As in class, but only for you. Nothing is sent and nothing counts.",
+    "try": "Try it as a pupil.",
+    "nothingCounts": "Your answer does not count.",
+    "ways": "Which way do you want to see?",
+    "show": "Show the result",
+    "finish": "Done",
+    "leaveOut": "Leave this step out",
+    "putBack": "Do not leave it out",
+    "isLeft": "The class will not see this step.",
+    "beginHere": "Begin the story here",
+    "beginFirst": "Begin at the beginning",
+    "beginsHere": "The story begins with this step.",
+    "notesNew": "Write notes",
+    "notesChange": "Change the notes",
+    "notesDone": "Keep the notes"
+  },
+  "sheet": {
+    "print": "Print",
+    "forTeacher": "For the teacher",
+    "forPupils": "For the pupils",
+    "says": "The sheet for the teacher has the right answers and all notes. The sheet for the pupils has neither.",
+    "name": "Name:",
+    "back": "Back to the preparation",
+    "right": "right"
+  }
+}

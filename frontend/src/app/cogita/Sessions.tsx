@@ -62,6 +62,7 @@ import { TexText } from '../ui/tex/Tex';
 import { FollowScreen } from './follow/FollowScreen';
 import { FOLLOW_LEAD, followTab } from './follow/followHost';
 import { followNow } from './follow/followModel';
+import { useBigScreen } from './follow/bigScreen';
 import { myClasses } from './classes/classes';
 import type { ClassOf } from './classes/classModel';
 import { ClassRoster, sessionRosterFacts } from './classes/ClassRoster';
@@ -172,7 +173,8 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
   return (
     <div className="cg">
       {/* 2026-12-06 — das eine Formular jeder neuen Sitzung (`SessionForm.tsx`); „später": sie bleibt in der Liste und wartet. */}
-      {writes && me !== null && <NewSessionPanel key={forClass ?? ''} classes={classes} forClass={forClass} onMade={(id, open) => { setTick((n) => n + 1); if (open) go(id); }} />}
+      {/* 2026-12-26 — auch wer die Baza nur liest, aber eine Klasse führt: die Sitzung liegt im Bereich der Klasse (dort schreibt er), nie im Bereich der Baza. */}
+      {(writes || classes.length > 0) && me !== null && <NewSessionPanel key={`${forClass ?? ''}:${writes ? '' : classes.length}`} classes={classes} forClass={forClass} classOnly={!writes} onMade={(id, open) => { setTick((n) => n + 1); if (open) go(id); }} />}
       {rows === null ? <Loading label={t('cogitaViewsStats.sess.loading')} /> : rows.length === 0 ? <p className="wk-empty">{t('cogitaViewsStats.sess.none')}</p> : (
         <ul className="lib-list">
           {rows.map((s) => (
@@ -267,6 +269,8 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     await postEvents(session.sessionId, [{ eventId: newId(), kind: FOLLOW_LEAD, epoch, plain: JSON.stringify({ tab: followTab, at: Date.now() }) }]);
     poke();
   }, [epoch, session.sessionId, poke]);
+  /* 2026-12-26 (F4) — the big screen of a class says that it is open: then the pupils' devices say "Look to the front". */
+  useBigScreen(screen && inClass && (fresh ?? session).state === 'running' && ready, session.sessionId, epoch);
   const classLead = inClass ? last(raw.filter((e) => e.kind === FOLLOW_LEAD && e.plain !== null)) : undefined;
   const leadsLesson = !inClass ? leadsHere(raw, hostTab(), screen) : classLead === undefined || (() => { try { return (JSON.parse(classLead.plain!) as { tab?: unknown }).tab === followTab; } catch { return true; } })();
 
@@ -331,7 +335,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
             {link !== null && <><div className="cg-qr"><QrCode value={link} size={200} /></div><button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></>}
           </>
         ) })}
-        {...(roster === null ? {} : { who: roster })} />
+        {...(roster === null ? {} : { who: roster })} pulse={pulse} />
     );
   }
   const waits = lessonCfg !== null && !screen && row.state === 'paused';
@@ -361,7 +365,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
         : waits ? null
         : followCfg !== null && (screen || lessonCfg === null) ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
         : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={shownCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
-        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsLesson} onLead={inClass ? claimClass : claimLead} />)
+        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsLesson} onLead={inClass ? claimClass : claimLead} pulse={pulse} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />
         : <ResultsTable session={session} opened={opened} config={config} />}

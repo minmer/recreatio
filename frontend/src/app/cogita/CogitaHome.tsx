@@ -89,6 +89,8 @@ import './pointsHere/textsHereProvide';
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
 /* 2026-11-24 — der Przegląd: alle Folien und Fragen zum Durchgehen (`explore/Explore.tsx`). */
 const Explore = lazy(() => import('./explore/Explore').then((m) => ({ default: m.Explore })));
+/* 2026-12-26 (COGITA-ORDER F7) — Stunden: vorbereiten, beginnen, weitergehen. */
+const LessonsPage = lazy(() => import('./lesson/prepare/LessonsPage').then((m) => ({ default: m.LessonsPage })));
 const GraphicsTab = lazy(() => import('./GraphicsTab').then((m) => ({ default: m.GraphicsTab })));
 const ContestTab = lazy(() => import('./contest/ContestHost').then((m) => ({ default: m.ContestTab })));
 const ReviewsPage = lazy(() => import('./reviews/ReviewsPage').then((m) => ({ default: m.ReviewsPage })));
@@ -232,7 +234,8 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       )}
       {/* 2026-12-26 — `swiaty[/<grupa>]`: its group of worlds. */}
       {tab === 'swiaty' && <Suspense fallback={<Loading />}><WorldsPage trail={tail} learner={learning} /></Suspense>}
-      {/* 2026-12-26 — `lekcje[/<opowieść>]` (Lessons): the page of COGITA-ORDER package 6 comes here; until then `BUILT.lessons` (`menu.ts`) is false and the word leads to the first page. */}
+      {/* 2026-12-26 — `lekcje[/<opowieść>[/<przygotowana>]]` (Lessons, teacher mode): prepare a lesson, start it, go on (`lesson/prepare/`). */}
+      {tab === 'lekcje' && <Suspense fallback={<Loading />}><LessonsPage trail={tail} go={go} /></Suspense>}
       {/* 2026-10-27 — die Reihenfolge des Lernens: Ebenen von den Grundlagen her, was sitzt und was wartet. */}
       {tab === 'sciezka' && <LearningPath learner={learning} cards={cards ?? null} go={go} />}
       {/* 2026-11-26 — Grafiken, die mehrere Folien zeigen (mit Übergang, `slideGraphics.ts`). */}

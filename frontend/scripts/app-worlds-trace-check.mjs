@@ -107,8 +107,8 @@ const ok = (name) => { passed += 1; console.log(`ok   ${name}`); };
   const hidden = (x) => (ts.getCombinedModifierFlags(x) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
   const worked = (c) => c.members.filter((x) => (ts.isMethodDeclaration(x) || ts.isGetAccessorDeclaration(x)) && !hidden(x)).map((x) => x.name.getText());
   const learn = await source('learn.ts');
-  /* These only read the joined progress. */
-  const READS = ['marks', 'spacing'];
+  /* These only read the joined progress; `progress` itself is the picture made of both (`take`), never sent from there. */
+  const READS = ['marks', 'spacing', 'progress'];
   const inBase = worked(classOf(learn, 'Learner')), here = new Set(worked(classOf(await source('worlds/joinedLearner.ts'), 'JoinedLearner')));
   assert.deepEqual(inBase.filter((n) => !here.has(n) && !READS.includes(n)), [], 'a new method of Learner: decide in worlds/joinedLearner.ts to which base it writes');
   const fieldsOf = (sf, name) => { let out; const see = (n) => { if (ts.isInterfaceDeclaration(n) && n.name.text === name) out = n.members.map((x) => x.name.getText()); else ts.forEachChild(n, see); }; see(sf); return out ?? assert.fail(name); };

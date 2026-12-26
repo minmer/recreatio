@@ -1,0 +1,121 @@
+{
+  "title": "Lekcje",
+  "lede": "Przygotuj lekcję w domu. W klasie wystarczy jedno dotknięcie.",
+  "needAccount": "Do przygotowania lekcji potrzebne jest konto.",
+  "withCode": "Bez klasy, z kodem do dołączenia",
+  "start": "Zacznij",
+  "now": {
+    "title": "Trwa albo zatrzymana w połowie",
+    "running": "trwa teraz",
+    "stopped": "zatrzymana {date}",
+    "end": "Zakończ",
+    "endAsk": "Zakończyć „{name}”?",
+    "endSays": "Potem nikt nie będzie mógł jej kontynuować. To, czego uczniowie się nauczyli, zostaje."
+  },
+  "prepared": {
+    "title": "Przygotowane",
+    "none": "Nic jeszcze nie jest przygotowane. Wybierz opowieść poniżej.",
+    "saved": "zapisana {date}",
+    "open": "Otwórz",
+    "more": "Więcej: {name}",
+    "deleteAsk": "Usunąć przygotowanie „{name}”?",
+    "deleteSays": "Lekcje, które z niego powstały, zostają. Opowieść też zostaje."
+  },
+  "stories": {
+    "title": "Opowieści na lekcję",
+    "none": "W tej bazie nie ma jeszcze opowieści na lekcję.",
+    "find": "Szukaj opowieści",
+    "notFound": "Żadna opowieść tak się nie nazywa.",
+    "prepare": "Przygotuj"
+  },
+  "older": {
+    "title": "Starsze",
+    "says": "To, co zaplanowano przed tą stroną. Wszystko nadal się otwiera i działa.",
+    "plans": "Dawne plany lekcji: {class}",
+    "units": "Jednostki: {class}",
+    "classSessions": "Zajęcia",
+    "planner": "Zapisane tu plany nadal się otwierają i działają. Nową lekcję z opowieści przygotujesz w „Lekcjach”. Drogę przez kilka wież nadal można zaplanować tutaj."
+  },
+  "runs": {
+    "ask": "Trwa już inna lekcja",
+    "says": "„{name}” trwa teraz w klasie {class}. Zatrzyma się w miejscu, w którym jest, i możesz ją później kontynuować."
+  },
+  "card": {
+    "start": "Zacznij: {name}",
+    "prepare": "Przygotuj lekcję"
+  },
+  "prepare": {
+    "title": "Przygotuj lekcję",
+    "gone": "Tej lekcji już nie ma albo nie jest dla twoich klas.",
+    "name": "Nazwa",
+    "whom": "Dla kogo",
+    "choose": "Wybierz klasę",
+    "classSays": "Zapisywana dla: {class}. Kto prowadzi tę klasę, znajdzie ją na każdym swoim urządzeniu.",
+    "codeSays": "Uczniowie dołączą kodem albo linkiem, gdy lekcja się zacznie.",
+    "start": "Zacznij lekcję",
+    "walk": "Przejdź całą",
+    "save": "Zapisz",
+    "notSaved": "Jeszcze nie zapisano.",
+    "saving": "Zapisuję zmianę…",
+    "saved": "Zapisano. Zmiany zapisują się same.",
+    "stories": "Co będzie na lekcji",
+    "earlier": "Wcześniej: {name}",
+    "drop": "Usuń z lekcji: {name}",
+    "beginsWith": "Zaczyna się od: {name}",
+    "add": "Dodaj opowieść",
+    "addNone": "Wybierz opowieść",
+    "stepsSays": "Dotknięcie prowadzi do kroku i pokazuje obie jego strony. Mały przycisk pomija krok.",
+    "more": "Głosowania, zegar i co widzi klasa",
+    "world": "Co {class} widzi ze świata",
+    "worldSays": "Tam ukryjesz albo pokażesz regiony i wieże."
+  },
+  "ready": {
+    "all": "Gotowe",
+    "title": "Zanim zaczniesz",
+    "noFlow": "Nie ma kroków, które można przejść razem. {list}",
+    "whom": "Wybierz, dla kogo jest lekcja.",
+    "question": "Brakuje pytania w tym kroku:",
+    "slide": "Brakuje slajdu w tym kroku:",
+    "media": "Obraz albo dźwięk nie ma jeszcze pliku:",
+    "long": "Dużo tekstu na duży ekran:",
+    "nobody": "W klasie {class} nie ma jeszcze nikogo.",
+    "noWorld": "{class} nie widzi jeszcze nic ze świata.",
+    "needs": "Opiera się na: {list}.",
+    "noNotes": "Kroki bez notatek:",
+    "more": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    },
+    "toWorld": "Wybierz, co widzi klasa",
+    "toProgress": "Zobacz, co klasa już umie"
+  },
+  "go": {
+    "title": "Przejdź lekcję",
+    "says": "Jak w klasie, ale tylko dla ciebie. Nic nie jest wysyłane i nic się nie liczy.",
+    "try": "Odpowiedz jak uczeń.",
+    "nothingCounts": "Twoja odpowiedź się nie liczy.",
+    "ways": "Którą drogę chcesz zobaczyć?",
+    "show": "Pokaż wynik",
+    "finish": "Gotowe",
+    "leaveOut": "Pomiń ten krok",
+    "putBack": "Nie pomijaj",
+    "isLeft": "Klasa nie zobaczy tego kroku.",
+    "beginHere": "Zacznij opowieść tutaj",
+    "beginFirst": "Zacznij od początku",
+    "beginsHere": "Opowieść zaczyna się od tego kroku.",
+    "notesNew": "Napisz notatki",
+    "notesChange": "Zmień notatki",
+    "notesDone": "Zachowaj notatki"
+  },
+  "sheet": {
+    "print": "Drukuj",
+    "forTeacher": "Dla nauczyciela",
+    "forPupils": "Dla uczniów",
+    "says": "Na karcie dla nauczyciela są poprawne odpowiedzi i wszystkie notatki. Na karcie dla uczniów nie ma ani jednego, ani drugiego.",
+    "name": "Imię:",
+    "back": "Wróć do przygotowania",
+    "right": "poprawna"
+  }
+}

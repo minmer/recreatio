@@ -67,6 +67,9 @@ async function findLeadAreas(lib: CogitaLibrary): Promise<readonly LeadArea[]> {
 const AREA = (libraryId: string) => `recreatio:cogita:teach-area:${libraryId}`;
 const kept = (slot: string): string | null => { try { return localStorage.getItem(slot); } catch { return null; } };
 const keep = (slot: string, value: string | null) => { try { if (value === null) localStorage.removeItem(slot); else localStorage.setItem(slot, value); } catch { /* nur jetzt */ } };
+/** 2026-12-26 — the class chosen last, here or in a preparation (`prepare/`): both begin with it. */
+export const keptLeadArea = (libraryId: string): string | null => kept(AREA(libraryId));
+export const keepLeadArea = (libraryId: string, areaId: string): void => keep(AREA(libraryId), areaId);
 
 /* 2026-12-26 — die Wahl selbst steht in `teachChoice.ts`. */
 export { setTeachChoice, useTeachChoice };
@@ -224,8 +227,8 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
       {failed !== null && <p className="wk-error">{failed}</p>}
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={busy || picked.length === 0} onClick={() => void start()} data-class-lead-start="">{busy ? t('cogitaLesson.lead.starting') : t('cogitaLesson.lead.start')}</button>
-        {/* 2026-11-22 (I11) — eine längere Stunde: von einem Anfang zu diesem Turm, geplant (`LessonPlanner.tsx`). */}
-        {target.kind === 'place' && <a className="wk-btn wk-btn-line" href={href('klasy', where.areaId, 'plan', 'nowy', target.id)} onClick={onClose} data-class-lead-plan="">{t('cogitaLesson.plan.fromMap')}</a>}
+        {/* 2026-12-26 — a longer lesson is prepared on the page "Lessons" (`prepare/`); the old planner stands there under "Older". */}
+        <a className="wk-btn wk-btn-line" href={href('lekcje')} onClick={onClose} data-class-lead-prepare="">{t('cogitaLessons.card.prepare')}</a>
         <button type="button" className="wk-link-btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </div>

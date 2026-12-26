@@ -203,6 +203,8 @@ if (process.env.NO_BROWSER !== '1') {
     const bookLeave = async () => {
       if (!(await clickOn('[data-rg-ring]'))) return null;
       if (!(await api.until(`document.querySelector('[data-rg-book-leave]') !== null`, 3000))) return null;
+      /* the book slides in and its parts come: a tap at once would land beside the button on a busy machine */
+      await sleep(700);
       return api.eval(`document.querySelector('[data-rg-book-leave]').textContent`);
     };
     /** Out until the address is `want` (or `max` steps): `book` the map's way out, `esc` the key, `history` the browser's Back. */

@@ -10,6 +10,9 @@
  *   …/klasy/<klasse>/plan/<planung>/lekcja   2026-12-06 — die Stunde nach einem Plan mit Punkten führen (`PlanPoints.tsx`)
  * </code>
  *
+ * 2026-12-26 (COGITA-ORDER G) — eine Stunde wird jetzt auf der Seite „Stunden" vorbereitet (`prepare/`); dies hier steht unter „Älteres":
+ * jede gespeicherte Planung öffnet, spielt und lässt sich ändern wie zuvor. Neu geplant wird hier nur noch ein Weg durch Türme.
+ *
  * 2026-12-06 — dazu PUNKTE (Erkunden, Sitzung, die Teile als Stunde): ein Plan mit Punkten startet die Stunde Punkt für Punkt.
  */
 
@@ -22,7 +25,7 @@ import { TreePick, type TreeNode } from '../../ui/TreePick';
 import { ask } from '../../ui/dialogs';
 import { readFlow } from '../flow';
 import { useAsync, useCtx } from '../ui';
-import { createLesson, deletePlan, loadPlans, savePlan, type SavedPlan } from './lessonApi';
+import { createLesson, deletePlan, isOldPlan, loadPlans, savePlan, type SavedPlan } from './lessonApi';
 import {
   addItems, classState, knownFrom, lessonPartsOf, moveItem, planJson, planWarnings, readPlanDoc, removeItem, routeItems, runActive,
   setAsk, setSkip, TOWER_QUESTIONS_MAX, pathItem, towerItem, type LessonPlanDoc, type PlanItem, type PlanPoint, type PlanStart
@@ -60,15 +63,21 @@ export function LessonPlanner({ classAreaId, trail }: { classAreaId: string; tra
   if (pw === null) return <Loading label={t('cogitaLesson.plan.loading')} />;
 
   const back = <a className="wk-link-btn" href={href('klasy')}>‹ {t('cogitaLesson.plan.toClasses')}</a>;
+  /* 2026-12-26 — eine vorbereitete Stunde (ohne `plan`) steht auf der Seite „Stunden", nicht in dieser Liste. */
+  const old = plans?.filter(isOldPlan) ?? null;
   const sub = trail[0];
   if (sub === undefined) {
     return (
       <div className="cg cg-plan" data-plan-home={area.areaId}>
         {back}
+        <p className="cg-muted" data-plan-older="">{t('cogitaLessons.older.title')}</p>
         <h2 className="wk-h2">{t('cogitaLesson.plan.title', { name: area.name })}</h2>
-        <p className="wk-lede">{t('cogitaLesson.plan.lede')}</p>
-        <div className="wk-actions"><a className="wk-btn" href={href('klasy', area.areaId, 'plan', 'nowy')} data-plan-new=""><Icon name="plus" />{t('cogitaLesson.plan.new')}</a></div>
-        <SavedPlans plans={plans} pw={pw} areaId={area.areaId} areaName={area.name} onChanged={() => setTick((n) => n + 1)} />
+        <p className="wk-lede">{t('cogitaLessons.older.planner')}</p>
+        <div className="wk-actions">
+          <a className="wk-btn" href={href('lekcje')} data-plan-lessons="">{t('cogitaLessons.card.prepare')}</a>
+          <a className="wk-btn wk-btn-line" href={href('klasy', area.areaId, 'plan', 'nowy')} data-plan-new=""><Icon name="plus" />{t('cogitaLesson.plan.new')}</a>
+        </div>
+        <SavedPlans plans={old} pw={pw} areaId={area.areaId} areaName={area.name} onChanged={() => setTick((n) => n + 1)} />
       </div>
     );
   }

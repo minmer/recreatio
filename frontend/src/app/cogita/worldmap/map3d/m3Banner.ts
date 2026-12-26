@@ -8,7 +8,7 @@
  *             (`heldOfPlace`: fresh, soon, a few / some / many cards due)
  *   banner    a swallow-tailed cloth on a pole over the middle of the tower's top: the cloth in the held colour (`bannerColour`: the
  *             hues of the guardians' tones, `m3Guardians.toneHue` — green … yellow … orange), a pale rim round it (`bannerRim`: it reads
- *             on grass, sand and water, by day and by night), a pale knob on the pole; masterly (★): a gold star over the pole.
+ *             on grass, sand and water, by day and by night), a pale knob on the pole; masterly (★): a gold star over the pole; won, but not that yet: the same star pale and empty (`starOf`).
  *             World size by the tower's radius (BANNER_POLE, BANNER_W, BANNER_H), never smaller on the screen than BANNER_MIN_PX (like
  *             the names, it does not vanish when zoomed out). It stands still; W6 raises it (the flag's 0 → 1). 2026-12-26: close enough
  *             for figures it stands in its guardian's hand (`m3Guardians.IN_HAND`), one banner per tower either way
@@ -67,6 +67,17 @@ export function heldOfPlace(p: { readonly due: boolean; readonly dueShare: numbe
   if (p.due) return p.dueShare >= 0.5 ? 0.3 : p.dueShare >= 0.2 ? 0.42 : 0.55;
   return p.dot === 'yellow' ? 0.65 : 1;
 }
+
+/**
+ * 2026-12-26 (the owner: "there should be the star as something not reached yet, so that it is clear that something could be done") — THE
+ * STAR OVER THE BANNER: 'full' (gold) — the tower is fully won, a round with every question right the first time (`perfect`); 'open' (the
+ * same star, pale, only its outline) — won, but not that yet; null — nothing to reach (not won, a world without levels, a tower without
+ * questions). The tower's box says the same in words. The empty one shows from a pole of STAR_OPEN_PX on (smaller it is a speck).
+ */
+export type TowerStar = 'full' | 'open' | null;
+export const starOf = (p: { readonly conquered: boolean; readonly perfect: boolean; readonly levels: number; readonly total: number }): TowerStar =>
+  (p.perfect ? 'full' : p.conquered && p.levels > 0 && p.total > 0 ? 'open' : null);
+export const STAR_OPEN_PX = 22;
 
 /** How many times larger than its world size the banner is drawn so its pole keeps BANNER_MIN_PX (`unitsPerPx`: world units per px there). */
 export const bannerGrow = (pole: number, unitsPerPx: number, tier: M3Tier): number => Math.max(1, (BANNER_MIN_PX[tier] * unitsPerPx) / Math.max(1e-6, pole));

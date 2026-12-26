@@ -8,7 +8,13 @@
       "one": "“@@{handle}”: {count} reference in \"covers\" (e.g. {where}: {ref}) — a right answer here also counts for that question in the other world.",
       "other": "“@@{handle}”: {count} references in \"covers\" (e.g. {where}: {ref}) — a right answer here also counts for those questions in the other world."
     },
-    "down": "{where}: “{ref}” — a field with \"prerequisite\": \"down\" cannot point into another world, because this world would then decide what the other one needs. Say it there: in the tower that builds on this one, with a field \"prerequisite\": \"up\"."
+    "down": "{where}: “{ref}” — a field with \"prerequisite\": \"down\" cannot point into another world, because this world would then decide what the other one needs. Say it there: in the tower that builds on this one, with a field \"prerequisite\": \"up\".",
+    "notLooked": {
+      "one": "“@@{handle}”: {count} reference that binds could not be looked up with this access (e.g. {where}: {ref}). The app looks it up when the file is imported.",
+      "other": "“@@{handle}”: {count} references that bind could not be looked up with this access (e.g. {where}: {ref}). The app looks them up when the file is imported."
+    },
+    "readOnly": "Settings: {keys} only say where this world comes from and whose addition it is. An import changes nothing of that; it is done in the app (Set up → Settings).",
+    "groupsMax": "A world can belong to at most {max} groups; the rest of the list in the file is left out."
   },
   "check": {
     "missing": {

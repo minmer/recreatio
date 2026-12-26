@@ -116,6 +116,8 @@ if (findBrowser() === null) {
   };
 
   try {
+    /* ONLY=S6: only the two fingers (a quick look at `ui/pageZoom.ts`) */
+    if (process.env.ONLY !== 'S6') {
     /* -- S1 / S2: the grid at 1280×800 with a mouse --------------------------------------------------------------------------------- */
     console.log('grid · Widok (block + tall) · 1280×800');
     await open('mode=grid&kind=view');
@@ -206,6 +208,35 @@ if (findBrowser() === null) {
     };
     await phone(360, 740, true, 'grid-dark-360x740.png');
     await phone(390, 844, false, 'grid-light-390x844.png');
+
+    }
+    /* -- S6 (2026-12-26, owner): a page zoomed with two fingers is whole again when the map opens; on the stage nothing zooms it ------- */
+    console.log('grid · 390×844 · two fingers (ui/pageZoom.ts)');
+    await b.size(390, 844, true);
+    await open('mode=grid&kind=view');
+    const scale = () => b.eval('window.visualViewport.scale');
+    const pinch = async (x, y, by = 90) => {
+      await b.touch('touchStart', [[x - 8, y], [x + 8, y]]);
+      for (let i = 1; i <= 12; i += 1) { await b.touch('touchMove', [[x - 8 - (by * i) / 12, y], [x + 8 + (by * i) / 12, y]]); await b.sleep(20); }
+      await b.touch('touchEnd', []);
+      await b.sleep(250);
+    };
+    await pinch(195, 420);
+    const zoomed = await scale();
+    ok(zoomed > 1.2, 'S6: on the page itself two fingers still zoom (it is only a page there)', zoomed);
+    await b.eval(`document.querySelector('[data-world-start-go]').focus()`);
+    await b.key('Enter');
+    await b.eval(`document.querySelector('.wk-stage-layer .cg-wm-host') ?? document.querySelector('[data-world-start-go]').click()`);
+    const there = await b.until(`${ON_STAGE} && document.querySelector('.wk-stage-layer [data-world-gate="open"]') !== null`, 30000);
+    await b.sleep(700);
+    ok(there && Math.abs((await scale()) - 1) < 0.01, 'S6: the map opens on a whole page', await scale());
+    ok(await b.eval(`document.querySelector('meta[name="viewport"]').content.includes('maximum-scale') === false`), 'S6: the page may be zoomed again elsewhere (the viewport line is as it was)');
+    for (const sel of ['.rg-ring', '.rg-help', '.wk-stage-dock', '.rg-stage']) {
+      const m = await J(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return r.width < 20 || r.height < 10 ? null : { x: Math.max(30, Math.min(360, r.left + r.width / 2)), y: r.top + r.height / 2 }; })()`);
+      if (m === null) continue;
+      await pinch(m.x, m.y, 60);
+      ok(Math.abs((await scale()) - 1) < 0.01, `S6: two fingers on ${sel} of the stage leave the page whole`, await scale());
+    }
 
     const problems = b.problems.filter((p) => p.startsWith('exception') || p.startsWith('eval'));
     ok(problems.length === 0, 'no exception on the page', problems.slice(0, 5));

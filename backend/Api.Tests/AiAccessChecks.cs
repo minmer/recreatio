@@ -593,11 +593,14 @@ internal static class AiAccessChecks
             "worlds: a story (flow) of the other base is a target too");
         check(entry.Links.Any(l => l is { CrossBase: true, State: "broken", Outside: true, Collection: "Historia", Title: null, Label: "spór" }),
             "worlds: a target that no longer exists in a shared base is broken — nothing invented");
-        check(entry.Links.Any(l => l is { CrossBase: true, State: "outside", Collection: "Chemia", Title: null, Url: null } && l.CollectionId == che)
-            && entry.Links.Any(l => l is { CrossBase: true, State: "outside", Collection: null, Ref: "@@sztuka:@sztuka/obraz" }),
-            "worlds: a base not shared with this access is only named (as the linking base names it); an unknown name is outside without a name");
+        /* 2026-12-26 — bis dahin stand hier der Name, den die verweisende Baza für „Chemia" trägt, und deren Kennung. */
+        var chemia = entry.Links.Single(l => l.Ref == "@@chemia:@chemia/atom");
+        var sztuka = entry.Links.Single(l => l.Ref == "@@sztuka:@sztuka/obraz");
+        check(chemia is { CrossBase: true, State: "outside", Outside: true, Collection: null, CollectionId: null, Title: null, Url: null }
+            && sztuka is { CrossBase: true, State: "outside", Outside: true, Collection: null, CollectionId: null, Title: null, Url: null },
+            "worlds: a base not shared with this access and a name nobody has read the same: only the reference as it is written");
         check(entry.Links.Any(l => !l.CrossBase && l.Id == praw && l.Collection == "Fizyka" && l.CollectionId == fiz), "worlds: own links name their collection too");
-        check(entry.Text.Contains("## W innych światach (oferty, nie wymagania)") && entry.Text.Contains("Chwalebnej Rewolucji [→ Historia: Chwalebna Rewolucja 1688 (inny świat, oferta)]")
+        check(entry.Text.Contains("## W innych światach") && !entry.Text.Contains("(wymagane)") && entry.Text.Contains("Chwalebnej Rewolucji [→ Historia: Chwalebna Rewolucja 1688 (inny świat, oferta)]")
             && entry.Text.Contains("(zerwany odnośnik"), "worlds: the readable text names the other world for every cross link, in markup too");
 
         var back = AiMcpTools.EntryOf(o, rew);
@@ -622,12 +625,174 @@ internal static class AiAccessChecks
             && AiMcpTools.SearchOf(o, "rewolucja", null, ["@@historia", his], null, 50, 0, false).Results.Single().CollectionId == his,
             "worlds: search_entries in several collections (a list, or comma-separated), by id, name or lasting name");
 
-        var setup = AiMcpTools.SetupOf(A, null, 0, id => o.Parts.Any(p => p.LibraryId == id));
-        check(setup.Handle == "fizyka" && setup.Worlds is { Count: 2 } w && w[0] is { Handle: "historia", Shared: true } && w[1] is { Handle: "chemia", Name: "Chemia", Shared: false }
-            && setup.Document["settings"]?[0]?["handle"]?.GetValue<string>() == "fizyka" && setup.Document["settings"]?[0]?["worlds"]?.AsArray().Count == 2
-            && setup.Note.Contains("never prerequisites"),
-            "worlds: get_knowledge_setup names the base's handle and its worlds (shared or not), and keeps them in settings");
-        check(AiMcp.Instructions.Contains("@@historia:@historia/rewolucja") && AiMcp.Instructions.Contains("never prerequisites"), "worlds: the MCP instructions explain cross-base links");
+        var setup = AiMcpTools.SetupOf(A, null, 0, o);
+        check(setup.Handle == "fizyka" && setup.Worlds is { Count: 3 } w && w[0] is { Handle: "historia", Name: "Historia", Shared: true } && w[0].Id == his
+            && w[1] is { Handle: "chemia", Id: null, Name: null, Shared: false } && w[2] is { Handle: "sztuka", Id: null, Name: null, Shared: false }
+            && setup.Document["settings"]?[0]?["handle"]?.GetValue<string>() == "fizyka" && setup.Document["settings"]?[0]?["worlds"]?.AsArray().Count == 1
+            && !setup.Document.ToJsonString().Contains(che) && setup.Groups is null && setup.Home is null && setup.CameFrom is null && setup.MovedTo is null,
+            "worlds: get_knowledge_setup names the base's handle and the shared worlds; of the others only the handle its content uses");
+        check(AiMcp.Instructions.Contains("@@historia:@historia/rewolucja") && AiMcp.Instructions.Contains("binds") && !AiMcp.Instructions.Contains("never prerequisites"), "worlds: the MCP instructions explain cross-base links, and that some bind");
+    }
+
+    /// <summary>
+    /// 2026-12-26 — MEHRERE WELTEN (documentation/COGITA-WORLDS.md, 4e): „Fizyka" (jeder liest sie) braucht „Matematyka"; aus dieser ging der
+    /// Kreis nach „Geometria"; „Dodatek" ist eine Ergänzung der Matematik; „Fizyka" stammt aus einer Baza und gab Teile an eine, die beide kein
+    /// Zugang hier hat. Dieselben Bazy in Zugängen verschiedener Grösse: was nicht geteilt ist, davon kein Wort.
+    /// ("towers.ids" sind die kurzen Kennungen, wie der Browser sie schreibt: <c>cogita/worldIndex.ts</c> shortUuid.)
+    /// </summary>
+    public static async Task WorldsTogetherAsync(Action<bool, string> check)
+    {
+        const string fiz = "01a16af6-5a94-718f-b8b5-abdb3ab69600", mat = "01a16af6-5a94-718f-b8b5-abdb3ab69700", geo = "01a16af6-5a94-718f-b8b5-abdb3ab69800", dod = "01a16af6-5a94-718f-b8b5-abdb3ab69900";
+        const string gone = "01a16af6-5a94-718f-b8b5-abdb3ab69a00", old = "01a16af6-5a94-718f-b8b5-abdb3ab69b00", group = "01a16af6-5a94-718f-b8b5-abdb3ab69c00";
+        const string ped = "01a16af6-5a94-718f-b8b5-abdb3ab69601", praca = "01a16af6-5a94-718f-b8b5-abdb3ab69602", pyt = "01a16af6-5a94-718f-b8b5-abdb3ab69603";
+        const string poch = "01a16af6-5a94-718f-b8b5-abdb3ab69701", kolo = "01a16af6-5a94-718f-b8b5-abdb3ab69801", dodatek = "01a16af6-5a94-718f-b8b5-abdb3ab69901";
+        const string kinds = """
+            "kinds": [ { "id": "question", "name": "Pytanie", "fields": [ { "key": "about", "type": "ref", "multi": true }, { "key": "needs", "type": "ref", "multi": true, "prerequisite": "up" } ] },
+                       { "id": "topic", "name": "Temat", "fields": [ { "key": "nazwa", "type": "line" }, { "key": "wymaga", "type": "ref", "multi": true, "prerequisite": "up" }, { "key": "zob", "type": "ref", "multi": true, "external": true } ] } ]
+            """;
+        const string course = "\"format\": \"recreatio.cogita.course\", \"version\": 1";
+        using var fizDoc = JsonDocument.Parse($$"""
+            { "v": 1, "library": "{{fiz}}", "name": "Fizyka", {{kinds}},
+              "entries": [
+                { "id": "{{ped}}", "kind": "topic", "kinds": ["topic"], "kindName": "Temat", "title": "Pęd", "ref": "fiz/ped",
+                  "data": { "nazwa": "Pęd", "wymaga": ["@@matma:@mat/pochodna", "@@tajne:@tajne/x", "@@nikt:@tajne/x"], "zob": ["@@matma:@mat/kolo", "@@matma:@mat/pochodna"] } },
+                { "id": "{{praca}}", "kind": "topic", "kinds": ["topic"], "kindName": "Temat", "title": "Praca", "ref": "fiz/praca", "data": { "nazwa": "Praca", "wymaga": ["@@matma:@mat/nie-ma"] } },
+                { "id": "{{pyt}}", "kind": "question", "kinds": ["question"], "kindName": "Pytanie", "title": "Ile?", "ref": "fiz/q", "data": { "form": "number", "about": ["{{ped}}"], "covers": ["@@matma:@mat/kolo"] } } ],
+              "setup": { "readers": "everyone",
+                "course": { {{course}}, "name": "Fizyka", "settings": [ { "ref": "@ustawienia", "handle": "fizyka", "groups": [ { "id": "{{group}}", "name": "Nauki", "at": "2026-12-01T00:00:00.000Z" } ],
+                  "worlds": [ { "id": "{{mat}}", "handle": "matma", "name": "Matematyka" }, { "id": "{{gone}}", "handle": "tajne", "name": "Tajna baza" } ], "sources": [ { "id": "{{old}}", "name": "Stara biblioteka" } ],
+                  "home": "@@tajne", "from": [ { "id": "{{old}}" } ], "movedTo": [ { "id": "{{gone}}" } ] } ] },
+                "world": { "handle": "fizyka", "groups": [ { "id": "{{group}}", "name": "Nauki", "at": "2026-12-01T00:00:00.000Z" } ], "from": ["{{old}}"], "movedTo": ["{{gone}}"],
+                  "outer": [ { "id": "{{ped}}", "name": "@fiz/ped", "label": "Pęd", "sort": "tower", "refs": ["@@matma:@mat/pochodna", "@@tajne:@tajne/x", "@@nikt:@tajne/x"] },
+                             { "id": "{{praca}}", "name": "@fiz/praca", "label": "Praca", "sort": "tower", "refs": ["@@matma:@mat/nie-ma"] } ],
+                  "proves": [ { "id": "{{pyt}}", "name": "@fiz/q", "label": "Ile?", "sort": "question", "refs": ["@@matma:@mat/kolo"] } ],
+                  "towers": { "ids": ["AaFq9lqUcY-4tavbOraWAB", "AaFq9lqUcY-4tavbOraWAC"], "refs": ["fiz/ped", "fiz/praca"], "needs": [[], []], "outer": [[0, "@@matma:@mat/pochodna"], [0, "@@tajne:@tajne/x"], [0, "@@nikt:@tajne/x"], [1, "@@matma:@mat/nie-ma"]] } } } }
+            """);
+        using var matDoc = JsonDocument.Parse($$"""
+            { "v": 1, "library": "{{mat}}", "name": "Matematyka", {{kinds}},
+              "entries": [ { "id": "{{poch}}", "kind": "topic", "kinds": ["topic"], "kindName": "Temat", "title": "Pochodna", "ref": "mat/pochodna", "data": { "nazwa": "Pochodna", "wymaga": ["@@fizyka:@fiz/ped"] } } ],
+              "setup": { "readers": "members",
+                "course": { {{course}}, "name": "Matematyka", "settings": [ { "ref": "@ustawienia", "handle": "matma", "worlds": [ { "id": "{{fiz}}", "handle": "fizyka", "name": "Fizyka" } ] } ] },
+                "world": { "handle": "matma", "groups": [ { "id": "{{group}}", "name": "Nauki ścisłe", "at": "2026-12-20T00:00:00.000Z" } ], "movedTo": ["{{geo}}"],
+                  "outer": [ { "id": "{{poch}}", "name": "@mat/pochodna", "label": "Pochodna", "sort": "tower", "refs": ["@@fizyka:@fiz/ped"] } ],
+                  "towers": { "ids": ["AaFq9lqUcY-4tavbOraXAB"], "refs": ["mat/pochodna"], "needs": [[]], "outer": [[0, "@@fizyka:@fiz/ped"]] } } } }
+            """);
+        using var geoDoc = JsonDocument.Parse($$"""
+            { "v": 1, "library": "{{geo}}", "name": "Geometria", {{kinds}},
+              "entries": [ { "id": "{{kolo}}", "kind": "topic", "kinds": ["topic"], "kindName": "Temat", "title": "Koło", "ref": "mat/kolo", "data": { "nazwa": "Koło" } } ],
+              "setup": { "course": { {{course}}, "name": "Geometria", "settings": [ { "ref": "@ustawienia", "handle": "geo" } ] },
+                "world": { "handle": "geo", "from": ["{{mat}}"], "towers": { "ids": ["AaFq9lqUcY-4tavbOraYAB"], "refs": ["mat/kolo"] } } } }
+            """);
+        using var dodDoc = JsonDocument.Parse($$"""
+            { "v": 1, "library": "{{dod}}", "name": "Dodatek", {{kinds}},
+              "entries": [ { "id": "{{dodatek}}", "kind": "topic", "kinds": ["topic"], "kindName": "Temat", "title": "Całka", "ref": "dod/calka", "data": { "nazwa": "Całka", "wymaga": ["@@matma:@mat/pochodna"] } } ],
+              "setup": { "course": { {{course}}, "name": "Dodatek", "settings": [ { "ref": "@ustawienia", "handle": "dodatek", "worlds": [ { "id": "{{mat}}", "handle": "matma", "name": "Matematyka" } ] } ] },
+                "world": { "handle": "dodatek", "home": "{{mat}}", "groups": [ { "id": "{{group}}", "name": "Nauki dodatkowe", "at": "2026-12-25T00:00:00.000Z" } ],
+                  "outer": [ { "id": "{{dodatek}}", "name": "@dod/calka", "label": "Całka", "sort": "tower", "refs": ["@@matma:@mat/pochodna"] } ],
+                  "towers": { "ids": ["AaFq9lqUcY-4tavbOraZAB"], "refs": ["dod/calka"], "needs": [[]], "outer": [[0, "@@matma:@mat/pochodna"]] } } } }
+            """);
+        AiAccess.Snapshot Read(string id, JsonDocument d) => AiAccess.ReadSnapshot(Guid.Parse(id), "knowledge", d.RootElement)!;
+        AiAccess.Opened With(params (string Id, JsonDocument Doc)[] bases)
+        {
+            var one = new AiAccess.Opened { Id = Guid.Empty, Expires = DateTimeOffset.MaxValue, Base = "/ai/T", Area = "Szkoła" };
+            foreach (var (id, doc) in bases) one.Parts.Add(Read(id, doc));
+            return one;
+        }
+        static string All(object value) => JsonSerializer.Serialize(value, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        static AiAccess.Snapshot Part(AiAccess.Opened o, string id) => o.Parts.Single(p => p.LibraryId == Guid.Parse(id));
+        using var three = With((fiz, fizDoc), (mat, matDoc), (geo, geoDoc));
+        using var four = With((fiz, fizDoc), (mat, matDoc), (geo, geoDoc), (dod, dodDoc));
+        using var alone = With((fiz, fizDoc));
+        using var home = With((mat, matDoc));
+        using var addition = With((dod, dodDoc));
+
+        /* 1. Was bindet, sagt es; was fortging, wird dort gefunden, wo es jetzt steht. */
+        var entry = AiMcpTools.EntryOf(three, ped);
+        check(entry.Links.Single(l => l.Ref == "@@matma:@mat/pochodna") is { Field: "wymaga", Binds: true, State: "ok", Collection: "Matematyka" },
+            "several worlds: a prerequisite across worlds carries binds, and goes before the same reference as an offer");
+        check(entry.Links.Single(l => l.Ref == "@@matma:@mat/kolo") is { Field: "zob", Binds: null, State: "ok", Collection: "Geometria", Title: "Koło" } led && led.CollectionId == geo && led.Id == kolo,
+            "several worlds: a reference to an entry that moved leads on to the shared base it moved to; an offer carries no binds");
+        check(entry.Text.Contains("Pochodna (inny świat)") && entry.Text.Contains("(wymagane)") && entry.Text.Contains("Koło (inny świat, oferta)"), $"several worlds: the readable text tells what is required from an offer: {entry.Text}");
+        check(AiMcpTools.EntryOf(three, pyt).Links.Single(l => l.CrossBase) is { Field: "covers", Binds: true, State: "ok" }, "several worlds: \"covers\" of a question binds");
+        check(AiMcpTools.EntryOf(three, "@@matma:@mat/kolo").Id == kolo && FailsMcp(() => AiMcpTools.EntryOf(home, "@@matma:@mat/kolo")) == "not_found",
+            "several worlds: get_entry follows a cut only into a shared base");
+        var related = AiMcpTools.RelatedOf(three, ped, 1, "out", null, false);
+        check(related.Edges.Any(e => e is { To: poch, CrossBase: true, Binds: true }) && related.Edges.Any(e => e is { To: kolo, CrossBase: true, Binds: null }), "several worlds: get_related tells binding edges from offers");
+        check(AiMcpTools.EntryOf(three, poch).LinkedFrom.Any(l => l is { CrossBase: true, Id: ped, Binds: true }), "several worlds: linkedFrom says it too");
+
+        /* 2. Der Platz unter den anderen: nur die geteilten. */
+        var setup = AiMcpTools.SetupOf(Part(three, fiz), null, 0, three);
+        check(setup.Groups is { Count: 1 } g && g[0].Id == group && g[0].Name == "Nauki ścisłe" && g[0].Worlds.Select(w => w.Name).SequenceEqual(["Fizyka", "Matematyka"]),
+            "several worlds: a group has its newest name and its members among the shared bases");
+        check(setup.CameFrom is null && setup.MovedTo is null && setup.Home is null && !All(setup).Contains(gone) && !All(setup).Contains("Tajna") && !All(setup).Contains("Stara biblioteka"),
+            "several worlds: where a base came from and went to is said only of shared bases");
+        check(setup.Document["settings"]![0]!["sources"]![0]!["id"]!.GetValue<string>() == old && setup.Document["settings"]![0]!["home"] is null && setup.Document["settings"]![0]!["from"] is null,
+            "several worlds: a source keeps its id (an import would take it away), not its name; home and from are not in the document");
+        check(AiMcpTools.SetupOf(Part(three, mat), null, 0, three).MovedTo is { Count: 1 } moved && moved[0] is { Handle: "geo", Name: "Geometria" }
+            && AiMcpTools.SetupOf(Part(three, geo), null, 0, three).CameFrom is { Count: 1 } came && came[0].Id == mat, "several worlds: a cut among shared bases is named from both sides");
+        check(AiMcpTools.SetupOf(Part(four, dod), null, 0, four) is { Home: { Name: "Matematyka", Handle: "matma" }, Groups: null }, "several worlds: an addition names its shared home and is no member of a group");
+        check(AiMcpTools.SetupOf(Part(addition, dod), null, 0, addition) is { Home: null } far && !All(far).Contains(mat) && !All(far).Contains("Matematyka"), "several worlds: an addition whose home is not shared says nothing of it");
+
+        /* 3. Kein Wort über das, was nicht geteilt ist. */
+        var homeInFour = AiMcpTools.SetupOf(Part(four, mat), null, 0, four);
+        check(!All(homeInFour).Contains(dod) && !All(homeInFour).Contains("Dodatek", StringComparison.OrdinalIgnoreCase) && All(homeInFour) == All(AiMcpTools.SetupOf(Part(three, mat), null, 0, three)),
+            "several worlds: the setup of a home reads the same whether an addition is shared or not");
+        var said = All(new object[] { AiMcpTools.SetupOf(Part(alone, fiz), null, 0, alone), AiMcpTools.EntryOf(alone, ped), AiMcpTools.EntryOf(alone, praca), AiMcpTools.EntryOf(alone, pyt), AiMcpTools.RelatedOf(alone, ped, 3, "both", null, true),
+            AiMcpTools.SearchOf(alone, null, null, null, null, 50, 0, true) });
+        foreach (var word in new[] { mat, geo, dod, gone, "Matematyka", "Geometria", "Dodatek", "Tajna", "Stara biblioteka", "Nauki ścisłe", "Pochodna" })
+            check(!said.Contains(word), $"several worlds: an access with one base never says \"{word}\"");
+        var links = AiMcpTools.EntryOf(alone, ped).Links;
+        check(All(links.Single(l => l.Ref == "@@tajne:@tajne/x")).Replace("tajne:", "W:") == All(links.Single(l => l.Ref == "@@nikt:@tajne/x")).Replace("nikt:", "W:"), "several worlds: not shared and unknown read the same in get_entry");
+        check(AiMcpTools.SetupOf(Part(home, mat), null, 0, home) is { MovedTo: null } cut && !All(cut).Contains(geo), "several worlds: nothing says that parts of a base went to one that is not shared");
+
+        /* 4. Suchen in einer Gruppe. */
+        check(AiMcpTools.SearchOf(three, null, null, null, "topic", 50, 0, false, "nauki ścisłe").Total == 3 && AiMcpTools.SearchOf(three, null, null, null, null, 50, 0, false, group).Total == 4
+            && AiMcpTools.SearchOf(three, null, "Matematyka", null, null, 50, 0, false, group).Total == 1, "several worlds: search_entries in a group, by name or id, alone or with collection");
+        check(FailsMcp(() => AiMcpTools.SearchOf(alone, null, null, null, null, 50, 0, false, "Nauki ścisłe")) == "not_found" && FailsMcp(() => AiMcpTools.SearchOf(four, null, null, null, null, 50, 0, false, "Nauki dodatkowe")) == "not_found"
+            && AiMcpTools.SearchOf(alone, null, null, null, null, 50, 0, false, "Nauki").Total == 3, "several worlds: a group is found only by what the shared bases say");
+
+        /* 5. get_world_checks: die Befunde zwischen den Welten, mit dem Code der App. */
+        var (found, note) = await AiMcpTools.OuterFindingsFor(three, Part(three, fiz), "en", CancellationToken.None);
+        var codes = string.Join(" | ", found.Select(f => $"{f.Weight} {f.Code} {f.Entity?.Name}: {f.Message}"));
+        check(note == "" && found.Select(f => f.Code).Order().SequenceEqual(["outerHidden", "outerLoop", "outerMissing", "outerNeed"]), $"several worlds: missing, a circle, a closed world needed by an open one, and what is needed: {codes} {note}");
+        check(found.Single(f => f.Code == "outerMissing") is { Entity.Name: "@fiz/praca" } && found.Single(f => f.Code == "outerLoop").Entity?.Id == ped && !codes.Contains("tajne") && !codes.Contains("nikt"),
+            $"several worlds: a finding names its tower, and none is about a base that is not shared: {codes}");
+        check(AiMcpTools.OuterInput(alone, Part(alone, fiz)) is null && AiMcpTools.OuterInput(addition, Part(addition, dod)) is null && (await AiMcpTools.OuterFindingsFor(alone, Part(alone, fiz), "pl", CancellationToken.None)).Findings.Count == 0,
+            "several worlds: with nothing else shared there is no such finding");
+        var ofHome = await AiMcpTools.OuterFindingsFor(four, Part(four, mat), "en", CancellationToken.None);
+        check(!All(ofHome.Findings).Contains("Dodatek"), "several worlds: the checks of a home say nothing of an addition");
+        using var browser = JsonDocument.Parse("""{ "findings": [ { "code": "x.info", "weight": "info", "message": "i" }, { "code": "x.must", "weight": "must", "message": "m" } ], "size": { "towers": 2, "questions": 1 } }""");
+        var together = AiMcpTools.WorldChecksOf(browser.RootElement.GetRawText(), "Fizyka", fiz, true, null, outer: found);
+        check(together.Total == 6 && together.Must == 1 + found.Count(f => f.Weight == "must") && together.Findings[0].Weight == "must" && together.Findings[^1].Weight == "info"
+            && AiMcpTools.WorldChecksOf(browser.RootElement.GetRawText(), "Fizyka", fiz, true, null, code: "outer", outer: found).Findings.All(f => f.Code.StartsWith("outer")),
+            "several worlds: they stand in the one list, by weight, and are filtered and counted like the others");
+
+        /* 6. check_import: worauf „@@…" in bindenden Feldern zeigt. */
+        const string document = """
+            { "format": "recreatio.cogita.course", "version": 1, "name": "x",
+              "kinds": [ { "ref": "@n/temat", "name": "Temat n", "label": "{nazwa}", "fields": [ { "key": "nazwa", "label": "Nazwa", "type": "line" }, { "key": "wymaga", "label": "Wymaga", "type": "ref", "multi": true, "prerequisite": "up" } ] } ],
+              "entities": [ { "ref": "@n/a", "kinds": ["@n/temat"], "data": { "nazwa": "A", "wymaga": ["@@matma:@mat/pochodna", "@@matma:@mat/kolo", "@@matma:@mat/nie-ma", "@@tajne:@t/x", "@@nikt:@n/x"] } } ] }
+            """;
+        var refs = AiMcpTools.WorldRefsJson(three, Part(three, fiz), document);
+        check(refs is not null && refs.Contains("\"@@matma:@mat/pochodna\":{\"state\":\"ok\"") && refs.Contains("\"@@matma:@mat/kolo\":{\"state\":\"ok\"") && refs.Contains("\"@@matma:@mat/nie-ma\":{\"state\":\"missing\"")
+            && !refs.Contains("tajne") && !refs.Contains("nikt") && !refs.Contains(gone), $"several worlds: an import's references among the shared bases; the others are left out: {refs}");
+        check(AiMcpTools.WorldRefsJson(alone, Part(alone, fiz), document) == "{}" && AiMcpTools.WorldRefsJson(three, null, "{}") is null, "several worlds: with one base shared nothing is known of the others");
+        async Task<AiMcpTools.CheckImportResult> Check(AiAccess.Opened o, string id, string text) => AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("knowledge-base", text, ImportCheck.BaseJsonOf(Part(o, id), AiMcpTools.CourseForCheck(o, Part(o, id))), "en", CancellationToken.None,
+            worldRefsJson: AiMcpTools.WorldRefsJson(o, Part(o, id), text), additionsJson: AiMcpTools.AdditionsJson(o, Part(o, id)))).Json, null, null, true, 0);
+        var checkedNow = await Check(three, fiz, document);
+        var lines = All(checkedNow);
+        static List<string> Said(IReadOnlyList<AiMcpTools.CheckGroupInfo>? groups) => (groups ?? []).SelectMany(x => x.Count == 1 ? [x.Text] : x.Examples).ToList();
+        check(checkedNow.Errors.Count == 0 && Said(checkedNow.Warnings).Count(x => x.Contains("@@matma:@mat/nie-ma") && x.Contains("has no such entry")) == 1 && !Said(checkedNow.Warnings).Any(x => x.Contains("@mat/pochodna") && x.Contains("has no such")),
+            $"several worlds: check_import says what is missing in a shared base: {lines}");
+        string Line(AiMcpTools.CheckImportResult r, string handle, string target) => (Said(r.Advice).SingleOrDefault(x => x.Contains($"@@{handle}:")) ?? $"none for {handle}").Replace(handle, "W").Replace(target, "T");
+        check(Line(checkedNow, "tajne", "@t/x") == Line(checkedNow, "nikt", "@n/x") && !lines.Contains("Tajna"), $"several worlds: not shared and unknown give the same note, never an error: {lines}");
+        var settings = All(await Check(three, fiz, $$"""{ "format": "recreatio.cogita.course", "version": 1, "name": "x", "settings": { "worlds": [ { "id": "{{gone}}", "handle": "nowe", "name": "Nowe" } ], "sources": [ { "id": "{{geo}}", "name": "Geometria" } ] } }"""));
+        check(settings.Contains("worlds") && settings.Contains("sources") && !settings.Contains("Tajna") && !settings.Contains("tajne") && !settings.Contains("Stara biblioteka"), $"several worlds: a change of the settings shows no name of a base that is not shared: {settings}");
+        const string naming = """{ "format": "recreatio.cogita.course", "version": 1, "name": "x", "entities": [ { "ref": "@mat/pochodna", "data": { "zob": ["@@dodatek:@dod/calka"] } } ] }""";
+        var quiet = await Check(three, mat, naming);
+        var held = await Check(four, mat, naming);
+        check(AiMcpTools.AdditionsJson(three, Part(three, mat)) is null && quiet.Errors.Count == 0 && !All(quiet).Contains("Dodatek") && held.Errors.Count == 1,
+            $"several worlds: a home that would name its addition is held when both are shared, and nothing is said when only the home is: {All(quiet)} / {All(held)}");
     }
 
     private static string FailsMcp(Action run)

@@ -31,7 +31,7 @@ interface RunOutcome {
 /** 2026-12-26 — what the run's frame (the arena, `RunArena.tsx`) shows: questions still open, already right, and the last answer. */
 export interface RunTold { readonly left: number; readonly taken: number; readonly last: { readonly right: boolean; readonly score: number; readonly n: number } | null }
 
-export function WorldRun({ lib, learner, place, name, cards, reached, onClose, placed = false, onTell }: {
+export function WorldRun({ lib, learner, place, name, cards, reached, onClose, placed = false, onTell, kept }: {
   lib: CogitaLibrary;
   learner: Learner;
   place: string;
@@ -47,6 +47,8 @@ export function WorldRun({ lib, learner, place, name, cards, reached, onClose, p
    */
   placed?: boolean;
   onTell?: (s: RunTold) => void;
+  /** 2026-12-26 (COGITA-ORDER F5) — a run interrupted by the teacher goes on where it was: the one kept before, and every state of it (`null`: over). */
+  kept?: { readonly session: RunSession | null; readonly keep: (s: RunSession | null) => void };
 }) {
   const L = baseLang(lib);
   const t = tFor(L);
@@ -85,6 +87,9 @@ export function WorldRun({ lib, learner, place, name, cards, reached, onClose, p
   const tellRef = useRef(onTell);
   tellRef.current = onTell;
   useEffect(() => { if (session !== null) tellRef.current?.({ left: session.queue.length, taken: session.order.length - session.queue.length, last: told.current }); }, [session]);
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
+  useEffect(() => { if (session !== null) keptRef.current?.keep(runDone(session) ? null : session); }, [session]);
   /* 2026-11-10 (Eigentümer) — nach einer falschen Antwort darf man den Durchgang von vorn beginnen (für „Mistrzowsko"). */
   const [lastWrong, setLastWrong] = useState(false);
   /* 2026-11-14 — die Tafel „dieser Durchgang bringt keine Stufe mehr" wurde für diesen Durchgang schon gezeigt (weiter trotzdem). */
@@ -100,7 +105,10 @@ export function WorldRun({ lib, learner, place, name, cards, reached, onClose, p
   useEffect(() => {
     if (allowed !== true || session !== null) return;
     if (cards.length === 0) { onCloseRef.current(null); return; }
-    setSession(fresh());
+    const was = kept?.session ?? null;
+    /* Only the same questions: a tower that got another one since begins again. */
+    const same = was !== null && !runDone(was) && was.place === place && was.order.every((k) => byKey.has(k)) && units.every((c) => was.order.includes(c.key));
+    setSession(same ? was : fresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- einmal, sobald der Durchgang erlaubt ist
   }, [allowed]);
   /* 2026-12-20 — was die nächsten Fragen des Durchgangs brauchen (Bilder, Wzory, Zeichnungen), schon jetzt. */

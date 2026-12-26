@@ -1549,6 +1549,10 @@ html[data-calc-open] :is(.wsb-rise-body, .bn) .cg-answer .cg-next { position: st
 .cg-parts-banner p { margin: 0; }
 
 /* 2026-12-26 — the home of an addition (worlds/HomeBox.tsx): the quiet line under the menu, and what the dialog says. */
+/* 2026-12-26 — the settings on a phone: a long choice or a long tag stays inside its card (it made the whole page, and every dialog over it, wider than the screen). */
+.cg-setup, .cg-setup > .cg-card { grid-template-columns: minmax(0, 1fr); }
+.cg-setup select { max-width: 100%; }
+.cg-setup .cg > .cg-tag { white-space: normal; }
 .cg-home { margin: 0; overflow-wrap: anywhere; }
 .cg-home-way { font-weight: 600; }
 .cg-home::first-letter, .cg-home-both > span::first-letter { text-transform: uppercase; }

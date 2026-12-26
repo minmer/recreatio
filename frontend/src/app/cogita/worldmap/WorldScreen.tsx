@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../../core/i18n';
+import { afterStepsBack } from '../../chat/backStep';
 import { Icon } from '../../ui/icons';
 import type { Card } from '../cardBasics';
 import { baseWorldViewOf, classViewOf } from '../classes/subWorld';
@@ -83,7 +84,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   useEffect(() => {
     if (!open || cards === null || mountMap) return undefined;
     let tm = 0;
-    const id = window.requestAnimationFrame(() => { tm = window.setTimeout(() => setMountMap(true), 0); });
+    const id = window.requestAnimationFrame(() => { tm = window.setTimeout(() => afterStepsBack(() => setMountMap(true)), 0); });
     return () => { window.cancelAnimationFrame(id); window.clearTimeout(tm); };
   }, [open, cards, mountMap]);
   const loadingFacts = (map: 'wait' | 'busy'): LoadFacts => ({
@@ -111,14 +112,17 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const [left, setLeft] = useState(0);
   /*
     2026-12-26 — a link inside the world that leads to another thing of it (the card "next" at the end of a laboratory): to the stage a new
-    address is a way out, so the map opens again there instead of leaving the learner before the entrance.
+    address is a way out, so the map opens again there instead of leaving the learner before the entrance. First the old map goes, with its
+    steps in the history (`afterStepsBack` above), then the new one lays its own: else the late step back would take the new map away.
   */
   const [round, setRound] = useState(0);
   const mapAt = useRef('');
-  useEffect(() => { if (open) mapAt.current = window.location.hash; }, [open, round]);
+  /* Also when the world changes under it (a tower's door into another base keeps this screen): its × is no link to another thing. */
+  const worldKey = `${lib.libraryId}:${doc?.id ?? ''}`;
+  useEffect(() => { if (open) mapAt.current = window.location.hash; }, [open, round, worldKey]);
   const leaveWorld = useCallback(() => {
     const now = window.location.hash;
-    if (takeGo() !== null || (now !== mapAt.current && thingIn(now))) { setRound((n) => n + 1); return; }
+    if (takeGo() !== null || (now !== mapAt.current && thingIn(now))) { setMountMap(false); setRound((n) => n + 1); return; }
     const back = backOf(now);
     if (back !== null) { afterStageBack(() => leaveTo(back, back)); return; }
     setAsked(false);

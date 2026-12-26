@@ -19,8 +19,8 @@ import './challenge.css';
 
 const Arena = lazy(() => import('./arena/Arena').then((m) => ({ default: m.Arena })));
 
-export function RunArena(p: Omit<Parameters<typeof WorldRun>[0], 'onTell' | 'placed'> & { readonly dark: boolean; readonly tone: number | null }) {
-  const { dark: darkNow, tone, ...run } = p;
+export function RunArena(p: Omit<Parameters<typeof WorldRun>[0], 'onTell' | 'placed'> & { readonly dark: boolean; readonly tone: number | null; /** 2026-12-26 — how far the run is (the class on its own, `follow/OwnRun.tsx`). */ readonly onSeen?: (s: RunTold) => void }) {
+  const { dark: darkNow, tone, onSeen, ...run } = p;
   /* As the map was when the run began (the hour does not change it in the middle). */
   const [dark] = useState(darkNow);
   const motion = useMotion();
@@ -33,6 +33,7 @@ export function RunArena(p: Omit<Parameters<typeof WorldRun>[0], 'onTell' | 'pla
       setMoment({ kind: s.last.right ? 'right' : 'wrong', since: performance.now(), tower: p.place, before: { [p.place]: before } });
     } else if (s.last === null) setMoment(null);
     setNow(s);
+    onSeen?.(s);
   };
   const guard: ArenaGuardian = { id: p.place, name: p.name, hue: hueOf({ tower: p.place, hue: Number.NaN }), shape, lights: now?.left ?? 0, taken: now?.taken ?? 0, warm: 0, grown: 0, gaveWay: false, tone };
   const duelEl = useRef<HTMLElement>(null);

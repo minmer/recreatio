@@ -22,9 +22,9 @@
       "many": "Brakuje jeszcze {count} pytań.",
       "other": "Brakuje jeszcze {count} pytania."
     },
-    "challenge": "Podejmij wyzwanie",
-    "withFoundation": "Z fundamentem",
-    "getToKnow": "Poznaj",
+    "challenge": "Zdobądź",
+    "withFoundation": "Zdobądź kaskadowo",
+    "getToKnow": "Naucz mnie",
     "tileConquer": "Zdobądź",
     "tileLead": "Prowadź mnie",
     "tileTeach": "Naucz mnie",

@@ -62,7 +62,7 @@ The owner went through the whole guide and decided anew. Left what older worlds,
 | The whole standard toolbox on every bench | only the tools the open tasks need | 1.7a |
 | Who speaks is not written at all | no speaker line above the slide; in the text "Anna: …" is right | 1.5 |
 | A kind of its own for characters („Postać") | none; the builder keeps a person's name and picture the same everywhere | 1.5 |
-| Links to other worlds are only offers | real prerequisites, unless the learner cannot reach the other world (planned) | 1.8b |
+| Links to other worlds are only offers | real prerequisites, unless the learner cannot reach the other world | 1.8b |
 
 ## 1.1 What a good world does
 
@@ -374,7 +374,7 @@ Without teacher mode a learner never sees a lesson-only story, and a story for b
 
 **The teacher decides.** A lesson is a way of explaining things of the world, not a time plan: no number of steps, no minutes. He may leave steps out, go back, stop halfway and go on there next time. Nothing in it is compulsory; so build every step so that the next one also works when it was skipped, wherever that is possible.
 
-**Two sides of every step.** What the class sees: the slide, picture or sound of the story, the vote, the tower question each answers alone, a group task or a phase of a laboratory. What only the teacher sees: what he can say, which answers to expect, the typical misconceptions and how to meet each, background and sources. Nothing of the teacher's side reaches the class. *Planned, not yet a key of the format:* notes on a step for the teacher only. Until they exist, put them into a text of the Scriptorium with the name of the lesson, and put nothing on a slide that the class must not see.
+**Two sides of every step.** What the class sees: the slide, picture or sound of the story, the vote, the tower question each answers alone, a group task or a phase of a laboratory. What only the teacher sees: what he can say, which answers to expect, the typical misconceptions and how to meet each, background and sources. Nothing of the teacher's side reaches the class. They stand in the `"config"` of the step, or at the top of the flow beside `"name"` for the whole lesson: `"teacher": {"say": "…", "expect": ["…"], "misconceptions": [{"when": "…", "meet": "…"}], "background": "…", "sources": ["@book", "my own notes"]}`. `"teacher": "text"` is short for `"say"`; every part may be left out, and Markdown works. The teacher sees them on the desk that leads the lesson, in the preparation and on the printed sheet. They are hidden, not sealed apart: nothing personal and no secret belongs there. Put nothing on a slide that the class must not see.
 
 **A rhythm that has proved itself** (`guide-stories` §8h) — a suggestion, not a duty:
 1. **Start:** as much of the situation as the class needs to have an opinion, without the answer (a sound segment, a picture, the poem itself).
@@ -398,7 +398,7 @@ Not every lesson needs every step, and the order may follow the topic. It is goo
 | Tower question in a lesson, exit ticket | a lesson | yes, for each student |
 | Question in the arena, a review, a story, a laboratory | anywhere | yes, for its group |
 
-**Preparation.** Before the lesson the teacher goes through all of it alone, without a class: every step with both sides, every question tried, the lesson printable. „Przegląd" already does this for towers and paths; for lessons it is planned.
+**Preparation.** Before the lesson the teacher goes through all of it alone, without a class: every step with both sides, every question tried, the lesson printable. „Przegląd" does this for towers and paths; for lessons the page **Lessons** of teacher mode does it (Learn → Lessons → Prepare). What the teacher leaves out, where the story begins and for which class it is meant is saved there; in class one tap starts it, on any device. The author writes nothing for it.
 
 **Big screen rule.** Every lesson can be led on a big screen: each slide is understandable without clicking, and each question fits on the screen. When the story is a presentation page, the lesson shows the same page (1.2b).
 
@@ -511,7 +511,7 @@ The app computes everything the learner sees on the map — won towers, warnings
   - **The end:** when all have come over, when the learner goes back to the map, or when his tries are used up (as many as questions were open at the start; every wrong answer takes one). What is won stays won, and the right answers of a broken-off round count like any others.
   - **What this asks of the author:** `covers`; every question understandable on its own (1.4), because it stands alone on the screen; variant groups, so that the second try is not the same question; and in every tower an easier question to fall back on.
   - **Repetition is a round of its own:** only the Guardians come who have something due, and they ask exactly that. It counts like every review. You provide nothing.
-- **Get to know or challenge.** A region and a tower offer both. "Get to know" leads along the paths, in a region along all its open towers, foundation first — so write good paths (1.6).
+- **Teach me or conquer.** A region and a tower offer both. "Teach me" leads along the paths, in a region along all its open towers, foundation first — so write good paths (1.6).
 - **One next step.** The house offers at most three things: learn (the learner's saved way, what warns, or the next tower of the chapter), listen (the next story he can hear) and laboratory (one he has begun or can begin). They appear only where the world has what they need: regions with a beginning, stories with `needs` and `introduces`, laboratories with their towers.
 - **The words are peaceful.** No attack, enemy, battle or defeat, on the map and in what you write for it (`before`, `welcome`, region questions, rank names). A war may of course be the subject of a history world.
 - **Region.** Its share is weighted by effort (high towers count more): not discovered, discovered, mastered. Regions may need each other, also in a circle and also a later one: that is the normal build of a subject. A circle of the towers themselves is an error. The map's check for authors warns only of a region of 5 or more towers whose towers hardly need each other (`regionLoose`).
@@ -540,12 +540,12 @@ The app computes everything the learner sees on the map — won towers, warnings
 
 ## 1.8b Several worlds side by side (the owner, 26 December 2026)
 
-*This section says what the owner wants. Links (`@@handle:@name`) and parts are live; what is marked* planned *is not. Until the `knowledge-base` format describes a key as live, do not write it; but cut and name your worlds so that it can follow.*
+*This section says what the owner wants. Links (`@@handle:@name`), parts, groups, prerequisites and `covers` across worlds are live; what is marked* planned *is not. Until the `knowledge-base` format describes a key as live, do not write it; but cut and name your worlds so that it can follow.*
 
-- **One world at a time.** Only the world one is in is loaded. Going into another one loads that one. Several worlds may form a **group** (*planned*), for example all of physics or everything for one competition. On the map of the group every world is a round island, larger or smaller by its size, with gaps between them; worlds with many prerequisites into each other lie side by side, and one travels from island to island.
+- **One world at a time.** Only the world one is in is loaded. Going into another one loads that one. Several worlds may form a **group** (`"groups"` in the settings), for example all of physics or everything for one competition. On the map of the group every world is a round island, larger or smaller by its size, with gaps between them; worlds with many prerequisites into each other lie side by side, and one travels from island to island.
 - **Joined, not copied.** What another world already teaches is named there (`@@physics:@phys/force`), never told again. Link words in slides, questions, laboratory questions and whole topics.
-- **Real prerequisites across worlds** (*planned*). A tower that builds on a tower of another world says so in "Wymaga", and it holds like one inside the world. For this the world knows of the others only two things: how their towers are built up (the same for everybody), and for each needed tower whether the learner **has it or not**. When he does not have it: go there and win it. Reviews and warnings stay in the world where the thing is taught. **One exception:** where the learner cannot reach the other world, the prerequisite does not hold him up, and he sees nothing of it.
-- **A right answer can count in another world** (*planned*). A question in physics asks the learner to rearrange an equation: whoever does it right has shown that he can do it, and the world of mathematics need not ask him again. The key is the same as inside one world, `covers` (1.4), with the question of the other world as its target. The same strictness: only where a right answer is impossible without the other. Until it is live, keep such pairs in your report instead of writing them into the base.
+- **Real prerequisites across worlds.** A tower that builds on a tower of another world says so in "Wymaga", and it holds like one inside the world. For this the world knows of the others only two things: how their towers are built up (the same for everybody), and for each needed tower whether the learner **has it or not**. When he does not have it: go there and win it. Reviews and warnings stay in the world where the thing is taught. **One exception:** where the learner cannot reach the other world, the prerequisite does not hold him up, and he sees nothing of it.
+- **A right answer can count in another world.** A question in physics asks the learner to rearrange an equation: whoever does it right has shown that he can do it, and the world of mathematics need not ask him again. The key is the same as inside one world, `covers` (1.4), with the question of the other world as its target. The same strictness: only where a right answer is impossible without the other.
 - **A world that has grown too large is cut into several** (*planned as a tool*): for example mechanics, electricity, modern physics and the foundations that all others need. Everything goes on working: the names (`@name`), the learners' progress, prerequisites, stories, tags, links. Prepare for it: parts with few prerequisites into each other, foundations without any into the others, never a circle between parts (above, "Splitting a huge world into parts").
 - **One world has one home, and others may add to it** (*planned*). The **home base** lies in one area; that is where the world really is: its settings, its schema, its map. Bases in other areas with other rights may **add** to it. Example: a public world about physics, and beside it the discussion of one particular book that only a few may see. Whoever may see both reads one common world; whoever may see only the public one sees a complete world and no trace of the other: no grey tower, no gap, no number that does not fit. So the home base must stand by itself: nothing in it needs, names or counts what lies in an addition. An addition may build on the home base, and it never changes it.
 
@@ -645,7 +645,7 @@ The app computes everything the learner sees on the map — won towers, warnings
 - [ ] Tags reused from the existing list.
 - [ ] Lessons (if any) work on a big screen; no times; nothing for the teacher only stands on a slide.
 - [ ] What another world teaches is named there, not copied (1.8b); nothing public needs or names what is private.
-- [ ] Library sources connected before the import; the import check (I12) returns zero errors; the owner knows to accept all changes.
+- [ ] Library sources connected before the import; the import check (I12) returns zero errors; the owner knows that the import page switches on additions and plain corrections by itself, while a deletion, a shorter list, another right answer and another prerequisite wait for a decision.
 - [ ] Open feedback read; addressed ids resolved in the file.
 
 ## 1.13a Quality marks and how to recognise them

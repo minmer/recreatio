@@ -79,7 +79,7 @@ export interface M3Renderer {
   verify(): { readonly samples: number; readonly painted: number; readonly distinct: number };
   info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean;
     /** 2026-12-25 (the conquered look): banners standing, masterly stars, the shortest standing banner pole on the screen (px; null: none). */
-    readonly banners: number; readonly stars: number; readonly bannerPx: number | null; readonly bannerIds: readonly string[] };
+    readonly banners: number; readonly stars: number; /** Empty stars: won, not fully yet. */ readonly starsOpen: number; readonly bannerPx: number | null; readonly bannerIds: readonly string[] };
   /** A shader failed to compile (its log). */
   failed(): string | null;
   /** The context is lost now (checked before every frame). */
@@ -220,7 +220,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     lastFineV = model.terrain.fineV;
     ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
     /* Round 4: field borders among the towers (a region of towers, a chosen tower), faint one level up, none at the island. */
-    ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.losing, inp.roles.knowledge);
+    ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.attention, inp.roles.knowledge);
     ground.tint(anim.tintAt(now));
     ground.ownLook((globalThis as { __m3OwnLook?: OwnLook }).__m3OwnLook ?? OWN_CHOSEN);
     {
@@ -411,7 +411,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       return {
         calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles(),
         samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number, fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null,
-        banners: tw.banners, stars: tw.stars, bannerPx: Number.isFinite(tw.minPx) ? Math.round(tw.minPx * 10) / 10 : null, bannerIds: tw.ids
+        banners: tw.banners, stars: tw.stars, starsOpen: tw.open, bannerPx: Number.isFinite(tw.minPx) ? Math.round(tw.minPx * 10) / 10 : null, bannerIds: tw.ids
       };
     },
     failed: () => shaderError,

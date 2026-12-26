@@ -28,6 +28,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { backOne, holdBackStep, stepsAbove } from '../../chat/backStep';
 import { holdFullPage } from '../fullPage';
 import { motionLevel } from '../motion';
+import { keepPageStill, pageBack } from '../pageZoom';
 import type { PlaceKind } from './placeTypes';
 import { backStepOf, changeOf, growFrom, insetOf, READY_WAIT_MS, type ChangeStyle, type Rect, type TrailPlace } from './stageModel';
 
@@ -138,6 +139,9 @@ const FOCUS_TRIES = 120;
 let made = 0;
 let snapshot: readonly StageEntry[] = [];
 
+/** Places with a zoom of their own: two fingers belong to their picture, never to the page (`ui/pageZoom.ts`; the fingers: stage.css). */
+const OWN_ZOOM: ReadonlySet<string> = new Set<PlaceKind>(['map', 'tower', 'lab']);
+
 function changed(): void {
   S.version += 1;
   snapshot = S.entries.filter((e) => !e.gone).map((e) => ({ key: e.key, spec: e.spec, body: e.body, slot: e.slot, layer: e.layer, ready: e.ready, leaving: e.leaving }));
@@ -145,7 +149,10 @@ function changed(): void {
   if (f !== null) {
     const shown = S.entries.filter((e) => !e.gone && e.ready);
     f.root.dataset.stageDepth = String(shown.length);
-    f.root.dataset.stagePlace = shown[shown.length - 1]?.spec.kind ?? '';
+    const place = shown[shown.length - 1]?.spec.kind ?? '';
+    /* A page zoomed before (or in a story) comes back to its size: else the buttons at the margins would lie outside the window. */
+    if (place !== f.root.dataset.stagePlace && OWN_ZOOM.has(place)) pageBack();
+    f.root.dataset.stagePlace = place;
     /* Laid out (invisible) while the first place prepares its picture: it can be measured; the page stays visible meanwhile. */
     f.root.toggleAttribute('hidden', !S.entries.some((e) => !e.gone));
     f.root.dataset.stageShown = shown.length === 0 ? '0' : '1';
@@ -240,6 +247,7 @@ function makeFrame(): Frame {
   document.body.appendChild(host);
   /* A tap skips a change that is moving (C.5.4: every tap skips it). */
   root.addEventListener('pointerdown', () => { for (const e of S.entries) if (e.anim !== null && e.anim.playState === 'running') e.anim.finish(); }, true);
+  keepPageStill(root, () => OWN_ZOOM.has(root.dataset.stagePlace ?? ''));
   let react: Root | null = null;
   try {
     react = createRoot(chrome);

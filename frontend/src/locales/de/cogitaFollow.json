@@ -58,7 +58,8 @@
     "problemNoClass": "Die Lehrkraft führt, aber dieser Link hält den Schlüssel der Klasse nicht (er entstand nicht über den Link der Klasse). Bitte die Lehrkraft um einen neuen Link zur Klasse.",
     "bannerExplore": "Selbst erkunden — die Lehrkraft hat dich hierher gestellt",
     "lookBack": "Zurück zur Lehrkraft",
-    "bannerPath": "Selbst ab der Folie der Lehrkraft — vor und zurück, wie du willst"
+    "bannerPath": "Selbst ab der Folie der Lehrkraft — vor und zurück, wie du willst",
+    "roomSending": "deine Antwort ist unterwegs…"
   },
   "console": {
     "start": "Die Klasse live führen",
@@ -86,5 +87,64 @@
     "endSays": "Alle Geräte verlassen sie; die Schüler kehren zurück, wo sie waren.",
     "takeAsk": "„{name}“ von hier führen?",
     "takeSays": "Sie wird gerade von einem anderen Gerät geführt. Dieses Gerät hört auf zu schicken und zeigt, dass anderswo geführt wird."
-  }
+  },
+  "front": {
+    "look": "Schau nach vorn",
+    "says": "Kommt eine Frage, erscheint sie hier von selbst.",
+    "show": "Hier zeigen",
+    "followAgain": "Wieder der Lehrkraft folgen",
+    "moveMyself": "Die Karte selbst bewegen",
+    "right": "Deine Antwort war richtig.",
+    "partly": "Deine Antwort war teilweise richtig.",
+    "wrong": "Deine Antwort war nicht richtig."
+  },
+  "zoom": {
+    "larger": "Größer",
+    "smaller": "Kleiner",
+    "large": "Vergrößert – durch Rollen verschieben"
+  },
+  "own": {
+    "banner": "Jeder für sich – in deinem Tempo",
+    "done": "Du bist fertig. Warte auf die anderen oder sieh es dir noch einmal an.",
+    "shut": "Du hast es geschlossen. Deine Stelle ist gemerkt.",
+    "open": "Wieder öffnen",
+    "failed": "Dein Fortschritt konnte nicht geladen werden. Es ist nichts verloren.",
+    "again": "Noch einmal versuchen",
+    "missing": "Das lässt sich auf diesem Gerät nicht öffnen. Sag es deiner Lehrkraft.",
+    "screen": "Jeder für sich",
+    "screenDone": {
+      "one": "{done} von {count} ist fertig",
+      "other": "{done} von {count} sind fertig"
+    }
+  },
+  "desk": {
+    "title": "Jeder für sich",
+    "says": "Alle gehen in ihrem eigenen Tempo weiter. Wer schon begonnen hat, macht an der eigenen Stelle weiter.",
+    "on": "Die Klasse arbeitet für sich:",
+    "again": "Weiter: {name}",
+    "here": "Diese Geschichte, ab diesem Schritt",
+    "start": "Diese Geschichte, von Anfang an",
+    "path": "Dieser Pfad, ab diesem Schritt",
+    "pathStart": "Dieser Pfad, von Anfang an",
+    "labs": "Labore zu diesem Schritt",
+    "arenas": "Einen Turm erobern",
+    "more": "Etwas anderes",
+    "stories": "Geschichten",
+    "otherLabs": "Labore",
+    "nothing": "Hier gibt es nichts, was man für sich allein machen könnte.",
+    "back": "Zurück nach vorn",
+    "backSays": "Alle sehen wieder die Leinwand. Jeder behält seine Stelle.",
+    "counts": "{done} fertig · {here} unterwegs · {none} noch nicht begonnen",
+    "nobody": "Noch ist niemand dabei.",
+    "away": "weg",
+    "notBegun": "noch nicht begonnen",
+    "finished": "fertig",
+    "ofSteps": "{done} von {total}",
+    "step": "unterwegs",
+    "showStep": "Diesen Schritt zeigen: {name}",
+    "hideStep": "Diesen Schritt schließen: {name}",
+    "toFront": "Diesen Schritt vorn zeigen",
+    "answer": "Richtige Antwort:"
+  },
+  "teach": "Diese Geschichte unterrichten"
 }

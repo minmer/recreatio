@@ -19,6 +19,7 @@
 import { FullFrame } from '../../ui/FullFrame';
 import type { Learner } from '../learn';
 import type { Worksheet } from '../layers/layers';
+import type { OnWhere } from '../follow/pupilWhere';
 import type { RunAt } from './run/taskRunModel';
 import { WorkspaceShell } from './run/WorkspaceShell';
 import './worksheet.css';
@@ -40,6 +41,8 @@ export interface WorksheetRunProps {
    * no stage; the solved tasks can be looked at. What is built there is kept apart from the worksheet's own bench. Only with `learn`.
    */
   readonly workshop?: boolean;
+  /** 2026-12-26 (COGITA-ORDER F5) — where the learner is: the task to do next, how many are done; never an answer. */
+  readonly onWhere?: OnWhere;
 }
 
 /** 2026-12-13 (Wybór nauki) — ein Arkusz ist überall im ganzen Fenster zu haben (`FullFrame`); der Stand bleibt beim Wechsel. */

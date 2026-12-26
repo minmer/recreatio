@@ -1,0 +1,119 @@
+{
+  "title": "Stunden",
+  "lede": "Bereite eine Stunde zu Hause vor. In der Klasse genügt dann ein Tipp.",
+  "needAccount": "Um eine Stunde vorzubereiten, brauchst du ein Konto.",
+  "withCode": "Ohne Klasse, mit einem Code zum Mitmachen",
+  "start": "Beginnen",
+  "now": {
+    "title": "Läuft gerade oder halb angehalten",
+    "running": "läuft gerade",
+    "stopped": "angehalten am {date}",
+    "end": "Beenden",
+    "endAsk": "„{name}“ beenden?",
+    "endSays": "Danach kann niemand mehr damit weitermachen. Was die Schülerinnen und Schüler gelernt haben, bleibt."
+  },
+  "prepared": {
+    "title": "Vorbereitet",
+    "none": "Noch ist nichts vorbereitet. Wähle unten eine Geschichte.",
+    "saved": "gespeichert am {date}",
+    "open": "Öffnen",
+    "more": "Mehr: {name}",
+    "deleteAsk": "Die Vorbereitung „{name}“ löschen?",
+    "deleteSays": "Stunden, die daraus begonnen wurden, bleiben. Auch die Geschichte bleibt."
+  },
+  "stories": {
+    "title": "Geschichten für den Unterricht",
+    "none": "Diese Basis hat noch keine Geschichte für den Unterricht.",
+    "find": "Geschichte suchen",
+    "notFound": "Keine Geschichte heißt so.",
+    "prepare": "Vorbereiten"
+  },
+  "older": {
+    "title": "Älteres",
+    "says": "Was vor dieser Seite geplant wurde. Alles davon lässt sich weiter öffnen und spielen.",
+    "plans": "Stundenpläne von früher: {class}",
+    "units": "Einheiten: {class}",
+    "classSessions": "Unterrichtsstunden",
+    "planner": "Die hier gespeicherten Pläne lassen sich weiter öffnen und spielen. Eine neue Stunde aus einer Geschichte bereitest du unter „Stunden“ vor. Ein Weg durch mehrere Türme lässt sich weiterhin hier planen."
+  },
+  "runs": {
+    "ask": "Es läuft schon eine Stunde",
+    "says": "„{name}“ läuft gerade in {class}. Sie wird dort angehalten, wo sie steht, und du kannst später damit weitermachen."
+  },
+  "card": {
+    "start": "Beginnen: {name}",
+    "prepare": "Stunde vorbereiten"
+  },
+  "prepare": {
+    "title": "Stunde vorbereiten",
+    "gone": "Diese Stunde gibt es nicht mehr, oder sie ist nicht für deine Klassen.",
+    "name": "Name",
+    "whom": "Für wen",
+    "choose": "Klasse wählen",
+    "classSays": "Gespeichert für {class}. Wer diese Klasse leitet, findet sie auf jedem eigenen Gerät.",
+    "codeSays": "Wer mitmacht, kommt beim Beginn mit einem Code oder Link dazu.",
+    "start": "Stunde beginnen",
+    "walk": "Durchgehen",
+    "save": "Speichern",
+    "notSaved": "Noch nicht gespeichert.",
+    "saving": "Die Änderung wird gespeichert …",
+    "saved": "Gespeichert. Änderungen werden von selbst gespeichert.",
+    "stories": "Was drankommt",
+    "earlier": "Früher: {name}",
+    "drop": "Herausnehmen: {name}",
+    "beginsWith": "Beginnt mit: {name}",
+    "add": "Geschichte hinzufügen",
+    "addNone": "Geschichte wählen",
+    "stepsSays": "Ein Tipp führt zum Schritt und zeigt seine beiden Seiten. Der kleine Knopf lässt einen Schritt weg.",
+    "more": "Abstimmungen, Uhr und was die Klasse sieht",
+    "world": "Was {class} von der Welt sieht",
+    "worldSays": "Dort blendest du Regionen und Türme aus oder ein."
+  },
+  "ready": {
+    "all": "Bereit",
+    "title": "Vor dem Beginn",
+    "noFlow": "Es gibt keine Schritte, die man zusammen gehen kann. {list}",
+    "whom": "Wähle, für wen die Stunde ist.",
+    "question": "Die Frage dieses Schrittes fehlt:",
+    "slide": "Die Folie dieses Schrittes fehlt:",
+    "media": "Ein Bild oder Ton hat noch keine Datei:",
+    "long": "Viel Text für die Leinwand:",
+    "nobody": "In {class} ist noch niemand.",
+    "noWorld": "{class} sieht noch nichts von der Welt.",
+    "needs": "Baut auf: {list}.",
+    "noNotes": "Schritte ohne Notizen:",
+    "more": {
+      "one": "und {count} weiterer",
+      "other": "und {count} weitere"
+    },
+    "toWorld": "Wählen, was die Klasse sieht",
+    "toProgress": "Ansehen, was die Klasse kann"
+  },
+  "go": {
+    "title": "Die Stunde durchgehen",
+    "says": "Wie in der Klasse, aber nur für dich. Nichts wird gesendet, nichts zählt.",
+    "try": "Antworte wie eine Schülerin oder ein Schüler.",
+    "nothingCounts": "Deine Antwort zählt nicht.",
+    "ways": "Welchen Weg willst du ansehen?",
+    "show": "Ergebnis zeigen",
+    "finish": "Fertig",
+    "leaveOut": "Diesen Schritt weglassen",
+    "putBack": "Doch nicht weglassen",
+    "isLeft": "Die Klasse sieht diesen Schritt nicht.",
+    "beginHere": "Die Geschichte hier beginnen",
+    "beginFirst": "Am Anfang beginnen",
+    "beginsHere": "Die Geschichte beginnt mit diesem Schritt.",
+    "notesNew": "Notizen schreiben",
+    "notesChange": "Notizen ändern",
+    "notesDone": "Notizen behalten"
+  },
+  "sheet": {
+    "print": "Drucken",
+    "forTeacher": "Für die Lehrkraft",
+    "forPupils": "Für die Klasse",
+    "says": "Auf dem Blatt für die Lehrkraft stehen die richtigen Antworten und alle Notizen. Auf dem Blatt für die Klasse steht beides nicht.",
+    "name": "Name:",
+    "back": "Zurück zur Vorbereitung",
+    "right": "richtig"
+  }
+}

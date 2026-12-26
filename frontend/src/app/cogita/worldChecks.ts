@@ -253,7 +253,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const named = nameIn(lib);
   const own = lib.entities().filter((e) => lib.isOwn(e.id));
   const byId = new Map(own.map((e) => [e.id, e] as const));
-  const labelOf = (id: string): string => { const e = lib.entity(id); return e === undefined ? id : lib.label(e) || id; };
+  /* 2026-12-26 — each name is worked out once per run (it was half of the time in a world of 10,000 entries). */
+  const labels = new Map<string, string>();
+  const labelOf = (id: string): string => {
+    let l = labels.get(id);
+    if (l === undefined) { const e = lib.entity(id); l = e === undefined ? id : lib.label(e) || id; labels.set(id, l); }
+    return l;
+  };
   const ref = (id: string): CheckRef => ({ id, name: `@${named(id)}`, label: labelOf(id) });
   const add = (f: WorldFinding) => { findings.push(f); };
 

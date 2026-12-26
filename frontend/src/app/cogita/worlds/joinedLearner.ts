@@ -24,6 +24,7 @@ import { learnerTowers } from '../worldmap/learnerTowers';
 import { gaveKey, measureDayOf, MEASURE_SINCE_KEY } from '../worldmap/model';
 import { effectiveWorldFor, reviewScopeFor, reviewWorldOf } from '../worldmap/wmReview';
 import type { BesideNow } from './beside';
+import { bringAlong } from './cut/fromLearner';
 import { homeAnswer, homeExtras, isHomeKey, isHomePlace, isHomeRun, isHomeThing, isPersonalValue, valueGoes, type HomeKnows } from './homeGuard';
 import { homeKnows, joinedWorlds, type JoinedParts } from './joined';
 import { crossOf, crossText } from './outerRefs';
@@ -113,6 +114,9 @@ export class JoinedLearner extends Learner {
     super(parts.addition.libraryId, holder, null);
     this.home = new Learner(parts.home.libraryId, holder, null);
     this.own = new Learner(parts.addition.libraryId, holder, null);
+    /* 4d — a home that was cut, or joined: what was won before the cut. */
+    bringAlong(this.home, parts.home);
+    bringAlong(this.own, parts.addition);
     this.knows = homeKnows(parts);
     this.spaces();
     this.take();

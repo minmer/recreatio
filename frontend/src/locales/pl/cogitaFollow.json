@@ -58,7 +58,8 @@
     "problemNoClass": "Nauczyciel prowadzi lekcję, ale ten link nie ma klucza klasy (nie powstał przez link klasy). Poproś nauczyciela o nowy link do klasy.",
     "bannerExplore": "Odkrywaj sam — nauczyciel ustawił cię tutaj",
     "lookBack": "Wróć do nauczyciela",
-    "bannerPath": "Samodzielnie od slajdu nauczyciela — naprzód i wstecz, jak chcesz"
+    "bannerPath": "Samodzielnie od slajdu nauczyciela — naprzód i wstecz, jak chcesz",
+    "roomSending": "twoja odpowiedź jest w drodze…"
   },
   "console": {
     "start": "Prowadź klasę na żywo",
@@ -86,5 +87,66 @@
     "endSays": "Wszystkie urządzenia ją opuszczają; uczniowie wracają tam, gdzie byli.",
     "takeAsk": "Prowadzić „{name}” stąd?",
     "takeSays": "Jest teraz prowadzona z innego urządzenia. Tamto urządzenie przestanie wysyłać i pokaże, że prowadzi się gdzie indziej."
-  }
+  },
+  "front": {
+    "look": "Spójrz do przodu",
+    "says": "Gdy pojawi się pytanie, zobaczysz je tutaj samo.",
+    "show": "Pokaż tutaj",
+    "followAgain": "Znów podążaj za nauczycielem",
+    "moveMyself": "Przesuwaj mapę samodzielnie",
+    "right": "Twoja odpowiedź była poprawna.",
+    "partly": "Twoja odpowiedź była częściowo poprawna.",
+    "wrong": "Twoja odpowiedź nie była poprawna."
+  },
+  "zoom": {
+    "larger": "Powiększ",
+    "smaller": "Pomniejsz",
+    "large": "Powiększone – przesuwaj, przewijając"
+  },
+  "own": {
+    "banner": "Samodzielnie – we własnym tempie",
+    "done": "Gotowe. Poczekaj na innych albo obejrzyj to jeszcze raz.",
+    "shut": "Zamknięto. Twoje miejsce jest zapamiętane.",
+    "open": "Otwórz ponownie",
+    "failed": "Nie udało się wczytać twoich postępów. Nic nie przepadło.",
+    "again": "Spróbuj ponownie",
+    "missing": "Nie można tego otworzyć na tym urządzeniu. Powiedz o tym nauczycielowi.",
+    "screen": "Samodzielnie",
+    "screenDone": {
+      "one": "Gotowe: {done} z {count}",
+      "few": "Gotowe: {done} z {count}",
+      "many": "Gotowe: {done} z {count}",
+      "other": "Gotowe: {done} z {count}"
+    }
+  },
+  "desk": {
+    "title": "Samodzielnie",
+    "says": "Każdy idzie dalej we własnym tempie. Kto już zaczął, idzie dalej od swojego miejsca.",
+    "on": "Klasa pracuje samodzielnie:",
+    "again": "Dalej: {name}",
+    "here": "Ta opowieść, od tego kroku",
+    "start": "Ta opowieść, od początku",
+    "path": "Ta ścieżka, od tego kroku",
+    "pathStart": "Ta ścieżka, od początku",
+    "labs": "Laboratoria do tego kroku",
+    "arenas": "Zdobądź wieżę",
+    "more": "Coś innego",
+    "stories": "Opowieści",
+    "otherLabs": "Laboratoria",
+    "nothing": "Nie ma tu nic, co można zrobić samodzielnie.",
+    "back": "Wszyscy do przodu",
+    "backSays": "Wszyscy znów widzą duży ekran. Każdy zachowuje swoje miejsce.",
+    "counts": "gotowe: {done} · w drodze: {here} · nie zaczęło: {none}",
+    "nobody": "Nikt jeszcze nie dołączył.",
+    "away": "nieobecny",
+    "notBegun": "jeszcze nie zaczęto",
+    "finished": "gotowe",
+    "ofSteps": "{done} z {total}",
+    "step": "w drodze",
+    "showStep": "Pokaż ten krok: {name}",
+    "hideStep": "Zamknij ten krok: {name}",
+    "toFront": "Pokaż ten krok na dużym ekranie",
+    "answer": "Poprawna odpowiedź:"
+  },
+  "teach": "Poprowadź tę opowieść"
 }

@@ -19,7 +19,7 @@
   },
   "settings": {
     "title": "Mapa świata: poziomy",
-    "says": "Zdobyć miejsce to odpowiedzieć poprawnie na jego karty w jednym przebiegu. Przy poziomach powtarza się tylko zdobyte miejsca; bez poziomów nic się nie zmienia.",
+    "says": "Miejsce jest zdobyte, gdy w jednej chwili znasz dość jego pytań, obojętnie gdzie padły odpowiedzi. Przy poziomach powtarza się tylko zdobyte miejsca; bez poziomów nic się nie zmienia.",
     "levels": "Poziomy",
     "levelsNone": "Brak",
     "levelN": "Poziom {n}",
@@ -46,7 +46,7 @@
     "fromArea": "ustawione przez kurs",
     "fromDefault": "domyślne",
     "own": "Moja mapa świata",
-    "ownSays": "Twoje własne poziomy i szerokość filarów w tym kursie. Poziomy zawsze liczą się na nowo z twoich przebiegów — nic nie przepada.",
+    "ownSays": "Twoje własne poziomy i szerokość filarów w tym kursie. Poziomy zawsze liczą się na nowo z twoich odpowiedzi — żadna odpowiedź nie przepada.",
     "locked": "Kurs ustala te ustawienia.",
     "serverOld": "Poziomy i przebiegi zaczną działać po aktualizacji serwera. Do tego czasu powtórki działają jak dotąd.",
     "serverOldArea": "Serwer nie zapisuje jeszcze przebiegów, więc nie można włączyć poziomów. Do czasu aktualizacji wszyscy uczą się bez poziomów (0).",
@@ -56,7 +56,7 @@
     "openAtConquered": "gdy jest całkiem zdobyta (domyślnie)",
     "openAtAlways": "od razu — bez zdobywania",
     "openAtLevel": "od poziomu {level}",
-    "openAtSays": "Decyduje, czy uczący się muszą całkiem zdobyć wieżę, zanim pójdą jej ścieżkami, czy mogą iść dalej wcześniej."
+    "openAtSays": "Od tego poziomu wieża liczy się jako zdobyta: jej strażnik trzyma sztandar, a jej ścieżki są otwarte. „Od razu” otwiera ścieżki już wcześniej; wieża jest wtedy zdobyta od poziomu 1. „Co się liczy” ma znaczenie tylko dla poziomów powyżej tego."
   },
   "run": {
     "title": "Przebieg · {name}",
@@ -421,11 +421,11 @@
       },
       "guardian": {
         "title": "Strażnik wiedzy",
-        "text": "Na każdej wieży tutaj, która jeszcze nie jest twoja, stoi strażnik wiedzy. Małe światła nad jego głową to pytania, których jeszcze brakuje — po jednym świetle na każde."
+        "text": "Na każdej wieży stoi strażnik wiedzy. Dopóki wieża nie jest twoja, nad jego głową wiszą kropki, po jednej na każde pytanie: zielone to te, które znasz, czerwone to te, których jeszcze nie znasz. Gdy wieża jest twoja, strażnik trzyma twój sztandar, a jego kolor pokazuje, jak dobrze wszystko jeszcze pamiętasz."
       },
       "challenge": {
         "title": "Podejmij wyzwanie",
-        "text": "Już to znasz? Stuknij „Podejmij wyzwanie”: strażnicy się zbierają, a każda dobra odpowiedź gasi jedno światło. Gdy nie ma już świateł, strażnik ustępuje i wieża jest twoja. W każdej chwili możesz się wycofać; to, co twoje, zostaje twoje. Jeszcze nie znasz? „Poznaj”."
+        "text": "Już to znasz? Stuknij „Zdobądź”: strażnicy się zbierają, a każda dobra odpowiedź zmienia jedną kropkę na zieloną. Gdy wszystkie kropki są zielone, strażnik przechodzi na twoją stronę i wieża jest twoja. W każdej chwili możesz się wycofać; każda dobra odpowiedź i tak się liczy. Jeszcze nie znasz? „Naucz mnie”."
       },
       "person": {
         "title": "Ludzie, którzy opowiadają historie",

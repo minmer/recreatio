@@ -67,7 +67,7 @@ export function useNears(lib: CogitaLibrary, name: string, me: Pick<Me, 'ring'> 
   useEffect(() => {
     if (!wanted) return undefined;
     const at = stampOf(lib.store.all());
-    return ahead([{ key: `height:${here}:${at.at}:${at.count}`, kind: 'work', when: 'idle', run: () => import('./heightMap').then((m) => heightHere(lib, () => m.heightMapOf(lib))) }]);
+    return ahead([{ key: `height:${here}:${at.at}:${at.count}`, kind: 'work', when: 'idle', run: () => import('./run').then((m) => heightHere(lib, () => m.smallHeightMap(lib))) }]);
   }, [wanted, lib, here]);
   return { nears, looked: found.looked };
 }

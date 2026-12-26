@@ -74,17 +74,17 @@ export function HomeBox() {
         <>
           <p>{t('cogitaAdditions.box.none')}</p>
           {additions.length > 0
-            ? <p data-home-has={additions.length}>{t('cogitaAdditions.line.additions', { count: additions.length })} <Ways list={additions} side="knowledge" />. {t('cogitaAdditions.box.isHome')}</p>
-            : <button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen('make')} data-home-make="">{t('cogitaAdditions.box.make')}</button>}
+            ? <p className="cg-home" data-home-has={additions.length}>{t('cogitaAdditions.line.additions', { count: additions.length })} <Ways list={additions} side="knowledge" />. {t('cogitaAdditions.box.isHome')}</p>
+            : <div className="cg-row"><button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen('make')} data-home-make="">{t('cogitaAdditions.box.make')}</button></div>}
         </>
       ) : (
         <>
-          <p>
+          <p className="cg-home">
             {home.near === undefined ? t('cogitaAdditions.box.looking') : home.near === null ? t('cogitaAdditions.line.away')
               : <>{t('cogitaAdditions.line.addsTo')} <Ways list={[home.near]} side="knowledge" />.</>}{' '}
             {t('cogitaAdditions.box.adds')}
           </p>
-          <button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen('undo')} data-home-undo="">{t('cogitaAdditions.box.undo')}</button>
+          <div className="cg-row"><button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen('undo')} data-home-undo="">{t('cogitaAdditions.box.undo')}</button></div>
         </>
       )}
       {open === 'make' && <MakeAddition onClose={() => setOpen(null)} name={name} />}

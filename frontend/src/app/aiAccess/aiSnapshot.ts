@@ -48,6 +48,7 @@ import { docEntity as liturgicalDoc } from '../library/liturgy/liturgyJson';
 import { landscapeLayouts, type LandscapeLayoutDoc } from '../cogita/landscapeExport';
 import { tagsForAi, worldLayouts, type TagRowForAi, type WorldLayoutDoc } from '../cogita/worldmap/wmExport';
 import { exportSetup, nameIn, type KnowledgeSetup } from '../cogita/json';
+import { aiWorldOf, onlyKnownNames, type AiWorld } from '../cogita/worlds/aiWorld';
 import { isBoundScope, readEpisode, readOwner, readScope, scopeOfOwnerKind, type BoundScope, type EpisodeKind, type MediaDoc, type OwnerKind, type Scope } from '../cogita/layers/layers';
 import { episodeBindingsOf, episodeMediaRefs, longFileSpans, lookupOfLib, mediaDocOf, readStepMedia, shownSlideOf } from '../cogita/story/storyCore';
 import { spansWithin } from '../cogita/story/sync';
@@ -126,6 +127,8 @@ export interface SnapshotSetup extends KnowledgeSetup {
   readonly tags?: readonly TagRowForAi[];
   /** 2026-12-06 — die Kontrolle der Welt (`worldChecks`), mit der Abschrift gerechnet: MCP `get_world_checks` liest sie hier. */
   readonly worldChecks?: SnapshotWorldChecks;
+  /** 2026-12-26 — what this base says of other worlds (`worlds/aiWorld.ts`): the service reads it, nobody gets it as it is. A home has nothing here about its additions. */
+  readonly world?: AiWorld;
 }
 
 /**
@@ -793,11 +796,13 @@ export async function snapshotSetup(
   const part = parts.find((p) => p.store.libraryId === libraryId);
   const lib = basesOf(parts).get(libraryId);
   if (part === undefined || lib === undefined) return undefined;
-  const setup = await exportSetup(lib, part.name);
+  const made = await exportSetup(lib, part.name);
+  const setup = { ...made, course: onlyKnownNames(made.course, new Set(parts.map((p) => p.store.libraryId))) };
   /* 2026-11-03 (H) — die Karten sind eben gerechnet (gemerkt je Stand der Baza): die feste Karte jedes Krajobraz dazu. */
   let landscapes: readonly (LandscapeLayoutDoc | WorldLayoutDoc)[] = [];
   let tags: readonly TagRowForAi[] = [];
   let checks: SnapshotWorldChecks | undefined;
+  let world: AiWorld | undefined;
   let cards: readonly Card[] | undefined;
   try { cards = (await lib.cards()).cards; } catch (e) {
     checks = { v: 1, langs: [], ms: 0, error: e instanceof Error ? e.message : String(e) };
@@ -805,6 +810,7 @@ export async function snapshotSetup(
   if (cards !== undefined) {
     try { landscapes = [...landscapeLayouts(lib, cards), ...(await worldLayouts(lib, cards).catch(() => []))]; } catch { /* ohne Karte: der Rest kommt */ }
     try { tags = tagsForAi(lib, cards); } catch { /* ohne Tags: der Rest kommt */ }
+    try { world = aiWorldOf(lib, cards); } catch { /* without the other worlds: the rest comes */ }
     /* Nie ohne Antwort: scheitert sie, steht ihr Fehler da (`worldChecksForAi` fängt selbst). */
     await readTextsOfBase(lib).catch(() => undefined);
     checks = await worldChecksForAi(lib, cards, opts.worldChecks ?? worldChecks);
@@ -816,7 +822,7 @@ export async function snapshotSetup(
   const extra = { ...(scopes === null ? {} : { scopes }), ...(episodeMedia === null ? {} : { episodeMedia }) };
   return {
     ...setup, ...(Object.keys(extra).length === 0 ? {} : { cards: { ...setup.cards, ...extra } }), ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
-    ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks })
+    ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks }), ...(world === undefined ? {} : { world })
   };
 }
 

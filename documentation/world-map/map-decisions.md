@@ -609,3 +609,12 @@ late on a blocked main thread and was counted as "one frame in two seconds".
 **Checks.** `app-wm-guardians-check` 10 (by closeness, never won / won / fallen, who comes, the frame, at rest) and 11 (the circle's angles,
 order and colours), `app-wm-placement-check` (the old step is passed over, nothing offers it, old results stay, a challenge of every size),
 `app-wm-motion-check` (W2 and rest).
+
+## 26 December 2026 — two fingers on the map never zoom the page
+
+The owner: "sometimes the zoom gives a zoom into the page, so that the buttons at the margins are disappearing". The canvas stopped the
+page's zoom, but what lies over it (a box, a name, a round button, the header) did not. Now nothing on the map and in a laboratory on the
+stage does: `touch-action: pan-x pan-y` on `.rg-stage` and on the stage while it shows a map, a tower or a laboratory; `ui/pageZoom.ts`
+for Ctrl + wheel, a trackpad and Safari's gesture. A page zoomed before (in a text, a story) is whole again when the map opens; if a browser
+does not allow that, the fingers belong to the page until it is whole (`html[data-page-zoomed]`). Texts and stories may still be zoomed.
+Checks: `app-wm-page-zoom-check`, `app-map-start-check` S6 (`ONLY=S6`).

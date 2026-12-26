@@ -28,7 +28,7 @@ import { IN_MAX, IN_PER_QUESTION, type HeightMap, type TowerPicture } from './ty
 export const STEPS = 3;
 
 /** Was von einem Nachbarn hier zählt. */
-export type ProvingWorld = Pick<Near, 'libraryId' | 'handle' | 'worlds' | 'map' | 'sessions'> & Partial<Pick<Near, 'movedTo'>>;
+export type ProvingWorld = Pick<Near, 'libraryId' | 'handle' | 'worlds' | 'map' | 'sessions'> & Partial<Pick<Near, 'movedTo' | 'home' | 'from'>>;
 
 /** Ein Nachbar, der hier etwas beweist: Frage (kurze Kennung) → was sie hier beweist (`nameKey`). */
 export interface Proving { readonly near: ProvingWorld; readonly what: ReadonlyMap<string, readonly string[]>; readonly sign: string }
@@ -48,7 +48,8 @@ function rowsOf(map: HeightMap): ReadonlyMap<string, readonly string[]> {
 
 /** WER HIER ETWAS BEWEIST — auch über eine dritte Welt. Ein Name gilt immer in der Welt, die ihn schrieb. */
 export function provingInto(target: string, nears: Iterable<ProvingWorld>): Proving[] {
-  const all = new Map([...nears].map((n) => [n.libraryId, n] as const));
+  /* 4a — an addition proves nothing in its own home, nor does anything through it: here, so that the map and the quiet run keep the same rule. */
+  const all = new Map([...nears].filter((n) => n.home === undefined || n.home !== target.toLowerCase()).map((n) => [n.libraryId, n] as const));
   const out: Proving[] = [];
   /* 2026-12-26 (4d) — a world that was cut: what a name meant there may live where its parts went. */
   const homes = (id: string): string[] => { const list = [id]; for (let i = 0; i < list.length && list.length < 40; i += 1) for (const x of all.get(list[i]!)?.movedTo ?? []) if (!list.includes(x)) list.push(x); return list; };
@@ -80,7 +81,9 @@ export function provingInto(target: string, nears: Iterable<ProvingWorld>): Prov
       }
       if (names.size > 0) what.set(q, [...names].sort());
     }
-    if (what.size > 0) out.push({ near, what, sign: fnv1a(JSON.stringify([...what].sort((a, b) => (a[0] < b[0] ? -1 : 1)))).toString(36) });
+    /* 4d — a world that was joined with another one since: its answers count with it, so it is read from the beginning. */
+    const old = (near.from ?? []).map((f) => f.id).filter((id) => id !== near.libraryId).sort();
+    if (what.size > 0) out.push({ near, what, sign: fnv1a(JSON.stringify([...what].sort((a, b) => (a[0] < b[0] ? -1 : 1)))).toString(36) + (old.length === 0 ? '' : `.${fnv1a(old.join()).toString(36)}`) });
   }
   return out.sort((a, b) => (a.near.libraryId < b.near.libraryId ? -1 : 1));
 }
@@ -94,6 +97,17 @@ const counts = (a: GivenAnswer, near: ProvingWorld): boolean =>
 
 /** Was seit einer Marke in einer Welt beantwortet wurde (`learn.ts` readOwn) — `null`: nicht zu erreichen, dann bleibt, was war. */
 export type ReadAnswers = (libraryId: string, since: string | null) => Promise<{ readonly answers: readonly GivenAnswer[]; readonly now: string } | null>;
+
+/**
+ * … und in den Welten, aus denen sie kam (4d, `settings.from`): was dort beantwortet wurde, als ihre Fragen noch dort lagen, zählt mit ihr.
+ * `null`, sobald eine davon nicht zu erreichen ist — die Marke gälte sonst auch für sie.
+ */
+export async function readWithOld(near: Pick<Near, 'libraryId' | 'from'> | undefined, libraryId: string, since: string | null, read: ReadAnswers): ReturnType<ReadAnswers> {
+  const all = await Promise.all([...new Set([libraryId, ...(near?.from ?? []).map((f) => f.id)])].map((id) => read(id, since)));
+  if (all.length === 1) return all[0]!;
+  const got = all.filter((r) => r !== null);
+  return got.length < all.length ? null : { answers: got.flatMap((r) => r.answers), now: got.map((r) => r.now).reduce((a, b) => (a < b ? a : b)) };
+}
 
 export interface Collected { readonly proofs: Pick<TowerPicture, 'from' | 'in'>; /** Alle Nachbarn, die hier etwas beweisen, waren zu lesen. */ readonly whole: boolean }
 
