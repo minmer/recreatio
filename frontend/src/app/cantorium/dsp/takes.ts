@@ -289,13 +289,18 @@ function breathNear(l: Lane, t: number, span: number): boolean {
   return false;
 }
 
+/** The lane with only the notes that can touch [lo, hi] (session time). */
+const around = (l: Lane, lo: number, hi: number): Lane => ({ ...l, notes: l.notes.filter((n) => l.take.at + n.note.pre <= hi + 0.1 && l.take.at + n.note.end >= lo - 0.1) });
+
 /**
  * The best cut from lane `a` into lane `b` within [lo, hi] (session time), with its price in points: by its place (silence, the gap
  * before a stop, beside a breath, a noisy consonant, any other), the jump in level and colour between the two takes there, and a breath
  * cut in two or kept twice. Never inside a vowel of either take: a held note is not cut, whatever the scores say. `not`: another place
  * than this one (at least 60 ms away).
  */
-function cut(a: Lane, b: Lane, lo: number, hi: number, not?: number): CutPoint | null {
+function cut(left: Lane, right: Lane, lo: number, hi: number, not?: number): CutPoint | null {
+  /* Only the notes around the window: every step asks where it falls, and a take holds hundreds. */
+  const a = around(left, lo, hi), b = around(right, lo, hi);
   let best: CutPoint | null = null, bestSort = Infinity;
   const fa = a.take.analysis.features, fb = b.take.analysis.features;
   const P = REGIE.cutPlace;

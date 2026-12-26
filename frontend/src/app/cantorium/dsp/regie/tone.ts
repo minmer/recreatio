@@ -28,6 +28,16 @@ export function matchOf(analysis: TakeAnalysis): TakeMatch {
 
 /** The tone of a take, or of the take-time stretch [from, to). Null without enough voice in it. */
 export function toneOf(analysis: TakeAnalysis, from = 0, to = Infinity): Tone | null {
+  if (from !== 0 || to !== Infinity) return measureTone(analysis, from, to);
+  let whole = tones.get(analysis);
+  if (whole === undefined) { whole = measureTone(analysis, 0, Infinity); tones.set(analysis, whole); }
+  return whole;
+}
+
+/** The tone of whole takes, measured once per analysis. */
+const tones = new WeakMap<TakeAnalysis, Tone | null>();
+
+function measureTone(analysis: TakeAnalysis, from: number, to: number): Tone | null {
   const f = analysis.features;
   const a = Math.max(0, Math.floor(from / f.hop)), b = Math.min(f.rmsDb.length, Math.ceil(Math.min(to, analysis.duration) / f.hop));
   const level: number[] = [], high: number[] = [], low: number[] = [], sib: number[] = [];

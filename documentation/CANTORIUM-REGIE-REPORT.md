@@ -45,7 +45,19 @@ Wie alles gebaut ist, steht in [CANTORIUM.md](CANTORIUM.md), Abschnitt „Contro
 
 ## Prüfungen
 
-@@CHECKS@@
+- **Regeln der Regie: 47 von 47** (Wahl, Fragen, Lernen, Sperren, Rückgängig). Die Markierungen erfüllen die verlangten 90 % und 98 %.
+  Eine Runde beim Wiederholen beginnt auf das Sample genau dort, wo sie soll.
+- **Der ganze Ablauf im Browser:** vom Zusammenstellen über Durchhören, Karten, Fragen und Wiederholen bis „Fertig, zur Mischung“, dazu
+  Handygröße und Polnisch. Alles bestanden. Ein Lauf blieb beim Start des Browsers hängen, während der Rechner voll ausgelastet
+  war. Die Wiederholung lief durch, die Ursache habe ich nicht gefunden.
+- **Aufnahme, Editor und Mix im Browser:** bestanden, auch der neue Export aller Takes.
+- **Alle übrigen Bereiche des Cantoriums:** inhaltlich bestanden, bis auf Messwerte, die schon vorher als bekannte Lücken geführt
+  wurden (Formanten beim starken Verschieben, Zeichentempo des Editors ohne Grafikkarte).
+- **Acht reine Tempo-Grenzen verfehlt:** der erste Mix im Browser, FLAC schreiben und lesen, MP3 schreiben, das Berechnen einer Spur, der Summe und von 100
+  Korrekturen, das Schreiben beim Aufnehmen. Der Rechner war dabei durch andere Arbeiten ausgelastet. Diesen Code hat die Regie nicht
+  verändert, doch auf einem ruhigen Rechner ist das noch nicht nachgemessen.
+- **Übersetzungen, Stilregeln, Typen und Server-Tests:** bestanden. Die Server-Tests liefen ohne Datenbank.
+- **Geschwindigkeit der Wahl:** acht Takes mit je 40 Phrasen brauchen jetzt etwa 0,2 Sekunden. Vorher waren es 5, bei gleichem Ergebnis.
 
 Geprüft ist alles mit künstlichen Stimmen. **Mit deinen echten Aufnahmen und auf einem echten Handy ist es noch nicht erprobt.**
 Die Schwellen (Reaktionszeit, 400 ms, Grenzen der Fragen) stehen an einer Stelle: `frontend/src/app/cantorium/dsp/regie/constants.ts`.
@@ -59,13 +71,17 @@ Die Schwellen (Reaktionszeit, 400 ms, Grenzen der Fragen) stehen an einer Stelle
 5. Gelernt wird in ein einziges Profil je Studio, weil du alle Stimmen selbst singst.
 6. Neue Takes aus „Noch einmal singen“ ersetzen nie von selbst etwas.
 7. Der Verlauf von „Rückgängig“ ist nicht im Export.
-8. Je Phase ein Commit, wie im Auftrag. Nichts ist gepusht, `docs/` ist nicht gebaut.
+8. Verlangt war ein Commit je Phase. Das ist nur teilweise so: Phase 1 hat ihren eigenen (`daf61c77b`), die Phasen 2 bis 7 stecken in
+   deinem Commit `e9f45e5da`, der letzte Rest (Geschwindigkeit, dieser Bericht) in einem eigenen. Die Geschichte habe ich nicht
+   umgeschrieben. Nichts habe ich gepusht, `docs/` ist nicht gebaut.
 
-Die volle Begründung steht in CANTORIUM.md, Entscheidungen 50 bis 58.
+Die volle Begründung steht in CANTORIUM.md, Entscheidungen 50 bis 59.
 
 ## Die ersten 20 Minuten mit „Witaj, pokarmie“
 
-Die Regie ist erst nach dem nächsten Build auf der Seite. Öffne die Sitzung dann am Computer, mit Kopfhörern.
+Die Regie steckt schon in deinem Build vom 26.12., 14:10 Uhr, aber noch ohne die Beschleunigung. Mit vielen Takes wartest du bis zum
+nächsten Build bei Fragen etwas länger. Damit dein Assistent die Regie lesen kann, muss auch die API neu aufgespielt sein. Öffne die
+Sitzung am Computer, mit Kopfhörern.
 
 1. **Minute 0 bis 2.** Die Sitzung öffnet sich in der Regie. Wähle den Sopran und warte, bis die Takes angehört sind. Steht oben,
    ein Take liege an der falschen Stelle, drücke „Neu zuordnen“. Dann der große Knopf: zusammenstellen lassen.

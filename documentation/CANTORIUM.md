@@ -504,4 +504,8 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
     tell whether it was left out or sung wrong. It says only what it knows.
 56. **What was learned lives in one nameless profile per studio** unless the voice names one: the owner sings every voice.
 57. **Steps back are not exported**: a session file carries marks, answers, locks and the list, not the history of Undo.
-58. **One commit per phase**, as this order asks (an exception to decision 27); only the files of the Cantorium, never pushed.
+58. **Commits.** The order asks for one per phase (an exception to decision 27). Phase 1 has its own; phases 2 to 7 went into one commit of
+    the owner's (`e9f45e5da`), the speed of the choice and the report into a last one. History is not rewritten.
+59. **The choice must be quick, because it is asked again for every question** (`regieFacts`): a cut looks only at the notes around its
+    window, and the noise floor and the tone of a take are measured once per analysis. Eight takes of 40 phrases: about 0.2 s, was 5 s,
+    with exactly the same result.

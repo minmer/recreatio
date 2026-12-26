@@ -62,6 +62,17 @@ function clips(features: Features, notes: readonly SungNote[]): Suggestion[] {
 
 /** The noise floor: a low quantile of the frames outside every note (and not breath); NaN if there are too few. */
 export function noiseFloorDb(features: Features, notes: readonly SungNote[]): number {
+  /* Asked many times for the same take (every score, every choice): sorted once. */
+  const known = floors.get(features);
+  if (known !== undefined && known.notes === notes) return known.db;
+  const db = measureFloor(features, notes);
+  floors.set(features, { notes, db });
+  return db;
+}
+
+const floors = new WeakMap<Features, { readonly notes: readonly SungNote[]; readonly db: number }>();
+
+function measureFloor(features: Features, notes: readonly SungNote[]): number {
   const hop = features.hop, n = features.rmsDb.length;
   const inNote = new Uint8Array(n);
   for (const note of notes) {
