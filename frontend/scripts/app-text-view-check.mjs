@@ -71,16 +71,19 @@ const HELPERS = `(() => {
     const svg = g.ownerSVGElement.getBoundingClientRect();
     const d = g.querySelector('.txo-link-line').getAttribute('d');
     const pts = [...d.matchAll(/[ML]([\\d.-]+) ([\\d.-]+)/g)].map((m) => [svg.left + Number(m[1]), svg.top + Number(m[2])]);
-    return { id: g.getAttribute('data-line-of'), pts, picked: g.classList.contains('is-picked'), pale: g.classList.contains('is-pale'), width: parseFloat(getComputedStyle(g.querySelector('.txo-link-line')).strokeWidth) };
+    return { id: g.getAttribute('data-line-of'), sheet: g.closest('.txo-sheet')?.dataset.sheet ?? null, pts, picked: g.classList.contains('is-picked'), pale: g.classList.contains('is-pale'), width: parseFloat(getComputedStyle(g.querySelector('.txo-link-line')).strokeWidth) };
   });
   /* pieces of lines that cross a word (level pieces anywhere, upright pieces except at their two ends' own words) */
   const crossings = () => {
-    const words = [...document.querySelectorAll('.txo [data-w]')].map(rect);
+    /* 2026-12-26: every text is a sheet that scrolls inside: a line of one sheet is cut at its edge, so only the words of that sheet count */
+    const sheetOf = (e) => e.closest('.txo-sheet')?.dataset.sheet ?? null;
+    const all = [...document.querySelectorAll('.txo [data-w]')].map((e) => ({ sheet: sheetOf(e), ...rect(e) }));
     const text = document.querySelector('.tx-text');
     const tr = text ? rect(text) : { l: 0, r: innerWidth };
     const out = [];
     for (const l of lines()) for (let i = 1; i < l.pts.length; i += 1) {
       const [[x1, y1], [x2, y2]] = [l.pts[i - 1], l.pts[i]];
+      const words = l.sheet === null ? all : all.filter((x) => x.sheet === l.sheet);
       const lo = { x: Math.min(x1, x2), y: Math.min(y1, y2) }; const hi = { x: Math.max(x1, x2), y: Math.max(y1, y2) };
       const endPiece = i === 1 || i === l.pts.length - 1;
       for (const w of words) {

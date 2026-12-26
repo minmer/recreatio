@@ -103,8 +103,13 @@ same(W.wayUpTo(route, up, up[3], lines), ['s1', 's2', 's3'], 'way up to a later 
 same(W.wayUpTo(route, up, up[4], lines), route, 'way up to a road: up to that road');
 same(W.wayUpTo(route, up, tv('s9', 'Z'), lines), ['s9'], 'a road not ahead: only itself');
 same(W.wayUpTo(route, up, run('Z'), lines), [], 'a tower not ahead: no road');
-same(W.stepThing(tv('s3', 'C'), lines), { place: 'C', section: 's3' }, 'where a road step is: its section and the tower it leads to (through a junction)');
-same(W.stepThing(rev('a', 2), lines), { place: 'a', section: null }, 'where a tower step is: its tower');
+const won = (id) => id === 'a' || id === 'b';
+same(W.stepThing(tv('s3', 'C'), lines, won), { place: 'C', section: 's3' }, 'where a road step is: its section and the tower it leads to (through a junction)');
+same(W.stepThing(run('D'), lines, won), { place: 'D', section: null }, 'where a tower step is: its tower');
+/* 2026-12-26 (owner: "the repetition has no place on the path, or only the last tower from where a question comes") */
+same(W.stepThing({ ...rev('D', 2), towers: ['a', 'b', 'D'] }, lines, won), { place: 'b', section: null }, 'a review is at the last conquered tower it asks about, never at the tower ahead');
+same(W.stepThing(rev('D', 2), lines, won), { place: null, section: null }, 'a review of nothing conquered: nowhere on the map');
+same(W.wayUpTo(route, [{ ...rev('A', 2), section: 'tower:A' }, ...up], { ...rev('A', 2), section: 'tower:A' }, lines), [], 'way up to a review: no road');
 rmSync(work, { recursive: true, force: true });
 console.log(`pure: ${passed} passed, ${fails.length} failed`);
 
@@ -215,7 +220,9 @@ if (findBrowser() === null) {
         await b.until(`!!document.querySelector('[data-rg-house] [data-rg-home-choice]')`, 4000);
         await b.sleep(900);
         const hw = await b.eval(`({ go: document.querySelector('[data-rg-house-go]')?.dataset.rgHouseGo ?? null, says: document.querySelector('[data-rg-home-choice=learn]')?.dataset.rgHomeSays ?? null, sub: document.querySelector('[data-rg-home-choice=learn] .rg-tile-sub')?.textContent ?? '', list: !!document.querySelector('[data-rg-house] [data-world-home-ways]'), line: !!document.querySelector('[data-rg-house] [data-rg-box-line]') })`);
-        ok(hw.go === want && hw.says === 'way' && hw.sub !== '', 'C: the house\'s „Learn" is the best saved way\'s next thing (its review first)', hw);
+        /* 2026-12-26 — a review is where its questions come from: a conquered tower, never the one still ahead. */
+        const reviewAt = (hw.go ?? '').startsWith('place:') ? await b.eval(`window.__h.planOf(${JSON.stringify(hw.go.slice(6))}).length === 0`) : hw.go === 'start';
+        ok(hw.go !== want && reviewAt && hw.says === 'way' && hw.sub !== '', 'C: the house\'s „Learn" is the best saved way\'s next thing (its review first, at a conquered tower it asks about)', hw);
         ok(!hw.list && !hw.line, 'C: the house lists no ways and says no line (the travel book lists them)', hw);
         await shot('C-house');
         await b.key('Escape');

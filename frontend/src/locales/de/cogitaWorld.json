@@ -295,7 +295,10 @@
       "one": "Dein Weg nach {name}: zuerst eine kurze Wiederholung ({count} Karte) — worauf der nächste Schritt baut",
       "other": "Dein Weg nach {name}: zuerst eine kurze Wiederholung ({count} Karten) — worauf der nächste Schritt baut"
     },
-    "nextStep": "Dein Weg nach {name}: {step}"
+    "nextStep": "Dein Weg nach {name}: {step}",
+    "stay": "Auf der Karte bleiben",
+    "legDone": "Geschafft",
+    "legNext": "Weiter"
   },
   "finish": {
     "arrive": "Ziel erreicht!",
@@ -471,7 +474,9 @@
     "linkSays": "Hier stellst du ihre Eigenschaften ein. Die Karte selbst — mit den Klassen, dem Führen live und jeder laufenden Live-Stunde — öffnet sich auf einer eigenen Seite.",
     "saveFirst": "Speichere die Ansicht zuerst; dann öffnet sie sich als Weltkarte.",
     "open": "Weltkarte öffnen",
-    "leadThere": "Auf der Weltkarte führen"
+    "leadThere": "Auf der Weltkarte führen",
+    "startSays": "Die Karte öffnet sich über der ganzen Seite. Das × auf ihr bringt dich hierher zurück.",
+    "start": "Welt öffnen"
   },
   "graphics": {
     "title": "Grafik",

@@ -9,7 +9,7 @@
 
 import { RunClosing, type Closing } from './RunClosing';
 import { baseLang, words } from './lang';
-import { LangScope, t, useT } from '../core/i18n';
+import { LangScope, tFor, useT, type T } from '../core/i18n';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useCardsAhead } from './ahead';
@@ -34,7 +34,7 @@ import { answersFor, keepOffline, needsFiles, offlineList, type OfflineRevision 
 import { AWAY_HERE } from '../core/away';
 import { keepsKey, type Who } from '../core/session';
 import { toast } from '../ui/dialogs';
-import { impliedOfBase } from './implied';
+import { impliedOfBase, namedBasics } from './implied';
 import { answer, emptyReason, lessonProgress, levelsOf, planOf, practicePlan, progress, readPlan, skip, skippedIn, start, waiting, whyDetail, whyText, type EmptyReason, type Plan, type Session } from './revision';
 import { cardsAbout } from './prerequisites';
 import { conditionText } from './logic';
@@ -62,11 +62,11 @@ const RunStats = later(() => import('./KnowCharts').then((m) => m.KnowledgeStats
 /* 2026-11-01 — nach jeder Antwort: wie sich die Kenntnis DIESER Karte entwickelt hat (dieselbe Datei, erst nach der ersten Antwort geladen). */
 const CardHistory = later(() => import('./KnowCharts').then((m) => m.CardHistoryChart));
 /** 2026-12-19 — why a run asked nothing although cards wait (`emptyReason`). */
-const EMPTY_TITLE: Readonly<Record<EmptyReason, () => string>> = {
-  notReviewable: () => t('cogitaLearnRun.run.empty.notReviewable'),
-  implied: () => t('cogitaLearnRun.run.empty.implied'),
-  waiting: () => t('cogitaLearnRun.run.empty.waiting'),
-  skipped: () => t('cogitaLearnRun.run.empty.skipped')
+const EMPTY_TITLE: Readonly<Record<EmptyReason, (t: T) => string>> = {
+  notReviewable: (t) => t('cogitaLearnRun.run.empty.notReviewable'),
+  implied: (t) => t('cogitaLearnRun.run.empty.implied'),
+  waiting: (t) => t('cogitaLearnRun.run.empty.waiting'),
+  skipped: (t) => t('cogitaLearnRun.run.empty.skipped')
 };
 
 export interface RunSource {
@@ -89,7 +89,7 @@ export interface RunSource {
 /** Den Plan einer Wiederholung der Bibliothek rechnen — mit dem Fortschritt dieses Lernenden. */
 export async function planFor(lib: CogitaLibrary, revisionId: string, learner: Learner | null, seed: string, now = Date.now()): Promise<{ plan: Plan | null; problems: string[]; cards: Card[] }> {
   const entry = lib.docs('revision').find((e) => e.id === revisionId);
-  if (entry === undefined) return { plan: null, problems: [t('cogitaLearnRun.run.noRevision')], cards: [] };
+  if (entry === undefined) return { plan: null, problems: [tFor(baseLang(lib))('cogitaLearnRun.run.noRevision')], cards: [] };
   const { cards } = await lib.cards(seed);
   const rename = renamer(lib.merges());
   const fp = new Map(cards.map((c) => [c.key, c.fingerprint]));
@@ -351,7 +351,9 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
            */
           spacing: lib === null && learner !== null ? learner.spacing : spacingFor(lib, learner),
           /* 2026-12-04 (Mitgewusst, `implied.ts`) — mit der Baza: was der Lernende durch das Spätere kennt, kommt nicht (Stichproben doch). */
-          implied: lib === null ? null : impliedOfBase(lib, learner)
+          implied: lib === null ? null : impliedOfBase(lib, learner),
+          /* 2026-12-26 — the extra question after a mistake comes only from what the question itself names (a template card names nothing). */
+          ...(lib === null ? {} : { names: (c: Card) => { const q = lib.entity(c.question); return q !== undefined && q.kinds.includes('question') ? namedBasics(q.data) : []; } })
         });
         if (alive) {
           setState({ session, all: all.length > 0 ? all : plan.cards });
@@ -499,7 +501,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     const next = lib === null || source.revisionId === undefined || onAnswer !== undefined ? null : nextLesson(lib.docs('revision'), source.revisionId);
     return (
       <section className="cg-face" data-run-end={ownEnd ? 'complete' : 'stopped'}>
-        <h2 data-run-end-title="" {...(empty === null ? {} : { 'data-run-empty': empty })}>{empty !== null ? EMPTY_TITLE[empty]() : ownEnd ? W.runDone(askedKeys.current.size) : W.runStopped}</h2>
+        <h2 data-run-end-title="" {...(empty === null ? {} : { 'data-run-empty': empty })}>{empty !== null ? EMPTY_TITLE[empty](t) : ownEnd ? W.runDone(askedKeys.current.size) : W.runStopped}</h2>
         {/* 2026-11-05 (Prompt 17) — das Ende in einer Karte: Karten, richtig, Punkte, Themen, Wiederholungen, Tagesziel — und zur Karte. */}
         {stats.answered > 0 && (
           <SessionSummary learner={learner} cards={state.all} asked={[...askedKeys.current]} startedAt={startedAt.current} answered={stats.answered} correct={stats.correct}
@@ -680,9 +682,10 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
         /*
           2026-12-19 (owner: "skip a question without any bad consequences") — „Pomiń”: no record, no tally, no log, no stats, the streak
           stays; the run moves the card to its end once, a second skip lets it leave the run (`revision.skip`). Not in a class session
-          (`onAnswer`: the host follows every answer).
+          (`onAnswer`: the host follows every answer) — except an extra question, which can always be left out (2026-12-26).
         */
-        {...(onAnswer !== undefined ? {} : { onSkip: () => {
+        skipExtra={session.why?.reason === 'check'}
+        {...(onAnswer !== undefined && session.why?.reason !== 'check' ? {} : { onSkip: () => {
           setNote(null); setLast(null); setFlag(null);
           if (fresh.length > 0) setIntroduced((was) => new Set([...was, ...fresh]));
           setState((was) => (was === null ? was : { ...was, session: skip(was.session, Date.now()) }));
@@ -709,7 +712,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           <div className="cg-card-foot">
             <div className="cg-row-between">
               {/* 2026-10-30 — jede Wahl erklärbar: warum gerade diese Karte; 2026-10-31 kurz, das Ganze als Hinweis. */}
-              <span className="cg-muted cg-why" data-why={session.why?.reason ?? ''} title={session.why === null ? undefined : whyDetail(session.why, now)}>{card.answer.form === 'flash' ? t('cogitaLearnRun.run.rateYourself') : ''}{(() => { const id = (card.about ?? [])[0]; const e = id === undefined || lib === null ? undefined : lib.entity(id); return e === undefined || lib === null ? '' : `${W.topicIs}: ${lib.label(e)} · `; })()}{card.core === true && <span className="cg-core-badge" title={SC.coreHint} data-card-core="">{SC.core}</span>}{card.core === true ? ' · ' : ''}{session.why === null ? '' : whyText(session.why, now)}</span>
+              <span className="cg-muted cg-why" data-why={session.why?.reason ?? ''} title={session.why === null ? undefined : whyDetail(session.why, now, t.lang)}>{card.answer.form === 'flash' ? t('cogitaLearnRun.run.rateYourself') : ''}{(() => { const id = (card.about ?? [])[0]; const e = id === undefined || lib === null ? undefined : lib.entity(id); return e === undefined || lib === null ? '' : `${W.topicIs}: ${lib.label(e)} · `; })()}{card.core === true && <span className="cg-core-badge" title={SC.coreHint} data-card-core="">{SC.core}</span>}{card.core === true ? ' · ' : ''}{session.why === null ? '' : whyText(session.why, now, t.lang)}</span>
               <span className="cg-row">
                 {learner !== null && <button type="button" className="wk-link-btn" onClick={() => { void learner.suspend(card.key, true); setNote(t('cogitaLearnRun.run.suspended')); }}>{t('cogitaLearnRun.run.suspend')}</button>}
                 {lib !== null && <button type="button" className="wk-link-btn" aria-expanded={flag !== null} data-flag-open="" onClick={() => setFlag((was) => (was === null ? '' : null))}>{t('cogitaLearnRun.run.flag')}</button>}

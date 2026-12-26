@@ -192,7 +192,23 @@
     "holdsSoFar": "Was geprüft ist, stimmt bisher.",
     "offerHelp": "Hängst du fest? Die Hilfe zeigt die Stelle.",
     "workshop": "Werkstatt: {name}",
-    "workshopCalm": "Eine freie Werkstatt: bauen und ausprobieren, nichts wird bewertet."
+    "workshopCalm": "Eine freie Werkstatt: bauen und ausprobieren, nichts wird bewertet.",
+    "wellDone": "Aufgabe gelöst – gut gemacht!",
+    "doneName": "„{name}“",
+    "nowOpen": "Das kannst du jetzt tun",
+    "nowNone": "Gerade ist nichts anderes offen.",
+    "laterOpen": {
+      "one": "{count} Aufgabe öffnet sich später.",
+      "other": "{count} Aufgaben öffnen sich später."
+    },
+    "allTasks": "Alle Aufgaben",
+    "allDoneTitle": "Alles geschafft",
+    "allDone": "Alles geschafft – herzlichen Glückwunsch!",
+    "onward": {
+      "leave": "Weiter – zurück in die Welt",
+      "result": "Weiter – zum Ergebnis",
+      "close": "Weiter"
+    }
   },
   "labQuestion": {
     "question": "Die Frage",

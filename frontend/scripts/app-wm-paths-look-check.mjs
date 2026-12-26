@@ -135,7 +135,8 @@ for (const dark of [false, true]) {
   check('the frontier is a thin line, not a thick band (line ≤ the focused border, glow ≤ 10 px at ≤ 0.6)', Own.FRONTIER_PX <= Own.BORDER_PX.focus && F.glowPx <= 10 && F.glow <= 0.6, `line ${Own.FRONTIER_PX} px, glow ${F.glowPx} px × ${F.glow}`);
 }
 check('the orange lean of the paths is gone (no PATH_ORANGE in the 3D input builder)', !/PATH_ORANGE/.test(readFileSync(join(WM, 'map3d/m3FromRegions.ts'), 'utf8')));
-check('weights: paths on group colours step back but stay visible (0.5 … 0.9), the rest steps back further once something is chosen', Own.PATH_ON_TINT >= 0.5 && Own.PATH_ON_TINT <= 0.9 && Own.PATH_BACK < Own.PATH_ON_TINT && Own.PATH_BACK > 0);
+/* 2026-12-26 (owner: "no path is shown — they should be normally drawn without transparency") */
+check('weights: a path is opaque — on group colours, with nothing chosen and beside a chosen thing', Own.PATH_ON_TINT === 1 && Own.PATH_BACK === 1 && Own.PATH_SOFT === 1);
 check('borders: the top level stronger than sub-regions (width and opacity)', Own.BORDER_PX.top > Own.BORDER_PX.sub && Own.BORDER_A.top > Own.BORDER_A.sub);
 
 console.log(`\n${passed} passed, ${failed} failed`);

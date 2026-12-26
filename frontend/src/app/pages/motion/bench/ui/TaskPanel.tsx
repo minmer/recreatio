@@ -112,10 +112,12 @@ function ListView({ model, unfold, onUnfold }: { readonly model: TaskPanelModel;
                       {(x.goals ?? []).map((g) => {
                         const right = g.grey !== true && g.verdict === 'right';
                         const close = g.grey !== true && g.verdict === 'close';
+                        const note = right || x.state === 'done' || g.stray === undefined ? undefined : t(`benchVerdict.stray.${g.stray}`);
                         return (
-                          <li key={g.id} className={`bn-goal${right ? ' is-right' : close ? ' is-close' : ''}${g.grey === true ? ' is-grey' : ''}`} data-bn-goal={g.id} data-bn-verdict={g.verdict ?? ''}>
-                            <span className="bn-goal-mark"><Icon name={right ? 'check' : close ? 'dots' : 'circle'} /></span>
-                            <span>{g.label}{g.bonus === true && <span className="bn-plus">{t('bench.tasks.bonus')}</span>}</span>
+                          <li key={g.id} className={`bn-goal${right ? ' is-right' : close ? ' is-close' : ''}${g.grey === true && note === undefined ? ' is-grey' : ''}`} data-bn-goal={g.id} data-bn-verdict={g.verdict ?? ''}>
+                            <span className="bn-goal-mark"><Icon name={right ? 'check' : close || note !== undefined ? 'dots' : 'circle'} /></span>
+                            <span>{g.label}{g.bonus === true && <span className="bn-plus">{t('bench.tasks.bonus')}</span>}
+                              {note !== undefined && <span className="bn-goal-note" data-bn-goal-note="">{note}</span>}</span>
                           </li>
                         );
                       })}

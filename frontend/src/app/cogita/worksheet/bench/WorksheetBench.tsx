@@ -70,6 +70,7 @@ import { allHoldNow, doneWithoutCheck, notesOf, NOTE_KEY, objectOf, partDone, pa
 import { taskText } from './sheetWords';
 import { TaskContentTexts } from './TaskTexts';
 import { SheetRise, type HelpWay, type Rise } from './SheetRise';
+import type { DoneNext } from './DoneRise';
 import './worksheetBench.css';
 import { labelOf } from '../../schema';
 
@@ -370,7 +371,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const offerAfter = Math.max(1, kits.defaults.offerHelpAfter ?? 3);
   const via = contextVia('worksheet', ws.id);
 
-  const finishWith = useCallback((p: WsTaskPlan, events: readonly string[], now: number, ps: readonly SheetPart[]): boolean => {
+  /* 2026-12-26 (owner) — a finished task gets its sign at once (`asked`: answered in the panel — the verdict first, the sign after "Next"). */
+  const finishWith = useCallback((p: WsTaskPlan, events: readonly string[], now: number, ps: readonly SheetPart[], asked = false): boolean => {
     const c = ctxRef.current;
     const after = withEvents(c.position, WORKSPACE_POSITION(ws.id), events, now);
     const st: WorkspaceState = readWorkspaceState(after);
@@ -381,9 +383,10 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       b?.setDone([p.id]);
       const left = plans.filter((x) => x.id !== p.id && !c.state.done.has(x.id)).length;
       b?.say(left === 0 ? t('bench.say.doneAll', { name: titleOf(p) }) : t('bench.say.done', { name: titleOf(p) }), { label: t('bench.tasks.title'), run: () => benchRef.current?.openPanel({ kind: 'tasks' }) }, 'done');
+      if (!asked) setRise({ kind: 'done' }, p.id);
     }
     return done;
-  }, [ws.id, ws.ref, plans, t, titleOf]);
+  }, [ws.id, ws.ref, plans, t, titleOf, setRise]);
 
   const record = useCallback((card: Card, outcome: Outcome, given: unknown) => {
     const c = ctxRef.current;
@@ -525,7 +528,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     const now = Date.now();
     const open2 = item.kind === 'question' && item.finding !== undefined && c.whole.findings.get(item.finding)?.key === null;
     const prior = itemLog(c.position, p.id).get(item.key);
-    finishWith(p, answerEvents({ task: p.id, item, outcome: a.outcome, given: a.given, now, taskHints: c.state.hints.get(p.id) ?? 0, open: open2, ...(prior === undefined ? {} : { prior }) }), now, partsBy.get(p.id) ?? []);
+    finishWith(p, answerEvents({ task: p.id, item, outcome: a.outcome, given: a.given, now, taskHints: c.state.hints.get(p.id) ?? 0, open: open2, ...(prior === undefined ? {} : { prior }) }), now, partsBy.get(p.id) ?? [], true);
   }, [risePlan, finishWith, partsBy]);
   const onWrite = useCallback((text: string) => {
     const p = risePlan;
@@ -540,7 +543,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     c.write(nextPosition(c.whole, c.position, { finished: p.id, now: Date.now(), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
     benchRef.current?.setDone([p.id]);
     benchRef.current?.say(t('bench.say.done', { name: titleOf(p) }), { label: t('bench.tasks.title'), run: () => benchRef.current?.openPanel({ kind: 'tasks' }) }, 'done');
-  }, [risePlan, ws.ref, t, titleOf]);
+    setRise({ kind: 'done' }, p.id);
+  }, [risePlan, ws.ref, t, titleOf, setRise]);
 
   const lockWhy = useCallback((a: Availability | undefined): string => {
     const names = (a?.reasons ?? []).flatMap((r) => (r.kind === 'task' ? [r.id] : r.kind === 'finding' ? [r.task] : []))
@@ -726,10 +730,23 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   }), [ctx, plans, stateOf, lockWhy, avail]); // eslint-disable-line react-hooks/exhaustive-deps
   riseCtx.current = benchCtx;
 
+  /** What stands on the sign of a finished task: what can be done now; everything done: where it goes on. */
+  const afterOf = (task: WsTaskPlan | null): DoneNext | null => {
+    if (task === null || !ctx.state.done.has(task.id)) return null;
+    const at = (id: string | null) => benchRef.current?.openPanel({ kind: 'tasks', ...(id === null ? {} : { unfold: id }) });
+    const rest = plans.filter((x) => x.id !== task.id && !ctx.state.done.has(x.id));
+    const open3 = rest.filter((x) => stateOf(x.id) === 'open');
+    return {
+      name: titleOf(task), later: rest.length - open3.length, list: () => at(null),
+      open: open3.map((x) => ({ id: x.id, title: titleOf(x), go: () => at(x.id) })),
+      onward: leave !== null ? { kind: 'leave', run: leave } : hasResult ? { kind: 'result', run: () => setRise({ kind: 'result' }) } : { kind: 'close', run: () => { benchRef.current?.openPanel(null); setRise(null); } }
+    };
+  };
+
   function renderRise(r: Rise, onClose: () => void, task: WsTaskPlan | null = risePlan ?? helpTask): ReactNode {
     return (
       <SheetRise rise={r} ctx={riseCtx.current} task={task} onClose={onClose}
-        onAnswer={onAnswer} written={task === null ? '' : ctx.state.texts.get(writeKey(task.id))?.text ?? ''} onWrite={onWrite} onRead={onRead}
+        onAnswer={onAnswer} written={task === null ? '' : ctx.state.texts.get(writeKey(task.id))?.text ?? ''} onWrite={onWrite} onRead={onRead} after={afterOf(task)}
         message={null} cards={[]} stuck={false} next={null} steps={steps} hintsShown={hintsShown} ways={ways} solution={solution} onStep={onStep} onHint={onHint}
         notes={notes} onNote={addNote} requires={requires} leave={leave} />
     );

@@ -50,5 +50,7 @@
   },
   "world": {
     "name": "Świat"
-  }
+  },
+  "backWorkspace": "Wróć do bazy",
+  "backPage": "Wróć na stronę"
 }

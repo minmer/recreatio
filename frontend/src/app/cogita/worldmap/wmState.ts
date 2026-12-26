@@ -54,6 +54,11 @@ export interface LearnerInput {
    * Anteil, Höhe, Eroberung ohne Stufen). Die Kenntnis jeder Fassung ist schon die der Gruppe. Fehlt es: jede Karte für sich.
    */
   readonly unitOf?: (card: string) => string;
+  /**
+   * 2026-12-26 (owner: "I clicked on repetition and then got an information that wasn't done by me") — was this card (or a version of it)
+   * ever answered? A repetition holds only such cards. Absent: every card counts as answered (checks without marks).
+   */
+  readonly asked?: (card: string) => boolean;
 }
 
 export interface WorldSettings {
@@ -165,6 +170,8 @@ export interface WorldState {
   readonly implied: (card: string) => boolean;
   /** 2026-12-19 — the unit of a card (a variant group counts once; without groups: absent). */
   readonly unitOf?: (card: string) => string;
+  /** 2026-12-26 — ever answered (`LearnerInput.asked`)? Only such cards are repeated. */
+  readonly asked: (card: string) => boolean;
   readonly places: ReadonlyMap<string, PlaceState>;
   readonly sections: ReadonlyMap<string, SectionState>;
   /** Der günstigste Weg vom Haus (Abschnitte), `null`: keiner. */
@@ -440,7 +447,7 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     .map((id) => { const st = sections.get(id)!; return { section: id, met: st.ticket.met, travelled: st.travelled, cost: st.cost }; })
     .sort((a, b) => (a.cost - b.cost) || (a.section < b.section ? -1 : 1));
 
-  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, implied: impliedSkip, ...(learner.unitOf === undefined ? {} : { unitOf: learner.unitOf }), places, sections, routeTo, summary, conquestOrder, sources };
+  return { world, lines, settings: { levels, knownShare: share, openAt: settings.openAt ?? null }, ctx, band, implied: impliedSkip, asked: learner.asked ?? (() => true), ...(learner.unitOf === undefined ? {} : { unitOf: learner.unitOf }), places, sections, routeTo, summary, conquestOrder, sources };
 }
 
 /**

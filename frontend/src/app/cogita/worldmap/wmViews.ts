@@ -42,7 +42,9 @@ export function dueOf(state: WorldState, id: string): string[] {
     2026-12-19 — the same rule as the run (`revision.ts` eligible): a card known through what builds on it (Mitgewusst, 'skip') is
     not reviewed, so it is not counted here either — implied knowledge keeps its meaning, the button never promises it.
   */
-  return (ps?.cards ?? []).filter((k) => due(k) && reviewable(k, state) && !state.implied(k));
+  /* 2026-12-26 (owner) — only what the learner answered before: a card never asked (a tower won by a credit or by what builds on it) is new,
+     not a repetition. */
+  return (ps?.cards ?? []).filter((k) => due(k) && reviewable(k, state) && !state.implied(k) && state.asked(k));
 }
 
 /** 2026-12-19 — how many questions „Powtórz (N)" will ask: a variant group is one unit in the run (`variants.ts`), so it counts once. */

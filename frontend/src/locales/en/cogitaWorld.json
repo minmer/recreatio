@@ -295,7 +295,10 @@
       "one": "Your way to {name}: first a short review ({count} card) — what the next step stands on",
       "other": "Your way to {name}: first a short review ({count} cards) — what the next step stands on"
     },
-    "nextStep": "Your way to {name}: {step}"
+    "nextStep": "Your way to {name}: {step}",
+    "stay": "Stay on the map",
+    "legDone": "Done",
+    "legNext": "Next"
   },
   "finish": {
     "arrive": "Goal reached!",
@@ -471,7 +474,9 @@
     "linkSays": "Here you set its properties. The map itself — with the classes, leading live and every live lesson that is running — opens on its own page.",
     "saveFirst": "Save the display first; then it opens as a world map.",
     "open": "Open the world map",
-    "leadThere": "Lead on the world map"
+    "leadThere": "Lead on the world map",
+    "startSays": "The map opens over the whole page. The × on it brings you back here.",
+    "start": "Open the world"
   },
   "graphics": {
     "title": "Graphics",

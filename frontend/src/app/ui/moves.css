@@ -116,3 +116,9 @@
 
 /* M3 — a centred window (`Modal`) only fades in; it grows out of nothing. */
 .mo-fade { animation: mo-fade var(--mo-change) var(--mo-out); }
+
+/* W10 the small firework, 2026-12-26 (owner: "a small firework to show the victory"): each dot flies out along its ray and fades, once
+   (ui/Burst.tsx draws it, in full motion only). */
+.mo-burst { animation: mo-burst 700ms var(--mo-out) both; }
+@keyframes mo-burst { from { translate: 0 0; scale: 0.4; } 60% { opacity: 1; } to { translate: 0 calc(-1 * var(--mo-burst-r, 4rem)); scale: 1; opacity: 0; } }
+:root[data-motion='reduced'] .mo-burst, :root[data-motion='off'] .mo-burst { animation: none; opacity: 0; }

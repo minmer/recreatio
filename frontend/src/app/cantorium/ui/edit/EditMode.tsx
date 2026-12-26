@@ -7,8 +7,12 @@
  *                the player registered with the session's transport (`player.ts`);
  *   EditScreen   one take edited at a time (`takeEditor.ts`), everything else derived (`assemble.ts`), keys (`keys.ts`).
  *
- * A take that sits off its written notes as a whole (the analysis' `placement`) gets a note above the roll that moves it
+ * A take that sits off its written notes as a whole (the analysis' `placement`) gets a note below the roll that moves it
  * (`PlacementNote.tsx`): the take is analysed again where it sits then, and the render workers load it anew.
+ *
+ * What goes on is always said (decision 49): the line "you hear now" beside Play (`HearingLine.tsx`), the overview of a voice's four
+ * steps (`FlowPanel.tsx`), why a take plays a phrase (`TakesPanel.tsx`, `compWhy.ts`) and every correction before and after
+ * (`ChangesPanel.tsx`); a phrase or a note can be tried alone (`listenTo`).
  *
  * On a phone (narrow): listening and the suggestions (accept, reject) work; the roll is for looking; detailed editing shows a calm
  * note. Without write access nothing changes, everything can be heard and seen. No DSP here: analyses and renders run in workers.
@@ -40,30 +44,41 @@ import type { ModeProps } from '../modeProps';
 import { useStudioIndex } from '../modeProps';
 import { DEVICES, studioPath } from '../paths';
 import { voiceSlot } from '../voices';
-import { scoreSeconds, timelineOf, useSessionScore } from '../session/sessionScore';
+import { barBeatAt, clockLabel, scoreSeconds, timelineOf, useSessionScore } from '../session/sessionScore';
 import { transportOf, useTransport } from '../session/transport';
 import { assemble, ModelCache } from './assemble';
 import { EditDesk } from './desk';
 import { voiceRgb } from './deviation';
+import { AnalysisText } from './AnalysisText';
+import { ChangesPanel } from './ChangesPanel';
+import { changesOf, type Change } from './changes';
+import { whyPhrases } from './compWhy';
 import { DoublePanel } from './DoublePanel';
+import { FlowPanel, type UsedTake } from './FlowPanel';
+import { openHints, takesIn } from './hearing';
+import { HearingLine } from './HearingLine';
 import { actionOf, EDIT_TOOLS, TOOLS, type Action, type Tool } from './keys';
 import { MacroPanel } from './MacroPanel';
 import { NoteInspector } from './NoteInspector';
 import { PlacementNote } from './PlacementNote';
-import { EditPlayer } from './player';
+import { EditPlayer, type PlayTrack } from './player';
 import { RenderPanel } from './RenderPanel';
+import { acceptInTake } from './reviewOther';
 import { RollCanvas, type RollApi } from './RollCanvas';
 import { bordersOf, defaultTake, moveBorder, pickForPhrase, withFades } from './sessionPlan';
 import { ShortcutsSheet } from './ShortcutsSheet';
 import { EditSound } from './sound';
 import { SuggestionsPanel } from './SuggestionsPanel';
 import { TakeEditor, type EditorSnapshot } from './takeEditor';
-import { TakesPanel } from './TakesPanel';
+import { TakesPanel, useTakeScores } from './TakesPanel';
 import { nudgePatch, REGION_START, toTarget, type DragNote, type RegionKind, type Snap } from './tools';
 import { tipText } from './words';
 
 const PHONE = 760;
-type Panel = 'sugg' | 'macro' | 'takes' | 'double' | 'note' | 'render';
+type Panel = 'flow' | 'sugg' | 'changes' | 'macro' | 'takes' | 'double' | 'note' | 'render';
+
+/** One take played alone for a stretch (session s), to compare. */
+interface Trying { readonly track: string; readonly take: string; readonly from: number; readonly to: number }
 
 interface Kit {
   readonly desk: EditDesk;
@@ -98,6 +113,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   const store = props.studio.store;
   const index = useStudioIndex(store);
   useSyncExternalStore(kit.desk.subscribe, kit.desk.version);
+  useSyncExternalStore(kit.sound.subscribe, kit.sound.changes);
   const session = index.sessions.get(props.sessionId) ?? null;
   const tracks = index.tracksOf.get(props.sessionId) ?? EMPTY_TRACKS;
   const load = useSessionScore(store, session?.doc ?? null);
@@ -188,8 +204,46 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     audible, colorOf: (tr) => voiceRgb(voiceSlot(tr, tracks.findIndex((x) => x.doc === tr))), written: score === null ? 0 : scoreSeconds(score)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [tracks, takesOf, takesMap, selTrack, editedOf, kit, targetsOf, live?.snap.takeId, edits, shape, live?.snap.version, audible, score, kit.desk.version()]);
-  useEffect(() => { kit.desk.want(pic.wanted); }, [kit, pic.wanted]);
-  useEffect(() => { kit.player.setTracks(pic.play); }, [kit, pic.play]);
+  useEffect(() => {
+    /* The take on screen before all others. */
+    if (editedId !== null) kit.desk.first(editedId);
+    kit.desk.want(pic.wanted);
+  }, [kit, pic.wanted, editedId]);
+  /* The corrected takes that play are fetched in final quality now, not only when Play is pressed (each once it is analysed). */
+  const playing = useMemo(() => [...new Set(pic.play.flatMap((x) => takesIn(x.pieces)))].filter((id) => kit.desk.analysis(id) !== null), [pic.play, kit, kit.desk.version()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { kit.sound.wantFinals(playing); }, [kit, playing, takesMap, editor]);
+
+  /* -- trying one take alone ------------------------------------------------------------------------------------------------ */
+  const [trying, setTrying] = useState<Trying | null>(null);
+  /** The run that plays the trial has begun: its end ends the trial. */
+  const tried = useRef<Trying | null>(null);
+  const alone = useCallback((x: Trying): PlayTrack[] => pic.play.map((tr) => {
+    const at0 = takesMap.get(x.take)?.at;
+    return tr.id !== x.track || at0 === undefined ? { id: tr.id, audible: false, pieces: [] }
+      : { id: tr.id, audible: true, pieces: [{ take: x.take, at: at0, from: x.from, to: x.to, fadeIn: 0.02, fadeOut: 0.02 }] };
+  }), [pic.play, takesMap]);
+  const playNow = useMemo<readonly PlayTrack[]>(() => (trying === null ? pic.play : alone(trying)), [trying, pic.play, alone]);
+  useEffect(() => { kit.player.setTracks(playNow); }, [kit, playNow]);
+  /** Play a stretch of one take alone (session s), a moment of air around it; `original`: A or B, else as chosen. */
+  const listenTo = useCallback((take: string, from: number, to: number, original?: boolean) => {
+    const doc = takesMap.get(take);
+    if (selTrack === null || doc === undefined) return;
+    const x: Trying = { track: selTrack.id, take, from: Math.max(doc.at, from - 0.15), to: Math.min(doc.at + doc.samples / Math.max(1, doc.sampleRate), to + 0.25) };
+    tried.current = null;
+    transport.stop();
+    if (transport.state().loopOn) transport.setLoopOn(false);
+    if (original !== undefined) setBypass(original);
+    setTrying(x);
+    kit.player.setTracks(alone(x));
+    void transport.play(x.from).then(() => { if (transport.state().playing) tried.current = x; else setTrying((now) => (now === x ? null : now)); });
+  }, [takesMap, selTrack, transport, kit, alone]);
+  useEffect(() => {
+    const x = tried.current;
+    if (ts.playing || x === null) return;
+    tried.current = null;
+    setTrying(null);
+    transport.seek(x.from);
+  }, [ts.playing, transport]);
   useEffect(() => { if (editedId !== null && live !== null) kit.player.correctedChanged(editedId); }, [kit, editedId, live?.snap.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- selection, tools ----------------------------------------------------------------------------------------------------- */
@@ -198,7 +252,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   const [tool, setTool] = useState<Tool>('select');
   const [snapMode, setSnapMode] = useState<Snap>('target');
   const [regionKind, setRegionKind] = useState<RegionKind>('breath');
-  const [panel, setPanel] = useState<Panel>('sugg');
+  const [panel, setPanel] = useState<Panel>('flow');
   const [help, setHelp] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [compDraft, setCompDraft] = useState<TrackDoc['comp'] | null>(null);
@@ -255,6 +309,9 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
 
   /* -- a take that sits off as a whole: one move of the take (and, uncalibrated, the latency learned for new takes) ----------- */
   const placement = analysis?.placement?.sure === true ? analysis.placement : null;
+  /* Its note stands last in the grid: it comes with the analysis, a moment after the screen, and must not push the tabs away. */
+  const placeKey = placement !== null && placement.lagMs > 0 ? 'cantoriumEdit.place.late' : 'cantoriumEdit.place.early';
+  const placeRef = useRef<HTMLDivElement | null>(null);
   const moveTake = useCallback(async (learn: boolean) => {
     if (editedId === null || editedDoc === null || placement === null || !props.canWrite) return;
     const id = editedId, doc = editedDoc, lag = placement.lagMs, dev = doc.device;
@@ -305,6 +362,81 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     const next = moveBorder(compDraft ?? comp, i, time);
     if (done) { setCompDraft(null); void saveTrack({ comp: next }); } else setCompDraft(next);
   }, [selTrack, compDraft, saveTrack]);
+
+  /* -- the overview: what plays, why, and what is open ---------------------------------------------------------------------- */
+  const readyIds = laneTakes.filter((x) => kit.desk.analysis(x.id) !== null).map((x) => x.id);
+  const { scores, failed: scoresFailed } = useTakeScores(store, selTrack?.id ?? null, readyIds, readyIds.map((id) => String(kit.desk.analysis(id)?.offset ?? '')).join(','));
+  const why = useMemo(() => (scores === null || selTrack === null ? null
+    : whyPhrases(scores.phrases, scores.takes, readyIds, selTrack.doc.comp, selTrack.doc.active ?? editedId)), [scores, selTrack, editedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selPieces = useMemo(() => pic.play.find((x) => x.id === selTrack?.id)?.pieces ?? [], [pic.play, selTrack]);
+  const numberOf = useCallback((id: string): number => {
+    const tk = takesMap.get(id);
+    return tk === undefined ? 0 : takesOf(tk.track).findIndex((x) => x.id === id) + 1;
+  }, [takesMap, takesOf]);
+  const takeName = useCallback((id: string): string => {
+    const tr = tracks.find((x) => x.id === takesMap.get(id)?.track);
+    const n = numberOf(id);
+    return tr === undefined || tr.id === selTrack?.id ? t('cantoriumEdit.takes.take', { n }) : t('cantoriumEdit.takes.takeOf', { n, track: tr.doc.name });
+  }, [tracks, takesMap, numberOf, selTrack, t]);
+  /** The suggestions, decisions and corrections of a take of this voice — the edited one as it is on screen. */
+  const stateOf = useCallback((id: string) => {
+    const doc = takesMap.get(id);
+    if (id === editedId && live !== null) return { suggestions, marks: live.snap.marks, edits: live.snap.present };
+    return doc === undefined ? null : { suggestions: kit.desk.analysis(id)?.suggestions ?? [], marks: { accepted: doc.accepted, rejected: doc.rejected }, edits: doc.edits };
+  }, [takesMap, editedId, live, suggestions, kit, kit.desk.version()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hintsOf = useCallback((id: string) => {
+    const s = stateOf(id);
+    return s === null || kit.desk.analysis(id) === null ? null : openHints(s.suggestions, takesMap.get(id)?.at ?? 0, id, selPieces, s.marks);
+  }, [stateOf, kit, takesMap, selPieces]);
+  const used: readonly UsedTake[] = takesIn(selPieces).map((id) => {
+    const s = stateOf(id), a = kit.desk.analysis(id);
+    return { id, n: numberOf(id), hints: hintsOf(id), corrected: s === null || a === null ? 0 : changesOf(a, s.edits, s.suggestions, s.marks.accepted).length, sound: kit.sound.soundOf(id) };
+  });
+  const pickTake = useCallback((id: string) => { if (selTrack !== null) setPicked((o) => ({ ...o, [selTrack.id]: id })); }, [selTrack]);
+  const autoComp = useCallback(async () => {
+    if (selTrack === null || scores === null) return;
+    const before = { comp: selTrack.doc.comp ?? { segments: [] } };
+    await saveTrack({ comp: await autoCompOf(store, selTrack.id, readyIds, scores.phrases) });
+    toast(t('cantoriumEdit.flow.choose.did'), { kind: 'ok', action: { label: t('cantoriumEdit.place.undo'), run: () => void saveTrack(before) } });
+  }, [selTrack, scores, saveTrack, store, readyIds.join(','), t]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Accept the clear (or the small) suggestions in what this voice plays — in every take of the comp; one press takes it all back. */
+  const acceptHeard = useCallback(async (which: 'clear' | 'small') => {
+    if (live === null || !props.canWrite) return;
+    const back: (() => Promise<void> | void)[] = [];
+    let count = 0;
+    for (const id of takesIn(selPieces)) {
+      const ids = (hintsOf(id)?.[which] ?? []).map((s) => s.id);
+      if (ids.length === 0) continue;
+      if (id === editedId) {
+        const e = live.editor;
+        review({ by: 'ids', ids }, true);
+        const after = e.edits;
+        back.push(() => { if (e.edits === after) e.undo(); });
+      } else back.push(await acceptInTake(store, id, kit.desk.analysis(id)?.suggestions ?? [], ids));
+      count += ids.length;
+    }
+    if (count === 0) return;
+    toast(t('cantoriumEdit.flow.correct.did', { count }), {
+      kind: 'ok',
+      action: { label: t('cantoriumEdit.place.undo'), run: () => { void Promise.all(back.map((f) => f())).catch(() => toast(t('cantoriumEdit.error.save'), { kind: 'error' })); } }
+    });
+  }, [live, props.canWrite, selPieces, hintsOf, editedId, review, store, kit, t]);
+  const whereOf = useCallback((session: number): string => {
+    const time = clockLabel(Math.max(0, session));
+    return timeline === null || (free && sessionDoc?.score === undefined) ? time : t('cantoriumEdit.change.where', { bar: barBeatAt(timeline, session).bar, time });
+  }, [timeline, free, sessionDoc, t]);
+  const takeBack = useCallback((c: Change) => {
+    if (live === null) return;
+    const s = live.snap;
+    const st = reject({ edits: s.present, accepted: s.marks.accepted, rejected: s.marks.rejected }, suggestions, { by: 'ids', ids: c.suggestions.map((x) => x.id) });
+    live.editor.review({ ...st, edits: c.note !== null ? clearNoteEdit(st.edits, c.note) : c.region !== null ? removeRegion(st.edits, c.region) : st.edits });
+  }, [live, suggestions]);
+  const wordsOf = useCallback((ph: Phrase): string => {
+    if (selTrack === null || ph.targets.length === 0) return '';
+    const inside = new Set(ph.targets);
+    const all = (kit.desk.written(selTrack.id) ?? []).filter((x) => inside.has(x.index) && x.lyric !== undefined && x.lyric.trim() !== '').map((x) => x.lyric!.trim());
+    return all.length > 7 ? `${all.slice(0, 7).join(' ')} …` : all.join(' ');
+  }, [selTrack, kit]);
 
   /* -- actions (keys and buttons) ------------------------------------------------------------------------------------------- */
   const run = useCallback((a: Action) => {
@@ -427,8 +559,9 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   const guideTrack = selTrack?.doc.guide === undefined ? null : (tracks.find((x) => x.id === selTrack.doc.guide!.track) ?? null);
   const guideTake = guideTrack === null ? null : (selTrack?.doc.guide?.take ?? editedOf(guideTrack));
   const showDouble = selTrack !== null && (selTrack.doc.role === 'double' || selTrack.doc.role === 'harmony' || selTrack.doc.guide !== undefined);
-  const panels: readonly Panel[] = phone ? ['sugg'] : ['sugg', 'macro', 'takes', ...(showDouble ? ['double' as const] : []), 'note', 'render'];
-  const panelNow = panels.includes(panel) ? panel : 'sugg';
+  const panels: readonly Panel[] = phone ? ['flow', 'sugg'] : ['flow', 'takes', 'sugg', 'changes', 'macro', ...(showDouble ? ['double' as const] : []), 'note', 'render'];
+  const panelNow = panels.includes(panel) ? panel : 'flow';
+  const changed = edits === null ? 0 : used.find((u) => u.id === editedId)?.corrected ?? (analysis === null ? 0 : changesOf(analysis, edits, suggestions, marks.accepted).length);
 
   return (
     <div className="ct-ed" ref={rootRef} data-phone={phone ? 'yes' : 'no'} data-tool={toolNow}>
@@ -450,9 +583,10 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
         <button type="button" className="wk-btn ct-ed-play" onClick={() => transport.toggle()} aria-pressed={ts.playing} data-act="play">
           <Icon name={ts.playing ? 'pause' : 'play'} />{t(ts.playing ? 'cantoriumEdit.bar.stop' : 'cantoriumEdit.bar.play')}
         </button>
-        <button type="button" className="wk-btn wk-btn-quiet ct-ed-ab" aria-pressed={bypass} onClick={() => setBypass((b) => !b)} data-act="ab" title={t('cantoriumEdit.bar.abTitle')}>
-          {t(bypass ? 'cantoriumEdit.bar.original' : 'cantoriumEdit.bar.corrected')}
-        </button>
+        <span className="ct-ed-ab" data-act="ab" data-side={bypass ? 'a' : 'b'} title={t('cantoriumEdit.bar.abTitle')}>
+          <Segment<'a' | 'b'> now={bypass ? 'a' : 'b'} busy={false} onPick={(v) => setBypass(v === 'a')}
+            options={[{ value: 'a', label: t('cantoriumEdit.bar.original') }, { value: 'b', label: t('cantoriumEdit.bar.corrected') }]} />
+        </span>
         <button type="button" className="wk-btn wk-btn-quiet" aria-pressed={ts.loopOn} onClick={() => run({ kind: 'loop' })} data-act="loop">
           <Icon name="refresh" />{t('cantoriumEdit.bar.loop')}
         </button>
@@ -481,23 +615,25 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
           <button type="button" className="wk-icon-btn" onClick={() => setHelp(true)} data-act="help"><Icon name="info" label={t('cantoriumEdit.bar.keys')} /></button>
         </span>
       </div>
-      <p className="ct-ed-status" aria-live="polite">
+      <HearingLine transport={transport} tracks={playNow} selected={selTrack?.id ?? null} edited={editedId} bypass={bypass} trying={trying !== null}
+        soundOf={(id) => kit.sound.soundOf(id)} numberOf={numberOf} onEdit={pickTake} />
+      <p className="ct-ed-status">
         {slot !== null && slot.state !== 'ready' && (
           slot.state === 'failed'
             ? <span className="ct-ed-status-bad">{t('cantoriumEdit.status.failed')} <button type="button" className="wk-link-btn" onClick={() => kit.desk.retry(editedId!)}>{t('cantoriumEdit.status.retry')}</button></span>
-            : <span data-analysis={slot.state}>{t('cantoriumEdit.status.analysing', { stage: slot.stage === '' ? t('cantoriumEdit.stage.wait') : t(`cantoriumEdit.stage.${slot.stage}`), pct: Math.round(slot.fraction * 100) })}</span>
+            : <AnalysisText takeId={editedId!} nameOf={takeName} />
         )}
         {slot?.state === 'ready' && waiting > 0 && <span>{t('cantoriumEdit.status.others', { count: waiting })}</span>}
-        {live !== null && live.snap.preview.state === 'busy' && <span>{t('cantoriumEdit.status.preview')}</span>}
-        {live !== null && live.snap.final.state === 'busy' && <span>{t('cantoriumEdit.status.final')}</span>}
+        {slot?.state === 'ready' && live !== null && live.snap.final.state === 'busy' && <span>{t('cantoriumEdit.status.final')}</span>}
         {live !== null && live.snap.saving !== 'saved' && <span data-saving={live.snap.saving}>{t(`cantoriumEdit.status.saving.${live.snap.saving}`)}</span>}
+        {placement !== null && editedDoc !== null && (
+          <button type="button" className="wk-link-btn" data-act="placement" onClick={() => placeRef.current?.scrollIntoView({ block: 'center' })}>
+            {t(placeKey, { ms: Math.round(Math.abs(placement.lagMs)) })}
+          </button>
+        )}
         {!props.canWrite && <span>{t('cantoriumEdit.status.readOnly')}</span>}
         {editedId === null && <span>{t('cantoriumEdit.status.noTake')}</span>}
       </p>
-      {placement !== null && editedDoc !== null && (
-        <PlacementNote key={editedId ?? ''} placement={placement} take={editedDoc} editable={props.canWrite}
-          devicesHref={studioPath(props.studio.library.libraryId, DEVICES)} onMove={moveTake} />
-      )}
       {phone && <p className="wk-note ct-ed-phone">{t('cantoriumEdit.phone')}</p>}
       <div className="ct-ed-main">
         <div className="ct-ed-stage">
@@ -533,13 +669,30 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
               <button key={x} type="button" role="tab" aria-selected={panelNow === x} className={`wk-tab${panelNow === x ? ' wk-tab-on' : ''}`} onClick={() => setPanel(x)} data-panel={x}>
                 {t(`cantoriumEdit.panel.${x}`)}
                 {x === 'sugg' && <span className="wk-tab-n">{suggestions.length - marks.accepted.length - marks.rejected.length}</span>}
+                {x === 'changes' && changed > 0 && <span className="wk-tab-n">{changed}</span>}
                 {x === 'note' && selection.size > 0 && <span className="wk-tab-n">{selection.size}</span>}
               </button>
             ))}
           </div>
           <div className="ct-ed-panel" role="tabpanel">
-            {analysis === null && panelNow !== 'takes' && panelNow !== 'double' ? (
+            {panelNow === 'flow' && selTrack !== null ? (
+              <FlowPanel
+                track={selTrack} takes={laneTakes} edited={editedId} used={used} why={why} saving={live?.snap.saving ?? 'saved'} canWrite={props.canWrite} bypass={bypass} nameOf={takeName}
+                slotOf={(id) => { const s = kit.desk.slot(id); return { state: s.state, notes: s.analysis?.align.notes.length ?? 0 }; }}
+                onRetry={(id) => kit.desk.retry(id)} onEdit={pickTake} onAuto={autoComp} onAccept={acceptHeard}
+                onRenderAgain={(id) => { if (id === editedId) void live?.editor.runFinal(); else kit.sound.again(id); }}
+                onOpen={(x, id) => { if (id !== undefined) pickTake(id); setPanel(x); }}
+              />
+            ) : analysis === null && panelNow !== 'takes' && panelNow !== 'double' ? (
               <Loading shape="list" label={t('cantoriumEdit.status.waitAnalysis')} />
+            ) : panelNow === 'changes' && analysis !== null && edits !== null && editedId !== null ? (
+              <ChangesPanel
+                analysis={analysis} edits={edits} suggestions={suggestions} accepted={marks.accepted} take={numberOf(editedId)} editable={props.canWrite && live !== null}
+                whereOf={(s) => whereOf(at + s)}
+                onGo={(c) => { if (c.note !== null) setSelection(new Set([`${editedId}:${c.note}`])); api.current?.reveal(at + c.from); }}
+                onListen={(c, original) => { api.current?.reveal(at + c.from); listenTo(editedId, at + c.from - 0.35, at + c.to + 0.35, original); }}
+                onBack={takeBack}
+              />
             ) : panelNow === 'sugg' ? (
               <SuggestionsPanel
                 suggestions={suggestions} marks={marks} selectedNotes={selectedBoxes.map((n) => n.id)} phrase={phraseOfSelection}
@@ -556,14 +709,12 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
               />
             ) : panelNow === 'takes' && selTrack !== null ? (
               <TakesPanel
-                store={store} track={selTrack} takes={laneTakes} ready={laneTakes.filter((x) => kit.desk.analysis(x.id) !== null).map((x) => x.id)}
+                track={selTrack} takes={laneTakes} ready={readyIds} scores={scores} failed={scoresFailed} why={why} wordsOf={wordsOf}
+                onListen={(id, ph) => { api.current?.reveal(ph.from); listenTo(id, ph.from, ph.to); }}
                 edited={editedId} editable={props.canWrite}
-                onEdit={(id) => setPicked((o) => ({ ...o, [selTrack.id]: id }))}
+                onEdit={pickTake}
                 onPick={(id, ph) => void saveTrack({ comp: pickForPhrase(selTrack.doc, takesMap, id, ph) })}
-                onAuto={async (phrases) => {
-                  const ready = laneTakes.filter((x) => kit.desk.analysis(x.id) !== null).map((x) => x.id);
-                  await saveTrack({ comp: await autoCompOf(store, selTrack.id, ready, phrases) });
-                }}
+                onAuto={autoComp}
                 onFade={(ms) => { if (selTrack.doc.comp !== undefined) void saveTrack({ comp: withFades(selTrack.doc.comp, ms) }); }}
                 onOnly={(id) => void saveTrack({ comp: { segments: [] }, active: id })}
               />
@@ -616,6 +767,12 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
           </div>
           <p className="ct-ed-foot">{t('cantoriumEdit.foot', { count: notes.length, edited: edits === null ? 0 : Object.keys(edits.notes).length })}</p>
         </aside>
+        {placement !== null && editedDoc !== null && (
+          <div className="ct-ed-under" ref={placeRef}>
+            <PlacementNote key={editedId ?? ''} placement={placement} take={editedDoc} editable={props.canWrite}
+              devicesHref={studioPath(props.studio.library.libraryId, DEVICES)} onMove={moveTake} />
+          </div>
+        )}
       </div>
       {help && <ShortcutsSheet onClose={() => setHelp(false)} />}
     </div>

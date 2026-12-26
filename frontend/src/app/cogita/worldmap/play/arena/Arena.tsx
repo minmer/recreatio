@@ -203,11 +203,16 @@ export function Arena(p: ArenaProps) {
       return;
     }
     const x0 = Math.min(...body.map((b) => b.x0)), x1 = Math.max(...body.map((b) => b.x1)), y1 = Math.max(...body.map((b) => b.y1));
-    const right = W - x1, side = Math.max(right, x0) >= w + CHIP_GAP + CHIP_EDGE;
-    const left = side ? (right >= x0 ? x1 + CHIP_GAP : x0 - CHIP_GAP - w) : Math.max(CHIP_EDGE, Math.min((x0 + x1) / 2 - w / 2, W - w - CHIP_EDGE));
-    const top = side ? Math.max(roof, Math.min(a.y, Math.max(roof, H - h - CHIP_EDGE))) : y1 + CHIP_EDGE;
-    el.dataset.arenaChipSide = side ? (right >= x0 ? 'right' : 'left') : 'below';
-    el.style.setProperty('--wk-above-tip', side ? (right >= x0 ? '0px' : '100%') : '50%');
+    const need = w + CHIP_GAP + CHIP_EDGE, fits = { right: W - x1 >= need, left: x0 >= need };
+    const beside = Math.max(roof, Math.min(a.y, Math.max(roof, H - h - CHIP_EDGE)));
+    /* The side where it covers fewer of the others; the same number: the one with more room. */
+    const over = (l: number): number => new Set(figureBoxes(ld!.L, ld!.d).filter((b) => b.id !== c.id && b.x1 > l && b.x0 < l + w && b.y1 > beside && b.y0 < beside + h).map((b) => b.id)).size;
+    const toRight = fits.right && (!fits.left || over(x1 + CHIP_GAP) < over(x0 - CHIP_GAP - w) || (over(x1 + CHIP_GAP) === over(x0 - CHIP_GAP - w) && W - x1 >= x0));
+    const side = fits.right || fits.left;
+    const left = side ? (toRight ? x1 + CHIP_GAP : x0 - CHIP_GAP - w) : Math.max(CHIP_EDGE, Math.min((x0 + x1) / 2 - w / 2, W - w - CHIP_EDGE));
+    const top = side ? beside : y1 + CHIP_EDGE;
+    el.dataset.arenaChipSide = side ? (toRight ? 'right' : 'left') : 'below';
+    el.style.setProperty('--wk-above-tip', side ? (toRight ? '0px' : '100%') : '50%');
     el.style.setProperty('--wk-above-gap', '0px');
     el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
     el.style.visibility = 'visible';

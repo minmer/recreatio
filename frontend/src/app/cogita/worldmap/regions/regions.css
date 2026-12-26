@@ -183,6 +183,12 @@
 .rg-box.is-rows .rg-tile-word { min-width: 0; overflow-wrap: anywhere; }
 .rg-box.is-rows .wk-btn.rg-tile[data-rg-home-sub] { margin-inline-start: var(--wk-space-4); font-size: var(--wk-text-xs); }
 .rg-box.is-rows .wk-btn.rg-tile[data-rg-home-sub] svg { width: 1rem; height: 1rem; }
+/* 2026-12-26 (the owner) — the button at the top of the house unfolds everything possible now: groups with a heading, the list scrolls inside. */
+.rg-home-more { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.rg-home-all { max-height: min(46vh, 24rem); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: var(--wk-space-1); display: grid; gap: var(--wk-space-3); }
+.rg-home-all .rg-row { margin-top: var(--wk-space-2); }
+.rg-home-all h4 { margin: 0 0 var(--wk-space-1); font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
+.rg-box-done { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--wk-ok); color: var(--wk-surface); font-weight: 700; font-size: var(--wk-text-sm); }
 /* a tower's box may be a little wider than other boxes: the name above and three tiles side by side without breaking every word */
 .wk-above.rg-box.is-tower { max-width: min(21rem, 92vw); }
 /* while its page is open (it grew out of the box) the box is not there; it stands again once the page has shrunk back into it.
@@ -265,7 +271,9 @@
 .rg-page-head { flex: none; display: flex; align-items: center; gap: var(--wk-space-2); min-height: 3rem; padding: var(--rg-tt) var(--wk-space-3) var(--wk-space-2) calc(var(--rg-tl) + 3.5rem); border-bottom: 1px solid var(--wk-line); }
 .rg-page-head h2 { margin: 0; font-size: var(--wk-text-lg); overflow-wrap: anywhere; }
 .rg-page-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: var(--wk-space-3); width: min(100%, 44rem); box-sizing: border-box; margin: 0 auto; padding: var(--wk-space-3); }
-.rg-more .rg-page-head { padding-left: calc(var(--rg-tl) + 3.5rem); }
+/* 2026-12-26 — the name is never broken inside a word and nothing lies under the "?": what does not fit goes on the next line. */
+.rg-more .rg-page-head { flex-wrap: wrap; padding-left: calc(var(--rg-tl) + 3.5rem); padding-right: calc(var(--rg-tl) + 3.5rem); }
+.rg-more .rg-page-head h2 { overflow-wrap: break-word; }
 .rg-back { min-height: 2.75rem; }
 .rg-book-sec { display: grid; gap: var(--wk-space-2); padding-bottom: var(--wk-space-3); border-bottom: 1px solid var(--wk-line); }
 .rg-book-sec:last-child { border-bottom: 0; }
@@ -286,6 +294,11 @@
 /* 2026-12-24 (GUARDIANS-ORDER §9) — the second of the two buttons on the map: "?" at the top right, closed at first; its small help. */
 .rg-help { position: absolute; z-index: 8; top: var(--rg-tt); right: var(--wk-space-2); width: 3rem; height: 3rem; padding: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-lg); font-weight: 600; cursor: pointer; }
 .rg-help.is-on { background: var(--wk-accent-soft); }
+/* 2026-12-26 (the owner) — the way out beside "?": × and where it leads, as high as the circles; a long name ends in dots. */
+.rg-out { position: absolute; z-index: 8; top: var(--rg-tt); right: calc(var(--wk-space-2) + 3.5rem); display: flex; align-items: center; gap: var(--wk-space-1); box-sizing: border-box; height: 3rem; max-width: calc(100% - var(--rg-tl) - var(--wk-space-2) - 7.5rem); padding: 0 var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; }
+.rg-out > [aria-hidden] { flex: none; font-size: var(--wk-text-lg); line-height: 1; }
+.rg-out-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-out:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-help:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-helppop { position: absolute; z-index: 8; top: calc(var(--rg-tt) + 3.5rem); right: var(--wk-space-2); width: min(20rem, calc(100% - 2 * var(--wk-space-2))); max-height: calc(100% - var(--rg-tt) - 4.5rem); overflow: auto; display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); }
 /* 2026-12-24 (MOTION-ORDER M3) — "?" and the travel book grow out of the button that opened them (.mo-menu, ui/moves.css): the
@@ -332,6 +345,9 @@
   background: linear-gradient(to bottom, #e7ecef 0%, #e1e6e6 55%, #d9ddd6 100%); color: var(--wk-ink); touch-action: manipulation;
 }
 .rg-duel.is-dark { background: linear-gradient(to bottom, #161c2a 0%, #121723 60%, #0f131c 100%); }
+/* 2026-12-26 (owner: "the display isn't showing the whole") — a question too long for its part: a low arena, the card has the room (duelFit.ts). */
+.rg-duel.is-tall { grid-template-rows: minmax(12.5rem, 28fr) minmax(0, 72fr); }
+.rg-duel.is-tall:has(> .has-groups) { grid-template-rows: minmax(17rem, 28fr) minmax(0, 72fr); }
 .rg-duel.is-leaving { opacity: 0; pointer-events: none; transition: opacity var(--mo-close) var(--mo-out); }
 /* 2026-12-25 — the arena's cell over the card's (z-index): the answer's spark flies from the card up to the guardian over both. */
 .rg-duel-arena { position: relative; z-index: 2; min-height: 0; min-width: 0; display: grid; padding-top: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)); }
@@ -343,7 +359,9 @@
 /* 2026-12-25 (owner: the dot's animation parallel to the new card) — the line of a moment behind the card (who came over, the next
    group) stands at the arena's foot over the tries; a tap on it skips. */
 .rg-duel-note { pointer-events: auto; }
-.rg-duel > .rg-run { position: relative; inset: auto; z-index: 1; display: grid; align-content: start; justify-items: center; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-2) var(--wk-space-3) calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-3)); background: none; }
+.rg-duel > .rg-run { position: relative; inset: auto; z-index: 1; display: grid; align-content: start; justify-items: center; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-2) var(--wk-space-3) 0; background: none; scrollbar-width: thin; }
+/* 2026-12-26 — the free end is in the content, not the scroller's padding: a button that stays at the bottom has nothing showing under it. */
+.rg-duel > .rg-run::after { content: ''; height: calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-3)); }
 .rg-duel > .rg-run > * { width: min(100%, 40rem); }
 /* The card in front of the arena: one calm surface. */
 .rg-duel .cg-ch-run, .rg-duel .cg-ch-panel { box-sizing: border-box; }
@@ -358,7 +376,7 @@
    (no chip beside the card; the keys and a tap on the arena still skip). */
 .rg-duel-line.is-quiet { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 52rem) and (min-aspect-ratio: 1/1) {
-  .rg-duel { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(22rem, 40%); }
+  .rg-duel, .rg-duel.is-tall, .rg-duel.is-tall:has(> .has-groups) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(22rem, 40%); }
   .rg-duel-arena { padding-top: 0; }
   .rg-duel > .rg-run { align-content: center; padding-top: calc(var(--rg-tt, 0px) + var(--wk-space-3)); }
   .rg-duel-foot { bottom: var(--wk-space-4); }

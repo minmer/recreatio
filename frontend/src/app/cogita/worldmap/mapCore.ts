@@ -129,3 +129,9 @@ export const MapStartsFull = createContext<boolean | 'now'>(false);
  * dass sie verlassen wurde (×, Esc): dann geht es zur Seite zurück statt zur Karte im Baustein.
  */
 export const MapFullLeave = createContext<(() => void) | null>(null);
+
+/**
+ * 2026-12-26 (owner: "if the world map is a part of something greater … there should be a button to return") — the words of the × that
+ * always stands on the open map: where it leads ("Back to the workspace", "Back to the page"). `null`: only "Back".
+ */
+export const MapPartOf = createContext<string | null>(null);

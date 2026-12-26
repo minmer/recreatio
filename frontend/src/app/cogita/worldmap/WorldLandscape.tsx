@@ -51,14 +51,16 @@ import { PillarSlider, FullConquerSheet } from './WorldLevels';
 import { ReadingList } from '../ReadingList';
 import { missedUnits, type ReadAnswer } from '../toReadList';
 import { PLAY_AFTER_MS } from './WorldFlight';
+import { BURST_MS, burstsWanted, Fireworks, type Burst } from './Firework';
+import { RunArena } from './play/RunArena';
+import { guardianTone } from './model/challenge';
 import { arrowGone, arrowWanted, keepArrowGone, leftSomething } from './regions/tourArrow';
 import { tourSeen } from './regions/tourSeen';
 import { useRunFit } from './wmRunFit';
 import { NavPanel, stepName, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
 import type { PlayEvent } from './WorldPillars';
-import { WorldRun } from './WorldRun';
 import { unitMap } from '../variants';
-import { NextView, PartIcon, StepSheet } from './WorldWay';
+import { NextView, PartIcon, StepSheet, type WayLeg } from './WorldWay';
 import { lineColours } from './wmColors';
 import { outerStep } from './wmLines';
 import type { FinishSnap } from './wmFinish';
@@ -72,12 +74,12 @@ import { levelsByPlace, type LevelRule } from './wmRuns';
 import { reviewable, stateOf, type LearnerInput } from './wmState';
 import { useServerRuns } from './useServerRuns';
 import { HOME } from './wmTypes';
-import { navOfWay, readWays, stepThing, wayDiffers, wayOfNav, waysFlow, waysValue, wayUpTo, withWay, type SavedWay } from './wmWays';
+import { navOfWay, readWays, stepThing, towerAt, wayDiffers, wayOfNav, waysFlow, waysValue, wayUpTo, withWay, type SavedWay } from './wmWays';
 import { useWays } from './useWays';
 import { diffPlaces, dueCount, keepMode, keptMode, litPlaces, packPlace, shownOfPlace, worldDue, WORLD_MODES, type WorldMode, type WorldPlayback } from './wmViews';
 import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
-import { MapView, type MapChosen, type MapViewHandle, type MapWayPick, type PlayHost } from './regions/MapView';
+import { MapView, type ArenaEndHandler, type MapChosen, type MapViewHandle, type MapWayPick, type PlayHost } from './regions/MapView';
 import { useWorldModel } from './play/useWorldModel';
 import { useProgress } from '../useProgress';
 import { groupCards } from './play/playModel';
@@ -130,6 +132,10 @@ const POINTS_HIDDEN: ReadonlySet<string> = new Set(['streak', 'goal', 'feed']);
 const POINTS_HIDDEN_SMALL: ReadonlySet<string> = new Set(['streak', 'goal', 'feed', 'level', 'badges']);
 /* „Pokaż zmiany" bleibt so lange nach der Rückkehr. */
 const REPLAY_MS = 20_000;
+/** 2026-12-26 — on the way by itself: how long what was done is shown (a tower also comes over on the map), and where it goes. */
+const LEG_WON = 1700;
+const LEG_WON_TOWER = 2800;
+const LEG_GO = 1800;
 /* In a defence the colour comes back at the tower just left for DEFENCE_PAUSE_MS after the map's playback has begun. (2026-12-24: between
    two scenes of a story the map is no longer shown — the story goes on at once.) */
 const DEFENCE_PAUSE_MS = 900;
@@ -203,7 +209,6 @@ const MODULE_MIN_W = 300;
 const MODULE_MIN_H = 260;
 
 /** 2026-11-12 (Einstufung) — so viele nie gefragte Karten gutgeschriebener Türme kommen höchstens in eine Wiederholung. */
-const PLACED_PER_RUN = 20;
 
 /** 2026-12-19 — how long the loading layer waits for the 3D map's first frame once the 2D map is painted (then the 2D map is used). */
 const GPU_WAIT_MS = 12_000;
@@ -341,6 +346,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const modelState = model.ready ? model.state : null;
   if (firstBuild.current === null) firstBuild.current = performance.now() - buildT0;
   const unitByKey = useMemo(() => unitMap(cards), [cards]);
+  const askedUnits = useMemo(() => {
+    const out = new Set<string>();
+    if (unitByKey !== null && learner !== null && gauge !== null) for (const [k, u] of unitByKey) if (!out.has(u) && learner.marks(k).length > 0) out.add(u);
+    return out;
+  }, [unitByKey, learner, gauge]);
   const learnerInput = useMemo((): LearnerInput => {
     const know = (k: string) => (gauge === null ? 0 : cardKnowness(gauge, k));
     const now = clock;
@@ -371,9 +381,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       /* 2026-12-04 (Mitgewusst, `implied.ts`) — Karten, die als gekonnt gelten, weil der Lernende kann, was darauf aufbaut. */
       impliedSkip: (card) => gauge !== null && impliedVerdict(gauge, card) === 'skip',
       /* 2026-12-06 (Fassungen, `variants.ts`) — ein Ort zählt jede Gruppe einmal. */
-      ...(unitByKey === null ? {} : { unitOf: (card: string) => unitByKey.get(card) ?? card })
+      ...(unitByKey === null ? {} : { unitOf: (card: string) => unitByKey.get(card) ?? card }),
+      /* 2026-12-26 (owner) — answered before, by any version of its group: only that is repeated. */
+      asked: (card) => (learner?.marks(card).length ?? 0) > 0 || (unitByKey !== null && askedUnits.has(unitByKey.get(card) ?? card))
     };
-  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, clock, modelState, eff.levels]);
+  }, [gauge, progress, learner, flowFacts, flowById, cardOfQ, levels, unitByKey, askedUnits, clock, modelState, eff.levels]);
   const state = useMemo(() => stateOf(world, lines, learnerInput, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }), [world, lines, learnerInput, eff.levels, eff.knownShare, eff.openAt]);
 
   /*
@@ -638,7 +650,20 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Einen Abschnitt fahren: die Erzählung an seinem Anfang — an einer Wahl gleich im Zweig (`jumpTo.exit`). */
   /* 2026-11-14 — welcher Abschnitt eben gefahren wurde (nach seiner Erzählung zeigt die Karte, wie es von dort weitergeht). */
   const lastTravel = useRef<string | null>(null);
-  const travel = (sectionId: string, again = false) => {
+  /**
+   * 2026-12-26 (owner: "the paths between towers should have the possibility to return to the moment where something was paused") — left in
+   * the middle of this path: the story's kept place lies in it, past its first step, and the path is not travelled yet.
+   */
+  const pathPaused = (sectionId: string): boolean => {
+    const s = lines.sections.get(sectionId);
+    if (s === undefined || learner === null || state.sections.get(sectionId)?.travelled === true) return false;
+    const given = flowById.get(s.line) ?? findFlow(s.line);
+    const at = given === undefined ? undefined : positionFor(progress?.positions, given)?.step;
+    if (at === undefined || at === '') return false;
+    const first = s.start?.step ?? s.steps[0];
+    return first !== undefined && at !== outerStep(first) && s.steps.some((x) => outerStep(x) === at);
+  };
+  const travel = (sectionId: string, again: boolean | 'start' = false) => {
     lastTravel.current = sectionId;
     const s = lines.sections.get(sectionId);
     if (s === undefined) return;
@@ -656,8 +681,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     /* 2026-12-23 (STORY, W5) — a path is walked on its road: the camera goes along it, the path grows out of it. */
     if (running === null) { openFrom.current = { at: mapRef.current?.spot('section', sectionId) ?? null, camera: motionLevel() === 'full' }; mapRef.current?.glide('section', sectionId); }
-    if (again) { setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: null, fresh: true }); return; }
-    setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: step === null ? null : { step, at: Date.now(), ...(exit === undefined ? {} : { exit }) } });
+    if (again === true) { setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: null, fresh: true }); return; }
+    const goOn = again === false && pathPaused(sectionId);
+    setRunning({ kind: 'story', key: `story:${full.id}:${Date.now()}`, flow: full, jump: step === null || goOn ? null : { step, at: Date.now(), ...(exit === undefined ? {} : { exit }) } });
   };
   /*
     „Prowadź mnie tutaj" (Knopf oder Doppelklick auf die Säule): die Navigation steht, das Feld des Ortes schliesst sich.
@@ -705,22 +731,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setNote(null);
     setRunning({ kind: 'story', key: `rgcheck:${Date.now()}`, flow, jump: null });
   };
+  /** A run of the map in its arena (`MapViewHandle.conquer` / `repeat`); false: the map cannot (not there, still loading, nothing it knows). */
+  const inArena = (begin: (m: MapViewHandle) => boolean): boolean => gateOpen && running === null && learner !== null && mapRef.current !== null && begin(mapRef.current);
+  const runTower = (place: string) => { setNote(null); setRunning({ kind: 'run', key: `run:${place}:${Date.now()}`, place }); };
+  /** 2026-12-26 (owner) — a repetition holds only what this learner answered before; never a new topic. */
+  const asked = (keysOf: readonly string[]): readonly string[] => keysOf.filter((k) => state.asked(k));
   const act: PanelActions = {
     travel,
     learn: (keysOf, title) => startCards(keysOf, title, false),
-    review: (keysOf, title) => startCards(keysOf, title, true),
+    /* 2026-12-26 (owner) — a repetition from the map is a round in the arena; without the world model (or while loading) the cards alone. */
+    review: (keysOf, title) => { if (!inArena((m) => m.repeat(cardsOf(asked(keysOf)).filter((c) => reviewable(c.key, state)).map((c) => c.key), []))) startCards(asked(keysOf), title, true); },
     /* 2026-11-14 (Eigentümer) — alles, was übergeben ist (am Haus: jede gesehene Karte), nicht nur Karten eroberter Türme. */
     repeat: (keysOf, title) => {
-      const list = cardsOf(keysOf);
-      /*
-        2026-11-12 (Einstufung) — die nie gefragten Karten gutgeschriebener Türme sind fällig, aber sie überfluten die Wiederholung
-        nicht: höchstens PLACED_PER_RUN je Wiederholung, die der zuletzt gutgeschriebenen Türme zuerst.
-      */
-      const placedUnseen = [...state.places].filter(([, ps]) => ps.placed > 0).sort((a, b) => b[1].placed - a[1].placed)
-        .flatMap(([, ps]) => ps.cards.filter((k) => state.band(k) === 'unseen' && !list.some((c) => c.key === k))).slice(0, PLACED_PER_RUN);
-      list.push(...cardsOf(placedUnseen));
+      const list = cardsOf(asked(keysOf));
       if (list.length === 0) { setNote(t('cogitaWorld.panel.nothing')); return; }
       setNote(null);
+      if (inArena((m) => m.repeat(list.map((c) => c.key), []))) return;
       /*
         2026-12-23 (STORY, W8, C.3 "Defence: the towers that fade — colour comes back, tower by tower") — the review goes from tower to
         tower in the order of the map: the camera goes to the tower, its questions grow out of it, and coming out the colour comes back
@@ -730,7 +756,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       if (stops.filter((x) => x.tower !== null).length > 1) { setDefence({ id: Date.now(), title, stops, at: 0 }); return; }
       setRunning({ kind: 'cards', key: `review:${Date.now()}`, source: { plan: readPlan(list, { mode: 'once', order: 'random', pick: 'weighted' }), cards, title } });
     },
-    run: (place) => { setNote(null); setRunning({ kind: 'run', key: `run:${place}:${Date.now()}`, place }); },
+    run: (place) => { setNote(null); if (!inArena((m) => m.conquer(place))) runTower(place); },
     /* 2026-11-14 — wer sich zu einem Turm führen lässt, hat ihn zum Ziel (wie der Doppelklick). */
     lead: (target, via) => { if (world.places.has(target)) setGoal(target); lead(target, via); },
     show: (kind, id) => showOnMap(kind, id),
@@ -782,15 +808,37 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       2026-12-03 (Eigentümer: „will ich einen Pfad gehen, lande ich in einer Wiederholungsschleife — auch mit ‚jetzt direkt'") — EINE
       FAHRT FÄHRT: was ihre Fahrkarte noch verlangt, fragt die Wiederholung davor (ein eigener Schritt, überspringbar), nie die Fahrt selbst.
     */
+    mapRef.current?.clear();
     if (step.kind === 'travel') { travel(step.section); return; }
+    /* 2026-12-26 (owner) — a review and a conquest of the way are fought in the arena; its end leads on (no end page). */
+    const before = new Set(tt?.done.map(stepKey) ?? []);
+    const ended: ArenaEndHandler = (how, towers) => {
+      if (how === 'done') markRefreshed(); else pendingRefresh.current = null;
+      if (how === 'learn') { learnMissing(towers); return; }
+      setLastDone(before);
+      setAskNext(true);
+    };
     if (step.kind === 'review') {
-      const scopeOf = (step.towers ?? []).flatMap((p) => state.places.get(p)?.cards ?? []);
+      const scopeOf = asked((step.towers ?? []).flatMap((p) => state.places.get(p)?.cards ?? []));
       pendingRefresh.current = [...new Set([...step.cards, ...scopeOf])];
+      if (inArena((m) => m.repeat(step.cards, step.towers ?? [], ended))) { closeWay(); return; }
       startCards(step.cards, nameOf(step.place), false, scopeOf);
       return;
     }
+    /* A tower to be known (a world without levels) is a conquest too. */
+    if (step.kind === 'know' && inArena((m) => m.conquer(step.place, ended))) { closeWay(); return; }
     if (step.kind === 'learn' || step.kind === 'know') { startCards(step.cards, nameOf(step.place), false); return; }
-    if (step.kind === 'run') act.run(step.place);
+    if (step.kind !== 'run') return;
+    setNote(null);
+    if (inArena((m) => m.conquer(step.place, ended))) closeWay(); else runTower(step.place);
+  };
+  /** "Learn what was missing" inside a way: the way keeps its goal — the path that explains the first of these towers, else its cards. */
+  const learnMissing = (towers: readonly string[]) => {
+    const at = towers[0];
+    if (at === undefined) { setAskNext(true); return; }
+    const road = [...lines.sections.values()].find((x) => x.kind !== 'return' && x.steps.length > 0 && towerAt(lines, x.to) === at);
+    if (road !== undefined) travel(road.id, 'start');
+    else startCards((state.places.get(at)?.cards ?? []).filter((k) => state.band(k) !== 'known'), nameOf(at), false);
   };
 
   /*
@@ -828,7 +876,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Woher man in einen Teil des Vollbilds kommt — danach die Richtung, in der er hereinkommt. */
   const lastTab = useRef<FullTab>('map');
   const enterAs = useRef<'zoom' | 'rise' | 'left' | 'right'>('rise');
-  useRunFit(runViewRef, running !== null && runEntry?.body != null);
+  useRunFit(runViewRef, running !== null && running.kind !== 'run' && runEntry?.body != null);
   /*
     Beginnt etwas (eine Erzählung, Fragen, ein Durchgang), zeigt das Vollbild es; endet es, der Weg („Dalej") oder die Karte.
     2026-11-10 (Eigentümer) — beim Beginn ein Abzug des Stands, am Ende im Vollbild der Abschluss mit seinen Zahlen (`wmFinish.ts`).
@@ -984,11 +1032,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     mehr zu tun, keine Tafel mehr offen), endet er von selbst: über der Karte steigt die Fahne mit dem Namen des Ziels auf, die
     Navigation ist aus. Nicht von selbst: ein Weg mit übersprungenen Schritten (dort lassen sie sich nachholen).
   */
+  const celebrateRef = useRef<(kind: 'place' | 'section', id: string) => void>(() => undefined);
   const [arrival, setArrival] = useState<{ readonly name: string; readonly id: number } | null>(null);
   useEffect(() => {
     if (tt === null || tt.upcoming.length > 0 || running !== null || pendingFin) return;
     if (tt.done.some((x) => skippedSet.has(stepKey(x)))) return;
     setArrival({ name: nameOf(tt.target), id: Date.now() });
+    window.setTimeout(() => celebrateRef.current('place', tt.target), PLAY_AFTER_MS);
     setGoalDone(null);
     setNav(null);
     setAskNext(false);
@@ -1004,6 +1054,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* 2026-12-23 (STORY) — also while a story's scene has given way: she walks over the map, and it plays what her question changed. */
   const mapShown = (running === null || walking) && rgData !== null && (full === null || fullTab !== 'points') && gateOpen;
   /* 2026-11-10 (Eigentümer: „die Kamera fährt zum ersten Schritt, dann zum zweiten …") — sobald die Karte zu sehen ist, gleitet sie zum jetzigen Schritt. */
+  const isWon = useCallback((id: string): boolean => state.places.get(id)?.conquered === true, [state]);
   const nowStep = tt?.upcoming[0];
   const nowKey = nowStep === undefined ? null : stepKey(nowStep);
   /*
@@ -1016,7 +1067,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   useEffect(() => {
     if (!mapShown || walking || nowStep === undefined) return;
     if (leftMap.current) { leftMap.current = false; return; }
-    if (nowStep.kind === 'travel') mapRef.current?.glide('section', nowStep.section); else mapRef.current?.glide('place', nowStep.place);
+    const th = stepThing(nowStep, lines, isWon);
+    if (th.section !== null) mapRef.current?.glide('section', th.section); else if (th.place !== null) mapRef.current?.glide('place', th.place);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur, wenn ein anderer Schritt dran ist oder die Karte wieder zu sehen ist
   }, [nowKey, mapShown]);
   /* Something asked for while the map was away goes through as soon as it is shown. */
@@ -1108,13 +1160,46 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   if (pb0 !== null && pb0.id !== held.forId()) held.prime(pb0.id, pb0.kind === 'return' ? [...pb0.points.values()].reduce((s, n) => s + n, 0) + pb0.rest : 0);
   const [won, setWon] = useState<{ readonly names: readonly string[]; readonly points: number } | null>(null);
   const [replayUntil, setReplayUntil] = useState(0);
+  /* 2026-12-26 (owner: "the animation should be a small firework to show the victory", rule W10) — once where something was finished. */
+  const [bursts, setBursts] = useState<readonly Burst[]>([]);
+  const burstAt = useRef(new Map<string, number>());
+  const burstN = useRef(0);
+  const burstWait = useRef<readonly ['place' | 'section', string] | null>(null);
+  const coveredNow = useRef(covered);
+  coveredNow.current = covered;
+  useEffect(() => {
+    const w = burstWait.current;
+    if (covered || w === null) return undefined;
+    burstWait.current = null;
+    const id = window.setTimeout(() => celebrateRef.current(w[0], w[1]), PLAY_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [covered]);
+  const celebrate = (kind: 'place' | 'section', id: string) => {
+    const now = performance.now();
+    if (!burstsWanted() || now - (burstAt.current.get(id) ?? -Infinity) < 4000) return;
+    /* The arena or a part still lies over the map: when the map is seen again. */
+    if (coveredNow.current) { burstWait.current = [kind, id]; return; }
+    const box = mapBoxRef.current?.getBoundingClientRect();
+    if (box === undefined || box.width === 0) return;
+    burstAt.current.set(id, now);
+    /* Out of the picture: the middle of the map. */
+    const at = () => {
+      const on = mapRef.current?.spot(kind, id) ?? null;
+      return on !== null && on.x > box.left && on.x < box.right && on.y > box.top && on.y < box.bottom ? on : { x: box.left + box.width / 2, y: box.top + box.height * 0.4 };
+    };
+    const b: Burst = { id: burstN.current += 1, at };
+    setBursts((l) => [...l, b]);
+    window.setTimeout(() => setBursts((l) => l.filter((x) => x !== b)), BURST_MS);
+  };
   const onPlayback = (e: PlayEvent) => {
     if (e.kind === 'start') { held.prime(e.id, 0); held.set(e.points); return; }
     if (e.kind === 'points') { held.set(held.get() - e.n); return; }
     if (e.kind === 'end') { held.set(0); if (lastPlay.current?.kind === 'return') setReplayUntil(Date.now() + REPLAY_MS); return; }
+    e.places.slice(0, 3).forEach((id) => celebrate('place', id));
     const pts = e.places.reduce((s, id) => s + (lastPlay.current?.points.get(id) ?? 0), 0);
     setWon({ names: e.places.map((id) => world.places.get(id)?.label ?? id), points: pts });
   };
+  celebrateRef.current = celebrate;
   useEffect(() => {
     if (replayUntil === 0) return undefined;
     const id = window.setTimeout(() => setReplayUntil(0), Math.max(0, replayUntil - Date.now()));
@@ -1145,7 +1230,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, [mapShown, state, learner, rewards]);
 
   /* 2026-12-25 (W8, the owner: "the path or the tower, that is one step … a blinking red") — the running way's next step on the map. */
-  const wayStep = useMemo(() => { const s = tt?.upcoming[0]; return s === undefined ? null : stepThing(s, lines); }, [tt, lines]);
+  const wayStep = useMemo(() => { const s = tt?.upcoming[0]; return s === undefined ? null : stepThing(s, lines, isWon); }, [tt, lines, isWon]);
   /* The roads of the running way: shown as the route of the map while nothing else is chosen. */
   const wayRoute = useMemo(() => (navPlan === null ? null : [...routeFocus(navPlan, state, lines).remaining]), [navPlan, state, lines]);
   /*
@@ -1156,7 +1241,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const [wayPicked, setWayPicked] = useState<PlanStep | null>(null);
   const wayPick = useMemo((): MapWayPick | null => {
     if (wayPicked === null || tt === null) return waysNow.preview;
-    const th = stepThing(wayPicked, lines);
+    const th = stepThing(wayPicked, lines, isWon);
     return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, lines), place: th.place !== null && world.places.has(th.place) ? th.place : null, section: th.section, name: stepName(wayPicked, panel).chip };
   }, [wayPicked, tt, wayRoute, lines, world, waysNow.preview]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fullOf, setFullOf] = useState<string | null>(null);
@@ -1315,6 +1400,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   */
   const placeDocs = useMemo(() => new Map<string, unknown>(), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const placeDoc = <T,>(key: string, read: () => T): T => { if (!placeDocs.has(key)) placeDocs.set(key, read()); return placeDocs.get(key) as T; };
+  const toneOf = (id: string): number | null => (modelState === null ? null : guardianTone(modelState.towers.get(id), modelState.now));
   const placeNode = (r: Running, close: () => void, main = true): ReactNode => {
     if (r.kind === 'lab') {
       const d = lib.docs('worksheet').find((x) => x.id === r.id);
@@ -1332,7 +1418,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       return d === undefined ? null : <div className="cg-ls-run" data-world-running="lesson" data-world-running-lesson={r.id}><Presenter session={placeDoc(`session:${d.id}`, () => readClassSession(d.id, d.data))} mode="learn" learner={learner} onClose={close} /></div>;
     }
     if (r.kind === 'story') return <div className="cg-ls-run" data-world-running="story" data-world-running-flow={r.flow.id}><FlowPlayer key={r.key} flow={r.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={close} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={r.jump} fresh={r.fresh === true} gate={false} endToClose /></div>;
-    if (r.kind === 'run') return learner === null ? null : <div className="cg-ls-run" data-world-running="run"><WorldRun lib={lib} learner={learner} place={r.place} name={world.places.get(r.place)?.label ?? r.place} cards={cardsOf(state.places.get(r.place)?.cards ?? world.places.get(r.place)?.cards ?? [])} onClose={close} placed /></div>;
+    if (r.kind === 'run') return learner === null ? null : <div className="cg-ls-run" data-world-running="run"><RunArena dark={mapRef.current?.night() ?? dark} tone={toneOf(r.place)} lib={lib} learner={learner} place={r.place} name={world.places.get(r.place)?.label ?? r.place} cards={cardsOf(state.places.get(r.place)?.cards ?? world.places.get(r.place)?.cards ?? [])} onClose={close} /></div>;
     return <div className="cg-ls-run" data-world-running={r.key.split(':')[0]}><RevisionRun key={r.key} lib={lib} learner={learner} source={r.source} onClose={close} backToMap={close} onDone={close} doneNow headless /></div>;
   };
   const runNode: ReactNode = running === null ? null
@@ -1346,7 +1432,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       </div>
     ) : running.kind === 'run' && learner !== null ? (
       <div className="cg-ls-run" data-world-running="run">
-        <WorldRun lib={lib} learner={learner} place={running.place} name={world.places.get(running.place)?.label ?? running.place} cards={cardsOf(state.places.get(running.place)?.cards ?? world.places.get(running.place)?.cards ?? [])} onClose={backToMap} placed />
+        <RunArena dark={mapRef.current?.night() ?? dark} tone={toneOf(running.place)} lib={lib} learner={learner} place={running.place} name={world.places.get(running.place)?.label ?? running.place} cards={cardsOf(state.places.get(running.place)?.cards ?? world.places.get(running.place)?.cards ?? [])} onClose={backToMap} />
       </div>
     ) : running.kind === 'cards' ? (
       <div className="cg-ls-run" data-world-running={running.key.split(':')[0]}>
@@ -1373,13 +1459,61 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const doneKeys = tt === null ? [] : tt.done.map(stepKey);
   const just = new Set(lastDone === null ? [] : doneKeys.filter((k) => !lastDone.has(k)));
   const closeWay = () => { setAskNext(false); setOverview(false); };
+  /*
+    2026-12-26 (owner: "directly after fulfilling one thing, there should be the next thing shown … automatically … an animation what we have
+    done and where we are going, and then it should start the next step") — THE WAY GOES ON BY ITSELF: a step of the way just ended and the
+    plan knows it: a firework where it was finished and its name (LEG_WON), then the next step on the map and in the strip (LEG_GO), then it
+    begins, whatever kind it is. "Start" begins it at once; "Stay on the map", a key, the wheel or a touch anywhere else stops it. Not after
+    a step was only left or skipped, not at the goal (the arrival has its own), not while a class is led.
+  */
+  const [leg, setLeg] = useState<WayLeg | null>(null);
+  const legOver = useRef<ReadonlySet<string> | null>(null);
+  const legStop = useRef<() => void>(() => undefined);
+  const fresh = tt === null || lastDone === null || !askNext ? [] : tt.done.filter((x) => just.has(stepKey(x)) && !skippedSet.has(stepKey(x)));
+  const legNext = tt?.upcoming[0];
+  const legKey = running !== null || attacking || !mapShown || pendingFin || learner === null || following || leadingNow || fresh.length === 0 || legNext === undefined ? ''
+    : `${fresh.map(stepKey).join('|')}>${stepKey(legNext)}`;
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    if (legKey === '' || legNext === undefined || lastDone === null || legOver.current === lastDone) return undefined;
+    const done = fresh[fresh.length - 1]!;
+    const at = stepThing(done, lines, isWon);
+    const won = done.kind === 'run' ? LEG_WON_TOWER : LEG_WON;
+    const over = () => { legOver.current = lastDone; clear(); setLeg(null); };
+    const stop = (e: Event) => {
+      const el = e.target instanceof Element ? e.target.closest('.cg-wm-go, [data-world-leg-stay]') : null;
+      if (el === null || (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')) over();
+    };
+    const timers = [
+      window.setTimeout(() => { if (at.place !== null) celebrate('place', at.place); }, PLAY_AFTER_MS),
+      window.setTimeout(() => {
+        setLeg({ phase: 'go', done, next: legNext });
+        setWayAsk({ key: stepKey(legNext), n: Date.now() });
+      }, won),
+      window.setTimeout(() => { over(); if (document.hidden) return; closeWay(); goRef.current(legNext); }, won + LEG_GO)
+    ];
+    const clear = () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      window.removeEventListener('pointerdown', stop, true);
+      window.removeEventListener('keydown', stop, true);
+      window.removeEventListener('wheel', stop, true);
+    };
+    window.addEventListener('pointerdown', stop, true);
+    window.addEventListener('keydown', stop, true);
+    window.addEventListener('wheel', stop, true);
+    legStop.current = over;
+    setLeg({ phase: 'won', done, next: legNext });
+    return () => { clear(); setLeg(null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one leg per step finished and next step
+  }, [legKey]);
   /* A step clicked in the chain: the map marks it and frames it above the strip with the way up to it (`wayPicked` → MapView `wayPick`). */
   const wayOpen = overview || askNext;
   const wayCard: ReactNode = tt === null || running !== null ? null : wayOpen ? (
     <div className="cg-wm-waycard" data-world-next-page="">
       <NextView tt={tt} ctx={panel} rules={rules} just={askNext ? just : new Set()} card onPicked={setWayPicked} pick={wayAsk} home={waysNow.home} onSkip={(s) => skipStep(stepKey(s))} onRestore={(s) => restoreStep(stepKey(s))} order={navOrder} skipped={skippedSet} onUnskip={unskip}
-        onGo={(s) => setSheet(s)} onPrepare={(s) => { closeWay(); prepareStep(s); }} direct={(s) => { const d = directOf(s); return d === null ? null : { label: d.label, go: () => { closeWay(); d.go(); } }; }}
-        onMap={closeWay} onEnd={() => { pauseNav(); closeWay(); }} auto={askNext && lastDone !== null && just.size > 0}
+        onGo={(s) => { if (leg === null) { setSheet(s); return; } legStop.current(); closeWay(); go(s); }} onPrepare={(s) => { closeWay(); prepareStep(s); }} direct={(s) => { const d = directOf(s); return d === null ? null : { label: d.label, go: () => { closeWay(); d.go(); } }; }}
+        onMap={closeWay} onEnd={() => { pauseNav(); closeWay(); }} leg={leg} onStay={() => legStop.current()}
         arrived={null}
         more={(
           <details className="cg-wm-allparts" data-world-all-parts="">
@@ -1626,6 +1760,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {loadLayer}
       {more}
       {contest.modal}
+      <Fireworks bursts={bursts} />
     </div>
   );
 
@@ -1714,7 +1849,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             : <MapView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} buttons={towerButtons} tour={{ arrow: houseArrow, seenKey: scope, onArrowGone: arrowAway }} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} mapCheck={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
               routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
-              compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
+              compact={compact} full={full !== null} pathPaused={pathPaused} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}
               playback={mm.suppress.playback ? null : lastPlay.current} onPlayback={onPlayback} hold={!mm.suppress.playback && playHeld} playAfter={walking ? 0 : PLAY_AFTER_MS}
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
               intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute} wayPick={wayPick} wayStep={mm.intercept == null && !following ? wayStep : null} ways={mm.intercept == null && !following ? waysNow.ways : null}
@@ -1724,7 +1859,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} book={mapBook} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
-              onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
+              onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); runTower(id); }} />
           )}
           {mm.onMap}
           {arrival !== null && (
@@ -1825,7 +1960,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     <InFullFrame.Provider value>
       <div ref={runViewRef} className="cg-wm-runplace cg-wm-fullview is-page is-run" data-full-view="run">
         {loadStrip}
-        <PlaceHostScope host={runHost}><div className="cg-wm-runzoom">{runNode}</div></PlaceHostScope>
+        <PlaceHostScope host={runHost}>{running.kind === 'run' ? runNode : <div className="cg-wm-runzoom">{runNode}</div>}</PlaceHostScope>
       </div>
     </InFullFrame.Provider>, runEntry.body) : null;
   const detourPlace: ReactNode = detour !== null && detourEntry?.body != null ? createPortal(

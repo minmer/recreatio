@@ -15,10 +15,12 @@ import { withoutSkipped, type NavSession } from './wmNav';
 import { plan as planRoute, type Plan, type PlanStep } from './wmPlan';
 import type { WorldState } from './wmState';
 import { HOME, type Lines } from './wmTypes';
-import { bestWayNext, touchWay, towerAt, wayDiffers, wayOfNav, withWay, withoutWay, type SavedWay } from './wmWays';
+import { bestWayNext, reviewPlace, touchWay, towerAt, wayDiffers, wayOfNav, withWay, withoutWay, type SavedWay } from './wmWays';
 
-/** Where the map invites to a step: a travel step where its road begins (the house when it begins there), any other step its tower. */
-export function stepKeyOnMap(step: PlanStep, lines: Lines): string {
+/** Where the map invites to a step: a travel step where its road begins (the house when it begins there), a review the last conquered
+ *  tower it asks about (none: the house), any other step its tower. */
+export function stepKeyOnMap(step: PlanStep, lines: Lines, conquered: (id: string) => boolean): string {
+  if (step.kind === 'review') { const at = reviewPlace(step, conquered); return at === null ? 'start' : `place:${at}`; }
   if (step.kind !== 'travel') return `place:${step.place}`;
   const from = lines.sections.get(step.section)?.from ?? HOME;
   return from === HOME ? 'start' : `place:${towerAt(lines, from)}`;
@@ -51,6 +53,7 @@ export function useWays(o: {
 }): WaysNow {
   const { kept, keep, state, lines, refreshed, ctx, nav } = o;
   const { t, nameOf } = ctx;
+  const won = (id: string): boolean => state.places.get(id)?.conquered === true;
   const plans = useMemo((): readonly { readonly way: SavedWay; readonly plan: Plan }[] => kept
     .filter((w) => state.world.places.has(w.target))
     .map((way) => ({ way, plan: withoutSkipped(planRoute(state, way.target, { choices: new Map(way.choices), refreshed, ...(way.all === undefined ? {} : { all: way.all }) }), way.skipped) })), [kept, state, refreshed]);
@@ -68,7 +71,7 @@ export function useWays(o: {
   const ways: MapWays | null = plans.length === 0 ? null : {
     home,
     next: best === null ? null : {
-      key: stepKeyOnMap(best.step, lines),
+      key: stepKeyOnMap(best.step, lines, won),
       reason: best.why === 'review' && best.step.kind === 'review'
         ? t('cogitaWorld.way.nextReview', { name: nameOf(best.way.target), count: best.step.cards.length })
         : t('cogitaWorld.way.nextStep', { name: nameOf(best.way.target), step: stepText(best.step, ctx) }),
@@ -82,7 +85,7 @@ export function useWays(o: {
        Learn, the one used last first. */
     others: plans.filter((x) => x.plan.steps[0] !== undefined && x.way.target !== best?.way.target).sort((a, b) => b.way.used - a.way.used).map((x) => {
       const step = x.plan.steps[0]!;
-      return { target: x.way.target, key: stepKeyOnMap(step, lines), step: stepText(step, ctx), go: () => o.start(x.way, step) };
+      return { target: x.way.target, key: stepKeyOnMap(step, lines, won), step: stepText(step, ctx), go: () => o.start(x.way, step) };
     })
   };
   const savedNow = nav === null ? undefined : kept.find((w) => w.target === nav.target);

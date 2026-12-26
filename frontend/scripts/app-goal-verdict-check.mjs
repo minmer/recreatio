@@ -42,6 +42,8 @@ export * as P from '${app}pages/motion/bench/places';
 export * as G from '${app}pages/motion/scene/goal';
 export { t } from '${app}core/i18n';
 export { GoalList } from '${app}pages/motion/scene/GoalList';
+export { TaskPanel } from '${app}pages/motion/bench/ui/TaskPanel';
+export { partGoals } from '${app}cogita/worksheet/bench/sheetCheck';
 export { TextRun } from '${app}pages/motion/text/textRun';
 export { readTextWorld } from '${app}pages/motion/text/textModel';
 export { drawingOf } from '${app}pages/motion/drawing';
@@ -172,6 +174,42 @@ try {
   const exact = judgeOf({ g1: ['Miller', FULL_M], g2: ['Children', FULL_C] });
   assert.deepEqual(['groups', 'miller', 'children'].map((id) => line(exact, id).verdict), ['right', 'right', 'right']);
   ok('case: exactly the place → right');
+  {
+    /* 2026-12-26 (owner) — the place is right, its group is missing or wrong: the goal says it, verdict and points stay */
+    const looseAt = (...spans) => ({ loose: spans.map(([a, b], i) => ({ object: 'text', at: { mark: `s${i}`, g: null, t: 'tx', a, b } })) });
+    const strays = (j) => ['groups', 'bonus', 'miller', 'children'].map((id) => line(j, id).stray);
+    const alone = judgeOf({}, looseAt(M1));
+    assert.deepEqual([strays(alone), line(alone, 'miller').verdict, alone.score.points], [[null, null, 'noGroup', null], 'notYet', 0], 'only the goal whose place it is');
+    assert.equal(line(alone, 'miller').message.startsWith('Right place, group missing — Miller'), true, line(alone, 'miller').message);
+    assert.deepEqual(strays(judgeOf({}, looseAt(DAWN))), [null, null, null, null], 'a wrong place says nothing');
+    assert.deepEqual(strays(judgeOf({}, looseAt(VERSE4))), [null, null, null, null], 'a place only nearly right says nothing either');
+    const one = judgeOf({ g1: ['Miller', [M1, M2]], g2: ['Children', FULL_C] }, looseAt(M3));
+    const same = judgeOf({ g1: ['Miller', [M1, M2]], g2: ['Children', FULL_C] });
+    assert.deepEqual([strays(one), one.score, one.lines.map((l) => l.verdict)], [[null, null, 'noGroup', null], same.score, same.lines.map((l) => l.verdict)], 'the rest of the group is there: still said; nothing judged differently');
+    const swapped = judgeOf({ g1: ['Miller', [M1, M2]], g2: ['Children', [C1, C2, M3]] });
+    assert.deepEqual([strays(swapped), line(swapped, 'miller').message.startsWith('Right place, wrong group — Miller')], [[null, null, 'otherGroup', null], true], line(swapped, 'miller').message);
+    assert.deepEqual(strays(exact), [null, null, null, null], 'all right: nothing to say (the baker nobody marked neither)');
+    /* the same words asked for two things: the piece is at home in one — the other goal does not call it wrong */
+    const both = V.judge({
+      lines: G.readGoalLines([{ id: 'x', when: "found('x') == 1" }, { id: 'y', when: "found('y') == 1" }]),
+      targets: V.readTargets({ x: { places: [TARGETS.children.places[0]] }, y: { places: [TARGETS.children.places[0]] } }), world: world({ g1: ['One', [C1]] })
+    });
+    assert.deepEqual(both.lines.map((l) => l.stray), [null, null], 'words may belong to two groups');
+    const list = V.shownLines(task.lines, alone, null).lines.find((l) => l.line.id === 'miller');
+    assert.deepEqual([list.verdict, list.stray], [null, 'noGroup'], 'the checklist says it before a Check too');
+    /* on the screen: under the goal in the checklist and in the task panel (a done task says nothing more) */
+    const listed = m.renderToStaticMarkup(m.createElement(m.GoalList, { lines: task.lines, now: alone, checked: null }));
+    assert.equal(listed.split('data-goal-stray="noGroup"').length, 2, 'the checklist: one line');
+    assert.ok(listed.includes(m.t('benchVerdict.stray.noGroup')));
+    const goals = (j) => m.partGoals({ id: 'p', lines: task.lines }, j, null, j.state, { whole: '', line: (n) => String(n) }, null);
+    const noop = () => undefined;
+    const panel = (j, state = 'open') => m.renderToStaticMarkup(m.createElement(m.TaskPanel, {
+      model: { tasks: [{ id: 'a', title: 'Who is who', text: '', state, goals: goals(j) }], materials: [] }, view: 'list', unfold: 'a', material: null, onView: noop, onUnfold: noop, onMaterial: noop
+    }));
+    const notes = (html) => [...html.matchAll(/data-bn-goal-note="">([^<]*)</g)].map((x) => x[1]);
+    assert.deepEqual([notes(panel(alone)), notes(panel(swapped)), notes(panel(exact)), notes(panel(alone, 'done'))], [[m.t('benchVerdict.stray.noGroup')], [m.t('benchVerdict.stray.otherGroup')], [], []]);
+    ok('case: right place, group missing / wrong group → the goal says it, no verdict or point changes');
+  }
   const stop = judgeOf({ g1: ['Miller', [M1, withStop, M3]], g2: ['Children', FULL_C] });
   const noStop = judgeOf({ g1: ['Miller', [M1, withoutStop, M3]], g2: ['Children', FULL_C] });
   assert.deepEqual([line(stop, 'miller').verdict, line(noStop, 'miller').verdict, stop.state === noStop.state], ['right', 'right', true]);

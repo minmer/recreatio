@@ -18,8 +18,10 @@ import doc from './world-story.json';
 import { memoryBase, type MemoryBase } from '../../src/app/cogita/memoryBase';
 import { CogitaContext, type CogitaCtx } from '../../src/app/cogita/ui';
 import { Learner } from '../../src/app/cogita/learn';
+import { RECOMMENDED_LEVELS } from '../../src/app/cogita/worldmap/wmRuns';
 import type { Card } from '../../src/app/cogita/cardBasics';
 import { WorldScreen } from '../../src/app/cogita/worldmap/WorldScreen';
+import '../harness/pressStart';
 
 class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
   state = { e: null as string | null };
@@ -27,6 +29,12 @@ class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
   render() { return this.state.e !== null ? createElement('pre', { id: 'err' }, this.state.e) : this.props.children; }
 }
 
+const LONG = {
+  prompt: 'Why does the lamp in the kitchen go out when the switch on the wall is turned, although the wire to the lamp is still joined to the power station outside the town?',
+  options: ['Because the circuit is open at the switch and no charge can go around any more', 'Because the switch takes the whole voltage of the power station into itself and keeps it there',
+    'Because the wire between the switch and the lamp is too long for the small current', 'Because the charge in the lamp has been used up and has to be brought anew'],
+  explanation: 'A switch opens the circuit: the voltage is still there, but nothing can flow around.'
+};
 const H = window as never as { __ws: Record<string, unknown> };
 H.__ws = {};
 
@@ -38,7 +46,12 @@ function Page() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const b = await memoryBase(doc, { libraryId: 'wstory00-0000-4000-8000-000000000001', areaId: 'wstory-area' });
+      /* levels=1: the recommended levels (a tower is conquered, `run`), as a new base has them. */
+      const q = new URLSearchParams(location.search);
+      const levels = q.get('levels') === '1' ? { ...doc, settings: [{ ...doc.settings[0], levelsSetup: RECOMMENDED_LEVELS }] } : doc;
+      /* long=1: the first tower's question is long, as real ones are (a card taller than a phone's half). */
+      const world = q.get('long') === '1' ? { ...levels, entities: levels.entities.map((e) => (e.ref !== '@wst/q/voltage' ? e : { ...e, data: { ...e.data, ...LONG } })) } : levels;
+      const b = await memoryBase(world, { libraryId: 'wstory00-0000-4000-8000-000000000001', areaId: 'wstory-area' });
       if (!alive) return;
       if ('error' in b) { setFailed(b.error); return; }
       const { cards: made } = await b.lib.cards('world-story');

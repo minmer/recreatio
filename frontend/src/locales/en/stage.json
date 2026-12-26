@@ -50,5 +50,7 @@
   },
   "world": {
     "name": "World"
-  }
+  },
+  "backWorkspace": "Back to the workspace",
+  "backPage": "Back to the page"
 }

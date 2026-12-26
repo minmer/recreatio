@@ -76,7 +76,7 @@ export function HomeEdge({ t, locate, onGo }: { t: T; locate: () => { readonly x
       if (!Number.isFinite(k)) { setAt(null); return; }
       const x = cx + dx * k, y = cy + dy * k;
       /* never over the open box, the circle or "?" */
-      const hit = [...stage.querySelectorAll(':scope > .rg-box, :scope > .rg-ring, :scope > .rg-help')].some((e) => {
+      const hit = [...stage.querySelectorAll(':scope > .rg-box, :scope > .rg-ring, :scope > .rg-help, :scope > .rg-out')].some((e) => {
         const q = e.getBoundingClientRect();
         return q.width > 0 && x + EDGE_PAD > q.left && x - EDGE_PAD < q.right && y + EDGE_PAD > q.top && y - EDGE_PAD < q.bottom;
       });

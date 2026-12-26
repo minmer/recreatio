@@ -2,19 +2,18 @@
  * 2026-12-25 — WHAT THE EDITOR READS ACROSS THE SESSION (documentation/CANTORIUM.md "Editor"): the analyses of the takes it shows
  * (cached, or analysed now with progress per stage — `analysis/client.ts`), the written notes of every track (session time), the
  * free-mode targets of a take, and the ensemble intonation once two or more voices are analysed. Kept outside React (analyses hold
- * large arrays); the view redraws on `subscribe`. Leaving the editor stops only its own waiting (an analysis the record mode asked
- * for goes on). Browser glue.
+ * large arrays); the view redraws on `subscribe`. Leaving the editor drops what waits only for it; the analysis running goes on. Browser glue.
  */
 
 import type { LibraryStore } from '../../../library/libraryStore';
-import { ensembleOf, freeTargets, openAnalysis, trackTargets } from '../../analysis/client';
+import { analyseFirst, ensembleOf, freeTargets, openAnalysis, trackTargets } from '../../analysis/client';
 import type { Suggestion, TakeAnalysis, TargetNote } from '../../dsp/types';
 
 export type SlotState = 'waiting' | 'running' | 'ready' | 'failed';
 
 interface AnalysisSlot {
   readonly state: SlotState;
-  /** The stage just finished (`cantoriumEdit.stage.<stage>`) and how far the whole run is, 0..1. */
+  /** What is worked on now (`cantoriumEdit.stage.<stage>`) and how far the whole run is, 0..1. */
   readonly stage: string;
   readonly fraction: number;
   readonly analysis: TakeAnalysis | null;
@@ -72,6 +71,12 @@ export class EditDesk {
         () => { if (!this.abort.signal.aborted) { this.slots.set(id, { state: 'failed', stage: '', fraction: 0, analysis: null }); this.emit(); } }
       );
     }
+  }
+
+  /** The take on screen: before the others that wait. */
+  first(takeId: string): void {
+    analyseFirst(takeId);
+    this.want([takeId]);
   }
 
   /** Analyse a take again (after a failure). */

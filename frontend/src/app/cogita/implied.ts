@@ -26,6 +26,7 @@ import { hashOf, type Card } from './cardBasics';
 import { FORGOTTEN, gradeOf, knownessAt, type CardState } from './knowness';
 import { cardEntities, type PrerequisiteGraph } from './prerequisites';
 import { isObject } from '../core/jsonKit';
+import { refList } from './variants';
 
 /* -- Die Einstellung --------------------------------------------------------------------------------------------- */
 
@@ -205,17 +206,6 @@ const startsOf = (card: ImpliedCard, graph: PrerequisiteGraph): string[] => (own
 /** Die Themen einer Karte (für „gekonnt"): was sie prüft ("about"), sonst ihr Eintrag. */
 export const impliedTopicsOf = (card: Pick<Card, 'question' | 'entity' | 'about'>): readonly string[] =>
   (card.about !== undefined && card.about.length > 0 ? card.about : [card.entity ?? card.question]);
-
-/**
- * Die direkt verlangten Themen einer Karte (für die Nachprüfung nach einer falschen Antwort): was ihre Frage unter "needs"
- * nennt, sonst die direkten Voraussetzungen ihrer Themen — ohne die eigenen.
- */
-export function directBasics(card: ImpliedCard, graph: PrerequisiteGraph): string[] {
-  const own = new Set(cardEntities(card));
-  const out: string[] = [];
-  for (const s of startsOf(card, graph)) for (const p of graph.needs.get(s) ?? []) if (!own.has(p) && !out.includes(p)) out.push(p);
-  return out;
-}
 
 /** Was eine Rechnung wiederverwendet (Felder in der Grösse des Graphen; `gen` und `hop` machen ein Löschen unnötig). */
 interface Work {
@@ -409,21 +399,31 @@ export function impliedOf(cards: readonly ImpliedCard[], state: (key: string) =>
 /* -- Nachprüfen nach einem Fehler oben -------------------------------------------------------------------------- */
 
 /**
- * EINE KARTE ZUM NACHPRÜFEN nach einer falschen Antwort auf `card`: eine Karte eines direkt verlangten Themas — zuerst die schon
- * beantworteten, die am wenigsten gewusste (bei Gleichstand die zuerst fällige), sonst eine nie gefragte. `null`: keine.
+ * 2026-12-26 (owner) — WHAT A QUESTION ITSELF NAMES as its base: the entries of its "needs" (topics that come first) and of its
+ * "covers" (easier questions it contains). Links into another base ("@@…") are only offers to read on, never a base. The
+ * prerequisites of the question's topics do not count here: a question that names nothing brings no extra question.
  */
-export function checkCardFor<C extends ImpliedCard>(card: ImpliedCard, all: readonly C[], state: (key: string) => CardState | null | undefined, graph: PrerequisiteGraph, now: number, skip: (key: string) => boolean = () => false): C | null {
-  const basics = new Set(directBasics(card, graph));
+export const namedBasics = (data: Readonly<Record<string, unknown>> | null | undefined): string[] =>
+  [...new Set([...refList(data?.needs), ...refList(data?.covers)].map((x) => x.trim()).filter((x) => x !== '' && !x.startsWith('@@')))];
+
+/**
+ * THE EXTRA QUESTION after a wrong answer to `card`: one card of what the question itself names (`named`, `namedBasics`) — first
+ * the least known of those already answered (a tie: the one due first), else one never asked. `metOnly` (a repetition): only
+ * something the learner has already answered. `null`: none.
+ */
+export function checkCardFor<C extends ImpliedCard>(card: ImpliedCard, named: readonly string[], all: readonly C[], state: (key: string) => CardState | null | undefined, now: number, opts: { readonly skip?: (key: string) => boolean; readonly metOnly?: boolean } = {}): C | null {
+  const own = new Set(cardEntities(card));
+  const basics = new Set(named.filter((x) => !own.has(x)));
   if (basics.size === 0) return null;
   let best: { c: C; k: number; due: number } | null = null;
   let fresh: C | null = null;
   for (const c of all) {
-    if (c.key === card.key || skip(c.key) || !cardEntities(c).some((t) => basics.has(t))) continue;
+    if (c.key === card.key || opts.skip?.(c.key) === true || !cardEntities(c).some((t) => basics.has(t))) continue;
     const st = state(c.key);
     if (st === null || st === undefined) { if (fresh === null) fresh = c; continue; }
     const k = knownessAt(st, now);
     const due = st.at + st.interval;
     if (best === null || k < best.k - 1e-12 || (Math.abs(k - best.k) <= 1e-12 && due < best.due)) best = { c, k, due };
   }
-  return best?.c ?? fresh;
+  return best?.c ?? (opts.metOnly === true ? null : fresh);
 }

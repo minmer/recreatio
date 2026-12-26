@@ -163,7 +163,8 @@ const INIT = `(() => {
 })();`;
 
 async function launch(exe, profile, wavFile, downloads, phase) {
-  const port = 9300 + Math.floor(Math.random() * 600);
+  /* Away from the 9300s of the other drives: on 2026-12-26 a parallel drive with the same port took over this run's tab. */
+  const port = 21000 + Math.floor(Math.random() * 8000);
   const proc = spawn(exe, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wavFile}`,
@@ -720,6 +721,9 @@ export async function run(kit) {
     await tap('[data-ct="tab-edit"]');
     const te = Date.now();
     const editOpen = await b.until(`!!document.querySelector('[data-ct="mode-edit"] .ct-ed')`, 60000, 300);
+    /* The overview opens first; the suggestions are the next panel's. */
+    await b.until(`document.querySelector('[data-panel="sugg"]') !== null`, 20000);
+    await tap('[data-panel="sugg"]');
     const suggs = await b.until(`document.querySelectorAll('[data-sugg]').length > 0`, 240000, 500);
     T.edit = (Date.now() - te) / 1000;
     const nSugg = await count('[data-sugg]');
@@ -758,10 +762,10 @@ export async function run(kit) {
     await shot('10-edit-accepted');
     r('accept some suggestions (saved with the take)', accepted ?? 0, 'accepted', `${ids.length} clicked; saved (no “saving” left); ${say('edit')}`, acceptedOk && accepted === ids.length && ids.length > 0);
     phase.name = 'A/B';
-    const ab0 = await b.eval(`__e2e.attr('[data-act="ab"]', 'aria-pressed')`);
-    await tap('[data-act="ab"]');
+    const ab0 = await b.eval(`__e2e.attr('[data-act="ab"]', 'data-side')`);
+    await tap('[data-act="ab"] button:first-child');
     await sleep(300);
-    const ab1 = await b.eval(`__e2e.attr('[data-act="ab"]', 'aria-pressed')`);
+    const ab1 = await b.eval(`__e2e.attr('[data-act="ab"]', 'data-side')`);
     const abWord = await text('[data-act="ab"]');
     /* After recording the playhead stands where the take stopped (past its end): back to the start first, as a person does. */
     const clockEnd = clockOf(await text('.ct-clock-time'));
@@ -773,14 +777,14 @@ export async function run(kit) {
     await sleep(2500);
     const clockB = clockOf(await text('.ct-clock-time'));
     await shot('11-ab-original');
-    await tap('[data-act="ab"]');
+    await tap('[data-act="ab"] button:nth-of-type(2)');
     await sleep(1500);
-    const ab2 = await b.eval(`__e2e.attr('[data-act="ab"]', 'aria-pressed')`);
+    const ab2 = await b.eval(`__e2e.attr('[data-act="ab"]', 'data-side')`);
     const abWord2 = await text('[data-act="ab"]');
     const clockC = clockOf(await text('.ct-clock-time'));
     await tap('[data-act="play"]');
     await sleep(500);
-    r('A/B: original and corrected while playing', `${ab0}→${ab1}→${ab2}`, 'aria-pressed', `false→true→false (“${abWord}” / “${abWord2}”); playhead after recording ${clockEnd.toFixed(1)} s, to the start ${clockA.toFixed(1)} s; playing ${playing}, clock ${clockA.toFixed(1)} → ${clockB.toFixed(1)} (A) → ${clockC.toFixed(1)} s (B, still playing); ${say('A/B')}`, ab0 === 'false' && ab1 === 'true' && ab2 === 'false' && playing && clockB > clockA && clockC > clockB && problemsOf('A/B').length === 0);
+    r('A/B: original and corrected while playing', `${ab0}→${ab1}→${ab2}`, 'side', `b→a→b (“${abWord}” / “${abWord2}”); playhead after recording ${clockEnd.toFixed(1)} s, to the start ${clockA.toFixed(1)} s; playing ${playing}, clock ${clockA.toFixed(1)} → ${clockB.toFixed(1)} (A) → ${clockC.toFixed(1)} s (B, still playing); ${say('A/B')}`, ab0 === 'b' && ab1 === 'a' && ab2 === 'b' && playing && clockB > clockA && clockC > clockB && problemsOf('A/B').length === 0);
 
     /* -- 9. Miks, export a WAV ----------------------------------------------------------------------------------------------------- */
     phase.name = 'mix';
@@ -835,16 +839,44 @@ export async function run(kit) {
     const back = await b.until(`document.querySelectorAll('${lead} [data-ct="lane"]').length === 2`, 90000, 300);
     const lanes = await b.eval(`__e2e.attrs('${lead} [data-ct="lane"]', 'data-take')`);
     await tap('[data-ct="tab-edit"]');
+    await b.until(`document.querySelector('[data-panel="sugg"]') !== null`, 60000);
+    await tap('[data-panel="sugg"]');
     await b.until(`document.querySelectorAll('[data-sugg]').length > 0`, 180000, 500);
     await sleep(800);
     const acceptedBack = await count('.ct-ed-sg-item.is-accepted');
+    const suggBack = await count('[data-sugg]');
+    const panelBack = await b.eval(`document.querySelector('[data-panel][aria-selected="true"]')?.dataset.panel ?? 'none'`);
+    const headBack = await text('.ct-ed-sg-head');
+    await shot('13b-edit-after-reload');
     const editedBack = await text('.ct-ed-track.is-on .ct-ed-track-name');
     await tap('[data-ct="tab-mix"]');
     await b.until(`!!document.querySelector('[data-ct-mx-loud][data-lufs]')`, 240000, 500);
     const lufsBack = Number(await b.eval(`__e2e.attr('[data-ct-mx-loud]', 'data-lufs')`));
     await shot('14-after-reload');
-    r('after a reload: both takes, the accepted suggestions and the mix are still there', `${lanes?.length ?? 0} takes / ${acceptedBack} accepted / ${lufsBack} LUFS`, '', `2 / ${accepted} / ${lufs} ± 0.2 (track ${editedBack}); ${say('reload')}`,
+    r('after a reload: both takes, the accepted suggestions and the mix are still there', `${lanes?.length ?? 0} takes / ${acceptedBack} accepted / ${lufsBack} LUFS`, '', `2 / ${accepted} / ${lufs} ± 0.2 (track ${editedBack}; panel ${panelBack}, ${suggBack} suggestions, “${headBack}”); ${say('reload')}`,
       back && (lanes ?? []).every((x) => takes.some((k) => k.id === x)) && acceptedBack === accepted && Math.abs(lufsBack - lufs) <= 0.2);
+
+    /* On 2026-12-26 one run waited in vain for the suggestions after the reload: reload several times, and say what stood there. */
+    phase.name = 'reloads';
+    const RELOADS = Number(process.env.CANTORIUM_RELOADS ?? 3);
+    const seen = [];
+    for (let i = 0; i < RELOADS; i += 1) {
+      await b.open(recordUrl);
+      await b.until(`document.querySelectorAll('${lead} [data-ct="lane"]').length === 2`, 90000, 100);
+      await tap('[data-ct="tab-edit"]');
+      await b.until(`document.querySelector('[data-panel="sugg"]') !== null`, 30000, 50);
+      const y0 = await b.eval(`document.querySelector('[data-panel="sugg"]').getBoundingClientRect().top`);
+      const t0 = Date.now();
+      await tap('[data-panel="sugg"]');
+      const got = await b.until(`document.querySelectorAll('.ct-ed-sg-item.is-accepted').length === ${accepted}`, 25000, 100);
+      const st = await b.eval(`({ panel: document.querySelector('[data-panel][aria-selected="true"]')?.dataset.panel ?? 'none', n: document.querySelectorAll('[data-sugg]').length, text: (document.querySelector('[data-ct="mode-edit"]')?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 400) })`);
+      await sleep(1500);
+      const moved = Math.round((await b.eval(`document.querySelector('[data-panel="sugg"]').getBoundingClientRect().top`)) - y0);
+      seen.push({ got, s: (Date.now() - t0) / 1000, moved, ...st });
+      if (!got) await shot(`14b-reload-${i + 1}`);
+    }
+    const missed = seen.filter((x) => !x.got);
+    r('several reloads: the accepted suggestions stand there each time', `${seen.length - missed.length} of ${seen.length}`, '', `tabs moved ${seen.map((x) => x.moved).join(' ')} px${missed.map((x) => ` | panel ${x.panel}, ${x.n} suggestions: ${x.text}`).join('')}; ${say('reloads')}`, missed.length === 0);
 
     /* -- 11. the tab killed while recording → offered on the next start ---------------------------------------------------------- */
     const k3 = await recordTake(3, 5, { crash: true });

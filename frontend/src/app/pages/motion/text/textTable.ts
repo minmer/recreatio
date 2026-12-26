@@ -7,7 +7,8 @@
  *   size      how much of the table's height it may take: small, middle, large (the text scrolls inside), whole (as long as its text).
  *             Not chosen: whole in one column (a phone); beside others the sheet alone (unfolded) in its column is large, else middle —
  *             so folding one text gives its room to the other
- *   places    the columns from the left, each from the top; dealt out row by row until something is moved. Another number of columns (a
+ *   places    the columns from the left, each from the top; until something is moved the first ones lie side by side and
+ *             each further one under the shortest column. Another number of columns (a
  *             phone turned, a window made smaller) deals the same order out again
  *   scale     the size of the letters (1: the reading size), smooth between `ZOOM.min` and `ZOOM.max`
  *
@@ -57,9 +58,17 @@ export const rowsOf = (places: Places): string[] => {
 /** Empty columns stand at the end (they take no room; a sheet may be laid into one). */
 const tidy = (places: Places): string[][] => [...places.filter((c) => c.length > 0), ...places.filter((c) => c.length === 0)].map((c) => [...c]);
 
-/** Where each sheet lies now: `cols` columns with every text of `ids` exactly once. */
-export function arranged(places: Places | null, ids: readonly string[], cols: number): string[][] {
-  if (places === null) return deal(ids, cols);
+/** Nothing moved yet: the first ones side by side, each further one under the shortest column (a long text keeps its column to itself). */
+const spread = (ids: readonly string[], cols: number, long: (id: string) => number): string[][] => {
+  const out: string[][] = Array.from({ length: cols }, () => []);
+  const sum = out.map(() => 0);
+  ids.forEach((id, i) => { const c = i < cols ? i : sum.indexOf(Math.min(...sum)); out[c]!.push(id); sum[c]! += long(id); });
+  return out;
+};
+
+/** Where each sheet lies now: `cols` columns with every text of `ids` exactly once (`long`: how long a text is, in words). */
+export function arranged(places: Places | null, ids: readonly string[], cols: number, long: (id: string) => number = () => 1): string[][] {
+  if (places === null) return spread(ids, cols, long);
   const known = new Set(ids);
   const mine = places.map((c) => c.filter((id) => known.delete(id)));
   if (mine.length !== cols) return deal([...rowsOf(mine), ...ids.filter((id) => known.has(id))], cols);

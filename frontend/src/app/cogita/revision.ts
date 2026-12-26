@@ -40,7 +40,7 @@ import { readCondition, type Condition, type FlowFacts } from './logic';
 import { cardEntities, cardLevel, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
 import { fieldsOf, labelOf, valuesOf, type Entity, type Lookup } from './schema';
 import { pick, runSteps, STEP_WORDS, type SelectContext, type Step } from './selection';
-import { t, texts } from '../core/i18n';
+import { appLang, t, tFor, texts, type Lang, type T } from '../core/i18n';
 import { orderByPlace } from './structure';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
 import { isObject, str } from '../core/jsonKit';
@@ -641,9 +641,14 @@ export interface Start {
   readonly review?: ReviewScope | null;
   /**
    * 2026-12-04 — MITGEWUSST (`implied.ts`, `impliedOfBase`): was der Lernende durch das kennt, was darauf aufbaut, wird nicht
-   * genommen (ausser als Stichprobe); nach einem Fehler kommt EINE Karte eines direkt verlangten Themas. `null`/fehlt: wie bisher.
+   * genommen (ausser als Stichprobe). `null`/fehlt: wie bisher.
    */
   readonly implied?: ImpliedSetup | null;
+  /**
+   * 2026-12-26 — what the question of a card itself names as its base (`implied.ts` `namedBasics`): after a wrong answer ONE extra
+   * question comes from there, if the learner has already met it. Missing, or an empty list: no extra question.
+   */
+  readonly names?: (card: Card) => readonly string[];
 }
 
 interface Internal extends Session {
@@ -658,6 +663,8 @@ interface Internal extends Session {
   readonly spacing: Spacing;
   /** 2026-12-04 — Mitgewusst (`null`: aus). */
   readonly implied: ImpliedSetup | null;
+  /** 2026-12-26 — what a question names as its base (the source of the extra question). */
+  readonly names: ((card: Card) => readonly string[]) | null;
   /** 2026-12-04 — die Nachprüfung, die als Nächstes kommt (nach einem Fehler oben). */
   readonly checking?: string;
   /** 2026-12-06 (Fassungen) — die eigenen Antworten jeder Karte (nicht die der Gruppe): welche Fassung gefragt wird. */
@@ -988,7 +995,7 @@ export function start(input: Start): Session {
   const base: Internal = {
     plan: input.plan, seed: input.seed, step: 0, queue: [], active: [], asked: new Set(),
     levels: new Map(input.levelsBefore ?? []), wrongSinceCorrect: new Set(), states: new Map(), current: null, why: null,
-    all: input.all, fallback: marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING, implied: input.implied ?? null,
+    all: input.all, fallback: marks, deps: input.deps, graph, fixed, spacing: input.spacing ?? DEFAULT_SPACING, implied: input.implied ?? null, names: input.names ?? null,
     ownMarks: input.marks, own: new Map()
   };
   const rng = rngAt(input.seed, 0);
@@ -1076,12 +1083,16 @@ export function answer(session: Session, correctness: number, at: number, also: 
     raise(oneKey, right);
   }
   /*
-   * 2026-12-04 (Mitgewusst) — FALSCH OBEN straft die Grundlage nicht, prüft sie aber: EINE Karte eines direkt verlangten Themas
-   * ("needs", sonst die direkten Voraussetzungen) kommt als Nächstes — die am wenigsten gewusste; eine je falscher Antwort.
+   * 2026-12-04 (Mitgewusst) — FALSCH OBEN straft die Grundlage nicht, prüft sie aber: EINE Karte kommt als Nächstes — die am
+   * wenigsten gewusste; eine je falscher Antwort. 2026-12-26 — only from what the question itself names ("needs", "covers"), and
+   * in a repetition only something already answered: nothing new is asked as a check.
    */
   const pending = new Set([...s.active, ...s.queue]);
-  const checkCard = good || s.implied === null || card === undefined ? null
-    : checkCardFor(card, [...s.fixed.byKey.values()], (k) => (canonOf(s, k) === key ? state : stateIn(s, k)), s.graph, at, (k) => canonOf(s, k) === key || s.fixed.blocked.has(canonOf(s, k)) || pending.has(canonOf(s, k)));
+  const checkCard = good || s.implied === null || s.names === null || card === undefined ? null
+    : checkCardFor(card, s.names(card), [...s.fixed.byKey.values()], (k) => (canonOf(s, k) === key ? state : stateIn(s, k)), at, {
+      metOnly: true,
+      skip: (k) => canonOf(s, k) === key || s.fixed.blocked.has(canonOf(s, k)) || pending.has(canonOf(s, k)) || s.dropped?.has(canonOf(s, k)) === true
+    });
   const check = checkCard === null ? null : { key: canonOf(s, checkCard.key) };
   const next: Internal = { ...s, step: stepNo, states, asked, wrongSinceCorrect: wrong, checking: check?.key, ...(s.later?.has(key) === true ? { later: new Set([...s.later].filter((k) => k !== key)) } : {}) };
 
@@ -1133,7 +1144,7 @@ export const skipFate = (timesBefore: number): 'later' | 'leave' => (timesBefore
 
 /**
  * 2026-12-19 — „POMIŃ” on the current card (before answering). `step` does not grow (it counts answers). A spacer that is skipped
- * simply leaves (it is a known card that only stood in between). When the unit comes back, another variant of its group comes
+ * simply leaves (it is a known card that only stood in between); so does the extra question after a mistake (2026-12-26). When the unit comes back, another variant of its group comes
  * first (`passed`, `shownOf`).
  */
 export function skip(session: Session, at: number): Session {
@@ -1142,15 +1153,17 @@ export function skip(session: Session, at: number): Session {
   if (shown === null) return session;
   const key = canonOf(s0, shown);
   const before = s0.skipped?.get(key) ?? 0;
+  /* 2026-12-26 (owner) — "Continue without this question": an extra question leaves without a trace (it may come later as itself). */
+  const extra = s0.why?.reason === 'check';
   const skipped = new Map(s0.skipped ?? []);
-  skipped.set(key, before + 1);
+  if (!extra) skipped.set(key, before + 1);
   const passed = new Set(s0.passed ?? []);
   passed.add(shown);
   const spacer = s0.why?.reason === 'spacer';
-  const leave = spacer || skipFate(before) === 'leave';
+  const leave = spacer || extra || skipFate(before) === 'leave';
   const later = new Set(s0.later ?? []);
   const dropped = new Set(s0.dropped ?? []);
-  if (leave) { later.delete(key); if (!spacer) dropped.add(key); } else later.add(key);
+  if (leave) { later.delete(key); if (!spacer && !extra) dropped.add(key); } else later.add(key);
   const s: Internal = { ...s0, skipped, passed, later, dropped, checking: s0.checking === key ? undefined : s0.checking };
   if (s.plan.mode === 'random' || s.plan.mode === 'once') {
     const rest = s.queue.filter((k) => k !== key);
@@ -1168,7 +1181,7 @@ export function skip(session: Session, at: number): Session {
 export const skippedIn = (session: Session): number => { let n = 0; for (const v of (session as Internal).skipped?.values() ?? []) n += v; return n; };
 
 /** Eine Dauer, kurz: „5 min", „3 h", „2 dni". */
-function span(ms: number): string {
+function span(ms: number, t: T): string {
   const min = Math.max(1, Math.round(ms / 60_000));
   if (min < 60) return t('cogitaEditRevision.span.min', { n: min });
   const h = Math.round(min / 60);
@@ -1176,20 +1189,13 @@ function span(ms: number): string {
   return t('cogitaEditRevision.span.days', { n: Math.round(h / 24) });
 }
 
-const ORDER_WHY: Record<Order, string> = texts({
-  general: 'cogitaEditRevision.orderWhy.general',
-  text: 'cogitaEditRevision.orderWhy.text',
-  date: 'cogitaEditRevision.orderWhy.date',
-  random: 'cogitaEditRevision.orderWhy.random',
-  given: 'cogitaEditRevision.orderWhy.given',
-  due: 'cogitaEditRevision.orderWhy.due'
-});
-
 /**
  * 2026-10-31 — WARUM DIESE KARTE, kurz und menschlich (unter der Karte): „Nowa karta · poziom 2". Die ganze Erklärung —
  * nach welcher Ordnung, unter wie vielen, wie lange überfällig — gibt `whyDetail` (als Hinweis daneben).
+ * 2026-12-26 — `lang`: the language of the screen that shows it (a run speaks the language of its base; without it: the app's).
  */
-export function whyText(why: Why, _now: number): string {
+export function whyText(why: Why, _now: number, lang: Lang = appLang()): string {
+  const t = tFor(lang);
   const level = why.level === null ? '' : why.level === 0 ? t('cogitaEditRevision.why.levelBasics') : t('cogitaEditRevision.why.level', { n: why.level + 1 });
   const pct = `${Math.round((why.knowness ?? 0) * 100)} %`;
   switch (why.reason) {
@@ -1207,14 +1213,15 @@ export function whyText(why: Why, _now: number): string {
 }
 
 /** 2026-10-30 — WARUM DIESE KARTE, ganz: die Ordnung, die Ebene, unter wie vielen, wie lange überfällig. */
-export function whyDetail(why: Why, now: number): string {
+export function whyDetail(why: Why, now: number, lang: Lang = appLang()): string {
+  const t = tFor(lang);
   const level = why.level === null ? '' : why.level === 0 ? t('cogitaEditRevision.whyDetail.levelBasics') : t('cogitaEditRevision.whyDetail.level', { n: why.level + 1 });
   const pickText = why.reason === 'queue' || why.among <= 1 ? ''
     : why.pick === 'weighted' ? t('cogitaEditRevision.whyDetail.pickWeighted', { n: why.among })
     : t('cogitaEditRevision.whyDetail.pickNext', { n: why.among });
   const pct = `${Math.round((why.knowness ?? 0) * 100)} %`;
-  const late = why.due !== null && why.due <= now ? t('cogitaEditRevision.whyDetail.late', { span: span(now - why.due) }) : '';
-  const order = ORDER_WHY[why.order];
+  const late = why.due !== null && why.due <= now ? t('cogitaEditRevision.whyDetail.late', { span: span(now - why.due, t) }) : '';
+  const order = t(`cogitaEditRevision.orderWhy.${why.order}`);
   switch (why.reason) {
     case 'queue': return t('cogitaEditRevision.whyDetail.queue', { order, level });
     case 'fresh': return t('cogitaEditRevision.whyDetail.fresh', { order, level, pick: pickText });

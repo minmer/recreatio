@@ -25,6 +25,7 @@ import { entriesOf, learnerFactsOf, StoreWorldLoading, whoseOf, WorldChunkBounda
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from '../../src/app/cogita/worldmap/worldLoad';
 import type { WorldScreen as WorldScreenT } from '../../src/app/cogita/worldmap/WorldScreen';
 import { WorldScreen as RealWorldScreen } from '../../src/app/cogita/worldmap/WorldScreen';
+import { rearm } from './pressStart';
 
 class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
   state = { e: null as string | null };
@@ -135,7 +136,7 @@ function Nauka() {
   const [Screen, setScreen] = useState(() => lazyScreen());
   /* The second visit: the world screen leaves (another tab of the Nauka) and comes back; the Nauka keeps its questions and learner. */
   const [shown, setShown] = useState(true);
-  useEffect(() => { H.__lh.revisit = () => { setShown(false); window.setTimeout(() => setShown(true), 300); }; }, []);
+  useEffect(() => { H.__lh.revisit = () => { rearm(); setShown(false); window.setTimeout(() => setShown(true), 300); }; }, []);
   useEffect(() => {
     let alive = true;
     setCards(undefined);

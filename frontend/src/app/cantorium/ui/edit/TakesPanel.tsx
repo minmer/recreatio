@@ -2,11 +2,12 @@
  * 2026-12-25 — TAKES AND COMPING (documentation/CANTORIUM.md "Editor", order §4): every take of the track scored per phrase
  * (`dsp/takes.ts` `scoreTake` in the analysis worker — intonation, timing, steadiness, noise, clipping, completeness), the best per
  * phrase marked; a cell chooses that take for that phrase, "Auto-comp" lets `autoComp` choose them all, the crossfade length is one
- * slider; the result is the track's comp (`store/sessions.ts` `updateTrack`). The take lanes on the roll show the same comp; their
- * borders drag there. View.
+ * slider; the result is the track's comp (`store/sessions.ts` `updateTrack`). Under every phrase stands why this take plays it
+ * (`compWhy.ts`), and the phrase can be heard in every take alone. The take lanes on the roll show the same comp; their borders
+ * drag there. `useTakeScores` asks for the scores (the overview reads them too). View.
  */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { fmtDate, useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { WorkButton } from '../../../ui/WorkButton';
@@ -15,56 +16,82 @@ import { takeScores } from '../../analysis/client';
 import { reasonText } from '../../dsp/suggest/words';
 import type { Phrase, TakeScore } from '../../dsp/takes';
 import type { Doc } from '../../store/docs';
-import type { Comp, TakeDoc, TrackDoc } from '../../store/model';
+import type { TakeDoc, TrackDoc } from '../../store/model';
+import { ASPECTS, type PhraseWhy } from './compWhy';
 import { valueText } from './words';
 
 interface TakesProps {
-  readonly store: LibraryStore;
   readonly track: Doc<TrackDoc>;
   readonly takes: readonly Doc<TakeDoc>[];
-  /** Takes whose analysis is ready (scores wait for them). */
+  /** Takes whose analysis is ready, in the order of the scores. */
   readonly ready: readonly string[];
+  readonly scores: Scores | null;
+  readonly failed: boolean;
+  readonly why: readonly PhraseWhy[] | null;
+  /** The words sung in a phrase ('' without a text). */
+  readonly wordsOf: (phrase: Phrase) => string;
+  /** Play a phrase of one take alone. */
+  readonly onListen: (takeId: string, phrase: Phrase) => void;
   readonly edited: string | null;
   readonly editable: boolean;
   readonly onEdit: (takeId: string) => void;
   readonly onPick: (takeId: string, phrase: Phrase) => void;
-  readonly onAuto: (phrases: readonly Phrase[]) => Promise<void>;
+  readonly onAuto: () => Promise<void>;
   readonly onFade: (ms: number) => void;
   readonly onOnly: (takeId: string) => void;
 }
 
-const ASPECTS = ['pitch', 'timing', 'stability', 'noise', 'clipping', 'missing'] as const;
+export interface Scores {
+  readonly phrases: readonly Phrase[];
+  /** One per ready take, in their order. */
+  readonly takes: readonly TakeScore[];
+}
 
-/** Which take the comp plays in the middle of a phrase. */
-function chosen(comp: Comp | undefined, active: string | undefined, ph: Phrase): string | null {
-  const mid = (ph.from + ph.to) / 2;
-  const seg = comp?.segments.find((s) => s.from <= mid && s.to > mid);
-  return seg?.take ?? ((comp?.segments.length ?? 0) > 0 ? null : (active ?? null));
+/** The scores of a track's analysed takes; `version` names their analyses (a take analysed again is scored again). */
+export function useTakeScores(store: LibraryStore, trackId: string | null, ready: readonly string[], version: string): { readonly scores: Scores | null; readonly failed: boolean } {
+  const [got, setGot] = useState<{ readonly key: string; readonly scores: Scores | null } | null>(null);
+  const key = `${trackId ?? ''}|${ready.join(',')}|${version}`;
+  useEffect(() => {
+    if (trackId === null || ready.length === 0) return undefined;
+    let alive = true;
+    takeScores(store, trackId, ready).then(
+      (scores) => { if (alive) setGot({ key, scores }); },
+      () => { if (alive) setGot({ key, scores: null }); }
+    );
+    return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, key]);
+  const mine = got !== null && got.key === key ? got : null;
+  return { scores: mine?.scores ?? null, failed: mine !== null && mine.scores === null };
+}
+
+/** Why this take plays this phrase, as sentences. */
+function WhyText({ why, numberOf }: { why: PhraseWhy; numberOf: (id: string) => number }) {
+  const t = useT();
+  const n = why.take === null ? 0 : numberOf(why.take), m = why.rival === null ? 0 : numberOf(why.rival);
+  const count = Math.round(Math.abs(why.margin));
+  const names = (list: PhraseWhy['gains']) => list.map((a) => t(`cantoriumWords.take.aspect.${a}`)).join(', ');
+  const rule = why.rule === 'whole' && why.margin < 0 ? 'wholeBehind' : why.rule;
+  return (
+    <>
+      {t(`cantoriumEdit.why.${rule}`, { n, m, count })}
+      {why.gains.length > 0 && <> {t('cantoriumEdit.why.gains', { aspects: names(why.gains) })}</>}
+      {why.losses.length > 0 && <> {t('cantoriumEdit.why.losses', { m, aspects: names(why.losses) })}</>}
+      {why.patches.length > 0 && <> {t('cantoriumEdit.why.patches', { takes: why.patches.map(numberOf).join(', ') })}</>}
+    </>
+  );
 }
 
 export function TakesPanel(p: TakesProps) {
   const t = useT();
-  const [scores, setScores] = useState<{ readonly key: string; readonly phrases: readonly Phrase[]; readonly takes: readonly TakeScore[] } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const readyIds = p.takes.map((x) => x.id).filter((id) => p.ready.includes(id));
-  const key = readyIds.join(',');
-  useEffect(() => {
-    if (readyIds.length === 0) return undefined;
-    let alive = true;
-    setFailed(false);
-    takeScores(p.store, p.track.id, readyIds).then(
-      (r) => { if (alive) setScores({ key, ...r }); },
-      () => { if (alive) setFailed(true); }
-    );
-    return () => { alive = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.store, p.track.id, key]);
+  const readyIds = p.ready;
   const comp = p.track.doc.comp;
   const fade = comp?.segments[1]?.fadeMs ?? comp?.segments[0]?.fadeMs ?? 30;
   const [fadeNow, setFadeNow] = useState(fade);
   useEffect(() => setFadeNow(fade), [fade]);
   if (p.takes.length === 0) return <p className="wk-note ct-ed-empty">{t('cantoriumEdit.takes.none')}</p>;
-  const sc = scores !== null && scores.key === key ? scores : null;
+  const sc = p.scores;
+  const numberOf = (id: string) => p.takes.findIndex((x) => x.id === id) + 1;
   const cols = p.takes.filter((x) => readyIds.includes(x.id));
   const scoreOf = (takeId: string): TakeScore | undefined => sc?.takes[cols.findIndex((c) => c.id === takeId)];
   return (
@@ -96,9 +123,10 @@ export function TakesPanel(p: TakesProps) {
           );
         })}
       </ul>
-      {failed && <p className="wk-error">{t('cantoriumEdit.takes.failed')}</p>}
+      {p.failed && <p className="wk-error">{t('cantoriumEdit.takes.failed')}</p>}
       {sc !== null && sc.phrases.length > 0 && cols.length > 0 && (
         <div className="ct-ed-comp">
+          <p className="ct-ed-step-what">{t('cantoriumEdit.why.how')}</p>
           <table className="ct-ed-comp-table">
             <caption>{t('cantoriumEdit.takes.table')}</caption>
             <thead>
@@ -111,9 +139,12 @@ export function TakesPanel(p: TakesProps) {
               {sc.phrases.map((ph, r) => {
                 const vals = sc.takes.map((ts) => ts.phrases[r]?.score ?? 0);
                 const best = vals.indexOf(Math.max(...vals));
-                const now = chosen(comp, p.track.doc.active, ph);
+                const why = p.why?.[r];
+                const now = why?.take ?? null;
+                const words = p.wordsOf(ph);
                 return (
-                  <tr key={r}>
+                  <Fragment key={r}>
+                  <tr>
                     <th scope="row">{t('cantoriumEdit.takes.phraseN', { n: r + 1, from: valueText(t, 's', ph.from) })}</th>
                     {cols.map((c, k) => (
                       <td key={c.id}>
@@ -130,13 +161,27 @@ export function TakesPanel(p: TakesProps) {
                       </td>
                     ))}
                   </tr>
+                  <tr className="ct-ed-why" data-why={why?.rule ?? ''}>
+                    <td colSpan={cols.length + 1}>
+                      {words !== '' && <span className="ct-ed-why-words">{t('cantoriumEdit.why.words', { words })}</span>}
+                      {why !== undefined && <span className="ct-ed-why-text"><WhyText why={why} numberOf={numberOf} /></span>}
+                      <span className="ct-ed-why-play">
+                        {cols.map((c) => (
+                          <button key={c.id} type="button" className="wk-btn wk-btn-line wk-btn-small" data-listen={c.id} onClick={() => p.onListen(c.id, ph)}>
+                            <Icon name="play" />{t('cantoriumEdit.takes.take', { n: numberOf(c.id) })}
+                          </button>
+                        ))}
+                      </span>
+                    </td>
+                  </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
           </table>
           {p.editable && (
             <div className="ct-ed-comp-tools">
-              <WorkButton label={t('cantoriumEdit.takes.auto')} icon="shuffle" run={() => p.onAuto(sc.phrases)} />
+              <WorkButton label={t('cantoriumEdit.takes.auto')} icon="shuffle" run={p.onAuto} />
               {(comp?.segments.length ?? 0) > 1 && (
                 <label className="ct-ed-fade">
                   <span>{t('cantoriumEdit.takes.fade')}</span>

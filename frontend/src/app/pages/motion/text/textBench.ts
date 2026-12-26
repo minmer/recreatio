@@ -521,6 +521,15 @@ export class TextObject implements BenchObject, TextHost {
     }));
   }
 
+  /** 2026-12-26 — what the learner marked without a group (not the author's own pieces that never had one: nobody marked them). */
+  loose(): readonly Address[] {
+    const given = new Set(this.run.world.segments.filter((g) => g.cat === null).map((g) => g.id));
+    return this.run.state().segs.flatMap((g) => {
+      const at = g.cat !== null || given.has(g.id) || this.ownerOf(g.t) !== this.id ? null : this.pieceAddress(g);
+      return at === null ? [] : [at];
+    });
+  }
+
   /**
    * THE LINKS THE LEARNER DREW (WB-FRAME-24), both ends as addresses — in this object or across, in the object that shows each end — for
    * a verdict's `linked(a, b, kind)` and the bench's answer (`benchGiven`). Each link once across the objects over this run: the object

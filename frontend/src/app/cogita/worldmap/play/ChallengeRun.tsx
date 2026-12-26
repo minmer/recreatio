@@ -195,6 +195,8 @@ export interface ChallengeRunProps {
    */
   readonly group?: { readonly index: number; readonly n: number };
   readonly onMode?: (mode: PlayMode) => void;
+  /** 2026-12-26 — the run is over; true: the host closes it at once and goes on (a step of a way), no end page. */
+  readonly onFinish?: (how: 'done' | 'retreat' | 'tries') => boolean;
   /** Checks: the run's id and clock. */
   readonly id?: string;
   readonly now?: () => number;
@@ -263,6 +265,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
   onModeRef.current = p.onMode;
   const closeRef = useRef(p.onClose);
   closeRef.current = p.onClose;
+  const finishRef = useRef(p.onFinish);
+  finishRef.current = p.onFinish;
   const setCs = (s: ChallengeState): void => { csRef.current = s; setCsNow(s); onStateRef.current?.(s); };
   /** The answer on the card, not yet taken on with "Dalej". */
   const pending = useRef<Pending | null>(null);
@@ -319,6 +323,7 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const r = retreat(world, s);
     const e: End = { how, won: r.won, close: how === 'done' ? [] : r.close.slice(0, 2), learn: r.learn, groups: r.groups, ms: s.ms, waiting: how === 'done' ? 0 : lightsLeft(s) };
     endRef.current = e;
+    if (finishRef.current?.(how) === true) { setAway(true); return; }
     setEnd(e);
     setAway(false);
     onModeRef.current?.('result');

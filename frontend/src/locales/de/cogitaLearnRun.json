@@ -177,7 +177,9 @@
     "hintOf": "Hinweis {n}/{all}",
     "stats": "Statistik dieser Karte",
     "skip": "Überspringen",
-    "skipSays": "Diese Frage überspringen — nichts wird gespeichert, nichts geht verloren; sie kommt am Ende noch einmal"
+    "skipSays": "Diese Frage überspringen — nichts wird gespeichert, nichts geht verloren; sie kommt am Ende noch einmal",
+    "skipExtra": "Weiter ohne diese Frage",
+    "skipExtraSays": "Nichts wird gespeichert, und was du weißt, bleibt, wie es ist"
   },
   "code": {
     "loading": "Python wird gestartet… (beim ersten Mal werden etwa 10 MB geladen)",

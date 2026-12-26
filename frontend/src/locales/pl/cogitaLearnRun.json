@@ -197,7 +197,9 @@
     "hintOf": "Podpowiedź {n}/{all}",
     "stats": "Statystyka tej karty",
     "skip": "Pomiń",
-    "skipSays": "Pomiń to pytanie — nic się nie zapisuje i nic nie tracisz; wróci raz na końcu"
+    "skipSays": "Pomiń to pytanie — nic się nie zapisuje i nic nie tracisz; wróci raz na końcu",
+    "skipExtra": "Dalej bez tego pytania",
+    "skipExtraSays": "Nic się nie zapisuje, a to, co umiesz, zostaje bez zmian"
   },
   "code": {
     "loading": "Uruchamianie Pythona… (za pierwszym razem pobiera się ok. 10 MB)",

@@ -557,9 +557,18 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
 - **Where it acts**: the player skips implied-known questions like known ones (`flowAsk.skipReason` 'implied'; the line
   above the question says „Pominięte N pytań: znasz to, co na nich buduje”, a spot check says why it is asked);
   reviews do not take them (`revision.ts` `eligible`; reason `spot` for spot checks); the world map's home review pool
-  leaves them out; placement counts them like known cards (`isKnownSkip`). A wrong answer above lowers nothing but asks
-  ONE card of a directly required topic next (`checkCardFor`: the least known answered one, else a new one) — reason
-  `check` in reviews, „sprawdzenie tego, na czym buduje ostatnie pytanie” before the next question in the player.
+  leaves them out; placement counts them like known cards (`isKnownSkip`).
+- **The extra question after a mistake** (`checkCardFor`; owner, 2026-12-26): a wrong answer above lowers nothing, but ONE
+  card may come next — only if the question answered wrongly itself names what it builds on (`namedBasics`: its `needs` and
+  `covers`), and only from there: the least known answered one, on a path else a new one, in a review never one the learner
+  has not met. The prerequisites of the question's topics do not count; a question that names nothing (and every template
+  card) brings none — the help slide is enough. Reason `check` in reviews, „sprawdzenie tego, na czym buduje ostatnie
+  pytanie” before the next question in the player. The reasons (`whyText`, `whyDetail`) take the language of the screen that
+  shows them (a run speaks the language of its base, not of the app).
+- **Continue without this question** (2026-12-26): every extra question — this one, and the questions of the help after a
+  wrong answer (`remedialSteps`) — has a quiet link under the answer (`CardFace` `skipExtra`, `cogitaLearnRun.card.skipExtra`).
+  It records nothing and changes no knowness; the help goes on by its "right" exit, a review forgets the question for now
+  (`revision.skip`: not counted as skipped, not dropped). On the real screens: `app-extra-question-check`.
 - **Map**: `PlaceState.implied` (cards not own-known but implied) and `byImplied` (every card known or implied, at least
   one only implied) — the place panel says „znane przez to, co na tym buduje”. Input `LearnerInput.impliedSkip`; the map
   host (`WorldLandscape.tsx`) passes it from the learner gauge.
@@ -1108,8 +1117,9 @@ Phones stay awake.
 - **Spacer**: when the next question would be the one just answered wrong, a known question comes first (same topic,
   else this story, else any known). It does not count, and only a wrong answer to it is recorded. The same holds in the
   revision engine (`revision.ts`, reason `spacer`).
-- **Counter and reason** (`AskHead` in the player, `RevisionRun`): „Zostało N pytań" with a thin bar counts only questions
-  really asked and reaches 0 when the run ends; the line below names the topic (and story) and the reason; tapping it
+- **Bar and reason** (`AskHead` in the player): a thin bar without a number (owner, 2026-12-26) counts only questions really
+  asked. An extra question (after a mistake, or of the help) is labelled „dodatkowe pytanie" and does not move it. A review
+  (`RevisionRun`) keeps „Zostało N pytań" beside its bar; it reaches 0 when the run ends. The line below names the topic (and story) and the reason; tapping it
   shows the last answers and the next review.
 - **A review ends** (`RevisionRun`): as soon as everything due or unknown is known at once, it stops and shows
   `RunClosing` — „Powtórka zakończona: N kart…", what it unlocked (by name and kind), one big button (the topic that asked
@@ -1142,7 +1152,7 @@ Phones stay awake.
   review). Roads back to a choice are `loops` (a short curved arrow into the fork, outside the levels). The end stands
   alone on top; "wybierz 1 z N" counts the roads drawn. A finished story counts what applied ("N z N"); roads not walked
   are `optional` (faded, not counted). Subflow parts are named after their story; a question part after its topic.
-- **The running story** (`runningStory.ts`, `FlowPlayer.tsx`): title, path (parts, TERAZ, counter), "Zostało N pytań" and
+- **The running story** (`runningStory.ts`, `FlowPlayer.tsx`): title, path (parts, TERAZ, counter), the bar and
   the question line follow the story that runs; each story keeps its own visited steps (Bosko's colliding step ids put
   TERAZ on the wrong step); inside a subflow the inner story owns the screen and the outer one is a trail line; an inner
   "Koniec" returns to the caller's next step; positions are saved for the running story. Starting a successor on
@@ -1231,7 +1241,7 @@ Phones stay awake.
 #### The motion rules (MOTION-ORDER, 2026-12-24)
 
 These rules hold for every movement in the whole app, not only in Cogita. A new movement uses a rule M1 to M9 (controls,
-`ui/moves.css`) or W1 to W9 (the world's renderer). If none fits, there is no movement, or the owner is asked first.
+`ui/moves.css`) or W1 to W10 (the world's renderer; W10 is a page layer over the map). If none fits, there is no movement, or the owner is asked first.
 `npm run app:style` counts what goes against them (`transition` of all, `ease-in`, size or place moved, times outside
 `ui/moves.css`); the places from before stand in its baseline and may only fall. The order itself:
 `documentation/world-map/MOTION-ORDER.md`. The text after these rules (Prompt 17) describes the landscape's playback.
@@ -1363,6 +1373,9 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W7 Lock becomes speech bubble** | the person is content | the lock fades, the bubble grows | 120 ms, then 0.6 to 1 in 220 ms |
 | **W8 Next step** | always, at one thing only: the running way's next step (its path or its tower), else the house | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
+| **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
+
+**The way goes on by itself** (owner, 2026-12-26). When a step of a running way ends, the map shows what was done with W10 (1.7 s, a tower 2.8 s), then where it goes (the next step is picked in the strip and on the map, 1.8 s), and then the step starts. "Go to the step" starts it at once; "Stay on the map" or any other touch, key or wheel stops it for this time. A step left in the middle never goes on by itself. Paths open as stories; conquests and repetitions open in the arena, without an end page in between (`WorldLandscape`, `NextView` `leg`).
 
 **The order after a right answer:** W1, the spark and W4 at the guardian who asked, W3, W4 at the others, W6 for all who fall at the same time, W9, next question (M9). Without W3 and W6 this takes at most 1.5 s (spark 350 + W4 600 + the next asker 550 ms), with everything at most 5 s (4.15 s). **One tap anywhere jumps to the final state and to the next question.**
 
@@ -1374,7 +1387,7 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 
 - **Hold to confirm:** holding has no meaning in this world. Dangerous things have a clear question (`ui/dialogs.tsx`).
 - **Buttons that pull the pointer, and cards that tilt:** they exist only for the mouse, or make the map restless.
-- **Hearts, confetti, counters that run up, shaking, flashing.**
+- **Hearts, confetti, counters that run up, shaking, flashing.** The one exception is W10, the owner's own wish.
 
 #### The landscape plays back (Prompt 17)
 
@@ -1958,7 +1971,14 @@ does, not of the data (`cogita/parts.ts`):
   the stage's own steps are out of the history (`afterStageBack`) and goes back to the very entry it came from
   (`cogita/leaveTo.ts`, moved out of `CogitaHome.tsx`; the world's entries then lie ahead and go at the next step);
   opened by the address alone (a new tab) it replaces the world's entry with that page. Without `?z=` the world is
-  left to the base's Nauka, as before.
+  left to the calm card of its tab (next point).
+- **The map does not open by itself in a base (owner, 2026-12-26).** The tab „Mapa świata” first shows a calm card inside the
+  workspace (`WorldStart.tsx` `StartCard`: name, one line, one button); the button opens the world full screen. It opens at once only
+  where someone asked for a certain place: an address with a tower, story or lab, `?z=`, or a teacher who leads. A page whose only
+  module is the world still starts by itself. **The way out is always visible:** a pill beside „?” (`.rg-out`, `data-rg-out`) with × and
+  where it leads: „Back to the workspace / page / previous page”, or only „Back” where the host names nothing (`mapCore.ts` `MapPartOf`).
+  It is hidden while the travel book or a „More” page lies over the map, which have their own ×. ×, Esc and the browser's Back all end
+  in the same place: on the card, the focus on its button. Checked: `app-wm-way-out-check`.
 - **„In my questions”** (`pointsHere/QuestionsHere.tsx`, `questionsHereModel.ts`): the tower's „More” shows, above
   „Where I spoke about this”, one quiet line with the questions of my index that name this tower in `about`, each a
   link to its page on the shelf. Only from an index open in this tab; closed, it says nothing (the Missing line below
@@ -2739,7 +2759,7 @@ LandscapeView, the page modules Widok and Krajobraz, ClassPage, SubWorldEditor, 
 
 **Predictions.** A question step with `"predict": true` is answered normally and keeps its exits (`right`, `wrong`,
 `wrong:<tag>`); in a lesson it feeds the class distribution and the class answer. It never enters card history, knowness,
-levels, conquest or reviews: FlowPlayer and `LessonPlay` don't record it, „Zostało N" (`flowAsk.ts`) doesn't count it, and
+levels, conquest or reviews: FlowPlayer and `LessonPlay` don't record it, the bar (`flowAsk.ts`) doesn't count it, and
 path and map counters pass it like a help step. Before and after the answer the player shows
 `cogitaLearn.words.predictBefore` / `predictAfter` (base language, `[data-flow-predict]`); the lesson host shows the note to the
 students and on the projector (`[data-lesson-predict]`).

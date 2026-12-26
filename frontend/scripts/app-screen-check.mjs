@@ -97,6 +97,9 @@ function screenCourse() {
       { id: 'own', title: 'Sam: zdanie 4', alone: true, lay: ['text'], goal: [{ when: "len(segments(p, '4')) >= 1", label: 'Jedno miejsce w zdaniu 4' }] }
     ] }]
   });
+  /* one task only: after it everything is done (the sign's last form) */
+  const last = course.worksheets.at(-1);
+  course.worksheets.push({ ...last, ref: '@bt/ws/one', name: 'Piekarnia (jedno zadanie)', phases: [{ id: 'p1', name: 'Piekarnia', purpose: 'core', tasks: [{ id: 'a1', title: 'Coś w zdaniu 1', lay: ['text'], goal: [{ when: "len(segments(p, '1')) >= 1", label: 'Miejsce w zdaniu 1' }] }] }] });
   return course;
 }
 

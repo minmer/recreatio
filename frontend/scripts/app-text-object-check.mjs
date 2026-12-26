@@ -359,6 +359,12 @@ try {
     assert.deepEqual(m.readBenchGiven(JSON.parse(JSON.stringify(given))).links, given.links.map(({ at, ...l }) => l), 'the answer keeps the links as they were given');
     const targets = m.readTargets([{ id: 'quote', places: [{ text: 'lk', loc: 'Łk 4,18', words: [1, 4] }] }, { id: 'source', places: [{ text: 'iz', loc: 'Iz 61,1', words: [1, 4] }] }]);
     const verdictOf = (when) => m.judge({ lines: m.readGoalLines([{ id: 'l', when }]), targets, world: m.benchWorld(bench) }).lines[0].verdict;
+    /* 2026-12-26: a piece at the right place without a group, or in another's group — the line says it; a line about links does not */
+    const strayOf = (when, list = targets) => m.judge({ lines: m.readGoalLines([{ id: 'l', when }]), targets: list, world: m.benchWorld(bench) }).lines[0].stray;
+    assert.equal(strayOf("made('source')"), 'noGroup', 'the source is marked, without a group');
+    assert.equal(strayOf("made('quote')"), null, 'right: nothing to say');
+    assert.equal(strayOf("linked('quote', 'source', 'mirror') >= 1"), null, 'a line about links needs no group');
+    assert.deepEqual(objs.map((o) => o.loose().length), [1, 1, 0], 'loose(): each piece without a group, given by its object');
     assert.equal(verdictOf("linked('quote', 'source', 'citation') >= 1"), 'right', 'linked() sees the learner\'s link');
     assert.equal(verdictOf("linked('source', 'quote') == 1"), 'right', 'either way round, any kind');
     assert.notEqual(verdictOf("linked('quote', 'source', 'mirror') >= 1"), 'right', 'not of another kind');

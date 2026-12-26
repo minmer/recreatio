@@ -346,6 +346,7 @@
 .bn-goal.is-right .bn-goal-mark { color: var(--wk-ok); }
 .bn-goal.is-close .bn-goal-mark { color: var(--wk-warn); }
 .bn-goal.is-grey { opacity: 0.55; }
+.bn-goal-note { display: block; color: var(--wk-warn); font-weight: 600; }
 .bn-plus { margin-inline-start: var(--wk-space-1); padding: 0 var(--wk-space-1); border-radius: var(--wk-radius-pill); background: var(--wk-ok-soft); font-size: var(--wk-text-xs); font-weight: 700; }
 .bn-task-acts { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
 .bn-act {

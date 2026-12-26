@@ -1378,3 +1378,24 @@ The chosen piece shows scissors on both sides of the word touched in it and a jo
 
 ### WB-SELECT-4 — checked
 `scripts/app-text-select-check.mjs`: real touches over the text fixture at 390×844 light and 360×740 dark, the mouse at 1280×800 (51 checks); `app-text-object-check` block 5b: geometry, stickiness, `beside`, join and cut.
+
+### WB-TABLE-1 — several texts are sheets on a table (2026-12-26)
+Each text of a text object is a sheet (`text/TextSheet.tsx`, pure rules in `text/textTable.ts`): a head that is always there, fold and unfold, less and more room (the text scrolls inside), a grip to lay it elsewhere (up to three columns, one on a phone). A tap on the grip shows arrows for the same moves; a bar shows where a dragged sheet would lie. "Fold all / Unfold all" above the table. Until something is moved, each further text goes under the shortest column. A single text stays as it was, without a sheet.
+
+### WB-TABLE-2 — smooth zoom of the letters
+Pinch, Ctrl + wheel, − and + scale the letters (0.72 to 2.6) around the point under the fingers or the mouse; the text wraps anew. Two fingers side by side still scroll. The old levels remain only for a kit's `show: zoom` step.
+
+### WB-TABLE-3 — a view, never work
+What is folded, how big, where it lies and the zoom are kept for the session under the bench's memory key (`TextObject.keepView`, sessionStorage), never in a snapshot, an answer or a grade. Links between neighbouring sheets are lines in the strips between the columns; with a column between them they stay numbers.
+
+### WB-TABLE-4 — the question panel
+What rises over the bench stands in one centred column (at most 46rem), grows with its content up to 88 % of the bench, and its body is the only thing that scrolls. Checked: `app-text-table-check`, `app-screen-check` step r.
+
+### WB-STRAY-1 — right place, group missing or wrong (2026-12-26)
+A goal whose place is marked exactly (`found`), but in no group or in the group of something else, says so: "Right place, group missing" / "Right place, wrong group" (`LineResult.stray`, `benchVerdict.stray`). It stands under the goal in the task panel and in `GoalList`, and is the first sentence of a Check. It changes no verdict and no point. Pieces without a group come from `BenchObject.loose()` (the text object; not the author's own pieces that never had a group). It is read from the bench as it is now, not from the last Check: a mark without a group is not kept once it is let go, so waiting for a Check would leave the goal empty again. Only lines that ask for a group of a target speak (`made`, `found`, `nearly`, `missing`, `groupOf`, `ordered`), not `linked` or `places`. "Wrong group" is said only when the piece is not at home in that other group (words may belong to two), and never about a group of another task. Checked: `app-goal-verdict-check`, `app-text-object-check`.
+
+### WB-DONE-1 — a finished task is celebrated, then comes what can be done now (2026-12-26)
+Owner: "if a task is finished, there should be an animation that is showing, okay, you had done it … the possibility to see what are the tasks to do now". When a task is done, a panel rises (`worksheet/bench/DoneRise.tsx`): a green ✓ with the small firework of W10 (`ui/Burst.tsx`; none with reduced motion), "Well done", the task's name, and the tasks open now as rows that lead to them; tasks still locked are only counted. It replaces the silent jump to the next task. For questions it comes after "Next", so the verdict and its explanation are read first.
+
+### WB-DONE-2 — everything is done
+After the last task the same panel says so and has one button that goes on: back to the world if the laboratory was opened there, else to the result, else it closes. The free workshop stays open behind it. On the map a finished laboratory wears a green disc with ✓ (2D and 3D, `rgDraw.ts` `drawDoneBadge`), and its box says "Finished — a free workshop" with the same mark. Checked: `app-screen-check` step 10.

@@ -126,7 +126,10 @@
     "guardian": "strażnik wiedzy: stoi na każdej wieży tutaj, która jeszcze nie jest twoja",
     "lights": "kropki nad jego głową: jasnoczerwona za każde pytanie, którego jeszcze brakuje, jasnozielona za każde, które znasz",
     "talkBubble": "dymek nad osobą: możesz teraz z nią porozmawiać",
-    "talkLock": "mała kłódka nad osobą: najpierw zada kilka pytań"
+    "talkLock": "mała kłódka nad osobą: najpierw zada kilka pytań",
+    "building": "dom na placu — laboratorium: tam budujesz i próbujesz. Rośnie z każdym rozwiązanym zadaniem; kłódka: brakuje jeszcze potrzebnych wież",
+    "gate": "łuk — brama opowieści: tu zaczyna się opowieść tego koloru; kłódka: nie znasz jeszcze tego, czego ona wymaga",
+    "board": "tablica — lekcja klasy"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -364,7 +367,9 @@
     "attack": "Podejmij wyzwanie",
     "more": "Więcej",
     "back": "Wróć",
-    "endingWaits": "Zakończenie czeka na: {list}"
+    "endingWaits": "Zakończenie czeka na: {list}",
+    "resume": "Kontynuuj od miejsca przerwy",
+    "fromStart": "Od początku"
   },
   "step": {
     "question": "Pytanie",
@@ -473,6 +478,20 @@
     "edge": "Do domu",
     "wayNext": "Twoja droga: {target} · dalej: {step}",
     "wayOther": "Twoja droga: {target}",
-    "wayStep": "dalej: {step}"
+    "wayStep": "dalej: {step}",
+    "all": "Wszystko, co możliwe teraz",
+    "less": "Pokaż mniej",
+    "group": {
+      "listen": "Do posłuchania",
+      "learn": "Do nauki",
+      "labs": "Laboratoria",
+      "repeat": "Powtórka"
+    },
+    "rest": {
+      "one": "jeszcze {count}",
+      "few": "jeszcze {count}",
+      "many": "jeszcze {count}",
+      "other": "jeszcze {count}"
+    }
   }
 }

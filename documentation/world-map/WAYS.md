@@ -126,6 +126,12 @@ guest keeps the one line. Nothing opens by itself any more: on opening and after
 blinks, and the invitation, the edge arrow (`HomeEdge`: shown whenever the house is out of the free part of the map; 44 px, a real
 button) and „Next step" open the house.
 
+**Two choices, and everything on request (owner, 2026-12-26: "it is enough to show the two things … a button at the top where
+expanded").** The box shows Learn and Listen. The laboratory stands there only if one of the two has nothing to offer. A button at the
+top, „Everything possible now” (`data-rg-home-more`, `aria-expanded`), unfolds one scrolling list with four groups: to hear, to learn
+(the accepted ways and the towers that are ready), laboratories, and the repetition of the world. Empty groups are left out; each group
+shows four rows, then „{n} more”. „Show less” or closing the box folds it again (`MapView.tsx` `homeChoices`, `homeAll`).
+
 Where the house's old rows went: the saved ways, the world's „Repeat in the arena" and the house's own rows (roads from it, a review)
 stand in the travel book's „Next" section; the repetition of a region or a tower stays in their boxes; „something else" is the map itself
 (any tower, story or lab), „I know this already" is a region's „Herausfordern" (its box, the travel book); the guide is behind „?".

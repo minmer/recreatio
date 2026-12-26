@@ -230,7 +230,7 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm-authors[open] > summary { margin-bottom: var(--wk-space-2); }
 
 /* -- Der Weg in Teilen (WorldWay.tsx, 2026-11-10) ---------------------------------------------------------------------------- */
-.cg-wm-parts { position: relative; list-style: none; margin: var(--wk-space-2) 0 0; padding: 0 0 var(--wk-space-2); display: flex; align-items: flex-start; gap: 0; overflow-x: auto; scrollbar-width: thin; }
+.cg-wm-parts { position: relative; list-style: none; margin: var(--wk-space-2) 0 0; padding: 0 0 var(--wk-space-2); display: flex; align-items: flex-start; gap: 0; overflow-x: auto; scrollbar-width: none; }
 .cg-wm-wpart { position: relative; flex: 0 0 auto; width: 4.6rem; display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--wk-space-1); font-size: var(--wk-text-xs); }
 /* Die Verbindung zum nächsten Teil. */
 .cg-wm-wpart:not(:last-child)::after { content: ''; position: absolute; top: 1.05rem; left: calc(50% + 1.2rem); width: calc(100% - 2.4rem); height: 0.18rem; border-radius: var(--wk-radius-pill); background: var(--wk-line-strong); }
@@ -558,6 +558,8 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 
 /* 2026-11-14 (Eigentümer) — ein Teil im Vollbild hält den Platz der Bildlaufleiste frei: erscheint sie nach einer Antwort, verschiebt und skaliert sich nichts. */
 .cg-wm-fullview.is-run { scrollbar-gutter: stable; }
+/* 2026-12-26 — the arena fills the whole place (its card scrolls in itself). */
+.cg-wm-fullview.is-run:has(.rg-duel) { scrollbar-gutter: auto; }
 
 /* 2026-11-14 (Eigentümer) — die Leiste des Weges: oben rechts zwei Knöpfe, darunter die ganze Breite für die Schritte (ziehen, rollen). */
 .cg-wm-nextview.is-card.is-strip { position: relative; display: flex; flex-direction: column; gap: var(--wk-space-1); }

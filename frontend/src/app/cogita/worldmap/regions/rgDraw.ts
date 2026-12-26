@@ -951,6 +951,19 @@ export function drawLockBadge(ctx: CanvasRenderingContext2D, x: number, y: numbe
   drawTalk(ctx, x, y - 0.6, 'lock', ink, surface, alpha);
 }
 
+/** 2026-12-26 (owner: a finished laboratory is recognised on the map) — the done badge at the same place and size as the closed one: a
+ *  green disc with a ✓ (2D and 3D). */
+const DONE_GREEN: Rgb = [46, 116, 66];
+export function drawDoneBadge(ctx: CanvasRenderingContext2D, x: number, y: number, surface: Rgb, alpha = 1): void {
+  ctx.save();
+  ctx.globalAlpha = alpha; ctx.setLineDash([]);
+  ctx.fillStyle = rgbCss(DONE_GREEN); ctx.strokeStyle = rgbCss(surface); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y, BADGE_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 3.8, y + 0.2); ctx.lineTo(x - 1.1, y + 3); ctx.lineTo(x + 4, y - 3); ctx.stroke();
+  ctx.restore();
+}
+
 /** Round 4 — a region whose conquered share just rose: its outline in its colour, widening and fading into the land once. */
 export function drawPulse(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pulses: ReadonlyMap<string, number>, now: number, pal: MapPalette): void {
   const parent = new Map(layer.areas.map((a) => [a.key, a.parent] as const));

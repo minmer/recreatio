@@ -79,7 +79,7 @@ W prezentacji to samo na stronie: wartość w `"story.values"` (`{"id": "deszcz.
 - Pytanie, którego karta jest już **znana** (od 100 %, z całej historii uczącego się — opowieści, powtórki, ćwiczenia), odtwarzacz pomija po cichu wyjściem "right": bez odpowiedzi, bez zmiany planu karty. Slajdy pokazuje zawsze. **Nie dopisuj warunków „pomiń, gdy umie”** — reguła dotyczy każdej bazy i każdego przebiegu.
 - Licznik przeglądu (§7) i tak rośnie: pominięte pytanie idzie przez "right" i jego krok "+1". Przegląd, w którym wszystko jest znane, kończy się od razu; opowieść z samymi znanymi pytaniami można przeczytać.
 - Po złej odpowiedzi to samo pytanie nie wraca od razu: najpierw jedno znane („przerywnik” — z tego samego tematu albo opowieści). Przerywnik się nie liczy i nic nie zmienia, chyba że odpowiedź jest zła.
-- Nad pytaniem: „Zostało N pytań” (tylko te, które naprawdę padną) i powód („nowe”, „do powtórki (78 %)”, „pomyłka przed chwilą”, „przerywnik”). Na ścieżce: „2 z 5 pytań do odpowiedzi”; część z samymi znanymi pytaniami — „tylko do przeczytania”.
+- Nad pytaniem: pasek postępu drogi, bez liczby (liczy tylko pytania, które naprawdę padną), i powód („nowe”, „do powtórki (78 %)”, „pomyłka przed chwilą”, „przerywnik”). Dodatkowe pytanie po pomyłce (pytanie sprawdzające po slajdzie z pomocą albo pytanie o to, co źle odpowiedziane pytanie samo podaje w „needs” lub „covers”) ma podpis „dodatkowe pytanie”, nie przesuwa paska i można je pominąć („Dalej bez tego pytania”): nic się nie zapisuje. Na ścieżce: „2 z 5 pytań do odpowiedzi”; część z samymi znanymi pytaniami — „tylko do przeczytania”.
 
 ## 8. Przycisk opowieści i ekran zamknięcia
 

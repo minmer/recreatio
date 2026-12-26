@@ -168,7 +168,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const [wayPicked, setWayPicked] = useState<PlanStep | null>(null);
   const wayPick = useMemo((): MapWayPick | null => {
     if (wayPicked === null || tt === null) return waysNow.preview;
-    const th = stepThing(wayPicked, d.lines);
+    const th = stepThing(wayPicked, d.lines, (id) => state.places.get(id)?.conquered === true);
     return { key: `step:${stepKey(wayPicked)}`, route: wayUpTo(wayRoute ?? [], tt.upcoming, wayPicked, d.lines), place: th.place !== null && d.world.places.has(th.place) ? th.place : null, section: th.section, name: stepName(wayPicked, panel).chip };
   }, [wayPicked, tt, wayRoute, d, waysNow.preview]); // eslint-disable-line react-hooks/exhaustive-deps
   const under = tt === null ? null : overview ? (
@@ -186,14 +186,14 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
       skipFirst: (n: number) => setNav((v) => (v === null || tt === null ? v : { ...v, skipped: tt.upcoming.slice(0, n).map(stepKey) })),
       planOf: (id: string) => planRoute(state, id).steps.map(stepKey), routeOf: (id: string) => planRoute(state, id).route, wayRoute, ways: () => kept.map((w) => ({ target: w.target, used: w.used, skipped: w.skipped })),
       tt: tt === null ? null : { upcoming: tt.upcoming.map(stepKey), target: tt.target }, sheet: sheet === null ? null : stepKey(sheet),
-      spotOfStep: (key: string) => { const s = tt?.upcoming.find((u) => stepKey(u) === key); if (s === undefined) return null; const th = stepThing(s, d.lines); return th.place === null ? null : mapRef.current?.spot('place', th.place) ?? null; },
+      spotOfStep: (key: string) => { const s = tt?.upcoming.find((u) => stepKey(u) === key); if (s === undefined) return null; const th = stepThing(s, d.lines, (id) => state.places.get(id)?.conquered === true); return th.place === null ? null : mapRef.current?.spot('place', th.place) ?? null; },
       names: Object.fromEntries([...d.world.places.keys()].map((id) => [id, nameOf(id)]))
     });
   });
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play: { learner: learner as never, cardsByGroup: byGroup as never, onTrain: () => undefined }, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf,
     lineColour: colours, pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons: () => [], canLearn: true, act, explore: null, goal: null, levels: 2,
-    mapCheck: false, under, initial: { legend: false }, wayRoute, wayPick, ways: waysNow.ways, wayStep: tt === null || tt.upcoming[0] === undefined ? null : stepThing(tt.upcoming[0], d.lines),
+    mapCheck: false, under, initial: { legend: false }, wayRoute, wayPick, ways: waysNow.ways, wayStep: tt === null || tt.upcoming[0] === undefined ? null : stepThing(tt.upcoming[0], d.lines, (id) => state.places.get(id)?.conquered === true),
     onLayer: (l: unknown) => { (H.__h as { layer?: unknown }).layer = l; }
   } as never);
   return (

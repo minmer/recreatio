@@ -13,6 +13,7 @@ import { stepAction, stepMeta, stepName, stepText, type PanelCtx } from './World
 import { stepKey, type Timetable } from './wmNav';
 import type { PlanStep } from './wmPlan';
 import type { LevelRule } from './wmRuns';
+import { reviewPlace } from './wmWays';
 import './worldmap.css';
 
 type PartState = 'done' | 'just' | 'skipped' | 'current' | 'next';
@@ -30,7 +31,9 @@ export function PartIcon({ kind }: { kind: PlanStep['kind'] | 'target' }): React
 /** Wie ein Teil kurz heisst (die Art), wohin er gehört (der Ort). */
 function partWords(step: PlanStep, ctx: PanelCtx): { kind: string; where: string } {
   const { t, nameOf, state } = ctx;
-  const where = step.kind === 'travel' ? nameOf(state.lines.sections.get(step.section)?.to ?? step.place) : nameOf(step.place);
+  const at = step.kind === 'travel' ? state.lines.sections.get(step.section)?.to ?? step.place
+    : step.kind === 'review' ? reviewPlace(step, (id) => state.places.get(id)?.conquered === true) : step.place;
+  const where = at === null ? '' : nameOf(at);
   return { kind: t(`cogitaWorld.way.kind.${step.kind}`), where };
 }
 
@@ -126,40 +129,17 @@ function WayChain({ parts, ctx, target, big = false, centre = false, drag = fals
   );
 }
 
-/** Wie lange der Weg nach einem Teil wartet, bevor der nächste von selbst beginnt (Sekunden). */
-const NEXT_AUTO_S = 6;
-
 /**
- * 2026-11-10 (Eigentümer: „Prowadź mnie tutaj ist ein geführter Ablauf: nach jedem Teil geht es von selbst mit dem nächsten
- * weiter") — DER NÄCHSTE TEIL VON SELBST: nach `seconds` Sekunden, ausser man berührt etwas (eine Taste, ein Rad).
+ * 2026-12-26 (owner: "it should be automatically after the animation shown where we are going … an animation what we have done and where
+ * we are going, and then it should start the next step") — ON THE WAY TO THE NEXT STEP: 'won' (what was just finished, over its place in
+ * the strip), then 'go' (the next step, picked in the strip and on the map); the host then begins it. A touch elsewhere stays on the map.
  */
-function useAutoGo(on: boolean, seconds: number, go: () => void): number | null {
-  const [left, setLeft] = useState<number | null>(on ? seconds : null);
-  const goRef = useRef(go);
-  goRef.current = go;
-  const counting = left !== null;
-  useEffect(() => {
-    if (!counting) return undefined;
-    const stop = () => setLeft(null);
-    const id = window.setInterval(() => { if (!document.hidden) setLeft((x) => (x === null ? null : x - 1)); }, 1000);
-    window.addEventListener('pointerdown', stop, true);
-    window.addEventListener('keydown', stop, true);
-    window.addEventListener('wheel', stop, true);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('pointerdown', stop, true);
-      window.removeEventListener('keydown', stop, true);
-      window.removeEventListener('wheel', stop, true);
-    };
-  }, [counting]);
-  useEffect(() => { if (left !== null && left <= 0) { setLeft(null); goRef.current(); } }, [left]);
-  return left;
-}
+export interface WayLeg { readonly phase: 'won' | 'go'; readonly done: PlanStep; readonly next: PlanStep }
 
 const NONE: ReadonlySet<string> = new Set();
 
 /** Der Weg und die Einladung zum nächsten Teil (nach einem Teil; im Vollbild der Teil „Dalej"). */
-export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, auto = false, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct, onPicked, pick = null, home = null }: {
+export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, leg = null, onStay, card = false, onShow, more, arrived, onSkip, onRestore, order = null, skipped = NONE, onUnskip, direct, onPicked, pick = null, home = null }: {
   tt: Timetable;
   ctx: PanelCtx;
   rules: readonly LevelRule[];
@@ -170,8 +150,9 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
   onEnd: () => void;
   /** 2026-11-10 — am Turm der zweite Weg: erst wiederholen, was man noch nicht kann. */
   onPrepare?: (step: PlanStep) => void;
-  /** Eben ging ein Teil zu Ende: der nächste beginnt von selbst (nicht an einem Turm — dort wählt man —, nicht am Ziel). */
-  auto?: boolean;
+  /** 2026-12-26 — a part just ended: what was done, then what comes; the host begins it by itself. `onStay`: not now. */
+  leg?: WayLeg | null;
+  onStay?: () => void;
   /**
    * 2026-11-10 (Eigentümer: „der Weg erscheint als Karte über der Karte, unten; nach jedem Teil darüber mein Weg mit der Freude,
    * einen Schritt geschafft zu haben") — klein, über dem unteren Rand der Karte (die Karte zeigt, was sich änderte).
@@ -207,8 +188,6 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
   home?: { readonly saved: boolean; readonly toggle: () => void } | null;
 }) {
   const { t, nameOf } = ctx;
-  const first = tt.upcoming[0];
-  const left = useAutoGo(auto && ctx.canLearn && first !== undefined && first.kind !== 'run', NEXT_AUTO_S, () => { if (first !== undefined) onGo(first); });
   const all = tt.done.length + tt.upcoming.length;
   const parts = [
     ...tt.done.map((step) => ({ step, state: (skipped.has(stepKey(step)) ? 'skipped' : just.has(stepKey(step)) ? 'just' : 'done') as PartState })),
@@ -250,7 +229,7 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
     return [...done, ...rest];
   })();
   const pickedPart = picked === null ? undefined : stripParts.find((x) => stepKey(x.step) === picked && (x.state === 'next' || x.state === 'current' || x.state === 'skipped'));
-  const anchor = pickedPart !== undefined ? stepKey(pickedPart.step) : next === undefined ? null : stepKey(next);
+  const anchor = leg !== null ? stepKey(leg.phase === 'won' ? leg.done : leg.next) : pickedPart !== undefined ? stepKey(pickedPart.step) : next === undefined ? null : stepKey(next);
   const wrap = useRef<HTMLDivElement | null>(null);
   const pop = useRef<HTMLDivElement | null>(null);
   /* 2026-12-25 — the host hears which step is picked: the map marks it, frames it above the strip and shows the way up to it. */
@@ -282,10 +261,11 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
     const ol = w.querySelector('ol');
     const place = () => {
       const li = anchor === null ? null : w.querySelector<HTMLElement>(`[data-world-way-part="${CSS.escape(anchor)}"]`);
-      if (li === null) { b0.style.visibility = 'hidden'; return; }
+      if (li === null) { b0.style.visibility = leg === null ? 'hidden' : 'visible'; return; }
       const wr = w.getBoundingClientRect(), lr = li.getBoundingClientRect();
       const cx = lr.left + lr.width / 2 - wr.left;
-      b0.style.visibility = cx < 0 || cx > wr.width ? 'hidden' : 'visible';
+      /* What was done and where it goes is always told, also while the chain still rolls. */
+      b0.style.visibility = leg === null && (cx < 0 || cx > wr.width) ? 'hidden' : 'visible';
       /* Dieselbe Zeile wie „Zakończ“ (rechts) und „≡“ (links): die Knöpfe weichen ihnen aus. */
       /* 2026-12-23 (STORY, C6-4) — on a narrow map the bar stands in its own row (regions.css): then nothing to give way to. */
       const found = w.parentElement?.querySelector<HTMLElement>('.cg-wm-stripbar') ?? null;
@@ -328,7 +308,6 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
             </>
           ) : (
             <>
-              {left !== null && <span className="cg-wm-stripnote" role="timer" aria-live="off" data-world-next-auto={left}>{t('cogitaWorld.finish.autoGo', { s: left })}</span>}
               <button type="button" className="wk-btn wk-btn-line" onClick={onEnd} data-world-next-stop="">{t('cogitaWorld.way.exit')}</button>
             </>
           )}
@@ -338,8 +317,13 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
             <div className="cg-wm-steppop" ref={pop} {...(pickedPart === undefined ? {} : { 'data-world-picked': stepKey(pickedPart.step) })}>
               {/* The name stands in its own slot and every branch is one row of buttons: the row and its first button stay the same
                   elements when a pick ends, so the go button's autoFocus does not take the focus Escape gives back to the step. */}
-              {pickedPart !== undefined && <PickedName step={pickedPart.step} ctx={ctx} />}
-              {pickedPart === undefined ? (
+              {leg !== null ? <LegName leg={leg} ctx={ctx} /> : pickedPart !== undefined && <PickedName step={pickedPart.step} ctx={ctx} />}
+              {leg !== null ? (
+                <span className="cg-wm-steprow">
+                  <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(leg.next)} title={stepText(leg.next, ctx)} data-world-next-go={leg.next.kind}>{t('cogitaWorld.way.start')} ▶</button>
+                  <button type="button" className="wk-btn wk-btn-line" onClick={() => onStay?.()} data-world-leg-stay="">{t('cogitaWorld.way.stay')}</button>
+                </span>
+              ) : pickedPart === undefined ? (
                 next !== undefined && (
                   <span className="cg-wm-steprow">
                     <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} title={stepText(next, ctx)} data-world-next-go={next.kind}>{t('cogitaWorld.way.start')} ▶</button>
@@ -402,12 +386,6 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
             {ctx.canLearn && <button type="button" className="wk-btn cg-wm-go" autoFocus onClick={() => onGo(next)} data-world-next-go={next.kind}>{stepAction(next, ctx) ?? t('cogitaWorld.way.go')} ▶</button>}
             {ctx.canLearn && <DirectButton d={direct?.(next) ?? null} t={t} />}
             {ctx.canLearn && next.kind === 'run' && next.prepare.length > 0 && onPrepare !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={() => onPrepare(next)} data-world-next-prepare={next.prepare.length}>{t('cogitaWorld.panel.prepareN', { count: next.prepare.length })}</button>}
-            {left !== null && (
-              <p className="cg-fin-auto" role="timer" aria-live="off" data-world-next-auto={left}>
-                <span className="cg-fin-autobar" ref={(el) => { el?.style.setProperty('--auto-s', `${NEXT_AUTO_S}s`); }} aria-hidden="true" />
-                {t('cogitaWorld.finish.autoGo', { s: left })}
-              </p>
-            )}
             <button type="button" className="wk-link-btn" onClick={onMap} data-world-next-map="">{t('cogitaWorld.way.toMap')}</button>
             <button type="button" className="wk-link-btn" onClick={onEnd} data-world-next-stop="">{t('cogitaWorld.nav.end')}</button>
           </div>
@@ -433,6 +411,18 @@ function DirectButton({ d, t, onBefore }: { d: { readonly label: string; readonl
 function PickedName({ step, ctx }: { step: PlanStep; ctx: PanelCtx }) {
   const n = stepName(step, ctx);
   return <p className="cg-wm-stepname" data-world-picked-name={stepKey(step)}><span className="cg-wm-stepname-kind">{n.kind}</span> <span className="cg-wm-stepname-name">{n.name}</span></p>;
+}
+
+/** What was just done, then where the way goes on. */
+function LegName({ leg, ctx }: { leg: WayLeg; ctx: PanelCtx }) {
+  const won = leg.phase === 'won';
+  const n = stepName(won ? leg.done : leg.next, ctx);
+  return (
+    <p className="cg-wm-stepname" role="status" data-world-leg={leg.phase}>
+      <span className="cg-wm-stepname-kind">{won ? '✓ ' : ''}{ctx.t(won ? 'cogitaWorld.way.legDone' : 'cogitaWorld.way.legNext')}</span>{' '}
+      <span className="cg-wm-stepname-name">{n.name === n.kind ? n.name : `${n.kind} · ${n.name}`}</span>
+    </p>
+  );
 }
 
 /** The house of the map (own strokes, in the colour of the text) — where saved ways are kept. */

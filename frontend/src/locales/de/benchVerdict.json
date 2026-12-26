@@ -21,6 +21,12 @@
     "wrong": "Noch nicht.",
     "wrongLabel": "{label}: noch nicht."
   },
+  "stray": {
+    "noGroup": "Richtige Stelle, Gruppe fehlt",
+    "noGroupLabel": "Richtige Stelle, Gruppe fehlt — {label}.",
+    "otherGroup": "Richtige Stelle, falsche Gruppe",
+    "otherGroupLabel": "Richtige Stelle, falsche Gruppe — {label}."
+  },
   "say": {
     "split": "Deine Gruppen {a} und {b} sind zusammen eine: Du kannst sie verbinden.",
     "notHere": "Eines deiner Stücke ist hier ein Missverständnis.",

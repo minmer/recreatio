@@ -95,6 +95,8 @@ export interface VerdictWorld {
   readonly members: readonly BenchMember[];
   /** Links between things (both ends as addresses) — for `linked()`. */
   readonly links?: readonly BenchLink[];
+  /** 2026-12-26 — pieces the learner marked without a group (`BenchObject.loose`): never judged, but a goal says "Right place, group missing". */
+  readonly loose?: readonly Address[];
   /** The names and functions of the objects (merged `env()`); a text gives `words(text, loc)`, which places a target's words. */
   readonly names: Readonly<Record<string, Val>>;
   readonly functions: ReadonlyMap<string, KitFunction>;
@@ -399,6 +401,9 @@ export interface CalcDiagnosis {
   readonly reason: '' | 'noLines' | 'noFormula' | 'notFound';
 }
 
+/** 2026-12-26 (owner) — a marked piece lies right, but it is in no group, or in the group of something else. */
+export type Stray = 'noGroup' | 'otherGroup';
+
 export interface LineResult extends LineVerdict {
   readonly level: GoalLevel;
   readonly label: string;
@@ -406,6 +411,8 @@ export interface LineResult extends LineVerdict {
   /** The targets the line read (for its message), and what it read of the calculator. */
   readonly targets: readonly string[];
   readonly calc: CalcDiagnosis | null;
+  /** 2026-12-26 — why a line that needs a group is not right although the place is (`null`: nothing to say). Changes no verdict and no point. */
+  readonly stray: Stray | null;
 }
 
 export interface Score {
@@ -650,6 +657,28 @@ export function judge(input: JudgeInput): Judgement {
       touchedNot, ordered: hit.every((x, i) => i === 0 || x >= hit[i - 1]!)
     });
   });
+  /*
+    2026-12-26 (owner) — RIGHT PLACE, GROUP MISSING OR WRONG: a place nothing serves yet, although a marked piece lies exactly there — in no
+    group (`loose`), or in a group that is something else's. The other group counts only when the piece is not at home there (words may
+    rightly belong to two groups), so nobody is told that a right piece is wrong.
+  */
+  const loose = (world.loose ?? []).flatMap((at) => { const s = pieceOf(at); return s === null ? [] : [s]; });
+  const homeOf = (group: string): string | undefined => served.get(group) ?? [...partners.entries()].find(([, gs]) => gs.includes(group))?.[0];
+  const atHome = (tg: ReadTarget, pc: Piece): boolean => tg.places.some((p) => (compareAt(tg, p, pc)?.match ?? 'none') !== 'none')
+    || tg.also.some((p) => { const s = placeSpan(tg.id, 'a', p); return s !== null && common(s, pc.span) > 0; });
+  const strayOf = (id: string): Stray | null => {
+    const tg = targets.find((x) => x.id === id);
+    const r = results.get(id);
+    if (tg === undefined || r === undefined) return null;
+    const open = tg.places.filter((_, i) => r.places[i]!.match === 'none');
+    const lies = (p: TargetPlace, span: Span): boolean => { const ps = placeSpan(tg.id, 'p', p); return ps !== null && comparePlace(ps, span, ruleOf(tg, p)).match === 'found'; };
+    if (open.some((p) => loose.some((s) => lies(p, s)))) return 'noGroup';
+    const elsewhere = (pc: Piece): boolean => {
+      const home = targets.find((x) => x.id === homeOf(pc.member.group));
+      return home === undefined ? r.group !== null : home.id !== tg.id && !atHome(home, pc);
+    };
+    return open.some((p) => pieces.some((pc) => lies(p, pc.span) && elsewhere(pc))) ? 'otherGroup' : null;
+  };
   /* every piece: on a place of its own target, allowed (`also`), on another's place, in a `not` place, or not judged */
   const pieceVerdicts: PieceVerdict[] = pieces.map((pc) => {
     const own = served.get(pc.member.group) ?? [...partners.entries()].find(([, gs]) => gs.includes(pc.member.group))?.[0] ?? null;
@@ -676,10 +705,12 @@ export function judge(input: JudgeInput): Judgement {
 
   /* -- the functions of a line ------------------------------------------------------------------------------------------------- */
   let reads = new Set<string>();
+  /* the targets read by a function that asks for a group (not `places`, not `linked`) */
+  let grouped = new Set<string>();
   let calcRead: CalcDiagnosis | null = null;
   let calcAsked = false;
   const lines = world.calc ?? [];
-  const targetArg = (v: Val | undefined): TargetResult | undefined => { const id = typeof v === 'string' ? v : ''; reads.add(id); return results.get(id); };
+  const targetArg = (v: Val | undefined): TargetResult | undefined => { const id = typeof v === 'string' ? v : ''; reads.add(id); grouped.add(id); return results.get(id); };
   const groupArg = (v: Val | undefined): BenchGroup | undefined => { const s = typeof v === 'string' ? v : ''; return groups.find((g) => g.id === s) ?? groups.find((g) => g.name.toLocaleLowerCase() === s.toLocaleLowerCase()); };
   const memberRecord = (pc: Piece): ValRecord => {
     const fields: Record<string, Val> = { group: pc.member.group, object: pc.member.at.object, key: pc.span.key, a: pc.span.a, b: pc.span.b, words: pc.span.b - pc.span.a + 1 };
@@ -694,7 +725,7 @@ export function judge(input: JudgeInput): Judgement {
     ['made', { min: 1, max: 1, live: true, run: ([x]) => (targetArg(x)?.group != null ? 1 : 0) }],
     ['found', { min: 1, max: 1, live: true, run: ([x]) => targetArg(x)?.found ?? 0 }],
     ['nearly', { min: 1, max: 1, live: true, run: ([x]) => targetArg(x)?.nearly ?? 0 }],
-    ['places', { min: 1, max: 1, live: true, run: ([x]) => targetArg(x)?.places.length ?? 0 }],
+    ['places', { min: 1, max: 1, live: true, run: ([x]) => { reads.add(String(x)); return results.get(String(x))?.places.length ?? 0; } }],
     ['missing', { min: 1, max: 1, live: true, run: ([x]) => { const r = targetArg(x); return r === undefined ? 0 : r.places.length - r.found; } }],
     ['groupOf', { min: 1, max: 1, live: true, run: ([x]) => { const r = targetArg(x); return r?.group == null ? '' : groups.find((g) => g.id === r.group)?.name ?? ''; } }],
     ['ordered', { min: 1, max: 1, live: true, run: ([x]) => (targetArg(x)?.ordered === true ? 1 : 0) }],
@@ -741,7 +772,7 @@ export function judge(input: JudgeInput): Judgement {
   const untouched = world.members.length === 0 && lines.length === 0 && (world.links ?? []).length === 0;
   const share = Math.max(0, Math.min(1, defaults.closeShare));
   const judged: LineResult[] = input.lines.map((line) => {
-    reads = new Set(); calcRead = null; calcAsked = false;
+    reads = new Set(); grouped = new Set(); calcRead = null; calcAsked = false;
     const about = line.about === null || ask(line.about);
     const holds = about && ask(line.when);
     const nearly = about && !holds && line.close !== null && ask(line.close);
@@ -759,8 +790,11 @@ export function judge(input: JudgeInput): Judgement {
     else verdict = nothing || line.level === 'bonus' ? 'notYet' : 'wrong';
     const of = line.level === 'never' ? 0 : line.points;
     const points = verdict === 'right' ? of : verdict === 'close' && line.level !== 'never' ? line.closePoints ?? of * share : 0;
+    /* also when the line does not apply yet (`about: made(x)`): it read the target whose group is missing */
+    const stray = line.level === 'never' || verdict === 'right' ? null
+      : [...grouped].map(strayOf).reduce((was: Stray | null, x) => (was === 'noGroup' ? was : x ?? was), null);
     return {
-      id: line.id, verdict, points: Math.min(points, of), of, message: '', state, level: line.level, label: line.label,
+      id: line.id, stray, verdict, points: Math.min(points, of), of, message: '', state, level: line.level, label: line.label,
       live: isLive(line), targets: read, calc: calcRead ?? (calcAsked ? { right: 0, steps: 0, wrongLine: lines.length === 0 ? -1 : 0, reason: lines.length === 0 ? 'noLines' as const : '' as const } : null)
     };
   });
@@ -833,6 +867,8 @@ function lineMessage(l: LineResult, results: ReadonlyMap<string, TargetResult>, 
   const name = r?.group != null ? groups.find((g) => g.id === r.group)?.name ?? label : label;
   let main: string;
   if (l.verdict === 'right') main = label === '' ? t('benchVerdict.line.right') : t('benchVerdict.line.rightLabel', { label });
+  /* 2026-12-26 — the place is right: said first, instead of "nothing to judge yet" or a count */
+  else if (l.stray !== null) main = label === '' ? t(`benchVerdict.stray.${l.stray}`) : t(`benchVerdict.stray.${l.stray}Label`, { label });
   else if (l.verdict === 'notYet') main = label === '' ? t('benchVerdict.line.notYet') : t('benchVerdict.line.notYetLabel', { label });
   else if (r !== null && r.group !== null) main = t('benchVerdict.line.places', { name, found: r.found, count: r.places.length });
   else if (l.level === 'never') main = label === '' ? t('benchVerdict.line.never') : t('benchVerdict.line.neverLabel', { label });
@@ -1195,6 +1231,11 @@ export interface ShownLine {
   readonly live: boolean;
   /** Judged at a Check, and the bench changed since: grey, "changed since the last check". */
   readonly stale: boolean;
+  /**
+   * 2026-12-26 — "Right place, group missing / wrong group", from the bench as it is NOW (also for a judgement not checked yet: the goal
+   * must not stay empty; a mark without a group does not wait for a Check). It says nothing about the verdict.
+   */
+  readonly stray: Stray | null;
 }
 
 /**
@@ -1207,7 +1248,8 @@ export function shownLines(lines: readonly GoalLine[], now: Judgement | null, ch
     const from = live ? now : checked;
     const v = from?.lines.find((l) => l.id === line.id) ?? null;
     const of = line.level === 'never' ? 0 : line.points;
-    return { line, verdict: v?.verdict ?? null, points: v?.points ?? 0, of, live, stale: !live && v !== null && stateNow !== null && isStale(v, stateNow) };
+    return { line, verdict: v?.verdict ?? null, points: v?.points ?? 0, of, live, stale: !live && v !== null && stateNow !== null && isStale(v, stateNow),
+      stray: (now ?? checked)?.lines.find((l) => l.id === line.id)?.stray ?? null };
   });
   const counted = shown.filter((s) => s.line.level === 'must' || s.line.level === 'should');
   const bonus = shown.filter((s) => s.line.level === 'bonus');

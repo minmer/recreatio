@@ -39,6 +39,10 @@ async function nodeRows(kit, row) {
     export { snapCents, dragPatches } from '${A}cantorium/ui/edit/tools';
     export { actionOf } from '${A}cantorium/ui/edit/keys';
     export { pickForPhrase, moveBorder } from '${A}cantorium/ui/edit/sessionPlan';
+    export { heardOf, openHints, UNTOUCHED } from '${A}cantorium/ui/edit/hearing';
+    export { whyPhrases } from '${A}cantorium/ui/edit/compWhy';
+    export { changesOf } from '${A}cantorium/ui/edit/changes';
+    export { accept } from '${A}cantorium/dsp/editList';
   `, 'ui-edit');
 
   /* The incremental preview against the full one. */
@@ -102,6 +106,37 @@ async function nodeRows(kit, row) {
   const free = m.dragPatches(d, 0, -5, 100, 14, { alt: true, shift: false }, 'target').patches.get('n1')?.centerOffsetCents;
   row('pitch tool: snap to the target (±30 ct), else the semitone; whole cents; Alt free', `${snapOk}/${snaps.length}; drag 1 st → ${up} ct, Alt 5 px → ${free} ct`, '', '4/4; +120 (lands on 7000); +35.7', snapOk === snaps.length && up === 120 && Math.abs(free - 35.7) < 0.05);
 
+  /* What is heard: every state of a take's sound, on A and on B. */
+  const S = (state, coming = false) => ({ untouched: false, state, tier: 'B', coming });
+  const heard = [[m.UNTOUCHED, 'untouched', 'untouched'], [S('loading', true), 'original', 'loading'], [S('quick', true), 'original', 'quick'], [S('quick'), 'original', 'quickOnly'], [S('final'), 'original', 'final'], [S('failed'), 'original', 'failed']];
+  const heardOk = heard.filter(([s, a, b]) => m.heardOf(s, true) === a && m.heardOf(s, false) === b).length;
+  row('"you hear": original, untouched, being computed, quick, final, failed — on A and on B', `${heardOk}/${heard.length}`, '', 'all', heardOk === heard.length);
+
+  /* Why a take plays a phrase. */
+  const asp = (pitch, missing = 100) => ({ pitch, timing: 80, stability: 80, noise: 80, clipping: 100, missing });
+  const ps = (score, a, miss = []) => ({ score, aspects: a, missing: miss });
+  const phs = [0, 1, 2, 3, 4].map((i) => ({ from: i * 2, to: i * 2 + 1.5, targets: [i] }));
+  const sA = { phrases: [ps(90, asp(95)), ps(70, asp(60)), ps(80, asp(80)), ps(60, asp(70, 50), [3]), ps(71, asp(70))] };
+  const sB = { phrases: [ps(60, asp(40)), ps(74, asp(70)), ps(79, asp(80)), ps(65, asp(60)), ps(70, asp(70))] };
+  const compA = (auto) => ({ auto, segments: [{ take: 'A', from: 0, to: 6.4, fadeMs: 10 }, { take: 'B', from: 6.4, to: 6.9, fadeMs: 10 }, { take: 'A', from: 6.9, to: 10, fadeMs: 10 }] });
+  const rules = (list) => list.map((x) => x.rule).join(' ');
+  const wa = m.whyPhrases(phs, [sA, sB], ['A', 'B'], compA(true), null), wh = m.whyPhrases(phs, [sA, sB], ['A', 'B'], compA(false), null), wn = m.whyPhrases(phs, [sA, sB], ['A', 'B'], undefined, 'A');
+  row('why this take: best, kept to save a cut, near, patched; by hand; nothing chosen', rules(wa), '', `best steady near patched near; by hand: ${rules(wh)}; no comp: ${rules(wn)}; gains ${wa[0].gains}, patch ${wa[3].patches}`,
+    rules(wa) === 'best steady near patched near' && rules(wh) === 'best hand near hand near' && rules(wn) === 'whole whole whole whole whole' && wa[0].gains[0] === 'pitch' && wa[3].patches[0] === 'B' && wa[1].margin === -4);
+
+  /* What is open where the take is heard, and what was changed. */
+  const all = analysis.suggestions, none = { accepted: [], rejected: [] };
+  const whole = m.openHints(all, 0, 'A', [{ take: 'A', from: 0, to: 99 }], none), half = m.openHints(all, 0, 'A', [{ take: 'A', from: 0, to: 5 }, { take: 'B', from: 5, to: 99 }], none);
+  const size = (h) => h.clear.length + h.small.length + h.look.length;
+  const inHalf = all.filter((s) => s.at <= 5.05).length;
+  row('open suggestions: every one in one group; only where the take is heard', `${size(whole)} / ${size(half)}`, '', `${all.length} / ${inHalf}; clear ${whole.clear.length}, small ${whole.small.length}, for the ear ${whole.look.length}`, size(whole) === all.length && size(half) === inHalf && inHalf < all.length && whole.clear.every((s) => s.edit !== null || s.region !== undefined));
+  const did = m.accept({ edits: m.EMPTY_EDITS, ...none }, all, { by: 'ids', ids: whole.clear.map((s) => s.id) });
+  const hand = m.setNoteEdit(did.edits, pick(0), { gainDb: -2 });
+  const ch = m.changesOf(analysis, hand, all, did.accepted);
+  const pitchLines = ch.flatMap((c) => c.lines.filter((l) => l.field === 'centerOffsetCents' && l.before !== null));
+  row('changes: every corrected note a row, with where it comes from; the pitch nearer to the note after than before', ch.length, 'rows', `≥ 2; sources ${ch.map((c) => c.source).join(' ')}; ${pitchLines.map((l) => `${l.before.toFixed(0)}→${l.after.toFixed(0)} ct`).join(', ')}`,
+    ch.length >= 2 && ch.filter((c) => c.source === 'hand').length === 1 && ch.filter((c) => c.source === 'sugg').every((c) => c.suggestions.length > 0) && pitchLines.length > 0 && pitchLines.every((l) => Math.abs(l.after) < Math.abs(l.before)));
+
   /* Comp: a phrase from take B, then its border moved. */
   const takes = new Map([['A', { at: 0, samples: 10 * SR, sampleRate: SR }], ['B', { at: 0, samples: 10 * SR, sampleRate: SR }]]);
   const comp = m.pickForPhrase({ active: 'A' }, takes, 'B', { from: 3, to: 6 });
@@ -124,6 +159,7 @@ import { studioIndex } from '${app}cantorium/store/docs';
 import { synthVoice } from '${app}cantorium/bench/synthVoice';
 import { analyseTake, takeAudio } from '${app}cantorium/analysis/client';
 import { EditMode } from '${app}cantorium/ui/edit/EditMode';
+import { UiHosts } from '${app}ui/dialogs';
 import { transportOf } from '${app}cantorium/ui/session/transport';
 import { GUTTER, RULER, layoutOf } from '${app}cantorium/ui/edit/view';
 
@@ -208,7 +244,7 @@ w.__t = {
   },
   show(canWrite = true) {
     shown = createElement(EditMode, { me, studio, sessionId, trail: [], canWrite });
-    root.render(createElement('div', { className: 'wk-root', id: 'frame' }, shown));
+    root.render(createElement('div', { className: 'wk-root', id: 'frame' }, shown, createElement(UiHosts)));
     return true;
   },
   hide() { root.render(createElement('div', null)); return true; },
@@ -258,6 +294,8 @@ w.__t = {
     const L = layoutOf(c.w, c.h, rows);
     return { x: c.left + GUTTER + (t - c.t0) * c.pps, top: c.topPx + L.roll.y, bottom: c.topPx + L.roll.y + L.roll.h };
   },
+  /** The lead put together from both takes: the first half from one, the second from the other. */
+  async bothTakes() { await updateTrack(studio.store, ids.lead, { comp: { segments: [{ take: ids.lead1, from: 0, to: 6.4, fadeMs: 10 }, { take: ids.lead2, from: 6.4, to: 13, fadeMs: 10 }] } }); return true; },
   seek(t) { transportOf(sessionId).seek(t); return true; },
   playing() { return transportOf(sessionId).state().playing; },
   /** Play from \`from\` for \`seconds\` and record the output. */
@@ -450,16 +488,37 @@ export async function run(kit) {
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.bass)}] .ct-ed-track-name')`);
     const stages = new Set();
     const tb = Date.now();
+    /* Leave while it runs and come back: the analysis went on, and the editor says at once where it is (it once joined a stopped one: "waiting 0 %"). */
+    await b.until(`__t.has('[data-analysis="running"]')`, 10000);
+    await sleep(500);
+    const beforeLeave = await b.eval(`__t.text('[data-analysis]')`);
+    await b.eval('__t.hide()');
+    await sleep(300);
+    await b.eval('__t.show()');
+    await b.eval(`__t.click('[data-track=${JSON.stringify(ids.bass)}] .ct-ed-track-name')`);
+    const rejoined = await b.until(`__t.has('[data-analysis="running"]') || (__t.notes() > 0 && !__t.has('[data-analysis]'))`, 1500);
+    const afterLeave = await b.eval(`__t.text('[data-analysis]')`);
+    const pctOf = (s) => Number(/(\d+) %/.exec(s ?? '')?.[1] ?? 100);
+    r('left while a take is analysed and opened again: it goes on where it was', `${pctOf(beforeLeave)} % → ${pctOf(afterLeave)} %`, '', `not back to the start; "${beforeLeave}" → "${afterLeave ?? 'ready'}"`, rejoined && pctOf(afterLeave) >= pctOf(beforeLeave));
+    await shot('flow-running', 1440, 900, false);
     while (Date.now() - tb < 60000) {
       const s = await b.eval(`__t.text('[data-analysis]')`);
-      if (s) stages.add(s.replace(/\s*\(\d+ %\)/, '').replace(/^Analysing the take: /, ''));
+      if (s) stages.add(s.replace(/\s*\(\d+ %\).*$/, '').replace(/^Analysing the take: /, ''));
       if (await b.eval('__t.notes() > 0 && !__t.has("[data-analysis]")')) break;
       await sleep(120);
     }
     const bassNotes = await b.eval('__t.notes()');
     r('a take not analysed yet: analysed when the editor asks, progress shown per stage', stages.size, 'stages seen', `≥ 2 (${[...stages].join(' → ')}); then ${bassNotes} notes in ${((Date.now() - tb) / 1000).toFixed(1)} s`, stages.size >= 2 && bassNotes > 0);
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.lead)}] .ct-ed-track-name')`);
-    await b.until(`__t.notes() > 0 && __t.count('[data-sugg]') > 0`, 20000);
+    const steps = () => b.eval(`[...document.querySelectorAll('.ct-ed-step')].map((e) => e.dataset.state).join(' ')`);
+    const hear = () => b.eval(`document.querySelector('.ct-ed-hear')?.dataset.hear ?? null`);
+    await b.until(`__t.notes() > 0 && document.querySelector('[data-step="2"]')?.dataset.state === 'open' && !document.querySelector('[data-act="flow-auto"]')?.disabled`, 20000);
+    await b.eval('__t.seek(1)');
+    await sleep(200);
+    r('the overview first: takes measured, the choice open, corrections open, nothing to compute', await steps(), '', `done open open later; heard: ${await hear()} — "${(await b.eval(`__t.text('.ct-ed-hear')`))?.slice(0, 110)}"`, (await steps()) === 'done open open later' && (await hear()) === 'untouched');
+    await shot('flow', 1440, 900, false);
+    await b.eval(`__t.click('[data-panel="sugg"]')`);
+    await b.until(`__t.count('[data-sugg]') > 0`, 20000);
 
     /* -- suggestions: accept all, undo, redo; saved with the take ---------------------------------------------------------- */
     const nSugg = await b.eval(`__t.count('[data-sugg]')`);
@@ -532,8 +591,11 @@ export async function run(kit) {
     const probe = from + 0.25;
     const inEdited = [n3.start + 0.15, n3.end - 0.1];
     const ab = await b.eval(`__t.text('[data-act="ab"]')`);
+    const hearB = await hear();
     await keys(['b']);
-    const abOn = await b.eval(`document.querySelector('[data-act="ab"]')?.getAttribute('aria-pressed')`);
+    const abOn = await b.eval(`document.querySelector('[data-act="ab"]')?.dataset.side`);
+    const hearA = await hear();
+    r('"you hear" follows A/B: the final quality on B, the original on A', `${hearB} → ${hearA}`, '', 'final → original', hearB === 'final' && hearA === 'original');
     const recA = await b.eval(`__t.record(${from}, 3.2)`);
     const cA = await b.eval(`__t.compare(${JSON.stringify(ids.lead1)}, ${probe}, [${from + 0.05}, ${from + 2.2}], [${inEdited[0]}, ${inEdited[1]}])`);
     await keys(['b']);
@@ -542,7 +604,7 @@ export async function run(kit) {
     const recB = await b.eval(`__t.record(${from}, 3.2)`);
     const cB = await b.eval(`__t.compare(${JSON.stringify(ids.lead1)}, ${probe}, [${from + 0.05}, ${n2.end - 0.05}], [${inEdited[0]}, ${inEdited[1]}])`);
     const dbA = cA?.shift == null ? NaN : cA.a.max === 0 ? -Infinity : 20 * Math.log10(cA.a.max);
-    r('A/B: B pressed → the original at the output, sample for sample (largest difference over 2.1 s)', Number.isFinite(dbA) ? dbA : String(dbA), 'dBFS', `≤ −120 (exact); button "${ab}" → aria-pressed ${abOn}; ${recA?.samples} samples recorded, peak ${recA?.peak?.toFixed(3)}; ${recA?.swaps} swaps while recording; shift ${cA?.shift}; worst at ${cA?.a?.at?.toFixed(3)} s, ${cA?.a?.bad} samples differ from ${cA?.a?.first?.toFixed(3)} s`, cA?.shift != null && abOn === 'true' && (cA.a.max === 0 || dbA <= -120) && cA.a.n > 90000);
+    r('A/B: B pressed → the original at the output, sample for sample (largest difference over 2.1 s)', Number.isFinite(dbA) ? dbA : String(dbA), 'dBFS', `≤ −120 (exact); "${ab}" → side ${abOn}; ${recA?.samples} samples recorded, peak ${recA?.peak?.toFixed(3)}; ${recA?.swaps} swaps while recording; shift ${cA?.shift}; worst at ${cA?.a?.at?.toFixed(3)} s, ${cA?.a?.bad} samples differ from ${cA?.a?.first?.toFixed(3)} s`, cA?.shift != null && abOn === 'a' && (cA.a.max === 0 || dbA <= -120) && cA.a.n > 90000);
     const bEdited = cB?.b?.rms ?? 0, bOut = cB?.a?.max ?? 1;
     r('A/B: B again → the corrected take: differs inside the edited note, equal outside it', `${(20 * Math.log10(Math.max(1e-12, bEdited))).toFixed(1)} / ${(bOut === 0 ? '−∞' : (20 * Math.log10(bOut)).toFixed(1))}`, 'dB rms inside / max outside', `inside > −40, outside ≤ −120; ${recB?.samples} samples, ${recB?.swaps} swaps, shift ${cB?.shift}; matched loudness off for this one; outside: ${cB?.a?.bad} samples differ, worst at ${cB?.a?.at?.toFixed(3)} s`, cB?.shift != null && bEdited > 0.01 && (bOut === 0 || 20 * Math.log10(bOut) <= -120));
     /* A preview arriving while playing (a far note nudged): the new sound takes over on the same time line, no jump, no gap. */
@@ -602,12 +664,53 @@ export async function run(kit) {
     /* -- takes and Auto-comp ------------------------------------------------------------------------------------------------- */
     await b.eval(`__t.click('[data-panel="takes"]')`);
     const table = await b.until(`__t.has('.ct-ed-comp-table tbody tr')`, 30000);
-    const phrases = await b.eval(`__t.count('.ct-ed-comp-table tbody tr')`);
+    const phrases = await b.eval(`__t.count('.ct-ed-comp-table tbody tr:not(.ct-ed-why)')`);
     await b.eval(`__t.clickText('.ct-ed-takes button', 'Auto-comp')`);
     const comped = await b.until(`(__t.track(${JSON.stringify(ids.lead)})?.comp?.segments?.length ?? 0) > 0`, 30000);
     const comp = (await b.eval(`__t.track(${JSON.stringify(ids.lead)})`))?.comp;
     r('takes scored per phrase; Auto-comp written to the track', comp?.segments?.length ?? 0, 'segments', `≥ 1; ${phrases} phrases in the table; ${comp?.segments?.map((s) => `${s.take === ids.lead1 ? '1' : '2'}:${s.from.toFixed(1)}–${s.to.toFixed(1)}`).join(' ')}`, table && comped);
     await shot('takes', 1440, 900, false);
+
+    /* -- why, the overview's one press over every take of the comp, the changes, one take alone -------------------------------- */
+    const whys = await b.eval(`[...document.querySelectorAll('.ct-ed-why')].map((e) => e.dataset.why)`);
+    r('under every phrase: why this take plays it', whys?.length ?? 0, 'phrases', `= ${phrases}, each with a reason (${whys?.join(' ')}); "${(await b.eval(`__t.text('.ct-ed-why-text')`))?.slice(0, 120)}"`, whys?.length === phrases && whys.every((x) => x !== '' && x !== 'none'));
+    await b.eval(`__t.seek(9)`);
+    await b.eval(`__t.click('.ct-ed-why-play [data-listen=${JSON.stringify(ids.lead2)}]')`);
+    const alone = await b.until(`__t.playing() && /alone/.test(__t.text('.ct-ed-hear') ?? '') && /Take 2/.test(__t.text('.ct-ed-hear') ?? '')`, 5000);
+    const ended = await b.until(`!__t.playing() && !/alone/.test(__t.text('.ct-ed-hear') ?? '')`, 25000);
+    r('a phrase in one take alone: it plays, the line says so, it ends by itself and the whole voice is back', `${alone ? 'played' : 'not played'} / ${ended ? 'ended' : 'not ended'}`, '', 'played / ended', alone && ended);
+    await b.eval(`__t.click('[data-panel="flow"]')`);
+    await b.eval('__t.bothTakes()');
+    const used = [ids.lead1, ids.lead2];
+    await b.until(`document.querySelectorAll('[data-flow-hints]').length === 2 && __t.has('[data-act="flow-clear"]')`, 5000);
+    const nBefore = await Promise.all(used.map(async (id) => (await take(id))?.accepted?.length ?? 0));
+    const clearText = await b.eval(`__t.text('[data-act="flow-clear"]')`);
+    await b.eval(`__t.click('[data-act="flow-clear"]')`);
+    const flowDone = await b.until(`!__t.has('[data-act="flow-clear"]') && document.querySelector('[data-step="4"]')?.dataset.state === 'done' && !__t.has('[data-saving]')`, 60000);
+    const nAfter = await Promise.all(used.map(async (id) => (await take(id))?.accepted?.length ?? 0));
+    const sounds = await b.eval(`[...document.querySelectorAll('[data-flow-sound]')].map((e) => e.dataset.heard).join(' ')`);
+    r('"accept the clear corrections": in every take the comp plays, then all of it in final quality', `${nBefore.join('/')} → ${nAfter.join('/')}`, 'accepted per take', `more in both; "${clearText?.slice(0, 40)}"; steps ${await steps()}; sound ${sounds}`, flowDone && nAfter.every((x, i) => x > nBefore[i]) && sounds.split(' ').every((x) => x === 'final' || x === 'untouched'));
+    await shot('flow-done', 1440, 900, false);
+    await b.eval(`__t.clickText('.ui-toast-act', 'Undo')`);
+    const backAll = await b.until(`${JSON.stringify(used)}.every((id, i) => (__t.take(id)?.accepted?.length ?? -1) === ${JSON.stringify(nBefore)}[i]) && !__t.has('[data-saving]')`, 10000);
+    r('one "Undo" takes them back in every take', backAll ? 'back' : 'not back', '', 'as before', backAll);
+    await b.until(`__t.has('[data-act="flow-clear"]')`, 5000);
+    await b.eval(`__t.click('[data-act="flow-clear"]')`);
+    await b.until(`!__t.has('[data-act="flow-clear"]') && !__t.has('[data-saving]')`, 20000);
+    await b.eval(`__t.click('[data-panel="changes"]')`);
+    await b.until(`__t.count('[data-change]') > 0`, 5000);
+    const nCh = await b.eval(`__t.count('[data-change]')`);
+    const firstCh = await b.eval(`__t.text('[data-change]')`);
+    await shot('changes', 1440, 900, true);
+    await b.eval(`document.querySelector('[data-change] .ct-ed-sg-act button').click()`);
+    const heardA = await b.until(`__t.playing() && document.querySelector('[data-act="ab"]')?.dataset.side === 'a'`, 5000);
+    await b.until(`!__t.playing()`, 10000);
+    await b.eval(`document.querySelectorAll('[data-change] .ct-ed-sg-act button')[1].click()`);
+    const heardB = await b.until(`__t.playing() && document.querySelector('[data-act="ab"]')?.dataset.side === 'b'`, 5000);
+    await b.until(`!__t.playing()`, 10000);
+    await b.eval(`document.querySelector('[data-change] .ct-ed-sg-act .wk-icon-btn').click()`);
+    const oneLess = await b.until(`__t.count('[data-change]') === ${nCh - 1} && !__t.has('[data-saving]')`, 10000);
+    r('changes: a row per correction, before → after; A and B play the place; one taken back', nCh, 'rows', `≥ 1; "${firstCh?.slice(0, 120)}"; A ${heardA}, B ${heardB}, one less ${oneLess}`, nCh >= 1 && /→/.test(firstCh ?? '') && heardA && heardB && oneLess);
 
     /* -- the double fitted to its guide ------------------------------------------------------------------------------------- */
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.double)}] .ct-ed-track-name')`);
@@ -656,11 +759,14 @@ export async function run(kit) {
     /* -- phone ------------------------------------------------------------------------------------------------------------- */
     await b.size(390, 844, true);
     await sleep(800);
+    await shot('flow', 390, 844, false);
+    await b.eval(`__t.click('[data-panel="sugg"]')`);
+    await sleep(300);
     const phone = await b.eval(`({ phone: document.querySelector('.ct-ed')?.dataset.phone, tools: __t.has('.ct-ed-tools'), note: __t.has('.ct-ed-phone'), tabs: __t.count('[data-panel]'), wide: document.documentElement.scrollWidth })`);
     const firstOpen = await b.eval(`[...document.querySelectorAll('[data-sugg]')].find((e) => !e.classList.contains('is-accepted') && !e.classList.contains('is-rejected'))?.dataset.sugg ?? null`);
     if (firstOpen !== null) await b.eval(`document.querySelector('[data-sugg=${JSON.stringify(firstOpen)}] .ct-ed-sg-act button').click()`);
     const acceptedPhone = firstOpen !== null && await b.until(`(__t.take(${JSON.stringify(ids.lead1)})?.accepted ?? []).includes(${JSON.stringify(firstOpen)}) && !__t.has('[data-saving]')`, 10000);
-    r('phone (390 px): listen and accept, no tools, a calm note, no sideways scrolling', `${phone?.tabs} tab, tools ${phone?.tools ? 'shown' : 'hidden'}`, '', `1 tab, tools hidden, note shown, page ${phone?.wide} px ≤ 391, a suggestion accepted and saved (${acceptedPhone})`, phone?.phone === 'yes' && !phone.tools && phone.note && phone.tabs === 1 && phone.wide <= 391 && acceptedPhone);
+    r('phone (390 px): listen and accept, no tools, a calm note, no sideways scrolling', `${phone?.tabs} tabs, tools ${phone?.tools ? 'shown' : 'hidden'}`, '', `2 tabs (overview, suggestions), tools hidden, note shown, page ${phone?.wide} px ≤ 391, a suggestion accepted and saved (${acceptedPhone})`, phone?.phone === 'yes' && !phone.tools && phone.note && phone.tabs === 2 && phone.wide <= 391 && acceptedPhone);
     await shot('edit', 390, 844, false);
     await shot('edit', 390, 844, true);
     await b.size(1440, 900, false);
@@ -680,6 +786,18 @@ export async function run(kit) {
     const pl = await b.eval(`__t.text('.ct-ed-bar')`);
     r('the editor in Polish', /Odtwórz/.test(pl ?? '') && /Pętla/.test(pl ?? '') ? 'yes' : 'no', '', `Odtwórz, Pętla (${(pl ?? '').slice(0, 70)})`, /Odtwórz/.test(pl ?? '') && /Pętla/.test(pl ?? ''));
     await shot('edit-pl', 1440, 900, false);
+    await go('?lang=de');
+    await b.eval('__t.setup()');
+    await b.eval('__t.show()');
+    await b.until(`__t.notes() > 0 && !document.querySelector('[data-act="flow-auto"]')?.disabled`, 30000);
+    await b.eval('__t.seek(1)');
+    await shot('flow-de', 1440, 900, false);
+    await b.eval(`__t.click('[data-act="flow-auto"]')`);
+    await b.until(`document.querySelector('[data-step="2"]')?.dataset.state === 'done'`, 20000);
+    await b.eval(`__t.click('[data-panel="takes"]')`);
+    await sleep(500);
+    await b.eval(`document.querySelector('.ct-ed-comp')?.scrollIntoView()`);
+    await shot('takes-de', 1440, 900, false);
 
     const probs = b.problems.filter((p) => !/favicon|ERR_FILE_NOT_FOUND|404|AudioContext was not allowed/.test(p));
     r('errors in the page', probs.length, '', probs.length === 0 ? 'none' : probs.slice(0, 2).join(' | ').slice(0, 300), probs.length === 0);

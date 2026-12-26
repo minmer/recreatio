@@ -20,6 +20,11 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 - **Layout** (`regions.css` `.rg-duel`): portrait, the arena on top (44 %) and the question card below (56 %); wide and landscape
   (≥ 52 rem), the arena on the left and the card on the right (at least 22 rem, at most 40 %). The learner's tries stand at the foot of
   the arena (`TriesBar`). Nothing covers the card's buttons (checked).
+- **The card shows the whole answer** (2026-12-26, `play/duelFit.ts`): a question that would not fit with its verdict on a phone makes
+  the arena low (28 %) for the rest of the run. When the answer shows, the card scrolls so that the right answer, the verdict and the
+  explanation are in the picture (never past the right answer). A new question starts at its top.
+- **The chip** over a guardian (2026-12-26): where there is no room above him it stands beside him, on the side where it covers fewer
+  others, and only its button takes the pointer. On a phone without room at his sides it stands under him.
 - **The arena** (`play/arena/Arena.tsx`, lazy; three.js only in `map3d/gl/arenaScene.ts`, otherwise `ArenaFlat`): one plinth per
   guardian; a region's round in the shape of its centre (`hubShape` of its rank), a tower's round round.
 - **Everybody in one amphitheatre** (2026-12-25, owner: "for every tower a separate guardian … 40 guardians in one amphitheater"):
@@ -143,6 +148,12 @@ are two rows of ten (at most 64 px wide). The legend shows the two colours.
 
 ## 4. Repetition rounds
 
+**A repetition holds only what this learner has answered before** (owner, 2026-12-26: "I clicked on repetition and then got an information
+that wasn't done by me"). This replaces the rules of 2026-11-12/14/15 that also let in cards of credited towers and of the ground before a
+step. `LearnerInput.asked` names the questions with an answer; `wmViews.dueOf`, `wmPlan.reviewBefore`, `homeRepeatPool` and every
+repetition the host starts (`WorldLandscape` `scopeOf`) use only those. A fading region where nothing was ever answered offers its
+tower to learn, not a repetition. A conquered tower's box has one repeat button.
+
 A repetition is a round in the same arena with only the guardians who have something due (`ChallengeTarget` `repeat`):
 
 - **What is due**: the map's own rule, `wmViews.dueOf` (on a conquered tower everything not "known", elsewhere what is being learnt;
@@ -157,6 +168,15 @@ A repetition is a round in the same arena with only the guardians who have somet
   review does. Nothing is written when a guardian's lights are out ("everything due here is repeated"); he keeps his colour, because
   the model is held while a round runs. The colours on the map change after the round, when the model takes the answers in (a faded
   tower turns from red towards green only if the measure really changes).
+
+2026-12-26 (owner: "give the repetition and conquering of a tower the same layout as the arena"): every conquest and repetition uses this
+screen, also when the way or "Repeat (n)" in a conquered tower's box starts it (`MapViewHandle.conquer` / `repeat`). "Conquer fully" is a
+run through all cards with its own rules (`wmRuns.ts`), shown in the same layout by `play/RunArena.tsx`: one dot per card, green when right.
+
+**An easier question first.** After a wrong answer the next question may come from a tower below (the foundation of what went wrong), so
+another guardian steps forward; then the first one asks again. The card says so in one line (`ChallengeRun`, `easier`).
+**Not in a repetition, and not for a tower that was already conquered when the run began** (owner, 2026-12-26): there the easier question
+comes only from the same tower's own lit questions; if it has none, the same guardian asks again (`model/challenge.ts` `easierOf`).
 
 ## 5. Movements and their rules
 

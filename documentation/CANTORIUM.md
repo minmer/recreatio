@@ -176,11 +176,30 @@ crossfade on the same timeline. Undo is the take's saved history (`store/history
 Snap goes to the target note within 30 ct, otherwise to the semitone; Alt drags freely. The canvas carries `data-view`,
 `data-draw-ms` and `data-frames` for the checks.
 
-A take that sits off its written notes as a whole gets a note above the roll (`ui/edit/PlacementNote.tsx`): by how much, on
+A take that sits off its written notes as a whole gets a note below the roll and a line above it that leads there (`ui/edit/PlacementNote.tsx`; below, because it comes with the analysis and must not push the panel's tabs away): by how much, on
 how many notes and how far they scatter, why it may be (uncalibrated: the assumed latency; calibrated: sung so, or a stale
 calibration), the devices page, and "Move the take N ms earlier/later" (`TakeDoc.at`; undo in the message). The take is
 analysed again where it then sits and the render workers load it anew; edits stay (note ids `t<index>`, take-local times).
 An uncalibrated take also teaches the corrected latency to new takes on its devices (a switch, on by default).
+
+What goes on is always said (decision 49):
+
+- **"You hear"** beside Play (`HearingLine.tsx`, the cases in `hearing.ts`): the take under the playhead and whether it is the
+  original (A is on / nothing is corrected / the corrected version is still computed / it failed), the quick version (tier A)
+  or the final quality (tiers B/C); the takes a comp is made of; the state of the other voices.
+- **Overview** (`FlowPanel.tsx`, the first panel): four steps with their real state — the takes measured (stage, per cent, time
+  running, the neural model at work, or the place in the queue: `analysisQueue` of `analysis/client.ts`), the best take per
+  phrase chosen, the corrections in what is heard, the sound computed and saved. "Accept N clear corrections" takes the clear,
+  surely measured suggestions of every take the voice plays, only where it plays (other takes through `reviewOther.ts`, with
+  their undo history); one Undo takes all of it back. Chord tuning and unsure suggestions are never in a batch.
+- **Takes**: under every phrase why this take plays it (`compWhy.ts`: best, almost level, patched, kept to save a cut, by hand)
+  and the phrase to hear in every take alone.
+- **Changes** (`ChangesPanel.tsx`, `changes.ts`): every corrected note, measured before → after, where it comes from and why,
+  A and B of just that note, and "take back".
+
+The take on screen is analysed first; leaving the editor lets the running analysis finish (it is kept) and drops only what waits.
+Opening a take with corrections starts its final render at once, and the other takes that play are fetched in final quality
+before Play is pressed.
 
 ## Rendering tiers
 
@@ -399,3 +418,10 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
     vowel is stretched), and the voice profile no longer learns a device's latency as "late onsets". The learned latency is
     the take's latency plus the measured lag, kept on this device per pair of devices like a calibration but undated; a
     calibration always comes first, and the input bar can forget it. Moving a take is offered, never done by itself.
+49. **The editor says what it does and what is heard** (the owner: "I don't know whether something is loading, whether everything is
+    corrected, whether I only hear the quick corrections"). Real faults behind it: an editor left and opened again waited on an
+    analysis that had been stopped ("waiting 0 %"), a listener joining late heard no stage, and a take opened with corrections
+    played the quick version until the next change. Choices: the overview is the first panel; nothing that changes the sound
+    runs by itself — choosing takes and accepting corrections are each one press, with one Undo; the batch takes only
+    suggestions that are clear, surely measured (≥ 50 %) and heard; the scores and the choice of takes are unchanged, only
+    explained. On a phone the overview joins the suggestions.

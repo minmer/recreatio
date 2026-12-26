@@ -14,15 +14,28 @@
  * No movement of its own (the stage's change W1 carries the map in and out; the button presses with M1).
  */
 
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type Ref } from 'react';
 
 import { useT } from '../../core/i18n';
 import { MapStart } from '../../pages/mapStart';
 import { Icon } from '../../ui/icons';
 import { useFollowView } from '../follow/followView';
-import { MapFullLeave, MapStartsFull } from './mapCore';
+import { MapFullLeave, MapPartOf, MapStartsFull } from './mapCore';
 import { WorldLandscape, type WorldLandscapeProps } from './WorldLandscape';
 import './worldStart.css';
+
+/** The calm card of a world map: its sign, one line, one button (a page module; 2026-12-26 — the tab "World map" too, `WorldScreen.tsx`). */
+export function StartCard({ name, says, go, on, button, onGo }: { readonly name: string; readonly says: string; readonly go: string; readonly on: boolean; readonly button: Ref<HTMLButtonElement>; readonly onGo: () => void }) {
+  return (
+    <section className="cg-wm-start" data-world-start={on ? 'on' : 'ready'} aria-label={name}>
+      <span className="cg-wm-start-sign" aria-hidden="true"><Icon name="map" /></span>
+      <p className="cg-wm-start-says">{says}</p>
+      <button ref={button} type="button" className="wk-btn cg-wm-start-go" onClick={onGo} data-world-start-go="">
+        <Icon name="play" />{go}
+      </button>
+    </section>
+  );
+}
 
 export function WorldStart(props: WorldLandscapeProps) {
   const t = useT();
@@ -40,22 +53,16 @@ export function WorldStart(props: WorldLandscapeProps) {
   }, [on]);
 
   if (rule === null) return <WorldLandscape {...props} />;
-  if (rule === 'open') return <MapStartsFull.Provider value><WorldLandscape {...props} /></MapStartsFull.Provider>;
+  if (rule === 'open') return <MapStartsFull.Provider value><MapPartOf.Provider value={t('stage.backPage')}><WorldLandscape {...props} /></MapPartOf.Provider></MapStartsFull.Provider>;
   const name = props.view.name.trim();
   return (
     <>
-      <section className="cg-wm-start" data-world-start={on ? 'on' : 'ready'} aria-label={name === '' ? t('cogitaWorld.map.startMap') : name}>
-        <span className="cg-wm-start-sign" aria-hidden="true"><Icon name="map" /></span>
-        <p className="cg-wm-start-says">{t('cogitaWorld.map.startNote')}</p>
-        <button ref={go} type="button" className="wk-btn cg-wm-start-go" onClick={() => setOn(true)} data-world-start-go="">
-          <Icon name="play" />{t('cogitaWorld.map.startMap')}
-        </button>
-      </section>
+      <StartCard name={name === '' ? t('cogitaWorld.map.startMap') : name} says={t('cogitaWorld.map.startNote')} go={t('cogitaWorld.map.startMap')} on={on} button={go} onGo={() => setOn(true)} />
       {on && (
         <MapStartsFull.Provider value="now">
           <MapFullLeave.Provider value={leave}>
             {/* On the stage the module's own way to its whole window (`more`) has no place: the map is already the whole page. */}
-            <WorldLandscape {...props} more={null} />
+            <MapPartOf.Provider value={t('stage.backPage')}><WorldLandscape {...props} more={null} /></MapPartOf.Provider>
           </MapFullLeave.Provider>
         </MapStartsFull.Provider>
       )}

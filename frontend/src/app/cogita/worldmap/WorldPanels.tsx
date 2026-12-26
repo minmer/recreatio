@@ -16,13 +16,15 @@ import type { PlanStep } from './wmPlan';
 import type { LevelRule } from './wmRuns';
 import type { WorldState } from './wmState';
 import type { Section, WmIssue } from './wmTypes';
+import { reviewPlace } from './wmWays';
 import './worldmap.css';
 
 /** Was die Felder tun lassen (die Landschaft führt es aus). */
 export interface PanelActions {
   /** Die Erzählung am Anfang dieses Abschnitts öffnen (die Karte hat seine Fahrkarte geprüft). */
-  /** 2026-12-10 — `again`: „Odkryj jeszcze raz" — die Erzählung vom Anfang, ohne die gemerkte Stelle. */
-  travel(section: string, again?: boolean): void;
+  /** 2026-12-10 — `again`: „Odkryj jeszcze raz" — die Erzählung vom Anfang, ohne die gemerkte Stelle. 2026-12-26 (owner: "return to the
+      moment where something was paused") — a path left in the middle goes on there by itself; 'start': from the path's beginning. */
+  travel(section: string, again?: boolean | 'start'): void;
   learn(cards: readonly string[], title: string): void;
   /** Nur Karten, die wiederholt werden dürfen (`reviewable`). */
   review(cards: readonly string[], title: string): void;
@@ -68,36 +70,33 @@ const fromTo = (ctx: PanelCtx, s: Section): string => (s.from === s.to ? ctx.nam
   zapas"), jede Karte einmal, in zufälliger Folge. Die Schwelle merkt sich dieses Gerät.
   2026-11-14 (Eigentümer: „auch wenn alle Karten bestanden waren, blieben Türme mit Karten, die nie gefragt wurden") — nicht mehr nur
   Karten eroberter Türme: jede Karte unter der Schwelle in jedem Turm, den man angefangen hat (eine Karte gesehen, erobert oder
-  gutgeschrieben) — auch die dort noch nie gefragten; nie berührte Türme bleiben draussen (sie sind Neues, keine Wiederholung).
-  Gutgeschriebene Türme bringen ihre nie gefragten Karten höchstens PLACED_LIMIT auf einmal.
+  gutgeschrieben); nie berührte Türme bleiben draussen.
+  2026-12-26 (owner: "I clicked on repetition and then got an information that wasn't done by me") — only cards answered before; what was
+  never asked is new, in a begun tower too (it was once repeated from there, credited towers up to 20 cards at a time).
 */
 export const REPEAT_AT = [0.9, 1, 1.15, 1.3] as const;
-/** Wie `PLACED_PER_RUN` (WorldLandscape): so viele nie gefragte Karten gutgeschriebener Türme je Wiederholung. */
-const PLACED_LIMIT = 20;
 const REPEAT_KEY = 'cg-wm-repeat-at';
 export const keptRepeatAt = (): number => {
   try { const v = Number(localStorage.getItem(REPEAT_KEY)); return (REPEAT_AT as readonly number[]).includes(v) ? v : 1; } catch { return 1; }
 };
 export const keepRepeatAt = (v: number): void => { try { localStorage.setItem(REPEAT_KEY, String(v)); } catch { /* ohne Speicher: nur jetzt */ } };
 
-/** Die Karten angefangener Türme (ohne ausgesetzte); die nie gefragten gutgeschriebener Türme gedeckelt. */
+/** Die schon gefragten Karten angefangener Türme (ohne ausgesetzte). */
 export function homeRepeatPool(state: WorldState): string[] {
   const out: string[] = [];
-  let placed = 0;
   const free = (k: string) => state.ctx.suspended?.(k) !== true;
   for (const [, ps] of state.places) {
     const begun = ps.conquered || ps.placed > 0 || ps.cards.some((k) => state.band(k) !== 'unseen');
     if (!begun) continue;
     for (const k of ps.cards) {
       /* 2026-12-04 (Mitgewusst) — was der Lernende durch das Spätere kennt, wiederholt er nicht. */
-      if (!free(k) || state.implied(k)) continue;
-      if (state.band(k) === 'unseen' && ps.placed > 0 && !ps.cards.some((x) => state.band(x) !== 'unseen')) { if (placed >= PLACED_LIMIT) continue; placed += 1; }
+      if (!free(k) || state.implied(k) || !state.asked(k)) continue;
       out.push(k);
     }
   }
   return [...new Set(out)];
 }
-/** Was davon unter der Schwelle liegt (nie gefragte immer). */
+/** Was davon unter der Schwelle liegt (was unter 0,1 verfiel, immer). */
 export const homeRepeatBelow = (state: WorldState, pool: readonly string[], v: number): string[] => pool.filter((k) => state.band(k) === 'unseen' || state.ctx.knowness(k) < v);
 
 /* -- Die Navigation: der Fahrplan ------------------------------------------------------------------------------------------- */
@@ -132,8 +131,10 @@ export function stepName(step: PlanStep, ctx: PanelCtx): { readonly kind: string
     const s = ctx.state.lines.sections.get(step.section);
     return { kind, name: stepText(step, ctx), chip: s === undefined ? step.section : lineOf(ctx, s)?.name ?? s.line };
   }
-  const name = ctx.nameOf(step.place);
-  return { kind, name, chip: name };
+  /* 2026-12-26 — a review is named by the last conquered tower its questions come from, never by the tower still ahead. */
+  const at = step.kind === 'review' ? reviewPlace(step, (id) => ctx.state.places.get(id)?.conquered === true) : step.place;
+  const name = at === null ? stepText(step, ctx) : ctx.nameOf(at);
+  return { kind, name, chip: at === null ? kind : name };
 }
 
 export function stepMeta(step: PlanStep, ctx: PanelCtx, rules: readonly LevelRule[]): string {

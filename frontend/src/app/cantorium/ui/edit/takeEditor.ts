@@ -9,7 +9,8 @@
  *             a reload an undo makes them agree with the edits again (`reconcileMarks`).
  *   preview   at once (`renderPreview`, tier A): only the changed stretches come back and are laid over this tab's corrected copy
  *             in place, in order (`applyPreview`); the corrected pitch curve and time map come with it.
- *   final     4 s after the last change, the final render (`renderFinal`, tiers B/C) replaces the copy; its tiers, gates,
+ *   final     4 s after the last change — and at once when a take with corrections is opened —, the final render (`renderFinal`,
+ *             tiers B/C) replaces the copy; its tiers, gates,
  *             fallbacks and lowered notes are shown. Kept in the studio when leaving (`keepFinal`), so the mix finds it.
  *
  * Browser glue around pure parts.
@@ -49,6 +50,8 @@ export interface EditorSnapshot {
 }
 
 const FINAL_AFTER = 4000;
+/** On opening a take with corrections: only so late that leafing through takes starts nothing. */
+const FINAL_ON_OPEN = 400;
 
 const sameFields = (have: NoteEdit | undefined, want: NoteEdit): boolean => {
   if (have === undefined) return false;
@@ -113,9 +116,9 @@ export class TakeEditor {
     this.history = { past: h.past, future: h.future };
     this.marks = marks;
     this.keeper = writable ? new HistoryKeeper(store, takeId, 1500, () => { this.saving = 'failed'; this.emit(); }) : null;
+    if (!isEmpty(this.present)) { this.preview(); this.scheduleFinal(FINAL_ON_OPEN); }
     this.snap = this.build();
     void this.loadAudio();
-    if (!isEmpty(this.present)) this.preview();
   }
 
   private async loadAudio(): Promise<void> {
@@ -125,6 +128,8 @@ export class TakeEditor {
       this.original = a.audio;
       this.sr = a.sr;
       this.peaks = a.peaks;
+      /* The preview came before the samples: lay it over them now. */
+      if (this.copy === null && this.previewState.state === 'ready' && !isEmpty(this.present)) this.preview(true);
       this.emit();
     } catch {
       /* The take cannot be read here (offline, damaged): the editor still shows the analysis. */
@@ -244,6 +249,12 @@ export class TakeEditor {
   private takePreview(p: PreviewResult): void {
     if (this.disposed) return;
     this.shape = { delta: p.delta, map: p.map, notes: p.notes, shapes: p.shapes };
+    if (this.finalState === 'ready' && this.finalFor === this.present && this.copy !== null) {
+      /* The final render of these very edits is there already (a kept one is faster than the preview): it stays. */
+      this.previewState = { state: 'ready', ms: p.ms, incremental: p.incremental, spans: p.spans, gates: p.gates, levelDb: p.levelDb };
+      this.emit();
+      return;
+    }
     if (this.original !== null) {
       if (isEmpty(this.present) && p.patches !== null && p.patches.length === 0 && !p.incremental) {
         this.copy = null;
@@ -262,12 +273,12 @@ export class TakeEditor {
     this.emit();
   }
 
-  private scheduleFinal(): void {
+  private scheduleFinal(after = FINAL_AFTER): void {
     if (this.finalTimer !== null) clearTimeout(this.finalTimer);
     this.finalRender = null;
     if (isEmpty(this.present)) { this.finalState = 'idle'; return; }
     this.finalState = 'waiting';
-    this.finalTimer = setTimeout(() => { this.finalTimer = null; void this.runFinal(); }, FINAL_AFTER);
+    this.finalTimer = setTimeout(() => { this.finalTimer = null; void this.runFinal(); }, after);
   }
 
   /** Render the final quality now (the render panel's button; otherwise 4 s after the last change). */

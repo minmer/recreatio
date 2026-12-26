@@ -608,7 +608,8 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const hEp = homeOf({ kind: 'story', id: 'ep1' });
   const quiet = layerFor({ at: hEp });
   const through = (id) => V.itemTowers(layers250, { kind: 'story', id }).some((t) => isl.map.nodes.get(hEp).towers.includes(t));
-  check('routes: none at the island; in a focused region the episodes through it are drawn (quiet), no lesson route', [layerFor({}).routes.length, quiet.routes.map((r) => `${r.id}:${r.kind}:${r.strong}`)], [0, ['ep1', 'ep2'].filter(through).map((id) => `${id}:story:false`)]);
+  /* 2026-12-26 (owner: "these paths connected to a story are visible … I hadn't selected a story") — only a chosen story draws its line. */
+  check('routes: none at the island, none in a focused region (stories pass it, none is chosen)', [layerFor({}).routes.length, quiet.routes.length, ['ep1', 'ep2'].some(through)], [0, 0, true]);
   check('routes: choosing an item makes only its route strong; a lesson a full line', [
     layerFor({ at: hEp, item: { kind: 'story', id: 'ep1' } }).routes.filter((r) => r.strong).map((r) => r.id),
     layerFor({ at: homeOf({ kind: 'lesson', id: 'les1' }), item: { kind: 'lesson', id: 'les1' } }).routes.filter((r) => r.kind === 'lesson').map((r) => r.strong)

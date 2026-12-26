@@ -371,14 +371,14 @@ export function benchGiven(bench: Pick<BenchController, 'objects' | 'groups'>, k
  * host adds what belongs to the task: `calc`/`recalc` (the calculator's strip), `measured` (`measuredBy`, made when the task's lines
  * were set) and `ownRuns` (objects that judge their own run, after `setGoals(ownGoalsOf(lines))` and `settled()`).
  */
-export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>, keep?: (group: string) => boolean): Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'names' | 'functions' | 'extra'> {
+export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>, keep?: (group: string) => boolean): Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'loose' | 'names' | 'functions' | 'extra'> {
   const all = [...bench.objects.values()];
   const given = benchGiven(bench, keep);
   /* 2026-12-24 (SCREEN-ORDER §10.3) — every object's names and functions, merged (`mergeEnvs`): a function two objects give asks both.
    *  `keep` (SCREEN §6): only these groups are seen — the groups another task's targets use are not this task's */
   const { names, functions } = mergeEnvs(all.map((x): ObjectEnv | null => { try { return x.env({ groups: given.groups, members: given.members }); } catch { return null; } }));
   const extra = JSON.stringify(all.map((x) => { try { return [x.id, x.snapshot() ?? null]; } catch { return [x.id, null]; } }));
-  return { ...given, names, functions, extra };
+  return { ...given, loose: readAll(all, (x) => x.loose?.() ?? []), names, functions, extra };
 }
 
 /** At most so many values of a number stand as tiles (else a field with its steps). */

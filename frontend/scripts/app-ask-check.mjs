@@ -94,7 +94,7 @@ while (!state.ended && state.step !== null && guard < 50) {
   state = F.advance(flow, state, right ? 'right' : 'wrong', ctx);
 }
 check('the story review asks exactly the unknown question twice, one spacer between, and ends', [asked, state.ended], [['[show]', 'q11', 'spacer:q1', 'q11'], true]);
-check('… its counter „Zostało N" counts only questions really asked (1, 1, 1)', counter, [1, 1, 1]);
+check('… its bar counts only questions really asked (1, 1, 1 left)', counter, [1, 1, 1]);
 check('… after the run nothing is left to ask', A.questionsLeft(flow, 's-q1', cardOf, marks, now).left, 0);
 check('… the spacer changed nothing (q1 kept its own history)', history.get('k-q1').length, knownHistory.length);
 check('a known question would be skipped; the slide never', [A.skipStep(nodes[1], cardOf, marks, now), A.skipStep(nodes[0], cardOf, marks, now)], [true, false]);

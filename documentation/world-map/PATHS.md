@@ -73,7 +73,15 @@ trunk stay one line at every zoom level.
 
   Both pictures use these same steps (`layer.pathFade`, per trail). The shown way, the chosen path and the chosen tower's own paths
   stand in full whatever their distance. The steps are computed once per island and focus.
-- The stories' routes follow the same rules, see section 5.
+- 2026-12-26 (owner: "they should be normally drawn without transparency"): a path that is drawn is opaque. Fading with the distance
+  still decides where paths end; the weights for calm and pale paths are all 1.
+- 2026-12-26 (owner: "these paths connected to a story are visible … I hadn't selected a story"): **a story's line is drawn only for
+  the chosen, told or today's story.** The calm lines of the stories that merely pass a region are gone, so the net of section 5 now
+  serves only the chosen ones and lessons.
+- 2026-12-26: **a path keeps its place.** Left in the middle, it opens again at the slide where it was left. Its box says so and also
+  offers "From the beginning" (`MapView` `pathPaused`).
+- 2026-12-26: **a repetition stands at a conquered tower** (`wmWays.reviewPlace`): at the last conquered tower its questions come
+  from. Before, the ring stood round the tower the step led to, conquered or not. With no such tower nothing is marked.
 
 ## 4. The look (`m3Own.pathLook`, `pathLook2d`, `rgDraw.strokePaths`, `RIBBON_FS`)
 

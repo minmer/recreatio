@@ -4,7 +4,7 @@
  * <code>
  *   ruin        two broken wall stubs and a stone or two (stage 0)
  *   building    the walls with a scaffold beside them, the roof only dashed (stages 1–9)
- *   finished    the whole house: walls, a roof, a lit window and a small flag (stage 10)
+ *   finished    the whole house: walls, a roof, a lit window and a small flag (stage 10); 2026-12-26 (owner): with the done badge (✓)
  * </code>
  * Line art in the map's ink, like its other marks. 2026-12-23 (owner: "a similar size like the towers"): as large as a tower on the
  * screen (its full radius at the view's scale), at its own place among the towers (`rgPlace.ts`). Where the 3D map shows the house
@@ -16,7 +16,7 @@
 import { mix, rgbCss, type Rgb } from './wmColors';
 import { toScr, type View } from './wmCamera';
 import type { MapPalette } from './wmDaylight';
-import { drawClosedBadge, inkOn, type RegionBuilding, type ScreenBox } from './regions/rgDraw';
+import { drawClosedBadge, drawDoneBadge, inkOn, type RegionBuilding, type ScreenBox } from './regions/rgDraw';
 import { labLookOf, type LabLook } from './model/labStage';
 import { PLACE_R } from './regions/rgPlace';
 
@@ -88,6 +88,7 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
       const q = Math.max(5, Math.min(44, tr * 0.95));
       drawLabGlyph(ctx, x, y - q * 0.8, q, look, pal, b.dim);
       if (closed?.has(b.id) === true) drawClosedBadge(ctx, x + q * 1.25, y - q * 2, pal, b.dim);
+      else if (look === 'finished') drawDoneBadge(ctx, x + q * 1.25, y - q * 2, pal.surface, b.dim ? 0.6 : 1);
       out.push({ id: b.id, box: [x - q * 1.3 - 2, y - q * 2.3 - 2, x + q * 1.35 + 2, y + 3], pick: b.pick });
       continue;
     }
@@ -100,6 +101,7 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
     ctx.restore();
     drawLabGlyph(ctx, x, y + R * 0.07, R * 0.54, look, pal, b.dim);
     if (closed?.has(b.id) === true) drawClosedBadge(ctx, x + (R + 1.5) * 0.78, y - (R + 1.5) * Math.max(0.55, v.fore) * 0.78 - 3, pal, b.dim);
+    else if (look === 'finished') drawDoneBadge(ctx, x + (R + 1.5) * 0.78, y - (R + 1.5) * Math.max(0.55, v.fore) * 0.78 - 3, pal.surface, b.dim ? 0.6 : 1);
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
   return out;

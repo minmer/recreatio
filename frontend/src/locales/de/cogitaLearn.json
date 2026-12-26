@@ -252,6 +252,8 @@
     "predictAfter": "Diese Frage zählt nicht — sie ist eine Vorhersage. Jetzt sieh, wie es wirklich ist.",
     "whySpot": "Stichprobe — sonst übersprungen, weil du kannst, was darauf aufbaut",
     "whyCheck": "eine Prüfung dessen, worauf die letzte Frage aufbaut",
+    "extraQuestion": "Zusatzfrage",
+    "pathProgress": "Wie weit du auf diesem Weg bist",
     "impliedCheck": "Das war falsch — zuerst eine Frage zu dem, worauf es aufbaut.",
     "impliedSkipped": {
       "one": "{count} Frage übersprungen: du kannst, was darauf aufbaut",

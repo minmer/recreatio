@@ -1173,6 +1173,8 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 /* 2026-12-19 — „Pomiń”: quiet, right under the answer, never louder than „Sprawdź”. */
 .cg-skip-row { display: flex; justify-content: flex-end; margin-top: var(--wk-space-1); }
 .cg-skip { color: var(--wk-muted, inherit); font-size: var(--wk-text-sm); }
+/* 2026-12-26 — "Continue without this question" (an extra question): as quiet, with a full touch height. */
+.cg-skip[data-card-skip="extra"] { min-height: var(--wk-control-h); font-weight: 400; text-align: right; }
 .cg-explanation {
   box-sizing: border-box;
   width: 100%;

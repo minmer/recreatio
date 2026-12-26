@@ -124,7 +124,10 @@
     "guardian": "a Guardian of Knowledge: one stands on every tower here that is not yours yet",
     "lights": "the dots over his head: a light red one for each question still missing, a light green one for each one you know",
     "talkBubble": "a speech bubble over a person: you can talk to her now",
-    "talkLock": "a small lock over a person: she asks a few questions first"
+    "talkLock": "a small lock over a person: she asks a few questions first",
+    "building": "house on a square — a laboratory: you build and try things there. It grows with every solved task; a lock: towers it needs are still missing",
+    "gate": "arch — the gate of a story: here the story of that colour begins; a lock: you do not know yet what it needs",
+    "board": "board — a lesson of a class"
   },
   "building": {
     "lab": "Lab: {name}",
@@ -326,7 +329,9 @@
     "attack": "Challenge",
     "more": "More",
     "back": "Back",
-    "endingWaits": "The ending waits for: {list}"
+    "endingWaits": "The ending waits for: {list}",
+    "resume": "Continue where you stopped",
+    "fromStart": "From the beginning"
   },
   "step": {
     "question": "The question",
@@ -427,6 +432,18 @@
     "edge": "To the house",
     "wayNext": "Your way: {target} · next: {step}",
     "wayOther": "Your way: {target}",
-    "wayStep": "next: {step}"
+    "wayStep": "next: {step}",
+    "all": "Everything possible now",
+    "less": "Show less",
+    "group": {
+      "listen": "To hear",
+      "learn": "To learn",
+      "labs": "Laboratories",
+      "repeat": "Repetition"
+    },
+    "rest": {
+      "one": "{count} more",
+      "other": "{count} more"
+    }
   }
 }

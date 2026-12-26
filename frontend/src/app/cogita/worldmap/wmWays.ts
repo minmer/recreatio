@@ -121,8 +121,18 @@ export function towerAt(lines: Pick<Lines, 'junctions'>, id: string): string {
   return at;
 }
 
-/** Where a step is on the map: a travel step its section (and the tower it leads to), every other step its tower. */
-export function stepThing(step: PlanStep, lines: Pick<Lines, 'sections' | 'junctions'>): { readonly place: string | null; readonly section: string | null } {
+/**
+ * 2026-12-26 (owner: "why is the red circle for a repetition around a tower that hasn't been conquered yet? The repetition has no place
+ * on the path, or only the last tower from where a question comes") — WHERE A REVIEW IS: the last conquered tower its questions come
+ * from; none of them conquered: nowhere on the map (no ring, no flight).
+ */
+export function reviewPlace(step: PlanStep & { readonly kind: 'review' }, conquered: (id: string) => boolean): string | null {
+  return [...(step.towers ?? [])].reverse().find(conquered) ?? null;
+}
+
+/** Where a step is on the map: a travel step its section (and the tower it leads to), a review `reviewPlace`, every other step its tower. */
+export function stepThing(step: PlanStep, lines: Pick<Lines, 'sections' | 'junctions'>, conquered: (id: string) => boolean): { readonly place: string | null; readonly section: string | null } {
+  if (step.kind === 'review') return { place: reviewPlace(step, conquered), section: null };
   if (step.kind !== 'travel') return { place: step.place, section: null };
   const s = lines.sections.get(step.section);
   return { place: s === undefined ? step.place : towerAt(lines, s.to), section: step.section };
@@ -130,16 +140,15 @@ export function stepThing(step: PlanStep, lines: Pick<Lines, 'sections' | 'junct
 
 /**
  * THE WAY UP TO A STEP: the sections of `route` (the way's roads in walking order, `routeFocus(...).remaining`) up to the last one
- * the steps until this one need — its own section for a travel step, the roads into its tower for a tower step. A step that is not
- * ahead (done, skipped): its own section only.
+ * the steps until this one need — its own section for a travel step, the roads into its tower for a tower step (a review needs none:
+ * it asks what is already conquered). A step that is not ahead (done, skipped): its own section only.
  */
 export function wayUpTo(route: readonly string[], upcoming: readonly PlanStep[], step: PlanStep, lines: Pick<Lines, 'sections' | 'junctions'>): string[] {
   const at = upcoming.findIndex((u) => stepKey(u) === stepKey(step));
   if (at < 0) return step.kind === 'travel' ? [step.section] : [];
   const upTo = upcoming.slice(0, at + 1);
   const travels = new Set(upTo.flatMap((s) => (s.kind === 'travel' ? [s.section] : [])));
-  /* a review before a road belongs to that road's step, not to its end; a review before a tower's conquest to that tower */
-  const towers = new Set(upTo.flatMap((s) => (s.kind === 'travel' || (s.kind === 'review' && !s.section.startsWith('tower:')) ? [] : [s.place])));
+  const towers = new Set(upTo.flatMap((s) => (s.kind === 'travel' || s.kind === 'review' ? [] : [s.place])));
   let last = -1;
   route.forEach((sid, i) => {
     if (travels.has(sid)) { last = i; return; }

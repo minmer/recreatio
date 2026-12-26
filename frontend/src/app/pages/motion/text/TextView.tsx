@@ -192,7 +192,7 @@ export function TextView(props: Props) {
   const onTable = zoom === 1 && host.texts.length > 1;
   const rem = typeof document === 'undefined' ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const cols = columnsFor(props.size.width, host.texts.length, rem);
-  const places = arranged(table.places, host.texts.map((x) => x.id), cols);
+  const places = arranged(table.places, host.texts.map((x) => x.id), cols, (id) => host.texts.find((x) => x.id === id)?.words ?? 0);
   const usedCols = places.filter((c) => c.length > 0).length;
   const columnOf = (tx: string) => places.findIndex((c) => c.includes(tx));
   const isFolded = (tx: string) => onTable && table.folded.includes(tx);
@@ -312,7 +312,7 @@ export function TextView(props: Props) {
     if (root === null || typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(() => retick());
     ro.observe(root);
-    root.querySelectorAll('.tx-text').forEach((el) => ro.observe(el));
+    root.querySelectorAll('.tx-text, .txo-bar').forEach((el) => ro.observe(el));
     void document.fonts?.ready.then(() => retick());
     return () => ro.disconnect();
   }, [zoom, host.texts.length, table]);
@@ -386,7 +386,7 @@ export function TextView(props: Props) {
     /* from sheet to sheet: over the table, in the strips between the columns */
     if (across) {
       const toBox = boxIn(root);
-      const strip = parseFloat(getComputedStyle(root.querySelector('.txo-table')!).columnGap) || rem;
+      const strip = Math.min(parseFloat(getComputedStyle(root.querySelector('.txo-table')!).columnGap) || rem, parseFloat(getComputedStyle(root).paddingLeft) || rem);
       const end = (g: TextSeg, other: TextSeg): AcrossEnd | null => {
         const sheet = sheetIn(g.t);
         if (sheet === null) return null;
@@ -931,7 +931,10 @@ export function TextView(props: Props) {
     endGesture();
     if (decided === 'pan') { fling(v, g.frame); return; }
     if (decided === 'tap' || decided === 'pending') {
-      if (s.on === 'w') tapWord(s.t, s.w, e.shiftKey || e.ctrlKey || e.metaKey);
+      /* 2026-12-26 — with a tool in the hand a tap means the word, also where a handle's large target lies over it */
+      const under = s.on === 'h' && hand !== null ? document.elementsFromPoint(e.clientX, e.clientY).map((el) => (el.matches('.tx-h') ? null : el.closest<HTMLElement>('[data-w]'))).find((el) => el != null) ?? null : null;
+      if (s.on === 'h' && under !== null && Number(under.dataset.w) !== s.w) tapWord(s.t, Number(under.dataset.w), false);
+      else if (s.on === 'w') tapWord(s.t, s.w, e.shiftKey || e.ctrlKey || e.metaKey);
       else if (s.on === 'h' && !locked) setArmed(armed !== null && armed.seg === s.seg && armed.end === s.end ? null : { t: s.t, seg: s.seg, end: s.end });
       else if (s.on === 'cut') doCut(s);
       else if (s.on === 'num') follow(s.link, s.from);
@@ -1256,7 +1259,7 @@ export function TextView(props: Props) {
   }
 
   const cls = ['tx', 'txo', `is-zoom-${zoom}`, ...(locked ? ['is-locked'] : []), ...(view.only !== null ? ['is-only'] : []), ...(marking ? ['is-marking'] : []), ...(drag !== null ? ['is-dragging'] : []),
-    ...(lining ? ['is-lining'] : []), ...(benched ? ['is-benched'] : []), ...(onTable ? ['is-table'] : [])].join(' ');
+    ...(lining ? ['is-lining'] : []), ...(benched ? ['is-benched'] : []), ...(onTable ? ['is-table'] : []), ...(onTable && cols === 1 ? ['is-one'] : [])].join(' ');
   return (
     <div ref={rootRef} className={cls} tabIndex={0} role="group" aria-label={t('textLab.view.label', { name: object.name })}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={key} data-txo={object.id}>

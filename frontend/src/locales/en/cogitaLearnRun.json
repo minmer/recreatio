@@ -177,7 +177,9 @@
     "hintOf": "Hint {n}/{all}",
     "stats": "Statistics of this card",
     "skip": "Skip",
-    "skipSays": "Skip this question — nothing is recorded and nothing is lost; it comes back once at the end"
+    "skipSays": "Skip this question — nothing is recorded and nothing is lost; it comes back once at the end",
+    "skipExtra": "Continue without this question",
+    "skipExtraSays": "Nothing is recorded, and what you know stays as it is"
   },
   "code": {
     "loading": "Starting Python… (the first time about 10 MB are downloaded)",

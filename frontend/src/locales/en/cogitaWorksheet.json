@@ -192,7 +192,23 @@
     "holdsSoFar": "What is checked holds so far.",
     "offerHelp": "Stuck? Help shows the place.",
     "workshop": "Workshop: {name}",
-    "workshopCalm": "A free workshop: build and try out, nothing is graded."
+    "workshopCalm": "A free workshop: build and try out, nothing is graded.",
+    "wellDone": "Task done – well done!",
+    "doneName": "“{name}”",
+    "nowOpen": "What you can do now",
+    "nowNone": "Nothing else is open right now.",
+    "laterOpen": {
+      "one": "{count} task opens later.",
+      "other": "{count} tasks open later."
+    },
+    "allTasks": "All tasks",
+    "allDoneTitle": "Everything is done",
+    "allDone": "Everything is done – congratulations!",
+    "onward": {
+      "leave": "Go on – back to the world",
+      "result": "Go on – to the result",
+      "close": "Go on"
+    }
   },
   "labQuestion": {
     "question": "The question",

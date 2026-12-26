@@ -184,7 +184,7 @@ export function routeAcross(links: readonly AcrossLink[], o: { readonly lh: numb
       d: pts.map((q, i) => `${i === 0 ? 'M' : 'L'}${round(q[0])} ${round(q[1])}`).join(' '),
       pts: pts.map((q) => [round(q[0]), round(q[1])] as const),
       ends: [pts[0]!, pts[pts.length - 1]!],
-      mid: [round(x + 9), round((pts[0]![1] + pts[pts.length - 1]![1]) / 2)],
+      mid: [round(pts[1]![0] + (x >= pts[1]![0] ? 9 : -9)), round(pts[1]![1])],
       box: { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }
     };
   });

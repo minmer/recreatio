@@ -707,7 +707,7 @@ export function EntityGlance({ lib, entity, onEntity }: { lib: CogitaLibrary; en
 
 /* -- Frage, Antwort, Urteil ------------------------------------------------------------------- */
 
-export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats, onSkip, arranged }: {
+export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head, foot, autoFocus = true, lang, stats, onSkip, skipExtra = false, arranged }: {
   card: Card;
   /** 2026-12-26 — the order of its parts, kept while the question waits unanswered (`Arranged`). */
   arranged?: Arranged;
@@ -733,6 +733,8 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
    * The run decides what a skip means (`revision.skip`, `wmRuns.runSkip`, `challenge.skipAsk`); CardFace records nothing. Without it: no button.
    */
   onSkip?: () => void;
+  /** 2026-12-26 — it is an extra question (after a mistake): the same quiet link says "Continue without this question"; it does not come back. */
+  skipExtra?: boolean;
 }) {
   const [done, setDone] = useState<{ outcome: Outcome; given: unknown } | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -838,7 +840,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       }} />
       {onSkip !== undefined && done === null && (
         <div className="cg-skip-row">
-          <button type="button" className="wk-link-btn cg-skip" title={t('cogitaLearnRun.card.skipSays')} data-card-skip="" onClick={onSkip}>{t('cogitaLearnRun.card.skip')} ↷</button>
+          <button type="button" className="wk-link-btn cg-skip" title={skipExtra ? t('cogitaLearnRun.card.skipExtraSays') : t('cogitaLearnRun.card.skipSays')} data-card-skip={skipExtra ? 'extra' : ''} onClick={onSkip}>{skipExtra ? t('cogitaLearnRun.card.skipExtra') : <>{t('cogitaLearnRun.card.skip')} ↷</>}</button>
         </div>
       )}
       </div>

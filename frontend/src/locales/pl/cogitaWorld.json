@@ -329,7 +329,10 @@
       "many": "Twoja droga do: {name} — najpierw krótka powtórka ({count} kart) tego, na czym stoi następny krok",
       "other": "Twoja droga do: {name} — najpierw krótka powtórka ({count} karty) tego, na czym stoi następny krok"
     },
-    "nextStep": "Twoja droga do: {name} — {step}"
+    "nextStep": "Twoja droga do: {name} — {step}",
+    "stay": "Zostań na mapie",
+    "legDone": "Zrobione",
+    "legNext": "Dalej"
   },
   "finish": {
     "arrive": "Cel osiągnięty!",
@@ -519,7 +522,9 @@
     "linkSays": "Tutaj ustawiasz jej właściwości. Sama mapa — z klasami, prowadzeniem na żywo i każdą trwającą lekcją na żywo — otwiera się na osobnej stronie.",
     "saveFirst": "Najpierw zapisz sposób wyświetlania; potem otworzy się jako mapa świata.",
     "open": "Otwórz mapę świata",
-    "leadThere": "Prowadź na mapie świata"
+    "leadThere": "Prowadź na mapie świata",
+    "startSays": "Mapa otworzy się na całej stronie. × na mapie wraca tutaj.",
+    "start": "Otwórz świat"
   },
   "graphics": {
     "title": "Grafika",

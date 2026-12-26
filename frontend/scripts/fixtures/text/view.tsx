@@ -6,6 +6,7 @@
  * what is chosen, runs a tool's `onApply` as a link of two taps, takes the snapshots for undo.
  *
  *   ?lang=pl|en|de   ?dark=1   ?apart=1 (one object per text; default: one object for all)   ?corners=0 (none)
+ *   ?texts=4 (so many texts, 4 at the most: the first repeated under other names, its verses `?verses=` times)   ?keep=1 (the view kept for the session)
  */
 import { useEffect, useReducer, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -26,9 +27,22 @@ setAppLang((q.get('lang') ?? 'pl') as 'pl' | 'en' | 'de', false);
 if (q.get('dark') === '1') document.documentElement.dataset.mode = 'dark';
 
 const fixture = F as unknown as { kits: Record<string, unknown>[]; questions: { drawing: { world: { texts: unknown[] } } }[] };
-const run = new TextRun(readTextWorld({ textKit: { ...fixture.kits[0], overlap: true }, texts: fixture.questions[0]!.drawing.world.texts }));
+/** The texts of the fixture, or `?texts=` of them made of its first one (test wording); the last one is short. */
+function textsHere(): unknown[] {
+  const own = fixture.questions[0]!.drawing.world.texts;
+  const n = Number(q.get('texts') ?? 0);
+  if (n === 0) return own;
+  const first = own[0] as { verses: { loc: string; text: string }[] };
+  const names = ['Pierwszy świadek, wspomnienie (1957)', 'Gazeta z 5 sierpnia 1944', 'Rozkaz nr 14', 'Drugi świadek, zeznanie zapisane po wojnie (1961)'];
+  return Array.from({ length: n }, (_, i) => ({
+    id: `s${i + 1}`, work: `w${i + 1}`, loc: '1', label: names[i % names.length],
+    verses: Array.from({ length: i !== 3 ? Number(q.get('verses') ?? 3) : 1 }, (_2, k) => first.verses.map((v, j) => ({ loc: String(k * first.verses.length + j + 1), text: v.text }))).flat()
+  }));
+}
+const run = new TextRun(readTextWorld({ textKit: { ...fixture.kits[0], overlap: true }, texts: textsHere() }));
 const objects = textObjects(run, { prefix: 'tx', apart: q.get('apart') === '1' });
 const object = objects[0]!;
+if (q.get('keep') === '1') object.keepView('bn-view:fixture');
 
 const phone = innerWidth < 600;
 const corners: BenchCorners | undefined = q.get('corners') === '0' ? undefined

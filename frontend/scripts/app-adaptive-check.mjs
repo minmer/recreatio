@@ -296,6 +296,13 @@ const at = (s) => (s.ended ? 'END' : s.step);
   const cardOf = (id) => ({ key: `k/${id}`, question: id });
   check('predict: not among the cards of the story (a review never asks it) and not "left to ask"', [FA.cardsInFlow(pf, cardOf).map((c) => c.key), FA.questionsLeft(pf, 's', cardOf, null).keys], [['k/U'], ['k/U']]);
 
+  /* 2026-12-26 — a question of the help never moves the bar (marked or not), and it can be left out: on by "right", nothing written down. */
+  const hf = flowOf([['q', 'question', { of: 'Q' }], ['h', 'show', { of: 'H' }], ['c', 'question', { of: 'C' }], ['m', 'show', { of: 'M', remedial: true }], ['mc', 'question', { of: 'MC', remedial: true }], ['u', 'question', { of: 'U' }], ['z', 'end']],
+    [['q', 'right', 'u'], ['q', 'wrong:heavy', 'h'], ['h', 'next', 'c'], ['c', 'right', 'u'], ['c', 'wrong', 'u'], ['q', 'wrong', 'm'], ['m', 'next', 'mc'], ['mc', 'right', 'u'], ['mc', 'wrong', 'u'], ['u', 'right', 'z'], ['u', 'wrong', 'z']]);
+  check('help: its questions are never "left to ask", from the main line and from inside the help', ['q', 'c', 'mc', 'u'].map((id) => FA.questionsLeft(hf, id, cardOf, null).keys), [['k/Q', 'k/U'], ['k/U'], ['k/U'], ['k/U']]);
+  const inHelp = go(hf, go(hf, answer(hf, start(hf), { score: 0, tags: [] }), 'next', 'self'), 'right', 'self');
+  check('help: its question left out → the path goes on, the log has only the real answer', [at(inHelp), (inHelp.log ?? []).map((e) => e.step)], ['u', ['q']]);
+
   /* "use": was der Modus nicht spielt, wird übersprungen — am Schritt oder am Eintrag. */
   const uf = flowOf([['a', 'show', { of: 'A', use: 'self' }], ['b', 'show', { of: 'B', use: 'lesson' }], ['c', 'show', { of: 'C' }], ['q', 'question', { of: 'Q' }], ['z', 'end']], [['a', 'next', 'b'], ['b', 'next', 'c'], ['c', 'next', 'q'], ['q', 'right', 'z'], ['q', 'wrong', 'z']]);
   check('use on a step: self-study skips the lesson slide, a lesson skips the self-study slide', [at(enterIn(uf, 'self')), at(go(uf, enterIn(uf, 'self'), 'next', 'self')), at(enterIn(uf, 'lesson'))], ['a', 'c', 'b']);

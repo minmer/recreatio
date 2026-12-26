@@ -28,7 +28,10 @@ interface RunOutcome {
   readonly after: number;
 }
 
-export function WorldRun({ lib, learner, place, name, cards, onClose, placed = false }: {
+/** 2026-12-26 — what the run's frame (the arena, `RunArena.tsx`) shows: questions still open, already right, and the last answer. */
+export interface RunTold { readonly left: number; readonly taken: number; readonly last: { readonly right: boolean; readonly score: number; readonly n: number } | null }
+
+export function WorldRun({ lib, learner, place, name, cards, onClose, placed = false, onTell }: {
   lib: CogitaLibrary;
   learner: Learner;
   place: string;
@@ -41,6 +44,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
    * (‹ / Esc); the run says only how far it is. Elsewhere (a teaching path) it keeps its own way back.
    */
   placed?: boolean;
+  onTell?: (s: RunTold) => void;
 }) {
   const L = baseLang(lib);
   const t = tFor(L);
@@ -73,11 +77,15 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
   /* 2026-11-20 — die Fakten, die die letzte Antwort richtig gab (für `runAnswer`). */
   const lastFacts = useRef<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const told = useRef<RunTold['last']>(null);
+  const tellRef = useRef(onTell);
+  tellRef.current = onTell;
+  useEffect(() => { if (session !== null) tellRef.current?.({ left: session.queue.length, taken: session.order.length - session.queue.length, last: told.current }); }, [session]);
   /* 2026-11-10 (Eigentümer) — nach einer falschen Antwort darf man den Durchgang von vorn beginnen (für „Mistrzowsko"). */
   const [lastWrong, setLastWrong] = useState(false);
   /* 2026-11-14 — die Tafel „dieser Durchgang bringt keine Stufe mehr" wurde für diesen Durchgang schon gezeigt (weiter trotzdem). */
   const [lostSeen, setLostSeen] = useState<string | null>(null);
-  const fresh = () => startRun(newId(), place, units.map((c) => c.key), Date.now(), facts);
+  const fresh = () => { told.current = null; return startRun(newId(), place, units.map((c) => c.key), Date.now(), facts); };
   const restart = () => { last.current = null; setLastWrong(false); setSession(fresh()); };
   /*
     2026-11-10 (Eigentümer: „keine leeren Seiten, die nur sagen, dass es jetzt beginnt oder dass es zu Ende ist — wer erobern will,
@@ -132,6 +140,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
   const next = () => {
     if (key === null || last.current === null) return;
     const s = runAnswer(session, key, last.current, lastFacts.current);
+    told.current = { right: last.current >= 0.999, score: last.current, n: (told.current?.n ?? 0) + 1 };
     last.current = null;
     lastFacts.current = [];
     if (runDone(s)) { setSession(s); finish(s); return; }

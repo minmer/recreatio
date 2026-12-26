@@ -34,7 +34,10 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
   const state = () => ev(`return { mode: h.mode(), done: (h.ws().wsbDone ?? '').split(',').filter(Boolean), open: (h.ws().wsbOpen ?? '').split(',').filter(Boolean), own: h.ws().wsbOwn ?? '', ring: h.ring(), line: h.line(), box: h.q('.bn-box')?.dataset.bnBox ?? null, act: h.q('.bn-line-act')?.textContent ?? '', way: h.q('.bn-line-act')?.hasAttribute('data-bn-way') ?? false, ms: Number(h.ws().wsbJudgeMs ?? -1) };`);
   /* the marks on the text, in words: what the bench holds (compared before and after a bench of its own) */
   const marks = () => ev(`return h.qa('[data-tx] .tx-letter').map((l) => l.textContent + ':' + (l.nextElementSibling?.textContent ?? '')).join(' ');`);
-  const takeTool = async (word) => { await tap(`h.q('[data-bn-toolc]')`); await tap(word.startsWith('h.') ? word : `h.tile(${JSON.stringify(word)})`); };
+  /* 2026-12-26 — a finished task rises as a sign (`DoneRise`): what it says, and closing it as the learner does (the button in the line) */
+  const sign = () => ev(`const r = h.q('.bn-rise'); const e = h.q('[data-wsb-donesign]'); return !h.vis(r) || e === null ? null : { what: e.dataset.wsbDonesign, says: e.innerText, burst: h.qa('[data-wsb-donesign] .mo-burst').length, open: h.qa('[data-wsb-donego]').map((x) => x.dataset.wsbDonego), low: Math.min(99, ...h.qa('[data-wsb-donego]').map((x) => Math.round(h.R(x).h))), onward: h.q('[data-wsb-onward]')?.dataset.wsbOnward ?? null };`);
+  const signAway = async () => { if ((await sign()) !== null) await tap(`h.q('.bn-line-act')`); };
+  const takeTool = async (word) => { await signAway(); await tap(`h.q('[data-bn-toolc]')`); await tap(word.startsWith('h.') ? word : `h.tile(${JSON.stringify(word)})`); };
   const closePanel = async () => { if ((await state()).mode === 'tasks') await key('Escape'); };
   const tag = (lang, size) => `${lang} ${size.join('×')}`;
   const file = (n, lang, size, what) => `screen-${n}-${lang}-${size.join('x')}-${what}`;
@@ -83,9 +86,14 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
       await tap(`h.word('chleb')`);                        /* B done */
       const bDone = await seen();
       ok(bDone.done.includes('b') && !bDone.done.includes('a'), `2 ${tag(lang, size)}: B done first (${bDone.done})`);
-      ok(bDone.mode === 'hand', `4 ${tag(lang, size)}: finishing a task puts the tool away (${bDone.mode})`);
-      ok(bDone.act !== '' && !bDone.way, `9 ${tag(lang, size)}: "Done." carries one action (${bDone.line} | ${bDone.act})`);
+      ok(bDone.act !== '', `9 ${tag(lang, size)}: "Done." carries one action (${bDone.line} | ${bDone.act})`);
+      const s1 = await sign();
+      ok(s1 !== null && s1.what === 'task' && s1.says.includes('Coś w zdaniu 2') && s1.burst === 12, `10 ${tag(lang, size)}: a finished task rises as a sign with its name and the small firework (${JSON.stringify(s1)})`);
+      ok(s1 !== null && ['a', 'two', 'third'].every((x) => s1.open.includes(x)) && !s1.open.includes('b') && !s1.open.includes('c') && s1.low >= 44, `10 ${tag(lang, size)}: the tasks to do now stand under it, not the done one, not the locked one (${s1?.open})`);
       await shot(file(2, lang, size, 'b-done'));
+      await signAway();
+      const calm = await state();
+      ok(calm.mode === 'hand', `4 ${tag(lang, size)}: finishing a task puts the tool away (${calm.mode})`);
       await takeTool('Czynność');
       await tap(`h.word('piec')`);                         /* A done, and C (needs A, already holds) */
       const aDone = await seen();
@@ -94,6 +102,12 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
       ok(!modes.has('tasks'), `2 ${tag(lang, size)}: the panel was never opened (${[...modes].join(', ')})`);
       ok(aDone.ms >= 0 && aDone.ms < 50, `§6 ${tag(lang, size)}: one judgement of all open tasks took ${aDone.ms} ms (< 50 ms)`);
       await shot(file(3, lang, size, 'a-c-done'));
+      /* a task of the sign unfolds in the task panel */
+      const goTo = (await sign())?.open[0];
+      await tap(`h.q('[data-wsb-donego]')`);
+      const went = await ev(`return { mode: h.mode(), task: '${goTo}', open: h.q('[data-bn-task="${goTo}"] button')?.getAttribute('aria-expanded') };`);
+      ok(went.mode === 'tasks' && went.open === 'true', `10 ${tag(lang, size)}: a task on the sign unfolds in the task panel (${JSON.stringify(went)})`);
+      await closePanel();
       /* the state pick: a mark touched in the hand — the box of its properties, the way out in the line */
       await tap(`h.word('chleb')`);
       const pick = await state();
@@ -123,6 +137,19 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
       const byEsc = await state();
       ok(byButton.mode === 'hand' && byEsc.mode === 'hand', `4 ${tag(lang, size)}: a tool put away with the button and with Esc (${byButton.mode}, ${byEsc.mode})`);
     }
+  }
+
+  /* -- 10: the only task done — everything is done, and one button goes on -- */
+  if (want('10')) for (const lang of ['pl', 'de']) for (const size of SIZES) {
+    await open({ lang, sheet: 'one' }, size);
+    await closePanel();
+    await takeTool('Czynność');
+    await tap(`h.word('piekarz')`);
+    const s = await sign();
+    ok(s !== null && s.what === 'all' && s.onward !== null && s.open.length === 0, `10 ${tag(lang, size)}: the last task done — everything is done, one button goes on (${JSON.stringify(s)})`);
+    await shot(file(10, lang, size, 'all-done'));
+    await tap(`h.q('[data-wsb-onward]')`);
+    ok((await sign()) === null, `10 ${tag(lang, size)}: "Go on" leaves the sign`);
   }
 
   /* -- 5. connect, disconnect, undo, redo on the text (with another tool in the hand too) -- */
@@ -269,6 +296,22 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     const r = await ev(`return { mode: h.mode(), open: h.q('[data-bn-task="two"] button')?.getAttribute('aria-expanded'), acts: h.qa('[data-bn-task-show="two"], [data-bn-task-check="two"]').filter(h.vis).length };`);
     ok(r.mode === 'tasks' && r.open === 'true' && r.acts > 0, `5 de ${size.join('×')}: a direct link opens the panel with its task unfolded (${JSON.stringify(r)})`);
     await shot(`screen-7-de-${size.join('x')}-direct-link`);
+  }
+
+  /* -- r (WB-TABLE-4): the question that rises over the bench: one column in the middle, all of it visible where the window has room,
+        and the panel the only thing that scrolls -- */
+  if (want('r')) for (const size of [[390, 844], [1280, 800], [1900, 950]]) {
+    await open({ lang: 'pl', sheet: 'text', task: 't-gate' }, size);
+    await ev(`await h.click('[data-bn-task-answer="t-gate"]'); await h.wait(() => h.vis(h.q('.wsb-rise-body'))); await new Promise((r) => setTimeout(r, 400));`);
+    const r = await ev(`
+      const b = h.q('.wsb-rise-body'); const rise = h.q('.bn-rise'); const kid = [...b.children].find(h.vis);
+      const B = h.R(b); const K = h.R(kid); const P = h.R(rise); const bench = h.R(h.q('.bn'));
+      const inner = [...b.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length;
+      return { off: Math.round(Math.abs((K.x + K.r) / 2 - innerWidth / 2)), over: b.scrollHeight - b.clientHeight, side: b.scrollWidth - b.clientWidth, outer: rise.scrollHeight - rise.clientHeight, share: Math.round(100 * P.h / bench.h), inner, w: Math.round(K.w) };`);
+    ok(r.off <= 9, `r ${size.join('×')}: the question stands in the middle (${r.off} px beside it, ${r.w} px wide)`);
+    ok(r.over <= 1 || r.share >= 80, `r ${size.join('×')}: all of it is visible, or the panel has taken most of the window (${r.over} px hidden, ${r.share} % high)`);
+    ok(r.inner === 0 && r.side <= 1 && r.outer <= 1, `r ${size.join('×')}: only the panel's body scrolls, and never sideways (${JSON.stringify(r)})`);
+    await shot(`screen-r-pl-${size.join('x')}-question`);
   }
 
   /* -- 8. an alone task on an empty bench; the shared bench afterwards exactly as it was -- */

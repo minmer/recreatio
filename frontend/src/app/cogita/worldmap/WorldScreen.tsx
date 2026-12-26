@@ -7,12 +7,16 @@
  *   welche Karte   der Widok aus der Adresse; sonst die Teilwelt der Klasse, die dieser Tab gerade führt; sonst die Weltkarte der Baza
  *   oben          der Name, die anderen Weltkarten (die Teilwelten der Klassen), „Ustawienia widoku" (Wiedza → Schematy, für Autoren)
  *   Na żywo       jede laufende Stunde dieser Baza, wer sie führt, übernehmen, beenden, neu starten (`follow/LivePanel.tsx`)
+ *   der Eingang   (2026-12-26, owner: "clicking on the Weltkarte shouldn't open the world immediately, because after that I am not able
+ *                 to return to the workspace") — a calm card inside the workspace with ONE button that opens the map over the whole page;
+ *                 its ×, Esc and Back come back to this card. At once only for an address that names a thing in the world, or one opened
+ *                 from a page with its way back (`?z=`: × goes back to that page)
  *   die Karte     NUR HIER führt sie die Klasse (`hosting`): die Leiste „Na żywo", „Prowadzę / Uczę się", „Prowadź tutaj", „Zadaj"
  * </code>
  * In der Wiedza (Wpisy, Schematy → Sposoby wyświetlania) steht für eine Weltkarte nur ein Link hierher (`EntityList.tsx`).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
@@ -25,7 +29,9 @@ import { useRunRewards } from '../RewardsEditor';
 import { useCtx } from '../ui';
 import { readView } from '../views';
 import { WorldLandscape } from './WorldLandscape';
-import { MapFullLeave, MapStartsFull } from './mapCore';
+import { MapFullLeave, MapPartOf, MapStartsFull } from './mapCore';
+import { useFollowView } from '../follow/followView';
+import { StartCard } from './WorldStart';
 import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
 import { afterStageBack } from '../../ui/stage/stageStore';
 import { leaveTo } from '../leaveTo';
@@ -48,12 +54,19 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
     first says so in a painted frame („Układanie wież na wyspie"), then the map mounts and builds behind it.
   */
   const [mountMap, setMountMap] = useState(false);
+  /* 2026-12-26 — the map is open: asked for with the card's button, by the address (a thing, a page's way back), or led by a teacher. */
+  const { view: wantedView, focus } = readWorldTrail(trail);
+  const [asked, setAsked] = useState(() => focus !== null || backOf(typeof window === 'undefined' ? '' : window.location.hash) !== null);
+  const focusKey = focus === null ? '' : `${focus.kind}:${focus.id}`;
+  useEffect(() => { if (focusKey !== '') setAsked(true); }, [focusKey]);
+  const followed = useFollowView() !== null;
+  const open = asked || followed;
   useEffect(() => {
-    if (cards === null || mountMap) return undefined;
+    if (!open || cards === null || mountMap) return undefined;
     let tm = 0;
     const id = window.requestAnimationFrame(() => { tm = window.setTimeout(() => setMountMap(true), 0); });
     return () => { window.cancelAnimationFrame(id); window.clearTimeout(tm); };
-  }, [cards, mountMap]);
+  }, [open, cards, mountMap]);
   const loadingFacts = (map: 'wait' | 'busy'): LoadFacts => ({
     ...NO_FACTS, store: { loaded: true, opening: null, failed: null, entries: entriesOf(lib.store) },
     cards: cards !== null ? cards.length : cardsFailed ? 'failed' : 'busy', code: 'done', map, learner: learnerFactsOf(learnerStatus, learnerLoading, learner), offline
@@ -62,8 +75,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const { live } = useFollowLive();
   const views = lib.docs('view');
   const worlds = views.filter((d) => isWorldView(d.data));
-  /* 2026-12-22 (STAGE, W16) — the world's own address: the view and a thing in it (`…/swiat/<view>/wieza/<id>`). */
-  const { view: wantedView, focus } = readWorldTrail(trail);
+  /* 2026-12-22 (STAGE, W16) — the world's own address: the view and a thing in it (`…/swiat/<view>/wieza/<id>`), read above. */
   const wanted = wantedView ?? undefined;
   const liveHere = live !== null && live.libraryId.toLowerCase() === lib.libraryId.toLowerCase() ? live.areaId : null;
   const id = wanted !== undefined && views.some((d) => d.id === wanted) ? wanted : liveHere !== null ? classViewOf(lib, liveHere) : baseWorldViewOf(lib);
@@ -72,14 +84,19 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const rewards = useRunRewards();
   const world = doc !== undefined && isWorldView(doc.data);
   /*
-    2026-12-25 (Cogita package 4) — out of the world: to the Nauka of the base, or — opened from a page with its address as the way
-    back (`?z=`, „Ucz się" of a question of the Library) — back to exactly that page, once the stage's own step is out of the history.
+    2026-12-25 (Cogita package 4) — out of the world: opened from a page with its address as the way back (`?z=`, „Ucz się" of a question
+    of the Library) — back to exactly that page, once the stage's own step is out of the history. 2026-12-26 (owner) — else back to the
+    calm card of this tab, the hand on its button (it was: to the Nauka of the base).
   */
-  const leaveWorld = useMemo(() => () => {
+  const go = useRef<HTMLButtonElement | null>(null);
+  const [left, setLeft] = useState(0);
+  const leaveWorld = useCallback(() => {
     const back = backOf(window.location.hash);
-    if (back === null) { window.location.hash = href(); return; }
-    afterStageBack(() => leaveTo(back, back));
-  }, [href]);
+    if (back !== null) { afterStageBack(() => leaveTo(back, back)); return; }
+    setAsked(false);
+    setLeft((n) => n + 1);
+  }, []);
+  useEffect(() => { if (left > 0) go.current?.focus({ preventScroll: true }); }, [left]);
 
   return (
     <div className="cg cg-world-screen" data-world-screen={id ?? ''}>
@@ -108,18 +125,22 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
         <p className="wk-note" data-world-screen-not-world="">
           {t('cogitaWorld.screen.notWorld')} <a className="wk-link-btn" href={href('wpisy', 'widok', doc.id)}>{t('cogitaWorld.screen.inEntries')}</a>
         </p>
+      ) : !open ? (
+        <StartCard name={view.name} says={t('cogitaWorld.screen.startSays')} go={t('cogitaWorld.screen.start')} on={false} button={go} onGo={() => setAsked(true)} />
       ) : cards === null || !mountMap ? (
         /* 2026-12-19 — the questions are being made, or the map is about to be built: the world's loading layer. */
         <WorldLoading id={loadId} mode="inline" whose={whoseOf(learner)} facts={loadingFacts(cards === null ? 'wait' : 'busy')} retry={loadRetry} />
       ) : (
         /*
-          2026-12-22 (WORKBENCH-ORDER.md M5, STAGE) — the world opens on the stage at once (no question, no grey veil); ‹ from the map is
-          the one step out of the world (to the Nauka of the base).
+          2026-12-22 (WORKBENCH-ORDER.md M5, STAGE) — once asked for, the world opens on the stage (no grey veil); × on the map is the one
+          step out of the world (to the card above).
         */
         <MapStartsFull.Provider value>
           <MapFullLeave.Provider value={leaveWorld}>
-            <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId} focus={focus}
-              onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
+            <MapPartOf.Provider value={t('stage.backWorkspace')}>
+              <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId} focus={focus}
+                onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
+            </MapPartOf.Provider>
           </MapFullLeave.Provider>
         </MapStartsFull.Provider>
       )}

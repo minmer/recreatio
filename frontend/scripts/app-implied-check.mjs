@@ -5,7 +5,9 @@
  *   2. das Urteil: Schwelle 0,84 / 0,85; falsch oben → die Grundlage fällt von selbst zurück; eigene falsche Antwort schaltet das
  *      Thema aus, eine spätere richtige wieder an; "alwaysAsk"; „mindestens einmal richtig"; Stichprobe ≈ 10 %, fest je Termin;
  *   3. ohne Einstellung genau wie bisher (dieselbe Messung, keine neuen Felder); die Zeit bei 5 000 Karten / 50 000 Kanten;
- *   4. Wiederholung: mitgewusste Karten kommen nicht, ohne Einstellung schon; nach einem Fehler oben EINE Nachprüfung ('check');
+ *   4. Wiederholung: mitgewusste Karten kommen nicht, ohne Einstellung schon; nach einem Fehler oben EINE Nachprüfung ('check') —
+ *      2026-12-26 only from what the question itself names ("needs", "covers"), in a review only something already met; it can be
+ *      left out without a trace, and says why in the language of the screen;
  *      eine Stichprobe mit dem Grund 'spot'; der Spieler (`skipReason`);
  *   5. Einstufung von oben nach unten (an/aus, nie eine bestehende Gutschrift), der Turm „gekonnt durch das, was darauf aufbaut",
  *      die Wiederholung von der Karte nimmt Mitgewusstes nicht, die Einstufung zählt es wie Gekonntes;
@@ -31,7 +33,7 @@ export * from '${app}cogita/implied';
 export { gauge, impliedVerdict } from '${app}cogita/knowing';
 export { step, knownessAt } from '${app}cogita/knowness';
 export { prerequisiteGraph } from '${app}cogita/prerequisites';
-export { start, answer, readPlan } from '${app}cogita/revision';
+export { start, answer, skip, skippedIn, whyText, whyDetail, readPlan } from '${app}cogita/revision';
 export { skipReason, skipStep, questionsLeft } from '${app}cogita/flowAsk';
 export { readWorld } from '${app}cogita/worldmap/wmGraph';
 export { linesOf } from '${app}cogita/worldmap/wmLines';
@@ -227,18 +229,38 @@ const CHAIN = [dep('T1', 'T2'), dep('T2', 'T3'), dep('T3', 'T4')];
   const all = [A1, A2, A3, B];
   const marks = { a1: [{ at: NOW - MIN, correctness: 1 }], a2: [{ at: NOW - MIN, correctness: 1 }], a3: [{ at: NOW - MIN, correctness: 1 }], b: [{ at: NOW - 20 * MIN, correctness: 1 }] };
   const deps = [dep('T1', 'T2')];
-  const begin = (plan, implied) => M.start({ plan: M.readPlan(plan, { mode: 'temporal' }), all, marks: (k) => marks[k] ?? [], deps, now: NOW, seed: 's', implied });
+  /* what a1's question names itself; the others name nothing */
+  const names = (c) => (c.key === 'a1' ? M.namedBasics({ needs: ['T1'] }) : []);
+  const begin = (plan, implied, more = {}) => M.start({ plan: M.readPlan(plan, { mode: 'temporal' }), all, marks: (k) => marks[k] ?? [], deps, now: NOW, seed: 's', implied, names, ...more });
   const withOff = begin(all, null);
   const withOn = begin(all, SET);
   check('review without the setting: the base card (due, 88 %) is in the stack and asked first', [withOff.active.includes('b'), withOff.current], [true, 'b']);
   check('review with the setting: the implied-known base card is not picked', [withOn.active.includes('b'), withOn.current !== 'b'], [false, true]);
   const s0 = begin([A1], SET);
   const s1 = M.answer(s0, 0, NOW + 1000).session;
-  check('wrong answer above in a review: next comes ONE card of the directly required topic, reason "check"', [s0.current, s1.current, s1.why?.reason], ['a1', 'b', 'check']);
+  check('wrong answer above in a review: next comes ONE card of what the question itself names, reason "check"', [s0.current, s1.current, s1.why?.reason], ['a1', 'b', 'check']);
   const s2 = M.answer(s1, 1, NOW + 2000).session;
   check('the check is one per wrong answer: after it, no further check', s2.why?.reason !== 'check', true);
   const sNo = M.answer(begin([A1], null), 0, NOW + 1000).session;
   check('without the setting a wrong answer queues no check', sNo.current === 'b', false);
+  /* 2026-12-26 (owner): only what the question names itself, never the prerequisites of its topic */
+  check('namedBasics: "needs" and "covers", each once, no link into another base, nothing from nothing',
+    [M.namedBasics({ needs: ['T1', { value: 'T9' }, '@@other:@x'], covers: ['b', 'T1'], about: ['T2'] }), M.namedBasics({ about: ['T2'] }), M.namedBasics(null)], [['T1', 'T9', 'b'], [], []]);
+  const stateOf = (known) => (k) => (known.includes(k) ? learning() : null);
+  const pick = (named, known, opts) => M.checkCardFor(A1, named, all, stateOf(known), NOW, opts)?.key ?? null;
+  check('checkCardFor: nothing named → nothing; the topic of "needs"; the very question of "covers"; its own topic never', [pick([], ['b']), pick(['T1'], ['b']), pick(['a3'], ['a2', 'a3']), pick(['T2', 'a1'], ['a2'])], [null, 'b', 'a3', null]);
+  check('checkCardFor: on a path a question never asked may come; with metOnly (a review) never', [pick(['T1'], []), pick(['T1'], [], { metOnly: true })], ['b', null]);
+  const plain = M.answer(begin([A1], SET, { names: () => [] }), 0, NOW + 1000).session;
+  const noNames = M.answer(begin([A1], SET, { names: undefined }), 0, NOW + 1000).session;
+  check('review: a question that names nothing brings no extra question, although its topic has a prerequisite', [plain.why?.reason === 'check', plain.current === 'b', noNames.why?.reason === 'check'], [false, false, false]);
+  const unmet = M.answer(begin([A1], SET, { marks: (k) => (k === 'b' ? [] : marks[k] ?? []) }), 0, NOW + 1000).session;
+  check('review: never an extra question about something not met yet', [unmet.why?.reason === 'check', unmet.current === 'b'], [false, false]);
+  /* "Continue without this question" */
+  const out = M.skip(s1, NOW + 2000);
+  check('leaving the extra question out: no answer, no state, no step, not counted as skipped, no second one', [out.current === 'b', out.why?.reason === 'check', out.step, out.states.has('b'), out.states.size, M.skippedIn(out), out.dropped?.size ?? 0], [false, false, s1.step, false, s1.states.size, 0, 0]);
+  /* the reason speaks the language of the screen, not of the app (here Polish) */
+  const whyLangs = ['en', 'de', 'pl'].map((l) => [M.whyText(s1.why, NOW, l), M.whyDetail(s1.why, NOW, l).slice(0, 12)]);
+  check('the reason of an extra question in the language of the screen', whyLangs, [['Extra question — on what the wrong answer builds on', 'The last ans'], ['Zusatzfrage — zu dem, worauf die falsche Antwort aufbaut', 'Die letzte A'], ['Dodatkowe pytanie — o to, na czym buduje zła odpowiedź', 'Ostatnia odp']]);
   /* Eine Stichprobe: eine Grundlage, deren Wurf unter 10 % liegt. */
   const spotState = M.step(null, { at: NOW - 20 * MIN, correctness: 1 });
   let spotKey = '';

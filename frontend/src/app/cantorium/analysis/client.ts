@@ -8,8 +8,10 @@
  *   takeAudio(store, takeId)                     the take's samples and waveform peaks (decoded in the worker, kept on the page);
  *   takeScores / autoCompOf / ensembleOf / alignToGuide / freeTargets   the session's computations across analyses (in the worker).
  *
- * A queue: one take is analysed at a time, and a take asked twice is analysed once. `cancelAnalyses()` (leaving a screen) drops what
- * waits and stops the one running. What a take is analysed against — the score's voice in session time, the beats, A4, the
+ *   analysisQueue / subscribeQueue / analyseFirst                    what runs and waits, for the eye; the take on screen first.
+ *
+ * A queue: one take is analysed at a time, and a take asked twice is analysed once. Leaving a screen drops what waits for it; the one
+ * running goes on and is kept. What a take is analysed against — the score's voice in session time, the beats, A4, the
  * thresholds — is read from its session (`inputs.ts`; the score file parsed once per file). A neural pitch tracker is fused with
  * pYIN only when one is allowed and installed on this device (`models/`): SwiftF0 without WebGPU (≈ 2–4 s per minute), the
  * offline choice (FCPE …) with WebGPU; anything failing there leaves pYIN alone. The same holds for lyrics option A (the MMS aligner,
@@ -31,7 +33,7 @@ import { loadAnalysis, saveAnalysis } from '../store/analysisCache';
 import { mustGet, refOf, studioIndex } from '../store/docs';
 import type { Comp, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
 import { loadScoreFile } from '../store/sessions';
-import { Channel, ChannelStopped } from './channel';
+import { Channel } from './channel';
 import { beatsOf, targetsOf, thresholdsOf } from './inputs';
 import type { Peaks } from './peaks';
 import type { AnalysisJob, AnalysisReply, AnalyseParams, HeldTake } from './protocol';
@@ -158,12 +160,13 @@ function offerBetter(task: 'f0' | 'align', used: ModelId | null, role?: 'live' |
 const hasWebGpu = (): boolean => typeof navigator !== 'undefined' && 'gpu' in navigator && (navigator as { gpu?: unknown }).gpu !== undefined;
 
 /** A neural pitch track to fuse with pYIN, when a model is allowed and installed here; `null` otherwise or when it fails. */
-async function neuralTrack(audio: Float32Array, sr: number, a4: number): Promise<F0Track | null> {
+async function neuralTrack(audio: Float32Array, sr: number, a4: number, onStart: (model: string) => void): Promise<F0Track | null> {
   try {
     const role = hasWebGpu() ? 'offline' : 'live';
     const m = pickModel('f0', readSettings(), await installedModels(), role);
     offerBetter('f0', m?.id ?? null, role);
     if (m === null) return null;
+    onStart(m.name);
     return (await trackF0Model(m.id, audio, sr, a4)).track;
   } catch {
     return null;
@@ -172,7 +175,7 @@ async function neuralTrack(audio: Float32Array, sr: number, a4: number): Promise
 
 /** Lyrics option A: the vowel onsets of the take's syllables (MMS aligner), when it is allowed and installed here; `null` otherwise
  *  or when it fails — option B (the frame classes) then stands alone. */
-async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParams): Promise<LyricVowel[] | null> {
+async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParams, onStart: (model: string) => void): Promise<LyricVowel[] | null> {
   try {
     const m = pickModel('align', readSettings(), await installedModels());
     offerBetter('align', m?.id ?? null);
@@ -181,6 +184,7 @@ async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParam
     const sung = params.targets.filter((t) => t.unpitched !== true && t.lyric !== undefined && t.lyric.trim() !== ''
       && t.end > params.offset - 0.5 && t.start < params.offset + length + 0.5);
     if (sung.length === 0) return null;
+    onStart(m.name);
     const r = await alignLyricsModel(audio, sr, sung.map((t) => t.lyric!));
     if (r === null) return null;
     const out: LyricVowel[] = [];
@@ -197,9 +201,10 @@ async function lyricVowels(audio: Float32Array, sr: number, params: AnalyseParam
 /* -- the queue ------------------------------------------------------------------------------------------------------------------ */
 
 interface AnalyseTakeOptions {
-  /** The stage that just ended (`pyin`, `features`, … `suggest`, and `decode` / `model` / `save` around them) and the share done. */
+  /** What is being worked on now (`cantoriumEdit.stage.<stage>`: `decode`, `model`, `lyrics`, the pipeline's stages, `save`, `done`) and
+   *  the share of the whole run done. A listener that joins a running analysis is told at once where it is. */
   readonly onProgress?: (stage: string, fraction: number) => void;
-  /** Stop waiting (the analysis itself stops when no one waits for it any more). */
+  /** Stop waiting: an analysis that has not started and that no one else waits for is dropped; one that runs goes on and is kept. */
   readonly signal?: AbortSignal;
   /** Analyse even when the cache is current. */
   readonly force?: boolean;
@@ -213,16 +218,58 @@ interface Job {
   readonly models: boolean;
   readonly listeners: Set<(stage: string, fraction: number) => void>;
   waiters: number;
-  running: boolean;
-  cancelled: boolean;
+  now: AnalysisNow | null;
   readonly promise: Promise<TakeAnalysis>;
   resolve: (a: TakeAnalysis) => void;
   reject: (e: unknown) => void;
 }
 
+/** The analysis running now, as the editor's overview shows it. */
+export interface AnalysisNow {
+  readonly takeId: string;
+  readonly stage: string;
+  readonly fraction: number;
+  /** The neural model working in this stage (its proper name), if one is. */
+  readonly model: string | null;
+  /** When the analysis of this take began and when this stage did (`Date.now()`). */
+  readonly startedAt: number;
+  readonly since: number;
+}
+
+export interface AnalysisQueue {
+  readonly running: AnalysisNow | null;
+  /** The takes that wait, in the order they will run. */
+  readonly waiting: readonly string[];
+}
+
 const queue: Job[] = [];
 const jobs = new Map<string, Job>();
 let runningJob: Job | null = null;
+
+let queueView: AnalysisQueue = { running: null, waiting: [] };
+const queueListeners = new Set<() => void>();
+function queueChanged(): void {
+  queueView = { running: runningJob?.now ?? null, waiting: inOrder().map((j) => j.takeId) };
+  for (const fn of [...queueListeners]) fn();
+}
+
+/** What is analysed now and what waits (a stable object between changes). */
+export const analysisQueue = (): AnalysisQueue => queueView;
+
+export function subscribeQueue(fn: () => void): () => void {
+  queueListeners.add(fn);
+  return () => { queueListeners.delete(fn); };
+}
+
+/** The take to analyse before the others that wait (the take on screen), whenever it comes into the queue. */
+let firstTake: string | null = null;
+export function analyseFirst(takeId: string): void {
+  firstTake = takeId;
+  queueChanged();
+}
+
+/** The queue in the order it will run. */
+const inOrder = (): Job[] => [...queue.filter((j) => j.takeId === firstTake), ...queue.filter((j) => j.takeId !== firstTake)];
 
 /** Analyses of this tab by take id (the store's cache holds them sealed; this keeps them at hand). */
 const PAGE_KEPT = 32;
@@ -237,29 +284,41 @@ class AnalysisCancelled extends Error {
   constructor() { super('cantorium: analysis cancelled'); }
 }
 
+/** The pipeline says which stage ended (`dsp/pipeline.ts`); shown is the one worked on now: the next. */
+const PIPELINE = ['pyin', 'features', 'hits', 'align', 'fuse', 'realign', 'decompose', 'key', 'measure', 'suggest'];
+const afterStage = (ended: string): string => PIPELINE[PIPELINE.indexOf(ended) + 1] ?? 'save';
+
+function say(job: Job, stage: string, fraction: number, model: string | null = null): void {
+  const t = Date.now(), before = job.now;
+  const same = before !== null && before.stage === stage && before.model === model;
+  job.now = { takeId: job.takeId, stage, fraction, model, startedAt: before?.startedAt ?? t, since: same ? before.since : t };
+  for (const l of [...job.listeners]) l(stage, fraction);
+  queueChanged();
+}
+
 async function runJob(job: Job): Promise<TakeAnalysis> {
-  const say = (stage: string, fraction: number) => { for (const l of job.listeners) l(stage, fraction); };
+  say(job, 'decode', 0.02);
   const c = contextOf(job.store, job.takeId);
   const params = await paramsOf(job.store, c);
-  say('decode', 0.02);
   const opened = await openInWorker(job.store, job.takeId, c.take);
   let extra: F0Track[] = [];
   let lyrics: LyricVowel[] | null = null;
   if (job.models) {
-    say('model', 0.04);
-    const t = await neuralTrack(opened.audio, opened.sr, params.a4);
+    const t = await neuralTrack(opened.audio, opened.sr, params.a4, (model) => say(job, 'model', 0.03, model));
     if (t !== null) extra = [t];
-    lyrics = await lyricVowels(opened.audio, opened.sr, params);
+    lyrics = await lyricVowels(opened.audio, opened.sr, params, (model) => say(job, 'lyrics', 0.04, model));
   }
-  if (job.cancelled) throw new AnalysisCancelled();
+  say(job, 'pyin', 0.05);
   const ask = () => channel.ask({ op: 'analyse', key: job.takeId, params, extra, ...(lyrics === null ? {} : { lyrics }) }, [], (r) => {
-    if (r.stage !== undefined && r.fraction !== undefined) say(r.stage, 0.05 + 0.9 * r.fraction);
+    if (r.stage !== undefined && r.fraction !== undefined) say(job, afterStage(r.stage), 0.05 + 0.9 * r.fraction);
   });
   let r = await ask();
   if (r.notOpen === true) { await openInWorker(job.store, job.takeId, c.take); r = await ask(); }
   if (r.analysis === undefined) throw new Error('cantorium: no analysis');
   const analysis = r.analysis;
-  say('save', 0.97);
+  /* The take was moved meanwhile: its notes meet the written ones elsewhere now. */
+  if (!placedAt(analysis, contextOf(job.store, job.takeId).take)) return runJob(job);
+  say(job, 'save', 0.97);
   let file = `mem:${c.take.file.file}`;
   try {
     const saved = await saveAnalysis(job.store, job.takeId, analysis);
@@ -268,20 +327,20 @@ async function runJob(job: Job): Promise<TakeAnalysis> {
     /* Read-only studio or offline: the analysis stays in this tab and is made again next time. */
   }
   rememberAnalysis(job.takeId, file, analysis);
-  say('done', 1);
+  say(job, 'done', 1);
   return analysis;
 }
 
 async function pump(): Promise<void> {
   if (runningJob !== null) return;
-  const job = queue.shift();
-  if (job === undefined) return;
+  const job = inOrder()[0];
+  if (job === undefined) { queueChanged(); return; }
+  queue.splice(queue.indexOf(job), 1);
   runningJob = job;
-  job.running = true;
   try {
     job.resolve(await runJob(job));
   } catch (e) {
-    job.reject(e instanceof ChannelStopped && job.cancelled ? new AnalysisCancelled() : e);
+    job.reject(e);
   } finally {
     jobs.delete(job.takeId);
     runningJob = null;
@@ -294,14 +353,20 @@ function enqueue(store: LibraryStore, takeId: string, options: AnalyseTakeOption
   if (job === undefined) {
     let resolve!: (a: TakeAnalysis) => void, reject!: (e: unknown) => void;
     const promise = new Promise<TakeAnalysis>((res, rej) => { resolve = res; reject = rej; });
-    job = { takeId, store, models: options.models ?? true, listeners: new Set(), waiters: 0, running: false, cancelled: false, promise, resolve, reject };
+    /* A failure no one waits for any more is not an error of the page. */
+    promise.catch(() => undefined);
+    job = { takeId, store, models: options.models ?? true, listeners: new Set(), waiters: 0, now: null, promise, resolve, reject };
     jobs.set(takeId, job);
     queue.push(job);
+    queueChanged();
   }
   const j = job;
   j.waiters += 1;
   const listen = options.onProgress;
-  if (listen !== undefined) j.listeners.add(listen);
+  if (listen !== undefined) {
+    j.listeners.add(listen);
+    if (j.now !== null) listen(j.now.stage, j.now.fraction);
+  }
   void pump();
   if (options.signal === undefined) return j.promise;
   const signal = options.signal;
@@ -309,7 +374,7 @@ function enqueue(store: LibraryStore, takeId: string, options: AnalyseTakeOption
     const onAbort = () => {
       if (listen !== undefined) j.listeners.delete(listen);
       j.waiters -= 1;
-      if (j.waiters <= 0) cancelJob(j);
+      if (j.waiters <= 0) dropWaiting(j);
       reject(new AnalysisCancelled());
     };
     if (signal.aborted) { onAbort(); return; }
@@ -318,11 +383,15 @@ function enqueue(store: LibraryStore, takeId: string, options: AnalyseTakeOption
   });
 }
 
-function cancelJob(job: Job): void {
-  job.cancelled = true;
+/** No one waits for this analysis any more: it leaves the queue. One that runs already goes on (its result is kept, and a screen
+ *  opened again finds it as far as it is — minutes of a neural model are not thrown away). */
+function dropWaiting(job: Job): void {
   const i = queue.indexOf(job);
-  if (i >= 0) { queue.splice(i, 1); jobs.delete(job.takeId); job.reject(new AnalysisCancelled()); return; }
-  if (job.running) channel.restart();
+  if (i < 0) return;
+  queue.splice(i, 1);
+  jobs.delete(job.takeId);
+  job.reject(new AnalysisCancelled());
+  queueChanged();
 }
 
 /**

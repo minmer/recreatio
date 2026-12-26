@@ -124,7 +124,10 @@
     "guardian": "ein Wächter des Wissens: Auf jedem Turm hier, der noch nicht dir gehört, steht einer",
     "lights": "die Punkte über seinem Kopf: ein hellroter für jede Frage, die noch fehlt, ein hellgrüner für jede, die du kannst",
     "talkBubble": "eine Sprechblase über einer Person: Du kannst jetzt mit ihr reden",
-    "talkLock": "ein kleines Schloss über einer Person: Sie stellt zuerst ein paar Fragen"
+    "talkLock": "ein kleines Schloss über einer Person: Sie stellt zuerst ein paar Fragen",
+    "building": "Haus auf einem Platz — ein Labor: Dort baust du und probierst aus. Es wächst mit jeder gelösten Aufgabe; Schloss: nötige Türme fehlen noch",
+    "gate": "Bogen — das Tor einer Geschichte: Hier beginnt die Geschichte dieser Farbe; Schloss: Du weißt noch nicht, was sie braucht",
+    "board": "Tafel — die Lektion einer Klasse"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -326,7 +329,9 @@
     "attack": "Herausfordern",
     "more": "Mehr",
     "back": "Zurück",
-    "endingWaits": "Das Ende wartet auf: {list}"
+    "endingWaits": "Das Ende wartet auf: {list}",
+    "resume": "Dort weitermachen",
+    "fromStart": "Von Anfang an"
   },
   "step": {
     "question": "Die Frage",
@@ -427,6 +432,18 @@
     "edge": "Zum Haus",
     "wayNext": "Dein Weg: {target} · als Nächstes: {step}",
     "wayOther": "Dein Weg: {target}",
-    "wayStep": "als Nächstes: {step}"
+    "wayStep": "als Nächstes: {step}",
+    "all": "Alles, was jetzt geht",
+    "less": "Weniger zeigen",
+    "group": {
+      "listen": "Zum Hören",
+      "learn": "Zum Lernen",
+      "labs": "Labore",
+      "repeat": "Wiederholung"
+    },
+    "rest": {
+      "one": "noch {count}",
+      "other": "noch {count}"
+    }
   }
 }

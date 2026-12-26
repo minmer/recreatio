@@ -56,12 +56,12 @@ import { membersOf, mergeMarks } from './variants';
 import { retryVariant } from './story/retryVariant';
 import type { Mark } from './knowness';
 import { askedCardOf, cardKnow, cardsInFlow, flowKnowness, isKnown, pickSpacer, questionsLeft, skipReason, skipStep, type MarksOf } from './flowAsk';
-import { checkCardFor, impliedOfBase } from './implied';
+import { checkCardFor, impliedOfBase, namedBasics } from './implied';
 import { impliedVerdict, type Gauge } from './knowing';
 import { baseLang, words, type Lang } from './lang';
 import { cardsAbout } from './prerequisites';
 import { conditionText, holds, readCondition, type Facts, type FlowFacts } from './logic';
-import { adaptiveOf, answerSignals, isAdaptive, isRemedialNode, type AnswerInput as StepAnswer } from './adaptive';
+import { adaptiveOf, answerSignals, isAdaptive, isRemedialNode, remedialSteps, type AnswerInput as StepAnswer } from './adaptive';
 import { publicEntity, type PublicEntity } from './publish';
 import { slideText } from './slideText';
 import { PlacementStep } from './worldmap/PlacementStep';
@@ -595,8 +595,11 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const [lastAsked, setLastAsked] = useState<{ readonly key: string; readonly wrong: boolean } | null>(null);
   const [spacerDone, setSpacerDone] = useState<string | null>(null);
   /* Eine neue Erzählung: ihr eigener Zähler. */
-  /* 2026-12-04 (Mitgewusst) — nach einer falschen Antwort oben: EINE Karte eines direkt verlangten Themas, vor der nächsten Frage. */
+  /* 2026-12-04 (Mitgewusst) — nach einer falschen Antwort oben: EINE Karte dessen, was die Frage selbst nennt ("needs", "covers"; 2026-12-26), vor der nächsten Frage. */
   const [impliedCheck, setImpliedCheck] = useState<Card | null>(null);
+  /* 2026-12-26 (owner) — the questions of the help after a wrong answer: extra questions, they never move the bar (`barAt`: where it stands). */
+  const helpSteps = useMemo(() => remedialSteps(running.graph, running.start), [running]);
+  const barAt = useRef<{ readonly flow: string; readonly share: number }>({ flow: '', share: 0 });
   useEffect(() => { setAskedHere(0); setLastAsked(null); setSpacerDone(null); setImpliedCheck(null); }, [running.id]);
   /*
     2026-12-13 (S19) — EINE FRAGE NIE ZWEIMAL GLEICH (in einem Odcinek): kommt der Lauf zu einem Frageschritt zurück, den er schon
@@ -1518,14 +1521,26 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           zählt nie — keine Antwort im Fortschritt, keine Kenntnis, Stufe oder Wiederholung. Das steht vor und nach der Antwort da.
         */
         const predicting = isPredict(current) && spacer === null && checkNow === null;
+        /*
+          2026-12-26 (owner) — AN EXTRA QUESTION: the check of what a wrong answer builds on, or a question of the help. It says so, does not
+          move the bar, and can be left out: nothing is recorded, no knowness changes; the path goes on as after a right answer.
+        */
+        const helping = checkNow === null && spacer === null && helpSteps.has(current.id);
+        const extra = checkNow !== null || helping;
+        if (!extra) barAt.current = { flow: running.id, share: askedHere / Math.max(1, askedHere + left) };
+        const share = barAt.current.flow === running.id ? barAt.current.share : 0;
+        const leaveOut = !extra || lesson !== undefined ? undefined
+          : checkNow !== null ? () => { setImpliedCheck(null); setSpacerDone(card.key); setAnsweredOn(null); }
+          : () => { setAnsweredOn(null); go(running.graph.edges.some((e) => e.from === current.id && e.out === 'right') ? 'right' : 'wrong'); };
         return (
           <>
             {predicting && <p className="cg-flow-predict" role="note" data-flow-predict={answeredOn === null ? 'before' : 'after'}>{answeredOn === null ? W.predictBefore : W.predictAfter}</p>}
             {retrying && <p className="cg-muted cg-flow-remedial" data-flow-retry={state.tries?.[current.id] ?? 0}>{t('cogitaLearnPath.flow.retry')}</p>}
             {!retrying && isRemedialNode(current) && <p className="cg-muted cg-flow-remedial" data-flow-remedial="check">{t('cogitaLearnPath.flow.remedialCheck')}</p>}
             {checkNow !== null && <p className="cg-muted cg-flow-remedial" data-flow-implied-check={checkNow.key}>{W.impliedCheck}</p>}
-            <AskHead W={W} left={left} done={askedHere} card={shown} spacer={spacer !== null} check={checkNow !== null} implied={impliedHere} marks={marksOf} topic={(id) => content.label?.(id) ?? content.entity(id)?.label ?? id} story={running.name} />
+            <AskHead W={W} left={left} share={share} extra={extra} card={shown} spacer={spacer !== null} check={checkNow !== null} implied={impliedHere} marks={marksOf} topic={(id) => content.label?.(id) ?? content.entity(id)?.label ?? id} story={running.name} />
             <CardFace key={`${shown.key}:${checkNow !== null ? 'c' : spacer !== null ? 's' : 'q'}:${visit}`} card={shown} lang={W.lang} {...(cg === null ? {} : { lib: cg.lib })} stats={statsOf(shown)}
+              {...(leaveOut === undefined ? {} : { onSkip: leaveOut, skipExtra: true })}
               onAnswered={(outcome, given, ms) => {
                 /* 2026-12-04 (Mitgewusst) — die Nachprüfung zählt wie jede Antwort (sie ist eine echte Frage der Grundlage). */
                 if (checkNow !== null) { learner?.record(shown, outcome.correctness, { via: running.id }); setAnsweredOn({ step: `check:${current.id}`, correct: outcome.correct }); return; }
@@ -1552,13 +1567,16 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 lastAnswer.current = { card, outcome, given };
                 setAnsweredOn({ step: current.id, correct: outcome.correct });
                 if (!predicting) {
-                  setAskedHere((n) => n + 1);
+                  if (!helping) setAskedHere((n) => n + 1);
                   setLastAsked({ key: card.key, wrong: !outcome.correct });
                   askedInRun.current.add(card.key);
-                  /* 2026-12-04 (Mitgewusst) — falsch oben straft die Grundlage nicht: EINE Frage eines direkt verlangten Themas prüft sie. */
+                  /*
+                    2026-12-04 (Mitgewusst) — falsch oben straft die Grundlage nicht: EINE Frage prüft sie. 2026-12-26 (owner) — only if the
+                    question itself names what it builds on, and only from there; otherwise nothing (the help is enough).
+                  */
                   if (!outcome.correct && impliedG !== null && content.cards !== undefined) {
-                    setImpliedCheck(checkCardFor(card, content.cards, (key) => impliedG.states.get(key) ?? null, impliedG.graph, Date.now()));
-                  }
+                    setImpliedCheck(checkCardFor(card, namedBasics(content.questionData?.(card.question)), content.cards, (key) => impliedG.states.get(key) ?? null, Date.now()));
+                  } else if (impliedCheck?.key === card.key) setImpliedCheck(null);
                 }
               }}
               onNext={afterAnswer} />
@@ -2007,13 +2025,16 @@ function chaptersOf(kept: readonly string[] | undefined): FlowState['chapters'] 
 }
 
 /**
- * 2026-11-04 (Prompt 10) — ÜBER JEDER FRAGE: wie viele noch kommen (nur die, die wirklich gefragt werden), ein dünner Balken,
- * und eine leise Zeile — woher die Frage kommt (Thema, Erzählung) und warum sie jetzt kommt; ein Tippen zeigt mehr.
+ * 2026-11-04 (Prompt 10) — ÜBER JEDER FRAGE: ein dünner Balken (2026-12-26, owner: no number; `left` stays an attribute only; an
+ * extra question says "extra question" and the bar stands still), und eine leise Zeile — woher die Frage kommt (Thema, Erzählung) und warum sie jetzt kommt; ein Tippen zeigt mehr.
  */
-function AskHead({ W, left, done, card, spacer, check = false, implied = 0, marks, topic, story }: {
+function AskHead({ W, left, share, extra, card, spacer, check = false, implied = 0, marks, topic, story }: {
   W: ReturnType<typeof words>;
   left: number;
-  done: number;
+  /** How far the path is (0–1). */
+  share: number;
+  /** 2026-12-26 — an extra question: labelled, it does not count on the path. */
+  extra: boolean;
   card: Card;
   spacer: boolean;
   /** 2026-12-04 (Mitgewusst) — eine Nachprüfung nach einem Fehler oben; wie viele Fragen dieser Erzählung mitgewusst übersprungen werden. */
@@ -2033,12 +2054,12 @@ function AskHead({ W, left, done, card, spacer, check = false, implied = 0, mark
     : marks !== null && isKnown(card, marks) ? W.whyKnown(pct) : k < 0.1 ? W.whyForgotten : W.whyDue(pct);
   const about = (card.about ?? []).filter(Boolean);
   const where = [about.length > 0 ? `${W.topicIs}: ${topic(about[0])}` : '', story !== undefined && story !== '' ? `${W.storyIs}: ${story}` : ''].filter(Boolean).join(' · ');
-  const total = Math.max(1, done + left);
+  const pathPct = Math.round(share * 100);
   return (
-    <div className="cg-askhead" data-ask-left={left} data-ask-spacer={spacer ? '1' : '0'}>
+    <div className="cg-askhead" data-ask-left={left} data-ask-extra={extra ? '1' : '0'} data-ask-spacer={spacer ? '1' : '0'}>
       <div className="cg-askhead-row">
-        <strong data-ask-counter="">{W.left(left)}</strong>
-        <span className="cg-askhead-bar" aria-hidden><i data-ask-share={(done / total).toFixed(2)} ref={(el) => { if (el !== null) el.style.width = `${Math.round((done / total) * 100)}%`; }} /></span>
+        {extra && <span className="cg-tag" data-ask-extra-label="">{W.extraQuestion}</span>}
+        <span className="cg-askhead-bar" role="progressbar" aria-label={W.pathProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pathPct}><i data-ask-share={share.toFixed(2)} ref={(el) => { if (el !== null) el.style.width = `${pathPct}%`; }} /></span>
       </div>
       <button type="button" className="cg-askhead-why" onClick={() => setMore(!more)} aria-expanded={more} data-ask-why={spacer ? 'spacer' : ''} data-ask-story={story ?? ''}>
         {where !== '' ? `${where} · ` : ''}{why}

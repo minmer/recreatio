@@ -384,6 +384,9 @@ export interface BenchObject {
   layers(): readonly { readonly id: string; readonly label: string }[];
   /** The members of the bench's groups in this object (its marks), with their fields. */
   members(): readonly BenchMember[];
+  /** 2026-12-26 — the pieces the learner marked and gave no group, as addresses (a verdict says "Right place, group missing").
+   *  Optional: an object whose marks always have a group gives none. */
+  loose?(): readonly Address[];
   /** 2026-12-22 (FRAME, WB-FRAME-24) — the links the learner drew, both ends as addresses (in this object or across), for a verdict's
    *  `linked(a, b, kind)` and the answer. Optional: an object without links gives none. */
   links?(): readonly { readonly kind: string; readonly a: Address; readonly b: Address; /** 2026-12-24 (SCREEN §8) — the link's own address. */ readonly at?: Address }[];

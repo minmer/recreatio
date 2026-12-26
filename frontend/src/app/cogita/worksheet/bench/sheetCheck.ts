@@ -116,7 +116,8 @@ export function partGoals(part: SheetPart, now: Judgement | null, checked: Judge
   return shown.filter((s) => s.line.level !== 'never' || s.verdict === 'wrong').map((s, i) => ({
     id: `${part.id}|${s.line.id}`,
     label: s.line.label !== '' ? s.line.label : part.lines.length === 1 && words.whole !== '' ? words.whole : words.line(i + 1),
-    verdict: s.verdict, ...(s.stale ? { grey: true } : {}), ...(s.line.level === 'bonus' ? { bonus: true } : {})
+    verdict: s.verdict, ...(s.stale ? { grey: true } : {}), ...(s.line.level === 'bonus' ? { bonus: true } : {}),
+    ...(s.stray === null ? {} : { stray: s.stray })
   }));
 }
 

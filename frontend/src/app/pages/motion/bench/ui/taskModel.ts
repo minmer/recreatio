@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 
 import type { Verdict } from '../benchTypes';
+import type { Stray } from '../verdict';
 
 export interface TaskLineGoal {
   readonly id: string;
@@ -16,6 +17,8 @@ export interface TaskLineGoal {
   /** Changed since the last check: the line is grey, never an old ✓. */
   readonly grey?: boolean;
   readonly bonus?: boolean;
+  /** 2026-12-26 — "Right place, group missing / wrong group": said under the line, why it is not met although something is there. */
+  readonly stray?: Stray;
 }
 
 /** What can be done with one task from its unfolded row — only what applies is given. */

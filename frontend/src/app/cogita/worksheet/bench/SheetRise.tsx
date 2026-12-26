@@ -9,6 +9,7 @@
  *   read       a task to read: its texts, then "read"
  *   said       what the last Check found (what is right first, then the one thing to look at); after several Checks without
  *              progress the first step of help is offered quietly
+ *   done       a task was just finished: the sign, and what can be done now (`DoneRise.tsx`)
  *   help       the steps of help (§9.4): the place, a search, a hint (also as a way to the tower and back), show me
  *   resource / method / notebook / result     the shelf's materials, methods, the notebook (with the calculator) and the deliverable
  * </code>
@@ -39,6 +40,7 @@ import type { RunCtx } from '../run/TaskRun';
 import { itemLog, type ItemLog } from '../run/taskRunModel';
 import type { HelpStep } from './benchSheet';
 import { taskQuestions } from './benchSheet';
+import { DoneRise, type DoneNext } from './DoneRise';
 import { RiseFrame } from './RiseFrame';
 import { numbersIn } from './sheetCheck';
 import { TaskContentTexts } from './TaskTexts';
@@ -49,6 +51,7 @@ export type Rise =
   | { readonly kind: 'write' }
   | { readonly kind: 'read' }
   | { readonly kind: 'said' }
+  | { readonly kind: 'done' }
   | { readonly kind: 'help' }
   | { readonly kind: 'teach' }
   | { readonly kind: 'resource'; readonly id: string }
@@ -71,7 +74,7 @@ export function nextQuestion(p: WsTaskPlan, log: ReadonlyMap<string, ItemLog>): 
 }
 
 /** F6 — THE QUESTIONS OF A TASK, one at a time; the answer goes into the learner's place at once (`onAnswer`). */
-function QuestionsRise({ ctx, task, onAnswer, onClose }: { readonly ctx: RunCtx; readonly task: WsTaskPlan; readonly onAnswer: (item: QuestionItem, answer: ContextAnswer) => void; readonly onClose: () => void }) {
+function QuestionsRise({ ctx, task, after, onAnswer, onClose }: { readonly ctx: RunCtx; readonly task: WsTaskPlan; /** The task is done: what stands here after its last answer. */ readonly after: DoneNext | null; readonly onAnswer: (item: QuestionItem, answer: ContextAnswer) => void; readonly onClose: () => void }) {
   const t = useT();
   const { lib } = useCtx();
   const [held, setHeld] = useState<string | null>(null);
@@ -81,6 +84,8 @@ function QuestionsRise({ ctx, task, onAnswer, onClose }: { readonly ctx: RunCtx;
   const now = held === null ? nextQuestion(task, log) : asked.find((c) => c.key === held) ?? null;
   const n = now === null ? asked.length : asked.indexOf(now) + 1;
   const via = contextVia('worksheet', ctx.whole.ws.id);
+  /* answered just now (never on opening a finished task's questions again) */
+  if (now === null && round > 0 && after !== null) return <DoneRise next={after} onClose={onClose} />;
   return (
     <RiseFrame title={t('cogitaWorksheet.bench.questions', { n, count: asked.length })} onClose={onClose} what="questions"
       head={asked.length > 1 && (
@@ -245,6 +250,8 @@ export interface SheetRiseProps {
   readonly written: string;
   readonly onWrite: (text: string) => void;
   readonly onRead: () => void;
+  /** The task shown is done: its sign and what comes now (`null`: it is not done). */
+  readonly after: DoneNext | null;
   /* the last Check */
   readonly message: CheckMessage | null;
   readonly cards: readonly CardSaid[];
@@ -286,11 +293,13 @@ export function SheetRise(p: SheetRiseProps) {
         </RiseFrame>
       );
     case 'questions':
-      return task === null ? null : <QuestionsRise key={task.id} ctx={ctx} task={task} onAnswer={p.onAnswer} onClose={onClose} />;
+      return task === null ? null : <QuestionsRise key={task.id} ctx={ctx} task={task} after={p.after} onAnswer={p.onAnswer} onClose={onClose} />;
     case 'write':
       return <WriteRise key={task?.id ?? ''} text={p.written} done={p.written !== ''} onSave={p.onWrite} onClose={onClose} />;
     case 'read':
       return task === null ? null : <ReadRise ctx={ctx} task={task} done={done} onRead={p.onRead} onClose={onClose} />;
+    case 'done':
+      return p.after === null ? null : <DoneRise key={task?.id ?? ''} next={p.after} onClose={onClose} />;
     case 'said':
       return <SaidRise message={p.message} cards={p.cards} done={done} stuck={p.stuck} next={p.next} onPlace={p.steps.includes('place') ? () => p.onStep('place') : null} onClose={onClose} />;
     case 'help': {

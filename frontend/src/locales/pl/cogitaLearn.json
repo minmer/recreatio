@@ -266,6 +266,8 @@
     "predictAfter": "To pytanie się nie liczy — to przewidywanie. Teraz zobacz, jak jest naprawdę.",
     "whySpot": "sprawdzenie wyrywkowe — zwykle pomijane, bo znasz to, co na tym buduje",
     "whyCheck": "sprawdzenie tego, na czym buduje ostatnie pytanie",
+    "extraQuestion": "dodatkowe pytanie",
+    "pathProgress": "Jak daleko jesteś na tej drodze",
     "impliedCheck": "To była zła odpowiedź — najpierw jedno pytanie o to, na czym ono buduje.",
     "impliedSkipped": {
       "one": "Pominięte {count} pytanie: znasz to, co na tym buduje",

@@ -70,7 +70,7 @@ function worldOf(groups) {
 const marksOf = (keys) => { const m = {}; for (const k of keys) m[k] = [{ at: NOW - 40 * DAY, correctness: 1 }]; return (key) => m[key] ?? []; };
 const A_KEYS = ['q/A/0', 'q/A/1', 'q/A/2', 'q/A/3'];
 
-function open({ groups = {}, implied = new Set() } = {}) {
+function open({ groups = {}, implied = new Set(), asked } = {}) {
   const { input, cards } = worldOf(groups);
   const marks = marksOf(A_KEYS);
   const world = M.readWorld(input);
@@ -78,7 +78,7 @@ function open({ groups = {}, implied = new Set() } = {}) {
   const knowness = Object.fromEntries(cards.map((c) => [c.key, M.knownessAt(M.cardStateOf(marks(c.key)), NOW)]));
   const unit = new Map(cards.map((c) => [c.key, c.group ?? c.key]));
   /* The world model conquered A (evidence: the answers above) — NO stored run exists. */
-  const learner = { ...M.fakeLearner({ now: NOW, levels: { A: LEVELS }, knowness }), impliedSkip: (k) => implied.has(k), unitOf: (k) => unit.get(k) ?? k };
+  const learner = { ...M.fakeLearner({ now: NOW, levels: { A: LEVELS }, knowness }), impliedSkip: (k) => implied.has(k), unitOf: (k) => unit.get(k) ?? k, ...(asked === undefined ? {} : { asked }) };
   const state = M.stateOf(world, lines, learner, { levels: LEVELS, knownShare: 1, openAt: null });
   return { world, cards, marks, state };
 }
@@ -122,6 +122,12 @@ function runReview(w, keys, scope) {
 {
   const w = open({ implied: new Set(['q/A/3']) });
   check('implied: a card known through what builds on it is not counted (the run would not ask it)', [M.dueOf(w.state, 'A').includes('q/A/3'), M.dueCount(w.state, 'A')], [false, 3]);
+}
+
+/* 2026-12-26 (owner: "I clicked on repetition and then got an information that wasn't done by me") — only what was answered before */
+{
+  const w = open({ asked: (k) => k !== 'q/A/2' });
+  check('never answered: a card never asked is no repetition, though its tower is conquered', [M.dueOf(w.state, 'A'), M.dueCount(w.state, 'A')], [['q/A/0', 'q/A/1', 'q/A/3'], 3]);
 }
 
 /* == 3. Nothing waits: the honest „all at 100 %" stays ======================================================================== */

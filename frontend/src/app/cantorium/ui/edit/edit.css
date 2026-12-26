@@ -58,7 +58,7 @@
 
 /* -- the bar ----------------------------------------------------------------------------------------------------------------- */
 .ct-ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
-.ct-ed-ab[aria-pressed='true'] { background: var(--wk-warn-soft); border-color: var(--wk-warn); }
+.ct-ed-ab { display: inline-flex; }
 .ct-ed-tools {
   display: inline-flex;
   flex-wrap: wrap;
@@ -86,6 +86,10 @@
 .ct-ed-status { margin: 0; min-height: 1.25rem; line-height: 1.25rem; display: flex; flex-wrap: wrap; gap: var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .ct-ed-status-bad { color: var(--wk-warn); }
 .ct-ed-phone { margin: 0; }
+/* What is heard now (`HearingLine.tsx`), and the counted time of a running analysis. Room for two lines: the words change while playing. */
+.ct-ed-hear { margin: 0; min-height: 2.6em; line-height: 1.3; font-size: var(--wk-text-sm); color: var(--wk-ink); }
+.ct-ed-hear-others { display: block; font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ct-ed-clock { font-variant-numeric: tabular-nums; }
 /* A take that sits off its notes as a whole (`PlacementNote.tsx`). */
 .ct-ed-place { display: grid; gap: var(--wk-space-2); }
 .ct-ed-place p { margin: 0; }
@@ -93,7 +97,9 @@
 .ct-ed-place-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-4); }
 
 /* -- the roll and the side --------------------------------------------------------------------------------------------------- */
-.ct-ed-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: var(--wk-space-3); align-items: start; }
+.ct-ed-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); grid-template-rows: auto 1fr; gap: var(--wk-space-3); align-items: start; }
+.ct-ed-side { grid-column: 2; grid-row: 1 / span 2; }
+.ct-ed-under { grid-column: 1; grid-row: 2; min-width: 0; }
 .ct-ed-stage { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .ct-ed-roll {
   height: clamp(26rem, 64vh, 50rem);
@@ -139,7 +145,8 @@
 .ct-ed-sub { font-size: var(--wk-text-sm); margin: var(--wk-space-3) 0 var(--wk-space-1); }
 
 @container (max-width: 62rem) {
-  .ct-ed-main { grid-template-columns: minmax(0, 1fr); }
+  .ct-ed-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ct-ed-side, .ct-ed-under { grid-column: 1; grid-row: auto; }
   .ct-ed-panel { max-height: none; }
 }
 @container (max-width: 47rem) {
@@ -268,3 +275,28 @@
   border-radius: var(--wk-radius-xs);
   background: var(--wk-sunk);
 }
+
+/* -- the overview ("Ablauf") and the changes ---------------------------------------------------------------------------------- */
+.ct-ed-flow, .ct-ed-changes { display: grid; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.ct-ed-flow p { margin: 0; }
+.ct-ed-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.ct-ed-step { display: grid; gap: var(--wk-space-2); border: 1px solid var(--wk-line); border-left-width: 3px; border-radius: var(--wk-radius-sm); padding: var(--wk-space-2) var(--wk-space-3); }
+.ct-ed-step[data-state='done'] { border-left-color: var(--wk-ok); }
+.ct-ed-step[data-state='now'] { border-left-color: var(--wk-info); }
+.ct-ed-step[data-state='open'] { border-left-color: var(--wk-warn); }
+.ct-ed-step[data-state='bad'] { border-left-color: var(--wk-danger); }
+.ct-ed-step-head { display: flex; align-items: center; gap: var(--wk-space-2); }
+.ct-ed-step-head strong { flex: 1; }
+.ct-ed-step-mark { display: inline-flex; color: var(--wk-muted); }
+.ct-ed-step-mark svg { width: 1rem; height: 1rem; }
+.ct-ed-step-what { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ct-ed-flow-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.ct-ed-flow-bar { margin: var(--wk-space-1) 0 0; }
+.ct-ed-flow-act { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
+
+/* Why a take plays a phrase, under its scores. */
+.ct-ed-comp-table .ct-ed-why td { white-space: normal; padding-bottom: var(--wk-space-3); }
+.ct-ed-comp-table tr:has(+ .ct-ed-why) > * { border-bottom: 0; }
+.ct-ed-why-words { display: block; font-style: italic; }
+.ct-ed-why-text { display: block; color: var(--wk-ink-2); }
+.ct-ed-why-play { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); margin-top: var(--wk-space-1); }

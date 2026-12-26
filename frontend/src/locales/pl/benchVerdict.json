@@ -23,6 +23,12 @@
     "wrong": "Jeszcze nie.",
     "wrongLabel": "{label}: jeszcze nie."
   },
+  "stray": {
+    "noGroup": "Dobre miejsce, brakuje grupy",
+    "noGroupLabel": "Dobre miejsce, brakuje grupy — {label}.",
+    "otherGroup": "Dobre miejsce, zła grupa",
+    "otherGroupLabel": "Dobre miejsce, zła grupa — {label}."
+  },
   "say": {
     "split": "Twoje grupy {a} i {b} razem są jedną: możesz je połączyć.",
     "notHere": "Jeden z twoich fragmentów jest tu nieporozumieniem.",

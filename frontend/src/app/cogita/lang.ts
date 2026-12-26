@@ -146,6 +146,9 @@ export function words(lang: Lang) {
     /* 2026-12-04 (Mitgewusst, `implied.ts`) — Stichprobe, Nachprüfung nach einem Fehler oben, übersprungen wegen dem, was darauf aufbaut */
     whySpot: t('cogitaLearn.words.whySpot'),
     whyCheck: t('cogitaLearn.words.whyCheck'),
+    /* 2026-12-26 — an extra question (after a mistake), and the bar of a path without a number */
+    extraQuestion: t('cogitaLearn.words.extraQuestion'),
+    pathProgress: t('cogitaLearn.words.pathProgress'),
     impliedCheck: t('cogitaLearn.words.impliedCheck'),
     impliedSkipped: (n: number) => t('cogitaLearn.words.impliedSkipped', { count: n }),
     lastAnswers: t('cogitaLearn.words.lastAnswers'),

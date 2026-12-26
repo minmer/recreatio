@@ -200,7 +200,25 @@
     "holdsSoFar": "To, co sprawdzone, na razie się zgadza.",
     "offerHelp": "Utknąłeś? Pomoc pokaże miejsce.",
     "workshop": "Warsztat: {name}",
-    "workshopCalm": "Wolny warsztat: buduj i próbuj, nic nie jest oceniane."
+    "workshopCalm": "Wolny warsztat: buduj i próbuj, nic nie jest oceniane.",
+    "wellDone": "Zadanie zrobione – brawo!",
+    "doneName": "„{name}”",
+    "nowOpen": "Co możesz zrobić teraz",
+    "nowNone": "Na razie nic innego nie jest otwarte.",
+    "laterOpen": {
+      "one": "{count} zadanie otworzy się później.",
+      "few": "{count} zadania otworzą się później.",
+      "many": "{count} zadań otworzy się później.",
+      "other": "{count} zadania otworzy się później."
+    },
+    "allTasks": "Wszystkie zadania",
+    "allDoneTitle": "Wszystko zrobione",
+    "allDone": "Wszystko zrobione – gratulacje!",
+    "onward": {
+      "leave": "Dalej – z powrotem do świata",
+      "result": "Dalej – do wyniku",
+      "close": "Dalej"
+    }
   },
   "labQuestion": {
     "question": "Pytanie",

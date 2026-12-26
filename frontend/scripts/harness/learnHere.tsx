@@ -28,6 +28,7 @@ import { gospelsShaped } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { guardianTone } from '../../src/app/cogita/worldmap/model';
 import { WorldScreen } from '../../src/app/cogita/worldmap/WorldScreen';
+import './pressStart';
 import { LearnHere } from '../../src/app/cogita/learnHere/LearnHere';
 import { nextTowerIn, towerStatesOf } from '../../src/app/cogita/learnHere/towerStates';
 import { loadedStores } from '../../src/app/library/libraryStore';

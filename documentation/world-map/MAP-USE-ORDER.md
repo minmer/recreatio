@@ -209,7 +209,7 @@ on his own what to do"), as built — the house is where the next step is chosen
 
 - The house's box holds only its choices, at most three tiles in this order: **Learn** (the house's own pick: the best saved way's next
   step, else the next step above while it is learning, else the first tower ready), **Listen** (the first story to hear now),
-  **Laboratory** (the first open one). No sentence, no rows; a kind with nothing to offer is left out; one tap leads there (W1).
+  **Laboratory** (the first open one; since 2026-12-26 two choices and a button for everything, [WAYS.md](WAYS.md) §6). No sentence, no rows; a kind with nothing to offer is left out; one tap leads there (W1).
 - Nothing opens by itself any more (this replaces "on opening … its box is open" and "after finishing something … opens the box of the
   new next step"): the house blinks red while no way runs, a running way's step blinks instead (W8). The invitation stands at the house.
 - Whenever the house is out of the picture, an arrow at the edge points to it; a tap brings it back with its choices open.

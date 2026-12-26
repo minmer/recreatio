@@ -23,6 +23,9 @@
 .cg-arena-chip { max-width: min(15rem, 80vw); }
 /* 2026-12-26 — beside or under him (no room over him inside the band: Arena.tsx `placeChip`): no pointer. */
 .cg-arena-chip[data-arena-chip-side] .wk-above-box::after { display: none; }
+/* … and there it may lie over a neighbour: only its button takes the pointer, a tap or a double click goes through to him. */
+.cg-arena-chip[data-arena-chip-side], .cg-arena-chip[data-arena-chip-side] .wk-above-box { pointer-events: none; }
+.cg-arena-chip[data-arena-chip-side] .wk-btn { pointer-events: auto; }
 .cg-arena-chip .wk-above-box { gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); }
 .cg-arena-chip .wk-above-title { font-size: var(--wk-text-sm); }
 .cg-arena-chip .wk-above-line { font-size: var(--wk-text-xs); }

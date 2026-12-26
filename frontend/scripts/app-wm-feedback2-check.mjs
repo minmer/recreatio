@@ -138,20 +138,17 @@ const f = (x, y) => ({ x, y });
 /* -- 1: two-finger tilt ------------------------------------------------------------------------------------------------------- */
 {
   const a0 = f(300, 500), b0 = f(500, 500);
-  /* Pointer events come one finger at a time: the first finger moved, the second not yet. */
-  const wait = Gesture.twoModeOf(a0, b0, f(300, 488), b0);
-  const both = Gesture.twoModeOf(a0, b0, f(300, 488), f(500, 487));
-  const slanted = Gesture.twoModeOf(a0, b0, f(303, 480), f(497, 482));
-  const pinch = Gesture.twoModeOf(a0, b0, f(285, 500), f(515, 500));
-  const twist = Gesture.twoModeOf(a0, b0, f(300, 512), f(500, 488));
-  const alone = Gesture.twoModeOf(a0, b0, f(330, 470), b0);
-  const pan = Gesture.twoModeOf(a0, b0, f(330, 500), f(530, 500));
-  check(`1 · recognition: one finger moved first → wait (${wait}); both up together → tilt (${both}); slightly slanted → tilt (${slanted}); pinch ${pinch}, twist ${twist}, one finger alone 42 px ${alone}, sideways pan ${pan} → free`,
-    wait === null && both === 'tilt' && slanted === 'tilt' && pinch === 'free' && twist === 'free' && alone === 'free' && pan === 'free');
   const cam = { x: 0, y: 0, h: 0, dist: 800, yaw: 0, tilt: 0.9 };
   const P = [0, 0, 0], vp = { w: 800, h: 600, dpr: 1 }, L = { minDist: 50, maxDist: 5000, islandDist: 2000, minTilt: 0.2, maxTilt: 1.5 };
-  const up = Gesture.twoFinger(cam, vp, 1000, L, P, 'tilt', a0, b0, f(300, 440), f(500, 440));
-  const down = Gesture.twoFinger(cam, vp, 1000, L, P, 'tilt', a0, b0, f(300, 560), f(500, 560));
+  const two = (a1, b1) => Gesture.twoFinger(cam, vp, 1000, L, P, a0, b0, a1, b1);
+  /* 2026-12-26 (owner: rotation and tilting at once) — no movement is chosen beforehand; pointer events come one finger at a time. */
+  const rest = Gesture.twoStarted(a0, b0, f(303, 498), b0), one = two(f(300, 470), b0), slanted = two(f(303, 460), f(497, 462));
+  const pinch = two(f(260, 500), f(540, 500)), twist = two(f(300, 540), f(500, 460)), pan = two(f(330, 500), f(530, 500)), both = two(f(300, 480), f(500, 400));
+  const tilted = (c) => Math.abs(c.tilt - cam.tilt) > 1e-6, turned = (c) => Math.abs(c.yaw - cam.yaw) > 1e-6;
+  check('1 · two fingers: resting ones do nothing; one finger alone, a pinch, a twist and a pan never tilt; both up tilt; both up while twisting turn and tilt',
+    !rest && !tilted(one) && !tilted(pinch) && !turned(pinch) && pinch.dist < cam.dist && turned(twist) && !tilted(twist) && !tilted(pan) && !turned(pan) && tilted(slanted) && !turned(slanted) && tilted(both) && turned(both));
+  const up = Gesture.twoFinger(cam, vp, 1000, L, P, a0, b0, f(300, 440), f(500, 440));
+  const down = Gesture.twoFinger(cam, vp, 1000, L, P, a0, b0, f(300, 560), f(500, 560));
   check(`1 · direction (Google Maps): fingers up → towards the horizon (tilt ${cam.tilt.toFixed(2)} → ${up.tilt.toFixed(2)}), down → towards top-down (${down.tilt.toFixed(2)})`, up.tilt < cam.tilt && down.tilt > cam.tilt);
 }
 

@@ -77,9 +77,11 @@ function JudgedGoal({ lines, now, checked, state, onCount }: JudgedProps) {
           const v = l.verdict;
           const cls = v === null ? 'is-open' : l.stale ? 'is-stale' : CLASS[v];
           const said = v === null ? t('benchVerdict.goal.notChecked') : t(`benchVerdict.goal.verdict.${v}`);
-          const note = l.stale ? t('benchVerdict.goal.changed') : v === null && !l.live ? t('benchVerdict.goal.notChecked') : l.live ? t('benchVerdict.goal.live') : '';
+          /* 2026-12-26 — the place is right, its group is not: said instead of an empty line (as the bench is now) */
+          const stray = l.stray !== null && (v !== 'right' || l.stale) ? t(`benchVerdict.stray.${l.stray}`) : null;
+          const note = stray !== null ? stray : l.stale ? t('benchVerdict.goal.changed') : v === null && !l.live ? t('benchVerdict.goal.notChecked') : l.live ? t('benchVerdict.goal.live') : '';
           return (
-            <li key={l.line.id} className={`sc-goal-line ${cls} is-${l.line.level}`} data-sc-goal-line={v ?? 'open'} data-goal-stale={l.stale ? 'yes' : 'no'} data-goal-line={l.line.id}>
+            <li key={l.line.id} className={`sc-goal-line ${cls} is-${l.line.level}`} data-sc-goal-line={v ?? 'open'} data-goal-stale={l.stale ? 'yes' : 'no'} data-goal-line={l.line.id} {...(stray === null ? {} : { 'data-goal-stray': l.stray! })}>
               <span className="sc-goal-mark" role="img" aria-label={said}>{v === null ? '○' : MARK[v]}</span>
               <span className="sc-goal-text">
                 {l.line.label === '' ? <code>{l.line.when}</code> : l.line.label}

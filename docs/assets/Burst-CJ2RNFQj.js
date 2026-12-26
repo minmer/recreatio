@@ -1,0 +1,1 @@
+import{j as r}from"./vendor-Za3KE53c.js";import{m as a}from"./motion-BQTpAsAA.js";const o=[...Array(12).keys()],m=()=>a()==="full";function u({at:e}){return r.jsx("span",{className:"wk-burst",ref:e,"aria-hidden":"true",children:o.map(t=>r.jsx("i",{ref:s=>{s==null||s.style.setProperty("--i",String(t))},children:r.jsx("b",{className:"mo-burst"})},t))})}export{u as B,m as b};

@@ -46,7 +46,8 @@ import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath,
 import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
 import { GuardianFrame } from './m3GuardianFrame';
 import { drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
-import { drawLockBadge } from '../regions/rgDraw';
+import { LAB_STAGES } from '../model/labStage';
+import { drawDoneBadge, drawLockBadge } from '../regions/rgDraw';
 import type {
   Box, M3Badge, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -643,12 +644,15 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     }
     /* 2026-12-25 (owner) — a story or laboratory not open yet: the closed badge (the people's lock on a disc) at the top right of its building
        (fixed size); none while the building is too small on the screen to be seen (BADGE_MIN px half width): no lock floating alone. */
+    /* 2026-12-26 (owner) — a finished laboratory carries the done badge (✓) at the same place. */
     for (const l of inp.labs) {
-      if (l.closed !== true) continue;
+      const done = l.stage >= LAB_STAGES;
+      if (l.closed !== true && !done) continue;
       const h = groundAt(m, l.x, l.y, amp) + labSize(l).flat * 0.9, p = projectGround(M, v, l.x, l.y, h), q = projectGround(M, v, l.x + labSize(l).half, l.y, h);
       const half = Math.hypot(q.x - p.x, q.y - p.y);
       if (p.w <= 0 || half < BADGE_MIN || p.x < -40 || p.y < -40 || p.x > v.w + 40 || p.y > v.h + 40) continue;
-      drawLockBadge(ctx, p.x + Math.min(40, Math.max(10, 0.6 * half)), p.y - 6, ink, halo, l.dim ? 0.6 : 1);
+      const bx = p.x + Math.min(40, Math.max(10, 0.6 * half));
+      if (l.closed === true) drawLockBadge(ctx, bx, p.y - 6, ink, halo, l.dim ? 0.6 : 1); else drawDoneBadge(ctx, bx, p.y - 6, halo, l.dim ? 0.6 : 1);
     }
     for (const b of inp.buildings) {
       if (b.closed !== true) continue;

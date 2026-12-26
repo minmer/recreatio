@@ -367,7 +367,7 @@ for (const NP of [86, 600]) {
       void tilted;
       const f0 = [{ x: sx - 40, y: sy }, { x: sx + 40, y: sy }], tw = rnd() - 0.5, sc = 0.7 + rnd() * 0.6;
       const f1 = [{ x: sx - 40 * sc * Math.cos(tw), y: sy - 40 * sc * Math.sin(tw) }, { x: sx + 40 * sc * Math.cos(tw), y: sy + 40 * sc * Math.sin(tw) }];
-      const two = Cam.clampCam(Gesture.twoFinger(c, vp, m.span, { ...L, minDist: 1, maxDist: 1e9 }, P, 'free', f0[0], f0[1], f1[0], f1[1]), { ...L, minDist: 1, maxDist: 1e9 }, () => -1e9, [], aim);
+      const two = Cam.clampCam(Gesture.twoFinger(c, vp, m.span, { ...L, minDist: 1, maxDist: 1e9 }, P, f0[0], f0[1], f1[0], f1[1]), { ...L, minDist: 1, maxDist: 1e9 }, () => -1e9, [], aim);
       const q2 = Cam.projectM(Cam.matricesOf(two, vp, m.span), vp, Cam.to3(P[0], P[1], P[2]));
       worst = Math.max(worst, Math.hypot(q2.x - sx, q2.y - sy));
     }
@@ -379,9 +379,8 @@ for (const NP of [86, 600]) {
     const P = [c.x, c.y, Cam.aimOf(c)];
     const down = Gesture.mouseOrbit(c, P, 0, 60), up = Gesture.mouseOrbit(c, P, 0, -60);
     const a0 = { x: 150, y: 300 }, b0 = { x: 250, y: 300 };
-    const mode = Gesture.twoModeOf(a0, b0, { x: 150, y: 340 }, { x: 250, y: 341 });
-    const tdown = Gesture.twoFinger(c, vp, m.span, L, P, mode ?? 'free', a0, b0, { x: 150, y: 340 }, { x: 250, y: 341 });
-    check('direction: drag DOWN looks more from above, drag UP more from the side — mouse and two fingers alike', down.tilt > c.tilt && up.tilt < c.tilt && mode === 'tilt' && tdown.tilt > c.tilt);
+    const tdown = Gesture.twoFinger(c, vp, m.span, L, P, a0, b0, { x: 150, y: 340 }, { x: 250, y: 341 });
+    check('direction: drag DOWN looks more from above, drag UP more from the side — mouse and two fingers alike', down.tilt > c.tilt && up.tilt < c.tilt && tdown.tilt > c.tilt);
     const M0 = Cam.matricesOf(c, vp, m.span);
     const pv = Cam.projectM(M0, vp, Cam.to3(...P));
     /* A ground point below the pivot on the screen (the near side): a drag to the right moves it to the right. */
@@ -393,11 +392,14 @@ for (const NP of [86, 600]) {
     const side = Cam.groundUnder(M0, vp, pv.x + 100, pv.y, P[2]);
     const f0 = [{ x: pv.x - 50, y: pv.y }, { x: pv.x + 50, y: pv.y }], k = 0.3;
     const f1 = [{ x: pv.x - 50 * Math.cos(k), y: pv.y - 50 * Math.sin(k) }, { x: pv.x + 50 * Math.cos(k), y: pv.y + 50 * Math.sin(k) }];
-    check('two fingers: a twist that is not a parallel vertical move is a free gesture', Gesture.twoModeOf(f0[0], f0[1], f1[0], f1[1]) === 'free');
-    const tw = Gesture.twoFinger(c, vp, m.span, L, P, 'free', f0[0], f0[1], f1[0], f1[1]);
+    const tw = Gesture.twoFinger(c, vp, m.span, L, P, f0[0], f0[1], f1[0], f1[1]);
     const sb = Cam.projectM(Cam.matricesOf(tw, vp, m.span), vp, Cam.to3(side[0], side[1], P[2]));
     check('direction: a clockwise twist turns the picture clockwise (the map follows the fingers)', sb.y > pv.y + 5, `${(sb.y - pv.y).toFixed(1)} px`);
-    const pinch = Gesture.twoFinger(c, vp, m.span, L, P, 'free', f0[0], f0[1], { x: pv.x - 80, y: pv.y }, { x: pv.x + 80, y: pv.y });
+    check('two fingers: a twist about the middle only turns (no tilt)', Math.abs(tw.tilt - c.tilt) < 1e-9);
+    /* 2026-12-26 (owner: "the double touch should give rotation and tilting at once") */
+    const at = Gesture.twoFinger(c, vp, m.span, L, P, f0[0], f0[1], { x: f1[0].x, y: f1[0].y - 60 }, { x: f1[1].x, y: f1[1].y - 60 });
+    check('two fingers: a twist while both go up turns AND tilts at once', Math.abs(at.yaw - c.yaw) > 0.1 && at.tilt < c.tilt - 0.05, `yaw ${(at.yaw - c.yaw).toFixed(2)}, tilt ${(at.tilt - c.tilt).toFixed(2)}`);
+    const pinch = Gesture.twoFinger(c, vp, m.span, L, P, f0[0], f0[1], { x: pv.x - 80, y: pv.y }, { x: pv.x + 80, y: pv.y });
     check('two fingers: spreading them zooms in towards the point between them', pinch.dist < c.dist * 0.7);
   }
   const o = Cam.orbitCam({ x: 0, y: 0, dist: 500, yaw: 3, tilt: 1 }, 0.5, 2);
@@ -1082,11 +1084,9 @@ for (const NP of [86, 600]) {
        MOTION-ORDER feedback P2: "show them only as propositions"), stepping back further on ground that still shows group colours
        (onTint); a tower chosen — the paths not part of it step back (PATH_BACK). */
     const calm = (i) => i.ribbons.filter((r) => r.kind === 'road' || ((r.kind === 'lane' || r.kind === 'route') && !r.casing));
-    /* 2026-12-25 ("these paths aren't everywhere", `rgView.trailFadeOf`): a calm path fades with its distance from the focus in quarter
-       steps — its strength is the weight × 1, ¾, ½ or ¼ (0: not drawn), and the paths of the focus itself lie at the full weight. Was:
-       every calm path exactly at the weight. */
-    const stepOf = (r, w) => { const q = (r.strength / w) * 4; return Math.abs(q - Math.round(q)) < 1e-6 && Math.round(q) >= 1 && Math.round(q) <= 4; };
-    check(`r9 ${NP}: nothing chosen — the paths soft (${X.PATH_SOFT}; ${X.PATH_ON_TINT} on group colours), something chosen — the rest steps back (${X.PATH_BACK}); both fading in quarter steps away from the focus`,
+    /* 2026-12-26 (owner: "they should be normally drawn without transparency") — a drawn path is always whole; what is too far is not drawn. */
+    const stepOf = (r) => r.strength === 1;
+    check(`r9 ${NP}: every drawn path is opaque, with nothing chosen and with a tower chosen`,
       calm(L.top).length > 0 && calm(L.top).every((r) => stepOf(r, X.PATH_SOFT) && r.onTint === X.PATH_ON_TINT) && calm(L.top).some((r) => Math.abs(r.strength - X.PATH_SOFT) < 1e-9) && calm(L.tower).every((r) => stepOf(r, X.PATH_BACK)), `${calm(L.top).length} ${calm(L.tower).length}`);
     check(`r9 ${NP}: no connectors and no outline strip round the focus`, [L.island, L.top, L.leaf, L.tower].every((i) => i.connectors.length === 0 && !i.ribbons.some((r) => r.kind === 'focus')));
     /* The whole foundation of a chosen tower whose prerequisites reach beyond its region: every link drawn, and its towers stand. */

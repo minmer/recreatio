@@ -50,6 +50,19 @@
 .wsb-said > p { margin: 0; }
 .wsb-said-right { color: var(--wk-ink-2); }
 .wsb-said-main { font-weight: 600; }
+/* 2026-12-26 (owner) — a finished task: the sign with the small firework (W10), then what can be done now. */
+.wsb-donesign { display: flex; flex-direction: column; align-items: center; gap: var(--wk-space-1); padding-top: var(--wk-space-2); text-align: center; }
+.wsb-donesign > p { margin: 0; }
+.wsb-donemark { position: relative; display: grid; place-items: center; width: calc(var(--wk-control-h) * 1.4); aspect-ratio: 1; border-radius: 50%; background: var(--wk-ok-soft); color: var(--wk-ok); }
+.wsb-donemark .ui-icon { width: 60%; height: 60%; stroke-width: 3; }
+.wsb-donemark .wk-burst { left: 50%; top: 50%; }
+.wsb-doneword { font-size: var(--wk-text-lg); font-weight: 700; }
+.wsb-donenext { display: flex; flex-direction: column; gap: var(--wk-space-2); }
+.wsb-donenext h4, .wsb-donenext p { margin: 0; }
+.wsb-donenext ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-2); }
+.wsb-donerow { display: flex; align-items: center; gap: var(--wk-space-2); width: 100%; min-height: max(2.75rem, var(--wk-control-h)); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.wsb-donerow > span { flex: 1 1 auto; min-width: 0; }
+.wsb-donerow .ui-icon { flex: none; rotate: -90deg; }
 .wsb-said-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-1); }
 .wsb-said-cards li { display: flex; align-items: flex-start; gap: var(--wk-space-2); }
 .wsb-said-cards li.is-right .ui-icon { color: var(--wk-accent); }

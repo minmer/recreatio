@@ -538,14 +538,21 @@ function agree(name, cw, who, before, r) {
   check('repeat: VIA.repeat is a review answer (source review), not a challenge trial', [M.VIA.repeat('rep.1'), M.sourceOf({ key: 'c/g/A/0', via: M.VIA.repeat('rep.1') }, ['A'], ctx)], ['repeat:rep-1', 'review']);
   const after = rWho.model(now + MIN);
   check('repeat: after a reload the repeated questions are fresh evidence (review), the clock moved', [M.lifeOf(cw, after, 'B'), after.groups.get('g/B/0').evidence?.source, after.groups.get('g/A/0').due > st.groups.get('g/A/0').due], [['g/B/1'], 'review', true]);
-  /* a wrong answer at B: warm light, growth; the easier one only among the lit (A's due ones), never a guest of the foundation */
+  /* a wrong answer at B: warm light, growth; 2026-12-26 (owner): the same guardian asks again, never one of another tower */
   const a0 = M.preferGuardian(cs, 'B');
   const ask0 = M.nextAsk(cw, a0);
   const w = M.answerChallenge(cw, a0, ask0, false, 3000, T0 + 5000);
   const gB = w.state.guardians.get('B');
   const next = M.nextAsk(cw, w.state);
   check('repeat: a wrong answer — a warm light, he grows; the tries go down', [ask0.tower, gB.lights.filter((l) => l.warm).length, gB.grown, M.triesLeft(w.state)], ['B', 1, 1, 2]);
-  check('repeat: the easier question comes from what is lit in the round (A\'s due), never a new question of the foundation', [next.tower, ['g/A/0', 'g/A/2'].includes(next.group)], ['A', true]);
+  check('repeat: after a wrong answer the same guardian asks again — nobody of another tower comes, though A below has lights', [next.tower, next.easier], ['B', undefined]);
+  /* a run at a tower already conquered before it: the same rule; not conquered: the foundation helps as before */
+  const runAt = (won) => {
+    const s0 = M.startChallenge(cw, learner(mw, []).model(T0), { kind: 'tower', tower: 'B' }, T0, 'rep4');
+    const at = won ? { ...s0, base: { ...s0.base, towers: new Map([...s0.base.towers, ['B', { ...s0.base.towers.get('B'), conquered: true }]]) } } : s0;
+    return M.nextAsk(cw, M.answerChallenge(cw, at, M.nextAsk(cw, at), false, 3000, T0 + 5000).state);
+  };
+  check('a tower conquered before the run: after a wrong answer no guardian of another tower; not conquered: the foundation (A) helps', [runAt(true)?.tower, runAt(false)?.tower], ['B', 'A']);
   const lone = M.startChallenge(cw, st, { kind: 'repeat', at: 'tower', key: 'B', due: new Map([['B', ['g/B/0']]]) }, T0, 'rep2');
   const lw = M.answerChallenge(cw, lone, M.nextAsk(cw, lone), false, 3000, T0 + 5000);
   check('repeat: one tower alone — after a wrong answer he asks again (no guest from A, whose groups are not due)', [lone.gathering, M.nextAsk(cw, lw.state)?.tower, M.triesSpent(lw.state)], [{ center: 'tower', key: 'B' }, 'B', true]);

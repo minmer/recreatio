@@ -26,6 +26,7 @@ import { Learner } from '../../src/app/cogita/learn';
 import { gospelsShaped } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { WorldScreen } from '../../src/app/cogita/worldmap/WorldScreen';
+import './pressStart';
 /* Imported here so both modules run before this page puts its stores where they look. */
 import { loadedStores } from '../../src/app/library/libraryStore';
 import { openedLibraryRows } from '../../src/app/library/library';

@@ -252,6 +252,8 @@
     "predictAfter": "This question does not count — it is a prediction. Now see how it really is.",
     "whySpot": "spot check — usually skipped because you know what builds on it",
     "whyCheck": "a check of what the last question builds on",
+    "extraQuestion": "extra question",
+    "pathProgress": "How far you are on this path",
     "impliedCheck": "That was wrong — first one question on what it builds on.",
     "impliedSkipped": {
       "one": "Skipped {count} question: you know what builds on it",

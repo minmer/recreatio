@@ -8,7 +8,8 @@
  *   Kenntnis      einer Frage: ihre EIGENE Karte (die, die der Schritt fragt), aus der ganzen Geschichte des Lernenden
  *                 (alle Erzählungen, Powtórki, Üben — mit den Zusammenführungen); eines Themas: seine Karten. Was keine
  *                 Karte hat, kann nicht gefragt werden und hält nichts auf (gilt als gekonnt).
- *   Zähler        „Zostało N pytań": die verschiedenen Fragen, die vom Schritt aus noch kommen und gefragt würden
+ *   Balken        wie weit der Weg ist: die verschiedenen Fragen, die vom Schritt aus noch kommen und gefragt würden, gegen die
+ *                 gestellten — ohne Zahl (2026-12-26). Eine Zusatzfrage (Nachprüfung, Frage der Hilfe) bewegt ihn nicht.
  *   Przerywnik    wäre die nächste Frage dieselbe wie eben (nach einer falschen Antwort), kommt zuerst eine gekonnte
  *                 dazwischen — vom selben Thema oder aus dieser Erzählung, sonst irgendeine gekonnte; sie zählt nicht
  *                 mit, und nur eine falsche Antwort auf sie wird gespeichert.
@@ -18,6 +19,7 @@
  * Rein; \`FlowPlayer\` benutzt es.
  */
 
+import { remedialSteps } from './adaptive';
 import type { Card } from './cardBasics';
 import { type Flow } from './flow';
 import type { GraphNode } from './graph';
@@ -83,6 +85,7 @@ export function skipStep(node: GraphNode, cardOf: (id: string) => Card | null, m
 export function questionsLeft(flow: Flow, from: string | null, cardOf: (id: string) => Card | null, marks: MarksOf | null, now = Date.now()): { readonly left: number; readonly keys: readonly string[] } {
   if (from === null) return { left: 0, keys: [] };
   const nodes = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
+  const extra = remedialSteps(flow.graph, flow.start);
   const seen = new Set<string>();
   const keys = new Set<string>();
   const stack = [from];
@@ -92,8 +95,8 @@ export function questionsLeft(flow: Flow, from: string | null, cardOf: (id: stri
     seen.add(id);
     const n = nodes.get(id);
     if (n === undefined) continue;
-    /* 2026-11-20 — eine Frage der Nachhilfe zählt nicht (sie kommt nur nach einer falschen Antwort); 2026-11-22 (I3) — eine Vorhersage auch nicht. */
-    const card = n.config.remedial === true || isPredict(n) ? null : askedCardOf(n, cardOf);
+    /* 2026-11-20 — eine Frage der Nachhilfe zählt nicht (sie kommt nur nach einer falschen Antwort; `remedialSteps`, 2026-12-26: auch die unmarkierte); 2026-11-22 (I3) — eine Vorhersage auch nicht. */
+    const card = extra.has(id) || isPredict(n) ? null : askedCardOf(n, cardOf);
     if (card !== null && (marks === null || skipReason(card, marks, now) === null)) keys.add(card.key);
     for (const e of flow.graph.edges) if (e.from === id) stack.push(e.to);
   }

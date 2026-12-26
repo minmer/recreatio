@@ -221,7 +221,7 @@ export function plan(state: WorldState, target: string, opts: PlanOptions = {}):
     Turm oder Pfad nötig sind — seine Bedingungen —, alle bekannt? Wenn nicht, werden alle Fragen gestellt; so ist die Wiederholung in
     die Kenntnis der neuen Teile eingebaut") — DIE GRUNDLAGE EINES SCHRITTS: die Türme, die er verlangt (Tore eines Pfades und ihre
     Grundlage, die Grundlage des Turms, zu dem er führt), die schon erobert oder passierbar sind — nicht die, die der Plan selbst erst
-    erobert (deren Durchgang fragt sie ohnehin). Jede ihrer Karten, die nicht sitzt (auch nie gefragte), kommt in eine Wiederholung
+    erobert (deren Durchgang fragt sie ohnehin). Jede ihrer Karten, die nicht sitzt (2026-12-26, owner: nur schon gefragte), kommt in eine Wiederholung
     direkt vor dem Schritt; jede Karte einmal je Plan. Der Plan rechnet nach jeder Antwort neu: steht sie, entfällt der Teil.
   */
   const groundOf = (towers: Iterable<string>): { cards: string[]; towers: string[] } => {
@@ -231,7 +231,7 @@ export function plan(state: WorldState, target: string, opts: PlanOptions = {}):
     const from: string[] = [];
     for (const p of all) {
       if (soon.has(p) || !(conquered(p) || passable(p))) continue;
-      const weak = (state.places.get(p)?.cards ?? []).filter((k) => state.band(k) !== 'known' && !reviewed.has(k) && !taught.has(k) && !cards.includes(k) && opts.refreshed?.has(k) !== true);
+      const weak = (state.places.get(p)?.cards ?? []).filter((k) => state.band(k) !== 'known' && state.asked(k) && !reviewed.has(k) && !taught.has(k) && !cards.includes(k) && opts.refreshed?.has(k) !== true);
       if (weak.length === 0) continue;
       cards.push(...weak);
       from.push(p);
@@ -240,7 +240,7 @@ export function plan(state: WorldState, target: string, opts: PlanOptions = {}):
   };
   const reviewBefore = (place: string, section: string, extra: readonly string[], towers: Iterable<string>) => {
     const ground = groundOf(towers);
-    const cards = [...new Set([...extra, ...ground.cards])];
+    const cards = [...new Set([...extra, ...ground.cards])].filter((k) => state.asked(k));
     if (cards.length === 0) return;
     steps.push({ kind: 'review', place, section, cards, ...(ground.towers.length > 0 ? { towers: ground.towers } : {}) });
     for (const k of cards) reviewed.add(k);

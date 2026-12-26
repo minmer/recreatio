@@ -41,8 +41,8 @@
  *   repeat     2026-12-25 (owner: "a repetition should be a contest with the guardians … only the guardians come who have something to
  *              repeat") — target `repeat`: the towers given with the questions due for review there (the map's own rule, wmViews
  *              `dueOf`, mapped to groups by the host); every tower with something due stands, conquered or not; his lights = those
- *              groups only (`lifeIn`). An easier question after a wrong answer comes only from what is lit in the round (never a new
- *              question from the foundation, never a guest). The answers are ordinary review answers (`VIA.repeat`: source `review`),
+ *              groups only (`lifeIn`). An easier question after a wrong answer comes only from the same tower, from what is lit
+ *              there (2026-12-26, owner: never a guardian of another tower — the same in a run at a tower already conquered). The answers are ordinary review answers (`VIA.repeat`: source `review`),
  *              so nothing is written when he "gives way" — his lights are out: everything due at his tower is repeated
  *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and only then
  *              the run's answers count for that tower (`evidence.ts`: up to that moment). Nothing later in the run undoes it
@@ -550,11 +550,18 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
   const ok = (g: string, t: string) => g !== group && !cs.proven.has(g) && !wrongOnce.has(g) && !cs.skipped.has(`${t}|${g}`);
   const unknown = (g: string) => !provenIn(cs.base.groups.get(g), cs.base.now, a);
   const plan = (t: string, g: string): Plan => ({ tower: t, group: g, lightsOut: lightsOutOf(w, cs, lit, t, g), phase: 'easier' });
-  /* 2026-12-25 — a repetition asks only what is due: an easier question only among the lit ones (no new question, no guest). */
-  const repeat = cs.target.kind === 'repeat';
   const covered = coversList(w, group);
+  /*
+    2026-12-26 (owner: "if tower is already conquered, then there shouldn't be a guardian of another tower that is helping") — in a
+    repetition round, and in a run at a tower already conquered before it, nobody of another tower comes: an easier question only from
+    this tower's own, lit here; else the same guardian asks again.
+  */
+  if (cs.target.kind === 'repeat' || cs.base.towers.get(tower)?.conquered === true) {
+    const own = covered.find((c) => groupsOf(w, tower).includes(c) && (lit.get(c) ?? []).includes(tower) && ok(c, tower));
+    return own === undefined ? null : plan(tower, own);
+  }
   for (const c of covered) { const t = holderOf(w, cs, lit, c); if (t !== null && (lit.get(c)?.length ?? 0) > 0 && ok(c, t)) return plan(t, c); }
-  if (!repeat) for (const c of covered) { const t = holderOf(w, cs, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
+  for (const c of covered) { const t = holderOf(w, cs, lit, c); if (t !== null && unknown(c) && ok(c, t)) return plan(t, c); }
   const seen = new Set<string>([tower]);
   let ring = [tower];
   for (let guard = 0; guard < 256 && ring.length > 0; guard += 1) {
@@ -568,7 +575,7 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
       if (bestLit === null || p.lightsOut > bestLit.lightsOut) bestLit = p;
     }
     if (bestLit !== null) return bestLit;
-    if (!repeat) for (const t of next) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
+    for (const t of next) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
     ring = next;
   }
   return null;
