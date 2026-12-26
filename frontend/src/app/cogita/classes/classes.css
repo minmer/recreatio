@@ -267,6 +267,8 @@
 .cl-watch:has(> .is-full) { z-index: var(--wk-z-dialog); }
 /* 2026-12-07 — auf der Seite der Klasse liegt der Hinweis über der Karte in voller Grösse (z dialog − 1). */
 .cl-watch.is-page { z-index: var(--wk-z-dialog); }
+/* 2026-12-26 — the same over a whole page of the stage, above its bar (`ui/fullPage.ts` liftApp). */
+html.wk-app-call.wk-stage-open .cl-watch { z-index: calc(var(--wk-z-dialog) + 1); bottom: calc(var(--wk-control-h) + var(--wk-space-4)); }
 .cl-session.is-banner { box-shadow: var(--wk-shadow-pop); }
 .cl-session-acts { display: flex; align-items: center; gap: var(--wk-space-2); }
 .cl-session-countdown { display: flex; align-items: center; gap: var(--wk-space-3); flex-wrap: wrap; margin: 0; font-weight: 600; }

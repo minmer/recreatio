@@ -1,0 +1,389 @@
+{
+  "noVoice": "In dieser Sitzung gibt es noch keine Stimme.",
+  "voices": "Stimmen",
+  "failed": "Die Takes konnten nicht untersucht werden: {why}",
+  "again": "Noch einmal versuchen",
+  "listening": "Deine Takes werden angehört",
+  "toMap": "Zur Karte",
+  "readOnly": "Du kannst hier zuhören; eine Fassung zusammenstellen braucht Schreibrecht.",
+  "whatNext": "Was kommt als Nächstes?",
+  "company": {
+    "alone": "Diese Stimme allein",
+    "choir": "Mit den anderen"
+  },
+  "undo": {
+    "none": "Nichts rückgängig zu machen",
+    "step": "Rückgängig: {step}",
+    "done": "Zurückgenommen: {step}",
+    "kept": "Zurückgenommen: {step}. Was du seither im Editor geändert hast, bleibt."
+  },
+  "step": {
+    "build": "Fassung zusammengestellt",
+    "mark": "Markierung",
+    "keep": "Phrase behalten",
+    "listen": "durchgehört",
+    "remedy": "Abhilfe übernommen",
+    "leave": "so gelassen",
+    "again": "auf die Wiederholungsliste",
+    "move": "Markierung verschoben",
+    "chip": "was zu hören war",
+    "answer": "Antwort",
+    "decide": "dem Cantorium überlassen",
+    "release": "Phrase freigegeben",
+    "rematch": "Take neu zugeordnet",
+    "drop": "von der Wiederholungsliste genommen",
+    "retake": "neuen Take verglichen",
+    "rounds": "Runden gesungen",
+    "known": "neue Takes",
+    "summary": "Zusammenfassung"
+  },
+  "next": {
+    "record": "Stimme aufnehmen",
+    "build": "Beste Fassung zusammenstellen",
+    "marks": {
+      "one": "1 Markierung durchgehen",
+      "other": "{count} Markierungen durchgehen"
+    },
+    "listen": "Durchhören",
+    "questions": {
+      "one": "1 Frage",
+      "other": "{count} Fragen"
+    },
+    "retakes": {
+      "one": "1 Stelle noch einmal singen",
+      "other": "{count} Stellen noch einmal singen"
+    },
+    "mix": "Fertig, zur Mischung"
+  },
+  "nextNote": {
+    "build": "Ausgangspunkt ist dein bester vollständiger Take; nur schwache Stellen werden ersetzt. Ein Druck macht es rückgängig."
+  },
+  "minutes": {
+    "left": {
+      "one": "noch etwa 1 Minute",
+      "other": "noch etwa {count} Minuten"
+    },
+    "done": "Es ist nichts mehr offen."
+  },
+  "way": {
+    "listen": "Durchhören",
+    "marks": {
+      "one": "1 Markierung",
+      "other": "{count} Markierungen"
+    },
+    "questions": {
+      "one": "1 Frage",
+      "other": "{count} Fragen"
+    },
+    "retakes": {
+      "one": "1 Stelle zu wiederholen",
+      "other": "{count} Stellen zu wiederholen"
+    },
+    "record": "Weiteren Take aufnehmen",
+    "mix": "Zur Mischung",
+    "rebuild": "Neu zusammenstellen"
+  },
+  "rebuild": {
+    "title": "Fassung neu zusammenstellen?",
+    "body": "Das Cantorium wählt dort neu, wo du nichts entschieden hast. Deine eigene Wahl und behaltene Phrasen bleiben, wie sie sind.",
+    "yes": "Zusammenstellen",
+    "done": "Die Fassung ist neu zusammengestellt."
+  },
+  "section": {
+    "label": "Abschnitt {n}",
+    "bars": "Takt {from}–{to}",
+    "no": {
+      "one": "1 guter Take; {min} bis {max} genügen",
+      "other": "{count} gute Takes; {min} bis {max} genügen"
+    },
+    "yes": {
+      "one": "genug Material ({count} guter Take)",
+      "other": "genug Material ({count} gute Takes)"
+    },
+    "many": {
+      "one": "mehr als genug ({count} guter Take)",
+      "other": "mehr als genug ({count} gute Takes)"
+    },
+    "weak": "genug Takes; bei den schwachen Stellen hilft die Wiederholungsliste mehr"
+  },
+  "map": {
+    "tile": "Takt {bar}, {words}: {state}"
+  },
+  "state": {
+    "good": "gut",
+    "mine": "von dir gewählt",
+    "question": "Frage offen",
+    "again": "noch einmal singen",
+    "missing": "nicht aufgenommen"
+  },
+  "why": {
+    "byHand": "Hier hast du im Editor {take} gewählt. Dabei bleibt es.",
+    "kept": "Diese Phrase hast du behalten ({take}). Nichts Automatisches rührt sie an.",
+    "chosen": "Hier hast du dich für {take} entschieden. Dabei bleibt es.",
+    "weak": "Diese Stelle ist in allen Takes schwach.",
+    "only": "Es spielt {take}; kein anderer Take enthält diese Phrase.",
+    "sure": "{take} liegt hier klar vor {other} ({points} Punkte).",
+    "unsure": "{take} und {other} liegen hier nah beieinander ({points} Punkte Abstand)."
+  },
+  "place": {
+    "bar": "Takt {bar}",
+    "noWords": "ohne Text",
+    "take": "Take {n}",
+    "here": "diese Stelle",
+    "word": "„{word}“",
+    "wrong": "Hier stimmt etwas nicht",
+    "keep": "Schön, behalten",
+    "keepNote": "Nichts Automatisches ändert sie.",
+    "release": "Wieder freigeben",
+    "releaseNote": "Das Cantorium darf hier wieder wählen.",
+    "again": "Noch einmal singen",
+    "listed": "Steht auf der Wiederholungsliste."
+  },
+  "misplaced": {
+    "says": "{take} liegt wohl an der falschen Stelle: Viele Töne sind weit von den notierten entfernt. Er wird nicht bewertet.",
+    "none": "Für {take} wurde keine bessere Stelle gefunden. Hör ihn dir im Editor an oder lösche ihn.",
+    "match": "Neu zuordnen"
+  },
+  "learned": {
+    "title": {
+      "one": "Was deine Antworten sagen (1 Vergleich)",
+      "other": "Was deine Antworten sagen ({count} Vergleiche)"
+    },
+    "nothing": "Noch keine klare Vorliebe.",
+    "note": "Neue Vorschläge richten sich danach. Was du schon entschieden hast, ändert sich nicht.",
+    "forget": "Vergessen",
+    "forgetTitle": "Gelerntes vergessen?",
+    "forgetBody": "Das Cantorium wählt wieder nach seinen Voreinstellungen. Deine Entscheidungen bleiben, wie sie sind.",
+    "pitchMore": "Die Intonation ist dir wichtiger als üblich.",
+    "pitchLess": "Leicht unreine Töne stören dich weniger als üblich.",
+    "timingMore": "Das Timing ist dir wichtiger als üblich.",
+    "timingLess": "Du lässt freieres Timing eher gelten als üblich.",
+    "stabilityMore": "Du magst ruhig gehaltene Töne lieber.",
+    "stabilityLess": "Bewegung im Ton stört dich nicht.",
+    "toneMore": "Eine saubere Aufnahme ist dir wichtiger als üblich.",
+    "toneLess": "Geräusche in der Aufnahme stören dich weniger als üblich.",
+    "cutsMore": "Wechsel zwischen Takes stören dich weniger als üblich.",
+    "cutsLess": "Du magst einen Take am Stück lieber als viele Wechsel.",
+    "editsMore": "Du magst korrigierte Töne.",
+    "editsLess": "Dir ist die natürliche Aufnahme lieber als die korrigierte."
+  },
+  "card": {
+    "details": "Details im Editor",
+    "play": "Abspielen",
+    "loop": "In Schleife abspielen",
+    "count": "{n} von {of}"
+  },
+  "key": {
+    "space": "Leertaste",
+    "enter": "Enter"
+  },
+  "listen": {
+    "wrong": "Hier stimmt etwas nicht",
+    "none": "Noch keine Markierung",
+    "marked": {
+      "one": "1 Markierung notiert",
+      "other": "{count} Markierungen notiert"
+    },
+    "position": "Position in der Stimme",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "beautiful": "Schön, behalten",
+    "kept": {
+      "one": "1 Phrase behalten",
+      "other": "{count} Phrasen behalten"
+    },
+    "back": "{s} s zurück",
+    "note": "Hör einfach zu und drück. Die Musik läuft weiter; die Markierungen kommen danach, eine nach der anderen.",
+    "noteTakes": {
+      "one": "Du hörst {count} Take, zu einer Stimme zusammengestellt. Hör einfach zu und drück; die Markierungen kommen danach.",
+      "other": "Du hörst {count} Takes, zu einer Stimme zusammengestellt. Hör einfach zu und drück; die Markierungen kommen danach."
+    },
+    "endMarks": {
+      "one": "Du hast 1 Stelle markiert.",
+      "other": "Du hast {count} Stellen markiert."
+    },
+    "endClean": "Nichts markiert. Gut."
+  },
+  "marks": {
+    "done": "Alle Markierungen sind erledigt.",
+    "looking": "Eine Abhilfe wird vorbereitet …",
+    "sides": "Welche Fassung du hörst",
+    "now": "Wie jetzt",
+    "remedy": "Mit Abhilfe",
+    "take": "Abhilfe übernehmen",
+    "another": "Andere zeigen",
+    "again": "Noch einmal singen",
+    "leave": "So lassen",
+    "wrongSpot": "Falsche Stelle?",
+    "earlier": "früherer Ton",
+    "later": "späterer Ton",
+    "whatHeard": "Die Messung findet hier nichts. Was hast du gehört?",
+    "chips": "Was hast du gehört? (freiwillig)"
+  },
+  "chip": {
+    "high": "zu hoch",
+    "low": "zu tief",
+    "early": "zu früh",
+    "late": "zu spät",
+    "tone": "hässlicher Ton",
+    "word": "falsches Wort",
+    "noise": "Geräusch",
+    "artefact": "künstlicher Klang",
+    "loud": "zu laut",
+    "soft": "zu leise"
+  },
+  "fault": {
+    "cut": "Hier sind zwei Takes zusammengefügt. Wahrscheinlich hast du das gehört.",
+    "edited": "Dieser Ton wurde korrigiert. Wahrscheinlich hast du das gehört.",
+    "none": "Hier fällt kein einzelner Ton auf.",
+    "nothing": "Bei {word} findet die Messung keinen Fehler.",
+    "sag": "Das Ende von {word} sinkt um {size} Cent.",
+    "high": "{word} ist {size} Cent zu hoch.",
+    "low": "{word} ist {size} Cent zu tief.",
+    "early": "{word} kommt {size} ms zu früh.",
+    "late": "{word} kommt {size} ms zu spät.",
+    "tone": "Bei {word} schwankt die Tonhöhe.",
+    "noise": "Bei {word} ist ein Geräusch oder eine Übersteuerung.",
+    "artefact": "Bei {word} klingt etwas bearbeitet."
+  },
+  "remedy": {
+    "take": "Abhilfe: die ganze Phrase aus Take {n}.",
+    "part": "Abhilfe: nur diese Stelle aus Take {n}.",
+    "recut": "Abhilfe: Die Takes treffen sich an einer anderen Stelle.",
+    "original": "Abhilfe: das Original, ohne die Korrektur.",
+    "gentle": "Abhilfe: eine kleine Korrektur dieses Tons.",
+    "again": "Etwas Besseres liegt nicht vor. Am besten singst du es noch einmal."
+  },
+  "questions": {
+    "done": "Es sind keine Fragen offen.",
+    "pause": "Zeit für eine Pause?",
+    "pauseNote": {
+      "one": "Ohren ermüden schnell. 1 weitere Frage wartet.",
+      "other": "Ohren ermüden schnell. {count} weitere Fragen warten."
+    },
+    "later": "Später",
+    "more": "Weitermachen",
+    "decide": "Entscheide den Rest selbst",
+    "which": "Welche gefällt dir besser?",
+    "why": {
+      "take": "Zwei Takes sind hier ungefähr gleich gut.",
+      "edit": "Eine Fassung ist ein wenig korrigiert, eine ist, wie du gesungen hast.",
+      "strength": "Eine Fassung ist schwächer korrigiert als die andere.",
+      "cut": "Die Takes treffen sich an zwei verschiedenen Stellen."
+    },
+    "were": "1 war: {one}. 2 war: {two}.",
+    "cannot": "Diese beiden Fassungen lassen sich nicht sauber nebeneinanderstellen. Es bleibt, was jetzt spielt.",
+    "skip": "Weiter",
+    "preparing": "Wird vorbereitet …",
+    "repeat": "Beide noch einmal",
+    "listenTo": "Anhören",
+    "hear": "{n} hören",
+    "one": "1",
+    "two": "2",
+    "same": "Kein Unterschied",
+    "neither": "Keine von beiden",
+    "before": "Eben: {said}"
+  },
+  "version": {
+    "asSung": "wie gesungen",
+    "corrected": "korrigiert",
+    "lightly": "leicht korrigiert",
+    "cutEarlier": "früher zusammengefügt",
+    "cutLater": "später zusammengefügt"
+  },
+  "retake": {
+    "reason": {
+      "missing": {
+        "one": "In deinem einzigen Take ist {word} nicht zu erkennen. Sing die ganze Phrase deutlich durch.",
+        "other": "In allen {count} Takes ist {word} nicht zu erkennen. Sing die ganze Phrase deutlich durch."
+      },
+      "sag": {
+        "one": "Das Ende von {word} sinkt ab. Stütze die letzte Silbe.",
+        "other": "In allen {count} Takes sinkt das Ende von {word} ab. Stütze die letzte Silbe."
+      },
+      "flat": {
+        "one": "{word} ist zu tief. Denk den Ton höher, bevor du ihn ansetzt.",
+        "other": "In allen {count} Takes ist {word} zu tief. Denk den Ton höher, bevor du ihn ansetzt."
+      },
+      "sharp": {
+        "one": "{word} ist zu hoch. Nimm Druck weg und setz weicher an.",
+        "other": "In allen {count} Takes ist {word} zu hoch. Nimm Druck weg und setz weicher an."
+      },
+      "early": {
+        "one": "Bei {word} setzt du zu früh ein. Warte auf den Schlag.",
+        "other": "In allen {count} Takes setzt du bei {word} zu früh ein. Warte auf den Schlag."
+      },
+      "late": {
+        "one": "Bei {word} setzt du zu spät ein. Atme früher.",
+        "other": "In allen {count} Takes setzt du bei {word} zu spät ein. Atme früher."
+      },
+      "clipped": {
+        "one": "{word} ist übersteuert. Dreh den Eingang zurück oder geh etwas weiter weg.",
+        "other": "In allen {count} Takes ist {word} übersteuert. Dreh den Eingang zurück oder geh etwas weiter weg."
+      },
+      "noise": {
+        "one": "{word} hebt sich kaum vom Raumgeräusch ab. Geh näher ans Mikrofon.",
+        "other": "In allen {count} Takes hebt sich {word} kaum vom Raumgeräusch ab. Geh näher ans Mikrofon."
+      },
+      "unsteady": {
+        "one": "Bei {word} schwankt der Ton. Lass den Atem gleichmäßig fließen.",
+        "other": "In allen {count} Takes schwankt der Ton bei {word}. Lass den Atem gleichmäßig fließen."
+      },
+      "weak": {
+        "one": "Diese Stelle ist in deinem einzigen Take schwach.",
+        "other": "Diese Stelle ist in allen {count} Takes schwach."
+      },
+      "asked": "Du wolltest das noch einmal singen."
+    },
+    "hint": {
+      "missing": "{word} war nicht zu erkennen.",
+      "sag": "Stütze das Ende von {word}.",
+      "flat": "{word} etwas höher.",
+      "sharp": "{word} etwas tiefer.",
+      "early": "Warte vor {word} einen Moment.",
+      "late": "{word} etwas früher.",
+      "clipped": "Etwas leiser oder weiter weg vom Mikrofon.",
+      "noise": "Etwas näher ans Mikrofon.",
+      "unsteady": "Halte {word} ruhig."
+    },
+    "compareWhy": "Die beste neue Runde gegen das, was bisher spielte. Erst deine Antwort setzt sie ein.",
+    "apart": "Die neue Aufnahme klingt deutlich anders als die alte Sitzung (Klang, Abstand oder Raum). Eine einzelne Phrase würde auffallen.",
+    "longer": "Längere Passage singen",
+    "longerNote": "Takt {from}–{to}",
+    "anyway": "Trotzdem weiter",
+    "stop": "Aufhören",
+    "stuck": "Viele Runden, und es wird nicht besser. Das ist normal; mehr Versuche helfen jetzt selten.",
+    "notYetWhy": "Keine dieser Runden ist besser als das, was schon da ist. Die alte Fassung bleibt.",
+    "ideaPause": "Mach eine Pause und trink etwas.",
+    "ideaSlow": "Übe es erst langsam oder in einer tieferen Tonart.",
+    "toPractice": "Zum Üben",
+    "ideaRhythm": "Sprich einmal nur den Rhythmus mit dem Text.",
+    "more": "Weitere Runden",
+    "later": "Später",
+    "leave": "So lassen",
+    "round": "Runde {n} von {of}",
+    "phase": {
+      "opening": "Mikrofon wird geöffnet …",
+      "melody": "Hör dir die Melodie an",
+      "sing": "Sing in die Phrase hinein, wenn sie kommt",
+      "saving": "Wird angehört …",
+      "clear": "Deutlich gut! Weiter zum nächsten Schritt.",
+      "better": "Besser!",
+      "similar": "Ähnlich",
+      "notYet": "Noch nicht"
+    },
+    "empty": "Nichts muss noch einmal gesungen werden.",
+    "left": {
+      "one": "1 Stelle",
+      "other": "{count} Stellen"
+    },
+    "sing": "Noch einmal singen",
+    "how": "Ein Druck, dann hast du die Hände frei: Die Musik beginnt etwas früher, die Aufnahme startet und endet von selbst, und dann kommt die nächste Runde.",
+    "rounds": "Runden",
+    "melody": "Vorher einmal die Melodie spielen",
+    "headphones": "Mikrofon und Kopfhörer",
+    "entry": "Takt {bar}, {words}:",
+    "now": "Jetzt diese",
+    "dropped": "Es bleibt, wie es ist."
+  }
+}

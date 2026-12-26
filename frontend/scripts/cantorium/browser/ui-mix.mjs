@@ -502,6 +502,9 @@ export async function run(kit) {
     const dry = await exp(takeKeys?.[0] ?? 'none');
     const proc = await exp(takeKeys?.[1] ?? 'none');
     r('export a take dry and processed (WAV 24-bit, 48 kHz)', `${dry.file?.seconds?.toFixed(1)} s / ${proc.file?.seconds?.toFixed(1)} s`, '', `both mono 24-bit; ${takeKeys?.length ?? 0} take buttons (5 takes × 2)`, dry.file?.kind === 'wav' && proc.file?.kind === 'wav' && dry.file.bits === 24 && proc.file.channels === 1 && takeKeys?.length === 10);
+    const lanes = await b.eval(`[...document.querySelectorAll('[data-ct-ex="voice-${sop}"]')].map((e) => e.closest('.ct-ex-track').querySelectorAll('[data-ct-ex^="dry-"]').length)[0] ?? 0`);
+    const vz = await exp(`voice-${sop}`);
+    r('export all takes of a voice and the chosen version (ZIP)', vz.file?.entries ?? 0, 'files', `its ${lanes} take(s) + 1; ${vz.list?.at(-1)?.name}`, vz.file?.kind === 'zip' && lanes >= 1 && vz.file.entries === lanes + 1);
     const mi = await exp('midi');
     r('export MIDI of the corrected notes', mi.file?.tracks ?? 0, 'tracks', '5 (tempo + 4 voices)', mi.file?.kind === 'midi' && mi.file.tracks === 5);
     const cs = await exp('csv');

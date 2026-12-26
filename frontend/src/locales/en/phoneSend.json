@@ -1,0 +1,195 @@
+{
+  "title": "Sending",
+  "answer": {
+    "menu": "Answer later",
+    "tag": "To answer",
+    "marked": "Marked: answer later. It stays at the top.",
+    "cleared": "Mark removed.",
+    "undo": "Undo",
+    "clear": "Remove the mark",
+    "stillMarked": "Sent. The conversation is still marked “To answer”.",
+    "section": "To finish"
+  },
+  "bar": {
+    "unsent": {
+      "one": "{count} message was not sent",
+      "other": "{count} messages were not sent"
+    }
+  },
+  "unsent": {
+    "title": "Not sent",
+    "none": "Everything has been sent.",
+    "media": "MMS (picture or file)",
+    "drop": "Don’t send",
+    "dropAsk": "Don’t send this message?",
+    "dropBody": "The message will be deleted from the phone."
+  },
+  "planned": {
+    "title": "Scheduled"
+  },
+  "tally": {
+    "sent": "{sent} of {total} sent",
+    "delivered": "{count} delivered",
+    "bad": "{count} not sent",
+    "unsure": "{count} unclear",
+    "manual": "{count} handled by hand",
+    "cancelled": "{count} cancelled"
+  },
+  "hold": {
+    "signal": "No network. It continues by itself when the signal is back.",
+    "limit": "The phone limits the number of SMS. It continues in a few minutes.",
+    "default": "Waiting: this app is not the phone’s SMS app.",
+    "storage": "Waiting: the phone has no free space."
+  },
+  "batch": {
+    "title": "Bulk messages",
+    "none": "No bulk messages yet. You start them in a form: People → Write SMS.",
+    "unnamed": "Bulk message",
+    "paused": "Paused",
+    "finishing": "Waiting for the network’s answer",
+    "fromTo": "from {from} to about {to}",
+    "until": "until about {to}",
+    "gone": "This bulk message is no longer on the phone.",
+    "progress": "Progress",
+    "endedBad": {
+      "one": "Finished, but {count} message needs your attention.",
+      "other": "Finished, but {count} messages need your attention."
+    },
+    "ended": "Finished.",
+    "allSent": {
+      "one": "The message was sent.",
+      "other": "All {count} messages were sent."
+    },
+    "retry": {
+      "one": "Send again: {count} not sent",
+      "other": "Send again: {count} not sent"
+    },
+    "pause": "Pause",
+    "resume": "Continue",
+    "cancel": "Cancel the rest",
+    "cancelAsk": {
+      "one": "Cancel {count} message that is still waiting?",
+      "other": "Cancel {count} messages that are still waiting?"
+    },
+    "cancelBody": "Messages already sent stay sent.",
+    "cancelled": {
+      "one": "{count} message cancelled.",
+      "other": "{count} messages cancelled."
+    },
+    "forget": "Delete this list",
+    "forgetAsk": "Delete this list?",
+    "forgetBody": "Only the report disappears. The messages stay in their conversations.",
+    "meaning": "“Sent” means the mobile network accepted the message. “Delivered” means the recipient’s phone confirmed it; not every network reports this."
+  },
+  "group": {
+    "bad": "Needs attention ({count})",
+    "ahead": "Still waiting ({count})",
+    "done": "Done ({count})"
+  },
+  "state": {
+    "waiting": "waiting",
+    "sending": "sending",
+    "sent": "sent",
+    "delivered": "delivered",
+    "undelivered": "not delivered",
+    "failed": "not sent",
+    "unsure": "unclear",
+    "manual": "handled by hand",
+    "cancelled": "cancelled"
+  },
+  "item": {
+    "text": "Message",
+    "undeliveredWhy": "The network could not deliver it. Check the number.",
+    "unsureWhy": "The phone did not report whether it was sent. Look in the conversation before sending again.",
+    "unsureAsk": "Send again?",
+    "unsureAskBody": "It is unclear whether the first message was sent. The recipient may get it twice.",
+    "again": {
+      "one": "{count} attempt so far",
+      "other": "{count} attempts so far"
+    },
+    "radio": "The phone was in airplane mode.",
+    "signal": "There was no network.",
+    "short": "The phone does not allow this number.",
+    "code": "The network refused it (error {code})."
+  },
+  "notice": {
+    "progress": "Sending SMS: {done} of {total}",
+    "done": "All SMS sent: {total}",
+    "problems": "SMS finished: {bad} of {total} not sent. Tap to see them."
+  },
+  "kinds": {
+    "title": "Which numbers:",
+    "old": "earlier question"
+  },
+  "bulk": {
+    "open": "Send to everyone…",
+    "title": "Send to everyone",
+    "onPhone": "Sending to everyone at once works in the SMS app on the phone.",
+    "to": {
+      "one": "{count} recipient",
+      "other": "{count} recipients"
+    },
+    "all": "Select all",
+    "none": "Select none",
+    "without": {
+      "one": "{count} person has none of the chosen numbers",
+      "other": "{count} people have none of the chosen numbers"
+    },
+    "spread": "Spread over",
+    "fast": "as fast as possible",
+    "minutes": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "hours": {
+      "one": "{count} hour",
+      "other": "{count} hours"
+    },
+    "random": "The messages go out one by one, at slightly random times.",
+    "start": "Start",
+    "now": "now",
+    "at": "at a chosen time",
+    "from": "From number",
+    "sum": {
+      "one": "{count} message, finished at about: {end}.",
+      "other": "{count} messages, finished at about: {end}."
+    },
+    "parts": "A message can take up to {count} SMS.",
+    "night": "Some messages would go out at night (between 21:00 and 8:00).",
+    "send": {
+      "one": "Send {count} message",
+      "other": "Send {count} messages"
+    },
+    "preparing": "Preparing {done} of {total}…",
+    "started": {
+      "one": "{count} message is on its way.",
+      "other": "{count} messages are on their way."
+    },
+    "show": "Show",
+    "failed": "Could not start sending. Nothing was sent.",
+    "noBody": "the message could not be prepared",
+    "hole": "no answer for {hole}",
+    "twice": "the same message to the same number is already in the list",
+    "before": "already got this message",
+    "left": {
+      "one": "{count} message will not be sent:",
+      "other": "{count} messages will not be sent:"
+    },
+    "again": "Send it again to those who already got it",
+    "prepareAgain": "Prepare again",
+    "sendRest": {
+      "one": "Send the other {count}",
+      "other": "Send the other {count}"
+    }
+  },
+  "linked": {
+    "title": "Form entries with this number",
+    "of": "Form entries: {number}",
+    "count": {
+      "one": "{count} form entry",
+      "other": "{count} form entries"
+    },
+    "open": "Open in the form",
+    "addContact": "Add to contacts: {name}"
+  }
+}

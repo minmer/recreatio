@@ -6,7 +6,8 @@
  *   archive    die gewählten Gespräche ins Archiv der gewählten Rolle
  *              (`archiveSettings.ts`; Bilder, wenn „phone.media" an ist) — von
  *              selbst erst, wenn jemand das Archiv eingerichtet hat
- *   contacts   die Kontakte aus recreatio ins Adressbuch des Telefons
+ *   contacts   neue Einträge aus dem Adressbuch nach recreatio (2026-12-26, wenn eingeschaltet:
+ *              `phoneBook.ts`), dann die Kontakte aus recreatio ins Adressbuch des Telefons
  *   outbox     was im Browser auf dieses Telefon wartet (0116): übernehmen und
  *              planen, Ausgänge melden, Absagen umsetzen (`outbox.ts`)
  * </code>
@@ -22,8 +23,11 @@ import { archiveArea, archiveSettings } from './archiveSettings';
 import { toPhone } from './contactStore';
 import { PHONE_PREF, phoneHere } from './here';
 import { bridgeSource, Phone, pluginSource, type PhoneSource } from './native';
+import { forgetContacts } from './lines';
 import { runOutbox } from './outbox';
+import { BOOK_PREF, syncBook, type BookDone } from './phoneBook';
 import { LOCKED, openArea, openPhone, type PhoneCtx } from './phoneContext';
+import { toast } from '../ui/dialogs';
 import { archivePhone, type ArchiveProgress } from './smsArchive';
 
 /** Gehen Bilder aus MMS mit ins Archiv? `on` (Vorgabe) oder `off`. */
@@ -62,6 +66,21 @@ export function contactsNow(ctx: PhoneCtx, source: PhoneSource, again = false): 
   return mine;
 }
 
+let reading: Promise<BookDone | null> | null = null;
+
+/** Neue Einträge aus dem Adressbuch des Telefons nach recreatio — nur, wenn es eingeschaltet ist (`null`: ist es nicht). */
+export function bookNow(who: Who, source: PhoneSource): Promise<BookDone | null> {
+  if (reading === null) {
+    reading = (async () => {
+      if ((await remembered(BOOK_PREF, '')) !== 'on') return null;
+      const done = await syncBook(who, source);
+      if (done.added + done.updated > 0) forgetContacts();
+      return done;
+    })().finally(() => { reading = null; });
+  }
+  return reading;
+}
+
 /** Ein Auftrag des Läufers (`runner.ts`). `locked`: ohne Schlüssel oder Sitzung — Wiederholen hilft nicht. */
 export async function runPhoneJob(job: string): Promise<Record<string, unknown>> {
   const who = await whoIsThere();
@@ -74,7 +93,11 @@ export async function runPhoneJob(job: string): Promise<Record<string, unknown>>
       if ((await archiveSettings()).areaId === null) return { ok: true, skipped: 'not set up' };
       return { ok: true, ...(await archiveNow(who, source)) };
     }
-    if (job === 'contacts') return { ok: true, ...(await toPhone(await openPhone(who), source)) };
+    if (job === 'contacts') {
+      /* Erst herein, dann hinaus — dann steht das Neue gleich in beidem. Geht das Lesen nicht, bleibt das Schreiben. */
+      const book = await bookNow(who, source).catch(() => null);
+      return { ok: true, ...(await toPhone(await openPhone(who), source)), fromPhone: book?.added ?? 0 };
+    }
     if (job === 'outbox') return { ok: true, ...(await outboxNow(who, source)) };
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === LOCKED) return { ok: false, locked: true, error: e.message };
@@ -104,11 +127,29 @@ export function startPhone(who: Who): void {
   if (started || !phoneHere()) return;
   started = true;
   setValue(PHONE_PREF, 'on');
+  /*
+   * 2026-12-26 — neue Kontakte des Telefons: beim Start und wenn die App wieder nach vorn kommt, höchstens alle zehn
+   * Minuten (im Hintergrund mit `contacts`). `true`: es kam etwas dazu — dann bekommt auch das Telefon die Liste neu.
+   */
+  let bookAt = 0;
+  const readBook = async (): Promise<boolean> => {
+    bookAt = Date.now();
+    const done = await bookNow(who, pluginSource).catch(() => null);
+    if (done === null || done.added + done.updated === 0) return false;
+    if (done.added > 0) toast(t('phoneBook.fresh', { count: done.added }));
+    return true;
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || bookAt === 0 || Date.now() - bookAt < 10 * 60_000) return;
+    void readBook().then(async (some) => { if (some) await contactsNow(await openPhone(who), pluginSource, true); }).catch(() => undefined);
+  });
+
   window.setTimeout(() => {
     void (async () => {
       const status = await Phone.status();
       const hour = 3600_000;
-      if (status.contacts && (status.contactsSyncedAt === null || Date.now() - status.contactsSyncedAt > hour)) {
+      const fresh = status.contacts && await readBook();
+      if (status.contacts && (fresh || status.contactsSyncedAt === null || Date.now() - status.contactsSyncedAt > hour)) {
         await contactsNow(await openPhone(who), pluginSource).catch(() => undefined);
       }
       /*

@@ -1,7 +1,7 @@
 /**
  * 2026-12-25 — EXPORTS OF THE MIX (documentation/CANTORIUM.md "Mix", order §7.3), one window from the "Plik" menu: the mix as a demo
  * (−14 LUFS, −1 dBTP — WAV, MP3, FLAC) or a master (no limiting — WAV, FLAC, MP3), with what the file measured; the stems in a ZIP;
- * every take dry or processed; the MIDI of the corrected notes; the deviation report as CSV or on paper. WAV and FLAC are 24-bit,
+ * every take dry or processed, or all takes of a voice with the chosen version, aligned, to go on in another program; the MIDI of the corrected notes; the deviation report as CSV or on paper. WAV and FLAC are 24-bit,
  * 48 kHz. Each button shows its work (M6) and saves the file when done.
  */
 
@@ -20,7 +20,7 @@ import { playedTakes, takeInput } from '../mix/mixSources';
 import type { Mixer } from '../mix/useMixer';
 import { dbtpText, lufsText, timeText } from '../mix/mixWords';
 import { saveFile } from './download';
-import { midiFile, mixFile, reportTracks, stemsZip, takeFile, type AudioFormat } from './exportJobs';
+import { midiFile, mixFile, reportTracks, stemsZip, takeFile, voiceZip, type AudioFormat } from './exportJobs';
 import { reportCsv, reportRows, REPORT_COLUMNS, type ReportRow } from './report';
 import './exports.css';
 
@@ -123,6 +123,19 @@ export default function ExportsPanel({ studio, session, tracks, takes, mixer, on
               <div key={tr.id} className="ct-ex-track">
                 <span className="ct-ex-track-name">{tr.doc.name}</span>
                 {tr.doc.takes.length === 0 && <span className="ct-mx-quiet">{t('cantoriumMix.exports.noTakes')}</span>}
+                {tr.doc.takes.length > 0 && (
+                  <WorkButton
+                    label={t('cantoriumMix.exports.voiceZip')} className="wk-btn wk-btn-line" counts={tr.doc.takes.length + 1} onError={fail} attrs={{ 'data-ct-ex': `voice-${tr.id}` }}
+                    run={async (rep) => {
+                      setError(null);
+                      const z = await voiceZip(studio.store, mixer, tr, takes, {
+                        name: name(`${tr.doc.name} ${t('cantoriumMix.fileName.takes')}`), take: (n) => `${tr.doc.name} ${t('cantoriumMix.fileName.take', { n })}`, chosen: `${tr.doc.name} ${t('cantoriumMix.fileName.chosen')}`
+                      }, rep);
+                      saveFile(z.blob, z.name);
+                      setMade(t('cantoriumMix.exports.madeFile', { name: z.name }));
+                    }}
+                  />
+                )}
                 {tr.doc.takes.map((id, i) => {
                   const tk = takes.get(id);
                   if (tk === undefined) return null;
@@ -138,6 +151,7 @@ export default function ExportsPanel({ studio, session, tracks, takes, mixer, on
             );
           })}
           <p className="ct-mx-quiet">{t('cantoriumMix.exports.takesNote')}</p>
+          <p className="ct-mx-quiet">{t('cantoriumMix.exports.voiceNote')}</p>
         </section>
 
         <section className="ct-ex-part">

@@ -83,10 +83,11 @@ export interface EpisodePlayerProps {
 }
 
 /** Tells the place whenever it changes (once at the beginning, too). */
-function useTold(onWhere: OnWhere | undefined, step: string, done: number, total: number, over: boolean): void {
+function useTold(onWhere: OnWhere | undefined, step: string, done: number, total: number, over: boolean, left: readonly string[]): void {
   const tell = useRef(onWhere);
   tell.current = onWhere;
-  useEffect(() => { tell.current?.({ step, done, total, state: over ? 'done' : 'here' }); }, [step, done, total, over]);
+  const open = left.join(' ');
+  useEffect(() => { tell.current?.({ step, done, total, state: over ? 'done' : 'here', left: open === '' ? [] : open.split(' ') }); }, [step, done, total, over, open]);
 }
 
 type Sheet =
@@ -189,7 +190,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   const [state, setStateRaw] = useState<WalkState>(() => readWalk(model, stored(), flowStored()));
   const stateRef = useRef(state);
   const setState = useCallback((next: WalkState) => { if (next === stateRef.current) return; stateRef.current = next; setStateRaw(next); }, []);
-  useTold(onWhere, state.spot.step ?? '', Math.round(walkShare(model, state) * model.steps.length), model.steps.length, state.done);
+  useTold(onWhere, state.spot.step ?? '', Math.round(walkShare(model, state) * model.steps.length), model.steps.length, state.done, state.done ? [] : model.steps.filter((id) => id !== state.spot.step && !state.walked.includes(id)));
   const [sheet, setSheetRaw] = useState<FlowSheet | null>(() => (stateRef.current.done ? { kind: 'finished' } : null));
   const sheetRef = useRef(sheet);
   const setSheet = useCallback((s: FlowSheet | null) => { sheetRef.current = s; setSheetRaw(s); }, []);
@@ -490,7 +491,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const [state, setStateRaw] = useState<EpisodeState>(() => readState(tl, stored()));
   const stateRef = useRef(state);
   const setState = useCallback((next: EpisodeState) => { stateRef.current = next; setStateRaw(next); }, []);
-  useTold(onWhere, tl.spans[state.cursor.seg]?.segment.id ?? '', state.done ? hi - lo + 1 : Math.max(0, Math.min(hi, state.cursor.seg) - lo), hi - lo + 1, state.done);
+  useTold(onWhere, tl.spans[state.cursor.seg]?.segment.id ?? '', state.done ? hi - lo + 1 : Math.max(0, Math.min(hi, state.cursor.seg) - lo), hi - lo + 1, state.done, state.done ? [] : tl.spans.slice(Math.max(lo, state.cursor.seg + 1), hi + 1).map((x) => x.segment.id));
   const [sheet, setSheetRaw] = useState<Sheet | null>(() => (stateRef.current.done ? { kind: 'finished' } : null));
   const sheetRef = useRef(sheet);
   const setSheet = useCallback((s: Sheet | null) => { sheetRef.current = s; setSheetRaw(s); }, []);

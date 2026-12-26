@@ -52,7 +52,6 @@
   "whole": "Everything on one page",
   "matched": "Found by the same name and phone number as {name}.",
   "card": {
-    "steps": "What is still to do",
     "answers": "Answers",
     "subforms": "Sub-forms",
     "link": "Personal link and actions"

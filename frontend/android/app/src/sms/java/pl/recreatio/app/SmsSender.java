@@ -43,6 +43,8 @@ final class SmsSender {
 
     private static final String TAG = "recreatio";
     static final String ACTION_SMS_SENT = "pl.recreatio.app.SMS_SENT";
+    /** 2026-12-26 — ein Zustellbericht (nur für eine Wysyłka, {@link SmsBatches}). */
+    static final String ACTION_SMS_DELIVERED = "pl.recreatio.app.SMS_DELIVERED";
     static final String ACTION_MMS_SENT = "pl.recreatio.app.MMS_SENT";
     static final String ACTION_MMS_DOWNLOADED = "pl.recreatio.app.MMS_DOWNLOADED";
     private static final String PREFS = "recreatio.sms.sending";
@@ -85,6 +87,16 @@ final class SmsSender {
 
     /** Senden — und die Zeile im Speicher, an der später steht, ob es hinausging (geplante SMS melden das weiter). */
     static Uri sendSmsRow(Context context, String address, String body, int subId) {
+        return sendSmsRow(context, address, body, subId, false);
+    }
+
+    /** Aus wie vielen Stücken eine Nachricht besteht. */
+    static int partsOf(Context context, String body, int subId) {
+        return Math.max(1, manager(context, subId >= 0 ? subId : defaultSubId()).divideMessage(body).size());
+    }
+
+    /** {@code report}: das Netz soll auch sagen, ob sie beim Empfänger ankam. */
+    static Uri sendSmsRow(Context context, String address, String body, int subId, boolean report) {
         int sub = subId >= 0 ? subId : defaultSubId();
         SmsManager sms = manager(context, sub);
         ArrayList<String> pieces = sms.divideMessage(body);
@@ -96,13 +108,18 @@ final class SmsSender {
                 .putInt(row + "#parts", pieces.size()).putInt(row + "#ok", 0).putBoolean(row + "#failed", false).apply();
 
         ArrayList<PendingIntent> sent = new ArrayList<>();
+        ArrayList<PendingIntent> delivered = report ? new ArrayList<>() : null;
         for (int i = 0; i < pieces.size(); i++) {
             Intent intent = new Intent(ACTION_SMS_SENT, row, context, Result.class).putExtra("part", i);
             sent.add(PendingIntent.getBroadcast(context, Notices.numberOf(row + "#" + i), intent, flags()));
+            if (report) {
+                Intent arrived = new Intent(ACTION_SMS_DELIVERED, row, context, Result.class).putExtra("part", i);
+                delivered.add(PendingIntent.getBroadcast(context, Notices.numberOf(row + "#d" + i), arrived, flags()));
+            }
         }
         try {
-            if (pieces.size() == 1) sms.sendTextMessage(address, null, body, sent.get(0), null);
-            else sms.sendMultipartTextMessage(address, null, pieces, sent, null);
+            if (pieces.size() == 1) sms.sendTextMessage(address, null, body, sent.get(0), report ? delivered.get(0) : null);
+            else sms.sendMultipartTextMessage(address, null, pieces, sent, delivered);
         } catch (RuntimeException e) {
             Log.w(TAG, "sms send failed", e);
             SmsStore.smsResult(context, row, false, -1);
@@ -114,7 +131,7 @@ final class SmsSender {
 
     private static void forget(Context context, Uri row) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .remove(row + "#parts").remove(row + "#ok").remove(row + "#failed").apply();
+                .remove(row + "#parts").remove(row + "#ok").remove(row + "#failed").remove(row + "#code").apply();
     }
 
     /* -- MMS ------------------------------------------------------------------------------------ */
@@ -294,7 +311,8 @@ final class SmsSender {
             new Thread(() -> {
                 try {
                     switch (action) {
-                        case ACTION_SMS_SENT: smsSent(app, row, code == Activity.RESULT_OK, intent.getIntExtra("errorCode", code)); break;
+                        case ACTION_SMS_SENT: smsSent(app, row, code == Activity.RESULT_OK, intent.getIntExtra("errorCode", code), code); break;
+                        case ACTION_SMS_DELIVERED: smsDelivered(app, row, intent); break;
                         case ACTION_MMS_SENT: mmsSent(app, row, code == Activity.RESULT_OK, intent); break;
                         case ACTION_MMS_DOWNLOADED: MmsReceiver.downloaded(app, intent, code == Activity.RESULT_OK); break;
                         default: break;
@@ -307,7 +325,19 @@ final class SmsSender {
             }).start();
         }
 
-        private static void smsSent(Context context, Uri row, boolean ok, int error) {
+        /** Was der Bericht sagt, steht in seiner PDU (TP-Status); ohne sie gilt der Bericht als zugestellt. */
+        private static void smsDelivered(Context context, Uri row, Intent intent) {
+            if (row == null) return;
+            byte[] pdu = intent.getByteArrayExtra("pdu");
+            int status = 0;
+            if (pdu != null) {
+                android.telephony.SmsMessage report = android.telephony.SmsMessage.createFromPdu(pdu, intent.getStringExtra("format"));
+                if (report != null) status = report.getStatus();
+            }
+            SmsBatches.delivered(context, row, intent.getIntExtra("part", 0), status);
+        }
+
+        private static void smsSent(Context context, Uri row, boolean ok, int error, int code) {
             if (row == null) return;
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             int parts = prefs.getInt(row + "#parts", 1);
@@ -316,13 +346,19 @@ final class SmsSender {
             synchronized (SmsSender.class) {
                 done = prefs.getInt(row + "#ok", 0) + 1;
                 failed = prefs.getBoolean(row + "#failed", false) || !ok;
-                prefs.edit().putInt(row + "#ok", done).putBoolean(row + "#failed", failed).apply();
+                SharedPreferences.Editor edit = prefs.edit().putInt(row + "#ok", done).putBoolean(row + "#failed", failed);
+                /* Das erste Stück, das scheiterte, sagt warum — das letzte kann gelungen sein. */
+                if (!ok && !prefs.contains(row + "#code")) edit.putInt(row + "#code", code);
+                edit.apply();
             }
             if (done < parts) return;
+            int why = prefs.getInt(row + "#code", code);
             SmsStore.smsResult(context, row, !failed, error);
             forget(context, row);
             long thread = SmsStore.threadOf(context, row);
-            if (failed) SmsNotices.failed(context, thread);
+            /* Eine aus einer Wysyłka wird dort noch einmal versucht und am Ende gemeldet, nicht jede für sich. */
+            boolean batch = SmsBatches.result(context, row, !failed, why);
+            if (failed && !batch) SmsNotices.failed(context, thread);
             PhonePlugin.changed(thread);
             PhoneWork.archiveSoon(context);
         }

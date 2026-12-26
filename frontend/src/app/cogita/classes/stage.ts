@@ -6,7 +6,10 @@
  * (`bump`: jetzt) oder das oberste endet.
  */
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+
+import { liftApp } from '../../ui/fullPage';
+import { stageEntries, subscribeStage } from '../../ui/stage/stageStore';
 
 const claims = new Map<string, number>();
 const listeners = new Set<() => void>();
@@ -35,4 +38,21 @@ export function useStage(id: string, wants: boolean, at: number): boolean {
   /* Vor dem ersten Eintrag (gleich nach dem Rendern) gilt der Wunsch schon, sonst blitzte das Untere einen Augenblick auf. */
   const all = claims.has(id) ? claims : new Map([...claims, [id, at]]);
   return topOf(all) === id;
+}
+
+/**
+ * 2026-12-26 — OVER A WHOLE PAGE TOO: a pupil's map fills the screen as a place of the stage, and what the class is shown is drawn in the
+ * page behind it. `over`: it lies on top, the places of the page under it; a place opened from inside it (`InClassOver`) over it again.
+ * `call`: only its line at the foot is seen over the map. `null`: nothing.
+ */
+export function useOverPage(how: 'over' | 'call' | null): void {
+  useLayoutEffect(() => (how === null ? undefined : liftApp(how)), [how]);
+  useLayoutEffect(() => {
+    if (how !== 'over') return undefined;
+    const cls = document.documentElement.classList;
+    const say = () => { const l = stageEntries(); cls.toggle('wk-app-inner', l[l.length - 1]?.spec.inLesson === true); };
+    say();
+    const off = subscribeStage(say);
+    return () => { off(); cls.remove('wk-app-inner'); };
+  }, [how]);
 }

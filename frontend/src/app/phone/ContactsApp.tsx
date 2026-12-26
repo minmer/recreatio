@@ -12,6 +12,7 @@
  *
  * Einlesen: aus dem Telefon (alle Kontakte, ein zweites Mal ergänzt es nur)
  * und aus einer vCard (Google, ein anderes Telefon); hinaus als vCard.
+ * 2026-12-26 — danach sieht die App von selbst nach, ob im Telefon Neues steht (`phoneBook.ts`; abschaltbar).
  * 2026-10-29 — und als JSON wie jeder Teil der App (`contactsJson.ts`): mit Vorschau, für Hand und Assistent.
  */
 
@@ -21,6 +22,7 @@ import { useCrumbs } from '../shell/crumbTrail';
 import { viewPath } from '../routes';
 import { rich, useT } from '../core/i18n';
 import { saveBlob } from '../core/platform';
+import { remembered, setValue, useRemembered } from '../core/prefs';
 import { WorkspaceError, type Who } from '../core/session';
 import { ask, toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
@@ -37,6 +39,7 @@ import { CONTACTS_JSON, exportContactsJson, planContactsJson } from './contactsJ
 import { Phone, pluginSource, type PhoneStatus } from './native';
 import { phoneShown } from './numbers';
 import { findLine, forgetContacts, lineKeyOf, lineText, useLineRules, usePhoneLines } from './lines';
+import { BOOK_PREF, syncBook } from './phoneBook';
 import { contactsNow } from './phoneJobs';
 import { openPhone, type PhoneCtx } from './phoneContext';
 import { Avatar, shortWhen } from './smsShared';
@@ -128,8 +131,9 @@ export function ContactsApp({ who, trail }: { who: Who; trail: readonly string[]
   const importPhone = () => work(t('phoneContacts.app.importingPhone'), async () => {
     const granted = (await Phone.requestContacts()).granted;
     if (!granted) return t('phoneContacts.app.noAccessImport');
-    const { contacts: book } = await Phone.contacts();
-    const result = await importContacts(ctx, book.map(fromPhoneBook), contacts, savingN);
+    const result = await syncBook(who, pluginSource, { all: true, onProgress: savingN });
+    /* Wer einmal einliest, will es aktuell haben — ab jetzt von selbst, bis man es ausschaltet. */
+    if ((await remembered(BOOK_PREF, '')) === '') setValue(BOOK_PREF, 'on');
     await reload(ctx);
     toPhoneSoon(ctx);
     return result.failed > 0
@@ -240,6 +244,7 @@ function ContactList({ contacts, native, status, busy, onJson, onImportPhone, on
   /* 2026-10-19 — eine Gruppe kann ihre eigene Nummer für SMS haben (zwei Karten im Telefon). */
   const lines = usePhoneLines();
   const { groupRules, setGroupRule } = useLineRules();
+  const [bookIn, setBookIn] = useRemembered(BOOK_PREF, '');
   useCrumbs([]);
 
   const groups = useMemo(() => [...new Set(contacts.flatMap((c) => c.groups))].sort((a, b) => a.localeCompare(b, t.locale)), [contacts, t]);
@@ -286,6 +291,12 @@ function ContactList({ contacts, native, status, busy, onJson, onImportPhone, on
                 : t('phoneContacts.app.inPhoneNow', { count: status.written }), { b: (s) => <strong>{s}</strong> })
               : t('phoneContacts.app.noAccess')}
           </p>
+          <label className="wk-check">
+            {/* Eingeschaltet wird gleich eingelesen — sonst stünde das Häkchen da und nichts geschähe bis zum nächsten Mal. */}
+            <input type="checkbox" checked={bookIn === 'on'} disabled={busy !== null}
+              onChange={(e) => { const on = e.target.checked; setBookIn(on ? 'on' : 'off'); if (on) onImportPhone(); }} />
+            <span>{t('phoneBook.auto')} <small>{t('phoneBook.autoHint')}</small></span>
+          </label>
           <div className="wk-actions">
             {contacts.length === 0 && <button type="button" className="wk-btn" disabled={busy !== null} onClick={onImportPhone}>{t('phoneContacts.app.importPhoneBtn')}</button>}
             <button type="button" className="wk-btn wk-btn-quiet" disabled={busy !== null} onClick={onMovePhone}>{t('phoneContacts.app.moveBtn')}</button>
@@ -349,8 +360,10 @@ function ContactEdit({ ctx, contact, native, onSaved, onRemoved }: {
   const t = useT();
   const [draft, setDraft] = useState<ContactData>(() => {
     if (contact !== null) return contact;
-    const number = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('numer');
-    const fresh = emptyContact();
+    const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+    const number = query.get('numer');
+    /* `nazwa`: aus einem Formulareintrag mit dieser Nummer (`Connections.tsx`). */
+    const fresh = { ...emptyContact(), name: query.get('nazwa') ?? '' };
     return number === null ? fresh : { ...fresh, phones: [{ number, label: PHONE_LABELS[0] }] };
   });
   const [groupsText, setGroupsText] = useState((contact?.groups ?? []).join(', '));

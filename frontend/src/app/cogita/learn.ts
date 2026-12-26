@@ -537,12 +537,14 @@ export async function openForArea(intakePrivate: Uint8Array, batch: StoredBatch)
 /*
  * Der Stapel der Stellen hat auch einen Schlüssel für den Bereich — eine Lehrerin sieht, wo jemand steht. Das Bild der Türme sagt mehr:
  * was jemand in ANDEREN Welten kann. Darum liegt es im Stapel noch einmal versiegelt, unter einem eigenen Zufallsschlüssel, der nur für den
- * Halter verpackt ist (dieselben Funktionen wie `key_for_holder`), und auf volle 4 kB aufgefüllt: auch seine Länge sagt nichts. Ohne Konto
+ * Halter verpackt ist (dieselben Funktionen wie `key_for_holder`), und auf eine von wenigen Längen aufgefüllt (`LENGTHS`): auch seine Länge sagt fast nichts. Ohne Konto
  * liegt es offen in diesem Browser, wie der Fortschritt selbst.
  */
 const FOR_HOLDER = 'h1';
 const HERE_ONLY = 'o1';
-const PAD = 4096;
+/** The lengths a sealed picture may have (bytes): few and far apart, so that they do not tell how much is proved elsewhere. Above the last (the limit of `picture.ts`): whole 4 kB. */
+const LENGTHS = [16_384, 32_768, 65_536, 86_016];
+const padTo = (n: number): number => LENGTHS.find((x) => x >= n) ?? Math.ceil(n / 4096) * 4096;
 const pictureAad = (libraryId: string, id: string) => aad('cogita', 'learn_picture', `${libraryId.toLowerCase()}.${id}`, Field.LearnBatch, 1);
 const pictureKeyAad = (libraryId: string, id: string) => aad('cogita', 'learn_picture_key', `${libraryId.toLowerCase()}.${id}`, Field.LearnKey, 1);
 
@@ -551,7 +553,7 @@ export async function sealForHolder(holder: Holder, libraryId: string, json: str
   if (holder.kind === 'local') return `${HERE_ONLY}.${json}`;
   const id = newId();
   const key = crypto.getRandomValues(new Uint8Array(32));
-  const padded = json + ' '.repeat((PAD - (bytesOf(json) % PAD)) % PAD);
+  const padded = json + ' '.repeat(padTo(bytesOf(json)) - bytesOf(json));
   const sealed = await sealText(key, pictureAad(libraryId, id), padded);
   const wrapped = holder.kind === 'role'
     ? await wrapKey(holder.wrapPublicKey, pictureKeyAad(libraryId, id), key)

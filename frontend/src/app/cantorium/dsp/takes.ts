@@ -565,7 +565,7 @@ export function patchPart(takes: readonly CompTake[], segments: readonly CompSeg
 }
 
 /** The cut nearest to `at` moved to its next best place within [lo, hi]; null when there is none that is clean. */
-export function recut(takes: readonly CompTake[], segments: readonly CompSegment[], at: number, lo: number, hi: number): { readonly segments: CompSegment[]; readonly cost: number } | null {
+export function recut(takes: readonly CompTake[], segments: readonly CompSegment[], at: number, lo: number, hi: number): { readonly segments: CompSegment[]; readonly cost: number; readonly was: number; readonly to: number } | null {
   let i = -1;
   segments.forEach((s, k) => { if (k > 0 && (i < 0 || Math.abs(s.from - at) < Math.abs(segments[i]!.from - at))) i = k; });
   const after = segments[i], before = segments[i - 1];
@@ -574,7 +574,10 @@ export function recut(takes: readonly CompTake[], segments: readonly CompSegment
   if (a === undefined || b === undefined || a.id === b.id) return null;
   const c = cutBetween(a, b, Math.max(lo, before.from + 0.05), Math.min(hi, after.to - 0.05), after.from);
   if (c === null || c.cost >= REGIE.cutPlace.other) return null;
-  return { segments: segments.map((s, k) => (k === i - 1 ? { ...s, to: c.t } : k === i ? { ...s, from: c.t, fadeMs: c.fadeMs } : s)), cost: c.cost };
+  return { segments: segments.map((s, k) => (k === i - 1 ? { ...s, to: c.t } : k === i ? { ...s, from: c.t, fadeMs: c.fadeMs } : s)), cost: c.cost,
+    /* What the cut that is there now costs (no clean place right there: as much as an unclean one). */
+    was: cutBetween(a, b, after.from - 0.02, after.from + 0.02)?.cost ?? REGIE.cutPlace.other, to: c.t
+  };
 }
 
 /** Where a phrase of a take really lies: from its first consonant to the end of its last note (what a lock keeps to the sample). */

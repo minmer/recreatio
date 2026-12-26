@@ -1,0 +1,123 @@
+/* 2026-12-26 — „Reżyserka”, the control room (ui/regie/RegieMode.tsx). Every card has one shape; every target is at least 48 px; a state is
+   a colour AND an icon AND a word. Tokens only; what moves is ui/moves.css's (M1 a press, M9 the next card). */
+
+.ct-rg { display: grid; gap: var(--wk-space-4); min-width: 0; container-type: inline-size; }
+.ct-rg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-height: 3rem; }
+.ct-rg .wk-btn, .ct-rg-bar .wk-seg-opt { min-height: 3rem; }
+.ct-rg .ui-switch-words { display: grid; align-content: center; min-height: 3rem; }
+.ct-rg-undo { margin-left: auto; white-space: normal; text-align: left; }
+.ct-rg-wait { display: grid; justify-items: center; padding: var(--wk-space-7) 0; }
+
+.ct-rg-voices { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.ct-rg-voice {
+  display: inline-flex; align-items: center; gap: var(--wk-space-2);
+  min-height: 3rem; padding: 0 var(--wk-space-4);
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); text-decoration: none; font-weight: 600;
+}
+.ct-rg-voice[aria-current='page'] { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
+
+/* -- the next step ------------------------------------------------------------------------------------------------------------- */
+.ct-rg-step { display: grid; justify-items: center; gap: var(--wk-space-3); padding: var(--wk-space-5) var(--wk-space-4); text-align: center; }
+.ct-rg-step-q { margin: 0; font-size: var(--wk-text-lg); }
+.ct-rg .ct-rg-big { min-height: 4rem; min-width: min(100%, 20rem); padding: var(--wk-space-2) var(--wk-space-5); font-size: var(--wk-text-xl); white-space: normal; border-radius: var(--wk-radius); }
+.ct-rg-minutes { margin: 0; color: var(--wk-ink-2); max-width: 34rem; }
+.ct-rg-ways { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--wk-space-4); }
+.ct-rg-ways .wk-link-btn, .ct-rg-details, .ct-rg-rest, .ct-rg-learned .wk-link-btn { min-height: 3rem; }
+
+/* -- the map ------------------------------------------------------------------------------------------------------------------- */
+.ct-rg-map { display: grid; gap: var(--wk-space-4); }
+.ct-rg-section { display: grid; gap: var(--wk-space-2); }
+.ct-rg-section-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); margin: 0; font-size: var(--wk-text-sm); font-weight: 600; }
+.ct-rg-section-h .ct-quiet { font-weight: 400; }
+.ct-rg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.ct-rg-tiles > li { display: grid; }
+.ct-rg-tile {
+  --rg: var(--wk-line-strong);
+  font: inherit; text-align: left; cursor: pointer;
+  display: grid; align-content: start; gap: var(--wk-space-1);
+  min-height: 5.5rem; padding: var(--wk-space-2) var(--wk-space-3);
+  border: 1px solid var(--wk-line); border-left: 6px solid var(--rg); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink);
+}
+.ct-rg-tile.is-good { --rg: var(--wk-ok); }
+.ct-rg-tile.is-mine { --rg: var(--wk-accent); background: var(--wk-accent-soft); }
+.ct-rg-tile.is-question { --rg: var(--wk-info); background: var(--wk-info-soft); }
+.ct-rg-tile.is-again { --rg: var(--wk-warn); background: var(--wk-warn-soft); }
+.ct-rg-tile.is-missing { border-style: dashed; border-left-style: solid; background: none; }
+.ct-rg-tile[aria-pressed='true'] { border-color: var(--wk-accent); border-left-color: var(--rg); }
+.ct-rg-tile-top { display: flex; align-items: center; gap: var(--wk-space-1); font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
+.ct-rg-tile-top svg { width: 1rem; height: 1rem; color: var(--rg); }
+.ct-rg-tile-words { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ct-rg-tile-state { align-self: end; font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
+
+/* -- the card ------------------------------------------------------------------------------------------------------------------ */
+.ct-rg-card { display: grid; gap: var(--wk-space-3); justify-items: center; padding: var(--wk-space-4); text-align: center; }
+.ct-rg-where { display: flex; justify-content: space-between; gap: var(--wk-space-3); width: 100%; margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.ct-rg-words { margin: 0; font-size: var(--wk-text-2xl); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.ct-rg-playrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--wk-space-2); }
+.ct-rg-why { margin: 0; max-width: 40rem; min-height: 1.5rem; }
+.ct-rg-why p { margin: 0; }
+.ct-rg-ask { margin: 0; font-weight: 600; }
+.ct-rg-play, .ct-rg-side, .ct-rg-chip, .ct-rg-answer {
+  font: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--wk-space-2);
+  min-height: 3rem; min-width: 3rem; padding: var(--wk-space-1) var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink);
+}
+.ct-rg-play { min-height: 3.5rem; padding: 0 var(--wk-space-5); font-weight: 600; border-color: var(--wk-accent); }
+.ct-rg-play[aria-pressed='true'] { background: var(--wk-accent-soft); }
+.ct-rg-sides { display: inline-flex; gap: var(--wk-space-1); }
+.ct-rg-side[aria-pressed='true'], .ct-rg-chip[aria-pressed='true'] { border-color: var(--wk-accent); background: var(--wk-accent-soft); font-weight: 600; }
+.ct-rg-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--wk-space-2); width: 100%; }
+.ct-rg-answer { flex-direction: column; gap: 0; min-height: 4rem; font-weight: 600; }
+.ct-rg-answer.is-strong { border-color: var(--wk-accent); background: var(--wk-accent); color: var(--wk-on-accent); }
+.ct-rg-answer-label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--wk-space-2); }
+.ct-rg-answer-note { font-size: var(--wk-text-xs); font-weight: 400; }
+.ct-rg-play:disabled, .ct-rg-side:disabled, .ct-rg-answer:disabled { opacity: 0.5; cursor: default; }
+.ct-rg :is(button, a, summary):focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+.ct-rg-key { font: inherit; font-size: var(--wk-text-xs); font-weight: 400; padding: 0 0.4em; border: 1px solid currentColor; border-radius: var(--wk-radius-xs); opacity: 0.75; }
+.ct-rg-spot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--wk-space-2); }
+.ct-rg-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--wk-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ct-rg-chips legend { margin: 0 auto var(--wk-space-2); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.ct-rg-chip { border-radius: var(--wk-radius-pill); }
+
+/* -- the listening pass --------------------------------------------------------------------------------------------------------- */
+.ct-rg-listen { display: grid; gap: var(--wk-space-3); }
+.ct-rg-surface {
+  font: inherit; cursor: pointer; touch-action: manipulation; user-select: none;
+  display: grid; align-content: space-between; justify-items: center; gap: var(--wk-space-3);
+  width: 100%; min-height: min(52vh, 28rem); padding: var(--wk-space-5) var(--wk-space-4);
+  border: 2px solid var(--wk-line-strong); border-radius: var(--wk-radius-lg); background: var(--wk-surface); color: var(--wk-ink);
+}
+.ct-rg-surface:active:not(:disabled) { background: var(--wk-warn-soft); border-color: var(--wk-warn); }
+.ct-rg-surface .ct-rg-where { justify-content: center; min-height: 1.4em; }
+.ct-rg-surface .ct-rg-words { min-height: 2.5em; }
+.ct-rg-surface-say { display: inline-flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-lg); font-weight: 600; }
+.ct-rg-surface-count { min-height: 1.4em; color: var(--wk-ink-2); }
+
+/* -- singing again ------------------------------------------------------------------------------------------------------------- */
+.ct-rg-list { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.ct-rg-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) 0; border-top: 1px solid var(--wk-line); }
+.ct-rg-list-main { flex: 1 1 18rem; min-width: 0; }
+.ct-rg-ideas { margin: 0; text-align: left; }
+.ct-rg-phase { display: inline-flex; align-items: center; gap: var(--wk-space-2); margin: 0; min-height: 2rem; font-size: var(--wk-text-xl); font-weight: 600; }
+.ct-rg-singing.is-sing { border-color: var(--wk-danger); }
+.ct-rg-singing .ct-karaoke { width: 100%; }
+
+.ct-rg-misplaced { display: grid; gap: var(--wk-space-2); justify-items: start; }
+.ct-rg-misplaced p { margin: 0; }
+.ct-rg-learned { padding: var(--wk-space-3) var(--wk-space-4); }
+.ct-rg-learned summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; }
+
+/* On a phone the answers stay under the thumb: two in a row, the big ones first. */
+@container (max-width: 34rem) {
+  .ct-rg-answers { grid-template-columns: 1fr 1fr; }
+  .ct-rg-key { display: none; }
+  .ct-rg-words { font-size: var(--wk-text-xl); }
+  .ct-rg-listen-row { grid-template-columns: 1fr; }
+}
+.ct-rg-told { margin: 0; text-align: center; min-height: 1.5rem; }
+/* A phone: the way back and Undo share the first row, who sounds with the voice the second. */
+@container (max-width: 34rem) {
+  .ct-rg-undo { flex: 1 1 0; min-width: 0; justify-content: flex-end; font-size: var(--wk-text-sm); }
+  .ct-rg-bar > .wk-seg { order: 1; }
+}

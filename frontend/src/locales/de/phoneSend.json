@@ -1,0 +1,195 @@
+{
+  "title": "Versand",
+  "answer": {
+    "menu": "Später antworten",
+    "tag": "Antworten",
+    "marked": "Vorgemerkt: später antworten. Das Gespräch bleibt oben.",
+    "cleared": "Merkzeichen entfernt.",
+    "undo": "Rückgängig",
+    "clear": "Merkzeichen entfernen",
+    "stillMarked": "Gesendet. Das Gespräch ist noch mit „Antworten“ vorgemerkt.",
+    "section": "Noch offen"
+  },
+  "bar": {
+    "unsent": {
+      "one": "{count} Nachricht wurde nicht gesendet",
+      "other": "{count} Nachrichten wurden nicht gesendet"
+    }
+  },
+  "unsent": {
+    "title": "Nicht gesendet",
+    "none": "Alles ist gesendet.",
+    "media": "MMS (Bild oder Datei)",
+    "drop": "Nicht senden",
+    "dropAsk": "Diese Nachricht nicht senden?",
+    "dropBody": "Die Nachricht wird vom Telefon gelöscht."
+  },
+  "planned": {
+    "title": "Geplant"
+  },
+  "tally": {
+    "sent": "{sent} von {total} gesendet",
+    "delivered": "{count} zugestellt",
+    "bad": "{count} nicht gesendet",
+    "unsure": "{count} unklar",
+    "manual": "{count} von Hand erledigt",
+    "cancelled": "{count} abgesagt"
+  },
+  "hold": {
+    "signal": "Kein Netz. Es geht von selbst weiter, sobald das Netz zurück ist.",
+    "limit": "Das Telefon begrenzt die Zahl der SMS. Es geht in einigen Minuten weiter.",
+    "default": "Wartet: Diese App ist nicht die SMS-App des Telefons.",
+    "storage": "Wartet: Auf dem Telefon ist kein Platz frei."
+  },
+  "batch": {
+    "title": "Sammelnachrichten",
+    "none": "Noch keine Sammelnachrichten. Du startest sie im Formular: Personen → SMS schreiben.",
+    "unnamed": "Sammelnachricht",
+    "paused": "Angehalten",
+    "finishing": "Wartet auf die Antwort des Netzes",
+    "fromTo": "von {from} bis etwa {to}",
+    "until": "bis etwa {to}",
+    "gone": "Diese Sammelnachricht ist nicht mehr auf dem Telefon.",
+    "progress": "Fortschritt",
+    "endedBad": {
+      "one": "Fertig, aber {count} Nachricht braucht Deine Aufmerksamkeit.",
+      "other": "Fertig, aber {count} Nachrichten brauchen Deine Aufmerksamkeit."
+    },
+    "ended": "Fertig.",
+    "allSent": {
+      "one": "Die Nachricht ist gesendet.",
+      "other": "Alle {count} Nachrichten sind gesendet."
+    },
+    "retry": {
+      "one": "Noch einmal senden: {count} nicht gesendet",
+      "other": "Noch einmal senden: {count} nicht gesendet"
+    },
+    "pause": "Anhalten",
+    "resume": "Weiter",
+    "cancel": "Den Rest absagen",
+    "cancelAsk": {
+      "one": "{count} noch wartende Nachricht absagen?",
+      "other": "{count} noch wartende Nachrichten absagen?"
+    },
+    "cancelBody": "Bereits gesendete Nachrichten bleiben gesendet.",
+    "cancelled": {
+      "one": "{count} Nachricht abgesagt.",
+      "other": "{count} Nachrichten abgesagt."
+    },
+    "forget": "Diese Liste löschen",
+    "forgetAsk": "Diese Liste löschen?",
+    "forgetBody": "Nur der Bericht verschwindet. Die Nachrichten bleiben in ihren Gesprächen.",
+    "meaning": "„Gesendet“ heißt: Das Mobilfunknetz hat die Nachricht angenommen. „Zugestellt“ heißt: Das Telefon des Empfängers hat sie bestätigt; nicht jedes Netz meldet das."
+  },
+  "group": {
+    "bad": "Braucht Aufmerksamkeit ({count})",
+    "ahead": "Wartet noch ({count})",
+    "done": "Erledigt ({count})"
+  },
+  "state": {
+    "waiting": "wartet",
+    "sending": "wird gesendet",
+    "sent": "gesendet",
+    "delivered": "zugestellt",
+    "undelivered": "nicht zugestellt",
+    "failed": "nicht gesendet",
+    "unsure": "unklar",
+    "manual": "von Hand erledigt",
+    "cancelled": "abgesagt"
+  },
+  "item": {
+    "text": "Nachricht",
+    "undeliveredWhy": "Das Netz konnte sie nicht zustellen. Prüfe die Nummer.",
+    "unsureWhy": "Das Telefon hat nicht gemeldet, ob sie hinausging. Sieh im Gespräch nach, bevor Du sie noch einmal sendest.",
+    "unsureAsk": "Noch einmal senden?",
+    "unsureAskBody": "Es ist unklar, ob die erste Nachricht hinausging. Der Empfänger bekommt sie vielleicht zweimal.",
+    "again": {
+      "one": "bisher {count} Versuch",
+      "other": "bisher {count} Versuche"
+    },
+    "radio": "Das Telefon war im Flugmodus.",
+    "signal": "Es gab kein Netz.",
+    "short": "Das Telefon erlaubt diese Nummer nicht.",
+    "code": "Das Netz hat sie abgelehnt (Fehler {code})."
+  },
+  "notice": {
+    "progress": "SMS werden gesendet: {done} von {total}",
+    "done": "Alle SMS gesendet: {total}",
+    "problems": "SMS fertig: {bad} von {total} nicht gesendet. Tippe, um sie zu sehen."
+  },
+  "kinds": {
+    "title": "Welche Nummern:",
+    "old": "frühere Frage"
+  },
+  "bulk": {
+    "open": "An alle senden…",
+    "title": "An alle senden",
+    "onPhone": "An alle auf einmal senden geht in der SMS-App auf dem Telefon.",
+    "to": {
+      "one": "{count} Empfänger",
+      "other": "{count} Empfänger"
+    },
+    "all": "Alle wählen",
+    "none": "Keine wählen",
+    "without": {
+      "one": "{count} Person hat keine der gewählten Nummern",
+      "other": "{count} Personen haben keine der gewählten Nummern"
+    },
+    "spread": "Verteilt über",
+    "fast": "so schnell wie möglich",
+    "minutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "hours": {
+      "one": "{count} Stunde",
+      "other": "{count} Stunden"
+    },
+    "random": "Die Nachrichten gehen einzeln hinaus, zu leicht zufälligen Zeiten.",
+    "start": "Beginn",
+    "now": "jetzt",
+    "at": "zu einer gewählten Zeit",
+    "from": "Von Nummer",
+    "sum": {
+      "one": "{count} Nachricht, fertig etwa: {end}.",
+      "other": "{count} Nachrichten, fertig etwa: {end}."
+    },
+    "parts": "Eine Nachricht kann bis zu {count} SMS brauchen.",
+    "night": "Einige Nachrichten gingen nachts hinaus (zwischen 21:00 und 8:00 Uhr).",
+    "send": {
+      "one": "{count} Nachricht senden",
+      "other": "{count} Nachrichten senden"
+    },
+    "preparing": "Wird vorbereitet: {done} von {total}…",
+    "started": {
+      "one": "{count} Nachricht ist unterwegs.",
+      "other": "{count} Nachrichten sind unterwegs."
+    },
+    "show": "Zeigen",
+    "failed": "Der Versand ließ sich nicht starten. Nichts wurde gesendet.",
+    "noBody": "die Nachricht ließ sich nicht vorbereiten",
+    "hole": "keine Antwort für {hole}",
+    "twice": "dieselbe Nachricht an dieselbe Nummer steht schon in der Liste",
+    "before": "hat diese Nachricht schon bekommen",
+    "left": {
+      "one": "{count} Nachricht wird nicht gesendet:",
+      "other": "{count} Nachrichten werden nicht gesendet:"
+    },
+    "again": "Auch an die noch einmal senden, die sie schon haben",
+    "prepareAgain": "Neu vorbereiten",
+    "sendRest": {
+      "one": "Die übrige {count} senden",
+      "other": "Die übrigen {count} senden"
+    }
+  },
+  "linked": {
+    "title": "Formulareinträge mit dieser Nummer",
+    "of": "Formulareinträge: {number}",
+    "count": {
+      "one": "{count} Formulareintrag",
+      "other": "{count} Formulareinträge"
+    },
+    "open": "Im Formular öffnen",
+    "addContact": "Zu den Kontakten: {name}"
+  }
+}

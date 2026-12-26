@@ -4,7 +4,7 @@
  * one step or sub-form, another form they did or did not fill in. The search looks into every answer.
  *
  * <code>
- *   Osoby › Confirmation 2027                                [other groups]
+ *   Osoby › Sign-up 2027                                     [other groups]
  *   (All 87) (To do 41) (Overdue 6) (Complete 46) (Unread 3)
  *   [search in names, numbers, answers]  [step or sub-form ▾]  [another form ▾]
  *   Anna Nowak   600 700 800   7/9   missing: Goals, Date        ✉ 1
@@ -241,6 +241,8 @@ function PeopleRows({ g, shown, of, filter, chats, kinds }: {
         <ul className="wk-people-list">
           {shown.map((p) => {
             const open = p.states.filter((s) => s.status !== 'done' && s.booking === undefined).map((s) => s.label);
+            const rest = open.length - MISSING_AT_MOST;
+            const more = rest <= 0 ? '' : ` ${t('peopleGroup.andMore', { count: rest })}`;
             const progress = progressOf(p.states);
             return (
               <li key={p.key} className={p.away ? 'wk-group-row is-muted' : 'wk-group-row'} data-group-person={p.key}>
@@ -257,7 +259,7 @@ function PeopleRows({ g, shown, of, filter, chats, kinds }: {
                 </span>
                 {open.length > 0 && (
                   <span className="wk-people-from">
-                    {t('peopleGroup.missing', { names: open.slice(0, MISSING_AT_MOST).join(', ') })}{open.length > MISSING_AT_MOST ? ` ${t('peopleGroup.andMore', { count: open.length - MISSING_AT_MOST })}` : ''}
+                    {t('peopleGroup.missing', { names: open.slice(0, MISSING_AT_MOST).join(', ') })}{more}
                   </span>
                 )}
               </li>

@@ -141,6 +141,7 @@
     "away": "away",
     "notBegun": "not begun",
     "finished": "done",
+    "left": "Still open: {names}",
     "ofSteps": "{done} of {total}",
     "step": "on the way",
     "showStep": "Show this step: {name}",

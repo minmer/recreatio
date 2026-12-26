@@ -20,7 +20,14 @@
       "other": "„@@{handle}”: {count} wiążącego odwołania nie dało się sprawdzić tym dostępem (np. {where}: {ref}). Aplikacja sprawdzi je przy imporcie."
     },
     "readOnly": "Ustawienia: {keys} mówią tylko, skąd pochodzi ten świat i czyim jest uzupełnieniem. Import niczego w tym nie zmienia; robi się to w aplikacji (Ustawienia → Ustawienia).",
-    "groupsMax": "Świat może należeć najwyżej do {max} grup; reszta listy z pliku zostaje pominięta."
+    "groupsMax": "Świat może należeć najwyżej do {max} grup; reszta listy z pliku zostaje pominięta.",
+    "sharedStays": "„{name}” zostaje wśród źródeł, choć plik go nie wymienia: leżą tam rodzaje, szablony i tematy, które ten świat dzieli z innymi.",
+    "livesThere": {
+      "one": "„{name}” przeszło do świata „{home}”, gdy ten świat został podzielony. Ten plik utworzyłby to tutaj drugi raz i nikt nie miałby tego zdobytego. Pomiń to tutaj i zaimportuj tam.",
+      "few": "{count} wieże (np. „{name}”) przeszły do świata „{home}”, gdy ten świat został podzielony. Ten plik utworzyłby je tutaj drugi raz i nikt nie miałby ich zdobytych. Pomiń je tutaj i zaimportuj tam.",
+      "many": "{count} wież (np. „{name}”) przeszło do świata „{home}”, gdy ten świat został podzielony. Ten plik utworzyłby je tutaj drugi raz i nikt nie miałby ich zdobytych. Pomiń je tutaj i zaimportuj tam.",
+      "other": "{count} wieży (np. „{name}”) przeszło do świata „{home}”, gdy ten świat został podzielony. Ten plik utworzyłby je tutaj drugi raz i nikt nie miałby ich zdobytych. Pomiń je tutaj i zaimportuj tam."
+    }
   },
   "check": {
     "missing": {

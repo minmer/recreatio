@@ -5,7 +5,7 @@
  * <code>
  *   settings.from     [{ id, at, was: { <new>: <old> } }]   `id`: the other world — or THIS one: a copy made here of a thing that went away. An
  *                     id may stand in several rows, one of them with `whole: true` when all of that world was joined into this one. `was`: a copy → what it was copied from; "h:0" → "h:3": a region of the hints of the map,
- *                     whose key is its number (`worldmap/regions/rgBuild.ts`)
+ *                     whose key is its number (`worldmap/regions/rgBuild.ts`). `apart` (joining): since when the things of `was` were two
  *   settings.before   what the rules can no longer see here since the cut (`before.ts`), a group being a question group of the model:
  *       votes         [session]              class sessions that live elsewhere now: an answer in them was a vote
  *       own           { path: [group] }      a path that lives elsewhere (or no longer leads there) → for which groups it was a tower's OWN path:
@@ -22,6 +22,11 @@
  *                     (the older worlds still hold it). A card asked again: <key> = ~off.<card>. Written by `learn.ts` change
  *                     A question of both sides is one card again after joining: left out on one side and asked again on the other, it stays left
  *                     out. Asked, it could take a won tower away; whoever wants it asks it again
+ *   apart, side       … while it was two cards, each world had its own state of it. The better one goes on as it was: the answers of that side
+ *                     (`side`: where the copies of this row lived) count as they are, those of the other one do not — put into one row they give a
+ *                     state neither world had, with two mistakes in a row, or a shorter interval. All of them stay stored
+ *   ~echo.<card>      … and what a right answer proved ACROSS the border while the two were two goes on being proven, half as long as an answer of
+ *                     one's own, as before (`before.ts` ECHO, `join.ts`): the answer is seen a second time under this name
  *   heldBack          which answers of a neighbour prove nothing here: what is read here already (`was`, `before.cards`), votes, a tower's
  *                     own path
  * </code>
@@ -31,13 +36,15 @@
  */
 
 import { mergePosition, type AnswerRecord, type FlowPosition, type Progress } from '../../learn';
-import type { Snapshot } from '../../knowness';
+import { FORGOTTEN, gradeOf, stateOf, type Snapshot } from '../../knowness';
 import { goalOf, GOAL_POSITION } from '../../learnNext/goal';
+import type { CogitaLibrary } from '../../store';
+import { groupId, readGroup } from '../../variants';
 import type { ModelWorld } from '../../worldmap/model';
 import type { RunRecord } from '../../worldmap/wmRuns';
 import type { CameFrom } from '../near';
 import { PICTURE_FLOW } from '../types';
-import type { BeforeCut } from './before';
+import { ECHO, type BeforeCut } from './before';
 import { idsAnywhere, isId, swapIds } from './refs';
 
 export { beforeData, farIds, readBefore, readFrom, type BeforeCut } from './before';
@@ -52,6 +59,11 @@ export interface FromIn {
   readonly others: ReadonlyMap<string, Progress>;
   /** Is this id a thing of this world (or of its sources), or one the old rules read (`farIds(before)`)? Absent: everything is kept. */
   readonly has?: (id: string) => boolean;
+  /** What the rules of before still read (`before.ts`): the names with `ECHO`. */
+  readonly before?: BeforeCut | null;
+  /** The group of variants an answer belongs to; absent: the card itself. A vote in a lesson? */
+  readonly unit?: (a: AnswerRecord) => string;
+  readonly isVote?: (via: string) => boolean;
 }
 
 /** … only what is stored here counts for this key. */
@@ -110,6 +122,8 @@ export function withFrom(own: Progress, i: FromIn): Progress {
     const copy = f.id.toLowerCase() === mine ? swapIds(card, (id) => (isId(id) ? f.was[id] : undefined)) : card;
     return copy !== card && !alone(offKey(copy)) && (own.suspended.has(copy) || own.suspended.has(card));
   });
+  /** Answers to a copy that fell together with its original, and the side it lived on. */
+  const came = new Map<string, 'a' | 'b'>();
   const putAnswer = (a: AnswerRecord) => { if (!answers.has(a.id)) answers.set(a.id, a); };
   const putSnap = (s: Snapshot) => { const k = snapKey(s); const had = snapshots.get(k); if (had === undefined || had.at < s.at) snapshots.set(k, s); };
   const putPlace = (p: FlowPosition) => { positions.set(p.flow, mergePosition(positions.get(p.flow), p)); };
@@ -132,7 +146,11 @@ export function withFrom(own: Progress, i: FromIn): Progress {
     for (const a of p.answers.values()) {
       if (oldest === null || a.at < oldest.at) oldest = a;
       if (known(a.key)) putAnswer(a);
-      if (a.at < until) copiesOf(a.key).forEach((key, n) => putAnswer({ ...a, id: `${a.id}~${tagOf(key)}`, key, question: copiesOf(a.question)[n] ?? a.question }));
+      if (a.at < until) copiesOf(a.key).forEach((key, n) => {
+        const id = `${a.id}~${tagOf(key)}`;
+        if (f.side !== undefined) came.set(id, f.side);
+        putAnswer({ ...a, id, key, question: copiesOf(a.question)[n] ?? a.question });
+      });
     }
     /* His first answer stays, whatever it was about: before it there was nothing to honour (`worldmap/model/fromWorld.ts` sinceWithProofs). */
     if (!self && oldest !== null) putAnswer(oldest);
@@ -188,6 +206,8 @@ export function withFrom(own: Progress, i: FromIn): Progress {
     /* What was deleted there counts for the worlds that are older still. */
     for (const there of gone) for (const k of [hereOf(there), ...copiesOf(there)]) if (k !== undefined && (f.whole !== true || k.length >= 36 || REGION.test(k))) closed.add(k);
   }
+  const two = i.from.filter((f) => f.apart !== undefined);
+  if (two.length > 0) { const echoes = echoesIn(answers, two, i); betterSide(answers, came, two, i); for (const a of echoes) answers.set(a.id, a); }
   return { answers, snapshots, positions, runs, values, suspended };
 }
 
@@ -250,4 +270,59 @@ export function heldBack(i: HeldBackIn): (a: { readonly question: string; readon
     const own = i.before?.own.get(via), leads = i.model.pathTargets.get(via);
     return (own !== undefined || leads !== undefined) && groupsOf(name).some((g) => own?.has(g) === true || (leads !== undefined && i.model.groups.get(g)?.towers.some((t) => leads.has(t)) === true));
   };
+}
+
+/* -- Two that are one again ------------------------------------------------------------------------------------------------------ */
+
+/** What `withFrom` asks of the world itself: which variants are one, which `via` is a lesson. */
+export const unitsIn = (lib: Pick<CogitaLibrary, 'entry'>): Pick<FromIn, 'unit' | 'isVote'> => ({
+  unit: (a) => { const g = readGroup(lib.entry(a.question.split(':')[0]!)?.data.group); return g === undefined ? a.key : groupId(g); },
+  isVote: (via) => isId(via) && lib.entry(via)?.kind === 'classsession'
+});
+
+const spanOf = (f: CameFrom): readonly [number, number] => [Date.parse(f.apart ?? '') || 0, ms(f.at)];
+
+/** What was answered right while the two were two, once more under the name that says what it proved on the other side. */
+function echoesIn(answers: ReadonlyMap<string, AnswerRecord>, rows: readonly CameFrom[], i: FromIn): AnswerRecord[] {
+  const cards = i.before?.cards;
+  if (cards === undefined || ![...cards.keys()].some((k) => k.startsWith(ECHO))) return [];
+  const spans = rows.map(spanOf), out: AnswerRecord[] = [];
+  for (const a of answers.values()) {
+    if (gradeOf(a.correctness) !== 'correct' || !cards.has(ECHO + a.key) || !spans.some(([since, until]) => a.at >= since && a.at < until)) continue;
+    const { via, ...rest } = a;
+    if (via !== undefined && (via === 'podglad' || i.before!.votes.has(via.trim()) || i.isVote?.(via.trim()) === true)) continue;
+    out.push({ ...rest, id: `${a.id}~0`, key: ECHO + a.key });
+  }
+  return out;
+}
+
+/** How long a card with these answers is known (`worldmap/model/evidence.ts` reachAt). */
+function knownFor(list: readonly AnswerRecord[]): number {
+  const s = stateOf(list);
+  return s === null || gradeOf(s.q) === 'wrong' ? 0 : s.at + (Math.max(1, s.interval) * ((10 * s.q * s.q) / (FORGOTTEN * FORGOTTEN) - 1)) / 9;
+}
+
+/** Of a question that was in both worlds, the answers of the side where it was known longer; those of the other side leave the view. */
+function betterSide(answers: Map<string, AnswerRecord>, came: ReadonlyMap<string, 'a' | 'b'>, rows: readonly CameFrom[], i: FromIn): void {
+  const unit = i.unit ?? ((a: AnswerRecord) => a.key);
+  for (const apart of [...new Set(rows.filter((f) => f.side !== undefined).map((f) => f.apart!))].sort()) {
+    const its = rows.filter((f) => f.side !== undefined && f.apart === apart);
+    const since = Date.parse(apart) || 0, until = Math.max(...its.map((f) => ms(f.at)));
+    const copies = new Map(its.flatMap((f) => Object.keys(f.was).filter(isId).map((id) => [id, f.side!] as const)));
+    if (copies.size === 0) continue;
+    const units = new Map<string, { readonly first: AnswerRecord[]; readonly a: AnswerRecord[]; readonly b: AnswerRecord[] }>();
+    for (const a of answers.values()) {
+      const twin = [...idsAnywhere(a.key)].find((id) => copies.has(id));
+      if (twin === undefined || a.at >= until) continue;
+      const u = unit(a), s = units.get(u) ?? { first: [], a: [], b: [] };
+      units.set(u, s);
+      const side = came.get(a.id) ?? (copies.get(twin) === 'a' ? 'b' : 'a');
+      (a.at < since ? s.first : s[side]).push(a);
+    }
+    for (const { first, a, b } of units.values()) {
+      if (a.length + b.length === 0) continue;
+      const less = knownFor([...first, ...b]) > knownFor([...first, ...a]) ? a : b;
+      for (const x of less) answers.delete(x.id);
+    }
+  }
 }

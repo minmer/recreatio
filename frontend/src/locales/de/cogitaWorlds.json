@@ -14,7 +14,12 @@
       "other": "„@@{handle}“: {count} bindende Verweise ließen sich mit diesem Zugang nicht nachschlagen (z. B. {where}: {ref}). Die App schlägt sie beim Import nach."
     },
     "readOnly": "Einstellungen: {keys} sagen nur, woher diese Welt stammt und wessen Ergänzung sie ist. Ein Import ändert daran nichts; das geschieht in der App (Einrichten → Einstellungen).",
-    "groupsMax": "Eine Welt kann zu höchstens {max} Gruppen gehören; der Rest der Liste in der Datei bleibt weg."
+    "groupsMax": "Eine Welt kann zu höchstens {max} Gruppen gehören; der Rest der Liste in der Datei bleibt weg.",
+    "sharedStays": "„{name}“ bleibt unter den Quellen, obwohl die Datei sie nicht nennt: Dort liegen die Arten, Vorlagen und Themen, die diese Welt mit anderen teilt.",
+    "livesThere": {
+      "one": "„{name}“ ist beim Teilen dieser Welt nach „{home}“ umgezogen. Diese Datei würde es hier ein zweites Mal anlegen, und niemand hätte es gewonnen. Lass es hier weg und importiere es dort.",
+      "other": "{count} Türme (z. B. „{name}“) sind beim Teilen dieser Welt nach „{home}“ umgezogen. Diese Datei würde sie hier ein zweites Mal anlegen, und niemand hätte sie gewonnen. Lass sie hier weg und importiere sie dort."
+    }
   },
   "check": {
     "missing": {

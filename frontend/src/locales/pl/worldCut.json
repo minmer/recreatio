@@ -7,6 +7,7 @@
   "notYours": "Podzielić ten świat może tylko ktoś, kto może w nim pisać.",
   "notHere": "Ten świat należy do innego. Dzielić i łączyć można tylko światy samodzielne.",
   "needed": "Tego świata nie można usunąć, dopóki istnieją: {names}. Leżą tu wcześniejsze odpowiedzi albo rzeczy, z których wspólnie korzystają.",
+  "sharedSource": "Wspólne z innymi światami. Musi zostać.",
   "small": "Nie ma tu jeszcze czego dzielić: ten świat ma mniej niż dwie wieże.",
   "reading": "Czytam świat …",
   "notOffered": "Na razie ta strona tylko pokazuje, co by się stało. Wykonać tego jeszcze nie można.",
@@ -199,6 +200,13 @@
       "many": "{count} wpisów zostaje w „{world}”.",
       "other": "{count} wpisu zostaje w „{world}”."
     }
+  },
+  "limits": {
+    "title": "Co nie przejdzie samo",
+    "lessons": "Zaplanowana już lekcja na żywo otwiera świat, w którym ją zaplanowano. Tego, co stamtąd przeszło gdzie indziej, nie pokaże. Zaplanuj ją potem od nowa.",
+    "seats": "Krok nauki w formularzu oraz część strony, którą uczeń otwiera przez link bez konta, zostają przy świecie, który tam wybrano. Jeśli to, co się tam ćwiczy, przeszło gdzie indziej, wybierz tam drugi świat.",
+    "pages": "Część strony, która pokazuje powtórki z całego świata, pokaże tylko to, co wtedy w tym świecie jest. Dodaj na stronie drugi świat.",
+    "agents": "Dostęp dla AI do wybranych zbiorów sam nie obejmie kolejnych. Wybierz tam potem światy od nowa."
   },
   "unknown": {
     "title": "Czego stąd nie widać",

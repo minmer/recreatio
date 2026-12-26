@@ -26,7 +26,7 @@ export function PathRun({ flow, learner, from, onWhere, onClose }: { flow: Flow;
     const total = flow.graph.nodes.length;
     const read = () => {
       const p = positionFor(learner.progress.positions, flow);
-      onWhere({ step: p?.step ?? from ?? flow.start ?? '', done: p?.done === true ? total : Math.max(0, Math.min(total - 1, (p?.visited.length ?? 0) - 1)), total, state: p?.done === true ? 'done' : 'here' });
+      onWhere({ step: p?.step ?? from ?? flow.start ?? '', done: p?.done === true ? total : Math.max(0, Math.min(total - 1, (p?.visited.length ?? 0) - 1)), total, state: p?.done === true ? 'done' : 'here', left: p?.done === true ? [] : flow.graph.nodes.map((n) => n.id).filter((id) => id !== p?.step && !(p?.visited ?? []).includes(id)) });
     };
     read();
     return learner.subscribe(read);

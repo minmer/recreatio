@@ -44,7 +44,7 @@
     "fromArea": "set by the course",
     "fromDefault": "default",
     "own": "My world map",
-    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your answers — no answer is lost.",
+    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your answers — every answer stays.",
     "locked": "The course fixes these settings.",
     "serverOld": "Levels and runs start once the server has been updated. Until then, reviews work as before.",
     "serverOldArea": "The server cannot store runs yet, so levels cannot be switched on. Until it is updated, every learner works with 0 levels.",
@@ -239,7 +239,7 @@
   },
   "way": {
     "kind": {
-      "travel": "Story",
+      "travel": "Path",
       "review": "Review",
       "learn": "Learn",
       "run": "Conquest",
@@ -262,9 +262,9 @@
     },
     "unskip": "Do the skipped steps",
     "about": {
-      "travel": "A story shows you something new.",
+      "travel": "A path explains this tower step by step.",
       "review": "Before you go on: everything the next step builds on — the towers the next tower or path requires — is checked. What no longer sits (or was never asked) comes back here, so the new part stands on firm ground.",
-      "learn": "Cards that no story brings — learned directly.",
+      "learn": "Cards that no path brings — learned directly.",
       "know": "Practice until it sits.",
       "run": "Show what you know — this conquers the tower."
     },

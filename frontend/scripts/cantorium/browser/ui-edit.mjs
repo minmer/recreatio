@@ -401,8 +401,9 @@ export function serve(dir) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://127.0.0.1:${server.address().port}/` })));
 }
 
-/** The page (`page` = its TSX text) with the dictionaries, and every worker built apart as Vite builds them. */
-export async function buildPage(kit, dir, page) {
+/** The page (`page` = its TSX text) with the dictionaries, and every worker built apart as Vite builds them. `record`: with the
+ *  recorder's worklet and writer too. */
+export async function buildPage(kit, dir, page, { record = false } = {}) {
   const fe = kit.FRONTEND;
   await mkdir(join(dir, 'out'), { recursive: true });
   await writeFile(join(dir, 'dicts.ts'), await DICTS(fe, 'en')());
@@ -413,8 +414,14 @@ export async function buildPage(kit, dir, page) {
     nodePaths: [join(fe, 'node_modules')], loader: { '.json': 'json', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty', '.wasm': 'empty', '.onnx': 'empty' },
     define: { 'import.meta.env': JSON.stringify({ DEV: false, BASE_URL: '/', VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   };
-  await build({ ...common, entryPoints: { page: join(dir, 'entry.ts') }, outdir: join(dir, 'out') });
-  const workers = [['analysis.worker.ts', 'cantorium/analysis/analysis.worker.ts'], ['render.worker.ts', 'cantorium/analysis/render.worker.ts'], ['codec.worker.ts', 'cantorium/store/codec.worker.ts']];
+  const assets = join(dir, 'assets.ts');
+  if (record) await writeFile(assets, `export const captureWorklet = (): string => '/out/worklet.js';\nexport const makeWriter = (): Worker => new Worker('/out/writer.js', { type: 'module' });\n`);
+  await build({
+    ...common, entryPoints: { page: join(dir, 'entry.ts') }, outdir: join(dir, 'out'),
+    plugins: record ? [{ name: 'assets', setup(b) { b.onResolve({ filter: /\.\/engineAssets$/ }, () => ({ path: assets })); } }] : []
+  });
+  const workers = [['analysis.worker.ts', 'cantorium/analysis/analysis.worker.ts'], ['render.worker.ts', 'cantorium/analysis/render.worker.ts'], ['codec.worker.ts', 'cantorium/store/codec.worker.ts'],
+    ...(record ? [['bleed.worker.ts', 'cantorium/ui/record/bleed.worker.ts'], ['worklet.js', 'cantorium/engine/capture.worklet.ts'], ['writer.js', 'cantorium/engine/writer.worker.ts']] : [])];
   for (const [name, src] of workers) await build({ ...common, entryPoints: [join(kit.APP, src)], outfile: join(dir, 'out', name) });
   await writeFile(join(dir, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/out/page.css"><style>body{margin:0}#frame{min-height:100vh;padding:16px;box-sizing:border-box}</style></head><body><div id="root"></div><script type="module" src="/out/page.js"></script></body></html>');
 }
@@ -422,7 +429,7 @@ export async function buildPage(kit, dir, page) {
 const VK = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Escape: 27, Enter: 13, ' ': 32, Delete: 46 };
 
 /** A key with modifiers (CDP), as the window's keydown sees it. */
-async function press(b, key, mods = {}) {
+export async function press(b, key, mods = {}) {
   const modifiers = (mods.alt ? 1 : 0) | (mods.ctrl ? 2 : 0) | (mods.shift ? 8 : 0);
   const vk = VK[key] ?? key.toUpperCase().charCodeAt(0);
   const code = key.length > 1 ? key : /[a-z]/i.test(key) ? `Key${key.toUpperCase()}` : /[0-9]/.test(key) ? `Digit${key}` : key === ' ' ? 'Space' : '';

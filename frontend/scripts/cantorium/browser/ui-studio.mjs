@@ -7,7 +7,7 @@
  *          quartet fixture (5 voices, roles from the names); the loop helpers of the transport;
  *   Edge   the real router (`ui/CantoriumView.tsx`) over two studios in memory, with a fake microphone that sings a WAV made here:
  *          the studio list (two areas, one read only), a studio's home with sessions grouped by work and number, the new-session
- *          dialog with the quartet MusicXML (5 voices, a double added), the session frame with its three tabs, the room tone, a
+ *          dialog with the quartet MusicXML (5 voices, a double added), the session frame with its four tabs, the room tone, a
  *          take of 4 s recorded and saved into a lane (analysed in the background by the real analysis worker, nothing left for
  *          the recovery), the devices page and its ready check, practice (nothing stored), the words in Polish; screenshots at
  *          1440×900 and 390×844 in light and dark (`CANTORIUM_SHOTS`, default a temp folder).
@@ -485,10 +485,10 @@ export async function run(kit) {
       /* Every track sings a voice of the score; the double the soprano's. */
       && made.tracks.every((x) => x.part !== null) && double?.part === made.tracks.find((x) => x.name === 'Sopran')?.part);
 
-    /* -- the session frame: three tabs ---------------------------------------------------------------------------------------- */
+    /* -- the session frame: four tabs ---------------------------------------------------------------------------------------- */
     const tabs = await b.eval(`__t.texts('[data-ct="mode-tabs"] a')`);
     const recordOn = await b.until(`__t.has('[data-ct="record-mode"]') && __t.count('[data-ct="track"]') === 6`, 20000);
-    r('the session frame: three tabs, recording first, the tracks listed', (tabs ?? []).join(' / '), '', 'Recording / Editing / Mix, record mode with 6 tracks', recordOn && (tabs ?? []).join('|') === 'Recording|Editing|Mix' && (await b.eval(`__t.attr('[data-ct="tab-record"]', 'aria-current')`)) === 'page');
+    r('the session frame: four tabs, recording first (nothing sung yet), the tracks listed', (tabs ?? []).join(' / '), '', 'Recording / Control room / Editing / Mix, record mode with 6 tracks', recordOn && (tabs ?? []).join('|') === 'Recording|Control room|Editing|Mix' && (await b.eval(`__t.attr('[data-ct="tab-record"]', 'aria-current')`)) === 'page');
     const sessionHash = await b.eval('__t.hash()');
     phase.at = b.problems.length;
     await tap('[data-ct="tab-mix"]');

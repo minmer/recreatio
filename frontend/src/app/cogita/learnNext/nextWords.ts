@@ -15,7 +15,7 @@
  */
 
 import { towerHash } from '../pointsHere/towerAddress';
-import { LAB_STAGES, ROOT } from '../worldmap/model';
+import { LAB_STAGES, needsMet, ROOT } from '../worldmap/model';
 import { shortName } from '../worldmap/regions/rgShort';
 import type { FactsStep } from './factsNext';
 import type { BaseNext, StillBase } from './nextOfBase';
@@ -82,6 +82,8 @@ export function nextWords(next: BaseNext, i: NameIn & { readonly href: (...tail:
       const s = step.step;
       if (step.waits !== undefined) return { ...region(step.region), say: t('cogitaNext.waits', { thing: name.thing(step.waits) }) };
       if (step.opens !== undefined && step.tower !== undefined) return tower(step.tower, t('cogitaNext.opens', { thing: name.thing(step.opens), name: name.tower(step.tower) }));
+      /* 2026-12-26 — nothing here can be begun: the next tower waits for something (in another world, too); its box shows what and the way there. */
+      if (s.kind === 'towers' && step.tower !== undefined && next.model.towers.has(step.tower) && !needsMet(next.model, next.state, step.tower)) return tower(step.tower, t('cogitaNext.waits', { thing: name.tower(step.tower) }));
       if (s.kind === 'towers') return step.tower === undefined ? region(step.region) : tower(step.tower, t('cogitaRegions.next.towers', { region: name.region(step.region), name: name.tower(step.tower) }));
       if (s.kind === 'lab' && s.lab !== undefined) return lab(s.lab, t('cogitaRegions.next.lab', { name: name.thing(s.lab), stage: stage(s.lab), of: LAB_STAGES }));
       if (s.story !== undefined) return story(s.story, t(s.kind === 'answer' ? 'cogitaRegions.next.answer' : 'cogitaRegions.next.question', { name: name.thing(s.story) }), t(s.kind === 'answer' ? 'cogitaNext.go.storyOn' : 'cogitaNext.go.story'));

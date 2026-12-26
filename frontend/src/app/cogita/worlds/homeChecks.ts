@@ -5,7 +5,8 @@
  *                        id of something that stands only there. The findings go beside the world check (`outerFound.ts`), in the app only:
  *                        whoever gets this message can read the addition — never into the snapshot for AI
  *   homeImportProblems   what holds an import (`json.ts` importProblems): the same, before it is saved — and a kind or a template whose name
- *                        stands in a source ("lives in …"): a second one with a new id would give new cards
+ *                        stands in a source ("lives in …"): a second one with a new id would give new cards; and a tower that went to another
+ *                        world when this one was divided (4d): made again here it would be one that nobody has won
  * </code>
  * Checked in `scripts/app-worlds-home-check.mjs`.
  */
@@ -16,10 +17,10 @@ import { labelOf } from '../schema';
 import { readSettings, type CogitaLibrary } from '../store';
 import type { WorldFinding } from '../worldChecks';
 import { crossRefsIn } from '../worlds';
-import { shortId } from './heightRead';
+import { shortId, towerIn } from './heightRead';
 import { additionsKnown } from './home';
 import { crossText, targetWorld } from './outerRefs';
-import type { Near } from './near';
+import { nearNow, type Near } from './near';
 import { HEIGHT_KIND } from './types';
 
 /** An addition as the check needs it: `has` — does this entry stand there? (Its height map knows its towers; open in the tab, all of it.) */
@@ -83,12 +84,12 @@ export function homeFindings(lib: CogitaLibrary, additions: readonly Addition[])
 /** What an import writes (the shape of `ImportPlan`). */
 interface Plan {
   readonly kinds: readonly { readonly id: string; readonly isNew: boolean; readonly def: { readonly name: string }; readonly marks?: Readonly<Record<string, unknown>> }[];
-  readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>> }[];
+  readonly entities: readonly { readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly isNew?: boolean; readonly marks?: Readonly<Record<string, unknown>> }[];
   readonly docs: readonly { readonly id: string; readonly kind: string; readonly isNew: boolean; readonly data: Readonly<Record<string, unknown>> }[];
 }
 
 /** WHAT HOLDS AN IMPORT: a kind or template of a source made a second time, and a home that would name its addition. */
-export function homeImportProblems(lib: CogitaLibrary, plan: Plan, additions: readonly Addition[] = additionsKnown(lib.libraryId)): string[] {
+export function homeImportProblems(lib: CogitaLibrary, plan: Plan, additions: readonly Addition[] = additionsKnown(lib.libraryId), known: (id: string) => Near | undefined = nearNow): string[] {
   const out: string[] = [];
   const lives = (name: unknown, among: 'kind' | 'template', what: string, title: string): void => {
     if (typeof name !== 'string' || name === '') return;
@@ -105,6 +106,14 @@ export function homeImportProblems(lib: CogitaLibrary, plan: Plan, additions: re
     if (d.kind !== 'template') continue;
     const title = typeof d.data.name === 'string' && d.data.name !== '' ? d.data.name : d.id;
     if (d.isNew) lives(d.data._ref, 'template', t('cogitaData.visibility.kind.template'), title); else theirs(d.id, t('cogitaData.visibility.kind.template'), title);
+  }
+  /* A world this person reads, as far as this tab knows it (`ImportReviewPanel.tsx` asks when the file is chosen). */
+  const went = lib.settingsEntry()?.data.movedTo;
+  for (const x of Array.isArray(went) ? went : []) {
+    const near = typeof x?.id === 'string' ? known(x.id) : undefined, map = near?.map;
+    if (near === undefined || map === null || map === undefined) continue;
+    const again = plan.entities.filter((e) => { const ref = e.marks?._ref ?? e.data._ref; return e.isNew === true && typeof ref === 'string' && ref !== '' && towerIn(map, `@${ref.replace(/^@/, '')}`) >= 0; });
+    if (again.length > 0) out.push(t('cogitaWorlds.import.livesThere', { count: again.length, home: near.name, name: wordOf(lib, { ...again[0]!, kind: 'entity' }) }));
   }
   if (additions.length === 0) return out;
   const planned = plan.docs.find((d) => d.kind === 'settings');

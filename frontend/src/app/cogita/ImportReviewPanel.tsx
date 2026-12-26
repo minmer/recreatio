@@ -17,7 +17,7 @@
  * is gone: plain changes are on, what takes something away or turns it waits for a choice, and nothing is taken over while one is open.
  */
 
-import { useContext, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { WorkspaceError } from '../core/session';
 import { useT, withLang } from '../core/i18n';
@@ -34,6 +34,7 @@ import { MessageList } from '../ui/MessageList';
 import { textsHeld } from '../pages/motion/text/textSources';
 import { readTextsOf, readTextsOfBase } from './readTexts';
 import { CogitaContext } from './ui';
+import { nearOf } from './worlds/near';
 import { crossCheckFor, crossUses, incomingLinksFor, incomingText, withWorlds, type CrossCheck } from './worldsImport';
 import { DOC_KINDS } from './kinds';
 
@@ -104,6 +105,16 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
   const crossDone = useRef(new WeakMap<object, CrossFound>());
   const crossStarted = useRef(new WeakMap<object, number>());
   const [, setCrossTick] = useState(0);
+  /* 2026-12-26 (4d) — a world that was divided: what the worlds hold that took a part of it (`homeChecks.ts`: a tower is not made here a second time). */
+  const went = JSON.stringify(lib.settingsEntry()?.data.movedTo ?? []);
+  useEffect(() => {
+    const ids = (JSON.parse(went) as { readonly id?: unknown }[]).map((x) => x?.id).filter((x): x is string => typeof x === 'string');
+    if (me === null || ids.length === 0) return undefined;
+    let alive = true;
+    void Promise.all(ids.map((id) => nearOf({ me }, id).catch(() => null))).then(() => { if (alive) { kept.current = null; setCrossTick((n) => n + 1); } });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [went, me]);
   const crossOf = (doc: unknown, plan: ImportPlan): CrossFound | null => {
     if (me === null || typeof doc !== 'object' || doc === null) return null;
     const had = crossDone.current.get(doc);

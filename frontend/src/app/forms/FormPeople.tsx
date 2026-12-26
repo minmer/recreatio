@@ -2,7 +2,7 @@
  * Die Liste der Menschen eines Formulars und die Tafel eines Menschen (auch auf einer Seite: `EntryDeskPanel`).
  */
 
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import type { Ring } from '../core/keys';
@@ -27,9 +27,15 @@ import { readConfigText } from './formGroups';
 import { repeatOf, roundLabel, roundOf } from './rounds';
 import { SignSheetButton } from './SignSheet';
 import { LINK, VERIFY, renderSms, smsHref, templatesOf, usesHole } from './sms';
-import { smsInApp } from '../phone/here';
+import { phoneHere, smsInApp, usePhoneShown } from '../phone/here';
+import { useRemembered } from '../core/prefs';
+import { chosenPhones, phoneKinds, readOff } from './smsKinds';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
+
+/* 2026-12-26 — nur in der SMS-App des Telefons, und erst, wenn jemand schreibt. */
+const BulkSms = lazy(() => import('./BulkSms'));
+const BulkStrip = lazy(() => import('./BulkStrip'));
 
 /**
  * Wer sich eingetragen hat — EINE Zeile je Mensch, alles Weitere auf Abruf.
@@ -45,15 +51,21 @@ import { personRef } from '../people/refs';
  * Text für genau diesen Menschen, und der Knopf bekommt sein Häkchen — wer
  * vierzig Namen abarbeitet, muss sehen, wo er war.
  *
+ * <b>2026-12-26 — an welche Nummern, und an alle auf einmal.</b> Fragt der Bogen nach mehreren Nummern
+ * (Mutter, Vater, Teilnehmer), wählt man im Durchgang, welche gemeint sind (`smsKinds.ts`, je Formular
+ * gemerkt). In der SMS-App des Telefons gehen sie auf einmal hinaus, über eine Zeit verteilt (`BulkSms.tsx`).
+ *
  * <b>Der Link entsteht von selbst.</b> Jeder Platz trägt seinen Link
  * versiegelt für die Kanzlei (0046); fehlt er, oder soll der Link beim ersten
  * Öffnen fragen und tut es noch nicht, entsteht beim Tipp ein neuer.
  */
 export function People({
-  partId, config, onConfig, newSince = null, submissions, opened, fields, removed = [], seatAreas, formAreas, areas, stepInfo, extData, ring, busy,
+  partId, formName = '', config, onConfig, newSince = null, submissions, opened, fields, removed = [], seatAreas, formAreas, areas, stepInfo, extData, ring, busy,
   onHide, onRemove, onError, onChanged
 }: {
   partId: string;
+  /** So heisst die Wysyłka aus diesem Formular. */
+  formName?: string;
 
   /** Die Einstellungen des Bausteins — darin die gespeicherten Szablony. */
   config: Record<string, string>;
@@ -119,6 +131,16 @@ export function People({
   /* 0082 — dieselben Zeilen, dieselbe Reihenfolge und derselbe Filter wie auf den Seiten „Lista osób" und „Panel osoby" (`entryDesk.ts`). */
   const everyone = deskRows({ registrations: submissions, opened, fields }, stepInfo);
 
+  /* 2026-12-26 — welche Nummern im SMS-Durchgang gemeint sind: gemerkt sind die abgewählten Fragen. */
+  const [offText, setOffText] = useRemembered(`forms.smsPhones.${partId}`, '');
+  const off = useMemo(() => readOff(offText), [offText]);
+  const kinds = phoneKinds(everyone, fields);
+  const many = kinds.length > 1;
+  const smsShown = usePhoneShown();
+  const [bulk, setBulk] = useState(false);
+  const labelOf = useCallback((one: Numbered) => (one.orphan ? undefined : fields.find((f) => f.fieldId === one.fieldId)?.label) ?? t('phoneSend.kinds.old'), [fields, t]);
+  const draftFor = useCallback((r: DeskRow) => renderSms(smsText ?? '', holesOf(r.values, fields), '…'.repeat(60)), [smsText, fields]);
+
   /* Welche Schritte es gibt — aus der ersten Zeile, die welche hat (alle haben dieselben, bis auf den Link). */
   const stepKinds = stepKindsOf(everyone);
 
@@ -140,39 +162,43 @@ export function People({
    * einen neuen zu würfeln macht den vorigen ungültig, und das darf nur
    * geschehen, wenn er gleich darauf verschickt wird.
    */
+  const bodyOf = async (s: Submission, one: Numbered, text: string): Promise<string> => {
+    const key = `${s.registrationId}|${one.dial}`;
+    const values = opened.get(s.registrationId);
+    const filled = holesOf(values, fields);
+    let link: string | null = null;
+
+    if (usesHole(text, LINK) && s.seatId !== null) {
+      link = await links.forSms(s.seatId, checkOf(values, fields));
+    }
+
+    if (usesHole(text, VERIFY) && !one.orphan) {
+      let verify = verifyLinks.get(key) ?? null;
+
+      if (verify === null) {
+        const { token } = await armCheck(s.registrationId, one.fieldId);
+        verify = `${base()}#/verify/${encodeURIComponent(token)}`;
+        const armed = verify;
+        setVerifyLinks((was) => new Map(was).set(key, armed));
+      }
+
+      filled.set(VERIFY, verify);
+    }
+
+    return renderSms(text, filled, link);
+  };
+
   const write = async (s: Submission, one: Numbered) => {
     if (smsText === null) return;
 
     const key = `${s.registrationId}|${one.dial}`;
-    const values = opened.get(s.registrationId);
-    const filled = holesOf(values, fields);
-
     setWorking(key);
     onError(null);
 
     try {
-      let link: string | null = null;
-
-      if (usesHole(smsText, LINK) && s.seatId !== null) {
-        link = await links.forSms(s.seatId, checkOf(values, fields));
-      }
-
-      if (usesHole(smsText, VERIFY) && !one.orphan) {
-        let verify = verifyLinks.get(key) ?? null;
-
-        if (verify === null) {
-          const { token } = await armCheck(s.registrationId, one.fieldId);
-          verify = `${base()}#/verify/${encodeURIComponent(token)}`;
-          const armed = verify;
-          setVerifyLinks((was) => new Map(was).set(key, armed));
-        }
-
-        filled.set(VERIFY, verify);
-      }
-
+      const body = await bodyOf(s, one, smsText);
       setSent((was) => new Set(was).add(key));
       /* In der Ausgabe „sms" ein Blatt, das gleich sendet — die Liste bleibt stehen. */
-      const body = renderSms(smsText, filled, link);
       if (!smsInApp(one.dial, body)) window.location.href = smsHref(one.dial, body);
     } catch (e) {
       onError(e instanceof WorkspaceError ? e.message : t('formsOffice.people.smsFailed'));
@@ -180,6 +206,11 @@ export function People({
       setWorking(null);
     }
   };
+
+  /* Eine Nummer unter einer abgewählten Frage bekommt keinen Knopf — steht sie auch unter einer gewählten, doch. */
+  const wanted = smsText === null || !many ? null
+    : new Set(rows.flatMap((r) => chosenPhones(r, off, fields).map((one) => `${r.s.registrationId}|${one.dial}`)));
+  const hides = (s: Submission, one: Numbered) => wanted !== null && !wanted.has(`${s.registrationId}|${one.dial}`);
 
   /* Was die Kanzlei VOR dem Abarbeiten wissen muss. */
   const withoutSeat = rows.filter((r) => r.s.seatId === null).length;
@@ -258,6 +289,36 @@ export function People({
         />
       )}
 
+      {smsText !== null && many && (
+        <div className="wk-people-filters" role="group" aria-label={t('phoneSend.kinds.title')}>
+          <span>{t('phoneSend.kinds.title')}</span>
+          {kinds.map((k) => (
+            <button key={k.id} type="button" className="ui-filter" aria-pressed={!off.has(k.id)}
+              onClick={() => setOffText(JSON.stringify(off.has(k.id) ? [...off].filter((x) => x !== k.id) : [...off, k.id]))}>
+              {k.label ?? t('phoneSend.kinds.old')} · {k.count}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {smsText !== null && phoneHere() && (
+        <>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={smsText.trim() === '' || rows.every((r) => chosenPhones(r, off, fields).length === 0)} onClick={() => setBulk(true)}>
+              {t('phoneSend.bulk.open')}
+            </button>
+          </div>
+          <Suspense fallback={null}><BulkStrip source={partId} /></Suspense>
+        </>
+      )}
+      {smsText !== null && !phoneHere() && smsShown && <p>{t('phoneSend.bulk.onPhone')}</p>}
+      {bulk && smsText !== null && (
+        <Suspense fallback={null}>
+          <BulkSms source={partId} name={formName} rows={rows} off={off} fields={fields} labelOf={labelOf} draft={draftFor}
+            bodyFor={(row, one) => bodyOf(row.s, one, smsText)} onClose={() => setBulk(false)} onStarted={() => setBulk(false)} />
+        </Suspense>
+      )}
+
       {rows.length === 0 && <p className="wk-empty">{t('formsOffice.people.noMatch')}</p>}
 
       <ul className="wk-entry-list">
@@ -287,7 +348,7 @@ export function People({
                     return (
                       <span className="wk-entry-phone-one" key={key}>
                         <a className="wk-entry-phone" href={`tel:${one.dial}`}>{one.shown}</a>
-                        {smsText !== null && (
+                        {smsText !== null && (!many || !hides(s, one)) && (
                           <button
                             type="button"
                             className={done ? 'wk-sms-go is-sent' : 'wk-sms-go'}

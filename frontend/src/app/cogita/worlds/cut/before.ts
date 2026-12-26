@@ -16,7 +16,8 @@ export function readFrom(settings: Readonly<Record<string, unknown>> | undefined
   return rows(settings?.from).filter(isObject).flatMap((f): From[] => (typeof f.id !== 'string' || f.id.trim() === '' ? [] : [{
     id: f.id.trim(), at: typeof f.at === 'string' ? f.at : '',
     was: isObject(f.was) ? Object.fromEntries(Object.entries(f.was).filter((x): x is [string, string] => typeof x[1] === 'string')) : {},
-    ...(f.whole === true ? { whole: true as const } : {})
+    ...(f.whole === true ? { whole: true as const } : {}), ...(typeof f.apart === 'string' && f.apart !== '' ? { apart: f.apart } : {}),
+    ...(f.side === 'a' || f.side === 'b' ? { side: f.side } : {})
   }]));
 }
 
@@ -40,6 +41,11 @@ export interface BeforeCut {
    */
   readonly covers: ReadonlyMap<string, readonly string[]>;
 }
+/**
+ * After joining: `cards` and `covers` whose names begin with this say what a right answer proved ACROSS THE BORDER while the two were two — also on
+ * the other side of a question that was in both. `from.ts` shows such an answer a second time under this name: it goes on proving what it proved.
+ */
+export const ECHO = '~echo.';
 export interface FarTower { readonly groups: readonly string[]; readonly builds: readonly string[] }
 
 const lists = (v: unknown): Map<string, string[]> => new Map(isObject(v) ? Object.entries(v).map(([k, l]) => [k, words(l)] as const).filter(([, l]) => l.length > 0) : []);

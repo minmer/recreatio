@@ -105,6 +105,7 @@ try {
     assert.equal(await b.eval(`document.querySelectorAll('[data-cut-world]').length`), 2);
     for (const line of ['needs', 'torn', 'common']) assert.ok(await b.eval(has(`[data-cut-line="${line}"]`)), `the line ${line}`);
     assert.equal(await b.eval(has('[data-cut-go]')), false, 'no last button before the trial');
+    for (const line of ['lessons', 'seats', 'pages', 'agents']) assert.ok(await b.eval(has(`[data-cut-limits] [data-cut-line="limit-${line}"]`)), `what does not follow is said before the button: ${line}`);
     await b.eval(`document.querySelectorAll('[data-cut-line="needs"] summary, [data-cut-line="common"] summary').forEach((e) => e.click())`);
     await fits(`what would happen, ${name}`);
     await shot(`preview-${name}`, '[data-cut-preview]');
@@ -154,6 +155,7 @@ try {
   await press('.cw .wk-seg-opt:last-of-type', has('[data-join-choose]'));
   assert.deepEqual(await b.eval(`[...document.querySelectorAll('[data-join-pick] option')].map((o) => o.value)`), [idNo(2)], 'only worlds of the same area');
   await press('[data-cut-look]', has('[data-join-sum]'));
+  assert.ok(await b.eval(has('[data-cut-limits]')), 'what does not follow is said here, too');
   await press('[data-cut-trial-do]', has('[data-cut-trial]'));
   assert.equal(await b.eval(`document.querySelector('[data-cut-trial]').dataset.cutTrial`), 'same', await text('[data-cut-try]'));
   await fits('putting together'); await shot('join-phone-light'); await shot('join-do-phone-light', '[data-cut-do]');

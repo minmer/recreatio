@@ -30,6 +30,8 @@ final class Edition {
         activity.registerPlugin(LampPlugin.class);
         /* Der Abgleich im Hintergrund — das Archiv und das Adressbuch, auch wenn die App nie geöffnet wird. */
         PhoneWork.schedule(activity.getApplicationContext());
+        /* 2026-12-26 — eine Wysyłka, die stehen blieb (App beendet, Telefon aus), geht weiter. */
+        new Thread(() -> SmsBatches.resume(activity.getApplicationContext())).start();
     }
 
     /** Der Läufer darf die Nachrichten lesen und das Adressbuch schreiben — für das Archiv im Hintergrund. */

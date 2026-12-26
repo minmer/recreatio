@@ -7,7 +7,8 @@
  *         says something else than the base (`cogitaWorlds.import.readOnly`)
  *         groups: a name is enough; the id of the same group is found by its name, `at` is now when something is new
  *         worlds: added to those the base knows, none is taken away — a copy for AI leaves out the ones its reader may not know
- *         sources: a name that is missing is taken from the base (the same reason)
+ *         sources: a name that is missing is taken from the base (the same reason); the base in which a divided world keeps its kinds and
+ *         templates (`commonOf`, 4d) stays: a file from before the cut does not know it, and without it no tower has a question any more
  * </code>
  * Pure; checked in `scripts/app-worlds-ai-check.mjs`.
  */
@@ -21,11 +22,14 @@ import { homeIdOf } from './home';
 import { GROUPS_MAX, type WorldGroup } from './types';
 
 type Data = Readonly<Record<string, unknown>>;
-type Base = Pick<CogitaLibrary, 'store' | 'settings' | 'settingsEntry' | 'libraryId'>;
+type Base = Pick<CogitaLibrary, 'store' | 'settings' | 'settingsEntry' | 'libraryId'> & Partial<Pick<CogitaLibrary, 'sourceList'>>;
 
 /** For reading only: an import takes none of it. */
 const READ_ONLY = ['home', 'from', 'movedTo'] as const;
 const rows = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
+
+/** Does this source hold what a world that was divided shares with the others (`cut/plan.ts` COMMON_OF)? It is no source to be taken away. */
+export const isShared = (lib: Base, id: string): boolean => lib.sourceList?.().some((s) => s.store.libraryId === id && s.store.all().some((e) => e.kind === 'settings' && rows(e.data.commonOf).includes(lib.libraryId))) === true;
 
 /** The settings of this base as they go into a file. */
 export function settingsOut(lib: Base, data: Data): Record<string, unknown> {
@@ -75,6 +79,13 @@ export function settingsIn(lib: Base, raw: Data, warnings: string[], mint: (slot
     const names = new Map(had.sources.map((s) => [s.id, s.name] as const));
     const nameless = new Set(raw.sources.filter((s): s is Data => isObject(s) && (typeof s.name !== 'string' || s.name.trim() === '')).map((s) => s.id));
     if (nameless.size > 0) out.sources = readSources(raw.sources).map((s) => (nameless.has(s.id) && names.has(s.id) ? { ...s, name: names.get(s.id)! } : s));
+  }
+  if (raw.sources !== undefined) {
+    const said_ = readSources(out.sources), shared = had.sources.filter((s) => !said_.some((x) => x.id === s.id) && isShared(lib, s.id));
+    if (shared.length > 0) {
+      out.sources = [...said_, ...shared];
+      warnings.push(t('cogitaWorlds.import.sharedStays', { name: shared.map((s) => s.name).join(', ') }));
+    }
   }
   return out;
 }

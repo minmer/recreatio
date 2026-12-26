@@ -1,0 +1,10 @@
+{
+  "fresh": {
+    "one": "Wczytano {count} nowy kontakt z telefonu.",
+    "few": "Wczytano {count} nowe kontakty z telefonu.",
+    "many": "Wczytano {count} nowych kontaktów z telefonu.",
+    "other": "Wczytano {count} kontaktu z telefonu."
+  },
+  "auto": "Wczytuj nowe kontakty z telefonu automatycznie.",
+  "autoHint": "Aplikacja sprawdza po otwarciu i w tle. Kontakty usunięte tutaj nie wracają."
+}

@@ -47,7 +47,7 @@ function kept<T>(store: Map<string, { at: number; value: Promise<T> }>, key: str
 
 const contactsKept = new Map<string, { at: number; value: Promise<KnownList> }>();
 const registersKept = new Map<string, { at: number; value: Promise<KnownList> }>();
-const formsKept = new Map<string, { at: number; value: Promise<KnownList> }>();
+const formsKept = new Map<string, { at: number; value: Promise<{ readonly entries: readonly KnownEntry[]; readonly missing: readonly string[] }> }>();
 
 /** The own address book. */
 export function contactPeople(): Promise<KnownList> {
@@ -85,19 +85,39 @@ export function registerPeople(areaId: string): Promise<KnownList> {
   });
 }
 
+/** 2026-12-26 — one form entry with its numbers: who, which form, under which question each number stands. */
+export interface KnownEntry {
+  readonly ref: PersonRef | null;
+  readonly name: string;
+  readonly areaId: string | null;
+  readonly phones: readonly { readonly key: string; readonly label: string | null }[];
+  readonly formId: string;
+  readonly form: string;
+  readonly registrationId: string;
+  readonly at: string;
+}
+
 /** The entries of the forms this account reads as an office (their desks, kept by `entryDesk.ts` as well). */
-export function formPeople(): Promise<KnownList> {
+export async function formPeople(): Promise<KnownList> {
+  const { entries, missing } = await formEntries();
+  return {
+    people: entries.flatMap((e) => (e.ref === null ? [] : [{ ref: e.ref, name: e.name, areaId: e.areaId, phones: [...new Set(e.phones.map((p) => p.key))], place: e.form }])),
+    missing
+  };
+}
+
+export function formEntries(): Promise<{ readonly entries: readonly KnownEntry[]; readonly missing: readonly string[] }> {
   const who = whoNow();
-  if (who === null) return Promise.resolve({ people: [], missing: [] });
+  if (who === null) return Promise.resolve({ entries: [], missing: [] });
   return kept(formsKept, who.accountId, async () => {
     const ring = await ringNow();
-    if (ring === null) return { people: [], missing: [] };
+    if (ring === null) return { entries: [], missing: [] };
     const [{ modules }, { areas }] = await Promise.all([loadModules(), loadAreas()]);
     const office = new Set(areas.filter((a) => a.myLevel === 'write' || a.myLevel === 'admin').map((a) => a.areaId));
     const forms = modules.filter((m) => m.kind === 'form' && m.areaId !== null && office.has(m.areaId));
     const looked = forms.slice(0, FORMS_AT_MOST);
     const missing = forms.slice(FORMS_AT_MOST).map((m) => m.name);
-    const people: Candidate[] = [];
+    const entries: KnownEntry[] = [];
     /* Three at a time: each desk opens its answers in this browser. */
     for (let at = 0; at < looked.length; at += 3) {
       await Promise.all(looked.slice(at, at + 3).map(async (form) => {
@@ -105,15 +125,18 @@ export function formPeople(): Promise<KnownList> {
           const desk = await loadEntryDesk(form.moduleId, ring);
           for (const row of desk.rows) {
             const ref = personRef('seat', row.s.seatId) ?? personRef('person', row.s.roleId ?? null);
-            if (ref === null || row.values === undefined || row.s.withdrawnAt !== null) continue;
-            people.push({ ref, name: row.name, areaId: form.areaId, phones: keys(row.phones.map((p) => p.dial)), place: form.name });
+            if (row.values === undefined || row.s.withdrawnAt !== null) continue;
+            entries.push({
+              ref, name: row.name, areaId: form.areaId, formId: form.moduleId, form: form.name, registrationId: row.s.registrationId, at: row.s.submittedAt,
+              phones: row.phones.map((p) => ({ key: phoneKey(p.dial), label: desk.form.fields.find((f) => f.fieldId === p.fieldId)?.label ?? null })).filter((p) => p.key !== '')
+            });
           }
         } catch {
           missing.push(form.name);
         }
       }));
     }
-    return { people, missing };
+    return { entries, missing };
   });
 }
 

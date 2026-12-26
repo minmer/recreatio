@@ -6,3 +6,6 @@
 import { createContext } from 'react';
 
 export const InFullFrame = createContext(false);
+
+/** 2026-12-26 — inside what a class is shown over every page (`cogita/classes/stage.ts` useOverPage): a place opened here lies over it, not under it. */
+export const InClassOver = createContext(false);

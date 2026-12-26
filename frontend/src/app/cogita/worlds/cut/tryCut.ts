@@ -10,11 +10,13 @@
  *   tryPlan        all of it for a cut or a join: for the preview (with the progress of whoever is looking) and for the check
  * </code>
  * A learner is a map library id → his progress as stored there. Towers are the same when won, level, known questions and the time they fall (to two
- * seconds: a proof of another world carries whole seconds) are. Checked in `scripts/app-worlds-cut-check.mjs`.
+ * seconds: a proof of another world carries whole seconds) are. When two worlds are JOINED, more of any of these is no difference either: what
+ * was answered in both since the cut adds up. Checked in `scripts/app-worlds-cut-check.mjs`.
  */
 
 import { cleanData, type Entry } from '../../../library/libraryStore';
 import type { Card } from '../../cardBasics';
+import { gradeOf } from '../../knowness';
 import { EMPTY_PROGRESS, type Progress } from '../../learn';
 import { MemoryStore } from '../../memoryBase';
 import { spacingFor } from '../../spacing';
@@ -31,7 +33,7 @@ import { nameKey } from '../heightRead';
 import { readNear, type Near } from '../near';
 import { crossOf, targetWorld } from '../outerRefs';
 import { collectProofs, provenOf, provingInto } from '../proofs';
-import { farIds, GONE, heldBack, mergedValue, readBefore, readFrom, withFrom } from './from';
+import { farIds, GONE, unitsIn, heldBack, mergedValue, readBefore, readFrom, withFrom } from './from';
 import type { CutPlan, JoinPlan } from './plan';
 import { idsAnywhere } from './refs';
 
@@ -157,8 +159,8 @@ export async function standingOf(libs: Iterable<CogitaLibrary>, held: Held, now:
     if (s.world.places.size === 0) continue;
     const settings = s.lib.settingsEntry()?.data;
     const from = readFrom(settings), before = readBefore(settings), far = farIds(before);
-    const progress = withFrom(held.get(id) ?? EMPTY_PROGRESS, { libraryId: id, from, others: held, has: (x) => s.has(x) || far(x) });
     const sessions = new Set(s.lib.docs('classsession').map((d) => d.id));
+    const progress = withFrom(held.get(id) ?? EMPTY_PROGRESS, { libraryId: id, from, others: held, has: (x) => s.has(x) || far(x), before, ...unitsIn(s.lib) });
     const proving = provingInto(id, nears);
     const eff = effectiveWorldFor(s.lib, { progress });
     const base = learnerModel(s.lib, s, s.cards, { progress, spacing: spacingFor(s.lib, { progress }) }, eff, now);
@@ -211,8 +213,8 @@ export interface Difference {
 const near = (a: number | null, b: number | null, now: number): boolean => a === b || (a !== null && b !== null && Math.abs(a - b) <= Math.max(2000, Math.abs(a - now) * 1e-6));
 const show = (p: { readonly step: string; readonly visited: readonly string[]; readonly done?: boolean }): string => `${p.step}|${p.visited.length}|${p.done === true}`;
 
-/** Before and after. `renamed`: an id that fell together with another one (joining: copy → original). */
-export function compare(before: readonly Standing[], after: readonly Standing[], now: number, renamed: (id: string) => string = (id) => id): Difference[] {
+/** Before and after. `renamed`: an id that fell together with another one (joining: copy → original). `gains`: more than before is no difference. */
+export function compare(before: readonly Standing[], after: readonly Standing[], now: number, renamed: (id: string) => string = (id) => id, gains = false): Difference[] {
   const out: Difference[] = [];
   const home = new Map<string, Standing>();
   for (const s of after) for (const id of s.model.order) if (s.lib.isOwn(id)) home.set(id, s);
@@ -239,12 +241,13 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
       const x = b.state.towers.get(id)!, y = a?.state.towers.get(id);
       if (a === undefined || y === undefined) { out.push({ what: 'tower', of: id }); continue; }
       if (fewer.has(id) && (y.conquered || !x.conquered)) continue;
-      if (x.conquered !== y.conquered || x.phase !== y.phase) out.push({ what: 'won', of: id, before: x.phase, after: y.phase });
-      if (x.level !== y.level) out.push({ what: 'level', of: id, before: x.level, after: y.level });
-      if (x.known !== y.known || x.groups !== y.groups) out.push({ what: 'known', of: id, before: `${x.known}/${x.groups}`, after: `${y.known}/${y.groups}` });
-      if (!near(x.fallsAt, y.fallsAt, now)) out.push({ what: 'falls', of: id, before: x.fallsAt, after: y.fallsAt });
+      const more = gains && y.conquered;
+      if (!more && (x.conquered !== y.conquered || x.phase !== y.phase)) out.push({ what: 'won', of: id, before: x.phase, after: y.phase });
+      if (gains ? y.level < x.level : x.level !== y.level) out.push({ what: 'level', of: id, before: x.level, after: y.level });
+      if ((gains ? y.known < x.known : x.known !== y.known) || x.groups !== y.groups) out.push({ what: 'known', of: id, before: `${x.known}/${x.groups}`, after: `${y.known}/${y.groups}` });
+      if (!near(x.fallsAt, y.fallsAt, now) && !(more && (y.fallsAt === null || !x.conquered || (x.fallsAt !== null && y.fallsAt > x.fallsAt)))) out.push({ what: 'falls', of: id, before: x.fallsAt, after: y.fallsAt });
       const o = b.open(id), p = a.open(id);
-      if (o !== p) out.push({ what: 'open', of: id, before: o, after: p });
+      if (o !== p && !(gains && p)) out.push({ what: 'open', of: id, before: o, after: p });
     }
     /* Places: where the path, the story is now; the younger one of two that fell together counts. */
     for (const p of b.progress.positions.values()) {
@@ -273,10 +276,12 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
       if (!hasWord(b, [...idsAnywhere(k)].pop(), undefined, () => true)) continue;
       for (const s of id === undefined ? after : anywhere(id)) if (!s.progress.suspended.has(key)) out.push({ what: 'suspended', of: k });
     }
-    const kept = new Set(after.flatMap((s) => [...s.progress.answers.keys()]));
-    let lost = 0;
     /* The record of a copy ("<id>~<tag>", `from.ts`) is the answer it was made of. */
-    for (const id of b.progress.answers.keys()) if (!kept.has(id) && !kept.has(id.replace(/~[0-9a-f]{1,8}$/i, ''))) lost += 1;
+    const bare = (id: string): string => id.replace(/(~[0-9a-f]{1,8})+$/i, '');
+    const kept = new Set(after.flatMap((s) => [...s.progress.answers.keys()].map(bare)));
+    let lost = 0;
+    /* A mistake on a card that was two is left out when it is one again (`from.ts` apart). */
+    for (const [id, a] of b.progress.answers) if (!kept.has(bare(id)) && !(gains && gradeOf(a.correctness) !== 'correct')) lost += 1;
     if (lost > 0) out.push({ what: 'answers', of: b.lib.libraryId, before: b.progress.answers.size, after: b.progress.answers.size - lost });
   }
   /* Values of a world as a whole (the first award, a counter): in every world that comes from it; of two that were joined as `from.ts` puts them together. */
@@ -307,6 +312,6 @@ export async function tryPlan(libs: readonly CogitaLibrary[], plan: AnyPlan & Pi
   const after = applyPlan(libs, plan);
   const renamed = new Map(plan.what === 'join' ? (plan as unknown as JoinPlan).lists.together : []);
   const differences: Difference[][] = [];
-  for (const held of learners) differences.push(compare(await standingOf(libs, held, now), await standingOf(after.values(), held, now), now, (id) => renamed.get(id) ?? id));
+  for (const held of learners) differences.push(compare(await standingOf(libs, held, now), await standingOf(after.values(), held, now), now, (id) => renamed.get(id) ?? id, plan.what === 'join'));
   return { libs: after, differences, same: differences.every((d) => d.length === 0) };
 }

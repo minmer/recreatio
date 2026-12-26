@@ -411,3 +411,61 @@
 /* Ein Bild einer MMS: ein Tipp öffnet es gross. */
 .ph-media-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; justify-self: start; max-width: 100%; }
 .ph-media-open:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; border-radius: var(--wk-radius-sm); }
+
+/* -- Wysyłanie, „odpowiedz później", wpisy formularzy (2026-12-26) ------------- */
+.ph-out { display: grid; gap: var(--wk-space-1); margin-bottom: var(--wk-space-2); }
+.ph-out-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--wk-space-2);
+  padding: var(--wk-space-2) var(--wk-space-3);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface);
+  color: inherit;
+  font-size: var(--wk-text-sm);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ph-out-line:hover { background: var(--wk-sunk); }
+.ph-out-line:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.ph-out-line .ch-i { width: 1rem; height: 1rem; color: var(--wk-muted); }
+.ph-out-line small { display: block; color: var(--wk-muted); }
+.ph-out-line.is-bad { border-color: var(--wk-danger); }
+.ph-out-line.is-bad > .ch-i:first-child { color: var(--wk-danger); }
+.ph-out-section { margin-top: var(--wk-space-4); }
+.ph-out-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ph-out-item { display: grid; justify-items: start; gap: var(--wk-space-1); padding: var(--wk-space-3) 0; border-bottom: 1px solid var(--wk-line); }
+.ph-out-item > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); width: 100%; }
+.ph-out-item > header > :last-child, .ph-out-item small { color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.ph-out-note { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.ph-out-item > .wk-actions { margin: 0; }
+.ph-out-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ph-out-item > header > .ph-out-bad { color: var(--wk-danger); }
+.ph-out-ok { color: var(--wk-accent); font-weight: 600; }
+.ph-unsent-tools { display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); }
+
+.ph-open { margin-bottom: var(--wk-space-2); padding-bottom: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
+.ph-open-head { margin: 0 0 var(--wk-space-1); padding: 0 var(--wk-space-2); color: var(--wk-muted); font-size: var(--wk-text-sm); font-weight: 600; }
+/* Zurück in der Liste: den Ort hält listPlace.ts, nicht der Browser. */
+.ph-holds-place { overflow-anchor: none; }
+.ch-item.ph-was-open { box-shadow: inset 3px 0 0 var(--wk-accent); }
+.ph-item-answer, .ph-linked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wk-space-1);
+  max-width: 100%;
+  padding: 0 var(--wk-space-2);
+  border: 0;
+  border-radius: var(--wk-radius-pill);
+  background: var(--wk-accent-soft);
+  color: var(--wk-accent);
+  font: inherit;
+  font-size: var(--wk-text-xs);
+}
+.ph-linked { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.ph-item-answer, .ph-linked { cursor: pointer; }
+button.ph-item-answer:focus-visible, .ph-linked:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.ph-item-answer .ch-i, .ph-linked .ch-i { flex: none; width: 0.75rem; height: 0.75rem; }

@@ -47,7 +47,7 @@ export { groupsOf, notGroups } from '${app}people/groupsSection';
 export { meetingsOf } from '${app}steps/personSection';
 export { chatIdsOf } from '${app}chat/personSection';
 export { learnOf, learnerPath, holderOfRef } from '${app}cogita/personSection';
-export { officeEntryPath } from '${app}forms/personSection';
+export { officeEntryPath } from '${app}forms/entryDesk';
 export { memberLines, linkLines, historyItemsOf } from '${app}people/groupData';
 export { actKey, HISTORY_ACTS } from '${app}people/historySection';
 export { subgroupsOf } from '${app}people/subgroupsSection';

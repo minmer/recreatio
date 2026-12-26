@@ -39,7 +39,7 @@ export function WorldCard({ title, learner, cards, failed, button, onOpen }: {
   const t = useT();
   const { lib, me, who, base, href, name, learnerStatus } = useCtx();
   const found = useNextStep({ lib, me, href, baseName: name, learner, cards, waits: learner === null && learnerStatus?.status === 'loading' });
-  const now = failed ? { ready: true, next: null, words: null, failed: true } : found;
+  const now = failed ? { ready: true, next: null, words: null, failed: true, free: null } : found;
   const { next, words } = now;
   const own = lib.settings().description;
   const about = useMemo(() => {

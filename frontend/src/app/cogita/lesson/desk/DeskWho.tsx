@@ -2,7 +2,7 @@
  * 2026-12-26 (documentation/COGITA-ORDER.md F5) — WHERE EACH PUPIL IS while the class works on its own: one quiet line per pupil — the name
  * (as the teacher sees it everywhere), the step, how far; not begun first, then who is furthest back, the finished ones last. Folded it says
  * only how many. A tap on the name of a step shows this step, so the teacher sees what the pupil is looking at; from there it can be shown
- * at the front. No answer is seen here: none was sent (`follow/pupilWhere.ts`).
+ * at the front; below it stands what is still open. No answer is seen here: none was sent (`follow/pupilWhere.ts`).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -71,6 +71,7 @@ export function DeskWho({ opened, pulse, thing, steps, content, onFront }: {
                   </button>
                 )}
                 {on && <StepLook step={r.step} flow={steps.flow} content={content} onFront={onFront === null ? null : () => onFront(r.step)} />}
+                {on && <StillOpen left={r.left} nameOf={steps.nameOf} />}
               </li>
             );
           })}
@@ -78,6 +79,16 @@ export function DeskWho({ opened, pulse, thing, steps, content, onFront }: {
       )}
     </details>
   );
+}
+
+/** What is still missing, by name; many: the first ones and how many more. */
+const OPEN_MOST = 8;
+function StillOpen({ left, nameOf }: { left: readonly string[]; nameOf: (step: string) => string }) {
+  const t = useT();
+  const names = left.map(nameOf).filter((n) => n !== '');
+  if (names.length === 0) return null;
+  const more = names.length - OPEN_MOST;
+  return <p className="cg-who-left" data-own-left={names.length}><TexText text={t('cogitaFollow.desk.left', { names: [...names.slice(0, OPEN_MOST), ...(more > 0 ? [`+${more}`] : [])].join(' · ') })} /></p>;
 }
 
 const farOf = (r: OwnRow, t: ReturnType<typeof useT>): string =>

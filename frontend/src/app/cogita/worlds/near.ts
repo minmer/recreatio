@@ -35,8 +35,8 @@ const SLOT = 'near', MADE = 'height';
 /** So lange gilt eine Antwort im Tab. */
 const FRESH_MS = 5 * 60_000;
 
-/** Woher eine Welt stammt (4d: geschnitten oder zusammengelegt): die andere, seit wann, neue Kennung → alte. `whole`: die ganze ging hierher. */
-export interface CameFrom { readonly id: string; readonly at: string; readonly was: Readonly<Record<string, string>>; readonly whole?: true }
+/** Woher eine Welt stammt (4d: geschnitten oder zusammengelegt): die andere, seit wann, neue Kennung → alte. `whole`: die ganze ging hierher. `apart`: seit wann beide getrennt waren (`cut/from.ts`). */
+export interface CameFrom { readonly id: string; readonly at: string; readonly was: Readonly<Record<string, string>>; readonly whole?: true; readonly apart?: string; readonly side?: 'a' | 'b' }
 
 export interface Near {
   readonly libraryId: string;

@@ -11,13 +11,8 @@ import { dateOf, deskEntries, type DeskEntry } from '../people/sheetData';
 import { closeSheet } from '../people/personStore';
 import { registerTraces } from '../people/traces';
 import { whereOfAll } from '../people/where';
-import { formNewsPath } from '../routes';
-import { entryQueryString, NO_FILTER } from './entryDesk';
+import { officeEntryPath } from './entryDesk';
 import { EntryDeskPanel } from './FormPeople';
-
-/** Der Weg in die Kanzlei, an diesen Menschen (`?wpis=`). */
-export const officeEntryPath = (formId: string, registrationId: string): string =>
-  `${formNewsPath(formId)}${entryQueryString({ id: registrationId, filter: NO_FILTER, from: null })}`;
 
 function EntriesView({ data }: { data: DeskEntry[] }) {
   const t = useT();

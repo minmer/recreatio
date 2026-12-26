@@ -98,7 +98,7 @@ import { withGroup } from '../groups';
 import { baseWorldOf } from '../heightMap';
 import { crossText } from '../outerRefs';
 import type { WorldGroup } from '../types';
-import { beforeData, readBefore, readFrom, type BeforeCut, type FarTower, type From } from './before';
+import { beforeData, farIds, readBefore, readFrom, type BeforeCut, type FarTower, type From } from './before';
 import { eachRef, idsAnywhere, isId, mapRefs, ownIdOf, swapIds, type RefAt } from './refs';
 
 /* -- Forms ------------------------------------------------------------------------------------------------------------------------ */
@@ -771,6 +771,8 @@ export function planCutOf(read: ReadWorld, choice: CutChoice, options: PlanOptio
 
   /* Where a learner finds what he did: every earlier world too, each with the names things have here. */
   const fromHad = readFrom(raw);
+  /* … also of a question over there that proves something here: answered under the name of a copy, before the two were one again. */
+  const reads: Readonly<Record<Side, (id: string) => boolean>> = { here: farIds(beforeOn('here')), there: farIds(beforeOn('there')) };
   const chain = ({ whole, ...f }: From, side: Side): From => {
     const w: Record<string, string> = {};
     for (const [now, old] of Object.entries(f.was)) {
@@ -778,13 +780,18 @@ export function planCutOf(read: ReadWorld, choice: CutChoice, options: PlanOptio
       const h = home.get(now);
       if (h === undefined || h === side) w[now] = old;
       const c = copyId.get(`${side}|${now}`);
-      if (c !== undefined) w[c] = old;
+      if (c !== undefined) w[c] = old; else if (h !== undefined && reads[side](now)) w[now] = old;
     }
     return { ...f, was: w, ...(whole === true && side === 'here' ? { whole } : {}) };
   };
+  /* A thing that is copied now had its own name in the older worlds, too: what was answered there under it is the copy's as well. */
+  const again = (f: From, side: Side): From[] => {
+    const w = Object.fromEntries(Object.entries(was[side]).filter(([now]) => isId(now)));
+    return f.id === hereId || Object.keys(w).length === 0 ? [] : [{ id: f.id, at: f.at, was: w }];
+  };
   const rowsOf = (list: readonly From[]) => list.filter((f, i) => Object.keys(f.was).length > 0 || f.whole === true || !list.some((g, j) => g.id === f.id && (j < i || Object.keys(g.was).length > 0)));
-  const fromHere = rowsOf([...fromHad.map((f) => chain(f, 'here')), ...(Object.keys(was.here).length === 0 ? [] : [{ id: hereId, at, was: was.here }])]);
-  const fromThere = rowsOf([{ id: hereId, at, was: was.there }, ...fromHad.map((f) => chain(f, 'there'))]);
+  const fromHere = rowsOf([...fromHad.map((f) => chain(f, 'here')), ...fromHad.flatMap((f) => again(f, 'here')), ...(Object.keys(was.here).length === 0 ? [] : [{ id: hereId, at, was: was.here }])]);
+  const fromThere = rowsOf([{ id: hereId, at, was: was.there }, ...fromHad.map((f) => chain(f, 'there')), ...fromHad.flatMap((f) => again(f, 'there'))]);
   const ownCommon = oldCommon?.store.all().find((e) => e.kind === 'settings');
 
   const full = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)));

@@ -18,6 +18,8 @@ import org.json.JSONObject;
 final class PhoneBridge {
 
     static final String PREFS = "recreatio.archive";
+    /** 2026-12-26 — was aus dem Adressbuch dieses Telefons schon in recreatio ist (als Text; die Seite deutet ihn). */
+    private static final String BOOK = "recreatio.book";
 
     private final Context context;
 
@@ -91,6 +93,43 @@ final class PhoneBridge {
         } catch (Exception e) {
             return error(e);
         }
+    }
+
+    /** 2026-12-26 — das Adressbuch lesen: neue Einträge gehen von selbst nach recreatio. */
+    @JavascriptInterface
+    public String contacts() {
+        try {
+            return new JSONObject().put("contacts", PhoneContacts.read(context)).toString();
+        } catch (Exception e) {
+            return error(e);
+        }
+    }
+
+    @JavascriptInterface
+    public String bookState() {
+        try {
+            return new JSONObject().put("state", book(context)).toString();
+        } catch (Exception e) {
+            return error(e);
+        }
+    }
+
+    @JavascriptInterface
+    public String setBookState(String json) {
+        try {
+            setBook(context, new JSONObject(json).optString("state", ""));
+            return "{}";
+        } catch (Exception e) {
+            return error(e);
+        }
+    }
+
+    static String book(Context context) {
+        return context.getSharedPreferences(BOOK, Context.MODE_PRIVATE).getString("state", "");
+    }
+
+    static void setBook(Context context, String state) {
+        context.getSharedPreferences(BOOK, Context.MODE_PRIVATE).edit().putString("state", state).apply();
     }
 
     /* -- Was im Browser auf dieses Telefon wartet (0116) ------------------------------------------ */

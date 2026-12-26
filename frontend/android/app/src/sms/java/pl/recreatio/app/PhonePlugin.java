@@ -40,11 +40,12 @@ import java.util.concurrent.Executors;
  *   status, requestDefault, requestContacts, requestPhoneState, openSettings
  *   threads, messages, part, search, lookup, markRead, viewing, remove, retryMms, recheck
  *   send, threadOf
- *   contacts, writeContacts, dropLocal, contactsSoon
+ *   contacts, writeContacts, dropLocal, contactsSoon, bookState, setBookState
  *   exportMessages, archiveState, setArchiveState, requestSmsRead
  *   lines, setLine, schedule, unschedule, scheduled, forgetScheduled
  *   mute, mutes, block, unblock, blocked, deleteThread, threadSubs   (2026-10-19, {@link Spam})
- *   unsent, dropUnsent   (2026-10-26: was nicht hinausging — zählen, löschen)
+ *   unsent, dropUnsent, unsentList   (2026-10-26: was nicht hinausging — zählen, löschen, lesen)
+ *   batchAdd, batches, batch, batchPause, batchCancel, batchRetry, batchForget   (2026-12-26, {@link SmsBatches})
  * </code>
  *
  * <p><b>Ein altes Telefon</b> muss nicht die SMS-App sein, um sein Archiv beizutragen:
@@ -493,6 +494,69 @@ public class PhonePlugin extends Plugin {
         });
     }
 
+    /** 2026-12-26 — die nicht gesendeten selbst: zum Lesen, noch einmal Senden, Verwerfen. */
+    @PluginMethod
+    public void unsentList(PluginCall call) {
+        long before = call.getData().optLong("before", System.currentTimeMillis());
+        on(SCREEN, call, () -> js(new JSONObject().put("messages", SmsStore.unsentList(context(), before))));
+    }
+
+    /* -- Wysyłka: viele auf einmal (2026-12-26, {@link SmsBatches}) ------------------------------- */
+
+    /** Der Stand einer Wysyłka hat sich geändert. */
+    static void batchChanged() {
+        PhonePlugin plugin = instance;
+        if (plugin != null) plugin.notifyListeners("batchChanged", new JSObject());
+    }
+
+    @PluginMethod
+    public void batchAdd(PluginCall call) {
+        JSObject data = call.getData();
+        on(SCREEN, call, () -> js(SmsBatches.add(context(), data)));
+    }
+
+    @PluginMethod
+    public void batches(PluginCall call) {
+        on(SCREEN, call, () -> js(SmsBatches.list(context())));
+    }
+
+    @PluginMethod
+    public void batch(PluginCall call) {
+        String id = call.getData().optString("id", "");
+        on(SCREEN, call, () -> js(SmsBatches.one(context(), id)));
+    }
+
+    @PluginMethod
+    public void batchPause(PluginCall call) {
+        JSObject data = call.getData();
+        on(SCREEN, call, () -> { SmsBatches.pause(context(), data.optString("id", ""), data.optBoolean("paused", true)); return null; });
+    }
+
+    /** Absagen, was noch wartet — alles, oder nur {@code n}. */
+    @PluginMethod
+    public void batchCancel(PluginCall call) {
+        JSObject data = call.getData();
+        on(SCREEN, call, () -> js(new JSONObject().put("cancelled", SmsBatches.cancel(context(), data.optString("id", ""), data.optInt("n", -1)))));
+    }
+
+    /** Noch einmal — {@code which}: die Nummern der Empfänger ({@code n}). */
+    @PluginMethod
+    public void batchRetry(PluginCall call) {
+        JSObject data = call.getData();
+        on(SCREEN, call, () -> {
+            JSONArray which = data.optJSONArray("which");
+            java.util.Set<Integer> numbers = new java.util.HashSet<>();
+            for (int i = 0; which != null && i < which.length(); i++) numbers.add(which.getInt(i));
+            return js(new JSONObject().put("again", SmsBatches.retry(context(), data.optString("id", ""), numbers)));
+        });
+    }
+
+    @PluginMethod
+    public void batchForget(PluginCall call) {
+        String id = call.getData().optString("id", "");
+        on(SCREEN, call, () -> js(new JSONObject().put("forgotten", SmsBatches.forget(context(), id))));
+    }
+
     /** Die Karte je Gespräch für Antworten aus der Meldung: {@code subs} = {Gespräch: subId}, -1 = keine eigene. */
     @PluginMethod
     public void threadSubs(PluginCall call) {
@@ -585,6 +649,20 @@ public class PhonePlugin extends Plugin {
         if (getPermissionState("contacts") != PermissionState.GRANTED) { call.reject("Brak dostępu do kontaktów."); return; }
         JSONArray contacts = call.getData().optJSONArray("contacts");
         on(WORK, call, () -> js(PhoneContacts.write(context(), contacts == null ? new JSONArray() : contacts)));
+    }
+
+    /** 2026-12-26 — was aus dem Adressbuch schon in recreatio ist ({@link PhoneBridge#book}). */
+    @PluginMethod
+    public void bookState(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("state", PhoneBridge.book(context()));
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void setBookState(PluginCall call) {
+        PhoneBridge.setBook(context(), call.getData().optString("state", ""));
+        call.resolve();
     }
 
     /** Die Originale im Gerät entfernen, die schon in recreatio sind (PhoneContacts.dropLocal). */

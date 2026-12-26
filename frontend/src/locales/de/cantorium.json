@@ -125,6 +125,7 @@
     "modesLabel": "Modi der Sitzung",
     "modes": {
       "record": "Aufnahme",
+      "regie": "Regie",
       "edit": "Bearbeiten",
       "mix": "Mischung"
     },

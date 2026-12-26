@@ -41,6 +41,10 @@
     <!-- Ein Timer mit Pausen zwischen vielen Aktionen läuft länger, als der Wecker das Telefon wach hält (LampTimerReceiver). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- 2026-12-26 — viele SMS über ein, zwei Stunden verteilt (BatchService): im Vordergrund, sonst legt das Telefon sie schlafen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Ob Google Messages da ist: mit Czat (RCS) kommen manche Nachrichten dort an und nicht hier (PhonePlugin.recheck). -->
@@ -101,6 +105,10 @@
         <!-- Was das Telefon nach dem Senden und Laden zurückmeldet; „Odpowiedz" und „Przeczytane" aus der Meldung. -->
         <receiver android:name=".SmsSender$Result" android:exported="false" />
         <receiver android:name=".SmsNotices$Actions" android:exported="false" />
+
+        <service android:name=".BatchService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Sending text messages the user has queued, spread over a chosen time" />
+        </service>
 
         <service android:name=".RespondService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
             <intent-filter>

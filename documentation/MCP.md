@@ -395,7 +395,9 @@ service gives nobody this part as it is.
   `studio` — per session the score and tracks, per note with something to say (open suggestion, correction, decision, deviation
   at or above the track's thresholds, uncertain alignment, a written note not sung) bar, beat, syllable, written pitch, cents
   (center minus target, negative = flat) and ms (positive = late), rounded to integers. At most 30 sessions (newest first) and
-  120 notes per track (the clearest problems stay; `cut` says how many were left out). Never audio, file ids or a singer's name.
+  120 notes per track (the clearest problems stay; `cut` says how many were left out). A track worked on in the control room also has
+  `regie` (2026-12-26, `links/aiRegie.ts`): the state per phrase, the open questions, the singer's marks with chips, the places to
+  sing again with reasons, and what was decided — read from the track's sealed review, as the control room last wrote it. Never audio, file ids or a singer's name.
 - **Takes that count:** the comp's segments (notes inside each segment), else the active take, else the newest lane. A take
   whose analysis is missing, of another version or unreadable is named in `counts[].analysis`; no analysis runs for the snapshot.
 - **Server:** `AiAccess.ReadSnapshot` keeps `studio` for part `studio`; `get_cantorium_sessions` filters and pages it and adds

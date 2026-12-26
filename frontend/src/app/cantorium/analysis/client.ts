@@ -498,9 +498,10 @@ export async function patchFrom(store: LibraryStore, segments: readonly CompSegm
 }
 
 /** The cut near `at` moved to its next best place; null without one. */
-export async function recutNear(store: LibraryStore, segments: readonly CompSegment[], at: number, lo: number, hi: number): Promise<{ readonly segments: readonly CompSegment[]; readonly cost: number } | null> {
+export async function recutNear(store: LibraryStore, segments: readonly CompSegment[], at: number, lo: number, hi: number): Promise<{ readonly segments: readonly CompSegment[]; readonly cost: number; readonly was: number; readonly to: number } | null> {
   const keys = [...new Set(segments.map((s) => s.take))];
-  return (await across(store, { op: 'recut', takes: keys.map((k) => heldOf(store, k)), segments, at, lo, hi }, keys)).patch ?? null;
+  const p = (await across(store, { op: 'recut', takes: keys.map((k) => heldOf(store, k)), segments, at, lo, hi }, keys)).patch ?? null;
+  return p === null ? null : { segments: p.segments, cost: p.cost, was: p.was ?? 0, to: p.to ?? at };
 }
 
 /** Where a take matched to the wrong place belongs: the shift in s (0: no better place). */

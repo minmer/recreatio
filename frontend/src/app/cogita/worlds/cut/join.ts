@@ -25,9 +25,13 @@ import { WORLDS_MAX, type CogitaLibrary, type WorldRef } from '../../store';
 import { baseWorldOf } from '../heightMap';
 import type { CameFrom } from '../near';
 import { crossOf, crossText, targetWorld } from '../outerRefs';
-import { beforeData, readBefore, readFrom, type FarTower, type From } from './before';
+import { unitOf } from '../../variants';
+import { beforeData, ECHO, readBefore, readFrom, type FarTower, type From } from './before';
 import { COMMON_OF, limits, withLibrary, type NewIds, type PlanBase, type PlanMove, type PlanPart, type PlanSave, type Refusal, type RefusalCode } from './plan';
 import { idsAnywhere, isId, mapRefs, ownIdOf, swapIds } from './refs';
+
+/** `apart` of two worlds that never were one. */
+const NEVER_ONE = new Date(0).toISOString();
 
 export interface JoinOptions {
   /** How the two are called (their rows). */
@@ -60,6 +64,8 @@ export interface JoinPlan {
   readonly record: PlanSave;
   readonly probe: string | null;
   readonly clashes: readonly Clash[];
+  /** Every entry of `b` this plan has seen: what is not among them came later (`run.ts`). */
+  readonly read: ReadonlySet<string>;
   readonly towers: { readonly a: number; readonly b: number };
   readonly lists: {
     /** Copies that fall together with their originals: copy → original. */
@@ -118,8 +124,8 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
     for (const f of rows) for (const [now, old] of Object.entries(f.was)) if (mine.has(now) && !kept.has(now) && !byA.has(old) && !byB.has(old) && !out.has(old)) out.set(old, now);
     return out;
   };
-  const copiesA = madeOf(fromA, byA);
-  for (const [old, now] of madeOf(fromB, byB)) { const twin = copiesA.get(old); if (twin !== undefined && twin !== now && !kept.has(now)) kept.set(now, twin); }
+  const copiesA = madeOf(fromA, byA), madeOfBoth = new Set<string>();
+  for (const [old, now] of madeOf(fromB, byB)) { const twin = copiesA.get(old); if (twin !== undefined && twin !== now && !kept.has(now)) { kept.set(now, twin); madeOfBoth.add(now); } }
   const keep = (id: string): string => { let x = id; for (let n = 0; n < 20 && kept.has(x); n += 1) x = kept.get(x)!; return x; };
   const lives = (id: string): boolean => byA.has(id) || byB.has(id);
 
@@ -265,7 +271,7 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   const general = united(generalOf(rawA, true), generalOf(rawB, false));
 
   /* Where a learner finds what he did. */
-  const wasB: Record<string, string> = { ...regionsB }, wasA: Record<string, string> = {};
+  const wasB: Record<string, string> = {}, wasA: Record<string, string> = {};
   for (const copy of kept.keys()) { const o = keep(copy); if (byB.has(copy)) wasB[o] = copy; else wasA[o] = copy; }
   const older = (f: From, inA: boolean): From[] => {
     const was: Record<string, string> = {};
@@ -276,7 +282,26 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
     }
     return Object.keys(was).length > 0 || (f.id !== aId && f.id !== bId) ? [{ ...f, was }] : [];
   };
-  const from: From[] = [{ id: bId, at, was: wasB, whole: true }, ...(Object.keys(wasA).length === 0 ? [] : [{ id: aId, at, was: wasA }]), ...fromA.flatMap((f) => older(f, true)), ...fromB.flatMap((f) => older(f, false))];
+  /*
+   * Since when the two of a pair were two (`from.ts` apart): a copy is as old as the last cut that names it. The two worlds: since the last cut
+   * between them; two that never were one: since ever.
+   */
+  const madeAt = new Map<string, string>();
+  for (const f of [...fromA, ...fromB]) for (const now of Object.keys(f.was)) if (f.at > (madeAt.get(now) ?? '')) madeAt.set(now, f.at);
+  const sinceOf = (copy: string): string => { const mine = madeAt.get(copy) ?? '', its = madeOfBoth.has(copy) ? madeAt.get(kept.get(copy)!) ?? '' : ''; return its !== '' && its < mine ? its : mine; };
+  const pairs = (list: Readonly<Record<string, string>>, id: string, until: string, side: 'a' | 'b'): From[] => {
+    const by = new Map<string, Record<string, string>>();
+    for (const [now, copy] of Object.entries(list)) { const since = sinceOf(copy), l = by.get(since) ?? {}; l[now] = copy; by.set(since, l); }
+    return [...by].sort((m, n) => (m[0] < n[0] ? -1 : 1)).map(([since, l]) => ({ id, at: until, was: l, apart: since === '' ? NEVER_ONE : since, side }));
+  };
+  /* A copy that goes had its own name in the older worlds, too (`plan.ts` again). */
+  const again = (f: From, inA: boolean): From[] =>
+    f.id === aId || f.id === bId ? [] : pairs(Object.fromEntries([...kept.keys()].filter((copy) => (inA ? byA : byB).has(copy)).map((copy) => [keep(copy), copy])), f.id, f.at, inA ? 'a' : 'b');
+  const parted = [...fromA.filter((f) => f.id === bId), ...fromB.filter((f) => f.id === aId)].map((f) => f.at).concat([...kept.keys()].map(sinceOf)).sort().pop() ?? '';
+  const from: From[] = [
+    { id: bId, at, was: regionsB, whole: true, apart: parted === '' ? NEVER_ONE : parted }, ...pairs(wasB, bId, at, 'b'), ...pairs(wasA, aId, at, 'a'),
+    ...fromA.flatMap((f) => older(f, true)), ...fromB.flatMap((f) => older(f, false)), ...fromA.flatMap((f) => again(f, true)), ...fromB.flatMap((f) => again(f, false))
+  ];
   const beforeA = readBefore(rawA), beforeB = readBefore(rawB);
   const own = new Map<string, Set<string>>();
   for (const x of [beforeA, beforeB]) for (const [via, groups] of x?.own ?? []) if (!lives(via) || kept.has(via)) { const s = own.get(via) ?? new Set<string>(); for (const g of groups) s.add(swapIds(g, (id) => (kept.has(id) ? keep(id) : undefined))); own.set(via, s); }
@@ -286,9 +311,22 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   for (const x of [beforeA, beforeB]) {
     for (const [t, far] of x?.towers ?? []) if (!lives(t)) towers.set(t, { groups: [...new Set([...towers.get(t)?.groups ?? [], ...far.groups.map(swap)])], builds: [...new Set([...towers.get(t)?.builds ?? [], ...far.builds])] });
     for (const [t, l] of x?.builds ?? []) { const over = [...new Set([...builds.get(t) ?? [], ...l.filter((b) => !lives(b))])]; if (over.length > 0) builds.set(t, over); }
-    for (const [key, g] of x?.cards ?? []) if (![...idsAnywhere(key)].some(lives)) cards.set(swap(key), swap(g));
-    const left = new Set([...x?.cards ?? []].filter(([key]) => ![...idsAnywhere(key)].some(lives)).map(([, g]) => g));
+    for (const [key, g] of x?.cards ?? []) if (key.startsWith(ECHO) || ![...idsAnywhere(key)].some(lives)) cards.set(swap(key), swap(g));
+    const left = new Set([...x?.cards ?? []].filter(([key]) => key.startsWith(ECHO) || ![...idsAnywhere(key)].some(lives)).map(([, g]) => g));
     for (const [g, l] of x?.covers ?? []) { const more = left.has(g) ? l : l.filter((b) => left.has(b)); if (more.length > 0) covers.set(swap(g), [...new Set([...covers.get(swap(g)) ?? [], ...more.map(swap)])]); }
+  }
+  /* What a right answer proved across the border, also on the other side of a question of both (`before.ts` ECHO). */
+  const onA = new Set([...byA.keys()].map(keep)), onB = new Set([...byB.keys()].map(keep)), twins = new Set([...kept.keys()].map(keep));
+  const leads = new Map<string, Set<string>>();
+  for (const e of [...ownA, ...ownB]) if (e.kind === 'entity') for (const x of rowsIn(joined.get(e.id)?.covers)) if (typeof x === 'string' && isId(x)) { const q = keep(e.id), s = leads.get(q) ?? new Set<string>(); s.add(keep(x)); leads.set(q, s); }
+  const unitsOf = new Map<string, Map<string, string>>();
+  for (const l of [a, b]) for (const c of (await l.cards('learn')).cards) { const q = keep(c.question), m = unitsOf.get(q) ?? new Map<string, string>(); for (const key of [c.key, ...(c.bound ?? []).map((x) => x.key)]) m.set(swap(key), swap(unitOf(c))); unitsOf.set(q, m); }
+  for (const [q, its] of unitsOf) {
+    const seen = new Set<string>(twins.has(q) ? [q] : []), walk = [...leads.get(q) ?? []];
+    while (walk.length > 0) { const x = walk.pop()!; if (seen.has(x)) continue; seen.add(x); walk.push(...leads.get(x) ?? []); }
+    if (![...seen].some((x) => (onA.has(x) && !onA.has(q)) || (onB.has(x) && !onB.has(q)) || (x === q && twins.has(q)))) continue;
+    const proves = [...new Set([...seen].flatMap((x) => [...unitsOf.get(x)?.values() ?? []]))];
+    for (const [key, g] of its) { cards.set(ECHO + key, ECHO + g); covers.set(ECHO + g, [...new Set([...covers.get(ECHO + g) ?? [], ...proves])]); }
   }
   const before = beforeData({ votes: new Set([...beforeA?.votes ?? [], ...beforeB?.votes ?? []].filter((v) => !lives(v))), own, towers, builds, cards, covers });
 
@@ -338,7 +376,7 @@ export async function planJoin(a: CogitaLibrary, b: CogitaLibrary, options: Join
   const tally = new Map<string, number>();
   for (const e of staying) tally.set(e.kind, (tally.get(e.kind) ?? 0) + 1);
   return {
-    what: 'join', refused, at, newIds, into, gone, newBases: [], moves, parts, record, probe, clashes, towers: { a: towersOf(worldA, a), b: towersOf(worldB, b) },
+    what: 'join', refused, at, newIds, into, gone, newBases: [], moves, parts, record, probe, clashes, read: new Set(byB.keys()), towers: { a: towersOf(worldA, a), b: towersOf(worldB, b) },
     lists: { together: removed.map((id) => [id, keep(id)] as const), healed: free, staying: [...tally].map(([kind, count]) => ({ kind, count })) }
   };
 }

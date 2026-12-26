@@ -221,7 +221,16 @@
     "copy": "Kopiuj numer",
     "copied": "Skopiowano numer.",
     "addContact": "Dodaj do kontaktów",
-    "menu": "Numer {number}"
+    "menu": "Numer {number}",
+    "copyAll": "Kopiuj całą wiadomość",
+    "email": "Napisz e-mail",
+    "copyEmail": "Kopiuj adres",
+    "copiedEmail": "Adres skopiowany.",
+    "emailMenu": "Adres e-mail {address}",
+    "map": "Pokaż na mapie",
+    "copyAddress": "Kopiuj adres",
+    "copiedAddress": "Adres skopiowany.",
+    "addressMenu": "Adres {address}"
   },
   "viewer": {
     "open": "Otwórz zdjęcie na pełnym ekranie"

@@ -203,6 +203,62 @@ interface SendRequest {
   readonly attachment?: { readonly type: string; readonly data: string; readonly name: string } | null;
 }
 
+/* -- Wysyłka: viele SMS über eine Zeit verteilt (2026-12-26, SmsBatches.java) ------------------- */
+
+/** Der Stand einer Nachricht einer Wysyłka — was jeder heisst, steht in SmsBatches.java. */
+export type BatchState = 'waiting' | 'sending' | 'sent' | 'delivered' | 'undelivered' | 'failed' | 'unsure' | 'manual' | 'cancelled';
+
+export interface BatchItem {
+  /** Die Stelle in der Wysyłka — so heisst er für `batchCancel` und `batchRetry`. */
+  readonly n: number;
+  /** Woher er kommt („Zgłoszenie|Nummer") — damit niemand dieselbe Nachricht zweimal bekommt. */
+  readonly key: string;
+  readonly to: string;
+  readonly name: string;
+  /** Was für eine Nummer es ist: die Frage des Formulars („Telefon mamy"). */
+  readonly label: string;
+  readonly body: string;
+  readonly state: BatchState;
+  /** Wann sie an der Reihe ist (ms). */
+  readonly at: number;
+  readonly tries: number;
+  readonly code?: number;
+  readonly sentAt?: number;
+  readonly deliveredAt?: number;
+}
+
+export interface BatchSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly source: string;
+  readonly createdAt: number;
+  readonly paused: boolean;
+  readonly total: number;
+  readonly counts: Partial<Record<BatchState, number>>;
+  readonly nextAt: number | null;
+  readonly lastAt: number | null;
+}
+
+export interface Batch extends BatchSummary {
+  readonly items: readonly BatchItem[];
+}
+
+/** Warum gerade nichts hinausgeht: kein Netz, die Grenze des Telefons, nicht die SMS-App, kein Platz. */
+export type BatchHold = 'signal' | 'limit' | 'default' | 'storage';
+
+export interface BatchRequest {
+  readonly id: string;
+  readonly name: string;
+  readonly source: string;
+  readonly startAt: number;
+  /** Über so lange verteilt (ms) — 0: so schnell es geht. */
+  readonly windowMs: number;
+  readonly subId: number;
+  /** Die Sätze der Meldungen, mit {done}, {total}, {bad}. */
+  readonly texts: { readonly progress: string; readonly done: string; readonly problems: string };
+  readonly items: readonly { readonly key: string; readonly to: string; readonly name: string; readonly label: string; readonly body: string }[];
+}
+
 /* -- Der Baustein der App -------------------------------------------------------------------- */
 
 interface PhonePluginApi {
@@ -257,7 +313,22 @@ interface PhonePluginApi {
   dropUnsent(o: { before: number; threadId?: string }): Promise<{ deleted: number }>;
   /** Die Karte je Gespräch für Antworten aus der Meldung — {Gespräch: subId}, -1 = keine eigene. */
   threadSubs(o: { subs: Record<string, number> }): Promise<void>;
+  /** 2026-12-26 — dieselben, zum Lesen: neueste zuerst. */
+  unsentList(o: { before: number }): Promise<{ messages: NativeMessage[] }>;
+  /** Eine Wysyłka anlegen — dieselbe `id` noch einmal ändert nichts. */
+  batchAdd(o: BatchRequest): Promise<BatchSummary>;
+  batches(): Promise<{ batches: BatchSummary[]; hold: BatchHold | null }>;
+  batch(o: { id: string }): Promise<Batch>;
+  batchPause(o: { id: string; paused: boolean }): Promise<void>;
+  /** Absagen, was noch wartet — alles, oder nur `n`. */
+  batchCancel(o: { id: string; n?: number }): Promise<{ cancelled: number }>;
+  batchRetry(o: { id: string; which: readonly number[] }): Promise<{ again: number }>;
+  batchForget(o: { id: string }): Promise<{ forgotten: boolean }>;
+  /** Was dieses Telefon aus seinem Adressbuch schon nach recreatio gab (`phoneBook.ts` deutet es). */
+  bookState(): Promise<{ state: string }>;
+  setBookState(o: { state: string }): Promise<void>;
   addListener(event: 'smsChanged', listener: (e: { threadId: string | null }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'batchChanged', listener: () => void): Promise<PluginListenerHandle>;
 }
 
 export const Phone = registerPlugin<PhonePluginApi>('Phone');
@@ -279,6 +350,10 @@ export interface PhoneSource {
   setArchiveState(o: { state: string; at?: number }): Promise<void>;
   part(o: { partId: string; maxBytes?: number }): Promise<{ type: string; data: string }>;
   writeContacts(o: { contacts: readonly WrittenContact[] }): Promise<{ added: number; updated: number; removed: number; total: number }>;
+  /** 2026-12-26 — das Adressbuch des Telefons lesen, und was davon schon in recreatio ist. */
+  contacts(): Promise<{ contacts: PhoneBookContact[] }>;
+  bookState(): Promise<{ state: string }>;
+  setBookState(o: { state: string }): Promise<void>;
 }
 
 /** Die Brücke des Läufers (RunnerHost.java, Ausgabe „sms") — synchron, Text hinein, Text heraus. */
@@ -295,6 +370,9 @@ interface RunnerPhoneBridge {
   setArchiveState(json: string): string;
   part(json: string): string;
   writeContacts(json: string): string;
+  contacts(): string;
+  bookState(): string;
+  setBookState(json: string): string;
 }
 
 declare global {
@@ -311,6 +389,9 @@ export const pluginSource: PhoneSource = {
   setArchiveState: (o) => Phone.setArchiveState(o),
   part: (o) => Phone.part(o),
   writeContacts: (o) => Phone.writeContacts(o),
+  contacts: () => Phone.contacts(),
+  bookState: () => Phone.bookState(),
+  setBookState: (o) => Phone.setBookState(o),
   lines: () => Phone.lines(),
   device: async () => ({ device: (await Phone.status()).device }),
   schedule: (o) => Phone.schedule(o),
@@ -335,6 +416,9 @@ export function bridgeSource(): PhoneSource | null {
     setArchiveState: async (o) => { ask<unknown>(bridge.setArchiveState(JSON.stringify(o))); },
     part: async (o) => ask<{ type: string; data: string }>(bridge.part(JSON.stringify(o))),
     writeContacts: async (o) => ask<{ added: number; updated: number; removed: number; total: number }>(bridge.writeContacts(JSON.stringify(o))),
+    contacts: async () => ask<{ contacts: PhoneBookContact[] }>(bridge.contacts()),
+    bookState: async () => ask<{ state: string }>(bridge.bookState()),
+    setBookState: async (o) => { ask<unknown>(bridge.setBookState(JSON.stringify(o))); },
     lines: async () => ask<{ lines: Line[] }>(bridge.lines()),
     device: async () => ask<{ device: string }>(bridge.device()),
     schedule: async (o) => ask<{ entry: ScheduledEntry }>(bridge.schedule(JSON.stringify(o))),

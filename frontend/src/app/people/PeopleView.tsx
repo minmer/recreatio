@@ -22,9 +22,9 @@ import { later } from '../ui/later';
 import { openPerson } from './personStore';
 import { refKey } from './refs';
 
-/** The list — or, further down the address, one group with everything (`group/…`) or one person's whole page. */
 const PersonAlonePage = later(() => import('./PersonPage').then((m) => m.PersonAlonePage));
 
+/** The list — or, further down the address, one group with everything (`group/…`) or one person's whole page. */
 export function PeopleView({ who, trail }: { who: Who; trail: readonly string[] }) {
   if (trail[0] === GROUP && trail[1] !== undefined) return <PeopleGroupPage key={trail[1]} group={trail[1]} person={trail[2] ?? null} />;
   if (trail[0] === PERSON && trail[1] !== undefined) return <PersonAlonePage key={trail[1]} refs={trail[1]} />;

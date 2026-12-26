@@ -1,0 +1,229 @@
+{
+  "title": "Wysyłanie",
+  "answer": {
+    "menu": "Odpowiedz później",
+    "tag": "Do odpowiedzi",
+    "marked": "Zaznaczono: odpowiedz później. Rozmowa zostaje na górze.",
+    "cleared": "Usunięto oznaczenie.",
+    "undo": "Cofnij",
+    "clear": "Usuń oznaczenie",
+    "stillMarked": "Wysłano. Rozmowa nadal ma oznaczenie „Do odpowiedzi”.",
+    "section": "Do dokończenia"
+  },
+  "bar": {
+    "unsent": {
+      "one": "{count} wiadomość nie została wysłana",
+      "few": "{count} wiadomości nie zostały wysłane",
+      "many": "{count} wiadomości nie zostało wysłanych",
+      "other": "{count} wiadomości nie wysłano"
+    }
+  },
+  "unsent": {
+    "title": "Niewysłane",
+    "none": "Wszystko zostało wysłane.",
+    "media": "MMS (zdjęcie lub plik)",
+    "drop": "Nie wysyłaj",
+    "dropAsk": "Nie wysyłać tej wiadomości?",
+    "dropBody": "Wiadomość zostanie usunięta z telefonu."
+  },
+  "planned": {
+    "title": "Zaplanowane"
+  },
+  "tally": {
+    "sent": "wysłane: {sent} z {total}",
+    "delivered": "doręczone: {count}",
+    "bad": "niewysłane: {count}",
+    "unsure": "niejasne: {count}",
+    "manual": "załatwione ręcznie: {count}",
+    "cancelled": "odwołane: {count}"
+  },
+  "hold": {
+    "signal": "Brak zasięgu. Wysyłanie ruszy samo, gdy zasięg wróci.",
+    "limit": "Telefon ogranicza liczbę SMS-ów. Wysyłanie ruszy za kilka minut.",
+    "default": "Czeka: ta aplikacja nie jest aplikacją SMS telefonu.",
+    "storage": "Czeka: w telefonie brakuje miejsca."
+  },
+  "batch": {
+    "title": "Wysyłki zbiorcze",
+    "none": "Nie ma jeszcze wysyłek zbiorczych. Rozpoczniesz je w formularzu: Osoby → Napisz SMS.",
+    "unnamed": "Wysyłka zbiorcza",
+    "paused": "Wstrzymana",
+    "finishing": "Czeka na odpowiedź sieci",
+    "fromTo": "od {from} do około {to}",
+    "until": "do około {to}",
+    "gone": "Tej wysyłki nie ma już w telefonie.",
+    "progress": "Postęp",
+    "endedBad": {
+      "one": "Zakończono, ale {count} wiadomość wymaga uwagi.",
+      "few": "Zakończono, ale {count} wiadomości wymagają uwagi.",
+      "many": "Zakończono, ale {count} wiadomości wymaga uwagi.",
+      "other": "Zakończono, ale {count} wiadomości wymaga uwagi."
+    },
+    "ended": "Zakończono.",
+    "allSent": {
+      "one": "Wiadomość została wysłana.",
+      "few": "Wszystkie {count} wiadomości zostały wysłane.",
+      "many": "Wszystkie wiadomości zostały wysłane: {count}.",
+      "other": "Wszystkie wiadomości zostały wysłane: {count}."
+    },
+    "retry": {
+      "one": "Wyślij ponownie: {count} niewysłana",
+      "few": "Wyślij ponownie: {count} niewysłane",
+      "many": "Wyślij ponownie: {count} niewysłanych",
+      "other": "Wyślij ponownie: {count} niewysłanej"
+    },
+    "pause": "Wstrzymaj",
+    "resume": "Wznów",
+    "cancel": "Odwołaj resztę",
+    "cancelAsk": {
+      "one": "Odwołać {count} czekającą wiadomość?",
+      "few": "Odwołać {count} czekające wiadomości?",
+      "many": "Odwołać {count} czekających wiadomości?",
+      "other": "Odwołać {count} czekającej wiadomości?"
+    },
+    "cancelBody": "Wysłane wiadomości pozostają wysłane.",
+    "cancelled": {
+      "one": "Odwołano {count} wiadomość.",
+      "few": "Odwołano {count} wiadomości.",
+      "many": "Odwołano {count} wiadomości.",
+      "other": "Odwołano {count} wiadomości."
+    },
+    "forget": "Usuń tę listę",
+    "forgetAsk": "Usunąć tę listę?",
+    "forgetBody": "Znika tylko raport. Wiadomości zostają w rozmowach.",
+    "meaning": "„Wysłana” znaczy, że sieć komórkowa przyjęła wiadomość. „Doręczona” znaczy, że potwierdził ją telefon odbiorcy; nie każda sieć to zgłasza."
+  },
+  "group": {
+    "bad": "Wymagają uwagi ({count})",
+    "ahead": "Jeszcze czekają ({count})",
+    "done": "Gotowe ({count})"
+  },
+  "state": {
+    "waiting": "czeka",
+    "sending": "wysyłana",
+    "sent": "wysłana",
+    "delivered": "doręczona",
+    "undelivered": "niedoręczona",
+    "failed": "niewysłana",
+    "unsure": "niejasne",
+    "manual": "załatwiona ręcznie",
+    "cancelled": "odwołana"
+  },
+  "item": {
+    "text": "Wiadomość",
+    "undeliveredWhy": "Sieć nie mogła jej doręczyć. Sprawdź numer.",
+    "unsureWhy": "Telefon nie zgłosił, czy ją wysłał. Zajrzyj do rozmowy, zanim wyślesz ponownie.",
+    "unsureAsk": "Wysłać ponownie?",
+    "unsureAskBody": "Nie wiadomo, czy pierwsza wiadomość wyszła. Odbiorca może dostać ją dwa razy.",
+    "again": {
+      "one": "{count} próba do tej pory",
+      "few": "{count} próby do tej pory",
+      "many": "{count} prób do tej pory",
+      "other": "{count} próby do tej pory"
+    },
+    "radio": "Telefon był w trybie samolotowym.",
+    "signal": "Nie było zasięgu.",
+    "short": "Telefon nie pozwala na ten numer.",
+    "code": "Sieć ją odrzuciła (błąd {code})."
+  },
+  "notice": {
+    "progress": "Wysyłanie SMS-ów: {done} z {total}",
+    "done": "Wszystkie SMS-y wysłane: {total}",
+    "problems": "Koniec wysyłki: niewysłane {bad} z {total}. Dotknij, aby je zobaczyć."
+  },
+  "kinds": {
+    "title": "Które numery:",
+    "old": "dawne pytanie"
+  },
+  "bulk": {
+    "open": "Wyślij do wszystkich…",
+    "title": "Wyślij do wszystkich",
+    "onPhone": "Wysyłanie do wszystkich naraz działa w aplikacji SMS na telefonie.",
+    "to": {
+      "one": "{count} odbiorca",
+      "few": "{count} odbiorców",
+      "many": "{count} odbiorców",
+      "other": "{count} odbiorcy"
+    },
+    "all": "Zaznacz wszystkich",
+    "none": "Odznacz wszystkich",
+    "without": {
+      "one": "{count} osoba nie ma żadnego z wybranych numerów",
+      "few": "{count} osoby nie mają żadnego z wybranych numerów",
+      "many": "{count} osób nie ma żadnego z wybranych numerów",
+      "other": "{count} osoby nie ma żadnego z wybranych numerów"
+    },
+    "spread": "Rozłóż na",
+    "fast": "jak najszybciej",
+    "minutes": {
+      "one": "{count} minuta",
+      "few": "{count} minuty",
+      "many": "{count} minut",
+      "other": "{count} minuty"
+    },
+    "hours": {
+      "one": "{count} godzina",
+      "few": "{count} godziny",
+      "many": "{count} godzin",
+      "other": "{count} godziny"
+    },
+    "random": "Wiadomości wychodzą pojedynczo, w lekko losowych odstępach.",
+    "start": "Początek",
+    "now": "teraz",
+    "at": "o wybranej porze",
+    "from": "Z numeru",
+    "sum": {
+      "one": "{count} wiadomość, koniec około: {end}.",
+      "few": "{count} wiadomości, koniec około: {end}.",
+      "many": "{count} wiadomości, koniec około: {end}.",
+      "other": "{count} wiadomości, koniec około: {end}."
+    },
+    "parts": "Jedna wiadomość może zająć tyle SMS-ów: {count}.",
+    "night": "Część wiadomości wyszłaby w nocy (między 21:00 a 8:00).",
+    "send": {
+      "one": "Wyślij {count} wiadomość",
+      "few": "Wyślij {count} wiadomości",
+      "many": "Wyślij {count} wiadomości",
+      "other": "Wyślij {count} wiadomości"
+    },
+    "preparing": "Przygotowanie: {done} z {total}…",
+    "started": {
+      "one": "{count} wiadomość czeka na wysłanie.",
+      "few": "{count} wiadomości czekają na wysłanie.",
+      "many": "{count} wiadomości czeka na wysłanie.",
+      "other": "{count} wiadomości czeka na wysłanie."
+    },
+    "show": "Pokaż",
+    "failed": "Nie udało się rozpocząć wysyłki. Nic nie zostało wysłane.",
+    "noBody": "nie udało się przygotować wiadomości",
+    "hole": "brak odpowiedzi dla {hole}",
+    "twice": "ta sama wiadomość na ten sam numer już jest na liście",
+    "before": "ta wiadomość już do tej osoby poszła",
+    "left": {
+      "one": "{count} wiadomość nie zostanie wysłana:",
+      "few": "{count} wiadomości nie zostaną wysłane:",
+      "many": "{count} wiadomości nie zostanie wysłanych:",
+      "other": "{count} wiadomości nie zostanie wysłane:"
+    },
+    "again": "Wyślij ponownie także tym, którzy już ją dostali",
+    "prepareAgain": "Przygotuj ponownie",
+    "sendRest": {
+      "one": "Wyślij pozostałą {count}",
+      "few": "Wyślij pozostałe {count}",
+      "many": "Wyślij pozostałych {count}",
+      "other": "Wyślij pozostałe {count}"
+    }
+  },
+  "linked": {
+    "title": "Wpisy w formularzach z tym numerem",
+    "of": "Wpisy w formularzach: {number}",
+    "count": {
+      "one": "{count} wpis w formularzach",
+      "few": "{count} wpisy w formularzach",
+      "many": "{count} wpisów w formularzach",
+      "other": "{count} wpisu w formularzach"
+    },
+    "open": "Otwórz w formularzu",
+    "addContact": "Dodaj do kontaktów: {name}"
+  }
+}

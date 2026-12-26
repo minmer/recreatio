@@ -1,7 +1,7 @@
-# Several worlds side by side — the design
+# Several worlds side by side
 
-State: 26 December 2026, design for Part 4 of the night order, read against the order and the code by a second agent and corrected.
-**Nothing of it is built yet.** Pages 1–2 are for the owner; the technical part after them is for the builders. All examples are made up.
+State: 26 December 2026, built. Pages 1–2 are for the owner; the technical part is the design; where the code differs from it, "As built" at the
+end holds. All examples are made up.
 
 A *world* is a knowledge base as the learner sees it: an island with towers.
 
@@ -257,8 +257,8 @@ state: `has` = `conquered`, falls = `fallsAt`, null → 0. Off the map the state
   made from the whole only.
 
 **Sealing.** `sealForHolder(holder, json): Promise<string>` and `openForHolder` in `learn.ts`: a random key, wrapped to the holder's
-`wrapPublicKey` with the functions `sealBatch` uses for `key_for_holder`, **no key for the area**. The text is padded to the next 4 kB
-first, so its length says nothing. The result goes as text into `picture` of the position. Reason: `position` batches also carry a key
+`wrapPublicKey` with the functions `sealBatch` uses for `key_for_holder`, **no key for the area**. The text is padded to one of four
+lengths first (16, 32, 64, 84 kB), so its length says almost nothing. The result goes as text into `picture` of the position. Reason: `position` batches also carry a key
 for the class area. For a holder without an account the progress lies open on the device today, and so does the picture.
 
 - `mergePosition`: the younger picture wins as a whole. No union: `from` stands in the same picture, so the next one reads on from there.
@@ -505,24 +505,7 @@ guide. Never a format text for something that is not live.
 
 Order of deployment: service, then website. **No script.**
 
-### 8. Who builds what
-
-The contract (section 1) comes first. In every step only the named person touches a file.
-
-| Step | Builder | Files |
-|---|---|---|
-| 4c | **A** references | `worlds/outerRefs.ts`; `wmTypes`, `wmInput`, `wmGraph`, `prerequisites`, `worldsImport`, `coversImport`, `json`, `worldChecks`; the guide texts named above; `app-worlds-refs-check.mjs` |
-| 4c | **B** height map, neighbours | `worlds/{heightMap,near}.ts`; `worldIndex.ts`, `worldIndexKeeper.ts`, `libraryStore.ts` (slot, `'aside'`), `worlds.ts`; `app-worlds-height-check.mjs` |
-| 4c | **C** pictures, run | `worlds/{picture,proofs,run}.ts`; `learn.ts`, `worldmap/model/*`, `learnerTowers.ts`, `playModel.ts`, `useWorldModel.ts`, `store.ts` (`cards`); `Cogita.cs`; `app-worlds-pictures-check.mjs` |
-| 4c | **D** what one sees | `worlds/outerNeeds.ts`, `worldmap/OuterNeeds.tsx`; `MapView.tsx`, `PrereqBar`, `storyLock.ts`, `learnHere/*`, laboratory and story box; `aiSnapshot.ts` (checks left out); `cogitaWorlds.json`; screenshots |
-| 4b | **D** map · **B** groups | D: `GroupMap.tsx`, `groupLayout.ts`, `MapMenu`, `WorldScreen`, `parts`, `CogitaHome`. B: `groups.ts`, `releaseWorld`, settings panel, `store.ts` (`readSettings`) |
-| 4a | **A** view · **C** learner | A: `joined.ts` (with `additionPart`), `store.ts` (`namedAnywhere`), `sources.ts`, `CircleUi` places, `homeNamesAddition`. C: `joinedLearner.ts`, `learn.ts`, `holders.ts` |
-| 4d | **A** plan · **B** service and run · **C** progress · **D** screen | A: `cut/plan.ts`, made-up world. B: `Library.MoveTogether.cs`, `cut/run.ts`, `leadOn.ts`. C: `from` in `learn.ts`, `areaProgress`. D: `cut/CutWorld.tsx` |
-| 4e | **E** | `aiSnapshot.ts`, `AiMcp*.cs`, `AiAccess.Worlds.cs`, `ImportCheck`, generated files, guide 1.8b, `MCP.md` |
-
-`worldmap/model/*`, `MapView.tsx` and `json.ts` are being changed by others tonight: 4c starts when those are finished.
-
-### 9. Risks
+### 8. Risks
 
 1. **`JoinedLearner` lets an id of an addition into the home's progress.** The one place where a trace could arise in what is stored.
    Hence the allow-list and the check that feeds in every record type. If time is short, leave out the joined view rather than the guard.
@@ -538,3 +521,212 @@ The contract (section 1) comes first. In every step only the named person touche
    `worlds`). The check `outerHidden` says so.
 7. **Old answers are loaded by every world cut out of a base.** Later loads come from the device copy; the first is as slow as
    opening the old world. A seat has no device copy: slow every time.
+
+## As built
+
+### Pictures, proofs, the quiet run (4c)
+
+**Files:** `frontend/src/app/cogita/worlds/{picture,pictureKeeper,proofs,beside,run,useWorlds,useBeside}.ts`; check `frontend/scripts/app-worlds-pictures-check.mjs`.
+
+- **One place for everything another world says:** `Learner.beside` (`worlds/beside.ts`, `gatherBeside`). It holds `proven`, `outer`, `nearOf`, `thereOf`,
+  `proofs`, `ready`. The map and `learnerTowers` read it there; without it both behave as before. Pages without a map load it only on demand (`useBeside.ts`).
+- **`has / lacks / unknown / away`:** only `lacks` holds a tower, a story or a laboratory up. `hasTower(state, ref, by)` is the one function that decides.
+  A circle between worlds is `away`. While the own height map is missing and another world points back here, `lacks` counts as `unknown`.
+- **`outer` fetches a picture only when the map asks for it.** The first answer is `unknown`, the next one is right.
+- **Never answered there:** nothing is stored. `answeredThere` asks the service for one kind after the other and opens no batch.
+- **`asked` in the picture:** value 0 = looked at, not known. A name that is not there at all is left out. The run notes on the device which names it has
+  looked for (`run-asked:…`), so a wrong name does not open the world every hour.
+- **The run writes into the holder's own area**, never into the area of a class. There it would look as if the learner had just been learning.
+  `keepPictureIn` first reads what lies in the own area and sends it again unchanged; if one batch there cannot be opened, nothing is written.
+- **`~picture` in the class's batch:** the map sends the picture with the places, so a class sees that a picture is there and one of four sizes, nothing else.
+- **A proof older than the day of the change:** if the learner has no old answers of their own there, the day moves back to the first proof
+  (`sinceWithProofs`), so the new rule judges it. Otherwise the proof would count for nothing.
+- **A tower that fell only by time** needs no new picture: the old one already says so. "At once" is only a win or an early fall.
+- **"World changed"** means the height map is newer than the picture, not merely different: a writer's stored map can be older than what the map showed.
+- **`movedTo` (4d)** is followed by lasting name and by `from.was`, also twice; circles through moved towers are found. With an account the worlds a
+  neighbour sent parts to are asked for together with it.
+- **An addition proves nothing in its own home** (4a): the rule stands in `provingInto` (`proofs.ts`), so the map and the quiet run both keep it.
+- **A picture that grows too long** loses its oldest proofs, never a tower. Limits as in `types.ts`.
+- **A height map nobody stored** is made beside the map only up to 150 towers (`smallHeightMap`): the island is computed in one block, 4.8 s of CPU time for
+  600 towers, and the page stands still meanwhile. A large world gets it from a writer's browser, or from its own map on the screen, which reuses the island it has drawn.
+- **Not written:** in a lesson, while following somebody, on a map for picking, and before `~rules.measure` is stored.
+
+**Known, left as it is**
+
+- After somebody learned in a world, the next run opens it once more: their own answers reach the service after the moment written in `seen`.
+- A tower without questions counts as `lacks` for others until the learner has opened that world once.
+- Offline, the picture this device saw last counts.
+
+**The run** is on: `RUN_ON` in `worlds/run.ts` is the one switch. With `false` a loaded world still collects its neighbours' proofs by itself.
+
+**Measured** (three made-up worlds, 600 towers, 6,000 questions and about 8,500 answers each; headless Edge, JS heap; the machine was at full load):
+before, with world 3 open and its model, 36.3 MB; highest in the run over worlds 1 and 2 63.5 MB after collecting garbage, 122.3 MB with it; after runs 1 to 4
+37.4, 37.5, 37.4 and 37.6 MB. One store in the tab the whole time; a run with nothing to do opened none. The page's longest blocks per world in CPU time: `linesOf` 0.7 to 1.0 s,
+reading the world 0.3 to 0.6 s, the model 0.35 to 0.4 s; between them the run gives way and stops at a touch. Not measured on a phone.
+
+### Groups and their map (4b)
+
+- **Address** `#/workspace/learn/<base>/swiaty[/<groupId>]` (`parts.ts` LEARN, `menu.ts` entry `worlds`, `CogitaHome.tsx`). Entry only when the
+  base is in a group (`MenuFacts.groups`), last in the learner's bar, so a phone has it under "More". The old site does not know the word and
+  shows its first page. Way in also from the map's menu (`worldmap/MapMenu.tsx`, `worlds/GroupWay.tsx`).
+- **Files** in `frontend/src/app/cogita/worlds/`: `WorldsPage.tsx` (page), `GroupMap.tsx` + `groupMap.css` (drawing), `groupLand.ts` (pure: what one
+  has, size, coast, names), `groupPaths.ts` (addresses), `useGroup.ts` (what the readable worlds say, their pictures), `GroupsSetting.tsx` +
+  `groupSave.ts` (settings), `cameraKept.ts` (camera of the tab). Words: `locales/*/worldGroups.json` (not `cogitaWorlds.json`: that one
+  is in the bundle of the service's import check).
+- **The map** is plain SVG, drawn once. Phone: no island under 34 px radius; if the group is wider, the sea is pushed sideways inside its frame
+  and the world one came from stands in the middle. Desktop: about two thirds of the window's height. If names would touch, the map
+  grows a little; then a name may lie over its own shore. Worlds that need each other are joined by a dotted way over the sea.
+- **Colours**: a region is the greener the more of it is held; held towers strong green dots; a ring along the shore shows the share. A world whose
+  picture is missing says only how many towers it has, and the list below says "not looked up yet" (never "0").
+- **There and back**: an island opens its world at once (`…/swiat?z=<the group's map>`), × or Back leads to the map again. The own island opens the
+  view (and tower) one left. The map of a world opens where one last stood in this tab (`sessionStorage` `recreatio:cogita:camera:<base>`,
+  by view; `MapStage.tsx`), not when the address names a thing or carries `?go=`, not while a class is led. This also holds after ×.
+- **Memory**: `CogitaHome.tsx` calls `travelled()`: this world and the last one stay loaded.
+- **Settings, "Groups of worlds"**: joining writes `groups` and puts into this world's "Other worlds" only members that every reader of this
+  world can read. Lists of the OTHER worlds are never written silently: their own panel offers "Add to the list". Renaming writes all member
+  worlds one may write, in one transaction per 8 worlds; the others show the newest name by themselves. An addition has no panel.
+- **A world one cannot read** is nowhere: no island, no gap, no number, no request for it.
+- **Not built**: the page for visitors without an account (the address is in the workspace); the disc while a world loads (`WorldLoading` is a card
+  of four phases; a picture in it would have changed the shared panel and its height).
+- **Check**: `node scripts/app-worlds-map-check.mjs [shots-dir]` (9 parts; `NO_BROWSER=1`: the 5 pure ones)..
+
+### A home and its additions (4a)
+
+- **Files** in `frontend/src/app/cogita/worlds/`: `home.ts` (statement, pure), `useHome.ts`, `HomeBox.tsx` (line, box, dialogs), `homeChecks.ts`
+  (`homeNamesAddition`, held imports), `joined.ts` (`JOINED_ON`, `additionPart`, `JoinedLibrary`), `homeGuard.ts` (the allow-list, pure),
+  `joinedLearner.ts`, `useJoined.ts` (who sees both, `TOGETHER`: on which pages). Words: `locales/*/cogitaAdditions.json`.
+- **One switch**: `JOINED_ON` in `joined.ts`. `false` = the small version alone: line, box, lent home, checks. Nothing stored depends on it.
+- **The home is a LENT source**: kinds, templates, looks, drawings and names hold; its towers are pointed at, never learned, counted or
+  exported in the addition alone. A home named in "Sources" by hand stays a full source. No chains: a home that is an addition is not offered.
+- **Making an addition** also notes the home under "Other worlds" of the addition (needs `@@home:…`). Nothing is ever written in the home.
+  Undoing deletes nothing; the dialog says how many entries lean on kinds of the home.
+- **Where the joined world shows**: only at the address of the ADDITION, on the side of learning (map, learn, paths, runs, stories, worksheets, own
+  progress, awards), for whoever reads both, not in a class, not while leading a lesson. "Only this world" shows the addition alone, as
+  long as the tab is open. At the address of the home always the home alone; its line links to the joined world.
+- **To look at only**: an author edits in "Knowledge" or after "Only this world". Exports, checks, search, AI snapshot: always the single base.
+- **What goes to the home** (`homeGuard.ts`): answers to its questions, places in its stories, runs, marks and credits of its towers, own settings
+  (spacing, rules, stack) — each field by name, without `via`, `about`, `lead`, `tags` that name the addition; an unknown one is dropped.
+  **To the addition**: all else, also what nobody thought of. **Nowhere**: "fallen" marks of home towers, deleted marks.
+- **Differs — points, ranks, streaks, chapters, awards** go to the addition only (the design split awards): a rank reached with towers of both
+  would be a number that does not fit in the home.
+- **Differs — no picture of the towers** is made in the joined view, and an addition proves nothing for its own home (`proofs.ts provingInto`: map, run and cut preview):
+  the mark of such a proof would lie in the home's values. Pictures are made when a base is open alone, or by the quiet run.
+- **Differs — `won` stays won**: the home's spacing and its day of the change count for both. Towers won in the addition alone get a mark that
+  holds them a day (`JoinedLearner.keepWon`), as when the spacing changes.
+- **An addition cannot change the home**: its fields that would make a home tower need, contain or prove something are cut in the joined
+  view, also merges, dependencies, stories that take over a path of the home, settings, looks, views, reviews.
+- **A question of the addition about a home tower** is asked in its paths, stories and reviews, not by that tower's guardian. Reminders: per base.
+- **Also fixed**: a lent template no longer asks the books a second time (`store.ts cards()`); a story of an addition may link and need towers of
+  its home (`layers/layerChecks.ts`).
+- **Checks**: `app-worlds-home-check` (5), `app-worlds-joined-check` (4), `app-worlds-trace-check` (5: every sort of record, opened with the key
+  of the home's area), `app-worlds-addition-check [folder]` (3, browser: phone and desktop)..
+
+### Cutting a world and joining two (4d)
+
+**Files:** `frontend/src/app/cogita/worlds/cut/*`, `worlds/leadOn.ts`, words `locales/*/worldCut.json`. The head of `plan.ts` is the contract.
+
+- **Two switches.** `CUT_ON` (`cut/CutSetting.tsx`): the card in Set up and the page behind `ustawienia/podzial`. `OFFERED` (`cut/offered.ts`):
+  the last button, for cutting and for joining; without it the page still shows preview and trial. The learner's half has no switch.
+- **The learner's half costs a base without `from` nothing:** `Learner.brings` stays `null`, `along`, `backHere`, `leadOn` answer at once and ask
+  nobody (first point of section 9 in `app-worlds-cut-check`).
+- **`Learner.progress` is a view** of the stored progress and of what `brings` adds. Sent, kept on the device and compared with the service is only
+  what is stored in this base; what waited offline for the old world still goes to the old world.
+- **A world that cannot reach the old one does not open half:** `load` fails instead of showing fewer towers (marks and ranks are written from
+  what is seen). What the service refuses (403, 404, 410) counts as nothing.
+- **`~gone.<key>`** is stored with a value the learner deletes or a card asked again: the old world still holds the old word.
+- **Values of a thing in a world joined whole** go before the own ones: it lived there. The design let the own value win always.
+- **A question of both sides, left out on one and asked again on the other, stays left out when the worlds are joined.** Asked, it took away a won tower
+  (found by the check). Whoever wants it asks it again.
+- **Mistakes on both sides of one question do not add up after joining** (`from[].apart`, since when it was two cards): both together took away towers
+  that were won in either world. They stay stored; right answers of both sides count. The trial of joining takes more (won, known, open) for no difference.
+- **Cut, learnt, joined, cut again:** what was answered in a world in between, under a thing's own name, belongs to the copy made of it today, too
+  (`plan.ts`, `join.ts` again: a further row of `from` for the older worlds). Without it a won tower could close.
+- **What was written after the plan stops it:** right before the commit both bases are read once more; an entry the plan does not know (`homes`, `read`) is
+  `stale`. Otherwise a new question or a remark would stay behind, away from its tower.
+- **An old file** cannot undo a cut: the common base stays a source although the file does not name it (`settingsFile.ts` isShared; no "remove" in the
+  settings either), and a tower that lives in the new world is not made here a second time (`homeChecks.ts`).
+- **What does not follow by itself** (planned live lessons, learning steps and pupils' pages by a link, page parts over a whole world, AI access for chosen
+  collections) is said in the preview, before the button.
+- **Stored states:** `planned`, `moved`, `done`. Whether the bases exist and the pieces are uploaded is asked anew. So "go on" always plans again with
+  the same ids; the empty bases are made right before the commit, so others see an empty one for seconds only.
+- **A lost answer** is settled by the record itself: the commit carries it with the state `moved`. `plan.probe` is not needed for it.
+- **Going on after an interruption tries the plan again** (`RunWith.check`): the button of yesterday does not carry out what is no longer the same.
+- **"Give up"** exists only while nothing has moved. The record goes first, so a commit still on its way finds none; then the empty bases.
+- **The choice goes into the plan as towers**, not as regions: the key of a region is its number, and that may change overnight.
+- **The trial on the page** uses the author's own progress (`heldOf`), read anew. Of other people it knows nothing; the page says so.
+- **The old base cannot be deleted** while a world it gave things to is there (`neededBy`, `BaseSection` in the settings). The common base neither.
+- **An old address** (`leadOn`): the id or name is looked for in `movedTo`, also through several worlds. In the address bar it is replaced; a page
+  module, an embedded view and a link show the thing in the world of today. Not readable = as with any closed world, no name. `usePageBase(id, class, want)` asks only when the base has `movedTo`; another `want` never opens the base anew.
+- **Without an account:** what this browser learnt in the old world counts in the new one, too (`useLocalLearner(id, lib)`, `along`).
+- **A class** gets the new world from whoever leads it when the cut finishes. A class somebody else leads keeps the old base: its pupils' answers go on
+  there (`classFor`), and its teacher sees them there.
+- **A tab that has the world open while it is cut** looks for the new common base in its list of bases, which is older: `accountSources` (`sources.ts`)
+  asks once more when a base is not in a list older than 5 seconds. Without it all kinds were missing until the page was loaded again.
+- **Only a world of its own can be cut or joined:** not an addition, not a base without the world map. Two worlds to join lie in one area.
+
+**Open**
+
+- A live lesson that was planned before the cut opens the old base; what moved is not shown there (`Sessions.tsx`, `ClassSessions`). Not tested.
+- A page module that shows the reviews of a whole old base covers only what stayed in it.
+- A pupil's page by a seat (`useSeatLibrary`, `pages/parts/cogitaViews.tsx`) does not lead on.
+- An unfinished join is shown in the world that takes everything, not in the other one.
+- Whoever has no private area gets no pictures (as everywhere): then nothing in the other world holds that person up.
+- A world this tab has opened only for a link keeps the sources it was opened with: cut by somebody else meanwhile, its names may be missing until reload.
+
+**Measured, 600 towers** (4,493 moves, 47 entries written; LocalDB): the commit took 1.7 s, 4.2 s and, with the processor at 100 %, 12.3 s; joining 9.7 s.
+A reader waits so long at most (1.1 s, 10.2 s), a learner's answers 0.2 s and 1.1 s. The end (height maps, classes) takes 10–70 s; the tab must stay open.
+
+### The service: moving in one step, places only
+
+**One-step move** — `POST /workspace/library/move-together` (`backend/Api/Library/Library.MoveTogether.cs`), signed in.
+
+- **Body:** `{ "moves": [{ "entryId", "from", "to", "version" }], "parts": [as in save-together] }`; `parts` may be missing. Large parts go
+  up before with `…/entries/save/stage` of the library they are saved in (the new one for a moved entry) and are named by `stage`.
+- **Does, in one transaction:** the moves, then the parts with the code of `save-together`. A moved entry keeps its seal, kind, epoch, version,
+  `created_at`, author and old versions; `updated_at` rises by one tick each in the old order; a row in `library_moved` tells the old
+  library's next sync that it is gone. To change a moved entry, name it in the part of its **new** library with its unchanged version.
+- **Limits:** 1–20,000 moves; 8 libraries in all; parts as in save-together (5,000 entries / 40 MB inline, with stages 20,000 entries,
+  160 MB per part); a library holds at most 50,000 rows, deleted ones included. The request must stay under 30 MB (20,000 moves are about 3 MB).
+- **Rights:** Write on every library named, all in one area, same kind of library on both sides. Not readable = not there = 404.
+
+| Answer | Meaning |
+|---|---|
+| 200 `{ moved, at, parts: [{ library, saved, entries, removed }] }` | everything is done |
+| 409 `verdict: "stale"`, `problems: [{ library, entryId, error, version, there }]` | nothing moved; every entry in the way is named. `there: true`: it lies in the new library already. `version: 0`: gone. A problem in the parts has no `there` |
+| 409 `verdict: "conflict"` | nothing moved: an entry of the parts lies in another library than the part says |
+| 409 `verdict: "rule"` | public area, the old base was never confirmed (`area_rule_at`), the new one is open: confirm first |
+| 409 without `verdict` | the uploaded pieces are gone (one hour): upload again |
+| 400 / 401 / 403 / 404 | unreadable, two areas, too full / no session / may only read / no such library — nothing moved |
+
+- **Lost answer:** send the same request again: `stale` with `there: true` for all moves = it has happened. Or `GET /library/where`.
+- **Every refusal drops the uploaded pieces**, as in save-together (not 401 and a body that cannot be read).
+- **While it runs** `app.library_entry` is locked for everybody, from the first move to the end. Measured on the busy LocalDB: 5,000 moves + 500
+  changed entries (3 kB) 5–6 s, once 21 s; 20,000 + 2,000 in 11 s, of which the moves 1.5 s. The changed entries cost the time. An old service answers 404 and does nothing; no script.
+
+**Places only** — `GET /workspace/learn/batches?kinds=position,answers` and `GET /seat/{token}/learn/batches?kinds=…`: only these kinds, also in
+`total` and in the paging. Allowed: answers, snapshots, position, values, suspend, run; empty or unknown: 400. Without it the answer is the one
+of before. An old service ignores it: filter by `kind` in the browser as well.
+
+### Formats and AI access (4e)
+
+- **Where things are.** Browser: `cogita/worlds/aiWorld.ts` (`setup.world`), `cogita/worlds/settingsFile.ts` (settings in a file),
+  `importCheck/outer.ts` (bundled for the service). Service: `AiAccess.Worlds.cs` (resolve, groups, home, cut), `AiMcp.Worlds.cs` (answers,
+  checks, imports). Checks: `scripts/app-worlds-ai-check.mjs`, `AiAccessChecks.Worlds` and `.WorldsTogetherAsync`. Text: MCP.md "Several worlds".
+- **`setup.world` holds more than the design's list**: `towers` (ids, refs, needs, outer of the own map), so that the service can run
+  `outerFindings` itself. It is absent for a base that has nothing to do with others. `SNAPSHOT_FORMAT` 6: every old copy is rebuilt.
+- **Stricter than risk 6 of the design.** A base's own `worlds` list used to show name and id of a closed world to an AI access. Now the
+  service names only shared bases; of any other only the handle that stands in the content. The browser also writes the handle instead
+  of the name into the copy (`onlyKnownNames`). `sources` that are not shared keep their id (without it an import would take them away)
+  and lose their name.
+- **Hence an import adds `worlds` and takes none away** (removing one: Settings of the base), and a source without a name keeps the one the
+  base has. Otherwise a round trip through the AI would delete the worlds the service left out.
+- **`home`, `from`, `movedTo`** are in an export, never taken from a file; one warning only when they differ from the base. They are
+  not in the AI's `Document`; the service gives them as `Home`, `CameFrom`, `MovedTo`, shared bases only. `before` never goes out.
+- **Groups in a file**: a name alone means this base's group of that name, else a new one; joining another world's group needs its `id`.
+- **A home never says that it has an addition**, not even when both are shared; the addition says it. A document for a home that names a
+  shared addition is held by `check_import` (as in the app); if the addition is not shared, nothing is said, and the app holds it later.
+- **A cut**: a name is looked for in `movedTo`, also over several cuts; into a base that is not shared it stays `broken`, without a hint.
+- **`check_import`**: missing in a shared base = warning; not shared or unknown = the same line of `advice` per handle. A Scriptorium document
+  with a `knowledge` section does not get these lines yet (`checkScriptorium` does not pass `worldRefs`).
+- **`get_world_checks`** adds `outerMissing`, `outerLoop`, `outerHidden`, `outerNeed`; `homeNamesAddition` is said only in the app.
+- **Old API, new app** and the other way round: an old service ignores `setup.world`; the new one reads an old copy as a base by itself.

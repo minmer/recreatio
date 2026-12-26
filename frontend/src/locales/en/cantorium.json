@@ -125,6 +125,7 @@
     "modesLabel": "Modes of the session",
     "modes": {
       "record": "Recording",
+      "regie": "Control room",
       "edit": "Editing",
       "mix": "Mix"
     },

@@ -314,6 +314,8 @@ export async function saveLanes(store: LibraryStore, rig: RecordRig, fin: Finish
   readonly trackId: string;
   readonly profile: DeviceProfile;
   readonly plan: TakePlan;
+  /** False: what the track plays stays as it is (a retake is only a proposal). */
+  readonly activate?: boolean;
   readonly onProgress?: (done: number, total: number) => void;
 }): Promise<SavedLane[]> {
   const take = fin.take;
@@ -328,7 +330,7 @@ export async function saveLanes(store: LibraryStore, rig: RecordRig, fin: Finish
         ...(lanes.length === 1 ? { peakDb: take.peakDb, clipped: take.clipped } : {}),
         ...(lane.bleed === null ? {} : { bleed: { correlation: lane.bleed.correlation, removed: false } })
       }, {
-        ...(o.plan.punch !== null ? { activate: false } : lanes.length > 1 ? {} : { activate: true }),
+        ...(o.plan.punch !== null || o.activate === false ? { activate: false } : lanes.length > 1 ? {} : { activate: true }),
         onProgress: (done, total) => o.onProgress?.(i * total + done, lanes.length * total)
       });
       saved.push({ id, pass: lane.lane.pass, at: lane.lane.at, channels: lane.channels, bleed: lane.bleed });

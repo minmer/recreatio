@@ -164,9 +164,9 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
     const p = workspaceProgress(whole, state);
     const required = requiredOf(whole);
     const done = required.filter((id) => p.done.has(id)).length;
-    return { step: p.next ?? '', done: p.finished ? required.length : done, total: required.length, over: p.finished };
+    return { step: p.next ?? '', done: p.finished ? required.length : done, total: required.length, over: p.finished, left: p.finished ? [] : required.filter((id) => !p.done.has(id) && id !== p.next) };
   }, [whole, state]);
-  useEffect(() => { if (place !== null) told.current?.({ step: place.step, done: place.done, total: place.total, state: place.over ? 'done' : 'here' }); }, [place?.step, place?.done, place?.total, place?.over]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (place !== null) told.current?.({ step: place.step, done: place.done, total: place.total, state: place.over ? 'done' : 'here', left: place.left }); }, [place?.step, place?.done, place?.total, place?.over]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     2026-12-13 (L7) — die Stelle im Rollbereich je Ansicht: zurück aus einer Aufgabe steht die Karte/Liste wieder, wo sie war; eine neue
     Ansicht beginnt oben (im eigenen Rollbereich bei 0, im Fluss einer Seite mit dem Kopf des Raums sichtbar — nie mitten im Text).

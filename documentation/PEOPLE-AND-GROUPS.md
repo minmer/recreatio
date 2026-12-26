@@ -2145,3 +2145,23 @@ why somebody sees it or does not.
 - Checks: `app-who-reads-check` (the line, the chain, "can she read this?", the facts, "Osoby", Ctrl K, the menu, and
   that 371 texts of the menu, the search, "Osoby" and "who reads" say neither area, key nor certificate), `GroupChecks`
   (the history's giver, `/workspace/registers`: a leader, a reader, a stranger, a deleted register, 401).
+
+## 23. A group and a person as whole pages (2026-12-26)
+
+"Osoby" starts with the groups; each opens as a page of its own, and each person in it as one page with everything.
+No migration and no change in the service: all of it is read through the calls the forms office already uses.
+
+- **What a group is here** (`people/peopleGroups.ts`, pure): a form folder with its main forms, a main form without
+  a folder, or an area with members or personal links. Sub-forms are never a group; they belong to their main form.
+- **The order.** Opened last first, then by name. The time of opening is sealed account state
+  (`people:groups:opened`), so it is the same on every device.
+- **A group's page** (`PeopleGroup.tsx`, `#/workspace/people/group/<key>`): how far people are (all, to do, overdue,
+  complete, unread, each with its number), a search in all answers including the sub-forms, one step or sub-form, and
+  another form filled in or not. As a list or as a table with one column per step. The filter stands in the address.
+- **A person's page** (`PersonPage.tsx`, `…/group/<key>/<entry>` and `…/person/<entries>`): each form entry with
+  steps, answers, sub-forms, link and actions in the office's own panel (`EntryDeskPanel`), then the entries in the
+  other main forms, then the remaining sections of the person window. ◀ ▶ walk through the filtered list. The person
+  window leads here ("Everything on one page").
+- **Same person in two forms:** the same link or account, an own "same person" note, or the same full name together
+  with the same phone number. A match by name and number is said on the entry; nothing is connected or stored by it.
+- Check: `app-people-group-check`.

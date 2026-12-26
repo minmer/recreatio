@@ -22,6 +22,7 @@ import { SoftMonitor } from '../../engine/monitor';
 import { HeadphonePlayer } from '../../engine/player';
 import { Recorder, type TakeHandle } from '../../engine/recorder';
 import { outputDelayS, planTake, sessionAt, type TakePlan } from '../../engine/transport';
+import { hashQuery } from '../../../routes';
 import type { OpenStudio } from '../../store/studio';
 import { loadChoice } from '../devices/choice';
 import { errorWords } from '../errors';
@@ -59,7 +60,7 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
   const t = useT();
   const index = useStudioIndex(studio.store);
   const sessions = [...index.sessions.values()].sort((a, b) => a.doc.title.localeCompare(b.doc.title, t.lang));
-  const [sessionId, setSessionId] = useState<string>('');
+  const [sessionId, setSessionId] = useState<string>(() => hashQuery().get('sesja') ?? '');
   const session = sessionId === '' ? null : index.sessions.get(sessionId)?.doc ?? null;
   const load = useSessionScore(studio.store, session);
   const score = load.state === 'ready' ? load.score : null;

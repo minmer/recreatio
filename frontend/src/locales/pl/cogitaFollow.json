@@ -143,6 +143,7 @@
     "away": "nieobecny",
     "notBegun": "jeszcze nie zaczęto",
     "finished": "gotowe",
+    "left": "Jeszcze do zrobienia: {names}",
     "ofSteps": "{done} z {total}",
     "step": "w drodze",
     "showStep": "Pokaż ten krok: {name}",

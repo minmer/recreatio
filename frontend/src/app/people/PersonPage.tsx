@@ -12,10 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { fmtDate, useT } from '../core/i18n';
 import type { Ring } from '../core/keys';
-import { loadEntryDesk, onDeskChange, type PanelSection } from '../forms/entryDesk';
+import { loadEntryDesk, officeEntryPath, onDeskChange, type PanelSection } from '../forms/entryDesk';
 import { useOfficeRing } from '../forms/entrySubject';
 import { EntryDeskPanel } from '../forms/FormPeople';
-import { officeEntryPath } from '../forms/personSection';
 import { loadModules, type ModuleRow } from '../modules/module';
 import { viewPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
@@ -85,7 +84,7 @@ function useEntries(known: readonly GroupEntry[], input: PersonInput | null, mod
   return { entries: found.length > 0 ? found : known.map((e) => ({ ...e, matched: false })), looking };
 }
 
-/** The office's sections, each a card; the first two and the sub-forms are what one came for. */
+/** The office's sections, each a card (the steps bring their own heading). */
 const CARDS: readonly { readonly key: string; readonly sections: readonly PanelSection[]; readonly when: (e: GroupEntry) => boolean }[] = [
   { key: 'steps', sections: ['steps'], when: (e) => e.row.states.length > 0 },
   { key: 'answers', sections: ['answers'], when: () => true },
@@ -108,7 +107,7 @@ function EntryCards({ entry, ring, person }: { entry: Shown; ring: Ring; person:
       <div className="wk-person-cards">
         {CARDS.filter((c) => c.when(entry)).map((c) => (
           <section key={c.key} className="wk-side-section" data-card={c.key}>
-            <h3 className="wk-h3">{t(`peopleGroup.card.${c.key}`)}</h3>
+            {c.key !== 'steps' && <h3 className="wk-h3">{t(`peopleGroup.card.${c.key}`)}</h3>}
             <EntryDeskPanel desk={entry.desk} row={entry.row} ring={ring} sections={c.sections} />
           </section>
         ))}

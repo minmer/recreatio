@@ -728,3 +728,8 @@
 .wk-consent-run { display: grid; gap: var(--wk-space-2); }
 .wk-consent-all { padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); }
 .wk-consent-list { display: grid; gap: var(--wk-space-2); padding-left: var(--wk-space-3); }
+
+/* An alle auf einmal (2026-12-26, forms/BulkSms.tsx): Empfänger, und wer übrig bleibt. */
+.wk-bulk-list { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow: auto; }
+.wk-bulk-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--wk-space-3); padding: var(--wk-space-1) 0; border-bottom: 1px solid var(--wk-line); overflow-wrap: anywhere; }
+.wk-bulk-list small { color: var(--wk-muted); }

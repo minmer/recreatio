@@ -1,0 +1,8 @@
+{
+  "fresh": {
+    "one": "{count} new contact loaded from the phone.",
+    "other": "{count} new contacts loaded from the phone."
+  },
+  "auto": "Load new contacts from the phone automatically.",
+  "autoHint": "The app checks when it opens and in the background. Contacts you deleted here do not come back."
+}

@@ -1935,16 +1935,20 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
   readonly blocked: string[];
   /** Je gelöschtem: wer seinen Verweis verliert („Etap 2 (Wymaga)"). */
   readonly unlinked: ReadonlyMap<string, string[]>;
+  /** 2026-12-26 — per deleted thing: who points to it and blocks the deletion (a path that leads over a question). */
+  readonly blockers: ReadonlyMap<string, string[]>;
 } {
   const entities = new Map<string, { kinds: readonly string[]; data: Record<string, unknown> }>();
   const docs = new Map<string, { kind: DocKind; data: Record<string, unknown> }>();
   const blocked: string[] = [];
   const unlinked = new Map<string, string[]>();
-  if (gone.size === 0) return { entities, docs, blocked, unlinked };
+  const blockers = new Map<string, string[]>();
+  if (gone.size === 0) return { entities, docs, blocked, unlinked, blockers };
   const kinds = new Map(plan.kinds.map((k) => [k.id, k.def]));
   const look: Lookup = { kind: (id) => kinds.get(id) ?? lib.kind(id), entity: (id) => lib.entity(id) };
   const nameOf = (id: string) => titles.get(id) ?? (() => { const e = lib.entity(id); if (e !== undefined) return lib.label(e) || id; const d = DOC_KINDS.flatMap((k) => lib.docs(k)).find((x) => x.id === id); return d === undefined ? id : str(d.data.name) || id; })();
   const note = (target: string, who: string) => unlinked.set(target, [...(unlinked.get(target) ?? []), who]);
+  const block = (target: string, who: string, text: string) => { blocked.push(text); blockers.set(target, [...new Set([...(blockers.get(target) ?? []), who])]); };
   /* Ein Wert, irgendwo darin, der auf ein Gelöschtes zeigt. */
   const hits = (v: unknown, out: Set<string>): void => {
     if (typeof v === 'string') { if (gone.has(v)) out.add(v); return; }
@@ -1979,7 +1983,7 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
       }
       const found = new Set<string>();
       hits(value, found);
-      for (const g of found) blocked.push(t('cogitaData.import.removeBlockedField', { title, field: field?.label ?? key, target: nameOf(g) }));
+      for (const g of found) block(g, title, t('cogitaData.import.removeBlockedField', { title, field: field?.label ?? key, target: nameOf(g) }));
     }
     if (data !== null) entities.set(e.id, { kinds: e.kinds, data });
   }
@@ -2010,17 +2014,17 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
       }
       const rest = new Set<string>();
       for (const [key, value] of Object.entries(d.data)) if (key !== 'list' && !key.startsWith('_')) hits(value, rest);
-      for (const g of rest) blocked.push(t('cogitaData.import.removeBlockedDoc', { title, target: nameOf(g) }));
+      for (const g of rest) block(g, title, t('cogitaData.import.removeBlockedDoc', { title, target: nameOf(g) }));
       continue;
     }
     for (const [key, value] of Object.entries(d.data)) {
       if (key.startsWith('_')) continue;
       const found = new Set<string>();
       hits(value, found);
-      for (const g of found) blocked.push(t('cogitaData.import.removeBlockedDocKey', { title, key, target: nameOf(g) }));
+      for (const g of found) block(g, title, t('cogitaData.import.removeBlockedDocKey', { title, key, target: nameOf(g) }));
     }
   }
-  return { entities, docs, blocked, unlinked };
+  return { entities, docs, blocked, unlinked, blockers };
 }
 
 /**

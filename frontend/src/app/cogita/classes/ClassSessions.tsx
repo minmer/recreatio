@@ -48,7 +48,8 @@ import { bareGuestName } from './classModel';
 import { markClassMember } from './classMember';
 import './classes.css';
 import { AUTO_OPEN_KINDS, classSessionsOf, type ClassSessionShow } from './classSessionModel';
-import { useStage } from './stage';
+import { InClassOver } from '../../ui/stage/inStage';
+import { useOverPage, useStage } from './stage';
 
 const SessionPlay = lazy(() => import('../Sessions').then((m) => ({ default: m.SessionPlay })));
 const ContestPlay = lazy(() => import('../contest/ContestPlay').then((m) => ({ default: m.ContestPlay })));
@@ -381,6 +382,8 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, page = false,
   const top = useStage(`session:${row.sessionId}`, over || holding, since);
   const behind = (over || holding) && !top;
   const full = (over || holding) && top;
+  /* 2026-12-26 — also over the pupil's map in full size; what only waits is a line over it. */
+  useOverPage(full ? 'over' : watch ? 'call' : null);
   const lift = () => { setCountdown(null); setMinimized(false); setLifted(true); setBumped(Date.now()); };
   const back = () => { setHoldUntil(null); setLifted(false); setMinimized(true); };
 
@@ -437,6 +440,7 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, page = false,
       {problem !== null && <p className="wk-note" role="status" data-class-session-problem="">{problem}</p>}
       {body && keys !== null && (
         <div className="cl-session-body" data-class-session-body="" hidden={hiddenJoin}>
+          <InClassOver.Provider value>
           <Suspense fallback={<Loading />}>
             {contest
               ? <ContestPlay sessionId={row.sessionId} cred={cred} initialKeys={keys} onState={setHeard}
@@ -444,6 +448,7 @@ function ClassSessionCard({ row, show, taker, wrapped, lib, watch, page = false,
                   onJoined={() => { markTook(row.sessionId, taker.id); setJoined(true); }} />
               : <PlayHere row={row} title={title ?? t('cogitaViewsStats.sess.session')} cred={cred} keys={keys} taker={taker} lib={lib} onState={setHeard} />}
           </Suspense>
+          </InClassOver.Provider>
         </div>
       )}
       {(open || full) && show === 'open' && !contest && key !== undefined && !joined && <p className="cl-busy" role="status"><span className="cl-spin" aria-hidden="true" />{t('cogitaClass.session.joining')}</p>}

@@ -65,7 +65,7 @@ const base64Of = (file: File, failed: string): Promise<string> => new Promise((r
 
 const NO_QUEUE: readonly string[] = [];
 
-export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial = '', separate = false, media = true, who, onWrite, draft, draftTo, queue = NO_QUEUE, onQueueSent }: {
+export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial = '', separate = false, media = true, who, onWrite, draft, draftTo, queue = NO_QUEUE, onQueueSent, insert = null }: {
   to: readonly string[];
   /** Die Karte, von der gesendet wird — der Kopf des Gesprächs wählt sie (`null`: die des Telefons). */
   sub: number | null;
@@ -91,11 +91,18 @@ export function Composer({ to, sub, sims, disabled, onSent, onScheduled, initial
   queue?: readonly string[];
   /** Die erste aus `queue` ist hinaus (gesendet oder geplant). */
   onQueueSent?: () => void;
+  /** 2026-12-26 — ein Text zurück ins Feld (eine nicht gesendete zum Bearbeiten); jedes neue Objekt einmal. */
+  insert?: { readonly text: string } | null;
 }) {
   const t = useT();
   const [text, setText] = useState(() => (draft === undefined ? initial : startText(draft, initial)));
   /* Der Entwurf folgt dem Feld — gesendet ist das Feld leer, und er ist vergessen. */
   useEffect(() => { if (draft !== undefined) keepDraft(draft, text, draftTo); }, [draft, text, draftTo]);
+  useEffect(() => {
+    if (insert === null) return;
+    setText((had) => (had.trim() === '' ? insert.text : `${had.trimEnd()}\n${insert.text}`));
+    field.current?.focus();
+  }, [insert]);
   const [attachments, setAttachments] = useState<readonly Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [planning, setPlanning] = useState(false);

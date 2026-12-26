@@ -73,6 +73,7 @@
 .cg-who-name { font-weight: 600; overflow-wrap: anywhere; }
 .cg-who-far { font-size: var(--wk-text-sm); color: var(--wk-ink-2); text-align: end; }
 .cg-who-step { grid-column: 2 / -1; display: flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--wk-ink); font: inherit; text-align: start; text-decoration: underline; text-decoration-color: var(--wk-line-strong, var(--wk-line)); text-underline-offset: 0.25em; cursor: pointer; }
+.cg-who-left { grid-column: 2 / -1; margin: 0 0 var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow-wrap: anywhere; }
 .cg-who-look { grid-column: 1 / -1; display: grid; gap: var(--wk-space-2); justify-items: start; margin-bottom: var(--wk-space-3); padding: var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); min-width: 0; }
 
 /* The steps. */

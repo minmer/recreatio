@@ -125,7 +125,7 @@
 .wk-who-verdict.is-no { background: var(--wk-danger-soft); }
 .wk-who-verdict.is-maybe, .wk-who-verdict.is-own, .wk-who-verdict.is-soon { background: var(--wk-warn-soft); }
 /* Paket 6 — „Osoby": eine Zeile je Mensch, der Name öffnet sein Fenster. */
-.wk-people { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.wk-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); min-width: 0; }
 .wk-people-find { max-width: 32rem; grid-template-columns: minmax(0, 1fr); }
 .wk-people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
 .wk-people-row { display: grid; gap: var(--wk-space-1); width: 100%; min-width: 0; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); text-align: start; font: inherit; cursor: pointer; }

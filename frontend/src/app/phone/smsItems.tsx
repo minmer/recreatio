@@ -17,6 +17,7 @@ import { lineText } from './lines';
 import { Phone, type Line, type NativeMessage, type NativePart } from './native';
 import { phoneShown, samePhone } from './numbers';
 import type { SmsItem } from './smsChat';
+import { giveUp, notSent, sendAgain } from './unsent';
 import './phone.css';
 
 /** Wie die Nummern im Adressbuch des Telefons heissen: der Name, sonst die Nummer. */
@@ -33,14 +34,27 @@ function simOf(m: NativeMessage, lines: readonly Line[]): { sim?: string; simTit
   return { sim: String(line.slot + 1), simTitle: t(m.box === 'in' ? 'phoneSms.sim.in' : 'phoneSms.sim.out', { line: lineText(line) }) };
 }
 
-/** Eine Nachricht des Telefons für den Verlauf. */
-export function itemOf(m: NativeMessage, names: ReadonlyMap<string, string>, group: boolean, lines: readonly Line[], onChanged: () => void): SmsItem {
+/** Unter einer nicht gesendeten: noch einmal, der Text zurück ins Feld, nicht mehr senden (2026-12-26). */
+function UnsentTools({ m, onEdit, onChanged }: { m: NativeMessage; onEdit: (m: NativeMessage) => void; onChanged: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const act = (todo: () => Promise<unknown>) => { setBusy(true); void todo().finally(() => { setBusy(false); onChanged(); }); };
+  const sms = m.kind === 'sms';
+  return (
+    <span className="ph-unsent-tools" onClick={(e) => e.stopPropagation()}>
+      {sms && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => act(() => sendAgain(m))}>{t('phoneSms.mms.resend')}</button>}
+      {sms && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => onEdit(m)}>{t('common.edit')}</button>}
+      <button type="button" className="wk-link-btn wk-danger-link" disabled={busy} onClick={() => act(() => giveUp(m))}>{t('phoneSend.unsent.drop')}</button>
+    </span>
+  );
+}
+
+/** Eine Nachricht des Telefons für den Verlauf. `onEdit`: ihr Text soll zurück ins Schreibfeld. */
+export function itemOf(m: NativeMessage, names: ReadonlyMap<string, string>, group: boolean, lines: readonly Line[], onChanged: () => void, onEdit: (m: NativeMessage) => void): SmsItem {
   const failed = m.box === 'failed' || m.status === 'failed';
   const sending = m.box === 'outbox' || m.box === 'queued' || m.status === 'pending';
   /* Eine Gruppen-MMS: wer sie noch bekam — ohne die eigenen Nummern der Karten. */
   const also = m.box === 'in' ? (m.also ?? []).filter((a) => !lines.some((l) => l.number !== null && l.number !== '' && samePhone(l.number, a))) : [];
-  /* Noch einmal senden (über dieselbe Karte) ersetzt die nicht gesendete. */
-  const resend = () => { void Phone.send({ to: m.peers, body: m.body, subId: m.subId }).then(() => Phone.remove({ id: m.id })).then(onChanged).catch(() => toast(t('phoneSms.compose.sendFailed'))); };
   return {
     ...simOf(m, lines),
     key: m.id,
@@ -59,8 +73,8 @@ export function itemOf(m: NativeMessage, names: ReadonlyMap<string, string>, gro
         <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); void Phone.retryMms({ id: m.id }).then(() => toast(t('phoneSms.mms.downloading'))); }}>{t('common.download')}</button>
       </div>
     ) : undefined,
-    tools: failed && m.kind === 'sms'
-      ? <button type="button" className="wk-link-btn" onClick={(e) => { e.stopPropagation(); resend(); }}>{t('phoneSms.mms.resend')}</button>
+    tools: m.box !== 'in' && notSent(m)
+      ? <UnsentTools m={m} onEdit={onEdit} onChanged={onChanged} />
       : also.length > 0 ? <GroupNote also={also} names={names} /> : undefined
   };
 }

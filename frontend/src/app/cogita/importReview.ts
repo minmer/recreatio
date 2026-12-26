@@ -203,7 +203,10 @@ function plannedLook(lib: CogitaLibrary, plan: ImportPlan): Lookup {
 
 /** Die Schlüssel eines Dokuments mit eigener Bezeichnung (`cogitaData.review.docKey.<schlüssel>`); die übrigen stehen als Schlüssel da. */
 const DOC_KEYS: ReadonlySet<string> = new Set(['name', 'steps', 'mode', 'outline', 'columns', 'group', 'matrix', 'sort', 'graph', 'kinds', 'direction', 'says', 'keys',
-  'paste', 'order', 'work', 'locator', 'entry', 'view', 'note', 'query', 'list', 'rule']);
+  'paste', 'order', 'work', 'locator', 'entry', 'view', 'note', 'query', 'list', 'rule',
+  /* 2026-12-26 — the settings of a base */
+  'handle', 'worlds', 'groups', 'mapHints', 'ranks', 'helpers', 'figures', 'description', 'audience', 'implied',
+  'purpose', 'levelsSetup', 'language', 'sources', 'dependencies', 'tags', 'motivation', 'dailyGoal', 'rewards', 'offline', 'joinPage']);
 const docKeyLabel = (key: string): string => (DOC_KEYS.has(key) ? t(`cogitaData.review.docKey.${key}`) : key);
 
 /** 2026-12-26 — the fields a kind loses, by name, and whether one of its fields turns what comes before. */
@@ -318,9 +321,12 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
     const fx = removalEffects(lib, plan, new Set(removals.map((r) => r.id)));
     for (const r of removals) {
       const who = fx.unlinked.get(r.id) ?? [];
+      /* 2026-12-26 — a path leads over it: the deletion cannot be saved like this, said here already and not only once Delete is chosen. */
+      const stops = fx.blockers.get(r.id) ?? [];
+      const listed = (names: readonly string[]) => (names.length > 8 ? t('cogitaData.import.listedMore', { list: names.slice(0, 8).join(', '), count: names.length - 8 }) : names.join(', '));
       /* 2026-12-25 (package 2) — texts are a reason of their own: „17 texts point here" (and „nothing points to it" only when nothing does). */
       const texts = r.texts ?? 0;
-      const inBase = who.length > 0 ? t('cogitaData.review.unlinkedFrom', { list: who.length > 8 ? t('cogitaData.import.listedMore', { list: who.slice(0, 8).join(', '), count: who.length - 8 }) : who.join(', ') }) : texts > 0 ? '' : t('cogitaData.review.nothingPoints');
+      const inBase = [stops.length > 0 ? t('cogitaData.review.blockedBy', { list: listed(stops) }) : '', who.length > 0 ? t('cogitaData.review.unlinkedFrom', { list: listed(who) }) : ''].filter(Boolean).join(' · ') || (texts > 0 ? '' : t('cogitaData.review.nothingPoints'));
       out.push({
         id: `x:${r.id}`, target: r.target, targetId: r.id, isNew: false, remove: true, title: r.title, beforeText: '',
         afterText: [inBase, texts > 0 ? t('cogitaData.review.textsHere', { count: texts }) : ''].filter(Boolean).join(' · '), edit: null,
@@ -330,7 +336,7 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
   }
 
   for (const d of plan.docs) {
-    const title = d.kind === 'feedback' ? feedbackTitle(d.data) : t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: typeof d.data.name === 'string' && d.data.name !== '' ? d.data.name : '—' });
+    const title = d.kind === 'feedback' ? feedbackTitle(d.data) : typeof d.data.name === 'string' && d.data.name !== '' ? t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: d.data.name }) : DOC_LABEL[d.kind];
     if (d.isNew) { out.push({ id: `d:${d.id}`, target: 'doc', targetId: d.id, isNew: true, title, beforeText: '', afterText: '', edit: null }); continue; }
     const before = docsById().get(d.id);
     if (before === undefined) continue;

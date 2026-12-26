@@ -7,6 +7,7 @@
   "notYours": "Only somebody who may write in this world can divide it.",
   "notHere": "This world is part of another one. Only a world of its own can be divided or put together with another.",
   "needed": "This world cannot be deleted while there is: {names}. Answers given earlier, or things they share, lie here.",
+  "sharedSource": "Shared with the other worlds. It has to stay.",
   "small": "There is nothing to divide yet: this world has fewer than two towers.",
   "reading": "Reading the world …",
   "notOffered": "So far this page only shows what would happen. Doing it is not switched on yet.",
@@ -149,6 +150,13 @@
       "one": "{count} entry stays in “{world}”.",
       "other": "{count} entries stay in “{world}”."
     }
+  },
+  "limits": {
+    "title": "What does not follow by itself",
+    "lessons": "A live lesson that is already planned opens the world it was planned in. What has moved away from there is not shown in it. Plan it again afterwards.",
+    "seats": "A learning step in a form, and a part of a page that a pupil opens by a link without an account, stay with the world chosen there. If what is practised there has moved, choose the other world there.",
+    "pages": "A part of a page that shows the reviews of a whole world shows only what is in that world then. Add the other world to the page.",
+    "agents": "An AI access for chosen collections gets no others by itself. Choose the worlds there again afterwards."
   },
   "unknown": {
     "title": "What cannot be seen from here",

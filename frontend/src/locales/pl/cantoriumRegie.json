@@ -1,0 +1,443 @@
+{
+  "noVoice": "W tej sesji nie ma jeszcze żadnego głosu.",
+  "voices": "Głosy",
+  "failed": "Nie udało się zbadać ujęć: {why}",
+  "again": "Spróbuj ponownie",
+  "listening": "Słucham twoich ujęć",
+  "toMap": "Do mapy",
+  "readOnly": "Możesz tu słuchać; ułożenie wersji wymaga prawa zapisu.",
+  "whatNext": "Co dalej?",
+  "company": {
+    "alone": "Sam ten głos",
+    "choir": "Z innymi głosami"
+  },
+  "undo": {
+    "none": "Nie ma czego cofnąć",
+    "step": "Cofnij: {step}",
+    "done": "Cofnięto: {step}",
+    "kept": "Cofnięto: {step}. To, co od tego czasu zmieniono w edytorze, zostaje."
+  },
+  "step": {
+    "build": "ułożenie wersji",
+    "mark": "uwaga",
+    "keep": "zachowanie frazy",
+    "listen": "odsłuch",
+    "remedy": "przyjęta poprawka",
+    "leave": "pozostawienie bez zmian",
+    "again": "dopisanie do powtórki",
+    "move": "przesunięcie uwagi",
+    "chip": "co było słychać",
+    "answer": "odpowiedź",
+    "decide": "decyzja zostawiona Cantorium",
+    "release": "zwolnienie frazy",
+    "rematch": "ponowne dopasowanie ujęcia",
+    "drop": "skreślenie z listy powtórek",
+    "retake": "porównanie nowego ujęcia",
+    "rounds": "zaśpiewane próby",
+    "known": "nowe ujęcia",
+    "summary": "podsumowanie"
+  },
+  "next": {
+    "record": "Nagraj głos",
+    "build": "Ułóż najlepszą wersję",
+    "marks": {
+      "one": "Przejrzyj 1 uwagę",
+      "few": "Przejrzyj {count} uwagi",
+      "many": "Przejrzyj {count} uwag",
+      "other": "Przejrzyj {count} uwagi"
+    },
+    "listen": "Posłuchaj całości",
+    "questions": {
+      "one": "1 pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "retakes": {
+      "one": "Powtórz 1 miejsce",
+      "few": "Powtórz {count} miejsca",
+      "many": "Powtórz {count} miejsc",
+      "other": "Powtórz {count} miejsca"
+    },
+    "mix": "Gotowe, do miksu"
+  },
+  "nextNote": {
+    "build": "Punktem wyjścia jest twoje najlepsze pełne ujęcie; wymieniane są tylko słabe miejsca. Jednym naciśnięciem możesz to cofnąć."
+  },
+  "minutes": {
+    "left": {
+      "one": "jeszcze ok. 1 minuty",
+      "few": "jeszcze ok. {count} minut",
+      "many": "jeszcze ok. {count} minut",
+      "other": "jeszcze ok. {count} minuty"
+    },
+    "done": "Nic nie zostało otwarte."
+  },
+  "way": {
+    "listen": "Posłuchaj całości",
+    "marks": {
+      "one": "1 uwaga",
+      "few": "{count} uwagi",
+      "many": "{count} uwag",
+      "other": "{count} uwagi"
+    },
+    "questions": {
+      "one": "1 pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "retakes": {
+      "one": "1 miejsce do powtórki",
+      "few": "{count} miejsca do powtórki",
+      "many": "{count} miejsc do powtórki",
+      "other": "{count} miejsca do powtórki"
+    },
+    "record": "Nagraj kolejne ujęcie",
+    "mix": "Do miksu",
+    "rebuild": "Ułóż od nowa"
+  },
+  "rebuild": {
+    "title": "Ułożyć wersję od nowa?",
+    "body": "Cantorium wybierze ponownie tam, gdzie nic nie zostało przez ciebie rozstrzygnięte. Twoje wybory i zachowane frazy pozostaną bez zmian.",
+    "yes": "Ułóż",
+    "done": "Wersja została ułożona od nowa."
+  },
+  "section": {
+    "label": "Odcinek {n}",
+    "bars": "Takty {from}–{to}",
+    "no": {
+      "one": "1 dobre ujęcie; wystarczy {min}–{max}",
+      "few": "{count} dobre ujęcia; wystarczy {min}–{max}",
+      "many": "{count} dobrych ujęć; wystarczy {min}–{max}",
+      "other": "{count} dobrego ujęcia; wystarczy {min}–{max}"
+    },
+    "yes": {
+      "one": "materiału wystarczy ({count} dobre ujęcie)",
+      "few": "materiału wystarczy ({count} dobre ujęcia)",
+      "many": "materiału wystarczy ({count} dobrych ujęć)",
+      "other": "materiału wystarczy ({count} dobrego ujęcia)"
+    },
+    "many": {
+      "one": "aż nadto materiału ({count} dobre ujęcie)",
+      "few": "aż nadto materiału ({count} dobre ujęcia)",
+      "many": "aż nadto materiału ({count} dobrych ujęć)",
+      "other": "aż nadto materiału ({count} dobrego ujęcia)"
+    },
+    "weak": "ujęć wystarczy; w słabych miejscach więcej da lista powtórek"
+  },
+  "map": {
+    "tile": "Takt {bar}, {words}: {state}"
+  },
+  "state": {
+    "good": "dobrze",
+    "mine": "twój wybór",
+    "question": "otwarte pytanie",
+    "again": "do powtórki",
+    "missing": "nienagrane"
+  },
+  "why": {
+    "byHand": "Tutaj w edytorze wybrano: {take}. Tak zostaje.",
+    "kept": "Ta fraza jest zachowana ({take}). Nic automatycznego jej nie zmieni.",
+    "chosen": "Twoja decyzja w tym miejscu: {take}. Tak zostaje.",
+    "weak": "To miejsce jest słabe we wszystkich ujęciach.",
+    "only": "Gra {take}; żadne inne ujęcie nie zawiera tej frazy.",
+    "sure": "{take} wyraźnie wygrywa tu z {other} (o {points} pkt).",
+    "unsure": "{take} i {other} są tu bardzo blisko siebie (różnica {points} pkt)."
+  },
+  "place": {
+    "bar": "Takt {bar}",
+    "noWords": "bez słów",
+    "take": "ujęcie {n}",
+    "here": "to miejsce",
+    "word": "„{word}”",
+    "wrong": "Coś tu jest nie tak",
+    "keep": "Piękne, zachowaj",
+    "keepNote": "Nic automatycznego jej nie zmieni.",
+    "release": "Zwolnij",
+    "releaseNote": "Cantorium może tu znowu wybierać.",
+    "again": "Do powtórki",
+    "listed": "Dopisano do listy powtórek."
+  },
+  "misplaced": {
+    "says": "Wygląda na to, że {take} leży w złym miejscu: wiele dźwięków jest daleko od zapisanych. Nie jest oceniane.",
+    "none": "Nie znaleziono lepszego miejsca: {take}. Posłuchaj go w edytorze albo je usuń.",
+    "match": "Dopasuj ponownie"
+  },
+  "learned": {
+    "title": {
+      "one": "Co mówią twoje odpowiedzi (1 porównanie)",
+      "few": "Co mówią twoje odpowiedzi ({count} porównania)",
+      "many": "Co mówią twoje odpowiedzi ({count} porównań)",
+      "other": "Co mówią twoje odpowiedzi ({count} porównania)"
+    },
+    "nothing": "Na razie bez wyraźnych upodobań.",
+    "note": "Nowe propozycje biorą to pod uwagę. To, co już rozstrzygnięte, się nie zmienia.",
+    "forget": "Zapomnij to",
+    "forgetTitle": "Zapomnieć to, czego się nauczyło?",
+    "forgetBody": "Cantorium znów będzie wybierać według ustawień domyślnych. Twoje decyzje pozostaną bez zmian.",
+    "pitchMore": "Intonacja jest dla ciebie ważniejsza niż zwykle.",
+    "pitchLess": "Lekko nieczyste dźwięki przeszkadzają ci mniej niż zwykle.",
+    "timingMore": "Rytm jest dla ciebie ważniejszy niż zwykle.",
+    "timingLess": "Dopuszczasz swobodniejszy rytm niż zwykle.",
+    "stabilityMore": "Wolisz spokojnie trzymane dźwięki.",
+    "stabilityLess": "Ruch wewnątrz dźwięku ci nie przeszkadza.",
+    "toneMore": "Czyste nagranie jest dla ciebie ważniejsze niż zwykle.",
+    "toneLess": "Szumy w nagraniu przeszkadzają ci mniej niż zwykle.",
+    "cutsMore": "Przejścia między ujęciami przeszkadzają ci mniej niż zwykle.",
+    "cutsLess": "Wolisz jedno ujęcie w całości niż wiele przejść.",
+    "editsMore": "Lubisz dźwięki poprawione.",
+    "editsLess": "Wolisz naturalne nagranie niż poprawione."
+  },
+  "card": {
+    "details": "Szczegóły w edytorze",
+    "play": "Odtwórz",
+    "loop": "Odtwarzaj w pętli",
+    "count": "{n} z {of}"
+  },
+  "key": {
+    "space": "Spacja",
+    "enter": "Enter"
+  },
+  "listen": {
+    "wrong": "Coś tu jest nie tak",
+    "none": "Jeszcze bez uwag",
+    "marked": {
+      "one": "Zapisana 1 uwaga",
+      "few": "Zapisane {count} uwagi",
+      "many": "Zapisanych {count} uwag",
+      "other": "Zapisanych {count} uwagi"
+    },
+    "position": "Miejsce w głosie",
+    "play": "Odtwórz",
+    "pause": "Pauza",
+    "beautiful": "Piękne, zachowaj",
+    "kept": {
+      "one": "Zachowana 1 fraza",
+      "few": "Zachowane {count} frazy",
+      "many": "Zachowanych {count} fraz",
+      "other": "Zachowanych {count} frazy"
+    },
+    "back": "{s} s wstecz",
+    "note": "Po prostu słuchaj i naciskaj. Muzyka gra dalej, a uwagi przyjdą potem, jedna po drugiej.",
+    "noteTakes": {
+      "one": "Słyszysz {count} ujęcie ułożone w jeden głos. Po prostu słuchaj i naciskaj; uwagi przyjdą potem.",
+      "few": "Słyszysz {count} ujęcia ułożone w jeden głos. Po prostu słuchaj i naciskaj; uwagi przyjdą potem.",
+      "many": "Słyszysz {count} ujęć ułożonych w jeden głos. Po prostu słuchaj i naciskaj; uwagi przyjdą potem.",
+      "other": "Słyszysz {count} ujęcia ułożone w jeden głos. Po prostu słuchaj i naciskaj; uwagi przyjdą potem."
+    },
+    "endMarks": {
+      "one": "Zaznaczone 1 miejsce.",
+      "few": "Zaznaczone {count} miejsca.",
+      "many": "Zaznaczonych {count} miejsc.",
+      "other": "Zaznaczonych {count} miejsca."
+    },
+    "endClean": "Nic nie zaznaczono. Dobrze."
+  },
+  "marks": {
+    "done": "Wszystkie uwagi załatwione.",
+    "looking": "Przygotowuję poprawkę …",
+    "sides": "Którą wersję słychać",
+    "now": "Tak jak teraz",
+    "remedy": "Po poprawce",
+    "take": "Przyjmij poprawkę",
+    "another": "Pokaż inną",
+    "again": "Do powtórki",
+    "leave": "Zostaw tak",
+    "wrongSpot": "Nie to miejsce?",
+    "earlier": "wcześniejszy dźwięk",
+    "later": "późniejszy dźwięk",
+    "whatHeard": "Pomiary niczego tu nie pokazują. Co było słychać?",
+    "chips": "Co było słychać? (nieobowiązkowo)"
+  },
+  "chip": {
+    "high": "za wysoko",
+    "low": "za nisko",
+    "early": "za wcześnie",
+    "late": "za późno",
+    "tone": "brzydki dźwięk",
+    "word": "złe słowo",
+    "noise": "hałas",
+    "artefact": "sztuczne brzmienie",
+    "loud": "za głośno",
+    "soft": "za cicho"
+  },
+  "fault": {
+    "cut": "Tutaj łączą się dwa ujęcia. Prawdopodobnie to było słychać.",
+    "edited": "Ten dźwięk był poprawiany. Prawdopodobnie to było słychać.",
+    "none": "Żaden pojedynczy dźwięk się tu nie wyróżnia.",
+    "nothing": "Pomiary nie znajdują błędu: {word}.",
+    "sag": "Koniec opada o {size} centów: {word}.",
+    "high": "O {size} centów za wysoko: {word}.",
+    "low": "O {size} centów za nisko: {word}.",
+    "early": "O {size} ms za wcześnie: {word}.",
+    "late": "O {size} ms za późno: {word}.",
+    "tone": "Wysokość dźwięku się chwieje: {word}.",
+    "noise": "Hałas albo przesterowanie: {word}.",
+    "artefact": "Coś tu brzmi sztucznie: {word}."
+  },
+  "remedy": {
+    "take": "Poprawka: cała fraza z ujęcia {n}.",
+    "part": "Poprawka: tylko to miejsce z ujęcia {n}.",
+    "recut": "Poprawka: ujęcia łączą się w innym miejscu.",
+    "original": "Poprawka: oryginał, bez korekty.",
+    "gentle": "Poprawka: drobna korekta tego dźwięku.",
+    "again": "Nie ma nic lepszego w zanadrzu. Najlepiej zaśpiewać to jeszcze raz."
+  },
+  "questions": {
+    "done": "Nie ma otwartych pytań.",
+    "pause": "Czas na przerwę?",
+    "pauseNote": {
+      "one": "Uszy szybko się męczą. Czeka jeszcze 1 pytanie.",
+      "few": "Uszy szybko się męczą. Czekają jeszcze {count} pytania.",
+      "many": "Uszy szybko się męczą. Czeka jeszcze {count} pytań.",
+      "other": "Uszy szybko się męczą. Czeka jeszcze {count} pytania."
+    },
+    "later": "Później",
+    "more": "Dalej",
+    "decide": "Resztę rozstrzygnij samo",
+    "which": "Która podoba ci się bardziej?",
+    "why": {
+      "take": "Dwa ujęcia są tu mniej więcej równie dobre.",
+      "edit": "Jedna wersja jest lekko poprawiona, druga taka, jak zaśpiewana.",
+      "strength": "Jedna wersja jest poprawiona słabiej niż druga.",
+      "cut": "Ujęcia łączą się w dwóch różnych miejscach."
+    },
+    "were": "1 to było: {one}. 2 to było: {two}.",
+    "cannot": "Tych dwóch wersji nie da się czysto zestawić. Zostaje to, co gra teraz.",
+    "skip": "Dalej",
+    "preparing": "Przygotowuję …",
+    "repeat": "Obie jeszcze raz",
+    "listenTo": "Posłuchaj",
+    "hear": "słuchaj {n}",
+    "one": "1",
+    "two": "2",
+    "same": "Bez różnicy",
+    "neither": "Żadna",
+    "before": "Przed chwilą: {said}"
+  },
+  "version": {
+    "asSung": "jak zaśpiewane",
+    "corrected": "poprawiona",
+    "lightly": "lekko poprawiona",
+    "cutEarlier": "połączona wcześniej",
+    "cutLater": "połączona później"
+  },
+  "retake": {
+    "reason": {
+      "missing": {
+        "one": "W jedynym ujęciu nie da się rozpoznać: {word}. Zaśpiewaj wyraźnie całą frazę.",
+        "few": "We wszystkich {count} ujęciach nie da się rozpoznać: {word}. Zaśpiewaj wyraźnie całą frazę.",
+        "many": "We wszystkich {count} ujęciach nie da się rozpoznać: {word}. Zaśpiewaj wyraźnie całą frazę.",
+        "other": "We wszystkich {count} ujęciach nie da się rozpoznać: {word}. Zaśpiewaj wyraźnie całą frazę."
+      },
+      "sag": {
+        "one": "{word}: koniec opada. Podeprzyj ostatnią sylabę.",
+        "few": "{word}: we wszystkich {count} ujęciach koniec opada. Podeprzyj ostatnią sylabę.",
+        "many": "{word}: we wszystkich {count} ujęciach koniec opada. Podeprzyj ostatnią sylabę.",
+        "other": "{word}: we wszystkich {count} ujęciach koniec opada. Podeprzyj ostatnią sylabę."
+      },
+      "flat": {
+        "one": "{word}: za nisko. Pomyśl dźwięk wyżej, zanim zaczniesz.",
+        "few": "{word}: we wszystkich {count} ujęciach za nisko. Pomyśl dźwięk wyżej, zanim zaczniesz.",
+        "many": "{word}: we wszystkich {count} ujęciach za nisko. Pomyśl dźwięk wyżej, zanim zaczniesz.",
+        "other": "{word}: we wszystkich {count} ujęciach za nisko. Pomyśl dźwięk wyżej, zanim zaczniesz."
+      },
+      "sharp": {
+        "one": "{word}: za wysoko. Odpuść nacisk i zacznij miękko.",
+        "few": "{word}: we wszystkich {count} ujęciach za wysoko. Odpuść nacisk i zacznij miękko.",
+        "many": "{word}: we wszystkich {count} ujęciach za wysoko. Odpuść nacisk i zacznij miękko.",
+        "other": "{word}: we wszystkich {count} ujęciach za wysoko. Odpuść nacisk i zacznij miękko."
+      },
+      "early": {
+        "one": "{word}: wchodzisz za wcześnie. Poczekaj na miarę.",
+        "few": "{word}: we wszystkich {count} ujęciach wchodzisz za wcześnie. Poczekaj na miarę.",
+        "many": "{word}: we wszystkich {count} ujęciach wchodzisz za wcześnie. Poczekaj na miarę.",
+        "other": "{word}: we wszystkich {count} ujęciach wchodzisz za wcześnie. Poczekaj na miarę."
+      },
+      "late": {
+        "one": "{word}: wchodzisz za późno. Weź oddech wcześniej.",
+        "few": "{word}: we wszystkich {count} ujęciach wchodzisz za późno. Weź oddech wcześniej.",
+        "many": "{word}: we wszystkich {count} ujęciach wchodzisz za późno. Weź oddech wcześniej.",
+        "other": "{word}: we wszystkich {count} ujęciach wchodzisz za późno. Weź oddech wcześniej."
+      },
+      "clipped": {
+        "one": "{word}: przesterowanie. Ścisz wejście albo odsuń się trochę.",
+        "few": "{word}: przesterowanie we wszystkich {count} ujęciach. Ścisz wejście albo odsuń się trochę.",
+        "many": "{word}: przesterowanie we wszystkich {count} ujęciach. Ścisz wejście albo odsuń się trochę.",
+        "other": "{word}: przesterowanie we wszystkich {count} ujęciach. Ścisz wejście albo odsuń się trochę."
+      },
+      "noise": {
+        "one": "{word}: ledwo słychać ponad szumem pokoju. Podejdź bliżej do mikrofonu.",
+        "few": "{word}: we wszystkich {count} ujęciach ledwo słychać ponad szumem pokoju. Podejdź bliżej do mikrofonu.",
+        "many": "{word}: we wszystkich {count} ujęciach ledwo słychać ponad szumem pokoju. Podejdź bliżej do mikrofonu.",
+        "other": "{word}: we wszystkich {count} ujęciach ledwo słychać ponad szumem pokoju. Podejdź bliżej do mikrofonu."
+      },
+      "unsteady": {
+        "one": "{word}: dźwięk się chwieje. Prowadź oddech równo.",
+        "few": "{word}: we wszystkich {count} ujęciach dźwięk się chwieje. Prowadź oddech równo.",
+        "many": "{word}: we wszystkich {count} ujęciach dźwięk się chwieje. Prowadź oddech równo.",
+        "other": "{word}: we wszystkich {count} ujęciach dźwięk się chwieje. Prowadź oddech równo."
+      },
+      "weak": {
+        "one": "To miejsce jest słabe w jedynym ujęciu.",
+        "few": "To miejsce jest słabe we wszystkich {count} ujęciach.",
+        "many": "To miejsce jest słabe we wszystkich {count} ujęciach.",
+        "other": "To miejsce jest słabe we wszystkich {count} ujęciach."
+      },
+      "asked": "To miejsce ma być zaśpiewane jeszcze raz na twoje życzenie."
+    },
+    "hint": {
+      "missing": "Nie rozpoznano: {word}.",
+      "sag": "Podeprzyj koniec: {word}.",
+      "flat": "{word}: odrobinę wyżej.",
+      "sharp": "{word}: odrobinę niżej.",
+      "early": "{word}: poczekaj chwilę.",
+      "late": "{word}: odrobinę wcześniej.",
+      "clipped": "Trochę ciszej albo dalej od mikrofonu.",
+      "noise": "Trochę bliżej mikrofonu.",
+      "unsteady": "{word}: trzymaj spokojnie."
+    },
+    "compareWhy": "Najlepsza nowa próba i to, co grało dotąd. Dopiero twoja odpowiedź coś zmieni.",
+    "apart": "Nowe nagranie brzmi wyraźnie inaczej niż dawna sesja (barwa, odległość albo pomieszczenie). Pojedyncza fraza by się wyróżniała.",
+    "longer": "Zaśpiewaj dłuższy fragment",
+    "longerNote": "Takty {from}–{to}",
+    "anyway": "Mimo to dalej",
+    "stop": "Zakończ",
+    "stuck": "Wiele prób i nie jest lepiej. To normalne; kolejne próby rzadko teraz pomagają.",
+    "notYetWhy": "Żadna z tych prób nie jest lepsza od tego, co już jest. Zostaje dawna wersja.",
+    "ideaPause": "Zrób przerwę i napij się czegoś.",
+    "ideaSlow": "Poćwicz najpierw powoli albo w niższej tonacji.",
+    "toPractice": "Do ćwiczenia",
+    "ideaRhythm": "Wypowiedz raz sam rytm ze słowami.",
+    "more": "Kolejne próby",
+    "later": "Później",
+    "leave": "Zostaw tak",
+    "round": "Próba {n} z {of}",
+    "phase": {
+      "opening": "Otwieram mikrofon …",
+      "melody": "Posłuchaj melodii",
+      "sing": "Wejdź ze śpiewem, gdy nadejdzie fraza",
+      "saving": "Słucham …",
+      "clear": "Zdecydowanie dobrze! Idziemy dalej.",
+      "better": "Lepiej!",
+      "similar": "Podobnie",
+      "notYet": "Jeszcze nie"
+    },
+    "empty": "Niczego nie trzeba powtarzać.",
+    "left": {
+      "one": "1 miejsce",
+      "few": "{count} miejsca",
+      "many": "{count} miejsc",
+      "other": "{count} miejsca"
+    },
+    "sing": "Zaśpiewaj jeszcze raz",
+    "how": "Jedno naciśnięcie i masz wolne ręce: muzyka zacznie się trochę wcześniej, nagranie samo się włączy i wyłączy, a potem przyjdzie następna próba.",
+    "rounds": "Próby",
+    "melody": "Najpierw raz zagraj melodię",
+    "headphones": "Mikrofon i słuchawki",
+    "entry": "Takt {bar}, {words}:",
+    "now": "Teraz to",
+    "dropped": "Zostaje tak, jak jest."
+  }
+}

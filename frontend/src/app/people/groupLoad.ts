@@ -1,6 +1,6 @@
 /** What the pages of a group ask for: the groups (opened last first), the people of one, their unread messages. */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { ChatRow } from '../chat/chat';
 import type { Ring } from '../core/keys';
@@ -97,6 +97,6 @@ export function chatOf(chats: ReadonlyMap<string, SeatChat>, p: Pick<GroupPerson
 }
 
 export function useSeatChats(): ReadonlyMap<string, SeatChat> {
-  const rows = useKept<readonly ChatRow[]>(useCallback((from) => chatsNow(from), []), []);
+  const rows = useKept<readonly ChatRow[]>((from) => chatsNow(from), []);
   return useMemo(() => new Map((rows ?? []).flatMap((c) => (c.kind === 'seat' && c.seatId != null ? [[c.seatId.toLowerCase(), { chatId: c.chatId, unread: c.unread }] as const] : []))), [rows]);
 }

@@ -135,6 +135,7 @@
     "modesLabel": "Tryby sesji",
     "modes": {
       "record": "Nagrywanie",
+      "regie": "Reżyserka",
       "edit": "Edycja",
       "mix": "Miks"
     },

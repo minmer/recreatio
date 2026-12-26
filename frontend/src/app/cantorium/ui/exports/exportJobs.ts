@@ -7,6 +7,7 @@
  *   stemsZip       a stereo stem per track (after its fader and pan, without the bus and the sends) in one ZIP (`phone/zipStore.ts`);
  *   takeFile       one take, dry (as it goes into the chain: corrected where its edits are rendered) or processed (through its
  *                  track's chain, after the fader, before the pan);
+ *   voiceZip       every take of a voice as sung and the chosen version, aligned from the same moment, in one ZIP (`aligned.ts`);
  *   midiFile       the sung notes at their corrected centers (`midiExport.ts`);
  *   reportTracks   what the deviation report reads (`report.ts`): every take's analysis from the cache and the written notes.
  *
@@ -17,14 +18,16 @@ import type { LibraryStore } from '../../../library/libraryStore';
 import { uniqueNames, zipStore } from '../../../phone/zipStore';
 import type { MixClient } from '../../analysis/mixClient';
 import type { EncodeFormat } from '../../analysis/mix.worker';
-import { sessionScore, trackTargets } from '../../analysis/client';
+import { sessionScore, takeAudio, trackTargets } from '../../analysis/client';
+import type { TakeSamples } from '../../dsp/regie/versions';
 import type { BusChain, TrackChain } from '../../dsp/mix/types';
 import type { Doc } from '../../store/docs';
 import type { SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import { exportName } from '../../store/studioJson';
 import type { MixTrack, TrackInput } from '../mix/mixEngine';
 import { MIX_RATE } from '../mix/mixAudio';
-import { playedTakes, takeAnalysis } from '../mix/mixSources';
+import { playedTakes, takeAnalysis, type FinalRenderer } from '../mix/mixSources';
+import { alignedComp, alignedSpan, alignedTake } from './aligned';
 import { sessionMidi, type MidiTrackIn } from './midiExport';
 import type { ReportTrack } from './report';
 
@@ -84,6 +87,32 @@ export async function stemsZip(mixer: ExportMixer, tracks: readonly Doc<TrackDoc
 export async function takeFile(mixer: ExportMixer, input: TrackInput, chain: TrackChain | null, format: Exclude<AudioFormat, 'mp3'>, name: string): Promise<MadeFile> {
   const y = await mixer.client.oneOff(input, chain === null ? null : { ...chain, mute: false, solo: false });
   return fileOf(await mixer.client.encode([y], MIX_RATE, ENCODE[format]), format, name);
+}
+
+/** ALL TAKES OF A VOICE as sung and the chosen version (as it plays, with its corrections): WAV files that begin together. */
+export async function voiceZip(
+  store: LibraryStore, mixer: Pick<ExportMixer, 'client'> & { readonly renderer: FinalRenderer }, track: Doc<TrackDoc>, takes: ReadonlyMap<string, Doc<TakeDoc>>,
+  words: { readonly name: string; readonly take: (n: number) => string; readonly chosen: string }, report?: (done: number, total: number) => void
+): Promise<MadeFile> {
+  const list = track.doc.takes.flatMap((id, i) => { const t = takes.get(id); return t === undefined ? [] : [{ id, n: i + 1, doc: t.doc }]; });
+  const span = alignedSpan(list.map(({ doc }) => ({ at: doc.at, seconds: doc.samples / Math.max(1, doc.sampleRate), sr: doc.sampleRate })), MIX_RATE);
+  const files: MadeFile[] = [];
+  const add = async (y: Float32Array, name: string): Promise<void> => { files.push(fileOf(await mixer.client.encode([y], span.sr, 'wav24'), 'wav', name)); };
+  for (const [i, t] of list.entries()) {
+    const a = await takeAudio(store, t.id);
+    await add(alignedTake({ audio: a.audio, sr: a.sr, at: t.doc.at }, span), words.take(t.n));
+    report?.(i + 1, list.length + 1);
+  }
+  const played = playedTakes(track.doc), held = new Map<string, TakeSamples>();
+  for (const { take } of played) {
+    const doc = takes.get(take)?.doc;
+    if (doc === undefined || held.has(take)) continue;
+    const a = (await mixer.renderer(take)) ?? await takeAudio(store, take);
+    held.set(take, { audio: a.audio, sr: a.sr, at: doc.at });
+  }
+  if (held.size > 0) await add(alignedComp(played.map((s) => ({ take: s.take, from: s.from ?? span.from, to: s.to ?? span.to, fadeMs: s.fadeMs ?? 0 })), held, span), words.chosen);
+  report?.(list.length + 1, list.length + 1);
+  return { blob: await zipStore(files), name: exportName(words.name, 'zip') };
 }
 
 /** THE MIDI FILE of the session's tracks as they sound in the mix. */

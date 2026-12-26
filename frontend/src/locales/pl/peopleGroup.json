@@ -52,7 +52,6 @@
   "whole": "Wszystko na jednej stronie",
   "matched": "Znalezione po tym samym imieniu, nazwisku i numerze telefonu co {name}.",
   "card": {
-    "steps": "Co jest jeszcze do zrobienia",
     "answers": "Odpowiedzi",
     "subforms": "Podformularze",
     "link": "Link osobisty i działania"

@@ -44,7 +44,7 @@
     "fromArea": "vom Kurs festgelegt",
     "fromDefault": "Vorgabe",
     "own": "Meine Weltkarte",
-    "ownSays": "Deine eigenen Stufen und Säulenbreite in diesem Kurs. Die Stufen werden immer aus deinen Antworten neu berechnet — keine Antwort geht verloren.",
+    "ownSays": "Deine eigenen Stufen und Säulenbreite in diesem Kurs. Die Stufen werden immer aus deinen Antworten neu berechnet — jede Antwort bleibt.",
     "locked": "Der Kurs legt diese Einstellungen fest.",
     "serverOld": "Stufen und Durchgänge gibt es, sobald der Server aktualisiert ist. Bis dahin laufen die Wiederholungen wie bisher.",
     "serverOldArea": "Der Server kann noch keine Durchgänge speichern, deshalb lassen sich keine Stufen einschalten. Bis zur Aktualisierung lernen alle mit 0 Stufen.",
@@ -239,7 +239,7 @@
   },
   "way": {
     "kind": {
-      "travel": "Erzählung",
+      "travel": "Pfad",
       "review": "Wiederholung",
       "learn": "Lernen",
       "run": "Eroberung",
@@ -262,9 +262,9 @@
     },
     "unskip": "Übersprungenes nachholen",
     "about": {
-      "travel": "Eine Erzählung zeigt dir Neues.",
+      "travel": "Ein Pfad erklärt dir diesen Turm Schritt für Schritt.",
       "review": "Bevor es weitergeht: alles, worauf der nächste Schritt baut — die Türme, die der nächste Turm oder Pfad verlangt —, wird geprüft. Was nicht mehr sitzt (oder nie gefragt wurde), kommt hier noch einmal, damit das Neue auf sicherem Grund steht.",
-      "learn": "Karten, die keine Erzählung bringt — direkt gelernt.",
+      "learn": "Karten, die kein Pfad bringt — direkt gelernt.",
       "know": "Üben, bis es sitzt.",
       "run": "Zeig, was du kannst — so eroberst du den Turm."
     },

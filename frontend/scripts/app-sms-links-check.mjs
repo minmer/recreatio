@@ -76,9 +76,26 @@ assert.deepEqual(found('Wejdź na www.allegro.pl!'), [['web', 'www.allegro.pl', 
 assert.deepEqual(found('Sprawdź allegro.pl/oferta/123, proszę'), [['web', 'allegro.pl/oferta/123', 'https://allegro.pl/oferta/123']]);
 assert.deepEqual(found('Pisz: jan.kowalski@poczta.onet.pl.'), [['email', 'jan.kowalski@poczta.onet.pl', 'jan.kowalski@poczta.onet.pl']]);
 assert.deepEqual(found('Łódź: zażółć@gęślą.pl'), [['email', 'zażółć@gęślą.pl', 'zażółć@gęślą.pl']]);
-assert.deepEqual(found('np. to tak, godz. 18, ul. Długa 5'), [], 'abbreviations are no domains');
+assert.deepEqual(found('np. to tak, godz. 18, tel. domowy'), [], 'abbreviations are no domains');
 assert.deepEqual(found('plik raport.pdf i zdjęcie.jpg'), [], 'file names are no domains');
 console.log('ok   links, bare domains and e-mail addresses');
+
+/* 2026-12-26 — Anschriften: mit Strasse und Hausnummer, der Ort nur, wenn er sicher dazugehört. */
+const places = [
+  ['Spotkanie: ul. Długa 5/7, 31-147 Kraków, godz. 18', 'ul. Długa 5/7, 31-147 Kraków'],
+  ['ul. 3 Maja 12a', 'ul. 3 Maja 12a'],
+  ['Mieszkam na ul. Jana Pawła II 14 m. 3.', 'ul. Jana Pawła II 14 m. 3'],
+  ['al. Pokoju 12, Kraków', 'al. Pokoju 12, Kraków'],
+  ['ul. Długa 5, Kasia przyjdzie później', 'ul. Długa 5'],
+  ['ul. Długa 5 o 18:00', 'ul. Długa 5'],
+  ['Komm in die Musterstraße 5, 12345 Berlin', 'Musterstraße 5, 12345 Berlin'],
+  ['Bahnhofstr. 12b', 'Bahnhofstr. 12b'],
+  ['ul. Długa 5, 31-147 Kraków tel. 600 100 200', 'ul. Długa 5, 31-147 Kraków']
+];
+for (const [text, want] of places) assert.deepEqual(found(text).filter((x) => x[0] === 'address').map((x) => x[1]), [want], text);
+assert.deepEqual(phone('ul. Długa 5, 31-147 Kraków tel. 600 100 200'), ['600100200'], 'a number after an address');
+for (const text of ['al. jutro 5 osób', 'Kraków, godz. 18', 'na ul. Długiej', 'Umweg 18:00', 'ul. Długa 18:30']) assert.deepEqual(found(text), [], text);
+console.log(`ok   ${places.length + 1} postal addresses, and what only looks like one`);
 
 /* Überschneidungen: die Nummer im Verweis, die Domain in der Adresse. */
 assert.deepEqual(found('https://x.pl/t/600100200'), [['url', 'https://x.pl/t/600100200', 'https://x.pl/t/600100200']]);

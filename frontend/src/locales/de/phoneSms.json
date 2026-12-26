@@ -207,7 +207,16 @@
     "copy": "Nummer kopieren",
     "copied": "Nummer kopiert.",
     "addContact": "Zu Kontakten hinzufügen",
-    "menu": "Nummer {number}"
+    "menu": "Nummer {number}",
+    "copyAll": "Ganze Nachricht kopieren",
+    "email": "E-Mail schreiben",
+    "copyEmail": "Adresse kopieren",
+    "copiedEmail": "Adresse kopiert.",
+    "emailMenu": "E-Mail-Adresse {address}",
+    "map": "Auf der Karte zeigen",
+    "copyAddress": "Anschrift kopieren",
+    "copiedAddress": "Anschrift kopiert.",
+    "addressMenu": "Anschrift {address}"
   },
   "viewer": {
     "open": "Foto im Vollbild öffnen"

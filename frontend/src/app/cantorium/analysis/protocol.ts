@@ -96,7 +96,7 @@ export interface AnalysisReply {
   readonly ensemble?: readonly (readonly [string, readonly Suggestion[]])[];
   readonly double?: AlignedDouble;
   readonly facts?: Facts;
-  readonly patch?: { readonly segments: readonly CompSegment[]; readonly cost: number } | null;
+  readonly patch?: { readonly segments: readonly CompSegment[]; readonly cost: number; readonly was?: number; readonly to?: number } | null;
   readonly shift?: number;
   readonly tone?: Tone | null;
   /** Keys the worker does not hold (it was restarted, or never got them): `hold` them and ask again. */

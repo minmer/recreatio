@@ -37,6 +37,7 @@ import { rich, useT } from '../core/i18n';
 import { GroupsSetting } from './worlds/GroupsSetting';
 import { CutSetting } from './worlds/cut/CutSetting';
 import { neededBy } from './worlds/leadOn';
+import { isShared } from './worlds/settingsFile';
 import { basesOf } from './worlds/near';
 
 export function CogitaSettings() {
@@ -243,7 +244,8 @@ function Sources({ libraries, areas }: { libraries: readonly OpenLibrary[]; area
                 {missing.has(s.id) ? <span className="cg-tag is-warn">{t('cogitaEditSettings.sources.unavailable')}</span>
                   : open !== undefined ? <span className="cg-tag is-ok">{t('cogitaEditSettings.sources.entries', { count: open.store.all().length })}</span>
                   : <span className="wk-hint">{t('cogitaEditSettings.sources.loading')}</span>}
-                {writes && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void save(list.filter((x) => x.id !== s.id))}>{t('cogitaEditSettings.remove')}</button>}
+                {isShared(lib, s.id) ? <span className="wk-card-muted" data-source-shared="">{t('worldCut.sharedSource')}</span>
+                  : writes && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void save(list.filter((x) => x.id !== s.id))}>{t('cogitaEditSettings.remove')}</button>}
               </li>
             );
           })}

@@ -6,9 +6,9 @@
 import { viewPath } from '../../routes';
 
 /** The modes of the session screen, in the order of its tabs, with their address words. */
-export type SessionMode = 'record' | 'edit' | 'mix';
-export const MODE_WORDS: Readonly<Record<SessionMode, string>> = { record: 'nagrywanie', edit: 'edycja', mix: 'miks' };
-export const MODES: readonly SessionMode[] = ['record', 'edit', 'mix'];
+export type SessionMode = 'record' | 'regie' | 'edit' | 'mix';
+export const MODE_WORDS: Readonly<Record<SessionMode, string>> = { record: 'nagrywanie', regie: 'rezyserka', edit: 'edycja', mix: 'miks' };
+export const MODES: readonly SessionMode[] = ['record', 'regie', 'edit', 'mix'];
 
 /** The mode an address word names (anything else: recording). */
 export const modeOf = (word: string | undefined): SessionMode => MODES.find((m) => MODE_WORDS[m] === word) ?? 'record';

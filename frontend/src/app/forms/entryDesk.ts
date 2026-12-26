@@ -31,6 +31,7 @@ import { type Submission } from './submissions';
 import { readForm, type ReadForm } from './formRead';
 import type { Ring } from '../core/keys';
 import { loadModules, type ModuleRow } from '../modules/module';
+import { formNewsPath } from '../routes';
 import { dialable, normalisePhone, splitPhones } from './phone';
 import { repeatOf, roundOf } from './rounds';
 import { filledNow, loadSteps, openSteps, stepsFor, type ExtensionInfo, type OpenStep, type StepState } from '../steps/steps';
@@ -366,6 +367,10 @@ export function neighbours(
 }
 
 /* -- Die Adresse -------------------------------------------------------------------- */
+
+/** Der Weg in die Kanzlei, an diesen Menschen (`?wpis=`). */
+export const officeEntryPath = (formId: string, registrationId: string): string =>
+  `${formNewsPath(formId)}${entryQueryString({ id: registrationId, filter: NO_FILTER, from: null })}`;
 
 /** Was in der Adresse steht: wer gewählt ist, der Filter, und von welcher Liste man kam. */
 export interface EntryQuery {

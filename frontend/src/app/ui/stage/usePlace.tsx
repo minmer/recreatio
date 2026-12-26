@@ -16,7 +16,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-import { InFullFrame } from './inStage';
+import { InClassOver, InFullFrame } from './inStage';
 import { useMotion } from '../motion';
 import type { PlaceHost, PlaceKind, PlaceResult, WorldPoint } from './placeTypes';
 import { leaveEntry, openEntry, stageBack, stageDockSlot, stageEntries, stageOwnSlot, subscribeStage, type EntryHandle, type StageSpec } from './stageStore';
@@ -31,13 +31,14 @@ export function useStagePlace(spec: StageSpec | null, from?: FromLike): EntryHan
   const fromRef = useRef(from);
   fromRef.current = from;
   const open = spec !== null;
+  const inLesson = useContext(InClassOver);
   useLayoutEffect(() => {
     if (!open) return undefined;
     const first = specRef.current!;
-    const h = openEntry({ ...first, onLeave: () => specRef.current?.onLeave() }, fromRef.current);
+    const h = openEntry({ ...first, ...(inLesson ? { inLesson } : {}), onLeave: () => specRef.current?.onLeave() }, fromRef.current);
     setHandle(h);
     return () => { h.close(); setHandle((x) => (x === h ? null : x)); };
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   /* New words for the same place (the next question's name, the progress) — never a new place. */
   const name = spec?.name, kind = spec?.kind, address = spec?.address, progress = spec?.progress, insideName = spec?.insideName, inside = spec?.inside;
   useEffect(() => {

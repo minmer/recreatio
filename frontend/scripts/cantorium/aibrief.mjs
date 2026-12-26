@@ -59,6 +59,7 @@ export async function run(kit) {
     export { voicesOf, timedNotes } from '${A}music/score/tempo';
     export { loadStudioBrief } from '${A}cantorium/links/aiStudio';
     export { studioSnapshotDoc } from '${A}cantorium/links/aiBrief';
+    export { commitReview } from '${S}review';
     import { MemoryStore } from '${A}cogita/memoryBase';
     import type { MediaRef } from '${A}cogita/schema';
 
@@ -159,6 +160,21 @@ export async function run(kit) {
   const best = Math.max(...(bt?.notes ?? []).map(weightOf));
   row('note limit 1: the clearest problem stays, the cut is counted', one === undefined ? 'missing' : `${one.notes.length} kept (${one.notes[0]?.id}), cut ${one.cut}`, '', `1 kept, cut ${listedIds.length - 1}`,
     one?.notes.length === 1 && one.cut === listedIds.length - 1 && weightOf(one.notes[0]) === best);
+
+  /* -- the control room --------------------------------------------------------------------------------------------------------------- */
+  row('without the control room: nothing said about it', bt?.regie === undefined ? 'nothing' : 'something', '', 'nothing', bt !== undefined && bt.regie === undefined);
+  const w = tn[k], p2 = tn[j];
+  await m.commitReview(store, bassTrack, {
+    label: 'mark', marks: { m1: { kind: 'wrong', at: w.start + 0.8, made: '2026-12-26T10:00:00Z', from: w.start - 1, to: w.end + 1, take: take.id, note: id, chips: ['low'], state: 'again' } },
+    retakes: { r1: { from: w.start - 1, to: w.end + 1, by: 'me', state: 'open', reason: { key: 'flat', note: w.index }, rounds: 0, made: '2026-12-26T10:00:05Z' } },
+    answers: { q1: { from: p2.start, to: p2.end, kind: 'edit', a: { take: take.id, strength: 1 }, b: { take: take.id, strength: 0 }, diff: { pitch: 1, timing: 0, stability: 0, tone: 0, cuts: 0, edits: -1 }, choice: 'b', context: 'alone', made: '2026-12-26T10:01:00Z' } },
+    locks: { l1: { from: p2.start, to: p2.end, by: 'chosen', made: '2026-12-26T10:01:00Z' } },
+    set: { summary: { at: '2026-12-26T10:02:00Z', minutes: 6, phrases: [{ from: w.start - 1, to: w.end + 1, words: 'to był on', state: 'again', take: 1, score: 58 }], questions: [{ from: p2.start, kind: 'take', a: 1, b: 2 }] } }
+  });
+  const rg = (await m.loadStudioBrief(store)).sessions[0]?.tracks.find((t) => t.id === bassTrack)?.regie;
+  row('the control room: phrase, mark with its chip, place to sing again with its reason, question, decision', JSON.stringify(rg).slice(0, 400), '', `bar ${label(tn[k])}; flat on „${w.lyric}”; as sung`,
+    rg?.phrases?.[0]?.state === 'again' && rg.phrases[0].words === 'to był on' && rg.marks?.[0]?.chips?.[0] === 'low' && rg.marks[0].syl === w.lyric.trim() && rg.singAgain?.length === 1 && rg.singAgain[0].why === 'flat' && rg.singAgain[0].askedBy === 'singer'
+    && rg.questions?.[0]?.between === 'take' && rg.decided?.[0]?.answer === 'as sung' && rg.minutesLeft === 6 && !JSON.stringify(rg).includes(take.id));
 
   /* -- the snapshot document --------------------------------------------------------------------------------------------------------- */
   const doc = m.studioSnapshotDoc(store.libraryId, 'Chór', '2026-12-25T12:00:00Z', brief);

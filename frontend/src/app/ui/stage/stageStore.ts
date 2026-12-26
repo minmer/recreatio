@@ -61,6 +61,8 @@ export interface StageSpec {
   readonly fade?: boolean;
   /** 2026-12-25 (Cogita package 4) — out of this place is back to the page it was opened from (the way back in its address, `?z=`). */
   readonly leavesBack?: boolean;
+  /** 2026-12-26 — opened from inside what the class is shown (`InClassOver`, `usePlace.tsx` says it): it lies over the lesson, the other places under it. */
+  readonly inLesson?: boolean;
 }
 
 export interface StageEntry {

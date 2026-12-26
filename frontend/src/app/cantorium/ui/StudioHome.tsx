@@ -88,7 +88,7 @@ export function StudioHome({ me, studio, areaName, canWrite }: { me: Me; studio:
                 <ul className="ct-sessions">
                   {n.sessions.map((row) => (
                     <li key={row.id} className="ct-session-row" data-ct="session-row">
-                      <a className="ct-session-link" href={sessionPath(id, row.id)}>
+                      <a className="ct-session-link" href={sessionPath(id, row.id, row.takes > 0 ? 'regie' : 'record')}>
                         <span className="ct-session-title">{row.doc.title || t('cantorium.session.untitled')}</span>
                         <span className="ct-session-meta">
                           {row.doc.mode === 'score' ? (row.doc.score?.fileName ?? t('cantorium.home.withScore')) : t('cantorium.home.free')}

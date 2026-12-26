@@ -57,7 +57,7 @@ export interface ReviewChange extends ListPatch {
   readonly at?: Readonly<Record<string, number>>;
   /** Added to what was learned. */
   readonly learn?: { readonly comparisons?: Learned['comparisons']; readonly reactions?: Learned['reactions'] };
-  readonly set?: Partial<Pick<ReviewDoc, 'skipped' | 'pace' | 'heard' | 'summary'>>;
+  readonly set?: Partial<Pick<ReviewDoc, 'skipped' | 'pace' | 'heard' | 'known' | 'summary'>>;
   /** Not a step of its own: nothing to undo (the pace, the summary). */
   readonly quiet?: boolean;
 }
@@ -153,6 +153,7 @@ export function commitReview(store: LibraryStore, trackId: string, change: Revie
     const kept = change.set ?? {};
     if ('skipped' in kept) step = { ...step, skipped: now.skipped ?? [] };
     if ('heard' in kept) step = { ...step, heard: now.heard ?? null };
+    if ('known' in kept) step = { ...step, known: now.known ?? null };
     const { applied: _a, ...rest } = now;
     void _a;
     const doc: ReviewDoc = {
@@ -205,6 +206,7 @@ export function undoReview(store: LibraryStore, trackId: string): Promise<Undone
       }
     }
     if (step.skipped !== undefined) { if (step.skipped.length === 0) delete next.skipped; else next.skipped = step.skipped; }
+    if (step.known !== undefined) { if (step.known === null) delete next.known; else next.known = step.known; }
     if (step.heard !== undefined) { if (step.heard === null) delete next.heard; else next.heard = step.heard; }
     saves.push(saveOf(studioIndex(store).reviews.get(trackId)!.id, REVIEW, next));
     await store.saveAll(saves);
@@ -236,6 +238,7 @@ export function reviewWithoutTake(doc: ReviewDoc, takeId: string): ReviewDoc {
   return {
     ...rest, marks, answers: keep(doc.answers, (a) => a.a.take !== takeId && a.b.take !== takeId),
     ...(applied === undefined || applied.length === 0 ? {} : { applied }),
+    ...(doc.known === undefined ? {} : { known: doc.known.filter((id) => id !== takeId) }),
     /* Steps before the deletion would bring the take back into the comp. */
     undo: doc.undo.filter((s) => !JSON.stringify(s).includes(takeId))
   };
@@ -250,12 +253,13 @@ export function reviewRenamed(doc: ReviewDoc, session: string, track: string, na
   ]);
   for (const id of used) if (nameOf(id) === undefined) clean = reviewWithoutTake(clean, id);
   const map = <T>(list: Readonly<Record<string, T>>, f: (x: T) => T): Record<string, T> => Object.fromEntries(Object.entries(list).map(([k, x]) => [k, f(x)]));
-  const { summary: _s, applied, ...rest } = clean;
+  const { summary: _s, applied, known, ...rest } = clean;
   void _s;
   return {
     ...rest, session, track, undo: [],
     marks: map(clean.marks, (m) => (m.take === undefined ? m : { ...m, take: nameOf(m.take)! })),
     answers: map(clean.answers, (a) => ({ ...a, a: { ...a.a, take: nameOf(a.a.take)! }, b: { ...a.b, take: nameOf(a.b.take)! } })),
+    ...(known === undefined ? {} : { known: known.map(nameOf).filter((x): x is string => x !== undefined) }),
     ...(applied === undefined ? {} : { applied: applied.map((s) => ({ ...s, take: nameOf(s.take)! })) })
   };
 }

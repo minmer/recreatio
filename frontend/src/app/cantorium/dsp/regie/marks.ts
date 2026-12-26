@@ -38,7 +38,7 @@ function faultAt(n: NoteFact, cut: number | null): number {
 }
 
 /** Every note that sounded before the press, the likeliest first. */
-export function heardBefore(facts: Facts, segments: readonly CompSegment[], editsOf: (take: string) => EditList | null, press: number, reaction = REGIE.reactionS): Heard[] {
+export function heardBefore(facts: Facts, segments: readonly CompSegment[], editsOf: (take: string) => EditList | null, press: number, reaction: number = REGIE.reactionS): Heard[] {
   const [near, far] = REGIE.lookBack;
   const borders = segments.slice(1).map((s) => s.from);
   const out: Heard[] = [];

@@ -661,6 +661,26 @@ final class SmsStore {
         return n;
     }
 
+    /** 2026-12-26 — dieselben, zum Lesen: neueste zuerst, höchstens 300. */
+    static JSONArray unsentList(Context context, long before) throws JSONException {
+        ContentResolver cr = context.getContentResolver();
+        List<JSONObject> all = new ArrayList<>();
+        for (String id : ids(cr, SMS, "(type IN (4, 5, 6) OR (type = 2 AND status >= 64)) AND (type = 5 OR date < " + before + ")")) {
+            if (all.size() < 300) add(all, one(context, "sms:" + id));
+        }
+        for (String id : ids(cr, MMS, "msg_box IN (4, 5) AND (msg_box = 5 OR date < " + (before / 1000) + ")")) {
+            if (all.size() < 300) add(all, one(context, "mms:" + id));
+        }
+        Collections.sort(all, (a, b) -> Long.compare(b.optLong("date"), a.optLong("date")));
+        JSONArray out = new JSONArray();
+        for (JSONObject m : all) out.put(m);
+        return out;
+    }
+
+    private static void add(List<JSONObject> all, JSONObject m) {
+        if (m != null) all.add(m);
+    }
+
     private static List<String> ids(ContentResolver cr, Uri uri, String where) {
         List<String> out = new ArrayList<>();
         try (Cursor c = cr.query(uri, new String[] { "_id" }, where, null, null)) {

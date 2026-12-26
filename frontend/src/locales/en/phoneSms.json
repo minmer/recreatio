@@ -207,7 +207,16 @@
     "copy": "Copy number",
     "copied": "Number copied.",
     "addContact": "Add to contacts",
-    "menu": "Number {number}"
+    "menu": "Number {number}",
+    "copyAll": "Copy the whole message",
+    "email": "Write an e-mail",
+    "copyEmail": "Copy address",
+    "copiedEmail": "Address copied.",
+    "emailMenu": "E-mail address {address}",
+    "map": "Show on the map",
+    "copyAddress": "Copy address",
+    "copiedAddress": "Address copied.",
+    "addressMenu": "Address {address}"
   },
   "viewer": {
     "open": "Open photo full screen"

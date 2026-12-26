@@ -3,8 +3,9 @@
  * the list the desk makes of it. Pure, without a browser (`scripts/app-own-together-check.mjs`).
  *
  * <code>
- *   progress { participant, what, id, step, done, total, state, at }     sealed for the intake, as every event of a pupil
+ *   progress { participant, what, id, step, done, total, state, at, left? }     sealed for the intake, as every event of a pupil
  * </code>
+ * `left`: the steps or tasks still open, by id (at most `LEFT_MOST`), so the teacher sees what is missing.
  * ONLY THE PLACE: no answer, no text, no name (the name is in `join`, which only the teacher can open). Sent at a change of the step, at most
  * every 5 s (the newest place is sent, the ones between are not), the end at once; on a bad line it is tried again until it has arrived.
  * What stands in the stream is only for the teacher's eyes: the place itself is kept with the pupil's learner (`episode:<id>`,
@@ -15,17 +16,22 @@ import type { Opened } from '../sessionEvents';
 import { FOLLOW_MODE, isOwnRun, readFollowMode, readRun, type FollowRun, type OwnThing, type OwnWhat } from './followModel';
 
 /** What a player says of the place (`onWhere` of `EpisodePlayer`, `WorksheetRun`): the step, how much is done of how much. */
-export interface Where { readonly step: string; readonly done: number; readonly total: number; readonly state: 'here' | 'done' }
+export interface Where { readonly step: string; readonly done: number; readonly total: number; readonly state: 'here' | 'done'; readonly left?: readonly string[] }
 export type OnWhere = (w: Where) => void;
 
 export const PROGRESS = 'progress';
 export const WHERE_EVERY = 5000;
+export const LEFT_MOST = 40;
 /** So long without a sign: away. */
 export const AWAY_AFTER = 60_000;
 
 export interface PupilWhere extends Where, OwnThing { readonly participant: string; readonly at: number }
 
 const WHATS: readonly OwnWhat[] = ['story', 'lab', 'path', 'arena'];
+const leftOf = (v: unknown): { left?: readonly string[] } => {
+  const ids = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '' && x.length <= 80).slice(0, LEFT_MOST) : [];
+  return ids.length === 0 ? {} : { left: ids };
+};
 const whole = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 
 /** The body of a `progress` of this kind — a unit's own `progress` has another shape and is not read (`null`). */
@@ -34,12 +40,12 @@ export function readWhere(body: unknown): PupilWhere | null {
   const b = body as Record<string, unknown>;
   if (typeof b.participant !== 'string' || b.participant === '' || typeof b.id !== 'string' || b.id === '' || !(WHATS as readonly unknown[]).includes(b.what)) return null;
   if (b.state !== 'here' && b.state !== 'done') return null;
-  return { participant: b.participant, what: b.what as OwnWhat, id: b.id, step: typeof b.step === 'string' ? b.step : '', done: whole(b.done), total: whole(b.total), state: b.state, at: whole(b.at) };
+  return { participant: b.participant, what: b.what as OwnWhat, id: b.id, step: typeof b.step === 'string' ? b.step : '', done: whole(b.done), total: whole(b.total), state: b.state, at: whole(b.at), ...leftOf(b.left) };
 }
 
 /** What goes out: nothing beside these keys, whatever a player hands over. */
 export const whereEvent = (participant: string, thing: OwnThing, w: Where, at: number): PupilWhere =>
-  ({ participant, what: thing.what, id: thing.id, step: w.step, done: whole(w.done), total: whole(w.total), state: w.state, at });
+  ({ participant, what: thing.what, id: thing.id, step: w.step, done: whole(w.done), total: whole(w.total), state: w.state, at, ...leftOf(w.left) });
 
 export interface WhereSender { readonly tell: OnWhere; readonly stop: () => void }
 
@@ -94,6 +100,8 @@ export interface OwnRow {
   readonly step: string;
   readonly done: number;
   readonly total: number;
+  /** The steps or tasks still open (ids); empty: none told. */
+  readonly left: readonly string[];
 }
 
 export interface OwnCounts { readonly done: number; readonly here: number; readonly none: number; readonly away: number; readonly total: number }
@@ -135,7 +143,7 @@ export function ownRows(opened: readonly Opened[], thing: OwnThing, heard: Reado
       participant: who.participant, name: who.name,
       group: w === undefined ? 'none' : w.state,
       away: heard !== null && clock - (heard.get(key) ?? -Infinity) > AWAY_AFTER,
-      step: w?.step ?? '', done: w?.done ?? 0, total: w?.total ?? 0
+      step: w?.step ?? '', done: w?.done ?? 0, total: w?.total ?? 0, left: w?.left ?? []
     };
   }).sort((a, b) => order[a.group] - order[b.group] || share(a) - share(b) || a.name.localeCompare(b.name));
 }

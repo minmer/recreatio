@@ -101,8 +101,21 @@ export function CutSays({ lib, p }: { lib: CogitaLibrary; p: CutPreview }) {
         {line('additions', p.additions.length, naming(t, p.additions, libs), { world: p.here.name })}
         {line('neighbours', p.neighbours.length, naming(t, p.neighbours, libs))}
       </ul>
+      <Limits />
       <Unknown list={p.unknown} />
     </>
+  );
+}
+
+/** What does not follow by itself: said before anybody presses the button. */
+const LIMITS = ['lessons', 'seats', 'pages', 'agents'] as const;
+function Limits() {
+  const t = useT();
+  return (
+    <div data-cut-limits="">
+      <p><strong>{t('worldCut.limits.title')}</strong></p>
+      <ul className="cw-lines">{LIMITS.map((k) => <Line key={k} mark={`limit-${k}`} says={t(`worldCut.limits.${k}`)} />)}</ul>
+    </div>
   );
 }
 
@@ -121,6 +134,7 @@ export function JoinSays({ lib, other, p }: { lib: CogitaLibrary; other: CogitaL
         {p.additions.length > 0 && <Line mark="additions" says={t('worldCut.line.additions', { count: p.additions.length, world: p.gone.name })} names={naming(t, p.additions, [other])} />}
         {p.neighbours.length > 0 && <Line mark="neighbours" says={t('worldCut.line.neighbours', { count: p.neighbours.length })} names={naming(t, p.neighbours, [other])} />}
       </ul>
+      <Limits />
       <Unknown list={p.unknown} />
     </>
   );

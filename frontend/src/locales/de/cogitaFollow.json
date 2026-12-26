@@ -141,6 +141,7 @@
     "away": "weg",
     "notBegun": "noch nicht begonnen",
     "finished": "fertig",
+    "left": "Noch offen: {names}",
     "ofSteps": "{done} von {total}",
     "step": "unterwegs",
     "showStep": "Diesen Schritt zeigen: {name}",

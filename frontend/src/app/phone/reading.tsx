@@ -24,27 +24,58 @@ export interface Readable {
 const LONG_MS = 450;
 
 /**
+ * Ein langer Druck hat ausgelöst, und der Finger liegt noch: was danach kommt (der Klick beim Loslassen, das Menü des
+ * Systems), gehört zu diesem Druck und tut nichts mehr. Für das ganze Fenster, nicht nur für die Zeile — sie kann
+ * inzwischen woanders stehen, und unter dem Finger liegt eine andere. Der nächste Druck beginnt von vorn.
+ */
+let held = false;
+function holdPress(): void {
+  if (held) return;
+  held = true;
+  let timer: number | null = null;
+  const end = () => {
+    held = false;
+    if (timer !== null) window.clearTimeout(timer);
+    window.removeEventListener('click', eat, true);
+    window.removeEventListener('pointerdown', end, true);
+    window.removeEventListener('pointerup', up, true);
+  };
+  const up = () => { timer ??= window.setTimeout(end, 400); };
+  const eat = (e: Event) => {
+    /* Mit der Tastatur (Enter auf einem Verweis) hat niemand lange gedrückt. */
+    if ((e as globalThis.MouseEvent).detail === 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    end();
+  };
+  window.addEventListener('click', eat, true);
+  window.addEventListener('pointerdown', end, true);
+  window.addEventListener('pointerup', up, true);
+}
+
+/**
  * Lange drücken (oder die rechte Maustaste): `onLong`; ein kurzer Tipp: `onTap`.
  * Wer beim Drücken rollt, hat nicht gedrückt.
+ *
+ * 2026-12-26 — auch AUF einem Verweis, einer Nummer oder einer Adresse in der Nachricht: der lange Druck markiert
+ * die Nachricht, und der Klick danach öffnet nichts mehr (`holdPress`).
  */
 export function usePress(onLong: () => void, onTap: () => void) {
   const timer = useRef<number | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
-  const fired = useRef(false);
   const stop = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
   };
+  const long = () => { stop(); if (held) return; holdPress(); onLong(); };
   /* Verschwindet die Zeile während des Drückens, löst es nichts mehr aus. */
   useEffect(() => stop, []);
   return {
     onPointerDown: (e: PointerEvent) => {
-      /* Jeder neue Druck beginnt von vorn — auch der rechten Taste: sonst ginge das zweite Rechtsklicken auf dieselbe Zeile ins Leere. */
-      fired.current = false;
       if (e.button !== 0) return;
       start.current = { x: e.clientX, y: e.clientY };
       stop();
-      timer.current = window.setTimeout(() => { fired.current = true; timer.current = null; onLong(); }, LONG_MS);
+      timer.current = window.setTimeout(long, LONG_MS);
     },
     onPointerMove: (e: PointerEvent) => {
       if (start.current !== null && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) stop();
@@ -54,12 +85,9 @@ export function usePress(onLong: () => void, onTap: () => void) {
     onPointerLeave: stop,
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
-      if (!fired.current) { fired.current = true; stop(); onLong(); }
+      long();
     },
-    onClick: (e: MouseEvent) => {
-      if (fired.current) { fired.current = false; e.preventDefault(); return; }
-      onTap();
-    }
+    onClick: () => onTap()
   };
 }
 

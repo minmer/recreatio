@@ -8,7 +8,9 @@
  *   retakes     a place weak in every take is on the list with its reason, one good in one take is not; the order is kind;
  *   learning    a simulated singer who always prefers natural takes moves the weights within 20 answers, random answers do not;
  *   store       a locked phrase never changes; Undo restores the exact former state (comp, edits, lists, what was learned); JSON
- *               round trip; deleting a take cleans up.
+ *               round trip; deleting a take cleans up;
+ *   round       singing again: margins and pre-roll to the sample at any latency; the sections and words of the map;
+ *   export      all takes of a voice and the chosen version begin together, sample for sample as they were sung.
  *
  * The takes are the stand-in analyses of `suggest.mjs` (`render`, `analysisOf`).
  */
@@ -33,6 +35,11 @@ export * from '${A}dsp/regie/questions';
 export * from '${A}dsp/regie/retakes';
 export * from '${A}dsp/regie/versions';
 export * from '${A}dsp/regie/remedies';
+export * from '${A}dsp/regie/words';
+export { roundPlan } from '${A}ui/regie/roundPlan';
+export { placeTake } from '${A}engine/transport';
+export { meterScore } from '${A}engine/headphoneMix';
+export * from '${A}ui/exports/aligned';
 export * as S from '${A}store/sessions';
 export * as T from '${A}store/takes';
 export * as D from '${A}store/docs';
@@ -295,6 +302,44 @@ export class FileStore extends MemoryStore {
     row('a deleted take: nothing in the review points to it', left.includes(ids[1]) ? 'still named' : 'clean', '', 'clean', !left.includes(ids[1]) && Object.keys(m.R.reviewOf(st, track).marks).length === 2);
     await m.S.deleteSession(st, made.id);
     row('a deleted session takes its reviews along', st.all().filter((e) => e.kind === 'review').length, '', '0', st.all().every((e) => e.kind !== 'review'));
+  }
+
+  /* ---- 9. A round of singing again: to the sample ---- */
+  {
+    const line = m.meterScore(96, 4, 4, 40), sr = 48000, bar = 4 * 60 / 96;
+    let worst = 0, longest = 0, early = 1e9, onBeat = 0;
+    const places = [[0, 2.2], [0.2, 2], [1.3, 4], [7.5, 11.25], [33.3333, 36.1]];
+    for (const [from, to] of places) for (const latencyS of [0, 0.0098, 0.187]) {
+      const p = m.roundPlan({ timeline: line, end: 100, from, to, latencyS, countInBars: 1 }), t0 = 5;
+      /* The recorder starts at the first sample from `recordFrom` on. */
+      const startAt = Math.ceil((t0 + p.recordFrom) * sr) / sr, at = m.placeTake(p, t0, startAt, latencyS * 1000);
+      worst = Math.max(worst, (at - (from - m.REGIE.marginS)) * sr);
+      longest = Math.max(longest, Math.abs((p.recordTo - p.recordFrom - (to - from) - 2 * m.REGIE.marginS) * sr));
+      early = Math.min(early, p.lead + p.preRollS);
+      const beats = p.preRollS / (60 / 96);
+      if (Math.abs(beats - Math.round(beats)) < 1e-6 || p.playFrom <= 1e-9) onBeat += 1;
+    }
+    row('singing again: the first sample lies at the place minus its margin, the last one a margin after it', `${worst.toFixed(2)} / ${longest.toFixed(2)}`, 'samples', 'within 1', worst >= -1e-3 && worst <= 1.001 && longest <= 1);
+    row('singing again: music (or a count-in) before the entrance, whole beats of it', `${early.toFixed(2)} s, ${onBeat} of 15`, '', `at least a bar (${bar} s); whole beats, or from the very beginning`, early >= bar - 1e-6 && onBeat === 15);
+  }
+  {
+    const pl = (index, from, to, good, state = 'good') => ({ index, from, to, good, state });
+    const s = m.sectionsOf([pl(0, 0, 3, 5), pl(1, 3.5, 6, 4), pl(2, 9, 12, 2, 'again'), pl(3, 12.4, 15, 3)], 2);
+    row('sections: apart where the voice rests a bar; enough takes; weak places named', s.map((x) => `${x.places.length}/${x.good}/${x.enough}/${x.weak}`).join(' '), '', '2/4/true/0 2/2/false/1', s.length === 2 && s[0].enough && !s[1].enough && s[1].weak === 1);
+    const T = (index, lyric, syllabic) => ({ index, lyric, syllabic, start: index, end: index + 1, midi: 60 });
+    const words = [T(0, 'zu', 'begin'), T(1, 'peł', 'middle'), T(2, undefined, undefined), T(3, 'nie', 'end'), T(4, 'Pan', 'single')];
+    row('words: syllables joined, a melisma note keeps its word', `${m.phraseWords(words, [0, 1, 2, 3, 4])} · ${m.wordAt(words, 2)}`, '', 'zupełnie Pan · zupełnie', m.phraseWords(words, [0, 1, 2, 3, 4]) === 'zupełnie Pan' && m.wordAt(words, 2) === 'zupełnie');
+  }
+
+  /* ---- 10. All takes and the chosen version for another program ---- */
+  {
+    const sr = 8000, r = m.rng(4), noise = (n) => Float32Array.from({ length: n }, () => r() - 0.5);
+    const takes = new Map([['a', { audio: noise(sr * 3), sr, at: 0 }], ['b', { audio: noise(sr * 2), sr, at: 1.5 }], ['c', { audio: noise(sr), sr, at: -0.25 }]]);
+    const span = m.alignedSpan([...takes.values()].map((t) => ({ at: t.at, seconds: t.audio.length / sr, sr })), 48000);
+    const files = [...takes].map(([id, t]) => [t, m.alignedTake(t, span)]), comp = m.alignedComp([{ take: 'a', from: 0, to: 2, fadeMs: 0 }, { take: 'b', from: 2, to: 3.5, fadeMs: 0 }], takes, span);
+    const exact = files.every(([t, x]) => { const k = Math.round((t.at - span.from) * sr); return t.audio.every((v, i) => x[k + i] === v); });
+    const inB = files[1][1].subarray(Math.round(2.3 * sr), Math.round(3.6 * sr)).every((v, i) => comp[Math.round(2.3 * sr) + i] === v);
+    row('export: every take as sung and the chosen version begin together and are equally long', `${span.from} … ${span.to} s, ${exact ? 'exact' : 'changed'}`, '', '-0.25 … 3.5 s, exact', span.from === -0.25 && span.to === 3.5 && span.sr === sr && exact && inB && files.every(([, x]) => x.length === comp.length));
   }
   return rows;
 }

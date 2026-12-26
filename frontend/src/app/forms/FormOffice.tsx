@@ -618,6 +618,7 @@ export function FormOffice(props: FormOfficeProps) {
 
           <People
             partId={partId}
+            formName={module?.name ?? ''}
             config={conf}
             onConfig={setSaved}
             newSince={newSince?.partId === partId ? newSince.at : null}

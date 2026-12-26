@@ -134,7 +134,7 @@ export function questionsOf(input: {
     if (last === undefined) {
       const full = size > 0 ? size : gentleEdits(edits, now.notes, 1, input.thresholds).size;
       const chance = chanceOf(differenceOf(makeOf(now, now.fixedPitch, 0, full), makeOf(now, now.aspects.pitch, 0, 0)), pref);
-      if (full >= 8 && (p.lock === null || size > 0) && chance > 0.2 && chance < 0.8
+      if (full >= 8 && (p.lock === null || (size > 0 && said.length > 0)) && chance > 0.2 && chance < 0.8
         && add(p, 'edit', { take: p.take, strength: 1 }, { take: p.take, strength: 0 }, makeOf(now, now.fixedPitch, 0, full), makeOf(now, now.aspects.pitch, 0, 0), null, now)) continue;
     } else if (size >= 15 && !said.some((x) => x.kind === 'strength') && ((last.choice === 'a' && last.a.strength === 1) || (last.choice === 'b' && last.b.strength === 1))) {
       const half = (now.fixedPitch + now.aspects.pitch) / 2;
@@ -144,7 +144,10 @@ export function questionsOf(input: {
     const cut = input.cuts?.find((c) => c.at > p.from - 0.6 && c.at < p.to);
     if (cut !== undefined && p.lock === null) add(p, 'cut', { take: p.take, cut: cut.at }, { take: p.take, cut: cut.to }, makeOf(now, now.aspects.pitch, 0, 0), makeOf(now, now.aspects.pitch, 0, 0), 0.5, now);
   }
-  return out.sort((a, b) => b.gain - a.gain);
+  /* A correction is much the same question everywhere: a few answers say what this singer likes. */
+  const amount = (kind: QuestionKind): boolean => kind === 'edit' || kind === 'strength';
+  let left = REGIE.editQuestions - Object.values(review.answers).filter((x) => amount(x.kind)).length;
+  return out.sort((a, b) => b.gain - a.gain).filter((q) => !amount(q.kind) || (left -= 1) >= 0);
 }
 
 /** The versions as they are played: a random one first (`flip`: b is called 1). */

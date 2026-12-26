@@ -44,6 +44,8 @@ export const REGIE = {
   /** A note without a finding still counts this much. */
   baseSuspicion: 0.06,
 
+  /** So many questions about corrections per voice (as sung or corrected, light or full); then what was learned decides. */
+  editQuestions: 4,
   /** Questions: in one sitting, rounds per place, the least difference one can hear (JND units, `questions.ts`). */
   sitting: 12,
   rounds: 3,

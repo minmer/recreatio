@@ -88,6 +88,17 @@ export function planTake(req: TakeRequest): TakePlan {
   };
 }
 
+/**
+ * A RETAKE OF ONE PLACE (the control room, documentation/CANTORIUM.md): the music from `preRollS` before it, the recording from `marginS`
+ * before `from` to `marginS` after `to` — both as SESSION times of the recorded sound, so the measured latency is added to when the
+ * capture starts and stops, and the take's first sample lies exactly at `from − marginS`.
+ */
+export function planRetake(o: { readonly from: number; readonly to: number; readonly end: number; readonly preRollS: number; readonly countInS: number; readonly marginS: number; readonly latencyS: number }): TakePlan {
+  const p = planTake({ from: o.from, to: o.to, end: Math.max(o.end, o.to), preRollS: o.preRollS, countInS: o.countInS, tailS: o.marginS });
+  const recordFrom = Math.max(0, p.lead + p.preRollS - o.marginS + o.latencyS);
+  return { ...p, recordFrom, recordTo: p.recordTo === null ? null : p.recordTo + o.latencyS };
+}
+
 /** Session time at transport time τ (and the cycle pass, 0 without a cycle). */
 export function sessionAt(plan: TakePlan, tau: number): { readonly session: number; readonly pass: number } {
   const linear = plan.playFrom + (tau - plan.lead);

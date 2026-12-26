@@ -14,7 +14,12 @@
       "other": "“@@{handle}”: {count} references that bind could not be looked up with this access (e.g. {where}: {ref}). The app looks them up when the file is imported."
     },
     "readOnly": "Settings: {keys} only say where this world comes from and whose addition it is. An import changes nothing of that; it is done in the app (Set up → Settings).",
-    "groupsMax": "A world can belong to at most {max} groups; the rest of the list in the file is left out."
+    "groupsMax": "A world can belong to at most {max} groups; the rest of the list in the file is left out.",
+    "sharedStays": "“{name}” stays among the sources, although the file does not name it: the kinds, templates and topics this world shares with others lie there.",
+    "livesThere": {
+      "one": "“{name}” went to the world “{home}” when this one was divided. This file would make it a second time here, and nobody would have won it. Leave it out here and import it there.",
+      "other": "{count} towers (e.g. “{name}”) went to the world “{home}” when this one was divided. This file would make them a second time here, and nobody would have won them. Leave them out here and import them there."
+    }
   },
   "check": {
     "missing": {

@@ -269,7 +269,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   const view = (bad.warnings ?? []).filter((w) => /^Map(:| hints)/.test(w));
   check('import check: an unknown "@name" deep in the regions — named with its exact path', view.some((w) => w.includes('"@rx/nie-ma" at mapHints.regions[1].regions[1].towers[4] is not a tower')), true);
   /* Round 4: stories[].of names a route — an episode or a class session (one route kind). */
-  check('import check: a story whose "of" names a worksheet — wrong kind, with its path', view.some((w) => w.includes('at mapHints.stories[0].of is not a route (an episode or a class session)')), true);
+  check('import check: a story whose "of" names a worksheet — wrong kind, with its path', view.some((w) => w.includes('at mapHints.stories[0].of is not a route (a story or a class session)')), true);
   check('import check: an unreadable open rule — named', view.some((w) => w.includes('the value sometimes of "open" in "mapHints.labs[0]"')), true);
   check('import check: no generic "field missing" warning for mapHints (the map warning says it)', (bad.warnings ?? []).some((w) => /mapHints/.test(w) && !/^Map(:| hints)/.test(w)), false);
 
@@ -281,7 +281,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
     worksheets: [...example.worksheets, { ref: '@rx/ark/pusty', name: 'Puste laboratorium', phases: [{ id: 'p1', name: 'Nic', tasks: [{ id: 't1', title: 'Nic', text: 'Bez wież.' }] }] }]
   })).warnings ?? [];
   check('import check: a region listed BEFORE the one it builds on is not reported (2026-12-19: no region order)', lw.some((w) => /later region|in a circle/.test(w)), false);
-  check('import check: an episode without towers and a lab without a place are named', [lw.some((w) => w.includes('episode "Pusty odcinek" links no tower')), lw.some((w) => w.includes('lab "Puste laboratorium" links no tower'))], [true, true]);
+  check('import check: an episode without towers and a lab without a place are named', [lw.some((w) => w.includes('story "Pusty odcinek" links no tower')), lw.some((w) => w.includes('lab "Puste laboratorium" links no tower'))], [true, true]);
   /* 2026-12-18 — the world model's settings (ranks, helpers, figures): read by `readModelSettings`, said with their path; unresolved "@name" by the generic warning. */
   const model = {
     ranks: { thresholds: [25, 60, 90], names: { pl: ['Rekrut', 'Łącznik', 'Żołnierz', 'Dowódca'] }, graceDays: 7, core: ['@rx/ph'] },

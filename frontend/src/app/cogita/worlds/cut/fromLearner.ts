@@ -25,7 +25,7 @@ import { effectiveWorldFor } from '../../worldmap/wmReview';
 import { baseWorldOf } from '../heightMap';
 import { nameKey } from '../heightRead';
 import { farIds, readBefore, readFrom, type BeforeCut, type From } from './before';
-import { GONE, growsOnly, heldBack, offKey, withFrom } from './from';
+import { GONE, growsOnly, heldBack, offKey, unitsIn, withFrom } from './from';
 
 const NOTHING: ReadonlyMap<string, Progress> = new Map();
 const refused = (e: WorkspaceError | null): boolean => [403, 404, 410].includes((e as { readonly status?: number } | null)?.status ?? 0);
@@ -81,7 +81,7 @@ class FromWorlds implements Brings {
   readonly view = (mine: Progress): Progress => {
     const origin = originOf(this.lib), others = this.now(), s = this.shown;
     if (s !== null && s.of === mine && s.with === others && s.from === origin.from && s.revision === this.lib.revision) return s.made;
-    const made = withFrom(mine, { libraryId: this.lib.libraryId, from: origin.from, others, has: hasOf(this.lib) });
+    const made = withFrom(mine, { libraryId: this.lib.libraryId, from: origin.from, others, has: hasOf(this.lib), before: origin.before, ...unitsIn(this.lib) });
     this.shown = { of: mine, with: others, from: origin.from, revision: this.lib.revision, made };
     return made;
   };
@@ -152,7 +152,7 @@ export async function heldOf(libs: readonly CogitaLibrary[], holder: Holder): Pr
  * yet is there with what he brings.
  */
 export async function areaProgressOf(lib: CogitaLibrary, areaId: string, intake: Uint8Array | null, keyOf?: Parameters<typeof areaProgress>[3]): Promise<LearnerProgress[]> {
-  const { from, others } = originOf(lib), has = hasOf(lib);
+  const { from, others, before: rules } = originOf(lib), has = hasOf(lib);
   const own = await areaProgress(areaId, lib.libraryId, intake, keyOf);
   if (others.length === 0 && from.length === 0) return own;
   const before = new Map(await Promise.all(others.map(async (id) => [id, new Map((await areaProgress(areaId, id, intake, keyOf)).map((p) => [p.holder, p] as const))] as const)));
@@ -161,7 +161,7 @@ export async function areaProgressOf(lib: CogitaLibrary, areaId: string, intake:
   return [...people.values()].map((p) => {
     const theirs = [...before].flatMap(([id, list]) => { const one = list.get(p.holder); return one === undefined ? [] : [[id, one] as const]; });
     return {
-      ...p, progress: withFrom(p.progress, { libraryId: lib.libraryId, from, others: new Map(theirs.map(([id, one]) => [id, one.progress] as const)), has }),
+      ...p, progress: withFrom(p.progress, { libraryId: lib.libraryId, from, others: new Map(theirs.map(([id, one]) => [id, one.progress] as const)), has, before: rules, ...unitsIn(lib) }),
       lastAt: theirs.reduce((at, [, one]) => (one.lastAt > at ? one.lastAt : at), p.lastAt)
     };
   });

@@ -1,6 +1,6 @@
 /**
- * 2026-12-25 — THE SESSION SCREEN (documentation/CANTORIUM.md "Where it lives", order §7): one frame for the three modes of a
- * session — Nagrywanie (`record/RecordMode.tsx`), Edycja (`edit/EditMode.tsx`) and Miks (`mix/MixMode.tsx`), each loaded lazily —
+ * 2026-12-25 — THE SESSION SCREEN (documentation/CANTORIUM.md "Where it lives", order §7): one frame for the modes of a
+ * session — Nagrywanie (`record/RecordMode.tsx`), Reżyserka (`regie/RegieMode.tsx`, with its own player), Edycja (`edit/EditMode.tsx`) and Miks (`mix/MixMode.tsx`), each loaded lazily —
  * with the session's head (title, work · number, the score's file and version), a warning when the Library holds a newer version of
  * the score than the one recorded against (`store/refs.ts` `onCurrentScore`, with the choice to switch), the tabs (the M4 marker),
  * the settings, and the transport bar every mode shares (`transport.ts`). On a phone the editor says calmly that it needs a
@@ -17,7 +17,7 @@ import { PageHeader } from '../../../ui/PageHeader';
 import { Marker } from '../../../ui/useMarker';
 import { detectCaps } from '../../engine/caps';
 import type { SessionDoc } from '../../store/model';
-import { attachScore, updateSession } from '../../store/sessions';
+import { attachScore, sessionTracks, updateSession } from '../../store/sessions';
 import type { OpenStudio } from '../../store/studio';
 import { errorWords } from '../errors';
 import { libraryLink, scoreFileOf, scoreIsCurrent, type ScoreFileChoice } from '../libraryScores';
@@ -29,6 +29,7 @@ import { TransportBar } from './TransportBar';
 import { transportOf, useTransport } from './transport';
 
 const RecordMode = lazy(() => import('../record/RecordMode').then((m) => ({ default: m.RecordMode })));
+const RegieMode = lazy(() => import('../regie/RegieMode').then((m) => ({ default: m.RegieMode })));
 const EditMode = lazy(() => import('../edit/EditMode').then((m) => ({ default: m.EditMode })));
 const MixMode = lazy(() => import('../mix/MixMode').then((m) => ({ default: m.MixMode })));
 
@@ -43,7 +44,9 @@ export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite
   const t = useT();
   const index = useStudioIndex(studio.store);
   const session = index.sessions.get(sessionId)?.doc ?? null;
-  const mode = modeOf(modeWord);
+  /* Without a mode in the address: the control room once something was sung, else recording. */
+  const sung = sessionTracks(studio.store, sessionId).some((x) => x.doc.takes.length > 0);
+  const mode = modeWord === undefined && sung ? 'regie' : modeOf(modeWord);
   const load = useSessionScore(studio.store, session);
   const score = load.state === 'ready' ? load.score : null;
   const timeline = useMemo(() => (session === null ? null : timelineOf(session, score)), [session, score]);
@@ -103,7 +106,7 @@ export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite
         <Marker on={mode} kind="tabs" />
       </nav>
 
-      <TransportBar tr={tr} timeline={timeline} onMetronome={onMetronome} busy={ts.recording} />
+      {mode !== 'regie' && <TransportBar tr={tr} timeline={timeline} onMetronome={onMetronome} busy={ts.recording} />}
 
       <div className="ct-mode" data-ct={`mode-${mode}`}>
         <Suspense fallback={fallback}>
@@ -120,6 +123,7 @@ function ModeBody({ mode, props, phone, scoreLoading }: { mode: SessionMode; pro
   const t = useT();
   if (scoreLoading) return <Loading shape="lab" label={t('cantorium.session.scoreLoading')} />;
   if (mode === 'edit' && phone) return <p className="wk-note ct-calm" data-ct="needs-computer">{t('cantorium.session.editNeedsComputer')}</p>;
+  if (mode === 'regie') return <RegieMode {...props} />;
   if (mode === 'edit') return <EditMode {...props} />;
   if (mode === 'mix') return <MixMode {...props} />;
   return <RecordMode {...props} />;

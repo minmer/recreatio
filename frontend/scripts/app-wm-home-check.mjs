@@ -175,11 +175,12 @@ if (findBrowser() === null) {
     for (let i = 0; i < 10; i += 1) { await b.eval('window.__rafN.n = 0'); await b.sleep(1000); if ((await b.eval('window.__rafN.n')) === 0) break; }
     await b.eval('window.__rafN.n = 0'); await b.sleep(ms); return b.eval('window.__rafN.n');
   };
-  /* a box follows its thing while the camera glides: press it once it stands still (the same place twice, 200 ms apart) */
+  /* a box follows its thing while the camera glides: press it once it stands still (the same place twice, 200 ms apart)
+     and the camera has arrived (2026-12-26: under load two software-GL frames lie further apart than that) */
   const still = async (b, sel) => {
     let was = null;
-    for (let i = 0; i < 25; i += 1) {
-      const r = await b.eval(R(sel));
+    for (let i = 0; i < 40; i += 1) {
+      const r = await b.eval(`window.__m3?.busy?.() === true`) ? null : await b.eval(R(sel));
       if (r !== null && was !== null && Math.abs(r.l - was.l) < 0.5 && Math.abs(r.t - was.t) < 0.5) return true;
       was = r;
       await b.sleep(200);

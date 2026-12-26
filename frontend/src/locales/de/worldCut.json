@@ -7,6 +7,7 @@
   "notYours": "Nur wer in dieser Welt schreiben darf, kann sie teilen.",
   "notHere": "Diese Welt gehört zu einer anderen. Teilen oder zusammenlegen lassen sich nur eigenständige Welten.",
   "needed": "Diese Welt lässt sich nicht löschen, solange es diese Welten gibt: {names}. Hier liegen frühere Antworten oder etwas, das sie gemeinsam benutzen.",
+  "sharedSource": "Gemeinsam mit den anderen Welten. Sie muss bleiben.",
   "small": "Hier gibt es noch nichts zu teilen: Diese Welt hat weniger als zwei Türme.",
   "reading": "Die Welt wird gelesen …",
   "notOffered": "Diese Seite zeigt vorerst nur, was geschehen würde. Ausführen lässt es sich noch nicht.",
@@ -149,6 +150,13 @@
       "one": "{count} Eintrag bleibt in „{world}“.",
       "other": "{count} Einträge bleiben in „{world}“."
     }
+  },
+  "limits": {
+    "title": "Was nicht von selbst mitgeht",
+    "lessons": "Eine schon geplante Live-Stunde öffnet die Welt, in der sie geplant wurde. Was von dort umgezogen ist, zeigt sie nicht. Plane sie danach neu.",
+    "seats": "Ein Lernschritt in einem Formular und der Teil einer Seite, den ein Schüler über einen Link ohne Konto öffnet, bleiben bei der Welt, die dort gewählt ist. Wähle dort die andere Welt, wenn das Geübte umgezogen ist.",
+    "pages": "Ein Teil einer Seite, der die Wiederholungen einer ganzen Welt zeigt, zeigt nur, was dann noch in dieser Welt ist. Füge die andere Welt auf der Seite hinzu.",
+    "agents": "Ein KI-Zugang für ausgewählte Sammlungen bekommt keine weiteren von selbst. Wähle dort danach die Welten neu aus."
   },
   "unknown": {
     "title": "Was sich von hier aus nicht sehen lässt",

@@ -1,0 +1,8 @@
+{
+  "fresh": {
+    "one": "{count} neuer Kontakt vom Telefon eingelesen.",
+    "other": "{count} neue Kontakte vom Telefon eingelesen."
+  },
+  "auto": "Neue Kontakte vom Telefon automatisch einlesen.",
+  "autoHint": "Die App sieht beim Öffnen und im Hintergrund nach. Hier gelöschte Kontakte kommen nicht zurück."
+}

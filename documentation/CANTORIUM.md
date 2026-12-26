@@ -52,7 +52,8 @@ Moving entries works only studio → studio (`Library.MayMove`). Studio rows nev
 | `track` | one voice: a score voice or an extra (double, VP, harmony not in the score) | role (lead, harmony, bass, vp, double, extra), score voice, voice profile, guide (for doubles: track/take, tightness, endings, consonants), take lanes, comp, tier, hard tuning |
 | `take` | one recording | the raw FLAC (sealed file), sample rate, length, bit depth, session time of the first sample, latency and drift taken off, device profile, peak/clipped, the analysis cache (sealed file + algorithm version), **the edit list**, accepted/rejected suggestions, bleed result, finished renders (sealed files, a cache) |
 | `mix` | the session's mix | one chain per track, the bus |
-| `voice` | a singer's voice profile | range, vibrato statistics, tendencies, preferred macro strengths |
+| `voice` | a singer's voice profile | range, vibrato statistics, tendencies, preferred macro strengths, what the singer's answers taught (comparisons, reaction times) |
+| `review` | the control room of one track | marks, answers, locks, the retake list, the pace, a summary for the assistant, the steps Undo takes back |
 
 Types: `cantorium/store/model.ts`. Files: takes as FLAC 24-bit (`audio/flac`, sealed in pieces up to 500 MB), analysis caches
 and renders as sealed files. What the service sees: ciphertext, sizes, times. Nothing else — no audio, no score, no names,
@@ -73,7 +74,8 @@ stems as `part` per voice); Cogita can then use the recording like any other.
 **MCP.** A studio can be part of an AI link (Account → AI access). Its snapshot carries the brief `studio`
 (`cantorium/links/aiBrief.ts`, built by `aiStudio.ts`, loaded only when a link holds a studio): per session the score and the
 tracks, and per note bar, beat, syllable, written pitch, the deviation in ct and ms, what was corrected and by how much, the
-decisions and the open suggestions. The assistant reads it with `get_cantorium_sessions` (`backend/Api/Library/AiMcp.Studio.cs`,
+decisions and the open suggestions; and from the control room (`links/aiRegie.ts`) the state per phrase, the open questions, the
+marks with their chips, the places to sing again with reasons, and what was decided. The assistant reads it with `get_cantorium_sessions` (`backend/Api/Library/AiMcp.Studio.cs`,
 [MCP.md](MCP.md) "Cantorium"). Never audio, file ids or singers' names.
 
 ## Recording (engine)
@@ -201,6 +203,66 @@ The take on screen is analysed first; leaving the editor lets the running analys
 Opening a take with corrections starts its final render at once, and the other takes that play are fetched in final quality
 before Play is pressed.
 
+## Control room
+
+„Reżyserka" (de „Regie", en "Control room"; `ui/regie/`, 2026-12-26) is the first screen of a session in which something was
+sung. It answers one question, *what next?*, and works like a recording producer: it puts the best version together, plays it,
+notes what the singer marks, asks short questions, and says what to sing again and how. The editor stays for detailed work.
+Address: `…/<session>/rezyserka/<voice>/<odsluch|uwagi|pytania|powtorki>`.
+
+**The order of repair** for a weak place: leave it → another take of the phrase → another take of a part of it (only with a
+clean cut) → a small correction (at most 35 ct, 3 dB, never timing) → sing it again. What the singer decided is never touched
+by an automatic step.
+
+**Which take** (`dsp/takes.ts` `planComp`, `factsOf`): every phrase of every take has two values, *as sung* and *after a gentle
+correction*, and the cost of that correction; the choice uses the second minus the cost, so a clean phrase 14 ct flat beats a
+clipped one in tune. The best complete take of a section is its base; leaving it costs. The path over all phrases is found by
+dynamic programming with a cost per change of take: the jump in level, pitch and spectrum at the cut, how far the two takes
+differ in tone and room, and the place of the cut (silence, before a stop consonant, beside a breath, in a noisy consonant;
+never inside a vowel or a transition, never a doubled or halved breath). A take with 40 % or more of its notes 400 ms off or
+unsure is matched to the wrong place: it is said, offered to be matched again, and not scored. The **confidence** of a choice is
+its lead over the next best take; below 0.5 it becomes a question.
+
+**One screen after another**, all drawn from one view (`room.ts`, a class outside React):
+
+| screen | what |
+|---|---|
+| map (`HomeView`) | one tile per phrase with its words and one of five states (good, chosen by you, question open, sing again, not recorded) as colour, icon and word; one big next step; the minutes left from the singer's own pace; "enough takes" per section (4 to 8 good ones) |
+| listening pass (`ListenPass`) | space plays, **Enter or a tap on the big surface: something is wrong here**, B: beautiful, keep it; playback goes on. The press is traced back (0.2 to 2.5 s) to the likeliest note by its suspicion and the singer's own reaction time (`dsp/regie/marks.ts`) |
+| marks (`MarkCards`) | each mark as a card in a loop: the fault in one sentence, the best remedy already prepared (A now, B remedy), 1 take it, 2 another, 3 sing again, 4 leave it, ← → the wrong spot, chips. A cut or a correction of the Cantorium at that spot is suspected first |
+| questions (`QuestionCards`) | two versions, 1 and 2 in random order, equally loud (BS.1770), switching at the same place; 1, 2, 0 no difference (the more natural one), N neither. One kind of difference per question; at most 12 in a sitting, 3 rounds per place, 4 questions about corrections per voice |
+| sing again (`RetakeRoom`) | the list, joined and ordered kindly (easy places first, high ones not in a row), each with why and how; one press, then hands-free rounds: the voice from two bars before, the recording by itself, a verdict and at most one hint, a pause, again. The best round is compared once and only then put in place |
+
+**The review** (entry kind `review`, one per track, `store/review.ts`): marks, answers, locks, the retake list, the pace, the
+last summary, and up to 25 steps back. Every action is one write and one Undo; Undo restores comp, corrections, places, lists
+and what was learned exactly, and leaves alone what was changed in the editor since. A phrase whose take differs from what the
+control room last put together was changed by hand and counts as decided.
+
+**Learning** (`dsp/regie/prefs.ts`): a logistic (Bradley–Terry) model on the differences of the compared versions (pitch, timing,
+stability, tone, cuts, corrections), pulled towards the defaults, kept in the singer's voice profile. It shifts the weights of
+later choices and the strength of corrections, is shown in words, and can be forgotten. It never changes a decision.
+
+Every number (reaction, limits, rounds, the 400 ms) is in `dsp/regie/constants.ts`.
+
+**Simple versions, on purpose.** A cut inside a held vowel (pitch- and phase-matched) is not built: where there is no clean cut the
+whole phrase is changed or sung again. Moving a single phrase in time is not built either (a comp segment has no shift of its
+own): a whole take can be matched again, a phrase comes from another take. The tone of a take is taken from the features the
+analysis keeps (level, room, brightness, sibilance), not from a new average spectrum. "A lower key for practice" and "only the
+rhythm" are said as advice; the link leads to the practice page. Beauty and emotion are not measured: that is what the
+questions are for.
+
+**Other tools considered, none built.** Comping in a DAW (Logic Quick Swipe, Cubase lanes, Ableton take lanes) is fast by hand
+and the model for swiping, but does not know the score. Cloud services (e.g. Wondera) would take the recordings out of the
+sealed area. Models that predict listener ratings of singing (SingMOS, SingMOS-Pro, arXiv 2510.01812) were trained mostly on
+synthetic singing and, as far as known, neither on Polish nor on choral singing; they do not judge takes here. A possible later
+experiment is an artefact alarm for corrected versions. The way out stays open: all takes of a voice and the chosen version as
+aligned WAV files (Mix → Exports).
+
+Sources of the method: comping advice from Sound on Sound, Splice and Yamaha (four to eight takes, start from the best whole
+take, where to cut, one phrase in a loop, start a few lines earlier); pairwise listening (Webb and Picinali 2025, arXiv
+2508.17840); robust sorting from comparisons (Maystre and Grossglauser); equal loudness in A/B (MeterPlugs); the join cost of
+unit-selection synthesis (Vepa and King 2005).
+
 ## Rendering tiers
 
 | tier | how | used for |
@@ -223,7 +285,8 @@ Loudness after ITU-R BS.1770-4 / EBU R128. Exports: **demo** −14 LUFS / −1 d
 normalisation. Vocal percussion: hit classification (kick, snare, hat), grid timing as time edits, transient shaper, kick
 enhancement. Bass: a sub-octave layer that follows the bass line.
 
-Exports: takes dry or processed as WAV or FLAC (24-bit / 48 kHz), stems, the mix as WAV and MP3, corrected notes as MIDI, the
+Exports: takes dry or processed as WAV or FLAC (24-bit / 48 kHz), **all takes of a voice as sung with the chosen version as a
+ZIP of WAV files that begin together** (`ui/exports/aligned.ts`, at the takes' own rate, sample for sample), stems, the mix as WAV and MP3, corrected notes as MIDI, the
 deviation report as CSV and as a printable page (PDF through the browser's print).
 
 ## Models and licences
@@ -270,7 +333,8 @@ also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`
 ## Checks and benchmarks
 
 - `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align` (with the placement of
-  a take placed 70 ms late as a whole: found, sure, no per-note correction, right after the move), `suggest`, `render`,
+  a take placed 70 ms late as a whole: found, sure, no per-note correction, right after the move), `suggest`, `regie` (the
+  control room: choice, marks, questions, retakes, learning, locks, Undo, the round to the sample, the aligned export), `render`,
   `world`, `codec`, `mix`, `engine`, `hearing` (what the singer hears: presets, levels, the real headphone sources per preset on
   the quartet, time labels), `models`, `models-account` (the account copies: install from file incl. the runtime and
   its package, load order, sealed round trip and resume, duplicates, NC switch, phones, the 20 MB question; in Edge SwiftF0 from
@@ -278,7 +342,8 @@ also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`
   properties shared with no other part — the Cogita contest also uses `ct-`), `browser`, `perf`; part of `npm run app:check`
   (run alone, like the other long checks). Every row is written to `scripts/cantorium/last-results.json` on a full run. Rows listed in
   `scripts/cantorium/gaps.json` print `GAP` (measured, not met, reason given) and do not fail.
-- `browser` runs every drive in `scripts/cantorium/browser/*.mjs` in headless Edge (engine, models, the screens);
+- `browser` runs every drive in `scripts/cantorium/browser/*.mjs` in headless Edge (engine, models, the screens; `ui-regie.mjs` goes the whole way of the control room: three takes, two marks, the questions, one
+  place sung again into a simulated microphone, finished);
   `browser/e2e-app.mjs` drives the real app against a local API and database and runs only with `CANTORIUM_E2E=1`.
 - `node scripts/app-json-cantorium-check.mjs` — the session JSON/ZIP round trip (the `store` area), beside the other
   `app-json-*` checks.
@@ -425,3 +490,18 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
     runs by itself — choosing takes and accepting corrections are each one press, with one Undo; the batch takes only
     suggestions that are clear, surely measured (≥ 50 %) and heard; the scores and the choice of takes are unchanged, only
     explained. On a phone the overview joins the suggestions.
+50. **The control room is the first screen** once something was sung (order "Regie", 2026-12-26); the recording tab stays first for
+    an empty session. It has its own player, so the transport bar is not shown there.
+51. **The Cantorium puts the voice together only when told to** (one press, one Undo), although the order lets sure choices be
+    made silently: nothing that changes the sound runs by itself (decision 49). A take recorded later makes "put together" the
+    next step again; takes of the retake room do not, they were compared one by one.
+52. **An answer settles its phrase and nothing else**: all other phrases stay exactly as they are, "no difference" settles it too.
+    What was learned reaches other phrases only when the voice is put together again.
+53. **Four questions about corrections per voice** (as sung or corrected, light or full). Otherwise nearly every phrase asks the same
+    question about the singer's taste. A phrase settled on a mark card is not asked about.
+54. **A correction costs more than one clean patch** (12 points for a full 35 ct note), so that another take comes before a correction.
+55. **"Cannot be made out" instead of "missing"**: a note far beside the written one is not matched at all, and the Cantorium cannot
+    tell whether it was left out or sung wrong. It says only what it knows.
+56. **What was learned lives in one nameless profile per studio** unless the voice names one: the owner sings every voice.
+57. **Steps back are not exported**: a session file carries marks, answers, locks and the list, not the history of Undo.
+58. **One commit per phase**, as this order asks (an exception to decision 27); only the files of the Cantorium, never pushed.

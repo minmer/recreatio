@@ -14,7 +14,8 @@
  * another device, too: 'planned' → a new plan with the same ids (`replan`), 'moved' → `finish`. Everything may be done twice.
  *   · The answer to the commit is lost: the old base is read again; its record says whether it happened. Sent once more, the service refuses
  *     (`stale`): nothing can happen twice.
- *   · Somebody changed an entry since: `CutStopped('stale')`, nothing has moved; the screen shows the plan anew.
+ *   · Somebody changed an entry since: `CutStopped('stale')`, nothing has moved; the screen shows the plan anew. So does a NEW entry the plan
+ *     does not know (a remark of a learner, a question to a tower that goes): it would be left behind. Looked for right before the commit.
  *   · `giveUp`: only while nothing has moved. The record goes first, and with it every commit that is still on its way; then the empty bases.
  * The old base is never deleted: the answers given in it are read from there (`from.ts`).
  * Checked in a drive through the real service (26 December 2026: stopped after every step, on two devices, with lost answers); the plan and the
@@ -128,6 +129,11 @@ export async function carryOut(plan: CutPlanned, w: RunWith): Promise<void> {
     await createLibraryAs(w.ring, store.areaId, b.id, b.name, 'knowledge').catch((e: unknown) => { if (statusOf(e) !== 409) throw e; });
     step('make', i + 1, plan.newBases.length);
   }
+
+  await freshen([store, ...(w.other === undefined ? [] : [w.other.store])]);
+  const left = plan.what === 'cut' ? store.all().filter((e) => !plan.homes.has(e.id)) : w.other!.store.all().filter((e) => !plan.read.has(e.id));
+  const unread = left.filter((e) => e.id !== plan.record.id && e.kind !== 'importlog' && e.kind !== 'worldmap' && !COMPUTED_KINDS.has(e.kind)).length;
+  if (unread > 0) throw new CutStopped('stale', unread);
 
   /* -- 4. One commit -- */
   const send = () => moveTogether(plan.moves, parts, (n, of) => step('send', n, of + 1));

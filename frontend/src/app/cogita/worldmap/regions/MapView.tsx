@@ -61,7 +61,7 @@ import { sceneOf, type Scene } from '../wmScene';
 import { dueOf, readyNow } from '../wmViews';
 import type { WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
-import { attackableIn, chapterHomes, chaptersOf, chapterTower, chapterWrites, FADING_OFFER_KEY, LAB_STAGES, nextStepInputOf, nextStepOf, offerDayOf, rankNameKey, ROOT, storyEndingWaits, wholeOf, type Chapter, type Goal, type NextStep } from '../model';
+import { attackableIn, chapterHomes, chaptersOf, chapterStepOf, chapterWrites, FADING_OFFER_KEY, LAB_STAGES, needsMet, nextStepInputOf, nextStepOf, offerDayOf, rankNameKey, ROOT, storyEndingWaits, wholeOf, type Chapter, type Goal, type NextStep } from '../model';
 import { ChallengeMoment, ChallengeRun, toneIn, type MapMoment, type MomentEnd, type PlayMode, type RunLearner } from '../play/ChallengeRun';
 import { WARN_BEFORE, type TowerCircle } from '../model/towers';
 import { useDuelFit } from '../play/duelFit';
@@ -702,10 +702,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const offerKey = FADING_OFFER_KEY(p.tour?.seenKey ?? 'map');
   const [fadingDay] = useState(() => { try { return Number(window.localStorage.getItem(offerKey) ?? '0'); } catch { return 0; } });
   const markFading = () => { try { window.localStorage.setItem(offerKey, String(offerDayOf(Date.now()))); } catch { /* private mode: offered again */ } };
-  const next = useMemo((): NextStep | null => (chapters === null || mdl === null || mdl.world === null || mst === null || !p.canLearn ? null : nextStepOf(nextStepInputOf({
+  const nextIn = useMemo(() => (chapters === null || mdl === null || mdl.world === null || mst === null || !p.canLearn ? null : nextStepInputOf({
     mdl: { world: mdl.world, state: mst, now: mdl.now, training: (k) => mdl.training(k) }, chapters, stories: layers.stories, labs: layers.labs, labStages: p.labStages ?? null,
     path: p.lastPath ?? null, tasks: p.tasks ?? null, fadingDay, goal: p.learnGoal ?? null, at
-  }))), [chapters, mdl, mst, p.canLearn, p.tasks, layers, at, fadingDay, p.labStages, p.lastPath, p.learnGoal]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [chapters, mdl, mst, p.canLearn, p.tasks, layers, at, fadingDay, p.labStages, p.lastPath, p.learnGoal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const next = useMemo((): NextStep | null => (nextIn === null ? null : nextStepOf(nextIn)), [nextIn]);
   /** Whether the learner's progress is known here at all (no model: the map says nothing about what is next, never "all done"). */
   const nextKnown = chapters !== null && mdl !== null && mdl.world !== null && mst !== null && p.canLearn;
   /** §8.1 — the ending of a chapter's story waits for its towers and its laboratory (null: it does not wait). */
@@ -2449,7 +2450,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       case 'choose': return { key, reason: t('cogitaRegions.next.choose'), time: null, go: null, select: openStart };
       default: {
         const st = n.step;
+        /* 2026-12-26 — the thing itself is still closed: the tower that opens it, or the region where one sees what it waits for (`learnNext/nextWords.ts` says the same). */
+        const thingName = (id: string) => (layers.stories.some((x) => x.id === id) ? storyName(id) : itemName(id));
+        if (n.waits !== undefined) return { key, reason: t('cogitaNext.waits', { thing: thingName(n.waits) }), time: null, go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+        if (n.opens !== undefined && n.tower !== undefined) return towerThing(n.tower, t('cogitaNext.opens', { thing: thingName(n.opens), name: short(n.tower) }));
         if (st.kind === 'towers') {
+          if (n.tower !== undefined && mdl?.world != null && mst !== null && mdl.world.towers.has(n.tower) && !needsMet(mdl.world, mst, n.tower)) return towerThing(n.tower, t('cogitaNext.waits', { thing: short(n.tower) }));
           if (n.tower !== undefined) return towerThing(n.tower, t('cogitaRegions.next.towers', { region: playName(n.region), name: short(n.tower) }));
           return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), time: null, go: canPlay && p.canLearn ? { key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), run: () => regionTrain(n.region) } : null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
         }
@@ -2467,13 +2473,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const reasonLine = (key: string): string | null => (isNext(key) && nt !== null ? (nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`) : null);
   const nextGo = (key: string): BoxBtn[] => (isNext(key) && nt?.go != null ? [nt.go] : []);
   /** The first existing step of a region (the house's „Begin" and its choice). */
-  const beginRegion = (k: string, guard = 0) => {
-    const c = chapters?.get(k);
-    const s = c?.steps.find((x) => x.state === 'now');
-    if (c === undefined || s === undefined || mdl === null || mdl.world === null || mst === null) { if (map.nodes.has(k)) goTo(k, true); return; }
-    if (s.kind === 'towers' && s.parts !== undefined && s.parts.length > 0 && guard < 8) { beginRegion(s.parts[0]!, guard + 1); return; }
-    const tw = s.kind === 'towers' ? chapterTower({ world: mdl.world, state: mst, training: (r) => mdl.training(r)?.towers ?? [] }, k, s) : undefined;
-    const th = thingOfNext({ kind: 'chapter', region: k, step: s, ...(tw === undefined ? {} : { tower: tw }) });
+  const beginRegion = (k: string) => {
+    /* 2026-12-26 — the same rule as the world's next step (`chapterStepOf`): never a story or a laboratory that is still closed. */
+    const step = nextIn === null ? null : chapterStepOf(nextIn, k);
+    if (step === null) { if (map.nodes.has(k)) goTo(k, true); return; }
+    const th = thingOfNext(step);
     setStartPanel(false);
     if (th?.go != null) th.go.run(); else th?.select();
   };
@@ -3029,6 +3033,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       case 'start': return t('cogitaRegions.invite.start');
       case 'teacher': return t('cogitaRegions.invite.teacher');
       case 'resumeStory': return t('cogitaRegions.invite.resumeStory');
+      case 'resumePath': return t('cogitaRegions.invite.resumePath');
       case 'resumeLab': return t('cogitaRegions.invite.resumeLab');
       case 'fading': return t('cogitaRegions.invite.fading');
       case 'tower': return t('cogitaRegions.invite.tower');

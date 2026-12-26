@@ -11,6 +11,7 @@
  *   #/workspace/sms/archiwum        das Archiv: wie viel, „Archiwizuj teraz", lesen
  *   #/workspace/sms/pliki           Pliki przez link (0117)
  *   #/workspace/sms/numery          die eigenen Nummern und Gruppen mit eigener Nummer
+ *   #/workspace/sms/wysylka         was nicht hinausging, Geplantes, die Wysyłki (`Outgoing.tsx`, 2026-12-26)
  * </code>
  *
  * 2026-10-19 — AUSSEHEN WIE DIE ROZMOWY (`smsChat.tsx`): Liste, Kopf, Blasen und Feld
@@ -19,9 +20,10 @@
  * wyciszyć, zablokować (Spam), usunąć, der Kontakt.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Avatar, cls, Icon, listTime, PopMenu, useButtonMenu, type MenuItem } from '../chat/ChatKit';
+import { setToAnswer, toAnswer, useToAnswer } from './answerLater';
 import { useCrumbs } from '../shell/crumbTrail';
 import { viewPath, hashQuery } from '../routes';
 import { rich, t, useT } from '../core/i18n';
@@ -35,12 +37,17 @@ import { useBarHeight } from '../ui/useBarHeight';
 import { ARCHIVE_PREF, readSettings, saveSettings, type ArchiveSettings } from './archiveSettings';
 import { Composer } from './Composer';
 import { contactMatches, phoneLabelText, type Contact } from './contactStore';
+import { Connections } from './Connections';
 import { chooseLine, contactsOf, lineKeyOf, lineName, useContactIndex, useLineRules, usePhoneLines, whyIcon, whyText, type LineChoice } from './lines';
 import { LinesView } from './LinesView';
-import { Phone, pluginSource, type NativeThread, type PhoneStatus, type ScheduledEntry, type ThreadPage } from './native';
+import { placeQuery, useListPlace } from './listPlace';
+import { Phone, pluginSource, type NativeMessage, type NativeThread, type PhoneStatus, type ScheduledEntry, type ThreadPage } from './native';
 import { avatarIcon, phoneKey, phoneShown } from './numbers';
+import { OUTGOING, useUnsentList } from './outgoingState';
+import { OutgoingBar, OutgoingView } from './Outgoing';
 import { openArea } from './phoneContext';
 import { archiveNow } from './phoneJobs';
+import { usePress } from './reading';
 import { SharesView } from './Shares';
 import { conversationKey, dropConversation } from './smsArchive';
 import { SmsArchiveView } from './SmsArchiveView';
@@ -48,6 +55,7 @@ import { ArchiveMark, BlockDialog, ForwardButton, LineChip, MuteDialog, PlannedR
 import { draftOf } from './smsDrafts';
 import { itemOf, nameOf } from './smsItems';
 import { aheadWhen, around, barStyle, conversationMatches, isMode, SEARCH, type SearchMode } from './smsShared';
+import { UNSENT_AGE } from './unsent';
 import './phone.css';
 import { phoneHere } from './here';
 import { personRef } from '../people/refs';
@@ -63,6 +71,7 @@ export function SmsApp({ who, trail }: { who: Who | null; trail: readonly string
   if (who === null) {
     if (step === undefined) return <Threads who={null} />;
     if (step === 'nowa') return <Compose who={null} />;
+    if (step === OUTGOING) return <OutgoingView trail={trail.slice(1)} />;
     return <Thread key={step} threadId={step} who={null} />;
   }
   /* Pliki przez link (0117) — auf dem Telefon und im Browser. */
@@ -70,6 +79,7 @@ export function SmsApp({ who, trail }: { who: Who | null; trail: readonly string
   if (!phoneHere()) return <SmsArchiveView who={who} trail={trail} />;
   if (step === undefined) return <Threads who={who} />;
   if (step === 'nowa') return <Compose who={who} />;
+  if (step === OUTGOING) return <OutgoingView trail={trail.slice(1)} />;
   if (step === 'numery') return <LinesView who={who} />;
   if (step === 'archiwum') return <SmsArchiveView who={who} trail={trail.slice(1)} />;
   return <Thread key={step} threadId={step} who={who} />;
@@ -229,9 +239,6 @@ const titleOf = (th: NativeThread): string =>
 
 type SearchHit = Awaited<ReturnType<typeof Phone.search>>['hits'][number];
 
-/** Nicht gesendet — älter als das: was jünger ist, ist vielleicht noch unterwegs (2026-10-26). */
-const UNSENT_AGE = 10 * 60_000;
-
 /** Die nicht gesendeten (in einem Gespräch oder überall) löschen — nach einer Frage. `true`: gelöscht. */
 async function dropUnsent(count: number, threadId?: string): Promise<boolean> {
   const sure = await ask({
@@ -265,16 +272,31 @@ function useUnsent(threadId?: string): [number, () => void] {
   return [count, useCallback(() => setTick((n) => n + 1), [])];
 }
 
+/** Eine Zeile, die sich lange drücken lässt (rechte Maustaste): „später antworten" an oder ab. */
+function PressRow({ id, onLong, children }: { id: string; onLong: () => void; children: ReactNode }) {
+  const press = usePress(onLong, () => undefined);
+  return <li data-row={id} {...press}>{children}</li>;
+}
+
+/** Das Zeichen „später antworten" setzen oder nehmen — mit einem Weg zurück, denn lange drücken geschieht auch aus Versehen. */
+function switchAnswer(threadId: string): void {
+  const on = !toAnswer(threadId);
+  setToAnswer(threadId, on);
+  toast(t(on ? 'phoneSend.answer.marked' : 'phoneSend.answer.cleared'), { action: { label: t('phoneSend.answer.undo'), run: () => setToAnswer(threadId, !on) } });
+}
+
 function Threads({ who }: { who: Who | null }) {
   const t = useT();
   const [threads, setThreads] = useState<readonly NativeThread[] | null>(threadsSeen);
   const [failed, setFailed] = useState<string | null>(null);
   const [unsent, refreshUnsent] = useUnsent();
+  const outgoing = useUnsentList();
+  const answer = useToAnswer();
   const [status, refreshStatus] = useStatus();
   const [muted, refreshMutes] = useMutes();
   const [modeText, setModeText] = useRemembered('sms.search', 'osoby');
   const mode: SearchMode = isMode(modeText) ? modeText : 'osoby';
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => placeQuery('threads'));
   const [hits, setHits] = useState<readonly SearchHit[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -296,7 +318,7 @@ function Threads({ who }: { who: Who | null }) {
     }
   }, [t]);
   useEffect(() => { void load(); }, [load]);
-  useChanged(() => { void load(); refreshMutes(); refreshUnsent(); });
+  useChanged(() => { void load(); refreshMutes(); refreshUnsent(); outgoing.reload(); });
 
   /* Welche Karte jedes Gespräch nimmt — nur, was nicht die des Telefons ist, steht in der Zeile (mit dem Zeichen, warum). */
   const lineOf = useMemo(() => {
@@ -344,6 +366,21 @@ function Threads({ who }: { who: Who | null }) {
   const byId = useMemo(() => new Map((threads ?? []).map((th) => [th.threadId, th])), [threads]);
 
   /*
+   * 2026-12-26 — OBEN STEHT, WAS NOCH OFFEN IST: zuerst „później odpowiedzieć", dann, was geschrieben und nicht
+   * gesendet ist. Beim Suchen nicht: dann zählt nur, was passt.
+   */
+  const open = q !== '' ? [] : [
+    ...shown.filter((th) => answer[th.threadId] !== undefined),
+    ...shown.filter((th) => answer[th.threadId] === undefined && draftOf(`thread:${th.threadId}`) !== null)
+  ];
+  const rest = open.length === 0 ? shown : shown.filter((th) => !open.includes(th));
+  const newDraft = q === '' ? draftOf('new') : null;
+
+  /* Zurück aus einem Gespräch: dieselbe Stelle, dieselbe Suche (`listPlace.ts`). */
+  const inText = mode === 'tresc' && q.length >= 2;
+  const place = useListPlace('threads', query, inText ? hits !== null : threads !== null, inText ? hits : threads);
+
+  /*
    * SPRAWDŹ: SMS holt man nicht ab — das Netz bringt sie, und diese App schreibt sie auf. Neu
    * gelesen wird alles, angekündigte MMS werden noch einmal geladen, und es kommt zur Sprache,
    * was Nachrichten wegnehmen kann (eine andere SMS-App, Czat in Google Messages).
@@ -373,10 +410,11 @@ function Threads({ who }: { who: Who | null }) {
     { label: account(t('phoneSms.menu.archive')), icon: 'archive', disabled: who === null, onSelect: () => { window.location.hash = viewPath('sms', 'archiwum'); } },
     { label: account(t('phoneShare.view.title')), icon: 'link', disabled: who === null, onSelect: () => { window.location.hash = viewPath('sms', 'pliki'); } },
     { label: account(t('phoneLines.title')), icon: 'phone', disabled: who === null, onSelect: () => { window.location.hash = viewPath('sms', 'numery'); } },
+    { label: t('phoneSend.title'), icon: 'send', onSelect: () => { window.location.hash = viewPath('sms', OUTGOING); } },
     { label: t('phoneSms.blocked.title'), icon: 'ban', onSelect: () => setBlockedOpen(true) },
     ...(unsent > 0 ? [{
       label: t('phoneSms.menu.dropUnsent', { count: unsent }), icon: 'trash' as const, danger: true,
-      onSelect: () => void dropUnsent(unsent).then((done) => { if (done) { refreshUnsent(); void load(); } })
+      onSelect: () => void dropUnsent(unsent).then((done) => { if (done) { refreshUnsent(); outgoing.reload(); void load(); } })
     }] : [])
   ];
 
@@ -386,8 +424,9 @@ function Threads({ who }: { who: Who | null }) {
     /* 2026-11-09 — was im Feld liegen blieb, steht statt der letzten Nachricht da. */
     const draft = draftOf(`thread:${th.threadId}`);
     return (
-      <li key={th.threadId}>
-        <a className={cls('ch-item', th.unread > 0 && 'is-unread')} href={viewPath('sms', th.threadId)}>
+      <PressRow key={th.threadId} id={th.threadId} onLong={() => switchAnswer(th.threadId)}>
+        <a className={cls('ch-item', th.unread > 0 && 'is-unread', place.opened === th.threadId && 'ph-was-open')} href={viewPath('sms', th.threadId)}
+          onClick={() => place.open(th.threadId)}>
           <Avatar seed={th.addresses.map(phoneKey).join(',') || th.threadId} name={title} icon={avatarIcon(title, th.addresses.length)} />
           <span className="ch-item-main">
             <span className="ch-item-top">
@@ -403,17 +442,18 @@ function Threads({ who }: { who: Who | null }) {
                   <Icon name={whyIcon(line.choice.why)} />{line.name}
                 </span>
               )}
+              {answer[th.threadId] !== undefined && <span className="ph-item-answer"><Icon name="reply" />{t('phoneSend.answer.tag')}</span>}
               {muted[th.threadId] !== undefined && <span className="ch-item-muted"><Icon name="bell-off" label={t('phoneChat.head.muted')} /></span>}
               {th.unread > 0 && <span className="ch-badge" aria-label={t('phoneSms.list.unread', { count: th.unread })}>{th.unread}</span>}
             </span>
           </span>
         </a>
-      </li>
+      </PressRow>
     );
   };
 
   return (
-    <div className="ph-chats" style={barStyle(top)}>
+    <div className="ph-chats" style={barStyle(top)} ref={place.list}>
       <PageHeader title={t('phoneSms.title')} />
       {status !== null && <Setup status={status} onChanged={refreshStatus} />}
       <div className="ph-bar" role="search">
@@ -425,7 +465,7 @@ function Threads({ who }: { who: Who | null }) {
           <input type="search" value={query} placeholder={SEARCH[mode].placeholder} aria-label={SEARCH[mode].placeholder}
             inputMode={mode === 'numery' ? 'tel' : 'search'} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <a className="ch-icon-btn ph-bar-new" href={viewPath('sms', 'nowa')} aria-label={t('phoneSms.newMessage')} title={t('phoneSms.newMessage')}><Icon name="compose" /></a>
+        <a className="ch-icon-btn ph-bar-new" href={viewPath('sms', 'nowa')} onClick={() => place.open('')} aria-label={t('phoneSms.newMessage')} title={t('phoneSms.newMessage')}><Icon name="compose" /></a>
         <button type="button" className="ch-icon-btn" aria-label={t('phoneSms.list.more')} title={t('common.more')} aria-haspopup="menu" aria-expanded={more.open !== null}
           onClick={(e) => more.toggle(e.currentTarget)}>
           <Icon name="more" />
@@ -434,8 +474,9 @@ function Threads({ who }: { who: Who | null }) {
       </div>
       {failed !== null && <p className="ch-bar is-error" role="alert">{failed}</p>}
       {threads === null && failed === null && <Loading label={t('phoneSms.list.loading')} />}
+      {q === '' && <OutgoingBar unsent={outgoing.unsent?.length ?? 0} />}
 
-      {mode === 'tresc' && q.length >= 2 ? (
+      {inText ? (
         hits === null ? <Loading label={t('phoneSms.list.searching')} lines={2} />
           : hits.length === 0 ? <p className="wk-empty">{t('phoneSms.list.noHits')}</p>
           : (
@@ -444,8 +485,8 @@ function Threads({ who }: { who: Who | null }) {
                 const thread = byId.get(h.threadId);
                 const title = thread !== undefined ? titleOf(thread) : h.address === null ? 'MMS' : phoneShown(h.address);
                 return (
-                  <li key={h.id}>
-                    <a className="ch-item" href={viewPath('sms', h.threadId)}>
+                  <li key={h.id} data-row={h.id}>
+                    <a className={cls('ch-item', place.opened === h.id && 'ph-was-open')} href={viewPath('sms', h.threadId)} onClick={() => place.open(h.id)}>
                       <Avatar seed={h.address ?? h.threadId} name={title} icon={avatarIcon(title, thread?.addresses.length ?? 1)} />
                       <span className="ch-item-main">
                         <span className="ch-item-top">
@@ -463,7 +504,30 @@ function Threads({ who }: { who: Who | null }) {
       ) : threads !== null && (
         shown.length === 0
           ? <p className="wk-empty">{q === '' ? t('phoneSms.list.empty') : t('phoneContacts.app.noMatch')}</p>
-          : <ul className="ch-list ph-chat-list">{shown.map(row)}</ul>
+          : (
+            <>
+              {(open.length > 0 || newDraft !== null) && (
+                <section className="ph-open" aria-label={t('phoneSend.answer.section')}>
+                  <h2 className="ph-open-head">{t('phoneSend.answer.section')}</h2>
+                  <ul className="ch-list ph-chat-list">
+                    {newDraft !== null && (
+                      <li data-row="new">
+                        <a className="ch-item" href={viewPath('sms', 'nowa')} onClick={() => place.open('new')}>
+                          <Avatar seed="new" name={t('phoneSms.newMessage')} icon="compose" />
+                          <span className="ch-item-main">
+                            <span className="ch-item-top"><strong className="ch-item-title">{t('phoneSms.newMessage')}</strong></span>
+                            <span className="ch-item-bottom"><span className="ch-item-sub"><span className="ph-draft">{t('phoneSms.list.draft')}</span> {newDraft.text}</span></span>
+                          </span>
+                        </a>
+                      </li>
+                    )}
+                    {open.map(row)}
+                  </ul>
+                </section>
+              )}
+              <ul className="ch-list ph-chat-list">{rest.map(row)}</ul>
+            </>
+          )
       )}
 
       {blockedOpen && <BlockedList onClose={() => setBlockedOpen(false)} />}
@@ -525,6 +589,9 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   const [planned, setPlanned] = useState<readonly ScheduledEntry[]>([]);
   const [search, setSearch] = useState('');
   const [follow, setFollow] = useState(0);
+  /* 2026-12-26 — der Text einer nicht gesendeten zurück ins Feld. */
+  const [insert, setInsert] = useState<{ readonly text: string } | null>(null);
+  const marked = useToAnswer()[threadId] !== undefined;
   const [dialog, setDialog] = useState<'mute' | 'block' | null>(null);
   /* 2026-12-06 — „Multimedia, pliki i linki" (wie im Chat). */
   const [shelfOpen, setShelfOpen] = useState(false);
@@ -619,7 +686,13 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
     void Phone.threadSubs({ subs: { [threadId]: choice.why === 'default' ? -1 : choice.line.subId } }).catch(() => undefined);
   }, [threadId, choice, lines]);
 
-  const items: SmsItem[] = useMemo(() => (messages ?? []).map((m) => itemOf(m, names, group, lines, () => void load())), [messages, names, group, lines, load]);
+  /* Bearbeiten: erst steht der Text im Feld (und als Entwurf), dann geht die nicht gesendete fort. */
+  const editUnsent = useCallback((m: NativeMessage) => {
+    setInsert({ text: m.body });
+    void Phone.remove({ id: m.id }).catch(() => undefined).then(() => load());
+  }, [load]);
+
+  const items: SmsItem[] = useMemo(() => (messages ?? []).map((m) => itemOf(m, names, group, lines, () => void load(), editUnsent)), [messages, names, group, lines, load, editUnsent]);
 
   const cancelPlanned = async (id: string) => {
     if (!await ask({ title: t('phoneSms.thread.cancelAsk'), confirm: t('phoneSms.thread.cancel'), danger: true })) return;
@@ -685,6 +758,7 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
   };
 
   const menu: MenuItem[] = [
+    { label: t('phoneSend.answer.menu'), icon: 'reply', checked: marked, onSelect: () => switchAnswer(threadId) },
     { label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) },
     /* Kontakty z recreatio i archiwum potrzebują konta — bez niego (offline, wylogowany) tylko to, co robi telefon. */
     ...(who === null ? []
@@ -716,6 +790,12 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
     <>
       <LineChip lines={lines} choice={choice} onChoose={(l) => setThreadRule(peers, l === null ? null : lineKeyOf(l))} />
       <ArchiveMark on={archived} onAdd={who === null || peers.length === 0 ? undefined : addToArchive} />
+      {single !== null && <Connections number={single} who={who} named={contact !== undefined} />}
+      {marked && (
+        <button type="button" className="ph-item-answer" title={t('phoneSend.answer.clear')} onClick={() => switchAnswer(threadId)}>
+          <Icon name="reply" />{t('phoneSend.answer.tag')}
+        </button>
+      )}
       {numbers !== null && <span className="ph-head-numbers">{numbers}</span>}
     </>
   );
@@ -743,8 +823,13 @@ function Thread({ threadId, who }: { threadId: string; who: Who | null }) {
 
       {peers.length > 0 && (
         <Composer to={peers} sub={sub} sims={status?.sims ?? []} who={who ?? undefined} initial={initial} draft={`thread:${threadId}`}
-          disabled={status !== null && !status.defaultSms}
-          onSent={() => { setFollow((n) => n + 1); void load(); }}
+          disabled={status !== null && !status.defaultSms} insert={insert}
+          onSent={() => {
+            setFollow((n) => n + 1);
+            void load();
+            /* Das Zeichen bleibt, bis man es nimmt — gesendet ist noch nicht beantwortet. */
+            if (marked) toast(t('phoneSend.answer.stillMarked'), { action: { label: t('phoneSend.answer.clear'), run: () => setToAnswer(threadId, false) } });
+          }}
           onWrite={() => setFollow((n) => n + 1)}
           onScheduled={() => { setFollow((n) => n + 1); void loadPlanned(); }} />
       )}

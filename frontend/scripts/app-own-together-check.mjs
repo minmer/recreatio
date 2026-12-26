@@ -107,6 +107,8 @@ const own = (run) => ev('follow-mode', { mode: 'path', focus, run, at: 77 });
   check('place: closed, what still waits goes out, then nothing more', out.join(' '), 'a c d e! f');
   const sent = m.whereEvent('p', { what: 'lab', id: 'W' }, { step: 't1', done: 1.4, total: 2, state: 'here', given: 'an answer', text: 'more' }, 5);
   check('place: no answer and no other word can get into it', Object.keys(sent).sort(), ['at', 'done', 'id', 'participant', 'state', 'step', 'total', 'what']);
+  const open = m.readWhere(m.whereEvent('p', { what: 'lab', id: 'W' }, { step: 't1', done: 1, total: 4, state: 'here', left: ['t2', 7, '', 't3'] }, 5));
+  check('place: what is still open goes along, by id only; the desk has it', [open.left, m.ownRows([ev('join', { participant: 'p', name: 'Pia' }), ev('progress', open)], { what: 'lab', id: 'W' }, null, 0).map((r) => r.left)], [['t2', 't3'], [['t2', 't3']]]);
   check('place: the progress of a unit is not read as one', [m.readWhere({ participant: 'p', stage: 'x' }), m.readWhere({ ...sent, what: 'else' }), m.readWhere(sent).step], [null, null, 't1']);
 }
 

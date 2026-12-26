@@ -49,8 +49,10 @@ import {
   archivedFileUrl, archiveIndex, conversationKey, loadAll, loadConversation, readableArchives,
   type ArchivedConversation, type ArchivedMessage, type ArchivedPart, type ArchiveProgress, type ArchiveSummary
 } from './smsArchive';
+import { Connections } from './Connections';
 import { DropVeil, usePageDrop } from './fileDrop';
 import { daysLabel, LINK_SAMPLE, linkedText, shareAlbum, shareDays, shareFilesAsLinks } from './share';
+import { placeQuery, useListPlace } from './listPlace';
 import { SHARE_DAYS, SHARE_BIG_MAX, sizeText } from './shareSeal';
 import { ForwardButton, PlanDialog, PlannedRow, SmsHeader, SmsLog, useRoomFrame, type SmsItem } from './smsChat';
 import { draftOf, keepDraft } from './smsDrafts';
@@ -215,7 +217,7 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
   const t = useT();
   const [modeText, setModeText] = useRemembered('sms.search', 'osoby');
   const mode: SearchMode = isMode(modeText) ? modeText : 'osoby';
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => placeQuery('archive'));
   const [all, setAll] = useState<readonly ArchivedMessage[] | null>(null);
   const [loadingAll, setLoadingAll] = useState<string | null>(null);
   const top = useBarHeight();
@@ -243,10 +245,14 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
     return all.filter((m) => m.body.toLocaleLowerCase().includes(needle)).slice(-300).reverse();
   }, [mode, q, all]);
 
+  /* 2026-12-26 — zurück aus einem Gespräch: dieselbe Stelle, dieselbe Suche. */
+  const inText = mode === 'tresc' && q.length >= 2;
+  const place = useListPlace('archive', query, inText ? hits !== null : index !== null, inText ? hits : index);
+
   const ownName = settings.areaId === null ? null : areas.find((a) => a.areaId === settings.areaId)?.name ?? null;
 
   return (
-    <div className="ph-threads" style={barStyle(top)}>
+    <div className="ph-threads" style={barStyle(top)} ref={place.list}>
       <PageHeader title={native ? t('phone.ctx.archiveArea') : t('phoneSms.title')} meta={index === null ? undefined
         : t('phoneArchive.meta', { count: fmtNumber(index.summary.messages), used: mb(index.summary.bytes), limit: mb(index.summary.limit) })}
         actions={native ? undefined : <a className="wk-btn wk-btn-quiet" href={viewPath('sms', 'pliki')}><UiIcon name="link" />{t('phoneShare.view.title')}</a>} />
@@ -293,8 +299,8 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
                   const key = conversationKey(m.peers);
                   const title = titleOf({ peers: m.peers });
                   return (
-                    <li key={m.key}>
-                      <a className="ch-item" href={conversationHref(key)}>
+                    <li key={m.key} data-row={m.key}>
+                      <a className={cls('ch-item', place.opened === m.key && 'ph-was-open')} href={conversationHref(key)} onClick={() => place.open(m.key)}>
                         <Avatar seed={key || '?'} name={title} icon={avatarIcon(title, m.peers.length)} />
                         <span className="ch-item-main">
                           <span className="ch-item-top">
@@ -317,8 +323,8 @@ function ArchiveList({ who, native, settings, archives, areaId, ctx, index, fail
                   {shown.map((c) => {
                     const title = titleOf(c);
                     return (
-                      <li key={c.key}>
-                        <a className={cls('ch-item', c.lastBox === 'in' && 'ph-last-in')} href={conversationHref(c.key)}>
+                      <li key={c.key} data-row={c.key}>
+                        <a className={cls('ch-item', c.lastBox === 'in' && 'ph-last-in', place.opened === c.key && 'ph-was-open')} href={conversationHref(c.key)} onClick={() => place.open(c.key)}>
                           <Avatar seed={c.key || '?'} name={title} icon={avatarIcon(title, c.peers.length)} />
                           <span className="ch-item-main">
                             <span className="ch-item-top">
@@ -718,6 +724,7 @@ function ArchiveConversation({ who, ctx, conversation, title, names, back, nativ
           )}
         </>
       )}
+      {conversation.peers.length === 1 && <Connections number={conversation.peers[0]} who={who} named={contact !== undefined} />}
       <span className="ph-head-numbers">{t('phoneArchive.setup.inArchive', { count: messages === null ? conversation.count : messages.length })}{from > 0 ? ` · ${t('phoneArchive.conv.since', { date: fmtDate(new Date(from), { day: '2-digit', month: '2-digit', year: 'numeric' }) })}` : ''}</span>
     </>
   );

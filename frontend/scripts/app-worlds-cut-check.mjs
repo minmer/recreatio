@@ -4,7 +4,8 @@
  *   1. 24 towers, five learners: tower by tower, place by place, value by value the same before, after the cut, and after joining again;
  *   2. every rule by itself: ids and lasting names, templates, unknown kinds, "down" and dependencies, questions of both sides, shared
  *      slides, tags, looks, class views, feedback, files, the settings of the three bases;
- *   3. answers given after the cut: they count where they counted, also after joining;
+ *   3. answers given after the cut: they count where they counted, also after joining — and mistakes made on both sides of one question do
+ *      not add up; what was answered between a cut, a join and another cut counts in both worlds of today;
  *   4. what refuses before anything happens; the same ids when a plan is made anew; a version that no longer fits;
  *   5. a cut of a cut, with a third world that names things of the first;
  *   6. joining: equal names for different things, a copy that was changed;
@@ -48,6 +49,10 @@ await build({
     export { setClassView } from './cogita/classes/subWorld';
     export { EMPTY_PROGRESS } from './cogita/learn';
     export { exportCourse, importProblems, planImport } from './cogita/json';
+    export { homeImportProblems } from './cogita/worlds/homeChecks';
+    export { readNear } from './cogita/worlds/near';
+    export { heightMapOf } from './cogita/worlds/heightMap';
+    export { knownessIn } from './cogita/worldmap/model/evidence';
   ` },
   bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', jsx: 'automatic',
   plugins: [{ name: 'no-css', setup(b) { b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: 'no-css' })); b.onLoad({ filter: /.*/, namespace: 'no-css' }, () => ({ contents: '', loader: 'js' })); } }],
@@ -271,6 +276,36 @@ ok('joined again: as the two, and as the one before');
   }
   ok('exported and imported again: no problem that was not there');
 
+  /* A file from before the cut, or one that says "no sources": the shared base stays, and so does what the cut wrote into the settings. */
+  {
+    const settings = (list, x = a1) => { const p = m.planImport(x, { format: 'recreatio.cogita.course', version: 1, name: 'File', settings: [list] }); assert.ok(!('error' in p), p.error); return p; };
+    for (const sources of [[], null, [{ id: idNo(70), kind: 'books', name: 'Books' }]]) {
+      const p = settings({ sources, worlds: [], from: [], movedTo: [], groups: [{ name: 'Another' }] });
+      const now = p.docs.find((d) => d.kind === 'settings').data;
+      assert.ok(now.sources.some((s) => s.id === common1.libraryId), 'the shared base stays a source');
+      assert.ok(p.warnings.some((x) => x.includes(plan1.common.name)), 'and it is said');
+      assert.deepEqual([now.movedTo ?? raw(a1).movedTo, now.from ?? raw(a1).from], [raw(a1).movedTo, raw(a1).from]);
+    }
+    const old = m.planImport(a1, JSON.parse(JSON.stringify(m.exportCourse(lib1, 'File'))));
+    const row = { libraryId: there1.libraryId, areaId: AREA, name: 'Rivers', open: false };
+    const near = { ...m.readNear(row, there1.store.all().filter((e) => e.kind !== 'worldmap')), map: await m.heightMapOf(there1) };
+    const again = old.entities.filter((e) => e.isNew && plan1.towers.there.some((id) => lib1.entry(id).data._ref === (e.marks?._ref ?? e.data._ref)));
+    assert.equal(again.length, plan1.towers.there.length, 'the old file brings every tower that went');
+    const said = m.homeImportProblems(a1, old, [], (id) => (id === there1.libraryId ? near : undefined));
+    assert.ok(said.some((x) => x.includes('Rivers') && x.includes(String(again.length))), `a tower that lives there is not made here again: ${said.join(' / ')}`);
+    const own = m.planImport(a1, JSON.parse(JSON.stringify(m.exportCourse(a1, 'File'))));
+    assert.deepEqual(m.homeImportProblems(a1, own, [], () => near), []);
+  }
+  ok('an old file: the shared base stays a source, towers that went away are not made a second time');
+
+  /* The plan knows every entry of the bases it was made for: whatever it does not know was written since, and stops it (run.ts). */
+  {
+    const counts = (e) => !['importlog', 'worldmap'].includes(e.kind);
+    assert.deepEqual(lib1.store.all().filter((e) => counts(e) && !plan1.homes.has(e.id)).map((e) => e.kind), []);
+    assert.deepEqual(b1.store.all().filter((e) => counts(e) && !join1.read.has(e.id)).map((e) => e.kind), []);
+  }
+  ok('nothing in the base that the plan does not know');
+
   const near = { libraryId: idNo(50), areaId: AREA, name: 'An addition', open: false, known: true, handle: 'more', worlds: [{ id: HERE, handle: 'made-up', name: 'Made up' }], groups: [], home: HERE, from: [], movedTo: [], sessions: new Set(),
     map: { v: 2, at: '', count: 0, ids: [], refs: [], labels: [], xy: [], h: [], needs: [], outer: [[0, '@@made-up:@mu/t12'], [0, '@@made-up:@mu/t1']], proves: [], asks: [], regions: [], coast: [] } };
   const shown = await m.previewCut(lib1, plan1, { nears: [near, { ...near, libraryId: idNo(51), name: 'Another', home: undefined }], held: five[2], now: NOW });
@@ -323,6 +358,91 @@ ok('joined again: as the two, and as the one before');
   for (const h of people) { apart.push(await m.standingOf([a1, b1], h, AFTER)); together.push(await m.standingOf(back1.libs.values(), h, AFTER)); }
   for (const [i, list] of apart.entries()) for (const s of list) for (const id of s.model.order) if (s.state.towers.get(id).conquered) assert.ok(together[i].some((x) => x.state.towers.get(id)?.conquered), `learner ${i}: ${s.lib.entry(id)?.data._ref} is lost by joining`);
   ok('answers after the cut prove across and back, original and copy each other; nothing won since is lost by joining');
+
+  /* A question of both sides, answered wrong in both worlds: two mistakes in two worlds, never two on the one card it is again. */
+  {
+    const both = (await a1.cards('learn')).cards.concat((await b1.cards('learn')).cards).map((x) => x.question);
+    const twins = plan1.lists.copies.filter((x) => both.includes(x.of) && both.includes(x.id));
+    assert.ok(twins.length > 0);
+    let stay = 0;
+    const later = await m.planJoin(a1, b1, { nameA: 'Made up', nameB: 'Rivers', at: new Date(LATER + HOUR / 2).toISOString() });
+    const joined = (await m.tryPlan([a1, b1], later, five, AFTER)).libs;
+    for (const [i, held0] of [...five.entries()].filter(([i]) => i === 2 || i === 4)) for (const twin of twins.slice(0, 3)) {
+      let h = held0;
+      for (const [k, q] of [twin.of, twin.id].entries()) { const l = [a1, b1].find((x) => x.isOwn(q)); h = with_(h, l.libraryId, [{ ...(await say(l, q, LATER - k * 1000, `wrong-${k}`)), correctness: 0 }]); }
+      const two = await m.standingOf([a1, b1], h, AFTER), one = await m.standingOf(joined.values(), h, AFTER);
+      for (const s of two) for (const id of s.model.order) if (s.lib.isOwn(id) && s.state.towers.get(id).conquered) { stay += 1; assert.ok(one.some((x) => x.state.towers.get(id)?.conquered), `learner ${i}: ${s.lib.entry(id).data._ref} is lost by two mistakes`); }
+      const mine = one.find((x) => x.lib.libraryId === HERE).progress.answers;
+      assert.equal([...mine.values()].filter((x) => x.id.startsWith('later-wrong') && joined.get(HERE).entry(x.question) !== undefined).length <= 1, true, 'never both mistakes on the card of today');
+      const t = await m.tryPlan([a1, b1], later, [h], AFTER);
+      assert.ok(t.same, wrong(t));
+    }
+    assert.ok(stay > 0);
+  }
+  ok('mistakes on both sides of one question do not add up when the worlds are joined');
+
+  /* EVERY QUESTION IS KNOWN AT LEAST AS WELL AS ON ITS BETTER SIDE, when the two are joined and afterwards while nothing happens. */
+  {
+    const START = LATER + HOUR, WHEN = START + 12 * DAY;
+    const parts = (await Promise.all([a1, b1].map(async (l) => (await l.cards('learn')).cards.map((c) => [l, c])))).flat();
+    const answer = (h, l, c, day, correctness) => with_(h, l.libraryId, [{ id: `side-${n7 += 1}`, key: c.key, question: c.question, direction: c.direction, fingerprint: c.fingerprint, at: START + day * DAY, correctness }]);
+    let n7 = 0;
+    const late = await m.planJoin(a1, b1, { nameA: 'Made up', nameB: 'Rivers', at: new Date(WHEN - HOUR).toISOString() });
+    const one = [...(await m.tryPlan([a1, b1], late, [nobody], WHEN)).libs.values()], same = new Map(late.lists.together);
+    const known = async (libs, h, name) => {
+      const out = new Map();
+      for (const s of await m.standingOf(libs, h, WHEN)) for (const g of s.model.groups.values()) {
+        if (!g.towers.some((t) => s.lib.isOwn(t))) continue;
+        const id = name(g.id), held = s.state.groups.get(g.id)?.held ?? null, had = out.get(id) ?? [0, 0, 0, 0, 0];
+        out.set(id, had.map((k, i) => Math.max(k, m.knownessIn(held, WHEN + [0, 1, 7, 30, 300][i] * DAY))));
+      }
+      return out;
+    };
+    const atLeast = async (h, what) => {
+      const two = await known([a1, b1], h, (g) => g.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, (u) => same.get(u) ?? u)), now = await known(one, h, (g) => g);
+      let seen = 0;
+      for (const [g, l] of two) for (const [i, k] of l.entries()) if (k >= 0.1) { seen += 1; assert.ok((now.get(g)?.[i] ?? 0) >= k * 0.9999, `${what}: ${g} ${k} -> ${now.get(g)?.[i]} (${i})`); }
+      assert.ok(seen > 0, what);
+      const t = await m.tryPlan([a1, b1], late, [h], WHEN);
+      assert.ok(t.same, `${what}: ${wrong(t)}`);
+    };
+    const twin = plan1.lists.copies.find((c) => parts.some(([, k]) => k.question === c.of) && parts.some(([, k]) => k.question === c.id));
+    const [[lo, co], [lc, cc]] = [twin.of, twin.id].map((q) => parts.find(([, k]) => k.question === q));
+    /* Right twice far apart here, right in between there: in one row the interval would be half as long. */
+    for (const [l, c, l2, c2] of [[lo, co, lc, cc], [lc, cc, lo, co]]) {
+      await atLeast(answer(answer(answer(nobody, l, c, 0, 1), l, c, 10, 1), l2, c2, 5, 1), 'right on both sides');
+      await atLeast(answer(answer(answer(nobody, l, c, 0, 1), l, c, 3, 1), l2, c2, 5, 0.5), 'right here, partly right there');
+      await atLeast(answer(answer(answer(nobody, l, c, 0, 1), l, c, 3, 1), l2, c2, 5, 0), 'right here, wrong there');
+      await atLeast(answer(answer(answer(nobody, l, c, 0, 0), l, c, 11, 0.5), l2, c2, 5, 0), 'wrong and partly right');
+    }
+    /* What proved something in the other world goes on proving it, also when its card is left out now. */
+    const across = parts.filter(([l, c]) => (l.store.own(c.question)?.data.covers ?? []).some((v) => typeof v === 'string' && v.startsWith('@@')) && !plan1.lists.copies.some((k) => k.of === c.question || k.id === c.question));
+    assert.ok(across.length > 0);
+    for (const [l, c] of across.slice(0, 4)) {
+      const h = answer(nobody, l, c, 11.9, 1), p = h.get(l.libraryId);
+      await atLeast(h, 'a proof across');
+      await atLeast(new Map([...h, [l.libraryId, { ...p, suspended: new Set([c.key]) }]]), 'a proof across, its card left out');
+    }
+  }
+  ok('joined: every question is known at least as well as on its better side, then and later; proofs across stay');
+
+  /* Cut, learnt, joined, cut again: a question answered in the world between, under its own name, now has a copy; the answer is the copy's, too. */
+  {
+    const learnt = plan1.lists.copies.filter((x) => b1.isOwn(x.of) && a1.isOwn(x.id));
+    const cards = (await b1.cards('learn')).cards, one = learnt.find((x) => cards.some((k) => k.question === x.of));
+    assert.ok(one !== undefined, 'a question whose original went');
+    const h = with_(nobody, b1.libraryId, [await say(b1, one.of, LATER, 'between')]);
+    const back = (await m.tryPlan([a1, b1], await m.planJoin(a1, b1, { nameA: 'Made up', nameB: 'Rivers', at: new Date(LATER + HOUR / 4).toISOString() }), [h], AFTER)).libs;
+    const again = await m.planCut(back.get(HERE), choice, { name: 'Made up', at: new Date(LATER + HOUR / 2).toISOString() });
+    assert.deepEqual(again.refused, []);
+    const twin = again.lists.copies.find((x) => x.of === one.of);
+    assert.ok(twin !== undefined, 'it is on both sides again');
+    const trial = await m.tryPlan([...back.values()], again, [h], AFTER);
+    assert.ok(trial.same, wrong(trial));
+    const at = (await m.standingOf(trial.libs.values(), h, AFTER)).find((x) => x.lib.isOwn(twin.id));
+    assert.ok([...at.progress.answers.values()].some((x) => x.question === twin.id), 'the copy knows the answer');
+  }
+  ok('cut, joined, cut again: what was answered in between counts for the copies of today');
 }
 
 /* == 4. What refuses, ids that stay, a version that no longer fits ========================================================================= */
@@ -546,54 +666,4 @@ ok('joined again: as the two, and as the one before');
   assert.deepEqual([...top.inside.find((t) => t.key === red).towers].sort(), [2, 10, 11, 12].map((i) => w1.at(`@mu/t${i}`)).sort());
   assert.deepEqual(m.towersOf(all, new Set(['h:1'])).sort(), [...plan1.towers.there].sort());
   assert.equal(m.towersOf(all, new Set([top.key])).length, 6);
-  assert.deepEqual(m.towersOf(all, new Set()), []);
-  const asTowers = await m.planCut(lib1, { name: 'Rivers', handle: 'rivers', towers: m.towersOf(all, new Set(['h:1'])) }, { name: 'Made up', at: CUT_AT, newIds: plan1.newIds });
-  assert.deepEqual(asTowers.moves, plan1.moves);
-  ok('regions and topics to choose, each with its towers; the choice as towers makes the same plan');
-
-  /* The record: what is written down, and what is still open. */
-  const record = (state) => { const x = new m.MemoryStore(HERE, AREA, true); x.adopt([...lib1.store.all(), { id: plan1.record.id, kind: 'importlog', version: 1, data: { ...plan1.record.data, state } }]); return { store: x }; };
-  assert.deepEqual(['planned', 'moved', 'done'].map((s) => m.unfinished(record(s))?.state), ['planned', 'moved', undefined]);
-  const [r] = m.recordsOf(record('planned'));
-  assert.deepEqual([r.what, r.newIds, r.there.id], ['cut', plan1.newIds, plan1.there.id]);
-  ok('the record in the old base says what was begun, with the ids it was planned with');
-}
-
-/* == 7. 600 towers ============================================================================================================================== */
-
-if (process.argv[2] !== 'small') {
-  const start = Date.now(), took = () => `${((Date.now() - start) / 1000).toFixed(1)} s`;
-  const big = madeUpWorld({ ...LARGE, seed: 11 });
-  const w = await furnish(await baseOf(rich(big.doc), HERE));
-  const lib = reading(w.lib);
-  w.towers = big.facts.towers.map(w.at);
-  const people = await learners(lib, w, { sample: 0.3 });
-  console.log(`     made (${lib.store.all().length} entries): ${took()}`);
-  const read = await m.readForCut(lib);
-  const t0 = Date.now();
-  const plan = m.planCutOf(read, { name: 'Late', handle: 'late', regions: ['h:4', 'h:5', 'h:6', 'h:7'] }, { name: 'Made up', at: CUT_AT });
-  const planned = Date.now() - t0;
-  assert.deepEqual(plan.refused, []);
-  const bytes = plan.parts.map((p) => JSON.stringify(p).length);
-  const settingsKB = (data) => Math.round(JSON.stringify(data ?? null).length / 1024), settingsOf = plan.parts.map((p) => p.save.find((s) => s.kind === 'settings'));
-  console.log(`     planned in ${planned} ms: ${plan.towers.here.length} + ${plan.towers.there.length} towers, ${plan.moves.length} moves, ${plan.parts.reduce((n, p) => n + p.save.length, 0)} entries written (${Math.round(bytes.reduce((a, b) => a + b, 0) / 1024)} kB), settings ${settingsOf.map((s) => `${settingsKB(s.data)} (before the cut: ${settingsKB(s.data.before)})`).join(' + ')} kB: ${took()}`);
-  const cut = await m.tryPlan([lib], plan, people, NOW);
-  if (!cut.same) { console.log(wrong(cut)); await explain([lib], [...cut.libs.values()], people, cut); }
-  assert.ok(cut.same, '600 towers after the cut');
-  console.log(`     tried: ${took()}`);
-  const [a, b] = libsOf(cut, plan);
-  const join_ = await m.planJoin(a, b, { nameA: 'Made up', nameB: 'Late', at: '2026-12-26T11:59:30.000Z' });
-  assert.deepEqual(join_.refused, []);
-  const back = m.applyPlan([a, b], join_);
-  const round = await whole([lib], [back.get(HERE)], people);
-  if (!round.same) { console.log(wrong(round)); await explain([lib], [...back.values()], people, round); }
-  assert.ok(round.same, '600 towers after joining');
-  ok(`600 towers, 6 000 questions, five learners: the same after the cut and after joining again (${took()})`);
-}
-
-/* 3 and 6: a path to both sides, whose questions are copied; 2: placed by a question of both sides. */
-assert.deepEqual(await dice([2, 3, 6]), []);
-ok('three more worlds, by the dice');
-
-await rm(workspace, { recursive: true, force: true });
-console.log(`${passed} passed`);
+  assert.deepEqual(m.t

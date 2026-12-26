@@ -1,0 +1,389 @@
+{
+  "noVoice": "There is no voice in this session yet.",
+  "voices": "Voices",
+  "failed": "The takes could not be examined: {why}",
+  "again": "Try again",
+  "listening": "Listening to your takes",
+  "toMap": "To the map",
+  "readOnly": "You can listen here; putting a version together needs write access.",
+  "whatNext": "What next?",
+  "company": {
+    "alone": "This voice alone",
+    "choir": "With the others"
+  },
+  "undo": {
+    "none": "Nothing to undo",
+    "step": "Undo: {step}",
+    "done": "Undone: {step}",
+    "kept": "Undone: {step}. What you changed in the editor since then stays."
+  },
+  "step": {
+    "build": "version put together",
+    "mark": "mark",
+    "keep": "phrase kept",
+    "listen": "listened through",
+    "remedy": "remedy taken",
+    "leave": "left as it is",
+    "again": "onto the retake list",
+    "move": "mark moved",
+    "chip": "what was heard",
+    "answer": "answer",
+    "decide": "left to the Cantorium",
+    "release": "phrase given back",
+    "rematch": "take matched again",
+    "drop": "taken off the retake list",
+    "retake": "new take compared",
+    "rounds": "rounds sung",
+    "known": "new takes",
+    "summary": "summary"
+  },
+  "next": {
+    "record": "Record the voice",
+    "build": "Put the best version together",
+    "marks": {
+      "one": "Go through 1 mark",
+      "other": "Go through {count} marks"
+    },
+    "listen": "Listen through",
+    "questions": {
+      "one": "1 question",
+      "other": "{count} questions"
+    },
+    "retakes": {
+      "one": "Sing 1 place again",
+      "other": "Sing {count} places again"
+    },
+    "mix": "Finished, to the mix"
+  },
+  "nextNote": {
+    "build": "It starts from your best complete take and changes only weak places. You can undo it with one press."
+  },
+  "minutes": {
+    "left": {
+      "one": "about 1 minute left",
+      "other": "about {count} minutes left"
+    },
+    "done": "Nothing is open."
+  },
+  "way": {
+    "listen": "Listen through",
+    "marks": {
+      "one": "1 mark",
+      "other": "{count} marks"
+    },
+    "questions": {
+      "one": "1 question",
+      "other": "{count} questions"
+    },
+    "retakes": {
+      "one": "1 place to sing again",
+      "other": "{count} places to sing again"
+    },
+    "record": "Record another take",
+    "mix": "To the mix",
+    "rebuild": "Put together again"
+  },
+  "rebuild": {
+    "title": "Put the version together again?",
+    "body": "The Cantorium chooses again where you have not decided. Your own choices and kept phrases stay as they are.",
+    "yes": "Put together",
+    "done": "The version is put together again."
+  },
+  "section": {
+    "label": "Section {n}",
+    "bars": "Bars {from}–{to}",
+    "no": {
+      "one": "1 good take; {min} to {max} are enough",
+      "other": "{count} good takes; {min} to {max} are enough"
+    },
+    "yes": {
+      "one": "enough material ({count} good take)",
+      "other": "enough material ({count} good takes)"
+    },
+    "many": {
+      "one": "more than enough ({count} good take)",
+      "other": "more than enough ({count} good takes)"
+    },
+    "weak": "enough takes; for the weak places the retake list helps more"
+  },
+  "map": {
+    "tile": "Bar {bar}, {words}: {state}"
+  },
+  "state": {
+    "good": "good",
+    "mine": "chosen by you",
+    "question": "question open",
+    "again": "sing again",
+    "missing": "not recorded"
+  },
+  "why": {
+    "byHand": "You chose {take} here in the editor. It stays.",
+    "kept": "You kept this phrase ({take}). Nothing automatic touches it.",
+    "chosen": "You decided on {take} here. It stays.",
+    "weak": "This place is weak in every take.",
+    "only": "{take} plays; no other take holds this phrase.",
+    "sure": "{take} is clearly ahead of {other} here ({points} points).",
+    "unsure": "{take} and {other} are close here ({points} points apart)."
+  },
+  "place": {
+    "bar": "Bar {bar}",
+    "noWords": "without words",
+    "take": "take {n}",
+    "here": "this place",
+    "word": "“{word}”",
+    "wrong": "Something is wrong here",
+    "keep": "Beautiful, keep it",
+    "keepNote": "Nothing automatic changes it.",
+    "release": "Give it back",
+    "releaseNote": "The Cantorium may choose here again.",
+    "again": "Sing it again",
+    "listed": "It is on the retake list."
+  },
+  "misplaced": {
+    "says": "{take} seems to lie in the wrong place: many of its notes are far from the written ones. It is not judged.",
+    "none": "No better place was found for {take}. Listen to it in the editor, or delete it.",
+    "match": "Match it again"
+  },
+  "learned": {
+    "title": {
+      "one": "What your answers say (1 comparison)",
+      "other": "What your answers say ({count} comparisons)"
+    },
+    "nothing": "No clear preference yet.",
+    "note": "New choices take this into account. What you decided already does not change.",
+    "forget": "Forget this",
+    "forgetTitle": "Forget what was learned?",
+    "forgetBody": "The Cantorium chooses by its defaults again. Your decisions stay as they are.",
+    "pitchMore": "Intonation matters more to you than usual.",
+    "pitchLess": "Slightly impure notes bother you less than usual.",
+    "timingMore": "Timing matters more to you than usual.",
+    "timingLess": "You allow freer timing than usual.",
+    "stabilityMore": "You prefer steadily held notes.",
+    "stabilityLess": "Movement within a note does not bother you.",
+    "toneMore": "A clean recording matters more to you than usual.",
+    "toneLess": "Noise in the recording bothers you less than usual.",
+    "cutsMore": "Changes of take bother you less than usual.",
+    "cutsLess": "You prefer one take in one go to many changes.",
+    "editsMore": "You like corrected notes.",
+    "editsLess": "You prefer the natural recording to the corrected one."
+  },
+  "card": {
+    "details": "Details in the editor",
+    "play": "Play",
+    "loop": "Play in a loop",
+    "count": "{n} of {of}"
+  },
+  "key": {
+    "space": "Space",
+    "enter": "Enter"
+  },
+  "listen": {
+    "wrong": "Something is wrong here",
+    "none": "No marks yet",
+    "marked": {
+      "one": "1 mark noted",
+      "other": "{count} marks noted"
+    },
+    "position": "Position in the voice",
+    "play": "Play",
+    "pause": "Pause",
+    "beautiful": "Beautiful, keep it",
+    "kept": {
+      "one": "1 phrase kept",
+      "other": "{count} phrases kept"
+    },
+    "back": "{s} s back",
+    "note": "Just listen and press. The music goes on; the marks come afterwards, one by one.",
+    "noteTakes": {
+      "one": "You hear {count} take put together as one voice. Just listen and press; the marks come afterwards.",
+      "other": "You hear {count} takes put together as one voice. Just listen and press; the marks come afterwards."
+    },
+    "endMarks": {
+      "one": "You marked 1 place.",
+      "other": "You marked {count} places."
+    },
+    "endClean": "Nothing marked. Good."
+  },
+  "marks": {
+    "done": "All marks are done.",
+    "looking": "Preparing a remedy …",
+    "sides": "Which version you hear",
+    "now": "As it is now",
+    "remedy": "With the remedy",
+    "take": "Take the remedy",
+    "another": "Show another",
+    "again": "Sing it again",
+    "leave": "Leave it",
+    "wrongSpot": "Wrong spot?",
+    "earlier": "earlier note",
+    "later": "later note",
+    "whatHeard": "The measurements find nothing here. What did you hear?",
+    "chips": "What did you hear? (optional)"
+  },
+  "chip": {
+    "high": "too high",
+    "low": "too low",
+    "early": "too early",
+    "late": "too late",
+    "tone": "ugly tone",
+    "word": "wrong word",
+    "noise": "noise",
+    "artefact": "artefact",
+    "loud": "too loud",
+    "soft": "too soft"
+  },
+  "fault": {
+    "cut": "Two takes are joined here. That is probably what you heard.",
+    "edited": "This note was corrected. That is probably what you heard.",
+    "none": "No single note stands out here.",
+    "nothing": "The measurements find nothing wrong at {word}.",
+    "sag": "The end of {word} sinks by {size} cents.",
+    "high": "{word} is {size} cents too high.",
+    "low": "{word} is {size} cents too low.",
+    "early": "{word} comes {size} ms too early.",
+    "late": "{word} comes {size} ms too late.",
+    "tone": "The pitch wanders on {word}.",
+    "noise": "There is noise or clipping at {word}.",
+    "artefact": "Something at {word} sounds processed."
+  },
+  "remedy": {
+    "take": "Remedy: the whole phrase from take {n}.",
+    "part": "Remedy: only this spot from take {n}.",
+    "recut": "Remedy: the takes meet at another place.",
+    "original": "Remedy: the original, without the correction.",
+    "gentle": "Remedy: a small correction of this note.",
+    "again": "Nothing prepared is better. Singing it again is the best way."
+  },
+  "questions": {
+    "done": "No questions are open.",
+    "pause": "Time for a pause?",
+    "pauseNote": {
+      "one": "Ears tire quickly. 1 more question is waiting.",
+      "other": "Ears tire quickly. {count} more questions are waiting."
+    },
+    "later": "Later",
+    "more": "Go on",
+    "decide": "Decide the rest yourself",
+    "which": "Which one do you like better?",
+    "why": {
+      "take": "Two takes are about equally good here.",
+      "edit": "One version is corrected a little, one is as you sang it.",
+      "strength": "One version is corrected more lightly than the other.",
+      "cut": "The takes meet at two different places."
+    },
+    "were": "1 was: {one}. 2 was: {two}.",
+    "cannot": "These two versions cannot be put side by side cleanly. What plays now stays.",
+    "skip": "Next",
+    "preparing": "Preparing …",
+    "repeat": "Hear both again",
+    "listenTo": "Listen to",
+    "hear": "hear {n}",
+    "one": "1",
+    "two": "2",
+    "same": "No difference",
+    "neither": "Neither",
+    "before": "Just now: {said}"
+  },
+  "version": {
+    "asSung": "as sung",
+    "corrected": "corrected",
+    "lightly": "lightly corrected",
+    "cutEarlier": "joined earlier",
+    "cutLater": "joined later"
+  },
+  "retake": {
+    "reason": {
+      "missing": {
+        "one": "In your one take {word} cannot be made out. Sing the whole phrase through clearly.",
+        "other": "In all {count} takes {word} cannot be made out. Sing the whole phrase through clearly."
+      },
+      "sag": {
+        "one": "The end of {word} sinks. Support the last syllable.",
+        "other": "In all {count} takes the end of {word} sinks. Support the last syllable."
+      },
+      "flat": {
+        "one": "{word} is too low. Think the note higher before you begin it.",
+        "other": "In all {count} takes {word} is too low. Think the note higher before you begin it."
+      },
+      "sharp": {
+        "one": "{word} is too high. Take the pressure off and begin more softly.",
+        "other": "In all {count} takes {word} is too high. Take the pressure off and begin more softly."
+      },
+      "early": {
+        "one": "You come in too early at {word}. Wait for the beat.",
+        "other": "In all {count} takes you come in too early at {word}. Wait for the beat."
+      },
+      "late": {
+        "one": "You come in too late at {word}. Breathe earlier.",
+        "other": "In all {count} takes you come in too late at {word}. Breathe earlier."
+      },
+      "clipped": {
+        "one": "{word} is overdriven. Turn the input down or step back a little.",
+        "other": "In all {count} takes {word} is overdriven. Turn the input down or step back a little."
+      },
+      "noise": {
+        "one": "{word} hardly stands out from the room noise. Move closer to the microphone.",
+        "other": "In all {count} takes {word} hardly stands out from the room noise. Move closer to the microphone."
+      },
+      "unsteady": {
+        "one": "The pitch wanders on {word}. Let the breath flow evenly.",
+        "other": "In all {count} takes the pitch wanders on {word}. Let the breath flow evenly."
+      },
+      "weak": {
+        "one": "This place is weak in your one take.",
+        "other": "This place is weak in all {count} takes."
+      },
+      "asked": "You asked to sing this again."
+    },
+    "hint": {
+      "missing": "{word} could not be made out.",
+      "sag": "Support the end of {word}.",
+      "flat": "{word} a little higher.",
+      "sharp": "{word} a little lower.",
+      "early": "Wait a moment before {word}.",
+      "late": "{word} a little earlier.",
+      "clipped": "A little softer, or farther from the microphone.",
+      "noise": "A little closer to the microphone.",
+      "unsteady": "Hold {word} calmly."
+    },
+    "compareWhy": "The best new round against what played before. Only your answer puts it in place.",
+    "apart": "The new recording sounds clearly different from the old session (tone, distance or room). A single phrase would stand out.",
+    "longer": "Sing a longer passage",
+    "longerNote": "Bars {from}–{to}",
+    "anyway": "Go on anyway",
+    "stop": "Stop",
+    "stuck": "Many rounds, and it is not getting better. That is normal; more attempts rarely help now.",
+    "notYetWhy": "None of these rounds beats what is there already. The old version stays.",
+    "ideaPause": "Take a break and drink something.",
+    "ideaSlow": "Practise it slowly first, or in a lower key.",
+    "toPractice": "To practice",
+    "ideaRhythm": "Speak only the rhythm with the words once.",
+    "more": "More rounds",
+    "later": "Later",
+    "leave": "Leave it as it is",
+    "round": "Round {n} of {of}",
+    "phase": {
+      "opening": "Opening the microphone …",
+      "melody": "Listen to the melody",
+      "sing": "Sing into the phrase when it comes",
+      "saving": "Listening to it …",
+      "clear": "Clearly good! On to the next step.",
+      "better": "Better!",
+      "similar": "Similar",
+      "notYet": "Not yet"
+    },
+    "empty": "Nothing needs singing again.",
+    "left": {
+      "one": "1 place",
+      "other": "{count} places"
+    },
+    "sing": "Sing it again",
+    "how": "One press, then your hands are free: the music starts a little earlier, recording begins and ends by itself, and it comes round again.",
+    "rounds": "Rounds",
+    "melody": "Play the melody once first",
+    "headphones": "Microphone and headphones",
+    "entry": "Bar {bar}, {words}:",
+    "now": "This one now",
+    "dropped": "It stays as it is."
+  }
+}

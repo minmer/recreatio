@@ -97,6 +97,28 @@ export function lockedSpans(facts: Facts, places: readonly Place[], segments: re
   return out;
 }
 
+export interface Section {
+  readonly places: readonly Place[];
+  /** Good takes of its phrases (the middle one), and whether more would help. */
+  readonly good: number;
+  readonly enough: boolean;
+  /** Places weak in every take: more takes of the whole do not help there. */
+  readonly weak: number;
+}
+
+/** The voice in sections: a new one after a rest of a bar or more, and after eight phrases. */
+export function sectionsOf(places: readonly Place[], barS: number): Section[] {
+  const out: Place[][] = [];
+  for (const p of places) {
+    const top = out[out.length - 1], last = top?.[top.length - 1];
+    if (top === undefined || last === undefined || top.length >= 8 || p.from - last.to >= Math.max(2, barS)) out.push([p]); else top.push(p);
+  }
+  return out.map((list) => {
+    const good = [...list].map((p) => p.good).sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)]!;
+    return { places: list, good, enough: good >= REGIE.enough[0], weak: list.filter((p) => p.state === 'again').length };
+  });
+}
+
 export type StepKind = 'record' | 'build' | 'marks' | 'listen' | 'questions' | 'retakes' | 'mix';
 
 export interface NextStep {

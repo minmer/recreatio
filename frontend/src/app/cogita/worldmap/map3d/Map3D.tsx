@@ -199,7 +199,7 @@ export interface Map3DStoryHandle extends Map3DHandle {
   groundAt(sx: number, sy: number): readonly [number, number] | null;
   /** Slide the camera so this ground point stands in the middle — the zoom, the turn and the tilt kept (a tap never zooms out). */
   slideTo(x: number, y: number): void;
-  /** 2026-12-26 — a box over the map changed its size: it stands over its thing again at once (no waiting for the next frame). */
+  /** 2026-12-26 — a box over the map changed its size: it stands over its thing again at once (while the camera flies, with its next frame). */
   placeBoxes(): void;
 }
 
@@ -1181,7 +1181,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     moving: () => gesture.current !== null || flight.current !== null,
     flyLeft: () => { const f = flight.current; return f === null ? 0 : Math.max(0, f.t0 + f.ms - performance.now()); },
     slideTo: (x: number, y: number) => { const c = cam.current; if (c !== null) flyToCam({ ...c, x, y }); },
-    placeBoxes: () => { const M = mats.current; if (M !== null) placeOne(performance.now(), M, P.current.box ?? null); kick(); }
+    placeBoxes: () => { const M = mats.current; if (M !== null && flight.current === null) placeOne(performance.now(), M, P.current.box ?? null); kick(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 

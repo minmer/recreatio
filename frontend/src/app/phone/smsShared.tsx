@@ -8,7 +8,7 @@ import { fmtDate, t, texts } from '../core/i18n';
 import { PRIMARY_HOST } from '../routes';
 import { fold } from '../shell/search';
 import { initialsOf } from './numbers';
-import { PhoneLink } from './PhoneLink';
+import { AddressLink, EmailLink, PhoneLink } from './PhoneLink';
 import { findLinks } from './textLinks';
 
 /** Der Farbton eines Menschen — aus seiner Nummer, auf jedem Gerät derselbe. */
@@ -65,8 +65,9 @@ export function linksOf(text: string): { href: string; text: string }[] {
 /**
  * Was in einer SMS anklickbar ist (2026-12-04, `textLinks.ts`): Verweise — einer auf
  * recreatio.pl (ein Plik przez link) öffnet hier, ohne den Browser zu wechseln —, auch
- * `www.…` und `allegro.pl/…` ohne https; E-Mail-Adressen (mailto:); Rufnummern in jeder
- * üblichen Schreibweise (ein Menü: SMS, anrufen, kopieren, Kontakt). `live` aus (beim
+ * `www.…` und `allegro.pl/…` ohne https; E-Mail-Adressen, Rufnummern in jeder üblichen
+ * Schreibweise und Anschriften (je ein Menü: schreiben, anrufen oder Karte, kopieren — auch die
+ * ganze Nachricht, 2026-12-26). `live` aus (beim
  * Markieren): nur Text. `mark`: das Gesuchte hervorgehoben (wie im Chat).
  */
 export function Linked({ text, live = true, mark = '' }: { text: string; live?: boolean; mark?: string }) {
@@ -89,8 +90,9 @@ export function Linked({ text, live = true, mark = '' }: { text: string; live?: 
     const i = found.start;
     if (i > at) marked(text.slice(at, i), `t${at}`);
     if (!live) marked(found.text, `l${i}`);
-    else if (found.kind === 'phone') out.push(<PhoneLink key={i} text={found.text} number={found.target} />);
-    else if (found.kind === 'email') out.push(<a key={i} href={`mailto:${found.target}`} onClick={stay}>{found.text}</a>);
+    else if (found.kind === 'phone') out.push(<PhoneLink key={i} text={found.text} number={found.target} whole={text} />);
+    else if (found.kind === 'email') out.push(<EmailLink key={i} text={found.text} address={found.target} whole={text} />);
+    else if (found.kind === 'address') out.push(<AddressLink key={i} text={found.text} address={found.target} whole={text} />);
     else if (found.target.startsWith(HOME)) out.push(<a key={i} href={found.target.slice(found.target.indexOf('#'))} onClick={stay}>{found.text}</a>);
     else out.push(<a key={i} href={found.target} target="_blank" rel="noopener noreferrer" onClick={stay}>{found.text}</a>);
     at = found.end;

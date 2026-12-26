@@ -11,7 +11,7 @@
  * it, the written (sounding) pitch, the sung deviation in cents (center minus target; negative = flat) and of its onset and end
  * in ms (positive = late), what the edit list corrects and by how much, what remains after it, and the open suggestions (kind,
  * strength, size, confidence, reason key in English). Totals per track, a short list of what is still open, and limits (sessions,
- * notes per track) that say when they cut. Numbers are rounded (cents and ms to integers).
+ * notes per track) that say when they cut. A track worked on in the control room has `regie` (`aiRegie.ts`). Numbers are rounded (cents and ms to integers).
  *
  * Never audio, never sealed bytes, never names of other areas (a score's Library work is named by ids; the service resolves it only
  * inside the same access). Pure: the loading lives in `aiStudio.ts`; works in Node for `scripts/cantorium/aibrief.mjs`.
@@ -26,6 +26,7 @@ import {
 } from '../dsp/types';
 import type { Doc, StudioIndex } from '../store/docs';
 import type { SessionDoc, TakeDoc, TrackDoc } from '../store/model';
+import { regieBrief, type RegieBrief } from './aiRegie';
 
 /** The version of this brief's shape (the service reads `v`). */
 const BRIEF_VERSION = 1;
@@ -171,6 +172,8 @@ interface TrackBrief {
   readonly open: { readonly total: number; readonly clear: number; readonly byKind: Readonly<Partial<Record<SuggestionKind, number>>> };
   /** What is still open, the clearest and largest first. */
   readonly todo: readonly { readonly note: string; readonly bar?: string; readonly beat?: number; readonly syl?: string; readonly kind: SuggestionKind; readonly strength: 'mild' | 'clear'; readonly size: number }[];
+  /** The control room: the state per phrase, open questions, marks, places to sing again, what was decided (`aiRegie.ts`). */
+  readonly regie?: RegieBrief;
   readonly notes: readonly NoteBrief[];
   /** Open suggestions that belong to no note (noise floor, a region between notes). */
   readonly other?: readonly (OpenBrief & { readonly at: number; readonly bar?: string })[];
@@ -586,6 +589,9 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
   const singer = track.doc.voice === undefined ? undefined : index.voices.get(track.doc.voice)?.doc;
   const guide = track.doc.guide === undefined ? undefined : index.tracks.get(track.doc.guide.track)?.doc.name;
   const meanAbs = (v: readonly number[]) => dec(v.reduce((s, x) => s + Math.abs(x), 0) / v.length, 1);
+  const regie = regieBrief(index.reviews.get(track.id)?.doc, {
+    bar: (s) => barAt(score, s)?.bar ?? `${dec(s, 1)} s`, syllable: (i) => byIndex.get(i)?.lyric, lane: (id) => { const i = lanes.findIndex((l) => l.id === id); return i < 0 ? null : i + 1; }
+  });
   const afterSpread = { ...(afterCt.length === 0 || fixedCt.length === 0 ? {} : { ct: meanAbs(afterCt) }), ...(afterMs.length === 0 || fixedMs.length === 0 ? {} : { ms: meanAbs(afterMs) }) };
 
   return {
@@ -612,6 +618,7 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
       ...(splits === 0 ? {} : { splits }), ...(merges === 0 ? {} : { merges })
     },
     decided: { accepted, rejected },
+    ...(regie === null ? {} : { regie }),
     open: { total: openTotal, clear: openClear, byKind: openKinds },
     todo, notes,
     ...(other.length === 0 ? {} : { other: other.slice(0, 20) }),

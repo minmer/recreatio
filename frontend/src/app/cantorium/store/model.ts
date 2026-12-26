@@ -294,6 +294,7 @@ export interface ReviewStep {
   readonly learned?: readonly string[];
   readonly skipped?: readonly string[];
   readonly heard?: string | null;
+  readonly known?: readonly string[] | null;
 }
 
 export type PhraseState = 'good' | 'mine' | 'question' | 'again' | 'missing';
@@ -316,6 +317,8 @@ export interface ReviewDoc extends ReviewLists {
   readonly skipped?: readonly string[];
   /** When the voice was last listened through. */
   readonly heard?: string;
+  /** The takes that were there when the voice was last put together (a take recorded since is not judged yet). */
+  readonly known?: readonly string[];
   /** The singer's own pace: mean seconds per question, mark and retake, and from how many. */
   readonly pace?: Readonly<Partial<Record<'question' | 'mark' | 'retake', { readonly s: number; readonly n: number }>>>;
   readonly undo: readonly ReviewStep[];

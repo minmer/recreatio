@@ -33,7 +33,8 @@ import { intakeOf, type Holder } from '../learn';
 import { usePageBase } from '../pageBase';
 import { loadSessions, postEvents, sealForIntake, sealForSession, seatSessions, sessionKeyOf, unwrapForSeat, type Credentials, type SessionRow } from '../live';
 import { plains, useEvents, type Opened, type RoomPulse } from '../sessionEvents';
-import { useStage } from '../classes/stage';
+import { InClassOver } from '../../ui/stage/inStage';
+import { useOverPage, useStage } from '../classes/stage';
 import { followMetaOf, oldestFirst } from './followHost';
 import { followNow, isOwnRun, ownThingOf, pupilView, type FollowMapState } from './followModel';
 import { hasOpenVotes, useKeptVotes } from './keptVotes';
@@ -352,6 +353,7 @@ function FollowLive({ found, holderHere }: { found: Found; /** Who learns here (
   const [bumped, setBumped] = useState(0);
   const shows = !ended && said.mode !== 'free' && said.config !== null;
   const top = useStage(`follow:${found.row.sessionId}`, shows, Math.max(bumped, said.lastAt || Date.parse(found.row.createdAt) || 0));
+  useOverPage(!shows ? null : top ? 'over' : 'call');
   if (!shows) return null;
   const state = roomStateOf(pulse, failing, now);
   if (!top) {
@@ -368,6 +370,7 @@ function FollowLive({ found, holderHere }: { found: Found; /** Who learns here (
     );
   }
   return (
+    <InClassOver.Provider value>
     <div className="cg-follow-overlay" data-follow-overlay={found.row.sessionId} data-follow-joined={joined ? '1' : '0'}>
       <FollowScreen session={row} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent} room={{ state, joined, waiting }} clock={now + offset} onVote={vote}
         own={ownRun === null ? null : (
@@ -376,6 +379,7 @@ function FollowLive({ found, holderHere }: { found: Found; /** Who learns here (
           </Suspense>
         )} />
     </div>
+    </InClassOver.Provider>
   );
 }
 

@@ -302,8 +302,10 @@ try {
     assert.equal(await m.openForHolder(anna.holder, P, text), secret);
     assert.deepEqual([await m.openForHolder(ben.holder, P, text), await m.openForHolder(anna.holder, M, text), await m.openForHolder(anna.holder, P, `${text.slice(0, -4)}AAAA`), await m.openForHolder({ kind: 'local', id: 'x' }, P, text)], [null, null, null, null]);
     const length = async (n) => (await m.sealForHolder(anna.holder, P, 'x'.repeat(n))).split('.')[3].length;
-    const [a, b, c] = [await length(10), await length(4000), await length(4097)];
+    const [a, b, c] = [await length(10), await length(16_000), await length(16_385)];
     assert.ok(a === b && c > b, `padded: ${a} ${b} ${c}`);
+    /* Four lengths in all, up to the largest picture there may be: how much is proved elsewhere cannot be read off. */
+    assert.equal(new Set(await Promise.all(Array.from({ length: 22 }, (_, i) => length(i * 4096)))).size, 4);
     const [seat, other] = [await m.newSeatPairs(), await m.newSeatPairs()];
     const seatOf = (s) => ({ kind: 'seat', seatId: 's', token: 't', wrapPublicKey: s.wrapPublicKey, wrapPrivate: s.wrapPrivateKey });
     const forSeat = await m.sealForHolder(seatOf(seat), P, secret);
