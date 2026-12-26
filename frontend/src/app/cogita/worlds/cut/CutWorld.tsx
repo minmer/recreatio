@@ -26,7 +26,7 @@ import { baseLang } from '../../lang';
 import { BASES_CHANGED } from '../../sources';
 import { WORLD_HANDLE, type CogitaLibrary } from '../../store';
 import { useAsync, useBusy, useCtx } from '../../ui';
-import { handleFrom, openWorld } from '../../worlds';
+import { handleFrom, openWorld, readableBases } from '../../worlds';
 import { cogitaPath } from '../../parts';
 import { homeIdOf } from '../home';
 import { allNears, basesOf } from '../near';
@@ -94,7 +94,8 @@ const checkedWith = (me: Me, libs: readonly CogitaLibrary[]) => async (plan: Cut
   const trial = await tryPlan(libs, plan, [await heldOf(libs, holderOfMe(me))]);
   if (trial?.same !== true) throw new Differs();
 };
-const changed = (): void => { window.dispatchEvent(new Event(BASES_CHANGED)); };
+/** The list of bases is another one, and a world this tab opened for a link was opened as it was before. */
+const changed = (me: Me): void => { void readableBases(me, true).catch(() => undefined); window.dispatchEvent(new Event(BASES_CHANGED)); };
 
 /* -- Dividing ------------------------------------------------------------------------------------------------------------------------- */
 
@@ -137,7 +138,7 @@ function Divide({ me }: { me: Me }) {
     const plan = await planCutNow({ ring: me.ring, lib }, choice, seen!.plan.common?.name, seen!.plan.newIds);
     if (plan.refused.length === 0) await checkedWith(me, [lib])(plan);
     await carryOut(plan, { ring: me.ring, lib, step });
-    changed();
+    changed(me);
     return [plan.here, plan.there];
   });
 
@@ -283,7 +284,7 @@ function Together({ me }: { me: Me }) {
     const plan = await planJoinNow({ ring: me.ring, lib, other }, was.newIds);
     if (plan.refused.length === 0) await checkedWith(me, [lib, other])(plan);
     await carryOut(plan, { ring: me.ring, lib, other, step });
-    changed();
+    changed(me);
     return [plan.into];
   });
 
@@ -377,7 +378,7 @@ function Waiting({ me, record }: { me: Me; record: CutRecord }) {
     if (record.what === 'join' && other === null) throw new Error('');
     const libs = [lib, ...(other === null ? [] : [other])];
     await goOn({ ring: me.ring, lib, step, check: checkedWith(me, libs), ...(other === null ? {} : { other }) }, record);
-    changed();
+    changed(me);
     return record.what === 'join' ? [record.into!] : [record.here!, record.there!];
   });
   return (
@@ -386,7 +387,7 @@ function Waiting({ me, record }: { me: Me; record: CutRecord }) {
       <p>{record.what === 'cut' ? t('worldCut.waiting.cut', { name: record.there?.name ?? '' }) : t('worldCut.waiting.join', { into: record.into?.name ?? own, gone: record.gone?.name ?? '' })} {t(moved ? 'worldCut.waiting.moved' : 'worldCut.waiting.planned')}</p>
       <div className="cg-row">
         <button type="button" className="wk-btn" disabled={busy} onClick={() => void on()} data-cut-go-on="">{t('worldCut.waiting.on')}</button>
-        {!moved && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(async () => { await giveUp({ ring: me.ring, lib }, record); seenRunning(); changed(); })} data-cut-give-up="">{t('worldCut.waiting.giveUp')}</button>}
+        {!moved && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(async () => { await giveUp({ ring: me.ring, lib }, record); seenRunning(); changed(me); })} data-cut-give-up="">{t('worldCut.waiting.giveUp')}</button>}
       </div>
       {failed !== null && <p className="wk-error">{failed}</p>}
     </section>

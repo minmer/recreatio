@@ -32,19 +32,21 @@ const NOTHING_SENT: ReadonlyMap<number, unknown> = new Map();
 /** React 18 has no `inert` prop, but it writes an attribute given as a text — so it holds before anything inside can take the focus. */
 const INERT = { inert: '' } as Record<string, string>;
 
-export function DeskPictures({ session, opened, slots, title, there }: {
+export function DeskPictures({ session, opened, slots, title, there, clock }: {
   session: SessionRow;
   opened: readonly Opened[];
   slots: readonly { readonly index: number; readonly form: string; readonly count: number }[];
   title: string;
   /** How many pupils are there. */
   there: number;
+  /** The clock of the service (ms): is a big screen open? */
+  clock?: number;
 }) {
   const t = useT();
   const [box, width] = useWidth();
   const [large, setLarge] = useState<Which | null>(null);
   const [only, setOnly] = useState<Which>('screen');
-  const follow = followNow(opened);
+  const follow = followNow(opened, false, clock);
   const now = lessonNow(opened);
   const pupil = follow.config === null ? 'lesson' : pupilView(follow, voteOpen(now), false);
   const onMap = follow.config !== null && (follow.content === 'map' || follow.content === 'none');

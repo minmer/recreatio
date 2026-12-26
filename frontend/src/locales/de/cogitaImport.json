@@ -123,6 +123,7 @@
       "other": "{count} bleiben, wie sie sind"
     },
     "says": "Eine Datei fügt nur hinzu. Was sie nicht nennt, bleibt.",
+    "saysWorld": "Diese Datei sagt, dass sie die ganze Welt enthält: Was in ihr fehlt, steht oben und verschwindet nur, wenn du es so wählst. Der Rest bleibt.",
     "same": {
       "one": "{count} davon steht Wort für Wort gleich in der Datei.",
       "other": "{count} davon stehen Wort für Wort gleich in der Datei."

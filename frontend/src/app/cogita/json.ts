@@ -119,6 +119,11 @@ const LIST_OF: Record<DocKind, string> = {
   media: 'media', episode: 'episodes', worksheet: 'worksheets', classsession: 'classSessions'
 };
 
+/** 2026-12-26 — a list under a word no import reads ("entites", "towers"): what stands in it would be lost without a word. A note ("_…") is none. */
+const KNOWN_LISTS: ReadonlySet<string> = new Set(['entities', ...Object.values(LIST_OF)]);
+const unknownLists = (doc: Readonly<Record<string, unknown>>): { key: string; count: number }[] => Object.entries(doc)
+  .flatMap(([key, v]) => (Array.isArray(v) && v.some(isObject) && !KNOWN_LISTS.has(key) && !/^[_$]/.test(key) ? [{ key, count: v.length }] : []));
+
 /** Wie ein Dokument in Meldungen heisst: seine Art und sein Name. */
 const docTitle = (kind: DocKind, data: Readonly<Record<string, unknown>>): string => t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: (kind === 'kit' ? kitName(data) : str(data.name)) || '—' });
 /** Höchstens fünf Namen in Anführungszeichen, dazu, wie viele noch fehlen. */
@@ -468,7 +473,7 @@ export function exportFlow(lib: CogitaLibrary, flowId: string): Record<string, u
 /* -- Herein ------------------------------------------------------------------------------ */
 
 /** 2026-12-26 — the checkers of `planImport`, by what they look at ("file": reading the file itself — names, kinds, entries, documents, deletions). */
-export type WarnSource = 'file' | 'wholeWorld' | 'feedback' | 'names' | 'structure' | 'flow' | 'unit' | 'landscape' | 'mapView' | 'generator' | 'reading' | 'slides' | 'places' | 'kits'
+export type WarnSource = 'file' | 'lists' | 'wholeWorld' | 'feedback' | 'names' | 'structure' | 'flow' | 'unit' | 'landscape' | 'mapView' | 'generator' | 'reading' | 'slides' | 'places' | 'kits'
   | 'bench' | 'interactive' | 'questionDrawing' | 'drawingLayout' | 'cross' | 'implied' | 'variants' | 'covers' | 'notes' | 'questionMap' | 'factors' | 'levels';
 export interface WarnMark { readonly at: number; readonly source: WarnSource }
 
@@ -718,8 +723,12 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     return { error: t('cogitaData.import.unknownFormat', { format: format || '—', course: COURSE_FORMAT, schema: SCHEMA_FORMAT, entities: ENTITIES_FORMAT, flow: FLOW_FORMAT }) };
   }
   const warnings: string[] = [];
-  const warningMarks: WarnMark[] = [{ at: 0, source: 'file' }];
+  const warningMarks: WarnMark[] = [{ at: 0, source: 'lists' }];
   const from = (source: WarnSource): void => { warningMarks.push({ at: warnings.length, source }); };
+  /* 2026-12-26 — a file of a newer format: read as far as this app knows it, and said. */
+  if (Number(doc.version) > 1) warnings.push(t('cogitaData.import.newerVersion', { version: String(doc.version).slice(0, 20) }));
+  for (const { key, count } of unknownLists(doc)) warnings.push(t('cogitaData.import.unknownList', { key: key.slice(0, 60), count }));
+  from('file');
   /*
     2026-10-25 — NAMEN IM DOKUMENT: Rodzaje und Einträge in einem Raum (`refs`), jede Art von
     Dokument in einem eigenen (`docRefs`) — ein Wejście „@x" ändert nie den Eintrag „@x".
@@ -1391,7 +1400,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       return branchSummaries(authored.graph).map((s) => t('cogitaData.import.branchLine', { flow: authored.name, step: named(s.step), what: branchWords(s) }));
     })
   ].filter(Boolean);
-  if (lines.length === 0) return { error: t('cogitaData.import.nothingToImport') };
+  /* 2026-12-26 — and why: a name that is not there, a kind nobody knows, a list under a wrong word. */
+  if (lines.length === 0) return { error: [t('cogitaData.import.nothingToImport'), ...new Set(warnings)].slice(0, 6).join(' ') };
   return { kinds, entities, docs, lines, warnings, warningMarks, ...(removals.length === 0 ? {} : { removals }) };
 }
 

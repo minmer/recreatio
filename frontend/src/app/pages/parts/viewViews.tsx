@@ -102,7 +102,7 @@ export function EntryCard({ lib, id, ctx, scope, delivery, onDelivery }: {
 /** „Ucz się tego": die Karten dieser Einträge, nach dem, was dieser Browser schon kann. */
 function LearnThis({ lib, ids, title, onClose }: { lib: CogitaLibrary; ids: readonly string[]; title: string; onClose: () => void }) {
   const t = useT();
-  const learner = useLocalLearner(lib.libraryId);
+  const learner = useLocalLearner(lib.libraryId, lib);
   const all = useAsync(() => lib.cards('page').then((r) => r.cards), [lib, lib.revision]);
   const source = useMemo(() => {
     if (all == null) return null;
@@ -118,7 +118,7 @@ function LearnThis({ lib, ids, title, onClose }: { lib: CogitaLibrary; ids: read
 /** Die Mapa (aus „Mapa wiedzy"): die Einträge des Widoku, verbunden durch Voraussetzungen, im Nebel des Lernens. */
 function MapOf({ lib, list, onOpen, onLearn }: { lib: CogitaLibrary; list: readonly Entity[]; onOpen: (id: string) => void; onLearn: (ids: readonly string[], title: string) => void }) {
   const t = useT();
-  const learner = useLocalLearner(lib.libraryId);
+  const learner = useLocalLearner(lib.libraryId, lib);
   const all = useAsync(() => lib.cards('page').then((r) => r.cards), [lib, lib.revision]);
   const deps = useMemo(() => lib.dependencies(), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const graph = useMemo(() => {

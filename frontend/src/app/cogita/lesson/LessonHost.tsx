@@ -19,7 +19,7 @@
  * Handy leitet damit ebenso, `desk/LessonDesk.tsx`), die Ereignisse in `lessonEvents.ts`; hier bleibt das Bild am Computer.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import { TexText } from '../../ui/tex/Tex';
@@ -276,7 +276,7 @@ function SceneTop({ scene }: { scene: StepScene | undefined }) {
 
 /* -- Die Leinwand ---------------------------------------------------------------------------------------------------- */
 
-export function LessonScreen({ opened, title }: { opened: readonly Opened[]; title: string }) {
+export function LessonScreen({ opened, title, join }: { opened: readonly Opened[]; title: string; /** 2026-12-26 — how to join, until the first step is shown (a lesson with a code). */ join?: ReactNode }) {
   const t = useT();
   const now = lessonNow(opened);
   const v = now.vote;
@@ -311,6 +311,7 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
       {step === null || step.kind === 'end' ? (
         <section className="cg-face cg-lesson-card">
           <h1 className="cg-lesson-title">{now.config?.title || title}</h1>
+          {step === null && join}
           <p className="cg-muted">{t('cogitaViewsStats.sess.joined', { count: now.joined })}</p>
         </section>
       ) : step.kind === 'show' ? (

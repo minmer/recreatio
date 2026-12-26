@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
+import { watchMic } from '../../../core/mic';
 import type { Score, TimedNote } from '../../../music/score/score';
 import { timedNotes, voicesOf } from '../../../music/score/tempo';
 import { Icon } from '../../../ui/icons';
@@ -113,6 +114,9 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
     }, 200);
     return () => clearInterval(timer);
   }, [running, phrases]);
+
+  /* In the Android app the screen stays on while practising (a dark phone delivers silence). */
+  useEffect(() => (running === null ? undefined : watchMic({})), [running]);
 
   const start = async () => {
     setFailed(null);

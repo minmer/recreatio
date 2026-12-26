@@ -71,9 +71,10 @@ export interface NextIn {
   readonly only?: LandscapeOnly | null;
 }
 
-export interface NextNow { readonly ready: boolean; readonly next: BaseNext | null; readonly words: NextWords | null; readonly failed: boolean }
+/** `free`: where "Choose something else" leads — the world; in a base of facts its stories, its flows or the reviews. */
+export interface NextNow { readonly ready: boolean; readonly next: BaseNext | null; readonly words: NextWords | null; readonly failed: boolean; readonly free: string | null }
 
-const WAITING: NextNow = { ready: false, next: null, words: null, failed: false };
+const WAITING: NextNow = { ready: false, next: null, words: null, failed: false, free: null };
 
 export function useNextStep(i: NextIn): NextNow {
   const t = useT();
@@ -95,7 +96,7 @@ export function useNextStep(i: NextIn): NextNow {
   const cards = given ? i.cards ?? null : own;
   const waits = i.waits === true;
   const onlyKey = JSON.stringify(i.only ?? null);
-  const [got, setGot] = useState<{ readonly of: CogitaLibrary; readonly next: BaseNext | null; readonly facts: ReturnType<Loader['factsStepOf']> | null; readonly m: Loader | null } | null>(null);
+  const [got, setGot] = useState<{ readonly of: CogitaLibrary; readonly next: BaseNext | null; readonly facts: ReturnType<Loader['factsStepOf']> | null; readonly free: string; readonly m: Loader | null } | null>(null);
 
   useEffect(() => {
     if (waits || cards === null) return undefined;
@@ -114,9 +115,9 @@ export function useNextStep(i: NextIn): NextNow {
               answeredSince: (id, at) => cardsOf(id).some((k) => (learner?.marks(k) ?? []).some((x) => x.at >= at))
             }, now)
           });
-          setGot({ of: lib, next, facts: next === null ? m.factsStepOf(lib, cards, learner, now, teaching) : null, m });
+          setGot({ of: lib, next, facts: next === null ? m.factsStepOf(lib, cards, learner, now, teaching) : null, free: next === null ? m.factsElse(lib, teaching) : 'swiat', m });
         });
-      }).catch(() => { if (alive) setGot({ of: lib, next: null, facts: null, m: null }); });
+      }).catch(() => { if (alive) setGot({ of: lib, next: null, facts: null, free: 'swiat', m: null }); });
     });
     return () => { alive = false; stop(); };
   }, [lib, rev, cards, learner, progress, waits, teaching, tasks, onlyKey]); // eslint-disable-line react-hooks/exhaustive-deps -- `only` by content
@@ -124,8 +125,9 @@ export function useNextStep(i: NextIn): NextNow {
   return useMemo<NextNow>(() => {
     if (got === null || got.of !== lib) return WAITING;
     const { next, facts, m } = got;
-    if (m === null) return { ready: true, next: null, words: null, failed: true };
+    const free = href(got.free);
+    if (m === null) return { ready: true, next: null, words: null, failed: true, free };
     const words = next !== null ? m.nextWords(next, { baseName, t, href }) : facts === null ? null : m.factsWords(facts, { t, href });
-    return { ready: true, next, words, failed: false };
+    return { ready: true, next, words, failed: false, free };
   }, [got, lib, baseName, t, href]);
 }

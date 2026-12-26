@@ -145,6 +145,7 @@
       "other": "{count} zostaje bez zmian"
     },
     "says": "Plik tylko dodaje. To, czego nie wymienia, zostaje.",
+    "saysWorld": "Ten plik mówi, że zawiera cały świat: to, czego w nim brakuje, jest wyżej i zniknie tylko wtedy, gdy tak wybierzesz. Reszta zostaje.",
     "same": {
       "one": "{count} z tego jest w pliku, słowo w słowo tak samo.",
       "few": "{count} z tego są w pliku, słowo w słowo tak samo.",

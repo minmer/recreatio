@@ -15,6 +15,7 @@ import { usePortal } from '../ui/Modal';
 import { Icon, type IconName } from '../ui/icons';
 import { namesFor } from './names';
 import { closeSheet, sheetBack, sheetNow, subscribeSheet, type OpenGroup, type OpenPerson } from './personStore';
+import { personPagePath } from './peoplePaths';
 import { refKey, type PersonRef } from './refs';
 import {
   foldedAtFirst, groupSections, loadSection, personSections,
@@ -110,8 +111,8 @@ export function PersonSheet() {
 
 /* -- Person ---------------------------------------------------------------------------------------------- */
 
-function PersonBody({ open }: { open: OpenPerson }) {
-  const t = useT();
+/** Was das Fenster und die ganze Seite einer Person brauchen: der Name, die verbundenen Einträge, wo sie vorkommen. */
+export function usePersonInput(open: OpenPerson): { name: string | null; input: PersonInput | null } {
   const [name, setName] = useState<string | null>(open.hint.name ?? null);
   const [input, setInput] = useState<PersonInput | null>(null);
 
@@ -144,6 +145,12 @@ function PersonBody({ open }: { open: OpenPerson }) {
     return () => abort.abort();
   }, [open, notesTick]);
 
+  return { name, input };
+}
+
+function PersonBody({ open }: { open: OpenPerson }) {
+  const t = useT();
+  const { name, input } = usePersonInput(open);
   const shownRefs = input?.refs ?? open.refs;
   const clicked = new Set(open.refs.map(refKey));
 
@@ -159,6 +166,7 @@ function PersonBody({ open }: { open: OpenPerson }) {
             </li>
           ))}
         </ul>
+        <a className="wk-link" href={personPagePath(open.refs)} onClick={closeSheet} data-person-whole="">{t('peopleGroup.whole')}</a>
       </header>
       {input === null
         ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
@@ -185,7 +193,7 @@ function GroupBody({ open }: { open: OpenGroup }) {
  * `folded` — Fuge 6: aus einer Klasse, einer Live-Stunde oder einer Präsentation bleiben die eigenen Plätze zu, bis
  * man sie antippt; dann bleiben sie offen, solange dieses Fenster steht.
  */
-function Sections<I>({ sections, input, folded }: { sections: Section<I, unknown>[]; input: I; folded?: (section: Section<I, unknown>) => boolean }) {
+export function Sections<I>({ sections, input, folded, className = 'wk-side-sections' }: { sections: Section<I, unknown>[]; input: I; className?: string; folded?: (section: Section<I, unknown>) => boolean }) {
   const t = useT();
   const [loaded, setLoaded] = useState<Record<string, SectionLoaded<unknown>>>({});
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
@@ -205,7 +213,7 @@ function Sections<I>({ sections, input, folded }: { sections: Section<I, unknown
   const shown = sections.filter((s) => loaded[s.id] !== undefined && loaded[s.id]!.state !== 'none');
 
   return (
-    <div className="wk-side-sections">
+    <div className={className}>
       {shown.map((section) => (
         <SectionBox key={section.id} id={section.id} title={t(section.title)}
           folded={folded !== undefined && folded(section) && !unfolded.has(section.id)}

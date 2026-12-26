@@ -217,7 +217,9 @@ comes only from the same tower's own lit questions; if it has none, the same gua
 - **The centre**: closed Learn and Listen; "Everything possible now" unfolds learn, listen, laboratories, repetition.
 - **The invitation** says one word ("Here"); what waits is its accessible name, the reason its title.
 - **Boxes and the invitation stand above the rings** of their thing (`BoxAnchor.clear`, `boxAnchor.hangOver`). Where the picture has no
-  room above, the box hangs at its upper edge and the camera glides once by what is missing (`data-above-lacks`).
+  room above, the box waits whole and still at its upper edge (`data-above-stay`) while the camera glides once by what is missing
+  (`data-above-lacks`) and the thing comes out from under it; the same when the centre's list is unfolded. On a low screen that list is
+  lower (`.rg-home-all`), so that the centre fits under it.
 - **The soft edge** (`ui/softEdges.ts` + `.wk-edges` in `ui/kit.css`): a scrolling panel fades out on the side where more is hidden, at
   most 1.75 rem and never more than is hidden. No motion of its own. Used by the card's panel, the choice of groups, the house's list,
   the pages, the travel book and the help. What sticks to the foot stands above the fade.

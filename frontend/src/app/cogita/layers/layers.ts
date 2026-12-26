@@ -237,7 +237,7 @@ export interface Episode {
   readonly towers: readonly string[];
   /**
    * 2026-12-20 (Eigentümer: eine Geschichte hat Voraussetzungen und führt Neues ein, wie ein Turm) — `needs`: Türme, die man vorher
-   * können soll (ein Hinweis „Najpierw: …“, nie eine Sperre). Leer (`[]`): für jeden offen, auch ohne jedes Vorwissen. Fehlt der
+   * können soll: auf der Karte bleibt die Geschichte so lange zu (das Schloss ihrer Person), in der Liste steht nur der Satz „Najpierw: …“. Leer (`[]`): für jeden offen, auch ohne jedes Vorwissen. Fehlt der
    * Schlüssel: nicht angegeben — die Karte leitet sie aus den Voraussetzungen der berührten Türme ab, und die Kontrolle bittet darum.
    */
   readonly needs?: readonly string[];

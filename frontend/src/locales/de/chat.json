@@ -547,6 +547,8 @@
   "compose": {
     "micDenied": "Keine Erlaubnis für das Mikrofon.",
     "micUnavailable": "Das Mikrofon ist nicht verfügbar.",
+    "micSilenced": "Das Telefon schaltet das Mikrofon stumm (ausgeschaltet oder Anruf).",
+    "micSettings": "Einstellungen des Telefons öffnen",
     "voiceRecording": "Sprachaufnahme",
     "removeFile": "Datei {name} entfernen",
     "maxFiles": "Höchstens 8 Dateien in einer Nachricht.",

@@ -5,6 +5,7 @@
 import { type CSSProperties, type ReactNode, forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { useT } from '../core/i18n';
+import { micSettings, openMic, watchMic } from '../core/mic';
 import { call } from '../core/session';
 import { Modal } from '../ui/Modal';
 import type { Attachment, SendOptions } from './chat';
@@ -61,6 +62,10 @@ function useRecorder(onOverflow: (file: File) => void) {
   const [state, setState] = useState<'idle' | 'asking' | 'recording'>('idle');
   const [seconds, setSeconds] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
+  /* 2026-12-26 — in der App: nach zwei Absagen fragt Android nie wieder, nur noch die Einstellungen helfen. */
+  const [denied, setDenied] = useState(false);
+  const [silenced, setSilenced] = useState(false);
+  const unwatch = useRef<() => void>(() => undefined);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -75,6 +80,7 @@ function useRecorder(onOverflow: (file: File) => void) {
   const release = () => {
     window.clearInterval(tick.current);
     window.clearTimeout(limit.current);
+    unwatch.current();
     stream.current?.getTracks().forEach((tr) => tr.stop());
     stream.current = null;
   };
@@ -93,8 +99,10 @@ function useRecorder(onOverflow: (file: File) => void) {
     if (!supported || state !== 'idle') return;
     setState('asking');
     setFailed(null);
+    setDenied(false);
+    setSilenced(false);
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mic = await openMic(true);
       if (!alive.current) { mic.getTracks().forEach((tr) => tr.stop()); return; }
       stream.current = mic;
       const rec = new MediaRecorder(mic);
@@ -115,6 +123,8 @@ function useRecorder(onOverflow: (file: File) => void) {
         else if (file !== null && alive.current) overflow.current(file);
       };
       rec.start(250);
+      /* Verlässt man die App, käme nur noch Stille: die Aufnahme endet und liegt als Datei bei der Nachricht. */
+      unwatch.current = watchMic({ left: () => { if (rec.state === 'recording') rec.stop(); }, silenced: setSilenced });
       const began = Date.now();
       setSeconds(0);
       setState('recording');
@@ -124,7 +134,9 @@ function useRecorder(onOverflow: (file: File) => void) {
       release();
       if (alive.current) {
         setState('idle');
-        setFailed(e instanceof DOMException && e.name === 'NotAllowedError' ? t('chat.compose.micDenied') : t('chat.compose.micUnavailable'));
+        const refused = e instanceof DOMException && e.name === 'NotAllowedError';
+        setDenied(refused);
+        setFailed(refused ? t('chat.compose.micDenied') : t('chat.compose.micUnavailable'));
       }
     }
   };
@@ -137,7 +149,7 @@ function useRecorder(onOverflow: (file: File) => void) {
     rec.stop();
   });
 
-  return { supported, state, seconds, failed, start, send: () => finish(true), cancel: () => { void finish(false); } };
+  return { supported, state, seconds, failed, denied, silenced, start, send: () => finish(true), cancel: () => { void finish(false); } };
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -453,6 +465,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const progress = sending === null ? null : `${sending.note ?? t('chat.compose.sending')}${queued > 0 ? ` · ${t('chat.compose.queued', { count: queued })}` : ''}`;
   const line = failed ?? recorder.failed ?? busy ?? progress ?? (preparing > 0 ? t('chat.compose.preparing') : null) ?? notice;
   const stuck = outbox.filter((o) => o.state === 'failed');
+  const openSettings = micSettings();
 
   return (
     <form className="ch-compose" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -506,7 +519,7 @@ export const Composer = forwardRef<ComposerHandle, {
           <button type="button" className="ch-icon-btn" aria-label={t('chat.compose.discardRec')} title={t('chat.compose.discard')} onClick={recorder.cancel}><Icon name="trash" /></button>
           <span className="ch-rec-dot" aria-hidden="true" />
           <span className="ch-rec-time" role="timer" aria-live="off">{mmss(recorder.seconds)}</span>
-          <span className="ch-rec-hint">{recorder.state === 'asking' ? t('chat.compose.micOpening') : t('chat.compose.recording')}</span>
+          <span className="ch-rec-hint">{recorder.state === 'asking' ? t('chat.compose.micOpening') : recorder.silenced ? t('chat.compose.micSilenced') : t('chat.compose.recording')}</span>
           <button type="button" className="ch-send" aria-label={t('chat.compose.sendRec')} title={t('common.send')} disabled={recorder.state !== 'recording' || busy !== null}
             onMouseDown={(e) => e.preventDefault()} onClick={() => void sendVoice()}>
             <Icon name="send" />
@@ -603,7 +616,10 @@ export const Composer = forwardRef<ComposerHandle, {
         onChange={(e) => { addFiles(Array.from(e.target.files ?? []), shrinkNext.current); e.target.value = ''; }} />
 
       {line !== null && (
-        <p className={cls('ch-compose-line', (failed !== null || recorder.failed !== null) && 'is-error')} role={failed !== null ? 'alert' : 'status'}>{line}</p>
+        <p className={cls('ch-compose-line', (failed !== null || recorder.failed !== null) && 'is-error')} role={failed !== null ? 'alert' : 'status'}>
+          {line}
+          {failed === null && recorder.denied && openSettings !== null && <> <button type="button" className="wk-link-btn" onClick={openSettings}>{t('chat.compose.micSettings')}</button></>}
+        </p>
       )}
 
       {pop?.kind === 'attach' && (

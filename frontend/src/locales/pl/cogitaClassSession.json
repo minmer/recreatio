@@ -4,12 +4,12 @@
   "kind": {
     "slides": "Slajdy",
     "flow": "Część opowieści",
-    "episode": "Odcinek",
+    "episode": "Opowieść",
     "worksheet": "Arkusz",
     "question": "Pytanie do klasy"
   },
   "list": {
-    "says": "Zajęcia to szereg punktów pokazywanych po kolei: slajdy bazy, części opowieści, odcinki, fazy arkuszy i pytania do klasy. Każdy punkt jest połączony z wieżami i grupami pytań.",
+    "says": "Zajęcia to szereg punktów pokazywanych po kolei: slajdy bazy, opowieści lub ich części, fazy arkuszy i pytania do klasy. Każdy punkt jest połączony z wieżami i grupami pytań.",
     "new": "Nowe zajęcia",
     "missing": "Tych zajęć już nie ma.",
     "items": {

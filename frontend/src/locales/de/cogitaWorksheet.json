@@ -18,7 +18,7 @@
     "heading": "Konstanten und gegebene Werte"
   },
   "list": {
-    "add": "Neues Arbeitsblatt",
+    "add": "Neues Labor",
     "meta": {
       "one": "{phases} Phasen · {count} Aufgabe",
       "other": "{phases} Phasen · {count} Aufgaben"
@@ -29,10 +29,10 @@
     }
   },
   "run": {
-    "start": "Arbeitsblatt beginnen",
+    "start": "Labor beginnen",
     "continue": "Weiter mit Aufgabe {n}",
     "again": "Noch einmal lösen",
-    "finished": "Arbeitsblatt erledigt",
+    "finished": "Labor erledigt",
     "noQuestions": "noch keine Fragen",
     "done": "erledigt",
     "steps": {
@@ -70,7 +70,7 @@
     "right": "richtig",
     "wrong": "falsch",
     "nextTask": "Weiter: Aufgabe {n}",
-    "toSheet": "Zurück zum Arbeitsblatt"
+    "toSheet": "Zurück zum Labor"
   },
   "key": {
     "tolerance": "{value} (± {tolerance})",

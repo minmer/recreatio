@@ -3,6 +3,9 @@
  * What this device kept stands there at once; the fresh list replaces it. The search finds names, where someone comes
  * from, and the words of the own notes about people (when someone keeps them). The register keeps its own place.
  *
+ * 2026-12-26 — above it the groups (`GroupPicks.tsx`), opened last first: each opens as a whole page with its people, their
+ * forms, sub-forms, steps, dates and messages (`PeopleGroup.tsx`), and each person as one page (`PersonPage.tsx`).
+ *
  * `#/workspace/people/<entry>` opens the window of that entry (Ctrl K leads here).
  */
 
@@ -12,10 +15,23 @@ import { useT } from '../core/i18n';
 import type { Who } from '../core/session';
 import { viewPath } from '../routes';
 import { filterPeople, fromWords, keptPeople, lineOf, onPeople, peopleHere, peopleNow, personLines, type PeopleList, type PersonLines } from './peopleList';
+import { PeopleGroupPage } from './PeopleGroup';
+import { GroupPicks } from './GroupPicks';
+import { GROUP, PERSON } from './peoplePaths';
+import { later } from '../ui/later';
 import { openPerson } from './personStore';
 import { refKey } from './refs';
 
+/** The list — or, further down the address, one group with everything (`group/…`) or one person's whole page. */
+const PersonAlonePage = later(() => import('./PersonPage').then((m) => m.PersonAlonePage));
+
 export function PeopleView({ who, trail }: { who: Who; trail: readonly string[] }) {
+  if (trail[0] === GROUP && trail[1] !== undefined) return <PeopleGroupPage key={trail[1]} group={trail[1]} person={trail[2] ?? null} />;
+  if (trail[0] === PERSON && trail[1] !== undefined) return <PersonAlonePage key={trail[1]} refs={trail[1]} />;
+  return <Everyone who={who} trail={trail} />;
+}
+
+function Everyone({ who, trail }: { who: Who; trail: readonly string[] }) {
   const t = useT();
   const [list, setList] = useState<PeopleList | null>(() => peopleHere());
   const [fresh, setFresh] = useState(() => peopleHere() !== null);
@@ -49,6 +65,8 @@ export function PeopleView({ who, trail }: { who: Who; trail: readonly string[] 
 
   return (
     <div className="wk-people" data-people="">
+      <GroupPicks />
+      <h2 className="wk-h2">{t('peopleGroup.everyone')}</h2>
       <p className="wk-lede">{t('peopleList.lead')}</p>
       <label className="wk-field wk-people-find">
         <span>{t('peopleList.find')}</span>

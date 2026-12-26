@@ -52,6 +52,12 @@ export function personRef(kind: PersonRefKind, id: string | null | undefined, pl
 /** Wie die Adresse (`core/address.ts`): `kind:id`, beim Haushalt `household:id#mensch`. */
 export const refKey = (ref: PersonRef): string => (ref.kind === 'household' && ref.place ? `${ref.kind}:${ref.id}#${ref.place}` : `${ref.kind}:${ref.id}`);
 
+/** Aus der Adresse zurück: `kind:id`, mehrere mit Komma (`refKey`). Was keine Kennung ist, fällt weg. */
+export const refsOfText = (text: string): PersonRef[] => uniqueRefs(text.split(',').map((one) => {
+  const m = /^(person|seat|link|contact|household):([^#]+)(?:#(.+))?$/.exec(one.trim());
+  return m === null ? null : personRef(m[1] as PersonRefKind, m[2], m[3]);
+}));
+
 export function sameRef(a: PersonRef, b: PersonRef): boolean {
   return refKey(a) === refKey(b);
 }

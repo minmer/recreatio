@@ -284,7 +284,7 @@ check('unseen, learning, known', [K.levelOf([], 0), K.levelOf(first, 20 * MINUTE
 /* 2026-11-01 — DIE DREI BÄNDER: der Termin heisst „do powtórki", nicht „nieznane"; vergessen erst nach 111 Abständen. */
 check('three bands: due time is „do powtórki” (just under 1), 111 intervals late is forgotten (the fall slows down) — „nieznane”, as is a wrong last answer',
   [K.levelOf(first, 15 * MINUTE + 1000), K.levelOf(first, 3 * 15 * MINUTE), K.levelOf(first, 112 * 15 * MINUTE), K.levelOf([{ at: 0, correctness: 0 }], MINUTE), K.FORGOTTEN, K.LEVEL_LABEL],
-  ['learning', 'learning', 'unseen', 'unseen', 0.1, { unseen: 'nieznane', learning: 'do powtórki', known: 'znane' }]);
+  ['learning', 'learning', 'unseen', 'unseen', 0.1, { unseen: 'nieznane', learning: 'do powtórki', known: 'pewne' }]);
 check('… the band of a number: below 10 % nieznane, below 100 % do powtórki, from 100 % znane',
   [0, 0.09, 0.1, 0.9, 1, 3].map((k) => K.levelOfKnowness(k)), ['unseen', 'unseen', 'learning', 'learning', 'known', 'known']);
 check('grades: from 0.9 right, below 0.25 wrong, between partly', [K.gradeOf(1), K.gradeOf(0.9), K.gradeOf(0.5), K.gradeOf(0.2)], ['correct', 'correct', 'partly', 'wrong']);

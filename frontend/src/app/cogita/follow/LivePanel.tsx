@@ -20,6 +20,7 @@ import type { Me } from '../../core/me';
 import { viewPath } from '../../routes';
 import { ask } from '../../ui/dialogs';
 import { myClasses } from '../classes/classes';
+import { useTeachChoice } from '../lesson/teachChoice';
 import { loadEvents, loadSessions, setSessionState, type SessionRow } from '../live';
 import type { CogitaLibrary } from '../store';
 import { FOLLOW_LEAD, followEnded, followTab, leadHere, oldestFirst, startFollow, stopFollow, useFollowLive } from './followHost';
@@ -112,12 +113,16 @@ export function LivePanel({ lib, me }: { lib: CogitaLibrary; me: Me }) {
   const [classes, setClasses] = useState<readonly { readonly areaId: string; readonly name: string }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /* 2026-12-26 — who has no class here, does not teach and has no lesson running is told nothing about lessons. */
+  const teaches = useTeachChoice(lib.libraryId) === 'lead';
+  const [learning, setLearning] = useState<readonly { readonly areaId: string; readonly name: string }[]>([]);
   useEffect(() => {
     let alive = true;
     void myClasses(true, lib.libraryId).then((list) => { if (alive) setClasses(list.map((c) => ({ areaId: c.areaId, name: c.name }))); }, () => undefined);
+    void myClasses(false, lib.libraryId).then((list) => { if (alive) setLearning(list.map((c) => ({ areaId: c.areaId, name: c.name }))); }, () => undefined);
     return () => { alive = false; };
   }, [lib.libraryId]);
-  const nameOf = useMemo(() => new Map(classes.map((c) => [c.areaId.toLowerCase(), c.name] as const)), [classes]);
+  const nameOf = useMemo(() => new Map([...learning, ...classes].map((c) => [c.areaId.toLowerCase(), c.name] as const)), [learning, classes]);
   const act = (key: string, job: () => Promise<unknown>) => {
     setBusy(key);
     setFailed(null);
@@ -139,7 +144,8 @@ export function LivePanel({ lib, me }: { lib: CogitaLibrary; me: Me }) {
       if (!yes) return;
       act(`end:${x.row.sessionId}`, async () => {
         if (live !== null && live.sessionId === x.row.sessionId) { await stopFollow(); return; }
-        await setSessionState(x.row.sessionId, 'closed');
+        /* 2026-12-26 — finished, not closed: `followHost.ts` `stopFollow`. A lesson with a code ends as before, with its link. */
+        await setSessionState(x.row.sessionId, x.follow ? 'finished' : 'closed');
         followEnded(x.row.sessionId);
       });
     });
@@ -150,6 +156,7 @@ export function LivePanel({ lib, me }: { lib: CogitaLibrary; me: Me }) {
     void ask({ title: t('cogitaFollow.panel.takeAsk', { name: nameFor(x) }), body: t('cogitaFollow.panel.takeSays'), confirm: t('cogitaFollow.panel.leadHere') }).then((yes) => { if (yes) go(); });
   };
 
+  if (!teaches && learning.length === 0 && classes.length === 0 && list.length === 0 && failed === null) return null;
   return (
     <section className="cg-live-panel" aria-label={t('cogitaFollow.panel.title')} data-live-panel="" data-live-count={list.length} data-live-searching={seen === null ? '1' : '0'}>
       <header className="cg-live-panel-head">

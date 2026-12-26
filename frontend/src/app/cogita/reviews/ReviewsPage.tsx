@@ -104,7 +104,7 @@ export function ReviewsPage({ learner, cards, go }: { readonly learner: Learner 
       ) : (
         <>
           <p className="cg-rev-none" data-review-none="">{t('cogitaNext.reviews.none')}</p>
-          <NextStepBody now={now} lib={lib} href={href} learner={learner} />
+          <NextStepBody now={now} lib={lib} learner={learner} />
         </>
       )}
       {others.length > 0 && names !== null && (

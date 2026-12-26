@@ -2,7 +2,7 @@
   "level": {
     "unseen": "nieznane",
     "learning": "do powtórki",
-    "known": "znane"
+    "known": "pewne"
   },
   "dependency": {
     "prerequisite": "Najpierw trzeba znać",

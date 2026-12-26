@@ -1947,6 +1947,8 @@ At every moment the learner sees one sentence and one button, and is free to cho
   an address to a story for lessons only; on the start page and on a class's page one per base (`BaseNextStep`, it writes nothing). Not for a visitor who cannot open the base.
 - **The world's entrance**: the base's own sentence, the next step — at the first opening two or three regions to choose from —, "Open the map", "Your goal", the map of its group of
   worlds, "Keep on this device". A base of facts (no towers) keeps its pages; its card names a story, a flow or the reviews (`factsNext.ts`).
+- **What is closed is never the step** (a story or a laboratory whose needs are not met): the step is the tower that opens it, when it stands in this region, with the name of
+  what it opens; else the region's next open step; else that tower wherever it stands; when nothing in this world opens it, its region. Of several stories left halfway the one left last comes first.
 - **The goal** (`goal.ts`): a region, a tower or a story, kept as a place of the learner (`goal:<base>`, sealed like every place). No new rule: a region is "the current one", a story
   comes first. Changed on the entrance, in a region's box, on a story; reached, it falls away.
 - **A path left in the middle** (`worldmap/pausedPath.ts`) is offered by its name and goes on where one stopped.
@@ -2644,6 +2646,7 @@ device, the real views fed from the stream —, the vote with its bars, the note
 - **A lesson with a class** (`lesson/startClassLesson.ts`) is the class's running follow session whose `config` also carries `parts`: the pupils' devices open by themselves, the map of the world is one tap away. No new kind of session.
 - **Left out** (`config.skipped`, "flow:step"): the lesson walks past the step, a question counts as answered right for the way on. A choice cannot be left out.
 - **Stop here** = `paused`; go on = running, at the last step of the stream, on any device. A jump back to a step whose vote is closed shows its result; "Vote again" opens a new round.
+- **A lesson with a code** waits with its code and QR code in view, on the desk and on the big screen, whenever it does not run; stopped halfway it stands under "Lessons" again. On the world map "Lead here" with a class starts the same class lesson; only the base's own area makes a lesson with a code.
 - **Back** goes to the step the class came from, not to the one before in the story.
 - A device that has just opened (or gone on with) a lesson is ready before its player has reached the step of the class: "Next" tapped in between is kept and done on arrival (`onArrival` in `useLessonEngine.tsx`).
 - **Letters**: the question carries the `order` of its options; a device with the code alone answers with `letter: true`, and who counts turns it into the option (`lesson/letters.ts`).

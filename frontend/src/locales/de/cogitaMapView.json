@@ -12,10 +12,10 @@
     "tower": "kein Turm",
     "area": "kein Bereich (Eintrag mit Teilen)",
     "towerOrArea": "weder Turm noch Bereich",
-    "episode": "keine Folge",
-    "worksheet": "kein Arbeitsblatt (Labor)",
-    "placed": "weder Arbeitsblatt noch Folge oder Stunde",
-    "route": "keine Route (Episode oder Unterrichtsstunde)",
+    "episode": "keine Geschichte",
+    "worksheet": "kein Labor",
+    "placed": "weder Labor noch Geschichte oder Stunde",
+    "route": "keine Route (Geschichte oder Unterrichtsstunde)",
     "flow": "weder Ablauf noch Folien"
   },
   "role": {
@@ -37,7 +37,7 @@
     "regionEmpty": "Karte: die Region „{name}“ ({path}) enthält keinen Turm der Karte — sie wird nicht gezeichnet.",
     "towerTwice": "Karte: der Turm {tower} steht unter {path} noch einmal auf derselben Ebene — die erste Nennung ({first}) gilt.",
     "regionLoose": "Karte: die Türme der Region „{name}“ ({path}) brauchen einander kaum — {edges} Voraussetzungen innen bei {towers} Türmen. Eine Region wird gemeinsam aufgebaut: verbinde die Türme, die aufeinander aufbauen, oder teile die Region.",
-    "storyNoTowers": "Karte: die Folge „{name}“ verlinkt keinen Turm der Karte — sie erscheint nicht als Route.",
+    "storyNoTowers": "Karte: die Geschichte „{name}“ verlinkt keinen Turm der Karte — sie erscheint nicht als Route.",
     "storyRoleTwice": "Karte: in der Geschichte „{name}“ ist der Turm {tower} zugleich {first} und {second} — {first} gilt.",
     "storySideNeeded": "Karte: in der Geschichte „{name}“ braucht {tower} den Nebenturm {side} — Nebenwissen ist nie Voraussetzung; mach ihn vorausgesetzt oder aufgefrischt.",
     "labNoPlace": "Karte: das Labor „{name}“ verlinkt keinen Turm und hat kein „at“ — es hat keinen Platz auf der Karte.",

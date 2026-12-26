@@ -14,13 +14,19 @@ import type { Card } from './cardBasics';
 import { localHolder } from './holders';
 import { Learner } from './learn';
 import { usePageBase } from './pageBase';
+import type { CogitaLibrary } from './store';
+import { along, fromSign } from './worlds/cut/along';
 import { RevisionRun } from './RevisionRun';
 import { CogitaProvider } from './ui';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
 
-/** Wer hier ohne Konto lernt — eine Kennung je Browser; neu gezeichnet, wenn sich sein Fortschritt ändert. */
-export function useLocalLearner(libraryId: string): Learner | null {
+/**
+ * Wer hier ohne Konto lernt — eine Kennung je Browser; neu gezeichnet, wenn sich sein Fortschritt ändert. `lib` (2026-12-26, 4d): die Welt selbst —
+ * kam sie aus einer anderen, zählt mit, was er in diesem Browser dort lernte (`worlds/cut/along.ts`).
+ */
+export function useLocalLearner(libraryId: string, lib: CogitaLibrary | null = null): Learner | null {
+  const came = fromSign(lib);
   const [learner, setLearner] = useState<Learner | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -29,9 +35,10 @@ export function useLocalLearner(libraryId: string): Learner | null {
     const off = made.subscribe(() => setTick((n) => n + 1));
     let alive = true;
     const ready = () => { if (alive) setLearner(made); };
-    void made.load().then(ready, ready);
+    void (lib === null || came === '' ? made.load() : along(made, lib).then(() => made.load())).then(ready, ready);
     return () => { alive = false; off(); void made.flush().catch(() => undefined); };
-  }, [libraryId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- die Welt an ihrer Kennung und an dem, woher sie kam
+  }, [libraryId, came]);
   return learner;
 }
 

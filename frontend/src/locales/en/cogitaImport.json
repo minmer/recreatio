@@ -123,6 +123,7 @@
       "other": "{count} stay as they are"
     },
     "says": "A file only adds. What it does not name stays.",
+    "saysWorld": "This file says that it holds the whole world: what is missing in it stands above and goes only if you choose so. The rest stays.",
     "same": {
       "one": "{count} of them is in the file, word for word the same.",
       "other": "{count} of them are in the file, word for word the same."

@@ -477,6 +477,36 @@ ok('joined again: as the two, and as the one before');
   assert.deepEqual(m.withFrom(once, { libraryId: b1.libraryId, from, others: new Map([[HERE, old]]) }).values, once.values, 'twice is as once');
   ok('deleted, changed, asked again since the cut: that counts, and the old world cannot bring it back');
 
+  /* … and the trial of joining knows it: no false alarm for a card asked again, a value deleted or changed since; a real loss is still seen. */
+  {
+    const cut0 = five[2].get(HERE), t = plan1.towers.there[0], stays = plan1.towers.here[0];
+    const cards = (await b1.cards('learn')).cards.map((c) => c.key), mine = (await a1.cards('learn')).cards.map((c) => c.key);
+    const [asked, off] = cards, copy = plan1.lists.copies.find((c) => c.kind === 'entity' && cards.concat(mine).includes(c.of) && cards.concat(mine).includes(c.id));
+    const [origin, twin] = b1.isOwn(copy.of) ? [b1, a1] : [a1, b1];
+    assert.ok(origin.isOwn(copy.of) && twin.isOwn(copy.id));
+    const old = { ...cut0, suspended: new Set([asked, mine[0], copy.of]), values: { ...cut0.values, [`~placed.${t}`]: 11, [`~placed.${stays}`]: 12, '~mine.colour': 3 } };
+    const here = { ...old, values: { ...old.values, [m.GONE + '~mine.colour']: 9 } };
+    delete here.values['~mine.colour'];
+    const there = progress({ suspended: new Set([off]), values: { [m.GONE + m.offKey(asked)]: 9, [`${m.GONE}~placed.${t}`]: 9, '~mine.colour': 4 } });
+    const at = origin === b1 ? there : here;
+    at.values[m.GONE + m.offKey(copy.of)] = 9;
+    if (origin === a1) here.suspended.delete(copy.of);
+    const held = new Map([[HERE, here], [b1.libraryId, there]]);
+    const joined = await m.tryPlan([a1, b1], join1, [held], NOW);
+    assert.ok(joined.same, wrong(joined));
+    const one = (await m.standingOf(joined.libs.values(), held, NOW)).find((s) => s.lib.libraryId === HERE);
+    assert.deepEqual([asked, off, mine[0]].map((k) => one.progress.suspended.has(k)), [false, true, true]);
+    /* A question of both sides, left out here and asked again there: one card again, left out — asked, it would take a won tower. */
+    assert.equal(one.progress.suspended.has(copy.of), origin === b1);
+    for (const s of await m.standingOf([a1, b1], held, NOW)) for (const id of s.model.order) if (s.lib.isOwn(id) && s.state.towers.get(id).conquered) assert.ok(one.state.towers.get(id).conquered, `${lib1.entry(id).data._ref} stays won`);
+    assert.equal(m.withFrom({ ...here, values: { ...here.values, [m.GONE + m.offKey(copy.of)]: 10 }, suspended: new Set() }, { libraryId: HERE, from: m.readFrom(joined.libs.get(HERE).settingsEntry().data), others: new Map([[b1.libraryId, there]]) }).suspended.has(copy.of), false, 'asked again after joining: asked');
+    assert.deepEqual([one.progress.values[`~placed.${t}`], one.progress.values[`~placed.${stays}`]], [undefined, 12]);
+    const bad = { ...one, progress: { ...one.progress, suspended: new Set(), values: {} } };
+    const seen = m.compare(await m.standingOf([a1, b1], held, NOW), [bad], NOW).map((d) => `${d.what} ${d.of}`);
+    for (const x of [`suspended ${off}`, `suspended ${mine[0]}`, `value ~placed.${stays}`]) assert.ok(seen.includes(x), `${x} would be lost, and is said`);
+    ok('the trial of joining: what was asked again, deleted or changed since the cut is no difference; what would be lost is');
+  }
+
   /* An old address leads on: after one cut, after two, after joining; into a closed world it leads nowhere. */
   const worlds = (list) => { const by = new Map([...list].map((l) => [l.libraryId, l])); return (id) => Promise.resolve(by.get(id) ?? null); };
   const open = worlds(cut1.libs.values());

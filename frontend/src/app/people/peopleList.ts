@@ -38,8 +38,8 @@ import { areasNow, membersNow } from './sheetData';
 export type FromTag =
   | { readonly kind: 'contact' }
   | { readonly kind: 'role'; readonly name: string | null }
-  | { readonly kind: 'seat'; readonly group: string }
-  | { readonly kind: 'member'; readonly group: string };
+  | { readonly kind: 'seat'; readonly group: string; readonly areaId?: string }
+  | { readonly kind: 'member'; readonly group: string; readonly areaId?: string };
 
 /** One find: an entry, its name, where it came from. */
 export interface Found {
@@ -58,7 +58,7 @@ export interface PeopleRow {
   readonly areaId: string | null;
 }
 
-const tagKey = (f: FromTag): string => (f.kind === 'contact' ? 'c' : f.kind === 'role' ? `r:${f.name ?? ''}` : `${f.kind}:${f.group}`);
+const tagKey = (f: FromTag): string => (f.kind === 'contact' ? 'c' : f.kind === 'role' ? `r:${f.name ?? ''}` : `${f.kind}:${f.areaId ?? f.group}`);
 
 /**
  * The rows: every entry once, people joined as „the same person" in one row (the own notes), sorted by name. Pure.
@@ -215,7 +215,7 @@ async function gather(): Promise<PeopleList> {
     for (const id of people) {
       const ref = personRef('person', id);
       const name = names.get(id);
-      if (ref !== null && name !== undefined && name.trim() !== '') found.push({ ref, name, from: { kind: 'member', group: areaName(area) }, areaId: area.areaId });
+      if (ref !== null && name !== undefined && name.trim() !== '') found.push({ ref, name, from: { kind: 'member', group: areaName(area), areaId: area.areaId }, areaId: area.areaId });
     }
   });
 
@@ -226,7 +226,7 @@ async function gather(): Promise<PeopleList> {
       for (const s of seats) {
         if (s.revokedAt !== null) continue;
         const ref = personRef('seat', s.seatId);
-        if (ref !== null && s.recipientName !== null && s.recipientName.trim() !== '') found.push({ ref, name: s.recipientName, from: { kind: 'seat', group: areaName(area) }, areaId: area.areaId });
+        if (ref !== null && s.recipientName !== null && s.recipientName.trim() !== '') found.push({ ref, name: s.recipientName, from: { kind: 'seat', group: areaName(area), areaId: area.areaId }, areaId: area.areaId });
       }
     } catch { missing.push(areaName(area)); }
   });

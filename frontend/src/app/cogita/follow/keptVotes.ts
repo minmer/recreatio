@@ -101,7 +101,7 @@ export const countedBefore = (answers: Iterable<{ readonly key: string; readonly
 };
 
 /** A "no" of the service that stays a no; anything else (no network, a busy service) is tried again. */
-const refused = (e: unknown): boolean => {
+export const refused = (e: unknown): boolean => {
   if (!(e instanceof WorkspaceError)) return false;
   const status = (e as { status?: unknown }).status;
   return typeof status === 'number' && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;

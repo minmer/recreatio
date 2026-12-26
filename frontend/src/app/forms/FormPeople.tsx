@@ -557,7 +557,9 @@ export function EntryDeskPanel({ desk, row, ring, sections }: {
 }) {
   /* 2026-11-20 — der Link öffnet die im Formular gewählte Seite, wie in der Liste. */
   const conf = readConfigText(desk.module?.config ?? null);
-  const links = useSeatLinks(seatAreasOf(desk), ring, { under: (conf.portalUnder ?? '').trim(), at: (conf.portalAt ?? '').trim() });
+  /* 2026-12-26 — ein Stück ohne Link und Handgriffe (nur die Antworten, nur die Schritte) holt die Links nicht. */
+  const linked = sections.includes('link') || sections.includes('actions');
+  const links = useSeatLinks(linked ? seatAreasOf(desk) : [], ring, { under: (conf.portalUnder ?? '').trim(), at: (conf.portalAt ?? '').trim() });
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const t = useT();

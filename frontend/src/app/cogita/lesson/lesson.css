@@ -95,6 +95,10 @@
 .cg-fit .cg-option { padding: 0.5em 0.75em; }
 .cg-fit .cg-lesson-title { margin: 0; font-size: calc(var(--cg-fit-size) * 1.25); line-height: 1.3; }
 .cg-fit h1.cg-lesson-title { font-size: calc(var(--cg-fit-size) * 1.6); }
+/* 2026-12-26 — how to join, on the big screen until the first step is shown: read from the last row. */
+.cg-lesson-screen .cg-lesson-card > p { margin: 0; }
+.cg-lesson-screen .cg-live-code { font-size: calc(var(--cg-fit-size) * 2.4); }
+.cg-lesson-screen .cg-qr { margin-inline: auto; }
 .cg-fit .cg-lesson-kicker, .cg-fit > .cg-muted, .cg-fit .cg-timer { font-size: calc(var(--cg-fit-size) * 0.85); }
 .cg-fit .cg-lesson-bars { width: 100%; font-size: calc(var(--cg-fit-size) * 0.9); }
 .cg-fit .cg-lesson-letter { flex: none; min-width: 1.7em; height: 1.7em; font-size: calc(var(--cg-fit-size) * 0.8); }

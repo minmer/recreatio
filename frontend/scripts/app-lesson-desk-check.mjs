@@ -215,6 +215,23 @@ if (findBrowser() === null) {
     check('at the very end the button ends the lesson', await b.until(`document.querySelector('[data-desk-finish]') !== null`, 5000));
     check('no error on the way', b.problems, []);
 
+    /* -- 2a. A lesson with a code waits for its pupils: how to join is there without a menu, at the desk and on the big screen. -- */
+    await b.open('view=desk&state=lobby&joins=2', 800);
+    check('waiting: the code and the QR code are in view at once', [await r.loaded(), await b.until(`document.querySelector('[data-join-qr] svg') !== null`, 5000), (await r.text('[data-desk-extra="join"]')).includes('K7PM2Q'),
+      await b.eval(`(() => { const q = document.querySelector('[data-join-qr]').getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight; })()`)], [true, true, true, true]);
+    check('waiting: nothing goes out yet', await r.steps(), []);
+    await shot(b, '390-waiting');
+    await fits('waiting');
+    await b.eval(`window.__room.show('screen')`);
+    check('waiting: the big screen shows how to join', [await b.until(`document.querySelector('.cg-projector [data-join-qr] svg') !== null`, 5000), (await r.text('.cg-projector')).includes('K7PM2Q')], [true, true]);
+    await b.eval(`window.__room.show('desk')`);
+    await r.loaded();
+    await r.tap('[data-desk-go-on]');
+    check('waiting is over: the first step, and the code is under "More"', [await r.arrive('letter', 10000), await r.has('[data-desk-extra="join"]')], [true, false]);
+    await b.eval(`window.__room.show('screen')`);
+    check('… and the big screen shows the step, not the code', [await b.until(`(document.querySelector('.cg-projector')?.innerText ?? '').includes('eighty-seven cents')`, 5000), await r.has('.cg-projector [data-join-qr]')], [true, false]);
+    check('no error while waiting', b.problems, []);
+
     /* -- 2b. A lesson with a class: it begins, the map comes and goes, it begins again. -- */
     await b.open('view=desk&class=1&dark=1', 800);
     check('with a class: "begin again" stands before the first step, and the desk sends it', [await r.loaded() && await r.arrive('letter'), await r.steps()], [true, ['', 'letter']]);

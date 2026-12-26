@@ -136,3 +136,29 @@
 .wk-people-line { font-style: italic; }
 .wk-people-missing { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); overflow-wrap: anywhere; }
 .wk-groups-also { margin: 0 0 var(--wk-space-3); }
+/* 2026-12-26 — „Osoby" by group, a group's page and a person's whole page (people/GroupPicks, PeopleGroup, PersonPage). */
+.wk-group-picks, .wk-group-top, .wk-person-page, .wk-person-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); min-width: 0; }
+.wk-group-picks > .wk-h2, .wk-person-entry > .wk-h2, .wk-person-entry-head > .wk-h2 { margin: 0; overflow-wrap: anywhere; }
+.wk-group-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--wk-space-2); }
+.wk-group-card { box-sizing: border-box; display: grid; align-content: start; gap: var(--wk-space-1); height: 100%; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); text-decoration: none; overflow-wrap: anywhere; }
+.wk-group-card:hover { background: var(--wk-soft); }
+.wk-group-card:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.wk-group-card[aria-current] { border-color: var(--wk-accent); }
+.wk-group-card > span { font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-group-cards-more { justify-self: start; }
+.wk-group-top > .wk-link { justify-self: start; }
+.wk-group-top .wk-side-title { flex-wrap: wrap; }
+.wk-group-top .wk-h1 { margin: 0; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.wk-group-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.wk-people .wk-entry-filter select { max-width: 100%; min-width: 0; }
+.wk-group-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-1) var(--wk-space-4); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.wk-group-row.is-muted { opacity: 0.6; }
+.wk-group-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--wk-space-1) var(--wk-space-3); min-width: 0; }
+@media (min-width: 60rem) {
+  .wk-group-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .wk-group-row > .wk-people-from { grid-column: 1 / -1; }
+}
+.wk-person-page { gap: var(--wk-space-6); }
+.wk-person-nav, .wk-person-facts, .wk-person-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); margin: 0; }
+.wk-person-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); align-items: start; gap: var(--wk-space-3); min-width: 0; }
+.wk-person-cards > .wk-side-section { padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); overflow-wrap: anywhere; }

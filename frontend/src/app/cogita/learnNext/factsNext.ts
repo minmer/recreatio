@@ -31,6 +31,10 @@ export function dueNow(lib: CogitaLibrary, cards: readonly Card[], learner: Lear
   return dueUnits(among, (key) => learner.marks(key, fpOf(cards, key), rename), (m) => dueAt(m, learner.spacing), now, (c) => reviewable(c.key, scope)).count;
 }
 
+/** The word of the page "Choose something else" leads to in a base of facts: never a list that is empty for this person. */
+export const factsElse = (lib: CogitaLibrary, teaching: boolean): 'odcinki' | 'przebiegi' | 'nauka' =>
+  (storiesFor(lib, teaching).length > 0 ? 'odcinki' : flowsFor(lib, teaching).length > 0 ? 'przebiegi' : 'nauka');
+
 export function factsStepOf(lib: CogitaLibrary, cards: readonly Card[], learner: Learner | null, now: number, teaching: boolean): FactsStep {
   const positions = learner?.progress.positions;
   const told = (id: string, name: string, flow: { readonly id: string; readonly ref?: string }): Told => {

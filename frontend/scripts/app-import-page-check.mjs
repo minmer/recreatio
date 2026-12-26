@@ -8,6 +8,7 @@
  *   P4 the world as it will be (`plannedBase`): the same content as after the real import, the base untouched, no request, no other store told
  *   P5 the checks before and after: a file that brings one serious thing and repairs one
  *   P6 the warnings of the file by weight; a teacher's note at a wrong place is serious
+ *   P6b odd files: nothing in it (and why), a list under a word nobody knows, only deletions, the whole world
  *   P7 still to connect: a line for each kind, nothing when nothing is open
  *   P8 the example files of `templates/cogita`, twice: the second time everything stays
  *   P9 the words: one set in three languages, none missing, none left over
@@ -278,6 +279,26 @@ const EVERY = importFile({
   truth('every warning lies behind a mark (which checker said it)', plan.warnings.length === 0 || (plan.warningMarks.length > 0 && plan.warningMarks[0].at === 0), plan.warningMarks);
   truth('a note for the teacher where nobody would look for it is serious', w.must.length === 1, [w, plan.warnings]);
   check('a warning that stands elsewhere is not said twice', A.WEIGHT.fileWarnings({ warnings: ['a', 'b', 'a'], warningMarks: [{ at: 0, source: 'file' }] }, new Set(['b'])).should, ['a']);
+}
+
+/* ══ P6b — odd files ══ */
+{
+  const lib = await base();
+  const error = (doc) => { const p = A.importSession(lib, doc).plan(); return 'error' in p ? p.error : null; };
+  check('a file without a format, a list, a word: said, nothing thrown', [error({}), error([]), error('hello')].map((e) => typeof e === 'string' && e !== ''), [true, true, true]);
+  const bare = error(importFile({ entities: [] }));
+  const why = (doc) => { const e = error(doc); return e !== null && e.startsWith(bare) && e.length > bare.length ? e.slice(bare.length) : null; };
+  check('nothing to take over says why: the name that is not there, the kind nobody knows, the list nobody reads', [
+    why(importFile({ entities: [{ ref: '@demo/q/none', remove: true }] }))?.includes('@demo/q/none'),
+    why(importFile({ entities: [{ ref: '@demo/x/1', kinds: ['@demo/castle'], data: { name: 'X' } }] }))?.includes('@demo/x/1'),
+    why(importFile({ entites: [towerEntry(TOWERS)] }))?.includes('entites')
+  ], [true, true, true]);
+  const typo = A.importSession(lib, importFile({ entities: [questionEntry(1, 0), { ...questionEntry(1, 0), ref: '@demo/q/new' }], entites: [towerEntry(TOWERS), towerEntry(TOWERS + 1)], _notes: [{ a: 1 }], tags: ['x'] })).plan();
+  const w = A.WEIGHT.fileWarnings(typo);
+  check('a list under a word nobody knows is serious (it would be gone); a note and a list of words are none', [w.must.length, w.must[0]?.includes('entites')], [1, true]);
+  const gone = A.importSession(lib, importFile({ entities: [{ ref: question(1, 0), remove: true }, { ref: slide(2), remove: true }], flows: [{ ref: '@demo/p/5', remove: true }] }));
+  const r = readyToTake(importGroups(gone.changes(), total(lib)), A.settled(gone.changes(), null));
+  check('only deletions: the button waits for each', [r.ready, r.open, r.counts], [false, 3, { added: 0, changed: 0, deleted: 0 }]);
 }
 
 /* ══ P7 — still to connect ══ */

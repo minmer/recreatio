@@ -32,7 +32,7 @@ const C = `${app}cogita/`;
 await writeFile(entry, [
   `export { memoryBase } from '${C}memoryBase';`, `export { nextOfBase } from '${C}learnNext/nextOfBase';`, `export { nextWords, nextNames } from '${C}learnNext/nextWords';`,
   `export { goalOf, keepGoal, sameGoal, GOAL_POSITION } from '${C}learnNext/goal';`, `export { withGo, withoutGo, goOf } from '${C}learnNext/worldGo';`,
-  `export { mapDataOf } from '${C}worldmap/regions/useMapData';`, `export { islandAnchors } from '${C}worldmap/regions/rgView';`, `export { layersOf, storyPositionOf } from '${C}worldmap/regions/rgLayers';`, `export { learnerModel } from '${C}worldmap/learnerTowers';`, `export { effectiveWorldFor } from '${C}worldmap/wmReview';`, `export { lastPausedPath, pathPausedAt } from '${C}worldmap/pausedPath';`, `export { labTasksIn } from '${C}worldmap/labTasks';`, `export { fadingRegions, knownRegions, leafRegions } from '${C}learnNext/regionsNow';`, `export { factsStepOf } from '${C}learnNext/factsNext';`, `export { factsWords } from '${C}learnNext/nextWords';`, `export { EPISODE_POSITION } from '${C}layers/layers';`, `export { episodesOf } from '${C}episode/episodeLib';`, `export { baseWorldOf } from '${C}learnHere/towerStates';`,
+  `export { mapDataOf } from '${C}worldmap/regions/useMapData';`, `export { islandAnchors } from '${C}worldmap/regions/rgView';`, `export { layersOf, storyPositionOf } from '${C}worldmap/regions/rgLayers';`, `export { learnerModel } from '${C}worldmap/learnerTowers';`, `export { effectiveWorldFor } from '${C}worldmap/wmReview';`, `export { lastPausedPath, pathPausedAt } from '${C}worldmap/pausedPath';`, `export { labTasksIn } from '${C}worldmap/labTasks';`, `export { fadingRegions, knownRegions, leafRegions } from '${C}learnNext/regionsNow';`, `export { factsStepOf, factsElse } from '${C}learnNext/factsNext';`, `export { factsWords } from '${C}learnNext/nextWords';`, `export { EPISODE_POSITION } from '${C}layers/layers';`, `export { episodesOf } from '${C}episode/episodeLib';`, `export { baseWorldOf } from '${C}learnHere/towerStates';`,
   `export * as model from '${C}worldmap/model';`, `export { flowFactsOf, flowRefsOf } from '${C}flowFacts';`, `export { mergePosition } from '${C}learn';`, `export { openTaskTowers } from '${C}lesson/assignments';`,
   `export { cogitaPath } from '${C}parts';`, `export { t } from '${app}core/i18n';`
 ].join('\n'));
@@ -207,6 +207,19 @@ console.log('N3b closed things, stories left halfway');
   const only = M.episodesOf(alone.lib)[0];
   const waiting = M.nextOfBase(alone.lib, (await alone.lib.cards('learn')).cards, learnerOf([], { positions: positions({ flow: M.EPISODE_POSITION(only.id), step: `${before}@end`, visited: [], at: NOW - 1 }) }), { now: NOW });
   check('N3b before the ending that waits: its towers', [waiting.layers.stories[0].progress.at, waiting.step.kind, waiting.step.step?.kind], [end, 'chapter', 'towers']);
+}
+{
+  /* "Choose something else" in a base of facts: the first list that is not empty for this person (a story told only in a lesson is not theirs). */
+  const doc = madeUpWorld(SMALL).doc;
+  const flow = (use) => ({ ref: `@mu/f-${use}`, name: use, use, graph: { nodes: [{ id: 'end', type: 'end', config: {} }], edges: [] } });
+  const story = (use) => ({ ref: `@mu/s-${use}`, name: use, kind: 'story', needs: [], introduces: ['@mu/t0'], flow: `@mu/f-${use}` });
+  const elseOf = async (flows, episodes) => {
+    const made = await M.memoryBase({ ...doc, flows: flows.map(flow), episodes: episodes.map(story) }, { libraryId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d7', areaId: '7a3e0c1d-2b4f-4c5a-8d6e-0000000000d2' });
+    if ('error' in made) throw new Error(made.error);
+    return [M.factsElse(made.lib, false), M.factsElse(made.lib, true)];
+  };
+  check('N3c something else: [alone, teaching]', [await elseOf(['lesson'], ['lesson']), await elseOf(['self'], ['self']), await elseOf(['self'], []), await elseOf([], [])],
+    [['nauka', 'odcinki'], ['odcinki', 'nauka'], ['przebiegi', 'nauka'], ['nauka', 'nauka']]);
 }
 
 console.log('N4 words and an address');

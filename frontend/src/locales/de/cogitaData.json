@@ -62,6 +62,11 @@
       "other": "{count} Elemente dieser Baza gehören zu keinem Teil (sie kamen nie mit \"part\") — sie bleiben. Importiere sie einmal mit \"part\": \"{part}\", damit sie dazugehören."
     },
     "nothingToImport": "Im Dokument gibt es nichts zu importieren.",
+    "newerVersion": "Diese Datei nennt Version {version} des Formats. Diese App liest Version 1: Was darin neu ist, wird übergangen. Lade zuerst die App neu; vielleicht ist es eine alte.",
+    "unknownList": {
+      "one": "Die Datei hat eine Liste „{key}“, die die App nicht kennt: {count} Sache darin wird nicht gelesen. Ist das Wort richtig geschrieben?",
+      "other": "Die Datei hat eine Liste „{key}“, die die App nicht kennt: {count} Sachen darin werden nicht gelesen. Ist das Wort richtig geschrieben?"
+    },
     "anchorDefault": "Einstieg",
     "anchorNoEntry": "Einstieg „{name}“: den Eintrag „{entry}“ gibt es nicht — der Einstieg führt zur Ansicht ohne Eintrag.",
     "anchorForeignEntry": "Einstieg „{name}“: „{entry}“ ist ein Eintrag der Bibliothek oder des Scriptoriums, nicht dieser Basis — übersprungen.",

@@ -23,8 +23,10 @@ const SHOWN = 40;
 
 /** What the button has to know: how many serious things this import brings. */
 export function seriousOf(at: ReviewState, world: WorldAfter | null): number {
-  const worse = world !== null && 'change' in world && world.change !== null ? world.change.worse.filter((f) => f.weight === 'must') : [];
-  return worse.length + fileWarnings(at.plan, new Set([...at.blocked, ...worse.map((f) => f.message)])).must.length;
+  const change = world !== null && 'change' in world ? world.change : null;
+  /* The same number as the heading below: what stood there before is none that this file brings. */
+  return (change?.worse.filter((f) => f.weight === 'must').length ?? 0)
+    + fileWarnings(at.plan, new Set([...at.blocked, ...(change === null ? [] : [...change.worse, ...change.same].map((f) => f.message))])).must.length;
 }
 
 export function ChecksStep({ lib, at, world, syncProblems, stopped, onOpen }: {

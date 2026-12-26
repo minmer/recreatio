@@ -7,6 +7,8 @@
     "recording": "Recording {name}…",
     "recordingCycle": "Recording {name} in a cycle: every pass becomes a lane…",
     "recordingPunch": "Punching in on {name}…",
+    "micLeft": "The app was left: the take ended there, because the phone records only silence in the background.",
+    "micSilenced": "The phone is silencing the microphone (switched off in the quick settings, or used by a call). This take will contain silence.",
     "fromPlayhead": "Starts at the playhead, with count-in and pre-roll.",
     "willPunch": "Punch: only the loop region replaces what lies underneath.",
     "willCycle": "Cycle: the loop region again and again, one lane per pass."

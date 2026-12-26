@@ -6,6 +6,7 @@
  * Browser-only.
  */
 
+import { openMic } from '../../core/mic';
 import type { DeviceProfile } from '../store/model';
 import { sameDevices, type DeviceInfo } from './ready';
 
@@ -42,7 +43,7 @@ export async function micPermission(): Promise<'granted' | 'denied' | 'prompt' |
 /** Ask for the microphone once (the device labels appear after it). True when allowed. */
 export async function askMicrophone(): Promise<boolean> {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const stream = await openMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
     for (const t of stream.getTracks()) t.stop();
     return true;
   } catch {
@@ -73,7 +74,7 @@ export function onDevicesChanged(fn: () => void): () => void {
 /** How many channels an input offers (opens it briefly; 1 when it does not say). */
 export async function inputChannels(deviceId: string | null): Promise<number> {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId === null ? undefined : { exact: deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const stream = await openMic({ deviceId: deviceId === null ? undefined : { exact: deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
     const track = stream.getAudioTracks()[0];
     const max = (track?.getCapabilities?.().channelCount as { max?: number } | undefined)?.max;
     const now = track?.getSettings().channelCount;

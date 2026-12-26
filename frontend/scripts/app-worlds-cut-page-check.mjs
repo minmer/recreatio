@@ -5,6 +5,7 @@
  *   2. dividing: choose, look, try, do — the last button only after a trial without a difference; the steps, the links at the end;
  *   3. it stops on the way: what the page says, going on, giving up;
  *   4. putting two together; a reader;
+ *   5. a part of a page that names a thing which moved shows the world of today (`pageBase.ts`); a base that was never cut opens once;
  *   The card is shown whatever `CUT_ON` (`CutSetting.tsx`) says: only here, in the bundle of this check;
  *   everywhere: nothing wider than the phone, every control high enough for a finger.
  *
@@ -46,6 +47,7 @@ const page = await buildPage(work, 'cut', join(HERE, 'worldsCut.tsx'), {
   alias: [[/(^|\/)near$/, join(HERE, 'stubNear.ts')]],
   setup: (b) => {
     b.onResolve({ filter: /^\.\.\/\.\.\/worlds$/ }, () => ({ path: join(HERE, 'stubWorldsOpen.ts') }));
+    b.onResolve({ filter: /library\/libraryOpen$/ }, (a) => (/cogita[\\/]pageBase\.ts$/.test(a.importer) ? { path: join(HERE, 'stubPageLibrary.ts') } : undefined));
     b.onResolve({ filter: /^\.\/run$/ }, (a) => (/worlds[\\/]cut[\\/]/.test(a.importer) ? { path: join(HERE, 'stubCutRun.ts') } : undefined));
     /* The switch of the app stays as it is; this page shows the card anyway. */
     b.onLoad({ filter: /worlds[\\/]cut[\\/]CutSetting\.tsx$/ }, async (a) => ({ contents: (await readFile(a.path, 'utf8')).replace(/CUT_ON: boolean = \w+/, 'CUT_ON: boolean = true'), loader: 'tsx' }));
@@ -157,6 +159,22 @@ try {
   await fits('putting together'); await shot('join-phone-light'); await shot('join-do-phone-light', '[data-cut-do]');
   await press('[data-cut-go]', has('[data-cut-done="join"]'));
   ok('putting together: the worlds of the same area, what would happen, the trial, done');
+
+  /* -- 5. A part of a page -- */
+  const led = async (query) => {
+    await go(`page=led${query}`, `document.querySelector('[data-led]')?.dataset.led`);
+    for (const i of [1, 2, 0]) { await press(`[data-led-to="${i}"]`, `document.querySelector('[data-led-want="${i}"]')?.dataset.led`); await b.sleep(250); }
+    const all = await b.eval('({ seen: window.__seen, opened: window.__opened, there: window.__there })');
+    return { ...all, last: (i) => all.seen.filter((x) => x.startsWith(`${i}:`)).at(-1).slice(2) };
+  };
+  const never = await led('');
+  assert.deepEqual(never.opened, [idNo(1)], 'a base that was never cut is opened once');
+  assert.ok(!never.seen.slice(never.seen.findIndex((x) => !x.endsWith('opening'))).some((x) => x.endsWith('opening')), `and never closes again: ${never.seen.join(' ')}`);
+  const cut = await led('&cut=1');
+  assert.deepEqual([cut.last(0), cut.last(1), cut.last(2)], [idNo(1), cut.there, idNo(1)], 'what moved is shown in the world of today, what stayed in its own');
+  const shut = await led('&cut=1&shut=1');
+  assert.deepEqual([shut.last(0), shut.last(1)], [idNo(1), idNo(1)], 'who may not read the new world: the old one, without the thing');
+  ok('a part of a page: a base that was never cut opens once and stays; what moved is shown where it is now; into a closed world nothing leads');
   assert.deepEqual(b.problems, []);
   console.log(`${passed} passed (${LANG})`);
 } finally { await b.close(); await rm(work, { recursive: true, force: true }); }

@@ -1,5 +1,5 @@
 {
-  "newSays": "Eine Unterrichtsstunde: die Klasse geht diese Erzählung zusammen. Du drückst „Weiter\", alle stimmen auf ihrem Gerät ab, du siehst die Stimmen sofort.",
+  "newSays": "Eine Unterrichtsstunde: die Klasse geht diese Geschichte zusammen. Du drückst „Weiter\", alle stimmen auf ihrem Gerät ab, du siehst die Stimmen sofort.",
   "bars": {
     "rest": "andere Antworten",
     "count": {
@@ -14,7 +14,7 @@
     }
   },
   "host": {
-    "noConfig": "Diese Stunde hat keine Erzählung — leg sie an einem Turm neu an.",
+    "noConfig": "Diese Stunde hat keine Geschichte — leg sie an einem Turm neu an.",
     "loading": "Die Stunde wird vorbereitet…",
     "panel": "Stimmen der Klasse",
     "joined": {
@@ -38,13 +38,13 @@
     "share": "{pct} % richtig",
     "classRight": "die Klasse antwortet richtig",
     "classWrong": "die Klasse antwortet falsch",
-    "close": "Abstimmung schliessen",
+    "close": "Abstimmung schließen",
     "again": "Zweite Runde",
     "takeAnswer": "Mit der Antwort der Klasse weiter",
     "takeChoice": "Wie die Klasse: {name}",
     "backToSlide": "Zurück zur Folie",
     "nextByOrder": "Weiter nach der Reihenfolge der Klasse: {name}",
-    "nextPart": "Nächste Erzählung: {name}",
+    "nextPart": "Nächste Geschichte: {name}",
     "finish": "Stunde beenden",
     "settings": "Einstellungen dieser Stunde",
     "showVotes": "Wer die Stimmen sieht",
@@ -62,7 +62,7 @@
     "back": "Wenige wissen es — zurück zur Folie."
   },
   "showVotes": {
-    "after": "Die Klasse, nach dem Schliessen",
+    "after": "Die Klasse, nach dem Schließen",
     "live": "Die Klasse, schon beim Abstimmen",
     "never": "Nur ich"
   },
@@ -93,7 +93,7 @@
     "unreadable": "Diese Aufgabe lässt sich nicht lesen.",
     "kind": {
       "tower": "den Turm erobern",
-      "trail": "die Erzählung gehen",
+      "trail": "die Geschichte gehen",
       "review": "den Turm wiederholen"
     },
     "target": "Ziel: {name}",
@@ -103,7 +103,7 @@
   },
   "menu": {
     "leading": "Ich leite",
-    "textSize": "Schriftgrösse und Aussehen",
+    "textSize": "Schriftgröße und Aussehen",
     "mode": "Modus",
     "learn": "Ich lerne",
     "lead": "Ich leite",
@@ -114,15 +114,15 @@
   },
   "map": {
     "lead": "Hier leiten",
-    "leadSays": "Hier eine Stunde beginnen: die Klasse geht diese Erzählung zusammen",
+    "leadSays": "Hier eine Stunde beginnen: die Klasse geht diese Geschichte zusammen",
     "assign": "Aufgeben"
   },
   "lead": {
     "title": "Eine Stunde beginnen",
     "says": "„{name}\" mit {area}: du leitest, die Klasse stimmt auf ihren Geräten ab.",
-    "trails": "Erzählungen der Stunde (nacheinander)",
+    "trails": "Geschichten der Stunde (nacheinander)",
     "lessonRun": "Ablauf für den Unterricht",
-    "sequence": "Angehakte Erzählungen laufen nacheinander; jede endet an ihrem Turm.",
+    "sequence": "Angehakte Geschichten laufen nacheinander; jede endet an ihrem Turm.",
     "starting": "Beginnt…",
     "start": "Stunde beginnen"
   },
@@ -269,7 +269,7 @@
     "open": "Sitzung öffnen",
     "start": "Stunde beginnen: {first}",
     "next": "Weiter: {next}",
-    "finish": "Stunde abschliessen",
+    "finish": "Stunde abschließen",
     "end": "Stunde jetzt beenden",
     "again": "Stunde noch einmal beginnen",
     "ended": "Die Stunde ist vorbei. Die Klasse behält die Welt, die sie zuletzt sah.",

@@ -63,7 +63,12 @@ export interface ClassLesson {
   readonly at: { readonly flow: string; readonly step: string } | null;
 }
 
-/** The lessons of a class that run or were stopped halfway — the newest first. `rows`: its sessions, when they are there already. */
+/** A lesson with a code that still counts as running so long after its last sign: older ones were often left open, not led. */
+const CODE_RUNS = 12 * 3600_000;
+/** With a code (without a class, or from before): stopped halfway, or led today. */
+const withCode = (s: SessionRow): boolean => s.joinCode !== null && (s.state === 'paused' || Date.now() - Date.parse(s.updatedAt) < CODE_RUNS);
+
+/** The lessons of a class that run or were stopped halfway — the newest first; also those with a code. `rows`: its sessions, when they are there already. */
 export async function classLessons(lib: CogitaLibrary, me: Me, areaId: string, rows?: readonly SessionRow[]): Promise<ClassLesson[]> {
   const sessions = rows ?? (await loadSessions(areaId, lib.libraryId)).sessions;
   const keys = await myEpochKeys(me.ring, areaId);
@@ -77,7 +82,7 @@ export async function classLessons(lib: CogitaLibrary, me: Me, areaId: string, r
       const { events } = await loadEvents(s.sessionId, 0);
       const last = lastOf(events.filter((e) => e.kind === 'config'));
       const config = last === undefined ? null : readLessonConfig(await openEvent(last, keyOf));
-      if (config === null || config.follow !== true) continue;
+      if (config === null || (config.follow !== true && !withCode(s))) continue;
       const opened: Opened[] = [];
       for (const e of events.filter((x) => x.kind === 'step').slice(-1)) opened.push({ event: e, body: await openEvent(e, keyOf) });
       const at = lastOf(streamSteps(opened));

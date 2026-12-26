@@ -1,8 +1,8 @@
 {
   "level": {
-    "unseen": "unbekannt",
+    "unseen": "nicht gewusst",
     "learning": "zu wiederholen",
-    "known": "bekannt"
+    "known": "sicher"
   },
   "dependency": {
     "prerequisite": "Zuerst muss man kennen",

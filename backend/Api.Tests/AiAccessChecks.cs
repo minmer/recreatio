@@ -662,7 +662,7 @@ internal static class AiAccessChecks
                 "course": { {{course}}, "name": "Fizyka", "settings": [ { "ref": "@ustawienia", "handle": "fizyka", "groups": [ { "id": "{{group}}", "name": "Nauki", "at": "2026-12-01T00:00:00.000Z" } ],
                   "worlds": [ { "id": "{{mat}}", "handle": "matma", "name": "Matematyka" }, { "id": "{{gone}}", "handle": "tajne", "name": "Tajna baza" } ], "sources": [ { "id": "{{old}}", "name": "Stara biblioteka" } ],
                   "home": "@@tajne", "from": [ { "id": "{{old}}" } ], "movedTo": [ { "id": "{{gone}}" } ] } ] },
-                "world": { "handle": "fizyka", "groups": [ { "id": "{{group}}", "name": "Nauki", "at": "2026-12-01T00:00:00.000Z" } ], "from": ["{{old}}"], "movedTo": ["{{gone}}"],
+                "world": { "handle": "fizyka", "groups": [ { "id": "{{group}}", "name": "Nauki", "at": "9999-12-31T00:00:00.000Z" } ], "from": ["{{old}}"], "movedTo": ["{{gone}}"],
                   "outer": [ { "id": "{{ped}}", "name": "@fiz/ped", "label": "Pęd", "sort": "tower", "refs": ["@@matma:@mat/pochodna", "@@tajne:@tajne/x", "@@nikt:@tajne/x"] },
                              { "id": "{{praca}}", "name": "@fiz/praca", "label": "Praca", "sort": "tower", "refs": ["@@matma:@mat/nie-ma"] } ],
                   "proves": [ { "id": "{{pyt}}", "name": "@fiz/q", "label": "Ile?", "sort": "question", "refs": ["@@matma:@mat/kolo"] } ],
@@ -723,7 +723,7 @@ internal static class AiAccessChecks
         /* 2. Der Platz unter den anderen: nur die geteilten. */
         var setup = AiMcpTools.SetupOf(Part(three, fiz), null, 0, three);
         check(setup.Groups is { Count: 1 } g && g[0].Id == group && g[0].Name == "Nauki ścisłe" && g[0].Worlds.Select(w => w.Name).SequenceEqual(["Fizyka", "Matematyka"]),
-            "several worlds: a group has its newest name and its members among the shared bases");
+            "several worlds: a group has its newest name (a date that has not been yet decides nothing) and its members among the shared bases");
         check(setup.CameFrom is null && setup.MovedTo is null && setup.Home is null && !All(setup).Contains(gone) && !All(setup).Contains("Tajna") && !All(setup).Contains("Stara biblioteka"),
             "several worlds: where a base came from and went to is said only of shared bases");
         check(setup.Document["settings"]![0]!["sources"]![0]!["id"]!.GetValue<string>() == old && setup.Document["settings"]![0]!["home"] is null && setup.Document["settings"]![0]!["from"] is null,

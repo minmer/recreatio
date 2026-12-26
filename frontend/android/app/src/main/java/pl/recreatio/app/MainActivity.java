@@ -32,6 +32,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FileSaverPlugin.class);
         /* 0067 — im Hintergrund nachsehen, wenn die App zu ist ({@link NotifyWorker}). */
         registerPlugin(NotifyPlugin.class);
+        /* 2026-12-26 — was Android der Seite über das Mikrofon verschweigt ({@link MicPlugin}). */
+        registerPlugin(MicPlugin.class);
         /* 2026-10-17 — was die Ausgabe dazubringt (die Ausgabe sms: das Telefon); in der gewöhnlichen nichts. */
         Edition.register(this);
         /* 2026-10-26 — ein eigenes Symbol der Ausgabe (sms: „SMS") wird zum Link, bevor die Hülle ihn liest. */

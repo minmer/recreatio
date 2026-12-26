@@ -1,8 +1,8 @@
 {
   "level": {
-    "unseen": "unknown",
-    "learning": "due for review",
-    "known": "known"
+    "unseen": "not known",
+    "learning": "to repeat",
+    "known": "firm"
   },
   "dependency": {
     "prerequisite": "First you need to know",

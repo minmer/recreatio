@@ -119,7 +119,7 @@
     },
     "codeExpired": "This class's QR code expired on {date} — nobody new can join with it. Everyone who already joined stays in the class. Make a new code to let students join again.",
     "codeRevoked": "This class's QR code was withdrawn — nobody new can join with it. Everyone who already joined stays in the class. Make a new code to let students join again.",
-    "lessonHint": "A lesson: plan it here („Plan a lesson\": start, target, parts) or start it on the map — switch to “I'm leading” and choose “Lead here” on a tower.",
+    "lessonHint": "A lesson: begin or prepare it here, or start it on the map — in teacher mode choose “Lead here” at a tower.",
     "delete": "Delete class",
     "deleteAsk": "Delete the class “{name}”?",
     "deleteSays": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and everything in the class goes with it — also the students' answers stored in the class ({answers}), its lessons and sessions. The knowledge base itself stays, and the students keep their accounts. This cannot be undone.",

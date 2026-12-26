@@ -3,13 +3,13 @@
   "edit": "Bearbeiten",
   "kind": {
     "slides": "Folien",
-    "flow": "Teil einer Erzählung",
-    "episode": "Folge",
+    "flow": "Teil einer Geschichte",
+    "episode": "Geschichte",
     "worksheet": "Arbeitsblatt",
     "question": "Klassenfrage"
   },
   "list": {
-    "says": "Eine Unterrichtsstunde ist eine Reihe von Punkten, die du nacheinander zeigst: Folien der Basis, Teile einer Erzählung, Folgen, Phasen eines Arbeitsblatts und Klassenfragen. Jeder Punkt ist mit Türmen und Fragegruppen verbunden.",
+    "says": "Eine Unterrichtsstunde ist eine Reihe von Punkten, die du nacheinander zeigst: Folien der Basis, Geschichten oder Teile davon, Phasen eines Arbeitsblatts und Klassenfragen. Jeder Punkt ist mit Türmen und Fragegruppen verbunden.",
     "new": "Neue Unterrichtsstunde",
     "missing": "Diese Unterrichtsstunde gibt es nicht mehr.",
     "items": {
@@ -30,7 +30,7 @@
     "empty": "Diese Unterrichtsstunde hat noch keine Punkte.",
     "failed": "Die Basis ließ sich nicht lesen.",
     "notCounted": "Auf der Leinwand antwortet niemand für sich: Antworten hier zählen für niemandes Wissen.",
-    "noSlides": "Dieser Teil der Erzählung hat keine Folien.",
+    "noSlides": "Dieser Teil der Geschichte hat keine Folien.",
     "voteOnly": "Eine Frage ohne richtige Antwort: eine Abstimmung, sie zählt nie für das Wissen.",
     "gone": "Nicht gefunden: {ref}"
   },

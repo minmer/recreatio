@@ -40,6 +40,8 @@ export interface FollowLive {
   /** 2026-12-07 — was die Klasse tut (`followModel.FollowMode`); `modeSeq`: die Nummer des jüngsten bekannten `follow-mode`. */
   readonly mode: FollowMode;
   readonly modeSeq: number;
+  /** 2026-12-26 — the lesson carries a story (`config.parts`, read by `FollowBar.tsx`): stopped from here it can be gone on with. */
+  readonly story: boolean;
 }
 
 /** Die offene Abstimmung (eine gezeigte Frage) — für „Pokaż wyniki". */
@@ -99,8 +101,23 @@ async function attach(row: SessionRow, me: Me, meta: { className: string; librar
   for (const [e, k] of area) keys.set(e, await sessionKeyOf(k, row.sessionId, e));
   const key = keys.get(row.epoch);
   if (key === undefined) return null;
-  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId ?? '', frozen: false, startedAt: Date.now(), displaced: false, claimSeq: 0, mode: 'mirror', modeSeq: -1 };
+  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId ?? '', frozen: false, startedAt: Date.parse(row.createdAt) || Date.now(), displaced: false, claimSeq: 0, mode: 'mirror', modeSeq: -1, story: false };
 }
+
+export function noteFollowStory(sessionId: string, story: boolean): void {
+  if (live === null || live.sessionId !== sessionId || live.story === story) return;
+  live = { ...live, story };
+  changed();
+}
+
+/**
+ * 2026-12-26 — THE NUMBER OF A VOTE only grows in a lesson, whoever opens it: this tab before and after it was loaded again, another device,
+ * the desk (`lesson/useLessonEngine.tsx`: the highest one + 1). It counts from the beginning of the lesson, not of this tab, and never
+ * falls under one already seen (`FollowBar.tsx` reads them all) — the same number twice would take an old answer for a new one.
+ */
+let seenVote = 0;
+export function noteFollowVotes(sessionId: string, highest: number): void { if (live !== null && live.sessionId === sessionId) seenVote = Math.max(seenVote, highest); }
+const nextVote = (startedAt: number): number => (seenVote = Math.max(seenVote + 1, Math.floor((Date.now() - startedAt) / 100) + 1));
 
 /** Diesen Tab zum führenden machen: ein Anspruch an die Sitzung (der jüngste gilt — jedes Gerät sieht ihn). */
 async function claim(): Promise<void> {
@@ -243,7 +260,11 @@ export async function resumeFollow(me: Me, libraryId: string): Promise<void> {
   changed();
 }
 
-/** „Zakończ": die Folge-Stunde schliessen — die Schüler kehren zurück, wo sie waren. */
+/**
+ * „Zakończ": die Folge-Stunde beenden — die Schüler kehren zurück, wo sie waren. 2026-12-26 — one with a story only stops where it stands,
+ * as with "Stop here" at the desk: it is found again under "Go on at". The other is finished, not closed: a pupil without an account no
+ * longer finds a closed lesson, and an answer that waited for its result on a sleeping phone would never count (`keptVotes.ts`).
+ */
 export async function stopFollow(): Promise<void> {
   const l = live;
   live = null;
@@ -251,7 +272,7 @@ export async function stopFollow(): Promise<void> {
   currentContent = { kind: 'map' };
   keep(null);
   changed();
-  if (l !== null) await setSessionState(l.sessionId, 'closed').catch(() => undefined);
+  if (l !== null) await setSessionState(l.sessionId, l.story ? 'paused' : 'finished').catch(() => undefined);
 }
 
 /** „Zatrzymaj obraz" / „Wznów": angehalten geht nichts hinaus; beim Wiederaufnehmen gleich der jetzige Stand. */
@@ -300,14 +321,14 @@ async function publishStep(step: LessonStep): Promise<void> {
     ...(step.kind === 'show' && step.scene !== undefined ? { scene: step.scene } : {}) });
   if (step.kind === 'question') {
     /* Eine Abstimmung wie in jeder Stunde: die Schüler antworten, die Lehrerin sieht die Verteilung. */
-    const index = Math.floor((Date.now() - live.startedAt) / 100) + 1;
+    const index = nextVote(live.startedAt);
     vote = { index, card: step.card, data: step.data, step: step.step, predict: step.predict === true };
     changed();
     const card = step.card;
     await followSend('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, round: 1, step: step.step, lesson: true, ...(step.predict === true ? { predict: true } : {}), ...orderToSend(card) },
       { kind: 'slot', body: { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 } });
   } else if (step.kind === 'choice' || step.kind === 'chapters') {
-    const index = Math.floor((Date.now() - live.startedAt) / 100) + 1;
+    const index = nextVote(live.startedAt);
     await followSend('poll', { index, round: 1, step: step.step, kind: step.kind, title: step.title, options: step.options });
   }
 }

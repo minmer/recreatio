@@ -2839,7 +2839,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   useIsoLayoutEffect(() => {
     const el = boxEl.current;
     if (el !== null && boxKey !== '') dropLeaving();
-    if (el !== null && lastAnchor.current !== '' && lastAnchor.current !== boxAnchorKey) { el.style.visibility = 'hidden'; delete el.dataset.aboveLacks; }
+    if (el !== null && lastAnchor.current !== '' && lastAnchor.current !== boxAnchorKey) { el.style.visibility = 'hidden'; delete el.dataset.aboveLacks; delete el.dataset.aboveStay; }
     lastAnchor.current = boxAnchorKey;
   }, [boxKey, boxAnchorKey]);
   /* The copy fades only over the open map: not when a question, a person's talk, a page or the travel book takes the stage. */
@@ -2856,41 +2856,52 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   */
   useEffect(() => {
     if (boxKey === '' || p.following === true || p.hold === true) return undefined;
-    let raf = 0, tries = 0, was = '', still = 0;
+    let raf = 0, tries = 0, was = '', still = 0, stays = 0;
+    /* From its opening until the camera has made room, the box waits whole at the picture's upper edge (`hangOver`), so that it stands still
+       under the finger; then it hangs over its thing as always. */
+    const el = boxEl.current;
+    const free = (ms: number) => {
+      window.clearTimeout(stays);
+      stays = window.setTimeout(() => { if (el !== null) delete el.dataset.aboveStay; pillars.current?.placeBoxes(); }, ms);
+    };
     const check = () => {
-      const el = boxEl.current, st = stageRef.current;
-      if (el === null || st === null) return;
+      const st = stageRef.current;
+      if (el === null || el !== boxEl.current || st === null) return;
       if (pillars.current?.moving() === true && tries < 90) { tries += 1; raf = requestAnimationFrame(check); return; }
       /* 2026-12-26 — the simple map draws its last step a frame or two after its time is over: what the box lacks is read when it stands. */
-      const here = `${el.dataset.aboveX},${el.dataset.aboveY}`;
+      const here = `${el.dataset.aboveX},${el.dataset.aboveY},${el.dataset.aboveLacks ?? ''}`;
       still = here === was ? still + 1 : 0; was = here;
-      if (still < 3 && tries < 120) { tries += 1; raf = requestAnimationFrame(check); return; }
+      if (still < 3 && tries < 120 && pillars.current?.camera() === null) { tries += 1; raf = requestAnimationFrame(check); return; }
+      free(0);
       const s = st.getBoundingClientRect(), b = el.getBoundingClientRect();
       if (b.width < 2 || b.bottom < s.top || b.top > s.bottom) return;
       let top = s.top + 4;
       for (const c of st.querySelectorAll('.rg-ring, .rg-help, .rg-out')) { const r = c.getBoundingClientRect(); if (r.width > 0 && r.right > b.left && r.left < b.right) top = Math.max(top, r.bottom + 8); }
-      const dy = Math.max(0, top - b.top, lacksOver(el));
+      const lacks = lacksOver(el), dy = Math.max(0, top - b.top, lacks);
       /* 2026-12-26 — cut off at a side (a person at the edge of a phone's picture): just so far that it is whole. */
       const dx = b.left < s.left ? s.left + 8 - b.left : b.right > s.right ? s.right - 8 - b.right : 0;
       if (dy <= 1 && dx === 0) return;
-      /* The ground under the box's foot goes to where it is to stand (seen from the side, a step at the top of the picture is a longer way). */
+      /* The ground its thing begins at goes to the box's foot (seen from the side, a step at the top of the picture is a longer way). */
       const ground = (x: number, y: number) => pillars.current?.groundAt(x, y) ?? null;
-      const fx = Math.min(s.width, Math.max(0, b.left + b.width / 2 - s.left)), fy = Math.min(s.height, Math.max(0, b.bottom - s.top));
+      const fx = Math.min(s.width, Math.max(0, b.left + b.width / 2 - s.left)), fy = Math.min(s.height, Math.max(0, b.bottom - s.top - lacks));
       const mid = ground(s.width / 2, s.height / 2), from = ground(fx, fy), to = ground(fx + dx, fy + dy);
       const g = mid !== null && from !== null && to !== null ? [mid[0] + from[0] - to[0], mid[1] + from[1] - to[1]] as const : ground(s.width / 2 - dx, s.height / 2 - dy);
-      if (g !== null) pillars.current?.slideTo(g[0], g[1]);
+      if (g === null) return;
+      if (lacks > 0) free(1000);
+      pillars.current?.slideTo(g[0], g[1]);
     };
+    if (el !== null) el.dataset.aboveStay = '';
     raf = requestAnimationFrame(() => { raf = requestAnimationFrame(check); });
     /* 2026-12-26 — what a thing needs in another world is known a moment later (`farOf`): the box grows upwards, and is looked at again;
        so it is when the map has played its beginning (`playing`: until then the camera and the people still move). A box that changes its
        size (the centre's list unfolded: "the center is fully available to see it") first stands over its thing again, then is looked at. */
-    const el = boxEl.current;
     let tall = el?.offsetHeight ?? 0;
     const grows = el === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       const h = el.offsetHeight;
       if (h === tall) return;
       const more = h > tall + 8;
       tall = h;
+      if (more) { window.clearTimeout(stays); el.dataset.aboveStay = ''; }
       pillars.current?.placeBoxes();
       if (!more) return;
       tries = 0; was = '';
@@ -2898,7 +2909,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       raf = requestAnimationFrame(() => { raf = requestAnimationFrame(check); });
     });
     if (el !== null) grows?.observe(el);
-    return () => { cancelAnimationFrame(raf); grows?.disconnect(); };
+    return () => { cancelAnimationFrame(raf); grows?.disconnect(); window.clearTimeout(stays); if (el !== null) delete el.dataset.aboveStay; };
   }, [boxKey, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const moreSpec = box !== null && (more === box.key || more === '*') ? box.more ?? null : null;
   /*

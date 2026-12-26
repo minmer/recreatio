@@ -679,16 +679,16 @@
         "one": "Ein Pfad hat noch den Schritt der alten Einstufung („explore“): {list}.",
         "other": "{count} Pfade haben noch den Schritt der alten Einstufung („explore“): {list}."
       },
-      "fix": "Entferne den Schritt und führe gleich weiter; stattdessen ist nichts zu bauen. Wer schon etwas weiß, geht in die Arena und wählt die Größe selbst: die ganze Welt, ein Gebiet, einen Turm oder einen Turm mit seinem Fundament. Alte Ergebnisse bleiben."
+      "fix": "Entferne den Schritt und führe gleich weiter; stattdessen ist nichts zu bauen. Wer schon etwas weiß, geht in die Arena und wählt die Größe selbst: die ganze Welt, eine Region, einen Turm oder einen Turm mit seinem Fundament. Alte Ergebnisse bleiben."
     }
   },
   "region": {
     "noQuestion": {
       "message": {
-        "one": "{count} Gebiet der Karte hat keine Frage: {list}.",
-        "other": "{count} Gebiete der Karte haben keine Frage: {list}."
+        "one": "{count} Region der Karte hat keine Frage: {list}.",
+        "other": "{count} Regionen der Karte haben keine Frage: {list}."
       },
-      "fix": "Gib jedem Gebiet in settings.mapHints eine \"question\" (das erste: {path}): einen Satz, dessen Antwort ein Lernender wissen will und den seine Türme zusammen beantworten, keine Überschrift. Oder lass die erste Geschichte des Gebiets sie stellen (mapHints.stories[].question)."
+      "fix": "Gib jeder Region in settings.mapHints eine \"question\" (das erste: {path}): einen Satz, dessen Antwort ein Lernender wissen will und den ihre Türme zusammen beantworten, keine Überschrift. Oder lass die erste Geschichte der Region sie stellen (mapHints.stories[].question)."
     }
   },
   "scene": {

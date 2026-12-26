@@ -13,7 +13,7 @@
     "lab": "Ins Labor",
     "path": "Weiter auf dem Pfad",
     "review": "Runde beginnen",
-    "region": "Gebiet zeigen",
+    "region": "Region zeigen",
     "show": "Jetzt zeigen"
   },
   "openMap": "Karte öffnen",
@@ -43,7 +43,7 @@
     "title": "Zeit für eine kurze Runde",
     "start": "Anfangen",
     "startThis": "Runde anfangen: {name}",
-    "none": "Gerade ist nichts fällig.",
+    "none": "Gerade verblasst kein Turm.",
     "also": "Auch hier verblasst etwas",
     "towers": {
       "one": "{count} Turm",
@@ -67,7 +67,7 @@
   "goal": {
     "label": "Dein Ziel",
     "none": "Kein Ziel: was als Nächstes kommt",
-    "regions": "Gebiete",
+    "regions": "Regionen",
     "stories": "Geschichten",
     "set": "Das ist mein Ziel",
     "is": "Das ist dein Ziel",
@@ -80,8 +80,8 @@
       "other": "Eine Welt mit {count} Türmen."
     },
     "regions": {
-      "one": "Eine Welt mit {count} Turm in {regions} Gebieten.",
-      "other": "Eine Welt mit {count} Türmen in {regions} Gebieten."
+      "one": "Eine Welt mit {count} Turm in {regions} Regionen.",
+      "other": "Eine Welt mit {count} Türmen in {regions} Regionen."
     }
   }
 }

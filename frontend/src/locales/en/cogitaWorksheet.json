@@ -18,7 +18,7 @@
     "heading": "Constants and given values"
   },
   "list": {
-    "add": "New worksheet",
+    "add": "New laboratory",
     "meta": {
       "one": "{phases} phases · {count} task",
       "other": "{phases} phases · {count} tasks"
@@ -29,10 +29,10 @@
     }
   },
   "run": {
-    "start": "Start the worksheet",
+    "start": "Start the laboratory",
     "continue": "Continue with task {n}",
     "again": "Solve again",
-    "finished": "Worksheet finished",
+    "finished": "Laboratory finished",
     "noQuestions": "no questions yet",
     "done": "done",
     "steps": {
@@ -70,7 +70,7 @@
     "right": "right",
     "wrong": "wrong",
     "nextTask": "Next: task {n}",
-    "toSheet": "Back to the worksheet"
+    "toSheet": "Back to the laboratory"
   },
   "key": {
     "tolerance": "{value} (± {tolerance})",

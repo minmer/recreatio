@@ -66,13 +66,17 @@ export const clearRing = (a: BoxAnchor, x: number, y: number): readonly (readonl
  * 2026-12-26 — THE BOX (or the invitation) CLEAR OF ITS THING: it hangs from `over` — the highest of the thing's top, of the far rim of
  * its rings and of who stands round it — as far as the picture's upper edge allows (`boxOver`). What it lacks to stand clear (px) is
  * written on it (`data-above-lacks`): MapView lets the camera glide down by so much, once, when the box opens — never further than
- * the rings' near rim (`foot`) stays in the picture (`height`).
+ * the rings' near rim (`foot`) stays in the picture (`height`), but always so far that the box is whole. From its opening until the
+ * camera has made that room (`data-above-stay`) the box waits at the upper edge, whole and still under the finger, and its thing comes out
+ * from under it. A thing out of the picture lacks nothing: its box goes along with it.
  */
 export function hangOver(el: HTMLElement, x: number, y: number, over: number, foot: number, width: number, height: number): number {
-  const w = el.offsetWidth, h = el.offsetHeight;
-  const lacks = String(Math.round(Math.max(0, Math.min(roomOver(x, w, h, width) - over, height - 8 - foot))));
+  const w = el.offsetWidth, h = el.offsetHeight, room = roomOver(x, w, h, width);
+  const seen = foot > 0 && over < height;
+  const lacks = String(seen ? Math.round(Math.max(0, Math.min(room - over, height - 8 - foot), room - y)) : 0);
   if (el.dataset.aboveLacks !== lacks) el.dataset.aboveLacks = lacks;
-  return boxOver(x, y, over, w, h, width);
+  const at = boxOver(x, y, over, w, h, width);
+  return el.dataset.aboveStay === undefined || !seen ? at : Math.max(at, room);
 }
 /** What the open box lacks to stand clear of its thing (0: nothing, or its thing has no rings). */
 export const lacksOver = (el: HTMLElement): number => { const v = Number(el.dataset.aboveLacks ?? 0); return Number.isFinite(v) ? v : 0; };

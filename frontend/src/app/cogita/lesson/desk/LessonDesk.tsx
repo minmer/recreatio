@@ -170,13 +170,17 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
   useLayoutEffect(() => { if (page.current !== null) page.current.scrollTop = 0; }, [atKey, ended]);
   useEffect(() => { if (over) setExtra(null); }, [over]);
 
-  const follow = followNow(opened);
+  /* The big screen says when it was opened by the clock of the service: a phone whose clock is wrong would not know that it is there. */
+  const clock = Date.now() + (pulse?.offset ?? 0);
+  const follow = followNow(opened, false, clock);
   const inClass = config?.follow === true;
   const seqOf = (kind: string): number => opened.reduce((m, o) => (o.event.kind === kind ? Math.max(m, o.event.seq) : m), -1);
   const onMap = inClass && seqOf(FOLLOW_SHOW) > seqOf('step');
 
   /** Every action takes the lead first, when another device had it. */
   const act = (what: () => void) => { if (!leading) void onLead().catch(() => undefined); what(); };
+  /* 2026-12-26 — a lesson with a code waits for its pupils, before it begins and before it goes on: they need the code now, not under "More". */
+  const waits = !running && !over;
   const own = useOwn({ opened, engine, send, act });
   const flows = useMemo(() => new Set((config?.parts ?? []).flatMap((p) => (isFlowPart(p) ? [p.flow] : []))), [JSON.stringify(config?.parts ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
   const showMap = () => {
@@ -209,7 +213,7 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
       label: t(`cogitaDesk.desk.show.${show}`), checked: follow.pupils === show, ...(i === 0 ? { above: t('cogitaDesk.desk.pupils') } : {}), onSelect: () => act(() => engine.save({ pupils: show }))
     })) : []),
     { label: t('cogitaDesk.desk.openScreen'), icon: 'external' as const, above: '', onSelect: () => { window.open(screenHref, '_blank', 'noopener'); } },
-    join !== undefined && { label: t('cogitaDesk.desk.link'), icon: 'link' as const, checked: extra === 'join', onSelect: () => setExtra((x) => (x === 'join' ? null : 'join')) },
+    join !== undefined && !waits && { label: t('cogitaDesk.desk.link'), icon: 'link' as const, checked: extra === 'join', onSelect: () => setExtra((x) => (x === 'join' ? null : 'join')) },
     who !== undefined && { label: t('cogitaDesk.desk.who'), icon: 'users' as const, checked: extra === 'who', onSelect: () => setExtra((x) => (x === 'who' ? null : 'who')) },
     onWide !== undefined && { label: t('cogitaDesk.desk.wide'), icon: 'grid' as const, onSelect: onWide },
     running && { label: t('cogitaDesk.desk.stop'), icon: 'pause' as const, above: '', onSelect: () => act(() => { if (inClass) releaseFollow(); engine.pause(); }) },
@@ -223,12 +227,12 @@ function DeskIn({ session, title, opened, slots, send, ready, leading, onLead, s
       <StageOwn><MenuButton label={t('cogitaDesk.desk.more')} items={items} className="wk-icon-btn cg-desk-more" /></StageOwn>
       <div ref={page} className="cg-desk-page" data-desk-page="">
         <div className="cg-desk-seen">
-          <DeskPictures session={session} opened={opened} slots={slots} title={title} there={now.joined} />
+          <DeskPictures session={session} opened={opened} slots={slots} title={title} there={now.joined} clock={clock} />
           {over && <p className="cg-desk-over" data-desk-over="">{t('cogitaDesk.desk.notRunning')}</p>}
           {!running && !over && <LessonStart state={session.state} at={row !== undefined && row.row === 'step' ? row.name : ''} busy={busy || !ready} onStart={() => act(engine.goOn)} />}
           {extra === 'own' && running && !ownNow && <OwnChoose own={own} opened={opened} engine={engine} onDone={() => setExtra(null)} />}
           {ownNow && <OwnNow own={own} opened={opened} pulse={pulse} content={content} parts={flows} />}
-          {extra === 'join' && <section className="cg-desk-extra" data-desk-extra="join">{join}</section>}
+          {(waits || extra === 'join') && join !== undefined && <section className="cg-desk-extra" data-desk-extra="join">{join}</section>}
           {extra === 'who' && <section className="cg-desk-extra" data-desk-extra="who">{who}</section>}
           {vote !== null && vote.kind === 'question' && vote.card !== undefined && qTally !== null && (
             <section className="cg-desk-vote" data-desk-vote={vote.index} data-desk-round={vote.round} data-desk-closed={vote.closed ? '1' : '0'} data-desk-votes={voters}>

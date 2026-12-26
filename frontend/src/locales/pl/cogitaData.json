@@ -68,6 +68,13 @@
       "other": "{count} elementu tej bazy nie należy do żadnej części — zostają. Zaimportuj je raz z \"part\": \"{part}\", żeby do niej należały."
     },
     "nothingToImport": "W dokumencie nie ma nic do zaimportowania.",
+    "newerVersion": "Ten plik podaje wersję {version} formatu. Ta aplikacja czyta wersję 1: to, co jest w nim nowe, zostanie pominięte. Najpierw wczytaj aplikację od nowa; może to stara wersja.",
+    "unknownList": {
+      "one": "Plik ma listę „{key}”, której aplikacja nie zna: {count} rzecz w niej nie zostanie przeczytana. Czy słowo jest dobrze napisane?",
+      "few": "Plik ma listę „{key}”, której aplikacja nie zna: {count} rzeczy w niej nie zostaną przeczytane. Czy słowo jest dobrze napisane?",
+      "many": "Plik ma listę „{key}”, której aplikacja nie zna: {count} rzeczy w niej nie zostanie przeczytanych. Czy słowo jest dobrze napisane?",
+      "other": "Plik ma listę „{key}”, której aplikacja nie zna: {count} rzeczy w niej nie zostanie przeczytanych. Czy słowo jest dobrze napisane?"
+    },
     "anchorDefault": "Wejście",
     "anchorNoEntry": "Wejście „{name}”: wpisu „{entry}” nie ma — wejście poprowadzi do sposobu wyświetlania bez wpisu.",
     "anchorForeignEntry": "Wejście „{name}”: „{entry}” to wpis biblioteki albo skryptorium, nie tej bazy — pominięty.",

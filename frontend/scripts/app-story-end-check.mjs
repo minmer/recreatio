@@ -1,5 +1,5 @@
 /**
- * 2026-12-20 — THE END OF AN EPISODE („Czy chcesz zobaczyć, ile zapamiętałeś z tego odcinka?"):
+ * 2026-12-20 — THE END OF AN EPISODE („Czy chcesz zobaczyć, ile pamiętasz z tej opowieści?"):
  *   1. what it asks (`endAsks`): one question per met group, in the order of first meeting — never the one the story showed while there is
  *      another: the episode's own new question, then a new one of the base, then a shown one (a prediction only when there is nothing else,
  *      never another owner's); the groups of the introduced towers the story names nowhere (`introducedGroups`);
@@ -195,7 +195,7 @@ const M = await import(pathToFileURL(join(workspace, 'e.js')).href);
       if (!(await button(['Dalej', 'Koniec', 'Zakończ', 'Pomiń']))) await answer('dobrze');
     }
     check('flow: the first sheet at the end is the one end offer (the checkpoints there are part of it)', [await has('[data-ep-offer]'), await has('[data-ep-offer="end"]')], [1, 1]);
-    check('flow: its words and its three ways (a prediction in the story is no answer: nothing counts as asked yet)', [(await text('[data-ep-offer] strong')), await text('[data-ep-check="all"]'), await text('[data-ep-check="rest"]'), await text('[data-ep-later]')], ['Czy chcesz zobaczyć, ile zapamiętałeś z tego odcinka?', 'Wszystkie pytania (2)', 'Tylko błędne i niezadane (2)', 'Nic nie pytaj']);
+    check('flow: its words and its three ways (a prediction in the story is no answer: nothing counts as asked yet)', [(await text('[data-ep-offer] strong')), await text('[data-ep-check="all"]'), await text('[data-ep-check="rest"]'), await text('[data-ep-later]')], ['Czy chcesz zobaczyć, ile pamiętasz z tej opowieści?', 'Wszystkie pytania (2)', 'Tylko błędne i niezadane (2)', 'Nic nie pytaj']);
     await press('[data-ep-check="all"]');
     check('flow: two questions, the base one of the first met group first', [await api.eval(`document.querySelector('[data-ep-ask]')?.dataset.epAskTotal`), (await text('[data-ep-ask]')).includes('Jak powstają nacieki?')], ['2', true]);
     check('„Zobacz slajd" before the answer', [await text('[data-ep-show-slide]'), await has('[data-ep-end-slide]')], ['Zobacz slajd', 0]);

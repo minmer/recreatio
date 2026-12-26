@@ -567,6 +567,8 @@
   "compose": {
     "micDenied": "Brak zgody na mikrofon.",
     "micUnavailable": "Mikrofon jest niedostępny.",
+    "micSilenced": "Telefon wycisza mikrofon (wyłączony albo trwa rozmowa).",
+    "micSettings": "Otwórz ustawienia telefonu",
     "voiceRecording": "Nagranie głosowe",
     "removeFile": "Usuń plik {name}",
     "maxFiles": "Najwyżej 8 plików w jednej wiadomości.",

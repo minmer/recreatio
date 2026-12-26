@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
+import { micSettings, watchMic } from '../../../core/mic';
 import type { TimedNote } from '../../../music/score/score';
 import { timedNotes } from '../../../music/score/tempo';
 import { Icon } from '../../../ui/icons';
@@ -218,6 +219,11 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
     });
     const offPitch = cap.pitchOff.on((id) => { if (id === takeId) setWarnings((w) => [...w, t('cantoriumEngine.live.off')]); });
     const offWarn = cap.warnings.on((w) => { if (w.takeId === takeId || w.takeId === '') setWarnings((all) => (all.includes(t(w.key)) ? all : [...all, t(w.key)])); });
+    /* The Android app: left or silenced, the phone delivers silence — the take ends there, or says so. */
+    const offMic = watchMic({
+      left: () => { setWarnings((all) => [...all, t('cantoriumRecord.record.micLeft')]); void run.stop().catch(() => undefined); },
+      silenced: (now) => { if (now) setWarnings((all) => (all.includes(t('cantoriumRecord.record.micSilenced')) ? all : [...all, t('cantoriumRecord.record.micSilenced')])); }
+    });
     let ended = false;
     /* The playhead shows what the singer hears: the scheduled time less the output latency the browser reports. */
     tr.follow({ now: () => (ended ? null : sessionAt(plan, r.rec.ctx.currentTime - run.t0 - outputDelayS(r.rec.ctx)).session), stop: () => { void run.stop().catch(() => undefined); } }, true);
@@ -228,14 +234,14 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
       fin = await run.finished;
     } catch (e) {
       ended = true;
-      offLevels(); offPitch(); offWarn();
+      offLevels(); offPitch(); offWarn(); offMic();
       releaseTake(takeId);
       setRecording(null);
       setFailed(errorWords(e, t));
       return;
     }
     ended = true;
-    offLevels(); offPitch(); offWarn();
+    offLevels(); offPitch(); offWarn(); offMic();
     setRecording(null);
     /* The followed take has ended: stop following, then stand where the take began. */
     tr.stop();
@@ -272,6 +278,7 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
   const takeNo = (armedTrack?.doc.takes.length ?? 0) + 1;
   const showTone = canWrite && session.roomTone === undefined && !skipTone && recording === null;
   const hasLoop = ts.loop !== null;
+  const phoneSettings = micSettings();
 
   return (
     <div className="ct-record" data-ct="record-mode">
@@ -308,7 +315,12 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
         </span>
       </div>
 
-      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+      {failed !== null && (
+        <p className="wk-error" role="alert">
+          {failed}
+          {phoneSettings !== null && failed === t('cantoriumEngine.errors.permission') && <> <button type="button" className="wk-link-btn" onClick={phoneSettings}>{t('chat.compose.micSettings')}</button></>}
+        </p>
+      )}
       {warnings.map((w) => <p key={w} className="wk-note ct-warn" role="status">{w}</p>)}
 
       {score !== null && armedTrack !== undefined && (

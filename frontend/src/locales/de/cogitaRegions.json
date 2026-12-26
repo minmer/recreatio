@@ -27,8 +27,8 @@
     "stageShare": "{count} von {total} Türmen in dieser Etappe",
     "through": "Durch diese Region",
     "subregions": "Ihre Regionen",
-    "routes": "Stunden und Episoden",
-    "routesNone": "Keine Stunde und keine Episode führt hier durch.",
+    "routes": "Stunden und Geschichten",
+    "routesNone": "Keine Stunde und keine Geschichte führt hier durch.",
     "today": "heutige Stunde",
     "todayOn": "Heute",
     "todayOff": "Nicht heute",
@@ -36,16 +36,16 @@
     "hubIntro": "Einführung: {name}",
     "hubKind": {
       "lab": "Labor: {name}",
-      "story": "Episode: {name}",
+      "story": "Geschichte: {name}",
       "lesson": "Unterricht: {name}"
     }
   },
   "station": {
     "title": "Hier halten",
-    "nothing": "Durch diesen Turm führt kein Weg, keine Folge, kein Labor und keine Stunde.",
+    "nothing": "Durch diesen Turm führt kein Pfad, keine Geschichte, kein Labor und keine Stunde.",
     "story": "Weg „{name}“ — von {from}",
-    "episode": "Folge „{name}“, Teil {part} — {role}",
-    "episodeWhole": "Folge „{name}“ — {role}",
+    "episode": "Geschichte „{name}“, Teil {part} — {role}",
+    "episodeWhole": "Geschichte „{name}“ — {role}",
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
     "level": "Stufe {level} von {of}",
@@ -62,13 +62,13 @@
     "says": {
       "map": "Was jeder Turm braucht, in der Region, und die Übergänge zu den Nachbarn",
       "stage": "Die Türme einer Etappe hervorgehoben, die anderen blass",
-      "stories": "Eine Folge oder Erzählung als Linie durch ihre Türme",
+      "stories": "Eine Geschichte als Linie durch ihre Türme",
       "lesson": "Der Weg einer vorbereiteten Stunde durch die Türme"
     },
     "none": {
       "map": "Nichts zu zeigen.",
       "stage": "Diese Welt hat keine Etappen (Tags).",
-      "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
+      "stories": "Diese Welt hat noch keine Geschichten.",
       "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
     },
     "details": "Details"
@@ -96,7 +96,7 @@
     "relief": "Höhe — was unter einem Thema liegt: Tiefland nahe dem Start = Grundlagen, Hochland = Themen mit vielen Voraussetzungen (für alle gleich); eine Region erscheint als Massiv",
     "ready": "heller Punkt — bereit zum Herausfordern (alles darunter gewonnen)",
     "storyMen": "Männer der Geschichten — wer geht: Du weißt alles, was seine Geschichte braucht, ein Pfeil zeigt, dass du ihm folgen kannst; wer am Weg sitzt: Es fehlt noch etwas, ein Klick zeigt, was",
-    "helpers": "der Ring um den gewählten Turm oder das gewählte Gebiet: Jede Person kommt aus einem Turm darunter (oder aus dem Gebiet), der noch nicht dir gehört, und baut ein Stück des Rings. Je mehr Türme noch fehlen, desto höher der Ring; heller Stein: schon begonnen. Gehört dieser Turm dir, kommt sie nicht mehr",
+    "helpers": "der Ring um den gewählten Turm oder die gewählte Region: Jede Person kommt aus einem Turm darunter (oder aus der Region), der noch nicht dir gehört, und baut ein Stück des Rings. Je mehr Türme noch fehlen, desto höher der Ring; heller Stein: schon begonnen. Gehört dieser Turm dir, kommt sie nicht mehr",
     "roleStructure": "Graublau — Boden, Regionen, Voraussetzungen, Selbstlernwege (leise)",
     "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
     "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",
@@ -132,7 +132,7 @@
   },
   "building": {
     "lab": "Labor: {name}",
-    "story": "Episode: {name}",
+    "story": "Geschichte: {name}",
     "lesson": "Unterricht: {name}",
     "towers": "Seine Türme",
     "none": "Keiner seiner Türme steht auf dieser Karte."
@@ -227,7 +227,7 @@
       "open": "Labor {name}: offen",
       "mastered": "Labor {name}: gemeistert"
     },
-    "episode": "Episode: {name}",
+    "episode": "Geschichte: {name}",
     "lesson": "Unterricht: {name}",
     "connector": {
       "one": "{count} Voraussetzung führt: {from} → {to}",
@@ -311,8 +311,8 @@
     "wonAnswer": "Die Antwort: das Ende von „{name}“ steht jetzt in deinem Reisebuch",
     "wonWorkshop": "Eine Werkstatt: {name}",
     "wonWay": {
-      "one": "{count} Gebiet ist jetzt leichter zu erreichen",
-      "other": "{count} Gebiete sind jetzt leichter zu erreichen"
+      "one": "{count} Region ist jetzt leichter zu erreichen",
+      "other": "{count} Regionen sind jetzt leichter zu erreichen"
     },
     "nextStep": "Nächster Schritt",
     "pathTo": "Nach {name} · etwa {time}",
@@ -356,7 +356,7 @@
       "one": "In {name} verblasst {count} Turm — eine kurze Runde holt ihn zurück.",
       "other": "In {name} verblassen {count} Türme — eine kurze Runde holt sie zurück."
     },
-    "question": "„{name}“ fragt, worum es in diesem Gebiet geht.",
+    "question": "„{name}“ fragt, worum es in dieser Region geht.",
     "answer": "Die Antwort von „{name}“ wartet auf dich.",
     "lab": "Finde die Antwort selbst in {name} (Stufe {stage} von {of}).",
     "towers": "Als Nächstes in {region}: {name}.",
@@ -369,10 +369,10 @@
     "close": "Reisebuch schließen",
     "next": "Nächster Schritt",
     "show": "Auf der Karte zeigen",
-    "tree": "Alle Gebiete",
+    "tree": "Alle Regionen",
     "world": "Die ganze Welt",
     "won": "Was du gewonnen hast",
-    "wonNone": "Noch nichts — erobere ein Gebiet.",
+    "wonNone": "Noch nichts — erobere eine Region.",
     "answers": "Antworten",
     "workshops": "Werkstätten",
     "settings": "Karte, Ebenen und Ansicht",

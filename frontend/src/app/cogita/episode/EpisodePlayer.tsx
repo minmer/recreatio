@@ -6,7 +6,7 @@
  *   Haltepunkt        „Sprawdź, co zostało" / „Słuchaj dalej" — nie erzwungen; was nicht gefragt wird, geht mit (offen)
  *   Frage am Zeitpunkt  hält an, fragt, spielt weiter; übersprungen bleibt ihre Gruppe offen (D13)
  *   falsch            die Hilfe der Basis (`ContextQuestion`) und „Posłuchaj jeszcze raz od 14:20" (D14)
- *   Ende              2026-12-20 immer eine Wahl („ile zapamiętałeś z tego odcinka?", `EndOffer`): alle Fragen, nur falsche und nicht
+ *   Ende              2026-12-20 immer eine Wahl („ile pamiętasz z tej opowieści?", `EndOffer`): alle Fragen, nur falsche und nicht
  *                     gestellte, keine — je Gruppe eine (`endAsks`), mit „Zobacz slajd"; ein Haltepunkt am Ende geht darin auf. Der Knopf
  *                     „Powtórka" (Schlusskarte, Liste) öffnet dieselbe Wahl noch einmal
  * </code>
@@ -214,7 +214,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
       if (pos === undefined && fpos === undefined) return;
       const next = readWalk(model, pos, fpos);
       const s = stateRef.current;
-      setState({ ...next, walked: [...new Set([...next.walked, ...s.walked])] });
+      /* 2026-12-26 — a place kept before the first step was there (none yet) does not take away the step shown since: the teacher's desk would see no place. */
+      setState({ ...next, spot: next.spot.step === null ? s.spot : next.spot, walked: [...new Set([...next.walked, ...s.walked])] });
       setSecond(resumeSecond(next, fpos?.step));
       if (next.done) setSheet({ kind: 'finished' });
     };

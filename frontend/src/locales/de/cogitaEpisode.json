@@ -4,8 +4,8 @@
     "only": "Diese Geschichte wird gemeinsam mit einer Lehrkraft erzählt."
   },
   "listHint": "Geschichten, Podcasts und Filme, die durch mehrere Themen führen. Prüfungen unterwegs sind Angebote; deine Antworten zählen für die Themen.",
-  "add": "Neue Episode",
-  "newName": "Neue Episode",
+  "add": "Neue Geschichte",
+  "newName": "Neue Geschichte",
   "start": "Beginnen",
   "continue": "Weiter",
   "again": "Noch einmal hören",
@@ -15,7 +15,7 @@
   "kind": {
     "audio": "Audio",
     "video": "Film",
-    "story": "Erzählung (Text und Folien)"
+    "story": "Geschichte (Text und Folien)"
   },
   "heard": "Gehört: {percent} %",
   "heardMark": "gehört",
@@ -23,21 +23,21 @@
   "noMedia": "Die Aufnahme dieses Teils ist nicht verfügbar. Du kannst weiterlesen und fortfahren.",
   "prev": "Zurück",
   "next": "Weiter",
-  "end": "Episode beenden",
+  "end": "Geschichte beenden",
   "checkNow": { "one": "Jetzt prüfen ({count})", "other": "Jetzt prüfen ({count})" },
   "chapters": { "one": "{count} Teil", "other": "Teile ({count})" },
   "question": "Eine Frage in der Geschichte",
   "questionAt": "Eine Frage bei {time}",
   "listenAgainAt": "Noch einmal hören ab {time}",
   "listenAgainSegment": "Noch einmal lesen: {name}",
-  "finished": "Du bist am Ende der Episode.",
+  "finished": "Du bist am Ende der Geschichte.",
   "stillOpen": { "one": "{count} Gruppe ist noch nicht geprüft.", "other": "{count} Gruppen sind noch nicht geprüft." },
   "restart": "Von vorn beginnen",
-  "toList": "Alle Episoden",
+  "toList": "Alle Geschichten",
   "revision": "Wiederholung",
-  "revisionHint": "Noch einmal wählen, was zu dieser Folge gefragt wird: alles, nur Falsches und nicht Gefragtes, oder nichts.",
+  "revisionHint": "Noch einmal wählen, was zu dieser Geschichte gefragt wird: alles, nur Falsches und nicht Gefragtes, oder nichts.",
   "sheet": {
-    "endTitle": "Möchtest du sehen, wie viel du dir aus dieser Folge gemerkt hast?",
+    "endTitle": "Möchtest du sehen, wie viel du dir aus dieser Geschichte gemerkt hast?",
     "endSays": { "one": "{count} Frage zu dem, was darin vorkam.", "other": "{count} Fragen zu dem, was darin vorkam." },
     "endCounts": "Deine Antworten zählen für dein Wissen, wie in jeder Wiederholung.",
     "showSlide": "Folie ansehen",
@@ -62,24 +62,24 @@
     "endNone": "Nichts fragen"
   },
   "flow": {
-    "missing": "Der Ablauf dieser Folge fehlt. Wähle ihn im Editor der Folge oder importiere ihn erneut.",
+    "missing": "Der Ablauf dieser Geschichte fehlt. Wähle ihn im Editor der Geschichte oder importiere ihn erneut.",
     "walked": "Gegangen: {percent} %",
     "steps": { "one": "{count} Schritt", "other": "{count} Schritte" },
     "listenAgain": "Zurück zu „{name}“",
     "listenAgainHere": "Zurück in die Geschichte",
     "field": "Ablauf der Geschichte",
     "none": "— Teile (kein Ablauf) —",
-    "editHint": "Die Folge spielt diesen Ablauf: seine Schritte tragen Text, Ton und Fragen. Teile, Marken und Fragen an Zeitpunkten werden nicht verwendet; Haltepunkte stehen nach Schritten.",
+    "editHint": "Die Geschichte spielt diesen Ablauf: seine Schritte tragen Text, Ton und Fragen. Teile, Marken und Fragen an Zeitpunkten werden nicht verwendet; Haltepunkte stehen nach Schritten.",
     "longFileHint": "Optional: eine lange Aufnahme der ganzen Geschichte; jeder Schritt sagt dann, wo er beginnt („at“).",
     "checkpointsHint": "Ein Haltepunkt wird angeboten, wenn der Lernende seinen Schritt verlässt. Ohne eigene Gruppen: alles, was die gegangenen Schritte seit dem vorigen Haltepunkt verlinkt haben.",
     "afterStep": "Nach dem Schritt {name}"
   },
   "edit": {
-    "gone": "Diese Episode gibt es nicht mehr.",
-    "basics": "Episode",
+    "gone": "Diese Geschichte gibt es nicht mehr.",
+    "basics": "Geschichte",
     "kind": "Art",
     "towers": "Themen, die sie berührt",
-    "ownerHint": "Fragen, die nur zu dieser Episode gehören: in der Frage „Kontext“ auf narrative und „Besitzer“ auf {id} setzen.",
+    "ownerHint": "Fragen, die nur zu dieser Geschichte gehören: in der Frage „Kontext“ auf narrative und „Besitzer“ auf {id} setzen.",
     "media": "Aufnahme",
     "perSegment": "Eine Datei je Teil (nacheinander gespielt)",
     "oneFile": "Eine Datei mit Marken",
@@ -115,7 +115,7 @@
     "questionsHint": "Gestellt an ihrer Stelle in der Geschichte. Fragen der Geschichte gehören zu einer Gruppe mit einer Frage der Basis, damit das Wissen später wiederholt werden kann.",
     "addQuestion": "Frage hinzufügen",
     "scope": {
-      "own": "Frage dieser Episode",
+      "own": "Frage dieser Geschichte",
       "base": "Frage der Basis",
       "other": "gehört zu etwas anderem — hier nicht gestellt",
       "missing": "diese Frage gibt es nicht"
@@ -125,12 +125,12 @@
     "badJson": "Das ist kein gültiges JSON.",
     "up": "Nach oben",
     "down": "Nach unten",
-    "removeAsk": "Die Episode „{name}“ löschen?",
-    "removeSays": "Die Episode wird gelöscht; die Themen und Fragen der Basis bleiben.",
-    "removeOwned": { "one": "{count} Frage gehört nur zu dieser Episode und bliebe ohne Besitzer.", "other": "{count} Fragen gehören nur zu dieser Episode und blieben ohne Besitzer." },
+    "removeAsk": "Die Geschichte „{name}“ löschen?",
+    "removeSays": "Die Geschichte wird gelöscht; die Themen und Fragen der Basis bleiben.",
+    "removeOwned": { "one": "{count} Frage gehört nur zu dieser Geschichte und bliebe ohne Besitzer.", "other": "{count} Fragen gehören nur zu dieser Geschichte und blieben ohne Besitzer." },
     "needs": "Vorwissen, das sie braucht",
     "introduces": "Wissen, das sie einführt",
-    "needsHint": "Lernende sehen beides als Hinweis vor dem Anfang; nichts ist gesperrt. Nach der Folge fragt die App auch nach den eingeführten Themen."
+    "needsHint": "Lernende sehen beides vor dem Anfang. Auf der Karte öffnet sich die Geschichte, sobald dieses Vorwissen da ist; in der Liste lässt sie sich immer öffnen. Nach der Geschichte fragt die App auch nach den eingeführten Themen."
   },
   "facts": {
     "forAll": "Für alle — kein Vorwissen nötig.",

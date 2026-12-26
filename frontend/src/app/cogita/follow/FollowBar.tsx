@@ -24,7 +24,7 @@ import { TallyBars, type LessonRevealEvent, type TallyLite } from '../lesson/Les
 import { questionOf } from '../lesson/lessonEvents';
 import { fastestCorrect, readLessonConfig, tallyQuestion, type Vote } from '../lesson/lessonTally';
 import { inVoteOrder, optionOfLetter } from '../lesson/letters';
-import { clearFollowVote, deliverFollowKeys, FOLLOW_LEAD, followEnded, followOnStep, followSend, followTab, leadAgain, noteFollowMode, noteLeadClaim, setFollowFrozen, setFollowMode, showNow, stopFollow, useFollowLive } from './followHost';
+import { clearFollowVote, deliverFollowKeys, FOLLOW_LEAD, followEnded, followOnStep, followSend, followTab, leadAgain, noteFollowMode, noteFollowStory, noteFollowVotes, noteLeadClaim, setFollowFrozen, setFollowMode, showNow, stopFollow, useFollowLive } from './followHost';
 import { FOLLOW_MODES, followNow, type FollowMode } from './followModel';
 import './follow.css';
 
@@ -68,10 +68,18 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
     return best;
   }, [raw]);
   useEffect(() => { if (live !== null) noteLeadClaim(live.sessionId, lastClaim); }, [live?.sessionId, live?.claimSeq, lastClaim?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (live !== null && session !== null && (session.state === 'closed' || session.state === 'finished')) followEnded(live.sessionId); }, [session?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-26 — also stopped halfway, at the desk of another device: this tab lets go, or it would speak into a lesson nobody is in. */
+  useEffect(() => { if (live !== null && session !== null && (session.state === 'closed' || session.state === 'finished' || session.state === 'paused')) followEnded(live.sessionId); }, [session?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-07 — der Modus, den die Klasse kennt (nach dem Neuladen, von einem anderen Gerät). */
   const said = useMemo(() => followNow(opened), [opened]);
   useEffect(() => { if (live !== null && said.modeSeq >= 0) noteFollowMode(live.sessionId, said.mode, said.modeSeq); }, [live?.sessionId, said.mode, said.modeSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const story = said.config !== null && readLessonConfig(said.config) !== null;
+  useEffect(() => { if (live !== null) noteFollowStory(live.sessionId, story); }, [live?.sessionId, story]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-26 — every number a vote has had in this lesson, also from another device or the desk (`followHost.ts`). */
+  useEffect(() => {
+    if (live !== null) noteFollowVotes(live.sessionId, [...bodies<{ index?: number }>(opened, 'question'), ...bodies<{ index?: number }>(opened, 'poll')].reduce((m, x) => Math.max(m, x.body.index ?? 0), 0));
+  }, [live?.sessionId, opened]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Wer da ist: angemeldet (mit Namen) und/oder eben abgerufen. */
   const roster = useMemo(() => {
@@ -111,6 +119,8 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
     void followSend('reveal', { index: vote.index, card: vote.card, answered: tally.votes, correct: tally.correct, scores: [], teams: [], round: 1, tally: lite } satisfies LessonRevealEvent);
   };
   const end = () => {
+    /* 2026-12-26 — a lesson with a story stops where it stands, as at the desk: nothing to ask, it can be gone on with. */
+    if (story) { clearFollowVote(); void stopFollow(); return; }
     void ask({ title: t('cogitaFollow.bar.endAsk'), body: t('cogitaFollow.bar.endSays'), confirm: t('cogitaFollow.bar.end') }).then((yes) => { if (yes) { clearFollowVote(); void stopFollow(); } });
   };
   const down = pulse === null || Date.now() - pulse.at > 6000;
@@ -124,7 +134,7 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
         <span className="cg-muted">{t('cogitaFollow.bar.elsewhereSays')}</span>
         <span className="cg-follow-actions">
           <button type="button" className="wk-btn is-small" onClick={takeBack} data-follow-lead-here="">{t('cogitaFollow.bar.leadHere')}</button>
-          <button type="button" className="wk-btn wk-btn-line is-small" onClick={end} data-follow-end="">{t('cogitaFollow.bar.end')}</button>
+          <button type="button" className="wk-btn wk-btn-line is-small" onClick={end} data-follow-end="">{story ? t('cogitaDesk.desk.stop') : t('cogitaFollow.bar.end')}</button>
         </span>
       </div>
     );
@@ -151,9 +161,9 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
           </button>
         )}
         {/* 2026-12-26 — trägt die Stunde eine Geschichte: das Pult der Lehrkraft (`lesson/desk/`). */}
-        {readLessonConfig(said.config) !== null && <a className="wk-btn is-small" href={`${viewPath('learn', live.libraryId, 'sesje', live.sessionId)}?desk`} data-follow-desk="">{t('cogitaDesk.desk.open')}</a>}
+        {story && <a className="wk-btn is-small" href={`${viewPath('learn', live.libraryId, 'sesje', live.sessionId)}?desk`} data-follow-desk="">{t('cogitaDesk.desk.open')}</a>}
         <a className="wk-btn wk-btn-line is-small" href={viewPath('learn', live.libraryId, 'sesje', live.sessionId, 'ekran')} target="_blank" rel="noreferrer" data-follow-projector="">{t('cogitaFollow.bar.screen')}</a>
-        <button type="button" className="wk-btn is-small" onClick={end} data-follow-end="">{t('cogitaFollow.bar.end')}</button>
+        <button type="button" className="wk-btn is-small" onClick={end} data-follow-end="">{story ? t('cogitaDesk.desk.stop') : t('cogitaFollow.bar.end')}</button>
       </span>
       {people && (
         <ul className="cg-follow-people" data-follow-people="">

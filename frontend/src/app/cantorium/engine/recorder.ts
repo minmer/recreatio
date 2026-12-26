@@ -9,6 +9,7 @@
  * Browser-only.
  */
 
+import { openMic } from '../../core/mic';
 import type { DeviceProfile } from '../store/model';
 import { detectCaps, type WorkerCaps } from './caps';
 import { chunkFramesFor, type JournalPlan, type StoreKind } from './chunks';
@@ -340,11 +341,9 @@ export class Recorder {
     const want = Math.max(1, ...(o.channels ?? [0]).map((c) => c + 1));
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          deviceId: o.inputId ? { exact: o.inputId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-          channelCount: { ideal: want }, ...({ latency: { ideal: 0.005 } } as Record<string, unknown>)
-        }
+      stream = await openMic({
+        deviceId: o.inputId ? { exact: o.inputId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        channelCount: { ideal: want }, ...({ latency: { ideal: 0.005 } } as Record<string, unknown>)
       });
     } catch (e) {
       const name = e instanceof DOMException ? e.name : '';

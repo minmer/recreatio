@@ -20,7 +20,7 @@
     "heading": "Stałe i dane"
   },
   "list": {
-    "add": "Nowy arkusz",
+    "add": "Nowe laboratorium",
     "meta": {
       "one": "Fazy: {phases} · {count} zadanie",
       "few": "Fazy: {phases} · {count} zadania",
@@ -35,10 +35,10 @@
     }
   },
   "run": {
-    "start": "Zacznij arkusz",
+    "start": "Zacznij laboratorium",
     "continue": "Dalej: zadanie {n}",
     "again": "Rozwiąż jeszcze raz",
-    "finished": "Arkusz ukończony",
+    "finished": "Laboratorium ukończone",
     "noQuestions": "jeszcze bez pytań",
     "done": "zrobione",
     "steps": {
@@ -78,7 +78,7 @@
     "right": "dobrze",
     "wrong": "źle",
     "nextTask": "Dalej: zadanie {n}",
-    "toSheet": "Wróć do arkusza"
+    "toSheet": "Wróć do laboratorium"
   },
   "key": {
     "tolerance": "{value} (± {tolerance})",

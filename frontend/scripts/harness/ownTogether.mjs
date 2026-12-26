@@ -5,7 +5,7 @@
  * `window.__service` keeps what the real service keeps: the events (an `eventId` only once), who was heard when, the state; `down[<frame>]`:
  * this device has no network. It never sees a key: what it holds is what the check reads at the end.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
@@ -76,13 +76,15 @@ export async function buildOwnTogether(outDir, world) {
   return page;
 }
 
-/** The words on the buttons in the language of the run: an English word → what stands there now (`lang=de` in `more`). */
+/** The words on the buttons in the language of the run: an English beginning ("Check") → what those texts are now (`lang=de` in `more`). */
 function wordsIn(lang) {
-  const read = (l, file) => JSON.parse(readFileSync(join(HERE, '../../src/locales', l, `${file}.json`), 'utf8'));
-  const out = new Map();
-  const walk = (a, b) => { for (const k of Object.keys(a)) { if (typeof a[k] === 'object') walk(a[k], b[k]); else out.set(a[k], [...(out.get(a[k]) ?? []), b[k]]); } };
-  for (const file of ['cogitaDesk', 'cogitaFollow', 'cogitaLearn', 'cogitaLearnRun', 'cogitaLesson', 'cogitaWorld', 'common']) walk(read('en', file), read(lang, file));
-  return (word) => out.get(word) ?? [word];
+  if (lang === 'en') return (word) => [word];
+  const at = join(HERE, '../../src/locales');
+  const read = (l, file) => JSON.parse(readFileSync(join(at, l, file), 'utf8'));
+  const out = [];
+  const walk = (a, b) => { for (const k of Object.keys(a)) { if (typeof a[k] === 'object') walk(a[k], b[k]); else if (typeof a[k] === 'string' && a[k].length < 24) out.push([a[k], b[k]]); } };
+  for (const file of readdirSync(join(at, 'en')).filter((x) => /^(cogita|common|ui|stage|scene)/.test(x))) walk(read('en', file), read(lang, file));
+  return (word) => [...new Set(out.filter(([en]) => en.startsWith(word)).map(([, now]) => now))];
 }
 
 /** One device in the page: `room` (taps with a finger at the real place) and what a pupil does. */
@@ -95,10 +97,17 @@ function device(b, name, said) {
     sees: (sel, ms = 10000) => b.until(`(${r.doc}?.querySelector(${JSON.stringify(sel)}) ?? null) !== null`, ms),
     /** A button by its words. */
     async press(...english) {
-      const list = english.flatMap(said);
+      /* A question speaks the language of the base, everything around it the one of the reader. */
+      const list = [...english, ...english.flatMap(said)];
       const ok = await b.until(`!!(${words(list)})`, 6000);
       if (!ok) throw new Error(`${name}: no button ${list.join(' / ')} — ${(await r.text()).slice(0, 300)}`);
       await b.eval(`(${words(list)}).click()`);
+      await b.sleep(150);
+    },
+    /** The story's "›". */
+    async onward() {
+      if (!(await b.until(`(${r.doc}.querySelector('[data-own-run] [data-flow-go]')?.disabled ?? true) === false`, 6000))) throw new Error(`${name}: the story does not go on`);
+      await b.eval(`${r.doc}.querySelector('[data-own-run] [data-flow-go]').click()`);
       await b.sleep(150);
     },
     attr: (sel, key) => b.eval(`${r.doc}.querySelector(${JSON.stringify(sel)})?.dataset[${JSON.stringify(key)}] ?? null`),
@@ -206,12 +215,12 @@ export async function ownTogetherInBrowser(outDir, check, shots = '', more = '')
     check('one tap: both have the story, each at its beginning', [await atOwn(p1, 'letter'), await atOwn(p2, 'letter')], [true, true]);
     check('… the big screen says what the class does', [await screen.sees('[data-own-screen]'), (await screen.text('[data-own-screen]')).includes('The gift of the Magi')], [true, true]);
     check('… the desk has one button', [await desk.sees('[data-desk-nav="own"] [data-own-back]'), await desk.has('[data-desk-next]')], [true, false]);
-    await p1.press('Next');
+    await p1.onward();
     await p1.sees('.cg-option'); await p1.tap('[data-own-run] .cg-option');
     if (await p1.until(`[...d.querySelectorAll('button')].some((e) => e.getBoundingClientRect().width > 0 && ${JSON.stringify([...said('Check'), ...said('Answer')])}.some((w) => e.innerText.trim().startsWith(w)) && !e.disabled)`, 1200)) await p1.press('Check', 'Answer');
     await p1.press('Next');
     check('one goes on alone', [await atOwn(p1, 'comb'), await stepOf(p2)], [true, 'letter']);
-    await p1.press('Next');
+    await p1.onward();
     await atOwn(p1, 'shop');
     check('the desk sees where each one is', [await desk.until(`d.querySelector('[data-own-step="shop"]')`, 12000), await desk.until(`d.querySelector('[data-own-step="letter"]')`, 12000)], [true, true]);
     check('… who is furthest back stands first', await b.eval(`[...${desk.doc}.querySelectorAll('[data-own-row] .cg-who-name')].map((e) => e.innerText.trim()).join(' ')`), 'Ben Ana');
@@ -234,7 +243,7 @@ export async function ownTogetherInBrowser(outDir, check, shots = '', more = '')
     check('on their own again: on where they were, after a reload', await atOwn(p1, 'shop', 30000));
     await b.eval(`window.__open('p2')`);
     check('… and the phone that was closed comes back to its place', [await p2.loaded('[data-follow-overlay]'), await atOwn(p2, 'letter', 30000)], [true, true]);
-    await p2.press('Next');
+    await p2.onward();
     check('… from there it goes on', await atOwn(p2, 'vote'));
     await desk.tap('[data-own-back]');
     await front(p1); await front(p2);
@@ -268,13 +277,19 @@ export async function ownTogetherInBrowser(outDir, check, shots = '', more = '')
     await pic(p1, 'pupils-same');
 
     /* -- The world map: one pupil moves it, the other one's stays. The simple map, which every machine draws. -- */
-    const giving = (d) => b.eval(`JSON.stringify([...${d.doc}.querySelectorAll('.cg-follow-map *')].filter((e) => e.childElementCount === 0 && e.textContent.trim() === 'Giving').map((e) => { const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top)]; })[0] ?? null)`).then((x) => JSON.parse(x));
+    /* Where the middle of the land stands on this device, measured in the picture itself: which names are written changes with the place. */
+    const landAt = (d) => b.eval(`JSON.stringify((() => { const c = ${d.doc}.querySelector('.cg-follow-map canvas.cg-wm-canvas'); if (c === null || c.width === 0) return null;
+      const r = c.getBoundingClientRect(), w = 130, h = Math.max(1, Math.round(130 * r.height / r.width)), o = ${d.doc}.createElement('canvas'); o.width = w; o.height = h;
+      const g = o.getContext('2d'); g.drawImage(c, 0, 0, w, h); const p = g.getImageData(0, 0, w, h).data; let n = 0, x = 0, y = 0;
+      for (let i = 0; i < w * h; i += 1) if (p[i * 4 + 3] > 200 && p[i * 4] > p[i * 4 + 2]) { n += 1; x += i % w; y += Math.floor(i / w); }
+      return n < 50 ? null : [Math.round(x / n * r.width / w), Math.round(y / n * r.height / h)]; })())`).then((x) => JSON.parse(x));
+    const near = (a, z, px) => a !== null && z !== null && Math.abs(a[0] - z[0]) <= px && Math.abs(a[1] - z[1]) <= px;
     const lead = (d) => d.until(`d.querySelector('[data-world-following="1"]') !== null && [...d.querySelectorAll('.cg-follow-map *')].some((e) => e.childElementCount === 0 && e.textContent.trim() === 'Giving')`, 90000);
     await b.eval(`localStorage.setItem('cg-wm-graphics', 'simple')`);
     await desk.tap('[data-desk-map]');
     check('the map comes to both', [await lead(p1), await lead(p2)], [true, true]);
     await b.sleep(1500);
-    const [was1, was2] = [await giving(p1), await giving(p2)];
+    const [was1, was2] = [await landAt(p1), await landAt(p2)];
     await p1.tap('[data-follow-moves]');
     check('"Move the map myself": only on this device', [await p1.sees('[data-world-following="loose"]'), await p2.has('[data-world-following="1"]')], [true, true]);
     const [left, top] = JSON.parse(await b.eval(`JSON.stringify((() => { const x = document.getElementById('f-p1').getBoundingClientRect(); return [x.left, x.top]; })())`));
@@ -283,15 +298,20 @@ export async function ownTogetherInBrowser(outDir, check, shots = '', more = '')
     for (let i = 1; i <= 8; i += 1) { await finger('touchMove', [195 + i * 4, 640 - i * 12]); await b.sleep(50); }
     await finger('touchEnd');
     await b.sleep(1200);
-    const now1 = await giving(p1);
-    check('… the finger moves it there, the other one\'s stays; nothing of the learner\'s own map opens on it', [now1 === null || Math.abs(now1[1] - was1[1]) > 40, JSON.stringify(await giving(p2)) === JSON.stringify(was2), await p1.has('.rg-box')], [true, true, false]);
+    const now1 = await landAt(p1);
+    check('… the finger moves it there, the other one\'s stays; nothing of the learner\'s own map opens on it', [now1 !== null && was1 !== null && Math.abs(now1[1] - was1[1]) > 40, near(await landAt(p2), was2, 4), await p1.has('.rg-box')], [true, true, false]);
     await pic(p1, 'pupils-map');
     await p1.tap('[data-follow-moves]');
-    check('… "Follow the teacher again": back to the class\'s picture', await b.until(`(() => { const e = [...${p1.doc}.querySelectorAll('.cg-follow-map *')].find((x) => x.childElementCount === 0 && x.textContent.trim() === 'Giving'); if (!e) return false; const r = e.getBoundingClientRect(); return Math.abs(r.left - ${was1?.[0] ?? 0}) < 30 && Math.abs(r.top - ${was1?.[1] ?? 0}) < 30; })()`, 10000));
+    let now2 = await landAt(p1);
+    for (let i = 0; i < 20 && !near(now2, was1, 12); i += 1) { await b.sleep(500); now2 = await landAt(p1); }
+    const backAt = near(now2, was1, 12);
+    check('… "Follow the teacher again": back to the class\'s picture', backAt ? true : { was: was1, moved: now1, now: now2, says: await p1.attr('[data-world-following]', 'worldFollowing') }, true);
+    if (!backAt) await pic(p1, 'pupils-not-back');
     await desk.go('tower');
     await desk.press('Vote again');
     check('… and a question comes over the map', [await p1.sees('[data-lesson-student="question"]'), await p2.sees('[data-lesson-student="question"]')], [true, true]);
-    check('no error on any device', b.problems.filter((x) => !/Failed to fetch|has not arrived/.test(x)), []);
+    /* `eval:` is a question of this check to a page that was just being loaded again: it is asked once more, and no device has an error. */
+    check('no error on any device', b.problems.filter((x) => !/^eval:|Failed to fetch|has not arrived/.test(x)), []);
   } catch (e) {
     check(`the browser: ${e instanceof Error ? e.message : e}`, b.problems, 'no error');
     if (shots !== '') await b.shot(file('failed'));

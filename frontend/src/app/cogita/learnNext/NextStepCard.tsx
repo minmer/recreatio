@@ -38,15 +38,9 @@ export function followNoted(e: MouseEvent<HTMLAnchorElement>, same?: () => void)
   if (window.location.hash !== was) window.history.replaceState({ ...(window.history.state as object | null), cgFrom: was }, ''); else same?.();
 }
 
-/** Where "Choose something else" leads. */
-export function elseHref(lib: CogitaLibrary, href: (...tail: readonly string[]) => string, world: boolean): string {
-  return world ? href('swiat') : lib.docs('episode').length > 0 ? href('odcinki') : lib.docs('flow').length > 0 ? href('przebiegi') : href('nauka');
-}
-
 export interface NextStepBodyProps {
   readonly now: NextNow;
   readonly lib: CogitaLibrary;
-  readonly href: (...tail: readonly string[]) => string;
   readonly learner: Learner | null;
   /** The small word above the sentence (absent: "Next"); null: none. */
   readonly title?: string | null;
@@ -64,15 +58,14 @@ export interface NextStepBodyProps {
   readonly sets?: boolean;
 }
 
-export function NextStepBody({ now, lib, href, learner, title, beside, main, onSame, bare = false, quiet = false, sets = true }: NextStepBodyProps) {
+export function NextStepBody({ now, lib, learner, title, beside, main, onSame, bare = false, quiet = false, sets = true }: NextStepBodyProps) {
   const t = useT();
   const says = useId();
-  const { ready, next, words, failed } = now;
+  const { ready, next, words } = now;
   const btn = `wk-btn${quiet ? ' wk-btn-line' : ''} cg-next-btn`;
-  const free = elseHref(lib, href, next !== null || failed);
-  /* Everything is known ("look around freely"), or the region is chosen in the world: the button itself leads there, one way is enough. */
-  const other = beside !== undefined ? beside : next !== null && (words?.what === 'done' || (words?.what === 'choose' && !sets)) ? null
-    : <a className="wk-link-btn cg-next-else" href={free} onClick={(e) => followNoted(e)} data-next-else="">{t('cogitaNext.card.else')}</a>;
+  /* Everything is known ("look around freely"), the region is chosen in the world, or both lead to the same page: one way is enough. */
+  const other = beside !== undefined ? beside : now.free === null || now.free === words?.href || (next !== null && (words?.what === 'done' || (words?.what === 'choose' && !sets))) ? null
+    : <a className="wk-link-btn cg-next-else" href={now.free} onClick={(e) => followNoted(e)} data-next-else="">{t('cogitaNext.card.else')}</a>;
   const chooses = words?.what === 'choose' && sets && learner !== null ? words.regions ?? [] : null;
   return (
     <section className={`cg-next${bare ? ' is-bare' : ''}`} aria-label={t('cogitaNext.card.label')} aria-busy={!ready || undefined} data-next-step={!ready ? 'finding' : words?.what ?? 'none'}>
@@ -121,7 +114,7 @@ export function NextStepCard(props: CardProps) {
 function OwnStep({ learner, cards, ...rest }: CardProps) {
   const { lib, me, href, name, learnerStatus } = useCtx();
   const now = useNextStep({ lib, me, href, baseName: name, learner, waits: learner === null && learnerStatus?.status === 'loading', ...(cards === undefined ? {} : { cards }) });
-  return <NextStepBody now={now} lib={lib} href={href} learner={learner} {...rest} />;
+  return <NextStepBody now={now} lib={lib} learner={learner} {...rest} />;
 }
 
 /**
@@ -138,11 +131,11 @@ function PathEnd({ learner, flow }: { readonly learner: Learner | null; readonly
   const now = useNextStep({ lib, me, href, baseName: name, learner, waits: learner === null && learnerStatus?.status === 'loading' });
   const { next } = now;
   const tower = next === null ? null : arenaOf(next, flow);
-  if (next === null || tower === null) return <NextStepBody now={now} lib={lib} href={href} learner={learner} />;
+  if (next === null || tower === null) return <NextStepBody now={now} lib={lib} learner={learner} />;
   const words: NextWords = {
     what: 'tower', say: t('cogitaNext.pathEnd', { name: next.still.at.world.places.get(tower)?.label ?? tower }), button: t('cogitaNext.go.show'), href: towerHash(href, tower, null, null)
   };
-  return <NextStepBody now={{ ...now, words }} lib={lib} href={href} learner={learner} />;
+  return <NextStepBody now={{ ...now, words }} lib={lib} learner={learner} />;
 }
 
 /** The last tower this path leads to that is not won yet. */

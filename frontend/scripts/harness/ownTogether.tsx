@@ -101,10 +101,10 @@ void (async () => {
     useEffect(() => {
       void (async () => {
         if (view === 'desk' && service.ask(me, `/cogita/session/${service.id}/events?after=0`) !== null) {
-          const had = service.ask(me, `/cogita/session/${service.id}/events?after=0`)!.body as { events: unknown[] };
-          /* The desk begins the lesson, as "Start with the class" does. */
-          if (had.events.length === 0) {
-            await postEvents(service.id, [{ eventId: newId(), kind: 'meta', epoch: 1, plain: JSON.stringify({ follow: true, className: 'Class 1a' }) }]);
+          const had = service.ask(me, `/cogita/session/${service.id}/events?after=0`)!.body as { events: { kind: string }[] };
+          /* The desk begins the lesson, as "Start with the class" does. The big screen may have been faster and have said that it is open. */
+          if (!had.events.some((e) => e.kind === 'meta')) {
+            await postEvents(service.id, [{ eventId: newId(), kind: 'meta', epoch: 1, plain: JSON.stringify({ follow: true }) }]);
             const prep = { title: 'The gift of the Magi', parts: [{ flow: at('m/f'), episode: win.__own.ids.episode }, { flow: at('m/f2') }] };
             await postEvents(service.id, [await seal('step', beforeFirstStep()), await seal('config', classLessonConfig(prep, { areaId: service.area }, lib.libraryId))]);
           }

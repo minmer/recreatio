@@ -4,12 +4,12 @@
   "kind": {
     "slides": "Slides",
     "flow": "Part of a story",
-    "episode": "Episode",
+    "episode": "Story",
     "worksheet": "Worksheet",
     "question": "Class question"
   },
   "list": {
-    "says": "A class session is a series of items you present one at a time: base slides, parts of a story, episodes, worksheet phases and class questions. Every item is linked to towers and question groups.",
+    "says": "A class session is a series of items you present one at a time: base slides, stories or parts of them, worksheet phases and class questions. Every item is linked to towers and question groups.",
     "new": "New class session",
     "missing": "This class session no longer exists.",
     "items": {

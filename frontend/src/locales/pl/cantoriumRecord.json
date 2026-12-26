@@ -7,6 +7,8 @@
     "recording": "Nagrywanie: {name}…",
     "recordingCycle": "Nagrywanie w pętli: {name}; każde przejście staje się osobnym pasem…",
     "recordingPunch": "Dogrywka na ścieżce {name}…",
+    "micLeft": "Aplikacja zeszła na drugi plan: ujęcie kończy się w tym miejscu, bo w tle telefon nagrywa tylko ciszę.",
+    "micSilenced": "Telefon wycisza mikrofon (wyłączony w szybkich ustawieniach albo zajęty rozmową). W tym ujęciu będzie cisza.",
     "fromPlayhead": "Zaczyna się w miejscu odtwarzania, z odliczaniem i rozbiegiem.",
     "willPunch": "Dogrywka: tylko obszar pętli zastępuje to, co leży pod spodem.",
     "willCycle": "Pętla: obszar pętli raz za razem, jeden pas na przejście."

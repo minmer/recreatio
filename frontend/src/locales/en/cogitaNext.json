@@ -43,7 +43,7 @@
     "title": "Time for a short round",
     "start": "Start",
     "startThis": "Start the round: {name}",
-    "none": "Nothing is due now.",
+    "none": "No tower is fading now.",
     "also": "Also fading",
     "towers": {
       "one": "{count} tower",

@@ -13,7 +13,7 @@
     "lab": "Do laboratorium",
     "path": "Dalej ścieżką",
     "review": "Zacznij rundę",
-    "region": "Pokaż krainę",
+    "region": "Pokaż region",
     "show": "Pokaż teraz"
   },
   "openMap": "Otwórz mapę",
@@ -45,7 +45,7 @@
     "title": "Czas na krótką rundę",
     "start": "Zacznij",
     "startThis": "Zacznij rundę: {name}",
-    "none": "Teraz nie ma nic do powtórzenia.",
+    "none": "Teraz żadna wieża nie blaknie.",
     "also": "Tu też coś blaknie",
     "towers": {
       "one": "{count} wieża",
@@ -75,7 +75,7 @@
   "goal": {
     "label": "Twój cel",
     "none": "Bez celu: to, co następne",
-    "regions": "Krainy",
+    "regions": "Regiony",
     "stories": "Opowieści",
     "set": "Ustaw jako mój cel",
     "is": "To jest twój cel",
@@ -90,10 +90,10 @@
       "other": "Świat z {count} wieżami."
     },
     "regions": {
-      "one": "Świat z {count} wieżą w {regions} krainach.",
-      "few": "Świat z {count} wieżami w {regions} krainach.",
-      "many": "Świat z {count} wieżami w {regions} krainach.",
-      "other": "Świat z {count} wieżami w {regions} krainach."
+      "one": "Świat z {count} wieżą w {regions} regionach.",
+      "few": "Świat z {count} wieżami w {regions} regionach.",
+      "many": "Świat z {count} wieżami w {regions} regionach.",
+      "other": "Świat z {count} wieżami w {regions} regionach."
     }
   }
 }

@@ -31,7 +31,7 @@ import { nameKey } from '../heightRead';
 import { readNear, type Near } from '../near';
 import { crossOf, targetWorld } from '../outerRefs';
 import { collectProofs, provenOf, provingInto } from '../proofs';
-import { farIds, heldBack, mergedValue, readBefore, readFrom, withFrom } from './from';
+import { farIds, GONE, heldBack, mergedValue, readBefore, readFrom, withFrom } from './from';
 import type { CutPlan, JoinPlan } from './plan';
 import { idsAnywhere } from './refs';
 
@@ -216,6 +216,21 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
   const out: Difference[] = [];
   const home = new Map<string, Standing>();
   for (const s of after) for (const id of s.model.order) if (s.lib.isOwn(id)) home.set(id, s);
+  /*
+   * Of two worlds that came from one, the word about a thing has the one where it stands: the other still holds what was said there before the cut
+   * ("suspended", though it was asked again since). Of a copy that falls together with its original: the original — but a card that was left out
+   * on one of the two sides stays left out (`from.ts`): its towers over there have one card less to know, and none is lost.
+   */
+  const ownerOf = (id: string | undefined): Standing | undefined => (id === undefined ? undefined : before.find((s) => s.lib.isOwn(id)));
+  const hasWord = (b: Standing, id: string | undefined, nowId: string | undefined, said: (p: Progress) => boolean): boolean => {
+    const owner = ownerOf(id), first = nowId === undefined || nowId === id ? undefined : ownerOf(nowId);
+    return (owner === undefined || b.lib.isOwn(id!)) && (first === undefined || said(first.progress));
+  };
+  const fewer = new Set<string>();
+  for (const b of before) for (const k of b.progress.suspended) {
+    const key = k.replace(/[0-9a-f-]{36}/gi, renamed), first = key === k ? undefined : ownerOf([...idsAnywhere(key)].pop());
+    if (first !== undefined && first !== b && !first.progress.suspended.has(key)) for (const id of first.model.groups.get(first.model.cardGroup.get(key) ?? '')?.towers ?? []) fewer.add(id);
+  }
   const anywhere = (id: string): Standing[] => { const l = home.get(id); return l !== undefined ? [l] : after.filter((s) => s.lib.isOwn(id)); };
   for (const b of before) {
     for (const id of b.model.order) {
@@ -223,6 +238,7 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
       const a = home.get(id);
       const x = b.state.towers.get(id)!, y = a?.state.towers.get(id);
       if (a === undefined || y === undefined) { out.push({ what: 'tower', of: id }); continue; }
+      if (fewer.has(id) && (y.conquered || !x.conquered)) continue;
       if (x.conquered !== y.conquered || x.phase !== y.phase) out.push({ what: 'won', of: id, before: x.phase, after: y.phase });
       if (x.level !== y.level) out.push({ what: 'level', of: id, before: x.level, after: y.level });
       if (x.known !== y.known || x.groups !== y.groups) out.push({ what: 'known', of: id, before: `${x.known}/${x.groups}`, after: `${y.known}/${y.groups}` });
@@ -242,9 +258,10 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
     }
     /* Values that name something: where it is now. A region is told by its number (`from.ts`): not here. */
     for (const [k, v] of Object.entries(b.progress.values)) {
-      if (/^~(rank|chapter)\.h:/.test(k)) continue;
+      if (/^~(rank|chapter)\.h:/.test(k) || k.startsWith(GONE)) continue;
       const key = k.replace(/[0-9a-f-]{36}/gi, renamed);
       const ids = [...idsAnywhere(key)];
+      if (!hasWord(b, [...idsAnywhere(k)][0], ids[0], (p) => p.values[key] !== undefined)) continue;
       for (const s of ids.length === 0 ? [] : anywhere(ids[0]!)) {
         const w = s.progress.values[key];
         if (w !== v && !(key !== k && w !== undefined)) out.push({ what: 'value', of: k, before: v, after: w ?? null });
@@ -253,6 +270,7 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
     for (const k of b.progress.suspended) {
       const key = k.replace(/[0-9a-f-]{36}/gi, renamed);
       const id = [...idsAnywhere(key)].pop();
+      if (!hasWord(b, [...idsAnywhere(k)].pop(), undefined, () => true)) continue;
       for (const s of id === undefined ? after : anywhere(id)) if (!s.progress.suspended.has(key)) out.push({ what: 'suspended', of: k });
     }
     const kept = new Set(after.flatMap((s) => [...s.progress.answers.keys()]));
@@ -265,8 +283,10 @@ export function compare(before: readonly Standing[], after: readonly Standing[],
   for (const s of after) {
     const mine = s.lib.libraryId, from = new Set(readFrom(s.lib.settingsEntry()?.data).map((f) => f.id));
     const was = new Map<string, number>();
+    /* What was deleted here stays deleted, whatever the others hold (`~gone.`, `from.ts`). */
+    const deleted = (b: Standing, k: string): boolean => k.startsWith(GONE) || (b.lib.libraryId !== mine && before.some((x) => x.lib.libraryId === mine && x.progress.values[GONE + k] !== undefined));
     for (const b of [...before.filter((x) => x.lib.libraryId === mine), ...before.filter((x) => x.lib.libraryId !== mine && from.has(x.lib.libraryId))]) {
-      for (const [k, v] of Object.entries(b.progress.values)) if (idsAnywhere(k).size === 0 && !/^~(rank|chapter)\.h:/.test(k)) { const had = was.get(k); was.set(k, had === undefined ? v : mergedValue(k, had, v)); }
+      for (const [k, v] of Object.entries(b.progress.values)) if (idsAnywhere(k).size === 0 && !/^~(rank|chapter)\.h:/.test(k) && !deleted(b, k)) { const had = was.get(k); was.set(k, had === undefined ? v : mergedValue(k, had, v)); }
     }
     for (const [k, v] of was) if (s.progress.values[k] !== v) out.push({ what: 'value', of: k, before: v, after: s.progress.values[k] ?? null });
   }

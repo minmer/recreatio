@@ -5,7 +5,7 @@
  *
  * Query: `view=desk|host|screen|play|follow` (the lesson; `follow`: the pupils' device of a class), `view=story|explore|edit` (the same story
  * for a learner, in the look-through, in the author's editor) · `lang=en|de|pl` · `dark=1` · `code=1` (a device that joined by code alone: no key) · `class=1` (the
- * running follow session of a class, with the map) · `state=lobby|running|paused` · `joins=<n>`.
+ * running follow session of a class, with the map) · `state=lobby|running|paused` (`lobby`: how to join is shown) · `joins=<n>`.
  * Inside a frame of a page that has `__bus`, all frames share its stream (the first one begins it). `window.__room` is what a check does and asks.
  */
 import { createRoot } from 'react-dom/client';
@@ -29,6 +29,7 @@ import { CogitaContext } from '../../src/app/cogita/ui';
 import type { Opened } from '../../src/app/cogita/sessionEvents';
 import type { SessionRow } from '../../src/app/cogita/live';
 import { UiHosts } from '../../src/app/ui/dialogs';
+import { JoinHere } from '../../src/app/cogita/SessionLinkPanel';
 
 const win = window as unknown as Record<string, any>;
 const q = new URLSearchParams(location.search);
@@ -55,7 +56,7 @@ const slotsOf = () => bus.events.filter((e) => e.kind === 'slot').map((e) => e.b
 
 function useBus(): number {
   const [n, setN] = useState(0);
-  useEffect(() => { const l = () => setN((x) => x + 1); bus.listen.add(l); return () => { bus.listen.delete(l); }; }, []);
+  useEffect(() => { const l = () => setN((x) => x + 1); bus.listen.add(l); /* What came between the first picture and this line. */ l(); return () => { bus.listen.delete(l); }; }, []);
   return n;
 }
 
@@ -88,6 +89,7 @@ void (async () => {
     return new Response('{}', { status: 404 });
   };
 
+  const joinHere = (size: number) => <JoinHere code="K7PM2Q" link="https://example.org/#/zajecia?sesja=00000000-0000-0000-0000-000000000000&j=abcdefghijklmnopqrstuvwx&k=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopq&e=1" size={size} />;
   let sentHere: ReadonlyMap<number, unknown> = new Map();
   let view = q.get('view') ?? 'desk';
   let opening = 0;
@@ -124,10 +126,10 @@ void (async () => {
     const opened = openedOf(withKey);
     if (view === 'desk') {
       return <LessonDesk key={opening} session={row()} title="The gift of the Magi" opened={opened} slots={slotsOf()} send={send} ready leading onLead={async () => undefined} onBack={() => { win.__left = true; view = 'none'; again(); }}
-        screenHref="#/screen" join={<p>1234</p>} onWide={() => { view = 'host'; again(); }} />;
+        screenHref="#/screen" {...(inClass ? {} : { join: joinHere(200) })} onWide={() => { view = 'host'; again(); }} />;
     }
     if (view === 'host') return <LessonHost key={opening} session={row()} opened={opened} send={send} ready leading />;
-    if (view === 'screen') return <div className="cg-live cg-projector">{inClass || q.get('class') === '1' ? <FollowScreen session={row()} opened={opened} slots={slotsOf()} sent={new Map()} onVote={null} projector /> : <LessonScreen opened={opened} title="The gift of the Magi" />}</div>;
+    if (view === 'screen') return <div className="cg-live cg-projector">{inClass || q.get('class') === '1' ? <FollowScreen session={row()} opened={opened} slots={slotsOf()} sent={new Map()} onVote={null} projector /> : <LessonScreen opened={opened} title="The gift of the Magi" join={joinHere(320)} />}</div>;
     if (view === 'play') {
       return <LessonPlay sessionId="s" opened={opened} slots={slotsOf()} learner={null} sent={sentHere}
         onVote={(index, given, letter) => { sentHere = new Map(sentHere).set(index, given); put('answer', { participant: 'me', device: 'd', index, given, ...(letter === true ? { letter: true } : {}), at: Date.now() }); }} />;

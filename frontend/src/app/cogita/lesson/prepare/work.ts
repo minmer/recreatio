@@ -63,10 +63,13 @@ export function useClassWork(lib: CogitaLibrary, me: Me | null, areaIds: readonl
   return { work, again: () => { forgetWork(); setTick((n) => n + 1); } };
 }
 
+/** A lesson the devices of a class follow by themselves: one at a time. One with a code stands beside it and is never stopped by another. */
+const withClass = (l: ClassLesson): boolean => l.config.follow === true;
+
 /** Stop the lessons that run in a class where they stand (they are found again under "Go on at"), except one. */
 async function stopOthers(lessons: readonly ClassLesson[], except: string | null): Promise<void> {
   for (const l of lessons) {
-    if (l.session.state !== 'running' || l.session.sessionId === except) continue;
+    if (!withClass(l) || l.session.state !== 'running' || l.session.sessionId === except) continue;
     if (followLiveNow()?.sessionId === l.session.sessionId) releaseFollow();
     await setSessionState(l.session.sessionId, 'paused');
   }
@@ -81,7 +84,7 @@ export async function startPrepared(lib: CogitaLibrary, me: Me, whom: WhomArea, 
   if (whom.own) { const id = await createLesson(lib, me, { ...lesson, areaId: whom.areaId }); forgetWork(); return id; }
   forgetWork();
   const { lessons } = await loadClassWork(lib, me, whom.areaId);
-  const running = lessons.find((l) => l.session.state === 'running');
+  const running = lessons.find((l) => withClass(l) && l.session.state === 'running');
   if (running !== undefined) {
     const yes = await ask({ title: t('cogitaLessons.runs.ask'), body: t('cogitaLessons.runs.says', { name: running.config.title, class: whom.name }), confirm: t('cogitaLessons.start') });
     if (!yes) return null;
@@ -92,10 +95,13 @@ export async function startPrepared(lib: CogitaLibrary, me: Me, whom: WhomArea, 
   return id;
 }
 
-/** Go on with a lesson that was stopped (or look after one that runs): gives back its session. */
+/**
+ * Go on with a lesson that was stopped (or look after one that runs): gives back its session. One with a code opens stopped: its pupils have
+ * to join first, and the desk shows how (a new link, when the old one is over) beside "Go on at".
+ */
 export async function goOnWith(lib: CogitaLibrary, me: Me, lesson: ClassLesson): Promise<string> {
   const { sessionId, state, areaId } = lesson.session;
-  if (state === 'paused') {
+  if (state === 'paused' && withClass(lesson)) {
     forgetWork();
     await stopOthers((await loadClassWork(lib, me, areaId)).lessons, sessionId);
     await setSessionState(sessionId, 'running');

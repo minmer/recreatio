@@ -7,6 +7,8 @@
     "recording": "{name} wird aufgenommen…",
     "recordingCycle": "{name} wird im Zyklus aufgenommen: jeder Durchgang wird eine eigene Bahn…",
     "recordingPunch": "Punch-in auf {name}…",
+    "micLeft": "Die App wurde verlassen: Der Take endet dort, weil das Telefon im Hintergrund nur Stille aufnimmt.",
+    "micSilenced": "Das Telefon schaltet das Mikrofon stumm (in den Schnelleinstellungen aus oder durch einen Anruf belegt). Dieser Take enthält dann Stille.",
     "fromPlayhead": "Beginnt an der Abspielposition, mit Einzählen und Vorlauf.",
     "willPunch": "Punch: nur die Schleife ersetzt, was darunter liegt.",
     "willCycle": "Zyklus: die Schleife immer wieder, eine Bahn je Durchgang."

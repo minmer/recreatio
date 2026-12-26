@@ -412,7 +412,10 @@ async function repetition(api, vp, tag) {
   await api.eval(`document.querySelector('[data-ch=map]').click()`);
   await api.sleep(900);
   ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen], .rg-duel')`), `${tag}: back on the map`);
-  /* a tower's box: the same row for that tower */
+  /* a tower's box: the same row for that tower. 2026-12-26: at a won tower the measure says what is due (as its circle), and ?conq=1 sets only the
+     map's own state (all was answered an hour ago) — so a learner whose answers really faded (?mix=1). */
+  await api.open('gfx=simple&mix=1', 800);
+  ok(await ready(api), `${tag}: page ready (faded answers)`);
   const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers.slice(0, 12))`));
   let found = null;
   for (const id of towers) {

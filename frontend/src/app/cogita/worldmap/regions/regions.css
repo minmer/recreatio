@@ -187,7 +187,8 @@ html[data-page-zoomed] :is(.rg-stage, .rg-page, .m3-stage, .m3-overlay, .cg-wm-c
 .rg-box.is-rows .wk-btn.rg-tile[data-rg-home-sub] svg { width: 1rem; height: 1rem; }
 /* 2026-12-26 (the owner) — the button at the top of the house unfolds everything possible now: groups with a heading, the list scrolls inside. */
 .rg-home-more { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
-.rg-home-all { max-height: min(46vh, 24rem); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: var(--wk-space-1); display: grid; gap: var(--wk-space-3); }
+/* 2026-12-26 — lower where the screen is low: the centre under the box stays whole in the picture (30rem: the head, the rings, the edges). */
+.rg-home-all { max-height: max(10rem, min(46vh, 24rem, 100vh - 30rem)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: var(--wk-space-1); display: grid; gap: var(--wk-space-3); }
 .rg-home-all .rg-row { margin-top: var(--wk-space-2); }
 .rg-home-all h4 { margin: 0 0 var(--wk-space-1); font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
 .rg-box-done { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--wk-ok); color: var(--wk-surface); font-weight: 700; font-size: var(--wk-text-sm); }

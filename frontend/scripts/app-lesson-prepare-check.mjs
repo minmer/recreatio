@@ -271,6 +271,28 @@ else {
     await answer('End it');
     check('ended: it is gone from the list', [await gone('[data-lessons-state="paused"]'), await states()], [true, ['running', 'finished']]);
 
+    /* -- 2d'. A lesson with a code (no class): the code in view while the pupils come; stopped halfway it is found again here, and waits for them once more. -- */
+    await b.eval(`window.__room.otherDevice('lekcje/' + window.__room.episode)`);
+    await here('[data-prep-whom]', 20000);
+    await pick('[data-prep-whom]', await b.eval(`[...document.querySelectorAll('[data-prep-whom] option')].find((o) => o.textContent.includes('with a code')).value`));
+    await b.until(`document.querySelector('[data-prep-start]').disabled === false`); await r.tap('[data-prep-start]');
+    const stateOf = async () => (await json('window.__room.rows()')).at(-1).state;
+    check('with a code: the desk waits, and the code is in view without a menu', [await here('[data-desk-session="lobby"]', 20000), (await r.text('[data-desk-extra="join"]')).includes('ABC234')], [true, true]);
+    await r.tap('[data-desk-go-on]'); await r.arrive('letter', 20000);
+    check('… begun: the code steps back under "More"', [await stateOf(), await r.has('[data-desk-extra="join"]')], ['running', false]);
+    await r.next('vote');
+    await r.tap('.cg-desk-more'); await b.sleep(250);
+    await b.eval(`[...document.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"], .wk-menu button')].find((e) => e.innerText.trim() === 'Stop here')?.click()`);
+    await here('[data-desk-session="paused"]');
+    await b.eval(`window.__room.otherDevice('lekcje')`);
+    check('stopped halfway: the page "Lessons" has it', [await here('[data-lessons-state="paused"]', 20000), (await r.text('[data-lessons-state="paused"]')).includes('with a code'), (await states()).filter((s) => s === 'running').length], [true, true, 1]);
+    await fits('Lessons, one with a code stopped');
+    await r.tap('[data-lessons-state="paused"] [data-lessons-goon]');
+    check('gone on with: first the code again, for the pupils have to join', [await here('[data-desk-session="paused"] [data-desk-go-on]', 20000), await stateOf(), (await r.text('[data-desk-extra="join"]')).includes('ABC234'), (await states()).filter((s) => s === 'running').length], [true, 'paused', true, 1]);
+    await r.tap('[data-desk-go-on]');
+    check('… then the step where it stood', [await r.arrive('vote', 20000), await stateOf()], [true, 'running']);
+    await b.eval(`window.__room.otherDevice('lekcje')`); await here('[data-lessons-prepared="1"]', 20000);
+
     /* -- 2e. On paper. -- */
     await r.tap('[data-lessons-open]');
     check('the saved one opens again', [await here('[data-prep-saved="yes"]', 20000), await b.eval(`document.querySelector('[data-prep-title]').value`)], [true, 'Gifts, on Friday']);
@@ -300,11 +322,11 @@ else {
     check('the service was given nothing of a lesson that can be read', [MARKER, 'Gifts', 'Magi', 'Della', 'comb', 'watch', 'Class 5a'].filter((w) => service.includes(w)), []);
     const all = [];
     for (const x of await json('window.__room.rows()')) all.push(JSON.stringify(await json(`window.__room.opened(${JSON.stringify(x.sessionId)})`)));
-    check('… and the devices of the class not one note', [all.length, all.join('').includes(MARKER), all.join('').includes('Gifts, on Friday')], [3, false, true]);
+    check('… and the devices of the class not one note', [all.length, all.join('').includes(MARKER), all.join('').includes('Gifts, on Friday')], [4, false, true]);
 
     /* -- 2g. What was planned before; a teacher who may only read. -- */
     await open('old=1&dark=1', 'lekcje');
-    check('a plan of the old planner stands under "Older", not among the prepared', [await here('[data-lessons-older]', 20000), await r.has('[data-lessons-prepared="0"]')], [true, true]);
+    check('a plan of the old planner stands under "Older", not among the prepared', [await here('[data-lessons-older]', 20000), await here('[data-lessons-prepared="0"]', 20000)], [true, true]);
     await r.tap('[data-lessons-older] summary');
     check('… with the ways to the plans and the units', await json(`[...document.querySelectorAll('[data-lessons-older] a')].map((e) => e.getAttribute('href'))`), ['#klasy/class-5a/plan', '#klasy/class-5a/jednostki', '#klasy/class-empty/jednostki']);
     await b.eval(`document.querySelector('[data-lessons-older]').scrollIntoView()`);

@@ -26,12 +26,13 @@ export function ChooseStep({ lib, file, busy, error, onFiles, onText, onClear }:
   const [draft, setDraft] = useState('');
   const [text, setText] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const hasFiles = (e: DragEvent): boolean => !busy && [...e.dataTransfer.types].includes('Files');
+  /* Also while it is busy: a file the page does not take would be opened by the browser in its place. */
+  const hasFiles = (e: DragEvent): boolean => [...e.dataTransfer.types].includes('Files');
   return (
     <div className="ip-choose">
       <div className={`ip-drop${over ? ' is-over' : ''}${file === null ? '' : ' has-file'}`} data-import-drop=""
-        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}>
+        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); if (!busy) setOver(true); } }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); if (!busy) onFiles([...e.dataTransfer.files]); }}>
         {file !== null && <p className="ip-file" data-import-file=""><strong>{file.name === '' ? t('cogitaImport.choose.pasted') : file.name}</strong> <span className="cg-muted">{sizeLabel(file.size, t.locale)}</span></p>}
         {file === null && <p className="ip-line ip-drop-word">{t('cogitaImport.choose.drop')}</p>}
         <div className="cg-row">

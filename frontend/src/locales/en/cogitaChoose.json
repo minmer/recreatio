@@ -1,7 +1,7 @@
 {
   "part": {
     "label": "Ways of learning",
-    "use": "Maps, stories, worksheets and live sessions of one knowledge base as ways of learning, in your order — each with its progress and stars, an info button, and full screen.",
+    "use": "Maps, stories, laboratories and live sessions of one knowledge base as ways of learning, in your order — each with its progress and stars, an info button, and full screen.",
     "titleHint": "e.g. How do you want to learn today? (empty: no heading)",
     "rewards": "Points and badges",
     "rewardsNone": "those of the page or of the knowledge base",
@@ -23,7 +23,7 @@
       "other": "The {count} ways as cards with their own sentence, your knowledge of their topics, stars, points and the next suggested way — each opens full screen."
     },
     "key": {
-      "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), \"session\" (a prepared live session, alone or with a group), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all worksheets.",
+      "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), \"session\" (a prepared live session, alone or with a group), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all laboratories.",
       "item": "Which way: \"world:@view\", \"episode:@name\", \"worksheet:@name\", \"session\" (\"world\" alone: the base's world map; \"*\": all of the kind).",
       "title": "Own title of the way (empty: its name in the base).",
       "text": "Own sentence under the title (empty: the app's sentence for the kind).",
@@ -34,7 +34,7 @@
   "kind": {
     "world": "Map",
     "episode": "Story",
-    "worksheet": "Worksheet",
+    "worksheet": "Laboratory",
     "session": "Live session"
   },
   "says": {
@@ -102,7 +102,7 @@
     "continue": "continue where you stopped",
     "start": "start here",
     "apply": "you know its topics well enough — apply them",
-    "prepare": "learn the topics on the map first, then the worksheet",
+    "prepare": "learn the topics on the map first, then the laboratory",
     "review": "conquer the remaining towers",
     "improve": "collect the last stars"
   },
@@ -137,7 +137,7 @@
     "what": {
       "world": "A map of the topics: every topic is a tower, and the paths between them show what builds on what. The map is the overview of everything here.",
       "episode": "A story you read or listen to. The topics come up in it as part of what happens.",
-      "worksheet": "A sheet of prepared tasks, as in class: you apply the topics to real problems.",
+      "worksheet": "Prepared tasks, as in class: you apply the topics to real problems.",
       "session": "A prepared round of questions with a clock and points. The questions come from the topics chosen for it."
     },
     "do": {
@@ -187,7 +187,7 @@
       "other": "{count} tasks"
     },
     "noRel": "This way names no topics the others have — it stands on its own.",
-    "same": "All answers count for the same knowledge: what you answer in a story or on a worksheet counts for its topics, and the map shows it.",
+    "same": "All answers count for the same knowledge: what you answer in a story or in a laboratory counts for its topics, and the map shows it.",
     "starsSay": "★ started · ★★ finished (map and live session: half of the questions known) · ★★★ and its topics are known (map: every tower)."
   },
   "rel": {
@@ -201,8 +201,8 @@
         "other": "The story “{name}” trains {shared} of the {count} topics of this map."
       },
       "worksheet": {
-        "one": "The worksheet “{name}” applies {shared} of the {count} topic of this map.",
-        "other": "The worksheet “{name}” applies {shared} of the {count} topics of this map."
+        "one": "The laboratory “{name}” applies {shared} of the {count} topic of this map.",
+        "other": "The laboratory “{name}” applies {shared} of the {count} topics of this map."
       },
       "session": {
         "one": "The live session “{name}” asks about {shared} of the {count} topic of this map.",
@@ -219,8 +219,8 @@
         "other": "Shares {count} topics with the story “{name}”."
       },
       "worksheet": {
-        "one": "Shares {count} topic with the worksheet “{name}” — there you apply it.",
-        "other": "Shares {count} topics with the worksheet “{name}” — there you apply them."
+        "one": "Shares {count} topic with the laboratory “{name}” — there you apply it.",
+        "other": "Shares {count} topics with the laboratory “{name}” — there you apply them."
       },
       "session": {
         "one": "Shares {count} topic with the live session “{name}” — there you are asked about it.",
@@ -237,8 +237,8 @@
         "other": "Shares {count} topics with the story “{name}” — there you meet them in a story."
       },
       "worksheet": {
-        "one": "Shares {count} topic with the worksheet “{name}”.",
-        "other": "Shares {count} topics with the worksheet “{name}”."
+        "one": "Shares {count} topic with the laboratory “{name}”.",
+        "other": "Shares {count} topics with the laboratory “{name}”."
       },
       "session": {
         "one": "Shares {count} topic with the live session “{name}” — there you are asked about it.",
@@ -252,7 +252,7 @@
     "none": {
       "world": "Has no topic in common with the map “{name}”: it adds something different.",
       "episode": "Has no topic in common with the story “{name}”: it adds something different.",
-      "worksheet": "Has no topic in common with the worksheet “{name}”: it adds something different.",
+      "worksheet": "Has no topic in common with the laboratory “{name}”: it adds something different.",
       "session": "Has no topic in common with the live session “{name}”: it adds something different."
     },
     "session": {
@@ -265,8 +265,8 @@
         "other": "Shares {count} topics with the story “{name}”."
       },
       "worksheet": {
-        "one": "Shares {count} topic with the worksheet “{name}”.",
-        "other": "Shares {count} topics with the worksheet “{name}”."
+        "one": "Shares {count} topic with the laboratory “{name}”.",
+        "other": "Shares {count} topics with the laboratory “{name}”."
       },
       "session": {
         "one": "Shares {count} topic with the live session “{name}”.",
@@ -290,7 +290,7 @@
     "title": {
       "world": "Every tower is known!",
       "episode": "Story finished!",
-      "worksheet": "Worksheet solved!",
+      "worksheet": "Laboratory solved!",
       "session": "You know these questions!"
     },
     "stars": {
@@ -302,40 +302,40 @@
     "stay": "Stay here"
   },
   "view": {
-    "nothing": "There is nothing to choose here yet: this knowledge base has no world map, no stories and no worksheets.",
+    "nothing": "There is nothing to choose here yet: this knowledge base has no world map, no stories and no laboratories.",
     "noWays": "No way of learning is chosen in this module yet.",
     "gone": "Way {n} ({ref}) no longer exists in the knowledge base — readers do not see it. Remove or change it in the module settings.",
     "none": {
       "world": "Way {n}: the knowledge base has no world map — readers do not see this way.",
       "episode": "Way {n}: the knowledge base has no stories — readers do not see this way.",
-      "worksheet": "Way {n}: the knowledge base has no worksheets — readers do not see this way."
+      "worksheet": "Way {n}: the knowledge base has no laboratories — readers do not see this way."
     }
   },
   "edit": {
     "title": "Ways of learning, in this order",
-    "pickBase": "Choose the knowledge base first — then its maps, stories, worksheets and live sessions.",
+    "pickBase": "Choose the knowledge base first — then its maps, stories, laboratories and live sessions.",
     "fromOld": "This module still has its first settings (three tiles); they are shown as ways. Your first change saves them as this list.",
-    "empty": "No way yet — add a map, a story, a worksheet or a live session.",
+    "empty": "No way yet — add a map, a story, a laboratory or a live session.",
     "up": "Move up",
     "down": "Move down",
     "remove": "Remove this way",
     "which": {
       "world": "Which map",
       "episode": "Which story",
-      "worksheet": "Which worksheet"
+      "worksheet": "Which laboratory"
     },
     "baseWorld": "the world map of the knowledge base",
     "landscape": "landscape",
     "all": {
       "episode": "all stories of the knowledge base",
-      "worksheet": "all worksheets of the knowledge base"
+      "worksheet": "all laboratories of the knowledge base"
     },
     "goneOption": "{ref} (no longer in the knowledge base)",
     "gone": "This way no longer exists in the knowledge base; readers do not see it.",
     "none": {
       "world": "The knowledge base has no world map; readers do not see this way.",
       "episode": "The knowledge base has no stories; readers do not see this way.",
-      "worksheet": "The knowledge base has no worksheets; readers do not see this way."
+      "worksheet": "The knowledge base has no laboratories; readers do not see this way."
     },
     "role": "Label above the way",
     "ownTitle": "Own title",
@@ -343,7 +343,7 @@
     "add": {
       "world": "Map",
       "episode": "Story",
-      "worksheet": "Worksheet",
+      "worksheet": "Laboratory",
       "session": "Live session"
     }
   }

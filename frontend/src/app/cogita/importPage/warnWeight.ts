@@ -16,8 +16,8 @@ export type WarnWeight = 'must' | 'should' | 'info';
 const WEIGHT: Readonly<Record<WarnSource, WarnWeight>> = {
   file: 'should', structure: 'should', flow: 'should', unit: 'should', landscape: 'should', mapView: 'should', generator: 'should', reading: 'should', slides: 'should', places: 'should',
   kits: 'should', bench: 'should', interactive: 'should', questionDrawing: 'should', cross: 'should', covers: 'should', questionMap: 'should', factors: 'should',
-  /* A teacher's note at a wrong place: everybody would see it, or it would be gone. */
-  notes: 'must',
+  /* A teacher's note at a wrong place: everybody would see it, or it would be gone. A list under a word nobody reads: gone. */
+  notes: 'must', lists: 'must',
   wholeWorld: 'info', feedback: 'info', names: 'info', drawingLayout: 'info', implied: 'info', variants: 'info', levels: 'info'
 };
 export const weightOfSource = (source: WarnSource): WarnWeight => WEIGHT[source];

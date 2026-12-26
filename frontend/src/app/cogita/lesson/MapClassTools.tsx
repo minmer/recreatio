@@ -22,6 +22,7 @@ import type { TowerButton } from '../worldmap/WorldPillars';
 import { loadAssignments, type Assignment, type StoredAssignment } from './assignments';
 import { createAssignment, createLesson } from './lessonApi';
 import { assignmentState, sortAssignments, type AssignFacts, type AssignKind, type AssignTarget, type LessonFlowPart, type LessonPart, type ShowVotes } from './lessonTally';
+import { startPrepared } from './prepare/work';
 import { NEW_TOGETHER, type Together } from './together';
 import { TogetherFields } from './TogetherFields';
 import './lesson.css';
@@ -165,7 +166,7 @@ export function useMapClassTools({ lib, me, learner, facts, nameOf, href, onShow
   const overlay = (
     <>
       {dialog !== null && me !== null && area !== null && (dialog.kind === 'lead'
-        ? <LeadDialog lib={lib} me={me} area={area} areas={choices} target={dialog.target} href={href} onClose={() => setDialog(null)} />
+        ? <LeadDialog lib={lib} me={me} area={area} areas={choices} own={areas?.find((a) => a.own)?.areaId ?? null} target={dialog.target} href={href} onClose={() => setDialog(null)} />
         : <AssignDialog lib={lib} me={me} area={area} areas={choices} target={dialog.target} onClose={() => setDialog(null)} />)}
       {!teaching && tasks.length > 0 && <AssignmentList tasks={tasks} nameOf={nameOf} onShow={onShow} />}
     </>
@@ -181,10 +182,15 @@ export function useMapClassTools({ lib, me, learner, facts, nameOf, href, onShow
 /** Der gemeinsame Teil einer neuen Sitzung, hier: Titel und wo (die Klasse aus dem Menü vorgewählt). */
 const dialogDraft = (kind: 'lesson' | 'task', area: LeadArea, title: string): SessionDraft => ({ ...newDraft({ kind, areaId: area.areaId, classId: area.areaId, title }), link: true, code: true });
 
-function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; areas: readonly ClassChoice[]; target: MapTarget; href: (...tail: readonly string[]) => string; onClose: () => void }) {
+/**
+ * 2026-12-26 — with a class it is the same lesson as from the page "Lessons" (`prepare/work.ts`: the class's running lesson, its devices open by
+ * themselves, on their own, "Look to the front", stopped halfway); only without a class (the base's own area) one with a code.
+ */
+function LeadDialog({ lib, me, area, areas, own, target, href, onClose }: { lib: CogitaLibrary; me: Me; area: LeadArea; areas: readonly ClassChoice[]; /** The base's own area. */ own: string | null; target: MapTarget; href: (...tail: readonly string[]) => string; onClose: () => void }) {
   const t = useT();
   const [draft, setDraft] = useState<SessionDraft>(() => dialogDraft('lesson', area, target.name));
   const where = areas.find((a) => a.areaId.toLowerCase() === draft.classId) ?? { areaId: area.areaId, name: area.name };
+  const alone = own !== null && where.areaId.toLowerCase() === own.toLowerCase();
   const ordered = useMemo(() => [...target.flows].sort((a, b) => Number(b.lesson) - Number(a.lesson)), [target]);
   const [picked, setPicked] = useState<readonly string[]>(() => (ordered[0] === undefined ? [] : [ordered[0].flow]));
   const [showVotes, setShowVotes] = useState<ShowVotes>('after');
@@ -196,7 +202,10 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
     setFailed(null);
     try {
       const parts = ordered.filter((f) => picked.includes(f.flow)).map((f): LessonPart => ({ flow: f.flow, ...(f.start === undefined ? {} : { start: f.start }) }));
-      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes, together, joinMinutes: draft.joinMinutes });
+      const title = draft.title.trim() || target.name;
+      const id = alone ? await createLesson(lib, me, { areaId: areaOf(draft), title, parts, showVotes, together, joinMinutes: draft.joinMinutes })
+        : await startPrepared(lib, me, { areaId: where.areaId, name: where.name, own: false }, { title, areaId: where.areaId, parts, skipped: [], showVotes, together });
+      if (id === null) return;
       window.location.hash = href('sesje', id).replace(/^#/, '');
       onClose();
     } catch (e) {
@@ -209,7 +218,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
     <div className="cg-class-dialog" role="dialog" aria-label={t('cogitaLesson.lead.title')} data-class-lead-dialog="">
       <h3>{t('cogitaLesson.lead.title')}</h3>
       <p className="cg-muted">{t('cogitaLesson.lead.says', { name: target.name, area: where.name })}</p>
-      <SessionFields value={draft} onChange={setDraft} kinds={['lesson']} classes={areas} needClass join="fixed" lifetime own={false} titlePlaceholder={target.name} />
+      <SessionFields value={draft} onChange={setDraft} kinds={['lesson']} classes={areas} needClass join={alone ? 'fixed' : 'none'} lifetime={alone} own={false} titlePlaceholder={target.name} />
       <fieldset>
         <legend>{t('cogitaLesson.lead.trails')}</legend>
         {ordered.map((f) => (

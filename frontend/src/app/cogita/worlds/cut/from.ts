@@ -20,6 +20,8 @@
  *                     suspended cards: of all of them
  *   ~gone.<key>       a value of the learner: "here only what is stored here counts for this key", for what he deleted or changed since
  *                     (the older worlds still hold it). A card asked again: <key> = ~off.<card>. Written by `learn.ts` change
+ *                     A question of both sides is one card again after joining: left out on one side and asked again on the other, it stays left
+ *                     out. Asked, it could take a won tower away; whoever wants it asks it again
  *   heldBack          which answers of a neighbour prove nothing here: what is read here already (`was`, `before.cards`), votes, a tower's
  *                     own path
  * </code>
@@ -103,6 +105,11 @@ export function withFrom(own: Progress, i: FromIn): Progress {
   const alone = (k: string): boolean => own.values[GONE + k] !== undefined;
   const closed = new Set<string>(), given = new Set<string>();
   const snapKey = (s: Snapshot) => (s.direction === '' ? s.question : `${s.question}|${s.direction}`);
+  /** A question of both sides whose copy here is still left out, while its original was asked again over there. */
+  const copyOff = (card: string): boolean => i.from.some((f) => {
+    const copy = f.id.toLowerCase() === mine ? swapIds(card, (id) => (isId(id) ? f.was[id] : undefined)) : card;
+    return copy !== card && !alone(offKey(copy)) && (own.suspended.has(copy) || own.suspended.has(card));
+  });
   const putAnswer = (a: AnswerRecord) => { if (!answers.has(a.id)) answers.set(a.id, a); };
   const putSnap = (s: Snapshot) => { const k = snapKey(s); const had = snapshots.get(k); if (had === undefined || had.at < s.at) snapshots.set(k, s); };
   const putPlace = (p: FlowPosition) => { positions.set(p.flow, mergePosition(positions.get(p.flow), p)); };
@@ -164,7 +171,7 @@ export function withFrom(own: Progress, i: FromIn): Progress {
     for (const there of gone) {
       const k = hereOf(there);
       if (k === undefined || alone(k) || closed.has(k) || !lived(k)) continue;
-      if (k.startsWith('~off.')) suspended.delete(k.slice(5)); else delete values[k];
+      if (!k.startsWith('~off.')) delete values[k]; else if (!copyOff(k.slice(5))) suspended.delete(k.slice(5));
     }
     for (const [there, v] of Object.entries(p.values)) {
       if (there.startsWith(GONE)) continue;

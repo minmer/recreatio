@@ -27,8 +27,8 @@
     "stageShare": "{count} of {total} towers in this stage",
     "through": "Through this region",
     "subregions": "Its regions",
-    "routes": "Lessons and episodes",
-    "routesNone": "No lesson or episode passes through here.",
+    "routes": "Lessons and stories",
+    "routesNone": "No lesson or story passes through here.",
     "today": "today’s lesson",
     "todayOn": "Today",
     "todayOff": "Not today",
@@ -36,16 +36,16 @@
     "hubIntro": "Introduction: {name}",
     "hubKind": {
       "lab": "Lab: {name}",
-      "story": "Episode: {name}",
+      "story": "Story: {name}",
       "lesson": "Lesson: {name}"
     }
   },
   "station": {
     "title": "Stopping here",
-    "nothing": "No path, episode, lab or lesson passes through this tower.",
+    "nothing": "No path, story, laboratory or lesson passes through this tower.",
     "story": "Path “{name}” — from {from}",
-    "episode": "Episode “{name}”, part {part} — {role}",
-    "episodeWhole": "Episode “{name}” — {role}",
+    "episode": "Story “{name}”, part {part} — {role}",
+    "episodeWhole": "Story “{name}” — {role}",
     "tag": "Stage: {name}",
     "session": "Lesson “{name}”, item {item}",
     "level": "level {level} of {of}",
@@ -62,13 +62,13 @@
     "says": {
       "map": "What each tower needs, inside the region, and the crossings to its neighbours",
       "stage": "The towers of one stage highlighted, the others faded",
-      "stories": "One episode or story as a line through its towers",
+      "stories": "One story as a line through its towers",
       "lesson": "The route of one prepared lesson through the towers"
     },
     "none": {
       "map": "Nothing to show.",
       "stage": "This world has no stages (tags).",
-      "stories": "This world has no episodes or stories yet.",
+      "stories": "This world has no stories yet.",
       "lesson": "No lessons are prepared for this world yet."
     },
     "details": "Details"
@@ -132,7 +132,7 @@
   },
   "building": {
     "lab": "Lab: {name}",
-    "story": "Episode: {name}",
+    "story": "Story: {name}",
     "lesson": "Lesson: {name}",
     "towers": "Its towers",
     "none": "None of its towers is on this map."
@@ -227,7 +227,7 @@
       "open": "Lab {name}: open",
       "mastered": "Lab {name}: mastered"
     },
-    "episode": "Episode: {name}",
+    "episode": "Story: {name}",
     "lesson": "Lesson: {name}",
     "connector": {
       "one": "{count} prerequisite leads: {from} → {to}",

@@ -150,7 +150,7 @@ export function PickLearn({ value, onPick }: { value: LearnDraft; onPick: (next:
       )}
       <label className="wk-inline">
         <span className="wk-hint">{t('cogitaLearnRun.step.doneAt')}</span>
-        <input type="number" min={10} max={100} step={5} value={Math.round(value.threshold * 100)} style={{ width: '5em' }} data-learn-threshold=""
+        <input type="number" min={10} max={100} step={5} value={Math.round(value.threshold * 100)} className="cg-in-number" data-learn-threshold=""
           onChange={(e) => onPick({ ...value, threshold: Math.max(0.1, Math.min(1, Number(e.target.value) / 100 || 0.8)) })} />
         <span className="wk-hint">{t('cogitaLearnRun.step.percent')}</span>
       </label>

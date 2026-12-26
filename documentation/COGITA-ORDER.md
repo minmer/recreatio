@@ -756,6 +756,9 @@ Set up → Kinds uses the same list and the same rule for the button (`useImport
 | the longest single time the page does not answer | 2.5 s | 3.4 s (reading), 1.9 to 3.8 s (each check) |
 | a choice is drawn after | 0.36 s (before the change named beside) | 0.09 s (0.65 s before `removalEffects` in `json.ts` passed over entries that point at nothing deleted) |
 
+Added by the review of the same day: a list under a word no import reads ("entites") is named under "serious" and nothing of it is written (`unknownLists` in `json.ts`); a file with nothing to
+import says why; with a file of the whole world "stay as they are" no longer says that a file only adds. An unknown *field* inside an entry is stored without a word, as before.
+
 Before this package the reading of 10 504 entries took 6.1 s (`flowIssues` in `json.ts` looked for every step in the whole list; now a map). The checks run in the page itself, not in a worker: while
 they run (after the first drawing, and once more after the last decision), a tap waits that long in a base of this size.
 
@@ -768,13 +771,15 @@ Described in `COGITA.md` §14.1a; the files stand in `ARCHITECTURE.md` (`cogita/
 | the base's own sentence = "description in the settings" | a new setting `description` (one sentence, at most 300 characters; Set up, import and export); without one the card says how many regions and towers there are | there was no such setting |
 | "Start", then the tour, then `choose` on the map | the two or three regions stand on the card itself; a tap makes one the goal | one step less, and the map still never opens by itself |
 | the fallback without regions, if they are too slow | not needed | made-up world of 600 towers and 6 000 questions, busy machine: 1.4 to 3.4 s the first time (after the first paint, in pauses; the map finds it ready), 0.1 to 0.6 s for another learner, 0.01 to 0.2 s again |
-| `nextStep.ts` does not change | the same; `nextStepInput.ts` offers no round while nothing warns but what was answered **today** | a tower won right after wrong answers may warn from the first minute, and the next step was "a short round" with the question just answered |
+| `nextStep.ts` does not change | it changed after the review of the same day: a story or a laboratory that is closed is never the step; instead the tower that opens it, when it stands in this region (`opens`), then the region's next open step, then that tower wherever it stands; when nothing in this world opens it, its region with the name of what waits (`waits`). A story on a flow counts as begun after its first step, one waiting only for its ending does not come back, and of several begun stories the one left last comes first | the card said "Listen" for a story the map keeps closed |
+| the input of the rule | `nextStepInput.ts` offers no round while nothing warns but what was answered **today** | a tower won right after wrong answers may warn from the first minute, and the next step was "a short round" with the question just answered |
 | `?go=` taken out once it is done | taken out **before** the map opens (`takeGo`), done as soon as the map can be used | the open map lays its steps over that entry of the history: × came back to it, and the map opened again |
 | the card at the end of `LabAfter.tsx` | also under "finished" on the list of a laboratory without a page "result", and when it is opened again as a free workshop (`LabNext`) | most laboratories have no such page |
 | – | a link at the end of a story or a laboratory opened by its own address leads where it says (`ui/FullFrame.tsx`); a task inside a laboratory keeps the place open (`leaveTo.ts` `stepInside`); a link from a place on the map to another thing of the world opens the map there (`WorldScreen.tsx`, once the old map's steps are out of the history: `chat/backStep.ts` `afterStepsBack`) | before, every one of them ended on the map, where the thing lies, or before the entrance |
 | Reviews: only the plans with something due | the others under a fold; the daily goal and the spacing line stay | nothing of yesterday is lost |
 | "not known" in the progress lines is red | pale | what was never learned is pale on the map, too |
 | the goal on a story | the button stands on the stories not finished yet, and in a region's box; "at" (the region one stands in on the map) wins over the goal | the map keeps showing what is near |
+| "Choose something else" → World; facts: Stories or Flows | the first of stories, flows, reviews that is not empty for this person (`factsElse`); not shown when the button leads to the same page | a base whose stories are only for lessons led to an empty list |
 | cards outside a base (start page, class) | they say the step and lead there, they write nothing (a choice is made inside) | the learner's place in a base is written only in the base |
 
 **The way was walked** by a made-up learner with the card alone (`frontend/scripts/app-next-way-check.mjs`, page `harness/nextWay.tsx`): first opening → region → arena, lost → path left in the

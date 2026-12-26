@@ -29,8 +29,8 @@
     "stageShare": "{count} z {total} wież w tym etapie",
     "through": "Przez ten region",
     "subregions": "Jego regiony",
-    "routes": "Lekcje i odcinki",
-    "routesNone": "Przez ten region nie biegnie żadna lekcja ani odcinek.",
+    "routes": "Lekcje i opowieści",
+    "routesNone": "Przez ten region nie biegnie żadna lekcja ani opowieść.",
     "today": "dzisiejsza lekcja",
     "todayOn": "Dziś",
     "todayOff": "Nie dziś",
@@ -38,16 +38,16 @@
     "hubIntro": "Wprowadzenie: {name}",
     "hubKind": {
       "lab": "Laboratorium: {name}",
-      "story": "Odcinek: {name}",
+      "story": "Opowieść: {name}",
       "lesson": "Lekcja: {name}"
     }
   },
   "station": {
     "title": "Tu się zatrzymują",
-    "nothing": "Przez tę wieżę nie przechodzi żadna ścieżka, odcinek, laboratorium ani lekcja.",
+    "nothing": "Przez tę wieżę nie przechodzi żadna ścieżka, opowieść, laboratorium ani lekcja.",
     "story": "Ścieżka „{name}” — z: {from}",
-    "episode": "Odcinek „{name}”, część {part} — {role}",
-    "episodeWhole": "Odcinek „{name}” — {role}",
+    "episode": "Opowieść „{name}”, część {part} — {role}",
+    "episodeWhole": "Opowieść „{name}” — {role}",
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
     "level": "poziom {level} z {of}",
@@ -64,13 +64,13 @@
     "says": {
       "map": "Czego wymaga każda wieża w regionie i przejścia do sąsiadów",
       "stage": "Wieże jednego etapu wyróżnione, pozostałe wyblakłe",
-      "stories": "Jeden odcinek lub opowieść jako linia przez jej wieże",
+      "stories": "Jedna opowieść jako linia przez jej wieże",
       "lesson": "Trasa jednych przygotowanych zajęć przez wieże"
     },
     "none": {
       "map": "Nic do pokazania.",
       "stage": "Ten świat nie ma etapów (tagów).",
-      "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
+      "stories": "Ten świat nie ma jeszcze opowieści.",
       "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
     },
     "details": "Szczegóły"
@@ -134,7 +134,7 @@
   },
   "building": {
     "lab": "Laboratorium: {name}",
-    "story": "Odcinek: {name}",
+    "story": "Opowieść: {name}",
     "lesson": "Lekcja: {name}",
     "towers": "Jego wieże",
     "none": "Żadna z jego wież nie stoi na tej mapie."
@@ -243,7 +243,7 @@
       "open": "Laboratorium {name}: otwarte",
       "mastered": "Laboratorium {name}: opanowane"
     },
-    "episode": "Odcinek: {name}",
+    "episode": "Opowieść: {name}",
     "lesson": "Lekcja: {name}",
     "connector": {
       "one": "{count} wymaganie prowadzi: {from} → {to}",
@@ -347,10 +347,10 @@
     "wonAnswer": "Odpowiedź: zakończenie „{name}” jest teraz w twojej księdze podróży",
     "wonWorkshop": "Warsztat: {name}",
     "wonWay": {
-      "one": "{count} kraina jest teraz łatwiej dostępna",
-      "few": "{count} krainy są teraz łatwiej dostępne",
-      "many": "{count} krain jest teraz łatwiej dostępnych",
-      "other": "{count} krainy są teraz łatwiej dostępne"
+      "one": "{count} region jest teraz łatwiej dostępny",
+      "few": "{count} regiony są teraz łatwiej dostępne",
+      "many": "{count} regionów jest teraz łatwiej dostępnych",
+      "other": "{count} regiony są teraz łatwiej dostępne"
     },
     "nextStep": "Następny krok",
     "pathTo": "Do: {name} · ok. {time}",
@@ -393,16 +393,16 @@
     "resumeStory": "Opowieść „{name}” jest rozpoczęta — słuchaj dalej.",
     "resumeLab": "Budujesz {name}: etap {stage} z {of}.",
     "fading": {
-      "one": "W krainie {name} blaknie {count} wieża — krótka runda ją przywróci.",
-      "few": "W krainie {name} blakną {count} wieże — krótka runda je przywróci.",
-      "many": "W krainie {name} blaknie {count} wież — krótka runda je przywróci.",
-      "other": "W krainie {name} blakną {count} wieże — krótka runda je przywróci."
+      "one": "W regionie {name} blaknie {count} wieża — krótka runda ją przywróci.",
+      "few": "W regionie {name} blakną {count} wieże — krótka runda je przywróci.",
+      "many": "W regionie {name} blaknie {count} wież — krótka runda je przywróci.",
+      "other": "W regionie {name} blakną {count} wieże — krótka runda je przywróci."
     },
-    "question": "„{name}” pyta, o co chodzi w tej krainie.",
+    "question": "„{name}” pyta, o co chodzi w tym regionie.",
     "answer": "Odpowiedź „{name}” czeka na ciebie.",
     "lab": "Odkryj odpowiedź w laboratorium {name} (etap {stage} z {of}).",
-    "towers": "Następne w krainie {region}: {name}.",
-    "towersRegion": "Następne: wieże krainy {name}.",
+    "towers": "Następne w regionie {region}: {name}.",
+    "towersRegion": "Następne: wieże regionu {name}.",
     "choose": "Wybierz, dokąd dalej."
   },
   "book": {
@@ -411,10 +411,10 @@
     "close": "Zamknij księgę podróży",
     "next": "Następny krok",
     "show": "Pokaż na mapie",
-    "tree": "Wszystkie krainy",
+    "tree": "Wszystkie regiony",
     "world": "Cały świat",
     "won": "Twoje zdobycze",
-    "wonNone": "Jeszcze nic — zdobądź krainę.",
+    "wonNone": "Jeszcze nic — zdobądź region.",
     "answers": "Odpowiedzi",
     "workshops": "Warsztaty",
     "settings": "Mapa, warstwy i widok",

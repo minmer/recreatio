@@ -258,7 +258,7 @@ const ways = M.resolveWays(M.readWays(JSON.stringify(['world', 'episode:@c/ep/a'
   const lines = M.relationLines(M.t, g, 1);
   check('relation texts (story): to the map "2 of 3 topics", to the worksheet "1 shared topic", to the other story "nothing in common"',
     [lines.map((l) => `${l.other}:${l.shared}`), lines[0].text, lines[1].text, lines.length],
-    [['0:2', '2:1'], 'Ćwiczy 2 z 3 tematów mapy „Mapa”.', 'Ma 1 wspólny temat z kartą pracy „Skały wokół nas” — tam go stosujesz.', 2]);
+    [['0:2', '2:1'], 'Ćwiczy 2 z 3 tematów mapy „Mapa”.', 'Ma 1 wspólny temat z laboratorium „Skały wokół nas” — tam go stosujesz.', 2]);
   check('relation texts (map): from the map’s side the story trains 2 of its 3 topics', M.relationLines(M.t, g, 0)[0].text, 'Opowieść „Wyprawa do jaskini” ćwiczy 2 z 3 tematów tej mapy.');
   check('factsOf without cards: no topics yet, positions already count', M.factsOf(lib, ways, null, learner, NOW).map((x) => `${x.topics.towers.size}:${x.progress.started}`), ['0:false', '0:true', '0:true', '0:false']);
   globalThis.__g = g;
@@ -301,7 +301,7 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   const cardsOnly = block.slice(block.indexOf('cg-ways-grid'));
   check('block: per card exactly two buttons (▶ and ⓘ) — the go button carries its words as label', [count(cardsOnly, '<button'), /aria-label="Zacznij: Skały wokół nas"/.test(cardsOnly)], [6, true]);
   check('block: role, label and kind only as signs (title / label), the details NOT on the card (sentence, state, relation, „why next")', [
-    /title="Odkrywaj"/.test(block), /title="Droga 2"/.test(block), /aria-label="Karta pracy"/.test(block), block.includes('Czytaj albo słuchaj'), count(block, 'data-way-state'), count(block, 'data-way-rel-line'), count(block, 'class="cg-way-why"')
+    /title="Odkrywaj"/.test(block), /title="Droga 2"/.test(block), /aria-label="Laboratorium"/.test(block), block.includes('Czytaj albo słuchaj'), count(block, 'data-way-state'), count(block, 'data-way-rel-line'), count(block, 'class="cg-way-why"')
   ], [true, true, true, false, 0, 0, 0]);
   check('block: the next way is marked (its ▶ says why in the tooltip); the overview above as signs and numbers', [/data-way-next="start"/.test(block), /data-choose-next="world:/.test(block), /data-choose-summary="/.test(block), /data-choose-stars="0"/.test(block), /data-choose-next-go="world:/.test(block)], [true, true, true, true, true]);
   const withSession = draw(h(M.ChooseBody, { config: M.chooseRead({ library: 'lib-1', items: JSON.stringify(['world', { item: 'session', title: 'Quiz', text: 'Zagraj!', settings: { towers: ['@c/t1', '@c/t2'] } }]) }), ctx: { moduleId: 'mod-123456', size: size(6, 3) }, lib, cg: ctxValue(lib), learner: null, cards: cardSet, line: null, sessionPools: globalThis.__pools }));

@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { call } from '../core/session';
 import { fmtDate, useT, type T } from '../core/i18n';
 import { askText } from '../ui/dialogs';
+import { QrCode } from '../ui/QrCode';
 import { rememberSecret } from './live';
 import { clampJoinMinutes, DEFAULT_JOIN_MINUTES, hashOfSecret, JOIN_MINUTES, linkRound, linkState, roundSecret, type LinkKeys, type LinkRow } from './sessionLink';
 import { useBusy } from './ui';
@@ -72,6 +73,17 @@ function useNow(): number {
 export function useLinkLives(row: LinkRow): boolean {
   const state = linkState(row, useNow());
   return state.kind !== 'ended';
+}
+
+/** 2026-12-26 — how to join: the code and the QR code, at the teacher's desk and on the big screen while everybody is coming. */
+export function JoinHere({ code, link, size }: { code: string | null; link: string | null; size: number }) {
+  const t = useT();
+  return (
+    <>
+      {code !== null && <p><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span> <strong className="cg-live-code">{code}</strong></p>}
+      {link !== null && <div className="cg-qr" data-join-qr=""><QrCode value={link} size={size} /></div>}
+    </>
+  );
 }
 
 /** Das Feld des Gastgebers unter QR und Code. `onRow`: die Zeile nach „Zakończ" oder „Nowy". */

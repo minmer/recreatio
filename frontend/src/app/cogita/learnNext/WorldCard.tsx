@@ -58,7 +58,7 @@ export function WorldCard({ title, learner, cards, failed, button, onOpen }: {
     <section className="cg-wm-start cg-world-card" data-world-start="ready" aria-label={title}>
       <span className="cg-wm-start-sign" aria-hidden="true"><Icon name="map" /></span>
       <p className="cg-world-about" data-world-about="">{about}</p>
-      <NextStepBody now={now} lib={lib} href={href} learner={learner} bare {...(plain || now.failed ? { main: open(true), beside: null } : { beside: open(false) })} onSame={onOpen} />
+      <NextStepBody now={now} lib={lib} learner={learner} bare {...(plain || now.failed ? { main: open(true), beside: null } : { beside: open(false) })} onSame={onOpen} />
       {next !== null && learner !== null && <GoalPick next={next} learner={learner} libraryId={lib.libraryId} baseName={name} />}
       <GroupWay look="card" />
       {me !== null && who !== null && base !== undefined && <WorldOnDevice who={who} me={me} base={base} />}

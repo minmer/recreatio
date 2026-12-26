@@ -121,7 +121,7 @@
     },
     "codeExpired": "Kod QR tej klasy wygasł {date} — nikt nowy już z nim nie dołączy. Kto już dołączył, zostaje w klasie. Utwórz nowy kod, aby znów przyjmować uczniów.",
     "codeRevoked": "Kod QR tej klasy został wycofany — nikt nowy już z nim nie dołączy. Kto już dołączył, zostaje w klasie. Utwórz nowy kod, aby znów przyjmować uczniów.",
-    "lessonHint": "Lekcja: zaplanuj ją tutaj („Zaplanuj lekcję”: początek, cel, części) albo zacznij na mapie — przełącz na „Prowadzę” i wybierz „Prowadź tutaj” przy wieży.",
+    "lessonHint": "Lekcja: zacznij ją albo przygotuj tutaj, albo zacznij na mapie — w trybie nauczyciela wybierz „Prowadź tutaj” przy wieży.",
     "delete": "Usuń klasę",
     "deleteAsk": "Usunąć klasę „{name}”?",
     "deleteSays": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a wszystko, co jest w klasie, znika razem z nią — także zapisane w klasie odpowiedzi uczniów ({answers}), jej lekcje i sesje. Sama baza wiedzy zostaje, a uczniowie zachowują swoje konta. Tego nie da się cofnąć.",

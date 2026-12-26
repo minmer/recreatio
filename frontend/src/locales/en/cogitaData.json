@@ -62,6 +62,11 @@
       "other": "{count} items of this base belong to no part (they never came with \"part\") — they stay. Import them once with \"part\": \"{part}\" to make them part of it."
     },
     "nothingToImport": "There is nothing to import in the document.",
+    "newerVersion": "This file says that it is written in version {version} of the format. This app reads version 1: whatever is new in it is passed over. Load the app again first; it may be an old one.",
+    "unknownList": {
+      "one": "The file has a list “{key}” that the app does not know: {count} thing in it is not read. Is the word spelled right?",
+      "other": "The file has a list “{key}” that the app does not know: {count} things in it are not read. Is the word spelled right?"
+    },
     "anchorDefault": "Entry point",
     "anchorNoEntry": "Entry point “{name}”: the entry “{entry}” does not exist — the entry point will lead to the view without an entry.",
     "anchorForeignEntry": "Entry point “{name}”: “{entry}” is an entry of the Library or the Scriptorium, not of this base — skipped.",

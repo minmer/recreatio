@@ -66,6 +66,8 @@ export async function loadSources(lib: CogitaLibrary, open: OpenSource): Promise
   return { loaded, missing };
 }
 
+/** So alt darf die Liste der Bazy sein, wenn eine Quelle nicht darin steht; sonst wird einmal neu gefragt. */
+const OLD_LIST_MS = 5000;
 /**
  * Mit dem Konto: was in der Liste meiner Bibliotheken steht (die Bereiche, deren Schlüssel ich halte), im Speicher des Tabs.
  * 2026-12-26 — `aside`: für eine Baza, die nur zum Rechnen geöffnet ist (`worlds.ts` `openAside`): was der Tab schon ganz hat, von dort,
@@ -73,11 +75,13 @@ export async function loadSources(lib: CogitaLibrary, open: OpenSource): Promise
  */
 export function accountSources(me: Pick<Me, 'ring'>, aside = false): OpenSource {
   const rows = new Map<From, Promise<readonly OpenLibrary[]>>();
+  let since = 0;
   const listed = (from: From): Promise<readonly OpenLibrary[]> => {
     let found = rows.get(from);
     if (found === undefined) {
       found = loadLibraries(from).then((r) => openLibraries(me.ring, r.libraries));
       rows.set(from, found);
+      if (from === 'service') since = Date.now();
       found.catch(() => { if (rows.get(from) === found) rows.delete(from); });
     }
     return found;
@@ -87,7 +91,12 @@ export function accountSources(me: Pick<Me, 'ring'>, aside = false): OpenSource 
     const asked = listed('service');
     asked.catch(() => undefined);
     const kept = await listed('kept').catch(() => [] as readonly OpenLibrary[]);
-    const row = kept.find((one) => one.libraryId === ref.id) ?? (await asked).find((one) => one.libraryId === ref.id);
+    let row = kept.find((one) => one.libraryId === ref.id) ?? (await asked).find((one) => one.libraryId === ref.id);
+    /* 2026-12-26 (4d) — die Liste ist von vorhin, die Quelle vielleicht jünger: die gemeinsame Baza einer Welt, die eben geteilt wurde, während sie hier offen ist. */
+    if (row === undefined && Date.now() - since > OLD_LIST_MS) {
+      rows.delete('service');
+      row = (await listed('service')).find((one) => one.libraryId === ref.id);
+    }
     if (row === undefined) return null;
     const store = aside ? wholeStore(row.libraryId) ?? asideStore(me.ring, row) : storeOf(me.ring, row);
     await store.ready();

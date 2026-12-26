@@ -54,5 +54,5 @@ function Step({ me, name, opened, title }: { readonly me: Me; readonly name: str
   const [href] = useState(() => (...tail: readonly string[]) => cogitaPath(lib.libraryId, ...tail));
   const now = useNextStep({ lib, me, href, baseName: name, learner, cards, only });
   if (!now.ready || now.words === null) return null;
-  return <NextStepBody now={now} lib={lib} href={href} learner={learner} title={title} sets={false} />;
+  return <NextStepBody now={now} lib={lib} learner={learner} title={title} sets={false} />;
 }

@@ -204,6 +204,18 @@ The service needs migration 0118 and an API with `Phone/Phone.Lamps.cs` before d
 
 Not tested in this repository: anything over the air (no BLE hardware on the build machine and no emulator advertising). The parsing, the storage, the queue, stop, the error mapping and the frame bytes are covered by `scripts/app-lamp-check.mjs` and `app/src/testSms/.../LampFrameTest.java` (+ `LampPressTest.java` for the held press).
 
+## Microphone (2026-12-26)
+
+Voice messages and the Cantorium record in the WebView (`getUserMedia`); `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` were always declared. What was missing around them is in `src/app/core/mic.ts` and `MicPlugin.java`:
+
+- **One question at a time.** Capacitor's shell remembers only the last permission question; a second request while one is open left the first waiting for ever. `openMic` puts them in a row.
+- **Refused twice.** Android then never asks again. The error now has a link to the app's settings on the phone.
+- **Screen and background.** An app without a foreground service records silence once the screen is off or another app is in front. The screen stays on while the app records; leaving the app ends the recording there (a voice message stays as a file beside the text, a take is saved).
+- **Silenced.** Microphone switched off in the quick settings, or taken by a call: the phone delivers silence without an error. The page asks once a second and says so.
+- **A chosen input that is gone** (a headset unplugged) falls back to the phone's own microphone.
+
+Not included: recording on in the background (needs a foreground service of type `microphone` and a declaration in the Play Console), and `BLUETOOTH_CONNECT` (a runtime permission some phones may need before a Bluetooth headset's microphone is offered; the Play edition asks for no Bluetooth permission, `app-lamp-check.mjs` holds that).
+
 ## Not there yet
 
 - **Push on GrapheneOS without sandboxed Play.** There is no FCM there, so the app falls back to the 15-minute check. That also delays replies written in the browser (up to 15 minutes, or a minute while the app is open). The route there would be UnifiedPush (e.g. ntfy) behind the same wake-up signal.

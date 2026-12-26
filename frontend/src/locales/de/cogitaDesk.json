@@ -16,7 +16,7 @@
       "one": "Klasse · {count}",
       "other": "Klasse · {count}"
     },
-    "larger": "Grösser zeigen: {name}",
+    "larger": "Größer zeigen: {name}",
     "smaller": "Kleiner zeigen: {name}",
     "map": "Die Karte",
     "front": "Schau nach vorn",
@@ -25,7 +25,7 @@
       "same": "Dasselbe wie die Leinwand"
     },
     "wait": "Noch ist nichts zu sehen.",
-    "closeShow": "Abstimmung schliessen und Ergebnis zeigen",
+    "closeShow": "Abstimmung schließen und Ergebnis zeigen",
     "again": "Noch einmal abstimmen",
     "whichWay": "Ein Tipp auf einen Weg führt dorthin.",
     "waySays": {

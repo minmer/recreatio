@@ -133,7 +133,7 @@ export function WhatItDoes({ lib, at, withBlocked = false, follows = [], onChoos
 
       <section className="ip-part" aria-label={t('cogitaImport.untouched.head', { count: groups.untouched })} data-review-untouched={groups.untouched}>
         <h4 className="ip-h">{t('cogitaImport.untouched.head', { count: groups.untouched })}</h4>
-        <p className="ip-line">{t('cogitaImport.untouched.says')}{things.same > 0 && !nothing && <> {t('cogitaImport.untouched.same', { count: things.same })}</>}</p>
+        <p className="ip-line">{changes.some((c) => c.world === true) ? t('cogitaImport.untouched.saysWorld') : t('cogitaImport.untouched.says')}{things.same > 0 && !nothing && <> {t('cogitaImport.untouched.same', { count: things.same })}</>}</p>
       </section>
     </div>
   );

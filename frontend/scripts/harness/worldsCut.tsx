@@ -4,10 +4,12 @@
  * made-up world in memory. The plan, the preview and the trial are the real ones, with a real learner; the learning service is this page; what
  * would be sent to the service (`run.ts` carryOut) only takes its steps here (`stubCutRun.ts`).
  *
- * Query: page=cut|setting · who=author|reader · stop=1 (it stops on the way) · dark=1 · lang=pl|en|de.
+ * page=led: `usePageBase` alone, as a page's part uses it, over a world that was cut (cut=1) or never was.
+ *
+ * Query: page=cut|setting|led · who=author|reader · stop=1 (it stops on the way) · dark=1 · lang=pl|en|de.
  */
 import { createRoot } from 'react-dom/client';
-import { Component, createElement, type ReactNode } from 'react';
+import { Component, createElement, useState, type ReactNode } from 'react';
 import '../../src/app/app.css';
 import '../../src/app/ui/ui.css';
 import '../../src/app/cogita/cogita.css';
@@ -15,11 +17,14 @@ import { newWrapPair, toBase64Url } from '../../src/app/core/crypto';
 import { setAppLang } from '../../src/app/core/i18n';
 import { Learner, type Holder } from '../../src/app/cogita/learn';
 import { memoryBase, MemoryStore } from '../../src/app/cogita/memoryBase';
+import { usePageBase } from '../../src/app/cogita/pageBase';
 import type { CogitaLibrary } from '../../src/app/cogita/store';
 import { CogitaProvider } from '../../src/app/cogita/ui';
 import { heightMapOf } from '../../src/app/cogita/worlds/heightMap';
 import { CutSetting } from '../../src/app/cogita/worlds/cut/CutSetting';
 import { CutWorld } from '../../src/app/cogita/worlds/cut/CutWorld';
+import { planCut } from '../../src/app/cogita/worlds/cut/plan';
+import { applyPlan } from '../../src/app/cogita/worlds/cut/tryCut';
 import { GroupsSetting } from '../../src/app/cogita/worlds/GroupsSetting';
 
 window.addEventListener('error', (e) => console.error('thrown:', String((e.error as Error | null)?.stack ?? e.message).slice(0, 380)));
@@ -54,6 +59,15 @@ window.fetch = async (input, init = {}) => {
   return json({ now: stamp(), forArea: false, more: false, next: null, batches: rows.map(({ keyForHolder, ...r }) => ({ ...r, holderSeatId: null, key: keyForHolder, areaEpoch: null })) });
 };
 
+/** What a part of a page sees of the base it names, in turn (`__seen`): the world, or that it is still opening. */
+const seen: string[] = ((globalThis as never as { __seen: string[] }).__seen = []);
+function Led({ base, wants }: { base: string; wants: readonly string[] }) {
+  const [want, setWant] = useState(0);
+  const { lib } = usePageBase(base, undefined, wants[want]);
+  seen.push(`${want}:${lib === undefined ? 'opening' : lib === null ? 'closed' : lib.libraryId}`);
+  return <p data-led={lib?.libraryId ?? ''} data-led-want={want}>{wants.map((w, i) => <button key={w} type="button" data-led-to={i} onClick={() => setWant(i)}>{i}</button>)}</p>;
+}
+
 void (async () => {
   const pair = await newWrapPair();
   const person = { id: '7a3e0c1d-2b4f-4c5a-8d6e-000000000f01', kind: 'person', name: 'A', wrapPublicKey: toBase64Url(pair.publicKey) };
@@ -76,6 +90,13 @@ void (async () => {
     await one.flush();
   }
   const here = G.__worlds[0]!, lib = G.__libs.get(here.libraryId)!;
+  if (q.get('page') === 'led') {
+    const plan = await planCut(lib, { name: 'Am Meer', handle: 'am-meer', regions: ['h:1'] }, { name: here.name });
+    if (q.get('cut') === '1') for (const l of applyPlan([lib], plan).values()) G.__stores.set(l.libraryId, l.store as MemoryStore);
+    Object.assign(globalThis, { __there: plan.there.id, ...(q.get('shut') === '1' ? { __shut: plan.there.id } : {}) });
+    createRoot(document.getElementById('root')!).render(<Catch><Led base={here.libraryId} wants={[plan.towers.here[0]!, plan.towers.there[0]!, plan.towers.here[1]!]} /></Catch>);
+    return;
+  }
   const ctx = {
     lib, name: here.name, writes: q.get('who') !== 'reader', me, who: null, keyOf: async () => undefined, keyIn: async () => undefined,
     href: (...tail: string[]) => `#/workspace/knowledge/${here.libraryId}/${tail.join('/')}`

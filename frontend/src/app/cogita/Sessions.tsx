@@ -37,7 +37,7 @@ import {
   type Credentials, type SessionEvent, type SessionRow
 } from './live';
 import { hostRowOf, linkRound, linkSecretFor, type LinkRow } from './sessionLink';
-import { SessionLinkPanel, useLinkLives } from './SessionLinkPanel';
+import { JoinHere, SessionLinkPanel, useLinkLives } from './SessionLinkPanel';
 import { bodies, lastOf, plains, useEvents, type Opened } from './sessionEvents';
 import { deckCards, deckKeysOf, DECK_KIND, hostTab, LEAD_KIND, leadOf, leadsHere } from './hostSync';
 import { isPlanSession } from './lesson/lessonApi';
@@ -63,6 +63,7 @@ import { FollowScreen } from './follow/FollowScreen';
 import { FOLLOW_LEAD, followTab } from './follow/followHost';
 import { followNow } from './follow/followModel';
 import { useBigScreen } from './follow/bigScreen';
+import { refused } from './follow/keptVotes';
 import { myClasses } from './classes/classes';
 import type { ClassOf } from './classes/classModel';
 import { ClassRoster, sessionRosterFacts } from './classes/ClassRoster';
@@ -329,10 +330,12 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     return (
       <LessonDesk session={row} title={lessonCfg.title !== '' ? lessonCfg.title : title} opened={opened} slots={plains<Slot>(raw, 'slot')} send={send} ready={ready && key !== undefined} leading={leadsLesson} onLead={inClass ? claimClass : claimLead}
         onBack={onBack} screenHref={href('sesje', session.sessionId, 'ekran')} onWide={() => setDesk(false)}
-        {...(shownCode === null && link === null ? {} : { join: (
+        {...(shownCode === null && link === null && linkLives ? {} : { join: (
           <>
-            {shownCode !== null && <p><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span> <strong className="cg-live-code">{shownCode}</strong></p>}
-            {link !== null && <><div className="cg-qr"><QrCode value={link} size={200} /></div><button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></>}
+            <JoinHere code={shownCode} link={link} size={200} />
+            {link !== null && <button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button>}
+            {/* Gone on with on another day the link is over: a new one is made here, not only in the computer's layout. */}
+            {!linkLives && <SessionLinkPanel row={linkRow} keys={key === undefined ? null : { session: key, area: areaKey }} onRow={setMade} />}
           </>
         ) })}
         {...(roster === null ? {} : { who: roster })} pulse={pulse} />
@@ -365,7 +368,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
         : waits ? null
         : followCfg !== null && (screen || lessonCfg === null) ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
         : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={shownCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
-        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsLesson} onLead={inClass ? claimClass : claimLead} pulse={pulse} />)
+        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} join={shownCode === null && link === null ? undefined : <JoinHere code={shownCode} link={link} size={320} />} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsLesson} onLead={inClass ? claimClass : claimLead} pulse={pulse} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />
         : <ResultsTable session={session} opened={opened} config={config} />}
@@ -394,7 +397,7 @@ function PlanInCalendar({ session, title, link }: { session: SessionRow; title: 
         <input type="date" value={date} aria-label={t('cogitaViewsStats.sess.day')} onChange={(e) => setDate(e.target.value)} />
         <input type="time" value={time} aria-label={t('cogitaViewsStats.sess.hour')} onChange={(e) => setTime(e.target.value)} />
         <label className="cg-row"><span className="cg-muted">{t('cogitaViewsStats.sess.minutes')}</span>
-          <input type="number" min={5} max={600} value={minutes} style={{ width: '5em' }} onChange={(e) => setMinutes(Math.max(5, Math.min(600, Number(e.target.value) || 45)))} /></label>
+          <input type="number" min={5} max={600} value={minutes} className="cg-in-number" onChange={(e) => setMinutes(Math.max(5, Math.min(600, Number(e.target.value) || 45)))} /></label>
         <button type="button" className="wk-btn" disabled={busy || date === ''} onClick={() => void run(async () => {
           await saveEvent(me.ring, {
             title, location: '', notes: session.joinCode === null ? '' : t('cogitaViewsStats.sess.calNotes', { code: session.joinCode }),
@@ -784,6 +787,8 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
     if (box !== null) return { sealed: await sealForIntake(box, eventId, body), epoch: 0 };
     throw new Error(t('cogitaViewsStats.sess.cannotOpen'));
   };
+  const sealRef = useRef(seal);
+  sealRef.current = seal;
   /** Sagt, ob es angekommen ist (`run` zeigt den Fehler und wirft ihn nicht weiter). */
   const send = async (kind: 'join' | 'answer' | 'progress' | 'help' | 'prompt', body: unknown): Promise<boolean> => {
     let arrived = false;
@@ -795,6 +800,32 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
       poke();
     });
     return arrived;
+  };
+
+  /*
+    2026-12-26 — AN ANSWER IN A LESSON IS NOT LOST with the network: it is sent under the same number until it has arrived (the service keeps an
+    event once), and the page says so. A "no" of the service (the lesson is over) gives the question back and shows why. In a lesson of the
+    class the answers also outlive the page (`follow/keptVotes.ts`).
+  */
+  const [onTheWay, setOnTheWay] = useState(0);
+  const vote = (i: number, given2: unknown, letter?: boolean) => {
+    setSent((m) => new Map(m).set(i, given2));
+    const eventId = newId();
+    const body = { participant, device, index: i, given: given2, ...(letter === true ? { letter } : {}), at: Date.now() } satisfies Answer;
+    const go = async (): Promise<void> => {
+      try {
+        const s = await sealRef.current(eventId, body);
+        await postEvents(session.sessionId, [{ eventId, kind: 'answer', epoch: s.epoch, sealed: s.sealed }], cred, 12_000);
+      } catch (e) {
+        if (!refused(e)) { window.setTimeout(() => { void go(); }, 3000); return; }
+        setSent((m) => { const less = new Map(m); less.delete(i); return less; });
+        void run(() => Promise.reject(e));
+      }
+      setOnTheWay((n) => n - 1);
+      poke();
+    };
+    setOnTheWay((n) => n + 1);
+    void go();
   };
 
   const config = last(bodies<Config>(opened, 'config'))?.body ?? null;
@@ -823,21 +854,23 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   }, [reveal, learner, sent, session.sessionId, session.kind]);
 
   /* 2026-11-22 (Homer) — eine Einheit: einmal beitreten (mit dem eigenen Namen, ohne Formular), dann bleibt das Gerät dabei. */
-  const unitJoined = (() => { try { return localStorage.getItem(`recreatio:cogita:unit-joined:${session.sessionId}:${participant}`) === '1'; } catch { return false; } })();
+  const JOINED = `recreatio:cogita:unit-joined:${session.sessionId}:${participant}`;
+  const unitJoined = (() => { try { return localStorage.getItem(JOINED) === '1'; } catch { return false; } })();
+  const keepJoined = () => { try { localStorage.setItem(JOINED, '1'); } catch { /* nur jetzt */ } };
   useEffect(() => {
     if (unit === null || joined || given == null || given === '') return;
     if (unitJoined) { setJoined(true); return; }
-    void send('join', { participant, name: given, team: null, device } satisfies Join).then(() => { try { localStorage.setItem(`recreatio:cogita:unit-joined:${session.sessionId}:${participant}`, '1'); } catch { /* nur jetzt */ } setJoined(true); });
+    void send('join', { participant, name: given, team: null, device } satisfies Join).then((arrived) => { if (arrived) { keepJoined(); setJoined(true); } });
   }, [unit !== null, given]); // eslint-disable-line react-hooks/exhaustive-deps
   if (unit !== null && (joined || unitJoined)) {
     return <UnitPlay session={fresh ?? session} config={unit} opened={opened} cred={cred} seal={intake !== null || key !== undefined ? seal : null} participant={participant} learner={learner ?? null}
-      slots={plains<Slot>(raw, 'slot')} sent={sent}
-      onVote={(i, given2, letter) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, ...(letter === true ? { letter } : {}), at: Date.now() } satisfies Answer); }} />;
+      slots={plains<Slot>(raw, 'slot')} sent={sent} onVote={vote} />;
   }
 
-  if (!joined) {
+  /* 2026-12-26 — a lesson too: who loads the page again is still in it, under the same name. */
+  if (!joined && !(session.kind === 'lesson' && unitJoined)) {
     return (
-      <form className="wk-form cg" onSubmit={(e) => { e.preventDefault(); void send('join', { participant, name: name.trim() || t('cogitaViewsStats.sess.participant'), team: team.trim() || null, device } satisfies Join).then((arrived) => { if (arrived) setJoined(true); }); }}>
+      <form className="wk-form cg" onSubmit={(e) => { e.preventDefault(); void send('join', { participant, name: name.trim() || t('cogitaViewsStats.sess.participant'), team: team.trim() || null, device } satisfies Join).then((arrived) => { if (arrived) { keepJoined(); setJoined(true); } }); }}>
         <h2 className="wk-h2">{title}</h2>
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.yourName')}</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} /></label>
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.team')}</span><input value={team} onChange={(e) => setTeam(e.target.value)} maxLength={40} /></label>
@@ -850,8 +883,12 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   /* 2026-11-22 (Part B) — eine Stunde: Folie, Frage, Wahl; die eigene Stimme der ersten Runde in den eigenen Fortschritt. */
   if (session.kind === 'lesson') {
     if (finished) return <div className="cg-live-screen"><h2>{t('cogitaViewsStats.sess.theEnd')}</h2></div>;
-    return <LessonPlay sessionId={session.sessionId} opened={opened} slots={plains<Slot>(raw, 'slot')} learner={learner ?? null} sent={sent}
-      onVote={(i, given2, letter) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, ...(letter === true ? { letter } : {}), at: Date.now() } satisfies Answer); }} />;
+    return (
+      <>
+        <LessonPlay sessionId={session.sessionId} opened={opened} slots={plains<Slot>(raw, 'slot')} learner={learner ?? null} sent={sent} onTheWay={onTheWay > 0} onVote={vote} />
+        {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+      </>
+    );
   }
 
   if (session.kind === 'story' || session.kind === 'game') {

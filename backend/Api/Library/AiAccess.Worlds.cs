@@ -170,9 +170,13 @@ public static partial class AiAccess
         var found = new List<GroupName>();
         if (WorldPart(s) is JsonElement w && w.TryGetProperty("groups", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var g in list.EnumerateArray())
-                if (Str(g, "id") is { Length: > 0 } id && Str(g, "name") is { Length: > 0 } name && found.All(x => x.Id != id)) found.Add(new GroupName(id, name, Str(g, "at") ?? ""));
+                if (Str(g, "id") is { Length: > 0 } id && Str(g, "name") is { Length: > 0 } name && found.All(x => x.Id != id)) found.Add(new GroupName(id, name, RealTime(Str(g, "at"))));
         return found;
     }
+
+    /// <summary>Eine Zeit, die noch gar nicht war (mehr als einen Tag voraus) oder keine ist, zählt nicht: sonst hiesse eine Gruppe für alle und immer, wie EINE Welt sagt (wie `groupsIn`).</summary>
+    private static string RealTime(string? at) =>
+        DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var t) && t <= DateTimeOffset.UtcNow.AddDays(1) ? at! : "";
 
     /// <summary>Wohin ein Name aus einer Baza zeigt: die Baza und ihr Name — ohne beides, wenn unter ihm keine geteilt ist.</summary>
     public sealed record WorldAt(string Handle, Guid? LibraryId, string? Name, Snapshot? Snap);
@@ -266,7 +270,8 @@ public static partial class AiAccess
                     var at = found.FindIndex(x => x.Group.Id == g.Id);
                     if (at < 0) { found.Add((g, [p])); continue; }
                     found[at].Members.Add(p);
-                    if (string.CompareOrdinal(g.At, found[at].Group.At) > 0) found[at] = (g, found[at].Members);
+                    var newer = string.CompareOrdinal(g.At, found[at].Group.At);
+                    if (newer > 0 || newer == 0 && string.CompareOrdinal(g.Name, found[at].Group.Name) < 0) found[at] = (g, found[at].Members);
                 }
             return found;
         }
