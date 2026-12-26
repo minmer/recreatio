@@ -981,6 +981,9 @@ export interface OwnRead {
   readonly answers: readonly AnswerRecord[];
   /** Die Stellen, soweit gefragt (`position`) — zusammengeführt. */
   readonly places: ReadonlyMap<string, FlowPosition>;
+  /** 2026-12-26 — Werte (auch die Zeichen gewonnener Türme) und Sperren, soweit gefragt (`values`, `suspend`). */
+  readonly values: Readonly<Record<string, number>>;
+  readonly suspended: ReadonlySet<string>;
   /** Bis hierher gelesen — ab hier fragt das nächste Mal (`''`: hier gibt es keine Zeit, immer alles). */
   readonly now: string;
   /** Der jüngste Stapel je Art, den der Dienst gab (seine Zeit). */
@@ -1002,18 +1005,21 @@ export async function readOwn(holder: Holder, libraryId: string, kinds: readonly
   const want = new Set<string>(kinds);
   const answers: AnswerRecord[] = [];
   let places: ReadonlyMap<string, FlowPosition> = new Map();
+  let latest: Progress = EMPTY_PROGRESS;
   let any = false;
   const take = (body: unknown) => {
     if (!isObject(body)) return;
     if (want.has('answers')) for (const raw of Array.isArray(body.answers) ? body.answers : []) { const one = readAnswer(raw); if (one !== null) answers.push(one); }
     if (want.has('position')) places = absorb({ ...EMPTY_PROGRESS, positions: places }, { kind: 'position', positions: body.positions }).positions;
+    if (want.has('values')) latest = absorb(latest, { kind: 'values', values: body.values });
+    if (want.has('suspend')) latest = absorb(latest, { kind: 'suspend', suspended: body.suspended });
     any ||= ['answers', 'runs', 'positions', 'suspended'].some((k) => Array.isArray(body[k]) && (body[k] as unknown[]).length > 0) || (isObject(body.values) && Object.keys(body.values).length > 0);
   };
   const here = SESSION.get(`${libraryId}|${holderKey(holder)}`);
   if (holder.kind === 'local') {
     take(await idbGet<LocalKept>('progress', `local:${libraryId}:${holderKey(holder)}`));
     if (here !== undefined) take(here);
-    return { answers, places, now: '', newest: new Map(), any };
+    return { answers, places, values: latest.values, suspended: latest.suspended, now: '', newest: new Map(), any };
   }
   let from = since;
   /* Die Abschrift ist geöffnet: aus ihr kostet eine Antwort nichts. Stellen gibt es beim Dienst nur in einem Stapel — die holt man ganz. */
@@ -1029,7 +1035,7 @@ export async function readOwn(holder: Holder, libraryId: string, kinds: readonly
         if (!want.has(batch.kind)) continue;
         any = true;
         if (batch.createdAt > (newest.get(batch.kind) ?? '')) newest.set(batch.kind, batch.createdAt);
-        if (batch.kind !== 'answers' && batch.kind !== 'position') continue;
+        if (batch.kind !== 'answers' && batch.kind !== 'position' && batch.kind !== 'values' && batch.kind !== 'suspend') continue;
         if (!going()) throw new Unasked();
         const body = await openOwn(holder, batch);
         if (body !== null) take(body);
@@ -1049,7 +1055,7 @@ export async function readOwn(holder: Holder, libraryId: string, kinds: readonly
     if (body !== null) take(body);
   }
   if (here !== undefined) take(here);
-  return { answers, places, now, newest, any };
+  return { answers, places, values: latest.values, suspended: latest.suspended, now, newest, any };
 }
 class Unasked extends Error {}
 

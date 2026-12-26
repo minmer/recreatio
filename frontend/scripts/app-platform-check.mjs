@@ -144,6 +144,14 @@ await build({
   outfile: join(workspace, 'entry.mjs'),
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) },
   loader: { '.css': 'empty' },
+  // Vite's `?worker&url` (the recorder's worklet) is only an address, and nothing here records.
+  plugins: [{
+    name: 'worker-url',
+    setup: (b) => {
+      b.onResolve({ filter: /\?worker&url$/ }, (a) => ({ path: a.path, namespace: 'worker-url' }));
+      b.onLoad({ filter: /.*/, namespace: 'worker-url' }, () => ({ contents: "export default '';" }));
+    }
+  }],
   logLevel: 'error'
 });
 

@@ -39,7 +39,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-early-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export * from '${app}cogita/early/earlyPack';
-export { dueQuestions, packFromService } from '${app}cogita/early/earlyFind';
+export { askedAgain, dueQuestions, packFromService } from '${app}cogita/early/earlyFind';
 export { recordEarly } from '${app}cogita/early/earlyKeep';
 export { Learner } from '${app}cogita/learn';
 export { dueAt } from '${app}cogita/knowness';
@@ -124,6 +124,16 @@ const wrong = (days) => ({ at: now - days * DAY, correctness: 0 });
   check('3 a new device: only the due questions are fetched, and stand ready to be asked', [asked, pack?.items.map((x) => [x.card.key, x.card.prompt[0].text, x.card.answer.form])],
     [['/workspace/library/lib/entries 2'], [[id(2), 'Water is wet.', 'truefalse'], [id(1), 'Capital of Poland?', 'text']]]);
   check('3 … nothing of it is kept as the world', [...globalThis.__disk.keys()].filter((k) => k.startsWith('library|')), []);
+  /* 2026-12-26 — the rule of all reviews holds here, too: nothing paused, and only of towers already won. */
+  globalThis.__disk.set('progress|local:lib:l:me', { answers, suspended: [id(2)] });
+  const again = async () => (await M.packFromService({}, { libraryId: 'lib', areaId: 'area' }, { kind: 'local', id: 'me' }, () => true))?.items.map((x) => x.card.key) ?? null;
+  check('3 … a paused question is not asked', await again(), [id(1)]);
+  const [won, fallen, open] = [id(7), id(8), id(9)];
+  const ask = M.askedAgain({ [`~gave.w1.${won}`]: 5, [`~gave.f.${won}`]: 3, [`~gave.w1.${fallen}`]: 5, [`~gave.f.${fallen}`]: 6 }, new Set(['s']), []);
+  check('3 … of a won tower; not of one that fell, of one still open, of none, nor a paused one',
+    [{ key: 'a', about: [won] }, { key: 'b', about: [fallen] }, { key: 'c', about: [open] }, { key: 'd' }, { key: 's', about: [won] }, { key: 'e', about: [open, won] }].map(ask), [true, false, false, false, false, true]);
+  check('3 … towers begun, none won: nothing; no towers at all: everything', [M.askedAgain({}, new Set(), [{ via: `battle:${open}:x` }])({ key: 'a', about: [open] }), M.askedAgain({}, new Set(), [{ via: 'repeat:x' }, {}])({ key: 'a' })], [false, true]);
+  globalThis.__disk.set('progress|local:lib:l:me', { answers });
   asked.length = 0;
   check('3 … and nothing is fetched once nobody waits', [await M.packFromService({}, { libraryId: 'lib', areaId: 'area' }, { kind: 'local', id: 'me' }, () => false), asked], [null, []]);
   globalThis.fetch = realFetch;
