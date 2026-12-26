@@ -21,7 +21,9 @@ import { viewPath } from '../../routes';
 import { ask } from '../../ui/dialogs';
 import { bodies, useEvents } from '../sessionEvents';
 import { TallyBars, type LessonRevealEvent, type TallyLite } from '../lesson/LessonHost';
-import { fastestCorrect, tallyQuestion, type Vote } from '../lesson/lessonTally';
+import { questionOf } from '../lesson/lessonEvents';
+import { fastestCorrect, readLessonConfig, tallyQuestion, type Vote } from '../lesson/lessonTally';
+import { inVoteOrder, optionOfLetter } from '../lesson/letters';
 import { clearFollowVote, deliverFollowKeys, FOLLOW_LEAD, followEnded, followOnStep, followSend, followTab, leadAgain, noteFollowMode, noteLeadClaim, setFollowFrozen, setFollowMode, showNow, stopFollow, useFollowLive } from './followHost';
 import { FOLLOW_MODES, followNow, type FollowMode } from './followModel';
 import './follow.css';
@@ -90,9 +92,10 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
   const nameOf = (id: string) => roster.find((r) => r.id === id.toLowerCase())?.name ?? id.slice(-4);
 
   /* Die Stimmen der offenen Frage — mit der Zeit des Dienstes (wann sie ankamen). */
-  const answers: (Vote & { order: number })[] = useMemo(() => (vote === null ? [] : bodies<{ participant: string; index: number; given: unknown }>(opened, 'answer')
+  /* 2026-12-26 — ein Buchstabe (ein Gerät ohne Schlüssel) wird die Möglichkeit, für die er auf der Leinwand stand (`lesson/letters.ts`). */
+  const answers: (Vote & { order: number })[] = useMemo(() => (vote === null ? [] : bodies<{ participant: string; index: number; given: unknown; letter?: unknown }>(opened, 'answer')
     .filter((a) => a.body.index === vote.index)
-    .map((a) => ({ participant: a.body.participant, given: a.body.given, at: Date.parse(a.event.createdAt), order: a.event.seq }))), [opened, vote]);
+    .map((a) => ({ participant: a.body.participant, given: optionOfLetter(a.body.given, a.body.letter, vote.card, questionOf(opened, vote.index)?.order), at: Date.parse(a.event.createdAt), order: a.event.seq }))), [opened, vote]);
   const openedAt = useMemo(() => {
     if (vote === null) return null;
     const q = bodies<{ index: number }>(opened, 'question').find((x) => x.body.index === vote.index);
@@ -147,6 +150,8 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
             {live.mode === 'explore' || live.mode === 'path' ? t('cogitaFollow.bar.bringHere') : t('cogitaFollow.bar.showNow')}
           </button>
         )}
+        {/* 2026-12-26 — trägt die Stunde eine Geschichte: das Pult der Lehrkraft (`lesson/desk/`). */}
+        {readLessonConfig(said.config) !== null && <a className="wk-btn is-small" href={`${viewPath('learn', live.libraryId, 'sesje', live.sessionId)}?desk`} data-follow-desk="">{t('cogitaDesk.desk.open')}</a>}
         <a className="wk-btn wk-btn-line is-small" href={viewPath('learn', live.libraryId, 'sesje', live.sessionId, 'ekran')} target="_blank" rel="noreferrer" data-follow-projector="">{t('cogitaFollow.bar.screen')}</a>
         <button type="button" className="wk-btn is-small" onClick={end} data-follow-end="">{t('cogitaFollow.bar.end')}</button>
       </span>
@@ -174,7 +179,7 @@ function FollowBarIn({ me, onMap }: { me: Me | null; onMap: boolean }) {
               {t('cogitaFollow.bar.fastest')} {fastest.map((f, i) => `${i + 1}. ${nameOf(f.participant)} ${(f.ms / 1000).toFixed(1)} s`).join(' · ')}
             </span>
           )}
-          {open && <div className="cg-follow-tally"><TallyBars bars={tally.bars} votes={tally.votes} form={vote.card.answer.form} reveal={revealed} tags={tally.tags} /></div>}
+          {open && <div className="cg-follow-tally"><TallyBars bars={inVoteOrder(vote.card, questionOf(opened, vote.index)?.order, tally.bars)} votes={tally.votes} form={vote.card.answer.form} reveal={revealed} tags={tally.tags} /></div>}
         </div>
       )}
     </div>

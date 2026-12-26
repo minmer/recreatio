@@ -236,7 +236,9 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
           if (typeof v === 'object' && v !== null) { walk(v, `${p}${k}.`); continue; }
           if (typeof v !== 'string') continue;
           /* Stored keys stay readable and are named as keys: figures.defenders, "defenders". */
-          const text = v.replace(/figures\.defenders|"defenders"|\bdefenders\]/g, '');
+          /* 2026-12-26: the format text describes the map and names its Guardian by his own name. */
+          const text = v.replace(/figures\.defenders|"defenders"|\bdefenders\]/g, '')
+            .replace(f === 'cogitaDataFormat.json' ? /\bWächters? des Wissens|\bStrażnik\p{L}* wiedzy/giu : /(?!)/, '');
           const map = MAP_FILES.test(f);
           const res = [...BAD, ...(f.startsWith('cogita') || f === 'worldChecks.json' ? COGITA_ONLY : []), ...((f.startsWith('cogita') && !map) || f === 'worldChecks.json' ? GUARD : [])];
           /* A debug line of the 3D renderer ("WebGL context lost") is no text of the map a learner reads. */

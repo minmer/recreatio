@@ -9,11 +9,15 @@
  *   Block         nur über `"part": "up"` (oder `down` am Block) — nie zugleich mit "prerequisite" (Entscheidung 3)
  *   Kreis         eine starke Komponente mit mehr als einem Ort: eine Gruppe für Höhe und Reihenfolge, gemeldet
  *   baumelnd      ein Verweis auf nichts: übergangen, gemeldet
+ *   ausserhalb    2026-12-26 — eine Voraussetzung in einer anderen Welt („@@mathe:@…"): `Place.outer`, wie die inneren über Einträge ohne
+ *                 Karten hinweg geholt; sie ändert nichts an Stufe, Hülle, Kreisen und Lage (documentation/COGITA-WORLDS.md)
  * </code>
  * Rein; geprüft in `scripts/app-wm-model-check.mjs`.
  */
 
 import type { Flow } from '../flow';
+import { crossOf, crossText, outerIn } from '../worlds/outerRefs';
+import type { OuterRef } from '../worlds/types';
 import type { Block, Place, WmCardInput, WmEntry, WmIssue, World, WorldInput } from './wmTypes';
 import { trimmed as str } from '../../core/jsonKit';
 
@@ -145,12 +149,22 @@ export function readWorld(input: WorldInput): World {
     if (!l.includes(parent)) l.push(parent);
     requires.set(child, l);
   };
+  /* 2026-12-26 — was ein Eintrag in anderen Welten verlangt (nur "up"; ein "down" nach aussen hält der Import an). */
+  const outside = new Map<string, string[]>();
+  const addOutside = (child: string, value: string): boolean => {
+    const ref = crossOf(value);
+    if (ref === null) return false;
+    const l = outside.get(child) ?? [];
+    if (!l.includes(crossText(ref))) l.push(crossText(ref));
+    outside.set(child, l);
+    return true;
+  };
   const dangling = new Map<string, { from: string; field: string; to: string }>();
   const partBoth = new Map<string, string>();
   const partUp = new Map<string, string[]>();
   for (const e of entries.values()) {
     for (const r of e.refs) {
-      if (r.to.startsWith('@@')) continue;
+      if (r.to.startsWith('@@')) { if (r.prerequisite === 'up') addOutside(e.id, r.to); continue; }
       const counted = r.prerequisite !== undefined || r.part !== undefined;
       if (counted && !entries.has(r.to)) {
         if (isPlace(e.id) || units.has(e.id) || r.part !== undefined) dangling.set(`${e.id}>${r.field}>${r.to}`, { from: e.id, field: r.field, to: r.to });
@@ -169,6 +183,7 @@ export function readWorld(input: WorldInput): World {
     }
   }
   for (const d of input.dependencies ?? []) {
+    if (entries.has(d.child) && addOutside(d.child, d.parent)) continue;
     if (!entries.has(d.parent) || !entries.has(d.child)) { dangling.set(`${d.child}>~>${d.parent}`, { from: d.child, field: '~', to: entries.has(d.parent) ? d.child : d.parent }); continue; }
     addReq(d.child, d.parent);
   }
@@ -196,8 +211,10 @@ export function readWorld(input: WorldInput): World {
 
   /* -- Voraussetzungen zwischen Orten: der nächste Ort; ein Block ohne Karten heisst „alle seine Teile" ----------------- */
   const placeIds = [...cardsOfEntry.keys()].sort(byCode);
+  const outerNeeds = new Map<string, readonly OuterRef[]>();
   const nearest = (id: string): string[] => {
     const out: string[] = [];
+    const far = [...(outside.get(id) ?? [])];
     const seen = new Set<string>([id]);
     const stack = [...(requires.get(id) ?? [])].reverse();
     while (stack.length > 0) {
@@ -209,8 +226,10 @@ export function readWorld(input: WorldInput): World {
       if (block !== undefined) { for (const p of block.parts) if (p !== id && !out.includes(p)) out.push(p); continue; }
       if (isPlace(t)) { if (!out.includes(t)) out.push(t); continue; }
       if (isQuestion(t)) continue;
+      far.push(...(outside.get(t) ?? []));
       for (const x of [...(requires.get(t) ?? [])].reverse()) stack.push(x);
     }
+    if (far.length > 0) outerNeeds.set(id, outerIn(far));
     return out;
   };
   const rawNeeds = new Map<string, string[]>();
@@ -305,7 +324,7 @@ export function readWorld(input: WorldInput): World {
       id, label: e.label, kind: e.kinds.find((k) => placeKinds.has(k)) ?? e.kinds[0] ?? '',
       cards: orderedCards(id),
       ...(blockOf.has(id) ? { block: blockOf.get(id)! } : {}),
-      needs: needs.get(id) ?? [], builds: builds.get(id) ?? [],
+      needs: needs.get(id) ?? [], ...(outerNeeds.has(id) ? { outer: outerNeeds.get(id)! } : {}), builds: builds.get(id) ?? [],
       ...(g === undefined ? {} : { group: g }),
       depth: depth.get(id) ?? 0
     });
@@ -321,7 +340,8 @@ export function readWorld(input: WorldInput): World {
     base,
     baseBits: (place) => bits.get(place),
     bitOrder: placeIds,
-    issues
+    issues,
+    ...(input.before === undefined ? {} : { before: input.before })
   };
 }
 

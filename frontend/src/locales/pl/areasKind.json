@@ -463,10 +463,10 @@
     "learnersAccess": "Dostęp uczących się do obszaru „{name}”…",
     "cantLetIn": "Do obszaru „{name}” nie możesz nikogo wpuścić — poproś tego, kto go prowadzi, albo wybierz bazę z obszaru, który prowadzisz.",
     "baseNotRemembered": "Serwer nie zapamiętał tej bazy przy kursie (potrzebna nowsza wersja) — kurs pokaże ją, dopóki jej moduł stoi na stronie głównej.",
-    "noRevisionYet": "Baza nie ma jeszcze powtórki — utwórz ją w Nauce (Powtórki), potem „Dodaj na stronę”.",
+    "noRevisionYet": "Baza nie ma jeszcze powtórki — utwórz ją w tej bazie (Ustawienia → Plany powtórek), potem „Dodaj na stronę”.",
     "revisionPlacedCourse": "Jej powtórka stoi na stronie głównej — odpowiedzi idą do kursu.",
-    "baseNoRevision": "Ta baza nie ma jeszcze powtórki — utwórz ją w Nauce (Powtórki).",
-    "withoutRevision": "{names} — bez powtórki. Utwórz ją w Nauce (Powtórki).",
+    "baseNoRevision": "Ta baza nie ma jeszcze powtórki — utwórz ją w tej bazie (Ustawienia → Plany powtórek).",
+    "withoutRevision": "{names} — bez powtórki. Utwórz ją w bazie (Ustawienia → Plany powtórek).",
     "notAdded": "Bez powtórki (nie dodano): {names}.",
     "mainPage": "Strona główna…",
     "closingFor": "Zamykanie obszaru „{name}” dla uczących się…"

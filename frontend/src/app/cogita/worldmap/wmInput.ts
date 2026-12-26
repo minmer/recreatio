@@ -14,6 +14,7 @@ import { fieldsOf, labelOf, valuesOf } from '../schema';
 import type { CogitaLibrary } from '../store';
 import { episodeBindingsOf, isEpisodeFlow } from '../story/storyCore';
 import type { ViewDoc } from '../views';
+import { readBefore } from '../worlds/cut/before';
 import type { WmCardInput, WmEntry, WmRef, WorldInput } from './wmTypes';
 
 /**
@@ -57,6 +58,8 @@ export function worldInputOf(lib: CogitaLibrary, cards: readonly Card[], opts: I
   if (had !== undefined && had.revision === lib.revision && had.cards === cards && had.key === key) return had.input;
   const look = lib.look;
   const entries: WmEntry[] = [];
+  /* 2026-12-26 — what an addition needs in its home, written as a plain id, binds like "@@home:…" (`CogitaLibrary.intoHome`). */
+  const into = lib.intoHome();
   for (const e of lib.entities()) {
     const refs: WmRef[] = [];
     for (const f of fieldsOf(e, look)) {
@@ -64,7 +67,7 @@ export function worldInputOf(lib: CogitaLibrary, cards: readonly Card[], opts: I
       for (const v of valuesOf(e, f)) {
         if (typeof v.value !== 'string' || v.value === '') continue;
         refs.push({
-          field: f.key, to: v.value,
+          field: f.key, to: into(v.value),
           ...(f.prerequisite === undefined ? {} : { prerequisite: f.prerequisite }),
           ...(f.part === undefined ? {} : { part: f.part }),
           ...(f.structure === undefined ? {} : { structure: f.structure }),
@@ -83,20 +86,24 @@ export function worldInputOf(lib: CogitaLibrary, cards: readonly Card[], opts: I
     const about = fromTemplate ? (c.entity === undefined ? [] : [c.entity]) : (c.about ?? []).filter((a) => a !== c.question);
     if (about.length === 0) continue;
     /* 2026-11-26 (Eigentümer) — eine Frage nur für den Unterricht (eine Abstimmung der Klasse) gehört in keinen Turm: weder in seine Läufe noch in seine Stufen. */
-    if (byId.get(c.question)?.use === 'lesson') continue;
+    /* 2026-12-26 — die Karten einer langen Liste (`"show"`) heissen `<Frage>:<Variante>`: gefragt ist immer die Frage selbst. */
+    const own = byId.get(c.question) ?? byId.get(c.question.split(':')[0]!);
+    if (own?.use === 'lesson') continue;
     wmCards.push({
       key: c.key, question: c.question, about, explain: c.explain,
-      ...(fromTemplate ? { fromTemplate: true } : { needs: (byId.get(c.question)?.refs ?? []).filter((r) => r.field === 'needs').map((r) => r.to) }),
+      ...(fromTemplate ? { fromTemplate: true } : { needs: (own?.refs ?? []).filter((r) => r.field === 'needs').map((r) => r.to) }),
       ...(c.core === true ? { core: true } : {})
     });
   }
   const questionKinds = ['question', ...lib.refKinds.filter((k) => k.system === 'question').map((k) => k.id)];
-  const input: WorldInput = {
+  const before = readBefore(lib.settingsEntry()?.data);
+  const input: WorldInput = lib.shapeWorld({
     entries, cards: wmCards, flows: flowsOf(lib, opts.flows),
     questionKinds: [...new Set(questionKinds)],
     ...(opts.placeKinds === undefined || opts.placeKinds.length === 0 ? {} : { placeKinds: opts.placeKinds }),
-    dependencies: lib.settings().dependencies.filter((d) => d.kind === 'prerequisite' && d.proposed !== true).map((d) => ({ parent: d.parent, child: d.child }))
-  };
+    dependencies: lib.settings().dependencies.filter((d) => d.kind === 'prerequisite' && d.proposed !== true).map((d) => ({ parent: d.parent, child: d.child })),
+    ...(before === null ? {} : { before })
+  });
   MEMO.set(lib.store, { revision: lib.revision, cards, key, input });
   return input;
 }

@@ -5,7 +5,7 @@
  * Without a browser (pure: `learnHere/nextTower.ts`, `ui/stage/stageModel.ts`, `routes.ts`, `pointsHere/{towerAddress,questionsHereModel}.ts`):
  *   P1 the rule: the first of the given towers that is not conquered, in their order (what is no tower is left out, a tower named twice
  *      counts once); all conquered → the one that has faded most (the map's own measure `guardianTone`; the same tone → the one whose
- *      level drops first; nothing expires → counts as fully held); none → null
+ *      falls first; no questions → counts as fully known); none → null
  *   P2 the address: the lasting tower address with the way back (`?z=`); the world reads the same tower from it (the way back does not
  *      leak into the trail); the way back is exactly the page it came from (its own query too); a second way back replaces the first
  *   P3 „In my questions": nodes of an index naming the tower in `about` (Temat / Dla kogo), nothing else, each once
@@ -50,7 +50,7 @@ const ok = (cond, name) => check(name, cond === true, true);
 /* -- The pure part --------------------------------------------------------------------------------------------------------- */
 await build({
   stdin: {
-    contents: `export { pickTower } from '${APP}cogita/learnHere/nextTower'; export { guardianTone } from '${APP}cogita/worldmap/model/challenge';
+    contents: `export { pickTower } from '${APP}cogita/learnHere/nextTower'; export { buildModel, buildModelWorld, guardianTone } from '${APP}cogita/worldmap/model';
 export { parsePath, viewPath } from '${APP}routes'; export { readWorldTrail, withBack, backOf } from '${APP}ui/stage/stageModel';
 export { towerHash } from '${APP}cogita/pointsHere/towerAddress'; export { questionsHere } from '${APP}cogita/pointsHere/questionsHereModel';
 export { cogitaPath } from '${APP}cogita/parts';`,
@@ -66,24 +66,29 @@ const NODE = '7a3e0c1d-2b4f-4c5a-8d6e-c00000000011';
 {
   const NOW = Date.UTC(2026, 11, 25, 12);
   const D = 86_400_000;
-  /** A tower state as the model gives it (only what the rule reads matters). */
-  const st = (id, conquered, heldSince, validUntil) => ({ id, level: conquered ? 3 : 1, levels: 3, conquered, share: conquered ? 1 : 0.3, own: 0, derived: 0, groups: 4, fresh: conquered ? 4 : 1, wrong: 0, met: true, peak: conquered ? 3 : 1, faded: false, validUntil, heldSince });
-  const S = new Map([
-    ['a', st('a', true, NOW - 1 * D, NOW + 9 * D)],          // tone 0.3 + 0.7·0.9   = 0.93
-    ['b', st('b', false, null, null)],
-    ['c', st('c', false, null, null)],
-    ['d', st('d', true, NOW - 10 * D, NOW + 2 * D)],         // tone 0.3 + 0.7·2/12  ≈ 0.4167
-    ['e', st('e', true, NOW - 4 * D, NOW + 0.8 * D)],        // tone 0.3 + 0.7·0.8/4.8 ≈ 0.4167, drops first
-    ['n', st('n', true, null, null)]                          // nothing expires: fully held
-  ]);
+  /* The model's own states (2026-12-26: knowness): towers of two questions, answered at different times; `n` has no questions. */
+  const H = D / 24;
+  const seenAt = { a: [[NOW - 4 * D, NOW - 1 * D], [NOW - 4 * D, NOW - 1 * D]], b: [[NOW - 1 * H], []], c: [[], []], d: [[NOW - 20 * D, NOW - 18 * D], [NOW - 20 * D, NOW - 18 * D]], e: [[NOW - 2 * H], [NOW - 2 * H]], n: [] };
+  const groupsOf = (id) => seenAt[id].map((_, i) => `g/${id}/${i}`);
+  const ids = Object.keys(seenAt);
+  const mw = M.buildModelWorld({ towers: ids.map((id) => ({ id, needs: [], groups: groupsOf(id) })), cardGroup: new Map(ids.flatMap(groupsOf).map((g) => [`c/${g}`, g])) });
+  const answers = ids.flatMap((id) => seenAt[id].flatMap((ts, i) => ts.map((at) => ({ key: `c/g/${id}/${i}`, group: `g/${id}/${i}`, at, correctness: 1, via: 'rev' }))));
+  const S = M.buildModel(mw, answers, NOW).towers;
   const of = (id) => S.get(id);
+  check('P1 the made-up towers: a, d, e, n are won, b (one of two known) and c are open', ids.map((id) => of(id).conquered), [true, false, false, true, true, true]);
   check('P1 the first not conquered, in the given order', M.pickTower(['a', 'b', 'c'], of, NOW), { id: 'b', done: 1, all: 3, why: 'open' });
   check('P1 the order is the given one (c before b)', M.pickTower(['a', 'c', 'b'], of, NOW)?.id, 'c');
   check('P1 what is no tower is left out; a tower named twice counts once', M.pickTower(['zzz', 'a', 'a', 'c'], of, NOW), { id: 'c', done: 1, all: 2, why: 'open' });
-  check('P1 the tones the map would draw (a, d, e)', [M.guardianTone(of('a'), NOW), M.guardianTone(of('d'), NOW), M.guardianTone(of('e'), NOW)].map((x) => Math.round(x * 1000) / 1000), [0.93, 0.417, 0.417]);
+  /* a: repeated after 3 days, a day ago → firm. d: interval 6 days, 18 days ago → √(10/28) = 0.598. e: 15 minutes, 2 hours ago → √(10/73) = 0.370;
+     the tone is (knowness − 0.1)/0.9 of what the win needs (three quarters, here with both questions the same). */
+  const toneFrom = (k) => Math.min(1, ((k - 0.1) / 0.9) / 0.75);
+  const three = (x) => Math.round(x * 1000) / 1000;
+  check('P1 the tones the map would draw (a, d, e)', ['a', 'd', 'e'].map((id) => three(M.guardianTone(of(id), NOW))), [1, three(toneFrom(Math.sqrt(10 / 28))), three(toneFrom(Math.sqrt(10 / 73)))]);
   check('P1 all conquered → the one that has faded most', M.pickTower(['a', 'd'], of, NOW), { id: 'd', done: 2, all: 2, why: 'faded' });
-  check('P1 the same tone → the one whose level drops first', M.pickTower(['a', 'd', 'e'], of, NOW), { id: 'e', done: 3, all: 3, why: 'faded' });
-  check('P1 nothing expires → fully held (another one is more faded)', M.pickTower(['n', 'a'], of, NOW)?.id, 'a');
+  check('P1 all conquered → the one that has faded most, wherever it stands', M.pickTower(['a', 'e', 'd'], of, NOW), { id: 'e', done: 3, all: 3, why: 'faded' });
+  const later = new Map([['x', { ...of('d'), id: 'x' }], ['y', { ...of('d'), id: 'y', fallsAt: of('d').fallsAt - 1 }]]);
+  check('P1 the same tone → the one that falls first', M.pickTower(['x', 'y'], (id) => later.get(id), NOW), { id: 'y', done: 2, all: 2, why: 'faded' });
+  check('P1 a tower without questions counts as fully known (another one is more faded)', M.pickTower(['n', 'd'], of, NOW)?.id, 'd');
   check('P1 all equally held → the first given', M.pickTower(['n', 'n'], of, NOW), { id: 'n', done: 1, all: 1, why: 'faded' });
   check('P1 none of them a tower → null', [M.pickTower([], of, NOW), M.pickTower(['zzz', 'yyy'], of, NOW)], [null, null]);
 

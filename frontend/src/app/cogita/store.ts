@@ -21,9 +21,10 @@
 
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { newId } from '../core/ids';
-import type { Entry, LibraryStore, PreparedSave, SaveInput } from '../library/libraryStore';
+import { emptySays, type Entry, type LibraryStore, type PreparedSave, type SaveInput } from '../library/libraryStore';
 import { entryTitle, KINDS as LIBRARY_KINDS, type Lookup as MarkupLookup } from '../library/libraryKinds';
 import { refsOf } from '../library/refIndex';
+import { statementOf } from '../library/circles';
 import { cardsOf, generatorProblem, questionCards, readTemplate, redrawCard, templatesFor, type Template } from './cards';
 import type { GenWorld } from './generator';
 import { blockMarkups, blockRefs, blocksKeyOf } from '../library/blocks';
@@ -44,6 +45,10 @@ import { readAreaSpacing, readAreaStack, spacingFor, type AreaSpacing, type Area
 import { readLevelsSetup, type LevelsSetup } from './worldmap/wmRuns';
 import { readDailyGoal } from './lessons';
 import { fieldDependencies, prerequisiteGraph, type PrerequisiteGraph } from './prerequisites';
+import { readGroups } from './worlds/groups';
+import type { WorldGroup } from './worlds/types';
+import type { JoinedParts } from './worlds/joined';
+import type { WorldInput } from './worldmap/wmTypes';
 import { labelOf, lookupOf, plainOf, refIndex, replaceRef, tellOf, valuesOf, fieldsOf, type Backlink, type Entity, type KindDef, type Lookup } from './schema';
 import { readRule, ruleMatches, type RuleGroup, type SelectContext } from './selection';
 import { readView } from './views';
@@ -117,6 +122,8 @@ export interface CogitaSettings {
   readonly handle?: string;
   /** 2026-11-05 (Prompt 24) — die anderen Bazy, auf die Verweise „@@name:…" hier zeigen (Name → Kennung); nie zusammengeführt. */
   readonly worlds: readonly WorldRef[];
+  /** 2026-12-26 — zu welchen Gruppen von Welten sie gehört (`worlds/groups.ts`); fehlt es: zu keiner. */
+  readonly groups?: readonly WorldGroup[];
   /**
    * 2026-11-15 — WOZU DIE BAZA DA IST: `work` — das Wissen eines Werks (Personen, Orte, Begriffe eines Buches im
    * Skryptorium, `scriptorium/work/`): die Nauka bietet sie nicht als Kurs an (auf Wunsch doch), die Wiedza drängt keine
@@ -130,6 +137,11 @@ export interface CogitaSettings {
    */
   readonly audience?: string;
   /**
+   * 2026-12-26 (COGITA-ORDER §4) — WAS DIESE WELT IST, in einem Satz für die Lernenden: er steht auf der Karte am Eingang der Welt
+   * (`learnNext/WorldCard.tsx`). Fehlt er: dort stehen die Zahlen (Gebiete, Türme).
+   */
+  readonly description?: string;
+  /**
    * 2026-12-04 — MITGEWUSST (`implied.ts`): ob richtige Antworten oben als Zeugnis für die Grundlagen zählen, mit Gewicht, Abfall
    * je Schritt, Schwelle, Stichprobe und der Gutschrift nach unten in der Einstufung. Fehlt es: wie bisher.
    */
@@ -138,6 +150,8 @@ export interface CogitaSettings {
 
 /** 2026-12-06 — wie lang der Text „für wen“ (`audience`) höchstens ist. */
 export const AUDIENCE_MAX = 4000;
+/** 2026-12-26 — und der Satz „was diese Welt ist“ (`description`). */
+export const DESCRIPTION_MAX = 300;
 
 /** 2026-11-15 — ist diese Baza das Wissen eines Werks (und kein Kurs)? */
 export const isWorkBase = (settings: Pick<CogitaSettings, 'purpose'>): boolean => settings.purpose === 'work';
@@ -158,10 +172,13 @@ export const readHandle = (raw: unknown): string | undefined => {
   return WORLD_HANDLE.test(h) ? h : undefined;
 };
 
+/** So viele andere Welten kennt eine Baza höchstens. */
+export const WORLDS_MAX = 40;
+
 export function readWorlds(raw: unknown): WorldRef[] {
   const out: WorldRef[] = [];
   for (const one of Array.isArray(raw) ? raw : []) {
-    if (typeof one !== 'object' || one === null || out.length >= 40) continue;
+    if (typeof one !== 'object' || one === null || out.length >= WORLDS_MAX) continue;
     const o = one as Record<string, unknown>;
     const id = typeof o.id === 'string' ? o.id.trim() : '';
     const handle = readHandle(o.handle);
@@ -193,6 +210,7 @@ export function readSettings(raw: unknown): CogitaSettings {
   const levelsSetup = readLevelsSetup(d.levelsSetup);
   const handle = readHandle(d.handle);
   const implied = readImplied(d.implied);
+  const groups = readGroups(d.groups);
   return {
     storageAreaId: str(d.storageAreaId) || undefined,
     contributionLibraryId: str(d.contributionLibraryId) || undefined,
@@ -210,8 +228,10 @@ export function readSettings(raw: unknown): CogitaSettings {
     ...(levelsSetup === undefined ? {} : { levelsSetup }),
     ...(handle === undefined ? {} : { handle }),
     worlds: readWorlds(d.worlds),
+    ...(groups.length === 0 ? {} : { groups }),
     ...(d.purpose === 'work' ? { purpose: 'work' as const } : {}),
     ...(str(d.audience).trim() === '' ? {} : { audience: str(d.audience).trim().slice(0, AUDIENCE_MAX) }),
+    ...(str(d.description).trim() === '' ? {} : { description: str(d.description).trim().slice(0, DESCRIPTION_MAX) }),
     ...(implied === undefined ? {} : { implied })
   };
 }
@@ -232,6 +252,8 @@ export interface SourceRef {
   readonly kind: SourceKind;
   /** Wie sie hiess, als sie dazukam — damit die Liste sie nennt, auch wenn sie gerade nicht lesbar ist. */
   readonly name: string;
+  /** 2026-12-26 — not written in the settings: the home of an addition (`library/circles.ts`), or a knowledge base the home itself draws from (`Source.lent`). */
+  readonly lent?: true;
 }
 
 /** Eine geöffnete Quelle: ihr Speicher (versiegelt unter ihrem eigenen Bereich), wie sie gebraucht wird, ihr Name. */
@@ -239,6 +261,11 @@ export interface Source {
   readonly store: LibraryStore;
   readonly kind: SourceKind;
   readonly name: string;
+  /**
+   * 2026-12-26 (documentation/COGITA-WORLDS.md, 4a) — only LENT to an addition: its kinds, templates, looks, drawings and laboratories
+   * hold here, and its entries can be pointed at; none of them is learned, listed or counted here — they are won in their own world.
+   */
+  readonly lent?: true;
 }
 
 /** Woher ein Eintrag kommt — aus dieser Baza wiedzy oder aus einer ihrer Quellen. */
@@ -269,6 +296,9 @@ export const BOOK_KINDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => 
 /** Was eine wiederverwendete Baza wiedzy mitbringt — Einstellungen, Widoki, Vorschläge und Arten (die kommen über das Schema) bleiben ihre. */
 /* 2026-12-11 (Schichten) — auch Odcinki, Arkusze, Zajęcia und Medien: ihre gebundenen Fragen kommen als Einträge mit. */
 const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'kit', 'episode', 'worksheet', 'classsession', 'media']);
+
+/** 2026-12-26 — what a base takes from a source that is only lent (`Source.lent`): what its own entries are made and shown with. */
+const LENT_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'look', 'rules', 'values', 'addform', 'graphic', 'kit', 'media']);
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 
@@ -375,6 +405,8 @@ interface Memo {
   backlinks: Map<string, Backlink[]> | null;
   /** 2026-10-25 — die eigenen Einträge nach ihrem Namen aus einem Import (`_ref`, dazu `_refs` zusammengeführter). */
   refs2: Map<string, Entry[]> | null;
+  /** 2026-12-26 — the same of the sources of kind `knowledge`, with the source each stands in (`namedInSource`). */
+  refs3: Map<string, { readonly entry: Entry; readonly source: Source }[]> | null;
   /** 2026-10-25 — die beantworteten Fragen (Aussagen, auf die eine Aussage zeigt oder unter denen ein Schritt liegt). */
   answered: Set<string> | null;
   search: Map<string, string> | null;
@@ -426,6 +458,14 @@ export class CogitaLibrary {
   get libraryId(): string { return this.store.libraryId; }
   get areaId(): string { return this.store.areaId; }
 
+  /** 2026-12-26 — a home and one addition shown as one world (`worlds/joined.ts`): the two bases; `undefined` for a base by itself. */
+  get parts(): JoinedParts | undefined { return undefined; }
+  /** The library a file lies in, and the base that made a card: this one, except in the joined view. */
+  fileOwner(ref: { readonly file: string; readonly library?: string }): string { return ref.library ?? this.libraryId; }
+  genWorldFor(_card: Card): GenWorld { return this.genWorld(); }
+  /** The last word on what the map reads (`worldmap/wmInput.ts`). */
+  shapeWorld(input: WorldInput): WorldInput { return input; }
+
   /** Steigt mit jeder Änderung — der eigenen und der jeder Quelle (alle steigen nur). */
   get revision(): number {
     return this.store.revision + this.round + this.sources.reduce((sum, s) => sum + s.store.revision, 0);
@@ -447,23 +487,25 @@ export class CogitaLibrary {
     const stamp = this.stamp();
     if (this.memo !== null && this.memo.stamp === stamp) return this.memo;
     const own = this.store.all();
-    const theirs = this.sources.filter((s) => s.kind === 'knowledge').flatMap((s) => s.store.all());
+    const theirs = this.sources.filter((s) => s.kind === 'knowledge' && s.lent !== true).flatMap((s) => s.store.all());
+    const lent = this.sources.filter((s) => s.kind === 'knowledge' && s.lent === true).flatMap((s) => s.store.all());
     const books = this.sources.filter((s) => s.kind === 'books' || s.kind === 'writing' || s.kind === 'liturgy').flatMap((s) => s.kind === 'liturgy' ? projectLiturgyEntries(s.store.all()) : s.store.all());
     const merged = new Set<string>();
-    for (const e of [...own, ...theirs]) if (e.kind === 'merge' && typeof e.data.from === 'string') merged.add(e.data.from);
+    for (const e of [...own, ...theirs, ...lent]) if (e.kind === 'merge' && typeof e.data.from === 'string') merged.add(e.data.from);
     /* Zuerst die Quellen, dann die eigenen: wer hier eine eingebaute Art ändert, gewinnt. */
     /* 2026-10-23 (Schritt 5) — die Rodzaje tekstów der Skryptoria, aus denen die Baza schöpft, sind Rodzaje wie andere (ihre Kennung). */
     const types = books.filter((e) => e.kind === 'texttype').map(textTypeKind);
-    const kinds = [...kindDefs([...theirs, ...own]), ...types];
+    const kinds = [...kindDefs([...lent, ...theirs, ...own]), ...types];
     const foreign = new Set([...BOOK_KINDS, ...types.map((k) => k.id)]);
     const entities = [...own, ...theirs].map(entityOf).filter((e): e is Entity => e !== null && !merged.has(e.id));
-    const refs = books.map(entityOf).filter((e): e is Entity => e !== null);
-    const added = new Set([...theirs, ...own].flatMap((e) => (e.kind === 'kind' && typeof e.data.builtin === 'string' ? [e.data.builtin] : [])));
+    const refs = [...books.map(entityOf), ...lent.map(entityOf).filter((e) => e !== null && !merged.has(e.id))].filter((e): e is Entity => e !== null);
+    const added = new Set([...lent, ...theirs, ...own].flatMap((e) => (e.kind === 'kind' && typeof e.data.builtin === 'string' ? [e.data.builtin] : [])));
     const byKind = new Map<string, Entity[]>();
     for (const e of entities) for (const k of e.kinds) { const list = byKind.get(k); if (list === undefined) byKind.set(k, [e]); else list.push(e); }
     const docs = new Map<DocKind, Entry[]>(DOC_KINDS.map((k) => [k, []]));
     for (const e of own) if (docs.has(e.kind as DocKind)) docs.get(e.kind as DocKind)!.push(e);
     for (const e of theirs) if (SHARED_DOCS.has(e.kind)) docs.get(e.kind as DocKind)!.push(e);
+    for (const e of lent) if (LENT_DOCS.has(e.kind)) docs.get(e.kind as DocKind)!.push(e);
     const origin = new Map<string, Origin>();
     const mark = (store: LibraryStore, name: string, kind: SourceKind, mine: boolean) => {
       const from: Origin = { libraryId: store.libraryId, areaId: store.areaId, name, own: mine, kind };
@@ -478,7 +520,7 @@ export class CogitaLibrary {
         wo es Einträge von ihnen gibt. Die Maschine kennt sie trotzdem (`look`).
       */
       stamp, kinds, contentKinds: kinds.filter((k) => !foreign.has(k.id) && (!isBaseKind(k.id) || byKind.has(k.id) || added.has(k.id))), entities, refs,
-      look: lookupOf(kinds, [...entities, ...refs]), byKind, docs, origin, backlinks: null, refs2: null, answered: null, search: null, refSearch: null, markup: null, materialKinds: null, foreign, links: null, deps: null
+      look: lookupOf(kinds, [...entities, ...refs]), byKind, docs, origin, backlinks: null, refs2: null, refs3: null, answered: null, search: null, refSearch: null, markup: null, materialKinds: null, foreign, links: null, deps: null
     };
     return this.memo;
   }
@@ -523,7 +565,7 @@ export class CogitaLibrary {
     const bare = ref.trim().replace(/^@/, '');
     if (bare === '') return undefined;
     if (this.kind(bare) !== undefined) return bare;
-    const lasting = this.byImportRef(bare, 'kind');
+    const lasting = this.namedAnywhere(bare, 'kind');
     if (lasting !== undefined) return lasting.id;
     const named = this.refKinds.find((k) => k.name.toLocaleLowerCase('pl-PL') === bare.toLocaleLowerCase('pl-PL'));
     return named?.id;
@@ -537,7 +579,7 @@ export class CogitaLibrary {
     const r = ref.trim();
     const name = r.startsWith('@') ? r.slice(1) : r;
     const list = this.docs('graphic');
-    const hit = list.find((e) => e.id === r) ?? (r.startsWith('@') ? this.byImportRef(name, 'graphic') : undefined)
+    const hit = list.find((e) => e.id === r) ?? (r.startsWith('@') ? this.namedAnywhere(name, 'graphic') : undefined)
       ?? list.find((e) => String(e.data.name ?? '').trim().toLowerCase() === name.toLowerCase());
     let d: unknown = hit?.data.drawing;
     if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
@@ -673,6 +715,47 @@ export class CogitaLibrary {
   }
 
   /**
+   * 2026-12-26 (documentation/COGITA-WORLDS.md, 4a) — A LASTING NAME THAT STANDS IN A SOURCE of kind `knowledge` (the home of an addition
+   * first), with that source. An import that would make a second kind or template of this name is refused with it ("lives in …").
+   */
+  namedInSource(ref: string, among?: 'entity' | DocKind): { readonly entry: Entry; readonly source: Source } | undefined {
+    const m = this.fresh();
+    if (m.refs3 === null) {
+      const map = new Map<string, { entry: Entry; source: Source }[]>();
+      for (const source of this.sources) {
+        if (source.kind !== 'knowledge') continue;
+        for (const entry of source.store.all()) for (const name of [entry.data._ref, ...(Array.isArray(entry.data._refs) ? entry.data._refs : [])]) {
+          if (typeof name !== 'string' || name === '') continue;
+          const list = map.get(name.toLowerCase());
+          if (list === undefined) map.set(name.toLowerCase(), [{ entry, source }]); else list.push({ entry, source });
+        }
+      }
+      m.refs3 = map;
+    }
+    const list = m.refs3.get(ref.replace(/^@/, '').toLowerCase()) ?? [];
+    return among === undefined ? list[0] : list.find((x) => (isDocKind(x.entry.kind) ? x.entry.kind : 'entity') === among);
+  }
+
+  /** The entry of a lasting name: here, else in a source of kind `knowledge`. `byImportRef` stays with the own entries — an import decides with it what is new. */
+  namedAnywhere(ref: string, among?: 'entity' | DocKind): Entry | undefined {
+    return this.byImportRef(ref, among) ?? this.namedInSource(ref, among)?.entry;
+  }
+
+  /** 2026-12-26 — the entry stands in the home of this addition (or in what the home draws from): it is pointed at, not learned here. */
+  isLent(id: string): boolean { return this.sources.some((s) => s.lent === true && s.store.own(id) !== undefined); }
+
+  /**
+   * 2026-12-26 — what an entry of an addition points at in its HOME, by a plain id (picked in an editor, or named "@…" in a file), is a
+   * reference into another world: "@@<home>:<id>", as the settings call the home. Everything else stays as it is.
+   */
+  intoHome(): (value: string) => string {
+    const home = statementOf(this.store)?.wider[0];
+    const there = home === undefined ? undefined : this.sources.find((s) => s.lent === true && s.store.libraryId === home)?.store;
+    const handle = there === undefined ? undefined : this.settings().worlds.find((w) => w.id === home)?.handle;
+    return there === undefined || handle === undefined ? (v) => v : (v) => (this.store.own(v) === undefined && there.own(v) !== undefined ? `@@${handle}:${v}` : v);
+  }
+
+  /**
    * 2026-10-25 — DIE BEANTWORTETEN FRAGEN dieser Baza, einmal je Stand gerechnet (statt für jede
    * Frage alles Lesbare durchzugehen): eine Aussage ist beantwortet, sobald eine andere Aussage auf
    * sie zeigt — auch ein Schritt, der in einer Struktur unter ihr liegt (`up`) —, oder sobald sie
@@ -731,7 +814,8 @@ export class CogitaLibrary {
     if (m.markup === null) {
       const look: MarkupLookup = {
         get: (id) => this.entry(id),
-        byKey: (key) => { const id = this.resolve(key); return id === undefined ? undefined : this.entry(id); },
+        /* 2026-12-26 — also a lasting name ("miejsca/kock"): a place link names its entry so (`library/placeLink.ts`). */
+        byKey: (key) => { const id = this.resolve(key) ?? this.namedAnywhere(key, 'entity')?.id; return id === undefined ? undefined : this.entry(id); },
         revision: this.revision,
         readable: () => [this.store, ...this.sources.map((s) => s.store)].flatMap((s) => s.all()),
         texts: (workId) => [this.store, ...this.sources.map((s) => s.store)].flatMap((s) => s.ownTexts(workId)),
@@ -857,7 +941,7 @@ export class CogitaLibrary {
     const add = (list: readonly DependencyEdge[]) => {
       for (const d of list) if (d.proposed !== true) out.set(`${d.parent}>${d.child}`, { parent: d.parent, child: d.child, kind: d.kind, impact: d.impact, ...(d.weight === undefined ? {} : { weight: d.weight }) });
     };
-    for (const s of this.sources) if (s.kind === 'knowledge') add(readSettings(s.store.all().find((e) => e.kind === 'settings')?.data).dependencies);
+    for (const s of this.sources) if (s.kind === 'knowledge' && s.lent !== true) add(readSettings(s.store.all().find((e) => e.kind === 'settings')?.data).dependencies);
     add(this.settings().dependencies);
     for (const d of fieldDependencies(m.entities, m.look)) if (!out.has(`${d.parent}>${d.child}`)) out.set(`${d.parent}>${d.child}`, d);
     const all = [...out.values()];
@@ -928,7 +1012,8 @@ export class CogitaLibrary {
    */
   sourcesLoaded(): boolean {
     const loaded = new Set(this.sources.map((s) => s.store.libraryId));
-    return this.settings().sources.every((s) => loaded.has(s.id));
+    const home = statementOf(this.store)?.wider[0];
+    return (home === undefined || loaded.has(home)) && this.settings().sources.every((s) => loaded.has(s.id));
   }
 
   /**
@@ -1051,7 +1136,7 @@ export class CogitaLibrary {
       rewritten += 1;
     }
     const data: Record<string, unknown> = { ...keep.data };
-    for (const [key, value] of Object.entries(drop.data)) if (data[key] === undefined || data[key] === '' || (Array.isArray(data[key]) && (data[key] as unknown[]).length === 0)) data[key] = value;
+    for (const [key, value] of Object.entries(drop.data)) if (data[key] === undefined || data[key] === '' || (Array.isArray(data[key]) && (data[key] as unknown[]).length === 0 && !emptySays(undefined, key, keep.data))) data[key] = value;
     const kinds = [...keep.kinds, ...drop.kinds.filter((k) => !keep.kinds.includes(k))];
     /* 2026-10-25 — die Namen aus einem Import gehen mit (`_refs`): derselbe Import danach ändert den Bleibenden, statt den Gelöschten neu anzulegen. */
     const names = (id: string): string[] => {
@@ -1094,8 +1179,9 @@ export class CogitaLibrary {
    * gibt Karten ihrer Einträge, mit Schlüsseln `szablon:wpis` wie sonst.
    * (Themen mit Odpowiedzi gaben bis 2026-10-23 eigene Karten — Themen gibt
    * es nicht mehr.) Je Stand der Speicher und Samen einmal gerechnet.
+   * 2026-12-26 — `quiet`: es eilt nicht (`worlds/run.ts`) — alle zehn Millisekunden kommt dran, was sonst wartet.
    */
-  cards(seed = ''): Promise<CardSet> {
+  cards(seed = '', o: { readonly quiet?: boolean } = {}): Promise<CardSet> {
     const revision = this.revision;
     if (this.cardMemo !== null && this.cardMemo.revision === revision && this.cardMemo.seed === seed) return this.cardMemo.made;
     /* 2026-11-03 — dieselbe Baza in einem neuen Bild (ein anderer Reiter und zurück): die Karten desselben Standes sind schon da. */
@@ -1113,7 +1199,10 @@ export class CogitaLibrary {
       /* 2026-11-03 — ein Generator (Pytanie oder Szablon) zieht Einträge dieser Baza, Arten auch beim bleibenden Namen. */
       const kindOf = (ref: string) => this.kindOf(ref);
       const world = this.genWorld();
+      let since = Date.now();
+      const breath = async () => { if (o.quiet === true && Date.now() - since >= 10) { await new Promise((go) => setTimeout(go, 0)); since = Date.now(); } };
       for (const entity of this.entities()) {
+        await breath();
         /* 2026-12-11 (Schichten) — eine gebundene Frage gibt keine Karten einer Vorlage: Karten aus Vorlagen sind immer Basis. */
         const boundQuestion = entity.kinds.includes('question') && isBoundScope(readScope(entity.data.scope));
         if (!boundQuestion) for (const template of templatesFor(entity, templates)) {
@@ -1131,8 +1220,10 @@ export class CogitaLibrary {
       }
       const material = (kind: string) => this.material(kind);
       const foreign = this.fresh().foreign;
+      /* 2026-12-26 — a template that is only lent makes cards of the addition's own entries; what it asks of the books is asked in the home. */
+      const forBooks = templates.filter((t) => !this.isLent(t.id));
       for (const entity of this.fresh().refs) {
-        for (const template of templatesFor(entity, templates).filter((t) => t.kinds.some((k) => foreign.has(k) && entity.kinds.includes(k)))) {
+        for (const template of templatesFor(entity, forBooks).filter((t) => t.kinds.some((k) => foreign.has(k) && entity.kinds.includes(k)))) {
           const done = await cardsOf(template, { look, entity, pool: material, seed, kindOf, ...(this.python === undefined ? {} : { python: this.python }) });
           cards.push(...done.cards);
           if (done.problems.length > 0) problems.set(template.id, [...(problems.get(template.id) ?? []), ...done.problems]);
@@ -1196,7 +1287,7 @@ export function linkedOf(entity: Entity, look: Lookup): string[] {
   for (const field of fieldsOf(entity, look)) {
     /* 2026-10-25 — eine Verbindung der Struktur (`structure`) ist keine Abhängigkeit des Inhalts: ändert sich der Schritt darüber, ist dieser nicht zu prüfen. */
     if (field.type === 'ref' && field.structure === undefined) for (const v of valuesOf(entity, field)) if (typeof v.value === 'string') out.add(v.value);
-    if (field.type === 'markup') for (const v of valuesOf(entity, field)) if (typeof v.value === 'string') for (const m of v.value.matchAll(/\[\[[^\]|]+\|@([^\]]+)\]\]/g)) out.add(m[1].trim());
+    if (field.type === 'markup') for (const v of valuesOf(entity, field)) if (typeof v.value === 'string') for (const m of v.value.matchAll(/\[\[[^\]|]+\|(?:map:\s*)?@([^\]]+)\]\]/g)) out.add(m[1].trim());
   }
   const blocks = entityBlocks(entity, look);
   for (const r of blockRefs(blocks)) out.add(r.ref);

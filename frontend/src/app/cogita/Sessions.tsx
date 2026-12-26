@@ -25,7 +25,8 @@ import { newId } from '../core/ids';
 import { fmtDate, rich, useT } from '../core/i18n';
 import { AnswerInput, answerText, Verdict } from './CardFace';
 import { checkCard } from './cards';
-import { screenOrder, type Card } from './cardBasics';
+import { NONE_OF_THESE } from './check';
+import type { Card } from './cardBasics';
 import { contentOfLibrary, FlowPlayer } from './FlowPlayer';
 import { readGame, startGame } from './game';
 import { GameHost, GamePlay } from './GamePanel';
@@ -45,17 +46,21 @@ import { UnitHost } from './unit/UnitHost';
 import { UnitPlay } from './unit/UnitPlay';
 import { UnitScreen } from './unit/UnitScreen';
 import { unitConfigOf } from './unit/unitSession';
-import { readAssignConfig } from './lesson/lessonTally';
+import { LessonDesk, LessonStart } from './lesson/desk/LessonDesk';
+import { readAssignConfig, readLessonConfig } from './lesson/lessonTally';
+import { inVoteOrder, optionOfLetter, orderToSend } from './lesson/letters';
 import { holderOfMe, useLearner } from './holders';
 import { creditOf, describeRules, onAllAnswered, onFirstAnswer, questionRules, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
 import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
+import { hashQuery } from '../routes';
 import { CogitaContext, CogitaProvider, useAsync, useBusy, useCtx } from './ui';
 import { askText } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 import { FollowScreen } from './follow/FollowScreen';
+import { FOLLOW_LEAD, followTab } from './follow/followHost';
 import { followNow } from './follow/followModel';
 import { myClasses } from './classes/classes';
 import type { ClassOf } from './classes/classModel';
@@ -63,6 +68,8 @@ import { ClassRoster, sessionRosterFacts } from './classes/ClassRoster';
 import { NewSessionPanel } from './SessionForm';
 
 const NO_SENT: ReadonlyMap<number, unknown> = new Map();
+/** Bis zu dieser Breite des Fensters führt man eine Stunde am Pult (`lesson/desk/`). */
+const DESK_WIDTH = 900;
 const IN_ROOM = { room: true } as const;
 const NOT_IN_ROOM = {} as const;
 
@@ -72,13 +79,14 @@ const PromptLine = ({ card }: { card: Card | undefined }) => <TexText text={card
 /* -- Was in den Ereignissen steht ----------------------------------------------------------- */
 
 interface Config { readonly title: string; readonly total: number; readonly rules: LiveRules; readonly revisionId?: string; readonly flowId?: string; readonly view?: string }
-interface Question { readonly index: number; readonly total: number; readonly card: Card; readonly startedAt: number; readonly deadline: number | null }
+/** `order`: in welcher Folge die Möglichkeiten auf der Leinwand stehen; `letter`: geantwortet mit dem Buchstaben der Leinwand (`lesson/letters.ts`). */
+interface Question { readonly index: number; readonly total: number; readonly card: Card; readonly startedAt: number; readonly deadline: number | null; readonly order?: readonly number[] }
 interface Reveal { readonly index: number; readonly card: Card; readonly answered: number; readonly correct: number; readonly scores: readonly Score[]; readonly teams: readonly { team: string; total: number }[] }
 interface Score { readonly participant: string; readonly name: string; readonly team: string | null; readonly total: number; readonly last: Points | null }
 /** Die offene Hälfte einer Frage (`slot`): welche Art, wie viele Wahlen — ohne Schlüssel lesbar. */
 interface Slot { readonly index: number; readonly form: string; readonly count: number }
 interface Join { readonly participant: string; readonly name: string; readonly team: string | null; readonly device: string }
-interface Answer { readonly participant: string; readonly device: string; readonly index: number; readonly given: unknown; readonly at: number; readonly step?: string; readonly correctness?: number; readonly attempt?: number }
+interface Answer { readonly participant: string; readonly device: string; readonly index: number; readonly given: unknown; readonly at: number; readonly letter?: true; readonly step?: string; readonly correctness?: number; readonly attempt?: number }
 
 const last = lastOf;
 
@@ -108,7 +116,9 @@ function ToContest({ id, rest }: { id: string; rest: readonly string[] }) {
 export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...tail: string[]) => void }) {
   const t = useT();
   const { lib, writes, me } = useCtx();
-  const [rows, setRows] = useState<readonly SessionRow[] | null>(null);
+  const [all, setAll] = useState<readonly SessionRow[] | null>(null);
+  /* 2026-11-22 (I11) — gespeicherte Planungen sind keine Sitzungen zum Mitmachen: sie stehen unter „Klasy" (`LessonPlanner.tsx`). */
+  const rows = useMemo(() => all?.filter((s) => !isPlanSession(s)) ?? null, [all]);
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const [tick, setTick] = useState(0);
   /* 2026-12-06 — die Klassen, die ich mit dieser Baza führe: eine Sitzung für eine Klasse liegt in ihrem Bereich (`classes/ClassSessions.tsx`). */
@@ -124,8 +134,7 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
     let alive = true;
     void loadSessions(undefined, lib.libraryId).then(async (r) => {
       if (!alive) return;
-      /* 2026-11-22 (I11) — gespeicherte Planungen sind keine Sitzungen zum Mitmachen: sie stehen unter „Klasy" (`LessonPlanner.tsx`). */
-      setRows(r.sessions.filter((s) => !isPlanSession(s)));
+      setAll(r.sessions);
       if (me === null) return;
       const names = new Map<string, string>();
       for (const s of r.sessions) {
@@ -136,12 +145,17 @@ export function SessionsTab({ trail, go }: { trail: readonly string[]; go: (...t
         } catch { /* ohne Namen */ }
       }
       if (alive) setTitles(names);
-    }, () => { if (alive) setRows([]); });
+    }, () => { if (alive) setAll([]); });
     return () => { alive = false; };
   }, [lib.libraryId, me, tick]);
 
   const open = trail[0];
-  const chosen = rows?.find((r) => r.sessionId === open);
+  /* 2026-12-26 — unter allen: eine halbwegs angehaltene Stunde einer Klasse sieht für den Dienst wie eine Planung aus (`SessionHost` schickt eine Planung zurück). */
+  const chosen = all?.find((r) => r.sessionId === open);
+  /* 2026-12-26 — eine eben begonnene Stunde (`startClassLesson`) steht noch nicht in der geladenen Liste: einmal neu laden, erst dann ist sie „nicht da". */
+  const asked = useRef<string | null>(null);
+  const absent = open !== undefined && open !== 'klasa' && all !== null && chosen === undefined;
+  useEffect(() => { if (absent && asked.current !== open) { asked.current = open; setAll(null); setTick((n) => n + 1); } }, [absent, open]);
   /*
     2026-12-07 — Zawody haben ihr eigenes Pult (`contest/ContestHost.tsx`). Kommt man über „Sesje" (Liste, Link, anderes Gerät) hinein,
     sah man nur die allgemeine Sitzung ohne Aufdecken/Weiter — also dorthin, wo der Wettbewerb geführt wird.
@@ -216,6 +230,16 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
   /* 2026-11-24 (Tryb prowadzony) — eine Folge-Stunde: die Leinwand (und diese Seite) zeigen, was die Klasse sieht. */
   const followCfg = session.kind === 'lesson' ? followNow(opened).config : null;
   const config = last(bodies<Config>(opened, 'config'))?.body ?? null;
+  /*
+    2026-12-26 (COGITA-ORDER F3) — EINE STUNDE MIT TEILEN führt die Lehrkraft am Pult (`lesson/desk/`): auf dem Handy, oder mit `?desk`;
+    am Computer die breite Ansicht. Auch die Stunde einer Klasse (eine Folge-Stunde, deren `config` Teile trägt).
+  */
+  const lessonCfg = session.kind === 'lesson' && unit === null ? readLessonConfig(config) : null;
+  const [desk, setDesk] = useState(() => hashQuery().has('desk') || window.innerWidth < DESK_WIDTH);
+  const row = fresh ?? session;
+  /* Eine Planung (ohne Code, angehalten, nie gestartet) führt niemand von hier: zurück zur Liste. */
+  const isPlan = isPlanSession(row) && lessonCfg !== null && lessonCfg.follow !== true;
+  useEffect(() => { if (isPlan) onBack(); }, [isPlan]); // eslint-disable-line react-hooks/exhaustive-deps
   const epoch = Math.max(0, ...keys.keys());
   const key = keys.get(epoch);
 
@@ -237,6 +261,14 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     await postEvents(session.sessionId, [{ eventId: newId(), kind: LEAD_KIND, epoch, plain: JSON.stringify({ tab: hostTab(), at: Date.now() }) }]);
     poke();
   }, [epoch, session.sessionId, poke]);
+  /* 2026-12-26 — die Stunde einer Klasse hat den Anspruch der Folge-Stunde (`follow-lead`): das Pult, die Karte und jeder andere Tab sehen denselben. */
+  const inClass = lessonCfg?.follow === true;
+  const claimClass = useCallback(async () => {
+    await postEvents(session.sessionId, [{ eventId: newId(), kind: FOLLOW_LEAD, epoch, plain: JSON.stringify({ tab: followTab, at: Date.now() }) }]);
+    poke();
+  }, [epoch, session.sessionId, poke]);
+  const classLead = inClass ? last(raw.filter((e) => e.kind === FOLLOW_LEAD && e.plain !== null)) : undefined;
+  const leadsLesson = !inClass ? leadsHere(raw, hostTab(), screen) : classLead === undefined || (() => { try { return (JSON.parse(classLead.plain!) as { tab?: unknown }).tab === followTab; } catch { return true; } })();
 
   /*
     2026-12-23 (§14.6) — DIE ZEILE, WIE DER GASTGEBER SIE SIEHT: nach „Zakończ link"/„Nowy link" (hier oder auf einem anderen Gerät)
@@ -287,6 +319,23 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     </div>
   );
 
+  const roster = klass !== null && !screen ? <ClassRoster klass={klass} live={session.kind === 'live'} facts={sessionRosterFacts(session.kind, opened, pulse)} /> : null;
+  if (isPlan) return <Loading />;
+  if (lessonCfg !== null && !screen && desk) {
+    return (
+      <LessonDesk session={row} title={lessonCfg.title !== '' ? lessonCfg.title : title} opened={opened} slots={plains<Slot>(raw, 'slot')} send={send} ready={ready && key !== undefined} leading={leadsLesson} onLead={inClass ? claimClass : claimLead}
+        onBack={onBack} screenHref={href('sesje', session.sessionId, 'ekran')} onWide={() => setDesk(false)}
+        {...(shownCode === null && link === null ? {} : { join: (
+          <>
+            {shownCode !== null && <p><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span> <strong className="cg-live-code">{shownCode}</strong></p>}
+            {link !== null && <><div className="cg-qr"><QrCode value={link} size={200} /></div><button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></>}
+          </>
+        ) })}
+        {...(roster === null ? {} : { who: roster })} />
+    );
+  }
+  const waits = lessonCfg !== null && !screen && row.state === 'paused';
+
   return (
     /* 2026-11-22 (Homer) — die Leinwand („…/ekran") füllt den ganzen Bildschirm: ohne Leiste, Kopf und Reiter des Arbeitsbereichs. */
     <div className={screen ? 'cg-live cg-projector' : 'cg-live'} data-projector={screen ? '' : undefined}>
@@ -303,12 +352,16 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       {!screen && session.state !== 'closed' && session.state !== 'finished' && <PlanInCalendar session={linkRow} title={title} link={link} />}
       {problem !== null && !screen && <p className="wk-warn">{problem}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {klass !== null && !screen && <ClassRoster klass={klass} live={session.kind === 'live'} facts={sessionRosterFacts(session.kind, opened, pulse)} />}
+      {roster}
+      {lessonCfg !== null && !screen && <p><button type="button" className="wk-btn wk-btn-line" onClick={() => setDesk(true)} data-lesson-desk-open="">{t('cogitaDesk.desk.open')}</button></p>}
+      {/* 2026-12-26 — halbwegs angehalten: nichts geht hinaus, bis die Lehrkraft weitermacht. */}
+      {waits && <LessonStart state="paused" at={last(bodies<{ title?: unknown }>(opened, 'step').map((s) => (typeof s.body.title === 'string' ? s.body.title : ''))) ?? ''} busy={busy || !ready} onStart={() => void run(() => setSessionState(session.sessionId, 'running'))} />}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} raw={raw} ready={ready} post={post} claimLead={claimLead} screen={screen} />
-        : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
+        : waits ? null
+        : followCfg !== null && (screen || lessonCfg === null) ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
         : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={shownCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
-        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsHere(raw, hostTab(), screen)} onLead={claimLead} />)
+        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsLesson} onLead={inClass ? claimClass : claimLead} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />
         : <ResultsTable session={session} opened={opened} config={config} />}
@@ -478,7 +531,8 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
   /* Die ganze Karte der jetzigen Frage — nach dem Schlüssel, den die Frage trägt (der Strom trägt sie ohne Antwort). */
   const cardNow: Card | undefined = current === null ? undefined : planned?.all.get(current.card.key) ?? cards?.[current.index];
   const revealed = current !== null && reveals.some((r) => r.index === current.index);
-  const answers = current === null ? [] : bodies<Answer>(opened, 'answer').map((a) => a.body).filter((a) => a.index === current.index && allowed(a));
+  const answers = current === null ? [] : bodies<Answer>(opened, 'answer').map((a) => a.body).filter((a) => a.index === current.index && allowed(a))
+    .map((a) => (a.letter === true ? { ...a, given: optionOfLetter(a.given, true, cardNow, current.order) } : a));
   const firstPer = new Map<string, Answer>();
   for (const a of answers) if (!firstPer.has(a.participant)) firstPer.set(a.participant, a);
   const lastScores = last(reveals)?.scores ?? [];
@@ -526,7 +580,7 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
     if (session.state === 'lobby') await setSessionState(session.sessionId, 'running');
     const card = cards[index];
     const round = questionRules(rules, card).roundTimer;
-    await post('question', { index, total: cards.length, card: stripCard(card), startedAt: Date.now(), deadline: round.enabled ? Date.now() + Math.round(round.seconds * 1000) : null } satisfies Question,
+    await post('question', { index, total: cards.length, card: stripCard(card), startedAt: Date.now(), deadline: round.enabled ? Date.now() + Math.round(round.seconds * 1000) : null, ...orderToSend(card) } satisfies Question,
       { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 });
   });
 
@@ -636,7 +690,10 @@ function Screen({ config, current, reveal, answered, joined, left, finished, sco
       <span className="cg-muted">{t('cogitaViewsStats.sess.questionOf', { n: current.index + 1, total: current.total })}</span>
       <div className="cg-prompt"><PromptLine card={current.card} /></div>
       {(a.form === 'one' || a.form === 'many') && (
-        <div className="cg-live-buttons">{screenOrder(current.card).map((i) => ({ o: a.options[i]!, i })).map(({ o, i }) => <button key={i} type="button" className={reveal !== null && reveal.card.answer.form === a.form && (reveal.card.answer.form === 'one' ? reveal.card.answer.correct === i : reveal.card.answer.form === 'many' && reveal.card.answer.correct.includes(i)) ? 'is-on' : ''}><TexText text={o} /></button>)}</div>
+        <div className="cg-live-buttons">
+          {inVoteOrder(current.card, current.order, a.options.map((o, i) => ({ o, i }))).map(({ o, i }) => <button key={i} type="button" className={reveal !== null && reveal.card.answer.form === a.form && (reveal.card.answer.form === 'one' ? reveal.card.answer.correct === i : reveal.card.answer.form === 'many' && reveal.card.answer.correct.includes(i)) ? 'is-on' : ''}><TexText text={o} /></button>)}
+          {a.form === 'many' && <button type="button" data-live-none="" className={`cg-live-none${reveal !== null && reveal.card.answer.form === 'many' && reveal.card.answer.correct.length === 0 ? ' is-on' : ''}`}>{t('cogitaLearn.choice.none')}</button>}
+        </div>
       )}
       {reveal === null ? <span className="cg-timer">{left === null ? `${answered}/${joined}` : `${left} s · ${answered}/${joined}`}</span>
         : (
@@ -718,14 +775,23 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   const seal = async (eventId: string, body: unknown): Promise<{ sealed: string; epoch: number }> => {
     if (intake !== null) return { sealed: await sealForIntake(intake, eventId, body), epoch: 0 };
     if (key !== undefined) return { sealed: await sealForSession(key, eventId, body), epoch };
+    /* 2026-12-26 — wer schneller tippt, als der Briefkasten des Bereichs lädt: auf ihn warten, nicht scheitern. */
+    const box = await intakeOf(session.areaId);
+    if (box !== null) return { sealed: await sealForIntake(box, eventId, body), epoch: 0 };
     throw new Error(t('cogitaViewsStats.sess.cannotOpen'));
   };
-  const send = (kind: 'join' | 'answer' | 'progress' | 'help' | 'prompt', body: unknown) => run(async () => {
-    const eventId = newId();
-    const s = await seal(eventId, body);
-    await postEvents(session.sessionId, [{ eventId, kind, epoch: s.epoch, sealed: s.sealed }], cred);
-    poke();
-  });
+  /** Sagt, ob es angekommen ist (`run` zeigt den Fehler und wirft ihn nicht weiter). */
+  const send = async (kind: 'join' | 'answer' | 'progress' | 'help' | 'prompt', body: unknown): Promise<boolean> => {
+    let arrived = false;
+    await run(async () => {
+      const eventId = newId();
+      const s = await seal(eventId, body);
+      await postEvents(session.sessionId, [{ eventId, kind, epoch: s.epoch, sealed: s.sealed }], cred);
+      arrived = true;
+      poke();
+    });
+    return arrived;
+  };
 
   const config = last(bodies<Config>(opened, 'config'))?.body ?? null;
   const meta = last(raw.filter((e) => e.kind === 'meta' && e.plain !== null).map((e): { flow?: string | null; library?: string; revision?: string | null } => { try { return JSON.parse(e.plain!) as { flow?: string | null; library?: string; revision?: string | null }; } catch { return {}; } })) ?? null;
@@ -762,12 +828,12 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   if (unit !== null && (joined || unitJoined)) {
     return <UnitPlay session={fresh ?? session} config={unit} opened={opened} cred={cred} seal={intake !== null || key !== undefined ? seal : null} participant={participant} learner={learner ?? null}
       slots={plains<Slot>(raw, 'slot')} sent={sent}
-      onVote={(i, given2) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, at: Date.now() } satisfies Answer); }} />;
+      onVote={(i, given2, letter) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, ...(letter === true ? { letter } : {}), at: Date.now() } satisfies Answer); }} />;
   }
 
   if (!joined) {
     return (
-      <form className="wk-form cg" onSubmit={(e) => { e.preventDefault(); void send('join', { participant, name: name.trim() || t('cogitaViewsStats.sess.participant'), team: team.trim() || null, device } satisfies Join).then(() => setJoined(true)); }}>
+      <form className="wk-form cg" onSubmit={(e) => { e.preventDefault(); void send('join', { participant, name: name.trim() || t('cogitaViewsStats.sess.participant'), team: team.trim() || null, device } satisfies Join).then((arrived) => { if (arrived) setJoined(true); }); }}>
         <h2 className="wk-h2">{title}</h2>
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.yourName')}</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} /></label>
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.team')}</span><input value={team} onChange={(e) => setTeam(e.target.value)} maxLength={40} /></label>
@@ -781,7 +847,7 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
   if (session.kind === 'lesson') {
     if (finished) return <div className="cg-live-screen"><h2>{t('cogitaViewsStats.sess.theEnd')}</h2></div>;
     return <LessonPlay sessionId={session.sessionId} opened={opened} slots={plains<Slot>(raw, 'slot')} learner={learner ?? null} sent={sent}
-      onVote={(i, given2) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, at: Date.now() } satisfies Answer); }} />;
+      onVote={(i, given2, letter) => { setSent((m) => new Map(m).set(i, given2)); void send('answer', { participant, device, index: i, given: given2, ...(letter === true ? { letter } : {}), at: Date.now() } satisfies Answer); }} />;
   }
 
   if (session.kind === 'story' || session.kind === 'game') {
@@ -824,10 +890,13 @@ export function SessionPlay({ session, title, cred, keys, participant, name: giv
       {current === null && slot !== null && reveal === null && !answered && (
         <div className="cg-live-buttons">
           {Array.from({ length: slot.form === 'truefalse' ? 2 : Math.max(1, slot.count) }, (_, i) => (
-            <button key={i} type="button" onClick={() => { const v = slot.form === 'truefalse' ? i === 0 : i; setSent((m) => new Map(m).set(index, v)); void send('answer', { participant, device, index, given: v, at: Date.now() } satisfies Answer); }}>
+            <button key={i} type="button" onClick={() => { const v = slot.form === 'truefalse' ? i === 0 : slot.form === 'many' ? [i] : i; setSent((m) => new Map(m).set(index, v)); void send('answer', { participant, device, index, given: v, ...(slot.form === 'one' || slot.form === 'many' ? { letter: true as const } : {}), at: Date.now() } satisfies Answer); }}>
               {slot.form === 'truefalse' ? (i === 0 ? t('cogitaViewsStats.sess.true') : t('cogitaViewsStats.sess.false')) : String.fromCharCode(65 + i)}
             </button>
           ))}
+          {slot.form === 'many' && (
+            <button type="button" className="cg-live-none" data-live-none="" onClick={() => { const v = [NONE_OF_THESE]; setSent((m) => new Map(m).set(index, v)); void send('answer', { participant, device, index, given: v, at: Date.now() } satisfies Answer); }}>{t('cogitaLearn.choice.none')}</button>
+          )}
         </div>
       )}
       {answered && reveal === null && <p className="cg-muted">{t('cogitaViewsStats.sess.sent')}</p>}

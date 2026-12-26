@@ -26,6 +26,7 @@
     "overlap": "\"overlap\" is true (pieces of different categories may lie over each other) or false",
     "options": "\"options\" names the tools offered per kind of thing: {things}",
     "optionsOf": "options: no kind of thing \"{thing}\" — known: {things}",
+    "mutual": "\"{id}\": \"mutual\" is true (the link joins equals and has no arrow) or false",
     "optionsList": "\"{id}\": \"options\" is a list of tool names",
     "words": "layer \"{id}\": the expression does not work — {error}",
     "wordsReads": "layer \"{id}\" reads \"{name}\" — a layer sees one word as \"it\""
@@ -46,6 +47,7 @@
   "kinds": "Links",
   "layers": "Layers",
   "links": "Your links",
+  "restsOn": "“{a}” rests on “{b}”",
   "unlink": "Remove link {n}",
   "chosen": "Chosen segment",
   "words": {

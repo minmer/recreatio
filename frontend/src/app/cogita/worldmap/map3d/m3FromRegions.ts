@@ -24,6 +24,7 @@ import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
 import { guardiansOf, storyRegion } from './m3Guardians';
 import { heldOfPlace } from './m3Banner';
+import { knowTurns } from './m3Circle';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { HUB_SAT, SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
@@ -384,7 +385,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
       /* 2026-12-25 (the conquered look): how well it is held — its banner's colour (`m3Banner.ts`). */
-      ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p) } : {}),
+      ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p), ...(layer.circles?.has(p.id) === true ? { circle: knowTurns(layer.circles.get(p.id)!) } : {}) } : {}),
       attackable: layer.attackable.has(p.id), pick: layer.pickTowers?.has(p.id) === true, namePrio: prio,
       ...(station ? { light: lightOf(p.conquered, p.due || layer.owner?.(p.id) === 'contested', p.sat) } : {})
     });

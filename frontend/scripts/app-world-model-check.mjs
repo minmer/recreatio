@@ -2,16 +2,16 @@
  * 2026-12-18 — THE WORLD MODEL (`src/app/cogita/worldmap/model/`, spec Part B and the Part D rows for the engine), on synthetic
  * worlds only (hand-made towers, `wmFixtures.ts` generatedWorld with the regions view's nested regions):
  *   1. evidence: sources from `via`; own path does not count (but starts the clock); other towers' paths count; class votes and
- *      class-only questions never count; tries / first try; wrong voids; freshness = due (floor 0) or the floor; derived weight lower.
- *      2026-12-24 (guardians order §5): sampling and derived evidence only from answers before the learner's cut-over
- *      (`legacyUntil`) — towers won stay won; new answers never sample and never derive (checked both ways)
- *   2. towers: level from fresh evidence (75 % / 90 %), conquered, validUntil, fading → faded, peak
- *   3. incremental recompute: one answer touches only its tower (+ its direct prerequisites when its own evidence changed) and the
- *      regions above (counted); the incremental state equals a full rebuild; `advance` touches only towers past validUntil
+ *      class-only questions never count; an arena answer always counts; tries; a wrong answer is 0 (2026-12-26: knowness is the one
+ *      measure, `evidence.ts`; the state machine itself is checked in scripts/app-wm-measure-check.mjs). Samples and derived towers only
+ *      in what the old rules had won before the learner's day of the change (`legacy.ts`), never from new answers (checked both ways)
+ *   2. towers: level from the groups known at once (75 % / 90 %), won, warnsAt, fallsAt, warns → fallen; the circle; the tone
+ *   3. incremental recompute: one answer touches only its tower and the regions above (counted); the incremental state equals a full
+ *      rebuild; `advance` touches only the towers whose `nextAt` has passed
  *   4. ranks at 24 / 25 / 59 / 60 / 89 / 90 %, with and without a laboratory; core towers; grace period of a wobbling rank
  *   5./6. (the attack and the battle, `attack.ts`) — removed 2026-12-24: the challenge of the guardians replaces them
  *      (`challenge.ts`, checked in scripts/app-wm-challenge-check.mjs). Here only how it meets the model: every region at every
- *      level can be challenged (§9), and a tower won by a challenge fades like any other (§9b)
+ *      level can be challenged (§9), and a tower won by a challenge warns and falls like any other (§9b)
  *   7. situations ≤ 3, one per kind, consistent with the region state, deterministic; training ordered foundation first
  *   8. settings reader (defaults, problems, refs); a laboratory's needed towers and question groups (`fortressOf`: the code
  *      keeps its old name, WB-RUIN-2); traps; friendly streak; the adapter from the world
@@ -74,7 +74,8 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
   const ctx = { pathTargets: new Map([['f/a', new Set(['A'])], ['f/b', new Set(['B'])]]), isVote: (v) => v === 'lesson-1', isTask: (v) => v === 'task-1', classOnly: (k) => k === 'c/vote' };
   const src = (via, key = 'c/g/A/0') => M.sourceOf({ key, via }, ['A'], ctx);
   check('source: via → source', [undefined, '', 'rev-uuid', 'placement', 'attack:r:1', 'battle:t:1', 'run:x', 'fortress:l:1', 'episode:e', 'worksheet:w', 'class:c', 'podglad', 'f/a', 'f/b', 'lesson-1', 'task-1', M.VIA.challenge('run 1'), M.VIA.talk('story', 'talk-1')].map((v) => src(v)),
-    ['review', 'review', 'review', 'placement', 'attack', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'ignore', 'own', 'path', 'vote', 'task', 'trial', 'helper']);
+    ['review', 'review', 'review', 'placement', 'attack', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'ignore', 'own', 'path', 'vote', 'task', 'challenge', 'helper']);
+  check('source: which of them count for the towers (all but own path, votes, the preview)', ['review', 'attack', 'placement', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'task', 'path', 'challenge', 'own', 'vote', 'ignore'].filter((x) => !M.COUNTING.has(x)), ['own', 'vote', 'ignore']);
   check('source: a class-only question is a vote, whatever its via', src('rev', 'c/vote'), 'vote');
 }
 {
@@ -82,74 +83,77 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
   const mw = hand([['A', [], 1], ['B', ['A'], 1]], { pathTargets: { 'f/a': ['A'], 'f/b': ['B'] } });
   const own = M.buildModel(mw, [ans('g/A/0', T0, 1, 'f/a')], T0 + MIN);
   const gA = own.groups.get('g/A/0');
-  check('own path: answered (met), clock started, no evidence, tower not levelled', [gA.answered, gA.due !== null, gA.evidence, own.towers.get('A').level, own.towers.get('A').met], [true, true, null, 0, true]);
-  const later = M.buildModel(mw, [ans('g/A/0', T0, 1, 'f/a'), ans('g/A/0', T0 + DAY, 1, 'rev')], T0 + DAY + MIN, { freshFloor: 0 });
-  const only = M.buildModel(mw, [ans('g/A/0', T0 + DAY, 1, 'rev')], T0 + DAY + MIN, { freshFloor: 0 });
-  check('own path: the next answer elsewhere is evidence; the own-path answer had started the clock (3 days instead of 15 min)',
-    [later.groups.get('g/A/0').evidence.source, later.groups.get('g/A/0').due - (T0 + DAY), only.groups.get('g/A/0').due - (T0 + DAY)], ['review', 3 * DAY, 15 * MIN]);
-  check('own path: conquered by the evidence elsewhere', later.towers.get('A').conquered, true);
+  check('own path: answered (met), clock started, nothing known, tower not levelled', [gA.answered, gA.due !== null, gA.held, gA.counted, own.towers.get('A').level, own.towers.get('A').met], [true, true, null, 0, 0, true]);
+  const later = M.buildModel(mw, [ans('g/A/0', T0, 1, 'f/a'), ans('g/A/0', T0 + DAY, 1, 'rev')], T0 + DAY + MIN);
+  const only = M.buildModel(mw, [ans('g/A/0', T0 + DAY, 1, 'rev')], T0 + DAY + MIN);
+  check('own path: the next answer elsewhere counts; the own-path answer had started the clock (due in 3 days instead of 15 min)',
+    [later.groups.get('g/A/0').counted, later.groups.get('g/A/0').due - (T0 + DAY), only.groups.get('g/A/0').due - (T0 + DAY)], [1, 3 * DAY, 15 * MIN]);
+  check('own path: … but not for the tower: its knowness is that of the one answer elsewhere', [later.towers.get('A').conquered, later.towers.get('A').fallsAt], [true, only.towers.get('A').fallsAt]);
   const other = M.buildModel(mw, [ans('g/A/0', T0, 1, 'f/b')], T0 + MIN);
-  check('another tower\'s path counts (source path)', [other.groups.get('g/A/0').evidence?.source, other.towers.get('A').conquered], ['path', true]);
+  check('another tower\'s path counts (source path)', [other.answers.get('g/A/0')[0].source, other.groups.get('g/A/0').counted, other.towers.get('A').conquered], ['path', 1, true]);
   const votes = M.buildModel(mw, [ans('g/A/0', T0, 1, 'lesson-1')], T0 + MIN, { isVote: (v) => v === 'lesson-1' });
-  check('class votes never count (no evidence, no clock, not even met)', [votes.groups.get('g/A/0')?.answered ?? false, votes.towers.get('A').level], [false, 0]);
+  check('class votes never count (not known, no clock, not even met)', [votes.groups.get('g/A/0')?.answered ?? false, votes.towers.get('A').level], [false, 0]);
   const classOnly = M.buildModel(mw, [ans('g/A/0', T0, 1, 'rev')], T0 + MIN, { classOnly: (k) => k === 'c/g/A/0' });
   check('class-only questions never count', classOnly.towers.get('A').level, 0);
   const preview = M.buildModel(mw, [ans('g/A/0', T0, 1, 'podglad')], T0 + MIN);
   check('the preview never counts', preview.towers.get('A').met, false);
 }
 {
-  /* Tries, voiding. */
+  /* Tries; a wrong answer. */
   const mw = hand([['A', [], 4]]);
   const s = M.buildModel(mw, [ans('g/A/0', T0, 0, 'run:1'), ans('g/A/0', T0 + MIN, 1, 'run:1'), ans('g/A/1', T0, 0, 'rev'), ans('g/A/1', T0 + MIN, 1, 'run:1'), ans('g/A/2', T0, 1, 'rev')], T0 + 2 * MIN);
-  check('tries: wrong then right under the same via → 2 (one correction); another via → first try', ['g/A/0', 'g/A/1', 'g/A/2'].map((g) => [s.groups.get(g).evidence.tries, s.groups.get(g).evidence.firstTry]), [[2, false], [1, true], [1, true]]);
-  check('evidence list carries {at, correct, firstTry, source, weight}', M.evidenceOf([{ at: T0, correctness: 0, source: 'review', via: 'x' }, { at: T0 + 1, correctness: 1, source: 'review', via: 'x' }]).map((e) => [e.correct, e.firstTry, e.source, e.weight]), [[false, false, 'review', 1], [true, false, 'review', 1]]);
+  check('tries: wrong then right under the same via → 2 (one correction); another via → first try', ['g/A/0', 'g/A/1', 'g/A/2'].map((g) => s.groups.get(g).held.tries), [2, 1, 1]);
+  check('what a group holds after each counting answer (a wrong one: 0, a right one: 100 %)', s.groups.get('g/A/0').trail.map((h) => [h.at - T0, M.knownessIn(h, h.at) >= 1, h.knownUntil > h.at]), [[0, false, false], [MIN, true, true]]);
   const v = M.buildModel(mw, [ans('g/A/0', T0, 1, 'rev'), ans('g/A/0', T0 + MIN, 0, 'rev')], T0 + 2 * MIN);
-  check('a later wrong answer voids the evidence (wrongNow)', [v.groups.get('g/A/0').evidence, v.groups.get('g/A/0').wrongNow], [null, true]);
+  check('a later wrong answer: the question is unknown (0)', [M.knownessIn(v.groups.get('g/A/0').held, T0 + 2 * MIN), M.knownAt(v.groups.get('g/A/0'), T0 + 2 * MIN), v.towers.get('A').known], [0, false, 0]);
+  /* What the old rules had won: read once more for the answers before the learner's day (`legacyOf`), never for new ones. */
   const sampled = [ans('g/A/0', T0, 1, 'attack:r:1'), ans('g/A/1', T0 + 1000, 1, 'attack:r:1'), ans('g/A/2', T0 + 2000, 0, 'attack:r:1')];
-  const sample = M.buildModel(mw, sampled, T0 + MIN, { legacyUntil: T0 + MIN });
-  const t = sample.towers.get('A');
-  check('LEGACY (answers before the cut-over) attack samples: two right = 0,9 for the other unvoided groups; the wrong group counts 0 → (1+1+0+0,9)/4 = 72,5 %, level 0', [Math.round(t.share * 1000) / 1000, t.level], [0.725, 0]);
-  const unsampled = M.buildModel(mw, sampled, T0 + MIN).towers.get('A');
-  check('guardian rules: new answers never sample — only the answered groups count → (1+1+0+0)/4 = 50 %', [unsampled.share, unsampled.level], [0.5, 0]);
-  const cut = M.buildModel(mw, sampled, T0 + MIN, { legacyUntil: T0 + 500 }).towers.get('A');
-  check('the cut-over between the answers: only the answer before it samples (one sample = 0,45) → (1+1+0+0,45)/4 = 61,25 %', Math.round(cut.share * 10000) / 10000, 0.6125);
+  const S = T0 + MIN;
+  const levelOf = (answers, o) => M.buildModel(mw, answers, S, { since: S, ...o }).legacy?.levels.get('A') ?? 0;
+  check('BEFORE THE DAY attack samples: two right = 0,9 for the other groups; the wrong group counts 0 → (1+1+0+0,9)/4 = 72,5 %, level 0', levelOf(sampled), 0);
+  check('BEFORE THE DAY … without the wrong one (1+1+0,9+0,9)/4 = 95 %: level 2; the two never asked are seeded', [levelOf(sampled.slice(0, 2)), M.buildModel(mw, sampled.slice(0, 2), S, { since: S }).towers.get('A').known], [2, 4]);
+  check('BEFORE THE DAY … one sample alone (1+0,45·3)/4 = 58,75 %: level 0; answered under the guardians\' rules: no sample, 50 %, level 0', [levelOf(sampled.slice(0, 1)), levelOf(sampled.slice(0, 2), { guardians: T0 - DAY })], [0, 0]);
+  const unsampled = M.buildModel(mw, sampled.slice(0, 2), S).towers.get('A');
+  check('new answers never sample — only the answered questions are known (2 of 4)', [unsampled.known, unsampled.share, unsampled.level], [2, 0.5, 0]);
 }
 {
-  /* Levels 75 / 90, freshness, validUntil, fading → faded. */
+  /* Levels 75 / 90, what is known, warnsAt, fallsAt, warns → fallen. */
   const mw = hand([['A', [], 20]]);
   const answers = (k, at) => mw.towers.get('A').groups.slice(0, k).map((g, i) => ans(g, at + i, 1, 'rev'));
   const lv = (k) => M.buildModel(mw, answers(k, T0), T0 + MIN).towers.get('A').level;
-  check('levels: 14/20 = 70 % → 0; 15/20 = 75 % → 1; 17/20 → 1; 18/20 = 90 % → 2 (conquered)', [lv(14), lv(15), lv(17), lv(18)], [0, 1, 1, 2]);
-  const lit = M.buildModel(mw, answers(20, T0), T0 + MIN, { freshFloor: 0 });
-  const g0 = lit.groups.get('g/A/0');
-  check('fresh = not due (floor 0): freshUntil is the review due, 15 min after a first right answer', [g0.freshUntil === g0.due, g0.due - T0], [true, 15 * MIN]);
-  const floor = M.buildModel(mw, answers(20, T0), T0 + MIN);
-  check('fresh with the default floor: at least one day after the evidence', floor.groups.get('g/A/0').freshUntil - T0, DAY);
+  check('levels: 14/20 = 70 % → 0; 15/20 = 75 % → 1; 17/20 → 1; 18/20 = 90 % → 2', [lv(14), lv(15), lv(17), lv(18)], [0, 1, 1, 2]);
+  const lit = M.buildModel(mw, answers(20, T0), T0 + MIN);
+  const g0 = lit.groups.get('g/A/0'), GONE = 111 * 15 * MIN;
+  check('firm (100 %) until the review is due, 15 min after a first right answer; known (10 %) for 111 times as long', [g0.held.firmUntil === g0.due, g0.due - T0, g0.held.knownUntil - T0], [true, 15 * MIN, GONE]);
   const tA = lit.towers.get('A');
-  /* 20 answers at T0..T0+19 ms, all due at +15 min: the level holds until the 3rd expiry (18/20 still fresh at the first two). */
-  check('validUntil: the level 2 (90 %) holds until the third group expires', tA.validUntil - (T0 + 15 * MIN), 2);
-  check('fading: not right after winning (15 min held), only in the last quarter of that time; heldSince = the expiring evidence', [M.isFading(tA, T0 + MIN), M.isFading(tA, T0 + 12 * MIN), tA.heldSince], [false, true, T0 + 2]);
-  const adv = M.advance(mw, lit, T0 + 20 * MIN);
-  check('advance past validUntil: level 0, peak 2, faded, region opanowane → odkryte', [adv.towers.get('A').level, adv.towers.get('A').peak, adv.towers.get('A').faded, adv.regions.get(M.ROOT).conquered, adv.regions.get(M.ROOT).met], [0, 2, true, 0, 20]);
-  check('advance touches only the towers past validUntil', adv.touched.towers, ['A']);
-  check('advance before validUntil touches nothing', M.advance(mw, lit, T0 + 10 * MIN).touched.towers, []);
+  /* 20 answers at T0..T0+19 ms: the tower falls with the last of them. */
+  check('fallsAt: the last question sinks below 10 % (27 h 45 min after the last answer); warnsAt: when all are below 30 %, at the latest a day before', [tA.fallsAt - T0, tA.warnsAt - T0 < 4 * 60 * MIN, tA.fallsAt - tA.warnsAt >= DAY], [GONE + 19, true, true]);
+  const at = (t) => { const st = M.advance(mw, lit, t); const x = st.towers.get('A'); return { st, x }; };
+  check('warns: not right after winning, not after an hour, but after four; still won', [tA.warns, at(T0 + 60 * MIN).x.warns, at(T0 + 4 * 60 * MIN).x.warns, at(T0 + 4 * 60 * MIN).x.conquered, tA.wonAt - T0], [false, false, true, true, 14]);
+  const half = at(T0 + GONE + 10).x;
+  check('half of it forgotten: the tower holds (one known question is enough), with its level', [half.known, half.circle, half.conquered, half.level], [9, { firm: 0, due: 9, unknown: 11 }, true, 2]);
+  const adv = at(tA.fallsAt).st;
+  check('advance past fallsAt: level 0, fallen, region opanowane → odkryte', [adv.towers.get('A').level, adv.towers.get('A').phase, adv.towers.get('A').faded, adv.towers.get('A').met, adv.regions.get(M.ROOT).conquered, adv.regions.get(M.ROOT).met, adv.regions.get(M.ROOT).fadedTowers], [0, 'fallen', true, true, 0, 20, 1]);
+  check('advance touches only the towers whose nextAt has passed', adv.touched.towers, ['A']);
+  check('advance before nextAt touches nothing', M.advance(mw, lit, T0 + 10 * MIN).touched.towers, []);
+  const tones = [0, 1, 4, 12, 24, 27].map((h) => M.toneOf(tA, tA.wonAt + h * 60 * MIN));
+  truth('the colour of his guardian: green (1) when just won, sinking without steps, near 0 before the fall; fallen 0', tones[0] === 1 && tones.every((x, i) => i === 0 || (x < tones[i - 1] && x >= 0)) && tones[5] < 0.02 && M.toneOf(adv.towers.get('A'), adv.now) === 0, tones.map((x) => x.toFixed(3)).join(' '));
   const empty = hand([['E', [], 0]]);
   check('a tower without groups counts as conquered (nothing to conquer)', M.buildModel(empty, [], T0).towers.get('E').conquered, true);
 }
 {
-  /* Derived evidence: lower weight. */
+  /* Derived towers: only what the old rules had won. */
   const mw = hand([['P', [], 10], ['T', ['P'], 10]]);
-  const legacy = { legacyUntil: T0 + MIN };
-  const full = M.buildModel(mw, allRight(mw, 'T', T0), T0 + MIN, legacy);
-  const p = full.towers.get('P'), t = full.towers.get('T');
-  check('LEGACY derived: a fully known dependant gives its prerequisite 0,9 (direct: 1) — lower weight', [t.share, p.own, Math.round(p.derived * 100) / 100, Math.round(p.share * 100) / 100], [1, 0, 0.9, 0.9]);
-  truth('LEGACY derived: weight lower than direct', p.share < t.share && M.DERIVED_WEIGHT < 1);
-  const nine = M.buildModel(mw, allRight(mw, 'T', T0).slice(0, 9), T0 + MIN, legacy);
-  check('LEGACY derived: 9/10 known above → 0,81 below: level 1, not conquered', [nine.towers.get('P').level, nine.towers.get('P').conquered], [1, false]);
-  const direct = M.buildModel(mw, allRight(mw, 'P', T0), T0 + MIN, legacy);
-  check('LEGACY derived never flows upwards (P known → T untouched)', direct.towers.get('T').share, 0);
+  const S = T0 + MIN, before = { since: S };
+  const levels = (list) => { const l = M.buildModel(mw, list, S, before).legacy.levels; return [l.get('P') ?? 0, l.get('T') ?? 0]; };
+  check('BEFORE THE DAY derived: a fully known dependant gave its prerequisite 0,9 → level 2 of 2', levels(allRight(mw, 'T', T0)), [2, 2]);
+  check('BEFORE THE DAY derived: 9/10 known above → 0,81 below: level 1', levels(allRight(mw, 'T', T0).slice(0, 9)), [1, 2]);
+  check('BEFORE THE DAY derived: 8/10 above → 0,72 below: nothing (weight lower than an own answer)', levels(allRight(mw, 'T', T0).slice(0, 8)), [0, 1]);
+  check('BEFORE THE DAY derived never flowed upwards (P known → T untouched)', levels(allRight(mw, 'P', T0)), [2, 0]);
+  const p = M.buildModel(mw, allRight(mw, 'T', T0), S, before).towers.get('P');
+  check('… such a tower stays won: as many questions seeded as the old share (90 % of 10)', [p.conquered, p.level, p.known, p.circle.unknown], [true, 2, 9, 1]);
   const now = M.buildModel(mw, allRight(mw, 'T', T0), T0 + MIN).towers.get('P');
-  check('guardian rules: new answers above never derive — P stays at 0 (it is won in the normal way, when nothing is missing)', [now.derived, now.share, now.conquered], [0, 0, false]);
+  check('new answers above never derive — P stays at 0 (it is won in the normal way, when nothing is missing)', [now.known, now.share, now.conquered, now.met], [0, 0, false, false]);
 }
 
 /* == 2./3. Generated worlds with nested regions; incremental recompute ======================================================= */
@@ -182,30 +186,30 @@ const g10 = generated(10, 3), g600 = generated(600, 7);
   const rnd = (() => { let a = 42; return () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; }; })();
   const pre = [];
   for (let i = 0; i < 400; i += 1) { const t = ids[Math.floor(rnd() * ids.length)]; const gs = mw.towers.get(t).groups; pre.push(ans(gs[Math.floor(rnd() * gs.length)], T0 + i * MIN, rnd() < 0.8 ? 1 : 0, rnd() < 0.5 ? 'rev' : 'attack:x:1')); }
-  /* The cut-over in the middle of the answers: the first 200 keep sampling and derived evidence, the rest do not. */
-  const opts = { legacyUntil: T0 + 200 * MIN };
+  /* The learner's day of the change in the middle of the answers: the first 200 are read by the old rules, too. */
+  const opts = { since: T0 + 200 * MIN };
   let st = M.buildModel(mw, pre, T0 + 400 * MIN, opts);
   /* A wrong answer on an untouched tower: exactly its tower and the regions above. */
   const fresh = ids.find((id) => mw.towers.get(id).needs.length > 0 && mw.towers.get(id).groups.every((g) => !st.groups.has(g)));
   const s1 = M.applyAnswers(mw, st, [ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev')]);
   check('incremental: one wrong answer touches its group, its tower and the regions above it — counted', [s1.touched.groups.length, s1.touched.towers, [...s1.touched.regions].sort()], [1, [fresh], [...mw.towers.get(fresh).path].sort()]);
   const s2 = M.applyAnswers(mw, s1, [ans(mw.towers.get(fresh).groups[1], T0 + 402 * MIN, 1, 'rev')]);
-  const allowed = new Set([fresh, ...mw.towers.get(fresh).needs]);
-  const regs = new Set([fresh, ...mw.towers.get(fresh).needs].flatMap((t) => mw.towers.get(t).path));
-  truth('incremental: a right answer touches its tower, its direct prerequisites (derived) and their regions only', s2.touched.towers.every((t) => allowed.has(t)) && s2.touched.regions.every((r) => regs.has(r)) && s2.touched.towers.includes(fresh),
-    `${s2.touched.towers.length} towers, ${s2.touched.regions.length} regions of ${mw.towers.size} / ${mw.regions.size}`);
+  check('incremental: a right answer the same — its tower and its regions only (no prerequisite any more)', [s2.touched.groups.length, s2.touched.towers, [...s2.touched.regions].sort()], [1, [fresh], [...mw.towers.get(fresh).path].sort()]);
   /* Many answers one by one = one full rebuild. */
   st = s2;
   const more = [];
   for (let i = 0; i < 60; i += 1) { const t = ids[Math.floor(rnd() * ids.length)]; const gs = mw.towers.get(t).groups; more.push(ans(gs[Math.floor(rnd() * gs.length)], T0 + (410 + i) * MIN, rnd() < 0.7 ? 1 : 0, 'rev')); }
   let maxTouched = 0;
   for (const a of more) { st = M.applyAnswers(mw, st, [a]); maxTouched = Math.max(maxTouched, st.touched.towers.length); }
-  const full = M.buildModel(mw, [...pre, ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev'), ans(mw.towers.get(fresh).groups[1], T0 + 402 * MIN, 1, 'rev'), ...more], st.now, opts);
-  const pack = (s) => JSON.stringify([[...s.towers.values()].map((t) => [t.id, t.level, t.conquered, t.validUntil, t.faded, t.met]), [...s.regions.values()].map((r) => [r.key, r.never, r.met, r.conquered, r.conqueredTowers, r.fadedTowers])]);
+  const all = [...pre, ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev'), ans(mw.towers.get(fresh).groups[1], T0 + 402 * MIN, 1, 'rev'), ...more];
+  const full = M.buildModel(mw, all, st.now, opts);
+  const pack = (s) => JSON.stringify([[...s.towers.values()].map((t) => [t.id, t.phase, t.level, t.conquered, t.warns, t.warnsAt, t.fallsAt, t.nextAt, t.circle, t.met]), [...s.regions.values()].map((r) => [r.key, r.never, r.met, r.conquered, r.conqueredTowers, r.fadedTowers])]);
   check('incremental: 60 answers one by one = one full rebuild (towers and regions)', pack(st) === pack(full), true);
-  truth('incremental: no answer touched more than its tower and its direct prerequisites', maxTouched <= 1 + Math.max(...[...mw.towers.values()].map((t) => t.needs.length)), String(maxTouched));
+  const shared = Math.max(...[...mw.groups.values()].map((g) => g.towers.length));
+  truth('incremental: no answer touched more than the towers of its question', maxTouched <= shared, `${maxTouched} ≤ ${shared}`);
   const later = M.advance(mw, st, st.now + 3 * DAY);
-  check('advance: recomputed exactly the towers whose validUntil passed', [...later.touched.towers].sort(), [...st.towers.values()].filter((t) => t.validUntil !== null && t.validUntil <= st.now + 3 * DAY).map((t) => t.id).sort());
+  check('advance: recomputed exactly the towers whose nextAt passed', [...later.touched.towers].sort(), [...st.towers.values()].filter((t) => t.nextAt <= st.now + 3 * DAY).map((t) => t.id).sort());
+  check('advance: … and that is one full rebuild at that moment', pack(later) === pack(M.buildModel(mw, all, later.now, opts)), true);
 }
 
 /* == 4. Ranks =================================================================================================================== */
@@ -289,16 +293,18 @@ function challengeRun(mw, target, knows, id, at = T0) {
   const { mw } = g600;
   const kids = mw.regions.get(M.ROOT).children;
   const k0 = mw.regions.get(kids[0]);
-  /* Old evidence in region 0 (faded by now), fresh evidence in region 1. */
-  const old = k0.towers.slice(0, 6).flatMap((t) => allRight(mw, t, T0 - 30 * DAY));
+  /* In region 0 two towers fallen (answered once, 30 days ago) and four that warn (once, ten hours ago); in region 1 four just won. */
+  const fallen = k0.towers.slice(0, 2), warn = k0.towers.slice(2, 6);
+  const old = [...fallen.flatMap((t) => allRight(mw, t, T0 - 30 * DAY)), ...warn.flatMap((t) => allRight(mw, t, T0 - 10 * 60 * MIN))];
   const recent = mw.regions.get(kids[1]).towers.slice(0, 4).flatMap((t) => allRight(mw, t, T0 - MIN));
-  const st = M.buildModel(mw, [...old, ...recent], T0, { freshFloor: 0 });
+  const st = M.buildModel(mw, [...old, ...recent], T0);
   const rankView = (k) => (k === kids[2] ? M.rankStep(k, 1, { held: 2, since: T0 - DAY }, T0, 7) : null);
   const stories = [{ story: 'ep-locked', needs: [mw.regions.get(kids[2]).towers.at(-1)] }, { story: 'ep-open', part: 'seg2', needs: [] }];
   const sit = M.situationsOf({ world: mw, state: st, at: null, now: T0, rank: rankView, stories });
   check('situations: at most three, one per kind, ordered wobble · defence · ready (story cut at three)', sit.map((s) => s.kind), ['wobble', 'defence', 'ready']);
   const def = sit.find((s) => s.kind === 'defence');
-  truth('situations: defence names only faded / fading towers of its region', def.towers.length > 0 && def.towers.every((t) => mw.regions.get(def.region).towers.includes(t) && M.isFading(st.towers.get(t), T0)), `${def.region}: ${def.towers.length}`);
+  check('situations: defence names exactly the towers of its region that warn (won, below 30 % or a day before the fall)', [def.region, [...def.towers].sort()], [k0.key, warn.filter((t) => mw.towers.get(t).groups.length > 0).sort()]);
+  check('situations: … a fallen tower is not among them: it is won again like any other', fallen.map((t) => [st.towers.get(t).phase, def.towers.includes(t)]), [['fallen', false], ['fallen', false]]);
   const ready = sit.find((s) => s.kind === 'ready');
   check('situations: "ready" is exactly the attackable towers of its region (the map\'s count)', ready.towers, M.attackableIn(mw, st, ready.region));
   check('situations: the wobble matches the rank view', sit[0], { kind: 'wobble', region: kids[2], rank: 2, computed: 1, dropsAt: T0 - DAY + 7 * DAY });
@@ -336,7 +342,7 @@ function challengeRun(mw, target, knows, id, at = T0) {
   const st = M.buildModel(mw, [...allRight(mw, 'A', T0), ans('g/C/0', T0, 1, 'worksheet:lab1')], T0 + MIN);
   const f = M.fortressOf(mw, st, { id: 'lab1', needs: ['A', 'B'], tasks: [{ id: 'k1', groups: ['g/A/0', 'g/C/0'] }, { id: 'k2', groups: ['g/B/1'] }, { id: 'k3', groups: [] }] });
   check('laboratory: one entry per needed tower (done when conquered)', f.seals, [{ tower: 'A', broken: true }, { tower: 'B', broken: false }]);
-  check('laboratory: one entry per question group of a task unless all its towers are conquered (named by its first tower not conquered); done by fresh evidence', f.defenders.map((x) => [x.task, x.group, x.tower, x.beaten]), [['k1', 'g/C/0', 'C', true], ['k2', 'g/B/1', 'B', false]]);
+  check('laboratory: one entry per question group of a task unless all its towers are conquered (named by its first tower not conquered); done when the question is known (10 %)', f.defenders.map((x) => [x.task, x.group, x.tower, x.beaten]), [['k1', 'g/C/0', 'C', true], ['k2', 'g/B/1', 'B', false]]);
   check('laboratory: a needed tower not conquered; not solved while a group is open → rank state open', [f.wallsDown, f.solved, f.state], [false, false, 'open']);
   const st2 = M.applyAnswers(mw, st, [ans('g/B/1', T0 + 2 * MIN, 1, 'fortress:lab1:x')]);
   check('laboratory: a right answer in it (via fortress:…, the old name kept) → solved', M.fortressOf(mw, st2, { id: 'lab1', needs: ['A', 'B'], tasks: [{ id: 'k1', groups: ['g/A/0', 'g/C/0'] }, { id: 'k2', groups: ['g/B/1'] }] }).state, 'solved');
@@ -381,38 +387,41 @@ function challengeRun(mw, target, knows, id, at = T0) {
   check('adapter: variant groups are one group; a bound variant answers for it; time = the mean of its cards', [mi.towers[0].groups, mi.cardGroup.get('b@ep'), mi.groupTime.get('group:x')], [['group:x', 'c'], 'group:x', 1.5]);
   const mw = M.buildModelWorld(mi);
   const st = M.buildModel(mw, [{ key: 'b@ep', at: T0, correctness: 1, via: 'episode:ep' }, { key: 'c', at: T0, correctness: 1 }], T0 + MIN);
-  check('variant groups: an answer in an episode (helper) on a bound variant is evidence for the group', [st.groups.get('group:x').evidence.source, st.towers.get('A').conquered], ['helper', true]);
+  check('variant groups: an answer in an episode (helper) on a bound variant counts for the group', [st.answers.get('group:x')[0].source, st.groups.get('group:x').counted, st.towers.get('A').conquered], ['helper', 1, true]);
   const seen = M.buildModel(mw, [], T0, { seen: (t) => t === 'A' });
   check('met: a tower seen elsewhere (its own path travelled) is "odkryte" without an answer', [seen.towers.get('A').met, seen.regions.get(M.ROOT).met], [true, mw.towers.get('A').effort]);
 }
 
-/* == 9b. Fading only for towers held a while, the same rule everywhere ========================================================== */
+/* == 9b. Towers warn only when it is time, the same rule everywhere ============================================================== */
 {
   const HOUR = 60 * MIN;
   const mw = hand([['A', [], 4], ['B', ['A'], 4]], { regions: [{ key: 'r', parent: null, towers: ['A', 'B'] }] });
-  /* A challenge just won A: its guardian gave way, the mark is kept (default floor: fresh one day). */
+  /* A challenge just won A: its guardian gave way, the mark is kept. */
   const won = challengeRun(mw, { kind: 'tower', tower: 'A' }, () => true, 'fade');
-  check('won by a challenge: every question of A answered right, the guardian gave way, the mark kept → conquered after a reload; without the mark not',
-    [won.answers.length, won.cs.won, Object.keys(won.values), M.buildModel(mw, won.answers, won.now).towers.get('A').conquered], [4, ['A'], ['~gave.fade.A'], false]);
+  check('won by a challenge: every question of A answered right, the guardian gave way, the mark kept → conquered after a reload; the answers alone say the same',
+    [won.answers.length, won.cs.won, Object.keys(won.values), won.model.towers.get('A').conquered, M.buildModel(mw, won.answers, won.now).towers.get('A').conquered], [4, ['A'], ['~gave.fade.A'], true, true]);
   const A = won.model.towers.get('A');
   const sitNow = M.situationsOf({ world: mw, state: won.model, at: 'r', now: won.model.now });
-  check('just conquered by a challenge: level kept a day, NOT fading, no defence situation, map count 0',
-    [A.conquered, A.validUntil !== null && A.validUntil - won.model.now < M.FADING_SOON, M.isFading(A, won.model.now), sitNow.some((s) => s.kind === 'defence'), M.fadingCount(won.model.towers.values(), won.model.now), M.fadingIn(mw, won.model, 'r', won.model.now)],
+  check('just conquered by a challenge: held for more than a day, NOT warning, no defence situation, map count 0',
+    [A.conquered, A.fallsAt - won.model.now > DAY, A.warns, sitNow.some((s) => s.kind === 'defence'), M.warningCount(won.model.towers.values()), M.fadingIn(mw, won.model, 'r')],
     [true, true, false, false, 0, []]);
-  /* The same evidence aging: 20 hours later the day is running out → fading, defence offered for exactly these towers. */
+  /* Time passes: below 30 % after three hours → warns, defence offered for exactly these towers. */
   const later = won.model.now + 20 * HOUR;
   const aged = M.advance(mw, won.model, later);
   const sitLater = M.situationsOf({ world: mw, state: aged, at: 'r', now: later });
   const def = sitLater.find((s) => s.kind === 'defence');
-  check('evidence aging toward validUntil (last quarter): fading → defence offered; map count = defence towers',
-    [M.isFading(aged.towers.get('A'), later), def?.towers, M.fadingCount(aged.towers.values(), later)], [true, M.fadingIn(mw, aged, 'r', later), def?.towers.length]);
-  /* Review evidence with a long interval: fading only in the last two days (the soon cap), not in its last quarter. */
+  check('every question below 30 % → warns, defence offered; map count = defence towers',
+    [aged.towers.get('A').warns, def?.towers, M.warningCount(aged.towers.values())], [true, M.fadingIn(mw, aged, 'r'), def?.towers.length]);
+  check('one right answer ends the warning', M.applyAnswers(mw, aged, [ans('g/A/0', later + MIN, 1)]).towers.get('A').warns, false);
+  /* Repeated with growing gaps: it warns when every question is below 30 %, long before the last day. */
   const rev = [0, 1, 2, 3].flatMap((d) => mw.towers.get('A').groups.map((g, i) => ans(g, T0 + d * 10 * DAY + i, 1)));
   const st = M.buildModel(mw, rev, T0 + 30 * DAY + MIN);
   const tl = st.towers.get('A');
-  const left = (x) => tl.validUntil - x;
-  truth('long-held evidence: not fading with more than two days left, fading inside the last two', !M.isFading(tl, tl.validUntil - 3 * DAY) && M.isFading(tl, tl.validUntil - DAY) && left(tl.validUntil - 3 * DAY) > M.FADING_SOON, `held ${Math.round((tl.validUntil - tl.heldSince) / DAY)} d`);
-  check('faded towers always count as fading (defence for what has run out)', M.isFading(M.advance(mw, aged, won.model.now + 3 * DAY).towers.get('A'), won.model.now + 3 * DAY), true);
+  const at = (t) => M.advance(mw, st, t).towers.get('A');
+  truth('repeated well: held for years; not warning before every question is below 30 %, warning after it, won until the fall',
+    !tl.warns && !at(tl.warnsAt - 1).warns && at(tl.warnsAt).warns && at(tl.warnsAt).conquered && at(tl.fallsAt - 1).conquered && at(tl.fallsAt).faded && tl.fallsAt - tl.warnsAt > DAY && tl.fallsAt - st.now > 365 * DAY, `warns after ${Math.round((tl.warnsAt - T0) / DAY)} d, falls after ${Math.round((tl.fallsAt - T0) / DAY)} d`);
+  const gone = M.advance(mw, aged, won.model.now + 3 * DAY);
+  check('a fallen tower no longer warns: it stands among those to win again', [gone.towers.get('A').phase, gone.towers.get('A').warns, M.fadingIn(mw, gone, 'r'), M.attackableIn(mw, gone, 'r')], ['fallen', false, [], ['A']]);
 }
 
 /* == 10. Nothing done is lost by the switch (A6): placement credits and stored runs ============================================ */
@@ -421,24 +430,31 @@ function challengeRun(mw, target, knows, id, at = T0) {
   const REC = { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], openAt: 1 };
   const mw = hand([['P', [], 4], ['Q', ['P'], 4]]);
   const credits = M.creditsOf({ values: { '~placed.P': T0, '~placed.Q': 0, '~rank.x': 3 }, effective: REC });
-  check('credits: ~placed.<tower> > 0 is a credit at the openAt level (≥ 1); 0 (withdrawn) and other values are none', [...credits], [['P', [{ at: T0, level: 1, from: 'placed' }]]]);
+  check('credits: ~placed.<tower> > 0 is a credit at the winning level; 0 says it was taken back; other values are none', [...credits], [['P', [{ at: T0, level: 1, from: 'placed' }]], ['Q', [{ at: 0, level: 0, from: 'placed' }]]]);
   check('credits: without openAt a credit gives all levels; with 0 levels it means conquered (the one rule)',
     [M.creditsOf({ values: { '~placed.P': T0 }, effective: { ...REC, openAt: null } }).get('P')[0].level, M.creditsOf({ values: { '~placed.P': T0 }, effective: { levels: 0, rules: [], openAt: null } }).get('P')[0].level], [2, 1]);
-  const none = M.buildModel(mw, [], T0 + HOUR);
-  const st = M.buildModel(mw, [], T0 + HOUR, { credits });
+  /* The learner's day of the change: an hour after the credit. */
+  const S = T0 + HOUR, day = { since: S };
+  const none = M.buildModel(mw, [], S, day);
+  const st = M.buildModel(mw, [], S, { ...day, credits });
   const P = st.towers.get('P');
-  check('placement credit alone: the credited level while fresh (without it the model would lose it)', [none.towers.get('P').level, P.level, P.conquered, P.met, st.towers.get('Q').level], [0, 1, false, true, 0]);
-  check('placement credit: fresh like an answer at its time (at least a day), then faded — not lost', [P.validUntil, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').level, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').peak, M.advance(mw, st, T0 + 2 * DAY).towers.get('P').faded], [T0 + DAY, 0, 1, true]);
-  const all = M.buildModel(hand([['P', [], 4]], { rules: [{ pct: 100, attempts: 'any' }] }), [], T0 + HOUR, { credits: M.creditsOf({ values: { '~placed.P': T0 }, effective: { levels: 0, rules: [], openAt: null } }) });
-  check('placement credit with 0 levels: conquered', all.towers.get('P').conquered, true);
+  check('placement credit alone: the credited level (without it the model would lose it); the tower taken back stays unwon', [none.towers.get('P').level, P.level, P.conquered, P.met, st.towers.get('Q').level], [0, 1, true, true, 0]);
+  const month = M.advance(mw, st, S + 30 * DAY).towers.get('P'), end = M.advance(mw, st, S + 112 * DAY).towers.get('P');
+  check('placement credit: its questions (three of four) known for 111 days from the day of the change, warning before, then fallen', [P.known, (P.fallsAt - S) / DAY, month.conquered, month.warns, end.phase], [3, 111, true, true, 'fallen']);
+  const all = M.buildModel(hand([['P', [], 4]], { rules: [{ pct: 100, attempts: 'any' }] }), [], S, { ...day, credits: M.creditsOf({ values: { '~placed.P': T0 }, effective: { levels: 0, rules: [], openAt: null } }) });
+  check('placement credit with 0 levels: conquered', [all.towers.get('P').conquered, all.towers.get('P').known], [true, 4]);
   const g0 = mw.towers.get('P').groups[0];
-  const after = M.buildModel(mw, [ans(g0, T0 + MIN, 0)], T0 + HOUR, { credits });
-  const before = M.buildModel(mw, [ans(g0, T0 - MIN, 0)], T0 + HOUR, { credits });
-  check('credit: a wrong answer AFTER it voids it for that group (defend it); one BEFORE it does not', [after.towers.get('P').level, after.towers.get('P').share, before.towers.get('P').level], [0, 0.5625, 1]);
-  const plus = M.buildModel(mw, [ans(g0, T0 + MIN, 1, 'placement')], T0 + HOUR, { credits });
-  check('credit + a placement answer after it: the best per group, never counted twice', [plus.towers.get('P').share, plus.towers.get('P').level], [0.8125, 1]);
+  const after = M.buildModel(mw, [ans(g0, T0 + MIN, 0)], S, { ...day, credits });
+  const before = M.buildModel(mw, [ans(g0, T0 - MIN, 0)], S, { ...day, credits });
+  /* 2026-12-26 — the map (`wmState.ts` credited) had held a placed tower whatever was answered after it; only that question has no seed. */
+  check('credit: a wrong answer after it or before it → still won; after it that question is unknown', [after.towers.get('P').level, after.groups.get(g0).held.knownUntil, before.towers.get('P').level], [1, 0, 1]);
+  const newer = M.applyAnswers(mw, st, [ans(g0, S + MIN, 0)]);
+  check('credit: a wrong answer on or after the day: this question is unknown, the tower holds by the others', [newer.towers.get('P').conquered, newer.towers.get('P').known], [true, 2]);
+  const plus = M.buildModel(mw, [ans(g0, T0 + MIN, 1, 'placement')], S, { ...day, credits });
+  check('credit + a placement answer after it: never counted twice (three of four known)', [plus.towers.get('P').known, plus.towers.get('P').level], [3, 1]);
   const applied = M.applyCredits(mw, none, credits);
-  check('applyCredits: a new credit recomputes only its tower (and the regions above)', [applied.towers.get('P').level, applied.touched.towers, applied.touched.regions], [1, ['P'], [M.ROOT]]);
+  const pack = (s) => JSON.stringify([...s.towers.values()].map((t) => [t.id, t.phase, t.level, t.fallsAt, t.circle]));
+  check('applyCredits: a new credit = a full rebuild with it', [applied.towers.get('P').level, pack(applied) === pack(st)], [1, true]);
   check('applyCredits: an empty list removes the credits again', M.applyCredits(mw, applied, new Map([['P', []]])).towers.get('P').level, 0);
 }
 {
@@ -456,14 +472,19 @@ function challengeRun(mw, target, knows, id, at = T0) {
   const rAns = [...rGroups.map((g, i) => ans(g, T0 - 10 * MIN + i * MIN, 1, 'run:r-r')), ans(rGroups[8], T0 - MIN / 2, 0, 'run:r-r')];
   const credits = M.creditsOf({ values: {}, runs: [sRun, rRun, run('r-s0', 'S', T0 - DAY, 4, 3)], effective: REC });
   check('credits from runs: only the highest level of a tower, at the moment it was reached', [credits.get('S'), credits.get('R')], [[{ at: T0, level: 2, from: 'run' }], [{ at: T0, level: 2, from: 'run' }]]);
-  const plain = M.buildModel(mw, [...sAns, ...rAns], T0 + HOUR);
-  const kept = M.buildModel(mw, [...sAns, ...rAns], T0 + HOUR, { credits });
-  check('stored runs: a plain run\'s answers alone already give its level (the credit adds nothing)', [plain.towers.get('S').level, kept.towers.get('S').level, kept.towers.get('S').share], [2, 2, 1]);
-  check('stored runs: where the answers come out lower (variants of one group), the run\'s level is kept', [plain.towers.get('R').level, kept.towers.get('R').level, kept.towers.get('R').conquered], [1, 2, true]);
-  const late = M.advance(mw, kept, T0 + 30 * DAY).towers.get('R');
-  check('stored runs: the kept level fades like any evidence (faded, peak 2) — it can be defended', [late.level, late.peak, late.faded], [0, 2, true]);
-  const wrongLater = M.buildModel(mw, [...sAns, ans(mw.towers.get('S').groups[0], T0 + 30 * MIN, 0)], T0 + HOUR, { credits });
-  check('stored runs: a wrong review after the run lowers it like any wrong answer', wrongLater.towers.get('S').level, 1);
+  const since = T0 + HOUR, day = { since };
+  const plain = M.buildModel(mw, [...sAns, ...rAns], since, day);
+  const kept = M.buildModel(mw, [...sAns, ...rAns], since, { ...day, credits });
+  check('stored runs: a plain run\'s answers alone already give its level (the credit adds nothing)', [plain.towers.get('S').level, kept.towers.get('S').level, kept.towers.get('S').known, plain.towers.get('S').fallsAt === kept.towers.get('S').fallsAt], [2, 2, 4, true]);
+  const rOld = M.buildModel(mw, rAns, since, day).legacy.levels.get('R'), rKept = kept.legacy.levels.get('R');
+  check('stored runs: where the answers came out lower by the old rule (variants of one group), the run\'s level is kept', [rOld, rKept, kept.towers.get('R').level, kept.towers.get('R').conquered], [1, 2, 2, true]);
+  const late = (d) => { const t = M.advance(mw, kept, T0 + d * DAY).towers; return ['S', 'R'].map((id) => [t.get(id).phase, t.get(id).level, t.get(id).known]); };
+  check('stored runs: S falls when its answers are forgotten; R is held by the question only the run had given it (111 days), then it falls, too',
+    [late(1), late(2), late(110), late(112)], [[['won', 2, 4], ['won', 2, 9]], [['fallen', 0, 0], ['won', 2, 1]], [['fallen', 0, 0], ['won', 2, 1]], [['fallen', 0, 0], ['fallen', 0, 0]]]);
+  const wrongLater = M.buildModel(mw, [...sAns, ans(mw.towers.get('S').groups[0], T0 + 30 * MIN, 0)], since, { ...day, credits });
+  check('stored runs: a wrong review after the run had lowered it like any wrong answer', [wrongLater.legacy.levels.get('S'), wrongLater.towers.get('S').level], [1, 1]);
+  const free = M.buildModel(mw, [...sAns, ans(mw.towers.get('S').groups[0], T0 + 30 * MIN, 0)], since);
+  check('… by the new rule a wrong answer takes no level away: the question is unknown, the level stays until the tower falls', [free.towers.get('S').level, free.towers.get('S').known], [2, 3]);
   check('stored runs: with 0 levels runs give no level (as before)', M.creditsOf({ values: {}, runs: [sRun], effective: { levels: 0, rules: [], openAt: null } }).size, 0);
 }
 

@@ -19,6 +19,7 @@
 
 import { readSettings, settingsJson, type SessionSettings } from '../play/sessionSettings';
 import type { IconName } from '../../ui/icons';
+import { storyFits, storyUse, type StoryLib, type StoryUse } from '../story/storyMode';
 
 /* == Die Wege, wie der Besitzer sie einstellt ======================================================================================= */
 
@@ -175,6 +176,8 @@ export function waysFromOld(old: OldChoose): WaySetting[] {
 export interface CatalogItem {
   readonly kind: BaseWay;
   readonly id: string;
+  /** 2026-12-26 (D6) — a story that is not for both: for whom it is (`story/storyMode.ts`). */
+  readonly use?: StoryUse;
   /** Der bleibende Name (ohne „@"), wenn er einen hat. */
   readonly ref?: string;
   readonly name: string;
@@ -204,8 +207,11 @@ export const isWorldData = (data: unknown): boolean => {
   return d.landscape?.style === 'world' && (typeof d.forClass !== 'string' || d.forClass === '');
 };
 
+const useOf = (use: StoryUse): { use?: StoryUse } => (use === 'both' ? {} : { use });
+
 interface DocSource {
-  docs(kind: 'view' | 'episode' | 'worksheet'): readonly { readonly id: string; readonly data: Readonly<Record<string, unknown>> }[];
+  docs(kind: 'view' | 'episode' | 'worksheet' | 'flow'): readonly { readonly id: string; readonly data: Readonly<Record<string, unknown>> }[];
+  byImportRef?(name: string, kind: 'flow'): { readonly id: string } | undefined;
 }
 
 const nameOf = (d: { readonly id: string; readonly data: Readonly<Record<string, unknown>> }): string => str(d.data.name) || d.id;
@@ -213,6 +219,7 @@ const refOfDoc = (d: { readonly data: Readonly<Record<string, unknown>> }): { re
 
 /** Was eine Baza an Wegen anbietet: Widoki eines Krajobrazu (Weltkarten zuerst), Odcinki, Arkusze — je in der Reihenfolge der Baza. */
 export function catalogOf(lib: DocSource): Catalog {
+  const flows: StoryLib = { docs: () => lib.docs('flow'), byImportRef: (name, kind) => lib.byImportRef?.(name, kind) };
   const views = lib.docs('view').filter((d) => d.data.mode === 'landscape' || isWorldData(d.data) || (typeof d.data.landscape === 'object' && d.data.landscape !== null));
   const world = views.map((d): CatalogItem => ({
     kind: 'world', id: d.id, ...refOfDoc(d), name: nameOf(d), isWorld: isWorldData(d.data),
@@ -220,7 +227,7 @@ export function catalogOf(lib: DocSource): Catalog {
   }));
   return {
     world: [...world.filter((w) => w.isWorld === true), ...world.filter((w) => w.isWorld !== true)],
-    episode: lib.docs('episode').map((d): CatalogItem => ({ kind: 'episode', id: d.id, ...refOfDoc(d), name: nameOf(d), ...coverOf(d.data) })),
+    episode: lib.docs('episode').map((d): CatalogItem => ({ kind: 'episode', id: d.id, ...refOfDoc(d), name: nameOf(d), ...coverOf(d.data), ...useOf(storyUse(flows, { id: d.id, flow: str(d.data.flow) })) })),
     worksheet: lib.docs('worksheet').map((d): CatalogItem => ({ kind: 'worksheet', id: d.id, ...refOfDoc(d), name: nameOf(d), ...coverOf(d.data.brief) }))
   };
 }
@@ -249,6 +256,8 @@ export interface Way {
   readonly setting: WaySetting;
   /** 2026-12-14 — das Bild auf der Karte des Weges. */
   readonly cover?: WayCover;
+  /** 2026-12-26 (D6) — a story told together with a teacher (shown only in teacher mode, with the sign). */
+  readonly withTeacher?: boolean;
 }
 
 /** Ein Weg der Einstellungen, der nichts findet: es gibt ihn nicht (mehr) (`gone`) oder die Baza hat keinen dieser Art (`none`). */
@@ -265,15 +274,17 @@ export const wayKey = (kind: WayKind, id: string): string => `${kind}:${id}`;
  * Die Wege in der Reihenfolge des Besitzers: „alle dieser Art" aufgefaltet, Doppelte (derselbe Eintrag zweimal) nur das erste Mal,
  * was nichts findet, in `missing` (der Leser sieht es nie).
  */
-export function resolveWays(settings: readonly WaySetting[], catalog: Catalog): { readonly ways: readonly Way[]; readonly missing: readonly MissingWay[] } {
+export function resolveWays(settings: readonly WaySetting[], catalog: Catalog, teaching?: boolean): { readonly ways: readonly Way[]; readonly missing: readonly MissingWay[] } {
   const ways: Way[] = [];
   const missing: MissingWay[] = [];
   const taken = new Set<string>();
   const add = (item: CatalogItem, setting: WaySetting) => {
     const key = wayKey(item.kind, item.id);
     if (taken.has(key)) return;
+    /* 2026-12-26 (D6) — a story of the other mode is no way here (and is not missing either). */
+    if (teaching !== undefined && item.use !== undefined && !storyFits(item.use, teaching)) return;
     taken.add(key);
-    ways.push({ key, kind: item.kind, id: item.id, name: item.name, setting, ...(item.cover === undefined ? {} : { cover: item.cover }) });
+    ways.push({ key, kind: item.kind, id: item.id, name: item.name, setting, ...(item.cover === undefined ? {} : { cover: item.cover }), ...(item.use === 'lesson' ? { withTeacher: true } : {}) });
   };
   settings.forEach((setting, at) => {
     if (setting.kind === 'session') {

@@ -7,7 +7,7 @@
  * <code>
  *   kit    { "ref": "@x/tekst", "kind": "text", "unit": "word" | "verse", "split": true, "overlap"?: false,
  *            "categories": [{ "id", "label", "color", "letter"?, "line"?, "options"? }],
- *            "linkKinds":  [{ "id", "label", "color"?, "noShared"?: "aluzja? uzasadnij", "options"? }],
+ *            "linkKinds":  [{ "id", "label", "color"?, "noShared"?: "aluzja? uzasadnij", "mutual"?: true (joins equals: no arrow), "options"? }],
  *            "options":    { "mark"?: [tool names], "link"?: […], "word"?: […], "phrase"?: […], "verse"?: […] },
  *            "ruleLayers": [{ "id", "words": "<expression over a word: it.repeats >= 2>", "show", "label"? }
  *                           | { "id", "rule": "sameForm" | "sharedWordsAcrossLink" | "unlinkedWordsInTarget", "min"?, "of"?, "show": "underline" | "mixColor" | "strike", "label"?, "by"?: "form" | "word" }],
@@ -82,7 +82,7 @@ export type StructureType = (typeof STRUCTURE_TYPES)[number];
 export const TEXT_LIMITS = { texts: 4, verses: 200, words: 4000, categories: 12, linkKinds: 8, layers: 8, structures: 4, segments: 400, links: 120, levels: 24, note: 280, headwords: 1500, forms: 60 } as const;
 
 export interface TextCategory { readonly id: string; readonly label: string; readonly color: string; readonly letter: string; readonly line: TextLine; /** Tools offered on its marks (null: the kit's). */ readonly options: readonly string[] | null }
-export interface TextLinkKind { readonly id: string; readonly label: string; readonly color: string; readonly noShared: string; readonly options: readonly string[] | null }
+export interface TextLinkKind { readonly id: string; readonly label: string; readonly color: string; readonly noShared: string; readonly mutual: boolean; readonly options: readonly string[] | null }
 export interface TextLayer {
   readonly id: string;
   /** The preset it was written with (null: its own expression). */
@@ -167,7 +167,9 @@ export function readTextKit(raw: unknown): TextKit | null {
     const line = (TEXT_LINES as readonly unknown[]).includes(c.line) ? c.line as TextLine : TEXT_LINES[i % TEXT_LINES.length]!;
     return [{ id, label: str(c.label) || id, color: str(c.color, 24) || 'accent', letter: (str(c.letter, 2) || LETTERS[i % 26]!).toUpperCase(), line, options: names(c.options) }];
   }).slice(0, TEXT_LIMITS.categories);
-  const linkKinds = list(raw.linkKinds).flatMap((x): TextLinkKind[] => { const c = record(x); const id = idOf(c.id); return once(id) ? [{ id, label: str(c.label) || id, color: str(c.color, 24), noShared: str(c.noShared, 80), options: names(c.options) }] : []; }).slice(0, TEXT_LIMITS.linkKinds);
+  /* a kind that pairs the stones of a structure joins equals, like one that says so */
+  const pairs = new Set(list(raw.structures).map((x) => str(record(x).pairLink, 40)));
+  const linkKinds = list(raw.linkKinds).flatMap((x): TextLinkKind[] => { const c = record(x); const id = idOf(c.id); return once(id) ? [{ id, label: str(c.label) || id, color: str(c.color, 24), noShared: str(c.noShared, 80), mutual: c.mutual === true || (c.mutual !== false && pairs.has(id)), options: names(c.options) }] : []; }).slice(0, TEXT_LIMITS.linkKinds);
   const layers = list(raw.ruleLayers).flatMap((x): TextLayer[] => {
     const c = record(x); const id = idOf(c.id);
     const own = str(c.words, 400);

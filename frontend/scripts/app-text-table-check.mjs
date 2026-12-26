@@ -73,6 +73,13 @@ const HELPERS = `(() => {
   const crossings = () => { const out = []; const ws = [...document.querySelectorAll('.txo [data-w]')].filter((e) => { const b = R(e.closest('.txo-sheet-body')); const r = R(e); return r.t >= b.t && r.b <= b.b; }).map(R);
     for (const l of lines()) for (let i = 1; i < l.pts.length; i += 1) { const [[x1, y1], [x2, y2]] = [l.pts[i - 1], l.pts[i]]; for (const w of ws) if (Math.max(x1, x2) > w.l + 1 && Math.min(x1, x2) < w.r - 1 && Math.max(y1, y2) > w.t + 2 && Math.min(y1, y2) < w.b - 2) out.push([l.id, i, w.x, w.y]); }
     return out; };
+  /* 2026-12-26: a line stands beside the texts: no piece of it inside the column of a text (what is seen of it) */
+  const inText = () => { const out = [];
+    for (const l of lines()) for (const e of document.querySelectorAll('.txo-sheet-body .tx-text')) { const c = R(e.closest('.txo-sheet-body')); const x = R(e); const b = { l: x.l, r: x.r, t: Math.max(x.t, c.t), b: Math.min(x.b, c.b) };
+      for (let i = 1; i < l.pts.length; i += 1) { const [[x1, y1], [x2, y2]] = [l.pts[i - 1], l.pts[i]]; if (Math.max(x1, x2) > b.l && Math.min(x1, x2) < b.r && Math.max(y1, y2) > b.t && Math.min(y1, y2) < b.b) out.push([l.id, i]); } }
+    return out; };
+  /* the numbers of the links: beside the text and under the words */
+  const ends = () => [...document.querySelectorAll('.txo-link, .txo-tie')].flatMap((g) => [...g.querySelectorAll('.txo-badge')].map((b) => ({ id: g.dataset.lineOf ?? g.dataset.tieOf, at: g.matches('.txo-tie') ? 'words' : 'margin', sheet: g.closest('.txo-sheet')?.dataset.sheet ?? null, n: b.textContent, look: [...b.classList].find((c) => c.startsWith('is-')).slice(3), colour: getComputedStyle(b.querySelector('path')).stroke, ...R(b.querySelector('path')) })));
   /* what lies over something else it should not */
   const faults = () => { const out = [];
     for (const e of document.querySelectorAll('.txo button')) { const r = R(e); if (r.w < 43.5 || r.h < 43.5) out.push('small ' + (e.getAttribute('aria-label') || e.textContent) + ' ' + Math.round(r.w) + 'x' + Math.round(r.h)); }
@@ -82,7 +89,7 @@ const HELPERS = `(() => {
     const c = { l: 8, r: 64, t: 8, b: 64 };
     for (const e of document.querySelectorAll('.txo-sheet-head, .txo-all')) { const r = R(e); if (r.l < c.r && r.r > c.l && r.t < c.b && r.b > c.t) out.push('under the circle: ' + e.textContent); }
     return out; };
-  window.__h = { frame, root, sheet, body, R, word, words, seen, columns, click, segs, lines, crossings, faults, px: () => parseFloat(getComputedStyle(document.querySelector('.tx-text')).fontSize) };
+  window.__h = { frame, root, sheet, body, R, word, words, seen, columns, click, segs, lines, crossings, inText, ends, faults, px: () => parseFloat(getComputedStyle(document.querySelector('.tx-text')).fontSize) };
 })()`;
 
 if (findBrowser() === null) {
@@ -221,19 +228,40 @@ try {
     const tag = '1900×950 links';
     await open({ lang: 'pl', texts: '4', verses: '4' }, [1900, 950]);
     await ev(`run.connect({ t: 's1', a: 12, b: 13 }, { t: 's2', a: 20, b: 20 }, 'citation'); run.connect({ t: 's1', a: 5, b: 5 }, { t: 's4', a: 3, b: 3 }, 'mirror'); run.connect({ t: 's1', a: 8, b: 8 }, { t: 's3', a: 6, b: 6 }, 'citation'); run.connect({ t: 's3', a: 2, b: 2 }, { t: 's3', a: 30, b: 30 }, 'mirror'); await h.frame(); await h.frame();`);
-    s = await ev(`return { lines: h.lines().map((l) => l.inSheet), nums: document.querySelectorAll('.txo .tx-num').length, cross: h.crossings() };`);
-    ok(s.lines.filter((x) => !x).length === 2 && s.lines.filter((x) => x).length === 1 && s.nums === 2 && s.cross.length === 0, `${tag}: beside and below each other a line, with a column between numbers, one inside its sheet — none over a word (${J(s)})`);
+    s = await ev(`return { lines: h.lines().map((l) => l.inSheet), nums: document.querySelectorAll('.txo .tx-num').length, cross: [...h.crossings(), ...h.inText()] };`);
+    ok(s.lines.filter((x) => !x).length === 2 && s.lines.filter((x) => x).length === 1 && s.nums === 2 && s.cross.length === 0, `${tag}: beside and below each other a line, with a column between numbers, one inside its sheet — none over a word or inside a text (${J(s)})`);
+    s = await ev(`const l = run.state().links.find((x) => x.kind === 'citation' && run.seg(x.b).t === 's2'); const e = h.ends().filter((x) => x.id === l.id); return { n: e.map((x) => x.n.replace('?', '')), colour: [...new Set(e.map((x) => x.colour))].length, words: e.filter((x) => x.at === 'words').map((x) => [x.sheet, x.look]), margin: e.filter((x) => x.at === 'margin').map((x) => x.look), left: e.find((x) => x.at === 'margin' && x.look === 'rests').x < e.find((x) => x.at === 'margin' && x.look === 'carries').x };`);
+    ok(s.n.length === 4 && new Set(s.n).size === 1 && s.colour === 1 && J(s.words.sort()) === J([['s1', 'rests'], ['s2', 'carries']]) && J(s.margin) === J(['rests', 'carries']) && s.left, `${tag}: the same number and colour at both passages and at both ends of the line, the arrow at the text it rests on (${J(s)})`);
+    s = await ev(`run.connect({ t: 's2', a: 2, b: 2 }, { t: 's1', a: 2, b: 2 }, 'citation'); await h.frame(); await h.frame(); const l = run.state().links.at(-1); const e = h.ends().filter((x) => x.id === l.id && x.at === 'words').map((x) => [x.sheet, x.look]); const said = o.words({ object: o.id, at: { link: l.id } }); run.unlink(l.id); await h.frame(); await h.frame(); return { e: e.sort(), said };`);
+    ok(J(s.e) === J([['s1', 'rests'], ['s2', 'carries']]) && s.said.includes('opiera się na'), `${tag}: touched the other way round, the earlier listed text still rests on the later one, also in words (${J(s)})`);
     await shot('1900-links');
     const y0 = await ev(`return h.word('s1', 12).b;`);
     await ev(`h.body('s1').scrollTop = 30; await h.frame(); await h.frame();`);
-    s = await ev(`const l = h.lines().filter((x) => !x.inSheet); const w = h.word('s1', 12); return { ends: l.flatMap((x) => [x.pts[0], x.pts[x.pts.length - 1]]), b: w.b };`);
-    ok(s.b < y0 - 20 && s.ends.some(([, y]) => Math.abs(y - s.b) < 3), `${tag}: scrolled inside, the line follows its word (${J(s)})`);
+    s = await ev(`const l = h.lines().filter((x) => !x.inSheet); const w = h.word('s1', 12); return { ends: l.flatMap((x) => [x.pts[0], x.pts[x.pts.length - 1]]), y: w.y, b: w.b };`);
+    ok(s.b < y0 - 20 && s.ends.some(([, y]) => Math.abs(y - s.y) < 3), `${tag}: scrolled inside, the line follows its word (${J(s)})`);
     await ev(`h.body('s1').scrollTop = 9999; await h.frame(); await h.frame();`);
     s = await ev(`const b = h.R(h.body('s1')); return { top: b.t, ends: h.lines().filter((x) => !x.inSheet).flatMap((x) => [x.pts[0], x.pts[x.pts.length - 1]]), cross: h.crossings().length };`);
-    ok(s.ends.filter(([, y]) => Math.abs(y - s.top) < 2).length === 2 && s.cross === 0, `${tag}: its words scrolled out, a line ends at the sheet's edge (${J(s)})`);
+    ok(s.ends.filter(([, y]) => y > s.top && y - s.top < 12).length === 2 && s.cross === 0, `${tag}: its words scrolled out, a line ends at the sheet's edge (${J(s)})`);
     await ev(`await h.click('[data-sheet="s2"] [data-sheet-fold]'); await h.frame();`);
     s = await ev(`const r = h.R(h.sheet('s2')); return { ends: h.lines().filter((x) => !x.inSheet).flatMap((x) => [x.pts[0], x.pts[x.pts.length - 1]]), y: r.y, lines: h.lines().length };`);
     ok(s.ends.some(([, y]) => Math.abs(y - s.y) < 3), `${tag}: a folded sheet keeps the line at its head (${J(s)})`);
+    await shot('1900-links-folded');
+  }
+
+  /* ---- links on the phone, light and dark: the strip beside the one column ---- */
+  for (const [lang, size, dark] of [['pl', [390, 844], '0'], ['de', [390, 844], '1'], ['en', [360, 740], '0']]) {
+    const tag = `${size.join('×')} links${dark === '1' ? ' dark' : ''}`;
+    await open({ lang, texts: '4', verses: '1', dark }, size);
+    await ev(`const go = (t, a, b, u, c, d, k) => run.connect({ t, a, b }, { t: u, a: c, b: d }, k); go('s1', 1, 1, 's2', 3, 4, 'citation'); go('s1', 14, 15, 's2', 12, 12, 'citation'); go('s1', 5, 5, 's4', 3, 3, 'mirror'); go('s1', 2, 2, 's1', 18, 18, 'citation'); go('s2', 6, 6, 's2', 20, 20, 'mirror'); for (const x of ['s1', 's2']) await h.click('[data-sheet="' + x + '"] [data-sheet-size="-1"]'); await h.frame(); await h.frame();`);
+    s = await ev(`return { lines: h.lines().length, nums: document.querySelectorAll('.txo .tx-num').length, cross: [...h.crossings(), ...h.inText()], faults: h.faults(), out: h.ends().filter((x) => x.l < 0 || x.r > innerWidth).length };`);
+    ok(s.lines === 5 && s.nums === 0 && s.cross.length === 0 && s.faults.length === 0 && s.out === 0, `${tag}: every link a line beside the texts, nothing cut (${J(s)})`);
+    s = await ev(`const e = h.ends().filter((x) => x.at === 'margin'); return e.flatMap((x, i) => e.slice(i + 1).filter((y) => x.l < y.r - 1 && y.l < x.r - 1 && x.t < y.b - 1 && y.t < x.b - 1).map((y) => [x.n, y.n]));`);
+    ok(s.length === 0, `${tag}: no number over another (${J(s)})`);
+    await shot(`${size[0]}-links-${lang}${dark === '1' ? '-dark' : ''}`);
+    await ev(`__set.selected([{ object: o.id, at: { link: run.state().links[0].id } }]); h.body('s1').scrollTop = 9999; await h.click('[data-sheet="s4"] [data-sheet-fold]'); await h.frame(); await h.frame();`);
+    s = await ev(`return { cross: [...h.crossings(), ...h.inText()].length, dim: [...document.querySelectorAll('.txo-link:not(.is-picked)')].every((e) => getComputedStyle(e).opacity < 0.5), picked: document.querySelectorAll('.txo-link.is-picked').length, faults: h.faults() };`);
+    ok(s.cross === 0 && s.dim && s.picked === 1 && s.faults.length === 0, `${tag}: scrolled and folded still beside the texts; the chosen link stands out (${J(s)})`);
+    await shot(`${size[0]}-links-chosen-${lang}${dark === '1' ? '-dark' : ''}`);
   }
 
   /* ---- kept for the session ---- */
@@ -282,8 +310,9 @@ try {
     ok(s.top > 160 && s.px === px && s.segs === 0, `${tag}: two fingers side by side scroll the sheet and zoom nothing (${J(s)})`);
     await ev(`h.body('s1').scrollTop = 120; await h.frame();`);
     ws = await ev(`return h.seen('s1');`);
+    /* the fingers around the middle of a word, so it is clear which word the view holds (between two lines it may take either) */
     const held = ws.slice().sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0];
-    await touch([[{ x: c.x - 40, y: c.y }, { x: c.x - 75, y: c.y }], [{ x: c.x + 40, y: c.y }, { x: c.x + 75, y: c.y }]]);
+    await touch([[{ x: held.x - 40, y: held.y }, { x: held.x - 75, y: held.y }], [{ x: held.x + 40, y: held.y }, { x: held.x + 75, y: held.y }]]);
     s = await ev(`return { px: h.px(), w: h.word('s1', ${held.word}).t, segs: h.segs().length, scale: o.look().scale, faults: h.faults() };`);
     ok(s.px > px * 1.25 && s.px < px * 1.9 && Math.abs(s.w - held.t) < 33 && s.segs === 0 && s.faults.length === 0, `${tag}: two fingers apart: larger letters, the word stays under them (${px} → ${s.px}, ${Math.round(held.t)} → ${Math.round(s.w)}, ${J(s.faults)})`);
     await shot(`${size[0]}-zoomed`);

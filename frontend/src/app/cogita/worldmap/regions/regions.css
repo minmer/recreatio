@@ -207,6 +207,22 @@
 .rg-box-close { flex: none; width: 2.75rem; height: 2.75rem; margin: calc(var(--wk-space-2) * -1) calc(var(--wk-space-2) * -1) 0 auto; border: 0; background: none; color: var(--wk-muted); font: inherit; font-size: var(--wk-text-lg); line-height: 1; cursor: pointer; }
 .rg-box-close:focus-visible, .rg-ring:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-box-note { color: var(--wk-ink-2); }
+/* 2026-12-26 — the knowledge circle of a won tower in words (KnowCircle.tsx); the colours are those on its top (map3d/m3Circle.ts). */
+.rg-map { --rg-know-firm: #399e48; --rg-know-due: #f5a33a; --rg-know-unknown: #ba2b28; }
+:root[data-mode='dark'] .rg-map { --rg-know-firm: #47aa54; --rg-know-due: #fdb25b; --rg-know-unknown: #c83a35; }
+.rg-know { display: flex; align-items: center; gap: var(--wk-space-2); margin: 0 0 var(--wk-space-2); font-size: var(--wk-text-sm); line-height: 1.35; }
+.rg-know svg { flex: none; width: 2.25rem; height: 2.25rem; }
+.rg-know svg > * { stroke: var(--wk-surface); stroke-width: 0.8; stroke-linejoin: round; }
+.rg-know svg .is-firm { fill: var(--rg-know-firm); }
+.rg-know svg .is-due { fill: var(--rg-know-due); }
+.rg-know svg .is-unknown { fill: var(--rg-know-unknown); }
+.rg-know p { display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-3); margin: 0; }
+.rg-know-parts span { display: inline-flex; align-items: center; gap: var(--wk-space-1); font-weight: 600; }
+.rg-know-parts span::before { content: ''; flex: none; width: 0.6rem; height: 0.6rem; border-radius: var(--wk-radius-pill); background: var(--rg-know-firm); }
+.rg-know-parts .is-due::before { background: var(--rg-know-due); }
+.rg-know-parts .is-unknown::before { background: var(--rg-know-unknown); }
+.rg-know-levels { color: var(--wk-ink-2); }
+.rg-know-levels .is-held { color: var(--wk-ink); font-weight: 600; }
 .rg-box-list, .rg-box-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
 /* 2026-12-25 (ARENA.md) — the repetition round's entry: a quiet row under the tiles (or beside the saved ways in the house). */
 .rg-box .wk-above-actions + .rg-repeat { margin-top: var(--wk-space-2); }

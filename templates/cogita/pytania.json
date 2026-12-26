@@ -144,7 +144,7 @@
               "many"
             ]
           },
-          "says": "Numery dobrych możliwości, od 0 (one, many)"
+          "says": "Numery dobrych możliwości, od 0 (one, many); many: wszystkie, niektóre albo żadna — pusta lista [] mówi, że żadna nie jest dobra (bez tego pola pytanie jest niedokończone)"
         },
         {
           "key": "feedback",

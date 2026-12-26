@@ -231,6 +231,14 @@ internal static class AiAccessChecks
                 && new[] { "guide-stories", "guide-world-map", "guide-schemes" }.All(id => ImportFormats.Find(id)!.Parts[0].Contains("guide-good-world"))
                 && worldGuideText.Contains("\"levels\": 2"),
                 "MCP guide-good-world: first among the guides, read before building a world (instructions), linked at the start of the stories, world map and schemes guides; the world map guide shows the two recommended levels");
+            /* 2026-12-26 (Nachtauftrag, Teil 1) — das Erste, was ein Assistent liest, ist richtig: manche Programme schneiden die Anweisungen
+               nach rund 4000 Zeichen ab, darum stehen davor der Leitfaden, die vier Bauformen, das eine Mass und der Weg eines Imports. */
+            var firstRead = AiMcp.Instructions[..4000];
+            check(new[] { "guide-good-world", "FOUR STRUCTURES", "TOWERS hold the knowledge", "PATHS explain", "LABORATORIES let the learner solve", "STORIES tell through several towers", "a story played with a teacher", "ONE MEASURE", "ask the owner first", "\"audience\"", "1.0b", "check_import" }.All(firstRead.Contains),
+                "MCP instructions: the four structures, the one measure, how to work and where to read on stand within the first 4000 characters");
+            check(!new[] { "one or two explanation slides", "THREE LEVELS", "no choice of roads", "shared towers with separate self-study and teaching paths", "example-story-unit" }.Any(AiMcp.Instructions.Contains)
+                && goodWorldText.Contains("## 1.0b What no longer holds (26 December 2026)") && goodWorldText.Contains("## 1.8b Several worlds side by side"),
+                "MCP instructions: nothing of the older teaching is left; guide-good-world is the text of 26 December 2026");
 
             /* 2026-10-30 — get_knowledge_setup: was das Lernen einer Baza wiedzy steuert, als Kurs ohne Einträge. */
             using var setupDoc = JsonDocument.Parse("""
@@ -305,9 +313,10 @@ internal static class AiAccessChecks
                 && AiMcp.Instructions.Contains("guide-layers"),
                 "MCP guide-layers: the layers, the knowledge model and the migration of the three story kinds; named in the instructions");
             using (var layersExample = JsonDocument.Parse(string.Join("", ImportFormats.Find("example-layers")!.Parts)))
-                check(layersExample.RootElement.GetProperty("episodes").GetArrayLength() == 2 && layersExample.RootElement.GetProperty("worksheets").GetArrayLength() == 1
-                    && layersExample.RootElement.GetProperty("classSessions").GetArrayLength() == 1 && layersExample.RootElement.GetProperty("media").GetArrayLength() == 3,
-                    "MCP example-layers: one whole course with media, episodes, a worksheet and a class session");
+                check(layersExample.RootElement.GetProperty("episodes").GetArrayLength() == 3 && layersExample.RootElement.GetProperty("worksheets").GetArrayLength() == 1
+                    && !layersExample.RootElement.TryGetProperty("classSessions", out _) && layersExample.RootElement.GetProperty("media").GetArrayLength() == 3
+                    && layersExample.RootElement.GetProperty("flows").EnumerateArray().Any(x => x.TryGetProperty("use", out var use) && use.GetString() == "lesson"),
+                    "MCP example-layers: one whole course with media, episodes, a worksheet and a lesson as a story with a teacher (no class session)");
             using var layerDoc = JsonDocument.Parse("""
                 { "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Fizyka", "entries": [],
                   "setup": { "course": { "format": "recreatio.cogita.course", "version": 1, "name": "Fizyka", "views": [],
@@ -353,7 +362,7 @@ internal static class AiAccessChecks
                 && storyTemplates.Cards?["episodeMedia"] is not null && storyTemplates.Cards?["templates"] is not null
                 && AiMcpTools.SetupOf(layerSnap, "przebiegi", 0).Cards is null
                 && setupDescription.Contains("cards.episodeMedia") && setupDescription.Contains("\"use\": \"episode\"")
-                && AiMcp.Instructions.Contains("example-story") && AiMcp.Instructions.Contains("guide-stories part 12") && AiMcp.Instructions.Contains("example-story-unit"),
+                && AiMcp.Instructions.Contains("example-story") && AiMcp.Instructions.Contains("guide-stories part 12") && AiMcp.Instructions.Contains("example-story-page"),
                 "MCP get_knowledge_setup: an episode shows its flow, the flow \"use\": \"episode\", cards.episodeMedia (whole, with episodes/media and with flows); descriptions and instructions name episode flows, guide-stories part 12, example-story");
             /* 2026-12-13 (Arbeitsräume, documentation/cogita-workspaces P4) — ein Arkusz als Arbeitsraum: der Abschnitt "worksheets" gibt die neuen
                Schlüssel so, wie sie gespeichert sind; Anweisungen und Beschreibungen nennen guide-workspaces, example-workspace und die Codes workspace.*.
@@ -376,9 +385,9 @@ internal static class AiAccessChecks
             check(wsSection.Section == "worksheets" && wsSheet?["brief"]?["role"]?.GetValue<string>() == "Lab analyst" && wsSheet?["resources"]?[0]?["needs"]?[0]?.GetValue<string>() == "t-vol"
                 && wsSheet?["findings"]?[0]?["task"]?.GetValue<string>() == "t-vol" && wsSheet?["phases"]?[0]?["tasks"]?[1]?["needs"]?[0]?.GetValue<string>() == "f-v"
                 && wsSheet?["deliverable"]?["write"]?.GetValue<bool>() == true && wsSheet?["methods"]?[0]?["towers"]?[0]?.GetValue<string>() == "@lab/t/acids"
-                && AiMcp.Instructions.Contains("guide-workspaces") && AiMcp.Instructions.Contains("example-workspace") && AiMcp.Instructions.Contains("workspaces problems, actions, evidence and results")
+                && AiMcp.Instructions.Contains("guide-workspaces") && AiMcp.Instructions.Contains("example-workspace") && AiMcp.Instructions.Contains("WORKSPACES with a problem to solve")
                 && setupDescription.Contains("guide-workspaces") && setupDescription.Contains("deliverable")
-                && worldChecksTool.Contains("workspace.* codes") && worldChecksTool.Contains("guide-workspaces")
+                && worldChecksTool.Contains("workspace.* codes") && worldChecksTool.Contains("laboratory.noCheck") && worldChecksTool.Contains("guide-workspaces")
                 && wsGuide is not null && string.Join("\n", wsGuide.Parts).Contains("## 10. Four disciplines, one architecture") && ImportFormats.Find("example-workspace") is not null,
                 "MCP workspaces: get_knowledge_setup keeps brief, resources, methods, findings, needs and the deliverable of a worksheet; instructions and descriptions name guide-workspaces, example-workspace and workspace.*");
             using var oldBase = JsonDocument.Parse("""{ "v": 1, "library": "01a16af6-5a94-718f-b8b5-abdb3ab69200", "name": "Stara", "entries": [] }""");

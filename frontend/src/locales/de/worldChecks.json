@@ -12,7 +12,7 @@
     },
     "classInTower": {
       "message": "{name} ist eine Frage für die Klasse (nur für den Unterricht oder als Vorhersage gefragt), steht aber im Turm {tower}.",
-      "fix": "Entferne ihr „about“ und gib ihr \"use\": \"lesson\": eine Abstimmung der Klasse gehört in die Pfade des Unterrichts, nie in einen Turm — der Turm hält, was jeder Lernende allein beantworten muss."
+      "fix": "Entferne ihr „about“ und gib ihr \"use\": \"lesson\": eine Abstimmung der Klasse gehört in eine Stunde (eine Geschichte mit Lehrer), nie in einen Turm — der Turm hält, was jeder Lernende allein beantworten muss."
     },
     "untaught": {
       "message": "{name}: keine Folie lehrt seinen Turm {tower} oder einen Turm, den er verlangt.",
@@ -36,14 +36,26 @@
     },
     "noPath": {
       "message": "Turm {name}: seine {count} Fragen stehen auf keinem Erklärpfad dieser Welt — nichts lehrt sie.",
-      "fix": "Führe einen Pfad durch den Turm (ein Schritt show, dann die Frage) oder gib seinen Fragen eine erklärende Folie mit „explain“."
+      "fix": "Führe einen eigenen Pfad zum Turm (erklärende Folien, dann eine Frage, die sie verbindet), oder gib seinen Fragen mit \"explain\" eine erklärende Folie. Eine Stunde ist kein solcher Pfad: wer allein lernt, sieht sie nie."
     },
     "noCovers": {
       "message": {
-        "one": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Frage): eine Herausforderung fragt jede.",
-        "other": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Fragen): eine Herausforderung fragt jede einzelne."
+        "one": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Frage): in der Arena wird jede gefragt.",
+        "other": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Fragen): in der Arena wird jede einzelne gefragt."
       },
       "fix": "Wo die richtige Antwort einer Frage eine leichtere wirklich enthält, gib ihr \"covers\": [\"@leichtere Frage\"] — wer es weiß, kommt schneller durch (guide-parts)."
+    },
+    "centre": {
+      "message": "{name}: die richtige Möglichkeit {option} hat mehr Teile mit den anderen gemeinsam als jede falsche — {list}. Wer zählt, findet sie.",
+      "part": "{part} auch in {count}",
+      "fix": "Frag nur eine Sache: lass in den Möglichkeiten nur einen Teil stehen und nimm den Rest in die Frage oder in die Erklärung, oder stell zwei Fragen. Gehören die Teile zusammen, sollen die falschen Möglichkeiten einander so oft wiederholen wie die richtige. Eine Zahl tippt man besser („number“); in einer Wahl kommt jede falsche Zahl aus einem eigenen, echten Fehler."
+    },
+    "foreignFields": {
+      "message": {
+        "one": "{name} hat die Form „{form}“, trägt aber noch ein Feld einer anderen Form: {list}.",
+        "other": "{name} hat die Form „{form}“, trägt aber noch Felder einer anderen Form: {list}."
+      },
+      "fix": "Ein Import ergänzt nur, darum bleiben die Felder der alten Form stehen. Lösche sie im nächsten Import mit null: {list}. Ist die Form selbst falsch, berichtige „form“."
     }
   },
   "tower": {
@@ -68,8 +80,12 @@
       "fix": "Die App mischt die Möglichkeiten beim Zeigen (Lernende sehen diese Reihenfolge nicht), aber die gespeicherte Reihenfolge zeigt eine Gewohnheit des Autors und ist das, was Exporte, Ausdrucke und andere Werkzeuge lesen. Schreib die richtige Möglichkeit an wechselnde Stellen — keine Stelle mehr als 45 %."
     },
     "longConquest": {
-      "message": "Turm {name}: ein Durchgang fragt {count} Fragen ({cards} Karten) — mehr als etwa {max} entmutigt die Lernenden.",
-      "fix": "Die Fassungen eines Schritts (die zweite Frage nach einem Fehler, die Reservefragen) in eine \"group\" stellen: ein Durchgang fragt eine Frage je Gruppe. Höchstens etwa {max} Gruppen je Turm."
+      "message": "Turm {name}: wer ihn gewinnen will, beantwortet {count} Fragen in einer Runde ({cards} Karten) — mehr als etwa {max} Fragengruppen entmutigen.",
+      "fix": "Stell Fragen, die dasselbe auf andere Weise fragen, in eine \"group\": eine Runde fragt eine Frage je Gruppe. Ein Turm hat etwa 8 bis {max} Gruppen; bleibt mehr übrig, teile ihn in zwei Türme."
+    },
+    "sameCount": {
+      "message": "Turm {name}: in {count} von {total} Fragen mit mehreren richtigen Möglichkeiten sind es genau {right} — wer das merkt, muss nicht mehr nachdenken.",
+      "fix": "Wechsle die Zahl ohne Muster, von keiner bis zu allen: auch \"correct\": [] ist erlaubt (der Lernende antwortet „Nichts davon“). Mit \"show\" wählt die App jedes Mal andere Aussagen, und die Zahl wechselt von selbst."
     }
   },
   "slide": {
@@ -81,19 +97,19 @@
   "path": {
     "severalTowers": {
       "message": "Pfad {name} führt über {count} Türme ({list}) — ein Pfad führt zu einem Turm.",
-      "fix": "Teile ihn in einen Pfad je Turm, oder lass ihn an einer äusseren Gabelung enden, deren Zweige zu den Türmen führen."
+      "fix": "Teile ihn in einen Pfad je Turm, oder lass ihn an einer äusseren Gabelung enden, deren Zweige zu den Türmen führen. Was über mehrere Türme erzählt, ist eine Geschichte (eine Episode)."
     },
     "slidesInRow": {
-      "message": "Pfad {name}: {count} Folien hintereinander bei {step} (höchstens {max}).",
-      "fix": "Höchstens {max} Folien hintereinander: nach einer oder zwei Folien eine Frage genau zu ihnen."
+      "message": "Pfad {name}: {count} Folien hintereinander bei {step} — sieh dir den Rhythmus an.",
+      "fix": "Ein Hinweis, keine Regel: es gibt keine Zahl von Folien, nach der eine Frage kommen muss. Wo das Lesen lang wird, lockert eine Frage, die mehrere dieser Folien verbindet, und zeigt, ob sie verstanden sind; wo die Folien eine Sache in einem Zug erzählen, lass sie so."
     },
     "questionsInRow": {
-      "message": "Pfad {name}: {count} Fragen hintereinander bei {step} (höchstens {max}).",
-      "fix": "Eine Portion ist eine oder zwei erklärende Folien und dann eine Frage, manchmal zwei. Stell die Folie, die eine Frage vorbereitet, direkt davor; den Rest fragt der Turm bei der Eroberung."
+      "message": "Pfad {name}: {count} Fragen hintereinander bei {step} — sieh dir den Rhythmus an.",
+      "fix": "Ein Hinweis, keine Regel: auf einem Pfad prüft eine Frage das Lesen und lockert es. Verteile die Fragen zwischen die Folien, die sie brauchen, oder behalte die, die am meisten verbindet — den Rest fragt der Turm."
     },
     "noQuestions": {
       "message": "Pfad {name} zeigt Folien, fragt aber nichts.",
-      "fix": "Im Wechsel: ein, zwei Folien, dann eine Frage genau zu ihnen."
+      "fix": "Stell Fragen dorthin, wo sie das Lesen prüfen und lockern — am besten eine, die mehrere Folien verbindet, nicht noch einmal den letzten Satz."
     },
     "wrongSameAsRight": {
       "message": "{name} in {path}: eine falsche Antwort führt zum selben nächsten Schritt wie eine richtige — der Fehler bleibt unerklärt.",
@@ -105,7 +121,7 @@
     },
     "roads": {
       "message": "Pfad {name}: er verzweigt sich ({forks}×, bis zu {count} Möglichkeiten bei {step}).",
-      "fix": "Ein Pfad führt normalerweise einen einzigen Weg. Behalte eine Gabelung nur, wo der Lernende wirklich zwei oder drei Wege braucht (höchstens {max}); sonst führe sie zu einem zusammen."
+      "fix": "Behalte eine Wahl überall, wo sie dem Lernenden etwas gibt: verschiedene Bilder für dieselbe Sache oder gleichwertige Teile in eigener Reihenfolge. Kurz oder lang, leicht oder schwer, „ich weiß es“ oder „erklär es mir“ sind leere Wahlen — entferne sie. Bei mehr als {max} Möglichkeiten prüfe, ob jede wirklich etwas Eigenes gibt."
     },
     "repeatsAtEnd": {
       "message": "Pfad {name} endet mit einer Wiederholung: {list}.",
@@ -115,7 +131,12 @@
       },
       "again": "auf dem Weg schon gefragt: {list}",
       "review": "ein Schritt \"review\"",
-      "fix": "Beende den Pfad mit der normalen Frage (höchstens {max}) seiner letzten Portion und lass den Rest weg: wiederholt wird beim Erobern des Turms und in den Wiederholungen."
+      "fix": "Beende den Pfad, wenn die Sache erklärt ist: kein Schlussblock, keine Wiederholung, keine Frage ein zweites Mal. Höchstens eine kurze Liste zum Merken, wo auf dem Pfad viel um das Wesentliche herum stand. Gefragt wird im Turm, wiederholt in den Wiederholungen."
+    },
+    "emptyChoice": {
+      "message": "Pfad {name}: die Wahl {step} hat nur eine Möglichkeit — es gibt nichts zu wählen.",
+      "messageNone": "Pfad {name}: die Wahl {step} hat keine Möglichkeit.",
+      "fix": "Entferne den Schritt und führe gleich weiter, oder gib eine Wahl, die wirklich etwas gibt: ein anderes Bild für dieselbe Sache oder die Reihenfolge mehrerer gleichwertiger Teile."
     }
   },
   "line": {
@@ -140,7 +161,7 @@
         "one": "{name}: der Fehler-Tag {list} hat keine Hilfe im Pfad {path}, der die Frage stellt.",
         "other": "{name}: die Fehler-Tags {list} haben keine Hilfe im Pfad {path}, der die Frage stellt."
       },
-      "fix": "Führe jeden benannten Fehler zur Folie, die ihn auflöst: onWrong.byTag (oder eine Kante wrong:<tag>) am Schritt der Frage. Geprüft werden nur Fragen der Hauptlinie — nicht die Eröffnungsaufgabe vor jeder erklärenden Folie und nicht die Schlussfragen, die jeder Weg nach der letzten erklärenden Folie stellt."
+      "fix": "Führe jeden benannten Fehler zu einer eigenen Hilfsfolie, die sagt, warum es falsch ist: onWrong.byTag (oder eine Kante wrong:<tag>) am Schritt der Frage. Eine Frage vor der ersten erklärenden Folie wird nicht geprüft, Stunden mit einem Lehrer auch nicht."
     },
     "nearDuplicate": {
       "message": "Die Fehler-Tags {a} ({ca}×) und {b} ({cb}×) sehen aus wie derselbe Fehler, anders geschrieben.",
@@ -174,7 +195,7 @@
     },
     "openAt": "Pfade öffnen ab Stufe {level}",
     "standard": {
-      "message": "Stufen der Eroberung: {now}. Empfohlen für jede Welt: zwei Stufen — 75 % bei beliebig vielen Versuchen, 90 % mit einer Korrektur, Pfade ab Stufe 1.",
+      "message": "Stufen beim Gewinnen eines Turms: {now}. Empfohlen für jede Welt: zwei Stufen — 75 % bei beliebig vielen Versuchen, 90 % mit einer Korrektur, Pfade ab Stufe 1.",
       "fix": "Frag den Eigentümer, ob auf den Standard mit zwei Stufen (levelsSetup) umgestellt wird — nicht still umstellen."
     }
   },
@@ -632,15 +653,15 @@
   },
   "helper": {
     "noTowers": {
-      "message": "Helfergruppe {name}: ihre {count} Geschichten ({found} gefunden) verlinken keinen Turm der Karte — der Helfer hat keine Route und nichts zu befreien.",
+      "message": "Helfergruppe {name}: ihre {count} Geschichten ({found} gefunden) verlinken keinen Turm der Karte — der Helfer hat keinen Weg.",
       "fix": "Verlinke Türme in den Geschichten (Segmente, Marken, „towers“ der Episode) oder nenne die richtigen Episoden in settings.helpers[].stories."
     }
   },
-  "fortress": {
+  "laboratory": {
     "noCheck": {
-      "message": "Labor {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — sie können nicht zeigen, dass das Labor fertig ist, was der höchste Rang seiner Region verlangt.",
-      "messageNone": "Labor {name} hat keine Aufgaben — nichts darin kann zeigen, dass es fertig ist, und auf der Karte wird nichts aufgebaut.",
-      "fix": "Binde jede Aufgabe an eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) und gib ihr eine Gruppe — die Antworten der Gruppe zeigen die Aufgabe gelöst, und ihr Turm ist einer, auf dem das Labor aufbaut."
+      "message": "Labor {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — sie können nicht zeigen, dass das Labor fertig ist.",
+      "messageNone": "Labor {name} hat keine Aufgaben — nichts darin kann zeigen, dass es fertig ist.",
+      "fix": "Gib jeder Aufgabe eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) oder ein Ziel auf der Werkbank (\"goal\", \"check\", \"criteria\"). Eine Fragengruppe ist nicht nötig; passt eine Gruppe der Welt, dann nenne sie — so zählt die Antwort auch dort."
     }
   },
   "paths": {
@@ -652,13 +673,31 @@
       "fix": "Es ist nichts zu tun: der nächste Import der ganzen Welt (\"wholeWorld\") löscht sie; {\"ref\": \"@…\", \"remove\": true} in \"paths\" löscht einen einzelnen."
     }
   },
+  "explore": {
+    "retired": {
+      "message": {
+        "one": "Ein Pfad hat noch den Schritt der alten Einstufung („explore“): {list}.",
+        "other": "{count} Pfade haben noch den Schritt der alten Einstufung („explore“): {list}."
+      },
+      "fix": "Entferne den Schritt und führe gleich weiter; stattdessen ist nichts zu bauen. Wer schon etwas weiß, geht in die Arena und wählt die Größe selbst: die ganze Welt, ein Gebiet, einen Turm oder einen Turm mit seinem Fundament. Alte Ergebnisse bleiben."
+    }
+  },
+  "region": {
+    "noQuestion": {
+      "message": {
+        "one": "{count} Gebiet der Karte hat keine Frage: {list}.",
+        "other": "{count} Gebiete der Karte haben keine Frage: {list}."
+      },
+      "fix": "Gib jedem Gebiet in settings.mapHints eine \"question\" (das erste: {path}): einen Satz, dessen Antwort ein Lernender wissen will und den seine Türme zusammen beantworten, keine Überschrift. Oder lass die erste Geschichte des Gebiets sie stellen (mapHints.stories[].question)."
+    }
+  },
   "scene": {
     "shippedKit": {
       "message": {
         "one": "Eine Szene dieses Kurses nutzt den Bausatz „{kit}\" der App direkt: {names}.",
         "other": "{count} Szenen dieses Kurses nutzen den Bausatz „{kit}\" der App direkt: {names}."
       },
-      "fix": "Kopiere den Bausatz in den Kurs (Lernen → Mehr → Grafiken → Bausatz „{kit}\" → „In diese Basis kopieren\") und nenne in den Szenen die Kopie."
+      "fix": "Kopiere den Bausatz in den Kurs (Einrichten → Grafiken → Bausatz „{kit}\" → „In diese Basis kopieren\") und nenne in den Szenen die Kopie."
     }
   }
 }

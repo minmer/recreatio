@@ -22,6 +22,11 @@ maplibregl.setWorkerUrl(workerUrl);
 /** Eine Form, die nicht vom Autor kommt: die Antwort des Lernenden, die Lösung. */
 export interface MapOverlay { readonly shape: MapShape; readonly tone: 'answer' | 'solution' }
 
+/** `full` (2026-12-26): a map in its own window (`PlaceLink.tsx`) — high, and moved directly, like the map of a question. */
+export type MapSize = 'normal' | 'tall' | 'full';
+/** The map stands (`ready`), or it cannot (and says why itself). */
+export type MapState = 'ready' | 'webgl' | 'style';
+
 /** Je Adresse der Stil einmal geholt (alle Karten einer Seite teilen ihn). */
 const STYLES = new Map<string, Promise<StyleSpecification>>();
 const styleOf = (url: string): Promise<StyleSpecification> => {
@@ -55,14 +60,15 @@ const cssColour = (name: string, fallback: string): string => {
   return v === '' ? fallback : v;
 };
 
-export default function VectorMap({ spec, overlays = [], pick, onPick, size = 'normal' }: {
+export default function VectorMap({ spec, overlays = [], pick, onPick, size = 'normal', onState }: {
   spec: MapSpec;
   overlays?: readonly MapOverlay[];
   /** Der gewählte Ort (eine Frage „Pokaż na mapie"). */
   pick?: LatLon | null;
   /** Antippen wählt einen Ort; fehlt es: nur ansehen. */
   onPick?: (at: LatLon) => void;
-  size?: 'normal' | 'tall';
+  size?: MapSize;
+  onState?: (state: MapState) => void;
 }) {
   const t = useT();
   const dark = useDark();
@@ -75,6 +81,9 @@ export default function VectorMap({ spec, overlays = [], pick, onPick, size = 'n
   const [failed, setFailed] = useState<'webgl' | 'style' | null>(null);
   const [ready, setReady] = useState(false);
   const key = JSON.stringify(spec);
+  const tell = useRef(onState);
+  tell.current = onState;
+  useEffect(() => { if (failed !== null) tell.current?.(failed); else if (ready) tell.current?.('ready'); }, [failed, ready]);
 
   /* Die Karte: einmal je Beschreibung und Licht. */
   useEffect(() => {
@@ -103,7 +112,7 @@ export default function VectorMap({ spec, overlays = [], pick, onPick, size = 'n
             'CooperativeGesturesHandler.MacHelpText': t('visuals.map.cmdZoom'), 'CooperativeGesturesHandler.MobileHelpText': t('visuals.map.twoFingers')
           },
           /* In einem Text scrollt die Seite weiter, gezoomt wird mit Strg/zwei Fingern; in einer Frage greift die Karte direkt. */
-          ...(pickRef.current === undefined ? { cooperativeGestures: true } : {})
+          ...(pickRef.current === undefined && size !== 'full' ? { cooperativeGestures: true } : {})
         });
       } catch {
         setFailed('webgl'); // i18n-ignore (ein Zustand, keine Anzeige)

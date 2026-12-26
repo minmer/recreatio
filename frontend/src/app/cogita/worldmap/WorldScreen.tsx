@@ -10,7 +10,8 @@
  *   der Eingang   (2026-12-26, owner: "clicking on the Weltkarte shouldn't open the world immediately, because after that I am not able
  *                 to return to the workspace") — a calm card inside the workspace with ONE button that opens the map over the whole page;
  *                 its ×, Esc and Back come back to this card. At once only for an address that names a thing in the world, or one opened
- *                 from a page with its way back (`?z=`: × goes back to that page)
+ *                 from a page with its way back (`?z=`: × goes back to that page), or with a task (`?go=`, `learnNext/worldGo.ts`).
+ *                 2026-12-26 (COGITA-ORDER D3) — the card says what this world is and the next step (`learnNext/WorldCard.tsx`)
  *   die Karte     NUR HIER führt sie die Klasse (`hosting`): die Leiste „Na żywo", „Prowadzę / Uczę się", „Prowadź tutaj", „Zadaj"
  * </code>
  * In der Wiedza (Wpisy, Schematy → Sposoby wyświetlania) steht für eine Weltkarte nur ein Link hierher (`EntityList.tsx`).
@@ -31,7 +32,8 @@ import { readView } from '../views';
 import { WorldLandscape } from './WorldLandscape';
 import { MapFullLeave, MapPartOf, MapStartsFull } from './mapCore';
 import { useFollowView } from '../follow/followView';
-import { StartCard } from './WorldStart';
+import { WorldCard } from '../learnNext/WorldCard';
+import { doneGo, takeGo } from '../learnNext/worldGo';
 import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
 import { afterStageBack } from '../../ui/stage/stageStore';
 import { leaveTo } from '../leaveTo';
@@ -56,7 +58,16 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const [mountMap, setMountMap] = useState(false);
   /* 2026-12-26 — the map is open: asked for with the card's button, by the address (a thing, a page's way back), or led by a teacher. */
   const { view: wantedView, focus } = readWorldTrail(trail);
-  const [asked, setAsked] = useState(() => focus !== null || backOf(typeof window === 'undefined' ? '' : window.location.hash) !== null);
+  const [asked, setAsked] = useState(() => { const at = typeof window === 'undefined' ? '' : window.location.hash; return takeGo() !== null || focus !== null || backOf(at) !== null; });
+  /* A task given on this very page (the card's own button) changes nothing but what stands after "?". */
+  const gone = useRef(0);
+  useEffect(() => {
+    window.clearTimeout(gone.current);
+    const look = () => { if (takeGo() !== null) setAsked(true); };
+    window.addEventListener('hashchange', look);
+    /* Away before the map could do it: forgotten (a moment later, so mounting twice in development does not lose it). */
+    return () => { window.removeEventListener('hashchange', look); gone.current = window.setTimeout(doneGo, 0); };
+  }, []);
   const focusKey = focus === null ? '' : `${focus.kind}:${focus.id}`;
   useEffect(() => { if (focusKey !== '') setAsked(true); }, [focusKey]);
   const followed = useFollowView() !== null;
@@ -126,7 +137,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
           {t('cogitaWorld.screen.notWorld')} <a className="wk-link-btn" href={href('wpisy', 'widok', doc.id)}>{t('cogitaWorld.screen.inEntries')}</a>
         </p>
       ) : !open ? (
-        <StartCard name={view.name} says={t('cogitaWorld.screen.startSays')} go={t('cogitaWorld.screen.start')} on={false} button={go} onGo={() => setAsked(true)} />
+        <WorldCard title={view.name} learner={learner} cards={cards} failed={cardsFailed} button={go} onOpen={() => setAsked(true)} />
       ) : cards === null || !mountMap ? (
         /* 2026-12-19 — the questions are being made, or the map is about to be built: the world's loading layer. */
         <WorldLoading id={loadId} mode="inline" whose={whoseOf(learner)} facts={loadingFacts(cards === null ? 'wait' : 'busy')} retry={loadRetry} />

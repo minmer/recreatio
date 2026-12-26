@@ -1,4 +1,8 @@
 {
+  "withTeacher": {
+    "sign": "z nauczycielem",
+    "only": "Tę historię opowiada się razem z nauczycielem."
+  },
   "listHint": "Opowieści, podcasty i filmy, które prowadzą przez kilka tematów. Sprawdzanie po drodze jest propozycją; twoje odpowiedzi liczą się dla tematów.",
   "add": "Nowy odcinek",
   "newName": "Nowy odcinek",

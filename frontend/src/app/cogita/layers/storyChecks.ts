@@ -302,11 +302,7 @@ export function storyIssues(s: StoryState, add: StoryAdd, bindings: EpisodeBindi
         const img = checkMedium(m.image, 'image', where, ids, me);
         if (m.alt === undefined) add('story.imageNoAlt', 'should', t('worldChecks.story.imageNoAlt.message', { where, media: img === null ? m.image : quoted(img.name) }), ids, me);
       }
-      if (m.speaker !== undefined) {
-        const who = s.entity(m.speaker);
-        const portrait = who === undefined ? '' : str(who.data.image);
-        if (portrait !== '' && (portrait.startsWith('@') || mediaId(portrait) !== undefined)) checkMedium(portrait, 'image', where, ids, me);
-      }
+      /* 2026-12-26 — "speaker" is not shown any more (the text says who speaks): nothing to check about it, old files pass. */
       if (m.syncFile !== undefined && m.sync === undefined) add('story.vtt', 'info', t('worldChecks.story.vtt.notRead', { where, path: m.syncFile }), ids, me);
       /* Die Spannen: am Schritt in Sekunden seines Tons — bei einer langen Aufnahme in Sekunden der ganzen Datei. */
       const text = spokenText(slide?.data ?? (n.type === 'question' ? s.question(str(n.config.of) || str(n.config.card))?.data : undefined), n.config);

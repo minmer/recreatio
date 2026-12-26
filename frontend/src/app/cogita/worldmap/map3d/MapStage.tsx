@@ -20,6 +20,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMotion } from '../../../ui/motion';
 import type { SharedCam } from '../../follow/followModel';
+import { cameraSlot, keepCamera, keptCamera } from '../../worlds/cameraKept';
 import { GraphicsQuestion } from '../GraphicsQuestion';
 import { NO_NAMES, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
@@ -129,6 +130,26 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const insetRef = useRef<Inset>(NO_INSET) as InsetRef;
   const cut2d = useRef<SharedCam | null>(null);
   const [cut3d, setCut3d] = useState<SharedCam | null>(null);
+  /*
+    2026-12-26 (COGITA-WORLDS.md 4b) — COMING BACK LEADS TO THE SAME PLACE: the map opens where one last stood in this world, in this tab
+    (`worlds/cameraKept.ts`; not when the address names a thing, and not while somebody else leads). Written when the map goes or the tab
+    is hidden, never while moving. The host's first flight to its only region does not carry one away from there (`heldBox`).
+  */
+  const [slot] = useState(() => (p.following === true || typeof window === 'undefined' ? null : cameraSlot(window.location.hash)));
+  const [kept] = useState(() => keptCamera(slot));
+  const [opening, setOpening] = useState(kept);
+  const openingRef = useRef(opening);
+  openingRef.current = opening;
+  const heldBox = useRef<Box | null>(null);
+  const lastCut = useRef<SharedCam | null>(null);
+  useEffect(() => {
+    if (slot === null) return undefined;
+    const keep = () => keepCamera(slot, lastCut.current);
+    const hidden = () => { if (document.hidden) keep(); };
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { keep(); window.removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hidden); };
+  }, [slot]);
 
   const onReady = useCallback(() => { setReady(true); }, []);
   const onFail = useCallback((why: M3FailReason, detail?: string) => {
@@ -197,12 +218,19 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     id = window.requestAnimationFrame(look);
     return () => window.cancelAnimationFrame(id);
   }, [onDrawn, canvasPainted]);
+  /* The 3D map's first frame ends the opening (or the first camera of the simple one, `on2dCamera`). */
+  useEffect(() => { if (live) setOpening(null); }, [live]);
   useEffect(() => { onDrawn?.({ canvas: canvasPainted || live, gpu: !full ? 'off' : live ? 'ready' : 'wait' }); }, [onDrawn, canvasPainted, full, live]);
 
   /* -- The handle: both maps move together (the paused one silently) ----------------------------------------------------------- */
   useImperativeHandle(ref, () => ({
     fit: () => { pillars.current?.fit(); m3.current?.fit(); },
-    flyTo: (box) => { lastBox.current = box; pillars.current?.flyTo(box); m3.current?.flyTo(box); },
+    flyTo: (box) => {
+      if (openingRef.current !== null && heldBox.current === null) heldBox.current = box;
+      if (heldBox.current === box) return;
+      heldBox.current = null;
+      lastBox.current = box; pillars.current?.flyTo(box); m3.current?.flyTo(box);
+    },
     replay: () => { pillars.current?.replay(); },
     setInset: (i) => { insetRef.current = i; pillars.current?.redraw(); },
     glide: (kind, id) => {
@@ -241,8 +269,12 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
 
   /* -- The cameras: the 3D camera as a cut for the paused 2D map (and the class when leading) ------------------------------------ */
   const userCamera = p.onCamera;
-  const on3dCamera = useCallback((k: SharedCam) => { setCut3d(k); userCamera?.(k); }, [userCamera]);
-  const on2dCamera = useCallback((k: SharedCam) => { cut2d.current = k; userCamera?.(k); }, [userCamera]);
+  const on3dCamera = useCallback((k: SharedCam) => { setCut3d(k); lastCut.current = k; userCamera?.(k); }, [userCamera]);
+  const on2dCamera = useCallback((k: SharedCam) => {
+    /* Put where one last stood: the simple map may not come as close as the 3D one, so its own cut does not count yet. */
+    if (openingRef.current !== null) { lastCut.current = openingRef.current; setOpening(null); } else { cut2d.current = k; lastCut.current = k; }
+    userCamera?.(k);
+  }, [userCamera]);
 
   /* -- The diagnostics readout (`?wmdebug=1`) ------------------------------------------------------------------------------- */
   const [tick, setTick] = useState(0);
@@ -284,7 +316,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   }
 
   const m3Ref = useCallback((h: Map3DStoryHandle | null) => { if (h !== null) mounts.current += 1; m3.current = h; }, []);
-  const startCut = mounts.current > 0 ? cut2d.current : null;
+  const startCut = (mounts.current > 0 ? cut2d.current : null) ?? kept;
 
   const over = (
     <>
@@ -307,6 +339,6 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   return (
     <WorldPillars ref={pillars} {...pillarProps} t={t} palette={palette} light={light} onLight={onLight}
       paused={live} over={over} onFit={fitBoth} insetRef={insetRef} onPlayback={onPlayback} onCamera={on2dCamera}
-      follow={p.follow ?? (live ? cut3d : null)} />
+      follow={p.follow ?? (live ? cut3d : opening)} />
   );
 });

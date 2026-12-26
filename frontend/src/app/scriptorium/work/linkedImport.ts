@@ -16,6 +16,7 @@
 import { t } from '../../core/i18n';
 import { isObject } from '../../core/jsonKit';
 import { mapMarkups, str, type LibEntry } from '../../library/libraryKinds';
+import { readPlaceTarget, splitPlace } from '../../library/placeLink';
 
 /** Ein Wert, der eine Kennung aus `gone` nennt — gleich (gross/klein egal), mit oder ohne „@". */
 const named = (value: string, gone: ReadonlySet<string>): boolean => gone.has(value.trim().replace(/^@/u, '').toLowerCase());
@@ -35,6 +36,10 @@ export function unlinkMarkup(source: string, gone: ReadonlySet<string>): string 
       const end = source.indexOf(']]', i + 2);
       if (end > i + 2) {
         const inside = source.slice(i + 2, end);
+        /* 2026-12-26 — a place that was this entry (`[[Kock|map:@entry]]`): the words stay. */
+        const place = splitPlace(inside);
+        const spot = place === null ? null : readPlaceTarget(place.raw);
+        if (place !== null && spot !== null && typeof spot !== 'string' && 'key' in spot && named(spot.key, gone)) { out += place.words; i = end + 2; continue; }
         const bar = inside.lastIndexOf('|@');
         if (bar > 0 && inside[bar + 2] !== '@') {
           const token = inside.slice(bar + 2).split('|')[0]!;

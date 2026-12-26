@@ -31,7 +31,7 @@
     "rewards": "Belohnungsregeln im Lernen",
     "rewardsDefault": "— Vorgabe: die ersten Regeln der Basis, ohne sie die eingebauten —",
     "rewardsFallback": "Belohnungen",
-    "rewardsLink": "Belohnungen: Regeln und deine Punkte →",
+    "rewardsLink": "Die Regeln der Belohnungen →",
     "rankings": "Ranglisten gibt es nur in Live-Sitzungen."
   },
   "fromOrigin": " · aus: {name}",
@@ -83,7 +83,7 @@
   },
   "deps": {
     "title": "Abhängigkeiten",
-    "hint": "Die Reihenfolge des Lernens kommt vor allem aus den Feldern „Zuerst muss man kennen“ in Arten und Fragen (Lernen → Pfad); hier — zusätzliche Abhängigkeiten zwischen einzelnen Einträgen. „Zuerst muss man kennen“ sperrt Karten, bis die Grundlage beherrscht ist; jede Kante gibt einen Teil der Kenntnis (Gewicht) nach oben weiter.",
+    "hint": "Die Reihenfolge des Lernens kommt vor allem aus den Feldern „Zuerst muss man kennen“ in Arten und Fragen (Lernen → Lernreihenfolge); hier — zusätzliche Abhängigkeiten zwischen einzelnen Einträgen. „Zuerst muss man kennen“ sperrt Karten, bis die Grundlage beherrscht ist; jede Kante gibt einen Teil der Kenntnis (Gewicht) nach oben weiter.",
     "weightOf": "Gewicht {n}",
     "proposal": "Vorschlag",
     "confirm": "bestätigen",
@@ -129,5 +129,9 @@
   "audience": {
     "title": "Für wen und in welcher Lage",
     "hint": "Wer hier lernt (Alter, Stand, freiwillig oder weil er muss), was er mitbringt, ob er die Quelle zur Hand hat, allein oder in einer Klasse, wozu (Prüfung, Wettbewerb, Bildung). Die App rechnet nichts daraus — wer die Welt baut oder verbessert, liest es (auch eine KI über get_knowledge_setup)."
+  },
+  "description": {
+    "title": "Was diese Welt ist",
+    "hint": "Ein Satz für die Lernenden. Er steht auf der Karte am Eingang der Welt, über dem nächsten Schritt. Ohne ihn sagt die Karte, wie viele Türme und Gebiete es gibt."
   }
 }

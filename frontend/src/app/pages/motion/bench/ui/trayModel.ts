@@ -14,6 +14,7 @@
 
 import type { Address, BenchGroup, BenchKitSet, BenchObject, MarkKind, ToolCategory, ToolNode, ToolSpec } from '../benchTypes';
 import type { Held } from '../hand';
+import type { ToolsNow } from '../toolsNeeded';
 
 export type EachKind = 'groups' | 'linkKinds' | 'layers' | 'stock';
 
@@ -67,6 +68,8 @@ export interface TrayContext {
   readonly layersOn: readonly string[];
   readonly order: readonly string[];
   readonly furthest: number;
+  /** 2026-12-26 — what the open tasks need now (`toolsNeeded.ts`); without it every tool that has appeared stands there. */
+  readonly now?: ToolsNow;
   /** The words of the frame for the entries it makes itself. */
   readonly words: { readonly newGroup: (mark: string) => string };
 }
@@ -153,22 +156,33 @@ export function allTools(cats: readonly ToolCategory[], c: TrayContext): TrayEnt
  * 2026-12-24 (SCREEN §7) — THE ONE BOX: every tool of the bench at once, in the kit's order. A category is only a small heading before
  * its tiles; a group of tools (a sub-group of the kit) stands directly under its category's heading, with its own name as a small
  * heading; the kit's headings stay; "New group" is the last tile under its heading. Categories that have not appeared yet (`from`) are
- * left out.
+ * left out. 2026-12-26 — and so is every tool no open task needs (`c.now`), except the one in the hand.
  */
 export function boxEntries(cats: readonly ToolCategory[], c: TrayContext): TrayEntry[] {
   const out: TrayEntry[] = [];
+  const now = c.now;
+  const has = (from: string | undefined): boolean => (now === undefined ? reached(from, c.order, c.furthest) : now.has(from));
+  const all: TrayContext = now === undefined ? c : { ...c, order: [], furthest: 0 };
   for (const cat of cats) {
-    if (!reached(cat.from, c.order, c.furthest)) continue;
+    if (now === undefined && !has(cat.from)) continue;
     const mine: TrayEntry[] = [];
     const later: TrayEntry[] = [];
-    const walk = (path: readonly string[]) => {
-      for (const e of entriesOf(cat, path, c)) {
-        if (e.kind === 'group') { mine.push({ kind: 'heading', key: `${e.key}:h`, label: e.label }); walk([...path, e.id]); }
-        else if (e.kind === 'new') later.push(e);
-        else mine.push(e);
+    const walk = (path: readonly string[], here: boolean) => {
+      const nodes = nodesAt(cat, path) ?? [];
+      for (const e of entriesOf(cat, path, all)) {
+        if (e.kind === 'group') {
+          const from = nodes.find((n): n is Extract<ToolNode, { nodes: unknown }> => 'nodes' in n && n.id === e.id)?.from;
+          mine.push({ kind: 'heading', key: `${e.key}:h`, label: e.label });
+          walk([...path, e.id], here && has(from));
+        } else if (now !== undefined && e.kind !== 'heading' && e.kind !== 'missing') {
+          const wanted = here && now.needs(e.kind === 'new' ? eachTool('groups', '', '', []) : e.tool);
+          if (!wanted && !('held' in e && now.holds(e.held))) continue;
+          if (e.kind === 'new') later.push(e); else mine.push(e);
+        } else if (e.kind === 'new') later.push(e);
+        else if (e.kind !== 'missing' || here) mine.push(e);
       }
     };
-    walk([]);
+    walk([], has(cat.from));
     const items = [...mine, ...later];
     /* a heading with nothing under it is left out */
     const kept = items.filter((e, i) => e.kind !== 'heading' || (items[i + 1] !== undefined && items[i + 1]!.kind !== 'heading'));

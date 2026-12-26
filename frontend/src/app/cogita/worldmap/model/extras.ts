@@ -3,7 +3,7 @@
  * <code>
  *   fortress  a lab: one SEAL per tower it needs (broken when that tower is conquered); one DEFENDER per question group of each of
  *             its tasks, sent by the group's tower — conquered towers send none, so conquering first makes it easier; a defender is
- *             beaten by fresh evidence of its group (a win in the lab defeats the groups in the towers). Walls fall when every seal
+ *             beaten when its group is known (a win in the lab defeats the groups in the towers). Walls fall when every seal
  *             is broken; solved when no defender stands. Storming is always possible (nothing here locks)
  *   traps     every mistake tag is a trap: sprung by a wrong answer carrying the tag; defused after `n` correct answers (default 3)
  *             since it last sprang, on groups that can spring it
@@ -13,7 +13,7 @@
  */
 
 import { gradeOf } from '../../knowness';
-import { freshAt } from './evidence';
+import { knownAt } from './evidence';
 import type { FortressState } from './ranks';
 import type { ModelState, ModelWorld } from './world';
 
@@ -45,8 +45,7 @@ export function fortressOf(world: ModelWorld, state: ModelState, lab: FortressIn
     for (const group of [...new Set(task.groups)]) {
       const towers = world.groups.get(group)?.towers ?? [];
       if (towers.length > 0 && towers.every(conquered)) continue;
-      const g = state.groups.get(group);
-      defenders.push({ task: task.id, group, tower: towers.find((t) => !conquered(t)) ?? null, beaten: g !== undefined && freshAt(g, state.now) });
+      defenders.push({ task: task.id, group, tower: towers.find((t) => !conquered(t)) ?? null, beaten: knownAt(state.groups.get(group), state.now) });
     }
   }
   const solved = lab.tasks.some((t) => t.groups.length > 0) && defenders.every((d) => d.beaten);

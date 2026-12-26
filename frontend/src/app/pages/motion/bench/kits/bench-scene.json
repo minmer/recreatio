@@ -38,6 +38,11 @@
             "de": "Nehmen",
             "pl": "Weź"
           },
+          "about": {
+            "en": "Puts a part on the bench, so that you can build with it.",
+            "de": "Legt ein Teil auf die Werkbank, damit du damit bauen kannst.",
+            "pl": "Kładzie część na stole, żeby można było z niej budować."
+          },
           "icon": "plus",
           "ask": [
             {
@@ -73,6 +78,11 @@
             "box"
           ],
           "label": "{label}",
+          "about": {
+            "en": "Changes a value, so that you see what depends on it.",
+            "de": "Ändert einen Wert, damit du siehst, was davon abhängt.",
+            "pl": "Zmienia wartość, żeby było widać, co od niej zależy."
+          },
           "icon": "value",
           "on": [
             "{kind}"
@@ -104,6 +114,11 @@
             "de": "Drehen",
             "pl": "Obróć"
           },
+          "about": {
+            "en": "Turns a part by a quarter, so that it fits.",
+            "de": "Dreht ein Teil um eine Vierteldrehung, damit es passt.",
+            "pl": "Obraca część o ćwierć obrotu, żeby pasowała."
+          },
           "icon": "rotate",
           "on": [
             "part"
@@ -123,6 +138,11 @@
             "de": "Zurück in die Kiste",
             "pl": "Z powrotem do skrzynki"
           },
+          "about": {
+            "en": "Puts a part back into the box, when you do not need it.",
+            "de": "Legt ein Teil zurück in die Kiste, wenn du es nicht brauchst.",
+            "pl": "Odkłada część do pudełka, gdy nie jest potrzebna."
+          },
           "icon": "box",
           "on": [
             "part"
@@ -139,6 +159,11 @@
             "en": "Replace with a new one",
             "de": "Durch ein neues ersetzen",
             "pl": "Wymień na nową"
+          },
+          "about": {
+            "en": "Replaces a broken part with a new one.",
+            "de": "Ersetzt ein kaputtes Teil durch ein neues.",
+            "pl": "Wymienia zepsutą część na nową."
           },
           "icon": "refresh",
           "on": [

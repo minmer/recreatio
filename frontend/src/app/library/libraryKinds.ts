@@ -28,6 +28,7 @@
 import { LITURGY_KINDS } from './liturgy/kinds';
 import { blockMarkups, blockRefs, blocksOf, blocksTitle, statementBlocks } from './blocks';
 import { mapRefTokens } from './libraryMarkup';
+import { placeWords } from './placeLink';
 import { TEXT_SCHEMES, workLocatorKey } from './locations';
 import { t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
@@ -2055,7 +2056,7 @@ export function nextAliases(previousKey: string | undefined, nextKey: string | u
 
 /** Wörter eines Textes — ohne Zeichen des Zapis, ohne Verweise. */
 export function wordCount(text: string): number {
-  const plain = text.replace(/\[\[([^\]|]*)\|@[^\]]*\]\]/g, ' $1 ').replace(/\[@[^\]]*\]/g, ' ').replace(/!\[@[^\]]*\]/g, ' ').replace(/[#>*_`[\]()^-]/g, ' ');
+  const plain = placeWords(text).replace(/\[\[([^\]|]*)\|@[^\]]*\]\]/g, ' $1 ').replace(/\[@[^\]]*\]/g, ' ').replace(/!\[@[^\]]*\]/g, ' ').replace(/[#>*_`[\]()^-]/g, ' ');
   const words = plain.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu);
   return words === null ? 0 : words.length;
 }

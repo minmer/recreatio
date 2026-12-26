@@ -60,10 +60,7 @@ export function worldWords(lang: Lang) {
     settingsRemove: t('cogitaLearn.world.settingsRemove'),
     settingsSave: t('cogitaLearn.world.settingsSave'),
     /* Do zrobienia */
-    todoTitle: (n: number) => t('cogitaLearn.world.todoTitle', { n }),
-    todoIn: t('cogitaLearn.world.todoIn'),
-    todoUnreadable: (world: string) => t('cogitaLearn.world.todoUnreadable', { world }),
-    todoChecking: t('cogitaLearn.world.todoChecking')
+    todoUnreadable: (world: string) => t('cogitaLearn.world.todoUnreadable', { world })
   };
 }
 

@@ -53,8 +53,8 @@ import { episodeBindingsOf, episodeMediaRefs, longFileSpans, lookupOfLib, mediaD
 import { spansWithin } from '../cogita/story/sync';
 import { readFlow } from '../cogita/flow';
 import { feedbackForAi } from '../cogita/feedback';
-import { CogitaLibrary, readSettings } from '../cogita/store';
-import { MAX_SOURCES } from '../cogita/sources';
+import { CogitaLibrary } from '../cogita/store';
+import { drawnFrom, MAX_SOURCES } from '../cogita/sources';
 import type { Card } from '../cogita/cardBasics';
 import { worldChecks, type WorldCheckReport } from '../cogita/worldChecks';
 import { fieldData, textTypeKind } from '../cogita/kinds';
@@ -762,17 +762,17 @@ function basesOf(parts: readonly ScopePart[], linkWide = false): Map<string, Cog
     const lib = new CogitaLibrary(one.store, false);
     if (linkWide) lib.setSources(parts.filter((o) => o !== one).map((o) => ({ store: o.store, kind: o.kind, name: o.name })));
     else {
-      const sources: { store: LibraryStore; kind: ShownKind; name: string }[] = [];
+      const sources: { store: LibraryStore; kind: ShownKind; name: string; lent?: true }[] = [];
       const seen = new Set<string>([one.store.libraryId]);
-      const queue = [...readSettings(one.store.all().find((e) => e.kind === 'settings')?.data).sources];
+      const queue = drawnFrom(one.store);
       while (queue.length > 0 && sources.length < MAX_SOURCES) {
         const ref = queue.shift()!;
         if (seen.has(ref.id)) continue;
         seen.add(ref.id);
         const part = byId.get(ref.id);
         if (part === undefined) continue;
-        sources.push({ store: part.store, kind: part.kind, name: part.name });
-        if (part.kind === 'knowledge') queue.push(...readSettings(part.store.all().find((e) => e.kind === 'settings')?.data).sources);
+        sources.push({ store: part.store, kind: part.kind, name: part.name, ...(ref.lent === true ? { lent: true as const } : {}) });
+        if (part.kind === 'knowledge') queue.push(...drawnFrom(part.store, ref.lent === true));
       }
       if (sources.length > 0) lib.setSources(sources);
     }

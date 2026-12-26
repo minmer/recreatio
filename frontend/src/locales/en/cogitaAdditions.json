@@ -1,0 +1,62 @@
+{
+  "line": {
+    "addsTo": "an addition to",
+    "away": "an addition to a world you cannot open",
+    "additions": {
+      "one": "with the addition",
+      "other": "with the additions"
+    },
+    "together": "shown together with its home:",
+    "seeBoth": "See both together",
+    "seeAlone": "Only this world",
+    "seeWith": "can be seen together with"
+  },
+  "box": {
+    "title": "Home of this world",
+    "none": "This world stands by itself. It can also be an addition to another one, its home: then its towers, questions, stories and laboratories are laid over that world for everybody who may open both. Only the addition knows of it; the home holds no word of it.",
+    "isHome": "A world with additions cannot be an addition itself.",
+    "adds": "What you write here stays here. The home holds no word of this world, and whoever can open only the home notices nothing of it.",
+    "looking": "Looking for the worlds you can open …",
+    "make": "Make it an addition …",
+    "undo": "Let it stand by itself again"
+  },
+  "dialog": {
+    "makeTitle": "Make “{name}” an addition",
+    "undoTitle": "Let “{name}” stand by itself again",
+    "what": "An addition brings more towers, questions, stories and laboratories to a world that exists. It never changes, hides or locks anything there.",
+    "home": "Its home",
+    "choose": "— choose a world —",
+    "openWorld": "{name} (everybody can open it)",
+    "nowhere": "There is no other world here that could be its home.",
+    "stays": "<b>{name}</b> keeps its address, its readers and everything in it. It takes the kinds, card templates and drawings of <b>{home}</b> along, so you can use them here.",
+    "silent": "<b>{home}</b> is not changed and does not learn of it. Whoever can open only <b>{home}</b> sees no trace of <b>{name}</b>.",
+    "without": "Whoever can open <b>{name}</b> but not <b>{home}</b> sees <b>{name}</b> by itself. What it takes from <b>{home}</b> is missing for them, and a tower that needs one of <b>{home}</b> does not hold them up.",
+    "everybody": "Everybody who can open <b>{name}</b> can open <b>{home}</b> too, so nothing will be missing for anybody.",
+    "names": "<b>{home}</b> has <b>{name}</b> in its list of other worlds. A home holds no word of its addition: take it out of that list first (Set up → Settings of <b>{home}</b>).",
+    "make": "Make it an addition",
+    "made": "“{name}” is now an addition to “{home}”.",
+    "undone": "“{name}” stands by itself again.",
+    "undoSays": "Nothing is deleted: its towers, questions and stories stay here, and what has been learned stays too. It is only no longer laid over its home. You can make it an addition again at any time.",
+    "leans": {
+      "one": "{count} entry here is of a kind that stands only in “{home}”. It stays, but is shown without its fields until that kind is here again.",
+      "other": "{count} entries here are of kinds that stand only in “{home}”. They stay, but are shown without their fields until those kinds are here again."
+    }
+  },
+  "import": {
+    "livesIn": "{what} “{name}” lives in “{home}”. This file would make a second one here, with cards of its own. Take it out of the file: what stands in “{home}” holds here too. To change it, import it there."
+  },
+  "check": {
+    "message": {
+      "source": "This world uses “{name}” as a source, but “{name}” is an addition to this world.",
+      "world": "This world has “{name}” in its list of other worlds, but “{name}” is an addition to this world.",
+      "ref": "{what} points into “{name}” ({ref}), but “{name}” is an addition to this world.",
+      "id": "{what} points at something that stands only in “{name}”, an addition to this world."
+    },
+    "fix": "Take it out here. Whoever can open only this world must find no trace of its addition; the addition itself may name this world as often as it likes."
+  },
+  "added": {
+    "homeHere": "Its home is here.",
+    "addedIn": "Added to in:",
+    "wins": "The words here are the ones that count; what the others add stands beside them."
+  }
+}

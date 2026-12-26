@@ -3,7 +3,8 @@
  * man fragt. Oben der Rodzaj pytania (Knöpfe in vier Gruppen), darunter NUR die Felder dieser Art,
  * jedes in seiner Gestalt:
  * <code>
- *   Jedna / kilka z kilku   die Möglichkeiten, die richtigen angehakt (statt Nummern zu tippen)
+ *   Jedna / kilka z kilku   die Möglichkeiten, die richtigen angehakt (statt Nummern zu tippen); 2026-12-26 — bei „kilka z kilku"
+ *                           auch „żadna nie jest dobra" (`"correct": []`)
  *   Prawda czy fałsz        das Zdanie und „prawdziwe / fałszywe"
  *   Połącz w pary           eine Tabelle mit zwei Spalten und ihren Nagłówki, eine Liste einfügen
  *                           („1410 – Grunwald" Zeile für Zeile), „Ile par naraz"
@@ -24,7 +25,7 @@ import { paramsText } from './AnswerLog';
 import { QuestionSamples } from './GeneratorSamples';
 import { CogitaContext } from './ui';
 import { ReadingFields } from './reading/ReadingFields';
-import { choicesOf, GAP, QUESTION_GROUPS, QUESTION_TYPES, SHOW_MAX, pairsOf, parsePairs, questionProblems, questionType, rawList, showOf } from './questionTypes';
+import { choicesOf, GAP, noneRight, QUESTION_GROUPS, QUESTION_TYPES, SHOW_MAX, pairsOf, parsePairs, questionProblems, questionType, rawList, showOf } from './questionTypes';
 import type { FieldDef } from './schema';
 import type { CogitaLibrary } from './store';
 import { TexText } from '../ui/tex/Tex';
@@ -47,6 +48,8 @@ export function QuestionFields({ id, data, writes, onSet, field }: { id: string;
     /* Jedna z kilku hat EINE richtige: von mehreren bleibt die erste. */
     const marked = numbers(data.correct);
     if (form === 'one' && marked.length > 1) onSet('correct', marked.slice(0, 1));
+    /* 2026-12-26 — „keine ist gut" gibt es nur bei „kilka z kilku". */
+    if (form !== 'many' && noneRight(data)) onSet('correct', undefined);
   };
   return (
     <div className="cg cg-question" data-question-editor={type.form}>
@@ -168,12 +171,14 @@ function Choices({ id, data, many, writes, onSet }: { id: string; data: Readonly
   const raw = rawList(data.options);
   const rows = raw.length >= 2 ? raw : [...raw, ...Array.from({ length: 2 - raw.length }, () => '')];
   const marked = numbers(data.correct).filter((i) => i < rows.length);
+  /* 2026-12-26 — „keine davon ist gut" ist gesagt (`"correct": []`) — nichts angehakt und nichts gesagt heisst: noch nicht fertig. */
+  const none = noneRight(data);
   /* 2026-11-01 — ein Satz je Möglichkeit, an derselben Stelle (leer: keiner); er wandert mit, wenn eine Möglichkeit wegfällt. */
   const said = rows.map((_r, i) => rawList(data.feedback)[i] ?? '');
   const [notes, setNotes] = useState(said.some((x) => x.trim() !== ''));
-  const write = (options: string[], correct: number[], feedback: string[] = said) => {
+  const write = (options: string[], correct: number[], feedback: string[] = said, noneNow: boolean = none && correct.length === 0) => {
     onSet('options', options);
-    onSet('correct', [...new Set(correct)].sort((a, b) => a - b));
+    onSet('correct', correct.length > 0 || noneNow ? [...new Set(correct)].sort((a, b) => a - b) : undefined);
     if (feedback.some((x) => x.trim() !== '') || Array.isArray(data.feedback)) onSet('feedback', feedback.slice(0, options.length));
   };
   return (
@@ -196,6 +201,12 @@ function Choices({ id, data, many, writes, onSet }: { id: string; data: Readonly
           )}
         </div>
       ))}
+      {many && (
+        <label className="pe-check" data-question-none="">
+          <input type="checkbox" checked={none} disabled={!writes} onChange={() => write(rows, [], said, !none)} />
+          <span>{t('cogitaEditQuestion.choicesNone')}</span>
+        </label>
+      )}
       <div className="cg-row">
         {writes && <button type="button" className="wk-link-btn" onClick={() => write([...rows, ''], marked, [...said, ''])}>{t('cogitaEditQuestion.addOption')}</button>}
         {!notes && writes && <button type="button" className="wk-link-btn" data-question-feedback="" onClick={() => setNotes(true)}>{t('cogitaEditQuestion.addNotes')}</button>}

@@ -181,6 +181,9 @@
   text-transform: uppercase; letter-spacing: 0.04em;
 }
 .bn-tiles-heading:first-child { margin-top: 0; }
+/* 2026-12-26 — a tool with its sentence is wider (two beside each other on a phone); a run of tiles that do the same has it once, above */
+.bn-tiles-said { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--wk-space-2); }
+.bn-tiles-say { grid-column: 1 / -1; margin: 0; font-size: var(--wk-text-xs); line-height: 1.3; color: var(--wk-muted); }
 .bn-tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--wk-space-1);
   min-width: 0; min-height: var(--bn-tile); padding: var(--wk-space-2); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius);
@@ -194,7 +197,7 @@
 .bn-tile.is-missing { cursor: default; color: var(--wk-danger); border-style: dashed; }
 .bn-tile:disabled { opacity: 0.5; cursor: default; }
 .bn-tile-word { max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
-.bn-tile-why { font-size: var(--wk-text-xs); color: var(--wk-muted); line-height: 1.2; }
+.bn-tile-why, .bn-tile-about { font-size: var(--wk-text-xs); color: var(--wk-muted); line-height: 1.25; font-weight: 400; }
 .bn-tile-key {
   position: absolute; inset-block-start: var(--wk-space-1); inset-inline-end: var(--wk-space-1); min-width: var(--wk-space-4); padding: 0 var(--wk-space-1);
   border-radius: var(--wk-radius-xs); background: var(--wk-sunk); color: var(--wk-muted); font: inherit; font-size: var(--wk-text-xs);
@@ -311,9 +314,9 @@
 }
 .bn-tab.is-on { background: var(--wk-ink); color: var(--wk-surface); }
 .bn:not([data-bn-touch]) .bn-tab:not(.is-on):hover { background: var(--wk-sunk); }
-.bn-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--wk-space-3) var(--wk-space-4); display: grid; align-content: start; gap: var(--wk-space-2); }
+.bn-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--wk-space-3) var(--wk-space-4); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--wk-space-2); }
 .bn-brief { margin: 0; padding: var(--wk-space-3); border-radius: var(--wk-radius); background: var(--wk-sunk); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
-.bn-task-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.bn-task-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-2); }
 .bn-task { border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
 .bn-task.is-open { border-color: var(--wk-accent); }
 .bn-task.is-locked { border-style: dashed; }
@@ -336,6 +339,10 @@
 .bn-task-state.is-open { background: var(--wk-accent-soft); }
 .bn-task-state.is-started { background: var(--wk-warn-soft); font-variant-numeric: tabular-nums; }
 .bn-task-state.is-locked { color: var(--wk-muted); }
+/* 2026-12-26 — the level of a done task, and of the laboratory (LevelMark) */
+.bn-task-level, .bn-task-lab { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); margin: 0; font-size: var(--wk-text-sm); }
+.bn-task-lab { padding: 0 var(--wk-space-3); }
+.bn-task-state .wk-level-steps, .bn-task-level .wk-level-steps, .bn-task-lab .wk-level-steps { color: var(--wk-ok); }
 .bn-task-open { padding: 0 var(--wk-space-3) var(--wk-space-3) calc(var(--wk-space-5) + var(--wk-space-5)); display: grid; gap: var(--wk-space-2); }
 .bn-task-text { margin: 0; font-size: var(--wk-text-sm); }
 .bn-task-why, .bn-task-near { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
@@ -384,6 +391,7 @@
 .bn.is-land .bn-line-act, .bn.is-land .bn-line-back, .bn.is-land .calc-open { min-height: calc(var(--wk-space-6) + var(--wk-space-1)); }
 .bn.is-land .bn-line-text { -webkit-line-clamp: 1; line-clamp: 1; }
 .bn.is-land .bn-tiles { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+.bn.is-land .bn-tiles-said { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
 .bn.is-land .bn-tile { min-height: var(--wk-space-8); }
 
 /* -- the keyboard is open: only the field stays above it -- */

@@ -19,6 +19,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, t
 import { keptFirst, NotKept, type From } from '../../core/copies';
 import { rich, useT } from '../../core/i18n';
 import { forgetKeys, keysFor } from '../../core/ringOf';
+import { useMe } from '../../core/me';
 import { signIn, WorkspaceError, type Who } from '../../core/session';
 import { heldLinks } from '../../links/linkKeep';
 import { linkSecrets, redeemLink, showLink, type LinkInfo } from '../../links/linkAccess';
@@ -37,6 +38,7 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
+import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
 import { bareGuestName, classAim, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
 import { classOnly, classViewOf } from './subWorld';
@@ -573,6 +575,7 @@ function useSeatHereNow(asSeat: boolean, areaId: string): { readonly name: strin
 function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat: boolean; onAsMe?: () => void }) {
   const t = useT();
   const seat = useSeatHereNow(asSeat, where.areaId);
+  const me = useMe(who);
   const title = known ?? seat?.klass ?? t('cogitaClass.page.aClass');
   /* 2026-12-10 — ein Schüler lädt nur, was die Klasse hat (ihre Teilwelt und, grau, was sie voraussetzt — `worldScope.ts`). */
   const { lib } = usePageBase(where.libraryId, where.areaId);
@@ -650,13 +653,17 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
                 </div>
               </section>
             ) : (
-              /* 2026-12-07 — zum Erkunden gleich die ganze Seite (`MapStartsFull`); eine Sitzung, die läuft, legt sich darüber. */
+              <>
+              {/* 2026-12-26 (COGITA-ORDER D3) — back from the map: the one next step in the class's part of the world (an account; a guest goes on in the map). */}
+              {me != null && !asSeat && <BaseNextStep me={me} libraryId={where.libraryId} name={title} classArea={where.areaId} />}
+              {/* 2026-12-07 — zum Erkunden gleich die ganze Seite (`MapStartsFull`); eine Sitzung, die läuft, legt sich darüber. */}
               <MapStartsFull.Provider value>
                 <Suspense fallback={<Loading />}>
                   <ViewView config={{ title: '', library: where.libraryId, view, mode: 'krajobraz', answers: where.areaId, rewards: '', switching: false }}
                     ctx={{ moduleId: `class-${where.areaId}`, size, whole: true }} />
                 </Suspense>
               </MapStartsFull.Provider>
+              </>
             )}
           </>
         )}

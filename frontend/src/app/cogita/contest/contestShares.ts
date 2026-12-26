@@ -5,6 +5,7 @@
  */
 
 import type { Card } from '../cardBasics';
+import { choseNone } from '../check';
 import { contestOrder, type Tally } from './contestModel';
 
 /** Wie viele antworteten (die Summe der gezählten). */
@@ -31,6 +32,13 @@ export function optionCounts(card: Card, tally: Tally): number[] {
   const a = card.answer;
   const n = a.form === 'truefalse' ? 2 : a.form === 'one' || a.form === 'many' ? a.options.length : 0;
   return Array.from({ length: n }, (_, i) => tally.reduce((sum, x) => sum + (picks(card, x.given, i) ? x.count : 0), 0));
+}
+
+/** 2026-12-26 — „nichts davon" bei „kilka z kilku": gibt es das Feld, stimmt es, wie viele wählten es (`null`: eine andere Form). */
+export function noneShare(card: Card, tally: Tally): { readonly right: boolean; readonly count: number } | null {
+  const a = card.answer;
+  if (a.form !== 'many') return null;
+  return { right: a.correct.length === 0, count: tally.reduce((sum, x) => sum + (choseNone(x.given) ? x.count : 0), 0) };
 }
 
 /** Je richtigem Paar (Stelle in `pairs`), wie viele es so verbanden. */

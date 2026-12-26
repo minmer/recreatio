@@ -10,8 +10,9 @@
  *              the story's colour with a light head (story walkers). Replaces the cone-and-hood helper and the knight.
  *              No lantern (owner 2026-12-19: its glow stood as a pale halo in front of every walker).
  *   createGuardians(parent, U, tier)   2026-12-24 (GUARDIANS-ORDER §3) — THE GUARDIANS OF KNOWLEDGE: the same four round forms, empty
- *              hands, quiet blue … violet per tower (`m3Guardians.guardianColour`), their own opacity (a faded tower's guardian, one
- *              who goes), a bow leaning body and head; poses from `m3GuardianFrame` (their lights are the overlay's, fixed px)
+ *              hands, quiet blue … violet per tower (`m3Guardians.guardianColour`), their own opacity (one who goes), a bow leaning body
+ *              and head; poses from `m3GuardianFrame` (their lights are the overlay's, fixed px); 2026-12-26: only those near enough to
+ *              be figures (`frame.lods`), and who holds his tower's banner has a hand on its pole (the banner itself: `tower.ts`)
  *   createFlowers(parent, U)   small flattened flowers coming up on the land of a guardian who gave way
  * </code>
  * Triangles: 4 × 320 per figure (one instanced sphere). Draw calls: 1 (+1 guardians, +1 flowers).
@@ -22,6 +23,7 @@ import type { HelperState, M3Palette, Rgb } from '../../m3Types';
 import { figureShade } from '../../m3Anim';
 import { SITS } from '../../m3Walkers';
 import type { GuardianFrame } from '../../m3GuardianFrame';
+import { IN_HAND } from '../../m3Guardians';
 import { LIGHT } from '../m3Shaders';
 import { Inst, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
 
@@ -112,7 +114,7 @@ function putSphere(out: number[], k: number, h: number, ra: number, rb: number, 
   out[k] = h; out[k + 1] = ra; out[k + 2] = rb; out[k + 3] = rc; out[k + 4] = side; out[k + 5] = fwd;
 }
 
-/** A guardian's figure with its own opacity (a faded tower's guardian, one who goes) — the kit's light, alpha per instance. */
+/** A guardian's figure with its own opacity (one who goes) — the kit's light, alpha per instance. */
 const GUARD_VS = /* glsl */ `
 attribute vec4 aCol;
 attribute float aFade;
@@ -150,7 +152,7 @@ void main() {
 export interface GuardColours { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb }
 
 /**
- * The guardians (one instanced sphere, four per person, one draw call): `frame` holds their poses now, `height` one person's height
+ * The guardians (one instanced sphere, four per person — five with a banner in the hand —, one draw call): `frame` holds their poses now, `height` one person's height
  * (world units, before growth), `colours(i)` the i-th's colours. A bow leans the body and the head forward and down a little.
  * Triangles: 4 × 320 per guardian (phone: 4 × 80).
  */
@@ -168,12 +170,12 @@ export function createGuardians(parent: Object3D, U: LightUniforms, tier: 'phone
   return {
     group,
     update(frame: GuardianFrame, height: number, colours: (i: number) => GuardColours): void {
-      spheres.ensure(frame.n * 4);
+      spheres.ensure(frame.nFigures * 5);
       if (spheres.mesh.renderOrder !== 6) spheres.mesh.renderOrder = 6;
       let ns = 0;
       for (let i = 0; i < frame.n; i += 1) {
         const f = frame.poses[i]!;
-        if (f.here <= 0.01 || f.alpha <= 0.01) continue;
+        if (frame.lods[i] !== 2 || f.here <= 0.01 || f.alpha <= 0.01) continue;
         const s = height * f.scale * (0.55 + 0.45 * f.here);
         const c = colours(i);
         const fx = Math.sin(f.yaw), fy = Math.cos(f.yaw), rx = Math.cos(f.yaw), ry = -Math.sin(f.yaw);
@@ -187,6 +189,13 @@ export function createGuardians(parent: Object3D, U: LightUniforms, tier: 'phone
           spheres.setMatrix(ns, place(m, x, y, f.foot + h * s, sp[k * 6 + 1]! * s, sp[k * 6 + 2]! * s, sp[k * 6 + 3]! * s, f.yaw));
           const col = k < 2 ? c.feet : k === 2 ? c.body : c.head;
           spheres.set('aCol', ns, col[0] / 255, col[1] / 255, col[2] / 255, k === 3 ? 0.12 : 0.04);
+          spheres.set('aFade', ns, f.alpha);
+          ns += 1;
+        }
+        if (frame.marks[i]?.banner === true) {
+          const r = IN_HAND.handR * s;
+          spheres.setMatrix(ns, place(m, f.x + IN_HAND.side * s, f.y, f.foot + IN_HAND.hand * s, r, r, r, 0));
+          spheres.set('aCol', ns, c.head[0] / 255, c.head[1] / 255, c.head[2] / 255, 0.12);
           spheres.set('aFade', ns, f.alpha);
           ns += 1;
         }

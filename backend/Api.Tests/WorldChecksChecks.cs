@@ -60,6 +60,18 @@ internal static class WorldChecksChecks
         var page = AiMcpTools.WorldChecksOf(outcome.Json, snap.Name, "x", true, null, offset: 1, limit: 1);
         check(page.Findings.Count == 1 && page.Offset == 1 && (page.Next == 2 || all.Total <= 2), "paging: offset, limit, next");
 
+        /* 2b. 2026-12-26 — ein umbenannter Code: eine alte Abschrift trägt noch fortress.noCheck; gelesen und gefragt wird er unter beiden Namen. */
+        var oldNames = """
+            { "findings": [ { "code": "fortress.noCheck", "weight": "should", "message": 0, "fix": 1 }, { "code": "tower.noCore", "weight": "should", "message": 0, "fix": 1 } ], "texts": { "en": ["m", "f"] }, "refs": [], "size": {}, "ms": 1 }
+            """;
+        using (var oldDoc = JsonDocument.Parse(oldNames))
+        {
+            AiMcpTools.WorldChecksResult Asked(string? code) => AiMcpTools.WorldChecksOfSnapshot(oldDoc.RootElement, "en", snap.Name, "x", true, null, code: code);
+            check(Asked(null).Codes.Select(c => c.Code).Order().SequenceEqual(["laboratory.noCheck", "tower.noCore"]), "an old snapshot: fortress.noCheck is read as laboratory.noCheck");
+            check(new[] { "laboratory.noCheck", "fortress.noCheck", "laboratory.", "fortress.", "fortress" }.All(c => Asked(c).Findings is [{ Code: "laboratory.noCheck", Message: "m" }]), "both names find it, exact and as a prefix");
+            check(Asked("tower.").Total == 1, "other codes are not touched");
+        }
+
         /* 3. Die Uwagi: get_feedback zeigt die Notiz einer erledigten. */
         var fb = AiMcpTools.FeedbackOf([snap], "all");
         var done = fb.Collections[0].Items.Select(x => x!.AsObject()).First(x => x["state"]!.GetValue<string>() == "done");

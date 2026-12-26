@@ -9,9 +9,9 @@
  *   done       question: partsDone ≥ 1 (or the story done) · answer: the story done · lab: one of the chapter's labs at stage ≥ 10
  *              (LAB_STAGES) · towers of a region whose parts are towers: all its `core` towers conquered — when the region has no core
  *              (small regions: no tower has enough dependants inside, `world.ts` coreOf), its TOPS: the towers no other tower of the
- *              region builds on. Chosen because they are what the region leads up to: conquering them proves the region's end, their
- *              evidence reaches the towers below (derived evidence), and the set is never empty while the region has towers. Rejected:
- *              "all its towers" — a chapter of fifty towers would never end while one side tower fades
+ *              region builds on. Chosen because they are what the region leads up to: conquering them proves the region's end, and
+ *              the set is never empty while the region has towers. Rejected: "all its towers" — a chapter of fifty towers would never
+ *              end while one side tower fades
  *              towers of a region made of regions: every child region `conquered` (the same rule, recursively); children with no
  *              steps at all are left out. Its own story and laboratory add their steps as on every level
  *   state      done steps 'done', the first not-done 'now', the others 'later'
@@ -89,6 +89,8 @@ export interface ChaptersIn {
   /** Regions with parent / children / towers / core. */
   readonly world: ModelWorld;
   readonly conquered: (tower: string) => boolean;
+  /** 2026-12-26 — does this learner have what a tower needs in another world ("@@…", `world.ts` hasTower)? Absent: it holds nobody up. */
+  readonly outer?: (ref: string, by: string) => boolean;
   readonly stories: readonly ChapterStoryIn[];
   readonly labs: readonly { readonly id: string; readonly stage: number }[];
   /** Thing id → region key it belongs to (the hub rule; WORLD_HUB '~start' maps to ROOT); computed by `chapterHomes`. */
@@ -117,12 +119,12 @@ export function chapterTargets(world: ModelWorld, region: string): string[] {
   return r.towers.filter((id) => !(world.towers.get(id)?.builds ?? []).some((b) => inside.has(b) && b !== id));
 }
 
-/** Some tower of the region needs a tower outside it that is not conquered. */
-export function foundationsMissingIn(world: ModelWorld, region: string, conquered: (tower: string) => boolean): boolean {
+/** Some tower of the region needs a tower outside it (2026-12-26: also in another world, `outer`) that is not conquered. */
+export function foundationsMissingIn(world: ModelWorld, region: string, conquered: (tower: string) => boolean, outer?: (ref: string, by: string) => boolean): boolean {
   const r = world.regions.get(region);
   if (r === undefined || region === world.root) return false;
   const inside = new Set(r.towers);
-  return r.towers.some((id) => (world.towers.get(id)?.needs ?? []).some((n) => !inside.has(n) && !conquered(n)));
+  return r.towers.some((id) => { const t = world.towers.get(id); return t !== undefined && (t.needs.some((n) => !inside.has(n) && !conquered(n)) || (outer !== undefined && (t.outer ?? []).some((n) => !outer(n, id)))); });
 }
 
 export function chaptersOf(i: ChaptersIn): ReadonlyMap<string, Chapter> {
@@ -181,7 +183,7 @@ export function chaptersOf(i: ChaptersIn): ReadonlyMap<string, Chapter> {
     const c: Chapter = {
       region: key, steps, done, conquered: steps.length > 0 && (done || stored), fresh: done && !stored,
       ...(question === undefined || question.trim() === '' ? {} : { question }), ...(story === undefined ? {} : { story: story.id }),
-      labs, foundationsMissing: foundationsMissingIn(world, key, i.conquered), targets
+      labs, foundationsMissing: foundationsMissingIn(world, key, i.conquered, i.outer), targets
     };
     out.set(key, c);
     return c;

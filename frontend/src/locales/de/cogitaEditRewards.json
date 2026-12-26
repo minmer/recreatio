@@ -4,6 +4,7 @@
   "off": "Im Lernen dieser Basis sind Punkte ausgeschaltet. Die Bausteine „Punkte und Serie“ auf Seiten zählen sie trotzdem.",
   "enable": "Punkte im Lernen einschalten",
   "rulesLabel": "Regeln:",
+  "toRules": "Regeln ändern",
   "builtIn": " (eingebaut)",
   "docsTitle": "Belohnungsregeln",
   "docsHint": "Mehrere Regeln in einer Basis: jeder Ort wählt seine — der Baustein „Punkte und Serie“ oder „Live-Statistik“ auf einer Seite, und das Lernen die, die du angibst. Punkte zählen aus den Antworten, also ändert eine Änderung der Regeln sie sofort für alle.",

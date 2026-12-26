@@ -1,0 +1,34 @@
+/* 2026-12-26 — the card with the one next step (NextStepCard.tsx): one sentence, one button, one quiet way to something else.
+   Movement: M7 (mo-swap) where the words take the place of the quiet line; the buttons press with M1 like every .wk-btn. */
+.cg-next {
+  display: grid;
+  gap: var(--wk-space-2);
+  min-width: 0;
+  padding: var(--wk-space-4);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+}
+.cg-next.is-bare { padding: 0; border: 0; background: none; }
+.cg-next-title { margin: 0; font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
+.cg-next-say { margin: 0; font-size: var(--wk-text-md); line-height: 1.5; color: var(--wk-ink); overflow-wrap: anywhere; }
+.cg-next-say.is-finding { color: var(--wk-muted); }
+/* The row keeps its height while the step is being found: nothing jumps when the button comes. */
+.cg-next-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); min-height: 44px; }
+.cg-next-btn, .cg-next-else { min-height: 44px; }
+.cg-next-btn { max-width: 100%; white-space: normal; text-align: center; }
+.cg-next-else { display: inline-flex; align-items: center; }
+/* Room for the button, seen by nobody. */
+.cg-next-btn.is-finding { visibility: hidden; }
+
+/* The world's entrance (WorldCard.tsx): one column, so nothing moves under the finger when the step comes. */
+.cg-world-card { gap: var(--wk-space-4); }
+.cg-world-card [data-world-device] { min-height: 44px; }
+.cg-world-about { margin: 0; max-width: 48ch; font-size: var(--wk-text-md); color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.cg-world-card .cg-next { justify-items: center; width: 100%; max-width: 32rem; }
+.cg-world-card .cg-next-go { flex-direction: column; align-items: stretch; width: 100%; max-width: 20rem; }
+.cg-next-goal { display: grid; gap: var(--wk-space-1); width: 100%; max-width: 20rem; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.cg-next-goal select { width: 100%; min-height: 44px; font-size: var(--wk-text-md); }
+.cg-next-goal-btn { min-height: 44px; justify-self: start; }
+/* The card has "Keep on this device" itself: the head of the page leaves its own out while the card stands. */
+.ui-head:has(~ .cg .cg-world-card [data-world-device]) [data-world-device] { display: none; }

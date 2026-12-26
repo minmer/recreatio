@@ -28,7 +28,7 @@ import { creatorFor, EntityPicker, Markup, MediaView, entityName, entityNameTex,
 import { loadVersions, openVersion } from './versions';
 import { restoreVersion } from './restoreVersion';
 import { askText } from '../ui/dialogs';
-import { loadedStores } from '../library/libraryStore';
+import { emptySays, loadedStores } from '../library/libraryStore';
 import { referenceIndex } from '../library/refIndex';
 import { hitHref, hitTitle, isBooksStore, whereText } from '../library/refLabels';
 import { openedLibraryKind } from '../library/library';
@@ -93,7 +93,7 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
   const change = (key: string, value: unknown) => {
     setData((was) => {
       const next = { ...was };
-      if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) delete next[key]; else next[key] = value;
+      if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0 && !emptySays(undefined, key, was))) delete next[key]; else next[key] = value;
       return next;
     });
     setDirty(true);

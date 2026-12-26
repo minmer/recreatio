@@ -6,15 +6,14 @@
  *               is not conquered brings that foundation along. Ordered for the explanation paths: foundation first (depth, then the
  *               world's order). Each tower with its own paths (`pathsOf`)
  *   situations  at most three per visit, one per kind, in this order: wobble ("Rang wackelt" — a held rank about to drop),
- *               defence (faded or fading towers: "Sole: 2 wieże blakną"), ready (attackable towers: "3 gotowe do ataku"), story (the
+ *               defence (towers that warn: "Sole: 2 wieże blakną"), ready (attackable towers: "3 gotowe do ataku"), story (the
  *               next part of a story whose required towers are all conquered). Each is the strongest of its kind among the parts
  *               of the region in focus (ties: the parts' order). Every number is read from the same state the map draws
  * </code>
  */
 
 import type { RankReading, RankView } from './ranks';
-import { isFading, FADING_SOON } from './towers';
-import { attackableIn, type ModelState, type ModelWorld } from './world';
+import { attackableIn, hasTower, type ModelState, type ModelWorld } from './world';
 
 /* -- Training ------------------------------------------------------------------------------------------------------------------ */
 
@@ -110,11 +109,9 @@ export interface SituationInput {
   readonly state: ModelState;
   /** The region in focus (null: the whole world). Situations are about its parts. */
   readonly at: string | null;
-  readonly now: number;
   /** The shown rank of a region (`rankStep`), when the UI has it. */
   readonly rank?: (region: string) => RankView | null;
   readonly stories?: readonly StoryOffer[];
-  readonly soon?: number;
   readonly max?: number;
 }
 
@@ -126,12 +123,15 @@ export function situationScope(world: ModelWorld, at: string | null): string[] {
   return r.children.length > 0 ? r.children.slice() : [focus];
 }
 
-/** Faded or fading towers of a region (the defence of the map). */
-export const fadingIn = (world: ModelWorld, state: ModelState, region: string, now: number, soon = FADING_SOON): string[] =>
-  (world.regions.get(region)?.towers ?? []).filter((id) => { const t = state.towers.get(id); return t !== undefined && t.peak > 0 && isFading(t, now, soon); });
+/**
+ * The towers of a region that WARN now (won, and they will fall when nothing is repeated — `towers.ts` warns). 2026-12-26: a fallen
+ * tower is no longer among them: it is not the learner's any more, he wins it back like any other.
+ */
+export const fadingIn = (world: ModelWorld, state: ModelState, region: string): string[] =>
+  (world.regions.get(region)?.towers ?? []).filter((id) => state.towers.get(id)?.warns === true);
 
 export function situationsOf(input: SituationInput): Situation[] {
-  const { world, state, now } = input;
+  const { world, state } = input;
   const scope = situationScope(world, input.at);
   const out: Situation[] = [];
   const best = <T>(items: readonly T[], score: (x: T) => number): T | null => {
@@ -146,13 +146,13 @@ export function situationsOf(input: SituationInput): Situation[] {
     const w = wob[0];
     if (w !== undefined) out.push({ kind: 'wobble', region: w.k, rank: w.v.rank, computed: w.v.computed, dropsAt: w.v.dropsAt! });
   }
-  const fading = scope.map((k) => ({ k, towers: fadingIn(world, state, k, now, input.soon) }));
+  const fading = scope.map((k) => ({ k, towers: fadingIn(world, state, k) }));
   const d = best(fading, (x) => x.towers.length);
   if (d !== null) out.push({ kind: 'defence', region: d.k, towers: d.towers });
   const ready = scope.map((k) => ({ k, towers: attackableIn(world, state, k) }));
   const r = best(ready, (x) => x.towers.length);
   if (r !== null) out.push({ kind: 'ready', region: r.k, towers: r.towers });
-  const story = (input.stories ?? []).find((s) => s.done !== true && s.needs.every((n) => state.towers.get(n)?.conquered === true));
+  const story = (input.stories ?? []).find((s) => s.done !== true && s.needs.every((n) => hasTower(state, n)));
   if (story !== undefined) out.push({ kind: 'story', story: story.story, ...(story.part === undefined ? {} : { part: story.part }) });
   return out.slice(0, Math.max(0, Math.min(3, input.max ?? 3)));
 }

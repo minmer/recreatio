@@ -26,6 +26,7 @@
     "overlap": "„overlap” to true (fragmenty różnych kategorii mogą na siebie zachodzić) albo false",
     "options": "„options” podaje narzędzia oferowane dla każdego rodzaju rzeczy: {things}",
     "optionsOf": "options: nie ma rodzaju rzeczy „{thing}” — znane: {things}",
+    "mutual": "„{id}”: „mutual” to true (połączenie działa w obie strony i nie ma strzałki) albo false",
     "optionsList": "„{id}”: „options” to lista nazw narzędzi",
     "words": "warstwa „{id}”: wyrażenie nie działa — {error}",
     "wordsReads": "warstwa „{id}” czyta „{name}” — warstwa widzi jedno słowo jako „it”"
@@ -48,6 +49,7 @@
   "kinds": "Połączenia",
   "layers": "Warstwy",
   "links": "Twoje połączenia",
+  "restsOn": "„{a}” opiera się na „{b}”",
   "unlink": "Usuń połączenie {n}",
   "chosen": "Wybrany odcinek",
   "words": {

@@ -20,6 +20,7 @@ import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
 import { isExprError, toNum } from '../../pages/motion/expr';
 import { niceTicks, plotFrame, plotSamples, pointLabel, snapToTick, stepTicks } from '../plotLayout';
+import { placeWords } from '../placeLink';
 import { VisualInQuestion } from '../visualPlace';
 import { chartBoundOnly, chartNumericX, chartPlain, LINE_MARKERS_UP_TO, MAX_ROWS, readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
@@ -31,7 +32,7 @@ export type LabelOf = (text: string) => ReactNode;
 /* -- Bausteine ---------------------------------------------------------------------------------------------- */
 
 /** Eine Zeile ohne Zapis — für Text im SVG (dort gibt es keine Wzory): `$x^2$` wird „x²"-artig lesbar. */
-const plain = (text: string): string => text.replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
+const plain = (text: string): string => placeWords(text).replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
 
 /** Glatte Achsenteilung (1, 2, 5 × 10ⁿ) — seit 2026-12-10 in `../plotLayout.ts`, hier weiter für die Diagramme und die Prüfungen. */
 export { niceTicks };

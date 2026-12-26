@@ -128,7 +128,7 @@
   },
   "rewards": {
     "label": "Points and streak",
-    "use": "Points, streak of learning days, daily goal, level and badges of the person learning here — live: every answer in a learning module on this page adds points right away (“+10”), lights the streak flame, fills the daily goal. The rules (how many points for what, the goal, levels, badges) are the “Rewards” in the knowledge base (Learning → Rewards) — each page chooses its own.",
+    "use": "Points, streak of learning days, daily goal, level and badges of the person learning here — live: every answer in a learning module on this page adds points right away (“+10”), lights the streak flame, fills the daily goal. The rules (how many points for what, the goal, levels, badges) are the “Rewards” in the knowledge base (Set up → Rewards) — each page chooses its own.",
     "exTitle": "Your points",
     "titleHint": "e.g. Your points",
     "bitPoints": "Points",

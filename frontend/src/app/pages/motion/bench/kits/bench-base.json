@@ -66,6 +66,11 @@
             "de": "Markieren",
             "pl": "Zaznacz"
           },
+          "about": {
+            "en": "Puts words or parts into a group, so that what belongs together has one colour.",
+            "de": "Ordnet Wörter oder Teile einer Gruppe zu, damit Zusammengehöriges dieselbe Farbe hat.",
+            "pl": "Przypisuje słowa lub części do grupy, żeby to, co należy do siebie, miało jeden kolor."
+          },
           "icon": "mark",
           "on": [
             "word",
@@ -100,6 +105,11 @@
             "en": "Give to someone else",
             "de": "Jemand anderem zuordnen",
             "pl": "Przypisz komu innemu"
+          },
+          "about": {
+            "en": "Moves a mark into another group, when it belongs there after all.",
+            "de": "Verschiebt eine Markierung in eine andere Gruppe, wenn sie doch dorthin gehört.",
+            "pl": "Przenosi zaznaczenie do innej grupy, jeśli jednak tam należy."
           },
           "icon": "swap",
           "on": [
@@ -139,6 +149,11 @@
             "de": "Notiz",
             "pl": "Notatka"
           },
+          "about": {
+            "en": "Adds a note to a place, so that a thought stays where it belongs.",
+            "de": "Hängt eine Notiz an eine Stelle, damit ein Gedanke dort bleibt, wo er hingehört.",
+            "pl": "Dodaje notatkę w wybranym miejscu, żeby myśl została tam, gdzie powstała."
+          },
           "icon": "note",
           "on": [
             "*"
@@ -168,6 +183,11 @@
             "de": "Ins Heft",
             "pl": "Do zeszytu"
           },
+          "about": {
+            "en": "Keeps something in the notebook, so that you find it again later.",
+            "de": "Hält etwas im Notizbuch fest, damit du es später wiederfindest.",
+            "pl": "Zapisuje coś w notatniku, żeby łatwo było to potem znaleźć."
+          },
           "icon": "book",
           "ask": [
             {
@@ -193,6 +213,11 @@
             "de": "Entfernen",
             "pl": "Usuń"
           },
+          "about": {
+            "en": "Takes away a mark or a link that does not fit.",
+            "de": "Nimmt eine Markierung oder eine Verbindung weg, die nicht passt.",
+            "pl": "Usuwa zaznaczenie albo połączenie, które nie pasuje."
+          },
           "icon": "trash",
           "on": [
             "mark",
@@ -211,6 +236,11 @@
             "en": "Only this one",
             "de": "Nur diese",
             "pl": "Tylko ta"
+          },
+          "about": {
+            "en": "Shows one group alone, so that you can look at it in peace.",
+            "de": "Zeigt eine Gruppe allein, damit du sie in Ruhe ansehen kannst.",
+            "pl": "Pokazuje tylko jedną grupę, żeby można było spokojnie się jej przyjrzeć."
           },
           "icon": "eye",
           "ask": [
@@ -238,6 +268,11 @@
             "de": "Alle zeigen",
             "pl": "Pokaż wszystkie"
           },
+          "about": {
+            "en": "Shows every group again.",
+            "de": "Zeigt wieder alle Gruppen.",
+            "pl": "Pokazuje znowu wszystkie grupy."
+          },
           "icon": "eye",
           "do": [
             {
@@ -252,6 +287,11 @@
             "de": "Prüfen",
             "pl": "Sprawdź"
           },
+          "about": {
+            "en": "Compares your work with the tasks and names the next thing to look at.",
+            "de": "Vergleicht deine Arbeit mit den Aufgaben und nennt das Nächste, was du dir ansehen solltest.",
+            "pl": "Porównuje twoją pracę z zadaniami i mówi, czemu warto się teraz przyjrzeć."
+          },
           "icon": "check",
           "do": [
             {
@@ -265,6 +305,11 @@
             "en": "Connect",
             "de": "Verbinden",
             "pl": "Połącz"
+          },
+          "about": {
+            "en": "Links two places, to show how they belong together.",
+            "de": "Verbindet zwei Stellen, um zu zeigen, wie sie zusammengehören.",
+            "pl": "Łączy dwa miejsca, żeby pokazać, jaki mają ze sobą związek."
           },
           "icon": "link",
           "on": [
@@ -313,6 +358,11 @@
             "de": "Danebenlegen",
             "pl": "Połóż obok"
           },
+          "about": {
+            "en": "Lays something beside it, so that you can compare the two.",
+            "de": "Legt etwas daneben, damit du beides vergleichen kannst.",
+            "pl": "Kładzie coś obok, żeby można było porównać jedno z drugim."
+          },
           "icon": "split",
           "ask": [
             {
@@ -337,6 +387,11 @@
             "en": "Calculator",
             "de": "Rechner",
             "pl": "Kalkulator"
+          },
+          "about": {
+            "en": "Opens the calculator, for the numbers on the bench.",
+            "de": "Öffnet den Rechner für die Zahlen auf der Werkbank.",
+            "pl": "Otwiera kalkulator do liczb, które są na stole."
           },
           "icon": "calc",
           "do": [

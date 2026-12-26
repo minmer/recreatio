@@ -16,12 +16,12 @@
     "notBuiltError": "Jeszcze niezbudowane: {what}"
   },
   "episode": {
-    "title": "Odcinki",
-    "empty": "Ta baza nie ma jeszcze odcinków."
+    "title": "Opowieści",
+    "empty": "Ta baza nie ma jeszcze opowieści."
   },
   "worksheet": {
-    "title": "Arkusze",
-    "empty": "Ta baza nie ma jeszcze arkuszy."
+    "title": "Laboratoria",
+    "empty": "Ta baza nie ma jeszcze laboratoriów."
   },
   "session": {
     "title": "Zajęcia",

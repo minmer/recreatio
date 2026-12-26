@@ -1,0 +1,107 @@
+{
+  "desk": {
+    "open": "Pulpit",
+    "wide": "Widok na komputer",
+    "more": "Więcej",
+    "start": "Zacznij lekcję",
+    "startSays": "Klasa jeszcze nic nie widzi. Możesz najpierw obejrzeć kroki.",
+    "goOn": "Dalej od: {name}",
+    "goOnPlain": "Kontynuuj",
+    "stoppedSays": "Lekcja jest tu zatrzymana. Nikt nie musi w niej zostać.",
+    "over": "Opowieść się skończyła.",
+    "help": "Klasa jest w pomocy po błędnej odpowiedzi.",
+    "screen": "Duży ekran",
+    "pupils": "Uczniowie",
+    "pupilsThere": {
+      "one": "Uczniowie · {count}",
+      "few": "Uczniowie · {count}",
+      "many": "Uczniowie · {count}",
+      "other": "Uczniowie · {count}"
+    },
+    "larger": "Powiększ: {name}",
+    "smaller": "Zmniejsz: {name}",
+    "map": "Mapa",
+    "front": "Spójrz do przodu",
+    "show": {
+      "front": "Spójrz do przodu",
+      "same": "To samo co duży ekran"
+    },
+    "wait": "Na razie nic nie widać.",
+    "closeShow": "Zamknij głosowanie i pokaż wynik",
+    "again": "Głosujcie jeszcze raz",
+    "whichWay": "Dotknij drogi, aby nią pójść.",
+    "waySays": {
+      "one": "{count} głos",
+      "few": "{count} głosy",
+      "many": "{count} głosów",
+      "other": "{count} głosu"
+    },
+    "wayFor": "Idź tą drogą: {name}",
+    "back": "Wstecz",
+    "next": "Dalej",
+    "steps": "Kroki",
+    "leaveOut": "Pomiń: {name}",
+    "putBack": "Nie pomijaj: {name}",
+    "leftOut": "(pominięty)",
+    "state": {
+      "done": "zrobione",
+      "now": "teraz",
+      "left": "pominięte",
+      "next": "przed nami"
+    },
+    "kind": {
+      "question": "Pytanie",
+      "vote": "Głosowanie",
+      "choice": "Którędy?",
+      "chapters": "Który temat najpierw?",
+      "story": "Inna opowieść"
+    },
+    "wayWrong": "Po błędnej odpowiedzi",
+    "wayYes": "Gdy warunek jest spełniony",
+    "wayNo": "Gdy nie jest spełniony",
+    "openWay": "Pokaż kroki tej drogi: {name}",
+    "closeWay": "Ukryj kroki tej drogi: {name}",
+    "openScreen": "Otwórz duży ekran",
+    "link": "Kod QR i link do dołączenia",
+    "who": "Kto jest",
+    "stop": "Zatrzymaj tutaj",
+    "end": "Zakończ lekcję",
+    "endAsk": "Zakończyć lekcję?",
+    "endSays": "Skończy się dla całej klasy. Jeśli chcesz iść dalej innego dnia, wybierz „Zatrzymaj tutaj”.",
+    "notRunning": "Ta lekcja już się skończyła."
+  },
+  "notes": {
+    "say": "Do powiedzenia",
+    "none": "Brak notatek do tego kroku.",
+    "expect": "Mogą odpowiedzieć",
+    "mistakes": "Typowe błędy",
+    "background": "Tło",
+    "sources": "Źródła",
+    "whole": "Do całej lekcji",
+    "problem": {
+      "shape": "„teacher” musi być tekstem albo obiektem z polami say, expect, misconceptions, background, sources.",
+      "unknownKey": "„{key}” nie należy do notatek dla nauczyciela ({list}).",
+      "notText": "„{key}” musi być jednym tekstem.",
+      "notTexts": "„{key}” musi być tekstem albo listą tekstów.",
+      "notPairs": "„misconceptions” musi być listą, a każdy wiersz mieć „when” i „meet”.",
+      "inFlow": "„{flow}”, notatki do całej lekcji: {text}",
+      "inStep": "„{flow}”, krok „{step}”, notatki dla nauczyciela: {text}",
+      "beside": "„{flow}”, krok „{step}”: „teacher” stoi obok „config”, więc te notatki by przepadły. Wpisz je do „config” tego kroku.",
+      "onEntry": "„{entry}”: notatki dla nauczyciela stoją przy slajdzie albo pytaniu. Tam zobaczyłby je każdy. Wpisz je do „config” kroku, który to pokazuje.",
+      "onStory": "Opowieść „{story}”: „teacher” nic tu nie daje. Notatki do całej lekcji wpisz na górze jej przebiegu, obok „name”."
+    }
+  },
+  "edit": {
+    "title": "Notatki dla nauczyciela",
+    "says": "Widać je na pulpicie nauczyciela, nigdy u klasy. Nie są zamknięte: nic osobistego, żadnych tajemnic.",
+    "say": "Co powiedzieć albo zrobić",
+    "expect": "Co mogą odpowiedzieć (każda odpowiedź w osobnym wierszu)",
+    "mistakes": "Typowe błędy i co wtedy pomaga",
+    "when": "Gdy ktoś powie",
+    "meet": "możesz",
+    "add": "Dodaj błąd",
+    "remove": "Usuń",
+    "background": "Tło, tylko dla Ciebie",
+    "sources": "Źródła (każde w osobnym wierszu; @nazwa oznacza wpis)"
+  }
+}

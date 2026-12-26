@@ -4,6 +4,7 @@
   "off": "Points are switched off in this base's Learning. The “Points and streak” modules on pages count them anyway.",
   "enable": "Switch on points in Learning",
   "rulesLabel": "Rules:",
+  "toRules": "Change the rules",
   "builtIn": " (built-in)",
   "docsTitle": "Reward rules",
   "docsHint": "Several rule sets in one base: each place picks its own — the “Points and streak” or “Live statistics” module on a page, and Learning the one you point to. Points are counted from the answers, so changing the rules changes them for everyone at once.",

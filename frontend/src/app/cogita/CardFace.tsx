@@ -11,7 +11,7 @@ import { appLang, rich, t, tFor, useT } from '../core/i18n';
 
 import { checkCard } from './cards';
 import { HINT_COST, shownOrder, shuffleAway, type Card, type PromptPart } from './cardBasics';
-import { DATE_UNREAD, dateAsked, PRECISION_ASK, readDateAnswer, spansOf, withHints, type DatePartMark, type Outcome, type TextRule } from './check';
+import { choseNone, DATE_UNREAD, dateAsked, NONE_OF_THESE, PRECISION_ASK, readDateAnswer, spansOf, withHints, type DatePartMark, type Outcome, type TextRule } from './check';
 import { BuildAnswer } from './BuildAnswer';
 import { ReadingAnswer } from './reading/ReadingAnswer';
 import { readingAnswerText, readingGivenText } from './reading/readingSpec';
@@ -38,7 +38,7 @@ import { StatementCard } from '../library/markupView';
 import { blocksField } from './statements';
 import { TexText } from '../ui/tex/Tex';
 import { VisualInQuestion } from '../library/visualPlace';
-import { answerWords, CHOICE_CLASS, CHOICE_GLYPH, choiceMark, choiceWords, type ChoiceMark } from './choiceMarks';
+import { answerWords, CHOICE_CLASS, CHOICE_GLYPH, choiceMark, choiceWords, noneWords, type ChoiceMark } from './choiceMarks';
 import { baseLang, type Lang } from './lang';
 import { motionWords } from './motionWords';
 import { noteAnswerSource, onKnown } from './rewardBus';
@@ -110,7 +110,8 @@ export function answerText(card: Card): string {
     /* 2026-11-01 — wie man ein Datum sagt („listopad 1829"), nicht wie es gespeichert ist („1829-11"). */
     case 'date': { const d = readDate(a.values[0]); return d === null ? a.values[0] ?? '' : dateText(d); }
     case 'one': return a.options[a.correct] ?? '';
-    case 'many': return a.correct.map((i) => a.options[i]).join(', ');
+    /* 2026-12-26 — keine ist richtig: dann heisst die richtige Antwort „nichts davon". */
+    case 'many': return a.correct.length === 0 ? t('cogitaLearn.choice.none') : a.correct.map((i) => a.options[i]).join(', ');
     case 'truefalse': return a.value ? t('cogitaLearnRun.card.true') : t('cogitaLearnRun.card.false');
     case 'order': return a.items.join(' → ');
     case 'match': return a.pairs.map(([l, r]) => `${a.left[l]} — ${a.right[r]}`).join('; ');
@@ -146,7 +147,7 @@ export function givenText(card: Card, given: unknown): string {
   if (typeof given === 'string') return given;
   if (a.form === 'one' && typeof given === 'number') return a.options[given] ?? '';
   /* 2026-11-01 — gespeichert wird der Text der Wahl (`storedGiven`); alte Antworten tragen noch die Stelle. */
-  if (a.form === 'many' && Array.isArray(given)) return given.map((i) => (typeof i === 'number' ? a.options[i] ?? '' : String(i))).join(', ');
+  if (a.form === 'many' && Array.isArray(given)) return choseNone(given) ? t('cogitaLearn.choice.none') : given.map((i) => (typeof i === 'number' ? a.options[i] ?? '' : String(i))).join(', ');
   if (a.form === 'truefalse') return given === true ? t('cogitaLearnRun.card.true') : given === false ? t('cogitaLearnRun.card.false') : '';
   if (a.form === 'order' && Array.isArray(given)) return given.join(' → ');
   if (a.form === 'match' && Array.isArray(given)) return given.map((p) => (!Array.isArray(p) ? '' : typeof p[0] === 'number' ? `${a.left[p[0]]}—${a.right[p[1]]}` : `${String(p[0])}—${String(p[1])}`)).join('; ');
@@ -199,6 +200,21 @@ const awayOrder = (n: number): number[] => shuffleAway(Array.from({ length: n },
 
 /** ✓ an dem, was richtig ist (gewählt oder nicht), ✗ an dem, was falsch gewählt ist — die Farbe ist nie das einzige Zeichen. */
 const glyph = (right: boolean, chosen: boolean): string => (right ? '✓' : chosen ? '✗' : '');
+
+/**
+ * 2026-12-26 — was bei „kilka z kilku" angekreuzt ist: aus der gegebenen Antwort (nach dem Aufdecken, oder abgeschickt in einer Stunde),
+ * auch wenn sie als Text gespeichert war (`storedGiven`); `null` — es gibt noch keine, es gilt, was gerade angekreuzt ist.
+ */
+function pickedOf(options: readonly string[], given: unknown): ReadonlySet<number> | null {
+  if (!Array.isArray(given)) return null;
+  return new Set(given.flatMap((g) => (typeof g === 'number' ? [g] : typeof g === 'string' && options.includes(g) ? [options.indexOf(g)] : [])));
+}
+
+/** 2026-12-26 — ein Haken gesetzt oder genommen; „nichts davon" und die Haken schliessen einander aus. */
+function togglePick(was: ReadonlySet<number>, i: number): ReadonlySet<number> {
+  if (was.has(i)) return new Set([...was].filter((x) => x !== i));
+  return i === NONE_OF_THESE ? new Set([NONE_OF_THESE]) : new Set([...was, i].filter((x) => x !== NONE_OF_THESE));
+}
 
 /** Was der Lernende bei einer Datumsfrage eintippt — zur verlangten Genauigkeit. */
 const DATE_HINT: Readonly<Record<'year' | 'month' | 'day', string>> = {
@@ -430,31 +446,45 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
           {nextRow}
         </div>
       );
-    case 'many':
+    case 'many': {
+      const words = choiceWords(lang);
+      const none = noneWords(lang);
+      const picked = pickedOf(a.options, reveal === undefined ? chosen : reveal.given) ?? many;
+      const toggle = (i: number) => setMany((was) => togglePick(was, i));
+      const noPick = picked.has(NONE_OF_THESE);
+      const noneMark = reveal === undefined ? null : choiceMark(a.correct.length === 0, noPick);
       return (
         <div className={`cg-answer${revealed}`}>
-          <div className={`cg-options${pictured ? ' has-drawings' : ''}`}>
+          <div className={`cg-options${pictured ? ' has-drawings' : ''}`} role="group" aria-label={none.all}>
             {view.options.map((i) => {
               /* 2026-11-04 (Prompt 15) — nach der Prüfung die Entscheidung des Lernenden: übersehen ist bernsteinfarben, ohne ✓ (`choiceMarks.ts`). */
-              const m = reveal === undefined ? null : choiceMark(a.correct.includes(i), many.has(i));
+              const m = reveal === undefined ? null : choiceMark(a.correct.includes(i), picked.has(i));
               const g = m === null ? '' : CHOICE_GLYPH[m];
               const button = (
-                <button key={i} type="button" className={`cg-option${m === null ? (many.has(i) ? ' is-on' : '') : CHOICE_CLASS[m]}`} aria-pressed={many.has(i)} disabled={shut}
-                  data-choice={m ?? undefined} onClick={() => setMany((was) => { const next2 = new Set(was); if (next2.has(i)) next2.delete(i); else next2.add(i); return next2; })}>
-                  <span aria-hidden>{many.has(i) ? '☑' : '☐'}</span>
+                <button key={i} type="button" className={`cg-option${m === null ? (picked.has(i) ? ' is-on' : '') : CHOICE_CLASS[m]}`} aria-pressed={picked.has(i)} disabled={shut}
+                  data-choice={m ?? undefined} onClick={() => toggle(i)}>
+                  <span aria-hidden>{picked.has(i) ? '☑' : '☐'}</span>
                   <span className="cg-option-text">{pictured && <OptionDrawing text={card.optionDrawings?.[i] ?? ''} identity={`${card.key}:o${i}`} />}<RichText text={a.options[i] ?? ''} />
-                    {(m === 'missed' || m === 'left') && <span className={`cg-option-note${m === 'left' ? ' is-quiet' : ''}`}>{choiceWords(lang)[m]}</span>}
+                    {(m === 'missed' || m === 'left') && <span className={`cg-option-note${m === 'left' ? ' is-quiet' : ''}`}>{words[m]}</span>}
                   </span>
-                  {m !== null && g !== '' && <span className="cg-option-mark" aria-label={choiceWords(lang)[m]}>{g}</span>}
+                  {m !== null && g !== '' && <span className="cg-option-mark" aria-label={words[m]}>{g}</span>}
                 </button>
               );
-              const note = m === null ? null : said(i, a.correct.includes(i), many.has(i), m);
+              const note = m === null ? null : said(i, a.correct.includes(i), picked.has(i), m);
               return note === null ? button : <div key={i} className="cg-option-cell">{button}{note}</div>;
             })}
+            {/* 2026-12-26 — „nichts davon": an every „many" question (its presence never gives the answer away), last in the group. */}
+            <button type="button" className={`cg-option cg-option-none${noneMark === null ? (noPick ? ' is-on' : '') : CHOICE_CLASS[noneMark]}`} aria-pressed={noPick} disabled={shut}
+              data-choice-none={noneMark ?? ''} onClick={() => toggle(NONE_OF_THESE)}>
+              <span aria-hidden>{noPick ? '☑' : '☐'}</span>
+              <span className="cg-option-text">{none.button}{noneMark === 'missed' && <span className="cg-option-note">{none.missed}</span>}</span>
+              {noneMark !== null && CHOICE_GLYPH[noneMark] !== '' && <span className="cg-option-mark" aria-label={words[noneMark]}>{CHOICE_GLYPH[noneMark]}</span>}
+            </button>
           </div>
           {next ?? <button key="check" type="button" className="wk-btn" disabled={shut} onClick={() => submit([...many].sort((x, y) => x - y))}>{t('cogitaLearnRun.card.check')}</button>}
         </div>
       );
+    }
     case 'truefalse': {
       const tf = (value: boolean, label: string) => {
         const g = reveal === undefined ? '' : glyph(a.value === value, reveal.given === value);
@@ -634,7 +664,8 @@ export function Verdict({ card, outcome, given, lib, extra, showGiven = true, ma
 }) {
   const t = useT();
   /* 2026-11-01 — „nah" auch, wo die Prüfung es sagt (ein Datum, jeder Teil höchstens um eins daneben). */
-  const close = outcome.near === true || outcome.correctness > 0.5;
+  /* 2026-12-26 — „nichts davon", obwohl etwas richtig war, ist nie „fast": die ganze Aussage stimmt nicht (der Anteil der Sätze zählt trotzdem). */
+  const close = outcome.near === true || (outcome.correctness > 0.5 && !(card.answer.form === 'many' && choseNone(given)));
   const level = outcome.correct ? 'is-right' : close ? 'is-near' : 'is-wrong';
   const expected = outcome.expected ?? answerText(card);
   /* 2026-11-01 — verglichen mit einer Zeile ohne LaTeX, gezeigt, wie die Antwort geschrieben steht (mit Wzór). */

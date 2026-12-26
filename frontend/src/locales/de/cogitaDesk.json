@@ -1,0 +1,103 @@
+{
+  "desk": {
+    "open": "Pult",
+    "wide": "Ansicht am Computer",
+    "more": "Mehr",
+    "start": "Stunde beginnen",
+    "startSays": "Die Klasse sieht noch nichts. Du kannst dir vorher die Schritte ansehen.",
+    "goOn": "Weiter bei: {name}",
+    "goOnPlain": "Weitermachen",
+    "stoppedSays": "Die Stunde ist hier angehalten. Niemand muss dabeibleiben.",
+    "over": "Die Geschichte ist zu Ende.",
+    "help": "Die Klasse ist in der Hilfe nach einer falschen Antwort.",
+    "screen": "Leinwand",
+    "pupils": "Klasse",
+    "pupilsThere": {
+      "one": "Klasse · {count}",
+      "other": "Klasse · {count}"
+    },
+    "larger": "Grösser zeigen: {name}",
+    "smaller": "Kleiner zeigen: {name}",
+    "map": "Die Karte",
+    "front": "Schau nach vorn",
+    "show": {
+      "front": "Schau nach vorn",
+      "same": "Dasselbe wie die Leinwand"
+    },
+    "wait": "Noch ist nichts zu sehen.",
+    "closeShow": "Abstimmung schliessen und Ergebnis zeigen",
+    "again": "Noch einmal abstimmen",
+    "whichWay": "Ein Tipp auf einen Weg führt dorthin.",
+    "waySays": {
+      "one": "{count} Stimme",
+      "other": "{count} Stimmen"
+    },
+    "wayFor": "Diesen Weg gehen: {name}",
+    "back": "Zurück",
+    "next": "Weiter",
+    "steps": "Schritte",
+    "leaveOut": "Auslassen: {name}",
+    "putBack": "Nicht auslassen: {name}",
+    "leftOut": "(ausgelassen)",
+    "state": {
+      "done": "erledigt",
+      "now": "jetzt",
+      "left": "ausgelassen",
+      "next": "kommt noch"
+    },
+    "kind": {
+      "question": "Frage",
+      "vote": "Abstimmung",
+      "choice": "Welcher Weg?",
+      "chapters": "Welches Thema zuerst?",
+      "story": "Andere Geschichte"
+    },
+    "wayWrong": "Nach einer falschen Antwort",
+    "wayYes": "Wenn die Bedingung erfüllt ist",
+    "wayNo": "Wenn sie nicht erfüllt ist",
+    "openWay": "Schritte dieses Weges zeigen: {name}",
+    "closeWay": "Schritte dieses Weges ausblenden: {name}",
+    "openScreen": "Leinwand öffnen",
+    "link": "QR-Code und Link zum Mitmachen",
+    "who": "Wer ist da",
+    "stop": "Hier anhalten",
+    "end": "Stunde beenden",
+    "endAsk": "Stunde beenden?",
+    "endSays": "Sie ist dann für die ganze Klasse zu Ende. Willst du an einem anderen Tag weitermachen, nimm „Hier anhalten“.",
+    "notRunning": "Diese Stunde ist zu Ende."
+  },
+  "notes": {
+    "say": "Zu sagen",
+    "none": "Keine Notizen zu diesem Schritt.",
+    "expect": "Mögliche Antworten",
+    "mistakes": "Typische Fehler",
+    "background": "Hintergrund",
+    "sources": "Quellen",
+    "whole": "Für die ganze Stunde",
+    "problem": {
+      "shape": "„teacher“ muss ein Text sein oder ein Objekt mit say, expect, misconceptions, background, sources.",
+      "unknownKey": "„{key}“ gehört nicht zu den Notizen für die Lehrkraft ({list}).",
+      "notText": "„{key}“ muss ein Text sein.",
+      "notTexts": "„{key}“ muss ein Text oder eine Liste von Texten sein.",
+      "notPairs": "„misconceptions“ muss eine Liste sein, jede Zeile mit „when“ und „meet“.",
+      "inFlow": "„{flow}“, Notizen für die ganze Stunde: {text}",
+      "inStep": "„{flow}“, Schritt „{step}“, Notizen für die Lehrkraft: {text}",
+      "beside": "„{flow}“, Schritt „{step}“: „teacher“ steht neben „config“, die Notizen gingen so verloren. Sie gehören in das „config“ des Schrittes.",
+      "onEntry": "„{entry}“: Die Notizen für die Lehrkraft stehen an einer Folie oder Frage. Dort würden alle sie sehen. Sie gehören in das „config“ des Schrittes, der sie zeigt.",
+      "onStory": "Geschichte „{story}“: „teacher“ bewirkt hier nichts. Notizen für die ganze Stunde stehen oben in ihrem Ablauf, neben „name“."
+    }
+  },
+  "edit": {
+    "title": "Notizen für die Lehrkraft",
+    "says": "Sie stehen auf dem Pult der Lehrkraft, nie bei der Klasse. Sie sind nicht verschlossen: nichts Persönliches, kein Geheimnis.",
+    "say": "Was zu sagen oder zu tun ist",
+    "expect": "Mögliche Antworten (eine je Zeile)",
+    "mistakes": "Typische Fehler und was dann hilft",
+    "when": "Wenn jemand sagt",
+    "meet": "kannst du",
+    "add": "Fehler hinzufügen",
+    "remove": "Entfernen",
+    "background": "Hintergrund, nur für dich",
+    "sources": "Quellen (eine je Zeile; @name für einen Eintrag)"
+  }
+}

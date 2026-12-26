@@ -98,6 +98,8 @@ export interface ToolSpec {
   /** Stays in the hand after use (default: yes when its first step marks or connects, else no). */
   readonly keep: boolean;
   readonly say: string;
+  /** 2026-12-26 — one sentence: what it does and what it is for (else the app's own, `toolAbout.ts`). */
+  readonly about?: string;
   /** The kit it comes from (for the import check and the trials). */
   readonly kit: string;
 }
@@ -116,7 +118,7 @@ export interface ToolCategory {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
-  /** Appears from this task on (its id), then stays. */
+  /** There while an open task stands at this one (its id) or after it (2026-12-26: it goes again with the last task that needs it, `toolsNeeded.ts`). */
   readonly from?: string;
   readonly nodes: readonly ToolNode[];
 }

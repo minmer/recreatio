@@ -1,16 +1,20 @@
 /**
- * 2026-11-12 — DIE EINSTUFUNG („Sprawdź, ile już umiesz", Schritt "explore", `worldmap/wmPlacement.ts`) auf erzeugten Welten:
- * Front mit Zweigen und Zusammenflüssen; Folge, Fehler, verbrannter Turm; der Schritt zurück und das Nachprüfen nach unten;
- * Rücknahme und ihre Wirkung auf Nachfolger; Gekonntes zählt als richtig; Gutschrift gegenüber Kenntnis der Karten; die
- * Zielstufe mit Stufe 1 und 2 (ohne openAt); einmal, Anhalten und Weitermachen; der Anstoss an einer Wahl; Ścieżka und
- * Weltkarte zeigen den Knoten als einen Schritt.
+ * 2026-12-26 (the owner: "the arena … replaces the placement test; old steps import and are passed over; old results stay") — THE FORMER
+ * PLACEMENT TEST ("explore", „Sprawdź, ile już umiesz"), what is left of it:
+ *   passed over   an old step in a story is never stood on: from the step before it, as the first step, inside a detour, at the end, and
+ *                 from a place kept on it before the change; several in a row; also one whose way on is written as "next"
+ *   not offered   no step of the story path, no point on the world map's line, not in the palette of the editor (an old one keeps its name
+ *                 and its exit there); no word and no file of the test in the app
+ *   kept          what it credited (`~placed.<tower>`) still opens and wins towers; the old answers still count
+ *   the arena     stands at every size instead: the whole world, a region, a sub-region, a tower, a tower with its foundation; the
+ *                 guardians come in groups of a manageable size
  *
  *   node scripts/app-wm-placement-check.mjs
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 import { build } from 'esbuild';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,8 +22,8 @@ import { pathToFileURL } from 'node:url';
 const workspace = await mkdtemp(join(tmpdir(), 'app-wm-placement-'));
 const entries = {
   graph: 'src/app/cogita/worldmap/wmGraph.ts', lines: 'src/app/cogita/worldmap/wmLines.ts', state: 'src/app/cogita/worldmap/wmState.ts',
-  fx: 'src/app/cogita/worldmap/wmFixtures.ts', pl: 'src/app/cogita/worldmap/wmPlacement.ts', runs: 'src/app/cogita/worldmap/wmRuns.ts',
-  flow: 'src/app/cogita/flow.ts', story: 'src/app/cogita/storyPath.ts'
+  fx: 'src/app/cogita/worldmap/wmFixtures.ts', runs: 'src/app/cogita/worldmap/wmRuns.ts', flow: 'src/app/cogita/flow.ts', story: 'src/app/cogita/storyPath.ts',
+  run: 'src/app/cogita/runningStory.ts', logic: 'src/app/cogita/logic.ts', model: 'src/app/cogita/worldmap/model/index.ts', challenge: 'src/app/cogita/worldmap/model/challenge.ts'
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -27,7 +31,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [G, L, S, F, PL, R, FL, SP] = await Promise.all(Object.keys(entries).map(load));
+const [G, L, S, F, R, FL, SP, RS, LG, M, CH] = await Promise.all(Object.keys(entries).map(load));
 await rm(workspace, { recursive: true, force: true });
 
 let failed = 0;
@@ -38,7 +42,61 @@ const check = (name, got, want) => {
   else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
 };
 
-/* -- Eine Welt aus Türmen (je n Karten), nur mit Voraussetzungen --------------------------------------------------------------------- */
+/* -- Passed over ------------------------------------------------------------------------------------------------------------------------- */
+const node = (id, type, config = {}) => ({ id, type, config, x: 0, y: 0 });
+const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in' });
+const flowOf = (id, nodes, edges, start = nodes[0].id) => FL.readFlow(id, { start, graph: { nodes, edges } });
+const facts = () => ({ values: {}, knowness: () => 0, answered: () => null, mode: 'self' });
+const ctx = (flows = []) => ({ facts, flows: (id) => flows.find((f) => f.id === id), members: () => [] });
+{
+  const test = (config = {}) => node('x', 'explore', { scope: ['A'], modes: ['adaptive', 'target'], targetLevels: [1, 2, 3], title: 'Sprawdź, ile już umiesz', ...config });
+  const line = flowOf('f', [node('a', 'show'), test(), node('b', 'show'), node('z', 'end')], [edge('a', 'next', 'x'), edge('x', 'done', 'b'), edge('b', 'next', 'z')]);
+  const go = (flow, state, exit, c = ctx([flow])) => FL.advance(flow, state, exit, c);
+  check('from the step before it: straight to the step after it', go(line, FL.startFlow(line), 'next').step, 'b');
+  const kept = (flow, at, visited) => RS.startRun(flow, { at, visited }, ctx([flow])).state;
+  check('a place kept on it before the change: the learner stands on the next step, what was visited stays', [kept(line, 'x', ['a', 'x']).step, kept(line, 'x', ['a', 'x']).ended, kept(line, 'x', ['a', 'x']).visited.includes('a')], ['b', false, true]);
+  const first = flowOf('g', [test(), node('b', 'show'), node('z', 'end')], [edge('x', 'done', 'b'), edge('b', 'next', 'z')]);
+  check('as the first step: the story begins with the step after it', kept(first, undefined, undefined).step, 'b');
+  const three = flowOf('h', [node('a', 'show'), node('x1', 'explore'), node('x2', 'explore'), node('c', 'condition', { condition: { type: 'value', value: 'v', op: 'ge', than: 1 } }), node('b', 'show'), node('n', 'show')], [edge('a', 'next', 'x1'), edge('x1', 'done', 'x2'), edge('x2', 'done', 'c'), edge('c', 'yes', 'b'), edge('c', 'no', 'n')]);
+  check('several in a row, then a condition that goes on by itself (the value is not there: no)', go(three, FL.startFlow(three), 'next').step, 'n');
+  const last = flowOf('i', [node('a', 'show'), test()], [edge('a', 'next', 'x')]);
+  check('as the last step (nothing after it): the story is over, nobody is stuck on it', [go(last, FL.startFlow(last), 'next').ended, kept(last, 'x', ['a']).ended], [true, true]);
+  const asNext = flowOf('j', [node('a', 'show'), test(), node('b', 'show')], [edge('a', 'next', 'x'), edge('x', 'next', 'b')]);
+  check('its way on written as "next" (older content)', go(asNext, FL.startFlow(asNext), 'next').step, 'b');
+  const both = flowOf('k', [node('a', 'show'), test({ of: 'slide' }), node('b', 'show'), node('c', 'show')], [edge('a', 'next', 'x'), edge('x', 'done', 'b'), edge('x', 'next', 'c')]);
+  check('with its own slide (it spoke of the test) and two ways: "done" leads, the slide is passed over too', go(both, FL.startFlow(both), 'next').step, 'b');
+
+  const sub = flowOf('sub', [test(), node('s', 'show'), node('z', 'end')], [edge('x', 'done', 's'), edge('s', 'next', 'z')]);
+  const main = flowOf('main', [node('d', 'detour', { flow: 'sub' }), node('b', 'show')], [edge('d', 'done', 'b')]);
+  const all = (id) => [sub, main].find((f) => f.id === id);
+  const inside = RS.stepRun(RS.startRun(main, {}, ctx([sub, main])), all, 'enter', ctx([sub, main])).run.state;
+  check('a detour whose story begins with it: inside, on the step after it', [inside.flow, inside.step], ['sub', 's']);
+  const again = RS.resumeInside(RS.startRun(main, { at: 'd' }, ctx([sub, main])), [{ flow: 'sub', step: 'x' }], all, ctx([sub, main]), () => undefined).state;
+  check('… and a place kept on it inside the detour', [again.flow, again.step], ['sub', 's']);
+
+  /* -- Not offered ------------------------------------------------------------------------------------------------------------------------ */
+  const path = SP.storyPath(line, SP.stepWorkOf(() => []), (id) => id);
+  check('the story path has no part for it (the two slides stay)', [path.parts.some((p) => p.steps.length === 1 && p.steps[0] === 'x'), path.parts.reduce((n, p) => n + p.steps.filter((s) => s === 'a' || s === 'b').length, 0)], [false, 2]);
+  const kind = FL.FLOW_PALETTE.kinds.get('explore');
+  check('the editor: retired (not offered), an old step keeps its name and its one exit', [kind.retired, kind.label !== '', kind.ports({}).outputs.map((p) => p.id), [...FL.FLOW_PALETTE.kinds.values()].filter((k) => k.retired).map((k) => k.type)], [true, true, ['done'], ['explore']]);
+  const editor = await readFile('src/app/cogita/GraphEditor.tsx', 'utf8');
+  check('… and the palette of the editor leaves retired kinds out', /of palette\.kinds\.values\(\)\) if \(k\.retired !== true\)/.test(editor), true);
+  const ways = [];
+  for (const e of await readdir('src/app', { recursive: true, withFileTypes: true })) {
+    if (!e.isFile() || !/\.tsx?$/.test(e.name)) continue;
+    const text = await readFile(join(e.parentPath ?? e.path, e.name), 'utf8');
+    if (/PlacementStep|placementWorld|wmPlacement|cogitaWorld\.placement/.test(text)) ways.push(e.name);
+  }
+  check('no file of the app still opens it', ways, []);
+  const words = [];
+  for (const l of ['en', 'de', 'pl']) for (const f of ['cogitaWorld', 'cogitaRegions', 'cogitaLearn']) {
+    const j = JSON.parse(await readFile(`src/locales/${l}/${f}.json`, 'utf8'));
+    if (j.placement !== undefined || j.implied?.placement !== undefined || j.badge?.actCheck !== undefined || j.region?.checkTitle !== undefined) words.push(`${l}/${f}`);
+  }
+  check('no word of it is left in the three languages', words, []);
+}
+
+/* -- Worlds of towers (n questions each), only with prerequisites -------------------------------------------------------------------------- */
 function towers(spec, flows = []) {
   const ents = [];
   const cards = [];
@@ -51,164 +109,61 @@ function towers(spec, flows = []) {
   }
   return { entries: ents, cards, flows };
 }
-/* A → B, C → D (Zusammenfluss) → E;  A → B → X (Kette über B) */
+/* A → B, C → D (join) → E;  A → B → X (a chain over B) */
 const WORLD = towers([['A', []], ['B', ['A']], ['C', ['A']], ['D', ['B', 'C']], ['E', ['D']], ['X', ['B']]]);
-
 function open(input, { placed = {}, levels = {}, knowness = {}, setting = { levels: 1, openAt: null } } = {}) {
   const world = G.readWorld(input);
   const lines = L.linesOf(world, input.flows);
   const learner = { ...F.fakeLearner({ levels, knowness }), placed: (p) => placed[p] ?? 0 };
-  const state = S.stateOf(world, lines, learner, { levels: setting.levels, knownShare: 1, openAt: setting.openAt });
-  return { world, lines, state };
+  return { world, lines, state: S.stateOf(world, lines, learner, { levels: setting.levels, knownShare: 1, openAt: setting.openAt }) };
 }
-const cfg = PL.readExplore({ scope: ['A', 'B', 'C', 'D', 'E', 'X'] });
-const ctxOf = (w, rules = R.defaultRules(2), seed = 1) => {
-  let x = seed;
-  const random = () => { x = (x * 16807) % 2147483647; return (x - 1) / 2147483646; };
-  return { world: w.world, state: w.state, scope: PL.scopeTowers(w.world, w.lines, cfg), cardsOf: (p) => w.world.places.get(p)?.cards ?? [], lastAnswered: () => 0, rules, random };
-};
-const sorted = (a) => [...a].sort();
 
-/* -- Die Front: Zweige und Zusammenflüsse --------------------------------------------------------------------------------------------- */
+/* -- The line on the world map ------------------------------------------------------------------------------------------------------------- */
 {
-  check('config: defaults (streak 3, errors 2, recheck 2, once, push, both modes, adaptive) and clamping to 1–10', [cfg.streak, cfg.errors, cfg.recheck, cfg.once, cfg.push, cfg.modes, cfg.default, PL.readExplore({ streak: 40, errors: 0 }).streak, PL.readExplore({ streak: 40, errors: 0 }).errors], [3, 2, 2, true, true, ['adaptive', 'target'], 'adaptive', 10, 1]);
-  const w0 = open(WORLD);
-  check('front: at the start only what has no open prerequisite (A)', PL.frontOf(ctxOf(w0), PL.newAdaptive()), ['A']);
-  const w1 = open(WORLD, { placed: { A: 1 } });
-  check('front: A credited → both branches (B and C)', sorted(PL.frontOf(ctxOf(w1), PL.newAdaptive())), ['B', 'C']);
-  const w2 = open(WORLD, { placed: { A: 1, B: 1 } });
-  check('front: B credited → C and X, but not D (the join needs C too)', sorted(PL.frontOf(ctxOf(w2), PL.newAdaptive())), ['C', 'X']);
-  const w3 = open(WORLD, { placed: { A: 1, B: 1, C: 1 } });
-  check('front: B and C credited → the join D enters', sorted(PL.frontOf(ctxOf(w3), PL.newAdaptive())), ['D', 'X']);
-  const real = open(WORLD, { levels: { A: 1 } });
-  check('front: a tower conquered by real answers is never asked, it only opens the way', [PL.frontOf(ctxOf(real), PL.newAdaptive()).includes('A'), sorted(PL.frontOf(ctxOf(real), PL.newAdaptive()))], [false, ['B', 'C']]);
-  check('scope: downTo takes the whole base of a tower and the tower itself', sorted(PL.scopeTowers(w0.world, w0.lines, { scope: [], downTo: 'D' })), ['A', 'B', 'C', 'D']);
+  const story = (withTest) => ({
+    id: 'L', name: 'Linia', unit: 'A', graph: {
+      nodes: [node('a', 'show', { of: 'A' }), ...(withTest ? [node('x', 'explore', { scope: ['A'] })] : []), node('b', 'show', { of: 'B' }), node('z', 'end')],
+      edges: withTest ? [edge('a', 'next', 'x'), edge('x', 'done', 'b'), edge('b', 'next', 'z')] : [edge('a', 'next', 'b'), edge('b', 'next', 'z')]
+    }, start: 'a'
+  });
+  const shape = (withTest) => { const f = FL.readFlow('L', story(withTest)); const ls = L.linesOf(G.readWorld(WORLD), [f]); return [...ls.sections.values()].map((s) => [s.from, s.to, (s.steps ?? s.points ?? []).length]); };
+  check('the line on the map: with the old step exactly as without it (no point of its own)', shape(true), shape(false));
 }
 
-/* -- Folge, Fehler, verbrannter Turm --------------------------------------------------------------------------------------------------- */
-{
-  const w = open(WORLD);
-  const ctx = ctxOf(w);
-  let run = PL.newAdaptive();
-  const ask = { place: 'A', card: 'q/A/0', recheck: false };
-  let out = PL.answer(ctx, run, ask, true, cfg); run = out.run;
-  out = PL.answer(ctx, run, ask, true, cfg); run = out.run;
-  check('streak: two right are not enough (streak 3)', [out.credit ?? null, run.streak.A], [null, 2]);
-  out = PL.answer(ctx, run, ask, true, cfg); run = out.run;
-  check('streak: the third right credits the tower (this run)', [out.credit, run.credited], ['A', ['A']]);
-  let r2 = PL.newAdaptive();
-  r2 = PL.answer(ctx, r2, ask, true, cfg).run;
-  r2 = PL.answer(ctx, r2, ask, false, cfg).run;
-  check('a wrong answer breaks the streak (counts again from zero)', [r2.streak.A, r2.wrong.A, r2.burned], [0, 1, []]);
-  r2 = PL.answer(ctx, r2, ask, false, cfg).run;
-  check('errors: the second wrong answer burns the tower for this run', r2.burned, ['A']);
-  const wb = open(WORLD, { placed: { A: 1 } });
-  const burnedB = { ...PL.newAdaptive(), burned: ['B'] };
-  check('a burned tower is not asked again and its successors do not enter the front', sorted(PL.frontOf(ctxOf(wb), burnedB)), ['C']);
-}
-
-/* -- Der Schritt zurück und das Nachprüfen nach unten ---------------------------------------------------------------------------------- */
-{
-  /* A und B in diesem Lauf gutgeschrieben; X (über B) verbrennt. */
-  const w = open(WORLD, { placed: { A: 1, B: 1 } });
-  const ctx = ctxOf(w);
-  let run = { ...PL.newAdaptive(), credited: ['A', 'B'] };
-  const x = { place: 'X', card: 'q/X/0', recheck: false };
-  run = PL.answer(ctx, run, x, false, cfg).run;
-  run = PL.answer(ctx, run, x, false, cfg).run;
-  check('a burned tower makes the run step back: its prerequisite credited in this run (B) is rechecked', [run.burned, run.recheck], [['X'], ['B']]);
-  const next = PL.nextAsk(ctx, run);
-  check('… the next question comes from the recheck, not from the front', [next.ask.place, next.ask.recheck], ['B', true]);
-  let ok = PL.answer(ctx, run, next.ask, true, cfg).run;
-  ok = PL.answer(ctx, ok, { ...next.ask }, true, cfg).run;
-  check('recheck: two right in a row confirm B (the run goes on in the other branches)', [ok.recheck, ok.credited], [[], ['A', 'B']]);
-  const fail = PL.answer(ctx, run, next.ask, false, cfg);
-  check('recheck: one wrong answer withdraws B and rechecks its own prerequisite credited in this run (A)', [fail.withdraw, fail.run.credited, fail.run.recheck, fail.run.burned.includes('B')], ['B', ['A'], ['A'], true]);
-  const fall = PL.answer(ctx, fail.run, { place: 'A', card: 'q/A/1', recheck: true }, false, cfg);
-  check('… and so on downwards: A fails too, nothing is left to recheck', [fall.withdraw, fall.run.credited, fall.run.recheck], ['A', [], []]);
-  /* Was vor dem Lauf durch echte Antworten erobert war, wird nie nachgeprüft. */
-  const wr = open(WORLD, { levels: { A: 1 }, placed: { B: 1 } });
-  let rr = { ...PL.newAdaptive(), credited: ['B'] };
-  rr = PL.answer(ctxOf(wr), rr, x, false, cfg).run;
-  rr = PL.answer(ctxOf(wr), rr, x, false, cfg).run;
-  const failB = PL.answer(ctxOf(wr), rr, { place: 'B', card: 'q/B/0', recheck: true }, false, cfg);
-  check('a tower conquered before the run by real answers (A) is never rechecked or withdrawn', [failB.withdraw, failB.run.recheck], ['B', []]);
-}
-
-/* -- Rücknahme und ihre Wirkung auf Nachfolger (aus dem Graphen) ----------------------------------------------------------------------- */
+/* -- Old results stay ---------------------------------------------------------------------------------------------------------------------- */
 {
   const both = open(WORLD, { placed: { A: 1, B: 1, X: 1 } });
   check('credits: A, B and X credited — all placed, X passable', [both.state.places.get('A').placed > 0, both.state.places.get('B').placed > 0, both.state.places.get('X').passable], [true, true, true]);
   const withdrawn = open(WORLD, { placed: { A: 0, B: 1, X: 1 } });
   check('withdrawal of A: B and X lose their credit (they need their prerequisites passable) — no own cascade', [withdrawn.state.places.get('B').placed, withdrawn.state.places.get('X').placed, withdrawn.state.places.get('X').passable], [0, 0, false]);
-}
-
-/* -- Gekonntes zählt als richtig; Gutschrift gegenüber Kenntnis --------------------------------------------------------------------------- */
-{
-  const known = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`q/A/${i}`, 2]));
-  const w = open(WORLD, { knowness: known, setting: { levels: 2, openAt: 1 } });
-  const ctx = ctxOf(w);
-  check('known cards count as right (the player would skip them): a tower can be credited without a single question', PL.isKnownSkip(w.state, 'q/A/0'), true);
-  let run = PL.newAdaptive();
-  let credit = null;
-  for (let i = 0; i < 3; i += 1) { const out = PL.answer(ctx, run, { place: 'A', card: `q/A/${i}`, recheck: false }, PL.isKnownSkip(w.state, `q/A/${i}`), cfg); run = out.run; credit = out.credit ?? credit; }
-  check('… three known cards → A credited', credit, 'A');
   const p = open(WORLD, { placed: { A: 1 }, setting: { levels: 3, openAt: 2 } });
-  check('credit gives the level needed to go on (openAt 2 of 3 levels): level 2, passable, not conquered; card knowness unchanged', [p.state.places.get('A').level, p.state.places.get('A').passable, p.state.places.get('A').conquered, p.state.band('q/A/0')], [2, true, false, 'unseen']);
+  check('credit gives the level needed to go on (openAt 2 of 3 levels): level 2, passable = won; card knowness unchanged', [p.state.places.get('A').level, p.state.places.get('A').passable, p.state.places.get('A').conquered, p.state.band('q/A/0')], [2, true, true, 'unseen']);
   const none = open(WORLD, { placed: { A: 1 }, setting: { levels: 0, openAt: null } });
   check('without levels a credit means "conquered (placed)"', [none.state.places.get('A').conquered, none.state.places.get('A').placed > 0], [true, true]);
-  check('credit level: openAt (at least 1); without openAt all levels; without levels 0', [S.creditLevel({ levels: 3, openAt: 2 }), S.creditLevel({ levels: 3, openAt: 0 }), S.creditLevel({ levels: 3, openAt: null }), S.creditLevel({ levels: 0, openAt: null })], [2, 1, 3, 0]);
+  check('credit level = the winning level: openAt (at least 1); without openAt the last one; without levels the one rule', [R.winLevelOf({ levels: 3, openAt: 2 }), R.winLevelOf({ levels: 3, openAt: 0 }), R.winLevelOf({ levels: 3, openAt: null }), R.winLevelOf({ levels: 0, openAt: null })], [2, 1, 3, 1]);
+  check('the stored credits are read under the same key as ever', M.PLACED_PREFIX, '~placed.');
 }
 
-/* -- Zielstufe: Stufe 1 und 2, ohne openAt ----------------------------------------------------------------------------------------------- */
+/* -- The arena at every size --------------------------------------------------------------------------------------------------------------- */
 {
-  const setting = { levels: 2, openAt: 1 };
-  const w = open(WORLD, { levels: { A: 1 }, setting });
-  check('target 2: A (level 1) is asked; B is not, although openAt would open it (A has not reached 2)', PL.frontOf(ctxOf(w), PL.newTarget(2)), ['A']);
-  check('target 1: A has reached it; B and C (needing A ≥ 1) are in the front', sorted(PL.frontOf(ctxOf(w), PL.newTarget(1))), ['B', 'C']);
-  const rules = [{ pct: 75, attempts: 'any' }, { pct: 100, attempts: 'first' }];
-  const ctx = ctxOf(w, rules);
-  let run = PL.newTarget(2);
-  const first = PL.nextAsk(ctx, run);
-  run = first.run;
-  const out = PL.answer(ctx, run, first.ask, false, cfg);
-  check('target 2 (100 %, first try): one wrong answer decides it — not reached, A not conquered, its successors stay out', [out.decided?.reached, out.run.failed, PL.frontOf(ctx, out.run)], [false, ['A'], []]);
-  let r2 = PL.newTarget(2);
-  let decided = null;
-  for (let i = 0; i < 4 && decided === null; i += 1) { const nx = PL.nextAsk(ctx, r2); r2 = nx.run; const o = PL.answer(ctx, r2, nx.ask, true, cfg); r2 = o.run; decided = o.decided ?? null; }
-  check('target 2: all right → reached; the run record meets the rule (ordinary conquest, nothing placed)', [decided?.reached, R.runScore(R.finishRun(decided.session, 1, []), 'first')], [true, 1]);
-  const s = R.startRun('t', 'A', ['a', 'b', 'c', 'd'], 0);
-  const s1 = R.runAnswer(R.runAnswer(R.runAnswer(s, R.runCard(s), 1), R.runCard(R.runAnswer(s, R.runCard(s), 1)), 1), R.runCard(R.runAnswer(R.runAnswer(s, R.runCard(s), 1), R.runCard(R.runAnswer(s, R.runCard(s), 1)), 1)), 1);
-  check('decide: 3 of 4 right at 75 % is reached early (the last card is not needed)', PL.decide(s1, { pct: 75, attempts: 'any' }), 'reached');
-}
-
-/* -- Einmal, Anhalten und Weitermachen ------------------------------------------------------------------------------------------------- */
-{
-  const run = { ...PL.newAdaptive(), credited: ['A', 'B'], burned: ['X'], recheck: ['B'], streak: { C: 2 }, wrong: { C: 1 }, recheckStreak: 1 };
-  check('stop and continue: the run is kept in the position of its own flow and comes back unchanged', PL.unpackRun(PL.packRun(run)), run);
-  const t = { ...PL.newTarget(2), reached: ['A'], failed: ['C'] };
-  check('… also in the target mode (the open tower is asked again)', PL.unpackRun(PL.packRun(t)), t);
-  check('the scope key is the same for the same scope in several stories', PL.scopeKey({ scope: ['B', 'A'], downTo: null }), PL.scopeKey({ scope: ['A', 'B'], downTo: null }));
-}
-
-/* -- Der Anstoss an einer Wahl; die Ścieżka und die Weltkarte ---------------------------------------------------------------------------- */
-{
-  const node = (id, type, config = {}) => ({ id, type, config, x: 0, y: 0 });
-  const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in' });
-  const sub = FL.readFlow('sub', { start: 'e', graph: { nodes: [node('e', 'explore', { scope: ['A'] }), node('z', 'end')], edges: [edge('e', 'done', 'z')] } });
-  const main = FL.readFlow('main', {
-    start: 'c',
-    graph: {
-      nodes: [node('c', 'choice', { options: [{ label: 'Prosto' }, { label: 'Ze sprawdzeniem' }, { label: 'Abstecher' }] }), node('a', 'show'), node('ex', 'explore', { scope: ['B'] }), node('d', 'detour', { flow: 'sub' }), node('b', 'show'), node('z', 'end')],
-      edges: [edge('c', 'o0', 'a'), edge('c', 'o1', 'ex'), edge('c', 'o2', 'd'), edge('ex', 'done', 'b'), edge('d', 'done', 'b'), edge('a', 'next', 'z'), edge('b', 'next', 'z')]
-    }
+  /* two regions r (sub-regions r/a, r/b) and s: 4 + 4 + 40 towers, a chain in each */
+  const spec = [], regionOf = new Map();
+  const chain = (k, n) => { for (let i = 0; i < n; i += 1) { spec.push([`${k}${i}`, i === 0 ? [] : [`${k}${i - 1}`], 2]); regionOf.set(`${k}${i}`, k); } };
+  chain('a', 4); chain('b', 4); chain('s', 40);
+  const ids = spec.map((x) => x[0]), of = (k) => ids.filter((id) => regionOf.get(id) === k);
+  const mw = M.buildModelWorld({
+    towers: spec.map(([id, needs]) => ({ id, needs, groups: [`${id}/0`, `${id}/1`] })), cardGroup: new Map(spec.flatMap(([id]) => [0, 1].map((i) => [`q/${id}/${i}`, `${id}/${i}`]))),
+    regions: [{ key: 'r', parent: null, towers: [...of('a'), ...of('b')] }, { key: 'r/a', parent: 'r', towers: of('a') }, { key: 'r/b', parent: 'r', towers: of('b') }, { key: 's', parent: null, towers: of('s') }]
   });
-  const flowOf = (id) => (id === 'sub' ? sub : undefined);
-  check('push: (a) an explore step on the branch, (b) a detour whose story starts with one; none on a plain branch', ['o0', 'o1', 'o2'].map((x) => PL.exploreOnBranch(main, 'c', x, flowOf)?.scope ?? null), [null, ['B'], ['A']]);
-  check('push: "push": false is never recommended', PL.exploreOnBranch(FL.readFlow('m2', { start: 'c', graph: { nodes: [node('c', 'choice', { options: [{ label: 'x' }] }), node('ex', 'explore', { scope: ['A'], push: false })], edges: [edge('c', 'o0', 'ex')] } }), 'c', 'o0', flowOf), null);
-  const SPm = SP.storyPath(sub, SP.stepWorkOf(() => []), (id) => id);
-  check('path view: the explore node is one step (one part)', SPm.parts.filter((p) => p.steps.includes('e')).length, 1);
-  check('the flow model: one exit "done"', FL.exitsOf('explore', {}).map((p) => p.id), ['done']);
+  const now = Date.UTC(2026, 11, 26), st = M.buildModel(mw, [], now);
+  const cw = CH.challengeWorldOf(mw);
+  const start = (target) => CH.startChallenge(cw, st, target, now, 'c');
+  const size = (target) => new Set(start(target).towers).size;
+  check('the whole world, a region, a sub-region, a tower, a tower with its foundation: each has its challenge', [
+    size({ kind: 'region', region: M.ROOT }), size({ kind: 'region', region: 'r' }), size({ kind: 'region', region: 'r/a' }), size({ kind: 'tower', tower: 'a3' }), size({ kind: 'foundation', tower: 'a3' })
+  ], [48, 8, 4, 1, 4]);
+  const world = start({ kind: 'region', region: M.ROOT });
+  check(`… and its guardians come in groups of at most ${CH.GROUP_MAX}, together everybody once`, [Math.max(...world.groups.map((g) => g.towers.length)) <= CH.GROUP_MAX, world.groups.flatMap((g) => g.towers).length, new Set(world.groups.flatMap((g) => g.towers)).size], [true, 48, 48]);
 }
 
 if (failed > 0) { console.error(`app-wm-placement-check: ${failed} failed, ${passed} passed`); process.exit(1); }

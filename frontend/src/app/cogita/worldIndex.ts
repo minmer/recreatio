@@ -21,9 +21,22 @@
 
 import type { LandscapeOnly } from './views';
 import type { WmEntry } from './worldmap/wmTypes';
+import { HEIGHT_KIND } from './worlds/types';
 
 /** Die Art des Dokuments im Klartext (der Dienst kann danach filtern — `kinds=worldindex`). */
 export const INDEX_KIND = 'worldindex';
+/**
+ * 2026-12-26 — was die App aus der Baza GERECHNET neben sie legt: das Verzeichnis und die Höhenkarte (`worlds/heightMap.ts`). Beide zählen
+ * in keinem der beiden Stände mit — sonst machte jedes Dokument das andere alt, für immer.
+ */
+export const COMPUTED_KINDS: ReadonlySet<string> = new Set([INDEX_KIND, HEIGHT_KIND]);
+
+/** Der Stand einer Baza: ihre jüngste Änderung (Zeit des Dienstes) und wie viele Einträge — ohne das Gerechnete. */
+export function stampOf(own: Iterable<{ readonly kind: string; readonly updatedAt: string }>): { readonly at: string; readonly count: number } {
+  let at = '', count = 0;
+  for (const e of own) { if (COMPUTED_KINDS.has(e.kind)) continue; count += 1; if (e.updatedAt > at) at = e.updatedAt; }
+  return { at, count };
+}
 /** Ab so vielen Türmen ist eine Welt gross (400): sie bekommt ein Verzeichnis, auch mit einem Teil. */
 export const INDEX_TOWERS = 400;
 /** Ab so vielen Einträgen ebenso (wenige Türme, aber sehr viele Fragen). */
@@ -128,11 +141,11 @@ export function partsOfTowers(input: IndexInput): Map<string, number> {
 
 /**
  * DAS VERZEICHNIS BAUEN — die Daten des Dokuments `worldindex` (kompakt: jede Kennung einmal, danach als Nummer).
- * `at`: die jüngste Änderung der eigenen Einträge (ohne das Verzeichnis selbst).
+ * `at`: die jüngste Änderung der eigenen Einträge (ohne das Gerechnete, `COMPUTED_KINDS`).
  */
 export function buildWorldIndex(input: IndexInput): Record<string, unknown> {
   const own = new Map<string, IndexEntry>();
-  for (const e of input.own) if (e.kind !== INDEX_KIND) own.set(low(e.id), e);
+  for (const e of input.own) if (!COMPUTED_KINDS.has(e.kind)) own.set(low(e.id), e);
   /* Lasting names (`_ref` eines Imports) → Kennung: Erzählungen nennen Dinge auch so („@name"). */
   const byRef = new Map<string, string>();
   for (const [id, e] of own) { const r = e.data._ref; if (typeof r === 'string' && r !== '') byRef.set(low(r.replace(/^@/, '')), id); }
@@ -165,8 +178,7 @@ export function buildWorldIndex(input: IndexInput): Record<string, unknown> {
   const ownerOf = new Map<string, ReadonlySet<string>>();
   for (const id of own.keys()) {
     if (places.has(id)) { ownerOf.set(id, new Set([id])); continue; }
-    const e = own.get(id)!;
-    if (!entries.has(id) || tagTargets.has(id) || e.kind === INDEX_KIND) continue;
+    if (!entries.has(id) || tagTargets.has(id)) continue;
     let owners = direct(id);
     if (owners.size === 0) {
       owners = new Set<string>();
@@ -222,10 +234,8 @@ export function buildWorldIndex(input: IndexInput): Record<string, unknown> {
   for (const p of places) { const k = typeof own.get(p)!.data._part === 'string' ? String(own.get(p)!.data._part) : ''; partCount.set(k, (partCount.get(k) ?? 0) + 1); }
   const partKeys = [...partCount.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, undefined, { numeric: true })));
   const partNo = new Map(partKeys.map((k, i) => [k, i] as const));
-  let newest = '';
-  for (const e of own.values()) if (e.updatedAt > newest) newest = e.updatedAt;
   return {
-    v: 1, at: newest, count: own.size,
+    v: 1, at: stampOf(own.values()).at, count: own.size,
     n: shortIds.length, ids: shortIds.map(shortUuid).join(''), raw: rawIds,
     parts: partKeys.map((k) => [k, partCount.get(k)!]),
     towers: [...places].sort().map((p) => {

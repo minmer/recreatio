@@ -352,7 +352,7 @@
     "gameHint": "Starting shows the service the zones and triggers (without texts). Only you see the players’ positions; they disappear after the game.",
     "startGame": "Start the game",
     "endGame": "End the game (positions will disappear)",
-    "asyncHint": "Everyone reviews at their own pace; group members’ progress is also shown in the Progress tab.",
+    "asyncHint": "Everyone reviews at their own pace; group members’ progress is also shown under “Classes” → “Progress”.",
     "story": "Story: {title}",
     "endsAt": " · until {date}",
     "nobody": "Nobody has answered yet.",

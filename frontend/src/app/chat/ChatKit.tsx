@@ -14,7 +14,7 @@
  * Wege zum Dienst, ein Aussehen.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { authorOf as roleOrSeatOf, type Opened, type SealedMessage } from './chat';
@@ -129,6 +129,8 @@ export interface MenuItem {
   readonly danger?: boolean;
   readonly checked?: boolean;
   readonly disabled?: boolean;
+  /** 2026-12-26 — hier beginnt eine neue Gruppe: eine Linie davor, mit einem Text auch ihre Überschrift ('' : nur die Linie). */
+  readonly above?: string;
 }
 
 /** Wo ein Menü aufgeht: an einem Punkt (rechte Maustaste) oder an einem Knopf. */
@@ -167,6 +169,7 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
   close.current = onClose;
   const [spot, setSpot] = useState<{ left: number; top: number; x: number; y: number } | null>(null);
   const [theme] = useState(() => themeOf(from));
+  const focusFirst = useRef(() => box.current?.querySelector<HTMLElement>('[role^=menuitem]:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true }));
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -203,7 +206,7 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    box.current?.querySelector<HTMLElement>('[role^=menuitem]:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+    focusFirst.current();
 
     const down = (e: PointerEvent) => {
       const target = e.target as Node;
@@ -253,6 +256,17 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
     };
   }, [from]);
 
+  /*
+    2026-12-26 — der erste Eintrag bekommt den Fokus erst, wenn das Menü zu sehen ist: beim Einhängen steht es noch unsichtbar (sein Platz
+    wird gemessen), und ein unsichtbares Element nimmt keinen — die Pfeiltasten gingen ins Leere. Aus einem Feld (die Tastatur des Telefons
+    ist offen) nimmt es ihn nicht weg.
+  */
+  const placed = spot !== null;
+  useEffect(() => {
+    const now = document.activeElement;
+    if (placed && (now === null || now === document.body || now === from || from?.contains(now) === true)) focusFirst.current();
+  }, [placed, from]);
+
   /* Pfeiltasten wandern, Tab verlässt das Menü. */
   const walk = (e: React.KeyboardEvent) => {
     if (e.key === 'Tab') { close.current(); return; }
@@ -284,19 +298,22 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
     >
       {children}
       {items.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-          aria-checked={item.checked}
-          className={cls('ch-pop-item', item.danger === true && 'is-danger')}
-          disabled={item.disabled}
-          onClick={() => { close.current(); item.onSelect(); }}
-        >
-          <span className="ch-pop-ic">{item.icon !== undefined && <Icon name={item.icon} />}</span>
-          <span className="ch-pop-label">{item.label}</span>
-          {item.checked === true && <span className="ch-pop-check"><Icon name="check" /></span>}
-        </button>
+        <Fragment key={item.label}>
+          {item.above !== undefined && <hr className="ch-pop-line" />}
+          {item.above !== undefined && item.above !== '' && <p className="ch-pop-head" role="presentation">{item.above}</p>}
+          <button
+            type="button"
+            role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+            aria-checked={item.checked}
+            className={cls('ch-pop-item', item.danger === true && 'is-danger')}
+            disabled={item.disabled}
+            onClick={() => { close.current(); item.onSelect(); }}
+          >
+            <span className="ch-pop-ic">{item.icon !== undefined && <Icon name={item.icon} />}</span>
+            <span className="ch-pop-label">{item.label}</span>
+            {item.checked === true && <span className="ch-pop-check"><Icon name="check" /></span>}
+          </button>
+        </Fragment>
       ))}
     </div>,
     document.body

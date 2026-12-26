@@ -35,6 +35,17 @@ export function choiceWords(lang: Lang): Readonly<Record<ChoiceMark, string>> {
   return { hit: t('cogitaLearn.choice.hit'), missed: t('cogitaLearn.choice.missed'), wrong: t('cogitaLearn.choice.wrong'), left: t('cogitaLearn.choice.left') };
 }
 
+/**
+ * 2026-12-26 — „NICHTS DAVON" (`NONE_OF_THESE`, `check.ts`): der Knopf unter jeder Frage „kilka z kilku" — auch dort, wo etwas richtig
+ * ist, sonst verriete er die Antwort. Nach der Prüfung hat er dieselben vier Zustände (`choiceMark`): gewählt und nichts war richtig —
+ * grün; gewählt, obwohl etwas richtig war — rot (die übersehenen stehen bernsteinfarben darüber); nicht gewählt, obwohl nichts richtig
+ * war — bernsteinfarben mit `missed`; sonst still. `all` sagt der Gruppe (dem Vorleser), dass alle, einige oder keine richtig sein können.
+ */
+export function noneWords(lang: Lang): { readonly button: string; readonly missed: string; readonly all: string } {
+  const t = tFor(lang);
+  return { button: t('cogitaLearn.choice.none'), missed: t('cogitaLearn.choice.noneMissed'), all: t('cogitaLearn.choice.all') };
+}
+
 /** 2026-11-05 (Durchsicht) — die Zeile unter einer Möglichkeit sagt dem Vorleser in der Sprache der Baza, ob sie stimmt. */
 export function answerWords(lang: Lang): { readonly right: string; readonly wrong: string } {
   const t = tFor(lang);

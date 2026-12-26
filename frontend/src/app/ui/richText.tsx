@@ -22,12 +22,13 @@
  * `[[Wort|@…]]`) und Fussnoten (`^[…]`) zeigt der Baustein „Tekst" mit seiner
  * Bibliothek (`library/LibraryLines.tsx`); hier, ohne Bibliothek, bleibt von
  * `[[Wort|@…]]` das Wort, eine Fussnote steht in Klammern, ein Verweis sagt
- * „[odwołanie niedostępne]".
+ * „[odwołanie niedostępne]". 2026-12-26: ein Ort `[[Kock|map:51.64,22.44]]` öffnet auch hier seine Karte.
  */
 
 import { Fragment, type ReactNode } from 'react';
 
-import { isTextColor, parseInline, safeHref, unreadable, type Inline } from '../library/libraryMarkup';
+import { inlineWords, isTextColor, parseInline, safeHref, unreadable, type Inline } from '../library/libraryMarkup';
+import { PlaceLink } from './geo/PlaceLink';
 import { Glue, glue, Tex } from './tex/Tex';
 
 const LINK = /\[([^\]\n]{1,200})\]\(([^)\s]{1,600})\)/g;
@@ -56,6 +57,10 @@ function inlines(list: readonly Inline[]): ReactNode[] {
       case 'color': return isTextColor(one.color) ? <span key={i} className={'lib-c lib-c-' + one.color} data-text-color={one.color}>{inlines(one.c)}</span> : <Fragment key={i}>{inlines(one.c)}</Fragment>;
       case 'link': return <Link key={i} href={one.href}>{inlines(one.c)}</Link>;
       case 'ref': return <Fragment key={i}>{inlines(one.c)}</Fragment>;
+      /* 2026-12-26 — a place with its coordinates opens the map; one that is an entry (no library here) stays its words. */
+      case 'place': return 'at' in one.to
+        ? <PlaceLink key={i} at={one.to.at} {...(one.to.zoom === undefined ? {} : { zoom: one.to.zoom })} name={one.to.name ?? inlineWords(one.c)}>{one.c.length === 0 ? one.to.name : inlines(one.c)}</PlaceLink>
+        : <Fragment key={i}>{inlines(one.c)}</Fragment>;
       case 'note': return <small key={i} className="wk-card-aside"> ({inlines(one.c)})</small>;
       case 'cite': return <small key={i} className="wk-card-aside"> {unreadable()}</small>;
       default: return null;

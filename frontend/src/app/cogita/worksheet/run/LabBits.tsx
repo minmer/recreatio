@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
+import { LevelMark } from '../../../ui/LevelMark';
 import { Modal } from '../../../ui/Modal';
 import { mediaDocOf } from '../../story/storyCore';
 import { Markup, useCtx } from '../../ui';
@@ -22,9 +23,11 @@ import { taskAvailability, unlockFrontier, type Availability } from '../../works
 import { MATERIAL_HREF, orientationOf, statementOf, viewMarkup } from '../../workspace/workspaceLab';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
 import { findingText, shownText, type WorkspaceProgress, type WorkspaceState } from '../../workspace/workspaceState';
+import type { TaskStanding } from '../../workspace/taskLevels';
 import { graphLayout } from '../editor/editModel';
 import { DoFirst, LockReasons, StateGlyph, taskName, type GlyphState } from './bits';
 import { GraphicView, MediaView, ResourceBody } from './ResourcesTab';
+import { levelWord } from './levelWords';
 import { edgePath, layoutMap, withoutShortcuts } from './mapLayout';
 
 /* -- Bilder ------------------------------------------------------------------------------------------------------------- */
@@ -272,11 +275,13 @@ export interface TaskMapProps {
   readonly onResult?: () => void;
   /** T7 — wie vorbereitet (gekonnte / gebrauchte Türme je Aufgabe). */
   readonly prepared?: ReadonlyMap<string, { readonly mastered: number; readonly total: number }>;
+  /** 2026-12-26 — die Stufe je erledigter Aufgabe. */
+  readonly standings?: ReadonlyMap<string, TaskStanding> | null;
 }
 
 const begun = (state: WorkspaceState, id: string): boolean => (state.hints.get(id) ?? 0) > 0 || [...state.marks.keys()].some((k) => k.startsWith(`${id}|`));
 
-export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, onOpen, onResult, prepared }: TaskMapProps) {
+export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, onOpen, onResult, prepared, standings = null }: TaskMapProps) {
   const t = useT();
   const ws = whole.ws;
   const layout = useMemo(() => graphLayout(ws), [ws]);
@@ -365,6 +370,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
   const sel = selected === null ? undefined : nodes.find((n) => n.id === selected);
   const selPlan = sel === undefined || sel.id === DELIVERABLE ? undefined : plan.tasks.find((p) => p.id === sel.id);
   const selGlyph = sel === undefined ? null : glyphOf(sel.id);
+  const selLevel = sel === undefined ? 0 : standings?.get(sel.id)?.level ?? 0;
   const selLock = sel === undefined ? undefined : avail.get(sel.id);
 
   return (
@@ -418,6 +424,7 @@ export function TaskMap({ plan, whole, state, progress, ignoreLocks, initial, on
             <span className="wsp-map-card-name">{sel.id === DELIVERABLE ? (ws.deliverable?.title || t('cogitaWorkspace.tabs.wynik')) : taskName(t, whole, sel.id)}</span>
           </h3>
           {startsHere(sel.id, selGlyph) && <p className="wsp-map-start is-card" data-wsp-start-card=""><Icon name="play" />{t('cogitaWorkspace.lab.map.startHere')}</p>}
+          {selLevel !== 0 && <p className="wsp-lab-level" data-wsp-map-level={selLevel}><LevelMark level={selLevel} label={levelWord(selLevel, t)} shown /></p>}
           {selPlan !== undefined && <OrientBlock plan={whole} state={state} task={sel.id} />}
           {selGlyph === 'locked' && selLock !== undefined && (
             <>

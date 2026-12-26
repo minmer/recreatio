@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import type { Learner } from '../learn';
+import { stepInside } from '../leaveTo';
 import type { Worksheet } from '../layers/layers';
 import { readWorkspace } from '../workspace/workspace';
 import { useCtx } from '../ui';
@@ -33,7 +34,7 @@ const EDIT = 'edytuj';
 
 export function WorksheetTab({ trail, learner, go }: WorksheetTabProps) {
   const t = useT();
-  const { lib, writes } = useCtx();
+  const { lib, writes, href } = useCtx();
   /* 2026-12-13 (P7-3) — als Arbeitsräume gelesen: Lauf, Druck und Editor bekommen die neuen Schlüssel gleich mit (ein alter Arkusz liest sich gleich). */
   const sheets = useMemo(() => lib.docs('worksheet').map((e) => readWorkspace(e.id, e.data)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, setTick] = useState(0);
@@ -47,7 +48,7 @@ export function WorksheetTab({ trail, learner, go }: WorksheetTabProps) {
     if (trail[1] === EDIT && writes) return <WorksheetEditor key={chosen.id} worksheet={chosen} onSaved={(id) => go(id)} onClose={() => go()} />;
     /* 2026-12-13 — der Arbeitsraum: Reiter und Aufgabe im Weg (`arkusze/<id>/<reiter>/<aufgabe>`). */
     return <WorkspaceRun worksheet={chosen} mode="learn" learner={learner} onClose={() => go()} backLabel={t('cogitaLayers.worksheet.title')}
-      at={readRunAt(trail.slice(1))} onAt={(at) => go(chosen.id, ...runAtTail(at))} />;
+      at={readRunAt(trail.slice(1))} onAt={(at) => stepInside(href('arkusze', chosen.id, ...runAtTail(at)))} />;
   }
   return (
     <div className="cg ws-list" data-layer-tab="worksheets" data-worksheets={sheets.length}>

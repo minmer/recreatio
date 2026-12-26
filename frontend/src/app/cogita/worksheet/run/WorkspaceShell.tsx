@@ -30,6 +30,7 @@ import { BenchKeeper } from '../../benchStore';
 import { benchWho } from '../../benchSign';
 import { worldKitSource } from '../../../pages/motion/bench/worldKits';
 import { usesBench } from '../bench/benchSheet';
+import { planStandings } from '../../workspace/taskLevels';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
 import { resourceAvailability, type Availability } from '../../workspace/workspaceGraph';
 import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
@@ -40,6 +41,7 @@ import { useWorkspacePlan } from '../useSheet';
 import { hasIntro, IntroView } from './LabBits';
 import { BriefView } from './BriefView';
 import { DeliverableView } from './DeliverableView';
+import { LabNext } from './LabAfter';
 import { MethodsTab } from './MethodsTab';
 import { Notebook } from './Notebook';
 import { ResourcesTab } from './ResourcesTab';
@@ -146,10 +148,11 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const position = reads ? learner!.progress.positions.get(WORKSPACE_POSITION(ws.id)) : local;
   const state = useMemo(() => readWorkspaceState(position), [position]);
   const write = useCallback((pos: FlowPosition) => {
-    if (workshop) return;
-    if (keep) void learner!.keepPosition(pos);
+    if (reads) void learner!.keepPosition(pos);
     else setLocal((had) => mergePosition(had, pos));
-  }, [keep, learner, workshop]);
+  }, [reads, learner]);
+  /* 2026-12-26 — where every task stands (done / without help / without mistakes), and the whole */
+  const standings = useMemo(() => (whole === null ? null : planStandings(whole, position, state.done)), [whole, position, state]);
   const at = routed ?? localAt;
   /*
     2026-12-13 (L7) — die Stelle im Rollbereich je Ansicht: zurück aus einer Aufgabe steht die Karte/Liste wieder, wo sie war; eine neue
@@ -202,7 +205,8 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const progress = workspaceProgress(whole, state);
   const ctx: RunCtx = {
     whole, shown: plan, mode, learner: workshop ? null : learner, position, state, write: workshop ? KEEP_NOTHING : write, keep, ignoreLocks, cards,
-    ...(workshop ? { workshop: true } : {}),
+    /* 2026-12-26 — a task done again from a free workshop is a try like any other: only the repeat is recorded, with these */
+    ...(workshop ? { workshop: true, record: { learner, write } } : {}),
     openTask: (task) => go({ tab: 'zadania', task }), openTab: (next) => go({ tab: next, task: null }), toList: () => go({ tab: 'zadania', task: null })
   };
   const current = tab === 'zadania' && at.task !== null ? plan.tasks.find((p) => p.id === at.task) : undefined;
@@ -243,8 +247,8 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
             {showIntro && <IntroView ws={ws} seen={false} onStart={startIntro} />}
             {!showIntro && tab === 'zadania' && (current !== undefined
               ? <TaskRun key={current.id} ctx={ctx} task={current} />
-              : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared}
-                last={store.get()?.task ?? null} {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})}
+              : <TaskList plan={plan} whole={whole} state={state} progress={progress} keep={keep} ignoreLocks={ignoreLocks} onOpen={ctx.openTask} prepared={prepared} standings={standings}
+                last={store.get()?.task ?? null} after={<LabNext ctx={ctx} />} {...(tabs.includes('zlecenie') && ws.extended ? { onBrief: () => ctx.openTab('zlecenie') } : {})}
                 {...(tabs.includes('wynik') ? { onResult: () => ctx.openTab('wynik') } : {})} />)}
             {tab === 'zlecenie' && (intro ? <IntroView ws={ws} seen onStart={() => { startIntro(); ctx.toList(); }} /> : <BriefView ws={ws} onStart={ctx.toList} />)}
             {!showIntro && tab === 'materialy' && <ResourcesTab plan={whole} state={state} avail={resAvail} onOpenTask={ctx.openTask} />}

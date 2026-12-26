@@ -61,7 +61,7 @@
   "try": "Try to answer",
   "tryHide": "Close the try",
   "prompt": {
-    "head": "I went through the knowledge base “{base}”{handle} in Recreatio (the “Overview” view). Improve it according to the notes below.",
+    "head": "I went through the knowledge base “{base}”{handle} in Recreatio (the “Look through” view). Improve it according to the notes below.",
     "handle": " (handle: {handle})",
     "note": "My note on the whole:",
     "items": "Places (lasting names as in the import):",

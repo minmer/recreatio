@@ -1,5 +1,5 @@
 /**
- * COGITA — USTAWIENIA DER BAZA WIEDZY: ihr Name (und sie löschen), 0110 ihre
+ * COGITA — USTAWIENIA DER BAZA WIEDZY (2026-12-26 — der untere Teil von „Einrichten", `SetUpPage.tsx`): ihr Name (und sie löschen), 0110 ihre
  * Quellen — Bibliotheken und andere Bazy wiedzy, auch aus anderen Bereichen —,
  * wohin die Antworten gehen (und ob dort eine Annahme ist), wie motiviert
  * wird, die Perspektiven, die Seite zum Beitreten einer Sitzung, die Baza
@@ -9,6 +9,7 @@
 
 import { worldWords } from './worldWords';
 import { handleFrom } from './worlds';
+import { HomeBox } from './worlds/HomeBox';
 import { useEffect, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -29,10 +30,11 @@ import { describeRules, NEW_RULES, type LiveRules } from './rules';
 import { areaTemplates, readTemplate, templateData, type RulesTemplate } from './rulesTemplates';
 import { RulesForm } from './contest/RulesForm';
 import { askText } from '../ui/dialogs';
-import { AUDIENCE_MAX, MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
+import { AUDIENCE_MAX, DESCRIPTION_MAX, MOTIVATION_LABEL, MOTIVATIONS, readHandle, WORLD_HANDLE, type DependencyEdge, type Motivation, type SourceRef, type WorldRef } from './store';
 import { EntityPicker, entityNameTex, OriginTag, useAsync, useBusy, useCtx } from './ui';
 import { TexText } from '../ui/tex/Tex';
 import { rich, useT } from '../core/i18n';
+import { GroupsSetting } from './worlds/GroupsSetting';
 
 export function CogitaSettings() {
   const t = useT();
@@ -62,10 +64,13 @@ export function CogitaSettings() {
           <option value="work">{t('workCogita.purpose.work')}</option>
         </select>
       </section>
+      <DescriptionSetting value={settings.description ?? ''} busy={busy} onSave={(text) => void save({ description: text.trim() === '' ? undefined : text.trim() })} />
       <AudienceSetting value={settings.audience ?? ''} busy={busy} onSave={(text) => void save({ audience: text.trim() === '' ? undefined : text.trim() })} />
       <BaseVisibility libraries={libraries} areas={areas} onChanged={() => setRound((n) => n + 1)} />
       <Sources libraries={libraries} areas={areas} />
       <OtherWorlds libraries={libraries} />
+      <HomeBox />
+      <GroupsSetting libraries={libraries} />
 
       <section className="cg-card">
         <h3>{t('cogitaEditSettings.storage.title')}</h3>
@@ -99,7 +104,7 @@ export function CogitaSettings() {
                 {lib.docs('reward').map((e) => <option key={e.id} value={e.id}>{typeof e.data.name === 'string' ? e.data.name : t('cogitaEditSettings.motivation.rewardsFallback')}{lib.isOwn(e.id) ? '' : t('cogitaEditSettings.fromOrigin', { name: lib.origin(e.id)?.name ?? '?' })}</option>)}
               </select>
             </label>
-            <a className="wk-link" href={href('nagrody')}>{t('cogitaEditSettings.motivation.rewardsLink')}</a>
+            <a className="wk-link" href={href('nagrody', 'zasady')}>{t('cogitaEditSettings.motivation.rewardsLink')}</a>
           </div>
         )}
         <p className="wk-hint">{t('cogitaEditSettings.motivation.rankings')}</p>
@@ -530,6 +535,23 @@ function DailyGoalSetting({ value, busy, onSave }: { value: number; busy: boolea
         <span className="cg-muted">{t('cogitaEditSettings.daily.hint')}</span>
       </span>
     </label>
+  );
+}
+
+/** 2026-12-26 (COGITA-ORDER §4) — what this world is, in one sentence for the learners: it stands on the card at the world's entrance (`learnNext/WorldCard.tsx`). */
+function DescriptionSetting({ value, busy, onSave }: { value: string; busy: boolean; onSave: (text: string) => void }) {
+  const t = useT();
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <section className="cg-card" data-settings-description="">
+      <h3>{t('cogitaEditSettings.description.title')}</h3>
+      <p className="cg-muted">{t('cogitaEditSettings.description.hint')}</p>
+      <textarea rows={2} value={text} maxLength={DESCRIPTION_MAX} disabled={busy} aria-label={t('cogitaEditSettings.description.title')} onChange={(e) => setText(e.target.value)} />
+      <div className="wk-actions">
+        <button type="button" className="wk-btn is-small" disabled={busy || text.trim() === value.trim()} onClick={() => onSave(text)} data-settings-description-save="">{t('common.save')}</button>
+      </div>
+    </section>
   );
 }
 

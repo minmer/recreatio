@@ -1,0 +1,66 @@
+{
+  "line": {
+    "addsTo": "uzupełnienie świata",
+    "away": "uzupełnienie świata, którego nie możesz otworzyć",
+    "additions": {
+      "one": "z uzupełnieniem",
+      "few": "z uzupełnieniami",
+      "many": "z uzupełnieniami",
+      "other": "z uzupełnieniami"
+    },
+    "together": "pokazany razem ze swoim domem:",
+    "seeBoth": "Zobacz oba razem",
+    "seeAlone": "Tylko ten świat",
+    "seeWith": "można zobaczyć razem z:"
+  },
+  "box": {
+    "title": "Dom tego świata",
+    "none": "Ten świat stoi sam. Może też uzupełniać inny, swój dom: wtedy jego wieże, pytania, opowieści i laboratoria są nałożone na tamten świat dla wszystkich, którzy mogą otworzyć oba. Wie o tym tylko uzupełnienie; w domu nie ma o nim ani słowa.",
+    "isHome": "Świat z uzupełnieniami nie może sam być uzupełnieniem.",
+    "adds": "To, co tu piszesz, zostaje tutaj. W domu nie ma ani słowa o tym świecie, a kto może otworzyć tylko dom, niczego nie zauważy.",
+    "looking": "Szukanie światów, które możesz otworzyć…",
+    "make": "Zrób z niego uzupełnienie…",
+    "undo": "Niech znów stoi sam"
+  },
+  "dialog": {
+    "makeTitle": "Zrób z „{name}” uzupełnienie",
+    "undoTitle": "Niech „{name}” znów stoi sam",
+    "what": "Uzupełnienie wnosi do istniejącego świata nowe wieże, pytania, opowieści i laboratoria. Nigdy niczego tam nie zmienia, nie zasłania ani nie zamyka.",
+    "home": "Jego dom",
+    "choose": "— wybierz świat —",
+    "openWorld": "{name} (może go otworzyć każdy)",
+    "nowhere": "Nie ma tu innego świata, który mógłby być jego domem.",
+    "stays": "<b>{name}</b> zachowuje swój adres, swoich czytelników i wszystko, co w nim jest. Rodzaje, szablony kart i rysunki ze świata <b>{home}</b> obowiązują też tutaj, więc możesz ich używać.",
+    "silent": "Świat <b>{home}</b> się nie zmienia i o niczym się nie dowiaduje. Kto może otworzyć tylko <b>{home}</b>, nie zobaczy żadnego śladu świata <b>{name}</b>.",
+    "without": "Kto może otworzyć <b>{name}</b>, ale nie <b>{home}</b>, widzi <b>{name}</b> osobno. Zabraknie mu tego, co pochodzi ze świata <b>{home}</b>, a wieża, która wymaga wieży stamtąd, nikogo takiego nie zatrzyma.",
+    "everybody": "Każdy, kto może otworzyć <b>{name}</b>, może otworzyć też <b>{home}</b>, więc nikomu niczego nie zabraknie.",
+    "names": "Świat <b>{home}</b> ma <b>{name}</b> na liście innych światów. Dom nie zawiera ani słowa o swoim uzupełnieniu: najpierw usuń je z tej listy (Ustawienia → Ustawienia bazy w świecie <b>{home}</b>).",
+    "make": "Zrób z niego uzupełnienie",
+    "made": "„{name}” jest teraz uzupełnieniem świata „{home}”.",
+    "undone": "„{name}” znów stoi sam.",
+    "undoSays": "Nic nie zostanie usunięte: wieże, pytania i opowieści zostają tutaj, a to, czego ktoś się nauczył, też zostaje. Ten świat nie jest tylko już nałożony na swój dom. W każdej chwili możesz znów zrobić z niego uzupełnienie.",
+    "leans": {
+      "one": "{count} wpis ma tu rodzaj, który jest tylko w świecie „{home}”. Zostanie, ale bez pól, dopóki tego rodzaju znów tu nie będzie.",
+      "few": "{count} wpisy mają tu rodzaje, które są tylko w świecie „{home}”. Zostaną, ale bez pól, dopóki tych rodzajów znów tu nie będzie.",
+      "many": "{count} wpisów ma tu rodzaje, które są tylko w świecie „{home}”. Zostaną, ale bez pól, dopóki tych rodzajów znów tu nie będzie.",
+      "other": "{count} wpisu ma tu rodzaje, które są tylko w świecie „{home}”. Zostaną, ale bez pól, dopóki tych rodzajów znów tu nie będzie."
+    }
+  },
+  "import": {
+    "livesIn": "{what} „{name}” jest w świecie „{home}”. Ten plik utworzyłby tu drugi egzemplarz z własnymi kartami. Usuń to z pliku: co jest w świecie „{home}”, obowiązuje też tutaj. Żeby to zmienić, zaimportuj plik tam."
+  },
+  "check": {
+    "message": {
+      "source": "Ten świat korzysta ze świata „{name}” jako źródła, a „{name}” jest jego uzupełnieniem.",
+      "world": "Ten świat ma „{name}” na liście innych światów, a „{name}” jest jego uzupełnieniem.",
+      "ref": "{what} wskazuje na świat „{name}” ({ref}), a „{name}” jest uzupełnieniem tego świata.",
+      "id": "{what} wskazuje na coś, co jest tylko w świecie „{name}”, uzupełnieniu tego świata."
+    },
+    "fix": "Usuń to tutaj. Kto może otworzyć tylko ten świat, nie może znaleźć żadnego śladu uzupełnienia; samo uzupełnienie może wskazywać na ten świat, ile chce."
+  },
+  "added": {
+    "homeHere": "Dom jest tutaj.",
+    "addedIn": "Uzupełnione w:",
+    "wins": "Obowiązują słowa stąd; to, co dodają inni, stoi obok nich."
+  }
+}

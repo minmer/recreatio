@@ -18,7 +18,7 @@
  *      app's original); a lab question opened as a bench (W10) is graded with the world's `checks` kits (`gradedCard`, `cardPart`)
  *  10. Z1: what the old benches kept (V1 shots of every question) is read once into the worksheet's bench; a lab question opened alone
  *      reads its old place too
- *  11. help in steps (S12), `alone` (S13), the word for Find, `requires` (S14), the rules of a bench (`benchProblems`) in words
+ *  11. help in steps (S12), the same for a task done `alone` (S13, 2026-12-26), the word for Find, `requires` (S14), the rules of a bench (`benchProblems`) in words
  *  12. `use` (a method of the world) written out; stored as written; the new keys of a worksheet and a task read back the same
  *  13. W10 the one object a question opens as (scene, text, code; a plain card none); a code question whose Python cannot start is said,
  *      never counted; W3 the stage a laboratory reaches from its tasks (weights)
@@ -337,7 +337,8 @@ try {
     const free = taskOf(T, 't-mark').task;
     check('11 S12 help in four steps, in the bench\'s order; a step with nothing to offer is left out', [M.helpSteps(['place', 'find', 'hint', 'show'], free, { find: true, hint: true, show: true }), M.helpSteps(['show', 'place'], free, { find: true, hint: false, show: true }), M.helpSteps([], free, { find: false, hint: true, show: false })],
       [['place', 'find', 'hint', 'show'], ['show', 'place'], ['place', 'hint']]);
-    check('11 S13 a task done alone: the place only, whatever else there is', M.helpSteps(['place', 'find', 'hint', 'show'], alone, { find: true, hint: true, show: true }), ['place']);
+    /* 2026-12-26 — help always: a task done alone has only its own bench, the help is the same (how it was done says its level) */
+    check('11 S13 a task done alone: the same help as every other task', M.helpSteps(['place', 'find', 'hint', 'show'], alone, { find: true, hint: true, show: true }), ['place', 'find', 'hint', 'show']);
     check('11 S12 the word Find opens with', [M.findWord(alone), M.findWord(free)], ['wszyscy', '']);
     const look = (ref) => { const d = docOf(ref); return d === undefined ? null : { id: d.id, name: d.data.name }; };
     check('11 S14 what is recommended before: found with its name, an unknown one by its name only', M.requiredSheets({ ...C.ws, requires: ['@bt/ws/text', '@bt/ws/none'] }, look).map((r) => [r.ref, r.id === docOf('@bt/ws/text')?.id, r.name]),
@@ -353,18 +354,19 @@ try {
     };
     const known = (ref) => docOf(ref) !== undefined;
     const rules = M.benchProblems(M.readWorkspace('x', raw), known);
-    check('11 the rules of a bench: no task alone (should), a lay that is not on the bench (must), a gate asking too few (should), an unknown recommendation (should)',
-      rules.map((r) => [r.code, r.level, r.at, r.ids]), [['workspace.benchNoAlone', 'should', '', []], ['workspace.layUnknown', 'must', 'b', ['nic']], ['workspace.passTooMany', 'should', 'c', ['5', '2']], ['workspace.requiresUnknown', 'should', '', ['@bt/ws/none']]]);
+    /* 2026-12-26 — no rule asks for a task done alone any more (`workspace.benchNoAlone` is gone): none of these tasks is marked. */
+    check('11 the rules of a bench: a lay that is not on the bench (must), a gate asking too few (should), an unknown recommendation (should) — a task done alone is not asked for',
+      rules.map((r) => [r.code, r.level, r.at, r.ids]), [['workspace.layUnknown', 'must', 'b', ['nic']], ['workspace.passTooMany', 'should', 'c', ['5', '2']], ['workspace.requiresUnknown', 'should', '', ['@bt/ws/none']]]);
     check('11 a worksheet without a bench meets none of them', M.benchProblems(M.readWorkspace('y', { name: 'Stary', phases: [{ id: 'p', name: 'P', tasks: [{ id: 'a', title: 'A', content: [{ text: 'czytaj' }] }] }] }), known), []);
-    const fixed = { ...raw, phases: [{ ...raw.phases[0], tasks: [...raw.phases[0].tasks.slice(0, 1), { ...raw.phases[0].tasks[0], id: 'z', alone: true }] }], requires: ['@bt/ws/text'] };
-    check('11 written right: no rule speaks', M.benchProblems(M.readWorkspace('x', fixed), known), []);
+    const fixed = { ...raw, phases: [{ ...raw.phases[0], tasks: [...raw.phases[0].tasks.slice(0, 1), { ...raw.phases[0].tasks[0], id: 'z' }] }], requires: ['@bt/ws/text'] };
+    check('11 written right, no task done alone: no rule speaks', M.benchProblems(M.readWorkspace('x', fixed), known), []);
     /* the same rules in the import, in words */
     const withRules = { ...benchTasksCourse(), worksheets: [...benchTasksCourse().worksheets, { ref: '@bt/ws/rules', ...raw, bench: { objects: [{ name: 'tekst', drawing: objT[0].raw }] } }] };
     const pre = new M.CogitaLibrary(new M.MemoryStore('bt-rules', 'bt-rules-obszar'), true);
     const rp = M.planImport(pre, withRules);
     const said = 'error' in rp ? [] : M.layerProblems(pre, rp).filter((i) => (i.code ?? '').startsWith('workspace.') && ['benchNoAlone', 'layUnknown', 'passTooMany', 'requiresUnknown'].some((c) => i.code.endsWith(c)));
-    check('11 in the import: the four rules, each in words with its fix', said.map((i) => [i.code, words(i.message), words(i.fix)]).sort(),
-      [['workspace.benchNoAlone', true, true], ['workspace.layUnknown', true, true], ['workspace.passTooMany', true, true], ['workspace.requiresUnknown', true, true]]);
+    check('11 in the import: the three rules, each in words with its fix', said.map((i) => [i.code, words(i.message), words(i.fix)]).sort(),
+      [['workspace.layUnknown', true, true], ['workspace.passTooMany', true, true], ['workspace.requiresUnknown', true, true]]);
   }
 
   /* == 12. `use`, the new keys stored as written ====================================================================================== */

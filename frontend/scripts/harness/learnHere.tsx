@@ -92,10 +92,12 @@ const DAY = 86_400_000;
 const learner = new Learner(LIB, { kind: 'local', id: `harness-${Date.now()}` }, null);
 {
   const answers = new Map<string, unknown>();
+  /* 2026-12-26 — one moment for all: read per answer, a slow machine made another of the equally faded towers the most faded at each load (B6) */
+  const seeded = Date.now();
   WORLD.order.slice(0, Math.round(WORLD.order.length * 0.3)).forEach((id, i) => {
     const older = (i % 5) * DAY * 0.6;
     for (const key of WORLD.places.get(id)!.cards) {
-      for (let j = 0; j < 3; j += 1) { const aid = `seed-${answers.size}`; answers.set(aid, { id: aid, key, question: key, direction: '', fingerprint: key, at: Date.now() - older - (3 - j) * DAY, correctness: 1, via: 'rev:seed' }); }
+      for (let j = 0; j < 3; j += 1) { const aid = `seed-${answers.size}`; answers.set(aid, { id: aid, key, question: key, direction: '', fingerprint: key, at: seeded - older - (3 - j) * DAY, correctness: 1, via: 'rev:seed' }); }
     }
   });
   learner.progress = { ...learner.progress, answers: answers as never };

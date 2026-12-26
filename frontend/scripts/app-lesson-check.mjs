@@ -19,14 +19,14 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-lesson-'));
-const entries = { lt: 'src/app/cogita/lesson/lessonTally.ts', flow: 'src/app/cogita/flow.ts', ad: 'src/app/cogita/adaptive.ts', cards: 'src/app/cogita/cards.ts', ck: 'src/app/cogita/check.ts' };
+const entries = { lt: 'src/app/cogita/lesson/lessonTally.ts', flow: 'src/app/cogita/flow.ts', ad: 'src/app/cogita/adaptive.ts', cards: 'src/app/cogita/cards.ts', ck: 'src/app/cogita/check.ts', cb: 'src/app/cogita/cardBasics.ts' };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [LT, FL, AD, CD, CK] = await Promise.all(Object.keys(entries).map(load));
+const [LT, FL, AD, CD, CK, CB] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -54,7 +54,16 @@ const vote = (participant, given, at) => ({ participant, given, at });
   check('tally: true/false as two bars', tf.bars.map((b) => [b.key, b.count, b.correct]), [['true', 1, false], ['false', 2, true]]);
   const many = card({ form: 'many', options: ['a', 'b', 'c'], correct: [0, 2] });
   const tm = LT.tallyQuestion(many, [vote('a', [0, 2], 1), vote('b', [0], 2), vote('c', [0, 1], 3)], { options: ['a', 'b', 'c'], correct: [0, 2], tags: ['', 'b-gehort-nicht', ''] });
-  check('tally: many — each option counted wherever it was chosen', tm.bars.map((b) => b.count), [3, 1, 1]);
+  check('tally: many — each option counted wherever it was chosen (the last bar: „none of these")', tm.bars.map((b) => [b.key, b.count]), [['o0', 3], ['o1', 1], ['o2', 1], ['none', 0]]);
+  /* 2026-12-26 — „none of these" is an answer of its own: right only where none is right. */
+  const nobody = card({ form: 'many', options: ['a', 'b', 'c'], correct: [] });
+  const tn = LT.tallyQuestion(nobody, [vote('a', [-1], 1), vote('b', [-1], 2), vote('c', [1], 3), vote('d', [], 4)]);
+  check('tally: many with none right — „none of these" counts, is right, and is the answer of the class', [tn.correct, tn.bars.map((b) => [b.count, b.correct]), tn.answer], [2, [[0, false], [1, false], [0, false], [2, true]], { given: [-1], correct: true }]);
+  const tw = LT.tallyQuestion(many, [vote('a', [-1], 1), vote('b', [0, 2], 2)]);
+  check('tally: many with right ones — „none of these" is counted and wrong', [tw.correct, tw.bars.at(-1).count, tw.bars.at(-1).correct], [1, 1, false]);
+  const wire = ['a', 'b', 'c', '-'];
+  const shown = CB.inScreenOrder(many, wire);
+  check('screen: the options in the order of the screen, „none of these" stays last', [shown.at(-1), shown.slice(0, 3).sort(), CB.inScreenOrder(many, ['a', 'b']).length], ['-', ['a', 'b', 'c'], 2]);
 }
 
 /* -- 2. Die Antwort der Klasse ---------------------------------------------------------------------------------------- */

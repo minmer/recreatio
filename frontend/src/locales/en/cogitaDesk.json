@@ -1,0 +1,103 @@
+{
+  "desk": {
+    "open": "Desk",
+    "wide": "Computer layout",
+    "more": "More",
+    "start": "Start the lesson",
+    "startSays": "The class sees nothing yet. You can look at the steps first.",
+    "goOn": "Go on at: {name}",
+    "goOnPlain": "Go on",
+    "stoppedSays": "The lesson is stopped here. Nobody has to stay in it.",
+    "over": "The story is over.",
+    "help": "The class is in the help after a wrong answer.",
+    "screen": "Big screen",
+    "pupils": "Pupils",
+    "pupilsThere": {
+      "one": "Pupils · {count}",
+      "other": "Pupils · {count}"
+    },
+    "larger": "Make larger: {name}",
+    "smaller": "Make smaller: {name}",
+    "map": "The map",
+    "front": "Look to the front",
+    "show": {
+      "front": "Look to the front",
+      "same": "The same as the big screen"
+    },
+    "wait": "Nothing is shown yet.",
+    "closeShow": "Close the vote and show the result",
+    "again": "Vote again",
+    "whichWay": "A tap on a way goes there.",
+    "waySays": {
+      "one": "{count} vote",
+      "other": "{count} votes"
+    },
+    "wayFor": "Go this way: {name}",
+    "back": "Back",
+    "next": "Next",
+    "steps": "Steps",
+    "leaveOut": "Leave out: {name}",
+    "putBack": "Do not leave out: {name}",
+    "leftOut": "(left out)",
+    "state": {
+      "done": "done",
+      "now": "now",
+      "left": "left out",
+      "next": "still to come"
+    },
+    "kind": {
+      "question": "Question",
+      "vote": "Vote",
+      "choice": "Which way?",
+      "chapters": "Which topic first?",
+      "story": "Another story"
+    },
+    "wayWrong": "After a wrong answer",
+    "wayYes": "If the condition holds",
+    "wayNo": "If it does not hold",
+    "openWay": "Show the steps of this way: {name}",
+    "closeWay": "Hide the steps of this way: {name}",
+    "openScreen": "Open the big screen",
+    "link": "QR code and link to join",
+    "who": "Who is here",
+    "stop": "Stop here",
+    "end": "End the lesson",
+    "endAsk": "End the lesson?",
+    "endSays": "It is over for the whole class. If you want to go on another day, take “Stop here”.",
+    "notRunning": "This lesson is over."
+  },
+  "notes": {
+    "say": "To say",
+    "none": "No notes for this step.",
+    "expect": "They may answer",
+    "mistakes": "Typical mistakes",
+    "background": "Background",
+    "sources": "Sources",
+    "whole": "For the whole lesson",
+    "problem": {
+      "shape": "“teacher” must be a text or an object with say, expect, misconceptions, background, sources.",
+      "unknownKey": "“{key}” is not a part of the notes for the teacher ({list}).",
+      "notText": "“{key}” must be one text.",
+      "notTexts": "“{key}” must be a text or a list of texts.",
+      "notPairs": "“misconceptions” must be a list, each with “when” and “meet”.",
+      "inFlow": "“{flow}”, notes for the whole lesson: {text}",
+      "inStep": "“{flow}”, step “{step}”, notes for the teacher: {text}",
+      "beside": "“{flow}”, step “{step}”: “teacher” stands beside “config”, so these notes would be lost. Put them into the “config” of the step.",
+      "onEntry": "“{entry}”: the notes for the teacher stand on a slide or a question. Everybody would see them there. Put them into the “config” of the step that shows it.",
+      "onStory": "Story “{story}”: “teacher” does nothing here. Put notes for the whole lesson at the top of its flow, beside “name”."
+    }
+  },
+  "edit": {
+    "title": "Notes for the teacher",
+    "says": "Shown on the teacher’s desk, never to the class. They are not locked: nothing personal, no secret.",
+    "say": "What to say or do",
+    "expect": "What they may answer (one per line)",
+    "mistakes": "Typical mistakes and how to meet them",
+    "when": "When somebody says",
+    "meet": "you can",
+    "add": "Add a mistake",
+    "remove": "Remove",
+    "background": "Background, only for you",
+    "sources": "Sources (one per line; @name for an entry)"
+  }
+}

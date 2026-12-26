@@ -11,13 +11,19 @@
     {
       "kind": "tools",
       "tools": [
-        { "id": "block", "label": { "en": "Insert", "de": "Einfügen", "pl": "Wstaw" }, "icon": "plus",
+        { "id": "block", "label": { "en": "Insert", "de": "Einfügen", "pl": "Wstaw" },
+          "about": { "en": "Puts a part on the bench, so that you can build with it.", "de": "Legt ein Teil auf die Werkbank, damit du damit bauen kannst.", "pl": "Kładzie część na stole, żeby można było z niej budować." },
+          "icon": "plus",
           "ask": [{ "name": "what", "label": { "en": "Which statement?", "de": "Welche Anweisung?", "pl": "Która instrukcja?" }, "choose": "stock" }],
           "do": [{ "insert": "what", "at": "a" }] },
-        { "id": "up", "label": { "en": "Move up", "de": "Nach oben", "pl": "W górę" }, "icon": "up",
+        { "id": "up", "label": { "en": "Move up", "de": "Nach oben", "pl": "W górę" },
+          "about": { "en": "Moves a line up, so that its turn comes earlier.", "de": "Schiebt eine Zeile nach oben, damit sie früher an die Reihe kommt.", "pl": "Przesuwa wiersz w górę, żeby wykonał się wcześniej." },
+          "icon": "up",
           "on": ["line"],
           "do": [{ "move": "a", "to": "up" }] },
-        { "id": "down", "label": { "en": "Move down", "de": "Nach unten", "pl": "W dół" }, "icon": "down",
+        { "id": "down", "label": { "en": "Move down", "de": "Nach unten", "pl": "W dół" },
+          "about": { "en": "Moves a line down, so that its turn comes later.", "de": "Schiebt eine Zeile nach unten, damit sie später an die Reihe kommt.", "pl": "Przesuwa wiersz w dół, żeby wykonał się później." },
+          "icon": "down",
           "on": ["line"],
           "do": [{ "move": "a", "to": "down" }] }
       ]

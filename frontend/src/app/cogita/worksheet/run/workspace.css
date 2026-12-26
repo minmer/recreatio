@@ -353,3 +353,10 @@ button.wsp-chip, a.wsp-chip { min-height: 2.75rem; }
 .wsp-thumb { display: block; width: 9rem; height: 7rem; overflow: hidden; border-radius: calc(var(--wk-radius) / 2); pointer-events: none; }
 .wsp-thumb-in { display: block; width: 360px; transform: scale(0.4); transform-origin: 0 0; text-align: start; }
 .wsp-offer { display: grid; gap: var(--wk-space-2); }
+
+/* 2026-12-26 — how a task was done, and the laboratory (LevelMark): small steps beside words */
+.wsp-try { display: grid; gap: var(--wk-space-1); }
+.wsp-try > p, .wsp-lab-level { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); margin: 0; }
+/* the steps stand beside the sign, in a column of their own */
+.ws-task-row:has(.wk-level) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.wsp-try .wk-level-steps, .wsp-lab-level .wk-level-steps, .ws-task-row .wk-level-steps { color: var(--wk-ok); }

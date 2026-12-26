@@ -13,6 +13,8 @@
  * </code>
  */
 
+import { ABOVE_GAP } from '../../../ui/above';
+
 export type BoxAnchor =
   | { readonly kind: 'home' }
   | { readonly kind: 'tower'; readonly id: string }
@@ -36,6 +38,18 @@ export function inParent(el: HTMLElement, picture: HTMLElement, x: number, y: nu
   if (parent === null) return { x: x * scale, y: y * scale };
   const a = picture.getBoundingClientRect(), b = parent.getBoundingClientRect();
   return { x: a.left - b.left + x * scale, y: a.top - b.top + y * scale };
+}
+
+/**
+ * 2026-12-26 — THE BOX OVER WHO STANDS ROUND ITS THING (the guardians gathered at a chosen centre): it hangs from `top` (their dots) instead of
+ * from the thing's own `y` — but it never climbs out of the picture for them, nor, on a narrow one, between the round buttons in the
+ * picture's upper corners: then it hangs just under the edge or the buttons (or stays where it was, if that is higher) and covers whom it must. `w`, `h`: the box; `width`: the picture (px).
+ */
+const CORNER_W = 66, CORNER_H = 62;
+export function boxOver(x: number, y: number, top: number, w: number, h: number, width: number): number {
+  if (!(top < y)) return y;
+  const left = Math.max(8, Math.min(x - w / 2, width - 8 - w)), beside = left < CORNER_W || left + w > width - CORNER_W;
+  return Math.max(top, Math.min(y, (beside ? CORNER_H : 8) + h + ABOVE_GAP));
 }
 
 /*

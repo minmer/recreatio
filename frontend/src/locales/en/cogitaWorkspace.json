@@ -282,15 +282,11 @@
   },
   "labNote": {
     "noGroup": "The laboratory question {name} belongs to no group: a right answer counts for this laboratory only.",
-    "noGroupFix": "Give it a \"group\" that has a normal question if it should count for a tower too.",
+    "noGroupFix": "Look first whether a question group of the world fits and name it (“group”): then the answer counts there too. If none fits and the thing is worth learning, build its tower. Otherwise leave it — it counts in this laboratory.",
     "noBase": "The group {group} of the laboratory question {name} has no normal question: a right answer counts for this laboratory only.",
-    "noBaseFix": "Add a normal question to the group if the answer should count for its tower too."
+    "noBaseFix": "Look first whether another group of the world fits, or give this one a normal question in its tower: then the answer counts there too. Otherwise leave it — it counts in this laboratory."
   },
   "check": {
-    "benchNoAlone": {
-      "message": "{doc}: no task is done alone (\"alone\": true) — the last task usually shows what the learner can do without help.",
-      "fix": "Mark the last task with \"alone\": true."
-    },
     "layUnknown": {
       "message": "{doc}: {at} lays out objects the workbench does not have: {list}.",
       "fix": "Use the names of \"bench\".\"objects\" or of the benches of its laboratory questions."

@@ -41,6 +41,7 @@ import {
 import { StoryRestart, resetStoryPosition } from '../story/StoryRestart';
 import { contentOfLibrary, FlowPlayer } from '../FlowPlayer';
 import type { Flow } from '../flow';
+import { NextStepCard } from '../learnNext/NextStepCard';
 import { isPredict } from '../modes';
 import { isFlowEpisode, shownSlideOf, type StoryMode, type StoryStepEvent } from '../story/storyCore';
 import './episode.css';
@@ -404,9 +405,11 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
           <h2>{ep.name}</h2>
           <strong>{t('cogitaEpisode.finished')}</strong>
           {open.length > 0 && <p className="cg-muted">{t('cogitaEpisode.stillOpen', { count: open.length })}</p>}
+          {/* 2026-12-26 (COGITA-ORDER D3) — what now: the one next step; the questions again, from the beginning, the list stay beside it. */}
+          {mode === 'learn' && learner !== null && <NextStepCard learner={learner} bare />}
           <div className="wk-actions">
             {endOf().length > 0 && (
-              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
+              <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
             )}
             <button type="button" className="wk-btn wk-btn-line" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
             {onClose !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('cogitaEpisode.toList')}</button>}
@@ -772,9 +775,11 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
         <section className="cg-card cg-ep-sheet" data-ep-finished="">
           <strong>{t('cogitaEpisode.finished')}</strong>
           {open.length > 0 && <p className="cg-muted">{t('cogitaEpisode.stillOpen', { count: open.length })}</p>}
+          {/* 2026-12-26 (COGITA-ORDER D3) — what now: the one next step; the questions again, from the beginning, the list stay beside it. */}
+          {mode === 'learn' && learner !== null && <NextStepCard learner={learner} bare />}
           <div className="wk-actions">
             {endOf().length > 0 && (
-              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
+              <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
             )}
             <button type="button" className="wk-btn wk-btn-line" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
             {onClose !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('cogitaEpisode.toList')}</button>}

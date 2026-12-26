@@ -1,25 +1,25 @@
 /**
  * 2026-12-13 (T1–T9) — DER LERNWEG IN DER APP: die Basis aus der Bibliothek (`teachBaseOf` über ihren Einträgen, ihrem Graphen der
- * Voraussetzungen und ihren aufgelösten Abläufen) und „gekonnt" eines Turms mit genau der Regel der Weltkarte: `stateOf` über der
- * gelesenen Welt (Stufen aus den Durchgängen, Einstufung `~placed.<turm>`, Anteil gekonnter Karten, Fassungen einmal, ausgesetzte
- * Karten nie) — ein Turm, der kein Ort der Karte ist, nach demselben Anteil seiner Karten. Nichts davon wird gespeichert.
+ * Voraussetzungen und ihren aufgelösten Abläufen) und „gekonnt" eines Turms mit genau der Regel der Weltkarte (`learnerTowers.ts`,
+ * 2026-12-26: die Kenntnis gewinnt und hält einen Turm) — ein Turm, der kein Ort der Karte ist, nach demselben Anteil seiner Karten.
+ * Nichts davon wird gespeichert.
  */
 
 import type { Card } from '../cardBasics';
-import { cardKnowness, impliedVerdict, itemKnowness } from '../knowing';
+import { cardKnowness } from '../knowing';
+import { FORGOTTEN } from '../knowness';
 import type { Learner } from '../learn';
-import type { Facts } from '../logic';
 import { fieldsOf, valuesOf } from '../schema';
 import type { CogitaLibrary } from '../store';
 import { learnerGauge } from '../storyLock';
-import { unitMap, oneEach } from '../variants';
+import { oneEach } from '../variants';
+import { learnerTowers } from '../worldmap/learnerTowers';
+import { rulesOf, shareOfWin } from '../worldmap/model';
 import { flowsOf, worldInputOf } from '../worldmap/wmInput';
 import { readWorld } from '../worldmap/wmGraph';
-import { PLACED_PREFIX } from '../worldmap/wmPlacement';
+import { linesOf } from '../worldmap/wmLines';
 import { effectiveWorldFor } from '../worldmap/wmReview';
-import { levelsByPlace } from '../worldmap/wmRuns';
-import { stateOf, type LearnerInput } from '../worldmap/wmState';
-import type { Lines } from '../worldmap/wmTypes';
+import { winLevelOf } from '../worldmap/wmRuns';
 import { teachBaseOf, teachFlowOf, type TeachBase } from './teach';
 
 const BASES = new WeakMap<object, { revision: number; base: TeachBase }>();
@@ -64,44 +64,31 @@ export function teachBaseOfLib(lib: CogitaLibrary): TeachBase {
   return base;
 }
 
-/** Linien braucht „gekonnt" nicht (nur die Fahrkarten und Wege der Karte). */
-const NO_LINES: Lines = { lines: new Map(), sections: new Map(), stations: new Map(), introducedBy: new Map(), stepFlow: new Map(), junctions: new Map(), links: [], loops: [], issues: [] };
-
 /** Was von einem Lernenden gebraucht wird (`Learner` hat es; die Prüfung reicht ein kleines Objekt). */
 export type MasteryLearner = Pick<Learner, 'progress' | 'marks'> & Partial<Pick<Learner, 'holder' | 'spacing'>>;
 
 /**
- * „GEKONNT" EINES TURMS — die Regel der Weltkarte (`wmState.ts`): erobert (mit Stufen: die letzte Stufe; ohne: der Anteil gekonnter
- * Karten `knownShare`; eine Einstufung gilt bis zu ihrer Stufe). Ohne Lernenden: nichts gekonnt. `cards`: die Basiskarten.
+ * „GEKONNT" EINES TURMS — die Regel der Weltkarte: gewonnen und noch gehalten (`model/towers.ts`). Ohne Lernenden: nichts gekonnt.
+ * `cards`: die Basiskarten.
  */
 export function masteryOf(lib: CogitaLibrary, cards: readonly Card[], learner: MasteryLearner | null, now = Date.now()): (tower: string) => boolean {
   if (learner === null) return () => false;
   const base = cards.filter((c) => c.scope === undefined);
-  const world = readWorld(worldInputOf(lib, base));
-  const gauge = learnerGauge(lib, base, learner as Learner);
+  const input = worldInputOf(lib, base);
+  const world = readWorld(input);
   const eff = effectiveWorldFor(lib, learner as Learner);
-  const progress = learner.progress;
-  const levels = levelsByPlace(progress.runs?.values() ?? [], eff.rules, eff.levels);
-  const units = unitMap(base);
-  const facts: Facts = { values: progress.values ?? {}, knowness: (id) => itemKnowness(gauge, id), answered: () => null, visited: new Set(), now: new Date(now) };
-  const input: LearnerInput = {
-    now, facts, knowness: (k) => cardKnowness(gauge, k), progress: () => undefined,
-    level: (p) => levels.get(p)?.level ?? 0, perfect: (p) => levels.get(p)?.perfect === true,
-    suspended: (c) => progress.suspended?.has(c) === true,
-    placed: (p) => progress.values?.[`${PLACED_PREFIX}${p}`] ?? 0,
-    impliedSkip: (k) => impliedVerdict(gauge, k) === 'skip',
-    ...(units === null ? {} : { unitOf: (k: string) => units.get(k) ?? k })
-  };
-  const state = stateOf(world, NO_LINES, input, { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt });
+  const { towers } = learnerTowers(lib, { world, lines: linesOf(world, input.flows) }, base, learner, eff, now);
   const memo = new Map<string, boolean>();
+  let gauge: ReturnType<typeof learnerGauge> | null = null;
   return (tower) => {
-    const place = state.places.get(tower);
+    const place = towers.get(tower);
     if (place !== undefined) return place.conquered;
     let v = memo.get(tower);
     if (v === undefined) {
-      /* Kein Ort der Karte (die Karte nimmt andere Arten): derselbe Anteil gekonnter Einheiten seiner Karten. */
+      /* Kein Ort der Karte (die Karte nimmt andere Arten): derselbe Anteil bekannter Einheiten (ab 10 %) seiner Karten. */
       const own = oneEach(base.filter((c) => (c.about ?? []).includes(tower) || (c.template !== undefined && c.entity === tower)));
-      v = own.length > 0 && own.filter((c) => state.band(c.key) === 'known').length / own.length >= eff.knownShare - 1e-9;
+      const g = gauge ??= learnerGauge(lib, base, learner as Learner);
+      v = own.length > 0 && own.filter((c) => cardKnowness(g, c.key) >= FORGOTTEN).length / own.length >= shareOfWin(rulesOf(eff), winLevelOf(eff)) - 1e-9;
       memo.set(tower, v);
     }
     return v;

@@ -112,7 +112,7 @@ function rawKey(card: Card): { text: string; choices?: string[]; number?: { valu
     case 'number': { const v = a.values[0]; return v === undefined ? null : { text: a.unit === '' ? String(v) : `${v} ${a.unit}`, number: { value: v, unit: a.unit } }; }
     case 'one': { const o = a.options[a.correct]; return o === undefined ? null : { text: o, choices: [o] }; }
     /* Die Karte mischt ihre Möglichkeiten je Same: sortiert, damit der Schlüssel überall derselbe ist. */
-    case 'many': { const cs = a.correct.map((i) => a.options[i] ?? '').filter((x) => x !== '').sort((x, y) => x.localeCompare(y)); return cs.length === 0 ? null : { text: cs.join(', '), choices: cs }; }
+    case 'many': { const cs = a.correct.map((i) => a.options[i] ?? '').filter((x) => x !== '').sort((x, y) => x.localeCompare(y)); if (a.correct.length === 0) { const none = t('cogitaLearn.choice.none'); return { text: none, choices: [none] }; } return cs.length === 0 ? null : { text: cs.join(', '), choices: cs }; }
     case 'truefalse': { const s = a.value ? t('cogitaWorksheet.key.true') : t('cogitaWorksheet.key.false'); return { text: s, choices: [s] }; }
     case 'text': return a.accepted[0] === undefined ? null : { text: a.accepted[0] };
     case 'gap': return a.accepted.length === 0 ? null : { text: a.accepted.join(', ') };

@@ -25,12 +25,13 @@ import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { feedbackOf, type Feedback } from '../feedback';
 import { FeedbackButton } from '../FeedbackButton';
-import { choicesOf } from '../questionTypes';
+import { choicesOf, noneRight } from '../questionTypes';
 import { SlideBody } from '../SlideView';
 import { EntityReading } from '../EntityReading';
 import { readTextsOfBase } from '../readTexts';
 import { Markup, useAsync, useCtx } from '../ui';
 import { worldChecks, type WorldFinding } from '../worldChecks';
+import { outerFound } from '../worlds/outerFound';
 import { baseWorldViewOf, classOnly, classViewOf } from '../classes/subWorld';
 import { readView } from '../views';
 import { WorldLandscape, type MapPick } from '../worldmap/WorldLandscape';
@@ -44,7 +45,7 @@ const selKey = (s: ExploreSelection): string => (s.kind === 'all' || s.kind === 
 
 export function Explore({ klass = null }: { klass?: ClassOf | null }) {
   const t = useT();
-  const { lib, name: baseName } = useCtx();
+  const { lib, me, name: baseName } = useCtx();
   const cards = useAsync(() => lib.cards().then((r) => r.cards), [lib, lib.revision]);
   const only = klass === null ? null : classOnly(lib, klass.areaId);
   const [scoped, setScoped] = useState(true);
@@ -60,7 +61,9 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
         await readTextsOfBase(lib);
         if (!alive) return;
         const by = new Map<string, WorldFinding[]>();
-        for (const f of worldChecks(lib, { cards }).findings) if (f.entity !== undefined) by.set(f.entity.id, [...(by.get(f.entity.id) ?? []), f]);
+        const outer = await outerFound(lib, cards, me).catch(() => []);
+        if (!alive) return;
+        for (const f of [...worldChecks(lib, { cards }).findings, ...outer]) if (f.entity !== undefined) by.set(f.entity.id, [...(by.get(f.entity.id) ?? []), f]);
         if (alive) setFindings(by);
       } catch { if (alive) setFindings(new Map()); }
     }, 60);
@@ -400,6 +403,7 @@ function QuestionBody({ id, cards }: { id: string; cards: readonly Card[] }) {
     <div className="cg-ex-q" data-explore-question={id} data-explore-form={form}>
       {card !== undefined ? <div className="cg-ex-prompt"><CardPrompt parts={card.prompt} /></div> : <p className="wk-warn">{t('cogitaExplore.noCard')}</p>}
       {choice !== null ? (
+        <>
         <ol className="cg-ex-options" type="A">
           {choice.options.map((o, i) => {
             const right = choice.correct.includes(i);
@@ -413,6 +417,9 @@ function QuestionBody({ id, cards }: { id: string; cards: readonly Card[] }) {
             );
           })}
         </ol>
+        {/* 2026-12-26 — keine der Möglichkeiten ist richtig: „nichts davon" ist es. */}
+        {noneRight(d) && <p className="cg-ex-answer" data-explore-none=""><span className="cg-muted">{t('cogitaExplore.answer')}:</span> {t('cogitaLearn.choice.none')} <span className="cg-ex-mark" aria-label={t('cogitaExplore.correct')}>✓</span></p>}
+        </>
       ) : card !== undefined && <p className="cg-ex-answer"><span className="cg-muted">{t('cogitaExplore.answer')}:</span> <TexText text={answerText(card)} /></p>}
       {hints.length > 0 && <p className="cg-ex-meta"><span className="cg-muted">{t('cogitaExplore.hints')}:</span> {hints.join(' · ')}</p>}
       {typeof d.explanation === 'string' && d.explanation.trim() !== '' && <div className="cg-ex-meta"><span className="cg-muted">{t('cogitaExplore.explanation')}:</span> <Markup text={d.explanation} lib={lib} /></div>}

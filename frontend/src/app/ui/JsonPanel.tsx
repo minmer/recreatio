@@ -25,6 +25,8 @@
  * <b>2026-12-24 (MOTION-ORDER M6)</b> — der Knopf des Imports füllt sich (`WorkButton`): `stage(what, done, total)` gibt mit dem Wort
  * auch die echte Zahl („120 z 400"), sonst die ruhige Schleife; das Wort des Schritts steht neben dem Knopf. Danach ein Haken (900 ms),
  * erst dann das Ergebnis; ein Fehler sagt es auf dem Knopf, ein Tipp versucht es noch einmal.
+ *
+ * <b>2026-12-26</b> — `only="export"`: nur die linke Hälfte (Cogita nimmt eine Datei auf einer eigenen Seite herein, `cogita/importPage/`).
  */
 
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -35,6 +37,8 @@ import { WorkspaceError } from '../core/session';
 import { samplesOf, sectionsOf, sectionText, type JsonNode, type JsonSection } from '../core/jsonTree';
 import { useT } from '../core/i18n';
 import { MessageList } from './MessageList';
+
+const NO_PLAN = (): JsonPreview => ({ lines: [], warnings: [] });
 
 /** Room on the import button for a count up to this ("99999 of 99999": a whole world of 20 000 entries). */
 const MOST_ITEMS = 99999;
@@ -94,7 +98,7 @@ function FormatTree({ sections, onJump }: { sections: readonly JsonSection[]; on
 }
 
 export function JsonPanel({
-  summary, lead, fileName, exportDoc, description, format, preview, options, importLabel, onImport, note, busy = false, open = false, load
+  summary, lead, fileName, exportDoc, description, format, preview = NO_PLAN, options, importLabel = '', onImport = async () => NO_PLAN(), note, busy = false, open = false, load, only
 }: {
   /** Die Überschrift des Fachs. */
   summary: string;
@@ -106,13 +110,13 @@ export function JsonPanel({
   description?: () => string;
   /** 2026-10-24 — das Format als Knoten des Baums: Beschreibung, was darin steckt, ganze Beispiele zum Einsetzen. */
   format?: JsonNode;
-  /** Was ein Dokument ändern würde — oder warum es nicht geht. */
-  preview: (doc: unknown) => JsonPreview | { error: string };
+  /** Was ein Dokument ändern würde — oder warum es nicht geht. (Fehlt nur mit `only="export"`, wie `importLabel` und `onImport`.) */
+  preview?: (doc: unknown) => JsonPreview | { error: string };
   /** Einstellungen des Imports, je nach Dokument. */
   options?: (doc: unknown) => ReactNode;
-  importLabel: string;
+  importLabel?: string;
   /** `stage(what, done, total)`: what happens now — with the real count when there is one (the button fills to it). */
-  onImport: (doc: unknown, stage: (what: string, done?: number, total?: number) => void) => Promise<JsonPreview>;
+  onImport?: (doc: unknown, stage: (what: string, done?: number, total?: number) => void) => Promise<JsonPreview>;
   /** Ein Hinweis direkt über dem Knopf — etwa, dass ungespeicherte Änderungen mitgehen. */
   note?: ReactNode;
   busy?: boolean;
@@ -120,6 +124,8 @@ export function JsonPanel({
   open?: boolean;
   /** 2026-12-11 — noch andere Dateien zum Laden (etwa ein ZIP-Paket): `read` gibt den Text des Dokuments (`null`: nichts). */
   load?: { readonly accept: string; readonly read: (file: File) => Promise<string | null> };
+  /** 2026-12-26 — only the export: no field to paste into, no description beside it. */
+  only?: 'export';
 }) {
   const t = useT();
   const [exported, setExported] = useState<string | null>(null);
@@ -234,7 +240,7 @@ export function JsonPanel({
       <div className="wk-json-body">
         <p className="wk-hint">{lead}</p>
 
-        <div className={`wk-json-grid${showDoc ? '' : ' is-narrow'}`}>
+        <div className={`wk-json-grid${showDoc && only === undefined ? '' : ' is-narrow'}`}>
           <div className="wk-json-io">
             <section className="wk-json-part" aria-label={t('ui.json.export')}>
               <h4 className="wk-json-h">{t('ui.json.export')}</h4>
@@ -246,7 +252,7 @@ export function JsonPanel({
                   <>
                     <button type="button" className="wk-link-btn" onClick={() => copy('export', exported)}>{copied === 'export' ? t('common.copied') : t('common.copy')}</button>
                     <button type="button" className="wk-link-btn" onClick={download}>{t('ui.json.download')}</button>
-                    <button type="button" className="wk-link-btn" onClick={() => { setText(exported); setDone(null); }}>{t('ui.json.editInImport')}</button>
+                    {only === undefined && <button type="button" className="wk-link-btn" onClick={() => { setText(exported); setDone(null); }}>{t('ui.json.editInImport')}</button>}
                   </>
                 )}
               </div>
@@ -255,7 +261,7 @@ export function JsonPanel({
               )}
             </section>
 
-            <section className="wk-json-part" aria-label={t('ui.json.import')}>
+            {only === undefined && <section className="wk-json-part" aria-label={t('ui.json.import')}>
               <h4 className="wk-json-h">{t('ui.json.import')}</h4>
               <textarea
                 className="wk-json-text" rows={10} spellCheck={false} value={text} disabled={working}
@@ -338,10 +344,10 @@ export function JsonPanel({
                   {done.warnings.length > 0 && <MessageList className="wk-json-warn" lines={done.warnings} />}
                 </div>
               )}
-            </section>
+            </section>}
           </div>
 
-          <aside className="wk-json-doc" aria-label={t('ui.json.format')}>
+          {only === undefined && <aside className="wk-json-doc" aria-label={t('ui.json.format')}>
             <div className="wk-json-doc-head">
               <h4 className="wk-json-h">{t('ui.json.format')}</h4>
               <button type="button" className="wk-link-btn" onClick={() => copy('doc', doc)}>{copied === 'doc' ? t('ui.json.copiedDoc') : t('ui.json.copyDoc')}</button>
@@ -355,7 +361,7 @@ export function JsonPanel({
                 ))}
               </div>
             ))}
-          </aside>
+          </aside>}
         </div>
       </div>
     </details>

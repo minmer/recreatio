@@ -2,10 +2,13 @@
 /**
  * 2026-12-11 — DER TEIL „Warstwy" der Beschreibung des Kursformats (`courseDescription` in `json.ts`, D36; MCP `get_import_format`
  * "knowledge-base"): der Kontext einer Frage ("scope", "owner"), Medien, Odcinki (Segmente, Marken, Haltepunkte, Fragen an Zeitpunkten),
- * Arkusze (gemeinsame Daten, Phasen, Aufgaben mit Schritten), Zajęcia (Punkte der Reihe nach), das ZIP-Paket, die Prüfungen und die
+ * Arkusze (gemeinsame Daten, Phasen, Aufgaben mit Schritten), das ZIP-Paket, die Prüfungen und die
  * Abschrift für MCP — jeder Schlüssel mit seiner Bedeutung und EIN vollständiges Beispiel (`LAYERS_EXAMPLE`, geprüft in
  * `scripts/app-layers-format-check.mjs`). Die Sätze stehen in `locales/<lang>/cogitaDataFormat.json` unter `layers.*`; das Beispiel
  * ist Daten (polnischer Inhalt wie die übrigen Beispiele des Formats), keine Oberfläche.
+ * 2026-12-26 (guide-good-world 1.7, 1.15) — die Beispiele zeigen nur, was gebaut wird: die Stunde ist eine Geschichte mit Lehrkraft
+ * ("use": "lesson"), wer spricht, steht im Text. Zajęcia ("classSessions"), "speaker" und die Art „Postać“ werden weiter gelesen;
+ * ihren Import und Export prüft `scripts/app-layers-format-check.mjs` an einem alten Dokument.
  */
 
 import { t } from '../../core/i18n';
@@ -23,7 +26,8 @@ const S_ORBITA = `${P}/s/orbita`;
 const EP = `${P}/ep/iss`;
 const EP_FILM = `${P}/ep/iss-film`;
 const WS = `${P}/ark/iss`;
-const CS = `${P}/zaj/iss`;
+const EP_LEKCJA = `${P}/ep/lekcja`;
+const F_LEKCJA = `${P}/f/lekcja`;
 const G_SILA = 'warstwy/sila';
 const G_PRZYSP = 'warstwy/przyspieszenie';
 const G_ORBITA = 'warstwy/orbita';
@@ -33,8 +37,8 @@ const question = (ref: string, data: Data) => ({ ref: `${P}/q/${ref}`, kind: 'qu
 
 /**
  * Eine kleine, vollständige Welt mit allen drei Schichten: zwei Türme mit je einer Folie, drei Gruppen mit je einer Basisfassung,
- * gebundene Fassungen der Erzählung (Odcinek), des Arbeitsblatts (Arkusz) und der Stunde (Zajęcia), eine Abstimmung ohne richtige
- * Antwort, drei Medien (zwei Segmente und ein Film mit Marken) — das `course.json` eines ZIP-Pakets mit `media/…`.
+ * gebundene Fassungen der Erzählung (Odcinek) und des Arbeitsblatts (Arkusz), eine Stunde (dieselben Türme, mit Lehrkraft: Abstimmung,
+ * Erklärung des Fehlers, Turmfrage), drei Medien (zwei Segmente und ein Film mit Marken) — das `course.json` eines ZIP-Pakets mit `media/…`.
  */
 export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
   format: COURSE_FORMAT,
@@ -57,6 +61,9 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: T_ORBITA, kind: `${P}/k/temat`, data: { nazwa: 'Ruch po orbicie', wymaga: [T_NEWTON] } },
     { ref: S_NEWTON, kind: `${P}/k/slajd`, data: { tytul: 'Siła, masa i przyspieszenie', tekst: 'Wypadkowa siła nadaje ciału przyspieszenie: $F = m \\cdot a$. Ta sama siła rozpędza lekkie ciało szybciej niż ciężkie.', o_czym: [T_NEWTON] } },
     { ref: S_ORBITA, kind: `${P}/k/slajd`, data: { tytul: 'Dlaczego stacja nie spada', tekst: 'Stacja spada cały czas — ale leci tak szybko w bok, że Ziemia „ucieka” spod niej. Grawitacja nie znika: zakrzywia tor w okrąg.', o_czym: [T_ORBITA] } },
+    /* Slajdy pomocy: jeden na typowy błąd, mówi DLACZEGO. */
+    { ref: `${P}/s/pomoc-grawitacja`, kind: `${P}/k/slajd`, data: { tytul: 'Grawitacja sięga daleko', tekst: 'Na wysokości stacji grawitacja to wciąż ok. 90 % ziemskiej. Astronauta unosi się nie dlatego, że jej nie ma, lecz dlatego, że spada razem ze stacją — tak samo szybko jak ona.', o_czym: [T_ORBITA] } },
+    { ref: `${P}/s/pomoc-orbita`, kind: `${P}/k/slajd`, data: { tytul: 'Spadać i nie spaść', tekst: 'Bez silników stacja leci dalej w bok, bo nic jej nie hamuje. Grawitacja ściąga ją w dół dokładnie tak szybko, jak Ziemia zakrzywia się pod nią — dlatego stale mija Ziemię.', o_czym: [T_ORBITA] } },
     question('winda', {
       form: 'number', calculator: 'basic', prompt: 'Winda o masie 800 kg przyspiesza w górę o 1,5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'N', tolerance: 0.02, relative: true,
       explanation: '$F = m \\cdot a = 800 \\cdot 1{,}5 = 1200$ N.', explain: [S_NEWTON], about: [T_NEWTON], group: G_SILA
@@ -98,14 +105,11 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
       form: 'number', calculator: 'basic', prompt: 'Ta sama siła 1200 kN działałaby na samą kapsułę o masie 12 t. Jakie byłoby przyspieszenie?', answers: ['100'], unit: 'm/s²', tolerance: 0.05, relative: true,
       about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
     }),
-    /* Zajęcia: pytanie klasy oceniane (scope "class") i głosowanie bez dobrej odpowiedzi ("use": "lesson", bez grupy i bez "about"). */
+    /* Lekcja: głosowanie klasy — "use": "lesson", bez "about" i bez grupy; nigdy się nie liczy. Każda zła odpowiedź to typowy błąd. */
     question('lekcja-grawitacja', {
       form: 'one', prompt: 'Astronauta unosi się w stacji kosmicznej. Czy działa na niego grawitacja Ziemi?', options: ['Tak, prawie tak samo jak na Ziemi', 'Nie, w kosmosie jej nie ma', 'Tylko gdy stacja stoi'], correct: [0],
       feedback: ['Tak — unosi się, bo spada razem ze stacją.', 'Grawitacja sięga daleko; na wysokości ISS to ok. 90 %.', 'Stacja nigdy nie stoi — gdyby stała, spadłaby.'], tags: ['', 'brak-grawitacji', 'brak-ruchu-bez-sily'],
-      about: [T_ORBITA], group: G_ORBITA, scope: 'class', owner: CS
-    }),
-    question('lekcja-glosowanie', {
-      form: 'one', prompt: 'Jak myślisz: co czuje astronauta, gdy rakieta startuje?', options: ['Wciska go w fotel', 'Nic szczególnego', 'Unosi się'], use: 'lesson'
+      use: 'lesson'
     })
   ],
   media: [
@@ -131,7 +135,8 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
         { id: 'k2', at: '2:10', links: { towers: [T_ORBITA], groups: [G_ORBITA], slides: [S_ORBITA] } }
       ],
       checkpoints: [{ id: 'c1', at: '1:50', name: 'Po starcie' }, { id: 'c2', at: '3:50', groups: [G_ORBITA] }]
-    }
+    },
+    { ref: EP_LEKCJA, name: 'Lekcja: Misja ISS', kind: 'story', description: 'Tylko z nauczycielem: głosowanie, wyjaśnienie, pytanie sprawdzające.', towers: [T_ORBITA], needs: [T_NEWTON], introduces: [T_ORBITA], flow: F_LEKCJA }
   ],
   worksheets: [
     {
@@ -159,25 +164,36 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
       ]
     }
   ],
-  classSessions: [
-    {
-      ref: CS, name: 'Lekcja: Misja ISS',
-      items: [
-        { id: 'i1', question: `${P}/q/lekcja-glosowanie`, towers: [T_NEWTON], note: 'Najpierw głosowanie — nic się nie liczy.' },
-        { id: 'i2', slides: [S_NEWTON] },
-        { id: 'i3', episode: EP, from: 's1', to: 's1' },
-        { id: 'i4', worksheet: WS, phase: 'p1' },
-        { id: 'i5', question: `${P}/q/lekcja-grawitacja`, towers: [T_ORBITA], groups: [G_ORBITA] }
+  /* Lekcja to opowieść grana z nauczycielem: najpierw głosowanie, potem wyjaśnienie dokładnie tego błędu, na końcu pytanie wieży. */
+  flows: [{
+    ref: F_LEKCJA, name: 'Lekcja: Misja ISS', use: 'lesson', look: 'reading', start: 'glosowanie',
+    graph: {
+      nodes: [
+        { id: 'glosowanie', type: 'question', x: 0, y: 0, config: { of: `${P}/q/lekcja-grawitacja`, predict: true } },
+        { id: 'pomoc1', type: 'show', x: 200, y: 60, config: { of: `${P}/s/pomoc-grawitacja`, remedial: true } },
+        { id: 'orbita', type: 'show', x: 0, y: 120, config: { of: S_ORBITA } },
+        { id: 'sprawdz', type: 'question', x: 0, y: 240, config: { of: `${P}/q/orbita` } },
+        { id: 'pomoc2', type: 'show', x: 200, y: 300, config: { of: `${P}/s/pomoc-orbita`, remedial: true } },
+        { id: 'koniec', type: 'end', x: 0, y: 360, config: {} }
+      ],
+      edges: [
+        { id: 'e1', from: 'glosowanie', out: 'right', to: 'orbita', in: 'in' },
+        { id: 'e2', from: 'glosowanie', out: 'wrong', to: 'pomoc1', in: 'in' },
+        { id: 'e3', from: 'pomoc1', out: 'next', to: 'orbita', in: 'in' },
+        { id: 'e4', from: 'orbita', out: 'next', to: 'sprawdz', in: 'in' },
+        { id: 'e5', from: 'sprawdz', out: 'right', to: 'koniec', in: 'in' },
+        { id: 'e6', from: 'sprawdz', out: 'wrong', to: 'pomoc2', in: 'in' },
+        { id: 'e7', from: 'pomoc2', out: 'next', to: 'koniec', in: 'in' }
       ]
     }
-  ]
+  }]
 };
 
 /* -- Das kleine Beispiel der Geschichten ------------------------------------------------------------------------------------------- */
 
 /*
  * 2026-12-13 (Geschichten, documentation/cogita-stories, P5) — EIN ODCINEK, DER EINEN ABLAUF SPIELT: ein Turm, eine Folie mit Ton, Bild,
- * Musik, Sprecher und Karaoke-Spannen, eine Frage der Erzählung im Namen einer Gestalt (vorgelesen), eine Reaktionsfolie nach „richtig",
+ * Musik und Karaoke-Spannen, eine Frage der Erzählung im Namen einer Gestalt (vorgelesen), eine Reaktionsfolie nach „richtig",
  * nach „falsch" eine Hilfe und dann eine ANDERE Frage derselben Gruppe (S19: nie dieselbe Frage zweimal), nach dem zweiten Fehler eine Erklärung,
  * der Haltepunkt nach einem Schritt — das `course.json` eines ZIP-Pakets mit `media/…`.
  * Die Medien sind Angaben (S15: Dateien hängt der Eigentümer später an); ein zweites, kurzes Beispiel ist `example-story` (`story/storyExample.ts`).
@@ -198,11 +214,6 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
       { key: 'tytul', label: 'Tytuł', type: 'line' },
       { key: 'tekst', label: 'Tekst', type: 'markup' },
       { key: 'o_czym', label: 'O czym', type: 'ref', to: [`${O}/k/temat`], multi: true }
-    ] },
-    { ref: `${O}/k/postac`, name: 'Postać', label: '{imie}', fields: [
-      { key: 'imie', label: 'Imię', type: 'line' },
-      { key: 'opis', label: 'Opis', type: 'markup' },
-      { key: 'image', label: 'Portret', type: 'line' }
     ] }
   ],
   entities: [
@@ -211,13 +222,12 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: `${O}/s/dobrze`, kind: `${O}/k/slajd`, data: { tytul: 'Właśnie tak', tekst: '— Właśnie tak — kiwa głową przewodnik. — Deszcz niesie dwutlenek węgla i powoli rozpuszcza skałę.', o_czym: [T_WAPIEN] } },
     { ref: `${O}/s/pomoc`, kind: `${O}/k/slajd`, data: { tytul: 'Pomyśl o deszczu', tekst: 'Adrian szepcze: — Pomyśl, co deszcz zabiera z powietrza, zanim wsiąknie w skałę.', o_czym: [T_WAPIEN] } },
     { ref: `${O}/s/wyjasnia`, kind: `${O}/k/slajd`, data: { tytul: 'Przewodnik wyjaśnia', tekst: '— Deszcz zabiera z powietrza dwutlenek węgla — mówi przewodnik. — Taka woda to słaby kwas. Przez tysiące lat rozpuściła tę skałę.', o_czym: [T_WAPIEN] } },
-    { ref: `${O}/p/przewodnik`, kind: `${O}/k/postac`, data: { imie: 'Przewodnik', opis: 'Prowadzi klasę po jaskini.', image: `${O}/m/portret` } },
     { ref: `${O}/q/deszcz`, kind: 'question', data: {
       form: 'one', prompt: 'Co sprawia, że woda deszczowa rozpuszcza wapień?', options: ['Rozpuszczony w niej dwutlenek węgla', 'Sól z powietrza', 'Niska temperatura'], correct: [0],
       feedback: ['Tak: woda z CO₂ to słaby kwas.', 'W deszczu prawie nie ma soli.', 'Zimno nie rozpuszcza skały.'], about: [T_WAPIEN], group: G_KWAS
     } },
     { ref: `${O}/q/jan-naciek`, kind: 'question', data: {
-      form: 'one', prompt: 'Jan, co wydrążyło tę jaskinię?', options: ['Woda deszczowa z dwutlenkiem węgla', 'Lawa wulkanu', 'Ludzie z kilofami'], correct: [0],
+      form: 'one', prompt: 'Przewodnik: Jan, co wydrążyło tę jaskinię?', options: ['Woda deszczowa z dwutlenkiem węgla', 'Lawa wulkanu', 'Ludzie z kilofami'], correct: [0],
       feedback: ['Tak — przez tysiące lat.', 'W Ojcowie nie było wulkanów.', 'To naturalna jaskinia.'], about: [T_WAPIEN], group: G_KWAS, scope: 'narrative', owner: EP_STORY
     } }
   ],
@@ -225,8 +235,7 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: `${O}/m/s01`, name: 'Naciek — narracja', mime: 'audio/mpeg', duration: 6, package: 'media/s01.mp3' },
     { ref: `${O}/m/q01`, name: 'Pytanie przewodnika', mime: 'audio/mpeg', duration: 4, package: 'media/q01.mp3' },
     { ref: `${O}/m/tlo`, name: 'Kapanie wody', mime: 'audio/mpeg', duration: 60, package: 'media/tlo.mp3' },
-    { ref: `${O}/m/naciek`, name: 'Naciek w świetle latarki', mime: 'image/webp', package: 'media/naciek.webp' },
-    { ref: `${O}/m/portret`, name: 'Przewodnik', mime: 'image/png', package: 'media/przewodnik.png' }
+    { ref: `${O}/m/naciek`, name: 'Naciek w świetle latarki', mime: 'image/webp', package: 'media/naciek.webp' }
   ],
   flows: [{
     ref: `${O}/f/jaskinia`, name: 'W jaskini', use: 'episode', look: 'reading', start: 'naciek',
@@ -234,14 +243,14 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
       nodes: [
         { id: 'naciek', type: 'show', x: 0, y: 0, config: {
           of: `${O}/s/naciek`, audio: `${O}/m/s01`, music: `${O}/m/tlo`, image: `${O}/m/naciek`, alt: 'Latarka oświetla biały naciek na ścianie jaskini',
-          speaker: `${O}/p/przewodnik`, sync: [{ t: [0, 2.6], text: 'Przewodnik świeci latarką na naciek.' }, { t: [2.6, 5.4], text: 'Skąd się tu wziął? — pyta Jan.' }]
+          sync: [{ t: [0, 2.6], text: 'Przewodnik świeci latarką na naciek.' }, { t: [2.6, 5.4], text: 'Skąd się tu wziął? — pyta Jan.' }]
         } },
-        { id: 'pytanie', type: 'question', x: 0, y: 120, config: { of: `${O}/q/jan-naciek`, audio: `${O}/m/q01`, speaker: `${O}/p/przewodnik` } },
+        { id: 'pytanie', type: 'question', x: 0, y: 120, config: { of: `${O}/q/jan-naciek`, audio: `${O}/m/q01` } },
         { id: 'pomoc', type: 'show', x: 200, y: 180, config: { of: `${O}/s/pomoc` } },
         /* Druga próba: INNE pytanie tej samej grupy (tu pytanie bazy), nigdy to samo drugi raz. */
         { id: 'znowu', type: 'question', x: 200, y: 240, config: { of: `${O}/q/deszcz` } },
-        { id: 'wyjasnia', type: 'show', x: 200, y: 300, config: { of: `${O}/s/wyjasnia`, speaker: `${O}/p/przewodnik`, music: null } },
-        { id: 'dobrze', type: 'show', x: 0, y: 240, config: { of: `${O}/s/dobrze`, speaker: `${O}/p/przewodnik`, music: null } },
+        { id: 'wyjasnia', type: 'show', x: 200, y: 300, config: { of: `${O}/s/wyjasnia`, music: null } },
+        { id: 'dobrze', type: 'show', x: 0, y: 240, config: { of: `${O}/s/dobrze`, music: null } },
         { id: 'koniec', type: 'end', x: 0, y: 360, config: {} }
       ],
       edges: [

@@ -390,7 +390,7 @@
       "one": "and {count} other answer",
       "other": "and {count} other answers"
     },
-    "pickAll": "Choose all that are right, then send.",
+    "pickAll": "Choose all that are right — or “None of these” — then send.",
     "yourAnswer": "Your answer"
   },
   "pause": {

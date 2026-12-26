@@ -13,9 +13,11 @@
  *   use/params  "use": "<kit>", "params": { … } — that kit with {name} put in; the document's own keys over it
  *   version, basedOn   what it was copied from (`worldKits.ts`, `kitDiff.ts`)
  *   defaults    numbers that are a matter of taste (`BenchDefaults`): bench-base, then any kit, then laboratory → worksheet → task
+ *   about       2026-12-26 — of a tool: one sentence, what it does and what it is for (a standard tool has the app's, `toolAbout.ts`)
  * </code>
- * Nearest wins: the kits of the world → the laboratory → the worksheet → the task. A task never changes the toolbox (a tool is never
- * taken away while one works). No kit says anything about rows, positions or screen sizes: such keys are refused with a note.
+ * Nearest wins: the kits of the world → the laboratory → the worksheet → the task. A task never changes the toolbox; which of its tools
+ * stand in the box now follows the open tasks (`toolsNeeded.ts`), and a tool in the hand is never taken away. No kit says anything about
+ * rows, positions or screen sizes: such keys are refused with a note.
  * Pure; the bench reads the result (`BenchKitSet`), the import check reads its notes.
  */
 
@@ -251,7 +253,7 @@ export function readTool(raw: unknown, kit: string, note: (code: string, name: s
     on: strings(r.on), with: r.with === undefined || r.with === null ? null : strings(r.with),
     when: when === '' ? null : when, why: text(r.why), ask, do: steps,
     keep: typeof r.keep === 'boolean' ? r.keep : first === 'mark' || first === 'connect',
-    say: text(r.say), kit: canon(kit)
+    say: text(r.say), ...(text(r.about) === '' ? {} : { about: text(r.about) }), kit: canon(kit)
   };
 }
 
@@ -267,7 +269,7 @@ export function actionTool(raw: unknown, kit: string, note: (code: string, name:
   const ask = isObject(r.ask) ? r.ask : null;
   const two = r.with !== undefined && r.with !== null;
   return readTool({
-    id: name, label: r.label, icon: 'action', on: r.on, ...(two ? { with: r.with } : {}),
+    id: name, label: r.label, about: r.about, icon: 'action', on: r.on, ...(two ? { with: r.with } : {}),
     ask: ask === null ? [] : [{ ...ask, number: true }], do: [{ move: 'a', to: two ? 'b' : 'a', as: name }], keep: false
   }, kit, note);
 }

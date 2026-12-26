@@ -50,13 +50,14 @@ import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
 import { declutterAbove, placeAbove } from '../../ui/above';
 import { basins2D } from './regions/basinClock';
-import { anchorKey, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
+import { anchorKey, boxOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
-import { fitLives, GUARD_REACH, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './map3d/m3Guardians';
-import { GuardianFrame } from './map3d/m3GuardianFrame';
+import { fitLives, type GuardianPose, GUARD_REACH, GUARD_TOP, guardDotPx, guardHeightFlat, guardianColour, guardiansFirst, guardLod, hueOf, IN_HAND, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown, wholeWorld } from './map3d/m3Guardians';
+import { GuardianFrame, type HandPole } from './map3d/m3GuardianFrame';
+import { KNOW_LINE, KNOW_R, knowColour, knowSectors } from './map3d/m3Circle';
 import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
-import { drawFlower, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
+import { drawFlower, drawGuardDot, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
 import { bannerPx, heldOfPlace, stoneOf } from './map3d/m3Banner';
 import { drawBannerSprite } from './regions/rgBanner';
 
@@ -586,6 +587,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
   /* Step 3 §2.8 — eingepasst nach der gedrehten, geneigten Gestalt (nicht nach einem Kreis). */
   const fitCam = useCallback((w: number, h: number, rot = -20, fore = FORE_FIRST): WorldCam => fitViewIn(disks, w, h, rot, fore, insetRef?.current ?? NO_INS), [disks, insetRef]);
+  /** 2026-12-26 — the scale at which the whole world just fits (the guardians: nobody stands on that overview). */
+  const wholeS = useMemo(() => (size.w === 0 ? 1 : fitCam(size.w, size.h).s), [fitCam, size.w, size.h]);
   /* Auf einem schmalen Schirm folgt die Höhe des Bildes der Gestalt der Welt (sonst bliebe es halb leer). */
   /* 2026-11-24 (Tryb prowadzony) — geführt füllt das Bild die Ansicht der Klasse (follow.css). */
   const narrow = !full && !following && size.w > 0 && size.w < 640;
@@ -636,6 +639,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const guardians = useMemo(() => guardiansFor(regions, scene, scene.places.map((p) => ({ id: p.id, x: p.x, y: p.y, r: p.r * pillarWidth,
     height: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * heightScale })), undefined), [regions, scene, pillarWidth, heightScale]);
   const guards = useRef(new GuardianFrame());
+  const guardPole = useRef<HandPole>({ x: 0, y: 0, base: 0, P: 1 });
   const talks = useRef(new TalkTrack());
   const guardHits = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; h: number })[]>([]);
   const guardHitsN = useRef(0);
@@ -1271,7 +1275,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     let discNames = 0;
     let dueFlags = 0;
     /* 2026-12-25 (the conquered look) — banners drawn, the shortest pole (px), how many quiet (line art). */
-    let banners = 0, bannerMin = Infinity, bannersQuiet = 0;
+    let banners = 0, bannerMin = Infinity, bannersQuiet = 0, carried = 0, circlesDrawn = 0;
     const bannerIds: string[] = [];
     let placedRings = 0;
     /*
@@ -1316,7 +1320,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (guardians !== undefined || gf.n > 0 || gf.nFlowers > 0 || gf.sink.size > 0 || gf.nRuns > 0) {
       gf.input(guardians, nowMs, motion);
       if (gf.until(guardians, motion) > nowMs) rgBusy = true;
-      gf.frame(guardians, nowMs, motion, (id) => { const p = scene.byId.get(id); return p === undefined ? null : { id, x: p.x, y: p.y, top: rgAnim.current.at(id, nowMs) * (1 - (gf.sink.get(id) ?? 0)) }; }, () => 0);
+      /* 2026-12-26 — how much of each shows: by his tower's radius on the screen; nobody while the whole world is in the picture, nothing for who is off it. */
+      const whole = wholeWorld(regions.level, v.s / Math.max(1e-6, wholeS));
+      gf.frame(guardians, nowMs, motion, (id) => { const p = scene.byId.get(id); return p === undefined ? null : { id, x: p.x, y: p.y, r: p.r * pillarWidth, top: rgAnim.current.at(id, nowMs) * (1 - (gf.sink.get(id) ?? 0)) }; }, () => 0, (q, r) => {
+        const lod = guardLod(r * v.s, whole, !q.onTop);
+        if (lod === 0) return 0;
+        const [x, y] = toScr(v, q.x, q.y, q.foot);
+        return x < -LIGHTS_MAX_PX || x > size.w + LIGHTS_MAX_PX || y < -20 || y > size.h + 90 ? 0 : lod;
+      });
     }
     for (const p of scene.places) {
       const [X, Yb] = toScr(v, p.x, p.y, 0);
@@ -1538,7 +1549,25 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         };
         const k = p.knowledge;
         const all = k.known + k.learning + k.faded;
-        if (a.conquered && (all > 0 || p.levels > 0)) {
+        const circle = a.conquered ? regions.circles?.get(p.id) : undefined;
+        if (circle !== undefined) {
+          /* 2026-12-26 — the knowledge circle of a won tower (`m3Circle.ts`): a pie from the top clockwise, thin lines of the stone between the parts. */
+          const parts = knowSectors(circle), R = rx * KNOW_R, Q = ry * KNOW_R;
+          for (const s of parts) {
+            const c = knowColour(s.part, pal.dark);
+            ctx.beginPath();
+            if (parts.length === 1) ctx.ellipse(X, Yt, R, Q, 0, 0, Math.PI * 2);
+            else { ctx.moveTo(X, Yt); ctx.ellipse(X, Yt, R, Q, 0, s.a0 - Math.PI / 2, s.a1 - Math.PI / 2); ctx.closePath(); }
+            ctx.fillStyle = rgbCss(greyed ? mix(c, top, 0.6) : c); ctx.fill();
+          }
+          if (parts.length > 1 && rx > 7) {
+            ctx.strokeStyle = cc.topCss; ctx.lineWidth = Math.max(0.8, R * KNOW_LINE * 2);
+            ctx.beginPath();
+            for (const s of parts) { ctx.moveTo(X, Yt); ctx.lineTo(X + Math.sin(s.a0) * R, Yt - Math.cos(s.a0) * Q); }
+            ctx.stroke();
+          }
+          circlesDrawn += 1;
+        } else if (a.conquered && (all > 0 || p.levels > 0)) {
           /*
             2026-12-25 (the conquered look) — the ring of a conquered tower is FULLY LIT, unbroken (the star colour when masterly), as in 3D;
             how well it is held is the banner's colour (was: an arc as long as `share`, in `scoreColour`).
@@ -1583,13 +1612,16 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       let poleTop: number | null = null;
       if (a.conquered) {
         const quiet = greyed || lod === 'dot', pole = bannerPx(rx, v.lift, phone ? 'phone' : 'desktop');
-        poleTop = drawBannerSprite(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
+        /* 2026-12-26 — where his guardian stands as a figure the banner is in his hand (drawn with him, below): never a second one here. */
+        const inHand = gf.carries(p.id);
+        if (inHand) carried += 1;
+        else poleTop = drawBannerSprite(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
         banners += 1; bannerMin = Math.min(bannerMin, pole); if (quiet) bannersQuiet += 1; bannerIds.push(p.id);
       }
       if (p.perfect && poleTop !== null) {
         const sr = Math.max(4.5, Math.min(10, rx * 0.3));
         drawStar(ctx, X, poleTop - sr * 1.05, sr, rgbCss(pal.star), rgbCss(pal.ink));
-      } else if (p.perfect && rx > 3) {
+      } else if (p.perfect && rx > 3 && !(a.conquered && gf.carries(p.id))) {
         const sr = Math.max(5, Math.min(14, rx * 0.42));
         ctx.fillStyle = rgbCss(mix(top, pal.ink, 0.25));
         ctx.beginPath(); ctx.ellipse(X, Yt, sr * 0.8, sr * 0.8 * v.fore, 0, 0, Math.PI * 2); ctx.fill();
@@ -1653,6 +1685,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmBannerMin = Number.isFinite(bannerMin) ? bannerMin.toFixed(1) : '';
     canvas.dataset.wmBannersQuiet = String(bannersQuiet);
     canvas.dataset.wmBannerIds = bannerIds.join(' ');
+    canvas.dataset.wmBannersCarried = String(carried);
+    canvas.dataset.wmCircles = String(circlesDrawn);
     canvas.dataset.wmPlaced = String(placedRings);
     canvas.dataset.wmLod = `${lods.dot},${lods.plain},${lods.full}`;
     canvas.dataset.wmNamesHidden = String(namesHidden);
@@ -1920,17 +1954,30 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           const f = gf.flowers[i]!, [x, y] = toScr(v, f.x, f.y, 0), r = Math.max(1.2, 1.9 * f.size * v.s);
           behind({ x0: x - r - 1, y0: y - r - 1, x1: x + r + 1, y1: y + r + 1 }, depth(v, f.x, f.y), () => drawFlower(ctx, x, y, r, f.tone, f.k));
         }
-        const gh = guardHeight(1 / Math.max(1e-6, v.s * lift), gTier), hits = guardHits.current;
-        let nh = 0;
+        const gh = guardHeightFlat(1 / Math.max(1e-6, v.s * lift), gTier), hits = guardHits.current;
+        let nh = 0, dots = 0;
+        /* On his tower he stands above it, also at the back of its top: its own body never hides him. */
+        const guardD = (p: GuardianPose): number => { const at = p.onTop ? scene.byId.get(p.tower) : undefined; return at === undefined ? depth(v, p.x, p.y) : Math.max(depth(v, at.x, at.y), depth(v, p.x, p.y)); };
         for (let i = 0; i < gf.n; i += 1) {
           const p = gf.poses[i]!, mk = gf.marks[i] ?? null;
           if (p.here <= 0.01) continue;
+          if (gf.lods[i] === 1) {
+            /* Too small for a figure: a dot of his colour just over the tower (a won one's sign is its banner). */
+            if (mk === null || mk.banner === true) continue;
+            const [x, y] = toScr(v, p.x, p.y, p.foot), D = guardDotPx((scene.byId.get(p.tower)?.r ?? 0) * pillarWidth * v.s);
+            behind({ x0: x - D, y0: y - D * 2, x1: x + D, y1: y + 1 }, guardD(p), () => drawGuardDot(ctx, x, y - D * 0.7, D, guardianColour(hueOf(mk), dark, mk.tone ?? null).body, dark));
+            dots += 1;
+            continue;
+          }
           const [fx, fy] = toScr(v, p.x, p.y, p.foot), hPx = poseHeight(gh, p) * v.s * lift;
           if (fx < -LIGHTS_MAX_PX || fx > size.w + LIGHTS_MAX_PX || fy < -10 || fy - hPx > size.h + 20) continue;
           const u = lightUnit(hPx), ly = fy - hPx * GUARD_TOP - LIGHTS_UP - u * 0.5;
           const s = hits[nh] ?? (hits[nh] = { tower: '', i: 0, fx: 0, fy: 0, tx: 0, ty: 0, h: 0, x: 0, y: 0, u: 0, w: 0, fit: 0 });
           s.tower = p.tower; s.i = i; s.fx = fx; s.fy = fy; s.tx = fx; s.ty = ly - u; s.h = hPx;
-          s.x = fx; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.totals[i] ?? 0, u); nh += 1;
+          s.x = fx; s.y = ly; s.u = u; s.w = mk === null || mk.banner === true ? 0 : lightsWidth(gf.totals[i] ?? 0, u); nh += 1;
+          /* With the banner in his hand his top is the pole's (and a masterly tower's star over it). */
+          const pole = mk?.banner === true ? gf.bannerAt(p.tower, gh, guardPole.current) : null;
+          if (pole !== null) s.ty = Math.min(fy - hPx, toScr(v, pole.x, pole.y, pole.base)[1] - pole.P * v.s * lift - (scene.byId.get(p.tower)?.perfect === true ? 14 : 3));
         }
         guardHitsN.current = nh;
         /* Lives side by side (the gathered circle) give way to each other; then each guardian is drawn, cut round what stands nearer. */
@@ -1939,16 +1986,32 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           const s = hits[k]!, i = s.i, p = gf.poses[i]!, mk = gf.marks[i] ?? null;
           const fx = s.fx, fy = s.fy, hPx = s.h, u = s.u, ly = s.y, fit = s.fit, half = Math.max(hPx * 0.4, fit / 2 + u * 1.5);
           /* 2026-12-25 — the dots may wrap into rows going up: the top (picking, the cut) is the top row's. */
-          const lt = mk === null ? u : lightsTop(gf.totals[i] ?? 0, u, fit) + u * 0.5;
-          s.ty = Math.min(s.ty, ly - lt);
+          const holds = mk?.banner === true;
+          const lt = mk === null || holds ? u : lightsTop(gf.totals[i] ?? 0, u, fit) + u * 0.5;
+          if (!holds) s.ty = Math.min(s.ty, ly - lt);
           const face = toScr(v, p.x + Math.sin(p.yaw), p.y + Math.cos(p.yaw), p.foot)[0] >= fx ? 1 : -1;
           const col = guardianColour(hueOf(mk ?? { tower: p.tower, hue: Number.NaN }), dark, mk?.tone ?? null);
-          behind({ x0: fx - half, y0: ly - Math.max(u * 2, lt + u), x1: fx + half, y1: fy + 3 }, depth(v, p.x, p.y), () => {
+          if (holds) {
+            const q = gf.bannerAt(p.tower, gh, guardPole.current), t0 = scene.byId.get(p.tower);
+            if (q === null) continue;
+            const [px, py] = toScr(v, q.x, q.y, q.base), len = q.P * v.s * lift, side = px >= fx ? 1 : -1;
+            behind({ x0: Math.min(fx, px) - half, y0: s.ty - 6, x1: Math.max(fx, px) + len * 0.75 + 4, y1: Math.max(fy, py) + 3 }, guardD(p), () => {
+              drawPerson(ctx, fx, fy, hPx, col, p.alpha, p.bow, p.step, face);
+              const tip = drawBannerSprite(ctx, px, py, len, mk?.tone ?? 1, false, { dark, ink: pal.ink });
+              /* His hand on the pole. */
+              ctx.fillStyle = rgbCss(col.head); ctx.strokeStyle = rgbCss(col.feet); ctx.lineWidth = Math.max(0.6, hPx * 0.03);
+              ctx.beginPath(); ctx.arc(px - side * 0.5, fy + (py - fy) - hPx * IN_HAND.hand, Math.max(1.2, hPx * IN_HAND.handR), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              if (t0?.perfect === true) { const sr = Math.max(4.5, Math.min(10, hPx * 0.18)); drawStar(ctx, px, tip - sr * 1.05, sr, rgbCss(pal.star), rgbCss(pal.ink)); }
+            });
+            continue;
+          }
+          behind({ x0: fx - half, y0: ly - Math.max(u * 2, lt + u), x1: fx + half, y1: fy + 3 }, guardD(p), () => {
             drawPerson(ctx, fx, fy, hPx, col, p.alpha, p.bow, p.step, face);
             if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, gf.totals[i] ?? 0, p.alpha * p.here, mk.bright ?? 0, dark, fit);
           });
         }
         canvas.dataset.wmGuardians = String(nh);
+        canvas.dataset.wmGuardDots = String(dots);
         /* For checks: where the guardians stand on the canvas (x0, y0, x1, y1 — feet to lights — and the canvas width in these px). */
         if (nh > 0) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < nh; i += 1) { const s = hits[i]!; x0 = Math.min(x0, s.fx); x1 = Math.max(x1, s.fx); y0 = Math.min(y0, s.ty); y1 = Math.max(y1, s.fy); } canvas.dataset.wmGuardBox = [x0, y0, x1, y1, size.w].map(Math.round).join(','); } else canvas.dataset.wmGuardBox = '';
         const ph: { id: string; fx: number; fy: number; tx: number; ty: number; top: number }[] = [];
@@ -2042,7 +2105,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         /* 2026-12-24 (GUARDIANS §7, found in the browser check): this map draws the story's person — her box hangs above her sign (lock or bubble), never over her. */
         const pp = peopleHits.current.find((q) => q.id === a.id);
         at = pp !== undefined ? [pp.fx, pp.top - 3] : toScr(v, a.x, a.y, 0);
-      } else at = toScr(v, a.x, a.y, 0);
+      } else {
+        at = toScr(v, a.x, a.y, 0);
+        /* 2026-12-26 — the guardians gathered round a chosen centre stand under its box, never behind it (as far as the box is wide). */
+        const half = bel.offsetWidth / 2 + 12, lift = Math.max(v.lift, 0.6), up = guardHeightFlat(1 / Math.max(1e-6, v.s * lift), phone ? 'phone' : 'desktop') * GUARD_TOP;
+        let over = at[1];
+        for (const s of gf.standRound(a.x, a.y)) { const [x, y] = toScr(v, s.x, s.y, 0); if (Math.abs(x - at[0]) < half) over = Math.min(over, y - up * v.s * lift - LIGHTS_UP - 14); }
+        if (over < at[1]) at = [at[0], boxOver(at[0], at[1], over, bel.offsetWidth, bel.offsetHeight, size.w)];
+      }
       const k = canvas.clientWidth / Math.max(1, size.w);
       /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
       placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true }, undefined, { width: (bel.offsetParent as HTMLElement | null)?.clientWidth ?? canvas.clientWidth });
@@ -2072,7 +2142,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion, guardians, people, shelfDiscs]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion, guardians, wholeS, people, shelfDiscs]);
 
   /* 2026-12-25 (the map at rest: 0 frames) — paused under the 3D map nothing is drawn, so no frame is asked for either (it followed
      every camera cut of the 3D map with an empty frame); coming back it draws at once (the `paused` effect below). */

@@ -27,7 +27,6 @@ export { stateOf } from '${app}cogita/worldmap/wmState';
 export { sceneOf } from '${app}cogita/worldmap/wmScene';
 export { geometryOf, geometryInputOf } from '${app}cogita/worldmap/wmGeometry';
 export { fakeLearner, generatedWorld } from '${app}cogita/worldmap/wmFixtures';
-export { scopeTowers } from '${app}cogita/worldmap/wmPlacement';
 export { tagsForAi } from '${app}cogita/worldmap/wmExport';
 export { memoryBase } from '${app}cogita/memoryBase';
 export { planImport } from '${app}cogita/json';
@@ -120,7 +119,6 @@ check('a tower carries the tags of its block ("part": "up")', [...wnet.towerTags
 check('on the map: below(Alfa) through Alfa-Beta', sorted(wnet.below('tg/a')), ['P1', 'P2']);
 check('on the map: below(Beta) = Alfa-Beta + the block', sorted(wnet.below('tg/b')), ['P2', 'P3']);
 check('the network is computed once per world', M.worldTags(world) === wnet, true);
-check('placement limited to a tag: the towers below it', sorted(M.scopeTowers(world, M.linesOf(world, []), { scope: ['tg/b'], downTo: null })), ['P2', 'P3']);
 
 /* -- 5. Der Ausschnitt der Karte: nur seine Türme, die Wege zwischen ihnen, der Boden der ganzen Welt ---------------------------------- */
 const big = M.generatedWorld({ places: 120, stories: 14, seed: 5, cards: [3, 5] });

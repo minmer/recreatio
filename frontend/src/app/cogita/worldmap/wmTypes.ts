@@ -7,6 +7,8 @@
  */
 
 import type { Flow } from '../flow';
+import type { OuterRef } from '../worlds/types';
+import type { BeforeCut } from '../worlds/cut/before';
 
 /** Der Startpunkt: flach auf dem Boden. Linien ohne Voraussetzungen beginnen hier. */
 export const HOME = '~home';
@@ -65,6 +67,8 @@ export interface WorldInput {
   readonly placeKinds?: readonly string[];
   /** Weitere Voraussetzungen (die Kanten der Ustawienia). */
   readonly dependencies?: readonly { readonly parent: string; readonly child: string }[];
+  /** 2026-12-26 — what the cut of a world noted for its learners (`settings.before`, `worlds/cut/from.ts`). */
+  readonly before?: BeforeCut;
 }
 
 /* -- Meldungen für Autoren (§11) -------------------------------------------------------------------------------------- */
@@ -96,6 +100,11 @@ export interface Place {
   readonly block?: string;
   /** Was direkt davor kommt (Orte) — bereinigt: ohne Kreise innerhalb einer Gruppe, ohne baumelnde Verweise. */
   readonly needs: readonly string[];
+  /**
+   * 2026-12-26 — WAS DAVOR IN EINER ANDEREN WELT LIEGT („@@mathe:@brueche", `worlds/outerRefs.ts`), wie es dasteht; fehlt: nichts. Nie in
+   * `needs`: Stufe, Hülle, Kreise, Lage und Ränge dieser Welt kennen nur ihre eigenen Orte. Wer fragt, ob ein Turm offen ist, fragt beide.
+   */
+  readonly outer?: readonly OuterRef[];
   readonly builds: readonly string[];
   /** Die Gruppe eines Kreises (Index in `World.groups`). */
   readonly group?: number;
@@ -136,6 +145,7 @@ export interface World {
   readonly baseBits: (place: string) => Uint32Array | undefined;
   readonly bitOrder: readonly string[];
   readonly issues: readonly WmIssue[];
+  readonly before?: BeforeCut;
 }
 
 /* -- Linien --------------------------------------------------------------------------------------------------------------- */

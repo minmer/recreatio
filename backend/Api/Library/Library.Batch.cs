@@ -75,6 +75,9 @@ public static partial class Library
         /* 2026-12-08 — mehrere Bibliotheken in EINER Transaktion (ein Werk und seine Baza wiedzy). */
         app.MapPost("/workspace/library/save-together", SaveTogetherAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxSaveBatchRequest));
+        /* 2026-12-26 — viele Einträge in eine andere Baza desselben Bereichs, und was sich dabei ändert, in EINER Transaktion (Library.MoveTogether.cs). */
+        app.MapPost("/workspace/library/move-together", MoveTogetherAsync)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxSaveBatchRequest));
     }
 
     /// <summary>
@@ -451,23 +454,48 @@ public static partial class Library
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var dropStages = async () => { foreach (var p in read) if (p.Stage is Guid s) await DropStageAsync(connection, null, s, ctx.RequestAborted); };
+        var parts = await OpenPartsAsync(ctx, connection, who.Value.AccountId, read);
+        if (parts is null) return;
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var answer = await WritePartsAsync(ctx, connection, tx, who.Value.AccountId, parts);
+        if (answer is null) return;
+        await tx.CommitAsync(ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { parts = answer });
+    }
+
+    /*
+     * 2026-12-26 — DIE ZWEI HÄLFTEN DES GEMEINSAMEN ZAPIS: lesen und prüfen (vor der Transaktion), sperren und schreiben (in
+     * ihr). Zwei Aufrufer: `save-together` und `move-together` (Library.MoveTogether.cs), das davor Einträge umhängt. Jede
+     * Hälfte antwortet bei einem Nein selbst, räumt die Stücke fort und gibt `null`.
+     */
+
+    private static async Task DropStagesAsync(SqlConnection connection, IEnumerable<TogetherPart> read, CancellationToken ct)
+    {
+        foreach (var p in read) if (p.Stage is Guid s) await DropStageAsync(connection, null, s, ct);
+    }
+
+    /// <summary>Die Teile, bereit zum Schreiben: das Recht je Bibliothek, die abgelegten Stücke gelesen, Arten, Epochen, Zahl.</summary>
+    private static async Task<List<(TogetherPart Part, List<SaveManyRow> Rows, List<SaveManyGone> Gone)>?> OpenPartsAsync(
+        HttpContext ctx, SqlConnection connection, Guid account, IReadOnlyList<TogetherPart> read)
+    {
+        var dropStages = () => DropStagesAsync(connection, read, ctx.RequestAborted);
         /* Dieselbe Reihenfolge der Sperren für jeden gemeinsamen Zapis: nach der Kennung der Bibliothek. */
-        var parts = new List<(TogetherPart Part, int Epoch, List<SaveManyRow> Rows, List<SaveManyGone> Gone)>();
+        var parts = new List<(TogetherPart Part, List<SaveManyRow> Rows, List<SaveManyGone> Gone)>();
         foreach (var part in read.OrderBy(p => p.Library))
         {
-            var library = await AllowedAsync(ctx, connection, who.Value.AccountId, part.Library, Capability.Write);
-            if (library is null) { await dropStages(); return; }
+            var library = await AllowedAsync(ctx, connection, account, part.Library, Capability.Write);
+            if (library is null) { await dropStages(); return null; }
             var rows = part.Rows;
             var gone = part.Gone;
             if (part.Stage is Guid stage)
             {
-                var staged = await StagedPartsAsync(connection, stage, part.Library, who.Value.AccountId, ctx.RequestAborted);
+                var staged = await StagedPartsAsync(connection, stage, part.Library, account, ctx.RequestAborted);
                 if (staged.Count == 0)
                 {
                     await dropStages();
                     await Fail(ctx, StatusCodes.Status409Conflict, "Nic nie zapisano: części tego zapisu już nie ma (minęła godzina albo zapis się zakończył) — zapisz jeszcze raz.");
-                    return;
+                    return null;
                 }
                 var merged = MergeStage(staged, null);
                 string? stagedError;
@@ -477,7 +505,7 @@ public static partial class Library
                 {
                     await dropStages();
                     await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: {stagedError}");
-                    return;
+                    return null;
                 }
             }
             var partKind = await KindOfLibraryAsync(connection, part.Library, ctx.RequestAborted) ?? "";
@@ -485,15 +513,15 @@ public static partial class Library
             {
                 await dropStages();
                 await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: w notatkach każdy wpis ma ten sam rodzaj.");
-                return;
+                return null;
             }
             if (rows!.Any(r => r.Epoch > library.Value.CurrentEpoch))
             {
                 await dropStages();
                 await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: nie ma takiej epoki obszaru.");
-                return;
+                return null;
             }
-            parts.Add((part, library.Value.CurrentEpoch, rows!, gone!));
+            parts.Add((part, rows!, gone!));
         }
         var cross = CrossPartProblem(parts.Select(p => (p.Rows, p.Gone)));
         if (cross is null && parts.Sum(p => p.Rows.Count + p.Gone.Count) > MaxStagedItems) cross = $"najwyżej {MaxStagedItems} wpisów w jednym zapisie.";
@@ -501,13 +529,24 @@ public static partial class Library
         {
             await dropStages();
             await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: {cross}");
-            return;
+            return null;
         }
+        return parts;
+    }
 
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+    /// <summary>
+    /// Sperren, prüfen, schreiben — in der Transaktion des Aufrufers, der sie abschliesst. Die Antwort nennt je Bibliothek, was
+    /// geschrieben wurde; bei einem Nein ist die Transaktion zurückgerollt. <paramref name="notBefore"/>: frühestens diese Zeit
+    /// tragen die geschriebenen Einträge (nach dem, was derselbe Zug vorher umgehängt hat).
+    /// </summary>
+    private static async Task<List<object>?> WritePartsAsync(
+        HttpContext ctx, SqlConnection connection, SqlTransaction tx, Guid account,
+        IReadOnlyList<(TogetherPart Part, List<SaveManyRow> Rows, List<SaveManyGone> Gone)> parts, DateTimeOffset? notBefore = null)
+    {
+        var dropStages = () => DropStagesAsync(connection, parts.Select(p => p.Part), ctx.RequestAborted);
         var problems = new List<(Guid Library, SaveManyProblem Problem)>();
         var hads = new List<Dictionary<Guid, (Guid Library, int Version)>>();
-        foreach (var (part, _, rows, gone) in parts)
+        foreach (var (part, rows, gone) in parts)
         {
             var (found, had) = await LockPartAsync(connection, tx, part.Library, rows, gone, ctx.RequestAborted);
             problems.AddRange(found.Select(f => (part.Library, f)));
@@ -524,7 +563,7 @@ public static partial class Library
                 verdict = problems.Any(p => p.Problem.Version is not null) ? "stale" : "conflict",
                 problems = problems.Select(p => new { library = Ids.ToText(p.Library), entryId = p.Problem.EntryId, error = p.Problem.Error, version = p.Problem.Version })
             });
-            return;
+            return null;
         }
         for (var i = 0; i < parts.Count; i++)
         {
@@ -532,20 +571,20 @@ public static partial class Library
             await tx.RollbackAsync(ctx.RequestAborted);
             await dropStages();
             await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(parts[i].Part.Library)} miałaby więcej niż {MaxEntries} wpisów.");
-            return;
+            return null;
         }
 
         var now = DateTimeOffset.UtcNow;
+        if (notBefore > now) now = notBefore.Value;
         var answer = new List<object>(parts.Count);
         for (var i = 0; i < parts.Count; i++)
         {
-            var (part, _, rows, gone) = parts[i];
-            var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], who.Value.AccountId, now, ctx.RequestAborted);
+            var (part, rows, gone) = parts[i];
+            var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], account, now, ctx.RequestAborted);
             if (part.Stage is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
             answer.Add(new { library = Ids.ToText(part.Library), saved = saved.Count, entries = saved, removed });
         }
-        await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { parts = answer });
+        return answer;
     }
 
     /* -- 2026-11-22 (A4): die Stücke eines grossen Zapis (0143) ------------------------------------------------------- */

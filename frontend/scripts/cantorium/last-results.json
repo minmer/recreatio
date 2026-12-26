@@ -1,5 +1,5 @@
 {
- "at": "2026-12-25T17:38:11.144Z",
+ "at": "2026-12-26T04:10:23.355Z",
  "rows": [
   {
    "area": "score",
@@ -308,7 +308,7 @@
   {
    "area": "score",
    "name": "speed: parse 200 bars × 8 parts (12800 notes, 3.0 MB), best of 5",
-   "value": 81.407,
+   "value": 98.034,
    "unit": "ms",
    "limit": "< 300",
    "ok": true
@@ -316,7 +316,7 @@
   {
    "area": "score",
    "name": "speed: the same, first run (JIT warm-up included)",
-   "value": 141.59,
+   "value": 203.8,
    "unit": "ms",
    "limit": "info",
    "ok": null
@@ -324,7 +324,7 @@
   {
    "area": "score",
    "name": "speed: timedNotes of all 8 voices",
-   "value": 19.456,
+   "value": 9.4863,
    "unit": "ms",
    "limit": "info",
    "ok": null
@@ -348,7 +348,7 @@
   {
    "area": "score",
    "name": "guide: 3 minutes at 48 kHz (bright, 360 notes), best of 3",
-   "value": 32.042,
+   "value": 57.055,
    "unit": "ms",
    "limit": "< 300",
    "ok": true
@@ -356,7 +356,7 @@
   {
    "area": "score",
    "name": "guide: the same, first run",
-   "value": 36.319,
+   "value": 59.659,
    "unit": "ms",
    "limit": "info",
    "ok": null
@@ -364,7 +364,7 @@
   {
    "area": "score",
    "name": "guide: soprano of the quartet and the VP hits render (finite, audible)",
-   "value": "6.9 ms, VP peak 0.148",
+   "value": "15.2 ms, VP peak 0.148",
    "unit": "",
    "limit": "finite, VP > 0.01",
    "ok": true
@@ -636,7 +636,7 @@
   {
    "area": "pitch",
    "name": "live tracker time per 128-sample block (average)",
-   "value": 0.046403,
+   "value": 0.035024,
    "unit": "ms",
    "limit": "< 0.2",
    "ok": true
@@ -700,7 +700,7 @@
   {
    "area": "pitch",
    "name": "speed: pYIN, 180 s at 48 kHz",
-   "value": 1.2028,
+   "value": 1.2178,
    "unit": "s",
    "limit": "≤ 5",
    "ok": true
@@ -708,7 +708,7 @@
   {
    "area": "pitch",
    "name": "speed: frame features (with classes)",
-   "value": 0.76699,
+   "value": 1.1054,
    "unit": "s",
    "limit": "measured",
    "ok": null
@@ -716,7 +716,7 @@
   {
    "area": "pitch",
    "name": "speed: pYIN + features together",
-   "value": 1.9698,
+   "value": 2.3232,
    "unit": "s",
    "limit": "≤ 8",
    "ok": true
@@ -940,7 +940,7 @@
   {
    "area": "align",
    "name": "pipeline: 180 s take, 304 notes, total time",
-   "value": 4.4805,
+   "value": 4.7374,
    "unit": "s",
    "limit": "≤ 15",
    "ok": true
@@ -948,7 +948,7 @@
   {
    "area": "align",
    "name": "pipeline: stage pyin",
-   "value": 1785.3,
+   "value": 1711.2,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -956,7 +956,7 @@
   {
    "area": "align",
    "name": "pipeline: stage features",
-   "value": 893.71,
+   "value": 1148.7,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -964,7 +964,7 @@
   {
    "area": "align",
    "name": "pipeline: stage hits",
-   "value": 0.1141,
+   "value": 0.0867,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -972,7 +972,7 @@
   {
    "area": "align",
    "name": "pipeline: stage align",
-   "value": 324.61,
+   "value": 470.8,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -980,7 +980,7 @@
   {
    "area": "align",
    "name": "pipeline: stage fuse",
-   "value": 148.74,
+   "value": 97.055,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -988,7 +988,7 @@
   {
    "area": "align",
    "name": "pipeline: stage realign",
-   "value": 666.52,
+   "value": 572.06,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -996,7 +996,7 @@
   {
    "area": "align",
    "name": "pipeline: stage decompose",
-   "value": 290.04,
+   "value": 377.74,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -1004,7 +1004,7 @@
   {
    "area": "align",
    "name": "pipeline: stage key",
-   "value": 0.4768,
+   "value": 0.5397,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -1012,7 +1012,7 @@
   {
    "area": "align",
    "name": "pipeline: stage measure",
-   "value": 1.3908,
+   "value": 8.7069,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -1020,7 +1020,7 @@
   {
    "area": "align",
    "name": "pipeline: stage suggest",
-   "value": 369.52,
+   "value": 350.41,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -1144,6 +1144,86 @@
    "unit": "",
    "limit": "",
    "ok": null
+  },
+  {
+   "area": "align",
+   "name": "placement: take placed 70 ms late (47 notes), lag found",
+   "value": 70.5,
+   "unit": "ms",
+   "limit": "70 ± 8",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: take placed 70 ms late, sure",
+   "value": "sure (47 notes, ±30.5 ms)",
+   "unit": "",
+   "limit": "sure",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: the same take placed right",
+   "value": "not sure (0.5 ms)",
+   "unit": "",
+   "limit": "not sure",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: the late take judged note by note (no placement): notes ≥ 10 ms off, median |onset|",
+   "value": "45 of 47, 70.6 ms",
+   "unit": "",
+   "limit": "",
+   "ok": null
+  },
+  {
+   "area": "align",
+   "name": "placement: onset timing suggestions, placed late vs placed right",
+   "value": "30 vs 33",
+   "unit": "",
+   "limit": "late ≤ right + 2",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: timing macro at 100 %, median onset shift, late vs right",
+   "value": "21.5 vs 25",
+   "unit": "ms",
+   "limit": "late ≤ right + 5",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: take score, timing aspect, late vs right",
+   "value": "70.3 vs 70.4",
+   "unit": "",
+   "limit": "within 5",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placement: after the move it offers, lag",
+   "value": "0 (not sure)",
+   "unit": "ms",
+   "limit": "|lag| ≤ 5, not sure",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placementOf: 5 notes at +60 ms / 20 notes half ±60 ms / 20 notes at 70 ± 15 ms",
+   "value": "false / false / true",
+   "unit": "",
+   "limit": "false / false / true",
+   "ok": true
+  },
+  {
+   "area": "align",
+   "name": "placementOf: against a sure placement, a note at +80 ms",
+   "value": 8,
+   "unit": "ms",
+   "limit": "80 − 72",
+   "ok": true
   },
   {
    "area": "suggest",
@@ -1332,7 +1412,7 @@
   {
    "area": "suggest",
    "name": "suggest() time, ~200 notes",
-   "value": 317.46,
+   "value": 286.56,
    "unit": "ms",
    "limit": "measured (analysis budget §10)",
    "ok": null
@@ -1724,7 +1804,7 @@
   {
    "area": "suggest",
    "name": "double warp anchors / DTW time",
-   "value": "191 anchors, 15 ms",
+   "value": "191 anchors, 18 ms",
    "unit": "",
    "limit": "measured",
    "ok": null
@@ -1772,7 +1852,7 @@
   {
    "area": "suggest",
    "name": "end to end: analyseTake time",
-   "value": 2762.1,
+   "value": 3886.4,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2212,18 +2292,18 @@
   {
    "area": "render",
    "name": "speed: one 1 s note edit (preview, min of 15)",
-   "value": 7.5903,
+   "value": 10.589,
    "unit": "ms",
-   "limit": "≤ 15 (median 10.3 ms, machine shared)",
+   "limit": "≤ 15 (median 16.6 ms, machine shared)",
    "ok": true
   },
   {
    "area": "render",
    "name": "speed: 100 edited notes of a 3-minute take (final, tier A, min of 2)",
-   "value": 657.78,
+   "value": 3579.3,
    "unit": "ms",
    "limit": "≤ 2000",
-   "ok": true
+   "ok": false
   },
   {
    "area": "world",
@@ -2556,15 +2636,15 @@
   {
    "area": "world",
    "name": "speed: 1 s note at 55 Hz, analysis + synthesis (fastest of 5)",
-   "value": 168.22,
+   "value": 799.77,
    "unit": "ms",
    "limit": "≤ 250",
-   "ok": true
+   "ok": false
   },
   {
    "area": "world",
    "name": "speed at 55 Hz: CPU time (median of 5)",
-   "value": 187,
+   "value": 500,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2572,7 +2652,7 @@
   {
    "area": "world",
    "name": "speed at 55 Hz: analysis / synthesis (last run)",
-   "value": "165 / 19",
+   "value": "759 / 41",
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2580,15 +2660,15 @@
   {
    "area": "world",
    "name": "speed: 1 s note at 110 Hz, analysis + synthesis (fastest of 5)",
-   "value": 103.18,
+   "value": 1064,
    "unit": "ms",
    "limit": "≤ 250",
-   "ok": true
+   "ok": false
   },
   {
    "area": "world",
    "name": "speed at 110 Hz: CPU time (median of 5)",
-   "value": 110,
+   "value": 296,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2596,7 +2676,7 @@
   {
    "area": "world",
    "name": "speed at 110 Hz: analysis / synthesis (last run)",
-   "value": "95 / 10",
+   "value": "5810 / 317",
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2604,15 +2684,15 @@
   {
    "area": "world",
    "name": "speed: 1 s note at 220 Hz, analysis + synthesis (fastest of 5)",
-   "value": 104.94,
+   "value": 519.56,
    "unit": "ms",
    "limit": "≤ 250",
-   "ok": true
+   "ok": false
   },
   {
    "area": "world",
    "name": "speed at 220 Hz: CPU time (median of 5)",
-   "value": 110,
+   "value": 281,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2620,7 +2700,7 @@
   {
    "area": "world",
    "name": "speed at 220 Hz: analysis / synthesis (last run)",
-   "value": "91 / 15",
+   "value": "460 / 97",
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2628,15 +2708,15 @@
   {
    "area": "world",
    "name": "speed: 1 s note at 330 Hz, analysis + synthesis (fastest of 5)",
-   "value": 107.24,
+   "value": 1125,
    "unit": "ms",
    "limit": "≤ 250",
-   "ok": true
+   "ok": false
   },
   {
    "area": "world",
    "name": "speed at 330 Hz: CPU time (median of 5)",
-   "value": 109,
+   "value": 328,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2644,7 +2724,7 @@
   {
    "area": "world",
    "name": "speed at 330 Hz: analysis / synthesis (last run)",
-   "value": "96 / 20",
+   "value": "1028 / 97",
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -2708,15 +2788,15 @@
   {
    "area": "codec",
    "name": "FLAC encode, 3 min mono 48 kHz 24-bit (best of 3)",
-   "value": 1.004,
+   "value": 3.279,
    "unit": "s",
    "limit": "≤ 2",
-   "ok": true
+   "ok": false
   },
   {
    "area": "codec",
    "name": "FLAC decode, 3 min mono 48 kHz 24-bit (best of 3)",
-   "value": 0.20624,
+   "value": 0.51128,
    "unit": "s",
    "limit": "≤ 1",
    "ok": true
@@ -2820,10 +2900,10 @@
   {
    "area": "codec",
    "name": "MP3 encode, 3 min stereo 44.1 kHz 192 kbit/s (best of 3)",
-   "value": 2.7869,
+   "value": 13.156,
    "unit": "s",
    "limit": "≤ 6",
-   "ok": true
+   "ok": false
   },
   {
    "area": "codec",
@@ -3068,7 +3148,7 @@
   {
    "area": "codec",
    "name": "drift test of 60 s (resampling + estimate), per case",
-   "value": 1.5908,
+   "value": 7.7023,
    "unit": "s",
    "limit": "written",
    "ok": null
@@ -3116,7 +3196,7 @@
   {
    "area": "codec",
    "name": "removeBleed, 60 s take, 512 taps: time",
-   "value": 1.6317,
+   "value": 13.46,
    "unit": "s",
    "limit": "written",
    "ok": null
@@ -3644,15 +3724,15 @@
   {
    "area": "mix",
    "name": "speed: processTrack, 3 min mono 48 kHz, default lead chain (with sends)",
-   "value": 818.1,
+   "value": 2547.7,
    "unit": "ms",
    "limit": "≤ 1500 (best of 2)",
-   "ok": true
+   "ok": false
   },
   {
    "area": "mix",
    "name": "speed: processTrack, 3 min, every stage on (saturation too)",
-   "value": 1248.1,
+   "value": 4848.6,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -3660,10 +3740,10 @@
   {
    "area": "mix",
    "name": "speed: processBus, 8 tracks × 3 min (plate, delay, glue, demo)",
-   "value": 1036.2,
+   "value": 2860.7,
    "unit": "ms",
    "limit": "≤ 1500 (best of 2)",
-   "ok": true
+   "ok": false
   },
   {
    "area": "mix",
@@ -3700,7 +3780,7 @@
   {
    "area": "engine",
    "name": "ring: two threads flat out, throughput",
-   "value": 1153.7,
+   "value": 436.9,
    "unit": "× real time",
    "limit": "information",
    "ok": null
@@ -3796,7 +3876,7 @@
   {
    "area": "engine",
    "name": "writer: chunks + meters per second of audio",
-   "value": 5.3535,
+   "value": 16.801,
    "unit": "ms/s",
    "limit": "≤ 20 ms/s (< 2 % of a core)",
    "ok": true
@@ -4020,7 +4100,7 @@
   {
    "area": "engine",
    "name": "live: real LiveTracker cost",
-   "value": 15.941,
+   "value": 56.579,
    "unit": "ms/s",
    "limit": "information",
    "ok": null
@@ -4151,6 +4231,110 @@
    "value": 71,
    "unit": "keys",
    "limit": "all present",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "each preset is recognised once set; the levels stay",
+   "value": "5 of 5",
+   "unit": "",
+   "limit": "5 of 5",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "a mix that is no preset reads \"my own mix\"",
+   "value": "custom",
+   "unit": "",
+   "limit": "custom",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "the default is \"only the others\" (the mix before the choice: no monitor, other voices, recorded tracks)",
+   "value": "backing",
+   "unit": "",
+   "limit": "backing",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "take levels: \"only my voice\" leaves every source out; \"my voice + my part\" only my guide at its level",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "playback outside a take: the whole session at the chosen levels, whatever is switched off",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "a broken stored choice: defaults, levels clamped to −40 … 0 dB and whole",
+   "value": "yes",
+   "unit": "",
+   "limit": "yes",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "a take on the soprano: every preset plays exactly what it names (alto and soprano recorded)",
+   "value": "5 of 5",
+   "unit": "",
+   "limit": "5 of 5",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "my part plays at its own level",
+   "value": -9,
+   "unit": "dB",
+   "limit": "-9",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "recorded tracks off: the recorded alto is heard as its guide",
+   "value": "guide:A guide:B guide:T",
+   "unit": "",
+   "limit": "guide:A guide:B guide:T",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "my earlier take only when asked",
+   "value": "guide:S track:S",
+   "unit": "",
+   "limit": "guide:S track:S",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "the reference tone when asked; the count-in always",
+   "value": "reference, count-in",
+   "unit": "",
+   "limit": "reference, count-in",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "playback outside a take (\"only my voice\" chosen): every voice, recorded ones as their takes",
+   "value": "guide:B guide:T track:A track:S",
+   "unit": "",
+   "limit": "guide:B guide:T track:A track:S",
+   "ok": true
+  },
+  {
+   "area": "hearing",
+   "name": "time labels round before they pad",
+   "value": "0:10.0 2:10.0 1:00.0 1:05.3 0:00.0 0:03.4",
+   "unit": "",
+   "limit": "0:10.0 2:10.0 1:00.0 1:05.3 0:00.0 0:03.4",
    "ok": true
   },
   {
@@ -4356,7 +4540,7 @@
   {
    "area": "models",
    "name": "mixed-radix FFT 960: time per transform",
-   "value": 0.14356,
+   "value": 0.36522,
    "unit": "ms",
    "limit": "measured",
    "ok": null
@@ -4460,7 +4644,7 @@
   {
    "area": "models",
    "name": "f0 pyin: time per minute of 48 kHz audio (JS)",
-   "value": 0.3076,
+   "value": 1.1212,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4508,7 +4692,7 @@
   {
    "area": "models",
    "name": "f0 swiftf0: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
-   "value": 1.4934,
+   "value": 4.2657,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4556,7 +4740,7 @@
   {
    "area": "models",
    "name": "f0 crepe-tiny: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
-   "value": 57.022,
+   "value": 334.26,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4604,7 +4788,7 @@
   {
    "area": "models",
    "name": "f0 fcpe: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
-   "value": 7.2494,
+   "value": 12.838,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4652,7 +4836,7 @@
   {
    "area": "models",
    "name": "f0 rmvpe: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
-   "value": 16.459,
+   "value": 53.424,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4700,7 +4884,7 @@
   {
    "area": "models",
    "name": "f0 pyin+swiftf0: time per minute of 48 kHz audio (both)",
-   "value": 1.6833,
+   "value": 4.7532,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4748,7 +4932,7 @@
   {
    "area": "models",
    "name": "f0 pyin+crepe-tiny: time per minute of 48 kHz audio (both)",
-   "value": 42.423,
+   "value": 256.02,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4796,7 +4980,7 @@
   {
    "area": "models",
    "name": "f0 pyin+fcpe: time per minute of 48 kHz audio (both)",
-   "value": 5.9642,
+   "value": 13.653,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4844,7 +5028,7 @@
   {
    "area": "models",
    "name": "f0 pyin+rmvpe: time per minute of 48 kHz audio (both)",
-   "value": 16.524,
+   "value": 44.302,
    "unit": "s/min",
    "limit": "3 min ≤ 15 s → ≤ 5 s/min",
    "ok": null
@@ -4892,7 +5076,7 @@
   {
    "area": "models",
    "name": "tier C: real-time factor, ORT WASM 1 thread (WebGPU is the intended backend)",
-   "value": 1.9199,
+   "value": 6.8278,
    "unit": "× real time",
    "limit": "measured",
    "ok": null
@@ -4924,7 +5108,7 @@
   {
    "area": "models",
    "name": "denoise DeepFilterNet3: time per minute of 48 kHz audio (ORT WASM, 1 thread)",
-   "value": 3.4814,
+   "value": 15.986,
    "unit": "s/min",
    "limit": "measured",
    "ok": null
@@ -4972,10 +5156,274 @@
   {
    "area": "models",
    "name": "MMS aligner: time per minute of audio (ORT WASM, 1 thread, 4-bit weights)",
-   "value": 86.119,
+   "value": 517.95,
    "unit": "s/min",
    "limit": "measured",
    "ok": null
+  },
+  {
+   "area": "models-account",
+   "name": "ONNX Runtime in node_modules is the registry's (both builds, by SHA-256)",
+   "value": "yes",
+   "unit": "",
+   "limit": "onnxruntime-web 1.31.1",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "install from file: the six runtime files (ort/, both builds)",
+   "value": "6 installed, 0 unmatched, 6 cached",
+   "unit": "",
+   "limit": "6, 0, 6",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "install from file: an onnxruntime-web package (.tgz, package/dist/…)",
+   "value": "6 installed, 0 unmatched",
+   "unit": "",
+   "limit": "6, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "install from file: the official npm package",
+   "value": "not given",
+   "unit": "",
+   "limit": "ORT_PACKAGE=<path> to include it",
+   "ok": null
+  },
+  {
+   "area": "models-account",
+   "name": "install from file: model + ort/ picked together (the bug of the live site)",
+   "value": "4 installed, 1 unmatched",
+   "unit": "",
+   "limit": "4, 1 (the stray file)",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "upload → download through the sealed pieces: identical bytes (14.8 MB, several pieces)",
+   "value": "identical, 15 pieces",
+   "unit": "",
+   "limit": "identical, > 1 piece",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "upload run: three runtime files into one studio",
+   "value": "3 uploaded, 0 already",
+   "unit": "",
+   "limit": "3, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "the entry: kind model, id, name, bytes, SHA-256, registry version, uploaded at — no file bytes",
+   "value": "readable, 442 B",
+   "unit": "",
+   "limit": "readable, < 2 KB",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "the service holds ciphertext: no 64-byte run of the file in what it stores",
+   "value": "none found",
+   "unit": "",
+   "limit": "none (5 probes)",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "what the service stores for 14.8 MB (head + 48 B per piece)",
+   "value": 14.85,
+   "unit": "MB",
+   "limit": "≤ sealedBytes 14.85 MB",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "an interrupted upload goes on: only the missing parts are sent, lost parts again",
+   "value": "stopped, then 4 parts for 5",
+   "unit": "",
+   "limit": "stopped, then 4 (2 kept, 1 lost and resent)",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "round trip of 3.5 MB in pieces after the interruption: identical bytes",
+   "value": "identical, 4 pieces",
+   "unit": "",
+   "limit": "identical",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "a studio resumes its own interrupted upload (kept on this device)",
+   "value": "stopped, halfway true, then 11 of 16 parts",
+   "unit": "",
+   "limit": "stopped, true, then 11",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "the same file again into the same studio: not stored twice",
+   "value": "0 uploaded, 1 already, entries 3 → 3",
+   "unit": "",
+   "limit": "0, 1, unchanged",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "two entries of one file (two devices at once): the older counts; removal takes both and their files",
+   "value": "older true, removed 2 entries, 2 files",
+   "unit": "",
+   "limit": "true, 2, 2",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "load order: nothing on the origin → the account (pieces, opened, checked, cached)",
+   "value": "account, identical, cached true",
+   "unit": "",
+   "limit": "account, identical, true",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "load order: a cache hit fetches nothing",
+   "value": "cache, 0 requests, 0 account reads",
+   "unit": "",
+   "limit": "cache, 0, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "load order: the origin wins over the account",
+   "value": "origin, 0 account reads",
+   "unit": "",
+   "limit": "origin, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "load order: in none of the three → notInstalled (install from file or upload is offered)",
+   "value": "notInstalled",
+   "unit": "",
+   "limit": "notInstalled",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "a wrong file from the origin: refused (verifyFailed), not cached",
+   "value": "verifyFailed, cached false",
+   "unit": "",
+   "limit": "verifyFailed, false",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "a wrong copy in the account: refused (verifyFailed), not cached",
+   "value": "verifyFailed, cached false",
+   "unit": "",
+   "limit": "verifyFailed, false",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "NC switch off: the account copy of an NC model is not offered",
+   "value": "found with NC on, hidden with NC off",
+   "unit": "",
+   "limit": "found, hidden",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "NC switch off: an NC model is not loaded (ncOff) nor uploaded",
+   "value": "ncOff, 0 taken",
+   "unit": "",
+   "limit": "ncOff, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "phone: the models offered",
+   "value": "swiftf0, crepe-tiny, deepfilternet3",
+   "unit": "",
+   "limit": "swiftf0, crepe-tiny, deepfilternet3 (CPU, ≤ 20 MB)",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "phone: no WebGPU model and no WebGPU runtime build from the account",
+   "value": "rmvpe notOnPhone, webgpu build hidden, wasm build offered, runtime wasm",
+   "unit": "",
+   "limit": "notOnPhone, hidden, offered, wasm",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "a first download above 20 MB asks first (askFirst, the offer names the size), fetches nothing",
+   "value": "askFirst, offer 62.73 MB, 0 downloads",
+   "unit": "",
+   "limit": "askFirst, ~62.7 MB, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "after a yes on this device the model counts as usable (it then loads by itself)",
+   "value": "false → true",
+   "unit": "",
+   "limit": "false → true",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "model here, runtime build missing: runtimeMissing (not notInstalled), naming the build",
+   "value": "runtimeMissing (webgpu)",
+   "unit": "",
+   "limit": "runtimeMissing (webgpu)",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "too little room in the studio: refused before anything goes up, naming the size needed",
+   "value": "AccountFull: needs 14.85 MB, 11 MB free",
+   "unit": "",
+   "limit": "AccountFull ≥ 14.85 MB, 0 parts",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "network off after the first load: the model and its runtime come from the cache, nothing asked",
+   "value": "cached, all from cache, 0 requests, 0 account reads",
+   "unit": "",
+   "limit": "cached, all from cache, 0, 0",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "Edge, origin empty: runtime from file, SwiftF0 from the account → f0 in the worker (220 Hz)",
+   "value": "3 runtime files, 1 account read, cached true, 0.4 ct over 388 frames",
+   "unit": "",
+   "limit": "3, 1, true, |error| ≤ 20 ct",
+   "ok": true
+  },
+  {
+   "area": "models-account",
+   "name": "Edge: requests to cantorium/models/ on the origin (all 404, the page still runs)",
+   "value": 2,
+   "unit": "",
+   "limit": "any; nothing served there",
+   "ok": null
+  },
+  {
+   "area": "models-account",
+   "name": "Edge, network off: a new worker runs SwiftF0 from the cache, no request at all",
+   "value": "0.4 ct over 388 frames, 0 requests",
+   "unit": "",
+   "limit": "|error| ≤ 20 ct, 0 requests",
+   "ok": true
   },
   {
    "area": "store",
@@ -5036,7 +5484,7 @@
   {
    "area": "store",
    "name": "saving a take, per minute of audio (encode + upload + write, in memory)",
-   "value": 347.66,
+   "value": 2612.6,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -5068,7 +5516,7 @@
   {
    "area": "store",
    "name": "analysis cache: save time per minute of take",
-   "value": 71.476,
+   "value": 66.095,
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -5244,7 +5692,7 @@
   {
    "area": "store",
    "name": "ZIP export + import of the session (in memory)",
-   "value": 16.646,
+   "value": 36.774,
    "unit": "ms",
    "limit": "ZIP 3117 KiB",
    "ok": null
@@ -5324,7 +5772,7 @@
   {
    "area": "aibrief",
    "name": "bass take analysed (pipeline, end to end)",
-   "value": 0.7083,
+   "value": 4.8902,
    "unit": "s",
    "limit": "40 s of singing",
    "ok": null
@@ -5460,7 +5908,7 @@
   {
    "area": "aibrief",
    "name": "building the brief: first time / again (digests and score kept per tab)",
-   "value": "7 / 1",
+   "value": "22 / 2",
    "unit": "ms",
    "limit": "",
    "ok": null
@@ -5475,7 +5923,7 @@
   },
   {
    "area": "ui",
-   "name": "classes the Cantorium uses (296) styled by no other stylesheet",
+   "name": "classes the Cantorium uses (323) styled by no other stylesheet",
    "value": "none",
    "unit": "",
    "limit": "none",
@@ -5483,7 +5931,7 @@
   },
   {
    "area": "ui",
-   "name": "classes the Cantorium styles (278) used by no other part",
+   "name": "classes the Cantorium styles (304) used by no other part",
    "value": "none",
    "unit": "",
    "limit": "none",
@@ -5516,10 +5964,10 @@
   {
    "area": "browser",
    "name": "Edge, MessagePort path: take length",
-   "value": 220500,
+   "value": 198400,
    "unit": "frames",
    "limit": "= 5 s × 44100 (exact frames)",
-   "ok": true
+   "ok": false
   },
   {
    "area": "browser",
@@ -5532,7 +5980,7 @@
   {
    "area": "browser",
    "name": "Edge, MessagePort path: worst quarter second (no dropped samples)",
-   "value": 0.99984,
+   "value": 0.99925,
    "unit": "corr.",
    "limit": "≥ 0.98 ",
    "ok": true
@@ -5548,9 +5996,9 @@
   {
    "area": "browser",
    "name": "Edge: live meters and pitch while recording",
-   "value": 43.2,
+   "value": 37.6,
    "unit": "meter posts/s",
-   "limit": "≤ 60/s; pitch frames 495 (439 voiced)",
+   "limit": "≤ 60/s; pitch frames 444 (397 voiced)",
    "ok": true
   },
   {
@@ -5572,9 +6020,9 @@
   {
    "area": "browser",
    "name": "Edge: renderer killed 3 s into a take → recovered from OPFS",
-   "value": 3.0186,
+   "value": 3,
    "unit": "s",
-   "limit": "≥ 2.57 s (meters said 3.07 s), not complete; found after 0.1 s",
+   "limit": "≥ 2.54 s (meters said 3.04 s), not complete; found after 4.4 s",
    "ok": true
   },
   {
@@ -5582,7 +6030,7 @@
    "name": "Edge: recovered take against the fake microphone",
    "value": 1,
    "unit": "corr.",
-   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.99994) ",
+   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.99987) ",
    "ok": true
   },
   {
@@ -5620,10 +6068,10 @@
   {
    "area": "browser",
    "name": "Edge, SharedArrayBuffer ring: take against the fake microphone",
-   "value": 1,
+   "value": 0.98381,
    "unit": "corr.",
-   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.99958) ",
-   "ok": true
+   "limit": "≥ 0.99, worst quarter ≥ 0.98 (0.81333) first bad quarter at 0.00 s, shifted 909 samples",
+   "ok": false
   },
   {
    "area": "browser",
@@ -5638,15 +6086,15 @@
    "name": "ui-edit: incremental preview laid over the copy = a full preview of the same edits (6 steps, largest sample difference)",
    "value": 0,
    "unit": "",
-   "limit": "≤ 1e-6; one note +30 ct: whole 55 ms, Δ 0.0e+0; a second note: incremental 13 ms, Δ 0.0e+0; the first again: incremental 10 ms, Δ 0.0e+0; a level edit: incremental 6 ms, Δ 0.0e+0; a region (whole take again): whole 19 ms, Δ 0.0e+0; a note after the region: incremental 7 ms, Δ 0.0e+0",
+   "limit": "≤ 1e-6; one note +30 ct: whole 150 ms, Δ 0.0e+0; a second note: incremental 67 ms, Δ 0.0e+0; the first again: incremental 50 ms, Δ 0.0e+0; a level edit: incremental 17 ms, Δ 0.0e+0; a region (whole take again): whole 108 ms, Δ 0.0e+0; a note after the region: incremental 19 ms, Δ 0.0e+0",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit: incremental preview of a one-note change (slowest of the incremental steps, Node)",
-   "value": 13.32,
+   "value": 67.163,
    "unit": "ms",
-   "limit": "< a whole-take preview (30 ms for 12.8 s)",
+   "limit": "< a whole-take preview (118 ms for 12.8 s)",
    "ok": true
   },
   {
@@ -5667,6 +6115,38 @@
   },
   {
    "area": "browser",
+   "name": "ui-edit: \"you hear\": original, untouched, being computed, quick, final, failed — on A and on B",
+   "value": "6/6",
+   "unit": "",
+   "limit": "all",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: why this take: best, kept to save a cut, near, patched; by hand; nothing chosen",
+   "value": "best steady near patched near",
+   "unit": "",
+   "limit": "best steady near patched near; by hand: best hand near hand near; no comp: whole whole whole whole whole; gains pitch, patch B",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: open suggestions: every one in one group; only where the take is heard",
+   "value": "7 / 4",
+   "unit": "",
+   "limit": "7 / 4; clear 4, small 3, for the ear 0",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit: changes: every corrected note a row, with where it comes from; the pitch nearer to the note after than before",
+   "value": 5,
+   "unit": "rows",
+   "limit": "≥ 2; sources hand sugg sugg sugg sugg; 27→2 ct, 30→-1 ct",
+   "ok": true
+  },
+  {
+   "area": "browser",
    "name": "ui-edit: comp: a phrase taken from another take; its border dragged",
    "value": "A:0-3 B:3-6 A:6-10",
    "unit": "",
@@ -5678,23 +6158,39 @@
    "name": "ui-edit Edge: studio in memory: 3 tracks, 3 of 4 takes analysed by the analysis worker first",
    "value": 3,
    "unit": "takes",
-   "limit": "3; notes 10/10/10, suggestions 7/8/6; 1.8 s ",
+   "limit": "3; notes 10/10/10, suggestions 7/8/6; 5.7 s ",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit Edge: Edycja opens: the roll drawn, the notes counted",
-   "value": 0.312,
+   "value": 1,
    "unit": "s",
-   "limit": "≤ 5 s; 10 notes, 3 frames",
+   "limit": "≤ 5 s; 10 notes, 2 frames",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: left while a take is analysed and opened again: it goes on where it was",
+   "value": "5 % → 55 %",
+   "unit": "",
+   "limit": "not back to the start; \"Analysing the take: tracing the pitch (5 %) · 0:01\" → \"Analysing the take: measuring the sound (55 %) · 0:02\"",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit Edge: a take not analysed yet: analysed when the editor asks, progress shown per stage",
-   "value": 5,
+   "value": 0,
    "unit": "stages seen",
-   "limit": "≥ 2 (decoded → pitch model → pitch traced → notes found → saving); then 24 notes in 0.9 s",
+   "limit": "≥ 2 (); then 24 notes in 3.3 s",
+   "ok": false
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: the overview first: takes measured, the choice open, corrections open, nothing to compute",
+   "value": "done open open later",
+   "unit": "",
+   "limit": "done open open later; heard: untouched — \"You hear: Take 1, the original recording. Nothing is corrected in it yet, so A and B sound the same.Other voic\"",
    "ok": true
   },
   {
@@ -5750,23 +6246,31 @@
    "name": "ui-edit Edge: pitch tool with Alt: free, no snap",
    "value": 37,
    "unit": "ct",
-   "limit": "37 ± 5.3 (one pixel = 5.1 ct); canvas top 128.6875→128.6875, view top 7960.71→7960.71",
+   "limit": "37 ± 5.3 (one pixel = 5.1 ct); canvas top 173.078125→173.078125, view top 8071.83→8071.83",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit Edge: instant preview (tier A) of the last one-note change, in the render worker",
-   "value": 15,
+   "value": 19,
    "unit": "ms",
-   "limit": "≤ 100 ms and incremental (\"changed notes only, 15 ms\")",
+   "limit": "≤ 100 ms and incremental (\"changed notes only, 19 ms\")",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit Edge: final render (background, tier B: tier C not installed here)",
-   "value": 73,
+   "value": 857,
    "unit": "ms",
-   "limit": "≤ 5000 for 13 s (\"rendered with tier B in 73 ms\"); render panel: Instant previewchanged notes only, 15 msFinal renderrendered with tier B in 73 msRenderer per noteA: 2 notesTier C (neural)not installed or not allowed — tier B",
+   "limit": "≤ 5000 for 13 s (\"rendered with tier B in 857 ms\"); render panel: Instant previewchanged notes only, 19 msFinal renderrendered with tier B in 857 msRenderer per noteA: 2 notesTier C (neural)not installed or not allowed — tier ",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: \"you hear\" follows A/B: the final quality on B, the original on A",
+   "value": "final → original",
+   "unit": "",
+   "limit": "final → original",
    "ok": true
   },
   {
@@ -5774,7 +6278,7 @@
    "name": "ui-edit Edge: A/B: B pressed → the original at the output, sample for sample (largest difference over 2.1 s)",
    "value": "-Infinity",
    "unit": "dBFS",
-   "limit": "≤ −120 (exact); button \"B: corrected\" → aria-pressed true; 164352 samples recorded, peak 0.720; 0 swaps while recording; shift -142080; worst at -1.000 s, 0 samples differ from -1.000 s",
+   "limit": "≤ −120 (exact); \"A: originalB: corrected\" → side a; 164224 samples recorded, peak 0.720; 0 swaps while recording; shift -142080; worst at -1.000 s, 0 samples differ from -1.000 s",
    "ok": true
   },
   {
@@ -5782,13 +6286,13 @@
    "name": "ui-edit Edge: A/B: B again → the corrected take: differs inside the edited note, equal outside it",
    "value": "-22.4 / −∞",
    "unit": "dB rms inside / max outside",
-   "limit": "inside > −40, outside ≤ −120; 164224 samples, 0 swaps, shift -141696; matched loudness off for this one; outside: 0 samples differ, worst at -1.000 s",
+   "limit": "inside > −40, outside ≤ −120; 174848 samples, 0 swaps, shift -142080; matched loudness off for this one; outside: 0 samples differ, worst at -1.000 s",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-edit Edge: a preview arriving while playing: taken over on the same time line (unedited stretch across the swap)",
-   "value": -126.43,
+   "value": "−∞",
    "unit": "dBFS",
    "limit": "≤ −100 (a 12 ms crossfade of equal samples), ≥ 1 swap while recording (1); shift -142080",
    "ok": true
@@ -5835,6 +6339,46 @@
   },
   {
    "area": "browser",
+   "name": "ui-edit Edge: under every phrase: why this take plays it",
+   "value": 1,
+   "unit": "phrases",
+   "limit": "= 1, each with a reason (near); \"Take 1 plays, but Take 2 is almost as good: listen to both.\"",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: a phrase in one take alone: it plays, the line says so, it ends by itself and the whole voice is back",
+   "value": "played / ended",
+   "unit": "",
+   "limit": "played / ended",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: \"accept the clear corrections\": in every take the comp plays, then all of it in final quality",
+   "value": "0/0 → 4/1",
+   "unit": "accepted per take",
+   "limit": "more in both; \"Accept 5 clear correctionsWorking…DoneFa\"; steps done done done done; sound final final",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: one \"Undo\" takes them back in every take",
+   "value": "back",
+   "unit": "",
+   "limit": "as before",
+   "ok": true
+  },
+  {
+   "area": "browser",
+   "name": "ui-edit Edge: changes: a row per correction, before → after; A and B play the place; one taken back",
+   "value": 4,
+   "unit": "rows",
+   "limit": "≥ 1; \"Note · 0:01.7Pitch: +28 ct → 0 ctsuggestion28 ct sharpAB\"; A true, B true, one less true",
+   "ok": true
+  },
+  {
+   "area": "browser",
    "name": "ui-edit Edge: \"Fit to the guide\": the double warped onto the lead (withWarp), undoable",
    "value": "kept",
    "unit": "warp points",
@@ -5846,7 +6390,7 @@
    "name": "ui-edit Edge: undo survives leaving the editor (history kept with the take)",
    "value": "yes",
    "unit": "",
-   "limit": "undo enabled after the reload and it works (2 → 1 edited notes)",
+   "limit": "undo enabled after the reload and it works (3 → 4 edited notes)",
    "ok": true
   },
   {
@@ -5860,9 +6404,9 @@
   {
    "area": "browser",
    "name": "ui-edit Edge: phone (390 px): listen and accept, no tools, a calm note, no sideways scrolling",
-   "value": "1 tab, tools hidden",
+   "value": "2 tabs, tools hidden",
    "unit": "",
-   "limit": "1 tab, tools hidden, note shown, page 390 px ≤ 391, a suggestion accepted and saved (true)",
+   "limit": "2 tabs (overview, suggestions), tools hidden, note shown, page 390 px ≤ 391, a suggestion accepted and saved (true)",
    "ok": true
   },
   {
@@ -5870,7 +6414,7 @@
    "name": "ui-edit Edge: without write access: only the select tool, no accept buttons, a note says why",
    "value": "1 tool, 0 accept buttons",
    "unit": "",
-   "limit": "1, 0; \"Preview…You can listen and look; changes need write access to this studio.\"",
+   "limit": "1, 0; \"You can listen and look; changes need write access to this studio.\"",
    "ok": true
   },
   {
@@ -5878,7 +6422,7 @@
    "name": "ui-edit Edge: the editor in Polish",
    "value": "yes",
    "unit": "",
-   "limit": "Odtwórz, Pętla (OdtwórzB: poprawionePętlaZaznaczWysokośćDryfWibratoPrzejścieCzasPodzie)",
+   "limit": "Odtwórz, Pętla (OdtwórzA: oryginałB: poprawionePętlaZaznaczWysokośćDryfWibratoPrzejści)",
    "ok": true
   },
   {
@@ -5916,17 +6460,17 @@
   {
    "area": "browser",
    "name": "ui-mix: mix engine: first mix (every chain runs)",
-   "value": 1932.8,
+   "value": 7156.8,
    "unit": "ms",
    "limit": "≤ 3000 for 4 × 20 s",
-   "ok": true
+   "ok": false
   },
   {
    "area": "browser",
    "name": "ui-mix: mix engine: a fader and a pan moved — no chain runs again",
-   "value": 271.64,
+   "value": 1405.6,
    "unit": "ms",
-   "limit": "≤ first mix / 2 (1933 ms), 0 chains run",
+   "limit": "≤ first mix / 2 (7157 ms), 0 chains run",
    "ok": true
   },
   {
@@ -5958,7 +6502,7 @@
    "name": "ui-mix: demo as MP3 320 kbps (own encoder)",
    "value": 320.8,
    "unit": "kbps",
-   "limit": "320 ± 10 over the mix (22.02 s with the tails, 863 KiB); encoded in 423 ms",
+   "limit": "320 ± 10 over the mix (22.02 s with the tails, 863 KiB); encoded in 5957 ms",
    "ok": true
   },
   {
@@ -6046,13 +6590,13 @@
    "name": "ui-mix Edge: studio in memory: 4 tracks, 5 takes analysed by the analysis worker",
    "value": 5,
    "unit": "takes",
-   "limit": "5; notes 12/12/12/62/13; 2.9 s ",
+   "limit": "5; notes 12/12/12/62/13; 16.3 s ",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-mix Edge: first mix on the page (open → loudness shown)",
-   "value": 2.239,
+   "value": 9.467,
    "unit": "s",
    "limit": "≤ 20 s; -14 LUFS, -1.61 dBTP",
    "ok": true
@@ -6076,18 +6620,18 @@
   {
    "area": "browser",
    "name": "ui-mix Edge: play (a real tap): the mix plays, the bus meter moves",
-   "value": 0.88204,
+   "value": 0.85801,
    "unit": "level 0…1",
-   "limit": "> 0 while playing; time 0:00.7 / 0:18.0",
+   "limit": "> 0 while playing; time 0:01.1 / 0:18.0",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-mix Edge: a fader moved while playing (master): heard without stopping",
-   "value": 643,
+   "value": 3921,
    "unit": "ms",
    "limit": "≤ 1500 ms from the move to the new mix; -14.52 → -16.78 LUFS; still playing",
-   "ok": true
+   "ok": false
   },
   {
    "area": "browser",
@@ -6222,7 +6766,7 @@
    "name": "ui-mix Edge: publish to a Library: a recording with the whole and a stem per voice",
    "value": 5,
    "unit": "tracks",
-   "limit": "5 (Whole, Sopran, Alt, Bas, Beatbox); link #/workspace/library/library-ui/01a2ae46-0ad4-719c-b642-4063e5bd7f61",
+   "limit": "5 (Whole, Sopran, Alt, Bas, Beatbox); link #/workspace/library/library-ui/01a2b084-e9f0-7191-a5a3-b1b4ce3edd53",
    "ok": true
   },
   {
@@ -6350,7 +6894,7 @@
    "name": "ui-studio Edge: create: the session with its score, 6 tracks (a double guided by the soprano)",
    "value": "6 tracks",
    "unit": "",
-   "limit": "6 in 0.1 s; score cantorium-quartet.musicxml; double: {\"track\":\"01a2ae46-4ca7-7877-ba2e-683e66bbfd00\",\"tightness\":0.6,\"endings\":true,\"consonants\":true}",
+   "limit": "6 in 0.4 s; score cantorium-quartet.musicxml; double: {\"track\":\"01a2b086-0f03-7b28-a16c-041f4f0b7728\",\"tightness\":0.6,\"endings\":true,\"consonants\":true}",
    "ok": true
   },
   {
@@ -6374,15 +6918,15 @@
    "name": "ui-studio Edge: room tone before the first take: recorded and kept with the session",
    "value": "kept",
    "unit": "",
-   "limit": "kept in 5.3 s; the fake microphone sings, so the noise warning came (kept anyway)",
+   "limit": "kept in 9.9 s; the fake microphone sings, so the noise warning came (kept anyway)",
    "ok": true
   },
   {
    "area": "browser",
    "name": "ui-studio Edge: the input meter with the microphone open",
-   "value": -6.5,
+   "value": -5.6,
    "unit": "dBFS peak",
-   "limit": "a level shows (peak −6.5 · RMS −12.7 dBFS)",
+   "limit": "a level shows (peak −5.6 · RMS −12.5 dBFS)",
    "ok": true
   },
   {
@@ -6396,9 +6940,9 @@
   {
    "area": "browser",
    "name": "ui-studio Edge: a take of 4 s of music (stopped at session time ≥ 4 s), the count-in kept before 0",
-   "value": 4.8406,
+   "value": 5.1686,
    "unit": "s of music",
-   "limit": "≥ 4, ends where stopped (4.89 s ± 0.35); starts at -2.671 s (count-in −2.61 s − latency); 7.51 s in all; recording began 0.4 s after the tap",
+   "limit": "≥ 4, ends where stopped (5.01 s ± 0.35); starts at -2.671 s (count-in −2.61 s − latency); 7.84 s in all; recording began 0.9 s after the tap",
    "ok": true
   },
   {
@@ -6406,7 +6950,7 @@
    "name": "ui-studio Edge: the take appears in the soprano's lane",
    "value": "yes",
    "unit": "",
-   "limit": "saved and drawn 0.3 s after stop; after-take box “Take saved”",
+   "limit": "saved and drawn 1.6 s after stop; after-take box “Take saved”",
    "ok": true
   },
   {
@@ -6422,7 +6966,7 @@
    "name": "ui-studio Edge: the take: voice present, latency from the browser (not calibrated), bleed measured",
    "value": "-1.1 dBFS",
    "unit": "peak",
-   "limit": "peak > −40; latency 62.0 ms, calibrated false; bleed {\"correlation\":0.013859929583118862,\"removed\":false}; karaoke true",
+   "limit": "peak > −40; latency 62.0 ms, calibrated false; bleed {\"correlation\":0.010110346137667052,\"removed\":false}; karaoke true",
    "ok": true
   },
   {
@@ -6454,7 +6998,7 @@
    "name": "ui-studio Edge: devices: permission, input open, headphones, level check",
    "value": "ok/ok/ok/warn",
    "unit": "",
-   "limit": "ok/ok/ok/ok or warn; level advice “A little loud (peaks at −1.1 dBFS). Turn the input gain down by about 11 dB.” after 9.2 s",
+   "limit": "ok/ok/ok/ok or warn; level advice “A little loud (peaks at −1.1 dBFS). Turn the input gain down by about 11 dB.” after 9.0 s",
    "ok": true
   },
   {
@@ -6484,9 +7028,9 @@
   {
    "area": "browser",
    "name": "ui-studio Edge: practice: sing along with live scoring, nothing stored",
-   "value": "So far: 5 on pitch, 0 close, 31 off of 36 notes.",
+   "value": "So far: 3 on pitch, 1 close, 32 off of 36 notes.",
    "unit": "",
-   "limit": "a phrase scored while singing (Phrase 1: 5 of 36 notes on pitch · on average 104 cents low); takes 2 → 2 (unchanged)",
+   "limit": "a phrase scored while singing (Phrase 1: 3 of 36 notes on pitch · on average 149 cents low); takes 2 → 2 (unchanged)",
    "ok": true
   },
   {
@@ -6532,25 +7076,25 @@
   {
    "area": "perf",
    "name": "perf-edit: studio: 8 tracks × 5 min, one take analysed in the analysis worker",
-   "value": 5.1821,
+   "value": 32.189,
    "unit": "s",
-   "limit": "information (§10: a 3-minute take ≤ 15 s, so ≈ 25 s for 5 min); 244 notes, 60001 f0 frames, 154 suggestions; synth 3.2 s, saving 8 takes 14.3 s",
+   "limit": "information (§10: a 3-minute take ≤ 15 s, so ≈ 25 s for 5 min); 244 notes, 60001 f0 frames, 154 suggestions; synth 14.9 s, saving 8 takes 66.2 s",
    "ok": null
   },
   {
    "area": "perf",
    "name": "perf-edit: Edycja open with 8 analysed tracks",
-   "value": 2,
+   "value": 1.768,
    "unit": "s",
-   "limit": "information; 10 frames drawn, tiles painted/scaled 0/0",
+   "limit": "information; 7 frames drawn, tiles painted/scaled 1/0",
    "ok": null
   },
   {
    "area": "perf",
    "name": "perf-edit: idle frame interval (the machine with the other checks running)",
-   "value": 16.8,
+   "value": 33.4,
    "unit": "ms p95",
-   "limit": "information; p50 16.7 ms, max 16.8 ms over 91 frames; 16 logical CPUs",
+   "limit": "information; p50 16.7 ms, max 50.1 ms over 81 frames; 16 logical CPUs",
    "ok": null
   },
   {
@@ -6564,7 +7108,7 @@
   {
    "area": "perf",
    "name": "perf-edit: the machine while measuring (this browser, the other agents' checks and everything else)",
-   "value": 85,
+   "value": 100,
    "unit": "% of the CPUs busy",
    "limit": "information; 16 logical CPUs — the frame times below are measured under this load",
    "ok": null
@@ -6572,25 +7116,25 @@
   {
    "area": "perf",
    "name": "perf-edit: scrolling and zooming 8 × 5 min (one wheel event per frame): frame time",
-   "value": 33.4,
+   "value": 50,
    "unit": "ms p95",
-   "limit": "≤ 16.7; p50 16.7 ms, 52 of 372 frames over 25 ms; this browser's floor (a bare canvas of the roll's size filled every frame) p50 16.7 / p95 16.8 ms",
+   "limit": "≤ 16.7; p50 16.7 ms, 84 of 372 frames over 25 ms; this browser's floor (a bare canvas of the roll's size filled every frame) p50 16.7 / p95 16.7 ms",
    "ok": false
   },
   {
    "area": "perf",
    "name": "perf-edit: the same: the editor's main-thread work per frame (event, roll draw, layout and paint on the page's thread)",
-   "value": 27.6,
+   "value": 53.2,
    "unit": "ms p95",
-   "limit": "≤ 16.7; p50 7.8 ms, max 60.3 ms over 372 frames (372 events)",
+   "limit": "≤ 16.7; p50 12.1 ms, max 123.5 ms over 372 frames (372 events)",
    "ok": false
   },
   {
    "area": "perf",
    "name": "perf-edit: the same: the roll's own draw (tiles of the 7 dimmed tracks + the selected one live)",
-   "value": 13.3,
+   "value": 33.7,
    "unit": "ms p95",
-   "limit": "information; p50 2.4 ms, max 34.7 ms over 231 draws",
+   "limit": "information; p50 2.7 ms, max 95.3 ms over 226 draws",
    "ok": null
   },
   {
@@ -6598,15 +7142,15 @@
    "name": "perf-edit: the same by gesture: frame time p50/p95 ms",
    "value": 6,
    "unit": "gestures",
-   "limit": "information; zoom in 33.3/50.0 (work 60.3, draw 34.7, 10 tiles painted); scroll 16.7/33.3 (work 20.3, draw 10.4, 22 tiles painted); zoom 16.7/33.4 (work 32.6, draw 15.5, 46 tiles painted); pitch scroll 16.7/16.8 (work 20.9, draw 6.2, 4 tiles painted); pitch zoom 16.7/33.4 (work 28.7, draw 14.8, 32 tiles painted); scroll back 16.7/16.8 (work 23.3, draw 6.7, 18 tiles painted)",
+   "limit": "information; zoom in 50.0/116.7 (work 123.5, draw 95.3, 10 tiles painted); scroll 16.7/33.4 (work 41.5, draw 16.8, 22 tiles painted); zoom 33.3/66.7 (work 57.6, draw 36.1, 46 tiles painted); pitch scroll 16.7/50.0 (work 50.3, draw 17.4, 3 tiles painted); pitch zoom 16.7/49.9 (work 49.3, draw 32.7, 32 tiles painted); scroll back 16.7/16.8 (work 34.3, draw 12.9, 17 tiles painted)",
    "ok": null
   },
   {
    "area": "perf",
    "name": "perf-edit: real wheel input (CDP, scroll and Ctrl-zoom alternating): frame interval",
-   "value": 49.9,
+   "value": 50,
    "unit": "ms p95",
-   "limit": "information; p50 16.7 ms, max 50.1 ms over 132 frames",
+   "limit": "information; p50 16.7 ms, max 233.3 ms over 110 frames",
    "ok": null
   },
   {

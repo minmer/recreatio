@@ -758,6 +758,41 @@ void main() {
 }
 `;
 
+/**
+ * 2026-12-26 — THE KNOWLEDGE CIRCLE on a won tower's top (`m3Circle.ts`): a pie from the top clockwise. aRing: (where the green ends,
+ * where the orange ends — shares of a turn, 1: one colour only, 0 … 1 how much it is dimmed); a thin line of the stone between two parts.
+ */
+export const KNOW_FS = /* glsl */ `
+${LIGHT}
+uniform vec3 uFirm;
+uniform vec3 uDue;
+uniform vec3 uNone;
+uniform vec3 uLine;
+uniform float uLineW;
+varying vec2 vP;
+varying vec4 vRing;
+varying vec3 vBand;
+varying vec3 vW;
+float cut(float t, float at, float r, float w) {
+  float d = abs(t - at);
+  d = min(d, 1.0 - d) * 6.2831853 * r;
+  return 1.0 - smoothstep(uLineW * 0.5, uLineW * 0.5 + w, d);
+}
+void main() {
+  float r = length(vP), t = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0), w = fwidth(r) * 1.2;
+  vec3 col = t < vRing.x ? uFirm : t < vRing.y ? uDue : uNone;
+  if (vRing.z < 0.5) {
+    float k = cut(t, 0.0, r, w);
+    if (vRing.x > 0.0001) k = max(k, cut(t, vRing.x, r, w));
+    if (vRing.y < 0.9999) k = max(k, cut(t, vRing.y, r, w));
+    col = mix(col, uLine, k);
+  }
+  col = mix(col, uLine, clamp(vRing.w, 0.0, 1.0) * 0.6);
+  vec3 c = col * (uSkyCol + uSunCol * 0.75);
+  gl_FragColor = vec4(fogged(c, vW), 1.0);
+}
+`;
+
 /* -- Blob shadows and halos ------------------------------------------------------------------------------------------------------- */
 
 export const BLOB_VS = /* glsl */ `

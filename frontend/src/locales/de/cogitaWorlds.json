@@ -1,0 +1,61 @@
+{
+  "import": {
+    "binds": {
+      "one": "„@@{handle}“: {count} Bezug bindet (z. B. {where}: {ref}) — wer hier lernt, braucht zuerst diesen Turm in der anderen Welt. War er nur zum Weiterlesen gedacht, entferne ihn; dafür ist ein Feld mit \"external\": true ohne \"prerequisite\" da.",
+      "other": "„@@{handle}“: {count} Bezüge binden (z. B. {where}: {ref}) — wer hier lernt, braucht zuerst diese Türme in der anderen Welt. Was nur zum Weiterlesen gedacht war, entferne; dafür ist ein Feld mit \"external\": true ohne \"prerequisite\" da."
+    },
+    "proves": {
+      "one": "„@@{handle}“: {count} Bezug in \"covers\" (z. B. {where}: {ref}) — eine richtige Antwort hier zählt auch für diese Frage in der anderen Welt.",
+      "other": "„@@{handle}“: {count} Bezüge in \"covers\" (z. B. {where}: {ref}) — eine richtige Antwort hier zählt auch für diese Fragen in der anderen Welt."
+    },
+    "down": "{where}: „{ref}“ — ein Feld mit \"prerequisite\": \"down\" kann nicht in eine andere Welt zeigen: sonst bestimmte diese Welt, was die andere voraussetzt. Sag es dort: in dem Turm, der auf diesem aufbaut, mit einem Feld \"prerequisite\": \"up\"."
+  },
+  "check": {
+    "missing": {
+      "tower": "{name} braucht „{ref}“, aber die Welt „{world}“ hat keinen Turm mit diesem Namen.",
+      "world": "{name} braucht „{ref}“, aber diese Welt kennt keine andere Welt namens „@@{handle}“.",
+      "covers": "{name}: \"covers\" nennt „{ref}“, das es in der Welt „{world}“ nicht gibt.",
+      "fix": "Berichtige den Namen oder entferne den Bezug: bis dahin hält er niemanden auf und beweist nichts."
+    },
+    "loop": {
+      "message": "{name} braucht „{ref}“ in der Welt „{world}“, und dieser Turm braucht über einige Schritte wieder {name}.",
+      "fix": "Entferne eine der Voraussetzungen. Bis dahin hält keine von ihnen jemanden auf."
+    },
+    "hidden": {
+      "message": {
+        "one": "Diese Welt kann jeder lesen, die Welt „{world}“, die sie braucht, aber nicht ({count} Bezug). Wer sie nicht lesen kann, sieht von dieser Voraussetzung nichts und wird von ihr nicht aufgehalten; ihr Name steht aber in den öffentlichen Daten dieser Welt.",
+        "other": "Diese Welt kann jeder lesen, die Welt „{world}“, die sie braucht, aber nicht ({count} Bezüge). Wer sie nicht lesen kann, sieht von diesen Voraussetzungen nichts und wird von ihnen nicht aufgehalten; ihr Name steht aber in den öffentlichen Daten dieser Welt."
+      },
+      "fix": "Öffne auch die andere Welt für alle, oder entferne die Bezüge."
+    },
+    "need": {
+      "message": {
+        "one": "{count} Ding in dieser Welt braucht etwas aus der Welt „{world}“ (z. B. {name}: „{ref}“).",
+        "other": "{count} Dinge in dieser Welt brauchen etwas aus der Welt „{world}“ (z. B. {name}: „{ref}“)."
+      },
+      "fix": "Ist das so gemeint, ist nichts zu tun. Ein Bezug, der nur zum Weiterlesen einlädt, gehört in ein Feld ohne \"prerequisite\"."
+    }
+  },
+  "needs": {
+    "label": "Was aus anderen Welten nötig ist",
+    "have": {
+      "one": "<b>{world}</b>: Du hast dort {have} von {count} Turm.",
+      "other": "<b>{world}</b>: Du hast dort {have} von {count} Türmen."
+    },
+    "none": {
+      "one": "<b>{world}</b>: Du hast dort den {count} Turm noch nicht.",
+      "other": "<b>{world}</b>: Du hast dort noch keinen der {count} Türme."
+    },
+    "has": "<b>{name}</b> — diesen Turm brauchst du, und du hast ihn.",
+    "lacks": "<b>{name}</b> — diesen Turm brauchst du, und du hast ihn noch nicht: Geh hin und gewinne ihn.",
+    "unknown": "<b>{name}</b> — diesen Turm brauchst du; ob du ihn hast, wird noch nachgesehen.",
+    "some": {
+      "has": "Du brauchst dort etwas, und du hast es.",
+      "lacks": "Du brauchst dort etwas, das du noch nicht hast: Geh hin und gewinne es.",
+      "unknown": "Du brauchst dort etwas; ob du es hast, wird noch nachgesehen."
+    },
+    "first": "Zuerst in der Welt „{world}“: {names}",
+    "firstSome": "Zuerst etwas in der Welt „{world}“",
+    "person": "Bevor ich dir meine Geschichte erzählen kann, brauchst du etwas aus einer anderen Welt."
+  }
+}

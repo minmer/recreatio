@@ -398,7 +398,7 @@ const dotsMatch = (w) => w.scene.lanes.every((l) => {
   const lines = L.linesOf(world, made.input.flows);
   const st = (lv) => S.stateOf(world, lines, F.fakeLearner({ levels: lv }), { levels: 3, knownShare: 1, openAt: 2 });
   const half = st({ A: 2 });
-  check('passable: A at level 2 of 3 (its paths open from level 2) is not conquered, but passable', [half.places.get('A').conquered, half.places.get('A').passable, st({ A: 1 }).places.get('A').passable], [false, true, false]);
+  check('passable: A at level 2 of 3 (its paths open from level 2) is won and passable — one thing (2026-12-26); at level 1 neither', [half, st({ A: 1 })].map((s) => [s.places.get('A').conquered, s.places.get('A').passable]), [[true, true], [false, false]]);
   check('passable: the towers that need A treat it as done — B can be tried, no disc for A, A not in the order', [R.runGate(half.ctx, 'B', R.levelOf([], R.defaultRules(3), 3), 3).kind, half.conquestOrder('Z').includes('A')], ['ready', false]);
   check('passable: the way to B does not send the learner back to finish A (only what the branch itself needs: K)', P.plan(half, 'B').places, ['K', 'B']);
   check('passable: without openAt only the full conquest counts', S.stateOf(world, lines, F.fakeLearner({ levels: { A: 2 } }), { levels: 3, knownShare: 1 }).places.get('A').passable, false);

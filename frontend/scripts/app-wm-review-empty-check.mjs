@@ -1,10 +1,10 @@
 /**
  * 2026-12-19 — „POWTÓRZ (13)" ASKED NOTHING (owner, Gospels world): the tower panel offered a review of due cards, the run ended at
  * once with „0 cards, all at 100 %" while its own level line said „due 4". DB-free reproduction and regression check:
- *   1. the cause: the map conquers a tower by the world model (evidence, credits, runs — `learner.level`), the run's scope
- *      (`reviewScopeFor` → `scopeFromRuns`) by stored runs only — every answered card of a tower conquered by evidence was
- *      `blocked` in `revision.ts` and the run asked nothing. With the map's state as the scope (what `WorldLandscape.startCards`
- *      now passes) the run asks exactly the due units.
+ *   1. the cause: the map conquered a tower by the world model, the run's scope counted stored runs only — every answered card of a
+ *      tower without a stored run was `blocked` in `revision.ts` and the run asked nothing. With the map's state as the scope (what
+ *      `WorldLandscape.startCards` passes) the run asks exactly the due units. 2026-12-26 — the second truth is gone: `reviewScopeFor`
+ *      reads the same world model (`learnerTowers.ts`, checked in app-wm-measure-check and here).
  *   2. the button count = what the run asks: a variant group counts once (`dueCount`), implied-known cards are not counted
  *      (`dueOf` uses the run's rule).
  *   3. a run that asks nothing although cards wait says why (`emptyReason`), never „all at 100 %".
@@ -30,7 +30,7 @@ export { linesOf } from '${app}cogita/worldmap/wmLines';
 export { stateOf, reviewable } from '${app}cogita/worldmap/wmState';
 export { dueOf, dueCount } from '${app}cogita/worldmap/wmViews';
 export { fakeLearner } from '${app}cogita/worldmap/wmFixtures';
-export { scopeFromRuns } from '${app}cogita/worldmap/wmReview';
+export { learnerTowers } from '${app}cogita/worldmap/learnerTowers';
 `);
 await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
@@ -101,14 +101,21 @@ function runReview(w, keys, scope) {
   const due = M.dueOf(w.state, 'A');
   check('map: A conquered by the model (no stored run)', w.state.places.get('A').conquered, true);
   check('map: „Powtórz (N)" offers the 4 due cards of A', [due.length, M.dueCount(w.state, 'A')], [4, 4]);
-  /* The scope the run used before: stored runs only — none, so A is not conquered there. */
-  const runsOnly = M.scopeFromRuns({ cardPlaces: w.world.cardPlaces, places: [...w.world.places.keys()] }, [], { levels: LEVELS, rules: [] });
+  /* The scope the run used before: stored runs only — none, so nothing is conquered there. */
+  const scopeOf = (won) => ({ world: { cardPlaces: w.world.cardPlaces }, settings: { levels: LEVELS }, places: new Map([...w.world.places.keys()].map((p) => [p, { conquered: won(p) }])) });
+  const runsOnly = scopeOf(() => false);
   const before = runReview(w, due, runsOnly);
   check('reproduction: with the runs-only scope the run asks 0 cards (the owner\'s screen)', [before.first, before.asked.length], [null, 0]);
   check('reproduction: … and says why instead of „all at 100 %"', before.empty, 'notReviewable');
   const after = runReview(w, due, w.state);
   check('fix: with the map\'s scope the run asks every due card', [after.first !== null, [...new Set(after.asked)].sort()], [true, A_KEYS]);
   check('fix: a run that asks is never „empty"', after.empty, null);
+  /* The scope without the map (home, reminder): the model over the learner's answers — here won before the day of the change. */
+  const answers = new Map(A_KEYS.map((k, i) => [`a${i}`, { key: k, at: NOW - 40 * DAY, correctness: 1, via: 'rev' }]));
+  const eff = { levels: LEVELS, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], knownShare: 1, openAt: 1 };
+  const towers = M.learnerTowers({ docs: () => [] }, { world: w.world, lines: M.linesOf(w.world, []) }, w.cards, { progress: { answers, values: {} } }, eff, NOW).towers;
+  const home = runReview(w, due, scopeOf((p) => towers.get(p)?.conquered === true));
+  check('fix: without the map (home, reminder) the same towers → the same cards', [towers.get('A').conquered, towers.get('B').conquered, [...new Set(home.asked)].sort()], [true, false, A_KEYS]);
 }
 
 /* == 2. The count is what the run asks ========================================================================================= */

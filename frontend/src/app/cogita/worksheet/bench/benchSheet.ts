@@ -242,13 +242,13 @@ export type HelpStep = 'place' | 'find' | 'hint' | 'show';
 export const HELP_STEPS: readonly HelpStep[] = ['place', 'find', 'hint', 'show'];
 
 /**
- * THE STEPS OF HELP OF A TASK, in the bench's order (`defaults.help`): a task done alone has the place only; a step that has nothing to
- * offer here is left out (no Find tool, no hint/method/tower/way, no solution).
+ * THE STEPS OF HELP OF A TASK, in the bench's order (`defaults.help`); a step that has nothing to offer here is left out (no Find tool, no
+ * hint/method/tower/way, no solution). 2026-12-26 — every task has them: `alone` no longer takes help away (what was asked for shows in the
+ * level of the task, `taskLevels.ts`).
  */
-export function helpSteps(order: readonly string[], task: WsTask, has: { readonly find: boolean; readonly hint: boolean; readonly show: boolean }): HelpStep[] {
+export function helpSteps(order: readonly string[], _task: WsTask, has: { readonly find: boolean; readonly hint: boolean; readonly show: boolean }): HelpStep[] {
   const steps = order.filter((s): s is HelpStep => (HELP_STEPS as readonly string[]).includes(s));
   const known = steps.length === 0 ? [...HELP_STEPS] : steps;
-  if (task.alone === true) return known.filter((s) => s === 'place');
   return known.filter((s) => s === 'place' || (s === 'find' && has.find) || (s === 'hint' && has.hint) || (s === 'show' && has.show));
 }
 

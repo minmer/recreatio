@@ -325,19 +325,20 @@ for (const NP of [86, 600]) {
     'cogitaRegions.hint.lose.repeat': (v) => `Repeat ${v.count} questions`
   };
   const t = (k, v) => dict[k](v ?? {});
-  const tower = (until, held, groups, fresh, faded = false) => ({ conquered: true, faded, validUntil: until, heldSince: held, groups, fresh });
+  const tower = (fallsAt, groups, firm, warns) => ({ conquered: true, faded: false, warns, fallsAt, groups, circle: { firm, due: groups - firm, unknown: 0 } });
   const towers = new Map([
-    ['fading', tower(now + 3.2 * DAY, now - 30 * DAY, 6, 2, true)],
-    ['soon', tower(now + 0.4 * DAY, now - 30 * DAY, 3, 2)],
-    ['steady', tower(now + 60 * DAY, now - 1 * DAY, 5, 5)],
-    ['dropped', tower(null, null, 4, 0, true)]
+    ['fading', tower(now + 3.2 * DAY, 6, 2, true)],
+    ['soon', tower(now + 0.4 * DAY, 3, 2, true)],
+    ['steady', tower(now + 60 * DAY, 5, 5, false)],
+    ['dropped', { ...tower(null, 4, 0, false), conquered: false, faded: true }]
   ]);
-  const line = (ids, one) => Tip.loseText(Tip.loseItems(ids, (id) => towers.get(id), now), now, t, one);
-  check('10b: a fading tower — time left and the questions that keep it', line(['fading'], true) === '3 days left · Repeat 4 questions to keep it', line(['fading'], true));
+  const line = (ids, one) => Tip.loseText(Tip.loseItems(ids, (id) => towers.get(id)), now, t, one);
+  check('10b: a tower that warns — time left and the questions that keep it', line(['fading'], true) === '3 days left · Repeat 4 questions to keep it', line(['fading'], true));
   check('10b: under a day — "today"', line(['soon'], true) === 'today · Repeat 1 questions to keep it', line(['soon'], true));
-  check('10b: a tower that is not fading — no line', line(['steady'], true) === null);
-  check('10b: no deadline left (already dropped) — only the action', line(['dropped'], true) === 'Repeat 4 questions to keep it', line(['dropped'], true));
-  check('10b: an area — how many fade, the nearest, the questions', line(['fading', 'soon', 'steady'], false) === '2 towers fading · nearest today · Repeat 5 questions', line(['fading', 'soon', 'steady'], false));
+  check('10b: a tower that does not warn — no line', line(['steady'], true) === null);
+  check('10b: a tower that has already fallen loses nothing any more — no line', line(['dropped'], true) === null, line(['dropped'], true));
+  check('10b: the deadline just passed (the model has not looked again yet) — only the action', Tip.loseText([{ until: now - 1, due: 4 }], now, t, true) === 'Repeat 4 questions to keep it');
+  check('10b: an area — how many warn, the nearest, the questions', line(['fading', 'soon', 'steady'], false) === '2 towers fading · nearest today · Repeat 5 questions', line(['fading', 'soon', 'steady'], false));
 }
 
 /* 8 — the tour's seen mark: once per world per device, also when localStorage is full. */

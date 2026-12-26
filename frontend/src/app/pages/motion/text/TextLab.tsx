@@ -400,7 +400,7 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
     return (
       <li key={l.id} className="tx-link" data-tx-linkrow={l.id}>
         <button type="button" className="tx-link-words" onClick={() => flashOf([l.a, l.b])}>
-          <span className="tx-num">{l.n}</span><span>{excerpt(a)} ↔ {excerpt(b)}</span>
+          <span className="tx-num">{l.n}</span><span>{run.carrier(l) === null ? `${excerpt(a)} ↔ ${excerpt(b)}` : run.carrier(l) === l.b ? t('textLab.restsOn', { a: excerpt(a), b: excerpt(b) }) : t('textLab.restsOn', { a: excerpt(b), b: excerpt(a) })}</span>
           <small>{linkOf(l.kind)?.label}{counts(l.kind) ? ` · ${t('textLab.shared', { count: run.sharedOf(l.id) })}` : ''}{run.flagged(l.id) ? ` · ${linkOf(l.kind)?.noShared}` : ''}</small>
         </button>
         {!locked && <button type="button" className="sc-insp-close" aria-label={t('textLab.unlink', { n: l.n })} onClick={() => run.unlink(l.id)}>×</button>}

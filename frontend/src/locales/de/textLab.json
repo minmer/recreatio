@@ -26,6 +26,7 @@
     "overlap": "„overlap“ ist true (Stücke verschiedener Kategorien dürfen übereinander liegen) oder false",
     "options": "„options“ nennt die angebotenen Werkzeuge je Art von Ding: {things}",
     "optionsOf": "options: keine Art von Ding „{thing}“ — bekannt: {things}",
+    "mutual": "„{id}“: „mutual“ ist true (die Verbindung gilt in beide Richtungen und hat keinen Pfeil) oder false",
     "optionsList": "„{id}“: „options“ ist eine Liste von Werkzeugnamen",
     "words": "Ebene „{id}“: der Ausdruck geht nicht — {error}",
     "wordsReads": "Ebene „{id}“ liest „{name}“ — eine Ebene sieht ein Wort als „it“"
@@ -46,6 +47,7 @@
   "kinds": "Verbindungen",
   "layers": "Ebenen",
   "links": "Deine Verbindungen",
+  "restsOn": "„{a}“ stützt sich auf „{b}“",
   "unlink": "Verbindung {n} entfernen",
   "chosen": "Gewählter Abschnitt",
   "words": {

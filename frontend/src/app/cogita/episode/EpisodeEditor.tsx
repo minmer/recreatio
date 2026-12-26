@@ -1,5 +1,5 @@
 /**
- * 2026-12-11 — DER EDITOR EINES ODCINEK (Nauka → Więcej → Odcinki → „Edytuj", documentation/cogita-layers/DESIGN.md §2.3): wie die
+ * 2026-12-11 — DER EDITOR EINES ODCINEK (Nauka → Opowieści → „Edytuj", documentation/cogita-layers/DESIGN.md §2.3): wie die
  * anderen Editoren der Baza — Felder in Karten, Verweise mit `EntityPicker`, Speichern unten, das JSON zum Kopieren und Einfügen.
  * <code>
  *   Grunddaten     Name, Art (Ton / Film / Erzählung), Beschreibung, Türme

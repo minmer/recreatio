@@ -15,8 +15,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { loadLibraries, openLibraries, type OpenLibrary } from '../library/library';
-import { storeOf, type LibraryStore } from '../library/libraryStore';
+import { statementOf } from '../library/circles';
+import { loadLibraries, openedLibraryNames, openLibraries, type OpenLibrary } from '../library/library';
+import { asideStore, storeOf, wholeStore, type LibraryStore } from '../library/libraryStore';
 import type { From } from '../core/copies';
 import type { Me } from '../core/me';
 import { readSettings, type CogitaLibrary, type Source, type SourceRef } from './store';
@@ -35,26 +36,42 @@ export interface SourceState {
   readonly loading: boolean;
 }
 
+/**
+ * 2026-12-26 (documentation/COGITA-WORLDS.md, 4a) — WORAUS EINE BAZA SCHÖPFT, in der Reihenfolge: bei einer Ergänzung zuerst ihr Zuhause
+ * (`library/circles.ts`), nur geliehen (`Source.lent`: Rodzaje, Szablony, Grafiken …, und seine Einträge als Ziele eines Verweises), dann
+ * was die Einstellungen nennen. Was eine geliehene Baza wiedzy nennt, ist auch nur geliehen. Nennt die Ergänzung ihr Zuhause selbst als
+ * Quelle, gilt das (alles davon wird mitgelernt, wie bisher).
+ */
+export function drawnFrom(store: Pick<LibraryStore, 'libraryId' | 'all'>, lent = false): SourceRef[] {
+  const named = readSettings(store.all().find((e) => e.kind === 'settings')?.data).sources.map((s): SourceRef => (lent && s.kind === 'knowledge' ? { ...s, lent: true } : s));
+  const home = statementOf(store)?.wider[0];
+  return home === undefined || named.some((s) => s.id === home) ? named : [{ id: home, kind: 'knowledge', name: '', lent: true }, ...named];
+}
+
 /** Breit zuerst: erst die eigenen Quellen, dann deren. */
 export async function loadSources(lib: CogitaLibrary, open: OpenSource): Promise<{ loaded: Source[]; missing: SourceRef[] }> {
   const loaded: Source[] = [];
   const missing: SourceRef[] = [];
   const seen = new Set<string>([lib.libraryId]);
-  const queue: SourceRef[] = [...lib.settings().sources];
+  const queue: SourceRef[] = drawnFrom(lib.store);
   while (queue.length > 0 && loaded.length < MAX_SOURCES) {
     const ref = queue.shift()!;
     if (seen.has(ref.id)) continue;
     seen.add(ref.id);
     const store = await open(ref).catch(() => null);
     if (store === null) { missing.push(ref); continue; }
-    loaded.push({ store, kind: ref.kind, name: ref.name });
-    if (ref.kind === 'knowledge') queue.push(...readSettings(store.all().find((e) => e.kind === 'settings')?.data).sources);
+    loaded.push({ store, kind: ref.kind, name: ref.name || (openedLibraryNames().get(ref.id) ?? ''), ...(ref.lent === true ? { lent: true as const } : {}) });
+    if (ref.kind === 'knowledge') queue.push(...drawnFrom(store, ref.lent === true));
   }
   return { loaded, missing };
 }
 
-/** Mit dem Konto: was in der Liste meiner Bibliotheken steht (die Bereiche, deren Schlüssel ich halte), im Speicher des Tabs. */
-export function accountSources(me: Me): OpenSource {
+/**
+ * Mit dem Konto: was in der Liste meiner Bibliotheken steht (die Bereiche, deren Schlüssel ich halte), im Speicher des Tabs.
+ * 2026-12-26 — `aside`: für eine Baza, die nur zum Rechnen geöffnet ist (`worlds.ts` `openAside`): was der Tab schon ganz hat, von dort,
+ * alles andere in einem Speicher neben dem Tab, der mit ihr wieder geht.
+ */
+export function accountSources(me: Pick<Me, 'ring'>, aside = false): OpenSource {
   const rows = new Map<From, Promise<readonly OpenLibrary[]>>();
   const listed = (from: From): Promise<readonly OpenLibrary[]> => {
     let found = rows.get(from);
@@ -72,7 +89,7 @@ export function accountSources(me: Me): OpenSource {
     const kept = await listed('kept').catch(() => [] as readonly OpenLibrary[]);
     const row = kept.find((one) => one.libraryId === ref.id) ?? (await asked).find((one) => one.libraryId === ref.id);
     if (row === undefined) return null;
-    const store = storeOf(me.ring, row);
+    const store = aside ? wholeStore(row.libraryId) ?? asideStore(me.ring, row) : storeOf(me.ring, row);
     await store.ready();
     return store;
   };
@@ -84,7 +101,7 @@ export function accountSources(me: Me): OpenSource {
  * (vorher hiess ein Eintrag aus einer Quelle einen Augenblick lang „nie ma").
  */
 export function useSources(lib: CogitaLibrary | null, open: OpenSource | null): SourceState {
-  const key = lib === null ? '' : JSON.stringify(lib.settings().sources.map((s) => [s.id, s.kind]));
+  const key = lib === null ? '' : JSON.stringify(drawnFrom(lib.store).map((s) => [s.id, s.kind]));
   /* Ein Zeichen je Baza, Öffner und Liste der Quellen — geladen ist, was für dieses Zeichen fertig wurde. */
   const ticket = useMemo(() => ({ lib, open, key }), [lib, open, key]);
   const [state, setState] = useState<SourceState & { readonly for?: object }>({ missing: [], loading: false });

@@ -32,7 +32,7 @@ interface SermonsConfig {
 
 export const sermonsPart = definePart<SermonsConfig>({
   kind: 'sermons',
-  example: { title: 'Kazania', scriptorium: '<id-skryptorium-publicznego>', view: 'rok', kind: 'rekolekcje', audience: 'dorośli', topic: 'zaufanie', series: 'Ty mnie znasz' }, // i18n-ignore
+  example: { title: 'Kazania', scriptorium: '<id-skryptorium-publicznego>', view: 'rok', kind: 'rekolekcje', audience: 'dorośli', topic: 'zaufanie', series: 'Ty mnie znasz', lang: 'pl', strand: 'slowa-mszy' }, // i18n-ignore
   label: 'moduleContent.sermons.label',
   use: 'moduleContent.sermons.use',
   box: { colSpan: 6, rowSpan: 5 },

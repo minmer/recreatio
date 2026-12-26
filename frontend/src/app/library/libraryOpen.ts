@@ -31,7 +31,7 @@ import { libraryWhere, loadEntries, loadLibraries, loadOpen, loadPublicKeyAt, lo
 import { seatsToTry, unlockSeat } from '../seats/seatUnlock';
 import { fieldRefs, type LibEntry } from './libraryKinds';
 import { refsOf } from './refIndex';
-import { accountStore, libraryCacheOn, readOnlyStore, type LibraryStore } from './libraryStore';
+import { accountStore, libraryCacheOn, readOnlyStore, type Entry, type LibraryStore } from './libraryStore';
 import { TEXT_KINDS } from './sourceText';
 
 let reader: AreaReader | null = null;
@@ -63,6 +63,8 @@ export const pageKey = (areaId: string, epoch: number): Promise<Uint8Array | und
 const opened = new Map<string, Promise<LibraryStore | null>>();
 const ready = new Map<string, LibraryStore>();
 const pagePeers = (): LibraryStore[] => [...ready.values()];
+/** Die auf dem öffentlichen Weg gelesenen (jeder liest sie). */
+const openWay = new Set<string>();
 
 /**
  * 2026-12-10 — EIN PLAN VOR DEM ERSTEN ABGLEICH (eine Welt in Teilen, `cogita/worldScope.ts` `classPlan`): er darf den Speicher auf einen
@@ -107,6 +109,7 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
     /* schon da */
   } else if (first !== null) {
     open = true;
+    openWay.add(libraryId);
     let pending: OpenRead | null = first;
     store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids, kinds) => {
       if (pending !== null && since === null && ids === undefined && kinds === undefined) { const r = pending; pending = null; return r; }
@@ -164,6 +167,26 @@ async function seatRowOf(libraryId: string): Promise<{ token: string; row: Libra
     if (row !== null) return { token, row };
   }
   return null;
+}
+
+/**
+ * 2026-12-26 — NUR EINIGE ARTEN EINER BIBLIOTHEK, auf demselben Weg wie die Seite (öffentlich, Link, Platz), ohne sie zu laden oder für den
+ * Tab zu behalten: was eine Welt über sich sagt (`cogita/worlds/near.ts`), wenn niemand angemeldet ist. `null`: dieser Browser darf sie nicht lesen.
+ */
+export async function peekLibrary(libraryId: string, kinds: readonly string[], slot = ''): Promise<{ readonly entries: readonly Entry[]; readonly areaId: string; readonly open: boolean } | null> {
+  const here = ready.get(libraryId);
+  if (here?.loaded === true) return { entries: (await here.peek(kinds, slot)).entries, areaId: here.areaId, open: openWay.has(libraryId) };
+  const first = await loadOpen(libraryId, null, undefined, kinds).catch(() => null);
+  let store: LibraryStore;
+  if (first !== null) { openWay.add(libraryId); store = readOnlyStore({ libraryId, areaId: first.areaId }, () => Promise.resolve(first), keysOf, 'aside'); }
+  else {
+    const row = await memberRow(libraryId);
+    const seat = row === undefined ? await seatRowOf(libraryId) : null;
+    if (row !== undefined) store = readOnlyStore(row, (since, ids, only) => loadEntries(libraryId, since, ids, only), keysOf, 'aside');
+    else if (seat !== null) store = readOnlyStore(seat.row, (since, ids, only) => loadSeatEntries(seat.token, libraryId, since, ids, only), keysOf, 'aside');
+    else return null;
+  }
+  return { entries: (await store.peek(kinds, slot)).entries, areaId: store.areaId, open: first !== null };
 }
 
 /** Ziele, die schon gefragt wurden — eine Kennung wird nur einmal gesucht. */

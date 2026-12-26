@@ -20,9 +20,6 @@
       "one": "{count} tower is fading",
       "other": "{count} towers are fading"
     },
-    "check": "Check the region",
-    "checkTitle": "Check: {name}",
-    "checkNone": "Checking a region needs a learner (sign in).",
     "review": "Refresh what is fading",
     "reviewTitle": "Review: {name}",
     "reviewNone": "Nothing is fading here.",
@@ -59,7 +56,7 @@
     "choose": "Choose",
     "map": "Map",
     "stage": "Stage",
-    "stories": "Episodes",
+    "stories": "Stories",
     "lesson": "Lessons",
     "says": {
       "map": "What each tower needs, inside the region, and the crossings to its neighbours",
@@ -183,12 +180,12 @@
     "routes": "Through the region runs {list}.",
     "stage": "{pct}% of it belongs to the chosen stage.",
     "actReview": "Refresh what is fading",
-    "actCheck": "Check the region",
     "actEnter": "Go in",
     "ready": {
       "one": "{count} tower is ready for a challenge.",
       "other": "{count} towers are ready for a challenge."
-    }
+    },
+    "actConquer": "Conquer the whole region"
   },
   "route": {
     "play": "Play on my own",
@@ -396,7 +393,8 @@
     "region": "Here: something for you",
     "lab": "Here: something to discover",
     "story": "Here: a story for you",
-    "way": "Here: your way goes on"
+    "way": "Here: your way goes on",
+    "resumePath": "Here: go on with the path"
   },
   "find": {
     "open": "Search the map",
@@ -444,6 +442,17 @@
     "rest": {
       "one": "{count} more",
       "other": "{count} more"
-    }
+    },
+    "conquerWorld": "Conquer the whole world",
+    "conquerWorldSub": "its guardians come in groups"
+  },
+  "know": {
+    "firm": "{count} firm",
+    "due": "{count} to repeat",
+    "unknown": "{count} not known",
+    "levels": "Levels:",
+    "held": "{pct}% ✓",
+    "open": "{pct}% – not yet",
+    "sameFact": "{count} questions, {dots} dots: questions about the same fact share one dot."
   }
 }

@@ -264,17 +264,17 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   check('a flow without media renders (no error)', plain.startsWith('RENDER ERROR'), false);
   check('a flow without media and without episode: no stage, no toolbar, no karaoke, the slide text as before',
     [/cg-stage|data-story-|cg-karaoke/.test(plain), plain.includes('Klasa stoi w Jaskini Łokietka.')], [false, true]);
-  /* S15 — erklärt, aber ohne Datei: wie ohne Ton (keine Leiste, kein Mitlesen, kein Fehler); der Sprecher steht trotzdem da. */
+  /* S15 — erklärt, aber ohne Datei: wie ohne Ton (keine Leiste, kein Mitlesen, kein Fehler). 2026-12-26: `speaker` wird gelesen, aber nirgends gezeigt. */
   const declared = draw(flowOf('@l/f/sound'));
-  check('S15: audio declared without a file renders like a flow without audio (no toolbar, no karaoke, no problem note), the speaker still shown',
-    [/data-story-stage|cg-karaoke|data-story-problem/.test(declared), declared.includes('Klasa stoi w Jaskini Łokietka.'), declared.includes('data-story-speaker')], [false, true, true]);
+  check('S15: audio declared without a file renders like a flow without audio (no toolbar, no karaoke, no problem note), no line names the speaker',
+    [/data-story-stage|cg-karaoke|data-story-problem/.test(declared), declared.includes('Klasa stoi w Jaskini Łokietka.'), /data-story-speaker|cg-stage-speaker/.test(declared)], [false, true, false]);
   /* Die Datei angehängt (wie nach dem zweiten Import mit Dateien). */
   const mediaDoc = lib.docs('media').find((d) => d.data._ref === 'l/m/a1');
   mediaDoc.data.file = { file: 'plik-a1', type: 'audio', pieced: true, piece: 4194304, pieces: 1 };
   const sound = draw(flowOf('@l/f/sound'));
-  check('a flow with step audio: the toolbar (❚❚/▶, −10 s, the speed — no read | listen), karaoke spans instead of plain text, the speaker above the step',
-    [sound.includes('data-story-stage="listen"'), sound.includes('data-story-play'), sound.includes('data-story-back10'), sound.includes('data-story-speed'), /data-story-mode|Czytaj|Słuchaj/.test(sound), (sound.match(/data-karaoke-span="/g) ?? []).length, sound.includes('data-story-speaker'), sound.includes('Jan')],
-    [true, true, true, true, false, 2, true, true]);
+  check('a flow with step audio: the toolbar (❚❚/▶, −10 s, the speed — no read | listen), karaoke spans instead of plain text, no speaker above the step',
+    [sound.includes('data-story-stage="listen"'), sound.includes('data-story-play'), sound.includes('data-story-back10'), sound.includes('data-story-speed'), /data-story-mode|Czytaj|Słuchaj/.test(sound), (sound.match(/data-karaoke-span="/g) ?? []).length, /data-story-speaker|cg-stage-speaker/.test(sound), sound.includes('Jan')],
+    [true, true, true, true, false, 2, false, false]);
   /* 2026-12-24 (owner) — „Od początku" stands at the top: a round button in the header, no longer in „⋯"; the round › shows no number. */
   const head = sound.slice(sound.indexOf('<header class="cg-story-head"'), sound.indexOf('</header>'));
   const menu = head.indexOf('data-flow-menu');

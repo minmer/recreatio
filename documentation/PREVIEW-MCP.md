@@ -97,5 +97,5 @@ takes pasted JSON — it never loads a document from its address.
   fetched for `basePath`.
 - Headless Edge has no WebGPU here, so the labs' accelerated view is not shown; WebGL works.
 - Knowledge preview: references to works of a library (`@klucz-dzieła`) lead nowhere (the preview has no library) and
-  are summed up in one line; Python template nodes do not run (no Pyodide); the view is drawn as in Nauka → Wpisy,
+  are summed up in one line; Python template nodes do not run (no Pyodide); the view is drawn as in Wiedza → Wpisy,
   not inside the page module „Widok” (same view component, without the page frame).

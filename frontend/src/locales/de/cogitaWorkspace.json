@@ -282,15 +282,11 @@
   },
   "labNote": {
     "noGroup": "Die Laborfrage {name} gehört zu keiner Gruppe: eine richtige Antwort zählt nur für dieses Labor.",
-    "noGroupFix": "Gib ihr eine „group“ mit einer normalen Frage, wenn sie auch für einen Turm zählen soll.",
+    "noGroupFix": "Sieh zuerst nach, ob eine Fragengruppe der Welt passt, und nenne sie („group“): dann zählt die Antwort auch dort. Passt keine und ist die Sache das Lernen wert, bau ihren Turm. Sonst lass es so — sie zählt in diesem Labor.",
     "noBase": "Die Gruppe {group} der Laborfrage {name} hat keine normale Frage: eine richtige Antwort zählt nur für dieses Labor.",
-    "noBaseFix": "Füge der Gruppe eine normale Frage hinzu, wenn die Antwort auch für ihren Turm zählen soll."
+    "noBaseFix": "Sieh zuerst nach, ob eine andere Gruppe der Welt passt, oder gib dieser eine normale Frage in ihrem Turm: dann zählt die Antwort auch dort. Sonst lass es so — sie zählt in diesem Labor."
   },
   "check": {
-    "benchNoAlone": {
-      "message": "{doc}: keine Aufgabe wird allein gelöst („alone“: true) — meist zeigt die letzte, was man ohne Hilfe kann.",
-      "fix": "Markiere die letzte Aufgabe mit „alone“: true."
-    },
     "layUnknown": {
       "message": "{doc}: {at} legt Objekte aus, die die Werkbank nicht hat: {list}.",
       "fix": "Nimm die Namen aus „bench“.„objects“ oder die der Werkbänke ihrer Laborfragen."

@@ -75,6 +75,9 @@ where the footnote would stand: `[@ratzinger2007, s. 183; @kazanie-chleb]` gives
 "(zob. Chleb życia)" as a link. `[[these words|@key]]` links with your own words. A target the reader cannot open
 stays a footnote "[brak źródła]" in a citation, and "[odwołanie niedostępne]" (or just the words of a `[[…]]`)
 everywhere else — never its title or key.
+`[[Kock|map:51.6417,22.4417]]` and `[[Kock|map:@entry]]` (2026-12-26) are places: a quiet link with a small pin that opens a map
+(`placeLink.ts` reads the target, `ui/geo/PlaceLink.tsx` shows it; COGITA.md, "Story episodes on flows"). An entry named this way
+counts as a reference like `[[…|@entry]]`; print, LaTeX, search and word counts take only the words; an unreadable target leaves the words.
 
 **One reader for every text** (2026-10-22). The markup reader lives here and serves all three parts: the same parser
 (`libraryMarkup.ts`: `parseMarkup`, `parseInline`, `safeHref`) and the same drawing pieces (`markupView.tsx`:

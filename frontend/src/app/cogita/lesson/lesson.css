@@ -36,6 +36,7 @@
 .cg-lesson-slide { width: min(60rem, 100%); text-align: left; }
 .cg-lesson-options { display: grid; gap: var(--wk-space-2); margin: 0; padding-left: 2rem; text-align: left; font-size: var(--wk-text-lg); }
 .cg-lesson-options .is-off { opacity: 0.5; }
+.cg-lesson-options .is-none { list-style: none; color: var(--wk-ink-2); }
 .cg-lesson-student .cg-option.is-on { outline: 3px solid var(--wk-accent); }
 
 /* Das Menü der Karte (⚙), der Dialog einer Stunde oder Zadanie, die Liste der Zadania. */

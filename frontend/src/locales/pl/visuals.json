@@ -141,5 +141,20 @@
     "label": "Mapa",
     "noWebgl": "To urządzenie nie potrafi narysować mapy (brak WebGL albo jest wyłączony).",
     "noStyle": "Nie udało się wczytać mapy — sprawdź połączenie."
+  },
+  "place": {
+    "open": "Pokaż na mapie",
+    "trouble": "Mapa potrzebuje internetu i teraz nie może się w pełni wczytać.",
+    "warn": {
+      "comma": "Link do miejsca „map:{target}”: przecinek dziesiętny? Współrzędne mają kropkę, najpierw szerokość: „map:51.6417,22.4417”. Widać tylko słowa.",
+      "range": "Link do miejsca „map:{target}” nie wskazuje miejsca na Ziemi (najpierw szerokość −90…90, potem długość −180…180). Widać tylko słowa.",
+      "form": "Link do miejsca „map:{target}” jest niezrozumiały — napisz [[Kock|map:51.6417,22.4417]] albo, dla wpisu ze współrzędnymi, [[Kock|map:@wpis]]. Widać tylko słowa.",
+      "words": "Link do miejsca „map:{target}” nie ma słów do dotknięcia — wpisz je przed kreską: [[Kock|map:…]].",
+      "unknown": "Link do miejsca wskazuje {target}, a takiego wpisu nie ma. Widać tylko słowa.",
+      "noPoint": "Link do miejsca wskazuje {target}, a ten wpis nie ma współrzędnych (pola typu „geo”). Widać tylko słowa.",
+      "in": "„{name}”:",
+      "inStep": "„{name}”, krok {step}:",
+      "more": "… i jeszcze {count} podobnych."
+    }
   }
 }

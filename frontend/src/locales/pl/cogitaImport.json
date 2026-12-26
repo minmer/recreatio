@@ -1,0 +1,400 @@
+{
+  "step": {
+    "choose": "1. Wybierz plik",
+    "does": "2. Co zrobi",
+    "checks": "3. Co mówi sprawdzenie",
+    "take": "4. Przyjmij",
+    "connect": "5. Jeszcze do połączenia"
+  },
+  "choose": {
+    "lead": "Dopóki tylko oglądasz, nic się nie zapisuje. Najpierw widzisz wszystko, co ten plik by zrobił.",
+    "drop": "Upuść plik tutaj albo",
+    "pick": "Wybierz plik",
+    "another": "Wybierz inny plik",
+    "clear": "Odłóż go",
+    "kinds": "Plik JSON, paczka (ZIP) oraz obrazy, dźwięki i napisy, które do niego należą.",
+    "pasted": "Wklejony tekst",
+    "paste": "Wklej tekst zamiast pliku",
+    "pasteHere": "Wklej tu JSON",
+    "read": "Obejrzyj",
+    "readAgain": "Wczytaj zmieniony tekst",
+    "text": "Tekst pliku",
+    "format": "Jak pisze się taki plik",
+    "formatCopy": "Kopiuj opis",
+    "aiHint": "Aplikacja niczego nie wysyła do AI. Skopiuj prompt do własnego czatu, a odpowiedź wklej wyżej. Zanim cokolwiek się zapisze, zobaczysz, co ona zrobi.",
+    "aiWhat": "Co ma powstać",
+    "reading": "Czytam plik i porównuję go z bazą wiedzy…",
+    "onlyBeside": "To tylko obrazy, dźwięki albo napisy. Najpierw wybierz plik JSON albo paczkę.",
+    "unreadable": "Tego pliku nie da się odczytać.",
+    "empty": "Plik jest pusty."
+  },
+  "does": {
+    "added": "nowe",
+    "changed": "zmienione",
+    "deleted": "usunięte",
+    "untouched": "zostają bez zmian",
+    "nothing": "Wszystko z tego pliku jest już w bazie wiedzy, słowo w słowo. Nie ma czego przyjmować."
+  },
+  "look": {
+    "head": "Obejrzyj to, proszę",
+    "open": {
+      "one": "Tu coś by przepadło albo liczyło się inaczej. Aplikacja nie zdecyduje za ciebie: została {count} decyzja.",
+      "few": "Tu coś by przepadło albo liczyło się inaczej. Aplikacja nie zdecyduje za ciebie: zostały {count} decyzje.",
+      "many": "Tu coś by przepadło albo liczyło się inaczej. Aplikacja nie zdecyduje za ciebie: zostało {count} decyzji.",
+      "other": "Tu coś by przepadło albo liczyło się inaczej. Aplikacja nie zdecyduje za ciebie: zostało {count} decyzji."
+    },
+    "none": "Tu wszystko jest już zdecydowane. Możesz to jeszcze zmienić.",
+    "follows": "W Scriptorium zmieni się razem z tym:",
+    "deleted": {
+      "head": {
+        "one": "{count} do usunięcia",
+        "few": "{count} do usunięcia",
+        "many": "{count} do usunięcia",
+        "other": "{count} do usunięcia"
+      },
+      "saysNull": "Usuwane, bo plik mówi „null”.",
+      "saysRemove": "Usuwane, bo plik wyraźnie o to prosi („remove”).",
+      "saysWorld": "Usuwane, bo plik mówi, że zawiera cały świat, a tego w nim nie ma.",
+      "back": "Usunięte wpisy przywrócisz z historii wersji. Odpowiedzi uczących się zostają i znów się liczą, gdy wpis wróci."
+    },
+    "rightAnswer": {
+      "head": {
+        "one": "{count} pytanie dostaje inną poprawną odpowiedź",
+        "few": "{count} pytania dostają inną poprawną odpowiedź",
+        "many": "{count} pytań dostaje inną poprawną odpowiedź",
+        "other": "{count} pytania dostaje inną poprawną odpowiedź"
+      },
+      "says": "To, co było dotąd poprawne, byłoby potem błędne."
+    },
+    "needs": {
+      "head": {
+        "one": "{count} wpis wymagałby najpierw czegoś innego",
+        "few": "{count} wpisy wymagałyby najpierw czegoś innego",
+        "many": "{count} wpisów wymagałoby najpierw czegoś innego",
+        "other": "{count} wpisu wymagałoby najpierw czegoś innego"
+      },
+      "says": "To, czego wieża wymaga, decyduje, kiedy otworzy się dla uczących się i dokąd prowadzi droga."
+    },
+    "listShorter": {
+      "head": {
+        "one": "{count} lista staje się krótsza",
+        "few": "{count} listy stają się krótsze",
+        "many": "{count} list staje się krótszych",
+        "other": "{count} listy staje się krótsze"
+      },
+      "says": "Plik zastępuje całą listę. Czego już w niej nie ma, widzisz pod każdą z nich."
+    },
+    "whole": {
+      "head": {
+        "one": "{count} zastąpione w całości",
+        "few": "{count} zastąpione w całości",
+        "many": "{count} zastąpionych w całości",
+        "other": "{count} zastąpione w całości"
+      },
+      "says": "Plik przynosi całość. To, co tam było, a czego nie ma w pliku, by zniknęło."
+    },
+    "kept": {
+      "head": {
+        "one": "{count} zostaje, bo wskazują na to twoje teksty",
+        "few": "{count} zostają, bo wskazują na nie twoje teksty",
+        "many": "{count} zostaje, bo wskazują na nie twoje teksty",
+        "other": "{count} zostaje, bo wskazują na nie twoje teksty"
+      },
+      "says": "Plik chce to usunąć. Zostaje, dopóki nie powiesz inaczej."
+    }
+  },
+  "choice": {
+    "delete": "Usuń",
+    "keep": "Zostaw",
+    "new": "Nowe",
+    "old": "Zostaw, jak jest",
+    "all": {
+      "one": "Dla tej jednej:",
+      "few": "Dla wszystkich {count}:",
+      "many": "Dla wszystkich {count}:",
+      "other": "Dla wszystkich {count}:"
+    },
+    "label": "Twoja decyzja: {name}",
+    "open": "Jeszcze bez decyzji"
+  },
+  "plain": {
+    "head": {
+      "one": "{count} zmienia się",
+      "few": "{count} zmieniają się",
+      "many": "{count} zmienia się",
+      "other": "{count} zmienia się"
+    },
+    "says": "Poprawione albo uzupełnione. Wszystko jest włączone; odznacz to, czego nie chcesz.",
+    "leaveAll": "Pomiń je wszystkie"
+  },
+  "added": {
+    "head": {
+      "one": "{count} nowe",
+      "few": "{count} nowe",
+      "many": "{count} nowych",
+      "other": "{count} nowe"
+    },
+    "says": "Tego jeszcze nie ma. Wszystko jest włączone; odznacz to, czego nie chcesz.",
+    "tree": "To, co nowe, w swoim porządku"
+  },
+  "untouched": {
+    "head": {
+      "one": "{count} zostaje bez zmian",
+      "few": "{count} zostają bez zmian",
+      "many": "{count} zostaje bez zmian",
+      "other": "{count} zostaje bez zmian"
+    },
+    "says": "Plik tylko dodaje. To, czego nie wymienia, zostaje.",
+    "same": {
+      "one": "{count} z tego jest w pliku, słowo w słowo tak samo.",
+      "few": "{count} z tego są w pliku, słowo w słowo tak samo.",
+      "many": "{count} z tego jest w pliku, słowo w słowo tak samo.",
+      "other": "{count} z tego jest w pliku, słowo w słowo tak samo."
+    }
+  },
+  "more": {
+    "changes": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    },
+    "added": {
+      "one": "Pokaż jeszcze {count} nowe",
+      "few": "Pokaż jeszcze {count} nowe",
+      "many": "Pokaż jeszcze {count} nowych",
+      "other": "Pokaż jeszcze {count} nowe"
+    },
+    "choices": {
+      "one": "Pokaż jeszcze {count} decyzję",
+      "few": "Pokaż jeszcze {count} decyzje",
+      "many": "Pokaż jeszcze {count} decyzji",
+      "other": "Pokaż jeszcze {count} decyzji"
+    },
+    "next": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    }
+  },
+  "row": {
+    "whole": "Całość",
+    "take": "Przyjmij: {name}",
+    "now": "Teraz",
+    "then": "Potem",
+    "corrected": "Potem (poprawione przez ciebie)",
+    "empty": "puste",
+    "lost": {
+      "one": "Nie ma już w tym:",
+      "few": "Nie ma już w tym:",
+      "many": "Nie ma już w tym:",
+      "other": "Nie ma już w tym:"
+    },
+    "lostMore": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    },
+    "steps": {
+      "one": "{count} krok",
+      "few": "{count} kroki",
+      "many": "{count} kroków",
+      "other": "{count} kroku"
+    },
+    "newSteps": "Nowe: {names}",
+    "otherSteps": "Zmienione: {names}",
+    "otherOrder": "Te same kroki, inaczej połączone",
+    "parts": {
+      "one": "{count} część",
+      "few": "{count} części",
+      "many": "{count} części",
+      "other": "{count} części"
+    },
+    "correct": "Popraw przed przyjęciem",
+    "back": "Wróć do tego, co mówi plik",
+    "value": "Poprawione słowa: {name}",
+    "paragraphs": "Pusty wiersz zaczyna nowy akapit."
+  },
+  "media": {
+    "list": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    }
+  },
+  "checks": {
+    "blocked": "Tak nie da się tego przyjąć. Najpierw popraw w pliku:",
+    "running": "Sprawdzam świat taki, jaki byłby potem…",
+    "waiting": "Ten świat jest duży: sprawdzimy go jeszcze raz, gdy podejmiesz wszystkie decyzje. Do tego czasu widzisz, co wyszło za pierwszym razem.",
+    "later": "Świat zostanie sprawdzony, gdy tylko plik da się przyjąć.",
+    "failed": "Świata nie udało się sprawdzić: {error}. Plik i tak możesz przyjąć.",
+    "must": {
+      "one": "Z tym plikiem przyszłaby {count} poważna sprawa",
+      "few": "Z tym plikiem przyszłyby {count} poważne sprawy",
+      "many": "Z tym plikiem przyszłoby {count} poważnych spraw",
+      "other": "Z tym plikiem przyszłoby {count} poważnej sprawy"
+    },
+    "should": {
+      "one": "{count} rzecz do obejrzenia",
+      "few": "{count} rzeczy do obejrzenia",
+      "many": "{count} rzeczy do obejrzenia",
+      "other": "{count} rzeczy do obejrzenia"
+    },
+    "calm": "Ten plik nie przynosi nic poważnego ani nic do obejrzenia.",
+    "better": {
+      "one": "Ten plik naprawia {count}",
+      "few": "Ten plik naprawia {count}",
+      "many": "Ten plik naprawia {count}",
+      "other": "Ten plik naprawia {count}"
+    },
+    "info": {
+      "one": "{count} uwaga",
+      "few": "{count} uwagi",
+      "many": "{count} uwag",
+      "other": "{count} uwagi"
+    },
+    "same": {
+      "one": "{count} było już wcześniej",
+      "few": "{count} były już wcześniej",
+      "many": "{count} było już wcześniej",
+      "other": "{count} było już wcześniej"
+    },
+    "sameSays": "To nie pochodzi z tego pliku. Znajdziesz to też w „Do zrobienia”.",
+    "more": {
+      "one": "i jeszcze {count} taka",
+      "few": "i jeszcze {count} takie",
+      "many": "i jeszcze {count} takich",
+      "other": "i jeszcze {count} takiej"
+    }
+  },
+  "take": {
+    "wait": {
+      "one": "Najpierw zdecyduj: została {count} sprawa",
+      "few": "Najpierw zdecyduj: zostały {count} sprawy",
+      "many": "Najpierw zdecyduj: zostało {count} spraw",
+      "other": "Najpierw zdecyduj: zostało {count} sprawy"
+    },
+    "waits": {
+      "one": "Przycisk czeka: została {count} decyzja.",
+      "few": "Przycisk czeka: zostały {count} decyzje.",
+      "many": "Przycisk czeka: zostało {count} decyzji.",
+      "other": "Przycisk czeka: zostało {count} decyzji."
+    },
+    "next": "Pokaż mi następną",
+    "stopped": "Przycisk czeka: coś wyżej wstrzymuje import.",
+    "writes": "Zapisze się: {what}.",
+    "together": "Zapisuje się razem, jednym krokiem, albo wcale.",
+    "nothing": "Nie ma czego przyjmować",
+    "names": "Zapisz trwałe nazwy",
+    "go": "Przyjmij: {what}",
+    "although": {
+      "one": "Przyjmij, choć otwarta jest {count} poważna sprawa",
+      "few": "Przyjmij, choć otwarte są {count} poważne sprawy",
+      "many": "Przyjmij, choć otwartych jest {count} poważnych spraw",
+      "other": "Przyjmij, choć otwarte jest {count} poważnej sprawy"
+    },
+    "checking": "Sprawdzenie jeszcze trwa. Nie musisz na nie czekać.",
+    "added": {
+      "one": "{count} nowe",
+      "few": "{count} nowe",
+      "many": "{count} nowych",
+      "other": "{count} nowe"
+    },
+    "changed": {
+      "one": "{count} zmienione",
+      "few": "{count} zmienione",
+      "many": "{count} zmienionych",
+      "other": "{count} zmienione"
+    },
+    "deleted": {
+      "one": "{count} usunięte",
+      "few": "{count} usunięte",
+      "many": "{count} usuniętych",
+      "other": "{count} usunięte"
+    },
+    "files": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    }
+  },
+  "taken": {
+    "head": "Przyjęte",
+    "notes": {
+      "one": "{count} uwaga do tego",
+      "few": "{count} uwagi do tego",
+      "many": "{count} uwag do tego",
+      "other": "{count} uwagi do tego"
+    }
+  },
+  "connect": {
+    "head": "Jeszcze do połączenia",
+    "all": "Wszystko jest połączone.",
+    "checking": "Przeglądam źródła i inne światy…",
+    "close": "Zamknij listę",
+    "media": {
+      "says": {
+        "one": "{count} obraz, dźwięk albo film nie ma jeszcze pliku.",
+        "few": "{count} obrazy, dźwięki albo filmy nie mają jeszcze plików.",
+        "many": "{count} obrazów, dźwięków albo filmów nie ma jeszcze plików.",
+        "other": "{count} obrazu, dźwięku albo filmu nie ma jeszcze pliku."
+      },
+      "go": "Dodaj pliki"
+    },
+    "sources": {
+      "says": {
+        "one": "{count} źródła tej bazy wiedzy nie da się tu otworzyć.",
+        "few": "{count} źródeł tej bazy wiedzy nie da się tu otworzyć.",
+        "many": "{count} źródeł tej bazy wiedzy nie da się tu otworzyć.",
+        "other": "{count} źródła tej bazy wiedzy nie da się tu otworzyć."
+      },
+      "go": "Otwórz ustawienia"
+    },
+    "references": {
+      "says": {
+        "one": "{count} wpis wskazuje na źródło albo wpis, którego nie ma.",
+        "few": "{count} wpisy wskazują na źródło albo wpis, którego nie ma.",
+        "many": "{count} wpisów wskazuje na źródło albo wpis, którego nie ma.",
+        "other": "{count} wpisu wskazuje na źródło albo wpis, którego nie ma."
+      },
+      "go": "Pokaż je"
+    },
+    "worlds": {
+      "says": {
+        "one": "{count} odnośnik do innego świata prowadzi donikąd.",
+        "few": "{count} odnośniki do innych światów prowadzą donikąd.",
+        "many": "{count} odnośników do innych światów prowadzi donikąd.",
+        "other": "{count} odnośnika do innych światów prowadzi donikąd."
+      },
+      "go": "Pokaż odnośniki"
+    },
+    "feedback": {
+      "says": {
+        "one": "{count} uwaga o tym świecie nie ma jeszcze odpowiedzi.",
+        "few": "{count} uwagi o tym świecie nie mają jeszcze odpowiedzi.",
+        "many": "{count} uwag o tym świecie nie ma jeszcze odpowiedzi.",
+        "other": "{count} uwagi o tym świecie nie ma jeszcze odpowiedzi."
+      },
+      "go": "Pokaż uwagi"
+    },
+    "texts": {
+      "says": {
+        "one": "{count} tekst w Scriptorium zmienił się razem z tym importem. Przeczytaj go jeszcze raz.",
+        "few": "{count} teksty w Scriptorium zmieniły się razem z tym importem. Przeczytaj je jeszcze raz.",
+        "many": "{count} tekstów w Scriptorium zmieniło się razem z tym importem. Przeczytaj je jeszcze raz.",
+        "other": "{count} tekstu w Scriptorium zmieniło się razem z tym importem. Przeczytaj go jeszcze raz."
+      },
+      "go": "Pokaż teksty"
+    }
+  },
+  "out": {
+    "head": "Weź plik ze sobą",
+    "course": "Cała baza wiedzy jako plik",
+    "courseSays": "Rodzaje, wpisy, pytania, drogi, historie, wyglądy i ustawienia w jednym pliku JSON: na przechowanie, do poprawienia jako tekst albo do innej bazy wiedzy.",
+    "packageSays": "To samo z obrazami, dźwiękami i napisami, jako jeden plik ZIP. Wczytasz go wyżej, także w innej bazie wiedzy."
+  }
+}

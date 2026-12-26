@@ -62,12 +62,12 @@ Nothing about arguments. It knows four general things, all declared by the owner
 
 | piece | declared where | what it does |
 |---|---|---|
-| **Structure field**: a reference field with `structure: "up"` or `"down"` (Schematy → Rodzaje → field → „Połączenie w strukturze”) | in the owner's kind | `up`: this entry lies under the one it points at („Należy do”). `down`: the entries it names lie under it („Argumenty za”). Such links do not count for Informacja / Interpretacja |
+| **Structure field**: a reference field with `structure: "up"` or `"down"` (Ustawienia → Rodzaje wpisów → field → „Połączenie w strukturze”) | in the owner's kind | `up`: this entry lies under the one it points at („Należy do”). `down`: the entries it names lie under it („Argumenty za”). Such links do not count for Informacja / Interpretacja |
 | **Step „Idź po strukturze”** (`structure`, `{dir: down/up, one}`) | in a view or a revision | follows the structure fields down or up, to the end, or one level with `one: true` (an old `deep: false` is read the same way) |
 | **Struktura display** (`outline: {chip, order?, by?, tie}`) | in the view | the field shown above each step (e.g. „Rola”); tree or text order (`order` left out: the reader's last choice, else text order for Aquinas and tree order for the rest); `by`: a field that orders the steps of one level first (e.g. „Czas opowieści”), else the place in the work; the field for ties at one place (e.g. „Nr”) |
 | **Several parents** (a structure field with `multi`) | in the owner's kind | one entry stands in several trees at once: an event in its chapter, in the chronology and in a stage of a character |
 | **Card node „Pary z dwóch pól”** (`pairs.fields`) | in a card template | from each entry a pair of two fields (e.g. the fragment and, with the field left empty, the thesis) for „Odpowiedź: dopasowanie par” |
-| **Wejście z Biblioteki** (doc kind `anchor`: `{name, work, locator, entry, view, note}`) | in the base: under an entry, in „Więcej → Wejścia z Biblioteki”, or in JSON | the work, its parts (`locator`: empty = whole, `s. 45–47; 58–60` = several parts), the node and the view it opens |
+| **Wejście z Biblioteki** (doc kind `anchor`: `{name, work, locator, entry, view, note}`) | in the base: under an entry, in „Ustawienia → Wejścia z Biblioteki”, or in JSON | the work, its parts (`locator`: empty = whole, `s. 45–47; 58–60` = several parts), the node and the view it opens |
 
 **What is computed, never stored** (`cogita/structure.ts`):
 - **Parents and children.** Children come from `up` fields pointing here and from `down` fields listing entries.
@@ -140,14 +140,14 @@ Nothing about arguments. It knows four general things, all declared by the owner
   …”) and the structure below the entry. It uses the display of the view an anchor at this entry names, else of the
   first Struktura view with a structure step. Below the editor: „Wejścia z Biblioteki” for this entry, with
   „+ Wejście z Biblioteki”. The work and the place it suggests are the entry's own.
-- **Więcej → „Wejścia z Biblioteki”**: every anchor of the base, with create, change and delete.
-- **The import review** (`cogita/ImportReviewPanel.tsx`, under the plan of every Cogita JSON import, in Wiedza → JSON
+- **Ustawienia → „Wejścia z Biblioteki”**: every anchor of the base, with create, change and delete.
+- **The import review** (`cogita/ImportReviewPanel.tsx`, `cogita/importPage/` since 2026-12-26; for every Cogita JSON import, in Wiedza → Import
   and in Schematy):
-  - **Changes to what exists.** Each changed field of an entry, document or kind appears with „było” and „będzie”.
-    Nothing is ticked: a change is saved only when accepted. „Popraw propozycję” edits the value first, as text,
+  - **Changes to what exists.** Each changed field of an entry, document or kind appears as it is now and as it would be.
+    What adds or corrects is ticked; what takes something away or counts differently waits for a decision (2026-12-26). „Popraw propozycję” edits the value first, as text,
     paragraphs or JSON.
   - **New entries.** They are ticked and can be unticked; a large list folds.
-  - The button is „Zapisz przyjęte”.
+  - The button says what it saves („Przyjmij: 12 nowych, 3 zmienione”) and waits while a decision is open.
 - **„Dostosuj → Jak pokazać → Kroki na jednym poziomie — według”**: the place in the work, or a field (e.g. „Czas
   opowieści”).
 - **The Library** (`library/LibraryKnowledge.tsx`, `library/anchorHits.ts`):
@@ -193,7 +193,7 @@ Nothing about arguments. It knows four general things, all declared by the owner
     (`read_text`).
   - Four complete examples: an article with two parallel reconstructions and elements, a Summa article, a novel with
     three parallel structures, and a correction.
-- **Import it** in Wiedza → Więcej → „Import i eksport (JSON)”:
+- **Import it** in Wiedza → „Import”:
   - **Lasting names.** A `ref` with „/” is kept with the entry, the document or the kind (`_ref`, in lower case), so
     the same document again changes the same things. Names are not case-sensitive. A name without „/” (`@q`) holds
     only inside its document.
@@ -215,7 +215,7 @@ Nothing about arguments. It knows four general things, all declared by the owner
   - **What is a reference.** A name with „/” is a reference only where the field is one: a reference field, or the
     `ref` of a cell in a statement. There, a name that leads nowhere is left out, with a warning. In a text field,
     „@autor/rok” is text and stays. A Library key resolves only through the base's declared sources; one that does
-    not resolve is left out, and the warning points to Więcej → Ustawienia → Źródła.
+    not resolve is left out, and the warning points to Ustawienia → Źródła.
   - **What is named in the review:**
     - a document name that shadows a key;
     - an entry of a Library kind (a copy);

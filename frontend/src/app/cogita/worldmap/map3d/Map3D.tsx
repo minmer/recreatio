@@ -22,7 +22,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { declutterAbove, placeAbove } from '../../../ui/above';
-import { anchorKey, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
+import { anchorKey, boxOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
@@ -43,9 +43,9 @@ import { mouseOrbit, twoFinger, twoStarted, type Finger } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
 import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, WalkClock, type M3Walker, type WalkerLead } from './m3Walkers';
-import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
-import { GuardianFrame } from './m3GuardianFrame';
-import { drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
+import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardDotPx, guardHeight, guardianColour, guardiansFirst, type GuardianPose, type GuardLod, guardLod, hueOf, wholeWorld, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
+import { GuardianFrame, type GuardTop, type HandPole } from './m3GuardianFrame';
+import { drawGuardDot, drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
 import { LAB_STAGES } from '../model/labStage';
 import { drawDoneBadge, drawLockBadge } from '../regions/rgDraw';
 import type {
@@ -238,13 +238,25 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const guardSpots = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; on: boolean })[]>([]);
   const guardN = useRef(0);
   /** The guardians' frame reads a tower's top (as it is now, sunk when he gave way; he stands on the crown's apex) and the ground through these, made once. */
-  const guardAt = useRef({ now: 0, amp: 0, tower: { id: '', x: 0, y: 0, top: 0 } });
+  const guardAt = useRef<{ now: number; amp: number; tower: { -readonly [K in keyof GuardTop]: GuardTop[K] }; whole: boolean; M: CamMatrices | null; h: number }>({ now: 0, amp: 0, tower: { id: '', x: 0, y: 0, top: 0, r: 0 }, whole: true, M: null, h: 1 });
+  const guardPole = useRef<HandPole>({ x: 0, y: 0, base: 0, P: 1 });
   const guardTopFn = useRef((id: string) => {
     const m = model.current, q = guardAt.current, tw = m?.towers.get(id);
     if (m == null || tw === undefined) return null;
     const t = q.tower;
-    t.id = id; t.x = tw.x; t.y = tw.y; t.top = groundAt(m, tw.x, tw.y, q.amp) + anim.current.heightAt(id, q.now) * (1 - (guards.current.sink.get(id) ?? 0)) + Math.max(TOWER_CAP, GUARD_STAND * tw.r);
+    t.id = id; t.x = tw.x; t.y = tw.y; t.top = groundAt(m, tw.x, tw.y, q.amp) + anim.current.heightAt(id, q.now) * (1 - (guards.current.sink.get(id) ?? 0)) + (tw.conquered ? 0.1 : Math.max(TOWER_CAP, GUARD_STAND * tw.r));
+    t.r = tw.r;
     return t;
+  });
+  /** 2026-12-26 — how much of a guardian shows (`guardLod`): by his tower's radius on the screen where he stands; off the picture nothing (no allocation: hundreds per frame). */
+  const guardLookFn = useRef((p: GuardianPose, r: number): GuardLod => {
+    const q = guardAt.current, e = q.M?.viewProj;
+    if (e === undefined || (q.whole && p.onTop)) return 0;
+    const px = p.x, py = p.foot, pz = -p.y;
+    const w = e[3]! * px + e[7]! * py + e[11]! * pz + e[15]!;
+    if (w <= 1) return 0;
+    if (Math.abs(e[0]! * px + e[4]! * py + e[8]! * pz + e[12]!) > w * 1.12 || Math.abs(e[1]! * px + e[5]! * py + e[9]! * pz + e[13]!) > w * 1.2) return 0;
+    return guardLod((r * q.h) / (2 * Math.tan((FOV * Math.PI) / 360) * w), false, !p.onTop);
   });
   const guardGroundFn = useRef((x: number, y: number): number => { const m = model.current; return m === null ? 0 : groundAt(m, x, y, guardAt.current.amp); });
   const limits = useRef<CamLimits | null>(null);
@@ -405,8 +417,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       /* A new input starts its changes here (once per key); while something of theirs moves, frames follow (`anim.hold`). */
       gf.input(gIn, now, motionRef.current);
       anim.current.hold(gf.until(gIn, motionRef.current));
-      guardAt.current.now = now; guardAt.current.amp = ampNow(now);
-      gf.frame(gIn, now, motionRef.current, guardTopFn.current, guardGroundFn.current);
+      const ga = guardAt.current;
+      ga.now = now; ga.amp = ampNow(now); ga.M = M; ga.h = v.h; ga.whole = wholeWorld(m.input.level, (L?.wholeDist ?? c.dist) / Math.max(1e-6, c.dist));
+      gf.frame(gIn, now, motionRef.current, guardTopFn.current, guardGroundFn.current, guardLookFn.current);
       /* His size by the px he stands UPRIGHT at the camera's target (from above a standing person is foreshortened). */
       const a0 = projectGround(M, v, c.x, c.y, aimOf(c)), a1 = projectGround(M, v, c.x, c.y, aimOf(c) + 10);
       guardDraw.current.height = guardHeight(10 / Math.max(1e-3, Math.abs(a1.y - a0.y)), tierRef.current);
@@ -675,12 +688,22 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     for (let i = 0; i < gf.n; i += 1) {
       const p = gf.poses[i]!, mk = gf.marks[i] ?? null;
       if (p.here <= 0.01) continue;
+      if (gf.lods[i] === 1) {
+        /* Too small for a figure: a dot of his colour just over the tower (a won one's sign is its banner). */
+        if (mk === null || mk.banner === true) continue;
+        const at = projectGround(M, v, p.x, p.y, p.foot + 2), D = guardDotPx(((m.towers.get(p.tower)?.r ?? 0) * v.h) / (2 * Math.tan((FOV * Math.PI) / 360) * Math.max(1, at.w)));
+        drawGuardDot(ctx, at.x, at.y - D * 0.7, D, guardDraw.current.colours(i).body, pal.dark);
+        continue;
+      }
       const foot = projectGround(M, v, p.x, p.y, p.foot), top = projectGround(M, v, p.x, p.y, p.foot + poseHeight(gh, p) * GUARD_TOP);
       if (foot.w <= 0 || top.w <= 0) continue;
       const u = lightUnit(Math.max(0, foot.y - top.y)), ly = top.y - LIGHTS_UP - u * 0.5;
       const s = spots[ns] ?? (spots[ns] = { tower: '', i: 0, fx: 0, fy: 0, tx: 0, ty: 0, on: false, x: 0, y: 0, u: 0, w: 0, fit: 0 });
       s.tower = gf.towers[i] ?? p.tower; s.i = i; s.fx = foot.x; s.fy = foot.y; s.tx = top.x; s.ty = ly - u; s.on = p.onTop;
-      s.x = top.x; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.totals[i] ?? 0, u);
+      s.x = top.x; s.y = ly; s.u = u; s.w = mk === null || mk.banner === true ? 0 : lightsWidth(gf.totals[i] ?? 0, u);
+      /* With the banner in his hand his top is the pole's (a masterly tower's star over it): what stands above him stands above it. */
+      const pole = mk?.banner === true ? gf.bannerAt(p.tower, gh, guardPole.current) : null;
+      if (pole !== null) s.ty = Math.min(top.y, projectGround(M, v, pole.x, pole.y, pole.base + pole.P * 1.06).y - (m.towers.get(p.tower)?.perfect === true ? 8 : 0));
       ns += 1;
     }
     guardN.current = ns;
@@ -689,8 +712,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     for (let k = 0; k < ns; k += 1) {
       const s = spots[k]!, p = gf.poses[s.i]!, mk = gf.marks[s.i] ?? null;
       /* 2026-12-25 — the dots may wrap into rows: the top for picking is the top row's. */
-      if (mk !== null) s.ty = Math.min(s.ty, s.y - lightsTop(gf.totals[s.i] ?? 0, s.u, s.fit) - s.u * 0.5);
-      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, gf.totals[s.i] ?? 0, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit);
+      if (mk === null || mk.banner === true) continue;
+      s.ty = Math.min(s.ty, s.y - lightsTop(gf.totals[s.i] ?? 0, s.u, s.fit) - s.u * 0.5);
+      drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, gf.totals[s.i] ?? 0, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit);
     }
 
     /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — this story can be followed now. A
@@ -826,7 +850,17 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const rb = m.input.ribbons.find((r) => r.key === `lane:${a.id}`);
       if (rb !== undefined && rb.points.length >= 4) { const k = Math.floor(rb.points.length / 4) * 2; const x = rb.points[k]!, y = rb.points[k + 1]!; p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); }
       else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 1);
-    } else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 2);
+    } else {
+      p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 2);
+      /* 2026-12-26 — the guardians gathered round a chosen centre stand under its box, never behind it (as far as the box is wide). */
+      const half = el.offsetWidth / 2 + 12, up = guardDraw.current.height * GUARD_TOP;
+      let over = p.y;
+      for (const s of guards.current.standRound(a.x, a.y)) {
+        const q = projectGround(M, v, s.x, s.y, groundAt(m, s.x, s.y, amp) + up);
+        if (q.w > 0 && Math.abs(q.x - p.x) < half) over = Math.min(over, q.y - LIGHTS_UP - 14);
+      }
+      if (over < p.y) p = { ...p, y: boxOver(p.x, p.y, over, el.offsetWidth, el.offsetHeight, v.w) };
+    }
     /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
     placeAbove(el, p === null ? null : { ...inParent(el, st, p.x, p.y), on: p.w > 0 }, undefined, { width: (el.offsetParent as HTMLElement | null)?.clientWidth ?? st.clientWidth });
     if (bx === P.current.box) st.dataset.m3Box = anchorKey(a);
@@ -1156,8 +1190,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     a.setFigures(input.gather, input.figures, now, motionRef.current);
     /* Owner 2026-12-20: what is selected glides (gems, colours, lines). */
     if (motionRef.current === 'full') a.hold(now + GLIDE_MS + 120);
-    const L = limitsOf(input.box, vp.current, m.typical);
-    limits.current = L;
+    limits.current = limitsOf(input.box, vp.current, m.typical, input.towers.map((tw) => [tw.x, tw.y] as const));
     if (cam.current === null) cam.current = firstCam(input, now);
     kick();
   }, [input, kick]);
@@ -1173,7 +1206,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const before = vp.current;
       measureVp();
       const m = model.current;
-      if (m !== null && (before.w !== vp.current.w || before.h !== vp.current.h || limits.current === null)) limits.current = limitsOf(m.input.box, vp.current, m.typical);
+      if (m !== null && (before.w !== vp.current.w || before.h !== vp.current.h || limits.current === null)) limits.current = limitsOf(m.input.box, vp.current, m.typical, m.input.towers.map((tw) => [tw.x, tw.y] as const));
       if (m !== null && !touched.current && flight.current === null) cam.current = firstCam(m.input, performance.now());
       else if (cam.current !== null) cam.current = clamp(cam.current, performance.now());
       kick();
@@ -1308,7 +1341,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       /* 2026-12-25 — whether the people's clock stands now (the whole island in view) and its time. */
       walkClock: () => ({ still: walk.current.still, at: walk.current.at(performance.now()) }),
       /* 2026-12-24 (GUARDIANS-ORDER) — the guardians in the last frame (pose, lights) and where one stood on the screen (feet, lights' top). */
-      guardians: () => { const gf = guards.current; return Array.from({ length: gf.n }, (_, i) => { const p = gf.poses[i]!; return { tower: gf.towers[i], x: Math.round(p.x), y: Math.round(p.y), foot: Math.round(p.foot), onTop: p.onTop, here: p.here, alpha: p.alpha, scale: p.scale, lights: gf.lights[i] }; }); },
+      guardians: () => { const gf = guards.current; return Array.from({ length: gf.n }, (_, i) => { const p = gf.poses[i]!; return { tower: gf.towers[i], lod: gf.lods[i], banner: gf.marks[i]?.banner === true, tone: gf.marks[i]?.tone ?? null, x: Math.round(p.x), y: Math.round(p.y), foot: Math.round(p.foot), onTop: p.onTop, here: p.here, alpha: p.alpha, scale: p.scale, lights: gf.lights[i] }; }); },
       guardSpot: (tower: string) => { const s = guardSpots.current.slice(0, guardN.current).find((q) => q.tower === tower); return s === undefined ? null : { foot: { x: s.fx, y: s.fy }, top: { x: s.tx, y: s.ty }, life: { x: s.x, y: s.y, u: s.u, w: s.w, fit: s.fit } }; },
       guardHeight: () => guardDraw.current.height, guardRuns: () => guards.current.nRuns, guardFlowers: () => guards.current.nFlowers, guardSink: () => Object.fromEntries(guards.current.sink),
       skip: () => { guards.current.skip(performance.now()); kick(); }

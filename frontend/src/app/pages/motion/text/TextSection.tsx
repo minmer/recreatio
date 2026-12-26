@@ -71,6 +71,8 @@ export interface TextSectionProps {
   readonly verseButtons?: boolean;
   /** 2026-12-24 (SCREEN §8) — the links that keep their NUMBER (default: all); the others are drawn as lines by the view. */
   readonly numbered?: (link: string) => boolean;
+  /** 2026-12-26 — the classes of a link's number at the piece `seg` (its colour, and whether this end carries or rests). */
+  readonly numLook?: (link: string, seg: string) => string;
   /** 2026-12-24 (SCREEN §8) — chosen links (their number drawn stronger), pale links and the groups whose marks are pale (done work). */
   readonly pickedLinks?: ReadonlySet<string>;
   readonly paleLinks?: ReadonlySet<string>;
@@ -189,7 +191,7 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
     const ending = r.over.filter((g) => g.b === lastW);
     const letters = starting.flatMap((g) => { const l = p.look(g); return l === null || l.letter === '' ? [] : [<span key={`l${g.id}`} className={`tx-letter ${l.tone}`} title={l.label} aria-label={l.label}>{l.letter}</span>]; });
     const tail = ending.flatMap((g) => [
-      ...state.links.filter((l) => (l.a === g.id || l.b === g.id) && (p.numbered?.(l.id) ?? true)).map((l) => <span key={`n${g.id}${l.id}`} className={`tx-num${run.flagged(l.id) ? ' is-asked' : ''}${p.pickedLinks?.has(l.id) === true ? ' is-picked' : ''}${p.paleLinks?.has(l.id) === true ? ' is-pale' : ''}`} title={p.linkTitle(l.kind)} data-link={l.id} data-from={g.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>),
+      ...state.links.filter((l) => (l.a === g.id || l.b === g.id) && (p.numbered?.(l.id) ?? true)).map((l) => <span key={`n${g.id}${l.id}`} className={`tx-num ${p.numLook?.(l.id, g.id) ?? ''}${run.flagged(l.id) ? ' is-asked' : ''}${p.pickedLinks?.has(l.id) === true ? ' is-picked' : ''}${p.paleLinks?.has(l.id) === true ? ' is-pale' : ''}`} title={p.linkTitle(l.kind)} data-link={l.id} data-from={g.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>),
       ...(g.note === '' ? [] : [<span key={`o${g.id}`} className="tx-noted" title={g.note} aria-label={p.noteLabel}><Icon name="edit" /></span>])
     ]);
     const firstIdx = r.toks.findIndex((x) => x.kind === 'w');

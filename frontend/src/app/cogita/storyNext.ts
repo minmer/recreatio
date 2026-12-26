@@ -27,7 +27,7 @@ interface NextInput {
   /** Gelernt (eine Erzählung: ihr Przegląd bestanden). */
   readonly learned: (id: string) => boolean;
   /** Die Sperre davor: was noch fehlt, was zuerst zu wiederholen ist (Einträge, in der Reihenfolge des Weges). */
-  readonly lock: (id: string) => { readonly missing: readonly string[]; readonly due: readonly string[] };
+  readonly lock: (id: string) => { readonly missing: readonly string[]; readonly due: readonly string[]; /** 2026-12-26 — was in einer anderen Welt fehlt. */ readonly outer?: readonly string[] };
   /** Die Reihenfolge, wenn mehrere gleich nah sind (Stufe, Autor). */
   readonly order?: (a: string, b: string) => number;
 }
@@ -38,6 +38,8 @@ interface NextStep {
   readonly ready: boolean;
   readonly missing: readonly string[];
   readonly due: readonly string[];
+  /** 2026-12-26 — was in einer anderen Welt sicher fehlt („@@mathe:@…"); fehlt: nichts. */
+  readonly outer?: readonly string[];
 }
 
 export interface StoryNext {
@@ -79,7 +81,7 @@ export function storyNext(input: NextInput, limit = 6): StoryNext {
   const stepOf = (id: string): NextStep => {
     const lock = input.lock(id);
     const missing = lock.missing.filter((x) => x !== id);
-    return { id, kind: input.story(id) ? 'story' : 'topic', ready: missing.length === 0 && lock.due.length === 0, missing, due: lock.due };
+    return { id, kind: input.story(id) ? 'story' : 'topic', ready: missing.length === 0 && lock.due.length === 0 && (lock.outer ?? []).length === 0, missing, due: lock.due, ...(lock.outer === undefined ? {} : { outer: lock.outer }) };
   };
   const steps = found.filter((id) => !input.learned(id)).sort(order).map(stepOf);
   const next = [...steps.filter((s) => s.ready), ...steps.filter((s) => !s.ready)].slice(0, limit);

@@ -5,22 +5,34 @@
  * <code>
  *   input(g, now, motion)   a new input: the lights' and growth's changes start here (GuardianTrack)
  *   skip(now)               a tap: every moment that began before stands at its end (gathering, light, giving way, lights, growth)
- *   frame(g, now, motion, top, ground)   `top(id)`: a tower's middle and its top's height now; `ground(x, y)`: the ground's height
+ *   frame(g, now, motion, top, ground, look?)   `top(id)`: a tower's middle and its top's height now; `ground(x, y)`: the ground's height;
+ *                           `look(pose, r)`: how much of him shows there (`m3Guardians.guardLod`; 0 also for what is off the picture: he
+ *                           costs nothing then) — absent: every one a figure
+ *   bannerAt(id, h, out)    2026-12-26: the pole of a won tower's banner in its guardian's hand (`h` his height); null: he is no figure now,
+ *                           the tower keeps its own
  *   until(g, motion)        until when frames are needed (0: nothing moves)
  * </code>
  */
 
 import {
-  FLOWER_TONES, GO_MS, GuardianTrack, RUN_MS, flowerAt, guardiansUntil, momentT, newPose, poseOf, runAt, sinkAt,
-  type GatherSlot, type GuardianMark, type GuardianPose, type GuardiansDrawn
+  FLOWER_TONES, GO_MS, GuardianTrack, IN_HAND, RUN_MS, flowerAt, guardiansUntil, momentT, newPose, poseHeight, poseOf, runAt, sinkAt,
+  type GatherSlot, type GuardianMark, type GuardianPose, type GuardiansDrawn, type GuardLod
 } from './m3Guardians';
 import type { M3Motion, Rgb } from './m3Types';
 
 export interface RunDot { x: number; y: number; a: number; s: number }
 export interface FlowerDot { x: number; y: number; k: number; size: number; tone: Rgb }
 
+/** A tower as the frame needs it: its middle, its top's height now and its radius (world units). */
+export interface GuardTop { readonly id: string; readonly x: number; readonly y: number; readonly top: number; readonly r?: number }
+/** The banner in his hand: the pole's foot (world units) and its length. */
+export interface HandPole { x: number; y: number; base: number; P: number }
+
 /** The light's short trail: this many dots behind it, this far apart (ms). */
 export const TRAIL_N = 3, TRAIL_MS = 55;
+
+/** How far from the gathering's centre a place still belongs to it (map units; the circles stay within). */
+const STAND_ROUND = 260;
 
 export class GuardianFrame {
   readonly track = new GuardianTrack();
@@ -38,6 +50,11 @@ export class GuardianFrame {
   /** 2026-12-25 — his dots: the taken (light green) and the held (light red) together; `lights` eases the held ones. */
   readonly totals: number[] = [];
   readonly towers: string[] = [];
+  /** 2026-12-26 — how much of each shows now: 2 the figure, 1 a dot of his colour (nobody of 0 is in the pools). */
+  readonly lods: GuardLod[] = [];
+  /** How many of them are figures now; who holds a banner (tower → index). */
+  nFigures = 0;
+  private readonly holds = new Map<string, number>();
   n = 0;
   readonly runs: RunDot[] = [];
   nRuns = 0;
@@ -70,18 +87,19 @@ export class GuardianFrame {
   }
 
   frame(g: GuardiansDrawn | undefined, now: number, motion: M3Motion,
-    top: (id: string) => { readonly id: string; readonly x: number; readonly y: number; readonly top: number } | null, ground: (x: number, y: number) => number): void {
-    this.n = 0; this.nRuns = 0; this.nFlowers = 0; this.sink.clear();
+    top: (id: string) => GuardTop | null, ground: (x: number, y: number) => number, look?: (p: GuardianPose, r: number) => GuardLod): void {
+    this.n = 0; this.nFigures = 0; this.nRuns = 0; this.nFlowers = 0; this.sink.clear(); this.holds.clear();
     if (g === undefined) return;
     const tg = g.gather === null ? 0 : momentT(g.gather.since, now, motion, this.skipped);
     for (const m of g.marks) {
       if (this.gave.has(m.tower) || m.state === 'gaveWay') continue;
       const lights = this.track.lightsAt(m.tower, now);
-      if (m.lights <= 0 && lights <= 0.02) continue;
+      /* Nothing left to hold and no banner: he is about to go (the host's next word). A won tower's guardian stays. */
+      if (m.banner !== true && m.lights <= 0 && lights <= 0.02) continue;
       const t = top(m.tower);
       if (t === null) continue;
       const slot = g.gather === null ? null : this.slots.get(m.tower) ?? null;
-      this.push(t, slot, tg, null, m, lights, ground, now);
+      this.push(t, slot, tg, null, m, lights, ground, now, look);
     }
     for (const [tower, since] of this.gave) {
       /* The sink first: `top` reads it (he stands on the tower as it is now). */
@@ -98,7 +116,7 @@ export class GuardianFrame {
       }
       if (age >= GO_MS) continue;
       const slot = g.gather === null ? null : this.slots.get(tower) ?? null;
-      this.push(t, slot, tg, age, this.byTower.get(tower) ?? null, this.track.lightsAt(tower, now), ground, now);
+      this.push(t, slot, tg, age, this.byTower.get(tower) ?? null, this.track.lightsAt(tower, now), ground, now, look);
     }
     if (g.run !== null) {
       const t = momentT(g.run.since, now, motion, this.skipped);
@@ -112,11 +130,30 @@ export class GuardianFrame {
     }
   }
 
-  private push(t: { readonly id: string; readonly x: number; readonly y: number; readonly top: number }, slot: GatherSlot | null, tg: number, gave: number | null,
-    m: GuardianMark | null, lights: number, ground: (x: number, y: number) => number, now: number): void {
+  /** Where the gathered stand (or walk to) round this place: the box of a chosen centre hangs above them all, from the first frame. */
+  standRound(x: number, y: number): GatherSlot[] { return [...this.slots.values()].filter((s) => Math.hypot(s.x - x, s.y - y) < STAND_ROUND); }
+
+  /** Whether this tower's guardian is a figure now and holds its banner. */
+  carries(id: string): boolean { return this.holds.has(id); }
+  bannerAt(id: string, height: number, out: HandPole): HandPole | null {
+    const i = this.holds.get(id);
+    if (i === undefined) return null;
+    const p = this.poses[i]!, h = poseHeight(height, p);
+    out.x = p.x + IN_HAND.side * h; out.y = p.y; out.base = p.foot; out.P = IN_HAND.pole * h;
+    return out;
+  }
+
+  private push(t: GuardTop, slot: GatherSlot | null, tg: number, gave: number | null,
+    m: GuardianMark | null, lights: number, ground: (x: number, y: number) => number, now: number, look?: (p: GuardianPose, r: number) => GuardLod): void {
     const i = this.n;
     const p = this.poses[i] ?? (this.poses[i] = newPose());
-    poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), m?.faded === true, ground);
+    poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), ground);
+    /* On his won tower he stands behind the knowledge circle. */
+    if (m?.banner === true && p.onTop) p.y += IN_HAND.back * (t.r ?? 0);
+    const lod = look === undefined ? 2 : look(p, t.r ?? 0);
+    if (lod === 0) return;
+    this.lods[i] = lod;
+    if (lod === 2) { this.nFigures += 1; if (m?.banner === true) this.holds.set(t.id, i); }
     this.marks[i] = m;
     this.lights[i] = lights;
     this.totals[i] = Math.max(0, (m?.lights ?? 0) + (m?.taken ?? 0));

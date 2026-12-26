@@ -15,11 +15,15 @@
  *      carry their sign (no initials any more);
  *   8. from the layer: only the towers here, the 3D input carries the guardians (not in the station look) and the people's signs.
  *   9. picking: while they gather or stand gathered a guardian goes before the region names (`guardiansFirst`).
+ *   10. 2026-12-26 — a guardian at EVERY tower by how close one is (nobody on the whole world, a dot, a figure), never won / won / fallen
+ *      (dots, banner in his hand, full red), who comes to a chosen tower and to a chosen centre, one row of circles round a full one;
+ *   11. 2026-12-26 — the knowledge circle: its angles, its order, its colours (the same in the map and in the box).
  *
  *   node scripts/app-wm-guardians-check.mjs
  */
 globalThis.BroadcastChannel = undefined;
 import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -29,8 +33,12 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-wm-guardians-'));
 const WM = resolve('src/app/cogita/worldmap');
 const entry = `
 export * as G from './map3d/m3Guardians';
-export * as C from './model/challenge';
+export * as C from './model';
 export { GuardianFrame, TRAIL_N } from './map3d/m3GuardianFrame';
+export * as K from './map3d/m3Circle';
+export * as Cam from './map3d/m3Camera';
+export { challengeNeed } from './play/challengeBox';
+export { boxOver } from './regions/boxAnchor';
 export { walkersOf, BADGE_R, BADGE_UP, WALKER_CARD_GAP } from './map3d/m3Walkers';
 export { map3DInputOf, guardiansFor, storyHere } from './map3d/m3FromRegions';
 export { APEX } from './map3d/gl/models/tower';
@@ -110,7 +118,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'g.js')).href);
-const { G, C, GuardianFrame } = X;
+const { G, C, K, Cam, GuardianFrame } = X;
 
 let failed = 0, passed = 0;
 const check = (name, ok, detail = '') => {
@@ -149,9 +157,10 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
   check('life: rows go up, each row centred (21 in 25: 3 rows of 7)', (() => { const Gd = G.livesGrid(21, 25, 5); const a = P(Gd, 0), b = P(Gd, 6), c = P(Gd, 7), d = P(Gd, 20); return Gd.rows === 3 && near(a.x + b.x, 0) && c.y > a.y && d.y > c.y; })());
   check('life: another guardian on the same grid keeps its pitch and its dots per row (livesGridAs: one size in an arena)', (() => { const Gd = G.livesGrid(20, 40, 5), H = G.livesGridAs(Gd, 4); return H.pitch === Gd.pitch && H.perRow === Gd.perRow && H.rows === 1; })());
   const w20 = G.lightsWidth(20, 5), w7 = G.lightsWidth(7, 5);
-  check('life on the map: a natural row, never wider than LIGHTS_MAX_PX — 20 questions wrap into two rows of ten', w7 < w20 && w20 <= G.LIGHTS_MAX_PX && G.lightsWidth(99, 5) <= G.LIGHTS_MAX_PX && G.mapLives(20, 5).rows === 2 && G.mapLives(20, 5).perRow === 10, `${w7} / ${w20} px, max ${G.LIGHTS_MAX_PX}`);
+  check('life on the map: a natural row, never wider than LIGHTS_MAX_PX — 20 questions wrap into two rows of ten; close up (larger dots) the row grows with them', w7 < w20 && w20 <= G.LIGHTS_MAX_PX && G.lightsWidth(99, 5) <= G.LIGHTS_MAX_PX && G.mapLives(20, 5).rows === 2 && G.mapLives(20, 5).perRow === 10
+    && G.lightsMax(3) === G.LIGHTS_MAX_PX && near(G.lightsMax(8), G.LIGHTS_MAX_PX * 1.6) && G.mapLives(20, 8).rows === 2 && G.mapLives(20, 8).w <= G.lightsMax(8) + 1e-9, `${w7} / ${w20} px, max ${G.LIGHTS_MAX_PX}`);
   check('life on the map: a second row reaches higher (lightsTop)', G.lightsTop(20, 5) > G.lightsTop(7, 5) && G.lightsTop(7, 5) > 0);
-  check('life: the light unit is readable (3 … 5 px) at any figure size', [0, 4, 10, 16, 40, 400].every((h) => G.lightUnit(h) >= 3 && G.lightUnit(h) <= 5));
+  check('life: the light unit is readable (3 … 8 px) at any figure size, and grows with him', [0, 4, 10, 16, 40, 400].every((h, i, a) => G.lightUnit(h) >= 3 && G.lightUnit(h) <= G.LIGHT_UNIT_MAX && (i === 0 || G.lightUnit(h) >= G.lightUnit(a[i - 1]))) && G.LIGHT_UNIT_MAX === 8);
   check('life: W4 (the owner\'s change) — a turning dot grows to LIFE_PEAK at 30 % and settles back to 1, never below', [0, 0.3, 1].map(G.lifeTurnScale).map((x) => Math.round(x * 100)).join(',') === '100,140,100' && Array.from({ length: 21 }, (_, i) => G.lifeTurnScale(i / 20)).every((x) => x >= 1 && x <= G.LIFE_PEAK + 1e-9) && G.LIFE_PEAK === 1.4 && G.LIFE_NEW === 0.6);
   /* The maps' canvas draws the same dots: one ring and one fill per life (night: a faint glow too), light green ones first. */
   const fake = () => { const ops = []; let fill = ''; return { ops, ctx: { set fillStyle(v) { fill = v; }, get fillStyle() { return fill; }, globalAlpha: 1, beginPath() {}, arc(x, y, r) { ops.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, r, fill }); }, fill() {}, moveTo() {}, lineTo() {}, stroke() {}, rect() {} } }; };
@@ -244,20 +253,17 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
   for (let i = 1; i <= 31; i += 1) { const a = tc((i - 1) / 31), b = tc(i / 31); jump = Math.max(jump, Math.max(...a.map((v, k) => Math.abs(v - b[k])))); }
   check('colours: the gradient is continuous (32 steps, no step jumps more than 24 of 255)', jump <= 24, `${jump}`);
   check('colours: the tone ignores the tower\'s hue (every conquered tower of a tone has one colour); no tone = white', G.guardianColour(0.1, false, 0.7) === G.guardianColour(0.8, false, 0.7) && G.guardianColour(0.1, false, null) !== G.guardianColour(0.1, false, 0.7));
-  /* The measure (model/challenge.ts guardianTone): white while never conquered, 0.3 … 1 by the share of the holding time left while
-     conquered, 0 … 0.3 by the share of questions still fresh once it has passed. */
+  /* The measure (model/towers.ts toneOf, 2026-12-26): white while never won; won: how well its questions are known, from 1 (just won) to
+     0 (all of them near 10 %), without steps; fallen: 0. */
   {
-    const T = (o) => ({ level: 0, levels: 3, conquered: false, groups: 4, fresh: 0, peak: 0, faded: false, validUntil: null, heldSince: null, ...o });
-    const now = 1_000_000;
-    const tones = [
-      C.guardianTone(undefined, now), C.guardianTone(T({}), now), C.guardianTone(T({ level: 2, peak: 2 }), now),
-      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, validUntil: null }), now),
-      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, heldSince: now - 100, validUntil: now + 100 }), now),
-      C.guardianTone(T({ level: 3, peak: 3, conquered: true, fresh: 4, heldSince: now - 100, validUntil: now }), now),
-      C.guardianTone(T({ level: 1, peak: 3, conquered: false, fresh: 2, faded: true }), now),
-      C.guardianTone(T({ level: 0, peak: 3, conquered: false, fresh: 0, faded: true }), now)
-    ].map((x) => (x === null ? null : Math.round(x * 100) / 100));
-    check('tone: never / partly → white; conquered → 1 without a limit, 0.65 halfway, 0.3 at the limit; passed → 0.15 (half fresh), 0', JSON.stringify(tones) === JSON.stringify([null, null, null, 1, 0.65, 0.3, 0.15, 0]), JSON.stringify(tones));
+    const now = 1_800_000_000_000, H = 3_600_000;
+    const groups = [0, 1, 2, 3].map((i) => 'g' + i);
+    const mw = C.buildModelWorld({ towers: [{ id: 'A', needs: [], groups }, { id: 'E', needs: [], groups: [] }], cardGroup: new Map(groups.map((g) => ['c' + g, g])) });
+    const tone = (known, hoursAgo, id = 'A') => C.guardianTone(C.buildModel(mw, groups.slice(0, known).map((g) => ({ key: 'c' + g, at: now - hoursAgo * H, correctness: 1, via: 'rev' })), now).towers.get(id), now);
+    const tones = [C.guardianTone(undefined, now), tone(0, 0), tone(2, 0), tone(3, 0), tone(4, 0.2), tone(4, 0, 'E'), tone(4, 28)];
+    check('tone: never / partly known → white; just won (three or four of four) → 1, a tower without questions 1; fallen → 0', JSON.stringify(tones) === JSON.stringify([null, null, null, 1, 1, 1, 0]), JSON.stringify(tones));
+    const sinks = [1, 2, 4, 8, 12, 20, 27].map((h) => tone(4, h));
+    check('tone: sinks without steps to nearly 0 just before the fall', sinks.every((x, i) => x > 0 && x < 1 && (i === 0 || x < sinks[i - 1])) && sinks[6] < 0.02, sinks.map((x) => x.toFixed(3)).join(' '));
   }
   check('size: he stands on the crown\'s apex (GUARD_STAND = tower APEX)', G.GUARD_STAND === X.APEX, `${G.GUARD_STAND} vs ${X.APEX}`);
   const sp = X.personSpheresInto(-1, new Array(24).fill(0)), ref = X.personSpheres(-1).flat();
@@ -269,7 +275,7 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 /* -- 3 The gathering ---------------------------------------------------------------------------------------------------------------- */
 {
   const figW = G.GUARD_H * 0.55;
-  let looseOk = true, outOk = true, orderOk = true, delayOk = true, endOk = true, minOk = true, detail = '';
+  let looseOk = true, outOk = true, orderOk = true, delayOk = true, endOk = true, minOk = true, nearOk = true, rings = 0, detail = '';
   for (const n of [1, 2, 3, 5, 8, 12, 20, 30]) for (let rep = 0; rep < 6; rep += 1) {
     const cx = (rnd() - 0.5) * 400, cy = (rnd() - 0.5) * 400, minR = 20 + rnd() * 60;
     const ms = Array.from({ length: n }, (_, i) => { const a = rnd() * Math.PI * 2, d = 120 + rnd() * 500; return { tower: `t${rep}-${i}`, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, r: 28, h: 30 + rnd() * 90 }; });
@@ -289,7 +295,24 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
       const m = ms.map((q, i) => ({ i, a: byA(q) })).sort((p, q) => p.a - q.a).map((q) => q.i);
       const s = S.map((q, i) => ({ i, a: byA(q) })).sort((p, q) => p.a - q.a).map((q) => q.i);
       const k = s.indexOf(m[0]);
-      if (!m.every((id, j) => s[(k + j) % n] === id)) orderOk = false;
+      const one = (n * figW * 1.9) / (2 * Math.PI) <= Math.max(minR * G.ONE_RING_K, 60);
+      if (one) { if (!m.every((id, j) => s[(k + j) % n] === id)) orderOk = false; }
+      else {
+        /* 2026-12-26 — more than one circle: the nearest towers' in the inner one, the order kept in each. */
+        rings += 1;
+        const ringOf = (q) => Math.round((Math.hypot(q.x - cx, q.y - cy) - minR) / (figW * G.RING_GAP)), by = new Map();
+        S.forEach((q, i) => { const r = ringOf(q); by.set(r, [...(by.get(r) ?? []), i]); });
+        let far = -1;
+        for (const r of [...by.keys()].sort((a, b) => a - b)) {
+          const L = by.get(r), d = L.map((i) => Math.hypot(ms[i].x - cx, ms[i].y - cy));
+          if (Math.min(...d) < far - 1e-9) nearOk = false;
+          far = Math.max(...d);
+          const a = m.filter((i) => L.includes(i)), b = s.filter((i) => L.includes(i)), k0 = b.indexOf(a[0]);
+          if (!a.every((id, j) => b[(k0 + j) % b.length] === id)) orderOk = false;
+        }
+        const out = Math.max(...S.map((q) => Math.hypot(q.x - cx, q.y - cy)));
+        if (out > (n * figW * 1.9) / (2 * Math.PI) * 1.06) nearOk = false;
+      }
     }
     if (n <= 12 && new Set(S.map((s) => s.delay)).size !== n) delayOk = false;
     if (S.some((s) => s.delay < 0 || s.delay > G.DELAY_MAX)) delayOk = false;
@@ -298,12 +321,13 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
   check('gathering: nobody stands on another (≥ one person apart)', looseOk, detail);
   check('gathering: at least minR from what stands at the centre', minOk);
   check('gathering: each looks outwards', outOk);
-  check('gathering: the order round the centre is kept (no crossing ways)', orderOk);
+  check('gathering: the order round the centre is kept (no crossing ways), in every circle', orderOk);
+  check('gathering: more than fit into one circle stand in several, the nearest inside — closer than one wide circle would be', nearOk && rings > 5, `${rings} gatherings of several circles`);
   check('gathering: never two starting at once, all within DELAY_MAX', delayOk);
   check('gathering: everybody stands within about 3 s', endOk);
   const one = G.gatherSlots(0, 0, [{ tower: 'solo', x: 0, y: 300, r: 28, h: 40 }], 50, figW)[0];
   check('gathering: one alone stands in front (towards the south)', near(one.x, 0, 1e-6) && one.y < 0 && near(Math.hypot(one.x, one.y), 50, 4));
-  const ring = G.gatherSlots(0, 0, Array.from({ length: 12 }, (_, i) => ({ tower: 'r' + i, x: Math.cos(i) * 300, y: Math.sin(i) * 300, r: 28, h: 40 })), 30, figW);
+  const ring = G.gatherSlots(0, 0, Array.from({ length: 12 }, (_, i) => ({ tower: 'r' + i, x: Math.cos(i) * 300, y: Math.sin(i) * 300, r: 28, h: 40 })), 44, figW);
   const rr = ring.map((s) => Math.hypot(s.x, s.y)), mean = rr.reduce((a, b) => a + b, 0) / rr.length;
   check('gathering: a loose circle (radii within ±7 %)', rr.every((r) => Math.abs(r / mean - 1) <= 0.07), rr.map((r) => r.toFixed(1)).join(' '));
 }
@@ -406,13 +430,14 @@ const segDist = (pts, x, y) => {
   const sb = g.gather.slots.find((s) => s.tower === 'b');
   let edgeOk = true;
   for (let t = 0; t < G.GATHER_MS; t += 40) {
-    const p = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, t, null, 0, false, ground);
+    const p = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, t, null, 0, ground);
     if (p.foot > 80 + 1e-6 || p.foot < -1e-6) edgeOk = false;
   }
   check('stepping down: his feet go from the top to the ground, never above or below', edgeOk);
-  const end = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, Infinity, null, 0, false, ground);
+  const end = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, Infinity, null, 0, ground);
   check('poseOf at Infinity is the gathering\'s end', near(end.x, sb.x) && near(end.y, sb.y) && end.step === -1);
-  check('a faded tower\'s guardian is half transparent; grown a little bigger', G.poseOf(G.newPose(), { id: 'a', x: 0, y: 0, top: 10 }, null, 0, null, 2, true, ground).alpha === G.FADED_ALPHA && near(G.poseOf(G.newPose(), { id: 'a', x: 0, y: 0, top: 10 }, null, 0, null, 2, false, ground).scale, G.growthOf(2)));
+  /* 2026-12-26 (the owner: "fallen: full red, not half transparent") */
+  check('every standing guardian is solid (a fallen tower\'s too); grown a little bigger', (() => { const q = G.poseOf(G.newPose(), { id: 'a', x: 0, y: 0, top: 10 }, null, 0, null, 2, ground); return q.alpha === 1 && near(q.scale, G.growthOf(2)); })());
   check('momentT: reduced / off / tapped → Infinity, full → the time since', G.momentT(0, 100, 'reduced', -Infinity) === Infinity && G.momentT(0, 100, 'off', -Infinity) === Infinity && G.momentT(0, 100, 'full', 50) === Infinity && G.momentT(0, 100, 'full', -Infinity) === 100);
   /* Random inputs never break a frame. */
   let robust = true;
@@ -533,11 +558,107 @@ const segDist = (pts, x, y) => {
     (id) => ({ x: Number(id.slice(1)) * 194, y: 0, r: 28, h: 60 }), [], () => 34);
   const uMax = G.lightUnit(G.GUARD_H_MAX * G.growthOf(4)), width = G.lightsWidth(20, uMax);
   /* 2026-12-25 (owner: dots) — 20 questions are two rows of ten dots within LIGHTS_MAX_PX. Before: one line of at most 62 px. */
-  check('30 towers with 20 questions each: every life within LIGHTS_MAX_PX (64 px), two rows of ten dots — narrower than the towers are apart on a phone', many.marks.length === 30 && width <= G.LIGHTS_MAX_PX && G.mapLives(20, uMax).rows === 2 && G.mapLives(20, uMax).w <= G.LIGHTS_MAX_PX + 1e-9, `${width.toFixed(1)} px`);
+  check('30 towers with 20 questions each: every life within its room (64 px at 5 px a dot, wider only as the dots grow close up), two rows of ten dots', many.marks.length === 30 && width <= G.lightsMax(uMax) && G.mapLives(20, uMax).rows === 2 && G.mapLives(20, uMax).w <= G.lightsMax(uMax) + 1e-9, `${width.toFixed(1)} px`);
   /* 2026-12-24 (browser check) — gathered round a region's middle, where its name stands: a tap on a guardian goes before the name. */
   const mk = (state) => ({ tower: 'q', lights: 2, warm: 0, grown: 0, faded: false, hue: Number.NaN, state });
   check('picking: gathering / gathered guardians go before the region names, standing ones and none do not',
     G.guardiansFirst([mk('stand'), mk('gathered')]) && G.guardiansFirst([mk('gathering')]) && !G.guardiansFirst([mk('stand'), mk('gaveWay')]) && !G.guardiansFirst(undefined) && !G.guardiansFirst([]));
+}
+
+/* -- 10 A guardian at every tower (2026-12-26) -------------------------------------------------------------------------------------- */
+{
+  /* How much of him shows: by his tower's size on the screen, and nobody on the overview of the whole world. */
+  check('zoom: the whole world in the picture — nobody, however large the towers are', [1, 5, 20, 200].every((px) => G.guardLod(px, true) === 0));
+  check('zoom: closer — too small nothing, then a dot of his colour, then the figure', [1, 3.9].every((px) => G.guardLod(px, false) === 0) && [4, 8.9].every((px) => G.guardLod(px, false) === 1) && [9, 30, 300].every((px) => G.guardLod(px, false) === 2) && G.guardLod(Number.NaN, false) === 0);
+  check('zoom: who has come down to what is chosen is a figure as soon as there is anything to see, on the whole world too', G.guardLod(4, false, true) === 2 && G.guardLod(6, true, true) === 2 && G.guardLod(3.9, false, true) === 0);
+  check('zoom: the dot is never larger than his tower and at most 5.5 px', [4, 5, 7, 8.9].every((px) => G.guardDotPx(px) >= 3 && G.guardDotPx(px) <= Math.min(5.5, px)));
+  check('zoom: "the whole world" is the opening view and farther, never inside a region of towers', G.wholeWorld(0, 1) && G.wholeWorld(1, 0.6) && !G.wholeWorld(0, 1.3) && !G.wholeWorld(1, 2) && !G.wholeWorld(2, 0.9));
+  /* The camera of the 3D map: opened (fitCam at the opening yaw) = whole on every screen; twice as close = not. */
+  const s = X.synthetic(86);
+  const v = s.view(null, null);
+  const inp = X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: null, chosen: null, goal: null });
+  const pts = inp.towers.map((q) => [q.x, q.y]);
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), box = [Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60];
+  const ks = [[390, 844], [844, 390], [360, 740], [1280, 800]].map(([w, h]) => {
+    const lim = Cam.limitsOf(box, { w, h }, undefined, pts);
+    return lim.islandDist / lim.wholeDist;
+  });
+  check('zoom: the distance that shows all towers is known per screen (never farther than the whole island\'s)', ks.every((k) => k >= 1 - 1e-9 && k < 3), ks.map((k) => k.toFixed(2)).join(' '));
+
+  /* The box of a chosen centre hangs over the gathered; on a narrow picture never between the round buttons in the corners. */
+  check('box: over the gathered; never out of the picture; beside the corner buttons just under them; never lower than its thing', X.boxOver(640, 400, 340, 200, 200, 1280) === 340 && X.boxOver(640, 260, 180, 200, 200, 1280) === 224 && X.boxOver(180, 330, 250, 240, 200, 360) === 62 + 200 + 16 && X.boxOver(180, 260, 200, 240, 200, 360) === 260 && X.boxOver(180, 330, 340, 240, 200, 360) === 330 && X.boxOver(180, 400, 320, 240, 200, 360) === 320);
+
+  /* Every tower of the map has one, whatever its state: never won, won, fallen. */
+  const now = 1_800_000_000_000, H = 3_600_000;
+  const groups = (id, n) => Array.from({ length: n }, (_, i) => `${id}-${i}`);
+  const T = [
+    { id: 'base', needs: [], groups: groups('base', 4) }, { id: 'mid', needs: ['base'], groups: groups('mid', 4) }, { id: 'side', needs: [], groups: groups('side', 4) },
+    { id: 'top', needs: ['mid', 'side'], groups: groups('top', 4) }, { id: 'fell', needs: [], groups: groups('fell', 4) }, { id: 'far', needs: ['fell'], groups: groups('far', 4) }, { id: 'none', needs: [], groups: [] }
+  ];
+  const mw = C.buildModelWorld({ towers: T, cardGroup: new Map(T.flatMap((q) => q.groups.map((g) => ['c' + g, g]))) });
+  const ev = (id, n, hoursAgo) => groups(id, n).map((g) => ({ key: 'c' + g, at: now - hoursAgo * H, correctness: 1, via: 'rev' }));
+  const st = C.buildModel(mw, [...ev('side', 4, 0.5), ...ev('mid', 2, 0.5), ...ev('fell', 4, 200)], now);
+  const cw = C.challengeWorldOf(mw);
+  const marks = C.guardiansOf(cw, st, T.map((q) => q.id)).map(G.guardianMarkOf), of = (id) => marks.find((m) => m.tower === id);
+  check('every tower: one guardian at each that has questions — never won, won and fallen, nothing chosen', JSON.stringify(marks.map((m) => m.tower)) === JSON.stringify(['base', 'mid', 'side', 'top', 'fell', 'far']), marks.map((m) => m.tower).join(' '));
+  check('never won: pale, his dots green (known) and red (the rest), no banner', of('mid').tone === null && of('mid').taken === 2 && of('mid').lights === 2 && of('mid').banner === undefined && of('base').lights === 4 && of('base').taken === 0, JSON.stringify(of('mid')));
+  check('won: he holds the banner in his tone, no dots over him', of('side').banner === true && of('side').tone > 0.9 && of('side').lights === 0 && (of('side').taken ?? 0) === 0, JSON.stringify(of('side')));
+  check('fallen: full red, all his dots red, no banner', of('fell').tone === 0 && of('fell').lights === 4 && of('fell').taken === 0 && of('fell').banner === undefined, JSON.stringify(of('fell')));
+
+  /* Who comes to a chosen tower: beneath it, through what is not won — a won one stays at home; to a centre: all who are not won. */
+  const beneath = X.challengeNeed(cw, st, { kind: 'foundation', tower: 'top' }).towers.filter((id) => id !== 'top');
+  check('a tower chosen: the guardians beneath it that are not won come to help, a won one stays', [...beneath].sort().join(' ') === 'base mid', beneath.join(' '));
+  check('a tower on a fallen one: the fallen one comes', X.challengeNeed(cw, st, { kind: 'foundation', tower: 'far' }).towers.includes('fell'));
+  check('a centre chosen: everybody of the region who is not won', C.standingGuardians(cw, st, T.map((q) => q.id)).map((q) => q.tower).join(' ') === 'base mid top fell far');
+
+  /* In the frame: figure, dot and nothing by the look; the banner in his hand; he stands behind the circle; no banner while a dot. */
+  const at = { side: { x: 0, y: 0, r: 28, h: 60 }, mid: { x: 300, y: 0, r: 28, h: 40 }, base: { x: 600, y: 0, r: 28, h: 40 } };
+  const g = G.guardiansOf({ guardians: marks }, (id) => at[id] ?? null, [], () => 40);
+  const top = (id) => (at[id] === undefined ? null : { id, x: at[id].x, y: at[id].y, top: at[id].h, r: at[id].r });
+  const F = new GuardianFrame();
+  F.input(g, 0, 'full');
+  F.frame(g, 1000, 'full', top, () => 0);
+  const idx = (id) => { for (let i = 0; i < F.n; i += 1) if (F.towers[i] === id) return i; return -1; };
+  const hand = F.bannerAt('side', 40, { x: 0, y: 0, base: 0, P: 0 });
+  check('frame: the won one holds the pole beside him, on his feet\'s height; nobody else holds one', F.n === 3 && F.nFigures === 3 && F.carries('side') && !F.carries('mid') && hand !== null && hand.x > 0 && hand.x < 28 && hand.base === 60 && hand.P > 40, JSON.stringify(hand));
+  check('frame: on his won tower he stands behind the knowledge circle\'s middle, the others in the middle', near(F.poses[idx('side')].y, G.IN_HAND.back * 28) && F.poses[idx('mid')].y === 0);
+  F.frame(g, 1000, 'full', top, () => 0, (p) => (p.x < 100 ? 1 : p.x < 400 ? 2 : 0));
+  check('frame: a dot, a figure, nothing — who is nothing costs nothing, who is a dot leaves the banner to his tower', F.n === 2 && F.nFigures === 1 && F.lods[idx('side')] === 1 && F.lods[idx('mid')] === 2 && idx('base') === -1 && !F.carries('side') && F.bannerAt('side', 40, { x: 0, y: 0, base: 0, P: 0 }) === null);
+  check('at rest: standing guardians need no frames', F.until(g, 'full') === 0);
+}
+
+/* -- 11 The knowledge circle (2026-12-26) ------------------------------------------------------------------------------------------- */
+{
+  const full = 2 * Math.PI;
+  const S = K.knowSectors({ firm: 5, due: 2, unknown: 1 });
+  check('circle: green, orange, red in this order from the top clockwise, equal colours together', S.map((x) => x.part).join(' ') === 'firm due unknown' && S[0].a0 === 0 && near(S[0].a1, (5 / 8) * full) && near(S[1].a0, S[0].a1) && near(S[1].a1, (7 / 8) * full) && near(S[2].a0, S[1].a1) && near(S[2].a1, full), JSON.stringify(S));
+  let ok = true;
+  for (let i = 0; i < 400; i += 1) {
+    const c = { firm: Math.floor(rnd() * 12), due: Math.floor(rnd() * 12), unknown: Math.floor(rnd() * 12) }, all = c.firm + c.due + c.unknown;
+    const q = K.knowSectors(c), [t0, t1] = K.knowTurns(c);
+    if (K.knowTotal(c) !== all) ok = false;
+    if (all === 0) { if (q.length !== 0 || t0 !== 0 || t1 !== 0) ok = false; continue; }
+    if (!near(q.reduce((a, x) => a + (x.a1 - x.a0), 0), full, 1e-9) || q.some((x) => !near((x.a1 - x.a0) / full, c[x.part] / all, 1e-9) || x.n !== c[x.part] || x.n === 0)) ok = false;
+    if (q.some((x, j) => j > 0 && !near(x.a0, q[j - 1].a1, 1e-12))) ok = false;
+    if (!near(t0, c.firm / all) || !near(t1, (c.firm + c.due) / all)) ok = false;
+  }
+  check('circle: 400 random towers — the whole circle is all question groups, each part its share, an empty part has none', ok);
+  check('circle: broken numbers count as nothing', K.knowTotal({ firm: Number.NaN, due: -3, unknown: 2 }) === 2 && K.knowSectors({ firm: Number.NaN, due: -3, unknown: 2 }).length === 1);
+  /* The model counts them (100 % and more · 10–100 % · below 10 %), all groups of the tower. */
+  const now = 1_800_000_000_000, H = 3_600_000, gs = ['a', 'b', 'c', 'd'];
+  const mw = C.buildModelWorld({ towers: [{ id: 'A', needs: [], groups: gs }], cardGroup: new Map(gs.map((g) => ['c' + g, g])) });
+  const circle = (ago) => { const t = C.buildModel(mw, gs.map((g) => ({ key: 'c' + g, at: now - ago * H, correctness: 1, via: 'rev' })), now).towers.get('A'); return { ...t.circle, won: t.conquered }; };
+  const fresh = circle(0), later = circle(12);
+  check('circle: from the model — just answered all green; hours later orange; always all groups', fresh.firm === 4 && fresh.due === 0 && later.firm === 0 && later.due === 4 && later.won === true, JSON.stringify([fresh, later]));
+  /* The box draws the same colours (regions.css). */
+  const css = readFileSync(resolve(WM, 'regions/regions.css'), 'utf8');
+  const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+  const rule = (dark) => css.split('\n').find((l) => l.includes('--rg-know-firm:') && l.includes("data-mode='dark'") === dark) ?? '';
+  check('circle: the box has the map\'s colours (light and dark)', [false, true].every((dark) => K.KNOW_PARTS.every((part) => rule(dark).includes(`--rg-know-${part}: ${hex(K.knowColour(part, dark))}`))), JSON.stringify([false, true].map((dark) => K.KNOW_PARTS.map((part) => hex(K.knowColour(part, dark))))));
+  const lum = (c) => { const f = (x) => { const y = x / 255; return y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const apart = [false, true].flatMap((dark) => [ratio(K.knowColour('firm', dark), K.knowColour('due', dark)), ratio(K.knowColour('due', dark), K.knowColour('unknown', dark)), ratio(K.knowColour('firm', dark), K.knowColour('unknown', dark))]);
+  check('circle: the three colours differ in lightness too (≥ 1.5 : 1)', apart.every((x) => x >= 1.5), apart.map((x) => x.toFixed(2)).join(' '));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

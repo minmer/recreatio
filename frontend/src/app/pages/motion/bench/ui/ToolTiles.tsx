@@ -4,13 +4,18 @@
  * tool and the box closes. A search field only when there are more than `searchFrom` tools (or `/` asked for it); no "recently used".
  * Keys 1–9 take the first nine tools (their number stands on the tile on a device with keys). Tools that cannot be used now stay and
  * say why when touched.
+ *
+ * 2026-12-26 (night order, part 2 point 15) — each tool says in ONE SENTENCE what it does and what it is for (`toolAbout.ts`): on its tile;
+ * for a run of tiles that do the same (every group, link kind, layer, thing of the stock) once, above them. On a phone two tiles beside
+ * each other.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { useT } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
 import { sameHeld } from '../hand';
+import { eachAbout, toolAbout } from '../toolAbout';
 import type { BenchController } from '../useBench';
 import { KitIcon, Swatch } from './bits';
 import { searchEntries, toolTiles, type TrayEntry } from './trayModel';
@@ -34,10 +39,26 @@ export function ToolTiles({ bench, search = false, searchRef }: { readonly bench
       )}
       <div className="bn-tiles" role="group" data-bn-entries={shown.length}>
         {shown.length === 0 && <p className="bn-tray-empty">{query.trim() === '' ? t('bench.tools.none') : t('bench.tray.nothingFound')}</p>}
-        {shown.map((e) => <Tile key={e.key} bench={bench} entry={e} n={keyOf.get(e.key) ?? null} />)}
+        {runsOf(shown).map((run): ReactNode => {
+          const tiles1 = run.map((e) => <Tile key={e.key} bench={bench} entry={e} n={keyOf.get(e.key) ?? null} />);
+          const first = run[0]!;
+          if (first.kind === 'each') return [<p key={`${first.key}:say`} className="bn-tiles-say" data-bn-about={first.each}>{t(`bench.about.${eachAbout(first.each)}`)}</p>, ...tiles1];
+          return first.kind === 'tool' || first.kind === 'new' ? <div key={`${first.key}:run`} className="bn-tiles-said">{tiles1}</div> : tiles1;
+        })}
       </div>
     </section>
   );
+}
+
+/** The entries in runs that stand together: tools with their own sentence, the entries of one `each`, a heading alone. */
+function runsOf(entries: readonly TrayEntry[]): TrayEntry[][] {
+  const what = (e: TrayEntry): string => (e.kind === 'each' ? `each:${e.each}` : e.kind === 'tool' || e.kind === 'new' ? 'tool' : e.kind);
+  const out: TrayEntry[][] = [];
+  for (const e of entries) {
+    const last = out[out.length - 1];
+    if (last !== undefined && e.kind !== 'heading' && what(last[0]!) === what(e)) last.push(e); else out.push([e]);
+  }
+  return out;
 }
 
 function Tile({ bench, entry, n }: { readonly bench: BenchController; readonly entry: TrayEntry; readonly n: number | null }) {
@@ -48,6 +69,7 @@ function Tile({ bench, entry, n }: { readonly bench: BenchController; readonly e
   const can = bench.usableEntry(entry);
   const held = 'held' in entry && sameHeld(bench.hand.held, entry.held);
   const on = entry.kind === 'each' && entry.each === 'layers' && entry.on;
+  const about = entry.kind === 'each' ? '' : entry.kind === 'new' ? t(`bench.about.${eachAbout('new')}`) : toolAbout(entry.tool, t.lang, (key) => t(`bench.about.${key}`));
   return (
     <button type="button" className={`bn-tile${held || on ? ' is-on' : ''}${can.ok ? '' : ' is-off'}`}
       aria-pressed={entry.kind === 'each' && entry.each === 'layers' ? on : held} aria-disabled={can.ok ? undefined : true}
@@ -58,6 +80,7 @@ function Tile({ bench, entry, n }: { readonly bench: BenchController; readonly e
         : entry.kind === 'new' ? <Icon name="plus" /> : <KitIcon name={entry.icon} />}
       <span className="bn-tile-word">{entry.label}</span>
       {entry.kind === 'each' && entry.left !== null && <span className="bn-tile-why">{t('bench.tray.left', { count: entry.left })}</span>}
+      {about !== '' && (can.ok || can.why === '') && <span className="bn-tile-about" data-bn-about="">{about}</span>}
       {!can.ok && can.why !== '' && <span className="bn-tile-why">{can.why}</span>}
       {n !== null && <kbd className="bn-tile-key" aria-hidden="true">{n}</kbd>}
     </button>

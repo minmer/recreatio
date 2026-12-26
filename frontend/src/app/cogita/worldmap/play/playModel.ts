@@ -2,10 +2,12 @@
  * 2026-12-18 — THE PLAY SIDE OF THE WORLD MODEL (spec Part B2–B5, B8): pure functions and one small class between the engine
  * (`../model/`) and the components in this folder. No React, no texts. Checked in `scripts/app-world-play-check.mjs`.
  * <code>
+ *   learnerOptions  2026-12-26 — what of a learner the model reads besides the answers: his spacing, the day of the change, his credits and
+ *                   stored runs, the marks of the arena. The one place for the map and for everybody who asks without the map
  *   ModelKeeper     keeps the learner's ModelState current: build once from all answers, then apply only the answers that are new
- *                   (`sync`), then `advance` (fading). A removed answer → one rebuild
+ *                   (`sync`), then `advance` (knowness sinks, warnings, falls). A removed answer → one rebuild
  *   readRegions     per region at every level: rank (shown, with wobble), the three-part share (nieodkryte / odkryte / opanowane),
- *                   attackable, fading, fortress — and the learner values `rankStep` wants stored (`write`). (2026-12-24: the
+ *                   attackable, fading (towers that warn), fortress — and the learner values `rankStep` wants stored (`write`). (2026-12-24: the
  *                   self-rating is gone with the attack — the guardians order drops it)
  *   fortressStates  the fortress views of the labs and the state of the region each belongs to (the lowest region holding all
  *                   its towers)
@@ -15,13 +17,49 @@
  */
 
 import type { Card } from '../../cardBasics';
+import type { Spacing } from '../../knowness';
 import { unitOf } from '../../variants';
 import {
-  advance, applyAnswers, applyGave, COUNTING, attackableIn, buildModel, fadingIn, fortressOf, gaveSignature, rankName, rankStep, readRank, readStoredRank,
-  ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type Gave, type ModelOptions, type ModelState, type ModelWorld,
+  advance, applyAnswers, applyGave, applyOuter, applyProven, COUNTING, attackableIn, buildModel, creditsOf, fadingIn, fortressOf, gaveOf, gaveSignature, rankName, rankStep, readRank, readStoredRank, rulesSinceOf, sinceWithProofs,
+  ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type Gave, type ModelOptions, type ModelState, type ModelWorld, type OuterLook, type Proven,
   type Rank, type RankReading, type RankSettings, type RankView
 } from '../model';
 import { LAB_STAGES } from '../model/labStage';
+import type { LevelRule, RunRecord } from '../wmRuns';
+
+/* -- What of a learner the model reads ------------------------------------------------------------------------------------------- */
+
+/** The level setting in force (`wmRuns.ts` EffectiveWorld fits): what a credit and a stored run stand for. */
+export interface LevelSetting { readonly levels: number; readonly rules: readonly LevelRule[]; readonly openAt: number | null }
+
+export interface LearnerOptionsIn {
+  readonly values: Readonly<Record<string, number>> | undefined;
+  readonly runs?: Iterable<RunRecord>;
+  readonly spacing?: Spacing;
+  readonly setting: LevelSetting;
+  /** When the learner's world was opened now: his day of the change until it is stored (`MEASURE_SINCE_KEY`). */
+  readonly opened: number;
+  /** 2026-12-26 — what other worlds prove here, and the learner's own answers: only for his day of the change (`fromWorld.ts` sinceWithProofs). */
+  readonly proven?: Proven;
+  readonly answers?: ReadonlyMap<string, { readonly at: number }>;
+}
+
+/**
+ * 2026-12-26 — WHAT OTHER WORLDS SAY ABOUT THIS LEARNER HERE (`worlds/beside.ts` collects it and keeps it at the learner, `Learner.beside`):
+ * the map and everybody who asks without the map read it from there. Absent: nothing is known of other worlds, and nothing holds anybody up.
+ */
+export interface Beside { readonly proven?: Proven; readonly outer?: OuterLook }
+
+export function learnerOptions(i: LearnerOptionsIn): Pick<ModelOptions, 'since' | 'guardians' | 'credits' | 'gave' | 'spacing' | 'byCards'> {
+  const values = i.values ?? {};
+  const day = rulesSinceOf(values, i.opened);
+  const credits = creditsOf({ values, ...(i.runs === undefined ? {} : { runs: i.runs }), effective: i.setting });
+  const since = sinceWithProofs(day.since, i.proven, i.answers?.values() ?? [], credits);
+  return {
+    since, guardians: Math.min(day.guardians, since), gave: gaveOf(values), credits,
+    ...(i.setting.levels > 0 ? {} : { byCards: true }), ...(i.spacing === undefined ? {} : { spacing: i.spacing })
+  };
+}
 
 /* -- Keeping the state current -------------------------------------------------------------------------------------------------- */
 
@@ -47,10 +85,11 @@ export class ModelKeeper {
   get state(): ModelState | null { return this.st; }
 
   /**
-   * Bring the state up to the learner's answers (by id) and to `now`. Cheap when nothing is new. 2026-12-24 — `gave`: the marks of
-   * challenge runs (`gaveOf(values)`); a change reclassifies only that run's answers (`applyGave`).
+   * Bring the state up to the learner's answers (by id) and to `now`. Cheap when nothing is new. `gave`: the marks of challenge runs
+   * (`gaveOf(values)`); a change recomputes only the towers it names (`applyGave`). `beside` (2026-12-26): what other worlds say.
    */
-  sync(answers: ReadonlyMap<string, AnswerLike>, now: number, gave?: Gave): ModelState {
+  sync(answers: ReadonlyMap<string, AnswerLike>, now: number, gave?: Gave, beside?: Beside): ModelState {
+    const { proven, outer } = beside ?? {};
     const fresh: AnswerLike[] = [];
     const ids: string[] = [];
     if (this.st !== null && answers.size >= this.seen.size) {
@@ -60,11 +99,15 @@ export class ModelKeeper {
     if (this.st === null || removed || fresh.length > REBUILD_AT) {
       this.seen.clear();
       for (const id of answers.keys()) this.seen.add(id);
-      this.st = buildModel(this.world, [...answers.values()].map(asIn), now, gave === undefined ? this.options : { ...this.options, gave });
+      this.st = buildModel(this.world, [...answers.values()].map(asIn), now, {
+        ...this.options, ...(gave === undefined ? {} : { gave }), ...(proven === undefined ? {} : { proven }), ...(outer === undefined ? {} : { outer })
+      });
       this.builds += 1;
       return this.st;
     }
     if (gave !== undefined && gaveSignature(gave) !== gaveSignature(this.st.options.gave)) this.st = applyGave(this.world, this.st, gave, Math.max(now, this.st.now));
+    if (proven !== this.st.options.proven) this.st = applyProven(this.world, this.st, proven, Math.max(now, this.st.now));
+    this.st = applyOuter(this.st, outer);
     if (fresh.length > 0) {
       for (const id of ids) this.seen.add(id);
       this.st = applyAnswers(this.world, this.st, fresh.map(asIn), Math.max(now, this.st.now));
@@ -151,7 +194,7 @@ export interface RegionReading {
   readonly towers: number;
   readonly conqueredTowers: number;
   readonly attackable: number;
-  /** Faded or fading soon (what a defence round would refresh). */
+  /** How many towers warn (won, and they will fall when nothing is repeated). */
   readonly fading: number;
   readonly fortress: FortressState;
   /** For `trainingOf` and the rank details. */
@@ -180,7 +223,7 @@ export function readRegion(i: ReadInput, key: string): RegionReading | null {
   return {
     key, rank: view.rank, computed: view.computed, wobbling: view.wobbling, dropsAt: view.dropsAt, rankName: rankName(i.ranks.names, view.rank, i.lang),
     share: rs.share, parts, towers: rs.towers, conqueredTowers: rs.conqueredTowers, attackable: attackableIn(i.world, i.state, key).length,
-    fading: fadingIn(i.world, i.state, key, i.now).length, fortress, detail, view
+    fading: fadingIn(i.world, i.state, key).length, fortress, detail, view
   };
 }
 

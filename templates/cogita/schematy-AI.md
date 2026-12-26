@@ -1,14 +1,14 @@
 # Schematy wiedzy: przewodnik dla KI
 
-Ten przewodnik dostaje Twoja KI (Claude, ChatGPT…), kiedy ma zbudować albo poprawić **schemat** bazy wiedzy Cogita: rodzaje wpisów, ich pola, szablony kart, widoki i powtórki. Aplikacja nie woła żadnej KI — KI odpowiada jednym dokumentem JSON, który wklejasz w aplikacji (Wiedza → Schematy → „Schemat jako JSON” → Import; import najpierw pokazuje, co zmieni).
+Ten przewodnik dostaje Twoja KI (Claude, ChatGPT…), kiedy ma zbudować albo poprawić **schemat** bazy wiedzy Cogita: rodzaje wpisów, ich pola, szablony kart, widoki i powtórki. Aplikacja nie woła żadnej KI — KI odpowiada jednym dokumentem JSON, który wklejasz w aplikacji (Wiedza → Ustawienia → Rodzaje wpisów → „Schemat jako JSON” → Import; import najpierw pokazuje, co zmieni).
 
 Przewodnik mówi, **co aplikacja liczy sama** (tego schemat nie opisuje) i **co opisuje schemat** (tego aplikacja nie zgadnie). Składnię każdego klucza podają formaty importu aplikacji: `knowledge-base` (opis bazy wiedzy z szablonami, widokami i powtórkami) oraz gotowe schematy `scheme-fakty`, `scheme-zbior`, `scheme-wywod`, `scheme-podstawy`, `scheme-pytania` — przez MCP Recreatio (`get_import_format`) albo z plików w `templates/cogita/`.
 
-> **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat (równe kroki-wieże, tylko bezpośrednie wymagania, pytania oceniane przez komputer, zalecane poziomy zdobywania). Ten przewodnik mówi, jak zbudować pod to schemat.
+> **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat (równe kroki-wieże, tylko bezpośrednie wymagania, pytania oceniane przez komputer). **Nowy świat do nauki nie potrzebuje własnego schematu:** bierze sześć rodzajów stamtąd („Temat nauki”, „Jednostka opowieści”, „Slajd opowieści”, wbudowane pytanie, „Dziedzina”, „Tag”). Szablony kart, powtórki, zbiory i rodzaje faktów z tego przewodnika są dla **baz faktów** — osobnych baz, do których świat prowadzi linkiem `@@`.
 
 ## 0. Zasady dla KI
 
-1. **Schemat opisuje RODZAJ wiedzy, nigdy jedną książkę.** „Fakt z datą i miejscem”, „pozycja zbioru do rozpoznania”, „pojęcie i to, czego wymaga” — tak; „Rozdziały książki X” — nie. Nowa książka dostaje wpisy i pytania, nie nowy schemat. Zanim zrobisz nowy schemat, sprawdź, czy wystarczy gotowy (tabela w `ksiazka-AI.md`).
+1. **Schemat opisuje RODZAJ wiedzy, nigdy jedną książkę.** „Fakt z datą i miejscem”, „pozycja zbioru do rozpoznania”, „pojęcie i to, czego wymaga” — tak; „Rozdziały książki X” — nie. Nowa książka dostaje wpisy i pytania, nie nowy schemat. Zanim zrobisz nowy schemat, sprawdź, czy wystarczy gotowy (tabela w `ksiazka-AI.md`); świat do nauki ma zawsze te same sześć rodzajów (guide-good-world).
 2. **Nie opisuj tego, co liczy aplikacja** (rozdział 1). Klucze, których aplikacja nie zna, import pomija i mówi o tym.
 3. **Każda deklaracja ma powód** w naturze tej wiedzy, zapisany w `"says"` pola albo w nazwie szablonu. Wagi i fakty bez powodu psują liczenie.
 4. **Trwałe nazwy**: `"ref": "@<schemat>/<co>"` (np. `"@fakty/fakt"`, `"@fakty/t-kiedy"`); ten sam dokument zaimportowany drugi raz zmienia te same rodzaje i szablony.
@@ -124,9 +124,11 @@ Warunek „Znajomość” w widoku albo w powtórce nazywa pasmo zamiast liczby:
 - inne tryby: `"once"` — każda karta stosu dokładnie raz, zła odpowiedź nie wraca w tym przebiegu, na końcu każdy temat jako „umiesz” albo „luka” (z „Uzupełnij luki”); `"random"` — jak `"once"`, ale tylko `"count"` kart (domyślnie 20); `"levels"` — stos `"stackSize"`, dobra odpowiedź podnosi kartę o poziom (do `"levels"`, domyślnie 5), zła na poziom 1; przebieg kończy się sam;
 - `"pick": "sample"` z `"perTopic": 2` — z każdego tematu tylko 2 losowe karty (sprawdzian na wyrywki); osobny krok `{"type": "sample", "config": {"perTopic": 1}}` robi to samo w środku grafu (np. „Razem” z kartami luk).
 
-**Sprawdź, co wiesz — pytania kluczowe (2026-11-05).** Na każdy temat jedno–dwa pytania z `"core": true` (tematy w `"about"`). Powtórka „Sprawdź, co wiesz — cała książka”: źródło pytań → `filter.rule` z `{"field": "core", "cmp": "eq", "value": "true"}` → `{"mode": "once", "order": "general"}`; uczący się odpowiada raz na każde, na końcu widzi luki. „Uzupełnij luki”: `{"type": "filter.when", "config": {"when": {"type": "knowness", "rel": "core", "each": "any", "band": "unknown"}}}` (pytanie kluczowe tematu nieznane) razem z `{"type": "sample", "config": {"perTopic": 1}}` → `{"mode": "once"}`. Bez gotowej powtórki krajobraz ma przycisk „Sprawdź, co wiesz” (obszar w obrazie albo cała mapa) i filtr „Luki”. Opowieść, której wszystkie pytania uczący się już umie, liczy się jako zaliczona (pole opada do doliny) — nie trzeba jej przechodzić.
+**Sprawdź, co wiesz — pytania kluczowe (2026-11-05; tylko w bazie faktów).** W świecie do nauki takich powtórek już się nie buduje: mapa sama prowadzi, sprawdza i powtarza; stare są nadal czytane. Na każdy temat jedno–dwa pytania z `"core": true` (tematy w `"about"`). Powtórka „Sprawdź, co wiesz — cała książka”: źródło pytań → `filter.rule` z `{"field": "core", "cmp": "eq", "value": "true"}` → `{"mode": "once", "order": "general"}`; uczący się odpowiada raz na każde, na końcu widzi luki. „Uzupełnij luki”: `{"type": "filter.when", "config": {"when": {"type": "knowness", "rel": "core", "each": "any", "band": "unknown"}}}` (pytanie kluczowe tematu nieznane) razem z `{"type": "sample", "config": {"perTopic": 1}}` → `{"mode": "once"}`. Bez gotowej powtórki krajobraz ma przycisk „Sprawdź, co wiesz” (obszar w obrazie albo cała mapa) i filtr „Luki”. Opowieść, której wszystkie pytania uczący się już umie, liczy się jako zaliczona (pole opada do doliny) — nie trzeba jej przechodzić.
 
 ### 2.5 Baza gotowa na krajobraz wiedzy (`"mode": "landscape"`)
+
+> **Nowy świat bierze mapę-wyspę: `"landscape": {"style": "world"}`** (guide-world-map; regiony biorą się z dziedzin, wskazówki do układu daje `"mapHints"`). Krajobraz z sześciokątów opisany w §2.5 i §2.6 jest nadal czytany w starszych bazach, ale nowych już się tak nie buduje. Rady 1–7 o danych (wymagania, koła, równe kroki, dziedziny) obowiązują na obu mapach.
 
 Krajobraz (tryb widoku `"landscape"`; na stronie moduł „Widok” z `"mode": "krajobraz"`) pokazuje każdemu uczącemu się JEGO wiedzę jako teren: to, co umie, jest doliną (im pilniej trzeba to powtórzyć, tym wyżej się wynurza), to, czego może nauczyć się teraz — pierścieniem przed nim, a reszta górami. Tryb `"map"` zostaje bez zmian — to mała mapa; krajobraz jest osobnym trybem.
 
@@ -144,7 +146,7 @@ Krajobraz czyta tylko to, co schemat i tak deklaruje — nic nie dopisujesz spec
 1. **Tylko bezpośrednie wymagania.** Pole z `"prerequisite": "up"` wskazuje to, co trzeba znać BEZPOŚREDNIO przed tematem (prędkość → droga i czas, proporcjonalność). Dalsze kroki aplikacja liczy sama; dopisane „na zapas” nie zmieniają wysokości gór, ale psują drogę do celu (trasa przechodzi wtedy obok kroków, które naprawdę są po drodze).
 2. **Bez kół.** A wymaga B, a B wymaga A — to błąd danych. Import ostrzega o kole, które dotyka importowanych wpisów; poziomy i ścieżka pomijają wtedy jedno połączenie, a krajobraz liczy całe koło jako jeden krok. Popraw dane, zamiast na tym polegać.
 3. **Jeden temat = jeden równy krok.** Krajobraz liczy każdy wpis jako jeden krok, bez wag trudności. Temat, który wymaga kilku nowych idei naraz (albo godzin nauki), podziel na kilka tematów z wymaganiami między nimi; temat zbyt drobny (definicja, która nic nie wnosi) połącz z sąsiednim.
-4. **Każdy temat ma karty.** Wpis bez kart (np. „Dział”, który tylko porządkuje) nie stoi w krajobrazie jako pole: to, co go wymaga, czeka od razu na to, czego wymaga on. Do każdego tematu dołącz szablon (np. fiszkę „Czym jest…?”) albo pytania z `"about"`.
+4. **Każdy temat ma karty.** Wpis bez kart (np. „Dział”, który tylko porządkuje) nie stoi w krajobrazie jako pole: to, co go wymaga, czeka od razu na to, czego wymaga on. Do każdego tematu napisz pytania z `"about"`; szablon kart tylko w bazie faktów.
 5. **Kierunek: oś z hierarchią.** Grupowanie widoku wyznacza kierunki na półkolu i poziomy przybliżenia. Najlepsza jest oś — rodzaj „Dziedzina” — z hierarchią przez pole `"structure": "up"` (tagi to co innego: osobne pole z `"tag": "up"` do filtrowania mapy, guide-world-map §5b) („Ruch” należy do „Fizyki”, „Algebra” do „Matematyki”): krajobraz dzieli półkole na dziedziny najwyższe, a po wybraniu jednej rozkłada jej części, na dowolną głębokość (wysokości zostają te same). Temat wskazuje dziedziny polem-odwołaniem (to pole wpisujesz w `"via"`). Z `"sort": {"field": "nr"}` obszary stoją od lewej do prawej w tej kolejności (np. etapy życia chronologicznie); bez `"sort"` krajobraz sam stawia obok siebie to, co często występuje razem albo łączy kolejność nauki.
 6. **Kilka dziedzin tylko tam, gdzie naprawdę pasują.** Temat z kilkoma dziedzinami stoi między ich obszarami (historia odkrycia fizycznego — między „Historią nauki” a „Ruchem”). Dziedzina dopisana „na wszelki wypadek” rozmywa mapę. Dziedzina ma być najwęższa pasująca („Ruch”, nie „Fizyka”). Temat bez żadnej dziedziny (np. przegląd całości) stoi pośrodku, przy uczącym się — nie jest obszarem.
 7. **Dziedzina tylko u góry drzewa — reszta ją dziedziczy.** Gdy tematy tworzą drzewo przez pole struktury w górę (np. `wymaga` z `"structure": "up"`), wystarczy wpisać dziedzinę tematom najwyższego poziomu (etapom) i dodać `"through": "<to pole>"`: w krajobrazie `through` po polu struktury w górę sięga wszystkich poziomów (gdzie indziej: `"depth": "all"`). Temat dostaje dziedzinę najbliższego przodka, który ją ma — na każdej drodze w górę osobno, więc wątek wymagający dwóch etapów stoi między ich obszarami; temat z własną dziedziną ma tylko ją (etap 2, który wymaga etapu 1, zostaje w obszarze 2).
@@ -169,6 +171,8 @@ Widok krajobrazu (z przykładu `example-world`, `templates/cogita/przyklad-swiat
 Każdy temat stoi na mapie we własnym polu — nic nie jest łączone w pola „+N” i nie ma pustych pól. `"landscape.budget"` i `"landscape.bands"` ze starszych baz są czytane, ale nie mają już wpływu. Barwa to obszar, nasycenie to znajomość (głębokie — umiem, najjaśniejsze — nowe), wysokość to odległość; na mapie są tylko dwa znaczniki (powtórka i zamek) i żadnych napisów — nazwa pojawia się po najechaniu i w okienku pola; mała legenda jest zawsze widoczna.
 
 ### 2.6 Krajobraz zagnieżdżony: pola mapy z danych (`"landscape": {"nest": …}`)
+
+Dla starszych baz z sześciokątami. Na mapie-wyspie regiony biorą się z dziedzin z hierarchią (guide-world-map) — bez „Pola mapy” i bez `"nest"`.
 
 Przy setkach tematów jedna mapa jest nieczytelna. Wtedy grupy mapy zapisujesz w danych — nigdy nie powstają z obliczeń:
 
@@ -240,6 +244,7 @@ we wpisie: `"swiaty": ["@@historia:@historia/rewolucja-1688", "@@historia:@histo
 ## 3. Czego nie robić
 
 - Schemat pod jedną książkę albo jeden kurs.
+- Własne rodzaje, szablony, powtórki albo zbiory w świecie do nauki (także rodzaj „Postać” i rodzaje dla audycji) — wystarcza sześć rodzajów z guide-good-world.
 - Ten sam fakt pod dwiema nazwami w dwóch szablonach (odpowiedzi się nie dzielą) albo dwa różne fakty pod jedną nazwą (karta „umie” to, czego nie pytano).
 - Wysokie wagi `"tests"` na ogólnych, łatwych kartach (fiszka „co wiadomo?” z wagą 1 obok dokładnego pytania).
 - Kolejność nauki na każdym polu-odwołaniu.
@@ -284,8 +289,8 @@ Powtórka schematu: źródło „widok” od ogółu do szczegółu, filtr `{"ty
 - [ ] Kolejność nauki (`"prerequisite"`, `"structure"`) tylko tam, gdzie zrozumienie jej wymaga.
 - [ ] Poprawki do istniejącej bazy: `{"ref": "<id>", "data": {…}}` (tylko wymienione pola) i `{"ref": "<id>", "remove": true}` — jeden dokument, jeden zapis; podgląd wymienia każde usunięcie.
 - [ ] Cały świat w jednym pliku: `"wholeWorld": true` w nagłówku kursu usuwa wszystko, czego plik nie zawiera (bez rodzajów, ustawień, uwag); z `"part": "<nazwa>"` tylko w obrębie tej części — duży świat jako kilka plików-części (guide-stories, „Cały świat w jednym pliku”).
-- [ ] Przy wielu tematach (ponad ~60): węzły „Pole mapy” z hierarchią i `"landscape": {"nest": "pole"}` (§2.6).
-- [ ] Pod krajobraz: wymagania tylko bezpośrednie i bez kół; każdy temat jednym krokiem i z kartami; oś dziedzin z hierarchią (`"structure": "up"`); kilka dziedzin tylko tam, gdzie naprawdę pasują.
+- [ ] Nowy świat: widok `"landscape"` ze `"style": "world"` i dziedziny z hierarchią (guide-world-map); „Pole mapy” i `"nest"` tylko w starszych bazach, które już je mają (§2.6).
+- [ ] Pod mapę: wymagania tylko bezpośrednie i bez kół; każdy temat jednym krokiem i z kartami; oś dziedzin z hierarchią (`"structure": "up"`); kilka dziedzin tylko tam, gdzie naprawdę pasują.
 - [ ] Każdy szablon: `"tests"` z wagami z powodem; `"asks"` — wspólna nazwa dokładnie dla kart pytających o to samo.
 - [ ] Warunki w widokach i powtórkach pasmami (`"band": "learned"` dla tego, co wcześniej i wyżej).
 - [ ] Powtórka: `"temporal"`, stos 10–20, `"minCorrectness": 1`, bez `"endWhenDone"` (chyba że „tylko zaległe”).

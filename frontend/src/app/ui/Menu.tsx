@@ -15,7 +15,7 @@ import { useRef, type ReactNode } from 'react';
 import { PopMenu, useButtonMenu, type MenuItem } from '../chat/ChatKit';
 import { Icon, type IconName } from './icons';
 
-export function MenuButton({ label, items, icon = 'dots', text, trigger, className, children, disabled = false }: {
+export function MenuButton({ label, items, icon = 'dots', text, trigger, className, children, disabled = false, onOpen }: {
   /** Vorgelesen, und als Titel am Zeiger: „Więcej: Bierzmowanie". */
   label: string;
   items: readonly (MenuItem | false | null | undefined)[];
@@ -28,6 +28,8 @@ export function MenuButton({ label, items, icon = 'dots', text, trigger, classNa
   /** Freier Inhalt über den Einträgen (eine Zeile Erklärung, ein Feld). */
   children?: ReactNode;
   disabled?: boolean;
+  /** 2026-12-26 — das Menü geht auf: was erst jetzt gefragt wird (es kostet eine Anfrage), fragt man hier. */
+  onOpen?: () => void;
 }) {
   const menu = useButtonMenu();
   const button = useRef<HTMLButtonElement | null>(null);
@@ -46,7 +48,7 @@ export function MenuButton({ label, items, icon = 'dots', text, trigger, classNa
         aria-haspopup="menu"
         aria-expanded={menu.open !== null}
         disabled={disabled}
-        onClick={(e) => menu.toggle(e.currentTarget)}
+        onClick={(e) => { if (menu.open === null) onOpen?.(); menu.toggle(e.currentTarget); }}
       >
         {trigger ?? (
           <>

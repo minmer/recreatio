@@ -14,7 +14,7 @@
     "notFormat": "To nie jest dokument w formacie \"{format}\" — brakuje \"entries\" (albo \"kind\" i \"data\").",
     "inLibrary": "w Bibliotece",
     "inScriptoriumWhere": "w Skryptorium",
-    "inKnowledge": "w Wiedzy (baza wiedzy → Więcej → Import i eksport)",
+    "inKnowledge": "w Wiedzy (baza wiedzy → Import)",
     "otherFormat": "Inny format: „{given}”; tu przyjmowany jest \"{format}\".",
     "otherFormatWhere": "Inny format: „{given}” — ten importuje się {where}; tu przyjmowany jest \"{format}\".",
     "foreign": "Ten plik ma wpisy, których tu się nie prowadzi: {list}. {where}.",

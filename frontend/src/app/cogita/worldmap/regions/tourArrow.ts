@@ -13,12 +13,14 @@
  * Pure; `app-wm-tour-arrow-check` runs it.
  */
 
+import { PICTURE_FLOW } from '../../worlds/types';
 import { tourSeenStore } from './tourSeen';
 
 /** What the arrow needs to know of the learner's progress (`learn.ts` `Progress`). */
 export interface LeftBehind {
   readonly answers: { readonly size: number };
-  readonly positions: { readonly size: number };
+  /** 2026-12-26 — the picture of the towers (`~picture`, worked out in the quiet) is nothing this person left here. */
+  readonly positions: { readonly size: number; has?(flow: string): boolean };
   readonly runs: { readonly size: number };
   readonly values: Readonly<Record<string, number>>;
 }
@@ -26,7 +28,7 @@ export interface LeftBehind {
 /** Has this person left anything in this world? `undefined`: the progress is not there yet — then nothing is said (no arrow). */
 export function leftSomething(progress: LeftBehind | undefined): boolean | null {
   if (progress === undefined) return null;
-  return progress.answers.size > 0 || progress.positions.size > 0 || progress.runs.size > 0 || Object.keys(progress.values).length > 0;
+  return progress.answers.size > 0 || progress.positions.size > (progress.positions.has?.(PICTURE_FLOW) === true ? 1 : 0) || progress.runs.size > 0 || Object.keys(progress.values).length > 0;
 }
 
 export interface ArrowFacts {

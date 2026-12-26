@@ -96,14 +96,29 @@ const HELPERS = `(() => {
     }
     return out;
   };
-  /* the middle of the longest level piece of a line (where a finger taps it) */
+  /* 2026-12-26: a line stands beside the text: no piece of it inside the column of any text it passes */
+  const inText = () => {
+    const out = [];
+    for (const l of lines()) for (const s of document.querySelectorAll('.tx-text')) {
+      if (l.sheet !== null && l.sheet !== s.dataset.tx) continue;
+      const b = rect(s);
+      for (let i = 1; i < l.pts.length; i += 1) { const [[x1, y1], [x2, y2]] = [l.pts[i - 1], l.pts[i]]; if (Math.max(x1, x2) > b.l && Math.min(x1, x2) < b.r && Math.max(y1, y2) > b.t && Math.min(y1, y2) < b.b) out.push([l.id, i, s.dataset.tx]); }
+    }
+    return out;
+  };
+  /* what stands at the ends of each link: its numbers beside the text and under the words (number, shape, colour, place) */
+  const ends = () => [...document.querySelectorAll('.txo-link, .txo-tie')].flatMap((g) => [...g.querySelectorAll('.txo-badge')].map((b) => {
+    const r = b.querySelector('path').getBoundingClientRect();
+    return { id: g.dataset.lineOf ?? g.dataset.tieOf, at: g.matches('.txo-tie') ? 'words' : 'margin', n: b.textContent, look: [...b.classList].find((c) => c.startsWith('is-')).slice(3), colour: getComputedStyle(b.querySelector('path')).stroke, l: r.left, r: r.right, t: r.top, b: r.bottom, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, px: parseFloat(getComputedStyle(b.querySelector('text')).fontSize) };
+  }));
+  /* the middle of the longest piece of a line (where a finger taps it) */
   const tapPoint = (id) => {
     const l = lines().find((x) => x.id === id);
     let best = null;
     for (let i = 1; i < l.pts.length; i += 1) { const [[x1, y1], [x2, y2]] = [l.pts[i - 1], l.pts[i]]; const len = Math.hypot(x2 - x1, y2 - y1); if (best === null || len > best.len) best = { len, x: (x1 + x2) / 2, y: (y1 + y2) / 2 }; }
     return best;
   };
-  window.__h = { frame, root, word, rect, lines, crossings, tapPoint };
+  window.__h = { frame, root, word, rect, lines, crossings, inText, ends, tapPoint };
 })()`;
 
 if (findBrowser() === null) {
@@ -169,11 +184,24 @@ try {
     ok(await ev(`return document.querySelectorAll('.txo .tx-num').length;`) === 0, `${tag}: no numbers while lines are drawn`);
     const cross = await ev(`return h.crossings();`);
     ok(cross.length === 0, `${tag}: no line across a word ${JSON.stringify(cross.slice(0, 3))}`);
-    /* several at one word: the starts lie apart */
-    const starts = await ev(`
-      const at1 = run.state().links.filter((l) => { const a = run.seg(l.a), b = run.seg(l.b); return (a.a <= 1 && 1 <= a.b) || (b.a <= 1 && 1 <= b.b); }).map((l) => l.id);
-      return h.lines().filter((l) => at1.includes(l.id)).map((l) => l.pts[0][0]);`);
-    ok(starts.length === 2 && Math.abs(starts[0] - starts[1]) >= 5, `${tag}: two links at one word start side by side (${starts.map((x) => x.toFixed(1)).join(', ')})`);
+    const inside = await ev(`return h.inText();`);
+    ok(inside.length === 0, `${tag}: no piece of a line inside the text ${JSON.stringify(inside.slice(0, 3))}`);
+    /* both ends of every link: the same number and colour, beside the text and under the words; nothing over anything else */
+    const ends = await ev(`return h.ends();`);
+    const by = (id) => ends.filter((x) => x.id === id);
+    ok(lines.every((l) => by(l.id).filter((x) => x.at === 'margin').length === 2 && by(l.id).filter((x) => x.at === 'words').length === 2), `${tag}: every link has its number twice in the margin and under both passages`);
+    ok(lines.every((l) => new Set(by(l.id).map((x) => x.colour)).size === 1 && new Set(by(l.id).map((x) => x.n.replace('?', ''))).size === 1), `${tag}: all numbers of a link are the same, in one colour`);
+    ok(ends.every((x) => x.px >= 12), `${tag}: the numbers are at least 12 px`);
+    const over = ends.flatMap((x, i) => ends.slice(i + 1).filter((y) => x.l < y.r - 1 && y.l < x.r - 1 && x.t < y.b - 1 && y.t < x.b - 1).map((y) => [x.n, x.at, y.n, y.at]));
+    ok(over.length === 0, `${tag}: no number over another ${JSON.stringify(over)}`);
+    const far = await ev(`return h.ends().filter((x) => x.at === 'margin').flatMap((x) => { const w = run.state().links.find((l) => l.id === x.id); const mine = [w.a, w.b].map((id) => { const s = run.seg(id); const r = h.word(s.t, s.a).getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - x.y); }); return [Math.min(...mine)]; });`);
+    ok(Math.max(...far) <= 36, `${tag}: the numbers stand at the height of their words (${far.map((x) => Math.round(x)).join(', ')} px away)`);
+    /* what rests on what: a citation has one arrow, at the place touched second; a mirror none */
+    const looks = await ev(`return run.state().links.map((l) => { const m = h.ends().filter((x) => x.id === l.id && x.at === 'margin'); const b = h.word('lk', run.seg(l.b).a).getBoundingClientRect(); const a = h.word('lk', run.seg(l.a).a).getBoundingClientRect(); const c = m.find((x) => x.look === 'carries'); const o = m.find((x) => x.look !== 'carries'); return { kind: l.kind, looks: m.map((x) => x.look).sort().join(), right: c === undefined ? null : Math.sign(c.y - o.y) === Math.sign(b.top - a.top) || Math.abs(b.top - a.top) < 2 }; });`);
+    ok(looks.every((x) => (x.kind === 'mirror' ? x.looks === 'joined,joined' : x.looks === 'carries,rests' && x.right)), `${tag}: an arrow at the place that carries, none where equals are joined (${JSON.stringify(looks)})`);
+    /* the numbers under the words keep clear of the next line's letters */
+    const tight = await ev(`return h.ends().filter((x) => x.at === 'words').filter((x) => [...document.querySelectorAll('.txo [data-w]')].map((e) => ({ ...h.rect(e), fs: parseFloat(getComputedStyle(e).fontSize) })).some((w) => x.l < w.r && x.r > w.l && x.b > w.t + 0.35 * w.fs && x.t < w.b - 0.35 * w.fs)).length;`);
+    ok(tight === 0, `${tag}: no number over a letter (${tight})`);
     ok(await ev(`return getComputedStyle(document.querySelector('.tx-v')).lineHeight;`) === lineHeightBefore
       && Math.abs(await ev(`return h.word('lk', 30).getBoundingClientRect().top + h.root().scrollTop;`) - firstTop) < 1, `${tag}: nothing moved when the links came`);
     await ev(`h.root().scrollTop = 0; await h.frame();`);
@@ -196,6 +224,11 @@ try {
       if (k === 0) ok(await ev(`return parseFloat(getComputedStyle(document.querySelector('.txo-link-hit')).strokeWidth);`) >= 24, `${tag}: the hit area of a line is 24 px wide`);
     }
     await ev(`__set.hand(null);`);
+    /* a tap on a number under the words chooses its link */
+    await ev(`__set.selected([]); await h.frame();`);
+    const tag3 = await ev(`document.querySelector('[data-tie-of="${ids[2]}"] .txo-badge').scrollIntoView({ block: 'center' }); await h.frame(); return h.ends().find((x) => x.id === ${JSON.stringify(ids[2])} && x.at === 'words');`);
+    await tap(tag3.x, tag3.y);
+    ok((await ev(`return __selected.map((a) => a.at.link ?? null);`)).join() === ids[2], `${tag}: a tap on a number under the words chooses its link`);
     /* rectOf: words, a mark, a link */
     const rects = await ev(`const m = run.state().segs.find((g) => g.cat === 'act'); return [o.rectOf({ object: o.id, at: { t: 'lk', a: 1, b: 2 } }), o.rectOf({ object: o.id, at: { mark: m.id } }), o.rectOf({ object: o.id, at: { link: ${JSON.stringify(ids[0])} } })];`);
     ok(rects.every((r) => r !== null && r.w > 0 && r.h > 0), `${tag}: rectOf for words, a mark and a link ${JSON.stringify(rects)}`);
@@ -232,7 +265,11 @@ try {
     /* zoom 2: one verse, its links as lines */
     await ev(`run.connect({ t: 'lk', a: 6, b: 6 }, { t: 'lk', a: 12, b: 13 }, 'mirror'); __set.zoom(2); await h.frame(); await h.frame();`);
     ok((await ev(`return h.lines().length;`)) === 2 && (await ev(`return h.crossings().length;`)) === 0, 'close zoom: the links of the verse as lines, across no word');
+    ok((await ev(`return h.inText().length;`)) === 0, 'close zoom: the lines beside the text');
     await shot('text-390x844-pl-close');
+    /* joined again the other way round: the arrow turns, the number stays */
+    const turned = await ev(`const l = run.state().links[0]; const n = run.state().links.length; const was = h.ends().find((x) => x.id === l.id && x.look === 'carries' && x.at === 'words').x; run.connect(l.b, l.a, l.kind); await h.frame(); await h.frame(); const m = run.state().links.find((x) => x.id === l.id); return { same: m.n === l.n && run.state().links.length === n, turned: m.a === l.b && m.b === l.a, was, now: h.ends().find((x) => x.id === l.id && x.look === 'carries' && x.at === 'words').x };`);
+    ok(turned.same && turned.turned && Math.abs(turned.was - turned.now) > 4, `joined the other way round: the arrow turns, the number stays (${JSON.stringify(turned)})`);
     /* a second object (one per text): a link into the other text keeps its number, its tap goes there */
     await open({ lang: 'pl', apart: '1' }, [390, 844]);
     await ev(`run.connect({ t: 'lk', a: 2, b: 2 }, { t: 'iz', a: 0, b: 1 }, 'citation'); run.connect({ t: 'lk', a: 5, b: 5 }, { t: 'lk', a: 9, b: 9 }, 'mirror'); await h.frame(); await h.frame();`);

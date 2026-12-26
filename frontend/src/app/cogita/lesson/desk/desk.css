@@ -1,0 +1,96 @@
+/* 2026-12-26 (documentation/COGITA-ORDER.md F3) — the teacher's desk: a place of the stage for one thumb. The page scrolls, the buttons stay. */
+
+.cg-desk { height: 100%; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--wk-ground); }
+.cg-desk-page { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-3); display: grid; gap: var(--wk-space-3); align-content: start; width: 100%; max-width: 40rem; justify-self: center; box-sizing: border-box; }
+.cg-desk-seen, .cg-desk-read { display: grid; gap: var(--wk-space-3); align-content: start; min-width: 0; }
+.cg-desk-page p, .cg-desk-page h3 { margin: 0; }
+.cg-desk-h, .cg-desk-say > h3 { font-size: var(--wk-text-sm); color: var(--wk-ink-2); font-weight: 700; }
+.cg-desk-name { overflow-wrap: anywhere; min-width: 0; }
+.cg-desk-more { width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+
+/* The two pictures: the frame has the shape, the view its own size, drawn as small as the frame is (`--desk-scale`, DeskPictures.tsx). */
+.cg-desk-pics { display: grid; grid-template-columns: 1.778fr 0.557fr; gap: var(--wk-space-2); align-items: start; }
+.cg-desk-pics.has-large, .cg-desk-pics.is-one { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.cg-desk-pic { position: relative; min-width: 0; display: grid; gap: var(--wk-space-1); width: 100%; }
+.cg-desk-frame { position: relative; overflow: hidden; border: 1px solid var(--wk-line-strong, var(--wk-line)); border-radius: var(--wk-radius-sm); background: var(--wk-ground); }
+.cg-desk-pic.is-screen .cg-desk-frame { aspect-ratio: 16 / 9; }
+.cg-desk-pic.is-pupils .cg-desk-frame { aspect-ratio: 39 / 70; }
+.cg-desk-pics.is-one .is-pupils, .cg-desk-pic.is-pupils.is-large { max-width: 20rem; }
+.cg-desk-view { position: absolute; inset-inline-start: 0; inset-block-start: 0; transform-origin: 0 0; transform: scale(var(--desk-scale, 0.2)); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+.cg-desk-pic.is-screen .cg-desk-view { width: 1280px; height: 720px; }
+.cg-desk-pic.is-pupils .cg-desk-view { width: 390px; height: 700px; }
+.cg-desk-view > .cg-live-screen, .cg-desk-view > .cg-follow { min-height: 100%; margin: 0; }
+/* What counts with the window elsewhere counts here with the view: 2 % and 45 % of 1280×720, or of a phone. */
+.is-screen .cg-desk-view .cg-lesson-screen .cg-fit { --cg-fit-base: 1.6rem; }
+.is-screen .cg-desk-view .cg-lesson-figure img { max-height: 324px; }
+.is-pupils .cg-desk-view .cg-lesson-figure img { max-height: 315px; }
+.is-pupils .cg-desk-view .cg-live-screen.cg-lesson-student { padding: var(--wk-space-2); }
+.cg-desk-sign-card { height: 100%; display: grid; place-items: center; text-align: center; padding: var(--wk-space-4); font-weight: 600; }
+.is-screen .cg-desk-sign-card { font-size: calc(var(--wk-text-xl) * 3.2); }
+.is-pupils .cg-desk-sign-card { font-size: calc(var(--wk-text-xl) * 2); }
+.cg-desk-pic-name { font-size: var(--wk-text-xs); color: var(--wk-ink-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cg-desk-pic-tap { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: var(--wk-radius-sm); }
+
+/* The vote, the beginning, what the menu opens. */
+.cg-desk-vote, .cg-desk-start, .cg-desk-extra, .cg-desk-say, .cg-desk-over { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); min-width: 0; }
+.cg-desk-start > .wk-btn { min-height: 3rem; justify-content: center; height: auto; white-space: normal; }
+.cg-desk-extra { justify-items: start; }
+.cg-desk-choose { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-ground); color: var(--wk-ink); font: inherit; text-align: start; cursor: pointer; }
+.cg-desk-choose > .cg-muted { flex: none; }
+.cg-desk-choose.is-won { border-color: var(--wk-ok); box-shadow: inset 3px 0 0 var(--wk-ok); }
+.cg-desk-choose:disabled { opacity: 0.5; cursor: default; }
+
+/* The notes. */
+.cg-desk-notes { display: grid; gap: var(--wk-space-1); min-width: 0; }
+.cg-desk-say { gap: var(--wk-space-1); border-inline-start: 4px solid var(--wk-accent); }
+.cg-desk-notes .cg-markup > :first-child { margin-top: 0; }
+.cg-desk-notes .cg-markup > :last-child { margin-bottom: 0; }
+.cg-desk-notes summary, .cg-desk-whole > summary { min-height: 2.75rem; display: flex; align-items: center; gap: var(--wk-space-2); cursor: pointer; font-weight: 600; list-style: none; }
+.cg-desk-notes summary::-webkit-details-marker, .cg-desk-whole > summary::-webkit-details-marker { display: none; }
+.cg-desk-notes summary::after, .cg-desk-whole > summary::after { content: '▾'; color: var(--wk-ink-2); }
+.cg-desk-notes details[open] > summary::after, .cg-desk-whole[open] > summary::after { content: '▴'; }
+.cg-desk-notes details, .cg-desk-whole { padding-inline: var(--wk-space-3); border-bottom: 1px solid var(--wk-line); }
+.cg-desk-notes details[open], .cg-desk-whole[open] { padding-bottom: var(--wk-space-3); }
+.cg-desk-notes ul { margin: 0; padding-inline-start: var(--wk-space-4); display: grid; gap: var(--wk-space-1); }
+.cg-desk-notes dl { margin: 0; display: grid; gap: var(--wk-space-2); }
+.cg-desk-notes dt { font-weight: 600; }
+.cg-desk-notes dd { margin: 0; }
+
+/* The steps. */
+.cg-desk-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.cg-desk-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border-bottom: 1px solid var(--wk-line); }
+.cg-desk-steps > li[data-desk-depth='1'] { padding-inline-start: var(--wk-space-4); }
+.cg-desk-steps > li[data-desk-depth='2'] { padding-inline-start: var(--wk-space-5); }
+.cg-desk-steps > li[data-desk-depth='3'], .cg-desk-steps > li[data-desk-depth='4'] { padding-inline-start: var(--wk-space-6); }
+.cg-desk-steps > .cg-desk-part { padding: var(--wk-space-3) 0 var(--wk-space-1); font-weight: 700; }
+.cg-desk-go, .cg-desk-way > button { display: flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-1); border: 0; background: transparent; color: var(--wk-ink); font: inherit; text-align: start; cursor: pointer; min-width: 0; }
+.cg-desk-go:disabled, .cg-desk-way > button:disabled { cursor: default; }
+.cg-desk-way > button { color: var(--wk-ink-2); font-weight: 600; }
+.cg-desk-sign { flex: none; width: 1.25rem; text-align: center; color: var(--wk-ink-2); }
+.cg-desk-kind { color: var(--wk-ink-2); }
+.cg-desk-aside { display: block; font-size: var(--wk-text-sm); }
+.cg-desk-step.is-now { background: var(--wk-sunk); box-shadow: inset 3px 0 0 var(--wk-accent); }
+.cg-desk-step.is-now .cg-desk-go { font-weight: 700; padding-inline-start: var(--wk-space-2); }
+.cg-desk-step.is-now .cg-desk-sign { color: var(--wk-accent); }
+.cg-desk-step.is-done .cg-desk-sign { color: var(--wk-ok); }
+.cg-desk-step.is-left .cg-desk-go { color: var(--wk-ink-2); }
+.cg-desk-leave { width: 2.75rem; min-height: 2.75rem; display: grid; place-items: center; border: 0; background: transparent; color: var(--wk-ink-2); cursor: pointer; }
+
+/* At the thumb. */
+.cg-desk-nav { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3) calc(var(--wk-space-2) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--wk-line); background: var(--wk-surface); width: 100%; box-sizing: border-box; }
+.cg-desk-nav .wk-btn { min-height: 3rem; justify-content: center; margin: 0; min-width: 0; }
+.cg-desk-keys { display: grid; grid-template-columns: 1fr 2fr; gap: var(--wk-space-2); }
+.cg-desk-keys.has-map { grid-template-columns: 1fr 1fr 1.4fr; }
+
+/* A tablet, a computer: what the class sees on the left, notes and steps on the right. */
+@media (min-width: 60rem) {
+  .cg-desk-page { max-width: 80rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--wk-space-5); }
+  .cg-desk-nav { justify-items: center; }
+  .cg-desk-nav > * { width: min(40rem, 100%); }
+}
+
+/* The notes in the editor of a story (`ModeEditor.tsx`). */
+.cg-notes-edit { display: grid; gap: var(--wk-space-2); }
+.cg-notes-edit p { margin: 0; }
+[data-notes-step] > .wk-link-btn { text-align: start; }
+.cg-notes-mistake { display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: end; }

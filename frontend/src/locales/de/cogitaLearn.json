@@ -720,8 +720,6 @@
     "settingsNoWorlds": "Noch keine — über „Verweis in eine andere Welt“ oder einen Import.",
     "settingsRemove": "Entfernen",
     "settingsSave": "Speichern",
-    "todoIn": "in",
-    "todoChecking": "Verweise in andere Welten werden geprüft…",
     "inWorld": "Welt: {name}",
     "deeper": "Vertiefung in einer anderen Welt: {name}",
     "openIn": "In der Welt „{name}“ öffnen",
@@ -730,7 +728,6 @@
     "unknownWorld": "Unbekannte Welt „@{handle}“ — in den Einstellungen (Andere Welten) hinzufügen.",
     "back": "‹ Zurück zu: {name}",
     "portals": "Portale in andere Welten ({n})",
-    "todoTitle": "Verweise in andere Welten zu reparieren ({n})",
     "todoUnreadable": "die Welt „{world}“ ist nicht lesbar"
   },
   "landscape": {
@@ -872,7 +869,10 @@
     "wrong": "falsch gewählt",
     "left": "richtig weggelassen",
     "right": "richtige Antwort",
-    "wrongAnswer": "falsche Antwort"
+    "wrongAnswer": "falsche Antwort",
+    "none": "Nichts davon",
+    "noneMissed": "das war die Antwort — nichts davon ist richtig",
+    "all": "Markiere alles, was richtig ist — es können alle, einige oder keine sein"
   },
   "home": {
     "title": "Dein Zuhause",
@@ -897,7 +897,6 @@
     "decay": "Je weiterer Schritt nach unten (%)",
     "threshold": "Gilt als gekonnt ab (%)",
     "spotCheck": "Stichproben (%)",
-    "placement": "In „Prüfe, was du kannst\": ein bestandener Turm schreibt auch die Türme unter ihm gut",
     "areaHow": "Eine Karte oben gibt ihren Anteil ihrer eigenen Kenntnis; Anteile kombinieren sich als 1 − Π(1 − Anteil): eine Karte 50 %, zwei 75 %, drei 87,5 %. Übersprungen werden nur Karten, die schon einmal richtig beantwortet wurden; eine falsche Antwort auf eine eigene Karte eines Themas schaltet es für dieses Thema aus, bis sie wieder richtig ist. Je Kante und je Frage im JSON („weight\", „evidence\", „alwaysAsk\").",
     "areaClear": "Einstellung entfernen (wie bisher)"
   }

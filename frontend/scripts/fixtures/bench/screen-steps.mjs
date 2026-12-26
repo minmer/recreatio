@@ -12,7 +12,7 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     await settle();
   };
   /* a tap on the middle of a drawn line (its wide hit path), not on the middle of its box */
-  const tapLine = async (sel = '[data-line]') => {
+  const tapLine = async (sel = '.txo-link-hit') => {
     const c = await ev(`const e = h.qa('${sel}').filter((x) => x.getTotalLength && x.getTotalLength() > 0).pop(); if (!e) return null; const L = e.getTotalLength(); const m = e.getPointAtLength(L / 2); const pt = new DOMPoint(m.x, m.y).matrixTransform(e.getScreenCTM()); return [pt.x, pt.y];`);
     if (c === null) throw new Error('no line to tap');
     await mouse('mouseMoved', c[0], c[1]); await mouse('mousePressed', c[0], c[1]); await mouse('mouseReleased', c[0], c[1]);
@@ -155,7 +155,7 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
   /* -- 5. connect, disconnect, undo, redo on the text (with another tool in the hand too) -- */
   if (want('5')) for (const lang of ['pl', 'de']) {
     for (const size of [[390, 844], [1280, 800]]) {
-      await open({ lang, sheet: 'screen' }, size);
+      await open({ lang, sheet: 'link' }, size);
       await closePanel();
       await takeTool('Cytat');
       await tap(`h.word('piekarz')`);
@@ -165,9 +165,13 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
       await tap(`h.word('piekarz')`);
       const second = await state();
       await tap(`h.word('Kot')`);
-      const lines = () => ev(`return h.qa('[data-line]').filter(h.vis).length;`);
+      const lines = () => ev(`return h.qa('.txo-link-hit').filter(h.vis).length;`);
       const made = await lines();
       ok(linking.mode === 'tool' && second.mode === 'tool' && made === 1, `5 ${tag(lang, size)}: a link drawn as a line between two marks (${made})`);
+      /* 2026-12-26: the line stands beside the text with its number at both ends, none of it under a circle of the bench */
+      const nums = await ev(`return h.qa('.txo-link .txo-badge').map((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.txo') != null; });`);
+      const under = await ev(`const t = h.R(h.q('.tx-text')); return h.qa('.txo-link .txo-badge').filter((b) => { const r = h.R(b); return r.r > t.x + 1 && r.x < t.r - 1; }).length;`);
+      ok(nums.length === 2 && nums.every(Boolean) && under === 0, `5 ${tag(lang, size)}: its two numbers beside the text, both in sight (${nums.join()}, ${under})`);
       await shot(file(5, lang, size, 'linked'));
       await key('Escape');
       await tapLine();
@@ -399,5 +403,111 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     const s = await state();
     ok(s.done.includes('third') && s.done.includes('two'), `§6 ${size.join('×')}: "exactly two groups" done beside a third group that belongs to another task (${s.done})`);
     await shot(`screen-6-pl-${size.join('x')}-groups`);
+  }
+
+  /* -- 11 (2026-12-26, night order, part 2 points 15 and 16): THE TOOLS THE OPEN TASKS NEED, AND A TASK DONE AGAIN -- */
+  if (want('11')) for (const [lang, size] of [['pl', [390, 844]], ['de', [360, 740]], ['pl', [1280, 800]]]) {
+    const at = tag(lang, size);
+    const kindOf = (e) => (e === 'each:linkKinds' || /#connect$/.test(e) ? 'link' : e === 'each:groups' || e.startsWith('new:') ? 'mark' : e);
+    const box = async () => { await signAway(); await tap(`h.q('[data-bn-toolc]')`); const b = await ev(`const tiles = h.qa('.bn-box [data-bn-entry]'); return { kinds: tiles.map((e) => e.dataset.bnEntry), about: h.qa('.bn-box [data-bn-about]').filter(h.vis).map((e) => e.textContent.trim()), small: tiles.filter((e) => h.R(e).h < 44).length, tiny: h.qa('.bn-box [data-bn-about]').filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).length, wide: document.documentElement.scrollWidth > innerWidth + 1, out: tiles.filter((e) => h.R(e).r > innerWidth + 1).length };`); return { ...b, has: [...new Set(b.kinds.map(kindOf))] }; };
+    const level = () => ev(`return { level: Number(h.q('[data-wsb-donelevel]')?.dataset.wsbDonelevel ?? 0), says: h.q('[data-wsb-donelevel]')?.innerText ?? '', lab: Number(h.q('[data-wsb-donelab]')?.dataset.wsbDonelab ?? 0), again: h.vis(h.q('[data-wsb-again-go]')), back: h.vis(h.q('[data-wsb-again-back]')) };`);
+    const panelAt = async (id) => { await signAway(); if ((await state()).mode !== 'tasks') await tap(`h.q('[data-bn-ring]')`); if ((await ev(`return h.q('[data-bn-task-open="${id}"]') === null;`))) await tap(`h.q('[data-bn-task="${id}"] button')`); };
+    const again = () => ev(`return h.ws().wsbAgain ?? '';`);
+    await open({ lang, sheet: 'again', learner: '1' }, size);
+    await closePanel();
+    /* the tools: only marking is asked for; every tool says what it does */
+    const b1 = await box();
+    ok(b1.has.includes('mark') && !b1.has.includes('link'), `11 ${at}: tasks that only find places: no tool that links in the box (${b1.kinds.join(' ')})`);
+    ok(b1.about.length > 0 && b1.about.every((x) => /[.!?]$/.test(x) && !/^bench\./.test(x)) && b1.tiny === 0 && b1.small === 0 && !b1.wide && b1.out === 0, `11 ${at}: every tool says in a sentence what it does (${b1.about.length}), text ≥ 12 px, tiles ≥ 44 px, nothing beside the screen (${JSON.stringify([b1.tiny, b1.small, b1.wide, b1.out])})`);
+    await shot(file(11, lang, size, 'tools'));
+    await key('Escape');
+    /* "fire": a wrong Check (one word of three), then right: without help, not without mistakes */
+    const first = await ev(`return h.qa('.bn-box').length;`);
+    await takeTool(`h.q('[data-bn-entry="each:groups"]') ?? h.q('[data-bn-entry^="new:"]')`);
+    const named = await ev(`return h.q('.bn-box input[type=text], .bn-box input:not([type])') !== null;`);
+    await tap(`h.word('rozpala')`);
+    await panelAt('fire');
+    await tap(`h.q('[data-bn-task-check="fire"]')`);
+    const wrong = await ev(`return [...window.__learner.progress.positions.values()].some((p) => (p.chapters ?? []).some((x) => x.startsWith('ws:e|fire|') && x.endsWith('|w')));`);
+    ok(wrong, `11 ${at}: a wrong Check is kept with the task (box ${first}, name ${named})`);
+    await key('z', { ctrlKey: true });
+    await takeTool('Czynność');
+    await drag(`h.word('piekarz')`, `h.word('piec')`);
+    const l1 = await level();
+    ok(l1.level === 2 && l1.again && !l1.back, `11 ${at}: done after a wrong Check: the sign says "without help" and offers it again (${JSON.stringify(l1)})`);
+    await shot(file(11, lang, size, 'level'));
+    /* "bread" without anything; then a link is asked for: now the tools that link stand there */
+    await takeTool('Cytat');
+    await drag(`h.word('niesie')`, `h.word('chleb')`);
+    const l2 = await level();
+    ok(l2.level === 3, `11 ${at}: done at once: without help and without mistakes (${l2.level})`);
+    const b2 = await box();
+    ok(b2.has.includes('link'), `11 ${at}: a task that links has opened: its tools stand in the box (${b2.has.join(' ')})`);
+    await key('Escape');
+    /* the free one with help */
+    await panelAt('cat');
+    await closePanel();
+    await takeTool('Słuchacze');
+    await drag(`h.word('Kot')`, `h.word('patrzy')`);
+    ok((await level()).level === 3, `11 ${at}: the third place`);
+    await takeTool(`h.q('[data-bn-entry="each:linkKinds"]')`);
+    const held = await box();
+    ok(held.has.includes('link'), `11 ${at}: the tool in the hand stays in the box`);
+    await key('Escape');
+    if ((await state()).mode !== 'tool') await takeTool(`h.q('[data-bn-entry="each:linkKinds"]')`);
+    await tap(`h.word('piec')`);
+    await tap(`h.word('chleb')`);
+    const l4 = await level();
+    const all = await state();
+    ok(all.done.length === 4 && l4.lab === 2, `11 ${at}: everything done: the laboratory has the level of its weakest task (${all.done.join()}, ${l4.lab})`);
+    await shot(file(11, lang, size, 'lab'));
+    /* "bread" again at once: an empty bench, the fire ready on it; practice */
+    await signAway();
+    const before = await marks();
+    await panelAt('bread');
+    const offer = await ev(`return { says: h.q('[data-bn-again-says]')?.textContent ?? '', go: h.vis(h.q('[data-bn-task-again="bread"]')), level: h.q('[data-bn-task-level]')?.dataset.bnTaskLevel };`);
+    ok(offer.go && offer.says !== '' && offer.level === '3', `11 ${at}: the panel shows the level of a finished task and offers it again, saying what it gives (${JSON.stringify(offer)})`);
+    await shot(file(11, lang, size, 'panel'));
+    await tap(`h.q('[data-bn-task-again="bread"]')`);
+    const ready = await marks();
+    const run = await state();
+    ok((await again()) === 'run' && run.open.join() === 'bread' && ready.includes('A:piekarz') && !/[CS]:/.test(ready) && (await ev(`return h.qa('[data-tx] .is-cursor').length;`)) === 0, `11 ${at}: an empty bench with the right result of the task before it: "${before}" → "${ready}" (open: ${run.open})`);
+    const b3 = await box();
+    ok(b3.has.includes('mark') && !b3.has.includes('link'), `11 ${at}: in the repeat only the tools of its task`);
+    await key('Escape');
+    await shot(file(11, lang, size, 'again'));
+    /* it goes on after the page was opened again */
+    await ev(`await new Promise((r) => setTimeout(r, 1200)); window.__reopen(); await h.wait(() => h.q('.bn .bn-work')); await new Promise((r) => setTimeout(r, 900));`);
+    ok((await again()) === 'run' && (await marks()) === ready, `11 ${at}: opened again: the repeat goes on (${await again()}, "${await marks()}")`);
+    await closePanel();
+    await takeTool('Cytat');
+    await drag(`h.word('niesie')`, `h.word('chleb')`);
+    const l5 = await level();
+    ok(l5.level === 3 && l5.back && (await state()).done.length === 4, `11 ${at}: finished again: its own sign with the way back (${JSON.stringify(l5)})`);
+    await shot(file(11, lang, size, 'again-done'));
+    await tap(`h.q('[data-wsb-again-back]')`);
+    ok((await again()) === '' && (await marks()) === before, `11 ${at}: the shared bench exactly as it was ("${await marks()}")`);
+    /* "fire" again an hour later is practice, a day later it counts */
+    const later = async (hours) => { await ev(`window.__was ??= Date.now.bind(Date); const was = window.__was; Date.now = () => was() + ${hours} * 3600000;`); await panelAt('fire'); await tap(`h.q('[data-bn-task-again="fire"]')`); await takeTool('Czynność'); await drag(`h.word('piekarz')`, `h.word('piec')`); const l = await level(); await tap(`h.q('[data-wsb-again-back]')`); await panelAt('fire'); const now = await ev(`return h.q('[data-bn-task-level]')?.dataset.bnTaskLevel;`); await closePanel(); return { ...l, now }; };
+    const soon = await later(1);
+    ok(soon.level === 3 && soon.now === '2' && soon.lab === 2, `11 ${at}: again an hour later: practice — the level stays, and the sign says so (${JSON.stringify(soon)})`);
+    const nextDay = await later(25);
+    ok(nextDay.level === 3 && nextDay.now === '3' && nextDay.lab === 3 && nextDay.says !== soon.says, `11 ${at}: again a day later: the higher level, and the laboratory with it (${JSON.stringify(nextDay)})`);
+    /* the finished laboratory as a free workshop: a task again there is recorded; with help it gives the first level, the best stays */
+    await ev(`await new Promise((r) => setTimeout(r, 1200)); const was = window.__was; Date.now = () => was() + 90 * 3600000; window.__reopen(true); await h.wait(() => h.q('.bn .bn-work')); await new Promise((r) => setTimeout(r, 900));`);
+    await panelAt('fire');
+    await tap(`h.q('[data-bn-task-again="fire"]')`);
+    await tap(`h.qa('.bn-line-act').find(h.vis)`);
+    const helps = await ev(`return h.q('[data-wsb-help]')?.dataset.wsbHelp ?? '';`);
+    await tap(`h.q('[data-wsb-hint-more]')`);
+    await shot(file(11, lang, size, 'help'));
+    await key('Escape');
+    await takeTool('Czynność');
+    await drag(`h.word('piekarz')`, `h.word('piec')`);
+    const l6 = await level();
+    const kept = await ev(`return (window.__learner.progress.positions.get('worksheet:' + h.ws().wsb)?.chapters ?? []).filter((x) => x.startsWith('ws:l|fire|')).map((x) => x.split('|')[3]).join();`);
+    await tap(`h.q('[data-wsb-again-back]')`);
+    const shop = await ev(`return { workshop: h.ws().wsbWorkshop ?? null, again: h.ws().wsbAgain ?? '' };`);
+    ok(l6.level === 1 && kept === '2,3,1' && l6.lab === 3 && helps.includes('hint') && shop.workshop !== null && shop.again === '', `11 ${at}: again from the free workshop, with help: recorded, the best stays, and back in the workshop (${JSON.stringify([l6.level, l6.lab, kept, helps, shop])})`);
   }
 }

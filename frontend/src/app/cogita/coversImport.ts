@@ -15,6 +15,7 @@
 import { t } from '../core/i18n';
 import { refList } from './variants';
 import { labelOf, type Entity, type KindDef, type Lookup } from './schema';
+import { isCross } from './worlds/outerRefs';
 
 const LIMIT = 10;
 
@@ -121,6 +122,8 @@ export function coversImportWarnings(lib: BaseLike, plan: Planned, opts: { reado
       const target = look.entity(to);
       const mine = touched.has(id);
       if (to === id) { if (mine) push('self', t('cogitaData.import.covers.self', { name: nameOf(id) })); continue; }
+      /* 2026-12-26 — eine Frage einer anderen Welt ("@@…"): hier nie gesucht, nie im Kreis; `worldsImport.ts` sagt, dass sie dort zählt. */
+      if (isCross(to)) continue;
       if (target === undefined) { if (mine && opts.unknown === true) push('unknown', t('cogitaData.import.covers.unknown', { name: nameOf(id), target: to })); continue; }
       if (!target.kinds.includes('question')) { if (mine) push('notQuestion', t('cogitaData.import.covers.notQuestion', { name: nameOf(id), target: nameOf(to) })); continue; }
       kept.push(to);

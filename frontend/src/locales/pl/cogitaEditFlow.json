@@ -19,7 +19,7 @@
     "scene": "Scena prezentacji",
     "end": "Koniec",
     "return": "Powrót",
-    "explore": "Sprawdź, ile już umiesz"
+    "explore": "Dawny test poziomu"
   },
   "stepSays": {
     "show": "Pokazuje wpis albo wypowiedź (\"of\"), albo plik (\"media\"); \"title\" — nagłówek ekranu.",
@@ -41,7 +41,7 @@
     "scene": "Scena prezentacji (\"page\" — adres strony, \"scene\" — klucz sceny, \"title\"); wyjście \"next\", przy pytaniu na scenie \"right\" i \"wrong\", przyciski \"b0\", \"b1\", … (\"buttons\": [{\"exit\", \"label\", \"target\"}]).",
     "end": "Koniec przebiegu.",
     "return": "Wraca z przebiegu wewnętrznego do miejsca, z którego wszedł.",
-    "explore": "Sprawdza prawdziwymi pytaniami, które wieże zakresu uczący się już umie, i idzie dalej do tego, co na nich buduje (adaptacyjnie albo do poziomu docelowego)."
+    "explore": "Stary krok: aplikacja go pomija i idzie dalej. Kto już coś umie, zdobywa wieże na arenie."
   },
   "look": {
     "reading": "Czytanie",
@@ -71,7 +71,7 @@
     "chapter": "rozdział {n}",
     "allDone": "wszystkie przerobione",
     "next": "dalej",
-    "explored": "po sprawdzeniu",
+    "explored": "dalej",
     "partial": "częściowo",
     "rightOnRetry": "dobrze za drugim razem",
     "wrongTag": "źle: {tag}",

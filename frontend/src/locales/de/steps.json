@@ -171,8 +171,8 @@
     "hidden": "die Person sieht das nicht",
     "chatRead": "Neue Nachrichten {where} — alles gelesen.",
     "chatUnread": "Neue Nachrichten {where} — noch ungelesen.",
-    "learnReached": "Lernen bis {pct}% Wissen — erreicht. Fortschritt: Lernen → Wissensbasis → Fortschritt.",
-    "learnNotYet": "Lernen bis {pct}% Wissen — noch nicht. Fortschritt: Lernen → Wissensbasis → Fortschritt."
+    "learnReached": "Lernen bis {pct}% Wissen — erreicht. Fortschritt: Lernen → Wissensbasis → Mein Fortschritt.",
+    "learnNotYet": "Lernen bis {pct}% Wissen — noch nicht. Fortschritt: Lernen → Wissensbasis → Mein Fortschritt."
   },
   "word": {
     "yes": "ja",

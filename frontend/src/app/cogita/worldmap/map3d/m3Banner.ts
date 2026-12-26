@@ -10,15 +10,17 @@
  *             hues of the guardians' tones, `m3Guardians.toneHue` — green … yellow … orange), a pale rim round it (`bannerRim`: it reads
  *             on grass, sand and water, by day and by night), a pale knob on the pole; masterly (★): a gold star over the pole.
  *             World size by the tower's radius (BANNER_POLE, BANNER_W, BANNER_H), never smaller on the screen than BANNER_MIN_PX (like
- *             the names, it does not vanish when zoomed out). It stands still; W6 raises it (the flag's 0 → 1)
+ *             the names, it does not vanish when zoomed out). It stands still; W6 raises it (the flag's 0 → 1). 2026-12-26: close enough
+ *             for figures it stands in its guardian's hand (`m3Guardians.IN_HAND`), one banner per tower either way
  *   plaza     the tower itself after W6: a low stone wider than the tower (PLAZA_R) — its top pale (`stoneOf`), its side in the region's
- *             colour (the band), its level ring fully lit, no crown: never a dark drum, never a stump
+ *             colour (the band), its level ring fully lit (2026-12-26 on the learner's own map: the knowledge circle, `m3Circle.ts`), no
+ *             crown: never a dark drum, never a stump
  *   quiet     outside the focus, lens or chain (dimmed) the banner keeps its shape and loses most of its colour (`quietOf`)
  * </code>
  */
 
 import { oklch } from '../wmColors';
-import { toneHue } from './m3Guardians';
+import { TONE_PARTS, toneHue } from './m3Guardians';
 import type { M3Tier, Rgb } from './m3Types';
 
 /** The pole over the tower's top (tower radii), the cloth (shares of the pole) and its swallow-tail notch (share of its width). */
@@ -35,12 +37,12 @@ export const BANNER_L = { day: 0.64, dark: 0.72 } as const, BANNER_C = 0.16, QUI
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const COLOURS = new Map<number, Rgb>();
 
-/** The banner's colour for a held tone (0 … 1, the guardians' scale; 64 steps, cached). */
+/** The banner's colour for a held tone (0 … 1, the guardians' scale; without steps one could see: TONE_PARTS, cached). */
 export function bannerColour(tone: number, dark: boolean): Rgb {
-  const step = Math.round(clamp01(Number.isFinite(tone) ? tone : 1) * 63), k = step * 2 + (dark ? 1 : 0);
+  const step = Math.round(clamp01(Number.isFinite(tone) ? tone : 1) * TONE_PARTS), k = step * 2 + (dark ? 1 : 0);
   const had = COLOURS.get(k);
   if (had !== undefined) return had;
-  const c = oklch(dark ? BANNER_L.dark : BANNER_L.day, BANNER_C, toneHue(step / 63));
+  const c = oklch(dark ? BANNER_L.dark : BANNER_L.day, BANNER_C, toneHue(step / TONE_PARTS));
   COLOURS.set(k, c);
   return c;
 }

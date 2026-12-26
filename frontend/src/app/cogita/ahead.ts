@@ -18,6 +18,7 @@ import { loadTex } from '../ui/tex/Tex';
 import type { Card } from './cardBasics';
 import { fileUrl } from './files';
 import type { GraphNode } from './graph';
+import { withoutNotes } from './lesson/teacherNotes';
 import { preloadImage, showableImage } from './media/MediaImage';
 import { publicEntity, type PublicEntity } from './publish';
 import type { MediaRef } from './schema';
@@ -63,7 +64,7 @@ export function textTasks(texts: readonly (string | undefined)[], when: AheadWhe
 
 /** A file of the base, opened — and a picture decoded, so that it appears with its text. */
 export function fileTask(way: FileWay, media: MediaRef, when: AheadWhen): AheadTask {
-  const owner = media.library ?? way.lib.libraryId;
+  const owner = way.lib.fileOwner(media);
   return {
     key: `file:${owner}:${media.file}`, kind: 'media', when,
     run: async () => {
@@ -170,9 +171,9 @@ export function stepTasks(way: FileWay | null, node: GraphNode, looks: StepLooks
   if (way !== null) {
     const slide = ref === null ? undefined : way.lib.entity(looks.resolve?.(ref) ?? ref);
     const image = mediaDocOf(way.lib, readStepMedia(node.config, slide?.data ?? null).image);
-    if (showableImage(image)) out.push({ key: `image:${image.file.library ?? way.lib.libraryId}:${image.file.file}`, kind: 'media', when, run: () => preloadImage(way.lib, image) });
+    if (showableImage(image)) out.push({ key: `image:${way.lib.fileOwner(image.file)}:${image.file.file}`, kind: 'media', when, run: () => preloadImage(way.lib, image) });
   }
-  out.push(...entryTasks(way, shown, when), ...textTasks(textsIn(node.config), when));
+  out.push(...entryTasks(way, shown, when), ...textTasks(textsIn(withoutNotes(node.config)), when));
   if (node.config.drawing !== undefined) out.push(codeTask('drawing', when));
   if (node.type === 'question') { const card = looks.card(node); if (card !== null) out.push(...cardTasks(way, card, when)); }
   return out;

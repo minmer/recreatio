@@ -24,13 +24,17 @@ import type { ContentItem } from '../../workspace/workspace';
 import { resourceAvailability, taskAvailability, unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
 import { askedItems, type PlannedItem, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
 import { hintEvent, inputsFor, verifiedValue, withFindings, type WorkspaceState } from '../../workspace/workspaceState';
+import { benchJudged, hasNote, hintsSince, repeatBegins, taskStanding, tryEvent, type TaskLevel, type TaskStanding } from '../../workspace/taskLevels';
+import { LevelMark } from '../../../ui/LevelMark';
 import { answerText } from '../worksheetModel';
+import { againSays, levelWord } from './levelWords';
+import { againResult } from './taskAgain';
 import { DoFirst, LockReasons, MarkChip, SlidesView, taskName, ValueText } from './bits';
 import { ResourceCard } from './ResourcesTab';
 import { TeachButton, TeachPath } from './TeachPath';
 import { SharedData } from './sheetBits';
 import {
-  firstWrong, itemLog, nextTaskAfter, offersSelfCheck, positionAfterAnswer, positionDone, positionHint, runItems, runVerdict, runView,
+  firstWrong, itemLog, nextTaskAfter, offersSelfCheck, positionAfterAnswer, positionDone, positionHint, positionNote, runItems, runVerdict, runView,
   type ItemLog, type RunMode, type RunView, type WsTab
 } from './taskRunModel';
 import { evaluateCriteria } from '../../workspace/workspaceEvidence';
@@ -61,6 +65,8 @@ export interface RunCtx {
   readonly toList: () => void;
   /** 2026-12-24 (MAP-USE-ORDER §8.2) — a free workshop: `write` keeps nothing, `learner` is null (no answer is recorded), no task is judged. */
   readonly workshop?: boolean;
+  /** 2026-12-26 — of a workshop: whose answers and place a task done AGAIN goes to (a repeat counts, the workshop around it does not). */
+  readonly record?: { readonly learner: Learner | null; readonly write: (position: FlowPosition) => void };
 }
 
 type QuestionItem = Extract<PlannedItem, { kind: 'question' }>;
@@ -204,12 +210,19 @@ function LockedTask({ ctx, task, avail, onTeach }: { ctx: RunCtx; task: WsTaskPl
   );
 }
 
-/** EINE AUFGABE: offen → ihr Lauf; erledigt → ihre Zusammenfassung (mit „Noch einmal"); zu → was fehlt. */
-export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
+/**
+ * EINE AUFGABE: offen → ihr Lauf; erledigt → ihre Zusammenfassung (mit „Noch einmal"); zu → was fehlt.
+ *
+ * 2026-12-26 (night order, part 2 point 16) — jede Runde ist ein Versuch mit seiner Stufe (`workspace/taskLevels.ts`): erledigt, ohne Hilfe,
+ * ohne Hilfe und ohne Fehler; eine Wiederholung beginnt ohne die alten Hinweise und zählt 24 Stunden nach dem letzten gezählten Versuch.
+ */
+export function TaskRun({ ctx: given, task }: { ctx: RunCtx; task: WsTaskPlan }) {
   const t = useT();
   const id = task.id;
-  const isDone = ctx.state.done.has(id);
+  const isDone = given.state.done.has(id);
   const [since, setSince] = useState(0);
+  const repeat = isDone && since > 0;
+  const ctx = useMemo((): RunCtx => (repeat && given.record !== undefined ? { ...given, ...given.record } : given), [given, repeat]);
   const logAll = useMemo(() => itemLog(ctx.position, id), [ctx.position, id]);
   const log = useMemo(() => (since === 0 ? logAll : itemLog(ctx.position, id, since)), [ctx.position, id, since, logAll]);
   const offerSelf = offersSelfCheck(task);
@@ -218,21 +231,31 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
   const run = useRunState();
   const items = useMemo(() => runItems(task, how ?? 'steps'), [task, how]);
   const view = runView(items, log, { held: run.held, complete: task.complete });
-  const hints = ctx.state.hints.get(id) ?? 0;
+  const hints = repeat ? hintsSince(ctx.position, id, since) : ctx.state.hints.get(id) ?? 0;
   const w = task.task!;
   const ws = ctx.whole.ws;
   const next = nextTaskAfter(ctx.whole, ctx.shown, ctx.state, id, ctx.ignoreLocks);
   const nextAct = next === null ? null : { label: t('cogitaWorksheet.run.nextTask', { n: next.n }), go: () => ctx.openTask(next.id) };
   const showSummary = summary || (view.complete && run.held === null && view.asked > 0);
-  const again = () => { setSince(Date.now()); setHow(offerSelf ? null : 'steps'); setSummary(false); run.reset(); };
-  const showHint = () => ctx.write(positionHint(ctx.whole, ctx.position, hintEvent(id, hints + 1), Date.now(), ws.ref));
+  const levelTask = { id, judged: benchJudged(w, ctx.position) };
+  const again = () => {
+    const now = Date.now();
+    const freeze = repeatBegins(given.position, levelTask);
+    if (freeze.length > 0) (given.record?.write ?? given.write)(positionNote(given.whole, given.position, freeze, now, ws.ref));
+    setSince(now); setHow(offerSelf ? null : 'steps'); setSummary(false); run.reset();
+  };
+  const showHint = () => { const now = Date.now(); ctx.write(positionHint(ctx.whole, ctx.position, repeat ? tryEvent(id, now, 'hint') : hintEvent(id, hints + 1), now, ws.ref)); };
   const uses = w.uses.map((u) => ws.resources.find((r) => r.id === u.trim())).filter((r) => r !== undefined);
   const methods = w.methods.map((m) => ws.methods.find((x) => x.id === m)).filter((m) => m !== undefined);
   const resAvail = useMemo(() => resourceAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
   const avail = useMemo(() => taskAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
   /* 2026-12-13 (T5) — „Teach me how to solve this task": der Lernweg legt sich darüber, die Aufgabe bleibt eingehängt (nur verborgen). */
   const [teaching, setTeaching] = useState(false);
-  const teach = () => setTeaching(true);
+  const teach = () => {
+    /* step by step is help: noted for the level of this try, once */
+    if ((!isDone || repeat) && ctx.workshop !== true && !hasNote(ctx.position, id, since, 'help')) { const now = Date.now(); ctx.write(positionNote(ctx.whole, ctx.position, [tryEvent(id, now, 'help')], now, ws.ref)); }
+    setTeaching(true);
+  };
   const lastWrong = useMemo(() => [...logAll.values()].sort((a, b) => b.at - a.at)[0]?.last === 'wrong', [logAll]);
   /* 2026-12-23 (WORKSHEET F1) — a lab task stands on the worksheet's one bench (`WorksheetBench.tsx`); this shell runs worksheets without one */
   const withTeach = (body: ReactElement) => (!teaching ? body : (
@@ -295,14 +318,29 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
           <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={ctx.toList} data-worksheet-back="">{t('cogitaWorksheet.run.toSheet')}</button>
         </div>
       )}
-      {showSummary && <TaskSummary ctx={ctx} task={task} items={items} log={log} self={how === 'self'} next={nextAct} onAgain={again} />}
+      {showSummary && <TaskSummary ctx={ctx} task={task} items={items} log={log} self={how === 'self'} next={nextAct} onAgain={again} standing={taskStanding(ctx.position, levelTask, isDone)} since={repeat ? since : 0} />}
     </article>
   );
 }
 
+/** 2026-12-26 — die Stufe der Aufgabe in Worten; nach einer Wiederholung, was sie ergab; und ab wann eine Wiederholung zählt. */
+function TryLevel({ standing, round, again }: { standing: TaskStanding; round: { readonly level: TaskLevel; readonly counted: boolean } | null; again: boolean }) {
+  const t = useT();
+  if (standing.level === 0) return null;
+  return (
+    <div className="wsp-try" data-wsp-level={standing.level} data-wsp-round={round?.level}>
+      {round !== null && <p>{t('bench.again.thisTime')} <LevelMark level={round.level} label={levelWord(round.level, t)} shown />{!round.counted && <span className="cg-muted"> {t('bench.again.practised')}</span>}</p>}
+      <p>{t('bench.again.reached')} <LevelMark level={standing.level} label={levelWord(standing.level, t)} shown /></p>
+      {again && <p className="cg-muted">{againSays(standing, Date.now(), t)}</p>}
+    </div>
+  );
+}
+
 /** Nach der Aufgabe: jede Frage mit ihrem Ergebnis und dem richtigen Wert, wo der Fehler begann, was ins Heft geht, die Musterlösung. */
-function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
+function TaskSummary({ ctx, task, items, log, self, next, onAgain, standing, since }: {
   ctx: RunCtx; task: WsTaskPlan; items: readonly PlannedItem[]; log: ReadonlyMap<string, ItemLog>; self: boolean; next: { label: string; go: () => void } | null; onAgain: () => void;
+  /** Where the task stands, and when the round just finished began (0: its first, or looked at again). */
+  standing: TaskStanding; since: number;
 }) {
   const t = useT();
   const all = askedItems(task);
@@ -318,6 +356,7 @@ function TaskSummary({ ctx, task, items, log, self, next, onAgain }: {
   return (
     <section className="ws-summary" data-worksheet-summary={verdict} data-worksheet-first-fail={fail ?? undefined}>
       {verdict !== 'open' && <p className={`ws-verdict is-${verdict}`} role="status">{t(`cogitaWorksheet.run.verdict.${verdict}`)}</p>}
+      <TryLevel standing={standing} round={since === 0 ? null : againResult(ctx.position, { task: task.id, since })} again={all.length > 0} />
       <CriteriaResults result={evaluateCriteria(ctx.whole, ctx.state, task.id)} ws={ctx.whole.ws} />
       {failItem !== undefined && <p className="ws-fail" data-worksheet-fail-stage={failItem.role === 'question' ? 'step' : failItem.role}>{t('cogitaWorksheet.run.failedAt', { step: itemName(failItem, all, t) })}</p>}
       {shown.length > 0 && <h4>{self ? t('cogitaWorksheet.run.compareTitle') : t('cogitaWorksheet.run.values')}</h4>}

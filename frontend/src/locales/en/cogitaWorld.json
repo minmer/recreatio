@@ -353,59 +353,6 @@
     },
     "repeatRun": "Review: cards below {pct} %"
   },
-  "placement": {
-    "title": "Check how much you already know",
-    "says": {
-      "one": "To check now: {count} tower (not yet conquered in this scope: {scope}). The questions are real — every answer counts as always.",
-      "other": "To check now: {count} towers (not yet conquered in this scope: {scope}). The questions are real — every answer counts as always."
-    },
-    "modeLabel": "How to check",
-    "adaptive": "Adaptive",
-    "target": "Up to a level",
-    "adaptiveSays": "Adaptive: a few questions per tower. {streak} right answers in a row credit the tower and open what builds on it; {errors} mistakes in one tower end it for this check.",
-    "targetSays": "Up to a level: each tower is asked like a real conquest of the chosen level — all its cards; conquered, you move on.",
-    "levelLabel": "Target level",
-    "level": "Level {level}",
-    "start": "Start checking",
-    "again": "Check again",
-    "continue": "Continue",
-    "skip": "Go on without checking",
-    "stop": "Stop for now",
-    "next": "Next",
-    "doneBefore": "This check has run already — again, it asks only what is still open.",
-    "skippedBefore": "Last time you went on without checking.",
-    "recheck": "checking again",
-    "sofar": {
-      "one": "{count} credited",
-      "other": "{count} credited"
-    },
-    "endTitle": "Done — this is how much you already know",
-    "credited": {
-      "one": "{count} tower credited. ",
-      "other": "{count} towers credited. "
-    },
-    "reached": {
-      "one": "{count} tower conquered at level {level}. ",
-      "other": "{count} towers conquered at level {level}. "
-    },
-    "nothingCredited": "No tower was credited this time.",
-    "gaps": {
-      "one": "Here is a gap:",
-      "other": "Here are the gaps:"
-    },
-    "learn": "Learn",
-    "goal": "Set as goal",
-    "recommended": "Recommended: first check how much you already know",
-    "placed": "credited by placement — cards still to be confirmed",
-    "why": "Why check? If you already know something, you do not have to walk the whole way to it. Every tower you pass here counts at once and opens the ways that build on it — so you get to what is new for you much faster. Not knowing something costs nothing: you simply learn it later on the way.",
-    "adaptivePros": "quick — a few questions per tower, many towers in a short time; it goes on to what builds on what you know.",
-    "adaptiveCons": "a credited tower (◇) is an estimate, not a conquest at a level; its cards you were not asked come later in reviews.",
-    "targetPros": "a tower passed here is really conquered at that level and counts like any conquest — nothing to do again.",
-    "targetCons": "slower — every card of each tower is asked, so it fits best when you know a part of the course well.",
-    "levelSays": "The level is how well you must know a tower: level 1 is the lightest (most answers right), higher levels need more right answers, at the first try. A higher level takes longer, but the tower then stands higher at once.",
-    "pros": "For:",
-    "cons": "Against:"
-  },
   "paths": {
     "modeSelfSays": "The paths for learning alone — as your students see them on their own.",
     "modeLessonSays": "The paths for teaching — only visible while you teach (and to the class that follows you)."
@@ -474,9 +421,7 @@
     "linkSays": "Here you set its properties. The map itself — with the classes, leading live and every live lesson that is running — opens on its own page.",
     "saveFirst": "Save the display first; then it opens as a world map.",
     "open": "Open the world map",
-    "leadThere": "Lead on the world map",
-    "startSays": "The map opens over the whole page. The × on it brings you back here.",
-    "start": "Open the world"
+    "leadThere": "Lead on the world map"
   },
   "graphics": {
     "title": "Graphics",

@@ -3,7 +3,7 @@
  *
  * Zwei Orte: unter einem Eintrag („Wejścia z Biblioteki" — die, die bei ihm ankommen, mit dem
  * Werk und der Stelle, die er selbst nennt, als Vorschlag) und die Liste aller Wejścia der Baza
- * („Więcej → Wejścia z Biblioteki"). Was hier gespeichert wird, liegt in der Baza; die Bibliothek
+ * („Ustawienia → Wejścia z Biblioteki"). Was hier gespeichert wird, liegt in der Baza; die Bibliothek
  * zeigt es an ihren Werken, wenn ihr Leser die Baza lesen kann.
  */
 
@@ -130,7 +130,7 @@ export function EntityAnchors({ entityId }: { entityId: string }) {
   );
 }
 
-/** „Więcej → Wejścia z Biblioteki": alle Wejścia dieser Baza. */
+/** „Ustawienia → Wejścia z Biblioteki" (`SET_UP`, `menu.ts`): alle Wejścia dieser Baza. */
 export function AnchorsTab({ chosen }: { chosen?: string }) {
   const t = useT();
   const { lib, writes } = useCtx();

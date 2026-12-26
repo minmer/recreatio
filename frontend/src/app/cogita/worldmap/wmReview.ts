@@ -1,7 +1,8 @@
 /**
  * 2026-11-09 — WAS IN DIE WIEDERHOLUNGEN DARF, für die Stellen der Anwendung (Korrektur 5): die Stufen, die für diesen
- * Lernenden gelten (`wmRuns.ts`), und — nur wenn es Stufen gibt — welche Orte er erobert hat. Ohne Stufen ist der Bereich
- * `null` und nichts wird gerechnet (`reviewable` sagt dann immer ja, wie bisher).
+ * Lernenden gelten (`wmRuns.ts`), und — nur wenn es Stufen gibt — welche Orte er erobert hat (2026-12-26: wie die Karte es weiss,
+ * `learnerTowers.ts`; vorher zählten hier nur gespeicherte Durchgänge). Ohne Stufen ist der Bereich `null` und nichts wird gerechnet
+ * (`reviewable` sagt dann immer ja, wie bisher).
  * <code>
  *   Powtórki    revision.ts (eligible, spacerFor) über RevisionRun; die Abschrift ohne Netz nimmt es beim Ablegen mit
  *   Zahlen      CogitaHome, Baustein „Powtórki", Krajobraz (dueCards), Learner.reportDue (die Erinnerung des Dienstes)
@@ -11,16 +12,19 @@
  */
 
 import type { Card } from '../cardBasics';
+import { flowFitsMode } from '../modes';
 import type { CogitaLibrary } from '../store';
 import { readView } from '../views';
+import { learnerTowers, type ReadWorld, type TowerLearner } from './learnerTowers';
 import { readWorld } from './wmGraph';
 import { placeKindsOf, worldInputOf } from './wmInput';
+import { linesOf } from './wmLines';
 import { runsOn } from './wmFeatures';
-import { effectiveWorld, levelsByPlace, ownWorld, type EffectiveWorld, type LevelsSetup, type RunRecord } from './wmRuns';
+import { effectiveWorld, ownWorld, type EffectiveWorld, type LevelsSetup, type RunRecord } from './wmRuns';
 import type { ReviewScope } from './wmState';
 
-interface LearnerLike {
-  readonly progress: { readonly values: Readonly<Record<string, number>>; readonly runs: ReadonlyMap<string, RunRecord> };
+interface LearnerLike extends TowerLearner {
+  readonly progress: TowerLearner['progress'] & { readonly values: Readonly<Record<string, number>>; readonly runs: ReadonlyMap<string, RunRecord> };
   /** Wer lernt: ohne Konto (`local`) bleiben Durchgänge im Browser; mit Konto braucht es den Dienst nach 0140. */
   readonly holder?: { readonly kind: string };
 }
@@ -48,6 +52,8 @@ function worldViewKinds(lib: Pick<CogitaLibrary, 'docs'>): string[][] {
 interface ReviewWorld {
   readonly cardPlaces: ReadonlyMap<string, readonly string[]>;
   readonly places: readonly string[];
+  /** Jede dieser Weltkarten, gelesen (eine je Ortsarten). */
+  readonly worlds: readonly ReadWorld[];
 }
 
 /**
@@ -76,8 +82,11 @@ export function reviewWorldOf(lib: CogitaLibrary, cards: readonly Card[]): Revie
   if (kinds.length > 0) {
     const cardPlaces = new Map<string, string[]>();
     const places = new Set<string>();
+    const worlds: ReadWorld[] = [];
     for (const key of new Set(kinds.map((k) => JSON.stringify([...k].sort())))) {
-      const one = readWorld(worldInputOf(lib, cards, { placeKinds: JSON.parse(key) as string[] }));
+      const input = worldInputOf(lib, cards, { placeKinds: JSON.parse(key) as string[] });
+      const one = readWorld(input);
+      worlds.push({ world: one, lines: linesOf(one, input.flows.filter((f) => flowFitsMode(f, 'self')), { mode: 'self' }) });
       for (const p of one.places.keys()) places.add(p);
       for (const [card, ps] of one.cardPlaces) {
         const list = cardPlaces.get(card) ?? [];
@@ -85,39 +94,36 @@ export function reviewWorldOf(lib: CogitaLibrary, cards: readonly Card[]): Revie
         cardPlaces.set(card, list);
       }
     }
-    world = { cardPlaces, places: [...places] };
+    world = { cardPlaces, places: [...places], worlds };
   }
   WORLDS.set(lib.store, { revision: lib.revision, cards, hash, world });
   return world;
 }
 
 const SCOPES = new WeakMap<object, { world: ReviewWorld; key: string; scope: ReviewScope }>();
+const MINUTE = 60_000;
 
-/** Der Bereich für `reviewable` — `null` ohne Stufen oder ohne Weltkarte (dann ändert sich nichts). */
-export function reviewScopeFor(lib: CogitaLibrary | null | undefined, cards: readonly Card[] | null | undefined, learner: LearnerLike | null | undefined): ReviewScope | null {
+/**
+ * Der Bereich für `reviewable` — `null` ohne Stufen oder ohne Weltkarte (dann ändert sich nichts). 2026-12-26 — gewonnen ist ein Ort, wenn
+ * das Weltmodell es sagt (auf einer der Weltkarten der Baza): dieselben Türme wie auf der Karte, auch hier, in den Zahlen und in der
+ * Erinnerung. Gemerkt je Lernendem bis zur nächsten Antwort, höchstens eine Minute (ein Turm fällt mit der Zeit).
+ */
+export function reviewScopeFor(lib: CogitaLibrary | null | undefined, cards: readonly Card[] | null | undefined, learner: LearnerLike | null | undefined, now = Date.now()): ReviewScope | null {
   if (lib == null || cards == null || learner == null) return null;
   const eff = effectiveWorldFor(lib, learner);
   if (eff.levels === 0) return null;
   const world = reviewWorldOf(lib, cards);
   if (world === null) return null;
-  const key = JSON.stringify([eff.levels, eff.rules]);
-  const had = SCOPES.get(learner.progress.runs);
+  const { progress } = learner;
+  const key = JSON.stringify([eff.levels, eff.rules, eff.openAt, progress.answers?.size ?? 0, progress.runs.size, progress.suspended?.size ?? 0, Math.floor(now / MINUTE)]);
+  const had = SCOPES.get(progress.values);
   if (had !== undefined && had.world === world && had.key === key) return had.scope;
-  const scope = scopeFromRuns(world, learner.progress.runs.values(), eff);
-  SCOPES.set(learner.progress.runs, { world, key, scope });
-  return scope;
-}
-
-/**
- * The scope from STORED RUNS only (pure). 2026-12-19 — this is not the map's conquest: the map conquers by the world model (evidence,
- * credits and runs, B3), so a review started from the map passes the map's own state as its scope (`WorldLandscape.startCards`);
- * this one stays for places without the map (home counts, reminders, revisions of the base).
- */
-export function scopeFromRuns(world: ReviewWorld, runs: Iterable<RunRecord>, eff: Pick<EffectiveWorld, 'levels' | 'rules'>): ReviewScope {
-  const levels = levelsByPlace(runs, eff.rules, eff.levels);
+  const states = world.worlds.map((w) => learnerTowers(lib, w, cards, learner, eff, now));
   const places = new Map<string, { conquered: boolean }>();
-  for (const p of world.places) places.set(p, { conquered: (levels.get(p)?.level ?? 0) >= eff.levels });
-  return { world: { cardPlaces: world.cardPlaces }, settings: { levels: eff.levels }, places };
+  for (const p of world.places) places.set(p, { conquered: states.some((s) => s.towers.get(p)?.conquered === true) });
+  const scope: ReviewScope = { world: { cardPlaces: world.cardPlaces }, settings: { levels: eff.levels }, places };
+  SCOPES.set(progress.values, { world, key, scope });
+  return scope;
 }
 
 /** Was `reportDueFor` vom Lernenden braucht. */
@@ -135,15 +141,8 @@ export async function reportDueFor(lib: CogitaLibrary, cards: readonly Card[], l
   await Promise.resolve(learner.reportDue(cards, rename, undefined, reviewScopeFor(lib, cards, learner))).catch(() => undefined);
 }
 
-/** Wie viele dieser Karten mit diesen Stufen aus den Wiederholungen gingen (die Seite der Einstellungen sagt es vor dem Speichern). */
-export function leavingReviews(world: Pick<ReviewWorld, 'cardPlaces'> | null, cards: readonly string[], runs: Iterable<RunRecord>, setup: Pick<EffectiveWorld, 'levels' | 'rules'>): number {
+/** Wie viele dieser Karten mit Stufen erst nach der Eroberung ihres Ortes wiederholt werden (die Seite der Einstellungen sagt es vor dem Speichern). */
+export function leavingReviews(world: Pick<ReviewWorld, 'cardPlaces'> | null, cards: readonly string[], setup: Pick<EffectiveWorld, 'levels'>): number {
   if (setup.levels === 0 || world === null) return 0;
-  const levels = levelsByPlace(runs, setup.rules, setup.levels);
-  let n = 0;
-  for (const k of cards) {
-    const places = world.cardPlaces.get(k);
-    if (places === undefined || places.length === 0) continue;
-    if (!places.some((p) => (levels.get(p)?.level ?? 0) >= setup.levels)) n += 1;
-  }
-  return n;
+  return cards.filter((k) => (world.cardPlaces.get(k)?.length ?? 0) > 0).length;
 }

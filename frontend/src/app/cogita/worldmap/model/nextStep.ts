@@ -7,7 +7,7 @@
  *   2 resume    begun and not finished: a story (its next part; not when that part is the waiting ending, §8.1), then the path being
  *               walked (`begun.path`), then a laboratory with 0 < stage < 10
  *   3 fading    at most once a day (`fadingOffered`: the host keeps the day under FADING_OFFER_KEY, compares with `offerDayOf`): the deepest
- *               region with the most faded or fading towers (`advice.ts` fadingIn; ties: world order) — a short round
+ *               region with the most towers that warn (`advice.ts` fadingIn; ties: world order) — a short round
  *   4 chapter   the current region's 'now' step (`chapters.ts`). Current: `current` when given and not conquered; else the deepest
  *               region that is begun (a tower met or conquered) and not conquered; else none (→ 5). A towers step of a region made
  *               of regions descends into its first not-conquered child whose foundations stand (else the first not-conquered one) and
@@ -158,7 +158,7 @@ export function nextStepOf(i: NextStepIn): NextStep | null {
     let bl = -1;
     for (const r of world.regions.values()) {
       if (r.children.length > 0) continue;
-      const towers = fadingIn(world, state, r.key, i.now);
+      const towers = fadingIn(world, state, r.key);
       if (towers.length === 0) continue;
       if (best === null || towers.length > best.towers.length || (towers.length === best.towers.length && r.level > bl)) { best = { region: r.key, towers }; bl = r.level; }
     }

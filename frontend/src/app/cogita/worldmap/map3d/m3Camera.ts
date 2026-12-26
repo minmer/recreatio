@@ -149,13 +149,14 @@ export function groundUnder(m: CamMatrices, vp: Viewport, sx: number, sy: number
 
 /**
  * The camera that shows a ground box (with `up` world units of height above it) as large as fits, centred, at this yaw and tilt:
- * a few rounds of project → rescale → recentre.
+ * a few rounds of project → rescale → recentre. `points`: these ground points instead of the box's corners (tighter: a turned island).
  */
-export function fitCam(box: Box, vp: Viewport, yaw: number, tilt: number, up = 40, pad = 16): Cam3 {
+export function fitCam(box: Box, vp: Viewport, yaw: number, tilt: number, up = 40, pad = 16, points?: readonly (readonly [number, number])[]): Cam3 {
   const span = Math.max(box[2] - box[0], box[3] - box[1], 1);
   let c: Cam3 = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, dist: span / (2 * Math.tan((FOV * DEG) / 2)) + up, yaw, tilt };
   const corners: [number, number, number][] = [];
-  for (const x of [box[0], box[2]]) for (const y of [box[1], box[3]]) for (const h of [AIM_H, AIM_H + up]) corners.push([x, y, h]);
+  if (points !== undefined && points.length > 0) for (const [x, y] of points) corners.push([x, y, AIM_H]);
+  else for (const x of [box[0], box[2]]) for (const y of [box[1], box[3]]) for (const h of [AIM_H, AIM_H + up]) corners.push([x, y, h]);
   for (let round = 0; round < 6; round += 1) {
     const m = matricesOf(c, vp, span);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -200,13 +201,21 @@ export interface CamLimits {
   readonly maxDist: number;
   /** The whole island's fit distance (the zoom's details are shares of it). */
   readonly islandDist: number;
+  /** 2026-12-26 — the distance at which all towers just fit the picture, whatever its shape (upright phones show the island tighter
+   *  than its box): "the overview of the whole world" of the guardians (`wholeWorld`). Never beyond `islandDist`. */
+  readonly wholeDist: number;
   readonly steps: LevelSteps;
 }
 
-export function limitsOf(box: Box, vp: Viewport, typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] } = { tops: [], leaves: [] }): CamLimits {
+export function limitsOf(box: Box, vp: Viewport, typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] } = { tops: [], leaves: [] },
+  towers: readonly (readonly [number, number])[] = []): CamLimits {
   const islandDist = fitCam(box, vp, 0, TILT_DEFAULT).dist;
-  return { box, minDist: DIST_MIN, maxDist: islandDist * DIST_OUT, islandDist, steps: levelSteps(vp, box, typical.tops, typical.leaves) };
+  const wholeDist = towers.length < 2 ? islandDist : Math.min(islandDist, fitCam(box, vp, OPEN_YAW, TILT_DEFAULT, 40, 16, towers).dist);
+  return { box, minDist: DIST_MIN, maxDist: islandDist * DIST_OUT, islandDist, wholeDist, steps: levelSteps(vp, box, typical.tops, typical.leaves) };
 }
+
+/** The turn the map opens with (the simple map's −20°, taken over). */
+const OPEN_YAW = -20 * DEG;
 
 /** How far the target may stand outside the island's box at a distance (half the island's larger side, at most 0.3 × the distance: the island never leaves the picture). */
 export const overshootOf = (L: CamLimits, dist: number): number => Math.min(OVER_SPAN * Math.max(L.box[2] - L.box[0], L.box[3] - L.box[1]), OVER_DIST * dist);

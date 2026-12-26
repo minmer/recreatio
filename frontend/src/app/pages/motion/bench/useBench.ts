@@ -36,6 +36,8 @@ import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameH
 import { askViews, runTool, toolUsable, toolValue, type AskView } from './toolRun';
 import { mergeEnvs, type BenchLink, type ObjectEnv, type VerdictWorld } from './verdict';
 import { boxEntries, eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
+import { toolAbout } from './toolAbout';
+import { toolsNow, type TasksNow } from './toolsNeeded';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
 export interface BenchRunner {
@@ -55,13 +57,10 @@ export interface ShelfExtra {
 
 /**
  * The tasks as far as the bench needs them: their order and those open or done (for `from`: the furthest of them). 2026-12-24 (SCREEN
- * §6) — there is no present task: every open task counts at the same time.
+ * §6) — there is no present task: every open task counts at the same time. 2026-12-26 — `use`: what each open task needs; only those
+ * tools stand in the box (`toolsNeeded.ts`).
  */
-export interface BenchTasks {
-  readonly order: readonly string[];
-  readonly open: readonly string[];
-  readonly done: readonly string[];
-}
+export type BenchTasks = TasksNow;
 
 /**
  * 2026-12-24 (SCREEN §4) — WHERE ONE IS: the bench is always in exactly one of five states, derived HERE from the controller (never from
@@ -949,7 +948,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     const shownObjects = shown.current.map((id) => objectsRef.current.get(id)).filter((x): x is BenchObject => x !== undefined);
     return boxEntries(kitsRef.current.toolbox.categories, {
       kits: kitsRef.current, groups: registry.current, objects: shownObjects, layersOn: layers.current, order: tk.order,
-      furthest: furthestOf(tk.order, [...tk.open, ...tk.done, ...done.current]), words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
+      furthest: furthestOf(tk.order, [...tk.open, ...tk.done, ...done.current]), now: toolsNow(tk, [hand.current.held, hand.current.pending?.held ?? null]), words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
     });
   };
   /** The usable tool entries (what goes into the hand or runs): one alone is taken by the circle at once. */
@@ -1021,7 +1020,13 @@ export function useBench(o: UseBenchOptions): BenchController {
       return;
     }
     const toHand = entry.kind === 'each' ? entry.each !== 'layers' : entry.tool.on.length > 0 || entry.tool.with !== null;
-    if (toHand) { takeTool(entry.held); return; }
+    if (toHand) {
+      takeTool(entry.held);
+      /* 2026-12-26 — taken without the box (the only tool, a key): its sentence was not seen there, so it stands in the line for a moment */
+      const about = now?.kind === 'box' ? '' : toolAbout(entry.tool, t.lang, (key) => t(`bench.about.${key}`));
+      if (about !== '') say(about);
+      return;
+    }
     /* a tool that runs on the bench itself runs now, on what is chosen; the box closes */
     const a = selection.current;
     if (now?.kind === 'box') panel.current = null;

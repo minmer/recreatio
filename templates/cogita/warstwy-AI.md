@@ -1,32 +1,35 @@
-# The guide: layers — base, narrative, class and worksheets
+# The guide: layers — base, stories, laboratories, lessons
 
-*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 20 December 2026 (stories say what they need and what they introduce; questions in a story are optional; three ways to check after every story; question paths removed); 23 December 2026: a question of a laboratory may stand without a group (5a). Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
+*Guide `guide-layers` for every AI agent that adds stories (`episodes`: audio plays, films, slides) or laboratories (`worksheets`) to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 26 December 2026: a lesson is a story played with a teacher (6); class sessions (`classSessions`) and teaching paths are still read, not built any more. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
 
 ## 1. One core, several ways through it
 
-A world has **one shared core**: the **towers** (topics, kind "Temat nauki" or the world's own) and the **question groups** inside them (`"group"` on questions, `knowledge-base` section "Grupy wariantów"). Layers are different ways through the same core. All layers point at the same towers and the same groups, and **all of them feed one knowledge state**.
+A world has four structures: **towers**, **paths**, **laboratories** and **stories** (`guide-good-world` 1.2b). A lesson is no fifth one: it is a story played with a teacher.
+
+The **shared core** are the **towers** (topics, kind "Temat nauki" or the world's own) and the **question groups** inside them (`"group"` on questions, `knowledge-base` section "Grupy wariantów"). Layers are different ways through the same core. All layers point at the same towers and the same groups, and **all of them feed one knowledge state**.
 
 | Layer | What it is | In the course JSON | Who leads |
 |---|---|---|---|
 | **Base** | the towers, where knowledge is tested and repeated, and the paths between them — the reference work: explanations in small portions, questions on the way, help after every mistake | `entities`, `flows`, … (unchanged) | the learner |
 | **Narrative** | stories in any form — told, heard, watched, played — that run through **several towers**; each states what it needs and what it introduces | `episodes` (+ `media`) | the story; afterwards the learner chooses how to check |
 | **Worksheets / workspaces** | printable task sheets ("Misja ISS"); the print is the primary form, the app version is a second view of the same source. Since 13 December 2026 a worksheet can be a **workspace**: a problem with a brief, resources, methods, tasks with prerequisites, verified findings and a deliverable (5) | `worksheets` | the sheet; the learner solves step by step — in a workspace, independent tasks in any order |
-| **Class** | a person presents items one after the other and links them to questions | `classSessions` | the presenter |
 
-**Layers never copy base content.** An episode segment points at the base slides it talks about; a worksheet task points at its towers and groups; a class session item points at slides, flows, episodes, worksheets and questions — always by lasting names (`@…`). The only new questions a layer brings are its **context-bound variants** (2).
+**A lesson** belongs to the narrative layer: a story whose flow a teacher leads (6). The class layer `classSessions` (a fixed list of items without branching) is still read, not built any more.
+
+**Layers never copy base content.** An episode segment points at the base slides it talks about; a worksheet task points at its towers and groups — always by lasting names (`@…`). The only new questions a layer brings are its **context-bound variants** (2).
 
 **The base layer is the fallback for everything.** Whenever a learner fails in another layer, the help comes from the base: the question's `"explanation"`, the slides in `"explain"`, the help steps behind `wrong:<tag>` / `onWrong.byTag` of the base flow that asks the same group. So a layer is only as good as the base under it: build the base first (towers, groups with variants, help after every mistake — `guide-good-world` 1.3–1.6).
 
 ## 2. The knowledge model
 
 1. **Knowledge is kept per question group.** Every question belongs to a group; an ungrouped question is a group of one (as before).
-2. **Every question has a context scope**: `"scope": "base"` (default — every existing question, no key needed), `"narrative"`, `"worksheet"` or `"class"`.
-   - `base` questions behave exactly as before: towers, conquest, revisions, reviews, placement, implied knowledge.
-   - **Context-bound** questions (`narrative`, `worksheet`, `class`) are full members of their group: a right or wrong answer counts for the group exactly like an answer to any other member — for the tower, its levels, reviews and implied knowledge.
-   - Context-bound questions are **never asked outside their context**: no revision, review, conquest run, spot check, placement test, game, contest or random pick schedules them, and no template makes cards of them. They appear only inside the episode, worksheet or class session that owns them.
-   - A context-bound question **must name its owner** (`"owner": "@episode"`, `"@worksheet"` or `"@session"`, of the kind matching the scope). A narrative or class question **must belong to a group that has at least one `base` member** — so the knowledge it builds can later be reviewed in the base with other data. A question of a worksheet (a laboratory) may also stand without a group, or in a group without a base member: then a right answer counts for that worksheet only, and the checks say so as a note (5a).
+2. **Every question has a context scope**: `"scope": "base"` (default — every existing question, no key needed), `"narrative"` or `"worksheet"`. (`"class"`, bound to a class session, is still read, not written any more.)
+   - `base` questions behave exactly as before: towers, the arena, reviews, implied knowledge.
+   - **Context-bound** questions (`narrative`, `worksheet`) are full members of their group: a right or wrong answer counts for the group exactly like an answer to any other member — for the tower, its levels, reviews and implied knowledge.
+   - Context-bound questions are **never asked outside their context**: no revision, review, arena, spot check, game, contest or random pick schedules them, and no template makes cards of them. They appear only inside the episode or worksheet that owns them.
+   - A context-bound question **must name its owner** (`"owner": "@episode"` or `"@worksheet"`, of the kind matching the scope). A narrative question **must belong to a group that has at least one `base` member** — so the knowledge it builds can later be reviewed in the base with other data. A question of a worksheet (a laboratory) may also stand without a group, or in a group without a base member: then a right answer counts for that worksheet only, and the checks say so as a note (5a).
 3. **Typical use:** the story asks the concrete case (the rocket, the ISS crew, the named character); the base asks the same principle with other data (a lift instead of a rocket). Credit flows between them through the group.
-4. **Surprises are allowed.** A story question may ask for a prediction first and show the outcome afterwards; it is graded when it has a correct answer. A question with **no correct answer** (a vote, an opinion, `one`/`many` without `correct`, a `predict` step) is a class/lesson-style question and never affects knowledge.
+4. **Surprises are allowed.** A story question may ask for a prediction first and show the outcome afterwards; it is graded when it has a correct answer. A question with **no correct answer** (a vote, an opinion, `one`/`many` without `correct`, a `predict` step) never affects knowledge.
 5. **Listening, reading or watching alone gives no credit.** Only answers do; "heard" is progress information.
 
 Consequences for writing:
@@ -44,8 +47,8 @@ Consequences for writing:
 | an interactive story or audiobook: slides with narration, music, images, karaoke text, questions the learner answers as a character, paths that split and rejoin | **narrative**, an episode **played through a flow** (`"flow"`, 4a) |
 | a printable sheet for a lesson or homework, solvable also on a phone | **worksheet**: shared data, phases (`review` → `core` → `application`), tasks with intermediate steps |
 | one problem to solve with material — a lab, an engineering mission, a historical investigation, a literary analysis — where results of one task feed the next | **workspace** (a worksheet with `brief`, `resources`, `methods`, `findings`, task `needs`, `deliverable`; `guide-workspaces`) |
-| a lesson a teacher leads with a projector: slides, a piece of a story, a phase of a sheet, a vote | **class session**: items in order, class questions |
-| votes and predictions of a class | `"use": "lesson"` questions without a correct answer (no group), or `"scope": "class"` graded questions in a group with a base member |
+| a lesson a teacher leads: slides, sound, votes, talk, a phase of a laboratory | **a story with a teacher**: an episode whose flow has `"use": "lesson"`, or the same story led unchanged (6) |
+| votes and predictions of a class | separate questions with `"use": "lesson"` and without `about` and group; they never count (6) |
 
 Rules of thumb:
 - **One path to one tower stays the base.** What explains one tower is its path (`guide-good-world` 1.6). A story is the level above: it crosses several towers, and several stories may share towers.
@@ -79,16 +82,16 @@ Rules of thumb:
 
 Instead of segments, an episode can be **played through a flow** — an ordinary flow of steps with exits, choices, conditions and help steps: `{"ref": "@sowa/ep", "kind": "story" | "audio" | "video", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec"}]}`. Use it for interactive stories and audiobooks: questions the learner answers on behalf of the characters, reaction slides after right and wrong answers, a second try with a different question, dead-end choices that return, short branches that rejoin. `needs`, `introduces` and the three ways after the story work exactly as in 4.
 
-- **The binding is the source of truth**; the flow also says `"use": "episode"`. With `"flow"` the episode's `segments`, `markers` and timed `questions` are not played — the flow's own question steps ask.
+- **The binding is the source of truth**; the flow also says `"use": "episode"` — or `"self"` / `"lesson"` when it is only for one learner or only for a teacher (6). With `"flow"` the episode's `segments`, `markers` and timed `questions` are not played — the flow's own question steps ask.
 - **An episode flow is not a tower path**: no world-map line, no unit, no tower completion or conquest, no self-study path checks (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`); it has its own checks (`story.*`). Base help slides are never taken from it.
 - **Its narrative questions may stand in it**: a question step naming a question of THIS episode (`"scope": "narrative"`, `"owner"` = the episode) is not `layer.boundInBaseFlow`; a narrative question of another episode is `story.otherOwner`. Base questions may be asked too. Questions the learner already knows are not skipped in an episode flow.
 - **Links come from the steps**: a question step links its question's group, a slide step its slide and the towers the slide is about; `"links"` in a step's `config` adds more. **Checkpoints** say `"after": "<step id>"` (a step of the bound flow, not `"at"`); without `groups` they offer what the learner's walk linked since the previous checkpoint; "Listen again" jumps back to the latest walked step that linked the failed group.
-- **Media on steps**: `"audio"` (narration; on a question or choice the question read aloud), `"music"` (until another `"music"` or `"music": null`), `"video"`, `"image"` + `"alt"` (images are media items too: png, jpeg, webp, sanitized svg), `"speaker"` (a character entry of the story with name and portrait), `"sync"` / `"syncFile"` (karaoke: spans of the slide text with times; a VTT in the package), or one long recording on the episode (`"media"`) with `"at": "m:ss"` on the steps. All media are optional and only declared in the JSON; the owner attaches the files later (7).
+- **Media on steps**: `"audio"` (narration; on a question or choice the question read aloud), `"music"` (until another `"music"` or `"music": null`), `"video"`, `"image"` + `"alt"` (images are media items too: png, jpeg, webp, sanitized svg), `"sync"` / `"syncFile"` (karaoke: spans of the slide text with times; a VTT in the package), or one long recording on the episode (`"media"`) with `"at": "m:ss"` on the steps. All media are optional and only declared in the JSON; the owner attaches the files later (7). Who speaks stands in the text of the slide ("Anna: …"); `"speaker"` (a character entry named above the slide) is still read, not written any more.
 - **Two ways to play the same flow**: read mode (text, images, karaoke tap-to-play) and listen mode (each step's audio, auto-advance after `"pause"`, stop at every question, choice and prediction). The place is the step plus the second within it.
 - **A way taken is gone (2026-12-13).** In an episode flow every `"choice"` is `"once"` by default: when the learner comes back to it (a dead end returned), the options already taken stand struck out and disabled ("already explored") — in read and listen mode alike; only the others can be chosen. Kept with the learner's place and merged across devices; starting the episode again opens them all. If every option has been taken, all are open again (a choice never becomes a dead end). `"once": false` on the step keeps every option choosable; `"once": true` turns this on in an ordinary flow. So the option that leads on should not loop back to the choice (`story.choiceWayOnTaken`).
 - **A question is never asked twice in the same form (2026-12-13).** A retry in a story asks a DIFFERENT question of the same group — another variant, the same thing said by another character, or an easier step-by-step question — and after the second failure the story resolves it (a character explains) and goes on. No `"retry"` shorthand, no `"onWrong"` with `"then": "retry"`, no edge back to the same question step, no two steps naming the same question: `story.questionRepeated`. If a flow still returns to the same question step, the player asks another, not yet shown variant of the group (the episode's own first, then a base one) — without one, the same question.
 
-The exact keys: the `knowledge-base` format, section "Episode flows and media on slides". How to WRITE such a story (stages, opening, stakes, what goes wrong, interactions as the characters, radio-play rhythm, writing for the ear): `guide-stories`, part 12. A short syntax example: `example-story`.
+The exact keys: the `knowledge-base` format, section "Odcinki na przebiegach i media na slajdach". How to WRITE such a story (stages, opening, stakes, what goes wrong, interactions as the characters, radio-play rhythm, writing for the ear): `guide-stories`, part 12. A short syntax example: `example-story`.
 
 ## 5. Worksheets in detail
 
@@ -98,6 +101,7 @@ The exact keys: the `knowledge-base` format, section "Episode flows and media on
 - **Tasks:** `steps` ask the intermediate values one by one (each checked on its own, help targets the failing step), then `final`; `formula` lets the learner build the formula from blocks (`build`) instead of typing it; `hints`; `solution` (prints only in the answer key and is shown after a self-check); `selfCheck: true` (the learner solves on paper, enters only the result, then compares); `space` (answer lines in print).
 - **Grading:** `number` with `unit` (equivalent units and prefixes count), `tolerance` (+ `relative`), `sigFigs` `[min, max]`.
 - Every task links its towers and groups (`towers`, `groups`). Every step question that should count for a tower is in a group with a base member (5a).
+- **A laboratory torments nobody:** help is always there, there is no last task without help, and no minutes are written. About 12 tasks at most. Every task can be done again on an empty bench for a higher level (`guide-workspaces` 18.5).
 - **Workspaces (2026-12-13).** Worlds organize knowledge, episodes organize events, **workspaces organize problems, actions, evidence and results**. A worksheet becomes a workspace by optional keys: `brief` (role, objective, context, constraints, success), `resources` (text, Library passages, tables, values, media — some unlocked later by `needs`), `methods` (linked to towers and Library sources), task `needs` / `uses` / `methods` / `content` / `complete` / `weight`, `findings` (verified outputs of tasks — later tasks use the verified value, never the learner's raw input) and a `deliverable`; the assessment (independent / assisted) is computed. An old worksheet is a workspace without these keys and behaves, prints and exports as before. Design: `guide-workspaces`; syntax: `knowledge-base`, section "Workspaces"; example: `example-workspace`. From any task the learner can open **"Teach me how to solve this task"** — a minimal path through the towers the task needs (derived from its towers, groups, methods and questions, prerequisites first), taught by the world's own flows, slides and base questions, never the task's answer; refine per task with `"teach"` (`guide-workspaces` 16).
 
 ## 5a. Questions of a laboratory: linked with what, asked where (2026-12-23)
@@ -112,22 +116,34 @@ A laboratory — a worksheet on a workbench (`guide-workspaces` 18) — uses the
 | "What does a capacitor do?" | a tower | everywhere | nothing |
 
 - **A right answer in the laboratory counts for its group and its tower**, also when the question is never asked outside. Without a link it counts for the laboratory only.
-- The two notes have the weight info (`get_world_checks`); `check_import` lists them among its warnings and never blocks. For episodes and class sessions both codes stay must.
+- The two notes have the weight info (`get_world_checks`); `check_import` lists them among its warnings and never blocks. For episodes both codes stay must.
+- For every question without a group decide in this order: **bind it** to a tower that already teaches it; **build the tower** when the knowledge belongs to the world; else **laboratory only**. A question is checkable when it has a correct answer or a goal on the bench — with or without a group (`laboratory.noCheck`, old name `fortress.noCheck`).
 - Any question may be answered on a bench, also one that never belonged to a laboratory: wherever a question answered with the hands is asked, the bench comes with this one task.
 - A task may reuse existing questions of towers and groups as a gate — `"pass"`: how many must be right (`guide-workspaces` 18.6); nothing is written twice.
 
-## 6. Class sessions in detail (first, small version)
+## 6. A lesson is a story with a teacher
 
-- A session is an ordered list of items: `slides`, a `flow` (or `from`/`to` steps of it), an `episode` (or `from`/`to` segments), a `worksheet` (or one `phase`), a `question`. Each item may add `towers`, `groups` and a `note` for the presenter; links are also derived from what the item shows.
-- **Class questions**: `"scope": "class"` (graded, owner = the session, in a group with a base member) counts for each identified student; `"use": "lesson"` votes and predictions without a correct answer never count and need no group. Anonymous votes never touch knowledge.
-- `forClass` (the class area id) attaches the session to a class; without it the presenter chooses a class at the start. The teaching paths of `guide-good-world` 1.7 (`"use": "lesson"` flows) remain — a session can present them as `flow` items.
-- Keep sessions short (5–12 items); every slide understandable on a projector without clicking; end with individual tower questions (exit ticket) — base questions of the towers, not class questions.
+A lesson introduces a topic, like every story: an episode played through a flow (4a), with `needs` and `introduces`. What makes it a lesson is that a teacher leads it. Say for every story which of the four kinds it is — `"use"` at the top of its flow:
+
+| Kind | `"use"` of the flow |
+|---|---|
+| alone only | `"self"` |
+| the same story alone or together | none (`"episode"` says the same); single steps that belong to one form carry `"use"` themselves |
+| one story in two versions | two episodes with two flows, one `"self"`, one `"lesson"`, through the same towers; name the story in both titles — no key binds them |
+| with a teacher only | `"lesson"` |
+
+- **The teacher decides:** no minutes, no number of steps. The teacher may leave out, jump, go back, stop halfway. Build every step so that the next one works when it was skipped.
+- **Two sides of every step.** The class sees the slide, the sound, the vote, the question, the task. What the teacher can say, which answers to expect, the misconceptions and the background never stand on a slide; until the format has a key for them they go into a text of the Scriptorium.
+- **Class questions** (votes, predictions): `"use": "lesson"`, **no `about`**, `"predict": true` on the step — they belong to no tower and never count. Understanding questions and the exit ticket are tower questions; they count for each student.
+- A rhythm that has proved itself, and how to write it: `guide-stories` §8h; example `example-lesson`.
+
+**Still read, not built any more:** class sessions (`classSessions`: an ordered list of `slides`, `flow`, `episode`, `worksheet` and `question` items, with `forClass` and `note`), their questions (`"scope": "class"`, `owner` = the session), a teaching path per tower (`"use": "lesson"` on a path), units over several lessons (`units`). Old ones open and keep what they hold; when a world is rebuilt they become stories with a teacher.
 
 ## 7. Media and packages
 
 - **JSON first, files optional (2026-12-13).** You write the JSON: text, questions, flows, episodes and the media items as declarations (`name`, `mime`, `package` — the file name the owner will attach, `duration` if known). The owner imports that JSON as it is and attaches the files later — in the same JSON import (each media item offers its file, matched by the `package` path or the file name) or by importing the same JSON again with the files. A ZIP is accepted but never required. A declared medium without its file is only an info (`layer.mediaNoFile` for segment episodes, `story.mediaNoFile` for story media — "file not attached yet"): the story plays in read mode, listen mode plays what has audio. Still errors: a step or segment naming a medium that is not declared at all, and an attached file that cannot be read; time checks (markers, `at`, `sync` past the end) run only once the file and its duration are known. Never invent recordings — declare what the owner will record and tell him which files are expected.
 - Media are stored by Recreatio itself, encrypted like all user data, streamed in pieces; never external links.
-- **Package:** one ZIP with `course.json` at the top and the files at the paths named by `media[].package` (e.g. `media/iss-1.mp3`). The owner imports the ZIP in the app (Knowledge → base → "More" → "Import and export (JSON)"); the browser encrypts and uploads every file, then saves the plan in one step.
+- **Package:** one ZIP with `course.json` at the top and the files at the paths named by `media[].package` (e.g. `media/iss-1.mp3`). The owner imports the ZIP in the app (the base → "Import"); the browser encrypts and uploads every file, then saves the plan in one step.
 - **Checking:** `start_upload` accepts the ZIP (POST the `.zip` as the body) — `check_import(format: "knowledge-base", upload)` then checks `course.json` and reports every `package` path the ZIP lacks (and files the document does not use). A JSON without the ZIP can be checked as usual; media items without their file are an info (`layer.mediaNoFile` / `story.mediaNoFile`) until the owner attaches them; with a ZIP, a declared `package` path the ZIP lacks is a warning.
 - **Duration** in a media item lets checks validate markers before the upload; the browser replaces it with the measured value.
 
@@ -150,11 +166,12 @@ All three are the same thing in the app: the **unit** of a flow (`"unit"` of the
 | A **"Jednostka opowieści"** whose flow teaches **one tower** (Science: one unit per tower, named like the tower) | the tower's self-study path | **base** | leave it unchanged |
 | A **"Część opowieści"** of a biography or chronicle (Bosko: 63 parts, slides of a life) whose flow passes **several towers** in story order | a story through several towers | **base stays; add an episode** | keep the unit and its flow (it is the base path that also feeds the map lines); add an episode `"kind": "story"` whose segments point at the same slides (`segments[].slides`) and link the towers and groups — or an `audio` episode when a recording exists; what its first towers require becomes `needs`, the towers it teaches `introduces` |
 | A **"Linia (opowieść)"** (Konkurs Teologii: "18 listopada 1914", "Beatyfikacja w Markowej") — a named line whose "Wymaga" lists several towers | a story told across towers | **base stays; add an episode** | as above; the line's `wymaga` towers become the episode's `needs`, its slides the segments |
-| A **"Slajd opowieści"** | a base slide | **base** | never copy it; episodes, worksheets and sessions point at it by `@name` |
+| A **"Slajd opowieści"** | a base slide | **base** | never copy it; episodes and worksheets point at it by `@name` |
 | A story question that asks the **concrete case** of the story ("How heavy was the rocket?", "What did Bosko answer the boy?") | a narrative variant | **narrative** | make it a bound variant (8.3) |
 | A question that asks the **principle or fact** of the tower | a base question | **base** | leave it; it is what checkpoints ask when the episode has no own variant |
-| A lesson vote or prediction (`"use": "lesson"`, `predict`) | a class question | **class** | leave it; a session may present it |
-| A teaching path (`"use": "lesson"` flow) | a base teaching path | **base** | leave it; a session may present it as a `flow` item |
+| A lesson vote or prediction (`"use": "lesson"`, `predict`) | a class question | **lesson** (6) | leave it; take `about` away, so that it is in no tower |
+| A teaching path (`"use": "lesson"` flow of a tower) | a leftover | **lesson** (6) | still played; when the world is rebuilt it becomes a story with a teacher, usually through several towers |
+| A class session (`classSessions`) | a leftover | **lesson** (6) | still opens; build its content as a story with a teacher when the lesson is needed again |
 
 **A story flow is not deleted when an episode is added.** The episode is another way through the same towers; the base path keeps working for the learner who walks the map. Remove a base flow only when the owner decides that the episode replaces it — and then only with `{"ref": …, "remove": true}` after `get_entry` shows nothing else points at it.
 
@@ -168,23 +185,25 @@ Before: the question sits in the base, belongs to no group or to its own group, 
 4. **Place it in the episode**: `"questions": [{"question": "@…", "after": "s3"}]` or `"at": "m:ss"` — or rely on the checkpoint, which asks the episode's own variant of each linked group first.
 5. **Remove it from base flows**: a base flow step that asked it must now ask the base member (or be removed); otherwise it is skipped (`layer.boundInBaseFlow`). Remove it from base questions' `"explain"` too.
 
-The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a graded class question (`"scope": "class"`, owner = the session).
+The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet).
 
 **Do not bind** a question that is the only member of its tower's group, a question a base path needs, a key question (`"core": true`) or a question about the principle itself — those stay base.
 
 ### 8.4 What to change on 20 December 2026 and what to leave
 
-- **Question paths** (`paths`) are gone: leave them out of every file. A file with `"wholeWorld": true` deletes the old documents by itself; otherwise remove each with `{"ref": …, "remove": true}`. Where one carried a real story through several towers, write it as an episode.
+- **Question paths** (`paths`) are gone: leave them out of every file. The world check names what is left: `paths.retired`; flows that still hold an `explore` step: `explore.retired` (both info). A file with `"wholeWorld": true` deletes the old documents by itself; otherwise remove each with `{"ref": …, "remove": true}`. Where one carried a real story through several towers, write it as an episode.
 - **Episodes:** add `needs` and `introduces` (`story.noNeeds` lists those that lack them).
 - **Self-study paths:** `path.roads` and `path.repeatsAtEnd` list forks and closing blocks; take them out when you rebuild the path (`guide-good-world` 1.6). Keep the `ref` of every question that stays.
 
 Leave unchanged:
 
 - Towers, their prerequisites, blocks, tags and areas.
-- Base slides and self-study paths, their units ("Jednostka/Część opowieści", "Linia (opowieść)") and tickets, help steps, placement.
+- Base slides and self-study paths, their units ("Jednostka/Część opowieści", "Linia (opowieść)") and tickets, help steps.
 - Base questions, their `ref`s, groups, feedback, explanations — except adding a group where a bound variant needs one.
 - Settings (`levelsSetup`, `implied`, `audience`), views, the world map view.
 - Learners' history: keep every `ref` of a question that stays the same question.
+
+What changed on 26 December 2026 (lessons, `explore`, `"speaker"`, `"alone"` …) stands as a list in `guide-good-world` 1.0b and 1.15.
 
 ### 8.5 Verify
 
@@ -196,9 +215,9 @@ Leave unchanged:
 
 | Code | Weight | Means | Fix |
 |---|---|---|---|
-| `layer.boundNoOwner` | must | a bound question without `owner` | name its episode, worksheet or session |
-| `layer.ownerMismatch` | must | the owner does not exist or is of another kind than the scope | narrative → episode, worksheet → worksheet, class → session |
-| `layer.otherOwner` | must | an episode, worksheet or session names a question bound to another owner | remove it from that list, or change the question's `owner` |
+| `layer.boundNoOwner` | must | a bound question without `owner` | name its episode or worksheet |
+| `layer.ownerMismatch` | must | the owner does not exist or is of another kind than the scope | narrative → episode, worksheet → worksheet (old: class → session) |
+| `layer.otherOwner` | must | an episode, worksheet (or old session) names a question bound to another owner | remove it from that list, or change the question's `owner` |
 | `layer.boundNoGroup` | must (info for a question of a worksheet, 5a) | a bound question with a correct answer and without `group` | put it into the group of its base principle — or, in a laboratory, leave it: it counts there only |
 | `layer.boundNoBase` | must (info for a question of a worksheet, 5a) | its group has no `base` member | write a base variant with other data (8.3) — or, in a laboratory, leave it: it counts there only |
 | `layer.markerPastEnd` | must | a marker after the end of the medium (checked only when its file is attached) | correct `at` or the medium |
@@ -210,7 +229,7 @@ Leave unchanged:
 | `layer.boundInBaseFlow` | should | a base flow step names a bound question (it is skipped) | ask a base member there |
 | `layer.mediaNoFile` | info | a declared medium whose file is not attached yet | nothing — attach it later by importing the same JSON with the file |
 | `layer.unlinked` | info | a segment or marker links nothing | link what it talks about |
-| `story.*` | must / should / info | episodes — `story.noNeeds`, `story.needsBoth`, `story.needsGap`, `story.needsKind` and `story.sayLong` for every episode, the rest for one played through a flow (4a) — must: `story.flowMissing`, `story.unreachable`, `story.choiceNoWayOn`, `story.otherOwner` (does not block the import), `story.checkpointStep`, `story.mediaMissing`, `story.mediaUnreadable`, `story.pastEnd`, `story.syncOrder`; should: `story.noNeeds`, `story.needsBoth`, `story.needsKind`, `story.sayLong`, `story.imageNoAlt`, `story.wrongNowhere`, `story.syncUnmatched`, `story.mediaKind`, `story.questionRepeated`, `story.choiceWayOnTaken`; info: `story.needsGap`, `story.mediaNoFile`, `story.vtt`, `story.noAudio`, `story.musicNeverStops`, `story.branchNoRejoin` | `guide-stories` 12.10 and the `knowledge-base` section "Episode flows and media on slides" |
+| `story.*` | must / should / info | episodes — `story.noNeeds`, `story.needsBoth`, `story.needsGap`, `story.needsKind` and `story.sayLong` for every episode, the rest for one played through a flow (4a) — must: `story.flowMissing`, `story.unreachable`, `story.choiceNoWayOn`, `story.otherOwner` (does not block the import), `story.checkpointStep`, `story.mediaMissing`, `story.mediaUnreadable`, `story.pastEnd`, `story.syncOrder`; should: `story.noNeeds`, `story.needsBoth`, `story.needsKind`, `story.sayLong`, `story.imageNoAlt`, `story.wrongNowhere`, `story.syncUnmatched`, `story.mediaKind`, `story.questionRepeated`, `story.choiceWayOnTaken`; info: `story.needsGap`, `story.mediaNoFile`, `story.vtt`, `story.noAudio`, `story.musicNeverStops`, `story.branchNoRejoin` | `guide-stories` 12.10 and the `knowledge-base` section "Odcinki na przebiegach i media na slajdach" |
 
 ## 10. Checklist
 
@@ -221,7 +240,9 @@ Leave unchanged:
 - [ ] `needs` names only towers and single questions; `before` / `welcome` (if any) are one or two friendly sentences.
 - [ ] Every segment and marker links its towers, groups and base slides; no marker past the medium's end.
 - [ ] Questions and checkpoints inside the story are there because the story wants them, not to fill a quota.
-- [ ] Episodes, worksheets and sessions point at base content by `@name` — nothing copied.
+- [ ] Every story says which of the four kinds it is (6); class questions have `"use": "lesson"` and no `about`; no new `classSessions`, no teaching path per tower.
+- [ ] No step has a `"speaker"`; who speaks stands in the text.
+- [ ] Episodes and worksheets point at base content by `@name` — nothing copied.
 - [ ] Worksheet tasks: intermediate steps, final value with unit and tolerance, formula as `build` where useful, solution for the key.
 - [ ] A workspace (a problem with material and intermediate results): brief, task `needs` with independent starts, findings with a producing task, a deliverable — checked against `guide-workspaces`.
 - [ ] Every medium a step, segment or slide names is declared in `media` with its `package` file name; the owner knows which files to attach (in the JSON import or a ZIP — optional).

@@ -139,5 +139,20 @@
     "label": "Karte",
     "noWebgl": "Dieses Gerät kann die Karte nicht zeichnen (WebGL fehlt oder ist ausgeschaltet).",
     "noStyle": "Die Karte liess sich nicht laden — die Verbindung prüfen."
+  },
+  "place": {
+    "open": "Auf der Karte zeigen",
+    "trouble": "Die Karte braucht das Internet und lässt sich gerade nicht ganz anzeigen.",
+    "warn": {
+      "comma": "Ortslink „map:{target}“: ein Dezimalkomma? Koordinaten stehen mit Punkt, die Breite zuerst: „map:51.6417,22.4417“. Gezeigt werden nur die Wörter.",
+      "range": "Ortslink „map:{target}“ liegt nicht auf der Erde (zuerst die Breite −90…90, dann die Länge −180…180). Gezeigt werden nur die Wörter.",
+      "form": "Ortslink „map:{target}“ ist nicht zu verstehen — schreib [[Kock|map:51.6417,22.4417]] oder, für einen Eintrag mit Koordinaten, [[Kock|map:@eintrag]]. Gezeigt werden nur die Wörter.",
+      "words": "Ortslink „map:{target}“ hat keine Wörter zum Antippen — sie stehen vor dem Strich: [[Kock|map:…]].",
+      "unknown": "Der Ortslink nennt {target}, das es nicht gibt. Gezeigt werden nur die Wörter.",
+      "noPoint": "Der Ortslink nennt {target}, das keine Koordinaten hat (ein Feld der Art „geo“). Gezeigt werden nur die Wörter.",
+      "in": "„{name}“:",
+      "inStep": "„{name}“, Schritt {step}:",
+      "more": "… und noch {count} dieser Art."
+    }
   }
 }

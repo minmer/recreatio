@@ -56,7 +56,7 @@
     "searchPh": "Szukaj w widoku…"
   },
   "viewPart": {
-    "use": "Zapisany widok bazy wiedzy (Nauka → baza → Wpisy → „Zapisz jako widok\"): wybrane wpisy — także kazania i komentarze z bibliotek, z których baza korzysta — jako tabela, drzewo z grupami, macierz (np. 20 tajemnic × 12 okresów; pole otwiera swoje wpisy), mapa nauki, mapa postępów (kafelki w kolorze tego, jak dobrze odwiedzający zna każdy wpis — klik pokazuje tekst, pytania i „Ćwicz to\") albo krajobraz (przed odwiedzającym pierścień tego, czego może się uczyć teraz, dalej góry — tym wyższe, im więcej kroków brakuje, za nim dolina tego, co umie; klik: czytać, uczyć się, powtórzyć, ustawić cel); kliknięty wpis otwiera się pod spodem (komentarz, całe kazanie), droga zostaje w adresie. „Ucz się tego\" pyta o pokazane wpisy. Widzi go ten, kto może czytać bazę.",
+    "use": "Zapisany widok bazy wiedzy (Wiedza → baza → Wpisy → „Zapisz jako widok\"): wybrane wpisy — także kazania i komentarze z bibliotek, z których baza korzysta — jako tabela, drzewo z grupami, macierz (np. 20 tajemnic × 12 okresów; pole otwiera swoje wpisy), mapa nauki, mapa postępów (kafelki w kolorze tego, jak dobrze odwiedzający zna każdy wpis — klik pokazuje tekst, pytania i „Ćwicz to\") albo krajobraz (przed odwiedzającym pierścień tego, czego może się uczyć teraz, dalej góry — tym wyższe, im więcej kroków brakuje, za nim dolina tego, co umie; klik: czytać, uczyć się, powtórzyć, ustawić cel); kliknięty wpis otwiera się pod spodem (komentarz, całe kazanie), droga zostaje w adresie. „Ucz się tego\" pyta o pokazane wpisy. Widzi go ten, kto może czytać bazę.",
     "exTitle": "Tajemnice i okresy",
     "exView": "<id-widoku>",
     "titleHint": "puste: nazwa widoku",
@@ -84,6 +84,8 @@
     "missPrompt": "Wpisz pytanie.",
     "missOptions": "Dodaj co najmniej dwie możliwości.",
     "missCorrect": "Zaznacz, która możliwość jest dobra.",
+    "missCorrectMany": "Zaznacz dobre możliwości — albo to, że żadna nie jest dobra.",
+    "noneRight": "Żadna z nich nie jest dobra",
     "missValue": "Wybierz, czy zdanie jest prawdziwe.",
     "missBack": "Wpisz, co jest na odwrocie.",
     "missAnswer": "Wpisz dobrą odpowiedź.",
@@ -111,7 +113,7 @@
     "sForm": "\"one\" — jedna z kilku, \"many\" — kilka, \"truefalse\", \"text\", \"number\", \"flash\" — fiszka",
     "sPrompt": "treść pytania (przy fiszce: przód)",
     "sOptions": "możliwości, każda w osobnej linii (one, many)",
-    "sCorrect": "numery dobrych możliwości od 0, po przecinku, np. \"1\" albo \"0,2\"",
+    "sCorrect": "numery dobrych możliwości od 0, po przecinku, np. \"1\" albo \"0,2\"; many: \"none\", gdy żadna nie jest dobra",
     "sAnswers": "dobre odpowiedzi, każda w osobnej linii (text, number); odwrotna strona (flash)",
     "sValue": "\"tak\" albo \"nie\" — czy zdanie jest prawdziwe (truefalse)",
     "sExplain": "wyjaśnienie pokazywane po odpowiedzi",

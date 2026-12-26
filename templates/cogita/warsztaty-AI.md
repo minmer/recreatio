@@ -1,6 +1,6 @@
 # The guide: workspaces — problems, actions, evidence and results
 
-*Guide `guide-workspaces` for every AI agent that builds a problem-solving workspace in Recreatio/Cogita — a laboratory, an engineering mission, a historical investigation, a literary analysis, a proof, a design task. State: 23 December 2026 (a worksheet on one workbench: 18). Read `guide-good-world` first (what a good world is) and `guide-layers` (the layers and the knowledge model); the exact syntax of every key is in the `knowledge-base` format, section "Workspaces" — this guide says what to build and why. A short importable example: `example-workspace`.*
+*Guide `guide-workspaces` for every AI agent that builds a problem-solving workspace in Recreatio/Cogita — a laboratory, an engineering mission, a historical investigation, a literary analysis, a proof, a design task. State: 26 December 2026 (a worksheet on one workbench: 18; help always, every task again for a higher level, only the tools the open tasks need: 18.5). Read `guide-good-world` first (what a good world is) and `guide-layers` (the layers and the knowledge model); the exact syntax of every key is in the `knowledge-base` format, section "Warsztaty" — this guide says what to build and why. A short importable example: `example-workspace`.*
 
 ## 1. Three layers, three jobs
 
@@ -20,10 +20,10 @@ Build a workspace when the owner wants the learner to **solve one problem with m
 
 Do not build a workspace for:
 - **learning a concept** — that is a tower with its self-study path (`guide-good-world`);
-- **a sequence of unrelated exercises** — that is a plain worksheet (phases with tasks, no findings) or a revision;
+- **a sequence of unrelated exercises** — that is a plain worksheet (phases with tasks, no findings), or, when it is practice, a tower of its own (`guide-good-world` 1.15);
 - **a story** — that is an episode (`guide-layers` 4, `guide-stories` part 12).
 
-**Ask the owner first** (one short message, in his language): who the learner is (age, level, alone or in a class), what the problem is and what counts as solved, which material exists (documents, measurements, a library work, images — the files can come later), which towers the learner should already know, how long it may take (typical: 20–60 minutes, 3–8 tasks), and whether it will be printed.
+**Ask the owner first** (one short message, in his language): who the learner is (age, level, alone or in a class), what the problem is and what counts as solved, which material exists (documents, measurements, a library work, images — the files can come later), which towers the learner should already know, how far the problem reaches (12 tasks at most), and whether it will be printed. Promise no minutes: the learner may do three tasks today and the others next week.
 
 ## 3. The brief
 
@@ -66,7 +66,8 @@ The central mechanism is a **directed acyclic graph**: tasks consume resources a
 - `uses` — the resources the task works with.
 - Tasks with no path between them are **independent** and may be done in any order — design for that. A good workspace has at least two independent starts (measure and look up; date and classify) and joins them later. A pure chain is a worksheet in disguise.
 - A locked task stays visible with what is still missing and the open tasks to do first — so every `needs` must be something the learner can understand from task names and finding names.
-- Size: one task = one action with one main question and the finding it produces. 3–8 tasks for 20–60 minutes; split a task that asks more than three questions.
+- Size: one task = one action with one main question and the finding it produces; split a task that asks more than three questions. About 12 tasks at most; more only where it really makes sense, for example when the whole laboratory works through one single text.
+- A task says exactly what is to be done, and exactly that is checked ("Build a blinker that blinks once a second"). After doing comes understanding: a question about what the learner saw or measured.
 - `content` is the task in order: an explanation, the resource shown inline, the question (with `finding` when its answer submits one), `feedback` for right and wrong, a `conclusion` after the questions, a `flow` for a longer guided part, `slides`. The old `steps`/`final`/`formula` still work and are asked after the content.
 - `complete: "correct"` only where a later task cannot work without the learner having understood this one (a classification the rest builds on); retries then count as assisted.
 - `weight` — what the task counts in the assessment and in the stage of the laboratory's building on the map (default 1; 2–3 for the task that carries the problem; `guide-world-map` §12).
@@ -226,7 +227,9 @@ The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions
 - [ ] Where the discipline cares: findings carry `status`, `from` and (numbers) `uncertainty`; contradictions are `conflicts` and an interpretation or conclusion weighs them.
 - [ ] Where several solutions are valid: `criteria` that the computer can check, with a pass rule; never a hidden single answer.
 - [ ] Labs (17): the brief tells the situation once (rules not repeated per task); every task has an `orient`; every yes/no or choice finding has a `statement` (both framings); shared tables and tools come from one material library by `@sheet#id`; every picture has an `alt`.
-- [ ] On the bench (17, 18): the object answers, not a key; every object of `bench` has a `name` and says what it shows (`label`, the labels of its texts or an `alt`); questions that build on one thing name one `bench`; every line of the goal has a `label`; one action per task; the last task is `"alone": true`; `solved` is worth being compared with.
+- [ ] On the bench (17, 18): the object answers, not a key; every object of `bench` has a `name` and says what it shows (`label`, the labels of its texts or an `alt`); questions that build on one thing name one `bench`; every line of the goal has a `label` and says exactly what is checked; one action per task; `solved` is worth being compared with.
+- [ ] Tools (18.1): the toolbox holds only what the tasks need, tools of a later task wait with `"from"`; each tool says in one sentence what it does and what it is for.
+- [ ] No task `"alone"`, no minutes, about 12 tasks at most (18.5); every task has a question with a right answer or a goal (`laboratory.noCheck`).
 - [ ] `check_import`: no error; `get_world_checks` after the import: no `workspace.*` or `layer.*` must finding.
 
 ## 15. Evidence, uncertainty and several valid solutions
@@ -249,7 +252,7 @@ Give each criterion a `name`, optionally `weight`, `required` and feedback `met`
 
 **Assembling the deliverable.** `"sections": [{"id": "s-claim", "title": "Claim", "accepts": ["conclusion"], "min": 1, "max": 1}, {"id": "s-ev", "title": "Evidence", "accepts": ["observation", "evidence", "resource"], "min": 2}]` lets the learner place verified findings (never an unverified entry) and open resources into sections and order them; `"pick": true` is one list; `"pool"` limits the cards. The assembly is saved with his progress on every device; he hands in when every section has its `min`. Combine it with `assembled` / `before` criteria to grade the structure of the argument.
 
-**Scale.** A three-task worksheet needs none of this. A 90-minute investigation might use statuses on the key findings, provenance on the calculated and interpreted ones, one `conflicts` pair, two sections and four criteria on the deliverable — test it in the editor's **Preview** tab before saving.
+**Scale.** A three-task worksheet needs none of this. A large investigation might use statuses on the key findings, provenance on the calculated and interpreted ones, one `conflicts` pair, two sections and four criteria on the deliverable — test it in the editor's **Preview** tab before saving.
 
 ## 16. "Teach me how to solve this task" — a learning path per task
 
@@ -259,7 +262,7 @@ A learner stuck on a task (or before a locked one, or after a wrong answer) open
 - **In which order** — before every needed tower its prerequisites (fields with `"prerequisite": "up"`), prerequisites first. A tower the learner has conquered stops the descent; needed towers always show (mastered ones marked, still open to revisit).
 - **Refine** with `"teach"` on the task: `{"remove": ["@tower", "group:<name>"]}` leaves out, `"basics": false` drops prerequisites, `"depth": 1` keeps one level of them, `"off": true` (or `"teach": false`) hides the path. Setting `"teach"` (even `{}`) also turns on the checks below for this task.
 
-Per tower the learner chooses **Check if I know this** (the conquest run of the world map — mastered only from answers), **Teach me** (the shortest route: from the tower's flow — `"unit"` — only the steps of the needed groups, each with its `explain` slides and the help after `wrong`; without a flow its explanation slides; then one base question per needed group as a check — never a whole conquest) or **Skip**. Three states stay apart: **mastered** (from answers, the map's rule), **learned** (route gone through — not mastery) and **skipped**.
+Per tower the learner chooses **Check if I know this** (the arena with this one tower — mastered only from answers), **Teach me** (the shortest route: from the tower's flow — `"unit"` — only the steps of the needed groups, each with its `explain` slides and the help after `wrong`; without a flow its explanation slides; then one base question per needed group as a check — never a whole conquest) or **Skip**. Three states stay apart: **mastered** (from answers, the map's rule), **learned** (route gone through — not mastery) and **skipped**.
 
 **Teach the method, never the answer.** The route never shows the task's own (bound) questions, feedback, conclusions, model, solution or values. Base questions in the task's group *with the same answer* and slides containing `{{finding:…}}` are kept out automatically and reported as `workspace.teachGivesAnswer`. So:
 
@@ -350,6 +353,7 @@ A worksheet stands on **one workbench for the whole worksheet** when it writes `
 - After them come **the benches of its lab questions**: questions whose scenes name the same `"world": {"bench": "<name>"}` (and the same texts), or have the very same parts, share ONE object — what is built for one goes on in the next; on a shared object every tool of the kits is there (one question's `offer` and `steps` are dropped). Then one object per **code question** (Python on the bench).
 - **The header names an object**: its `label`, else the labels of its texts joined by " · ", else the drawing's `alt`, else the title of the first task that lays it out. So give every text a `label` or the drawing an `alt`.
 - `bench.kits` (names; left out: the kits of the world that have a toolbox), `bench.toolbox` (a toolbox by name, or one written here as in `guide-kits` 13.3) and `bench.defaults` (`guide-kits` 13.1, e.g. `{"offerHelpAfter": 2}`) are the worksheet's layer: nearest wins — world, laboratory, worksheet, task; a task never changes the toolbox.
+- **Only the tools the open tasks need.** Never take over a whole standard toolbox: write the bench a toolbox that extends one and takes away what no task uses (`{"extend": "bench-text", "categories": [{"id": "connect", "remove": true}]}`), and let a category or group that only a later task needs wait for it (`"from": "<task id>"`). Each tool says in one sentence what it does and what it is for.
 - **A method used twice**: `"use": "@demo/deeds"` with `"params"` fills a `lab` kit (`guide-kits` 13.7 and 15). The worksheet is stored as written and written out on opening — the lab's tasks, bench, kits and targets with this material.
 
 ### 18.2 Tasks on the bench
@@ -365,12 +369,12 @@ Every key only where it is needed; an old task writes none of them.
 | `write` | `true` | the learner writes an observation, a reason or a result into the notebook |
 | `kind` | `"work"`, `"questions"`, `"write"`, `"mixed"` | what the task panel says the learner does; left out, it follows from the task: goal lines, `check`, `lay` or a question answered with the hands are work, other questions a questionnaire, `write` writing, several of them mixed |
 | `fresh` | `true` | the task is done on a bench of its own ("Start on an empty bench"): its objects start as written, the shared bench stays untouched ("Back to the shared bench") |
-| `alone` | `true` | done alone (18.5) |
+| `alone` | `true` | still read, not built any more (18.5) |
 | `pass` | `2` | a gate (18.6) |
 | `help` | `{"find": "a word"}` | the word the help step *find* opens with (18.4) |
 | `calculator` | as on a question | the calculator of this task (`guide-kits` 13.8) |
 
-- **All open tasks at once** (2026-12-24): there is no present task. After every change every open task is judged; what serves another task's targets (its groups, links between its places) is left out when a task is judged, so a line "exactly two groups" still holds while a third group stands there for another task. Work of tasks already done is drawn pale. Only `fresh` and `alone` tasks are worked on a bench of their own and judged only there; the shared bench is never emptied.
+- **All open tasks at once** (2026-12-24): there is no present task. After every change every open task is judged; what serves another task's targets (its groups, links between its places) is left out when a task is judged, so a line "exactly two groups" still holds while a third group stands there for another task. Work of tasks already done is drawn pale. Only `fresh` tasks (and old `alone` ones) are worked on a bench of their own and judged only there; the shared bench is never emptied.
 - **A task with only a goal is never empty**: goal lines, `check`, `lay` or `write` are work on the bench. It needs no `content`, `workspace.taskEmpty` does not count it, and it is never a dead end for the tasks that need it.
 - `needs` stays the tree of the tasks: a locked task is visible and says what is missing; several open tasks can be worked in any order, even in turns.
 
@@ -390,9 +394,11 @@ The steps and their order are a default of `bench-base` (`"help": ["place", "fin
 3. **hint** — the task's `hints`, its methods, "Teach me how to solve this task" (16); **inside a world** (the laboratory opened from the map) also the way to the tower of its questions' `about` — the tower opens, and ‹ brings the learner back to the bench as it was;
 4. **show** — the solution laid on the bench (the scene's `solved`, the task's `solution`), recorded as not independent.
 
-### 18.5 Done alone
+### 18.5 Help always, and every task again for a higher level (2026-12-26)
 
-`"alone": true` — the task is done on a bench of its own (as with `fresh`; the shared bench stays as it is) and its help is the place step only: no find, hint or show, only the list of what must work. Make the last task `alone`: it shows what the learner can do without help. A worksheet that writes `bench` and has no such task gets `workspace.benchNoAlone`.
+Help is there in every task; a laboratory torments nobody. Whoever wants to show more does a task **again on an empty bench** — if it builds on earlier tasks, their right results lie there ready. Three levels per task: **done — without help — without help and without mistakes**. A mistake is a wrong Check, not trying things out. A repeat counts for a higher level after 24 hours, practising is always possible, and the best result stays. The laboratory has the level of its weakest task. **You write nothing for this**: there is no key.
+
+`"alone": true` is still read, not built any more: such a task has the same help as every task and only its own empty bench (as with `fresh`). Take the key away when you touch an old laboratory; keep the task and its `id`, progress hangs on it. The old demand for such a task (`workspace.benchNoAlone`) is gone.
 
 ### 18.6 A gate of existing questions
 
@@ -403,6 +409,8 @@ The steps and their order are a default of `bench-base` (`"help": ["place", "fin
 `"requires": ["@demo/ark/verbs"]` on the worksheet names worksheets to do first. It is **only a recommendation**: at the first opening they rise with the brief, each with a link — inside a world it enters that laboratory, elsewhere it opens that worksheet — and the learner may go on anyway; nothing is locked.
 
 ### 18.8 Questions: linked with what, asked where
+
+What a laboratory asks is usually knowledge the world needs anyway. For every question without a group decide in this order: **bind it** — a tower already teaches it, so it goes into a group with that tower's base question; **build the tower** first, when the knowledge is missing but belongs to the world; **laboratory only**, when it opens a topic the world does not teach.
 
 Two independent choices combine freely — **linked** with nothing, a group or a tower, and **asked** only in this laboratory or also outside — and every combination imports:
 
@@ -427,11 +435,12 @@ After the deliverable the learner's bench lies beside `solved` with three questi
 
 ### 18.11 Example and checks
 
-The worksheet behind the examples above — one text on the bench, a gate, a task with goal lines and questions, a task to write, the last task alone. The questions it names are ordinary entries (18.8); the import of the whole course gives exactly the two notes of 18.8 and nothing else.
+The worksheet behind the examples above — one text on the bench with only the tools it needs (Find and Group; Note waits for the task `why`), a gate, a task with goal lines and questions, a task to write. The questions it names are ordinary entries (18.8); the import of the whole course gives exactly the two notes of 18.8 and nothing else.
 
 ```json
 {"ref": "@demo/ark/bakery", "name": "The bakery", "requires": ["@demo/ark/verbs"],
- "bench": {"objects": [{"name": "text", "sort": "text", "drawing": {"size": [360, 360], "alt": "Two lines about a bakery", "elements": [{"type": "world"}],
+ "bench": {"toolbox": {"extend": "bench-text", "categories": [{"id": "connect", "remove": true}, {"id": "beside", "remove": true}, {"id": "note", "from": "why"}]},
+  "objects": [{"name": "text", "sort": "text", "drawing": {"size": [360, 360], "alt": "Two lines about a bakery", "elements": [{"type": "world"}],
    "world": {"texts": [{"id": "p", "loc": "1-2", "label": "The bakery", "verses": [
     {"loc": "1", "text": "At five the baker lights the oven."},
     {"loc": "2", "text": "Then she carries the bread to the shop while the cat watches."}]}]}}}]},
@@ -445,15 +454,13 @@ The worksheet behind the examples above — one text on the bench, a gate, a tas
    "goal": [{"when": "len(segments(p, '1-2')) >= 2", "label": "Two places are marked"}],
    "check": {"use": "every-place", "params": {"of": "deeds"}}, "help": {"find": "baker"},
    "content": [{"question": "@demo/q/first"}, {"question": "@demo/q/marked"}, {"question": "@demo/q/shop"}, {"question": "@demo/q/watch"}]},
-  {"id": "why", "title": "Say why", "needs": ["mark"], "write": true, "text": "Write one sentence: why is the cat not marked?"},
-  {"id": "alone", "title": "Once more on your own", "needs": ["why"], "alone": true, "lay": ["text"],
-   "check": {"use": "every-place", "params": {"of": "deeds"}}}]}]}
+  {"id": "why", "title": "Say why", "needs": ["mark"], "write": true, "text": "Write one sentence: why is the cat not marked?"}]}]}
 ```
 
 | code | weight | what | fix |
 |---|---|---|---|
 | `workspace.layUnknown` | must | a task lays out a name that `bench.objects` does not have (checked when the worksheet writes `bench`) | use the `name` of an object |
-| `workspace.benchNoAlone` | should | a worksheet that writes `bench` has no task `"alone": true` | mark the last task |
+| `laboratory.noCheck` (old name `fortress.noCheck`) | should | a task has neither a question with a right answer nor a goal, so the computer cannot check it; or the laboratory has no tasks | add a question or a goal |
 | `workspace.passTooMany` | should | `pass` asks for more right answers than the task has questions | lower it, or add questions |
 | `workspace.requiresUnknown` | should | `requires` names a worksheet the base does not have | its lasting name or id |
 | `layer.boundNoGroup` / `layer.boundNoBase` | info (for a question of a worksheet) | a laboratory question without a group, or in a group without a base question: it counts here only | fine on purpose (18.8); else a `group` with a base question |

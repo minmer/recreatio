@@ -85,7 +85,8 @@ function inlines(list: readonly Inline[], ctx: Ctx, inNote = false): string {
         if (ctx.style === 'authorYear') return `${own.length === 0 ? '' : t('scriptorium.sermon.seeAlso', { list: own.join('; ') })}${parts.length === 0 ? '' : ` (${parts.join('; ')})`}`;
         return `${own.length === 0 ? '' : t('scriptorium.sermon.seeAlso', { list: own.join('; ') })}${parts.length === 0 ? '' : `\\footnote{${parts.join('; ')}.}`}`;
       }
-      case 'ref': return inlines(one.c, ctx, inNote);
+      /* 2026-12-26 — a place name is printed as its words (paper has no map to open). */
+      case 'ref': case 'place': return inlines(one.c, ctx, inNote);
       case 'note': {
         ctx.state.last = null;
         return `\\footnote{${inlines(one.c, ctx, true)}}`;

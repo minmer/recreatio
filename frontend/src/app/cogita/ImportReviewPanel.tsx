@@ -11,6 +11,10 @@
  * 2026-12-25 (package 2) — A WORLD OVER THE OLD ONE: each removal says how many texts point at it („17 texts point here",
  * `importTexts.ts`, joint 2); one that only the whole world asks for starts unticked. Under the list the line of joint 3 names
  * the Scriptoria that were not looked at; opening them counts again.
+ *
+ * 2026-12-26 (documentation/COGITA-ORDER.md, C) — THIS FILE KEEPS WHAT IS KNOWN AND DECIDED ABOUT A DOCUMENT; what is drawn stands in
+ * `importPage/WhatItDoes.tsx` (new · changed · deleted · stays), for the import page and for the schema's own import alike. "Accept all"
+ * is gone: plain changes are on, what takes something away or turns it waits for a choice, and nothing is taken over while one is open.
  */
 
 import { useContext, useRef, useState, type ReactNode } from 'react';
@@ -20,18 +24,18 @@ import { useT, withLang } from '../core/i18n';
 import type { JsonPreview } from '../ui/JsonPanel';
 import { calcAroundOf, calcImportNotes, type CalcImportNotes } from './calc/calcCheck';
 import { ImportBlocked, structurePreview, type ImportPlan } from './json';
-import { changeSummary, editedValue, editText, importSession, settled, type Decisions, type ImportChange, type ImportSession } from './importReview';
+import { changeSummary, importSession, settled, type Decisions, type ImportChange, type ImportSession } from './importReview';
+import { importGroups, readyToTake, withTied, type ImportGroups } from './importPage/importSteps';
+import { WhatItDoes } from './importPage/WhatItDoes';
 import { importTexts, loadImportTexts, type ReviewTexts } from './importTexts';
-import { Missing } from '../ui/Missing';
 import type { CogitaLibrary } from './store';
 import type { LayerMedia } from './layers/layerChecks';
-import { TexText } from '../ui/tex/Tex';
 import { MessageList } from '../ui/MessageList';
 import { textsHeld } from '../pages/motion/text/textSources';
 import { readTextsOf, readTextsOfBase } from './readTexts';
 import { CogitaContext } from './ui';
 import { crossCheckFor, crossUses, incomingLinksFor, incomingText, withWorlds, type CrossCheck } from './worldsImport';
-import { KitReviewSection } from './KitReviewSection';
+import { DOC_KINDS } from './kinds';
 
 /** 2026-11-05 (Prompt 24) — was die Prüfung gegen andere Bazy für ein Dokument fand (je Stand der Baza einmal gerechnet). */
 interface CrossFound {
@@ -40,6 +44,34 @@ interface CrossFound {
   /** Die Rückfrage zu den Löschungen: was andere Bazy darauf zeigen lassen (leer: nichts). */
   readonly incoming: string;
 }
+
+/** 2026-12-26 — everything the review knows about one document right now: what it does, what is decided, what stops it. */
+export interface ReviewState {
+  readonly session: ImportSession;
+  readonly plan: ImportPlan;
+  readonly changes: readonly ImportChange[];
+  readonly now: Decisions;
+  readonly groups: ImportGroups;
+  readonly take: ReturnType<typeof readyToTake>;
+  /** What stops the import as it is decided now (`importProblems`), and edited values that cannot be read. */
+  readonly blocked: readonly string[];
+  readonly invalid: readonly string[];
+  /** The plan with only what is accepted (`null`: it does not come about). */
+  readonly decided: ImportPlan | null;
+  /** About the calculator and other worlds: beside the plan's own warnings. */
+  readonly alsoWarn: readonly string[];
+  readonly advice: readonly string[];
+  /** The links into other worlds are still being tried. */
+  readonly checkingWorlds: boolean;
+  /** What other worlds point at of the things this file deletes ('' — nothing). */
+  readonly incoming: string;
+  /** What texts point at: `null` while that is still being counted. */
+  readonly texts: ReviewTexts | null;
+}
+
+/** How many things a base has of its own: entries, documents, kinds. */
+const sizeOf = (lib: CogitaLibrary): number =>
+  lib.entities().filter((e) => lib.isOwn(e.id)).length + DOC_KINDS.reduce((n, k) => n + lib.docs(k).filter((d) => lib.isOwn(d.id)).length, 0);
 
 /**
  * Die Durchsicht für ein JSON-Fach: `preview` sagt, was der Import tut (gezählt an dem, was sich wirklich ändert),
@@ -52,6 +84,12 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
   decide: (doc: unknown) => ImportPlan;
   /** 2026-12-11 — der Plan des Dokuments, wie vorgeschlagen (dieselben Kennungen): was er an Dateien braucht. */
   plan: (doc: unknown) => ImportPlan | { error: string };
+  /** 2026-12-26 — what the review knows about a document (the import page draws its steps from it). */
+  state: (doc: unknown) => ReviewState | { error: string };
+  choose: (doc: unknown, ids: readonly string[], on: boolean) => void;
+  edit: (doc: unknown, id: string, text: string | null) => void;
+  /** Libraries of texts were opened: count again. */
+  textsOpened: () => void;
 } {
   const t = useT();
   /* 2026-12-11 (Schichten, P5) — die Dateien eines Pakets, die schon gewählt sind: ein Medium mit Datei dort fehlt nicht (`layer.mediaMissing`). */
@@ -139,18 +177,63 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
       : [...(cross.check?.warnings ?? []), ...(cross.incoming === '' ? [] : [cross.incoming])];
     return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...calcOf(doc).warnings, ...crossLines] };
   };
+  /* 2026-12-26 — worked out once per document, state of the base and decision (a large file: 50 ms each time it is asked). */
+  const kept = useRef<{ changes: readonly ImportChange[]; decisions: Decisions | null; media: LayerMedia | undefined; at: Pick<ReviewState, 'now' | 'groups' | 'take' | 'blocked' | 'invalid' | 'decided'> } | null>(null);
+  const state = (doc: unknown): ReviewState | { error: string } => {
+    const one = session(doc);
+    const plan = one.plan();
+    if ('error' in plan) return plan;
+    askTexts(doc, plan);
+    askPointing(plan);
+    const changes = one.changes();
+    const decisions = decisionsFor(doc);
+    if (kept.current === null || kept.current.changes !== changes || kept.current.decisions !== decisions || kept.current.media !== mediaNow.current) {
+      const now = settled(changes, decisions);
+      const groups = importGroups(changes, sizeOf(lib));
+      const decided = one.decide(now);
+      kept.current = { changes, decisions, media: mediaNow.current, at: { now, groups, take: readyToTake(groups, now), blocked: 'error' in decided ? [decided.error] : decided.blocked, invalid: 'error' in decided ? [] : decided.invalid, decided: 'error' in decided ? null : decided.plan } };
+    }
+    const cross = crossOf(doc, plan);
+    const calc = calcOf(doc);
+    return {
+      session: one, plan, changes, ...kept.current.at, texts: importTexts(), advice: calc.advice,
+      alsoWarn: [...calc.warnings, ...(cross?.check?.warnings ?? [])], incoming: cross?.incoming ?? '',
+      checkingWorlds: cross === null && me !== null && (crossUses(lib, plan).length > 0 || (plan.removals ?? []).length > 0)
+    };
+  };
+  /* 2026-12-25 (package 2) — what is chosen here is chosen by hand (`chosen`): a new count of texts never changes it. */
+  const choose = (doc: unknown, ids: readonly string[], on: boolean): void => {
+    const at = state(doc);
+    if ('error' in at) return;
+    const all = withTied(at.changes, ids);
+    const accepted = new Set(at.now.accepted);
+    for (const id of all) if (on) accepted.add(id); else accepted.delete(id);
+    setReview({ doc, decisions: { accepted, edited: at.now.edited, chosen: new Set([...(at.now.chosen ?? []), ...all]) } });
+  };
+  const edit = (doc: unknown, id: string, text: string | null): void => {
+    const at = state(doc);
+    if ('error' in at) return;
+    const edited = new Map(at.now.edited);
+    if (text === null) edited.delete(id); else edited.set(id, text);
+    const all = text === null ? [] : withTied(at.changes, [id]);
+    setReview({ doc, decisions: { accepted: new Set([...at.now.accepted, ...all]), edited, chosen: new Set([...(at.now.chosen ?? []), ...all]) } });
+  };
+  const textsOpened = (): void => setTextsTick((n) => n + 1);
   const options = (doc: unknown): ReactNode => {
-    const advice = calcOf(doc).advice;
+    const at = state(doc);
+    if ('error' in at) return null;
     return (
       <>
-        {advice.length > 0 && <div className="cg-muted" data-import-advice={advice.length}><MessageList lines={advice} /></div>}
-        <ImportReview lib={lib} session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
-          incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''}
-          texts={importTexts()} onTextsOpened={() => setTextsTick((n) => n + 1)} />
+        {at.advice.length > 0 && <div className="cg-muted" data-import-advice={at.advice.length}><MessageList lines={at.advice} /></div>}
+        <WhatItDoes lib={lib} at={at} withBlocked onChoose={(ids, on) => choose(doc, ids, on)} onEdit={(id, text) => edit(doc, id, text)} onTextsOpened={textsOpened} />
       </>
     );
   };
   const decide = (doc: unknown): ImportPlan => {
+    /* 2026-12-26 — nothing is taken over while something still waits for a choice (the page's button waits too; the schema's import asks here). */
+    const changes = session(doc).changes();
+    const waiting = readyToTake(importGroups(changes, 0), settled(changes, decisionsFor(doc))).open;
+    if (waiting > 0) throw new WorkspaceError(t('cogitaImport.take.waits', { count: waiting }));
     const decided = session(doc).decide(decisionsFor(doc));
     if ('error' in decided) throw new WorkspaceError(decided.error);
     if (decided.invalid.length > 0) throw new WorkspaceError(t('cogitaData.reviewPanel.fixEdited', { list: decided.invalid.join('; ') }));
@@ -159,177 +242,5 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const add = typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.check?.add ?? [] : [];
     return withWorlds(lib, { ...decided.plan, warnings: [...decided.plan.warnings, ...decided.kept] }, add);
   };
-  return { preview, options, decide, plan: (doc) => session(doc).plan() };
-}
-
-function ImportReview({ lib, session, decisions, onDecisions, incoming, texts, onTextsOpened }: {
-  lib: CogitaLibrary; session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string;
-  /** 2026-12-25 (package 2) — what texts point at: `null` while joint 2 loads. */
-  texts: ReviewTexts | null; onTextsOpened: () => void;
-}) {
-  const t = useT();
-  const changes = session.changes();
-  /* 2026-12-25 (package 2) — a removal not chosen by hand follows its default, also after the texts were counted again. */
-  const now = settled(changes, decisions);
-  const fresh = changes.filter((c) => c.isNew);
-  const edits = changes.filter((c) => !c.isNew && c.remove !== true);
-  /* 2026-11-03 — die Löschungen des Dokuments: jede beim Namen, abwählbar. */
-  const gone = changes.filter((c) => c.remove === true);
-  /* 2026-11-03 — was den Zapis so, wie er jetzt angekreuzt ist, blockieren würde — bevor jemand auf „Zapisz" drückt. */
-  const decided = session.decide(now);
-  const blocked = 'error' in decided ? [] : decided.blocked;
-  const plan = session.plan();
-  if (changes.length === 0) return null;
-
-  /* 2026-12-25 (package 2) — what is ticked or unticked here is chosen by hand (`chosen`): a new count of texts never changes it. */
-  const set = (ids: readonly string[], on: boolean) => {
-    const accepted = new Set(now.accepted);
-    for (const id of ids) if (on) accepted.add(id); else accepted.delete(id);
-    onDecisions({ accepted, edited: now.edited, chosen: new Set([...(now.chosen ?? []), ...ids]) });
-  };
-  const edit = (id: string, text: string | null) => {
-    const edited = new Map(now.edited);
-    if (text === null) edited.delete(id); else edited.set(id, text);
-    const accepted = new Set(now.accepted);
-    if (text !== null) accepted.add(id);
-    onDecisions({ ...now, accepted, edited });
-  };
-  /* 2026-12-25 (package 2) — the Scriptoria the count of texts did not look at (joint 3); after opening them it counts again. */
-  const notOpen = texts === null ? [] : texts.missing.map((s) => ({ name: s.name, libraryId: s.libraryId }));
-  const keptForTexts = gone.filter((c) => c.kept === true && !now.accepted.has(c.id)).length;
-  const freshOn = fresh.filter((c) => now.accepted.has(c.id)).length;
-  const goneOn = gone.filter((c) => now.accepted.has(c.id)).length;
-  const editsOn = edits.filter((c) => now.accepted.has(c.id)).length;
-
-  /* Änderungen nach dem, was sie ändern. */
-  const groups = new Map<string, ImportChange[]>();
-  for (const c of edits) groups.set(`${c.target}:${c.targetId}`, [...(groups.get(`${c.target}:${c.targetId}`) ?? []), c]);
-
-  return (
-    <div className="cg-review" data-import-review="">
-      <p className="wk-json-h">{t('cogitaData.reviewPanel.title')}</p>
-      <p className="cg-muted" data-review-summary="">
-        {t('cogitaData.reviewPanel.summary', {
-          fresh: t('cogitaData.reviewPanel.freshCount', { count: freshOn }), total: fresh.length,
-          edits: edits.length > 0 ? t('cogitaData.reviewPanel.summaryEdits', { edits: t('cogitaData.reviewPanel.editsCount', { count: editsOn }), total: edits.length }) : '',
-          gone: gone.length > 0 ? t('cogitaData.reviewPanel.summaryGone', { on: goneOn, total: gone.length }) : ''
-        })}
-        {edits.length > 0 && ` ${t('cogitaData.reviewPanel.editsNeedAccept')}`}
-        {` ${t('cogitaData.reviewPanel.allOrNothing')}`}
-      </p>
-      {blocked.length > 0 && (
-        <div className="wk-error" role="alert" data-review-blocked={blocked.length}>
-          <p>{t('cogitaData.reviewPanel.blocked')}</p>
-          {/* 2026-11-22 (A3) — alle, gleiche zusammen (statt der ersten 20). */}
-          <MessageList lines={blocked} />
-        </div>
-      )}
-      {/* 2026-12-22 (KITS, K10/K14/K15) — the kits of the workbench tried: trials, every tool, laboratories with a changed kit. */}
-      {!('error' in plan) && <KitReviewSection lib={lib} plan={plan} />}
-
-      {edits.length > 0 && (
-        <section className="cg-review-part" aria-label={t('cogitaData.reviewPanel.edits')}>
-          <div className="cg-row">
-            <strong>{t('cogitaData.reviewPanel.editsHead', { count: edits.length })}</strong>
-            <button type="button" className="wk-link-btn" onClick={() => set(edits.map((c) => c.id), true)}>{t('cogitaData.reviewPanel.acceptAll')}</button>
-            <button type="button" className="wk-link-btn" onClick={() => set(edits.map((c) => c.id), false)}>{t('cogitaData.reviewPanel.rejectAll')}</button>
-          </div>
-          {[...groups.values()].map((list) => (
-            <div key={`${list[0]!.target}:${list[0]!.targetId}`} className="cg-review-item" data-review-target={list[0]!.targetId}>
-              <p className="cg-review-title"><TexText text={list[0]!.title} /></p>
-              <ul className="cg-review-fields">
-                {list.map((c) => <ChangeRow key={c.id} change={c} on={now.accepted.has(c.id)} edited={now.edited.get(c.id)} onToggle={(on) => set([c.id], on)} onEdit={(text) => edit(c.id, text)} />)}
-              </ul>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {gone.length > 0 && (
-        <section className="cg-review-part" aria-label={t('cogitaData.reviewPanel.gone')} data-review-removals={gone.length}>
-          <div className="cg-row">
-            <strong>{t('cogitaData.reviewPanel.goneHead', { count: gone.length })}</strong>
-            <button type="button" className="wk-link-btn" onClick={() => set(gone.map((c) => c.id), true)}>{t('common.all')}</button>
-            <button type="button" className="wk-link-btn" onClick={() => set(gone.map((c) => c.id), false)}>{t('cogitaData.reviewPanel.noneOf')}</button>
-          </div>
-          <p className="cg-muted">{t('cogitaData.reviewPanel.goneNote')}</p>
-          {keptForTexts > 0 && <p className="cg-muted" data-review-texts-kept={keptForTexts}>{t('cogitaData.reviewPanel.textsKeep', { count: keptForTexts })}</p>}
-          <Missing stores={notOpen} onOpen={async () => { if (texts !== null) await texts.open(); onTextsOpened(); }} />
-          {incoming !== '' && <p className="wk-note" data-review-incoming="">{incoming}</p>}
-          <ul className="cg-review-new">
-            {gone.map((c) => (
-              <li key={c.id} {...(c.texts === undefined ? {} : { 'data-review-texts': c.texts })}>
-                <label className="pe-check">
-                  <input type="checkbox" checked={now.accepted.has(c.id)} onChange={(e) => set([c.id], e.target.checked)} data-review-remove={c.targetId} />
-                  <span><TexText text={c.title} /><span className="cg-muted"> — {c.afterText}</span></span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {fresh.length > 0 && (
-        <section className="cg-review-part" aria-label={t('cogitaData.reviewPanel.fresh')}>
-          <div className="cg-row">
-            <strong>{t('cogitaData.reviewPanel.freshHead', { count: fresh.length })}</strong>
-            <button type="button" className="wk-link-btn" onClick={() => set(fresh.map((c) => c.id), true)}>{t('common.all')}</button>
-            <button type="button" className="wk-link-btn" onClick={() => set(fresh.map((c) => c.id), false)}>{t('cogitaData.reviewPanel.noneOf')}</button>
-          </div>
-          <details open={fresh.length <= 30 || undefined}>
-            <summary>{t('cogitaData.reviewPanel.marked', { marked: t('cogitaData.reviewPanel.markedCount', { count: freshOn }), total: fresh.length })}</summary>
-            <ul className="cg-review-new">
-              {fresh.map((c) => (
-                <li key={c.id}>
-                  <label className="pe-check">
-                    <input type="checkbox" checked={now.accepted.has(c.id)} onChange={(e) => set([c.id], e.target.checked)} data-review-new={c.targetId} />
-                    <span><TexText text={c.title} />{c.afterText !== '' && <span className="cg-muted"> — {c.afterText}</span>}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </section>
-      )}
-    </div>
-  );
-}
-
-/** Eine Änderung: annehmen oder nicht, vorher und nachher, und der vorgeschlagene Wert zum Ändern. */
-function ChangeRow({ change, on, edited, onToggle, onEdit }: { change: ImportChange; on: boolean; edited: string | undefined; onToggle: (on: boolean) => void; onEdit: (text: string | null) => void }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const problem = edited === undefined ? null : (() => { const read = editedValue(change, edited); return 'error' in read ? read.error : null; })();
-  return (
-    <li className="cg-review-field" data-review-change={change.id}>
-      <label className="pe-check">
-        <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} aria-label={t('cogitaData.reviewPanel.acceptOne', { name: change.fieldLabel ?? change.title })} />
-        <span><strong>{change.fieldLabel ?? t('cogitaData.reviewPanel.whole')}</strong>{change.target === 'kind' && change.afterText !== '' && <> — {change.afterText}</>}</span>
-      </label>
-      {change.target !== 'kind' && (
-        <div className="cg-review-values">
-          <p><span className="cg-muted">{t('cogitaData.reviewPanel.before')} </span>{change.beforeText}</p>
-          <p><span className="cg-muted">{edited === undefined ? t('cogitaData.reviewPanel.after') : t('cogitaData.reviewPanel.afterEdited')} </span>{edited === undefined ? change.afterText : edited}</p>
-          {problem !== null && <p className="wk-error">{problem}</p>}
-        </div>
-      )}
-      {change.edit !== null && !open && (
-        <div className="cg-row">
-          <button type="button" className="wk-link-btn" onClick={() => { setDraft(edited ?? editText(change)); setOpen(true); }}>{t('cogitaData.reviewPanel.editProposal')}</button>
-          {edited !== undefined && <button type="button" className="wk-link-btn" onClick={() => onEdit(null)}>{t('cogitaData.reviewPanel.backToProposal')}</button>}
-        </div>
-      )}
-      {open && (
-        <div className="cg-review-edit">
-          <textarea rows={change.edit === 'json' ? 6 : change.edit === 'blocks' ? 5 : 2} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('cogitaData.reviewPanel.editedValue', { name: change.fieldLabel ?? '' })} spellCheck={change.edit !== 'json'} />
-          {change.edit === 'blocks' && <p className="wk-hint">{t('cogitaData.reviewPanel.paragraphsHint')}</p>}
-          <div className="cg-row">
-            <button type="button" className="wk-btn wk-btn-line" onClick={() => { onEdit(draft); setOpen(false); }}>{t('common.done')}</button>
-            <button type="button" className="wk-link-btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
-          </div>
-        </div>
-      )}
-    </li>
-  );
+  return { preview, options, decide, plan: (doc) => session(doc).plan(), state, choose, edit, textsOpened };
 }

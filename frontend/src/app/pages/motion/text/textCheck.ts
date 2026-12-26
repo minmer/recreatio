@@ -57,6 +57,7 @@ export function textKitProblems(kit: Record<string, unknown>): string[] {
     if (!isObject(kit.options)) out.push(t('textLab.check.options', { things: TEXT_THINGS.join(', ') }));
     else for (const [k, v] of Object.entries(kit.options)) if (!(TEXT_THINGS as readonly string[]).includes(k) || !Array.isArray(v) || v.some((x) => typeof x !== 'string')) out.push(t('textLab.check.optionsOf', { thing: k, things: TEXT_THINGS.join(', ') }));
   }
+  for (const x of list(kit.linkKinds).filter(isObject)) if (x.mutual !== undefined && typeof x.mutual !== 'boolean') out.push(t('textLab.check.mutual', { id: str(x.id) }));
   for (const key of ['categories', 'linkKinds']) for (const x of list(kit[key]).filter(isObject)) {
     if (x.options !== undefined && (!Array.isArray(x.options) || x.options.some((o) => typeof o !== 'string'))) out.push(t('textLab.check.optionsList', { id: str(x.id) }));
   }

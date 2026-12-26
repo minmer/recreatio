@@ -1,0 +1,223 @@
+/**
+ * 2026-12-26 — WHAT A LEARNER BRINGS ALONG WHEN A WORLD WAS CUT OR JOINED (documentation/COGITA-WORLDS.md, 4d). Nothing of a learner is ever
+ * moved or written anew: a world says where its things came from, and whoever learns here reads the own answers of those worlds, too.
+ *
+ * <code>
+ *   settings.from     [{ id, at, was: { <new>: <old> } }]   `id`: the other world — or THIS one: a copy made here of a thing that went away. An
+ *                     id may stand in several rows. `was`: a copy → what it was copied from; "h:0" → "h:3": a region of the hints of the map,
+ *                     whose key is its number (`worldmap/regions/rgBuild.ts`)
+ *   settings.before   what the rules can no longer see here since the cut (`before.ts`), a group being a question group of the model:
+ *       votes         [session]              class sessions that live elsewhere now: an answer in them was a vote
+ *       own           { path: [group] }      a path that lives elsewhere (or no longer leads there) → for which groups it was a tower's OWN path:
+ *                                            answers given on it do not count for them
+ *       covers        { group: [group] }     who proved whom, step by step, where a chain that ends here leads through a group elsewhere
+ *       cards         { group: [card] }      the cards of those groups
+ *       towers        { tower: { groups, builds } }, builds { tower here: [tower] }   what the old rules won along with others
+ *
+ *   withFrom          own progress + that of the other worlds: answers, snapshots and runs united by their ids; places by `mergePosition`
+ *                     (never the picture); values: the earliest award, chapter, mark of the arena and day of the change, the highest stage
+ *                     of a laboratory, else the own one; suspended cards: the own list as soon as it was written here, else the old one
+ *   heldBack          which answers of a neighbour prove nothing here: what is read here already (`was`, `before.cards`), votes, a tower's
+ *                     own path
+ * </code>
+ * What was answered under the old id of a copy counts for the copy only when it was answered before `at`: later answers there prove it by
+ * "covers" as between any two worlds. Everything may be done again and again: the result is the same, and nothing of it has to be stored.
+ * Pure; checked in `scripts/app-worlds-cut-check.mjs`.
+ */
+
+import { mergePosition, type AnswerRecord, type FlowPosition, type Progress } from '../../learn';
+import type { Snapshot } from '../../knowness';
+import { goalOf, GOAL_POSITION } from '../../learnNext/goal';
+import type { ModelWorld } from '../../worldmap/model';
+import type { RunRecord } from '../../worldmap/wmRuns';
+import type { CameFrom } from '../near';
+import { PICTURE_FLOW } from '../types';
+import type { BeforeCut } from './before';
+import { idsAnywhere, isId, swapIds } from './refs';
+
+export { beforeData, farIds, readBefore, readFrom, type BeforeCut } from './before';
+
+/* -- Progress ------------------------------------------------------------------------------------------------------------------ */
+
+export interface FromIn {
+  /** The world he learns in. */
+  readonly libraryId: string;
+  readonly from: readonly CameFrom[];
+  /** His own progress in the worlds of `from` (`learn.ts` readOwn), as stored there; what cannot be read is missing. */
+  readonly others: ReadonlyMap<string, Progress>;
+  /** Is this id a thing of this world (or of its sources), or one the old rules read (`farIds(before)`)? Absent: everything is kept. */
+  readonly has?: (id: string) => boolean;
+  /** When the own list of suspended cards was last written here (ms); absent: not known, a list that is there counts. */
+  readonly suspendedAt?: number;
+}
+
+const REGION = /^(~rank\.|~chapter\.)(.+?)(\.since)?$/;
+const EARLIEST = ['~award.', '~chapter.', '~gave.', '~rules.'] as const;
+const HIGHEST = '~labstage.';
+/** Two values of one key: `withChanges` of `learn.ts`; otherwise the first one stays. */
+const both = (key: string, first: number, other: number): number =>
+  (EARLIEST.some((p) => key.startsWith(p)) ? Math.min(first, other) : key.startsWith(HIGHEST) ? Math.max(first, other) : first);
+
+const timeOf = (at: string): number => { const n = Date.parse(at); return Number.isFinite(n) ? n : 0; };
+const ms = (at: string): number => timeOf(at) || Infinity;
+
+/** What tells the record of a copy from the one it was made of: the same every time. */
+const tagOf = (text: string): string => [...idsAnywhere(text)].join('').slice(-8);
+
+/** One row turned round: old id → its copies here, old region → region here. */
+interface Turned { readonly ids: ReadonlyMap<string, readonly string[]>; readonly regions: ReadonlyMap<string, string> }
+const TURNED = new WeakMap<object, Turned>();
+function turned(was: Readonly<Record<string, string>>): Turned {
+  let t = TURNED.get(was);
+  if (t === undefined) {
+    const ids = new Map<string, string[]>();
+    const regions = new Map<string, string>();
+    for (const [now, old] of Object.entries(was)) {
+      if (!isId(now)) { regions.set(old, now); continue; }
+      const l = ids.get(old); if (l === undefined) ids.set(old, [now]); else l.push(now);
+    }
+    t = { ids, regions };
+    TURNED.set(was, t);
+  }
+  return t;
+}
+
+/** The own progress of this world with what the worlds it came from hold. The same object when they hold nothing. */
+export function withFrom(own: Progress, i: FromIn): Progress {
+  if (i.from.length === 0) return own;
+  const answers = new Map(own.answers);
+  const snapshots = new Map(own.snapshots);
+  const positions = new Map(own.positions);
+  const runs = new Map(own.runs);
+  const values: Record<string, number> = { ...own.values };
+  const suspended = new Set(own.suspended);
+  const mine = i.libraryId.toLowerCase();
+  const has = i.has ?? (() => true);
+  const snapKey = (s: Snapshot) => (s.direction === '' ? s.question : `${s.question}|${s.direction}`);
+  const putAnswer = (a: AnswerRecord) => { if (!answers.has(a.id)) answers.set(a.id, a); };
+  const putSnap = (s: Snapshot) => { const k = snapKey(s); const had = snapshots.get(k); if (had === undefined || had.at < s.at) snapshots.set(k, s); };
+  const putPlace = (p: FlowPosition) => { positions.set(p.flow, mergePosition(positions.get(p.flow), p)); };
+
+  for (const f of i.from) {
+    const self = f.id.toLowerCase() === mine;
+    const p = self ? own : i.others.get(f.id);
+    if (p === undefined) continue;
+    const { ids, regions } = turned(f.was);
+    const until = ms(f.at);
+    /** The copies a text names under their old id: each text with one of them in its place. */
+    const copiesOf = (text: string): string[] => {
+      if (ids.size === 0 || text.length < 36) return [];
+      const found = [...idsAnywhere(text)].filter((x) => ids.has(x));
+      return found.length === 0 ? [] : ids.get(found[0]!)!.map((_, n) => swapIds(text, (x) => { const l = ids.get(x); return l === undefined ? undefined : l[n] ?? l[0]; }));
+    };
+    const known = (text: string): boolean => !self && (text.length < 36 || [...idsAnywhere(text)].every(has));
+
+    let oldest: AnswerRecord | null = null;
+    for (const a of p.answers.values()) {
+      if (oldest === null || a.at < oldest.at) oldest = a;
+      if (known(a.key)) putAnswer(a);
+      if (a.at < until) copiesOf(a.key).forEach((key, n) => putAnswer({ ...a, id: `${a.id}~${tagOf(key)}`, key, question: copiesOf(a.question)[n] ?? a.question }));
+    }
+    /* His first answer stays, whatever it was about: before it there was nothing to honour (`worldmap/model/fromWorld.ts` sinceWithProofs). */
+    if (!self && oldest !== null) putAnswer(oldest);
+    for (const s of p.snapshots.values()) {
+      if (known(s.question)) putSnap(s);
+      if (s.at < until) for (const question of copiesOf(s.question)) putSnap({ ...s, question });
+    }
+    for (const r of p.runs.values()) {
+      if (known(r.place) && !runs.has(r.id)) runs.set(r.id, r);
+      copiesOf(r.place).forEach((place) => { const id = `${r.id}~${tagOf(place)}`; if (!runs.has(id)) runs.set(id, { ...r, id, place } satisfies RunRecord); });
+    }
+    for (const pos of p.positions.values()) {
+      if (pos.flow === PICTURE_FLOW) continue;
+      if (pos.flow.startsWith('goal:')) {
+        if (self || pos.flow !== GOAL_POSITION(f.id)) continue;
+        const goal = goalOf(f.id, p.positions);
+        const id = goal === null ? undefined : goal.kind === 'region' && goal.id.startsWith('h:') ? regions.get(goal.id) : has(goal.id) ? goal.id : undefined;
+        if (goal !== null && id !== undefined) putPlace({ ...pos, flow: GOAL_POSITION(i.libraryId), step: `${goal.kind}:${id}` });
+        continue;
+      }
+      if (known(pos.flow)) putPlace(pos);
+      if (pos.at < until) {
+        for (const flow of copiesOf(pos.flow)) putPlace({ ...pos, flow, ...(pos.inside === undefined ? {} : { inside: pos.inside.map((x) => ({ ...x, flow: copiesOf(x.flow)[0] ?? x.flow })) }) });
+      }
+    }
+    const put = (k: string, v: number) => { const had = values[k]; values[k] = had === undefined || !Number.isFinite(had) ? v : both(k, had, v); };
+    for (const [k, v] of Object.entries(p.values)) {
+      const region = REGION.exec(k);
+      if (region !== null && region[2]!.startsWith('h:')) {
+        /* The number of a region says nothing in another world: only what the cut noted. */
+        const now = self ? undefined : regions.get(region[2]!);
+        if (now !== undefined) put(`${region[1]}${now}${region[3] ?? ''}`, v);
+        continue;
+      }
+      if (known(k)) put(k, v);
+      for (const c of copiesOf(k)) if (values[c] === undefined) values[c] = v;
+    }
+    /* Suspended cards: a list written here since then is the last word. */
+    const written = i.suspendedAt !== undefined ? i.suspendedAt >= timeOf(f.at) : !self && own.suspended.size > 0;
+    if (!written) for (const k of p.suspended) { if (known(k)) suspended.add(k); for (const c of copiesOf(k)) suspended.add(c); }
+  }
+  return { answers, snapshots, positions, runs, values, suspended };
+}
+
+/* -- Proofs of neighbours -------------------------------------------------------------------------------------------------------- */
+
+export interface HeldBackIn {
+  readonly from: readonly CameFrom[];
+  readonly before: BeforeCut | null;
+  /** The answers read here (`withFrom`): what one of them proved before the cut is known already (`before.covers`). */
+  readonly answers: Pick<ReadonlyMap<string, unknown>, 'has'>;
+  /** His model of this world (`worldmap/learnerTowers.ts` learnerModel, still without the proofs). */
+  readonly model: Pick<ModelWorld, 'questionGroups' | 'covers' | 'pathTargets' | 'groups'>;
+  /** The names a thing of this world goes by in a proof (`heightRead.ts` nameKey: of its id and of its lasting name). */
+  readonly namesOf: (id: string) => readonly string[];
+  /** … and the other way round: the question here of such a name (`worlds/beside.ts` questionNamed). */
+  readonly question: (name: string) => string | undefined;
+  /** Is this `via` a class session of this world? */
+  readonly isVote?: (via: string) => boolean;
+}
+
+/** WHICH ANSWERS OF A NEIGHBOUR PROVE NOTHING HERE (`proofs.ts` collectProofs, its last parameter). */
+export function heldBack(i: HeldBackIn): (a: { readonly question: string; readonly at: number; readonly via?: string; readonly id?: string; readonly key?: string }, name: string) => boolean {
+  const here = new Map<string, { readonly until: number; readonly now: string; readonly names: ReadonlySet<string> }[]>();
+  for (const f of i.from) {
+    for (const [now, old] of Object.entries(f.was)) {
+      if (!isId(now)) continue;
+      const l = here.get(old) ?? [];
+      l.push({ until: ms(f.at), now, names: new Set(i.namesOf(now)) });
+      here.set(old, l);
+    }
+  }
+  const groupsOf = (name: string): readonly string[] => { const q = i.question(name); return q === undefined ? [] : i.model.questionGroups.get(q) ?? []; };
+  /* What a question that lives elsewhere now proved here before the cut, also through a card he suspended since: read already, or left out with it. */
+  const closed = new Map<string, ReadonlySet<string>>();
+  const provedBy = (far: string): ReadonlySet<string> => {
+    let s = closed.get(far);
+    if (s === undefined) {
+      const seen = new Set<string>(), todo = [far];
+      while (todo.length > 0) { const g = todo.pop()!; if (seen.has(g)) continue; seen.add(g); todo.push(...i.before?.covers.get(g) ?? [], ...i.model.covers.get(g) ?? []); }
+      s = seen;
+      closed.set(far, s);
+    }
+    return s;
+  };
+  return (a, name) => {
+    /* A copy has these answers itself, and what they proved with them. */
+    for (const x of here.get(a.question) ?? []) {
+      if (a.at >= x.until) continue;
+      if (x.names.has(name)) return true;
+      const far = a.key === undefined ? undefined : i.before?.cards.get(swapIds(a.key, (id) => (id === a.question ? x.now : undefined)));
+      const from = i.model.questionGroups.get(x.now) ?? (far === undefined ? [] : [far]);
+      if (from.length > 0 && groupsOf(name).some((g) => from.some((y) => provedBy(y).has(g)))) return true;
+    }
+    const far = a.key === undefined ? undefined : i.before?.cards.get(a.key);
+    if (far !== undefined && a.id !== undefined && i.answers.has(a.id)) { const proved = provedBy(far); if (groupsOf(name).some((g) => proved.has(g))) return true; }
+    const via = (a.via ?? '').trim();
+    if (via === '') return false;
+    if (i.isVote?.(via) === true || i.before?.votes.has(via) === true) return true;
+    /* A tower's own path: nothing answered on it counts for that tower. */
+    const own = i.before?.own.get(via), leads = i.model.pathTargets.get(via);
+    return (own !== undefined || leads !== undefined) && groupsOf(name).some((g) => own?.has(g) === true || (leads !== undefined && i.model.groups.get(g)?.towers.some((t) => leads.has(t)) === true));
+  };
+}

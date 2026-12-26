@@ -39,7 +39,6 @@ export { readWorld } from '${app}cogita/worldmap/wmGraph';
 export { linesOf } from '${app}cogita/worldmap/wmLines';
 export { stateOf } from '${app}cogita/worldmap/wmState';
 export { fakeLearner } from '${app}cogita/worldmap/wmFixtures';
-export { answer as placementAnswer, readExplore, isKnownSkip, newAdaptive, scopeTowers } from '${app}cogita/worldmap/wmPlacement';
 export { homeRepeatPool } from '${app}cogita/worldmap/WorldPanels';
 export { memoryBase } from '${app}cogita/memoryBase';
 export { planImport, exportCourse, exportSetup, courseDescription, IMPLIED_EXAMPLE } from '${app}cogita/json';
@@ -297,25 +296,12 @@ function towers(spec) {
     const learner = { ...M.fakeLearner({ levels, knowness }), placed: (p) => placed[p] ?? 0, impliedSkip: (k) => implied.has(k) };
     return { world, lines, state: M.stateOf(world, lines, learner, { levels: 1, knownShare: 1, openAt: null }) };
   };
-  const ctxOf = (w) => ({ world: w.world, state: w.state, scope: new Set(['A', 'B', 'C', 'X']), cardsOf: (p) => w.world.places.get(p)?.cards ?? [], lastAnswered: () => 0, rules: [], random: () => 0.5 });
-  const cfg = { streak: 1, errors: 2, recheck: 2 };
-  const ask = { place: 'C', card: 'q/C/0', recheck: false };
-  const w0 = open();
-  const on = M.placementAnswer(ctxOf(w0), M.newAdaptive(), ask, true, { ...cfg, topDown: true });
-  const off = M.placementAnswer(ctxOf(w0), M.newAdaptive(), ask, true, { ...cfg, topDown: false });
-  check('placement top-down on: passing C credits C and the towers it requires (A, B), bottom first; X untouched', [on.credit, on.below, on.run.credited], ['C', ['A', 'B'], ['C', 'A', 'B']]);
-  check('placement top-down off (default): only C', [off.credit, off.below ?? null, off.run.credited], ['C', null, ['C']]);
-  const wPlaced = open({ placed: { A: 5 } });
-  check('placement top-down never lowers an existing credit: A already credited is not credited again', M.placementAnswer(ctxOf(wPlaced), M.newAdaptive(), ask, true, { ...cfg, topDown: true }).below, ['B']);
-  const wConq = open({ levels: { A: 1 } });
-  check('placement top-down skips conquered towers', M.placementAnswer(ctxOf(wConq), M.newAdaptive(), ask, true, { ...cfg, topDown: true }).below, ['B']);
   /* Der Turm A: alle Karten mitgewusst (eine davon im Lernen) → „gekonnt durch das, was darauf aufbaut". */
   const wImp = open({ knowness: { 'q/A/0': 0.5 }, implied: new Set(['q/A/0', 'q/A/1', 'q/A/2', 'q/B/0']) });
   const psA = wImp.state.places.get('A');
   const psB = wImp.state.places.get('B');
   check('map: tower A known through what builds on it (implied 3, byImplied), B partly (1), C nothing; conquest unchanged', [psA.implied, psA.byImplied, psB.implied, psB.byImplied ?? null, 'implied' in wImp.state.places.get('C'), psA.conquered], [3, true, 1, null, false, false]);
   check('map: the home repeat pool leaves implied-known cards out', M.homeRepeatPool(wImp.state).filter((k) => k.startsWith('q/A/')), []);
-  check('placement counts an implied-known card like a known one (asked as right without asking)', [M.isKnownSkip(wImp.state, 'q/A/1'), M.isKnownSkip(wImp.state, 'q/C/0')], [true, false]);
   const wPlain = open();
   check('map without implied input: no implied keys on any tower', [...wPlain.state.places.values()].some((p) => 'implied' in p), false);
 }
@@ -327,7 +313,7 @@ function towers(spec) {
   const said = made.warnings.filter((w) => w.startsWith('Wiedza wynikająca'));
   check('the documented example imports without an implied warning', said, []);
   const s = made.lib.settings();
-  check('import: settings.implied and the link weight arrive', [s.implied, s.dependencies.map((d) => d.weight)], [{ on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1, placement: true }, [0.8]]);
+  check('import: settings.implied and the link weight arrive', [s.implied, s.dependencies.map((d) => d.weight)], [{ on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1, placement: false }, [0.8]]);
   const out = M.exportCourse(made.lib, 'fizyka');
   const st = out.settings[0];
   const q = (ref) => out.entities.find((e) => e.ref === ref)?.data;
@@ -382,7 +368,7 @@ function towers(spec) {
   const setup = await M.exportSetup(made.lib, 'fizyka');
   check('get_knowledge_setup snapshot: settings.implied in the course, cards.implied with defaults, weighted links, flagged questions',
     [setup.course.settings[0].implied, setup.cards.implied.settings, setup.cards.implied.links, setup.cards.implied.noEvidence, setup.cards.implied.alwaysAsk],
-    [M.IMPLIED_EXAMPLE.settings[0].implied, { on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1, placement: true }, [{ parent: '@fizyka/sily', child: '@fizyka/newton2', weight: 0.8 }], ['@fizyka/q/jednostka'], ['@fizyka/q/f-ma']]);
+    [M.IMPLIED_EXAMPLE.settings[0].implied, { on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1, placement: false }, [{ parent: '@fizyka/sily', child: '@fizyka/newton2', weight: 0.8 }], ['@fizyka/q/jednostka'], ['@fizyka/q/f-ma']]);
   const setupPlain = await M.exportSetup(madePlain.lib, 'fizyka');
   check('snapshot without implied: no cards.implied', 'implied' in setupPlain.cards, false);
   /* Die Beschreibung (get_import_format "knowledge-base"). */

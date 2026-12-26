@@ -8,6 +8,7 @@
  *   **fett**  *kursiv*  [Link](https://…)
  *   [@ratzinger2007, s. 23]   eine Quelle, mit Stelle — wird zur Fussnote
  *   [@bt, J 6,35; @ratzinger2007]   mehrere in einer Fussnote
+ *   [[Kock|map:51.64,22.44]]  2026-12-26: ein Ort, den man antippt — die Karte geht dort auf (auch `map:@eintrag`; `placeLink.ts`)
  *   ^[eine eigene Fussnote]   ohne Quelle
  *   ![@zitat-schlüssel]       ein Zitat aus der Bibliothek als Block, mit Herkunft
  *   > eingerücktes Zitat
@@ -29,6 +30,7 @@
 
 import { mathAt, texPlain } from '../core/tex';
 import { visualKindOf, visualPlain } from './visual';
+import { readPlaceTarget, splitPlace, type PlaceFault, type PlaceTarget } from './placeLink';
 import { t } from '../core/i18n';
 
 export interface CiteItem {
@@ -45,6 +47,8 @@ export type Inline =
   /** 2026-10-22 — `[[Wort|@token]]`: ein Verweis mit eigenem Wortlaut (aus den Bazy wiedzy) — ein Link, nie eine Fussnote. */
   /** 2026-11-15 — `[[Wort|@token|intro]]`: dazu WIE es hier vorkommt (das Werk, `scriptorium/work/workMarks.ts`): intro, def, ex, use, recall. */
   | { readonly t: 'ref'; readonly key: string; readonly c: readonly Inline[]; readonly mark?: string }
+  /** 2026-12-26 — `[[Kock|map:51.6417,22.4417]]`, `[[Kock|map:@entry]]`: a place; a tap opens the map there (`placeLink.ts`, `ui/geo/PlaceLink.tsx`). */
+  | { readonly t: 'place'; readonly to: PlaceTarget; readonly c: readonly Inline[] }
   /** 2026-11-01 — ein Wzór: `$x^2$` im Satz, `$$…$$` für sich (LaTeX, Pandocs Regel — `core/tex.ts`). */
   | { readonly t: 'math'; readonly tex: string; readonly display: boolean }
   /** 2026-11-21 — `[Wort]{.red}`: ein farbiger Text aus der festen Palette (`TEXT_COLORS`; eine unbekannte Farbe zeigt den Text ohne Farbe). */
@@ -175,6 +179,16 @@ export function parseInline(text: string): Inline[] {
     if (c === '[' && text[i + 1] === '[') {
       const end = text.indexOf(']]', i + 2);
       const inside = end > i + 2 ? text.slice(i + 2, end) : '';
+      /* 2026-12-26 — a place that can be tapped: [[Kock|map:51.6417,22.4417]] or [[Kock|map:@entry]] (`placeLink.ts`); an unreadable target leaves the words. */
+      const place = splitPlace(inside);
+      if (place !== null) {
+        flush();
+        const to = readPlaceTarget(place.raw);
+        const words = parseInline(place.words);
+        if (typeof to === 'string') out.push(...words); else out.push({ t: 'place', to, c: words });
+        i = end + 1;
+        continue;
+      }
       /* 2026-11-05 (Prompt 24) — in eine andere Baza: [[Wort|@@historia:@historia/rewolucja]] (`cogita/worlds.ts`); das Ziel als ganzes Zeichen. */
       const cross = inside.indexOf('|@@');
       if (cross > 0 && CROSS_ONLY.test(inside.slice(cross + 1))) {
@@ -552,8 +566,15 @@ export function parseMarkup(source0: string): Block[] {
 export function walkInline(inlines: readonly Inline[], visit: (one: Inline) => void): void {
   for (const one of inlines) {
     visit(one);
-    if (one.t === 'b' || one.t === 'i' || one.t === 'note' || one.t === 'link' || one.t === 'ref' || one.t === 'color') walkInline(one.c, visit);
+    if (one.t === 'b' || one.t === 'i' || one.t === 'note' || one.t === 'link' || one.t === 'ref' || one.t === 'color' || one.t === 'place') walkInline(one.c, visit);
   }
+}
+
+/** 2026-12-26 — the words of a stretch of text, without its signs (the name of a place on the map). */
+export function inlineWords(list: readonly Inline[]): string {
+  let out = '';
+  walkInline(list, (i) => { if (i.t === 'text') out += i.v; else if (i.t === 'br') out += ' '; });
+  return out.trim();
 }
 
 /**
@@ -579,6 +600,38 @@ export function listRestarts(source: string): { readonly last: number; readonly 
   };
   walk(parseMarkup(source));
   return out;
+}
+
+/** 2026-12-26 — THE PLACE LINKS OF A TEXT whose target cannot be read, or that have no words to tap (for the import warning); code and escapes do not count. */
+export function placeFaults(source: string): { readonly raw: string; readonly fault: PlaceFault }[] {
+  const out: { raw: string; fault: PlaceFault }[] = [];
+  eachPlace(source, (p) => {
+    const to = readPlaceTarget(p.raw);
+    if (typeof to === 'string') out.push({ raw: p.raw.trim(), fault: to });
+    else if (p.words.trim() === '') out.push({ raw: p.raw.trim(), fault: 'words' });
+  });
+  return out;
+}
+
+/** The entries the place links of a text point to (`map:@entry`), each once. */
+export function placeKeys(source: string): string[] {
+  const out = new Set<string>();
+  eachPlace(source, (p) => { const to = readPlaceTarget(p.raw); if (typeof to !== 'string' && 'key' in to) out.add(to.key); });
+  return [...out];
+}
+
+function eachPlace(source: string, visit: (p: { readonly words: string; readonly raw: string }) => void): void {
+  if (!source.includes('|map:')) return;
+  const plain = source.replace(/(^|\n)[ \t]*```[\s\S]*?(\n[ \t]*```|$)/g, '\n');
+  for (let i = 0; i < plain.length; i += 1) {
+    if (plain[i] === '\\') { i += 1; continue; }
+    if (plain[i] !== '[' || plain[i + 1] !== '[') continue;
+    const end = plain.indexOf(']]', i + 2);
+    if (end < 0) return;
+    const p = splitPlace(plain.slice(i + 2, end));
+    if (p !== null) visit(p);
+    i = end + 1;
+  }
 }
 
 /** 2026-11-21 — die Farben eines Textes (`[Wort]{.x}`), die es nicht gibt (für die Warnung im Import). */
@@ -607,7 +660,7 @@ export function citedKeys(...sources: readonly string[]): string[] {
   for (const source of sources) {
     walkBlocks(parseMarkup(source),
       (b) => { if (b.t === 'embed') keys.push(b.key); else if (b.t === 'omitted' && b.source !== '') keys.push(b.source); },
-      (i) => { if (i.t === 'cite') keys.push(...i.items.map((one) => one.key)); else if (i.t === 'ref') keys.push(i.key); });
+      (i) => { if (i.t === 'cite') keys.push(...i.items.map((one) => one.key)); else if (i.t === 'ref') keys.push(i.key); else if (i.t === 'place' && 'key' in i.to) keys.push(i.to.key); });
   }
   return [...new Set(keys)];
 }
@@ -622,7 +675,7 @@ export function markupRefs(source: string): { readonly key: string; readonly loc
   const add = (key: string, locator: string) => { const id = `${key}\u0000${locator}`; if (!out.has(id)) out.set(id, { key, locator }); };
   walkBlocks(parseMarkup(source),
     (b) => { if (b.t === 'embed') add(b.key, b.locator); else if (b.t === 'omitted' && b.source !== '') add(b.source, ''); },
-    (i) => { if (i.t === 'cite') for (const one of i.items) add(one.key, one.locator); else if (i.t === 'ref') add(i.key, ''); });
+    (i) => { if (i.t === 'cite') for (const one of i.items) add(one.key, one.locator); else if (i.t === 'ref') add(i.key, ''); else if (i.t === 'place' && 'key' in i.to) add(i.to.key, ''); });
   return [...out.values()];
 }
 
@@ -667,6 +720,17 @@ export function mapRefTokens(source: string, map: (token: string) => string): st
       const end = source.indexOf(']]', i + 2);
       if (end > i + 2) {
         const inside = source.slice(i + 2, end);
+        /* 2026-12-26 — a place that is an entry: [[Kock|map:@token]]. */
+        const place = splitPlace(inside);
+        const spot = place === null ? null : readPlaceTarget(place.raw);
+        if (place !== null) {
+          if (spot !== null && typeof spot !== 'string' && 'key' in spot) {
+            const to = map(spot.key);
+            if (to !== spot.key) edits.push({ at: i + 2 + place.at + place.raw.indexOf('@') + 1, length: spot.key.length, to });
+          }
+          i = end + 1;
+          continue;
+        }
         const bar = inside.lastIndexOf('|@');
         const token = bar < 0 ? '' : splitMark(inside.slice(bar + 2))?.token ?? '';
         if (bar >= 0 && TOKEN_ONLY.test(token)) {

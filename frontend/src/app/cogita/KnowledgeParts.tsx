@@ -6,7 +6,7 @@
  * (ein Komentarz biblijny mit seinem Komentarz). Man füllt aus; wie das Formular gebaut ist,
  * sieht man hier nicht.
  *
- * <b>Schematy</b> — drei Kategorien, jede für sich: Rodzaje wpisów (die Struktur), Sposoby
+ * <b>Schematy</b> — drei Kategorien, jede für sich, jede eine Zeile in „Einrichten" (`SetUpPage.tsx`; 2026-12-26 — vorher ein Reiter mit eigener Leiste): Rodzaje wpisów (die Struktur), Sposoby
  * dodawania (wie Wissen hineinkommt), Sposoby wyświetlania (was gezeigt wird und wie, auch
  * über Verweise). Keine gehört einem Rodzaj: ein Formular legt Einträge mehrerer Rodzaje an,
  * ein Widok zeigt mehrere zusammen, und kein Rodzaj braucht eines von beiden.
@@ -43,13 +43,17 @@ function formWords(id: string, data: unknown, look: Parameters<typeof nodeLabel>
 
 export function AddHub({ go }: { go: Go }) {
   const t = useT();
-  const { lib } = useCtx();
+  const { lib, href } = useCtx();
   const forms = lib.docs('addform');
   /* Einzelne Einträge: die eigenen Rodzaje (Tekst, Cytat entstehen in ihren Teilen) und die eingebaute Pytanie. */
   const kinds = lib.kinds.filter((k) => !lib.isForeignKind(k.id));
   const single = kinds.some((k) => k.id === 'question') ? kinds : [...kinds, { id: 'question', name: t('cogitaViews.parts.question') }];
   return (
     <div className="cg cg-add" data-add-hub="">
+      {/* 2026-12-26 — hierher führt der Knopf „Dodaj" über den Einträgen; der Rückweg zu ihnen. */}
+      <div className="cg-setup-head">
+        <a className="wk-link" href={href('wpisy')}><Icon name="back" />{t('cogitaMenu.menu.entries')}</a>
+      </div>
       <section className="cg-card">
         <h3>{t('cogitaViews.parts.addMethods')}</h3>
         {forms.length === 0 ? (
@@ -83,21 +87,13 @@ export function AddHub({ go }: { go: Go }) {
 
 /* -- Schematy ---------------------------------------------------------------------------------------- */
 
+/** Die Seite eines der drei Schematy; ihr Name und „‹ Einrichten" stehen darüber (`SetUpHead`). */
 export function SchemaHub({ trail, go }: { trail: readonly string[]; go: Go }) {
-  const t = useT();
-  const sub: SchemaPart = SCHEMA_PARTS.find((p) => p.slug === trail[0])?.slug ?? 'rodzaje';
+  const sub: SchemaPart = SCHEMA_PARTS.find((p) => p === trail[0]) ?? 'rodzaje';
   const rest = trail[0] === sub ? trail.slice(1) : [];
   const at = (...tail: string[]) => go('schematy', sub, ...tail);
   return (
     <div className="cg" data-schema-hub={sub}>
-      <nav className="cg-schema-nav" aria-label={t('cogitaViews.parts.schemes')}>
-        {SCHEMA_PARTS.map((p) => (
-          <button key={p.slug} type="button" className={p.slug === sub ? 'cg-schema-tab is-on' : 'cg-schema-tab'} aria-current={p.slug === sub ? 'page' : undefined} onClick={() => go('schematy', p.slug)}>
-            <span className="cg-schema-name">{t(p.labelKey)}</span>
-            <span className="cg-schema-says">{t(p.saysKey)}</span>
-          </button>
-        ))}
-      </nav>
       {sub === 'rodzaje' && <SchemaEditor chosenId={rest[0] ?? null} onChoose={(id) => at(...(id === null ? [] : [id]))} />}
       {sub === 'dodawanie' && (rest[0] === undefined
         ? <AddMethods go={go} />

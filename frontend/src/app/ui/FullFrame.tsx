@@ -23,6 +23,7 @@ import { Icon } from './icons';
 import { InFullFrame } from './stage/inStage';
 import type { PlaceKind } from './stage/placeTypes';
 import { worldPlaceOf } from './stage/stageModel';
+import { stepNow } from './stage/stageStore';
 import { useStagePlace } from './stage/usePlace';
 
 export { InFullFrame };
@@ -65,6 +66,9 @@ function Frame({ title, children, startOpen = false, onExit, button = false, wha
   const t = useT();
   /* Opened by its own address (`#/…/arkusze/<id>`): the place at once; going out leads into the world, to where it lies. */
   const [routed] = useState(() => (ROUTED.has(what ?? '') ? worldPlaceOf(hashNow()) : null));
+  const [own] = useState(hashNow);
+  /* 2026-12-26 — left because a link inside it leads elsewhere (the card "next" at its end, "Print"): that address stays. */
+  const linked = (): boolean => { const now = hashNow(); return worldPlaceOf(now) !== routed || (now !== own && stepNow() === undefined); };
   const [open, setOpen] = useState(startOpen || routed !== null);
   const exitRef = useRef(onExit);
   exitRef.current = onExit;
@@ -79,7 +83,7 @@ function Frame({ title, children, startOpen = false, onExit, button = false, wha
   const entry = useStagePlace(open ? {
     kind: kind ?? KIND_OF[what ?? ''] ?? 'worksheet', name: title, address: address ?? hashNow(), inside: inside ?? routed, insideName,
     look: 'page', cls: 'wk-fullframe', bodyCls: 'wk-fullframe-body',
-    onLeave: () => { setOpen(false); if (routed !== null) window.location.hash = routed.slice(1); else exitRef.current?.(); }
+    onLeave: () => { setOpen(false); if (routed === null) exitRef.current?.(); else if (!linked()) window.location.hash = routed.slice(1); }
   } : null, slot.current);
 
   useLayoutEffect(() => {

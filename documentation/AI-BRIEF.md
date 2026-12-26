@@ -213,8 +213,8 @@ Texts (a body, plan points, the paragraphs of a statement, markup fields) use on
 - **Library**: Biblioteka → a library → "Import / eksport" (Appendix A). Only works, quotes and persons.
 - **Scriptorium**: Skryptorium → a Scriptorium → "Import / eksport" (Appendix B): text types, texts, deliveries,
   projects.
-- **Knowledge base**: Nauka → a base → JSON (Appendix C); a schema (kinds, templates, add forms) under Schemat →
-  JSON. The JSON tab gives a ready prompt for an AI ("Przygotuj z tekstu — w swoim czacie z AI"). The reconstruction
+- **Knowledge base**: Wiedza → a base → Import (Appendix C); a schema (kinds, templates, add forms) under Ustawienia →
+  Rodzaje wpisów. The page Import gives a ready prompt for an AI ("Przygotuj z tekstu — w swoim czacie z AI"). The reconstruction
   of a work (its leading question and argumentation) follows `templates/cogita/wywod-AI.md`.
 - **Page**: the page editor → JSON (Appendix D has the page structure, the page-texts rule, the presentation, and the
   modules of the three parts; the full page description covers every module kind and is too long to include).

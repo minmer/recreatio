@@ -419,8 +419,10 @@ export function createArenaScene(canvas: HTMLCanvasElement, onLost: () => void):
         const p = gFrame.poses[i] ?? (gFrame.poses[i] = newPose());
         p.tower = f.id; p.x = f.x; p.y = f.y; p.foot = f.foot; p.yaw = f.yaw; p.step = f.step; p.here = f.here; p.bow = f.bow; p.scale = f.scale; p.alpha = f.alpha; p.onTop = false;
         gColours.push(f.colours);
+        gFrame.lods[i] = 2;
         gFrame.n = i + 1;
       }
+      gFrame.nFigures = gFrame.n;
       guards.update(gFrame, L.h, (i) => gColours[i]!);
       /* Flowers. */
       flowers.ensure(d.flowers.length);

@@ -1,0 +1,85 @@
+{
+  "card": {
+    "label": "Dein nächster Schritt",
+    "title": "Als Nächstes",
+    "else": "Etwas anderes wählen",
+    "finding": "Dein nächster Schritt wird gesucht …",
+    "failed": "Der nächste Schritt lässt sich gerade nicht bestimmen."
+  },
+  "go": {
+    "tower": "Zum Turm",
+    "story": "Anhören",
+    "storyOn": "Weiter anhören",
+    "lab": "Ins Labor",
+    "path": "Weiter auf dem Pfad",
+    "review": "Runde beginnen",
+    "region": "Gebiet zeigen",
+    "show": "Jetzt zeigen"
+  },
+  "openMap": "Karte öffnen",
+  "done": "Du kannst alles in dieser Welt. Sieh dich in Ruhe um.",
+  "path": "Den Pfad zu {name} hast du mittendrin verlassen.",
+  "pathOpen": "Einen Pfad hast du mittendrin verlassen.",
+  "goalStory": "Dein Ziel ist die Geschichte „{name}“.",
+  "facts": {
+    "due": {
+      "one": "{count} Frage ist fällig.",
+      "other": "{count} Fragen sind fällig."
+    },
+    "goDue": "Jetzt wiederholen",
+    "none": "Gerade ist nichts fällig.",
+    "goNone": "Zu den Wiederholungen",
+    "begun": "Du hast „{name}“ begonnen.",
+    "fresh": "Neu für dich: „{name}“.",
+    "goOn": "Weitermachen",
+    "goBegin": "Beginnen",
+    "aStory": "eine Geschichte",
+    "aFlow": "ein Ablauf"
+  },
+  "pathEnd": "Du bist am Ende des Pfades. Zeig es jetzt bei {name}.",
+  "reviews": {
+    "title": "Zeit für eine kurze Runde",
+    "start": "Anfangen",
+    "startThis": "Runde anfangen: {name}",
+    "none": "Gerade ist nichts fällig.",
+    "also": "Auch hier verblasst etwas",
+    "towers": {
+      "one": "{count} Turm",
+      "other": "{count} Türme"
+    },
+    "plans": "Für dich vorbereitet",
+    "planDue": {
+      "one": "{count} Frage ist fällig",
+      "other": "{count} Fragen sind fällig"
+    },
+    "practiseThis": "Üben: {name}",
+    "otherPlans": {
+      "one": "Noch ein Wiederholungsplan",
+      "other": "Andere Wiederholungspläne ({count})"
+    }
+  },
+  "regions": {
+    "title": "Was du weißt",
+    "show": "Auf der Karte zeigen"
+  },
+  "goal": {
+    "label": "Dein Ziel",
+    "none": "Kein Ziel: was als Nächstes kommt",
+    "regions": "Gebiete",
+    "stories": "Geschichten",
+    "set": "Das ist mein Ziel",
+    "is": "Das ist dein Ziel",
+    "says": "Deine nächsten Schritte führen dorthin. Du kannst es jederzeit ändern.",
+    "letGo": "Dieses Ziel loslassen"
+  },
+  "start": {
+    "towers": {
+      "one": "Eine Welt mit {count} Turm.",
+      "other": "Eine Welt mit {count} Türmen."
+    },
+    "regions": {
+      "one": "Eine Welt mit {count} Turm in {regions} Gebieten.",
+      "other": "Eine Welt mit {count} Türmen in {regions} Gebieten."
+    }
+  }
+}

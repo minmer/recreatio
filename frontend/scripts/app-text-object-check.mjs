@@ -68,7 +68,7 @@ export { textObject, textObjects } from '${app}pages/motion/bench/objects/textOb
 export { TextView } from '${app}pages/motion/text/TextView';
 export { TextLab } from '${app}pages/motion/text/TextLab';
 export { makeRecord, isRecord } from '${app}pages/motion/expr';
-export { routeLinks, linesOf } from '${app}pages/motion/text/textLines';
+export { layInside, layAcross, sidesOf, spread, linesOf } from '${app}pages/motion/text/textLines';
 export { TextRun as OldRun } from '${oldDir.replace(/\\/g, '/')}/textRun';
 export { readTextWorld as oldWorld } from '${oldDir.replace(/\\/g, '/')}/textModel';
 import { createElement } from 'react';
@@ -670,46 +670,95 @@ try {
     ok('view: links with both ends here drawn as lines (no number), an end elsewhere numbered; room for lines from the start; chosen, pale; corners kept free; notice');
   }
   {
-    /* SCREEN §8 — the routes of the lines (pure): never across words — level pieces only in the gaps between lines, upright pieces only
-       at a word's own end or in the margin beside the text; several links at one piece start side by side */
-    const lh = 40; const H = 18;
+    /* 2026-12-26 — the links beside the text (pure, `textLines.ts`): no piece of a line inside the column, a number in the margin at the
+       height of each passage and one under its words, an arrow at the place that carries, several at one line apart */
+    const lh = 40; const H = 18; const size = 16;
     const word = (line, l, r) => ({ l, r, t: line * lh + (lh - H) / 2, b: line * lh + (lh + H) / 2 });
-    const lineWords = [0, 1, 2, 3, 4, 5].map((line) => [0, 1, 2, 3, 4, 5].map((i) => word(line, 20 + i * 50, 60 + i * 50)));
-    const end = (key, line, i) => ({ key, lines: m.linesOf([lineWords[line][i]]) });
+    const lineWords = [0, 1, 2, 3, 4, 5].map((line) => [0, 1, 2, 3, 4, 5].map((i) => word(line, 40 + i * 50, 80 + i * 50)));
+    const [left, right, room] = [40, 330, 32];
+    const end = (key, line, i, look) => ({ key, look, lines: m.linesOf([lineWords[line][i]]) });
     const links = [
-      { id: 'same', ends: [end('a', 1, 0), end('b', 1, 4)] },
-      { id: 'next', ends: [end('c', 3, 5), end('a', 2, 1)] },
-      { id: 'far', ends: [end('a', 1, 0), end('d', 5, 2)] },
-      { id: 'far2', ends: [end('e', 0, 5), end('f', 4, 4)] }
+      { id: 'l1', chars: 1, ends: [end('a', 1, 0, 'rests'), end('b', 1, 4, 'carries')] },
+      { id: 'l2', chars: 1, ends: [end('c', 3, 5, 'joined'), end('a', 2, 1, 'joined')] },
+      { id: 'l3', chars: 1, ends: [end('a', 1, 0, 'rests'), end('d', 5, 2, 'carries')] },
+      { id: 'l4', chars: 2, ends: [end('e', 0, 5, 'carries'), end('f', 4, 4, 'rests')] }
     ];
-    const routes = m.routeLinks(links, { lh, left: 20, right: 310 });
-    assert.equal(routes.length, 4);
-    const all = lineWords.flat();
-    for (const r of routes) {
-      const pts = [...r.d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
-      for (let i = 1; i < pts.length; i += 1) {
-        const [[x1, y1], [x2, y2]] = [pts[i - 1], pts[i]];
-        if (y1 === y2) {
-          /* level: in a gap, touching no word */
-          const lo = Math.min(x1, x2); const hi = Math.max(x1, x2);
-          assert.ok(!all.some((w) => y1 > w.t && y1 < w.b && hi > w.l && lo < w.r), `${r.id}: a level piece across words at y ${y1}`);
-        } else {
-          /* upright: the first and last stay within their word's own line and gap; the others in the margin */
-          const first = i === 1; const last = i === pts.length - 1;
-          if (!first && !last) assert.ok(x1 < 20 || x1 > 310, `${r.id}: an upright piece in the margin, at x ${x1}`);
-          else {
-            const lo = Math.min(y1, y2); const hi = Math.max(y1, y2);
-            const crossed = all.filter((w) => x1 > w.l && x1 < w.r && hi > w.t + 1 && lo < w.b - 1);
-            assert.ok(crossed.length === 0, `${r.id}: an end piece across a word at x ${x1}`);
-          }
-        }
-      }
+    const out = [{ id: 'l5', chars: 1, side: 'r', end: end('g', 3, 3, 'rests') }];
+    const laid = m.layInside(links, out, { left, right, room, size });
+    assert.equal(laid.routes.length, 4);
+    for (const r of laid.routes) {
+      assert.ok(r.pts.every(([x]) => x < left || x > right) && (r.pts.every(([x]) => x < left) || r.pts.every(([x]) => x > right)), `${r.id}: the whole line in one margin (${r.d})`);
+      assert.ok(r.pts.every(([x]) => x > left - room && x < right + room), `${r.id}: within the margin`);
+      assert.equal(r.d, r.pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' '));
     }
-    const kinds = Object.fromEntries(routes.map((r) => [r.id, (r.d.match(/L/g) ?? []).length]));
-    assert.deepEqual(kinds, { same: 3, next: 3, far: 5, far2: 5 }, 'the same line and the next: through one gap; further: along the margin');
-    const starts = routes.filter((r) => r.id === 'same' || r.id === 'far').map((r) => r.ends[0][0]);
-    assert.ok(Math.abs(starts[0] - starts[1]) >= 6, `two links at one word start side by side (${starts.join(', ')})`);
-    ok('routes: the same line and the next through one gap, further along the margin; never across a word; side by side at one piece');
+    const middle = (x) => (x.t + x.b) / 2;
+    for (const [i, l] of links.entries()) l.ends.forEach((e, k) => {
+      const dock = laid.routes[i].docks[k];
+      assert.ok(Math.abs(dock.y - middle(e.lines[0])) <= 2.5 * size, `${l.id}: its number at the height of its passage`);
+      assert.equal(dock.look, e.look);
+    });
+    /* the arrow points at the text: its tip is the point nearest to it */
+    const xsOf = (d) => [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((x) => Number(x[1]));
+    for (const r of laid.routes) for (const d of r.docks.filter((x) => x.look === 'carries')) {
+      const xs = xsOf(d.d); const tip = r.pts[0][0] < left ? Math.max(...xs) : Math.min(...xs);
+      assert.ok(tip === xs[0] && xs.filter((x) => x === tip).length === 1, `${r.id}: an arrow with its tip at the text`);
+    }
+    /* numbers in one margin never over each other; lines in one margin in lanes of their own where they pass the same height */
+    const docks = laid.routes.flatMap((r) => r.docks.map((d) => ({ ...d, left: d.x < left })));
+    for (const side of [true, false]) {
+      const ys = [...docks.filter((d) => d.left === side).map((d) => d.y), ...(side ? [] : [laid.docks.get('l5').y])].sort((x, y) => x - y);
+      assert.ok(ys.every((y, i) => i === 0 || y - ys[i - 1] >= size), `numbers apart (${ys.join(', ')})`);
+    }
+    const ups = laid.routes.map((r) => ({ id: r.id, x: r.pts[1][0], a: Math.min(r.pts[1][1], r.pts[2][1]), b: Math.max(r.pts[1][1], r.pts[2][1]) }));
+    for (const [i, u] of ups.entries()) for (const w of ups.slice(i + 1)) assert.ok(u.x !== w.x || u.b < w.a || w.b < u.a, `${u.id} and ${w.id}: not one line over the other`);
+    /* every end marked, also the one of a link that goes on to another sheet; the numbers under one line of words apart */
+    assert.deepEqual(laid.marks.map((x) => `${x.id}:${x.end}`).sort(), ['l1:0', 'l1:1', 'l2:0', 'l2:1', 'l3:0', 'l3:1', 'l4:0', 'l4:1', 'l5:0']);
+    const [m1, m3] = [laid.marks.find((x) => x.id === 'l1' && x.end === 0), laid.marks.find((x) => x.id === 'l3' && x.end === 0)];
+    assert.ok(Math.abs(m1.badge.x - m3.badge.x) >= size * 0.875 && m1.under !== m3.under, 'two links at one word: two numbers, two lines under it');
+    ok('links beside the text: the line in the margin only, numbers at the height of the passages and under them, the arrow at the place that carries, nothing over anything');
+    /* the bench's circle over the beginning of a margin: the other margin; over both: the numbers just below it */
+    const other = m.layInside([links[2]], [], { left, right, room, size, free: { l: 72, r: 0 } });
+    assert.ok(other.routes[0].pts.every(([x]) => x > right), 'the other margin while a circle covers the near one');
+    const both = m.layInside([links[0], links[2]], [], { left, right, room, size, free: { l: 72, r: 90 } });
+    assert.ok(both.routes.every((r) => r.pts[0][0] < left && r.docks.every((d) => d.y >= 72 + size / 2)), 'both covered: where the numbers stay nearer to their words, below the circle');
+    /* a passage on two lines: underlined on both, one number */
+    const wrapped = m.layInside([], [{ id: 'w', chars: 1, side: 'l', end: { key: 'w', look: 'rests', lines: m.linesOf([lineWords[0][5], lineWords[1][0]]) } }], { left, right, room, size });
+    assert.equal((wrapped.marks[0].under.match(/M/g) ?? []).length, 2);
+    ok('a covered margin is left out, or its numbers stand below what covers it; a passage over two lines is underlined on both');
+    /* from sheet to sheet: only the strip; folded or scrolled out at the sheet's edge */
+    const at = (sheet, l, r, side, tip, y, look) => ({ sheet, l, r, side, tip, y, top: 100, bottom: 400, look });
+    assert.deepEqual([m.sidesOf({ l: 0, r: 100 }, { l: 116, r: 200 }, 'l'), m.sidesOf({ l: 116, r: 200 }, { l: 0, r: 100 }, 'l'), m.sidesOf({ l: 0, r: 100 }, { l: 0, r: 100 }, 'r')], [['r', 'l'], ['l', 'r'], ['r', 'r']]);
+    const across = m.layAcross([
+      { id: 'x1', chars: 1, ends: [at('s1', 0, 300, 'r', 270, 150, 'rests'), at('s2', 316, 600, 'l', 346, 250, 'carries')] },
+      { id: 'x2', chars: 1, ends: [at('s1', 0, 300, 'r', null, 100, 'rests'), at('s2', 316, 600, 'l', 346, 200, 'carries')] },
+      { id: 'x3', chars: 1, ends: [at('s1', 0, 300, 'r', null, 100, 'rests'), at('s2', 316, 600, 'l', null, 400, 'carries')] }
+    ], { size, gap: 16 });
+    for (const r of across) assert.ok(r.pts[1][0] > 300 && r.pts[1][0] < 316 && r.pts[1][0] === r.pts[2][0], `${r.id}: up and down only in the strip (${r.d})`);
+    assert.equal(new Set(across.map((r) => r.pts[1][0])).size, 3, 'three lines, three lanes');
+    assert.ok(Math.abs(across[1].pts[0][1] - across[2].pts[0][1]) >= size && across[1].pts[0][1] >= 100 && across[2].pts[3][1] <= 400, 'at the edge of a sheet: one below the other, inside it');
+    ok('from sheet to sheet: the line in the strip between the columns, each in a lane of its own; words not seen: the numbers at the edge of the sheet');
+    assert.deepEqual(m.spread([10, 10, 50], () => 10), [5, 15, 50]);
+    assert.deepEqual(m.spread([2, 3], () => 10, 8), [8, 18]);
+    ok('spread: apart, each as near as it can be to where it belongs');
+  }
+  {
+    /* 2026-12-26 — what rests on what: the text listed later carries, whichever was touched first; in one text the place touched second;
+       a kind that joins equals (`mutual`, or the pairs of a structure) has no arrow. Joined again the other way round: the link turns */
+    const r = new m.TextRun(world({ ...kit, overlap: true, linkKinds: [...kit.linkKinds, { id: 'like', label: 'like', mutual: true }] }));
+    const link = (id) => r.state().links.find((l) => l.id === id);
+    const x = r.connect({ t: 'iz', a: 0, b: 0 }, { t: 'lk', a: 20, b: 20 }, 'citation');
+    assert.equal(r.seg(r.carrier(link(x))).t, 'iz', 'the later listed text carries');
+    const y = r.connect({ t: 'lk', a: 2, b: 2 }, { t: 'lk', a: 12, b: 12 }, 'citation');
+    assert.equal(r.seg(r.carrier(link(y))).a, 12);
+    const { a, b, n } = link(y);
+    assert.equal(r.connect(b, a, 'citation'), y);
+    assert.ok(r.seg(r.carrier(link(y))).a === 2 && link(y).n === n && r.state().links.length === 2, 'turned: the same link, the other way round');
+    const z = r.connect({ t: 'lk', a: 4, b: 4 }, { t: 'lk', a: 14, b: 14 }, 'like');
+    assert.equal(r.carrier(link(z)), null);
+    const [o] = m.textObjects(r, { prefix: 'w', groups: () => groups, marks });
+    const said = (id) => o.words({ object: o.id, at: { link: id } });
+    assert.ok(!said(y).includes('↔') && said(z).includes('↔'), `in words: ${said(y)} / ${said(z)}`);
+    ok('what rests on what: by the order of the texts, in one text by the order of the touch, none between equals; turned by joining the other way round');
   }
 
   console.log(`\napp-text-object-check: ${passed} checks passed`);

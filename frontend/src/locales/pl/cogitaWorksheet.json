@@ -132,7 +132,7 @@
     "removeSays": "Jego pytania zostają w bazie; nigdzie nie będą już zadawane."
   },
   "layers": {
-    "title": "Arkusze i odcinki",
+    "title": "Laboratoria i opowieści",
     "worksheet": "Arkusz: {name}",
     "story": {
       "introduces": "Odcinek: {name} — wprowadza ten temat",
@@ -163,7 +163,6 @@
     "offerPlace": "Pokaż, gdzie patrzeć",
     "nextTask": "Następne zadanie",
     "help": "Pomoc",
-    "alone": "To zadanie wykonuje się samodzielnie: jest tu tylko pierwszy krok pomocy.",
     "step": {
       "place": "Pokaż miejsce",
       "find": "Szukaj",

@@ -10,13 +10,16 @@
  * (`TaskRun` zeigt einer zu Aufgabe, was fehlt und was zuerst); die Legende der Farben hinter ⓘ.
  */
 
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { Markup, useCtx } from '../../ui';
 import { briefOf } from '../../workspace/workspace';
 import { askedItems, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
+import type { TaskLevel, TaskStanding } from '../../workspace/taskLevels';
 import type { WorkspaceProgress, WorkspaceState } from '../../workspace/workspaceState';
+import { LevelMark } from '../../../ui/LevelMark';
+import { levelWord } from './levelWords';
 import { StateGlyph, type GlyphState } from './bits';
 import { Fold, OpenStoreContext, useFolds } from './Fold';
 import { hasMap, TaskMap, WsMarkup, wsPlain } from './LabBits';
@@ -37,10 +40,14 @@ export interface TaskListProps {
   readonly onBrief?: () => void;
   /** 2026-12-13 (T7) — wie vorbereitet: gekonnte / gebrauchte Türme je Aufgabe (nur im Lernen; leer = nichts gezeigt). */
   readonly prepared?: ReadonlyMap<string, { readonly mastered: number; readonly total: number }>;
+  /** 2026-12-26 — die Stufe je erledigter Aufgabe und die des Ganzen (die seiner schwächsten). */
+  readonly standings?: { readonly tasks: ReadonlyMap<string, TaskStanding>; readonly lab: 0 | TaskLevel } | null;
   /** 2026-12-13 (U) — die zuletzt geöffnete Aufgabe (markiert). */
   readonly last?: string | null;
   /** 2026-12-13 (L2) — das Ergebnis öffnen (Knoten „Ergebnis" der Karte). */
   readonly onResult?: () => void;
+  /** 2026-12-26 — everything is done: the way on, where the list is the last page (`LabAfter.tsx`: the learner's next step). */
+  readonly after?: ReactNode;
 }
 
 /** 2026-12-13 (L2) — Karte oder Liste (gemerkt in der Gruppe "view"; ein neuer Raum mit Abhängigkeiten beginnt mit der Karte). */
@@ -52,7 +59,7 @@ const askedCount = (p: WsTaskPlan): number => askedItems(p).length;
 /** Hat der Lernende in dieser Aufgabe schon etwas getan (eine Antwort, ein Hinweis)? */
 const begun = (state: WorkspaceState, id: string): boolean => (state.hints.get(id) ?? 0) > 0 || [...state.marks.keys()].some((k) => k.startsWith(`${id}|`));
 
-export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOpen, onBrief, prepared, last = null, onResult }: TaskListProps) {
+export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOpen, onBrief, prepared, standings = null, last = null, onResult, after }: TaskListProps) {
   const t = useT();
   const { href } = useCtx();
   const ws = plan.ws;
@@ -114,11 +121,13 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
       )}
       <div className="ws-cta">
         {progress.finished && <p className="ws-finished" role="status" data-worksheet-done="">{t('cogitaWorksheet.run.finished')}</p>}
+        {standings !== null && standings.lab !== 0 && <p className="wsp-lab-level" data-wsp-lab-level={standings.lab}>{t('bench.level.lab')} <LevelMark level={standings.lab} label={levelWord(standings.lab, t)} shown /></p>}
         {/* Auf der Karte öffnet die Karte der gewählten Aufgabe — kein zweiter „Beginnen" darüber. */}
         {(!asMap || progress.finished) && primary}
         {!keep && <p className="cg-muted">{t('cogitaLayers.ask.notCounted')}</p>}
       </div>
-      {asMap && <TaskMap plan={plan} whole={whole} state={state} progress={progress} ignoreLocks={ignoreLocks} initial={last} onOpen={onOpen} {...(onResult === undefined ? {} : { onResult })} {...(prepared === undefined ? {} : { prepared })} />}
+      {progress.finished && after}
+      {asMap && <TaskMap plan={plan} whole={whole} state={state} progress={progress} ignoreLocks={ignoreLocks} initial={last} standings={standings?.tasks ?? null} onOpen={onOpen} {...(onResult === undefined ? {} : { onResult })} {...(prepared === undefined ? {} : { prepared })} />}
       {!asMap && phases.map((phase) => {
         const tasks = plan.tasks.filter((p) => p.phase?.id === phase.id);
         const doneHere = tasks.filter((p) => done.has(p.id)).length;
@@ -146,6 +155,7 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
                   : count === 0 ? t('cogitaWorkspace.list.read') : t('cogitaWorksheet.run.steps', { count });
                 const prepText = prep === undefined ? null : prep.mastered >= prep.total ? `✓ ${t('cogitaTeach.preparedAll')}` : t('cogitaTeach.prepared', { n: prep.mastered, count: prep.total });
                 const title = tp.task?.title || t('cogitaWorksheet.taskN', { n: tp.n });
+                const level = standings?.tasks.get(tp.id)?.level ?? 0;
                 return (
                   <li key={tp.id} value={tp.n} data-wsp-task-state={isDone ? 'done' : locked ? 'locked' : 'available'}>
                     <button type="button" className={`ws-task-row${locked ? ' is-locked' : ''}${last === tp.id ? ' is-last' : ''}`} disabled={!can} onClick={() => onOpen(tp.id)}
@@ -153,6 +163,7 @@ export function TaskList({ plan, whole, state, progress, keep, ignoreLocks, onOp
                       data-wsp-last={last === tp.id || undefined} {...(prep === undefined ? {} : { 'data-wsp-prepared': `${prep.mastered}/${prep.total}` })}>
                       <span className="ws-task-n">{tp.n}</span>
                       <span className="ws-task-title">{title}</span>
+                      {level !== 0 && <LevelMark level={level} label={levelWord(level, t)} />}
                       <StateGlyph state={glyph} label={stateText} />
                     </button>
                   </li>

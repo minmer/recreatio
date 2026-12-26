@@ -19,9 +19,10 @@ import { CardDrawing, OptionDrawing } from '../CardDrawing';
 import { Markup } from '../ui';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
+import { choseNone, NONE_OF_THESE } from '../check';
 import { Shape } from './ContestBoard';
 import { contestOrder, type Tally } from './contestModel';
-import { answeredIn, gapCounts, optionCounts, orderCounts, pairCounts, picks, rightOption, shareOf, stableMix } from './contestShares';
+import { answeredIn, gapCounts, noneShare, optionCounts, orderCounts, pairCounts, picks, rightOption, shareOf, stableMix } from './contestShares';
 
 /** Sekunden bis `at` (Dienstzeit), aufgerundet, nie unter 0. */
 export const secondsLeft = (at: number | null, now: number): number | null => (at === null ? null : Math.max(0, Math.ceil((at - now) / 1000)));
@@ -85,6 +86,9 @@ export function QuestionView({ card, tally, show, mine, size }: { card: Card; ta
       const options = contestOrder(card);
       const counts = optionCounts(card, tally);
       const long = longOptions(card);
+      /* 2026-12-26 — „nichts davon" steht unter jeder Frage „kilka z kilku", über alle Spalten, ohne Form. */
+      const none = noneShare(card, tally);
+      const noneMine = none !== null && mine !== undefined && choseNone(mine);
       return (
         <div className={`ct-choices is-${size}${options.length > 4 ? ' is-many' : ''}${long ? ' is-long' : ''}`} data-contest-choices={options.length}>
           {options.map((i, at) => {
@@ -102,6 +106,15 @@ export function QuestionView({ card, tally, show, mine, size }: { card: Card; ta
               </div>
             );
           })}
+          {none !== null && (
+            <div className={`ct-choice is-none${!shown ? '' : none.right ? ' is-right' : show === 'reveal' ? ' is-dim' : ''}${noneMine ? ' is-mine' : ''}${shown ? ' has-fill' : ''}`} ref={shown ? fill(shareOf(none.count, of)) : undefined} data-contest-none={shown && none.right ? 'right' : ''}>
+              <span className="ct-choice-text">{t('cogitaLearn.choice.none')}</span>
+              {shown && none.right && <span className="ct-choice-mark is-right" role="img" aria-label={t('contest.view.right')}><Icon name="check" /></span>}
+              {noneMine && !none.right && shown && <span className="ct-choice-mark is-wrong" role="img" aria-label={t('contest.view.yourWrong')}><Icon name="x" /></span>}
+              {noneMine && <span className="ct-choice-mine">{t('contest.view.yours')}</span>}
+              {shown && <Count count={none.count} of={of} />}
+            </div>
+          )}
         </div>
       );
     }
@@ -227,7 +240,7 @@ export function shownGiven(card: Card, given: unknown): string {
 
 /**
  * DIE FELDER AUF DEM GERÄT: groß, mit Form und Text, in der Folge der Leinwand. Eine Wahl und wahr/falsch gehen beim Antippen ab;
- * mehrere Wahl: antippen, dann „Senden".
+ * mehrere Wahl: antippen, dann „Senden". 2026-12-26 — dort auch „nichts davon": nimmt die Haken weg, und ein Haken nimmt es weg.
  */
 export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given: unknown) => void }) {
   const t = useT();
@@ -238,12 +251,12 @@ export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given
   const tap = (i: number) => {
     if (a.form === 'truefalse') onSubmit(i === 0);
     else if (a.form === 'one') onSubmit(i);
-    else setChosen((was) => { const next = new Set(was); if (next.has(i)) next.delete(i); else next.add(i); return next; });
+    else setChosen((was) => (was.has(i) ? new Set([...was].filter((x) => x !== i)) : i === NONE_OF_THESE ? new Set([i]) : new Set([...was, i].filter((x) => x !== NONE_OF_THESE))));
   };
   return (
     <div className="ct-answer" data-contest-buttons={options.length}>
       {many && <p className="ct-muted ct-many-hint">{t('contest.view.pickAll')}</p>}
-      <div className={`ct-choices is-device is-tap${options.length > 4 ? ' is-many' : ''}${longOptions(card) ? ' is-long' : ''}`}>
+      <div className={`ct-choices is-device is-tap${options.length > 4 ? ' is-many' : ''}${longOptions(card) ? ' is-long' : ''}`} role={many ? 'group' : undefined} aria-label={many ? t('cogitaLearn.choice.all') : undefined}>
         {options.map((i, at) => (
           <button key={i} type="button" className={`ct-choice is-c${at % 4}${chosen.has(i) ? ' is-on' : ''}`} aria-pressed={many ? chosen.has(i) : undefined} onClick={() => tap(i)} data-contest-option={i}>
             <Shape at={at} />
@@ -251,6 +264,12 @@ export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given
             {many && chosen.has(i) && <span className="ct-choice-mark"><Icon name="check" /></span>}
           </button>
         ))}
+        {many && (
+          <button type="button" className={`ct-choice is-none${chosen.has(NONE_OF_THESE) ? ' is-on' : ''}`} aria-pressed={chosen.has(NONE_OF_THESE)} onClick={() => tap(NONE_OF_THESE)} data-contest-none="">
+            <span className="ct-choice-text">{t('cogitaLearn.choice.none')}</span>
+            {chosen.has(NONE_OF_THESE) && <span className="ct-choice-mark"><Icon name="check" /></span>}
+          </button>
+        )}
       </div>
       {many && <button type="button" className="ct-send" disabled={chosen.size === 0} onClick={() => onSubmit([...chosen].sort((x, y) => x - y))} data-contest-send="">{t('contest.play.send')}</button>}
     </div>

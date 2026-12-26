@@ -10,9 +10,11 @@
  */
 
 import { useMemo } from 'react';
+import { t, useT } from '../../../core/i18n';
 
 import type { Card } from '../../cardBasics';
 import { readClassSession, readEpisode } from '../../layers/layers';
+import { storyFits, storyUse } from '../../story/storyMode';
 import { itemLinks } from '../../classSession/sessionModel';
 import { sessionWorldOf } from '../../classSession/sessionWorld';
 import type { CogitaLibrary } from '../../store';
@@ -20,6 +22,7 @@ import { readWorkspace } from '../../workspace/workspace';
 import { worldKitSource } from '../../../pages/motion/bench/worldKits';
 import { worldTags } from '../wmTags';
 import type { Lines, World } from '../wmTypes';
+import { crossText } from '../../worlds/outerRefs';
 import { rgInputOf, type RgMap } from './rgBuild';
 import type { ViewCheckInput } from './rgChecks';
 import { readMapHints, type MapHints } from './rgHints';
@@ -56,7 +59,7 @@ export interface MapData {
 }
 
 /** The layer data of a base (pure; the check calls it directly): the layer model input without learner state, the layers, names. */
-export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], hints: MapHints) {
+export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], hints: MapHints, teaching?: boolean) {
   const tower = (ref: string): string | null => {
     const r = ref.trim();
     const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? null : r;
@@ -65,7 +68,22 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
   /* 2026-12-24 (GUARDIANS-ORDER §7) — a single question an episode needs ("@question") → its entry id. */
   const refId = (ref: string): string => { const r = ref.trim(); return r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? r : r; };
   const docName = new Map<string, string>();
-  const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower, refId); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
+  /* 2026-12-26 (D6) — `teaching` given: only the stories of that mode are on the map (in teacher mode a lesson-only one says so in its
+     name); left out (the author's export): all of them. */
+  const hidden = new Set<string>();
+  const episodes = lib.docs('episode').flatMap((d) => {
+    try {
+      const read = readEpisode(d.id, d.data);
+      let ep = episodeIn(read, tower, refId);
+      if (teaching !== undefined) {
+        const use = storyUse(lib, read);
+        if (!storyFits(use, teaching)) hidden.add(ep.id);
+        else if (use === 'lesson') ep = { ...ep, name: `${ep.name} · ${t('cogitaEpisode.withTeacher.sign')}` };
+      }
+      docName.set(ep.id, ep.name);
+      return [ep];
+    } catch { return []; }
+  });
   /* 2026-12-23 (WORKSHEET's seam) — a worksheet that uses a kit of the world is written out with the world's kits (its tasks, its towers). */
   const kits = worldKitSource(lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Record<string, unknown> })));
   const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data, kits), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });
@@ -82,21 +100,23 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
   });
   const sourceInput: LayersInput = {
     hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
+    outerNeeds: (id) => (world.places.get(id)?.outer ?? []).map(crossText),
     episodes, labs, lessons
   };
   /* Round 4: lessons and episodes are one route kind in the view. */
-  const { input: layerInput, lessonIds } = routesInput(sourceInput);
+  const shownEpisodes = episodes.filter((e) => !hidden.has(e.id));
+  const { input: layerInput, lessonIds } = routesInput({ ...sourceInput, episodes: shownEpisodes });
   const layers = layersOf(layerInput);
   const names = new Map<string, LayerName>();
   for (const a of layers.anchors) names.set(a.id, { id: a.id, kind: a.kind, name: docName.get(a.id) ?? a.id });
-  return { stories: storyLines(lines, world), layerInput, sourceInput, lessonIds, leadBy, layers, episodeIns: new Map(episodes.map((e) => [e.id, e] as const)), names, docName, tags: worldTags(world) };
+  return { stories: storyLines(lines, world), layerInput, sourceInput, lessonIds, leadBy, layers, episodeIns: new Map(shownEpisodes.map((e) => [e.id, e] as const)), names, docName, tags: worldTags(world) };
 }
 
 /** Everything the view reads, at once (pure; for checks and static renders — the hook below memoizes the same steps). */
-export function mapDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[]): MapData {
+export function mapDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards: readonly Card[], teaching?: boolean): MapData {
   const rawHints = lib.settingsEntry()?.data.mapHints;
   const hints = readMapHints(rawHints);
-  const { docName, ...shown } = layerDataOf(lib, world, lines, cards, hints);
+  const { docName, ...shown } = layerDataOf(lib, world, lines, cards, hints, teaching);
   const partOf = (id: string): string | undefined => { const p = lib.entry(id)?.data._part; return typeof p === 'string' && p !== '' ? p : undefined; };
   const input = rgInputOf(world, partOf, hints);
   const island = islandOf(world, lines, input, islandAnchors(shown.layers));
@@ -104,16 +124,17 @@ export function mapDataOf(lib: CogitaLibrary, world: World, lines: Lines, cards:
   return { island, map: island.map, hints, ...shown, checkInput: { rawHints, areaTowers: areaTowersOf(input), label } };
 }
 
-export function useMapData(o: { readonly lib: CogitaLibrary; readonly world: World; readonly lines: Lines; readonly cards: readonly Card[] }): MapData | null {
-  const { lib, world, lines, cards } = o;
+export function useMapData(o: { readonly lib: CogitaLibrary; readonly world: World; readonly lines: Lines; readonly cards: readonly Card[]; readonly teaching?: boolean }): MapData | null {
+  const { lib, world, lines, cards, teaching } = o;
+  const { lang } = useT();
   const rev = lib.revision;
   const rawHints = lib.settingsEntry()?.data.mapHints;
   const hintsKey = JSON.stringify(rawHints ?? null);
   const hints = useMemo(() => readMapHints(rawHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A world that cannot be laid out gives null (the host says so and the list of places stays usable) — there is no other map to fall back to. */
   const rest = useMemo(() => {
-    try { return layerDataOf(lib, world, lines, cards, hints); } catch { return null; }
-  }, [world, lines, cards, hints, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+    try { return layerDataOf(lib, world, lines, cards, hints, teaching); } catch { return null; }
+  }, [world, lines, cards, hints, rev, teaching, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const built = useMemo(() => {
     if (rest === null) return null;
     try {

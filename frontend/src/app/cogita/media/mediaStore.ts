@@ -254,7 +254,7 @@ class MissingMedia extends Error {}
 
 const opened = new Map<string, Promise<OpenedMedia>>();
 
-const ownerOf = (lib: CogitaLibrary, media: MediaDoc): string => media.file?.library ?? lib.libraryId;
+const ownerOf = (lib: CogitaLibrary, media: MediaDoc): string => (media.file === undefined ? lib.libraryId : lib.fileOwner(media.file));
 
 async function cachedHead(libraryId: string, fileId: string): Promise<{ bytes: Uint8Array; epoch: number | null } | null> {
   if (typeof caches === 'undefined') return null;

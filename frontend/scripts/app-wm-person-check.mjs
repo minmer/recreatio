@@ -3,7 +3,8 @@
  * §7), on small invented worlds only.
  *   1. personNeedsOf: `needs` absent → the map's towers; `[]` → open to everybody (null); towers and questions split
  *   2. named questions: exactly these are asked (a question entry → its groups; a card key; a group), equivalent ones once
- *   3. answered elsewhere first (review, laboratory, an unfinished challenge, a covered question): no longer asked; stale again later
+ *   3. answered elsewhere first (review, laboratory, an unfinished challenge, a covered question): no longer asked; asked again when it
+ *      is forgotten (below 10 % knowness, 2026-12-26); an answer on the own path does not count here either
  *   4. a needed tower without named questions: its widest questions (most covers), at most WIDEST_MAX; a conquered tower nothing
  *   5. complete knowledge → a speech bubble at once; `needs: []` and a story already begun → a bubble; else a lock
  *   6. a conversation: answers via VIA.talk; a wrong one changes nothing, a right one is kept (asked no more), the lock turns into a
@@ -38,7 +39,7 @@ const MIN = 60_000, DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 27, 10);
 
 /** spec: [[id, needs, number of groups]] — groups g/<id>/<i>, one card each (c/<group>); question entries q/<group>. */
-function world(spec, { covers, questions } = {}) {
+function world(spec, { covers, questions, pathTargets } = {}) {
   const towers = [];
   const cardGroup = new Map();
   const questionGroups = new Map();
@@ -48,7 +49,7 @@ function world(spec, { covers, questions } = {}) {
     towers.push({ id, needs, groups });
   }
   for (const [q, gs] of Object.entries(questions ?? {})) questionGroups.set(q, gs);
-  return M.buildModelWorld({ towers, cardGroup, questionGroups, ...(covers ? { covers: new Map(Object.entries(covers)) } : {}) });
+  return M.buildModelWorld({ towers, cardGroup, questionGroups, ...(covers ? { covers: new Map(Object.entries(covers)) } : {}), ...(pathTargets ? { pathTargets: new Map(Object.entries(pathTargets)) } : {}) });
 }
 const ans = (g, at, c, via) => ({ key: `c/${g}`, group: g, at, correctness: c, ...(via === undefined ? {} : { via }) });
 const isTowerOf = (mw) => (id) => mw.towers.has(id);
@@ -65,19 +66,23 @@ const isTowerOf = (mw) => (id) => mw.towers.has(id);
 
 /* == 2./3. Named questions: exactly these, only what is not known ===================================================================== */
 {
-  const mw = world([['A', [], 4], ['B', ['A'], 3]], { covers: { 'g/B/0': ['g/A/0'] }, questions: { 'q/two': ['g/A/2', 'g/A/3'] } });
+  const mw = world([['A', [], 4], ['B', ['A'], 3]], { covers: { 'g/B/0': ['g/A/0'] }, questions: { 'q/two': ['g/A/2', 'g/A/3'] }, pathTargets: { 'flow-A': ['A'] } });
   const cw = M.challengeWorldOf(mw);
   const needs = { towers: [], questions: ['q/g/A/1', 'q/two', 'q/g/B/2'] };
   const fresh = M.buildModel(mw, [], T0);
   check('named questions: exactly these (a question with two groups asks both)', [...M.personAsks(cw, fresh, needs)].sort(), ['g/A/1', 'g/A/2', 'g/A/3', 'g/B/2']);
   const elsewhere = M.buildModel(mw, [ans('g/A/1', T0 - 2 * MIN, 1, 'rev-1'), ans('g/A/2', T0 - MIN, 1, 'worksheet:lab1'), ans('g/B/2', T0 - MIN, 0, 'rev-1')], T0);
   check('answered right elsewhere first (review, laboratory): no longer asked; a wrong one still is', [...M.personAsks(cw, elsewhere, needs)].sort(), ['g/A/3', 'g/B/2']);
-  const trial = M.buildModel(mw, [ans('g/A/3', T0 - MIN, 1, M.VIA.challenge('unfinished'))], T0);
-  check('an answer in an unfinished challenge (no mark: a trial) is known: not asked', M.personAsks(cw, trial, needs).includes('g/A/3'), false);
+  const unfinished = M.buildModel(mw, [ans('g/A/3', T0 - MIN, 1, M.VIA.challenge('unfinished'))], T0);
+  check('an answer in an unfinished challenge (no mark) is known: not asked', M.personAsks(cw, unfinished, needs).includes('g/A/3'), false);
   const covered = M.buildModel(mw, [ans('g/B/0', T0 - MIN, 1, 'rev-1')], T0);
   check('a covered question (B/0 covers A/0) is known: not asked', M.personAsks(cw, covered, { towers: [], questions: ['q/g/A/0'] }), []);
   const later = M.advance(mw, elsewhere, T0 + 30 * DAY);
-  check('knowledge that is no longer fresh is asked again', [...M.personAsks(cw, later, needs)].sort(), ['g/A/1', 'g/A/2', 'g/A/3', 'g/B/2']);
+  const own = M.buildModel(mw, [ans('g/A/1', T0 - MIN, 1, 'flow-A')], T0);
+  check('an answer on the own path is not known here: still asked', M.personAsks(cw, own, needs).includes('g/A/1'), true);
+  const nextDay = M.advance(mw, elsewhere, T0 + DAY);
+  check('… a day later still known (one right answer holds 27 h 45 min): the same as at once', [...M.personAsks(cw, nextDay, needs)].sort(), ['g/A/3', 'g/B/2']);
+  check('forgotten knowledge (below 10 %) is asked again', [...M.personAsks(cw, later, needs)].sort(), ['g/A/1', 'g/A/2', 'g/A/3', 'g/B/2']);
   const twins = world([['A', [], 3]], { covers: { 'g/A/0': ['g/A/1'], 'g/A/1': ['g/A/0'] } });
   check('two questions that cover each other (the same fact) are asked once', M.personAsks(M.challengeWorldOf(twins), M.buildModel(twins, [], T0), { towers: [], questions: ['q/g/A/0', 'q/g/A/1', 'q/g/A/2'] }), ['g/A/0', 'g/A/2']);
 }
@@ -123,7 +128,7 @@ const isTowerOf = (mw) => (id) => mw.towers.has(id);
   answers.push(ans('g/B/1', T0 + 2 * MIN, 1, via));
   const right = model(T0 + 2 * MIN + 1);
   check('a right answer is kept: it and what it covers are asked no more (leave and come back: the same)', M.personAsks(cw, right, needs), ['g/A/0']);
-  check('talk answers are ordinary answers (source helper)', right.groups.get('g/B/1').evidence?.source, 'helper');
+  check('talk answers are ordinary answers (source helper)', right.answers.get('g/B/1').map((a) => a.source), ['helper', 'helper']);
   answers.push(ans('g/A/0', T0 + 3 * MIN, 1, via));
   check('the last one answered: the lock turns into a speech bubble', M.storyTalk(cw, model(T0 + 3 * MIN + 1), needs), { talk: 'bubble', asks: [] });
 }

@@ -7,6 +7,9 @@
  *   Tree       a real layered layout: each task one layer below the deepest it needs, a line from every prerequisite
  *   Materials  the brief, the resources, the methods, the notebook, the deliverable — one opened at a time
  *
+ * 2026-12-26 (night order, part 2 point 16) — a done task shows its LEVEL (small steps; in words when unfolded) and can be done again on an
+ * empty bench, with what that gives now; every task done: the level of the laboratory on top.
+ *
  * The last rows: "Leave the laboratory" and "Full screen". On a bench of one task of its own the first row leads back to the shared one.
  */
 
@@ -14,6 +17,7 @@ import { useSyncExternalStore } from 'react';
 
 import { useT } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
+import { LevelMark } from '../../../../ui/LevelMark';
 import { canBrowserFull, toggleBrowserFull } from '../../../../ui/stage/stageStore';
 import { KitIcon } from './bits';
 import { taskLayers, tasksAfter, type PanelTask, type TaskPanelModel } from './taskModel';
@@ -49,8 +53,8 @@ export function TaskPanel({ model, view, unfold, material, onView, onUnfold, onM
       <div className="bn-tasks-body">
         {model.own != null && (
           <button type="button" className="bn-task-row is-own" onClick={model.own.back} data-bn-shared="">
-            <Icon name="prev" /><span className="bn-task-title">{t('bench.tasks.shared')}</span>
-            <span className="bn-task-kind">{t('bench.tasks.onOwn', { name: model.own.title })}</span>
+            <Icon name="prev" /><span className="bn-task-title">{t(model.own.workshop === true ? 'bench.again.toWorkshop' : 'bench.tasks.shared')}</span>
+            <span className="bn-task-kind">{t(model.own.again === true ? 'bench.again.now' : 'bench.tasks.onOwn', { name: model.own.title })}</span>
           </button>
         )}
         {view === 'list' && <ListView model={model} unfold={unfold} onUnfold={onUnfold} />}
@@ -75,7 +79,13 @@ export function TaskPanel({ model, view, unfold, material, onView, onUnfold, onM
 
 function StateMark({ task }: { readonly task: PanelTask }) {
   const t = useT();
-  if (task.state === 'done') return <span className="bn-task-state is-done"><Icon name="check" /><span className="bn-task-state-word">{t('bench.tasks.done')}</span></span>;
+  if (task.state === 'done') {
+    return (
+      <span className="bn-task-state is-done"><Icon name="check" /><span className="bn-task-state-word">{t('bench.tasks.done')}</span>
+        {task.level !== undefined && <LevelMark level={task.level} label={t(`bench.level.l${task.level}`)} />}
+      </span>
+    );
+  }
   if (task.state === 'locked') return <span className="bn-task-state is-locked"><Icon name="lock" /><span className="bn-task-state-word">{t('bench.tasks.locked')}</span></span>;
   const p = task.progress;
   if (p != null && p.ok > 0) return <span className="bn-task-state is-started" data-bn-started={`${p.ok}/${p.all}`}>{t('bench.tasks.started', { ok: p.ok, all: p.all })}</span>;
@@ -88,6 +98,7 @@ function ListView({ model, unfold, onUnfold }: { readonly model: TaskPanelModel;
   return (
     <>
       {(model.brief ?? '') !== '' && <p className="bn-brief" data-bn-brief="">{model.brief}</p>}
+      {model.lab !== undefined && <p className="bn-task-lab" data-bn-lab={model.lab}>{t('bench.level.lab')} <LevelMark level={model.lab} label={t(`bench.level.l${model.lab}`)} shown /></p>}
       {model.tasks.length === 0 && <p className="bn-tray-empty">{t('bench.tasks.none')}</p>}
       <ol className="bn-task-rows">
         {model.tasks.map((x, i) => {
@@ -126,12 +137,17 @@ function ListView({ model, unfold, onUnfold }: { readonly model: TaskPanelModel;
                   {before.length > 0 && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.before')}</span> {before.map((y) => y.title).join(' · ')}</p>}
                   {after.length > 0 && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.after')}</span> {after.map((y) => y.title).join(' · ')}</p>}
                   {x.state === 'done' && (x.result ?? '') !== '' && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.result')}</span> {x.result}</p>}
-                  {(a.show !== undefined || a.check !== undefined || a.answer !== undefined || a.empty !== undefined || a.help !== undefined) && (
+                  {x.state === 'done' && x.level !== undefined && (
+                    <p className="bn-task-level" data-bn-task-level={x.level}>{t('bench.again.reached')} <LevelMark level={x.level} label={t(`bench.level.l${x.level}`)} shown /></p>
+                  )}
+                  {a.again !== undefined && (x.again ?? '') !== '' && <p className="bn-task-near" data-bn-again-says="">{x.again} {t('bench.again.mistake')}</p>}
+                  {(a.again !== undefined || a.show !== undefined || a.check !== undefined || a.answer !== undefined || a.empty !== undefined || a.help !== undefined) && (
                     <div className="bn-task-acts">
                       {a.show !== undefined && <button type="button" className="bn-act is-main" onClick={a.show} data-bn-task-show={x.id}><Icon name="eye" />{t('bench.tasks.show')}</button>}
                       {a.answer !== undefined && <button type="button" className="bn-act is-main" onClick={a.answer} data-bn-task-answer={x.id}><Icon name="compose" />{t('bench.tasks.answer')}</button>}
                       {a.check !== undefined && <button type="button" className="bn-act" onClick={a.check} data-bn-task-check={x.id}><Icon name="check" />{t('bench.tasks.check')}</button>}
                       {a.help !== undefined && <button type="button" className="bn-act" onClick={a.help} data-bn-task-help={x.id}><Icon name="info" />{t('bench.help')}</button>}
+                      {a.again !== undefined && <button type="button" className="bn-act" onClick={a.again} data-bn-task-again={x.id}><Icon name="refresh" />{t('bench.again.go')}</button>}
                       {a.empty !== undefined && <button type="button" className="bn-act" onClick={a.empty} data-bn-task-empty={x.id}><Icon name="file" />{t('bench.tasks.empty')}</button>}
                     </div>
                   )}

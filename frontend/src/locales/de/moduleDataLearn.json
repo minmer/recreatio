@@ -56,7 +56,7 @@
     "searchPh": "In der Ansicht suchen…"
   },
   "viewPart": {
-    "use": "Eine gespeicherte Ansicht einer Wissensbasis (Lernen → Basis → Einträge → „Als Ansicht speichern“): gewählte Einträge — auch Predigten und Kommentare aus den Bibliotheken, die die Basis nutzt — als Tabelle, Baum mit Gruppen, Matrix (z. B. 20 Geheimnisse × 12 Zeiten; ein Feld öffnet seine Einträge), Lernkarte, Fortschrittskarte (Kacheln in der Farbe dessen, wie gut die besuchende Person jeden Eintrag kennt — ein Klick zeigt Text, Fragen und „Übe das“) oder Landschaft (vor der besuchenden Person ein Ring dessen, was sie jetzt lernen kann, weiter draußen Berge — je höher, desto mehr Schritte fehlen, dahinter ein Tal dessen, was sie kann; Klick: lesen, lernen, wiederholen, ein Ziel setzen); ein angeklickter Eintrag öffnet sich darunter (Kommentar, ganze Predigt), der Weg bleibt in der Adresse. „Lerne das“ fragt die gezeigten Einträge ab. Sichtbar für alle, die die Basis lesen dürfen.",
+    "use": "Eine gespeicherte Ansicht einer Wissensbasis (Wissen → Basis → Einträge → „Als Ansicht speichern“): gewählte Einträge — auch Predigten und Kommentare aus den Bibliotheken, die die Basis nutzt — als Tabelle, Baum mit Gruppen, Matrix (z. B. 20 Geheimnisse × 12 Zeiten; ein Feld öffnet seine Einträge), Lernkarte, Fortschrittskarte (Kacheln in der Farbe dessen, wie gut die besuchende Person jeden Eintrag kennt — ein Klick zeigt Text, Fragen und „Übe das“) oder Landschaft (vor der besuchenden Person ein Ring dessen, was sie jetzt lernen kann, weiter draußen Berge — je höher, desto mehr Schritte fehlen, dahinter ein Tal dessen, was sie kann; Klick: lesen, lernen, wiederholen, ein Ziel setzen); ein angeklickter Eintrag öffnet sich darunter (Kommentar, ganze Predigt), der Weg bleibt in der Adresse. „Lerne das“ fragt die gezeigten Einträge ab. Sichtbar für alle, die die Basis lesen dürfen.",
     "exTitle": "Geheimnisse und Zeiten",
     "exView": "<ansicht-id>",
     "titleHint": "leer: Name der Ansicht",
@@ -84,6 +84,8 @@
     "missPrompt": "Gib die Frage ein.",
     "missOptions": "Füge mindestens zwei Möglichkeiten hinzu.",
     "missCorrect": "Markiere, welche Möglichkeit richtig ist.",
+    "missCorrectMany": "Markiere die richtigen Möglichkeiten — oder sage, dass keine davon richtig ist.",
+    "noneRight": "Keine davon ist richtig",
     "missValue": "Wähle, ob der Satz wahr ist.",
     "missBack": "Gib ein, was auf der Rückseite steht.",
     "missAnswer": "Gib die richtige Antwort ein.",
@@ -111,7 +113,7 @@
     "sForm": "\"one\" — eine von mehreren, \"many\" — mehrere, \"truefalse\", \"text\", \"number\", \"flash\" — Lernkarte",
     "sPrompt": "der Text der Frage (bei einer Lernkarte: die Vorderseite)",
     "sOptions": "Möglichkeiten, jede in einer eigenen Zeile (one, many)",
-    "sCorrect": "Nummern der richtigen Möglichkeiten ab 0, mit Komma getrennt, z. B. \"1\" oder \"0,2\"",
+    "sCorrect": "Nummern der richtigen Möglichkeiten ab 0, mit Komma getrennt, z. B. \"1\" oder \"0,2\"; many: \"none\", wenn keine davon richtig ist",
     "sAnswers": "richtige Antworten, jede in einer eigenen Zeile (text, number); die Rückseite (flash)",
     "sValue": "\"tak\" (ja) oder \"nie\" (nein) — ob der Satz wahr ist (truefalse)",
     "sExplain": "Erklärung, die nach der Antwort gezeigt wird",

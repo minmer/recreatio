@@ -1,8 +1,8 @@
 /**
  * 2026-12-13 — DIE BÜHNE EINER GESCHICHTE IM ABLAUF-SPIELER (documentation/cogita-stories/SPEC.md §2–§4, DESIGN.md §2.7, Paket P2).
  * <code>
- *   Kopf        wer spricht ("speaker": Name und Bild — "image" seiner Daten als Medium, sonst sein erstes Bildfeld)
- *   Bild        "image" + "alt" (ein Medium; `MediaImage`), Film "video" (der Medienspieler)
+ *   Bild        "image" + "alt" (ein Medium; `MediaImage`), Film "video" (der Medienspieler). 2026-12-26 (owner) — no line says who
+ *               speaks any more: the text says it ("Anna: …"); "speaker" on a step is still read, kept and exported, only not shown
  *   Leiste      2026-12-24 (owner) — only when the story has something to hear: ❚❚/▶, −10 s, the time and the speed (per device, every
  *               clip of the story, pitch kept). No "Czytaj | Słuchaj" any more; a story without sound shows none of it
  *   Hören       a story with sound plays: each step's clip (its "audio" or its piece of the one long recording), then on by itself; a
@@ -11,6 +11,8 @@
  *               `OVERLAP` (0.4 s since 2026-12-25, owner; 1 s before) before the end of the clip and its narration starts in the same moment, the old one ringing out under it
  *               (`storySound.ts`); the next file already lies ready (opened and buffered while this one plays, the one after it opened)
  *   Halten      ❚❚ is reading in silence: nothing plays or turns by itself until ▶ (or a tap on a sentence) — also on the next pages
+ *   Ein Ort     2026-12-26 — a place name was tapped (`ui/geo/PlaceLink.tsx`): sound, music and the turning of the page stop, and go on from the
+ *               same second when the map closes (what stood still stays still)
  *   Musik       läuft über die Schritte ("music" … "music": null), leiser unter der Erzählung (der Ton macht es), Schalter je Gerät („Aa")
  *   Odcinek     `story.paused` hält alles an, `story.second` beginnt den ersten Schritt dort, `onSecond` nach aussen; `story.mode` and
  *               `onMode` are no longer used (there is no mode to choose)
@@ -27,9 +29,8 @@ import { readEpisode, type Episode, type MediaDoc } from '../layers/layers';
 import { MediaImage, showableImage } from '../media/MediaImage';
 import type { StepScene } from '../lesson/lessonStep';
 import { MediaPlayer, useMediaAccess } from '../media/MediaPlayer';
-import type { PublicEntity } from '../publish';
 import type { CogitaLibrary } from '../store';
-import { MediaView } from '../ui';
+import { onPlaceOpen } from '../../ui/geo/placePause';
 import { Icon } from '../../ui/icons';
 import { Switch } from '../../ui/Switch';
 import { Karaoke, createStageClock, useStageTime, type StageClock } from './Karaoke';
@@ -71,8 +72,6 @@ export interface StageInput {
   readonly holds?: boolean;
   /** Weiter über diesen Ausgang (der Spieler: `go`). */
   readonly onAdvance: (exit: string) => void;
-  /** Ein Eintrag zum Zeigen (Kennung oder "@name"). */
-  readonly entity: (ref: string) => PublicEntity | null;
   /** Für den Sperrbildschirm (der Name des Odcinek oder der Erzählung). */
   readonly title: string;
 }
@@ -91,7 +90,7 @@ export interface Stage {
   readonly notes: ReactNode;
   /** In wie vielen Sekunden es von selbst weitergeht (solange der Ausschnitt spielt) — `null`: gar nicht. */
   readonly countdown: ((say: (seconds: number) => ReactNode) => ReactNode) | null;
-  /** Sprecher, Bild und Film des Schrittes — `null`: nichts davon. */
+  /** Bild und Film des Schrittes — `null`: nichts davon. */
   readonly top: ReactNode;
   /** Der Text einer Folie zum Mitlesen (`null`: keine Spannen passen — der Spieler zeigt ihn wie bisher). */
   readonly karaoke: (text: string) => ReactNode | null;
@@ -129,7 +128,10 @@ export function useStoryStage(input: StageInput): Stage {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [silent, setSilent] = useState(false);
   const clock = useRef<StageClock>(createStageClock()).current;
-  const paused = story?.paused === true;
+  /** 2026-12-26 — the map of a place lies over the story: everything waits. */
+  const [covered, setCovered] = useState(false);
+  useEffect(() => onPlaceOpen(() => { setCovered(true); return () => setCovered(false); }), []);
+  const paused = story?.paused === true || covered;
 
   /* Der Ton und was er gerade trägt — Rückrufe lesen immer das Neueste (`now`). */
   const audio = useRef<StorySound | null>(null);
@@ -138,6 +140,9 @@ export function useStoryStage(input: StageInput): Stage {
   const endedOn = useRef<string | null>(null);
   const pending = useRef<{ key: string; second: number }>({ key: '', second: 0 });
   const timer = useRef<number | null>(null);
+  /** The page that turns by itself after a wait — a pause keeps what is left of the wait (`left`), so that it still turns afterwards. */
+  const turning = useRef<{ readonly key: string; readonly exit: string; readonly until: number } | null>(null);
+  const waits = useRef<{ readonly key: string; readonly exit: string; readonly left: number } | null>(null);
   /** The step whose clip turned the page (`OVERLAP` before its end): its narration rings out under the next one. */
   const turnedFrom = useRef<string | null>(null);
   /** The step shown last — the next one joins only if the page was turned from it. */
@@ -150,7 +155,23 @@ export function useStoryStage(input: StageInput): Stage {
   /** Listening now (not held by the learner, no checkpoint over the player, not looking at an earlier step). */
   const listening = (n = now.current): boolean => !n.held && !n.paused && !n.input.viewingPast;
 
-  const clearTimer = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } };
+  const clearTimer = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } turning.current = null; waits.current = null; };
+  /** Turn the page of this step after `delay` ms (if the story still listens then). */
+  const turnAfter = (key: string, exit: string, delay: number) => {
+    clearTimer();
+    turning.current = { key, exit, until: performance.now() + delay };
+    timer.current = window.setTimeout(() => {
+      clearTimer();
+      const m = now.current;
+      if (m.input.stepKey === key && listening(m) && m.input.holds !== true) m.input.onAdvance(exit);
+    }, delay);
+  };
+  /** Stop the wait, keep its rest. */
+  const holdTurn = () => {
+    const turn = turning.current;
+    clearTimer();
+    if (turn !== null) waits.current = { key: turn.key, exit: turn.exit, left: Math.max(0, turn.until - performance.now()) };
+  };
   const ensure = (): StorySound | null => {
     if (audio.current !== null) return audio.current;
     if (lib === null || unavailable.current || !active) return null;
@@ -184,16 +205,12 @@ export function useStoryStage(input: StageInput): Stage {
           if (act.kind !== 'advance') return;
           /* A clip too short to turn early: the next page at once; before the end of the story (nothing shown follows) the pause. */
           const delay = turnsEarly(n.input.flow.graph, n.input.node.id, act.exit) ? 0 : act.delay;
-          clearTimer();
-          timer.current = window.setTimeout(() => {
-            timer.current = null;
-            const m = now.current;
-            if (m.input.stepKey === key && listening(m) && m.input.holds !== true) m.input.onAdvance(act.exit);
-          }, delay);
+          turnAfter(key, act.exit, delay);
         },
         /* Eine fehlende Datei (S15: noch nicht angehängt) ist kein Fehler — nur eine unlesbare oder ein verweigertes Spielen. */
         onError: (reason) => { if (reason !== 'missing') setProblem(reason); },
-        onPlaying: (p) => setPlaying(p)
+        /* 2026-12-26 — it is heard: the note "tap to listen" is over (it used to stay until the next step). */
+        onPlaying: (p) => { setPlaying(p); if (p) setProblem((was) => (was === 'blocked' ? null : was)); }
       }, {}, { lead: OVERLAP });
       a.setRate(now.current.speed);
       a.setMusicOn(now.current.musicOn);
@@ -245,8 +262,7 @@ export function useStoryStage(input: StageInput): Stage {
     walked.current = { flow: flow.id, length: visited.length };
     const tune = musicNow.current === null || lib === null ? null : mediaDocOf(lib, musicNow.current);
     void a.music(hasFile(tune) ? tune : null).catch(noop);
-    const speaker = sound?.media.speaker === undefined ? undefined : input.entity(sound.media.speaker)?.label;
-    a.metadata({ title: episode?.name || input.title, ...(speaker === undefined ? {} : { artist: speaker }) });
+    a.metadata({ title: episode?.name || input.title });
     const doc = sound?.clip == null || lib === null ? null : mediaDocOf(lib, sound.clip.media);
     /* Die Sekunde des Odcinek gilt, solange der Lernende noch nichts getan hat (P3: sie kann sich einmal ändern, wenn er spät lädt). */
     const resume = input.resumable && story?.second !== undefined ? { step: node.id, second: story.second } : null;
@@ -292,13 +308,19 @@ export function useStoryStage(input: StageInput): Stage {
 
   /* Ein Haltepunkt liegt darüber: alles hält an — danach weiter, wie es war (still, wenn der Lernende hält). */
   const firstPause = useRef(true);
+  /** 2026-12-26 — the sound had not been allowed to begin when a place was opened: it does not begin by closing it. */
+  const refused = useRef(false);
   useEffect(() => {
     if (firstPause.current) { firstPause.current = false; return; }
+    if (paused) { holdTurn(); refused.current = covered && problem === 'blocked'; }
     const a = audio.current;
     if (a === null) return;
     /* `pause()` hält Erzählung und Musik an, `resume()` setzt beide fort. */
-    if (paused) { clearTimer(); turnedFrom.current = null; a.pause(); return; }
-    if (held) return;
+    if (paused) { turnedFrom.current = null; a.pause(); return; }
+    if (held || refused.current) return;
+    /* What was left of the wait before the page turns (the clip or the film was over already). */
+    const rest = waits.current;
+    if (rest !== null && rest.key === stepKey) turnAfter(rest.key, rest.exit, rest.left);
     if (sound !== null && sound.clip !== null && !input.viewingPast && loaded.current !== stepKey && endedOn.current !== stepKey) {
       playStep(pending.current.key === stepKey ? pending.current.second : 0);
       return;
@@ -362,12 +384,7 @@ export function useStoryStage(input: StageInput): Stage {
     if (n.input.node === undefined || n.sound === null || !listening(n) || n.input.holds === true) return;
     const act = videoEndAction(n.input.node, n.sound, true, 'listen', n.pause);
     if (act.kind !== 'advance') return;
-    clearTimer();
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      const m = now.current;
-      if (m.input.stepKey === key && listening(m)) m.input.onAdvance(act.exit);
-    }, act.delay);
+    turnAfter(key, act.exit, act.delay);
   };
 
   const clip = sound?.clip ?? null;
@@ -408,7 +425,7 @@ export function useStoryStage(input: StageInput): Stage {
     </div>
   );
 
-  const top = node === undefined || sound === null ? null : <StageTop media={sound.media} lib={lib} entity={input.entity} look={look} title={input.title} stepKey={stepKey} autoPlay={videoGoesOn && !paused && !input.viewingPast} onVideoEnded={onVideoEnded} />;
+  const top = node === undefined || sound === null ? null : <StageTop media={sound.media} lib={lib} title={input.title} stepKey={stepKey} autoPlay={videoGoesOn && story?.paused !== true && !input.viewingPast} onVideoEnded={onVideoEnded} />;
 
   const karaoke = (text: string): ReactNode | null => {
     if (sound === null || sound.sync.length === 0) return null;
@@ -423,13 +440,11 @@ export function useStoryStage(input: StageInput): Stage {
   const countdown = goesOn === null || goesOn.kind !== 'advance' || length === null || node === undefined ? null
     : ((early) => (say: (seconds: number) => ReactNode) => <StageCountdown clock={clock} liveKey={stepKey} left={(second) => secondsToNext(length, second, speed, early, OVERLAP, pause)} say={say} />)(turnsEarly(flow.graph, node.id, goesOn.exit));
 
-  /* Für die Klasse einer Stunde: geht es nach dem Gesprochenen (oder dem Film) von selbst weiter — und wer spricht, welches Bild. */
+  /* Für die Klasse einer Stunde: geht es nach dem Gesprochenen (oder dem Film) von selbst weiter — und welches Bild. */
   const narrates = active && input.holds !== true && !paused && !held && node !== undefined && (videoGoesOn || (canHear && problem === null && sound !== null && listenAction(sound, 'clipEnded', 'listen', pause).kind === 'advance'));
   const sceneImage = sound?.media.image === undefined || lib === null ? null : mediaDocOf(lib, sound.media.image);
-  const speakerName = sound?.media.speaker === undefined ? undefined : input.entity(sound.media.speaker)?.label;
   const scene: StepScene = {
-    ...(speakerName === undefined ? {} : { speaker: speakerName }),
-    ...(showableImage(sceneImage) && lib !== null ? { image: { ...sceneImage, file: { ...sceneImage.file, library: sceneImage.file.library ?? lib.libraryId } } } : {}),
+    ...(showableImage(sceneImage) && lib !== null ? { image: { ...sceneImage, file: { ...sceneImage.file, library: lib.fileOwner(sceneImage.file) } } } : {}),
     ...((sound?.media.alt ?? '').trim() === '' ? {} : { alt: sound!.media.alt!.trim() })
   };
 
@@ -451,8 +466,8 @@ function StageTimeLabel({ clock, liveKey }: { readonly clock: StageClock; readon
   return <span className="cg-muted cg-stage-time" data-story-second={s}>{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>;
 }
 
-/** Wer spricht, das Bild und der Film eines Schrittes. */
-function StageTop({ media, lib, entity, look, title, stepKey, autoPlay, onVideoEnded }: {
+/** Das Bild und der Film eines Schrittes. */
+function StageTop({ media, lib, title, stepKey, autoPlay, onVideoEnded }: {
   readonly media: StepSound['media'];
   /** P7 — der Besuch des Schrittes (ein neuer Besuch: der Film von vorn). */
   readonly stepKey: string;
@@ -461,16 +476,8 @@ function StageTop({ media, lib, entity, look, title, stepKey, autoPlay, onVideoE
   /** … und sein Ende geht weiter (die Bühne entscheidet). */
   readonly onVideoEnded: () => void;
   readonly lib: CogitaLibrary | null;
-  readonly entity: (ref: string) => PublicEntity | null;
-  readonly look: ReturnType<typeof lookupOfLib> | null;
   readonly title: string;
 }) {
-  const who = media.speaker === undefined ? null : entity(media.speaker);
-  const raw = media.speaker === undefined || look === null ? undefined : look.entity(media.speaker);
-  const portraitRef = raw === undefined || typeof raw.data.image !== 'string' ? '' : raw.data.image.trim();
-  const portraitFound = portraitRef === '' || lib === null ? null : mediaDocOf(lib, portraitRef);
-  const portraitDoc = showableImage(portraitFound) ? portraitFound : null;
-  const portraitField = who?.media.find((m) => m.type === 'image');
   const videoFound = media.video === undefined || lib === null ? null : mediaDocOf(lib, media.video);
   /* S15 — ein Film ohne Datei: nichts (kein leerer Spieler). */
   const video = hasFile(videoFound) ? videoFound : null;
@@ -478,18 +485,9 @@ function StageTop({ media, lib, entity, look, title, stepKey, autoPlay, onVideoE
   const alt = (media.alt ?? '').trim();
   /* Ein Bild ohne Datei: sein alt an seiner Stelle — ohne alt nichts. */
   const image = media.image !== undefined && (showableImage(imageFound) || alt !== '');
-  if (who === null && !image && video === null) return null;
-  const name = who?.label ?? '';
+  if (!image && video === null) return null;
   return (
     <div className="cg-stage-top" data-story-top="">
-      {who !== null && (
-        <div className="cg-stage-speaker" data-story-speaker={who.id}>
-          <span className="cg-stage-face" aria-hidden={portraitDoc === null}>
-            {portraitDoc !== null ? <MediaImage media={portraitDoc} alt={name} zoom /> : portraitField !== undefined ? <MediaView media={portraitField} /> : name.slice(0, 1)}
-          </span>
-          <strong className="cg-stage-name">{name}</strong>
-        </div>
-      )}
       {image && (
         <figure className="cg-stage-figure" data-story-image={media.image}>
           <MediaImage media={imageFound} alt={alt} className="cg-stage-image" zoom />
@@ -497,7 +495,7 @@ function StageTop({ media, lib, entity, look, title, stepKey, autoPlay, onVideoE
       )}
       {video !== null && (
         <div className="cg-stage-video" data-story-video={video.id} key={stepKey}>
-          <MediaPlayer media={video} kind="video" onTime={noop} onEnded={onVideoEnded} title={title} autoPlay={autoPlay} {...(name === '' ? {} : { artist: name })} />
+          <MediaPlayer media={video} kind="video" onTime={noop} onEnded={onVideoEnded} title={title} autoPlay={autoPlay} />
         </div>
       )}
     </div>

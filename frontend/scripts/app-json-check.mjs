@@ -79,11 +79,14 @@ function pathsOf(value, prefix = '', out = new Set()) {
 
 const top = (path) => path.split(/[.[]/)[0];
 
+/** 2026-12-26 — keys written INSTEAD of the example's content: a generated board (`scene`) stands in place of a drawing. */
+const INSTEAD = { animation: ['scene'] };
+
 function documented(label, example, keys) {
   const paths = pathsOf(example);
   for (const path of paths) assert.ok(keys[path] !== undefined, `${label}: "${path}" is in the example but not described`);
   const tops = new Set([...paths].map(top));
-  for (const key of Object.keys(keys)) assert.ok(tops.has(top(key)), `${label}: "${key}" is described but not in the example`);
+  for (const key of Object.keys(keys)) assert.ok(tops.has(top(key)) || (INSTEAD[label] ?? []).includes(top(key)), `${label}: "${key}" is described but not in the example`);
   for (const [key, says] of Object.entries(keys)) assert.ok(typeof says === 'string' && says.trim().length > 3, `${label}: "${key}" has a real sentence`);
 }
 

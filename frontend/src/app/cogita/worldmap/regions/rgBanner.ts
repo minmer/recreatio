@@ -48,11 +48,11 @@ export function drawBanner(ctx: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 /*
-  The banner as a SPRITE: drawn once per look (light, quiet, tone in BANNER_TONES steps — the colour's own steps —, pole in half px, the
+  The banner as a SPRITE: drawn once per look (light, quiet, tone in BANNER_TONES parts — under half a degree of hue —, pole in half px, the
   canvas's scale) into a small canvas, then one drawImage per banner. Measured: the vector banner costs ~0.04 ms, so a map of 200
   conquered towers would pay ~8 ms a frame; the sprite costs a copy. At most SPRITE_MAX kept (the oldest goes first).
 */
-const BANNER_TONES = 63, SPRITE_MAX = 192, PAD = 4;
+const BANNER_TONES = 250, SPRITE_MAX = 512, PAD = 4;
 type Sprite = { readonly c: HTMLCanvasElement | OffscreenCanvas; readonly ox: number; readonly oy: number; readonly w: number; readonly h: number };
 const SPRITES = new Map<string, Sprite>();
 

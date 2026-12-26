@@ -11,6 +11,7 @@ import { RevisionRun, type RunSource } from './RevisionRun';
 import { storyRoute } from './storyLock';
 import { keepStoryGoal } from './storyGoal';
 import type { CogitaLibrary } from './store';
+import { OuterNeeds } from './worldmap/OuterNeeds';
 
 /**
  * 2026-11-08 — „POKAŻ DROGĘ": der Weg zu einem gesperrten Ziel, Schritt für Schritt mit seiner Sperre; nach jedem
@@ -88,7 +89,8 @@ export function StoryRoute({ target, startAsGoal = false, lib, cards, learner, W
         {route.map((step) => {
           const missing = step.lock.missing;
           const weak = step.lock.weak;
-          const ready = missing.length === 0 && weak.length === 0;
+          const outer = step.lock.outer ?? [];
+          const ready = missing.length === 0 && weak.length === 0 && outer.length === 0;
           const own = cardsAbout(cards, step.id).filter((c) => !learner.progress.suspended.has(c.key));
           return <li key={step.id} data-story-route-step={step.id} className={step.id === target ? 'is-target' : ''}>
             <div className="cg-flow-next-copy">
@@ -96,6 +98,7 @@ export function StoryRoute({ target, startAsGoal = false, lib, cards, learner, W
               <span className="cg-muted">{step.learned && weak.length === 0 ? `✓ ${W.nextDone}` : ready ? W.nextReady : W.nextNotYet}</span>
               {missing.length > 0 && <span>{W.needsFirst(missing.map(name).join(', '))}</span>}
               {weak.length > 0 && <span>{W.dueFirst((step.lock.due ?? []).map(name).join(', '))}</span>}
+              {outer.length > 0 && <OuterNeeds refs={outer} learner={learner} by={step.id} back={window.location.hash} />}
             </div>
             {missing.length === 0 && weak.length > 0 ? <button type="button" className="wk-btn wk-btn-line" onClick={() => practice(step.id, weak)} data-story-route-review={step.id}>{W.reviewFirst(weak.length)}</button>
               : ready && (step.story !== undefined || own.length > 0) ? <button type="button" className={`wk-btn${step.id === target ? '' : ' wk-btn-line'}`} data-story-route-open={step.id}

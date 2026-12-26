@@ -956,7 +956,7 @@ for (const n of [250, 600]) {
   const nameOf = (id) => world.entries.get(id)?.label ?? id;
   const html = (initial, mapCheck = false) => M.renderToStaticMarkup(M.createElement(M.MapView, {
     data, world, lines, state, t: M.t, nameOf, lineColour: new Map(), pillarWidth: 1, heightScale: 1, buttons: () => [], canLearn: true,
-    act: { review: () => undefined }, explore: () => undefined, goal: null, levels: 3, mapCheck, under: null, initial, teacher: true,
+    act: { review: () => undefined }, goal: null, levels: 3, mapCheck, under: null, initial, teacher: true,
     routeLink: (to, id, lesson) => (lesson ? (to === 'self' ? `#/zajecia/${id}/sam` : `#/zajecia/${id}`) : to === 'self' ? `#/odcinki/${id}` : null)
   }));
   const story = data.layers.stories.find((s) => !data.lessonIds.has(s.id)), lab = data.layers.labs[0], les = data.layers.stories.find((s) => data.lessonIds.has(s.id));

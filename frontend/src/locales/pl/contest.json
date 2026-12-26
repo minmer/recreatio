@@ -414,7 +414,7 @@
       "many": "i {count} innych odpowiedzi",
       "other": "i {count} innej odpowiedzi"
     },
-    "pickAll": "Zaznacz wszystkie dobre, potem wyślij.",
+    "pickAll": "Zaznacz wszystkie dobre — albo „Żadna z tych odpowiedzi” — i wyślij.",
     "yourAnswer": "Twoja odpowiedź"
   },
   "pause": {

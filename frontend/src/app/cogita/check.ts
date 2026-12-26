@@ -627,16 +627,28 @@ export function checkOne(correct: number, given: number | null | undefined): Out
   return { correct: ok, correctness: ok ? 1 : 0, answered: true };
 }
 
+/**
+ * 2026-12-26 — „NICHTS DAVON" bei „Kilka z kilku": eine eigene Antwort (ihr eigener Knopf, er nimmt die Haken weg). Gegeben wird die
+ * Liste mit dieser einen Stelle, die es in keiner Karte gibt (`[-1]`, so auch gespeichert und in Sitzungen und Zawody geschickt).
+ * Die LEERE Liste (`[]`, auch jede früher gespeicherte) heisst weiter: nicht geantwortet.
+ */
+export const NONE_OF_THESE = -1;
+
+/** Wurde „Nichts davon" gewählt? Mit einem Haken daneben gelten die Haken. */
+export const choseNone = (given: unknown): boolean => Array.isArray(given) && given.length > 0 && given.every((g) => g === NONE_OF_THESE);
+
 /** Mehrere Wahlen: getroffen durch alles, was hätte gewählt werden können — wie im Altbestand. */
 /**
  * „Kilka z kilku". 2026-11-01 — mit `count` (wie viele Sätze dastehen) zählt JEDER SATZ FÜR SICH: richtig, wenn er
  * angekreuzt ist und es sein soll, oder frei bleibt und es soll; die Richtigkeit ist der Durchschnitt der Sätze. Ohne
  * `count` wie früher: Treffer ÷ max(gewollt, gegeben).
+ * 2026-12-26 — alle, einige oder keine können richtig sein. „Nichts davon" sagt von jedem Satz, dass er nicht stimmt: richtig, wenn
+ * keiner richtig ist (`correct` leer); sonst falsch, und die übersehenen fehlen im Durchschnitt.
  */
 export function checkMany(correct: readonly number[], given: readonly number[], count?: number): Outcome {
   const want = new Set(correct);
-  const got = new Set(given);
-  if (got.size === 0) return NOTHING;
+  const got = new Set(given.filter((g) => g !== NONE_OF_THESE));
+  if (got.size === 0 && !choseNone(given)) return NOTHING;
   const hits = [...got].filter((g) => want.has(g)).length;
   const ok = hits === want.size && got.size === want.size;
   if (ok) return { correct: true, correctness: 1, answered: true };

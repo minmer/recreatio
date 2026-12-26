@@ -12,7 +12,7 @@
     },
     "classInTower": {
       "message": "{name} to pytanie dla klasy (tylko do lekcji albo zadane jako przewidywanie), ale stoi w wieży {tower}.",
-      "fix": "Usuń jego „about” i nadaj mu \"use\": \"lesson\": głosowanie klasy należy do ścieżek lekcji, nigdy do wieży — wieża trzyma to, na co każdy uczący się odpowiada sam."
+      "fix": "Usuń jego „about” i nadaj mu \"use\": \"lesson\": głosowanie klasy należy do lekcji (opowieści z nauczycielem), nigdy do wieży — wieża trzyma to, na co każdy uczący się odpowiada sam."
     },
     "untaught": {
       "message": "{name}: żaden slajd nie uczy jego wieży {tower} ani wieży, której ona wymaga.",
@@ -38,16 +38,30 @@
     },
     "noPath": {
       "message": "Wieża {name}: jej pytania ({count}) nie stoją na żadnej ścieżce wyjaśniającej tego świata — nic ich nie uczy.",
-      "fix": "Poprowadź ścieżkę przez wieżę (krok show, potem pytanie) albo dodaj pytaniom slajd wyjaśniający z „explain”."
+      "fix": "Poprowadź do wieży własną ścieżkę (slajdy wyjaśniające, potem pytanie, które je łączy) albo dodaj jej pytaniom slajd wyjaśniający w \"explain\". Lekcja nie jest taką ścieżką: kto uczy się sam, nigdy jej nie widzi."
     },
     "noCovers": {
       "message": {
-        "one": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytanie): wyzwanie zada każde.",
-        "few": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): wyzwanie zada każde z nich.",
-        "many": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytań): wyzwanie zada każde z nich.",
-        "other": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): wyzwanie zada każde z nich."
+        "one": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytanie): na arenie pada każde.",
+        "few": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): na arenie pada każde z nich.",
+        "many": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytań): na arenie pada każde z nich.",
+        "other": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): na arenie pada każde z nich."
       },
       "fix": "Gdzie poprawna odpowiedź na pytanie naprawdę zawiera łatwiejsze, dodaj mu \"covers\": [\"@łatwiejsze pytanie\"] — kto to wie, przejdzie szybciej (guide-parts)."
+    },
+    "centre": {
+      "message": "{name}: poprawna możliwość {option} ma więcej części wspólnych z innymi niż każda błędna — {list}. Wystarczy policzyć, żeby ją znaleźć.",
+      "part": "{part} także w {count}",
+      "fix": "Pytaj o jedną rzecz: zostaw w możliwościach tylko jedną część, a resztę przenieś do treści pytania albo do wyjaśnienia, albo zadaj dwa pytania. Jeśli części należą do siebie, niech błędne możliwości powtarzają się nawzajem tak często, jak powtarzają poprawną. Liczbę lepiej wpisać („number”); w wyborze każda błędna liczba pochodzi z osobnego, prawdziwego błędu."
+    },
+    "foreignFields": {
+      "message": {
+        "one": "{name} ma formę „{form}”, ale wciąż niesie pole innej formy: {list}.",
+        "few": "{name} ma formę „{form}”, ale wciąż niesie pola innej formy: {list}.",
+        "many": "{name} ma formę „{form}”, ale wciąż niesie pola innej formy: {list}.",
+        "other": "{name} ma formę „{form}”, ale wciąż niesie pola innej formy: {list}."
+      },
+      "fix": "Import tylko dodaje, więc pola dawnej formy zostają we wpisie. Usuń je w następnym imporcie przez null: {list}. Jeśli błędna jest sama forma, popraw „form”."
     }
   },
   "tower": {
@@ -72,8 +86,12 @@
       "fix": "Aplikacja tasuje odpowiedzi przy pokazywaniu (uczący się nie widzą tej kolejności), ale zapisana kolejność zdradza nawyk autora i to ją czytają eksporty, wydruki i inne narzędzia. Zapisuj poprawną odpowiedź na różnych miejscach — żadne miejsce ponad 45 %."
     },
     "longConquest": {
-      "message": "Wieża {name}: jedno podejście zadaje {count} pytań ({cards} kart) — więcej niż około {max} zniechęca uczących się.",
-      "fix": "Warianty jednego kroku (drugie pytanie po błędzie, pytania zapasowe) umieść w jednej \"group\": podejście zadaje jedno pytanie z każdej grupy. Celuj w najwyżej około {max} grup na wieżę."
+      "message": "Wieża {name}: kto chce ją zdobyć, odpowiada w jednej rundzie na {count} pytań ({cards} kart) — więcej niż około {max} grup pytań zniechęca.",
+      "fix": "Pytania, które pytają o to samo inaczej, umieść w jednej \"group\": runda zadaje jedno pytanie z każdej grupy. Wieża ma około 8 do {max} grup; jeśli zostaje więcej, podziel ją na dwie wieże."
+    },
+    "sameCount": {
+      "message": "Wieża {name}: w {count} z {total} pytań z kilkoma poprawnymi możliwościami poprawnych jest dokładnie {right} — kto to zauważy, nie musi już myśleć.",
+      "fix": "Zmieniaj tę liczbę bez wzoru, od żadnej do wszystkich: dozwolone jest też \"correct\": [] (uczący się odpowiada „Żadna z tych odpowiedzi”). Z \"show\" aplikacja za każdym razem wybiera inne zdania i liczba zmienia się sama."
     }
   },
   "slide": {
@@ -85,19 +103,19 @@
   "path": {
     "severalTowers": {
       "message": "Ścieżka {name} prowadzi przez {count} wieże ({list}) — ścieżka prowadzi do jednej wieży.",
-      "fix": "Podziel ją na ścieżkę na wieżę albo zakończ ją rozwidleniem zewnętrznym, którego gałęzie prowadzą do wież."
+      "fix": "Podziel ją na ścieżkę na wieżę albo zakończ ją rozwidleniem zewnętrznym, którego gałęzie prowadzą do wież. To, co opowiada przez kilka wież, jest opowieścią (odcinkiem)."
     },
     "slidesInRow": {
-      "message": "Ścieżka {name}: {count} slajdów z rzędu przy {step} (najwyżej {max}).",
-      "fix": "Najwyżej {max} slajdy z rzędu: po jednym–dwóch slajdach pytanie dokładnie o nie."
+      "message": "Ścieżka {name}: przy {step} kolejno {count} slajdów — przyjrzyj się rytmowi.",
+      "fix": "Wskazówka, nie reguła: nie ma liczby slajdów, po której musi przyjść pytanie. Gdzie czytanie się dłuży, pytanie łączące kilka z tych slajdów je rozluźnia i pokazuje, czy zostały zrozumiane; gdzie slajdy opowiadają jedną rzecz jednym tchem, zostaw je."
     },
     "questionsInRow": {
-      "message": "Ścieżka {name}: {count} pytań z rzędu przy {step} (najwyżej {max}).",
-      "fix": "Jedna porcja to jeden lub dwa slajdy wyjaśnienia, a potem pytanie, czasem dwa. Slajd, który przygotowuje pytanie, daj tuż przed nim; o resztę zapyta wieża przy zdobywaniu."
+      "message": "Ścieżka {name}: przy {step} kolejno {count} pytań — przyjrzyj się rytmowi.",
+      "fix": "Wskazówka, nie reguła: na ścieżce pytanie sprawdza czytanie i je rozluźnia. Rozłóż pytania między slajdy, których potrzebują, albo zostaw to, które łączy najwięcej — o resztę zapyta wieża."
     },
     "noQuestions": {
       "message": "Ścieżka {name} pokazuje slajdy, ale o nic nie pyta.",
-      "fix": "Na przemian: jeden–dwa slajdy, potem pytanie dokładnie o nie."
+      "fix": "Umieść pytania tam, gdzie sprawdzają czytanie i je rozluźniają — najlepiej takie, które łączy kilka slajdów, a nie pyta znowu o ostatnie zdanie."
     },
     "wrongSameAsRight": {
       "message": "{name} w {path}: zła odpowiedź prowadzi do tego samego następnego kroku co dobra — błąd zostaje niewyjaśniony.",
@@ -109,7 +127,7 @@
     },
     "roads": {
       "message": "Ścieżka {name}: rozwidla się ({forks}×, do {count} możliwości przy {step}).",
-      "fix": "Ścieżka prowadzi zwykle jedną drogą. Zostaw rozwidlenie tylko tam, gdzie uczący się naprawdę potrzebuje dwóch albo trzech dróg (najwyżej {max}); inaczej połącz je w jedną."
+      "fix": "Zostaw wybór wszędzie tam, gdzie coś uczącemu się daje: różne obrazy tej samej rzeczy albo równorzędne części w jego własnej kolejności. Krótko czy długo, łatwo czy trudno, „wiem to” czy „wyjaśnij mi” to puste wybory — usuń je. Przy więcej niż {max} możliwościach sprawdź, czy każda naprawdę daje coś własnego."
     },
     "repeatsAtEnd": {
       "message": "Ścieżka {name} kończy się powtórką: {list}.",
@@ -121,7 +139,12 @@
       },
       "again": "zadane już po drodze: {list}",
       "review": "krok \"review\"",
-      "fix": "Zakończ ścieżkę zwykłym pytaniem (najwyżej {max}) ostatniej porcji, a resztę usuń: powtarzanie odbywa się przy zdobywaniu wieży i w powtórkach."
+      "fix": "Zakończ ścieżkę, gdy rzecz jest wyjaśniona: bez bloku końcowego, bez powtórki, bez pytania zadanego drugi raz. Najwyżej krótka lista do zapamiętania tam, gdzie na ścieżce było dużo wokół istoty. Pyta wieża, powtarza się w powtórkach."
+    },
+    "emptyChoice": {
+      "message": "Ścieżka {name}: wybór {step} ma tylko jedną możliwość — nie ma czego wybierać.",
+      "messageNone": "Ścieżka {name}: wybór {step} nie ma żadnej możliwości.",
+      "fix": "Usuń ten krok i prowadź od razu dalej albo daj wybór, który naprawdę coś daje: inny obraz tej samej rzeczy albo kolejność kilku równorzędnych części."
     }
   },
   "line": {
@@ -148,7 +171,7 @@
         "many": "{name}: tagi błędów {list} nie mają pomocy w ścieżce {path}, która zadaje to pytanie.",
         "other": "{name}: tagi błędów {list} nie mają pomocy w ścieżce {path}, która zadaje to pytanie."
       },
-      "fix": "Poprowadź każdy nazwany błąd do slajdu, który go rozwiązuje: onWrong.byTag (albo krawędź wrong:<tag>) w kroku pytania. Sprawdzane są tylko pytania głównej linii — nie zadanie otwierające przed jakimkolwiek slajdem wyjaśniającym i nie pytania końcowe, które każda droga zadaje po ostatnim slajdzie wyjaśniającym."
+      "fix": "Poprowadź każdy nazwany błąd do własnego slajdu pomocy, który mówi, dlaczego to źle: onWrong.byTag (albo krawędź wrong:<tag>) w kroku pytania. Pytanie przed pierwszym slajdem wyjaśniającym nie jest sprawdzane, lekcje z nauczycielem też nie."
     },
     "nearDuplicate": {
       "message": "Tagi błędów {a} ({ca}×) i {b} ({cb}×) wyglądają na ten sam błąd zapisany inaczej.",
@@ -184,7 +207,7 @@
     },
     "openAt": "ścieżki otwierają się od poziomu {level}",
     "standard": {
-      "message": "Poziomy zdobycia: {now}. Zalecane w każdym świecie: dwa poziomy — 75 % przy dowolnej liczbie prób, 90 % z jedną poprawką, ścieżki od poziomu 1.",
+      "message": "Poziomy zdobywania wieży: {now}. Zalecane w każdym świecie: dwa poziomy — 75 % przy dowolnej liczbie prób, 90 % z jedną poprawką, ścieżki od poziomu 1.",
       "fix": "Zapytaj właściciela, czy przejść na standard dwóch poziomów (levelsSetup) — nie zmieniaj tego po cichu."
     }
   },
@@ -644,15 +667,15 @@
   },
   "helper": {
     "noTowers": {
-      "message": "Grupa pomocników {name}: jej historie ({count}, znaleziono {found}) nie łączą żadnej wieży mapy — pomocnik nie ma trasy ani niczego do uwolnienia.",
+      "message": "Grupa pomocników {name}: jej historie ({count}, znaleziono {found}) nie łączą żadnej wieży mapy — pomocnik nie ma trasy.",
       "fix": "Podepnij wieże w historiach (segmenty, znaczniki, „towers” odcinka) albo wskaż właściwe odcinki w settings.helpers[].stories."
     }
   },
-  "fortress": {
+  "laboratory": {
     "noCheck": {
-      "message": "Laboratorium {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie pokażą, że laboratorium jest ukończone, czego wymaga najwyższy stopień jego regionu.",
-      "messageNone": "Laboratorium {name} nie ma zadań — nic w nim nie pokaże, że jest ukończone, i na mapie nic się nie odbudowuje.",
-      "fix": "Powiąż każde zadanie z pytaniem z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) i nadaj mu grupę — odpowiedzi grupy pokazują zadanie jako rozwiązane, a jej wieża to jedna z tych, na których laboratorium się opiera."
+      "message": "Laboratorium {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie pokażą, że laboratorium jest ukończone.",
+      "messageNone": "Laboratorium {name} nie ma zadań — nic w nim nie pokaże, że jest ukończone.",
+      "fix": "Daj każdemu zadaniu pytanie z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) albo cel na stole roboczym (\"goal\", \"check\", \"criteria\"). Grupa pytań nie jest konieczna; jeśli pasuje grupa ze świata, podaj ją — wtedy odpowiedź liczy się także tam."
     }
   },
   "paths": {
@@ -666,6 +689,28 @@
       "fix": "Nic nie trzeba robić: usunie je następny import całego świata (\"wholeWorld\"); {\"ref\": \"@…\", \"remove\": true} w \"paths\" usuwa pojedynczą."
     }
   },
+  "explore": {
+    "retired": {
+      "message": {
+        "one": "Jedna ścieżka ma jeszcze krok dawnego sprawdzianu na wejściu („explore”): {list}.",
+        "few": "{count} ścieżki mają jeszcze krok dawnego sprawdzianu na wejściu („explore”): {list}.",
+        "many": "{count} ścieżek ma jeszcze krok dawnego sprawdzianu na wejściu („explore”): {list}.",
+        "other": "{count} ścieżki ma jeszcze krok dawnego sprawdzianu na wejściu („explore”): {list}."
+      },
+      "fix": "Usuń ten krok i prowadź od razu dalej; w zamian nie trzeba nic budować. Kto już coś umie, idzie na arenę i sam wybiera wielkość: cały świat, region, wieżę albo wieżę z jej fundamentem. Dawne wyniki zostają."
+    }
+  },
+  "region": {
+    "noQuestion": {
+      "message": {
+        "one": "{count} region mapy nie ma pytania: {list}.",
+        "few": "{count} regiony mapy nie mają pytania: {list}.",
+        "many": "{count} regionów mapy nie ma pytania: {list}.",
+        "other": "{count} regionu mapy nie ma pytania: {list}."
+      },
+      "fix": "Daj każdemu regionowi \"question\" w settings.mapHints (pierwszy: {path}): jedno zdanie, na które uczący się chce znać odpowiedź i na które odpowiadają razem jego wieże, nie nagłówek. Albo niech postawi je pierwsza opowieść regionu (mapHints.stories[].question)."
+    }
+  },
   "scene": {
     "shippedKit": {
       "message": {
@@ -674,7 +719,7 @@
         "many": "{count} scen tego kursu używa bezpośrednio zestawu aplikacji „{kit}”: {names}.",
         "other": "{count} sceny tego kursu używają bezpośrednio zestawu aplikacji „{kit}”: {names}."
       },
-      "fix": "Skopiuj zestaw do kursu (Nauka → Więcej → Grafiki → zestaw „{kit}” → „Skopiuj do tej bazy”) i w scenach podaj kopię."
+      "fix": "Skopiuj zestaw do kursu (Ustawienia → Grafiki → zestaw „{kit}” → „Skopiuj do tej bazy”) i w scenach podaj kopię."
     }
   }
 }

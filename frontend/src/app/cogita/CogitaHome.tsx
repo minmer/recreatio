@@ -2,22 +2,12 @@
  * EINE BAZA WIEDZY (COGITA.md §13, §14). 0110 — neben der Bibliothek, nicht in ihr; ihre
  * Quellen (Bibliotheken zum Verweisen, andere Bazy wiedzy zum Wiederverwenden) lädt `useSources`.
  *
- * 2026-10-24 — ZWEI TEILE, EINE BAZA (`parts.ts`):
- * <code>
- *   WIEDZA  #/workspace/knowledge/&lt;baza&gt;/…
- *     wpisy         die Einträge — suchen, ein Rodzaj, ein Sposób wyświetlania; „Dostosuj" (was und wie);
- *                   ein Eintrag: öffnen, den Verweisen folgen, ändern — und „Ucz się tego" (Nauka)
- *     dodaj         ein einzelner Eintrag oder ein Sposób dodawania (mehrere verbundene auf einmal)
- *     schematy      Rodzaje wpisów · Sposoby dodawania · Sposoby wyświetlania (`KnowledgeParts.tsx`)
- *     Więcej:       ustawienia, json, do-zrobienia, propozycje, stare (solange es alte gibt)
- *     wer liest:    wpisy, zaproponuj
- *   NAUKA   #/workspace/learn/&lt;baza&gt;/…
- *     nauka         was jetzt dran ist: die Powtórki, die Przebiegi
- *     powtorki · przebiegi · sesje · postepy; Więcej: karty (Szablony kart), mapa, ustawienia
- *     wer liest:    nauka, przebiegi, sesje, postepy, mapa
- * </code>
- * Jeder Teil hat oben rechts den Weg in den anderen. Die Daten sind dieselben: gelernt wird aus
- * dem Wissen, ohne Kopie; eine Karte führt zurück zu ihrem Eintrag.
+ * 2026-10-24 — ZWEI TEILE, EINE BAZA (`parts.ts`: die Adressen): WIEDZA `#/workspace/knowledge/&lt;baza&gt;/…` und NAUKA
+ * `#/workspace/learn/&lt;baza&gt;/…`. Die Daten sind dieselben: gelernt wird aus dem Wissen, ohne Kopie.
+ *
+ * 2026-12-26 (documentation/COGITA-ORDER.md B) — DAS MENÜ steht in EINER Datei: `menu.ts` (wer was sieht, welche Adresse welchen
+ * Eintrag anmacht, welche Seite die erste ist); gezeichnet wird es in `CogitaMenu.tsx`, „Einrichten" ist `SetUpPage.tsx`. Hier steht nur,
+ * welches Wort der Adresse welche Seite öffnet. Eine neue Seite: ihr Wort in `parts.ts`, ihre Zeile in `menu.ts`, ihre Zeile unten.
  */
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -28,13 +18,12 @@ import type { LibraryStore } from '../library/libraryStore';
 import { keptFirst } from '../core/copies';
 import { useT } from '../core/i18n';
 import type { Me } from '../core/me';
-import { viewPath } from '../routes';
 import type { Who } from '../core/session';
 import { AddFormRun } from './AddFormRun';
 import { AnchorsTab, EntityAnchors } from './AnchorList';
 import { EntityStructure } from './StructureView';
 import { CogitaJson } from './CogitaJson';
-import { CogitaSettings } from './CogitaSettings';
+import { SetUpHead, SetUpPage } from './SetUpPage';
 import { DailyGoal } from './DailyGoal';
 import { RewardsTab, useBaseRewards } from './RewardsEditor';
 import { RewardBoard } from './RewardViews';
@@ -55,11 +44,14 @@ import { SpacingLine } from './SpacingSettings';
 import { AddHub, LearnFrom, SchemaHub } from './KnowledgeParts';
 import type { Learner } from './learn';
 import { positionFor, renamer } from './learn';
-import { readUse } from './modes';
 import { episodeBindingsOf } from './story/storyCore';
+import { flowsFor, flowUse } from './story/storyMode';
+import { TeacherSign } from './story/WithTeacher';
+import { useTeachChoice } from './lesson/teachChoice';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable } from './worldmap/wmState';
-import { cogitaPath, tabLabel, KNOWLEDGE_MORE, KNOWLEDGE_READER_TABS, KNOWLEDGE_TABS, LEARN_MORE, LEARN_READER_TABS, LEARN_TABS, type CogitaPart } from './parts';
+import { cogitaPath, type CogitaPart } from './parts';
+import { BaseMenu, useBaseMenu } from './CogitaMenu';
 import { ProgressTab } from './Progress';
 import { Pending } from './Pending';
 import { REVISION_PRESETS } from './presets';
@@ -71,15 +63,13 @@ import { SessionsTab } from './Sessions';
 import { TemplateEditor } from './TemplateEditor';
 import { CogitaProvider, ForeignOnly, useAsyncKeep, useBusy, useCogita, useCtx, type CogitaCtx } from './ui';
 import type { Card } from './cardBasics';
-import { MenuButton } from '../ui/Menu';
-import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { FullFrame } from '../ui/FullFrame';
 import type { PlaceKind } from '../ui/stage/placeTypes';
 import { classOfBase } from './classes/classes';
 
 import { TexText } from '../ui/tex/Tex';
-import { OldEntries, oldEntriesOf } from '../library/OldEntries';
+import { OldEntries } from '../library/OldEntries';
 import { isOldInBase, oldInBaseLabel } from './oldInBase';
 import { WorkBox } from './WorkBox';
 import { isWorkBase } from './store';
@@ -89,7 +79,11 @@ import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldChunkBoundary, Wor
 import { NO_FACTS, worldScreenLoadId, type LoadFacts, type PhaseId } from './worldmap/worldLoad';
 import { markClassMember } from './classes/classMember';
 import { leaveTo } from './leaveTo';
-import { Marker } from '../ui/useMarker';
+import { useBeside } from './worlds/useBeside';
+import { learnersOf } from './worlds/home';
+import { HomeLine } from './worlds/HomeBox';
+import { TOGETHER, useJoined } from './worlds/useJoined';
+import { travelled } from './worlds';
 import './pointsHere/textsHereProvide';
 
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
@@ -97,11 +91,14 @@ const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ defa
 const Explore = lazy(() => import('./explore/Explore').then((m) => ({ default: m.Explore })));
 const GraphicsTab = lazy(() => import('./GraphicsTab').then((m) => ({ default: m.GraphicsTab })));
 const ContestTab = lazy(() => import('./contest/ContestHost').then((m) => ({ default: m.ContestTab })));
+const ReviewsPage = lazy(() => import('./reviews/ReviewsPage').then((m) => ({ default: m.ReviewsPage })));
 const WorldScreenLazy = lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })));
 /* 2026-12-11 (Schichten, documentation/cogita-layers/DESIGN.md) — Odcinki, Arkusze, Zajęcia: je ein eigenes Bündel. */
 const EpisodeTab = lazy(() => import('./episode/EpisodeTab').then((m) => ({ default: m.EpisodeTab })));
 const WorksheetTab = lazy(() => import('./worksheet/WorksheetTab').then((m) => ({ default: m.WorksheetTab })));
 const ClassSessionTab = lazy(() => import('./classSession/ClassSessionTab').then((m) => ({ default: m.ClassSessionTab })));
+/* 2026-12-26 — the map of the group of worlds this base belongs to. */
+const WorldsPage = lazy(() => import('./worlds/WorldsPage').then((m) => ({ default: m.WorldsPage })));
 
 /** Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — `null`: keine; `undefined`: wird nachgesehen. Autoren: keine. */
 function useClassArea(libraryId: string, writes: boolean): string | null | undefined {
@@ -125,7 +122,7 @@ export function CogitaHome({ me, who, library, store, trail, part = 'knowledge' 
   const keyIn = useCallback((areaId: string, epoch: number) =>
     areaKeys(me.ring, areaId).then((m) => m.get(epoch) ?? areaKeys(me.ring, areaId, true).then((f) => f.get(epoch))), [me]);
   const ctx = useMemo<CogitaCtx | null>(() => lib === null ? null : ({
-    lib, name: library.name, writes, me, who, sources, keyIn,
+    lib, name: library.name, writes, me, who, base: library, sources, keyIn,
     keyOf: (epoch) => keyIn(library.areaId, epoch),
     /* 2026-10-24 — jeder Weg in den richtigen Teil, auch ein alter („schemat", „wpisy/dodaj/…"). */
     href: (...tail) => cogitaPath(library.libraryId, ...tail)
@@ -151,7 +148,13 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const classArea = useClassArea(lib.libraryId, writes);
   /* 2026-12-06 — in einer Klasse: ab jetzt öffnet sich eine Sitzung der Klasse über jeder Seite (`classes/classMember.ts`). */
   useEffect(() => { if (typeof classArea === 'string' && who != null) markClassMember(who.accountId, true); }, [classArea, who]);
-  const { learner, loading, failed: learnerFailed, retry: learnerRetry } = useLearner(lib, holder, undefined, writes ? undefined : (from) => classOfBase(lib.libraryId, from));
+  /* 2026-12-26 (4a) — an addition with its home as one world, for whoever reads both (`worlds/joined.ts`); `undefined`: being found out. */
+  const joined = useJoined({ lib, sources: ctx.sources, me, learning: part === 'learn', classArea });
+  const { learner, loading, failed: learnerFailed, retry: learnerRetry } = useLearner(joined.lib === undefined ? null : joined.lib ?? lib, holder, undefined, writes ? undefined : (from) => classOfBase(lib.libraryId, from));
+  /* 2026-12-26 — and what other worlds say about them here (`worlds/beside.ts`): reviews and paths see the same towers as the map. */
+  useBeside(joined.lib ?? lib, part === 'learn' ? learner : null, me);
+  /* 2026-12-26 — of the worlds one travelled through, only this one and the last stay in the tab. */
+  useEffect(() => { travelled(lib.libraryId); }, [lib.libraryId]);
   /* 2026-12-19 — where the learner stands, for the world screen's loading layer (`worldmap/WorldLoading.tsx`). */
   const learnerStatus = useMemo<CogitaCtx['learnerStatus']>(() => ({
     status: holder === null ? 'none' : learnerFailed !== null ? 'failed' : learner !== null ? 'ready' : 'loading',
@@ -161,22 +164,19 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   /* 2026-11-05 — und wie weit er lädt (der Krajobraz wartet mit einem Kreis). */
   const withLearner = useMemo<CogitaCtx>(() => ({ ...ctx, learner, learnerLoading: loading, learnerStatus }), [ctx, learner, loading, learnerStatus]);
   const known = useCallback((_kind: string, entry: Parameters<typeof isOldInBase>[0]) => !isOldInBase(entry, (id) => lib.kind(id)), [lib]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const old = useMemo(() => (writes && part === 'knowledge' ? oldEntriesOf(lib.store, known).length : 0), [writes, part, lib.store, lib.revision, known]);
-  /* 2026-11-02 — wer nur liest, sieht „Nagrody" nur, wenn die Nauka Punkte zählt (Motywacja „Punkty i nagrody"). */
-  const rewardsOn = lib.settings().motivation === 'rewards';
-  /* 2026-12-11 (Schichten) — Odcinki und Arkusze nur, wenn die Baza welche hat. */
-  const readerLearn = LEARN_READER_TABS.filter(([slug]) => (slug !== 'nagrody' || rewardsOn) && (slug !== 'odcinki' || lib.docs('episode').length > 0) && (slug !== 'arkusze' || lib.docs('worksheet').length > 0));
-  const tabs: readonly (readonly [string, string])[] = part === 'knowledge' ? (writes ? KNOWLEDGE_TABS : KNOWLEDGE_READER_TABS) : (writes ? LEARN_TABS : readerLearn);
-  const more: readonly (readonly [string, string])[] = !writes ? [] : part === 'knowledge'
-    ? (old > 0 || trail[0] === 'stare' ? [...KNOWLEDGE_MORE, ['stare', t('cogitaViews.home.oldEntries', { count: old })]] : KNOWLEDGE_MORE)
-    : LEARN_MORE;
-  const all = [...tabs, ...more];
-  const tab = all.some(([slug]) => slug === trail[0]) ? trail[0]! : tabs[0]![0];
-  /* „Ustawienia" gibt es in beiden Teilen — man bleibt, wo man ist. */
-  const go = (...tail: string[]) => {
+  /* 2026-12-26 — which page the address opens, and what the menu shows (`menu.ts`). */
+  const menu = useBaseMenu(part, trail, joined.lib ?? null);
+  const { side, trail: at, entry } = menu.place;
+  const tab = menu.waiting || joined.lib === undefined ? '' : at[0]!;
+  const tail = at.slice(1);
+  /* What the pages of learning show: both worlds as one — the others, and an author's look at the learners, the base by itself. */
+  const both = joined.lib != null && TOGETHER.has(tab) && !(tab === 'postepy' && writes && tail[0] !== 'ja') ? joined.lib : null;
+  const shown = both ?? lib;
+  const learning = both === null ? learnersOf(learner)?.own ?? learner : learner;
+  const shownCtx = useMemo<CogitaCtx>(() => (both === null ? { ...withLearner, learner: learning } : { ...withLearner, lib: both, writes: false }), [withLearner, both, learning]);
+  const go = (...to: string[]) => {
     const was = window.location.hash;
-    window.location.hash = tail[0] === 'ustawienia' ? viewPath(part, lib.libraryId, ...tail) : href(...tail);
+    window.location.hash = href(...to);
     /* 2026-12-23 (C.5 Back) — the new entry notes the address it came from: a place opened here leaves the way it came (`leaveTo`). */
     if (window.location.hash !== was) window.history.replaceState({ ...(window.history.state as object | null), cgFrom: was }, '');
   };
@@ -184,13 +184,12 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   /* 2026-11-03 (F) — beim Nachzählen bleiben die alten Karten stehen (nichts fällt kurz auf „Liczenie kart…" zurück). */
   /* 2026-12-19 — `cardsTry`: „Spróbuj ponownie" of the world's loading layer when the questions could not be made. */
   const [cardsTry, setCardsTry] = useState(0);
-  const [cards] = useAsyncKeep(() => (part === 'learn' ? lib.cards('learn').then((r) => r.cards) : Promise.resolve(null)), [lib.revision, part, cardsTry]);
+  const [made] = useAsyncKeep(() => (part === 'learn' && joined.lib !== undefined ? shown.cards('learn').then((r) => ({ of: shown, cards: r.cards })) : Promise.resolve(null)), [shown, shown.revision, part, cardsTry]);
+  /* Never the cards of the one world with the towers of the other. */
+  const cards = made == null ? made : made.of === shown ? made.cards : undefined;
   /* The world screen's program, again after a failed download (`WorldChunkBoundary`). */
   const [worldTry, setWorldTry] = useState(0);
   const WorldScreen = useMemo(() => (worldTry === 0 ? WorldScreenLazy : lazy(() => import('./worldmap/WorldScreen').then((m) => ({ default: m.WorldScreen })))), [worldTry]);
-  const other = part === 'knowledge'
-    ? { href: viewPath('learn', lib.libraryId), label: t('cogitaViews.home.learnFromBase'), icon: 'cap' as const }
-    : { href: viewPath('knowledge', lib.libraryId), label: t('cogitaViews.home.baseKnowledge'), icon: 'branch' as const };
   /* 2026-11-15 — das Wissen eines Werks: die Wiedza drängt kein Lernen auf; die Nauka bleibt möglich, sagt aber, wozu die Baza ist. */
   const ofWork = isWorkBase(lib.settings());
 
@@ -198,66 +197,66 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
     <CogitaProvider value={withLearner}>
     {/* 2026-11-24 (Tryb prowadzony) — wer hier als Schüler einer Klasse lernt: führt die Lehrerin, liegt ihre Ansicht darüber. */}
     {typeof classArea === 'string' && <FollowGate libraryId={lib.libraryId} who={who} />}
-    <div className="cg" data-cogita-part={part}>
-      <nav className="cg-subtabs cg-parttabs mo-bar" aria-label={part === 'knowledge' ? t('cogitaViews.home.knowledge') : t('cogitaViews.home.learning')}>
-        {tabs.map(([slug, label]) => <a key={slug} className={slug === tab ? 'is-on' : ''} aria-current={slug === tab ? 'page' : undefined} href={href(slug)}>{tabLabel(slug, label, t)}</a>)}
-        {more.length > 0 && (
-          <MenuButton
-            label={part === 'knowledge' ? t('cogitaViews.home.moreKnowledge') : t('cogitaViews.home.moreLearning')}
-            className={more.some(([slug]) => slug === tab) ? 'cg-subtabs-more is-on' : 'cg-subtabs-more'}
-            trigger={<>{((m) => (m === undefined ? t('cogitaViews.home.more') : tabLabel(m[0], m[1], t)))(more.find(([slug]) => slug === tab))}<Icon name="chevron" /></>}
-            items={more.map(([slug, label]) => ({ label: tabLabel(slug, label, t), checked: slug === tab, onSelect: () => go(slug) }))}
-          />
-        )}
-        {!(ofWork && part === 'knowledge') && <a className="cg-other-part" href={other.href}><Icon name={other.icon} />{other.label}</a>}
-        <Marker on={tab} kind="subtabs" />
-      </nav>
-      {ofWork && <p className="wk-note" data-work-base="">{part === 'knowledge' ? t('workCogita.banner.knowledge') : t('workCogita.banner.learn')}</p>}
+    <div className="cg" data-cogita-part={part} data-cogita-page={tab}>
+      <BaseMenu now={menu} ofWork={ofWork} go={go} />
+      {/* 2026-12-26 (4a) — an addition says whose it is, a home what is laid over it for this reader; anybody else sees nothing here. */}
+      <HomeLine side={side === 'write' ? 'knowledge' : 'learn'} joined={joined} />
+      {ofWork && <p className="wk-note" data-work-base="">{side === 'write' ? t('workCogita.banner.knowledge') : t('workCogita.banner.learn')}</p>}
+      {tab === '' && <Loading />}
+      <CogitaProvider value={shownCtx}>
+      {entry?.id === 'setup' && <SetUpHead trail={at} />}
       {/* -- Wiedza -- */}
-      {tab === 'wpisy' && <EntitiesTab trail={trail.slice(1)} go={go} />}
-      {tab === 'dodaj' && <AddTab trail={trail.slice(1)} go={go} />}
-      {tab === 'schematy' && <SchemaHub trail={trail.slice(1)} go={go} />}
+      {tab === 'wpisy' && <EntitiesTab trail={tail} go={go} />}
+      {tab === 'dodaj' && <AddTab trail={tail} go={go} />}
+      {tab === 'schematy' && <SchemaHub trail={tail} go={go} />}
       {tab === 'do-zrobienia' && <Pending onOpen={(id) => go('wpisy', id)} />}
       {tab === 'propozycje' && <Contributions />}
-      {tab === 'wejscia' && <AnchorsTab key={trail[1] ?? ''} chosen={trail[1]} />}
+      {tab === 'wejscia' && <AnchorsTab key={tail[0] ?? ''} chosen={tail[0]} />}
       {tab === 'zaproponuj' && <Propose />}
       {tab === 'json' && <CogitaJson />}
       {tab === 'stare' && <OldEntries store={lib.store} known={known} writes={writes} labelOf={oldInBaseLabel}
         where={t('cogitaViews.home.oldWhere')} />}
       {/* -- Nauka -- */}
-      {tab === 'nauka' && <LearnTab trail={trail.slice(1)} learner={learner} cards={cards ?? null} go={go} />}
+      {/* 2026-12-26 (COGITA-ORDER D4) — a world: the regions that fade, and a round there; a base of facts, and a plan by its address: as before. */}
+      {tab === 'nauka' && (menu.facts.world && tail[0] === undefined
+        ? <Suspense fallback={<Loading />}><ReviewsPage learner={learning} cards={cards ?? null} go={go} /></Suspense>
+        : <LearnTab trail={tail} learner={learning} cards={cards ?? null} go={go} />)}
       {/* 2026-11-26 — die Weltkarte als eigene Seite: die Klassen, „Na żywo" (alle laufenden Stunden), das Führen. */}
       {/* 2026-12-19 — while its program loads (and if it fails): the world's loading layer, already with the world and the progress. */}
       {tab === 'swiat' && (
-        <WorldChunkBoundary onRetry={() => setWorldTry((n) => n + 1)} fallback={(retry) => <HubWorldLoading code="failed" cards={cards} learner={learner} retry={{ map: retry, world: () => setCardsTry((n) => n + 1) }} />}>
-          <Suspense fallback={<HubWorldLoading code="busy" cards={cards} learner={learner} retry={{ world: () => setCardsTry((n) => n + 1) }} />}>
-            <WorldScreen trail={trail.slice(1)} learner={learner} cards={cards ?? null} cardsFailed={cards === null} retryCards={() => setCardsTry((n) => n + 1)} />
+        <WorldChunkBoundary onRetry={() => setWorldTry((n) => n + 1)} fallback={(retry) => <HubWorldLoading code="failed" cards={cards} learner={learning} retry={{ map: retry, world: () => setCardsTry((n) => n + 1) }} />}>
+          <Suspense fallback={<HubWorldLoading code="busy" cards={cards} learner={learning} retry={{ world: () => setCardsTry((n) => n + 1) }} />}>
+            <WorldScreen trail={tail} learner={learning} cards={cards ?? null} cardsFailed={cards === null} retryCards={() => setCardsTry((n) => n + 1)} />
           </Suspense>
         </WorldChunkBoundary>
       )}
+      {/* 2026-12-26 — `swiaty[/<grupa>]`: its group of worlds. */}
+      {tab === 'swiaty' && <Suspense fallback={<Loading />}><WorldsPage trail={tail} learner={learning} /></Suspense>}
+      {/* 2026-12-26 — `lekcje[/<opowieść>]` (Lessons): the page of COGITA-ORDER package 6 comes here; until then `BUILT.lessons` (`menu.ts`) is false and the word leads to the first page. */}
       {/* 2026-10-27 — die Reihenfolge des Lernens: Ebenen von den Grundlagen her, was sitzt und was wartet. */}
-      {tab === 'sciezka' && <LearningPath learner={learner} cards={cards ?? null} go={go} />}
+      {tab === 'sciezka' && <LearningPath learner={learning} cards={cards ?? null} go={go} />}
       {/* 2026-11-26 — Grafiken, die mehrere Folien zeigen (mit Übergang, `slideGraphics.ts`). */}
-      {tab === 'grafiki' && <Suspense fallback={<Loading />}><GraphicsTab chosen={trail[1] ?? null} go={go} /></Suspense>}
-      {tab === 'karty' && <TemplateEditor chosenId={trail[1] ?? null} onChoose={(id) => go('karty', ...(id === null ? [] : [id]))} />}
-      {tab === 'powtorki' && <RevisionEditor chosenId={trail[1] ?? null} onChoose={(id) => go('powtorki', ...(id === null ? [] : [id]))} onRun={(id) => go('nauka', id)} />}
-      {tab === 'przebiegi' && <FlowsTab trail={trail.slice(1)} learner={learner} cards={cards ?? null} go={go} />}
-      {tab === 'klasy' && <Suspense fallback={<Loading />}><ClassesTab trail={trail.slice(1)} slots={consoleSlots} /></Suspense>}
+      {tab === 'grafiki' && <Suspense fallback={<Loading />}><GraphicsTab chosen={tail[0] ?? null} go={go} /></Suspense>}
+      {tab === 'karty' && <TemplateEditor chosenId={tail[0] ?? null} onChoose={(id) => go('karty', ...(id === null ? [] : [id]))} />}
+      {tab === 'powtorki' && <RevisionEditor chosenId={tail[0] ?? null} onChoose={(id) => go('powtorki', ...(id === null ? [] : [id]))} onRun={(id) => go('nauka', id)} />}
+      {tab === 'przebiegi' && <FlowsTab trail={tail} learner={learning} cards={cards ?? null} go={go} />}
+      {tab === 'klasy' && <Suspense fallback={<Loading />}><ClassesTab trail={tail} slots={consoleSlots} /></Suspense>}
       {tab === 'przeglad' && <Suspense fallback={<Loading />}><Explore /></Suspense>}
       {/* 2026-12-02 — Zawody: das Pult und (…/ekran) die Leinwand, die entscheidet. */}
-      {tab === 'zawody' && <Suspense fallback={<Loading />}><ContestTab trail={trail.slice(1)} cards={cards ?? null} go={(...rest) => go('zawody', ...rest)} /></Suspense>}
+      {tab === 'zawody' && <Suspense fallback={<Loading />}><ContestTab trail={tail} cards={cards ?? null} go={(...rest) => go('zawody', ...rest)} /></Suspense>}
       {/* 2026-12-11 (Schichten) — Odcinki (Erzählschicht), Arkusze (Druck und Lauf), Zajęcia (die Leinwand der Stunde). */}
-      {tab === 'odcinki' && <Suspense fallback={<Loading />}><EpisodeTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('odcinki', ...rest)} /></Suspense>}
-      {tab === 'arkusze' && <Suspense fallback={<Loading />}><WorksheetTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('arkusze', ...rest)} /></Suspense>}
-      {tab === 'zajecia' && <Suspense fallback={<Loading />}><ClassSessionTab trail={trail.slice(1)} learner={learner} go={(...rest) => go('zajecia', ...rest)} /></Suspense>}
-      {tab === 'sesje' && <SessionsTab trail={trail.slice(1)} go={(...rest) => go('sesje', ...rest)} />}
+      {tab === 'odcinki' && <Suspense fallback={<Loading />}><EpisodeTab trail={tail} learner={learning} go={(...rest) => go('odcinki', ...rest)} /></Suspense>}
+      {tab === 'arkusze' && <Suspense fallback={<Loading />}><WorksheetTab trail={tail} learner={learning} go={(...rest) => go('arkusze', ...rest)} /></Suspense>}
+      {tab === 'zajecia' && <Suspense fallback={<Loading />}><ClassSessionTab trail={tail} learner={learning} go={(...rest) => go('zajecia', ...rest)} /></Suspense>}
+      {tab === 'sesje' && <SessionsTab trail={tail} go={(...rest) => go('sesje', ...rest)} />}
       {/* 2026-12-03 — Postępy neu geordnet: Uczący się | Moje postępy, Abschnitte statt zehn Klappen (`Progress.tsx`). */}
-      {tab === 'postepy' && <ProgressTab learner={learner} cards={cards ?? null} trail={trail.slice(1)} go={(...rest) => go('postepy', ...rest)} />}
-      {tab === 'mapa' && (cards === undefined ? <p className="wk-hint">{t('cogitaViews.home.countingCards')}</p> : <ExploreMap learner={learner} cards={cards ?? []} />)}
+      {tab === 'postepy' && <ProgressTab learner={learning} cards={cards ?? null} trail={tail} go={(...rest) => go('postepy', ...rest)} />}
+      {tab === 'mapa' && (cards === undefined ? <p className="wk-hint">{t('cogitaViews.home.countingCards')}</p> : <ExploreMap learner={learning} cards={cards ?? []} />)}
       {/* 2026-11-02 — Nagrody: die eigene Tafel; für Autoren die Zasady nagród (`RewardsEditor.tsx`). */}
-      {tab === 'nagrody' && <RewardsTab learner={learner} chosen={trail[1] ?? null} go={go} />}
+      {tab === 'nagrody' && <RewardsTab learner={learning} trail={tail} go={go} />}
       {/* -- in beiden -- */}
-      {tab === 'ustawienia' && <CogitaSettings />}
+      {tab === 'ustawienia' && <SetUpPage facts={menu.facts} />}
+      </CogitaProvider>
     </div>
     </CogitaProvider>
   );
@@ -405,6 +404,7 @@ function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
   const t = useT();
   const { lib, writes, href } = useCtx();
   const entry = trail[0] === undefined ? undefined : lib.docs('flow').find((e) => e.id === trail[0]);
+  const teaching = useTeachChoice(lib.libraryId) === 'lead';
   const flow = useMemo(() => {
     if (entry === undefined) return null;
     const find = (x: string) => { const f = lib.docs('flow').find((one) => one.id === x); return f === undefined ? undefined : readFlow(f.id, f.data); };
@@ -421,15 +421,17 @@ function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
     /* 2026-12-23 (C.7) — played from a tab, the flow is a place of the same stage at once (a path); ‹ leads back to the tab. */
     return (
       <TabPlace key={flow.id} title={flow.name.trim() === '' ? t('cogitaViews.home.flowDefault') : flow.name} what="flow" kind="path" back={href(writes ? 'przebiegi' : 'nauka')}>
-        <FlowPlayer flow={flow} content={content} learner={learner} onClose={() => leaveTo(href(writes ? 'przebiegi' : 'nauka'))} backLabel={writes ? t('cogitaViews.tabs.flows') : t('cogitaViews.home.learning')} jumpTo={jump} />
+        <FlowPlayer flow={flow} content={content} learner={learner} onClose={() => leaveTo(href(writes ? 'przebiegi' : 'nauka'))} backLabel={writes ? t('cogitaMenu.menu.flows') : t('cogitaMenu.menu.reviews')} jumpTo={jump} />
       </TabPlace>
     );
   }
   if (!writes) {
+    /* 2026-12-26 (D6) — by the rule of the stories: a lesson's flow stands here in teacher mode, with its sign. */
+    const listed = flowsFor(lib, teaching);
     return (
-      <div className="cg-grid">
-        {lib.docs('flow').filter((e) => readUse(e.data.use) !== 'lesson').map((e) => <div key={e.id} className="cg-card"><strong><TexText text={String(e.data.name ?? t('cogitaViews.home.flowDefault'))} /></strong><button type="button" className="wk-btn" onClick={() => { const ep = episodeBindingsOf(lib).byFlow.get(e.id)?.[0]; if (ep !== undefined) go('odcinki', ep); else go('przebiegi', e.id, 'graj'); }}>{t('cogitaViews.home.start')}</button></div>)}
-        {lib.docs('flow').length === 0 && <p className="wk-empty">{t('cogitaViews.home.noFlows')}</p>}
+      <div className="cg-grid" data-flows={listed.length}>
+        {listed.map((e) => <div key={e.id} className="cg-card"><strong><TexText text={String(e.data.name ?? t('cogitaViews.home.flowDefault'))} /></strong>{flowUse(lib, e.id) === 'lesson' && <TeacherSign />}<button type="button" className="wk-btn" onClick={() => { const ep = episodeBindingsOf(lib).byFlow.get(e.id)?.[0]; if (ep !== undefined) go('odcinki', ep); else go('przebiegi', e.id, 'graj'); }}>{t('cogitaViews.home.start')}</button></div>)}
+        {listed.length === 0 && <p className="wk-empty">{t('cogitaViews.home.noFlows')}</p>}
       </div>
     );
   }

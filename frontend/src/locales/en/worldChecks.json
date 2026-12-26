@@ -12,7 +12,7 @@
     },
     "classInTower": {
       "message": "{name} is a question for the class (only for teaching, or asked as a prediction), but it sits in the tower {tower}.",
-      "fix": "Remove its “about” and give it \"use\": \"lesson\": a class vote belongs in the teaching paths, never in a tower — the tower holds what every learner must answer alone."
+      "fix": "Remove its “about” and give it \"use\": \"lesson\": a class vote belongs in a lesson (a story played with a teacher), never in a tower — the tower holds what every learner must answer alone."
     },
     "untaught": {
       "message": "{name}: no slide teaches its tower {tower} or a tower it requires.",
@@ -36,14 +36,26 @@
     },
     "noPath": {
       "message": "Tower {name}: its {count} questions are on no explanation path of this world — nothing teaches them.",
-      "fix": "Lead a path through the tower (a show step, then the question), or add an explaining slide with \"explain\" to its questions."
+      "fix": "Lead a path of its own to the tower (explaining slides, then a question that joins them), or add an explaining slide with \"explain\" to its questions. A lesson is no such path: a learner alone never sees it."
     },
     "noCovers": {
       "message": {
-        "one": "No question of this world names \"covers\" yet ({count} question): a challenge asks every one.",
-        "other": "No question of this world names \"covers\" yet ({count} questions): a challenge asks every one of them."
+        "one": "No question of this world names \"covers\" yet ({count} question): in the arena every one is asked.",
+        "other": "No question of this world names \"covers\" yet ({count} questions): in the arena every one of them is asked."
       },
       "fix": "Where a question's right answer really contains an easier one, add \"covers\": [\"@easier question\"] to it — whoever knows it gets through faster (guide-parts)."
+    },
+    "centre": {
+      "message": "{name}: the right option {option} shares more parts with the others than any wrong one — {list}. Counting is enough to find it.",
+      "part": "{part} also in {count}",
+      "fix": "Ask one thing per question: keep only one part in the options and move the rest into the prompt or the explanation, or ask two questions. If the parts belong together, let the wrong options repeat each other as often as they repeat the right one. A number is better typed (“number”); in a choice every wrong number comes from its own real mistake."
+    },
+    "foreignFields": {
+      "message": {
+        "one": "{name} has the form “{form}” but still carries a field of another form: {list}.",
+        "other": "{name} has the form “{form}” but still carries fields of another form: {list}."
+      },
+      "fix": "An import only adds, so the fields of the old form stay in the entry. Delete them in the next import with null: {list}. If the form itself is wrong, correct “form” instead."
     }
   },
   "tower": {
@@ -68,8 +80,12 @@
       "fix": "The app shuffles the options when it shows them (learners do not see this order), but the stored order shows a habit of the author and is what exports, prints and other tools read. Vary where you write the correct option — no place more than 45 %."
     },
     "longConquest": {
-      "message": "Tower {name}: one conquest run asks {count} questions ({cards} cards) — more than about {max} discourages learners.",
-      "fix": "Put the variants of one step (the second question after a mistake, the spare questions) into one \"group\": a run asks one question per group. Aim at {max} groups or fewer per tower."
+      "message": "Tower {name}: whoever wants to win it answers {count} questions in one round ({cards} cards) — more than about {max} question groups discourage.",
+      "fix": "Put questions that ask the same thing in another way into one \"group\": a round asks one question per group. A tower holds about 8 to {max} groups; if more things remain, split it into two towers."
+    },
+    "sameCount": {
+      "message": "Tower {name}: in {count} of {total} questions with several right options the number of right ones is {right} — whoever notices it no longer has to think.",
+      "fix": "Change the number without a pattern, from none to all: \"correct\": [] is allowed too (the learner answers “None of these”). With \"show\" the app picks other statements each time and the number changes by itself."
     }
   },
   "slide": {
@@ -81,19 +97,19 @@
   "path": {
     "severalTowers": {
       "message": "Path {name} leads through {count} towers ({list}) — a path leads to one tower.",
-      "fix": "Split it into one path per tower, or end it at an outer fork whose branches lead to the towers."
+      "fix": "Split it into one path per tower, or end it at an outer fork whose branches lead to the towers. What tells its way through several towers is a story (an episode)."
     },
     "slidesInRow": {
-      "message": "Path {name}: {count} slides in a row at {step} (at most {max}).",
-      "fix": "At most {max} slides in a row: after one or two slides, a question about exactly them."
+      "message": "Path {name}: {count} slides in a row at {step} — have a look at the rhythm.",
+      "fix": "A hint, not a rule: there is no number of slides after which a question must come. Where the reading gets long, a question that joins several of these slides loosens it and shows whether they were understood; where the slides tell one thing in one breath, leave them."
     },
     "questionsInRow": {
-      "message": "Path {name}: {count} questions in a row at {step} (at most {max}).",
-      "fix": "One portion is one or two explanation slides and then one question, sometimes two. Put the slide that prepares a question right before it; the tower asks the rest when it is conquered."
+      "message": "Path {name}: {count} questions in a row at {step} — have a look at the rhythm.",
+      "fix": "A hint, not a rule: on a path a question checks the reading and loosens it. Spread the questions between the slides they need, or keep the one that joins the most — the tower asks the rest."
     },
     "noQuestions": {
       "message": "Path {name} shows slides but asks nothing.",
-      "fix": "Alternate: one or two slides, then a question about exactly them."
+      "fix": "Put questions where they check the reading and loosen it — best one that joins several slides, not the last sentence asked again."
     },
     "wrongSameAsRight": {
       "message": "{name} in {path}: a wrong answer leads to the same next step as a right one — the error stays unexplained.",
@@ -105,7 +121,7 @@
     },
     "roads": {
       "message": "Path {name}: it forks ({forks}×, up to {count} options at {step}).",
-      "fix": "A path normally leads one way. Keep a fork only where the learner really needs two or three ways (at most {max}); otherwise join them into one."
+      "fix": "Keep a choice wherever it gives the learner something: different pictures for the same thing, or equal parts in an order of his own. Short or long, easy or hard, “I know it” or “explain it to me” are empty choices — remove them. With more than {max} options, check whether each one really gives something of its own."
     },
     "repeatsAtEnd": {
       "message": "Path {name} ends with a repetition: {list}.",
@@ -115,7 +131,12 @@
       },
       "again": "asked already on the way: {list}",
       "review": "a \"review\" step",
-      "fix": "End the path with the normal question (at most {max}) of its last portion and leave the rest out: repetition happens when the tower is conquered and in reviews."
+      "fix": "End the path when the thing is explained: no closing block, no review, no question asked again. At most a short list of what to remember, where the path held much around the essential. The tower asks, and reviews repeat."
+    },
+    "emptyChoice": {
+      "message": "Path {name}: the choice {step} has only one option — there is nothing to choose.",
+      "messageNone": "Path {name}: the choice {step} has no option.",
+      "fix": "Remove the step and lead straight to what follows, or give a choice that really gives something: another picture for the same thing, or the order of several equal parts."
     }
   },
   "line": {
@@ -140,7 +161,7 @@
         "one": "{name}: the error tag {list} has no help in the path {path} that asks it.",
         "other": "{name}: the error tags {list} have no help in the path {path} that asks it."
       },
-      "fix": "Lead each named error to the slide that resolves it: onWrong.byTag (or an edge wrong:<tag>) at the question step. Only questions of the main teaching line are checked — not the opening try met before any explaining slide, and not the closing checks that every road asks after the last explaining slide."
+      "fix": "Lead each named error to its own help slide that says why it is wrong: onWrong.byTag (or an edge wrong:<tag>) at the question step. A question asked before the first explaining slide is not checked, and lessons with a teacher are not either."
     },
     "nearDuplicate": {
       "message": "The error tags {a} ({ca}×) and {b} ({cb}×) look like the same error written differently.",
@@ -174,7 +195,7 @@
     },
     "openAt": "paths open from level {level}",
     "standard": {
-      "message": "Conquest levels: {now}. Recommended for every world: two levels — 75 % with any attempts, 90 % with one correction, paths open from level 1.",
+      "message": "Levels for winning a tower: {now}. Recommended for every world: two levels — 75 % with any attempts, 90 % with one correction, paths open from level 1.",
       "fix": "Ask the owner whether to switch to the two-level standard (levelsSetup) — do not switch silently."
     }
   },
@@ -632,15 +653,15 @@
   },
   "helper": {
     "noTowers": {
-      "message": "Helper group {name}: its {count} stories ({found} found) link no tower of the map — the helper has no route and nothing to free.",
+      "message": "Helper group {name}: its {count} stories ({found} found) link no tower of the map — the helper has no way to walk.",
       "fix": "Link towers in the stories (segments, markers, \"towers\" of the episode), or name the right episodes in settings.helpers[].stories."
     }
   },
-  "fortress": {
+  "laboratory": {
     "noCheck": {
-      "message": "Laboratory {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — they cannot show that the laboratory is finished, which the highest rank of its region asks.",
-      "messageNone": "Laboratory {name} has no tasks — nothing in it can show that it is finished, and nothing on the map is built up.",
-      "fix": "Bind every task to a question with a correct answer (scope \"worksheet\": steps, final or formula) and give it a group — the group's answers show the task solved, and its tower is one the laboratory builds on."
+      "message": "Laboratory {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — they cannot show that the laboratory is finished.",
+      "messageNone": "Laboratory {name} has no tasks — nothing in it can show that it is finished.",
+      "fix": "Give every task a question with a right answer (scope \"worksheet\": steps, final or formula) or a goal on the bench (\"goal\", \"check\", \"criteria\"). A question group is not needed; where a group of the world fits, name it — then the answer counts there too."
     }
   },
   "paths": {
@@ -652,13 +673,31 @@
       "fix": "Nothing has to be done: the next import of the whole world (\"wholeWorld\") deletes them; {\"ref\": \"@…\", \"remove\": true} in \"paths\" deletes a single one."
     }
   },
+  "explore": {
+    "retired": {
+      "message": {
+        "one": "One path still has the step of the old placement test (“explore”): {list}.",
+        "other": "{count} paths still have the step of the old placement test (“explore”): {list}."
+      },
+      "fix": "Remove the step and lead straight on; there is nothing to build instead. Whoever knows something already goes into the arena and chooses the size himself: the whole world, a region, a tower or a tower with its foundation. Old results stay."
+    }
+  },
+  "region": {
+    "noQuestion": {
+      "message": {
+        "one": "{count} region of the map has no question: {list}.",
+        "other": "{count} regions of the map have no question: {list}."
+      },
+      "fix": "Give each region a \"question\" in settings.mapHints (the first one: {path}): one sentence a learner wants answered and that its towers answer together, not a heading. Or let the first story of the region raise it (mapHints.stories[].question)."
+    }
+  },
   "scene": {
     "shippedKit": {
       "message": {
         "one": "A scene of this course uses the app's kit „{kit}\" directly: {names}.",
         "other": "{count} scenes of this course use the app's kit „{kit}\" directly: {names}."
       },
-      "fix": "Copy the kit into the course (Learning → More → Graphics → kit „{kit}\" → „Copy into this base\") and name the copy in the scenes."
+      "fix": "Copy the kit into the course (Set up → Graphics → kit „{kit}\" → „Copy into this base\") and name the copy in the scenes."
     }
   }
 }

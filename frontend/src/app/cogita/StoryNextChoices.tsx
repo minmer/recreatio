@@ -1,13 +1,17 @@
+import type { ReactNode } from 'react';
+
 import { TexText } from '../ui/tex/Tex';
 import type { Words } from './lang';
 import type { PathNext } from './PathMap';
 
 /** 2026-11-08 — „Co dalej" am Ende einer Erzählung: weiter, freiwillige Umwege, noch gesperrt und schon getan — getrennt. */
-export function StoryNextChoices({ choices, W, reviewOpen, onReview }: {
+export function StoryNextChoices({ choices, W, reviewOpen, onReview, led = null }: {
   readonly choices: readonly PathNext[];
   readonly W: Words;
   readonly reviewOpen: boolean;
   readonly onReview: () => void;
+  /** 2026-12-26 (COGITA-ORDER D3) — the one next step after this path (`learnNext/NextStepCard.tsx` PathEndCard): it stands first, the others are the choice beside it. */
+  readonly led?: ReactNode;
 }) {
   const available = choices.filter((x) => x.ready && x.state !== 'done' && x.action !== undefined);
   const onward = available.filter((x) => !x.optional && x.kind !== 'map');
@@ -16,9 +20,10 @@ export function StoryNextChoices({ choices, W, reviewOpen, onReview }: {
   const waiting = choices.filter((x) => !x.ready && x.state !== 'done');
   const completed = choices.filter((x) => x.state === 'done');
   const first = onward[0] ?? optional[0];
+  const loud = led === null && !reviewOpen;
   const card = (x: PathNext) => (
     <li key={x.id}>
-      <button type="button" className={`wk-btn cg-flow-next-card${x === first && !reviewOpen ? ' cg-run-next' : ' wk-btn-line'}${x.state === 'done' ? ' is-done' : ''}`}
+      <button type="button" className={`wk-btn cg-flow-next-card${x === first && loud ? ' cg-run-next' : ' wk-btn-line'}${x.state === 'done' ? ' is-done' : ''}`}
         onClick={x.action?.run} disabled={x.action === undefined}
         {...(x === first ? { 'data-flow-next-go': x.id } : { 'data-flow-next-other': x.id })} data-flow-next-kind={x.kind} data-flow-next-state={x.state ?? 'new'}>
         <span className="cg-flow-next-copy">
@@ -33,6 +38,7 @@ export function StoryNextChoices({ choices, W, reviewOpen, onReview }: {
   );
   return (
     <div className="cg-flow-next" data-flow-next={choices.length}>
+      {led}
       {(choices.length > 0 || reviewOpen) && <div className="cg-flow-next-intro">
         <h3 className="cg-run-closing-h">{W.whatNext}</h3>
         {onward.length + optional.length > 0 && <p className="cg-muted">{W.nextChoose}</p>}

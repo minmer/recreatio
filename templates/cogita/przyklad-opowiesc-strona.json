@@ -79,16 +79,43 @@
         "next": "gate:wszystko"
       },
       {
+        "key": "pomoc-parowanie",
+        "label": "Dokąd idzie woda z kałuży",
+        "change": "rise",
+        "next": "gate:wszystko",
+        "about": [
+          "@opowiesc/t/parowanie"
+        ]
+      },
+      {
         "key": "chmury",
         "label": "Chmury",
         "change": "rise",
         "next": "gate:wszystko"
       },
       {
+        "key": "pomoc-chmury",
+        "label": "Dlaczego chmury widać, a pary nie",
+        "change": "rise",
+        "next": "gate:wszystko",
+        "about": [
+          "@opowiesc/t/chmury"
+        ]
+      },
+      {
         "key": "opady",
         "label": "Opady",
         "change": "rise",
         "next": "gate:wszystko"
+      },
+      {
+        "key": "pomoc-opady",
+        "label": "Dlaczego kropla w końcu spada",
+        "change": "rise",
+        "next": "gate:wszystko",
+        "about": [
+          "@opowiesc/t/opady"
+        ]
       },
       {
         "key": "razem",
@@ -150,8 +177,7 @@
       "config": {
         "title": "Woda wokół nas",
         "body": [
-          "Woda jest w morzach, w rzekach, w powietrzu i w nas. Ciągle zmienia miejsce i postać.",
-          "Kto to już wie, tę scenę omija (bramka „podstawy” czyta znajomość tematu)."
+          "Woda jest w morzach, w rzekach, w powietrzu i w nas. Ciągle zmienia miejsce i postać."
         ]
       }
     },
@@ -297,11 +323,34 @@
         },
         "go": {
           "parowanie:right": "gate:wszystko",
-          "parowanie:wrong": "parowanie"
+          "parowanie:wrong": "pomoc-parowanie"
         }
       },
       "config": {
         "question": "@opowiesc/q/parowanie"
+      }
+    },
+    {
+      "id": "pomoc-parowanie-tekst",
+      "kind": "text",
+      "size": {
+        "colSpan": 4,
+        "rowSpan": 3
+      },
+      "show": {
+        "places": {
+          "pomoc-parowanie": {
+            "x": 50,
+            "y": 42,
+            "w": 60
+          }
+        }
+      },
+      "config": {
+        "title": "Dokąd idzie woda z kałuży",
+        "body": [
+          "Woda nie musi wrzeć, żeby parować. Na jej powierzchni najszybsze cząsteczki odrywają się i mieszają z powietrzem, a słońce sprawia, że szybkich jest więcej. Kałuża maleje więc bez śladu, bo pary nie widać."
+        ]
       }
     },
     {
@@ -321,11 +370,34 @@
         },
         "go": {
           "chmury:right": "gate:wszystko",
-          "chmury:wrong": "chmury"
+          "chmury:wrong": "pomoc-chmury"
         }
       },
       "config": {
         "question": "@opowiesc/q/chmury"
+      }
+    },
+    {
+      "id": "pomoc-chmury-tekst",
+      "kind": "text",
+      "size": {
+        "colSpan": 4,
+        "rowSpan": 3
+      },
+      "show": {
+        "places": {
+          "pomoc-chmury": {
+            "x": 50,
+            "y": 42,
+            "w": 60
+          }
+        }
+      },
+      "config": {
+        "title": "Dlaczego chmury widać, a pary nie",
+        "body": [
+          "Para wodna jest niewidzialna. Wysoko powietrze jest zimne i para skrapla się na maleńkich pyłkach. Kropelek jest tak wiele, że rozpraszają światło, dlatego chmura jest biała, choć to sama woda."
+        ]
       }
     },
     {
@@ -345,11 +417,34 @@
         },
         "go": {
           "opady:right": "gate:wszystko",
-          "opady:wrong": "opady"
+          "opady:wrong": "pomoc-opady"
         }
       },
       "config": {
         "question": "@opowiesc/q/opady"
+      }
+    },
+    {
+      "id": "pomoc-opady-tekst",
+      "kind": "text",
+      "size": {
+        "colSpan": 4,
+        "rowSpan": 3
+      },
+      "show": {
+        "places": {
+          "pomoc-opady": {
+            "x": 50,
+            "y": 42,
+            "w": 60
+          }
+        }
+      },
+      "config": {
+        "title": "Dlaczego kropla w końcu spada",
+        "body": [
+          "Maleńką kropelkę unosi nawet słaby wiatr, bo jest bardzo lekka. Gdy kropelki zderzają się i łączą, kropla rośnie, a powietrze nie potrafi jej już utrzymać. Kolor chmury ani pora dnia nic tu nie zmieniają."
+        ]
       }
     },
     {
@@ -395,8 +490,7 @@
       "config": {
         "title": "Koniec opowieści",
         "body": [
-          "Opowieść „Skąd się bierze deszcz” za Tobą: lekcja schodzi w Twoim krajobrazie do doliny.",
-          "Na końcu nie ma powtórki — pytania wracają w Cogicie, gdy przyjdzie ich czas."
+          "Kropla, która dziś spadła na twój parapet, była już w morzu, w chmurze i w rzece. I znów tam wróci."
         ]
       }
     }

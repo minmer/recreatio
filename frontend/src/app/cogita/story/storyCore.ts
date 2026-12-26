@@ -129,7 +129,7 @@ export interface StepMedia {
   readonly syncFile?: string;
   /** Beginn dieses Schrittes in der EINEN langen Aufnahme des Odcinek (Sekunden). */
   readonly at?: number;
-  /** Wer spricht: ein Eintrag (eine Gestalt der Geschichte). */
+  /** Wer spricht: ein Eintrag (eine Gestalt der Geschichte). 2026-12-26 (owner) — read, kept and exported, no longer shown: the text says who speaks. */
   readonly speaker?: string;
   /** Was der Schritt ausdrücklich verlinkt ("links": {towers, groups, slides}). */
   readonly links: Links;

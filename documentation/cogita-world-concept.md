@@ -34,6 +34,8 @@ The world stores only one thing about the learner: **evidence per question group
 - **Region:** share weighted by effort (high towers count more); split into three parts: nieodkryte, odkryte, opanowane; also shows how many towers are attackable now (all prerequisites conquered).
 - Because everything comes from one source, the map, the rank and the situations never contradict each other. When a tower fades, its region's share drops, the rank wobbles, and the map offers defence.
 
+*Since 2026-12-26 replaced where it differs — see the amendment at the end ("Knowness is the one measure").*
+
 ## B4. What the learner does
 | Activity | With what | What happens | Result on the map |
 |---|---|---|---|
@@ -206,3 +208,17 @@ that fall, storming or a flag that flies, this amendment holds.)*
   freshly; this replaces "the beginning of every story is open to everybody". `"needs": []` stays open to everybody.
 - **The map has two buttons**: the travel book (top left) and "?" (top right, always closed at first) — replacing "one circle at the
   top" and "the legend opens by itself".
+
+## Amendment of 2026-12-26: knowness is the one measure for winning and keeping towers
+
+*(The owner's night order, part 2. The text above stays; where it differs, this holds. As built: COGITA.md "Winning and keeping towers".)*
+
+- **B3 and B11.2 are replaced:** no "fresh evidence" and no valid-until date any more. A question group is **known** from a knowness of 10 %;
+  a tower is **won** by itself as soon as 75 % (level 1) or 90 % (level 2) of its groups are known at once, wherever the answers were given; it
+  **warns** when all are below 30 % or it would fall within a day; it **falls** only when all are below 10 %.
+- "Won" and "its paths open the next towers" are one level (`openAt`).
+- **No answer is a trial any more.** Right answers of a broken-off challenge count. In the arena what is known is green and not asked, also when
+  it is due; everything else is red.
+- **Covered questions** are known, too, but sink twice as fast.
+- A tower's **own path** still never wins; it shows as the last contact and moves the review.
+- **The day of the change:** what a learner had won stays won; a tower that would fall at once warns for at least 24 hours first.

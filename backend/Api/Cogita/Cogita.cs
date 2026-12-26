@@ -53,6 +53,22 @@ public static partial class Cogita
     /// <summary>Ein Stapel dieser Art wird von einem Halter geschrieben (nicht anonym an die Autoren).</summary>
     public static bool IsLearnKind(string? kind) => kind is not null && Kinds.Contains(kind) && !Anonymous.Contains(kind);
 
+    /// <summary>
+    /// 2026-12-26 (COGITA-WORLDS.md §2) — <c>kinds=position,answers</c> der eigenen Listen (Konto und Platz): nur Stapel dieser
+    /// Arten, damit ein Browser die Stellen eines Lernenden holt, ohne alle seine Antworten. Jede Art einmal; <c>null</c>: leer
+    /// oder eine Art, die kein Halter schreibt (auch <c>flags</c> und <c>counts</c> — sie stehen in keiner eigenen Liste).
+    /// </summary>
+    public static List<string>? ParseLearnKinds(string? kinds)
+    {
+        var out_ = new List<string>();
+        foreach (var part in (kinds ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!IsLearnKind(part)) return null;
+            if (!out_.Contains(part)) out_.Add(part);
+        }
+        return out_.Count == 0 ? null : out_;
+    }
+
     /// <summary>Von dieser Art bleibt nur der jüngste Stapel je Halter, Bibliothek, Bereich und Art.</summary>
     public static bool IsLatestKind(string? kind) => kind is not null && Latest.Contains(kind);
 
@@ -408,15 +424,28 @@ public static partial class Cogita
         cmd.Parameters.Add("@afterId", System.Data.SqlDbType.UniqueIdentifier).Value = cursor.Value.Id;
     }
 
+    /// <summary>Die Bedingung „nur diese Arten" (leer ohne) — die Arten kommen aus <see cref="ParseLearnKinds"/>.</summary>
+    private static string KindsSql(IReadOnlyList<string>? kinds) =>
+        kinds is null ? "" : $"AND kind IN ({string.Join(", ", kinds.Select((_, i) => $"@k{i}"))})";
+
+    private static void AddKinds(SqlCommand cmd, IReadOnlyList<string>? kinds)
+    {
+        if (kinds is not null) for (var i = 0; i < kinds.Count; i++) cmd.Parameters.AddWithValue($"@k{i}", kinds[i]);
+    }
+
+    private const string UnknownKinds = "Nieznany rodzaj pakietu w „kinds”.";
+
     /// <summary>
     /// Die eigenen Stapel — aller Personen dieses Kontos, mit ihrem Schlüssel für den Halter. 2026-11-05 (Durchsicht):
-    /// seitenweise (<c>after</c> = <c>next</c> der vorigen Seite).
+    /// seitenweise (<c>after</c> = <c>next</c> der vorigen Seite). 2026-12-26 — <c>kinds</c>: nur diese Arten, auch in der Zahl.
     /// </summary>
-    private static async Task MyBatchesAsync(HttpContext ctx, Db db, string? libraryId, string? since, string? after)
+    private static async Task MyBatchesAsync(HttpContext ctx, Db db, string? libraryId, string? since, string? after, string? kinds)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        var ofKinds = kinds is null ? null : ParseLearnKinds(kinds);
+        if (kinds is not null && ofKinds is null) { await Fail(ctx, StatusCodes.Status400BadRequest, UnknownKinds); return; }
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -424,7 +453,7 @@ public static partial class Cogita
         if (mine.Count == 0) { await ctx.Response.WriteAsJsonAsync(new { now = DateTimeOffset.UtcNow, forArea = false, batches = Array.Empty<object>(), more = false, next = (string?)null }); return; }
 
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
-        await using var cmd = OwnBatchesCommand(connection, mine, library, from, cursor, await Schema.LearnEpochAsync(connection, ctx.RequestAborted));
+        await using var cmd = OwnBatchesCommand(connection, mine, library, from, cursor, await Schema.LearnEpochAsync(connection, ctx.RequestAborted), ofKinds);
         /*
          * 2026-11-05 — WIE VIELE ES SIND (nur auf der ersten Seite): der Browser zeigt beim Laden der eigenen Fortschritte einen
          * Kreis „120 z 480" statt eines blossen Wartens. Dieselben Bedingungen wie die Abfrage, ohne Seite.
@@ -436,8 +465,10 @@ public static partial class Cogita
                 SELECT COUNT(*) FROM app.learn_batch
                 WHERE holder_role_id IN ({names})
                   {(library is null ? "" : "AND library_id = @library")}
-                  {(from is null ? "" : "AND created_at >= @since")};
+                  {(from is null ? "" : "AND created_at >= @since")}
+                  {KindsSql(ofKinds)};
                 """, connection);
+            AddKinds(count, ofKinds);
             for (var i = 0; i < mine.Count; i++) count.Parameters.AddWithValue($"@r{i}", mine[i]);
             if (library is not null) count.Parameters.AddWithValue("@library", library.Value);
             if (from is not null) count.Parameters.AddWithValue("@since", from.Value);
@@ -453,7 +484,8 @@ public static partial class Cogita
     /// Eigene Methode, damit Api.Tests genau diese Abfrage fährt.
     /// </summary>
     internal static SqlCommand OwnBatchesCommand(
-        SqlConnection connection, IReadOnlyList<Guid> mine, Guid? library, DateTimeOffset? from, (DateTimeOffset At, Guid Id)? cursor, bool epoch)
+        SqlConnection connection, IReadOnlyList<Guid> mine, Guid? library, DateTimeOffset? from, (DateTimeOffset At, Guid Id)? cursor, bool epoch,
+        IReadOnlyList<string>? kinds = null)
     {
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
         var cmd = new SqlCommand($"""
@@ -464,8 +496,10 @@ public static partial class Cogita
               {(library is null ? "" : "AND library_id = @library")}
               {(from is null ? "" : "AND created_at >= @since")}
               {AfterSql(cursor)}
+              {KindsSql(kinds)}
             ORDER BY created_at, id;
             """, connection);
+        AddKinds(cmd, kinds);
         for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);
         if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
         if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
@@ -865,10 +899,12 @@ public static partial class Cogita
         await ctx.Response.WriteAsJsonAsync(new { stored });
     }
 
-    /// <summary>Die eigenen Stapel eines Platzes. 2026-11-05 (Durchsicht): seitenweise (<c>after</c>).</summary>
-    private static async Task SeatBatchesAsync(HttpContext ctx, Db db, string token, string? libraryId, string? since, string? after)
+    /// <summary>Die eigenen Stapel eines Platzes. 2026-11-05 (Durchsicht): seitenweise (<c>after</c>). 2026-12-26 — <c>kinds</c> wie bei einem Konto.</summary>
+    private static async Task SeatBatchesAsync(HttpContext ctx, Db db, string token, string? libraryId, string? since, string? after, string? kinds)
     {
         if (!Library.SinceOf(since, out var from) || !AfterOf(after, out var cursor)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        var ofKinds = kinds is null ? null : ParseLearnKinds(kinds);
+        if (kinds is not null && ofKinds is null) { await Fail(ctx, StatusCodes.Status400BadRequest, UnknownKinds); return; }
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -883,8 +919,10 @@ public static partial class Cogita
               {(library is null ? "" : "AND library_id = @library")}
               {(from is null ? "" : "AND created_at >= @since")}
               {AfterSql(cursor)}
+              {KindsSql(ofKinds)}
             ORDER BY created_at, id;
             """, connection);
+        AddKinds(cmd, ofKinds);
         cmd.Parameters.AddWithValue("@seat", seat.Value.Id);
         if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
         if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);

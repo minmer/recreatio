@@ -41,7 +41,7 @@ import { checkInteractive, interactiveExpected, interactiveSpec } from './intera
 import { convert, findUnit, guessKind, kindById, measures, parseQuantity } from '../core/quantities';
 import { t } from '../core/i18n';
 import { hasTex, plainWithTex } from '../core/tex';
-import { choicesOf, GAP, pairsOf, rawList, showOf } from './questionTypes';
+import { choicesOf, GAP, noneRight, pairsOf, rawList, showOf } from './questionTypes';
 import { checkReading, readingExpected, readingSpecOf } from './reading/readingSpec';
 import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, type GenWorld } from './generator';
 import { optionDrawingTexts, questionDrawingText } from './questionDrawing';
@@ -102,7 +102,7 @@ function asWritten(outcome: Outcome, accepted: readonly string[]): Outcome {
  *
  * <code>
  *   text, gap, number, date   der eingegebene Text
- *   one / many                die Stelle / die Stellen in `options`
+ *   one / many                die Stelle / die Stellen in `options`; many: [-1] — „Nichts davon" (`NONE_OF_THESE`), [] — nichts
  *   truefalse                 true oder false
  *   order                     die Stücke in der gewählten Reihenfolge
  *   match                     Paare [links, rechts] als Stellen in `left` und `right`
@@ -595,7 +595,8 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     case 'many': {
       /* 2026-10-27 — leere Möglichkeiten fallen weg, die Nummern der richtigen rücken mit (`choicesOf`) — 2026-11-01 ihre Sätze auch. */
       const { options, correct, feedback: said, kept } = choicesOf(d);
-      if (options.length < 2 || correct.length === 0) break;
+      /* 2026-12-26 — „Kilka z kilku": auch keine kann richtig sein, wenn es so geschrieben steht (`noneRight`); fehlt es, ist die Frage unfertig. */
+      if (options.length < 2 || (correct.length === 0 && !noneRight(d))) break;
       const order = shuffle(options.map((_o, i) => i), rng);
       const shown = order.map((i) => options[i]);
       answer = form === 'one'
@@ -837,6 +838,7 @@ export function answerFacts(card: Card, given: unknown, outcome: Pick<Outcome, '
   }
   /* 2026-11-01 — „Kilka z kilku": jeder gezeigte Satz für sich — richtig angekreuzt oder richtig frei gelassen. */
   if (a.form === 'many' && card.entity !== undefined) {
+    /* 2026-12-26 — „Nichts davon" sagt über jeden Satz etwas (keiner gehört hierher); eine leere Antwort über keinen. */
     const got = new Set(Array.isArray(given) ? given.filter((g): g is number => typeof g === 'number') : []);
     if (got.size === 0) return out;
     a.options.forEach((text, i) => {
@@ -927,9 +929,10 @@ export function questionCards(entity: Entity, seed = '', world?: GenWorld): Card
 
 /**
  * 2026-11-01 — „KILKA Z KILKU" MIT „Ile zdań naraz" (`show`) kleiner als die Sätze: JEDER SATZ SEINE KARTE
- * (`frage:s<hash des Satzes>`) — er und `show − 1` andere, je Versuch anders gewürfelt, mindestens einer davon richtig
- * (sonst gäbe es nichts anzukreuzen). Jede Antwort zählt für jeden gezeigten Satz (`answerEvidence`), so kommen nur
- * die Sätze wieder, die noch nicht sitzen. Ohne `show`: die eine Karte mit allen Sätzen (gezählt Satz für Satz).
+ * (`frage:s<hash des Satzes>`) — er und `show − 1` andere, je Versuch anders gewürfelt. Jede Antwort zählt für jeden
+ * gezeigten Satz (`answerEvidence`), so kommen nur die Sätze wieder, die noch nicht sitzen. Ohne `show`: die eine Karte mit
+ * allen Sätzen (gezählt Satz für Satz). 2026-12-26 — frei gezogen: es muss kein richtiger mehr dabei sein („Nichts davon" ist eine
+ * Antwort); die Schlüssel und Fingerabdrücke sind die von vorher.
  */
 function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
   const d = entity.data;
@@ -944,11 +947,7 @@ function sentenceCards(entity: Entity, whole: Card, seed: string): Card[] {
     const variant = numbered(seen, `s${hashOf(text.trim())}`);
     const rng = rngOf(`${seed}:${entity.id}:${variant}`);
     const rest = shuffle(options.map((_o, j) => j).filter((j) => j !== i && options[j]!.trim() !== text.trim()), rng);
-    const picked: number[] = [i];
-    /* Ist der Satz selbst falsch, steht ein richtiger daneben. */
-    if (!good.has(i)) { const one = rest.find((j) => good.has(j)); if (one !== undefined) picked.push(one); }
-    for (const j of rest) { if (picked.length >= show) break; if (!picked.includes(j)) picked.push(j); }
-    const order = shuffle(picked, rng);
+    const order = shuffle([i, ...rest.slice(0, show - 1)], rng);
     const question = `${entity.id}:${variant}`;
     const feedback = said.some((x) => x !== '') ? order.map((j) => said[j] ?? '') : undefined;
     /* 2026-12-10 — the option pictures follow their sentences. */

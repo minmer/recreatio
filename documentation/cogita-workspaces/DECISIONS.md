@@ -1386,7 +1386,7 @@ Each text of a text object is a sheet (`text/TextSheet.tsx`, pure rules in `text
 Pinch, Ctrl + wheel, − and + scale the letters (0.72 to 2.6) around the point under the fingers or the mouse; the text wraps anew. Two fingers side by side still scroll. The old levels remain only for a kit's `show: zoom` step.
 
 ### WB-TABLE-3 — a view, never work
-What is folded, how big, where it lies and the zoom are kept for the session under the bench's memory key (`TextObject.keepView`, sessionStorage), never in a snapshot, an answer or a grade. Links between neighbouring sheets are lines in the strips between the columns; with a column between them they stay numbers.
+What is folded, how big, where it lies and the zoom are kept for the session under the bench's memory key (`TextObject.keepView`, sessionStorage), never in a snapshot, an answer or a grade. Links between neighbouring sheets are lines in the strips between the columns; with a column between them they stay numbers (how links look: WB-LINK-1).
 
 ### WB-TABLE-4 — the question panel
 What rises over the bench stands in one centred column (at most 46rem), grows with its content up to 88 % of the bench, and its body is the only thing that scrolls. Checked: `app-text-table-check`, `app-screen-check` step r.
@@ -1399,3 +1399,27 @@ Owner: "if a task is finished, there should be an animation that is showing, oka
 
 ### WB-DONE-2 — everything is done
 After the last task the same panel says so and has one button that goes on: back to the world if the laboratory was opened there, else to the result, else it closes. The free workshop stays open behind it. On the map a finished laboratory wears a green disc with ✓ (2D and 3D, `rgDraw.ts` `drawDoneBadge`), and its box says "Finished — a free workshop" with the same mark. Checked: `app-screen-check` step 10.
+
+### WB-LINK-1 — a link stands beside the text and says what rests on what (2026-12-26)
+Owner: "arrows between texts must not run across the text and must show clearly what rests on what". This replaces the lines of SCREEN §8, which left their word and ran through the gaps between the lines of text. Now a link has three parts, all with the same small number and in the same colour: the linked words are underlined with the number under them; the number stands again in the margin at the height of the words; the line runs from number to number only in the margin, or in the strip between the columns when it goes from sheet to sheet (on a phone the strip beside the one column). An **arrow** points at the place that carries; the number at the place that rests on it is round. Pure rules in `text/textLines.ts` (`layInside`, `layAcross`, `spread`): each line has a lane of its own, numbers at one height are pushed apart, where the bench's circles cover the beginning of a margin, the other one is taken or the numbers stand below the circle. While the words are folded away or scrolled out, the number stands at the edge of the sheet. More than twelve links, and sheets with a column between them, keep numbers in the text, in the same colours and shapes.
+
+### WB-LINK-2 — which end carries
+`TextRun.carrier`: between two texts the place in the text listed later in `"texts"` (what the rule layers already call the target), whichever was touched first, so the arrow cannot contradict a goal that takes both orders; in one text the place touched second, and joining the same two places the other way round turns the link. A kind with `"mutual": true`, or the `pairLink` of a structure, joins equals: two round numbers, no arrow. In words (`TextObject.words`, the panel of a chosen link): "“…” rests on “…”". No grade reads any of this.
+
+### WB-LINK-3 — touching a link
+A tap on the line, on a number in the margin or (without a marking tool) on a number under the words chooses the link; the chosen one is thicker and the others go back to 40 %. Nothing moves when links come: both margins (2 rem, on the phone 1.75 rem) and the room under each line of text are there from the start wherever the kit has link kinds. No new movement. Checked: `app-text-object-check` (geometry, carrier), `app-text-view-check`, `app-text-table-check` (390×844, 360×740, 844×390, 1280×800, 1900×950, light and dark).
+
+### WB-TOOLS-1 — only the tools the open tasks need (2026-12-26, night order point 15)
+A tool stands in the box while a task that is open here needs it (`bench/toolsNeeded.ts`): what a task needs is read from its goal lines (`worksheet/bench/taskTools.ts`: it marks, links, builds; not known → every tool stays), what a tool is for from its own steps, never from its name. What only looks, notes, asks or checks is always there; the tool in the hand, or one a step under way waits for, is never taken away; without an open task all are there. What was made stays. No movement: the tile is simply not in the box the next time it is opened.
+
+### WB-TOOLS-2 — every tool says what it is for
+One sentence on its tile (for groups, link kinds, layers and the stock once above them), and in the message line when a tool is taken without the box. A kit writes it as `"about"` beside `label`; else the app's sentence (`bench/toolAbout.ts`, words `bench.about`).
+
+### WB-LEVEL-1 — three levels per task, the best stays (2026-12-26, night order point 16)
+`cogita/workspace/taskLevels.ts`: done / without help / without help and without mistakes. Help is what was asked for (a hint, the place, a search word, the solution, step by step), not a method or a tower looked up, and not a step that had nothing to show. A mistake is a wrong Check (something is there and not right; what is still empty is none) or a wrong answer, never trying things out. A worksheet of questions goes on after a wrong answer: a try in which not one answer was right is "done", no more. The laboratory has the level of its weakest task; the ten stages of its house still count finished tasks.
+
+### WB-LEVEL-2 — where it is kept
+As lines `ws:l` (a counted try) and `ws:e` (what happened in a try) in the learner's place `worksheet:<id>`, sealed and united over devices like all others. A program of before passes over them. A task done before reads as what is known of it: never less than done, and never "without mistakes" when only the bench judged it, because a wrong Check left no line then.
+
+### WB-AGAIN-1 — a task again
+From the task panel, the sign of a finished task, or the free workshop: an empty bench stored apart (`~bench:~again`), with the right results of the tasks it builds on (`worksheet/bench/priorWork.ts`: the learner's own marks; a scene as it stood when the task opened, else the author's solution). It never begins on a bench where the task already holds; what could not be laid ready is named. The shared bench stays exactly as it was. A repeat counts when it begins 24 hours after the last counted try; before that it is practice, and says so. Checks: `app-lab-levels-check`, step 11 of `app-screen-check`.

@@ -368,7 +368,7 @@
     "gameHint": "Start pokazuje usłudze strefy i wyzwalacze (bez tekstów). Położenia graczy widzisz tylko Ty; po końcu gry znikają.",
     "startGame": "Rozpocznij grę",
     "endGame": "Zakończ grę (położenia znikną)",
-    "asyncHint": "Każdy powtarza we własnym tempie; postępy członków grupy widać też w zakładce Postępy.",
+    "asyncHint": "Każdy powtarza we własnym tempie; postępy członków grupy widać też w „Klasy” → „Postępy”.",
     "story": "Opowieść: {title}",
     "endsAt": " · do {date}",
     "nobody": "Nikt jeszcze nie odpowiedział.",

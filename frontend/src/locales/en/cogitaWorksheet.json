@@ -124,7 +124,7 @@
     "removeSays": "Its questions stay in the base; they are no longer asked anywhere."
   },
   "layers": {
-    "title": "Worksheets and episodes",
+    "title": "Laboratories and stories",
     "worksheet": "Worksheet: {name}",
     "story": {
       "introduces": "Episode: {name} — introduces it",
@@ -155,7 +155,6 @@
     "offerPlace": "Show me where to look",
     "nextTask": "Next task",
     "help": "Help",
-    "alone": "This task is done without help: only the first step is here.",
     "step": {
       "place": "Show the place",
       "find": "Search",

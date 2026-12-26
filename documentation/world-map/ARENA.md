@@ -96,13 +96,20 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 
 | what | rule (as built) |
 |------|-----------------|
-| his life | **one row of dots** over his head: a **light red** dot for each question he still holds (`lifeOf`, the same as before), a **light green** one for each taken in this round (`ChallengeState.outs`, those put out by W3 included), the green ones first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
-| a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green. At the asker without such a light: one of his warm lights goes out (the total stays) |
+| his life | **one row of dots** over his head, one for each question of his tower: a **light green** one for each question that is **known** (knowness ≥ 10 %, `knownAt`) when the round starts, also when it is due for repetition, and for each one answered right (or proven by another one, W3) in this round; a **light red** one for each other question, also when its last answer was right (`lifeOf`; `takenOf` counts the green ones). The green ones stand first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
+| known questions | are not asked (2026-12-26, the owner), also when they are due; what is due comes in a repetition round (§4) |
+| a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green **and stays green until the round ends, however long it takes**. At the asker without such a light: one of his warm lights goes out (the total stays) |
 | his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
 | the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
 | tries spent | after that answer's reaction the round ends calmly (end `tries`: "Your tries for this round are used up", what came over stays, the close ones, "Get to know what was missing" first, the time) |
 
-What is asked, in which order, and what counts for learning is unchanged: the tries only decide when the round ends.
+The order of the questions is unchanged; the tries only decide when the round ends.
+
+**What a round wins** (2026-12-26, owner: "knowness is the one measure for winning and keeping towers"): the guardian gives way when all his
+dots are green; his tower is won at that moment with every level (the mark `~gave.<run>.<tower>`), also when a question answered early in a
+long round has sunk below 10 % meanwhile. A round that ends otherwise loses nothing: its right answers count like any others, and when
+three quarters of a tower's questions are known at once the tower is won by itself (COGITA.md "Winning and keeping towers"). Until that
+day the answers of a broken-off round had counted for nothing.
 
 No fight words: a guardian whose lights are all out **comes over to the learner's side** — he turns his colour and stays on his plinth.
 The bar says "tries" (de "Versuche", pl "próby").
@@ -118,18 +125,21 @@ The bar says "tries" (de "Versuche", pl "próby").
 
 ## 3. The guardians' colours
 
-A guardian is **white** while his tower was never conquered. Once it was, he has a colour on a continuous gradient
-**green → yellow → orange → red** by how well the tower is known now (`model/challenge.ts` `guardianTone`, the model's own measure):
+A guardian is **white** while his tower was never won. Once it was, he has a colour on a continuous gradient
+**green → yellow → orange → red** by how much of the tower is still known (`model/towers.ts` `toneOf`, for the drawing
+`model/challenge.ts` `guardianTone`; 2026-12-26 from knowness, without steps):
 
-| the tower (`TowerState`) | tone |
-|--------------------------|------|
-| never conquered (`peak` < `levels`) | white (null) |
-| conquered, nothing expires (`validUntil` null) | 1 (green) |
-| conquered | 0.3 + 0.7 × the share of its holding time still left: (`validUntil` − now) / (`validUntil` − `heldSince`) — just won 1, half-way 0.65, at its end 0.3 |
-| conquered once, but it has passed (not conquered now) | 0.3 × the share of its questions still fresh (`fresh` / `groups`) — red |
+| the tower (`TowerState.phase`) | tone |
+|--------------------------------|------|
+| `never` won | white (null) |
+| `won` | each question gives 0 (knowness 10 % or less) … 1 (100 % or more); their sum ÷ the number of questions the win needs (`needs` × `groups`), at most 1. Just won: 1 (green); when its last question sinks to 10 %: 0 (red). A tower without questions: 1 |
+| `fallen` | 0 (red) |
+
+A won tower answered once and never repeated: 1 when won, 0.62 after an hour, 0.24 after four, 0.01 after a day; repeated the next day it
+stays green for three days.
 
 `m3Guardians.guardianColour(hue, dark, tone)`: tone → hue in OKLCH over the stops 0 → 27° (red), 0.33 → 52° (orange), 0.62 → 92°
-(yellow), 1 → 146° (green), chroma 0.15, lightness 0.66 (0.74 on a dark map), in 32 cached steps. White: lightness 0.96 (0.93),
+(yellow), 1 → 146° (green), chroma 0.15, lightness 0.66 (0.74 on a dark map), in 1000 cached steps (`TONE_PARTS`: no step is visible). White: lightness 0.96 (0.93),
 chroma 0.014 with a breath of the tower's own hue, and a thin outline so a white guardian reads on a light ground. The same colours on
 the map (2D and 3D), in the arena and on the plinth's band. In a round the colours stay what they were at its
 start (white and coloured side by side; a red one stays red); one who comes over turns green.
@@ -143,8 +153,19 @@ against green 1.54 : 1 (they differ in lightness too); fill against the day ring
 the sea 7.0 / 10.8. By day the fills alone would reach only 1.0 … 1.7 on the light grounds: the ring carries them there.
 
 **On the map** (`rgGuardians.drawLights`, the 3D overlay, `WorldPillars`) the same dots: light green = what the map already knows of
-his tower (`StandingGuardian.known`: his questions with fresh evidence), light red = what is still missing (`lights`); 20 questions
-are two rows of ten (at most 64 px wide). The legend shows the two colours.
+his tower (`StandingGuardian.known`: his questions with a knowness of 10 % or more), light red = what is still missing (`lights`); 20 questions
+are two rows of ten (at most 64 px wide while a dot is up to 5 px; close up the dots grow with him to 8 px). The legend shows the two colours.
+
+**Where they stand on the map** (2026-12-26, owner: "one on every tower as soon as single towers can be seen, without choosing one"): at every
+tower with questions, whatever is entered or chosen; nobody while the whole world is in the picture (`m3Guardians.guardLod`, `wholeWorld`).
+Won: he holds the banner of his tower in his hand and has no dots; what is known, due and not known shows the **knowledge circle** on the
+tower's top (`map3d/m3Circle.ts`), its numbers stand in the tower's box. Fallen: full red and solid. When a tower not won is chosen, the
+guardians of the towers beneath that a challenge "with foundation" would take on come down and stand round it; when a centre is chosen,
+everybody of its region who is not won (W2). Decisions and measures: [map-decisions.md](map-decisions.md), last section.
+
+**Every size** (2026-12-26): the whole world (the house on the map: "Conquer the whole world", `ChallengeTarget` region with the root), a
+region, a sub-region, a tower, a tower with its foundation. This replaces the placement test ("Check what you already know"): who knows a
+lot already conquers the size they trust themselves with.
 
 ## 4. Repetition rounds
 
@@ -166,8 +187,9 @@ A repetition is a round in the same arena with only the guardians who have somet
   from what is lit in the round (never a new question of the foundation, never a guest).
 - **What counts**: the answers are ordinary review answers (`VIA.repeat` → source `review`): they count exactly as the classic
   review does. Nothing is written when a guardian's lights are out ("everything due here is repeated"); he keeps his colour, because
-  the model is held while a round runs. The colours on the map change after the round, when the model takes the answers in (a faded
-  tower turns from red towards green only if the measure really changes).
+  the model is held while a round runs. The colours on the map change after the round, when the model takes the answers in. A fallen
+  tower is won back in the arena like one never won, or by itself when enough of its questions are known again; one right answer in a
+  repetition holds a tower that warns.
 
 2026-12-26 (owner: "give the repetition and conquering of a tower the same layout as the arena"): every conquest and repetition uses this
 screen, also when the way or "Repeat (n)" in a conquered tower's box starts it (`MapViewHandle.conquer` / `repeat`). "Conquer fully" is a

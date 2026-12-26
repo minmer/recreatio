@@ -2,6 +2,7 @@
  "format": "recreatio.cogita.course",
  "version": 1,
  "name": "Przykład: świat wiedzy — matematyka i fizyka jako jeden krajobraz",
+ "description": "Starszy wzór, nadal czytany: krajobraz z sześciokątów, szablony kart i powtórki. Nowy świat budujesz według „guide-good-world”: sześć rodzajów, mapa \"style\": \"world\", wiedza w pytaniach wież, bez szablonów i powtórek.",
  "kinds": [
   {
    "ref": "@swiat/dziedzina",

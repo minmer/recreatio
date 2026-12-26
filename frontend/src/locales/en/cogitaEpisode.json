@@ -1,4 +1,8 @@
 {
+  "withTeacher": {
+    "sign": "with a teacher",
+    "only": "This story is told together with a teacher."
+  },
   "listHint": "Stories, podcasts and films that lead through several topics. Checks along the way are offers; your answers count for the topics.",
   "add": "New episode",
   "newName": "New episode",

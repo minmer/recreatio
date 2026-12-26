@@ -10,6 +10,7 @@
  *                 nach dem Stillstand der Kamera)
  *   follow-show   { kind: 'map', at }                                                                      zurück zur Karte
  *   step          wie jede Stunde (`LessonStepEvent`): eine Folie (show) mit ihrem Eintrag, das Ende, …
+ *   follow-pupils { show: 'front' | 'same' }                                                               what the pupils' devices show
  *   question      wie jede Stunde: eine Frage öffnet die Abstimmung; `answer` (versiegelt für die Przyjęcia), `reveal`
  * </code>
  * Was gezeigt wird: das jüngere von `follow-show` und `step` (nach seq). Die Kamera wird als Ausschnitt geschickt (Mitte, Drehung,
@@ -35,12 +36,33 @@ export const FOLLOW_SHOW = 'follow-show';
 export const FOLLOW_MODE = 'follow-mode';
 export type FollowMode = 'mirror' | 'path' | 'explore' | 'free';
 export const FOLLOW_MODES: readonly FollowMode[] = ['mirror', 'path', 'explore', 'free'];
-/** Wo die Schüler im Modus `path` beginnen: der Weg und die Folie der Lehrerin; `at`: wann (jede neue Meldung öffnet neu). */
-export interface FollowRun { readonly flow: string; readonly step: string; readonly at: number }
+/**
+ * 2026-12-26 (COGITA-ORDER F4) — WHAT THE PUPILS' DEVICES SHOW between questions: `front` — "Look to the front" (a big screen is there),
+ * `same` — what the big screen shows (also every lesson from before). The youngest of `config.pupils` (a lesson begins) and
+ * `follow-pupils` (the teacher changes it) holds. A question always comes by itself.
+ */
+export const FOLLOW_PUPILS = 'follow-pupils';
+export type PupilsShow = 'front' | 'same';
+export const PUPILS_SHOWS: readonly PupilsShow[] = ['front', 'same'];
+export const readPupilsShow = (v: unknown): PupilsShow | null => ((PUPILS_SHOWS as readonly unknown[]).includes(v) ? v as PupilsShow : null);
+/** Do the pupils' devices follow this word yet (package 5, `PupilFront.tsx`)? Until then the desk does not offer the choice. */
+export const PUPILS_FRONT_BUILT: boolean = false;
+
+/**
+ * Wo die Schüler im Modus `path` beginnen: der Weg und die Folie der Lehrerin; `at`: wann (jede neue Meldung öffnet neu).
+ * 2026-12-26 (F5) — optional: `episode` (the story is played by its own player), `lab` (a laboratory instead of a flow), `resume` (who has
+ * a place of their own goes on there; `step` is for the others).
+ */
+export interface FollowRun { readonly flow: string; readonly step: string; readonly at: number; readonly episode?: string; readonly lab?: string; readonly resume?: true }
 export const readRun = (v: unknown, at: number): FollowRun | null => {
   if (typeof v !== 'object' || v === null) return null;
-  const r = v as { flow?: unknown; step?: unknown };
-  return typeof r.flow === 'string' && r.flow !== '' && typeof r.step === 'string' && r.step !== '' ? { flow: r.flow, step: r.step, at } : null;
+  const r = v as { flow?: unknown; step?: unknown; episode?: unknown; lab?: unknown; resume?: unknown };
+  return typeof r.flow === 'string' && r.flow !== '' && typeof r.step === 'string' && r.step !== '' ? {
+    flow: r.flow, step: r.step, at,
+    ...(typeof r.episode === 'string' && r.episode !== '' ? { episode: r.episode } : {}),
+    ...(typeof r.lab === 'string' && r.lab !== '' ? { lab: r.lab } : {}),
+    ...(r.resume === true ? { resume: true as const } : {})
+  } : null;
 };
 export const readFollowMode = (v: unknown): FollowMode | null => (FOLLOW_MODES as readonly unknown[]).includes(v) ? v as FollowMode : null;
 
@@ -88,6 +110,8 @@ interface FollowNow {
   readonly run: FollowRun | null;
   /** Die Nummer des jüngsten `follow-mode` (-1: keiner). */
   readonly modeSeq: number;
+  /** What the pupils' devices show between questions. */
+  readonly pupils: PupilsShow;
   /** Wann (Uhr des Dienstes, ms) die Lehrerin der Klasse zuletzt etwas gezeigt hat — wer zuletzt kam, liegt oben (`classes/stage.ts`). */
   readonly lastAt: number;
 }
@@ -149,6 +173,7 @@ export function followNow(opened: readonly Opened[], closed = false): FollowNow 
   let focus: FollowMapState | null = null;
   let run: FollowRun | null = null;
   let lastAt = 0;
+  let pupils: PupilsShow | null = null;
   for (const o of opened) {
     const body = o.body;
     if (o.event.kind === FOLLOW_MAP || o.event.kind === FOLLOW_SHOW || o.event.kind === FOLLOW_MODE || o.event.kind === 'step') {
@@ -167,22 +192,24 @@ export function followNow(opened: readonly Opened[], closed = false): FollowNow 
         }
         break;
       }
-      case 'config': if (isFollowConfig(body)) config = body; break;
+      case 'config': if (isFollowConfig(body)) { config = body; pupils = readPupilsShow((body as { pupils?: unknown }).pupils) ?? pupils; } break;
+      case FOLLOW_PUPILS: pupils = readPupilsShow((body as { show?: unknown } | null)?.show) ?? pupils; break;
       case FOLLOW_MAP: { const m = readMapState(body); if (m !== null) map = m; break; }
       case FOLLOW_SHOW: lastShowSeq = Math.max(lastShowSeq, o.event.seq); break;
       case 'step': if (typeof body === 'object' && body !== null && typeof (body as { kind?: unknown }).kind === 'string') lastStep = { seq: o.event.seq, kind: (body as { kind: string }).kind }; break;
       default: break;
     }
   }
-  if (closed || config === null) return { config, map, content: 'none', mode, run, modeSeq, lastAt };
+  const show: PupilsShow = pupils ?? 'same';
+  if (closed || config === null) return { config, map, content: 'none', mode, run, modeSeq, pupils: show, lastAt };
   /* Selbst erkunden: nur die Karte, dort, wohin die Lehrerin sie gestellt hat; frei: nichts. */
-  if (mode === 'explore' || mode === 'path') { const at = focus ?? map; return { config, map: at, content: at === null ? 'none' : 'map', mode, run, modeSeq, lastAt }; }
-  if (mode === 'free') return { config, map, content: 'none', mode, run, modeSeq, lastAt };
+  if (mode === 'explore' || mode === 'path') { const at = focus ?? map; return { config, map: at, content: at === null ? 'none' : 'map', mode, run, modeSeq, pupils: show, lastAt }; }
+  if (mode === 'free') return { config, map, content: 'none', mode, run, modeSeq, pupils: show, lastAt };
   let content: FollowContent = map === null ? 'none' : 'map';
   if (lastStep !== null && lastStep.seq > lastShowSeq && lastStep.seq > modeSeq) {
     content = lastStep.kind === 'show' ? 'slide' : lastStep.kind === 'question' ? 'question' : lastStep.kind === 'choice' || lastStep.kind === 'chapters' ? 'choice' : content;
   }
-  return { config, map, content, mode, run, modeSeq, lastAt };
+  return { config, map, content, mode, run, modeSeq, pupils: show, lastAt };
 }
 
 /**

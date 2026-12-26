@@ -19,7 +19,7 @@ import type { CogitaLibrary } from '../store';
 import { attemptsText } from './WorldLevels';
 import { effectiveWorldFor, reportDueFor } from './wmReview';
 import { oneEach, ownLast, pickVariant, unitOf } from '../variants';
-import { counted, finishRun, levelOf, runAnswer, runCard, runDone, runSkip, runSkips, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
+import { counted, finishRun, levelOf, rulesInForce, runAnswer, runCard, runDone, runSkip, runSkips, factsOfCard, startRun, type RunRecord, type RunSession } from './wmRuns';
 import './worldmap.css';
 
 interface RunOutcome {
@@ -31,13 +31,15 @@ interface RunOutcome {
 /** 2026-12-26 — what the run's frame (the arena, `RunArena.tsx`) shows: questions still open, already right, and the last answer. */
 export interface RunTold { readonly left: number; readonly taken: number; readonly last: { readonly right: boolean; readonly score: number; readonly n: number } | null }
 
-export function WorldRun({ lib, learner, place, name, cards, onClose, placed = false, onTell }: {
+export function WorldRun({ lib, learner, place, name, cards, reached, onClose, placed = false, onTell }: {
   lib: CogitaLibrary;
   learner: Learner;
   place: string;
   name: string;
   /** Die Karten des Ortes. */
   cards: readonly Card[];
+  /** 2026-12-26 — die Stufe, die der Turm jetzt hat (das Weltmodell der Karte); fehlt sie: die seiner gespeicherten Durchgänge. */
+  reached?: number;
   onClose: (outcome: RunOutcome | null) => void;
   /**
    * 2026-12-23 (STORY, W4 — "one header for all") — in a place of the world: the stage's header carries the name and the way back
@@ -50,9 +52,11 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
   const t = tFor(L);
   const eff = effectiveWorldFor(lib, learner);
   const mine = useMemo(() => [...learner.progress.runs.values()].filter((r) => r.place === place), [learner.progress.runs, place]);
-  const before = levelOf(mine, eff.rules, eff.levels);
-  const level = Math.min(eff.levels, before.level + 1);
-  const rule = eff.rules[level - 1];
+  const rules = rulesInForce(eff);
+  const before = levelOf(mine, rules, eff.levels);
+  const held = reached ?? before.level;
+  const level = Math.min(eff.levels, held + 1);
+  const rule = rules[level - 1];
   const byKey = useMemo(() => new Map(cards.map((c) => [c.key, c] as const)), [cards]);
   /*
     2026-12-06 (Fassungen, `variants.ts`) — EINE FRAGE JE GRUPPE: der Durchgang führt jede Einheit einmal (ihr Vertreter: die erste Fassung);
@@ -127,12 +131,12 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
   const card = key === null ? undefined : byKey.get(shownRef.current?.key ?? key);
   const finish = (s: RunSession) => {
     const run = finishRun(s, Date.now(), learner.holder.kind === 'role' ? [learner.holder.roleId] : []);
-    const after = levelOf([...mine, run], eff.rules, eff.levels).level;
+    const after = levelOf([...mine, run], rules, eff.levels).level;
     setSaving(true);
     void learner.keepRun(run).catch(() => undefined).finally(() => {
       setSaving(false);
       /* Gleich zurück zur Karte: dort spielt sie ab, was sich geändert hat, und der Weg sagt, was nun folgt. */
-      onCloseRef.current({ run, before: before.level, after });
+      onCloseRef.current({ run, before: held, after: Math.max(held, after) });
       /* Step 3 · 3 — ein eroberter Ort ändert, was fällig ist: die Erinnerung des Dienstes gleich neu (alle Karten der Baza). */
       void lib.cards().then((r) => reportDueFor(lib, r.cards, learner, renamer(lib.merges())), () => undefined);
     });
@@ -156,7 +160,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose, placed = f
   */
   /* 2026-12-19 (Pomiń) — a card that left the run unanswered (two skips) is not counted (`counted`). */
   const total = counted(session).length;
-  const aimStar = before.level >= eff.levels;
+  const aimStar = held >= eff.levels;
   const firstWrong = Object.values(session.first).filter((c) => c < 0.999).length;
   const secondWrong = Object.keys(session.second).filter((k) => (session.second[k] ?? 1) < 0.999).length;
   const failed = rule === undefined ? 0 : rule.attempts === 'first' ? firstWrong : rule.attempts === 'one' ? secondWrong : 0;

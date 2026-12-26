@@ -182,6 +182,21 @@ export function effectiveWorld(area: LevelsSetup | undefined, own: OwnWorld): Ef
   return { levels: 0, rules: [], knownShare: 1, pillarWidth, openAt: null, from: 'default', changeable: true };
 }
 
+/**
+ * 2026-12-26 — AB WELCHER STUFE EIN TURM GEWONNEN IST: ab der, die seine Pfade öffnet (`openAt`; „gewonnen", „die nächsten Türme öffnen
+ * sich" und „sein Wächter hält das Banner" sind eins). Ohne `openAt` öffnet erst die letzte Stufe (so stellte es der Autor ein); mit
+ * `openAt` 0 stehen die Pfade ohnehin offen: die erste. Ohne Stufen gibt es nur die eine Regel (`knownShare`): 1.
+ */
+export const winLevelOf = (e: { readonly levels: number; readonly openAt?: number | null }): number =>
+  (e.levels <= 0 ? 1 : e.openAt === null || e.openAt === undefined ? e.levels : Math.max(1, Math.min(e.openAt, e.levels)));
+
+/**
+ * 2026-12-26 — DIE REGELN, WIE SIE ZÄHLEN: bis zur Stufe, ab der ein Turm gewonnen ist, zählt nur, wie viele Fragen zugleich bekannt sind
+ * („attempts" erst darüber; `model/towers.ts` levelAt). Für alles, was eine Stufe in Worten sagt, und für den Durchgang.
+ */
+export const rulesInForce = (e: { readonly levels: number; readonly rules: readonly LevelRule[]; readonly openAt?: number | null }): readonly LevelRule[] =>
+  e.rules.map((r, i) => (i < winLevelOf(e) && r.attempts !== 'any' ? { ...r, attempts: 'any' as const } : r));
+
 /* -- Der Durchgang als Stapel ------------------------------------------------------------------------------------------- */
 
 export interface RunRecord {

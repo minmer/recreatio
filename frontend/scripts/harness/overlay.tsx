@@ -8,7 +8,7 @@
  * labs, stories and a path — station: its look), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"),
  * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), bar=0 (no host bar: the host shows one
  * only in some modes, such as a class pick — pictures of the plain map are taken without it).
- * `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
+ * mix=1: the known towers in five kinds from firm to fallen (2026-12-26). `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
 import { createElement, Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -161,6 +161,20 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     const fade = Number(q.get('fade') ?? 0), ago = Number(q.get('ago') ?? 6) * 86_400_000;
     let i = 0;
     const m = new Map(learner.answers);
+    /* 2026-12-26 (the guardians and the knowledge circle): ?mix=1 — the known towers in five kinds, in turn: every group firm (answered on five
+       days) · firm, due and unknown (no longer known) · due · mostly forgotten · fallen (all long ago); the measure began 90 days ago
+       (`~rules.measure`), so what is forgotten falls. */
+    if (q.get('mix') === '1') {
+      const DAY = 86_400_000, now = Date.now(), m = new Map(learner.answers);
+      let k = 0;
+      const right = (key: string, ago: number) => m.set(`m${k}`, { key, at: now - ago * DAY + (k++), correctness: 1, via: 'rev' });
+      const firm = [40, 39, 36, 29, 14, 0.05], due = [40, 39, 36, 29], lost = [40];
+      const kinds = [[firm, firm, firm], [firm, due, lost], [due, due, due], [due, lost, lost], [lost, lost, lost]];
+      ids.forEach((id, n) => d.world.places.get(id)!.cards.forEach((key, j) => { for (const ago of kinds[n % kinds.length]![j % 3]!) right(key, ago); }));
+      learner.answers = m;
+      learner.values = { ...learner.values, '~rules.measure': now - 90 * DAY };
+      return;
+    }
     ids.forEach((id, n) => { const old = fade > 0 && n % Math.max(1, Math.round(1 / fade)) === 0; for (const key of d.world.places.get(id)!.cards) m.set('s' + i, { key, at: (old ? at - ago : at) + (i++), correctness: 1, via: 'rev' }); });
     learner.answers = m;
   }, [d]);
@@ -187,7 +201,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const buttons = (id: string) => [{ key: 'learn', label: 'Ucz się', onClick: () => { (H.__h as { tapped?: string }).tapped = id; } }, { key: 'odkryj', label: 'Odkryj', line: true, onClick: () => undefined }];
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf: (id: string) => d.labels.get(id) ?? id,
-    lineColour: lineColours(d.lines, 'light'), pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons, canLearn: true, act, explore: null, goal: null, levels: 2,
+    lineColour: lineColours(d.lines, 'light'), pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons, canLearn: true, act, goal: null, levels: 2,
     mapCheck: q.get('check') === '1', under: null,
     initial: { legend: false, ...(q.get('at') === null ? {} : { at: q.get('at') }) }, corner: full === null ? createElement(FullButtons, { enter, t }) : null,
     onLayer: (l: unknown) => { (H.__h as { layer?: unknown }).layer = l; }

@@ -6,7 +6,7 @@
   "editKind": "{title} — {field}: {after}",
   "editField": "{title} — {field}: {before} → {after}",
   "editsHead": "Changes to existing items ({count}):",
-  "editsUnticked": "In the app, changes to existing items ({count}) start unticked — the owner accepts them one by one or with \"Accept all\". This check assumes all are accepted.",
+  "editsUnticked": "In the app the owner sees the changes to existing items ({count}) old beside new: plain ones are switched on; those that take something away (deleted, a shorter list, another right answer, another prerequisite) wait for the owner's choice. This check assumes all are taken over.",
   "againstEmptyBase": "Checked against an empty knowledge base (no base given): references to entries that already exist are not checked.",
   "againstBase": "Checked against the knowledge base \"{name}\" as its AI snapshot shows it: {entries} entries, {kinds} entry types, {docs} other items (views, templates, flows …).",
   "idsLost": "{count} items of the base could not be rebuilt with their ids for this check — a change to them by id may show as new here.",

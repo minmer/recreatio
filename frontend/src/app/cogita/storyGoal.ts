@@ -17,7 +17,7 @@ type StoryGoalStep =
 export function firstStoryGoalStep(route: readonly StoryRouteStep[], cards: readonly Card[], suspended: ReadonlySet<string>): StoryGoalStep | null {
   const target = route[route.length - 1]?.id;
   for (const step of route) {
-    if ((step.learned && step.id !== target) || step.lock.missing.length > 0) continue;
+    if ((step.learned && step.id !== target) || step.lock.missing.length > 0 || (step.lock.outer ?? []).length > 0) continue;
     const active = (list: readonly Card[]) => [...new Map(list.filter((c) => !suspended.has(c.key)).map((c) => [c.key, c])).values()];
     const weak = active(step.lock.weak);
     if (weak.length > 0) return { id: step.id, kind: 'review', cards: weak };

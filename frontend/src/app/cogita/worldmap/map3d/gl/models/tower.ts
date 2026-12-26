@@ -19,6 +19,9 @@
  * radii high (grown so it never stands shorter than BANNER_MIN_PX on the screen), a pale knob, a swallow-tailed cloth in the held tone
  * (`guardianTone` → `toneHue`, as the guardians: green fresh … red) over a pale rim; facing the eye, turned BANNER_TURN; no idle motion.
  * Masterly: a gold ★ over the pole (its own instanced mesh). It rises with W6's `flag` (0 → 1) once the tower has sunk to the plaza.
+ * 2026-12-26 — THE KNOWLEDGE CIRCLE (`m3Circle.ts`): with `circle` a conquered tower's plaza carries the pie of its question groups in place
+ * of the ring (one more draw call); and where its guardian stands as a figure (`carry`) the banner is in HIS hand: the same banner, at his
+ * side, never a second one on the plaza.
  * r8 Part 4 — GEOMETRY LOD by the tower's size on the screen (radius in px from the eye's distance): far / middle / near with
  * phone 8 / 16 / 32 and desktop 10 / 20 / 44 sides for the plate, body, cap and ring (merlons from the middle step on desktop), so
  * a close tower has a round silhouette and 600 far towers stay cheap. Triangles per tower, desktop: far ~170, middle ~400, near
@@ -26,11 +29,13 @@
  * draw nothing). Heights: body top = foot + h, the cap lip up to foot + h + TOWER_CAP; a banner's knob up to foot + h + its pole.
  */
 
-import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, Shape, type Object3D } from 'three';
+import { BufferGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, Shape, type Object3D } from 'three';
 import type { M3Level, M3Palette, M3Roles, M3Tier, M3Tower, M3TowerLight, Rgb } from '../../m3Types';
 import { Inst, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, mixRgb, type LightUniforms } from '../m3Kit';
-import { RING_FS, RING_VS, STATION_FS, STATION_RING_FS, STATION_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
+import { KNOW_FS, RING_FS, RING_VS, STATION_FS, STATION_RING_FS, STATION_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
 import { BANNER_H, BANNER_NOTCH, BANNER_POLE, BANNER_TOP, BANNER_W, PLAZA_R, bannerColour, bannerGrow, bannerPole, bannerRim, quietOf, stoneOf } from '../../m3Banner';
+import { KNOW_LINE, KNOW_R, knowColour } from '../../m3Circle';
+import type { HandPole } from '../../m3GuardianFrame';
 
 /** Round 3 part B: what the station's towers need beyond the tower — the roles (2026-12-24: no shield flash any more). */
 export interface StationTowers { readonly roles: M3Roles; readonly pulse: boolean }
@@ -180,6 +185,12 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const ringU = { uLit: { value: [1, 0.8, 0] }, uFaint: { value: [0.5, 0.5, 0.5] } };
   const ringMat = new ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { ...U, ...ringU }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const capMat = kitMaterial(U);
+  /* The knowledge circle: one disc for every distance (it is flat), one draw call. */
+  const knowU = { uFirm: { value: [0.3, 0.7, 0.3] }, uDue: { value: [0.9, 0.6, 0.2] }, uNone: { value: [0.7, 0.2, 0.15] }, uLine: { value: [0.9, 0.9, 0.9] }, uLineW: { value: KNOW_LINE * 2 } };
+  const knowMat = new ShaderMaterial({ vertexShader: RING_VS, fragmentShader: KNOW_FS, uniforms: { ...U, ...knowU }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const knowGeo = new CircleGeometry(KNOW_R, tier === 'phone' ? 32 : 48);
+  knowGeo.rotateX(-Math.PI / 2);
+  const know = new Inst(group, knowGeo, knowMat, { aRing: 4, aBand: 3 }, 32);
 
   const SEGS = tier === 'phone' ? [8, 16, 32] : [10, 20, 44];
   const lods = SEGS.map((seg, step) => {
@@ -293,7 +304,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     }
     sBody.commit(nb); sPlate.commit(np); sRing.commit(nr); sMark.commit(nm);
     for (const L of lods) { L.body.commit(0); L.plate.commit(0); L.cap.commit(0); L.ring.commit(0); }
-    flag.commit(nf); star.commit(ns); mark.commit(0);
+    flag.commit(nf); star.commit(ns); mark.commit(0); know.commit(0);
   };
 
   const m = new Matrix4();
@@ -328,7 +339,8 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   return {
     group,
     /** `view`: the eye (three.js space) and world units per px per unit distance — picks each tower's LOD step (none: middle). */
-    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: TowerView, station?: StationTowers | null): void {
+    /** `carry`: the banner's pole in its guardian's hand (`GuardianFrame.bannerAt`); null: it stands on the plaza. */
+    update(list: readonly TowerDraw[], pal: M3Palette, level: M3Level, view?: TowerView, station?: StationTowers | null, carry?: ((id: string) => HandPole | null) | null): void {
       drawn.banners = 0; drawn.stars = 0; drawn.minPx = Infinity; drawn.ids.length = 0;
       if (station != null) { updateStation(list, pal, level, station, view); return; }
       sBody.commit(0); sPlate.commit(0); sRing.commit(0); sMark.commit(0);
@@ -339,6 +351,8 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         own.uFloor.value = rgb01(pal.floor);
         ringU.uLit.value = rgb01(pal.lit);
         ringU.uFaint.value = rgb01(ringFaint(pal));
+        knowU.uFirm.value = rgb01(knowColour('firm', pal.dark)); knowU.uDue.value = rgb01(knowColour('due', pal.dark)); knowU.uNone.value = rgb01(knowColour('unknown', pal.dark));
+        knowU.uLine.value = rgb01(stoneOf(pal.dark));
       }
       /* 2026-12-19: every tower stands at full height at every focus (owner) — towers outside the view are not drawn at all (-1). */
       const offScreen = (d: TowerDraw): boolean => {
@@ -364,7 +378,8 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         L.body.ensure(n); L.plate.ensure(n); L.cap.ensure(n); L.ring.ensure(n);
         L.nb = 0; L.np = 0; L.nc = 0; L.nr = 0;
       }
-      flag.ensure(list.length); star.ensure(list.length); mark.ensure(list.length);
+      flag.ensure(list.length); star.ensure(list.length); mark.ensure(list.length); know.ensure(list.length);
+      let nk = 0;
       const stone = stoneOf(pal.dark);
       let nf = 0, ns = 0, nm = 0;
       list.forEach((d, di) => {
@@ -412,7 +427,15 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         /* The ring on the shoulder: on standing towers (and at the island only on attackable or conquered ones). A conquered tower's
            lies on the plaza and is FULLY LIT — one unbroken ring (star colour when masterly), not the parts of the levels. */
         const show = d.ringK ?? ((level > 0 || t.attackable || t.conquered) && !t.dim ? 1 : 0);
-        if (!stub && t.levels > 0 && show > 0.01) {
+        const pie = held ? t.circle : undefined;
+        if (pie !== undefined) {
+          /* 2026-12-26 — the knowledge circle in its place: seen at every focus (also dimmed, quieter). */
+          const rr = R * TAPER;
+          know.setMatrix(nk, place(m, t.x, t.y, top + 0.06, rr, 1, rr));
+          know.set('aRing', nk, pie[0], pie[1], pie[0] >= 1 || pie[1] <= 0 || (pie[0] <= 0 && pie[1] >= 1) ? 1 : 0, dim);
+          know.set('aBand', nk, 0, 0, 0);
+          nk += 1;
+        } else if (!stub && t.levels > 0 && show > 0.01) {
           const rr = held ? R * TAPER * show : t.r * show;
           ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, rr, 1, rr));
           ring.set('aRing', nr, t.levels, held ? t.levels : t.level, held ? 1 : 0, held ? 1 : 0);
@@ -421,8 +444,9 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         }
         /* The banner rises out of the plaza with W6's flag (0 → 1). */
         if (held && d.flag > 0.01) {
-          const b = bannerOf(d, t.r, top, view);
-          if (b !== null) [nf, ns] = putBanner(t.id, nf, ns, t.x, t.y, b.base, b.P, d.flag, b.colour(pal, dim), t.perfect, pal.star, view?.eye, b.px);
+          const b = bannerOf(d, t.r, top, view), hand = carry?.(t.id) ?? null;
+          if (b !== null) [nf, ns] = hand === null ? putBanner(t.id, nf, ns, t.x, t.y, b.base, b.P, d.flag, b.colour(pal, dim), t.perfect, pal.star, view?.eye, b.px)
+            : putBanner(t.id, nf, ns, hand.x, hand.y, hand.base, hand.P, d.flag, b.colour(pal, 0), t.perfect, pal.star, view?.eye, (b.px * hand.P) / b.P);
         }
         if (t.attackable && !t.conquered && !t.dim) {
           mark.setMatrix(nm, place(m, t.x, t.y, apex + 7, 2.6, 2.6, 2.6, Math.PI / 4));
@@ -432,15 +456,17 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         L.nb = nb; L.np = np; L.nc = nc; L.nr = nr;
       });
       for (const L of lods) { L.body.commit(L.nb); L.plate.commit(L.np); L.cap.commit(L.nc); L.ring.commit(L.nr); }
-      flag.commit(nf); star.commit(ns); mark.commit(nm);
+      flag.commit(nf); star.commit(ns); mark.commit(nm); know.commit(nk);
     },
     /** What the last frame drew: banners fully up, masterly stars, the shortest standing pole on the screen (px; Infinity: none). */
     drawn(): { readonly banners: number; readonly stars: number; readonly minPx: number; readonly ids: readonly string[] } { return { ...drawn, ids: [...drawn.ids] }; },
     /** For the checks: the banners' and the ★s' instanced meshes (a banner's pole stands at its translation, its length is the y scale). */
     bannerMeshes(): { readonly banner: Object3D; readonly star: Object3D } { return { banner: flag.mesh, star: star.mesh }; },
+    /** For the checks: the knowledge circles' instanced mesh. */
+    knowMesh(): Object3D { return know.mesh; },
     /** Disc grooves on (1) or off (0) — they fade in with the zoom. */
     bands(k: number): void { own.uBands.value = k; },
-    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); star.dispose(); mark.dispose(); sBody.dispose(); sPlate.dispose(); sRing.dispose(); sMark.dispose(); parent.remove(group); }
+    dispose(): void { for (const L of lods) { L.body.dispose(); L.plate.dispose(); L.cap.dispose(); L.ring.dispose(); } flag.dispose(); star.dispose(); mark.dispose(); know.dispose(); sBody.dispose(); sPlate.dispose(); sRing.dispose(); sMark.dispose(); parent.remove(group); }
   };
 }
 

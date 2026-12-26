@@ -36,7 +36,10 @@ export function Stars({ n, from }: { n: number; from?: number }) {
 }
 
 /** „Weg 2" oder die Rolle des Besitzers. */
-export const wayLabel = (t: T, way: Way, i: number): string => way.setting.role || t('cogitaChoose.way.n', { n: i + 1 });
+export const wayLabel = (t: T, way: Way, i: number): string => {
+  const label = way.setting.role || t('cogitaChoose.way.n', { n: i + 1 });
+  return way.withTeacher === true ? `${label} · ${t('cogitaEpisode.withTeacher.sign')}` : label;
+};
 /** Der Titel: der eigene des Besitzers, sonst der Name in der Baza (eine Sitzung hat keinen: das Wort der Art). */
 export const wayTitle = (way: Way): string => way.setting.title || way.name || tApp(`cogitaChoose.kind.${way.kind}`);
 

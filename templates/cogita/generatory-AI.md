@@ -113,17 +113,19 @@ Wzór → nazwa, wybór; dystraktory to nazwy **innych połączeń z tej samej l
       {"name": "czK", "value": "nk > 1 && kation.wieloatomowy == 'tak' ? '(' + sub(kation.symbol) + ')' + sub(nk) : sub(kation.symbol) + (nk > 1 ? sub(nk) : '')"},
       {"name": "czA", "value": "na > 1 && anion.wieloatomowy == 'tak' ? '(' + sub(anion.symbol) + ')' + sub(na) : sub(anion.symbol) + (na > 1 ? sub(na) : '')"},
       {"name": "wzor", "value": "czK + czA"},
-      {"name": "inneA", "value": "choose(filter(aniony, it.id != anion.id), 2)"},
+      {"name": "innyA", "value": "pick(filter(aniony, it.id != anion.id))"},
       {"name": "innyK", "value": "pick(filter(kationy, it.id != kation.id))"}
     ],
-    "require": ["len(kationy) >= 2", "len(aniony) >= 3"],
-    "options": ["{anion.w_nazwie} {kation.w_nazwie}", "{inneA[0].w_nazwie} {kation.w_nazwie}", "{inneA[1].w_nazwie} {kation.w_nazwie}", "{anion.w_nazwie} {innyK.w_nazwie}"],
+    "require": ["len(kationy) >= 2", "len(aniony) >= 2"],
+    "options": ["{anion.w_nazwie} {kation.w_nazwie}", "{innyA.w_nazwie} {kation.w_nazwie}", "{anion.w_nazwie} {innyK.w_nazwie}", "{innyA.w_nazwie} {innyK.w_nazwie}"],
     "correct": [0]
   }
 }
 ```
 
-Możliwości aplikacja i tak miesza przy pokazaniu; poprawna stoi w `"options"` na miejscu z `"correct"`. Oba pytania dostają `"about"` z wpisami, których dotyczą (np. temat „Wzory soli”), i — jeśli są dwiema stronami tego samego faktu — wspólny `"fact"` (przewodnik `guide-parts`).
+Cztery możliwości to pełna krata: dobry i zły anion razy dobry i zły kation, także obie części złe. Bez tej ostatniej dobra odpowiedź miałaby najwięcej części wspólnych z pozostałymi i dałoby się ją znaleźć bez wiedzy, samym liczeniem (kontrola świata: `question.centre`).
+
+Możliwości aplikacja i tak miesza przy pokazaniu; poprawna stoi w `"options"` na miejscu z `"correct"`. Oba pytania dostają `"about"` z wpisami, których dotyczą (np. temat „Wzory soli”), i — jeśli są dwiema stronami tego samego faktu — wspólny `"fact"` (przewodnik `guide-parts`). Kilka ćwiczeń, które są wariantami jednego kroku wieży, łączy zamiast tego `"group": "<wieża>/<krok>"` (guide-good-world).
 
 ### 3.3 Matematyka od końca: równanie z wylosowanego rozwiązania
 
@@ -241,6 +243,7 @@ Prostsze węzły zostają i liczą tym samym językiem: `"random"` (jedna warto�
 - **Wyliczone błędy**: `"options": ["{x}", "{x + 1}", "{-x}", "{2 * x}"]` — typowe pomyłki (znak, o jeden, podwojenie). Gdy dwa mogą się pokryć z poprawną, wyklucz to w `"require"` (`"x != 0"`).
 - **Inne wylosowane elementy**: nazwy innych jonów, inne wydarzenia — `choose(filter(lista, it.id != wylosowany.id), 3)`.
 - **Lista naraz**: `"let": [{"name": "zle", "value": "map(choose(filter(aniony, it.id != anion.id), 3), it.w_nazwie + ' ' + kation.w_nazwie)"}]` i `"options": ["{anion.w_nazwie} {kation.w_nazwie}", "{zle}"]`, `"correct": [0]` — `"{zle}"` rozkłada się na trzy możliwości.
+- **Odpowiedź z kilku części** (nazwa i miejsce, liczba i jednostka): daj także możliwość, w której wszystkie części są złe; dobra nie może łączyć w sobie tego, co powtarza się w pozostałych (`question.centre`).
 - W szablonach dystraktory z innych wpisów daje dalej węzeł `"distractors"` (`"from"`, `"count"`).
 
 ## 7. Jednostki i tolerancja

@@ -407,7 +407,11 @@ export class TextRun {
   link(a: string, b: string, kind: string): string | null {
     if (a === b || this.seg(a) === undefined || this.seg(b) === undefined || !this.world.kit.linkKinds.some((k) => k.id === kind) || (!this.batch && !this.offered('linkKinds', kind))) return null;
     const had = this.now.links.find((l) => l.kind === kind && ((l.a === a && l.b === b) || (l.a === b && l.b === a)));
-    if (had !== undefined) return had.id;
+    if (had !== undefined) {
+      /* 2026-12-26 — joined again the other way round, in one text: the link turns (what rested now carries) */
+      if (had.a === b && this.seg(a)!.t === this.seg(b)!.t && this.carrier(had) !== null) this.commit({ ...this.now, links: this.now.links.map((l) => (l === had ? { ...l, a, b } : l)) });
+      return had.id;
+    }
     if (this.now.links.length >= TEXT_LIMITS.links) return null;
     let n = 1;
     while (this.now.links.some((l) => l.n === n)) n += 1;
@@ -617,6 +621,18 @@ export class TextRun {
     if (a === undefined || b === undefined) return null;
     const later = this.order(b.t) !== this.order(a.t) ? this.order(b.t) > this.order(a.t) : b.a > a.a;
     return later ? [a, b] : [b, a];
+  }
+
+  /**
+   * 2026-12-26 — WHICH END OF A LINK CARRIES, the piece the other one rests on; null: the kind joins equals (`mutual`). Between two
+   * texts it is the place in the text that is listed later (the side the rule layers call the target), whichever was touched first; in
+   * one text the place touched second.
+   */
+  carrier(l: TextLinkState): string | null {
+    if (this.world.kit.linkKinds.find((k) => k.id === l.kind)?.mutual === true) return null;
+    const a = this.seg(l.a); const b = this.seg(l.b);
+    if (a === undefined || b === undefined) return null;
+    return a.t === b.t || this.order(b.t) > this.order(a.t) ? b.id : a.id;
   }
 
   private computed(): NonNullable<TextRun['memo']> {

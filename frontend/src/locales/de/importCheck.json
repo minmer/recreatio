@@ -6,7 +6,7 @@
   "editKind": "{title} — {field}: {after}",
   "editField": "{title} — {field}: {before} → {after}",
   "editsHead": "Änderungen an Bestehendem ({count}):",
-  "editsUnticked": "In der App sind Änderungen an Bestehendem ({count}) zuerst nicht angehakt — der Besitzer nimmt sie einzeln oder mit „Alle annehmen“ an. Diese Prüfung nimmt an, dass alle angenommen sind.",
+  "editsUnticked": "In der App sieht der Besitzer die Änderungen an Bestehendem ({count}) alt neben neu: einfache sind eingeschaltet, solche, die etwas wegnehmen (gelöscht, kürzere Liste, andere richtige Antwort, andere Voraussetzung), warten auf seine Entscheidung. Diese Prüfung nimmt an, dass alle übernommen werden.",
   "againstEmptyBase": "Gegen eine leere Wissensbasis geprüft (keine Basis angegeben): Verweise auf Einträge, die es schon gibt, werden nicht geprüft.",
   "againstBase": "Gegen die Wissensbasis „{name}“ geprüft, wie ihre Abschrift für AI sie zeigt: {entries} Einträge, {kinds} Eintragsarten, {docs} weitere Elemente (Ansichten, Vorlagen, Abläufe …).",
   "idsLost": "{count} Elemente der Basis ließen sich für diese Prüfung nicht mit ihren Kennungen aufbauen — eine Änderung an ihnen über die Kennung kann hier als neu erscheinen.",

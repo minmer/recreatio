@@ -7,8 +7,8 @@
  *
  * <code>
  *   changesOf(lib, plan)             die Liste der Änderungen eines Plans
- *   defaultDecisions(changes)        Neues an, Änderungen an Bestehendem aus
- *   settled(changes, decisions)      2026-12-25 — removals not chosen by hand follow their default (texts counted again)
+ *   defaultDecisions(changes)        2026-12-26 — new on, plain changes on, what has to be looked at undecided (`open`)
+ *   settled(changes, decisions)      2026-12-25 — whatever was not chosen by hand follows its default (texts counted again)
  *   decidedPlan(lib, plan, …)        der Plan mit nur dem Angenommenen (und den geänderten Werten) — und was ihn blockiert
  *   importSession(lib, doc, media?, pointing?) EIN Plan je Dokument und Stand: Vorschau, Durchsicht und Speichern sehen dieselben Kennungen
  *   changeSummary(changes)           in Worten: wie viel neu ist und wie viel sich ändert
@@ -19,11 +19,16 @@
  * 2026-12-25 (package 2) — with `pointing` (the UI's count of texts, joint 2) every removal says „17 texts point here", and one that
  * only the whole world asks for starts unticked (`kept`). Without it (the service's check) everything is as before.
  *
+ * 2026-12-26 (documentation/COGITA-ORDER.md, C3) — TWO KINDS OF CHANGE instead of "everything off, then accept all": a plain change (a
+ * corrected text, something added) is on; what takes something away or turns it (`importPage/changeFacts.ts`, `importSteps.ts` `weightOf`)
+ * is neither on nor off until the owner chose. Every change carries what the weight is read from (`lost`, `turns`, `remove`).
+ *
  * Nichts davon speichert; `applyImport` schreibt den entschiedenen Plan, in einem Zug.
  */
 
 import { blockPlain, blocksIn, type CommentBlock } from '../library/blocks';
-import { DOC_KINDS, DOC_LABEL, kindDoc } from './kinds';
+import { DOC_KINDS, DOC_LABEL, isBaseKind, kindDefs, kindDoc, type DocKind } from './kinds';
+import { choicesOf } from './questionTypes';
 import { feedbackTitle } from './feedbackImport';
 import { importIds, importProblems, planImport, removalEffects, withRemovals, type ImportPlan } from './json';
 import { t } from '../core/i18n';
@@ -32,6 +37,8 @@ import type { CogitaLibrary } from './store';
 import { textsHeld } from '../pages/motion/text/textSources';
 import type { LayerMedia } from './layers/layerChecks';
 import { emptySays } from '../library/libraryStore';
+import { answerDiffers, answerTurns, differing, docNeeds, hasParts, lostFrom, lostSteps, needsTurn, tiedField, wholeTurns, type ListWords, type PartWords } from './importPage/changeFacts';
+import { weightOf } from './importPage/importSteps';
 
 /** Was geändert wird: ein Eintrag (ein Feld, seine Rodzaje), ein Dokument (ein Schlüssel), ein Rodzaj (als Ganzes). */
 export interface ImportChange {
@@ -72,6 +79,14 @@ export interface ImportChange {
    * owner may still tick it. An explicit `"remove": true` starts ticked as before, with its count.
    */
   readonly kept?: true;
+  /** 2026-12-26 — a removal the file never names: the whole world it brings no longer contains this. */
+  readonly world?: true;
+  /** 2026-12-26 — a list that gets shorter: the members that are no longer in it, by name (a flow: its steps). */
+  readonly lost?: readonly string[];
+  /** 2026-12-26 — what this change turns: the right answer of a question, what comes before, a view or the settings as a whole. */
+  readonly turns?: 'answer' | 'needs' | 'whole';
+  /** 2026-12-26 — fields of one question that only make sense together (`tiedField`): taken over or left out as one. */
+  readonly tied?: true;
 }
 
 export interface Decisions {
@@ -79,10 +94,12 @@ export interface Decisions {
   /** Geänderte Vorschläge: der Text (für `blocks`: Absätze, getrennt durch eine Leerzeile; für `json`: JSON). */
   readonly edited: ReadonlyMap<string, string>;
   /**
-   * 2026-12-25 (package 2) — the removals the owner ticked or unticked by hand. Every other removal follows its default while the
+   * 2026-12-25 (package 2) — what the owner ticked or unticked by hand. Everything else follows its default while the
    * texts are counted again (a library opened later: `settled`). Without it (`undefined`) `accepted` is taken as it is.
    */
   readonly chosen?: ReadonlySet<string>;
+  /** 2026-12-26 — what has to be looked at and nobody decided yet: neither on nor off (absent: nothing). Nothing is taken over before it is empty. */
+  readonly open?: ReadonlySet<string>;
 }
 
 /**
@@ -189,6 +206,14 @@ const DOC_KEYS: ReadonlySet<string> = new Set(['name', 'steps', 'mode', 'outline
   'paste', 'order', 'work', 'locator', 'entry', 'view', 'note', 'query', 'list', 'rule']);
 const docKeyLabel = (key: string): string => (DOC_KEYS.has(key) ? t(`cogitaData.review.docKey.${key}`) : key);
 
+/** 2026-12-26 — the fields a kind loses, by name, and whether one of its fields turns what comes before. */
+function kindFacts(before: KindDef, after: KindDef): Pick<ImportChange, 'lost' | 'turns'> {
+  const now = new Map(after.fields.map((f) => [f.key, f]));
+  const lost = before.fields.filter((f) => !now.has(f.key)).map((f) => f.label);
+  const turned = before.fields.some((f) => needsTurn(f) && now.has(f.key) && now.get(f.key)!.prerequisite !== f.prerequisite);
+  return { ...(lost.length === 0 ? {} : { lost }), ...(turned ? { turns: 'needs' as const } : {}) };
+}
+
 /** Was an einem Rodzaj anders wird — in einer Zeile. */
 function kindChange(before: KindDef, after: KindDef): string {
   const out: string[] = [];
@@ -210,36 +235,80 @@ function kindChange(before: KindDef, after: KindDef): string {
 export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] {
   const look = plannedLook(lib, plan);
   const out: ImportChange[] = [];
+  let docsHere: ReturnType<typeof docsOf> | null = null;
+  const docsById = () => (docsHere ??= docsOf(lib));
 
   for (const k of plan.kinds) {
     if (k.isNew) { out.push({ id: `k:${k.id}`, target: 'kind', targetId: k.id, isNew: true, title: t('cogitaData.import.kindTitle', { name: k.def.name }), beforeText: '', afterText: k.def.fields.map((f) => f.label).join(', '), edit: null }); continue; }
     const before = lib.kind(k.id);
-    if (before === undefined || same(kindDoc(before), kindDoc(k.def))) continue;
-    out.push({ id: `k:${k.id}`, target: 'kind', targetId: k.id, isNew: false, title: t('cogitaData.import.kindTitle', { name: before.name }), beforeText: '', afterText: kindChange(before, k.def), edit: null });
+    /* 2026-12-26 — a ready-made kind keeps its own shape, and its choices speak the language of the app: compared as it will be read (a file in another language would change it for ever). */
+    const after = isBaseKind(k.id) ? kindDefs([{ id: k.id, kind: 'kind', data: kindDoc(k.def) }]).find((d) => d.id === k.id) ?? k.def : k.def;
+    if (before === undefined || same(kindDoc(before), kindDoc(after))) continue;
+    out.push({ id: `k:${k.id}`, target: 'kind', targetId: k.id, isNew: false, title: t('cogitaData.import.kindTitle', { name: before.name }), beforeText: '', afterText: kindChange(before, after), edit: null, ...kindFacts(before, after) });
   }
+
+  /* 2026-12-26 — the names of what a list no longer names: entries, else documents of this base. */
+  let docNames: ReadonlyMap<string, string> | null = null;
+  const words: PartWords = {
+    steps: (count) => t('cogitaImport.row.steps', { count }), newSteps: (names) => t('cogitaImport.row.newSteps', { names }), otherSteps: (names) => t('cogitaImport.row.otherSteps', { names }),
+    otherOrder: () => t('cogitaImport.row.otherOrder'), parts: (count) => t('cogitaImport.row.parts', { count }), more: (count) => t('cogitaImport.row.lostMore', { count }),
+    nameOf: (id) => {
+      const e = look.entity(id);
+      if (e !== undefined) return labelOf(e, look);
+      docNames ??= new Map([...docsById()].flatMap(([key, d]) => (typeof d.data.name === 'string' && d.data.name !== '' ? [[key, d.data.name] as const] : [])));
+      return docNames.get(id) ?? lib.kind(id)?.name;
+    }
+  };
 
   for (const e of plan.entities) {
     const planned: Entity = { id: e.id, kinds: e.kinds, data: e.data };
-    const title = labelOf(planned, look) || e.id;
-    if (e.isNew) { out.push({ id: `e:${e.id}`, target: 'entity', targetId: e.id, isNew: true, title, beforeText: '', afterText: '', edit: null }); continue; }
+    /* 2026-12-26 — the title and the fields are worked out only where something changed (a whole world over itself: 10 000 entries, 3 s). */
+    let named: string | null = null;
+    const titleOf = () => (named ??= labelOf(planned, look) || e.id);
+    if (e.isNew) { const title = titleOf(); out.push({ id: `e:${e.id}`, target: 'entity', targetId: e.id, isNew: true, title, beforeText: '', afterText: e.kinds.map((k) => look.kind(k)?.name ?? k).join(', '), edit: null }); continue; }
     const before = lib.entity(e.id);
     if (before === undefined) continue;
-    const fields = new Map([...fieldsOf(before, look), ...fieldsOf(planned, look)].map((f) => [f.key, f]));
+    let known: Map<string, FieldDef> | null = null;
+    const fieldOf = (key: string) => (known ??= new Map([...fieldsOf(before, look), ...fieldsOf(planned, look)].map((f) => [f.key, f]))).get(key);
+    const question = before.kinds.includes('question') && e.kinds.includes('question');
+    let differs: boolean | null = null;
+    const mine: ImportChange[] = [];
     const keys = [...new Set([...plainKeys(before.data), ...plainKeys(e.data)])];
     for (const key of keys) {
       const was = before.data[key];
       const now = e.data[key];
-      if (sameStored(was, now)) continue;
-      const field = fields.get(key);
-      out.push({
-        id: `e:${e.id}:${key}`, target: 'entity', targetId: e.id, isNew: false, title, field: key, fieldLabel: field?.label ?? key, ...(stored(was) === undefined && now !== undefined ? { fills: true as const } : {}),
-        beforeText: valueWords(field, was, look), afterText: now === undefined ? t('cogitaData.review.fieldRemoved') : valueWords(field, now, look),
-        ...(now === undefined ? {} : { after: now }), edit: editOf(field, now)
+      /* 2026-12-26 — „keine ist richtig" (`"correct": []`) ist etwas anderes als „nicht gesagt". */
+      const saysBefore = emptySays(undefined, key, before.data);
+      const saysNow = emptySays(undefined, key, e.data);
+      if (same(stored(was, saysBefore), stored(now, saysNow))) continue;
+      /* 2026-12-26 — "correct" names the options by their place: said in the words of those options ("0" tells nobody anything). */
+      const right = (data: Readonly<Record<string, unknown>>): string => { const { options, correct } = choicesOf(data); return correct.map((n) => options[n]).join(', '); };
+      const marks = question && key === 'correct';
+      const say = (v: unknown, says: boolean) => (says && Array.isArray(v) && v.length === 0 ? t('cogitaLearn.choice.none') : (marks ? right(v === was ? before.data : e.data) : '') || valueWords(field, v, look));
+      const field = fieldOf(key);
+      /* 2026-12-26 — what is written as code (a drawing, the values of a generator): the parts in which the two differ, in words. */
+      const code = (v: unknown, text: string) => hasParts(v) && /^[[{]/.test(text);
+      const lost = lostFrom(was, now, field, words);
+      const turns = question && answerTurns(key, before.data, e.data, differs ??= answerDiffers(before.data, e.data)) ? 'answer' as const : needsTurn(field) ? 'needs' as const : undefined;
+      mine.push({
+        id: `e:${e.id}:${key}`, target: 'entity', targetId: e.id, isNew: false, title: titleOf(), field: key, fieldLabel: field?.label ?? key, ...(stored(was, saysBefore) === undefined && now !== undefined ? { fills: true as const } : {}),
+        ...(() => {
+          const beforeText = say(was, saysBefore), afterText = now === undefined ? t('cogitaData.review.fieldRemoved') : say(now, saysNow);
+          if (was === undefined || now === undefined || (!code(was, beforeText) && !code(now, afterText))) return { beforeText, afterText };
+          const [a, b] = differing(was, now, words);
+          return { beforeText: a, afterText: b };
+        })(),
+        ...(now === undefined ? {} : { after: now }), edit: editOf(field, now), ...(lost.length === 0 ? {} : { lost }), ...(turns === undefined ? {} : { turns })
       });
     }
+    /* 2026-12-26 — the marks count the options, a sentence stands at the place of its option: these fields go together, also in their weight. */
+    const together = question ? mine.filter((c) => tiedField(e.data.form, c.field ?? '') || tiedField(before.data.form, c.field ?? '')) : [];
+    const turned = together.some((c) => c.turns === 'answer');
+    out.push(...(together.length < 2 ? mine : mine.map((c) => (together.includes(c) ? { ...c, tied: true as const, ...(turned ? { turns: 'answer' as const } : {}) } : c))));
     if (!same(before.kinds, e.kinds)) {
       const name = (ids: readonly string[]) => ids.map((k) => look.kind(k)?.name ?? k).join(', ');
-      out.push({ id: `e:${e.id}:#kinds`, target: 'entity', targetId: e.id, isNew: false, title, field: '#kinds', fieldLabel: t('cogitaData.review.kinds'), beforeText: name(before.kinds), afterText: name(e.kinds), after: e.kinds, edit: null });
+      const lost = before.kinds.filter((k) => !e.kinds.includes(k)).map((k) => look.kind(k)?.name ?? k);
+      out.push({ id: `e:${e.id}:#kinds`, target: 'entity', targetId: e.id, isNew: false, title: titleOf(), field: '#kinds', fieldLabel: t('cogitaData.review.kinds'), beforeText: name(before.kinds), afterText: name(e.kinds), after: e.kinds, edit: null, ...(lost.length === 0 ? {} : { lost }) });
     }
   }
 
@@ -255,60 +324,75 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
       out.push({
         id: `x:${r.id}`, target: r.target, targetId: r.id, isNew: false, remove: true, title: r.title, beforeText: '',
         afterText: [inBase, texts > 0 ? t('cogitaData.review.textsHere', { count: texts }) : ''].filter(Boolean).join(' · '), edit: null,
-        ...(texts > 0 ? { texts } : {}), ...(texts > 0 && r.world === true ? { kept: true as const } : {})
+        ...(texts > 0 ? { texts } : {}), ...(texts > 0 && r.world === true ? { kept: true as const } : {}), ...(r.world === true ? { world: true as const } : {})
       });
     }
   }
 
-  const docsById = docsOf(lib);
   for (const d of plan.docs) {
     const title = d.kind === 'feedback' ? feedbackTitle(d.data) : t('cogitaData.import.docTitle', { doc: DOC_LABEL[d.kind], name: typeof d.data.name === 'string' && d.data.name !== '' ? d.data.name : '—' });
     if (d.isNew) { out.push({ id: `d:${d.id}`, target: 'doc', targetId: d.id, isNew: true, title, beforeText: '', afterText: '', edit: null }); continue; }
-    const before = docsById.get(d.id);
+    const before = docsById().get(d.id);
     if (before === undefined) continue;
     for (const key of [...new Set([...plainKeys(before.data), ...plainKeys(d.data)])]) {
       const was = before.data[key];
       const now = d.data[key];
       if (sameStored(was, now, emptySays(d.kind, key))) continue;
-      const words = (v: unknown) => (v === undefined ? '—' : typeof v === 'string' || typeof v === 'number' ? clip(String(v)) : clip(JSON.stringify(v), 300));
+      const say = (v: unknown) => (v === undefined ? '—' : typeof v === 'string' || typeof v === 'number' ? clip(String(v)) : Array.isArray(v) && !hasParts(v) ? clip(v.map((x) => (typeof x === 'string' ? words.nameOf(x) ?? x : JSON.stringify(x))).join(', ')) : clip(JSON.stringify(v), 300));
+      /* 2026-12-26 — only the parts in which they differ, in words (code cut off after 300 signs showed nothing of a path). */
+      const [beforeText, afterText] = was !== undefined && now !== undefined && (hasParts(was) || hasParts(now)) ? differing(was, now, words) : [say(was), now === undefined ? t('cogitaData.review.removed') : say(now)];
       out.push({
         id: `d:${d.id}:${key}`, target: 'doc', targetId: d.id, isNew: false, title, field: key, fieldLabel: docKeyLabel(key), ...(stored(was) === undefined && now !== undefined ? { fills: true as const } : {}),
         ...(d.kind === 'feedback' ? { resolves: true as const } : {}),
-        beforeText: words(was), afterText: now === undefined ? t('cogitaData.review.removed') : words(now), ...(now === undefined ? {} : { after: now }),
-        edit: now === undefined ? null : typeof now === 'string' ? 'text' : 'json'
+        beforeText, afterText, ...(now === undefined ? {} : { after: now }),
+        edit: now === undefined ? null : typeof now === 'string' ? 'text' : 'json', ...docFacts(d.kind, key, was, now, words)
       });
     }
   }
   return out;
 }
 
-/**
- * Vorgeschlagen: alles Neue an, jede Änderung an Bestehendem aus — sie wird erst angenommen. 2026-12-25 (package 2): a removal
- * of the whole world that texts point at (`kept`) starts unticked.
- */
-export function defaultDecisions(changes: readonly ImportChange[]): Decisions {
-  return { accepted: new Set(changes.filter((c) => c.isNew || (c.remove === true && c.kept !== true) || c.fills === true || c.resolves === true).map((c) => c.id)), edited: new Map(), chosen: new Set() };
+/** 2026-12-26 — what a change of a document takes away or turns: a flow that loses steps, a view or the settings said differently, a list. */
+function docFacts(kind: DocKind, key: string, was: unknown, now: unknown, words: ListWords): Pick<ImportChange, 'lost' | 'turns'> {
+  const steps = kind === 'flow' && key === 'graph' ? lostSteps(was, now, words) : [];
+  if (steps.length > 0) return { lost: steps, turns: 'whole' };
+  const lost = lostFrom(was, now, undefined, words);
+  return { ...(lost.length === 0 ? {} : { lost }), ...(docNeeds(kind, key) ? { turns: 'needs' as const } : wholeTurns(kind, key, was, now) ? { turns: 'whole' as const } : {}) };
 }
 
 /**
- * 2026-12-25 (package 2) — THE DECISIONS, SETTLED AGAINST THE CHANGES AS THEY ARE NOW: a removal the owner did not tick or untick
- * by hand (`chosen`) follows its default — so when a library is opened and texts are counted again, what they point at goes
- * unticked by itself, and what the owner chose stays chosen. `null`: the defaults. Decisions without `chosen` stay as they are.
+ * 2026-12-26 — PROPOSED (`weightOf`): everything new is on, every plain change is on; what has to be looked at is neither on nor off and
+ * stands in `open` until the owner chose. A removal of the whole world that texts point at (`kept`) starts off and waits for nobody.
+ */
+export function defaultDecisions(changes: readonly ImportChange[]): Decisions {
+  const accepted = new Set<string>();
+  const open = new Set<string>();
+  for (const c of changes) {
+    const { weight, why } = weightOf(c);
+    if (weight === 'plain') accepted.add(c.id);
+    else if (why !== 'kept') open.add(c.id);
+  }
+  return { accepted, edited: new Map(), chosen: new Set(), open };
+}
+
+/**
+ * 2026-12-25 (package 2) — THE DECISIONS, SETTLED AGAINST THE CHANGES AS THEY ARE NOW: whatever the owner did not choose by hand
+ * (`chosen`) follows its default — so when a library is opened and texts are counted again, what they point at goes off by itself, and
+ * what the owner chose stays chosen. 2026-12-26: for every change, and what is still `open` with it. `null`: the defaults. Decisions
+ * without `chosen` (the service, which takes everything) stay as they are.
  */
 export function settled(changes: readonly ImportChange[], decisions: Decisions | null): Decisions {
+  if (decisions !== null && decisions.chosen === undefined) return decisions;
   const base = defaultDecisions(changes);
-  if (decisions === null) return base;
-  const chosen = decisions.chosen;
-  if (chosen === undefined) return decisions;
-  let accepted: Set<string> | null = null;
+  const chosen = decisions?.chosen;
+  if (decisions === null || chosen === undefined) return base;
+  const accepted = new Set<string>();
+  const open = new Set<string>();
   for (const c of changes) {
-    if (c.remove !== true || chosen.has(c.id)) continue;
-    const want = base.accepted.has(c.id);
-    if (want === decisions.accepted.has(c.id)) continue;
-    accepted ??= new Set(decisions.accepted);
-    if (want) accepted.add(c.id); else accepted.delete(c.id);
+    if ((chosen.has(c.id) ? decisions : base).accepted.has(c.id)) accepted.add(c.id);
+    if (!chosen.has(c.id) && base.open?.has(c.id) === true) open.add(c.id);
   }
-  return accepted === null ? decisions : { ...decisions, accepted };
+  return { ...decisions, accepted, open };
 }
 
 /* -- Der entschiedene Plan ------------------------------------------------------------------------- */
@@ -430,7 +514,7 @@ export function decidedPlan(lib: CogitaLibrary, plan: ImportPlan, changes: reado
 export interface ImportSession {
   plan(): ImportPlan | { error: string };
   changes(): readonly ImportChange[];
-  /** `null`: wie vorgeschlagen (Neues an, Änderungen an Bestehendem aus). */
+  /** `null`: as proposed (new and plain changes on; what has to be looked at stays as it is). */
   decide(decisions: Decisions | null): ReturnType<typeof decidedPlan> | { error: string };
 }
 

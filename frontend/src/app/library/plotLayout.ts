@@ -10,6 +10,7 @@
 
 import { compile, isExprError, toNum } from '../pages/motion/expr';
 import { texPlain } from '../core/tex';
+import { placeWords } from './placeLink';
 import { MAX_STEP_TICKS, type PlotVisual } from './visual';
 
 type Compiled = ReturnType<typeof compile>;
@@ -163,7 +164,7 @@ export const CHECK_WIDTHS = [640, 320] as const;
 const num = (n: number): string => String(Number(n.toFixed(2)));
 
 /** Eine Beschriftung, wie sie im SVG steht (wie `plain` in `visuals/Visuals.tsx`): Wzory lesbar, ohne Zapis. */
-export const svgText = (text: string): string => text.replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
+export const svgText = (text: string): string => placeWords(text).replace(/\$\$?([^$]+)\$\$?/g, (_m, tex: string) => texPlain(tex)).replace(/\*\*?|\[\[(?:[^|\]]*\|)?|\|@[^\]]*\]\]|\]\]/g, '');
 
 /**
  * WAS AM BILD NICHT STIMMT — für die Vorschau des Imports und `check_import`. `plain`: eine Beschriftung, wie sie im SVG steht

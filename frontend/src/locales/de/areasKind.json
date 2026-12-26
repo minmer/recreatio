@@ -453,10 +453,10 @@
     "learnersAccess": "Zugang der Lernenden zum Bereich „{name}“…",
     "cantLetIn": "In den Bereich „{name}“ darfst du niemanden hereinlassen — bitte die Person, die ihn leitet, oder wähle eine Basis aus einem Bereich, den du leitest.",
     "baseNotRemembered": "Der Server hat sich diese Basis beim Kurs nicht gemerkt (eine neuere Version ist nötig) — der Kurs zeigt sie, solange ihr Modul auf der Hauptseite steht.",
-    "noRevisionYet": "Die Basis hat noch keine Wiederholung — leg eine im Lernen (Wiederholungen) an, dann „Zur Seite hinzufügen“.",
+    "noRevisionYet": "Die Basis hat noch keine Wiederholung — leg darin einen Plan an (Einrichten → Wiederholungspläne), dann „Zur Seite hinzufügen“.",
     "revisionPlacedCourse": "Ihre Wiederholung steht auf der Hauptseite — Antworten gehen in den Kurs.",
-    "baseNoRevision": "Diese Basis hat noch keine Wiederholung — leg eine im Lernen (Wiederholungen) an.",
-    "withoutRevision": "{names} — ohne Wiederholung. Leg eine im Lernen (Wiederholungen) an.",
+    "baseNoRevision": "Diese Basis hat noch keine Wiederholung — leg darin einen Plan an (Einrichten → Wiederholungspläne).",
+    "withoutRevision": "{names} — ohne Wiederholung. Leg in der Basis einen Plan an (Einrichten → Wiederholungspläne).",
     "notAdded": "Ohne Wiederholung (nicht hinzugefügt): {names}.",
     "mainPage": "Hauptseite…",
     "closingFor": "Bereich „{name}“ wird für Lernende geschlossen…"

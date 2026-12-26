@@ -17,6 +17,7 @@ import { impliedDoc, impliedIssues, readImplied, type ImpliedIssue } from './imp
 import type { Dependency } from './knowness';
 import { fieldDependencies, prerequisiteGraph } from './prerequisites';
 import { labelOf, type Entity, type KindDef, type Lookup } from './schema';
+import { isCross } from './worlds/outerRefs';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -52,7 +53,8 @@ export function impliedSettingsIn(raw: Readonly<Record<string, unknown>>, data: 
       const child = str(one.child);
       const said = (k: 'parent' | 'child') => str(before[k]) || '—';
       if (parent === '' || child === '') warnings.push(t('cogitaData.import.implied.linkMissing', { n, parent: said('parent'), child: said('child') }));
-      else if (!known(parent) || !known(child)) warnings.push(t('cogitaData.import.implied.linkNowhere', { n, parent: said('parent'), child: said('child') }));
+      /* 2026-12-26 — a parent in another world binds (`worldmap/wmGraph.ts`). */
+      else if ((!known(parent) && !isCross(parent)) || !known(child)) warnings.push(t('cogitaData.import.implied.linkNowhere', { n, parent: said('parent'), child: said('child') }));
       if (!('weight' in one)) return one;
       if (!finite(one.weight)) {
         warnings.push(t('cogitaData.import.implied.linkWeightNaN', { n, parent: said('parent'), child: said('child') }));

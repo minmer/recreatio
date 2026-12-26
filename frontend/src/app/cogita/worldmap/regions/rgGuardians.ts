@@ -7,6 +7,7 @@
  *              day, a darker edge and a faint glow at night); plain filled circles (no gradient per frame); rows as `livesGrid` says
  *   person     the simple map's guardian: four round forms (feet, body, head) like the 3D figure, a thin darker edge, a soft shadow
  *   signs      a small speech bubble (one can talk to her now) or a small lock (not yet) — line art in the map's ink on its surface
+ *   dot        2026-12-26: a guardian whose tower is too small on the screen for a figure — one dot of his colour in the same thin ring
  *   flowers    four small petals and a centre, coming up (k 0 … 1)
  * </code>
  */
@@ -37,7 +38,7 @@ function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, D: number,
 /**
  * A guardian's life over his head, centred at `x`, its bottom row's middle at `y` (px), one light unit `u`: `total` dots, of which
  * `left` (a fraction while one turns: W4) still his own — light red; the others taken — light green, first, from the left. The dot that
- * turns changes its colour along the way and grows and settles (`lifeTurnScale`). `alpha` (a faded tower's guardian: half), `bright`
+ * turns changes its colour along the way and grows and settles (`lifeTurnScale`). `alpha` (one who goes), `bright`
  * (0 … 1: a quick answer, a little larger). `maxW` (px, from `fitLives`): the room beside its neighbours — the dots come closer, then
  * wrap into rows going up.
  */
@@ -53,6 +54,15 @@ export function drawLights(ctx: CanvasRenderingContext2D, x: number, y: number, 
     drawDot(ctx, x + P.x, y - P.y, g > 0 && g < 1 ? D * lifeTurnScale(g) : D, g, dark);
   }
   ctx.globalAlpha = 1;
+}
+
+/** 2026-12-26 — a guardian as a dot of his colour (`guardLod` 1), centred at (x, y), `D` px wide with its ring. */
+export function drawGuardDot(ctx: CanvasRenderingContext2D, x: number, y: number, D: number, colour: Rgb, dark: boolean): void {
+  const r = D / 2;
+  ctx.fillStyle = dark ? RINGS.night : RINGS.day;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = css(colour);
+  ctx.beginPath(); ctx.arc(x, y, Math.max(0.6, r - 0.8), 0, Math.PI * 2); ctx.fill();
 }
 
 /** The small light on the paths (W3: it runs to the guardians whose dots turn green — light green itself; its trail: smaller `k`). */

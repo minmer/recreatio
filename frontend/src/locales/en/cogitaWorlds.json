@@ -1,0 +1,61 @@
+{
+  "import": {
+    "binds": {
+      "one": "“@@{handle}”: {count} reference binds (e.g. {where}: {ref}) — learners must have that tower in the other world first. Remove it if it was only meant as something to read on; for that, use a field with \"external\": true and without \"prerequisite\".",
+      "other": "“@@{handle}”: {count} references bind (e.g. {where}: {ref}) — learners must have those towers in the other world first. Remove what was only meant as something to read on; for that, use a field with \"external\": true and without \"prerequisite\"."
+    },
+    "proves": {
+      "one": "“@@{handle}”: {count} reference in \"covers\" (e.g. {where}: {ref}) — a right answer here also counts for that question in the other world.",
+      "other": "“@@{handle}”: {count} references in \"covers\" (e.g. {where}: {ref}) — a right answer here also counts for those questions in the other world."
+    },
+    "down": "{where}: “{ref}” — a field with \"prerequisite\": \"down\" cannot point into another world, because this world would then decide what the other one needs. Say it there: in the tower that builds on this one, with a field \"prerequisite\": \"up\"."
+  },
+  "check": {
+    "missing": {
+      "tower": "{name} needs “{ref}”, but the world “{world}” has no tower of that name.",
+      "world": "{name} needs “{ref}”, but this world knows no other world called “@@{handle}”.",
+      "covers": "{name}: \"covers\" names “{ref}”, which the world “{world}” does not have.",
+      "fix": "Correct the name, or remove the reference: until then it holds nobody up and proves nothing."
+    },
+    "loop": {
+      "message": "{name} needs “{ref}” in the world “{world}”, and that tower, step by step, needs {name} again.",
+      "fix": "Remove one of the needs. Until then none of them holds anybody up."
+    },
+    "hidden": {
+      "message": {
+        "one": "Everybody can read this world, but not the world “{world}” it needs ({count} reference). Whoever cannot read it sees nothing of that need, and it does not hold them up; but its name stands in the public data of this world.",
+        "other": "Everybody can read this world, but not the world “{world}” it needs ({count} references). Whoever cannot read it sees nothing of those needs, and they do not hold them up; but its name stands in the public data of this world."
+      },
+      "fix": "Open the other world to everybody as well, or remove the references."
+    },
+    "need": {
+      "message": {
+        "one": "{count} thing in this world needs something from the world “{world}” (e.g. {name}: “{ref}”).",
+        "other": "{count} things in this world need something from the world “{world}” (e.g. {name}: “{ref}”)."
+      },
+      "fix": "Nothing to do if this is meant. A reference that is only something to read on belongs in a field without \"prerequisite\"."
+    }
+  },
+  "needs": {
+    "label": "What is needed from other worlds",
+    "have": {
+      "one": "<b>{world}</b>: you have {have} of the {count} tower there.",
+      "other": "<b>{world}</b>: you have {have} of the {count} towers there."
+    },
+    "none": {
+      "one": "<b>{world}</b>: you do not have its {count} tower yet.",
+      "other": "<b>{world}</b>: you have none of the {count} towers there yet."
+    },
+    "has": "<b>{name}</b> — you need this one, and you have it.",
+    "lacks": "<b>{name}</b> — you need this one, and you do not have it yet: go there and win it.",
+    "unknown": "<b>{name}</b> — you need this one; whether you have it is still being looked up.",
+    "some": {
+      "has": "You need something there, and you have it.",
+      "lacks": "You need something there that you do not have yet: go there and win it.",
+      "unknown": "You need something there; whether you have it is still being looked up."
+    },
+    "first": "First, in the world “{world}”: {names}",
+    "firstSome": "First, something in the world “{world}”",
+    "person": "Before I can tell you my story, you need something from another world."
+  }
+}

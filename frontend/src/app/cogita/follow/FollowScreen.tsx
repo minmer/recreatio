@@ -40,7 +40,7 @@ export function FollowScreen({ session, opened, slots, sent, onVote, projector =
   slots: readonly { readonly index: number; readonly form: string; readonly count: number }[];
   sent: ReadonlyMap<number, unknown>;
   /** Eine Stimme (Schüler) — `null`: nur ansehen (Leinwand). */
-  onVote: ((index: number, given: unknown) => void) | null;
+  onVote: ((index: number, given: unknown, letter?: boolean) => void) | null;
   projector?: boolean;
   /** 2026-11-25 (LiveRoom) — beim Schüler: wie die Verbindung steht und ob er angemeldet ist. */
   room?: { readonly state: RoomState; readonly joined: boolean } | null;
@@ -277,9 +277,9 @@ function FollowLive({ found }: { found: Found }) {
   return (
     <div className="cg-follow-overlay" data-follow-overlay={found.row.sessionId} data-follow-joined={joined ? '1' : '0'}>
       <FollowScreen session={row} opened={opened} slots={plains<{ index: number; form: string; count: number }>(raw, 'slot')} sent={sent} room={{ state, joined }}
-        onVote={(index, given) => {
+        onVote={(index, given, letter) => {
           setSent((m) => new Map(m).set(index, given));
-          void post('answer', { participant: found.participant, device, index, given, at: Date.now() + (pulse?.offset ?? 0) }).catch(() => undefined);
+          void post('answer', { participant: found.participant, device, index, given, ...(letter === true ? { letter: true } : {}), at: Date.now() + (pulse?.offset ?? 0) }).catch(() => undefined);
         }} />
     </div>
   );

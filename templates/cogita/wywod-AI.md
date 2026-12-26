@@ -121,8 +121,8 @@ Do not start step 2 before the user writes this sentence.
 
 **Before you start:**
 - **The schema.** The base must contain the kinds from `templates/cogita/wywod.json`. The user imports it once:
-  Wiedza → Schematy → Rodzaje wpisów → „Schemat jako JSON” → Import.
-- **The sources.** The base must use the library with the work as a source (Wiedza → Więcej → Ustawienia → Źródła).
+  Wiedza → Ustawienia → Rodzaje wpisów → „Schemat jako JSON” → Import.
+- **The sources.** The base must use the library with the work as a source (Wiedza → Ustawienia → Ustawienia bazy → Źródła).
   A work key resolves only in the libraries the base uses.
 - **Reading the text.** You already have it from step 1. Over MCP you can also read it as it is stored, with
   `list_texts` and `read_text` (by place, for example `"s. 45"` or `"I q. 2 a. 3"`), and check the work with
@@ -141,7 +141,7 @@ Do not start step 2 before the user writes this sentence.
   yours.
 
 **Where the user imports it:**
-1. Wiedza → Więcej → „Import i eksport (JSON)”.
+1. Wiedza → Import.
 2. Paste the JSON. The preview shows the tree.
 3. In the review, the new entries are ticked, and changes to existing entries must be accepted one by one (each can
    be edited).

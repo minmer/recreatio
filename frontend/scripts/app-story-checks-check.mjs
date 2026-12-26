@@ -113,7 +113,7 @@ const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.needsGap',
   check('unreachable names the loose step', msgs('story.unreachable').some((m) => /“x”/.test(m)), true);
   check('choiceNoWayOn: the choice whose options all return', msgs('story.choiceNoWayOn').some((m) => /“ch”/.test(m)), true);
   check('otherOwner: another episode\'s question in this flow (and not the flow\'s own)', [msgs('story.otherOwner').some((m) => /innego/.test(m)), msgs('story.otherOwner').some((m) => /Jan, z czego/.test(m))], [true, false]);
-  check('mediaMissing: a step medium without doc, and the speaker\'s portrait', [msgs('story.mediaMissing').some((m) => /@b\/m\/brak/.test(m)), msgs('story.mediaMissing').some((m) => /nie-ma-portretu/.test(m))], [true, true]);
+  check('mediaMissing: a step medium without doc — the portrait of a "speaker" is not asked for (2026-12-26: it is not shown)', [msgs('story.mediaMissing').some((m) => /@b\/m\/brak/.test(m)), msgs('story.mediaMissing').some((m) => /nie-ma-portretu/.test(m))], [true, false]);
   check('pastEnd: a sync span after the clip, a step "at" after the long recording', [msgs('story.pastEnd').some((m) => /Scena 1/.test(m) && /0:12/.test(m)), msgs('story.pastEnd').some((m) => /“b”.*2:00/.test(m))], [true, true]);
   check('syncOrder: a reversed span (step) and spans out of order (episode)', [msgs('story.syncOrder').some((m) => /“s1”/.test(m)), msgs('story.syncOrder').some((m) => /Jedno nagranie/.test(m))], [true, true]);
   check('syncUnmatched: one finding per unmatched span — only the sentence that is not on the slide', msgs('story.syncUnmatched').map((m) => /Tego zdania/.test(m)), [true]);

@@ -75,3 +75,27 @@ export function benchTasksCourse() {
     ]
   };
 }
+
+/**
+ * 2026-12-26 — A SMALL WORKSHEET WHOSE TASKS BUILD ON EACH OTHER (`app-lab-levels-check.mjs`, step 11 of `app-screen-check.mjs`): two
+ * places to find one after the other, then a link between them; a third place beside them. Four neutral sentences.
+ */
+export function againSheet() {
+  const verses = ['O piątej piekarz rozpala piec.', 'Potem niesie chleb do sklepu.', 'Kot tylko patrzy z okna.', 'Wieczorem piekarz myje blachy.'].map((text, i) => ({ loc: String(i + 1), text }));
+  return {
+    ref: '@bt/ws/again', name: 'Piekarnia (jeszcze raz)', subject: 'Test',
+    brief: { objective: 'Znajdź piec i chleb w tekście i połącz je.' },
+    bench: { objects: [{ name: 'text', sort: 'text', label: 'Piekarnia', drawing: { size: [360, 360], alt: 'Cztery zdania o piekarni', elements: [{ type: 'world' }], world: { kits: ['@test/tekst'], texts: [{ id: 'p', loc: '1-4', label: 'Piekarnia', verses }] } } }] },
+    targets: {
+      fire: { label: 'Piec', places: [{ id: 'f', text: 'p', loc: '1', words: [3, 5] }] },
+      bread: { label: 'Chleb', places: [{ id: 'b', text: 'p', loc: '2', words: [2, 3] }] },
+      cat: { label: 'Kot', places: [{ id: 'c', text: 'p', loc: '3', words: [1, 3] }] }
+    },
+    phases: [{ id: 'p1', name: 'Piekarnia', purpose: 'core', tasks: [
+      { id: 'fire', title: 'Piec', lay: ['text'], hints: ['Zacznij od pierwszego zdania.'], goal: [{ when: "found('fire')", label: 'Piec w grupie' }] },
+      { id: 'bread', title: 'Chleb', needs: ['fire'], lay: ['text'], goal: [{ when: "found('bread')", label: 'Chleb w grupie' }] },
+      { id: 'cat', title: 'Kot', lay: ['text'], goal: [{ when: "found('cat')", label: 'Kot w grupie' }] },
+      { id: 'say', title: 'Od pieca do chleba', needs: ['bread'], lay: ['text'], goal: [{ when: "count(links('citation')) >= 1", label: 'Połączone' }] }
+    ] }]
+  };
+}

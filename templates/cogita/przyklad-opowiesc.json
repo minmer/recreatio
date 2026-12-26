@@ -2,16 +2,16 @@
   "format": "recreatio.cogita.course",
   "version": 1,
   "name": "Skąd się bierze deszcz — opowieść",
-  "description": "Przykład opowieści, która liczy się w Cogicie: jedna jednostka (lekcja), która wymaga tematu „Stany skupienia wody” (dopóki go nie umiesz, opowieść jest zamknięta i pokazuje, czego brakuje), początek, rozwidlenie na trzy drogi i krok, który je łączy; trzy pytania (po jednym na drogę, „about” — tylko tematy, nigdy lekcja), bez powtórki na końcu (ukończona opowieść opuszcza lekcję do doliny, a pytania wracają w powtórkach), przebieg, który JEST prezentacją ze strony („przyklad-opowiesc-strona.json”), krajobraz lekcji i widok, który pokazuje tematy dopiero po ukończonej opowieści. Najpierw utwórz stronę (sam adres), wpisz go w \"presentation\" przebiegu, zaimportuj ten plik, potem stronę z id bazy i przebiegu.",
+  "description": "Starszy wzór, nadal czytany: jedna jednostka i jeden przebieg przez kilka tematów; w nowym świecie ścieżka prowadzi do jednej wieży („example-adaptive”), a opowieść przez kilka wież jest odcinkiem („example-story”, „example-lesson”). Tu widać, jak przebieg jest stroną-prezentacją, a odpowiedzi liczą się w bazie: jednostka wymaga tematu „Stany skupienia wody” (dopóki go nie umiesz, przebieg jest zamknięty i pokazuje, czego brakuje), początek, rozwidlenie na trzy drogi i krok, który je łączy; trzy pytania (po jednym na drogę, „about” — tylko tematy, nigdy jednostka), bez powtórki na końcu (opowieść kończy się, gdy wszystko jest wyjaśnione; pytania wracają później na mapie), przebieg, który JEST prezentacją ze strony („przyklad-opowiesc-strona.json”), starszy krajobraz jednostek i widok, który pokazuje tematy dopiero po ukończonej opowieści. Najpierw utwórz stronę (sam adres), wpisz go w \"presentation\" przebiegu, zaimportuj ten plik, potem stronę z id bazy i przebiegu.",
   "kinds": [
     {
       "ref": "@opowiesc/lekcja",
-      "name": "Lekcja",
+      "name": "Jednostka opowieści",
       "label": "{nazwa}",
       "fields": [
         { "key": "nazwa", "label": "Nazwa", "type": "line", "says": "Nazwa jednostki: „Skąd się bierze deszcz”." },
-        { "key": "nr", "label": "Kolejność", "type": "number", "says": "Miejsce lekcji w kursie (od lewej w krajobrazie lekcji)." },
-        { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@opowiesc/temat"], "multi": true, "prerequisite": "up", "says": "Co trzeba umieć, zanim opowieść się otworzy: do tego czasu lekcja stoi w krajobrazie jako góra, a odtwarzacz pokazuje, czego brakuje." }
+        { "key": "nr", "label": "Kolejność", "type": "number", "says": "Miejsce jednostki w kursie (od lewej w starszym krajobrazie)." },
+        { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@opowiesc/temat"], "multi": true, "prerequisite": "up", "says": "Co trzeba umieć, zanim przebieg się otworzy: do tego czasu odtwarzacz pokazuje, czego brakuje." }
       ]
     },
     {
@@ -22,7 +22,7 @@
         { "key": "nazwa", "label": "Nazwa", "type": "line", "says": "Jeden krok drogi." },
         { "key": "tekst", "label": "Tekst", "type": "markup", "says": "Dwa–trzy zdania: czego uczy ten krok." },
         { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@opowiesc/temat"], "multi": true, "prerequisite": "up", "says": "Co trzeba umieć wcześniej — z tego powstaje ścieżka: rozwidlenie (kilka tematów wymaga tego samego) i miejsce, gdzie drogi się schodzą (temat wymaga kilku)." },
-        { "key": "lekcja", "label": "Lekcja", "type": "ref", "to": ["@opowiesc/lekcja"], "structure": "up", "says": "Do której jednostki należy krok." }
+        { "key": "lekcja", "label": "Jednostka", "type": "ref", "to": ["@opowiesc/lekcja"], "structure": "up", "says": "Do której jednostki należy krok." }
       ]
     }
   ],
@@ -51,7 +51,7 @@
   "views": [
     {
       "ref": "@opowiesc/widok/lekcje",
-      "name": "Krajobraz lekcji",
+      "name": "Krajobraz jednostek (starszy wygląd)",
       "mode": "landscape",
       "steps": [{ "type": "source.kind", "config": { "kind": "@opowiesc/lekcja" } }],
       "landscape": { "budget": 60 }

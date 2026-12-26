@@ -140,10 +140,13 @@ const SAVE_ALL_BYTES = 200 * 1024 * 1024;
 
 /**
  * 2026-12-20 — WO EINE LEERE LISTE EINE ANTWORT IST: ein Odcinek mit `"needs": []` braucht nichts und steht allen offen — das ist etwas
- * anderes als „nicht gesagt". Je Art des Eintrags die Schlüssel, deren leere Liste bleibt.
+ * anderes als „nicht gesagt". Je Art des Eintrags die Schlüssel, deren leere Liste bleibt. 2026-12-26 — so auch `"correct": []` einer Frage
+ * „kilka z kilku": keine der Möglichkeiten ist richtig (fehlt `correct`, ist die Frage nur nicht fertig). Fragen liegen unter derselben Art
+ * wie alles andere, darum entscheidet hier, was im Eintrag steht (`data`).
  */
 const EMPTY_SAYS: Readonly<Record<string, ReadonlySet<string>>> = { episode: new Set(['needs', 'introduces']) };
-export const emptySays = (kind: string | undefined, key: string): boolean => kind !== undefined && EMPTY_SAYS[kind]?.has(key) === true;
+export const emptySays = (kind: string | undefined, key: string, data?: EntryData): boolean =>
+  (kind !== undefined && EMPTY_SAYS[kind]?.has(key) === true) || (key === 'correct' && data?.form === 'many');
 
 /** Leere Werte fallen weg — ein Eintrag trägt nur, was gesagt ist (`emptySays`: auch eine leere Liste kann etwas sagen). */
 export function cleanData(data: EntryData, kind?: string): EntryData {
@@ -151,7 +154,7 @@ export function cleanData(data: EntryData, kind?: string): EntryData {
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined || value === null) continue;
     if (typeof value === 'string' && value.trim() === '') continue;
-    if (Array.isArray(value) && value.length === 0 && !emptySays(kind, key)) continue;
+    if (Array.isArray(value) && value.length === 0 && !emptySays(kind, key, data)) continue;
     out[key] = typeof value === 'string' ? value.replace(/\s+$/, '') : value;
   }
   return out;
@@ -190,7 +193,13 @@ const cacheKey = (libraryId: string) => `entries:${libraryId}`;
 /** 2026-12-10 — die Abschrift eines Teils liegt daneben, nie unter dem Schlüssel des Ganzen. */
 const partKey = (libraryId: string) => `entries-part:${libraryId}`;
 /** 2026-12-20 — was vor einer Wahl zuletzt geholt wurde (`peek`): mit ihm entscheidet sich die Wahl sofort, auch ohne Netz. */
-const peekKey = (libraryId: string) => `entries-peek:${libraryId}`;
+/** 2026-12-26 — je Zweck ein Platz (`slot`): was die Nachbarn sagen (`cogita/worlds/near.ts`, "near") liegt neben dem Verzeichnis (""), keines überschreibt das andere. */
+const peekKey = (libraryId: string, slot = '') => (slot === '' ? `entries-peek:${libraryId}` : `entries-peek:${libraryId}:${slot}`);
+/** Alle Plätze einer Bibliothek vom Gerät. */
+const dropPeeks = async (libraryId: string): Promise<void> => {
+  const all = await idbKeys('library', peekKey(libraryId));
+  await Promise.all(all.filter((k) => k === peekKey(libraryId) || k.startsWith(`${peekKey(libraryId)}:`)).map((k) => idbDelete('library', k)));
+};
 interface Peeked { readonly v: 1; readonly kinds: readonly string[]; readonly rows: readonly SealedEntry[] }
 
 /**
@@ -223,6 +232,9 @@ const thinRow = (row: SealedEntry): SealedEntry => ({ ...row, sealed: null, heav
  * Kontos im Arbeitsbereich, die einer Seite auf der Seite (`setPeers`).
  */
 const bus = new Set<LibraryStore>();
+
+/** Was für ein Speicher das ist (`LibraryStore` "mode"). */
+type StoreMode = 'collection' | 'notes' | 'aside';
 
 export class LibraryStore implements Lookup {
   readonly libraryId: string;
@@ -262,17 +274,27 @@ export class LibraryStore implements Lookup {
    * never on the bus, never moved, never in an AI copy or a world index.
    */
   private readonly notes: boolean;
+  /**
+   * 2026-12-26 (`cogita/worlds`) — BESIDE THE TAB (`asideStore`): opened to look something up or to work something out, then let go. Never on
+   * the bus (a change here redraws nobody, a change there nobody here), no neighbours, no AI copy, no world index, no writing — but it
+   * reads and keeps the copy on this device like every store.
+   */
+  private readonly aside: boolean;
 
-  constructor(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'>, mode: 'collection' | 'notes' = 'collection') {
+  constructor(ring: Ring | null, library: Pick<LibraryRow, 'libraryId' | 'areaId'>, mode: StoreMode = 'collection') {
     this.ring = ring;
     this.libraryId = library.libraryId;
     this.areaId = library.areaId;
     this.notes = mode === 'notes';
-    if (!this.notes) bus.add(this);
+    this.aside = mode === 'aside';
+    if (mode === 'collection') bus.add(this);
   }
 
   /** 2026-12-25 — whether this is my notes (`openNotes`). */
   get isNotes(): boolean { return this.notes; }
+
+  /** 2026-12-26 — whose keys open it (`null`: no account) — for what is opened beside it the same way (`cogita/sources.ts`). */
+  get account(): Ring | null { return this.ring; }
 
   /* -- Die Nachbarn ----------------------------------------------------------------------- */
 
@@ -291,7 +313,7 @@ export class LibraryStore implements Lookup {
    * öffentliches Skryptorium gezogen ist. Bazy wiedzy nie (`bases`).
    */
   peers(): LibraryStore[] {
-    if (this.notes) return [];
+    if (this.notes || this.aside) return [];
     if (this.peerSource !== null) return this.peerSource().filter((s) => s !== this && s.loaded);
     const mine = openedLibraryKind(this.libraryId);
     if (this.ring === null || (mine !== 'books' && mine !== 'writing' && mine !== 'liturgy')) return [];
@@ -350,7 +372,7 @@ export class LibraryStore implements Lookup {
 
   /** 2026-10-22 (Schritt 11) — die geöffneten Bazy wiedzy des Kontos (eine Seite hat sie schon unter ihren Nachbarn). */
   private bases(): LibraryStore[] {
-    if (this.peerSource !== null || this.ring === null || this.notes) return [];
+    if (this.peerSource !== null || this.ring === null || this.notes || this.aside) return [];
     return [...stores.values()].filter((s) => s !== this && s.loaded && openedLibraryKind(s.libraryId) === 'knowledge');
   }
 
@@ -556,6 +578,7 @@ export class LibraryStore implements Lookup {
     this.searchIndex = null;
     this.textIndex = null;
     for (const listener of this.listeners) listener();
+    if (this.aside) return;
     for (const other of bus) if (other !== this) other.peerChanged();
   }
 
@@ -781,15 +804,20 @@ export class LibraryStore implements Lookup {
   }
 
   private mustBeWhole(): void {
+    if (this.aside) throw new WorkspaceError(t('libraryData.store.readOnly'));
     if (this.scope !== null) throw new WorkspaceError(t('libraryData.store.partial'));
   }
 
   /**
    * 2026-12-10 — NUR DIESE ARTEN, OHNE SIE EINZUTRAGEN (das Verzeichnis einer Welt, bevor jemand wählt): geöffnet zurück. Ein
    * älterer Dienst kennt `kinds` nicht und schickt ALLES — dann ist das der erste Abgleich (eingetragen, `full`), nichts doppelt geholt.
+   * 2026-12-26 — `slot`: unter welchem Platz es auf dem Gerät bleibt; zwei Zwecke fragen nach verschiedenen Arten (`peekKey`).
    */
-  async peek(kinds: readonly string[]): Promise<{ readonly entries: readonly Entry[]; readonly full: boolean }> {
-    if (this.loaded) return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
+  async peek(kinds: readonly string[], slot = ''): Promise<{ readonly entries: readonly Entry[]; readonly full: boolean }> {
+    if (this.loaded) {
+      if (slot !== '') this.keepPeek(kinds, slot, [...this.sealedRows.values()].filter((r) => kinds.includes(r.kind)));
+      return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
+    }
     const read = await this.source(null, undefined, kinds);
     if (read.entries.some((r) => !kinds.includes(r.kind))) {
       if (!this.loaded && this.scope === null) {
@@ -799,12 +827,17 @@ export class LibraryStore implements Lookup {
         this.changed();
         this.keepCopy();
       }
+      if (slot !== '') this.keepPeek(kinds, slot, read.entries.filter((r) => r.deletedAt === null && kinds.includes(r.kind)));
       return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
     }
     const rows = read.entries.filter((r) => r.deletedAt === null);
-    this.peekKinds = kinds;
-    if (this.copies) void idbPut('library', peekKey(this.libraryId), { v: 1, kinds: [...kinds], rows } satisfies Peeked);
+    this.keepPeek(kinds, slot, rows);
     return { entries: await this.openAll(rows), full: false };
+  }
+
+  private keepPeek(kinds: readonly string[], slot: string, rows: readonly SealedEntry[]): void {
+    this.peekKinds.set(slot, kinds);
+    if (this.copies) void idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [...kinds], rows } satisfies Peeked);
   }
 
   private async openAll(rows: readonly SealedEntry[]): Promise<Entry[]> {
@@ -815,15 +848,30 @@ export class LibraryStore implements Lookup {
   }
 
   /** 2026-12-20 — dasselbe aus der Abschrift des letzten Males, ohne den Dienst zu fragen; `null`: keine da. */
-  async peekKept(kinds: readonly string[]): Promise<readonly Entry[] | null> {
+  async peekKept(kinds: readonly string[], slot = ''): Promise<readonly Entry[] | null> {
     if (!this.copies) return null;
-    const kept = await idbGet<Peeked>('library', peekKey(this.libraryId));
+    const kept = await idbGet<Peeked>('library', peekKey(this.libraryId, slot));
     if (kept === null || kept.v !== 1 || !Array.isArray(kept.rows) || !kinds.every((k) => kept.kinds.includes(k))) return null;
-    this.peekKinds = kinds;
+    if (!this.loaded) this.peekKinds.set(slot, kinds);
     return this.openAll(kept.rows);
   }
-  /** Welche Arten vor einer Wahl gefragt wurden — ihre Abschrift geht mit der grossen mit (`writeCopy`). */
-  private peekKinds: readonly string[] | null = null;
+  /**
+   * 2026-12-26 — ETWAS GERECHNETES NUR AUF DIESEM GERÄT (die Höhenkarte, solange kein Schreibender eine abgelegt hat): versiegelt wie ein
+   * Eintrag dieser Baza, unter dem jüngsten Schlüssel, mit dem hier etwas liegt; `peekKept([kind], slot)` öffnet es. `false`: hier darf
+   * nichts liegen, oder der Schlüssel fehlt.
+   */
+  async keepMade(slot: string, kind: string, data: Readonly<Record<string, unknown>>, at: string): Promise<boolean> {
+    if (!this.copies || this.partial) return false;
+    const epoch = this.all().reduce((max, e) => Math.max(max, e.epoch), 0);
+    const key = (await this.keysFor([epoch])).get(epoch);
+    if (key === undefined) return false;
+    const id = newId();
+    const row: SealedEntry = { entryId: id, kind, epoch, sealed: await sealEntry(key, { v: 1, id, kind, data: { ...data } }), version: 1, createdAt: at, updatedAt: at, deletedAt: null, publishedAt: null, publishedAs: null };
+    return idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [kind], rows: [row] } satisfies Peeked);
+  }
+
+  /** Welche Arten vor einer Wahl gefragt wurden, je Platz — ihre Abschrift geht mit der grossen mit (`writeCopy`). */
+  private readonly peekKinds = new Map<string, readonly string[]>();
 
   /** 2026-12-20 — liegt, was hier geladen wird (das Ganze, oder der gewählte Teil), schon auf diesem Gerät? */
   async hasCopy(): Promise<boolean> {
@@ -910,7 +958,7 @@ export class LibraryStore implements Lookup {
           this.keepCopy();
         }
         /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
-        if (first && this.ring !== null && this.peerSource === null && this.scope === null && !this.notes) {
+        if (first && this.ring !== null && this.peerSource === null && this.scope === null && !this.notes && !this.aside) {
           const ring = this.ring;
           void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined);
           /* 2026-12-10 — eine grosse Welt ohne (aktuelles) Verzeichnis bekommt eines, wenn ein Schreibender sie ganz öffnet. */
@@ -938,8 +986,7 @@ export class LibraryStore implements Lookup {
     /* 2026-12-10 — ein Teil legt seine Abschrift getrennt ab, mit seiner Wahl: nie für das Ganze gehalten. */
     const scope = this.scope;
     const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()], ...(scope === null ? {} : { scope: scope.key }) };
-    const kinds = this.peekKinds;
-    if (kinds !== null) void idbPut('library', peekKey(this.libraryId), { v: 1, kinds: [...kinds], rows: doc.rows.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
+    for (const [slot, kinds] of this.peekKinds) void idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [...kinds], rows: doc.rows.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
     return idbPut('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), doc);
   }
 
@@ -947,7 +994,7 @@ export class LibraryStore implements Lookup {
   dropCopy(): void {
     void idbDelete('library', cacheKey(this.libraryId));
     void idbDelete('library', partKey(this.libraryId));
-    void idbDelete('library', peekKey(this.libraryId));
+    void dropPeeks(this.libraryId);
   }
 
   /* -- Schreiben -------------------------------------------------------------------------- */
@@ -1560,6 +1607,7 @@ export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s
  */
 export function forgetLibraries(): void {
   cacheOn = null;
+  for (const store of stores.values()) bus.delete(store);
   stores.clear();
   /* 2026-12-25 (order „Circles", package 7) — what a page drew from the narrower circles goes from the page as well */
   forgottenEpoch += 1;
@@ -1578,9 +1626,10 @@ export function forgetLibraries(): void {
 export function readOnlyStore(
   library: Pick<LibraryRow, 'libraryId' | 'areaId'>,
   source: EntrySource,
-  keys: (areaId: string, epochs: readonly number[]) => Promise<ReadonlyMap<number, Uint8Array>>
+  keys: (areaId: string, epochs: readonly number[]) => Promise<ReadonlyMap<number, Uint8Array>>,
+  mode: 'collection' | 'aside' = 'collection'
 ): LibraryStore {
-  const store = new LibraryStore(null, library);
+  const store = new LibraryStore(null, library, mode);
   store.readVia(source);
   store.useKeys(keys);
   return store;
@@ -1593,6 +1642,37 @@ export function readOnlyStore(
 export const accountStore = (ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'areaId'>): LibraryStore => new LibraryStore(ring, library);
 
 /**
+ * 2026-12-26 (`cogita/worlds`) — EIN SPEICHER NEBEN DEM TAB (`mode: 'aside'`): zum Nachsehen und Rechnen geöffnet, dann losgelassen. Wer ihn
+ * nicht mehr hält, gibt seinen Platz im Arbeitsspeicher frei — er steht in keiner Liste.
+ */
+export const asideStore = (ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'areaId'>): LibraryStore => new LibraryStore(ring, library, 'aside');
+
+/** 2026-12-26 — der ganze Speicher einer Bibliothek, wenn dieser Tab sie schon geladen hat (nie ein Teil einer Welt). */
+export const wholeStore = (libraryId: string): LibraryStore | undefined => { const s = stores.get(libraryId); return s !== undefined && s.loaded && !s.partial ? s : undefined; };
+
+/**
+ * 2026-12-26 — LOSLASSEN: der Speicher verlässt den Tab (Liste und Bus); seine Abschrift bleibt auf dem Gerät, das nächste Öffnen liest sie
+ * von dort. Nur für eine Bibliothek, die keine Ansicht mehr zeigt (`cogita/worlds.ts` `releaseWorld` prüft es).
+ */
+export function releaseStore(libraryId: string): void {
+  const store = stores.get(libraryId);
+  if (store === undefined) return;
+  stores.delete(libraryId);
+  bus.delete(store);
+}
+
+/**
+ * 2026-12-26 — was unter einem Platz (`slot`) von Bibliotheken liegt, die `keep` nicht nennt, geht vom Gerät (dieses Konto liest sie nicht
+ * mehr — was sie sagten, gilt nicht mehr). Wie viele es waren.
+ */
+export async function forgetPeeks(slot: string, keep: ReadonlySet<string>): Promise<number> {
+  const from = peekKey(''), end = `:${slot}`;
+  const old = (await idbKeys('library', from)).filter((k) => k.endsWith(end) && !keep.has(k.slice(from.length, -end.length).toLowerCase()));
+  await Promise.all(old.map((k) => idbDelete('library', k)));
+  return old.length;
+}
+
+/**
  * 2026-12-06 — EIN GELÖSCHTER BEHÄLTER (`library.ts` → `onLibraryGone`): sein Speicher verlässt den Tab und seine Abschrift das
  * Gerät; die Nachbarn zeichnen neu. Vorher fand ein Import in einem neuen Skryptorium die Schlüssel des gelöschten
  * (`@wl-czesc-2` …) als „bestehende Einträge einer anderen Bibliothek" und brach ab.
@@ -1602,7 +1682,8 @@ export function forgetLibrary(libraryId: string): void {
   stores.delete(libraryId);
   void idbDelete('library', cacheKey(libraryId)).catch(() => undefined);
   void idbDelete('library', partKey(libraryId)).catch(() => undefined);
-  void idbDelete('library', peekKey(libraryId)).catch(() => undefined);
+  void dropPeeks(libraryId).catch(() => undefined);
+  if (store !== undefined) bus.delete(store);
   if (store !== undefined) for (const other of stores.values()) other.peerGone();
 }
 onLibraryGone(forgetLibrary);

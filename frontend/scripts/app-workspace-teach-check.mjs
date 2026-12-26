@@ -90,11 +90,12 @@ async function load(doc) {
   }
   return { lib, made, sheets, cards: set.cards };
 }
-/** Ein Lernender ohne Netz: Antworten als Marken je Karte, Stellen in einer Map (wie `Learner`). */
+/** Ein Lernender ohne Netz: Antworten als Marken je Karte (dieselben auch als Antworten: das Weltmodell liest sie), Stellen in einer Map (wie `Learner`). */
 function fakeLearner(marks = {}) {
   const listeners = new Set();
+  const answers = new Map(Object.entries(marks).flatMap(([key, l]) => l.map((m, i) => [`${key}#${i}`, { key, at: m.at, correctness: m.correctness, via: 'rev' }])));
   const learner = {
-    progress: { answers: new Map(), snapshots: new Map(), suspended: new Set(), positions: new Map(), values: {}, runs: new Map() },
+    progress: { answers, snapshots: new Map(), suspended: new Set(), positions: new Map(), values: {}, runs: new Map() },
     marks: (key) => marks[key] ?? [],
     keepPosition: async (pos) => { learner.progress.positions.set(pos.flow, M.mergePosition(learner.progress.positions.get(pos.flow), pos)); for (const l of listeners) l(); },
     subscribe: (l) => { listeners.add(l); return () => listeners.delete(l); }
@@ -206,6 +207,10 @@ try {
     const learner = fakeLearner(marks);
     const mastered = M.masteryOf(lib, L.cards, learner);
     check('mastery from answers: Units right three times → mastered; Kinematics not', [unitsCards.length > 0, mastered(units), mastered(kin)], [true, true, false]);
+    const own = fakeLearner(Object.fromEntries(unitsCards.slice(0, 1).map((c) => [c.key, [{ at: nowT - 2 * DAY, correctness: 1 }]])));
+    const before = M.masteryOf(lib, L.cards, own)(units);
+    own.progress.values['~rules.measure'] = nowT - 10 * DAY;
+    check('mastery: the same rule as on the map — answered once two days ago, forgotten since: not mastered; won before the day of the change (2026-12-26): kept', [M.masteryOf(lib, L.cards, own)(units), before], [false, true]);
     const none = M.masteryOf(lib, L.cards, fakeLearner());
     const learnedSkipped = M.readTeachState(M.teachPosition(undefined, posId, [M.learnedEvent(kin, 5), M.skipEvent(units, 6, true)], 6));
     check('learned / skipped never raise mastery; without a learner nothing is mastered', [none(kin), none(units), M.teachStatus(kin, none(kin), learnedSkipped), M.masteryOf(lib, L.cards, null)(units)], [false, false, 'learned', false]);

@@ -33,6 +33,7 @@ import { t, texts } from '../core/i18n';
 import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
 import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
+import { placeWarnings } from './placeCheck';
 import { crossName, crossTokensIn, findName, type MissingLink, type NamePlace, type TwiceLink } from './findName';
 import { ADDITION, kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
@@ -477,7 +478,10 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
      * aufgeht, bleibt, wie es geschrieben ist — mit einer Warnung.
      */
     const lost = new Map<string, { unchecked?: true; places?: readonly string[] }>();
+    const spots = new Set<string>();
     const pinned = mapMarkups(one.kind, data, (text) => {
+      /* 2026-12-26 — a place name with coordinates nobody can read (`placeLink.ts`). */
+      for (const w of placeWarnings(text)) spots.add(w);
       /* 2026-12-25 — a link into another base stays written as it is, but it has to find its target too. */
       for (const cross of crossTokensIn(text)) {
         const a = findRef(cross);
@@ -492,6 +496,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     });
     for (const [name, value] of Object.entries(pinned)) data[name] = value;
     const inText = t('libraryData.import.inText', { kind: def.label, title: String(given.title ?? given.name ?? one.key ?? '').slice(0, 40) });
+    for (const w of spots) warnings.push(`${inText}: ${w}`);
     for (const [token, why] of lost) {
       const ref = token.startsWith('@') ? token : `@${token}`;
       if (why.places !== undefined) twice.push({ where: inText, ref, places: why.places });

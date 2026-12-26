@@ -27,6 +27,7 @@ import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
 import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_BACK, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook2d, RING_PX, type PathLook } from '../map3d/m3Own';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
+import type { KnowCircle } from '../map3d/m3Circle';
 import { basins2D } from './basinClock';
 import type { RouteNet } from './rgView';
 import { drawTalk } from './rgGuardians';
@@ -186,7 +187,7 @@ export interface RegionLayer {
     2026-12-24 (GUARDIANS-ORDER §3/§4/§6) — the guardians of knowledge, set by MapView, drawn by both pictures (`map3d/m3Guardians.ts`).
     All optional; absent = nothing drawn (today's look).
   */
-  /** One per tower not won, only inside a region (the host fills it only at a region of towers / the focused one). */
+  /** One per tower with questions, won or not, whatever is chosen (2026-12-26); how much of each shows follows the size on the screen (`m3Guardians.guardLod`). */
   readonly guardians?: readonly GuardianMark[];
   /** The members walk from their tower tops to a loose circle round (x, y), looking outwards, staggered within ~3 s. */
   readonly gather?: GuardianGather | null;
@@ -200,6 +201,8 @@ export interface RegionLayer {
    * from the scene (`heldOfPlace`).
    */
   readonly held?: ReadonlyMap<string, number>;
+  /** 2026-12-26 — per won tower its question groups by how well they are known: the knowledge circle on its top (`map3d/m3Circle.ts`). Absent: its lit ring. */
+  readonly circles?: ReadonlyMap<string, KnowCircle>;
 }
 
 export type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';

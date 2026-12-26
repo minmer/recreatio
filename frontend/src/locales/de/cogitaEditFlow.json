@@ -19,7 +19,7 @@
     "scene": "Präsentationsszene",
     "end": "Ende",
     "return": "Rückkehr",
-    "explore": "Einstufung"
+    "explore": "Frühere Einstufung"
   },
   "stepSays": {
     "show": "Zeigt einen Eintrag oder eine Aussage (\"of\") oder eine Datei (\"media\"); \"title\" — die Überschrift des Bildschirms.",
@@ -41,7 +41,7 @@
     "scene": "Eine Präsentationsszene (\"page\" — die Adresse der Seite, \"scene\" — der Schlüssel der Szene, \"title\"); Ausgang \"next\", mit einer Frage auf der Szene \"right\" und \"wrong\", Knöpfe \"b0\", \"b1\", … (\"buttons\": [{\"exit\", \"label\", \"target\"}]).",
     "end": "Ende des Ablaufs.",
     "return": "Kehrt aus einem inneren Ablauf an die Stelle zurück, von der er kam.",
-    "explore": "Prüft mit echten Fragen, welche Türme eines Bereichs der Lernende schon kann, und geht zu dem weiter, was darauf aufbaut (adaptiv oder bis zu einer Zielstufe)."
+    "explore": "Ein alter Schritt: die App geht ohne Halt weiter. Wer schon etwas weiß, erobert die Türme in der Arena."
   },
   "look": {
     "reading": "Lesen",
@@ -71,7 +71,7 @@
     "chapter": "Kapitel {n}",
     "allDone": "alle durchgearbeitet",
     "next": "weiter",
-    "explored": "nach der Einstufung",
+    "explored": "weiter",
     "partial": "teilweise",
     "rightOnRetry": "richtig im zweiten Versuch",
     "wrongTag": "falsch: {tag}",

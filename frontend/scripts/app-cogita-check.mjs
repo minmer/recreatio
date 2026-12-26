@@ -1881,10 +1881,10 @@ check('goals and lines follow the one logic', [
 /* ══ 2026-10-24 — Wiedza und Nauka: zwei Teile, dieselben Bazy, alte Adressen führen weiter ══ */
 {
   const T = (tail, prefer) => { const r = PARTS.cogitaTrail(tail, prefer); return [r.part, r.tail.join('/')]; };
-  check('Wiedza: three activities first, the rest under „Więcej" (2026-10-25: Wejścia z Biblioteki)', [PARTS.KNOWLEDGE_TABS.map((t) => t[0]), PARTS.KNOWLEDGE_MORE.map((t) => t[0])], [['wpisy', 'dodaj', 'schematy'], ['ustawienia', 'json', 'do-zrobienia', 'propozycje', 'wejscia']]);
-  /* 2026-10-27 — dazu die Ścieżka: die Reihenfolge des Lernens (`LearningPath.tsx`); 2026-11-02 unter „Więcej" die Nagrody. */
-  check('Nauka: learning only — no entries, no schema; the path of learning next to „Ucz się”; 2026-11-22 „Klasy” of the base; 2026-11-26 the world map as its own page, Grafiki; 2026-12-02 Zawody; 2026-12-11 Odcinki, Arkusze, Zajęcia (Schichten)', [PARTS.LEARN_TABS.map((t) => t[0]), PARTS.LEARN_MORE.map((t) => t[0]), PARTS.partOfTab('sciezka'), PARTS.partOfTab('swiat'), PARTS.partOfTab('grafiki'), PARTS.partOfTab('zawody'), PARTS.partOfTab('odcinki'), PARTS.partOfTab('arkusze'), PARTS.partOfTab('zajecia')], [['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'klasy', 'postepy'], ['odcinki', 'arkusze', 'zajecia', 'karty', 'grafiki', 'mapa', 'nagrody', 'przeglad', 'ustawienia'], 'learn', 'learn', 'learn', 'learn', 'learn', 'learn', 'learn']);
-  check('Schematy: three independent categories', PARTS.SCHEMA_PARTS.map((p) => [p.slug, p.label]), [['rodzaje', 'Rodzaje wpisów'], ['dodawanie', 'Sposoby dodawania'], ['wyswietlanie', 'Sposoby wyświetlania']]);
+  /* 2026-12-26 — `parts.ts` holds the addresses only; what stands in the menu, and for whom: `menu.ts` (`app-cogita-menu-check.mjs`). */
+  check('the words of Wiedza', [...PARTS.KNOWLEDGE], ['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia']);
+  check('the words of Nauka (2026-12-26: `lekcje`) — every one of them leads there', [[...PARTS.LEARN], [...PARTS.LEARN].filter((w) => PARTS.partOfTab(w) !== 'learn')], [['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'postepy', 'mapa', 'karty', 'grafiki', 'nagrody', 'klasy', 'przeglad', 'odcinki', 'arkusze', 'zajecia', 'lekcje'], []]);
+  check('Schematy: three independent categories', [...PARTS.SCHEMA_PARTS], ['rodzaje', 'dodawanie', 'wyswietlanie']);
   check('old addresses lead on: schemat, schemat/<kind>, schemat/formularz/<id>, wpisy/dodaj/<id>, wpisy/nowy/<kind>', [
     T(['schemat']), T(['schemat', 'k1']), T(['schemat', 'formularz']), T(['schemat', 'formularz', 'f1']), T(['wpisy', 'dodaj', 'f1']), T(['wpisy', 'nowy', 'k1'])
   ], [['knowledge', 'schematy/rodzaje'], ['knowledge', 'schematy/rodzaje/k1'], ['knowledge', 'schematy/dodawanie'], ['knowledge', 'schematy/dodawanie/f1'], ['knowledge', 'dodaj/f1'], ['knowledge', 'dodaj/nowy/k1']]);
@@ -2154,8 +2154,8 @@ check('goals and lines follow the one logic', [
   {
     /* Was nicht aufgeht: in einem Verweisfeld fällt es weg (mit Hinweis); ein Name mit „/" in einem Textfeld ist Text und bleibt — auch wenn es einen Eintrag dieses Namens gibt. */
     const tp = Js.planImport(l2, entitiesDoc([{ ref: '@m/c', kinds: ['Krok wywodu'], data: { rola: 'argument', tresc: para('Racja.'), nalezy: '@nikt/nigdzie', miejsce: { value: '@brak2021', locator: 's. 3' } } }]));
-    check('in a reference field a name that leads nowhere is left out and named; a key without „/" points to Więcej → Ustawienia → Źródła',
-      [tp.entities[0].data.nalezy, tp.warnings.some((w) => w.includes('@nikt/nigdzie') && w.includes('nie ma wpisu o tej nazwie')), tp.warnings.some((w) => w.includes('@brak2021') && w.includes('Więcej → Ustawienia → Źródła'))], [undefined, true, true]);
+    check('in a reference field a name that leads nowhere is left out and named; a key without „/" points to Ustawienia → Źródła',
+      [tp.entities[0].data.nalezy, tp.warnings.some((w) => w.includes('@nikt/nigdzie') && w.includes('nie ma wpisu o tej nazwie')), tp.warnings.some((w) => w.includes('@brak2021') && w.includes('Ustawienia → Źródła'))], [undefined, true, true]);
     const notes = await doImport(l2, { format: 'recreatio.cogita.course', version: 1,
       kinds: [{ ref: '@test/notatka', name: 'Notatka testowa', fields: [{ key: 'tekst', label: 'Tekst', type: 'line' }, { key: 'o', label: 'O', type: 'ref' }, { key: 'tresc', label: 'Treść', type: 'blocks' }] }],
       entities: [{ ref: '@test/n1', kinds: ['@test/notatka'], data: { tekst: '@m/a', o: '@m/a', tresc: [{ type: 'paragraph', text: '@m/a' }, { type: 'unordered', items: [[{ ref: '@m/a' }]] }] } }] });
@@ -3478,9 +3478,15 @@ check('goals and lines follow the one logic', [
   const [whole] = Cards.questionCards(q('q-aus'), 'x');
   check('… without „show”: one card, its six sentences are six facts of the question', [Cards.questionCards(q('q-aus'), 'x').length, whole.facts.length, whole.facts.every((x) => x.startsWith('q-aus#opt:'))], [1, 6, true]);
   const per = Cards.questionCards(q('q-aus', { show: 3 }), 'x');
-  check('… with „show: 3”: each sentence its own card — three on it, its own among them, at least one good one, one fact',
-    [per.length, per.every((c) => c.answer.options.length === 3), per.every((c) => c.answer.options.includes(c.label)), per.every((c) => c.answer.correct.length >= 1), per.every((c) => c.facts.length === 1)],
-    [6, true, true, true, true]);
+  check('… with „show: 3”: each sentence its own card — three on it, its own among them, one fact',
+    [per.length, per.every((c) => c.answer.options.length === 3), per.every((c) => c.answer.options.includes(c.label)), per.every((c) => c.facts.length === 1)],
+    [6, true, true, true]);
+  /* 2026-12-26 — frei gezogen: unter vielen Ziehungen auch Karten ohne einen guten Satz (dann ist „nichts davon" richtig); jeder Satz kommt wie die anderen. */
+  const draws = Array.from({ length: 200 }, (_, k) => Cards.questionCards(q('q-aus', { show: 3 }), `z${k}`)).flat();
+  const noneOn = draws.filter((c) => c.answer.correct.length === 0);
+  const wrongFirst = draws.filter((c) => [1, 2, 4].some((i) => options[i] === c.label));
+  check('… drawn freely: a card of a false sentence has no good one beside it in about 1 of 10 (two of its two false neighbours of five)',
+    [noneOn.length > 0, Math.abs(noneOn.length / wrongFirst.length - 0.1) < 0.04, noneOn.every((c) => C.checkMany(c.answer.correct, [-1], 3).correct)], [true, true, true]);
   check('… the fingerprint is the sentence (another draw keeps the history)',
     Cards.questionCards(q('q-aus', { show: 3 }), 'y').map((c) => c.fingerprint), per.map((c) => c.fingerprint));
   /* Eine Antwort auf eine Satz-Karte zählt für jede gezeigte Satz-Karte: richtig, was richtig behandelt wurde. */
@@ -3705,11 +3711,18 @@ check('goals and lines follow the one logic', [
   const plan = Js.planImport(lib, doc);
   check('explore: the import plans the step (no error)', ['error' in plan, plan.docs.filter((d) => d.kind === 'flow').length], [false, 2]);
   const ws = plan.warnings.join('\n');
-  check('… warns: streak / errors outside 1–10, target levels beyond the base, a scope with nothing that can be open; nothing for the good one', [/"streak" .*20/.test(ws), /"errors" .*0/.test(ws), ws.includes('5'), plan.warnings.filter((w) => w.includes('Dobra')).length], [true, true, true, 0]);
+  /* 2026-12-26 — the arena took its place: one note for both flows, nothing about its settings any more. */
+  check('… one note says that the app passes over the step, whatever its settings are', [plan.warnings.length, ws.includes('"explore"'), ws.includes('2'), /streak|errors|Dobra|Zła/.test(ws)], [1, true, true, false]);
   await Js.applyImport(lib, plan, () => undefined);
   const out = Js.exportCourse(lib, 'X');
   const ex = out.flows.find((f) => f.name === 'Dobra').graph.nodes.find((x) => x.id === 'e').config;
   check('… export round trip exact (scope and downTo back as lasting names)', ex, good);
+  /* 2026-12-26 (guide-good-world 1.7) — a lesson is free: the import's rules for the paths of towers (short names of roads, a check on every branch) are silent for "use": "lesson". */
+  const fork = (use) => ({ ref: `@x/f/${use}`, name: `Rozdroże ${use}`, use, start: 'w', graph: {
+    nodes: [{ id: 'w', type: 'choice', config: { options: [{ label: 'Pracujemy w grupach z doświadczeniem na ławce' }, { label: 'Rozmowa' }] } }, { id: 's1', type: 'show', config: { of: '@x/t/a' } }, { id: 's2', type: 'show', config: { of: '@x/t/b' } }, { id: 'z', type: 'end', config: {} }],
+    edges: edges([['w', 'o0', 's1'], ['w', 'o1', 's2'], ['s1', 'next', 'z'], ['s2', 'next', 'z']]) } });
+  const said = (use) => Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'X', flows: [fork(use)] }).warnings.length;
+  check('a path to a tower hears the rules for roads, a lesson with the same steps hears none', [said('self') > 0, said('lesson')], [true, 0]);
 }
 
 /* ══ 2026-12-20 — Wege zu einer Frage ("paths") sind abgeschafft: der Import übergeht sie mit EINEM Hinweis, "remove" und die ganze Welt löschen alte ═ */

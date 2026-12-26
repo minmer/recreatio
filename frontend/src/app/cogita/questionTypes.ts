@@ -133,6 +133,13 @@ export function choicesOf(d: Readonly<Record<string, unknown>>): { options: stri
   return { options, correct, feedback, tags, kept };
 }
 
+/**
+ * 2026-12-26 — KEINE DER MÖGLICHKEITEN IST RICHTIG (nur „Kilka z kilku"): die Liste der richtigen steht da und ist leer
+ * (`"correct": []`) — der Lernende antwortet mit „Nichts davon". FEHLT "correct" (oder steht darin etwas, das keine Möglichkeit
+ * trifft), ist die Frage unfertig wie bisher: keine Karte, in einer Stunde eine Abstimmung ohne richtige Antwort.
+ */
+export const noneRight = (d: Readonly<Record<string, unknown>>): boolean => d.form === 'many' && Array.isArray(d.correct) && d.correct.length === 0;
+
 /** DIE PAARE (match): Stelle für Stelle aus beiden Seiten; ein Paar, dem eine Seite fehlt, fällt weg. */
 export function pairsOf(d: Readonly<Record<string, unknown>>): { left: string; right: string }[] {
   const left = rawList(d.left);
@@ -206,7 +213,7 @@ export function questionProblems(d: Readonly<Record<string, unknown>>): string[]
     case 'many': {
       const { options, correct } = choicesOf(d);
       if (options.length < 2) out.push(t('cogitaData.questionProblem.twoOptions'));
-      if (correct.length === 0) out.push(type.form === 'one' ? t('cogitaData.questionProblem.markOne') : t('cogitaData.questionProblem.markMany'));
+      if (correct.length === 0 && !noneRight(d)) out.push(type.form === 'one' ? t('cogitaData.questionProblem.markOne') : t('cogitaData.questionProblem.markMany'));
       if (type.form === 'one' && correct.length > 1) out.push(t('cogitaData.questionProblem.oneOnly'));
       break;
     }
@@ -263,6 +270,8 @@ export function tidyQuestion(data: Readonly<Record<string, unknown>>): Record<st
     const { options, correct, feedback, tags } = choicesOf(data);
     set('options', options);
     set('correct', correct);
+    /* 2026-12-26 — „keine ist richtig" ist gesagt und bleibt stehen. */
+    if (noneRight(data)) out.correct = [];
     /* 2026-11-01 — die Sätze bleiben bei ihren Möglichkeiten (leere Stellen als ''); keiner — das Feld fällt weg. */
     if (Array.isArray(data.feedback)) set('feedback', feedback.some((x) => x !== '') ? feedback : []);
     /* 2026-11-20 — die Fehler-Tags ebenso. */

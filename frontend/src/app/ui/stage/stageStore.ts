@@ -453,7 +453,8 @@ const BACK_WAIT_MS = 600;
 let backing = 0;
 let afterBack: (() => void)[] = [];
 
-const stepNow = (): number | undefined => {
+/** The step of the history one stands on, when an open place (or a level in it) laid it. */
+export const stepNow = (): number | undefined => {
   const s = (window.history.state as { chStep?: unknown } | null)?.chStep;
   return typeof s === 'number' ? s : undefined;
 };

@@ -139,5 +139,20 @@
     "label": "Map",
     "noWebgl": "This device cannot draw the map (WebGL is missing or switched off).",
     "noStyle": "The map could not be loaded — check the connection."
+  },
+  "place": {
+    "open": "Show on the map",
+    "trouble": "The map needs the internet and cannot be shown fully right now.",
+    "warn": {
+      "comma": "Place link “map:{target}”: a decimal comma? Coordinates use a dot, latitude first: “map:51.6417,22.4417”. Only the words are shown.",
+      "range": "Place link “map:{target}” is not a place on Earth (latitude −90…90 first, then longitude −180…180). Only the words are shown.",
+      "form": "Place link “map:{target}” is not understood — write [[Kock|map:51.6417,22.4417]] or, for an entry with coordinates, [[Kock|map:@entry]]. Only the words are shown.",
+      "words": "Place link “map:{target}” has no words to tap — write them before the bar: [[Kock|map:…]].",
+      "unknown": "The place link names {target}, which does not exist. Only the words are shown.",
+      "noPoint": "The place link names {target}, which has no coordinates (a field of the type “geo”). Only the words are shown.",
+      "in": "“{name}”:",
+      "inStep": "“{name}”, step {step}:",
+      "more": "… and {count} more like this."
+    }
   }
 }

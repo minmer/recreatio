@@ -345,10 +345,6 @@ export function AreaImpliedSettings({ lib, busy, onSave }: { lib: CogitaLibrary;
             <ShareInput name="threshold" label={t('cogitaLearn.implied.threshold')} value={s.threshold} disabled={busy} onSave={(v) => put({ threshold: v })} />
             <ShareInput name="spotCheck" label={t('cogitaLearn.implied.spotCheck')} value={s.spotCheck} disabled={busy} onSave={(v) => put({ spotCheck: v })} />
           </div>
-          <label className="pe-check">
-            <input type="checkbox" checked={s.placement} disabled={busy} onChange={(e) => put({ placement: e.target.checked })} data-implied-placement="" />
-            <span>{t('cogitaLearn.implied.placement')}</span>
-          </label>
           <p className="cg-muted">{t('cogitaLearn.implied.areaHow')}</p>
         </>
       )}

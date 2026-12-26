@@ -1,17 +1,19 @@
 # Opowieść, która liczy się w Cogicie — przewodnik dla AI
 
-Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda odpowiedź liczyła się w bazie wiedzy: w krajobrazie, na ścieżce, w powtórkach i w postępach. Kompletny przykład do zaimportowania: **example-story-unit** (baza wiedzy) i **example-story-page** (strona). Opowieść-odcinek przez kilka wież (słuchowisko, audiobook, interaktywna historia ze slajdami i pytaniami w imieniu postaci) i jak ją dobrze napisać: **część 12**, krótki przykład zapisu **example-story**. Formaty: **knowledge-base** (sekcja "flows") i **page** (prezentacja, "story", moduły "question" i "path").
+Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda odpowiedź liczyła się w bazie wiedzy: w krajobrazie, na ścieżce, w powtórkach i w postępach. Ścieżka do jednej wieży: **example-adaptive**. Jednostka z przebiegiem, który jest stroną-prezentacją: **example-story-unit** (baza wiedzy) i **example-story-page** (strona) — starszy wzór, bo jego przebieg idzie przez kilka tematów. Opowieść-odcinek przez kilka wież (słuchowisko, audiobook, interaktywna historia ze slajdami i pytaniami w imieniu postaci) i jak ją dobrze napisać: **część 12**, krótki przykład zapisu **example-story**. Lekcja, czyli opowieść z nauczycielem: **§8h–8i**, przykład **example-lesson**. Formaty: **knowledge-base** (sekcja "flows") i **page** (prezentacja, "story", moduły "question" i "path").
 
 > **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat: wieże, w których sprawdza się i powtarza wiedzę, ścieżki, które spokojnie wyjaśniają, i opowieści ponad nimi. Ten przewodnik mówi, jak to zapisać.
 >
-> **Trzy poziomy (właściciel, 20 grudnia 2026).** Części 1–11 mówią o **ścieżce** — wyjaśnieniu prowadzącym do jednej wieży (w aplikacji i w formacie nazywa się ono też „opowieścią z jednostką”): małe porcje, jedna droga, bez powtórki na końcu (§7). Część 12 mówi o **opowieści** w pełnym sensie — odcinku przez kilka wież, który jak wieża czegoś wymaga i coś wprowadza, w dowolnej formie, z pytaniami w środku albo bez nich; po nim aplikacja zawsze daje te same trzy możliwości sprawdzenia. Dróg do pytania (`paths`) już nie ma.
+> **Trzy poziomy (właściciel, 20 grudnia 2026).** Części 1–11 mówią o **ścieżce** — wyjaśnieniu prowadzącym do jednej wieży (w aplikacji i w formacie nazywa się ono też „opowieścią z jednostką”): spokojnie, po kolei, wybór tylko tam, gdzie coś daje, bez spisu treści na początku i bez powtórki na końcu (§7). Część 12 mówi o **opowieści** w pełnym sensie — odcinku przez kilka wież, który jak wieża czegoś wymaga i coś wprowadza, w dowolnej formie, z pytaniami w środku albo bez nich; po nim aplikacja zawsze daje te same trzy możliwości sprawdzenia. Dróg do pytania (`paths`) już nie ma. Lekcja nie jest osobną budowlą: to opowieść grana z nauczycielem (§8h).
+>
+> **Co ten przewodnik nazywa „czytane, już nie budowane”** (26 grudnia 2026): aplikacja nadal to otwiera, w nowych światach tego nie ma — krok "review" (§7), krok "explore" (§8e), `"speaker"` (§12.8), osobna ścieżka do lekcji dla wieży (§8i).
 
 ## 1. Jedna opowieść = jedna jednostka + jeden przebieg (+ ewentualnie strona)
 
-- **Jednostka** (np. rodzaj „Lekcja”): jeden wpis na opowieść, z polem-odwołaniem `"prerequisite": "up"` (np. „Wymaga”) wskazującym tematy, które trzeba znać PRZED opowieścią. Dopóki ich nie umiesz, opowieść jest zamknięta: w krajobrazie stoi jako góra z ponumerowaną drogą, a odtwarzacz pokazuje, czego brakuje.
-- **Przebieg w bazie** wskazuje na jednostkę: `"unit": "@kurs/lekcja"`. Opowieść z własnym grafem: kroki "show", "line", "question", "chapters" (sekcja "flows"). Opowieść jako strona-prezentacja: `{"ref": "@kurs/opowiesc", "name": "…", "look": "scenes", "presentation": "<adres strony>", "unit": "@kurs/lekcja"}` — bez własnego "graph", nie kopiuj storyboardu: jego mapą jest strona.
+- **Jednostka** (rodzaj „Jednostka opowieści”): jeden wpis na ścieżkę, z polem-odwołaniem `"prerequisite": "up"` (np. „Wymaga”) wskazującym tematy, które trzeba znać PRZED opowieścią. Dopóki ich nie umiesz, ścieżka jest zamknięta: na mapie świata to bilet na początku jej linii (w starszym krajobrazie: góra z ponumerowaną drogą), a odtwarzacz pokazuje, czego brakuje.
+- **Przebieg w bazie** wskazuje na jednostkę: `"unit": "@kurs/jednostka"`. Opowieść z własnym grafem: kroki "show", "line", "question", "chapters" (sekcja "flows"). Opowieść jako strona-prezentacja: `{"ref": "@kurs/opowiesc", "name": "…", "look": "scenes", "presentation": "<adres strony>", "unit": "@kurs/jednostka"}` — bez własnego "graph", nie kopiuj storyboardu: jego mapą jest strona.
 - **Strona-prezentacja** (gdy opowieść ma sceny): w "show.story" stoi "base": id bazy wiedzy — bez niego wszystko zostaje tylko w przeglądarce. W Nauce przebieg gra tę prezentację; miejsce i odpowiedzi są te same co na stronie.
-- **"unit"** w krajobrazie to jedno pole (także gdy sama nie ma kart); „Pokaż ścieżkę” pokazuje kroki opowieści; gdy opowieść jest zaliczona (patrz 7), pole opada do doliny.
+- **"unit"** w starszym krajobrazie (sześciokąty) to jedno pole (także gdy sama nie ma kart); „Pokaż ścieżkę” pokazuje kroki opowieści; gdy opowieść jest zaliczona (patrz 7), pole opada do doliny.
 
 ## 2. Co się liczy — pytania o tematach, nigdy o jednostce
 
@@ -20,7 +22,7 @@ Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda o
   - własne pytanie strony z `"about": ["@kurs/t/chmury"]` — liczy się dla tych wpisów; nigdy nie trafia do powtórki jako karta.
   - bez obu — liczy się tylko w opowieści (bramka "answered" z id modułu).
 - **"about" pytań wymienia TEMATY, nigdy jednostkę.** Jednostka opowieści nie ma własnych kart: jej stan to opowieść i przegląd. Gdyby pytania były o jednostce, miałaby karty — opadłaby po kilku dobrych odpowiedziach bez opowieści, a jej przycisk ćwiczyłby karty zamiast grać opowieść.
-- **Laboratoria**: "physics" z celem sceny ("goal": ciało w obszarze) i "animation" z regułą `"goal": true` — osiągnięty cel to dobra odpowiedź na "question" albo "about" modułu (raz na każde wejście w scenę). "particles" i "lab2d" nie mają celu — nic nie zapisują.
+- **Moduły strony z celem** (to nie laboratoria — te są arkuszami, guide-workspaces): "physics" z celem sceny ("goal": ciało w obszarze) i "animation" z regułą `"goal": true` — osiągnięty cel to dobra odpowiedź na "question" albo "about" modułu (raz na każde wejście w scenę). "particles" i "lab2d" nie mają celu — nic nie zapisują.
 - **Kto się uczy**: zalogowany — jako własna osoba (albo ta wybrana u góry strony), odpowiedzi idą tam, gdzie każe baza (jak w Nauce). Bez konta — w przeglądarce.
 
 ## 3. Kolejność nauki to ścieżka
@@ -37,15 +39,15 @@ Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda o
 
 ## 5. Bramki czytają znajomość
 
-- `{"type": "knowness", "of": "@kurs/t/start", "band": "learned"}` — "of" może być @nazwą wpisu bazy: liczy jego karty i pytania o nim (także odpowiedzi ze stron). Pasma: "learned" (poznane — już po jednej dobrej odpowiedzi), "known" (umie — po powtórkach), "due", "unknown".
+- `{"type": "knowness", "of": "@kurs/t/start", "band": "learned"}` — "of" może być @nazwą wpisu bazy: liczy jego karty i pytania o nim (także odpowiedzi ze stron). Pasma: "learned" (poznane — od 10 %, także do powtórki), "known" (pewne — od 100 %), "due" (do powtórki, 10–100 %), "unknown" (nieznane, poniżej 10 %).
 
 ### Bez pustych slajdów decyzji
 
 Slajd, na którym nie ma już nic do rozstrzygnięcia, się pomija — warunkiem, nie przyciskiem:
 
 - **Prezentacja**: bramka przed slajdem — `{"key": "czy", "type": "condition", "when": {…}, "yes": "dalej", "no": "slajd"}` — i cel `gate:czy` w "go" poprzedniej sceny. "yes" prowadzi od razu dalej, "no" na slajd.
-- **Własny graf przebiegu**: każdy krok "show", "opening", "line" i "scene" (bez pytania) przyjmuje `"skipWhen": {warunek}` — gdy warunek jest spełniony, opowieść idzie od razu dalej. Krok "choice", któremu zostaje dokładnie JEDNA obowiązująca możliwość (pozostałe mają "condition", który nie jest spełniony), sam ją wybiera (z jej "actions"); `"hold": true` zatrzymuje wybór mimo to. **Kiedy aplikacja wybiera sama** (2026-11-22) — tylko gdy wybór jest jasny: (a) jak wyżej, bez "of" i bez "hold"; (b) na prowadzonej drodze do celu („Prowadź mnie tutaj” na mapie świata, sprawdzanie, co już umiesz) na każdym rozwidleniu bierze gałąź, która prowadzi do celu; (c) gdy w aktywnym trybie (nauka samodzielna albo lekcja, §8h) pasuje tylko JEDNA gałąź — wtedy także z "of" i "hold", a ani uczący się, ani nauczyciel nie widzą wyboru.
-- **Wybór z opisem w nim samym (2026-11-11)**: rozwidlenie to JEDEN krok — jego opis w `"of"` (wpis-slajd, jak w "show": tytuł, tekst ze wszystkimi znacznikami, przypisy, linki, także "@@świat:", wzory, `::: details`, "drawing"), a pod nazwą każdej możliwości jedna linia w `"hint"`. **Nie stawiaj osobnego slajdu przed wyborem tylko po to, żeby opisać możliwości** — uczący się czytałby je dwa razy na dwóch ekranach, a licznik liczyłby dwa kroki. Nazwa możliwości ("label") to nazwa linii na mapie — najwyżej 32 znaki; "hint" — najwyżej 100. Wybór z `"of"` nie wybiera sam (jak `"hold": true`) — chyba że rozstrzyga tryb (§8h). Przykład (rozwidlenie do dwóch wież): `{"id": "dokad", "type": "choice", "config": {"of": "@kurs/s/rozstaje", "title": "Dokąd teraz?", "options": [{"label": "Do warsztatów", "hint": "jak ksiądz Bosko uczył chłopców zawodu"}, {"label": "Do szkoły", "hint": "lekcje wieczorowe i pierwsi nauczyciele"}]}}`. **Nie pytaj na początku „Jak mam to opowiedzieć?”** i nie buduj trzech kopii drogi (dla dzieci, dla szkoły, dla dorosłych): formę wyjaśnienia uczący się wybiera dopiero po błędzie (§8g, „Formy wyjaśnienia”).
+- **Własny graf przebiegu**: każdy krok "show", "opening", "line" i "scene" (bez pytania) przyjmuje `"skipWhen": {warunek}` — gdy warunek jest spełniony, opowieść idzie od razu dalej. Krok "choice", któremu zostaje dokładnie JEDNA obowiązująca możliwość (pozostałe mają "condition", który nie jest spełniony), sam ją wybiera (z jej "actions"); `"hold": true` zatrzymuje wybór mimo to. **Kiedy aplikacja wybiera sama** (2026-11-22) — tylko gdy wybór jest jasny: (a) jak wyżej, bez "of" i bez "hold"; (b) na prowadzonej drodze do celu („Prowadź mnie tutaj” na mapie świata) na każdym rozwidleniu bierze gałąź, która prowadzi do celu; (c) gdy w aktywnym trybie (nauka samodzielna albo lekcja, §8h) pasuje tylko JEDNA gałąź — wtedy także z "of" i "hold", a ani uczący się, ani nauczyciel nie widzą wyboru.
+- **Wybór z opisem w nim samym (2026-11-11)**: rozwidlenie to JEDEN krok — jego opis w `"of"` (wpis-slajd, jak w "show": tytuł, tekst ze wszystkimi znacznikami, przypisy, linki, także "@@świat:", wzory, `::: details`, "drawing"), a pod nazwą każdej możliwości jedna linia w `"hint"`. **Nie stawiaj osobnego slajdu przed wyborem tylko po to, żeby opisać możliwości** — uczący się czytałby je dwa razy na dwóch ekranach, a licznik liczyłby dwa kroki. Nazwa możliwości ("label") to nazwa linii na mapie — najwyżej 32 znaki; "hint" — najwyżej 100. Wybór z `"of"` nie wybiera sam (jak `"hold": true`) — chyba że rozstrzyga tryb (§8h). Przykład (rozwidlenie do dwóch wież): `{"id": "dokad", "type": "choice", "config": {"of": "@kurs/s/rozstaje", "title": "Dokąd teraz?", "options": [{"label": "Do warsztatów", "hint": "jak ksiądz Bosko uczył chłopców zawodu"}, {"label": "Do szkoły", "hint": "lekcje wieczorowe i pierwsi nauczyciele"}]}}`. **Wybór tam, gdzie coś daje — także na samym początku** (guide-good-world §1.6): różne obrazy tej samej rzeczy („Jak ci wyjaśnić prąd: jak autostradę czy jak płynącą wodę?” — "choice" z "of" i `"hold": true`; drogi się schodzą, każda mówi, gdzie jej obraz się kończy) albo równe części w dowolnej kolejności ("chapters" z "chapterEnd" i "done", §4). **Pustych wyborów nie ma**: krótko czy długo, łatwo czy trudno, „umiem / wyjaśnij mi”, jedna możliwość („Ruszamy?”), trzy kopie drogi (dla dzieci, dla szkoły, dla dorosłych).
 - **Warunki** (te same wszędzie): znajomość — `{"type": "knowness", "of": "@kurs/t/start", "band": "learned"}`; **niedawna powtórka** — `{"type": "answered", "of": "<pytanie>", "correct": true, "within": 7}` (dobrze odpowiedziano w ciągu ostatnich 7 dni; bez "within" czas nie gra roli); złożone "and", "or", "not". Warunek, którego nie da się odczytać, nigdy nie pomija kroku.
 
 ## 6. Ukończona opowieść i warunek „Przebieg”
@@ -56,34 +58,20 @@ Slajd, na którym nie ma już nic do rozstrzygnięcia, się pomija — warunkiem
 
 ## 7. Koniec ścieżki — bez powtórki
 
-**Ścieżka do wieży kończy się pytaniem swojej ostatniej porcji** (guide-good-world §1.6): żadnego bloku pytań na końcu, żadnego kroku "review", żadnego pytania, które na tej ścieżce już padło (ani innego wariantu jego grupy). Sprawdza i powtarza wieża. Przebieg bez "goals" jest zaliczony, gdy uczący się doszedł do końca. Kontrola świata: `path.repeatsAtEnd`.
+**Ścieżka kończy się, gdy rzecz jest wyjaśniona** (guide-good-world §1.6): żadnego bloku pytań na końcu, żadnego slajdu z podsumowaniem „z zasady”, żadnego kroku "review", żadnego pytania, które na tej ścieżce już padło (ani innego wariantu jego grupy). Krótka lista do zapamiętania (2–4 punkty) stoi na końcu tylko wtedy, gdy ścieżka miała dużo wokół rzeczy najważniejszej. Sprawdza i powtarza wieża. Długość ścieżki nie ma znaczenia. Przebieg bez "goals" jest zaliczony, gdy uczący się doszedł do końca; z celami — gdy jest ukończony **i** każdy cel osiągnięty. Kontrola świata: `path.repeatsAtEnd`. Strona-prezentacja otwiera się na scenie z adresu `?scena=<klucz>`.
 
-**Krok "review" nadal istnieje** — dla starszych światów i dla stron-prezentacji, które stoją same (bez wież, które by sprawdzały). Nie używaj go w nowych ścieżkach. Przebieg z celami opuszcza jednostkę do doliny dopiero, gdy jest ukończony **i** każdy cel osiągnięty; bez celów — gdy ukończony. Jak działa:
-
-**Jeden krok "review"** (od 2026-11-05) zamiast kilku kroków na każde pytanie:
-
-`{"id": "przeglad", "type": "review", "config": {"of": "story", "threshold": 0.9}}` → wyjścia "passed" (zdany) i "notyet" (jeszcze nie).
-
-Pyta jeszcze raz o pytania tego przebiegu (kroki "question"), których uczący się jeszcze nie umie — każde raz w rundzie — i pokazuje wynik („Umiesz 9 z 10 (90 %)”). Co najmniej "threshold" → "passed", inaczej "notyet" (bez połączenia opowieść kończy się z przeglądem jeszcze niezdanym, a na końcu stoi „Powtórz przegląd”; albo połącz "notyet" z wyborem „Spróbuj jeszcze raz” / „Zakończ na razie” — nie z samym krokiem "review"). Przebieg bez "goals" dostaje sam cel „Przegląd zdany” ("goal": inna nazwa, np. „Durchsicht bestanden” w bazie niemieckiej), a „Powtórz przegląd” wraca do tego kroku. Na ścieżce to jeden węzeł „Przegląd”. "value" — gdzie zapisać wynik (domyślnie „<nazwa opowieści>.przeglad”: 1 / 0). Dawny sposób poniżej nadal działa:
-
-1. **Licznik z nazwą opowieści na początku**: `"deszcz.przeglad"` (wartości należą do uczącego się, nie do jednej opowieści — bez nazwy dwie opowieści dzieliłyby licznik).
-2. **Początek przeglądu zeruje licznik** (krok "set" `{"type": "set", "value": "deszcz.przeglad", "to": 0}`) i jest oznaczony w przebiegu: `"review": "<id tego kroku>"` (w prezentacji: klucz sceny początku przeglądu). Tam prowadzi „Powtórz przegląd”.
-3. **Każde pytanie**: "right" → krok "set" `{"type": "add", "value": "deszcz.przeglad", "by": 1}` → następne pytanie; "wrong" → od razu następne pytanie.
-4. **Warunek na końcu**: `{"type": "value", "value": "deszcz.przeglad", "op": "ge", "than": 3}` — "yes" → koniec, "no" → wraca na początek przeglądu, dopóki wynik jest za niski (albo do sceny z wyborem „Spróbuj jeszcze raz” / „Zakończ na razie” — opowieść zakończona bez zdanego przeglądu zostaje na równinie jako „przegląd jeszcze niezdany”).
-5. **Cel z tym samym warunkiem**: `"goals": [{"id": "przeglad", "title": "Przegląd zdany", "condition": {"type": "value", "value": "deszcz.przeglad", "op": "ge", "than": 3}}]`.
-
-W prezentacji to samo na stronie: wartość w `"story.values"` (`{"id": "deszcz.przeglad", "label", "start": 0, "min": 0, "max": 3}`), bramki "set" (zero na początku, +1 przy "right") i bramka "condition" z wynikiem, przyciski sceny „Jeszcze nie” z `"go"`. Cel przebiegu w bazie liczy się z wartości strony. Strona otwiera się na scenie z adresu `?scena=<klucz>`.
+**Krok "review" — czytany, już nie budowany.** Składnia, żeby zrozumieć stary przebieg: `{"id": "przeglad", "type": "review", "config": {"of": "story", "threshold": 0.9}}` z wyjściami "passed" i "notyet"; pyta jeszcze raz o pytania przebiegu, których uczący się nie umie, a przebieg bez "goals" dostaje sam cel „Przegląd zdany”. Jeszcze starszy zapis to licznik `"<opowieść>.przeglad"`: kroki "set" (zero na początku, +1 po każdym "right"), warunek "value" na końcu, cel z tym samym warunkiem i `"review": "<id kroku>"` na górze przebiegu (w prezentacji: "story.values" i bramki "set"). Gdy przebudowujesz taką ścieżkę, usuń cały ten blok razem z celem.
 
 ### 7a. Odtwarzacz pyta tylko o to, czego uczący się nie umie (2026-11-04)
 
 - Pytanie, którego karta jest już **znana** (od 100 %, z całej historii uczącego się — opowieści, powtórki, ćwiczenia), odtwarzacz pomija po cichu wyjściem "right": bez odpowiedzi, bez zmiany planu karty. Slajdy pokazuje zawsze. **Nie dopisuj warunków „pomiń, gdy umie”** — reguła dotyczy każdej bazy i każdego przebiegu.
-- Licznik przeglądu (§7) i tak rośnie: pominięte pytanie idzie przez "right" i jego krok "+1". Przegląd, w którym wszystko jest znane, kończy się od razu; opowieść z samymi znanymi pytaniami można przeczytać.
+- Pominięte pytanie idzie przez "right" (także przez krok "set" za nim); opowieść z samymi znanymi pytaniami można przeczytać.
 - Po złej odpowiedzi to samo pytanie nie wraca od razu: najpierw jedno znane („przerywnik” — z tego samego tematu albo opowieści). Przerywnik się nie liczy i nic nie zmienia, chyba że odpowiedź jest zła.
 - Nad pytaniem: pasek postępu drogi, bez liczby (liczy tylko pytania, które naprawdę padną), i powód („nowe”, „do powtórki (78 %)”, „pomyłka przed chwilą”, „przerywnik”). Dodatkowe pytanie po pomyłce (pytanie sprawdzające po slajdzie z pomocą albo pytanie o to, co źle odpowiedziane pytanie samo podaje w „needs” lub „covers”) ma podpis „dodatkowe pytanie”, nie przesuwa paska i można je pominąć („Dalej bez tego pytania”): nic się nie zapisuje. Na ścieżce: „2 z 5 pytań do odpowiedzi”; część z samymi znanymi pytaniami — „tylko do przeczytania”.
 
 ## 8. Przycisk opowieści i ekran zamknięcia
 
-- **Przycisk** (pole w krajobrazie, węzeł w Nauce → Ścieżka i w module "path"): „Zacznij opowieść” (nowa), „Kontynuuj opowieść” (w drodze — od miejsca, w którym uczący się skończył), „Powtórz przegląd” (ukończona, cel nieosiągnięty — od "review"), „Otwórz opowieść” (zaliczona). Nigdy nie ćwiczy kart jednostki.
+- **Przycisk** (pole w krajobrazie, węzeł w Nauce → Ścieżka i w module "path"): „Zacznij opowieść” (nowa), „Kontynuuj opowieść” (w drodze — od miejsca, w którym uczący się skończył), „Powtórz przegląd” (tylko stare opowieści z przeglądem, §7), „Otwórz opowieść” (zaliczona). Nigdy nie ćwiczy kart jednostki.
 - **Ekran zamknięcia** (odtwarzacz przed opowieścią — ta sama logika co krajobraz): czegoś przed jednostką brakuje — lista od podstaw z odnośnikami i „Ucz się” przy każdym, do tego „Ustaw jako cel” (cel w krajobrazie); wszystko poznane, ale w łańcuchu są słabe, już pytane karty — „Najpierw powtórz (N)” z dokładnie tymi kartami, potem od razu opowieść. Kto pisze w bazie, ma „Podgląd mimo to”.
 
 ## 8a. Ścieżka: początek, koniec, wybory (2026-11-04)
@@ -92,7 +80,7 @@ Obok opowieści stoi mapa jej **części**, liczona z samego grafu przebiegu —
 
 - **slajdy do przeczytania** — kolejne kroki "show" (i "line", "expand", "opening", sceny bez pytań) to jedna część;
 - **pytania do odpowiedzi** — kolejne "question" (sceny z pytaniami) to jedna część; nazwa: „Pytania — <slajd przed nimi>”;
-- **przegląd** — pętla, która wraca do pytań, aż wszystkie umiesz (jak przegląd na końcu, §7), razem z krokiem "review" i pojedynczym slajdem „Przegląd” tuż przed nią;
+- **przegląd** — tylko w starych opowieściach (§7): krok "review" albo pętla, która wraca do pytań;
 - **wybór drogi** — "choice", "chapters" albo scena z kilkoma przyciskami: rysowany jako rozwidlenie; drogi stoją obok siebie;
 - "condition" i "set" są przezroczyste (należą do części, w której stoją).
 
@@ -124,7 +112,7 @@ z krawędziami `{"from": "z1", "out": "done", "to": "s5"}` i `{"from": "z1", "ou
 - **Długi dowód zwinięty**: w treści slajdu blok `::: details Beweisidee` … `:::` (w polu "blocks": `{"type": "details", "summary": "Beweisidee", "text": "…"}`) — pokazany zwinięty z nagłówkiem.
 - **W odtwarzaczu** krok pokazuje kartę: nazwę tamtej opowieści, co w niej czeka („7 slajdów · 16 pytań”), „Wejdź” i „Dalej bez tego”. Gdy tamta jest już ukończona — „już znasz”, „Przypomnij” i „Dalej”.
 - **„Wejdź”** gra tamtą w środku: tytuł, ścieżka i liczniki są wtedy jej, nad nią pasek „Etap 1 › Dom w Becchi bez ojca” z „Wróć do: Etap 1” (powrót na krok zagłębienia, bez ukończenia). Jej „Koniec” wraca do przeglądu wyjściem "done". Kto wyjdzie z aplikacji w środku, po powrocie jest znów w środku.
-- **Postęp należy do opowieści**, nie do drogi: głębsza jest ukończona raz, gdziekolwiek ją skończono (wprost albo przez zagłębienie); jej pytania liczą się jak zawsze. Przegląd przeglądu obejmuje tylko jego własne pytania.
+- **Postęp należy do opowieści**, nie do drogi: głębsza jest ukończona raz, gdziekolwiek ją skończono (wprost albo przez zagłębienie); jej pytania liczą się jak zawsze.
 - **Pominięte** ("optional": true, domyślnie) niczego nie blokuje — ani końca przeglądu, ani tego, co po nim; na ścieżce stoi jako przerobione (cienki obrys), a w „Co dalej” po końcu przeglądu jako pierwsze.
 - **"optional": false** (rzadko) — tylko „Wejdź”, bez wyjścia "skip"; koniec przeglądu go wymaga.
 - Najwyżej **3 zagłębienia** jedno w drugim. **Koło** (A → B → A) import odrzuca z nazwami obu opowieści.
@@ -150,30 +138,15 @@ Opowieść może zaprosić do **innej bazy wiedzy** („świata”) — Fizyka p
 
 **Jak aplikacja używa tych danych:** na stronie wpisu i tematu stoi „W innych światach” (karty z nazwą bazy, zdaniem i stanem uczącego się w tamtej bazie); w krajobrazie przy polu znak portalu (z bliska) i lista w panelu tematu, bez linii między bazami. Widzi je tylko ten, kto może czytać tamtą bazę — inni nie widzą nic, właściciel widzi „niedostępne”. **Postęp zostaje tam, gdzie powstaje**: odpowiedzi w Historii liczą się w Historii, nie w Fizyce. Odwołania nie liczą się do znajomości, krajobrazu, celów, przeglądu ani powtórek tej bazy, a tamta baza sama decyduje, co jest w niej wcześniej („Najpierw: …”). Odwołanie, które się zerwało (wpis usunięty, nazwa nieznana), uczący się nie widzi; właściciel ma je w „Do zrobienia”. Import przyjmuje każde `@@…` i tylko ostrzega (nieznany świat, świat bez dostępu, brak wpisu, zagłębienie do czegoś, co nie jest opowieścią); eksport zapisuje je tak samo.
 
-## 8d. Mapa świata: opowieści jako linie (2026-11-09)
+## 8d. Mapa świata: ścieżki jako linie (2026-11-09)
 
-W widoku z `"landscape": {"style": "world"}` każda opowieść jest **linią** między miejscami (tematami), rozwidlenie — **węzłem przesiadkowym**, a „Wymaga” jednostki, warunek opcji wyboru i krok "condition" — **biletem** odcinka. Żeby ta mapa była czytelna: każdy slajd i każde pytanie wskazuje właściwy temat, przebieg zaczyna się od pierwszego slajdu, etykiety opcji są krótkie (to nazwy gałęzi), a zagłębienia wołają opowieści, które naprawdę należą do wątku. Wszystko o miejscach, blokach (`"part": "up"`), przystankach, biletach, poziomach i liście dla autorów: **guide-world-map** (templates/cogita/weltkarte-AI.md).
+W widoku z `"landscape": {"style": "world"}` każda ścieżka jest **linią** między miejscami (tematami) — opowieść-odcinek stoi na mapie jako osoba (część 12) —, rozwidlenie — **węzłem przesiadkowym**, a „Wymaga” jednostki, warunek opcji wyboru i krok "condition" — **biletem** odcinka. Żeby ta mapa była czytelna: każdy slajd i każde pytanie wskazuje właściwy temat, przebieg zaczyna się od pierwszego slajdu, etykiety opcji są krótkie (to nazwy gałęzi), a zagłębienia wołają przebiegi, które naprawdę należą do wątku. Wszystko o miejscach, blokach (`"part": "up"`), przystankach, biletach, poziomach i liście dla autorów: **guide-world-map** (templates/cogita/weltkarte-AI.md).
 
-## 8e. Einstufung — „Sprawdź, ile już umiesz” (2026-11-12)
+## 8e. Krok "explore" („Sprawdź, ile już umiesz”) — czytany, już nie budowany
 
-W dużym świecie uczący się nie musi przechodzić przez wieże, które już umie. Krok **"explore"** sprawdza jeszcze nie zdobyte wieże zakresu **prawdziwymi pytaniami bazy** (każda odpowiedź liczy się jak zawsze, z `via: "placement"`) i idzie dalej do wież, które na nich budują — tak daleko, jak uczący się sięga. Jeden węzeł w opowieści (jak "detour"), wyjście "done"; ten sam krok może stać w kilku opowieściach (stan jest wspólny dla zakresu).
+Kto coś już umie, idzie na **arenę** — z panelu wieży, podregionu, regionu albo całego świata (guide-good-world §1.8). Autor nic do tego nie pisze: żadnego kroku na początku świata ani przed długim łańcuchem wież.
 
-```json
-{"id": "sprawdz", "type": "explore", "config": {
-  "title": "Sprawdź, ile już umiesz",
-  "scope": ["@kurs/dziedzina/mechanika"], "downTo": "@kurs/t/swobodny-spadek",
-  "modes": ["adaptive", "target"], "default": "adaptive", "targetLevels": [1, 2],
-  "streak": 3, "errors": 2, "recheck": 2, "once": true, "push": true}}
-```
-
-- **Zakres**: dziedziny (z ich wieżami), wieże, jednostki (to, czego wymagają, z podstawą, i przystanki ich linii); `"downTo"` — cała podstawa wieży razem z nią. Wszystko liczy aplikacja z grafu wymagań ("prerequisite": "up").
-- **Czoło**: wieże zakresu jeszcze nie zdobyte, których wszystkie warunki są przejezdne (jak wszędzie, od "openAt"). Następne pytanie losuje się z całego czoła — uczący się skacze między obszarami. Pytania, które odtwarzacz pominąłby jako znane (7a), liczą się jako dobre — wieża może zostać zaliczona bez jednego pytania.
-- **Adaptacyjnie** ("adaptive"): "streak" dobrych z rzędu zalicza wieżę; "errors" błędów w jednej wieży kończy ją w tym sprawdzaniu (jej następcy nie wchodzą) i cofa o krok: jej warunki zaliczone w TYM sprawdzaniu są sprawdzane jeszcze raz, po kolei ("recheck" dobrych z rzędu potwierdza; jeden błąd cofa zaliczenie i sprawdza jego warunki zaliczone w tym sprawdzaniu — i tak w dół). Wieże zdobyte wcześniej prawdziwymi odpowiedziami nie są nigdy sprawdzane ponownie.
-- **Zaliczenie** daje poziom potrzebny do pójścia dalej: "openAt" bazy (co najmniej 1; bez "openAt" — wszystkie poziomy); bez poziomów: „zdobyta (zaliczona sprawdzeniem)”. Wyższe poziomy i gwiazdki dają tylko przebiegi. Zaliczenie to prywatna wartość uczącego się (`~placed.<wieża>`), nie odpowiedź; ważne tylko, dopóki warunki wieży są przejezdne (cofnięte zaliczenie odbiera je też następcom). Znajomość kart się nie zmienia.
-- **Do poziomu** ("target"): uczący się wybiera poziom z "targetLevels"; wieża jest pytana jak prawdziwe zdobycie tego poziomu (procent i zasada prób), losowo bez powtórzeń, kończy się wcześniej, gdy wynik jest przesądzony; zdobyta — zwykły przebieg; nie — jej następcy nie wchodzą (także gdy "openAt" by ich otworzył). Tylko z poziomami i gdy serwer zapisuje przebiegi.
-- „Zakończ na razie” zachowuje stan, „Kontynuuj” go wznawia. Na końcu: ile zaliczono, luki z „Ucz się” i „Ustaw jako cel” przy pierwszej. Z "once" sprawdzanie jest potem zrobione; „Sprawdź jeszcze raz” pyta tylko o to, co zostało otwarte. „Dalej bez sprawdzania” zapamiętuje pominięcie dla zakresu. Gdy w zakresie nic nie jest otwarte, krok przechodzi sam dalej.
-- **Zachęta** ("push"): przy wyborze możliwość, której droga ma niezrobione sprawdzanie z otwartymi wieżami (krok "explore" przed następnym wyborem albo "detour"/"subflow" do opowieści, która się nim zaczyna), stoi pierwsza z „Zalecane: najpierw sprawdź, ile już umiesz”.
-- Ścieżka i mapa świata pokazują krok jako jeden krok.
+W starych opowieściach krok może stać dalej: `{"id": "sprawdz", "type": "explore", "config": {"scope": ["@kurs/dziedzina/mechanika"], "downTo": "@kurs/t/swobodny-spadek"}}` z wyjściem "done" (dalsze klucze: "title", "modes", "default", "targetLevels", "streak", "errors", "recheck", "once", "push"). Import go przyjmuje, a to, co ktoś nim zaliczył (`~placed.<wieża>`), zostaje. Aplikacja nic przy nim nie pokazuje i od razu idzie dalej wyjściem "done". Kontrola świata wymienia takie przebiegi: `explore.retired` (uwaga; dawne drogi do pytania: `paths.retired`). Gdy przebudowujesz opowieść, usuń krok i poprowadź jego krawędź "done" od kroku przed nim.
 
 ## 8f. Drogi do pytania — usunięte (2026-12-20)
 
@@ -195,16 +168,16 @@ Pytanie ma dziś nie tylko „dobrze” i „źle”. Każde nowe wyjście bez k
   "onRight": {"skip": ["@kurs/s/podstawy"]}}}
 ```
 
-  Po złej odpowiedzi: slajdy (dla znacznika — jego własne zamiast ogólnych), potem łatwiejsze pytanie sprawdzające, potem `"then"`: `"continue"` (domyślnie; dalej: stara krawędź "wrong", inaczej tam, dokąd prowadzi "right") albo `"retry"` (to samo pytanie jeszcze raz; wyjścia "right", "rightOnRetry", "wrong" — tylko na życzenie właściciela). `"onRight.skip"`: po dobrej odpowiedzi te slajdy są pomijane. Aplikacja sama rozwija skrót w kroki; eksport oddaje skrót.
+  Po złej odpowiedzi: slajdy (dla znacznika — jego własne zamiast ogólnych), potem łatwiejsze pytanie sprawdzające tej samej grupy (można je pominąć), potem `"then"`: `"continue"` (domyślnie; dalej: stara krawędź "wrong", inaczej tam, dokąd prowadzi "right") albo `"retry"` (to samo pytanie jeszcze raz; wyjścia "right", "rightOnRetry", "wrong" — tylko na życzenie właściciela). `"onRight.skip"`: po dobrej odpowiedzi te slajdy są pomijane. Aplikacja sama rozwija skrót w kroki; eksport oddaje skrót.
 
-  **Pomoc to własne slajdy** (2026-11-26): slajdy w `"show"`, `"byTag"` i `"retry.after"` są slajdami pomocy napisanymi dla tego błędu (`…/h1`, `…/h2`), których główna droga nie pokazuje. Nigdy nie wskazuj tam slajdu głównej drogi (`…/s1`): uczący się właśnie go przeczytał albo przeczyta za chwilę — dostaje go dwa razy. Import ostrzega („pomoc … pokazuje jeszcze raz …”).
+  **Pomoc wyjaśnia, przede wszystkim dlaczego** — nie powtarza faktów, tylko mówi, co je łączy; wystarcza sama, bez pytania po niej. **Pomoc to własne slajdy** (2026-11-26): slajdy w `"show"`, `"byTag"` i `"retry.after"` są slajdami pomocy napisanymi dla tego błędu (`…/h1`, `…/h2`), których główna droga nie pokazuje. Nigdy nie wskazuj tam slajdu głównej drogi (`…/s1`): uczący się właśnie go przeczytał albo przeczyta za chwilę — dostaje go dwa razy. Import ostrzega („pomoc … pokazuje jeszcze raz …”).
 - **Warunki na odpowiedzi tego przejścia** — w kroku "condition", w "condition" możliwości wyboru i w "skipWhen":
   - `{"type": "session", "since": "unit" | "flowStart" | "<id kroku>", "wrong": {"op": "ge", "than": 3}}` (także "right", "partial", "hintsUsed"),
   - `{"type": "lastAnswer", "correct": false}` · `{"type": "lastAnswer", "tag": "zbyt-doslownie"}` · `{"type": "lastAnswer", "hintsUsed": {"op": "ge", "than": 1}}`,
   - `{"type": "streak", "right": 3}` — ostatnie 3 odpowiedzi dobre (skrót dla pewnych siebie).
-  Typowo: na końcu `condition` z `"session"` ≥ 3 błędów → slajd podsumowania.
+  Pomoc stoi przy błędzie; slajdu z podsumowaniem „po trzech błędach” już się nie buduje.
 - **Pomoc się nie liczy**: kroki pomocy (wygenerowane, z `"remedial": true` albo osiągalne tylko przez "wrong:<znacznik>", "partial", "rightOnRetry") nie wchodzą do postępu, liczników przy wyborach ani linii na mapie — ścieżka i mapa pokazują je jako małą pętlę przy tej samej części/wieży („3 kroki pomocy”). Własny slajd pomocy za "wrong:<znacznik>" oznacz `"remedial": true`.
-- **Formy wyjaśnienia po błędzie, nie kopie drogi** (guide-good-world §1.6): jedna krótka główna droga; dopiero gdy pojawi się trudność, `wrong:<znacznik>` prowadzi do wyboru formy (`"choice"` z `"of"` i `"hint"`), a jego gałęzie to kroki pomocy (`"remedial": true`), które wracają na drogę. Formy różnią się naprawdę (narracja, długość, przykłady), ale wszystkie używają tych samych faktów i pytań; ich liczbę i nazwy wybiera autor:
+- **Formy wyjaśnienia po błędzie, nie kopie drogi** (guide-good-world §1.6): gdy pojawi się trudność, `wrong:<znacznik>` może prowadzić do wyboru formy (`"choice"` z `"of"` i `"hint"`), a jego gałęzie to kroki pomocy (`"remedial": true`), które wracają na drogę. Formy różnią się naprawdę (narracja, długość, przykłady), ale wszystkie używają tych samych faktów i pytań; ich liczbę i nazwy wybiera autor:
 
 ```json
 {"nodes": [
@@ -230,46 +203,56 @@ Pytanie ma dziś nie tylko „dobrze” i „źle”. Każde nowe wyjście bez k
 - **Podgląd importu** wymienia przy każdym pytaniu jego drogi i ostrzega: znacznik bez krawędzi, krawędź do znacznika, którego pytanie nie ma, pomoc bez powrotu, "max" > 2, slajd pomocy poza tematem. Autorzy widzą później (zsumowane, nigdy dla jednej osoby), jak często wybrano każdą drogę, ile następnych sprawdzeń było dobrych i które znaczniki są najczęstsze — tam warto poprawić wyjaśnienie.
 - Pełny przykład: „example-adaptive” (templates/cogita/przyklad-adaptacyjny.json).
 
-## 8h. Lekcja i nauka samodzielna: przewidywania i tryby (2026-11-22)
+## 8h. Lekcja to opowieść z nauczycielem (2026-12-26)
 
-Samodzielnie: najpierw wyjaśnienie, potem pytanie, które sprawdza, czy dotarło. Na lekcji: najpierw sytuacja **bez** odpowiedzi i pytanie-przewidywanie (wszyscy głosują, rozkład pokazuje, jakie błędy siedzą w klasie), potem wyjaśnienie zależne od odpowiedzi, potem pytanie sprawdzające zrozumienie (guide-good-world §1.7). Lekcja zbudowana inaczej to **osobna ścieżka do lekcji** (`"use": "lesson"` na górze opowieści, §8i) przez te same wieże; ten rozdział opisuje kroki takiej ścieżki oraz małe różnice wewnątrz ścieżki wspólnej dla obu trybów.
+Lekcja i opowieść mają to samo zadanie: wprowadzają temat (guide-good-world §1.7). Lekcja jest więc **opowieścią, którą prowadzi nauczyciel** — odcinkiem (część 12) z `"needs"` i `"introduces"`, z tych samych slajdów, dźwięków, obrazów i pytań. Która z czterech opowieści to jest, mówi `"use"` przebiegu (§8i).
+
+- **Nauczyciel decyduje.** Żadnych minut i żadnej liczby kroków. Nauczyciel może krok pominąć, przeskoczyć, wrócić, skończyć w połowie i następnym razem iść dalej. Buduj każdy krok tak, żeby następny działał także bez niego, gdzie się da.
+- **Dwie strony każdego kroku.** Klasa widzi: slajd, obraz, dźwięk, głosowanie, pytanie, na które każdy odpowiada sam, zadanie dla grup, część laboratorium. Tylko nauczyciel: co może powiedzieć, jakich odpowiedzi się spodziewać, typowe błędy myślenia i jak na każdy odpowiedzieć, tło i źródła. Format nie ma jeszcze klucza na te uwagi — pisz je w tekście w Skryptorium o nazwie lekcji, nigdy na slajdzie.
+- **Rytm, który się sprawdził** (propozycja, nie obowiązek): sytuacja bez odpowiedzi → głosowanie → nauczyciel pokazuje wynik i wyjaśnia dokładnie ten błąd, który klasa pokazała (`wrong:<znacznik>`) → rozmowa, praca w grupach albo część laboratorium → pytania na zrozumienie (pytania wież, każdy sam, liczą się) → trzy pytania na wyjście. Dobrze jest zacząć od pytania, nie od wykładu.
+
+Kroki i klucze:
 
 - **Przewidywanie**: `"predict": true` na kroku "question", np. `{"id": "p", "type": "question", "config": {"of": "@kurs/q/ktora-kula", "predict": true}}`. Pytanie pokazuje się i ma wyjścia jak każde (`"right"` → krótkie potwierdzenie dlaczego, `"wrong:<znacznik>"` → wyjaśnienie dokładnie tego błędu, `"wrong"`), na lekcji otwiera głosowanie i rozkład — ale **nigdy się nie liczy**: nie trafia do historii karty, znajomości, poziomów, zdobycia ani powtórek (także uczniom klasy). Odtwarzacz mówi przed odpowiedzią i po niej „To pytanie się nie liczy — to przewidywanie”. Na ścieżce i mapie świata liczy się jak krok pomocy. Pytanie-przewidywanie patrzy w przód („Co się stanie, gdy…?”, „Która kula spadnie pierwsza?”), a jego złe możliwości to typowe przedsądy klasy, każda ze znacznikiem. **Pytania klasy nie należą do wież** (2026-11-26): głosowanie, przewidywanie, opinia to osobny wpis pytania z `"use": "lesson"` i **bez "about"** — nie ma go w przebiegu wieży, jej poziomach ani powtórkach (mapa i tak nie bierze pytania "lesson" do wieży; kontrola świata zgłasza `question.classInTower`). **Nigdy to samo pytanie jako przewidywanie i jako pytanie sprawdzające zrozumienie** — import ostrzega.
 - **Kto gra krok — `"use"`**: `"self"` (tylko samodzielnie), `"lesson"` (tylko na lekcji), `"both"` (domyślnie). Na wpisie — klucz w jego "data" (`{"tytul": …, "tekst": …, "use": "lesson"}`; pytanie ma też pole "use") — albo w "config" kroku (wygrywa; ten sam slajd może służyć inaczej w dwóch opowieściach). Krok, którego tryb nie gra, jest pomijany jak przy "skipWhen" (slajd przez "next", pytanie przez "right", objazd przez "skip").
 - **Gałęzie według trybu**: gałąź "choice" albo "chapters", której PIERWSZY krok nie pasuje do trybu, w tym trybie nie obowiązuje i nikt jej nie widzi. Gdy pasuje tylko jedna, aplikacja bierze ją sama (§5, (c)) — nauczyciel nigdy nie widzi przełącznika, a opowieść idzie za trybem.
 - **Warunek trybu**: `{"type": "mode", "is": "lesson"}` (albo `"self"`) w krokach "condition", w "condition" możliwości wyboru i w "skipWhen" — na to, czego nie pokrywają oznaczenia, np. pytanie na wyjście tylko na lekcji. Nigdy bilet na mapie.
-- **Tryb** to nie znacznik: "self" ma każdy, kto uczy się sam; "lesson" — lekcja prowadzona przez nauczyciela (tryb „Prowadzę”, tylko z rolą nauczyciela albo administratora w obszarze klasy). Ścieżka, mapa i liczniki pokazują tylko to, co gra aktywny tryb; kroki pominięte przez tryb nigdy nie „brakują”.
-- **Projektor**: każdy krok da się pokazać na ekranie klasy — slajd zrozumiały bez klikania, pytanie mieści się na ekranie; lekcja kończy się trzema pytaniami indywidualnymi (bilet na wyjście).
+- **Tryb** to nie znacznik: "self" ma każdy, kto uczy się sam; "lesson" — opowieść prowadzona przez nauczyciela (tryb „Prowadzę” w menu ☰ świata, tylko z rolą nauczyciela albo administratora w obszarze klasy). Ścieżka, mapa i liczniki pokazują tylko to, co gra aktywny tryb; kroki pominięte przez tryb nigdy nie „brakują”.
+- **Projektor**: każdy krok da się pokazać na ekranie klasy — slajd zrozumiały bez klikania, pytanie mieści się na ekranie.
 - **Import** ostrzega przed nieznanym "use" albo "is", gałęzią, do której żaden tryb nie wchodzi, i opowieścią, z której w jednym trybie nic nie zostaje.
 
-Wzór drogi (zwykle tak):
+Wzór opowieści, która działa w obu formach (jeden przebieg bez "use", różne tylko pojedyncze kroki):
 
 ```
-sytuacja (both) → wyjaśnienie (use: self) → przewidywanie (predict, use: lesson)
+sytuacja (both) → wyjaśnienie (use: self) → głosowanie (predict, use: lesson)
    right → „tak — dlaczego” (lesson)      wrong:<znacznik> → wyjaśnienie tego błędu (lesson)
-→ doświadczenie: wybór „Razem w klasie” (lesson) / „Sam w domu” (self) — aplikacja bierze sama
-→ pytanie sprawdzające zrozumienie (both, liczy się) → {"type": "mode", "is": "lesson"} → bilet na wyjście
+→ doświadczenie: slajd „Razem w klasie” (use: lesson), slajd „Sam w domu” (use: self) — jeden po drugim, bez wyboru
+→ pytanie na zrozumienie (both, liczy się) → {"type": "mode", "is": "lesson"} → pytania na wyjście
 ```
 
 Pełny przykład: „example-lesson” (templates/cogita/przyklad-lekcja.json).
 
-## 8i. Ścieżki do samodzielnej nauki i ścieżki do lekcji (2026-11-26)
+## 8i. Dla kogo jest ścieżka i opowieść: "use" na górze przebiegu (2026-12-26)
 
-**Wieże są wspólne, ścieżki nie.** Cała opowieść (przebieg) może mieć na górze `"use"`:
+**Ścieżka wieży** zawsze ma `"use": "self"` — jest dla uczącego się samego i nigdy nie służy jako lekcja. Bez niej uczeń samodzielnie do wieży nie dojdzie.
 
-- bez "use" — ścieżka dla obu trybów (domyślnie);
-- `"use": "self"` — ścieżka tylko do samodzielnej nauki: nie ma jej na mapie, gdy nauczyciel uczy;
-- `"use": "lesson"` — ścieżka tylko do lekcji: widzi ją wyłącznie nauczyciel w trybie „Prowadzę” na mapie świata (Nauka → Mapa świata) i klasa, która za nim podąża na żywo. Uczeń sam jej nigdy nie widzi — ani na mapie, ani na liście przebiegów.
+**Opowieść** (odcinek z `"flow"`) to jedna z czterech — przy każdej powiedz, która:
 
-`{"ref": "@kurs/f/lekcja-ulamki", "name": "Ułamki — lekcja", "use": "lesson", "start": "s1", "graph": {…}}`
+| Opowieść | "use" jej przebiegu |
+|---|---|
+| tylko dla jednej osoby | `"self"` |
+| ta sama sam albo razem — nauczyciel prowadzi ją bez zmian | bez "use" (`"episode"` znaczy to samo); krok, który należy tylko do jednej formy, ma własne "use" (§8h) |
+| jedna opowieść w dwóch wersjach | dwa odcinki z dwoma przebiegami przez te same wieże: `"self"` i `"lesson"`. Druga jest zbudowana inaczej (najpierw głosowanie, praca w grupach, doświadczenie, rozmowa). Nazwij opowieść w obu tytułach — klucza, który je łączy, nie ma |
+| tylko z nauczycielem | `"lesson"` |
 
-Mapa ma dwa tryby: „Samodzielna nauka” i „Lekcja” (dla nauczyciela wybór „Prowadzę / Uczę się” w menu ☰ mapy). Te same wieże stoją w tych samych miejscach, a linie są w każdym trybie inne. Kiedy co wybierać:
+```json
+"flows": [{"ref": "@kurs/f/lekcja-ulamki", "name": "Pizza na siedem osób — lekcja", "use": "lesson", "start": "s1", "graph": {…}}],
+"episodes": [{"ref": "@kurs/ep/lekcja-ulamki", "name": "Pizza na siedem osób — lekcja", "kind": "story", "flow": "@kurs/f/lekcja-ulamki", "needs": ["@kurs/t/dzielenie"], "introduces": ["@kurs/t/ulamki"]}]
+```
 
-- opowieść, którą da się przejść samemu, i lekcja, która ją powtarza → jedna opowieść bez "use", z krokami "use" i przewidywaniami (§8h);
-- lekcja zbudowana inaczej (głosowania na początku, praca w grupach, doświadczenie w klasie, dyskusja) → osobna opowieść z `"use": "lesson"` przez te same wieże; jej pytania klasy mają `"use": "lesson"` i nie mają "about" (§8h);
-- droga, która ma sens tylko w pojedynkę (powtórka, ćwiczenia w domu) → `"use": "self"`.
+Odcinkiem przebieg staje się przez `"flow"` w odcinku, także z `"use": "self"` albo `"lesson"`. Kto nie prowadzi, nie widzi opowieści tylko z nauczycielem; opowieść dla obu form gra się samemu bez pytania. Nauczyciel włącza „Prowadzę” w menu ☰ świata. Import ostrzega przed nieznanym "use".
 
-Każda wieża potrzebuje ścieżki w trybie samodzielnym — inaczej uczeń samodzielnie do niej nie dojdzie. Import ostrzega przed nieznanym "use".
+**Czytane, już nie budowane:** druga ścieżka do lekcji dla każdej wieży (przebieg z "unit" i `"use": "lesson"`), lekcja jako lista punktów (`classSessions`), planer „Zaplanuj lekcję”, jednostki na kilka lekcji (`units`, przykład `example-unit`). Stare dalej się otwierają.
 
 ## 8j. Jedna grafika na kilku slajdach i przejścia (2026-11-26)
 
@@ -348,14 +331,12 @@ Słowa na slajdzie można pokolorować: `[te słowa]{.red}` (kolory `red`, `oran
 ## 10. Typowe błędy
 
 - Pytania z jednostką w "about" — jednostka dostaje karty, opada bez opowieści, a jej przycisk ćwiczy karty.
-- Licznik bez nazwy opowieści ("przeglad") — dwie opowieści dzielą jeden licznik.
-- Przegląd bez zerowania na początku — „Powtórz przegląd” liczy dalej od starego wyniku.
-- Cel z innym warunkiem niż bramka wyniku — opowieść idzie do końca, a pole nie opada (albo odwrotnie).
-- Przegląd bez kroku "review" (gdy opowieść ma się nim zaliczać) — „Powtórz przegląd” zaczyna całą opowieść od początku.
-- Trzy kopie drogi (dla dzieci, dla szkoły, dla dorosłych) wybierane przed jakąkolwiek trudnością — zamiast nich formy wyjaśnienia po błędzie (§8g).
+- Spis treści na początku („Na tej drodze: …”), slajd „Ruszamy?”, zdania o aplikacji („Ta wieża czeka teraz na zdobycie”) — zacznij od samej rzeczy.
+- Pusty wybór: krótko / długo, łatwo / trudno, „umiem / wyjaśnij mi”, trzy kopie drogi (dla dzieci, dla szkoły, dla dorosłych) — wybór jest tam, gdzie coś daje (§5); każde rozwidlenie wymienia `path.roads`, zostaw to, o którym umiesz powiedzieć, co daje.
 - Pytanie `"flash"` (samoocena) — w świecie wiedzy każdą odpowiedź ocenia komputer.
-- Blok pytań albo przegląd na końcu ścieżki (`path.repeatsAtEnd`) — ścieżka kończy się pytaniem ostatniej porcji, sprawdza wieża. Ścieżka przez kilka wież — jedna ścieżka prowadzi do jednej wieży; przez kilka wież idzie opowieść (§12).
-- Wybór drogi na początku „z zasady” — ścieżka ma jedną drogę; kilka tylko wtedy, gdy ma je sama treść (`path.roads`).
+- Blok pytań, przegląd albo slajd z podsumowaniem na końcu ścieżki (`path.repeatsAtEnd`) — ścieżka kończy się, gdy rzecz jest wyjaśniona; sprawdza wieża. Ścieżka przez kilka wież — jedna ścieżka prowadzi do jednej wieży; przez kilka wież idzie opowieść (§12).
+- To samo pytanie jeszcze raz po błędzie (`"then": "retry"`) — slajd pomocy, potem łatwiejsze pytanie tej samej grupy (§8g).
+- Pytanie klasy (głosowanie, przewidywanie) z "about" — trafia do wieży (`question.classInTower`).
 - Strona bez "story.base" — odpowiedzi zostają w przeglądarce, Nauka ich nie widzi.
 - "unit" wskazuje temat zamiast jednostki.
 - Bramka z "band": "known" zaraz po jednej odpowiedzi — "known" wymaga powtórek; do „przeszedł drogę” użyj "learned".
@@ -394,7 +375,7 @@ Pola "markup" (tekst wpisu, który krok pokazuje) czyta się na ekranie kroku �
 
 ## 12. Opowieść-odcinek: słuchowisko i interaktywna historia na przebiegu (2026-12-13)
 
-Części 1–11 mówią o opowieści, która jest **ścieżką jednej wieży** (jednostka + przebieg, linia na mapie). Ta część mówi o czymś innym: o **odcinku** — opowieści, która prowadzi przez **kilka wież naraz**, czytanej jak rozdział albo słuchanej jak audiobook, ze slajdami, obrazami, muzyką, filmem, tekstem podświetlanym w rytm nagrania i pytaniami, na które uczący się odpowiada **w imieniu postaci**. Technicznie to odcinek (warstwa opowieści, `guide-layers`) odtwarzany **przez przebieg**: `"episodes": [{"ref": "@sowa/ep", "kind": "story", "flow": "@sowa/f/opowiesc", …}]`, a przebieg ma `"use": "episode"`. Dokładna składnia każdego klucza: format `knowledge-base`, część „Warstwy” → „Episode flows and media on slides”. Krótki przykład zapisu do zaimportowania: **`example-story`** (każdy klucz na kilku krokach). Przykłady w tej części to małe ilustracje z jednej wymyślonej opowieści („Sowa z rysą”: trzech chłopców, sowy z wapienia w Ojcowie, nieuczciwy sprzedawca) — nie gotowy kurs do skopiowania; nazwy w fragmentach JSON są poglądowe.
+Części 1–11 mówią o opowieści, która jest **ścieżką jednej wieży** (jednostka + przebieg, linia na mapie). Ta część mówi o czymś innym: o **odcinku** — opowieści, która prowadzi przez **kilka wież naraz**, czytanej jak rozdział albo słuchanej jak audiobook, ze slajdami, obrazami, muzyką, filmem, tekstem podświetlanym w rytm nagrania i pytaniami, na które uczący się odpowiada **w imieniu postaci**. Technicznie to odcinek (warstwa opowieści, `guide-layers`) odtwarzany **przez przebieg**: `"episodes": [{"ref": "@sowa/ep", "kind": "story", "flow": "@sowa/f/opowiesc", …}]`, a przebieg ma `"use": "episode"` (dla jednej osoby i z nauczycielem; tylko dla jednej z tych form: `"self"` albo `"lesson"`, §8i). Dokładna składnia każdego klucza: format `knowledge-base`, część „Warstwy” → „Odcinki na przebiegach i media na slajdach”. Krótki przykład zapisu do zaimportowania: **`example-story`** (każdy klucz na kilku krokach). Przykłady w tej części to małe ilustracje z jednej wymyślonej opowieści („Sowa z rysą”: trzech chłopców, sowy z wapienia w Ojcowie, nieuczciwy sprzedawca) — nie gotowy kurs do skopiowania; nazwy w fragmentach JSON są poglądowe.
 
 Kiedy odcinek, a kiedy jednostka (1–11):
 
@@ -402,6 +383,7 @@ Kiedy odcinek, a kiedy jednostka (1–11):
 |---|---|
 | nauczyć jednej wieży krok po kroku, z pomocą po każdym błędzie | ścieżkę wieży (części 1–11, `guide-good-world`) — zawsze najpierw |
 | opowieść, w której uczący się działa: odpowiada jako postać, wybiera, przewiduje | **odcinek na przebiegu** (ta część) |
+| lekcję, którą prowadzi nauczyciel | odcinek na przebiegu z `"use": "lesson"` albo ta sama opowieść prowadzona bez zmian (§8h–8i) |
 | opowieść, podcast albo film, którego się słucha albo ogląda — bez pytań w środku | odcinek z segmentami albo z jednym nagraniem i znacznikami (`guide-layers` §4) |
 
 **Obie formy są pełnowartościowe.** Pytania w opowieści są nieobowiązkowe i żadna kontrola ich nie żąda; formę wybierasz z właścicielem — do tego, co opowieść ma zrobić.
@@ -415,7 +397,7 @@ Kiedy odcinek, a kiedy jednostka (1–11):
 
 Przykład: `{"ref": "@sowa/ep", …, "needs": ["@skaly/q-wapien-co", "@skaly/osady"], "introduces": ["@skaly/kras"], "before": "Zanim zaczniemy: czy wiesz, z czego jest ta skała?", "welcome": "Tak, to wapień. Chodź, pokażę ci jaskinię."}` — osoba pyta o jedno wymienione pytanie i o najwyżej trzy najszersze pytania wieży „osady”, chyba że uczący się już je zna.
 
-Odcinek **nie jest ścieżką wieży**: nie jest linią na mapie, nie zalicza wieży, nie wchodzi do „Sprawdź, ile już umiesz” ani do lekcji, a kontrole ścieżek (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`) go nie dotyczą. Liczy się przez **grupy pytań**: każda dobra albo zła odpowiedź w odcinku liczy się dla grupy pytania dokładnie tak jak w bazie, a wiedza wraca później w powtórkach bazy z innymi danymi. Dlatego pod odcinkiem musi stać dobra baza (wieże, grupy z pytaniem "base", pomoc po błędach) — `guide-layers` §1–§2.
+Odcinek **nie jest ścieżką wieży**: nie jest linią na mapie, nie zalicza wieży, a kontrole ścieżek (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`) go nie dotyczą. Liczy się przez **grupy pytań**: każda dobra albo zła odpowiedź w odcinku liczy się dla grupy pytania dokładnie tak jak w bazie, a wiedza wraca później w powtórkach bazy z innymi danymi. Dlatego pod odcinkiem musi stać dobra baza (wieże, grupy z pytaniem "base", pomoc po błędach) — `guide-layers` §1–§2.
 
 Audiobook nagrywa właściciel **poza Recreatio**. Nie ma syntezy mowy, ustawień głosu ani nagrywania w aplikacji. **Najpierw JSON, pliki nieobowiązkowe**: ty piszesz JSON — tekst, postacie, slajdy, pytania, przebieg, odcinek i pozycje `media` jako deklaracje (`"name"`, `"mime"`, `"package"`: nazwa pliku, który właściciel dołączy) — a właściciel importuje go tak, jak jest. Pliki (nagrania, muzykę, obrazy, filmy, VTT) dołącza później: w tym samym imporcie JSON (każda pozycja media proponuje swój plik) albo importując ten sam JSON jeszcze raz z plikami; ZIP jest przyjmowany, ale nigdy nie jest wymagany. Zadeklarowane medium bez pliku to tylko informacja — opowieść działa w trybie czytania od pierwszego importu. Nie wymyślaj nagrań: piszesz tekst tak, żeby dało się go dobrze przeczytać na głos (12.8), deklarujesz, co właściciel nagra, i mówisz mu, jakich plików się spodziewasz.
 
@@ -436,7 +418,7 @@ Na każdym etapie **tnij, co nie niesie historii**: scenę, która niczego nie z
 
 - Zacznij **w konkretnym miejscu, w którym coś się dzieje**: „Klasa stoi w Jaskini Łokietka. Przewodnik świeci latarką na naciek.” — nie „Jan był ciekawskim chłopcem, który lubił przyrodę”.
 - **Nigdy nie otwieraj opisem postaci.** Postacie pokazują się przez to, co robią i mówią: Piotrek, który bierze najbłyszczący kamień, bo „ten na pewno jest cenny”, mówi o sobie więcej niż akapit charakterystyki.
-- Opisy postaci (pole „opis” wpisu postaci) możesz napisać **po** opowieści — dla właściciela i dla portretów, nie dla słuchacza.
+- Opisy postaci możesz napisać **po** opowieści — dla właściciela i dla portretów, nie dla słuchacza. To notatka poza bazą: osobnego rodzaju dla postaci nie ma (12.8).
 - Pierwsza scena ma już zawierać pierwszy moment wiedzy (beat 1: jak powstała jaskinia) — ale jako coś, co dzieje się w scenie, nie jako wykład przed nią.
 
 ### 12.3 Stawka: ktoś sympatyczny ma coś do stracenia, i jest termin
@@ -486,7 +468,9 @@ Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażk
 
 - **Prawdziwe czynności i dźwięki zamiast streszczeń**: „Ocet syczy na kamieniu. Na sowie — nic. Kropla spływa po szkliwie.” zamiast „Przeprowadzili test, który nie dał wyniku”.
 - **Krótkie, mówione zdania.** Jedno zdanie = jeden oddech. Liczby tak, jak się je mówi („dwa i siedem dziesiątych grama na centymetr sześcienny” w tekście czytanym, „2,7 g/cm³” na slajdzie — gdy obie wersje się różnią, slajd pokazuje to, co słychać, inaczej karaoke nie trafi; patrz niżej).
-- **Rozróżnialne głosy**: każda postać ma swój nawyk mowy (Piotrek przesadza, Adrian liczy, Jan pyta, Lisek mówi „proszę pana” i się śmieje). Słuchacz bez obrazu musi wiedzieć, kto mówi, po dwóch słowach; `"speaker"` pokazuje to na ekranie.
+- **Rozróżnialne głosy**: każda postać ma swój nawyk mowy (Piotrek przesadza, Adrian liczy, Jan pyta, Lisek mówi „proszę pana” i się śmieje). Słuchacz bez obrazu musi wiedzieć, kto mówi, po dwóch słowach.
+- **Miejsce, którego można dotknąć (2026-12-26)**: nazwę miejsca w slajdzie albo w tekście nagrania zapisz jako link `[[Kock|map:51.6417,22.4417]]` (najpierw szerokość, kropka dziesiętna; opcjonalnie przybliżenie: `@12`). Dotknięcie zatrzymuje opowieść i dźwięk i otwiera mapę w tym miejscu; po zamknięciu opowieść idzie dalej od tej samej sekundy. Gdy nazwa jest odmieniona, dodaj nazwę na mapę: `[[Kocku|map:51.6417,22.4417 Kock]]`; gdy miejsce jest wpisem z polem `geo`: `[[Kocku|map:@miejsca/kock]]`. W `sync` pisz same słowa, bez linku. Import zgłasza złe współrzędne i nieznane wpisy.
+- **Kto mówi, stoi w samym tekście**: w rozmowie „Anna: …”. Żadnej linii z imieniem nad slajdem; `"speaker"` przy kroku jest czytane, ale już się go nie pisze. Imienia przed dwukropkiem lektor nie czyta — fragment karaoke zaczyna się po nim i mimo to pasuje.
 - **Narrator mówi mało** — miejsce, czas, czynność; resztę niosą dialogi.
 - **Tekst slajdu = to, co słychać.** Karaoke dopasowuje fragmenty nagrania do tekstu slajdu (litery i cyfry); didaskalia, które lektor pomija, psują dopasowanie (`story.syncUnmatched`). Uwagi dla lektora pisz w osobnej notatce dla właściciela, nie w tekście slajdu.
 - Jeden slajd to ok. 20–40 sekund mówienia; dłuższa scena to kilka slajdów (każdy z własnym obrazem albo bez).
@@ -496,10 +480,10 @@ Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażk
 Kolejność w jednym dokumencie `recreatio.cogita.course` (import sam układa kolejność zapisu):
 
 1. **Wieże i pytania bazy**, jeśli nie ma ich jeszcze w świecie — każda grupa pytań opowieści musi mieć pytanie "base".
-2. **Rodzaje**: slajd opowieści (tytuł, tekst, „O czym” → wieże) i **postać** (imię, opis, portret: `"image": "@sowa/m/portret-zenon"` w danych). Postacie to zwykłe wpisy tej opowieści, nie rejestr; narrator też jest postacią.
+2. **Rodzaj**: slajd opowieści (tytuł, tekst, „O czym” → wieże) — ten sam co w ścieżkach świata. Własnego rodzaju „Postać” nie ma: to ty pilnujesz, żeby ta sama osoba miała wszędzie to samo imię i ten sam obraz (portret jako `"image"` kroku, zawsze to samo medium).
 3. **Slajdy** — tekst dokładnie taki, jaki przeczyta lektor (12.8); „O czym” linkuje wieże, więc kroki slajdów same linkują ich grupy.
 4. **Pytania opowieści**: `"scope": "narrative"`, `"owner"` = odcinek, `"group"` i `"about"` jak pytanie bazy, `"feedback"` dla każdej możliwości.
-5. **Przebieg odcinka**: `"use": "episode"`, bez `"unit"`; kroki z **stałymi `"id"`** (np. `"jaskinia-1"`, `"tablica-3"` — postęp uczących się i punkty kontrolne wiszą na nich, ponowny import ich nie zmienia). W `"config"` kroków: `"audio"`, `"music"` / `"music": null`, `"image"` + `"alt"`, `"video"`, `"speaker"`, `"sync"` / `"syncFile"`, ewentualnie `"links"`. Pytania z `"audio"` (pytanie przeczytane), reakcje jako zwykłe kroki `"show"`.
+5. **Przebieg odcinka**: `"use": "episode"`, bez `"unit"`; kroki z **stałymi `"id"`** (np. `"jaskinia-1"`, `"tablica-3"` — postęp uczących się i punkty kontrolne wiszą na nich, ponowny import ich nie zmienia). W `"config"` kroków: `"audio"`, `"music"` / `"music": null`, `"image"` + `"alt"`, `"video"`, `"sync"` / `"syncFile"` (jeden fragment na wypowiedź osoby wystarczy), ewentualnie `"links"`. Pytania z `"audio"` (pytanie przeczytane), reakcje jako zwykłe kroki `"show"`.
 6. **Odcinek**: `{"ref": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "needs": [], "introduces": ["@skaly/wapien", "@skaly/kras"], "welcome": "Dobrze, że jesteś. Posłuchaj, co znalazłam w jaskini.", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec", "name": "Po jaskini"}]}`. `"kind": "story"`, dopóki nie ma nagrań (czytanie najpierw); `"audio"`, gdy audiobook jest gotowy. Punkty kontrolne są nieobowiązkowe; bez `"groups"` punkt proponuje grupy przebytych kroków. **Po odcinku aplikacja zawsze sama daje trzy możliwości** — nic do tego nie piszesz: (1) wszystkie grupy pytań powiązane z opowieścią, a do tego grupy wież z `"introduces"`, których opowieść nigdzie nie wymienia; (2) tylko te, na które w opowieści odpowiedziano źle albo których nie zadano; (3) nic. Grupa, na którą w opowieści odpowiedziano dobrze, w drugiej możliwości nie wraca; raz zła zostaje, nawet jeśli łatwiejsze pytanie poszło potem dobrze. Każda grupa pada raz i nigdy tym samym pytaniem, dopóki jest inne: najpierw nowe pytanie odcinka, potem nowe pytanie bazy. Odpowiedzi liczą się jak w każdej powtórce, a „Powtórka” ukończonego odcinka otwiera ten sam wybór. Dlatego pytania bazy piszesz tak, by nie potrzebowały niczego z fabuły (bez imion postaci, bez „ta sowa”); grupa bez pytania odpada (`layer.boundNoBase`).
 7. **Media jako deklaracje**: obrazy (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`), nagrania, muzyka, filmy — każde z `"name"`, `"mime"` i `"package"` (nazwa pliku). Deklaruj tylko to, co właściciel naprawdę dołączy; kroki bez nagrań po prostu ich nie mają (w odcinku `"story"` to nie jest uwaga).
 8. **Pliki później i nieobowiązkowo**: właściciel dołącza je w imporcie JSON (dopasowanie po `"package"` albo nazwie pliku) albo w ZIP-ie (`course.json` + pliki + VTT z `"syncFile"`). `check_import` sprawdza sam JSON; z ZIP-em przez `start_upload` także pliki.
@@ -507,14 +491,14 @@ Kolejność w jednym dokumencie `recreatio.cogita.course` (import sam układa ko
 Fragment — dialog z reakcjami i drugą próbą INNYM pytaniem tej samej grupy (beat 1):
 
 ```json
-{"id": "jaskinia-q1", "type": "question", "config": {"of": "@sowa/q/jan-skala", "audio": "@sowa/m/q01", "speaker": "@sowa/p/przewodnik"}},
-{"id": "jaskinia-q1-pomoc", "type": "show", "config": {"of": "@sowa/s/pomoc-skala", "speaker": "@sowa/p/adrian"}},
-{"id": "jaskinia-q1-znowu", "type": "question", "config": {"of": "@sowa/q/adrian-skala-krok", "speaker": "@sowa/p/adrian"}},
-{"id": "jaskinia-q1-dobrze", "type": "show", "config": {"of": "@sowa/s/q1-dobrze", "speaker": "@sowa/p/przewodnik"}},
-{"id": "jaskinia-q1-adrian", "type": "show", "config": {"of": "@sowa/s/q1-adrian-wyjasnia", "speaker": "@sowa/p/adrian"}}
+{"id": "jaskinia-q1", "type": "question", "config": {"of": "@sowa/q/jan-skala", "audio": "@sowa/m/q01"}},
+{"id": "jaskinia-q1-pomoc", "type": "show", "config": {"of": "@sowa/s/pomoc-skala"}},
+{"id": "jaskinia-q1-znowu", "type": "question", "config": {"of": "@sowa/q/adrian-skala-krok"}},
+{"id": "jaskinia-q1-dobrze", "type": "show", "config": {"of": "@sowa/s/q1-dobrze"}},
+{"id": "jaskinia-q1-adrian", "type": "show", "config": {"of": "@sowa/s/q1-adrian-wyjasnia"}}
 ```
 
-z krawędziami: `jaskinia-q1` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` → `jaskinia-q1-pomoc` → `jaskinia-q1-znowu` (pytanie `@sowa/q/adrian-skala-krok` — ta sama `"group"` co `@sowa/q/jan-skala`, ale inne słowa, inna postać i łatwiej, krok po kroku); `jaskinia-q1-znowu` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` (druga porażka) → `jaskinia-q1-adrian`; oba slajdy → następne pytanie dialogu. Żadna krawędź nie wraca do `jaskinia-q1`.
+Kto mówi, stoi w tekście: slajd `pomoc-skala` zaczyna się od „Adrian: Pomyśl o deszczu …”, pytanie `jan-skala` od „Przewodnik: Janku, …”. Krawędzie: `jaskinia-q1` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` → `jaskinia-q1-pomoc` → `jaskinia-q1-znowu` (pytanie `@sowa/q/adrian-skala-krok` — ta sama `"group"` co `@sowa/q/jan-skala`, ale inne słowa, inna postać i łatwiej, krok po kroku); `jaskinia-q1-znowu` `"right"` → `jaskinia-q1-dobrze`, `"wrong"` (druga porażka) → `jaskinia-q1-adrian`; oba slajdy → następne pytanie dialogu. Żadna krawędź nie wraca do `jaskinia-q1`.
 
 **Audiobook później.** Właściciel nagrywa poza aplikacją i importuje ten sam dokument jeszcze raz z dołączonymi plikami (i ewentualnie dopisanymi `"audio"`, albo jednym długim plikiem: `"media"` przy odcinku i `"at": "m:ss"` przy krokach, oraz VTT). Te same `ref` i `id` kroków = postęp i odpowiedzi uczących się zostają; media i synchronizacja są zastępowane w miejscu. Gdy odcinek ma nagrania, zmień `"kind"` na `"audio"`.
 
@@ -564,6 +548,8 @@ Lista kontrolna:
 - [ ] Odcinek mówi `"needs"` (`[]` = dla wszystkich) i `"introduces"`; forma (z pytaniami czy bez) wybrana z właścicielem.
 - [ ] W `"needs"` tylko wieże i pojedyncze pytania; gdy liczy się konkretna wiedza, wymienione są pytania; `"before"` / `"welcome"` (jeśli są) to jedno albo dwa przyjazne zdania osoby.
 - [ ] Każda grupa powiązana z odcinkiem ma pytanie bazy, na które da się odpowiedzieć bez fabuły — o nie pyta wybór po odcinku.
-- [ ] Przebieg `"use": "episode"`, stałe `"id"` kroków; odcinek z `"flow"`; punkty kontrolne (jeśli są) z `"after"`.
+- [ ] Powiedziane, która z czterech opowieści to jest (sam / sam albo razem / dwie wersje / tylko z nauczycielem, §8i); w opowieści z nauczycielem żadnych minut, a pytania klasy z `"use": "lesson"` i bez `"about"`.
+- [ ] Kto mówi, stoi w tekście („Anna: …”); żadnego `"speaker"`, żadnego rodzaju „Postać”.
+- [ ] Przebieg `"use": "episode"` (albo `"self"` / `"lesson"`), stałe `"id"` kroków; odcinek z `"flow"`; punkty kontrolne (jeśli są) z `"after"`.
 - [ ] Każdy obraz z `"alt"`; muzyka wyłączona `"music": null`, gdzie ma ucichnąć; każde wskazane medium zadeklarowane w `"media"` z nazwą pliku w `"package"`; właściciel wie, jakie pliki może dołączyć (nieobowiązkowo).
 - [ ] `check_import` (sam JSON; z plikami — ZIP przez `start_upload`): zero błędów; uwagi `story.*` wyjaśnione właścicielowi.

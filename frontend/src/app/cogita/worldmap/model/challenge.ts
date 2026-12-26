@@ -7,7 +7,8 @@
  *              through unconquered ones)
  *   all        2026-12-25 (owner: "I asked you to have all the guardians for all the towers when I have a region … still I see only 6
  *              guardians") — EVERY guardian of the target stands from the start (`guardians`, `towers`); there is no hidden cut any
- *              more (the old STAGE_MAX stages are gone). Won towers have no guardian
+ *              more (the old STAGE_MAX stages are gone). At a won tower nobody asks — unless the learner goes to this one tower for
+ *              the questions still unknown there
  *   sectors    where they stand in the arena: one sector per DIRECT sub-region of the target, in their order (inside it its towers
  *              depth first: leaf region by leaf region, then the towers standing in a region itself), then the target's own towers (one
  *              more sector); a region without sub-regions: one sector; a tower with its foundation: one sector (the tower first, then its
@@ -18,16 +19,18 @@
  *              stand, and what is answered counts at them too). A switch (`queueGroup`) waits in `queued` until the screen goes on
  *              (`takeQueued`: after "Dalej", never while a question is open); a group whose guardians all came over passes on to the
  *              queued one, else to the next open one in order (`groupDone`)
- *   life       a guardian's lights = his tower's question groups without fresh evidence that fits the strictest attempts rule
- *              (`lifeOf`; review, laboratory, … answers before are not asked again); groups that cover each other (the same fact)
- *              are one light
+ *   life       2026-12-26 (owner) — a guardian's lights (the red dots) = his tower's question groups that are not known now (under 10 %,
+ *              `evidence.ts` knownAt), even when the last answer to them was right; known ones are green dots and are not asked, also
+ *              when they are due (`lifeOf`); groups that cover each other (the same fact) are one light
  *   right      puts out the light of the question at every standing guardian that has it — waiting ones too — and of every group it
- *              covers (`covers`, transitive). At the asking guardian without such a light: one warm light. A waiting guardian whose
+ *              covers (`covers`, transitive); it stays out until the round ends, however long that takes. At the asking guardian without
+ *              such a light: one warm light. A waiting guardian whose
  *              last light goes out comes over like any other
  *   wrong      the question stays (its light comes back at every standing guardian that holds it), the asking guardian gets one
  *              more, warm light (at most as many warm lights as his tower has groups) and grows a little (GROW_MAX). Then an easier
  *              question: one this question covers, else one from the tower's foundation (nearest first; a waiting guardian, or a tower
- *              outside the run, may ask it as a guest), then the same guardian again
+ *              outside the run, may ask it as a guest — never one that is won: only guardians of towers never won or fallen help), then
+ *              the same guardian again
  *   order      a tapped guardian (`preferGuardian`; one of a waiting group queues his group) asks next; else after a wrong answer the
  *              easier one, then the guardians to come back to; else, among those who may ask, the question that puts out the most
  *              lights at once (at every standing guardian) — ties: the deeper tower (greater depth), the world's order (the run's
@@ -44,18 +47,19 @@
  *              groups only (`lifeIn`). An easier question after a wrong answer comes only from the same tower, from what is lit
  *              there (2026-12-26, owner: never a guardian of another tower — the same in a run at a tower already conquered). The answers are ordinary review answers (`VIA.repeat`: source `review`),
  *              so nothing is written when he "gives way" — his lights are out: everything due at his tower is repeated
- *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and only then
- *              the run's answers count for that tower (`evidence.ts`: up to that moment). Nothing later in the run undoes it
- *   retreat    what is won stays won; every other guardian is as before (the run's answers are trials: they move the review clock,
- *              people know them, they are no evidence); at most two "close" lines; what to learn: exactly what was missing
+ *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and at that
+ *              moment the tower is won with every level (`towers.ts` marks), also when a round took so long that some of its questions
+ *              sank below 10 % again. He stays on the learner's side until the round ends; the tower falls later like any other
+ *   retreat    what is won stays won; the right answers of the round count like any others (2026-12-26: a broken-off round, too — with
+ *              enough questions known at once the tower is won by itself); at most two "close" lines; what to learn: exactly what
+ *              was missing
  * </code>
- * The machine and the model agree: a tower whose guardian gave way at moment m has every group fresh before the run (and not answered
- * wrongly in it) or answered right in the run with its latest answer up to m right — so the model, counting the run's answers up to m,
- * conquers it. Checked with random answers.
+ * The machine and the model agree: a guardian without lights has every group known before the run or answered right in it since the
+ * last wrong answer, and his mark wins the tower. Checked with random answers.
  */
 
-import { freshAt, type GroupState } from './evidence';
-import { fitsAttempts, type Attempts, type LevelRuleIn, type TowerState } from './towers';
+import { knownAt } from './evidence';
+import { toneOf, type TowerPhase, type TowerState } from './towers';
 import { coverClosure, gaveKey, type ModelState, type ModelWorld } from './world';
 
 /* -- Shapes ------------------------------------------------------------------------------------------------------------------- */
@@ -212,17 +216,6 @@ const coversList = (w: ChallengeWorld, g: string): readonly string[] => w.covers
 /** Two groups that cover each other (the same fact): one light. */
 const same = (w: ChallengeWorld, a: string, b: string): boolean => coverSet(w, a).has(b) && coverSet(w, b).has(a);
 
-/** The strictest attempts rule of the world's levels (a group is proven when it fits it). */
-export function strictestAttempts(rules: readonly LevelRuleIn[]): Attempts {
-  if (rules.some((r) => r.attempts === 'first')) return 'first';
-  return rules.some((r) => r.attempts === 'one') ? 'one' : 'any';
-}
-
-/** Fresh evidence that fits the strictest attempts rule. */
-function provenIn(g: GroupState | undefined, t: number, a: Attempts): boolean {
-  return g !== undefined && freshAt(g, t) && g.evidence !== null && fitsAttempts(g.evidence.tries, a);
-}
-
 const groupsOf = (w: ChallengeWorld, tower: string): readonly string[] => w.model.towers.get(tower)?.groups ?? [];
 const depthOf = (w: ChallengeWorld, tower: string): number => w.model.towers.get(tower)?.depth ?? 0;
 const uniq = <T>(xs: readonly T[]): T[] => [...new Set(xs)];
@@ -237,11 +230,9 @@ function oneEach(w: ChallengeWorld, list: readonly string[]): string[] {
 
 /* -- Life --------------------------------------------------------------------------------------------------------------------- */
 
-/** The life of a tower now: its question groups without fresh evidence (what a challenge would ask). */
-export function lifeOf(w: ChallengeWorld, state: ModelState, tower: string): readonly string[] {
-  const a = strictestAttempts(w.model.rules);
-  return oneEach(w, groupsOf(w, tower).filter((g) => !provenIn(state.groups.get(g), state.now, a)));
-}
+/** The life of a tower now: its question groups that are not known (what a challenge would ask; the red dots). */
+export const lifeOf = (w: ChallengeWorld, state: ModelState, tower: string): readonly string[] =>
+  oneEach(w, groupsOf(w, tower).filter((g) => !knownAt(state.groups.get(g), state.now)));
 
 /** 2026-12-25 — a guardian's life in a run: in a repetition round the groups due at his tower (of his own groups), else `lifeOf`. */
 function lifeIn(w: ChallengeWorld, target: ChallengeTarget, state: ModelState, tower: string): readonly string[] {
@@ -250,45 +241,60 @@ function lifeIn(w: ChallengeWorld, target: ChallengeTarget, state: ModelState, t
   return oneEach(w, uniq((target.due.get(tower) ?? []).filter((g) => own.includes(g))));
 }
 
+/**
+ * 2026-12-26 — THE GREEN DOTS of a guardian in a round: the questions known at the start (the same fact once) and those put out since.
+ * In a repetition round only the latter (there the dots are what was due). His red dots are his `lights`; a guest of another tower
+ * (an easier question) shows his tower as it stands.
+ */
+export function takenOf(w: ChallengeWorld, cs: Pick<ChallengeState, 'target' | 'base' | 'outs'>, tower: string): number {
+  const known = cs.target.kind === 'repeat' ? 0 : Math.max(0, oneEach(w, groupsOf(w, tower)).length - lifeOf(w, cs.base, tower).length);
+  return known + (cs.outs.get(tower) ?? 0);
+}
+
 /** 2026-12-25 — how many questions a repetition round of these due groups asks at least (the same fact once). */
 export function repeatCount(w: ChallengeWorld, due: ReadonlyMap<string, readonly string[]>): number {
   return oneEach(w, uniq([...due].flatMap(([t, gs]) => gs.filter((g) => groupsOf(w, t).includes(g))))).length;
 }
 
 /**
- * A guardian standing on the map (no challenge): one per tower that is not won — his lights, whether his tower faded, and (2026-12-25,
- * owner: the dots show how many lives are left and how many are taken) `known`: his tower's questions (one per fact) already answered
- * with fresh evidence — the map draws them as light green dots before his light red ones.
+ * 2026-12-26 (owner: "a Guardian at every tower") — A TOWER'S GUARDIAN ON THE MAP (no challenge). Never won: he stands pale with the
+ * dots of the arena over his head; won: he holds the banner, coloured by `tone`; fallen: he stands full red, with his dots.
  */
-export interface StandingGuardian { readonly tower: string; readonly lights: number; readonly faded: boolean; readonly known: number }
-
-/**
- * 2026-12-25 (owner: "normally they are white, but when … I had conquered them, he gets a colour … green, yellow, orange or red, every
- * gradient between, a consequence of how good I know his tower"; "the red ones stay red also during the contest") — A GUARDIAN'S TONE:
- * null = white (his tower was never conquered); 0 … 1 = conquered once, by how well it is known now. Conquered: 0.3 + 0.7 × the share of
- * its holding time still left (`validUntil` against `heldSince`, the same clock as `isFading`): just won 1 (green), half-way 0.65
- * (yellow), near its end 0.3 (orange-red); nothing that expires: 1. Conquered once but passed (`peak` reached every level, `level` no
- * longer): 0.3 × the share of its questions still fresh — red, a little warmer while some of it is still fresh. Pure.
- */
-export function guardianTone(t: TowerState | undefined, now: number): number | null {
-  if (t === undefined || t.levels <= 0 || t.peak < t.levels) return null;
-  const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-  if (!t.conquered) return 0.3 * (t.groups > 0 ? clamp(t.fresh / t.groups) : 0);
-  if (t.validUntil === null || t.heldSince === null || !(t.validUntil > t.heldSince)) return 1;
-  return 0.3 + 0.7 * clamp((t.validUntil - now) / (t.validUntil - t.heldSince));
+export interface StandingGuardian {
+  readonly tower: string;
+  readonly phase: TowerPhase;
+  /** His dots: questions (the same fact once) not known now — red — and known now (≥ 10 %) — green. */
+  readonly lights: number;
+  readonly known: number;
+  /** `guardianTone`: null pale, else 1 green … 0 red. */
+  readonly tone: number | null;
+  /** The tower warns now (the slow amber pulse). */
+  readonly warns: boolean;
+  /** phase 'fallen'. */
+  readonly faded: boolean;
 }
 
-/** The guardians of `towers` outside a challenge (only towers that are not conquered; the map draws them inside a region). */
-export function standingGuardians(w: ChallengeWorld, state: ModelState, towers: readonly string[]): StandingGuardian[] {
+/**
+ * A GUARDIAN'S COLOUR (owner 2026-12-25: "a consequence of how good I know his tower"; on the map and in the arena): null = pale, his
+ * tower was never won; else `towers.ts` toneOf — 1 green … 0 red without steps, a fallen tower 0. Pure.
+ */
+export const guardianTone = (t: TowerState | undefined, now: number): number | null => (t === undefined ? null : toneOf(t, now));
+
+/** 2026-12-26 — the guardians of `towers` outside a challenge: one at every tower that has questions, won ones too. */
+export function guardiansOf(w: ChallengeWorld, state: ModelState, towers: readonly string[]): StandingGuardian[] {
   const out: StandingGuardian[] = [];
   for (const id of towers) {
     const t = state.towers.get(id);
-    if (t === undefined || t.conquered) continue;
+    if (t === undefined || t.groups === 0) continue;
     const lights = lifeOf(w, state, id).length;
-    if (lights > 0) out.push({ tower: id, lights, faded: t.faded, known: Math.max(0, oneEach(w, groupsOf(w, id)).length - lights) });
+    out.push({ tower: id, phase: t.phase, lights, known: Math.max(0, oneEach(w, groupsOf(w, id)).length - lights), tone: toneOf(t, state.now), warns: t.warns, faded: t.faded });
   }
   return out;
 }
+
+/** Only those who can be challenged as a region's guardians: their towers are not won (never, or fallen). */
+export const standingGuardians = (w: ChallengeWorld, state: ModelState, towers: readonly string[]): StandingGuardian[] =>
+  guardiansOf(w, state, towers).filter((g) => g.phase !== 'won');
 
 /* -- Sectors and groups (2026-12-25: every guardian stands; the learner chooses all at once or in groups) ------------------------ */
 
@@ -339,7 +345,8 @@ function sectorsOf(w: ChallengeWorld, state: ModelState, target: ChallengeTarget
   } else if (target.kind === 'region') {
     bySub(target.region, open, new Set());
   } else if (target.kind === 'tower') {
-    if (open(target.tower)) push([target.tower], target.tower);
+    /* 2026-12-26 — also a won tower with questions still unknown (won from 75 %): the learner goes there for the rest. */
+    if (open(target.tower) || lifeOf(w, state, target.tower).length > 0) push([target.tower], target.tower);
   } else {
     /* He first, then the unconquered towers he stands on (through unconquered ones), nearest first, the deeper first at one distance. */
     const seen = new Set<string>([target.tower]);
@@ -530,25 +537,28 @@ function bestOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, 
 }
 const less = (a: readonly number[], b: readonly number[]): boolean => { for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! < b[i]!; return false; };
 
+/** 2026-12-26 (owner: "only guardians of towers never won or fallen help") — whether `tower` was not won when the run began. */
+const helps = (cs: ChallengeState, tower: string): boolean => cs.base.towers.get(tower)?.conquered !== true;
+
 /** A tower holding `group`: a standing guardian with its light first (one who may ask now before a waiting one, then the deeper),
- *  else the first tower of the world holding it. */
+ *  else the first tower of the world holding it that is not won. */
 function holderOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, group: string): string | null {
   const l = lit.get(group);
   if (l !== undefined && l.length > 0) return [...l].sort((a, b) => (inPool(cs, a) ? 0 : 1) - (inPool(cs, b) ? 0 : 1) || depthOf(w, b) - depthOf(w, a))[0]!;
-  return w.model.groups.get(group)?.towers[0] ?? null;
+  return w.model.groups.get(group)?.towers.find((t) => helps(cs, t)) ?? null;
 }
 
 /**
  * After a wrong answer: an easier question — one this question covers (nearest first; with a light at a guardian before one that is
  * merely not known yet), else one from the tower's foundation (nearest distance first; there a light at a guardian before a guest
- * question of a tower outside the run). Never one proven or answered wrongly in this run, never one already fresh before it.
+ * question of a tower outside the run). Never one proven or answered wrongly in this run, never one already known before it, never
+ * at a won tower.
  */
 function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, tower: string, group: string): Plan | null {
   const wrongOnce = new Set<string>();
   for (const l of cs.missed.values()) for (const g of l) wrongOnce.add(g);
-  const a = strictestAttempts(w.model.rules);
   const ok = (g: string, t: string) => g !== group && !cs.proven.has(g) && !wrongOnce.has(g) && !cs.skipped.has(`${t}|${g}`);
-  const unknown = (g: string) => !provenIn(cs.base.groups.get(g), cs.base.now, a);
+  const unknown = (g: string) => !knownAt(cs.base.groups.get(g), cs.base.now);
   const plan = (t: string, g: string): Plan => ({ tower: t, group: g, lightsOut: lightsOutOf(w, cs, lit, t, g), phase: 'easier' });
   const covered = coversList(w, group);
   /*
@@ -575,7 +585,7 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
       if (bestLit === null || p.lightsOut > bestLit.lightsOut) bestLit = p;
     }
     if (bestLit !== null) return bestLit;
-    for (const t of next) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
+    for (const t of next) if (helps(cs, t)) for (const g of groupsOf(w, t)) if (unknown(g) && ok(g, t)) return plan(t, g);
     ring = next;
   }
   return null;
@@ -754,7 +764,7 @@ export interface RetreatResult {
   readonly groups: readonly string[];
 }
 
-/** Retreat (or the end): what is won stays won; the others are as before; at most two "close" lines; what to learn. */
+/** Retreat (or the end): what is won stays won, every right answer counts; at most two "close" lines; what to learn. */
 export function retreat(w: ChallengeWorld, cs: ChallengeState): RetreatResult {
   /* 2026-12-25 — everybody stood in the arena from the start (a waiting group too). */
   const reached = cs.towers;
@@ -775,8 +785,8 @@ export function retreat(w: ChallengeWorld, cs: ChallengeState): RetreatResult {
 }
 
 /**
- * Learner values to keep when a guardian gives way (`learner.keepModelValues`): `~gave.<run>.<tower>` = that moment — the only
- * thing that lets this run's answers count for that tower (up to that moment). Never taken back; the earliest moment stays.
+ * Learner values to keep when a guardian gives way (`learner.keepModelValues`): `~gave.<run>.<tower>` = that moment: his tower is
+ * won then (`towers.ts` marks). Never taken back; the earliest moment stays.
  */
 export function gaveWayWrites(cs: ChallengeState, towers: readonly string[], now: number): Readonly<Record<string, number>> {
   const at = Math.max(1, Math.floor(Math.max(Number.isFinite(now) ? now : 0, cs.lastAt)));

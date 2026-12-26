@@ -353,59 +353,6 @@
     },
     "repeatRun": "Wiederholung: Karten unter {pct} %"
   },
-  "placement": {
-    "title": "Prüfe, wie viel du schon kannst",
-    "says": {
-      "one": "Jetzt zu prüfen: {count} Turm (im Bereich noch nicht erobert: {scope}). Die Fragen sind echt — jede Antwort zählt wie immer.",
-      "other": "Jetzt zu prüfen: {count} Türme (im Bereich noch nicht erobert: {scope}). Die Fragen sind echt — jede Antwort zählt wie immer."
-    },
-    "modeLabel": "Art der Prüfung",
-    "adaptive": "Adaptiv",
-    "target": "Bis zu einer Stufe",
-    "adaptiveSays": "Adaptiv: wenige Fragen je Turm. {streak} richtige Antworten hintereinander rechnen den Turm an und öffnen, was auf ihm aufbaut; {errors} Fehler in einem Turm beenden ihn für diese Prüfung.",
-    "targetSays": "Bis zu einer Stufe: jeder Turm wird gefragt wie eine echte Eroberung der gewählten Stufe — alle seine Karten; erobert, geht es weiter.",
-    "levelLabel": "Zielstufe",
-    "level": "Stufe {level}",
-    "start": "Prüfung beginnen",
-    "again": "Noch einmal prüfen",
-    "continue": "Weitermachen",
-    "skip": "Weiter ohne Prüfung",
-    "stop": "Für jetzt beenden",
-    "next": "Weiter",
-    "doneBefore": "Diese Prüfung lief schon — noch einmal fragt sie nur, was offen geblieben ist.",
-    "skippedBefore": "Zuletzt bist du ohne Prüfung weitergegangen.",
-    "recheck": "noch einmal geprüft",
-    "sofar": {
-      "one": "{count} gutgeschrieben",
-      "other": "{count} gutgeschrieben"
-    },
-    "endTitle": "Fertig — so viel kannst du schon",
-    "credited": {
-      "one": "{count} Turm gutgeschrieben. ",
-      "other": "{count} Türme gutgeschrieben. "
-    },
-    "reached": {
-      "one": "{count} Turm auf Stufe {level} erobert. ",
-      "other": "{count} Türme auf Stufe {level} erobert. "
-    },
-    "nothingCredited": "Diesmal wurde kein Turm gutgeschrieben.",
-    "gaps": {
-      "one": "Hier ist eine Lücke:",
-      "other": "Hier sind Lücken:"
-    },
-    "learn": "Lernen",
-    "goal": "Als Ziel setzen",
-    "recommended": "Empfohlen: erst prüfen, wie viel du schon kannst",
-    "placed": "durch Einstufung gutgeschrieben — Karten noch zu bestätigen",
-    "why": "Wozu prüfen? Was du schon kannst, musst du nicht den ganzen Weg entlang lernen. Jeder Turm, den du hier bestehst, zählt sofort und öffnet die Wege, die auf ihm aufbauen — so kommst du viel schneller zu dem, was für dich neu ist. Was du nicht weisst, kostet nichts: du lernst es später einfach auf dem Weg.",
-    "adaptivePros": "schnell — wenige Fragen je Turm, viele Türme in kurzer Zeit; es geht gleich weiter zu dem, was auf deinem Wissen aufbaut.",
-    "adaptiveCons": "ein angerechneter Turm (◇) ist eine Schätzung, keine Eroberung einer Stufe; seine nicht gefragten Karten kommen später in den Wiederholungen.",
-    "targetPros": "ein hier bestandener Turm ist wirklich auf dieser Stufe erobert und zählt wie jede Eroberung — nichts ist nachzuholen.",
-    "targetCons": "langsamer — jede Karte jedes Turms wird gefragt; passt am besten, wenn du einen Teil des Kurses gut kennst.",
-    "levelSays": "Die Stufe sagt, wie gut du einen Turm können musst: Stufe 1 ist die leichteste (die meisten Antworten richtig), höhere verlangen mehr richtige Antworten, beim ersten Versuch. Eine höhere Stufe dauert länger, dafür steht der Turm gleich höher.",
-    "pros": "Dafür:",
-    "cons": "Dagegen:"
-  },
   "paths": {
     "modeSelfSays": "Die Pfade für das Lernen allein — wie deine Schüler sie selbst sehen.",
     "modeLessonSays": "Die Pfade für den Unterricht — nur sichtbar, während du unterrichtest (und für die Klasse, die dir folgt)."
@@ -474,9 +421,7 @@
     "linkSays": "Hier stellst du ihre Eigenschaften ein. Die Karte selbst — mit den Klassen, dem Führen live und jeder laufenden Live-Stunde — öffnet sich auf einer eigenen Seite.",
     "saveFirst": "Speichere die Ansicht zuerst; dann öffnet sie sich als Weltkarte.",
     "open": "Weltkarte öffnen",
-    "leadThere": "Auf der Weltkarte führen",
-    "startSays": "Die Karte öffnet sich über der ganzen Seite. Das × auf ihr bringt dich hierher zurück.",
-    "start": "Welt öffnen"
+    "leadThere": "Auf der Weltkarte führen"
   },
   "graphics": {
     "title": "Grafik",

@@ -124,7 +124,7 @@
     "removeSays": "Seine Fragen bleiben in der Basis; sie werden nirgends mehr gefragt."
   },
   "layers": {
-    "title": "Arbeitsblätter und Folgen",
+    "title": "Labore und Geschichten",
     "worksheet": "Arbeitsblatt: {name}",
     "story": {
       "introduces": "Folge: {name} — führt es ein",
@@ -155,7 +155,6 @@
     "offerPlace": "Zeig mir, wo ich schauen soll",
     "nextTask": "Nächste Aufgabe",
     "help": "Hilfe",
-    "alone": "Diese Aufgabe gelingt ohne Hilfe: hier steht nur der erste Schritt.",
     "step": {
       "place": "Die Stelle zeigen",
       "find": "Suchen",

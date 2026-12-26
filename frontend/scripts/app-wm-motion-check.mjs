@@ -235,6 +235,9 @@ async function search(api, tag, touch) {
 /* -- 9: frames ---------------------------------------------------------------------------------------------------------------------- */
 const RAF = `(() => { if (!window.__rafN) { window.__rafN = { n: 0 }; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__rafN.n += 1; return o(f); }; } return 1; })()`;
 async function frames(api, ms) { await api.eval(RAF); await api.eval('window.__rafN.n = 0'); await api.sleep(ms); return api.eval('window.__rafN.n'); }
+/* 2026-12-26 — at rest begins after the one sharp frame that follows every movement (Map3D `scheduleSharp`: 180 ms later; on a machine
+   that draws the first 3D frames in software several seconds later): no frame asked for in 1.5 s. A map that never rests is not waited for. */
+async function settled(api) { await api.eval(RAF); for (let i = 0, still = 0; i < 40 && still < 3; i += 1) { const n = await api.eval('window.__rafN.n'); await api.sleep(500); still = (await api.eval('window.__rafN.n')) === n ? still + 1 : 0; } }
 
 /* -- 9 at the island with people (2026-12-25, the owner: "a single person hasn't to be animated" in the full view of the island; "if
    I'm zooming in and zooming out, nothing changes") — worlds with story people (`w=hubs`: one walks, one sits; `n=600&eps=8`: two walk,
@@ -250,6 +253,7 @@ async function islandRest(api, vp, gfx, world) {
     await api.eval(`(() => { const s = document.createElement('style'); s.textContent = '.cg-wm-debug{display:none!important}'; document.head.appendChild(s); return 1; })()`);
   }
   await api.sleep(2500);
+  await settled(api);
   const look = () => J(api, `({ t: performance.now(), w: ${g3 ? '(window.__m3?.walkers() ?? []).filter((p) => !p.led)' : '[]'} })`);
   const a = await look();
   const rest = await frames(api, 2000);
@@ -375,8 +379,10 @@ try {
     for (const gfx of ['simple', 'full']) {
       const tag = `${vp.join('x')} ${gfx === 'simple' ? '2D' : '3D'}`;
       console.log(tag);
-      const touch = await load(api, vp, `gfx=${gfx}`);
+      const touch = await load(api, vp, `gfx=${gfx}${gfx === 'full' ? '&wmdebug=1' : ''}`);
       await api.sleep(2500);
+      if (gfx === 'full') await api.until(`!!window.__m3 && window.__m3.stats().status === 'ready' && !window.__m3.busy()`, 60000);
+      await settled(api);
       const rest = await frames(api, 2000);
       ok(rest === 0, `${tag}: 9 frames of the map at rest: ${rest} in 2 s`);
       for (const world of ['&w=hubs', '&n=600&eps=8']) await islandRest(api, vp, gfx, world);

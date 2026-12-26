@@ -18,11 +18,31 @@ import { linesOf } from './wmLines';
 import { worldTags } from './wmTags';
 import type { Lines, World, WorldInput } from './wmTypes';
 
+/**
+ * 2026-12-26 — READ ONCE: the world of an input and its lines, for everybody who asks (the next step outside the map,
+ * `learnHere/towerStates.ts`, has read them before the map opens; with 600 towers that is most of the work before the first picture).
+ */
+const WORLDS = new WeakMap<WorldInput, World>();
+export function worldOnce(input: WorldInput): World {
+  let world = WORLDS.get(input);
+  if (world === undefined) { world = readWorld(input); WORLDS.set(input, world); }
+  return world;
+}
+const LINES = new WeakMap<World, Map<PlayMode, Lines>>();
+/** `input`: the one `world` was read from. The paths of this mode (`flowFitsMode`), each as the mode plays it. */
+export function linesOnce(world: World, input: WorldInput, mode: PlayMode): Lines {
+  let by = LINES.get(world);
+  if (by === undefined) { by = new Map(); LINES.set(world, by); }
+  let lines = by.get(mode);
+  if (lines === undefined) { lines = linesOf(world, input.flows.filter((f) => flowFitsMode(f, mode)), { mode }); by.set(mode, lines); }
+  return lines;
+}
+
 /** Die ganze Welt der Baza (vor jeder Teilwelt) — auch die Wahl einer Klasse braucht sie ganz. */
 export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly Card[]): { readonly input: WorldInput; readonly world: World } {
   const placeKinds = useMemo(() => placeKindsOf(view), [view]);
   const input = useMemo(() => worldInputOf(lib, cards, { placeKinds }), [lib, lib.revision, cards, placeKinds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const world = useMemo(() => readWorld(input), [input]);
+  const world = useMemo(() => worldOnce(input), [input]);
   return { input, world };
 }
 
@@ -43,12 +63,12 @@ export function shownInputOf(full: { readonly input: WorldInput; readonly world:
 export function useShownWorld(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, mode: PlayMode = 'self', inside: ReadonlySet<string> | null = null): { readonly input: WorldInput; readonly world: World; readonly lines: Lines } {
   const onlyKey = JSON.stringify(only);
   const input = useMemo(() => shownInputOf(full, only, inside), [full.input, full.world, onlyKey, inside]); // eslint-disable-line react-hooks/exhaustive-deps
-  const world = useMemo(() => (input === full.input ? full.world : readWorld(input)), [full.input, full.world, input]);
+  const world = useMemo(() => (input === full.input ? full.world : worldOnce(input)), [full.input, full.world, input]);
   /*
     2026-11-26 — DIE TÜRME SIND GEMEINSAM, DIE PFADE NICHT: dieselbe Welt (dieselben Türme an denselben Orten) — aber die Linien nur
     aus den Erzählungen dieses Modus (`flowFitsMode`), und jede Erzählung so, wie der Modus sie spielt (`linesOf` … mode).
   */
-  const lines = useMemo(() => linesOf(world, input.flows.filter((f) => flowFitsMode(f, mode)), { mode }), [world, input, mode]);
+  const lines = useMemo(() => linesOnce(world, input, mode), [world, input, mode]);
   return { input, world, lines };
 }
 

@@ -104,8 +104,8 @@ function LearnHome({ me, who, trail, part }: { me: Me; who: Who; trail: readonly
     return () => window.removeEventListener(BASES_CHANGED, again);
   }, []);
 
-  /* 2026-12-20 — das Programm der Weltkarte kommt zugleich mit der Baza, nicht erst nach ihr. */
-  useAhead(() => (trail[1] === 'swiat' ? [{ key: 'code:world', kind: 'code', when: 'next', run: () => import('./worldmap/WorldScreen') }] : []), [trail[1]]);
+  /* 2026-12-20 — das Programm der Weltkarte kommt zugleich mit der Baza, nicht erst nach ihr. 2026-12-26 — auch wenn die Adresse keine Seite nennt: die Welt ist die erste (`menu.ts`). */
+  useAhead(() => (trail[1] === 'swiat' || (part === 'learn' && trail[1] === undefined && trail[0] !== undefined && isUuid(trail[0])) ? [{ key: 'code:world', kind: 'code', when: 'next', run: () => import('./worldmap/WorldScreen') }] : []), [trail[0], trail[1]]);
 
   const chosen = trail[0] !== undefined && isUuid(trail[0]) ? trail[0] : null;
   const current = chosen === null ? null : bases?.find((one) => one.libraryId === chosen) ?? null;

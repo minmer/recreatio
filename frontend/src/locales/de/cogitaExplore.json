@@ -61,7 +61,7 @@
   "try": "Selbst antworten",
   "tryHide": "Versuch schliessen",
   "prompt": {
-    "head": "Ich habe die Wissensbasis „{base}“{handle} in Recreatio durchgesehen (Ansicht „Übersicht“). Verbessere sie nach den Hinweisen unten.",
+    "head": "Ich habe die Wissensbasis „{base}“{handle} in Recreatio durchgesehen (Ansicht „Durchsehen“). Verbessere sie nach den Hinweisen unten.",
     "handle": " (Handle: {handle})",
     "note": "Mein Hinweis zum Ganzen:",
     "items": "Stellen (bleibende Namen wie im Import):",

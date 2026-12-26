@@ -72,6 +72,7 @@ try {
     check('import: "owner" @name → the id of the episode in the same document', owner(plan, '@ls/q/iss-rakieta'), epId);
     check('import: an episode gets its authoring stamp (member count per linked group)', plan.docs.find((d) => d.kind === 'episode').data._authored.groups, { 'ls/sila': 3, 'ls/przyspieszenie': 2, 'ls/orbita': 3 });
     check('helpers: a vote without a correct answer is not graded; numbers with answers are', [M.hasCorrectAnswer({ form: 'one', options: ['a', 'b'] }), M.hasCorrectAnswer({ form: 'one', options: ['a', 'b'], correct: [0] }), M.hasCorrectAnswer({ form: 'number', answers: ['3'] }), M.hasCorrectAnswer({ form: 'flash' })], [false, true, true, false]);
+    check('helpers: "many" with an empty "correct" has a right answer (none of these, 2026-12-26); without "correct" it is a vote', [M.hasCorrectAnswer({ form: 'many', options: ['a', 'b'], correct: [] }), M.hasCorrectAnswer({ form: 'many', options: ['a', 'b'] }), M.hasCorrectAnswer({ form: 'one', options: ['a', 'b'], correct: [] })], [true, false, false]);
     check('helpers: package path from the lasting name and the type', M.mediaPackagePath('x1', { _ref: 'kurs/m/start', mime: 'audio/mpeg' }), 'media/kurs-m-start.mp3');
   }
 

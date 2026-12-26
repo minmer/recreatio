@@ -1,4 +1,8 @@
 {
+  "withTeacher": {
+    "sign": "mit Lehrkraft",
+    "only": "Diese Geschichte wird gemeinsam mit einer Lehrkraft erzählt."
+  },
   "listHint": "Geschichten, Podcasts und Filme, die durch mehrere Themen führen. Prüfungen unterwegs sind Angebote; deine Antworten zählen für die Themen.",
   "add": "Neue Episode",
   "newName": "Neue Episode",

@@ -462,6 +462,12 @@ try {
     assert.equal(M.answeredIn(tally), 3);
     const many = { ...card('m'), answer: { form: 'many', options: ['a', 'b', 'c'], correct: [0, 2] } };
     assert.deepEqual(M.optionCounts(many, tally), [2, 1, 2]);
+    /* 2026-12-26 — „none of these": counted beside the options, right only where none is right; null for every other form. */
+    const withNone = M.tallyOf([{ given: [-1] }, { given: [-1] }, { given: [1] }]);
+    assert.deepEqual(M.noneShare(many, withNone), { right: false, count: 2 });
+    assert.deepEqual(M.optionCounts(many, withNone), [0, 1, 0]);
+    assert.deepEqual(M.noneShare({ ...many, answer: { ...many.answer, correct: [] } }, withNone), { right: true, count: 2 });
+    assert.equal(M.noneShare(card('n1'), withNone), null);
     const tf = { ...card('t'), answer: { form: 'truefalse', value: false } };
     assert.deepEqual(M.optionCounts(tf, M.tallyOf([{ given: true }, { given: false }, { given: false }])), [1, 2]);
     assert.ok(M.rightOption(tf, 1) && !M.rightOption(tf, 0));

@@ -22,9 +22,6 @@
       "many": "{count} wież blaknie",
       "other": "{count} wieży blaknie"
     },
-    "check": "Sprawdź region",
-    "checkTitle": "Sprawdzenie: {name}",
-    "checkNone": "Sprawdzenie regionu wymaga konta ucznia (zaloguj się).",
     "review": "Odśwież blednące",
     "reviewTitle": "Powtórka: {name}",
     "reviewNone": "Nic tu nie blaknie.",
@@ -61,7 +58,7 @@
     "choose": "Wybierz",
     "map": "Mapa",
     "stage": "Etap",
-    "stories": "Odcinki",
+    "stories": "Opowieści",
     "lesson": "Lekcje",
     "says": {
       "map": "Czego wymaga każda wieża w regionie i przejścia do sąsiadów",
@@ -189,14 +186,14 @@
     "routes": "Przez region biegnie {list}.",
     "stage": "{pct}% z niego należy do wybranego etapu.",
     "actReview": "Odśwież blednące",
-    "actCheck": "Sprawdź region",
     "actEnter": "Wejdź",
     "ready": {
       "one": "Przy {count} wieży można podjąć wyzwanie.",
       "few": "Przy {count} wieżach można podjąć wyzwanie.",
       "many": "Przy {count} wieżach można podjąć wyzwanie.",
       "other": "Przy {count} wieżach można podjąć wyzwanie."
-    }
+    },
+    "actConquer": "Zdobądź cały region"
   },
   "route": {
     "play": "Zagraj sam",
@@ -438,7 +435,8 @@
     "region": "Tutaj: coś dla ciebie",
     "lab": "Tutaj: coś do odkrycia",
     "story": "Tutaj: opowieść dla ciebie",
-    "way": "Tutaj: twoja droga dalej"
+    "way": "Tutaj: twoja droga dalej",
+    "resumePath": "Tutaj: idź dalej tą drogą"
   },
   "find": {
     "open": "Szukaj na mapie",
@@ -492,6 +490,17 @@
       "few": "jeszcze {count}",
       "many": "jeszcze {count}",
       "other": "jeszcze {count}"
-    }
+    },
+    "conquerWorld": "Zdobądź cały świat",
+    "conquerWorldSub": "jego strażnicy przychodzą grupami"
+  },
+  "know": {
+    "firm": "pewne: {count}",
+    "due": "do powtórki: {count}",
+    "unknown": "nieznane: {count}",
+    "levels": "Poziomy:",
+    "held": "{pct}% ✓",
+    "open": "{pct}% – jeszcze nie",
+    "sameFact": "Pytań: {count}, kropek: {dots} – pytania o to samo mają wspólną kropkę."
   }
 }

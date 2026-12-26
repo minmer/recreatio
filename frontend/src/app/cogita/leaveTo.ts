@@ -9,6 +9,17 @@
 
 let leaving = false;
 
+/**
+ * 2026-12-26 — A STEP INSIDE THE SAME PLACE that has an address of its own (a task of a laboratory, `arkusze/<id>/zadania/<task>`): a new
+ * entry of the history that keeps the place's own step. A plain change of the address would look like Back to the stage, and the learner
+ * would stand on the map instead of in the task.
+ */
+export function stepInside(hash: string): void {
+  if (window.location.hash === hash) return;
+  window.history.pushState(window.history.state, '', hash);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
 export function leaveTo(back: string, expect?: string): void {
   if (leaving) return;
   const from = (window.history.state as { cgFrom?: unknown } | null)?.cgFrom;

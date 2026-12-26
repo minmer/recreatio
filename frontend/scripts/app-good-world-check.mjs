@@ -7,6 +7,8 @@
  *       genau zählt; was eine Änderung (3 → 2, 0 → 2, 2 → 0) für die Lernenden heisst — in der Vorschau des Imports;
  *   I8  jede Zeichnung und jeder Zaun der Propozycje in guide-visuals §9 geht durch die Leser der App: nichts fällt weg,
  *       keine unbekannten Schlüssel oder Farben, kein Ausdruck ohne Sinn, ein Opis słowami = "alt";
+ *   I1b (2026-12-26, der neue Leitfaden) jeder Code, jeder Schlüssel, jedes Format, jedes Werkzeug und jeder Abschnitt, den der
+ *       Leitfaden nennt, gibt es wirklich — im Code, in den Formaten und im MCP; was er „nicht mehr“ nennt, lehrt keiner mehr;
  *   I9  ein Schritt "explore" mit nur "done", nur "next" oder beiden; Übergänge ohne "id" bleiben; Hinweis ≤ 100, Name ≤ 32.
  *
  *   node scripts/app-good-world-check.mjs
@@ -14,7 +16,7 @@
 import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
 import { build } from 'esbuild';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,24 +65,73 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
   const good = all.formats.find((f) => f.id === 'guide-good-world');
   const file = await text('../templates/cogita/dobry-swiat-AI.md');
   check('I1: guide-good-world is the first guide for AI', guides[0]?.id, 'guide-good-world');
-  const sections = ['1.0 How to use this guide', '1.0a Ask the owner first', '1.1 What a good world does', '1.2 Building blocks', '1.3 Towers', '1.4 Questions', '1.5 Slides and text', '1.6 Paths and branching', '1.7 Self-study and teaching: shared towers, two kinds of paths', '1.8 Map, tags and world size', '1.9 Process', '1.10 Improving a world', '1.11 Working with subagents', '1.12 Integrity and communication', '1.13 Checklist', '1.14 What the current worlds show (6 December 2026)'];
-  check('I1: the guide carries every section of Part 1 in order, served whole (parts joined = the file)', [sections.every((s) => file.includes(`## ${s}\n`)), sections.map((s) => file.indexOf(`## ${s}\n`)).every((at, i, list) => i === 0 || at > list[i - 1]), good.parts.join('\n\n').replace(/\s+/g, ' ').trim() === file.trimEnd().replace(/\s+/g, ' ').trim()], [true, true, true]);
-  truth('I1: verbatim key sentences of Part 1 (towers, levels, explanation forms, prediction, opening, help after a mistake, intake, import check)', [
-    'About 4–8 minutes of learning. **A conquest run should ask 8–12 units; more is tiring.**',
-    'Level 2: at least 90 %, where each may be wrong once and then right the next time (`"attempts": "one"`).',
-    'Offer another explanation **where a difficulty appears**, after a wrong answer: `wrong:<tag>` → a `choice` with `of` and `hint`, whose branches are help steps (`remedial: true`) that rejoin.',
-    'In a teaching path the step is marked `"predict": true` (I3)',
-    '**Start with the thing itself.**',
+  const sections = ['1.0 How to use this guide', '1.0a Ask the owner first', '1.0b What no longer holds (26 December 2026)', '1.1 What a good world does', '1.2 Building blocks',
+    '1.2a A world is many-dimensional, not a text', '1.2b Four structures and their boundaries', '1.3 Towers', '1.4 Questions', '1.5 Slides and text', '1.6 Paths and branching',
+    '1.7 Self-study and teaching: one story, alone or with a teacher', '1.7a Stories and laboratories', '1.8 Map, tags and world size',
+    '1.8a The world model: one measure, the Guardians of Knowledge, ranks, laboratories, helpers (26 December 2026)', '1.8b Several worlds side by side (the owner, 26 December 2026)',
+    '1.9 Process', '1.10 Improving a world', '1.11 Working with subagents', '1.12 Integrity and communication', '1.13 Checklist', '1.13a Quality marks and how to recognise them',
+    '1.14 What the current worlds show (25 December 2026)', '1.15 Leftovers: possible, but not built any more (25 December 2026)', 'Key to the item numbers (added for agents)'];
+  check('I1: the guide carries every section in order and no other, served whole (parts joined = the file)', [
+    [...file.matchAll(/^## (.+)$/gm)].map((m) => m[1]), good.parts.join('\n\n').replace(/\s+/g, ' ').trim() === file.trimEnd().replace(/\s+/g, ' ').trim()
+  ], [sections, true]);
+  const sentences = [
+    /* 1.0a, 1.2b, 1.3 — zuerst fragen, vier Strukturen, ein Maß */
+    'Before planning, ask the owner **in one short message, in his language**',
+    'Every structure has exactly one task.',
+    'A tower has **8–12 question groups**',
+    'A group is **known** from 10 % on.',
+    "Answers on the tower's **own path** never win it",
+    'Two in every new world, in `levelsSetup`: 75 % of the groups (`"attempts": "any"`) and 90 % (`"attempts": "one"`), with `openAt: 1`.',
+    /* 1.6 — Pfade: Anfang, Wahl, Hilfe, Ende */
+    'A path starts with the thing itself',
+    '**Choices — wherever they really give something,** also at the very beginning.',
     '**No closing block, no summary quiz, no `review` step, no question asked again**',
     '**Every wrong answer leads to a slide that explains,**',
-    'Before planning, ask the owner **in one short message, in his language**',
+    '`wrong:<tag>` → a `choice` with `of` and `hint`, whose branches are help steps (`remedial: true`) that rejoin.',
+    /* 1.7, 1.7a — die Stunde ist eine Geschichte mit Lehrkraft; Labore */
+    'A lesson is therefore **a story played with a teacher**',
+    'In the lesson the step is marked `"predict": true` (I3)',
     'Separate question entries with `"use": "lesson"` and **without `about`**',
+    '**Only the tools the open tasks need**',
+    '**Help is always there.**',
+    /* 1.8, 1.8a — Arena statt Einstufung, Warnung und Fall */
+    'There is no placement test any more (`explore`, "Sprawdź, ile już umiesz").',
+    '**all groups of a won tower below 30 %**, or the tower would fall within a day: it **warns**',
+    '**all groups below 10 %**: the tower **falls**',
+    'On **every** tower stands its Guardian',
     'Send the finished file through the MCP import check (I12).'
-  ].every((s) => file.includes(s)));
+  ];
+  check('I1: verbatim key sentences (four structures, one measure, paths, lessons, laboratories, arena, Guardians, import check) — none is missing', sentences.filter((x) => !file.includes(x)), []);
+
+  /* 2026-12-26 — was der Leitfaden NENNT, gibt es: Codes der Prüfungen, Schlüssel, Formate, Werkzeuge, Abschnitte. */
+  const walk = async (dir) => (await Promise.all((await readdir(dir, { withFileTypes: true })).map((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`])))).flat();
+  const code = (await Promise.all((await walk('src/app/cogita')).filter((p) => /\.tsx?$/.test(p)).map(text))).join('\n');
+  const mcp = (await Promise.all((await readdir('../backend/Api/Library')).filter((n) => /^AiMcp.*\.cs$/.test(n)).map((n) => text(`../backend/Api/Library/${n}`)))).join('\n');
+  const FAMILIES = 'world|region|tower|question|path|line|fork|mistakeTag|story|layer|laboratory|workspace|helper|levels|tag|slide|paths|feedback|flow|preview';
+  /* Ein Code gilt als vorhanden, wenn er wörtlich in der App steht; die Prüfungen der Karte tragen ihn ohne „map.“ (ISSUE_CODES). */
+  const known = (name) => (name.startsWith('map.') ? code.includes(`'${name.slice(4)}'`) : code.includes(name));
+  const codesOf = (body) => [...new Set([...body.matchAll(new RegExp(`\`((?:${FAMILIES}|map)\\.[a-z][A-Za-z]*)\``, 'g'))].map((m) => m[1]))];
+  const named = codesOf(file);
+  check('I1b: every check code the guide names exists in the app (or is said to be an old name)', [named.length > 40, named.filter((c) => !known(c))], [true, []]);
+  const note = await text('../backend/Api/Library/AiMcp.WorldChecks.cs');
+  const noted = [...note.matchAll(new RegExp(`\\b(${FAMILIES}|map)\\.\\* \\(([a-zA-Z, ]+)\\)`, 'g'))].flatMap((m) => m[2].split(',').map((c) => `${m[1]}.${c.trim()}`));
+  check('I1b: every check code the note of get_world_checks names exists in the app', [noted.length > 30, [...new Set(noted)].filter((c) => !known(c))], [true, []]);
+  const formatIds = new Set(all.formats.map((f) => f.id));
+  check('I1b: every guide-… and example-… the guide names is served', [...new Set(file.match(/\b(?:guide|example)-[a-z][a-z-]*[a-z]/g))].filter((id) => !formatIds.has(id)), []);
+  const tools = [...new Set([...file.matchAll(/\b((?:get|check|read|search|export|list|start)_[a-z_]+)\b/g)].map((m) => m[1]))];
+  check('I1b: every MCP tool the guide names exists on the server', [tools.length >= 10, tools.filter((name) => !mcp.includes(`"${name}"`))], [true, []]);
+  const keysNamed = [...new Set([...file.matchAll(/`"([A-Za-z]+)"(?::|`)/g)].map((m) => m[1]))];
+  const others = all.formats.filter((f) => f.id !== 'guide-good-world').map((f) => f.parts.join('\n')).join('\n');
+  check('I1b: every key the guide writes as "key" is described in a format the server gives', [keysNamed.length > 40, keysNamed.filter((k) => !others.includes(`"${k}"`) && !others.includes(`\\"${k}\\"`))], [true, []]);
+  const headings = new Set([...file.matchAll(/^## (1\.\d+[a-z]?) /gm)].map((m) => m[1]));
+  const refs = [...new Set([...file.matchAll(/\((?:[^()]*?[ ,])?(1\.\d+[a-z]?)(?=[,)–;: ])/g)].map((m) => m[1]))];
+  check('I1b: every section the guide points at exists', [refs.length > 8, refs.filter((r) => !headings.has(r))], [true, []]);
+
   const first = (id) => all.formats.find((f) => f.id === id)?.parts[0] ?? '';
   check('I1: the stories, world map and schemes guides link it at their start', ['guide-stories', 'guide-world-map', 'guide-schemes'].map((id) => first(id).slice(0, 1500).includes('guide-good-world')), [true, true, true]);
   const instructions = await text('../backend/Api/Library/AiMcp.cs');
   truth('I1: the MCP instructions say to read guide-good-world before building or improving a world', instructions.includes('Before building or improving a knowledge world, read guide-good-world'));
+  check('I1: the MCP instructions name the four structures and the one measure', ['FOUR STRUCTURES', 'TOWERS hold the knowledge', 'PATHS explain', 'LABORATORIES let the learner solve', 'STORIES tell through several towers', 'ONE MEASURE'].filter((x) => !instructions.includes(x)), []);
   const world = all.formats.find((f) => f.id === 'guide-world-map');
   check('I1: the world map guide comes in parts that fit one answer', world.parts.length > 0 && world.parts.every((p) => p.length <= PART_LIMIT), true);
   const stories = all.formats.find((f) => f.id === 'guide-stories').parts.join('\n');

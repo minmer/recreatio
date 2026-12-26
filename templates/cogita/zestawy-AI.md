@@ -1,6 +1,6 @@
 # The guide: kits and laboratories — how to write a kit, a scene, a lab task
 
-*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, texts, programs, anything with parts — and the workbench they lie on. State: 23 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them, which tools he has and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
+*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, texts, programs, anything with parts — and the workbench they lie on. State: 23 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them, which tools he has and how it is judged. 26 December 2026: only the tools the open tasks need, no last task `"alone"`. Every complete example below is run by the app's own checks — copy it and change it.*
 
 ## 1. The idea
 
@@ -374,7 +374,7 @@ The text is laid on the workbench like a circuit: it stays for the whole workshe
 {"ref": "@school/text", "name": "Reading a poem", "about": "Colour, link and stack the lines of a short text.", "kind": "text", "unit": "word", "split": true,
  "categories": [{"id": "deed", "label": "What is done", "color": "accent", "letter": "D", "line": "solid"},
                 {"id": "quote", "label": "Taken from elsewhere", "color": "info", "letter": "Q", "line": "double"}],
- "linkKinds": [{"id": "source", "label": "taken from", "color": "info", "noShared": "An allusion? Say why."}, {"id": "mirror", "label": "mirrors", "color": "accent"}],
+ "linkKinds": [{"id": "source", "label": "taken from", "color": "info", "noShared": "An allusion? Say why."}, {"id": "mirror", "label": "mirrors", "color": "accent", "mutual": true}],
  "ruleLayers": [{"id": "repeat", "rule": "sameForm", "min": 2, "show": "underline", "label": "Repeated words"},
                 {"id": "shared", "rule": "sharedWordsAcrossLink", "of": "source", "show": "mixColor", "label": "Shared words"},
                 {"id": "omitted", "rule": "unlinkedWordsInTarget", "of": "source", "show": "strike", "label": "Left out"}],
@@ -387,7 +387,7 @@ The text is laid on the workbench like a circuit: it stays for the whole workshe
 | `unit` | what one tap takes: `word` or the whole `verse` (a block of the text with its place) |
 | `split` | may the learner cut segments (default yes); a new colour over an old one then cuts it back |
 | `categories` | what one may colour with. `color` a colour of the app (`accent`, `info`, `warn`, `danger`, `ok`), `letter` the badge, `line` the line under the words (`solid`, `double`, `dotted`, `dashed`, `wavy`): never colour alone. At most 12 — three are better. A category is a group the author prepared; groups the learner makes and names himself come from a `marks` kit (13.4) |
-| `linkKinds` | connections between two segments, also of two texts; each gets a number shown on both sides. `noShared`: what a link says that shares no word — it is **flagged, not refused**; a note on a side answers it |
+| `linkKinds` | connections between two segments, also of two texts; each gets a number shown on both sides, its line runs in the margin beside the texts. **An arrow points at the place that carries** (what the other one rests on, is taken from): between two texts always the place in the text that stands later in `"texts"` — so list the text that takes something up first, the text it rests on after it; in one text the place touched second. The label reads that way: "taken from", "answers", "rests on". `"mutual": true`: the link joins equals ("mirrors", "is like") and has no arrow; so does the `pairLink` of a structure (unless it says `"mutual": false`). `noShared`: what a link says that shares no word — it is **flagged, not refused**; a note on a side answers it |
 | `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare words; with a dictionary (`forms`, below) the forms of one word count as one. `"by": "form"`: this layer compares as written all the same. The three are presets of one language: a layer may give `"words": "<expression over a word>"` instead of `rule` — `"it.repeats >= 3"`, `"any(it.links, it.kind == 'source' && it.shared)"`. A word has `text loc n word form lemma repeats repeatsWritten groups group marks links` (each link `id kind n side shared sharedWritten`) |
 | `overlap` | `true`: pieces of different groups may lie over each other; without it a new piece cuts the others back |
 | `options` | what is offered on a touched thing of the text, by tool name: `{"mark": ["give", "noteOn", "split", "remove"], "link": ["remove"], "word": ["markIn", "same", "noteOn"]}` (also `phrase`, `verse`; these are the defaults). A category or a link kind may carry its own `options` |
@@ -468,7 +468,7 @@ The frame that draws the kits of part 13 (`bench/ui/Workbench.tsx`, 2026-12-24) 
 - **One action per task.** "Put in the resistor" — not "put in the resistor, change the capacitor and read the period". The sentence of the task fits in two lines.
 - **Few parts, large places.** At most about twelve parts in sight, places at least 44 units apart in a scene 360 wide, terminals of neighbours not closer than 30. Draw upright or square; a scene twice as wide as high is small on a phone.
 - **A short box.** Three to six tiles with the values that matter; `offer` and `parts` unlock what this task needs.
-- **Few tools.** Five categories at most, each with the tools this laboratory needs; a category can wait for its task (`"from": "<task id>"`). An unusable tool stays visible and says why (`why`).
+- **Only the tools the open tasks need.** Never the whole standard toolbox: take away the categories no task uses, let the tools of a later task wait for it (`"from": "<task id>"`), five categories at most (13.3). Each tool says in one sentence what it does and what it is for. An unusable tool says why (`why`).
 - **Every line of the goal has a `label`** in the learner's words — without one the condition itself stands there. Two to four lines; they tick off one by one.
 - **Tap works everywhere a drag does**: a part from the box and then its place, port and then port, a colour and then words. Never write "drag" into a prompt; write "put", "connect", "colour".
 - **What the goal talks about must be in the picture** — not off the edge, not only in a slide.
@@ -494,7 +494,7 @@ Everything on the workbench that is not the material — what the learner can do
 - **Names**: a tool, a mark, a check, a statement is called `"<kit>#<id>"` — `"lab/reading#forms"`, `"bench-base#give"`. A bare id is looked for in its own kit, then in the kits that kit extends, then in any kit.
 - **The originals** come with the app: `bench-base` (tools `markIn`, `give`, `noteOn`, `notebook`, `remove`, `only`, `all`, `check`, `connect`, `open`, `calculator`; the mark `group`; categories Group · Connect · Beside · Note), `bench-text` (`find`, `same`, `split`; category Find), `bench-scene` (`insert`, `value`, `turn`, `toBox`, `renew`; category Parts), `bench-program` (`block`, `up`, `down`; category Blocks), `checks-base` (`every-place`, `both-ends`, `at-least`, `in-order`, `between-over-time`, `in-calculation`, `calculation-way`), `program-base` (`set`, `wait`, `until`, `repeat`, `always`, `if`, `otherwise`, `end`) and the key sets `basic`, `school`, `science`. A laboratory reads only the kits of its world: `{"take": "bench-text"}` copies an original into the world with `"basedOn"` (and what it names — `bench-text` brings `bench-base`), `{"take": "bench-text", "as": "@my/text"}` under another name; a kit the world already has is never doubled. When the app's original changes later, the import says what changed and takes nothing over by itself. Only a laboratory whose world has no bench kit at all (every one made before the workbench) still reads the originals directly.
 - **`"extend": "bench-base"`** changes the kit of the same kind it names: the same id → changed (the keys written; the others stay), a new id → added, `{"id": "connect", "remove": true}` → gone. A toolbox may also say `"order": ["find", "group", "note"]`. Circles and chains longer than eight are refused.
-- **Nearest wins**: the kits of the world → the laboratory → the worksheet → the task. A task never changes the toolbox: a tool is never taken away while one works.
+- **Nearest wins**: the kits of the world → the laboratory → the worksheet → the task. A task never changes the kit. The box shows what the open tasks need: a tool goes with its last open task, but never the one in the hand.
 - **A laboratory only narrows** the kits of its world: its scene may `limit` (values, parts, what is fixed, hidden, offered) and say in `extend` only `kind`, `label`, `about` and abilities taken away (`"can": {"turn": false}`). A kind written again, `rules`, `actions`, `unit` or `kernel` in a world that has bench kits are refused: the import names them and saves nothing.
 - **Numbers of taste** (`"defaults"`, in any kit, a laboratory, a worksheet or a task): `fit` 0.6, `slack` 2, `closeShare` 0.5, `groupsMax` 12, `trayMax` 0.4, `objectMin` 0.5, `objectMinCalc` 0.33, `optionsShown` 4, `boxMax` 0.45 (the one box), `measuresShown` 3, `dropWhenDone` true (a task done puts the tool away), `searchFrom` 12 (a search above the tools only above this many), `searchAllFrom` 25, `offerHelpAfter` 3, `help` `["place", "find", "hint", "show"]`, `colors`. A value outside its range is refused with a note.
 - **No layout**: keys such as `row`, `column`, `x`, `width`, `size`, `phone`, `layout` are refused in a kit (the material — drawings, texts, targets — is not concerned).
@@ -522,6 +522,7 @@ A tool is a short sentence of steps. The first works on a word of a text, the se
 | Key | Meaning |
 | --- | --- |
 | `id`, `label`, `icon` | the lasting name is `<kit>#<id>`; words in three languages |
+| `about` | one sentence, what the tool does and what it is for (en, de, pl), e.g. "Marks every form of this word at once, so that none is missed." It stands on the tile and in the message line when the tool is taken. Without it the app says a sentence after the tool's first step |
 | `on` | what it works on: places of a text (`word`, `phrase`, `verse`, `line`), kinds of parts (`resistor`; `part` = any), `mark`, `link`, `"*"` = anything; without `on` it works on the bench itself (Check, the notebook) |
 | `with` | the second thing, when it needs one (`connect`: two places) |
 | `when`, `why` | a condition over `a` (and `b`); while it does not hold the tool stays visible and says `why` |
@@ -563,8 +564,9 @@ This toolbox keeps `bench-text`'s five categories (Find · Group · Connect · B
 
 - **Categories → groups → tools**: at most five categories and three levels; a sixth category or a fourth level is refused. A category or a group lists its entries under `"nodes"`: a tool by name (`"forms"`, `{"tool": "bench-base#check"}`), a group `{"id", "label", "icon", "nodes"}`, a heading `{"heading": "…"}` (a box of more than twelve entries needs headings), `{"each": "groups"}` (or `"linkKinds"`, `"layers"`, `"stock"`: one entry per group, link kind, layer, stock item), `{"new": "<mark>"}` ("+ New group" of that kind of mark). A group with only one tool is named.
 - Write `"nodes"`, as the originals do: `"tools"` is read too, but a category that changes one of the kit it extends would keep the original's `"nodes"` over it.
-- `"from": "<task id>"` on a category or a group: it appears from the furthest task that is open or done on, then stays.
+- `"from": "<task id>"` on a category or a group: it is there while an open task stands at it or after it and needs it. Write it on everything only a later task needs.
 - The toolbox is chosen by the laboratory or the worksheet (`"toolbox": "<kit>"`, or written there); else the first kit the bench names that has one. Without any, the import says so.
+- **Choose, never take over.** `bench-text` and `bench-base` hold tools for many tasks and levels. A laboratory writes its own small toolbox on top and takes away what none of its tasks uses — part 15 does it with `{"extend": "bench-text", "categories": [{"id": "connect", "remove": true}, …]}`; a shorter `"nodes"` list does the same inside a category.
 
 ### 13.4 Marks, and what is offered on a touched thing
 
@@ -648,7 +650,7 @@ A `lab` kit holds a method — its tasks, toolbox, kits, defaults and help — w
 
 - `"params"`: `[{"name", "type", "default"}]`. `type`: a thing laid on the bench — `"text"`, `"scene"`, `"program"` (`{"label", "drawing"}`) — or `"targets"` (one target of 13.5), `"value"`, `"number"`, `"words"`, `"list"`.
 - In the lab's words `{main.label}` puts in a value of the material (dotted paths).
-- `"tasks"` (or `"phases"`) keep the lab's ids: progress is kept by them, so a new version of the lab loses nobody's work. Every task needs an `id`, and no two share one. `"lay": ["main"]` says what lies on the bench; `"alone": true` is the last task, on an empty bench, with only the first step of help.
+- `"tasks"` (or `"phases"`) keep the lab's ids: progress is kept by them, so a new version of the lab loses nobody's work. Every task needs an `id`, and no two share one. `"lay": ["main"]` says what lies on the bench. Help is there in every task, and the learner may do every task again on an empty bench for a higher level (`guide-workspaces` 18.5) — you write nothing for it; `"alone": true` is still read, not built any more.
 - Written out, a worksheet that uses a lab is the lab's tasks with the material put in, a bench with the objects of the params, the lab's kits and toolbox, the targets and `"basedOn": {"lab", "version"}`; the worksheet's own keys win.
 - The import check refuses an unknown lab and a kit that is not a lab, and warns about a missing, an unknown or a wrongly sorted parameter; the import dialog writes every such worksheet out and tries its tools on its own objects, and the worksheet screen and the world map write it out the same way with the kits of the base (so the map places the laboratory by the towers of its written-out tasks).
 
@@ -709,7 +711,7 @@ It judges the name the learner chose, not what the group covers: "the boy" fails
 
 ## 15. One method, two texts
 
-The method `@demo/deeds` is written once — two tasks, the check `every-place`, the toolbox of `bench-text` — with two open places: `main` (a text) and `deeds` (one target). Two worksheets fill them with two short texts. Nothing else is needed: copy it, change the texts and the places, and the import check and the import dialog say whether it holds.
+The method `@demo/deeds` is written once — two tasks, the check `every-place`, a small toolbox made from `bench-text` (Find and Group; nobody connects, compares or notes here) — with three open places: `main` (a text), `deeds` and `others` (one target each). Two worksheets fill them with two short texts. Nothing else is needed: copy it, change the texts and the places, and the import check and the import dialog say whether it holds.
 
 ```json course
 {"format": "recreatio.cogita.course", "version": 1, "name": "One method, two texts",
@@ -718,17 +720,18 @@ The method `@demo/deeds` is written once — two tasks, the check `every-place`,
   {"take": "checks-base"},
   {"ref": "@demo/deeds", "kind": "lab", "version": 1,
    "name": {"en": "What does the main person do?", "de": "Was tut die Hauptperson?", "pl": "Co robi główna postać?"},
-   "toolbox": "bench-text", "kits": ["bench-text"],
-   "params": [{"name": "main", "type": "text"}, {"name": "deeds", "type": "targets"}],
+   "toolbox": {"extend": "bench-text", "categories": [{"id": "connect", "remove": true}, {"id": "beside", "remove": true}, {"id": "note", "remove": true}]},
+   "kits": ["bench-text"],
+   "params": [{"name": "main", "type": "text"}, {"name": "deeds", "type": "targets"}, {"name": "others", "type": "targets"}],
    "tasks": [
     {"id": "deeds", "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
      "text": {"en": "{main.label}: who is the main person? Make one group and mark every place where this person acts.",
               "de": "{main.label}: Wer ist die Hauptperson? Mach eine Gruppe und markiere jede Stelle, an der diese Person handelt.",
               "pl": "{main.label}: kto jest główną postacią? Utwórz jedną grupę i zaznacz każde miejsce, w którym ta postać działa."}},
-    {"id": "alone", "alone": true, "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
-     "text": {"en": "{main.label}, once more on your own: mark every deed of the main person.",
-              "de": "{main.label}, noch einmal allein: markiere jede Tat der Hauptperson.",
-              "pl": "{main.label}, jeszcze raz samodzielnie: zaznacz każdy czyn głównej postaci."}}]}],
+    {"id": "others", "needs": ["deeds"], "lay": ["main"], "check": {"use": "every-place", "params": {"of": "others"}},
+     "text": {"en": "{main.label}: who else does something? Make a second group and mark what they do.",
+              "de": "{main.label}: Wer tut noch etwas? Mach eine zweite Gruppe und markiere, was diese anderen tun.",
+              "pl": "{main.label}: kto jeszcze coś robi? Utwórz drugą grupę i zaznacz, co robią ci inni."}}]}],
  "worksheets": [
   {"ref": "@demo/ark/bakery", "name": "The bakery", "use": "@demo/deeds",
    "params": {
@@ -738,7 +741,8 @@ The method `@demo/deeds` is written once — two tasks, the check `every-place`,
     "deeds": {"label": "What the baker does", "places": [
      {"id": "oven", "text": "p", "loc": "1", "words": [4, 7]},
      {"id": "bread", "text": "p", "loc": "2", "words": [2, 8]}],
-     "not": [{"id": "cat", "text": "p", "loc": "2", "words": [9, 12], "why": "The cat only watches."}]}}},
+     "not": [{"id": "cat", "text": "p", "loc": "2", "words": [9, 12], "why": "The cat only watches."}]},
+    "others": {"label": "What the cat does", "places": [{"id": "watch", "text": "p", "loc": "2", "words": [10, 12]}]}}},
   {"ref": "@demo/ark/harbour", "name": "The harbour", "use": "@demo/deeds",
    "params": {
     "main": {"label": "The harbour", "drawing": {"size": [360, 360], "elements": [{"type": "world"}], "world": {"texts": [{"id": "p", "loc": "1-2", "label": "The harbour", "verses": [
@@ -747,11 +751,12 @@ The method `@demo/deeds` is written once — two tasks, the check `every-place`,
     "deeds": {"label": "What the pilot does", "places": [
      {"id": "ship", "text": "p", "loc": "1", "words": [4, 10]},
      {"id": "rope", "text": "p", "loc": "2", "words": [2, 5]}],
-     "not": [{"id": "boys", "text": "p", "loc": "2", "words": [6, 11], "why": "The boys only count."}]}}}]
+     "not": [{"id": "boys", "text": "p", "loc": "2", "words": [6, 11], "why": "The boys only count."}]},
+    "others": {"label": "What the boys do", "places": [{"id": "count", "text": "p", "loc": "2", "words": [7, 11]}]}}}]
 }
 ```
 
-- Each worksheet is eight lines of material; a third text is a third worksheet.
-- Written out, the bakery is the two tasks with "The bakery" put in, the text on the bench, the target `deeds` with its places and its `not`, and `basedOn` with the lab and its version.
-- Version 2 of the method (a third task, a better toolbox) reaches both worksheets at once; the task ids `deeds` and `alone` stay, so nobody loses what was done.
+- Each worksheet is nine lines of material; a third text is a third worksheet.
+- Written out, the bakery is the two tasks with "The bakery" put in, the text on the bench, the targets `deeds` (with its places and its `not`) and `others`, and `basedOn` with the lab and its version.
+- Version 2 of the method (a third task, a better toolbox) reaches both worksheets at once; the task ids `deeds` and `others` stay, so nobody loses what was done.
 - The places are chosen like part 14: the shortest stretch that says each deed, and the watcher as a `not` longer than the slack.

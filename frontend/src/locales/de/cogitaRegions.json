@@ -20,9 +20,6 @@
       "one": "{count} Turm verblasst",
       "other": "{count} Türme verblassen"
     },
-    "check": "Region prüfen",
-    "checkTitle": "Prüfen: {name}",
-    "checkNone": "Zum Prüfen braucht es eine lernende Person (anmelden).",
     "review": "Verblasstes auffrischen",
     "reviewTitle": "Wiederholen: {name}",
     "reviewNone": "Hier verblasst nichts.",
@@ -59,7 +56,7 @@
     "choose": "Wählen",
     "map": "Karte",
     "stage": "Etappe",
-    "stories": "Folgen",
+    "stories": "Geschichten",
     "lesson": "Unterricht",
     "says": {
       "map": "Was jeder Turm braucht, in der Region, und die Übergänge zu den Nachbarn",
@@ -183,12 +180,12 @@
     "routes": "Durch die Region führt {list}.",
     "stage": "{pct} % davon gehören zur gewählten Etappe.",
     "actReview": "Verblassendes auffrischen",
-    "actCheck": "Region prüfen",
     "actEnter": "Hineingehen",
     "ready": {
       "one": "{count} Turm ist bereit zum Herausfordern.",
       "other": "{count} Türme sind bereit zum Herausfordern."
-    }
+    },
+    "actConquer": "Die ganze Region erobern"
   },
   "route": {
     "play": "Allein spielen",
@@ -396,7 +393,8 @@
     "region": "Hier: etwas für dich",
     "lab": "Hier: etwas zu entdecken",
     "story": "Hier: eine Geschichte für dich",
-    "way": "Hier: dein Weg geht weiter"
+    "way": "Hier: dein Weg geht weiter",
+    "resumePath": "Hier: den Weg fortsetzen"
   },
   "find": {
     "open": "Auf der Karte suchen",
@@ -444,6 +442,17 @@
     "rest": {
       "one": "noch {count}",
       "other": "noch {count}"
-    }
+    },
+    "conquerWorld": "Die ganze Welt erobern",
+    "conquerWorldSub": "ihre Wächter kommen in Gruppen"
+  },
+  "know": {
+    "firm": "{count} sicher",
+    "due": "{count} zu wiederholen",
+    "unknown": "{count} nicht gewusst",
+    "levels": "Stufen:",
+    "held": "{pct} % ✓",
+    "open": "{pct} % – noch nicht",
+    "sameFact": "{count} Fragen, {dots} Punkte: Fragen nach derselben Sache teilen sich einen Punkt."
   }
 }

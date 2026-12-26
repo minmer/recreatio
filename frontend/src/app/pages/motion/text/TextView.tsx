@@ -33,8 +33,13 @@
  * - every place inside a text is measured in ITS SCROLLER (`frameOf`: the sheet's body, or the view), so a drag, a handle and the
  *   scrolling at an edge work in a sheet as in the view; what a sheet has no more to scroll goes on to the table;
  * - a link inside one text is drawn in its sheet and scrolls with it; a link between two sheets runs in the strip between the columns
- *   (`routeAcross`) and ends at the sheet's edge while its words are folded away or scrolled out; sheets with a column between them
+ *   (`layAcross`) and ends at the sheet's edge while its words are folded away or scrolled out; sheets with a column between them
  *   keep the link's number.
+ *
+ * 2026-12-26 (owner: "arrows between texts must not run across the text and must show clearly what rests on what") — A LINK STANDS
+ * BESIDE THE TEXT (`textLines.ts`): its passages underlined, its small number under each of them and beside each in the margin, all in
+ * one colour; the line only in the margin or the strip. An arrow points at the passage that carries (`TextRun.carrier`), the end that
+ * rests on it is round. The link that is chosen stands out, the others go back; a tap on its line or on any of its numbers chooses it.
  */
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -48,7 +53,7 @@ import { TextSection, type PieceLook, type TextCut, type WordRange } from './Tex
 import { besideOf, besidePieces, otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextAt, type TextHost } from './textBench';
 import { classify, GESTURE, pinchFactor, pinchStep, slopOf, type Gesture, type PathPoint } from './textGestures';
 import { boxOfWord, edgeSpeed, lineBoxesOf, wordAtPoint, type TextLineBox, type WordBox, type WordHit } from './textHit';
-import { distanceTo, linesOf, routeAcross, routeLinks, type AcrossEnd, type LineBox, type LinkRoute, type LinkToDraw } from './textLines';
+import { distanceTo, layAcross, layInside, linesOf, sidesOf, type AcrossEnd, type AcrossLink, type EndLook, type LineBox, type LinkBadge, type LinkMark, type LinkOut, type LinkRoute, type LinkToDraw } from './textLines';
 import { TextSheet } from './TextSheet';
 import { arranged, clampScale, columnsFor, laid, limitOf, moved, nextSize, sizeOf, ZOOM, type SheetSize, type SheetWay } from './textTable';
 import { groupTone, ownColours, shortLoc, toneOf } from './textWords';
@@ -71,7 +76,7 @@ type Start =
   | { readonly on: 'h'; readonly t: string; readonly w: number; readonly seg: string | null; readonly end: 'a' | 'b' }
   | { readonly on: 'cut'; readonly kind: 'split' | 'join'; readonly before: number; readonly seg: string; readonly other?: string }
   | { readonly on: 'num'; readonly link: string; readonly from: string }
-  | { readonly on: 'line'; readonly link: string }
+  | { readonly on: 'line'; readonly link: string; /** On one of its numbers: this link, whatever line lies nearer. */ readonly sure: boolean }
   | { readonly on: 'loc'; readonly t: string; readonly vi: number }
   | { readonly on: 'none' };
 
@@ -106,6 +111,11 @@ interface Hold { readonly el: HTMLElement; readonly dy: number }
 interface Carry { readonly id: string; readonly col: number; readonly index: number }
 /** A link as drawn: over the table ('') or in the sheet of a text. */
 interface Drawn { readonly on: string; readonly route: LinkRoute }
+/** A passage of a link as marked, in what scrolls its text. */
+interface Marked { readonly on: string; readonly mark: LinkMark }
+/** What the links look like now. */
+interface Drawing { readonly routes: readonly Drawn[]; readonly marks: readonly Marked[] }
+const NO_LINKS: Drawing = { routes: [], marks: [] };
 
 /** The zoom a pinch or a key asks for (the bench keeps it; `onZoom` where the bench gives it, else this view keeps it). */
 type ZoomLevel = 0 | 1 | 2;
@@ -136,7 +146,7 @@ function startOf(target: EventTarget | null): Start {
   const w = el?.closest<HTMLElement>('[data-w]');
   if (h != null && w != null) return { on: 'h', t, w: Number(w.dataset.w), seg: h.dataset.hseg ?? null, end: h.dataset.h === 'a' ? 'a' : 'b' };
   const line = el?.closest<Element>('[data-line]');
-  if (line != null) return { on: 'line', link: line.getAttribute('data-line') ?? '' };
+  if (line != null) return { on: 'line', link: line.getAttribute('data-line') ?? '', sure: line.hasAttribute('data-line-sure') };
   const num = el?.closest<HTMLElement>('[data-link]');
   if (num != null) return { on: 'num', link: num.dataset.link!, from: num.dataset.from ?? '' };
   const loc = el?.closest<HTMLElement>('[data-vn]');
@@ -283,7 +293,7 @@ export function TextView(props: Props) {
     return theirs === undefined ? null : look(theirs);
   };
 
-  /* -- links: chosen, pale, drawn as lines from word to word (SCREEN §8) -------------------------------------------------------- */
+  /* -- links: chosen, pale, drawn beside the text (`textLines.ts`) --------------------------------------------------------------- */
   const linkIdOf = (a: Address): string | null => { if (!host.ownsAddress(a)) return null; const x = readTextAt(a.at); return x?.kind === 'link' ? x.link : null; };
   const pickedLinks = new Set(selected.flatMap((a) => { const id = linkIdOf(a); return id === null ? [] : [id]; }));
   const paleLinks = new Set((view.pale?.links ?? []).flatMap((a) => { const id = linkIdOf(a); return id === null ? [] : [id]; }));
@@ -304,7 +314,12 @@ export function TextView(props: Props) {
   const drawable = zoom === 0 ? [] : state.links.filter((l) => inSight(run.seg(l.a)) && inSight(run.seg(l.b)) && near(run.seg(l.a)!, run.seg(l.b)!));
   const asLines = drawable.length <= LINES_MOST ? drawable : [];
   const lineIds = new Set(asLines.map((l) => l.id));
-  const [routes, setRoutes] = useState<readonly Drawn[]>([]);
+  const [drawing, setDrawing] = useState<Drawing>(NO_LINKS);
+  const { routes, marks: linkMarks } = drawing;
+  /** What the end of link `l` at piece `id` says. */
+  const endLook = (l: (typeof state.links)[number], id: string): EndLook => { const carrier = run.carrier(l); return carrier === null ? 'joined' : carrier === id ? 'carries' : 'rests'; };
+  /** The signs of a link's number under its words ("?": it is asked to be explained). */
+  const numberOf = (l: (typeof state.links)[number]) => `${l.n}${run.flagged(l.id) ? '?' : ''}`;
   const across = onTable && asLines.some((l) => run.seg(l.a)?.t !== run.seg(l.b)?.t);
   const [tick, retick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -352,8 +367,7 @@ export function TextView(props: Props) {
   useMeasure(() => {
     const root = rootRef.current;
     const v = root?.querySelector<HTMLElement>('.tx-v') ?? null;
-    if (root == null || v === null || asLines.length === 0) { if (routes.length > 0) setRoutes([]); return; }
-    const lh = parseFloat(getComputedStyle(v).lineHeight) || v.getBoundingClientRect().height;
+    if (root == null || v === null || asLines.length === 0) { if (drawing !== NO_LINKS) setDrawing(NO_LINKS); return; }
     const boxIn = (frame: HTMLElement) => { const o = frame.getBoundingClientRect(); return (r: DOMRect): LineBox => ({ l: r.left - o.left + frame.scrollLeft, r: r.right - o.left + frame.scrollLeft, t: r.top - o.top + frame.scrollTop, b: r.bottom - o.top + frame.scrollTop }); };
     const linesIn = (g: TextSeg, toBox: (r: DOMRect) => LineBox): LineBox[] => {
       const scope = root.querySelector(`.tx-text[data-tx="${CSS.escape(g.t)}"]`);
@@ -365,51 +379,63 @@ export function TextView(props: Props) {
       return linesOf(words);
     };
     const next: Drawn[] = [];
-    /* inside one text: in its own scroller */
+    const nextMarks: Marked[] = [];
+    /* a link from sheet to sheet: by which side it leaves each of them (in one column by the margin nearer to its words) */
+    const over = boxIn(root);
+    const between = asLines.flatMap((l) => {
+      const [ga, gb] = [run.seg(l.a)!, run.seg(l.b)!];
+      const [sa, sb] = ga.t === gb.t ? [null, null] : [sheetIn(ga.t), sheetIn(gb.t)];
+      if (sa === null || sb === null) return [];
+      const [a, b] = [over(sa.getBoundingClientRect()), over(sb.getBoundingClientRect())];
+      const from = [ga, gb].flatMap((g) => linesIn(g, over).slice(0, 1).map((x) => (x.l + x.r) / 2));
+      const mean = from.reduce((n, x) => n + x, 0) / Math.max(1, from.length);
+      return [{ l, pieces: [ga, gb] as const, boxes: [a, b] as const, sides: sidesOf(a, b, from.length === 0 || mean <= (a.l + a.r) / 2 ? 'l' : 'r') }];
+    });
+    const docked = new Map<string, { readonly x: number; readonly y: number }>();
+    /* inside one text: in its own scroller, with the ends there of the links that go on to another sheet */
     for (const x of host.texts) {
       const own = asLines.filter((l) => run.seg(l.a)!.t === x.id && run.seg(l.b)!.t === x.id);
       const sec = root.querySelector<HTMLElement>(`.tx-text[data-tx="${CSS.escape(x.id)}"]`);
       const frame = frameOf(x.id);
-      if (own.length === 0 || sec === null || frame === null) continue;
+      if (sec === null || frame === null) continue;
       const toBox = boxIn(frame);
       const s = toBox(sec.getBoundingClientRect());
-      const piece = (id: string): LinkToDraw['ends'][number] => ({ key: id, lines: linesIn(run.seg(id)!, toBox) });
-      /* the corners of the bench's circles: no lane under them (SCREEN §3) */
+      const piece = (l: (typeof state.links)[number], id: string): LinkToDraw['ends'][number] => ({ key: id, lines: linesIn(run.seg(id)!, toBox), look: endLook(l, id) });
+      const out = between.flatMap(({ l, pieces, sides }): LinkOut[] => { const i = pieces.findIndex((g) => g.t === x.id); return i < 0 ? [] : [{ id: l.id, chars: numberOf(l).length, end: piece(l, pieces[i]!.id), side: sides[i]! }]; });
+      if (own.length === 0 && out.length === 0) continue;
+      /* the circles and buttons of the bench over the beginning of the text: no number under them (SCREEN §3) */
       const cs = frame === root ? props.corners : undefined;
-      const W = root.clientWidth, H = root.clientHeight, sl = root.scrollLeft, st = root.scrollTop;
-      const blocked: LineBox[] = cs === undefined ? [] : [
-        { l: sl, r: sl + cs.tl.w, t: st, b: st + cs.tl.h }, { l: sl + W - cs.tr.w, r: sl + W, t: st, b: st + cs.tr.h },
-        { l: sl, r: sl + cs.bl.w, t: st + H - cs.bl.h, b: st + H }, { l: sl + W - cs.br.w, r: sl + W, t: st + H - cs.br.h, b: st + H }
-      ].filter((b) => b.r > b.l && b.b > b.t);
-      for (const route of routeLinks(own.map((l) => ({ id: l.id, ends: [piece(l.a), piece(l.b)] as const })), { lh, left: s.l, right: s.r, blocked })) next.push({ on: frame === root ? '' : x.id, route });
+      const free = { l: cs !== undefined && cs.tl.w > 0 ? cs.tl.h : 0, r: cs !== undefined && cs.tr.w > 0 ? cs.tr.h : 0 };
+      const laid = layInside(own.map((l) => ({ id: l.id, chars: numberOf(l).length, ends: [piece(l, l.a), piece(l, l.b)] as const })), out,
+        { left: s.l, right: s.r, room: Math.max(rem, Math.min(s.l, frame.clientWidth - s.r)), size: rem, free });
+      const on = frame === root ? '' : x.id;
+      for (const route of laid.routes) next.push({ on, route });
+      for (const mark of laid.marks) nextMarks.push({ on, mark });
+      /* where the others leave the text, in px of the table */
+      const at0 = over(frame.getBoundingClientRect());
+      for (const [id, d] of laid.docks) docked.set(`${id}|${x.id}`, { x: d.x - frame.scrollLeft + at0.l, y: d.y - frame.scrollTop + at0.t });
     }
     /* from sheet to sheet: over the table, in the strips between the columns */
-    if (across) {
-      const toBox = boxIn(root);
+    if (between.length > 0) {
       const strip = Math.min(parseFloat(getComputedStyle(root.querySelector('.txo-table')!).columnGap) || rem, parseFloat(getComputedStyle(root).paddingLeft) || rem);
-      const end = (g: TextSeg, other: TextSeg): AcrossEnd | null => {
-        const sheet = sheetIn(g.t);
-        if (sheet === null) return null;
-        const box = toBox(sheet.getBoundingClientRect());
-        const body = sheet.querySelector<HTMLElement>('.txo-sheet-body');
-        if (body === null) return { l: box.l, r: box.r, line: null, y: (box.t + box.b) / 2 };
-        const b = toBox(body.getBoundingClientRect());
-        const lines = linesIn(g, toBox);
-        const upper = (sheetIn(other.t)?.getBoundingClientRect().top ?? 0) >= sheet.getBoundingClientRect().top;
-        const line = upper ? lines[lines.length - 1] : lines[0];
-        if (line === undefined) return null;
-        const y = (line.t + line.b) / 2;
-        return y < b.t + 2 ? { l: box.l, r: box.r, line: null, y: b.t } : y > b.b - 2 ? { l: box.l, r: box.r, line: null, y: b.b } : { l: box.l, r: box.r, line, y };
-      };
-      const links = asLines.flatMap((l) => {
-        const [ga, gb] = [run.seg(l.a)!, run.seg(l.b)!];
-        if (ga.t === gb.t) return [];
-        const [a, b] = [end(ga, gb), end(gb, ga)];
-        return a === null || b === null ? [] : [{ id: l.id, ends: [a, b] as const }];
+      const links = between.map(({ l, pieces, boxes, sides }): AcrossLink => {
+        const end = (i: 0 | 1): AcrossEnd => {
+          const g = pieces[i]; const box = boxes[i];
+          const body = sheetIn(g.t)?.querySelector<HTMLElement>('.txo-sheet-body') ?? null;
+          const mine = { sheet: g.t, l: box.l, r: box.r, side: sides[i], look: endLook(l, g.id) };
+          const dock = docked.get(`${l.id}|${g.t}`);
+          /* folded: at its head; scrolled out: at the edge behind which its words lie */
+          if (body === null || dock === undefined) return { ...mine, tip: null, y: (box.t + box.b) / 2, top: box.t, bottom: box.b };
+          const b = over(body.getBoundingClientRect());
+          const inside = dock.y >= b.t + rem / 2 && dock.y <= b.b - rem / 2;
+          return { ...mine, tip: inside ? dock.x : null, y: inside ? dock.y : dock.y < b.t + rem / 2 ? b.t : b.b, top: b.t, bottom: b.b };
+        };
+        return { id: l.id, chars: numberOf(l).length, ends: [end(0), end(1)] };
       });
-      for (const route of routeAcross(links, { lh, gap: strip })) next.push({ on: '', route });
+      for (const route of layAcross(links, { size: rem, gap: strip })) next.push({ on: '', route });
     }
-    if (JSON.stringify(next) !== JSON.stringify(routes)) setRoutes(next);
+    const now: Drawing = { routes: next, marks: nextMarks };
+    if (JSON.stringify(now) !== JSON.stringify(drawing)) setDrawing(now);
   });
   void tick;
 
@@ -938,7 +964,7 @@ export function TextView(props: Props) {
       else if (s.on === 'h' && !locked) setArmed(armed !== null && armed.seg === s.seg && armed.end === s.end ? null : { t: s.t, seg: s.seg, end: s.end });
       else if (s.on === 'cut') doCut(s);
       else if (s.on === 'num') follow(s.link, s.from);
-      else if (s.on === 'line') tapLink(nearestLine(e.clientX, e.clientY) ?? s.link);
+      else if (s.on === 'line') tapLink(s.sure ? s.link : nearestLine(e.clientX, e.clientY) ?? s.link);
       else if (s.on === 'loc') tapVerse(s.t, s.vi);
       return;
     }
@@ -1126,6 +1152,10 @@ export function TextView(props: Props) {
 
   /* -- drawing -------------------------------------------------------------------------------------------------------------- */
   const linkTitle = (kind: string) => kit.linkKinds.find((k) => k.id === kind)?.label ?? kind;
+  /** The colour of a link (its kind's), as a `tx-*` class. */
+  const linkTone = (l: { readonly kind: string }) => { const i = Math.max(0, kit.linkKinds.findIndex((k) => k.id === l.kind)); return `tx-${toneOf(kit.linkKinds[i]?.color ?? '', i)}`; };
+  /** A link's number inside the text (its other end is in another object or too far for a line): the same colour and shapes. */
+  const numLook = (id: string, seg: string) => { const l = state.links.find((x) => x.id === id); return l === undefined ? '' : `is-${endLook(l, seg)} ${linkTone(l)}`; };
   const picked = new Set([...chosenMarks]);
   const shownRange = drag ?? range;
   const section = (text: TextSource, verses?: readonly [number, number], first = false, sheet = false) => (
@@ -1134,7 +1164,7 @@ export function TextView(props: Props) {
       handles={handles} armed={armed === null ? null : { seg: armed.seg, end: armed.end }} layerMarks={layerMarks}
       ghost={ghostRun === null ? undefined : ghost} cursor={cursor} picked={picked} flash={flash} found={found.get(text.id)}
       only={view.only} locked={locked} verses={verses} head={!sheet && verses === undefined && host.texts.length > 1} linkTitle={linkTitle}
-      noteLabel={t('textLab.note')} verseButtons numbered={(id) => !lineIds.has(id)} pickedLinks={pickedLinks} paleLinks={paleLinks}
+      noteLabel={t('textLab.note')} verseButtons numbered={(id) => !lineIds.has(id)} numLook={numLook} pickedLinks={pickedLinks} paleLinks={paleLinks}
       paleGroups={paleGroups} lead={first ? lead : null} cuts={cuts} cutLabel={cutLabel} />
   );
   const cutLabel = { split: t('textLab.view.split'), join: t('textLab.view.join') };
@@ -1182,7 +1212,7 @@ export function TextView(props: Props) {
                   <span className="txo-piece-words">{object.words(at({ mark: g.id }))}</span>
                 </button>
                 {links.map((x) => (
-                  <button key={x.id} type="button" className="tx-num txo-num" onClick={() => follow(x.id, g.id)} title={linkTitle(x.kind)} aria-label={t('textLab.view.follow', { n: x.n })}>{x.n}</button>
+                  <button key={x.id} type="button" className={`tx-num txo-num ${numLook(x.id, g.id)}`} onClick={() => follow(x.id, g.id)} title={linkTitle(x.kind)} aria-label={t('textLab.view.follow', { n: x.n })}>{x.n}</button>
                 ))}
                 {g.note !== '' && <p className="txo-note"><Icon name="edit" /> {g.note}</p>}
                 {Object.entries(g.fields ?? {}).map(([k, val]) => <p key={k} className="txo-field">{k}: {val}</p>)}
@@ -1194,29 +1224,43 @@ export function TextView(props: Props) {
     );
   } else body = host.texts.map((text, i) => <Fragment key={text.id}>{section(text, undefined, i === 0)}</Fragment>);
 
-  /* the lines of the links, over the words (they run only in the gaps and the margin); a wide stroke that cannot be seen takes the tap */
+  /* the links beside the text: the line and its numbers in the margin (a wide stroke that cannot be seen takes the tap), the passages
+     underlined with the number under them */
   const drawLines = (on: string) => {
     const here = routes.filter((x) => x.on === on).map((x) => x.route);
-    return here.length === 0 ? null : (
-    <svg className="txo-lines" width={Math.ceil(Math.max(...here.map((r) => r.box.r)) + (on === '' ? 12 : 0))} height={Math.ceil(Math.max(...here.map((r) => r.box.b)) + (on === '' ? 12 : 0))} aria-hidden="true" focusable="false">
-      {here.map((r) => {
-        const l = state.links.find((x) => x.id === r.id);
-        if (l === undefined) return null;
-        const ki = Math.max(0, kit.linkKinds.findIndex((k) => k.id === l.kind));
-        const asked = run.flagged(l.id);
-        const g = ['txo-link', `tx-${toneOf(kit.linkKinds[ki]?.color ?? '', ki)}`, ...(pickedLinks.has(l.id) ? ['is-picked'] : []), ...(paleLinks.has(l.id) ? ['is-pale'] : []),
-          ...(asked ? ['is-asked'] : []), ...(flash.has(l.a) && flash.has(l.b) ? ['is-flash'] : [])].join(' ');
-        const dash = DASHES[ki % DASHES.length]!;
-        return (
-          <g key={l.id} className={g} data-line-of={l.id}>
-            <path className="txo-link-line" d={r.d} strokeDasharray={dash === '' ? undefined : dash} />
-            {r.ends.map(([x, y], i) => <circle key={i} className="txo-link-end" cx={x} cy={y} r={3} />)}
-            {asked && <text className="txo-link-ask" x={r.mid[0]} y={r.mid[1] + 10}>?</text>}
-            <path className="txo-link-hit" d={r.d} data-line={l.id}><title>{`${linkTitle(l.kind)} ${l.n}`}</title></path>
-          </g>
-        );
-      })}
-    </svg>
+    const tied = linkMarks.filter((x) => x.on === on).map((x) => x.mark);
+    if (here.length === 0 && tied.length === 0) return null;
+    const kindAt = (l: (typeof state.links)[number]) => Math.max(0, kit.linkKinds.findIndex((k) => k.id === l.kind));
+    const lookOf = (l: (typeof state.links)[number]) => [linkTone(l), ...(pickedLinks.has(l.id) ? ['is-picked'] : []), ...(paleLinks.has(l.id) ? ['is-pale'] : []),
+      ...(run.flagged(l.id) ? ['is-asked'] : []), ...(flash.has(l.a) && flash.has(l.b) ? ['is-flash'] : [])].join(' ');
+    const badge = (b: LinkBadge, said: string, key: number) => <g key={key} className={`txo-badge is-${b.look}`}><path d={b.d} /><text x={b.x} y={b.y}>{said}</text></g>;
+    /* as large as the lines, never larger than what scrolls (that would scroll sideways); an svg of no size would draw nothing */
+    const right = Math.max(1, ...here.flatMap((r) => r.pts.map((q) => q[0]))); const bottom = Math.max(1, ...here.flatMap((r) => r.pts.map((q) => q[1])));
+    return (
+      <svg className="txo-lines" width={Math.floor(right)} height={Math.ceil(bottom)} aria-hidden="true" focusable="false">
+        {tied.map((m) => {
+          const l = state.links.find((x) => x.id === m.id);
+          return l === undefined ? null : (
+            <g key={`${m.id}-${m.end}`} className={`txo-tie ${lookOf(l)}`} data-tie-of={l.id}>
+              <path className="txo-tie-under" d={m.under} />
+              {badge(m.badge, numberOf(l), 0)}
+              <circle className="txo-tie-hit" cx={m.badge.x} cy={m.badge.y} r={12} data-line={l.id} data-line-sure="" />
+            </g>
+          );
+        })}
+        {here.map((r) => {
+          const l = state.links.find((x) => x.id === r.id);
+          if (l === undefined) return null;
+          const dash = DASHES[kindAt(l) % DASHES.length]!;
+          return (
+            <g key={l.id} className={`txo-link ${lookOf(l)}`} data-line-of={l.id}>
+              <path className="txo-link-line" d={r.d} strokeDasharray={dash === '' ? undefined : dash} />
+              {r.docks.map((b, i) => badge(b, String(l.n), i))}
+              <path className="txo-link-hit" d={r.d} data-line={l.id}><title>{`${linkTitle(l.kind)} · ${object.words(at({ link: l.id }))}`}</title></path>
+            </g>
+          );
+        })}
+      </svg>
     );
   };
 
@@ -1259,7 +1303,7 @@ export function TextView(props: Props) {
   }
 
   const cls = ['tx', 'txo', `is-zoom-${zoom}`, ...(locked ? ['is-locked'] : []), ...(view.only !== null ? ['is-only'] : []), ...(marking ? ['is-marking'] : []), ...(drag !== null ? ['is-dragging'] : []),
-    ...(lining ? ['is-lining'] : []), ...(benched ? ['is-benched'] : []), ...(onTable ? ['is-table'] : []), ...(onTable && cols === 1 ? ['is-one'] : [])].join(' ');
+    ...(lining ? ['is-lining'] : []), ...(benched ? ['is-benched'] : []), ...(onTable ? ['is-table'] : []), ...(onTable && cols === 1 ? ['is-one'] : []), ...(pickedLinks.size > 0 ? ['is-link-picked'] : [])].join(' ');
   return (
     <div ref={rootRef} className={cls} tabIndex={0} role="group" aria-label={t('textLab.view.label', { name: object.name })}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={key} data-txo={object.id}>

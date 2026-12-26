@@ -115,7 +115,8 @@ export async function loadPlans(lib: CogitaLibrary, me: Me, areaId: string): Pro
       const config = last === undefined ? null : readLessonConfig(await openEvent(last, keyOf));
       const lastRun = events.filter((e) => e.kind === 'plan-run').pop();
       const run = lastRun === undefined ? null : readPlanRun(await openEvent(lastRun, keyOf));
-      if (config !== null) out.push({ sessionId: s.sessionId, areaId, config, updatedAt: s.updatedAt, run, epoch: s.epoch });
+      /* 2026-12-26 — mit `follow`: eine Stunde, die halbwegs angehalten wurde (`startClassLesson.ts` `classLessons`), keine Planung. */
+      if (config !== null && config.follow !== true) out.push({ sessionId: s.sessionId, areaId, config, updatedAt: s.updatedAt, run, epoch: s.epoch });
     } catch { /* eine Planung, die sich nicht öffnen lässt */ }
   }
   return out.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));

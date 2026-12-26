@@ -120,9 +120,9 @@ export function widerOf(set: Pick<CollectionSet, 'circles'>, id: string): Set<st
 /* -- names between parts -------------------------------------------------------------------------------------------------- */
 
 const NAME_KEYS = new Set(['ref', 'key']);
-const MARKUP_NAME = /\[\[[^\]|]*\|@([^\]@\s|]+)\]\]/g;
+const MARKUP_NAME = /\[\[[^\]|]*\|(?:map:\s*)?@([^\]@\s|]+)\]\]/g;
 
-/** The names a document makes (an entry's `ref` or `key`) and the names it uses (`"@name"`, `[[words|@name]]`). */
+/** The names a document makes (an entry's `ref` or `key`) and the names it uses (`"@name"`, `[[words|@name]]`, `[[words|map:@name]]`). */
 export function namesIn(doc: unknown): { readonly made: ReadonlySet<string>; readonly used: ReadonlySet<string> } {
   const made = new Set<string>();
   const used = new Set<string>();

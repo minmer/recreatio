@@ -2,20 +2,17 @@
   "format": "recreatio.cogita.course",
   "version": 1,
   "name": "Przykład: przebieg adaptacyjny — kto opowiada?",
-  "description": "Mały, kompletny przebieg adaptacyjny: pytanie-sonda ze znacznikami błędów, pomoc zależna od błędu, łatwiejsze pytanie sprawdzające i druga próba; po dobrej odpowiedzi slajd z podstawami jest pomijany; drugie pytanie rozgałęzia się wyjściem \"wrong:<tag>\"; na końcu warunek „session”: przy 3 lub więcej błędach w tym przejściu pojawia się podsumowanie.",
+  "description": "Mała, kompletna ścieżka do jednej wieży (\"use\": \"self\"): krótka porcja, pytanie, a po złej odpowiedzi pomoc, która wyjaśnia dokładnie ten błąd (\"onWrong.byTag\"), potem łatwiejsze pytanie tej samej grupy (\"check\") i dalej (\"then\": \"continue\"). Kto na pierwsze pytanie odpowie dobrze, nie czyta slajdu z podstawami (\"onRight.skip\"). Ostatnie pytanie rozgałęzia się własnymi krawędziami \"wrong:<tag>\" i \"partial\" do slajdu pomocy. Ścieżka kończy się, gdy rzecz jest wyjaśniona — bez podsumowania i bez powtórki; sprawdza i powtarza wieża.",
   "kinds": [
     {
       "ref": "@adapt/temat",
-      "name": "Temat",
+      "name": "Temat nauki",
       "label": "{nazwa}",
-      "fields": [
-        { "key": "nazwa", "label": "Nazwa", "type": "line" },
-        { "key": "czym", "label": "Czym jest", "type": "markup" }
-      ]
+      "fields": [{ "key": "nazwa", "label": "Nazwa", "type": "line" }, { "key": "czym", "label": "Czym jest", "type": "markup" }]
     },
     {
       "ref": "@adapt/slajd",
-      "name": "Slajd",
+      "name": "Slajd opowieści",
       "label": "{tytul}",
       "fields": [
         { "key": "tytul", "label": "Tytuł", "type": "line" },
@@ -25,42 +22,89 @@
     }
   ],
   "entities": [
-    { "ref": "@adapt/t/narrator", "kinds": ["@adapt/temat"], "data": { "nazwa": "Narrator", "czym": "Głos, który opowiada historię. Nie musi być autorem ani żadną z postaci." } },
-    { "ref": "@adapt/s/wstep", "kinds": ["@adapt/slajd"], "data": { "tytul": "Kto opowiada?", "tekst": "W każdym opowiadaniu ktoś mówi do czytelnika. Zanim zapytamy, kim jest, przeczytaj krótki fragment:\n\n> Wróciłem do domu późno. Matka czekała w kuchni i nic nie powiedziała.", "o_czym": ["@adapt/t/narrator"] } },
-    { "ref": "@adapt/s/podstawy", "kinds": ["@adapt/slajd"], "data": { "tytul": "Narrator — podstawy", "tekst": "Narrator to głos opowieści. Gdy mówi „ja”, jest narratorem pierwszoosobowym; gdy mówi o wszystkich „on”, „ona” — trzecioosobowym.", "o_czym": ["@adapt/t/narrator"] } },
-    { "ref": "@adapt/s/prosciej", "kinds": ["@adapt/slajd"], "data": { "tytul": "Jeszcze raz, prościej", "tekst": "Zapytaj: kto tu mówi „ja”? Ten, kto mówi w tekście, to narrator — nawet jeśli nie ma imienia.", "o_czym": ["@adapt/t/narrator"] } },
-    { "ref": "@adapt/s/autor", "kinds": ["@adapt/slajd"], "data": { "tytul": "Autor to nie narrator", "tekst": "Autor napisał tekst; narrator jest głosem w tekście. Pisarka może opowiadać głosem chłopca — wtedy narratorem jest chłopiec, nie ona.", "o_czym": ["@adapt/t/narrator"] } },
-    { "ref": "@adapt/s/doslownie", "kinds": ["@adapt/slajd"], "data": { "tytul": "Nie tylko słowa", "tekst": "„Nic nie powiedziała” nie znaczy, że matka nic nie czuła. Narrator pokazuje jej milczenie — resztę dopowiada czytelnik.", "o_czym": ["@adapt/t/narrator"] } },
-    { "ref": "@adapt/s/podsumowanie", "kinds": ["@adapt/slajd"], "data": { "tytul": "Podsumowanie", "tekst": "Narrator to głos w tekście (nie autor). Mówi „ja” albo opowiada z zewnątrz. Milczenie postaci też coś mówi.", "o_czym": ["@adapt/t/narrator"] } },
     {
-      "ref": "@adapt/q/kto", "kinds": ["question"],
+      "ref": "@adapt/t/narrator",
+      "kinds": ["@adapt/temat"],
+      "data": { "nazwa": "Narrator", "czym": "Głos, który opowiada historię. Nie musi być autorem ani żadną z postaci." }
+    },
+    { "ref": "@adapt/s/wstep", "kinds": ["@adapt/slajd"], "data": { "tytul": "Kto opowiada?", "tekst": "W każdym opowiadaniu jakiś głos mówi do czytelnika. Ten głos to narrator. Czasem łatwo go rozpoznać, czasem trzeba się wsłuchać:\n\n> Wróciłem do domu późno. Matka czekała w kuchni i nic nie powiedziała.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/podstawy", "kinds": ["@adapt/slajd"], "data": { "tytul": "Po czym poznać narratora", "tekst": "Szukaj słów, w których ktoś mówi o sobie: „wróciłem”, „widziałam”, „mój dom”. Kto tak mówi, ten opowiada. Gdy nikt tak nie mówi, narrator opowiada z zewnątrz: „wrócił”, „matka czekała”.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/osoby", "kinds": ["@adapt/slajd"], "data": { "tytul": "Pierwsza i trzecia osoba", "tekst": "Narrator, który mówi „ja”, jest pierwszoosobowy: wie tylko to, co sam widział i pomyślał. Narrator, który o wszystkich mówi „on” albo „ona”, jest trzecioosobowy: może wiedzieć więcej niż każda z postaci.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/cisza", "kinds": ["@adapt/slajd"], "data": { "tytul": "Czego narrator nie mówi", "tekst": "Narrator nie musi mówić wszystkiego. Może podać tylko to, co widać i słychać, a resztę zostawić czytelnikowi. Wróć do fragmentu i zatrzymaj się przy matce, która czeka w kuchni:\n\n> Matka czekała w kuchni i nic nie powiedziała.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/prosciej", "kinds": ["@adapt/slajd"], "data": { "tytul": "Każdy opis ktoś opowiada", "tekst": "„Wróciłem” to nie jest sam opis: ktoś mówi tu o sobie. Zdanie nie powstaje bez głosu, który je wypowiada, dlatego każdy tekst ma narratora, także wtedy, gdy nie znamy jego imienia.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/autor", "kinds": ["@adapt/slajd"], "data": { "tytul": "Autor pisze, narrator mówi", "tekst": "Autor siedzi przy biurku i wymyśla, kto będzie opowiadał. Pisarka może oddać głos chłopcu, a dorosły mężczyzna staruszce. Gdyby narrator był zawsze autorem, żadna z tych opowieści nie byłaby możliwa. Tutaj mówi ktoś, kto wrócił do domu, w którym czeka matka.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/postac", "kinds": ["@adapt/slajd"], "data": { "tytul": "Matka jest w scenie, ale nie opowiada", "tekst": "O matce ktoś mówi: „czekała”, „nic nie powiedziała”. Gdyby opowiadała ona, czytalibyśmy: „Czekałam w kuchni”. Głos należy do tego, kto mówi „wróciłem”.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/h-osoby", "kinds": ["@adapt/slajd"], "data": { "tytul": "Imię w tekście to jeszcze nie głos", "tekst": "„Wróciła”, „nie wiedziała” — tak mówi się o kimś innym. Gdyby opowiadała Zosia, powiedziałaby „wróciłam”. Opowiada więc ktoś spoza sceny. Widać to także po tym, że wie coś, czego Zosia nie wie: że ktoś czeka w kuchni.", "o_czym": ["@adapt/t/narrator"] } },
+    { "ref": "@adapt/s/doslownie", "kinds": ["@adapt/slajd"], "data": { "tytul": "Milczenie też coś mówi", "tekst": "„Nic nie powiedziała” mówi tylko, że nie padły słowa. Matka czekała do późna, a więc coś ją przy tym stole trzymało. Narrator nie nazywa jej uczuć, bo ich nie zna albo chce, żeby czytelnik odkrył je sam.", "o_czym": ["@adapt/t/narrator"] } },
+    {
+      "ref": "@adapt/q/kto",
+      "kinds": ["question"],
       "data": {
         "form": "one",
-        "prompt": "Kto jest narratorem fragmentu „Wróciłem do domu późno…”?",
-        "options": ["Autor opowiadania", "Chłopiec, który mówi „ja”", "Matka", "Nikt — to tylko opis"],
+        "prompt": "„Wróciłem do domu późno. Matka czekała w kuchni i nic nie powiedziała.” Kto jest tu narratorem?",
+        "options": ["Autor opowiadania", "Syn, który wrócił", "Matka w kuchni", "Nikt, to sam opis"],
         "correct": [1],
-        "tags": ["myli-narratora-z-autorem", "", "myli-narratora-z-postacia", "zbyt-doslownie"],
+        "tags": ["myli-narratora-z-autorem", "", "myli-narratora-z-postacia", "opis-bez-narratora"],
+        "feedback": [
+          "Autor napisał tekst, ale „wróciłem” mówi postać, którą wymyślił.",
+          "Tak: „wróciłem” mówi o sobie, więc to jego głos opowiada.",
+          "O matce się tu opowiada: „czekała”, „nic nie powiedziała”.",
+          "„Wróciłem” mówi ktoś o sobie, więc jest tu głos."
+        ],
+        "group": "narrator/kto",
+        "explain": ["@adapt/s/podstawy"],
         "about": ["@adapt/t/narrator"]
       }
     },
     {
-      "ref": "@adapt/q/latwe", "kinds": ["question"],
-      "data": { "form": "truefalse", "prompt": "Narrator to ten, kto mówi w tekście.", "value": true, "about": ["@adapt/t/narrator"] }
+      "ref": "@adapt/q/latwe",
+      "kinds": ["question"],
+      "data": {
+        "form": "one",
+        "prompt": "„Zgubiłam klucz. Brat śmiał się ze mnie przez całą drogę.” Czyj głos to opowiada?",
+        "options": ["Brata", "Siostry"],
+        "correct": [1],
+        "feedback": ["Brat się śmieje, ale mówi ktoś, kto zgubił klucz.", "Tak: „zgubiłam” mówi o sobie siostra."],
+        "group": "narrator/kto",
+        "explain": ["@adapt/s/podstawy"],
+        "about": ["@adapt/t/narrator"]
+      }
     },
     {
-      "ref": "@adapt/q/milczenie", "kinds": ["question"],
+      "ref": "@adapt/q/osoba",
+      "kinds": ["question"],
+      "data": {
+        "form": "one",
+        "prompt": "„Zosia wróciła późno. Nie wiedziała, że matka czeka w kuchni.” Kto to opowiada?",
+        "options": ["Narrator pierwszoosobowy", "Narrator trzecioosobowy", "Sama Zosia"],
+        "correct": [1],
+        "feedback": [
+          "Pierwszoosobowy powiedziałby „wróciłam”.",
+          "Tak: o Zosi mówi się „ona”, a narrator wie więcej niż Zosia.",
+          "Zosia powiedziałaby „wróciłam”, a o matce w kuchni nic nie wie."
+        ],
+        "explain": ["@adapt/s/osoby"],
+        "about": ["@adapt/t/narrator"]
+      }
+    },
+    {
+      "ref": "@adapt/q/milczenie",
+      "kinds": ["question"],
       "data": {
         "form": "many",
-        "prompt": "Co pokazuje narrator we fragmencie? Zaznacz wszystko, co się zgadza.",
-        "options": ["Że wrócił późno", "Że matka nic nie czuła", "Milczenie matki"],
+        "prompt": "„Matka czekała w kuchni i nic nie powiedziała.” Co mówi tu sam narrator?",
+        "options": ["Matka była w kuchni", "Matka nic nie czuła", "Matka milczała", "Matka była zła na syna"],
         "correct": [0, 2],
-        "tags": ["", "zbyt-doslownie", ""],
+        "tags": ["", "zbyt-doslownie", "", "dopowiada-za-narratora"],
+        "feedback": [
+          "Tak, to pada wprost.",
+          "O uczuciach nie ma ani słowa; milczenie nie znaczy, że ich nie było.",
+          "Tak: „nic nie powiedziała”.",
+          "To możliwe, ale dopowiada to czytelnik, nie narrator."
+        ],
+        "explain": ["@adapt/s/cisza"],
         "about": ["@adapt/t/narrator"]
       }
-    },
-    {
-      "ref": "@adapt/q/osoba", "kinds": ["question"],
-      "data": { "form": "one", "prompt": "Narrator mówi „ja”. To narrator…", "options": ["pierwszoosobowy", "trzecioosobowy"], "correct": [0], "about": ["@adapt/t/narrator"] }
     }
   ],
   "flows": [
@@ -68,48 +112,50 @@
       "ref": "@adapt/przebieg",
       "name": "Kto opowiada?",
       "look": "reading",
+      "use": "self",
       "start": "wstep",
       "graph": {
         "nodes": [
           { "id": "wstep", "type": "show", "x": 0, "y": 0, "config": { "of": "@adapt/s/wstep" } },
           {
-            "id": "sonda", "type": "question", "x": 0, "y": 120,
+            "id": "sonda",
+            "type": "question",
+            "x": 0,
+            "y": 120,
             "config": {
               "of": "@adapt/q/kto",
               "onWrong": {
                 "show": ["@adapt/s/prosciej"],
-                "byTag": { "myli-narratora-z-autorem": ["@adapt/s/autor"], "myli-narratora-z-postacia": ["@adapt/s/prosciej"], "zbyt-doslownie": ["@adapt/s/doslownie"] },
+                "byTag": { "myli-narratora-z-autorem": ["@adapt/s/autor"], "myli-narratora-z-postacia": ["@adapt/s/postac"], "opis-bez-narratora": ["@adapt/s/prosciej"] },
                 "check": "@adapt/q/latwe",
-                "then": "retry",
-                "max": 1
+                "then": "continue"
               },
               "onRight": { "skip": ["@adapt/s/podstawy"] }
             }
           },
           { "id": "podstawy", "type": "show", "x": 0, "y": 240, "config": { "of": "@adapt/s/podstawy" } },
-          { "id": "milczenie", "type": "question", "x": 0, "y": 360, "config": { "of": "@adapt/q/milczenie", "partialAt": 0.5 } },
-          { "id": "pomoc-doslownie", "type": "show", "x": 200, "y": 420, "config": { "of": "@adapt/s/doslownie", "remedial": true } },
-          { "id": "osoba", "type": "question", "x": 0, "y": 480, "config": { "of": "@adapt/q/osoba" } },
-          { "id": "ile-bledow", "type": "condition", "x": 0, "y": 600, "config": { "condition": { "type": "session", "since": "unit", "wrong": { "op": "ge", "than": 3 } } } },
-          { "id": "podsumowanie", "type": "show", "x": 200, "y": 660, "config": { "of": "@adapt/s/podsumowanie" } },
-          { "id": "koniec", "type": "end", "x": 0, "y": 760, "config": {} }
+          { "id": "osoby", "type": "show", "x": 0, "y": 360, "config": { "of": "@adapt/s/osoby" } },
+          { "id": "osoba", "type": "question", "x": 0, "y": 480, "config": { "of": "@adapt/q/osoba", "onWrong": { "show": ["@adapt/s/h-osoby"], "then": "continue" } } },
+          { "id": "cisza", "type": "show", "x": 0, "y": 600, "config": { "of": "@adapt/s/cisza" } },
+          { "id": "milczenie", "type": "question", "x": 0, "y": 720, "config": { "of": "@adapt/q/milczenie", "partialAt": 0.5 } },
+          { "id": "pomoc-doslownie", "type": "show", "x": 200, "y": 780, "config": { "of": "@adapt/s/doslownie", "remedial": true } },
+          { "id": "koniec", "type": "end", "x": 0, "y": 860, "config": {  } }
         ],
         "edges": [
           { "id": "e1", "from": "wstep", "out": "next", "to": "sonda", "in": "in" },
           { "id": "e2", "from": "sonda", "out": "right", "to": "podstawy", "in": "in" },
-          { "id": "e3", "from": "sonda", "out": "rightOnRetry", "to": "podstawy", "in": "in" },
-          { "id": "e4", "from": "sonda", "out": "wrong", "to": "podstawy", "in": "in" },
-          { "id": "e5", "from": "podstawy", "out": "next", "to": "milczenie", "in": "in" },
-          { "id": "e6", "from": "milczenie", "out": "right", "to": "osoba", "in": "in" },
-          { "id": "e7", "from": "milczenie", "out": "wrong:zbyt-doslownie", "to": "pomoc-doslownie", "in": "in" },
-          { "id": "e8", "from": "milczenie", "out": "wrong", "to": "osoba", "in": "in" },
-          { "id": "e9", "from": "milczenie", "out": "partial", "to": "pomoc-doslownie", "in": "in" },
-          { "id": "e10", "from": "pomoc-doslownie", "out": "next", "to": "osoba", "in": "in" },
-          { "id": "e11", "from": "osoba", "out": "right", "to": "ile-bledow", "in": "in" },
-          { "id": "e12", "from": "osoba", "out": "wrong", "to": "ile-bledow", "in": "in" },
-          { "id": "e13", "from": "ile-bledow", "out": "yes", "to": "podsumowanie", "in": "in" },
-          { "id": "e14", "from": "ile-bledow", "out": "no", "to": "koniec", "in": "in" },
-          { "id": "e15", "from": "podsumowanie", "out": "next", "to": "koniec", "in": "in" }
+          { "id": "e3", "from": "sonda", "out": "wrong", "to": "podstawy", "in": "in" },
+          { "id": "e4", "from": "podstawy", "out": "next", "to": "osoby", "in": "in" },
+          { "id": "e5", "from": "osoby", "out": "next", "to": "osoba", "in": "in" },
+          { "id": "e6", "from": "osoba", "out": "right", "to": "cisza", "in": "in" },
+          { "id": "e7", "from": "osoba", "out": "wrong", "to": "cisza", "in": "in" },
+          { "id": "e8", "from": "cisza", "out": "next", "to": "milczenie", "in": "in" },
+          { "id": "e9", "from": "milczenie", "out": "right", "to": "koniec", "in": "in" },
+          { "id": "e10", "from": "milczenie", "out": "wrong:zbyt-doslownie", "to": "pomoc-doslownie", "in": "in" },
+          { "id": "e11", "from": "milczenie", "out": "wrong:dopowiada-za-narratora", "to": "pomoc-doslownie", "in": "in" },
+          { "id": "e12", "from": "milczenie", "out": "partial", "to": "pomoc-doslownie", "in": "in" },
+          { "id": "e13", "from": "milczenie", "out": "wrong", "to": "pomoc-doslownie", "in": "in" },
+          { "id": "e14", "from": "pomoc-doslownie", "out": "next", "to": "koniec", "in": "in" }
         ]
       }
     }

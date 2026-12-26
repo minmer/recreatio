@@ -40,6 +40,8 @@ export interface QuestionConfig {
   readonly options: readonly string[];
   /** one, many: welche richtig sind (ab 0). */
   readonly correct: readonly number[];
+  /** 2026-12-26 — many: ausdrücklich keine richtig (`correct: "none"`); nichts angehakt heisst nur: noch nicht fertig. */
+  readonly none: boolean;
   /** text, number: was gilt; flash: die Rückseite. */
   readonly answers: readonly string[];
   /** truefalse. */
@@ -64,6 +66,7 @@ function readQuestion(raw: RawConfig): QuestionConfig {
     prompt: text(raw, 'prompt'),
     options,
     correct: (raw.correct ?? '').split(',').map((one) => Number(one.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n < options.length),
+    none: form === 'many' && (raw.correct ?? '').trim() === 'none',
     answers: lines(raw, 'answers'),
     value: raw.value === 'tak' ? true : raw.value === 'nie' ? false : null,
     explain: text(raw, 'explain'),
@@ -83,7 +86,7 @@ function questionMissing(c: QuestionConfig): string | null {
   if (c.prompt === '' && c.form !== 'flash') return t('moduleDataLearn.question.missPrompt');
   if (c.form === 'one' || c.form === 'many') {
     if (c.options.length < 2) return t('moduleDataLearn.question.missOptions');
-    if (c.correct.length === 0) return t('moduleDataLearn.question.missCorrect');
+    if (c.correct.length === 0 && !c.none) return c.form === 'many' ? t('moduleDataLearn.question.missCorrectMany') : t('moduleDataLearn.question.missCorrect');
   }
   if (c.form === 'truefalse' && c.value === null) return t('moduleDataLearn.question.missValue');
   if ((c.form === 'text' || c.form === 'number' || c.form === 'flash') && c.answers.length === 0) return c.form === 'flash' ? t('moduleDataLearn.question.missBack') : t('moduleDataLearn.question.missAnswer');
@@ -96,7 +99,7 @@ export function questionData(c: QuestionConfig): Record<string, unknown> {
     form: c.form === 'one' && c.correct.length > 1 ? 'many' : c.form,
     prompt: c.prompt,
     options: c.options,
-    correct: c.form === 'one' ? c.correct.slice(0, 1) : c.correct,
+    ...(c.correct.length === 0 && !c.none ? {} : { correct: c.form === 'one' ? c.correct.slice(0, 1) : c.correct }),
     answers: c.answers,
     back: c.form === 'flash' ? c.answers : [],
     ...(c.value === null ? {} : { value: c.value }),
@@ -110,8 +113,8 @@ function QuestionEditor({ raw, onSet, busy }: EditorProps) {
   const t = useT();
   const c = readQuestion(raw);
   const options = c.options.length === 0 ? ['', ''] : c.options;
-  const setOptions = (next: readonly string[], correct: readonly number[]) =>
-    onSet({ options: next.join('\n'), correct: correct.filter((i) => i < next.length).join(',') });
+  const setOptions = (next: readonly string[], correct: readonly number[], none = c.none && correct.length === 0) =>
+    onSet({ options: next.join('\n'), correct: none ? 'none' : correct.filter((i) => i < next.length).join(',') });
 
   return (
     <div className="pb-question">
@@ -142,6 +145,9 @@ function QuestionEditor({ raw, onSet, busy }: EditorProps) {
               )}
             </span>
           ))}
+          {c.form === 'many' && (
+            <label className="wk-check" data-question-none=""><input type="checkbox" checked={c.none} disabled={busy} onChange={() => setOptions(options, [], !c.none)} /><span>{t('moduleDataLearn.question.noneRight')}</span></label>
+          )}
           <button type="button" className="wk-link-btn" disabled={busy || options.length >= 12} onClick={() => setOptions([...options, ''], c.correct)}>{t('moduleDataLearn.question.optionAdd')}</button>
         </fieldset>
       )}

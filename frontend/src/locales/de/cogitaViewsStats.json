@@ -352,7 +352,7 @@
     "gameHint": "Der Start zeigt dem Dienst Zonen und Auslöser (ohne Texte). Die Standorte der Spieler siehst nur du; nach dem Spiel verschwinden sie.",
     "startGame": "Spiel starten",
     "endGame": "Spiel beenden (Standorte verschwinden)",
-    "asyncHint": "Jeder wiederholt im eigenen Tempo; den Fortschritt der Gruppe siehst du auch im Reiter Fortschritt.",
+    "asyncHint": "Jeder wiederholt im eigenen Tempo; den Fortschritt der Gruppe siehst du auch unter „Klassen“ → „Fortschritt“.",
     "story": "Geschichte: {title}",
     "endsAt": " · bis {date}",
     "nobody": "Noch hat niemand geantwortet.",

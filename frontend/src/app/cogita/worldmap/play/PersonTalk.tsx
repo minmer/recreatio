@@ -11,10 +11,11 @@
  *   back     2026-12-25 (owner: "instead of that there should be a back button to the map") — "‹ Map" (or Escape) is "Später":
  *            leaving keeps what was answered (the answers are stored as they are given); the circle and its pause are gone
  *   end      the lock turns into a speech bubble, he says a friendly sentence (`welcome`, else a general one), "Zuhören" (`onDone`)
+ *            2026-12-26: his story still needs something of another world (`elsewhere`) → he keeps his lock and names it, with the way there
  * </code>
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useT, type Lang } from '../../../core/i18n';
 import type { Card } from '../../cardBasics';
@@ -52,6 +53,8 @@ export interface PersonTalkProps {
   readonly onDone: () => void;
   /** Leave (what was answered stays). */
   readonly onClose: () => void;
+  /** 2026-12-26 — what his story still needs in another world, with the way there (`OuterNeeds.tsx`); absent: nothing. He never asks it. */
+  readonly elsewhere?: ReactNode;
   /** Every answer (the host may draw the lock / bubble anew). */
   readonly onAnswer?: (group: string, right: boolean) => void;
 }
@@ -138,6 +141,21 @@ export function PersonTalk(p: PersonTalkProps) {
 
   if (shown === null) {
     const welcome = typeof p.welcome === 'string' && p.welcome.trim() !== '' ? p.welcome.trim() : t('cogitaChallenge.person.welcome');
+    if (p.elsewhere != null) {
+      return (
+        <section className="cg-ch-panel" data-ch-talk-end="" data-ch-elsewhere="" aria-labelledby={`cg-ch-talk-${p.id}`}>
+          <div className="cg-ch-panel-head">
+            <FigureCircle figure={{ ...base, talk: 'lock' }} />
+            <h2 className="cg-ch-title" id={`cg-ch-talk-${p.id}`} tabIndex={-1} ref={endHead}>{p.name}</h2>
+          </div>
+          <p className="cg-ch-say">{t('cogitaWorlds.needs.person')}</p>
+          {p.elsewhere}
+          <div className="cg-ch-buttons">
+            <button type="button" className="wk-btn wk-btn-line" data-ch="later" onClick={p.onClose}>{t('cogitaChallenge.person.later')}</button>
+          </div>
+        </section>
+      );
+    }
     return (
       <section className="cg-ch-panel" data-ch-talk-end="" aria-labelledby={`cg-ch-talk-${p.id}`}>
         <div className="cg-ch-panel-head">

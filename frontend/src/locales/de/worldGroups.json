@@ -1,0 +1,66 @@
+{
+  "way": "Welten der Gruppe „{name}“",
+  "mapOf": "Karte der Gruppe „{name}“",
+  "none": "Diese Welt gehört noch zu keiner Gruppe von Welten.",
+  "noneSettings": "In den Einstellungen in eine Gruppe aufnehmen",
+  "alone": "Bisher ist dies hier die einzige Welt, die du öffnen kannst.",
+  "others": "Gruppen von Welten",
+  "list": "Die Welten dieser Gruppe",
+  "here": "Du bist hier",
+  "sum": {
+    "one": "Du hast {done} von {count} Turm",
+    "other": "Du hast {done} von {count} Türmen"
+  },
+  "had": "{done} von {all}",
+  "hadLong": {
+    "one": "{done} von {count} Turm gehört dir.",
+    "other": "{done} von {count} Türmen gehören dir."
+  },
+  "whole": {
+    "one": "der einzige Turm",
+    "other": "alle {count} Türme"
+  },
+  "towers": {
+    "one": "{count} Turm",
+    "other": "{count} Türme"
+  },
+  "towersLong": {
+    "one": "{count} Turm. Noch nicht nachgesehen, ob du ihn hast.",
+    "other": "{count} Türme. Noch nicht nachgesehen, welche davon du hast."
+  },
+  "notYet": "noch nicht nachgesehen",
+  "notYetLong": "Noch nicht nachgesehen. Nach einem Besuch dort steht es hier.",
+  "needs": "Braucht etwas aus: {names}.",
+  "set": {
+    "title": "Gruppen von Welten",
+    "says": "Die Welten einer Gruppe liegen zusammen auf einer Karte, und wer lernt, reist von einer zur anderen.",
+    "who": "Den Namen einer Gruppe kann jeder lesen, der eine ihrer Welten lesen kann.",
+    "whoAll": "Diese Welt kann jeder lesen, also kann auch jeder die Namen ihrer Gruppen lesen.",
+    "name": "Name der Gruppe",
+    "members": "Welten dieser Gruppe",
+    "this": "diese Welt",
+    "closed": "nicht für alle offen",
+    "map": "Karte öffnen",
+    "rename": "Umbenennen",
+    "leave": "Aus der Gruppe nehmen",
+    "foreign": {
+      "one": "In {count} Welt dieser Gruppe kannst du nicht schreiben. In ihren Einstellungen bleibt der alte Name stehen, angezeigt wird der neuere.",
+      "other": "In {count} Welten dieser Gruppe kannst du nicht schreiben. In ihren Einstellungen bleibt der alte Name stehen, angezeigt wird der neuere."
+    },
+    "join": "Diese Welt in eine Gruppe aufnehmen",
+    "fresh": "Eine neue Gruppe",
+    "freshName": "Name der neuen Gruppe",
+    "with": "Zusammen mit: {names}.",
+    "do": "In die Gruppe aufnehmen",
+    "full": "Eine Welt kann zu höchstens {max} Gruppen gehören. Nimm sie aus einer heraus, um sie in eine andere aufzunehmen.",
+    "unlisted": {
+      "one": "{count} Welt der Gruppe fehlt unter „Andere Welten“. Wer ohne Konto kommt, findet die Gruppe nur über diese Liste.",
+      "other": "{count} Welten der Gruppe fehlen unter „Andere Welten“. Wer ohne Konto kommt, findet die Gruppe nur über diese Liste."
+    },
+    "enlist": "In die Liste aufnehmen",
+    "noRoom": {
+      "one": "Die Liste „Andere Welten“ ist voll ({max}): {count} Welt der Gruppe fand keinen Platz. Entferne dort eine Welt, die nicht mehr gebraucht wird.",
+      "other": "Die Liste „Andere Welten“ ist voll ({max}): {count} Welten der Gruppe fanden keinen Platz. Entferne dort Welten, die nicht mehr gebraucht werden."
+    }
+  }
+}

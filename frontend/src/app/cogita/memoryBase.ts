@@ -49,9 +49,16 @@ interface StoreInside {
 export class MemoryStore extends LibraryStore {
   private tick = 0;
 
-  constructor(libraryId: string, areaId: string) {
-    super(null, { libraryId, areaId });
+  /** 2026-12-26 — `aside`: a copy of a base that is open beside it (`importPage/plannedBase.ts`): what is written here tells no other store. */
+  constructor(libraryId: string, areaId: string, aside = false) {
+    super(null, { libraryId, areaId }, aside ? 'aside' : 'collection');
     this.loaded = true;
+  }
+
+  /** 2026-12-26 — entries as they are (with their version and their times): the start of a copy. */
+  adopt(entries: Iterable<Entry>): void {
+    for (const entry of entries) this.inside.put(entry);
+    this.inside.changed();
   }
 
   private get inside(): StoreInside { return this as unknown as StoreInside; }
@@ -369,7 +376,7 @@ function expectedText(a: AnswerSpec): string {
     case 'number': return `${a.values.map((v) => String(Number(v.toPrecision(6))).replace('.', ',')).join(' | ')}${a.unit === '' ? '' : ` ${a.unit}`}${a.tolerance > 0 ? ` (±${a.relative ? `${Math.round(a.tolerance * 1000) / 10} %` : String(a.tolerance).replace('.', ',')})` : ''}`;
     case 'date': return a.values.join(' | ');
     case 'one': return a.options[a.correct] ?? '';
-    case 'many': return a.correct.map((i) => a.options[i]).join(', ');
+    case 'many': return a.correct.length === 0 ? t('cogitaLearn.choice.none') : a.correct.map((i) => a.options[i]).join(', ');
     case 'truefalse': return a.value ? t('cogitaData.memory.true') : t('cogitaData.memory.false');
     case 'order': return a.items.join(' → ');
     case 'match': return a.pairs.map(([l, r]) => `${a.left[l]} — ${a.right[r]}`).join('; ');

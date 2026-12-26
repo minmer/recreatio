@@ -33,7 +33,7 @@
     "rewards": "Zasady nagród w Nauce",
     "rewardsDefault": "— domyślne: pierwsze zasady bazy, a bez nich wbudowane —",
     "rewardsFallback": "Nagrody",
-    "rewardsLink": "Nagrody: zasady i Twoje punkty →",
+    "rewardsLink": "Zasady nagród →",
     "rankings": "Rankingi są tylko w sesjach na żywo."
   },
   "fromOrigin": " · z: {name}",
@@ -85,7 +85,7 @@
   },
   "deps": {
     "title": "Zależności",
-    "hint": "Kolejność nauki bierze się przede wszystkim z pól „Najpierw trzeba znać” w rodzajach i pytaniach (Nauka → Ścieżka); tutaj — dodatkowe zależności między pojedynczymi wpisami. „Najpierw trzeba znać\" blokuje karty, dopóki podstawa nie jest opanowana; każda krawędź przekazuje część znajomości (waga) w górę.",
+    "hint": "Kolejność nauki bierze się przede wszystkim z pól „Najpierw trzeba znać” w rodzajach i pytaniach (Nauka → Kolejność nauki); tutaj — dodatkowe zależności między pojedynczymi wpisami. „Najpierw trzeba znać\" blokuje karty, dopóki podstawa nie jest opanowana; każda krawędź przekazuje część znajomości (waga) w górę.",
     "weightOf": "waga {n}",
     "proposal": "propozycja",
     "confirm": "potwierdź",
@@ -131,5 +131,9 @@
   "audience": {
     "title": "Dla kogo i w jakiej sytuacji",
     "hint": "Kto się tu uczy (wiek, poziom, z wyboru czy z obowiązku), co przynosi, czy ma źródło pod ręką, sam czy w klasie, po co (egzamin, konkurs, formacja). Aplikacja nic z tego nie liczy — czyta to ten, kto buduje lub ulepsza świat (także AI przez get_knowledge_setup)."
+  },
+  "description": {
+    "title": "Czym jest ten świat",
+    "hint": "Jedno zdanie dla uczących się. Stoi na karcie przy wejściu do świata, nad następnym krokiem. Bez niego karta mówi, ile jest wież i krain."
   }
 }

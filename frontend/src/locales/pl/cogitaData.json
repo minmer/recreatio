@@ -3,10 +3,10 @@
     "cardsFailed": "karty się nie policzyły",
     "notJson": "To nie jest dokument JSON.",
     "noForms": "W dokumencie nie ma formularza — brak listy „forms\".",
-    "skippedElsewhere": "Pominięte (to importuje się w Schematach albo w Ustawieniach): {list}.",
+    "skippedElsewhere": "Pominięte (to importuje się w Ustawieniach): {list}.",
     "sourceText": "To jest tekst źródła (\"recreatio/source-text\") — importuje się go w Bibliotece, nie w Cogicie: z nowym dziełem w Źródłach „Dzieło z tekstem (JSON)”; do dzieła, które już jest — na jego stronie, w ramce „Tekst źródła”.",
     "unknownFormat": "Nieznany format „{format}\". Oczekiwany: {course}, {schema}, {entities} albo {flow}.",
-    "kindNoRemove": "Rodzaj „{name}”: rodzajów nie usuwa się importem — Schematy → rodzaj → „Usuń rodzaj” pokazuje, co zniknie razem z nim. Pominięte.",
+    "kindNoRemove": "Rodzaj „{name}”: rodzajów nie usuwa się importem — Ustawienia → Rodzaje wpisów → rodzaj → „Usuń rodzaj” pokazuje, co zniknie razem z nim. Pominięte.",
     "builtinGone": "Rodzaj wbudowany „{builtin}” już nie istnieje (tematów, wiedzy i komentarzy wbudowanych nie ma) — pominięty.",
     "fieldTypeChange": "Rodzaj „{kind}”: pole „{field}” zmienia typ ({from} → {to}) — dotychczasowe wartości mogą trafić „poza schemat”.",
     "fieldsKept": "Rodzaj „{kind}”: pola, których nie ma w dokumencie, zostają ({fields}).",
@@ -20,7 +20,7 @@
     "merged": "Wpisy „@{a}” i „@{b}” to dziś jeden wpis (połączone) — zapisze się jeden; to, co już w nim jest, zostaje.",
     "nameIsLibraryKey": "Nazwa „@{name}” w dokumencie jest też kluczem w bibliotece — odwołania „@{name}” w tym dokumencie prowadzą do wpisu z dokumentu. Nadaj wpisom inne nazwy (np. „@{name}/calosc/pytanie”).",
     "refNowhere": "odwołanie „@{name}” prowadzi donikąd (nie ma wpisu o tej nazwie ani w dokumencie, ani w bazie) — pominięte",
-    "refNowhereLibrary": "odwołanie „@{name}” prowadzi donikąd — pominięte (jeśli to klucz dzieła z biblioteki: ta baza musi z niej korzystać — Więcej → Ustawienia → Źródła)",
+    "refNowhereLibrary": "odwołanie „@{name}” prowadzi donikąd — pominięte (jeśli to klucz dzieła z biblioteki: ta baza musi z niej korzystać — Ustawienia → Źródła)",
     "noKind": "Wpis {entry}: nie ma takiego rodzaju — pominięty.",
     "foreignKind": "Wpis {entry} jest rodzaju „{kind}” — zapisze się jako kopia w tej bazie. Zwykle wskazuje się istniejący wpis biblioteki jego kluczem albo identyfikatorem.",
     "entryFieldMissing": "Wpis {entry}, pole „{field}”: {why}.",
@@ -50,8 +50,8 @@
     "summaryEntries": "Wpisy: {fresh} nowych, {changed} do zmiany.",
     "summaryDocs": "{doc}: {fresh} nowych, {changed} do zmiany.",
     "summaryRemove": "Do usunięcia: {count}.",
-    "wholeWorldLine": "CAŁY ŚWIAT: wszystko, czego nie ma w pliku, zostanie usunięte — wpisy: {entries}, struktury (przebiegi, widoki, powtórki, …): {docs}. Każde stoi niżej i można je odznaczyć.",
-    "wholeWorldPartLine": "CAŁY ŚWIAT, część „{part}”: wszystko z tej części, czego nie ma w pliku, zostanie usunięte — wpisy: {entries}, struktury (przebiegi, widoki, powtórki, …): {docs}. Każde stoi niżej i można je odznaczyć.",
+    "wholeWorldLine": "CAŁY ŚWIAT: wszystko, czego nie ma w pliku, zostanie usunięte — wpisy: {entries}, struktury (przebiegi, widoki, powtórki, …): {docs}. Każde stoi niżej; nic nie zostanie usunięte, zanim o tym nie zdecydujesz.",
+    "wholeWorldPartLine": "CAŁY ŚWIAT, część „{part}”: wszystko z tej części, czego nie ma w pliku, zostanie usunięte — wpisy: {entries}, struktury (przebiegi, widoki, powtórki, …): {docs}. Każde stoi niżej; nic nie zostanie usunięte, zanim o tym nie zdecydujesz.",
     "wholeWorldNotBool": "\"wholeWorld\" musi być true albo false — ten plik niczego nie usuwa.",
     "partEmpty": "\"part\" jest puste — plik nie należy do żadnej części.",
     "wholeWorldCourseOnly": "\"wholeWorld\" i \"part\" działają tylko w kursie (\"format\": \"{course}\") — tu pominięte.",
@@ -72,7 +72,7 @@
     "anchorNoEntry": "Wejście „{name}”: wpisu „{entry}” nie ma — wejście poprowadzi do sposobu wyświetlania bez wpisu.",
     "anchorForeignEntry": "Wejście „{name}”: „{entry}” to wpis biblioteki albo skryptorium, nie tej bazy — pominięty.",
     "anchorNoView": "Wejście „{name}”: nie ma sposobu wyświetlania „{view}” — wejście poprowadzi na stronę wpisu.",
-    "anchorNoWork": "Wejście „{name}”: dzieła „{work}” nie ma w bibliotekach, z których korzysta ta baza — dodaj bibliotekę w Więcej → Ustawienia → Źródła.",
+    "anchorNoWork": "Wejście „{name}”: dzieła „{work}” nie ma w bibliotekach, z których korzysta ta baza — dodaj bibliotekę w Ustawienia → Źródła.",
     "anchorNotWork": "Wejście „{name}”: „{work}” nie jest dziełem z biblioteki — pominięte.",
     "anchorWithoutWork": "Wejście „{name}”: brak dzieła — przycisk w Bibliotece się nie pojawi.",
     "preview": {
@@ -178,9 +178,12 @@
       "toCards": "Poziomy są wyłączone: wieża jest osiągnięta, gdy jej karty są umiane. Przebiegi zostają zapisane i liczą się znowu, gdy poziomy wrócą.",
       "own": "Uczący się, którzy ustawili własne poziomy, zachowują je, chyba że ustawienie jest zablokowane."
     },
-    "exploreRange": "sprawdzanie: \"{field}\" ma wartość {value} — dozwolona jest liczba całkowita od 1 do 10 (zostanie ograniczona)",
-    "exploreLevels": "sprawdzanie: poziomów docelowych {list} nie ma w tej bazie (ma ich {levels})",
-    "exploreEmpty": "sprawdzanie: jego zakres nie wskazuje niczego, co tu istnieje — nic nigdy nie będzie otwarte",
+    "exploreRetired": {
+      "one": "Krok \"explore\" (dawny sprawdzian na wejściu) stoi w {count} ścieżce: zostanie wczytany, ale aplikacja go pomija — zastępuje go arena. Usuń ten krok.",
+      "few": "Krok \"explore\" (dawny sprawdzian na wejściu) stoi w {count} ścieżkach: zostanie wczytany, ale aplikacja go pomija — zastępuje go arena. Usuń ten krok.",
+      "many": "Krok \"explore\" (dawny sprawdzian na wejściu) stoi w {count} ścieżkach: zostanie wczytany, ale aplikacja go pomija — zastępuje go arena. Usuń ten krok.",
+      "other": "Krok \"explore\" (dawny sprawdzian na wejściu) stoi w {count} ścieżki: zostanie wczytany, ale aplikacja go pomija — zastępuje go arena. Usuń ten krok."
+    },
     "branchLine": "Przebieg „{flow}”, pytanie „{step}”: {what}",
     "unitIssue": "Jednostka „{name}”: {text}",
     "unitError": "Błąd: {text}",
@@ -284,8 +287,8 @@
     "tallyMany": "{count} odpowiedzi (np. {list}): {text}",
     "notProgress": "To nie jest dokument postępów (oczekiwano obiektu JSON).",
     "otherFormat": "Inny format: \"{format}\" — oczekiwano \"{expected}\".",
-    "otherBase": "To postępy z innej bazy wiedzy — zaimportuj je tam, w jej „Postępach”.",
-    "otherBaseNamed": "To postępy z innej bazy wiedzy („{name}”) — zaimportuj je tam, w jej „Postępach”.",
+    "otherBase": "To postępy z innej bazy wiedzy — zaimportuj je tam, w „Moje postępy”.",
+    "otherBaseNamed": "To postępy z innej bazy wiedzy („{name}”) — zaimportuj je tam, w „Moje postępy”.",
     "noAnswers": "Brakuje listy \"answers\".",
     "version": "Wersja {version} — znam wersję {known}; czytam to, co rozpoznaję.",
     "unknownTopKey": "Nieznany klucz \"{key}\" — pominięty.",
@@ -505,7 +508,7 @@
       "explanation": "Wyjaśnienie pokazywane zaraz po odpowiedzi, rozwinięte (2–4 zdania, wzory $…$, źródła [@dzieło, s. 12])",
       "answers": "Przyjmowane odpowiedzi (text, number, date, gap) — pierwsza jest wzorcowa; wpisywanie nigdy nie wymaga LaTeX-a",
       "options": "Możliwości (one, many) — mogą mieć wzory $…$",
-      "correct": "Numery dobrych możliwości, od 0 (one, many)",
+      "correct": "Numery dobrych możliwości, od 0 (one, many); many: wszystkie, niektóre albo żadna — pusta lista [] mówi, że żadna nie jest dobra (bez tego pola pytanie jest niedokończone)",
       "feedback": "Po jednym zdaniu do każdej możliwości, w tej samej kolejności co „Do wyboru” (puste: bez zdania) — po odpowiedzi stoi pod wybraną i pod dobrymi (one, many)",
       "optionDrawings": "Jeden rysunek na odpowiedź, w kolejności odpowiedzi (null tam, gdzie go nie ma) — ten sam JSON co \"drawing\"; pokazany nieruchomo w odpowiedzi, po dwie odpowiedzi w wierszu (2 × 2 na telefonie). Odpowiedź zachowuje swój tekst (krótki podpis).",
       "value": "Czy zdanie jest prawdziwe (truefalse)",
@@ -663,7 +666,7 @@
     "many": {
       "label": "Kilka z kilku",
       "prompt": "Pytanie",
-      "says": "Kilka możliwości, dobrych może być kilka — trzeba zaznaczyć wszystkie. Każde zdanie liczy się osobno (dobrze zaznaczone albo dobrze pominięte), wynik to ich średnia; każde jest też osobnym faktem, więc liczy się na każdej karcie, na której stoi. Długa lista z „Ile naraz” — każde zdanie ma swoją kartę. Do każdej możliwości można dopisać zdanie na po odpowiedzi."
+      "says": "Kilka możliwości; dobre mogą być wszystkie, niektóre albo żadna. Uczący się zaznacza każdą dobrą albo wybiera „Żadna z tych odpowiedzi” — ten przycisk stoi pod każdym takim pytaniem. Każde zdanie liczy się osobno (dobrze zaznaczone albo dobrze pominięte), wynik to ich średnia; każde jest też osobnym faktem, więc liczy się na każdej karcie, na której stoi. Długa lista z „Ile naraz” — każde zdanie ma swoją kartę. Do każdej możliwości można dopisać zdanie na po odpowiedzi."
     },
     "truefalse": {
       "label": "Prawda czy fałsz",
@@ -729,7 +732,8 @@
     "date": "Wpisz dobrą odpowiedź — datę (np. 1410 albo 1410-07-15).",
     "twoOptions": "Dodaj co najmniej dwie możliwości.",
     "markOne": "Zaznacz dobrą możliwość.",
-    "markMany": "Zaznacz dobre możliwości.",
+    "markMany": "Zaznacz dobre możliwości — albo to, że żadna nie jest dobra.",
+    "manyOpen": "{name}: żadna możliwość nie jest wskazana jako dobra (brak \"correct\"), więc z pytania nie powstanie karta. Jeśli żadna z możliwości nie jest dobra, napisz \"correct\": [].",
     "oneOnly": "W „Jedna z kilku” dobra jest jedna — zaznaczonych jest więcej (zmień na „Kilka z kilku”).",
     "truefalse": "Wybierz, czy zdanie jest prawdziwe.",
     "order": "Dodaj co najmniej dwa elementy, w dobrej kolejności.",
@@ -788,8 +792,8 @@
     "readingChanged": "inny wzór tekstu do czytania",
     "fieldRemoved": "(pole usunięte)",
     "kinds": "Rodzaje",
-    "nothingPoints": "nic na niego nie wskazuje",
-    "unlinkedFrom": "odwołanie zniknie z: {list}",
+    "nothingPoints": "Nic na niego nie wskazuje.",
+    "unlinkedFrom": "Odwołanie zniknie z: {list}",
     "removed": "(usunięte)",
     "unsavedEntry": "wpis „{title}”",
     "unsavedKind": "rodzaj „{name}”",
@@ -825,7 +829,7 @@
       "many": "{count} elementach",
       "other": "{count} elementach"
     },
-    "gone": "Do usunięcia: {count} — {words} (każde wymienione niżej, można je odznaczyć).",
+    "gone": "Do usunięcia: {count} — {words} (każde wymienione niżej, każde czeka na decyzję).",
     "textsHere": {
       "one": "{count} tekst wskazuje tutaj",
       "few": "{count} teksty wskazują tutaj",
@@ -841,58 +845,7 @@
   },
   "reviewPanel": {
     "checkingWorlds": "Sprawdzanie odwołań do innych światów…",
-    "fixEdited": "Popraw zmienione wartości: {list}",
-    "title": "Przegląd przed zapisem",
-    "summary": "Zapisze się: {fresh} z {total}{edits}{gone}.",
-    "freshCount": {
-      "one": "{count} nowy element",
-      "few": "{count} nowe elementy",
-      "many": "{count} nowych elementów",
-      "other": "{count} nowego elementu"
-    },
-    "summaryEdits": " i {edits} z {total} w tym, co już jest",
-    "editsCount": {
-      "one": "{count} zmiana",
-      "few": "{count} zmiany",
-      "many": "{count} zmian",
-      "other": "{count} zmiany"
-    },
-    "summaryGone": "; usunie się {on} z {total}",
-    "editsNeedAccept": "Zmiany w tym, co już jest, zapisują się dopiero po przyjęciu — każdą można też poprawić.",
-    "allOrNothing": "Wszystko zapisze się w jednym zapisie — albo nic.",
-    "blocked": "Tak zaznaczone nie zapisze się — wskazywałoby na coś, czego nie będzie:",
-    "edits": "Zmiany w tym, co już jest",
-    "editsHead": "Zmiany w tym, co już jest ({count})",
-    "acceptAll": "Przyjmij wszystkie",
-    "rejectAll": "Odrzuć wszystkie",
-    "gone": "Do usunięcia",
-    "goneHead": "Do usunięcia ({count})",
-    "noneOf": "Żadne",
-    "goneNote": "Usunięte wpisy można przywrócić z historii wersji. Odpowiedzi uczących się zostają — liczą się znowu, gdy wpis wróci.",
-    "fresh": "Nowe",
-    "freshHead": "Nowe ({count})",
-    "marked": "{marked} z {total}",
-    "markedCount": {
-      "one": "{count} zaznaczony",
-      "few": "{count} zaznaczone",
-      "many": "{count} zaznaczonych",
-      "other": "{count} zaznaczonego"
-    },
-    "acceptOne": "Przyjmij: {name}",
-    "whole": "Całość",
-    "before": "było:",
-    "after": "będzie:",
-    "afterEdited": "będzie (poprawione):",
-    "editProposal": "Popraw propozycję",
-    "backToProposal": "Wróć do propozycji",
-    "editedValue": "Poprawiona wartość: {name}",
-    "paragraphsHint": "Akapity oddziela pusta linia.",
-    "textsKeep": {
-      "one": "Nie zaznaczone: {count} element, na który wskazują teksty — zostaje. Zaznacz go, aby mimo to usunąć.",
-      "few": "Nie zaznaczone: {count} elementy, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć.",
-      "many": "Nie zaznaczone: {count} elementów, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć.",
-      "other": "Nie zaznaczone: {count} elementu, na które wskazują teksty — zostają. Zaznacz któryś, aby mimo to go usunąć."
-    }
+    "fixEdited": "Popraw zmienione wartości: {list}"
   },
   "worlds": {
     "doc": {
@@ -965,10 +918,7 @@
     "answerShown": "rysunek pokazuje odpowiedź jako tekst („{text}”; pytanie o: {answer}) — uczący się odczyta ją z rysunku; usuń ten napis albo pokaż go dopiero po odpowiedzi"
   },
   "json": {
-    "courseSummary": "Kurs jako JSON — eksport i import",
-    "courseLead": "Rodzaje, wpisy (także wypowiedzi i pytania), szablony kart, powtórki, przebiegi, zbiory, wyglądy, zasady i wartości jako jeden dokument. Import dodaje nowe i zmienia istniejące w miejscu; usuwa tylko to, co dokument wymienia z „\"remove\": true”. Przed zapisem widać każdą zmianę: nowe i usunięcia są zaznaczone (każde można odznaczyć), a zmiany w tym, co już jest, trzeba przyjąć — każdą można też poprawić.",
     "courseFile": "kurs-{name}.json",
-    "saveAccepted": "Zapisz przyjęte",
     "readOnly": "W tej bazie wiedzy możesz tylko czytać.",
     "oneFlow": "Jeden przebieg z jego treścią",
     "flowFile": "przebieg-{name}.json",
@@ -979,7 +929,6 @@
     "feedbackCopy": "Kopiuj JSON",
     "feedbackFile": "uwagi-{name}.json",
     "aiTitle": "Przygotuj z tekstu — w swoim czacie z AI",
-    "aiHint": "Aplikacja nie wysyła niczego do AI. Skopiuj polecenie do własnego czatu, a odpowiedź (JSON) wklej wyżej w „Import\" — zobaczysz, co powstanie, zanim cokolwiek się zapisze.",
     "what": {
       "statements": "wypowiedzi (teza i treść w blokach)",
       "entities": "wpisy (osoby, miejsca, dzieła…)",
@@ -1003,7 +952,6 @@
     "progressFile": "postepy-{name}.json",
     "progressImport": "Dopisz do moich postępów",
     "packageTitle": "Kurs z multimediami jako pakiet ZIP",
-    "packageLead": "JSON nazywa każde nagranie tylko ścieżką w pakiecie („package”). ZIP zawiera course.json i pliki w media/ — wczytaj go wyżej w imporcie („Wczytaj plik”), aby przenieść kurs z nagraniami do innej bazy.",
     "packageDownload": "Pobierz pakiet ZIP",
     "packagePacking": "Pakowanie… {percent}%",
     "packageFile": "kurs-{name}.zip",
@@ -1012,7 +960,6 @@
     "mediaNoPath": "„{name}” nie wskazuje pliku („package”) — wgraj go w odcinku po imporcie.",
     "mediaPick": "Dołącz kilka plików (dopasowanie po nazwie)…",
     "mediaAttach": "Dołącz plik…",
-    "mediaWillSave": "Dołączone pliki do wgrania i zapisania: {count}",
     "mediaOptional": "Pliki są opcjonalne: dołączono {ready} z {count}. JSON zaimportuje się bez nich; dołączone pliki są wgrywane (zaszyfrowane) dopiero przy zapisie.",
     "mediaChosen": "„{name}”: {file}",
     "mediaReplace": "{count} z dołączonych plików należy do multimediów, które mają już zapisany plik — zastąp te pliki",
@@ -1423,7 +1370,7 @@
   },
   "anchor": {
     "chooseWork": "Wybierz dzieło.",
-    "workMissing": "Tego dzieła nie ma w bibliotekach, z których korzysta ta baza (Więcej → Ustawienia → Źródła) — przycisk w Bibliotece i tak się pojawi, ale miejsca nie da się sprawdzić.",
+    "workMissing": "Tego dzieła nie ma w bibliotekach, z których korzysta ta baza (Ustawienia → Źródła) — przycisk w Bibliotece i tak się pojawi, ale miejsca nie da się sprawdzić.",
     "notWork": "To nie jest dzieło z biblioteki.",
     "placeUnread": "Miejsca „{locator}” nie da się odczytać w układzie tego dzieła.",
     "partUnread": "Część „{part}” nie została odczytana w układzie tego dzieła — ta część niczego nie wskaże.",

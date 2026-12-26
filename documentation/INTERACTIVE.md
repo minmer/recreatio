@@ -186,7 +186,7 @@ version each compile, are unsolved at the start and are solved by their solution
 the family is varied. The course: a topic, six knowledge statements, the eight levels as interactive questions (the
 solution is the drawing's `task.solve`, computed with each attempt's numbers), a revision
 (all levels in order) and a slides flow with a hint after a wrong answer. Import the presentation through the page
-JSON panel of a presentation page, the course through Nauka → JSON; any page can take the workshop or the gears from
+JSON panel of a presentation page, the course through Wiedza → Import; any page can take the workshop or the gears from
 "Wstaw przykład" of an `animation` module.
 
 **In Cogita.** The answer is `{ vars, world }`; the check replays the learner's world through the world's rules

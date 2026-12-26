@@ -1,0 +1,85 @@
+{
+  "card": {
+    "label": "Your next step",
+    "title": "Next",
+    "else": "Choose something else",
+    "finding": "Finding your next step…",
+    "failed": "The next step could not be found just now."
+  },
+  "go": {
+    "tower": "Go to the tower",
+    "story": "Listen",
+    "storyOn": "Go on listening",
+    "lab": "Go into the laboratory",
+    "path": "Go on with the path",
+    "review": "Start the round",
+    "region": "Show the region",
+    "show": "Now show it"
+  },
+  "openMap": "Open the map",
+  "done": "You know everything in this world. Look around freely.",
+  "path": "You left the path to {name} in the middle.",
+  "pathOpen": "You left a path in the middle.",
+  "goalStory": "Your goal is the story “{name}”.",
+  "facts": {
+    "due": {
+      "one": "{count} question is due.",
+      "other": "{count} questions are due."
+    },
+    "goDue": "Review now",
+    "none": "Nothing is due now.",
+    "goNone": "To the reviews",
+    "begun": "You began “{name}”.",
+    "fresh": "New for you: “{name}”.",
+    "goOn": "Go on",
+    "goBegin": "Begin",
+    "aStory": "a story",
+    "aFlow": "a flow"
+  },
+  "pathEnd": "You came to the end of the path. Now show it at {name}.",
+  "reviews": {
+    "title": "Time for a short round",
+    "start": "Start",
+    "startThis": "Start the round: {name}",
+    "none": "Nothing is due now.",
+    "also": "Also fading",
+    "towers": {
+      "one": "{count} tower",
+      "other": "{count} towers"
+    },
+    "plans": "Prepared for you",
+    "planDue": {
+      "one": "{count} question is due",
+      "other": "{count} questions are due"
+    },
+    "practiseThis": "Practise: {name}",
+    "otherPlans": {
+      "one": "Another review plan",
+      "other": "Other review plans ({count})"
+    }
+  },
+  "regions": {
+    "title": "What you know",
+    "show": "Show on the map"
+  },
+  "goal": {
+    "label": "Your goal",
+    "none": "No goal: whatever comes next",
+    "regions": "Regions",
+    "stories": "Stories",
+    "set": "Make this my goal",
+    "is": "This is your goal",
+    "says": "Your next steps lead there. You can change it at any time.",
+    "letGo": "Let go of this goal"
+  },
+  "start": {
+    "towers": {
+      "one": "A world with {count} tower.",
+      "other": "A world with {count} towers."
+    },
+    "regions": {
+      "one": "A world with {count} tower in {regions} regions.",
+      "other": "A world with {count} towers in {regions} regions."
+    }
+  }
+}

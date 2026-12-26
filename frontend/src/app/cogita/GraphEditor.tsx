@@ -219,7 +219,7 @@ export function GraphEditor<C>({ graph, palette, onChange, cycles = false, field
   };
 
   const groups = new Map<string, { type: string; label: string; says: string }[]>();
-  for (const k of palette.kinds.values()) groups.set(k.group, [...(groups.get(k.group) ?? []), { type: k.type, label: k.label, says: k.says }]);
+  for (const k of palette.kinds.values()) if (k.retired !== true) groups.set(k.group, [...(groups.get(k.group) ?? []), { type: k.type, label: k.label, says: k.says }]);
 
   return (
     <div className="cg-graph">

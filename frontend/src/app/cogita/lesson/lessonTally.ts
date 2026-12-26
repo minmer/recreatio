@@ -17,9 +17,11 @@
  * Es zählt die LETZTE Stimme jedes Teilnehmers in einer Runde (wer umentscheidet, bevor der Leiter schliesst, zählt so).
  */
 
+import { readPupilsShow, type PupilsShow } from '../follow/followModel';
 import { answerSignals } from '../adaptive';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
+import { choseNone } from '../check';
 import { drawnAnswer, pickOf, readTogether, type Together } from './together';
 import { givenLines, givenSpan, isReadingForm, readingGivenText, type ReadingSpec } from '../reading/readingSpec';
 
@@ -75,7 +77,7 @@ function lastVotes(votes: readonly Vote[]): Vote[] {
 }
 
 export interface Bar {
-  /** Stabil je Möglichkeit (`o0`, `true`) oder je getippter Antwort (`t:<normalisiert>`). */
+  /** Stabil je Möglichkeit (`o0`, `true`; 2026-12-26: `none` — „nichts davon" bei „kilka z kilku") oder je getippter Antwort (`t:<normalisiert>`). */
   readonly key: string;
   /** Was auf dem Balken steht: die Möglichkeit, die getippte Antwort — oder leer, dann nennt die Oberfläche ihn. */
   readonly label: string;
@@ -158,6 +160,8 @@ export function tallyQuestion(card: Card, votes: readonly Vote[], data: Readonly
       key: `o${i}`, label, count: counted.filter((v) => Array.isArray(v.given) && v.given.includes(i)).length, correct: a.correct.includes(i),
       ...withTag(a.correct.includes(i) ? undefined : optionTag([i]))
     }));
+    /* 2026-12-26 — „nichts davon" ist eine Antwort wie die anderen: ihr Balken steht am Ende, auch wenn etwas richtig ist. */
+    bars.push({ key: 'none', label: '', count: counted.filter((v) => choseNone(v.given)).length, correct: a.correct.length === 0 });
   } else {
     /* 2026-11-22 (Homer-Einheit) — Lektüre: dieselben Zeilen in anderer Folge sind dieselbe Antwort; als Zeilen benannt („3–5, 9”). */
     const reading = isReadingForm(a.form);
@@ -284,6 +288,8 @@ const readShowVotes = (v: unknown): ShowVotes => (v === 'never' || v === 'live' 
 export interface LessonFlowPart {
   readonly flow: string;
   readonly start?: { readonly step: string; readonly exit?: string };
+  /** 2026-12-26 — the story this flow belongs to: its own questions ("scope": narrative) may be asked in the lesson. */
+  readonly episode?: string;
 }
 
 /**
@@ -309,7 +315,21 @@ export interface LessonConfig {
   readonly plan?: unknown;
   /** 2026-12-21 — die Uhr der Fragen und ob es von selbst weitergeht (`together.ts`); fehlt: eine Stunde von früher, alles von Hand. */
   readonly together?: Together;
+  /**
+   * 2026-12-26 (COGITA-ORDER F1) — THE LESSON OF A CLASS IS ITS RUNNING FOLLOW SESSION: its `config` also carries `parts`. All of these are
+   * optional: an older website ignores them, an older lesson has none and stays as it was.
+   */
+  readonly follow?: true;
+  readonly classArea?: string;
+  readonly library?: string;
+  /** What the pupils' devices show between questions; absent: 'same' (what the big screen shows). */
+  readonly pupils?: PupilsShow;
+  /** Steps the teacher leaves out: '<flow>:<step>'. */
+  readonly skipped?: readonly string[];
 }
+
+/** The name of a step in `skipped`. */
+export const skipKey = (flow: string, step: string): string => `${flow}:${step}`;
 
 /** Höchstens so viele Fragen in einem Teil „Fragen nacheinander". */
 const QUESTIONS_MAX = 40;
@@ -329,14 +349,21 @@ export function readLessonConfig(raw: unknown): LessonConfig | null {
     if (typeof x.flow !== 'string' || x.flow === '') return [];
     const s = typeof x.start === 'object' && x.start !== null ? x.start as Record<string, unknown> : null;
     const start = s !== null && typeof s.step === 'string' && s.step !== '' ? { step: s.step, ...(typeof s.exit === 'string' && s.exit !== '' ? { exit: s.exit } : {}) } : undefined;
-    return [{ flow: x.flow, ...(start === undefined ? {} : { start }) }];
+    return [{ flow: x.flow, ...(start === undefined ? {} : { start }), ...(typeof x.episode === 'string' && x.episode !== '' ? { episode: x.episode } : {}) }];
   });
   if (parts.length === 0) return null;
   const together = readTogether(o.together);
+  const pupils = readPupilsShow(o.pupils);
+  const skipped = (Array.isArray(o.skipped) ? o.skipped : []).filter((k): k is string => typeof k === 'string' && k.includes(':'));
   return {
     title: typeof o.title === 'string' ? o.title : '', parts, showVotes: readShowVotes(o.showVotes), thresholds: readThresholds(o.thresholds),
     ...(typeof o.plan === 'object' && o.plan !== null ? { plan: o.plan } : {}),
-    ...(together === undefined ? {} : { together })
+    ...(together === undefined ? {} : { together }),
+    ...(o.follow === true ? { follow: true as const } : {}),
+    ...(typeof o.classArea === 'string' && o.classArea !== '' ? { classArea: o.classArea } : {}),
+    ...(typeof o.library === 'string' && o.library !== '' ? { library: o.library } : {}),
+    ...(pupils === null ? {} : { pupils }),
+    ...(skipped.length === 0 ? {} : { skipped })
   };
 }
 

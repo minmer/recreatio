@@ -33,6 +33,8 @@ export interface TaskActions {
   readonly empty?: () => void;
   /** Help for this task (in the box). */
   readonly help?: () => void;
+  /** 2026-12-26 — done: do it again on an empty bench (what it builds on lies there ready). */
+  readonly again?: () => void;
 }
 
 export interface PanelTask {
@@ -54,6 +56,12 @@ export interface PanelTask {
   readonly kind?: string;
   /** A done task: what came out of it ('' none). */
   readonly result?: string;
+  /** 2026-12-26 — a done task: its level, 1 done · 2 without help · 3 without help and without mistakes (the best counted try). */
+  readonly level?: number;
+  /** What doing it again gives now ("counts for a higher level", "practice until …"). */
+  readonly again?: string;
+  /** It is done, and just being done again (`state` is then `open`): it counts as done. */
+  readonly repeat?: boolean;
   /** Done alone on a bench of its own. */
   readonly alone?: boolean;
   /** Extra words under the task (its texts with the findings filled in, from the one who fills the model). */
@@ -76,12 +84,14 @@ export interface TaskPanelModel {
   readonly materials: readonly TaskMaterial[];
   /** "Leave the laboratory" (the stage's Back, now in the panel's last rows); null: nowhere to leave to. */
   readonly leave?: (() => void) | null;
-  /** On a bench of one task of its own: its title and the way back to the shared bench. */
-  readonly own?: { readonly title: string; readonly back: () => void } | null;
+  /** On a bench of one task of its own: its title and the way back to the shared bench (`again`: the task is done again there; `workshop`: from a free workshop). */
+  readonly own?: { readonly title: string; readonly back: () => void; readonly again?: boolean; readonly workshop?: boolean } | null;
+  /** 2026-12-26 — every task is done: the level of the whole laboratory (its weakest task). */
+  readonly lab?: number;
 }
 
 /** How many tasks are done (the circle's words). */
-export const doneCount = (m: TaskPanelModel): number => m.tasks.filter((x) => x.state === 'done').length;
+export const doneCount = (m: TaskPanelModel): number => m.tasks.filter((x) => x.state === 'done' || x.repeat === true).length;
 
 /**
  * THE TREE as layers (SCREEN §5): a task stands one layer below the deepest of the tasks it needs (on the list), so a task with two

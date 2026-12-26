@@ -14,9 +14,11 @@ import { blocksKeyOf, blocksOf, THESIS_LIMIT } from './blocks';
 import { aboutLine, isAnswered, statementOf, statementRole } from './statement';
 import { citeSegs, newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
 import { isSource, isWithheld, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
-import { isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline, type MarkupAttrs } from './libraryMarkup';
+import { inlineWords, isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline, type MarkupAttrs } from './libraryMarkup';
 import { later } from '../ui/later';
 import { Glue, glue, Tex } from '../ui/tex/Tex';
+import { PlaceLink } from '../ui/geo/PlaceLink';
+import { pointOf, type PlaceTarget } from './placeLink';
 import { texPieces } from '../core/tex';
 import { TextJump } from './SourceJump';
 import { FenceBlock } from './VisualBlock';
@@ -101,6 +103,23 @@ function OwnRef({ token, locator = '', label, look }: { token: string; locator?:
   if (href !== undefined) return <a className="lib-own-ref" href={href}>{text}</a>;
   if (to.open !== undefined) return <button type="button" className="lib-own-ref" onClick={() => to.open!(entry)}>{text}</button>;
   return <span className="lib-own-ref">{text}</span>;
+}
+
+/**
+ * 2026-12-26 — A PLACE NAME (`[[Kock|map:51.6417,22.4417]]`, `[[Kock|map:@entry]]`; `placeLink.ts`): a tap opens the map there. An entry
+ * this reader cannot read, or one without coordinates, leaves the words as they are.
+ */
+export function PlaceRef({ to, label, look, words }: { to: PlaceTarget; label: readonly Inline[]; look?: Lookup; /** The whole name, when `label` is only a piece of it (reading along). */ words?: string }) {
+  const said = label.length === 0 ? null : <Inlines list={label} notes={null} look={look} />;
+  if ('at' in to) {
+    const name = to.name ?? words ?? inlineWords(label);
+    return <PlaceLink at={to.at} {...(to.zoom === undefined ? {} : { zoom: to.zoom })} name={name}>{said ?? name}</PlaceLink>;
+  }
+  const entry = look === undefined ? undefined : refTarget(look, to.key);
+  const at = entry === undefined ? null : pointOf(entry.data);
+  if (entry === undefined || look === undefined || at === null) return <>{said}</>;
+  const name = ownTitle(entry, look);
+  return <PlaceLink at={at} name={name}>{said ?? name}</PlaceLink>;
 }
 
 /* -- Fussnoten zählen --------------------------------------------------------------------- */
@@ -383,6 +402,8 @@ export function Inlines({ list, notes, prefix = '', look }: { list: readonly Inl
             );
           /* 2026-10-22 — ein Verweis mit eigenem Wortlaut: ein Link, nie eine Fussnote. */
           case 'ref': return <OwnRef key={i} token={one.key} label={one.c} look={look} />;
+          /* 2026-12-26 — a place: a tap opens the map there. */
+          case 'place': return <PlaceRef key={i} to={one.to} label={one.c} look={look} />;
           case 'cite': {
             const n = notes?.numbers.get(one);
             /* Eigene Einträge in der Klammer stehen als Links im Text — „(zob. …)", wo sonst die Fussnote stünde; nur die Quellen haben eine. */

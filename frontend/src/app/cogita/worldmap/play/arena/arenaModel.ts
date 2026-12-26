@@ -25,15 +25,15 @@
  *   hits     `hitCells(layout, draw)`: every standing guardian's target (his figure and his life), grown to HIT_PX round its middle,
  *            overlaps cut half-way: `guardianAt` takes the asker first, then the cell under the point, then the nearest
  *   life    2026-12-25 (owner: "always there should be the dots … light green and light red … coherent for all") — one row of dots
- *            over his head: light green for each question taken in this challenge (`taken`, first, from the left), light red for each
- *            he still holds (`lights`); a wrong answer adds one more light red dot to the same row (his strength: he also grows, W5).
+ *            over his head: light green for each question known at the start (2026-12-26: from 10 %) or answered right in this round
+ *            (`taken`, first, from the left), light red for each he still holds (`lights`); a wrong answer adds one more light red dot to the same row (his strength: he also grows, W5).
  *            ONE grid for the whole arena (`arenaLives` of the longest life in his room): the same dot size and spacing over every
  *            guardian; a row too long moves closer, then wraps into a second row above. 2026-12-25 (coordinator: "the dots are tiny
  *            and wrap into many rows") — a dot is never smaller than DOT_MIN_PX on the screen; a life that would need more than
  *            LIFE_ROWS_ARENA rows of such dots turns, for every guardian of the arena at once, into ONE segmented bar (the same dark
  *            frame, as wide as his room, over everybody; in it one light green / light red segment per question of his)
  *   colour   white: his tower was never conquered; green … yellow … orange … red: conquered, by how well it is known (`tone`,
- *            `model/challenge.guardianTone`) — a red one stays red in the round (conquered, but it passed)
+ *            `model/challenge.guardianTone`); a fallen one is full red, not transparent (2026-12-26), and stays red in the round
  *   ask      he steps off his plinth and walks to the centre (W2 in the arena: 400 ms, `--mo-out`); the one who asked before walks
  *            back (300 ms) and the next one sets off when he is half-way (`lead`), so a change of asker takes 550 ms
  *   plan     `arenaPlan(moment, ctx, motion)`: the reaction after "Dalej", one thing at a time — right: the spark (2026-12-25, the
@@ -53,11 +53,11 @@
  *            what travels), never ease-in
  * </code>
  * Colours, dots and growth are the map's (`map3d/m3Guardians`): `guardianColour`, `livesGrid`, `lifeColour` (LIFE_LEFT / LIFE_TAKEN),
- * FADED_ALPHA, `growthOf` (13 % per mistake, at most 160 %).
+ * `growthOf` (13 % per mistake, at most 160 %).
  */
 
 import { hubOutline, hubInradius, type HubShape } from '../../regions/hubShape';
-import { FADED_ALPHA, growthOf, guardianColour, hashOf, LIFE_DISC, LIFE_NEW, LIFE_PITCH_MIN, LIFE_ROWS_MAX, lifeAt, lifeTurnScale, livesGridAs, type GuardTone, type LivesGrid } from '../../map3d/m3Guardians';
+import { growthOf, guardianColour, hashOf, LIFE_DISC, LIFE_NEW, LIFE_PITCH_MIN, LIFE_ROWS_MAX, lifeAt, lifeTurnScale, livesGridAs, type GuardTone, type LivesGrid } from '../../map3d/m3Guardians';
 import type { Rgb } from '../../map3d/m3Types';
 
 /* -- What the host gives ----------------------------------------------------------------------------------------------------------- */
@@ -79,7 +79,8 @@ export interface ArenaGuardian {
   readonly shape: ArenaShape;
   /** Lives he still holds: light red dots (wrong answers add to them). */
   readonly lights: number;
-  /** 2026-12-25 — lives taken in this challenge (`ChallengeState.outs`): light green dots, first (absent: 0). */
+  /** 2026-12-26 — the questions known at the start or answered right in this round (`model/challenge.takenOf`): light green dots, first
+   *  (absent: 0). */
   readonly taken?: number;
   /** How many of his lives were won back by wrong answers (his strength: the chip and the screen readers say it; drawn as any red dot). */
   readonly warm: number;
@@ -89,7 +90,7 @@ export interface ArenaGuardian {
   readonly gaveWay: boolean;
   /** His colour: absent or null white (never conquered), 0 … 1 green … red (`guardianTone`). */
   readonly tone?: GuardTone;
-  /** A faded tower's guardian: half transparent. */
+  /** A fallen tower's guardian (full red by his `tone`): the words for him say it. */
   readonly faded?: boolean;
   /** 2026-12-25 — his sector (his sub-region): neighbours of one sector stand together, an aisle between two sectors (absent: 0). */
   readonly sector?: number;
@@ -1132,7 +1133,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     /* Off his plinth onto the floor (the tiers: onto his tier, down the aisle) as he leaves it (the plinth is low). */
     const off = Math.hypot(p.x - sp.x, p.y - sp.y);
     const foot = p.z + L.plinthH * (1 - clamp01((off - 0.18) / (L.plinthR - 0.18)));
-    const alpha = (g.faded === true && !g.gaveWay ? FADED_ALPHA : 1) * fw.fade;
+    const alpha = fw.fade;
     const step = fw.moving >= 0 && !reduced ? fw.moving : -1;
     figures.push({ id: g.id, x: p.x, y: p.y, foot, yaw: Math.PI, step, here: 1, bow, scale, alpha, hue: g.hue, side, colours, asking: s.ask.to === g.id, lives: Math.max(lv.nA, lv.nB), ...(dim ? { dim: true } : {}) });
     /* His dots over his head (they go with him): the one that turns with W4 (his own after the spark, the others' after W3), the one
@@ -1140,7 +1141,7 @@ export function arenaFrame(s: ArenaState, now: number): ArenaDraw {
     const tall = HEAD_TOP * L.h * scale;
     const top = foot + tall + L.lightsUp + 0.5 * L.u;
     heads.set(g.id, to3(p.x, p.y, top));
-    const la = Math.min(1, alpha * (g.faded === true ? 1.5 : 1));
+    const la = Math.min(1, alpha);
     const isAsker = mc !== null && g.id === mc.asker;
     const kTurn = lv.tA !== lv.tB ? (isAsker ? kW4a : kW4b) : 1;
     const kCome = lv.nA !== lv.nB || GB.pitch !== GA.pitch || GB.perRow !== GA.perRow ? kW5 : 1;

@@ -4,6 +4,7 @@ import type { Me } from '../../core/me';
 import { useT } from '../../core/i18n';
 import { viewPath } from '../../routes';
 import { Loading } from '../../ui/Loading';
+import { CircleLine } from '../CircleUi';
 import { type OpenLibrary } from '../library';
 import { useLibraryStore, type Entry, type LibraryStore } from '../libraryStore';
 import { DEFAULT_CONTEXT, HOURS, KIND, type CalendarContext, type Hour, type LitEntity, type OfType, type TextResource, type Unit } from './schema';
@@ -36,6 +37,7 @@ export function LiturgyHome({ me, library, trail, settings }: { me: Me; library:
   return <section className="lit-home">
     <p className="lit-eyebrow"><a href={viewPath('library')}>{t('library.list.title')}</a> / {t('liturgy.name')}</p>
     <h1 className="wk-h1">{library.name}</h1><p className="wk-lede">{t('liturgy.lede')}</p>
+    <CircleLine library={library} store={store} rest={trail} />
     {failed && <p className="wk-note">{t('liturgy.cached')}</p>}
     <nav className="wk-tabs mo-bar" aria-label={t('liturgy.sections')}>{TABS.map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}<Marker on={selected ? '' : tab} /></nav>
     <div className="wk-panel">

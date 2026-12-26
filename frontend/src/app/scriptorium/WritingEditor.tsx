@@ -44,6 +44,7 @@ import { keyOf } from '../core/dayMath';
 import { FinishBar } from './workshop/FinishBar';
 import { ThingElsewhere } from '../library/AdditionEditor';
 import { CircleTools } from '../library/CircleTools';
+import { AddedIn } from '../library/CircleUi';
 
 function defaults(kind: string, preset: Record<string, unknown>): EntryData {
   const base: EntryData = kind === 'text' ? { status: 'draft' }
@@ -133,6 +134,7 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
         }} />
       )}
       {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
+      {saved !== undefined && <AddedIn entry={saved} here={library.libraryId} store={store} />}
       {/* 2026-12-25 (Circles) — private work, open places, links inwards */}
       {saved !== undefined && <CircleTools store={store} library={library} entry={saved} />}
       {saved !== undefined && (kind === 'text' || (kind === 'delivery' && str(saved.data, 'classArea') === '')) && <SermonBox store={store} library={library} entry={saved} />}

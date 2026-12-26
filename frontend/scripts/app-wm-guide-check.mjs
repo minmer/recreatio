@@ -30,8 +30,8 @@ const text = async (p) => (await readFile(p, 'utf8')).replace(/\r\n/g, '\n');
 /* -- Der Leitfaden ------------------------------------------------------------------------------------------------------------ */
 const guide = await text('../templates/cogita/weltkarte-AI.md');
 check('guide: Polish, with the eight points of §9', [
-  /* 2026-11-22 (guide-good-world) — die Grösse eines Turms nach Zeit: „4–8 minut … zwykle 10–15“. */
-  /jeden temat = jedno miejsce/i.test(guide) && /4–8 minut/.test(guide) && /zwykle 10–15/.test(guide),
+  /* 2026-12-26 (guide-good-world 1.3) — die Grösse eines Turms nach Fragengruppen, nicht mehr nach Minuten. */
+  /jeden temat = jedno miejsce/i.test(guide) && /8–12 grup pytań/.test(guide) && !/4–8 minut|zwykle 10–15/.test(guide),
   guide.includes('"part": "up"') && /nigdy[^.]*"prerequisite"/i.test(guide),
   guide.includes('"prerequisite": "up"') && /BEZPOŚREDNIO/.test(guide),
   /Jeden przebieg = jedna linia/.test(guide) && guide.includes('"about"'),
@@ -42,6 +42,14 @@ check('guide: Polish, with the eight points of §9', [
   /## 10\. Lista kontrolna/.test(guide)
 ], [true, true, true, true, true, true, true, true, true]);
 check('guide: how to turn it on and the levels setting', [guide.includes('"style": "world"'), guide.includes('"levelsSetup"'), guide.includes('Jak aplikacja używa tych danych')], [true, true, true]);
+/* 2026-12-26 (guide-good-world 1.0b, 1.8, 1.8a, 1.15) — vier Strukturen, ein Maß, Wächter auf jedem Turm; das Alte steht nur noch als „dawne“ da. */
+check('guide: the four structures, the one measure with its limits, the Guardians on every tower, the arena at every size', [
+  /Cztery struktury/, /od 10 % znajomości/, /poniżej 30 %/, /poniżej 10 %/, /Na \*\*każdej\*\* wieży stoi jej Strażnik wiedzy/, /koło wiedzy/, /Arena w każdym rozmiarze/, /laboratory\.noCheck/, /Lekcja to opowieść grana z nauczycielem/
+].filter((re) => !re.test(guide)).map(String), []);
+check('guide: nothing of the older teaching is recommended (placement test, train and attack, military ranks, evidence, class sessions in an example)', [
+  /Trenuj|Atakuj/, /Rekrut|Dowódca/, /Sprawdź, (co wiesz|ile już umiesz)/, /dowod[óy]/, /Trzy poziomy/, /"classSessions": \[/, /"defenders"/
+].filter((re) => re.test(guide)).map(String), []);
+check('guide: "explore" only as something still read', guide.split('\n').filter((l) => l.includes('explore') && !/nadal czytane|już się nie buduje/.test(l)), []);
 /* Die Liste deckt jede Art der Liste für Autoren (wmTypes ISSUE_CODES). */
 const list = guide.slice(guide.indexOf('## 10.'));
 const covers = {
@@ -71,12 +79,25 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 const entryFile = join(workspace, 'entry.ts');
 await writeFile(entryFile, `
 export { memoryBase } from '${app}cogita/memoryBase';
+export { planImport, importProblems } from '${app}cogita/json';
+export { layerFindings } from '${app}cogita/layers/layerChecks';
 export { worldLayouts } from '${app}cogita/worldmap/wmExport';
 export { landscapeLayouts } from '${app}cogita/landscapeExport';
 `);
 await build({ entryPoints: [entryFile], bundle: true, format: 'esm', platform: 'node', outdir: workspace, outExtension: { '.js': '.mjs' }, logLevel: 'error', loader: { '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+/* §11.5 — das vollständige Beispiel geht ohne Fehler und ohne Warnung durch den Import (der Satz davor verspricht es). */
+{
+  const at = guide.indexOf('### 11.5.');
+  const example = JSON.parse(guide.slice(guide.indexOf('```json\n', at) + 8, guide.indexOf('\n```', guide.indexOf('```json\n', at) + 8)));
+  const empty = await M.memoryBase({ format: 'recreatio.cogita.course', version: 1, name: 'pusta', kinds: [{ ref: '@pusta/k', name: 'Nic', label: '{n}', fields: [{ key: 'n', label: 'N', type: 'line' }] }] }, { libraryId: 'lib-wmg', areaId: 'area-wmg' });
+  const plan = 'error' in empty ? empty : M.planImport(empty.writer, example);
+  const problems = 'error' in plan ? null : M.importProblems(empty.writer, plan);
+  check('guide §11.5: the example imports without an error and without a warning', 'error' in plan ? plan.error : [problems.blocked, problems.kept, plan.warnings], [[], [], []]);
+  const full = await M.memoryBase(example);
+  check('guide §11.5: every task of its laboratory is checkable, nothing in it must be fixed', 'error' in full ? full.error : M.layerFindings(full.lib).filter((f) => f.weight !== 'info').map((f) => f.code), []);
+}
 const base = await M.memoryBase(course);
 if ('error' in base) throw new Error(base.error);
 const lib = base.lib;

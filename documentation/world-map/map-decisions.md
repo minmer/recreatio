@@ -340,7 +340,7 @@ itself is gone — a walker opens the person box.
 | Older decision | Now |
 |---|---|
 | Atakuj: a sample of 12–20 questions over a region (`attackBudget`), the prediction („Ile wież utrzymasz?"), the self-rating, the page with the size of the battle | A **challenge of the guardians** (`model/challenge.ts`, `play/ChallengeRun.tsx`): one tap starts it; it has no end of its own (all guardians give way, or the learner retreats); every question counts |
-| Two right answers hold a tower (`SAMPLE_STEP`), derived evidence from towers above wins the towers below | Only for answers **before** the cut-over `~rules.since` (old learners keep what they had). New answers win a tower only when nothing is missing; an answer of a challenge counts for a tower only up to the moment its guardian gave way (`~gave.<run>.<tower>`) |
+| Two right answers hold a tower (`SAMPLE_STEP`), derived evidence from towers above wins the towers below | *(2026-12-26: replaced again, see "Knowness is the one measure" at the end.)* Only for answers **before** the cut-over `~rules.since` (old learners keep what they had). New answers win a tower only when nothing is missing; an answer of a challenge counts for a tower only up to the moment its guardian gave way (`~gave.<run>.<tower>`) |
 | A late answer is wrong; the round timer and the speed bonus are shown | No clock in a challenge; a quick answer gives a slightly brighter light; the learner sees his own time at the end |
 | The beginning of every story is open to everybody | A person **asks first** what her story needs and the learner does not know freshly (a lock, `model/person.ts`); nothing missing, or `"needs": []`, or the story already begun: a speech bubble. Only the ending of a chapter's story still waits (MAP-USE §8.1) |
 | The legend opens by itself once (`legendShownOnce`, `'auto'`, `LEGEND_AUTO_MS`) | "?" at the top right is always closed at first; it opens on a tap and closes on a tap elsewhere or Escape |
@@ -537,3 +537,75 @@ center. Only if I selected it directly by clicking it, then they are coming." As
   Anything chosen (a box, a road, a picked way step) wins over the look, as before.
 - Check: `app-wm-feedback2-check` "look": the same men as when chosen (41 towers of 86, 35 of 600), no foundation drawn, and the
   centre keeps its men when nobody comes (19 and 25 towers).
+
+## Knowness is the one measure for winning and keeping towers (2026-12-26, the owner)
+
+*(As built: COGITA.md "Winning and keeping towers"; the arena: ARENA.md §2 and §3.)*
+
+| Older decision | Now |
+|---|---|
+| A tower's level comes from "fresh" evidence (not due, at least a day) and fades when that runs out | From **knowness**: won when 75 % / 90 % of its questions are known (≥ 10 %) at once, falls only when all are below 10 % |
+| "Conquered" = the last level; the next towers open from `openAt` | One thing: won **is** the level that opens the next towers (`winLevelOf`; no `openAt`: the last level) |
+| Answers of an unfinished challenge count for a tower only up to the moment its guardian gave way | They count like any others; the mark `~gave` wins the tower with every level |
+| In the arena a question that is due or was only answered long ago is asked again | Known questions (≥ 10 %) are green dots and not asked; all others are red, also when the last answer was right |
+| The cut-over `~rules.since` | Only read for what was won before `~rules.measure`, the learner's day of the change (`model/legacy.ts`) |
+| The scope of the reviews outside the map counted stored runs | The same towers as on the map (`learnerTowers.ts`) |
+
+**Decided while building** (each can be changed in one place):
+
+- The key is `~rules.measure`, not a new prefix: clients from before that day already keep every `~rules.` value, the earliest wins.
+- All groups known at once give every level, whatever the `attempts` rule of a level says; without this the best-known tower could stand on
+  level 1 for ever because of a correction made weeks ago (`towers.ts` `levelAt`).
+- Partly right answers count by their knowness for a tower; in the arena only a right answer turns a dot green.
+- Towers won without own answers get as many known questions as the older rule had given them, held for 111 days: from the time of the old
+  evidence, for a placement credit from the day of the change (the old map had held it without end) (`legacy.ts` `legacyOf`).
+- A placement credit taken back takes the credits above it with it, unless that tower was won otherwise.
+- The next step and the situations offer repetition only for towers that **warn**; a fallen tower is won again like any other.
+
+## A guardian at every tower, his banner in his hand, the knowledge circle, the arena at every size (2026-12-26, the owner)
+
+The owner: "I never see the guardians on the map." Five reasons together: they stood only inside an entered region of towers, only on that
+region's towers, never on a won one, and pale and about 30 px high; and after a playback (every first visit has one) the map counted as
+"playing" until it was left, so there were none at all (nor the locks of the people and the trace of the next step).
+
+| Older decision | Now |
+|---|---|
+| Guardians only inside a region of towers (level 2), on its towers that are not won | **One on every tower with questions** (`mdl.guardians`), whatever is entered or chosen, as soon as single towers can be seen; none while the whole world is in the picture (`m3Guardians.wholeWorld`) |
+| A won tower has no guardian, its banner stands on the plaza | He holds **the banner in his hand** (`IN_HAND`, `GuardianFrame.bannerAt`), in his tone, without dots. There is never a second banner: the tower draws its own only while he is no figure (`carries`), so on the overview the banners stand as before |
+| A fallen tower's guardian is half transparent | Full red (tone 0) and solid, with all his dots red |
+| The colours run in 32 steps | In 1000 (`TONE_PARTS`): no visible step |
+| Who helps a chosen tower are the small grey men; the guardians gather only in a challenge | **The guardians of the towers beneath come down and gather round it** (never won or fallen, `challengeNeed` "foundation"); his own stays on the top. A centre whose box is open: all of its region who are not won (`mdl.standing`). W2; with reduced motion they stand there at once. The men stay away meanwhile |
+| The level ring on a won tower's top | **The knowledge circle** (`map3d/m3Circle.ts`): the whole circle is all question groups; from the top clockwise green (100 % and more), orange (10–100 %), red (below 10 %). The numbers and the levels stand in words in the tower's box (`regions/KnowCircle.tsx`). A tower not won keeps its levels on the crown |
+| "Check what you already know": the placement test (`explore`) of a region or a path | **Gone.** The arena of that size takes its place: whole world (the house, everything unfolded, under "to learn": "Conquer the whole world"), region, sub-region, tower, tower with its foundation. An old `explore` step is passed over at once (`flow.ts` `RETIRED_STEPS`), also when a place was saved on it; what the test gave stays stored and counts (`~placed`) |
+
+**How much of a guardian shows** (`guardLod`, by his tower's radius on the screen): from 9 px the figure, from 4 px a dot of his colour (won:
+the tower's banner is that sign), below nothing. Who has come down to what is chosen is a figure from 4 px on, also on the whole world.
+In 3D "the whole world" is the distance from which all towers just fit (`CamLimits.wholeDist`; before, a phone's opening view counted as
+zoomed in), in the simple map the scale of the first view; × `WHOLE_K` 1.16.
+
+**The gathering** (`gatherSlots`): one circle while they fit; more than that stand in several circles, the nearest towers' inside. The box of a
+chosen centre hangs above them (`standRound`), but never out of the picture or, on a narrow one, between the round buttons at its top
+(`boxAnchor.boxOver`).
+
+**Two numbers that may differ.** The dots count the same `fact` once (one question of the arena), the circle counts every question group. Where
+they differ the box of a tower not won says so (`cogitaRegions.know.sameFact`). A green guardian over an orange circle is no mistake either:
+his colour measures against the questions the win needs (75 %), not against all of them.
+
+**Decided while building**
+
+- The station look keeps having no guardians (as before; its glass towers show the banner and the circle).
+- In a class picker, while following a teacher and during a playback: as before.
+- `changesOf` is not called by the map: a tower won outside the arena is celebrated already, once, by the playback of `diffPlaces`
+  (`WorldLandscape`), which reads the same model. Both together would celebrate twice.
+- "Check what you know" on a tower's page (`selfCheck`, the gaps) is another thing and stays.
+
+**Cost** (600 towers, phone 390×844, headless Edge, software GL, before and after in turn on a busy machine, the best of the runs): 3D, moving, zoomed in
+by 3 / 4 / 6 steps of the wheel (191 / 260 / 92 guardians in the picture): 6.8 → 8.0, 8.5 → 8.1, 6.7 → 7.3 ms; draw calls +0 … 1. Simple map,
+by 4 / 6 / 8 steps, medians: 8.9 → 9.9, 8.2 → 10.4, 7.0 → 7.9 ms. The overview is unchanged (nobody stands there). Who is off the picture costs
+nothing (`GuardianFrame.frame` `look`).
+At rest no frame is drawn. The check waits until the picture is settled first: the one sharp frame after a movement could come seconds
+late on a blocked main thread and was counted as "one frame in two seconds".
+
+**Checks.** `app-wm-guardians-check` 10 (by closeness, never won / won / fallen, who comes, the frame, at rest) and 11 (the circle's angles,
+order and colours), `app-wm-placement-check` (the old step is passed over, nothing offers it, old results stay, a challenge of every size),
+`app-wm-motion-check` (W2 and rest).

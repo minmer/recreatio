@@ -57,6 +57,13 @@
 .wsb-donemark .ui-icon { width: 60%; height: 60%; stroke-width: 3; }
 .wsb-donemark .wk-burst { left: 50%; top: 50%; }
 .wsb-doneword { font-size: var(--wk-text-lg); font-weight: 700; }
+/* 2026-12-26 — how it was done: the level of this try, what it means, once more */
+.wsb-donelevel { display: grid; gap: var(--wk-space-1); justify-items: center; text-align: center; }
+.wsb-donelevel p { margin: 0; }
+.wsb-donelab { margin: 0 auto; }
+.wsb-donelevel-now, .wsb-donelab { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.wsb-donelevel .wk-level-steps, .wsb-donelab .wk-level-steps { color: var(--wk-ok); }
+.wsb-donelevel .wk-link-btn { min-height: max(2.75rem, var(--wk-control-h)); }
 .wsb-donenext { display: flex; flex-direction: column; gap: var(--wk-space-2); }
 .wsb-donenext h4, .wsb-donenext p { margin: 0; }
 .wsb-donenext ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-2); }

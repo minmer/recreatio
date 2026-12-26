@@ -6,12 +6,16 @@
  * <code>
  *   guardian      a small person of the four round forms (`figure.personSpheres`), empty hands, WHITE while his tower was never conquered,
  *                 green … yellow … orange … red once it was, by how well it is known (`guardianColour` with a tone, 2026-12-25); he stands on his tower's top, GUARD_PX on the screen (GUARD_H … GUARD_H_MAX world units)
+ *   everywhere    2026-12-26 (the owner: "one on every tower as soon as single towers can be seen") — one per tower, won ones too: a won
+ *                 tower's holds its banner (`banner`, `bannerInHand`) and has no dots (the circle on his tower says it,
+ *                 `m3Circle.ts`); a fallen one's is full red and opaque. How much of him shows follows his tower's size on the screen
+ *                 (`guardLod`): the figure · a dot of his colour · nothing; nobody on the overview of the whole world
  *   life          2026-12-25 (owner) — dots over his head, always: light green for the questions taken, light red for those he still
  *                 holds (`LIFE_*`, `lifeColour`), a thin ring; too many for his room: closer, then in up to three rows (`livesGrid`);
- *                 `bright` a slightly larger dot; a faded tower's guardian half transparent; lives side by side (the gathered circle)
+ *                 `bright` a slightly larger dot; lives side by side (the gathered circle)
  *                 give way to each other (`fitLives`: they wrap sooner); a dot turning green grows and settles (W4, `lifeTurnScale`)
  *   grown        a wrong answer makes him a little bigger: GROW_STEP per step, at most GROW_CAP steps (the renderer's own limit)
- *   gathering     `gatherSlots`: a loose circle round (x, y), looking outwards, each his own start within DELAY_MAX, stepping down from
+ *   gathering     `gatherSlots`: a loose circle round (x, y) (many: circles round each other), looking outwards, each his own start within DELAY_MAX, stepping down from
  *                 his tower (`descendMs`) and walking over the ground (WALK_*_MS) — all of them within about GATHER_MS
  *   light run     `runPaths`: from the tower of the question along the PATHS (the scene's lanes, shortest by length) to every tower whose
  *                 easier knowledge it contained; `runAt`: a small warm light on it for RUN_MS (fading in and out at the ends)
@@ -26,10 +30,10 @@
 import type { M3Motion, M3Tier, Rgb } from './m3Types';
 import { oklch } from '../wmColors';
 
-/** What the host gives per guardian (`RegionLayer.guardians`; only inside a region). */
+/** What the host gives per guardian (`RegionLayer.guardians`; every tower of the map with questions). */
 export interface GuardianMark {
   readonly tower: string;
-  /** Lives he still has (light red dots, 1 … n); 0 → not drawn. */
+  /** Lives he still has (light red dots, 0 … n). */
   readonly lights: number;
   /** 2026-12-25 — questions of his tower the map already knows as answered: light green dots before the red ones (absent: 0). */
   readonly taken?: number;
@@ -37,8 +41,10 @@ export interface GuardianMark {
   readonly warm: number;
   /** 0 … GROW_MAX of the model (the renderer caps it at GROW_CAP). */
   readonly grown: number;
-  /** A faded tower's guardian: half transparent. */
+  /** A fallen tower's guardian: full red (his tone is 0) and, since 2026-12-26, as solid as the others. */
   readonly faded: boolean;
+  /** 2026-12-26 — his tower is won: he holds its banner in his tone's colour, and no dots hang over him. */
+  readonly banner?: boolean;
   /** 2026-12-25 — his tone (`model/challenge.guardianTone`): absent or null white (never conquered), 0 … 1 green … red. */
   readonly tone?: number | null;
   /** 0 … 1: a small variation per tower (absent or NaN: derived from the tower id, `hueOf`). */
@@ -49,6 +55,17 @@ export interface GuardianMark {
   /** 2026-12-24 (MOTION-ORDER §4) — when his change (a light going out, growing) starts (performance.now(); absent: at once): the host
    *  puts the steps of a moment one after another. */
   readonly since?: number;
+}
+/**
+ * 2026-12-26 — a tower's guardian as the map draws him (`s`: the model's `StandingGuardian`): won — he holds the banner in his tone, no
+ * dots; never won — pale, the arena's dots (green what is known, red everything else); fallen — full red with his dots.
+ */
+export function guardianMarkOf(s: { readonly tower: string; readonly phase: 'never' | 'won' | 'fallen'; readonly lights: number; readonly known: number; readonly tone: number | null; readonly faded: boolean }): GuardianMark {
+  const won = s.phase === 'won';
+  return {
+    tower: s.tower, lights: won ? 0 : s.lights, taken: won ? 0 : s.known, warm: 0, grown: 0, faded: s.faded, hue: Number.NaN, state: 'stand', tone: s.tone,
+    ...(won ? { banner: true } : {})
+  };
 }
 /** Walk the members from their tower tops to a loose circle round (x, y); `since` = performance.now() at the start. */
 export interface GuardianGather { readonly x: number; readonly y: number; readonly members: readonly string[]; readonly since: number }
@@ -79,9 +96,34 @@ export function hashOf(key: string): number {
  * more than GUARD_H_MAX (about four fifths of a tower's width). `unitsPerPx`: world units per screen px UPRIGHT (seen from above a
  * standing person is foreshortened: the 3D map measures it at the camera's target, the simple map from its lift).
  */
-export const GUARD_H = 16, GUARD_H_MAX = 44;
-export const GUARD_PX: Readonly<Record<M3Tier, number>> = { phone: 16, desktop: 14 };
+/* 2026-12-26 (the owner saw none: a pale figure of 30 px on a tower of 180) — larger: nearly as high as his tower is half wide (was 16 … 44, 16 / 14 px). */
+export const GUARD_H = 26, GUARD_H_MAX = 50;
+export const GUARD_PX: Readonly<Record<M3Tier, number>> = { phone: 22, desktop: 20 };
 export const guardHeight = (unitsPerPx: number, tier: M3Tier): number => Math.max(GUARD_H, Math.min(GUARD_H_MAX, GUARD_PX[tier] * unitsPerPx));
+/** The simple map looks steeply down (a standing person is drawn little more than half as high): close up he is this much taller there. */
+export const FLAT_TALL = 1.4;
+export const guardHeightFlat = (unitsPerPx: number, tier: M3Tier): number => Math.max(GUARD_H * FLAT_TALL, guardHeight(unitsPerPx, tier));
+/**
+ * 2026-12-26 — HOW MUCH OF HIM SHOWS, by his tower's radius on the screen (px): from GUARD_LOD.figure the figure, from GUARD_LOD.dot a dot
+ * of his colour over the tower's top (a won one: the tower's own banner is that sign), below nothing. `whole`: the whole world is in the
+ * picture (`wholeWorld`) — the regions are what matters there, nobody stands. `away`: he has come down to what is chosen (few, and what one
+ * looks at): a figure as soon as there is anything to see of him, on the whole world too. 0 nothing · 1 the dot · 2 the figure.
+ */
+export type GuardLod = 0 | 1 | 2;
+export const GUARD_LOD = { figure: 9, dot: 4 } as const;
+export const guardLod = (towerPx: number, whole: boolean, away = false): GuardLod => ((whole && !away) || !(towerPx >= GUARD_LOD.dot) ? 0 : away || towerPx >= GUARD_LOD.figure ? 2 : 1);
+/** The whole world is in the picture: outside a region of towers (`level` below 2) and the camera (nearly) as far as for all of it;
+ *  `k`: how much closer than that it is (1: all of it just fits, 2: twice as large). */
+export const WHOLE_K = 1.16;
+export const wholeWorld = (level: number, k: number): boolean => level < 2 && !(k > WHOLE_K);
+/** The dot of his colour (px, by his tower's radius). */
+export const guardDotPx = (towerPx: number): number => Math.max(3, Math.min(5.5, towerPx * 0.62));
+/**
+ * 2026-12-26 (the owner: "he holds the banner") — THE BANNER IN HIS HAND: its pole stands beside him (`side` × his height to the east, in the
+ * default view to the right), `pole` × his height long; his hand is a small round form on it, `hand` × his height up. On his won tower he
+ * stands a little behind the middle (`back` tower radii to the north): the knowledge circle before him stays free.
+ */
+export const IN_HAND = { side: 0.36, pole: 1.55, hand: 0.5, handR: 0.085, back: 0.42 } as const;
 /** Where he stands on his tower in the 3D map: the crown's apex over the body's top, in tower radii (`gl/models/tower.ts` APEX; the check compares). */
 export const GUARD_STAND = 0.3;
 /** The top of his head for a person 1 high (the four round forms of `gl/models/figure.ts`: head at 0.84, radius 0.15). */
@@ -92,9 +134,6 @@ export const poseHeight = (height: number, p: { readonly scale: number; readonly
 /** 2026-12-24 (MOTION-ORDER W5) — 13 % per mistake, never more than 160 % of his size. */
 export const GROW_STEP = 0.13, GROW_CAP = 5, GROW_LIMIT = 1.6;
 export const growthOf = (grown: number): number => Math.min(GROW_LIMIT, 1 + GROW_STEP * Math.max(0, Math.min(GROW_CAP, Number.isFinite(grown) ? grown : 0)));
-/** A faded tower's guardian. */
-export const FADED_ALPHA = 0.5;
-
 /* -- Colours --------------------------------------------------------------------------------------------------------------------- */
 
 /** The white guardians' faint tint: OKLCh hue from blue to violet, a very low chroma (a little different per tower). */
@@ -110,6 +149,8 @@ export const TONE_C = 0.15;
 /** A tone: null (white, never conquered) or 0 … 1. */
 export type GuardTone = number | null;
 const COLOURS = new Map<number, { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb }>();
+/** 2026-12-26 (the owner: "his colour runs without steps") — the tones are kept in so many parts that no eye tells two neighbours apart. */
+export const TONE_PARTS = 1000;
 /** A tower's small variation (0 … 1): the host's, else from its id. */
 export const hueOf = (g: Pick<GuardianMark, 'tower' | 'hue'>): number => (Number.isFinite(g.hue) ? clamp01(g.hue) : hashOf(g.tower));
 /** The OKLCh hue of a tone (between the stops). */
@@ -124,17 +165,17 @@ export function toneHue(tone: number): number {
 /**
  * His colours: body, a lighter head, darker feet (cached). White (`tone` null): a light, nearly neutral body with grey-blue feet that
  * stand out on the light land and on the dark one, a faint tint per tower (16 steps). Conquered (`tone` 0 … 1): the tone's colour,
- * green … yellow … orange … red (32 steps), a little lighter on the dark land.
+ * green … yellow … orange … red without steps (TONE_PARTS), a little lighter on the dark land.
  */
 export function guardianColour(hue: number, dark: boolean, tone: GuardTone = null): { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb } {
   const toned = tone !== null && Number.isFinite(tone);
-  const step = toned ? Math.round(clamp01(tone) * 31) : Math.round(clamp01(hue) * 15);
+  const step = toned ? Math.round(clamp01(tone) * TONE_PARTS) : Math.round(clamp01(hue) * 15);
   const k = (toned ? 100 + step : step) * 2 + (dark ? 1 : 0);
   const had = COLOURS.get(k);
   if (had !== undefined) return had;
   let out: { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb };
   if (toned) {
-    const h = toneHue(step / 31), L = dark ? 0.74 : 0.66;
+    const h = toneHue(step / TONE_PARTS), L = dark ? 0.74 : 0.66;
     out = { body: oklch(L, TONE_C, h), head: oklch(Math.min(0.92, L + 0.18), TONE_C * 0.45, h), feet: oklch(L - 0.16, TONE_C * 0.85, h) };
   } else {
     const h = GUARD_HUE[0] + ((GUARD_HUE[1] - GUARD_HUE[0]) * step) / 15, L = dark ? 0.93 : 0.96;
@@ -228,7 +269,11 @@ export function lifeAt(G: LivesGrid, i: number, out: { x: number; y: number }): 
 }
 
 /** One light unit (px) for a guardian `headPx` high on the screen: never smaller than readable, never wider than his neighbours. */
-export const lightUnit = (figPx: number): number => Math.max(3, Math.min(5, figPx * 0.3));
+/* 2026-12-26 — close up the dots grow with him (was at most 5 px): on a large tower they were specks. */
+export const LIGHT_UNIT_MAX = 8;
+export const lightUnit = (figPx: number): number => Math.max(3, Math.min(LIGHT_UNIT_MAX, figPx * 0.2));
+/** The widest a life gets at unit `u` (px): LIGHTS_MAX_PX up to 5 px a dot, then wider with the dots. */
+export const lightsMax = (u: number): number => LIGHTS_MAX_PX * Math.max(1, u / 5);
 /** How far the life hangs over his head (px: its bottom row's middle). */
 export const LIGHTS_UP = 6;
 /** The maps' dots: their natural pitch in light units (a dot 3 … 5 px wide with its ring), the widest a life gets (px; 20 questions
@@ -237,10 +282,10 @@ export const LIFE_MAP_PITCH = 1.25, LIGHTS_MAX_PX = 64;
 /** A life's natural width (px) at unit `u`: one row of its `n` dots (whole), never wider than LIGHTS_MAX_PX (it wraps there). */
 export function lightsWidth(n: number, u: number): number {
   const N = Number.isFinite(n) ? Math.ceil(n - 1e-9) : 0;
-  return N <= 0 ? 0 : Math.min(LIGHTS_MAX_PX, (N - 1 + LIFE_DISC) * LIFE_MAP_PITCH * u);
+  return N <= 0 ? 0 : Math.min(lightsMax(u), (N - 1 + LIFE_DISC) * LIFE_MAP_PITCH * u);
 }
 /** The maps' grid of a life of `n` dots at unit `u` in `maxW` px (its rows go up from the bottom row). */
-export const mapLives = (n: number, u: number, maxW = Infinity): LivesGrid => livesGrid(Math.ceil(n - 1e-9), Math.min(maxW, LIGHTS_MAX_PX), LIFE_MAP_PITCH * u);
+export const mapLives = (n: number, u: number, maxW = Infinity): LivesGrid => livesGrid(Math.ceil(n - 1e-9), Math.min(maxW, lightsMax(u)), LIFE_MAP_PITCH * u);
 /** How far a life reaches up from its bottom row's middle (px): its rows and half a dot. */
 export const lightsTop = (n: number, u: number, maxW = Infinity): number => { const G = mapLives(n, u, maxW); return G.rows === 0 ? 0 : G.h - (LIFE_DISC * G.pitch) / 2; };
 /** How far a life may give way to its neighbours (share of its own width: then it wraps), the gap (px) that keeps two lives in a row
@@ -360,10 +405,27 @@ export interface GatherSlot {
  * that nobody stands on another (`figW`: one person's width) — each looking outwards. The members keep their order round the centre (no
  * crossing ways); one alone stands in front (towards the south: the default camera). Slightly irregular (stable per tower), never two
  * starting at the same moment.
+ * 2026-12-26 — more than fit into a circle of ONE_RING_K × `minR` (a high tower's whole foundation, a large region) stand in several circles
+ * round each other, the nearest towers' in the inner one: they stay with what they gather round instead of running round half the region.
  */
+export const ONE_RING_K = 1.9, RING_GAP = 1.75;
 export function gatherSlots(cx: number, cy: number, members: readonly GatherMember[], minR: number, figW: number): GatherSlot[] {
   const n = members.length;
   if (n === 0) return [];
+  if ((n * figW * 1.9) / (2 * Math.PI) <= Math.max(minR * ONE_RING_K, 60)) return ringSlots(cx, cy, members, minR, figW, 0, n);
+  const near = members.map((m, i) => ({ m, i, d: Math.hypot(m.x - cx, m.y - cy) })).sort((a, b) => a.d - b.d || (a.m.tower < b.m.tower ? -1 : 1));
+  const out: GatherSlot[] = new Array(n);
+  for (let at = 0, R = minR; at < n; R += figW * RING_GAP) {
+    const room = Math.max(1, Math.floor((2 * Math.PI * R) / (figW * 1.6)));
+    const ring = near.slice(at, at + room);
+    ringSlots(cx, cy, ring.map((x) => x.m), R, figW * 0.8, at, n).forEach((s, k) => { out[ring[k]!.i] = s; });
+    at += ring.length;
+  }
+  return out;
+}
+/** One circle of a gathering: `from` have started before them, `all` gather. */
+function ringSlots(cx: number, cy: number, members: readonly GatherMember[], minR: number, figW: number, from: number, all: number): GatherSlot[] {
+  const n = members.length;
   const step = (2 * Math.PI) / n;
   const R = Math.max(minR, (n * figW * 1.9) / (2 * Math.PI));
   const ang = (m: GatherMember): number => (Math.hypot(m.x - cx, m.y - cy) < 1 ? -Math.PI / 2 : Math.atan2(m.y - cy, m.x - cx));
@@ -384,7 +446,7 @@ export function gatherSlots(cx: number, cy: number, members: readonly GatherMemb
     out[o.i] = {
       tower: o.m.tower, x, y, yaw: Math.atan2(x - cx, y - cy),
       /* W2: one after the other round the ring, STAGGER_MS apart (never the same moment). */
-      delay: gatherDelay(k, n), descend: descendMs(o.m.h),
+      delay: gatherDelay(from + k, all), descend: descendMs(o.m.h),
       walk: Math.round(Math.max(WALK_MIN_MS, Math.min(WALK_MAX_MS, (far / GATHER_SPEED) * 1000))), ex, ey
     };
   });
@@ -477,9 +539,9 @@ export const momentT = (since: number, now: number, motion: M3Motion, skipped: n
  * or there; giving way `gave` ms ago (null: not). `ground(x, y)`: the ground's height (the simple map: 0).
  */
 export function poseOf(out: GuardianPose, tower: { readonly id: string; readonly x: number; readonly y: number; readonly top: number }, slot: GatherSlot | null, t: number, gave: number | null,
-  grown: number, faded: boolean, ground: (x: number, y: number) => number): GuardianPose {
+  grown: number, ground: (x: number, y: number) => number): GuardianPose {
   out.tower = tower.id; out.x = tower.x; out.y = tower.y; out.foot = tower.top; out.yaw = Math.PI; out.step = -1; out.here = 1; out.bow = 0;
-  out.scale = growthOf(grown); out.alpha = faded ? FADED_ALPHA : 1; out.onTop = true;
+  out.scale = growthOf(grown); out.alpha = 1; out.onTop = true;
   if (slot !== null) {
     const u = t - slot.delay;
     if (u >= slot.descend + slot.walk) { out.x = slot.x; out.y = slot.y; out.foot = ground(slot.x, slot.y); out.yaw = slot.yaw; out.onTop = false; }
@@ -645,7 +707,7 @@ export interface GuardiansDrawn {
  */
 export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[]; readonly gather?: GuardianGather | null; readonly lightRun?: GuardianLightRun | null; readonly gaveWay?: readonly GuardianGaveWay[] },
   tower: (id: string) => { readonly x: number; readonly y: number; readonly r: number; readonly h: number } | null, lanes: readonly LaneLike[],
-  minR: (x: number, y: number) => number, field?: (id: string) => readonly (readonly number[])[] | null, figW = GUARD_H_MAX * 0.45): GuardiansDrawn | undefined {
+  minR: (x: number, y: number) => number, field?: (id: string) => readonly (readonly number[])[] | null, figW = GUARD_H * 0.62): GuardiansDrawn | undefined {
   const marks = (layer.guardians ?? []).filter((g) => tower(g.tower) !== null);
   const gaveWay = (layer.gaveWay ?? []).filter((g) => tower(g.tower) !== null);
   const ga = layer.gather ?? null, lr = layer.lightRun ?? null;
@@ -664,7 +726,7 @@ export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[
     flowers.set(g.tower, flowersOf(g.tower, t.x, t.y, t.r, rings === null || rings.length === 0 ? undefined : (x, y) => inRings(rings, x, y)));
   }
   const key = [
-    marks.map((g) => `${g.tower}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.faded ? 1 : 0}:${g.state}:${Math.round((g.bright ?? 0) * 10)}`).join(','),
+    marks.map((g) => `${g.tower}:${g.lights}:${g.taken ?? 0}:${g.warm}:${g.grown}:${g.faded ? 1 : 0}:${g.state}:${Math.round((g.bright ?? 0) * 10)}:${g.tone == null ? '' : Math.round(g.tone * TONE_PARTS)}${g.banner === true ? 'b' : ''}`).join(','),
     ga === null ? '' : `${Math.round(ga.since)}@${ga.members.join(',')}`, lr === null ? '' : `${Math.round(lr.since)}@${lr.from}>${lr.to.join(',')}`,
     gaveWay.map((g) => `${g.tower}@${Math.round(g.since)}`).join(',')
   ].join('|');

@@ -16,6 +16,11 @@ import { EpisodeFactsView } from './EpisodeFactsView';
 import { durationIn, episodeFacts, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from './episodeLib';
 import { groupLookup, heardShare, pending, positionRef, readState, readWalk, timelineOf, walkPending, walkShare } from './episodeModel';
 import { isFlowEpisode } from '../story/storyCore';
+import { needsTeacher, storyFits, storyUse } from '../story/storyMode';
+import { TeacherSign, WithTeacherOnly } from '../story/WithTeacher';
+import { GoalButton } from '../learnNext/GoalPick';
+import { NextStepCard } from '../learnNext/NextStepCard';
+import { useTeachChoice } from '../lesson/teachChoice';
 import { PictureView } from '../worksheet/run/LabBits';
 import './episode.css';
 
@@ -34,6 +39,9 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
   const { lib, writes } = useCtx();
   const episodes = useMemo(() => episodesOf(lib), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = episodes.find((e) => e.id === trail[0]);
+  /* 2026-12-26 (D6) — whoever writes finds every story here (with its sign); a learner those of their mode. */
+  const teaching = useTeachChoice(lib.libraryId) === 'lead';
+  const listed = writes ? episodes : episodes.filter((e) => storyFits(storyUse(lib, e), teaching));
   const { busy, failed, run } = useBusy();
   const make = () => run(async () => {
     const made = await lib.saveDoc('episode', { name: t('cogitaEpisode.newName'), kind: 'story', towers: [], segments: [{ id: 's1', name: t('cogitaEpisode.edit.newSegment', { n: 1 }) }], markers: [], checkpoints: [], questions: [] });
@@ -42,6 +50,9 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
 
   if (chosen !== undefined && trail[1] === 'edytuj' && writes) {
     return <Suspense fallback={<Loading />}><EpisodeEditor id={chosen.id} onClose={() => go(chosen.id)} onRemoved={() => go()} /></Suspense>;
+  }
+  if (chosen !== undefined && !writes && needsTeacher(storyUse(lib, chosen), teaching)) {
+    return <div className="cg wk-narrow"><WithTeacherOnly onBack={() => go()} backLabel={t('cogitaLayers.episode.title')} /><NextStepCard learner={learner} /></div>;
   }
   if (chosen !== undefined) {
     return (
@@ -52,13 +63,13 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
     );
   }
   return (
-    <div className="cg" data-layer-tab="episodes" data-episodes={episodes.length}>
+    <div className="cg" data-layer-tab="episodes" data-episodes={listed.length}>
       <div className="cg-row-between">
         <p className="cg-muted">{t('cogitaEpisode.listHint')}</p>
         {writes && <button type="button" className="wk-btn" disabled={busy} onClick={() => void make()} data-ep-new=""><Icon name="plus" />{t('cogitaEpisode.add')}</button>}
       </div>
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {episodes.length === 0 ? <p className="wk-empty">{t('cogitaLayers.episode.empty')}</p> : <EpisodeList episodes={episodes} learner={learner} onOpen={(id, revision) => (revision ? go(id, REVISION_WORD) : go(id))} />}
+      {listed.length === 0 ? <p className="wk-empty">{t('cogitaLayers.episode.empty')}</p> : <EpisodeList episodes={listed} learner={learner} goals onOpen={(id, revision) => (revision ? go(id, REVISION_WORD) : go(id))} />}
     </div>
   );
 }
@@ -67,7 +78,7 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
 const REVISION_WORD = 'powtorka';
 
 /** 2026-12-13 — auch im Seitenbaustein „Wybór nauki" (die Liste im ganzen Fenster). */
-export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; onOpen: (id: string, revision?: boolean) => void }) {
+export function EpisodeList({ episodes, learner, goals = false, onOpen }: { episodes: readonly Episode[]; learner: Learner | null; /** 2026-12-26 — in the base itself: a story can be made the goal. */ goals?: boolean; onOpen: (id: string, revision?: boolean) => void }) {
   const t = useT();
   const { lib } = useCtx();
   const [, setTick] = useState(0);
@@ -96,6 +107,7 @@ export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly 
           <div key={e.id} className="cg-card cg-ep-item" data-ep-item={e.id} data-ep-heard={heard} data-ep-open={open}>
             {e.image !== undefined && <PictureView picture={{ ref: e.image, ...(e.alt === undefined ? {} : { alt: e.alt }) }} className="cg-ep-cover" />}
             <strong>{e.name}</strong>
+            {storyUse(lib, e) === 'lesson' && <TeacherSign />}
             <span className="cg-muted">
               {t(`cogitaEpisode.kind.${e.kind}`)} · {flow !== null ? t('cogitaEpisode.flow.steps', { count: flow.graph.nodes.length }) : t('cogitaEpisode.segments', { count: e.segments.length })}{flow !== null || tl.total === null || tl.mode === 'story' ? '' : ` · ${timeText(tl.total)}`}
             </span>
@@ -113,6 +125,7 @@ export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly 
             {pos !== undefined && done && (
               <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => onOpen(e.id, true)} data-ep-revision-btn="">{t('cogitaEpisode.revision')}</button>
             )}
+            {goals && learner !== null && !done && <GoalButton learner={learner} libraryId={lib.libraryId} goal={{ kind: 'story', id: e.id }} />}
           </div>
         );
       })}

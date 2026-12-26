@@ -404,7 +404,8 @@ public static partial class AiAccess
         return Fold(i.Kind) == k || Fold(i.KindName) == k || Fold(i.TypeName) == k || i.Kinds.Any(x => Fold(x) == k);
     }
 
-    private static readonly Regex LinkWords = new(@"\[\[([^\]|]+)\|@[^\]]+\]\]", RegexOptions.CultureInvariant);
+    /* 2026-12-26 — also a place name, [[Kock|map:51.6417,22.4417]] (frontend library/placeLink.ts). */
+    private static readonly Regex LinkWords = new(@"\[\[([^\]|]+)\|(?:@|map:)[^\]]+\]\]", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Ein Ausschnitt um die erste Fundstelle (oder der Anfang), etwa 240 Zeichen,

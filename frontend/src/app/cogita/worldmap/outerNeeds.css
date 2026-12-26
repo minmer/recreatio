@@ -1,0 +1,18 @@
+/* 2026-12-26 — what is needed in another world (OuterNeeds.tsx). Phone first: every line is one place to tap, never a pill (a sentence may take
+   two or three rows). Only what is missing is framed in the accent; what one has, and what is still looked up, stay quiet. */
+
+.cg-outer { display: grid; gap: var(--wk-space-3); margin: 0; font-size: var(--wk-text-sm); text-align: start; }
+.cg-outer-world { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-outer-head { margin: 0; line-height: 1.35; }
+.cg-outer-list { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.cg-outer-go { display: flex; align-items: center; gap: var(--wk-space-2); box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.cg-outer-go > span { min-width: 0; }
+.cg-outer-go > svg { flex: none; color: var(--wk-muted); }
+.cg-outer-go.is-has > svg { color: var(--wk-ok); }
+.cg-outer-go.is-lacks { border-color: var(--wk-accent); }
+.cg-outer-go.is-lacks > svg { color: var(--wk-accent); }
+.cg-outer-go.is-unknown { border-style: dashed; color: var(--wk-ink-2); }
+.cg-outer-go:hover { background: var(--wk-accent-soft); }
+.cg-outer-go:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+/* In a closed thing's box it follows a sentence or the towers of this world. */
+.rg-box-closed > .cg-outer { margin-top: var(--wk-space-3); }

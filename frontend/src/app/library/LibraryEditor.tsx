@@ -24,6 +24,7 @@ import { useT } from '../core/i18n';
 import { QuoteIntake } from './QuoteIntake';
 import { AreaBox } from './LibraryAreaBox';
 import { CircleTools } from './CircleTools';
+import { AddedIn } from './CircleUi';
 import { DeleteBox, EntryJson, KeyBox, type EntryFormat } from './LibraryEntryBoxes';
 import { PassageBox, Relations } from './LibraryRelations';
 import { KnowledgeBox, KnowledgeLine } from './LibraryKnowledge';
@@ -162,6 +163,7 @@ function Editor({ store, library, existing, kind, preset, sources }: {
             }} />
           )}
           {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
+          {saved !== undefined && <AddedIn entry={saved} here={library.libraryId} store={store} />}
           {saved !== undefined && !readOnly && <CircleTools store={store} library={library} entry={saved} />}
           {saved !== undefined && kind === 'work' && !music && <SourceBox store={store} library={library} work={saved} targets={sources} />}
           {saved !== undefined && kind === 'work' && saved.data.workType === 'bible' && <PassageBox store={store} work={saved} />}

@@ -1,0 +1,73 @@
+{
+  "import": {
+    "binds": {
+      "one": "„@@{handle}”: {count} odwołanie wiąże (np. {where}: {ref}) — kto się tu uczy, potrzebuje najpierw tej wieży w innym świecie. Jeśli miało tylko zachęcać do dalszego czytania, usuń je; do tego służy pole z \"external\": true bez \"prerequisite\".",
+      "few": "„@@{handle}”: {count} odwołania wiążą (np. {where}: {ref}) — kto się tu uczy, potrzebuje najpierw tych wież w innym świecie. Usuń te, które miały tylko zachęcać do dalszego czytania; do tego służy pole z \"external\": true bez \"prerequisite\".",
+      "many": "„@@{handle}”: {count} odwołań wiąże (np. {where}: {ref}) — kto się tu uczy, potrzebuje najpierw tych wież w innym świecie. Usuń te, które miały tylko zachęcać do dalszego czytania; do tego służy pole z \"external\": true bez \"prerequisite\".",
+      "other": "„@@{handle}”: {count} odwołania wiąże (np. {where}: {ref}) — kto się tu uczy, potrzebuje najpierw tych wież w innym świecie. Usuń te, które miały tylko zachęcać do dalszego czytania; do tego służy pole z \"external\": true bez \"prerequisite\"."
+    },
+    "proves": {
+      "one": "„@@{handle}”: {count} odwołanie w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tego pytania w innym świecie.",
+      "few": "„@@{handle}”: {count} odwołania w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tych pytań w innym świecie.",
+      "many": "„@@{handle}”: {count} odwołań w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tych pytań w innym świecie.",
+      "other": "„@@{handle}”: {count} odwołania w \"covers\" (np. {where}: {ref}) — dobra odpowiedź tutaj liczy się też dla tych pytań w innym świecie."
+    },
+    "down": "{where}: „{ref}” — pole z \"prerequisite\": \"down\" nie może wskazywać innego świata: wtedy ten świat decydowałby, czego wymaga tamten. Napisz to tam: w wieży, która opiera się na tej, w polu z \"prerequisite\": \"up\"."
+  },
+  "check": {
+    "missing": {
+      "tower": "{name} wymaga „{ref}”, ale świat „{world}” nie ma wieży o tej nazwie.",
+      "world": "{name} wymaga „{ref}”, ale ten świat nie zna innego świata o nazwie „@@{handle}”.",
+      "covers": "{name}: \"covers\" wskazuje „{ref}”, a tego nie ma w świecie „{world}”.",
+      "fix": "Popraw nazwę albo usuń odwołanie: do tego czasu nikogo nie zatrzymuje i niczego nie dowodzi."
+    },
+    "loop": {
+      "message": "{name} wymaga „{ref}” ze świata „{world}”, a tamta wieża po kilku krokach znowu wymaga: {name}.",
+      "fix": "Usuń jedno z wymagań. Do tego czasu żadne z nich nikogo nie zatrzymuje."
+    },
+    "hidden": {
+      "message": {
+        "one": "Ten świat może czytać każdy, ale świata „{world}”, którego wymaga, już nie ({count} odwołanie). Kto nie może go czytać, nie widzi tego wymagania i ono go nie zatrzymuje; nazwa tamtego świata jest jednak w publicznych danych tego świata.",
+        "few": "Ten świat może czytać każdy, ale świata „{world}”, którego wymaga, już nie ({count} odwołania). Kto nie może go czytać, nie widzi tych wymagań i one go nie zatrzymują; nazwa tamtego świata jest jednak w publicznych danych tego świata.",
+        "many": "Ten świat może czytać każdy, ale świata „{world}”, którego wymaga, już nie ({count} odwołań). Kto nie może go czytać, nie widzi tych wymagań i one go nie zatrzymują; nazwa tamtego świata jest jednak w publicznych danych tego świata.",
+        "other": "Ten świat może czytać każdy, ale świata „{world}”, którego wymaga, już nie ({count} odwołania). Kto nie może go czytać, nie widzi tych wymagań i one go nie zatrzymują; nazwa tamtego świata jest jednak w publicznych danych tego świata."
+      },
+      "fix": "Otwórz też tamten świat dla wszystkich albo usuń odwołania."
+    },
+    "need": {
+      "message": {
+        "one": "{count} rzecz w tym świecie wymaga czegoś ze świata „{world}” (np. {name}: „{ref}”).",
+        "few": "{count} rzeczy w tym świecie wymagają czegoś ze świata „{world}” (np. {name}: „{ref}”).",
+        "many": "{count} rzeczy w tym świecie wymaga czegoś ze świata „{world}” (np. {name}: „{ref}”).",
+        "other": "{count} rzeczy w tym świecie wymaga czegoś ze świata „{world}” (np. {name}: „{ref}”)."
+      },
+      "fix": "Jeśli tak ma być, nie trzeba nic robić. Odwołanie, które tylko zachęca do dalszego czytania, należy do pola bez \"prerequisite\"."
+    }
+  },
+  "needs": {
+    "label": "Co jest potrzebne z innych światów",
+    "have": {
+      "one": "<b>{world}</b>: masz tam {have} z {count} wieży.",
+      "few": "<b>{world}</b>: masz tam {have} z {count} wież.",
+      "many": "<b>{world}</b>: masz tam {have} z {count} wież.",
+      "other": "<b>{world}</b>: masz tam {have} z {count} wież."
+    },
+    "none": {
+      "one": "<b>{world}</b>: nie masz tam jeszcze ani jednej wieży (jest {count}).",
+      "few": "<b>{world}</b>: nie masz tam jeszcze ani jednej z {count} wież.",
+      "many": "<b>{world}</b>: nie masz tam jeszcze ani jednej z {count} wież.",
+      "other": "<b>{world}</b>: nie masz tam jeszcze ani jednej z {count} wież."
+    },
+    "has": "<b>{name}</b> — ta wieża jest potrzebna i już ją masz.",
+    "lacks": "<b>{name}</b> — ta wieża jest potrzebna, a jeszcze jej nie masz: przejdź tam i zdobądź ją.",
+    "unknown": "<b>{name}</b> — ta wieża jest potrzebna; jeszcze sprawdzamy, czy ją masz.",
+    "some": {
+      "has": "Potrzebujesz tam czegoś i już to masz.",
+      "lacks": "Potrzebujesz tam czegoś, czego jeszcze nie masz: przejdź tam i zdobądź to.",
+      "unknown": "Potrzebujesz tam czegoś; jeszcze sprawdzamy, czy to masz."
+    },
+    "first": "Najpierw w świecie „{world}”: {names}",
+    "firstSome": "Najpierw coś w świecie „{world}”",
+    "person": "Zanim opowiem ci moją historię, potrzebujesz czegoś z innego świata."
+  }
+}

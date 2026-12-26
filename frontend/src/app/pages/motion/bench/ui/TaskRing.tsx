@@ -33,7 +33,7 @@ export function TaskRing({ model, open, onToggle }: { readonly model: TaskPanelM
         <>
           <svg className="bn-ring-svg" viewBox="0 0 56 56" aria-hidden="true">
             {n === 0 ? <circle cx={C} cy={C} r={R} className="bn-ring-seg is-locked" /> : model.tasks.map((x, i) => (
-              <path key={x.id} d={seg(i)} className={`bn-ring-seg is-${x.state}${x.state === 'open' && (x.progress?.ok ?? 0) > 0 ? ' is-started' : ''}`} data-bn-ring-task={x.id} />
+              <path key={x.id} d={seg(i)} className={`bn-ring-seg is-${x.repeat === true ? 'done' : x.state}${x.repeat !== true && x.state === 'open' && (x.progress?.ok ?? 0) > 0 ? ' is-started' : ''}`} data-bn-ring-task={x.id} />
             ))}
           </svg>
           <span className="bn-ring-n" aria-hidden="true">{n === 0 ? '' : `${done}/${n}`}</span>

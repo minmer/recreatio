@@ -58,7 +58,7 @@ import { ownLast, pickVariant } from '../../variants';
 import { VIA, type ModelState, type ModelWorld } from '../model';
 import {
   answerChallenge, chooseMode, gaveWayWrites, GROUP_MAX, guardianTone, lifeOf, nextAsk, preferGuardian, queueGroup, retreat, skipAsk,
-  standingIn, startChallenge, stillAsks, takeQueued, triesSpent,
+  standingIn, startChallenge, stillAsks, takenOf, takeQueued, triesSpent,
   type AnswerEffect, type ChallengeGroup, type ChallengeMode, type ChallengeState, type ChallengeTarget, type ChallengeWorld
 } from '../model/challenge';
 import { brightOf, fmtTime } from './challengeBox';
@@ -221,13 +221,13 @@ interface Pending { readonly right: boolean; readonly ask: Ask; readonly next: C
 export const toneIn = (cs: ChallengeState, tower: string): number | null => guardianTone(cs.base.towers.get(tower), cs.base.now);
 
 /**
- * Who asks, for the screen: his lives now (held, and taken in this run), his growth, his colour. A guest (a tower of the foundation
+ * Who asks, for the screen: his lives now (held: red; known at the start or taken in this run: green), his growth, his colour. A guest (a tower of the foundation
  * outside the run asking an easier question) is not one of the run's guardians: he shows his own life as it stands.
  */
 function guardianWho(w: ChallengeWorld, cs: ChallengeState, tower: string): ScreenWho & { readonly warm: number } {
   const g = cs.guardians.get(tower);
   const lights = g?.lights.length ?? lifeOf(w, cs.base, tower).length;
-  return { kind: 'guardian', id: tower, lights, taken: cs.outs.get(tower) ?? 0, grown: g?.grown ?? 0, tone: toneIn(cs, tower), warm: g?.lights.filter((l) => l.warm).length ?? 0 };
+  return { kind: 'guardian', id: tower, lights, taken: takenOf(w, cs, tower), grown: g?.grown ?? 0, tone: toneIn(cs, tower), warm: g?.lights.filter((l) => l.warm).length ?? 0 };
 }
 
 /** Where the answer was given on the run's screen (the chosen option, else the verdict, else "Dalej", else the card): client px. Only

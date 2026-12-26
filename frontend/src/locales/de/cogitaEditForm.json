@@ -52,7 +52,7 @@
     "untypeable": "dieses Feld lässt sich nicht eintippen"
   },
   "plan": {
-    "cycle": "Das Formular hat einen Kreis — korrigiere es unter Schemata (Arten des Hinzufügens).",
+    "cycle": "Das Formular hat einen Kreis — korrigiere es unter „Einrichten“ (Arten des Hinzufügens).",
     "unpicked": "Wähle am Anfang: {list}.",
     "noKind": "„{node}“: diese Art gibt es nicht mehr.",
     "missing": "fehlt: {what}",

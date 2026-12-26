@@ -391,69 +391,6 @@
     },
     "repeatRun": "Powtórka: karty poniżej {pct} %"
   },
-  "placement": {
-    "title": "Sprawdź, ile już umiesz",
-    "says": {
-      "one": "Do sprawdzenia teraz: {count} wieża (w zakresie jeszcze nie zdobytych: {scope}). Pytania są prawdziwe — każda odpowiedź liczy się jak zawsze.",
-      "few": "Do sprawdzenia teraz: {count} wieże (w zakresie jeszcze nie zdobytych: {scope}). Pytania są prawdziwe — każda odpowiedź liczy się jak zawsze.",
-      "many": "Do sprawdzenia teraz: {count} wież (w zakresie jeszcze nie zdobytych: {scope}). Pytania są prawdziwe — każda odpowiedź liczy się jak zawsze.",
-      "other": "Do sprawdzenia teraz: {count} wieży (w zakresie jeszcze nie zdobytych: {scope}). Pytania są prawdziwe — każda odpowiedź liczy się jak zawsze."
-    },
-    "modeLabel": "Sposób sprawdzania",
-    "adaptive": "Adaptacyjnie",
-    "target": "Do poziomu",
-    "adaptiveSays": "Adaptacyjnie: kilka pytań na wieżę. {streak} dobre odpowiedzi z rzędu zaliczają wieżę i otwierają to, co na niej buduje; {errors} błędy w jednej wieży kończą ją w tym sprawdzaniu.",
-    "targetSays": "Do poziomu: każda wieża jest pytana jak prawdziwe zdobycie wybranego poziomu — wszystkie jej karty; zdobyta — idziesz dalej.",
-    "levelLabel": "Poziom docelowy",
-    "level": "Poziom {level}",
-    "start": "Zacznij sprawdzanie",
-    "again": "Sprawdź jeszcze raz",
-    "continue": "Kontynuuj",
-    "skip": "Dalej bez sprawdzania",
-    "stop": "Zakończ na razie",
-    "next": "Dalej",
-    "doneBefore": "To sprawdzanie już się odbyło — jeszcze raz pyta tylko o to, co zostało otwarte.",
-    "skippedBefore": "Ostatnio poszedłeś dalej bez sprawdzania.",
-    "recheck": "sprawdzam jeszcze raz",
-    "sofar": {
-      "one": "zaliczona {count}",
-      "few": "zaliczone {count}",
-      "many": "zaliczonych {count}",
-      "other": "zaliczonych {count}"
-    },
-    "endTitle": "Gotowe — oto, ile już umiesz",
-    "credited": {
-      "one": "Zaliczona {count} wieża. ",
-      "few": "Zaliczone {count} wieże. ",
-      "many": "Zaliczonych {count} wież. ",
-      "other": "Zaliczonych {count} wieży. "
-    },
-    "reached": {
-      "one": "Zdobyta {count} wieża na poziomie {level}. ",
-      "few": "Zdobyte {count} wieże na poziomie {level}. ",
-      "many": "Zdobytych {count} wież na poziomie {level}. ",
-      "other": "Zdobytych {count} wieży na poziomie {level}. "
-    },
-    "nothingCredited": "Tym razem żadna wieża nie została zaliczona.",
-    "gaps": {
-      "one": "Tu jest luka:",
-      "few": "Tu są luki:",
-      "many": "Tu są luki:",
-      "other": "Tu są luki:"
-    },
-    "learn": "Ucz się",
-    "goal": "Ustaw jako cel",
-    "recommended": "Zalecane: najpierw sprawdź, ile już umiesz",
-    "placed": "zaliczona sprawdzeniem — karty jeszcze do potwierdzenia",
-    "why": "Po co sprawdzać? Tego, co już umiesz, nie trzeba przechodzić całą drogą. Każda wieża zaliczona tutaj liczy się od razu i otwiera drogi, które na niej budują — dzięki temu dużo szybciej dochodzi się do tego, co dla ciebie nowe. Jeśli czegoś nie wiesz, nic się nie dzieje: nauczysz się tego później, po drodze.",
-    "adaptivePros": "szybko — kilka pytań na wieżę, wiele wież w krótkim czasie; od razu dalej, do tego, co buduje na tym, co umiesz.",
-    "adaptiveCons": "zaliczona wieża (◇) to oszacowanie, a nie zdobycie poziomu; karty, o które nie zapytano, przyjdą później w powtórkach.",
-    "targetPros": "wieża zaliczona tutaj jest naprawdę zdobyta na tym poziomie i liczy się jak każde zdobycie — nie trzeba niczego powtarzać.",
-    "targetCons": "wolniej — pytane są wszystkie karty każdej wieży; najlepiej, gdy dobrze znasz część kursu.",
-    "levelSays": "Poziom mówi, jak dobrze trzeba znać wieżę: poziom 1 jest najlżejszy (większość odpowiedzi dobrze), wyższe wymagają więcej dobrych odpowiedzi, za pierwszym razem. Wyższy poziom trwa dłużej, ale wieża od razu stoi wyżej.",
-    "pros": "Za:",
-    "cons": "Przeciw:"
-  },
   "paths": {
     "modeSelfSays": "Ścieżki do nauki w pojedynkę — tak, jak uczniowie widzą je sami.",
     "modeLessonSays": "Ścieżki do lekcji — widoczne tylko, gdy uczysz (i dla klasy, która za tobą podąża)."
@@ -522,9 +459,7 @@
     "linkSays": "Tutaj ustawiasz jej właściwości. Sama mapa — z klasami, prowadzeniem na żywo i każdą trwającą lekcją na żywo — otwiera się na osobnej stronie.",
     "saveFirst": "Najpierw zapisz sposób wyświetlania; potem otworzy się jako mapa świata.",
     "open": "Otwórz mapę świata",
-    "leadThere": "Prowadź na mapie świata",
-    "startSays": "Mapa otworzy się na całej stronie. × na mapie wraca tutaj.",
-    "start": "Otwórz świat"
+    "leadThere": "Prowadź na mapie świata"
   },
   "graphics": {
     "title": "Grafika",

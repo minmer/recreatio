@@ -128,7 +128,7 @@
   },
   "rewards": {
     "label": "Punkte und Serie",
-    "use": "Punkte, Serie der Lerntage, Tagesziel, Stufe und Abzeichen der Person, die hier lernt — live: jede Antwort in einem Lernbaustein auf dieser Seite gibt sofort Punkte („+10“), entzündet die Flamme der Serie, füllt das Tagesziel. Die Regeln (wie viele Punkte wofür, das Ziel, Stufen, Abzeichen) sind die „Belohnungen“ der Wissensbasis (Lernen → Belohnungen) — jede Seite wählt ihre eigenen.",
+    "use": "Punkte, Serie der Lerntage, Tagesziel, Stufe und Abzeichen der Person, die hier lernt — live: jede Antwort in einem Lernbaustein auf dieser Seite gibt sofort Punkte („+10“), entzündet die Flamme der Serie, füllt das Tagesziel. Die Regeln (wie viele Punkte wofür, das Ziel, Stufen, Abzeichen) sind die „Belohnungen“ der Wissensbasis (Einrichten → Belohnungen) — jede Seite wählt ihre eigenen.",
     "exTitle": "Deine Punkte",
     "titleHint": "z. B. Deine Punkte",
     "bitPoints": "Punkte",

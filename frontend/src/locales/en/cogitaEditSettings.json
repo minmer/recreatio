@@ -31,7 +31,7 @@
     "rewards": "Reward rules in Learning",
     "rewardsDefault": "— default: the base's first rules, otherwise the built-in ones —",
     "rewardsFallback": "Rewards",
-    "rewardsLink": "Rewards: rules and your points →",
+    "rewardsLink": "The rules of the rewards →",
     "rankings": "Rankings exist only in live sessions."
   },
   "fromOrigin": " · from: {name}",
@@ -83,7 +83,7 @@
   },
   "deps": {
     "title": "Dependencies",
-    "hint": "The learning order comes mainly from the “Must know first” fields in kinds and questions (Learning → Path); here — extra dependencies between single entries. “Must know first” blocks cards until the basis is mastered; each edge passes part of the knowledge (weight) upwards.",
+    "hint": "The learning order comes mainly from the “Must know first” fields in kinds and questions (Learning → Order of learning); here — extra dependencies between single entries. “Must know first” blocks cards until the basis is mastered; each edge passes part of the knowledge (weight) upwards.",
     "weightOf": "weight {n}",
     "proposal": "proposal",
     "confirm": "confirm",
@@ -129,5 +129,9 @@
   "audience": {
     "title": "For whom and in what situation",
     "hint": "Who learns here (age, level, by choice or because they must), what they bring, whether they have the source at hand, alone or in a class, what it is for (exam, competition, formation). The app computes nothing from it — whoever builds or improves the world reads it (also an AI through get_knowledge_setup)."
+  },
+  "description": {
+    "title": "What this world is",
+    "hint": "One sentence for the learners. It stands on the card at the entrance of the world, above the next step. Without it the card says how many towers and regions there are."
   }
 }

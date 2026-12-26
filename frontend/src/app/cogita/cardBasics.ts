@@ -123,10 +123,14 @@ export function screenOrder(card: Card): number[] {
   return order;
 }
 
-/** Eine Liste je Möglichkeit (Texte, Balken) in der Reihenfolge des Bildschirms — anders lange Listen bleiben, wie sie sind. */
+/**
+ * Eine Liste je Möglichkeit (Texte, Balken) in der Reihenfolge des Bildschirms — anders lange Listen bleiben, wie sie sind.
+ * 2026-12-26 — bei „kilka z kilku" darf nach den Möglichkeiten noch eines stehen („nichts davon"): es bleibt am Ende.
+ */
 export function inScreenOrder<T>(card: Card, list: readonly T[]): T[] {
   const order = screenOrder(card);
-  return order.length === list.length ? order.map((i) => list[i]!) : list.slice();
+  const more = card.answer.form === 'many' ? list.length - order.length : 0;
+  return order.length === list.length || more === 1 ? [...order.map((i) => list[i]!), ...list.slice(order.length)] : list.slice();
 }
 
 /**

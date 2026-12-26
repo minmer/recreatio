@@ -4,15 +4,17 @@
  * zu wiederholen ist, Zadania mit Frist. Sonst nichts; der Weg zur ganzen Werkstatt steht im Menü.
  */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import type { From } from '../../core/copies';
+import { useMe } from '../../core/me';
 import { fmtDate, useT } from '../../core/i18n';
 import type { Who } from '../../core/session';
 import { viewPath } from '../../routes';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { loadDue, type DueRow } from '../learn';
+import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
 import { classAim, type ClassOf } from './classModel';
 import { myClasses } from './classes';
@@ -32,6 +34,7 @@ const inClass = (list: readonly ClassOf[], areaId: string) => list.find((c) => c
 
 export function LearnerHome({ who }: { who: Who }) {
   const t = useT();
+  const me = useMe(who);
   const [home, setHome] = useState<Home | null>(null);
   useEffect(() => {
     let alive = true;
@@ -105,7 +108,8 @@ export function LearnerHome({ who }: { who: Who }) {
           : home.classes.map((klass) => {
             const due = klass.bases.reduce((n, b) => n + dueOf(b.libraryId), 0);
             return (
-              <a key={klass.areaId} className="cl-home-class" href={pageOf(klass)} data-home-class={klass.areaId}>
+              <Fragment key={klass.areaId}>
+              <a className="cl-home-class" href={pageOf(klass)} data-home-class={klass.areaId}>
                 <span className="cl-card-ic" aria-hidden="true"><Icon name="cap" /></span>
                 <span className="cl-card-text">
                   <strong>{klass.name}</strong>
@@ -114,6 +118,9 @@ export function LearnerHome({ who }: { who: Who }) {
                 {due > 0 && <span className="cl-due" title={t('cogitaClass.home.dueTitle')}>{t('cogitaClass.home.due', { count: due })}</span>}
                 <span className="wk-btn cl-go">{t('cogitaClass.home.learn')}<Icon name="next" /></span>
               </a>
+              {/* 2026-12-26 (COGITA-ORDER D3) — and what is next there, one card for each base, once it is known. */}
+              {me != null && klass.bases.map((b) => <BaseNextStep key={b.libraryId} me={me} libraryId={b.libraryId} name={b.name} classArea={klass.areaId} {...(klass.bases.length > 1 && b.name !== '' ? { title: b.name } : {})} />)}
+              </Fragment>
             );
           })}
       </section>

@@ -436,8 +436,8 @@
       "value": "czK + czA"
      },
      {
-      "name": "inneA",
-      "value": "choose(filter(aniony, it.id != anion.id), 2)"
+      "name": "innyA",
+      "value": "pick(filter(aniony, it.id != anion.id))"
      },
      {
       "name": "innyK",
@@ -446,13 +446,13 @@
     ],
     "require": [
      "len(kationy) >= 2",
-     "len(aniony) >= 3"
+     "len(aniony) >= 2"
     ],
     "options": [
      "{anion.w_nazwie} {kation.w_nazwie}",
-     "{inneA[0].w_nazwie} {kation.w_nazwie}",
-     "{inneA[1].w_nazwie} {kation.w_nazwie}",
-     "{anion.w_nazwie} {innyK.w_nazwie}"
+     "{innyA.w_nazwie} {kation.w_nazwie}",
+     "{anion.w_nazwie} {innyK.w_nazwie}",
+     "{innyA.w_nazwie} {innyK.w_nazwie}"
     ],
     "correct": [
      0

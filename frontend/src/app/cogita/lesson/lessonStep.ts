@@ -12,8 +12,9 @@ import type { Card } from '../cardBasics';
 import type { MediaDoc } from '../layers/layers';
 import type { PublicEntity } from '../publish';
 
-/** 2026-12-21 — wer spricht und das Bild des Schrittes (es liegt am Schritt, nicht am Eintrag der Folie): die Klasse sieht dieselbe Folie. */
+/** 2026-12-21 — das Bild des Schrittes (es liegt am Schritt, nicht am Eintrag der Folie): die Klasse sieht dieselbe Folie. */
 export interface StepScene {
+  /** Only a spoken line (step "line", its "character") says who speaks. 2026-12-26 — no slide does any more. */
   readonly speaker?: string;
   readonly image?: MediaDoc;
   readonly alt?: string;

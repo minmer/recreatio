@@ -13,12 +13,16 @@
  * Ein alter Arkusz läuft genau wie bisher: Formel → Zwischenwerte → Endwert, Selbstkontrolle = nur das Ergebnis (`stagesFor`).
  */
 
+import { t } from '../../../core/i18n';
+import { choseNone } from '../../check';
 import { mergePosition, type FlowPosition } from '../../learn';
 import { DELIVERABLE } from '../../workspace/workspace';
 import { askedItems, planOf, type PlannedItem, type WorkspacePlan, type WsTaskPlan } from '../../workspace/workspacePlan';
 import {
   gradeOf, markEvent, WORKSPACE_POSITION, nextPosition, readWorkspaceState, stageMark, submitEvent, textEvent, workspaceProgress, type Mark, type WorkspaceState
 } from '../../workspace/workspaceState';
+import { repeatEnds, tryEvent } from '../../workspace/taskLevels';
+import { isRepeat } from './taskAgain';
 import type { Card } from '../../cardBasics';
 import { givenValuesText, takenValue } from '../../interactive';
 
@@ -220,6 +224,8 @@ export interface AnswerIn {
 /** What goes into the notebook: the answer — or, from a scene, the value the finding takes of what the learner built. */
 function submitted(a: AnswerIn): unknown {
   const answer = a.item.kind === 'question' ? a.item.card?.answer : undefined;
+  /* 2026-12-26 — „nichts davon" steht im Heft als Wort, nicht als ihre Stelle. */
+  if (answer?.form === 'many' && choseNone(a.given)) return t('cogitaLearn.choice.none');
   if (answer?.form !== 'interactive') return a.given;
   return a.take === undefined ? givenValuesText(answer, a.given) : takenValue(answer, a.given, a.take) ?? '';
 }
@@ -230,6 +236,8 @@ export function answerEvents(a: AnswerIn): string[] {
   const mark = stageMark({ correct: a.outcome.correct, hints: (a.outcome.hints ?? 0) + a.taskHints, tries, helped: a.helped === true || tries > 1 });
   const out = [markEvent(a.task, a.item.key, a.now, mark)];
   if (a.item.kind === 'question' && a.item.finding !== undefined) out.push(submitEvent(a.item.finding, a.now, gradeOf(a.outcome, a.open === true), submitted(a)));
+  /* 2026-12-26 — a hint of the question itself is help in this try (the mark alone cannot say it for a second answer). */
+  if ((a.outcome.hints ?? 0) > 0) out.push(tryEvent(a.task, a.now, 'help'));
   return out;
 }
 
@@ -251,7 +259,10 @@ export function positionAfterAnswer(whole: WorkspacePlan, had: FlowPosition | un
   /* Das Ergebnis schliesst erst das Abgeben (`handIn`); eine Aufgabe schliesst ihre letzte Antwort. */
   /* 2026-12-23 (WORKSHEET §9.2) — a gate (`pass`) is open after so many right answers, over all its rounds. */
   const pass = p?.task?.pass;
-  const finished = a.task !== DELIVERABLE && (pass === undefined ? view.complete : gatePassed(a.items, itemLog(after, a.task), pass));
+  /* 2026-12-26 — a task done before and done again: only this round counts, and at its end the level it gives (`taskLevels.ts`) */
+  const repeat = a.task !== DELIVERABLE && isRepeat(had, a.task, a.since);
+  const finished = a.task !== DELIVERABLE && (pass === undefined ? view.complete : gatePassed(a.items, itemLog(after, a.task, repeat ? a.since : 0), pass));
+  if (repeat && finished) events.push(...repeatEnds(after, { id: a.task }, a.since, a.now).events);
   return nextPosition(whole, had, { events, now: a.now, ...(finished ? { finished: a.task } : {}), ...(a.ref === undefined ? {} : { ref: a.ref }) });
 }
 
@@ -262,6 +273,10 @@ export const positionDone = (whole: WorkspacePlan, had: FlowPosition | undefined
 /** Ein aufgedeckter Hinweis der Aufgabe (gezählt, damit die Antworten danach „mit Hilfe" sind). */
 export const positionHint = (whole: WorkspacePlan, had: FlowPosition | undefined, event: string, now: number, ref?: string): FlowPosition =>
   nextPosition(whole, had, { events: [event], now, ...(ref === undefined ? {} : { ref }) });
+
+/** 2026-12-26 — was zu einem Versuch vermerkt wird (`workspace/taskLevels.ts`): Hilfe, die Stufe von früher. */
+export const positionNote = (whole: WorkspacePlan, had: FlowPosition | undefined, events: readonly string[], now: number, ref?: string): FlowPosition =>
+  nextPosition(whole, had, { events, now, ...(ref === undefined ? {} : { ref }) });
 
 /** DAS ERGEBNIS ABGEBEN: der eigene Text (falls es einen gibt) und „erledigt" für `~deliverable`. */
 export function handIn(whole: WorkspacePlan, had: FlowPosition | undefined, text: string | null, now: number, ref?: string): FlowPosition {

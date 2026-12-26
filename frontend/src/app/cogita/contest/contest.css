@@ -148,6 +148,12 @@
 .ct-choices.is-long { grid-template-columns: minmax(0, 1fr); }
 .ct-choices.is-long .ct-choice { min-height: 3.2rem; }
 .ct-choice.is-dim { opacity: 0.62; filter: grayscale(0.8); }
+/* 2026-12-26 — „nichts davon" (many): under the options, over all columns, in the colours of the surface — no shape, no colour of an option. */
+.ct-choice.is-none { grid-column: 1 / -1; background: var(--ct-surface-2); color: var(--ct-ink); border-color: var(--ct-line); --ct-edge: var(--ct-line); }
+.ct-choice.is-none, .ct-choices.is-device .ct-choice.is-none { min-height: 3.2rem; }
+.ct-choices.is-panel .ct-choice.is-none { min-height: 2.8rem; }
+/* as wide as the page: growing would push it over the edge */
+.ct-choice.is-none.is-right { transform: none; }
 .ct-choice.is-right { transform: scale(1.02); box-shadow: 0 0 0 3px var(--ct-surface), 0 0 0 6px var(--ct-good); }
 .ct-theme[data-ct-theme="neon"] .ct-choice.is-right { box-shadow: 0 0 0 2px var(--ct-good), 0 0 26px var(--ct-good); }
 .ct-bar[data-share="1"] { width: 10%; } .ct-bar[data-share="2"] { width: 20%; } .ct-bar[data-share="3"] { width: 30%; } .ct-bar[data-share="4"] { width: 40%; }

@@ -94,12 +94,14 @@ function FlowForm({ id }: { id: string }) {
   /* 2026-11-20 — der Editor zeigt den Graphen, wie der Autor ihn schrieb (die Kurzformen der Nachhilfe bleiben Kurzformen). */
   const [flow, setFlow] = useState<Flow>(() => readFlow(entry.id, entry.data, { authored: true }));
   const [game, setGame] = useState<GameRules>(() => readGame(entry.data.game));
+  /* 2026-12-26 — die Notizen für die Lehrkraft zur ganzen Stunde (`lesson/teacherNotes.ts`): sie stehen oben im Ablauf, `Flow` trägt sie nicht. */
+  const [teacher, setTeacher] = useState<unknown>(() => entry.data.teacher);
   const [dirty, setDirty] = useState(false);
   /* 2026-11-22 (I4) — ausprobieren wie allein (`self`) oder wie in einer Stunde (`lesson`): dieselbe Erzählung, die andere Reihenfolge. */
   const [playing, setPlaying] = useState<false | PlayMode>(false);
   const { busy, failed, run } = useBusy();
   const [said, setSaid] = useState<string | null>(null);
-  useEffect(() => { if (!dirty) { setFlow(readFlow(entry.id, entry.data, { authored: true })); setGame(readGame(entry.data.game)); } }, [entry.version, dirty, entry.id, entry.data]);
+  useEffect(() => { if (!dirty) { setFlow(readFlow(entry.id, entry.data, { authored: true })); setGame(readGame(entry.data.game)); setTeacher(entry.data.teacher); } }, [entry.version, dirty, entry.id, entry.data]);
   const set = (patch: Partial<Flow>) => { setFlow((f) => ({ ...f, ...patch })); setDirty(true); };
   const cards = useAsync(() => lib.cards('flow').then((r) => r.cards), [lib.revision]);
   const find = (x: string) => { const e = lib.docs('flow').find((one) => one.id === x); return e === undefined ? undefined : readFlow(e.id, e.data); };
@@ -115,7 +117,7 @@ function FlowForm({ id }: { id: string }) {
       narrators: flow.narrators.map((n) => ({ character: n.character, ...(n.condition === null ? {} : { condition: n.condition }) })),
       presentation: flow.presentation,
       /* 2026-11-26 — für wen der Pfad ist (ohne: beide) und wie seine Folien kommen (ohne: einblenden). */
-      use: flow.use, transition: flow.transition,
+      use: flow.use, transition: flow.transition, teacher,
       ...(game.zones.length + game.triggers.length + game.values.length > 0 ? { game } : { game: undefined })
     };
     await lib.saveDoc('flow', doc, id);
@@ -194,7 +196,7 @@ function FlowForm({ id }: { id: string }) {
       {/* 2026-11-22 (I3/I4) — allein oder in einer Stunde: "use" je Schritt, Vorhersagen (`modes.ts`). */}
       {/* 2026-12-14 — Bilder und Ton der Folien von Hand (aufgeklappt, wenn eine Geschichte diesen Ablauf spielt). */}
       {flow.template === undefined && <StoryMediaEditor graph={flow.graph} start={flow.start} lib={lib} writes={writes} open={episodesOfFlow(episodeBindingsOf(lib), id).length > 0} onChange={(g) => set({ graph: g })} />}
-      {flow.template === undefined && <ModeEditor graph={flow.graph} start={flow.start} lib={lib} writes={writes} onChange={(g) => set({ graph: g })} />}
+      {flow.template === undefined && <ModeEditor graph={flow.graph} start={flow.start} lib={lib} writes={writes} onChange={(g) => set({ graph: g })} whole={teacher} onWhole={(next) => { setTeacher(next); setDirty(true); }} />}
       </>)}
 
       <details open={flow.narrators.length > 0}>

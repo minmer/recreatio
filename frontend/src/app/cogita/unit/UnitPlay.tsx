@@ -89,7 +89,7 @@ export function UnitPlay({ session, config, opened, cred, seal, participant, lea
   learner: Learner | null;
   slots: readonly { readonly index: number; readonly form: string; readonly count: number }[];
   sent: ReadonlyMap<number, unknown>;
-  onVote: (index: number, given: unknown) => void;
+  onVote: (index: number, given: unknown, letter?: boolean) => void;
 }) {
   const t = useT();
   const ctx = useContext(CogitaContext);

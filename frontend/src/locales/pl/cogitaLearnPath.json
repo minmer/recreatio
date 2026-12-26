@@ -10,9 +10,9 @@
     "counting": "Liczenie kart…",
     "order": "Kolejność nauki",
     "emptyText": "Ta baza nie ma jeszcze kolejności: wszystko jest pytane od razu. Kolejność bierze się z odwołań „Najpierw trzeba znać” — orbital wymaga elektronu i atomu, więc pytania o orbital przychodzą, gdy umiesz atom.",
-    "emptyKind": "W rodzaju (Schematy → Rodzaje wpisów) pole-odwołanie z ustawieniem „Kolejność nauki: najpierw trzeba znać to, na co wskazuje” (np. „Wymaga”). Gotowy rodzaj „Pojęcie” z takim polem: <c>templates/cogita/podstawy.json</c>.",
+    "emptyKind": "W rodzaju (Ustawienia → Rodzaje wpisów) pole-odwołanie z ustawieniem „Kolejność nauki: najpierw trzeba znać to, na co wskazuje” (np. „Wymaga”). Gotowy rodzaj „Pojęcie” z takim polem: <c>templates/cogita/podstawy.json</c>.",
     "emptyQuestion": "Pytanie ma pole „Najpierw trzeba znać” samo, a przez „O czym” czeka na to, co trzeba znać przed tym, o co pyta.",
-    "toSchemes": "Przejdź do Schematów",
+    "toSchemes": "Przejdź do rodzajów wpisów",
     "intro": "Od podstaw do szczegółów: karta przychodzi, gdy umiesz to, co trzeba znać przed nią. {levels}, {entries} w kolejności.",
     "levels": {
       "one": "{count} poziom",

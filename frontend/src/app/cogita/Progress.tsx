@@ -5,7 +5,7 @@
  * Bereichs, in dem die Antworten liegen [E10].
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { areaKeys } from '../chat/chat';
 import { fmtDate, useT } from '../core/i18n';
@@ -20,6 +20,7 @@ import { answerIndex, answersOf, cardStats, holdsText, MODELS, spanText, summari
 import { ClassKnowledge, KnowledgeStats } from './KnowCharts';
 import { AnswerLog, cardLine } from './AnswerLog';
 import { BadgesPage } from './BadgesPage';
+import { learnersOf } from './worlds/home';
 import { baseLang, rewardWords } from './lang';
 import { planFor } from './RevisionRun';
 import { useBaseRewards } from './RewardsEditor';
@@ -33,6 +34,8 @@ import { Segment } from '../ui/Segment';
 import { Loading } from '../ui/Loading';
 import { PersonName } from '../people/PersonName';
 import { refOfHolder } from '../people/refs';
+
+const RegionLines = lazy(() => import('./reviews/RegionLines').then((m) => ({ default: m.RegionLines })));
 
 /** Was sitzt, je Gruppe von Karten — aus den Antworten, gerechnet im Browser [E2, E7]. */
 export function summarize(cards: readonly Card[], marks: (card: Card) => ReturnType<typeof marksOf>, now = Date.now(), spacing: Spacing = DEFAULT_SPACING): { levels: Record<Level, number>; knowness: number } {
@@ -158,6 +161,8 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
       <Sections mark="own" now={section} onPick={setSection} options={sections.map((s) => ({ value: s, label: label(s) }))} />
 
       {/* 2026-10-31 — Statystyki: wo die Karten stehen, Tag für Tag, was fällig wird, Themen, Rodzaje pytań, das Schwerste. */}
+      {/* 2026-12-26 (COGITA-ORDER D5) — a world: first what is known in each region, as on the map. */}
+      {section === 'overview' && <Suspense fallback={null}><RegionLines learner={learner} cards={cards} /></Suspense>}
       {section === 'overview' && byCard !== null && <KnowledgeStats lib={lib} cards={cards} answers={byCard} spacing={sp} />}
 
       {section === 'topics' && (
@@ -209,7 +214,7 @@ export function OwnProgress({ learner, cards }: { learner: Learner | null; cards
               <h3 className="cg-progress-h">{t('cogitaViewsStats.progress.localTitle')}</h3>
               {local.map((l) => (
                 <span key={l.key} className="cg-row">{t('cogitaViewsStats.progress.localAnswers', { count: l.answers })}
-                  <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => { await adoptLocal(l.key, learner); setTick((n) => n + 1); })}>{t('cogitaViewsStats.progress.adopt')}</button>
+                  <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => { await adoptLocal(l.key, learnersOf(learner)?.own ?? learner); learner.remember([]); setTick((n) => n + 1); })}>{t('cogitaViewsStats.progress.adopt')}</button>
                 </span>
               ))}
             </section>

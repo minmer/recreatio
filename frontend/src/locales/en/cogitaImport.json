@@ -1,0 +1,318 @@
+{
+  "step": {
+    "choose": "1. Choose the file",
+    "does": "2. What it does",
+    "checks": "3. What the checks say",
+    "take": "4. Take it over",
+    "connect": "5. Still to connect"
+  },
+  "choose": {
+    "lead": "Nothing is saved while you look. You first see everything the file would do.",
+    "drop": "Drop the file here, or",
+    "pick": "Choose a file",
+    "another": "Choose another file",
+    "clear": "Put it away",
+    "kinds": "A JSON file, a package (ZIP), and the pictures, sounds and subtitles that belong to it.",
+    "pasted": "Pasted text",
+    "paste": "Paste the text instead",
+    "pasteHere": "Paste the JSON here",
+    "read": "Look at it",
+    "readAgain": "Read the changed text",
+    "text": "The text of the file",
+    "format": "How such a file is written",
+    "formatCopy": "Copy the description",
+    "aiHint": "The app sends nothing to an AI. Copy the prompt into your own chat, then paste the answer above. You see what it does before anything is saved.",
+    "aiWhat": "What should come out of it",
+    "reading": "Reading the file and comparing it with the knowledge base…",
+    "onlyBeside": "These are only pictures, sounds or subtitles. Choose the JSON file or the package first.",
+    "unreadable": "This file cannot be read.",
+    "empty": "The file is empty."
+  },
+  "does": {
+    "added": "new",
+    "changed": "changed",
+    "deleted": "deleted",
+    "untouched": "stay as they are",
+    "nothing": "Everything in this file is already in the knowledge base, word for word. There is nothing to take over."
+  },
+  "look": {
+    "head": "Please look at these",
+    "open": {
+      "one": "Here something would be lost or would count differently. The app does not decide that for you: {count} choice is still open.",
+      "other": "Here something would be lost or would count differently. The app does not decide that for you: {count} choices are still open."
+    },
+    "none": "You have decided everything here. You can still change your mind.",
+    "follows": "In the Scriptorium these change together with it:",
+    "deleted": {
+      "head": {
+        "one": "{count} would be deleted",
+        "other": "{count} would be deleted"
+      },
+      "saysNull": "Deleted because the file says “null”.",
+      "saysRemove": "Deleted because the file asks for it by name (“remove”).",
+      "saysWorld": "Deleted because the file says that it holds the whole world, and these are not in it.",
+      "back": "You can bring back deleted entries from the version history. The answers of the learners stay, and they count again when the entry is back."
+    },
+    "rightAnswer": {
+      "head": {
+        "one": "{count} question gets another right answer",
+        "other": "{count} questions get another right answer"
+      },
+      "says": "What was right until now would be wrong afterwards."
+    },
+    "needs": {
+      "head": {
+        "one": "{count} entry would need something else first",
+        "other": "{count} entries would need something else first"
+      },
+      "says": "What a tower needs decides when it opens for a learner, and where the way leads."
+    },
+    "listShorter": {
+      "head": {
+        "one": "{count} list becomes shorter",
+        "other": "{count} lists become shorter"
+      },
+      "says": "The file replaces the whole list. What is no longer in it stands below each one."
+    },
+    "whole": {
+      "head": {
+        "one": "{count} is replaced as a whole",
+        "other": "{count} are replaced as a whole"
+      },
+      "says": "The file brings the whole thing. What stood there and is not in the file would be gone."
+    },
+    "kept": {
+      "head": {
+        "one": "{count} stays, because your texts point to it",
+        "other": "{count} stay, because your texts point to them"
+      },
+      "says": "The file wants to delete this. It stays unless you say otherwise."
+    }
+  },
+  "choice": {
+    "delete": "Delete",
+    "keep": "Keep",
+    "new": "New",
+    "old": "Keep as it is",
+    "all": {
+      "one": "For this one:",
+      "other": "For all {count}:"
+    },
+    "label": "Your choice for: {name}",
+    "open": "Not decided yet"
+  },
+  "plain": {
+    "head": {
+      "one": "{count} is changed",
+      "other": "{count} are changed"
+    },
+    "says": "Corrected or added to. All of it is switched on; take the tick away from what you do not want.",
+    "leaveAll": "Leave all of these out"
+  },
+  "added": {
+    "head": {
+      "one": "{count} new",
+      "other": "{count} new"
+    },
+    "says": "Not there yet. All of it is switched on; take the tick away from what you do not want.",
+    "tree": "The new things in their order"
+  },
+  "untouched": {
+    "head": {
+      "one": "{count} stays as it is",
+      "other": "{count} stay as they are"
+    },
+    "says": "A file only adds. What it does not name stays.",
+    "same": {
+      "one": "{count} of them is in the file, word for word the same.",
+      "other": "{count} of them are in the file, word for word the same."
+    }
+  },
+  "more": {
+    "changes": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "added": {
+      "one": "Show {count} more new one",
+      "other": "Show {count} more new ones"
+    },
+    "choices": {
+      "one": "Show {count} more choice",
+      "other": "Show {count} more choices"
+    },
+    "next": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    }
+  },
+  "row": {
+    "whole": "The whole thing",
+    "take": "Take over: {name}",
+    "now": "Now",
+    "then": "Then",
+    "corrected": "Then (corrected by you)",
+    "empty": "empty",
+    "lost": {
+      "one": "This one is no longer in it:",
+      "other": "These are no longer in it:"
+    },
+    "lostMore": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "newSteps": "New: {names}",
+    "otherSteps": "Changed: {names}",
+    "otherOrder": "The same steps, joined in another way",
+    "parts": {
+      "one": "{count} part",
+      "other": "{count} parts"
+    },
+    "correct": "Correct it before it is taken over",
+    "back": "Back to what the file says",
+    "value": "The corrected words: {name}",
+    "paragraphs": "An empty line begins a new paragraph."
+  },
+  "media": {
+    "list": {
+      "one": "{count} file",
+      "other": "{count} files"
+    }
+  },
+  "checks": {
+    "blocked": "This cannot be taken over as it is. First repair in the file:",
+    "running": "Checking the world as it would be…",
+    "waiting": "This is a large world: it is checked again when you have made every choice. Until then you see what the first look found.",
+    "later": "The world is checked as soon as the file can be taken over.",
+    "failed": "The world could not be checked: {error}. You can take the file over all the same.",
+    "must": {
+      "one": "{count} serious thing would come with this file",
+      "other": "{count} serious things would come with this file"
+    },
+    "should": {
+      "one": "{count} thing to look at",
+      "other": "{count} things to look at"
+    },
+    "calm": "This file brings nothing serious and nothing to look at.",
+    "better": {
+      "one": "This file repairs {count}",
+      "other": "This file repairs {count}"
+    },
+    "info": {
+      "one": "{count} note",
+      "other": "{count} notes"
+    },
+    "same": {
+      "one": "{count} was there before",
+      "other": "{count} were there before"
+    },
+    "sameSays": "These do not come from this file. You find them under “To do” as well.",
+    "more": {
+      "one": "and {count} more like it",
+      "other": "and {count} more like it"
+    }
+  },
+  "take": {
+    "wait": {
+      "one": "First decide {count} thing",
+      "other": "First decide {count} things"
+    },
+    "waits": {
+      "one": "The button waits: {count} choice is still open.",
+      "other": "The button waits: {count} choices are still open."
+    },
+    "next": "Show me the next one",
+    "stopped": "The button waits: something above stops the import.",
+    "writes": "This is saved: {what}.",
+    "together": "It is saved together in one step, or not at all.",
+    "nothing": "Nothing to take over",
+    "names": "Save the lasting names",
+    "go": "Take over: {what}",
+    "although": {
+      "one": "Take over although {count} serious thing is open",
+      "other": "Take over although {count} serious things are open"
+    },
+    "checking": "The checks are still running. You need not wait for them.",
+    "added": {
+      "one": "{count} new",
+      "other": "{count} new"
+    },
+    "changed": {
+      "one": "{count} changed",
+      "other": "{count} changed"
+    },
+    "deleted": {
+      "one": "{count} deleted",
+      "other": "{count} deleted"
+    },
+    "files": {
+      "one": "{count} file",
+      "other": "{count} files"
+    }
+  },
+  "taken": {
+    "head": "Taken over",
+    "notes": {
+      "one": "{count} note about it",
+      "other": "{count} notes about it"
+    }
+  },
+  "connect": {
+    "head": "Still to connect",
+    "all": "Everything is connected.",
+    "checking": "Looking at the sources and the other worlds…",
+    "close": "Close the list",
+    "media": {
+      "says": {
+        "one": "{count} picture, sound or film has no file yet.",
+        "other": "{count} pictures, sounds or films have no file yet."
+      },
+      "go": "Add the files"
+    },
+    "sources": {
+      "says": {
+        "one": "{count} source of this knowledge base cannot be opened here.",
+        "other": "{count} sources of this knowledge base cannot be opened here."
+      },
+      "go": "Open the settings"
+    },
+    "references": {
+      "says": {
+        "one": "{count} entry points to a source or an entry that is not there.",
+        "other": "{count} entries point to a source or an entry that is not there."
+      },
+      "go": "Show them"
+    },
+    "worlds": {
+      "says": {
+        "one": "{count} link into another world leads nowhere.",
+        "other": "{count} links into other worlds lead nowhere."
+      },
+      "go": "Show the links"
+    },
+    "feedback": {
+      "says": {
+        "one": "{count} remark about this world has no answer yet.",
+        "other": "{count} remarks about this world have no answer yet."
+      },
+      "go": "Show the remarks"
+    },
+    "texts": {
+      "says": {
+        "one": "{count} text in the Scriptorium was changed together with this import. Read it once more.",
+        "other": "{count} texts in the Scriptorium were changed together with this import. Read them once more."
+      },
+      "go": "Show the texts"
+    }
+  },
+  "out": {
+    "head": "Take a file out",
+    "course": "The whole knowledge base as a file",
+    "courseSays": "Kinds, entries, questions, paths, stories, looks and settings in one JSON file: to keep, to correct as text, or to bring into another knowledge base.",
+    "packageSays": "The same with its pictures, sounds and subtitles, as one ZIP file. You can load it above, in another knowledge base too."
+  }
+}

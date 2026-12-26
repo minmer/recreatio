@@ -110,7 +110,7 @@ function QuestionsRise({ ctx, task, after, onAnswer, onClose }: { readonly ctx: 
 }
 
 /** What the task asks to write: kept as a draft while one writes, handed in with Save. */
-function WriteRise({ text, done, onSave, onClose }: { readonly text: string; readonly done: boolean; readonly onSave: (text: string) => void; readonly onClose: () => void }) {
+function WriteRise({ text, was, done, onSave, onClose }: { readonly text: string; /** 2026-12-26 — written again: what stood there before ('' : nothing). */ readonly was: string; readonly done: boolean; readonly onSave: (text: string) => void; readonly onClose: () => void }) {
   const t = useT();
   const [value, setValue] = useState(text);
   return (
@@ -120,6 +120,7 @@ function WriteRise({ text, done, onSave, onClose }: { readonly text: string; rea
         <span className="cg-muted">{t('cogitaWorksheet.bench.writeSays')}</span>
         <textarea className="wk-input wsb-write" rows={4} value={value} onChange={(e) => setValue(e.target.value)} data-wsb-write="" />
       </label>
+      {was !== '' && <details data-wsb-write-was=""><summary>{t('bench.again.before')}</summary><p>{was}</p></details>}
     </RiseFrame>
   );
 }
@@ -181,16 +182,15 @@ function SaidRise({ message, cards, done, stuck, next, onPlace, onClose }: {
 /** A way of help that leads elsewhere and back (a tower), or opens something here (a method, the way to learn it). */
 export interface HelpWay { readonly id: string; readonly label: string; readonly go: () => void }
 
-/** THE STEPS OF HELP (§9.4): the learner decides about each; the last one is recorded as not independent. */
-function HelpRise({ steps, alone, hints, shown, canHint, ways, solution, onStep, onHint, onClose }: {
-  readonly steps: readonly HelpStep[]; readonly alone: boolean; readonly hints: readonly string[]; readonly shown: number; readonly canHint: boolean;
+/** THE STEPS OF HELP (§9.4): the learner decides about each; whatever is asked for here is help (the task's level: `taskLevels.ts`). */
+function HelpRise({ steps, hints, shown, canHint, ways, solution, onStep, onHint, onClose }: {
+  readonly steps: readonly HelpStep[]; readonly hints: readonly string[]; readonly shown: number; readonly canHint: boolean;
   readonly ways: readonly HelpWay[]; readonly solution: ReactNode | null;
   readonly onStep: (step: HelpStep) => void; readonly onHint: () => void; readonly onClose: () => void;
 }) {
   const t = useT();
   return (
     <RiseFrame title={t('cogitaWorksheet.bench.help')} onClose={onClose} what="help">
-      {alone && <p className="cg-muted" data-wsb-alone="">{t('cogitaWorksheet.bench.alone')}</p>}
       <ol className="wsb-help" data-wsb-help={steps.join(',')}>
         {steps.map((s, i) => (
           <li key={s} className="wsb-help-step" data-wsb-help-step={s}>
@@ -248,6 +248,7 @@ export interface SheetRiseProps {
   /* questions, writing, reading */
   readonly onAnswer: (item: QuestionItem, answer: ContextAnswer) => void;
   readonly written: string;
+  readonly was: string;
   readonly onWrite: (text: string) => void;
   readonly onRead: () => void;
   /** The task shown is done: its sign and what comes now (`null`: it is not done). */
@@ -295,7 +296,7 @@ export function SheetRise(p: SheetRiseProps) {
     case 'questions':
       return task === null ? null : <QuestionsRise key={task.id} ctx={ctx} task={task} after={p.after} onAnswer={p.onAnswer} onClose={onClose} />;
     case 'write':
-      return <WriteRise key={task?.id ?? ''} text={p.written} done={p.written !== ''} onSave={p.onWrite} onClose={onClose} />;
+      return <WriteRise key={task?.id ?? ''} text={p.written} was={p.was} done={p.written !== ''} onSave={p.onWrite} onClose={onClose} />;
     case 'read':
       return task === null ? null : <ReadRise ctx={ctx} task={task} done={done} onRead={p.onRead} onClose={onClose} />;
     case 'done':
@@ -306,7 +307,7 @@ export function SheetRise(p: SheetRiseProps) {
       const w = task?.task;
       const hints = w?.hints ?? [];
       return (
-        <HelpRise steps={p.steps} alone={w?.alone === true} hints={hints.map((h) => withFindings(h, ctx.whole, ctx.state, '…'))} shown={p.hintsShown} canHint={w?.alone !== true && p.hintsShown < hints.length}
+        <HelpRise steps={p.steps} hints={hints.map((h) => withFindings(h, ctx.whole, ctx.state, '…'))} shown={p.hintsShown} canHint={p.hintsShown < hints.length}
           ways={p.ways} solution={p.solution} onStep={p.onStep} onHint={p.onHint} onClose={onClose} />
       );
     }

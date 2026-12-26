@@ -1,8 +1,10 @@
 /**
- * 2026-11-02 — NAUKA → NAGRODY (die Regel: `rewards.ts`, die Tafel: `RewardViews.tsx`).
+ * 2026-11-02 — NAGRODY (die Regel: `rewards.ts`, die Tafel: `RewardViews.tsx`). 2026-12-26 — zwei Seiten (`menu.ts`): `nagrody` ist die
+ * eigene Tafel (Mein Fortschritt → Belohnungen), `nagrody/zasady[/&lt;dokument&gt;]` sind die Regeln (Einrichten → Belohnungen); die alte
+ * Adresse eines Dokuments (`nagrody/&lt;dokument&gt;`) führt den Autor zu den Regeln.
  *
  * <b>Für jeden</b>: die eigene Tafel — Punkte, Stufe, Serie, Tagesziel, Abzeichen, die letzten Nagrody — nach der Regel,
- * die in der Nauka gilt (Ustawienia → Motywacja „Punkty i nagrody", gewählt oder die erste, sonst die eingebaute).
+ * die in der Nauka gilt (Einrichten → Motivation „Punkte und Belohnungen", gewählt oder die erste, sonst die eingebaute).
  *
  * <b>Für Autoren</b>: die Dokumente „Nagrody" dieser Baza — aus einem fertigen Anfang, dann mit Zahlen geändert: Punkte
  * je Ereignis, wann eine Karte utrwalona ist, Tagesziel und Einheit, was einen Tag der Serie macht, Stufen, Abzeichen —
@@ -34,6 +36,8 @@ import { useT } from '../core/i18n';
 
 /** 2026-11-05 (Prompt 17) — das Wort der Seite „Odznaki i poziomy" in der Adresse (`nagrody/odznaki`) — keine Kennung eines Dokuments. */
 const BADGES_SLUG = 'odznaki';
+/** 2026-12-26 — nur die Regeln, für Autoren (`nagrody/zasady`). */
+const RULES_SLUG = 'zasady';
 
 /* -- Welche Regel in der Nauka gilt ----------------------------------------------------------------------------------- */
 
@@ -66,7 +70,8 @@ export function useRunRewards(): RewardRules | null {
 
 /* -- Der Reiter -------------------------------------------------------------------------------------------------------- */
 
-export function RewardsTab({ learner, chosen, go }: { learner: Learner | null; chosen: string | null; go: (...tail: string[]) => void }) {
+/** `trail`: der Weg nach `nagrody` — `[]` die eigene Tafel, `['odznaki']`, `['zasady', <dokument>?]`, `[<dokument>]` (alte Adresse). */
+export function RewardsTab({ learner, trail, go }: { learner: Learner | null; trail: readonly string[]; go: (...tail: string[]) => void }) {
   const t = useT();
   const { lib, writes, href } = useCtx();
   const base = useBaseRewards();
@@ -75,18 +80,28 @@ export function RewardsTab({ learner, chosen, go }: { learner: Learner | null; c
   const lang = baseLang(lib);
   const RW = rewardWords(lang);
   /* 2026-11-05 (Prompt 17) — „Odznaki i poziomy" statt Tafel und Dokumenten. */
-  if (chosen === BADGES_SLUG) return <OwnBadges learner={learner} rules={base.rules} rename={rename} lang={lang} />;
+  if (trail[0] === BADGES_SLUG) return <OwnBadges learner={learner} rules={base.rules} rename={rename} lang={lang} />;
+  /* Punkte einschalten: auf der Seite der Regeln (dort sucht man es) und, solange sie aus sind, über der eigenen Tafel. */
+  const switchOn = !base.on && writes && (
+    <div className="wk-actions">
+      <button type="button" className="wk-btn" disabled={busy} data-rewards-enable="" onClick={() => void run(() => lib.saveSettings({ motivation: 'rewards' }))}>{t('cogitaEditRewards.enable')}</button>
+    </div>
+  );
+  if (writes && trail[0] !== undefined) {
+    return (
+      <div className="cg cg-rewards" data-rewards-rules="">
+        {!base.on && <section className="cg-card"><p className="cg-muted" data-rewards-off="">{t('cogitaEditRewards.offWrites')}</p>{switchOn}{failed !== null && <p className="wk-error">{failed}</p>}</section>}
+        <RewardDocs chosen={(trail[0] === RULES_SLUG ? trail[1] : trail[0]) ?? null} active={base.on ? base.id : null} go={go} learner={learner} />
+      </div>
+    );
+  }
   return (
     <div className="cg cg-rewards" data-rewards-tab="">
       <section className="cg-card">
         <h3>{t('cogitaEditRewards.yours')}</h3>
         {!base.on && <p className="cg-muted" data-rewards-off="">{writes ? t('cogitaEditRewards.offWrites') : t('cogitaEditRewards.off')}</p>}
-        {!base.on && writes && (
-          <div className="wk-actions">
-            <button type="button" className="wk-btn" disabled={busy} data-rewards-enable="" onClick={() => void run(() => lib.saveSettings({ motivation: 'rewards' }))}>{t('cogitaEditRewards.enable')}</button>
-          </div>
-        )}
-        <p className="cg-muted">{t('cogitaEditRewards.rulesLabel')} <strong>{base.rules.name}</strong>{base.id === null ? t('cogitaEditRewards.builtIn') : ''} — {describeRewards(base.rules)}.</p>
+        {switchOn}
+        <p className="cg-muted">{t('cogitaEditRewards.rulesLabel')} <strong>{base.rules.name}</strong>{base.id === null ? t('cogitaEditRewards.builtIn') : ''} — {describeRewards(base.rules)}.{writes && <> <a className="wk-link" href={href('nagrody', RULES_SLUG)} data-rewards-rules-link="">{t('cogitaEditRewards.toRules')}</a></>}</p>
         {/* 2026-11-05 (Prompt 17) — der Eingang zu „Odznaki i poziomy". */}
         <div className="wk-actions">
           <a className="wk-btn wk-btn-quiet" href={href('nagrody', BADGES_SLUG)} data-rewards-badges-link=""><RewardIcon name="medal" className="is-medal" />{RW.title}</a>
@@ -95,7 +110,6 @@ export function RewardsTab({ learner, chosen, go }: { learner: Learner | null; c
         <RewardBoard learner={learner} rules={base.rules} rename={rename} shape="full" />
         {failed !== null && <p className="wk-error">{failed}</p>}
       </section>
-      {writes && <RewardDocs chosen={chosen} active={base.on ? base.id : null} go={go} learner={learner} />}
     </div>
   );
 }
@@ -134,8 +148,7 @@ function RewardDocs({ chosen, active, go, learner }: { chosen: string | null; ac
   const { busy, failed, run } = useBusy();
   const [preset, setPreset] = useState(REWARD_PRESETS[0]!.id);
   const docs = lib.docs('reward');
-  /* `odznaki` ist die Seite „Odznaki i poziomy", kein Dokument. */
-  const doc = chosen === null || chosen === BADGES_SLUG ? undefined : docs.find((e) => e.id === chosen);
+  const doc = chosen === null ? undefined : docs.find((e) => e.id === chosen);
   const settings = lib.settings();
   return (
     <>
@@ -148,7 +161,7 @@ function RewardDocs({ chosen, active, go, learner }: { chosen: string | null; ac
               const rules = readRewards(e.data);
               return (
                 <li key={e.id} className="cg-method">
-                  <button type="button" className={`lib-row${e.id === chosen ? ' is-on' : ''}`} data-reward-doc={e.id} onClick={() => go('nagrody', e.id)}>
+                  <button type="button" className={`lib-row${e.id === chosen ? ' is-on' : ''}`} data-reward-doc={e.id} onClick={() => go('nagrody', RULES_SLUG, e.id)}>
                     <span className="lib-row-title">{rules.name} <OriginTag id={e.id} />{e.id === active ? <span className="cg-chip is-on">{t('cogitaEditRewards.inLearning')}</span> : null}</span>
                     <span className="lib-row-meta">{describeRewards(rules)}</span>
                   </button>
@@ -164,14 +177,14 @@ function RewardDocs({ chosen, active, go, learner }: { chosen: string | null; ac
           <button type="button" className="wk-btn" disabled={busy} data-reward-new="" onClick={() => void run(async () => {
             const p = REWARD_PRESETS.find((x) => x.id === preset) ?? REWARD_PRESETS[0]!;
             const made = await lib.saveDoc('reward', rewardsData(p.rules));
-            go('nagrody', made.id);
+            go('nagrody', RULES_SLUG, made.id);
           })}><Icon name="plus" />{t('cogitaEditRewards.rewards')}</button>
         </div>
         <p className="cg-muted">{REWARD_PRESETS.find((x) => x.id === preset)?.says}</p>
         {failed !== null && <p className="wk-error">{failed}</p>}
       </section>
       {doc !== undefined && (lib.isOwn(doc.id)
-        ? <RewardEditor key={doc.id} id={doc.id} data={doc.data} active={doc.id === active} isDefault={settings.rewards === doc.id || (settings.rewards === undefined && docs[0]?.id === doc.id)} learner={learner} onGone={() => go('nagrody')} />
+        ? <RewardEditor key={doc.id} id={doc.id} data={doc.data} active={doc.id === active} isDefault={settings.rewards === doc.id || (settings.rewards === undefined && docs[0]?.id === doc.id)} learner={learner} onGone={() => go('nagrody', RULES_SLUG)} />
         : (
           <section className="cg-card">
             <h3>{readRewards(doc.data).name}</h3>

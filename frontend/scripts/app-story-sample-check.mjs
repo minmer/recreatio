@@ -139,9 +139,11 @@ for (const [label, doc] of [['story-sample', SAMPLE], ['STORY_EXAMPLE', M.STORY_
   const askedTwice = (run) => [...new Set(run.seen.filter((x, i) => kindOf(x) === 'question' && run.seen.indexOf(x) !== i))];
   check(`${label}: no question step is asked twice, played right or wrong (S19)`, [askedTwice(right), askedTwice(wrong)], [[], []]);
   const predicts = st.flow.graph.nodes.filter((n) => n.config.predict === true).map((n) => n.id);
-  check(`${label}: has a prediction, a speaker on every shown step, audio + sync/syncFile + image with alt on the first steps`, [
+  /* 2026-12-26 (guide-good-world 1.15): "speaker" wird weiter gelesen (story-sample), das Beispiel schreibt ihn nicht mehr — dort steht im Text, wer spricht. */
+  const spoken = label === 'STORY_EXAMPLE' ? (n) => n.config.speaker !== undefined : (n) => n.type === 'show' && typeof n.config.speaker !== 'string';
+  check(`${label}: has a prediction, ${label === 'STORY_EXAMPLE' ? 'no "speaker" anywhere' : 'a speaker on every shown step'}, audio + sync/syncFile + image with alt on the first steps`, [
     predicts.length > 0,
-    st.flow.graph.nodes.filter((n) => n.type === 'show' && typeof n.config.speaker !== 'string').map((n) => n.id),
+    st.flow.graph.nodes.filter(spoken).map((n) => n.id),
     st.flow.graph.nodes.some((n) => typeof n.config.audio === 'string' && typeof n.config.syncFile === 'string'),
     st.flow.graph.nodes.some((n) => typeof n.config.audio === 'string' && Array.isArray(n.config.sync)),
     st.flow.graph.nodes.filter((n) => typeof n.config.image === 'string').every((n) => typeof n.config.alt === 'string' && n.config.alt !== '')

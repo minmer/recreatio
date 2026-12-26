@@ -52,7 +52,7 @@
     "untypeable": "tego pola nie da się wpisać"
   },
   "plan": {
-    "cycle": "Formularz ma koło — popraw go w Schematach (Sposoby dodawania).",
+    "cycle": "Formularz ma koło — popraw go w Ustawieniach (Sposoby dodawania).",
     "unpicked": "Wybierz na początek: {list}.",
     "noKind": "„{node}\": nie ma już takiego rodzaju.",
     "missing": "brak: {what}",

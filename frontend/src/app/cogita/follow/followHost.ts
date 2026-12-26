@@ -15,6 +15,7 @@ import type { Card } from '../cardBasics';
 import { deliverSessionKeys, loadEvents, loadSession, loadSessions, postEvents, sealForSession, sessionKeyOf, setSessionState, stripCard, type SessionRow } from '../live';
 import { createSessionFrom } from '../sessionCore';
 import { smallEntity, type LessonStep } from '../lesson/lessonStep';
+import { orderToSend } from '../lesson/letters';
 import type { CogitaLibrary } from '../store';
 import { FOLLOW_MAP, FOLLOW_MODE, FOLLOW_SHOW, mapToSend, type FollowConfig, type FollowMapState, type FollowMode } from './followModel';
 
@@ -293,14 +294,16 @@ async function publishStep(step: LessonStep): Promise<void> {
   sentStepKey = key;
   if (step.kind === 'end' || step.kind === 'other') { await followSend(FOLLOW_SHOW, { kind: 'map', at: Date.now() }); return; }
   const title = step.kind === 'show' || step.kind === 'choice' || step.kind === 'chapters' ? step.title : null;
-  await followSend('step', { at: Date.now(), flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null });
+  await followSend('step', { at: Date.now(), flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null,
+    /* 2026-12-26 — das Bild der Folie und wer spricht, wie in der Stunde (`useLessonEngine.tsx`). */
+    ...(step.kind === 'show' && step.scene !== undefined ? { scene: step.scene } : {}) });
   if (step.kind === 'question') {
     /* Eine Abstimmung wie in jeder Stunde: die Schüler antworten, die Lehrerin sieht die Verteilung. */
     const index = Math.floor((Date.now() - live.startedAt) / 100) + 1;
     vote = { index, card: step.card, data: step.data, step: step.step, predict: step.predict === true };
     changed();
     const card = step.card;
-    await followSend('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, round: 1, step: step.step, lesson: true, ...(step.predict === true ? { predict: true } : {}) },
+    await followSend('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, round: 1, step: step.step, lesson: true, ...(step.predict === true ? { predict: true } : {}), ...orderToSend(card) },
       { kind: 'slot', body: { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 } });
   } else if (step.kind === 'choice' || step.kind === 'chapters') {
     const index = Math.floor((Date.now() - live.startedAt) / 100) + 1;

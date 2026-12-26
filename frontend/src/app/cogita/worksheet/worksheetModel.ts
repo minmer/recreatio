@@ -197,7 +197,7 @@ export function answerText(card: Card | null): string {
     case 'text': return a.accepted[0] ?? '';
     case 'gap': return a.accepted.join(', ');
     case 'one': return a.options[a.correct] ?? '';
-    case 'many': return a.correct.map((i) => a.options[i] ?? '').join(', ');
+    case 'many': return a.correct.length === 0 ? t('cogitaLearn.choice.none') : a.correct.map((i) => a.options[i] ?? '').join(', ');
     case 'truefalse': return a.value ? t('cogitaWorksheet.key.true') : t('cogitaWorksheet.key.false');
     case 'order': return a.items.join(' → ');
     case 'date': return a.values[0] ?? '';

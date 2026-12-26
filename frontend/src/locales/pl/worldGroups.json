@@ -1,0 +1,82 @@
+{
+  "way": "Światy grupy „{name}”",
+  "mapOf": "Mapa grupy „{name}”",
+  "none": "Ten świat nie należy jeszcze do żadnej grupy światów.",
+  "noneSettings": "Dodaj go do grupy w ustawieniach",
+  "alone": "Na razie to jedyny świat tutaj, który możesz otworzyć.",
+  "others": "Grupy światów",
+  "list": "Światy tej grupy",
+  "here": "Tu jesteś",
+  "sum": {
+    "one": "Masz {done} z {count} wieży",
+    "few": "Masz {done} z {count} wież",
+    "many": "Masz {done} z {count} wież",
+    "other": "Masz {done} z {count} wieży"
+  },
+  "had": "{done} z {all}",
+  "hadLong": {
+    "one": "Masz {done} z {count} wieży.",
+    "few": "Masz {done} z {count} wież.",
+    "many": "Masz {done} z {count} wież.",
+    "other": "Masz {done} z {count} wieży."
+  },
+  "whole": {
+    "one": "jedyna wieża",
+    "few": "wszystkie {count} wieże",
+    "many": "wszystkie {count} wież",
+    "other": "wszystkie {count} wieży"
+  },
+  "towers": {
+    "one": "{count} wieża",
+    "few": "{count} wieże",
+    "many": "{count} wież",
+    "other": "{count} wieży"
+  },
+  "towersLong": {
+    "one": "{count} wieża. Jeszcze nie sprawdzono, czy ją masz.",
+    "few": "{count} wieże. Jeszcze nie sprawdzono, które z nich masz.",
+    "many": "{count} wież. Jeszcze nie sprawdzono, które z nich masz.",
+    "other": "{count} wieży. Jeszcze nie sprawdzono, które z nich masz."
+  },
+  "notYet": "jeszcze nie sprawdzono",
+  "notYetLong": "Jeszcze nie sprawdzono. Będzie to widać po wizycie w tym świecie.",
+  "needs": "Potrzebuje czegoś z: {names}.",
+  "set": {
+    "title": "Grupy światów",
+    "says": "Światy jednej grupy leżą razem na jednej mapie, a uczący się podróżują z jednego do drugiego.",
+    "who": "Nazwę grupy może przeczytać każdy, kto może czytać jeden z jej światów.",
+    "whoAll": "Ten świat może czytać każdy, więc każdy może też przeczytać nazwy jego grup.",
+    "name": "Nazwa grupy",
+    "members": "Światy tej grupy",
+    "this": "ten świat",
+    "closed": "nie dla wszystkich",
+    "map": "Otwórz mapę",
+    "rename": "Zmień nazwę",
+    "leave": "Usuń z grupy",
+    "foreign": {
+      "one": "W {count} świecie tej grupy nie możesz pisać. W jego ustawieniach zostanie stara nazwa, ale wyświetlana jest nowsza.",
+      "few": "W {count} światach tej grupy nie możesz pisać. W ich ustawieniach zostanie stara nazwa, ale wyświetlana jest nowsza.",
+      "many": "W {count} światach tej grupy nie możesz pisać. W ich ustawieniach zostanie stara nazwa, ale wyświetlana jest nowsza.",
+      "other": "W {count} świata tej grupy nie możesz pisać. W ich ustawieniach zostanie stara nazwa, ale wyświetlana jest nowsza."
+    },
+    "join": "Dodaj ten świat do grupy",
+    "fresh": "Nowa grupa",
+    "freshName": "Nazwa nowej grupy",
+    "with": "Razem z: {names}.",
+    "do": "Dodaj do grupy",
+    "full": "Świat może należeć najwyżej do {max} grup. Usuń go z jednej, aby dodać do innej.",
+    "unlisted": {
+      "one": "{count} świata z grupy brakuje na liście „Inne światy”. Kto wchodzi bez konta, znajduje grupę tylko przez tę listę.",
+      "few": "{count} światów z grupy brakuje na liście „Inne światy”. Kto wchodzi bez konta, znajduje grupę tylko przez tę listę.",
+      "many": "{count} światów z grupy brakuje na liście „Inne światy”. Kto wchodzi bez konta, znajduje grupę tylko przez tę listę.",
+      "other": "{count} świata z grupy brakuje na liście „Inne światy”. Kto wchodzi bez konta, znajduje grupę tylko przez tę listę."
+    },
+    "enlist": "Dodaj do listy",
+    "noRoom": {
+      "one": "Lista „Inne światy” jest pełna ({max}): zabrakło miejsca dla {count} świata z grupy. Usuń z niej świat, który nie jest już potrzebny.",
+      "few": "Lista „Inne światy” jest pełna ({max}): zabrakło miejsca dla {count} światów z grupy. Usuń z niej światy, które nie są już potrzebne.",
+      "many": "Lista „Inne światy” jest pełna ({max}): zabrakło miejsca dla {count} światów z grupy. Usuń z niej światy, które nie są już potrzebne.",
+      "other": "Lista „Inne światy” jest pełna ({max}): zabrakło miejsca dla {count} świata z grupy. Usuń z niej światy, które nie są już potrzebne."
+    }
+  }
+}

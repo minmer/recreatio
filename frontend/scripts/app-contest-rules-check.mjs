@@ -82,6 +82,10 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
   check('partly: no streak and no "first" for a partly right answer', [p.streak, p.first], [0, 0]);
   check('partly: all right and all wrong stay as they were', [[one(1).base, one(1).wrong, one(1).share ?? null], [one(0).base, one(0).speed, one(0).wrong, one(0).share ?? null]], [[1000, 0, null], [0, 0, 300, null]]);
   const many = { answer: { form: 'many', options: ['a', 'b', 'c', 'd'], correct: [0, 2] } };
+  /* 2026-12-26 — „none of these": the whole credit where none is right, none where something is; an empty answer stays none. */
+  const nobody = { answer: { form: 'many', options: ['a', 'b', 'c', 'd'], correct: [] } };
+  check('credit "many", none right: „none of these" → 1; one ticked, nothing → 0; „none of these" where two are right → 0',
+    [M.creditOf(nobody, [-1], 1), M.creditOf(nobody, [1], 0.75), M.creditOf(nobody, [], 0), M.creditOf(many, [-1], 0.5)], [1, 0, 0, 0]);
   check('credit "many": one of two → ½; both and one wrong → ½; all ticked, none ticked, one right one wrong → 0', [[0], [0, 2, 1], [0, 1, 2, 3], [], [0, 1]].map((g) => M.creditOf(many, g, 0.5)), [0.5, 0.5, 0, 0, 0]);
   check('credit: gaps by their share; one choice and a similar word are not half right', [M.creditOf({ answer: { form: 'gap' } }, ['x', 'y'], 0.5), M.creditOf({ answer: { form: 'one' } }, 0, 0.5), M.creditOf({ answer: { form: 'text' } }, 'x', 0.7)], [0.5, 0, 0]);
 }

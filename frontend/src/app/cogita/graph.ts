@@ -92,6 +92,8 @@ export interface NodeKind<C> {
   /** Die Anschlüsse dürfen von der Einstellung abhängen (ein Muster mit drei Lücken hat drei Eingänge). */
   readonly ports: (config: Readonly<Record<string, unknown>>) => Ports;
   readonly run: (input: RunInput<C>) => RunOutput | Promise<RunOutput>;
+  /** 2026-12-26 — old content still holds it (it keeps its name and its ports), the editor no longer offers it. */
+  readonly retired?: boolean;
 }
 
 export interface Palette<C> {

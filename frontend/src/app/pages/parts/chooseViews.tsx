@@ -25,6 +25,7 @@ import { answersArea } from '../../cogita/answersTo';
 import { catalogOf, nextWay, relationsOf, resolveWays, staysOpen, WAY_ICON as KIND_ICON, waysStored, type Active, type NextWhy, type Way, type WayKind } from '../../cogita/choose/chooseModel';
 import { factsOf, summaryOf, type LearnerView, type SessionPool, type WayFact, type WaysSummary } from '../../cogita/choose/wayFacts';
 import type { Learner } from '../../cogita/learn';
+import { useTeachChoice } from '../../cogita/lesson/teachChoice';
 import { usePageBase } from '../../cogita/pageBase';
 import { LearnerLine, usePageLearner } from '../../cogita/pageLearner';
 import { usePageRewards } from '../../cogita/pageRewards';
@@ -208,8 +209,9 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
   const [tick, setTick] = useState(0);
   useEffect(() => (learner === null || learner.subscribe === undefined ? undefined : learner.subscribe(() => setTick((n) => n + 1))), [learner]);
 
+  const teaching = useTeachChoice(lib?.libraryId ?? '') === 'lead';
   // eslint-disable-next-line react-hooks/exhaustive-deps -- neu mit der Baza
-  const resolved = useMemo(() => (lib == null ? null : resolveWays(config.ways, catalogOf(lib))), [lib, lib?.revision, config.ways]);
+  const resolved = useMemo(() => (lib == null ? null : resolveWays(config.ways, catalogOf(lib), teaching)), [lib, lib?.revision, config.ways, teaching]);
   /* Woraus die Sitzungen schöpfen — nur gerechnet, wenn es eine gibt. */
   const sessionWays = resolved?.ways.filter((w) => w.kind === 'session') ?? [];
   const pools = useAsync(lib == null || cards === null || sessionWays.length === 0 ? null : async () => {

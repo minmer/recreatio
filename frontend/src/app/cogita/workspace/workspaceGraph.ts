@@ -136,7 +136,7 @@ export const TEACH_CODES = ['workspace.teachTowerUnknown', 'workspace.teachGroup
 /** 2026-12-13 (L1–L9) — Aussagen im Notizbuch, gemeinsames Material, Bilder (`workspaceLab.ts` `labProblems`). */
 export const LAB_CODES = ['workspace.findingNoStatement', 'workspace.statementPlaceholder', 'workspace.materialUnknown', 'workspace.imageNoAlt'] as const;
 /** 2026-12-23 (WORKSHEET §9) — the rules of a worksheet with a bench (`benchProblems`; words in `cogitaWorkspace.check.*`). */
-export const BENCH_CODES = ['workspace.benchNoAlone', 'workspace.layUnknown', 'workspace.passTooMany', 'workspace.requiresUnknown'] as const;
+export const BENCH_CODES = ['workspace.layUnknown', 'workspace.passTooMany', 'workspace.requiresUnknown'] as const;
 export type WorkspaceCode = (typeof WORKSPACE_CODES)[number] | (typeof MATERIAL_CODES)[number] | (typeof EVIDENCE_CODES)[number] | (typeof TEACH_CODES)[number] | (typeof LAB_CODES)[number] | (typeof BENCH_CODES)[number];
 
 /** Ein Befund der Prüfung (die Worte macht `layers/layerChecks.ts` daraus, `worldChecks.workspace.<code>`). */
@@ -161,14 +161,14 @@ export const LEVEL_OF: Readonly<Record<WorkspaceCode, WorkspaceLevel>> = {
   'workspace.teachTowerUnknown': 'should', 'workspace.teachGroupUnknown': 'should', 'workspace.teachNothing': 'info', 'workspace.teachCycle': 'info',
   'workspace.teachGivesAnswer': 'should',
   'workspace.findingNoStatement': 'should', 'workspace.statementPlaceholder': 'must', 'workspace.materialUnknown': 'must', 'workspace.imageNoAlt': 'should',
-  'workspace.benchNoAlone': 'should', 'workspace.layUnknown': 'must', 'workspace.passTooMany': 'should', 'workspace.requiresUnknown': 'should'
+  'workspace.layUnknown': 'must', 'workspace.passTooMany': 'should', 'workspace.requiresUnknown': 'should'
 };
 
 /**
  * 2026-12-23 (WORKSHEET §9.2, §9.4) — THE RULES OF A BENCH, only for a worksheet that writes one (`bench`; an old laboratory never
- * meets them): the last task done alone exists (`alone`, else a warning), what a task lays out lies on the bench, a gate asks at least
- * as many questions as must be right, and what the worksheet recommends before it exists (`known`: is there such a worksheet; left out:
- * not asked).
+ * meets them): what a task lays out lies on the bench, a gate asks at least as many questions as must be right, and what the worksheet
+ * recommends before it exists (`known`: is there such a worksheet; left out: not asked). 2026-12-26 (owner): whether a task is done
+ * alone (`alone`) is the author's choice — no rule asks for one, not for the last task either.
  */
 export function benchProblems(w: Workspace, known?: (ref: string) => boolean): WorkspaceProblem[] {
   const out: WorkspaceProblem[] = [];
@@ -176,7 +176,6 @@ export function benchProblems(w: Workspace, known?: (ref: string) => boolean): W
   const tasks = tasksOf(w);
   if (w.bench !== undefined) {
     const objects = new Set((Array.isArray(w.bench.objects) ? w.bench.objects : []).flatMap((o) => (isObject(o) && typeof o.name === 'string' && o.name.trim() !== '' ? [o.name.trim()] : [])));
-    if (tasks.length > 0 && !tasks.some((k) => k.alone === true)) add('workspace.benchNoAlone', '', []);
     for (const k of tasks) {
       const gone = (k.lay ?? []).filter((n) => !objects.has(n));
       if (gone.length > 0) add('workspace.layUnknown', k.id, gone);

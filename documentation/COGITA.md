@@ -110,7 +110,7 @@ Formula, code and duration are not field types.
   - Fields are matched by this declaration only, never by their key or role.
 - **A learning order** (2026-10-27): a reference field declared „Kolejność nauki” (`prerequisite`) says what has to
   be known first. `up`: what it points at comes before this entry („Wymaga”); `down`: what it names builds on it.
-  The engine reads only this declaration (§6, „The learning order”). Set in Schematy → the field → „Kolejność nauki”.
+  The engine reads only this declaration (§6, „The learning order”). Set in Set up → Rodzaje wpisów → the field → „Kolejność nauki”.
 - **A field shown only for some values** (`when`, 2026-10-27): „Pokaż, gdy” names a choice field and its values; the
   editor hides the field otherwise and keeps its value. The question kind is built this way (§3).
 
@@ -160,11 +160,11 @@ Formula, code and duration are not field types.
   then a menu.
 - `app-cogita-check` imports all three and checks that the templates in `komentarz.json` are the presets.
 - **Importing a file again** (2026-10-25, [WYWOD.md](WYWOD.md) §4): its kinds, card templates and forms carry lasting names (`@komentarz/rodzaj`, `@komentarz/t-teza`, `@psalterz/f-nieszpory` …) and are changed in place — a kind the owner renamed is found again instead of a second, empty one being made. A template or form imported before the files had names is recognised by its name and kinds, only when exactly one such exists, and only after every document has taken what it names (two passes). Kinds that exist are completed: the document's fields in its order, the others kept behind their old neighbours; name, label, `tells` and `system` kept unless named, and the review says what changes. An import never removes a field.
-- **The import review** (2026-10-25, `importReview.ts`, `ImportReviewPanel.tsx`): under the plan of every import (Wiedza → JSON, Schematy), each change to an existing entry, document or kind is listed field by field (before, after) and saved only when accepted; its proposed value can be edited first. New entries are ticked and can be unticked. An import completes an existing entry: fields it does not name stay, `null` removes one, its kinds stay and the document's are added.
+- **The import review** (2026-10-25; one page since 2026-12-26, `importPage/`, `importReview.ts`, `ImportReviewPanel.tsx`; COGITA-ORDER.md "As built: the import"): Import, and the same list under Set up → Rodzaje wpisów. Each change to an existing entry, document or kind is listed field by field (now, then; only the parts that differ, in words) and its proposed value can be edited first. **What only adds or corrects is ticked** and can be unticked, as are new entries. **What takes something away or counts differently waits for a decision**, and the button waits with it: a deletion, a list that loses members, another right answer, another prerequisite, a flow, view or settings that lose something. The world is checked as it will be, in memory, before anything is written. An import completes an existing entry: fields it does not name stay, `null` removes one, its kinds stay and the document's are added.
 - **One plan, one save** (2026-11-03, after the owner's Bosko import lost its new kind): the preview, the review and the save use ONE plan per document (`importSession`; the same document gets the same ids for its new items, `importIds`), so the ids in the preview are the stored ids. The save is one batch in dependency order (new kinds with their lasting names, changed kinds, new entries, changed entries, then documents — views after what they name), written by the service in one transaction (`/workspace/library/{id}/entries/save`): all or nothing, and a refusal names every item. Nothing is dropped silently: a save that would store a reference to a kind or entry that would not exist (a field's `to`, an entry's kinds, a ref value, a view's source/group/axis, anything pointing at an unticked new item) is blocked with one line per item and field (`importProblems`); a skipped `@name` is a warning naming the entry and the field. The review counts what really changes („Nic nowego i nic do zmiany” for the same file twice). Right after the save the AI snapshot is rebuilt, and the MCP says when a snapshot is older than the last change. 2026-12-08: an import that deletes entries a work in the Scriptorium uses changes that work in the SAME transaction (`/workspace/library/save-together`; WORK.md → "Both parts always in step").
 - **Name spaces of an import:** kinds and entries share one; each sort of document has its own, and a reference inside a document goes first to the sort its key names (`collection`, `view` …). A stored entry never changes its sort (`CogitaLibrary` refuses). A name with „/” is a reference only in a reference field or a cell's `ref`; in a text field it is text. Entries from a document of steps remember it (`_refDoc`), and the review says when another document reaches them. Merged entries keep both names (`_refs`); a row reaching the kept entry by the dropped name only fills what is empty. Export writes `@name` for the base's own ids inside views (steps, groups, axes, `#axis:` columns), templates, revisions, flows, collections and forms, so it can be imported into another base.
 - **Names survive every save** (2026-12-25): the lasting name (`_ref`) and the carried names (`_refs`) of a stored entry, kind or document stay through every import, re-import, whole world, part, C30 change, merge and direct save — `keepNames` in `store.ts` puts them back into each save input (`entityInput`, `kindInput`, `docInput`); a name only ever comes from `"ref"`, so `"_ref"`/`"_refs"` written in a file are ignored (`json.ts`). Before, a document given by id with `"_ref"` in the file (revision, collection, template) and a direct `saveDoc`/`saveEntity`/`saveKind` with those keys replaced or dropped them. Check: `app-ref-names-check.mjs` (every path, also a staged save of more than 2000 items).
-- **Whole world over the old one: texts keep a tower** (2026-12-25): an item a whole-world import would delete that texts of the Scriptorium point at starts unticked in the review, with „17 texts point here” and a line above the list; the owner can still tick it. Only texts count (Scriptorium stores; a delivery counts for its text, joint 2 `textsAbout`) — a quote, a work or another Library entry pointing at a tower does not keep it. An explicit `"remove": true` shows the count but stays ticked. This is apart from what the FILE points at (`pointed`, `wholeWorldKept`). Under the list `<Missing>` names the Scriptoria this tab has not opened; after opening them the counts are made again (the owner's own ticks stay, `Decisions.chosen`). `json.ts` stays pure: `planImport(…, { pointedBy })`, the review injects `importTexts.ts`, which loads joint 2 on demand; `importSession` plans again when the opened stores change. The service's check (MCP `check_import`) cannot see texts: it plans as before and lists such items as deletions, and the format description says so. Check: `app-import-check` §10.
+- **Whole world over the old one: texts keep a tower** (2026-12-25): an item a whole-world import would delete that texts of the Scriptorium point at stays unless the owner says "Delete" (it does not hold up the button), with „17 texts point here” and a group of its own in the review. Only texts count (Scriptorium stores; a delivery counts for its text, joint 2 `textsAbout`) — a quote, a work or another Library entry pointing at a tower does not keep it. An explicit `"remove": true` shows the count and waits for a decision like every deletion. This is apart from what the FILE points at (`pointed`, `wholeWorldKept`). Under the list `<Missing>` names the Scriptoria this tab has not opened; after opening them the counts are made again (the owner's own ticks stay, `Decisions.chosen`). `json.ts` stays pure: `planImport(…, { pointedBy })`, the review injects `importTexts.ts`, which loads joint 2 on demand; `importSession` plans again when the opened stores change. The service's check (MCP `check_import`) cannot see texts: it plans as before and lists such items as deletions, and the format description says so. Check: `app-import-check` §10.
 
 **Schema changes** keep the values of removed or retyped fields, marked “outside the schema”, until someone resolves them [B13].
 
@@ -245,7 +245,7 @@ A **form for adding** (Formularz dodawania, doc kind `addform`) says once what o
 - **Row order** (“Kolejność pól w wierszu”, form key `order`): the order of the typed row entries — where Enter goes next and how the columns of a pasted list stand — set with ↑ ↓ above the keys. Without it the canvas decides (column, then height); a new “kolejny taki” is placed right after its original.
 - **Choosing an entry** (everywhere a reference is picked: the choices on top, the defaults in the designer, reference fields in the entry editor): type to search, or open the list with the arrow; when nothing matches exactly and the place takes exactly one kind with a text field (the one in its label, else its first line), the list ends with “+ Utwórz „…” — Rodzaj”, which creates the entry and chooses it.
 - **Editing what is there** (“Edycja tego, co już jest”, beside “Dodawanie” on the filling screen): the saved entries shown in the shape of the form — a row per connecting entry (a translation, a group), its entries in the columns of the row entries that would have made them (the words per language), empty places where something may still be added. The choice on top is the filter: English–Polish shows no German rows. Texts are changed in place; values are added (found or made as when adding, with their language and topics), taken out of a row (×), rows deleted — and nothing is saved until **one button, “Zapisz zmiany (n)”**; leaving with unsaved changes asks first. A field that takes ONE entry (the “z” of a translation) cannot be left empty (delete the row instead) and offers “+ dodaj” only while it is empty; one that takes several (the words of a group) always offers it. Entries from a source base are shown, not changed; a value that fits no column (a language the form does not know) stays on its entry, unseen. A form without a connecting entry shows its first column only.
-- **Where.** Built under Wiedza → Schematy → Sposoby dodawania (`schematy/dodawanie/<id>`), filled under Wiedza → Dodaj (`dodaj/<id>`, and Ctrl K) — §14.1. Forms belong to the schema JSON (`forms`) and travel with it; a reused base’s forms are usable here.
+- **Where.** Built under Set up → Sposoby dodawania (`schematy/dodawanie/<id>`), filled under Wpisy → Dodaj (`dodaj/<id>`, and Ctrl K) — §14.1. Forms belong to the schema JSON (`forms`) and travel with it; a reused base’s forms are usable here.
 - **A form as JSON** (2026-10-19): under each form „Formularz jako JSON” exports it with the own kinds it needs (in the schema format, so the Schemat import takes the same document) and imports one beside the generated description: the same `ref` changes the form in place, a new one creates a form. „+ Formularz → Z JSON (wklej)…” imports a form that is not here yet. The form import takes kinds, card templates and forms only; anything else in the document is named as left out. Several entry steps into one field that takes several give their values in the declared row order („Kolejność pól w wierszu”; without it, as on the canvas) — psalm, psalm, canticle. Example: `frontend/scripts/fixtures/brewiarz.json` — the psalter (kinds, a vespers and a compline form, five card templates), checked end to end in `app-cogita-check`.
 - **A kind to choose per value** (2026-10-20, entry key `also`): an entry step that takes several values can have several kinds (under „Rodzaj”, „+ inny rodzaj”; stored as the first in `kind`, the rest in `also`) — each value gets a select (Psalm / Pieśń) before its input, typed into that kind's first plain field; values keep the typed order, so one step serves vespers (psalm, psalm, canticle) and lauds (psalm, canticle, psalm). In a pasted list a prefix with the kind name chooses it (`Pieśń: Ap 19,1-7`); without one, the step's own kind. Such a step takes no reference connections.
 
@@ -255,7 +255,7 @@ Since 2026-10-23 the engine knows one fixed learning kind; everything else is th
 
 | kind | what it is |
 |---|---|
-| `question` | A hand-written check: an answer form, expected and accepted answers, linked entities, and right and wrong exits used in flows [C4, D1]. It stays built in because grading depends on it: cards, sessions, flows, proposals and the page module "Pytanie" ask it. **One kind with a type, not a kind per type** (2026-10-27, `questionTypes.ts`): „Rodzaj pytania” (`form`) chooses one of fourteen types in four groups — *napisz* (Odpowiedź słowami, Liczba, Data, Luka w tekście), *wybierz* (Jedna z kilku, Kilka z kilku, Prawda czy fałsz), *połącz i ułóż* (Połącz w pary, Ułóż w kolejności, Zbuduj z kafelków — 2026-11-01), *inne* (Fiszka, Kod, Punkt na mapie, Rysunek do poruszania). Every type shares Pytanie, Podpowiedzi, Wyjaśnienie (text and entries), Parametry, „O czym” and „Trzeba znać przed pytaniem” (learning order `up`); the other fields are shown by type (`when`). The editor (`QuestionFields.tsx`) has type chips, options with the right one ticked, pairs (also pasted, „Ile par naraz”, headings of the two sides), a live preview card to answer and a list of what is missing; switching type keeps what fits. Schematy → Rodzaje lists Pytanie with a table of its types. |
+| `question` | A hand-written check: an answer form, expected and accepted answers, linked entities, and right and wrong exits used in flows [C4, D1]. It stays built in because grading depends on it: cards, sessions, flows, proposals and the page module "Pytanie" ask it. **One kind with a type, not a kind per type** (2026-10-27, `questionTypes.ts`): „Rodzaj pytania” (`form`) chooses one of fourteen types in four groups — *napisz* (Odpowiedź słowami, Liczba, Data, Luka w tekście), *wybierz* (Jedna z kilku, Kilka z kilku, Prawda czy fałsz), *połącz i ułóż* (Połącz w pary, Ułóż w kolejności, Zbuduj z kafelków — 2026-11-01), *inne* (Fiszka, Kod, Punkt na mapie, Rysunek do poruszania). Every type shares Pytanie, Podpowiedzi, Wyjaśnienie (text and entries), Parametry, „O czym” and „Trzeba znać przed pytaniem” (learning order `up`); the other fields are shown by type (`when`). The editor (`QuestionFields.tsx`) has type chips, options with the right one ticked, pairs (also pasted, „Ile par naraz”, headings of the two sides), a live preview card to answer and a list of what is missing; switching type keeps what fits. Set up → Rodzaje wpisów lists Pytanie with a table of its types. |
 | **statements** | **Any entry whose kind has a field of type `blocks`** (decision 4; `library/blocks.ts`, `library/statement.ts`, `cogita/statements.ts`) — the ready kind is "Komentarz" from `templates/cogita/komentarz.json`. Computed, never stored: **the thesis** is the first sentence of the first paragraph of the first `blocks` field (`firstSentence` skips abbreviations such as "św.", "np.", initials, and ignores markup and citations); it names the entry and is the front of a card; missing or longer than 200 characters is a warning in the editor and under "Do zrobienia". **A question** is a statement whose thesis ends with "?"; it is answered as soon as another readable statement points at it (2026-10-25: also when a step lies under it in a structure; computed once per state of the base, so Cogita no longer shows every question as „Pytanie otwarte”). **The badge** "Informacja" / "Interpretacja" comes from references only: only Library sources → information; another statement, or no source → interpretation (a table alone no longer makes an interpretation; since 2026-10-25 links through structure fields do not count — a reconstructed step under its question still reports the source). In texts `![@id]` embeds a statement whole (tables included); `[@id]` or `[[words\|@id]]` links to it. |
 | `text` | A text of a Scriptorium: material and a narrative [C2, K1]; it embeds statements the way it embeds quotes. |
 
@@ -439,7 +439,7 @@ to the view and the schema; the computation of knowness is fixed in code and the
 - **Order** `general`: fresh cards lowest level first, so the general comes before the specific; in the stack, new
   cards come only from the lowest level that still has new ones, while cards already asked (wrong, fading) compete by
   weight — a general card that will not stick does not block everything released behind it.
-- **Seen**: Nauka → **Ścieżka** (levels; known, learning, waiting and for what; „Ucz się od podstaw”), an entry's place
+- **Seen**: **Kolejność nauki** (`sciezka`; in the menu of a base of facts) (levels; known, learning, waiting and for what; „Ucz się od podstaw”), an entry's place
   („Poziom 4”, „Najpierw trzeba znać”, „Na tym budują”), the view grouping „Od podstaw”, and the end of a revision
   („3 karty czekają na podstawy — najpierw: Atom”).
 
@@ -510,9 +510,13 @@ fixed in the app and what a scheme declares — and how to build schemes for it 
   (conditions with bands).
 - **„Kilka z kilku” sentence by sentence** (2026-11-01, C14): every sentence counts on its own — marked and should be,
   or left out and should be — and the card's correctness is their mean (`checkMany` with the count). Every sentence is
-  a fact (`sentenceFact`); with `show` each sentence has its own card (it and `show − 1` others, at least one good),
+  a fact (`sentenceFact`); with `show` each sentence has its own card (it and `show − 1` others, drawn freely),
   so one answer counts for every sentence shown and only unknown sentences come back; `share` (a name) makes versions
-  of a question share their sentences.
+  of a question share their sentences. **All, some or none may be right** (2026-12-26): every such question has the button
+  „None of these”, last in the group; it takes the ticks away and a tick takes it away. The answer is `[-1]`
+  (`NONE_OF_THESE`, `check.ts`), `[]` stays „not answered”. None right is written `"correct": []` (`noneRight`,
+  `questionTypes.ts`; the store keeps this empty list, `emptySays`); without `correct` the question is unfinished: no card,
+  in a class an open vote.
 - **Parts, in general** (2026-11-01, C15, `cards.ts` `partFacts`; guide for agents `templates/cogita/czesci-AI.md`, MCP
   `guide-parts`): every question asks parts and every part is a fact `<set>#<part>` (set = `share` or the question).
   From the content: pairs (match), sentences (many), words of a gap with several gaps — each judged on its own. A
@@ -534,7 +538,7 @@ Correct answers on harder cards count as evidence for the easier material they b
 of a prerequisite chain is not asked the basics again and again. Off unless the base switches it on; nothing changes for a
 base without the keys (the gauge then has exactly its old fields — `app-implied-check`).
 - **Settings** (`settings.implied`, `readImplied`): `on` (false), `weight` (0.5), `decay` (0.5), `threshold` (0.85),
-  `spotCheck` (0.1), `placement` (false); numbers 0–1. Per link `settings.dependencies[].weight` (0–1) overrides
+  `spotCheck` (0.1), `placement` (false; without effect since 2026-12-26, kept in files); numbers 0–1. Per link `settings.dependencies[].weight` (0–1) overrides
   `weight` for that link (stored on `Dependency.weight`; `impact` keeps its meaning for `propagate`/A.3); such an entry also
   declares the link. Per question: `"evidence": false` (never evidence), `"alwaysAsk": true` (never skipped by implication;
   `Card.evidence` / `Card.alwaysAsk`). UI: Ustawienia → „Wiedza wynikająca” (`AreaImpliedSettings`); the learner switches it
@@ -557,7 +561,7 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
 - **Where it acts**: the player skips implied-known questions like known ones (`flowAsk.skipReason` 'implied'; the line
   above the question says „Pominięte N pytań: znasz to, co na nich buduje”, a spot check says why it is asked);
   reviews do not take them (`revision.ts` `eligible`; reason `spot` for spot checks); the world map's home review pool
-  leaves them out; placement counts them like known cards (`isKnownSkip`).
+  leaves them out.
 - **The extra question after a mistake** (`checkCardFor`; owner, 2026-12-26): a wrong answer above lowers nothing, but ONE
   card may come next — only if the question answered wrongly itself names what it builds on (`namedBasics`: its `needs` and
   `covers`), and only from there: the least known answered one, on a path else a new one, in a review never one the learner
@@ -572,9 +576,8 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
 - **Map**: `PlaceState.implied` (cards not own-known but implied) and `byImplied` (every card known or implied, at least
   one only implied) — the place panel says „znane przez to, co na tym buduje”. Input `LearnerInput.impliedSkip`; the map
   host (`WorldLandscape.tsx`) passes it from the learner gauge.
-- **Placement top-down** (`placement: true`): passing a tower in „explore” (adaptive) also credits every tower it requires
-  transitively that is not conquered, not credited, not burned in this run and has cards (`~placed.<tower>`, never
-  lowering an existing credit); target-level runs are unchanged.
+- **Placement top-down** (`placement: true`): gone with the placement test (2026-12-26; the arena of every size takes its place,
+  [map-decisions](world-map/map-decisions.md)). The key is still read and kept; the credits it gave (`~placed.<tower>`) count on.
 - **JSON** (`json.ts`, `impliedImport.ts`): import keeps only known `implied` keys (author's order, clamped) and clamps link
   weights; the preview warns about values outside 0–1, unknown keys, non-booleans, links to nothing, links that form a
   cycle with the order of learning, question flags that are not booleans, and flags/weights while `implied.on` is not
@@ -621,7 +624,7 @@ asked differently. Nothing new is stored; without the key everything is as befor
   „umiem” 1–2, „zanika” 0.5–1, „słabo”, „jeszcze nie”); cards known at the end of each day; answers per day; due in
   the next 14 days; topics („O czym”) weakest first; question kinds by accuracy; the hardest questions. A range of
   7 / 30 / 90 days scopes every chart; each chart is one tab stop (arrows walk it), hover and focus show the same
-  readout, and a table under it holds the same values. Shown in Nauka → Postępy, at the end of a run (also on a
+  readout, and a table under it holds the same values. Shown in Moje postępy, at the end of a run (also on a
   page, for learners from a link), and — since 2026-11-01 — in every learning module on a page: „Moje statystyki” (the
   module's cards, the learner's own answers one by one; `ModuleStats.tsx`, loaded when opened). The teacher (Postępy uczących się) sees the same for each learner, and all
   together: every learner as a stacked bar, topics × learners as a heat map, answers of all per day, the questions
@@ -640,7 +643,7 @@ asked differently. Nothing new is stored; without the key everything is as befor
   - **A form's „Obszary osób”** (0120) named as the place: each person of the form sends into HER own area of it,
     sealed under that area's key (0136, `area_epoch`) — whoever reads it by the rule (the leaders) opens the answers;
     no intake needed.
-  - The teacher (Nauka → Postępy) chooses whose learners: the areas with answers to this base that she reads; from a
+  - The teacher (Klasy → Postępy) chooses whose learners: the areas with answers to this base that she reads; from a
     module („Odpowiedzi uczących się →”) or the Kurs tab the area is in the address and the learners come first.
     Each learner opened shows the answers one by one — the question, the answer in words, right or wrong, the time.
   - **Layout (2026-12-03, `Progress.tsx` `ProgressTab`):** one switch on top — „Uczący się (N)" (first when there are learners)
@@ -661,7 +664,7 @@ asked differently. Nothing new is stored; without the key everything is as befor
   who sees it. A page with an access link reads a base that is not public (`/workspace/libraries` and its entries
   answer the link's roles, `Caller`). The learner of a holder is used only once it is loaded, so the first answers
   after introducing oneself cannot stay in the browser.
-- **Statistics** (2026-10-27, `measures.ts`, Nauka → Postępy): per learner and per question — answers, right, time per
+- **Statistics** (2026-10-27, `measures.ts`, Moje postępy; for the teacher Klasy → Postępy): per learner and per question — answers, right, time per
   answer (each answer carries it), when last, knowness now and in a week, how long it holds — and known / learning /
   not yet, counted one of three ways chosen above the table: **Pamięć** (the card's state, §6: spacing makes it last —
   right today and in a week holds longer than today and tomorrow — and it fades with time), **Z hierarchią** (as
@@ -918,7 +921,7 @@ Phones stay awake.
   wrong, new card, utrwalona card = next review at least `known.days` away, fast answer, every N good in a row, daily
   goal, each streak day × day up to `max`), the daily goal (cards / answers / points / minutes), what makes a streak
   day (goal or any learning) and how many free days it forgives, levels (from N points), badges (a measure from a
-  number). A base may hold several; five presets (Nauka → Nagrody). JSON key `rewards` in the course format.
+  number). A base may hold several; five presets (Set up → Nagrody). JSON key `rewards` in the course format.
 - **Nothing is stored**: points are a pure function of the learner's answers (`rewards.ts` `rewardState`), so the
   same answers and rules give the same numbers everywhere — page, Nauka, offline, link holders. Changing the rules
   changes everyone's points. Evidence answers of a pair list (`lead`) count for cards, never twice for an answer.
@@ -1082,10 +1085,10 @@ Phones stay awake.
 - **The review inside the flow**: a counter value prefixed with the story's name, reset at the review start (the step or
   scene that `review` names), +1 on every "right", a condition looping back while too low, a goal with the same
   condition. Presentation stories record the goals of the base flow that points at them (`pageGoals`, `storyRun`).
-- **The button** (`STORY_BUTTON`, landscape popover, Nauka → Ścieżka, module `path`): „Zacznij opowieść" / „Kontynuuj
+- **The button** (`STORY_BUTTON`, landscape popover, Nauka → Kolejność nauki, module `path`): „Zacznij opowieść" / „Kontynuuj
   opowieść" (the player at the saved position) / „Powtórz przegląd" (`reviewStart`: `review`, else the start) /
   „Otwórz opowieść"; never card practice for a story unit. The landscape and the path module play the flow inline
-  (`FlowPlayer` with `jumpTo`; a presentation `startAt`); Nauka → Ścieżka goes to `…/przebiegi/<flow>/graj[/przeglad]`; a
+  (`FlowPlayer` with `jumpTo`; a presentation `startAt`); Nauka → Kolejność nauki goes to `…/przebiegi/<flow>/graj[/przeglad]`; a
   presentation from a page module opens its page (`?scena=<key>`, `slides.ts sceneInAddress`).
 - **The lock** (`storyLock.ts`, landscape logic): before a story starts, `FlowPlayer` lists what is missing in the
   unit's chain (learnable, not learned — a story unit counts when passed), in route order with links and „Ucz się",
@@ -1365,7 +1368,7 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | Rule | When | What moves | Values |
 |---|---|---|---|
 | **W1 Camera** | one goes to a thing | it glides there, slow at the beginning and the end | 700 ms nearby, at most 900 ms. A touch stops it exactly where it is |
-| **W2 Guardians gather** | a challenge begins | they step down and walk to the centre | 400 ms down, then at most 1.7 s walking, each 120 ms after the one before. Everything together at most 3.3 s |
+| **W2 Guardians gather** | a challenge begins; since 2026-12-26 also: a tower not won, or a centre, is chosen on the map | they step down and walk to the centre (to the chosen thing) | 400 ms down, then at most 1.7 s walking, each 120 ms after the one before. Everything together at most 3.3 s |
 | **W3 Knowledge spreads** | a right answer contains easier knowledge | light runs along the paths to the other towers | 1000 ms for every path, no matter how long |
 | **W4 A dot turns green** (the owner's change, 2026-12-25: "from the question that was answered, the color green or red … is going to the Guardian, and the dot is changing the color"; until then a light grew to 2.4 times and faded) | a question is settled | first the spark: a small dot in the answer's colour flies from the chosen answer (else the verdict) to the asker's dot, in a small arc; then that dot turns from light red to light green, grows to 1.4 times and settles. Dots that W3 reaches at other guardians turn the same way, without a spark | the spark 350 ms (`--mo-move`, 12 px growing to the dot's size), the turn 600 ms (`--mo-out`). Reduced: no spark, the colour only; off: at once |
 | **W5 A guardian gets stronger** (the owner's change, 2026-12-25) | a wrong answer | the spark (light red; between red and green for a partly right answer) flies to where his new dot will stand; a new light red dot grows into his row from 0.6 times and fades in, the others glide to their places; he grows | the spark 350 ms; 13 % per mistake, at most 160 %, in 600 ms. Reduced: no spark, fades |
@@ -1439,7 +1442,7 @@ final state stands at once. Several changes play as one ordered sequence: at mos
   time, 3.6 s (a level 2.6 s), Esc or a tap closes; three or more badges at once merge ("+3 odznaki"). Only bonuses are
   toasted (daily goal "+50", streak day, badge, level) — never points per answer. A badge tapped opens "Odznaki i
   poziomy". Every toasted kind is also in "Ostatnie nagrody". Shown once per event (stable ids).
-- **Odznaki i poziomy** (`BadgesPage.tsx`): Nauka → Nagrody → Odznaki (`…/nagrody/odznaki`), from the points panel, a
+- **Odznaki i poziomy** (`BadgesPage.tsx`): Moje postępy → Nagrody → Odznaki (`…/nagrody/odznaki`), from the points panel, a
   badge or the level chip; on a page or a link it opens under the board. *Since 2026-11-05 (Odznaki), compact:* summary
   chips; the levels as one row of medals (the current one with a crown), a bar and the points to the next title, the full
   list on „Wszystkie poziomy"; the badge categories as tiles (medal in the highest material reached, five pips, the
@@ -1825,7 +1828,7 @@ Replaces the parts of "Regions within regions" about how a level is laid out, ho
   locked (dimmed, lock), "now" (the host's position, else the first open one from below). A way is lit once its start
   is done; newly lit ways and newly done nodes animate (remembered per map across remounts, 1.6 s). At a merge
   "2 z 3 ścieżek". Hover (intent) or tap: a window with name, state, cards and the host's actions; Esc/outside closes.
-- **Where**: Nauka → Ścieżka (the whole base; „Ucz się" = basics revision; the level list folds out below); the story
+- **Where**: Nauka → Kolejność nauki (`sciezka`, the whole base; „Ucz się" = basics revision; the level list folds out below); the story
   player `FlowPlayer` (small, collapsible — beside the story on desktop/landscape, below in portrait; `flowPath.ts`:
   the story's entries in reading order, its own order where the learning order says nothing, loops and the chapters'
   done-exit ignored); page module `path` (`{title, library, flow | entry | view, answers}`: a story, a unit's parts
@@ -1897,39 +1900,59 @@ its persons, places, terms, ideas, motifs, objects, events, phases and theme not
   in the reading order of the first path, each a link to the node in the structure; places that lie only in versions
   for other readers are counted.
 
-### 14.1 Wiedza and Nauka (2026-10-24)
+### 14.1 The menu of a base (2026-12-26; two address parts since 2026-10-24)
 
-Cogita has two parts in the workspace menu, on the same knowledge bases and the same store — a separation of what one
-does, not of the data (`cogita/parts.ts`):
+A base has two address parts on the same store, `#/workspace/learn/<base>/…` and `#/workspace/knowledge/<base>/…` (`cogita/parts.ts`: the
+words, and `cogitaTrail` for old addresses). **Which entry stands where is said in one file**, `cogita/menu.ts` (pure): `MENU`, one line per
+entry, in the order of the screen; `SET_UP`, one line per thing on the page "Set up"; `PHONE`, the three of the phone. To move an entry move
+its line; to rename it change its word in the three `cogitaMenu.json`.
 
-- **Wiedza** — collecting, organizing, connecting and exploring knowledge, useful without ever learning from it. A
-  base has three activities:
-  - **Wpisy** — find, open, follow references, edit. Search, a kind, a *sposób wyświetlania* (a saved view), and one
-    fold **„Dostosuj"** for more: *co pokazać* (Filtr; Wybór — also along references — and groups) apart from *jak
-    pokazać* (Tabela, Drzewo, **Struktura**, Macierz, Płótno). Saving a view as new opens it in Schematy to be named.
-    Under an entry: **„Ucz się tego"** makes a revision of its cards and opens it in Nauka.
-  - **Dodaj** — a single entry of any own kind (and Pytanie) without anything configured, or a *sposób dodawania*: a
-    form that makes several connected entries at once, shown by what it makes („tworzy: Komentarz biblijny ·
-    Komentarz"), filled in rows; its graph is not shown here. Readers propose instead.
-  - **Schematy** — three categories, each configured on its own: **Rodzaje wpisów** (kinds, fields, references; the
-    schema JSON), **Sposoby dodawania** (the forms for adding, §2.4), **Sposoby wyświetlania** (views, §2.3: name,
-    *co* and *jak*, a live result below; delete). None belongs to a kind: a form makes entries of several kinds, several
-    forms make the same kind, a view combines kinds through their references, and a kind needs neither.
-  - Under **Więcej**: Ustawienia, Import i eksport (JSON), Do zrobienia, Propozycje, **Wejścia z Biblioteki**
-    (2026-10-25: documents `anchor` — a work, whole or in parts, → an entry in a view; the Library shows them as
-    buttons „W Wiedzy”, [WYWOD.md](WYWOD.md)), Stare wpisy.
-  - An entry whose kinds have structure fields shows the path from its root and the structure below it, then its
-    „Wejścia z Biblioteki”.
-- **Nauka** — learning from that knowledge without copies: **Ucz się** (what is due: revisions, flows), Powtórki,
-  Przebiegi, Sesje, Postępy; under Więcej Szablony kart (learning cards are not ways of presenting knowledge), Mapa,
-  Ustawienia. Cards lead back to their entries in Wiedza.
-- Each part ends its tab row with the way into the other („Ucz się z tej bazy" / „Wiedza tej bazy"). The menu groups
-  Biblioteka, Skryptorium, Wiedza and Nauka under „Studium".
+| Who | Sees |
+| --- | --- |
+| Learner | **Świat** (World) · **Opowieści** (Stories) · **Laboratoria** (Laboratories, when there are any) · **Powtórki** (Reviews) · **Moje postępy** (My progress) |
+| Teacher, with teacher mode | the same, and **Lekcje** (Lessons, when package 6 stands: `BUILT.lessons`) · **Klasy** (Classes) · **Na żywo** (Live) |
+| Author, side "Write" (Tworzenie) | **Wpisy** (Entries) · **Import** · **Propozycje** (Suggestions) · **Ustawienia** (Set up) |
+
+- **The first page** is the world wherever the base has towers (its own view is drawn as a world); a base of facts begins with Reviews, and only there
+  the bar has Order of learning, Flows and the map. `placeOf` is the one place that decides which page an address opens: every known word opens
+  its page, also when its entry is hidden (then no entry is lit); an unknown word, or a page of the author for somebody who reads, opens the first page.
+- **Stories and Flows** count for a learner only what is for their mode (`story/storyMode.ts`): a base told only with a teacher has no such entry
+  without teacher mode; in teacher mode it has, and the list of flows gives a lesson's flow its sign.
+- **The second row** (`tabs` of an entry): My progress: What I know · Rewards; Classes: Classes · Progress; Live: Sessions · Competitions; Import:
+  Import · To do (with the world checks) · Look through.
+- **"More"**: what does not fit into the bar, then **teacher mode** — the same switch as in the world's ☰ (`setTeachChoice`), shown to whoever may
+  lead a class with this base —, for readers *Look up* (the entries), *Suggest something* and, while something of their class is open, *From your
+  class*; on the phone also the way to the other side. **Older** stands under its own heading at the end and only while a base still has such things: class
+  sessions, the old map of a world, old entries.
+- **The phone** (bar narrower than 640 px): three entries and "More"; at every width, what does not fit goes under "More" (`useFit`), nothing scrolls
+  sideways. An entry under "More" that is open gives the button its name. Drawn in `CogitaMenu.tsx`; `CogitaHome.tsx` only says which word opens which page.
+- **Set up** (`ustawienia`, `SetUpPage.tsx`): settings, entry kinds, ways of adding, displays, review plans, paths and flows, graphics, rewards, ways in from the
+  Library, card templates — one line each, and below the list the settings themselves (`CogitaSettings`). The pages keep their addresses; at their
+  top stands "‹ Set up". `nagrody/zasady[/<document>]` holds only the rules of the rewards, `nagrody` only one's own board.
+- Check: `scripts/app-cogita-menu-check.mjs` — every address with who looks → page, side, lit entry; who sees what; the words in three languages; in a
+  browser the bar at 320–1280 px and every address opened.
+
+What the pages do:
+
+- **Wpisy** — find, open, follow references, edit. Search, a kind, a *sposób wyświetlania* (a saved view), and one
+  fold **„Dostosuj"** for more: *co pokazać* (Filtr; Wybór — also along references — and groups) apart from *jak
+  pokazać* (Tabela, Drzewo, **Struktura**, Macierz, Płótno). Saving a view as new opens it among the displays to be named.
+  Under an entry: **„Ucz się tego"** makes a revision of its cards and opens it in Reviews. An entry whose kinds have structure fields shows
+  the path from its root and the structure below it, then its „Wejścia z Biblioteki”.
+- **Dodaj** (the button above the entries) — a single entry of any own kind (and Pytanie) without anything configured, or a *sposób dodawania*: a
+  form that makes several connected entries at once, shown by what it makes („tworzy: Komentarz biblijny ·
+  Komentarz"), filled in rows; its graph is not shown here. Readers suggest instead.
+- **Rodzaje wpisów** (kinds, fields, references; the schema JSON), **Sposoby dodawania** (the forms for adding, §2.4), **Sposoby wyświetlania**
+  (views, §2.3: name, *co* and *jak*, a live result below; delete) — each configured on its own. None belongs to a kind: a form makes
+  entries of several kinds, several forms make the same kind, a view combines kinds through their references, and a kind needs neither.
+- **Wejścia z Biblioteki** (2026-10-25: documents `anchor` — a work, whole or in parts, → an entry in a view; the Library shows them as
+  buttons „W Wiedzy”, [WYWOD.md](WYWOD.md)).
+- The workspace menu groups Biblioteka, Skryptorium, Wiedza and Nauka under „Studium".
 - **Addresses.** `#/workspace/knowledge/<base>/wpisy[/<id>|/widok/<view>]`, `…/dodaj[/nowy/<kind>|/<form>]`,
-  `…/schematy/rodzaje|dodawanie|wyswietlanie[/<id>]`; `#/workspace/learn/<base>/nauka|sciezka|powtorki|przebiegi|sesje|postepy|karty|mapa`.
+  `…/schematy/rodzaje|dodawanie|wyswietlanie[/<id>]`; `#/workspace/learn/<base>/swiat|odcinki|arkusze|nauka|sciezka|powtorki|przebiegi|sesje|zawody|klasy|lekcje|postepy|nagrody|karty|grafiki|mapa|zajecia|przeglad|swiaty`.
   Old ones (`learn/<base>/wpisy`, `schemat`, `schemat/formularz/<id>`, `wpisy/dodaj/<id>`, `wpisy/nowy/<kind>`)
   are replaced by their new place (`cogitaTrail`), so links in texts, pages, notifications, MCP results and
-  bookmarks keep working. Settings stay in the part one opened them from.
+  bookmarks keep working. No address word changed with the menu.
 - **A tower's address is lasting** (2026-12-25, package 2 of the common goal): `#/workspace/learn/<base>/swiat/wieza/<id>`
   (with `/<view>` before `wieza` only for another world view than the base's own) opens the world at that tower with its
   box. The base is named by its UUID and the tower by its id, so the address stays valid while improved versions of the
@@ -1950,10 +1973,10 @@ does, not of the data (`cogita/parts.ts`):
   its page shows one button **„Ucz się”** (`cogita/learnHere/LearnHere.tsx`) with the name of the one next tower and
   how many of them are conquered — never a list. The rule (`learnHere/nextTower.ts` `pickTower`): of the given towers,
   in their order, the first one I have not conquered *now*; all conquered → the one that has faded most (the map's own
-  measure `guardianTone`; the same tone → the one whose level drops first; still the same → the first given); none of
+  measure `guardianTone`; the same tone → the one that falls first; still the same → the first given); none of
   them a tower → no button. „What the map already knows” is literally the map's model: `learnHere/towerStates.ts`
-  builds the same world (base world view, sub-world, loaded parts, paths for learning alone) and the same `ModelKeeper`
-  as `useWorldModel`, only without drawing and without regions (they do not change a tower). Computed, never stored.
+  builds the same world (base world view, sub-world, loaded parts, paths for learning alone) and asks the same model
+  (`worldmap/learnerTowers.ts`), only without drawing and without regions (they do not change a tower). Computed, never stored.
   From a page outside Cogita (`learnHere/learnHereLoad.ts` `nextTowerOf(base, entryIds, me)`, loaded after the page has
   painted): the bases of the entries (open stores, else `/library/where`), the base opened read only as links between
   worlds open it (`worlds.ts` `openWorld`: the list of readable bases once per tab, the store from this device's copy
@@ -2122,7 +2145,7 @@ ARCHITECTURE.md → Keys → AI access).
 ### Where it is used
 
 - **Workspace.**
-  - Two views on the same bases (2026-10-24, §14.1): **Wiedza** (`#/workspace/knowledge`: the bases — created here —, and in a base Wpisy, Dodaj, Schematy; under Więcej Ustawienia, Import i eksport, Do zrobienia, Propozycje and **Stare wpisy** while there are any; readers see Wpisy and Zaproponuj) and **Nauka** (`#/workspace/learn`: due now, sessions, offline practice; in a base Ucz się, Powtórki, Przebiegi, Sesje, Postępy; under Więcej Szablony kart, Mapa, Ustawienia; readers see Ucz się, Przebiegi, Sesje, Postępy, Mapa). Old addresses lead to the new ones.
+  - Two views on the same bases (2026-10-24): **Wiedza** (`#/workspace/knowledge`: the bases — created here) and **Nauka** (`#/workspace/learn`: due now, sessions, offline practice); inside a base one menu with the sides Learn and Write (2026-12-26, §14.1). Old addresses lead to the new ones.
   - **Ustawienia** holds the name (and deletion after typing it) and **Źródła**: add a library, a Scriptorium or another knowledge base from any area you read.
   - What comes from a source carries its name. It is read-only here, with a link to where it is changed.
   - The alert **Powtórka czeka** and a daily reminder.
@@ -2238,7 +2261,7 @@ Spec, design, decisions and the summary: [cogita-layers/](cogita-layers/SUMMARY.
 - **Doc kinds** `episode`, `worksheet`, `classsession`, `media` (JSON lists `episodes`, `worksheets`, `classSessions`,
   `media`); shared types and readers `layers/layers.ts`; base help after a wrong answer `layers/baseHelp.ts`;
   one rule set for import, `check_import` and world checks `layers/layerChecks.ts` (codes `layer.*`).
-- **Routes** (Nauka, under „Więcej” for writers): `…/learn/<base>/odcinki[/<id>[/edytuj]]` (episode player
+- **Routes** (Nauka → Opowieści, Laboratoria; class sessions under „Starsze”): `…/learn/<base>/odcinki[/<id>[/edytuj]]` (episode player
   `episode/`), `…/arkusze[/nowy | /<id>[/edytuj | /druk[/klucz]]]` (worksheet run, print, answer key `worksheet/`),
   `…/zajecia[/nowe | /<id>[/sam | /edytuj]]` (presenter, self-run, editor `classSession/`).
 - **Learner positions**: `episode:<id>` (heard items, asked groups, pending checkpoint queue derived from them) and
@@ -2262,17 +2285,31 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
   point, `worldmap/wmInput.ts` `flowsOf`, drops it for map lines, units, conquest, placement, lessons and the path checks.
   Narrative questions of that episode may be asked in it; known questions are not skipped there. Checkpoints `after: <step>`,
   links from the steps (`story/storyCore.ts`), „listen again” jumps to the latest walked step that linked the failed group.
-- **Player.** `episode/EpisodePlayer.tsx` mounts `FlowPlayer` with `story`; read and listen mode, speaker, image, video, music
+- **Player.** `episode/EpisodePlayer.tsx` mounts `FlowPlayer` with `story`; read and listen mode, image, video, music
   (ducked), karaoke (plain slide text only — a slide with markup shows as before), speed, −10 s, resume at step and second
   (`story/StoryStage.tsx`, `story/listenModel.ts`, `media/storyAudio.ts`). A video-only slide advances after the video in
   listen mode. Images are media (`media/MediaImage.tsx`, SVG cleaned by `media/svgClean.ts` before sealing).
+- **Nobody is named above a slide (2026-12-26).** The key `"speaker"` of a step is still read, kept and exported (`storyCore.ts`
+  `readStepMedia`), and shown nowhere: no line above the slide, no portrait, no name on the lock screen; the import does not ask for
+  the portrait. In a conversation the text says who speaks ("Anna: …"); one sync span per turn is enough. The `line` step of a dialogue
+  is something else and keeps its character.
+- **A place name can be tapped (2026-12-26).** `[[Kock|map:51.6417,22.4417]]` (latitude first, decimal point; optional `@12` = zoom and
+  words after it = the name on the map: `[[Kocku|map:51.6417,22.4417@12 Kock]]`) or `[[Kocku|map:@miejsca/kock]]` = an entry with a
+  `geo` field, shown under its title. Read by the one markup reader (LIBRARY.md), so it works on slides, in the text read along
+  with a recording (the spans see only the words), in podcasts, presentation pages, explanations and page texts. A tap opens
+  `ui/geo/PlaceLink.tsx` (a window with the lazily loaded map; ×, Escape, back or a tap beside it close it).
+  `ui/geo/placePause.ts` holds what sounds: media elements of the page, and the story's own sound through `onPlaceOpen`
+  (`StoryStage.tsx` counts it like a checkpoint lying over the story). Closing goes on at the same step and second, also with the rest
+  of the wait before a page turns — and stays silent when it was silent. No internet, or 8 s without a map: one line and "Back".
+  The import (`placeImport.ts`, also `check_import`) turns names of the document into ids and reports coordinates it cannot read, unknown
+  entries and entries without coordinates; it never refuses. A question's own map is not touched. Check: `app-place-link-check.mjs`.
 - **Questions in a story (2026-12-25).** One calm column everywhere, also in the world's wide full screen (whose two fixed halves
   are for tower runs: `worldmap.css` and `wmRunFit.ts` `RUN_FACE` leave `.cg-ep` out). The check after a story (`episode/CheckpointSheet.tsx`
   `AskRun`, `episode.css`): a header row (count · ↺ „Od początku" · „Zakończ"), then one card as wide as the story: the question
   left-aligned with the answers, answers as wide as the card, „Sprawdź"/„Dalej" at the start, verdict and help below, „Zobacz slajd"
   closing the card (`ContextQuestion` `tail`). Check `app-story-end-check.mjs` part 4 (five sizes, light/dark, four types, keyboard).
 - **Import.** JSON first, files optional (S15): media are declarations; files and VTTs are attached in the same import
-  (`CogitaJson.tsx`), later with the same JSON, or in a ZIP; a VTT is read into `sync` at import (`layersImport.ts` `withSyncFiles`).
+  (`importPage/MediaFiles.tsx`), later with the same JSON, or in a ZIP; a VTT is read into `sync` at import (`layersImport.ts` `withSyncFiles`).
 - **Checks** `story.*` (`layers/storyChecks.ts`, one rule set for import, `check_import`, world checks); segment episodes now
   report a declared medium without a file as `layer.mediaNoFile` (info). Check scripts `app-story-*-check.mjs`.
   Sample world: `frontend/scripts/fixtures/layers-sample.json`.
@@ -2290,6 +2327,9 @@ Spec, design, decisions and the summary: [cogita-workspaces/](cogita-workspaces/
   with only the missing reasons. **Submitted ≠ verified**: later tasks see only verified values (the key once the producing task is
   done), so mistakes do not cascade. Learner state = events in `chapters` of the position `worksheet:<id>`, written at every answer.
 - **Assessment** computed per question (first/best: independent, assisted, wrong), per task and by `weight`.
+- **Levels and doing it again** (2026-12-26): every finished task has a level (done / without help / without help and without mistakes),
+  the best counted try stays; it can be done again at any time, and counts when the repeat begins 24 h after the last counted try; a
+  laboratory has the level of its weakest task (`workspace/taskLevels.ts`, `worksheet/run/taskAgain.ts`; DECISIONS `WB-LEVEL-*`, `WB-AGAIN-1`).
 - **Learner UI** (`worksheet/run/*`, phone first): tabs Brief/Tasks/Resources/Methods/Notebook/Result, routes
   `arkusze/<id>[/zlecenie|zadania[/<task>]|materialy|metody|notatnik|wynik]`. **Editor** (`worksheet/editor/*`): tabs incl. Graph, live
   checks in the world-check words. **Print** (`worksheet/print/workspacePrint.ts`): old sheets unchanged, extended ones with brief,
@@ -2418,7 +2458,8 @@ full screen `ChooseStage.tsx`, CSS `choose.css`). As built (second version, same
 
 **Measured** (`gen600t`: 600 towers, 4 565 entries, 67 stories; headless Edge, 1440×1000): one frame of the whole world 3.4 ms, of a top tag (106 towers) 0.8 ms, of a subtag (25) 0.5 ms; with 6× CPU throttling (a phone) 29.7 / 9.3 / 3.3 ms. `sceneOf` 28.6 ms whole vs 2.3 ms for a top tag (Node). Switching a slice re-rasterizes the ground (~200 ms on a desktop); the island and trees are now one path per colour instead of one `fill` per disc.
 
-**Placement.** `scopeTowers` accepts tag ids (the towers below), so an `"explore"` step can have `"scope": ["@tag/…"]`.
+**Placement.** Gone since 2026-12-26: an old `"explore"` step (also with `"scope": ["@tag/…"]`) imports, stays in the file and is passed over
+in the player (`flow.ts` `RETIRED_STEPS`), also when a place was saved on it.
 
 **Import and MCP.** Circles in the tag network are an import warning (`landscapeImport.ts`). The AI snapshot carries `setup.tags` (`wmExport.ts` `tagsForAi`); MCP `get_knowledge_setup` returns it as section `tags` (documentation/MCP.md). Guide: `templates/cogita/weltkarte-AI.md` §5b; format `cogitaDataFormat.kinds.s07Tag`.
 
@@ -2429,9 +2470,54 @@ full screen `ChooseStage.tsx`, CSS `choose.css`). As built (second version, same
 **Levels.** Every new knowledge base starts with the recommended conquest levels — `RECOMMENDED_LEVELS` (`worldmap/wmRuns.ts`):
 2 levels, 75 % `any`, 90 % `one`, `openAt` 1 — written by `createLibrary` (kind `knowledge`) through `cogita/baseDefaults.ts`;
 existing bases keep theirs. `one` counts a card right at the first ask or at the one re-ask at the end of the run; `any`
-also later (up to `MAX_ASKS` = 4). Levels are never stored (`levelOf` from the runs and the setting now in force), so a change
-loses nothing the new rules grant: `worldmap/levelsChange.ts` says which old level carries which new one, in the import
-preview (a line + a warning) and in the settings card („Użyj zalecanych", `WorldLevels.tsx`).
+also later (up to `MAX_ASKS` = 4). Levels are never stored (since 2026-12-26 computed from knowness, below, with the setting now in
+force), so a change loses nothing the new rules grant: `worldmap/levelsChange.ts` says which old level carries which new one, in the
+import preview (a line + a warning) and in the settings card („Użyj zalecanych", `WorldLevels.tsx`).
+
+**Winning and keeping towers: knowness is the one measure** (2026-12-26, the owner; `worldmap/model/`: `evidence.ts` per question group,
+`towers.ts` per tower, `world.ts` the incremental state, `legacy.ts` the day of the change). Everything is computed from the stored
+answers; about a tower only moments are stored: a guardian gave way (`~gave.<run>.<tower>`), and the marks below.
+
+- **Known** = the knowness of a question group (§6: `knowness.ts`, with the learner's spacing) is at least 10 % (`FORGOTTEN`). It is
+  computed from the answers that **count**: every source but the tower's own explanation path, class votes and the preview. A wrong answer
+  is 0, a partly right one counts by its knowness. The answers on the own path move only the review clock (`GroupState.due`), so a group
+  can be due later on the map than its tower's circle says. A question answered through another one (`covers`, the same `fact`) is known,
+  too, but sinks twice as fast and never moves its review.
+- **Won** by itself, at any answer anywhere, as soon as enough groups are known **at once**: the world's level rules (75 % `any`, 90 % `one`).
+  A tower is won from the level that opens the next towers (`winLevelOf`: `openAt`; without it the last level; without levels the one rule
+  of `knownShare`) — won, "the next towers open" and "his guardian holds the banner" are one thing. All groups known at once, or a guardian
+  who gave way in the arena, give every level. The level reached stays until the tower falls. Up to the winning level `attempts` does not
+  count: enough groups known at once are enough (`wmRuns.ts` `rulesInForce`, what the words say, too); it counts for the levels above.
+- **Warns** (`warns`, from `warnsAt`): every group is below 30 %, or it would fall within 24 hours. The calm amber pulse on the map; "what
+  fades" in the next step, the situations and the repetitions is exactly these towers.
+- **Falls** (`fallsAt`) only when **every** group is below 10 %: one known group holds the tower. It then counts as not won everywhere
+  (`phase: 'fallen'`, `faded`) and is won again like any other. In numbers, with the default spacing: 100 % holds for one interval, 30 % for
+  12, 10 % for 111. All questions answered once, never again: it warns after three hours and falls after 27 h 45 min. **One** question
+  repeated right the next day holds it for about 333 days.
+- **A won tower is marked** (`marks.ts`, written only by the open map, `useWorldModel.ts`, everything in one write): `~gave.w<level>.<tower>` =
+  it was won at that moment. Whatever changes afterwards — a question added, moved, suspended or removed by the author, a late wrong answer
+  from another device — takes nothing away: it falls only when all the questions it now has are below 10 %. If none of them was known at the
+  mark, it stays won and warns until one has been known. `~gave.f.<tower>` ends the marks of a tower that has fallen. `~spacing.used` = the
+  spacing the towers were computed with: when it differs at the next opening, what was held under the old one is marked as held
+  (`~gave.k<level>-<moment>`) and falls at the earliest 24 hours later. A part of the world (the sub-world of a class) only adds marks, never
+  ends one. 600 marks are 57 kB sealed.
+- **Learned without an account, then taken along** (`learn.ts` `adoptLocal`): the values come too, merged as between two devices; only
+  the account's own day of the change stays as it is.
+- **The circle** (`TowerState.circle`): how many groups are firm (≥ 100 %), due (10–100 %), unknown (< 10 %); `toneOf`: the colour of the
+  guardian (ARENA.md §3).
+- **Everything else reads it**: regions, ranks, chapters, the next step, the people of the stories (`person.ts`: they ask what is below 10 %),
+  the arena (ARENA.md §2), the box in the Library (`learnHere`), the laboratories, placement and — new — the reviews outside the map
+  (`reviewScopeFor`; before, they counted stored runs of their own) through `worldmap/learnerTowers.ts`. `changesOf(world, before, after)`
+  names the towers an answer (or the time) has won, raised, lost or let warn.
+- **The day of the change.** The learner's first opening with this rule is kept as `~rules.measure` (the earliest of all devices stays; also
+  clients from before that day keep and merge it). Everything the older rules had won before that moment — also by a placement, a stored
+  run, a sample, a derived tower, and what had already faded — is won from that moment on (`legacy.ts` reads the older rules once more, only
+  for what is older than that day). A tower that would fall at once by the new rule warns first and falls at the earliest 24 hours later.
+  Questions won without an own answer get a knowness as if answered right then with the interval the older rule had granted (at least a
+  day, a placement credit from the day of the change on): they hold for 111 days. A placement credit given later counts the same way from its
+  moment.
+- Checks: `app-wm-measure-check` (state machine against a second plain reading, random answers, incremental = full, the day of the
+  change, 600 towers), `app-world-model-check`, `app-wm-challenge-check`.
 
 **Guide.** `templates/cogita/dobry-swiat-AI.md` = MCP `guide-good-world` (first guide; the MCP instructions name it); the
 stories, world map and schemes guides link it and follow it (tower ≈ 4–8 min, two-level example, explanation forms after an
@@ -2444,30 +2530,54 @@ error instead of three copies, review optional, hint ≤ 100 / label ≤ 32 — 
 
 **World check.** `cogita/worldChecks.ts` (pure) checks a base against `guide-good-world` and returns findings with a code,
 a weight (`must` / `should` / `info`), the entity, tower and path with lasting names, the step and a fix hint; it blocks
-nothing. Writers see it in Wiedza → „Do zrobienia" → „Kontrola świata" (`WorldChecksPanel.tsx`); AI assistants get the same
+nothing. Writers see it in Import → „Do zrobienia" → „Kontrola świata" (`WorldChecksPanel.tsx`); AI assistants get the same
 list from MCP `get_world_checks` (since 2026-12-06 computed in the writer's browser with the AI snapshot, `setup.worldChecks` in `aiSnapshot.ts`, and only filtered and paged by the server; the bundle `importCheck/server.ts` `recreatioWorldChecks` under Jint remains the fallback for small old snapshots).
 It reuses the map's model (towers from the `"style": "world"` view, lines and tickets from `linesOf`), the story path
 (`storyPath`: slides and questions in a row per part, help steps never count),
 the import preview's flow messages (`flowIssues`, now exported with the flow and step), `pathWarnings`, the slide,
 generator, drawing, landscape and cross-world lints, and the map's notes for authors (`map.*`). Its own codes:
-`question.flash` (must), `question.noExplanation` (a form without options and without "explanation"), `question.noExplainSlide` (a tower question without "explain"), `question.noCovers` (info, 2026-12-24: from 12 own questions on, none names "covers" — a challenge of the guardians asks every question), `path.wrongSameAsRight` (a question step whose `wrong` reaches the `right` step, without `onWrong`/`retry`), `path.helpRepeatsMain` (a remedial step showing a main-path slide of the same flow) — all should, 2026-12-06 — `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
+`question.flash` (must), `question.noExplanation` (a form without options and without "explanation"), `question.noExplainSlide` (a tower question without "explain"), `question.noCovers` (info, 2026-12-24: from 12 own questions on, none names "covers" — the arena asks every question), `path.wrongSameAsRight` (a question step whose `wrong` reaches the `right` step, without `onWrong`/`retry`), `path.helpRepeatsMain` (a remedial step showing a main-path slide of the same flow) — all should, 2026-12-06 — `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
 presentation stories, whose scenes it cannot see), `question.noTower`, `question.noFeedback`, `tower.noCore`,
-`tower.fewVote` (< 2 questions `one` with ≥ 4 options, every wrong one tagged), `tower.longConquest` (a conquest run asks > 12 units — groups or ungrouped questions), `tower.longestCorrect` (> 30 % of ≥ 4
+`tower.longConquest` (a conquest run asks > 12 units — groups or ungrouped questions), `tower.longestCorrect` (> 30 % of ≥ 4
 `one` questions), `slide.long` (> 130 words of `blocks`/`markup`; info since 2026-12-06 — story slides may be longer; `tower.positions` was removed: the app shuffles the options),
-`path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2),
-`path.roads` (2026-12-20: 2–3 roads to one tower info, more should; help ways never count), `path.repeatsAtEnd` (2026-12-20: a `review`
+`path.severalTowers` (per branch), `path.slidesInRow` (> 5) and `path.questionsInRow` (> 2) — both info and only hints at the rhythm since
+2026-12-26: their words name no number to keep, the thresholds are in the code; `path.roads` (every choice of a path info, more than 3 options should),
+`path.emptyChoice` (should, 2026-12-26: a `choice` or `chapters` step with one possibility or none), `path.repeatsAtEnd` (2026-12-20: a `review`
 step, or a question / another one of its group that the path already asked, at its end), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),
 `fork.labelLong` / `fork.hintLong` (the preview's own sentences about them are dropped), `mistakeTag.noHelp` (no
 `byTag`/`wrong:<tag>` in the path that asks it; since 2026-12-10 only for questions of the main teaching line —
 `teachingSteps` in `worldChecks.ts`: not remedial steps, not the opening try reached before any non-remedial slide;
 since 2026-12-20 the last questions of a path count too — they belong to its last portion; a flow without slides counts every question), `mistakeTag.nearDuplicate` / `mistakeTag.usedOnce`, `tag.usedOnce` /
 `tag.nearDuplicate` (map tags), `levels.standard` (info, compared with `RECOMMENDED_LEVELS`), `feedback.open`.
+**2026-12-26 (the new guide).**
+- `question.centre` (should, `questionCentre.ts`): the right option of a `one` question is the centre of variations of itself. Parts are
+  words, names (words with a capital side by side are one part) and numbers with their unit; where every option is one quantity, its
+  digits, power of ten, sign and unit (whole numbers below 100 count as a whole). Parts in every option fall out. It speaks only when the right
+  option has two or more shared parts, every wrong one has fewer, at least two wrong ones keep one part and change another, and at most one part
+  of the right one is its own — so full grids, "A and B / only A / only B", ranges cut in three, prose and formulas stay silent. `many` is left out:
+  several right options share parts naturally; what gives them away is `tower.sameCount`.
+- `tower.sameCount` (info): from 4 `many` questions of a tower on, 80 % of them have the same number of right options (none counts as a
+  number; questions with `show` are left out).
+- `question.foreignFields` (should): a field that belongs only to other forms (`QUESTION_TYPES`) still carries something; the fix writes the
+  `null`s for the next import. A `drawing`, unknown fields, empty values and switches that are off do not count; `flash` is not looked at.
+- `region.noQuestion` (info, `regionsWithoutQuestion` in `worldmap/regions/rgChecks.ts`): regions of `mapHints` at any depth without
+  `"question"` whose first story (the chapter's, the hub rule of `rgHubs.ts`) has none either; one finding with the list.
+- `explore.retired` (info): flows that still have the step of the old placement test; the fix points to the arena. Like `paths.retired`.
+- `laboratory.noCheck` (should) was `fortress.noCheck`: a task is checked by a question with a right answer or by a goal / check / criteria on the
+  bench; no question group is needed (a missing one is the info `layer.boundNoGroup`). `AiMcp.WorldChecks.cs` `CodeNow` reads the old name in old
+  snapshots and in the `code` filter as the new one. `workspace.benchNoAlone` is gone: no rule asks for a task done alone.
+- **Lessons are free:** a flow with `"use": "lesson"` meets no `path.*` rule, no `line.ticket` and no `mistakeTag.noHelp` (help it gives still
+  counts); a tower only a lesson leads to is `question.noPath`.
+- A `many` question with `"correct": []` has a right answer ("None of these", `noneRight`); a bound one without a group stays a vote.
+- A question with `show` makes a card per statement or pair (`<question>:<variant>`); the check reads them all as that question.
+
 `map.unreachableSteps` (2026-12-10) means no way at all from the start over any exit (choice options, wrong/wrong:<tag>, partial,
 retry, the steps `onWrong`/`retry` expand to, and through the help) — not "off the drawn line". The import preview names an
 entry it brings by its new text (`flowIssues` label), and checks an `explore` step's `targetLevels` against the
 `levelsSetup` of the settings in the same document (otherwise the levels the base defines).
 Check: `scripts/app-world-checks-check.mjs` (a world built to fire every code; the server bundle finds the same; section 4:
-the Fizyka shape gives no false `mistakeTag.noHelp` / `map.unreachableSteps` / levels / stale prompts).
+the Fizyka shape gives no false `mistakeTag.noHelp` / `map.unreachableSteps` / levels / stale prompts; section 6: the rules of 2026-12-26,
+with good and bad options for `question.centre`).
 
 **Feedback resolved by the import (I6).** A course document may carry `"feedback": [{"id", "state": "done", "note"}]`
 (`feedbackImport.ts`, called from `planImport`): each known item becomes a change of its `feedback` document (state,
@@ -2499,9 +2609,27 @@ A lesson is a story played together — no parallel structure. Code: `cogita/les
 - **Class ↔ world (B8):** the class's tools have the course's „Bazy" tool (students = the class's `students` role).
 - Checks: `scripts/app-lesson-check.mjs` (30), `Api.Tests` CogitaChecks (kinds); LocalDB drive: session scratchpad `b/drive.mjs` (38).
 
+### The teacher's desk (2026-12-26)
+
+The lesson is led with one thumb: on a phone (under 900 px) or with `?desk` in the address, `Sessions.tsx` shows `lesson/desk/LessonDesk.tsx` instead of the wide layout (`LessonHost.tsx`; each has a way to the other).
+Both stand on the same engine, `lesson/useLessonEngine.tsx` (the hidden player that walks the story, the open vote, jump, back, leave out, stop, go on). From top to bottom: two live pictures — the big screen and a pupil's
+device, the real views fed from the stream —, the vote with its bars, the notes for the teacher, all steps (✓ done, ● now, ○ to come, – left out; the ways of a choice under it, the one taken is open), and below Back · Map · Next.
+
+- **A lesson with a class** (`lesson/startClassLesson.ts`) is the class's running follow session whose `config` also carries `parts`: the pupils' devices open by themselves, the map of the world is one tap away. No new kind of session.
+- **Left out** (`config.skipped`, "flow:step"): the lesson walks past the step, a question counts as answered right for the way on. A choice cannot be left out.
+- **Stop here** = `paused`; go on = running, at the last step of the stream, on any device. A jump back to a step whose vote is closed shows its result; "Vote again" opens a new round.
+- **Back** goes to the step the class came from, not to the one before in the story.
+- **Letters**: the question carries the `order` of its options; a device with the code alone answers with `letter: true`, and who counts turns it into the option (`lesson/letters.ts`).
+
+**Notes for the teacher**: the key `"teacher"` in the `config` of a step, and at the top of a flow for the whole lesson (`lesson/teacherNotes.ts`; a text, or `say`, `expect`, `misconceptions` [{`when`, `meet`}], `background`, `sources`).
+Shown on the desk and in the author's editor (`NotesEditor.tsx`), nowhere else: not in the stream, not on the big screen, not on a pupil's device, a public page, in the search or a print for pupils. They are hidden, not sealed apart: whoever
+reads the base has its key, so nothing personal and no secret belongs into them. Whoever writes a graph out for others calls `withoutNotes`; a new file that reads the notes must be named in the check.
+
+Checks: `app-lesson-desk-check.mjs` (order, letters, config, and a whole lesson led at 390×844 in a real browser), `app-teacher-notes-check.mjs` (format, round trip, and a marker word through every way out).
+
 ### A class from a base, joined by QR code (2026-11-22)
 
-Whoever can let people into a base's area (or has a public base) makes a class for the base: Nauka → „Klasy" → „Nowa klasa" (since
+Whoever can let people into a base's area (or has a public base) makes a class for the base: Nauka → „Klasy" (teacher mode) → „Nowa klasa" (since
 2026-12-25 the class blueprint of People & Groups, see „A class is a group" below) → the QR code opens, full screen for the projector,
 with a live count of who joined. No new structure — `cogita/classes/`:
 
@@ -2533,7 +2661,7 @@ with a live count of who joined. No new structure — `cogita/classes/`:
   renewing the code (new link first, then the old revoked), deletion and the answers' class use it; sessions, lessons, contests,
   `learn_batch`/`learn_due` are unchanged.
 - **Every teacher sees the progress:** `Progress.tsx` opens the intake through any envelope (`openIntakePrivate`), so whoever got
-  the teachers position (its link or „add to this role") sees the pupils in Nauka → „Postępy" of the base. The „Klasy" console itself
+  the teachers position (its link or „add to this role") sees the pupils in Klasy → „Postępy" of the base. The „Klasy" console itself
   stays for who writes the base; a co-teacher cannot show or renew the code (the link is held by its maker's person).
 - **Old classes** keep their data and work as before (no group document → `students` key; listed, joinable, progress shown, never
   offered for attaching). Checks: `scripts/app-class-group-check.mjs` (23); LocalDB rehearsal of „done when" (blueprint class →
@@ -2559,7 +2687,7 @@ with a live count of who joined. No new structure — `cogita/classes/`:
 
 ### A session for a class (2026-12-06)
 
-Nauka → „Sesje" → new session → „Dla klasy" (my classes of this base; also from the class card, tab Lekcje → „Nowa sesja dla klasy",
+Nauka → „Na żywo" → „Sesje" → new session → „Dla klasy" (my classes of this base; also from the class card, tab Lekcje → „Nowa sesja dla klasy",
 `…/sesje/klasa/<class>`). No new structure: the session (live, async, story) is created IN THE CLASS AREA, without code and link by
 default (both stay optional for others).
 
@@ -2892,7 +3020,7 @@ Host wall endpoints MUST allow a control mode, an analytics mode and a presentat
 ### Przegląd — the teacher goes through the content (2026-11-24)
 
 `cogita/explore/` — `exploreModel.ts` (pure) and `Explore.tsx`; one implementation in the class console (tab „Przegląd", limited to the
-class sub-world, switchable to the whole base) and in Nauka → Więcej → „Przegląd" (`…/przeglad`).
+class sub-world, switchable to the whole base) and in Import → „Przejrzyj" (`…/przeglad`).
 
 - **Stream**: towers in world order (tag roots as groups), per tower its paths with their steps in story order (`storyPath`, each branch
   once), help steps after them (marked „pomoc"), then what hangs at the tower outside paths; selections: everything, group, tower, path,

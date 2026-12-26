@@ -19,7 +19,7 @@
     "scene": "Presentation scene",
     "end": "End",
     "return": "Return",
-    "explore": "Placement"
+    "explore": "Former placement test"
   },
   "stepSays": {
     "show": "Shows an entry or a statement (\"of\"), or a file (\"media\"); \"title\" — the screen heading.",
@@ -41,7 +41,7 @@
     "scene": "A presentation scene (\"page\" — the page address, \"scene\" — the scene key, \"title\"); exit \"next\", with a question on the scene \"right\" and \"wrong\", buttons \"b0\", \"b1\", … (\"buttons\": [{\"exit\", \"label\", \"target\"}]).",
     "end": "End of the flow.",
     "return": "Returns from an inner flow to the place it entered from.",
-    "explore": "Checks with real questions which towers of a scope the learner already masters and moves on to what builds on them (adaptive or up to a target level)."
+    "explore": "An old step: the app passes over it and goes on. Whoever already knows something conquers its towers in the arena."
   },
   "look": {
     "reading": "Reading",
@@ -71,7 +71,7 @@
     "chapter": "chapter {n}",
     "allDone": "all finished",
     "next": "next",
-    "explored": "after the placement",
+    "explored": "next",
     "partial": "partly",
     "rightOnRetry": "right on retry",
     "wrongTag": "wrong: {tag}",

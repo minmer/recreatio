@@ -13,6 +13,7 @@
  *                                                            ein „Prüfen“ auf der Werkbank erreichte: alle Abschriften vereinigt, nie schwächer
  *                ws:d|<aufgabe>                              erledigt — wie `visited`, aber vereinigt (`visited` nimmt beim Zusammenführen
  *                                                            die jüngere Stelle; zwei Geräte ohne Netz verlören sonst eine Aufgabe)
+ *                ws:l|… und ws:e|…                           (2026-12-26) die Stufe eines Versuchs und was darin geschah: `taskLevels.ts`
  * </code>
  * EINGEREICHT ≠ GEPRÜFT: eine Eingabe steht nur im Heft (mit ihrer Bewertung); weiter gegeben wird der geprüfte Wert — der Schlüssel,
  * oder bei `verify: "own"` die eigene Antwort, wenn sie richtig war. Ein Fehler in Aufgabe 1 läuft so nie in Aufgabe 2 weiter.
@@ -24,6 +25,7 @@ import type { FlowPosition } from '../learn';
 import { DELIVERABLE, readFindingValue, type Finding, type FindingValue } from './workspace';
 import { findingReady, resolveNeed, taskAvailability, type Availability } from './workspaceGraph';
 import { askedItems, planOf, type WorkspacePlan } from './workspacePlan';
+import { levelEvent, levelOfTry, tryEvidence } from './taskLevels';
 
 /** Die Stelle eines Arbeitsraums beim Lernenden — dieselbe wie `worksheet/worksheetModel.ts` `WORKSHEET_POSITION`. */
 export const WORKSPACE_POSITION = (id: string): string => `worksheet:${id}`;
@@ -193,7 +195,11 @@ export function nextPosition(plan: WorkspacePlan, had: FlowPosition | undefined,
   const open = required.filter((id) => !doneSet.has(id));
   const next = open.find((id) => avail.get(id)?.state === 'available') ?? open[0] ?? change.finished ?? had?.step ?? required[0] ?? '';
   /* Ein alter Arkusz ohne eigene Ereignisse bekommt keine (seine Stelle bleibt genau die von `positionAfter`). */
-  const events = [...new Set([...(change.events ?? []), ...(change.finished !== undefined && (plan.ws.extended || (change.events?.length ?? 0) > 0) ? [doneEvent(change.finished)] : [])])];
+  const noted = change.finished !== undefined && (plan.ws.extended || (change.events?.length ?? 0) > 0);
+  /* 2026-12-26 — the first time a task is done is its first counted try: its level is kept with it (`taskLevels.ts`). */
+  const first = noted && change.finished !== DELIVERABLE && !known.has(change.finished!)
+    ? [levelEvent(change.finished!, change.now, levelOfTry(tryEvidence({ chapters: [...(had?.chapters ?? []), ...(change.events ?? [])] }, change.finished!)))] : [];
+  const events = [...new Set([...(change.events ?? []), ...(noted ? [doneEvent(change.finished!)] : []), ...first])];
   return {
     flow: WORKSPACE_POSITION(plan.ws.id), step: next, visited, at: change.now, ...(done ? { done: true } : {}), ...(change.ref === undefined ? {} : { ref: change.ref }),
     ...(events.length === 0 ? {} : { chapters: events })

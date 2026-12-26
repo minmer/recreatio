@@ -20,6 +20,7 @@
  */
 
 import { parseMarkup, type Block, type Inline } from '../../library/libraryMarkup';
+import { readPlaceTarget, splitPlace, type PlaceTarget } from '../../library/placeLink';
 import type { GraphNode } from '../graph';
 import { isInteractionStep, longFileSpans, musicAfter, readStepMedia, shownSlideOf, type StepMedia } from './storyCore';
 import { matchSync, spanAt, spansWithin, type SyncSpan } from './sync';
@@ -258,12 +259,13 @@ export function isPlainMarkup(text: string): boolean {
   try { return parseMarkup(text).every(plainBlock); } catch { return false; }
 }
 
-const emphasisInline = (i: Inline): boolean => i.t === 'text' || i.t === 'br' || ((i.t === 'b' || i.t === 'i') && i.c.every(emphasisInline));
+const emphasisInline = (i: Inline): boolean => i.t === 'text' || i.t === 'br' || ((i.t === 'b' || i.t === 'i' || i.t === 'place') && i.c.every(emphasisInline));
 const emphasisBlock = (b: Block): boolean => b.t === 'p' && b.c.every(emphasisInline);
 
 /**
  * 2026-12-23 (Eigentümer) — KANN DAS MITLESEN DIESEN TEXT TREU ZEIGEN? Wie `isPlainMarkup`, dazu **fett** und *kursiv* (auch
  * verschachtelt): die zeigt das Mitlesen mit (`emphasisOf`). So lesen Gesprächsfolien mit, deren Absätze mit „**Maja:**" beginnen.
+ * 2026-12-26 — auch ein Ort (`[[Kock|map:…]]`): sein Name bleibt beim Mitlesen antippbar.
  * Alles andere (TeX, Link, Verweis, Fussnote, Farbe, Überschrift, Liste, Zitat, Zaun, Tabelle …) → `false`: die Folie bleibt wie bisher.
  */
 export function isKaraokeMarkup(text: string): boolean {
@@ -280,14 +282,29 @@ const wordChar = (c: string | undefined): boolean => c !== undefined && /[\p{L}\
 /**
  * FETT UND KURSIV JE ZEICHEN — nach denselben Regeln wie der Leser `parseMarkup` (`**…**` fett, `*…*` und `_…_` kursiv, `_` nicht mitten
  * im Wort, ein schliessendes Zeichen nie nach einem Leerzeichen), je Absatz (eine Auszeichnung reicht nie über eine Leerzeile).
- * Ein Zeichen ohne Partner bleibt Text, wie im Leser.
+ * Ein Zeichen ohne Partner bleibt Text, wie im Leser. 2026-12-26: von einem Ort `[[Kock|map:…]]` bleiben die Worte; `places` bekommt, wo sie
+ * stehen und wohin sie führen.
  */
-export function emphasisOf(text: string): number[] {
+export function emphasisOf(text: string, places?: PlaceStretch[]): number[] {
   const out: number[] = new Array<number>(text.length).fill(0);
   const scan = (from: number, to: number, flags: number): void => {
     let i = from;
     while (i < to) {
       const c = text[i];
+      if (c === '[' && text[i + 1] === '[') {
+        const end = text.indexOf(']]', i + 2);
+        const p = end < 0 || end + 2 > to ? null : splitPlace(text.slice(i + 2, end));
+        if (p !== null) {
+          const target = readPlaceTarget(p.raw);
+          const words = i + 2 + p.words.length;
+          out[i] = out[i + 1] = HIDDEN;
+          scan(i + 2, words, flags);
+          for (let k = words; k < end + 2; k += 1) out[k] = HIDDEN;
+          if (typeof target !== 'string') places?.push({ from: i + 2, to: words, target });
+          i = end + 2;
+          continue;
+        }
+      }
       if (c === '*' && text[i + 1] === '*') {
         const end = text.indexOf('**', i + 2);
         if (end > i + 2 && end + 2 <= to) {
@@ -323,28 +340,45 @@ export function emphasisOf(text: string): number[] {
   return out;
 }
 
+/** 2026-12-26 — the words of a place in the text and where they lead. */
+export interface PlaceStretch {
+  readonly from: number;
+  readonly to: number;
+  readonly target: PlaceTarget;
+}
+
 /** Ein Lauf gleich ausgezeichneter Zeichen eines Stücks (die Zeichen der Auszeichnung selbst fehlen). */
 export interface EmphasisRun {
   readonly text: string;
   readonly bold: boolean;
   readonly italic: boolean;
+  /** 2026-12-26 — the run stands in the name of a place: its number in the text, its target, its whole name. */
+  readonly place?: { readonly n: number; readonly target: PlaceTarget; readonly words: string };
 }
 
 /** Die Läufe jedes Stücks (`pieces` in der Reihenfolge des Textes, wie `karaokePieces` sie gibt). */
 export function piecesRuns(pieces: readonly KaraokePiece[]): EmphasisRun[][] {
   const whole = pieces.map((p) => p.text).join('');
-  const marks = emphasisOf(whole);
+  const places: PlaceStretch[] = [];
+  const marks = emphasisOf(whole, places);
+  const placeAt = (k: number): number => places.findIndex((p) => k >= p.from && k < p.to);
+  const wordsOf = (p: PlaceStretch): string => { let s = ''; for (let k = p.from; k < p.to; k += 1) if (marks[k] !== HIDDEN) s += whole[k]; return s.trim(); };
   const out: EmphasisRun[][] = [];
   let at = 0;
   for (const p of pieces) {
     const runs: EmphasisRun[] = [];
     let buf = '';
     let flag = -1;
-    const flush = () => { if (buf !== '') runs.push({ text: buf, bold: (flag & BOLD) !== 0, italic: (flag & ITALIC) !== 0 }); buf = ''; };
+    let place = -1;
+    const flush = () => {
+      if (buf !== '') runs.push({ text: buf, bold: (flag & BOLD) !== 0, italic: (flag & ITALIC) !== 0, ...(place < 0 ? {} : { place: { n: place, target: places[place]!.target, words: wordsOf(places[place]!) } }) });
+      buf = '';
+    };
     for (let k = 0; k < p.text.length; k += 1) {
       const f = marks[at + k]!;
       if (f === HIDDEN) continue;
-      if (f !== flag) { flush(); flag = f; }
+      const on = places.length === 0 ? -1 : placeAt(at + k);
+      if (f !== flag || on !== place) { flush(); flag = f; place = on; }
       buf += p.text[k];
     }
     flush();

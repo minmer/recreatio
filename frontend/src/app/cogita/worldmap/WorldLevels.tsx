@@ -112,7 +112,7 @@ export function AreaWorldSettings({ lib, busy, onSave }: { lib: CogitaLibrary; b
   /* Ein Lernender ohne Durchgänge (alle bestehenden): jede Karte eines Ortes verlässt die Wiederholungen, bis er erobert. */
   /* Step 3 · 2 — nur Karten, deren Ort eine Weltkarte der Baza zeigt; ohne Weltkarte wirken Stufen nicht auf Wiederholungen. */
   const reviewWorld = useMemo(() => (cards === null ? null : reviewWorldOf(lib, cards)), [cards, lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  const leaving = useMemo(() => (cards === null ? null : leavingReviews(reviewWorld, cards.map((c) => c.key), [], draft)), [cards, draft, reviewWorld]);
+  const leaving = useMemo(() => (cards === null ? null : leavingReviews(reviewWorld, cards.map((c) => c.key), draft)), [cards, draft, reviewWorld]);
   const changed = JSON.stringify(levelsSetupDoc(draft)) !== areaKey;
   /* 2026-11-22 (guide-good-world §1.3, I7) — dieselben Worte wie im Import: was eine andere Einstellung für die Lernenden heisst. */
   const changeSaid = useMemo(() => { const c = levelsChange(area, draft); return c === null ? null : levelsChangeWords(c, t); }, [area, draft, t]);

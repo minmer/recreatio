@@ -34,7 +34,7 @@
 import { t } from '../../core/i18n';
 import { isObject, trimmed as str } from '../../core/jsonKit';
 import { DOC_LABEL, isBaseKind, type DocKind } from '../kinds';
-import { choicesOf, rawList } from '../questionTypes';
+import { choicesOf, noneRight, rawList } from '../questionTypes';
 import type { CogitaLibrary } from '../store';
 import {
   isBoundScope, ownerKindOf, readClassSession, readEpisode, readMediaDoc, readOwner, readScope, readWorksheet, timeText,
@@ -55,6 +55,7 @@ import { readFlow, resolveFlow, type Flow } from '../flow';
 import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
 import type { Dependency } from '../knowness';
 import { labelOf, type KindDef } from '../schema';
+import { isCross } from '../worlds/outerRefs';
 
 export type LayerWeight = 'must' | 'should' | 'info';
 /** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
@@ -173,7 +174,8 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     groups.set(group, g);
   }
   const lasting = (id: string, data: Data | undefined, marks?: Data): string => {
-    const r = str(marks?._ref) || str(data?._ref);
+    /* 2026-12-26 — an entry of the base keeps its lasting name beside its fields (`nameIn`, json.ts): a finding names it so, not by its id. */
+    const r = str(marks?._ref) || str(data?._ref) || (lib.isOwn(id) ? str(lib.entry(id)?.data._ref) : '');
     return `@${r === '' ? id : r}`;
   };
   /* Arten und Einträge aus diesem Zapis kennt `lib.look` noch nicht: ihre Namen, Felder („prerequisite") und Beschriftungen aus dem Plan. */
@@ -210,10 +212,12 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
   const kit = (name: string) => lib.kit(name);
   const put = planWithKits(plan?.docs, kit);
   const graphic = planGraphicLookup(plan?.docs, (ref) => lib.namedGraphic(ref, false), kit);
+  /* 2026-12-26 — an addition points at things of its home: they are there, though not learned here (`CogitaLibrary.isLent`). */
+  const found = (id: string): Row | undefined => entities.get(id) ?? (lib.isLent(id) ? lib.entity(id) : undefined);
   return {
     teach,
     built: (data) => questionWithKits(resolveQuestionGraphic(data, graphic), put),
-    entity: (id) => entities.get(id),
+    entity: found,
     questions,
     question: (id) => byQuestion.get(id),
     groups,
@@ -222,7 +226,7 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     ownerKind: (id) => OWNER_KINDS.find((k) => docs.get(k)!.has(id)),
     own: (id) => !gone.has(id) && (planned.has(id) || plannedDocs.has(id) || lib.isOwn(id)),
     ref: (id) => {
-      const e = entities.get(id);
+      const e = found(id);
       return { id, name: lasting(id, e?.data, planned.get(id)?.marks), label: e === undefined ? id : entityLabel(e) };
     },
     docRef: (kind, id) => {
@@ -236,12 +240,13 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
 
 /**
  * Hat die Frage eine richtige Antwort, die die App bewertet? Eine Wahl ohne "correct" (Abstimmung, Vorhersage) und eine Karteikarte
- * nicht — ihre Antworten zählen nie für eine Gruppe (SPEC §2.4).
+ * nicht — ihre Antworten zählen nie für eine Gruppe (SPEC §2.4). 2026-12-26 — „Kilka z kilku" mit `"correct": []` hat eine: „Nichts
+ * davon" (`noneRight`).
  */
 export function hasCorrectAnswer(d: Data): boolean {
   const form = str(d.form) || 'text';
   if (form === 'flash') return false;
-  if (form === 'one' || form === 'many') return choicesOf(d).correct.length > 0;
+  if (form === 'one' || form === 'many') return choicesOf(d).correct.length > 0 || noneRight(d);
   if (form === 'text' || form === 'number' || form === 'date') return rawList(d.answers).length > 0 || d.params !== undefined || d.generate !== undefined;
   return true;
 }
@@ -382,6 +387,8 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       add('layer.ownerMismatch', 'must', t('worldChecks.layer.ownerMismatch.message', { name, scope: q.scope, owner: docTitle(ownerKind, q.owner!), want: DOC_LABEL[ownerKindOf(q.scope)] }), [q.id, q.owner!, ...groupIds], me);
     }
     if (!hasCorrectAnswer(q.data)) continue;
+    /* 2026-12-26 — a vote written before that day may carry `"correct": []`: without a group it stays a vote, nothing blocks its file. */
+    if (q.group === undefined && noneRight(q.data)) continue;
     /*
       2026-12-23 (WORKSHEET S9, order §9.3) — A QUESTION OF A LABORATORY (bound to a worksheet) may be linked with nothing or with a group
       that has no normal question: then it counts only in its laboratory, or its group cannot be reviewed outside. Said as a note (same
@@ -425,8 +432,10 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
   }
 
   /* -- Gemeinsam: Verweise und Fragen eines Dokuments ------------------------------------------------------------------------- */
+  /* 2026-12-26 — a tower of another world ("@@…") may stand here: as a need it binds (`worlds/outerRefs.ts`), after a cut it stands wherever it stood
+     (`worlds/cut/plan.ts`). Whether it exists there, `worlds/outerChecks.ts` says. */
   const goneLinks = (l: Links, into: string[]) => {
-    for (const x of l.towers) if (state.entity(x) === undefined) into.push(what('tower', x));
+    for (const x of l.towers) if (state.entity(x) === undefined && !isCross(x)) into.push(what('tower', x));
     for (const g of l.groups) if (!state.groups.has(g)) into.push(what('group', quoted(g)));
     for (const s of l.slides) if (state.entity(s) === undefined) into.push(what('slide', s));
   };
@@ -473,7 +482,7 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     const doc = docTitle('episode', d.id);
     const gone: string[] = [];
     const foreign: string[] = [];
-    for (const x of [...ep.towers, ...(ep.needs ?? []), ...(ep.introduces ?? [])]) if (state.entity(x) === undefined) gone.push(what('tower', x));
+    for (const x of [...ep.towers, ...(ep.needs ?? []), ...(ep.introduces ?? [])]) if (state.entity(x) === undefined && !isCross(x)) gone.push(what('tower', x));
     /*
       2026-12-13 (Geschichten) — ein Odcinek, der einen Ablauf spielt: seine Haltepunkte stehen nach Schritten, seine Medien an den Schritten.
       Hier nur, was für jeden Odcinek gilt (Türme, gestellte Fragen, Stand beim Verfassen); den Rest prüfen die Prüfungen der Geschichten.
@@ -642,7 +651,7 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));
     }
 
-    /* 2026-12-23 (WORKSHEET §9) — the rules of a bench (`benchProblems`): the task done alone, what a task lays out, a gate, what is recommended before. */
+    /* 2026-12-23 (WORKSHEET §9) — the rules of a bench (`benchProblems`): what a task lays out, a gate, what is recommended before. */
     const sheets = materialLookupFrom(() => state.docs('worksheet'));
     for (const p of benchProblems(ws, (ref) => sheets(ref) !== null)) {
       const short = p.code.slice('workspace.'.length);

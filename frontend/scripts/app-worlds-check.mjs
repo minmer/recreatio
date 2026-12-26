@@ -2,7 +2,8 @@
  * 2026-11-05 (Prompt 24) — VERWEISE ZWISCHEN BAZY WIEDZY („Inne światy", `cogita/worlds.ts`, `cogita/worldsImport.ts`):
  *
  *   1. Die Form "@@name:@bleibender/name" (oder "@@name:kennung"): lesen, schreiben, in Daten und im Zapis finden, ersetzen.
- *   2. Namen von Bazy: aus dem Titel, in den Ustawienia ("handle", "worlds"), ohne Doppel; Felder "external" ohne Voraussetzung.
+ *   2. Namen von Bazy: aus dem Titel, in den Ustawienia ("handle", "worlds"), ohne Doppel; Felder "external": nie Aufbau, und "prerequisite"
+ *      geht vor (2026-12-26: es bindet dann über die Grenze; Näheres in app-worlds-refs-check).
  *   3. Der Zapis: [[Wort|@@historia:@a/b]] ist EIN Verweis mit dem ganzen Zeichen.
  *   4. Ein Abstecher in eine andere Baza: immer freiwillig, nie „gibt es nicht", nie ein Kreis.
  *   5. Import: nimmt "@@…" überall an (nichts blockiert), Hinweis bei einem Feld ohne "external"; Export: dieselbe Form.
@@ -82,7 +83,7 @@ const st = W.readSettings({ handle: ' @Fizyka ', worlds: [{ id: 'B', handle: 'Hi
 check('2 readSettings handle and worlds (lower case, no doubles, no bad ones)', [st.handle, st.worlds], ['fizyka', [{ id: 'B', handle: 'historia', name: 'Historia' }]]);
 check('2 readSettings without', [W.readSettings({}).handle, W.readSettings({}).worlds], [undefined, []]);
 const f = W.readField({ key: 'inne', label: 'W innych światach', type: 'ref', multi: true, external: true, prerequisite: 'up', structure: 'up' });
-check('2 external ref field: never a prerequisite or structure', [f.external, f.prerequisite, f.structure], [true, undefined, undefined]);
+check('2 external ref field: never a structure; "prerequisite" stays and binds', [f.external, f.prerequisite, f.structure], [true, 'up', undefined]);
 check('2 external only on ref', W.readField({ key: 'a', label: 'A', type: 'line', external: true }).external, undefined);
 check('2 kindDoc keeps external', W.kindDoc({ id: 'k', name: 'K', label: '{a}', fields: [f] }).fields[0].external, true);
 
@@ -139,9 +140,9 @@ check('5 both bases import (nothing blocks @@)', ['error' in H ? H.error : 'ok',
 const pl = P.lib;
 const newton = pl.byImportRef('fizyka/newton', 'entity');
 check('5 cross values stored as written', [newton.data.swiaty, newton.data.wymaga], [['@@historia:@historia/rewolucja-1688', '@@historia:@historia/f/rewolucja'], ['@@historia:@historia/newton']]);
-check('5 warning: @@ in a field without "external"', P.warnings.filter((w) => w.includes('"external": true')).map((w) => w.split(' „@@')[0]), ['Wpis „Prawa Newtona”, pole „Najpierw”: odwołanie do innego świata']);
+check('5 warning: @@ in a field with "prerequisite" binds, one line per world', P.warnings.filter((w) => w.includes('"external": true')).map((w) => w.split(' — ')[0]), ['„@@historia”: 1 odwołanie wiąże (np. Wpis „Prawa Newtona”, pole „Najpierw”: @@historia:@historia/newton)']);
 check('5 no "prowadzi donikąd" for @@', P.warnings.filter((w) => w.includes('@@') && w.includes('donikąd')), []);
-check('5 a cross value is never a prerequisite', pl.prerequisites().needs.get(newton.id) ?? [], []);
+check('5 a cross value is never a prerequisite INSIDE this world', pl.prerequisites().needs.get(newton.id) ?? [], []);
 check('5 settings handle and worlds after import', [pl.settings().handle, pl.settings().worlds], ['fizyka', [{ id: 'baza-historia', handle: 'historia', name: 'Historia' }]]);
 const ex = W.exportCourse(pl, 'Fizyka');
 const exN = ex.entities.find((e) => e.ref === '@fizyka/newton');
@@ -159,8 +160,8 @@ check('6 resolveCross flow with its unit', (({ kind, title, summary }) => [kind,
 check('6 resolveCross missing', W.resolveCross(H.lib, '@historia/nie-ma'), null);
 check('6 refOfTarget: lasting name', W.refOfTarget(H.lib, H.lib.byImportRef('historia/newton', 'entity').id), '@historia/newton');
 const uses = W.crossUses(pl, { kinds: [], entities: pl.entities().map((e) => ({ id: e.id, kinds: e.kinds, data: e.data })), docs: pl.docs('flow').map((d) => ({ id: d.id, kind: 'flow', data: d.data })) });
-check('6 crossUses: fields, markup, detour', uses.map((u) => [u.ref.ref, u.external ?? null, u.detour ?? null]), [
-  ['@historia/rewolucja-1688', null, null], ['@historia/rewolucja-1688', true, null], ['@historia/f/rewolucja', true, null], ['@historia/newton', false, null], ['@historia/f/rewolucja', null, true]
+check('6 crossUses: fields, markup, detour, what binds', uses.map((u) => [u.ref.ref, u.external ?? null, u.detour ?? null, u.binds ?? null]), [
+  ['@historia/rewolucja-1688', null, null, null], ['@historia/rewolucja-1688', true, null, null], ['@historia/f/rewolucja', true, null, null], ['@historia/newton', null, null, 'needs'], ['@historia/f/rewolucja', null, true, null]
 ]);
 const opener = (map, handles = {}) => ({ open: async (id) => map[id] ?? null, find: async (h) => (handles[h] === undefined ? null : { world: { id: handles[h], handle: h, name: 'Historia' }, lib: map[handles[h]] }) });
 const known = { own: 'fizyka', worlds: pl.settings().worlds };

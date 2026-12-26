@@ -17,6 +17,8 @@
  *   6. 2026-11-09 (Weltkarte, 0140): Durchgänge — nur für den Halter versiegelt, einmal je Kennung, live gehört, ohne Konto
  *      behalten; ein Dienst vor 0140 lehnt sie ab (409), ohne dass Antworten in der Ablage hängen; die Frage nach dem
  *      Dienst (`learnFeatures`); `reportDue` zählt mit Stufen nur Karten eroberter Orte.
+ *   8. 2026-12-26 — das Lernen ohne Konto ins Konto übernommen (`adoptLocal`): die Werte kommen mit, zusammengelegt wie zwischen zwei
+ *      Geräten; die Zeichen gewonnener Türme (`~gave.`, `null` löscht) zwischen Geräten; wie gross 600 davon versiegelt sind.
  *
  *   node scripts/app-learn-sync-check.mjs
  */
@@ -50,7 +52,7 @@ export async function idbForget(...stores: readonly StoreName[]): Promise<void> 
 `);
 const entry = join(workspace, 'entry.ts');
 await writeFile(entry, `
-export { Learner, absorb, EMPTY_PROGRESS, sealBatch, flushOutbox, pending, areaProgress, postDue, allPages, learnFeatures } from '${app}cogita/learn';
+export { Learner, absorb, adoptLocal, localProgress, EMPTY_PROGRESS, sealBatch, flushOutbox, pending, areaProgress, postDue, allPages, learnFeatures } from '${app}cogita/learn';
 export { newWrapPair } from '${app}core/crypto';
 export { idbPut, idbKeys } from '${app}core/idb';
 export { PRESET_SPACING, OWN_FIRST, OWN_GROWTH, OWN_STACK, DEFAULT_STACK } from '${app}cogita/spacing';
@@ -449,6 +451,44 @@ try {
     const due = await off.reportDue([a, b], undefined, Date.now() + 365 * 86_400_000, src.scope);
     check('7 offline the reminder counts only the cards the copy may review', due.count, 1);
     check('7 an older copy without the list: every card may be reviewed (as before levels)', may('w:b', O.offlineSource({ ...copy, reviewable: undefined }).scope), true);
+  }
+
+  /* ══ 8. Ohne Konto gelernt, dann ins Konto übernommen; Zeichen gewonnener Türme ═════════════════════════════════════════ */
+  {
+    service.reset();
+    const B = await device('browser-8');
+    const make = async () => { const l = new B.Learner(LIB, { kind: 'local', id: 'me' }, null); l.subscribe(() => undefined); await l.load(); return l; };
+    const alone = await make();
+    alone.record(card('q1'), 1);
+    await alone.keepModelValues({ '~gave.w1.A': 5000, '~gave.x.B': 3000, '~rules.measure': 1000, '~labstage.l': 4, '~rank.r': 2, '~spacing.used': 77 });
+    await alone.keepPlaced({ C: 900, D: 0 });
+    await alone.keepAwards({ 'pol-mapy': 1000 });
+    await alone.flush();
+    const acc = await learner(B);
+    await acc.keepModelValues({ '~gave.w1.A': 7000, '~rules.measure': 9000, '~labstage.l': 2, '~rank.r': 5 });
+    await acc.keepAwards({ 'pol-mapy': 4000 });
+    const [one] = await B.localProgress(LIB);
+    const taken = await B.adoptLocal(one.key, acc);
+    await settle(acc);
+    const v = (await reload()).progress;
+    check('8 adopted: the answers and the values — marks, credits (also one taken back), the earliest award, the highest stage', [taken, v.answers.size, v.values['~gave.w1.A'], v.values['~gave.x.B'], v.values['~placed.C'], v.values['~placed.D'], v.values['~award.pol-mapy'], v.values['~labstage.l'], v.values['~spacing.used']], [1, 1, 5000, 3000, 900, 0, 1000, 4, 77]);
+    check('8 … what the account has itself stays; its day of the change is its own', [v.values['~rank.r'], v.values['~rules.measure'], (await B.localProgress(LIB)).length], [5, 9000, 0]);
+
+    /* Eine Marke gelöscht: auch ein Gerät, das sie noch hält, bringt sie nicht zurück. */
+    const other = await learner(await device('other-8'));
+    await acc.keepModelValues({ '~gave.f.A': 8000, '~gave.w1.A': null, '~rank.r': null });
+    await other.keepValues({ punkte: 1 });
+    const w = (await reload()).progress.values;
+    check('8 a mark replaced by its end stays deleted, also after a stale device wrote; nothing else can be deleted this way', [w['~gave.w1.A'], w['~gave.f.A'], w['~rank.r'], w.punkte], [undefined, 8000, 5, 1]);
+
+    const id = (n) => `0197a${(n * 7919).toString(16).padStart(3, '0').slice(-3)}-${n.toString(16).padStart(4, '0')}-7${'abc'.repeat(1)}-8def-${(n * 104729 + 0xabcdef).toString(16).padStart(12, '0')}`;
+    const many = Object.fromEntries(Array.from({ length: 600 }, (_, n) => [`~gave.w2-mk3x9ab1.${id(n)}`, 1_766_700_000_000 + n]));
+    const posts = service.posts('values');
+    await acc.keepModelValues(many);
+    const size = service.newest('values').sealed.length;
+    check('8 600 marks: one write', service.posts('values') - posts, 1);
+    check('8 … sealed under 120 kB (the service takes 512)', size < 120_000, true);
+    console.log(`     600 marks sealed: ${size} characters`);
   }
 } finally {
   globalThis.fetch = realFetch;

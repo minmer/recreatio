@@ -59,14 +59,14 @@
       "data": {
         "form": "one",
         "prompt": "F₁ = 3 N działa w prawo, F₂ = 4 N w górę. Która strzałka przedstawia siłę wypadkową?",
-        "options": ["5 N, w prawo i w górę", "7 N, w prawo i w górę", "5 N, w prawo i w dół", "1 N, w lewo i w górę"],
+        "options": ["5 N, w prawo i w górę", "7 N, w prawo i w górę", "5 N, w prawo i w dół", "7 N, w prawo i w dół"],
         "correct": [0],
-        "feedback": ["", "Długości sił nie dodają się wprost: √(3² + 4²) = 5.", "F₂ działa w górę — wypadkowa też idzie w górę.", "To różnica sił, nie suma."],
+        "feedback": ["", "Długości sił nie dodają się wprost: √(3² + 4²) = 5.", "F₂ działa w górę — wypadkowa też idzie w górę.", "Ani długość, ani kierunek: √(3² + 4²) = 5, a F₂ działa w górę."],
         "optionDrawings": [
           { "size": [120, 120], "alt": "Strzałka 5 N w prawo i w górę", "elements": [{ "type": "arrow", "x": 20, "y": 100, "x2": 68, "y2": 36, "head": 8, "stroke": "accent", "width": 3 }] },
           { "size": [120, 120], "alt": "Strzałka 7 N w prawo i w górę", "elements": [{ "type": "arrow", "x": 15, "y": 105, "x2": 82, "y2": 15, "head": 8, "stroke": "accent", "width": 3 }] },
           { "size": [120, 120], "alt": "Strzałka 5 N w prawo i w dół", "elements": [{ "type": "arrow", "x": 20, "y": 20, "x2": 68, "y2": 84, "head": 8, "stroke": "accent", "width": 3 }] },
-          { "size": [120, 120], "alt": "Strzałka 1 N w lewo i w górę", "elements": [{ "type": "arrow", "x": 70, "y": 70, "x2": 60, "y2": 57, "head": 8, "stroke": "accent", "width": 3 }] }
+          { "size": [120, 120], "alt": "Strzałka 7 N w prawo i w dół", "elements": [{ "type": "arrow", "x": 15, "y": 15, "x2": 82, "y2": 105, "head": 8, "stroke": "accent", "width": 3 }] }
         ]
       }
     },

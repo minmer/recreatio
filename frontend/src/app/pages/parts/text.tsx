@@ -50,7 +50,7 @@ const read = (raw: RawConfig): Config => ({
 });
 
 /** Steht im Text ein Verweis oder eine Fussnote? Dann zeichnet ihn der Leser mit der Bibliothek. */
-const REFERENCES = /\[@|\|@[^\]]*\]\]|\^\[/;
+const REFERENCES = /\[@|\|(?:map:\s*)?@[^\]]*\]\]|\^\[/;
 
 function TextView({ config, strip, prefix }: { config: Config; strip: boolean; prefix: string }) {
   const t = useT();

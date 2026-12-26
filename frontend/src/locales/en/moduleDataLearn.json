@@ -56,7 +56,7 @@
     "searchPh": "Search the view…"
   },
   "viewPart": {
-    "use": "A saved view of a knowledge base (Learning → base → Entries → “Save as view”): chosen entries — also sermons and commentaries from the libraries the base uses — as a table, a tree with groups, a matrix (e.g. 20 mysteries × 12 periods; a cell opens its entries), a learning map, a progress map (tiles coloured by how well the visitor knows each entry — a click shows the text, questions and “Practise this”) or a landscape (in front of the visitor a ring of what they can learn now, further out mountains — the higher, the more steps are missing, behind them a valley of what they know; click: read, learn, revise, set a goal); a clicked entry opens below (commentary, the whole sermon), the path stays in the address. “Learn this” asks about the entries shown. Visible to whoever can read the base.",
+    "use": "A saved view of a knowledge base (Knowledge → base → Entries → “Save as view”): chosen entries — also sermons and commentaries from the libraries the base uses — as a table, a tree with groups, a matrix (e.g. 20 mysteries × 12 periods; a cell opens its entries), a learning map, a progress map (tiles coloured by how well the visitor knows each entry — a click shows the text, questions and “Practise this”) or a landscape (in front of the visitor a ring of what they can learn now, further out mountains — the higher, the more steps are missing, behind them a valley of what they know; click: read, learn, revise, set a goal); a clicked entry opens below (commentary, the whole sermon), the path stays in the address. “Learn this” asks about the entries shown. Visible to whoever can read the base.",
     "exTitle": "Mysteries and periods",
     "exView": "<view-id>",
     "titleHint": "empty: name of the view",
@@ -84,6 +84,8 @@
     "missPrompt": "Enter the question.",
     "missOptions": "Add at least two options.",
     "missCorrect": "Mark which option is right.",
+    "missCorrectMany": "Mark the right options — or say that none of them is right.",
+    "noneRight": "None of these is right",
     "missValue": "Choose whether the sentence is true.",
     "missBack": "Enter what is on the back.",
     "missAnswer": "Enter the right answer.",
@@ -111,7 +113,7 @@
     "sForm": "\"one\" — one of several, \"many\" — several, \"truefalse\", \"text\", \"number\", \"flash\" — flashcard",
     "sPrompt": "the question text (for a flashcard: the front)",
     "sOptions": "options, each on its own line (one, many)",
-    "sCorrect": "numbers of the right options from 0, comma-separated, e.g. \"1\" or \"0,2\"",
+    "sCorrect": "numbers of the right options from 0, comma-separated, e.g. \"1\" or \"0,2\"; many: \"none\" when none of them is right",
     "sAnswers": "right answers, each on its own line (text, number); the back side (flash)",
     "sValue": "\"tak\" (yes) or \"nie\" (no) — whether the sentence is true (truefalse)",
     "sExplain": "explanation shown after the answer",

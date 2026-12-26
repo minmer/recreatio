@@ -67,11 +67,12 @@ const regionsIn = [
 const world = buildModelWorld({ towers: towersIn, regions: regionsIn, cardGroup: new Map() });
 
 /** A learner state as the model reads it (only what the chapters and the next step read). */
-function stateOf(w, { won = [], met = [], faded = [] } = {}) {
+/** `faded`: won once and fallen; `warns`: won, but it will fall when nothing is repeated (2026-12-26, `towers.ts`). */
+function stateOf(w, { won = [], met = [], faded = [], warns = [] } = {}) {
   const towers = new Map();
   for (const id of w.order) {
-    const c = won.includes(id), f = faded.includes(id);
-    towers.set(id, { id, conquered: c, met: c || f || met.includes(id), peak: c || f ? 1 : 0, faded: f, level: c ? 1 : 0, validUntil: null, heldSince: null });
+    const v = warns.includes(id), c = v || won.includes(id), f = !c && faded.includes(id);
+    towers.set(id, { id, phase: c ? 'won' : f ? 'fallen' : 'never', conquered: c, met: c || f || met.includes(id), faded: f, warns: v, level: c ? 1 : 0, warnsAt: null, fallsAt: null, wonAt: null });
   }
   const regions = new Map();
   for (const r of w.regions.values()) {
@@ -186,17 +187,19 @@ const shape = (ch) => ch.steps.map((s) => `${s.kind}:${s.state}`);
   const ns = (o = {}) => {
     const won = o.won ?? [];
     const chapters = o.chapters ?? chaptersFor({ won, ...(o.progress ? { progress: o.progress } : {}), ...(o.stage !== undefined ? { stage: o.stage } : {}), ...(o.values ? { values: o.values } : {}) });
-    return N.nextStepOf({ world, state: stateOf(world, { won, met: o.met ?? [], faded: o.faded ?? [] }), now: 1e12, chapters, ...(o.tasks ? { tasks: new Set(o.tasks) } : {}), ...(o.begun ? { begun: o.begun } : {}), ...(o.fadingOffered ? { fadingOffered: true } : {}), ...(o.current !== undefined ? { current: o.current } : {}), ...(o.training ? { training: o.training } : {}) });
+    return N.nextStepOf({ world, state: stateOf(world, { won, met: o.met ?? [], faded: o.faded ?? [], warns: o.warns ?? [] }), now: 1e12, chapters, ...(o.tasks ? { tasks: new Set(o.tasks) } : {}), ...(o.begun ? { begun: o.begun } : {}), ...(o.fadingOffered ? { fadingOffered: true } : {}), ...(o.current !== undefined ? { current: o.current } : {}), ...(o.training ? { training: o.training } : {}) });
   };
-  const everything = { tasks: ['t9', 't5'], begun: { stories: [{ id: 'story-b', part: 'b1' }], labs: [{ id: 'lab-a', stage: 4 }], path: 'flow-x' }, faded: ['t7'], current: 'A/2' };
+  const everything = { tasks: ['t9', 't5'], begun: { stories: [{ id: 'story-b', part: 'b1' }], labs: [{ id: 'lab-a', stage: 4 }], path: 'flow-x' }, warns: ['t7'], current: 'A/2' };
   check('rule 1: the teacher\'s task first (first in world order)', ns(everything), { kind: 'teacher', tower: 't5' });
   check('rule 1 skips conquered task towers', ns({ ...everything, won: ['t5'], tasks: ['t5'] }).kind, 'resume');
   check('rule 2: a begun story with its next part', ns({ ...everything, tasks: undefined }), { kind: 'resume', what: 'story', id: 'story-b', part: 'b1' });
   check('rule 2: then the path being walked', ns({ ...everything, tasks: undefined, begun: { ...everything.begun, stories: [] } }), { kind: 'resume', what: 'path', id: 'flow-x' });
   check('rule 2: then a lab 0 < stage < 10', ns({ ...everything, tasks: undefined, begun: { stories: [], labs: [{ id: 'lab-a', stage: 4 }] } }), { kind: 'resume', what: 'lab', id: 'lab-a' });
   check('rule 2: a story whose next part is the waiting ending is not resumed', ns({ begun: { stories: [{ id: 'story-a', part: 'a3' }], labs: [] }, progress: { 'story-a': { partsDone: 2, partsTotal: 3, done: false } }, met: ['t1'] }).kind, 'chapter');
-  const fadeOnly = { begun: { stories: [], labs: [{ id: 'lab-a', stage: 10 }] }, faded: ['t7'], current: 'A/2' };
-  check('rule 3: the region with most fading towers', ns(fadeOnly), { kind: 'fading', region: 'B', towers: ['t7'] });
+  const fadeOnly = { begun: { stories: [], labs: [{ id: 'lab-a', stage: 10 }] }, warns: ['t7'], current: 'A/2' };
+  check('rule 3: the region with most towers that warn', ns(fadeOnly), { kind: 'fading', region: 'B', towers: ['t7'] });
+  check('rule 3: most of them, not the first (one in A/2, two in B)', ns({ ...fadeOnly, warns: ['t5', 't7', 't8'] }), { kind: 'fading', region: 'B', towers: ['t7', 't8'] });
+  check('rule 3: a fallen tower is no repetition — it is won again like any other (rule 4)', ns({ ...fadeOnly, warns: [], faded: ['t7'] }).kind, 'chapter');
   const offered = ns({ ...fadeOnly, fadingOffered: true, won: ['t1', 't2'] });
   check('rule 3 skipped when offered today → rule 4: the current region\'s step, the first attackable tower', [offered.kind, offered.region, offered.step.kind, offered.tower], ['chapter', 'A/2', 'towers', 't5']);
   check('rule 4: training order decides among the reachable towers', ns({ won: ['t1'], current: 'A/1/b', training: () => ['t4', 't3'] }).tower, 't3');

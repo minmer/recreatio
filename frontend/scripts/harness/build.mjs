@@ -100,9 +100,10 @@ window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return
 
 /**
  * 2026-12-20 — bundles one harness page (`entry`: an absolute path to a .tsx that renders into #root) with every dictionary and writes
- * <name>.html. `alias`: [filter, file] pairs — imports answered by another file (a stub); `pre`: a script that runs before the page.
+ * <name>.html. `alias`: [filter, file] pairs — imports answered by another file (a stub); `pre`: a script that runs before the page;
+ * `setup` (2026-12-26): more for the bundler (`onResolve`, `onLoad`), before the aliases.
  */
-export async function buildPage(outDir, name, entry, { alias = [], pre = '', body = 'margin:0;padding:12px', lang = 'pl' } = {}) {
+export async function buildPage(outDir, name, entry, { alias = [], pre = '', body = 'margin:0;padding:12px', lang = 'pl', setup = () => undefined } = {}) {
   mkdirSync(outDir, { recursive: true });
   const lit = (p) => JSON.stringify(p.split(sep).join('/'));
   let dsrc = '';
@@ -122,7 +123,7 @@ export async function buildPage(outDir, name, entry, { alias = [], pre = '', bod
   await build({
     entryPoints: { [name]: join(outDir, `${name}-entry.ts`) }, bundle: true, format: 'iife', platform: 'browser', outdir: join(outDir, 'out'), logLevel: 'error',
     jsx: 'automatic', nodePaths: [join(FE, 'node_modules')], loader: { '.json': 'json', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty' },
-    plugins: [{ name: 'alias', setup(b) { for (const [filter, file] of alias) b.onResolve({ filter }, () => ({ path: file })); } }],
+    plugins: [{ name: 'alias', setup(b) { setup(b); for (const [filter, file] of alias) b.onResolve({ filter }, () => ({ path: file })); } }],
     define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   });
   const html = join(outDir, `${name}.html`);

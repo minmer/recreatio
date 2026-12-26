@@ -178,6 +178,27 @@ export function useCombined(entry: LibEntry | undefined, here: string, store: Pi
   return { combined, sets };
 }
 
+/**
+ * 2026-12-26 — IN THE EDITOR OF A THING, AT ITS HOME: that it stands here, and in which readable circles something is added to it (each a
+ * way to the same thing there). The other side of `ThingElsewhere`, which says in the narrower circle where the home is. Nothing when
+ * nobody adds: then the page is as it always was.
+ */
+export function AddedIn({ entry, here, store }: { entry: LibEntry; here: string; store: LibraryStore }) {
+  const t = useT();
+  const { combined } = useCombined(entry, here, store);
+  if (combined === null) return null;
+  const from = [...new Set([...combined.fields, ...combined.items, ...combined.notes, ...combined.placeless].map((x) => x.from).concat([...combined.fills.values()].flatMap((list) => list.map((x) => x.from))))];
+  if (from.length === 0) return null;
+  return (
+    <section className="lib-box" data-added-in={from.length}>
+      <p className="wk-note">
+        {t('cogitaAdditions.added.homeHere')} {t('cogitaAdditions.added.addedIn')}{' '}
+        {from.map((id, i) => <span key={id}>{i > 0 && ', '}<a href={containerPath(id, entry.id)} data-added-way={id}><CircleMark libraryId={id} /></a></span>)}. {t('cogitaAdditions.added.wins')}
+      </p>
+    </section>
+  );
+}
+
 /** A text page's markup, with the fillings of its named places (only where the reader reads the circle that fills). */
 export function CircleFills({ entry, here, store, children }: { entry: LibEntry | undefined; here: string; store: Pick<LibraryStore, 'revision'> | null; children: ReactNode }) {
   const { combined } = useCombined(entry, here, store);

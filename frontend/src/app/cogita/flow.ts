@@ -63,10 +63,13 @@ import { isObject, str } from '../core/jsonKit';
 export const STEP_TYPES = [
   'show', 'question', 'choice', 'condition', 'set', 'chapters', 'chapterEnd', 'restart', 'subflow', 'each',
   'expand', 'opening', 'line', 'handoff', 'detour', 'review', 'scene', 'end', 'return',
-  /* 2026-11-12 — die Einstufung („Sprawdź, ile już umiesz", `worldmap/wmPlacement.ts`): ein Knoten, Ausgang „done". */
+  /* 2026-11-12 — the former placement test, exit "done"; 2026-12-26: still read, never played (`enter` passes over it), not offered. */
   'explore'
 ] as const;
 type StepType = (typeof STEP_TYPES)[number];
+
+/** 2026-12-26 — steps old content still holds that nobody can add any more: the placement test (the arena took its place at every size). */
+const RETIRED_STEPS: ReadonlySet<StepType> = new Set(['explore']);
 
 export const STEP_LABEL: Record<StepType, string> = texts({
   show: 'cogitaEditFlow.stepLabel.show', question: 'cogitaEditFlow.stepLabel.question', choice: 'cogitaEditFlow.stepLabel.choice', condition: 'cogitaEditFlow.stepLabel.condition', set: 'cogitaEditFlow.stepLabel.set',
@@ -128,7 +131,7 @@ export function exitsOf(type: string, config: Readonly<Record<string, unknown>>)
     /* 2026-11-05 (Prompt 23, D4) — der Przegląd in einem Schritt: zdany oder noch nicht. */
     case 'review': return [port('passed', t('cogitaEditFlow.exit.passed')), port('notyet', t('cogitaEditFlow.exit.notYet'))];
     /* 2026-11-04 (Prompt 13) — ein Abstecher: nach der anderen Erzählung „done", ausgelassen „skip" (nur, wenn er freiwillig ist). */
-    /* 2026-11-12 — nach der Einstufung (zu Ende, auf später verschoben oder ausgelassen): weiter. */
+    /* 2026-11-12 — the former placement test: one way on. */
     case 'explore': return [port('done', t('cogitaEditFlow.exit.explored'))];
     case 'detour': return config.optional === false || config.required === true ? [port('done', t('cogitaEditFlow.exit.afterStory'))] : [port('done', t('cogitaEditFlow.exit.afterStory')), port('skip', t('cogitaEditFlow.exit.skip'))];
     case 'chapters': return [...(Array.isArray(config.chapters) ? config.chapters : []).flatMap((c, i) => (isObject(c) && c._dropped === true ? [] : [port(`c${i}`, str(isObject(c) ? c.title : c) || t('cogitaEditFlow.exit.chapter', { n: i + 1 }))])), port('done', t('cogitaEditFlow.exit.allDone'))];
@@ -161,7 +164,8 @@ const STEP: (type: StepType) => NodeKind<FlowCtx> = (type) => ({
       : t('cogitaEditFlow.group.flow');
   },
   ports: (config) => ({ inputs: [port('in', t('cogitaEditFlow.exit.in'), true)], outputs: exitsOf(type, config) }),
-  run: () => ({})
+  run: () => ({}),
+  ...(RETIRED_STEPS.has(type) ? { retired: true } : {})
 });
 
 /** Die Palette des Ablauf-Editors — die Schritte als Knoten. */
@@ -551,6 +555,10 @@ function enter(flow: Flow, state: FlowState, to: string | null, ctx: PlayContext
       const ok = holds(readCondition(c.condition), facts);
       return enter(flow, here, follow(flow, to, ok ? 'yes' : 'no'), ctx, guard + 1);
     }
+    /* 2026-12-26 (the owner: "old steps import and are passed over") — the former placement test asks nothing any more: the learner goes
+       on at once, also from a place kept on it (`startRun` enters it here). Its own slide spoke of the test: it is passed over too. */
+    case 'explore':
+      return enter(flow, here, skipExitsOf(node).map((x) => follow(flow, to, x)).find((x) => x !== null) ?? null, ctx, guard + 1);
     case 'set': {
       const done = apply(actionsOf(c.actions), here.values, ctx.limits);
       const next = done.go !== null && nodeOf(flow, done.go) !== undefined ? done.go : follow(flow, to, 'next');

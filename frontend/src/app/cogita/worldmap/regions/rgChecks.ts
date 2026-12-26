@@ -22,8 +22,10 @@
  */
 
 import { t } from '../../../core/i18n';
+import { isCross } from '../../worlds/outerRefs';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
-import { storyOf, type LabIn, type LayersInput } from './rgLayers';
+import { defaultHub, hintKey, hubPlanOf, WORLD_HUB, type HubAnchor } from './rgHubs';
+import { layersOf, routesInput, storyOf, type LabIn, type LayersInput } from './rgLayers';
 
 export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice', 'hubLab'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
@@ -92,6 +94,9 @@ const STANDS_KEY = {
 /** How many tower names a message lists before "…". */
 const NAMES_SHOWN = 3;
 
+/** Its towers went to another world by a cut. */
+const wentAway = (r: RegionHint): boolean => r.towers.some(isCross) || r.areas.some(isCross) || r.regions.some(wentAway);
+
 export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   const out: ViewWarning[] = [];
   const hints = input.hints ?? NO_HINTS;
@@ -110,6 +115,8 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
     episode: (id) => episodes.has(id), route: (id) => episodes.has(id) || lessons.has(id), worksheet: (id) => labs.has(id), placed: (id) => placed.has(id), flow: input.isIntro ?? (() => true)
   };
   for (const r of hintRefs(input.rawHints)) {
+    /* 2026-12-26 — what went to another world by a cut keeps its place in the list: the number of a region is its key (`worlds/cut/plan.ts`). */
+    if (isCross(r.ref)) continue;
     if (!fits[r.want](r.ref)) add('unknownRef', { ref: name(r.ref), want: t(WANT_KEY[r.want]) }, [r.ref], r.path);
   }
 
@@ -119,7 +126,7 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   /* All towers under a node (its own deepest ones and those of its sub-regions). */
   const under = nodes.map(() => new Set<string>());
   for (const [tower, i] of deepest) for (let n = i; n >= 0; n = nodes[n]!.parent) under[n]!.add(tower);
-  nodes.forEach((n, i) => { if (under[i]!.size === 0 && n.own.length === 0) add('regionEmpty', { name: n.hint.name }, [], n.path); });
+  nodes.forEach((n, i) => { if (under[i]!.size === 0 && n.own.length === 0 && !wentAway(n.hint)) add('regionEmpty', { name: n.hint.name }, [], n.path); });
   /* The same tower directly in two regions of the same depth. */
   const direct = new Map<string, { depth: number; path: string }>();
   for (const n of nodes) {
@@ -220,4 +227,39 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   }
   for (const s of input.lessons ?? []) if (!s.items.some((it) => it.towers.some(input.isTower))) add('lessonNoTowers', { name: s.name }, [s.id]);
   return out;
+}
+
+/** A region of the hints that no learner meets with a question. */
+export interface QuietRegion { readonly name: string; readonly path: string }
+
+/**
+ * 2026-12-26 (world check `region.noQuestion`) — THE REGIONS WITHOUT A QUESTION. A region is a chapter; its question is its own
+ * ("question" in the hints), else the one of its first story (`mapHints.stories[].question`) — the same rule as the map
+ * (`model/chapters.ts`: the stories of a region are those whose hub or tower is there, listed ones first, then by id). A region that
+ * is not drawn (no tower) is not asked for one.
+ */
+export function regionsWithoutQuestion(input: ViewCheckInput): QuietRegion[] {
+  const hints = input.hints ?? NO_HINTS;
+  const nodes = regionNodes(hints, input);
+  if (nodes.length === 0) return [];
+  const keyOf = (n: Node): string => hintKey([...n.path.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+  const keys = nodes.map(keyOf);
+  const tree = new Map(nodes.map((n, i) => [keys[i]!, { parent: n.parent < 0 ? null : keys[n.parent]! }] as const));
+  const leafOf = new Map([...deepestOf(nodes)].map(([tower, i]) => [tower, keys[i]!] as const));
+  const drawn = new Set<string>();
+  for (const key of leafOf.values()) for (let k: string | null = key; k !== null && !drawn.has(k); k = tree.get(k)?.parent ?? null) drawn.add(k);
+  const layers = layersOf(routesInput({ ...input, hints }).input);
+  const questionOf = new Map(layers.stories.map((s) => [s.id, s.question ?? ''] as const));
+  const anchors: readonly HubAnchor[] = layers.anchors.filter((a) => a.kind === 'story');
+  const plan = hubPlanOf({ nodes: tree, leafOf, hints, anchors });
+  const first = new Map<string, string>();
+  const put = (id: string, hub: string): void => { if (hub !== WORLD_HUB && !first.has(hub)) first.set(hub, id); };
+  for (const [id, hub] of plan.of) put(id, hub);
+  for (const a of [...anchors].sort((x, y) => (x.id < y.id ? -1 : 1))) if (!plan.of.has(a.id)) put(a.id, (a.at === undefined ? undefined : leafOf.get(a.at)) ?? defaultHub({ nodes: tree, leafOf }, a));
+  return nodes.flatMap((n, i) => {
+    const key = keys[i]!;
+    if (!drawn.has(key) || (n.hint.question ?? '') !== '') return [];
+    const story = first.get(key);
+    return story !== undefined && (questionOf.get(story) ?? '').trim() !== '' ? [] : [{ name: n.hint.name, path: n.path }];
+  });
 }

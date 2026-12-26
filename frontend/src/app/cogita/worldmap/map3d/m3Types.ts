@@ -116,6 +116,8 @@ export interface M3Tower {
    * near its end) — its banner's colour. Absent: not conquered.
    */
   readonly held?: number;
+  /** 2026-12-26 — a won tower's knowledge circle (`m3Circle.knowTurns`: where the green and the orange end); absent: its lit ring. */
+  readonly circle?: readonly [number, number];
   /** Outside the focus, lens or chosen chain: grey. */
   readonly dim: boolean;
   /** Ready to attack (every prerequisite conquered, itself not). */

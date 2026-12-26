@@ -453,10 +453,10 @@
     "learnersAccess": "Learners' access to the area “{name}”…",
     "cantLetIn": "You can't let anyone into the area “{name}” — ask whoever leads it, or choose a base from an area you lead.",
     "baseNotRemembered": "The server didn't remember this base for the course (a newer version is needed) — the course will show it as long as its module is on the main page.",
-    "noRevisionYet": "The base has no review yet — create one in Learning (Reviews), then “Add to the page”.",
+    "noRevisionYet": "The base has no review yet — create a plan in it (Set up → Review plans), then “Add to the page”.",
     "revisionPlacedCourse": "Its review is on the main page — answers go to the course.",
-    "baseNoRevision": "This base has no review yet — create one in Learning (Reviews).",
-    "withoutRevision": "{names} — no review. Create one in Learning (Reviews).",
+    "baseNoRevision": "This base has no review yet — create a plan in it (Set up → Review plans).",
+    "withoutRevision": "{names} — no review. Create a plan in the base (Set up → Review plans).",
     "notAdded": "Without a review (not added): {names}.",
     "mainPage": "Main page…",
     "closingFor": "Closing the area “{name}” to learners…"

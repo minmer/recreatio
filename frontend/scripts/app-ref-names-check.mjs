@@ -92,12 +92,12 @@ async function keeps(name, lib, step, gone) {
   check(`names survive: ${name}`, lost(before, namesOf(lib), gone), []);
 }
 const acceptAll = (changes) => ({ accepted: new Set(changes.map((c) => c.id)), edited: new Map() });
-/** The app's way: preview → review („accept all", or the defaults) → save. */
+/** The app's way: preview → review (everything taken over, or every change to what exists left out) → save. */
 async function importAll(lib, doc, how = 'all') {
   const s = A.importSession(lib, doc);
   const plan = s.plan();
   if ('error' in plan) throw new Error(plan.error);
-  const d = s.decide(how === 'all' ? acceptAll(s.changes()) : null);
+  const d = s.decide(how === 'all' ? acceptAll(s.changes()) : { accepted: new Set(s.changes().filter((c) => c.isNew).map((c) => c.id)), edited: new Map() });
   if ('error' in d) throw new Error(d.error);
   if (d.blocked.length > 0) throw new Error(d.blocked.join(' | '));
   return A.applyImport(lib, d.plan, () => undefined);
@@ -188,12 +188,12 @@ const course = (more) => ({ format: 'recreatio.cogita.course', version: 1, name:
   check('… the carried names still lead to them', [idOf(lib, 'nm/t/d'), idOf(lib, 'nm/t/f')], [c, short]);
 }
 
-/* == 4. The review's defaults ========================================================================================== */
+/* == 4. Every change left out =========================================================================================== */
 {
   const { lib } = await freshBase();
-  await keeps('review defaults (changes to what exists unticked, only bookkeeping saved)', lib, () => importAll(lib, course({
+  await keeps('every change to what exists left out (only bookkeeping saved)', lib, () => importAll(lib, course({
     part: 'czesc-1', entities: [tower('a', { nazwa: 'Nie przyjęte' }), tower('c', { opis: 'Nie przyjęte' }), tower('d', { opis: 'Nie przyjęte' }), { ref: idOf(lib, 'nm/t/b'), data: { nazwa: 'Też nie' } }]
-  }), 'defaults'));
+  }), 'left out'));
   check('… nothing of the content changed, the part came', [lib.entity(idOf(lib, 'nm/t/a')).data.nazwa, lib.entity(idOf(lib, 'nm/t/c')).data.opis, lib.entry(idOf(lib, 'nm/t/a')).data._part], ['Wieża a', 'Opis D', 'czesc-1']);
 }
 

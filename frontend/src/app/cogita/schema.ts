@@ -194,7 +194,8 @@ export interface FieldDef {
   readonly glossary?: 'word' | 'forms' | 'meaning' | 'work';
   /**
    * 2026-11-05 (Prompt 24) — `ref` IN ANDERE BAZY („Inne światy", `worlds.ts`): ein Wert darf auch "@@historia:@…" sein — ein
-   * Angebot, nie eine Voraussetzung (darum nie zugleich `prerequisite` oder `structure`). Der Editor bietet „Link do innego świata".
+   * Angebot (darum nie zugleich `structure`, `part` oder `tag`). 2026-12-26: trägt das Feld auch `prerequisite`, geht das vor — dann
+   * BINDET ein solcher Wert (`worlds/outerRefs.ts`). Der Editor bietet „Link do innego świata".
    */
   readonly external?: true;
   /**
@@ -389,7 +390,7 @@ export function readField(raw: unknown): FieldDef | null {
     symmetric: type === 'ref' && raw.symmetric === true ? true : undefined,
     locator: type === 'ref' && raw.locator === true ? true : undefined,
     structure: type === 'ref' && raw.external !== true && (raw.structure === 'up' || raw.structure === 'down') ? raw.structure : undefined,
-    prerequisite: type === 'ref' && raw.external !== true && (raw.prerequisite === 'up' || raw.prerequisite === 'down') ? raw.prerequisite : undefined,
+    prerequisite: type === 'ref' && (raw.prerequisite === 'up' || raw.prerequisite === 'down') ? raw.prerequisite : undefined,
     part: type === 'ref' && raw.external !== true && (raw.part === 'up' || raw.part === 'down') ? raw.part : undefined,
     tag: type === 'ref' && raw.external !== true && raw.tag === 'up' ? 'up' : undefined,
     glossary: raw.glossary === 'work' ? (type === 'ref' ? 'work' : undefined)

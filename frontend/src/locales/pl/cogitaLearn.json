@@ -794,8 +794,6 @@
     "settingsNoWorlds": "Jeszcze żadnych — dodaj je przez „Link do innego świata” albo import.",
     "settingsRemove": "Usuń",
     "settingsSave": "Zapisz",
-    "todoIn": "w",
-    "todoChecking": "Sprawdzanie linków do innych światów…",
     "inWorld": "Świat: {name}",
     "deeper": "Zagłębienie w innym świecie: {name}",
     "openIn": "Otwórz w świecie „{name}”",
@@ -804,7 +802,6 @@
     "unknownWorld": "Nieznany świat „@{handle}” — dodaj go w Ustawieniach (Inne światy).",
     "back": "‹ Wróć do: {name}",
     "portals": "Portale do innych światów ({n})",
-    "todoTitle": "Linki do innych światów do naprawy ({n})",
     "todoUnreadable": "świat „{world}” jest niedostępny"
   },
   "landscape": {
@@ -958,7 +955,10 @@
     "wrong": "źle zaznaczone",
     "left": "słusznie pominięte",
     "right": "dobra odpowiedź",
-    "wrongAnswer": "zła odpowiedź"
+    "wrongAnswer": "zła odpowiedź",
+    "none": "Żadna z tych odpowiedzi",
+    "noneMissed": "to była dobra odpowiedź — żadna z nich nie pasuje",
+    "all": "Zaznacz wszystko, co jest prawdą — mogą to być wszystkie odpowiedzi, niektóre albo żadna"
   },
   "home": {
     "title": "Twój dom",
@@ -983,7 +983,6 @@
     "decay": "Każdy kolejny krok w dół (%)",
     "threshold": "Liczy się jako znane od (%)",
     "spotCheck": "Sprawdzenia wyrywkowe (%)",
-    "placement": "W „Sprawdź, ile już umiesz”: zaliczona wieża zalicza też wieże pod nią",
     "areaHow": "Jedna karta wyżej daje swój udział własnej znajomości; udziały łączą się jako 1 − Π(1 − udział): jedna karta 50 %, dwie 75 %, trzy 87,5 %. Pomijane są tylko karty, na które była już choć raz dobra odpowiedź; zła odpowiedź na własną kartę tematu wyłącza to dla tematu, aż znów będzie dobra. Dla każdej krawędzi i każdego pytania w JSON („weight”, „evidence”, „alwaysAsk”).",
     "areaClear": "Usuń ustawienie (jak dotąd)"
   }

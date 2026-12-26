@@ -2,32 +2,31 @@
  * 2026-12-25 — WHAT THE MAP KNOWS OF THE TOWERS, WITHOUT THE MAP (Cogita package 4, joint 9). The same steps as the world screen,
  * with the same functions, only without drawing: the base's world view (`baseWorldViewOf`), the whole world (`worldInputOf` →
  * `readWorld`), the world that is shown (`shownInputOf`: a sub-world, the loaded parts), its paths for learning alone (`linesOf`,
- * mode `self`), the world model (`modelInputOf` → `buildModelWorld`) and the learner's state in it (`ModelKeeper`, as `useWorldModel`
- * builds it for the map: votes, class-only cards, the cut-over to the guardian rules, the marks of won challenges). No regions: they
- * do not change a tower. Nothing is stored. Pure over an open base — `scripts/app-learn-here-check.mjs`.
+ * mode `self`) and the learner's towers in it (`learnerTowers`: the world model as `useWorldModel` builds it for the map — votes,
+ * class-only cards, the day of the change, credits, the marks of won challenges). Nothing is stored. Pure over an open base —
+ * `scripts/app-learn-here-check.mjs`.
  */
 
 import type { Card } from '../cardBasics';
 import { baseWorldViewOf } from '../classes/subWorld';
-import { flowFitsMode } from '../modes';
+import type { PlayMode } from '../modes';
 import { cogitaPath } from '../parts';
 import { towerHash } from '../pointsHere/towerAddress';
 import type { CogitaLibrary } from '../store';
-import { readView } from '../views';
+import { readView, type LandscapeOnly } from '../views';
 import { scopeOf } from '../worldScope';
-import { shownInputOf } from '../worldmap/mapCore';
-import { buildModelWorld, classOnlyCards, gaveOf, modelInputOf, readModelSettings, RULES_SINCE_KEY, rulesOf, type TowerState } from '../worldmap/model';
-import { ModelKeeper, type AnswerLike } from '../worldmap/play/playModel';
-import { readWorld } from '../worldmap/wmGraph';
+import { linesOnce, shownInputOf, worldOnce } from '../worldmap/mapCore';
+import { learnerTowers, type TowerLearner } from '../worldmap/learnerTowers';
+import type { TowerState } from '../worldmap/model';
+import type { AnswerLike } from '../worldmap/play/playModel';
 import { placeKindsOf, worldInputOf } from '../worldmap/wmInput';
-import { linesOf } from '../worldmap/wmLines';
 import type { RunRecord } from '../worldmap/wmRuns';
 import { effectiveWorldFor } from '../worldmap/wmReview';
-import type { World } from '../worldmap/wmTypes';
+import type { Lines, World, WorldInput } from '../worldmap/wmTypes';
 import { pickTower, type NextTower } from './nextTower';
 
 /** What is read of the learner (`Learner` fits). */
-export interface ProgressLike {
+export interface ProgressLike extends TowerLearner {
   readonly progress: {
     readonly answers: ReadonlyMap<string, AnswerLike>; readonly values: Readonly<Record<string, number>>;
     readonly suspended: ReadonlySet<string>; readonly runs: ReadonlyMap<string, RunRecord>;
@@ -46,35 +45,55 @@ export interface TowerStates {
   readonly label: (id: string) => string;
 }
 
-/** The world the map shows for a learner of this base, and the state of each tower in it — `null`: the base has no world map. */
-export function towerStatesOf(lib: CogitaLibrary, cards: readonly Card[], learner: ProgressLike | null, now: number): TowerStates | null {
+/** The world of a base as the map shows it, read once per state of the base and its cards. */
+export interface BaseWorld {
+  /** The view the map opens with. */
+  readonly view: string;
+  readonly input: WorldInput;
+  readonly world: World;
+  readonly lines: Lines;
+}
+
+interface KeptWorld { readonly key: string; readonly inside: ReadonlySet<string> | null; readonly made: BaseWorld | null }
+const WORLDS = new WeakMap<readonly Card[], KeptWorld[]>();
+
+/** 2026-12-26 — also for the next step outside the map (`learnNext/nextOfBase.ts`). `only`: the sub-world of a class instead of the
+ *  view's; `mode`: the paths of a lesson instead of those for learning alone (teacher mode). */
+export function baseWorldOf(lib: CogitaLibrary, cards: readonly Card[], o: { readonly only?: LandscapeOnly | null; readonly mode?: PlayMode } = {}): BaseWorld | null {
+  const only = o.only ?? null;
+  const mode = o.mode ?? 'self';
+  const inside = scopeOf(lib)?.inside ?? null;
+  const key = JSON.stringify([lib.libraryId, lib.revision, only, mode]);
+  const list = WORLDS.get(cards) ?? [];
+  const had = list.find((x) => x.key === key && x.inside === inside);
+  if (had !== undefined) return had.made;
+  const made = readBaseWorld(lib, cards, only, mode, inside);
+  WORLDS.set(cards, [{ key, inside, made }, ...list].slice(0, 3));
+  return made;
+}
+
+function readBaseWorld(lib: CogitaLibrary, cards: readonly Card[], only: LandscapeOnly | null, mode: PlayMode, inside: ReadonlySet<string> | null): BaseWorld | null {
   const viewId = baseWorldViewOf(lib);
   const doc = viewId === null ? undefined : lib.docs('view').find((d) => d.id === viewId);
   if (viewId === null || doc === undefined) return null;
   const view = readView(doc.data);
   if (view.landscape?.style !== 'world') return null;
   const input = worldInputOf(lib, cards, { placeKinds: placeKindsOf(view) });
-  const full = { input, world: readWorld(input) };
-  const shown = shownInputOf(full, view.landscape?.only ?? null, scopeOf(lib)?.inside ?? null);
-  const world = shown === full.input ? full.world : readWorld(shown);
-  const lines = linesOf(world, shown.flows.filter((f) => flowFitsMode(f, 'self')), { mode: 'self' });
+  const full = { input, world: worldOnce(input) };
+  const shown = shownInputOf(full, only ?? view.landscape?.only ?? null, inside);
+  const world = shown === full.input ? full.world : worldOnce(shown);
+  const lines = linesOnce(world, shown, mode);
+  return { view: viewId, input: shown, world, lines };
+}
+
+/** The world the map shows for a learner of this base, and the state of each tower in it — `null`: the base has no world map. */
+export function towerStatesOf(lib: CogitaLibrary, cards: readonly Card[], learner: ProgressLike | null, now: number): TowerStates | null {
+  const at = baseWorldOf(lib, cards);
+  if (at === null) return null;
+  const { world, lines } = at;
   const eff = effectiveWorldFor(lib, learner);
-  const progress = learner?.progress;
-  const suspended = progress?.suspended;
   const byRef = (r: string): string | null => lib.byImportRef(r.startsWith('@') ? r.slice(1) : r, 'entity')?.id ?? null;
-  const core = readModelSettings(lib.settingsEntry()?.data).value.ranks.core.map((r) => byRef(r) ?? r);
-  const mw = buildModelWorld(modelInputOf({
-    world, lines, cards, map: null, core, rules: rulesOf({ levels: eff.levels, rules: eff.rules, knownShare: eff.knownShare }),
-    ...(suspended === undefined || suspended.size === 0 ? {} : { suspended: (k: string) => suspended.has(k) })
-  }));
-  const values = progress?.values ?? {};
-  const sessions = new Set(lib.docs('classsession').map((d) => d.id));
-  const classOnly = classOnlyCards(world);
-  const since = values[RULES_SINCE_KEY];
-  const st = new ModelKeeper(mw, {
-    isVote: (via) => sessions.has(via), classOnly: (card) => classOnly.has(card),
-    legacyUntil: typeof since === 'number' && Number.isFinite(since) && since > 0 ? since : now
-  }).sync(progress?.answers ?? new Map<string, AnswerLike>(), now, gaveOf(values));
+  const st = learnerTowers(lib, { world, lines }, cards, learner, eff, now);
   const lower = new Map([...world.places.keys()].map((k) => [k.toLowerCase(), k] as const));
   const merged = new Map([...lib.merges()].map(([from, to]) => [from.toLowerCase(), to] as const));
   const towerOf = (ref: string): string | null => {
@@ -91,7 +110,7 @@ export function towerStatesOf(lib: CogitaLibrary, cards: readonly Card[], learne
     }
     return null;
   };
-  return { world, view: viewId, state: (t) => st.towers.get(t), towerOf, label: (t) => world.places.get(t)?.label ?? t };
+  return { world, view: at.view, state: (t) => st.towers.get(t), towerOf, label: (t) => world.places.get(t)?.label ?? t };
 }
 
 /** Joint 9 in an open base: the one next tower of `given` (entry ids, in their order) — `null`: no world map, or none is a tower of it. */

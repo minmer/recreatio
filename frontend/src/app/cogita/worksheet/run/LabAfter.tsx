@@ -16,6 +16,7 @@ import { later } from '../../../ui/later';
 import { StagePlace } from '../../../ui/stage/usePlace';
 import { useBenchStore } from '../../benchStore';
 import { benchName, benchOf, benchWho } from '../../benchSign';
+import { NextStepCard } from '../../learnNext/NextStepCard';
 import { SceneExplain } from '../../SceneExplainView';
 import { WithTexts } from '../../TextSources';
 import { useCtx } from '../../ui';
@@ -40,7 +41,17 @@ function freeScene(drawing: string): string | null {
 /** A stored object state as a shot of the world (a scene's snapshot is one, with its groups and notes beside). */
 const shotOf = (v: unknown): WorldShot | null => (typeof v === 'object' && v !== null && Array.isArray((v as { things?: unknown }).things) ? v as WorldShot : null);
 
+/** 2026-12-26 (COGITA-ORDER D3) — and then the way on: the learner's one next step, also when no task of the laboratory has a bench. */
 export function LabAfter({ ctx }: { ctx: RunCtx }) {
+  return <><LabBuilt ctx={ctx} /><LabNext ctx={ctx} /></>;
+}
+
+/** The next step alone: on the list of a finished laboratory (`TaskList.tsx`), which has no page "result" when it asks for none. */
+export function LabNext({ ctx }: { ctx: RunCtx }) {
+  return ctx.keep && ctx.learner !== null ? <NextStepCard learner={ctx.learner} /> : null;
+}
+
+function LabBuilt({ ctx }: { ctx: RunCtx }) {
   const t = useT();
   const { who, seat } = useCtx();
   const [open, setOpen] = useState(false);

@@ -40,7 +40,7 @@ export interface ImpliedSetup {
   readonly threshold: number;
   /** Welcher Anteil der mitgewussten Karten doch gefragt wird. */
   readonly spotCheck: number;
-  /** In der Einstufung („explore"): ein bestandener Turm schreibt auch die Türme unter ihm gut. */
+  /** The former placement test ("explore") credited the towers beneath a passed one; 2026-12-26: still read and kept, nothing asks for it. */
   readonly placement: boolean;
 }
 

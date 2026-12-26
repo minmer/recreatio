@@ -720,8 +720,6 @@
     "settingsNoWorlds": "None yet — add them with “Link to another world” or an import.",
     "settingsRemove": "Remove",
     "settingsSave": "Save",
-    "todoIn": "in",
-    "todoChecking": "Checking links to other worlds…",
     "inWorld": "World: {name}",
     "deeper": "Going deeper in another world: {name}",
     "openIn": "Open in the world “{name}”",
@@ -730,7 +728,6 @@
     "unknownWorld": "Unknown world “@{handle}” — add it in the Settings (Other worlds).",
     "back": "‹ Back to: {name}",
     "portals": "Portals to other worlds ({n})",
-    "todoTitle": "Links to other worlds to fix ({n})",
     "todoUnreadable": "the world “{world}” is not readable"
   },
   "landscape": {
@@ -872,7 +869,10 @@
     "wrong": "wrongly chosen",
     "left": "correctly left out",
     "right": "right answer",
-    "wrongAnswer": "wrong answer"
+    "wrongAnswer": "wrong answer",
+    "none": "None of these",
+    "noneMissed": "this was the answer — none of them is right",
+    "all": "Mark everything that is right — it can be all, some or none"
   },
   "home": {
     "title": "Your home",
@@ -897,7 +897,6 @@
     "decay": "Each step further down (%)",
     "threshold": "Counts as known from (%)",
     "spotCheck": "Spot checks (%)",
-    "placement": "In “Check what you know”: passing a tower also credits the towers below it",
     "areaHow": "One card above gives its share of its own knowness; shares combine as 1 − Π(1 − share): one card 50 %, two 75 %, three 87.5 %. Only cards answered correctly at least once are skipped; a wrong answer on a topic’s own card switches the credit off for that topic until it is answered correctly again. Per link and per question in the JSON (“weight”, “evidence”, “alwaysAsk”).",
     "areaClear": "Remove the setting (as before)"
   }

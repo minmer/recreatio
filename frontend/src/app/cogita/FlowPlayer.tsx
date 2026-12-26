@@ -64,9 +64,6 @@ import { conditionText, holds, readCondition, type Facts, type FlowFacts } from 
 import { adaptiveOf, answerSignals, isAdaptive, isRemedialNode, remedialSteps, type AnswerInput as StepAnswer } from './adaptive';
 import { publicEntity, type PublicEntity } from './publish';
 import { slideText } from './slideText';
-import { PlacementStep } from './worldmap/PlacementStep';
-import { placementWorld } from './worldmap/placementWorld';
-import { exploreOnBranch, hasOpen, scopeKey, scopeTowers } from './worldmap/wmPlacement';
 import type { MediaRef } from './schema';
 import type { CogitaLibrary } from './store';
 import { CogitaContext, Markup, MediaView, originPath } from './ui';
@@ -86,8 +83,10 @@ import { CalcKeeper } from './calc/calcHost';
 import { benchWho } from './InteractiveAnswer';
 import { directStartLock, learnerGauge, OPEN_LOCK, storyAround } from './storyLock';
 import { storyWork } from './storyNext';
+import { PathEndCard } from './learnNext/NextStepCard';
 import { StoryNextChoices } from './StoryNextChoices';
 import { StoryRoute } from './StoryRoute';
+import { OuterNeeds, outerSeenBy, outerWhy } from './worldmap/OuterNeeds';
 import { isSlideEntity, slideQuestionIds } from './slideLib';
 import { slideWords } from './slideWords';
 import { Loading } from '../ui/Loading';
@@ -735,7 +734,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const lines = linesNow(running, state, facts(state));
 
   /*
-    2026-12-13 (Geschichten, P2) — DIE BÜHNE (`story/StoryStage.tsx`): wer spricht, Bild, Film, Lesen | Hören, Musik und Mitlesen. Hören
+    2026-12-13 (Geschichten, P2) — DIE BÜHNE (`story/StoryStage.tsx`): Bild, Film, Hören, Musik und Mitlesen. Hören
     geht nach dem Ausschnitt einer Folie von selbst weiter ("next"), hält an Fragen und Wahlen. Ohne Medien und ohne Odcinek: nichts.
   */
   const storyKey = [state.flow, state.step ?? '', visit, state.visited.length, state.ended ? 'e' : ''].join(':');
@@ -745,7 +744,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const storyStage = useStoryStage({
     lib: cg?.lib ?? null, flow: running, node: state.ended ? undefined : current, visited: state.visited, story: restartOpen && story !== undefined ? { ...story, paused: true } : story, viewingPast: backBy !== 0,
     stepKey: storyKey, resumable: !moved.current, holds: lesson?.holds === true,
-    onAdvance: (exit) => go(exit), entity: (r) => content.entity(content.resolve?.(r) ?? r), title: root.name
+    onAdvance: (exit) => go(exit), title: root.name
   });
 
   /* 2026-12-20 — was die nächsten zwei Schritte brauchen (Bilder, Dateien, Wzory, Zeichnungen, ihre Fragen), während dieser gezeigt wird. */
@@ -1031,23 +1030,6 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   }, [cg, cg?.lib.revision, content.cards, learner, aroundProgress, lockUnit, lockTick, running, sp, state.stack.length, state.ended]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = around.lock;
   /*
-    2026-11-12 (Einstufung, „push") — eine Möglichkeit, deren Zweig eine Einstufung trägt (ein Schritt "explore" vor der nächsten
-    Wahl, oder ein Abstecher/Unterablauf, dessen Erzählung mit ihr beginnt), die nicht gemacht und nicht ausgelassen ist und offene
-    Türme hat: zuerst und als empfohlen.
-  */
-  const pushAt = useMemo((): ReadonlySet<string> => {
-    if (current?.type !== 'choice' || cg === null || learner === null || content.cards === undefined) return new Set();
-    const options = Array.isArray(current.config.options) ? current.config.options : [];
-    const found = options.map((_, i) => [`o${i}`, exploreOnBranch(running, current.id, `o${i}`, (id) => flowOf(id))] as const).filter((x) => x[1] !== null);
-    if (found.length === 0) return new Set();
-    const pw = placementWorld(cg.lib, content.cards, learner);
-    return new Set(found.filter(([, c]) => {
-      const pos = learner.progress.positions.get(scopeKey(c!));
-      if (pos?.done === true || (pos?.chapters ?? []).includes('skip')) return false;
-      return hasOpen({ world: pw.world, state: pw.state, scope: scopeTowers(pw.world, pw.lines, c!), cardsOf: (p) => pw.state.places.get(p)?.cards ?? [] });
-    }).map(([e]) => e));
-  }, [current?.id, running, cg, cg?.lib.revision, learner, progressNow, content.cards]); // eslint-disable-line react-hooks/exhaustive-deps
-  /*
     2026-11-04 (Prompt 13) — DIREKT GEÖFFNET (nicht als Abstecher aus ihrem Überblick): verlangt ihre Einheit die Einheit einer
     anderen Erzählung, die er noch nicht zu Ende erzählt hat, sagt der Spieler es („Najpierw: Etap 1").
   */
@@ -1107,7 +1089,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     }
     return out;
   }, [ahead, content, playMode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nextStep = (id: string, kind: 'story' | 'topic', ready: boolean, missing: readonly string[], due: readonly string[], note?: string): PathNext => {
+  const nextStep = (id: string, kind: 'story' | 'topic', ready: boolean, missing: readonly string[], due: readonly string[], note?: string, outer: readonly string[] = []): PathNext => {
     const story = nextWork.get(id)?.flow;
     const work = nextWork.get(id)?.work ?? '';
     const names = (list: readonly string[]) => list.map((x) => (x === running.unit ? running.name : name(x))).slice(0, 4).join(', ');
@@ -1115,7 +1097,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const started = kept !== undefined && kept.done !== true && (kept.visited.length > 1 || (kept.inside?.length ?? 0) > 0);
     return {
       id, label: story?.name ?? name(id), kind, ready, work, ...(note === undefined ? {} : { note }), ...(started ? { state: 'started' as const } : {}),
-      why: [missing.length > 0 ? W.needsFirst(names(missing)) : '', due.length > 0 ? W.dueFirst(names(due)) : ''].filter(Boolean),
+      why: [missing.length > 0 ? W.needsFirst(names(missing)) : '', due.length > 0 ? W.dueFirst(names(due)) : '', ...outerWhy(t, outerSeenBy({ refs: outer, learner, by: id, back: '' }))].filter(Boolean),
       action: ready
         ? { label: started ? W.nextContinue : kind === 'story' ? W.startStory : W.learn, run: () => { if (story !== undefined) startStory(story); else startTopic(id); } }
         : { label: W.nextRoute, run: () => setRouteTarget({ id, aim: false }) },
@@ -1138,7 +1120,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   });
   const nextItems: PathNext[] | undefined = ahead === null ? undefined : (() => {
     const inDetours = new Set(detourNext.map((x) => x.id.slice('detour:'.length)));
-    const list = ahead.next.map((n) => nextStep(n.id, n.kind, n.ready, n.missing, n.due)).filter((x) => { const f = nextWork.get(x.id)?.flow; return f === undefined || !inDetours.has(f.id); });
+    const list = ahead.next.map((n) => nextStep(n.id, n.kind, n.ready, n.missing, n.due, undefined, n.outer)).filter((x) => { const f = nextWork.get(x.id)?.flow; return f === undefined || !inDetours.has(f.id); });
     if (!ahead.next.some((n) => n.ready) && detourNext.length === 0) {
       if (ahead.nearest !== null) list.unshift(nextStep(ahead.nearest.id, ahead.nearest.kind, true, [], [], W.nearest));
       else if (onClose !== undefined) list.unshift({ id: '~map', label: W.backToMap, kind: 'map', ready: true, action: { label: W.backToMap, run: onClose } });
@@ -1336,9 +1318,10 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       closing={{ openTopic: (id) => { const story = ahead?.stories.get(id); setTopicRun(null); if (story !== undefined) startStory(story); else startTopic(id); }, back, label: name }} />;
   }
 
-  if ((lock.missing.length > 0 || lock.weak.length > 0 || directFirst !== null) && cg !== null) {
+  const farLacks = lock.outer ?? [];
+  if ((lock.missing.length > 0 || lock.weak.length > 0 || farLacks.length > 0 || directFirst !== null) && cg !== null) {
     /* Nach „Najpierw powtórz" weiter zur Erzählung (wie im Krajobraz); nach „Ucz się" an einem fehlenden Eintrag neu geprüft. */
-    const back = () => { const weak = lockRun?.weak === true; setLockRun(null); if (weak) setUnlocked(true); else setLockTick((n) => n + 1); };
+    const back = () => { const weak = lockRun?.weak === true; setLockRun(null); if (weak && farLacks.length === 0) setUnlocked(true); else setLockTick((n) => n + 1); };
     if (lockRun !== null) return <RevisionRun key={lockRun.key} lib={cg.lib} learner={learner} source={lockRun.source} onClose={back} onDone={back} />;
     const all = content.cards ?? [];
     const runOf = (title: string, list: readonly Card[], weak: boolean) => {
@@ -1348,10 +1331,12 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const inWorkspace = typeof window !== 'undefined' && window.location.hash.startsWith('#/workspace');
     const missing = lock.missing.length > 0 || directFirst !== null;
     return (
-      <section className="cg-flow cg-flow-locked" data-flow-locked={lock.missing.length > 0 ? 'missing' : directFirst !== null ? 'story' : 'weak'}>
+      <section className="cg-flow cg-flow-locked" data-flow-locked={lock.missing.length > 0 ? 'missing' : directFirst !== null ? 'story' : farLacks.length > 0 ? 'elsewhere' : 'weak'}>
         <div className="cg-flow-step">
           <h2><TexText text={root.name} /></h2>
           {directFirst !== null && <p className="wk-note" data-flow-story-first={directFirst.length}>{W.storyFirst(directFirst.map((x) => `„${x}”`).join(', '))}</p>}
+          {/* 2026-12-26 — what is missing in another world: named, with the way there and back. */}
+          {farLacks.length > 0 && <OuterNeeds refs={farLacks} learner={learner} back={window.location.hash} {...(root.unit === undefined ? {} : { by: root.unit })} />}
           {missing ? (
             <>
               <p>{rich(t('cogitaLearnPath.flow.locked'), { b: (s) => <strong>{s}</strong> })}</p>
@@ -1368,7 +1353,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 })}
               </ol>
             </>
-          ) : (
+          ) : lock.weak.length === 0 ? null : (
             <>
               <p>{t('cogitaLearnPath.flow.weak', { count: lock.weak.length })}</p>
               <div className="wk-actions">
@@ -1443,7 +1428,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
               {reviewOpen ? W.reviewNotPassed : `✓ ${W.reviewPassed}`}
             </p>
           )}
-          <StoryNextChoices choices={choices} W={W} reviewOpen={reviewOpen} onReview={toReview} />
+          <StoryNextChoices choices={choices} W={W} reviewOpen={reviewOpen} onReview={toReview}
+            led={learner === null || lesson !== undefined || cg?.learnerStatus === undefined ? null : <PathEndCard learner={learner} flow={running.id} />} />
         </div>
       </section>
     );
@@ -1474,18 +1460,6 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       case 'opening': {
         next(() => go('next'));
         return showBody(current, state.item);
-      }
-      /* 2026-11-12 — die Einstufung: ihre Folie ("of") darüber, dann sie selbst; „done" führt weiter (zu Ende, ausgelassen, nichts offen). */
-      case 'explore': {
-        const withOf = typeof c.of === 'string' && c.of !== '';
-        if (cg === null || learner === null || content.cards === undefined) { next(() => go('done')); return withOf ? showBody(current, state.item) : null; }
-        return (
-          <>
-            {withOf && showBody(current, state.item)}
-            <PlacementStep key={current.id} lib={cg.lib} cards={content.cards} learner={learner} config={c} onDone={() => go('done')}
-              onLearn={(p) => startTopic(p)} onGoal={(p) => setRouteTarget({ id: p, aim: true })} />
-          </>
-        );
       }
       case 'question': {
         const named = askedCardOf(current, content.card);
@@ -1602,7 +1576,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           <div className="cg-choices cg-choice-list" data-flow-choice={list.length} data-flow-choice-of={withOf ? '1' : '0'}>
             {withOf && typeof c.title === 'string' && c.title !== '' && <h3 className="cg-choice-head" data-flow-choice-head=""><TexText text={c.title} /></h3>}
             <p className="cg-muted">{W.chooseRoad(list.length)}</p>
-            {list.map((o, i) => [o, i] as const).filter(([, i]) => fits.has(`o${i}`)).sort((a, b) => Number(pushAt.has(`o${b[1]}`)) - Number(pushAt.has(`o${a[1]}`))).map(([o, i]) => {
+            {list.map((o, i) => [o, i] as const).filter(([, i]) => fits.has(`o${i}`)).map(([o, i]) => {
               const exit = `o${i}`;
               const label = optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 });
               const branch = fork?.branches.find((x) => x.exit === exit);
@@ -1622,7 +1596,6 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
                 <button key={exit} type="button" className={`cg-option cg-choice-item${took ? ' is-taken' : ''}`} disabled={locked} onClick={() => go(exit)} {...lightOf(current.id, exit)} data-flow-option={exit} data-flow-option-locked={locked ? '1' : '0'} data-flow-option-taken={took ? '1' : '0'}>
                   {took ? <s><TexText text={label} /></s> : <TexText text={label} />}
                   {took && <span className="cg-muted" data-flow-option-taken-note="">{t('cogitaLearnPath.flow.optionTaken')}</span>}
-                  {pushAt.has(exit) && <span className="cg-option-push" data-flow-option-push="">{t('cogitaWorld.placement.recommended')}</span>}
                   {optionHint(o) !== '' && <span className="cg-option-hint" data-flow-option-hint=""><Markup text={optionHint(o)} /></span>}
                   {wordsOf !== '' && <span className="cg-muted" data-flow-option-work="">{wordsOf}</span>}
                   {walked && !took && <span className="cg-muted" data-flow-option-done="">{W.done}</span>}
@@ -1753,7 +1726,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         if (entityOf(current.type === 'expand' && typeof c.explain === 'string' ? c.explain : id) !== null) return null;
         break;
       }
-      case 'choice': case 'explore': if (entityOf(c.of) !== null) return null; break;
+      case 'choice': if (entityOf(c.of) !== null) return null; break;
       case 'question': if (askedCardOf(current, content.card) !== null) return null; break;
       case 'line': if (entityOf(c.of) !== null) return null; break;
       case 'review': case 'condition': case 'set': return null;

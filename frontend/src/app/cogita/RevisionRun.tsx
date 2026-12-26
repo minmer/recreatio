@@ -588,7 +588,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   const fresh = intro.current.ids;
   /* 2026-11-03 — ein Pytanie mit Generator: neu gezogen mit der Baza (`genWorld` — auch Einträge); ein Szablon: siehe `instances`. */
   const redraws = card.template === undefined && (card.params !== undefined || card.seed !== undefined);
-  if (redraws && lib !== null && drawn.current?.at !== at) drawn.current = { at, card: redrawCard(card, card.entity === undefined ? undefined : lib.entity(card.entity), `${seed}#${session.step}`, lib.genWorld()) };
+  if (redraws && lib !== null && drawn.current?.at !== at) drawn.current = { at, card: redrawCard(card, card.entity === undefined ? undefined : lib.entity(card.entity), `${seed}#${session.step}`, lib.genWorldFor(card)) };
   const asked: Card = instances.current.get(at) ?? (redraws && drawn.current?.at === at ? drawn.current.card : card);
   const promptText = (asked.answer.form === 'gap' ? asked.answer.shown : asked.prompt.map((x) => x.text).join(' ')).replace(/\s+/g, ' ').trim().slice(0, 500);
   const sendFlag = (text: string) => {

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Switch } from '../../ui/Switch';
 
 import type { T } from '../../core/i18n';
+import { GroupWay } from '../worlds/GroupWay';
 import { setFiguresWanted, setGraphicsChoice, useFiguresWanted, useGraphicsChoice, type GraphicsChoice } from './wmGraphics';
 
 interface MapMenuMode {
@@ -84,6 +85,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
               ))}
             </div>
           </section>
+          {/* 2026-12-26 — the other worlds of the group (nothing, when this one belongs to none). */}
+          <GroupWay look="menu" onPicked={() => { setOpen(false); onPicked?.(); }} />
           {onTour != null && (
             <section className="cg-wm-menusec" data-world-menu-tour="">
               <div className="cg-wm-menulist">

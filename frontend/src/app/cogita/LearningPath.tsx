@@ -1,5 +1,5 @@
 /**
- * 2026-10-27 — DIE ŚCIEŻKA: die Reihenfolge des Lernens einer Baza, sichtbar (Nauka → Ścieżka).
+ * 2026-10-27 — DIE ŚCIEŻKA: die Reihenfolge des Lernens einer Baza, sichtbar (`sciezka`; im Menü „Kolejność nauki", nur in einer Baza ohne Türme, `menu.ts`).
  *
  * Aus dem einen Graphen der Voraussetzungen (`prerequisites.ts` — die Felder „Najpierw trzeba
  * znać" und die Zależności der Ustawienia) die Ebenen, von den Grundlagen her; je Eintrag, wie er

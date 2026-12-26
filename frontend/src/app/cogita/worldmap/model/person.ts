@@ -5,8 +5,8 @@
  *   needs      what the story really needs (`personNeedsOf`): the episode's own `needs` — single questions ("@question": exactly
  *              these) and towers; a needed tower without named questions → its widest questions, at most WIDEST_MAX. `needs`
  *              absent: the towers the map derives for the story (`StoryLayer.required`). `needs: []`: open to everybody (null)
- *   asks       `personAsks`: of those only what is not known now — a fresh right answer anywhere (a review, a laboratory, a challenge
- *              even unfinished, a covered question; `evidence.ts` knownUntil) is skipped; a conquered tower needs nothing more.
+ *   asks       `personAsks`: of those only what is not known now — the one measure (`evidence.ts` knownAt: 10 % or more, answered
+ *              anywhere but on the tower's own path) is skipped; a conquered tower needs nothing more.
  *              Questions that cover others of the list come first (a right answer may make the rest unnecessary: ask again after
  *              each answer). Empty → a speech bubble; else a lock
  *   widest     the tower's questions that cover the most others (`covers`); equal: the later ones of the tower (its order puts
@@ -18,7 +18,7 @@
 
 import { knownAt } from './evidence';
 import type { ChallengeWorld } from './challenge';
-import type { ModelState, ModelWorld } from './world';
+import { hasTower, type ModelState, type ModelWorld } from './world';
 
 /** At most this many questions stand for a needed tower without named questions. */
 export const WIDEST_MAX = 3;
@@ -27,17 +27,21 @@ export interface PersonNeeds {
   readonly towers: readonly string[];
   /** Question entry ids, card keys or groups. */
   readonly questions: readonly string[];
+  /** 2026-12-26 — what the story needs in another world ("@@…"): the person names it (with the way there), he never asks it. Absent: nothing. */
+  readonly outer?: readonly string[];
 }
 
 /**
  * What a story needs, from its episode: `raw` = the episode's own `needs` with references resolved (towers and questions, as
  * `resolveEpisode` gives them — NOT the map's tower-only list); absent → `derived` (the map's required towers). `[]` → null: open to
  * everybody. Anything that is not a tower counts as a question (`groupsOfRef` drops what the world does not know).
+ * `derivedOuter` (2026-12-26): what the map derives for it in other worlds (`StoryLayer.outer`), when the episode states nothing itself.
  */
-export function personNeedsOf(raw: readonly string[] | undefined, derived: readonly string[], isTower: (id: string) => boolean): PersonNeeds | null {
-  if (raw === undefined) return { towers: [...new Set(derived.filter(isTower))], questions: [] };
+export function personNeedsOf(raw: readonly string[] | undefined, derived: readonly string[], isTower: (id: string) => boolean, derivedOuter: readonly string[] = []): PersonNeeds | null {
+  if (raw === undefined) return { towers: [...new Set(derived.filter(isTower))], questions: [], ...(derivedOuter.length === 0 ? {} : { outer: derivedOuter }) };
   if (raw.length === 0) return null;
-  return { towers: [...new Set(raw.filter(isTower))], questions: [...new Set(raw.filter((x) => !isTower(x)))] };
+  const outer = [...new Set(raw.filter((x) => x.startsWith('@@')))];
+  return { towers: [...new Set(raw.filter(isTower))], questions: [...new Set(raw.filter((x) => !isTower(x) && !x.startsWith('@@')))], ...(outer.length === 0 ? {} : { outer }) };
 }
 
 /** The groups a reference stands for: a question entry → its groups; a card key → its group; a group → itself. */
@@ -58,7 +62,7 @@ export function widestOf(w: ChallengeWorld, tower: string, max = WIDEST_MAX): st
 
 /**
  * The groups the person still asks: named questions exactly; for a needed tower without named questions its widest ≤ 3 questions
- * (none when the tower is conquered); only those without fresh knowledge anywhere. Empty → he can be talked to (speech bubble).
+ * (none when the tower is conquered); only those not known now. Empty → he can be talked to (speech bubble).
  */
 export function personAsks(w: ChallengeWorld, state: ModelState, needs: PersonNeeds): readonly string[] {
   const now = state.now;
@@ -82,8 +86,10 @@ export type Talk = 'bubble' | 'lock';
  * The mark above the person (§7) and what he asks: `needs` null (open to everybody) or `begun` (the learner already listened —
  * nothing he had is taken away) → bubble; else bubble when nothing is missing, lock otherwise.
  */
-export function storyTalk(w: ChallengeWorld, state: ModelState, needs: PersonNeeds | null, o: { readonly begun?: boolean } = {}): { readonly talk: Talk; readonly asks: readonly string[] } {
+export function storyTalk(w: ChallengeWorld, state: ModelState, needs: PersonNeeds | null, o: { readonly begun?: boolean } = {}): { readonly talk: Talk; readonly asks: readonly string[]; readonly outer?: readonly string[] } {
   if (needs === null || o.begun === true) return { talk: 'bubble', asks: [] };
   const asks = personAsks(w, state, needs);
-  return { talk: asks.length === 0 ? 'bubble' : 'lock', asks };
+  /* 2026-12-26 — what is missing in another world holds the story up, too; it is named (`outer`), not asked. */
+  const outer = (needs.outer ?? []).filter((r) => !hasTower(state, r));
+  return { talk: asks.length === 0 && outer.length === 0 ? 'bubble' : 'lock', asks, ...(outer.length === 0 ? {} : { outer }) };
 }

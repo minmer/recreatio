@@ -1,0 +1,97 @@
+{
+  "card": {
+    "label": "Twój następny krok",
+    "title": "Następnie",
+    "else": "Wybierz coś innego",
+    "finding": "Szukam następnego kroku…",
+    "failed": "Nie udało się teraz ustalić następnego kroku."
+  },
+  "go": {
+    "tower": "Do wieży",
+    "story": "Posłuchaj",
+    "storyOn": "Słuchaj dalej",
+    "lab": "Do laboratorium",
+    "path": "Dalej ścieżką",
+    "review": "Zacznij rundę",
+    "region": "Pokaż krainę",
+    "show": "Pokaż teraz"
+  },
+  "openMap": "Otwórz mapę",
+  "done": "Umiesz już wszystko w tym świecie. Rozejrzyj się spokojnie.",
+  "path": "Ścieżka do celu „{name}” została przerwana w połowie.",
+  "pathOpen": "Jedna ze ścieżek została przerwana w połowie.",
+  "goalStory": "Twój cel to opowieść „{name}”.",
+  "facts": {
+    "due": {
+      "one": "Do powtórzenia: {count} pytanie.",
+      "few": "Do powtórzenia: {count} pytania.",
+      "many": "Do powtórzenia: {count} pytań.",
+      "other": "Do powtórzenia: {count} pytania."
+    },
+    "goDue": "Powtórz teraz",
+    "none": "Teraz nie ma nic do powtórzenia.",
+    "goNone": "Do powtórek",
+    "begun": "Zaczęte: „{name}”.",
+    "fresh": "Nowe dla ciebie: „{name}”.",
+    "goOn": "Dalej",
+    "goBegin": "Zacznij",
+    "aStory": "opowieść",
+    "aFlow": "przebieg"
+  },
+  "pathEnd": "To koniec ścieżki. Teraz pokaż, co umiesz: {name}.",
+  "reviews": {
+    "title": "Czas na krótką rundę",
+    "start": "Zacznij",
+    "startThis": "Zacznij rundę: {name}",
+    "none": "Teraz nie ma nic do powtórzenia.",
+    "also": "Tu też coś blaknie",
+    "towers": {
+      "one": "{count} wieża",
+      "few": "{count} wieże",
+      "many": "{count} wież",
+      "other": "{count} wieży"
+    },
+    "plans": "Przygotowane dla ciebie",
+    "planDue": {
+      "one": "Do powtórzenia: {count} pytanie",
+      "few": "Do powtórzenia: {count} pytania",
+      "many": "Do powtórzenia: {count} pytań",
+      "other": "Do powtórzenia: {count} pytania"
+    },
+    "practiseThis": "Ćwicz: {name}",
+    "otherPlans": {
+      "one": "Jeszcze jeden plan powtórek",
+      "few": "Inne plany powtórek ({count})",
+      "many": "Inne plany powtórek ({count})",
+      "other": "Inne plany powtórek ({count})"
+    }
+  },
+  "regions": {
+    "title": "Co już wiesz",
+    "show": "Pokaż na mapie"
+  },
+  "goal": {
+    "label": "Twój cel",
+    "none": "Bez celu: to, co następne",
+    "regions": "Krainy",
+    "stories": "Opowieści",
+    "set": "Ustaw jako mój cel",
+    "is": "To jest twój cel",
+    "says": "Twoje następne kroki prowadzą właśnie tam. Możesz to zmienić w każdej chwili.",
+    "letGo": "Zrezygnuj z tego celu"
+  },
+  "start": {
+    "towers": {
+      "one": "Świat z {count} wieżą.",
+      "few": "Świat z {count} wieżami.",
+      "many": "Świat z {count} wieżami.",
+      "other": "Świat z {count} wieżami."
+    },
+    "regions": {
+      "one": "Świat z {count} wieżą w {regions} krainach.",
+      "few": "Świat z {count} wieżami w {regions} krainach.",
+      "many": "Świat z {count} wieżami w {regions} krainach.",
+      "other": "Świat z {count} wieżami w {regions} krainach."
+    }
+  }
+}

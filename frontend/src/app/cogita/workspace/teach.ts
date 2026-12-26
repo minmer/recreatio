@@ -22,6 +22,7 @@
 
 import { isObject } from '../../core/jsonKit';
 import type { FlowPosition } from '../learn';
+import { noneRight } from '../questionTypes';
 import { isBoundScope, readScope } from '../layers/layers';
 import { taskItems, type Workspace, type WsTask } from './workspace';
 import { LEVEL_OF, type WorkspaceCode, type WorkspaceProblem } from './workspaceGraph';
@@ -191,6 +192,8 @@ export function answerSig(d: Readonly<Record<string, unknown>>): string {
   if (form === 'one' || form === 'many') {
     const options = list(d.options);
     const correct = (Array.isArray(d.correct) ? d.correct : [d.correct]).map((c) => Number(c)).filter((n) => Number.isInteger(n) && n >= 0 && n < options.length);
+    /* 2026-12-26 — keine ist richtig: die Möglichkeiten selbst sind die Antwort (zwei solche Fragen haben sonst dieselbe). */
+    if (noneRight(d)) return `${form}:~none:${[...options].sort().join('|')}`;
     return correct.length === 0 ? '' : `${form}:${correct.map((i) => options[i]).sort().join('|')}`;
   }
   if (form === 'truefalse') return d.value === undefined ? '' : `${form}:${norm(d.value)}`;

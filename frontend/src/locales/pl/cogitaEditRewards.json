@@ -4,6 +4,7 @@
   "off": "W Nauce tej bazy punkty są wyłączone. Moduły „Punkty i seria” na stronach liczą je i tak.",
   "enable": "Włącz punkty w Nauce",
   "rulesLabel": "Zasady:",
+  "toRules": "Zmień zasady",
   "builtIn": " (wbudowane)",
   "docsTitle": "Zasady nagród",
   "docsHint": "Kilka zasad w jednej bazie: każde miejsce wybiera swoje — moduł „Punkty i seria” albo „Statystyki na żywo” na stronie, a Nauka tę, którą wskażesz. Punkty liczą się z odpowiedzi, więc zmiana zasad zmienia je od razu wszystkim.",

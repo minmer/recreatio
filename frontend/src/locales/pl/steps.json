@@ -183,8 +183,8 @@
     "hidden": "osoba tego nie widzi",
     "chatRead": "Nowe wiadomości {where} — wszystko przeczytane.",
     "chatUnread": "Nowe wiadomości {where} — jeszcze nieprzeczytane.",
-    "learnReached": "Nauka do {pct}% znajomości — osiągnięte. Postępy: Nauka → baza wiedzy → Postępy.",
-    "learnNotYet": "Nauka do {pct}% znajomości — jeszcze nie. Postępy: Nauka → baza wiedzy → Postępy."
+    "learnReached": "Nauka do {pct}% znajomości — osiągnięte. Postępy: Nauka → baza wiedzy → Moje postępy.",
+    "learnNotYet": "Nauka do {pct}% znajomości — jeszcze nie. Postępy: Nauka → baza wiedzy → Moje postępy."
   },
   "word": {
     "yes": "tak",

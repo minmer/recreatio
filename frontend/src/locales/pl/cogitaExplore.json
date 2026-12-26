@@ -61,7 +61,7 @@
   "try": "Spróbuj odpowiedzieć",
   "tryHide": "Zamknij próbę",
   "prompt": {
-    "head": "Przejrzałem(-am) bazę wiedzy „{base}”{handle} w Recreatio (widok „Przegląd”). Popraw ją według poniższych uwag.",
+    "head": "Przejrzałem(-am) bazę wiedzy „{base}”{handle} w Recreatio (widok „Przejrzyj”). Popraw ją według poniższych uwag.",
     "handle": " (handle: {handle})",
     "note": "Moja uwaga do całości:",
     "items": "Miejsca (trwałe nazwy jak w imporcie):",

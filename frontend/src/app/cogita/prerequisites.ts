@@ -43,7 +43,8 @@ export function fieldDependencies(entities: Iterable<Entity>, look: Pick<Lookup,
   for (const entity of entities) {
     for (const field of prerequisiteFields(entity, look)) {
       for (const target of targets(entity, field)) {
-        /* 2026-11-05 (Prompt 24) — ein Verweis in eine andere Baza ("@@historia:@…") ist ein Angebot, nie eine Voraussetzung. */
+        /* 2026-11-05 (Prompt 24) — ein Verweis in eine andere Baza ("@@historia:@…") zählt hier nie: die Kenntnis geht nicht über die Grenze
+         * einer Welt. 2026-12-26: er bindet trotzdem, auf der Karte (`worlds/outerRefs.ts`, `Place.outer`). */
         if (target.startsWith('@@')) continue;
         const [parent, child] = field.prerequisite === 'up' ? [target, entity.id] : [entity.id, target];
         out.set(`${parent}>${child}`, { parent, child, kind: 'prerequisite', impact: PREREQUISITE_IMPACT });
@@ -80,7 +81,7 @@ const push = (map: Map<string, string[]>, key: string, value: string) => {
 
 /** Aus allen Abhängigkeiten die Voraussetzungen als Graph — mit Ebenen, ohne Kreise. */
 export function prerequisiteGraph(deps: readonly Dependency[]): PrerequisiteGraph {
-  const only = deps.filter((d) => d.kind === 'prerequisite' && d.parent !== d.child);
+  const only = deps.filter((d) => d.kind === 'prerequisite' && d.parent !== d.child && !d.parent.startsWith('@@') && !d.child.startsWith('@@'));
   if (only.length === 0) return EMPTY_GRAPH;
   const edges = acyclic(only);
   const kept = new Set(edges);

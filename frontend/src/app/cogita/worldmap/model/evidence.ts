@@ -1,64 +1,55 @@
 /**
- * 2026-12-18 — THE ONE MEASURE: EVIDENCE PER QUESTION GROUP (world model, spec Part B3). Pure: no React, no store, no texts.
+ * 2026-12-26 — THE ONE MEASURE: KNOWNESS PER QUESTION GROUP (world model). Pure: no React, no store, no texts.
+ * (2026-12-18 to 2026-12-25 the measure was "fresh evidence"; what it had won is read once more in `legacy.ts`, nowhere else.)
  *
  * A "question group" is the unit of a card (`variants.ts` `unitOf`: its `"group"`, else the card itself). The world stores nothing
  * new about the learner: everything here is derived from the answer records that already exist (`learn.ts` `AnswerRecord`).
  * <code>
- *   source      from `AnswerRecord.via` (`sourceOf`): attack:/placement (samples), battle:/run: (a whole tower), fortress:, episode:
- *               (helper), worksheet: (lab), class: (class on the own device), a task session, a flow (explanation path) or anything
- *               else (review: revisions, live sessions, old answers without `via`, 2026-12-25 `repeat:` — a repetition round in the arena)
+ *   source      from `AnswerRecord.via` (`sourceOf`): attack:/placement, battle:/run:, fortress:, episode:/talk: (helper), worksheet:
+ *               (lab), class: (class on the own device), challenge: (the arena), a task session, a flow (explanation path) or anything
+ *               else (review: revisions, live sessions, old answers without `via`, `repeat:` — a repetition round in the arena)
  *   own path    an answer given on a flow whose sections lead to a tower holding this group (`pathTargets`) does NOT count — one can
- *               page back there; it only starts the review clock. Answers on OTHER towers' paths count
+ *               page back there; it only records the contact and moves the review clock. Answers on OTHER towers' paths count
  *   votes       class votes and predictions never count (`isVote(via)` — the lesson session ids —, `classOnly(card)` — "use": "lesson"
- *               questions); they do not even start the clock. `podglad` (the preview memory base) is ignored
- *   evidence    the latest counting answer, if it was correct (≥ 0,9, `knowness.ts` `gradeOf`); a later counting answer that is not
- *               correct voids it (`wrongNow`). `tries`: 1 + the wrong answers to the group just before it under the same `via`
- *               (firstTry = tries 1; the level rule "one" allows 2)
- *   fresh       while the card is not due in review: until `due` (the group's own review state from all non-vote answers, own path
- *               included), but at least `freshFloor` after the evidence (default one day: a first correct answer is due after 15
- *               minutes — without the floor a tower won in a 25-minute battle would fade before the battle ends). Floor 0 = literal
- *   sample      LEGACY ONLY (2026-12-24, guardians order §5): the latest unvoided correct attack/placement answer given before the
- *               learner's cut-over (`legacyUntil`) — an old attack sampled towers, so it still counts for the tower as a whole
- *               (`towers.ts`, SAMPLE_STEP per sampled group). New answers never sample
- *   legacy      the latest unvoided correct counting answer given before the cut-over: what derived evidence (`towers.ts`) still reads,
- *               so towers won by derivation under the old rules stay won; new answers never derive
- *   challenge   2026-12-24 (guardians order §5) — `challenge:<run>`: an answer of a challenge run counts (source `challenge`) only for a
- *               group of a tower whose guardian gave way in that run, and only up to that moment (`ctx.challengeWon`, the learner values
- *               `~gave.<run>.<tower>`); otherwise it is a `trial`: it moves the review clock and people know it (`knownUntil`), but
- *               it is no evidence — half-finished work does not count for a tower. Its tries are always 1: in a challenge a wrong
- *               answer already costs an extra light
- *   covered     2026-12-24 — a right answer to a question that `covers` others (`ModelWorld.covers`, transitive, without loops) is
- *               also a right answer for those: `world.ts` adds a covered record (`Classified.covered`) to each. It counts as evidence
- *               (and as known), never moves the review clock, never voids anything, and is fresh only COVER_SHARE of the floor — so a
- *               covered question comes up for review earlier than one really answered. At the same moment a real answer wins
- *   known       `knownUntil`: until when the latest right answer of any counting source, a trial or a covered record stays fresh
- *               (0: none, or the latest of them was wrong) — what a person of a story reads (`person.ts`)
+ *               questions); they do not even move the clock. `podglad` (the preview memory base) is ignored
+ *   two states  the review clock (`due`): from ALL answers but votes, own path included; and what counts (`trail`, `held`): the same
+ *               steps (`knowness.ts` `step`, the learner's spacing) from the COUNTING answers only — right, partly right and wrong
+ *   knowness    `knownessIn`: `knowness.ts` `knownessAt` of what counts; a wrong answer is 0. KNOWN from 10 % (`FORGOTTEN`), FIRM from
+ *               100 % (`KNOWN`), LOW below 30 % (`LOW`). Between two answers it only sinks, so each `Held` says once when it passes
+ *               100 %, 30 % and 10 % (`reachAt`: closed form, no clock runs anywhere)
+ *   challenge   an answer given in the arena counts always and at once, right or wrong, whether the round is finished or broken off
+ *   covered     a right answer to a question that `covers` others (`ModelWorld.covers`, transitive, without loops) is also a right
+ *               answer for those: `world.ts` adds a covered record (`Classified.covered`) to each. It counts, it never moves the review
+ *               clock and never takes anything away; it holds only COVER_SHARE of the time a real right answer would hold at that moment.
+ *               A later real answer that is not right ends it
+ *   seed        what was won without an answer of one's own (a placement credit; before 2026-12-26 also samples, derived towers and
+ *               stored runs, `legacy.ts`): like a right answer with the interval the old rule had granted
+ *   tries       1 + the answers just before it under the same `via` that were not right (level rule "one" allows 2); in a challenge
+ *               always 1: there a wrong answer already costs a try of the round
  * </code>
  * Incremental: a group's state depends only on its own answers (`groupStateOf`); `world.ts` recomputes only the groups an answer
  * changed, their towers and the regions above.
  */
 
-import { DEFAULT_SPACING, gradeOf, stateOf, type Spacing } from '../../knowness';
+import { DEFAULT_SPACING, FORGOTTEN, gradeOf, KNOWN, knownessAt, stateOf, step, type CardState, type Spacing } from '../../knowness';
 import { mergeMarks } from '../../variants';
 
 export const DAY = 86_400_000;
 
-/** A covered record (`covers`) stays fresh this share of the fresh floor (a real answer: the whole floor at least). */
+/** A covered record (`covers`) holds this share of the time a real right answer would hold. */
 export const COVER_SHARE = 0.5;
+/** Below this every group of a tower must be for its warning (`towers.ts`). */
+export const LOW = 0.3;
 
 /** Where an answer was given. */
 export type Source =
   | 'review' | 'attack' | 'placement' | 'battle' | 'run' | 'fortress' | 'helper' | 'lab' | 'class' | 'task' | 'path' | 'challenge'
-  | 'trial' | 'own' | 'vote' | 'ignore';
+  | 'own' | 'vote' | 'ignore';
 
-/** Sources whose correct answers are evidence. */
+/** Sources whose answers count for towers. */
 export const COUNTING: ReadonlySet<Source> = new Set<Source>(['review', 'attack', 'placement', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'task', 'path', 'challenge']);
 /** Sources that move the review clock (everything but votes and the preview). */
-export const CLOCK: ReadonlySet<Source> = new Set<Source>([...COUNTING, 'own', 'trial']);
-/** Sources whose right answers people of a stories know (`knownUntil`): counting ones and the trials of a challenge. */
-export const KNOWING: ReadonlySet<Source> = new Set<Source>([...COUNTING, 'trial']);
-/** Sources that sampled a tower under the old rules (one correct answer stood for part of the whole tower) — legacy only. */
-export const SAMPLING: ReadonlySet<Source> = new Set<Source>(['attack', 'placement']);
+export const CLOCK: ReadonlySet<Source> = new Set<Source>([...COUNTING, 'own']);
 
 /** A run id as it stands in a `via` and in a learner value key (no ':' or '.'). */
 export const runKey = (id: string): string => id.replace(/[.:\s]/g, '-');
@@ -68,7 +59,7 @@ export const VIA = {
   attack: (region: string, id: string): string => `attack:${region}:${id}`,
   battle: (tower: string, id: string): string => `battle:${tower}:${id}`,
   fortress: (lab: string, id: string): string => `fortress:${lab}:${id}`,
-  /** 2026-12-24 — a challenge run (guardians order §5): counts only for the towers whose guardian gave way in it. */
+  /** 2026-12-24 — a challenge run (the arena); 2026-12-26: its answers count always, also of a broken-off round. */
   challenge: (id: string): string => `challenge:${runKey(id)}`,
   /** 2026-12-24 — a person of a story asks before she talks (§7): ordinary answers (source `helper`). */
   talk: (story: string, id: string): string => `talk:${story}:${runKey(id)}`,
@@ -102,15 +93,10 @@ export interface SourceContext {
   readonly isTask?: (via: string) => boolean;
   /** A card that only exists for class votes / predictions ("use": "lesson"). */
   readonly classOnly?: (card: string) => boolean;
-  /**
-   * 2026-12-24 — did challenge run `run` win one of `towers` (its guardian gave way) at or after `at`? Absent: never (every
-   * challenge answer is a trial). `world.ts` builds it from `ModelOptions.gave`.
-   */
-  readonly challengeWon?: (run: string, towers: readonly string[], at: number) => boolean;
 }
 
 /** The source of an answer for a group held by `groupTowers`. */
-export function sourceOf(answer: Pick<AnswerIn, 'key' | 'via'> & { readonly at?: number }, groupTowers: readonly string[], ctx: SourceContext): Source {
+export function sourceOf(answer: Pick<AnswerIn, 'key' | 'via'>, groupTowers: readonly string[], ctx: SourceContext): Source {
   if (ctx.classOnly?.(answer.key) === true) return 'vote';
   const via = (answer.via ?? '').trim();
   if (via === '') return 'review';
@@ -129,7 +115,7 @@ export function sourceOf(answer: Pick<AnswerIn, 'key' | 'via'> & { readonly at?:
       case 'worksheet': return 'lab';
       case 'class': return 'class';
       case 'repeat': return 'review';
-      case 'challenge': return ctx.challengeWon?.(via.slice(colon + 1), groupTowers, answer.at ?? Infinity) === true ? 'challenge' : 'trial';
+      case 'challenge': return 'challenge';
       default: break;
     }
   }
@@ -149,125 +135,133 @@ export interface Classified {
   readonly covered?: boolean;
 }
 
-export interface Evidence {
+/** Won without an answer of one's own (see the header): from `at` on like a right answer with this interval (ms). */
+export interface Seed { readonly at: number; readonly interval: number }
+
+/**
+ * WHAT A GROUP HOLDS after one of its counting answers (or a covered record, or a seed), until the next: a knowness that only sinks.
+ * The better of the real answers (`real`) and of what came with other questions (`extra`) counts.
+ */
+export interface Held {
+  /** When it began. */
   readonly at: number;
-  readonly correct: boolean;
-  readonly firstTry: boolean;
+  /** The state of the counting answers (`null`: none yet). */
+  readonly real: CardState | null;
+  /** The tries of the latest of them (see the header); 1 without one. */
   readonly tries: number;
-  readonly source: Source;
-  /** 1 for every direct answer; derived evidence (a tower's dependants) is weighed in `towers.ts` (DERIVED_WEIGHT). */
-  readonly weight: number;
-  /** 2026-12-24 — a covered record (a right answer to a question covering this one). */
-  readonly covered?: boolean;
+  /** Covered records and seeds: like a right answer at `at` with this interval. */
+  readonly extra: Seed | null;
+  /** Firm (≥ 100 %) before this moment, not low (≥ 30 %) before this one, known (≥ 10 %) before this one; 0: not at all. */
+  readonly firmUntil: number;
+  readonly lowFrom: number;
+  readonly knownUntil: number;
 }
 
 export interface GroupState {
   readonly group: string;
   /** Any answer but votes and the preview — also on the own path ("met"). */
   readonly answered: boolean;
-  /** Counting answers. */
+  /** Counting answers (without covered records and seeds). */
   readonly counted: number;
-  /** The latest counting answer was not correct: the group counts 0, whatever else the tower has. */
-  readonly wrongNow: boolean;
-  /** When that wrong answer was given (0 unless `wrongNow`) — a credit given later still stands (`towers.ts` credits). */
-  readonly wrongAt: number;
-  /** When the group is due in review (`null`: never answered). */
+  /** When the group is due in review — from all answers, the own path included (`null`: never answered). */
   readonly due: number | null;
-  /** The latest counting answer, if correct. */
-  readonly evidence: Evidence | null;
-  /** Until when that evidence is fresh (0: none). */
-  readonly freshUntil: number;
-  /** The latest unvoided correct attack / placement answer given before the cut-over (`legacyUntil`) and its freshness — legacy only. */
-  readonly sample: { readonly tries: number; readonly at: number; readonly freshUntil: number } | null;
-  /**
-   * 2026-12-24 — the latest unvoided correct counting answer given before the cut-over (`legacyUntil`) and its freshness: what derived
-   * evidence still reads (`towers.ts`), so a tower won by derivation under the old rules stays won. Null for every new answer.
-   */
-  readonly legacy: { readonly tries: number; readonly at: number; readonly freshUntil: number } | null;
-  /** 2026-12-24 — until when the group is known (the latest right counting, trial or covered answer, fresh); 0: not known. */
-  readonly knownUntil: number;
+  /** What it held after each counting moment, oldest first (the towers replay it, `towers.ts`). */
+  readonly trail: readonly Held[];
+  /** The latest of them (`null`: nothing counted yet). */
+  readonly held: Held | null;
   readonly lastAt: number;
 }
 
 export interface EvidenceOptions {
+  /** The learner's spacing (`learner.spacing`); default DEFAULT_SPACING. */
   readonly spacing?: Spacing;
-  /** Evidence stays fresh at least this long (ms); default DAY. */
-  readonly freshFloor?: number;
-  /**
-   * 2026-12-24 (guardians order §5) — THE CUT-OVER: answers given before this moment keep the old rules — sampling (SAMPLE_STEP)
-   * and derived evidence still count from them, so every tower won before stays won; answers from then on never sample and never
-   * derive. Default 0: every answer is new. The map passes the learner's own moment (`RULES_SINCE_KEY`, written once).
-   */
-  readonly legacyUntil?: number;
 }
 
-export const emptyGroup = (group: string): GroupState => ({ group, answered: false, counted: 0, wrongNow: false, wrongAt: 0, due: null, evidence: null, freshUntil: 0, sample: null, legacy: null, knownUntil: 0, lastAt: 0 });
+export const emptyGroup = (group: string): GroupState => ({ group, answered: false, counted: 0, due: null, trail: [], held: null, lastAt: 0 });
 
-/** Oldest first; at the same moment a covered record before a real answer (the real one is the latest: it wins). */
+/** Oldest first; at the same moment a covered record before a real answer, the less right one first (`mergeMarks` keeps that one). */
 const byTime = (a: Classified, b: Classified): number => a.at - b.at || (a.covered === true ? 0 : 1) - (b.covered === true ? 0 : 1) || a.correctness - b.correctness;
 
-/** Every counting answer of a group as evidence items (oldest first). */
-export function evidenceOf(list: readonly Classified[]): Evidence[] {
-  const out: Evidence[] = [];
-  let wrongVia: string | null = null;
-  let wrongRun = 0;
-  for (const a of list.filter((x) => Number.isFinite(x.at)).slice().sort(byTime)) {
-    if (!COUNTING.has(a.source)) continue;
-    const ok = gradeOf(a.correctness) === 'correct';
-    if (a.covered === true) {
-      /* A covered record: always right, one try, outside the tries of the real answers. */
-      if (ok) out.push({ at: a.at, correct: true, firstTry: true, tries: 1, source: a.source, weight: 1, covered: true });
-      continue;
-    }
-    /* In a challenge a wrong answer costs a light, never a try (the guardian gave way only when nothing was missing). */
-    const tries = ok ? (a.source === 'challenge' ? 1 : 1 + (wrongVia === a.via ? wrongRun : 0)) : 1;
-    out.push({ at: a.at, correct: ok, firstTry: ok && tries === 1, tries, source: a.source, weight: 1 });
-    if (ok) { wrongRun = 0; wrongVia = null; } else if (wrongVia === a.via) wrongRun += 1; else { wrongVia = a.via; wrongRun = 1; }
-  }
-  return out;
+/**
+ * WHEN A STATE FALLS BELOW `k` — `knownessAt` solved for the time: q · √(10 / (1 + 9 · t / interval)) = k. 0: never that high (or a
+ * wrong answer). A right answer passes 100 % after 1 interval, 30 % after 12.2, 10 % after 111.
+ */
+export function reachAt(s: Pick<CardState, 'at' | 'interval' | 'q'> | null, k: number): number {
+  if (s === null || gradeOf(s.q) === 'wrong') return 0;
+  const x = (10 * s.q * s.q) / (k * k) - 1;
+  return x <= 0 ? 0 : s.at + (Math.max(1, s.interval) * x) / 9;
 }
 
-/** The state of one group from its answers (any order). */
-export function groupStateOf(group: string, list: readonly Classified[], o: EvidenceOptions = {}): GroupState {
-  const floor = Math.max(0, o.freshFloor ?? DAY);
-  const cut = o.legacyUntil ?? 0;
+const right = (at: number) => ({ at, correctness: 1 });
+/** A seed as a state (`knownessAt`, `reachAt`). */
+const seedState = (s: Seed): CardState => ({ at: s.at, interval: s.interval, elapsed: 0, best: 0, q: 1, lapsed: false, answers: 0, right: true });
+
+function heldOf(at: number, real: CardState | null, tries: number, extra: Seed | null): Held {
+  const x = extra === null ? null : seedState(extra);
+  const until = (k: number) => Math.max(reachAt(real, k), reachAt(x, k));
+  return { at, real, tries, extra, firmUntil: until(KNOWN), lowFrom: until(LOW), knownUntil: until(FORGOTTEN) };
+}
+
+/** The knowness of what a group holds at `t` (0 … 3.16; a wrong answer: 0). */
+export function knownessIn(h: Held | null | undefined, t: number): number {
+  if (h === null || h === undefined) return 0;
+  const real = h.real === null || gradeOf(h.real.q) === 'wrong' ? 0 : knownessAt(h.real, t);
+  return h.extra === null ? real : Math.max(real, knownessAt(seedState(h.extra), t));
+}
+
+/** The state of one group from its answers (any order) and what was won for it without an answer (`seeds`). */
+export function groupStateOf(group: string, list: readonly Classified[], o: EvidenceOptions = {}, seeds: readonly Seed[] = []): GroupState {
+  const sp = o.spacing ?? DEFAULT_SPACING;
   const sorted = list.filter((x) => Number.isFinite(x.at)).slice().sort(byTime);
   const clock = sorted.filter((a) => CLOCK.has(a.source) && a.covered !== true);
-  const items = evidenceOf(sorted);
-  const knowing = sorted.filter((a) => KNOWING.has(a.source));
-  if (clock.length === 0 && items.length === 0 && knowing.length === 0) return emptyGroup(group);
-  const st = clock.length === 0 ? null : stateOf(mergeMarks([clock.map((a) => ({ at: a.at, correctness: a.correctness }))]), o.spacing ?? DEFAULT_SPACING);
-  const due = st === null ? null : st.at + st.interval;
-  let evidence: Evidence | null = null;
-  let sample: { tries: number; at: number } | null = null;
-  let legacy: { tries: number; at: number } | null = null;
-  for (const e of items) {
-    if (!e.correct) { evidence = null; sample = null; legacy = null; continue; }
-    evidence = e;
-    if (e.at < cut && e.covered !== true) {
-      legacy = { tries: e.tries, at: e.at };
-      if (SAMPLING.has(e.source)) sample = { tries: e.tries, at: e.at };
+  const st = clock.length === 0 ? null : stateOf(mergeMarks([clock.map((a) => ({ at: a.at, correctness: a.correctness }))]), sp);
+  const trail: Held[] = [];
+  let real: CardState | null = null;
+  let tries = 1;
+  let wrongVia: string | null = null;
+  let wrongRun = 0;
+  /* The covered records alone, as if each were a right answer (its interval grows with them). */
+  let covers: CardState | null = null;
+  let extra: Seed | null = null;
+  let counted = 0;
+  let last = 0;
+  const put = (at: number) => { const h = heldOf(at, real, tries, extra); if (trail.length > 0 && trail[trail.length - 1]!.at === at) trail[trail.length - 1] = h; else trail.push(h); };
+  const sow = (s: Seed) => { extra = { at: s.at, interval: Math.max(s.interval, (extra as Seed | null)?.interval ?? 0) }; };
+  const seedsLeft = seeds.slice().sort((a, b) => a.at - b.at || a.interval - b.interval);
+  let si = 0;
+  const sowUntil = (t: number) => { while (si < seedsLeft.length && seedsLeft[si]!.at <= t) { const s = seedsLeft[si]!; si += 1; sow(s); put(s.at); } };
+  for (const a of sorted) {
+    if (!COUNTING.has(a.source)) continue;
+    /* A seed of the same moment comes first: a real answer then is the later word. */
+    sowUntil(a.at);
+    if (a.covered === true) {
+      covers = step(covers, right(a.at), sp);
+      const own: number = real === null ? 0 : step(real, right(a.at), sp).interval;
+      sow({ at: a.at, interval: COVER_SHARE * Math.max(covers.interval, own) });
+    } else {
+      counted += 1;
+      last = a.at;
+      /* Two real answers of one moment are one: the less right one (as `mergeMarks`). */
+      if (real !== null && real.at === a.at) continue;
+      real = step(real, { at: a.at, correctness: a.correctness }, sp);
+      if (gradeOf(a.correctness) === 'correct') {
+        tries = a.source === 'challenge' ? 1 : 1 + (wrongVia === a.via ? wrongRun : 0);
+        wrongVia = null; wrongRun = 0;
+      } else {
+        wrongRun = wrongVia === a.via ? wrongRun + 1 : 1; wrongVia = a.via;
+        tries = 1 + wrongRun;
+        covers = null; extra = null;
+      }
     }
+    put(a.at);
   }
-  const last = items[items.length - 1];
-  const fresh = (at: number, covered = false) => Math.max(due ?? 0, at + (covered ? COVER_SHARE * floor : floor));
-  const wrongNow = last !== undefined && !last.correct;
-  /* Known: the latest right answer of a counting source, a trial or a covered record — unless a later one of them was wrong. */
-  let knownAt: Classified | null = null;
-  for (const a of knowing) knownAt = a.covered === true || gradeOf(a.correctness) === 'correct' ? a : null;
-  const lastAt = Math.max(clock.length === 0 ? 0 : clock[clock.length - 1]!.at, last === undefined ? 0 : last.at);
+  sowUntil(Infinity);
+  if (clock.length === 0 && trail.length === 0) return emptyGroup(group);
   return {
-    group, answered: clock.length > 0, counted: items.length, wrongNow, wrongAt: wrongNow ? last.at : 0, due, evidence,
-    freshUntil: evidence === null ? 0 : fresh(evidence.at, evidence.covered === true),
-    sample: sample === null ? null : { ...sample, freshUntil: fresh(sample.at) },
-    legacy: legacy === null ? null : { ...legacy, freshUntil: fresh(legacy.at) },
-    knownUntil: knownAt === null ? 0 : fresh(knownAt.at, knownAt.covered === true),
-    lastAt
+    group, answered: clock.length > 0, counted, due: st === null ? null : st.at + st.interval, trail, held: trail[trail.length - 1] ?? null,
+    lastAt: Math.max(clock.length === 0 ? 0 : clock[clock.length - 1]!.at, last)
   };
 }
 
-/** Known at `t` (the person's measure: any fresh right answer, also a trial or a covered one). */
-export const knownAt = (g: GroupState | undefined, t: number): boolean => g !== undefined && g.knownUntil > t;
-
-/** Fresh at `t` (and, `always`, regardless of time: still unvoided). */
-export const freshAt = (g: GroupState, t: number, always = false): boolean => g.evidence !== null && (always || g.freshUntil > t);
+/** KNOWN AT `t`: 10 % or more — the one rule for the dots of the arena, the people of the stories and the towers. */
+export const knownAt = (g: GroupState | undefined, t: number): boolean => g !== undefined && g.held !== null && g.held.knownUntil > t;

@@ -101,9 +101,10 @@ links, layers and structures.
 | --- | --- | --- |
 | kits | `"kind": "tools" / "toolbox" / "marks" / "checks" / "lab" / "calculator"` | brief §4.4; one document may hold several (`"kits": [...]` inside) |
 | kinds of parts, link kinds, marks | `options` | names of tools offered on the touched thing |
-| toolbox categories / groups | `from` | appears from this task on, then stays |
+| toolbox categories / groups | `from` | there while an open task stands at this task or after it (2026-12-26; before: appeared, then stayed) |
+| a tool | `about` | one sentence: what it does and what it is for; standard tools have the app's own (`bench.about`) |
 | worksheet | `bench`, `use` + `params`, `requires` | §3; a worksheet made from a `lab` kit; "finish A first" as an overridable recommendation |
-| task | `lay`, `alone` | which objects lie on the bench; the last task on an empty bench (`fresh`, help step 1 only) |
+| task | `lay`, `alone` | which objects lie on the bench; a task on an empty bench of its own (`fresh`; since 2026-12-26 with the same help as every task) |
 | lab question | `object` (the bench's object instead of an own drawing), `targets` (`places`, `also`, `not`, `fit`, `slack`, `whole`), goal lines with `id, about, when, close, closePoints, level, points, live, say`, `samples`, `check: { use, params }` | brief §7; old `{when, label}` lines mean `must`, 1 point |
 | question, lab, worksheet, base settings | `calculator` | `true` / `false` / a key set / `{ keys, also, constants }` |
 | criteria | `{ "goal": "<question>", "line" \| "points" }` | bench points reach `weight`, `required`, `minimum`, `score` |

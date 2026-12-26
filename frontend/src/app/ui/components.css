@@ -682,3 +682,11 @@ html.wk-fullpage-open #root { visibility: hidden; transition: visibility 0s line
 .wk-qr-open:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
 .wk-qr-full { display: flex; align-items: center; justify-content: center; min-height: 100%; background: #fff; border-radius: var(--wk-radius-md, 8px); padding: var(--wk-space-3); cursor: zoom-out; }
 .wk-qr-full svg { width: min(92vw, calc(100dvh - 8rem)); height: auto; max-width: 100%; }
+
+/* 2026-12-26 — a level reached as small steps, each taller than the one before (`LevelMark.tsx`): filled ones count, the rest are outlines. */
+.wk-level { display: inline-flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.wk-level-steps { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; height: 0.875rem; }
+.wk-level-step { box-sizing: border-box; width: 0.3125rem; height: 45%; border: 1px solid currentColor; border-radius: var(--wk-radius-xs); opacity: 0.55; }
+.wk-level-step:nth-child(2) { height: 72%; }
+.wk-level-step:nth-child(3) { height: 100%; }
+.wk-level-step.is-on { background: currentColor; opacity: 1; }

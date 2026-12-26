@@ -191,7 +191,7 @@ function answerWords(card: Card): string {
   const a = card.answer;
   if (a.form === 'number') return `${a.values.map((v) => String(Number(v.toPrecision(6)))).join(' / ')}${a.unit === '' ? '' : ` ${a.unit}`}`;
   if (a.form === 'one') return a.options[a.correct] ?? '';
-  if (a.form === 'many') return a.correct.map((i) => a.options[i] ?? '').join(', ');
+  if (a.form === 'many') return a.correct.length === 0 ? t('cogitaLearn.choice.none') : a.correct.map((i) => a.options[i] ?? '').join(', ');
   if (a.form === 'text' || a.form === 'gap') return a.accepted[0] ?? '';
   return '';
 }

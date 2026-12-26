@@ -3,10 +3,10 @@
     "cardsFailed": "die Karten ließen sich nicht zählen",
     "notJson": "Das ist kein JSON-Dokument.",
     "noForms": "Im Dokument gibt es kein Formular — die Liste „forms“ fehlt.",
-    "skippedElsewhere": "Übersprungen (das wird in den Schemata oder in den Einstellungen importiert): {list}.",
+    "skippedElsewhere": "Übersprungen (das wird unter „Einrichten“ importiert): {list}.",
     "sourceText": "Das ist ein Quelltext (\"recreatio/source-text\") — er wird in der Bibliothek importiert, nicht in Cogita: mit einem neuen Werk unter Quellen „Werk mit Text (JSON)“; für ein Werk, das es schon gibt — auf seiner Seite, im Kasten „Quelltext“.",
     "unknownFormat": "Unbekanntes Format „{format}“. Erwartet: {course}, {schema}, {entities} oder {flow}.",
-    "kindNoRemove": "Art „{name}“: Arten werden nicht per Import gelöscht — Schemata → Art → „Art löschen“ zeigt, was mit ihr verschwindet. Übersprungen.",
+    "kindNoRemove": "Art „{name}“: Arten werden nicht per Import gelöscht — Einrichten → Eintragsarten → Art → „Art löschen“ zeigt, was mit ihr verschwindet. Übersprungen.",
     "builtinGone": "Die eingebaute Art „{builtin}“ gibt es nicht mehr (eingebaute Themen, Wissen und Kommentare gibt es nicht) — übersprungen.",
     "fieldTypeChange": "Art „{kind}“: Feld „{field}“ ändert seinen Typ ({from} → {to}) — bisherige Werte können „außerhalb des Schemas“ landen.",
     "fieldsKept": "Art „{kind}“: Felder, die nicht im Dokument stehen, bleiben ({fields}).",
@@ -20,7 +20,7 @@
     "merged": "Die Einträge „@{a}“ und „@{b}“ sind heute ein Eintrag (zusammengeführt) — gespeichert wird einer; was schon darin steht, bleibt.",
     "nameIsLibraryKey": "Der Name „@{name}“ im Dokument ist auch ein Schlüssel in der Bibliothek — Verweise „@{name}“ in diesem Dokument führen zum Eintrag aus dem Dokument. Gib den Einträgen andere Namen (z. B. „@{name}/ganz/frage“).",
     "refNowhere": "der Verweis „@{name}“ führt ins Leere (es gibt keinen Eintrag dieses Namens, weder im Dokument noch in der Basis) — übersprungen",
-    "refNowhereLibrary": "der Verweis „@{name}“ führt ins Leere — übersprungen (falls das der Schlüssel eines Werks der Bibliothek ist: diese Basis muss sie nutzen — Mehr → Einstellungen → Quellen)",
+    "refNowhereLibrary": "der Verweis „@{name}“ führt ins Leere — übersprungen (falls das der Schlüssel eines Werks der Bibliothek ist: diese Basis muss sie nutzen — Einrichten → Quellen)",
     "noKind": "Eintrag {entry}: diese Art gibt es nicht — übersprungen.",
     "foreignKind": "Eintrag {entry} ist von der Art „{kind}“ — er wird als Kopie in dieser Basis gespeichert. Meist verweist man auf den vorhandenen Eintrag der Bibliothek mit seinem Schlüssel oder seiner Kennung.",
     "entryFieldMissing": "Eintrag {entry}, Feld „{field}“: {why}.",
@@ -48,8 +48,8 @@
     "summaryEntries": "Einträge: {fresh} neu, {changed} zu ändern.",
     "summaryDocs": "{doc}: {fresh} neu, {changed} zu ändern.",
     "summaryRemove": "Zu löschen: {count}.",
-    "wholeWorldLine": "GANZE WELT: Alles, was die Datei nicht enthält, wird gelöscht — Einträge: {entries}, Strukturen (Abläufe, Ansichten, Wiederholungen, …): {docs}. Jedes steht unten und lässt sich abwählen.",
-    "wholeWorldPartLine": "GANZE WELT, Teil „{part}“: Alles aus diesem Teil, was die Datei nicht enthält, wird gelöscht — Einträge: {entries}, Strukturen (Abläufe, Ansichten, Wiederholungen, …): {docs}. Jedes steht unten und lässt sich abwählen.",
+    "wholeWorldLine": "GANZE WELT: Alles, was die Datei nicht enthält, wird gelöscht — Einträge: {entries}, Strukturen (Abläufe, Ansichten, Wiederholungen, …): {docs}. Jedes steht unten; nichts davon wird gelöscht, bevor du es entschieden hast.",
+    "wholeWorldPartLine": "GANZE WELT, Teil „{part}“: Alles aus diesem Teil, was die Datei nicht enthält, wird gelöscht — Einträge: {entries}, Strukturen (Abläufe, Ansichten, Wiederholungen, …): {docs}. Jedes steht unten; nichts davon wird gelöscht, bevor du es entschieden hast.",
     "wholeWorldNotBool": "\"wholeWorld\" muss true oder false sein — diese Datei löscht nichts.",
     "partEmpty": "\"part\" ist leer — die Datei gehört zu keinem Teil.",
     "wholeWorldCourseOnly": "\"wholeWorld\" und \"part\" gelten nur in einem Kurs (\"format\": \"{course}\") — hier übergangen.",
@@ -66,7 +66,7 @@
     "anchorNoEntry": "Einstieg „{name}“: den Eintrag „{entry}“ gibt es nicht — der Einstieg führt zur Ansicht ohne Eintrag.",
     "anchorForeignEntry": "Einstieg „{name}“: „{entry}“ ist ein Eintrag der Bibliothek oder des Scriptoriums, nicht dieser Basis — übersprungen.",
     "anchorNoView": "Einstieg „{name}“: die Ansicht „{view}“ gibt es nicht — der Einstieg führt zur Seite des Eintrags.",
-    "anchorNoWork": "Einstieg „{name}“: das Werk „{work}“ ist nicht in den Bibliotheken, die diese Basis nutzt — füge die Bibliothek unter Mehr → Einstellungen → Quellen hinzu.",
+    "anchorNoWork": "Einstieg „{name}“: das Werk „{work}“ ist nicht in den Bibliotheken, die diese Basis nutzt — füge die Bibliothek unter Einrichten → Quellen hinzu.",
     "anchorNotWork": "Einstieg „{name}“: „{work}“ ist kein Werk der Bibliothek — übersprungen.",
     "anchorWithoutWork": "Einstieg „{name}“: kein Werk — der Knopf in der Bibliothek erscheint nicht.",
     "preview": {
@@ -162,9 +162,10 @@
       "toCards": "Die Stufen sind ausgeschaltet: ein Turm ist erreicht, wenn seine Karten gekonnt sind. Die Durchgänge bleiben gespeichert und zählen wieder, wenn Stufen zurückkommen.",
       "own": "Lernende, die eigene Stufen eingestellt haben, behalten sie, ausser die Einstellung ist gesperrt."
     },
-    "exploreRange": "die Einstufung: \"{field}\" ist {value} — erlaubt ist eine ganze Zahl von 1 bis 10 (sie wird begrenzt)",
-    "exploreLevels": "die Einstufung: die Zielstufen {list} gibt es in dieser Baza nicht (sie hat {levels})",
-    "exploreEmpty": "die Einstufung: ihr Bereich nennt nichts, was es hier gibt — offen kann nie etwas sein",
+    "exploreRetired": {
+      "one": "Der Schritt \"explore\" (die frühere Einstufung) steht in {count} Pfad: er kommt mit hinein, aber die App übergeht ihn — an seiner Stelle steht die Arena. Lass den Schritt weg.",
+      "other": "Der Schritt \"explore\" (die frühere Einstufung) steht in {count} Pfaden: er kommt mit hinein, aber die App übergeht ihn — an seiner Stelle steht die Arena. Lass den Schritt weg."
+    },
     "branchLine": "Ablauf „{flow}“, Frage „{step}“: {what}",
     "unitIssue": "Einheit „{name}“: {text}",
     "unitError": "Fehler: {text}",
@@ -264,8 +265,8 @@
     "tallyMany": "{count} Antworten (z. B. {list}): {text}",
     "notProgress": "Das ist kein Fortschrittsdokument (ein JSON-Objekt wurde erwartet).",
     "otherFormat": "Anderes Format: \"{format}\" — erwartet \"{expected}\".",
-    "otherBase": "Das ist der Fortschritt aus einer anderen Wissensbasis — importiere ihn dort, in ihrem „Fortschritt“.",
-    "otherBaseNamed": "Das ist der Fortschritt aus einer anderen Wissensbasis („{name}“) — importiere ihn dort, in ihrem „Fortschritt“.",
+    "otherBase": "Das ist der Fortschritt aus einer anderen Wissensbasis — importiere ihn dort, unter „Mein Fortschritt“.",
+    "otherBaseNamed": "Das ist der Fortschritt aus einer anderen Wissensbasis („{name}“) — importiere ihn dort, unter „Mein Fortschritt“.",
     "noAnswers": "Die Liste \"answers\" fehlt.",
     "version": "Version {version} — ich kenne Version {known}; ich lese, was ich erkenne.",
     "unknownTopKey": "Unbekannter Schlüssel \"{key}\" — übersprungen.",
@@ -475,7 +476,7 @@
       "explanation": "Erklärung, die gleich nach der Antwort aufgeklappt erscheint (2–4 Sätze, Formeln $…$, Quellen [@werk, S. 12])",
       "answers": "Angenommene Antworten (text, number, date, gap) — die erste ist die Musterantwort; Eintippen braucht nie LaTeX",
       "options": "Möglichkeiten (one, many) — können Formeln $…$ enthalten",
-      "correct": "Nummern der richtigen Möglichkeiten, ab 0 (one, many)",
+      "correct": "Nummern der richtigen Möglichkeiten, ab 0 (one, many); many: alle, einige oder keine — eine leere Liste [] sagt, dass keine richtig ist (fehlt das Feld, ist die Frage unfertig)",
       "feedback": "Ein Satz zu jeder Möglichkeit, in derselben Reihenfolge wie „Zur Auswahl“ (leer: kein Satz) — nach der Antwort steht er unter der gewählten und unter den richtigen (one, many)",
       "optionDrawings": "Ein Bild je Möglichkeit, in der Reihenfolge der Möglichkeiten (null, wo keines) — dasselbe JSON wie \"drawing\"; still in der Möglichkeit gezeigt, zwei Möglichkeiten je Zeile (2 × 2 auf dem Telefon). Die Möglichkeit behält ihren Text (eine kurze Beschriftung).",
       "value": "Ob die Aussage wahr ist (truefalse)",
@@ -633,7 +634,7 @@
     "many": {
       "label": "Mehrere aus mehreren",
       "prompt": "Frage",
-      "says": "Mehrere Möglichkeiten, mehrere können richtig sein — alle müssen markiert werden. Jede Aussage zählt einzeln (richtig markiert oder richtig ausgelassen), das Ergebnis ist ihr Mittel; jede ist auch ein eigener Fakt und zählt daher auf jeder Karte, auf der sie steht. Lange Liste mit „Wie viele auf einmal“ — jede Aussage hat ihre eigene Karte. Zu jeder Möglichkeit kann ein Satz für nach der Antwort stehen."
+      "says": "Mehrere Möglichkeiten; alle, einige oder keine davon können richtig sein. Markiert wird jede richtige — oder „Nichts davon“, der Knopf unter jeder solchen Frage. Jede Aussage zählt einzeln (richtig markiert oder richtig ausgelassen), das Ergebnis ist ihr Mittel; jede ist auch ein eigener Fakt und zählt daher auf jeder Karte, auf der sie steht. Lange Liste mit „Wie viele auf einmal“ — jede Aussage hat ihre eigene Karte. Zu jeder Möglichkeit kann ein Satz für nach der Antwort stehen."
     },
     "truefalse": {
       "label": "Wahr oder falsch",
@@ -699,7 +700,8 @@
     "date": "Gib die richtige Antwort ein — ein Datum (z. B. 1410 oder 1410-07-15).",
     "twoOptions": "Füge mindestens zwei Möglichkeiten hinzu.",
     "markOne": "Markiere die richtige Möglichkeit.",
-    "markMany": "Markiere die richtigen Möglichkeiten.",
+    "markMany": "Markiere die richtigen Möglichkeiten — oder sage, dass keine davon richtig ist.",
+    "manyOpen": "{name}: keine Möglichkeit ist als richtig genannt (\"correct\" fehlt), darum gibt die Frage keine Karte. Ist keine der Möglichkeiten richtig, schreibe \"correct\": [].",
     "oneOnly": "Bei „Eine aus mehreren“ ist genau eine richtig — markiert sind mehr (wechsle zu „Mehrere aus mehreren“).",
     "truefalse": "Wähle, ob die Aussage wahr ist.",
     "order": "Füge mindestens zwei Elemente hinzu, in der richtigen Reihenfolge.",
@@ -756,8 +758,8 @@
     "readingChanged": "anderes Lesemuster",
     "fieldRemoved": "(Feld entfernt)",
     "kinds": "Arten",
-    "nothingPoints": "nichts zeigt darauf",
-    "unlinkedFrom": "der Verweis verschwindet aus: {list}",
+    "nothingPoints": "Nichts zeigt darauf.",
+    "unlinkedFrom": "Der Verweis verschwindet aus: {list}",
     "removed": "(entfernt)",
     "unsavedEntry": "Eintrag „{title}“",
     "unsavedKind": "Art „{name}“",
@@ -785,7 +787,7 @@
       "one": "{count} Element",
       "other": "{count} Elementen"
     },
-    "gone": "Zu löschen: {count} — {words} (jedes unten aufgeführt, jedes lässt sich abwählen).",
+    "gone": "Zu löschen: {count} — {words} (jedes unten aufgeführt, jedes wartet auf eine Entscheidung).",
     "textsHere": {
       "one": "{count} Text verweist hierher",
       "other": "{count} Texte verweisen hierher"
@@ -797,50 +799,7 @@
   },
   "reviewPanel": {
     "checkingWorlds": "Prüfe Verweise auf andere Welten…",
-    "fixEdited": "Korrigiere die geänderten Werte: {list}",
-    "title": "Durchsicht vor dem Speichern",
-    "summary": "Gespeichert wird: {fresh} von {total}{edits}{gone}.",
-    "freshCount": {
-      "one": "{count} neues Element",
-      "other": "{count} neue Elemente"
-    },
-    "summaryEdits": " und {edits} von {total} an Bestehendem",
-    "editsCount": {
-      "one": "{count} Änderung",
-      "other": "{count} Änderungen"
-    },
-    "summaryGone": "; gelöscht werden {on} von {total}",
-    "editsNeedAccept": "Änderungen an Bestehendem werden erst nach dem Annehmen gespeichert — jede lässt sich auch korrigieren.",
-    "allOrNothing": "Alles wird in einem Speichervorgang gespeichert — oder nichts.",
-    "blocked": "So ausgewählt wird nicht gespeichert — es würde auf etwas zeigen, das es nicht geben wird:",
-    "edits": "Änderungen an Bestehendem",
-    "editsHead": "Änderungen an Bestehendem ({count})",
-    "acceptAll": "Alle annehmen",
-    "rejectAll": "Alle ablehnen",
-    "gone": "Zu löschen",
-    "goneHead": "Zu löschen ({count})",
-    "noneOf": "Keine",
-    "goneNote": "Gelöschte Einträge lassen sich aus dem Versionsverlauf wiederherstellen. Die Antworten der Lernenden bleiben — sie zählen wieder, wenn der Eintrag zurückkommt.",
-    "fresh": "Neu",
-    "freshHead": "Neu ({count})",
-    "marked": "{marked} von {total}",
-    "markedCount": {
-      "one": "{count} ausgewählt",
-      "other": "{count} ausgewählt"
-    },
-    "acceptOne": "Annehmen: {name}",
-    "whole": "Ganzes",
-    "before": "war:",
-    "after": "wird:",
-    "afterEdited": "wird (korrigiert):",
-    "editProposal": "Vorschlag korrigieren",
-    "backToProposal": "Zurück zum Vorschlag",
-    "editedValue": "Korrigierter Wert: {name}",
-    "paragraphsHint": "Absätze werden durch eine Leerzeile getrennt.",
-    "textsKeep": {
-      "one": "Nicht angekreuzt: {count} Element, auf das Texte verweisen — es bleibt. Kreuze es an, um es trotzdem zu löschen.",
-      "other": "Nicht angekreuzt: {count} Elemente, auf die Texte verweisen — sie bleiben. Kreuze eines an, um es trotzdem zu löschen."
-    }
+    "fixEdited": "Korrigiere die geänderten Werte: {list}"
   },
   "worlds": {
     "doc": {
@@ -861,7 +820,7 @@
       "other": "{count} Verweise"
     },
     "sameBase": "„@@{handle}:…“ ist dieselbe Basis ({refs}, z. B. {where}) — innerhalb einer Basis verweist man mit einem einfachen „@name“; diese Verweise werden gespeichert, aber nicht als andere Welt gezeigt.",
-    "unknown": "Unbekannte Welt „@@{handle}“ ({refs}, z. B. {where}) — keine Basis, die du lesen kannst, hat in den Einstellungen den Namen „{handle}“. Die Verweise werden gespeichert; Lernende sehen sie nicht, und unter „Zu erledigen“ stehen sie als abgerissen, bis die Welt gefunden ist (Einstellungen → Andere Welten).",
+    "unknown": "Unbekannte Welt „@@{handle}“ ({refs}, z. B. {where}) — keine Basis, die du lesen kannst, hat in den Einstellungen den Namen „{handle}“. Die Verweise werden gespeichert; Lernende sehen sie nicht, und unter „Zu erledigen“ stehen sie als abgerissen, bis die Welt gefunden ist (Einrichten → Andere Welten).",
     "added": "Welt „{name}“ (@@{handle}) zu den Einstellungen dieser Basis hinzugefügt — Verweise „@@{handle}:…“ führen dorthin.",
     "unreadable": "Welt „{name}“ (@@{handle}): du kannst sie nicht lesen — {refs} werden gespeichert, lassen sich aber nicht prüfen; sehen können sie nur die, die diese Welt lesen.",
     "broken": "{where}: „{ref}“ — in der Welt „{name}“ gibt es keinen solchen Eintrag, keine Geschichte und keine Ansicht. Wird als abgerissen gespeichert (Lernende sehen es nicht; „Zu erledigen“).",
@@ -911,10 +870,7 @@
     "answerShown": "das Bild zeigt die Antwort als Text („{text}“; gefragt: {answer}) — man liest sie vom Bild ab; nimm die Beschriftung weg oder zeige sie erst nach der Antwort"
   },
   "json": {
-    "courseSummary": "Kurs als JSON — Export und Import",
-    "courseLead": "Arten, Einträge (auch Aussagen und Fragen), Kartenvorlagen, Wiederholungen, Abläufe, Sammlungen, Aussehen, Regeln und Werte als ein Dokument. Der Import fügt Neues hinzu und ändert Vorhandenes an Ort und Stelle; er löscht nur, was das Dokument mit „\"remove\": true“ nennt. Vor dem Speichern siehst du jede Änderung: Neues und Löschungen sind ausgewählt (jedes lässt sich abwählen), und Änderungen an Bestehendem müssen angenommen werden — jede lässt sich auch korrigieren.",
     "courseFile": "kurs-{name}.json",
-    "saveAccepted": "Angenommenes speichern",
     "readOnly": "In dieser Wissensbasis darfst du nur lesen.",
     "oneFlow": "Ein Ablauf mit seinem Inhalt",
     "flowFile": "ablauf-{name}.json",
@@ -925,7 +881,6 @@
     "feedbackCopy": "JSON kopieren",
     "feedbackFile": "rueckmeldungen-{name}.json",
     "aiTitle": "Aus einem Text vorbereiten — in deinem eigenen KI-Chat",
-    "aiHint": "Die Anwendung schickt nichts an eine KI. Kopiere den Auftrag in deinen eigenen Chat und füge die Antwort (JSON) oben unter „Import“ ein — du siehst, was entsteht, bevor etwas gespeichert wird.",
     "what": {
       "statements": "Aussagen (These und Inhalt in Blöcken)",
       "entities": "Einträge (Personen, Orte, Werke…)",
@@ -949,7 +904,6 @@
     "progressFile": "fortschritt-{name}.json",
     "progressImport": "Zu meinem Fortschritt hinzufügen",
     "packageTitle": "Kurs mit Medien als ZIP-Paket",
-    "packageLead": "Das JSON nennt jede Aufnahme nur mit ihrem Pfad im Paket („package“). Das ZIP enthält course.json und die Dateien unter media/ — lade es oben im Import („Datei laden“), um den Kurs mit seinen Aufnahmen in eine andere Basis zu bringen.",
     "packageDownload": "ZIP-Paket herunterladen",
     "packagePacking": "Wird gepackt… {percent} %",
     "packageFile": "kurs-{name}.zip",
@@ -958,7 +912,6 @@
     "mediaNoPath": "„{name}“ nennt keine Datei („package“) — lade sie nach dem Import in ihrer Episode hoch.",
     "mediaPick": "Mehrere Dateien anhängen (nach dem Namen zugeordnet)…",
     "mediaAttach": "Datei anhängen…",
-    "mediaWillSave": "Angehängte Dateien, die hochgeladen und gespeichert werden: {count}",
     "mediaOptional": "Dateien sind freiwillig: {ready} von {count} angehängt. Das JSON lässt sich ohne sie importieren; Angehängtes wird erst beim Speichern (verschlüsselt) hochgeladen.",
     "mediaChosen": "„{name}“: {file}",
     "mediaReplace": "{count} der gewählten Dateien gehören zu Medien, die schon eine gespeicherte Datei haben — diese Dateien ersetzen",
@@ -1322,7 +1275,7 @@
   "visibility": {
     "wholeBase": "die ganze Basis: Einträge, Fragen samt Antworten, Entwürfe, Wiederholungen und Abläufe",
     "members": "Mitglieder ihres Bereichs (und die, denen sie einen Link gegeben haben)",
-    "membersNotOpen": "Mitglieder des Bereichs — der Bereich ist öffentlich, aber diese Basis ist noch nicht geöffnet (Einstellungen → Wer liest)",
+    "membersNotOpen": "Mitglieder des Bereichs — der Bereich ist öffentlich, aber diese Basis ist noch nicht geöffnet (Einrichten → Wer liest)",
     "everyone": "alle — der Bereich ist öffentlich, also lesen alle {whole}",
     "kind": {
       "kind": "Art",
@@ -1359,7 +1312,7 @@
   },
   "anchor": {
     "chooseWork": "Wähle ein Werk.",
-    "workMissing": "Dieses Werk ist nicht in den Bibliotheken, die diese Basis nutzt (Mehr → Einstellungen → Quellen) — der Knopf in der Bibliothek erscheint trotzdem, aber die Stelle lässt sich nicht prüfen.",
+    "workMissing": "Dieses Werk ist nicht in den Bibliotheken, die diese Basis nutzt (Einrichten → Quellen) — der Knopf in der Bibliothek erscheint trotzdem, aber die Stelle lässt sich nicht prüfen.",
     "notWork": "Das ist kein Werk aus der Bibliothek.",
     "placeUnread": "Die Stelle „{locator}“ lässt sich in der Gliederung dieses Werks nicht lesen.",
     "partUnread": "Der Teil „{part}“ wurde in der Gliederung dieses Werks nicht gelesen — dieser Teil zeigt auf nichts.",

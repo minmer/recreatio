@@ -81,6 +81,8 @@ export interface PersonIn {
   readonly welcome?: string | null;
   /** What he still asks (`personAsks`): empty → one can talk to him. */
   readonly asks: readonly string[];
+  /** 2026-12-26 — his story still needs something of another world (`storyTalk` outer): he says so and the box names it with the way there; he never asks it. */
+  readonly elsewhere?: boolean;
 }
 
 export interface PersonSays extends BoxSays {
@@ -90,6 +92,8 @@ export interface PersonSays extends BoxSays {
 /** The box above a person: he speaks himself. */
 export function personBox(t: T, p: PersonIn): PersonSays {
   const own = (s: string | null | undefined): string | null => (typeof s === 'string' && s.trim() !== '' ? s.trim() : null);
+  /* Nothing left to ask, only something of another world: no question and no "Listen" — the ways there stand under his sentence. */
+  if (p.asks.length === 0 && p.elsewhere === true) return { talk: 'lock', line: t('cogitaWorlds.needs.person'), buttons: [] };
   if (p.asks.length === 0) return { talk: 'bubble', line: own(p.welcome) ?? t('cogitaChallenge.person.welcome'), buttons: [{ key: 'listen', label: t('cogitaChallenge.person.listen') }] };
   return {
     talk: 'lock', line: own(p.before) ?? t('cogitaChallenge.person.before'),

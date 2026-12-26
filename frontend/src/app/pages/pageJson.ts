@@ -52,6 +52,7 @@ import { ENTERS, readSlide, readSlideValue, remapSlide, slideJson, TRANSITIONS, 
 import { DECK_NAVS, deckJson, DEFAULT_THEMES, LAYER_KINDS, layersJson, readDeck, readLayers, readPalette, type DeckLook, type Look, type Theme } from './slides/slideLook';
 import { importLegacy, legacyPages } from './slides/SlidesImport';
 import { isObject } from '../core/jsonKit';
+import { placeWarningsIn } from '../library/placeCheck';
 import { kitLookup, withKitsEverywhere } from './motion/scene/kitRefs';
 
 export const PAGE_FORMAT = 'recreatio/page';
@@ -534,6 +535,9 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
       return;
     }
 
+    /* 2026-12-26 — a place name in a text (`[[Kock|map:…]]`) with coordinates nobody can read. */
+    warnings.push(...placeWarningsIn(entry).map((w) => `${moduleAt(index)}: ${w}`));
+
     if (match !== undefined) used.add(match.id);
     const id = match?.id ?? newId();
     if (docId !== '') ids.set(docId, id);
@@ -672,7 +676,7 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
     if (has(root, 'theme') || has(root, 'cover') || has(root, 'show') || has(root, 'deck') || has(root, 'style')) {
       const theme = has(root, 'theme') ? readTheme(root.theme) : now.look.theme;
       if (theme === undefined) warnings.push(t('pagesJson.w.theme'));
-      if (has(root, 'show') && root.show !== null) warnings.push(...showWarnings(root.show));
+      if (has(root, 'show') && root.show !== null) warnings.push(...showWarnings(root.show), ...placeWarningsIn(root.show).map((w) => `"show": ${w}`));
       if (has(root, 'cover')) warnings.push(...layerWarnings(root.cover, '"cover"'));
       if (has(root, 'deck') && root.deck !== null) warnings.push(...deckWarnings(root.deck));
       const show = has(root, 'show') ? (root.show === null ? undefined : showJson(readShow(root.show))) : now.look.show;

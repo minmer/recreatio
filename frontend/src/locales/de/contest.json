@@ -390,7 +390,7 @@
       "one": "und {count} andere Antwort",
       "other": "und {count} andere Antworten"
     },
-    "pickAll": "Wähle alle richtigen, dann senden.",
+    "pickAll": "Wähle alle richtigen (oder „Nichts davon“), dann senden.",
     "yourAnswer": "Deine Antwort"
   },
   "pause": {

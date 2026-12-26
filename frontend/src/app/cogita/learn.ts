@@ -38,6 +38,8 @@ import { keepServerRuns, serverRuns } from './worldmap/wmFeatures';
 import { readRun, withOwnLevels, withOwnPillar, type LevelRule, type RunRecord } from './worldmap/wmRuns';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
 import { isObject } from '../core/jsonKit';
+import { PICTURE_FLOW } from './worlds/types';
+import type { Beside } from './worldmap/play/playModel';
 
 /* -- Was gespeichert wird ---------------------------------------------------------------- */
 
@@ -143,6 +145,11 @@ export interface FlowPosition {
   readonly calc?: unknown;
   /** 2026-12-25 — the saved ways of a world view (`worldmap/wmWays.ts`, flow `ways:<view>`): `{ v: 1, list }`. The younger one counts. */
   readonly ways?: unknown;
+  /**
+   * 2026-12-26 — DAS BILD DER TÜRME (`worlds/picture.ts`, flow `~picture`): nur für den Halter versiegelt (`sealForHolder`) — auch wer
+   * die Stapel dieses Bereichs öffnet, liest es nicht. Das jüngere gilt als Ganzes; fehlt es der jüngeren Stelle, bleibt das ältere.
+   */
+  readonly picture?: string;
 }
 
 /** 2026-12-21 — the places of the benches, how large one may be, how much all of them may take of the one batch of places (512 kB, sealed). */
@@ -157,7 +164,15 @@ export const CALC_PREFIX = 'calc:';
 export const CALC_MAX = 40_000;
 const CALCS_MAX = 100_000;
 
-/** The places as they go out: every one — of the benches the youngest as many as fit their room, of the strips the same in theirs. */
+/** 2026-12-26 — so gross darf der Stapel der Stellen werden, bevor das Bild der Türme draussen bleibt (der Dienst nimmt 512 kB). */
+const PLACES_MAX = 500_000;
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
+
+/**
+ * The places as they go out: every one — of the benches the youngest as many as fit their room, of the strips the same in theirs.
+ * 2026-12-26 — a picture of the towers goes only when it is sealed for the holder, and it is the first to stay behind when the batch
+ * grows too large: it can be made again, a place cannot.
+ */
 export function placesToSend(places: readonly FlowPosition[]): FlowPosition[] {
   const youngest = (of: (p: FlowPosition) => unknown, max: number): ReadonlySet<FlowPosition> => {
     let room = max;
@@ -165,8 +180,11 @@ export function placesToSend(places: readonly FlowPosition[]): FlowPosition[] {
   };
   const benches = youngest((p) => p.bench, BENCHES_MAX);
   const strips = youngest((p) => (p.bench === undefined ? p.calc : undefined), CALCS_MAX);
-  return places.filter((p) => (p.bench === undefined && p.calc === undefined) || benches.has(p) || strips.has(p))
+  const out = places.filter((p) => (p.bench === undefined && p.calc === undefined) || benches.has(p) || strips.has(p))
+    .filter((p) => p.flow !== PICTURE_FLOW || p.picture?.startsWith(`${FOR_HOLDER}.`) === true)
     .map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
+  if (!out.some((p) => p.picture !== undefined) || bytesOf(JSON.stringify(out)) <= PLACES_MAX) return out;
+  return out.filter((p) => p.flow !== PICTURE_FLOW);
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */
@@ -198,7 +216,7 @@ export function mergePosition(had: FlowPosition | undefined, pos: FlowPosition):
   const took = fromOld === fromNew ? [...new Set([...(older.took ?? []), ...(newer.took ?? [])])] : (fromOld > fromNew ? older.took : newer.took) ?? [];
   const tookFrom = Math.max(fromOld, fromNew);
   return {
-    ...rest, ...(done ? { done: true } : {}), ...(goals.length > 0 ? { goals } : {}), ...(chapters.length > 0 ? { chapters } : {}),
+    ...rest, ...(newer.picture === undefined && older.picture !== undefined ? { picture: older.picture } : {}), ...(done ? { done: true } : {}), ...(goals.length > 0 ? { goals } : {}), ...(chapters.length > 0 ? { chapters } : {}),
     ...(took.length > 0 ? { took } : {}), ...(tookFrom > 0 ? { tookFrom } : {})
   };
 }
@@ -219,7 +237,7 @@ export interface Progress {
 
 export const EMPTY_PROGRESS: Progress = { answers: new Map(), snapshots: new Map(), suspended: new Set(), positions: new Map(), values: {}, runs: new Map() };
 
-type BatchKind = 'answers' | 'snapshots' | 'position' | 'values' | 'suspend' | 'run';
+export type BatchKind = 'answers' | 'snapshots' | 'position' | 'values' | 'suspend' | 'run';
 
 interface BatchBody {
   readonly v: 1;
@@ -514,6 +532,49 @@ export async function openForArea(intakePrivate: Uint8Array, batch: StoredBatch)
   }
 }
 
+/* -- 2026-12-26: was NUR der Halter liest (das Bild der Türme) ------------------------------------------ */
+
+/*
+ * Der Stapel der Stellen hat auch einen Schlüssel für den Bereich — eine Lehrerin sieht, wo jemand steht. Das Bild der Türme sagt mehr:
+ * was jemand in ANDEREN Welten kann. Darum liegt es im Stapel noch einmal versiegelt, unter einem eigenen Zufallsschlüssel, der nur für den
+ * Halter verpackt ist (dieselben Funktionen wie `key_for_holder`), und auf volle 4 kB aufgefüllt: auch seine Länge sagt nichts. Ohne Konto
+ * liegt es offen in diesem Browser, wie der Fortschritt selbst.
+ */
+const FOR_HOLDER = 'h1';
+const HERE_ONLY = 'o1';
+const PAD = 4096;
+const pictureAad = (libraryId: string, id: string) => aad('cogita', 'learn_picture', `${libraryId.toLowerCase()}.${id}`, Field.LearnBatch, 1);
+const pictureKeyAad = (libraryId: string, id: string) => aad('cogita', 'learn_picture_key', `${libraryId.toLowerCase()}.${id}`, Field.LearnKey, 1);
+
+/** Ein JSON-Text nur für diesen Halter und diese Baza. */
+export async function sealForHolder(holder: Holder, libraryId: string, json: string): Promise<string> {
+  if (holder.kind === 'local') return `${HERE_ONLY}.${json}`;
+  const id = newId();
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  const padded = json + ' '.repeat((PAD - (bytesOf(json) % PAD)) % PAD);
+  const sealed = await sealText(key, pictureAad(libraryId, id), padded);
+  const wrapped = holder.kind === 'role'
+    ? await wrapKey(holder.wrapPublicKey, pictureKeyAad(libraryId, id), key)
+    : await wrapKeyP256(holder.wrapPublicKey, pictureKeyAad(libraryId, id), key);
+  return [FOR_HOLDER, id, toBase64Url(wrapped), toBase64Url(sealed)].join('.');
+}
+
+/** … und wieder auf. `null`: nicht seines, nicht für diese Baza, oder unlesbar. */
+export async function openForHolder(holder: Holder, libraryId: string, text: string): Promise<string | null> {
+  if (holder.kind === 'local') return text.startsWith(`${HERE_ONLY}.`) ? text.slice(HERE_ONLY.length + 1) : null;
+  const [form, id, wrapped, sealed] = text.split('.');
+  if (form !== FOR_HOLDER || !id || !wrapped || !sealed) return null;
+  try {
+    const pkcs8 = holder.kind === 'role' ? await holder.wrapPrivate() : holder.wrapPrivate;
+    const key = holder.kind === 'role'
+      ? await unwrapKey(pkcs8, pictureKeyAad(libraryId, id), fromBase64Url(wrapped))
+      : await unwrapKeyP256(pkcs8, pictureKeyAad(libraryId, id), fromBase64Url(wrapped));
+    return (await openText(key, pictureAad(libraryId, id), fromBase64Url(sealed))).trimEnd();
+  } catch {
+    return null;
+  }
+}
+
 /* -- Der Weg zum Dienst ------------------------------------------------------------------------ */
 
 /** 2026-11-01 — der Dienst nimmt den Bereich für diesen Lernenden nicht (er gehört nicht dazu): das Wort `area`. */
@@ -558,8 +619,9 @@ export async function allPages(load: (after: string | null) => Promise<BatchPage
   }
 }
 
-export function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, since: string | null, after: string | null = null): Promise<BatchPage> {
-  const query = `?libraryId=${encodeURIComponent(libraryId)}${since === null ? '' : `&since=${encodeURIComponent(since)}`}${after === null ? '' : `&after=${encodeURIComponent(after)}`}`;
+/** `kinds` (2026-12-26): nur diese Arten — ein älterer Dienst gibt trotzdem alle, wer fragt, siebt selbst (`readOwn`). */
+export function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, since: string | null, after: string | null = null, kinds?: readonly BatchKind[]): Promise<BatchPage> {
+  const query = `?libraryId=${encodeURIComponent(libraryId)}${since === null ? '' : `&since=${encodeURIComponent(since)}`}${after === null ? '' : `&after=${encodeURIComponent(after)}`}${kinds === undefined ? '' : `&kinds=${kinds.join(',')}`}`;
   return call(holder.kind === 'role' ? `/workspace/learn/batches${query}` : `${seatPath(holder.token)}/learn/batches${query}`);
 }
 
@@ -904,8 +966,153 @@ function liveChannel(): BroadcastChannel | null {
   return channel;
 }
 
+/* -- 2026-12-26: der eigene Fortschritt in einer ANDEREN Baza, ohne sie zu laden ------------------------------------- */
+
+export interface OwnRead {
+  /** Eigene Antworten (vielleicht auch ältere als gefragt, und doppelte: wer zählt, zählt jede einmal). */
+  readonly answers: readonly AnswerRecord[];
+  /** Die Stellen, soweit gefragt (`position`) — zusammengeführt. */
+  readonly places: ReadonlyMap<string, FlowPosition>;
+  /** Bis hierher gelesen — ab hier fragt das nächste Mal (`''`: hier gibt es keine Zeit, immer alles). */
+  readonly now: string;
+  /** Der jüngste Stapel je Art, den der Dienst gab (seine Zeit). */
+  readonly newest: ReadonlyMap<string, string>;
+  /** Der Halter hat dort irgendetwas (soweit gefragt). */
+  readonly any: boolean;
+}
+
+/** Beim Dienst noch einmal ab so viel früher: Stapel desselben Augenblicks (wie `learnerCopy.ts`). */
+const readFrom = (since: string): string => { const at = Date.parse(since); return Number.isFinite(at) ? askSince({ since }) : since; };
+
+/**
+ * WAS EIN HALTER IN EINER BAZA HAT, OHNE SIE ZU LADEN — für das, was eine andere Welt beweist, und für die Bilder der Türme. Nur gelesen:
+ * nichts wird gemerkt, nichts verlässt die Ablage. Von Anfang an (`since` null) zuerst die Abschrift dieses Geräts, dann nur, was seither
+ * kam; dazu, was hier noch wartet. Geöffnet wird nur, was gefragt ist (jedes Öffnen kostet eine Rechnung mit dem privaten Schlüssel).
+ * `null`: der Dienst war nicht zu erreichen, oder `going` sagte unterwegs nein — dann gilt, was vorher galt.
+ */
+export async function readOwn(holder: Holder, libraryId: string, kinds: readonly BatchKind[], since: string | null, going: () => boolean = () => true): Promise<OwnRead | null> {
+  const want = new Set<string>(kinds);
+  const answers: AnswerRecord[] = [];
+  let places: ReadonlyMap<string, FlowPosition> = new Map();
+  let any = false;
+  const take = (body: unknown) => {
+    if (!isObject(body)) return;
+    if (want.has('answers')) for (const raw of Array.isArray(body.answers) ? body.answers : []) { const one = readAnswer(raw); if (one !== null) answers.push(one); }
+    if (want.has('position')) places = absorb({ ...EMPTY_PROGRESS, positions: places }, { kind: 'position', positions: body.positions }).positions;
+    any ||= ['answers', 'runs', 'positions', 'suspended'].some((k) => Array.isArray(body[k]) && (body[k] as unknown[]).length > 0) || (isObject(body.values) && Object.keys(body.values).length > 0);
+  };
+  const here = SESSION.get(`${libraryId}|${holderKey(holder)}`);
+  if (holder.kind === 'local') {
+    take(await idbGet<LocalKept>('progress', `local:${libraryId}:${holderKey(holder)}`));
+    if (here !== undefined) take(here);
+    return { answers, places, now: '', newest: new Map(), any };
+  }
+  let from = since;
+  /* Die Abschrift ist geöffnet: aus ihr kostet eine Antwort nichts. Stellen gibt es beim Dienst nur in einem Stapel — die holt man ganz. */
+  if (from === null && want.has('answers') && holder.kind === 'role') {
+    const copy = await openLearnerCopy<LocalKept>(libraryId, holderKey(holder));
+    if (copy !== null) { take({ ...copy.kept, positions: [] }); from = copy.since; }
+  }
+  const newest = new Map<string, string>();
+  let now: string;
+  try {
+    const read = await allPages((after) => { if (!going()) throw new Unasked(); return loadOwnBatches(holder, libraryId, from === null ? null : readFrom(from), after, kinds); }, async (batches) => {
+      for (const batch of batches) {
+        if (!want.has(batch.kind)) continue;
+        any = true;
+        if (batch.createdAt > (newest.get(batch.kind) ?? '')) newest.set(batch.kind, batch.createdAt);
+        if (batch.kind !== 'answers' && batch.kind !== 'position') continue;
+        if (!going()) throw new Unasked();
+        const body = await openOwn(holder, batch);
+        if (body !== null) take(body);
+      }
+    });
+    if (!read.complete) return null;
+    now = read.now;
+  } catch (e) {
+    if (e instanceof WorkspaceError || e instanceof Unasked) return null;
+    throw e;
+  }
+  for (const batch of await pending(holder)) {
+    if (batch.libraryId !== libraryId || !want.has(batch.kind)) continue;
+    any = true;
+    if (batch.kind !== 'answers') continue;
+    const body = await openOwn(holder, queuedAsStored(batch));
+    if (body !== null) take(body);
+  }
+  if (here !== undefined) take(here);
+  return { answers, places, now, newest, any };
+}
+class Unasked extends Error {}
+
+/** Kam in dieser Baza seither etwas dazu, wovon Türme abhängen (Antworten, Durchgänge, Werte, Sperren)? `null`: nicht zu erfahren. */
+export async function newerThere(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, since: string): Promise<boolean | null> {
+  const kinds = ['answers', 'run', 'values', 'suspend'] as const;
+  try {
+    const page = await loadOwnBatches(holder, libraryId, since === '' ? null : since, null, kinds);
+    return (page.batches ?? []).some((b) => (kinds as readonly string[]).includes(b.kind) && b.createdAt > since);
+  } catch (e) {
+    if (e instanceof WorkspaceError) return null;
+    throw e;
+  }
+}
+
+/**
+ * EIN BILD DER TÜRME ABLEGEN, OHNE DASS DIE WELT OFFEN IST (`worlds/run.ts`) — in den eigenen Bereich, nie in den einer Klasse: dort sähe
+ * es aus, als hätte der Lernende eben gelernt. Der Dienst behält je Bereich nur den jüngsten Stapel der Stellen: was in DIESEM Bereich schon
+ * liegt, geht unverändert wieder mit. `false`: es ging nicht; das alte Bild gilt weiter.
+ */
+export function keepPictureIn(holder: Exclude<Holder, { kind: 'local' }>, libraryId: string, target: Target, picture: string): Promise<boolean> {
+  let went = false;
+  return inTurn(`${libraryId}|${holderKey(holder)}`, async () => {
+    let places = EMPTY_PROGRESS;
+    /* Jünger als jedes, das irgendwo liegt (die Uhr eines anderen Geräts geht vielleicht vor). */
+    let at = Date.now();
+    try {
+      const read = await allPages((after) => loadOwnBatches(holder, libraryId, null, after, ['position']), async (batches) => {
+        for (const batch of batches) {
+          if (batch.kind !== 'position') continue;
+          const mine = batch.areaId.toLowerCase() === target.areaId.toLowerCase();
+          const body = await openOwn(holder, batch);
+          /* Was hier liegt und nicht aufgeht, darf nicht ersetzt werden. */
+          if (body === null) { if (mine) throw new Unasked(); continue; }
+          at = Math.max(at, (absorb(EMPTY_PROGRESS, body).positions.get(PICTURE_FLOW)?.at ?? 0) + 1);
+          if (mine) places = absorb(places, body);
+        }
+      });
+      if (!read.complete) return;
+      places = absorb(places, { kind: 'position', positions: [{ flow: PICTURE_FLOW, step: '', visited: [], at, picture }] });
+      const body: BatchBody = { v: 1, kind: 'position', positions: placesToSend([...places.positions.values()]) };
+      went = (await postBatches(holder, [await sealBatch(libraryId, holder, target, body)])).stored.length > 0;
+    } catch (e) {
+      if (!(e instanceof WorkspaceError || e instanceof Unasked)) throw e;
+    }
+  }).then(() => went);
+}
+
+/**
+ * HAT DIESER HALTER DORT JE ETWAS GETAN? (`null`: nicht zu erfahren.) Zuerst die Arten, von denen es wenige gibt (wer eine Karte je öffnete,
+ * hat Werte), erst dann die Antworten; geöffnet wird nichts.
+ */
+export async function answeredThere(holder: Holder, libraryId: string): Promise<boolean | null> {
+  if (holder.kind === 'local') return (await readOwn(holder, libraryId, ['answers', 'position', 'run', 'values', 'suspend'], null))?.any ?? null;
+  if (SESSION.has(`${libraryId}|${holderKey(holder)}`) || (await pending(holder)).some((b) => b.libraryId === libraryId)) return true;
+  try {
+    for (const kinds of [['values', 'suspend', 'position', 'run'], ['answers', 'snapshots']] as const) {
+      const page = await loadOwnBatches(holder, libraryId, null, null, kinds);
+      if (Array.isArray(page.batches) && page.batches.length > 0) return true;
+    }
+    return false;
+  } catch (e) {
+    if (e instanceof WorkspaceError) return null;
+    throw e;
+  }
+}
+
 /** Wie lange frische Antworten höchstens warten, bis sie hinausgehen (die Lehrerin, ein anderes Gerät sehen sie dann). */
 const IDLE_FLUSH = 20_000;
+/** 2026-12-26 — so oft geht ein Bild der Türme höchstens hinaus, wenn weder ein Turm gewonnen noch gefallen ist. */
+const PICTURE_EVERY = 5 * 60_000;
 
 /* -- Ein Lernender in einer Bibliothek ------------------------------------------------------------ */
 
@@ -1150,13 +1357,18 @@ export class Learner {
   async keepHere(): Promise<boolean> {
     const holder = this.holder;
     if (holder.kind !== 'role') return false;
-    if (this.since === null) await this.load();
-    const pulled = await this.pullQuietly();
-    await this.settle(pulled, false);
-    if (!pulled || this.since === null) return false;
+    if (!await this.loadWhole() || this.since === null) return false;
     const who = holderKey(holder);
     await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since: this.since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.progress) });
     return await openLearnerCopy<LocalKept>(this.libraryId, who) !== null;
+  }
+
+  /** 2026-12-26 — DER GANZE FORTSCHRITT, bis zum Ende geholt; `false`: der Dienst war nicht zu erreichen, es gilt, was dieses Gerät hat. */
+  async loadWhole(): Promise<boolean> {
+    if (this.since === null) await this.load();
+    const pulled = await this.pullQuietly();
+    await this.settle(pulled, false);
+    return pulled;
   }
 
   /** Holen; ohne Netz bleibt, was schon da ist (`false`). */
@@ -1376,12 +1588,43 @@ export class Learner {
   }
 
   private latestTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 2026-12-26 — der Zeitgeber wartet nur auf ein Bild der Türme: eine Stelle danach wartet nicht so lange mit. */
+  private latestLazy = false;
 
-  private latestSoon(ms: number): void {
-    if (this.latestTimer !== null) { if (ms > 0) return; clearTimeout(this.latestTimer); }
+  private latestSoon(ms: number, lazy = false): void {
+    if (this.latestTimer !== null) { if (ms > 0 && (lazy || !this.latestLazy)) return; clearTimeout(this.latestTimer); }
     const timer = setTimeout(() => { this.latestTimer = null; void this.syncLatest().catch(() => undefined); }, ms);
     (timer as unknown as { unref?: () => void }).unref?.();
     this.latestTimer = timer;
+    this.latestLazy = lazy;
+  }
+
+  /*
+    2026-12-26 (documentation/COGITA-WORLDS.md) — DAS BILD DER TÜRME dieses Lernenden in dieser Baza: eine Stelle wie die anderen
+    (`~picture`), aber ein eigener Weg. Nicht in den `localStorage` (es ist gross und lässt sich neu rechnen), keine Nachricht an andere
+    Bausteine, und kein neuer Fortschritt: die Karte, die es eben schrieb, soll davon nicht noch einmal rechnen. Hinaus geht es mit allen
+    Stellen, nach dem Holen — `soon`: gleich (ein Turm gewonnen oder gefallen), sonst höchstens alle fünf Minuten und beim Gehen.
+  */
+  private ownPicture: FlowPosition | null = null;
+  private withPicture(positions: ReadonlyMap<string, FlowPosition>): ReadonlyMap<string, FlowPosition> {
+    return this.ownPicture === null ? positions : new Map([...positions, [PICTURE_FLOW, mergePosition(positions.get(PICTURE_FLOW), this.ownPicture)]]);
+  }
+
+  /** Das jüngste Bild, versiegelt (`openForHolder`) — `null`: noch keines. */
+  get picture(): string | null { return this.withPicture(this.progress.positions).get(PICTURE_FLOW)?.picture ?? null; }
+
+  /** Was andere Welten über diesen Lernenden hier sagen (`worlds/beside.ts` trägt es zusammen; Karte und `learnerTowers` lesen es). */
+  beside: Beside | null = null;
+  sayBeside(beside: Beside | null): void { this.beside = beside; this.changed(); }
+
+  /** Bis hierher ist der Fortschritt beim Dienst gelesen (`TowerPicture.seen`; `''`: noch nicht, oder ohne Konto). */
+  get seen(): string { return this.since ?? ''; }
+
+  keepPicture(picture: string, soon = false): void {
+    const at = Math.max(Date.now(), (this.withPicture(this.progress.positions).get(PICTURE_FLOW)?.at ?? 0) + 1);
+    this.ownPicture = { flow: PICTURE_FLOW, step: '', visited: [], at, picture };
+    this.positionsDirty = true;
+    this.latestSoon(soon ? 0 : PICTURE_EVERY, true);
   }
 
   /** Alle Stellen in einem Stapel hinaus (und was sonst wartet) — erst holen, was andere Geräte schrieben (der Stapel ersetzt den vorigen beim Dienst). */
@@ -1427,7 +1670,7 @@ export class Learner {
     const bodies: BatchBody[] = [];
     if (Object.keys(waiting.values).length > 0) bodies.push({ v: 1, kind: 'values', values: this.progress.values });
     if (Object.keys(waiting.suspend).length > 0) bodies.push({ v: 1, kind: 'suspend', suspended: [...this.progress.suspended] });
-    const places = this.positionsDirty ? placesToSend([...this.progress.positions.values()]) : null;
+    const places = this.positionsDirty ? placesToSend([...this.withPicture(this.progress.positions).values()]) : null;
     if (places !== null) { this.positionsDirty = false; bodies.push({ v: 1, kind: 'position', positions: places }); }
     if (bodies.length === 0) return;
     const target = this.target;
@@ -1543,12 +1786,33 @@ export class Learner {
    * streakStep). Any other key is left out; like `keepPlaced`, numbers only, never below 0. (2026-12-24: the old self-rating `~self.`
    * and attack results `~attack.` are no longer written — the guardians' challenge replaced them; stored ones are simply not read.)
    * 2026-12-22 — and `~labstage.`: the building stage a laboratory reached (kept so a stage never falls back on another device).
-   * 2026-12-24 (guardians order) — and `~gave.<run>.<tower>` (a guardian gave way in a challenge run: that run's answers count there,
-   * up to that moment) and `~rules.since` (the learner's cut-over to the guardian rules); for both the earliest moment stays.
+   * 2026-12-24 (guardians order) — and `~gave.<run>.<tower>` (a guardian gave way in a challenge run: his tower is won at that moment);
+   * 2026-12-26 — and `~rules.measure` (the learner's day of the change to knowness; `~rules.since` before it); the earliest moment stays;
+   * the host's marks of won towers (also `~gave.`; `null` deletes one of them) and `~spacing.used` (`worldmap/model/marks.ts`).
    */
-  async keepModelValues(changes: Readonly<Record<string, number>>): Promise<void> {
+  async keepModelValues(changes: Readonly<Record<string, number | null>>): Promise<void> {
+    const out: Record<string, number | null> = {};
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) { if (k.startsWith('~gave.')) out[k] = null; continue; }
+      if (Number.isFinite(v) && ['~rank.', '~streak.', '~labstage.', '~chapter.', '~gave.', '~rules.', '~spacing.used'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
+    }
+    if (Object.keys(out).length > 0) await this.change(out);
+  }
+
+  /**
+   * 2026-12-26 — THE VALUES OF ANOTHER PROGRESS OF THE SAME PERSON (this browser's before the account, `adoptLocal`), merged as between two
+   * devices: what is missing here comes along; the earliest badge, chapter and mark and the highest stage of a laboratory stay; any other
+   * value stays as it is here. The day of the change (`~rules.`) stays this one's own: an earlier one would end the 24 hours of what the
+   * account had won before. Marks older than that day are read at it (`worldmap/model/towers.ts`).
+   */
+  async takeValues(values: Readonly<Record<string, number>>): Promise<void> {
     const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~streak.', '~labstage.', '~chapter.', '~gave.', '~rules.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
+    for (const [k, v] of Object.entries(values)) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || k.startsWith('~rules.')) continue;
+      const had = this.progress.values[k];
+      const better = k.startsWith(LAB_STAGE_PREFIX) ? v > (had ?? v) : [AWARD_PREFIX, '~chapter.', '~gave.'].some((p) => k.startsWith(p)) && v < (had ?? v);
+      if (had === undefined || better) out[k] = v;
+    }
     if (Object.keys(out).length > 0) await this.change(out);
   }
 
@@ -1584,7 +1848,7 @@ export class Learner {
     const waiting = readWaiting(this.waitKey());
     const p = withWaiting(kept === null ? this.progress : withKept(this.progress, kept), waiting);
     this.progress = p;
-    const ok = await idbPut('progress', this.localKey(), keptOf(p));
+    const ok = await idbPut('progress', this.localKey(), keptOf({ ...p, positions: this.withPicture(p.positions) }));
     if (!ok) return;
     dropWaiting(this.waitKey(), waiting);
     this.clearPendingSent(p.positions.values());
@@ -1658,7 +1922,7 @@ export async function localProgress(libraryId: string): Promise<{ key: string; a
 
 /** Den Fortschritt ohne Konto in den des Kontos übernehmen — als ein Stapel, dann aus diesem Browser weg. */
 export async function adoptLocal(key: string, into: Learner): Promise<number> {
-  const kept = await idbGet<{ answers: AnswerRecord[]; snapshots: Snapshot[] }>('progress', key);
+  const kept = await idbGet<LocalKept>('progress', key);
   if (kept === null || into.holder.kind === 'local') return 0;
   const answers = (kept.answers ?? []).map(readAnswer).filter((a): a is AnswerRecord => a !== null);
   if (answers.length === 0) return 0;
@@ -1666,6 +1930,8 @@ export async function adoptLocal(key: string, into: Learner): Promise<number> {
   const batch = await sealBatch(into.libraryId, into.holder, into.target, { v: 1, kind: 'answers', answers, snapshots: kept.snapshots ?? [] });
   await postBatches(into.holder, [batch]);
   into.progress = absorb(into.progress, { kind: 'answers', answers, snapshots: kept.snapshots ?? [] });
+  /* 2026-12-26 — and the values: marks of won towers, credits of a placement, badges … (they wait in this browser until they went out). */
+  await into.takeValues(kept.values ?? {});
   await idbDelete('progress', key);
   return answers.length;
 }

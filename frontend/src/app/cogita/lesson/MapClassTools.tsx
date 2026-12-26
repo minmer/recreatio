@@ -11,20 +11,21 @@
  * gespeichert, sondern aus dem Fortschritt gerechnet (`assignmentState`).
  */
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { loadAreas, myEpochKeys, type AreaRow } from '../../areas/area';
+import { loadAreas, type AreaRow } from '../../areas/area';
 import { fmtDate, useT } from '../../core/i18n';
 import type { Me } from '../../core/me';
 import type { Learner } from '../learn';
-import { loadEvents, loadSessions, openEvent, seatSessions, sessionKeyOf, unwrapForSeat, type SessionRow } from '../live';
 import type { CogitaLibrary } from '../store';
 import type { TowerButton } from '../worldmap/WorldPillars';
+import { loadAssignments, type Assignment, type StoredAssignment } from './assignments';
 import { createAssignment, createLesson } from './lessonApi';
-import { assignmentState, readAssignConfig, sortAssignments, type AssignFacts, type AssignKind, type AssignState, type AssignTarget, type LessonFlowPart, type LessonPart, type ShowVotes } from './lessonTally';
+import { assignmentState, sortAssignments, type AssignFacts, type AssignKind, type AssignTarget, type LessonFlowPart, type LessonPart, type ShowVotes } from './lessonTally';
 import { NEW_TOGETHER, type Together } from './together';
 import { TogetherFields } from './TogetherFields';
 import './lesson.css';
+import { setTeachChoice, useTeachChoice } from './teachChoice';
 import { myClasses } from '../classes/classes';
 import { SessionFields, type ClassChoice } from '../SessionForm';
 import { areaOf, newDraft, type SessionDraft } from '../sessionDraft';
@@ -63,26 +64,12 @@ async function findLeadAreas(lib: CogitaLibrary): Promise<readonly LeadArea[]> {
   return out;
 }
 
-const MODE = (libraryId: string) => `recreatio:cogita:teach:${libraryId}`;
 const AREA = (libraryId: string) => `recreatio:cogita:teach-area:${libraryId}`;
 const kept = (slot: string): string | null => { try { return localStorage.getItem(slot); } catch { return null; } };
 const keep = (slot: string, value: string | null) => { try { if (value === null) localStorage.removeItem(slot); else localStorage.setItem(slot, value); } catch { /* nur jetzt */ } };
 
-/*
-  2026-11-26 — „PROWADZĘ / UCZĘ SIĘ" ALS EIN STAND je Baza: das Menü der Karte, die Leiste über ihr und die Pfade der Karte
-  (`useShownWorld`, Modus "lesson" oder "self") lesen und setzen denselben.
-*/
-const teachNow = new Map<string, 'lead' | 'learn'>();
-const teachListeners = new Set<() => void>();
-const teachOf = (libraryId: string): 'lead' | 'learn' => teachNow.get(libraryId) ?? (kept(MODE(libraryId)) === 'lead' ? 'lead' : 'learn');
-export function setTeachChoice(libraryId: string, m: 'lead' | 'learn'): void {
-  teachNow.set(libraryId, m);
-  keep(MODE(libraryId), m);
-  for (const l of teachListeners) l();
-}
-export function useTeachChoice(libraryId: string): 'lead' | 'learn' {
-  return useSyncExternalStore((l) => { teachListeners.add(l); return () => { teachListeners.delete(l); }; }, () => teachOf(libraryId));
-}
+/* 2026-12-26 — die Wahl selbst steht in `teachChoice.ts`. */
+export { setTeachChoice, useTeachChoice };
 
 /* -- Was ein Ziel auf der Karte ist ---------------------------------------------------------------------------------- */
 
@@ -305,54 +292,14 @@ const toLocal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 
 /* -- Die Zadania eines Lernenden ------------------------------------------------------------------------------------- */
 
-export interface Assignment {
-  readonly sessionId: string;
-  readonly title: string;
-  readonly name: string;
-  readonly target: AssignTarget;
-  readonly at: number;
-  readonly until: number | null;
-  readonly state: AssignState;
-}
-
 /** Die Zadania dieser Baza, die der Lernende lesen kann (ein Konto: seine Bereiche; ein Platz: was ihm gegeben wurde). */
 function useAssignments(lib: CogitaLibrary, me: Me | null, learner: Learner | null, facts: AssignFacts): readonly Assignment[] {
-  const [raw, setRaw] = useState<readonly Omit<Assignment, 'state'>[]>([]);
+  const [raw, setRaw] = useState<readonly StoredAssignment[]>([]);
   const holder = learner?.holder ?? null;
   const holderSig = holder === null ? '' : holder.kind === 'role' ? `r:${holder.roleId}` : holder.kind === 'seat' ? `s:${holder.seatId}` : 'l';
   useEffect(() => {
     let alive = true;
-    void (async () => {
-      const found: Omit<Assignment, 'state'>[] = [];
-      const add = async (s: SessionRow, key: Uint8Array | undefined, cred: { seat?: string }) => {
-        if (key === undefined) return;
-        const { events } = await loadEvents(s.sessionId, 0, cred);
-        const config = events.filter((e) => e.kind === 'config').pop();
-        if (config === undefined) return;
-        const a = readAssignConfig(await openEvent(config, { session: (e) => (e === s.epoch ? key : undefined) }));
-        if (a !== null) found.push({ sessionId: s.sessionId, title: a.title, name: a.name, target: a.target, at: a.at, until: s.endsAt === null ? null : Date.parse(s.endsAt) });
-      };
-      try {
-        if (holder?.kind === 'seat') {
-          const { sessions } = await seatSessions(holder.token);
-          for (const one of sessions) {
-            if (one.session.kind !== 'task' || one.session.state === 'closed' || (one.session.libraryId ?? '').toLowerCase() !== lib.libraryId.toLowerCase()) continue;
-            const sealed = one.keys.find((k) => k.epoch === one.session.epoch);
-            const key = sealed === undefined ? undefined : await unwrapForSeat(one.session.sessionId, holder.seatId, one.session.epoch, holder.wrapPrivate, sealed.keySealed) ?? undefined;
-            await add(one.session, key, { seat: holder.token }).catch(() => undefined);
-          }
-        } else if (me !== null) {
-          const { sessions } = await loadSessions(undefined, lib.libraryId);
-          const keysOf = new Map<string, Map<number, Uint8Array>>();
-          for (const s of sessions.filter((x) => x.kind === 'task' && x.state !== 'closed').slice(0, 30)) {
-            if (!keysOf.has(s.areaId)) keysOf.set(s.areaId, await myEpochKeys(me.ring, s.areaId).catch(() => new Map<number, Uint8Array>()));
-            const areaKey = keysOf.get(s.areaId)!.get(s.epoch);
-            await add(s, areaKey === undefined ? undefined : await sessionKeyOf(areaKey, s.sessionId, s.epoch), {}).catch(() => undefined);
-          }
-        }
-      } catch { /* ohne Zadania */ }
-      if (alive) setRaw(found);
-    })();
+    void loadAssignments(lib, me, holder).then((found) => { if (alive) setRaw(found); });
     return () => { alive = false; };
   }, [lib.libraryId, holderSig, me]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = Date.now();

@@ -1,0 +1,62 @@
+{
+  "line": {
+    "addsTo": "eine Ergänzung zu",
+    "away": "eine Ergänzung zu einer Welt, die du nicht öffnen kannst",
+    "additions": {
+      "one": "mit der Ergänzung",
+      "other": "mit den Ergänzungen"
+    },
+    "together": "zusammen gezeigt mit ihrem Zuhause:",
+    "seeBoth": "Beide zusammen sehen",
+    "seeAlone": "Nur diese Welt",
+    "seeWith": "auch zusammen zu sehen mit"
+  },
+  "box": {
+    "title": "Zuhause dieser Welt",
+    "none": "Diese Welt steht für sich. Sie kann auch eine andere ergänzen, ihr Zuhause: Dann liegen ihre Türme, Fragen, Geschichten und Labore über jener Welt, für alle, die beide öffnen dürfen. Nur die Ergänzung weiß davon; im Zuhause steht kein Wort darüber.",
+    "isHome": "Eine Welt mit Ergänzungen kann nicht selbst eine Ergänzung sein.",
+    "adds": "Was du hier schreibst, bleibt hier. Im Zuhause steht kein Wort über diese Welt, und wer nur das Zuhause öffnen kann, merkt nichts von ihr.",
+    "looking": "Die Welten, die du öffnen kannst, werden gesucht …",
+    "make": "Zu einer Ergänzung machen …",
+    "undo": "Wieder für sich stehen lassen"
+  },
+  "dialog": {
+    "makeTitle": "„{name}“ zu einer Ergänzung machen",
+    "undoTitle": "„{name}“ wieder für sich stehen lassen",
+    "what": "Eine Ergänzung bringt einer Welt, die es schon gibt, weitere Türme, Fragen, Geschichten und Labore. Sie ändert, verdeckt und sperrt dort nie etwas.",
+    "home": "Ihr Zuhause",
+    "choose": "— eine Welt wählen —",
+    "openWorld": "{name} (alle können sie öffnen)",
+    "nowhere": "Hier gibt es keine andere Welt, die ihr Zuhause sein könnte.",
+    "stays": "<b>{name}</b> behält ihre Adresse, ihre Leser und alles, was darin steht. Die Arten, Kartenvorlagen und Zeichnungen von <b>{home}</b> gelten auch hier, du kannst sie also benutzen.",
+    "silent": "<b>{home}</b> wird nicht geändert und erfährt nichts davon. Wer nur <b>{home}</b> öffnen kann, sieht keine Spur von <b>{name}</b>.",
+    "without": "Wer <b>{name}</b> öffnen kann, <b>{home}</b> aber nicht, sieht <b>{name}</b> für sich allein. Was sie von <b>{home}</b> nimmt, fehlt dort, und ein Turm, der einen von <b>{home}</b> braucht, hält diese Menschen nicht auf.",
+    "everybody": "Alle, die <b>{name}</b> öffnen können, können auch <b>{home}</b> öffnen. Es fehlt also niemandem etwas.",
+    "names": "In <b>{home}</b> steht <b>{name}</b> in der Liste anderer Welten. Ein Zuhause enthält kein Wort über seine Ergänzung: Nimm sie dort zuerst heraus (Einrichten → Einstellungen von <b>{home}</b>).",
+    "make": "Zu einer Ergänzung machen",
+    "made": "„{name}“ ist jetzt eine Ergänzung zu „{home}“.",
+    "undone": "„{name}“ steht wieder für sich.",
+    "undoSays": "Nichts wird gelöscht: Türme, Fragen und Geschichten bleiben hier, und auch das Gelernte bleibt. Sie liegt nur nicht mehr über ihrem Zuhause. Du kannst sie jederzeit wieder zu einer Ergänzung machen.",
+    "leans": {
+      "one": "{count} Eintrag hier hat eine Art, die nur in „{home}“ steht. Er bleibt, wird aber ohne seine Felder gezeigt, bis es die Art hier wieder gibt.",
+      "other": "{count} Einträge hier haben Arten, die nur in „{home}“ stehen. Sie bleiben, werden aber ohne ihre Felder gezeigt, bis es die Arten hier wieder gibt."
+    }
+  },
+  "import": {
+    "livesIn": "{what} „{name}“ steht in „{home}“. Diese Datei würde hier eine zweite anlegen, mit eigenen Karten. Nimm sie aus der Datei: Was in „{home}“ steht, gilt auch hier. Um sie zu ändern, importiere sie dort."
+  },
+  "check": {
+    "message": {
+      "source": "Diese Welt nimmt „{name}“ als Quelle, aber „{name}“ ist eine Ergänzung zu dieser Welt.",
+      "world": "Diese Welt hat „{name}“ in ihrer Liste anderer Welten, aber „{name}“ ist eine Ergänzung zu dieser Welt.",
+      "ref": "{what} zeigt nach „{name}“ ({ref}), aber „{name}“ ist eine Ergänzung zu dieser Welt.",
+      "id": "{what} zeigt auf etwas, das nur in „{name}“ steht, einer Ergänzung zu dieser Welt."
+    },
+    "fix": "Nimm es hier heraus. Wer nur diese Welt öffnen kann, darf keine Spur ihrer Ergänzung finden; die Ergänzung selbst darf diese Welt nennen, so oft sie will."
+  },
+  "added": {
+    "homeHere": "Das Zuhause ist hier.",
+    "addedIn": "Ergänzt in:",
+    "wins": "Es gelten die Worte hier; was die anderen hinzufügen, steht daneben."
+  }
+}

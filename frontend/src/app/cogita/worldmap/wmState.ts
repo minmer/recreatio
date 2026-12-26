@@ -15,6 +15,7 @@
 import type { Facts } from '../logic';
 import { bandOf, describeCondition, evaluateCondition, costOf, type CardBand, type ConditionResult, type ConditionView, type LearnerContext, type LockSymbol, type Missing } from './wmConditions';
 import { stepOwner } from './wmLines';
+import { winLevelOf } from './wmRuns';
 import { HOME, isJunction, type Lines, type Section, type TicketPart, type World } from './wmTypes';
 
 export interface FlowProgress {
@@ -32,16 +33,22 @@ export interface LearnerInput {
   readonly progress: (flow: string) => FlowProgress | undefined;
   /** Bestanden (zu Ende mit Zielen, oder jede Pflichtfrage gekonnt) — sonst: zu Ende. */
   readonly storyPassed?: (flow: string) => boolean;
-  /** Die erreichte Stufe eines Ortes (aus den Durchgängen). */
+  /** Die erreichte Stufe eines Ortes (aus dem Weltmodell, `model/towers.ts`). */
   readonly level?: (place: string) => number;
+  /**
+   * 2026-12-26 — IST DER TURM GEWONNEN? Das Weltmodell sagt es (`model/towers.ts`: die Kenntnis gewinnt und hält einen Turm), für jede
+   * Stelle dasselbe. Fehlt es (`undefined`: kein Modell — erzeugte Welten, der Rundgang, ein Stundenplan), gilt die Stufe bzw. ohne Stufen
+   * der Anteil gekonnter Karten.
+   */
+  readonly won?: (place: string) => boolean | undefined;
   /** Ein Durchgang dieses Ortes war „Mistrzowsko" (alles beim ersten Mal richtig). */
   readonly perfect?: (place: string) => boolean;
   readonly prepared?: ReadonlyMap<string, unknown>;
   /** Step 3 · 1 — ausgesetzte Karten (der Lernende hat sie angehalten): nie gefragt, also nirgends gezählt. */
   readonly suspended?: (card: string) => boolean;
   /**
-   * 2026-11-12 (Einstufung) — wann eine Einstufung diesen Turm gutschrieb (Wert `~placed.<turm>`; 0 oder fehlt: nicht). Gültig ist
-   * die Gutschrift nur, solange alle Voraussetzungen passierbar sind (aus dem Graphen, keine eigene Kaskade).
+   * 2026-11-12 (Einstufung) — wann eine Einstufung diesen Turm gutschrieb (Wert `~placed.<turm>`; 0 oder fehlt: nicht). Ob er damit
+   * gewonnen ist (und noch gehalten wird), sagt `won`; ohne `won` gilt die Gutschrift, solange alle Voraussetzungen passierbar sind.
    */
   readonly placed?: (place: string) => number;
   /**
@@ -66,7 +73,8 @@ export interface WorldSettings {
   readonly levels: number;
   /** Mit 0 Stufen: welcher Anteil der Karten gekonnt sein muss (0–1). */
   readonly knownShare: number;
-  /** Ab wann sich die Pfade eines Turms öffnen: 0 sofort, k ab Stufe k, `null`/fehlt: erst bei der Eroberung. */
+  /** Ab wann ein Turm gewonnen ist und sich seine Pfade öffnen (`wmRuns.ts` winLevelOf): k ab Stufe k, `null`/fehlt: ab der letzten;
+   *  0: die Pfade stehen sofort offen. */
   readonly openAt?: number | null;
 }
 
@@ -87,7 +95,7 @@ export interface PlaceState {
   readonly perfect: boolean;
   /**
    * 2026-11-11 (Eigentümer: „was genügt, um vom Turm weiterzugehen, genügt auch für die Türme, die auf ihm aufbauen") — PASSIERBAR:
-   * erobert, oder die Stufe erreicht, ab der sich seine Pfade öffnen (`openAt`). Jede Voraussetzung fragt das, nicht „erobert".
+   * erobert (2026-12-26: das ist die Stufe, ab der sich seine Pfade öffnen), oder seine Pfade stehen ohnehin offen (`openAt` 0).
    */
   readonly passable: boolean;
   /** Was diesem Ort selbst noch fehlt (Karten). */
@@ -186,10 +194,39 @@ export interface WorldState {
 
 const SOON = 1.5;
 
-/** Die Höhe einer Säule (§6.2): 6 + 3,6·√Karten, höchstens 110; erobert flach. */
-/** 2026-11-12 (Einstufung) — welche Stufe eine Gutschrift gibt: die Stufe, ab der sich die Pfade öffnen (`openAt`, mindestens 1); ohne `openAt` alle Stufen (erst erobert ist passierbar); ohne Stufen 0 (dann heisst sie „erobert"). */
-export const creditLevel = (s: { readonly levels: number; readonly openAt: number | null }): number => (s.levels <= 0 ? 0 : s.openAt === null ? s.levels : Math.max(1, Math.min(s.openAt, s.levels)));
+/** Whether the learner was on this step of a section (a borrowed step counts where it was walked, too). */
+function stepSeen(lines: Lines, progress: LearnerInput['progress'], s: Section, step: string): boolean {
+  const owner = stepOwner(lines, s.line, step);
+  return progress(owner.flow)?.visited.has(owner.step) === true || progress(s.line)?.visited.has(owner.step) === true;
+}
 
+/**
+ * Step 3 · 4 — BEFAHREN IST NUR, WAS SELBST BEFAHREN WURDE: sein letzter Schritt besucht, oder jede seiner Fragen. Ein späterer
+ * Abschnitt macht frühere nicht befahren (wer an B einsteigt und B→C fährt, fuhr nie Haus→A und A→B), und „zu Ende" zählt nur
+ * für Abschnitte, von denen etwas besucht ist. Die Rückfahrt eines Abstechers: zu Ende, und der Abschnitt davor befahren.
+ * 2026-12-26 — a function of its own: the next step outside the map asks it, too (`pausedPath.ts`).
+ */
+export function travelledIn(lines: Lines, progress: LearnerInput['progress']): Map<string, boolean> {
+  const travelled = new Map<string, boolean>();
+  for (const line of lines.lines.values()) {
+    const done = progress(line.id)?.done === true;
+    for (const b of line.branches) {
+      let before = false;
+      for (const id of b.sections) {
+        const s = lines.sections.get(id)!;
+        if (s.kind === 'return') { travelled.set(s.id, done && before); continue; }
+        const last = s.steps[s.steps.length - 1];
+        const own = (last !== undefined && stepSeen(lines, progress, s, last)) || (s.questions.length > 0 && s.questions.every((x) => stepSeen(lines, progress, s, x)));
+        const t = own || (done && s.steps.some((x) => stepSeen(lines, progress, s, x)));
+        travelled.set(s.id, t);
+        before = t;
+      }
+    }
+  }
+  return travelled;
+}
+
+/** Die Höhe einer Säule (§6.2): 6 + 3,6·√Karten, höchstens 110; erobert flach. */
 export const pillarHeight = (cards: number, conquered: boolean): number => (conquered ? 0 : Math.min(110, 6 + 3.6 * Math.sqrt(Math.max(0, cards))));
 
 export function stateOf(world: World, lines: Lines, learner: LearnerInput, settings: WorldSettings = DEFAULT_SETTINGS): WorldState {
@@ -208,8 +245,8 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
   */
   const off = learner.suspended;
   const own = new Map<string, Omit<PlaceState, 'height'>>();
-  /* 2026-11-12 — die Stufe einer Gutschrift: die zum Weitergehen nötige (`openAt`, mindestens 1; ohne `openAt`: alle). */
-  const credit = creditLevel({ levels, openAt: settings.openAt ?? null });
+  /* 2026-12-26 — ab dieser Stufe ist ein Turm gewonnen; eine Gutschrift gibt genau sie. */
+  const win = winLevelOf({ levels, openAt: settings.openAt ?? null });
   /* Der Reihe nach von unten (`world.order` nach Tiefe): eine Gutschrift gilt nur über passierbaren Voraussetzungen. */
   for (const id of world.order) {
     const p = world.places.get(id)!;
@@ -234,17 +271,18 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
     const empty = total === 0;
     const byRuns = levels === 0 ? 0 : Math.max(0, Math.min(levels, learner.level?.(p.id) ?? 0));
     const placedAt = learner.placed?.(p.id) ?? 0;
+    const said = learner.won?.(p.id);
     const byCards = levels === 0 && !empty && known / total >= share - 1e-9;
-    const credited = placedAt > 0 && !empty && p.needs.every((n) => own.get(n)?.passable !== false) && (levels === 0 ? !byCards : byRuns < credit);
-    const reached = credited ? Math.max(byRuns, credit) : byRuns;
-    const level = empty ? levels : reached;
-    const conquered = empty || (levels === 0 ? byCards || credited : level >= levels);
-    const openAtHere = settings.openAt ?? null;
-    const passable = conquered || (openAtHere !== null && (openAtHere === 0 || (levels > 0 && level >= Math.min(openAtHere, levels))));
+    const credited = said === undefined && placedAt > 0 && !empty && p.needs.every((n) => own.get(n)?.passable !== false) && (levels === 0 ? !byCards : byRuns < win);
+    const level = empty ? levels : credited && levels > 0 ? Math.max(byRuns, win) : byRuns;
+    const conquered = empty || (said ?? (levels === 0 ? byCards || credited : level >= win));
+    const passable = conquered || settings.openAt === 0;
+    /* „Durch Einstufung" steht an einem gutgeschriebenen Turm, solange noch nicht jede seiner Karten gefragt wurde. */
+    const placed = credited || (said === true && placedAt > 0 && !empty && unseen > 0) ? placedAt : 0;
     const missing = conquered ? 0 : levels > 0 ? total : unseen + learning;
     const saturation = (empty || (levels > 0 ? level >= 1 : conquered)) ? 'full' : unseen < total ? 'partly' : 'never';
     const dot = !conquered || empty ? null : unseen + learning > 0 ? 'orange' : weakest < SOON ? 'yellow' : 'green';
-    own.set(p.id, { cards, total, unseen, learning, known, appeared: unseen === 0, level, conquered, passable, placed: credited ? placedAt : 0, perfect: levels > 0 && learner.perfect?.(p.id) === true, missing, saturation, dot, share: total === 0 ? 1 : sum / total,
+    own.set(p.id, { cards, total, unseen, learning, known, appeared: unseen === 0, level, conquered, passable, placed, perfect: levels > 0 && learner.perfect?.(p.id) === true, missing, saturation, dot, share: total === 0 ? 1 : sum / total,
       ...(implied === 0 ? {} : { implied, ...(known + implied === total ? { byImplied: true as const } : {}) }) });
   }
   /* Die Höhe über der Bitmenge der Grundlage (5 000 Orte: keine Mengen je Ort). */
@@ -260,7 +298,7 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
   }
 
   const ctx: LearnerContext = {
-    /* Als Voraussetzung (Tore, Durchgänge) zählt „passierbar" — dieselbe Schwelle, die die Pfade des Turms öffnet. */
+    /* Als Voraussetzung (Tore, Durchgänge) zählt „passierbar": gewonnen, oder die Pfade stehen ohnehin offen. */
     world, lines, knowness, facts: learner.facts, storyPassed, conquered: (p) => places.get(p)?.passable === true,
     ...(learner.prepared === undefined ? {} : { prepared: learner.prepared }), ...(off === undefined ? {} : { suspended: off })
   };
@@ -290,35 +328,12 @@ export function stateOf(world: World, lines: Lines, learner: LearnerInput, setti
   };
 
   /* -- Befahren: aus „besucht" und „zu Ende", monoton entlang eines Zweiges -------------------------------------------------------- */
-  const seenStep = (s: Section, step: string): boolean => {
-    const owner = stepOwner(lines, s.line, step);
-    return learner.progress(owner.flow)?.visited.has(owner.step) === true || learner.progress(s.line)?.visited.has(owner.step) === true;
-  };
-  /*
-    Step 3 · 4 — BEFAHREN IST NUR, WAS SELBST BEFAHREN WURDE: sein letzter Schritt besucht, oder jede seiner Fragen. Ein späterer
-    Abschnitt macht frühere nicht befahren (wer an B einsteigt und B→C fährt, fuhr nie Haus→A und A→B), und „zu Ende" zählt nur
-    für Abschnitte, von denen etwas besucht ist. Die Rückfahrt eines Abstechers: zu Ende, und der Abschnitt davor befahren.
-  */
-  const travelled = new Map<string, boolean>();
-  for (const line of lines.lines.values()) {
-    const done = learner.progress(line.id)?.done === true;
-    for (const b of line.branches) {
-      let before = false;
-      for (const id of b.sections) {
-        const s = lines.sections.get(id)!;
-        if (s.kind === 'return') { travelled.set(s.id, done && before); continue; }
-        const last = s.steps[s.steps.length - 1];
-        const own = (last !== undefined && seenStep(s, last)) || (s.questions.length > 0 && s.questions.every((x) => seenStep(s, x)));
-        const t = own || (done && s.steps.some((x) => seenStep(s, x)));
-        travelled.set(s.id, t);
-        before = t;
-      }
-    }
-  }
+  const seenStep = (s: Section, step: string): boolean => stepSeen(lines, learner.progress, s, step);
+  const travelled = travelledIn(lines, learner.progress);
 
   /*
-    2026-11-10 (Eigentümer) — DIE PFADE EINES TURMS ÖFFNEN SICH (`openAt`): erobert, oder — wenn der Autor es so einstellt — sofort (0)
-    oder schon ab Stufe k.
+    2026-11-10 (Eigentümer) — DIE PFADE EINES TURMS ÖFFNEN SICH, wenn er gewonnen ist (ab der Stufe `openAt`), oder — wenn der Autor es so
+    einstellt — sofort (0).
   */
   const towerOpen = (p: string): boolean => places.get(p)?.passable === true;
   /*

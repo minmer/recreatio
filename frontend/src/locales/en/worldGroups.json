@@ -1,0 +1,66 @@
+{
+  "way": "Worlds of the group “{name}”",
+  "mapOf": "Map of the group “{name}”",
+  "none": "This world does not belong to a group of worlds yet.",
+  "noneSettings": "Put it into a group in the settings",
+  "alone": "So far this is the only world here that you can open.",
+  "others": "Groups of worlds",
+  "list": "The worlds of this group",
+  "here": "You are here",
+  "sum": {
+    "one": "You hold {done} of {count} tower",
+    "other": "You hold {done} of {count} towers"
+  },
+  "had": "{done} of {all}",
+  "hadLong": {
+    "one": "{done} of {count} tower held.",
+    "other": "{done} of {count} towers held."
+  },
+  "whole": {
+    "one": "the only tower",
+    "other": "all {count} towers"
+  },
+  "towers": {
+    "one": "{count} tower",
+    "other": "{count} towers"
+  },
+  "towersLong": {
+    "one": "{count} tower. Not looked up yet which of them you hold.",
+    "other": "{count} towers. Not looked up yet which of them you hold."
+  },
+  "notYet": "not looked up yet",
+  "notYetLong": "Not looked up yet. It will show after a visit there.",
+  "needs": "Needs something from: {names}.",
+  "set": {
+    "title": "Groups of worlds",
+    "says": "The worlds of a group lie together on one map, and learners travel from one to the other.",
+    "who": "The name of a group can be read by everybody who can read one of its worlds.",
+    "whoAll": "Everybody can read this world, so everybody can read the names of its groups.",
+    "name": "Name of the group",
+    "members": "Worlds of this group",
+    "this": "this world",
+    "closed": "not open to everybody",
+    "map": "Open the map",
+    "rename": "Rename",
+    "leave": "Leave the group",
+    "foreign": {
+      "one": "You cannot write in {count} world of this group. It keeps the old name in its own settings, but the newer name is shown.",
+      "other": "You cannot write in {count} worlds of this group. They keep the old name in their own settings, but the newer name is shown."
+    },
+    "join": "Put this world into a group",
+    "fresh": "A new group",
+    "freshName": "Name of the new group",
+    "with": "Together with: {names}.",
+    "do": "Put into the group",
+    "full": "A world can belong to {max} groups at most. Leave one to join another.",
+    "unlisted": {
+      "one": "{count} world of the group is missing from “Other worlds”. Visitors without an account find the group only through that list.",
+      "other": "{count} worlds of the group are missing from “Other worlds”. Visitors without an account find the group only through that list."
+    },
+    "enlist": "Add to the list",
+    "noRoom": {
+      "one": "The list “Other worlds” is full ({max}): {count} world of the group had no room. Remove a world there that is no longer needed.",
+      "other": "The list “Other worlds” is full ({max}): {count} worlds of the group had no room. Remove worlds there that are no longer needed."
+    }
+  }
+}

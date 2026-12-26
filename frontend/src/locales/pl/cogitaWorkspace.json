@@ -286,15 +286,11 @@
   },
   "labNote": {
     "noGroup": "Pytanie laboratoryjne {name} nie należy do żadnej grupy: dobra odpowiedź liczy się tylko w tym laboratorium.",
-    "noGroupFix": "Daj mu „group” ze zwykłym pytaniem, jeśli ma się liczyć także dla wieży.",
+    "noGroupFix": "Najpierw sprawdź, czy pasuje jakaś grupa pytań ze świata, i podaj ją („group”): wtedy odpowiedź liczy się także tam. Jeśli żadna nie pasuje, a rzecz jest warta nauki, zbuduj jej wieżę. Inaczej zostaw — liczy się w tym laboratorium.",
     "noBase": "Grupa {group} pytania laboratoryjnego {name} nie ma zwykłego pytania: dobra odpowiedź liczy się tylko w tym laboratorium.",
-    "noBaseFix": "Dodaj do grupy zwykłe pytanie, jeśli odpowiedź ma się liczyć także dla jej wieży."
+    "noBaseFix": "Najpierw sprawdź, czy pasuje inna grupa ze świata, albo daj tej zwykłe pytanie w jej wieży: wtedy odpowiedź liczy się także tam. Inaczej zostaw — liczy się w tym laboratorium."
   },
   "check": {
-    "benchNoAlone": {
-      "message": "{doc}: żadne zadanie nie jest robione samodzielnie („alone”: true) — zwykle ostatnie pokazuje, co uczący się umie bez pomocy.",
-      "fix": "Oznacz ostatnie zadanie przez „alone”: true."
-    },
     "layUnknown": {
       "message": "{doc}: {at} rozkłada obiekty, których nie ma na stole roboczym: {list}.",
       "fix": "Użyj nazw z „bench”.„objects” albo stołów jego pytań laboratoryjnych."

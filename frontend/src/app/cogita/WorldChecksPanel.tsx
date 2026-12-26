@@ -1,5 +1,5 @@
 /**
- * 2026-11-22 (Eigentümer, „Gute Welten", I2) — DIE KONTROLLE DER WELT für die, die sie bauen (Wiedza → „Do zrobienia"): dieselbe
+ * 2026-11-22 (Eigentümer, „Gute Welten", I2) — DIE KONTROLLE DER WELT für die, die sie bauen (Import → „Do zrobienia"): dieselbe
  * Liste, die ein KI-Assistent über MCP bekommt (`get_world_checks`), aus `worldChecks.ts` — Gewicht, Code, was nicht stimmt, was
  * es behebt, und der Eintrag zum Öffnen. Nichts wird blockiert.
  */
@@ -14,6 +14,7 @@ import { worldChecks, type CheckWeight, type WorldCheckReport, type WorldFinding
 import type { CogitaLibrary } from './store';
 import { readMediaDoc } from './layers/layers';
 import type { LayerMedia, LayerMediaState } from './layers/layerChecks';
+import { outerFound, withOuter } from './worlds/outerFound';
 
 /** So viele Befunde je Code stehen offen da (die übrigen gezählt). */
 const SHOWN = 40;
@@ -23,7 +24,7 @@ const SHOWN = 40;
  * wird geöffnet (`mediaReadable`). Ohne Netz wird nichts gefragt — „nicht zu öffnen" hiesse dort nur „kein Netz"; dann gilt ein
  * Medium mit Datei als da, wie beim Dienst.
  */
-async function probeMedia(lib: CogitaLibrary): Promise<LayerMedia | undefined> {
+export async function probeMedia(lib: CogitaLibrary): Promise<LayerMedia | undefined> {
   const docs = lib.docs('media').filter((d) => lib.isOwn(d.id)).map((d) => readMediaDoc(d.id, d.data)).filter((m) => m.file !== undefined);
   if (docs.length === 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) return undefined;
   const { mediaReadable } = await import('./media/mediaStore');
@@ -42,15 +43,18 @@ const probed = new WeakMap<CogitaLibrary, Map<string, LayerMediaState>>();
 
 export function WorldChecksPanel({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useT();
-  const { lib } = useCtx();
+  const { lib, me } = useCtx();
   const [failed, setFailed] = useState<string | null>(null);
   const [report] = useAsyncKeep<WorldCheckReport | null>(async () => {
     try {
       const { cards } = await lib.cards();
       const media = await probeMedia(lib);
       await readTextsOfBase(lib);
+      const report = worldChecks(lib, { cards, ...(media === undefined ? {} : { media }) });
+      /* 2026-12-26 — what is wrong with a reference into another world: only here in the app (`worlds/outerFound.ts`). */
+      const more = await outerFound(lib, cards, me).catch(() => []);
       setFailed(null);
-      return worldChecks(lib, { cards, ...(media === undefined ? {} : { media }) });
+      return withOuter(report, more);
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
       return null;
@@ -93,12 +97,13 @@ function Findings({ report, onOpen }: { report: WorldCheckReport; onOpen: (id: s
   );
 }
 
-function Weight({ weight }: { weight: CheckWeight }) {
+/* 2026-12-26 — the import page says a finding in the same words (`importPage/ChecksStep.tsx`). */
+export function Weight({ weight }: { weight: CheckWeight }) {
   const t = useT();
   return <span className={`cg-worldcheck-weight is-${weight}`}>{t(`worldChecks.panel.weight.${weight}`)}</span>;
 }
 
-function FindingRow({ f, open }: { f: WorldFinding; open: (id: string) => (() => void) | null }) {
+export function FindingRow({ f, open }: { f: WorldFinding; open: (id: string) => (() => void) | null }) {
   const t = useT();
   const go = f.entity === undefined ? null : open(f.entity.id);
   return (

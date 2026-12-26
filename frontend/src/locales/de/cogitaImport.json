@@ -1,0 +1,318 @@
+{
+  "step": {
+    "choose": "1. Datei wählen",
+    "does": "2. Was sie bewirkt",
+    "checks": "3. Was die Prüfung sagt",
+    "take": "4. Übernehmen",
+    "connect": "5. Noch zu verbinden"
+  },
+  "choose": {
+    "lead": "Solange du nur schaust, wird nichts gespeichert. Du siehst zuerst alles, was die Datei bewirken würde.",
+    "drop": "Zieh die Datei hierher, oder",
+    "pick": "Datei wählen",
+    "another": "Andere Datei wählen",
+    "clear": "Weglegen",
+    "kinds": "Eine JSON-Datei, ein Paket (ZIP) und die Bilder, Töne und Untertitel, die dazugehören.",
+    "pasted": "Eingefügter Text",
+    "paste": "Stattdessen den Text einfügen",
+    "pasteHere": "JSON hier einfügen",
+    "read": "Ansehen",
+    "readAgain": "Geänderten Text lesen",
+    "text": "Der Text der Datei",
+    "format": "Wie eine solche Datei geschrieben wird",
+    "formatCopy": "Beschreibung kopieren",
+    "aiHint": "Die App schickt nichts an eine KI. Kopiere den Prompt in deinen eigenen Chat und füge die Antwort oben ein. Du siehst, was sie bewirkt, bevor etwas gespeichert wird.",
+    "aiWhat": "Was dabei entstehen soll",
+    "reading": "Die Datei wird gelesen und mit der Wissensbasis verglichen…",
+    "onlyBeside": "Das sind nur Bilder, Töne oder Untertitel. Wähle zuerst die JSON-Datei oder das Paket.",
+    "unreadable": "Diese Datei lässt sich nicht lesen.",
+    "empty": "Die Datei ist leer."
+  },
+  "does": {
+    "added": "neu",
+    "changed": "geändert",
+    "deleted": "gelöscht",
+    "untouched": "bleiben, wie sie sind",
+    "nothing": "Alles aus dieser Datei steht schon Wort für Wort in der Wissensbasis. Es gibt nichts zu übernehmen."
+  },
+  "look": {
+    "head": "Das bitte ansehen",
+    "open": {
+      "one": "Hier ginge etwas verloren oder würde anders zählen. Das entscheidet die App nicht für dich: {count} Entscheidung ist noch offen.",
+      "other": "Hier ginge etwas verloren oder würde anders zählen. Das entscheidet die App nicht für dich: {count} Entscheidungen sind noch offen."
+    },
+    "none": "Hier hast du alles entschieden. Du kannst es noch ändern.",
+    "follows": "Im Scriptorium ändert sich damit zusammen:",
+    "deleted": {
+      "head": {
+        "one": "{count} würde gelöscht",
+        "other": "{count} würden gelöscht"
+      },
+      "saysNull": "Gelöscht, weil die Datei „null“ sagt.",
+      "saysRemove": "Gelöscht, weil die Datei es ausdrücklich verlangt („remove“).",
+      "saysWorld": "Gelöscht, weil die Datei sagt, dass sie die ganze Welt enthält, und das hier steht nicht darin.",
+      "back": "Gelöschte Einträge holst du aus dem Versionsverlauf zurück. Die Antworten der Lernenden bleiben und zählen wieder, wenn der Eintrag zurück ist."
+    },
+    "rightAnswer": {
+      "head": {
+        "one": "{count} Frage bekommt eine andere richtige Antwort",
+        "other": "{count} Fragen bekommen eine andere richtige Antwort"
+      },
+      "says": "Was bisher richtig war, wäre danach falsch."
+    },
+    "needs": {
+      "head": {
+        "one": "{count} Eintrag bräuchte vorher etwas anderes",
+        "other": "{count} Einträge bräuchten vorher etwas anderes"
+      },
+      "says": "Was ein Turm voraussetzt, entscheidet, wann er sich für Lernende öffnet und wohin der Weg führt."
+    },
+    "listShorter": {
+      "head": {
+        "one": "{count} Liste wird kürzer",
+        "other": "{count} Listen werden kürzer"
+      },
+      "says": "Die Datei ersetzt die ganze Liste. Was nicht mehr darin steht, siehst du jeweils darunter."
+    },
+    "whole": {
+      "head": {
+        "one": "{count} wird als Ganzes ersetzt",
+        "other": "{count} werden als Ganzes ersetzt"
+      },
+      "says": "Die Datei bringt das Ganze mit. Was dort stand und nicht in der Datei steht, wäre weg."
+    },
+    "kept": {
+      "head": {
+        "one": "{count} bleibt, weil deine Texte darauf verweisen",
+        "other": "{count} bleiben, weil deine Texte darauf verweisen"
+      },
+      "says": "Die Datei möchte das löschen. Es bleibt, wenn du nichts anderes sagst."
+    }
+  },
+  "choice": {
+    "delete": "Löschen",
+    "keep": "Behalten",
+    "new": "Neu",
+    "old": "So lassen",
+    "all": {
+      "one": "Für diese eine Stelle:",
+      "other": "Für alle {count}:"
+    },
+    "label": "Deine Entscheidung zu: {name}",
+    "open": "Noch nicht entschieden"
+  },
+  "plain": {
+    "head": {
+      "one": "{count} wird geändert",
+      "other": "{count} werden geändert"
+    },
+    "says": "Verbessert oder ergänzt. Alles ist eingeschaltet; nimm den Haken weg, wo du etwas nicht willst.",
+    "leaveAll": "Alle diese weglassen"
+  },
+  "added": {
+    "head": {
+      "one": "{count} neu",
+      "other": "{count} neu"
+    },
+    "says": "Das gibt es noch nicht. Alles ist eingeschaltet; nimm den Haken weg, wo du etwas nicht willst.",
+    "tree": "Das Neue in seiner Ordnung"
+  },
+  "untouched": {
+    "head": {
+      "one": "{count} bleibt, wie es ist",
+      "other": "{count} bleiben, wie sie sind"
+    },
+    "says": "Eine Datei fügt nur hinzu. Was sie nicht nennt, bleibt.",
+    "same": {
+      "one": "{count} davon steht Wort für Wort gleich in der Datei.",
+      "other": "{count} davon stehen Wort für Wort gleich in der Datei."
+    }
+  },
+  "more": {
+    "changes": {
+      "one": "{count} weitere Änderung zeigen",
+      "other": "{count} weitere zeigen"
+    },
+    "added": {
+      "one": "{count} weiteres Neues zeigen",
+      "other": "{count} weitere neue zeigen"
+    },
+    "choices": {
+      "one": "{count} weitere Entscheidung zeigen",
+      "other": "{count} weitere Entscheidungen zeigen"
+    },
+    "next": {
+      "one": "{count} weiteres zeigen",
+      "other": "{count} weitere zeigen"
+    }
+  },
+  "row": {
+    "whole": "Das Ganze",
+    "take": "Übernehmen: {name}",
+    "now": "Jetzt",
+    "then": "Danach",
+    "corrected": "Danach (von dir verbessert)",
+    "empty": "leer",
+    "lost": {
+      "one": "Nicht mehr darin steht:",
+      "other": "Nicht mehr darin stehen:"
+    },
+    "lostMore": {
+      "one": "und {count} weiteres",
+      "other": "und {count} weitere"
+    },
+    "steps": {
+      "one": "{count} Schritt",
+      "other": "{count} Schritte"
+    },
+    "newSteps": "Neu: {names}",
+    "otherSteps": "Geändert: {names}",
+    "otherOrder": "Dieselben Schritte, anders verbunden",
+    "parts": {
+      "one": "{count} Teil",
+      "other": "{count} Teile"
+    },
+    "correct": "Vor dem Übernehmen verbessern",
+    "back": "Zurück zu dem, was die Datei sagt",
+    "value": "Verbesserter Wortlaut: {name}",
+    "paragraphs": "Eine leere Zeile beginnt einen neuen Absatz."
+  },
+  "media": {
+    "list": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    }
+  },
+  "checks": {
+    "blocked": "So lässt sich das nicht übernehmen. Zuerst in der Datei verbessern:",
+    "running": "Die Welt wird geprüft, so wie sie danach wäre…",
+    "waiting": "Diese Welt ist groß: Sie wird noch einmal geprüft, wenn du alles entschieden hast. Bis dahin siehst du, was beim ersten Blick auffiel.",
+    "later": "Die Welt wird geprüft, sobald sich die Datei übernehmen lässt.",
+    "failed": "Die Welt ließ sich nicht prüfen: {error}. Übernehmen kannst du die Datei trotzdem.",
+    "must": {
+      "one": "{count} ernste Sache käme mit dieser Datei",
+      "other": "{count} ernste Sachen kämen mit dieser Datei"
+    },
+    "should": {
+      "one": "{count} Stelle zum Ansehen",
+      "other": "{count} Stellen zum Ansehen"
+    },
+    "calm": "Diese Datei bringt nichts Ernstes mit und nichts, was du ansehen müsstest.",
+    "better": {
+      "one": "Diese Datei behebt {count}",
+      "other": "Diese Datei behebt {count}"
+    },
+    "info": {
+      "one": "{count} Hinweis",
+      "other": "{count} Hinweise"
+    },
+    "same": {
+      "one": "{count} war schon vorher da",
+      "other": "{count} waren schon vorher da"
+    },
+    "sameSays": "Das kommt nicht von dieser Datei. Du findest es auch unter „Zu erledigen“.",
+    "more": {
+      "one": "und {count} weitere Stelle dieser Art",
+      "other": "und {count} weitere dieser Art"
+    }
+  },
+  "take": {
+    "wait": {
+      "one": "Erst {count} Sache entscheiden",
+      "other": "Erst {count} Sachen entscheiden"
+    },
+    "waits": {
+      "one": "Der Knopf wartet: {count} Entscheidung ist noch offen.",
+      "other": "Der Knopf wartet: {count} Entscheidungen sind noch offen."
+    },
+    "next": "Zeig mir die nächste",
+    "stopped": "Der Knopf wartet: etwas weiter oben hält den Import auf.",
+    "writes": "Gespeichert wird: {what}.",
+    "together": "Es wird in einem Schritt zusammen gespeichert oder gar nicht.",
+    "nothing": "Nichts zu übernehmen",
+    "names": "Die bleibenden Namen speichern",
+    "go": "Übernehmen: {what}",
+    "although": {
+      "one": "Übernehmen, obwohl {count} ernste Sache offen ist",
+      "other": "Übernehmen, obwohl {count} ernste Sachen offen sind"
+    },
+    "checking": "Die Prüfung läuft noch. Du musst nicht darauf warten.",
+    "added": {
+      "one": "{count} neu",
+      "other": "{count} neu"
+    },
+    "changed": {
+      "one": "{count} geändert",
+      "other": "{count} geändert"
+    },
+    "deleted": {
+      "one": "{count} gelöscht",
+      "other": "{count} gelöscht"
+    },
+    "files": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    }
+  },
+  "taken": {
+    "head": "Übernommen",
+    "notes": {
+      "one": "{count} Hinweis dazu",
+      "other": "{count} Hinweise dazu"
+    }
+  },
+  "connect": {
+    "head": "Noch zu verbinden",
+    "all": "Alles ist verbunden.",
+    "checking": "Die Quellen und die anderen Welten werden durchgesehen…",
+    "close": "Liste schließen",
+    "media": {
+      "says": {
+        "one": "{count} Bild, Ton oder Film hat noch keine Datei.",
+        "other": "{count} Bilder, Töne oder Filme haben noch keine Datei."
+      },
+      "go": "Dateien hinzufügen"
+    },
+    "sources": {
+      "says": {
+        "one": "{count} Quelle dieser Wissensbasis lässt sich hier nicht öffnen.",
+        "other": "{count} Quellen dieser Wissensbasis lassen sich hier nicht öffnen."
+      },
+      "go": "Einstellungen öffnen"
+    },
+    "references": {
+      "says": {
+        "one": "{count} Eintrag verweist auf eine Quelle oder einen Eintrag, die es nicht gibt.",
+        "other": "{count} Einträge verweisen auf eine Quelle oder einen Eintrag, die es nicht gibt."
+      },
+      "go": "Zeigen"
+    },
+    "worlds": {
+      "says": {
+        "one": "{count} Verweis in eine andere Welt führt ins Leere.",
+        "other": "{count} Verweise in andere Welten führen ins Leere."
+      },
+      "go": "Verweise zeigen"
+    },
+    "feedback": {
+      "says": {
+        "one": "{count} Rückmeldung zu dieser Welt hat noch keine Antwort.",
+        "other": "{count} Rückmeldungen zu dieser Welt haben noch keine Antwort."
+      },
+      "go": "Rückmeldungen zeigen"
+    },
+    "texts": {
+      "says": {
+        "one": "{count} Text im Scriptorium wurde mit diesem Import geändert. Lies ihn noch einmal.",
+        "other": "{count} Texte im Scriptorium wurden mit diesem Import geändert. Lies sie noch einmal."
+      },
+      "go": "Texte zeigen"
+    }
+  },
+  "out": {
+    "head": "Eine Datei herausnehmen",
+    "course": "Die ganze Wissensbasis als Datei",
+    "courseSays": "Arten, Einträge, Fragen, Wege, Geschichten, Ansichten und Einstellungen in einer JSON-Datei: zum Aufheben, zum Verbessern als Text oder für eine andere Wissensbasis.",
+    "packageSays": "Dasselbe mit den Bildern, Tönen und Untertiteln, als eine ZIP-Datei. Du kannst sie oben laden, auch in einer anderen Wissensbasis."
+  }
+}

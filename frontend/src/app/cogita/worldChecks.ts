@@ -13,7 +13,11 @@
  * Folie in ihrer Kette, Pfade über mehrere Türme, zu viele Folien oder Fragen hintereinander, lange Folien, die richtige Antwort
  * als längste und an derselben Stelle, Rückmeldungen je Möglichkeit, Schlüsselfragen, Fragen der Klasse in einem Turm, Fehler-Tags
  * ohne Nachhilfe, lange Namen und Hinweise an Gabelungen, Fahrkarten über den ersten Turm hinaus, die Stufen, offene Uwagi, Tags
- * (einmal benutzt, fast gleich).
+ * (einmal benutzt, fast gleich). 2026-12-26: die richtige Möglichkeit als Mitte der anderen (`questionCentre.ts`), immer gleich viele
+ * richtige, Felder einer anderen Art, Wahlen mit einer Möglichkeit, Gebiete ohne Frage (`rgChecks.ts`).
+ *
+ * <b>2026-12-26 — der Unterricht ist frei:</b> ein Ablauf mit `"use": "lesson"` (eine Geschichte mit Lehrer) kennt keine Regel für Pfade
+ * (`path.*`, `line.ticket`, Hilfe nach einem Fehler), und er zählt nicht als der Pfad eines Turms.
  *
  * Rein: keine Anfrage, kein DOM. Die Texte kommen aus `locales/<sprache>/worldChecks.json`.
  */
@@ -30,9 +34,11 @@ import { flowIssues, HINT_MAX, nameIn, OPTION_LABEL_MAX, type ImportPlan } from 
 import { isBaseKind, type DocKind } from './kinds';
 import { landscapeImportWarnings } from './landscapeImport';
 import { isPredict, readUse, stepEntryOf } from './modes';
-import { choicesOf } from './questionTypes';
+import { questionCentre } from './questionCentre';
+import { choicesOf, formsOfField, noneRight, QUESTION_TYPES, showOf } from './questionTypes';
 import { fieldsOf } from './schema';
 import { slideImportWarnings } from './slideLint';
+import { placeImportWarnings } from './placeImport';
 import type { CogitaLibrary } from './store';
 import { storyPath, type WorkOfStep } from './storyPath';
 import { isClassView } from './views';
@@ -48,10 +54,14 @@ import type { Lines, World, WmIssue } from './worldmap/wmTypes';
 import { trimmed as str } from '../core/jsonKit';
 import { unitOf } from './variants';
 import { boundQuestionIds, hasCorrectAnswer, layerFindings, type LayerMedia } from './layers/layerChecks';
-import { episodeTowerRefs, readEpisode } from './layers/layers';
+import { episodeTowerRefs, readClassSession, readEpisode } from './layers/layers';
 import { readWorkspace, taskItems, tasksOf, type WsTask } from './workspace/workspace';
 import { worldKitSource } from '../pages/motion/bench/worldKits';
 import { readModelSettings } from './worldmap/model/settings';
+import { regionsWithoutQuestion } from './worldmap/regions/rgChecks';
+import { rgInputOf } from './worldmap/regions/rgBuild';
+import { readMapHints } from './worldmap/regions/rgHints';
+import { episodeIn, lessonIn } from './worldmap/regions/rgLayers';
 import { shippedKitsNamed } from '../pages/motion/scene/kitRefs';
 
 /** From this many own questions on, a world without any "covers" gets the info `question.noCovers` (guardians order §11). */
@@ -98,10 +108,14 @@ export interface WorldCheckReport {
 
 /** Höchstens so viele Wörter auf einer Folie (1.5: „usually 1–4 sentences, never more than about 130 words"). */
 const SLIDE_WORDS = 130;
-/** Höchstens so viele Folien und Fragen hintereinander — auch am Ende: ein Pfad wiederholt sich nicht (1.5, 1.6). */
-const SLIDES_IN_ROW = 3;
+/**
+ * Ab mehr als so vielen Folien oder Fragen hintereinander ein Hinweis auf den Rhythmus. 2026-12-26 (Eigentümer) — keine Regel: es gibt
+ * keine Zahl, nach der eine Frage kommen muss (1.5); die Worte nennen keine Grenze, das Gewicht ist `info`. Am ENDE eines Pfades
+ * bleiben mehr als QUESTIONS_IN_ROW Fragen ein Schlussblock (`path.repeatsAtEnd`, 1.6).
+ */
+const SLIDES_IN_ROW = 5;
 const QUESTIONS_IN_ROW = 2;
-/** 2026-12-20 (Eigentümer) — ein Pfad bietet EINEN Weg an, in seltenen Fällen zwei oder drei. */
+/** 2026-12-20 (Eigentümer) — jede Wahl ist eine Frage an den Autor (info); über so vielen Möglichkeiten `should` (1.6). */
 const ROADS_MAX = 3;
 /** Die richtige Möglichkeit ist die längste in höchstens 3 von 10 Wahlfragen (1.4); erst ab so vielen Fragen beurteilt. */
 const LONGEST_SHARE = 0.3;
@@ -117,6 +131,9 @@ const SPREAD_SHARE = 0.3;
  *  (`tower.positionSkew`). Die App mischt beim Zeigen (`shownOrder`); die Prüfung zeigt die Gewohnheit des Autors. */
 const POSITION_FROM = 8;
 const POSITION_SHARE = 0.45;
+/** 2026-12-26 (1.4) — ab so vielen Fragen „many" eines Turms: fast immer gleich viele richtige ist ein Muster (`tower.sameCount`). */
+const COUNT_FROM = 4;
+const COUNT_SHARE = 0.8;
 /** Name einer Möglichkeit an einer Gabelung, ihr Hinweis (1.6) — dieselben Grenzen wie die Vorschau des Imports. */
 const FORK_LABEL_MAX = OPTION_LABEL_MAX;
 const FORK_HINT_MAX = HINT_MAX;
@@ -182,6 +199,25 @@ export function nearSame(a: string, b: string): boolean {
     differs = true;
   }
   return differs;
+}
+
+/** Trägt das Feld etwas? Leeres, ein ausgeschalteter Schalter und eine Null sagen nichts (`value` einer Frage „truefalse" schon). */
+const carries = (key: string, v: unknown): boolean => {
+  if (v === undefined || v === null || v === '' || v === 0) return false;
+  if (typeof v === 'boolean') return v || key === 'value';
+  if (Array.isArray(v)) return v.some((x) => carries('', x) || typeof x === 'number');
+  return typeof v !== 'object' || Object.keys(v).length > 0;
+};
+
+/**
+ * 2026-12-26 — DIE FELDER EINER ANDEREN ART, die eine Frage noch trägt (`question.foreignFields`): ein Import ergänzt nur, wer eine Frage
+ * unter demselben Namen umbaut, lässt die alten Felder stehen. Ein Bild (`drawing`) gehört zu jeder Art, eine Karteikarte ist ohnehin
+ * umzubauen (`question.flash`), ein unbekanntes `form` sagt nicht, was ihr gehört.
+ */
+export function foreignFields(d: Readonly<Record<string, unknown>>): string[] {
+  const form = str(d.form) || 'text';
+  if (form === 'flash' || !QUESTION_TYPES.some((x) => x.form === form)) return [];
+  return Object.keys(d).filter((key) => key !== 'drawing' && !(formsOfField(key)?.includes(form) ?? true) && carries(key, d[key]));
 }
 
 /** Der Name eines Ablaufs, wie `readFlow` ihn liest (die Vorschau nennt ihn so). */
@@ -258,7 +294,11 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   };
   const taught = new Set<string>();
   for (const s of slides) { const p = towerOfSlide(s.id); if (p !== null) taught.add(p); }
-  const towersOfQuestion = (id: string): string[] => [...new Set((world.questionCards.get(id) ?? []).flatMap((k) => world.cardPlaces.get(k) ?? []))];
+  /* 2026-12-26 — eine lange Liste mit "show" gibt je Satz oder Paar eine Karte (`<Frage>:<Fassung>`, `cards.ts`): sie alle sind die eine Frage. */
+  const questionOfCard = (key: string): string | undefined => { const id = world.cards.get(key)?.question; return id === undefined || byId.has(id) ? id : id.split(':')[0]; };
+  const cardsOfQuestion = new Map<string, string[]>();
+  for (const key of world.cards.keys()) { const id = questionOfCard(key); if (id !== undefined) cardsOfQuestion.set(id, [...(cardsOfQuestion.get(id) ?? []), key]); }
+  const towersOfQuestion = (id: string): string[] => [...new Set((cardsOfQuestion.get(id) ?? []).flatMap((k) => world.cardPlaces.get(k) ?? []))];
 
   /*
     2026-11-26 (Eigentümer: „Fragen, mit denen man einen Überblick über die Klasse bekommt, gehören nicht in die Türme") — eine
@@ -276,6 +316,16 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     nach einem Fehler kommt aus der Basis). Was für sie gilt, prüft `layerChecks.ts` (`layer.*`); ihre Rückmeldungen je Möglichkeit bleiben.
   */
   const bound = boundQuestionIds(lib);
+  /* 2026-12-26 (1.4) — was für jede Frage gilt, gebunden oder nicht: die richtige ist nicht die Mitte der anderen, kein Rest einer anderen Art. */
+  const wording = (id: string, d: Readonly<Record<string, unknown>>, at: Pick<WorldFinding, 'entity' | 'tower'>): void => {
+    const centre = questionCentre(d);
+    if (centre !== null) {
+      const parts = centre.parts.map((p) => t('worldChecks.question.centre.part', { part: quoted(p.text), count: p.others }));
+      add({ code: 'question.centre', weight: 'should', message: t('worldChecks.question.centre.message', { name: quoted(labelOf(id)), option: quoted(centre.option), list: listOf(parts) }), fix: t('worldChecks.question.centre.fix'), ...at });
+    }
+    const foreign = foreignFields(d);
+    if (foreign.length > 0) add({ code: 'question.foreignFields', weight: 'should', message: t('worldChecks.question.foreignFields.message', { name: quoted(labelOf(id)), form: str(d.form) || 'text', count: foreign.length, list: listOf(foreign.map((k) => `"${k}"`), 12) }), fix: t('worldChecks.question.foreignFields.fix', { list: foreign.map((k) => `"${k}": null`).join(', ') }), ...at });
+  };
   for (const q of questions) {
     const d = q.data;
     const form = str(d.form) || 'text';
@@ -283,8 +333,10 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       if (form === 'one' || form === 'many') {
         const c = choicesOf(d);
         const without = c.feedback.filter((x) => x === '').length;
-        if (c.options.length > 0 && without > 0 && c.correct.length > 0) add({ code: 'question.noFeedback', weight: 'should', message: t('worldChecks.question.noFeedback.message', { name: quoted(labelOf(q.id)), count: without, total: c.options.length }), fix: t('worldChecks.question.noFeedback.fix'), entity: ref(q.id) });
+        /* Eine Abstimmung braucht keine; `"correct": []` ohne Gruppe kann eine sein (`layerChecks.ts`). */
+        if (c.options.length > 0 && without > 0 && (c.correct.length > 0 || (noneRight(d) && str(d.group) !== ''))) add({ code: 'question.noFeedback', weight: 'should', message: t('worldChecks.question.noFeedback.message', { name: quoted(labelOf(q.id)), count: without, total: c.options.length }), fix: t('worldChecks.question.noFeedback.fix'), entity: ref(q.id) });
       }
+      wording(q.id, d, { entity: ref(q.id) });
       continue;
     }
     const forClass = readUse(d.use) === 'lesson' || predicted.has(q.id);
@@ -316,10 +368,10 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     if (!forClass && towers.length > 0 && strings(d.explain).length === 0) {
       add({ code: 'question.noExplainSlide', weight: 'should', message: t('worldChecks.question.noExplainSlide.message', { name: quoted(labelOf(q.id)) }), fix: t('worldChecks.question.noExplainSlide.fix'), ...at });
     }
+    wording(q.id, d, at);
   }
 
   /* -- Türme: Schlüsselfragen, die längste und die Stelle der richtigen Möglichkeit (Fragen für eine Abstimmung gehören nicht hierher) -- */
-  const questionOfCard = (key: string): string | undefined => world.cards.get(key)?.question;
   const unitByKey = new Map(input.cards.map((c) => [c.key, unitOf(c)] as const));
   for (const place of world.places.values()) {
     const qs = [...new Set(place.cards.map(questionOfCard).filter((x): x is string => x !== undefined && byId.has(x) && isQuestion(x)))];
@@ -331,6 +383,24 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     const asks = new Set(place.cards.map((k) => unitByKey.get(k) ?? k)).size;
     if (asks > CONQUEST_MAX) add({ code: 'tower.longConquest', weight: 'should', message: t('worldChecks.tower.longConquest.message', { name: quoted(tower.label), count: asks, cards: place.cards.length, max: CONQUEST_MAX }), fix: t('worldChecks.tower.longConquest.fix', { max: CONQUEST_MAX }), ...at });
     if (!core) add({ code: 'tower.noCore', weight: 'should', message: t('worldChecks.tower.noCore.message', { name: quoted(tower.label) }), fix: t('worldChecks.tower.noCore.fix'), ...at });
+    /*
+      2026-12-26 (1.4) — „Kilka z kilku": wie viele richtig sind. Gezählt werden Fragen, die immer alle Sätze zeigen (mit "show" wechselt
+      die Zahl von selbst); keine ist auch eine Zahl.
+    */
+    const rights: number[] = [];
+    for (const id of qs) {
+      const d = byId.get(id)!.data;
+      if (str(d.form) !== 'many') continue;
+      const c = choicesOf(d);
+      if (c.options.length < 2 || (c.correct.length === 0 && !noneRight(d)) || showOf(d, c.options.length) !== null) continue;
+      rights.push(c.correct.length);
+    }
+    if (rights.length >= COUNT_FROM) {
+      const often = new Map<number, number>();
+      for (const n of rights) often.set(n, (often.get(n) ?? 0) + 1);
+      const [right, count] = [...often.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+      if (count / rights.length >= COUNT_SHARE) add({ code: 'tower.sameCount', weight: 'info', message: t('worldChecks.tower.sameCount.message', { name: quoted(tower.label), right, count, total: rights.length }), fix: t('worldChecks.tower.sameCount.fix'), ...at });
+    }
     const ones: { correct: number; longest: number; shortest: number; spread: boolean; options: number }[] = [];
     for (const id of qs) {
       const d = byId.get(id)!.data;
@@ -385,8 +455,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     }
   }
 
-  /* -- Pfade: ein Turm je Pfad, Fahrkarte, Folien und Fragen hintereinander, Gabelungen --------------------------------------------- */
-  for (const line of lines.lines.values()) {
+  /*
+    -- Pfade: ein Turm je Pfad, Fahrkarte, Folien und Fragen hintereinander, Gabelungen ----------------------------------------------
+    2026-12-26 — nur Pfade: der Ablauf einer Stunde (`"use": "lesson"`) gehört dem Lehrer, für ihn gilt keine dieser Regeln.
+  */
+  const inLesson = (id: string): boolean => flows.get(id)?.use === 'lesson';
+  const paths = [...lines.lines.values()].filter((line) => !inLesson(line.id));
+  for (const line of paths) {
     const path = flowRef(line.id);
     for (const br of line.branches) {
       const towers: string[] = [];
@@ -426,9 +501,18 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   for (const flow of winput.flows) {
     if (flow.graph.nodes.length === 0) continue;
     const path = flowRef(flow.id);
-    const self = flow.unit !== undefined && flow.use !== 'lesson';
-    checkRuns(flow, path, workOf, labelOf, add, self ? (q) => str(lib.entity(q)?.data.group) : null);
-    /* 2026-12-20 — ein Pfad zum Selbstlernen führt einen Weg: jede Gabelung ist eine Frage an den Autor, mehr als drei Möglichkeiten ein Fehler. */
+    const lesson = flow.use === 'lesson';
+    const self = flow.unit !== undefined && !lesson;
+    if (!lesson) {
+      checkRuns(flow, path, workOf, labelOf, add, self ? (q) => str(lib.entity(q)?.data.group) : null);
+      /* 2026-12-26 (1.6) — eine Wahl mit einer Möglichkeit ist keine: „Ruszamy?", „Dalej" als Knopf einer Gabelung. */
+      for (const n of flow.graph.nodes) {
+        const list = n.type === 'choice' ? n.config.options : n.type === 'chapters' ? n.config.chapters : null;
+        if (list === null || (Array.isArray(list) && list.length > 1)) continue;
+        add({ code: 'path.emptyChoice', weight: 'should', message: t(Array.isArray(list) && list.length === 1 ? 'worldChecks.path.emptyChoice.message' : 'worldChecks.path.emptyChoice.messageNone', { name: quoted(path.label), step: quoted(n.id) }), fix: t('worldChecks.path.emptyChoice.fix'), entity: path, path, step: n.id });
+      }
+    }
+    /* 2026-12-20 — jede Gabelung eines Pfades ist eine Frage an den Autor (info), mehr als drei Möglichkeiten eher zu viel. */
     if (self) {
       const roads = flow.graph.nodes.filter((n) => n.type === 'choice').map((n) => ({ step: n.id, count: Array.isArray(n.config.options) ? n.config.options.length : 0 })).filter((x) => x.count > 1);
       const most = roads.reduce((a, b) => (b.count > a.count ? b : a), { step: '', count: 0 });
@@ -459,8 +543,10 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     -- Hilfe nach einem Fehler (2026-12-06, guide-good-world 1.6) ----------------------------------------------------------------------
     Jede falsche Antwort führt zu einer Folie, die erklärt: eine Frage, deren "wrong" dorthin führt, wohin "right" führt (ohne Hilfe aus
     "onWrong" oder "retry"), lässt den Fehler stehen; Hilfe, die eine Folie des Hauptweges zeigt, wiederholt nur, was schon dastand.
+    In einer Stunde hilft der Lehrer: keine dieser Regeln (2026-12-26).
   */
   for (const flow of winput.flows) {
+    if (flow.use === 'lesson') continue;
     const out = (from: string, name: string): string | null => flow.graph.edges.find((e) => e.from === from && e.out === name)?.to ?? null;
     const mainSlides = new Set(flow.graph.nodes.filter((n) => (n.type === 'show' || n.type === 'scene') && n.config.remedial !== true).map((n) => str(n.config.of)).filter((x) => x !== ''));
     const repeated = new Map<string, Set<string>>();
@@ -494,12 +580,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     -- Fehler-Tags: Nachhilfe in den Pfaden, die die Frage stellen; einmal benutzt; fast gleich -------------------------------------
     2026-12-10 (Fizyka, Bericht Punkt 7) — Hilfe nach einem Fehler erwartet nur die HAUPTLINIE (`teachingSteps`): nicht die
     Eröffnungsaufgabe vor jeder Erklärung. Gezählt wird eine Frage, die an
-    mindestens einem Schritt der Hauptlinie steht; als Hilfe zählt jeder Weg zu ihren Tags, wo immer sie gefragt wird.
+    mindestens einem Schritt der Hauptlinie eines Pfades (keiner Stunde) steht; als Hilfe zählt jeder Weg zu ihren Tags, wo immer sie
+    gefragt wird.
   */
   const helped = new Map<string, Set<string>>();
   const askedIn = new Map<string, string>();
   for (const flow of winput.flows) {
-    const teaching = teachingSteps(flow);
+    const teaching = flow.use === 'lesson' ? new Set<string>() : teachingSteps(flow);
     for (const n of flow.graph.nodes) {
       if (n.type !== 'question') continue;
       const of = str(n.config.of) || str(n.config.card);
@@ -557,6 +644,12 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /* 2026-12-20 — Dokumente der abgeschafften Fragenwege: die App zeigt sie nirgends mehr, der nächste Import der ganzen Welt löscht sie. */
   const retired = lib.docs('qpath').filter((d) => lib.isOwn(d.id)).length;
   if (retired > 0) add({ code: 'paths.retired', weight: 'info', message: t('worldChecks.paths.retired.message', { count: retired }), fix: t('worldChecks.paths.retired.fix') });
+  /* 2026-12-26 (Eigentümer) — die Einstufung („Sprawdź, ile już umiesz") gibt es nicht mehr: die Arena in jeder Grösse ersetzt sie, ein alter Schritt wird übergangen. */
+  const placement = lib.docs('flow').filter((d) => lib.isOwn(d.id)).map((d) => {
+    const nodes = (d.data.graph as { nodes?: unknown } | undefined)?.nodes;
+    return { id: d.id, step: (Array.isArray(nodes) ? nodes as { id?: unknown; type?: unknown }[] : []).find((n) => n?.type === 'explore') };
+  }).filter((x) => x.step !== undefined);
+  if (placement.length > 0) add({ code: 'explore.retired', weight: 'info', message: t('worldChecks.explore.retired.message', { count: placement.length, list: listOf(placement.map((x) => quoted(flowRef(x.id).label))) }), fix: t('worldChecks.explore.retired.fix'), entity: flowRef(placement[0]!.id), path: flowRef(placement[0]!.id), step: str(placement[0]!.step!.id) });
   const episodes = lib.docs('episode').filter((d) => lib.isOwn(d.id)).map((d) => readEpisode(d.id, d.data as Record<string, unknown>));
   const dims = worldDimensions(world, lines, net, episodes.map((e) => ({ id: e.id, towers: episodeTowerRefs(e) })));
   if (dims.towers >= DIMENSIONS_FROM) {
@@ -578,8 +671,12 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /*
     -- 2026-12-18 (Weltmodell, spec B9) — was das Modell braucht, damit es etwas zu zeigen hat ----------------------------------------
     helper.noTowers   eine Helfergruppe (`settings.helpers`), deren Geschichten keinen Turm der Karte verlinken (keine Route)
-    fortress.noCheck  ein Arkusz (Festung), dessen Aufgaben der Computer nicht prüft: keine Frage mit richtiger Antwort UND Gruppe
-    question.noPath   ein Turm mit Fragen, durch den kein Pfad führt (keine Erklärung — nur wo die Welt sonst Pfade hat)
+    laboratory.noCheck  ein Laboratorium, dessen Aufgaben der Computer nicht prüft: weder eine Frage mit richtiger Antwort noch ein Ziel.
+                      2026-12-26 — bis dahin `fortress.noCheck` (alte Abschriften und Anfragen: `AiMcp.WorldChecks.cs` liest den alten Namen
+                      als den neuen). Die Gruppe ist keine Bedingung mehr: eine Aufgabe ohne Gruppe zählt nur im Laboratorium, das sagt
+                      `layer.boundNoGroup` (info).
+    question.noPath   ein Turm mit Fragen, durch den kein Pfad führt (keine Erklärung — nur wo die Welt sonst Pfade hat; eine Stunde ist keiner)
+    region.noQuestion  2026-12-26 — Gebiete der Karte (`mapHints.regions`) ohne Frage und ohne erste Geschichte, die eine stellt
   */
   const model = readModelSettings(lib.settingsEntry()?.data);
   const episodeDocs = new Map(lib.docs('episode').map((d) => [d.id, d] as const));
@@ -606,20 +703,34 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     if (!lib.isOwn(d.id)) continue;
     const ws = readWorkspace(d.id, d.data, kitsOfWorld);
     const tasks = tasksOf(ws);
-    const checked = (id: string): boolean => { const q = byId.get(id) ?? lib.entity(id); return q !== undefined && q.kinds.includes('question') && hasCorrectAnswer(q.data) && str(q.data.group) !== ''; };
+    const checked = (id: string): boolean => { const q = byId.get(id) ?? lib.entity(id); return q !== undefined && q.kinds.includes('question') && hasCorrectAnswer(q.data); };
     const loose = tasks.filter((k) => !computerChecks(k) && !taskItems(ws, k).some((c) => c.kind === 'question' && checked(c.question)));
     if (tasks.length > 0 && loose.length === 0) continue;
     const doc = lib.docs('worksheet').find((x) => x.id === d.id);
     const lasting = str(doc?.data._ref);
     add({
-      code: 'fortress.noCheck', weight: 'should',
-      message: tasks.length === 0 ? t('worldChecks.fortress.noCheck.messageNone', { name: quoted(ws.name) }) : t('worldChecks.fortress.noCheck.message', { name: quoted(ws.name), count: loose.length, total: tasks.length, list: listOf(loose.map((k) => quoted(k.title || k.id))) }),
-      fix: t('worldChecks.fortress.noCheck.fix'), entity: { id: d.id, name: `@${lasting === '' ? d.id : lasting}`, label: ws.name }
+      code: 'laboratory.noCheck', weight: 'should',
+      message: tasks.length === 0 ? t('worldChecks.laboratory.noCheck.messageNone', { name: quoted(ws.name) }) : t('worldChecks.laboratory.noCheck.message', { name: quoted(ws.name), count: loose.length, total: tasks.length, list: listOf(loose.map((k) => quoted(k.title || k.id))) }),
+      fix: t('worldChecks.laboratory.noCheck.fix'), entity: { id: d.id, name: `@${lasting === '' ? d.id : lasting}`, label: ws.name }
     });
   }
-  if (lines.lines.size > 0) {
+  /* Dieselben Gebiete, Geschichten und Stunden wie auf der Karte (`useMapData.ts`), ohne sie zu zeichnen. */
+  const hints = readMapHints(lib.settingsEntry()?.data.mapHints);
+  if (hints.regions.length > 0) {
+    const towerOf = (r: string): string | null => { const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? '' : r; return isPlace(id) ? id : null; };
+    const areas = new Map<string, string[]>();
+    for (const tw of rgInputOf(world, (id) => str(lib.entity(id)?.data._part) || undefined, hints).towers) for (const a of new Set([...(tw.part === undefined ? [] : [tw.part]), ...tw.areas])) areas.set(a, [...(areas.get(a) ?? []), tw.id]);
+    const told = lib.docs('episode').map((d) => episodeIn(readEpisode(d.id, d.data), towerOf));
+    const towersOfEpisode = new Map(told.map((e) => [e.id, [...e.parts.flatMap((p) => p.towers), ...e.towers]] as const));
+    const quiet = regionsWithoutQuestion({
+      hints, isTower: isPlace, needs: (id) => world.places.get(id)?.needs ?? [], areaTowers: (a) => areas.get(a), episodes: told,
+      lessons: lib.docs('classsession').map((d) => lessonIn(readClassSession(d.id, d.data), towerOf, (it) => [...it.links.towers, ...(it.kind === 'episode' ? towersOfEpisode.get(it.episode) ?? [] : [])]))
+    });
+    if (quiet.length > 0) add({ code: 'region.noQuestion', weight: 'info', message: t('worldChecks.region.noQuestion.message', { count: quiet.length, list: listOf(quiet.map((r) => quoted(r.name)), 12) }), fix: t('worldChecks.region.noQuestion.fix', { path: quiet[0]!.path }) });
+  }
+  if (paths.length > 0) {
     const onPath = new Set<string>();
-    for (const line of lines.lines.values()) for (const s of line.stops) onPath.add(s);
+    for (const line of paths) for (const s of line.stops) onPath.add(s);
     for (const place of world.places.values()) {
       const asked = [...new Set(place.cards.map(questionOfCard).filter((x): x is string => x !== undefined && byId.has(x) && isQuestion(x) && !bound.has(x) && readUse(byId.get(x)!.data.use) !== 'lesson'))];
       if (asked.length === 0 || onPath.has(place.id)) continue;
@@ -672,10 +783,12 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   }
   const preview = (code: string, list: readonly string[]) => { for (const text of list) add({ code, weight: 'should', message: text, fix: t(`worldChecks.${code}.fix`) }); };
   preview('preview.slides', slideImportWarnings(lib, { kinds: planKinds, entities: planEntities }));
+  preview('preview.slides', placeImportWarnings(lib, { entities: planEntities, docs: planDocs }));
   preview('preview.generators', generatorImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref, false), kit: (name) => lib.kit(name) }));
   preview('preview.landscape', landscapeImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
-  preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
+  /* 2026-12-26 — that a reference binds is no defect; what is wrong with one is said in the app only (`worlds/outerFound.ts`), never here: this list also goes to AI readers. */
+  preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }, { binding: false }));
   /* 2026-12-24 (guardians order §5) — "covers" of every own question: unknown targets, targets that are not questions, itself, circles. */
   preview('preview.covers', coversImportWarnings(lib, { kinds: planKinds, entities: planEntities }, { unknown: true }));
   /* 2026-12-24 (guardians order §11) — no question names "covers" yet: a challenge asks every question. Info only, so the owner sees
@@ -708,9 +821,11 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /* -- 2026-12-11 — Die Schichten: Odcinki, Arkusze, Zajęcia, Medien, gebundene Fragen (`layerChecks.ts`, derselbe Regelsatz wie der Import) -- */
   for (const i of layerFindings(lib, input.media)) add({ code: i.code, weight: i.weight, message: i.message, fix: i.fix, ...(i.entity === undefined ? {} : { entity: i.entity }) });
 
-  /* Ordnung: must, should, info; darin nach Code; je Code in der Reihenfolge der Welt. */
-  const order = new Map<string, number>();
-  findings.forEach((f, i) => { if (!order.has(f.code)) order.set(f.code, i); });
+  return reportOf(findings, { towers: world.places.size, paths: lines.lines.size, questions: questions.length, slides: slides.length, feedbackOpen: open.length }, view?.id ?? null);
+}
+
+/** Der Bericht aus den Befunden. Ordnung: must, should, info; darin nach Code; je Code in der Reihenfolge der Welt. */
+export function reportOf(findings: readonly WorldFinding[], size: WorldCheckReport['size'], view: string | null): WorldCheckReport {
   const sorted = findings.map((f, i) => ({ f, i })).sort((a, b) => WEIGHT_ORDER[a.f.weight] - WEIGHT_ORDER[b.f.weight] || a.f.code.localeCompare(b.f.code) || a.i - b.i).map((x) => x.f);
   const codes: { code: string; weight: CheckWeight; count: number }[] = [];
   for (const f of sorted) {
@@ -721,9 +836,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   return {
     findings: sorted,
     counts: { must: sorted.filter((f) => f.weight === 'must').length, should: sorted.filter((f) => f.weight === 'should').length, info: sorted.filter((f) => f.weight === 'info').length },
-    codes,
-    size: { towers: world.places.size, paths: lines.lines.size, questions: questions.length, slides: slides.length, feedbackOpen: open.length },
-    view: view?.id ?? null
+    codes, size, view
   };
 }
 
@@ -811,11 +924,11 @@ function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: s
     const at = { entity: path, path, ...(step === undefined ? {} : { step }) };
     const stepName = step === undefined ? p.label : p.label || step;
     if (p.kind === 'read' && p.slides > SLIDES_IN_ROW) {
-      add({ code: 'path.slidesInRow', weight: 'should', message: t('worldChecks.path.slidesInRow.message', { name: quoted(path.label), count: p.slides, step: quoted(stepName), max: SLIDES_IN_ROW }), fix: t('worldChecks.path.slidesInRow.fix', { max: SLIDES_IN_ROW }), ...at });
+      add({ code: 'path.slidesInRow', weight: 'info', message: t('worldChecks.path.slidesInRow.message', { name: quoted(path.label), count: p.slides, step: quoted(stepName) }), fix: t('worldChecks.path.slidesInRow.fix'), ...at });
     }
     if (p.kind === 'learn' && p.questions > QUESTIONS_IN_ROW) {
       /* Am Ende eines Pfades zum Selbstlernen ist ein Block Fragen die Wiederholung, die dort nicht hingehört (`path.repeatsAtEnd`). */
-      if (groupOf === null || asksAfter(i)) add({ code: 'path.questionsInRow', weight: 'should', message: t('worldChecks.path.questionsInRow.message', { name: quoted(path.label), count: p.questions, step: quoted(stepName), max: QUESTIONS_IN_ROW }), fix: t('worldChecks.path.questionsInRow.fix', { max: QUESTIONS_IN_ROW }), ...at });
+      if (groupOf === null || asksAfter(i)) add({ code: 'path.questionsInRow', weight: 'info', message: t('worldChecks.path.questionsInRow.message', { name: quoted(path.label), count: p.questions, step: quoted(stepName) }), fix: t('worldChecks.path.questionsInRow.fix'), ...at });
     }
   });
   if (groupOf !== null && anyQuestion) {
@@ -829,7 +942,7 @@ function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: s
       ...(review ? [t('worldChecks.path.repeatsAtEnd.review')] : [])
     ];
     const step = last[last.length - 1]?.steps[0];
-    if (what.length > 0) add({ code: 'path.repeatsAtEnd', weight: 'should', message: t('worldChecks.path.repeatsAtEnd.message', { name: quoted(path.label), list: what.join('; ') }), fix: t('worldChecks.path.repeatsAtEnd.fix', { max: QUESTIONS_IN_ROW }), entity: path, path, ...(step === undefined ? {} : { step }) });
+    if (what.length > 0) add({ code: 'path.repeatsAtEnd', weight: 'should', message: t('worldChecks.path.repeatsAtEnd.message', { name: quoted(path.label), list: what.join('; ') }), fix: t('worldChecks.path.repeatsAtEnd.fix'), entity: path, path, ...(step === undefined ? {} : { step }) });
   }
   if (!anyQuestion && parts.some((p) => p.kind === 'read')) {
     add({ code: 'path.noQuestions', weight: 'should', message: t('worldChecks.path.noQuestions.message', { name: quoted(path.label) }), fix: t('worldChecks.path.noQuestions.fix'), entity: path, path });

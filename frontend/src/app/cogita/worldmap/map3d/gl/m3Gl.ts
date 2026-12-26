@@ -34,7 +34,7 @@ import { createTowers, type TowerDraw } from './models/tower';
 import { createRuins, type RuinDraw } from './models/ruin';
 import { createTrees, type TreeDraw } from './models/tree';
 import { createFigures, createFlowers, createGuardians, FIGURE_H, type FigureDraw, type GuardColours } from './models/figure';
-import type { GuardianFrame } from '../m3GuardianFrame';
+import type { GuardianFrame, HandPole } from '../m3GuardianFrame';
 import { createBuildings } from './models/building';
 import { createWall } from './models/wall';
 import { createHubs, hubLook, type HubDraw, type SatDraw } from './models/hub';
@@ -140,6 +140,9 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const figures = createFigures(kit('figures'), U);
   /* 2026-12-24 (GUARDIANS-ORDER): the guardians (own opacity: a faded tower's, one who goes) and the flowers of who gave way. */
   const guardKit = createGuardians(scene, U, tier);
+  /* 2026-12-26: a won tower's banner stands in its guardian's hand while he is a figure (one pole reused: the kit reads it at once). */
+  const pole: HandPole = { x: 0, y: 0, base: 0, P: 1 };
+  const carryOf = (g: { readonly frame: GuardianFrame; readonly height: number }) => (id: string): HandPole | null => g.frame.bannerAt(id, g.height, pole);
   const flowerKit = createFlowers(scene, U);
   const wallKit = createWall(kit('wall'), U);
   /* Round 3 part B: hubs and their satellites (every world with hubs), the station's abstract markers. */
@@ -284,7 +287,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     }
     /* Round 3 part B: the station draws its own towers (glass prisms, state by light). */
     const station = stationLook;
-    towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK, viewProj: f.cam.viewProj }, station ? { roles: inp.roles, pulse: f.motion === 'full' } : null);
+    towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK, viewProj: f.cam.viewProj }, station ? { roles: inp.roles, pulse: f.motion === 'full' } : null, station || f.guardians == null || f.guardians.frame.nFigures === 0 ? null : carryOf(f.guardians));
     towers.bands(f.detail.contours > 0 ? 1 : 0.4);
 
     /* 2026-12-22 (order C.8) — the laboratories: ONE house for all of them, wherever they stand (free, on a hub's ring, in the
@@ -368,7 +371,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     }
     figures.update(figs, pal);
     const gd = station ? null : f.guardians ?? null;
-    if (gd !== null && gd.frame.n > 0) guardKit.update(gd.frame, gd.height, gd.colours); else guardKit.clear();
+    if (gd !== null && gd.frame.nFigures > 0) guardKit.update(gd.frame, gd.height, gd.colours); else guardKit.clear();
     if (gd !== null && gd.frame.nFlowers > 0) flowerKit.update(gd.frame, (x, y) => groundAt(model, x, y, amp)); else flowerKit.clear();
     blobs.update(blobList, sun);
 

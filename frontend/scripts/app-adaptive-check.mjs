@@ -236,13 +236,13 @@ const at = (s) => (s.ended ? 'END' : s.step);
   if ('error' in base) throw new Error(base.error);
   check('example: imports without warnings', base.warnings, []);
   const plan = JS.planImport(base.writer, doc);
-  check('example: the preview lists each branching question', plan.lines.filter((l) => l.startsWith('Flow “')).length, 2);
+  check('example: the preview lists each branching question', plan.lines.filter((l) => l.startsWith('Flow “')).length, 3);
   const out = JS.exportCourse(base.lib, 'x');
   const flowOut = out.flows[0];
   const sonda = flowOut.graph.nodes.find((n) => n.id === 'sonda');
-  check('example: export keeps the shorthand with lasting names, adds no help steps', [flowOut.graph.nodes.length, sonda.config.onWrong.then, sonda.config.onWrong.check, sonda.config.onRight.skip], [9, 'retry', '@adapt/q/latwe', ['@adapt/s/podstawy']]);
+  check('example: export keeps the shorthand with lasting names, adds no help steps', [flowOut.graph.nodes.length, sonda.config.onWrong.then, sonda.config.onWrong.check, sonda.config.onRight.skip], [9, 'continue', '@adapt/q/latwe', ['@adapt/s/podstawy']]);
   const played = FL.readFlow('x', base.lib.docs('flow')[0].data);
-  check('example: played expanded (help steps for the shorthand)', played.graph.nodes.filter((n) => n.config.remedial === true).length, 6);
+  check('example: played expanded (help steps for the shorthand)', played.graph.nodes.filter((n) => n.config.remedial === true).length, 7);
 }
 
 /* -- 9. Einsicht, nur zusammengezählt ---------------------------------------------------------------------------------------- */

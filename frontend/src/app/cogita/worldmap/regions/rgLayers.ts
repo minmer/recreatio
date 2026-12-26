@@ -14,10 +14,16 @@
  * Without either every episode is a route whose linked towers are all "taught" (the required ones derived from the prerequisites);
  * every worksheet a lab that needs the towers of its "review" phases. Learner state is optional: without it nothing is conquered.
  * Nothing here changes learner data or conquest.
+ * 2026-12-26 (documentation/COGITA-WORLDS.md, 4c): what a story or a laboratory needs in ANOTHER world ("@@mathe:@…") goes the same way as
+ * its towers (`outer`): stated by the episode, else by the hint, else derived from its towers. Only what is certainly missing there
+ * holds it up; what this learner cannot read is not in the layers at all.
  */
 
 import type { ClassSession, Episode } from '../../layers/layers';
 import type { Workspace } from '../../workspace/workspace';
+import { crossOf, crossText } from '../../worlds/outerRefs';
+import type { OuterNeed } from '../../worlds/outerNeeds';
+import type { OuterState } from '../../worlds/types';
 import { EDGE, NO_HINTS, type MapHints, type OpenRule, type StoryHint } from './rgHints';
 
 /* -- Input ------------------------------------------------------------------------------------------------------------------- */
@@ -40,6 +46,8 @@ export interface EpisodeIn {
    * and afterwards (`welcome`).
    */
   readonly needRefs?: readonly string[];
+  /** 2026-12-26 — those of its own "needs" that lie in another world ("@@mathe:@…"); absent: none. */
+  readonly outer?: readonly string[];
   readonly before?: string;
   readonly welcome?: string;
 }
@@ -54,6 +62,8 @@ export interface LabIn {
   readonly review: readonly string[];
   /** The names of its methods — the default of what it trains. */
   readonly methods: readonly string[];
+  /** 2026-12-26 — what its "review" phases link in another world ("@@mathe:@…"); absent: nothing. */
+  readonly outer?: readonly string[];
 }
 
 /** A class session, reduced (`lessonIn`). */
@@ -81,6 +91,10 @@ export interface LayersInput {
   readonly lessons?: readonly LessonIn[];
   /** Learner state (`WorldState.places.get(t)?.conquered`); without it nothing counts as conquered. */
   readonly conquered?: (tower: string) => boolean;
+  /** 2026-12-26 — what a tower needs in other worlds ("@@…", `ModelTower.outer`); absent: nothing. */
+  readonly outerNeeds?: (tower: string) => readonly string[];
+  /** 2026-12-26 — what this learner has there (`worlds/outerNeeds.ts` outerStateIn; `by`: the tower here that needs it). Absent: nothing of another world stands in the layers. */
+  readonly outer?: (ref: string, by?: string) => OuterState;
   /** Learner position per episode (`positionFor(progress.positions, EPISODE_POSITION(id))` → `storyPositionOf`). */
   readonly storyAt?: (episode: string) => StoryPosition | undefined;
 }
@@ -115,6 +129,8 @@ export interface StoryLayer {
   readonly derived: boolean;
   /** Required towers the learner has not conquered (all of them without learner state). */
   readonly missing: readonly string[];
+  /** 2026-12-26 — what it needs in another world, with this learner's state; absent: nothing (or nothing he can read). */
+  readonly outer?: readonly OuterNeed[];
   /** Refreshed towers the learner lacks — re-explained briefly on the way. */
   readonly refresh: readonly string[];
   readonly progress?: { readonly partsDone: number; readonly partsTotal: number; readonly done: boolean; readonly at?: string };
@@ -131,10 +147,12 @@ export interface LabLayer {
   readonly method?: string;
   readonly rule: OpenRule;
   readonly open: boolean;
-  /** How many more needed towers must be conquered ("brakuje 3 wież"). */
+  /** How many more needed towers must be conquered ("brakuje 3 wież"), here and in other worlds. */
   readonly missing: number;
   /** The needed towers not conquered yet. */
   readonly missingTowers: readonly string[];
+  /** 2026-12-26 — what it needs in another world, with this learner's state; absent: nothing (or nothing he can read). */
+  readonly outer?: readonly OuterNeed[];
 }
 
 export interface LessonLayer {
@@ -169,6 +187,21 @@ export interface MapLayers {
 /* -- Building ---------------------------------------------------------------------------------------------------------------- */
 
 const uniq = (xs: readonly string[]): string[] => [...new Set(xs)];
+
+/** The references into another world of a list, each once, as they are compared ("@@mathe:@…"). */
+const outerOf = (refs: readonly string[]): string[] => uniq(refs.map(crossOf).filter((x) => x !== null).map(crossText));
+/** … with this learner's state; one reference needed by several towers: what holds one of them up counts. What he cannot read is left out. */
+function outerNeeded(input: LayersInput, refs: readonly { readonly ref: string; readonly by?: string }[]): { readonly outer?: readonly OuterNeed[] } {
+  const look = input.outer;
+  if (look === undefined || refs.length === 0) return {};
+  const out = new Map<string, OuterNeed>();
+  for (const { ref, by } of refs) {
+    const state = look(ref, by);
+    if (state !== 'away' && (!out.has(ref) || state === 'lacks')) out.set(ref, { ref, state });
+  }
+  return out.size === 0 ? {} : { outer: [...out.values()] };
+}
+const lacking = (outer: readonly OuterNeed[] | undefined): number => (outer ?? []).filter((x) => x.state === 'lacks').length;
 
 /** How many needed towers a rule asks for. */
 export function neededCount(rule: OpenRule, needs: number): number {
@@ -244,6 +277,9 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
     })),
     roles, required, derived,
     missing: required.filter((t) => !conquered(t)),
+    ...outerNeeded(input, derived
+      ? stations.filter((s) => s.role === 'taught' || s.role === 'refreshed').flatMap((s) => outerOf(input.outerNeeds?.(s.tower) ?? []).map((ref) => ({ ref, by: s.tower })))
+      : (ep.needs !== undefined ? ep.outer ?? [] : outerOf(hint?.required ?? [])).map((ref) => ({ ref }))),
     refresh: stations.filter((s) => s.role === 'refreshed' && !conquered(s.tower)).map((s) => s.tower),
     ...(progress === undefined ? {} : { progress })
   };
@@ -252,10 +288,12 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
 /**
  * Owner 2026-12-20 — can the story be understood now? Null: yes (every required tower conquered, or the story already finished);
  * else how many of its required towers are conquered. Towers only refreshed on the way do not hold it up (they are re-explained).
+ * 2026-12-26 — what it needs in another world counts with them, as far as it is known.
  */
-export function storyWaits(s: Pick<StoryLayer, 'required' | 'missing' | 'progress'>): { readonly done: number; readonly total: number } | null {
-  if (s.missing.length === 0 || s.progress?.done === true) return null;
-  return { done: s.required.length - s.missing.length, total: s.required.length };
+export function storyWaits(s: Pick<StoryLayer, 'required' | 'missing' | 'progress' | 'outer'>): { readonly done: number; readonly total: number } | null {
+  const lacks = lacking(s.outer), has = (s.outer ?? []).filter((x) => x.state === 'has').length;
+  if ((s.missing.length === 0 && lacks === 0) || s.progress?.done === true) return null;
+  return { done: s.required.length - s.missing.length + has, total: s.required.length + has + lacks };
 }
 
 export function labOf(input: LayersInput, lab: LabIn): LabLayer | null {
@@ -272,9 +310,12 @@ export function labOf(input: LayersInput, lab: LabIn): LabLayer | null {
   const conquered = input.conquered ?? (() => false);
   const rule = hint?.open ?? 'all';
   const missingTowers = needs.filter((t) => !conquered(t));
-  const missing = Math.max(0, neededCount(rule, needs.length) - (needs.length - missingTowers.length));
+  /* 2026-12-26 — what it needs in another world counts like a tower here; not looked at yet: it holds nobody up. */
+  const { outer } = outerNeeded(input, outerOf(hint?.needs ?? lab.outer ?? []).map((ref) => ({ ref })));
+  const all = needs.length + (outer?.length ?? 0);
+  const missing = Math.max(0, neededCount(rule, all) - (all - missingTowers.length - lacking(outer)));
   const method = hint?.method ?? (lab.methods.filter((m) => m.trim() !== '').join(', ') || undefined);
-  return { id: lab.id, name: lab.name, anchor, needs, uses, ...(method === undefined ? {} : { method }), rule, open: missing === 0, missing, missingTowers };
+  return { id: lab.id, name: lab.name, anchor, needs, uses, ...(method === undefined ? {} : { method }), rule, open: missing === 0, missing, missingTowers, ...(outer === undefined ? {} : { outer }) };
 }
 
 export function lessonOf(input: LayersInput, s: LessonIn): LessonLayer | null {
@@ -321,18 +362,21 @@ export function episodeIn(ep: Episode, tower: TowerOf, refId: (ref: string) => s
     checkpoints: ep.checkpoints.map((c) => ({ id: c.id, ...(c.name === undefined ? {} : { name: c.name }), ...(c.after === undefined ? {} : { after: c.after }) })),
     towers: uniq([...mapped(ep.towers, tower), ...ep.markers.flatMap((m) => mapped(m.links.towers, tower)), ...mapped(ep.introduces ?? [], tower)]),
     ...(ep.needs === undefined ? {} : { needs: mapped(ep.needs, tower) }), ...(ep.introduces === undefined ? {} : { introduces: mapped(ep.introduces, tower) }),
-    ...(ep.needs === undefined ? {} : { needRefs: uniq(ep.needs.map((r) => tower(r) ?? refId(r))) }),
+    ...(ep.needs === undefined ? {} : { needRefs: uniq(ep.needs.map((r) => { const far = crossOf(r); return far !== null ? crossText(far) : tower(r) ?? refId(r); })) }),
+    ...(ep.needs === undefined || outerOf(ep.needs).length === 0 ? {} : { outer: outerOf(ep.needs) }),
     ...(ep.before === undefined ? {} : { before: ep.before }), ...(ep.welcome === undefined ? {} : { welcome: ep.welcome })
   };
 }
 
 export function labIn(ws: Workspace, tower: TowerOf): LabIn {
   const tasks = ws.phases.flatMap((p) => p.tasks.flatMap((k) => k.links.towers));
+  const review = ws.phases.filter((p) => p.purpose === 'review').flatMap((p) => p.tasks.flatMap((k) => k.links.towers));
+  const outer = outerOf(review);
   return {
     id: ws.id, name: ws.name,
     towers: uniq(mapped([...tasks, ...ws.methods.flatMap((m) => m.towers)], tower)),
-    review: uniq(mapped(ws.phases.filter((p) => p.purpose === 'review').flatMap((p) => p.tasks.flatMap((k) => k.links.towers)), tower)),
-    methods: ws.methods.map((m) => m.name)
+    review: uniq(mapped(review, tower)),
+    methods: ws.methods.map((m) => m.name), ...(outer.length === 0 ? {} : { outer })
   };
 }
 

@@ -260,7 +260,12 @@ export class TextObject implements BenchObject, TextHost {
     const l = this.run.state().links.find((y) => y.id === x.link);
     const sa = l === undefined ? undefined : this.run.seg(l.a);
     const sb = l === undefined ? undefined : this.run.seg(l.b);
-    return l === undefined || sa === undefined || sb === undefined ? '' : `${l.n}: ${this.excerpt(sa.t, sa.a, sa.b, 3)} ↔ ${this.excerpt(sb.t, sb.a, sb.b, 3)}`;
+    if (l === undefined || sa === undefined || sb === undefined) return '';
+    const said = (g: TextSeg) => this.excerpt(g.t, g.a, g.b, 3);
+    /* 2026-12-26 — what rests on what, in words (the arrow of the drawing) */
+    const carrier = this.run.carrier(l);
+    if (carrier === null) return `${l.n}: ${said(sa)} ↔ ${said(sb)}`;
+    return `${l.n}: ${t('textLab.restsOn', carrier === sb.id ? { a: said(sa), b: said(sb) } : { a: said(sb), b: said(sa) })}`;
   }
 
   properties(at: Address): readonly { readonly label: string; readonly value: string }[] {

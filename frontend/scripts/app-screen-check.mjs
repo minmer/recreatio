@@ -11,6 +11,8 @@
  *   7. list, unfold, tree, unfold, materials, close — same on phone and computer
  *   8. an `alone` task on a bench of its own; afterwards the shared bench exactly as it was
  *   9. a bench stored by the version before opens with everything in it (a stored v2 state laid in before the page opens)
+ *  11. 2026-12-26 — the tools the open tasks need, each with its sentence; a task done again: three levels, 24 hours, what lies ready, the
+ *      shared bench as it was; it goes on after a reload; from a free workshop too
  *  §6  tasks do not disturb each other ("exactly two groups" while a third group exists); the time of one judgement (`data-wsb-judge-ms`)
  *
  * SHOTS=<dir> writes the pictures (default: documentation/cogita-workspaces/pictures/SCREEN). No browser: FAIL, unless NO_BROWSER=1.
@@ -23,7 +25,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { Browser, findBrowser } from '../mcp/cdp.mjs';
-import { benchTasksCourse } from './fixtures/bench-tasks.mjs';
+import { againSheet, benchTasksCourse } from './fixtures/bench-tasks.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FE = join(HERE, '..');
@@ -100,6 +102,9 @@ function screenCourse() {
   /* one task only: after it everything is done (the sign's last form) */
   const last = course.worksheets.at(-1);
   course.worksheets.push({ ...last, ref: '@bt/ws/one', name: 'Piekarnia (jedno zadanie)', phases: [{ id: 'p1', name: 'Piekarnia', purpose: 'core', tasks: [{ id: 'a1', title: 'Coś w zdaniu 1', lay: ['text'], goal: [{ when: "len(segments(p, '1')) >= 1", label: 'Miejsce w zdaniu 1' }] }] }] });
+  /* 2026-12-26 — a task that links (two links: one does not finish it): only then do the tools that link stand in the box */
+  course.worksheets.push({ ...last, ref: '@bt/ws/link', name: 'Piekarnia (łączenie)', phases: [{ id: 'p1', name: 'Piekarnia', purpose: 'core', tasks: [{ id: 'l1', title: 'Dwa połączenia', lay: ['text'], goal: [{ when: "count(links('citation')) >= 2", label: 'Dwa połączenia' }] }] }] });
+  course.worksheets.push(againSheet());
   return course;
 }
 

@@ -7,6 +7,9 @@
  *               den lesbaren Bazy gesucht (ihre Ustawienia "handle") und — gefunden — in "worlds" ergänzt, im selben Zapis
  *               (`withWorlds`); was nicht lesbar ist oder fehlt, wird genannt — der Import geht weiter.
  *   Felder      ein "@@…" in einem Verweisfeld ohne "external": true: Hinweis (der Editor böte dort keine anderen Welten an).
+ *   Bindend     2026-12-26 — in einem Feld mit "prerequisite": "up", in "needs" einer Geschichte oder eines Labors und in "covers" BINDET
+ *               er (`worlds/outerRefs.ts`): je Welt eine Zeile, die es sagt. "prerequisite": "down" nach aussen hält den Import an
+ *               (`crossImportProblems`).
  *   Löschen     was andere Bazy auf das Gelöschte zeigen lassen (`incomingIn`) — die Rückfrage nennt es; dort wird es
  *               „zerwany" (ihr „Do zrobienia"), blockiert wird nichts.
  * </code>
@@ -20,6 +23,7 @@ import { fieldsOf, labelOf, type Entity, type FieldDef, type KindDef, type Looku
 import { readSettings, type CogitaLibrary, type WorldRef } from './store';
 import type { DocKind } from './kinds';
 import { crossOf, crossRefsIn, crossText, findWorld, openWorld, readableBases, resolveCross, withWorld, type CrossRef } from './worlds';
+import { bindsOutside, outerNeedsOfDoc } from './worlds/outerRefs';
 import { isObject, trimmed as str } from '../core/jsonKit';
 
 /** Ein Verweis in eine andere Baza, wo er im Dokument steht. */
@@ -31,6 +35,8 @@ interface CrossUse {
   readonly external?: boolean;
   /** Der "flow" eines Abstechers — das Ziel muss eine Erzählung sein. */
   readonly detour?: true;
+  /** 2026-12-26 — er bindet: was hier steht, setzt es voraus, oder eine richtige Antwort beweist es dort. `down`: verkehrt herum, nicht erlaubt. */
+  readonly binds?: 'needs' | 'covers' | 'down';
 }
 
 /** Was ein Plan an Einträgen und Dokumenten schreibt (die Gestalt von `ImportPlan`). */
@@ -53,11 +59,14 @@ export function crossUses(lib: Pick<CogitaLibrary, 'kind' | 'entity'>, plan: Cro
     const entity: Entity = { id: e.id, kinds: e.kinds, data: e.data };
     const fields = new Map<string, FieldDef>(fieldsOf(entity, look).map((f) => [f.key, f]));
     const title = labelOf(entity, look) || e.id;
+    const question = e.kinds.includes('question');
     for (const [key, value] of Object.entries(e.data)) {
       if (key.startsWith('_')) continue;
       const f = fields.get(key);
       for (const c of crossRefsIn(value)) {
-        out.push({ ref: { handle: c.handle, ref: c.ref }, where: t('cogitaData.import.entryField', { name: title, field: f?.label ?? key }), ...(f?.type === 'ref' && c.label === undefined ? { external: f.external === true } : {}) });
+        out.push({ ref: { handle: c.handle, ref: c.ref }, where: t('cogitaData.import.entryField', { name: title, field: f?.label ?? key }), ...(f?.type !== 'ref' || c.label !== undefined ? {}
+          : bindsOutside(f, question) ? { binds: f.prerequisite === 'up' ? 'needs' as const : 'covers' as const }
+          : f.prerequisite === 'down' ? { binds: 'down' as const } : { external: f.external === true }) });
       }
     }
   }
@@ -73,16 +82,31 @@ export function crossUses(lib: Pick<CogitaLibrary, 'kind' | 'entity'>, plan: Cro
       said.add(crossText(c));
       out.push({ ref: c, where: t('cogitaData.worlds.detourAt', { name, id: str(n.id) || '—' }), detour: true });
     }
-    for (const c of crossRefsIn(d.data)) if (!said.has(crossText(c))) out.push({ ref: { handle: c.handle, ref: c.ref }, where: name });
+    const needed = new Set(d.kind === 'episode' || d.kind === 'worksheet' ? outerNeedsOfDoc(d.kind, d.data).map(crossText) : []);
+    for (const c of crossRefsIn(d.data)) if (!said.has(crossText(c))) out.push({ ref: { handle: c.handle, ref: c.ref }, where: name, ...(needed.has(crossText(c)) ? { binds: 'needs' as const } : {}) });
   }
   return out;
 }
 
-/** Was ein Plan sofort sagt (ohne eine Baza zu öffnen): "@@…" in einem Verweisfeld ohne "external": true. */
-export function crossImportWarnings(lib: Pick<CogitaLibrary, 'kind' | 'entity'>, plan: CrossPlan): string[] {
-  return crossUses(lib, plan).filter((u) => u.external === false)
-    .map((u) => t('cogitaData.worlds.notExternal', { where: u.where, ref: crossText(u.ref) }));
+/**
+ * Was ein Plan sofort sagt (ohne eine Baza zu öffnen): welche Verweise binden (je Welt eine Zeile), und "@@…" in einem Verweisfeld ohne
+ * "external": true. `binding: false`: nur das Zweite — die Kontrolle der Welt (`worldChecks.ts`) fragt so, denn dass etwas bindet, ist kein
+ * Mangel (was daran nicht stimmt, sagt `worlds/outerChecks.ts`).
+ */
+export function crossImportWarnings(lib: Pick<CogitaLibrary, 'kind' | 'entity'>, plan: CrossPlan, opts: { readonly binding?: boolean } = {}): string[] {
+  const uses = crossUses(lib, plan);
+  const out: string[] = [];
+  if (opts.binding !== false) for (const [binds, key] of [['needs', 'binds'], ['covers', 'proves']] as const) {
+    const byHandle = new Map<string, CrossUse[]>();
+    for (const u of uses) if (u.binds === binds) byHandle.set(u.ref.handle, [...(byHandle.get(u.ref.handle) ?? []), u]);
+    for (const [handle, list] of byHandle) out.push(t(`cogitaWorlds.import.${key}`, { handle, count: list.length, where: list[0]!.where, ref: crossText(list[0]!.ref) }));
+  }
+  return [...out, ...uses.filter((u) => u.external === false).map((u) => t('cogitaData.worlds.notExternal', { where: u.where, ref: crossText(u.ref) }))];
 }
+
+/** 2026-12-26 — WAS DEN IMPORT ANHÄLT (`json.ts` importProblems): ein Feld mit "prerequisite": "down", das in eine andere Welt zeigt. */
+export const crossImportProblems = (lib: Pick<CogitaLibrary, 'kind' | 'entity'>, plan: CrossPlan): string[] =>
+  crossUses(lib, plan).filter((u) => u.binds === 'down').map((u) => t('cogitaWorlds.import.down', { where: u.where, ref: crossText(u.ref) }));
 
 /** Die Ustawienia nach dem Import: die der Baza, überschrieben durch die des Dokuments. */
 export function settingsAfter(lib: Pick<CogitaLibrary, 'settingsEntry'>, plan: Pick<CrossPlan, 'docs'>): ReturnType<typeof readSettings> {

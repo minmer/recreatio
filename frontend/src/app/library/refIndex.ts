@@ -60,7 +60,7 @@ interface Ref {
 /* 2026-10-24 — und das Verzeichnis eines Quellentexts (`sourceText.ts`): es gehört zum Werk, es verweist nicht darauf. */
 const SKIP_KINDS: ReadonlySet<string> = new Set(['merge', 'settings', 'sourcetext', 'sourcepart', 'publication']);
 
-const MARKUP = /\[@|\|@/;
+const MARKUP = /\[@|\|@|\|map:/;
 /** 2026-12-25 — a whole value pointing into another knowledge base: "@@handle:@name" or "@@handle:id" (`cogita/worlds.ts`). */
 const CROSS = /^@@[a-z0-9][a-z0-9_-]{0,39}:\S/i;
 

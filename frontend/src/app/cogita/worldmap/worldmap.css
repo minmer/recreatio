@@ -394,13 +394,6 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm-parts.is-centre { padding-top: var(--wk-space-2); padding-bottom: var(--wk-space-2); }
 /* Der nächste Schritt: gross und kurz. */
 .cg-wm-waynextkind { color: var(--wk-ink-2); font-weight: 500; }
-/* 2026-11-12 — die Einstufung im Spieler. */
-.cg-placement { display: flex; flex-direction: column; gap: var(--wk-space-2); }
-.cg-placement-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.5rem; margin: 0; }
-.cg-placement-head > button { margin-left: auto; }
-.cg-placement-gaps { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--wk-space-1); }
-.cg-placement-gaps li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.8rem; }
-.cg-option-push { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: var(--wk-radius-pill); background: var(--wk-accent-soft); color: var(--wk-accent); font-size: var(--wk-text-xs); font-weight: 600; }
 
 /*
   2026-11-12 — DER FLUG VON DER TAFEL ZUR KARTE (WorldFlight.tsx): Zeichen über allem, fest im Fenster; jedes Bild
@@ -519,16 +512,6 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm-sheet *,
 .cg-wm-sheetback { animation: none; }
 }
-
-/* 2026-11-14 (Eigentümer) — die Einstufung erklärt sich: wozu sie ist, und je Art, was dafür und was dagegen spricht. */
-.cg-placement-why { margin: 0; padding: var(--wk-space-2) var(--wk-space-3); border-left: 3px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-accent-soft); line-height: 1.5; }
-.cg-placement-explain { display: grid; gap: var(--wk-space-1); }
-.cg-placement-explain > p { margin: 0; }
-.cg-placement-pc { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; list-style: none; color: var(--wk-ink-2); }
-.cg-placement-pc li { display: flex; gap: var(--wk-space-2); align-items: baseline; }
-.cg-placement-pcmark { flex: none; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; color: var(--wk-on-accent); font-weight: 700; line-height: 1; }
-.cg-placement-pc .is-pro .cg-placement-pcmark { background: var(--wk-ok); }
-.cg-placement-pc .is-con .cg-placement-pcmark { background: var(--wk-muted); }
 
 /* 2026-11-14 (Eigentümer) — am Ziel von selbst: die Fahne steigt über der Karte auf, der Weg ist zu Ende (sie vergeht von selbst). */
 .cg-wm-arrive { position: absolute; left: 50%; top: 38%; z-index: 6; display: grid; justify-items: center; gap: var(--wk-space-1); min-width: min(22rem, 86%); max-width: 90%; padding: var(--wk-space-4) var(--wk-space-5, 2rem); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); text-align: center; pointer-events: none; box-shadow: var(--wk-shadow-pop); transform: translate(-50%, -50%); animation: cg-wm-arrive 4.2s cubic-bezier(.2, 1.1, .35, 1) both; }

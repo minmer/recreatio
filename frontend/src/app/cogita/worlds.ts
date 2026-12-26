@@ -1,44 +1,36 @@
 /**
  * 2026-11-05 (Prompt 24) — VERBINDUNGEN ZWISCHEN BAZY WIEDZY („Inne światy"): ein Eintrag, eine Erzählung oder ein Widok
- * einer anderen Baza, als Angebot — nie als Voraussetzung.
+ * einer anderen Baza, als Angebot. 2026-12-26: in einem Feld mit "prerequisite", in "needs" und in "covers" BINDET er
+ * (`worlds/outerRefs.ts`, documentation/COGITA-WORLDS.md) — überall sonst bleibt er ein Angebot.
  * <code>
  *   Wert        "@@<name der Baza>:<@bleibender Name oder Kennung>", z. B. "@@historia:@historia/rewolucja-1688"
  *               — in Feldern (Odwołanie mit "external": true), im Zapis [[Rewolucja 1688|@@historia:@historia/rewolucja-1688]],
  *               als Abstecher {"type": "detour", "config": {"flow": "@@historia:@historia/f/rewolucja"}}; Export: dieselbe Form
  *   Name        jede Baza nennt sich selbst in ihren Ustawienia ("handle": "historia"); welche anderen sie kennt, steht dort
  *               unter "worlds" ([{"id", "handle", "name"}]) — beim Import und beim Wählen aus den lesbaren Bazy ergänzt
- *   Regeln      nie eine Voraussetzung, nie Kenntnis, nie Teil der Landschaft, der Ziele oder der Powtórki dieser Baza (alles
+ *   Regeln      nie Kenntnis, nie Teil der Landschaft, der Ziele oder der Powtórki dieser Baza (alles
  *               dort löst nur eigene Kennungen auf — "@@…" ist für sie keine); die andere entscheidet selbst, was vorher kommt;
  *               Fortschritt bleibt, wo er entsteht (der Lernende der anderen Baza); zu sehen nur, wer die andere lesen kann —
  *               sonst nichts (der Besitzer sieht „niedostępne"); ein Ziel, das es nicht mehr gibt: „zerwany" (Do zrobienia),
  *               für Lernende verborgen
  * </code>
- * Rein bis auf `openWorld` (öffnet eine Baza mit dem Konto, einmal je Tab); geprüft in `scripts/app-worlds-check.mjs`.
+ * Rein bis auf das Öffnen: `openWorld` (mit dem Konto, einmal je Tab), 2026-12-26 `openAside` (nur zum Rechnen, danach wieder fort),
+ * `releaseWorld` und `travelled` (nur die letzten beiden Welten bleiben im Tab); geprüft in `scripts/app-worlds-check.mjs`.
  */
 
-import { loadLibraries, openLibraries, type OpenLibrary } from '../library/library';
-import { storeOf } from '../library/libraryStore';
+import type { OpenLibrary } from '../library/library';
+import { asideStore, loadedStores, releaseStore, storeOf, wholeStore } from '../library/libraryStore';
 import type { Me } from '../core/me';
-import { loadSources, accountSources } from './sources';
-import { CogitaLibrary, WORLD_HANDLE, type WorldRef } from './store';
+import { loadSources, accountSources, drawnFrom } from './sources';
+import { CogitaLibrary, WORLD_HANDLE, WORLDS_MAX, type WorldRef } from './store';
+import { basesOf, nearOf } from './worlds/near';
+import { crossOf, crossText, isCross } from './worlds/outerRefs';
+import type { OuterRef } from './worlds/types';
 
-const CROSS = /^@@([a-z0-9][a-z0-9_-]{0,39}):(\S.*)$/i;
-
-export interface CrossRef {
-  /** Der Name der anderen Baza (ohne @@). */
-  readonly handle: string;
-  /** Der bleibende Name ("@historia/…") oder die Kennung des Ziels dort. */
-  readonly ref: string;
-}
-
-/** Ein Wert als Verweis in eine andere Baza — sonst `null`. */
-export function crossOf(value: unknown): CrossRef | null {
-  if (typeof value !== 'string') return null;
-  const m = CROSS.exec(value.trim());
-  return m === null ? null : { handle: m[1].toLowerCase(), ref: m[2].trim() };
-}
-export const crossText = (c: CrossRef): string => `@@${c.handle}:${c.ref}`;
-export const isCross = (value: unknown): boolean => crossOf(value) !== null;
+/* 2026-12-26 — die Schreibweise steht in `worlds/outerRefs.ts` (rein); hier weiter unter denselben Namen. `handle`: der Name der
+   anderen Baza (ohne @@); `ref`: der bleibende Name ("@historia/…") oder die Kennung des Ziels dort. */
+export { crossOf, crossText, isCross };
+export type CrossRef = OuterRef;
 
 /** Die Verweise eines Zapis: [[Wort|@@historia:@…]]. */
 const MARKUP = /\[\[([^\]|]*)\|(@@[a-z0-9][a-z0-9_-]{0,39}:[^\]\s]+)\]\]/gi;
@@ -156,16 +148,12 @@ export function worldOf(lib: Pick<CogitaLibrary, 'settings' | 'libraryId'>, hand
   return s.worlds.find((w) => w.handle === handle) ?? null;
 }
 
-let rowsOf: { readonly me: Me; readonly rows: Promise<readonly OpenLibrary[]> } | null = null;
 const opened = new Map<string, Promise<CogitaLibrary | null>>();
 
-/** Die Bazy wiedzy, die dieses Konto lesen kann (einmal je Tab; `fresh`: neu gelesen). */
+/** Die Bazy wiedzy, die dieses Konto lesen kann (einmal je Tab; `fresh`: neu gelesen; ohne Netz die Liste vom letzten Mal — `worlds/near.ts`). */
 export function readableBases(me: Me, fresh = false): Promise<readonly OpenLibrary[]> {
-  if (rowsOf === null || rowsOf.me !== me || fresh) {
-    rowsOf = { me, rows: loadLibraries().then((r) => openLibraries(me.ring, r.libraries)).then((all) => all.filter((x) => x.kind === 'knowledge')) };
-    if (fresh) opened.clear();
-  }
-  return rowsOf.rows;
+  if (fresh) opened.clear();
+  return basesOf(me, fresh);
 }
 
 /**
@@ -190,12 +178,62 @@ export function openWorld(me: Me | null, libraryId: string): Promise<CogitaLibra
   return made;
 }
 
-/** Die Baza, die sich selbst so nennt (ihre Ustawienia "handle"), unter den lesbaren — für den Import und das Wählen. */
+/**
+ * 2026-12-26 — EINE WELT NUR ZUM RECHNEN (ein Bild der Türme, eine Höhenkarte): neben dem Tab, mit ihren Quellen, nur lesend. Steht sie
+ * hier schon ganz offen, wird aus dem offenen Speicher gelesen. Wer das Ergebnis loslässt, lässt sie los — nichts behält sie. `null`: nicht
+ * lesbar, oder ohne Netz nicht auf diesem Gerät.
+ */
+export async function openAside(me: Pick<Me, 'ring'>, libraryId: string): Promise<{ readonly lib: CogitaLibrary; readonly missing: number } | null> {
+  const row = (await basesOf(me)).find((x) => x.libraryId === libraryId);
+  if (row === undefined) return null;
+  const store = wholeStore(libraryId) ?? asideStore(me.ring, row);
+  /* Ohne Netz: was die Abschrift hergibt. */
+  try { await store.sync(); } catch { if (!store.loaded) return null; }
+  const lib = new CogitaLibrary(store, false);
+  const { loaded, missing } = await loadSources(lib, accountSources(me, true));
+  lib.setSources(loaded);
+  return { lib, missing: missing.length };
+}
+
+/** Braucht eine andere offene Welt sie als Quelle? */
+const isSource = (libraryId: string): boolean => loadedStores().some((s) => s.libraryId !== libraryId
+  && drawnFrom(s).some((x) => x.id === libraryId));
+
+/**
+ * 2026-12-26 — EINE WELT LOSLASSEN: aus `openWorld`, aus der Liste der Speicher und vom Bus — die Abschrift bleibt auf dem Gerät, das nächste
+ * Öffnen liest sie von dort. Nicht, solange eine andere offene Welt sie als Quelle braucht (`false`). Wer ruft, zeigt sie nicht mehr.
+ */
+export function releaseWorld(libraryId: string): boolean {
+  if (isSource(libraryId)) return false;
+  opened.delete(libraryId);
+  releaseStore(libraryId);
+  return true;
+}
+
+/** Die Welten, die zuletzt auf dem Bildschirm standen, die jüngste zuletzt. */
+let trail: readonly string[] = [];
+/** So viele bleiben offen: die, in der man ist, und die, aus der man kam. */
+const KEEP_OPEN = 2;
+/** EINE WELT STEHT JETZT AUF DEM BILDSCHIRM (reisen): alle bis auf die letzten beiden werden losgelassen. */
+export function travelled(libraryId: string): void {
+  if (trail[trail.length - 1] === libraryId) return;
+  trail = [...trail.filter((x) => x !== libraryId), libraryId];
+  let old = trail.slice(0, -KEEP_OPEN);
+  /* Wer eine Quelle war, geht mit der letzten Welt, die sie brauchte — darum so oft, bis keine mehr geht. */
+  for (let before = -1; before !== old.length;) { before = old.length; old = old.filter((id) => !releaseWorld(id)); }
+  trail = [...old, ...trail.slice(-KEEP_OPEN)];
+}
+
+/**
+ * Die Baza, die sich selbst so nennt (ihre Ustawienia "handle"), unter den lesbaren — für den Import und das Wählen. 2026-12-26: gefragt
+ * werden nur die Ustawienia (`worlds/near.ts`), geöffnet wird erst die gefundene.
+ */
 export async function findWorld(me: Me, handle: string, except?: string): Promise<{ readonly row: OpenLibrary; readonly lib: CogitaLibrary } | null> {
   for (const row of await readableBases(me)) {
     if (row.libraryId === except) continue;
+    if ((await nearOf({ me }, row.libraryId).catch(() => null))?.handle !== handle) continue;
     const lib = await openWorld(me, row.libraryId);
-    if (lib !== null && lib.settings().handle === handle) return { row, lib };
+    if (lib !== null) return { row, lib };
   }
   return null;
 }
@@ -212,3 +250,21 @@ export function withWorld(list: readonly WorldRef[], add: WorldRef): WorldRef[] 
   return [...list, { ...add, handle }];
 }
 
+/** Eine Welt, wie `withMembers` sie braucht (`Near`): wer sie liest. */
+interface Reads { readonly libraryId: string; readonly areaId: string; readonly open: boolean }
+
+/**
+ * 2026-12-26 — EINE WELT TRITT EINER GRUPPE BEI: ihre Mitglieder kommen in ihre Liste "worlds", damit auch wer kein Konto hat, sie findet —
+ * aber nur, was JEDER liest, der diese hier liest (öffentliche unter öffentlichen, oder derselbe Bereich): eine offene Welt nennt nie eine
+ * geschlossene. Die Liste fasst WORLDS_MAX Namen: was schon darin steht, bleibt; `left` sagt, wie viele keinen Platz fanden.
+ */
+export function withMembers(list: readonly WorldRef[], here: Reads, members: readonly (Reads & { readonly handle?: string; readonly name: string })[]): { readonly worlds: readonly WorldRef[]; readonly left: number } {
+  let worlds = list;
+  let left = 0;
+  for (const m of members) {
+    if (m.libraryId === here.libraryId || worlds.some((w) => w.id === m.libraryId) || !(m.open || (m.areaId === here.areaId && !here.open))) continue;
+    if (worlds.length >= WORLDS_MAX) { left += 1; continue; }
+    worlds = withWorld(worlds, { id: m.libraryId, handle: m.handle ?? handleFrom(m.name), name: m.name }) ?? worlds;
+  }
+  return { worlds, left };
+}

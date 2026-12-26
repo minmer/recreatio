@@ -1,8 +1,8 @@
 {
   "format": "recreatio.cogita.course",
   "version": 1,
-  "name": "Przykład: jednostka lekcji (dwie lekcje, etapy, zadania domowe)",
-  "description": "Jednostka (\"units\") to kilka lekcji jako jedna lista etapów. Nauczyciel otwiera etap, uczniowie pracują na telefonach, kto skończy, czeka; „Zakończ lekcję” otwiera etap zamykający (exit ticket), a niedokończone etapy core stają się zadaniem domowym każdego ucznia, który ich nie zrobił. „Wznów” w następnej lekcji zaczyna od powtórki z najczęstszych błędów exit ticketu. Ta sama opowieść i pytania co w „example-lesson”.",
+  "name": "Przykład: jednostka lekcji (dwie lekcje, etapy, zadania domowe) — nadal czytana, już nie budowana",
+  "description": "Starszy wzór: aplikacja nadal go czyta, nowych już się tak nie buduje — lekcja to opowieść z nauczycielem („example-lesson”). Jednostka (\"units\") to kilka lekcji jako jedna lista etapów. Nauczyciel otwiera etap, uczniowie pracują na telefonach, kto skończy, czeka; „Zakończ lekcję” otwiera etap zamykający (exit ticket), a niedokończone etapy core stają się zadaniem domowym każdego ucznia, który ich nie zrobił. „Wznów” w następnej lekcji zaczyna od powtórki z najczęstszych błędów exit ticketu.",
   "kinds": [
     {
       "ref": "@lekcja/temat",

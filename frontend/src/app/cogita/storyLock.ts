@@ -6,6 +6,8 @@
  *
  * 2026-11-04 (Prompt 11) — dieselbe Sperre für alles, was nach einer Erzählung kommt (`nextForStory`, `storyNext.ts`): die
  * Kenntnis wird einmal gerechnet, die Sperre je Nachfolger.
+ *
+ * 2026-12-26 — was die Einheit in einer anderen Welt braucht (`outer`, documentation/COGITA-WORLDS.md 4c): nur was dort sicher fehlt.
  */
 
 import type { Card } from './cardBasics';
@@ -21,6 +23,7 @@ import { answeredCards, renamer, type FlowPosition, type Learner } from './learn
 import { authorOrder } from './PathLearn';
 import type { CogitaLibrary } from './store';
 import { storyNext, type StoryNext } from './storyNext';
+import { crossText, outerOf } from './worlds/outerRefs';
 import { reviewScopeFor } from './worldmap/wmReview';
 import { reviewable, type ReviewScope } from './worldmap/wmState';
 
@@ -31,6 +34,8 @@ interface StoryLock {
   readonly weak: readonly Card[];
   /** 2026-11-04 (Prompt 11) — die Einträge dieser schwachen Karten (zum Nennen). */
   readonly due?: readonly string[];
+  /** 2026-12-26 — was in einer anderen Welt sicher fehlt („@@mathe:@…"); fehlt: nichts. */
+  readonly outer?: readonly string[];
 }
 
 export const OPEN_LOCK: StoryLock = { missing: [], weak: [] };
@@ -70,15 +75,35 @@ function lockContext(lib: CogitaLibrary, cards: readonly Card[], learner: Learne
   return { lib, cards, learner, gauge, graph, stories, learned, order: authorOrder(lib), review: reviewScopeFor(lib, cards, learner) };
 }
 
+/**
+ * 2026-12-26 — WAS EINER EINHEIT IN ANDEREN WELTEN FEHLT: ihre eigenen Verweise und, wie bei den Türmen, die der Einträge ohne Karten davor
+ * (durchsichtig); was ein Eintrag mit Karten dort braucht, ist seine Sache. Was er dort hat, sagt `worlds/beside.ts`.
+ */
+function outerLacks(c: LockContext, unit: string): readonly string[] {
+  const has = c.learner.beside?.outer;
+  if (has === undefined) return [];
+  const out = new Set<string>();
+  const seen = new Set<string>([unit]);
+  for (const id of seen) {
+    const entity = c.lib.entity(id);
+    if (entity === undefined) continue;
+    for (const ref of outerOf(entity, c.lib.look).needs) if (has(crossText(ref), Date.now(), unit) === 'lacks') out.add(crossText(ref));
+    for (const n of c.graph.needs.get(id) ?? []) if (!c.gauge.askable.has(n) && !c.stories.has(n)) seen.add(n);
+  }
+  return [...out];
+}
+
 function lockWith(c: LockContext, unit: string): StoryLock {
   const { lib, graph, gauge, stories } = c;
+  const far = outerLacks(c, unit);
+  const outer = far.length === 0 ? {} : { outer: far };
   const missing = chainNeeds([unit], graph)
     .filter((id) => id !== unit && lib.entity(id) !== undefined && (gauge.askable.has(id) || stories.has(id)) && !c.learned(id))
     .sort((a, b) => (graph.level.get(a) ?? 0) - (graph.level.get(b) ?? 0) || c.order(a, b));
-  if (missing.length > 0) return { missing, weak: [] };
+  if (missing.length > 0) return { missing, weak: [], ...outer };
   /* 2026-11-09 (Weltkarte, Korrektur 5) — „Najpierw powtórz" ist eine Wiederholung: mit Stufen nur Karten eroberter Orte. */
   const groups = lockCards(gauge, graph, unit, c.cards).map((g) => ({ entry: g.entry, cards: g.cards.filter((x) => !c.learner.progress.suspended.has(x.key) && reviewable(x.key, c.review)) })).filter((g) => g.cards.length > 0);
-  return { missing, weak: groups.flatMap((g) => g.cards), due: groups.map((g) => g.entry) };
+  return { missing, weak: groups.flatMap((g) => g.cards), due: groups.map((g) => g.entry), ...outer };
 }
 
 export function storyLock(lib: CogitaLibrary, cards: readonly Card[], learner: Learner, unit: string): StoryLock {
@@ -124,7 +149,7 @@ function nextWith(c: LockContext, flow: Pick<Flow, 'unit'>, taught: readonly str
     story: (id) => c.stories.has(id),
     topic: (id) => !c.stories.has(id) && c.gauge.askable.has(id) && lib.entity(id) !== undefined && !isQuestion(id),
     learned: c.learned,
-    lock: (id) => { const l = lockWith(c, id); return { missing: l.missing, due: l.due ?? [] }; },
+    lock: (id) => { const l = lockWith(c, id); return { missing: l.missing, due: l.due ?? [], ...(l.outer === undefined ? {} : { outer: l.outer }) }; },
     order: (a, b) => (c.graph.level.get(a) ?? 0) - (c.graph.level.get(b) ?? 0) || c.order(a, b)
   });
   return { ...result, stories: c.stories };

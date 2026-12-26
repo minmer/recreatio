@@ -177,6 +177,8 @@ await GroupChecks.RunAsync(Check);
 await OwnKeysChecks.RunAsync(Check);
 /* 2026-12-25 (0151) — my own notes and forgetting (Library & Scriptorium, package 5). */
 await NotesChecks.RunAsync(Check);
+/* 2026-12-26 — many entries into another base of the same area in one step, and kinds= of a learner's own lists (COGITA-WORLDS.md). */
+await MoveTogetherChecks.RunAsync(Check);
 /* 2026-12-25 — 0153: whom an appointment names; one household by its id. */
 await CalendarPeopleChecks.RunAsync(Check);
 /* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */

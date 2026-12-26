@@ -16,12 +16,12 @@
     "notBuiltError": "Not built yet: {what}"
   },
   "episode": {
-    "title": "Episodes",
-    "empty": "This base has no episodes yet."
+    "title": "Stories",
+    "empty": "This base has no stories yet."
   },
   "worksheet": {
-    "title": "Worksheets",
-    "empty": "This base has no worksheets yet."
+    "title": "Laboratories",
+    "empty": "This base has no laboratories yet."
   },
   "session": {
     "title": "Class sessions",

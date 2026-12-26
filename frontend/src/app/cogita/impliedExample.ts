@@ -20,7 +20,7 @@ export const IMPLIED_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: '@fizyka/q/jednostka', kind: 'question', data: { form: 'one', prompt: 'Jaka jest jednostka siły w układzie SI?', options: ['niuton', 'dżul', 'wat'], correct: [0], about: ['@fizyka/newton2'], evidence: false } }
   ],
   settings: [{
-    implied: { on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1, placement: true },
+    implied: { on: true, weight: 0.5, decay: 0.5, threshold: 0.85, spotCheck: 0.1 },
     dependencies: [{ parent: '@fizyka/sily', child: '@fizyka/newton2', kind: 'prerequisite', weight: 0.8 }]
   }]
 };

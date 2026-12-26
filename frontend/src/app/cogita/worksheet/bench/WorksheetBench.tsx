@@ -15,7 +15,13 @@
  *                are never commented on unasked
  *   fresh/alone  "Start on an empty bench": a bench of its own, stored apart (`~bench:<task>`), only that task judged there; "Back to
  *                the shared bench" leaves the shared one as it was
- *   help         chooses its task by itself: the one touched last, else a started one, else the first open one
+ *   again        2026-12-26 (night order, part 2 point 16) — a task done can be done again: on an empty bench stored apart
+ *                (`~bench:~again`), the right results of the tasks it builds on ready there (`priorWork.ts`); only it is judged, as if it
+ *                had never been done (`taskAgain.ts`); what comes out is a try with its level (`workspace/taskLevels.ts`). Also from a
+ *                free workshop — there the repeat alone is recorded
+ *   tools        2026-12-26 (point 15) — the box holds what the tasks judged here need (`taskTools.ts`)
+ *   help         always, also for a task on a bench of its own; it chooses its task by itself: the one touched last, else a started one, else
+ *                the first open one. What the learner asks for (the place, a search, a hint, the solution, step by step) is noted for the level
  *   calculator   the union of the keys of all open tasks
  *   the panel    open at the first opening with the brief on top; `arkusze/<id>/zadania/<task>` opens it with that task unfolded
  * </code>
@@ -45,6 +51,7 @@ import { goalEvent } from '../../workspace/workspaceEvidence';
 import { taskAvailability, type Availability } from '../../workspace/workspaceGraph';
 import type { WsTaskPlan } from '../../workspace/workspacePlan';
 import { hintEvent, nextPosition, readWorkspaceState, textEvent, WORKSPACE_POSITION, type WorkspaceState } from '../../workspace/workspaceState';
+import { benchJudged, hasNote, planStandings, repeatBegins, repeatEnds, tryEvent, type LevelTask, type RepeatEnd, type TryNote } from '../../workspace/taskLevels';
 import type { BenchLayer, LayerLevel } from '../../../pages/motion/bench/benchKits';
 import type { Address, BenchStateV2, GoalLine, ToolSpec } from '../../../pages/motion/bench/benchTypes';
 import { benchGiven, benchWorld, useBench, type BenchController } from '../../../pages/motion/bench/useBench';
@@ -60,14 +67,18 @@ import { shareStage } from '../../worldmap/model/labStage';
 import { withBenchParts } from '../../../pages/motion/bench/benchKits';
 import type { OpenStore } from '../run/openParts';
 import type { RunCtx } from '../run/TaskRun';
+import { againPosition, againText, readAgain, type AgainRun } from '../run/taskAgain';
 import { answerEvents, itemLog, withEvents, type WsTab } from '../run/taskRunModel';
+import { againSays, trySays } from '../run/levelWords';
 import {
   drawingName, helpSteps, namesOfDrawing, plainLine, pointOfLine, requiredSheets, SHEET_BENCH, sheetObjects, sheetSign, sheetTaskKind, taskObjects,
   taskQuestions, taskState, findWord, type HelpStep, type SheetObject
 } from './benchSheet';
 import { codeGivenOf, givenOf, makeObject, type MadeObject } from './sheetObjects';
 import { allHoldNow, doneWithoutCheck, notesOf, NOTE_KEY, objectOf, partDone, partGoals, sceneKitsOf, taskFinished, taskParts, withNote, worksOf, writeKey, type SheetPart } from './sheetCheck';
+import { addressKey, givenWork, keepWas, layReady, layShot, shotOf, tasksBefore, WAS_BENCH, wasFor, type BenchShot, type TaskOn } from './priorWork';
 import { taskText } from './sheetWords';
+import { toolsOfTask } from './taskTools';
 import { TaskContentTexts } from './TaskTexts';
 import { SheetRise, type HelpWay, type Rise } from './SheetRise';
 import type { DoneNext } from './DoneRise';
@@ -126,6 +137,15 @@ export const ownBenchOf = (task: string): string => `${SHEET_BENCH}:${task}`;
  */
 export const WORKSHOP_BENCH = `${SHEET_BENCH}|workshop`;
 
+/** 2026-12-26 — the bench of the repeat under way (one per worksheet; its sign names the task and the moment it began). */
+export const AGAIN_BENCH = `${SHEET_BENCH}:~again`;
+
+/** A repeat just finished: what it gave (its bench stands until its sign is closed). */
+interface AgainOver { readonly run: AgainRun; readonly end: RepeatEnd }
+
+/** What rises for the task being done again (it sees the learner's place as the repeat does); everything else sees it as it is. */
+const RUN_RISES: ReadonlySet<Rise['kind']> = new Set(['questions', 'write', 'read', 'help']);
+
 /** Does a task get a bench of its own (and is it judged only there)? */
 const ownOnly = (p: WsTaskPlan): boolean => p.task?.fresh === true || p.task?.alone === true;
 
@@ -154,10 +174,10 @@ function fittingTool(lines: readonly GoalLine[], j: ReadonlyMap<string, Judgemen
   return null;
 }
 
-function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenchProps & { readonly specs: readonly SheetObject[] }) {
+function SheetBench({ ctx: given, open, task: asked = null, bar, specs }: WorksheetBenchProps & { readonly specs: readonly SheetObject[] }) {
   const t = useT();
   const { lib, who, seat } = useCtx();
-  const ws: Workspace = ctx.whole.ws;
+  const ws: Workspace = given.whole.ws;
   const scope = ws.ref ?? ws.id;
   const learnerKey = who?.accountId ?? seat ?? '';
   const store = useBenchStore(benchWho(learnerKey));
@@ -166,8 +186,15 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const host = usePlaceHost();
   const trail = useStageTrail();
   const inWorld = trail.some((p) => p.kind === 'map');
+  /* 2026-12-26 — a repeat under way (it goes on after a reload), and the one just finished, as long as its sign stands */
+  const [again, setAgain] = useState<AgainRun | null>(() => {
+    const r = readAgain(open.get('again')?.key);
+    return r !== null && given.state.done.has(r.task) && given.shown.tasks.some((p) => p.id === r.task && p.task !== null) ? r : null;
+  });
+  const [over, setOver] = useState<AgainOver | null>(null);
+  const run = over === null ? again : null;
   /* a free workshop (MAP-USE-ORDER §8.2): the same objects and tools, no task judged, nothing recorded; the solved tasks to look at */
-  const workshop = ctx.workshop === true;
+  const workshop = given.workshop === true && again === null;
 
   /* -- the kits of the bench as its world has them (FRAME: `useBench({ kits })`, memoized) -- */
   const kitDocs = useMemo(() => lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Raw })), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -181,49 +208,89 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const sceneKits = useMemo(() => sceneKitsOf(kits), [kits]);
 
   /* -- the tasks -- */
-  const avail = useMemo(() => taskAvailability(ws, ctx.state.done), [ws, ctx.state.done]);
-  const plans = useMemo(() => ctx.shown.tasks.filter((p) => p.task !== null), [ctx.shown]);
-  const stateOf = useCallback((id: string) => taskState(id, ctx.state.done, avail, ctx.ignoreLocks), [ctx.state.done, avail, ctx.ignoreLocks]);
+  const avail = useMemo(() => taskAvailability(ws, given.state.done), [ws, given.state.done]);
+  const plans = useMemo(() => given.shown.tasks.filter((p) => p.task !== null), [given.shown]);
+  const stateOf = useCallback((id: string) => (run?.task === id ? 'open' as const : taskState(id, given.state.done, avail, given.ignoreLocks)), [run, given.state.done, avail, given.ignoreLocks]);
   const partsOf = useCallback((p: WsTaskPlan): SheetPart[] => taskParts(ws, p, sceneKits, (q) => objectOf(lib.entity(q)?.data)), [ws, sceneKits, lib]);
   const partsBy = useMemo(() => new Map(plans.map((p) => [p.id, partsOf(p)] as const)), [plans, partsOf]);
   const allLines = useMemo(() => [...partsBy.values()].flat().flatMap((x) => x.lines), [partsBy]);
   const titleOf = useCallback((p: WsTaskPlan): string => p.task?.title || t('cogitaWorksheet.taskN', { n: p.n }), [t]);
 
-  /* -- a task's own bench (`fresh`, `alone`): only that task is judged there -- */
+  /*
+    2026-12-26 — THE LEARNER'S PLACE AS IT IS (`real`: a repeat from a workshop is recorded, the workshop is not), and as the repeat sees it
+    (`ctx`: its task was never done). What is read goes by `ctx`, what is written goes into the real place (`keepIn`).
+  */
+  const real: RunCtx = useMemo(() => {
+    if (given.workshop !== true || again === null) return given;
+    const { workshop: _w, record, ...rest } = given;
+    return record === undefined ? rest : { ...rest, ...record };
+  }, [given, again]);
+  const ctx: RunCtx = useMemo(() => {
+    if (run === null) return real;
+    const position = againPosition(real.position, run, (partsBy.get(run.task) ?? []).map((x) => x.record), [writeKey(run.task)]);
+    return { ...real, position, state: readWorkspaceState(position) };
+  }, [real, run, partsBy]);
+  const realRef = useRef(real);
+  realRef.current = real;
+  const runRef = useRef(run);
+  runRef.current = run;
+  const keepIn = useCallback((change: { readonly finished?: string; readonly events?: readonly string[]; readonly now: number }) => {
+    const c = realRef.current;
+    c.write(nextPosition(c.whole, c.position, { ...change, ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
+  }, [ws.ref]);
+
+  /* -- the levels (`taskLevels.ts`): of every task done, and of the laboratory (its weakest) -- */
+  const levelTask = useCallback((p: WsTaskPlan): LevelTask => ({ id: p.id, judged: p.task !== null && benchJudged(p.task, real.position) }), [real.position]);
+  const { tasks: standings, lab } = useMemo(() => planStandings(given.whole, real.position, given.state.done), [given.whole, given.state.done, real.position]);
+  /** Something of a try is noted once: a wrong Check, help asked for (a hint each time in a repeat: so many stand there). */
+  const noteTry = useCallback((id: string, note: TryNote) => {
+    const c = realRef.current;
+    const since = runRef.current?.task === id ? runRef.current.since : 0;
+    if (c.workshop === true || (since === 0 && c.state.done.has(id)) || (note !== 'hint' && hasNote(c.position, id, since, note))) return;
+    const now = Date.now();
+    keepIn({ events: [tryEvent(id, now, note)], now });
+  }, [keepIn]);
+
+  /* -- a task's own bench (`fresh`, `alone`), and the one of a repeat: only that task is judged there -- */
   const [ownTask, setOwnTask] = useState<string | null>(() => {
     const k = open.get('own')?.key ?? null;
     return !workshop && k !== null && plans.some((p) => p.id === k && ownOnly(p)) ? k : null;
   });
-  const ownPlan = ownTask === null ? null : plans.find((p) => p.id === ownTask) ?? null;
-  const benchName = workshop ? WORKSHOP_BENCH : ownTask === null ? SHEET_BENCH : ownBenchOf(ownTask);
-  const benchSign = ownTask === null ? sign : `${sign}|${ownTask}`;
+  /** The one task this bench stands for (`null`: the shared bench). */
+  const solo = again?.task ?? (workshop ? null : ownTask);
+  const soloPlan = solo === null ? null : plans.find((p) => p.id === solo) ?? null;
+  const benchName = again !== null ? AGAIN_BENCH : workshop ? WORKSHOP_BENCH : ownTask === null ? SHEET_BENCH : ownBenchOf(ownTask);
+  const againSign = useCallback((r: AgainRun): string => `${sign}|${r.task}|${r.since}`, [sign]);
+  const benchSign = again !== null ? againSign(again) : solo === null ? sign : `${sign}|${solo}`;
 
   /* -- the objects, made once per bench (what is built lives in them; a change of the kits gives the tools, never new objects) -- */
   const kitsAtStart = useRef(kits);
   const made = useMemo(() => specs.flatMap((s, i) => {
-    const first = ctx.whole.tasks.find((p) => taskObjects(p, specs).includes(s.id))?.task?.title ?? '';
+    const first = given.whole.tasks.find((p) => taskObjects(p, specs).includes(s.id))?.task?.title ?? '';
     const m = makeObject(s, s.name || drawingName(s.raw) || first || t('cogitaWorksheet.bench.object', { n: i + 1 }), kitsAtStart.current, (d) => lib.withKits(d));
     return m === null ? [] : [m];
   }), [sign]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { for (const m of made) { try { m.object.dispose?.(); } catch { /* gone */ } } }, [made]);
   const objects = useMemo(() => made.map((m) => m.object), [made]);
+  /* as written: every object, and what the author marked on it (before the learner's work is laid on) */
+  const written = useMemo(() => ({ objects: shotOf(objects, []).objects, given: givenWork(objects) }), [objects]);
   const madeFor = useCallback((question: string): MadeObject | null => made.find((m) => m.spec.questions.includes(question)) ?? null, [made]);
 
   /* -- the learner's bench, kept (the shared one, or the task's own) -- */
   const readStored = useCallback(() => (workshop ? store.readState(scope, benchName, benchSign, '') ?? readSheetState(store, scope, sign, specs)
-    : ownTask === null ? readSheetState(store, scope, sign, specs) : store.readState(scope, benchName, benchSign, '')),
-    [store, scope, sign, ownTask, benchName, benchSign]); // eslint-disable-line react-hooks/exhaustive-deps
+    : solo === null ? readSheetState(store, scope, sign, specs) : store.readState(scope, benchName, benchSign, '')),
+    [store, scope, sign, solo, benchName, benchSign]); // eslint-disable-line react-hooks/exhaustive-deps
   const stored = useStoredBenchState(store, readStored);
   const keepState = useKeptBenchState(store, scope, benchName, benchSign);
   const [changes, setChanges] = useState(0);
   const onState = useCallback((s: BenchStateV2) => { keepState(s); setChanges((n) => n + 1); }, [keepState]);
 
   /* -- which tasks are judged here: the open ones of the shared bench, or the one of its own bench -- */
-  const states = plans.map((p) => ({ id: p.id, state: stateOf(p.id) }));
-  const openIds = states.filter((x) => x.state === 'open').map((x) => x.id);
-  const judgedIds = useMemo(() => (workshop ? [] : ownTask !== null ? (stateOf(ownTask) === 'open' ? [ownTask] : [])
-    : plans.filter((p) => stateOf(p.id) === 'open' && !ownOnly(p)).map((p) => p.id)), [plans, stateOf, ownTask]);
-  const doneIds = useMemo(() => (ownTask !== null ? [] : plans.filter((p) => ctx.state.done.has(p.id) && !ownOnly(p)).map((p) => p.id)), [plans, ctx.state.done, ownTask]);
+  const judgedIds = useMemo(() => (workshop ? [] : solo !== null ? (stateOf(solo) === 'open' ? [solo] : [])
+    : plans.filter((p) => stateOf(p.id) === 'open' && !ownOnly(p)).map((p) => p.id)), [plans, stateOf, solo, workshop]);
+  const doneIds = useMemo(() => (solo !== null ? [] : plans.filter((p) => given.state.done.has(p.id) && !ownOnly(p)).map((p) => p.id)), [plans, given.state.done, solo]);
+  /* 2026-12-26 (point 15) — what the tasks judged here need of the toolbox; a tool goes with the last task that needs it */
+  const toolUse = useMemo(() => new Map(judgedIds.map((id) => [id, toolsOfTask(plans.find((p) => p.id === id)!, partsBy.get(id) ?? [], specs)] as const)), [judgedIds, plans, partsBy, specs]);
 
   /* -- the task touched last (help, the calculator's name, the objects laid at the start) -- */
   const [touched, setTouched] = useState<string | null>(() => asked ?? open.get('bench')?.key ?? null);
@@ -237,8 +304,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const addNote = useCallback((text: string) => {
     const c = ctxRef.current;
     if (text.trim() === '' || c.workshop === true) return;
-    c.write(nextPosition(c.whole, c.position, { events: [textEvent(NOTE_KEY, Date.now(), withNote(notesOf(c.state), text, NOTES_MAX))], now: Date.now(), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
-  }, [ws.ref]);
+    keepIn({ events: [textEvent(NOTE_KEY, Date.now(), withNote(notesOf(c.state), text, NOTES_MAX))], now: Date.now() });
+  }, [keepIn]);
   const [rise, setRiseNow] = useState<{ readonly rise: Rise; readonly task: string | null; readonly n: number } | null>(null);
   const setRise = useCallback((r: Rise | null, task: string | null = null) => setRiseNow((was) => (r === null ? null : { rise: r, task, n: (was?.n ?? 0) + 1 })), []);
   const openShelf = useCallback((id: string) => {
@@ -253,12 +320,12 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   /* -- the pale work of tasks done (state, from the last judgement) -- */
   const [pale, setPale] = useState<{ readonly groups: readonly string[]; readonly links: readonly Address[] } | undefined>(undefined);
   const firstObjects = useMemo(() => {
-    const p = plans.find((x) => x.id === (ownTask ?? touched)) ?? plans.find((x) => stateOf(x.id) === 'open') ?? plans[0];
+    const p = plans.find((x) => x.id === (solo ?? touched)) ?? plans.find((x) => stateOf(x.id) === 'open') ?? plans[0];
     return p === undefined ? [] : taskObjects(p, specs);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const bench = useBench({
     objects, ...(firstObjects.length === 0 ? {} : { shown: firstObjects }), kits,
-    tasks: { order: plans.map((p) => p.id), open: workshop ? [] : openIds, done: [...ctx.state.done] },
+    tasks: { order: plans.map((p) => p.id), open: judgedIds, done: [...given.state.done], use: toolUse },
     sign: benchSign, state: stored, onState,
     steps: { open: openShelf, take: (what) => addNote(what), check: () => doCheckRef.current(), calculate: () => calcHub.open() },
     memory: benchMemory(learnerKey, scope),
@@ -278,7 +345,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const measured = useMemo(() => measuredBy(objects, allLines), [objects, allLines]);
 
   /* -- the world a verdict reads (all objects, the calculator, what is measured, what programs judged of their runs) -- */
-  const worldOf = useCallback((b: BenchController): VerdictWorld => {
+  const worldOf = useCallback((b: Pick<BenchController, 'objects' | 'groups'>): VerdictWorld => {
     const strip = stripNow();
     return {
       ...benchWorld(b), calc: strip === null ? [] : calcLinesOf(strip, t.lang), ...(strip === null ? {} : { recalc: (n: number, v: number) => calcLinesWith(strip, n, v, t.lang) }),
@@ -372,21 +439,44 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const via = contextVia('worksheet', ws.id);
 
   /* 2026-12-26 (owner) — a finished task gets its sign at once (`asked`: answered in the panel — the verdict first, the sign after "Next"). */
-  const finishWith = useCallback((p: WsTaskPlan, events: readonly string[], now: number, ps: readonly SheetPart[], asked = false): boolean => {
+  const finishWith = useCallback((p: WsTaskPlan, events: readonly string[], now: number, ps: readonly SheetPart[], asked = false, read = false): boolean => {
     const c = ctxRef.current;
-    const after = withEvents(c.position, WORKSPACE_POSITION(ws.id), events, now);
+    const at = WORKSPACE_POSITION(ws.id);
+    const after = withEvents(c.position, at, events, now);
     const st: WorkspaceState = readWorkspaceState(after);
-    const done = !c.state.done.has(p.id) && taskFinished(p, ps, st, itemLog(after, p.id), (st.texts.get(writeKey(p.id))?.text ?? '') !== '');
-    c.write(nextPosition(c.whole, c.position, { events, now, ...(done ? { finished: p.id } : {}), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
+    const done = !c.state.done.has(p.id) && (read || taskFinished(p, ps, st, itemLog(after, p.id), (st.texts.get(writeKey(p.id))?.text ?? '') !== ''));
+    const r = runRef.current;
+    if (r?.task === p.id) {
+      /* 2026-12-26 — done again: the try is over; when it counted, its level is kept with it */
+      const was = realRef.current;
+      const end = done ? repeatEnds(withEvents(was.position, at, events, now), levelTask(p), r.since, now) : null;
+      keepIn({ events: [...events, ...(end?.events ?? [])], now });
+      if (end !== null) { setOver({ run: r, end }); open.put('again', '-'); }
+    } else {
+      keepIn({ events, now, ...(done ? { finished: p.id } : {}) });
+      if (done && solo === null && !workshop) keepOpened.current(p.id);
+    }
     if (done) {
       const b = benchRef.current;
       b?.setDone([p.id]);
-      const left = plans.filter((x) => x.id !== p.id && !c.state.done.has(x.id)).length;
-      b?.say(left === 0 ? t('bench.say.doneAll', { name: titleOf(p) }) : t('bench.say.done', { name: titleOf(p) }), { label: t('bench.tasks.title'), run: () => benchRef.current?.openPanel({ kind: 'tasks' }) }, 'done');
+      const left = plans.filter((x) => x.id !== p.id && !realRef.current.state.done.has(x.id)).length;
+      b?.say(left === 0 && r === null ? t('bench.say.doneAll', { name: titleOf(p) }) : t('bench.say.done', { name: titleOf(p) }), { label: t('bench.tasks.title'), run: () => benchRef.current?.openPanel({ kind: 'tasks' }) }, 'done');
       if (!asked) setRise({ kind: 'done' }, p.id);
     }
     return done;
-  }, [ws.id, ws.ref, plans, t, titleOf, setRise]);
+  }, [ws.id, plans, t, titleOf, setRise, keepIn, levelTask, open, solo, workshop]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** What is built (scenes, programs) as it stands when a task is finished: kept for the tasks that open now — a repeat of them begins there. */
+  const keepOpened = useRef<(finished: string) => void>(() => undefined);
+  keepOpened.current = (finished: string) => {
+    const c = realRef.current;
+    const built = made.filter((m) => m.spec.sort !== 'text').map((m) => m.object);
+    if (built.length === 0) return;
+    const after = taskAvailability(ws, new Set([...c.state.done, finished]));
+    const opened = plans.filter((x) => x.id !== finished && !c.state.done.has(x.id) && avail.get(x.id)?.state === 'locked' && after.get(x.id)?.state !== 'locked').map((x) => x.id);
+    if (opened.length === 0) return;
+    const next = keepWas(store.readState(scope, WAS_BENCH, sign, ''), sign, opened, shotOf(built, []).objects, Date.now());
+    if (next !== null) store.writeState(scope, WAS_BENCH, sign, next);
+  };
 
   const record = useCallback((card: Card, outcome: Outcome, given: unknown) => {
     const c = ctxRef.current;
@@ -410,6 +500,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     A task with work and a question: the work is recorded and the question is offered (§10.6).
   */
   const quietDone = useRef(new Map<string, string>());
+  /** How often the bench had changed when the repeat began. */
+  const againFrom = useRef(0);
   const doCheck = useCallback(async (p: WsTaskPlan, quiet = false) => {
     const b = benchRef.current;
     if (p.task === null || b === null) return;
@@ -440,6 +532,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       quietDone.current.set(p.id, signNow);
     }
     const events: string[] = [];
+    /* 2026-12-26 — a wrong Check: asked for, and something of the task is there and not right (what is still empty is no mistake) */
+    let mistake = false;
     const hints = ctx.state.hints.get(p.id) ?? 0;
     let open1: { readonly part: SheetPart; readonly j: Judgement } | null = null;
     let wrongCard: string | null = null;
@@ -448,6 +542,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       const j = part.lines.length === 0 ? null : judge({ lines: part.lines, targets: part.targets, world, defaults: kits.defaults });
       if (j !== null) {
         checked.current.set(part.id, j);
+        if (j.lines.some((l) => (l.level === 'never' || l.level === 'must' || l.level === 'should') && (l.verdict === 'wrong' || l.verdict === 'close'))) mistake = true;
         events.push(goalEvent(part.record, j, now, ctx.state));
         right += j.lines.filter((l) => l.verdict === 'right' && (l.level === 'must' || l.level === 'should')).length;
       }
@@ -468,6 +563,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       }
       const outcome = checkCard(part.card, given);
       outcomes.current.set(part.id, outcome.correct || was);
+      if (!outcome.correct && !was && j === null) mistake = true;
       if (outcome.correct || was) right += 1;
       else if (open1 === null && j !== null) open1 = { part, j };
       else if (wrongCard === null) wrongCard = cardLabel(part.card);
@@ -476,6 +572,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       if (!was && recorded.current.get(part.id) !== signNow) { recorded.current.set(part.id, signNow); record(part.card, outcome, given); }
       if (outcome.correct && !was) events.push(...answerEvents({ task: p.id, item: part.item, outcome, given, now, taskHints: hints, helped: helped.current.has(p.id) }));
     }
+    const since = runRef.current?.task === p.id ? runRef.current.since : 0;
+    if (!quiet && mistake && !ctx.state.done.has(p.id) && !hasNote(realRef.current.position, p.id, since, 'wrong')) events.push(tryEvent(p.id, now, 'wrong'));
     const done = finishWith(p, events, now, ps) || ctx.state.done.has(p.id);
     /* §10.6 — the work holds, the task still asks its question: it is offered now */
     if (!done && open1 === null && wrongCard === null && taskQuestions(p).asked.length > 0) {
@@ -501,12 +599,14 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   /* the bench's own step `check` (a tool that checks): the task touched last */
   const helpTask = useMemo(() => {
     const pick = (id: string | null) => (id === null ? undefined : plans.find((x) => x.id === id && judgedIds.includes(x.id)));
-    return pick(touched) ?? plans.find((x) => judgedIds.includes(x.id) && (progressOf.current.get(x.id) ?? 0) > 0) ?? plans.find((x) => judgedIds.includes(x.id)) ?? ownPlan ?? null;
-  }, [touched, plans, judgedIds, ownPlan, live]); // eslint-disable-line react-hooks/exhaustive-deps
+    return pick(touched) ?? plans.find((x) => judgedIds.includes(x.id) && (progressOf.current.get(x.id) ?? 0) > 0) ?? plans.find((x) => judgedIds.includes(x.id)) ?? soloPlan ?? null;
+  }, [touched, plans, judgedIds, soloPlan, live]); // eslint-disable-line react-hooks/exhaustive-deps
   doCheckRef.current = () => { if (helpTask !== null) void doCheck(helpTask); };
   /* every task judged in full is done the moment it all holds; work and a question: the question is offered */
   useEffect(() => {
     if (driving) return;
+    /* a repeat is never done before something was done in it */
+    if (run !== null && changes === againFrom.current) return;
     for (const id of judgedIds) {
       const p = plans.find((x) => x.id === id);
       const l = live.get(id);
@@ -537,14 +637,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     finishWith(p, [textEvent(writeKey(p.id), now, text)], now, partsBy.get(p.id) ?? []);
   }, [risePlan, finishWith, partsBy]);
   const onRead = useCallback(() => {
-    const c = ctxRef.current;
-    const p = risePlan;
-    if (p === null) return;
-    c.write(nextPosition(c.whole, c.position, { finished: p.id, now: Date.now(), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
-    benchRef.current?.setDone([p.id]);
-    benchRef.current?.say(t('bench.say.done', { name: titleOf(p) }), { label: t('bench.tasks.title'), run: () => benchRef.current?.openPanel({ kind: 'tasks' }) }, 'done');
-    setRise({ kind: 'done' }, p.id);
-  }, [risePlan, ws.ref, t, titleOf, setRise]);
+    if (risePlan !== null) finishWith(risePlan, [], Date.now(), partsBy.get(risePlan.id) ?? [], false, true);
+  }, [risePlan, finishWith, partsBy]);
 
   const lockWhy = useCallback((a: Availability | undefined): string => {
     const names = (a?.reasons ?? []).flatMap((r) => (r.kind === 'task' ? [r.id] : r.kind === 'finding' ? [r.task] : []))
@@ -558,21 +652,22 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const w = hp?.task ?? null;
   const hpParts = useMemo(() => (hp === null ? [] : partsBy.get(hp.id) ?? []), [hp, partsBy]);
   const towers = useMemo(() => [...new Set((hp?.items ?? []).flatMap((c) => (c.kind === 'question' ? c.card?.about ?? [] : [])))], [hp]);
-  const solutionOf = useMemo(() => {
-    for (const part of hpParts) {
+  const solutionFor = useCallback((parts: readonly SheetPart[], on?: string): { readonly object: MadeObject; readonly world: unknown } | null => {
+    for (const part of parts) {
       const spec = part.card?.answer.form === 'interactive' ? part.card.answer : null;
       if (spec === null || spec.sceneTask === undefined || part.item === null) continue;
       const m = madeFor(part.item.question);
-      if (m === null || m.program === null) continue;
+      if (m === null || m.program === null || (on !== undefined && m.spec.id !== on)) continue;
       const raw = m.spec.sort === 'text' ? withBenchParts(m.spec.raw, kitsAtStart.current, 'text') : m.spec.raw;
       let got: ReturnType<typeof solutionGiven> = null;
       try { got = solutionGiven(spec.sceneTask, drawingOf(lib.withKits(raw) as Raw).live, spec.fixed); } catch { got = null; }
       if (got !== null && got.world !== null) return { object: m, world: got.world };
     }
     return null;
-  }, [hpParts, madeFor, lib]);
-  /* a task done alone keeps its help to the first step (§9.4) */
-  const steps = w === null ? [] : helpSteps(kits.defaults.help ?? [], w, { find: findTool !== null && findWord(w) !== '', hint: (w.hints.length > 0 || w.methods.length > 0 || (inWorld && towers.length > 0)) && w.alone !== true, show: solutionOf !== null || w.solution !== undefined });
+  }, [madeFor, lib]);
+  const solutionOf = useMemo(() => solutionFor(hpParts), [solutionFor, hpParts]);
+  /* 2026-12-26 — the same help for every task (a task done alone has only its own bench) */
+  const steps = w === null ? [] : helpSteps(kits.defaults.help ?? [], w, { find: findTool !== null && findWord(w) !== '', hint: (w.hints.length > 0 || w.methods.length > 0 || (inWorld && towers.length > 0)), show: solutionOf !== null || w.solution !== undefined });
   const hintsShown = hp === null ? 0 : ctx.state.hints.get(hp.id) ?? 0;
   const [shown, setShown] = useState<string | null>(null);
 
@@ -581,19 +676,28 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     if (b === null) return null;
     return lineAddress((partsBy.get(p.id) ?? []).flatMap((x) => x.lines), live.get(p.id)?.j, b, made, specs);
   }, [partsBy, live, made, specs]);
-  const place = useCallback(() => {
+  /** `false`: there is no place to show (then nothing was helped). */
+  const place = useCallback((): boolean => {
     const b = benchRef.current;
-    if (b === null || hp === null) return;
+    if (b === null || hp === null) return false;
     const at = placeOf(hp);
-    if (at === null) { b.say(t('cogitaWorksheet.bench.noPlace')); return; }
+    if (at === null) { b.say(t('cogitaWorksheet.bench.noPlace')); return false; }
     if (!b.shown.includes(at.object)) b.lay(at.object, 0);
     b.openPanel(null);
     window.setTimeout(() => { b.pulseAt(at); }, 0);
+    return true;
   }, [hp, placeOf, t]);
+  /* a hint opened: in the first try as always (`ws:h`), in a repeat with the repeat (its hints stand closed again) */
+  const oneHint = useCallback((id: string) => {
+    if (runRef.current?.task === id) { noteTry(id, 'hint'); return; }
+    const now = Date.now();
+    keepIn({ events: [hintEvent(id, (ctxRef.current.state.hints.get(id) ?? 0) + 1)], now });
+  }, [keepIn, noteTry]);
   const onStep = useCallback((s: HelpStep) => {
     const b = benchRef.current;
     if (b === null || w === null || hp === null) return;
-    if (s === 'place') { place(); return; }
+    if (s === 'place') { if (place()) noteTry(hp.id, 'help'); return; }
+    noteTry(hp.id, 'help');
     if (s === 'find' && findTool !== null) {
       b.runOption(findTool.id);
       const word = findWord(w);
@@ -601,23 +705,18 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       return;
     }
     if (s === 'show') {
-      const c = ctxRef.current;
       helped.current.add(hp.id);
-      c.write(nextPosition(c.whole, c.position, { events: [hintEvent(hp.id, (c.state.hints.get(hp.id) ?? 0) + 1)], now: Date.now(), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
+      oneHint(hp.id);
       if (solutionOf !== null) b.onDirect(() => { solutionOf.object.object.load(solutionOf.world); return true; });
       setShown(hp.id);
     }
-  }, [w, hp, place, findTool, solutionOf, ws.ref]);
-  const onHint = useCallback(() => {
-    const c = ctxRef.current;
-    if (hp === null) return;
-    c.write(nextPosition(c.whole, c.position, { events: [hintEvent(hp.id, (c.state.hints.get(hp.id) ?? 0) + 1)], now: Date.now(), ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
-  }, [hp, ws.ref]);
-  const ways: HelpWay[] = w === null || w.alone === true ? [] : [
+  }, [w, hp, place, findTool, solutionOf, noteTry, oneHint]);
+  const onHint = useCallback(() => { if (hp !== null) oneHint(hp.id); }, [hp, oneHint]);
+  const ways: HelpWay[] = w === null ? [] : [
     ...w.methods.flatMap((id) => { const m = ws.methods.find((x) => x.id === id); return m === undefined ? [] : [{ id: `met:${id}`, label: t('cogitaWorksheet.bench.method', { name: m.name }), go: () => setRise({ kind: 'method', id }) }]; }),
     /* 2026-12-23 (Z6) — the tower by its label (the running app showed its raw id). */
     ...(inWorld ? towers.map((id) => { const e = lib.entity(id); return { id: `tower:${id}`, label: t('cogitaWorksheet.bench.tower', { name: e === undefined ? id : labelOf(e, lib.look) }), go: () => stageDetour(`tower:${id}`) }; }) : []),
-    ...(ctx.mode === 'learn' && ctx.learner !== null ? [{ id: 'teach', label: t('cogitaWorksheet.bench.teachWay'), go: () => setRise({ kind: 'teach' }, hp?.id ?? null) }] : [])
+    ...(ctx.mode === 'learn' && ctx.learner !== null ? [{ id: 'teach', label: t('cogitaWorksheet.bench.teachWay'), go: () => { if (hp !== null) noteTry(hp.id, 'help'); setRise({ kind: 'teach' }, hp?.id ?? null); } }] : [])
   ];
   const solution = w === null || shown !== hp?.id ? null : (
     <div className="wsb-solution" data-wsb-solution="">{w.solution !== undefined && <p>{plainLine(w.solution)}</p>}{solutionOf !== null && <p className="cg-muted">{t('cogitaWorksheet.bench.solutionLaid')}</p>}</div>
@@ -629,9 +728,9 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     return hit === undefined ? null : { id: hit.id, name: typeof hit.data.name === 'string' ? hit.data.name : ref };
   }).map((r) => ({ ref: r.ref, name: r.name, go: r.id === null ? null : inWorld ? () => stageEnter(`lab:${r.id}`) : sheetLink(r.id) })), [ws, lib, inWorld]);
   /* the stages of the building as the map counts them (RUIN's rule: the share of the done tasks by weight) */
-  const builtFrom = useRef(ctx.state.done);
+  const builtFrom = useRef(given.state.done);
   const stageOf = (done: ReadonlySet<string>): number => shareStage(plans.map((p) => ({ weight: p.task?.weight ?? 1, done: done.has(p.id) })));
-  const leave = host === null ? null : workshop ? () => host.leave({ changed: false }) : () => host.leave({ changed: true, built: { lab: ws.id, from: stageOf(builtFrom.current), to: stageOf(ctx.state.done) } });
+  const leave = host === null ? null : given.workshop === true ? () => host.leave({ changed: false }) : () => host.leave({ changed: true, built: { lab: ws.id, from: stageOf(builtFrom.current), to: stageOf(given.state.done) } });
 
   /* -- "Show on the bench": the panel closes, the task's objects are laid, the fitting tool is taken, the next place pulses once -- */
   const showTask = useCallback((p: WsTaskPlan) => {
@@ -653,6 +752,90 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const startOwn = useCallback((id: string) => { setOwnTask(id); open.put('own', id); touch(id); benchRef.current?.openPanel(null); }, [open, touch]);
   const backShared = useCallback(() => { setOwnTask(null); open.put('own', ''); benchRef.current?.openPanel(null); }, [open]);
 
+  /*
+    -- 2026-12-26 — A TASK AGAIN: a bench of its own from nothing, the right results of the tasks it builds on ready there. They are composed
+    on the objects themselves (nothing else can judge them) and the bench of now is laid back at once; the shared bench is never changed.
+  */
+  const readyFor = (p: WsTaskPlan): { readonly shot: BenchShot; readonly missing: readonly string[] } => {
+    const nothing: BenchShot = { objects: written.objects, groups: [] };
+    const b = benchRef.current;
+    if (b === null || ownOnly(p)) return { shot: nothing, missing: [] };
+    for (const id of [...b.running]) b.toggleRun(id);
+    const before = shotOf(objects, []);
+    const live1 = solo === null && !workshop;
+    const kept = live1 ? null : readSheetState(store, scope, sign, specs);
+    const shared: BenchShot = live1 ? shotOf(objects, b.groups) : kept === null ? nothing : { objects: kept.objects, groups: kept.groups };
+    const first = tasksBefore(ws, p.id).filter((id) => plans.some((x) => x.id === id && !ownOnly(x)));
+    const needed = first.filter((id) => (partsBy.get(id) ?? []).some((x) => x.lines.length > 0));
+    const was = wasFor(store.readState(scope, WAS_BENCH, sign, ''), p.id);
+    const isBuilt = new Set(made.filter((m) => m.spec.sort !== 'text').map((m) => m.spec.id));
+    const solved = new Map([...isBuilt].flatMap((id) => { const s = [...first].reverse().map((x) => solutionFor(partsBy.get(x) ?? [], id)).find((x) => x !== null); return s === undefined || s === null ? [] : [[id, s.world] as const]; }));
+    if (needed.length === 0) return { shot: was === null ? nothing : { objects: { ...written.objects, ...was }, groups: [] }, missing: [] };
+    const objectsOf = (id: string): string[] => { const x = plans.find((y) => y.id === id); return x === undefined ? [] : taskObjects(x, specs); };
+    /* what a scene does over time is not judged in a moment: laid as it stood when it was right, it counts as right */
+    const sure = new Set(needed.filter((id) => { const on = objectsOf(id); return on.length > 0 && on.every((o) => isBuilt.has(o) && (was?.[o] !== undefined || solved.has(o))); }));
+    try {
+      return layReady({
+        objects, written: written.objects, given: written.given, shared, needed, task: p.id, whole: !objectsOf(p.id).some((o) => isBuilt.has(o)),
+        built: (id) => (isBuilt.has(id) ? was?.[id] ?? solved.get(id) ?? written.objects[id] : undefined),
+        judge: (id, groups): TaskOn => {
+          const ps = partsBy.get(id) ?? [];
+          const worked = ps.filter((x) => x.lines.length > 0);
+          const j = judgeParts(ps, worldOf({ objects: b.objects, groups }));
+          const read = targetsRead(ps.flatMap((x) => x.lines), ps.flatMap((x) => x.targets.map((g) => g.id)));
+          return {
+            claim: claimOf(j.values(), read), holds: sure.has(id) || (worked.length > 0 && worked.every((x) => j.get(x.id)?.done === true)),
+            right: new Set([...j.values()].flatMap((x) => x.pieces.filter((q) => (q.verdict === 'right' || q.verdict === 'close') && read.has(q.target)).map((q) => addressKey(q.at, q.group))))
+          };
+        },
+        links: (mine, others, groups) => paleOf(worldOf({ objects: b.objects, groups }), mine, others).links
+      });
+    } finally { layShot(objects, before, written.objects); }
+  };
+  /** What a try left in this component goes: the next one begins without it. */
+  const forgetTry = (id: string) => {
+    for (const x of partsBy.get(id) ?? []) for (const m of [checked, memories, recorded, outcomes]) m.current.delete(x.id);
+    for (const m of [cache, progress, progressOf, stuckOf, quietDone]) m.current.delete(id);
+    helped.current.delete(id);
+    setShown(null);
+  };
+  const beginAgain = (id: string) => {
+    const p = plans.find((x) => x.id === id);
+    if (p === undefined || !given.state.done.has(id)) return;
+    const { shot, missing } = readyFor(p);
+    const now = Date.now();
+    const r: AgainRun = { task: id, since: now };
+    /* a level known only from before gets its line, so that nothing done now can make it look worse */
+    const freeze = repeatBegins(given.position, levelTask(p));
+    if (freeze.length > 0) (given.record?.write ?? given.write)(nextPosition(given.whole, given.position, { events: freeze, now, ...(ws.ref === undefined ? {} : { ref: ws.ref }) }));
+    store.writeState(scope, AGAIN_BENCH, againSign(r), { v: 2, sign: againSign(r), at: now, objects: shot.objects, groups: shot.groups });
+    forgetTry(id);
+    againFrom.current = changes;
+    setOver(null);
+    setAgain(r);
+    open.put('again', againText(r));
+    setRise(null);
+    const names = missing.flatMap((x) => { const q = plans.find((y) => y.id === x); return q === undefined ? [] : [titleOf(q)]; });
+    window.setTimeout(() => {
+      const b = benchRef.current;
+      if (b === null) return;
+      b.openPanel(null);
+      b.say(names.length === 0 ? t('bench.again.begun', { name: titleOf(p) }) : t('bench.again.missing', { list: names.join(', ') }));
+      if ((partsBy.get(id) ?? []).length === 0) openQuestions(p); else touch(id);
+      const ids = taskObjects(p, specs);
+      if (ids[0] !== undefined) b.lay(ids[0], 0);
+    }, 0);
+  };
+  const endAgain = useCallback(() => {
+    if (again === null) return;
+    forgetTry(again.task);
+    setAgain(null);
+    setOver(null);
+    open.put('again', '-');
+    benchRef.current?.openPanel(null);
+    setRise(null);
+  }, [again, open, setRise]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* -- the model of the task circle and the task panel -- */
   const goalsOf = (p: WsTaskPlan): TaskLineGoal[] => (partsBy.get(p.id) ?? []).flatMap((part) => {
     const was = partDone(part, p.id, ctx.state);
@@ -662,27 +845,32 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     return was ? g.map((x) => (x.verdict === 'right' ? x : { ...x, verdict: x.verdict ?? 'right' })) : g;
   });
   /* a workshop: only the solved tasks, to look at — no action */
-  const panelTasks: PanelTask[] = (workshop ? plans.filter((p) => ctx.state.done.has(p.id)) : plans).map((p) => {
+  const panelTasks: PanelTask[] = (given.workshop === true ? plans.filter((p) => given.state.done.has(p.id)) : plans).map((p) => {
     const st = stateOf(p.id);
     const k = p.task!;
     const goals = goalsOf(p);
     const works = worksOf(goals);
     const q = taskQuestions(p);
     const ps = partsBy.get(p.id) ?? [];
-    const here = ownTask === null ? !ownOnly(p) : ownTask === p.id;
+    const here = solo === null ? !ownOnly(p) : solo === p.id;
+    const standing = standings.get(p.id);
+    const repeats = run?.task === p.id;
     const canWork = st === 'open' && here;
     const more = <TaskContentTexts ctx={ctx} task={p} done={st === 'done'} />;
     return {
       id: p.id, title: titleOf(p), text: taskText(p, ctx.whole, ctx.state) || titleOf(p), state: st,
       ...(st === 'locked' ? { why: lockWhy(avail.get(p.id)) } : {}),
       ...(works.all > 0 && st === 'open' ? { progress: { ok: works.ok, all: works.all } } : {}),
+      ...(standing === undefined || standing.level === 0 ? {} : { level: standing.level }), ...(repeats ? { repeat: true } : {}),
+      ...(standing === undefined || standing.level === 0 || again !== null || given.mode === 'present' ? {} : { again: againSays(standing, Date.now(), t) }),
       ...(k.needs.length === 0 ? {} : { needs: k.needs }), goals, kind: t(`cogitaWorksheet.bench.kind.${sheetTaskKind(ws, p, specs)}`), ...(k.alone === true ? { alone: true } : {}),
       more,
-      actions: workshop ? {} : {
+      actions: workshop ? (given.record === undefined ? {} : { again: () => beginAgain(p.id) }) : {
         ...(canWork && (ps.length > 0 || taskObjects(p, specs).length > 0) ? { show: () => showTask(p) } : {}),
         ...(canWork && ps.length > 0 ? { check: () => { void doCheck(p); } } : {}),
         ...(st === 'open' && (q.asked.length > 0 || k.write === true || (ps.length === 0 && q.hands.length === 0)) ? { answer: () => openQuestions(p) } : {}),
-        ...(st === 'open' && ownOnly(p) && ownTask !== p.id ? { empty: () => startOwn(p.id) } : {})
+        ...(st === 'open' && ownOnly(p) && solo !== p.id && again === null ? { empty: () => startOwn(p.id) } : {}),
+        ...(st === 'done' && again === null && given.mode !== 'present' ? { again: () => beginAgain(p.id) } : {})
       }
     };
   });
@@ -697,15 +885,17 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     ...(hasResult ? [material({ kind: 'result' }, 'result', t('cogitaWorksheet.bench.result'), 'trophy')] : [])
   ];
   const model: TaskPanelModel = {
-    tasks: panelTasks, brief: briefText(ws), materials, leave,
-    own: ownPlan === null ? null : { title: titleOf(ownPlan), back: backShared }
+    tasks: panelTasks, brief: briefText(ws), materials, leave, ...(lab === 0 ? {} : { lab }),
+    own: soloPlan === null ? null : again !== null
+      ? { title: titleOf(soloPlan), back: endAgain, again: true, ...(given.workshop === true ? { workshop: true } : {}) }
+      : { title: titleOf(soloPlan), back: backShared }
   };
 
   /* -- the first opening: the task panel with the brief on top; a direct link: that task unfolded -- */
   const introSeen = useCallback(() => { if (open.get('intro') === null) open.put('intro', 'seen'); }, [open]);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    const key = workshop ? null : asked ?? (open.get('intro') === null ? '' : null);
+    const key = given.workshop === true || again !== null ? null : asked ?? (open.get('intro') === null ? '' : null);
     if (key === null || opened.current === key) return;
     opened.current = key;
     introSeen();
@@ -730,14 +920,17 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   }), [ctx, plans, stateOf, lockWhy, avail]); // eslint-disable-line react-hooks/exhaustive-deps
   riseCtx.current = benchCtx;
 
-  /** What stands on the sign of a finished task: what can be done now; everything done: where it goes on. */
+  /** What stands on the sign of a finished task: how it was done, what can be done now; everything done: where it goes on. */
   const afterOf = (task: WsTaskPlan | null): DoneNext | null => {
     if (task === null || !ctx.state.done.has(task.id)) return null;
-    const at = (id: string | null) => benchRef.current?.openPanel({ kind: 'tasks', ...(id === null ? {} : { unfold: id }) });
-    const rest = plans.filter((x) => x.id !== task.id && !ctx.state.done.has(x.id));
+    const at = (id: string | null) => { if (again !== null) endAgain(); benchRef.current?.openPanel({ kind: 'tasks', ...(id === null ? {} : { unfold: id }) }); };
+    const rest = plans.filter((x) => x.id !== task.id && !given.state.done.has(x.id));
     const open3 = rest.filter((x) => stateOf(x.id) === 'open');
+    const tried = trySays({ standing: standings.get(task.id) ?? null, end: over?.run.task === task.id ? over.end : null, now: Date.now(), t });
     return {
-      name: titleOf(task), later: rest.length - open3.length, list: () => at(null),
+      name: titleOf(task), later: rest.length - open3.length, list: () => at(null), ...(tried === null ? {} : { tried }), ...(lab === 0 ? {} : { lab }),
+      ...(over === null ? {} : { back: { workshop: given.workshop === true, run: endAgain } }),
+      ...(given.mode === 'present' || (over === null && again !== null) ? {} : { again: () => beginAgain(task.id) }),
       open: open3.map((x) => ({ id: x.id, title: titleOf(x), go: () => at(x.id) })),
       onward: leave !== null ? { kind: 'leave', run: leave } : hasResult ? { kind: 'result', run: () => setRise({ kind: 'result' }) } : { kind: 'close', run: () => { benchRef.current?.openPanel(null); setRise(null); } }
     };
@@ -745,13 +938,14 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
 
   function renderRise(r: Rise, onClose: () => void, task: WsTaskPlan | null = risePlan ?? helpTask): ReactNode {
     return (
-      <SheetRise rise={r} ctx={riseCtx.current} task={task} onClose={onClose}
-        onAnswer={onAnswer} written={task === null ? '' : ctx.state.texts.get(writeKey(task.id))?.text ?? ''} onWrite={onWrite} onRead={onRead} after={afterOf(task)}
+      <SheetRise rise={r} ctx={RUN_RISES.has(r.kind) ? riseCtx.current : { ...riseCtx.current, position: real.position, state: real.state }} task={task} onClose={onClose}
+        onAnswer={onAnswer} written={task === null ? '' : ctx.state.texts.get(writeKey(task.id))?.text ?? ''} was={run === null || task === null ? '' : real.state.texts.get(writeKey(task.id))?.text ?? ''} onWrite={onWrite} onRead={onRead} after={afterOf(task)}
         message={null} cards={[]} stuck={false} next={null} steps={steps} hintsShown={hintsShown} ways={ways} solution={solution} onStep={onStep} onHint={onHint}
         notes={notes} onNote={addNote} requires={requires} leave={leave} />
     );
   }
-  const closeRise = useCallback(() => setRiseNow(null), []);
+  /* the sign of a repeat closed: its bench goes, the one before stands there again */
+  const closeRise = useCallback(() => { setRiseNow(null); if (over !== null) endAgain(); }, [over, endAgain]);
   const benchRise: BenchRise | null = rise === null ? null : {
     key: `${rise.rise.kind}:${rise.task ?? ''}:${rise.n}`,
     node: renderRise(rise.rise, () => { benchRef.current?.openPanel(null); }, risePlan ?? helpTask),
@@ -763,12 +957,13 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
 
   return (
     <CalcScope level="lab" calculator={ws.calculator} strip={`lab:${ws.id}`}>
-      <div className="wsb" data-wsb={ws.id} data-wsb-task={helpTask?.id ?? ''} data-wsb-open={judgedIds.join(',')} data-wsb-own={ownTask ?? ''} data-wsb-sign={benchSign}
-        data-wsb-objects={made.length} data-wsb-rise-kind={rise?.rise.kind ?? ''} data-wsb-done={[...ctx.state.done].join(',')} data-wsb-judge-ms={judgeMs}
+      <div className="wsb" data-wsb={ws.id} data-wsb-task={helpTask?.id ?? ''} data-wsb-open={judgedIds.join(',')} data-wsb-own={solo ?? ''} data-wsb-again={again === null ? undefined : over === null ? 'run' : 'over'} data-wsb-sign={benchSign}
+        data-wsb-objects={made.length} data-wsb-rise-kind={rise?.rise.kind ?? ''} data-wsb-done={[...given.state.done].join(',')} data-wsb-lab={lab === 0 ? undefined : lab} data-wsb-judge-ms={judgeMs}
         data-wsb-pale={pale === undefined ? '' : pale.groups.join(',')} data-wsb-workshop={workshop || undefined}>
         {bar}
         <div className="wsb-bench">
-          <Workbench bench={bench} tasks={model} label={workshop ? t('cogitaWorksheet.bench.workshop', { name: ws.name }) : ws.name} rise={benchRise} calmAction={onHelp}
+          {/* a repeat is seen anew: where the text was touched last would show its answer */}
+          <Workbench key={again === null ? '' : again.since} bench={bench} tasks={model} label={workshop ? t('cogitaWorksheet.bench.workshop', { name: ws.name }) : ws.name} rise={benchRise} calmAction={onHelp}
             {...(workshop ? { calm: t('cogitaWorksheet.bench.workshopCalm') } : {})} bare={inWorld || trail.length > 0}
             calc={helpTask === null ? null : <CalcButton {...(calcOwn === undefined ? {} : { own: calcOwn })} asks={false} name={titleOf(helpTask)} qkey={`${ws.id}#${helpTask.id}`} />}
             calcOpen={calcOpen} />

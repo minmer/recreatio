@@ -422,7 +422,8 @@ export function entityOf(entry: LibEntry): Entity | null {
     /* 2026-10-23 — ein Eintrag ohne Arten war ein „Wiedza"; den Rodzaj gibt es nicht mehr (er steht unter „Stare wpisy"). */
     return { id: entry.id, kinds: kinds.length === 0 ? [LEGACY_KNOWLEDGE] : kinds, data: fieldData(entry.data) };
   }
-  if (LIBRARY_KIND_IDS.has(entry.kind)) {
+  /* 2026-12-26 — a record of what was done (an import, a cut: `worlds/cut/plan.ts`) is no knowledge: not listed, not exported. */
+  if (LIBRARY_KIND_IDS.has(entry.kind) && entry.kind !== 'importlog') {
     /* 2026-10-23 (Schritt 5) — ein Text trägt seinen Rodzaj tekstu als zweite Art (`textTypeKind`). */
     const type = entry.kind === 'text' && typeof entry.data.textType === 'string' && entry.data.textType !== '' ? [entry.data.textType] : [];
     const more = strings(entry.data._kinds).filter((k) => k !== entry.kind && !type.includes(k));

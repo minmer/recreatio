@@ -6,10 +6,14 @@
 
 import { useT } from '../core/i18n';
 import type { Graph, GraphNode } from './graph';
+import { NotesEditor } from './lesson/NotesEditor';
 import { countedGraph, isPredict, PLAY_MODES, readUse, skipExitOf, stepEntryOf, stepUse, STEP_USES, type StepUse } from './modes';
 import type { CogitaLibrary } from './store';
 
-export function ModeEditor({ graph, start, lib, writes, onChange }: { graph: Graph; start: string | null; lib: CogitaLibrary; writes: boolean; onChange: (g: Graph) => void }) {
+/** 2026-12-26 — dazu die Notizen für die Lehrkraft je Schritt und für die ganze Stunde (`whole`, `lesson/NotesEditor.tsx`). */
+export function ModeEditor({ graph, start, lib, writes, onChange, whole, onWhole }: {
+  graph: Graph; start: string | null; lib: CogitaLibrary; writes: boolean; onChange: (g: Graph) => void; whole?: unknown; onWhole?: (next: unknown) => void;
+}) {
   const t = useT();
   const steps = graph.nodes.filter((n) => skipExitOf(n) !== null);
   if (steps.length === 0) return null;
@@ -26,6 +30,8 @@ export function ModeEditor({ graph, start, lib, writes, onChange }: { graph: Gra
   /* Was jeder Modus davon zählt (ohne Vorhersagen — sie zählen nie). */
   const left = PLAY_MODES.map((m) => ({ mode: m, n: countedGraph(graph, start, { mode: m, useOf }).graph.nodes.filter((n) => skipExitOf(n) !== null).length }));
   return (
+    <>
+    <NotesEditor graph={graph} steps={graph.nodes.filter((n) => skipExitOf(n) !== null || n.type === 'choice' || n.type === 'chapters')} nameOf={nameOf} writes={writes} onChange={onChange} whole={whole} onWhole={onWhole} />
     <details className="cg-adaptive" data-mode-editor={steps.length}>
       <summary>{t('cogitaEditFlow.modes.title')} {marked > 0 ? t('cogitaEditFlow.modes.count', { count: marked }) : ''}</summary>
       <p className="cg-muted">{t('cogitaEditFlow.modes.hint')}</p>
@@ -61,5 +67,6 @@ export function ModeEditor({ graph, start, lib, writes, onChange }: { graph: Gra
         })}
       </ul>
     </details>
+    </>
   );
 }

@@ -6,7 +6,7 @@
   "editKind": "{title} — {field}: {after}",
   "editField": "{title} — {field}: {before} → {after}",
   "editsHead": "Zmiany w istniejących elementach ({count}):",
-  "editsUnticked": "W aplikacji zmiany w istniejących elementach ({count}) są na początku odznaczone — właściciel przyjmuje je pojedynczo albo przez „Przyjmij wszystkie”. To sprawdzenie zakłada, że wszystkie są przyjęte.",
+  "editsUnticked": "W aplikacji właściciel widzi zmiany w istniejących elementach ({count}) obok siebie, stare i nowe: zwykłe są włączone, a te, które coś zabierają (usunięcie, krótsza lista, inna poprawna odpowiedź, inne wymaganie), czekają na jego decyzję. To sprawdzenie zakłada, że wszystkie są przyjęte.",
   "againstEmptyBase": "Sprawdzone względem pustej bazy wiedzy (nie podano bazy): odwołania do wpisów, które już istnieją, nie są sprawdzane.",
   "againstBase": "Sprawdzone względem bazy wiedzy „{name}” tak, jak pokazuje ją odpis dla AI: {entries} wpisów, {kinds} rodzajów wpisów, {docs} innych elementów (widoki, szablony, przebiegi …).",
   "idsLost": "{count} elementów bazy nie udało się odtworzyć z ich identyfikatorami do tego sprawdzenia — zmiana w nich po identyfikatorze może tu wyglądać jak nowy element.",

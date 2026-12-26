@@ -128,7 +128,7 @@
   },
   "rewards": {
     "label": "Punkty i seria",
-    "use": "Punkty, seria dni nauki, cel dnia, poziom i odznaki osoby, która się tu uczy — na żywo: każda odpowiedź w module nauki na tej stronie od razu dodaje punkty („+10”), zapala płomień serii, wypełnia cel dnia. Zasady (ile punktów za co, cel, poziomy, odznaki) to „Nagrody” w bazie wiedzy (Nauka → Nagrody) — każda strona wybiera swoje.",
+    "use": "Punkty, seria dni nauki, cel dnia, poziom i odznaki osoby, która się tu uczy — na żywo: każda odpowiedź w module nauki na tej stronie od razu dodaje punkty („+10”), zapala płomień serii, wypełnia cel dnia. Zasady (ile punktów za co, cel, poziomy, odznaki) to „Nagrody” w bazie wiedzy (Ustawienia → Nagrody) — każda strona wybiera swoje.",
     "exTitle": "Twoje punkty",
     "titleHint": "np. Twoje punkty",
     "bitPoints": "Punkty",

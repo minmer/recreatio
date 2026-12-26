@@ -7,6 +7,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { Me } from '../core/me';
+import type { OpenLibrary } from '../library/library';
 import { t, useT } from '../core/i18n';
 import { Icon } from '../ui/icons';
 import type { LibraryStore } from '../library/libraryStore';
@@ -47,6 +48,8 @@ export interface CogitaCtx {
   readonly seat?: string;
   readonly me: Me | null;
   readonly who: Who | null;
+  /** 2026-12-26 — the base as this account's list has it (only in the workspace): what keeps the world on this device needs it. */
+  readonly base?: OpenLibrary;
   /** 2026-10-30 — wer hier lernt (das eigene Konto): seine Kenntnis sehen Widoki mit „Filtr znajomości" und Spalten der Kenntnis. */
   readonly learner?: Learner | null;
   /** 2026-11-05 — solange dessen Fortschritte laden: wie weit (der Krajobraz zeigt einen Kreis und wartet). */
@@ -363,7 +366,7 @@ export function MediaView({ media }: { media: MediaRef }) {
   const t = useT();
   const ctx = useContext(CogitaContext);
   /* 0110 — die Datei liegt dort, woher ihr Eintrag kommt, unter dem Schlüssel jenes Bereichs. */
-  const owner = media.library ?? ctx?.lib.libraryId ?? '';
+  const owner = ctx?.lib.fileOwner(media) ?? media.library ?? '';
   const have = fileReady(owner, media);
   const got = useAsync(ctx === null || have !== undefined ? null : () => {
     const area = ctx.lib.areaOf(owner) ?? ctx.lib.areaId;

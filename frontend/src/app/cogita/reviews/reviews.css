@@ -1,0 +1,20 @@
+/* 2026-12-26 — the page "Reviews" of a world (ReviewsPage.tsx) and the regions in "My progress" (RegionLines.tsx): rows, one tap each. */
+.cg-rev-none { margin: 0; color: var(--wk-muted); }
+.cg-rev-part { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-rev-h { margin: 0; font-size: var(--wk-text-md); }
+.cg-rev-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.cg-rev-row { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); min-width: 0; padding: var(--wk-space-2) var(--wk-space-3); border-top: 1px solid var(--wk-line); }
+.cg-rev-row:first-child { border-top: 0; }
+.cg-rev-text { display: grid; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cg-rev-go, .cg-reviews .wk-link-btn { flex: none; min-height: 44px; }
+/* One region: its name, one line in three parts, the three numbers — the whole row is the way to it on the map. */
+.cg-known-row { border-top: 1px solid var(--wk-line); }
+.cg-known-row:first-child { border-top: 0; }
+.cg-known-go { display: grid; gap: var(--wk-space-1); min-height: 44px; padding: var(--wk-space-3); color: var(--wk-ink); text-decoration: none; }
+.cg-known-go:hover { background: var(--wk-sunk); }
+.cg-known-name { min-width: 0; overflow-wrap: anywhere; }
+.cg-known-says { font-size: var(--wk-text-sm); }
+.cg-known-bar { display: block; width: 100%; height: var(--wk-space-2); border-radius: var(--wk-radius-pill); overflow: hidden; }
+.cg-known-bar .is-unknown { fill: var(--wk-line); }
+.cg-known-bar .is-due { fill: var(--wk-warn); }
+.cg-known-bar .is-firm { fill: var(--wk-ok); }

@@ -52,7 +52,7 @@
     "untypeable": "this field cannot be typed"
   },
   "plan": {
-    "cycle": "The form has a loop — fix it in Schemes (Ways of adding).",
+    "cycle": "The form has a loop — fix it under “Set up” (Ways of adding).",
     "unpicked": "Choose at the start: {list}.",
     "noKind": "“{node}”: this kind no longer exists.",
     "missing": "missing: {what}",

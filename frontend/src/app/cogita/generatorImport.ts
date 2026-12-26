@@ -9,6 +9,8 @@ import { rngOf } from './cardBasics';
 import { drawInstance, readParamsSpec, RESERVED_NAMES, shownNames, specErrors, type GenWorld, type ParamsSpec } from './generator';
 import { readGraph } from './graph';
 import type { DocKind } from './kinds';
+import { isPredict, readUse, stepEntryOf } from './modes';
+import { choicesOf, noneRight } from './questionTypes';
 import type { Entity, KindDef, Lookup } from './schema';
 import type { CogitaLibrary } from './store';
 
@@ -73,9 +75,25 @@ function probe(spec: ParamsSpec, world: GenWorld, salt: string): { failed: numbe
   return { failed, why };
 }
 
-/** DIE WARNUNGEN der Generatoren eines geplanten Imports — leer: alles gut (oder keine Generatoren). */
+/**
+ * 2026-12-26 — „KILKA Z KILKU" OHNE RICHTIGE: fehlt "correct", gibt die Frage keine Karte — und das war still. Ist keine der Möglichkeiten
+ * richtig, sagt es die leere Liste (`noneRight`). Nicht gemeint: Fragen für eine Abstimmung (`use: lesson`, eine Vorhersage im Ablauf)
+ * und gebundene Fragen (`scope`: was für sie gilt, prüft `layers/layerChecks.ts`).
+ */
+function openMany(plan: PlanPart): string[] {
+  const predicted = new Set(plan.docs.flatMap((d) => (d.kind === 'flow' ? readGraph(d.data.graph).nodes.filter(isPredict).map(stepEntryOf) : [])));
+  return plan.entities.flatMap((e) => {
+    const d = e.data;
+    if (!e.kinds.includes('question') || d.form !== 'many' || d.scope !== undefined || readUse(d.use) === 'lesson' || predicted.has(e.id)) return [];
+    const { options, correct } = choicesOf(d);
+    if (options.length < 2 || correct.length > 0 || noneRight(d)) return [];
+    return [t('cogitaData.questionProblem.manyOpen', { name: t('cogitaData.generator.question', { name: clip(typeof d.prompt === 'string' ? d.prompt : e.id, 60) }) })];
+  });
+}
+
+/** DIE WARNUNGEN der Generatoren eines geplanten Imports (und Fragen „kilka z kilku" ohne Antwort) — leer: alles gut. */
 export function generatorImportWarnings(lib: CogitaLibrary, plan: PlanPart): string[] {
-  const out: string[] = [];
+  const out: string[] = openMany(plan);
   let world: GenWorld | null = null;
   const worldNow = (): GenWorld => (world ??= plannedWorld(lib, plan));
   for (const e of plan.entities) {

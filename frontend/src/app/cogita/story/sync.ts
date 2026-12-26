@@ -1,7 +1,7 @@
 /**
  * 2026-12-13 — TEXT UND TON IM GLEICHSCHRITT (documentation/cogita-stories/SPEC.md §3, DESIGN.md §2.4): die Zeitspannen einer Folie
  * ("sync": [{ "t": [0.0, 2.4], "text": "…" }, …]) oder einer WebVTT-Datei ("syncFile") — gelesen, geprüft und dem Text der Folie
- * zugeordnet. Rein und OHNE Importe (auch `layers/layers.ts` liest hierüber die Spannen eines Odcinek, ohne Kreis).
+ * zugeordnet. Rein und ohne Importe (nur die Form eines Orts, `library/placeLink.ts`, selbst ohne Importe; auch `layers/layers.ts` liest hierüber die Spannen eines Odcinek, ohne Kreis).
  * <code>
  *   readSync     duldsam: eine Spanne ohne gültige Zeiten oder ohne Text fällt weg; Zeiten als Sekunden oder "m:ss.mmm" / "h:mm:ss.mmm"
  *   parseVtt     WEBVTT-Kopf, Hinweise (NOTE/STYLE/REGION) übersprungen, Kennungen erlaubt, Tags (<v Jan>, <b>, <00:01.000>) entfernt
@@ -10,6 +10,8 @@
  *   syncIssues   Reihenfolge (jede beginnt nicht vor der vorigen, endet nicht vor ihrem Anfang) und das Ende des Mediums
  * </code>
  */
+
+import { maskPlaces } from '../../library/placeLink';
 
 /** Eine Zeitspanne der Aufnahme und der Text, der in ihr gesprochen wird (ein Satz oder ein Wort). */
 export interface SyncSpan {
@@ -140,12 +142,12 @@ export interface SyncMatching {
 
 const WORDISH = /[\p{L}\p{N}]/u;
 
-/** Nur Buchstaben und Ziffern, klein — und zu jedem Zeichen die Stelle im Original. */
+/** Nur Buchstaben und Ziffern, klein — und zu jedem Zeichen die Stelle im Original. 2026-12-26: von `[[Kock|map:…]]` zählt nur das Wort. */
 function folded(text: string): { s: string; at: number[] } {
   let s = '';
   const at: number[] = [];
   let i = 0;
-  for (const ch of text) {
+  for (const ch of maskPlaces(text)) {
     if (WORDISH.test(ch)) {
       const low = ch.toLowerCase();
       for (let k = 0; k < low.length; k += 1) at.push(i);

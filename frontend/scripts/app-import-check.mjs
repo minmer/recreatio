@@ -15,6 +15,8 @@
  * Löschungen beim Namen und abwählbar, Verweise darauf herausgenommen oder blockiert, Anlegen und Löschen in einem Zapis,
  * die Geschichte der Lernenden bleibt heil, eine Datei von ~4 MB. 2026-12-25 (package 2) — §10: a whole world over the old one
  * keeps what texts point at unless ticked, names the Scriptoria it did not look at, and counts again when one opens.
+ * 2026-12-26 (COGITA-ORDER C) — „Przyjmij wszystkie" is gone: a plain change is on, what deletes or turns something waits (`Decisions.open`);
+ * `decide(null)` leaves out what waits. The page itself: `app-import-page-check.mjs`.
  *
  *   node scripts/app-import-check.mjs
  */
@@ -289,7 +291,7 @@ const countSaves = (lib) => { let n = 0; const was = lib.store.saveAll.bind(lib.
   const { s, d } = decideAll(lib, doc);
   check('change by id without kinds: the plan keeps the entry\'s kinds', s.plan().entities.map((e) => e.kinds.length), [1, 1, 1]);
   check('change by id: the preview lists exactly the named fields as changes', s.changes().map((c) => `${c.title}:${c.field}`).sort(), ['Etap 1:nr', 'Etap drugi:nazwa', 'Szczegół 3:wymaga']);
-  check('change by id: changes to what exists start unticked (as every change)', A.defaultDecisions(s.changes()).accepted.size, 0);
+  check('change by id: the corrected name is on; what comes before and the deleted value wait for a choice', (({ accepted, open }) => [accepted.size, open.size])(A.defaultDecisions(s.changes())), [1, 2]);
   await A.applyImport(lib, d.plan, () => undefined);
   const two = lib.entity(e2);
   check('change by id: the named field changes, the others stay (nr, wymaga)', [two.data.nazwa, two.data.nr, two.data.wymaga], ['Etap drugi', 2, [e1]]);
@@ -303,14 +305,14 @@ const countSaves = (lib) => { let n = 0; const was = lib.store.saveAll.bind(lib.
   const doc = entitiesDoc([{ ref: d2, remove: true }]);
   const s = A.importSession(lib, doc);
   const gone = s.changes().filter((c) => c.remove === true);
-  check('delete: the preview lists the deletion by name, with what points at it', gone.map((c) => [c.title, c.afterText]), [['Szczegół 2', 'nic na niego nie wskazuje']]);
+  check('delete: the preview lists the deletion by name, with what points at it', gone.map((c) => [c.title, c.afterText]), [['Szczegół 2', 'Nic na niego nie wskazuje.']]);
   check('delete: the summary names it', A.changeSummary(s.changes()).some((l) => l.startsWith('Do usunięcia: 1')), true);
-  check('delete: proposed ticked (the document asks for it)', A.defaultDecisions(s.changes()).accepted.has(`x:${d2}`), true);
+  check('delete: neither on nor off — it waits for a choice (2026-12-26)', (({ accepted, open }) => [accepted.has(`x:${d2}`), open.has(`x:${d2}`)])(A.defaultDecisions(s.changes())), [false, true]);
   const off = s.decide({ accepted: new Set(), edited: new Map() });
   const before = lib.store.all().length;
   await A.applyImport(lib, off.plan, () => undefined);
   check('delete unticked: nothing is deleted', [lib.entity(d2) !== undefined, lib.store.all().length], [true, before]);
-  const on = s.decide(null);
+  const on = s.decide(acceptAll(s.changes()));
   const res = await A.applyImport(lib, on.plan, () => undefined);
   check('delete ticked: the entry is gone and the save says so', [lib.entity(d2), /usunięte: 1/.test(res.lines[0])], [undefined, true]);
   check('… by the store\'s delete of the same save', lib.store.lastRemoved, [d2]);
@@ -468,7 +470,7 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   check('whole world: kinds, settings and feedback are never removals', [plan.removals.some((r) => r.id === feedback.id || r.id === lib.settingsEntry().id), plan.kinds.length], [false, 1]);
   check('whole world: the doc kinds it deletes are the course\'s (no settings, no feedback, no kinds)', ['settings', 'feedback', 'kind', 'worldmap'].some((k) => A.WHOLE_WORLD_DOCS.includes(k)), false);
   const { s, d } = decideAll(lib, doc);
-  check('whole world: removals start ticked and nothing blocks', [A.defaultDecisions(s.changes()).accepted.has(`x:${e3}`), d.blocked], [true, []]);
+  check('whole world: removals wait for a choice, and nothing blocks', [A.defaultDecisions(s.changes()).open.has(`x:${e3}`), d.blocked], [true, []]);
   /* 2026-12-10 — eine Uwaga zu einem Eintrag, den "wholeWorld" löscht, im selben Dokument erledigt: die Vorschau blockiert nicht (wie check_import). */
   const fbOnGone = await lib.saveDoc('feedback', { target: { kind: 'question', entity: e3, label: 'Etap 3' }, category: 'wrong', text: 'Źle.', at: '2026-12-09T10:00:00Z', state: 'open' });
   const withDone = decideAll(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW], feedback: [{ id: fbOnGone.id, state: 'done', note: 'Usunięte.' }] }));
@@ -560,7 +562,7 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   const s = A.importSession(lib, doc);
   const mine = s.changes().filter((c) => c.targetId === fb1);
   check('feedback: the resolution is listed (state, note, when) and accepted by default, titled by its category and target', [mine.map((c) => c.field).sort(), mine.every((c) => c.resolves === true), mine.every((c) => A.defaultDecisions(s.changes()).accepted.has(c.id)), mine[0]?.title.includes('Etap 1')], [['doneAt', 'note', 'state'], true, true, true]);
-  /* Die Änderung am Eintrag beginnt abgewählt (wie immer) — hier angenommen, um denselben Zapis zu zeigen. */
+  /* Alles angenommen, um denselben Zapis zu zeigen. */
   const d = s.decide(acceptAll(s.changes()));
   check('feedback: nothing blocks', d.blocked, []);
   const saves = countSaves(lib);
@@ -590,7 +592,7 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   const [d1, d2, d3] = detailIds(lib);
   const doc = courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: STAGES.slice(0, 2), views: [VIEW] });
   const before = A.importSession(lib, doc);
-  check('without texts (the service): every removal ticked, no counts — as before', [before.changes().filter((c) => c.remove).every((c) => c.texts === undefined && c.kept === undefined), A.defaultDecisions(before.changes()).accepted.has(`x:${e3}`)], [true, true]);
+  check('without texts (the service): no counts, nothing kept; every removal waits for a choice', [before.changes().filter((c) => c.remove).every((c) => c.texts === undefined && c.kept === undefined), A.defaultDecisions(before.changes()).open.has(`x:${e3}`)], [true, true]);
 
   /* Two Scriptoria this account reads: one open in this tab (a text about Etap 3, a delivery about Etap 3 and Szczegół 1), one not. */
   await A.openLibraries({}, [{ libraryId: 'skr-otwarte', areaId: 'skr-a', kind: 'writing', epoch: 1, nameSealed: '', writes: true }, { libraryId: 'skr-zamkniete', areaId: 'skr-b', kind: 'writing', epoch: 1, nameSealed: '', writes: false }]);
@@ -611,34 +613,40 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   check('Etap 3: 2 texts (one itself, one through its delivery), kept; Szczegół 1: 1, kept; Szczegół 2: none', [row(e3).texts, row(e3).kept, row(d1).texts, row(d1).kept, row(d2).texts, row(d2).kept], [2, true, 1, true, undefined, undefined]);
   truth('… the row says it in words', row(e3).afterText === '2 teksty wskazują tutaj' && row(d1).afterText === '1 tekst wskazuje tutaj', [row(e3).afterText, row(d1).afterText]);
   const def = A.defaultDecisions(s.changes());
-  check('defaults: what texts point at starts unticked, the rest ticked', [def.accepted.has(`x:${e3}`), def.accepted.has(`x:${d1}`), def.accepted.has(`x:${d2}`), def.accepted.has(`x:${d3}`)], [false, false, true, true]);
+  check('defaults: what texts point at is off, the rest waits for a choice; nothing is deleted by itself', [[e3, d1, d2, d3].map((id) => def.open.has(`x:${id}`)), [e3, d1, d2, d3].some((id) => def.accepted.has(`x:${id}`))], [[false, false, true, true], false]);
   truth('the summary says how many stay', A.changeSummary(s.changes()).some((l) => l.startsWith('2 z nich zostają')), A.changeSummary(s.changes()));
-  const proposed = s.decide(null);
-  check('decided as proposed: they are not removed, nothing blocks', [removalIds(proposed.plan), proposed.blocked], [[d2, d3].sort(), []]);
-  const mine = { ...def, accepted: new Set([...def.accepted, `x:${e3}`]), chosen: new Set([`x:${e3}`]) };
-  check('ticked by hand: it is removed after all', removalIds(s.decide(mine).plan), [e3, d2, d3].sort());
+  /* The owner chooses "Delete" for the group that waits: what texts point at is no part of it. */
+  const all = { accepted: new Set([...def.accepted, ...def.open]), edited: new Map(), chosen: new Set(def.open) };
+  const proposed = s.decide(all);
+  check('the waiting ones deleted: what texts point at is not removed, nothing blocks', [removalIds(proposed.plan), proposed.blocked], [[d2, d3].sort(), []]);
+  const mine = { ...def, accepted: new Set([...def.accepted, `x:${e3}`, `x:${d3}`]), chosen: new Set([`x:${e3}`, `x:${d3}`]) };
+  check('chosen by hand: it is removed after all; what nobody decided stays', removalIds(s.decide(mine).plan), [e3, d3].sort());
 
-  /* The closed Scriptorium opens (its store comes): counted again — Szczegół 2 now has a text and unticks by itself; Etap 3 stays as chosen. */
+  /* The closed Scriptorium opens (its store comes): counted again — Szczegół 2 now has a text and no longer waits; Etap 3 stays as chosen. */
   const closed = A.storeOf({}, { libraryId: 'skr-zamkniete', areaId: 'skr-b' });
   closed.loaded = true;
   put(closed, 'tx-3', 'text', { title: 'Tekst z drugiego skryptorium', about: [d2] });
   closed.changed();
   check('… opened: nothing is missing any more', A.importTexts().missing, []);
   const again = A.settled(s.changes(), mine);
-  check('… counted again: Szczegół 2 unticked by itself, Etap 3 still ticked by hand', [row(d2).texts, again.accepted.has(`x:${d2}`), again.accepted.has(`x:${e3}`), removalIds(s.decide(mine).plan)], [1, false, true, [e3, d3].sort()]);
+  check('… counted again: Szczegół 2 is kept and waits no longer, Etap 3 still as chosen by hand', [row(d2).texts, again.accepted.has(`x:${d2}`), again.open.has(`x:${d2}`), again.accepted.has(`x:${e3}`), removalIds(s.decide(mine).plan)], [1, false, false, true, [e3, d3].sort()]);
   check('… decisions without `chosen` (the service, „accept all") are taken as they are', A.settled(s.changes(), acceptAll(s.changes())).accepted.has(`x:${d2}`), true);
 
-  /* An explicit "remove": true asks by name: ticked, with its count. */
+  /* An explicit "remove": true asks by name: it waits for a choice, with its count. */
   const explicit = A.importSession(lib, courseDoc({ kinds: [TEMAT], entities: [{ ref: DETAILS[0].ref, remove: true }] }), undefined, A.importTexts);
   const ex = explicit.changes().find((c) => c.id === `x:${d1}`);
-  check('an explicit removal: its count, but ticked (the file asks for it by name)', [ex.texts, ex.kept, A.defaultDecisions(explicit.changes()).accepted.has(ex.id)], [1, undefined, true]);
+  check('an explicit removal: its count, and it waits for a choice (the file asks for it by name)', [ex.texts, ex.kept, A.defaultDecisions(explicit.changes()).open.has(ex.id)], [1, undefined, true]);
   /* What the FILE points at is the other reason: no removal row at all (wholeWorldKept), texts or not. */
   const pointed = A.importSession(lib, courseDoc({ wholeWorld: true, kinds: [TEMAT], entities: [...STAGES.slice(0, 2), { ref: '@kurs/temat/nowy-2', kinds: ['@kurs/temat'], data: { nazwa: 'Nowy', wymaga: ['@kurs/temat/etap-3'] } }], views: [VIEW] }), undefined, A.importTexts);
   check('what the file points at has no row (its own warning); what only texts point at has an unticked row', [pointed.changes().some((c) => c.id === `x:${e3}`), pointed.plan().warnings.some((w) => w.includes('Etap 3')), pointed.changes().find((c) => c.id === `x:${d1}`).kept], [false, true, true]);
 
   /* Saved as proposed: the towers texts point at are still there. */
   await A.applyImport(lib, A.importSession(lib, doc, undefined, A.importTexts).decide(null).plan, () => undefined);
-  check('saved as proposed: Etap 3, Szczegół 1 and 2 stay (texts point at them), Szczegół 3 is gone', [lib.entity(e3) !== undefined, lib.entity(d1) !== undefined, lib.entity(d2) !== undefined, lib.entity(d3)], [true, true, true, undefined]);
+  check('saved with nothing decided: nothing is deleted', [e3, d1, d2, d3].every((id) => lib.entity(id) !== undefined), true);
+  const last = A.importSession(lib, doc, undefined, A.importTexts);
+  const waits = A.defaultDecisions(last.changes());
+  await A.applyImport(lib, last.decide({ accepted: new Set([...waits.accepted, ...waits.open]), edited: new Map(), chosen: new Set(waits.open) }).plan, () => undefined);
+  check('saved with "delete" for what waits: Etap 3, Szczegół 1 and 2 stay (texts point at them), Szczegół 3 is gone', [lib.entity(e3) !== undefined, lib.entity(d1) !== undefined, lib.entity(d2) !== undefined, lib.entity(d3)], [true, true, true, undefined]);
 
   /* A measure: 700 long texts (about 6 000 characters each), a world of 300 towers replaced by an empty one. */
   const big = await A.memoryBase(courseDoc({ kinds: [TEMAT], entities: Array.from({ length: 300 }, (_, i) => ({ ref: `@kurs/duzy/w-${i}`, kinds: ['@kurs/temat'], data: { nazwa: `Wieża ${i}` } })) }), { libraryId: 'kurs-duzy', areaId: 'kurs-obszar' });
@@ -656,6 +664,38 @@ const removalIds = (plan) => (plan.removals ?? []).map((r) => r.id).sort();
   const countedMs = performance.now() - t0;
   check('700 texts over 300 removals: every tower some text points at is counted and kept', [plainChanges.length, counted.filter((c) => c.kept === true).length], [300, 300]);
   console.log(`info 700 long texts, 300 removals: review without texts ${plainMs.toFixed(0)} ms, with the count ${countedMs.toFixed(0)} ms (the first count builds the index)`);
+}
+
+/* ===================================================================================================================
+ * „Nichts davon" (2026-12-26): `"correct": []` bei „many" übersteht Import, Ausfuhr und den zweiten Import; ohne `correct`
+ * bleibt die Frage unfertig, und eine Korrektur von der einen zur anderen Form ist eine Änderung, die man sieht
+ * =================================================================================================================== */
+{
+  const lib = await freshBase();
+  const options = ['Pierwsze', 'Drugie', 'Trzecie'];
+  const question = (name, extra) => ({ ref: `@kurs/pytanie/${name}`, kinds: ['question'], data: { about: ['@kurs/temat/etap-1'], form: 'many', prompt: `Pytanie ${name}`, options, ...extra } });
+  const doc = { format: 'recreatio.cogita.course', version: 1, name: 'Kurs', entities: [question('zadna', { correct: [] }), question('bez', {}), question('dwie', { correct: [0, 2] })] };
+  const run = async (what) => {
+    const session = A.importSession(lib, again(what));
+    const changes = session.changes();
+    const decided = session.decide(acceptAll(changes));
+    await A.applyImport(lib, decided.plan, () => undefined);
+    return changes;
+  };
+  const stored = (name) => lib.entity(lib.byImportRef(`kurs/pytanie/${name}`, 'entity').id).data.correct;
+  await run(doc);
+  check('none of these: "correct": [] is stored as it is, a missing one stays missing', [stored('zadna'), stored('bez') ?? 'missing', stored('dwie')], [[], 'missing', [0, 2]]);
+
+  const out = again(A.exportCourse(lib, 'Kurs'));
+  const outQuestions = out.entities.map((q) => q.data);
+  const exported = (name) => outQuestions.find((q) => q.prompt === `Pytanie ${name}`)?.correct ?? 'missing';
+  check('none of these: the export says the same', [exported('zadna'), exported('bez'), exported('dwie')], [[], 'missing', [0, 2]]);
+
+  check('none of these: the same document again changes nothing', A.importSession(lib, again(doc)).changes().length, 0);
+  check('none of these: the exported course again changes nothing', A.importSession(lib, again(out)).changes().length, 0);
+
+  const fixed = await run({ ...doc, entities: [question('bez', { correct: [] })] });
+  check('none of these: a correction from „missing" to [] is one change, and it is kept', [fixed.map((c) => c.field), stored('bez')], [['correct'], []]);
 }
 
 await rm(workspace, { recursive: true, force: true });
