@@ -17,6 +17,8 @@
  *   grown        a wrong answer makes him a little bigger: GROW_STEP per step, at most GROW_CAP steps (the renderer's own limit)
  *   gathering     `gatherSlots`: a loose circle round (x, y) (many: circles round each other), looking outwards, each his own start within DELAY_MAX, stepping down from
  *                 his tower (`descendMs`) and walking over the ground (WALK_*_MS) — all of them within about GATHER_MS
+ *                 2026-12-27 (the owner: "when they are coming to a tower, they should build a wall as it was described before") — `builderSlots`:
+ *                 each stands at his part of the wall round it (`m3Wall.wallOf`) and lays it once he is there (`builtOf`, BUILD_MS)
  *   light run     `runPaths`: from the tower of the question along the PATHS (the scene's lanes, shortest by length) to every tower whose
  *                 easier knowledge it contained; `runAt`: a small warm light on it for RUN_MS (fading in and out at the ends)
  *   gave way      `gaveAt`: he bows a little (BOW_MS) and goes (GO_MS, fading); his tower sinks a little (SINK_K); small flowers come up
@@ -29,6 +31,7 @@
 
 import type { M3Motion, M3Tier, Rgb } from './m3Types';
 import { oklch } from '../wmColors';
+import { BUILD_MS, WALL_MAN, WALL_R, wallOf, type Bar, type WallSection } from './m3Wall';
 
 /** What the host gives per guardian (`RegionLayer.guardians`; every tower of the map with questions). */
 export interface GuardianMark {
@@ -68,7 +71,7 @@ export function guardianMarkOf(s: { readonly tower: string; readonly phase: 'nev
   };
 }
 /** Walk the members from their tower tops to a loose circle round (x, y); `since` = performance.now() at the start. */
-export interface GuardianGather { readonly x: number; readonly y: number; readonly members: readonly string[]; readonly since: number }
+export interface GuardianGather { readonly x: number; readonly y: number; readonly members: readonly string[]; readonly since: number; /** 2026-12-27 — who is needed directly (he builds the innermost ring of the wall). */ readonly near?: readonly string[] }
 /** A small warm light runs along the paths from tower `from` to each tower of `to`. */
 export interface GuardianLightRun { readonly from: string; readonly to: readonly string[]; readonly since: number }
 /** He bows a little and goes; his tower sinks; small flowers come up on its land. */
@@ -403,6 +406,8 @@ export interface GatherSlot {
   readonly hx: number; readonly hy: number; readonly hr: number;
   /** 2026-12-26 — how much of the way down is still before him when he starts (absent: 1, his tower's top; 0: he stands on the ground at `ex`, `ey`). */
   readonly lift?: number;
+  /** 2026-12-27 — the part of the wall he builds when he is there. */
+  readonly wall?: WallSection;
 }
 
 /**
@@ -457,6 +462,31 @@ function ringSlots(cx: number, cy: number, members: readonly GatherMember[], min
   });
   return out;
 }
+/** What the wall is built round: the radius of what stands there, and what stands in the wall's way. */
+export interface WallRound { readonly r: number; readonly bars: readonly Bar[] }
+/**
+ * 2026-12-27 (the owner) — THE WALL OF THE GUARDIANS, as the helpers' of a chosen tower was (`m3Wall.ts`: who is needed directly in the
+ * innermost ring, one even part each on the side he comes from, higher the more of them, pale stone where something is known already): their
+ * places are the wall's posts, each looking at his part. More than its rings hold stand round it in circles (`gatherSlots`).
+ */
+export function builderSlots(cx: number, cy: number, members: readonly GatherMember[], round: WallRound, figW: number, near: ReadonlySet<string>, begun: (tower: string) => boolean): GatherSlot[] {
+  const far = (m: GatherMember): number => Math.hypot(m.x - cx, m.y - cy);
+  const order = [...members].sort((a, b) => Number(near.has(b.tower)) - Number(near.has(a.tower)) || far(a) - far(b) || (a.tower < b.tower ? -1 : 1));
+  const outer = round.r + WALL_R[WALL_R.length - 1]! + WALL_MAN;
+  const build = order.slice(0, 14 + Math.floor((2 * Math.PI * outer) / figW)), rest = order.slice(build.length);
+  const posts = wallOf({ x: cx, y: cy, r: round.r }, build.map((m) => ({ x: m.x, y: m.y, near: near.has(m.tower), state: begun(m.tower) ? 'half' as const : 'hollow' as const })), 1, round.bars);
+  /* W2: one after the other round the ring. */
+  const turn = posts.map((p, i) => ({ i, a: Math.atan2(p.y - cy, p.x - cx) })).sort((p, q) => p.a - q.a || p.i - q.i);
+  const at = new Map(turn.map((x, k) => [x.i, k] as const));
+  const out = build.map((m, i): GatherSlot => {
+    const { x, y, wall } = posts[i]!, dir = Math.atan2(x - m.x, y - m.y), ex = m.x + Math.sin(dir) * (m.r + 2), ey = m.y + Math.cos(dir) * (m.r + 2);
+    return { tower: m.tower, x, y, yaw: Math.atan2(cx - x, cy - y), delay: gatherDelay(at.get(i) ?? i, members.length), descend: descendMs(m.h), walk: walkMsOf(Math.hypot(x - ex, y - ey)), ex, ey, hx: m.x, hy: m.y, hr: m.r, wall };
+  });
+  return rest.length === 0 ? out : [...out, ...gatherSlots(cx, cy, rest, outer + figW * 1.5, figW).map((s, k) => ({ ...s, delay: gatherDelay(build.length + k, members.length) }))];
+}
+/** How much of his part stands (0 … 1), `t` ms after the gathering's start: he begins when he is there. */
+export const builtOf = (s: GatherSlot, t: number): number => (s.wall === undefined ? 0 : clamp01((t - s.delay - s.descend - s.walk) / BUILD_MS));
+
 /** A walk of `far` map units (ms). */
 const walkMsOf = (far: number): number => Math.round(Math.max(WALK_MIN_MS, Math.min(WALK_MAX_MS, (far / GATHER_SPEED) * 1000)));
 /** When the last of them stands (ms after `since`). */
@@ -776,7 +806,7 @@ export interface GuardiansDrawn {
  */
 export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[]; readonly gather?: GuardianGather | null; readonly lightRun?: GuardianLightRun | null; readonly gaveWay?: readonly GuardianGaveWay[] },
   tower: (id: string) => { readonly x: number; readonly y: number; readonly r: number; readonly h: number } | null, lanes: readonly LaneLike[],
-  minR: (x: number, y: number) => number, field?: (id: string) => readonly (readonly number[])[] | null, figW = GUARD_H * 0.62): GuardiansDrawn | undefined {
+  minR: (x: number, y: number) => number, field?: (id: string) => readonly (readonly number[])[] | null, figW = GUARD_H * 0.62, wallRound?: (x: number, y: number) => WallRound | null): GuardiansDrawn | undefined {
   const marks = (layer.guardians ?? []).filter((g) => tower(g.tower) !== null);
   const gaveWay = (layer.gaveWay ?? []).filter((g) => tower(g.tower) !== null);
   const ga = layer.gather ?? null, lr = layer.lightRun ?? null;
@@ -785,7 +815,9 @@ export function guardiansOf(layer: { readonly guardians?: readonly GuardianMark[
   if (ga !== null) {
     const ms: GatherMember[] = [];
     for (const id of ga.members) { const t = tower(id); if (t !== null) ms.push({ tower: id, x: t.x, y: t.y, r: t.r, h: t.h }); }
-    if (ms.length > 0) gather = { since: ga.since, slots: gatherSlots(ga.x, ga.y, ms, minR(ga.x, ga.y), figW) };
+    const round = ms.length === 0 ? null : wallRound?.(ga.x, ga.y) ?? null;
+    if (round !== null) { const known = new Set(marks.filter((g) => (g.taken ?? 0) > 0).map((g) => g.tower)); gather = { since: ga.since, slots: builderSlots(ga.x, ga.y, ms, round, figW, new Set(ga.near ?? []), (id) => known.has(id)) }; }
+    else if (ms.length > 0) gather = { since: ga.since, slots: gatherSlots(ga.x, ga.y, ms, minR(ga.x, ga.y), figW) };
   }
   const pos = (id: string): readonly [number, number] | null => { const t = tower(id); return t === null ? null : [t.x, t.y]; };
   const run = lr === null ? null : { since: lr.since, paths: runPaths(lanes, pos, lr.from, lr.to) };

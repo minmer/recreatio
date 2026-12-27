@@ -62,6 +62,9 @@
  *   gave way   no light left: his tower is the learner's — `gaveWayWrites` stores `~gave.<run>.<tower>` = that moment, and at that
  *              moment the tower is won with every level (`towers.ts` marks), also when a round took so long that some of its questions
  *              sank below 10 % again. He stays on the learner's side until the round ends; the tower falls later like any other
+ *   star       2026-12-27 (owner: "there was everything right in this round" — and the star stayed empty) — his lights are out, no question of
+ *              his tower was answered wrongly in this round, and all the others were known at its start: the tower is fully won, like by
+ *              "Conquer fully" (`flawlessRuns`, a stored run). In a repetition round, too
  *   retreat    what is won stays won; the right answers of the round count like any others (2026-12-26: a broken-off round, too — with
  *              enough questions known at once the tower is won by itself); at most two "close" lines; what to learn: exactly what
  *              was missing
@@ -70,7 +73,9 @@
  * last wrong answer, and his mark wins the tower. Checked with random answers.
  */
 
-import { knownAt, knownessIn } from './evidence';
+import type { RunRecord } from '../wmRuns';
+import { gradeOf } from '../../knowness';
+import { challengeRunOf, knownAt, knownessIn } from './evidence';
 import { toneOf, toneOfGroup, type TowerPhase, type TowerState } from './towers';
 import { coverClosure, gaveKey, type ModelState, type ModelWorld } from './world';
 
@@ -937,5 +942,45 @@ export function gaveWayWrites(cs: ChallengeState, towers: readonly string[], now
   const at = Math.max(1, Math.floor(Math.max(Number.isFinite(now) ? now : 0, cs.lastAt)));
   const out: Record<string, number> = {};
   for (const t of towers) out[gaveKey(cs.id, t)] = at;
+  return out;
+}
+
+/** 2026-12-27 — no mistake at this tower in the round, and nothing of it unknown (header, `star`). */
+function flawlessAt(w: ChallengeWorld, cs: ChallengeState, tower: string): boolean {
+  if (cs.guardians.get(tower)?.gaveWay !== true) return false;
+  const missed = new Set([...cs.missed.values()].flat());
+  return groupsOf(w, tower).every((g) => !missed.has(g) && (cs.proven.has(g) || knownAt(cs.base.groups.get(g), cs.base.now)));
+}
+
+/** The runs to store (`learner.keepRun`) for those of `towers` that gave way without a mistake: every question right the first time. */
+export function flawlessRuns(w: ChallengeWorld, cs: ChallengeState, towers: readonly string[], now: number, newId: () => string, participants: readonly string[] = []): RunRecord[] {
+  const at = Math.max(1, Math.floor(Math.max(Number.isFinite(now) ? now : 0, cs.lastAt)));
+  return towers.filter((t) => flawlessAt(w, cs, t)).map((place) => {
+    const cards = oneEach(w, groupsOf(w, place)).length;
+    return { id: newId(), place, participants, startedAt: Math.min(cs.startedAt, at), finishedAt: at, cards, firstTry: cards, afterCorrection: 0, attempts: cs.outs.get(place) ?? 0 };
+  });
+}
+
+/**
+ * ROUNDS BEFORE THAT DAY stored only their mark (`~gave.<run>.<tower>`) and their answers: the towers whose guardian gave way in a round with
+ * no wrong answer to one of the tower's cards. A round whose answers are not here says nothing.
+ */
+export function flawlessBefore(
+  gave: ReadonlyMap<string, ReadonlyMap<string, number>>, answers: Iterable<{ readonly key: string; readonly correctness: number; readonly via?: string }>, cardsOf: (tower: string) => readonly string[] | undefined
+): Set<string> {
+  const out = new Set<string>();
+  if (gave.size === 0) return out;
+  const rounds = new Map<string, Set<string>>();
+  for (const a of answers) {
+    const run = challengeRunOf(a.via);
+    if (run === null || !gave.has(run)) continue;
+    const wrong = rounds.get(run) ?? new Set<string>();
+    if (gradeOf(a.correctness) !== 'correct') wrong.add(a.key);
+    rounds.set(run, wrong);
+  }
+  for (const [run, wrong] of rounds) for (const tower of gave.get(run)!.keys()) {
+    const cards = cardsOf(tower);
+    if (cards !== undefined && !cards.some((k) => wrong.has(k))) out.add(tower);
+  }
   return out;
 }

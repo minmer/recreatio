@@ -55,7 +55,7 @@ import { missedUnits, type ReadAnswer } from '../toReadList';
 import { PLAY_AFTER_MS } from './WorldFlight';
 import { BURST_MS, burstsWanted, Fireworks, type Burst } from './Firework';
 import { RunArena } from './play/RunArena';
-import { guardianTone } from './model/challenge';
+import { flawlessBefore, guardianTone } from './model/challenge';
 import { arrowGone, arrowWanted, keepArrowGone, leftSomething } from './regions/tourArrow';
 import { tourSeen } from './regions/tourSeen';
 import { useRunFit } from './wmRunFit';
@@ -84,13 +84,13 @@ import { MapView, type ArenaEndHandler, type MapChosen, type MapViewHandle, type
 import { useWorldModel } from './play/useWorldModel';
 import { useProgress } from '../useProgress';
 import { groupCards } from './play/playModel';
-import { classOnlyCards, PLACED_PREFIX, rulesOf } from './model';
+import { classOnlyCards, gaveOf, PLACED_PREFIX, rulesOf } from './model';
 import type { LayerItem } from './regions/rgView';
 import { useMapData } from './regions/useMapData';
 import { EPISODE_POSITION, type Links } from '../layers/layers';
 import { askParts, scopeOf } from '../worldScope';
 import { useClassSelect } from './ClassSelect';
-import { MapFullLeave, MapStartsFull, useFullWorld, useShownWorld } from './mapCore';
+import { MapFullLeave, MapStartsFull, MapStays, useFullWorld, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
@@ -311,7 +311,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const [pillarLive, setPillarLive] = useState<number | null>(null);
   const pillarWidth = pillarLive ?? eff.pillarWidth;
   const [heightScale, setHeightScale] = useState(1);
-  const levels = useMemo(() => levelsByPlace(progress?.runs.values() ?? [], rules, eff.levels), [progress, eff.levels, rules]);
+  /* 2026-12-27 — also fully won: a round in the arena without a mistake (`flawlessBefore`: rounds from before it was stored as a run). */
+  const levels = useMemo(() => {
+    const out = levelsByPlace(progress?.runs.values() ?? [], rules, eff.levels);
+    if (progress === null || progress === undefined) return out;
+    for (const id of flawlessBefore(gaveOf(progress.values), progress.answers.values(), (t) => world.places.get(t)?.cards)) out.set(id, { level: 0, reachedAt: [], ...out.get(id), perfect: true });
+    return out;
+  }, [progress, eff.levels, rules, world]);
   const flowFacts = useMemo(() => learnerFlows(lib, progress?.positions), [lib, lib.revision, progress]); // eslint-disable-line react-hooks/exhaustive-deps
   const cardOfQ = useMemo(() => cardOfQuestion(cards), [cards]);
   /* Step 3 · 10 — „jetzt" bewegt sich: wenn der Tab wieder sichtbar wird und alle CLOCK_MS (Karten werden mit der Zeit fällig). */
@@ -424,11 +430,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const d = lib.docs('classsession').find((x) => x.id === r.id);
     return d === undefined ? r.id : readClassSession(d.id, d.data).name;
   };
+  const stays = useContext(MapStays);
   const mapEntry = useStagePlace(inStage || running !== null || detour !== null ? {
     kind: 'map', name: view.name || baseName, address: worldAddress, inside: null, insideName: baseName, look: 'fill', cls: 'cg-wm-place',
     /* 2026-12-25 (Cogita package 4) — opened from a page with the way back in the address: ‹ says it goes back there (`WorldScreen`). */
     ...(hosting && typeof window !== 'undefined' && backOf(window.location.hash) !== null ? { leavesBack: true } : {}),
-    onLeave: () => { setInStage(false); }
+    stays, onLeave: () => { setInStage(false); }
   } : null);
   const full: 'screen' | 'page' | null = mapEntry?.body != null ? (typeof document !== 'undefined' && document.fullscreenElement != null ? 'screen' : 'page') : null;
   const enterFull = (m: 'screen' | 'page') => {
@@ -1832,7 +1839,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     <div className="cg-wm-book" data-world-book="">
       <MapMenu t={t} inline onPicked={close} shown={shownMode} onMode={(m) => setMode(m as typeof shownMode)} teaching={mm.menu.teaching} classBody={mm.menu.classBody}
         modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}${m === 'due' && learner !== null && dueAll.count > 0 ? ` (${dueAll.count})` : ''}` }))}
-        onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
+        onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} {...(stays ? {} : { onExit: exitFull })}
         classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
         onTour={null}
         parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}

@@ -40,9 +40,9 @@ export function StageChrome({ tools }: { readonly tools: HTMLElement }) {
   const progress = top.spec.progress ?? null;
   return (
     <>
-      <button type="button" className="wk-stage-back" onClick={stageBack} aria-label={backSays} title={backSays} data-stage-back={under?.key ?? (out ? 'out' : 'world')}>
+      {(under !== undefined || top.spec.stays !== true) && <button type="button" className="wk-stage-back" onClick={stageBack} aria-label={backSays} title={backSays} data-stage-back={under?.key ?? (out ? 'out' : 'world')}>
         <Icon name="prev" />
-      </button>
+      </button>}
       <div className="wk-stage-names">
         <h2 id="wk-stage-name" className="wk-stage-name" data-stage-name={top.spec.kind}>{top.spec.name}</h2>
         {where !== '' && <p className="wk-stage-where" data-stage-where="">{where}</p>}

@@ -2,17 +2,17 @@
   "map": "Karte der Welt in 3D",
   "compass": "Norden nach oben",
   "figures": "Figuren auf der Karte",
-  "figuresSays": "Helfer als kleine Figuren (nur mit voller Grafik und Bewegung)",
+  "figuresSays": "Helfer als kleine Figuren (nur in 3D und mit Bewegung)",
   "notice": {
-    "nowebgl": "Dieses Gerät hat kein WebGL: jetzt einfache Grafik.",
-    "blocked": "Die Grafikkarte ist gesperrt: jetzt einfache Grafik.",
-    "lost": "Die Grafik ist ausgefallen: jetzt einfache Grafik.",
-    "compile": "Die 3D-Karte konnte nicht vorbereitet werden: jetzt einfache Grafik.",
-    "draw": "Die 3D-Karte ist beim Zeichnen ausgefallen: jetzt einfache Grafik.",
-    "blank": "Die 3D-Karte blieb leer: jetzt einfache Grafik.",
-    "load": "Die 3D-Karte konnte nicht geladen werden: jetzt einfache Grafik.",
-    "detached": "Die 3D-Karte ist nicht mehr in der Seite: jetzt einfache Grafik.",
-    "slow": "Die Karte bewegte sich langsam: einfache Grafik bis zum nächsten Start (oder im Menü wählen)."
+    "nowebgl": "Dieses Gerät hat kein WebGL: jetzt 2D-Karte.",
+    "blocked": "Die Grafikkarte ist gesperrt: jetzt 2D-Karte.",
+    "lost": "Die Grafik ist ausgefallen: jetzt 2D-Karte.",
+    "compile": "Die 3D-Karte konnte nicht vorbereitet werden: jetzt 2D-Karte.",
+    "draw": "Die 3D-Karte ist beim Zeichnen ausgefallen: jetzt 2D-Karte.",
+    "blank": "Die 3D-Karte blieb leer: jetzt 2D-Karte.",
+    "load": "Die 3D-Karte konnte nicht geladen werden: jetzt 2D-Karte.",
+    "detached": "Die 3D-Karte ist nicht mehr in der Seite: jetzt 2D-Karte.",
+    "slow": "Die Karte bewegte sich langsam: 2D-Karte bis zum nächsten Start (oder im Menü wählen)."
   },
   "debug": {
     "title": "Diagnose der Karte",

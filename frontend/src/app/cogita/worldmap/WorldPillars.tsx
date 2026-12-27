@@ -56,7 +56,7 @@ import { GuardianFrame, type HandPole } from './map3d/m3GuardianFrame';
 import { KNOW_LINE, KNOW_R, knowColour, knowSectors } from './map3d/m3Circle';
 import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
-import { drawFlower, drawGuardDot, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
+import { drawFlower, drawGuardDot, drawGuardWall, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
 import { bannerPx, heldOfPlace, STAR_OPEN_PX, starOf, stoneOf } from './map3d/m3Banner';
 import { drawBannerSprite, drawStarOpen } from './regions/rgBanner';
 
@@ -1125,6 +1125,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         const [x, y] = toScr(v, q.x, q.y, q.foot);
         return x < -LIGHTS_MAX_PX || x > size.w + LIGHTS_MAX_PX || y < -20 || y > size.h + 90 ? 0 : lod;
       });
+      /* 2026-12-27 — the wall they build round what is chosen, on the ground (the tower stands inside it). */
+      drawGuardWall(ctx, v, gf.walls, pal.dark);
+      canvas.dataset.wmWalls = String(gf.walls.length);
     }
     for (const p of scene.places) {
       const [X, Yb] = toScr(v, p.x, p.y, 0);

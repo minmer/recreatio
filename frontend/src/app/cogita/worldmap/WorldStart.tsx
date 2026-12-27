@@ -17,10 +17,10 @@
 import { useCallback, useContext, useEffect, useRef, useState, type Ref } from 'react';
 
 import { useT } from '../../core/i18n';
-import { MapStart } from '../../pages/mapStart';
+import { MapIsPage, MapStart } from '../../pages/mapStart';
 import { Icon } from '../../ui/icons';
 import { useFollowView } from '../follow/followView';
-import { MapFullLeave, MapPartOf, MapStartsFull } from './mapCore';
+import { MapFullLeave, MapPartOf, MapStartsFull, MapStays } from './mapCore';
 import { WorldLandscape, type WorldLandscapeProps } from './WorldLandscape';
 import './worldStart.css';
 
@@ -42,6 +42,8 @@ export function WorldStart(props: WorldLandscapeProps) {
   const asked = useContext(MapStart);
   const followed = useFollowView() !== null;
   const rule = followed ? null : asked;
+  /* The map is the page, and nobody waits for its end (a choice that opened it does): nowhere to go back to. */
+  const isPage = useContext(MapIsPage), choice = useContext(MapFullLeave) !== null;
   const [on, setOn] = useState(false);
   const leave = useCallback(() => setOn(false), []);
   const go = useRef<HTMLButtonElement | null>(null);
@@ -53,7 +55,13 @@ export function WorldStart(props: WorldLandscapeProps) {
   }, [on]);
 
   if (rule === null) return <WorldLandscape {...props} />;
-  if (rule === 'open') return <MapStartsFull.Provider value><MapPartOf.Provider value={t('stage.backPage')}><WorldLandscape {...props} /></MapPartOf.Provider></MapStartsFull.Provider>;
+  if (rule === 'open') {
+    return (
+      <MapStartsFull.Provider value>
+        <MapStays.Provider value={isPage && !choice}><MapPartOf.Provider value={t('stage.backPage')}><WorldLandscape {...props} /></MapPartOf.Provider></MapStays.Provider>
+      </MapStartsFull.Provider>
+    );
+  }
   const name = props.view.name.trim();
   return (
     <>

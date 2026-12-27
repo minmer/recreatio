@@ -23,6 +23,7 @@ import { CogitaLibrary } from '../../src/app/cogita/store';
 import type { CogitaCtx } from '../../src/app/cogita/ui';
 import { gospelsShaped } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
+import { MapIsPage } from '../../src/app/pages/mapStart';
 import { MapFullLeave, MapStartsFull } from '../../src/app/cogita/worldmap/mapCore';
 import { MapStart } from '../../src/app/pages/mapStart';
 import { definePart, partSize, type PartContext } from '../../src/app/pages/part';
@@ -84,9 +85,11 @@ function ClassLike({ ctx: part }: { config: Record<string, string>; ctx: PartCon
     <section className="pb-class" data-part-class="harness">
       <div className="cl-learn" data-class-learn="">
         <header className="cl-learn-head"><h1 className="wk-h1" data-class-title="">Klasa 3b</h1></header>
-        <MapStartsFull.Provider value>
-          <ViewView config={viewConfig} ctx={{ moduleId: `class-${part.moduleId}`, size: WHOLE_SIZE, whole: true }} />
-        </MapStartsFull.Provider>
+        <MapIsPage.Provider value={false}>
+          <MapStartsFull.Provider value>
+            <ViewView config={viewConfig} ctx={{ moduleId: `class-${part.moduleId}`, size: WHOLE_SIZE, whole: true }} />
+          </MapStartsFull.Provider>
+        </MapIsPage.Provider>
       </div>
     </section>
   );

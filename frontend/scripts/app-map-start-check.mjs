@@ -12,6 +12,9 @@
  *      frame with the running map inside a module (neither going nor leaving); leaving it (Esc, the browser's Back, the travel book's
  *      "close" — the map's game has no ‹ of its own) unmounts it, the start card stands again, the focus on its button
  *   S3 the whole page (`PageWhole`, `ctx.fill`): the map opens at once without a tap for Widok, Krajobraz wiedzy and the class; no card
+ *      2026-12-27 (owner) — Widok and Krajobraz are then the page itself: no "Back to the page" on the map, no ‹, nothing in its menu that
+ *      leaves it, Esc changes nothing, the browser's Back goes to where one was before; under the class's map lies its page: the way back stays.
+ *      The menu begins with 3D · 2D
  *   S4 Wybór nauki: nothing runs before the choice; the chosen world opens at once (never a start card); leaving goes back to the list
  *   S5 360×740 dark with a finger and 390×844 light: nothing overflows, the card and its button stay inside, the button ≥ 44 px high
  *      (also with a mouse at 1280×800), its words not cut
@@ -183,7 +186,35 @@ if (findBrowser() === null) {
       const staged = await b.until(ON_STAGE, 15000);
       s = await J(STATE);
       ok(staged && s.starts.length === 0 && s.err === null, `S3 the whole page (${kind}): the map opens at once as the game, without a tap and without a start card`, s);
-      if (kind === 'view') { await b.until(`document.querySelector('.wk-stage-layer [data-world-gate="open"]') !== null`, 30000); await shot('whole-view-1280x800.png'); }
+      await b.until(`document.querySelector('.wk-stage-layer [data-world-gate="open"]') !== null`, 30000);
+      await b.sleep(600);
+      if (kind === 'view') await shot('whole-view-1280x800.png');
+      const out = await J(`({ out: document.querySelectorAll('[data-rg-out]').length, back: [...document.querySelectorAll('[data-stage-back]')].length })`);
+      if (kind === 'class') { ok(out.out === 1, 'S3 the whole page (class): the way back to the page of the class stands on the map', out); continue; }
+      ok(out.out === 0 && out.back === 0, `S3 the whole page (${kind}): no "Back to the page" and no ‹ — there is no page behind the map`, out);
+      await b.key('Escape');
+      await b.sleep(700);
+      ok(await b.eval(ON_STAGE), `S3 the whole page (${kind}): Esc leaves the map where it is`, await J(STATE));
+      await press('[data-rg-ring]');
+      await b.until("(document.querySelector('[data-world-graphics-pick]')?.getBoundingClientRect().height ?? 0) > 0", 4000);
+      const book = await J(`({ leave: document.querySelectorAll('[data-rg-book-leave], [data-world-menu-full="exit"]').length, picks: [...document.querySelectorAll('[data-world-graphics-pick]')].map((e) => e.textContent), first: document.querySelector('.rg-book-sec')?.querySelector('[data-world-graphics]') != null })`);
+      ok(book.leave === 0 && book.first === true && book.picks[0] === '3D' && book.picks[1] === '2D', `S3 the whole page (${kind}): its menu has no way out and begins with 3D · 2D`, book);
+      await b.sleep(300);
+      if (kind === 'view') {
+        await shot('whole-view-menu-1280x800.png');
+        await b.size(390, 844, true); await b.sleep(500);
+        const row = await J("(() => { const l = [...document.querySelectorAll('[data-world-graphics-pick]')].map((e) => e.getBoundingClientRect()); return { h: Math.min(...l.map((r) => r.height)), r: Math.max(...l.map((r) => r.right)), b: Math.max(...l.map((r) => r.bottom)) }; })()");
+        ok(row.h >= 44 && row.r <= 390 && row.b <= 844, 'S3 390×844: 3D · 2D stands at the top of the menu, at least 44 px high, without scrolling', row);
+        await shot('whole-view-menu-390x844.png');
+        await b.size(1280, 800, false); await b.sleep(500);
+      }
+      await press('[data-world-graphics-pick="simple"]');
+      ok(await b.until("document.querySelector('.wk-stage-layer canvas[data-wm-graphics=\"simple\"]') !== null", 8000), `S3 the whole page (${kind}): "2D" shows the 2D map at once`, await J(STATE));
+      await b.sleep(400);
+      const url = await b.eval('window.__here = 1, history.length');
+      await b.eval('history.back()');
+      await b.sleep(1500);
+      ok(url > 1 && (await b.eval('window.__here ?? 0')) === 0, `S3 the whole page (${kind}): the browser's Back leaves the page, never to the map in the module`, { url, state: await J(STATE) });
     }
 
     /* -- S5: phone sizes, dark and light, with a finger ----------------------------------------------------------------------------- */

@@ -51,7 +51,7 @@
     "reviewTitle": "Review",
     "noneDue": "Nothing to review now.",
     "continueWay": "Continue your way: {step}",
-    "simple": "Use the simple map (loads faster)",
+    "simple": "Use the 2D map (loads faster)",
     "waitNote": "These work without the map. The world keeps loading meanwhile.",
     "reviewLater": "Review is offered once your progress is read into the map.",
     "withoutMap": "Continue without the map (the list of places stays)"

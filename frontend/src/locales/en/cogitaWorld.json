@@ -424,15 +424,15 @@
     "leadThere": "Lead on the world map"
   },
   "graphics": {
-    "title": "Graphics",
+    "title": "Map in 3D or 2D",
     "choice": {
-      "full": "full",
-      "simple": "simple",
+      "full": "3D",
+      "simple": "2D",
       "auto": "automatic"
     },
-    "ask": "Power saving is on. Do you want full or simple graphics?",
-    "askLabel": "Graphics while saving power",
-    "answerFull": "Full",
-    "answerSimple": "Simple"
+    "ask": "Power saving is on. Do you want the map in 3D or in 2D?",
+    "askLabel": "The map while saving power",
+    "answerFull": "3D",
+    "answerSimple": "2D"
   }
 }

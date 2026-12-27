@@ -2,17 +2,17 @@
   "map": "Map of the world in 3D",
   "compass": "North up",
   "figures": "Figures on the map",
-  "figuresSays": "Helpers as small figures (only with full graphics and motion)",
+  "figuresSays": "Helpers as small figures (only in 3D and with motion)",
   "notice": {
-    "nowebgl": "This device has no WebGL: simple graphics now.",
-    "blocked": "The graphics card is blocked: simple graphics now.",
-    "lost": "The graphics stopped: simple graphics now.",
-    "compile": "The 3D map could not be prepared: simple graphics now.",
-    "draw": "The 3D map failed while drawing: simple graphics now.",
-    "blank": "The 3D map stayed empty: simple graphics now.",
-    "load": "The 3D map could not be loaded: simple graphics now.",
-    "detached": "The 3D map left its place on the page: simple graphics now.",
-    "slow": "The map was moving slowly: simple graphics until the next start (or choose in the menu)."
+    "nowebgl": "This device has no WebGL: 2D map now.",
+    "blocked": "The graphics card is blocked: 2D map now.",
+    "lost": "The graphics stopped: 2D map now.",
+    "compile": "The 3D map could not be prepared: 2D map now.",
+    "draw": "The 3D map failed while drawing: 2D map now.",
+    "blank": "The 3D map stayed empty: 2D map now.",
+    "load": "The 3D map could not be loaded: 2D map now.",
+    "detached": "The 3D map left its place on the page: 2D map now.",
+    "slow": "The map was moving slowly: 2D map until the next start (or choose in the menu)."
   },
   "debug": {
     "title": "Map diagnostics",

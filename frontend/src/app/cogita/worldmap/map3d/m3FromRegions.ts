@@ -464,11 +464,6 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (rt.sign !== true || rt.points.length < 2) continue;
     buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: layer.pickRoads, name: '', target: { kind: 'route', id: rt.id }, ...shut(rt.id) });
   }
-  /* 2026-12-25 — a closed story whose sign stands nowhere else here: its gate with the lock where it begins (a tap opens its box). */
-  for (const sg of layer.startSigns ?? []) {
-    if (layer.closed?.has(sg.id) !== true || station) continue;
-    buildings.push({ id: `~begin:${sg.id}`, kind: 'story', x: sg.x, y: sg.y, colour: sg.colour, dim: false, pick: true, name: '', target: { kind: 'building', id: sg.id }, closed: true });
-  }
   /* Round 3 part B: with hubs the world's hub IS Start (drawn as a hub; its tap is Start's). */
   const worldHub = (layer.hubs ?? []).some((h) => h.key === '~start');
   if (layer.start !== null && !worldHub) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
@@ -596,7 +591,15 @@ export function guardiansFor(layer: RegionLayer, scene: Scene, towers: readonly 
       const h = (layer.hubs ?? []).find((q) => Math.hypot(q.x - x, q.y - y) < 4);
       return h !== undefined ? h.ring + HUB_SAT + 6 : 34;
     },
-    F === undefined || fi === null ? undefined : (id) => { const k = fi.get(id); return k === undefined ? null : F.rings[k] ?? null; });
+    F === undefined || fi === null ? undefined : (id) => { const k = fi.get(id); return k === undefined ? null : F.rings[k] ?? null; }, undefined,
+    /* 2026-12-27 — the wall they build: round the tower or the centre's ring; the towers, centres and laboratories beside it are in its way. */
+    (x, y) => {
+      const t = towers.find((q) => Math.hypot(q.x - x, q.y - y) < 4), h = t !== undefined ? undefined : (layer.hubs ?? []).find((q) => Math.hypot(q.x - x, q.y - y) < 4);
+      if (t === undefined && h === undefined) return null;
+      const r = t !== undefined ? t.r : h!.ring + HUB_WALL;
+      return { r, bars: wallBars([x, y], r, [...towers.filter((q) => q !== t).map((q) => [q.x, q.y, q.r] as const), ...(layer.hubs ?? []).filter((q) => q !== h).map((q) => [q.x, q.y, q.r] as const),
+        ...layer.buildings.filter((b) => b.kind === 'lab').map((b) => [b.x, b.y, LAB.half] as const)]) };
+    });
 }
 
 /** Round 3 part B: a station tower's light — conquered (fading while it needs revision), else outline only until it was ever seen. */

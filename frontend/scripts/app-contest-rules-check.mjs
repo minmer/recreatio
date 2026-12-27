@@ -156,7 +156,8 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
   const off = M.readRules({ ...M.NEW_RULES, scoring: { ...M.NEW_RULES.scoring, byDifficulty: false, byWork: false } });
   check('both switched off: every question is worth the same, the clocks still follow "time"', [M.questionRules(off, { difficulty: 2.5, time: 3 }).scoring.baseCorrect, M.questionRules(off, { difficulty: 2.5, time: 3 }).roundTimer.seconds], [1000, off.roundTimer.seconds * 3]);
   check('sessions made before: longer questions bring no more than they did', [M.readRules({}).scoring.byWork, M.questionRules(M.readRules({}), { time: 3 }).scoring.baseCorrect], [false, 1000]);
-  check('the rules say it in words', [M.describeRules(n).some((l) => l.includes('1 = ')), M.describeRules(off).some((l) => l.includes('1 = '))], [true, false]);
+  const WORTH = /worth more or fewer|mehr oder weniger Punkte|więcej albo mniej punktów/;
+  check('the rules say it in words', [M.describeRules(n).some((l) => WORTH.test(l)), M.describeRules(off).some((l) => WORTH.test(l))], [true, false]);
 }
 
 /* == 5. JSON =========================================================================================================================== */

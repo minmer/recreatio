@@ -155,3 +155,6 @@ export const MapFullLeave = createContext<(() => void) | null>(null);
  * always stands on the open map: where it leads ("Back to the workspace", "Back to the page"). `null`: only "Back".
  */
 export const MapPartOf = createContext<string | null>(null);
+
+/** 2026-12-27 — the map is the page itself (`pages/mapStart.ts` MapIsPage): no × on it, no "Leave the world", no "close"; Back leaves the page. */
+export const MapStays = createContext(false);

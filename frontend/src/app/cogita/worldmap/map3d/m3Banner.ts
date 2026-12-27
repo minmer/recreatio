@@ -70,7 +70,7 @@ export function heldOfPlace(p: { readonly due: boolean; readonly dueShare: numbe
 
 /**
  * 2026-12-26 (the owner: "there should be the star as something not reached yet, so that it is clear that something could be done") — THE
- * STAR OVER THE BANNER: 'full' (gold) — the tower is fully won, a round with every question right the first time (`perfect`); 'open' (the
+ * STAR OVER THE BANNER: 'full' (gold) — the tower is fully won, a round without a mistake that leaves no question unknown (`perfect`); 'open' (the
  * same star, pale, only its outline) — won, but not that yet; null — nothing to reach (not won, a world without levels, a tower without
  * questions). The tower's box says the same in words. The empty one shows from a pole of STAR_OPEN_PX on (smaller it is a speck).
  */

@@ -424,15 +424,15 @@
     "leadThere": "Auf der Weltkarte führen"
   },
   "graphics": {
-    "title": "Grafik",
+    "title": "Karte in 3D oder 2D",
     "choice": {
-      "full": "voll",
-      "simple": "einfach",
+      "full": "3D",
+      "simple": "2D",
       "auto": "automatisch"
     },
-    "ask": "Der Energiesparmodus ist an. Möchtest du die volle oder die einfache Grafik?",
-    "askLabel": "Grafik im Energiesparmodus",
-    "answerFull": "Voll",
-    "answerSimple": "Einfach"
+    "ask": "Der Energiesparmodus ist an. Möchtest du die Karte in 3D oder in 2D?",
+    "askLabel": "Die Karte im Energiesparmodus",
+    "answerFull": "3D",
+    "answerSimple": "2D"
   }
 }

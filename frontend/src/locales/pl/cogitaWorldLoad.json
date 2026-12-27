@@ -55,7 +55,7 @@
     "reviewTitle": "Powtórka",
     "noneDue": "Teraz nie ma nic do powtórki.",
     "continueWay": "Kontynuuj swoją drogę: {step}",
-    "simple": "Użyj prostej mapy (wczytuje się szybciej)",
+    "simple": "Użyj mapy 2D (wczytuje się szybciej)",
     "waitNote": "To działa bez mapy. Świat w tym czasie dalej się wczytuje.",
     "reviewLater": "Powtórka pojawi się, gdy twoje postępy zostaną wczytane do mapy.",
     "withoutMap": "Dalej bez mapy (lista miejsc zostaje)"

@@ -61,6 +61,11 @@ export interface StageSpec {
   readonly fade?: boolean;
   /** 2026-12-25 (Cogita package 4) — out of this place is back to the page it was opened from (the way back in its address, `?z=`). */
   readonly leavesBack?: boolean;
+  /**
+   * 2026-12-27 (owner: a page with only one module has no "back to the page") — the place IS the page: nothing lies under it. No ‹, Esc does
+   * nothing at its bottom, and the browser's Back goes on to where one was before the page.
+   */
+  readonly stays?: boolean;
   /** 2026-12-26 — opened from inside what the class is shown (`InClassOver`, `usePlace.tsx` says it): it lies over the lesson, the other places under it. */
   readonly inLesson?: boolean;
 }
@@ -441,7 +446,7 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
   };
   S.entries.push(e);
   /* One step in the history per place: the browser's Back leaves it (the same as ‹ and Esc). */
-  e.step = holdBackStep(() => { e.step = null; leave(e); });
+  e.step = holdBackStep(() => { e.step = null; if (e.spec.stays === true) window.history.back(); else leave(e); });
   changed();
   whenReady(e);
   return {
@@ -542,7 +547,7 @@ export function stageBack(): void {
   if (step.do === 'none') return;
   if (step.do === 'panel') { backOne(); return; }
   const e = S.entries.find((x) => x.key === step.key);
-  if (e !== undefined) leave(e);
+  if (e !== undefined && e.spec.stays !== true) leave(e);
 }
 
 /** Leave a given place (its owner ended it: the questions are done, the story is over). */

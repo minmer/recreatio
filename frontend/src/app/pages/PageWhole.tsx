@@ -11,7 +11,8 @@
  *              Seite (keine Überschrift, kein Rahmen um sie); wer nicht, steht im Platz und rollt darin
  *   Karte      2026-12-25 (owner) — the ONLY place where a world map opens by itself, for every module kind that holds one (Widok,
  *              Krajobraz wiedzy, Klasa): `fill` makes `definePart` say 'open' (`mapStart.ts`); everywhere else a map module shows
- *              a start card and starts on a tap (`cogita/worldmap/WorldStart.tsx`)
+ *              a start card and starts on a tap (`cogita/worldmap/WorldStart.tsx`). 2026-12-27 — nothing lies under it: no "Back to the
+ *              page" on it (`MapIsPage`); the browser's Back leaves the page
  * </code>
  */
 
@@ -22,6 +23,7 @@ import type { DraftPart } from './page';
 import { partSize } from './part';
 import { usePageLogic } from './pageLogic';
 import { partOf } from './parts/registry';
+import { MapIsPage } from './mapStart';
 import { BLOCKED_KIND as BLOCKED } from '../reports/reportPath';
 import { useBarHeight } from '../ui/useBarHeight';
 
@@ -55,7 +57,7 @@ export function PageWhole({ parts }: { readonly parts: readonly DraftPart[] }) {
           {hidden.has(part.id) ? <p className="wk-card-muted">{messages.get(part.id)}</p>
             : part.kind === BLOCKED ? <p className="wk-blocked">{t('reports.blockedPart')}</p>
             : def === undefined ? <p className="wk-card-unknown">{t('pages.parts.unknownKind', { kind: part.kind })}</p>
-            : <def.View raw={part.config} ctx={{ moduleId: part.moduleId ?? part.id, size, whole: true, fill: true }} />}
+            : <MapIsPage.Provider value><def.View raw={part.config} ctx={{ moduleId: part.moduleId ?? part.id, size, whole: true, fill: true }} /></MapIsPage.Provider>}
         </article>
       </div>
     </InLang>

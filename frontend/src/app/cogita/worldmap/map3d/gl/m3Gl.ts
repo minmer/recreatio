@@ -357,7 +357,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       stationKit.update({ chosen, pulses, orbit, orbs, R: inp.roles, t: 0, moving });
     } else stationKit.update({ chosen: null, pulses: [], orbit: null, orbs: [], R: inp.roles, t: 0, moving: false });
     const men = station ? [] : anim.figuresAt(now);
-    wallKit.update(men.flatMap((w) => w.walls), (x, y) => groundAt(model, x, y, amp), pal);
+    /* 2026-12-27 — the guardians' wall, too (`m3GuardianFrame.walls`). */
+    wallKit.update([...men.flatMap((w) => w.walls), ...(station ? [] : f.guardians?.frame.walls ?? [])], (x, y) => groundAt(model, x, y, amp), pal);
     if (!station) {
       for (const w of men) {
         /* Point 8: the feet step while he walks (standing while he waits and at the foot). */

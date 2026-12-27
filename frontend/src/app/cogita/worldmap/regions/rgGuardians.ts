@@ -12,7 +12,9 @@
  * </code>
  */
 
-import type { Rgb } from '../wmColors';
+import { toScr, type View } from '../wmCamera';
+import { mix, rgbCss, type Rgb } from '../wmColors';
+import { bricksOf, COURSE_H, type WallSection } from '../map3d/m3Wall';
 import { LIFE_DISC, LIFE_STEPS, LIFE_TAKEN, lifeAt, lifeColour, lifeRing, lifeTurnScale, mapLives, TALK_H, TALK_W, type WalkerTalk } from '../map3d/m3Guardians';
 
 const BUBBLE_DOTS = [-3.2, 0, 3.2] as const, SIDES = [-1, 1] as const;
@@ -161,6 +163,28 @@ export class TalkTrack {
     return { talk: e.to, a: k, s: motion === 'full' ? 0.6 + 0.4 * k : 1 };
   }
   busy(now: number): boolean { return now < this.until; }
+}
+
+/** 2026-12-27 — the wall the guardians build round what is chosen (`m3Wall.bricksOf`, the 3D map's stones): brick by brick, the far ones first. */
+export function drawGuardWall(ctx: CanvasRenderingContext2D, v: View, walls: readonly { readonly wall: WallSection; readonly built: number; readonly height: number }[], dark: boolean): void {
+  if (walls.length === 0) return;
+  const stone: Rgb = dark ? [132, 122, 106] : [214, 198, 168], pale: Rgb = dark ? [178, 172, 158] : [247, 243, 232], edge: Rgb = dark ? [40, 38, 34] : [96, 84, 66];
+  const rows: { readonly y: number; readonly z: number; readonly p: readonly number[]; readonly w: number; readonly c: Rgb }[] = [];
+  for (const l of walls) for (const q of bricksOf(l.wall, l.built)) {
+    const h = COURSE_H * l.height, z = q.post ? 0 : q.course * h, top = q.post ? q.course * h + 2.5 * l.height : z + h * q.up;
+    const tx = Math.cos(q.yaw) * q.len / 2, ty = -Math.sin(q.yaw) * q.len / 2;
+    const [ax, ay] = toScr(v, q.x - tx, q.y - ty, (z + top) / 2), [bx, by] = toScr(v, q.x + tx, q.y + ty, (z + top) / 2);
+    const [, y0] = toScr(v, q.x, q.y, z), [, y1] = toScr(v, q.x, q.y, top), body = l.wall.begun ? pale : stone;
+    rows.push({ y: y0, z: q.course, p: [ax, ay, bx, by], w: Math.max(1.6, Math.abs(y0 - y1) + 0.35 * l.wall.thick * v.s), c: q.post ? mix(body, edge, 0.3) : mix(body, edge, 0.1 - 0.04 * q.course) });
+  }
+  rows.sort((a, b) => a.y - b.y || a.z - b.z);
+  ctx.save();
+  ctx.lineCap = 'butt'; ctx.setLineDash([]);
+  for (const pass of [0, 1]) for (const r of rows) {
+    ctx.strokeStyle = rgbCss(pass === 0 ? edge : r.c); ctx.lineWidth = r.w + (pass === 0 ? 1.4 : 0);
+    ctx.beginPath(); ctx.moveTo(r.p[0]!, r.p[1]!); ctx.lineTo(r.p[2]!, r.p[3]!); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** A person's sign as the track has it now (centred at x, y). */

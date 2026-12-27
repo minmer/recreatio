@@ -675,7 +675,13 @@ strands, no gap along any lane or road, the lookup finds the nearest way), `app-
 | After a mistake at one chosen tower a guardian of the foundation steps in | **Nobody joins**: the easier question comes from the same tower. The step down stays in the cascade, a region, the world |
 | The tower's box: the next step's own way filled, else "Conquer" | Always "Teach me" (filled), "Conquer in a cascade", "Conquer · only this tower" |
 | Start: Learn and Listen; the repetition only in the unfolded list | **"Repetition" stands beside them** as soon as something is due |
+| A story begins at a gate (an arch) at the centre or at Start; a person walks only for a few of them | **No gate.** Every story has its person, who walks along its towers (one tower: stands beside it; none: at its first point); touching her opens it. At most 20 on the map, on a phone 12, the most fitting first (`map3d/m3Walkers.ts`); every story also stands in the menu and in "Listen". Lessons keep their house, the station look its gates |
+| The guardians come to a chosen tower or centre and stand there, without a wall (26 December) | **They build a wall round it again**: the wall of the former men, each guardian his part, in the 1.6 s after he has arrived; let go, his part falls in 0.6 s, then he walks home. Open where a road, a tower or a laboratory stands. In both pictures (`m3Guardians.builderSlots`, `m3GuardianFrame.walls`, `rgGuardians.drawGuardWall`) |
+| The star only by "Conquer fully" | **By every round without a mistake** (ARENA.md §4a) |
+| A question shows "Difficulty 1.5" | **Never for a learner**: not on the card, a player's device or the big screen (there only the points). Only the leader's own panel shows it (`DifficultyTag.tsx` `leads`) |
+| "×  Back to the page" on every map of a page | **Not where the map is the whole page** (one module): behind it was only the same map, small and in 2D. No ×, no "Leave the world", Esc stays; the browser's Back leaves the page (`pages/mapStart.ts` MapIsPage, `StageSpec.stays`). The class page and "Wybór nauki" keep their way back, for something lies under the map |
+| Graphics "full · simple · automatic", far down in the menu | **"3D · 2D · automatic", the first row of the menu** (`MapMenu.GraphicsPick`) |
 | A repetition of several guardians may be split into groups; one after the other by the order of the challenge | One round, everybody visible, **mixed at random**, nobody twice in a row while another has a question; at most 24 questions of 12 guardians, the least known first |
 
 What counts, the measure and the spacing are unchanged. Checks: `app-wm-calculator-check`, `app-calculator-check` 11b, `app-wm-challenge-check`,
-`app-wm-challenge-screen-check`, `app-wm-home-check`.
+`app-wm-challenge-screen-check`, `app-wm-home-check`, `app-wm-guardians-check`, `app-map-start-check` S3, `app-contest-rules-check`.

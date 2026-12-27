@@ -3,7 +3,7 @@
  * Karte gerade zeigt, und „Prowadzę", wenn man leitet). Darin alles, was man an der Karte einstellt: was sie zeigt (die Modi),
  * „Sprawdź, co wiesz", Vollbild oder Seite, und der Teil der Klasse (Textgrösse, „Prowadzę / Uczę się", die Klasse — aus
  * `lesson/MapClassTools.tsx`). Eine Wahl schliesst das Menü; Esc und ein Klick daneben auch.
- * 2026-12-18 — „Grafika: pełna / uproszczona / automatycznie": a device setting (`wmGraphics.ts`), read and set here directly.
+ * 2026-12-18 — the graphics (2026-12-27: in words "3D · 2D · automatic"): a device setting (`wmGraphics.ts`), read and set here directly.
  * 2026-12-18 (r7, B10) — and the figures (helpers, defenders) on or off: kept in memory only (every load starts with them on).
  */
 
@@ -17,6 +17,22 @@ import { setFiguresWanted, setGraphicsChoice, useFiguresWanted, useGraphicsChoic
 interface MapMenuMode {
   readonly key: string;
   readonly label: string;
+}
+
+/**
+ * 2026-12-27 (owner: "in the hamburger menu there should be the possibility to switch between 2D and 3D") — THE MAP IN 3D OR 2D: one row,
+ * the first thing in the travel book (☰, `regions/MapView.tsx`). A device setting; "automatic" chooses by the device.
+ */
+export function GraphicsPick({ t, onPicked }: { readonly t: T; readonly onPicked?: () => void }) {
+  const graphics = useGraphicsChoice();
+  return (
+    <div className="rg-actions rg-lights" role="radiogroup" aria-label={t('cogitaWorld.graphics.title')} data-world-graphics={graphics}>
+      {(['full', 'simple', 'auto'] as const satisfies readonly GraphicsChoice[]).map((g) => (
+        <button key={g} type="button" role="radio" aria-checked={graphics === g} className={`wk-btn${graphics === g ? '' : ' wk-btn-line'}`}
+          onClick={() => { onPicked?.(); setGraphicsChoice(g); }} data-world-graphics-pick={g}>{t(`cogitaWorld.graphics.choice.${g}`)}</button>
+      ))}
+    </div>
+  );
 }
 
 export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, onTour = null, inline = false, onPicked, t }: {
@@ -52,7 +68,6 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
   t: T;
 }) {
   const [open, setOpen] = useState(false);
-  const graphics = useGraphicsChoice();
   const figures = useFiguresWanted();
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -76,6 +91,11 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
       </button>}
       {(open || inline) && (
         <div className="cg-wm-menu" role="dialog" aria-label={t('cogitaWorld.menu.title')} data-class-pop="" data-world-menu-panel="">
+          {!inline && <GraphicsPick t={t} onPicked={pick(() => undefined)} />}
+          <section className="cg-wm-menusec">
+            {/* 2026-12-24 (MOTION-ORDER M5) — the figures on the map: on or off, the one switch. */}
+            <Switch on={figures} onChange={(v) => setFiguresWanted(v)} label={t('cogitaMap3d.figures')} note={t('cogitaMap3d.figuresSays')} attrs={{ 'data-world-figures': figures ? 'on' : 'off' }} />
+          </section>
           <section className="cg-wm-menusec">
             <h3>{t('cogitaWorld.menu.show')}</h3>
             <div role="group" aria-label={t('cogitaWorld.menu.show')} className="cg-wm-menulist">
@@ -126,17 +146,6 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
               </div>
             </section>
           )}
-          <section className="cg-wm-menusec" data-world-graphics={graphics}>
-            <h3>{t('cogitaWorld.graphics.title')}</h3>
-            <div role="group" aria-label={t('cogitaWorld.graphics.title')} className="cg-wm-menulist">
-              {(['full', 'simple', 'auto'] as const satisfies readonly GraphicsChoice[]).map((g) => (
-                <button key={g} type="button" className={`cg-wm-menuitem${graphics === g ? ' is-on' : ''}`} aria-pressed={graphics === g}
-                  onClick={pick(() => setGraphicsChoice(g))} data-world-graphics-pick={g}>{t(`cogitaWorld.graphics.choice.${g}`)}</button>
-              ))}
-            </div>
-            {/* 2026-12-24 (MOTION-ORDER M5) — the figures on the map: on or off, the one switch. */}
-            <Switch on={figures} onChange={(v) => setFiguresWanted(v)} label={t('cogitaMap3d.figures')} note={t('cogitaMap3d.figuresSays')} attrs={{ 'data-world-figures': figures ? 'on' : 'off' }} />
-          </section>
           {classes.length > 0 && (
             <section className="cg-wm-menusec" data-world-menu-classes={classes.length}>
               <h3>{t('cogitaClassMap.menu')}</h3>

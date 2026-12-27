@@ -106,7 +106,7 @@
     "roleMine": "orange-red — yours: the frontier of your territory, the band inside it and a light wash",
     "roleLosing": "red — was yours and has faded: repeat it",
     "roleClass": "violet — class: lessons and sessions (square boards)",
-    "roleStory": "magenta, then lime — a story's route from its gate",
+    "roleStory": "magenta, then lime — a story's route",
     "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
     "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates and boards around it",
     "hubRank": "Centre of a region, level {n} (counted from the smallest)",
@@ -452,7 +452,7 @@
     },
     "star": {
       "full": "Fully won",
-      "open": "Not fully won yet: one round with every answer right the first time is missing."
+      "open": "Not fully won yet: a round without a mistake is missing, after which you know every question of this tower."
     },
     "firm": "{count} firm",
     "due": "{count} to repeat",

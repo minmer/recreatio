@@ -2,17 +2,17 @@
   "map": "Mapa świata w 3D",
   "compass": "Północ u góry",
   "figures": "Postacie na mapie",
-  "figuresSays": "Pomocnicy jako małe postacie (tylko przy pełnej grafice i ruchu)",
+  "figuresSays": "Pomocnicy jako małe postacie (tylko w 3D i przy włączonym ruchu)",
   "notice": {
-    "nowebgl": "To urządzenie nie ma WebGL: teraz grafika uproszczona.",
-    "blocked": "Karta graficzna jest zablokowana: teraz grafika uproszczona.",
-    "lost": "Grafika przestała działać: teraz grafika uproszczona.",
-    "compile": "Nie udało się przygotować mapy 3D: teraz grafika uproszczona.",
-    "draw": "Mapa 3D zawiodła podczas rysowania: teraz grafika uproszczona.",
-    "blank": "Mapa 3D pozostała pusta: teraz grafika uproszczona.",
-    "load": "Nie udało się wczytać mapy 3D: teraz grafika uproszczona.",
-    "detached": "Mapy 3D nie ma już na stronie: teraz grafika uproszczona.",
-    "slow": "Mapa poruszała się wolno: grafika uproszczona do następnego uruchomienia (albo wybierz w menu)."
+    "nowebgl": "To urządzenie nie ma WebGL: teraz mapa 2D.",
+    "blocked": "Karta graficzna jest zablokowana: teraz mapa 2D.",
+    "lost": "Grafika przestała działać: teraz mapa 2D.",
+    "compile": "Nie udało się przygotować mapy 3D: teraz mapa 2D.",
+    "draw": "Mapa 3D zawiodła podczas rysowania: teraz mapa 2D.",
+    "blank": "Mapa 3D pozostała pusta: teraz mapa 2D.",
+    "load": "Nie udało się wczytać mapy 3D: teraz mapa 2D.",
+    "detached": "Mapy 3D nie ma już na stronie: teraz mapa 2D.",
+    "slow": "Mapa poruszała się wolno: mapa 2D do następnego uruchomienia (albo wybierz w menu)."
   },
   "debug": {
     "title": "Diagnostyka mapy",

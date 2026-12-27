@@ -106,7 +106,7 @@
     "roleMine": "Orangerot — deins: die Grenze deines Gebiets, das Band innen und ein leichter Schleier",
     "roleLosing": "Rot — war deins und ist verblasst: wiederhole es",
     "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
-    "roleStory": "Magenta, dann Limette — die Route einer Geschichte ab ihrem Tor",
+    "roleStory": "Magenta, dann Limette — die Route einer Geschichte",
     "roleRegion": "schwache Bodentönung — die Gruppe einer Region (nie auf Linien oder Türmen)",
     "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten und Tafeln",
     "hubRank": "Zentrum einer Region, Ebene {n} (von den kleinsten an gezählt)",
@@ -452,7 +452,7 @@
     },
     "star": {
       "full": "Ganz erobert",
-      "open": "Noch nicht ganz erobert: Es fehlt eine Runde, in der jede Antwort auf Anhieb stimmt."
+      "open": "Noch nicht ganz erobert: Es fehlt eine Runde ohne Fehler, nach der du jede Frage dieses Turms weißt."
     },
     "firm": "{count} sicher",
     "due": "{count} zu wiederholen",

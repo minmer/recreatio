@@ -1266,8 +1266,8 @@
       "nextManual": "Następne pytanie — gdy gospodarz kliknie.",
       "session": "Sesja trwa {minutes} min.",
       "partly": "Odpowiedź częściowo dobra: dobra część daje swoją część punktów, błędna – swoją część kary.",
-      "weighed": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez trudność i wartość czasu pytania (1 = zwykłe).",
-      "byDifficulty": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez trudność pytania (1 = zwykłe).",
+      "weighed": "Niektóre pytania są warte więcej albo mniej punktów niż inne; tak samo premia za szybkość.",
+      "byDifficulty": "Niektóre pytania są warte więcej albo mniej punktów niż inne; tak samo premia za szybkość.",
       "byWork": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez wartość czasu pytania (1 = zwykłe)."
     }
   },

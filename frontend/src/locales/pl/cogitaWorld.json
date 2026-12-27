@@ -462,15 +462,15 @@
     "leadThere": "Prowadź na mapie świata"
   },
   "graphics": {
-    "title": "Grafika",
+    "title": "Mapa w 3D albo 2D",
     "choice": {
-      "full": "pełna",
-      "simple": "uproszczona",
+      "full": "3D",
+      "simple": "2D",
       "auto": "automatycznie"
     },
-    "ask": "Oszczędzanie energii jest włączone. Chcesz pełną grafikę czy uproszczoną?",
-    "askLabel": "Grafika przy oszczędzaniu energii",
-    "answerFull": "Pełna",
-    "answerSimple": "Uproszczona"
+    "ask": "Oszczędzanie energii jest włączone. Chcesz mapę w 3D czy w 2D?",
+    "askLabel": "Mapa przy oszczędzaniu energii",
+    "answerFull": "3D",
+    "answerSimple": "2D"
   }
 }

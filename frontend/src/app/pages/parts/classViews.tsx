@@ -18,6 +18,7 @@ import { consoleSlots } from '../../cogita/classes/consoleSlots';
 import { TeacherConsole } from '../../cogita/classes/TeacherConsole';
 import { usePageBase } from '../../cogita/pageBase';
 import { CogitaContext, useAsync, type CogitaCtx } from '../../cogita/ui';
+import { MapIsPage } from '../mapStart';
 import type { PartContext } from '../part';
 import type { ClassConfig, TeacherConfig } from './cogita';
 
@@ -53,7 +54,8 @@ export function ClassModuleView({ config }: { config: ClassConfig; ctx: PartCont
   return (
     <section className="pb-class" data-part-class={config.area}>
       {config.title !== '' && <h2 className="wk-h2">{config.title}</h2>}
-      <ClassPage trail={[config.area, config.library]} who={who} />
+      {/* Under its map lies the class's page: there is a way back to it, also when the module is the whole page. */}
+      <MapIsPage.Provider value={false}><ClassPage trail={[config.area, config.library]} who={who} /></MapIsPage.Provider>
     </section>
   );
 }

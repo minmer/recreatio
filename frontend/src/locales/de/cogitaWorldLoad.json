@@ -51,7 +51,7 @@
     "reviewTitle": "Wiederholung",
     "noneDue": "Jetzt gibt es nichts zu wiederholen.",
     "continueWay": "Deinen Weg fortsetzen: {step}",
-    "simple": "Die einfache Karte verwenden (lädt schneller)",
+    "simple": "Die 2D-Karte verwenden (lädt schneller)",
     "waitNote": "Das geht ohne die Karte. Die Welt lädt währenddessen weiter.",
     "reviewLater": "Die Wiederholung kommt, sobald dein Fortschritt in die Karte eingelesen ist.",
     "withoutMap": "Ohne die Karte weiter (die Liste der Orte bleibt)"

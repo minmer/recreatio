@@ -394,7 +394,7 @@ export function LiveTab({ state: s, deck, cardOf, present, now }: { state: Conte
   return (
     <div className="cg-ct-live" data-contest-live={q.index}>
       <section className="cg-card cg-ct-liveq">
-        <p className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })} · {t('contest.panel.onlyYou')} <WorthTag card={q.card} rules={s.config === null ? undefined : rulesFor(s.config.rules, q.card)} usual={s.config?.rules} /></p>
+        <p className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })} · {t('contest.panel.onlyYou')} <WorthTag leads card={q.card} rules={s.config === null ? undefined : rulesFor(s.config.rules, q.card)} usual={s.config?.rules} /></p>
         <div className="cg-prompt"><PromptText card={card ?? q.card} /></div>
         {card !== undefined
           ? <div className="ct-theme cg-ct-preview" data-ct-theme="studio"><QuestionView card={card} tally={tally} show={reveal === null ? 'live' : 'reveal'} size="panel" /></div>

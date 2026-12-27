@@ -108,7 +108,7 @@
     "roleMine": "pomarańczowoczerwony — twoje: granica twojego terytorium, pas wewnątrz niej i lekka poświata",
     "roleLosing": "czerwony — było twoje i zbladło: powtórz",
     "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
-    "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
+    "roleStory": "magenta, potem limonka — trasa opowieści",
     "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
     "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści i tablice",
     "hubRank": "Środek regionu, poziom {n} (licząc od najmniejszych)",
@@ -500,7 +500,7 @@
     },
     "star": {
       "full": "W pełni zdobyta",
-      "open": "Jeszcze nie w pełni: brakuje rundy, w której każda odpowiedź od razu jest dobra."
+      "open": "Jeszcze nie w pełni: brakuje rundy bez błędu, po której znasz wszystkie pytania tej wieży."
     },
     "firm": "pewne: {count}",
     "due": "do powtórki: {count}",

@@ -1206,8 +1206,8 @@
       "nextManual": "Nächste Frage — wenn die Leitung klickt.",
       "session": "Die Sitzung dauert {minutes} min.",
       "partly": "Teilweise richtig: der richtige Teil bekommt seinen Anteil der Punkte, der falsche seinen Anteil des Abzugs.",
-      "weighed": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit der Schwierigkeit und dem Zeitwert der Frage multipliziert (1 = gewöhnlich).",
-      "byDifficulty": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit der Schwierigkeit der Frage multipliziert (1 = gewöhnlich).",
+      "weighed": "Manche Fragen bringen mehr oder weniger Punkte als andere; der Schnelligkeitsbonus ebenso.",
+      "byDifficulty": "Manche Fragen bringen mehr oder weniger Punkte als andere; der Schnelligkeitsbonus ebenso.",
       "byWork": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit dem Zeitwert der Frage multipliziert (1 = gewöhnlich)."
     }
   },

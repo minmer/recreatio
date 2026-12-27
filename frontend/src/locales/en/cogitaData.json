@@ -1206,8 +1206,8 @@
       "nextManual": "Next question — when the host clicks.",
       "session": "The session lasts {minutes} min.",
       "partly": "A partly right answer: the right part earns its share of the points, the wrong part its share of the penalty.",
-      "weighed": "The points for a right answer and the speed bonus are multiplied by the difficulty and the time value of the question (1 = ordinary).",
-      "byDifficulty": "The points for a right answer and the speed bonus are multiplied by the difficulty of the question (1 = ordinary).",
+      "weighed": "Some questions are worth more or fewer points than others; the speed bonus follows.",
+      "byDifficulty": "Some questions are worth more or fewer points than others; the speed bonus follows.",
       "byWork": "The points for a right answer and the speed bonus are multiplied by the time value of the question (1 = ordinary)."
     }
   },

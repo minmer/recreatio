@@ -58,7 +58,7 @@ import type { CogitaLibrary } from '../../store';
 import { ownLast, pickVariant } from '../../variants';
 import { VIA, type ModelState, type ModelWorld } from '../model';
 import {
-  answerChallenge, chooseMode, gaveWayWrites, GROUP_MAX, guardianTone, lifeOf, nextAsk, preferGuardian, queueGroup, retreat, skipAsk,
+  answerChallenge, chooseMode, flawlessRuns, gaveWayWrites, GROUP_MAX, guardianTone, lifeOf, nextAsk, preferGuardian, queueGroup, retreat, skipAsk,
   standingIn, startChallenge, stillAsks, takenOf, takeQueued, triesSpent,
   type AnswerEffect, type ChallengeGroup, type ChallengeMode, type ChallengeState, type ChallengeTarget, type ChallengeWorld
 } from '../model/challenge';
@@ -67,7 +67,7 @@ import { QuestionScreen, type ScreenWho } from './QuestionScreen';
 import './challenge.css';
 
 /** What a run needs of the learner: `Learner` fits. */
-export type RunLearner = Pick<Learner, 'record' | 'marks' | 'spacing'>;
+export type RunLearner = Pick<Learner, 'record' | 'marks' | 'spacing' | 'holder' | 'keepRun'>;
 
 /** What the run reads of `useWorldModel` (once it is ready). */
 export interface RunModel {
@@ -515,6 +515,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const { state: next, effect } = answerChallenge(world, s0, { tower: q.ask.tower, group: q.ask.group }, right, ms, now);
     /* A guardian who came over cannot go back: his tower is kept at once (the rest of the run cannot undo it). The picture waits. */
     if (effect.gaveWay.length > 0 && !repeat) void p.model.keep(gaveWayWrites(next, effect.gaveWay, now));
+    /* 2026-12-27 — without a mistake at his tower: fully won, its star. */
+    for (const r of flawlessRuns(world, next, effect.gaveWay, now, newId, learner.holder.kind === 'role' ? [learner.holder.roleId] : [])) void learner.keepRun(r).catch(() => undefined);
     pending.current = { right, ask: q.ask, next, effect, ms, card, score: Math.max(0, Math.min(1, Number.isFinite(o.correctness) ? o.correctness : right ? 1 : 0)) };
     setComing(next.done ? null : nextAsk(world, takeQueued(next)));
   };

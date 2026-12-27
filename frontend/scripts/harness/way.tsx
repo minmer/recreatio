@@ -76,6 +76,8 @@ class FakeLearner {
   subscribe(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
   fire() { this.listeners.forEach((l) => l()); }
   marks() { return []; }
+  holder = { kind: 'local' } as never;
+  async keepRun() { /* the star of a round without a mistake: nothing to show here */ }
   get spacing() { return undefined as never; }
   record(card: { key: string }, correctness: number, extras: { via?: string; ms?: number } = {}) { const answer = { key: card.key, at: Date.now(), correctness, ...extras }; this.answers = new Map(this.answers).set('a' + this.answers.size, answer); this.fire(); return { answer, snapshot: null } as never; }
   async keepModelValues(c: Readonly<Record<string, number>>) { this.values = { ...this.values, ...c }; this.fire(); }

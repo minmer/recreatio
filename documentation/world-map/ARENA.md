@@ -246,9 +246,15 @@ and the world.
 ## 4a. A won tower's box, the centre's box, the panel's edge (2026-12-26)
 
 - **A won tower** (`MapView.wonBtns`): its circle in numbers, its levels, its star in words (`KnowCircle`, `m3Banner.starOf`: gold "Fully won";
-  empty "Not fully won yet: one round with every answer right the first time is missing") and at most two buttons: "Repeat (n)" and
+  empty "Not fully won yet: a round without a mistake is missing, after which you know every question of this tower") and at most two buttons: "Repeat (n)" and
   "Conquer fully". While it warns (`TowerState.warns`), one line says so in words ("Your knowledge is fading: repeat it before the tower
   falls"; "within a day" only when `fallsAt` is less than 24 hours away). No next step and no road: these stand at the centre, in the menu and on the map. Its page shows the same buttons.
+- **The star** (2026-12-27; the owner: "There was everything right in this round. Do you know why?"). Until then only "Conquer fully" gave it; a round in
+  the arena stored that the tower was won and never that it was won without a mistake. Now every round gives it, winning or repeating: the
+  tower's guardian has given way, no question of the tower was answered wrongly in this round, and every question the round did not ask was known when it
+  began (`model/challenge.ts` `flawlessRuns`, stored like a run of "Conquer fully": `learner.keepRun`). Per tower: a mistake at one tower of a region
+  takes no star from the others. Rounds from before are read from their mark and their answers (`flawlessBefore`); nothing is asked again.
+  Limit: a round broken off after a mistake and begun again asks only what is still open, so the star can come with the second one.
 - **A tower not won** (2026-12-27, the owner): three buttons under each other, in this order: "Teach me" (pl „Naucz mnie”; the filled one: the path that
   explains the tower), "Conquer in a cascade", and last "Conquer · only this tower" (`play/challengeBox.ts`).
 - **The centre**: closed Learn, Listen and, while something is due, Repetition (a laboratory only where one of the first two has nothing);

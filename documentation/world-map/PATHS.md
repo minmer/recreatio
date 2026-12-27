@@ -107,6 +107,7 @@ under colour blindness (walked and not walked at least 4 apart in colour; the pa
 
 ## 5. The stories' routes: curved, bundled, faded (2026-12-25)
 
+2026-12-27: no gate stands at a story's beginning any more ("gate" below is only the point); her person is its sign (map-decisions.md).
 2026-12-26: their lines are no longer painted in the landscape (section 3). The geometry below still carries the stops, the flags and the people
 who walk along a story, and the station look draws it.
 

@@ -63,7 +63,10 @@ const learner = {
     return { answer: { key: card.key, at: Date.now(), correctness }, snapshot: null } as never;
   },
   marks: () => [],
-  spacing: undefined
+  spacing: undefined,
+  holder: { kind: 'local' } as never,
+  /* 2026-12-27 — a tower won without a mistake is stored as a run (its star) */
+  keepRun: async (r: { place: string; cards: number; firstTry: number }) => { ((window as unknown as { __runs?: unknown[] }).__runs ??= []).push(r); }
 };
 
 const summary = (s: ChallengeState): H['states'][number] => ({

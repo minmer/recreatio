@@ -43,7 +43,8 @@ import type { T } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { LevelMark } from '../../../ui/LevelMark';
 import { CalcDockSlot } from '../../calc/calcHost';
-import { MapPartOf } from '../mapCore';
+import { MapPartOf, MapStays } from '../mapCore';
+import { GraphicsPick } from '../MapMenu';
 import { useBackStep } from '../../../chat/backStep';
 import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
@@ -999,7 +1000,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (helpSince.current?.key !== helpKey) helpSince.current = { key: helpKey, at: performance.now() };
     const q = tower !== null ? island.pos.get(tower) : undefined;
     const at = q !== undefined ? { x: q[0], y: q[1] } : hubSpot(node?.key ?? '');
-    return { x: at.x, y: at.y, members: helpers, since: helpSince.current.at };
+    return { x: at.x, y: at.y, members: helpers, since: helpSince.current.at, ...(tower === null ? {} : { near: needsOf(tower) }) };
   }, [helpKey, helpIds, island]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-25 — a challenge has its own screen (the arena over the whole map): the map below stands still, without guardians. */
   const guardMarks = useMemo((): readonly GuardianMark[] | undefined => {
@@ -3266,8 +3267,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     page has its own way back (the travel book: "Leave the world").
   */
   const partOf = useContext(MapPartOf);
+  /* 2026-12-27 (owner) — a page that is only this map: nothing to go back to, no way out here. */
+  const stays = useContext(MapStays);
   const mapPlace = inStage ? stageEntries().find((e) => e.layer === stageLayer) : undefined;
-  const outEl = mapPlace === undefined || book || moreSpec !== null ? null : (
+  const outEl = mapPlace === undefined || stays || book || moreSpec !== null ? null : (
     <button type="button" className="rg-out" onClick={() => leaveEntry(mapPlace.key)} data-rg-out={backEntry === undefined ? 'part' : 'back'}>
       <span aria-hidden="true">×</span><span className="rg-out-word">{backEntry !== undefined ? t('stage.backPrevious') : partOf ?? t('stage.back')}</span>
     </button>
@@ -3386,6 +3389,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         </ul>
       )}
       <div ref={softEdges} className="rg-page-body wk-edges">
+        <section className="rg-book-sec" data-rg-book-sec="graphics">
+          <h3>{t('cogitaWorld.graphics.title')}</h3>
+          <GraphicsPick t={t} onPicked={closeBook} />
+        </section>
         <section className="rg-book-sec" data-rg-book-sec="next">
           <h3>{t('cogitaRegions.book.next')}</h3>
           {!p.canLearn ? <p className="rg-note">{t('cogitaRegions.box.worldGuest')}</p> : !nextKnown ? null : nt === null ? <p className="rg-note">{t('cogitaRegions.box.allDone')}</p> : <>
@@ -3472,7 +3479,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           {inStage && canBrowserFull() && <Switch on={screenFull} onChange={() => toggleBrowserFull()} label={t('cogitaRegions.book.screen')} attrs={{ 'data-rg-book-screen': screenFull ? 'on' : 'off' }} />}
           {debugEl}
           {/* 2026-12-25 (Cogita package 4) — opened from a page with the way back in its address: back to that page, the whole world at once (its levels and box too). */}
-          {inStage && <div className="rg-actions rg-book-leave"><button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); if (backEntry !== undefined) leaveEntry(backEntry.key); else stageBack(); }} data-rg-book-leave={backEntry === undefined ? '' : 'back'}>{t(backEntry === undefined ? 'stage.leaveWorld' : 'stage.backPrevious')}</button></div>}
+          {inStage && !stays && <div className="rg-actions rg-book-leave"><button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); if (backEntry !== undefined) leaveEntry(backEntry.key); else stageBack(); }} data-rg-book-leave={backEntry === undefined ? '' : 'back'}>{t(backEntry === undefined ? 'stage.leaveWorld' : 'stage.backPrevious')}</button></div>}
         </section>
       </div>
     </section>

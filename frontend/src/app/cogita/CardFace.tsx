@@ -33,7 +33,6 @@ import { CogitaContext, Markup, MediaView, percent } from './ui';
 import { FeedbackButton } from './FeedbackButton';
 import { CardDrawing, OptionDrawing } from './CardDrawing';
 import { cardTarget } from './feedback';
-import { WorthTag } from './DifficultyTag';
 import { StatementCard } from '../library/markupView';
 import { blocksField } from './statements';
 import { TexText } from '../ui/tex/Tex';
@@ -840,8 +839,6 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       {/* 2026-11-12 — two parts, `display: contents`: the question, and what the answer adds under it (wmRunFit.ts, QuestionScreen.tsx). */}
       <div className="cg-face-main">
       {head}
-      {/* 2026-12-21 — how hard it is, when the author says so. */}
-      {card.difficulty !== undefined && <p className="cg-face-worth"><WorthTag card={card} t={t} /></p>}
       {/* 2026-12-10 — the picture of the question (`questionDrawing.ts`): above the prompt, full screen on request, never graded. */}
       {card.drawing !== undefined && <CardDrawing text={card.drawing} identity={card.key} />}
       <CardPrompt parts={card.prompt} />

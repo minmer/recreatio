@@ -34,6 +34,9 @@
  *      is what its circle counts (`repeatAt`), and his dots have the colour of how well each question is known now (`repeatDots`)
  *  12. 2026-12-27 (owner: "so that there's always a change of the question") — the only open question is never asked twice in a row: in
  *      between the least known other ones of the tower, each right answer puts out one of the extra red dots
+ *  13. 2026-12-27 (owner: "there was everything right in this round" — the star stayed empty) — a round without a mistake at a tower wins it
+ *      fully (`flawlessRuns`: a stored run, every question right the first time); a mistake, or a question still unknown, does not; a round
+ *      from before is read from its mark and its answers (`flawlessBefore`)
  *
  *   node scripts/app-wm-challenge-check.mjs
  */
@@ -666,6 +669,34 @@ function agree(name, cw, who, before, r) {
   const two = M.startChallenge(cw, M.buildModel(mw, recs.slice(0, 1), T0), { kind: 'region', region: 'reg' }, T0, 'two');
   const z = M.answerChallenge(cw, M.preferGuardian(two, 'Z'), { tower: 'Z', group: 'g/Z/0' }, false, 3000, T0 + 1).state;
   check('change: a tower with a single question — somebody else of the round first', M.nextAsk(cw, z).tower, 'T');
+}
+
+/* == 13. The star of a round without a mistake ==================================================================================== */
+{
+  const mw = world([['A', [], 3], ['B', ['A'], 2]], { regions: [{ key: 'reg', parent: null, towers: ['A', 'B'] }] });
+  const cw = M.challengeWorldOf(mw);
+  let n = 0;
+  const runs = (cs, towers, now) => M.flawlessRuns(cw, cs, towers, now, () => `r${n += 1}`, ['me']).map((r) => [r.place, r.cards, r.firstTry, r.afterCorrection, r.participants]);
+  const all = play(cw, learner(mw), { kind: 'region', region: 'reg' }, () => true, { id: 'all' });
+  check('star: everything right in the round — both towers fully won', runs(all.cs, all.cs.won, all.now), [['A', 3, 3, 0, ['me']], ['B', 2, 2, 0, ['me']]].sort((x, y) => all.cs.won.indexOf(x[0]) - all.cs.won.indexOf(y[0])));
+  let missedOnce = false;
+  const one = play(cw, learner(mw), { kind: 'region', region: 'reg' }, (a) => { if (a.group === 'g/B/1' && !missedOnce) { missedOnce = true; return false; } return true; }, { id: 'one' });
+  check('star: one mistake at B, all won — only A has it', [one.cs.won.slice().sort(), runs(one.cs, one.cs.won, one.now).map((r) => r[0])], [['A', 'B'], ['A']]);
+  /* Two of three known before (a path, a repetition): the round asks the third. */
+  const before = [ans('g/A/0', T0 - 3 * MIN, 1, 'rev-1'), ans('g/A/1', T0 - 2 * MIN, 1, 'rev-1')];
+  const rest = play(cw, learner(mw, before), { kind: 'tower', tower: 'A' }, () => true, { id: 'rest' });
+  check('star: what was known before counts as right', [rest.asks.length, runs(rest.cs, rest.cs.won, rest.now).map((r) => r[0])], [1, ['A']]);
+  /* A repetition: all right, but a question of the tower was never known — not yet; known, too — the star. */
+  const rep = (known) => { const s0 = M.buildModel(mw, known.map((i) => ans(`g/A/${i}`, T0 - 10 * MIN + i, 1, 'rev-1')), T0); let cs = M.startChallenge(cw, s0, { kind: 'repeat', at: 'tower', key: 'A', due: new Map([['A', ['g/A/0']]]) }, T0, 'rp'); cs = M.answerChallenge(cw, cs, { tower: 'A', group: 'g/A/0' }, true, 3000, T0 + 1).state; return runs(cs, ['A'], T0 + 1).length; };
+  check('star: a repetition without a mistake — only when every question of the tower is known', [rep([0, 1]), rep([0, 1, 2])], [0, 1]);
+  /* A round from before: only its mark and its answers. */
+  const cardsOf = (t) => mw.towers.get(t)?.groups.map((g) => `c/${g}`);
+  const seen = (p, id) => { const who = learner(mw); play(cw, who, { kind: 'region', region: 'reg' }, p, { id }); return who; };
+  const w1 = seen(() => true, 'x.1');
+  missedOnce = false;
+  const w2 = seen((a) => { if (a.group === 'g/B/1' && !missedOnce) { missedOnce = true; return false; } return true; }, 'x2');
+  check('star: rounds from before — all right: both; one mistake at B: A; a mark without its answers: nothing', [
+    [...M.flawlessBefore(M.gaveOf(w1.values), w1.answers, cardsOf)].sort(), [...M.flawlessBefore(M.gaveOf(w2.values), w2.answers, cardsOf)], [...M.flawlessBefore(M.gaveOf(w1.values), [], cardsOf)]], [['A', 'B'], ['A'], []]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

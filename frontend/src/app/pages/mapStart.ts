@@ -22,5 +22,12 @@ export type MapStartRule = 'ask' | 'open' | null;
 
 export const MapStart = createContext<MapStartRule>(null);
 
+/**
+ * 2026-12-27 (owner: "if there is a page with only one module … this button isn't available") — the module IS the page and shows nothing but
+ * its map: there is no page to go back to, so the map has no way out of its own (`WorldStart.tsx`). Said by `PageWhole.tsx`; a module with
+ * more than its map under it takes it back (the class page).
+ */
+export const MapIsPage = createContext(false);
+
 /** The rule of a page module: the whole page (`fill`) opens its map at once, every other module asks first. */
 export const mapStartOf = (ctx: { readonly fill?: boolean }): Exclude<MapStartRule, null> => (ctx.fill === true ? 'open' : 'ask');

@@ -644,11 +644,13 @@ const segDist = (pts, x, y) => {
   const at = Object.fromEntries(['A', 'B', 'a', 'b', 'c', 'd'].map((id, i) => [id, { x: (i % 3) * 220, y: Math.floor(i / 3) * 220, r: 28, h: 50 + i * 8 }]));
   const marks = Object.keys(at).map((tower) => ({ tower, lights: 3, warm: 0, grown: 0, faded: false, hue: Number.NaN, state: 'stand' }));
   const top = (id) => ({ id, x: at[id].x, y: at[id].y, top: at[id].h, r: at[id].r }), ground = (x, y) => 0.01 * x - 0.02 * y;
-  const drawn = (gather) => G.guardiansOf({ guardians: marks, gather }, (id) => at[id] ?? null, [], () => 46);
+  /* 2026-12-27 — with `walls`: they build round it. */
+  let walls = false;
+  const drawn = (gather) => G.guardiansOf({ guardians: marks, gather }, (id) => at[id] ?? null, [], () => 46, undefined, undefined, walls ? (x, y) => ({ r: 32, bars: Object.values(at).filter((q) => q.x !== x || q.y !== y).map((q) => [q.x, q.y, q.r]) }) : undefined);
   const to = (id, members, since) => drawn({ x: at[id].x, y: at[id].y, members, since });
   /* A story of choices: [when, what is chosen], frame by frame; the largest step of anybody between two frames, and who stands where at the end. */
   const play = (steps, end, motion = 'full', dt = 8) => {
-    const F = new GuardianFrame(), last = new Map(), out = { jump: 0, twice: false, over: 0, until: 0 };
+    const F = new GuardianFrame(), last = new Map(), out = { jump: 0, twice: false, over: 0, until: 0, walls: [] };
     let g = drawn(null), k = 0;
     F.input(g, 0, motion);
     for (let t = 0; t <= end; t += dt) {
@@ -661,6 +663,7 @@ const segDist = (pts, x, y) => {
         last.set(F.towers[i], now);
       }
       if (F.until(g, motion) > t) out.until = t;
+      if (walls) out.walls.push({ t, n: F.walls.length, built: F.walls.map((w) => w.built), height: F.walls.map((w) => w.height) });
     }
     out.home = (id) => { const i = F.towers.indexOf(id), p = F.poses[i]; return p.onTop && p.x === at[id].x && p.y === at[id].y && p.foot === at[id].h; };
     out.slot = (id, there) => { const s = F.standRound(at[there].x, at[there].y).find((q) => q.tower === id), p = F.poses[F.towers.indexOf(id)]; return s !== undefined && near(p.x, s.x) && near(p.y, s.y) && !p.onTop; };
@@ -683,6 +686,37 @@ const segDist = (pts, x, y) => {
   check('chosen, chosen anew, let go in the middle of a walk (40 times): never a jump, all home at the end', all && Math.max(go.jump, back.jump, on.jump, worst) < 6, `largest step in 8 ms: ${Math.max(go.jump, back.jump, on.jump, worst).toFixed(1)} units`);
   const still = play([[1000, 'A', ['a', 'b', 'c']], [2000, null]], 2100, 'reduced');
   check('reduced motion: there at once, home at once, no frames', still.until === 0 && Object.keys(at).every(still.home) && play([[1000, 'A', ['a']]], 1008, 'reduced').slot('a', 'A'));
+  /* 2026-12-27 (the owner: "when they are coming to a tower, they should build a wall as it was described before"). */
+  walls = true;
+  const wg = play([[1000, 'A', ['a', 'b', 'c']]], 8000), end = wg.walls.at(-1), slots = to('A', ['a', 'b', 'c'], 0).gather.slots;
+  const span = slots.map((s) => s.wall.a1 - s.wall.a0);
+  check('wall: each builds his even part of a closed ring round the tower, standing just outside it and looking at it', wg.slot('a', 'A') && slots.length === 3 && near(span.reduce((s, x) => s + x, 0), 2 * Math.PI) && span.every((x) => near(x, span[0]))
+    && slots.every((s) => { const d = Math.hypot(s.x - at.A.x, s.y - at.A.y); return d > s.wall.R + 4 && d < s.wall.R + 14 && near(Math.sin(s.yaw), (at.A.x - s.x) / d) && near(Math.cos(s.yaw), (at.A.y - s.y) / d); }), JSON.stringify(span));
+  const first = wg.walls.find((w) => w.n > 0).t, arrive = Math.min(...slots.map((s) => s.delay + s.descend + s.walk));
+  check('wall: nothing before the first is there, then it grows, whole at the end; no frames at rest', first >= 1000 + arrive && first <= 1000 + arrive + 40 && end.n === 3 && end.built.every((k) => k === 1) && wg.walls.every((w, i) => i === 0 || w.built.reduce((s, x) => s + x, 0) >= wg.walls[i - 1].built.reduce((s, x) => s + x, 0) - 1e-9) && wg.until < 1000 + G.GATHER_MS + 1700, String([first, arrive, wg.until]));
+  const wb = play([[1000, 'A', ['a', 'b', 'c']], [6000, null]], 11000), down = wb.walls.filter((w) => w.t >= 6000 && w.n > 0);
+  check('wall: let go it comes down first, then they walk home', Object.keys(at).every(wb.home) && !wb.twice && down.length > 0 && down.at(-1).t < 6700 && down.every((w, i) => i === 0 || w.height[0] <= down[i - 1].height[0]) && wb.jump < 6, String([down.at(-1)?.t, wb.jump]));
+  const same = play([[1000, 'A', ['a', 'b', 'c']], [6000, 'A', ['a', 'b', 'c']]], 7000);
+  check('wall: chosen again it stands, nobody moves', same.walls.filter((w) => w.t >= 6000).every((w) => w.n === 3 && w.height.every((h) => h === 1) && w.built.every((k) => k === 1)));
+  const other = play([[1000, 'A', ['a', 'b', 'c']], [6000, 'B', ['c', 'd']]], 12000);
+  check('wall: another tower chosen — the old one is gone, the new one stands', other.walls.at(-1).n === 2 && other.slot('c', 'B') && other.jump < 6, String(other.jump));
+  let wWorst = 0, wAll = true;
+  for (let i = 0; i < 40; i += 1) {
+    const T1 = 1000 + rnd() * 5000, T2 = T1 + rnd() * 5000, T3 = T2 + rnd() * 5000, some = () => ['a', 'b', 'c', 'd'].filter(() => rnd() < 0.6);
+    const q = play([[1000, 'A', some()], [T1, 'B', some()], [T2, rnd() < 0.5 ? null : 'A', some()], [T3, null]], T3 + 5000);
+    wWorst = Math.max(wWorst, q.jump); if (q.twice || !Object.keys(at).every(q.home) || q.walls.at(-1).n !== 0) wAll = false;
+  }
+  check('wall: 40 changes of mind — never a jump, all home, no wall left', wAll && wWorst < 6, wWorst.toFixed(1));
+  const stillW = play([[1000, 'A', ['a', 'b', 'c']]], 1008, 'reduced');
+  check('wall: reduced motion — it stands at once, no frames', stillW.until === 0 && stillW.walls.at(-1).n === 3 && stillW.walls.at(-1).built.every((k) => k === 1));
+  {
+    const many = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`m${i}`, { x: 300 * Math.cos(i), y: 300 * Math.sin(i) + 3 * i, r: 32, h: 40 }]));
+    const sl = G.builderSlots(0, 0, Object.entries(many).map(([tower, q]) => ({ tower, ...q })), { r: 32, bars: [] }, G.GUARD_H * 0.62, new Set(['m70', 'm71']), () => false);
+    let close = Infinity;
+    for (let i = 0; i < sl.length; i += 1) for (let j = 0; j < i; j += 1) close = Math.min(close, Math.hypot(sl[i].x - sl[j].x, sl[i].y - sl[j].y));
+    check('wall: 80 of them — who is needed directly builds the innermost ring, nobody stands on another, all have a place', sl.length === 80 && new Set(sl.map((s) => s.tower)).size === 80 && ['m70', 'm71'].every((id) => sl.find((s) => s.tower === id).wall?.ring === 0) && close > G.GUARD_H * 0.62 * 0.6 && sl.some((s) => s.wall === undefined), close.toFixed(1));
+  }
+  walls = false;
   const star = (conquered, perfect, levels = 2, total = 4) => X.starOf({ conquered, perfect, levels, total });
   check('star: gold when fully won, empty when won only, none on a tower not won, without levels or without questions', star(true, true) === 'full' && star(true, false) === 'open' && star(false, false) === null && star(true, false, 0) === null && star(true, false, 2, 0) === null);
 }
