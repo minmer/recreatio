@@ -137,6 +137,7 @@ const float WAY_HALF_PAVED = ${(WAY_W.walked / 2).toFixed(3)};
 const float WAY_MIN_PX = ${WAY_MIN_PX.toFixed(3)};
 const float WAY_MIN_PAVED = ${WAY_MIN_PAVED_PX.toFixed(3)};
 const float WAY_STONE = ${PAVING.stone.toFixed(3)};
+#ifndef M3_LEAN
 /* Paving stones of every shape: how far the joint is (0: on it), and the stone's own shade (0 … 1). */
 vec2 paving(vec2 p) {
   vec2 i = floor(p), f = p - i;
@@ -149,6 +150,7 @@ vec2 paving(vec2 p) {
   }
   return vec2(sqrt(b) - sqrt(a), id);
 }
+#endif
 /*
   The ground's colour with the way that lies here (col unchanged where none does). g: the ground point, gx/gy: its change per pixel,
   blade: the grass here (1 on average) — the way is trodden into the same grass: its edge frays where blades grow in, its middle is
@@ -185,7 +187,11 @@ vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
   float px = max(length(vec2(dot(across, gx), dot(across, gy))), 1e-5);
   float near = 1.0 - smoothstep(0.45, 1.6, px * uDpr);
   float own = mix(WAY_HALF, WAY_HALF_PAVED, look.x), want = max(own, 0.5 * mix(WAY_MIN_PX, WAY_MIN_PAVED, look.x) * uDpr * px), hw = min(want, uWayBox.w * 0.8);
+#ifdef M3_LEAN
+  float fray = 0.0;
+#else
   float fray = near * ((vnoise(g / 6.5) - 0.5) * 1.5 + (vnoise(g / 2.1 + 31.0) - 0.5) * 0.9 + (blade - 1.0) * 0.9) * (1.0 - 0.9 * look.x);
+#endif
   float e = d + fray, soft = max(px * 0.75, near * mix(0.9, 0.3, look.x));
   float body = (1.0 - smoothstep(hw - soft, hw + soft, e)) * (hw / want);
   /* The pressed grass beside it: darker, never a line. */
@@ -194,12 +200,15 @@ vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
   col *= 1.0 - 0.2 * rim;
   float mid = 1.0 - smoothstep(0.1, 0.95, d / hw);
   vec3 earth = uWayEarth;
+#ifndef M3_LEAN
   earth *= 1.0 + near * (0.1 * (vnoise(g / 4.0 + 9.0) - 0.5) + 0.07 * (vnoise(g / 1.1) - 0.5));
+#endif
   earth *= mix(1.0, blade, near * 0.3 * (1.0 - 0.6 * mid));
   earth *= 0.94 + 0.08 * mid;
   /* The paving: stones with their joints between two rows of kerb; from afar one even band. */
   float stone = 1.0;
   if (look.x > 0.0) {
+#ifndef M3_LEAN
     float seen = 1.0 - smoothstep(WAY_STONE / ${(PAVING.px * 2).toFixed(1)}, WAY_STONE / ${PAVING.px.toFixed(1)}, px * uDpr);
     if (seen > 0.0) {
       vec2 p = paving(g / WAY_STONE);
@@ -207,6 +216,7 @@ vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
       float slab = mix((0.92 + 0.15 * p.y) * (1.0 - 0.38 * joint), 0.8, kerb);
       stone = mix(1.0, slab, seen);
     }
+#endif
     earth = mix(earth, uWayWorn * stone, look.x);
   }
   earth = mix(earth, uWayLit * mix(0.94 + 0.08 * mid, stone, look.x), 0.92 * look.y);

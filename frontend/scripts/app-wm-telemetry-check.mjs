@@ -60,6 +60,9 @@ for (let i = 0; i < 40; i += 1) pace.feed(150);
 ok(pace.step === T.PACE_MOST && T.pacedDpr(2, 0, true) === 2 && T.pacedDpr(1.25, 2, false) === 0.75 && T.pacedDpr(2, 3, true) === 1, 'at most three steps');
 { const q = new T.FramePace(); ok(!q.feed(450) && !q.feed(450) && !q.feed(450) && q.feed(450), 'four are enough when they took more than a second'); }
 { const q = new T.FramePace(); for (let i = 0; i < 40; i += 1) q.feed(i % 8 === 0 ? 900 : 17); ok(q.step === 0, 'single long pictures do not lower it'); }
+ok(T.stepFor([0.25, 3], [0.6, 4], 2, 1.25) === 0 && T.stepFor([0.25, 12], [0.6, 60], 1.5, 1.25) > 0 && T.stepFor([0.25, 100], [0.6, 500], 1.5, 1.25) === T.PACE_MOST, 'two small pictures tell how large one may be');
+ok(Math.abs(T.msFor([0.25, 10], [0.5, 40], 1) - 160) < 0.01, 'the time grows with the pixels');
+{ const q = new T.FramePace(1); q.atLeast(3); q.atLeast(0); ok(q.step === 3, 'the measure only lowers'); }
 const p2 = new T.Pace('x', 5); busy(12); ok(p2.due() === false, 'nothing to give way to outside a browser');
 const service = new Set([...readFileSync(`${FE}/../backend/Api/Cogita/MapTelemetry.cs`, 'utf8').split('Keys = new(')[1].split('};')[0].matchAll(/"([A-Za-z0-9]+)"/g)].map((m) => m[1]));
 
@@ -75,7 +78,7 @@ else {
     window.__sent=[];var was=window.fetch;window.fetch=function(u,o){if(String(u).indexOf("/telemetry/map")>=0){window.__sent.push({body:JSON.parse(o.body),cred:o.credentials,type:o.headers["Content-Type"],keep:o.keepalive});return Promise.resolve(new Response(null,{status:204}));}return was.apply(this,arguments);};})()`;
   /* Devices that fail in the ways the reports told (`?break=`): `aa` one colour with smoothed edges only, `blank` always one colour, `lost` the
      context taken away while the first map makes its programs, `link` a program of the first map that fails without a word. */
-  const broken = `(function(){var q=new URLSearchParams(location.search);try{if(!q.has("again")){localStorage.removeItem("cg-wm-plain");localStorage.removeItem("cg-wm-pace");}}catch(e){}q=q.get("break");if(!q)return;var maps=0,gc=HTMLCanvasElement.prototype.getContext;
+  const broken = `(function(){var q=new URLSearchParams(location.search);try{if(!q.has("again")){localStorage.removeItem("cg-wm-tried");localStorage.removeItem("cg-wm-pace");}}catch(e){}if(q.has("feel"))window.__m3Pace=true;q=q.get("break");if(!q)return;var maps=0,gc=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(k,a){if(k==="webgl2"&&window.__refuse)return null;var c=gc.apply(this,arguments),el=this;if(k!=="webgl2"||!c||c.__seen||!a||!("premultipliedAlpha" in a))return c;c.__seen=1;maps+=1;var first=maps===1,smooth=a.antialias===true;
       if(q==="aa"||q==="blank"){var rp=c.readPixels;c.readPixels=function(x,y,w,h,f,t,p){rp.apply(c,arguments);if(q==="blank"||smooth){p[0]=p[1]=p[2]=0;p[3]=255}}}
       if(q==="lostall"){var gr=c.getProgramParameter,off=false;c.getProgramParameter=function(p,n){if(n!==c.LINK_STATUS)return gr.apply(c,arguments);if(!off){off=true;window.__refuse=true;c.getExtension("WEBGL_lose_context").loseContext()}return false};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
@@ -131,19 +134,25 @@ else {
       await b.open(`mode=whole&kind=view&break=lostall${n === 1 ? '' : '&again=1'}`);
       await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
       const got = (await sentNow()).map((x) => x.body);
-      const l = got.find((x) => x.kind === 'load'), kept = await b.eval('localStorage.getItem("cg-wm-plain")');
+      const l = got.find((x) => x.kind === 'load'), kept = await b.eval('localStorage.getItem("cg-wm-tried")');
       ok(got.filter((x) => x.kind === 'error').length === errors && l?.mode === 'simple' && l?.notice === want && String(kept).startsWith(`${tried}@`),
         `no graphics any more after a loss, opening ${n}: ${errors === 0 ? 'the simple map at once' : 'the simple map, gentler the next time'}`, [kept, got.map((x) => [x.kind, x.problem, x.detail, x.mode, x.notice, x.plain])]);
     }
     await b.open('mode=whole&kind=view&again=1');
     await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
     ok((await sentNow()).find((x) => x.body.kind === 'load')?.body.mode === 'simple', 'given up: also when the device could again');
-    await b.eval('localStorage.setItem("cg-wm-plain", "2@" + Date.now()); true');
+    await b.eval('localStorage.setItem("cg-wm-tried", "2@" + Date.now()); true');
     await b.open('mode=whole&kind=view&again=1');
     await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
+    if (process.env.SHOT) await b.shot(process.env.SHOT);
     { const l = (await sentNow()).find((x) => x.body.kind === 'load')?.body; ok(l?.mode === 'full' && l.plain === true && l.samples === 0 && l.pace === 3, 'the third way: plain and with the fewest pixels, and it stands', l); }
     }
     if (part('load')) {
+    /* The small pictures before the first one: this software drawing is slow, so it begins with fewer pixels, and still stands. */
+    await b.size(1280, 800, false);
+    await b.open('mode=whole&kind=view&feel=1');
+    await b.until('window.__sent.some((x) => x.body.kind === "load")', 40000);
+    { const l = (await sentNow()).find((x) => x.body.kind === 'load')?.body; console.log('feel', JSON.stringify([l?.mode, l?.pace, l?.firstFrameMs, l?.canvasW])); ok(l?.mode === 'full' && l.pace > 0, 'a slow device is measured before the first large picture', l); }
     /* A page that died: its mark is still there when the next one loads. */
     await b.eval('Storage.prototype.removeItem = () => undefined; sessionStorage.setItem("wm-telemetry-open", "stands"); true');
     await b.open('mode=whole&kind=view');

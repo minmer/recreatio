@@ -3111,7 +3111,14 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   smoothed edges and with the least memory, then with the fewest pixels, then the simple map at once; for a week after the last time, or
   until a choice in the map's menu. `detail` says `try 2` … then. The seconds before the map were the browser building the device's copy of a
   whole library in one go: it lies in pieces now and is read with pauses (`library/keptRows.ts`, also the service's large first
-  answer; the copy in one record is still read and rewritten). Reads from the device carry names, too (`read entries`, `read rows`).
+  answer; the copy in one record is still read and rewritten). Reads from the device carry names, too (`read entries`, `read rows`; `after …`: what the reader does
+  with it at once; `open`: opening the entries, with pauses).
+- **"Web page caused context loss and was blocked"** (the same tablet, with the gentler try): the map's own drawing costs it the graphics. Since
+  then the first picture is not the largest one: two small ones are timed (`FEEL`, `stepFor` in `map3d/m3Pace.ts`) and the resolution
+  follows from them; the loss tells where it happened (`programs`, `feel=0.25`, `first,ms=40/90` with the times of the small ones, `standing`).
+  From the second try on (or with a kept `pace` of 2) the ground is drawn lean (`M3_LEAN` in the shaders: one grass, no contour lines, no
+  stones and frayed edges, plain colour sums), about half the work. After a loss the page asks whether it is given graphics again before it
+  builds a second 3D map.
 - Check: `scripts/app-wm-telemetry-check.mjs` (parts: `load`, `broken`, `again`), `scripts/app-kept-rows-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification

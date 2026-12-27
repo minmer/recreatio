@@ -24,7 +24,7 @@ import { cameraSlot, keepCamera, keptCamera } from '../../worlds/cameraKept';
 import { GraphicsQuestion } from '../GraphicsQuestion';
 import { NO_NAMES, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
-import { glSupportOnce, reportFrame, slowAnew, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
+import { glSupport, glSupportOnce, reportFrame, slowAnew, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import { mapDraws, mapFailed, mapFrame, mapReady } from '../wmTelemetry';
 import { step } from '../../../core/steps';
 import { keepTried, triedOf, TRY_NONE, TRY_PLAIN } from './m3Pace';
@@ -184,7 +184,13 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
       /* Lost once: the simple map at once, a fresh 3D map (a new context) a second later; lost again → simple with a notice. */
       lostOnce.current = true;
       lastFallback.current = 'lost: retry';
-      window.setTimeout(() => setGen((g) => g + 1), 1000);
+      /* 2026-12-27 — asked first whether the page is given graphics at all: some devices refuse, and a 3D map made for nothing costs seconds. */
+      window.setTimeout(() => {
+        pillars.current?.redraw();
+        if (glSupport() === null) { setGen((g) => g + 1); return; }
+        mapFailed('gl-nowebgl', 'after a loss');
+        setFailure('lost');
+      }, 1000);
       return;
     }
     lastFallback.current = `${why}${detail === undefined ? '' : `: ${detail}`}`;

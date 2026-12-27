@@ -35,7 +35,7 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { framePace, pacedDpr } from './m3Pace';
+import { FEEL, feels, framePace, pacedDpr, stepFor } from './m3Pace';
 import { BANNER_MIN_PX, BANNER_POLE, PLAZA_R } from './m3Banner';
 import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { WAY_W } from './m3Own';
@@ -391,7 +391,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   };
 
   /** One frame. Before the programs are compiled only the verified first frame (`first`) draws: nothing compiles on the main thread. */
-  function drawFrame(now: number, first = false, sharp = false): void {
+  function drawFrame(now: number, first = false, sharp = false, feel = 0): void {
     const r = R.current, m = model.current;
     if (r === null || m === null || status.current === 'failed' || (status.current === 'loading' && !first)) return;
     let c = cam.current;
@@ -406,7 +406,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (now >= f.t0 + f.ms) { flight.current = null; cam.current = clamp(f.to, now); c = cam.current; levelCheck(); }
     }
     /* Moving frames at a lower pixel ratio, the frame at rest at the device's (r8 Part 4). */
-    const v = { ...vp.current, dpr: pacedDpr(sharp || first ? vp.current.dpr : dprMoving(tierRef.current, vp.current.dpr), framePace.step, sharp || first) };
+    const v = { ...vp.current, dpr: feel > 0 ? feel : pacedDpr(sharp || first ? vp.current.dpr : dprMoving(tierRef.current, vp.current.dpr), framePace.step, sharp || first) };
     const M = matricesOf(c, v, m.span);
     mats.current = M;
     const L = limits.current;
@@ -1254,11 +1254,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const t0 = performance.now();
     let pixels = 0;
     const hasFailed = () => status.current === 'failed';
+    /* Where the device was when it took the graphics away: told with the loss. */
+    let at = 'programs';
     import('./gl/m3Gl').then(async (mod) => {
       if (gone) return;
       let refused = '';
       cv.addEventListener('webglcontextcreationerror', (e) => { refused = (e as WebGLContextEvent).statusMessage; }, { once: true });
-      const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost'); }, P.current.plain === true);
+      const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost', at); }, P.current.plain === true, P.current.plain === true || framePace.step >= 2);
       if (r === 'nowebgl') { fail('nowebgl', refused === '' ? undefined : refused); return; }
       R.current = r;
       compileMs.current = await r.ready;
@@ -1273,7 +1275,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         if (err === null) return true;
         await twoFrames();
         if (gone || hasFailed()) return false;
-        if (r.lost()) { lostRef.current = true; fail('lost', `programs: ${err}`); } else fail('compile', err);
+        if (r.lost()) { lostRef.current = true; fail('lost', `${at}: ${err}`); } else fail('compile', err);
         return false;
       };
       if (!(await compiled())) return;
@@ -1285,6 +1287,25 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       await quietMoment(FIRST_QUIET_MS);
       if (gone) return;
       resize();
+      /* 2026-12-27 — small pictures first (`m3Pace.FEEL`): how large one may be on this device, before a long one costs us the graphics. */
+      if (feels()) {
+        const took: [number, number][] = [];
+        for (const k of FEEL) {
+          if (k >= vp.current.dpr) break;
+          at = `feel=${k},ms=${took.map(([, ms]) => ms.toFixed(0)).join('/')}`;
+          drawFrame(performance.now(), true, false, k);
+          if (hasFailed() || !(await compiled())) return;
+          let ms = Infinity;
+          /* The first one also carries everything to the chip, and a sleeping chip wakes up slowly: the shortest counts. */
+          for (let i = 0; i < 3 && !r.lost(); i += 1) { ms = Math.min(ms, r.again()); if (ms < 6) break; }
+          if (r.lost()) { lostRef.current = true; fail('lost', at); return; }
+          took.push([k, ms]);
+          await twoFrames();
+          if (gone || hasFailed()) return;
+        }
+        if (took.length === 2) framePace.atLeast(stepFor(took[0]!, took[1]!, vp.current.dpr, dprMoving(tierRef.current, vp.current.dpr)));
+        at = `first,ms=${took.map(([, ms]) => ms.toFixed(0)).join('/')}`;
+      }
       /*
         The first frame, drawn now and read back in the same task. 2026-12-27 (telemetry: an Android tablet gave one colour twice) — a
         picture of one colour is drawn again, twice; a context the device took away meanwhile reads as one colour, too: that is "lost".
@@ -1295,12 +1316,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         let px: ReturnType<typeof r.verify>;
         try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
         if (px.painted > 0 && px.distinct >= 2) { pixels = px.painted; break; }
-        if (r.lost()) { lostRef.current = true; fail('lost', `first picture ${tries}`); return; }
+        if (r.lost()) { lostRef.current = true; fail('lost', at); return; }
         if (tries >= FIRST_TRIES) { fail('blank', `${px.painted}/${px.samples} ${px.facts}`); return; }
         await twoFrames();
         if (gone || hasFailed()) return;
       }
       status.current = 'ready';
+      at = 'standing';
       firstAt.current = performance.now() - t0;
       levelCheck();
       P.current.onReady?.({ tier: tierRef.current, compileMs: compileMs.current, firstFrameMs: firstAt.current, pixels });

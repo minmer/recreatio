@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { idbDelete, idbForget, idbGet, idbKeys, idbPut } from '../core/idb';
+import { Pace } from '../core/steps';
 import { dropRows, keepRows, readRows } from './keptRows';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
@@ -755,9 +756,11 @@ export class LibraryStore implements Lookup {
     /* The first opening is counted (the world's loading layer); a later sync with a few changes is not. */
     const counted = !this.loaded && rows.length > 0;
     let seen = 0, told = 0;
+    const pace = new Pace('open', 40);
     if (counted) this.setOpening({ step: 'open', done: part.done, total: part.total });
     for (const row of rows) {
       seen += 1;
+      if (counted && pace.due()) await pace.rest();
       if (counted && (seen - told >= 200 || seen === rows.length)) { told = seen; this.setOpening({ step: 'open', done: part.done + seen, total: part.total }); }
       const heavy = HEAVY_KINDS.has(row.kind);
       if (row.deletedAt !== null) this.rowIds.delete(row.entryId.toLowerCase()); else this.rowIds.add(row.entryId.toLowerCase());

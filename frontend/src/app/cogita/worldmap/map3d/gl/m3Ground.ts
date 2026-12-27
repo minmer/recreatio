@@ -91,7 +91,8 @@ function tileMesh(T: Terrain, tl: { readonly i0: number; readonly j0: number; re
   return mesh;
 }
 
-export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
+/** `lean` (2026-12-27): the same ground without its costly fine work (`M3_LEAN` in the shaders). */
+export function createGround(parent: Object3D, U: LightUniforms, aniso = 0, lean = false) {
   const hU: HeightUniforms = {
     uHeight: { value: null }, uHGrid: { value: [0, 0, 1] }, uHN: { value: [2, 2] },
     uHeightF: { value: null }, uHGridF: { value: [0, 0, 1] }, uHNF: { value: [2, 2] }, uHFBox: { value: [1, 1, 0, 0] }
@@ -129,7 +130,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     gt.wrapS = RepeatWrapping; gt.wrapT = RepeatWrapping;
     tU.uGrass.value = gt;
   }
-  const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
+  const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU }, ...(lean ? { defines: { M3_LEAN: 1 } } : {}) });
   /*
    * 2026-12-24 — the tiles come with the first model, after the renderer compiled its programs (`compileAsync`): the terrain's program
    * (the largest) then compiled inside the first frame, on the main thread. An empty, hidden mesh with the same material makes it one

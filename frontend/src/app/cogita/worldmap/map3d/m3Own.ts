@@ -111,9 +111,16 @@ export const ownUniforms = (l: OwnLook): { readonly not: number[]; readonly mine
   ({ not: [l.notC, l.notL, l.hatch, l.haze], mine: [l.mineC, l.mineL, l.sheen, l.glow], glowPx: l.glowPx, player: l.player === undefined ? [0, 0, 0, -1] : [l.player[0] / 255, l.player[1] / 255, l.player[2] / 255, l.wash ?? 0] });
 
 /** The shader's OKLab helpers (the same matrices as above) and the frontier width. */
+/* 2026-12-27 — M3_LEAN (`gl/m3Gl.ts`): a device whose graphics chip gives up gets the same ground without its costly fine work. */
 export const OWN_GLSL = /* glsl */ `
 const float FRONTIER_PX = ${FRONTIER_PX.toFixed(3)};
 const float HATCH_COVER = ${HATCH_COVER.toFixed(3)};
+#ifdef M3_LEAN
+/* Chroma and lightness in plain colour space: close enough, a tenth of the work. */
+float greyO(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 shiftO(vec3 c, float cK, float dL) { vec3 l = vec3(greyO(c)); return clamp((l + (c - l) * cK) * (1.0 + 1.8 * dL), 0.0, 1.0); }
+vec3 greyOfO(vec3 c) { return vec3(greyO(c)); }
+#else
 vec3 toLinO(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 toEncO(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 labOf(vec3 c) {
@@ -128,6 +135,8 @@ vec3 rgbOfLab(vec3 o) {
   return toEncO(vec3(4.0767416621 * lms.x - 3.3077115913 * lms.y + 0.2309699292 * lms.z, -1.2684380046 * lms.x + 2.6097574011 * lms.y - 0.3413193965 * lms.z, -0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.707614701 * lms.z));
 }
 vec3 shiftO(vec3 c, float cK, float dL) { vec3 o = labOf(c); return rgbOfLab(vec3(clamp(o.x + dL, 0.0, 1.0), o.yz * cK)); }
+vec3 greyOfO(vec3 c) { return rgbOfLab(vec3(labOf(c).x, 0.0, 0.0)); }
+#endif
 `;
 
 /*

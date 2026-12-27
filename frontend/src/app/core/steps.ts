@@ -31,6 +31,10 @@ export function step<R>(name: string, run: () => R): R {
   }
 }
 
+/** Work under a name that ends only now (what runs on by itself after a read). */
+export const since = (name: string, from: number): void => { const to = clock(); keep(name, from, to, to - from); };
+export const nowMs = clock;
+
 /** The named steps that began before `until`, once (they are forgotten here). */
 export function takeSteps(until: number): readonly Step[] {
   const out = steps.filter((s) => s.from <= until);

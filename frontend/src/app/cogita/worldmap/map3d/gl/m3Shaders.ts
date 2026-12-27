@@ -206,11 +206,16 @@ ${WAYS_GLSL}
 */
 vec3 plainTex(vec3 c, vec2 g) {
   if (uStation > 0.5) return c;
+#ifdef M3_LEAN
+  float hi = clamp(vRel / max(uAmp, 1.0) / 1.4, 0.0, 1.0);
+  return clamp(c * (1.0 + TERRAIN_HYPSO * hi) + vec3(0.006, 0.003, -0.004) * hi, 0.0, 1.0);
+#else
   vec2 q = mod(g, 4096.0);
   float m = 0.65 * vnoise(q / 240.0) + 0.35 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 90.0 + 17.0);
   float hi = clamp(vRel / max(uAmp, 1.0) / 1.4, 0.0, 1.0);
   vec3 lit = c * (1.0 + TERRAIN_HYPSO * hi) + vec3(0.006, 0.003, -0.004) * hi;
   return clamp(lit * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5)), 0.0, 1.0);
+#endif
 }
 /*
   2026-12-20 (owner) — GRASS: drawn blades (m3Grass, x: light, y: warmth) at two scales, the second turned and larger, so the tile never
@@ -218,10 +223,14 @@ vec3 plainTex(vec3 c, vec2 g) {
 */
 vec2 grassAt(vec2 g) {
   vec2 a = texture(uGrass, g / GRASS_TILE).rg;
+#ifdef M3_LEAN
+  return vec2(a.x / GRASS_MEAN, a.y);
+#else
   vec2 b = texture(uGrass, mat2(0.819, -0.574, 0.574, 0.819) * g / (GRASS_TILE * 1.73) + 0.37).rg;
   float w = smoothstep(0.35, 0.65, vnoise(mod(g, 4096.0) / 70.0));
   vec2 m = mix(a, b, w);
   return vec2(m.x / GRASS_MEAN, m.y);
+#endif
 }
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 /* 2026-12-27 (slow phones) — which leaves lie here is read once for all three rows (it was: three times), and inside a leaf, almost
@@ -312,8 +321,7 @@ void main() {
        a little less chroma and light, a slight haze, a fine diagonal hatch (screen-stable, low contrast) — a hovered region shows more
        of its hue and no hatch; MINE: clean, a little more chroma and light, a sheen if the look has one. */
     vec3 nw = shiftO(tint, mix(uOwnNot.x, 1.0, hov * 0.6), uOwnNot.y * (1.0 - hov));
-    float nl = labOf(nw).x;
-    vec3 notWon = mix(nw, rgbOfLab(vec3(nl, 0.0, 0.0)), uOwnNot.w);
+    vec3 notWon = mix(nw, greyOfO(nw), uOwnNot.w);
     float ht = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / (7.0 * uDpr)) - 0.5) * 2.0;
     float hatchLine = 1.0 - smoothstep(HATCH_COVER - 0.1, HATCH_COVER + 0.02, ht);
     notWon *= 1.0 - uOwnNot.z * hatchLine * (1.0 - hov);
@@ -417,6 +425,7 @@ void main() {
       col = mix(col, frontC, (1.0 - smoothstep(wR - px * 0.4, wR + px * 1.2, dR)) * 0.92 * landF);
     }
   }
+#ifndef M3_LEAN
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
   if ((uContourK > 0.0 || uStation > 0.5) && vRel > 0.3 && uAmp > 0.5) {
     float h = vRel / uContourStep;
@@ -430,6 +439,7 @@ void main() {
     float a = (1.0 - smoothstep(w, w + 1.0, d)) * max(uContourK, uStation * 0.7) * smoothstep(0.3, 3.0, vRel) * (1.0 - smoothstep(0.18, 0.4, fw));
     col = uStation > 0.5 ? mix(col, uBorderSub, a * mix(0.3, 0.5, major)) : mix(col, col * 0.8, a * mix(0.45, 0.75, major));
   }
+#endif
   /*
     2026-12-26 (the owner: "displayed directly on the grass … staying for all time") — THE WAYS, after everything else on the ground and
     before the light: they bend, darken and brighten with it, and go on over a border. Only their own state is asked, never the

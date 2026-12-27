@@ -12,7 +12,8 @@ const WINDOW = 8;
 const FEW = 4;
 const FEW_MS = 1200;
 const KEY = 'cg-wm-pace';
-const TRY_KEY = 'cg-wm-plain';
+/* (Another name than before: what failed with the heavy ground says nothing about the lean one.) */
+const TRY_KEY = 'cg-wm-tried';
 const WEEK_MS = 7 * 86_400_000;
 
 /** The most pixels per CSS px at each step: while moving, at rest. */
@@ -36,6 +37,8 @@ export class FramePace {
   private now: number;
   constructor(from = 0) { this.now = Math.max(0, Math.min(PACE_MOST, from)); }
   get step(): number { return this.now; }
+  /** The first picture's measure (`stepFor`) asks for fewer pixels: for this page only, it is measured anew each time. */
+  atLeast(step: number): void { this.now = Math.max(this.now, Math.min(PACE_MOST, step)); }
   /** One picture's time while something moves; true: from now on fewer pixels. */
   feed(ms: number): boolean {
     if (this.now >= PACE_MOST || off()) return false;
@@ -55,13 +58,32 @@ export class FramePace {
 /**
  * WHAT THIS DEVICE FAILED AT (`MapStage.tsx`). 2026-12-27 (telemetry: an Android tablet took the graphics away before the first picture
  * and gave the same page none any more) — a second try in the same page is no try there, so the next page begins gentler: 0 as usual,
- * 1 without smoothed edges and with the least memory, 2 with the fewest pixels as well, 3 the simple map at once. Every failure before the
+ * 1 without smoothed edges, with the least memory and the lean ground, 2 with the fewest pixels as well, 3 the simple map at once. Every failure before the
  * first picture goes one further; the device remembers it for a week after the last time; a choice in the map's menu begins at 0 again.
  */
 export const TRY_PLAIN = 1, TRY_LEAST = 2, TRY_NONE = 3;
 export const triedOf = (): number => Math.min(TRY_NONE, kept(TRY_KEY));
 export const keepTried = (step: number): void => keep(TRY_KEY, Math.min(TRY_NONE, step));
 export const forgetTried = (): void => { try { localStorage.removeItem(TRY_KEY); } catch { /* no storage */ } };
+
+/**
+ * 2026-12-27 (telemetry: "Web page caused context loss and was blocked") — A GRAPHICS CHIP THAT NEEDS TOO LONG FOR ONE PICTURE CAN BE
+ * RESET, and the page loses its graphics (whether that is what happens on the tablet, the stage told with the loss will show). So the first picture is not the largest one: two small ones are timed, and what a
+ * larger one will take follows from them (a fixed part and one per pixel). `small`, `mid`: pixel ratio and ms.
+ */
+export const FEEL = [0.25, 0.6] as const;
+const REST_MOST_MS = 400, MOVE_MOST_MS = 80;
+export const msFor = (small: readonly [number, number], mid: readonly [number, number], dpr: number): number => {
+  const per = Math.max(0, mid[1] - small[1]) / (mid[0] * mid[0] - small[0] * small[0]);
+  return mid[1] + per * (dpr * dpr - mid[0] * mid[0]);
+};
+/** The first step whose pictures, moving and at rest, stay short enough (`rest`, `move`: the pixel ratios of step 0). */
+export function stepFor(small: readonly [number, number], mid: readonly [number, number], rest: number, move: number): number {
+  for (let s = 0; s < PACE_MOST; s += 1) if (msFor(small, mid, pacedDpr(rest, s, true)) <= REST_MOST_MS && msFor(small, mid, pacedDpr(move, s, false)) <= MOVE_MOST_MS) return s;
+  return PACE_MOST;
+}
+/** Whether to measure at all (not in the checks' software drawing, unless asked). */
+export const feels = (): boolean => !off();
 
 /** One for the page: the maps of it share the device. */
 export const framePace = new FramePace(triedOf() >= TRY_LEAST ? PACE_MOST : kept(KEY));

@@ -2401,6 +2401,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
 
   /* Shown again (the 3D map gave up or simple was chosen): a frame at once, counted from here for `painted`. */
   const shownAt = useRef(0);
+  /* 2026-12-27 — a device that takes the graphics away empties this canvas as well: painted again as soon as it is given back. */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null) return undefined;
+    const back = () => { if (!pausedRef.current) drawRef.current(); };
+    canvas.addEventListener('contextrestored', back);
+    return () => canvas.removeEventListener('contextrestored', back);
+  }, []);
   useEffect(() => { if (!paused) { shownAt.current = frames.current.count; draw(); } }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Erscheint der Knopf (oder ändert er sich), gleich an seine Stelle. */

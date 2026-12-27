@@ -14,7 +14,7 @@
  * (die Prüfung in Node) — dann ist nichts abgelegt, und nichts wirft.
  */
 
-import { step } from './steps';
+import { nowMs, since, step } from './steps';
 
 export const STORES = ['library', 'outbox', 'progress', 'offline'] as const;
 /**
@@ -69,7 +69,15 @@ function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectS
     try {
       const request = work(d.transaction(store, mode).objectStore(store));
       /* 2026-12-27 — here the browser builds the whole value at once: a large one keeps the page busy, so it carries a name (`steps.ts`). */
-      request.onsuccess = () => resolve((name === '' ? request.result : step(name, () => request.result)) ?? null);
+      request.onsuccess = () => {
+        if (name === '' || typeof MessageChannel === 'undefined') { resolve(request.result ?? null); return; }
+        const value = step(name, () => request.result), from = nowMs();
+        /* What the reader does with it at once runs before the next task: told as well. */
+        const after = new MessageChannel();
+        after.port1.onmessage = () => { since(name.replace('read', 'after'), from); after.port1.close(); };
+        after.port2.postMessage(0);
+        resolve(value ?? null);
+      };
       request.onerror = () => resolve(null);
     } catch {
       resolve(null);

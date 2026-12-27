@@ -76,6 +76,8 @@ export interface M3Renderer {
   readonly ready: Promise<number>;
   frame(f: FrameIn): void;
   /** Pixels read back right after the last frame: samples that are not the clear colour, and distinct colours among them. */
+  /** The picture just drawn once more, and how long until the graphics chip has finished it (ms). */
+  again(): number;
   verify(): { readonly samples: number; readonly painted: number; readonly distinct: number; /** for a report: the middle colour, the GL error, the size of the picture and the largest one */ readonly facts: string };
   info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean;
     /** 2026-12-25 (the conquered look): banners standing, masterly stars, the shortest standing banner pole on the screen (px; null: none). */
@@ -89,7 +91,7 @@ export interface M3Renderer {
 
 const inkOf = (p: M3Palette): Rgb => p.ink;
 
-export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void, plain = false): M3Renderer | 'nowebgl' {
+export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void, plain = false, lean = plain): M3Renderer | 'nowebgl' {
   let renderer: WebGLRenderer;
   /* Asked once: the question waits until the graphics chip has finished everything. */
   let samplesKnown: number | null = null;
@@ -122,7 +124,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   camera.matrixAutoUpdate = false;
   camera.matrixWorldAutoUpdate = false;
   const U = lightUniforms();
-  const ground = createGround(scene, U, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const ground = createGround(scene, U, lean ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy()), lean);
   const ribbons = createRibbons(scene, U, ground.hU);
   /* Owner 2026-12-20: what a selection changes glides. Lines: `ribbons` those that stay, `comeSet` the new ones fading in, `goneSet`
      the old ones fading out; when they have settled all are one set again (their stack order). */
@@ -403,6 +405,13 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   return {
     ready,
     frame,
+    again() {
+      const gl = renderer.getContext(), from = performance.now();
+      renderer.render(scene, camera);
+      /* Asking for a pixel waits until the graphics chip has finished the picture. */
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      return performance.now() - from;
+    },
     verify() {
       const gl = renderer.getContext();
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
