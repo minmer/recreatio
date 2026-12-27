@@ -3096,6 +3096,15 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   one page load. Rows go after 60 days.
 - The map never waits for it and never shows its failures; no cookie; nothing is sent in development or under automation
   (`localStorage['wm-telemetry'] = 'on'` for a check). Blocking tasks, memory and the network are told by Chrome-like browsers only.
+- **Which work blocked the page** (second version, the same day): heavy calculations carry a name (`core/steps.ts`, `step('island', …)`);
+  `heavy1` … are those that ran in the blocking tasks (name, ms, times), `heavyOther` what no name explains, `block1` … the program file,
+  place and function a late picture waited for (Chrome 123 and later; the place is found again with a source map of the same build).
+  `early…` is the same before the load, `beforeMs` the time from opening the page (or the last way inside the app) to the load.
+  `why: "entrance"` is a load that ended at the card before the map: the world without the map.
+- What the first reports led to: a first 3D picture in one colour is drawn again twice, then the map tries once more without smoothed edges
+  (`gl-blank`, then `gl-blank-plain` and the simple map; a device it helped begins with it for a week); slow pictures lower the
+  resolution in three steps (`map3d/m3Pace.ts`, `pace` 0 … 3) before the simple map takes over, and short slow moves add up; the
+  questions of a base are calculated in pieces (`Pace`), so that the page answers meanwhile.
 - Check: `scripts/app-wm-telemetry-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification

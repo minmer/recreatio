@@ -169,8 +169,8 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     setReady(false);
     lastError.current = detail ?? why;
     mapFailed(why === 'blank' && plainNow.current ? 'gl-blank-plain' : `gl-${why}`, detail);
-    if (why === 'blank' && !plainNow.current) {
-      lastFallback.current = 'blank: plain';
+    if ((why === 'blank' || why === 'compile') && !plainNow.current) {
+      lastFallback.current = `${why}: plain`;
       goPlain();
       setGen((g) => g + 1);
       return;

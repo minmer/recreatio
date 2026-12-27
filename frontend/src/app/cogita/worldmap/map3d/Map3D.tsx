@@ -453,7 +453,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     }
     frames.current += 1;
     const err = r.failed();
-    if (err !== null) { fail('compile', err); return; }
+    /* The first frame is judged where it is asked for (below): a lost context looks like a program that failed. */
+    if (err !== null) { if (!first) fail('compile', err); return; }
     try {
       drawOverlay(now, M);
     } catch (e) {
@@ -1255,13 +1256,27 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const hasFailed = () => status.current === 'failed';
     import('./gl/m3Gl').then(async (mod) => {
       if (gone) return;
+      let refused = '';
+      cv.addEventListener('webglcontextcreationerror', (e) => { refused = (e as WebGLContextEvent).statusMessage; }, { once: true });
       const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost'); }, P.current.plain === true);
-      if (r === 'nowebgl') { fail('nowebgl'); return; }
+      if (r === 'nowebgl') { fail('nowebgl', refused === '' ? undefined : refused); return; }
       R.current = r;
       compileMs.current = await r.ready;
       if (gone) return;
-      const err = r.failed();
-      if (err !== null) { fail('compile', err); return; }
+      const twoFrames = () => new Promise<void>((res) => { requestAnimationFrame(() => requestAnimationFrame(() => res())); });
+      /*
+        2026-12-27 (telemetry: an Android tablet, a program "failed" without a word of the driver) — the device took the context away while
+        the programs were made; the browser says so only a moment later. That is "lost", and lost is tried once more.
+      */
+      const compiled = async (): Promise<boolean> => {
+        const err = r.failed();
+        if (err === null) return true;
+        await twoFrames();
+        if (gone || hasFailed()) return false;
+        if (r.lost()) { lostRef.current = true; fail('lost', `programs: ${err}`); } else fail('compile', err);
+        return false;
+      };
+      if (!(await compiled())) return;
       /* A stage without a size yet (a layout still settling): wait a few frames, never verify a 1×1 picture. */
       for (let i = 0; i < 30 && (el.clientWidth < 2 || el.clientHeight < 2); i += 1) {
         await new Promise<void>((res) => { requestAnimationFrame(() => res()); });
@@ -1276,14 +1291,14 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       */
       for (let tries = 1; ; tries += 1) {
         step('first-frame', () => drawFrame(performance.now(), true));
-        if (hasFailed()) return;
+        if (hasFailed() || !(await compiled())) return;
         let px: ReturnType<typeof r.verify>;
         try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
         if (px.painted > 0 && px.distinct >= 2) { pixels = px.painted; break; }
         if (r.lost()) { lostRef.current = true; fail('lost', `first picture ${tries}`); return; }
         if (tries >= FIRST_TRIES) { fail('blank', `${px.painted}/${px.samples} ${px.note}`); return; }
-        await new Promise<void>((res) => { requestAnimationFrame(() => requestAnimationFrame(() => res())); });
-        if (gone) return;
+        await twoFrames();
+        if (gone || hasFailed()) return;
       }
       status.current = 'ready';
       firstAt.current = performance.now() - t0;

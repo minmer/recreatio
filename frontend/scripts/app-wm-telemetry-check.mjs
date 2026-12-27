@@ -22,7 +22,7 @@ const ok = (cond, name, detail) => { if (cond) { passed += 1; console.log(`ok   
 const work = mkdtempSync(join(tmpdir(), 'wm-tel-'));
 
 /* -- Pure ------------------------------------------------------------------------------------------------------------------------ */
-writeFileSync(join(work, 'entry.ts'), `export * from '${FE}/src/app/cogita/worldmap/wmTelemetry.ts';\nexport * from '${FE}/src/app/telemetry/reports.ts';\n`);
+writeFileSync(join(work, 'entry.ts'), `export * from '${FE}/src/app/cogita/worldmap/wmTelemetry.ts';\nexport * from '${FE}/src/app/telemetry/reports.ts';\nexport * from '${FE}/src/app/core/steps.ts';\nexport * from '${FE}/src/app/cogita/worldmap/map3d/m3Pace.ts';\n`);
 await build({ entryPoints: [join(work, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(work, 'tel.mjs'), logLevel: 'error', jsx: 'automatic',
   nodePaths: [`${FE}/node_modules`], loader: { '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ DEV: false }) } });
 const T = await import(pathToFileURL(join(work, 'tel.mjs')).href);
@@ -39,6 +39,28 @@ const r = (id, visit, kind, problem, body) => ({ id, at: '', visit, kind, proble
 const some = [r(1, 'a', 'load', 'slow-map', { os: 'iOS 17', totalMs: 9000 }), r(2, 'a', 'move', 'none', { os: 'iOS 17', frameP95: 30 }), r(3, 'b', 'load', 'none', { os: 'Windows', totalMs: 1000 })];
 ok(T.problemsOf(some)[0].problem === 'slow-map' && T.problemsOf(some).at(-1).problem === 'none', 'problems before what went well');
 ok(T.devicesOf(some)[0].device === 'iOS 17' && T.devicesOf(some)[0].frameP95 === 30, 'devices with troubles first');
+/* Which work blocked the page. */
+const busy = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
+T.step('outer', () => { busy(20); T.step('inner', () => busy(30)); });
+const steps = T.takeSteps(performance.now());
+ok(steps.length === 2 && steps[0].name === 'inner' && steps[1].self < 28 && T.takeSteps(1e12).length === 0, 'a named calculation inside another is counted once', steps);
+const bl = T.blamed([{ at: 100, ms: 900 }, { at: 3000, ms: 100 }], [{ name: 'island', from: 150, self: 600 }, { name: 'cards', from: 3010, self: 40 }, { name: 'cards', from: 3055, self: 30 }, { name: 'free', from: 2000, self: 50 }]);
+ok(JSON.stringify(bl) === '{"by":["island 600 ms","cards 70 ms x2"],"other":330}', 'the blocking tasks by name, and what no name explains', bl);
+const sn = (s) => T.scriptName(s, 'https://recreatio.pl');
+ok(sn({ sourceURL: 'https://recreatio.pl/assets/m3Gl-ab.js?x=1', sourceCharPosition: 1234, sourceFunctionName: 'frame', invoker: 'FrameRequestCallback', invokerType: 'user-callback' }) === 'm3Gl-ab.js:1234 frame FrameRequestCallback'
+  && sn({ sourceURL: 'https://other.example/a/secret.js', invoker: 'DIV#anna.onclick', invokerType: 'event-listener' }) === 'foreign click'
+  && sn({ sourceURL: 'https://recreatio.pl/assets/a.js', sourceCharPosition: 5, invoker: 'SubtleCrypto.decrypt.then', invokerType: 'resolve-promise' }) === 'a.js:5 SubtleCrypto.decrypt.then'
+  && sn({ sourceURL: '', invoker: 'https://other.example/x', invokerType: 'classic-script' }) === 'page classic-script', 'program files by name, no addresses and no elements');
+const pace = new T.FramePace();
+for (let i = 0; i < 7; i += 1) pace.feed(150);
+ok(pace.step === 0 && pace.feed(150) && pace.step === 1, 'eight slow pictures: fewer pixels');
+for (let i = 0; i < 40; i += 1) pace.feed(20);
+ok(pace.step === 1, 'fast now: stays');
+for (let i = 0; i < 40; i += 1) pace.feed(150);
+ok(pace.step === T.PACE_MOST && T.pacedDpr(2, 0, true) === 2 && T.pacedDpr(1.25, 2, false) === 0.75 && T.pacedDpr(2, 3, true) === 1, 'at most three steps');
+{ const q = new T.FramePace(); ok(!q.feed(450) && !q.feed(450) && !q.feed(450) && q.feed(450), 'four are enough when they took more than a second'); }
+{ const q = new T.FramePace(); for (let i = 0; i < 40; i += 1) q.feed(i % 8 === 0 ? 900 : 17); ok(q.step === 0, 'single long pictures do not lower it'); }
+const p2 = new T.Pace('x', 5); busy(12); ok(p2.due() === false, 'nothing to give way to outside a browser');
 const service = new Set([...readFileSync(`${FE}/../backend/Api/Cogita/MapTelemetry.cs`, 'utf8').split('Keys = new(')[1].split('};')[0].matchAll(/"([A-Za-z0-9]+)"/g)].map((m) => m[1]));
 
 /* -- The real map ---------------------------------------------------------------------------------------------------------------- */
@@ -51,10 +73,18 @@ else {
   writeFileSync(join(work, 'pageRewardsStub.ts'), `export * from ${real('cogita/pageRewards.ts')};\nexport function usePageRewards() { return null; }\n`);
   const pre = `(function(){try{localStorage.setItem("cg-wm-invite","0");localStorage.setItem("wm-telemetry","on");}catch(e){}window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};
     window.__sent=[];var was=window.fetch;window.fetch=function(u,o){if(String(u).indexOf("/telemetry/map")>=0){window.__sent.push({body:JSON.parse(o.body),cred:o.credentials,type:o.headers["Content-Type"],keep:o.keepalive});return Promise.resolve(new Response(null,{status:204}));}return was.apply(this,arguments);};})()`;
+  /* Devices that fail in the ways the reports told (`?break=`): `aa` one colour with smoothed edges only, `blank` always one colour, `lost` the
+     context taken away while the first map makes its programs, `link` a program of the first map that fails without a word. */
+  const broken = `(function(){var q=new URLSearchParams(location.search).get("break");try{localStorage.removeItem("cg-wm-plain");localStorage.removeItem("cg-wm-pace");}catch(e){}if(!q)return;var maps=0,gc=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(k,a){var c=gc.apply(this,arguments),el=this;if(k!=="webgl2"||!c||c.__seen||!a||!("premultipliedAlpha" in a))return c;c.__seen=1;maps+=1;var first=maps===1,smooth=a.antialias===true;
+      if(q==="aa"||q==="blank"){var rp=c.readPixels;c.readPixels=function(x,y,w,h,f,t,p){rp.apply(c,arguments);if(q==="blank"||smooth){p[0]=p[1]=p[2]=0;p[3]=255}}}
+      if(q==="link"&&first){var gp=c.getProgramParameter;c.getProgramParameter=function(p,n){return n===c.LINK_STATUS?false:gp.apply(c,arguments)};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
+      if(q==="lost"&&first){var gq=c.getProgramParameter,gone=false;c.getProgramParameter=function(p,n){if(n!==c.LINK_STATUS)return gq.apply(c,arguments);if(!gone){gone=true;c.getExtension("WEBGL_lose_context").loseContext()}return false};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
+      return c}})();`;
   const page = await buildPage(join(work, 'out'), 'mapstart', `${FE}/scripts/harness/mapStart.tsx`, {
     alias: [[/^\.\/wmInput$/, join(work, 'wmInputStub.ts')], [/worksheet\/LayerLinks$/, `${FE}/scripts/harness/stubLayers.ts`], [/(^|\/)pageBase$/, join(work, 'pageBaseStub.ts')],
       [/(^|\/)pageLearner$/, join(work, 'pageLearnerStub.ts')], [/(^|\/)pageRewards$/, join(work, 'pageRewardsStub.ts')]],
-    pre, body: 'margin:0;padding:0'
+    pre: `${pre};\n${broken}`, body: 'margin:0;padding:0'
   });
   const b = await launch({ page, width: 1280, height: 800 });
   const sentNow = async () => JSON.parse(await b.eval('JSON.stringify(window.__sent)'));
@@ -65,7 +95,7 @@ else {
     const f = load?.body ?? {};
     console.log(JSON.stringify(f));
     ok(load?.cred === 'omit' && load?.type === 'text/plain' && load?.keep === true, 'without cookies, without a question beforehand', load);
-    ok(f.totalMs > 0 && f.sinceOpenMs >= f.totalMs - 50 && f.buildMs > 0 && f.towers > 0 && f.mode !== undefined && f.gpu !== undefined, 'the load: its time, the build, the size, the picture, the device', f);
+    ok(f.totalMs > 0 && f.sinceOpenMs >= f.totalMs - 50 && f.buildMs > 0 && f.towers > 0 && f.mode !== undefined && f.gpu !== undefined && f.beforeMs >= 0 && typeof (f.heavy1 ?? f.early1) === 'string', 'the load: its time, the build, the size, the picture, the device', f);
     /* Moved with the wheel, then hidden. */
     for (let i = 0; i < 25; i += 1) { await b.wheel(640, 400, i % 10 < 5 ? 120 : -120); await b.sleep(60); }
     await b.drag(640, 300, 500);
@@ -80,6 +110,15 @@ else {
     const keys = new Set(all.flatMap((x) => Object.keys(x.body)));
     ok([...keys].every((k) => ['visit', 'kind', 'problem'].includes(k) || service.has(k)), 'the service knows every field', [...keys].filter((k) => !service.has(k)));
     ok(await b.eval('sessionStorage.getItem("wm-telemetry-open") === null'), 'a page that is left leaves no mark of a crash');
+    await b.size(560, 420, false);
+    for (const [how, problem, mode] of [['aa', 'gl-blank', 'full'], ['link', 'gl-compile', 'full'], ['lost', 'gl-lost', 'full'], ['blank', 'gl-blank,gl-blank-plain', 'simple']]) {
+      await b.open(`mode=whole&kind=view&break=${how}`);
+      await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
+      const got = (await sentNow()).map((x) => x.body);
+      const load2 = got.find((x) => x.kind === 'load');
+      ok(got.filter((x) => x.kind === 'error').map((x) => x.problem).join() === problem && load2?.mode === mode && (mode === 'simple' || (load2.plain === true && load2.samples === 0)),
+        `a device that fails (${how}): tried once more, then ${mode === 'full' ? 'the 3D map stands' : 'the simple map'}`, got.map((x) => [x.kind, x.problem, x.detail, x.mode, x.plain, x.samples]));
+    }
     /* A page that died: its mark is still there when the next one loads. */
     await b.eval('Storage.prototype.removeItem = () => undefined; sessionStorage.setItem("wm-telemetry-open", "stands"); true');
     await b.open('mode=whole&kind=view');
@@ -88,4 +127,4 @@ else {
 }
 try { rmSync(work, { recursive: true, force: true }); } catch { /* the browser still holds it */ }
 console.log(`${passed} passed, ${fails.length} failed`);
-if (fails.length > 0) process.exit(1);
+process.exit(fails.length > 0 ? 1 : 0);

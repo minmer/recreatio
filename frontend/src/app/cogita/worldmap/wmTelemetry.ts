@@ -96,7 +96,7 @@ const ranked = (by: ReadonlyMap<string, { readonly ms: number; readonly n: numbe
 export function scriptName(s: { readonly sourceURL?: string; readonly sourceCharPosition?: number; readonly sourceFunctionName?: string; readonly invoker?: string; readonly invokerType?: string }, origin: string): string {
   const url = s.sourceURL ?? '';
   const own = url === '' ? 'page' : url.startsWith(origin) ? url.split(/[?#]/)[0]!.split('/').pop() ?? '' : 'foreign';
-  const kind = s.invokerType === 'event-listener' ? /\.on([a-z]+)$/.exec(s.invoker ?? '')?.[1] ?? 'event' : s.invokerType === 'user-callback' ? /^[A-Za-z.]{1,30}$/.exec(s.invoker ?? '')?.[0] ?? 'callback' : s.invokerType ?? '';
+  const kind = s.invokerType === 'event-listener' ? /\.on([a-z]+)$/.exec(s.invoker ?? '')?.[1] ?? 'event' : /^(user-callback|resolve-promise|reject-promise)$/.test(s.invokerType ?? '') ? /^[A-Za-z.:]{1,40}$/.exec(s.invoker ?? '')?.[0] ?? s.invokerType! : s.invokerType ?? '';
   return [`${own}${(s.sourceCharPosition ?? -1) >= 0 ? `:${s.sourceCharPosition}` : ''}`, /^[\w$]{1,24}$/.exec(s.sourceFunctionName ?? '')?.[0] ?? '', kind].filter((x) => x !== '').join(' ');
 }
 
@@ -389,7 +389,7 @@ function moved(): void {
   if (run === null || !run.over || (frames.length + draws.length < 30 && movedMs < 1000)) return;
   const f = spread(frames), d = spread(draws);
   const slow = frames.length === 0 ? undefined : frames.filter((x) => x > 50).length / frames.length;
-  const fields = {
+  const fields: Fields & { readonly frameP95?: number; readonly drawP95?: number; readonly tapMax?: number } = {
     frames: f?.n, frameAvg: f?.avg, frameP50: f?.p50, frameP95: f?.p95, frameMax: f?.max, slowShare: slow, draws: d?.n, drawAvg: d?.avg, drawP95: d?.p95, drawMax: d?.max,
     tapN: taps.n, tapMax: taps.max, tapWait: taps.wait, tapWork: taps.work, seconds: movedMs / 1000, ...workOf(0, performance.now())
   };

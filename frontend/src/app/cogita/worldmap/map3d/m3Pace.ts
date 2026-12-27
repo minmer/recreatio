@@ -1,13 +1,16 @@
 /**
  * 2026-12-27 (telemetry: a phone with an Adreno 610 needed 157 ms per picture, its processor only 4 of them) — FEWER PIXELS WHEN THE
- * GRAPHICS CHIP IS TOO SLOW. The map measures its own pictures while something moves: when the middle one of eight takes longer than
- * 45 ms, it is drawn with fewer pixels, in at most three steps; names, buttons and lines of the overlay keep their sharpness (their
+ * GRAPHICS CHIP IS TOO SLOW. The map measures its own pictures while something moves: when the middle one of eight (of four, when
+ * they took more than a second) takes longer than 45 ms, it is drawn with fewer pixels, in at most three steps; names, buttons and lines of the overlay keep their sharpness (their
  * own canvas). The step holds for this page and is remembered on the device for a week. Never back up within a page: with more pixels
  * it would only be slow again. If it stays slow, the simple map takes over as before (`wmGraphics.ts`).
  */
 
 const SLOW_MS = 45;
 const WINDOW = 8;
+/** A very slow chip: four pictures that took this long together say enough. */
+const FEW = 4;
+const FEW_MS = 1200;
 const KEY = 'cg-wm-pace';
 const PLAIN_KEY = 'cg-wm-plain';
 const WEEK_MS = 7 * 86_400_000;
@@ -37,9 +40,10 @@ export class FramePace {
   feed(ms: number): boolean {
     if (this.now >= PACE_MOST || off()) return false;
     this.last.push(ms);
-    if (this.last.length < WINDOW) return false;
-    const middle = [...this.last].sort((a, b) => a - b)[WINDOW / 2]!;
-    this.last.shift();
+    const n = this.last.length;
+    if (n < WINDOW && (n < FEW || this.last.reduce((a, b) => a + b, 0) < FEW_MS)) return false;
+    const middle = [...this.last].sort((a, b) => a - b)[Math.floor((n - 1) / 2)]!;
+    if (n >= WINDOW) this.last.shift();
     if (middle <= SLOW_MS) return false;
     this.last = [];
     this.now += 1;

@@ -109,7 +109,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   let shaderError: string | null = null;
   renderer.debug.onShaderError = (gl, program, vs, fs) => {
     const log = `${gl.getProgramInfoLog(program) ?? ''} ${gl.getShaderInfoLog(vs) ?? ''} ${gl.getShaderInfoLog(fs) ?? ''}`.trim();
-    shaderError = log.length > 0 ? log.slice(0, 400) : 'shader';
+    /* No word from the driver: mostly the device is just taking the context away (37442: lost). */
+    shaderError = log.length > 0 ? log.slice(0, 400) : `nolog,gl=${gl.getError()},lost=${gl.isContextLost()}`;
   };
   let disposed = false;
   const lost = (e: Event) => { e.preventDefault(); if (!disposed) onLost(); };
@@ -417,7 +418,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         if (i === 3 && j === 3) middle = `${px[0]!} ${px[1]!} ${px[2]!} ${px[3]!}`;
         seen.add(`${px[0]! >> 3},${px[1]! >> 3},${px[2]! >> 3}`);
       }
-      return { samples, painted, distinct: seen.size, note: `colour ${middle} error ${wrong} size ${W}x${H} of ${gl.getParameter(gl.MAX_TEXTURE_SIZE) as number}` };
+      return { samples, painted, distinct: seen.size, note: `rgba=${middle} gl=${wrong} px=${W}x${H}/${gl.getParameter(gl.MAX_TEXTURE_SIZE) as number}` };
     },
     info() {
       const r = renderer.info.render, tw = towers.drawn();

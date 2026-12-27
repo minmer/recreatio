@@ -114,7 +114,17 @@ run(50, 0, 2000); run(20, 2016, 2100); run(50, 2116, 4500);
 check('frames: a fast frame breaks the slow streak', slow(), false);
 G.resetFramesForCheck();
 run(50, 0, 1500); run(50, 5000, 6000);
-check('frames: a pause (nothing moving) starts the streak anew', slow(), false);
+check('frames: a pause (nothing moving) does not count', slow(), false);
+run(50, 9000, 9700);
+check('frames: short slow moves add up to 3 s → slow', slow(), true);
+G.resetFramesForCheck();
+G.reportFrame(60000, 60000); G.reportFrame(60000, 120000);
+check('frames: a picture that took a minute (a hidden tab) counts as one second', slow(), false);
+for (let t = 121200; t <= 124800; t += 1200) G.reportFrame(1200, t);
+check('frames: pictures of more than a second each are slow, too', slow(), true);
+G.resetFramesForCheck();
+run(50, 0, 2900); G.slowAnew(); run(50, 2916, 5000);
+check('frames: fewer pixels from now on → counted anew', slow(), false);
 G.resetFramesForCheck();
 check('fallback: none before slow frames', G.slowFallback(), false);
 run(50, 0, 3100);
@@ -154,7 +164,7 @@ for (const lang of ['en', 'de', 'pl']) {
   check(`texts (${lang}): a notice for every failure reason, the figures switch`, [reasons.filter((r) => typeof m.notice?.[r] !== 'string' || m.notice[r] === ''), typeof m.figures, typeof m.figuresSays], [[], 'string', 'string']);
 }
 const pl = JSON.parse(await readFile('src/locales/pl/cogitaWorld.json', 'utf8')).graphics;
-check('texts (pl): the question word for word', pl?.ask, 'Oszczędzanie energii jest włączone. Chcesz pełną grafikę czy uproszczoną?');
+check('texts (pl): the question word for word', pl?.ask, 'Oszczędzanie energii jest włączone. Chcesz mapę w 3D czy w 2D?');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
