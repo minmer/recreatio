@@ -15,7 +15,9 @@
  *               take; the crossfade is 10 ms in silence, 25 ms elsewhere. Only a missing note makes a second switch inside a phrase.
  *               What the singer chose stays. Says how sure every choice is. `autoComp` is its comp alone, `factsOf` everything the
  *               control room asks about (documentation/CANTORIUM.md "Control room").
- *   phrases     from the score (rests of at least 250 ms) or, in free mode, from the silences of a take.
+ *   phrases     from the score (rests of at least 250 ms) or, in free mode, from the silences of a take; the control room and the
+ *               editor hand over their places instead (`regie/places.ts`), and a place may end where nothing can be cut: there the take
+ *               never changes, and a stretch from another take reaches on to the next clean cut (`patchPart`).
  * Times of phrases and comps are session time; a take's analysis is take-relative and placed by its `at`. Pure.
  */
 
@@ -467,7 +469,8 @@ export function planComp(takes: readonly CompTake[], phrases: readonly Phrase[],
   const step = sorted.map((_, i) => lanes.map((a, j) => lanes.map((b, k) => {
     if (i === 0 || j === k) return 0;
     const c = cut(a, b, ...window(i));
-    return between[j]![k]! + (c === null ? 60 : c.cost * w.cut);
+    /* No clean cut (a place that ends in the middle of a legato): one take sings on. Dearer than any gain, cheaper than silence. */
+    return between[j]![k]! + (c === null ? 1e5 : c.cost * w.cut);
   })));
 
   /* The best path through all phrases. */
@@ -511,7 +514,12 @@ export function planComp(takes: readonly CompTake[], phrases: readonly Phrase[],
   };
   for (let i = 0; i < N; i += 1) {
     const p = sorted[i]!, k = pick[i]!, own = scores[i]![k]!, lane = lanes[k]!;
-    switchTo(k, ...window(i));
+    if (!switchTo(k, ...window(i))) {
+      /* The take before has nothing here: a plain cut where the place begins, rather than silence. */
+      const t = Math.max(curFrom + 0.03, p.from - 0.02);
+      segments.push({ take: lanes[curLane]!.take.id, from: curFrom, to: t, fadeMs: curFade });
+      curLane = k; curFrom = t; curFade = 25;
+    }
     if (lockAt(p) !== undefined) continue;
     for (const target of [...own.missing].sort((x, y) => x - y)) {
       /* The take that sang this note best, and the chosen take's neighbours around it. */
@@ -546,27 +554,48 @@ export function cutBetween(a: CompTake, b: CompTake, lo: number, hi: number, not
   return cut(x!, y!, lo, hi, not);
 }
 
+export interface Patched { readonly segments: CompSegment[]; readonly cost: number; readonly from: number; readonly to: number }
+
 /**
- * A PART OF A PHRASE FROM ANOTHER TAKE: the stretch [from, to) (a note, or a few) played by `donor`, with a clean cut before it and one
- * back after it — between the notes around the stretch in the playing take, never inside a vowel. Null when there is no clean place
- * within the limits [lo, hi].
+ * A STRETCH FROM ANOTHER TAKE: [from, to) (a place, a word, a note) played by `donor`, with a clean cut before it and one back after it,
+ * never inside a vowel. The nearest clean place on each side counts, beside the stretch first and then farther out (a legato has none
+ * in between), over every take that plays there now; at the very beginning and end of the voice none is needed. The answer says from
+ * where to where the donor plays. Null when there is no clean place within the limits [lo, hi].
  */
-export function patchPart(takes: readonly CompTake[], segments: readonly CompSegment[], donor: string, from: number, to: number, lo: number, hi: number): { readonly segments: CompSegment[]; readonly cost: number } | null {
-  const now = mainTake(segments, from, to);
-  const a = takes.find((t) => t.id === now), b = takes.find((t) => t.id === donor);
-  if (a === undefined || b === undefined || a.id === b.id) return null;
-  /* The nearest clean cut on each side: beside the stretch first, then a note or two farther out (a legato has none in between). */
-  const clean = (x: CompTake, y: CompTake, near: (reach: number) => [number, number]): CutPoint | null => {
-    for (const reach of [0.4, 1, 2, 4]) {
-      const [p, q] = near(reach), c = q > p ? cutBetween(x, y, p, q) : null;
-      if (c !== null && c.cost < REGIE.cutPlace.other) return c;
+export function patchPart(takes: readonly CompTake[], segments: readonly CompSegment[], donor: string, from: number, to: number, lo: number, hi: number): Patched | null {
+  const lanes = new Map(lanesOf(takes, SOLO_THRESHOLDS, DEFAULT_WEIGHTS).map((l) => [l.take.id, l])), d = lanes.get(donor);
+  const now = mainTake(segments, from, to), begin = segments[0]?.from ?? 0, stop = segments[segments.length - 1]?.to ?? 0;
+  if (d === undefined || now === null || now === donor) return null;
+  /* Where the singing begins and ends in the takes that play: a donor that holds that end needs no cut there. */
+  const last = d.take.at + d.take.analysis.duration, all = segments.flatMap((s) => { const l = lanes.get(s.take); return l === undefined ? [] : l.notes.map((n) => span(l, n)).filter((n) => n.end > s.from && n.pre < s.to); });
+  const firstSung = Math.min(from, ...all.map((n) => n.pre)), lastSung = Math.max(to, ...all.map((n) => n.end));
+  /** The best clean cut in [a, b]: into the donor, or back out of it; where the donor plays already there is nothing to cut. */
+  const within = (a: number, b: number, into: boolean): CutPoint | null => {
+    let best: CutPoint | null = null;
+    for (const s of segments) {
+      const p = Math.max(a, s.from + 0.03), q = Math.min(b, s.to - 0.01);
+      if (q <= p) continue;
+      if (s.take === donor) { const t = into ? Math.min(b, s.to) : Math.max(a, s.from); if (into ? t < from : t > to) return { t, fadeMs: s.fadeMs, cost: 0, place: 'silence' }; continue; }
+      const l = lanes.get(s.take), c = l === undefined ? null : into ? cut(l, d, p, q) : cut(d, l, p, q);
+      if (c !== null && c.cost < REGIE.cutPlace.other && (best === null || c.cost < best.cost)) best = c;
+    }
+    return best;
+  };
+  const search = (into: boolean): CutPoint | null => {
+    for (const reach of [0.4, 1, 2, 4, 8, 16, 32, 1e4]) {
+      const a = into ? Math.max(lo, from - reach) : to - 0.05, b = into ? from + 0.05 : Math.min(hi, to + reach);
+      const c = b > a ? within(a, b, into) : null;
+      if (c !== null) return c;
+      if (into && a <= begin) return d.take.at <= firstSung ? { t: Math.max(begin, d.take.at), fadeMs: 10, cost: 0, place: 'silence' } : null;
+      if (!into && b >= stop) return last >= lastSung ? { t: Math.min(stop, last), fadeMs: 10, cost: 0, place: 'silence' } : null;
+      if (into ? a <= lo : b >= hi) return null;
     }
     return null;
   };
-  const into = clean(a, b, (r) => [Math.max(lo, from - r), from + 0.05]), back = clean(b, a, (r) => [to - 0.05, Math.min(hi, to + r)]);
+  const into = search(true), back = search(false);
   if (into === null || back === null || back.t - into.t < 0.05) return null;
   const out = overlaySpan(segments, [{ take: donor, from: into.t, to: back.t, fadeMs: into.fadeMs }], into.t, back.t);
-  return { segments: out.map((s) => (Math.abs(s.from - back.t) < 1e-6 ? { ...s, fadeMs: back.fadeMs } : s)), cost: into.cost + back.cost };
+  return { segments: out.map((s) => (Math.abs(s.from - back.t) < 1e-6 ? { ...s, fadeMs: back.fadeMs } : s)), cost: into.cost + back.cost, from: into.t, to: back.t };
 }
 
 /** The cut nearest to `at` moved to its next best place within [lo, hi]; null when there is none that is clean. */
@@ -591,6 +620,14 @@ export function soundingSpan(notes: readonly { readonly start: number; readonly 
   return [Math.min(from, ...mine.map((n) => n.start)) - 0.12, Math.max(to, ...mine.map((n) => n.end)) + 0.02];
 }
 
+/** Is there a clean place for a cut just before this note, as this take sings it? */
+function joinsAt(l: Lane, n: NoteEval): boolean {
+  const before = l.notes.reduce((m, x) => (x.note.start < n.note.start - 1e-6 ? Math.max(m, x.note.end) : m), -Infinity), at = l.take.at;
+  if (!Number.isFinite(before)) return true;
+  const c = cut(l, l, at + Math.max(before - 0.05, n.note.pre - 0.4), at + n.note.start);
+  return c !== null && c.cost < REGIE.cutPlace.other;
+}
+
 /** Every phrase of every take with what a choice, a question or a retake needs to know (`dsp/regie/types.ts` `Facts`), and the choice. */
 export function factsOf(takes: readonly CompTake[], phrases: readonly Phrase[], options: CompOptions = {}): Facts {
   const w = options.weights ?? DEFAULT_WEIGHTS;
@@ -604,7 +641,7 @@ export function factsOf(takes: readonly CompTake[], phrases: readonly Phrase[], 
         const notes = inPhrase(l.notes, p, l.take.at).notes.map((n) => {
           const at = span(l, n);
           return {
-            id: n.id, target: n.target, start: roundTo(at.start, 0.001), end: roundTo(at.end, 0.001), score: n.score, aspects: n.aspects,
+            id: n.id, target: n.target, start: roundTo(at.start, 0.001), end: roundTo(at.end, 0.001), pre: roundTo(at.pre, 0.001), joins: joinsAt(l, n), score: n.score, aspects: n.aspects,
             cents: roundTo(n.signed.cents, 0.1), ms: roundTo(n.signed.ms, 0.5), sag: roundTo(n.signed.sag, 0.5), drift: roundTo(n.raw.drift, 0.5),
             snr: roundTo(n.raw.snr, 0.5), clips: n.raw.clips, levelDb: roundTo(n.signed.level, 0.1), sure: n.note.review !== true && n.note.confidence >= REGIE.unsureBelow
           };

@@ -7,8 +7,9 @@
  */
 
 import type { Score } from '../../music/score/score';
-import { beatGrid, secondsAt, timedNotes } from '../../music/score/tempo';
+import { beatGrid, quartersAt, secondsAt, timedNotes } from '../../music/score/tempo';
 import { SOLO_THRESHOLDS, type SungNote, type TargetNote, type Thresholds } from '../dsp/types';
+import type { Border } from '../dsp/regie/places';
 import type { SessionDoc, TrackDoc } from '../store/model';
 
 /** The written notes a track sings (session time); none in free mode, for a track without a voice, or a voice the score lacks. */
@@ -16,6 +17,16 @@ export function targetsOf(score: Score | null, track: Pick<TrackDoc, 'part'>): T
   if (score === null || track.part === undefined) return [];
   return timedNotes(score, track.part.partId, track.part.voice);
 }
+
+/** The borders the singer corrected, in session seconds (free singing: at the session's own tempo). */
+export function bordersOf(session: Pick<SessionDoc, 'borders' | 'settings'>, score: Score | null): Border[] {
+  const bpm = session.settings.free?.bpm ?? 90;
+  return (session.borders ?? []).map((b) => ({ at: score === null ? (b.at * 60) / bpm : secondsAt(score, b.at), on: b.on }));
+}
+
+/** A session time in quarters, as a border is kept. */
+export const quartersOf = (session: Pick<SessionDoc, 'settings'>, score: Score | null, at: number): number =>
+  Math.round((score === null ? (at * (session.settings.free?.bpm ?? 90)) / 60 : quartersAt(score, at)) * 1e4) / 1e4;
 
 /** The score's beats as session times (a bar past its end, so a late take still has beats). */
 export function beatsOf(score: Score | null): Float64Array {

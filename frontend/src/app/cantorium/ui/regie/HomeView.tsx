@@ -140,9 +140,14 @@ function PlaceCard({ room, sound, view, canWrite, go, edit, fail, place, onPlay,
 function Misplaced({ room, view, canWrite, fail, take }: ScreenProps & { take: string }) {
   const t = useT();
   const [none, setNone] = useState(false);
+  /* Which take, why, and what helps. */
+  const m = view.facts.takes.find((x) => x.id === take)?.match;
+  const whyKey = m !== undefined && m.unsure > m.far ? 'unsure' : 'far';
   return (
     <div className="wk-note ct-warn ct-rg-misplaced" role="status" data-ct="rg-misplaced">
-      <p><Icon name="alert" /> {t(none ? 'cantoriumRegie.misplaced.none' : 'cantoriumRegie.misplaced.says', { take: takeWords(t, view, take) })}</p>
+      <p><Icon name="alert" /> {none
+        ? t('cantoriumRegie.misplaced.none', { take: takeWords(t, view, take) })
+        : <>{t(`cantoriumRegie.misplaced.${whyKey}`, { take: takeWords(t, view, take), count: whyKey === 'far' ? m?.far ?? 0 : m?.unsure ?? 0, of: m?.notes ?? 0 })} {t(`cantoriumRegie.misplaced.${whyKey}Help`)}</>}</p>
       {canWrite && !none && <WorkButton className="wk-btn wk-btn-quiet" label={t('cantoriumRegie.misplaced.match')} run={async () => { if (!(await room.matchAgain(take))) setNone(true); }} onError={fail} />}
     </div>
   );

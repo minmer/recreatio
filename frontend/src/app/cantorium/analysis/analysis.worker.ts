@@ -18,7 +18,7 @@ import { ensembleSuggestions } from '../dsp/ensemble';
 import { snapTargets } from '../dsp/freeNotes';
 import { analyseTake } from '../dsp/pipeline';
 import { rematchShift, toneOf } from '../dsp/regie/tone';
-import { autoComp, factsOf, patchPart, phrasesFromNotes, phrasesOf, recut, scoreTake } from '../dsp/takes';
+import { autoComp, factsOf, patchPart, recut, scoreTake } from '../dsp/takes';
 import type { TakeAnalysis } from '../dsp/types';
 import { beatSecondsOf } from './inputs';
 import { buildPeaks } from './peaks';
@@ -104,10 +104,7 @@ function handle(req: AnalysisRequest): void {
     case 'scores': {
       const missing = need(req.takes.map((t) => t.key));
       if (missing.length > 0) { post({ id, missing, done: true }); return; }
-      const first = req.takes[0];
-      const phrases = req.targets.length > 0 ? phrasesOf(req.targets)
-        : first === undefined ? [] : phrasesFromNotes(analyses.get(first.key)!, first.at);
-      const takes = req.takes.map((t) => scoreTake(analyses.get(t.key)!, req.targets, {
+      const phrases = req.phrases, takes = req.takes.map((t) => scoreTake(analyses.get(t.key)!, req.targets, {
         at: t.at, phrases, ...(req.thresholds === undefined ? {} : { thresholds: req.thresholds })
       }));
       post({ id, scores: { phrases, takes }, done: true });
@@ -124,9 +121,8 @@ function handle(req: AnalysisRequest): void {
     case 'regie': {
       const missing = need(req.takes.map((t) => t.key));
       if (missing.length > 0) { post({ id, missing, done: true }); return; }
-      const takes = req.takes.map((t) => ({ id: t.key, analysis: analyses.get(t.key)!, at: t.at })), first = takes[0];
-      const phrases = req.targets.length > 0 ? phrasesOf(req.targets) : first === undefined ? [] : phrasesFromNotes(first.analysis, first.at);
-      post({ id, facts: factsOf(takes, phrases, req.options), done: true });
+      const takes = req.takes.map((t) => ({ id: t.key, analysis: analyses.get(t.key)!, at: t.at }));
+      post({ id, facts: factsOf(takes, req.phrases, req.options), done: true });
       return;
     }
     case 'patch':

@@ -18,13 +18,16 @@ export const LAYERS = ['psalter', 'time', 'saints', 'common', 'ordinary', 'lecti
 export const SEASONS = ['advent', 'christmas', 'ordinary', 'lent', 'holy_week', 'triduum', 'easter_octave', 'easter'] as const;
 /** Was ein Text ist — bestimmt Prüfung und Darstellung (Verszeilen, Strophen oder Prosa). */
 export const RESOURCE_TYPES = ['antiphon', 'hymn', 'psalm', 'canticle', 'reading', 'responsory', 'dialog', 'versicle', 'intercessions', 'response', 'prayer', 'doxology', 'blessing', 'rubric', 'other'] as const;
-/** Wer spricht: Vorsteher, Kantor (K.), Lektor, alle (W.), Chorhälften. */
-export const ROLES = ['presider', 'cantor', 'reader', 'all', 'choir1', 'choir2'] as const;
-/** Wie eine Einheit endet: Mediante (*), Flexa (†), Zeile, Vers, Strophe, Teil. */
-export const ENDS = ['mediant', 'flex', 'line', 'verse', 'stanza', 'part'] as const;
+/** Wer spricht: Vorsteher, Kantor (K.), Kantor oder alle (K. lub W. — der zweite Teil einer Bitte, 2026-12-27), Lektor, alle (W.), Chorhälften. */
+export const ROLES = ['presider', 'cantor', 'cantor_or_all', 'reader', 'all', 'choir1', 'choir2'] as const;
+/** Wie eine Einheit endet: Mediante (*), Flexa (†), kleine Pause (/, 2026-12-27), Zeile, Vers, Strophe, Teil. */
+export const ENDS = ['mediant', 'flex', 'pause', 'line', 'verse', 'stanza', 'part'] as const;
 /** Was eine Einheit im Text ist (Bitten, Schluss eines Gebets, Incipit …). */
 export const UNIT_KINDS = ['intro', 'petition', 'petition_response', 'response', 'body', 'conclusion', 'incipit', 'title'] as const;
 export const NOTE_TYPES = ['heading', 'subtitle', 'sentence', 'rubric', 'source', 'part'] as const;
+/** What the licence permits; `live` (2026-12-27): shown live to people I invite — no page, no print, no download for them. */
+export const PERMITTED_USAGE = ['private', 'print', 'share', 'live'] as const;
+export const LIVE_DEVICES = 30;
 export const ANTIPHON_REPEATS = ['around', 'before', 'after', 'strophes', 'none'] as const;
 const id = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
 const text = z.string().min(1).max(200000);
@@ -80,7 +83,9 @@ const work = z.strictObject({ ...base, entity_type: z.literal('canonical_work'),
 });
 const edition = z.strictObject({ ...base, entity_type: z.literal('text_edition'), language: text,
   publisher: z.string().optional(), translator: z.string().optional(), edition: z.string().optional(), publication_year: integer(1, 9999).optional(),
-  copyright_holder: z.string().optional(), license: text, permitted_usage: z.array(z.enum(['private', 'print', 'share'])).min(1),
+  copyright_holder: z.string().optional(), license: text, permitted_usage: z.array(z.enum(PERMITTED_USAGE)).min(1),
+  /** 2026-12-27 — with `live`: how many devices may follow at one time (without it LIVE_DEVICES). */
+  live_devices: integer(1, 500).optional(),
   library_entry_id: z.string().uuid().optional()
 });
 const resource = z.strictObject({ ...base, entity_type: z.literal('text_resource'), resource_type: z.enum(RESOURCE_TYPES), work_id: id.optional(), edition_id: id,
@@ -98,7 +103,7 @@ const resource = z.strictObject({ ...base, entity_type: z.literal('text_resource
   response_ref: id.optional(),
   /** Psalm/Canticum: „Ehre sei dem Vater" danach (Vorgabe) oder bezeugt nicht; welcher Text. */
   doxology: z.enum(['after', 'none']).optional(), doxology_ref: id.optional(),
-  variant_group: id.optional(), aliases: z.array(id).max(200).optional(), missing: z.array(z.string().min(1).max(80)).max(40).optional(),
+  aliases: z.array(id).max(200).optional(), missing: z.array(z.string().min(1).max(80)).max(40).optional(),
   numbering: z.string().max(80).optional(), biblical_reference: z.string().max(400).optional(),
   source_citation: z.string().optional(), attribution: z.string().optional(),
   complete: z.boolean().default(false), expected_verses: integer(1, 100000).optional()
@@ -116,7 +121,9 @@ const template = z.strictObject({ ...base, entity_type: z.literal('liturgical_te
   slots: z.array(z.strictObject({ name: id, label: text, required: z.boolean().default(true), conditions: conditions.default({}),
     resource_ref: ref.optional(), source_order: z.array(z.enum(LAYERS)).min(1).optional(),
     /** Nach diesem Platz „Ehre sei dem Vater" (Psalmen, Cantica); Antiphon-Wiederkehr als Vorgabe (Invitatorium: nach Strophen). */
-    doxology: z.boolean().optional(), antiphon_repeat: z.enum(ANTIPHON_REPEATS).optional() })).min(1).max(200),
+    doxology: z.boolean().optional(), antiphon_repeat: z.enum(ANTIPHON_REPEATS).optional(),
+    /** 2026-12-27 — what this part is, in the owner's words, for somebody who prays it for the first time („Together”). */
+    explanation: z.string().min(1).max(4000).optional() })).min(1).max(200),
   authority_reference: text
 });
 const observance = z.strictObject({ ...base, entity_type: z.literal('calendar_observance'),
@@ -129,7 +136,9 @@ const assignment = z.strictObject({ ...base, entity_type: z.literal('liturgical_
   slot_name: id, resource_ref: ref, antiphon_ref: id.optional(), priority: integer(-10000, 10000).default(0),
   source_layer: z.enum(LAYERS), authority_reference: text, fallback_refs: z.array(ref).max(20).optional(),
   /** Welche bezeugte Teilung der Antiphon, wo sie wiederkehrt, ob „Ehre sei dem Vater" folgt, welche Teilung des Haupttexts. */
-  antiphon_layout: id.optional(), antiphon_repeat: z.enum(ANTIPHON_REPEATS).optional(), doxology: z.boolean().optional(), main_layout: id.optional()
+  antiphon_layout: id.optional(), antiphon_repeat: z.enum(ANTIPHON_REPEATS).optional(), doxology: z.boolean().optional(), main_layout: id.optional(),
+  /** 2026-12-27 — what the book offers here besides the first text (`resource_ref`), in its order; what an item leaves out stays as in the assignment. */
+  alternatives: z.array(z.strictObject({ id: id.optional(), antiphon_ref: id.optional(), label: z.string().min(1).max(200).optional(), when: conditions.optional() })).min(1).max(20).optional()
 });
 const rule = z.strictObject({ ...base, entity_type: z.literal('liturgical_rule'), conditions: conditions.default({}),
   applicable_calendar: id, authority_reference: text, priority: integer(-10000, 10000).default(0),
@@ -158,6 +167,7 @@ export type Role = typeof ROLES[number];
 export type End = typeof ENDS[number];
 export type ResourceType = typeof RESOURCE_TYPES[number];
 export type TextResource = Extract<z.infer<typeof EntitySchema>, { entity_type: 'text_resource' }>;
+export type Alternative = NonNullable<Extract<z.infer<typeof EntitySchema>, { entity_type: 'liturgical_assignment' }>['alternatives']>[number];
 export type Conditions = z.infer<typeof conditions>;
 export type DateRule = z.infer<typeof DateRuleSchema>;
 export type Hour = typeof HOURS[number];

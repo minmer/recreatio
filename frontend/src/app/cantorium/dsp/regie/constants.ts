@@ -37,6 +37,17 @@ export const REGIE = {
   /** Good takes per section: enough from … to. */
   enough: [4, 8],
 
+  /** Places (`places.ts`): how long one is (s), the length aimed at, what a border costs by what stands there, and how far from the
+   *  singer's own border the word it belongs to may begin in another voice (s). */
+  placeS: [3, 8],
+  placeIdealS: 5.5,
+  placePrice: { mark: 0, sentence: 0.3, comma: 0.8, long: 2, word: 4 },
+  borderReachS: 1,
+  /** The piece a card plays (`window.ts`): no longer than this with its pause, no shorter than that, the pause between two times (s). */
+  loopMaxS: 4,
+  loopMinS: 1.5,
+  loopPauseS: 0.5,
+
   /** Marks: the window back from the press (s), the reaction time before anything was learned, its spread (of the logarithm). */
   lookBack: [0.2, 2.5],
   reactionS: 0.8,

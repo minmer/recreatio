@@ -43,8 +43,16 @@
 .lit-text .lit-controls { align-items: center; }
 .lit-plain p { font-family: Georgia,serif; font-size: var(--wk-text-lg); line-height: 1.75; margin: 0 0 .9em; white-space: pre-line; }
 .lit-lines { font-family: Georgia,serif; font-size: var(--wk-text-lg); line-height: 1.6; }
-.lit-line { margin: .1em 0; padding-left: 1.4rem; text-indent: -1.4rem; }
-.lit-line.is-verse { margin-top: .7em; }
+/* 2026-12-27 — as in the printed breviary: a line that wraps hangs a little; every second verse of a psalm (the second choir) stands further in than
+   that; who speaks has a column of its own, so all texts begin at the same edge. */
+.lit-line { margin: .1em 0; }
+.lit-words { display: block; min-width: 0; padding-left: 1em; text-indent: -1em; overflow-wrap: break-word; }
+.lit-line.is-second > .lit-words { padding-left: 3em; }
+.lit-line.is-verse { margin-top: .3em; }
+.lit-lines.has-roles { display: grid; grid-template-columns: max-content minmax(0,1fr); column-gap: .6em; }
+.has-roles > .lit-note { grid-column: 1 / -1; }
+.has-roles > .lit-line { grid-column: 1 / -1; display: grid; grid-template-columns: 5em minmax(0,1fr); grid-template-columns: subgrid; align-items: baseline; }
+.has-roles > .lit-line > .lit-words { grid-column: 2; }
 .lit-line.is-stanza { margin-top: 1.3em; }
 .lit-role { font-weight: 700; color: var(--lit-accent); }
 .lit-verse { font-size: var(--wk-text-xs); color: var(--wk-muted); margin-right: .25em; }

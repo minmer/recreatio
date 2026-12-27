@@ -105,6 +105,8 @@ export interface Alignment {
   readonly missing: readonly number[];
   readonly confidence: number;
   readonly method: 'hmm' | 'dtw' | 'free';
+  /** The whole take lies this many octaves from the written notes (−1: an octave lower). Absent: as written, or it cannot be said. */
+  readonly octave?: number;
 }
 
 type TransitionKind = 'none' | 'preparation' | 'overshoot' | 'scoop' | 'fall' | 'glide';
@@ -280,8 +282,9 @@ export interface DetectedKey {
 }
 
 /** The version of the stored analysis (bumped when its shape or its algorithm changes): here, so the main thread can read the cache without loading the pipeline.
- *  2: the take's placement (`placement`, `offset`), the timing rules judged against it. */
-export const ANALYSIS_VERSION = 2;
+ *  2: the take's placement (`placement`, `offset`), the timing rules judged against it.
+ *  3: a take sung an octave away as a whole is aligned and judged in its own octave (`Alignment.octave`). */
+export const ANALYSIS_VERSION = 3;
 
 /**
  * Where a take sits as a whole against the written notes (`dsp/placement.ts`): the median vowel onset of its scored notes, ms

@@ -140,7 +140,10 @@
     "listed": "It is on the retake list."
   },
   "misplaced": {
-    "says": "{take} seems to lie in the wrong place: many of its notes are far from the written ones. It is not judged.",
+    "far": "{take} seems to lie in the wrong place: {count} of its {of} notes are more than 0.4 s from the written ones. It is not judged.",
+    "farHelp": "“Match it again” looks for its place by the melody.",
+    "unsure": "{take} does not fit what is written here: {count} of its {of} notes could not be recognised. It is not judged.",
+    "unsureHelp": "Perhaps it is another place or another voice. “Match it again” looks for its place by the melody; otherwise listen to it in the editor.",
     "none": "No better place was found for {take}. Listen to it in the editor, or delete it.",
     "match": "Match it again"
   },

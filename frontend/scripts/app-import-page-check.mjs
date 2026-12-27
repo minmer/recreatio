@@ -441,7 +441,7 @@ if (process.env.NO_BROWSER !== '1') {
       check('B1 the four numbers', await numbers(), [['added', 2], ['changed', 7], ['deleted', 2], ['untouched', all - 9]]);
       check('B1 the groups, the serious first, each open choice counted', await b.eval('[...document.querySelectorAll("[data-look]")].map((e) => [e.dataset.look, Number(e.dataset.lookOpen)])'), [['deleted', 2], ['rightAnswer', 1], ['needs', 1], ['listShorter', 1], ['whole', 1]]);
       check('B1 the rules stand where they matter', await b.eval('["Deleted because the file says “null”.", "The file replaces the whole list.", "A file only adds. What it does not name stays."].map((x) => document.body.innerText.includes(x))'), [true, true, true]);
-      check('B1 no "accept all" any more', await b.eval('/accept all/i.test(document.body.innerText)'), false);
+      check('B1 one "Accept all" for what is open (2026-12-27, owner), nothing taken by itself', await b.eval('[...document.querySelectorAll("[data-review-accept-all]")].map((e) => e.textContent)'), ['Accept all (6)']);
       check('B2 the button waits and says for what', await button(), { off: true, words: 'First decide 6 things', open: 6 });
       truth('B2 the world is checked after the first paint', await ready(), await b.eval('document.querySelector("[data-import-checks]")?.outerHTML.slice(0, 300)'));
       /* The way "Show me the next one" leads, and a decision at a time: five new, the deleted question stays. */
@@ -477,6 +477,15 @@ if (process.env.NO_BROWSER !== '1') {
       await b.until('document.querySelector("[data-review-leave-all]") !== null');
       await click('[data-review-leave-all]');
       check('B3 "leave all of these out": nothing to take over', await button(), { off: true, words: 'Nothing to take over', open: 0 });
+
+      /* 2026-12-27 (owner) — one button takes every open choice, also those in the folded rest. */
+      await open(`towers=${TOWERS}`);
+      await give(many);
+      await b.until('document.querySelector("[data-review-accept-all]") !== null', 30000);
+      check('B3 "Accept all": says how many, and how many of them delete', await b.eval('document.querySelector(".ip-accept").innerText.replace(/\\s+/g, " ").trim()'), 'Accept all (33) 33 of them delete something.');
+      await click('[data-review-accept-all]');
+      /* What stops an import still stops it (as here), so only the choices are looked at. */
+      check('B3 "Accept all": nothing is open any more, the button is gone', [(({ words, open }) => ({ words, open }))(await button()), await b.eval('document.querySelector("[data-review-accept-all]")')], [{ words: 'Take over: 36 changed, 33 deleted', open: 0 }, null]);
 
       /* ══ B4 — every width, three languages, light and dark ══ */
       const mixed = { ...copy(EVERY), entities: [...EVERY.entities, ...many.entities.slice(12, 20), { ref: '@demo/q/flash', kinds: ['question'], data: { form: 'flash', prompt: 'Say its name.', answer: 'light', about: [tower(1)] } }], media: [{ ref: '@demo/m/2', name: 'A film of the waves', type: 'video', package: 'media/waves.mp4' }] };

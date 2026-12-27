@@ -43,6 +43,7 @@ interface RawNote {
   readonly members: Member[];
   lyrics?: { readonly key: string; readonly lyric: ScoreLyric }[];
   sound?: string;
+  breakAfter?: BreakMark;
 }
 
 /** Something placed in time inside one part. */
@@ -57,6 +58,8 @@ interface PartRead {
   readonly dynamics: Placed<string>[];
   readonly times: Placed<{ beats: number; beatType: number }>[];
   readonly keys: Placed<{ fifths: number; mode: string }>[];
+  /** Measures with a double (or final) bar at their end. */
+  readonly closed: Set<number>;
   percussion: boolean;
   transpose?: number;
 }
@@ -136,6 +139,15 @@ interface NoteFields {
   staff: number;
   lyrics?: XmlElement[];
   instrument?: string;
+  breakAfter?: BreakMark;
+}
+
+/** The bar styles that close a section, and what a `<notations>` child says about a breath after its note. */
+const CLOSING = new Set(['light-light', 'light-heavy', 'heavy-light', 'heavy-heavy']);
+function breakOf(n: XmlElement): BreakMark | undefined {
+  if (n.name === 'fermata') return 'fermata';
+  if (n.name !== 'articulations') return undefined;
+  return child(n, 'caesura') !== undefined ? 'caesura' : child(n, 'breath-mark') !== undefined ? 'breath' : undefined;
 }
 
 function noteFields(el: XmlElement): NoteFields {
@@ -153,7 +165,7 @@ function noteFields(el: XmlElement): NoteFields {
       case 'pitch': f.pitch = c; break;
       case 'unpitched': f.unpitched = c; break;
       case 'tie': tie(c.attrs.type); break;
-      case 'notations': for (const t of c.children) if (t.name === 'tied') tie(t.attrs.type); break;
+      case 'notations': for (const t of c.children) if (t.name === 'tied') tie(t.attrs.type); else f.breakAfter ??= breakOf(t); break;
       case 'voice': { const v = c.text.trim(); if (v !== '') f.voice = v; break; }
       case 'staff': { const st = Number(c.text.trim()); if (c.text.trim() !== '' && finite(st)) f.staff = st; break; }
       case 'lyric': (f.lyrics ??= []).push(c); break;
@@ -197,7 +209,7 @@ function partsOfTimewise(root: XmlElement): { id: string; measures: XmlElement[]
 /** Walk one part's measures: notes, directions, attributes, with a cursor in quarters per measure. */
 function readPart(id: string, measures: readonly XmlElement[], head: MeasureHead[], info: { name: string; abbreviation?: string; instruments: Map<string, string> } | undefined): PartRead {
   const part: PartRead = {
-    id, name: info?.name ?? id, notes: [], tempo: [], dynamics: [], times: [], keys: [], percussion: false,
+    id, name: info?.name ?? id, notes: [], tempo: [], dynamics: [], times: [], keys: [], closed: new Set(), percussion: false,
     ...(info?.abbreviation !== undefined ? { abbreviation: info.abbreviation } : {})
   };
   let divisions = 1;
@@ -296,6 +308,7 @@ function readPart(id: string, measures: readonly XmlElement[], head: MeasureHead
             if (lyric === undefined) continue;
             (note.lyrics ??= []).push({ key: l.attrs.number ?? '1', lyric });
           }
+          if (f.breakAfter !== undefined) note.breakAfter ??= f.breakAfter;
           if (note.sound === undefined && f.instrument !== undefined) {
             const name = info?.instruments.get(f.instrument);
             if (name !== undefined) note.sound = name;
@@ -315,6 +328,9 @@ function readPart(id: string, measures: readonly XmlElement[], head: MeasureHead
           break;
         }
         case 'direction': direction(el, cursor); break;
+        case 'barline':
+          if (CLOSING.has(textOf(el, 'bar-style'))) { if (el.attrs.location === 'left') part.closed.add(mi - 1); else if (el.attrs.location !== 'middle') part.closed.add(mi); }
+          break;
         case 'sound': {
           const tempo = Number(el.attrs.tempo);
           if (el.attrs.tempo !== undefined && finite(tempo) && tempo > 0) part.tempo.push({ mi, offset: cursor, value: tempo });
@@ -451,6 +467,9 @@ export function parseMusicXml(text: string): Score {
         if (lyric !== undefined) note.lyric = lyric;
         if (li >= 0) note.dynamic = levels[li]!.value;
         if (n.sound !== undefined) note.sound = n.sound;
+        const bar = measures[n.mi], closes = bar !== undefined && r.closed.has(n.mi) && n.offset + n.duration >= bar.length - 1e-6 && note.midi !== null;
+        const mark = n.breakAfter ?? (closes ? 'bar' as const : undefined);
+        if (mark !== undefined) note.breakAfter = mark;
         return note;
       });
       const name = voiceKeys.length > 1 ? `${r.name} ${vi + 1}` : r.name;

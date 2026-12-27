@@ -140,7 +140,10 @@
     "listed": "Steht auf der Wiederholungsliste."
   },
   "misplaced": {
-    "says": "{take} liegt wohl an der falschen Stelle: Viele Töne sind weit von den notierten entfernt. Er wird nicht bewertet.",
+    "far": "{take} liegt wohl an der falschen Stelle: {count} von {of} Tönen sind mehr als 0,4 s von den notierten entfernt. Er wird nicht bewertet.",
+    "farHelp": "„Neu zuordnen“ sucht seine Stelle nach der Melodie.",
+    "unsure": "{take} passt nicht zu dem, was hier notiert ist: {count} von {of} Tönen waren nicht zu erkennen. Er wird nicht bewertet.",
+    "unsureHelp": "Vielleicht gehört er an eine andere Stelle oder zu einer anderen Stimme. „Neu zuordnen“ sucht seine Stelle nach der Melodie; sonst hör ihn dir im Editor an.",
     "none": "Für {take} wurde keine bessere Stelle gefunden. Hör ihn dir im Editor an oder lösche ihn.",
     "match": "Neu zuordnen"
   },

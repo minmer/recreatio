@@ -537,7 +537,7 @@
       "id": "Jej nazwa — dla kroków, uwag, incipitu i wariantów (np. \"R\", \"conclusion\")",
       "verse": "Wewnętrzny numer wersetu (1, 2, …) — stały, używany przez zakresy fragmentów",
       "label": "Numer, jak drukuje wydanie („2a”, „116”); w hymnie numer zwrotki",
-      "end": "Jak kończy się jednostka: {values} — mediant pokazuje *, flex pokazuje †; verse, stanza i part łamią linię",
+      "end": "Jak kończy się jednostka: {values} — mediant pokazuje *, flex pokazuje †, pause (mała pauza) pokazuje / i nigdy nie łamie linii; verse, stanza i part łamią linię",
       "role": "Kto mówi: {values}",
       "kind": "Czym jest: {values}",
       "cross": "true: przed nią znak krzyża ✠",
@@ -571,7 +571,7 @@
     },
     "hours": {
       "title": "Jak składa się godzinę",
-      "text": "- Miejsce bierze tekst najlepszego przypisania (warstwy według \"source_order\", potem priorytet); fragment czyta tylko swoje wersety.\n- Antyfona przypisania (\"antiphon_ref\", podział \"antiphon_layout\") wraca tak, jak mówi \"antiphon_repeat\": {repeats}. Przy powtórzeniu jej mediant pokazuje się jako „/”.\n- „Chwała Ojcu” następuje po psalmie albo kantyku (i po każdej części psalmu podzielonego) tam, gdzie wymaga tego miejsce albo przypisanie (\"doxology\"), chyba że tekst ma \"doxology\": \"none\" albo przypisanie false. Widok samego psalmu nigdy jej nie pokazuje.\n- Modlitwa bierze wariant, którego \"when\" pasuje (np. krótkie zakończenie); jej zakończenie i Amen pozostają osobnymi jednostkami; błogosławieństwo albo rozesłanie to osobny tekst w osobnym miejscu.\n- Responsoria, dialogi i prośby idą według swojego \"performance\"; wspólna odpowiedź pada tam, gdzie mówią kroki.\n- Dialog otwarcia, wersety, błogosławieństwo i rozesłanie to pojedyncze teksty wielokrotnego użytku, do których odwołują się przypisania."
+      "text": "- Miejsce bierze tekst najlepszego przypisania (warstwy według \"source_order\", potem priorytet); fragment czyta tylko swoje wersety.\n- Antyfona przypisania (\"antiphon_ref\", podział \"antiphon_layout\") wraca tak, jak mówi \"antiphon_repeat\": {repeats}. Przy powtórzeniu jej mediant pokazuje się jako „/”; \"pause\" zostaje „/”. Przy \"after\" była już śpiewana, więc stoi jako powtórzona.\n- W psalmie i kantyku co drugi werset stoi głębiej (dwa chóry), a „Chwała Ojcu” idzie dalej tą samą zmianą; nie tam, gdzie jednostki kończą się na \"stanza\" (Wezwanie).\n- Kto mówi (\"role\"), stoi we własnej kolumnie. W prośbach zwykle: wezwanie \"cantor\", jego drugi człon \"cantor_or_all\", wspólna odpowiedź \"all\".\n- „Chwała Ojcu” następuje po psalmie albo kantyku (i po każdej części psalmu podzielonego) tam, gdzie wymaga tego miejsce albo przypisanie (\"doxology\"), chyba że tekst ma \"doxology\": \"none\" albo przypisanie false. Widok samego psalmu nigdy jej nie pokazuje.\n- Modlitwa bierze wariant, którego \"when\" pasuje (np. krótkie zakończenie); jej zakończenie i Amen pozostają osobnymi jednostkami; błogosławieństwo albo rozesłanie to osobny tekst w osobnym miejscu.\n- Responsoria, dialogi i prośby idą według swojego \"performance\"; wspólna odpowiedź pada tam, gdzie mówią kroki.\n- Dialog otwarcia, wersety, błogosławieństwo i rozesłanie to pojedyncze teksty wielokrotnego użytku, do których odwołują się przypisania."
     },
     "migration": {
       "title": "Wcześniejsze formaty",
@@ -606,6 +606,7 @@
   "roles": {
     "presider": "P.",
     "cantor": "K.",
+    "cantor_or_all": "K. lub W.",
     "reader": "L.",
     "all": "W.",
     "choir1": "I.",

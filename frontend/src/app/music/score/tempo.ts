@@ -179,7 +179,7 @@ export function timedNotes(score: Score, partId: string, voice: string): TimedNo
   const notes = v.notes;
   const out: TimedNote[] = [];
   let graces: ScoreNote[] = [];
-  const emit = (n: ScoreNote, start: number, end: number): void => {
+  const emit = (n: ScoreNote, start: number, end: number, mark?: ScoreNote['breakAfter']): void => {
     const b = beatOf(score, n.start);
     const t: { -readonly [K in keyof TimedNote]: TimedNote[K] } = {
       id: n.id, index: out.length, start, end, startQ: quartersAt(score, start), endQ: quartersAt(score, end), midi: n.midi!, measure: b.measure, beat: b.beat
@@ -187,6 +187,7 @@ export function timedNotes(score: Score, partId: string, voice: string): TimedNo
     if (n.lyric !== undefined) { t.lyric = n.lyric.text; t.syllabic = n.lyric.syllabic; }
     if (n.dynamic !== undefined) t.dynamic = n.dynamic;
     if (n.unpitched === true) t.unpitched = true;
+    if (mark !== undefined) t.breakAfter = mark;
     out.push(t);
   };
   for (let i = 0; i < notes.length; i++) {
@@ -195,11 +196,13 @@ export function timedNotes(score: Score, partId: string, voice: string): TimedNo
     if (n.grace === true) { graces.push(n); continue; }
     let endQ = n.start + n.duration;
     let tie = n.tieStart;
+    let mark = n.breakAfter;
     while (tie) {
       const next = notes[i + 1];
       if (next === undefined || next.grace === true || next.midi !== n.midi || Math.abs(next.start - endQ) > 1e-6) break;
       endQ = next.start + next.duration;
       tie = next.tieStart;
+      mark = next.breakAfter;
       i++;
     }
     let start = secondsAt(score, n.start);
@@ -209,7 +212,7 @@ export function timedNotes(score: Score, partId: string, voice: string): TimedNo
       for (const gn of graces) { emit(gn, start, start + g); start += g; }
       graces = [];
     }
-    emit(n, start, end);
+    emit(n, start, end, mark);
   }
   return out;
 }

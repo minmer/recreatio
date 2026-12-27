@@ -7,6 +7,12 @@
  *
  * Darunter das Modell der zwei Ansichten: die fortlaufende (das Brzmienie mit seinen Absätzen) und die liturgische
  * (Einheiten als Zeilen mit * und †, Versnummern, K./W., Kreuz, Überschriften, Rubriken, Wiederholungen).
+ *
+ * 2026-12-27 — TWO CHOIRS: in a psalm or canticle every second verse stands further in, with all its lines (`Line.second`); the doxology goes
+ * on in the same alternation (`nextChoir`). Not where the text is divided into stanzas (`inStanzas`), as at the Invitatory.
+ *
+ * 2026-12-27 — A SONG (a hymn in stanzas): its refrain stands ONCE in the text (units of kind `response`) and is sung after every stanza
+ * (`sungOrder`), unless `performance` says another order; the performance of a hymn keeps its lines and stanzas.
  */
 import type { End, ResourceType, Role, Step, TextResource, Unit } from './schema';
 
@@ -135,39 +141,61 @@ export interface Line {
   readonly verse?: string;
   /** Davor eine Leerzeile (neuer Vers) oder ein Absatz (neue Strophe, neuer Teil). */
   readonly gap?: 'line' | 'stanza';
+  /** The verse of the second choir: it stands further in. */
+  readonly second?: boolean;
+  /** A line of the refrain of a song. */
+  readonly refrain?: boolean;
 }
 
-const markOf = (end: End | undefined, repeat: boolean): Seg['mark'] => (end === 'mediant' ? (repeat ? '/' : '*') : end === 'flex' ? '†' : undefined);
+/** A verse text whose layout has stanzas (a stanza ends before its last unit): it is not said by two choirs. */
+export const inStanzas = (units: readonly Unit[]): boolean => units.slice(0, -1).some((u) => u.end === 'stanza');
+/** Whose turn it is after these lines (`UnitOptions.choir`): the doxology goes on after its psalm. */
+export const nextChoir = (lines: readonly Line[]): 1 | 2 => { const said = lines.filter((l) => l.kind === 'text'), last = said[said.length - 1]; return last === undefined || last.second ? 1 : 2; };
+
+interface UnitOptions {
+  readonly repeat?: boolean; readonly role?: Role; readonly notes?: TextResource['notes'];
+  /** Which choir begins (default the first); `none`: no alternation. */
+  readonly choir?: 1 | 2 | 'none';
+}
+
+const markOf = (end: End | undefined, repeat: boolean): Seg['mark'] => (end === 'mediant' ? (repeat ? '/' : '*') : end === 'flex' ? '†' : end === 'pause' ? '/' : undefined);
 
 /**
- * Die liturgische Ansicht einer Folge von Einheiten. `repeat`: eine Antiphon beim Wiederholen — die Mediante als „/".
+ * Die liturgische Ansicht einer Folge von Einheiten. `repeat`: eine Antiphon beim Wiederholen — die Mediante als „/"; eine kleine Pause ist immer „/".
  * `notes` vor ihren Einheiten (oder am Anfang/Ende).
  */
-export function unitLines(text: string, units: readonly Unit[], mode: Mode, opts: { readonly repeat?: boolean; readonly role?: Role; readonly notes?: TextResource['notes'] } = {}): Line[] {
+export function unitLines(text: string, units: readonly Unit[], mode: Mode, opts: UnitOptions = {}): Line[] {
   const lines: Line[] = [];
   const notesAt = (at: string) => (opts.notes ?? []).filter((n) => n.at === at).map((n): Line => ({ kind: n.type, segs: [{ text: n.source === undefined ? n.text : `${n.text} (${n.source})` }] })); // i18n-ignore — a note and its source, as printed
   lines.push(...notesAt('start'));
   let current: Seg[] = [];
   let currentRole: Role | undefined;
   let currentVerse: string | undefined;
+  let currentRefrain = false;
   let gap: Line['gap'];
   let lastVerse: number | undefined;
+  const choirs = mode === 'verse' && opts.choir !== 'none' && !inStanzas(units);
+  let second = opts.choir === 2;
   const flush = () => {
     if (current.length === 0) return;
-    lines.push({ kind: 'text', segs: current, ...(currentRole === undefined ? {} : { role: currentRole }), ...(currentVerse === undefined ? {} : { verse: currentVerse }), ...(gap === undefined ? {} : { gap }) });
+    lines.push({ kind: 'text', segs: current, ...(currentRole === undefined ? {} : { role: currentRole }), ...(currentVerse === undefined ? {} : { verse: currentVerse }), ...(gap === undefined ? {} : { gap }), ...(choirs && second ? { second: true } : {}), ...(currentRefrain ? { refrain: true } : {}) });
     current = []; currentVerse = undefined; gap = undefined;
   };
   let pendingGap: Line['gap'];
   units.forEach((u, k) => {
-    if (u.id !== undefined) { const before = notesAt(u.id); if (before.length > 0) { flush(); lines.push(...before); } }
+    /* a new verse of the psalm: after the end of one, or where the number changes without a pause between */
+    const before = units[k - 1];
+    if (before !== undefined && (before.end === 'verse' || before.end === 'part' || (u.verse !== undefined && u.verse !== lastVerse && lastVerse !== undefined && before.end !== 'mediant' && before.end !== 'flex' && before.end !== 'pause'))) { flush(); second = !second; }
+    if (u.id !== undefined) { const noted = notesAt(u.id); if (noted.length > 0) { flush(); lines.push(...noted); } }
     const role = opts.role ?? u.role;
     const mark = markOf(u.end, opts.repeat === true);
     const seg: Seg = { text: sliceOf(text, u), ...(mark === undefined ? {} : { mark }), ...(u.cross ? { cross: true } : {}), ...(u.style === undefined ? {} : { style: u.style }) };
     const newVerse = u.verse !== undefined && u.verse !== lastVerse;
-    const startLine = mode !== 'prose' || current.length === 0 || role !== currentRole || (u.kind !== undefined && u.kind !== units[k - 1]?.kind);
+    const startLine = (mode !== 'prose' && before?.end !== 'pause') || current.length === 0 || role !== currentRole || (u.kind !== undefined && u.kind !== units[k - 1]?.kind);
     if (startLine) flush();
     if (current.length === 0) {
       currentRole = role;
+      currentRefrain = mode === 'stanza' && u.kind === 'response';
       gap = pendingGap ?? (mode === 'verse' && newVerse && lastVerse !== undefined ? 'line' : undefined);
       pendingGap = undefined;
       if (newVerse || (mode === 'stanza' && u.label !== undefined)) currentVerse = u.label ?? (u.verse === undefined ? undefined : String(u.verse));
@@ -176,27 +204,68 @@ export function unitLines(text: string, units: readonly Unit[], mode: Mode, opts
     if (u.verse !== undefined) lastVerse = u.verse;
     if (u.end === 'stanza' || u.end === 'part') { flush(); pendingGap = 'stanza'; }
     else if (u.end === 'line' || u.end === 'verse') { flush(); if (u.end === 'verse' && mode === 'verse') pendingGap = 'line'; }
-    else if (mode !== 'prose') flush();
+    else if (mode !== 'prose' && u.end !== 'pause') flush();
   });
   flush();
   lines.push(...notesAt('end'));
   return lines;
 }
 
+/** The stanzas of a song as its text has them: a stanza ends where a unit ends with `stanza` or `part`. */
+export interface Stanza { readonly units: readonly Unit[]; readonly refrain: boolean; readonly label?: string }
+export function stanzasOf(units: readonly Unit[]): Stanza[] {
+  const out: Unit[][] = [[]];
+  units.forEach((u, k) => {
+    const last = out[out.length - 1], before = units[k - 1];
+    /* The refrain is a stanza of its own, also where the text does not end the stanza before it. */
+    if (last.length > 0 && before !== undefined && (before.kind === 'response') !== (u.kind === 'response')) out.push([u]); else last.push(u);
+    if (u.end === 'stanza' || u.end === 'part') out.push([]);
+  });
+  return out.filter((g) => g.length > 0).map((g) => { const label = g.find((u) => u.label !== undefined)?.label; return { units: g, refrain: g.every((u) => u.kind === 'response'), ...(label === undefined ? {} : { label }) }; });
+}
+/**
+ * The order in which a song is sung: its one refrain after every stanza (and first, where the text begins with it). A song without a refrain, or
+ * with several different ones, is sung as it is written.
+ */
+export function sungOrder(stanzas: readonly Stanza[]): Stanza[] {
+  const refrains = stanzas.filter((s) => s.refrain), verses = stanzas.filter((s) => !s.refrain);
+  if (refrains.length !== 1 || verses.length === 0) return [...stanzas];
+  return [...(stanzas[0].refrain ? refrains : []), ...verses.flatMap((s) => [s, refrains[0]])];
+}
+/** The lines of a song, stanza after stanza as it is sung. */
+export function songLines(r: TextResource, units: readonly Unit[], opts: UnitOptions = {}): Line[] {
+  const order = sungOrder(stanzasOf(units));
+  if (order.length === stanzasOf(units).length) return unitLines(r.text, units, 'stanza', opts);
+  const at = (where: 'start' | 'end') => (opts.notes ?? []).filter((n) => n.at === where), between = (opts.notes ?? []).filter((n) => n.at !== 'start' && n.at !== 'end');
+  const seen = new Set<Stanza>();
+  return order.flatMap((s, k) => {
+    /* A note stands before its unit once, not again with every return of the refrain. */
+    const notes = [...(k === 0 ? at('start') : []), ...(seen.has(s) ? [] : between), ...(k === order.length - 1 ? at('end') : [])];
+    seen.add(s);
+    const lines = unitLines(r.text, s.units, 'stanza', { ...opts, notes });
+    const first = lines.findIndex((l) => l.kind === 'text');
+    return k === 0 || first < 0 ? lines : lines.map((l, i) => (i === first ? { ...l, gap: 'stanza' as const } : l));
+  });
+}
+
 /** Ein ganzer Text, liturgisch: seine Teilung oder sein Vortrag (`performance`), mit seinen Hinweisen. */
 export function resourceLines(r: TextResource, opts: { readonly layout?: string; readonly repeat?: boolean; readonly units?: readonly Unit[]; readonly look?: (id: string) => TextResource | undefined } = {}): Line[] {
   const units = opts.units ?? layoutOf(r, opts.layout);
   const mode = modeOf(r.resource_type);
-  if (r.performance === undefined || r.performance.length === 0 || opts.units !== undefined) return unitLines(r.text, units, mode, { repeat: opts.repeat, notes: r.notes });
+  if (r.performance === undefined || r.performance.length === 0 || opts.units !== undefined) return mode === 'stanza' ? songLines(r, units, { repeat: opts.repeat, notes: r.notes }) : unitLines(r.text, units, mode, { repeat: opts.repeat, notes: r.notes });
   return performanceLines(r, r.performance, opts.look);
 }
 
 /** Der Vortrag Schritt für Schritt: Einheiten (auch wiederholt), andere Texte, Rubriken. */
 export function performanceLines(r: TextResource, steps: readonly Step[], look?: (id: string) => TextResource | undefined): Line[] {
+  /* 2026-12-27 — a hymn keeps its lines and stanzas; everything else is an exchange, one line per step. */
+  const own = modeOf(r.resource_type) === 'stanza' ? 'stanza' as const : 'prose' as const;
   const byId = new Map(layoutOf(r).flatMap((u) => (u.id === undefined ? [] : [[u.id, u] as const])));
   const out: Line[] = [];
   out.push(...(r.notes ?? []).filter((n) => n.at === 'start').map((n): Line => ({ kind: n.type, segs: [{ text: n.text }] })));
   const seen = new Set<string>();
+  const all = layoutOf(r);
+  let said: number | undefined;
   for (const step of steps) {
     if (step.rubric !== undefined) { out.push({ kind: 'rubric', segs: [{ text: step.rubric }] }); continue; }
     if (step.resource !== undefined) {
@@ -209,7 +278,14 @@ export function performanceLines(r: TextResource, steps: readonly Step[], look?:
     const units = (step.say ?? []).flatMap((x) => { const u = byId.get(x); return u === undefined ? [] : [u]; });
     const again = (step.say ?? []).every((x) => seen.has(x));
     for (const x of step.say ?? []) seen.add(x);
-    const lines = unitLines(r.text, units, 'prose', { repeat: again, ...(step.role === undefined ? {} : { role: step.role }) });
+    const lines = unitLines(r.text, units, own, { repeat: again, ...(step.role === undefined ? {} : { role: step.role }) });
+    if (own === 'stanza') {
+      /* A new stanza — unless this step simply goes on in the text where the last one stopped. */
+      const from = all.indexOf(units[0]), goesOn = said !== undefined && from === said + 1 && all[said].end !== 'stanza' && all[said].end !== 'part';
+      out.push(...lines.map((l, i) => (i === 0 && said !== undefined && !goesOn ? { ...l, gap: 'stanza' as const } : l)));
+      if (units.length > 0) said = all.indexOf(units[units.length - 1]);
+      continue;
+    }
     /* Ein Schritt ist eine Zeile des Wechsels — ohne die Zeilenumbrüche, die seine Einheiten im Text hätten. */
     out.push(...(lines.length <= 1 ? lines : [{ ...lines[0], segs: lines.flatMap((l) => l.segs) }]));
   }

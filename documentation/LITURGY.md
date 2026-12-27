@@ -35,9 +35,15 @@ A `text_resource` holds its wording **once**, in `text`, exactly as read — par
 - **continuous** — the wording as paragraphs (`paragraphs`), as one reads it;
 - **liturgical** — lines built from the units (`resourceLines`/`unitLines`): verse numbers, `*` and `†` at their places, roles, headings and rubrics, repetitions written out from references, `/` instead of `*` when an antiphon returns.
 
+**As in the printed breviary** (2026-12-27), on the page, in print and in the offline file:
+
+- **Two choirs.** In a psalm or canticle every second verse stands further in, with all its lines (`Line.second`); the doxology goes on in the same alternation (`nextChoir`). Not where units end with `stanza` before the last one (`inStanzas`), as at the Invitatory. A line that wraps hangs a little further in.
+- **Who speaks** stands in a column of its own, so all texts begin at the same edge. `cantor_or_all` („K. lub W.") is the second part of a petition; usual is `cantor`, `cantor_or_all`, `all`.
+- **The small pause** (`end: "pause"`) is always `/` and never breaks a line.
+
 `modeOf` picks the layout: psalm, canticle and doxology by verses, hymn by stanzas, the rest as prose with roles. Both views are in the resource page, the calendar reader and every composed hour (`LiturgyText.tsx`, `ViewSwitch`), and in the printed and offline output (`export.ts`).
 
-**Units.** `layout.units` are character ranges `[at, to)` of the wording, in order, without gaps (only spaces between them) and without overlap. A unit can carry: `id` (for references), `verse` (internal, stable number — ranges and passages use it) and `label` (how the edition prints it: "2a", "116"), `end` (`mediant` = `*`, `flex` = `†`, `line`, `verse`, `stanza`, `part`), `role` (`presider`, `cantor` = V., `reader`, `all` = R., `choir1`, `choir2`), `kind` (`intro`, `petition`, `petition_response`, `response`, `body`, `conclusion`, `incipit`, `title`), `cross` (✠) and `style`.
+**Units.** `layout.units` are character ranges `[at, to)` of the wording, in order, without gaps (only spaces between them) and without overlap. A unit can carry: `id` (for references), `verse` (internal, stable number — ranges and passages use it) and `label` (how the edition prints it: "2a", "116"), `end` (`mediant` = `*`, `flex` = `†`, `pause` = `/`, `line`, `verse`, `stanza`, `part`), `role` (`presider`, `cantor` = V., `cantor_or_all` = V. or R., `reader`, `all` = R., `choir1`, `choir2`), `kind` (`intro`, `petition`, `petition_response`, `response`, `body`, `conclusion`, `incipit`, `title`), `cross` (✠) and `style`.
 
 **Versions.** `text_version` is a hash of the wording (`textVersion`, the app computes it). Every division records the version it was made for (`layout.on`, `layouts[].on`, `passage_definition.on`). When the wording changes, a division made for the old one is reported (`layout_stale`, `division_stale`) instead of silently cutting the new text in the wrong places.
 
@@ -164,7 +170,7 @@ Each slot declares its own source order. Assignments can constrain dates, season
 
 A composed slot is a list of shown parts (`antiphon`, `main`, `doxology`, `antiphon_repeat`), each with its lines for the liturgical view and paragraphs for the continuous one:
 
-- **Antiphon.** Where it returns is `antiphon_repeat` of the assignment, else of the slot: `around` (default: before and after), `before`, `after`, `none`, `strophes` (the Invitatory: after every strophe and once more after the doxology — OWLG 34). The repeated antiphon shows `/` instead of `*`. `antiphon_layout` picks an attested other division.
+- **Antiphon.** Where it returns is `antiphon_repeat` of the assignment, else of the slot: `around` (default: before and after), `before`, `after`, `none`, `strophes` (the Invitatory: after every strophe and once more after the doxology — OWLG 34). The repeated antiphon shows `/` instead of `*`; with `after` it has been sung before (at the first part of the psalm), so it is shown as a repeated one. `antiphon_layout` picks an attested other division.
 - **Doxology.** A slot marked `doxology: true` (psalmody, gospel canticle, invitatory) appends it after a psalm or canticle — also after each part of a divided psalm (OWLG 123–125). It is omitted when the text says `doxology: "none"` (attested without it) or the assignment says `doxology: false`; it is taken from `doxology_ref`, else the doxology of the same edition, else of the language. Missing, it leaves the slot unreviewed.
 - **Main text.** A passage gives its verse units and its part as a heading; `main_layout` picks another division. A prayer variant whose `when` matches the hour (the short ending at daytime, the Compline ending) replaces the conclusion; the Amen stays. `intro_formula` stands before the prayer; `performance` is followed when the whole text is shown.
 
@@ -203,6 +209,7 @@ Run from `frontend`:
 node scripts/app-liturgy-check.mjs
 node scripts/app-liturgy-hours-check.mjs
 node scripts/app-json-liturgy-check.mjs
+node scripts/app-liturgy-page-check.mjs   # a browser: choirs, roles, pauses on the page, in print, offline
 npx tsc -p tsconfig.json --noEmit
 ```
 

@@ -535,7 +535,7 @@
       "id": "Ihr Name — für Schritte, Hinweise, Incipit und Varianten (z. B. \"R\", \"conclusion\")",
       "verse": "Innere Versnummer (1, 2, …) — stabil, von Abschnittsbereichen benutzt",
       "label": "Die Nummer, wie die Ausgabe sie druckt („2a\", „116\"); im Hymnus die Strophennummer",
-      "end": "Wie die Einheit endet: {values} — mediant zeigt *, flex zeigt †; verse, stanza und part brechen die Zeile",
+      "end": "Wie die Einheit endet: {values} — mediant zeigt *, flex zeigt †, pause (kleine Pause) zeigt / und bricht nie die Zeile; verse, stanza und part brechen die Zeile",
       "role": "Wer spricht: {values}",
       "kind": "Was sie ist: {values}",
       "cross": "true: davor ein Kreuzzeichen ✠",
@@ -569,7 +569,7 @@
     },
     "hours": {
       "title": "Wie eine Hore zusammengesetzt wird",
-      "text": "- Ein Platz nimmt den Text der besten Zuordnung (Schichten nach \"source_order\", dann Priorität); ein Abschnitt liest nur seine Verse.\n- Die Antiphon einer Zuordnung (\"antiphon_ref\", Teilung \"antiphon_layout\") kehrt wieder, wie \"antiphon_repeat\" sagt: {repeats}. Beim Wiederholen steht ihre Mediante als „/\".\n- „Ehre sei dem Vater\" folgt einem Psalm oder Canticum (und jedem Teil eines geteilten Psalms), wo der Platz oder die Zuordnung es verlangt (\"doxology\"), ausser der Text sagt \"doxology\": \"none\" oder die Zuordnung false. Die Ansicht des Psalms selbst zeigt es nie.\n- Ein Gebet nimmt die Variante, deren \"when\" passt (z. B. den kurzen Schluss); Schluss und Amen bleiben eigene Einheiten; Segen oder Entlassung sind eigene Texte an eigenen Plätzen.\n- Responsorien, Dialoge und Bitten folgen ihrer \"performance\"; die gemeinsame Antwort fällt dort, wo die Schritte es sagen.\n- Der Eröffnungsdialog, Versikel, der Segen und die Entlassung sind einzelne wiederverwendbare Texte, auf die Zuordnungen verweisen."
+      "text": "- Ein Platz nimmt den Text der besten Zuordnung (Schichten nach \"source_order\", dann Priorität); ein Abschnitt liest nur seine Verse.\n- Die Antiphon einer Zuordnung (\"antiphon_ref\", Teilung \"antiphon_layout\") kehrt wieder, wie \"antiphon_repeat\" sagt: {repeats}. Beim Wiederholen steht ihre Mediante als „/\"; eine \"pause\" bleibt „/\". Bei \"after\" wurde sie schon gesungen und steht als wiederkehrende da.\n- In einem Psalm oder Canticum steht jeder zweite Vers weiter innen (zwei Chöre), und „Ehre sei dem Vater\" geht im selben Wechsel weiter; nicht, wo Einheiten mit \"stanza\" enden (Invitatorium).\n- Wer spricht (\"role\"), steht in einer eigenen Spalte. In den Bitten meist: Bitte \"cantor\", ihr zweiter Teil \"cantor_or_all\", die gemeinsame Antwort \"all\".\n- „Ehre sei dem Vater\" folgt einem Psalm oder Canticum (und jedem Teil eines geteilten Psalms), wo der Platz oder die Zuordnung es verlangt (\"doxology\"), ausser der Text sagt \"doxology\": \"none\" oder die Zuordnung false. Die Ansicht des Psalms selbst zeigt es nie.\n- Ein Gebet nimmt die Variante, deren \"when\" passt (z. B. den kurzen Schluss); Schluss und Amen bleiben eigene Einheiten; Segen oder Entlassung sind eigene Texte an eigenen Plätzen.\n- Responsorien, Dialoge und Bitten folgen ihrer \"performance\"; die gemeinsame Antwort fällt dort, wo die Schritte es sagen.\n- Der Eröffnungsdialog, Versikel, der Segen und die Entlassung sind einzelne wiederverwendbare Texte, auf die Zuordnungen verweisen."
     },
     "migration": {
       "title": "Frühere Formate",
@@ -604,6 +604,7 @@
   "roles": {
     "presider": "Z.",
     "cantor": "V.",
+    "cantor_or_all": "V. oder A.",
     "reader": "L.",
     "all": "A.",
     "choir1": "I.",

@@ -262,8 +262,6 @@ export function upgradeText(input: Raw): Upgraded {
   if (intro !== undefined && out.intro_formula === undefined) out.intro_formula = intro;
   const refrain = str(meta.refrain_resource_id);
   if (refrain !== undefined && out.response_ref === undefined) out.response_ref = refrain;
-  const group = str(meta.choice_group_source_id);
-  if (group !== undefined && out.variant_group === undefined) out.variant_group = group.replace(/[^A-Za-z0-9._:-]/g, '-');
 
   /* -- Stücke -------------------------------------------------------------------------------------- */
   const pieces: Piece[] = [];

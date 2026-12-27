@@ -27,7 +27,7 @@ export function temporal(date: string): Omit<LiturgicalDay, 'selected' | 'candid
   // The Christmas proper supplies its psalter directions; do not guess a week from January 1.
   const psalterWeek = season === 'christmas' || season === 'triduum' ? null : ((info.week === 0 ? 4 : info.week) - 1) % 4 + 1;
   return { date, civilYear: y, liturgicalYear, season, week: info.week, weekday: info.weekday, psalterWeek,
-    sundayCycle: (['C', 'A', 'B'] as const)[liturgicalYear % 3], weekdayCycle: y % 2 === 0 ? 'II' : 'I',
+    sundayCycle: (['C', 'A', 'B'] as const)[liturgicalYear % 3], weekdayCycle: liturgicalYear % 2 === 0 ? 'II' : 'I',
     base: { id: `day.${date}`, title: info.dayName, precedence: info.dayRank, rank: 'day', color: info.special === 'goodFriday' || info.special === 'pentecost' || info.special === 'palm' ? 'red' : ['christmas', 'easter', 'easter_octave'].includes(season) ? 'white' : season === 'ordinary' ? 'green' : 'violet', firstVespers: info.sunday, scope: 'roman', status: 'approved' }
   };
 }

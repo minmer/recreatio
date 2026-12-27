@@ -89,6 +89,8 @@ export interface SessionDoc {
   readonly mode: 'score' | 'free';
   readonly score?: ScoreSource;
   readonly settings: SessionSettings;
+  /** 2026-12-27 — Borders of places the singer corrected, once for all voices (`dsp/regie/places.ts`): quarters, set or taken away. */
+  readonly borders?: readonly { readonly at: number; readonly on: boolean }[];
   /** Track ids in their order on screen. */
   readonly tracks: readonly string[];
   /** The 3 s of room tone recorded before the first take (noise profile and noise-floor warning). */

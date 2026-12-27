@@ -55,12 +55,12 @@ export type AnalysisJob =
   | { readonly op: 'drop'; readonly keys: readonly string[] }
   /** The free-mode targets of a held analysis (snapped to its key's scale; take-relative). */
   | { readonly op: 'freeTargets'; readonly key: string }
-  /** Every take of a track scored per phrase; phrases from the targets (session time), or from the first take's gaps. */
-  | { readonly op: 'scores'; readonly takes: readonly HeldTake[]; readonly targets: readonly TargetNote[]; readonly thresholds?: Thresholds }
+  /** Every take of a track scored per phrase (the voice's places, `regie/places.ts`; session time). */
+  | { readonly op: 'scores'; readonly takes: readonly HeldTake[]; readonly targets: readonly TargetNote[]; readonly phrases: readonly Phrase[]; readonly thresholds?: Thresholds }
   /** The auto-comp over these takes and phrases (session time). */
   | { readonly op: 'comp'; readonly takes: readonly (HeldTake & { readonly id: string })[]; readonly phrases: readonly Phrase[]; readonly thresholds?: Thresholds }
-  /** The control room: every phrase of every take as facts, with the choice (phrases from the targets, else from the first take). */
-  | { readonly op: 'regie'; readonly takes: readonly HeldTake[]; readonly targets: readonly TargetNote[]; readonly options: CompOptions }
+  /** The control room: every phrase of every take as facts, with the choice. */
+  | { readonly op: 'regie'; readonly takes: readonly HeldTake[]; readonly phrases: readonly Phrase[]; readonly options: CompOptions }
   /** A stretch of the comp from another take, cut cleanly (`patchPart`), within [lo, hi]. */
   | { readonly op: 'patch'; readonly takes: readonly HeldTake[]; readonly segments: readonly CompSegment[]; readonly donor: string; readonly from: number; readonly to: number; readonly lo: number; readonly hi: number }
   /** Another place for the cut near `at` of these segments (the next best one). */
@@ -96,7 +96,7 @@ export interface AnalysisReply {
   readonly ensemble?: readonly (readonly [string, readonly Suggestion[]])[];
   readonly double?: AlignedDouble;
   readonly facts?: Facts;
-  readonly patch?: { readonly segments: readonly CompSegment[]; readonly cost: number; readonly was?: number; readonly to?: number } | null;
+  readonly patch?: { readonly segments: readonly CompSegment[]; readonly cost: number; readonly was?: number; readonly from?: number; readonly to?: number } | null;
   readonly shift?: number;
   readonly tone?: Tone | null;
   /** Keys the worker does not hold (it was restarted, or never got them): `hold` them and ask again. */

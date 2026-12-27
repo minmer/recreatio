@@ -116,6 +116,30 @@ function confidenceOf(obs: Obs, start: number, end: number, want: Want): number 
   return Math.max(0, Math.min(1, 0.5 * pf + 0.25 * vf + 0.25 * tf));
 }
 
+/** Least notes that can say in which octave a take lies, and the share of them that must agree. */
+const OCTAVE_NOTES = 3;
+const OCTAVE_SHARE = 0.6;
+/** So near the written pitch class (cents) a note must be to have a say. */
+const OCTAVE_NEAR = 200;
+
+/**
+ * THE OCTAVE OF THE WHOLE TAKE against the written notes: what most notes say, 0 without agreement. A soprano line sung by a man lies
+ * an octave lower from end to end; that is where the take is, not an error of every note. One note that jumps an octave stays an error.
+ */
+function octaveOf(obs: Obs, wants: readonly Want[]): number {
+  const votes = new Map<number, number>();
+  let all = 0;
+  for (const w of wants) {
+    const c = medianIn(obs.cents, Math.round(w.on / obs.hop), Math.round(w.off / obs.hop));
+    if (Number.isNaN(c)) continue;
+    all += 1;
+    const k = Math.round((c - w.cents) / 1200);
+    if (Math.abs(c - w.cents - 1200 * k) <= OCTAVE_NEAR) votes.set(k, (votes.get(k) ?? 0) + 1);
+  }
+  const top = [...votes].sort((a, b) => b[1] - a[1])[0];
+  return top === undefined || all < OCTAVE_NOTES || top[1] < OCTAVE_SHARE * all ? 0 : top[0] + 0;
+}
+
 /** The expected places of the pitched written notes (monotonic). */
 function wantsOf(targets: readonly TargetNote[], pitched: readonly number[], map: TimeMap): Want[] {
   const wants: Want[] = [];
@@ -154,10 +178,18 @@ export function alignToScore(track: F0Track, features: Features, targets: readon
   targets.forEach((t, k) => { if (t.unpitched === true || !Number.isFinite(t.midi)) unpitched.push(t); else pitched.push(k); });
   const notes: SungNote[] = [];
   const missing: number[] = [];
+  let octave = 0;
 
   if (pitched.length > 0) {
-    const map = coarseTimeMap(obs, pitched.map((k) => targets[k]!));
-    const wants = wantsOf(targets, pitched, map);
+    const first = pitched.map((k) => targets[k]!);
+    let map = coarseTimeMap(obs, first);
+    let wants = wantsOf(targets, pitched, map);
+    octave = octaveOf(obs, wants);
+    if (octave !== 0) {
+      /* Everything below looks for the notes where they were sung: the same judgement as for the written octave. */
+      map = coarseTimeMap(obs, first.map((n) => ({ ...n, midi: n.midi + 12 * octave })));
+      wants = wantsOf(targets, pitched, map).map((w) => ({ ...w, cents: w.cents + 1200 * octave }));
+    }
     const search: SearchNote[] = wants.map((w) => ({ cents: w.cents, on: w.on, off: w.off }));
     const found = method === 'dtw' ? byMap(obs, wants) : searchNotes(obs, search);
     const vibrato = vibratoOf(obs);
@@ -217,5 +249,5 @@ export function alignToScore(track: F0Track, features: Features, targets: readon
   const written = final.filter((nt) => nt.target !== null);
   const meanConf = written.length === 0 ? 0 : written.reduce((s, nt) => s + nt.confidence, 0) / written.length;
   const share = targets.length === 0 ? 1 : 1 - missing.length / targets.length;
-  return { notes: final, missing, confidence: meanConf * (0.5 + 0.5 * share), method };
+  return { notes: final, missing, confidence: meanConf * (0.5 + 0.5 * share), method, ...(octave === 0 ? {} : { octave }) };
 }

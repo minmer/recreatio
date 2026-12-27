@@ -29,13 +29,14 @@ import { usableNow, usableSet } from '../models/fetching';
 import { MODELS, type ModelId } from '../models/registry';
 import { pickModel, readSettings } from '../models/settings';
 import { alignLyricsModel, trackF0Model } from '../models/ortClient';
+import { placesIn, placesOfNotes } from '../dsp/regie/places';
 import type { LyricVowel } from '../dsp/align/lyricCheck';
 import { loadAnalysis, saveAnalysis } from '../store/analysisCache';
 import { mustGet, refOf, studioIndex } from '../store/docs';
 import type { Comp, CompSegment, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
 import { loadScoreFile } from '../store/sessions';
 import { Channel } from './channel';
-import { beatsOf, targetsOf, thresholdsOf } from './inputs';
+import { beatsOf, bordersOf, targetsOf, thresholdsOf } from './inputs';
 import type { Peaks } from './peaks';
 import type { AnalysisJob, AnalysisReply, AnalyseParams, HeldTake } from './protocol';
 import { analysisWorker } from './spawn';
@@ -460,13 +461,22 @@ export async function trackTargets(store: LibraryStore, trackId: string): Promis
   return targetsOf(await sessionScore(store, session), track);
 }
 
-/** EVERY TAKE OF A TRACK SCORED PER PHRASE (the same phrases for all; from the score, or from the first take in free mode). */
+/** THE PLACES OF A TRACK (`dsp/regie/places.ts`): of its written voice, or, singing freely, of its first take. */
+export async function trackPlaces(store: LibraryStore, trackId: string, takeIds: readonly string[]): Promise<readonly Phrase[]> {
+  const index = studioIndex(store), session = mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc;
+  const borders = bordersOf(session, await sessionScore(store, session)), targets = await trackTargets(store, trackId);
+  if (targets.length > 0) return placesIn(targets, borders);
+  const first = takeIds[0];
+  return first === undefined ? [] : placesOfNotes((await openAnalysis(store, first)).align.notes, mustGet(studioIndex(store).takes, first).doc.at, borders);
+}
+
+/** EVERY TAKE OF A TRACK SCORED PER PHRASE (the same phrases for all: the track's places). */
 export async function takeScores(store: LibraryStore, trackId: string, takeIds: readonly string[]): Promise<{ readonly phrases: readonly Phrase[]; readonly takes: readonly TakeScore[] }> {
   const index = studioIndex(store);
   const session = mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc;
   const targets = await trackTargets(store, trackId);
   const thresholds = thresholdsOf(session);
-  const r = await across(store, { op: 'scores', takes: takeIds.map((id) => heldOf(store, id)), targets, ...(thresholds === undefined ? {} : { thresholds }) }, takeIds);
+  const r = await across(store, { op: 'scores', takes: takeIds.map((id) => heldOf(store, id)), targets, phrases: await trackPlaces(store, trackId, takeIds), ...(thresholds === undefined ? {} : { thresholds }) }, takeIds);
   return r.scores ?? { phrases: [], takes: [] };
 }
 
@@ -480,21 +490,22 @@ export async function autoCompOf(store: LibraryStore, trackId: string, takeIds: 
   return r.comp;
 }
 
-/** THE CONTROL ROOM'S FACTS of a track over these takes: every phrase of every take, and the choice (`dsp/takes.ts` `factsOf`). */
-export async function regieFacts(store: LibraryStore, trackId: string, takeIds: readonly string[], options: CompOptions): Promise<Facts> {
+/** THE CONTROL ROOM'S FACTS of a track over these takes: every phrase of every take, and the choice (`dsp/takes.ts` `factsOf`). `phrases`:
+ *  other stretches than the track's places (a few words sung again). */
+export async function regieFacts(store: LibraryStore, trackId: string, takeIds: readonly string[], options: CompOptions, phrases?: readonly Phrase[]): Promise<Facts> {
   const index = studioIndex(store);
   const thresholds = thresholdsOf(mustGet(index.sessions, mustGet(index.tracks, trackId).doc.session).doc);
-  const targets = await trackTargets(store, trackId);
-  const r = await across(store, { op: 'regie', takes: takeIds.map((id) => heldOf(store, id)), targets, options: { ...(thresholds === undefined ? {} : { thresholds }), ...options } }, takeIds);
+  const r = await across(store, { op: 'regie', takes: takeIds.map((id) => heldOf(store, id)), phrases: phrases ?? await trackPlaces(store, trackId, takeIds), options: { ...(thresholds === undefined ? {} : { thresholds }), ...options } }, takeIds);
   if (r.facts === undefined) throw new Error('cantorium: no facts');
   return r.facts;
 }
 
-/** A stretch of the comp from another take, cut cleanly; null without a clean place. */
-export async function patchFrom(store: LibraryStore, segments: readonly CompSegment[], donor: string, from: number, to: number, lo: number, hi: number): Promise<readonly CompSegment[] | null> {
+/** A stretch of the comp from another take, cut cleanly, and from where to where that take plays; null without a clean place. */
+export async function patchFrom(store: LibraryStore, segments: readonly CompSegment[], donor: string, from: number, to: number, lo: number, hi: number): Promise<{ readonly segments: readonly CompSegment[]; readonly from: number; readonly to: number } | null> {
   const keys = [...new Set([...segments.map((s) => s.take), donor])];
   const r = await across(store, { op: 'patch', takes: keys.map((k) => heldOf(store, k)), segments, donor, from, to, lo, hi }, keys);
-  return r.patch?.segments ?? null;
+  const p = r.patch ?? null;
+  return p === null ? null : { segments: p.segments, from: p.from ?? from, to: p.to ?? to };
 }
 
 /** The cut near `at` moved to its next best place; null without one. */

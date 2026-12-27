@@ -330,7 +330,7 @@ export function readyToTake(g: ImportGroups, d: Decisions): { ready: boolean; op
 - `look` when: `remove` · a list whose `before` has members missing in `after` (`listShorter`, with their names) · the fields that hold the right answer of a question (`rightAnswer`) · what comes before (`needs`, prerequisite fields: `prerequisites.ts`) ·
   a whole document replaced: a view, the settings, a flow that loses steps (`whole`) · a deletion that texts point to (`kept`, off as today).
 - `Decisions` gets `open: ReadonlySet<string>`: ids of `look` that nobody decided. `defaultDecisions`: new on; **plain on** (today: off); `look` neither on nor off, in `open`; `kept` off and not in `open`. A choice for the group exists only inside the opened group.
-- `fills` and `resolves` stay plain. "Accept all" and "Reject all" of `ImportReviewPanel.tsx` are removed; at *plain* stands "Leave all of these out" (safe direction only).
+- `fills` and `resolves` stay plain. "Accept all" and "Reject all" of `ImportReviewPanel.tsx` are removed; at *plain* stands "Leave all of these out" (safe direction only). 2026-12-27 (owner): one "Accept all" is back above the choices; it takes what is still open and says how many of them delete something; nothing is accepted before it is pressed.
 - More than 30 in a group: the first 5 stand open, the rest folded with the number (as `<details>` today).
 - The rule sentences (C, owner's part 3) stand at `untouched`, at `deleted` and at `listShorter`.
 

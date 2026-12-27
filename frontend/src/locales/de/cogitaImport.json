@@ -36,6 +36,11 @@
     "nothing": "Alles aus dieser Datei steht schon Wort für Wort in der Wissensbasis. Es gibt nichts zu übernehmen."
   },
   "look": {
+    "accept": "Alle annehmen ({count})",
+    "acceptDeletes": {
+      "one": "{count} davon löscht etwas.",
+      "other": "{count} davon löschen etwas."
+    },
     "head": "Das bitte ansehen",
     "open": {
       "one": "Hier ginge etwas verloren oder würde anders zählen. Das entscheidet die App nicht für dich: {count} Entscheidung ist noch offen.",

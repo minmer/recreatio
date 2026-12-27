@@ -29,7 +29,7 @@ try {
   await writeFile(entry, [
     `export * from '${root}/library/liturgy/liturgyJson';`, `export * from '${root}/library/liturgy/persistence';`, `export * from '${root}/library/liturgy/resources';`,
     `export * from '${root}/library/liturgy/text';`, `export * from '${root}/library/liturgy/compose';`, `export * from '${root}/library/liturgy/defaults';`,
-    `export { DEFAULT_CONTEXT } from '${root}/library/liturgy/schema';`, `export { ResourceText, CompositionView } from '${root}/library/liturgy/LiturgyHome';`,
+    `export * from '${root}/library/liturgy/export';`, `export { DEFAULT_CONTEXT } from '${root}/library/liturgy/schema';`, `export { ResourceText, CompositionView } from '${root}/library/liturgy/LiturgyHome';`,
     `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
   ].join('\n'));
   await build({ entryPoints: [entry], outfile: join(dir, 'check.mjs'), bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [resolve('node_modules')],
@@ -155,6 +155,42 @@ try {
   assert.deepEqual(kinds(slot(inv, 'invitatory')), ['antiphon', 'main', 'antiphon_repeat', 'main', 'antiphon_repeat', 'main', 'doxology', 'antiphon_repeat'], 'the antiphon after each strophe and after the doxology');
   ok('Invitatory: the antiphon returns after each strophe and after Glory be');
 
+  /* -- 2026-12-27: wie im gedruckten Brewiarz — zwei Chöre, kleine Pause, drei Sprecher, „after" -------- */
+  {
+    const sides = (part) => textLines(part.lines).map((l) => (l.second ? 2 : 1));
+    assert.deepEqual(textLines(m.resourceLines(ps)).map((l) => (l.second ? 2 : 1)), [1, 1, 2, 2, 1, 1, 2, 2, 2, 1, 1, 2, 2], 'every second verse, with all its lines');
+    const p1 = slot(lauds, 'psalmody.1').parts;
+    const lastSide = sides(p1[1]).at(-1);
+    assert.equal(sides(p1[2])[0], 3 - lastSide, 'Glory be goes on in the same alternation');
+    assert.deepEqual(sides(slot(lauds, 'psalmody.3').parts.find((p) => p.kind === 'main'))[0], 1, 'a part begins with the first choir');
+    const unit = (text, more) => ({ text, ...more });
+    const extra = { format: 'recreatio/liturgy', version: 2, entities: [
+      { entity_type: 'text_resource', id: 'neu.ant', title: 'x', resource_type: 'antiphon', edition_id: 'test.ed', language: 'pl-PL', complete: true, layout: [unit('Latarnia świeci,', { end: 'pause' }), unit('port jeszcze śpi,', { end: 'mediant' }), unit('a łodzie czekają.')] },
+      { entity_type: 'text_resource', id: 'neu.preces', title: 'x', resource_type: 'intercessions', edition_id: 'test.ed', language: 'pl-PL', complete: true,
+        layout: [unit('Prośmy o dobry wiatr:', { role: 'cantor', kind: 'intro', end: 'line' }), unit('Strzeż naszych łodzi,', { role: 'cantor', kind: 'petition' }), unit('niech wrócą do portu.', { role: 'cantor_or_all', kind: 'petition_response', end: 'line' }), unit('Usłysz nas, wietrze.', { role: 'all', kind: 'response', end: 'line' })] },
+      { entity_type: 'text_resource', id: 'neu.psalm', title: 'x', resource_type: 'psalm', work_id: 'test.ps1', edition_id: 'test.ed', language: 'pl-PL', complete: false,
+        layout: [1, 2, 3, 4].flatMap((n) => [unit(`Fala ${n} uderza`, { verse: n, label: String(n), end: 'mediant' }), unit(`o brzeg ${n}.`, { verse: n, end: n === 2 ? 'stanza' : 'verse' })]) },
+      { id: 'a.lauds.ps1', antiphon_ref: 'neu.ant', antiphon_repeat: 'after' }
+    ] };
+    const plan = m.planLiturgyImport(extra, all, own);
+    assert.deepEqual(plan.problems.map(m.problemLine), [], 'the new role and the small pause are accepted');
+    const now = new Map(all.map((e) => [e.id, e])); for (const e of [...plan.create, ...plan.update.map((u) => u.after)]) now.set(e.id, e);
+    const next = [...now.values()];
+    assert.equal(text(m.resourceLines(now.get('neu.ant'))[0]), 'Latarnia świeci, / port jeszcze śpi, * a łodzie czekają.', 'the small pause');
+    const again = slot(m.composeOffice(day, 'lauds', ctx, next), 'psalmody.1').parts;
+    assert.deepEqual(again.map((p) => p.kind), ['main', 'doxology', 'antiphon_repeat']);
+    assert.equal(text(again.at(-1).lines[0]), 'Latarnia świeci, / port jeszcze śpi, / a łodzie czekają.', 'sung only after: shown as returning');
+    assert.deepEqual(textLines(m.resourceLines(now.get('neu.preces'))).map((l) => l.role), ['cantor', 'cantor', 'cantor_or_all', 'all'], 'three kinds of speakers');
+    assert.equal(m.resourceLines(now.get('neu.psalm')).some((l) => l.second), false, 'no alternation in a psalm in stanzas');
+    assert.equal(slot(inv, 'invitatory').parts.some((p) => p.lines.some((l) => l.second)), m.inStanzas(m.layoutOf(get(slot(inv, 'invitatory').canonicalResourceId))) ? false : true);
+    const exported2 = JSON.parse(JSON.stringify(m.exportLiturgy('x', next.filter((e) => e.id.startsWith('neu.')))));
+    assert.deepEqual([exported2.entities.find((e) => e.id === 'neu.ant').layout[0].end, exported2.entities.find((e) => e.id === 'neu.preces').layout[2].role], ['pause', 'cantor_or_all'], 'both are exported');
+    const printed = m.printDocument([m.composeOffice(day, 'lauds', ctx, next)], 'A4'), offline = m.offlineDocument('x', next.filter((e) => e.id === 'test.ed' || e.id === 'neu.preces' || e.id === 'test.ps1.text'));
+    assert.ok(printed.includes('class="line second"') || printed.includes('class="line verse second"'), 'print: the second choir');
+    assert.ok(offline.includes('verse second"') && offline.includes('class="lines roles"') && offline.includes('<b>K. lub W.</b>'), 'offline: second choir and roles');
+    ok('as printed: two choirs with Glory be, none in stanzas; the small pause; V. or R.; an antiphon sung only after returns with /; print and offline');
+  }
+
   /* -- Doxologie weggelassen per Zuordnung ---------------------------------------------------------- */
   const noDox = m.composeOffice(day, 'lauds', ctx, all.map((e) => (e.id === 'a.lauds.ps1' ? { ...e, doxology: false } : e)));
   assert.deepEqual([kinds(slot(noDox, 'psalmody.1')), slot(noDox, 'psalmody.1').doxology], [['antiphon', 'main', 'antiphon_repeat'], 'omitted'], 'an assignment can omit it');
@@ -191,7 +227,7 @@ try {
   const plainHtml = html(m.createElement(m.ResourceText, { resource: ant, entities: all, initialView: 'plain' }));
   const litHtml = html(m.createElement(m.ResourceText, { resource: ant, entities: all, initialView: 'liturgical' }));
   assert.ok(plainHtml.includes('data-lit-view="plain"') && !plainHtml.includes('lit-mark') && plainHtml.includes('część przed podziałem, a oto'), 'continuous view rendered');
-  assert.ok(litHtml.includes('data-lit-view="liturgical"') && litHtml.includes('<span class="lit-mark"> *</span>'), 'liturgical view rendered with its mark');
+  assert.ok(litHtml.includes('data-lit-view="liturgical"') && litHtml.includes('<span class="lit-mark">\u00a0*</span>'), 'liturgical view rendered with its mark');
   assert.ok(litHtml.includes('test.ant.a.copy'), 'the merged id is shown');
   const laudsHtml = html(m.createElement(m.CompositionView, { composition: lauds, libraryId: 'lib', details: true, view: 'liturgical' }));
   assert.ok(laudsHtml.includes('data-lit-part="antiphon_repeat"') && laudsHtml.includes('lit-role') && laudsHtml.includes('Dołączono „Chwała Ojcu”'), 'Lauds rendered with roles and the doxology decision');

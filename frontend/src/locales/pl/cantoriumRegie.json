@@ -160,7 +160,10 @@
     "listed": "Dopisano do listy powtórek."
   },
   "misplaced": {
-    "says": "Wygląda na to, że {take} leży w złym miejscu: wiele dźwięków jest daleko od zapisanych. Nie jest oceniane.",
+    "far": "Wygląda na to, że {take} leży w złym miejscu. Dalej niż 0,4 s od zapisanych: {count} z {of} dźwięków. Nie jest oceniane.",
+    "farHelp": "„Dopasuj ponownie” szuka miejsca według melodii.",
+    "unsure": "{take} nie pasuje do tego, co tu zapisano. Nie rozpoznano: {count} z {of} dźwięków. Nie jest oceniane.",
+    "unsureHelp": "Może to inne miejsce albo inny głos. „Dopasuj ponownie” szuka miejsca według melodii; jeśli to nie pomoże, posłuchaj go w edytorze.",
     "none": "Nie znaleziono lepszego miejsca: {take}. Posłuchaj go w edytorze albo je usuń.",
     "match": "Dopasuj ponownie"
   },

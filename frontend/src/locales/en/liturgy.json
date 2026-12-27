@@ -535,7 +535,7 @@
       "id": "Its name, for steps, notes, incipit and variants (e.g. \"R\", \"conclusion\")",
       "verse": "Internal verse number (1, 2, …) — stable, used by passage ranges",
       "label": "The number as printed by the edition (\"2a\", \"116\"); a stanza number in a hymn",
-      "end": "How the unit ends: {values} — mediant shows *, flex shows †; verse, stanza and part break the line",
+      "end": "How the unit ends: {values} — mediant shows *, flex shows †, pause (a small pause) shows / and never breaks the line; verse, stanza and part break the line",
       "role": "Who says it: {values}",
       "kind": "What it is: {values}",
       "cross": "true: a sign of the cross ✠ before it",
@@ -569,7 +569,7 @@
     },
     "hours": {
       "title": "How an hour is composed",
-      "text": "- A slot takes the text of the best assignment (layers in \"source_order\", then priority); a passage reads only its verses.\n- The antiphon of an assignment (\"antiphon_ref\", division \"antiphon_layout\") comes back as \"antiphon_repeat\" says: {repeats}. When repeated, its mediant is shown as \"/\".\n- Glory be follows a psalm or canticle (and each part of a divided psalm) where the slot or the assignment asks for it (\"doxology\"), unless the text says \"doxology\": \"none\" or the assignment says false. The psalm's own view never shows it.\n- A prayer takes the variant whose \"when\" matches (e.g. the short ending); its conclusion and the Amen stay distinct units; a blessing or dismissal is its own text in its own slot.\n- Responsories, dialogues and intercessions follow their \"performance\"; the common response is said where the steps say.\n- The opening dialogue, versicles, the blessing and the dismissal are single reusable texts referred to by assignments."
+      "text": "- A slot takes the text of the best assignment (layers in \"source_order\", then priority); a passage reads only its verses.\n- The antiphon of an assignment (\"antiphon_ref\", division \"antiphon_layout\") comes back as \"antiphon_repeat\" says: {repeats}. When repeated, its mediant is shown as \"/\"; a \"pause\" stays \"/\". With \"after\" it has been sung before, so it is shown as repeated.\n- In a psalm or canticle every second verse stands further in (two choirs), and Glory be goes on in the same alternation; not where units end with \"stanza\" (the Invitatory).\n- Who speaks (\"role\") stands in a column of its own. In the intercessions usually: petition \"cantor\", its second part \"cantor_or_all\", the common response \"all\".\n- Glory be follows a psalm or canticle (and each part of a divided psalm) where the slot or the assignment asks for it (\"doxology\"), unless the text says \"doxology\": \"none\" or the assignment says false. The psalm's own view never shows it.\n- A prayer takes the variant whose \"when\" matches (e.g. the short ending); its conclusion and the Amen stay distinct units; a blessing or dismissal is its own text in its own slot.\n- Responsories, dialogues and intercessions follow their \"performance\"; the common response is said where the steps say.\n- The opening dialogue, versicles, the blessing and the dismissal are single reusable texts referred to by assignments."
     },
     "migration": {
       "title": "Earlier formats",
@@ -604,6 +604,7 @@
   "roles": {
     "presider": "P.",
     "cantor": "V.",
+    "cantor_or_all": "V. or R.",
     "reader": "L.",
     "all": "R.",
     "choir1": "I.",

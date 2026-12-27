@@ -4,7 +4,8 @@
  * what stays. Drawn for the import page and for the schema's own import (`ImportReviewPanel.tsx` keeps what is known and decided).
  *
  * The app never decides what takes something away: such a choice starts empty. A choice for a whole group stands at the end of its list,
- * so it is made after the list was seen. A long list shows five; the rest is drawn only when somebody opens it, in portions (a file with
+ * so it is made after the list was seen. 2026-12-27 (owner): one button above them all takes everything that is still open; it says how many
+ * of them delete something, leaves what was already chosen by hand, and what texts point at (`kept`) stays. A long list shows five; the rest is drawn only when somebody opens it, in portions (a file with
  * 10 000 new entries would otherwise be 10 000 lines nobody reads).
  */
 
@@ -56,6 +57,8 @@ export function WhatItDoes({ lib, at, withBlocked = false, follows = [], onChoos
   const tree = useMemo(() => (changes.length === 0 ? [] : structurePreview(lib, plan, 80, things.touched)), [lib, plan, changes, things]);
   const plain = useMemo(() => byThing(groups.plain), [groups.plain]);
   const nothing = changes.length === 0;
+  const waiting = useMemo(() => changes.filter((c) => now.open?.has(c.id) === true), [changes, now]);
+  const deletes = waiting.filter(isDeletion).length;
   const row = (c: ImportChange) => <ChangeRow key={c.id} change={c} on={now.accepted.has(c.id)} edited={now.edited.get(c.id)} onToggle={(on) => onChoose([c.id], on)} onEdit={(text) => onEdit(c.id, text)} />;
 
   return (
@@ -81,6 +84,12 @@ export function WhatItDoes({ lib, at, withBlocked = false, follows = [], onChoos
         <section className="ip-part" aria-label={t('cogitaImport.look.head')} data-review-look={take.open}>
           <h4 className="ip-h">{t('cogitaImport.look.head')}</h4>
           <p className="ip-line">{take.open > 0 ? t('cogitaImport.look.open', { count: take.open }) : t('cogitaImport.look.none')}</p>
+          {take.open > 0 && (
+            <p className="ip-accept">
+              <button type="button" className="wk-btn" onClick={() => onChoose(waiting.map((c) => c.id), true)} data-review-accept-all={waiting.length}>{t('cogitaImport.look.accept', { count: take.open })}</button>
+              {deletes > 0 && <span>{t('cogitaImport.look.acceptDeletes', { count: deletes })}</span>}
+            </p>
+          )}
           {[...groups.look].map(([why, list]) => (
             <LookGroup key={why} lib={lib} why={why} list={list} at={at} onChoose={onChoose} onEdit={onEdit}>
               {(why === 'deleted' || why === 'kept') && list.some((c) => c.remove === true) && (

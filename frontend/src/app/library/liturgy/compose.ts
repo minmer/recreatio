@@ -5,12 +5,16 @@
  * Doxologie (wo der Platz sie will und der Text sie nicht ausschliesst), die wiederkehrende Antiphon (davor und danach,
  * oder nach jeder Strophe des Wezwanie). Jeder Teil hat seine liturgischen Zeilen und seinen fortlaufenden Text — beide
  * aus demselben Brzmienie. Ein Gebet nimmt den Schluss, dessen Bedingungen passen (z. B. den kurzen in den Kleinen Horen).
+ *
+ * 2026-12-27 — TEXTS TO CHOOSE FROM (`alternatives` of the assignment): a slot with more than one text names them all (`choice`), and
+ * `options.choices` says which one stands there. The choice is found by the SET of texts offered, not by the day: whoever takes the second
+ * hymn takes it wherever the same two are offered. Without a choice the first text of the assignment stands, as before.
  */
 import { matches, resolveLiturgicalDay, resolveVespers, type LiturgicalDay, type SelectionContext } from './calendar';
 import { DEFAULT_LAYERS, OFFICE_HOURS } from './defaults';
 import { indexOf, resolveText } from './resources';
 import type { CalendarContext, Hour, LitEntity, OfType, SourceLayer, TextResource, Unit } from './schema';
-import { layoutOf, modeOf, paragraphs, performanceLines, plainOfLines, unitLines, type Line } from './text';
+import { inStanzas, layoutOf, modeOf, nextChoir, paragraphs, performanceLines, plainOfLines, songLines, textVersion, unitLines, type Line } from './text';
 
 interface ShownPart {
   readonly kind: 'main' | 'antiphon' | 'antiphon_repeat' | 'doxology';
@@ -20,6 +24,9 @@ interface ShownPart {
   /** Fortlaufende Ansicht: Absätze, wie gelesen. */
   readonly plain: readonly string[];
 }
+/** One of the texts a place offers: how it is known (`token`), its first words (of a reading its reference) and the word beside it. */
+interface Offered { readonly token: string; readonly words: string; readonly label?: string; readonly main?: string; readonly antiphon?: string }
+export interface SlotChoice { readonly key: string; readonly offered: readonly Offered[]; readonly chosen: string }
 interface ResolvedSlot {
   name: string; label: string; required: boolean; resourceId?: string; canonicalResourceId?: string; editionId?: string;
   parts: ShownPart[]; units: Unit[]; antiphon?: { id: string; editionId: string; layout?: string; repeat: string };
@@ -28,12 +35,15 @@ interface ResolvedSlot {
   reason: string; authority?: string; fallback?: string; rejected: string[];
   /** Die Doxologie: angefügt, bezeugt weggelassen, vom Platz nicht verlangt, oder verlangt und nicht gefunden. */
   doxology?: 'appended' | 'omitted' | 'missing'; variantId?: string; partLabel?: string;
+  choice?: SlotChoice; explanation?: string;
 }
 export interface Composition {
   requestedDate: string; hour: Hour; day: LiturgicalDay; vespers?: 'first' | 'second'; templateId?: string;
   slots: ResolvedSlot[]; diagnostics: string[]; complete: boolean;
 }
-interface ComposeOptions { psalmody?: 'current' | 'complementary'; afterInvitatory?: boolean; templateId?: string }
+interface ComposeOptions { psalmody?: 'current' | 'complementary'; afterInvitatory?: boolean; templateId?: string;
+  /** What this person chose: the set of texts offered (`SlotChoice.key`) → the text. */
+  choices?: Readonly<Record<string, string>> }
 
 /** Ein Schluss oder eine andere bezeugte Variante ersetzt die Folge von Einheiten ab `replaces` (dieselbe Art) — als eigener
  *  Text. Eine Variante über mehrere Zeilen (eine andere Doxologie-Strophe) behält ihre Zeilen. */
@@ -67,6 +77,36 @@ function strophes(units: readonly Unit[]): Unit[][] {
   return out.filter((g) => g.length > 0);
 }
 
+const WORDS = 6;
+/** The first words of a text — of a reading its reference. */
+function firstWords(r: { resource: TextResource; units: readonly Unit[] }): string {
+  const e = r.resource, reference = e.reference ?? e.biblical_reference;
+  if (e.resource_type === 'reading' && reference) return reference;
+  const from = r.units[0]?.at ?? 0, words = e.text.slice(from).trim().split(/\s+/);
+  return `${words.slice(0, WORDS).join(' ').replace(/[,;:.]+$/, '')}${words.length > WORDS ? ' …' : ''}`; // i18n-ignore — the words of the text itself
+}
+
+/** The texts an assignment offers on this day, in the order of the book; null: nothing to choose. */
+function choiceOf(a: OfType<'liturgical_assignment'>, x: SelectionContext, index: ReadonlyMap<string, LitEntity>, choices: Readonly<Record<string, string>>): SlotChoice | null {
+  if (!a.alternatives?.length) return null;
+  const all = [{ main: a.resource_ref.id, antiphon: a.antiphon_ref, label: undefined as string | undefined },
+    ...a.alternatives.filter((o) => o.when === undefined || matches(o.when, x)).map((o) => ({ main: o.id ?? a.resource_ref.id, antiphon: o.antiphon_ref ?? a.antiphon_ref, label: o.label }))];
+  /* Merged texts answer to their old names too: the same text is not offered twice. */
+  const known = all.map((o) => ({ ...o, main: index.get(o.main)?.id ?? o.main, antiphon: o.antiphon === undefined ? undefined : index.get(o.antiphon)?.id ?? o.antiphon }));
+  const mains = new Set(known.map((o) => o.main)).size > 1, antiphons = new Set(known.map((o) => o.antiphon ?? '')).size > 1;
+  const offered: Offered[] = [];
+  known.forEach((o, n) => {
+    const token = [mains ? o.main : '', antiphons ? o.antiphon ?? '' : ''].filter((s) => s !== '').join('|');
+    if (offered.some((p) => p.token === token)) return;
+    const found = resolveText(mains ? o.main : o.antiphon ?? o.main, index);
+    if (n > 0 && (found === null || found.resource.language !== x.calendar.language)) return;
+    offered.push({ token, words: found === null ? o.main : firstWords(found), ...(o.label === undefined ? {} : { label: o.label }), ...(o.main === known[0].main ? {} : { main: o.main }), ...(o.antiphon === known[0].antiphon || o.antiphon === undefined ? {} : { antiphon: o.antiphon }) });
+  });
+  if (offered.length < 2) return null;
+  const key = textVersion(offered.map((o) => o.token).sort().join('\n'));
+  return { key, offered, chosen: offered.some((o) => o.token === choices[key]) ? choices[key] : offered[0].token };
+}
+
 export function composeOffice(date: string, hour: Hour, context: CalendarContext, entities: readonly LitEntity[], options: ComposeOptions = {}): Composition {
   const vespers = hour === 'vespers' || hour === 'compline' ? resolveVespers(date, context, entities) : null;
   const day = vespers?.day ?? resolveLiturgicalDay(date, context, entities);
@@ -85,7 +125,7 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
   const rules = entities.filter((e): e is OfType<'liturgical_rule'> => e.entity_type === 'liturgical_rule' && context.scopes.includes(e.applicable_calendar) && matches(e.conditions, x)).sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
   for (const s of template.slots) {
     if (!matches(s.conditions, x) && !(template.id === 'roman.template.mass' && s.name === 'reading.2' && day.selected.rank === 'solemnity')) continue;
-    const slot: ResolvedSlot = { name: s.name, label: s.label, required: s.required, parts: [], units: [], status: 'missing', celebrationId: day.selected.id, reason: 'missing_assignment', rejected: [] };
+    const slot: ResolvedSlot = { name: s.name, label: s.label, required: s.required, parts: [], units: [], status: 'missing', celebrationId: day.selected.id, reason: 'missing_assignment', rejected: [], ...(s.explanation === undefined ? {} : { explanation: s.explanation }) };
     result.slots.push(slot);
     const rulesForSlot = rules.filter(r => 'slot_name' in r.action && r.action.slot_name === s.name), rule = rulesForSlot[0];
     if (rule && rulesForSlot[1]?.priority === rule.priority) { slot.reason = 'ambiguous_rule'; continue; }
@@ -108,15 +148,18 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
     const assignment = assignments[0];
     slot.rejected = assignments.slice(1).map(a => a.id);
     if (!rule && assignments[1] && assignment && compare(assignment, assignments[1]) === 0) { slot.reason = 'ambiguous_assignment'; continue; }
-    const ref = rule?.action.type === 'replace' ? rule.action.resource_ref : assignment?.resource_ref ?? s.resource_ref;
+    const choice = assignment && !rule ? choiceOf(assignment, x, index, options.choices ?? {}) : null;
+    if (choice) slot.choice = choice;
+    const taken = choice?.offered.find((o) => o.token === choice.chosen);
+    const ref = rule?.action.type === 'replace' ? rule.action.resource_ref : taken?.main !== undefined ? { id: taken.main } : assignment?.resource_ref ?? s.resource_ref;
     if (!ref) continue;
     slot.resourceId = ref.id;
     if (rule?.action.type === 'replace') { slot.ruleId = rule.id; slot.reason = 'rule_replace'; slot.authority = rule.authority_reference; }
     else if (assignment) { slot.assignmentId = assignment.id; slot.sourceLayer = assignment.source_layer; slot.reason = 'assignment'; slot.authority = assignment.authority_reference; }
     else { slot.reason = 'template_reference'; slot.authority = template.authority_reference; }
-    const layoutId = rule ? undefined : assignment?.main_layout;
+    const layoutId = rule || taken?.main !== undefined ? undefined : assignment?.main_layout;
     let resolved = resolveText(ref.id, index, layoutId);
-    if (!resolved && assignment && !rule) {
+    if (!resolved && assignment && !rule && taken?.main === undefined) {
       for (const fallback of assignment.fallback_refs ?? []) { const found = resolveText(fallback.id, index); if (found?.resource.status === 'approved' && found.resource.complete && found.resource.language === context.language) { slot.fallback = ref.id; slot.resourceId = fallback.id; resolved = found; slot.reason = 'authorized_fallback'; break; } }
     }
     if (!resolved) { slot.reason = 'missing_resource'; continue; }
@@ -135,22 +178,27 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
     const notes = [...partNote, ...(main.notes ?? [])];
     if (resolved.passage?.part !== undefined) slot.partLabel = resolved.passage.part;
     const intro: Line[] = main.intro_formula === undefined ? [] : [{ kind: 'text', role: 'presider', segs: [{ text: main.intro_formula, style: 'bold' }] }];
+    /* Zwei Chöre: nicht in einem Psalm in Strophen — auch nicht, wenn hier nur eine davon steht. */
+    const choir = inStanzas(layoutOf(main, layoutId)) ? 'none' as const : 1 as const;
     const usePerformance = resolved.passage === undefined && variant === undefined && (main.performance?.length ?? 0) > 0;
-    const mainLines = usePerformance ? performanceLines({ ...main, notes }, main.performance!, look) : unitLines(text, units, mode, { notes });
-    const mainPlain = usePerformance || resolved.passage !== undefined || variant !== undefined ? plainOfLines(mainLines) : paragraphs(main.text);
+    const mainLines = usePerformance ? performanceLines({ ...main, notes }, main.performance!, look) : mode === 'stanza' ? songLines({ ...main, text }, units, { notes }) : unitLines(text, units, mode, { notes, choir });
+    const sung = mode === 'stanza' && units.some((u) => u.kind === 'response');
+    const mainPlain = usePerformance || sung || resolved.passage !== undefined || variant !== undefined ? plainOfLines(mainLines) : paragraphs(main.text);
     const mainPart = (lines: readonly Line[], plain: readonly string[]): ShownPart => ({ kind: 'main', resourceId: main.id, lines, plain });
 
     /* Die Antiphon: welche Teilung, wo sie wiederkehrt. Beim Wiederholen steht die Mediante als „/" (wie gedruckt). */
-    const antiphon = assignment?.antiphon_ref && !rule ? look(assignment.antiphon_ref) : undefined;
+    const antiphonId = rule ? undefined : taken?.antiphon ?? assignment?.antiphon_ref;
+    const antiphonLayout = taken?.antiphon !== undefined ? undefined : assignment?.antiphon_layout;
+    const antiphon = antiphonId ? look(antiphonId) : undefined;
     const repeat = assignment?.antiphon_repeat ?? s.antiphon_repeat ?? 'around';
     const antLines = (again: boolean): ShownPart | null => {
       if (antiphon === undefined) return null;
-      const lines = unitLines(antiphon.text, layoutOf(antiphon, assignment?.antiphon_layout), 'prose', { repeat: again });
+      const lines = unitLines(antiphon.text, layoutOf(antiphon, antiphonLayout), 'prose', { repeat: again });
       return { kind: again ? 'antiphon_repeat' : 'antiphon', resourceId: antiphon.id, lines, plain: [antiphon.text.replace(/\s+/g, ' ').trim()] };
     };
-    if (assignment?.antiphon_ref && !rule) {
+    if (antiphonId) {
       if (antiphon === undefined || antiphon.language !== context.language) { slot.status = 'missing'; slot.reason = 'missing_antiphon'; continue; }
-      slot.antiphon = { id: antiphon.id, editionId: antiphon.edition_id, ...(assignment.antiphon_layout === undefined ? {} : { layout: assignment.antiphon_layout }), repeat };
+      slot.antiphon = { id: antiphon.id, editionId: antiphon.edition_id, ...(antiphonLayout === undefined ? {} : { layout: antiphonLayout }), repeat };
     }
 
     /* Die Doxologie: verlangt der Platz (oder das Przypisanie) sie, und schliesst der Text sie nicht aus? */
@@ -164,17 +212,18 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
         ?? every.find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.edition_id === main.edition_id)
         ?? every.find((e): e is TextResource => e.entity_type === 'text_resource' && e.resource_type === 'doxology' && e.language === main.language);
       if (dox === undefined) { slot.doxology = 'missing'; result.diagnostics.push(`missing_doxology:${s.name}`); }
-      else { slot.doxology = 'appended'; doxologyPart = { kind: 'doxology', resourceId: dox.id, lines: unitLines(dox.text, layoutOf(dox), 'verse'), plain: paragraphs(dox.text) }; }
+      else { slot.doxology = 'appended'; doxologyPart = { kind: 'doxology', resourceId: dox.id, lines: unitLines(dox.text, layoutOf(dox), 'verse', { choir: choir === 'none' ? choir : nextChoir(mainLines) }), plain: paragraphs(dox.text) }; }
     }
 
     const first = repeat === 'none' || repeat === 'after' ? null : antLines(false);
-    const last = repeat === 'around' || repeat === 'after' || repeat === 'strophes' ? antLines(repeat !== 'after') : null;
+    /* „after": sie wurde schon gesungen (vor dem ersten Teil des Psalms) — also auch hier die wiederkehrende. */
+    const last = repeat === 'around' || repeat === 'after' || repeat === 'strophes' ? antLines(true) : null;
     if (first) slot.parts.push(first);
     if (repeat === 'strophes' && antiphon !== undefined && !usePerformance) {
       /* Wezwanie: nach jeder Strophe die Antiphon, nach der Doxologie noch einmal. */
       const groups = strophes(units);
       groups.forEach((g, k) => {
-        const lines = unitLines(text, g, mode, { notes: k === 0 ? notes : [] });
+        const lines = unitLines(text, g, mode, { notes: k === 0 ? notes : [], choir });
         slot.parts.push(mainPart(lines, plainOfLines(lines)));
         if (k < groups.length - 1 || doxologyPart === null) slot.parts.push(antLines(true)!);
       });
@@ -193,4 +242,4 @@ export function composeOffice(date: string, hour: Hour, context: CalendarContext
   return result;
 }
 export const composeMass = (date: string, context: CalendarContext, entities: readonly LitEntity[], options: ComposeOptions = {}) => composeOffice(date, 'mass', context, entities, options);
-export const composeAllHours = (date: string, context: CalendarContext, entities: readonly LitEntity[]) => OFFICE_HOURS.map(hour => composeOffice(date, hour, context, entities, { afterInvitatory: hour === 'readings', psalmody: hour === 'sext' || hour === 'none' ? 'complementary' : 'current' }));
+export const composeAllHours = (date: string, context: CalendarContext, entities: readonly LitEntity[], choices?: Readonly<Record<string, string>>) => OFFICE_HOURS.map(hour => composeOffice(date, hour, context, entities, { ...(choices ? { choices } : {}), afterInvitatory: hour === 'readings', psalmody: hour === 'sext' || hour === 'none' ? 'complementary' : 'current' }));

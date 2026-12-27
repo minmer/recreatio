@@ -9,7 +9,7 @@ import { type OpenLibrary } from '../library';
 import { useLibraryStore, type Entry, type LibraryStore } from '../libraryStore';
 import { DEFAULT_CONTEXT, HOURS, KIND, type CalendarContext, type Hour, type LitEntity, type OfType, type TextResource, type Unit } from './schema';
 import { dependencies, entitiesOf, indexOf, passageSource, resolveText, allUsageOf } from './resources';
-import { layoutOf, modeOf, paragraphs, resourceLines, sliceOf, unitLines, type Line } from './text';
+import { inStanzas, layoutOf, modeOf, paragraphs, resourceLines, sliceOf, unitLines, type Line } from './text';
 import { LinesView, PlainView, ViewSwitch, type View } from './LiturgyText';
 import { effectiveEntities } from './defaults';
 import { calendarRange, isDate, PRECEDENCE, resolveLiturgicalDay, todayIn } from './calendar';
@@ -81,12 +81,12 @@ export function ResourceText({ resource, entities, units, initialView = 'liturgi
     for (const e of entities) if (e.entity_type === 'passage_definition' && passageSource(e, index)?.id === resource.id) groups.set(e.division ?? e.id, [...(groups.get(e.division ?? e.id) ?? []), e]);
     return [...groups.entries()].map(([key, parts]) => [key, parts.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))] as const);
   }, [entities, index, resource.id]);
-  const mode = modeOf(resource.resource_type);
+  const mode = modeOf(resource.resource_type), choir = inStanzas(layoutOf(resource)) ? 'none' as const : 1 as const;
   const chosen = divisions.find(([key]) => key === division)?.[1];
   const sections: { label?: string; lines: Line[]; plain: string[] }[] = units !== undefined
-    ? [{ lines: unitLines(resource.text, units, mode, { notes: resource.notes }), plain: [units.map((u) => sliceOf(resource.text, u)).join(' ')] }]
+    ? [{ lines: unitLines(resource.text, units, mode, { notes: resource.notes, choir }), plain: [units.map((u) => sliceOf(resource.text, u)).join(' ')] }]
     : chosen !== undefined
-      ? chosen.map((p) => { const r = resolveText(p.id, index); const us = r?.units ?? []; return { label: p.part ?? p.title, lines: unitLines(resource.text, us, mode, { notes: [{ type: 'part' as const, text: p.part ?? p.title, at: 'start' }] }), plain: [us.map((u) => sliceOf(resource.text, u)).join(' ')] }; })
+      ? chosen.map((p) => { const r = resolveText(p.id, index); const us = r?.units ?? []; return { label: p.part ?? p.title, lines: unitLines(resource.text, us, mode, { notes: [{ type: 'part' as const, text: p.part ?? p.title, at: 'start' }], choir }), plain: [us.map((u) => sliceOf(resource.text, u)).join(' ')] }; })
       : [{ lines: resourceLines(resource, { ...(layout === '' ? {} : { layout }), look }), plain: paragraphs(resource.text) }];
   const incipit = resource.incipit === undefined ? undefined : 'text' in resource.incipit ? resource.incipit.text : (() => { const u = layoutOf(resource).find((x) => x.id === (resource.incipit as { unit: string }).unit); return u === undefined ? undefined : sliceOf(resource.text, u); })();
   return <section className="lit-text" data-lit-resource={resource.id}>

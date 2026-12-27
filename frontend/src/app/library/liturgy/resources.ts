@@ -30,6 +30,8 @@ export function placeText(input: Record<string, unknown>): { raw: Record<string,
   const id = String(input.id ?? '');
   const { raw: upgraded, migrated } = upgradeText(input);
   const raw: Record<string, unknown> = { ...upgraded };
+  /* 2026-12-27 — given up: a choice belongs to the place (`alternatives` of the assignment). Old records and files with it still open. */
+  delete raw.variant_group;
   const problems: Problem[] = [];
   const layoutPieces = Array.isArray(raw.layout) ? raw.layout.filter(isObj) as PieceUnit[] : null;
   if (typeof raw.text !== 'string' && layoutPieces !== null && layoutPieces.every((p) => typeof p.text === 'string')) raw.text = textFromPieces(layoutPieces);
@@ -87,7 +89,8 @@ export function dependencies(e: LitEntity): string[] {
       ...(e.performance ?? []).flatMap(s => (s.resource ? [s.resource] : []))];
     case 'passage_definition': return [e.work_id, e.edition_id, ...(e.resource_id ? [e.resource_id] : [])];
     case 'liturgical_template': return [...conditions(e.applicability), ...e.slots.flatMap(s => [...conditions(s.conditions), ...(s.resource_ref ? [s.resource_ref.id] : [])])];
-    case 'liturgical_assignment': return [e.resource_ref.id, ...(e.antiphon_ref ? [e.antiphon_ref] : []), ...(e.fallback_refs ?? []).map(r => r.id), ...conditions(e.target_context)];
+    case 'liturgical_assignment': return [e.resource_ref.id, ...(e.antiphon_ref ? [e.antiphon_ref] : []), ...(e.fallback_refs ?? []).map(r => r.id), ...conditions(e.target_context),
+      ...(e.alternatives ?? []).flatMap(a => [...(a.id ? [a.id] : []), ...(a.antiphon_ref ? [a.antiphon_ref] : []), ...(a.when ? conditions(a.when) : [])])];
     case 'calendar_observance': return [...(e.proper_references ?? []), ...(e.replaces ? [e.replaces] : [])];
     case 'liturgical_rule': return [...('observance_id' in e.action ? [e.action.observance_id] : []), ...('resource_ref' in e.action ? [e.action.resource_ref.id] : []), ...conditions(e.conditions)];
     case 'calendar_profile': return e.edition_id ? [e.edition_id] : [];
@@ -217,6 +220,16 @@ export function validateEntities(entities: readonly LitEntity[]): Problem[] {
         if (ant?.entity_type === 'text_resource' && ant.resource_type !== 'antiphon') fail(e, 'reference_type', e.antiphon_ref);
         if (ant?.entity_type === 'text_resource' && e.antiphon_layout !== undefined && !(ant.layouts ?? []).some(l => l.id === e.antiphon_layout)) fail(e, 'layout_unknown', e.antiphon_layout, { layout: e.antiphon_layout, text: ant.id });
       }
+      /* The texts to choose from: none empty, none twice, a text or a passage, an antiphon where one is meant. */
+      const offered = new Set<string>([`${e.resource_ref.id}\n${e.antiphon_ref ?? ''}`]);
+      (e.alternatives ?? []).forEach((a, n) => {
+        if (a.id === undefined && a.antiphon_ref === undefined) { fail(e, 'alternative_empty', String(n + 1), { n: n + 1 }); return; }
+        const same = `${a.id ?? e.resource_ref.id}\n${a.antiphon_ref ?? e.antiphon_ref ?? ''}`;
+        if (offered.has(same)) fail(e, 'alternative_twice', String(n + 1), { n: n + 1, text: a.id ?? a.antiphon_ref! });
+        offered.add(same);
+        if (a.id !== undefined) checkRef(e, { id: a.id });
+        if (a.antiphon_ref !== undefined) { expect(e, a.antiphon_ref, ['text_resource']); const ant = index.get(a.antiphon_ref); if (ant?.entity_type === 'text_resource' && ant.resource_type !== 'antiphon') fail(e, 'reference_type', a.antiphon_ref); }
+      });
       const main = index.get(e.resource_ref.id);
       if (main?.entity_type === 'text_resource' && e.main_layout !== undefined && !(main.layouts ?? []).some(l => l.id === e.main_layout)) fail(e, 'layout_unknown', e.main_layout, { layout: e.main_layout, text: main.id });
     }
@@ -235,7 +248,7 @@ export function validateEntities(entities: readonly LitEntity[]): Problem[] {
       try { new Intl.DateTimeFormat('en', { timeZone: e.time_zone }).format(); } catch { fail(e, 'time_zone', e.time_zone); }
       if (e.coverage === 'reviewed' && (e.status !== 'approved' || !e.reviewed_from || !e.reviewed_until || e.reviewed_until < e.reviewed_from)) fail(e, 'calendar_review', e.id);
     }
-    const contexts = e.entity_type === 'liturgical_assignment' ? [e.target_context] : e.entity_type === 'liturgical_rule' ? [e.conditions] : e.entity_type === 'liturgical_template' ? [e.applicability, ...e.slots.map(s => s.conditions)] : [];
+    const contexts = e.entity_type === 'liturgical_assignment' ? [e.target_context, ...(e.alternatives ?? []).flatMap(a => a.when ? [a.when] : [])] : e.entity_type === 'liturgical_rule' ? [e.conditions] : e.entity_type === 'liturgical_template' ? [e.applicability, ...e.slots.map(s => s.conditions)] : [];
     for (const c of contexts) { for (const id of [...(c.observances ?? []), ...(c.commemorations ?? [])]) expect(e, id, ['calendar_observance']); if (c.edition_id) expect(e, c.edition_id, ['text_edition']); }
   }
   return problems.slice(0, 200);

@@ -48,6 +48,9 @@ export interface NoteFact {
   /** Session seconds. */
   readonly start: number;
   readonly end: number;
+  /** Where its consonant begins (≤ start), and whether another take can be joined cleanly just before it. */
+  readonly pre: number;
+  readonly joins: boolean;
   readonly score: number;
   readonly aspects: Aspects;
   /** Signed: cents (negative flat), ms (negative early), the end against the center in cents, dB over the room, clipped frames. */

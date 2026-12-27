@@ -37,7 +37,11 @@ export interface ScoreNote {
   readonly dynamic?: string;
   /** Instrument or sound name on percussion staves (kick, snare …), when the file says it. */
   readonly sound?: string;
+  /** 2026-12-27 — The writing lets the singer breathe after this note: a breath mark, a caesura, a fermata on it, a double bar behind it. */
+  readonly breakAfter?: BreakMark;
 }
+
+export type BreakMark = 'breath' | 'caesura' | 'fermata' | 'bar';
 
 export interface ScoreVoice {
   readonly partId: string;
@@ -125,4 +129,6 @@ export interface TimedNote {
   readonly syllabic?: Syllabic;
   readonly dynamic?: string;
   readonly unpitched?: boolean;
+  /** `ScoreNote.breakAfter` (of the last of tied notes). */
+  readonly breakAfter?: BreakMark;
 }

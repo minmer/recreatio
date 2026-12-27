@@ -36,6 +36,13 @@
     "nothing": "Wszystko z tego pliku jest już w bazie wiedzy, słowo w słowo. Nie ma czego przyjmować."
   },
   "look": {
+    "accept": "Przyjmij wszystkie ({count})",
+    "acceptDeletes": {
+      "one": "{count} z nich coś usuwa.",
+      "few": "{count} z nich coś usuwają.",
+      "many": "{count} z nich coś usuwa.",
+      "other": "{count} z nich coś usuwa."
+    },
     "head": "Obejrzyj to, proszę",
     "open": {
       "one": "Tu coś by przepadło albo liczyło się inaczej. Aplikacja nie zdecyduje za ciebie: została {count} decyzja.",

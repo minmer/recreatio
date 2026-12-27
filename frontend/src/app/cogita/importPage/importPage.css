@@ -64,7 +64,7 @@
 .ip-words { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--wk-text-sm); max-height: 16rem; overflow-y: auto; }
 .ip-lost { display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); }
 .ip-lost ul { margin: 0; padding-left: var(--wk-space-4); overflow-wrap: anywhere; }
-.ip-choice, .ip-all { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.ip-choice, .ip-all, .ip-accept { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
 .ip-all { padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); font-size: var(--wk-text-sm); font-weight: 600; }
 .ip-open { color: var(--wk-warn); font-size: var(--wk-text-sm); font-weight: 600; }
 .ip-edit { display: grid; gap: var(--wk-space-2); }

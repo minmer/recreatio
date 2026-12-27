@@ -36,6 +36,11 @@
     "nothing": "Everything in this file is already in the knowledge base, word for word. There is nothing to take over."
   },
   "look": {
+    "accept": "Accept all ({count})",
+    "acceptDeletes": {
+      "one": "{count} of them deletes something.",
+      "other": "{count} of them delete something."
+    },
     "head": "Please look at these",
     "open": {
       "one": "Here something would be lost or would count differently. The app does not decide that for you: {count} choice is still open.",
