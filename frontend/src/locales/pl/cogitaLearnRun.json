@@ -138,6 +138,11 @@
     "create": "Załóż"
   },
   "card": {
+    "mode": {
+      "estimate": "Oszacuj",
+      "mental": "W pamięci",
+      "calculator": "Z kalkulatorem"
+    },
     "true": "prawda",
     "false": "fałsz",
     "trueLabel": "Prawda",

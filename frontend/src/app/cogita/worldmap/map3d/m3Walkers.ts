@@ -179,7 +179,8 @@ export function walkerColour(over: boolean, nearMs: number | null, motion: M3Mot
 }
 /** One step of the feet (world units walked per step cycle). */
 export const WALKER_STRIDE = 14;
-export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 5, desktop: 8 };
+/** 2026-12-27 — the person is her story's one sign on the map (no gate any more): more of them than before (was 5 and 8). */
+export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 12, desktop: 20 };
 
 const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
@@ -191,8 +192,10 @@ export function walkersOf(routes: readonly { readonly id: string; readonly kind:
     if (r.kind !== 'story') continue;
     let first = -1, last = -1;
     for (let i = 0; i + 1 < r.points.length; i += 2) if (isTower(r.points[i]!, r.points[i + 1]!)) { if (first < 0) first = i; last = i; }
-    if (first < 0 || last <= first) continue;
-    const pts = r.points.slice(first, last + 2);
+    if (r.points.length < 2) continue;
+    /* 2026-12-27 — every story has its person: with one tower she stands beside it; with none where her story begins (its place at the
+       centre: `walkerAt` puts who does not walk WALKER_SIDE beside her point). */
+    const pts = first < 0 ? [r.points[0]! - WALKER_SIDE, r.points[1]!] : r.points.slice(first, last + 2);
     let inside = 0;
     for (let i = 0; i + 1 < pts.length; i += 2) if (isTower(pts[i]!, pts[i + 1]!) && (box === null || inBox(box, pts[i]!, pts[i + 1]!))) inside += 1;
     cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }), ...(r.talk === undefined ? {} : { talk: r.talk, ...(r.talk === 'lock' && here(r.id) ? { here: true } : {}) }) }, inside });

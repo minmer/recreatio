@@ -9,6 +9,7 @@
  * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), bar=0 (no host bar: the host shows one
  * only in some modes, such as a class pick — pictures of the plain map are taken without it).
  * mix=1: the known towers in five kinds from firm to fallen (2026-12-26), with warn=1 two of them warn. own=1: a won tower has the buttons of the learner's map
+ * num=1 (2026-12-27): every question asks for a number.
  * (`modes/learnerMode.tsx`: a road on, "conquer fully"), `__h.tapped` says which was pressed; star=1: every second won tower is fully won. `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
@@ -152,7 +153,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     for (const pl of d.world.places.values()) for (const k of pl.cards) out.set(k, [...new Set([k, ...pl.needs.flatMap((n) => [...firstOf(n)])])]);
     return out;
   }, [d]);
-  const cards = useMemo(() => [...d.world.cards.values()].map((c) => ({ question: c.key, direction: '', key: c.key, prompt: [{ text: 'Pytanie ' + c.key }], answer: { form: 'one', options: ['Ten dobry', 'Ten zły'], correct: 0 }, explain: [], fingerprint: c.key, varies: false, requires: [], ...(factsOf?.get(c.key) === undefined ? {} : { facts: factsOf.get(c.key) }) })) as never[], [d, factsOf]);
+  const cards = useMemo(() => [...d.world.cards.values()].map((c) => ({ question: c.key, direction: '', key: c.key, prompt: [{ text: 'Pytanie ' + c.key }], answer: q.get('num') === '1' ? { form: 'number', values: [7], tolerance: 0, relative: false, unit: 'm' } : { form: 'one', options: ['Ten dobry', 'Ten zły'], correct: 0 }, explain: [], fingerprint: c.key, varies: false, requires: [], ...(factsOf?.get(c.key) === undefined ? {} : { facts: factsOf.get(c.key) }) })) as never[], [d, factsOf]);
   const byGroup = useMemo(() => groupCards(cards), [cards]);
   useMemo(() => {
     /* seed: the first share of the towers known an hour ago */

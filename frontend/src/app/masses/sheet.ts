@@ -25,11 +25,10 @@
  * ganze Woche über von Hand nachgetragen, bis zur Messe. Ein Blatt, das mit der
  * letzten gedruckten Zeile endet, zwingt dazu, nach jedem Anruf neu zu drucken.
  *
- * <b>Ein Unterschied zum Altbestand, und nur einer:</b> dort filterte der Bogen
- * abgesagte Messen heraus (`status !== 'cancelled'`). Hier gibt es diesen Stand
- * nicht — eine Messe steht im Plan oder steht nicht darin. Der Filter fiele
- * also auf ein Feld, das es nicht gibt, und ein Filter, der nie greift, sieht
- * aus wie einer, der greift.
+ * <b>Eine abgesagte Messe steht da, als abgesagt</b> (0079) — wer sie sucht,
+ * soll es lesen. <b>0163 — ausser die Kanzlei nimmt sie vom Blatt</b>
+ * (`offPaper`, je Messe): dann fehlt sie ganz, und ein Tag, der nur sie hatte,
+ * fehlt mit.
  */
 
 import { appLang, fmtDate, tIn, type Lang } from '../core/i18n';
@@ -100,7 +99,12 @@ const collectiveName = (mass: PublicMass, lang: Lang) =>
  */
 function intentionsOf(mass: PublicMass, lang: Lang): string {
   /* 0079 — eine abgesagte Messe steht da, als abgesagt: wer den Bogen liest, sucht sie sonst. */
-  if (mass.status === 'cancelled') return `<div class="one"><em>${esc(tIn(lang, 'masses.sheet.cancelled'))}</em></div>`;
+  if (mass.status === 'cancelled') {
+    /* 0163 — mit dem Grund, wenn die Kanzlei einen nennt. */
+    const reason = (mass.reason ?? '').trim();
+    const said = tIn(lang, 'masses.sheet.cancelled');
+    return `<div class="one"><em>${esc(reason === '' ? said : `${said}: ${reason}`)}</em></div>`;
+  }
   return feastOf(mass) + listOf(mass, lang);
 }
 
@@ -154,7 +158,7 @@ function collectiveSheets(masses: readonly PublicMass[], lang: Lang): string {
 export function intentionsSheetHtml(
   masses: readonly PublicMass[], from: Date, to: Date, lang: Lang = appLang()
 ): string {
-  const onlyMasses = massesOnly(masses);
+  const onlyMasses = massesOnly(masses).filter((mass) => !(mass.status === 'cancelled' && mass.offPaper === true));
 
   const days = byDay(onlyMasses).map((group) => {
     const rows = group.masses.map((mass) => `

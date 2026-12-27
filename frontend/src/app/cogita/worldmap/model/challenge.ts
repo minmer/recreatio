@@ -30,7 +30,9 @@
  *              more, warm light when it was lit already — one mistake, one red dot — (at most as many warm lights as his tower has groups) and grows a little (GROW_MAX). Then an easier
  *              question: one this question covers, else one from the tower's foundation (nearest first; a waiting guardian, or a tower
  *              outside the run, may ask it as a guest — never one that is won: only guardians of towers never won or fallen help), then
- *              the same guardian again
+ *              the same guardian again. 2026-12-27 (owner: "NO other guardian joins") — a challenge of ONE tower (target `tower`): the
+ *              easier question only from this tower's own, lit there; the step down to other towers belongs to the tower with its
+ *              foundation, a region and the world
  *   order      a tapped guardian (`preferGuardian`; one of a waiting group queues his group) asks next; else after a wrong answer the
  *              easier one, then the guardians to come back to; else, among those who may ask, the question that puts out the most
  *              lights at once (at every standing guardian) — ties: the deeper tower (greater depth), the world's order (the run's
@@ -40,8 +42,12 @@
  *              there is another one: a guardian with extra (warm) lights and only the question just asked puts a filler in between — a
  *              question of his tower that is not open: first one not asked in this round, among those the least known (`fillersOf`). A
  *              right answer puts out one of the warm lights (rule `right`), then the open question comes again. In a repetition round only
- *              what was learnt before. Without a filler another guardian of the round asks first (not in a repetition round, nor at a tower
- *              conquered before it); only when nobody else has anything the same question comes again
+ *              what was learnt before. Without a filler another guardian of the round asks first (not in a repetition round of one tower, nor at
+ *              a tower conquered before it); only when nobody else has anything the same question comes again
+ *   mixed      2026-12-27 (owner: "all guardians visible at once, questions mixed") — a repetition round is never split into groups: all its
+ *              guardians stand and ask in a random order across them (`mixedOf`: the more a guardian still has, the likelier he is next),
+ *              never the same one twice in a row while another one has a question — also after a wrong answer (it comes back later).
+ *              What is due beyond one round (`repeatRound`) waits: the most urgent first
  *   end        none of its own: no number of questions, no limit of mistakes, no clock (a late answer is never wrong — `ms` only
  *              sums up the learner's own time). It is done when every guardian gave way, or the learner retreats
  *   tries      2026-12-25 (owner): the learner's tries = the distinct questions missing at the start (`triesAt`); every wrong
@@ -177,6 +183,8 @@ export interface ChallengeState {
   readonly wrongs: number;
   /** 2026-12-27 — the groups asked in this run, in order (answered or set aside; the last one is not asked again at once). */
   readonly trail: readonly string[];
+  /** 2026-12-27 — who asked last (null: nobody yet): in a repetition round another one is next. */
+  readonly lastTower: string | null;
 }
 
 /** The fixed limit of a guardian's growth. */
@@ -184,6 +192,9 @@ export const GROW_MAX = 3;
 /** 2026-12-25 — a group the learner may choose holds at most this many guardians (a larger sector is split into equal parts). It
  *  never limits who stands in the arena: everybody does. */
 export const GROUP_MAX = 12;
+/** 2026-12-27 — a repetition round asks at most this many questions of at most this many guardians (all of them in the picture at once). */
+export const REPEAT_QUESTIONS = 24;
+export const REPEAT_GUARDIANS = 12;
 /** Guardians to come back to after easier questions: at most this many remembered. */
 const RETURN_MAX = 12;
 /** A guardian with at most this many lights left, some of them put out in this run, was close (retreat). */
@@ -300,6 +311,30 @@ export function repeatDots(w: ChallengeWorld, cs: Pick<ChallengeState, 'target' 
 /** 2026-12-25 — how many questions a repetition round of these due groups asks at least (the same fact once). */
 export function repeatCount(w: ChallengeWorld, due: ReadonlyMap<string, readonly string[]>): number {
   return oneEach(w, uniq([...due].flatMap(([t, gs]) => gs.filter((g) => groupsOf(w, t).includes(g))))).length;
+}
+
+/**
+ * 2026-12-27 (the owner: "it collects everything due for review … most urgent first when there are too many for one session") — WHAT ONE
+ * REPETITION ROUND TAKES of all that is due: everything while it fits (REPEAT_QUESTIONS questions, REPEAT_GUARDIANS guardians); else the least
+ * known questions first (the same fact once), the guardians they stand at, in their order. What stays is still due and comes next time.
+ */
+export function repeatRound(w: ChallengeWorld, state: ModelState, due: ReadonlyMap<string, readonly string[]>): ReadonlyMap<string, readonly string[]> {
+  if (due.size <= REPEAT_GUARDIANS && repeatCount(w, due) <= REPEAT_QUESTIONS) return due;
+  const all: { tower: string; group: string; at: number; n: number }[] = [];
+  for (const [tower, gs] of due) for (const group of gs) if (groupsOf(w, tower).includes(group)) all.push({ tower, group, at: knownessIn(state.groups.get(group)?.held, state.now), n: all.length });
+  all.sort((a, b) => a.at - b.at || a.n - b.n);
+  const towers = new Set<string>(), facts: string[] = [], taken = new Set<string>();
+  for (const x of all) {
+    const known = facts.some((f) => f === x.group || same(w, f, x.group));
+    if (!known && facts.length >= REPEAT_QUESTIONS) continue;
+    if (!towers.has(x.tower) && towers.size >= REPEAT_GUARDIANS) continue;
+    towers.add(x.tower);
+    if (!known) facts.push(x.group);
+    taken.add(`${x.tower}|${x.group}`);
+  }
+  const out = new Map<string, readonly string[]>();
+  for (const [tower, gs] of due) { const l = gs.filter((g) => taken.has(`${tower}|${g}`)); if (l.length > 0) out.set(tower, l); }
+  return out;
 }
 
 /**
@@ -457,8 +492,9 @@ const inPool = (cs: ChallengeState, tower: string): boolean => cs.mode === 'all'
 
 export function startChallenge(w: ChallengeWorld, state: ModelState, target: ChallengeTarget, now: number, id: string): ChallengeState {
   const sectors = sectorsOf(w, state, target);
-  const groups = groupsOfSectors(sectors);
   const towers = sectors.flatMap((s) => s.towers);
+  /* 2026-12-27 (owner) — a repetition is never split: everybody stands and may ask. */
+  const groups: ChallengeGroup[] = target.kind !== 'repeat' ? groupsOfSectors(sectors) : towers.length === 0 ? [] : [{ key: target.key, towers, part: 0, parts: 1, sector: 0 }];
   const groupOf = new Map<string, number>();
   groups.forEach((g, i) => { for (const t of g.towers) groupOf.set(t, i); });
   /* Every guardian stands from the start; one without lights (nothing missing) comes over at once. */
@@ -472,7 +508,7 @@ export function startChallenge(w: ChallengeWorld, state: ModelState, target: Cha
   const s0: ChallengeState = {
     id, target, towers, sectors, groups, groupOf, mode: groups.length > 1 ? 'groups' : 'all', active: 0, queued: null, guardians,
     gathering: fallbackCenter(target), prefer: null, after: null, asked: 0, startedAt: now, ms: 0, done: false, base: state, proven: new Set(),
-    missed: new Map(), returnTo: [], won, outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, target, towers), wrongs: 0, trail: []
+    missed: new Map(), returnTo: [], won, outs: new Map(), skipped: new Set(), lastAt: now, tries: triesAt(w, state, target, towers), wrongs: 0, trail: [], lastTower: null
   };
   const first = groupOver(s0, 0) ? nextOpen(s0, 0) : 0;
   return { ...s0, active: Math.max(0, first), done: towers.every((t) => !isLive(s0, t)) };
@@ -610,6 +646,32 @@ function bestOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, 
 }
 const less = (a: readonly number[], b: readonly number[]): boolean => { for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! < b[i]!; return false; };
 
+/** 0 … 1 from a text, evenly (the round's own chance: the same state always answers the same). */
+function chance(s: string): number {
+  let h = hash(s);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * 2026-12-27 (owner: "questions come in random order across the guardians: any of them may ask next … avoid the same guardian twice in a row
+ * when another still has questions") — who asks next in a repetition round of several guardians: one of those who did not ask last, by
+ * chance, the likelier the more questions he still has (so nobody is left over with many at the end). A question set aside (or the one just
+ * asked) waits while anybody has another one.
+ */
+function mixedOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string, readonly string[]>, act: readonly Guardian[]): Plan | null {
+  const all = act.flatMap((g) => { const p = bestOf(w, cs, lit, [g], 'best'); return p === null ? [] : [{ g, p }]; });
+  const good = all.filter((x) => x.p.repeats !== true && !cs.skipped.has(`${x.p.tower}|${x.p.group}`));
+  const pool = [good.filter((x) => x.g.tower !== cs.lastTower), good, all.filter((x) => x.g.tower !== cs.lastTower), all].find((l) => l.length > 0);
+  if (pool === undefined) return null;
+  let best = pool[0]!, most = -1;
+  for (const x of pool) {
+    const at = chance(`${cs.id}|${cs.trail.length}|${x.g.tower}`) ** (1 / Math.max(1, x.g.lights.length));
+    if (at > most) { most = at; best = x; }
+  }
+  return best.p;
+}
+
 /** 2026-12-26 (owner: "only guardians of towers never won or fallen help") — whether `tower` was not won when the run began. */
 const helps = (cs: ChallengeState, tower: string): boolean => cs.base.towers.get(tower)?.conquered !== true;
 
@@ -637,9 +699,10 @@ function easierOf(w: ChallengeWorld, cs: ChallengeState, lit: ReadonlyMap<string
   /*
     2026-12-26 (owner: "if tower is already conquered, then there shouldn't be a guardian of another tower that is helping") — in a
     repetition round, and in a run at a tower already conquered before it, nobody of another tower comes: an easier question only from
-    this tower's own, lit here; else the same guardian asks again.
+    this tower's own, lit here; else the same guardian asks again. 2026-12-27 (owner: "when the learner challenges one specific guardian …
+    no other guardian joins") — nor in a challenge of one tower: the way down is "in a cascade" (target `foundation`), a region, the world.
   */
-  if (cs.target.kind === 'repeat' || cs.base.towers.get(tower)?.conquered === true) {
+  if (cs.target.kind === 'repeat' || cs.target.kind === 'tower' || cs.base.towers.get(tower)?.conquered === true) {
     const own = covered.find((c) => groupsOf(w, tower).includes(c) && (lit.get(c) ?? []).includes(tower) && ok(c, tower));
     return own === undefined ? null : plan(tower, own);
   }
@@ -673,6 +736,7 @@ function planOf(w: ChallengeWorld, cs: ChallengeState): Plan | null {
     const p = g === undefined ? null : bestOf(w, cs, lit, [g], 'prefer');
     if (p !== null) return p;
   }
+  if (cs.target.kind === 'repeat' && act.length > 1) return mixedOf(w, cs, lit, act);
   if (cs.after !== null) {
     const e = easierOf(w, cs, lit, cs.after.tower, cs.after.group);
     if (e !== null) return e;
@@ -733,7 +797,7 @@ export function skipAsk(w: ChallengeWorld, cs: ChallengeState, ask: { readonly t
   skipped.add(`${ask.tower}|${ask.group}`);
   const returnTo = cs.returnTo.slice();
   if (phase === 'again') { const i = returnTo.lastIndexOf(ask.tower); if (i >= 0) returnTo.splice(i, 1); }
-  return { ...cs, skipped, returnTo, trail: [...cs.trail, ask.group], after: phase === 'easier' ? null : cs.after, prefer: cs.prefer === ask.tower ? null : cs.prefer };
+  return { ...cs, skipped, returnTo, trail: [...cs.trail, ask.group], lastTower: ask.tower, after: phase === 'easier' ? null : cs.after, prefer: cs.prefer === ask.tower ? null : cs.prefer };
 }
 
 /* -- Answering ---------------------------------------------------------------------------------------------------------------- */
@@ -817,7 +881,7 @@ export function answerChallenge(
   returnTo = returnTo.filter((t) => !(guardians.get(t)?.gaveWay ?? true)).slice(-RETURN_MAX);
   const prefer = cs.prefer === ask.tower || (cs.prefer !== null && (guardians.get(cs.prefer)?.gaveWay ?? true)) ? null : cs.prefer;
   let state: ChallengeState = {
-    ...cs, guardians, proven, missed, outs, after, returnTo, prefer, asked: cs.asked + 1, wrongs: cs.wrongs + (right ? 0 : 1), trail: [...cs.trail, ask.group], ms: cs.ms + Math.max(0, Number.isFinite(ms) ? ms : 0),
+    ...cs, guardians, proven, missed, outs, after, returnTo, prefer, asked: cs.asked + 1, wrongs: cs.wrongs + (right ? 0 : 1), trail: [...cs.trail, ask.group], lastTower: ask.tower, ms: cs.ms + Math.max(0, Number.isFinite(ms) ? ms : 0),
     lastAt: Math.max(cs.lastAt, Number.isFinite(now) ? now : cs.lastAt), won: uniq([...cs.won, ...gaveNow])
   };
   const done = state.towers.every((t) => !isLive(state, t));

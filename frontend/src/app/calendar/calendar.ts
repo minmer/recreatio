@@ -399,7 +399,8 @@ export const setOccurrence = (
   itemId: string,
   originalStart: string,
   /* 0079 — `restore`: die Ausnahme aufheben (eine abgesagte Messe zurückholen). */
-  body: { cancelled?: boolean; movedTo?: string; restore?: boolean }
+  /* 0163 — `offPaper`, `offPage`: eine abgesagte Messe vom gedruckten Bogen, vom Plan auf den Seiten nehmen; `reason`: warum, für alle (leer: ohne). */
+  body: { cancelled?: boolean; movedTo?: string; restore?: boolean; offPaper?: boolean; offPage?: boolean; reason?: string }
 ): Promise<{ itemId: string; originalStart: string; cancelled?: boolean; movedTo?: string | null; restored?: boolean }> =>
   call(`/workspace/item/${encodeURIComponent(itemId)}/occurrence`, {
     method: 'POST',

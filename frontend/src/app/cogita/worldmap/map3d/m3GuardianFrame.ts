@@ -26,7 +26,8 @@ export interface RunDot { x: number; y: number; a: number; s: number }
 export interface FlowerDot { x: number; y: number; k: number; size: number; tone: Rgb }
 
 /** A tower as the frame needs it: its middle, its top's height now and its radius (world units). */
-export interface GuardTop { readonly id: string; readonly x: number; readonly y: number; readonly top: number; readonly r?: number }
+/** `small`: it does not stand at its full height (now) — nobody stands on it (who walks to what is chosen is seen all the same). */
+export interface GuardTop { readonly id: string; readonly x: number; readonly y: number; readonly top: number; readonly r?: number; readonly small?: boolean }
 /** The banner in his hand: the pole's foot (world units) and its length. */
 export interface HandPole { x: number; y: number; base: number; P: number }
 
@@ -185,6 +186,7 @@ export class GuardianFrame {
     const i = this.n;
     const p = this.poses[i] ?? (this.poses[i] = newPose());
     poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), ground, back);
+    if (t.small === true && gave === null && p.onTop) return;
     const lod = look === undefined ? 2 : look(p, t.r ?? 0);
     if (lod === 0) return;
     this.lods[i] = lod;

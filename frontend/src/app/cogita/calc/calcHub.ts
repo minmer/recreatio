@@ -13,6 +13,8 @@
  *   a change         every line is computed again; the values that changed show their old value crossed out for a moment
  *   kept             at once on the device and with the learner's progress (`calcStore.ts`) — of the innermost keeper mounted; a
  *                    checked answer keeps its way; a younger strip kept elsewhere replaces one nothing was changed in yet
+ *   a new question   2026-12-27 (owner) — starts with an empty calculator: no line, no history, nothing half written; only the ways to
+ *                    the answers stay. One strip for all its work has only a laboratory (`lab:…`), whose tasks belong together
  * </code>
  */
 
@@ -43,7 +45,15 @@ export interface CalcFieldReg {
   readonly submitLabel?: string;
   /** A field without an answer slot of its own (a task's button on the bench). */
   readonly bare: boolean;
+  /** 2026-12-27 — its own row folds away while the calculator is open (a number asked on the bench): only then the calculator draws an
+   *  answer slot. Everywhere else the field on the card is the one and only input. */
+  readonly slot?: boolean;
 }
+
+/** The question of a field: its key without the number of the gap (`<key>#<n>`). */
+const questionOf = (key: string): string => key.replace(/#\d+$/, '');
+/** 2026-12-27 — is the strip of this scope emptied with every new question? Not a laboratory's: its tasks belong together. */
+const perQuestion = (scope: string): boolean => !scope.startsWith('lab:');
 
 /** A pressed key of the calculator's own keys. */
 export type PadKey =
@@ -127,6 +137,8 @@ export class CalcHub {
   private past: CalcStrip[] = [];
   private future: CalcStrip[] = [];
   private flashTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Per scope the question asked now: since when, and whether it was answered (asked once more it is a new one). */
+  private asked = new Map<string, { readonly key: string; readonly at: number; done: boolean }>();
   private v: HubView;
 
   constructor() {
@@ -181,7 +193,7 @@ export class CalcHub {
     this.scope = scope;
     this.touched = false;
     const newer = this.store.newer?.(scope) ?? false;
-    const strip = this.store.read(scope) ?? emptyStrip();
+    const strip = this.kept(scope) ?? emptyStrip();
     /* the same strip once more (a keeper came or went, the copy is the same): nothing changes, not even what can be undone */
     if (again && strip.at === this.v.strip.at && JSON.stringify(strip.lines) === JSON.stringify(this.v.strip.lines)) {
       if (newer !== this.v.newer) this.set({ newer });
@@ -223,9 +235,47 @@ export class CalcHub {
     const newer = this.store.newer?.(this.scope) ?? false;
     if (newer !== this.v.newer) this.set({ newer });
     if (this.touched) return;
-    const strip = this.store.read(this.scope);
+    const strip = this.kept(this.scope);
     if (strip === null || strip.at <= this.v.strip.at) return;
     this.take(strip, newer);
+  }
+
+  /** What the store keeps for `scope` — without the lines of earlier questions (they stay stored until something new is written). */
+  private kept(scope: string): CalcStrip | null {
+    const strip = this.store.read(scope);
+    const now = this.asked.get(scope);
+    if (strip === null || now === undefined || !perQuestion(scope)) return strip;
+    const old = strip.at <= now.at || strip.lines.some((l) => l.q !== undefined && questionOf(l.q) !== now.key);
+    return old && strip.lines.length > 0 ? { ...strip, lines: [], at: Math.max(strip.at, now.at) } : strip;
+  }
+
+  /**
+   * 2026-12-27 — DOES A NEW QUESTION BEGIN WITH THIS FIELD? Another question than the one asked in its scope, or the same one asked
+   * again after its answer; never while the one before is still open on the page (two questions side by side share the strip), never in
+   * a laboratory, never for a value asked on the bench.
+   */
+  private begins(reg: CalcFieldReg): boolean {
+    if (!perQuestion(reg.scope) || reg.slot === true || reg.locked) return false;
+    const key = questionOf(reg.key);
+    const cur = this.asked.get(reg.scope);
+    if (cur !== undefined) {
+      if (cur.key === key && !cur.done) return false;
+      for (const f of this.fields.values()) if (f.id !== reg.id && f.scope === reg.scope && !f.locked && f.slot !== true && questionOf(f.key) === cur.key) return false;
+    }
+    this.asked.set(reg.scope, { key, at: Math.max(Date.now(), reg.scope === this.scope ? this.v.strip.at : 0, this.store.read(reg.scope)?.at ?? 0), done: false });
+    return true;
+  }
+
+  /** The empty calculator of a new question (the ways to the answers stay; nothing is written before something is calculated). */
+  private clear(): void {
+    this.past = [];
+    this.future = [];
+    this.touched = false;
+    if (this.flashTimer !== null) { clearTimeout(this.flashTimer); this.flashTimer = null; }
+    this.set({
+      strip: { ...this.v.strip, lines: [], at: this.asked.get(this.scope)?.at ?? this.v.strip.at }, results: new Map(), draft: EMPTY_DRAFT, editing: null,
+      preview: { value: null, error: null }, cursorIn: 'draft', pick: null, flash: {}, say: null, links: new Map(), canUndo: false, canRedo: false
+    });
   }
 
   /** What changed goes to the store — never over a strip of a later format (WB-CALC-22): then one sentence says it is not kept. */
@@ -242,8 +292,11 @@ export class CalcHub {
   register(reg: CalcFieldReg): () => void {
     this.fields.set(reg.id, reg);
     if (!this.order.includes(reg.id)) this.order.push(reg.id);
-    const active = this.v.active === null || !this.fields.has(this.v.active.id) ? reg : this.v.active;
+    const fresh = this.begins(reg);
+    const was = this.v.active;
+    const active = was === null || !this.fields.has(was.id) || (fresh && (was.scope === reg.scope || was.locked)) ? reg : was;
     if (active.id === reg.id) this.load(reg.scope);
+    if (fresh && this.scope === reg.scope) this.clear();
     this.set({ owner: this.ownerNow(), active: this.fields.get(active.id) ?? reg });
     return () => {
       this.fields.delete(reg.id);
@@ -261,6 +314,10 @@ export class CalcHub {
     const had = this.fields.get(reg.id);
     this.fields.set(reg.id, reg);
     if (had !== undefined && !had.locked && reg.locked) this.checked(reg);
+    const cur = this.asked.get(reg.scope);
+    if (reg.locked && cur?.key === questionOf(reg.key)) cur.done = true;
+    /* another question in the same place (or one that waited on the page and is the next now) */
+    if (this.begins(reg) && this.scope === reg.scope) { this.clear(); this.set({ active: reg }); }
     if (this.v.active?.id === reg.id && (this.v.active.text !== reg.text || this.v.active.locked !== reg.locked || this.v.active.keys !== reg.keys || this.v.active.name !== reg.name
       || this.v.active.submitLabel !== reg.submitLabel)) this.set({ active: reg });
   }
@@ -286,7 +343,7 @@ export class CalcHub {
 
   open(fieldId?: string): void {
     if (fieldId !== undefined) this.activate(fieldId);
-    this.set({ open: true, say: null });
+    this.set({ open: true, say: null, cursorIn: 'draft' });
   }
   close(): void {
     this.commitIfEditing();
@@ -300,7 +357,7 @@ export class CalcHub {
 
   /* -- changing the strip ---------------------------------------------------------------------------------------------------- */
 
-  private now(): number { return Date.now(); }
+  private now(): number { return Math.max(Date.now(), (this.asked.get(this.scope)?.at ?? -1) + 1); }
 
   private change(strip: CalcStrip, extra: Partial<HubView> = {}, keepNow = false): void {
     const before = this.v.results;
@@ -400,15 +457,22 @@ export class CalcHub {
     const reg = this.v.active!;
     const dec = reg.lang === 'en' ? '.' : ',';
     if ('enter' in k) { reg.submit?.(); return; }
-    let text = reg.text;
-    if ('digit' in k) text += k.digit;
-    else if ('decimal' in k) text += /[.,]/.test(text) ? '' : text === '' ? `0${dec}` : dec;
-    else if ('op' in k && k.op === '-') text = text.startsWith('-') ? text.slice(1) : `-${text}`;
-    else if ('back' in k) text = text.slice(0, -1);
-    else if ('clear' in k) text = '';
+    /* 2026-12-27 — where the caret of the field stands (its own input has the focus), else at the end */
+    const el = typeof document === 'undefined' ? null : document.activeElement;
+    const field = typeof HTMLInputElement !== 'undefined' && el instanceof HTMLInputElement && el.dataset.field === reg.id ? el : null;
+    const from = field?.selectionStart ?? reg.text.length;
+    const to = field?.selectionEnd ?? from;
+    let head = reg.text.slice(0, from);
+    let tail = reg.text.slice(to);
+    if ('digit' in k) head += k.digit;
+    else if ('decimal' in k) head += /[.,]/.test(head + tail) ? '' : head === '' || head === '-' ? `0${dec}` : dec;
+    else if ('op' in k && k.op === '-') { if (head.startsWith('-')) head = head.slice(1); else if (head === '' && tail.startsWith('-')) tail = tail.slice(1); else head = `-${head}`; }
+    else if ('back' in k) { if (from === to) head = head.slice(0, -1); }
+    else if ('clear' in k) { head = ''; tail = ''; }
     else return;
     this.cut(reg.id);
-    reg.setText(text);
+    reg.setText(head + tail);
+    if (field !== null) requestAnimationFrame(() => { if (document.activeElement === field) field.setSelectionRange(head.length, head.length); });
   }
 
   /** A key of a real keyboard while the strip has the focus: true when it was the calculator's. */
@@ -593,3 +657,6 @@ export const calcHub = new CalcHub();
 export function calcShown(v: HubView): boolean {
   return v.open && v.active !== null && v.owner !== null;
 }
+
+/** 2026-12-27 — a new question comes while the calculator stands open for it: its strip has the focus, the answer field waits for a tap. */
+export const calcTakesFocus = (): boolean => { const v = calcHub.view(); return calcShown(v) && v.active?.locked === false && v.active.slot !== true; };

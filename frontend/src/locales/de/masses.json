@@ -335,6 +335,19 @@
     "cancelledMass": "abgesagt",
     "collective": "Gemeinsame Intentionen ({count})"
   },
+  "cancel": {
+    "title": "Absagen: {what} {when}",
+    "shownTitle": "Was die Leute sehen: {what} {when}",
+    "stays": "Nur dieser Termin wird abgesagt. Die Serie bleibt, und du kannst den Termin später wiederherstellen.",
+    "reason": "Grund (freiwillig, alle können ihn lesen)",
+    "reasonExample": "z. B. Feiertag, Messen wie am Sonntag",
+    "onPage": "Auf der Website zeigen, dass sie abgesagt ist",
+    "onPaper": "Auf dem gedruckten Bogen nennen, dass sie abgesagt ist",
+    "confirm": "Diesen Termin absagen",
+    "keep": "Nicht absagen",
+    "saved": "Gespeichert: {what} {when}.",
+    "failed": "Speichern fehlgeschlagen."
+  },
   "plan": {
     "empty": "In diesen zwei Wochen gibt es keine Messe, Beichte oder Andacht. Leg sie unter „Neuer Eintrag“ an.",
     "cancelledOnce": "abgesagt (nur dieser Termin)",
@@ -342,6 +355,9 @@
     "noIntentions": "ohne Intentionen",
     "intentions": "Intentionen",
     "restore": "Wiederherstellen",
+    "offPaper": "nicht auf dem Druck",
+    "offPage": "nicht auf der Website",
+    "shown": "Grund und Anzeige",
     "cancel": "Absagen",
     "inCalendar": "Im Kalender"
   },
@@ -355,6 +371,9 @@
   "print": {
     "blocked": "Der Druck ließ sich nicht öffnen — der Browser hat das neue Fenster vielleicht blockiert.",
     "failed": "Der Druck ließ sich nicht vorbereiten.",
+    "cancelledTitle": "Abgesagte Messen an diesen Tagen. Auf dem Bogen steht „Messe abgesagt“, außer du lässt sie weg.",
+    "leaveOut": "{when}: vom Bogen weglassen",
+    "choiceFailed": "Die Auswahl ließ sich nicht speichern.",
     "title": "Druck für den Schaukasten",
     "hint": "Der Bogen geht von Montag bis Sonntag — so hängt er im Schaukasten. Gemeinsame Intentionen bekommen eine eigene Seite mit Platz für Nachträge.",
     "print": "Intentionen drucken (A4)",

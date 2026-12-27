@@ -207,6 +207,9 @@ for (const NP of [86, 600]) {
      inside the focused deepest region (the terrain stays the same at every level — `heights` below). */
   const lowAll = (i) => i.towers.every((t) => Math.abs(t.height - X.LOW_H) < 1e-6 && t.discs === 0);
   check(`builder ${NP}: at the island and a region of regions every tower is small and equal (${X.LOW_H})`, lowAll(isl) && lowAll(levels.top));
+  /* 2026-12-27 (the owner: the guardian and the flag "only shown when the tower is displayed fully"): exactly the small towers are marked so. */
+  check(`builder ${NP}: above a deepest region every tower is marked small (no guardian, no banner); in one exactly its own are not`,
+    [isl, levels.top].every((i) => i.towers.every((t) => t.small === true)) && leaf.towers.filter((t) => t.small !== true).map((t) => t.id).sort().join(' ') === [...s.map.nodes.get(leafKey).towers].sort().join(' '));
   /* Owner 2026-12-19: nothing tappable above a deepest region; evening (point 5): in a deepest region EVERY tower answers (a tower of
      another region switches region and tower in one click). */
   check(`builder ${NP}: nothing is tappable at the island or a region of regions; in a deepest region every tower`, isl.towers.every((t) => !t.pick) && levels.top.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick));

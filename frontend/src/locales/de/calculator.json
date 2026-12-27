@@ -25,6 +25,8 @@
     },
     "keysMissing": "„{question}\" wird mit {keys} gerechnet, aber ihr Rechner ({set}) hat keine solche Taste.",
     "missingSet": "„{question}\" nennt den Tastensatz „{name}\", den diese Welt nicht hat; sie bekommt „school\".",
+    "modeSays": "„{question}“: \"mode\": \"{mode}\" und \"calculator\" sagen das Gegenteil voneinander — der Knopf folgt \"calculator\", das Wort dem \"mode\".",
+    "modeUnknown": "„{question}“: \"mode\": \"{mode}\" gibt es nicht, neben dem Feld steht deshalb kein Wort. Es gibt: {modes}.",
     "unknownKeys": "Der Tastensatz „{name}\" nennt Tasten, die kein Rechner hat: {keys}."
   },
   "foldKeys": "Tasten ausblenden",

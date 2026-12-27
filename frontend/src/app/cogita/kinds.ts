@@ -283,6 +283,8 @@ export const QUESTION: KindDef = {
     qf('sigFigs', 'json', { when: { field: 'form', values: ['number'] } }),
     /* 2026-12-23 (WORKSHEET R1, order §10.3) — the calculator of the question: true / false / a key set / { keys, also, constants }; empty: the rule (a number asked → there). */
     qf('calculator', 'json'),
+    /* 2026-12-27 (owner) — estimate, in the head, or with the calculator: a quiet label beside the answer (`calcRule.ts` `calcOfQuestion`). */
+    qf('mode', 'choice', { options: options('mode', ['estimate', 'mental', 'calculator']) }),
     qf('about', 'ref', { multi: true }, undefined, true),
     qf('needs', 'ref', { multi: true, prerequisite: 'up' }, undefined, true),
     /*

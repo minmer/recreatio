@@ -47,6 +47,7 @@ import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, t
 import { optionDrawingTexts, questionDrawingText } from './questionDrawing';
 import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
+import { calcOfQuestion, readQuestionMode } from './calc/calcRule';
 import { readMap } from '../ui/geo/mapSpec';
 import { readFactor } from './rules';
 import { isBoundScope, readOwner, readScope } from './layers/layers';
@@ -735,8 +736,12 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   };
 }
 
-/** The question's `"calculator"` (true / false / a key set / { keys, also, constants }) as the card carries it — nothing when it is not written. */
-const calculatorOf = (d: Readonly<Record<string, unknown>>): object => (d.calculator === undefined || d.calculator === null ? {} : { calculator: d.calculator });
+/** The question's `"calculator"` (true / false / a key set / { keys, also, constants }) as the card carries it — or what its `"mode"` means — nothing when neither is written. */
+const calculatorOf = (d: Readonly<Record<string, unknown>>): object => {
+  const calculator = calcOfQuestion(d);
+  const mode = readQuestionMode(d.mode);
+  return { ...(calculator === undefined ? {} : { calculator }), ...(mode === undefined ? {} : { mode }) };
+};
 
 /**
  * 2026-11-03 — WARUM EINE FRAGE MIT GENERATOR KEINE KARTE GIBT (für den Autor: Do zrobienia, der Editor, die Vorschau

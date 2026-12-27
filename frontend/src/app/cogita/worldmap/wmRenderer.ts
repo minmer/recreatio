@@ -33,6 +33,8 @@ export class HeightAnimator {
     const e = this.h.get(id);
     return e === undefined ? 0 : now <= e.t0 ? e.from : now >= e.t0 + e.ms ? e.to : this.stack(this.ease((now - e.t0) / e.ms), e.from, e.to, e.disc, e.discs);
   }
+  /** 2026-12-27 — it has reached the height it is to have. */
+  settled(id: string, now: number): boolean { const e = this.h.get(id); return e === undefined || now >= e.t0 + e.ms; }
   /** New targets (in stagger order); returns how many started to move. */
   set(targets: Iterable<readonly [string, GrowTarget]>, now: number, motion: MotionKind): number {
     const changed: { id: string; from: number; t: GrowTarget }[] = [];

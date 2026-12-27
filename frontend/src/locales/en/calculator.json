@@ -25,6 +25,8 @@
     },
     "keysMissing": "„{question}\" is calculated with {keys}, but its calculator ({set}) has no such key.",
     "missingSet": "„{question}\" names the key set „{name}\", which this world does not have; it gets „school\".",
+    "modeSays": "„{question}\": \"mode\": \"{mode}\" and \"calculator\" say the opposite of each other — the button follows \"calculator\", the label the mode.",
+    "modeUnknown": "„{question}\": \"mode\": \"{mode}\" is not known, so no word stands beside the field. Known: {modes}.",
     "unknownKeys": "The key set „{name}\" names keys no calculator has: {keys}."
   },
   "foldKeys": "Hide keys",

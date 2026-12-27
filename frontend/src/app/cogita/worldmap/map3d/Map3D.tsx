@@ -184,6 +184,8 @@ export interface Map3DStoryHandle extends Map3DHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  /** 2026-12-27 — where she is on the ground now (world units): the camera goes to her, her story has no other sign. */
+  personAt(story: string): { readonly x: number; readonly y: number } | null;
   /** 2026-12-24 (GUARDIANS-ORDER §6) — where a guardian stands on the screen now (viewport px, the middle of his figure); null: not drawn. */
   guardianSpot(tower: string): { readonly x: number; readonly y: number } | null;
   camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
@@ -243,14 +245,14 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const guardSpots = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; on: boolean })[]>([]);
   const guardN = useRef(0);
   /** The guardians' frame reads a tower's top (as it is now, sunk when he gave way; he stands on the crown's apex) and the ground through these, made once. */
-  const guardAt = useRef<{ now: number; amp: number; tower: { -readonly [K in keyof GuardTop]: GuardTop[K] }; whole: boolean; M: CamMatrices | null; h: number }>({ now: 0, amp: 0, tower: { id: '', x: 0, y: 0, top: 0, r: 0 }, whole: true, M: null, h: 1 });
+  const guardAt = useRef<{ now: number; amp: number; tower: { -readonly [K in keyof GuardTop]: GuardTop[K] }; whole: boolean; M: CamMatrices | null; h: number }>({ now: 0, amp: 0, tower: { id: '', x: 0, y: 0, top: 0, r: 0, small: true }, whole: true, M: null, h: 1 });
   const guardPole = useRef<HandPole>({ x: 0, y: 0, base: 0, P: 1 });
   const guardTopFn = useRef((id: string) => {
     const m = model.current, q = guardAt.current, tw = m?.towers.get(id);
     if (m == null || tw === undefined) return null;
     const t = q.tower;
     t.id = id; t.x = tw.x; t.y = tw.y; t.top = groundAt(m, tw.x, tw.y, q.amp) + anim.current.heightAt(id, q.now) * (1 - (guards.current.sink.get(id) ?? 0)) + (tw.conquered ? 0.1 : Math.max(TOWER_CAP, GUARD_STAND * tw.r));
-    t.r = tw.r;
+    t.r = tw.r; t.small = tw.small === true || !anim.current.settled(id, q.now);
     return t;
   });
   /** 2026-12-26 — how much of a guardian shows (`guardLod`): by his tower's radius on the screen where he stands; off the picture nothing (no allocation: hundreds per frame). */
@@ -520,7 +522,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     /* Feedback 2026-12-19 (points 7 + 9): the hubs' gems turn and the story walkers walk at rest too — frames at a calm rate (the phone
        slower); nothing with reduced motion (they stand still then). */
     /* 2026-12-25: and only while their clock runs (the whole island in view: they stand — no frames). */
-    const walkers = !walk.current.still && inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined);
+    const walkers = !walk.current.still && inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined && w.points.length >= 4);
     const gems = false;
     const breathe = false;
     if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems && !anim.current.walking(performance.now()))) return;
@@ -834,7 +836,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
           let up = p.y;
           const r = tw.r * (tw.conquered ? PLAZA_R : 1);
           for (let i = 0; i < 8; i += 1) { const q = projectGround(M, v, tw.x + r * Math.cos((i * Math.PI) / 4), tw.y + r * Math.sin((i * Math.PI) / 4), top); if (q.w > 0) up = Math.min(up, q.y); }
-          if (tw.conquered) up = Math.min(up, projectGround(M, v, tw.x, tw.y, top + BANNER_POLE * tw.r * 1.1).y, p.y - BANNER_MIN_PX[tierRef.current] - 4) - (starred(tw) ? 8 : 0);
+          if (tw.conquered && tw.small !== true) up = Math.min(up, projectGround(M, v, tw.x, tw.y, top + BANNER_POLE * tw.r * 1.1).y, p.y - BANNER_MIN_PX[tierRef.current] - 4) - (starred(tw) ? 8 : 0);
           p = { ...p, y: up };
         }
       }
@@ -1098,6 +1100,10 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       };
     },
     /* 2026-12-23 (STORY, C.6) — the camera goes down to her, travels with her, a tap ends both. */
+    personAt: (story: string) => {
+      const sw = walkersShown(model.current?.input.walkers, tierRef.current).find((w) => w.id === story);
+      return sw === undefined ? null : walkerAt(sw, performance.now(), motionRef.current, walk.current);
+    },
     downTo: (story: string) => {
       const m = model.current, sw = m?.input.walkers?.find((w) => w.id === story);
       if (m === null || sw === undefined) return 0;

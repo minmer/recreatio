@@ -629,7 +629,14 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
       spokes: focused && o.station === true ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []
     }];
   });
+  /*
+    2026-12-27 (the owner: "remove the arcs at the centers or the start … the stories should be available by the person going through the
+    map") — NO SIGN OF A STORY STANDS ON THE GROUND: its person is its one sign (`wanderers`, `m3Walkers.walkersOf`: every story has one).
+    The station look draws no people: there its gates stay. A lesson's board stays too.
+  */
+  const byPerson = o.station !== true;
   const buildings: RegionBuilding[] = [...island.anchors.values()].flatMap((s) => {
+    if (byPerson && s.kind === 'story' && !lessonIds.has(s.id)) return [];
     const onHub = s.hub !== undefined;
     /* 2026-12-23 (owner): a laboratory stands like a tower — drawn at every level, as the towers; faded outside the focus. */
     const asTower = s.kind === 'lab' && !onHub;
@@ -657,11 +664,11 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   const drawnStarts = new Set(buildings.map((b) => b.id));
   const routes = allRoutes.map((rt) => (rt.id === today ? { ...rt, strong: true } : rt)).filter((rt) => rt.strong)
     /* Round 5: a route whose start has no symbol drawn here gets its own small flag (never a coloured line without a sign). */
-    .map((rt) => ({ ...rt, sign: !drawnStarts.has(rt.id) }));
+    .map((rt) => ({ ...rt, sign: !drawnStarts.has(rt.id) && !(byPerson && rt.kind === 'story') }));
   /* 2026-12-25 (owner) — where each story of the focus begins whose sign stands nowhere else here: the renderers draw its flag with the
      lock there while it is closed (a closed story is never only a small lock on the ground). */
   const signed = new Set([...drawnStarts, ...routes.filter((rt) => rt.sign).map((rt) => rt.id)]);
-  const startSigns = level === 0 || focusSet === null ? [] : everyRoute.flatMap((rt) => {
+  const startSigns = byPerson || level === 0 || focusSet === null ? [] : everyRoute.flatMap((rt) => {
     if (rt.kind !== 'story' || signed.has(rt.id) || rt.points.length < 2) return [];
     const first = layers?.stories.find((s) => s.id === rt.id)?.stations[0]?.tower;
     return first !== undefined && focusSet.has(first) ? [{ id: rt.id, x: rt.points[0]!, y: rt.points[1]!, colour: rt.colour }] : [];

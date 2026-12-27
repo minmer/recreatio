@@ -424,7 +424,18 @@ public static partial class Calendar
     /* -- Eine Ausnahme in der Reihe ----------------------------------------- */
 
     /// <param name="Restore">0079 — die Ausnahme aufheben: das Vorkommen steht wieder, wie die Reihe es sagt.</param>
-    public sealed record ExceptionRequest(string OriginalStart, bool? Cancelled, string? MovedTo, bool? Restore = null);
+    /// <param name="OffPaper">
+    /// 0163 — die abgesagte Messe fehlt auf dem gedruckten Bogen ganz (`true`) oder steht dort als abgesagt (`false`). Ohne `Cancelled`
+    /// geschickt ändern `OffPaper`, `OffPage` und `Reason` nur sich selbst; mit ihm zusammen gelten sie gleich beim Absagen.
+    /// </param>
+    /// <param name="OffPage">0163 — dasselbe für den Plan auf den Seiten.</param>
+    /// <param name="Reason">0163 — warum, ein Satz für alle; leer: kein Grund.</param>
+    public sealed record ExceptionRequest(
+        string OriginalStart, bool? Cancelled, string? MovedTo, bool? Restore = null,
+        bool? OffPaper = null, bool? OffPage = null, string? Reason = null);
+
+    /// <summary>0163 — wie <c>app.calendar_exception.reason</c>.</summary>
+    private const int ReasonMax = 300;
 
     /// <summary>
     /// Ein einzelnes Vorkommen absagen oder verschieben.
@@ -465,7 +476,17 @@ public static partial class Calendar
         var cancelled = body.Cancelled ?? false;
         var restore = body.Restore ?? false;
 
-        if (!cancelled && movedTo is null && !restore)
+        var shownOnly = (body.OffPaper is not null || body.OffPage is not null || body.Reason is not null)
+            && !cancelled && movedTo is null && !restore;
+
+        var reason = body.Reason?.Trim();
+        if (reason is { Length: > ReasonMax })
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Powód może mieć najwyżej {ReasonMax} znaków.");
+            return;
+        }
+
+        if (!cancelled && movedTo is null && !restore && !shownOnly)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest,
                 "Wyjątek bez treści: albo odwołanie, albo przeniesienie.");
@@ -505,6 +526,36 @@ public static partial class Calendar
         }
 
         /*
+         * 0163 — NUR, WO UND WIE ES DASTEHT: ob Bogen und Seite die abgesagte
+         * Messe nennen, und warum sie ausfällt. Nur an einer abgesagten — eine
+         * Messe, die stattfindet, fällt nie vom Plan. Was nicht genannt ist, bleibt.
+         */
+        if (shownOnly)
+        {
+            await using var shown = new SqlCommand("""
+                UPDATE app.calendar_exception
+                   SET off_paper = COALESCE(@paper, off_paper),
+                       off_page  = COALESCE(@page, off_page),
+                       reason    = CASE WHEN @reason IS NULL THEN reason ELSE NULLIF(@reason, N'') END
+                 WHERE item_id = @item AND original_start = @at AND cancelled = 1;
+                """, connection);
+            shown.Parameters.AddWithValue("@item", id);
+            shown.Parameters.AddWithValue("@at", original);
+            shown.Parameters.Add("@paper", System.Data.SqlDbType.Bit).Value = (object?)body.OffPaper ?? DBNull.Value;
+            shown.Parameters.Add("@page", System.Data.SqlDbType.Bit).Value = (object?)body.OffPage ?? DBNull.Value;
+            shown.Parameters.Add("@reason", System.Data.SqlDbType.NVarChar, ReasonMax).Value = (object?)reason ?? DBNull.Value;
+
+            if (await shown.ExecuteNonQueryAsync(ctx.RequestAborted) == 0)
+            {
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ten termin nie jest odwołany.");
+                return;
+            }
+
+            await ctx.Response.WriteAsJsonAsync(new { itemId = Ids.ToText(id), originalStart = original, cancelled = true });
+            return;
+        }
+
+        /*
          * 0079 — EINE MESSE MIT INTENTIONEN WIRD NICHT STILL ABGESAGT. Die
          * Intentionen hingen sonst an einem Vorkommen, das der Plan nicht mehr
          * zeigt — angenommen, und nirgends gelesen. Erst verlegen (`Mass`),
@@ -537,19 +588,23 @@ public static partial class Calendar
          */
         await using var upsert = new SqlCommand("""
             UPDATE app.calendar_exception
-               SET cancelled = @cancelled, moved_to = @moved
+               SET cancelled = @cancelled, moved_to = @moved, off_paper = @paper, off_page = @page, reason = @reason
              WHERE item_id = @item AND original_start = @at;
 
             IF @@ROWCOUNT = 0
                 INSERT INTO app.calendar_exception
-                    (item_id, original_start, cancelled, moved_to, created_at)
-                VALUES (@item, @at, @cancelled, @moved, @now);
+                    (item_id, original_start, cancelled, moved_to, off_paper, off_page, reason, created_at)
+                VALUES (@item, @at, @cancelled, @moved, @paper, @page, @reason, @now);
             """, connection);
 
         upsert.Parameters.AddWithValue("@item", id);
         upsert.Parameters.AddWithValue("@at", original);
         upsert.Parameters.AddWithValue("@cancelled", cancelled);
         upsert.Parameters.AddWithValue("@moved", (object?)movedTo ?? DBNull.Value);
+        upsert.Parameters.AddWithValue("@paper", cancelled && body.OffPaper == true);
+        upsert.Parameters.AddWithValue("@page", cancelled && body.OffPage == true);
+        upsert.Parameters.Add("@reason", System.Data.SqlDbType.NVarChar, ReasonMax).Value =
+            cancelled && !string.IsNullOrEmpty(reason) ? reason : DBNull.Value;
         upsert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
 
         await upsert.ExecuteNonQueryAsync(ctx.RequestAborted);

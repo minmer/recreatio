@@ -212,6 +212,8 @@
     }
   },
   "repeat": {
+    "count": { "one": "{count} pytanie", "few": "{count} pytania", "many": "{count} pytań", "other": "{count} pytania" },
+    "countOf": { "one": "{n} z {count} pytania, najpierw najpilniejsze", "few": "{n} z {count} pytań, najpierw najpilniejsze", "many": "{n} z {count} pytań, najpierw najpilniejsze", "other": "{n} z {count} pytania, najpierw najpilniejsze" },
     "row": {
       "one": "Powtórz na arenie · {count} pytanie",
       "few": "Powtórz na arenie · {count} pytania",

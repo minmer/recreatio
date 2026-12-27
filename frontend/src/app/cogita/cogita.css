@@ -803,6 +803,9 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-answer-actions { display: flex; justify-content: center; }
 /* „Sprawdź” und „Dalej” gleich breit — der eine steht genau dort, wo der andere stand. */
 .cg-face .cg-answer .wk-btn { min-width: 7.5rem; justify-content: center; }
+/* 2026-12-27 — estimate / in your head / with the calculator: quiet words beside the answer, no button. */
+.cg-mode { flex: none; padding: 0 var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); color: var(--wk-ink-2); font-size: var(--wk-text-xs); line-height: 1.7; white-space: nowrap; }
+.cg-mode-line { margin: 0; text-align: center; }
 .cg-precision { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .cg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 

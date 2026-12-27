@@ -71,6 +71,7 @@ import { WINDOW_DAYS, keyOf, todayKey } from './officeDays';
 import { NewCalendar, ServiceForm } from './ServiceForm';
 import { MassEntry } from './IntentionEntry';
 import { Plan } from './MassPlan';
+import { CancelDialog } from './CancelDialog';
 import { Appointments } from './MassTerms';
 import { PrintSheet } from './PrintSheet';
 import { Marker } from '../ui/useMarker';
@@ -120,6 +121,8 @@ export function MassOffice({ who, trail = [], heading = false }: {
 
   /* Der Termin-Dialog des Kalenders, wenn eine Messe geändert wird. */
   const [editing, setEditing] = useState<CalEvent | null>(null);
+  /* 0163 — die Messe, die abgesagt wird, oder an der sich ändert, was die Leute davon erfahren. */
+  const [cancelling, setCancelling] = useState<OfficeMass | null>(null);
   /* 2026-10-29 — „Import i eksport (JSON)" offen. */
   const [json, setJson] = useState(false);
   const [allCalendars, setAllCalendars] = useState<readonly CalendarRow[]>([]);
@@ -239,12 +242,16 @@ export function MassOffice({ who, trail = [], heading = false }: {
       return;
     }
 
+    /* 0163 — mit Grund und der Wahl, wo es steht; ein älterer Dienst kennt beides nicht, dann bleibt die schlichte Frage. */
+    if (one.offPage !== undefined) { setCancelling(one); return; }
+
     if (!(await askText(t('masses.office.cancelAsk', { what, when })))) return;
     void act(t('masses.office.cancelling'), async () => {
       await setOccurrence(one.itemId, one.occurrenceAt, { cancelled: true });
       setDone(t('masses.office.cancelled', { what, when }));
     });
   };
+
 
   const calendar = (calendars ?? []).find((c) => c.calendarId === chosen);
   const mass = masses[at];
@@ -399,6 +406,7 @@ export function MassOffice({ who, trail = [], heading = false }: {
           onIntentions={toIntentions}
           onEdit={(one) => void edit(one)}
           onToggle={toggleOne}
+          onShown={setCancelling}
         />
       )}
 
@@ -413,7 +421,7 @@ export function MassOffice({ who, trail = [], heading = false }: {
       */}
       {tab === 'terms' && calendar !== undefined && <Appointments calendar={calendar} from={shownDay} />}
 
-      {tab === 'print' && calendar !== undefined && <PrintSheet calendarId={calendar.calendarId} />}
+      {tab === 'print' && calendar !== undefined && <PrintSheet key={calendar.calendarId} calendarId={calendar.calendarId} onChanged={() => void load()} />}
 
       {editing !== null && me != null && (
         <EventDialog
@@ -421,6 +429,14 @@ export function MassOffice({ who, trail = [], heading = false }: {
           target={{ at: 'event', event: editing }}
           onClose={() => setEditing(null)}
           onSaved={() => { setDone(t('masses.office.saved')); void load(); }}
+        />
+      )}
+
+      {cancelling !== null && (
+        <CancelDialog
+          mass={cancelling}
+          onClose={() => setCancelling(null)}
+          onSaved={(said) => { setCancelling(null); setError(null); setDone(said); void load(); }}
         />
       )}
 

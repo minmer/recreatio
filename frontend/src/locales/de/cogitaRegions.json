@@ -420,7 +420,7 @@
     "way": "Zeig mir den Weg zu {name}"
   },
   "home": {
-    "learn": "Lernen",
+    "review": "Wiederholung", "learn": "Lernen",
     "repeat": "Wiederholen",
     "listen": "Hören",
     "again": "Noch einmal hören",

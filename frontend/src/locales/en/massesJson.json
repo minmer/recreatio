@@ -135,6 +135,7 @@
     "wholeCancelled": "{where}: the whole Mass is cancelled (not just this day) — restore it in the calendar.",
     "massCancelled": "{where}: the Mass is cancelled — intentions for it skipped (restore it: \"cancelled\": false).",
     "notCancelling": "{where}: not cancelling — the Mass has accepted intentions; move them to another Mass first.",
+    "shownNotCancelled": "{where}: this day is not cancelled, so its reason and its display are skipped.",
     "priestTaken": "{where}: {name} already has a single intention at this Mass — {text} without a celebrant.",
     "priestTakenChange": "{where}: {name} already has a single intention at this Mass — {text} without changing the celebrant.",
     "concelebration": "{where}: {count} single intentions — {count} priests needed (concelebration).",
@@ -163,7 +164,13 @@
       "noOffering": "no offering",
       "noCelebrant": "no celebrant",
       "reordered": "new reading order",
-      "cancelled": "cancelled (this day only)"
+      "cancelled": "cancelled (this day only)",
+      "reason": "reason: {text}",
+      "noReason": "without a reason",
+      "offPage": "not on the website",
+      "onPage": "on the website as cancelled",
+      "offPaper": "not on the print",
+      "onPaper": "on the print as cancelled"
     },
     "lineCalendar": "Calendar: {name}.",
     "lineCalendarMore": "Calendar: {name} (and {more} others).",
@@ -221,6 +228,9 @@
       "free": "true — “free”: a Mass without an intention; the import adds nothing (warns when the calendar does have an intention)",
       "collective": "true — collective Mass: all its intentions without their own \"kind\" are collective (one priest celebrates them together)",
       "cancelled": "true — cancel this Mass on this day only (the series stays; not when it has accepted intentions); false — restore a cancelled one",
+      "reason": "why this day is cancelled, one sentence for everybody (website and printed sheet), at most {max} characters; \"\" — no reason. Only for a cancelled day",
+      "offPage": "true — do not mention this cancelled day on the website at all; false or missing — the website says that it is cancelled. Only for a cancelled day",
+      "offPaper": "true — leave this cancelled Mass off the printed sheet entirely; false or missing — the sheet says that it is cancelled. Only for a cancelled day",
       "celebrants": "who celebrates this one Mass — people as in \"masses\"; missing — unchanged (as in the series)",
       "intentions": "intentions of this Mass in reading order — text (\"For the late John Smith\") or an object (below); at most {max}; two single intentions in one Mass mean two priests"
     },
@@ -274,6 +284,7 @@
     "addedPartly": "intention “{text}” added, but without status, celebrant or offering",
     "peopleNotSaved": "people not saved",
     "notCancelled": "not cancelled",
+    "shownNotSaved": "the reason and the display were not saved",
     "summary": "Saved: Masses and devotions {masses}, new intentions {intentions}, changed intentions {changes}, changed days {days}."
   }
 }

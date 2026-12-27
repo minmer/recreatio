@@ -171,7 +171,7 @@ export function NumberBody({ bench, tool, ask, view, onSet }: { readonly bench: 
   const field = {
     key: askFieldKey(tool, ask), name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
     submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) done(v); },
-    submitLabel: t('bench.ask.set')
+    submitLabel: t('bench.ask.set'), slot: true
   };
   const calc = useCalcField(field);
   /* the calculator open while a number is asked: the asked number is its answer slot — when the ask comes, and when it opens */

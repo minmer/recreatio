@@ -1423,3 +1423,14 @@ As lines `ws:l` (a counted try) and `ws:e` (what happened in a try) in the learn
 
 ### WB-AGAIN-1 — a task again
 From the task panel, the sign of a finished task, or the free workshop: an empty bench stored apart (`~bench:~again`), with the right results of the tasks it builds on (`worksheet/bench/priorWork.ts`: the learner's own marks; a scene as it stood when the task opened, else the author's solution). It never begins on a bench where the task already holds; what could not be laid ready is named. The shared bench stays exactly as it was. A repeat counts when it begins 24 hours after the last counted try; before that it is practice, and says so. Checks: `app-lab-levels-check`, step 11 of `app-screen-check`.
+
+### WB-CALC-23 — One field, one strip per question (2026-12-27, the owner)
+Replaces, outside the workbench, the answer slot above the strip and "one strip per session" of WORKBENCH-ORDER §10.4 and §10.6: the calculator's keys write
+into the question's own field at its caret, and a new question starts with an empty strip; a laboratory keeps one strip for all its tasks.
+The bench still asks for its slot (`CalcFieldReg.slot`, `AskRow`). On the world's question screen the calculator stands in the arena's place
+(documentation/world-map/ARENA.md §1). Why: tested on a phone, two fields with two "Check" and two keyboards stood on one screen, and the
+calculation of the question before looked like a part of the new one.
+
+### WB-CALC-24 — "mode" on a question that asks for a number (2026-12-27, the owner)
+`"estimate"`, `"mental"` or `"calculator"`: a quiet word beside the field. Written `"calculator"` decides whether there is one; where it is not written, the
+mode does (`calcOfQuestion`). The import check warns when the two say the opposite of each other.

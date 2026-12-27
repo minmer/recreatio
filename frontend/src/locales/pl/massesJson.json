@@ -135,6 +135,7 @@
     "wholeCancelled": "{where}: odwołana jest cała msza (nie tylko ten dzień) — przywróć ją w kalendarzu.",
     "massCancelled": "{where}: msza jest odwołana — intencje do niej pominięte (przywróć ją: \"cancelled\": false).",
     "notCancelling": "{where}: nie odwołuję — msza ma przyjęte intencje; przenieś je najpierw na inną mszę.",
+    "shownNotCancelled": "{where}: ten dzień nie jest odwołany, więc pomijam powód i widoczność.",
     "priestTaken": "{where}: {name} ma już pojedynczą intencję przy tej mszy — {text} bez odprawiającego.",
     "priestTakenChange": "{where}: {name} ma już pojedynczą intencję przy tej mszy — {text} bez zmiany odprawiającego.",
     "concelebration": "{where}: {count} intencje pojedyncze — potrzeba {count} kapłanów (koncelebra).",
@@ -163,7 +164,13 @@
       "noOffering": "bez ofiary",
       "noCelebrant": "bez odprawiającego",
       "reordered": "nowa kolejność czytania",
-      "cancelled": "odwołana (tylko ten dzień)"
+      "cancelled": "odwołana (tylko ten dzień)",
+      "reason": "powód: {text}",
+      "noReason": "bez powodu",
+      "offPage": "pominięta na stronie internetowej",
+      "onPage": "na stronie internetowej jako odwołana",
+      "offPaper": "pominięta na wydruku",
+      "onPaper": "na wydruku jako odwołana"
     },
     "lineCalendar": "Kalendarz: {name}.",
     "lineCalendarMore": "Kalendarz: {name} (i {more} inne).",
@@ -221,6 +228,9 @@
       "free": "true — „wolna”: msza bez intencji; import nic nie dopisuje (ostrzega, gdy w kalendarzu jednak ma intencję)",
       "collective": "true — msza zbiorowa: wszystkie jej intencje bez własnego \"kind\" są zbiorowe (jeden kapłan odprawia je razem)",
       "cancelled": "true — odwołaj tę mszę tylko w tym dniu (seria zostaje; nie, gdy ma przyjęte intencje); false — przywróć odwołaną",
+      "reason": "dlaczego ten dzień jest odwołany, jedno zdanie dla wszystkich (strona internetowa i drukowany arkusz), najwyżej {max} znaków; \"\" — bez powodu. Tylko dla odwołanego dnia",
+      "offPage": "true — nie wspominaj o tym odwołanym dniu na stronie internetowej; false albo brak — strona podaje, że jest odwołany. Tylko dla odwołanego dnia",
+      "offPaper": "true — pomiń tę odwołaną mszę całkiem na drukowanym arkuszu; false albo brak — arkusz podaje, że jest odwołana. Tylko dla odwołanego dnia",
       "celebrants": "kto odprawia tę jedną mszę — osoby jak w \"masses\"; brak — bez zmian (jak w serii)",
       "intentions": "intencje tej mszy w kolejności czytania — tekst (\"Za śp. Jana Kowalskiego\") albo obiekt (niżej); najwyżej {max}; dwie pojedyncze w jednej mszy to dwóch kapłanów"
     },
@@ -274,6 +284,7 @@
     "addedPartly": "intencja „{text}” dodana, ale bez stanu, odprawiającego albo ofiary",
     "peopleNotSaved": "osoby nie zapisane",
     "notCancelled": "nie odwołano",
+    "shownNotSaved": "nie zapisano powodu i widoczności",
     "summary": "Zapisano: msze i nabożeństwa {masses}, nowe intencje {intentions}, zmiany intencji {changes}, zmiany dni {days}."
   }
 }

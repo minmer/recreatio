@@ -46,6 +46,8 @@ export interface StageHandle {
    * the camera down to her, one leg with her to a scene's tower (its ms), a tap ends what moves, where she stands, the camera now.
    */
   downTo(story: string): number;
+  /** 2026-12-27 — where a story's person is on the ground now (3D; the simple map: null, she stands at her first tower). */
+  personAt(story: string): { readonly x: number; readonly y: number } | null;
   lead(story: string | null, to: string | null): number;
   skip(): void;
   /** 2026-12-24 (GUARDIANS-ORDER §4) — a tap ends the guardians' moments (gathering, the light on the paths, giving way) at their end. */
@@ -246,6 +248,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     },
     spot: (kind, id) => (readyRef.current ? m3.current?.spot(kind, id) ?? null : pillars.current?.spot(kind, id) ?? null),
     /* 2026-12-23 (STORY) — on the 3D map she leads; on the simple map the camera glides to the scene's tower (no person there). */
+    personAt: (story) => (readyRef.current ? m3.current?.personAt(story) ?? null : null),
     downTo: (story) => (readyRef.current ? m3.current?.downTo(story) ?? 0 : 0),
     lead: (story, to) => {
       if (readyRef.current && m3.current !== null) return m3.current.lead(story, to);

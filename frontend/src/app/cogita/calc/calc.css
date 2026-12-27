@@ -38,7 +38,10 @@ html[data-calc-open] { scroll-padding-bottom: var(--calc-dock-h, 0); }
 html[data-calc-open] .cg-answer > .cg-answer-actions { bottom: var(--calc-dock-h, 0); }
 html[data-calc-open] .cg-answer .cg-next { bottom: calc(var(--calc-dock-h, 0px) + var(--wk-space-2)); }
 
-/* the answer slot: the question's field directly above the strip */
+/* 2026-12-27 — the answer field on the card while the calculator's keys write into it: it keeps its ring although a key was tapped */
+input[data-calc-cursor] { border-color: var(--wk-accent); box-shadow: 0 0 0 2px var(--wk-ring); outline: none; }
+
+/* the answer slot of a value asked on the bench: its field directly above the strip */
 .calc-answer-row {
   display: flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3);
   border-bottom: 1px solid var(--wk-line); min-height: var(--wk-control-h); flex: 0 0 auto;
@@ -169,23 +172,38 @@ html[data-calc-open] .cg-answer .cg-next { bottom: calc(var(--calc-dock-h, 0px) 
 
 /* a wide screen: the keys beside the paper, inside the dock (the dock itself still rises from below); room for two rows of functions */
 @media (min-width: 48rem) {
-  .calc-dock:not(.is-folded) { --calc-fn-rows: 2; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(50dvh, 26rem); }
-  .calc-dock:not(.is-folded) .calc-answer-row { grid-column: 1 / -1; }
-  .calc-dock:not(.is-folded) .calc-paper { grid-column: 1; grid-row: 2; }
-  .calc-dock:not(.is-folded) .calc-tools { grid-column: 1; grid-row: 3; }
-  .calc-dock:not(.is-folded) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
-  .calc-dock .calc-key { min-height: 2.5rem; }
+  .calc-dock:not(.is-folded, .is-column) { --calc-fn-rows: 2; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(50dvh, 26rem); }
+  .calc-dock:not(.is-folded, .is-column) .calc-answer-row { grid-column: 1 / -1; }
+  .calc-dock:not(.is-folded, .is-column) .calc-paper { grid-column: 1; grid-row: 2; }
+  .calc-dock:not(.is-folded, .is-column) .calc-tools { grid-column: 1; grid-row: 3; }
+  .calc-dock:not(.is-folded, .is-column) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
+  .calc-dock:not(.is-column) .calc-key { min-height: 2.5rem; }
 }
 
 /* a phone held across (or any low window): the keys in two long rows beside the paper, nothing below the half of the screen */
 @media (min-width: 40rem) and (max-height: 30rem) {
-  .calc-dock:not(.is-folded) { --calc-fn-rows: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .calc-dock:not(.is-folded) .calc-answer-row { grid-column: 1 / -1; }
-  .calc-dock:not(.is-folded) .calc-paper { grid-column: 1; grid-row: 2; min-height: 0; }
-  .calc-dock:not(.is-folded) .calc-tools { grid-column: 1; grid-row: 3; }
-  .calc-dock:not(.is-folded) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
-  .calc-pad { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-  .calc-dock .calc-key { min-height: 2.25rem; min-width: 0; font-size: var(--wk-text-md); }
+  .calc-dock:not(.is-folded, .is-column) { --calc-fn-rows: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .calc-dock:not(.is-folded, .is-column) .calc-answer-row { grid-column: 1 / -1; }
+  .calc-dock:not(.is-folded, .is-column) .calc-paper { grid-column: 1; grid-row: 2; min-height: 0; }
+  .calc-dock:not(.is-folded, .is-column) .calc-tools { grid-column: 1; grid-row: 3; }
+  .calc-dock:not(.is-folded, .is-column) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
+  .calc-dock:not(.is-column) .calc-pad { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .calc-dock:not(.is-column) .calc-key { min-height: 2.25rem; min-width: 0; font-size: var(--wk-text-md); }
+}
+
+/* 2026-12-27 — IN THE PLACE OF A SCENE (the arena; `CalcDockSlot column`): one under another whatever the window — the paper takes what
+   is free, five columns of keys in a finger's size (44 px; a low window makes them lower, never fewer) */
+.calc-dock.is-column {
+  --calc-key-h: clamp(2.25rem, 5.4dvh, 2.75rem);
+  position: relative; width: 100%; margin: 0; max-height: 100%; min-height: 0; border-radius: var(--wk-radius-lg); border: 1px solid var(--wk-line); box-shadow: var(--wk-shadow-pop); padding-bottom: 0;
+}
+.calc-dock.is-column .calc-paper { min-height: 3.5rem; }
+.calc-dock.is-column .calc-key { min-height: var(--calc-key-h); min-width: 0; padding-block: 0; }
+.calc-dock.is-column .calc-tool { min-height: 2.25rem; min-width: 2.75rem; justify-content: center; }
+.calc-dock.is-column .calc-tools { padding-block: calc(var(--wk-space-1) / 2); }
+@media (max-height: 34rem) and (min-aspect-ratio: 1/1) {
+  .calc-dock.is-column { --calc-key-h: clamp(2rem, 10.5dvh, 2.75rem); }
+  .calc-dock.is-column .calc-paper { min-height: 2.75rem; padding-block: 0; }
 }
 
 /* the slot of the stage */

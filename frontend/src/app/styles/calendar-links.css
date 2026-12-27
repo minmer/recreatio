@@ -207,4 +207,6 @@
 .wk-mo-plan-row { align-items: center; }
 .wk-mo-plan-main { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; flex: 1 1 20rem; min-width: 0; }
 .wk-mo-plan-row.is-cancelled .wk-mo-plan-main > strong { text-decoration: line-through; color: var(--wk-muted); }
+.wk-mo-off { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; border: 0; justify-items: start; }
+.wk-mo-off > legend { padding: 0; margin-bottom: var(--wk-space-2); }
 .wk-tag-warn { border-color: var(--wk-danger); color: var(--wk-danger); background: transparent; }

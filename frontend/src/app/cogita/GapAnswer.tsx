@@ -18,6 +18,7 @@ import { TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
 import type { GapSlot } from './cardBasics';
 import { useCalcField } from './calc/calcHost';
+import { calcTakesFocus } from './calc/calcHub';
 import type { CalcLang } from './calc/calcModel';
 import { gapAsksNumber } from './calc/calcRule';
 
@@ -149,7 +150,7 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
 
   useEffect(() => {
     if (!autoFocus || locked) return undefined;
-    const timer = window.setTimeout(() => root.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true }), 40);
+    const timer = window.setTimeout(() => calcTakesFocus() || root.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true }), 40);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

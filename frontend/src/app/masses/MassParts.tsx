@@ -160,7 +160,7 @@ export function Times({ masses, ctx }: { masses: readonly PublicMass[]; ctx: Ctx
       {masses.map((m, i) => (
         <span key={massKey(m)}>
           {i > 0 && <span className="wk-mass-sep"> · </span>}
-          <span className={`wk-mass-t${timeClass(m, ctx)}`} title={m.title ?? undefined}>{hour(m.startsAt)}</span>
+          <span className={`wk-mass-t${timeClass(m, ctx)}`} title={(m.reason ?? '') !== '' ? m.reason! : m.title ?? undefined}>{hour(m.startsAt)}</span>
         </span>
       ))}
     </>
@@ -223,6 +223,9 @@ export function Row({ ctx, mass }: { ctx: Ctx; mass: PublicMass }) {
   const when = isNext ? soon(mass, ctx.now) : null;
   const past = !cancelled && !isAhead(mass, ctx.now);
 
+  /* 0163 — warum sie ausfällt, wenn die Kanzlei es sagt: wer wie jeden Freitag um sieben kommen will, liest es hier. */
+  const reason = cancelled && (mass.reason ?? '').trim() !== '' ? <span className="wk-mass-reason">{mass.reason}</span> : null;
+
   const cls = ['wk-mass-row',
     confession && 'is-confession', devotion && 'is-devotion', cancelled && 'is-cancelled', isNext && 'is-next', past && 'is-past']
     .filter(Boolean).join(' ');
@@ -244,6 +247,7 @@ export function Row({ ctx, mass }: { ctx: Ctx; mass: PublicMass }) {
             {when !== null && !cancelled && <span className="wk-mass-soon">{when}</span>}
             {cancelled && <span className="wk-mass-off">{confession ? t('masses.row.cancelledConfession') : t('masses.row.cancelledDevotion')}</span>}
             {ctx.place && <span className="wk-mass-where">{mass.calendarTitle}</span>}
+            {reason}
           </span>
         ) : (
           <>
@@ -254,6 +258,7 @@ export function Row({ ctx, mass }: { ctx: Ctx; mass: PublicMass }) {
                 {cancelled && <span className="wk-mass-off">{t('masses.row.cancelledMass')}</span>}
               </span>
             )}
+            {reason}
             <PublicValues mass={mass} />
             {ctx.place && <span className="wk-mass-where">{mass.calendarTitle}</span>}
             {!cancelled && ctx.shown.intentions === 'all' && <Intentions mass={mass} />}

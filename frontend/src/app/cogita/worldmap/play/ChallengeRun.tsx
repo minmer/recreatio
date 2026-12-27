@@ -143,7 +143,7 @@ function keepMode(m: ChallengeMode): void {
   try { globalThis.localStorage?.setItem(KEPT_MODE, m); } catch { /* no storage: nothing kept */ }
 }
 
-/** The choice for this run, or null when there is nothing to choose (at most GROUP_MAX standing in one sector). */
+/** The choice for this run, or null when there is nothing to choose (at most GROUP_MAX standing in one sector; a repetition: never). */
 export function choiceOf(t: T, nameOf: (id: string) => string, s: ChallengeState): ChoiceOffer | null {
   if (s.done) return null;
   const count = standingIn(s);

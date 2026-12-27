@@ -627,6 +627,14 @@ const segDist = (pts, x, y) => {
   check('frame: on his won tower he stands in the middle of the knowledge circle, as the others in the middle of theirs', F.poses[idx('side')].x === 0 && F.poses[idx('side')].y === 0 && F.poses[idx('mid')].y === 0 && F.poses[idx('mid')].x === 300);
   F.frame(g, 1000, 'full', top, () => 0, (p) => (p.x < 100 ? 1 : p.x < 400 ? 2 : 0));
   check('frame: a dot, a figure, nothing — who is nothing costs nothing, who is a dot leaves the banner to his tower', F.n === 2 && F.nFigures === 1 && F.lods[idx('side')] === 1 && F.lods[idx('mid')] === 2 && idx('base') === -1 && !F.carries('side') && F.bannerAt('side', 40, { x: 0, y: 0, base: 0, P: 0 }) === null);
+  /* 2026-12-27 (the owner): only on a tower standing at its full height — who has come down to what is chosen is seen all the same. */
+  const low = (id) => (top(id) === null ? null : { ...top(id), small: id !== 'mid' });
+  F.frame(g, 1000, 'full', low, () => 0);
+  check('frame: nobody stands on a tower that is not at its full height, and it leaves no banner in a hand', F.n === 1 && idx('mid') === 0 && !F.carries('side'));
+  const gg = G.guardiansOf({ guardians: marks.map((q) => (q.tower === 'base' ? { ...q, state: 'gathered' } : q)), gather: { x: 300, y: 0, members: ['base'], since: 0 } }, (id) => at[id] ?? null, [], () => 40);
+  F.input(gg, 2000, 'full'); F.skip(3000); F.frame(gg, 3000, 'full', low, () => 0);
+  check('… who has come down to what is chosen stands there though his tower is small', F.n === 2 && idx('base') >= 0 && !F.poses[idx('base')].onTop && idx('side') === -1);
+  F.input(g, 4000, 'full'); F.skip(5000); F.frame(g, 5000, 'full', top, () => 0);
   check('at rest: standing guardians need no frames', F.until(g, 'full') === 0);
 }
 

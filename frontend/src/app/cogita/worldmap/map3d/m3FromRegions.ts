@@ -435,7 +435,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     towers.push({
       id: p.id, x: p.x, y: p.y, r: p.r * o.pillarWidth, label: layer.towerLabel?.(p.id) ?? p.label, height,
       discs: !low && f >= 0.999 ? nD : 0, discH: DISC_H * hs, colour: dim ? grey(lit, pal.floor) : lit, wash: satMix,
-      conquered: p.conquered, levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
+      conquered: p.conquered, ...(low ? { small: true as const } : {}), levels: p.levels, level: p.level, share, band: oklch(0.7, 0.17, scoreHue(share)),
       perfect: p.perfect, due: p.due ? DUE_STEP[dueLevel(p.dueShare)] : null, dim,
       /* 2026-12-25 (the conquered look): how well it is held — its banner's colour (`m3Banner.ts`). */
       ...(p.conquered ? { held: layer.held?.get(p.id) ?? heldOfPlace(p), ...(layer.circles?.has(p.id) === true ? { circle: knowTurns(layer.circles.get(p.id)!) } : {}), ...(layer.circles !== undefined && starOf(p) === 'open' ? { starOpen: true as const } : {}) } : {}),

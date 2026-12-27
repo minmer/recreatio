@@ -137,6 +137,7 @@ export async function loadMassesState(input: {
       itemId: m.itemId, calendarId: m.calendarId, kind: m.kind, occurrenceAt: m.occurrenceAt,
       date: dayOfDate(at), time: timeOfDate(at), addressDate: dayOfDate(new Date(m.occurrenceAt)),
       status: m.status, skipped: m.skipped === true, moved: m.moved === true,
+      offPaper: m.offPaper === true, offPage: m.offPage === true, reason: m.reason ?? '',
       people: pinnedOf(m.people),
       intentions: await Promise.all(m.intentions.map((i) => openIntention(me, i, unreadable)))
     });
@@ -418,7 +419,9 @@ export async function runMassesImport(input: {
     if (people !== null && await step(r, t('massesJson.run.peopleNotSaved'), () => setPeople(r.itemId, people, r.occurrenceAt))) done.days++;
   }
   for (const r of ready) {
-    if (r.s.cancel && await step(r, t('massesJson.run.notCancelled'), () => setOccurrence(r.itemId, r.occurrenceAt, { cancelled: true }))) done.days++;
+    if (r.s.cancel && await step(r, t('massesJson.run.notCancelled'), () => setOccurrence(r.itemId, r.occurrenceAt, { cancelled: true, ...(r.s.shown ?? {}) }))) done.days++;
+    const shown = r.s.shown;
+    if (!r.s.cancel && shown !== null && await step(r, t('massesJson.run.shownNotSaved'), () => setOccurrence(r.itemId, r.occurrenceAt, shown))) done.days++;
   }
 
   return {

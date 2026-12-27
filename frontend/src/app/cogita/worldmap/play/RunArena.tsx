@@ -9,6 +9,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 
 import { useMotion } from '../../../ui/motion';
 import { softEdges } from '../../../ui/softEdges';
+import { CalcDockSlot } from '../../calc/calcHost';
 import { hueOf } from '../map3d/m3Guardians';
 import { hubShape } from '../regions/hubShape';
 import { weakMotion } from '../regions/mapFeel';
@@ -48,6 +49,7 @@ export function RunArena(p: Omit<Parameters<typeof WorldRun>[0], 'onTell' | 'pla
             <Arena className="mo-fade" scope="tower" guardians={[guard]} asking={p.place} moment={moment} won={all === 0 ? 0 : (guard.taken ?? 0) / all} dark={dark} motion={motion} weak={weakMotion()} />
           </Suspense>
         )}
+        <CalcDockSlot column />
       </div>
       <div ref={softEdges} className="rg-run rg-duel-card wk-edges"><div className="cg-ch-frame"><WorldRun {...run} placed onTell={tell} /></div></div>
     </section>

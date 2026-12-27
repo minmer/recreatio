@@ -38,7 +38,7 @@ import { t } from '../core/i18n';
 import { describe, keyLines, pretty, textNode, type JsonNode } from '../core/jsonTree';
 import type { Duty, RepeatKind } from '../calendar/calendar';
 import { dutyOf } from '../calendar/eventWords';
-import { CONFESSION, DEVOTION, INTENTION_STATUS_LABEL, KIND_LABEL, MASS, SERVICE_LABEL, type IntentionKind } from './mass';
+import { CONFESSION, DEVOTION, INTENTION_STATUS_LABEL, KIND_LABEL, MASS, REASON_MAX, SERVICE_LABEL, type IntentionKind } from './mass';
 import { isObject } from '../core/jsonKit';
 
 const MASSES_FORMAT = 'recreatio/masses';
@@ -241,6 +241,10 @@ export interface OccurrenceNow {
   /** Nur dieser Tag abgesagt (zurückholbar). */
   readonly skipped: boolean;
   readonly moved: boolean;
+  /** 0163 — abgesagt: nicht auf dem gedruckten Bogen, nicht im Plan auf den Seiten; und warum. */
+  readonly offPaper?: boolean;
+  readonly offPage?: boolean;
+  readonly reason?: string;
   readonly people: readonly PinnedNow[];
   readonly intentions: readonly IntentionNow[];
 }
@@ -287,8 +291,8 @@ export const MASS_KEYS: Readonly<Record<string, string>> = described('mass',
   }));
 
 export const OCCURRENCE_KEYS: Readonly<Record<string, string>> = described('occurrence',
-  ['date', 'time', 'mass', 'calendar', 'free', 'collective', 'cancelled', 'celebrants', 'intentions'],
-  () => ({ intentions: { max: MAX_INTENTIONS } }));
+  ['date', 'time', 'mass', 'calendar', 'free', 'collective', 'cancelled', 'reason', 'offPage', 'offPaper', 'celebrants', 'intentions'],
+  () => ({ reason: { max: REASON_MAX }, intentions: { max: MAX_INTENTIONS } }));
 
 export const INTENTION_KEYS: Readonly<Record<string, string>> = described('intention',
   ['id', 'text', 'kind', 'status', 'giver', 'offering', 'celebrant'],
@@ -463,6 +467,13 @@ interface MassDoc {
   readonly changeFrom: string | undefined;
 }
 
+/** 0163 — was die Leute von einem abgesagten Tag erfahren; was fehlt, bleibt. */
+interface ShownDoc {
+  readonly offPaper?: boolean;
+  readonly offPage?: boolean;
+  readonly reason?: string;
+}
+
 interface OccurrenceDoc {
   readonly label: string;
   readonly date: string;
@@ -472,6 +483,7 @@ interface OccurrenceDoc {
   readonly free: boolean;
   readonly collective: boolean;
   readonly cancelled: boolean | undefined;
+  readonly shown: ShownDoc;
   readonly celebrants: readonly string[] | undefined;
   readonly intentions: readonly IntentionDoc[];
 }
@@ -669,7 +681,7 @@ function readOccurrence(raw: unknown, n: number, warnings: string[]): Occurrence
     else warnings.push(t('massesJson.read.slotMass', { where }));
   }
   const calendar = typeof raw.calendar === 'string' && raw.calendar.trim() !== '' ? raw.calendar.trim() : null;
-  const flag = (key: 'free' | 'collective' | 'cancelled'): boolean | undefined => {
+  const flag = (key: 'free' | 'collective' | 'cancelled' | 'offPaper' | 'offPage'): boolean | undefined => {
     const value = raw[key];
     if (value === undefined || value === null) return undefined;
     if (typeof value === 'boolean') return value;
@@ -679,6 +691,12 @@ function readOccurrence(raw: unknown, n: number, warnings: string[]): Occurrence
   let free = flag('free') === true;
   const collective = flag('collective') === true;
   const cancelled = flag('cancelled');
+  const offPaper = flag('offPaper');
+  const offPage = flag('offPage');
+  const reason = readText(raw.reason, REASON_MAX, where, 'reason', warnings);
+  const shown: ShownDoc = {
+    ...(offPaper === undefined ? {} : { offPaper }), ...(offPage === undefined ? {} : { offPage }), ...(reason === undefined ? {} : { reason })
+  };
   const celebrants = readPeopleList(raw.celebrants, where, warnings);
 
   const intentions: IntentionDoc[] = [];
@@ -696,7 +714,7 @@ function readOccurrence(raw: unknown, n: number, warnings: string[]): Occurrence
     }
   }
   if (free && intentions.length > 0) { warnings.push(t('massesJson.read.freeAndIntentions', { where })); free = false; }
-  return { label: where, date, time, mass, calendar, free, collective, cancelled, celebrants, intentions };
+  return { label: where, date, time, mass, calendar, free, collective, cancelled, shown, celebrants, intentions };
 }
 
 /** Das Dokument duldsam lesen — was nicht passt, fällt mit einem Wort weg. */
@@ -974,6 +992,8 @@ export interface OccurrencePlan {
   readonly occurrenceAt: string | null;
   readonly restore: boolean;
   readonly cancel: boolean;
+  /** 0163 — was sich an dem ändert, was die Leute vom abgesagten Tag erfahren; `null`: bleibt. */
+  readonly shown: ShownDoc | null;
   /** `null`: bleibt. */
   readonly people: readonly PinnedNow[] | null;
   readonly adds: readonly IntentionAdd[];
@@ -1046,6 +1066,7 @@ interface Slot {
   free: boolean;
   collective: boolean;
   cancelled: boolean | undefined;
+  shown: ShownDoc;
   celebrants: readonly string[] | undefined;
   readonly intentions: IntentionDoc[];
 }
@@ -1278,7 +1299,7 @@ export function planMasses(doc: MassesDoc, state: MassesState, options: MassesOp
   const slots = new Map<string, Slot>();
   let skippedSlots = 0;
 
-  const resolve = (o: OccurrenceDoc): Omit<Slot, 'free' | 'collective' | 'cancelled' | 'celebrants' | 'intentions'> | null => {
+  const resolve = (o: OccurrenceDoc): Omit<Slot, 'free' | 'collective' | 'cancelled' | 'shown' | 'celebrants' | 'intentions'> | null => {
     const where = o.label;
     let ref: MassRef | undefined;
     if (o.mass !== undefined) {
@@ -1363,11 +1384,12 @@ export function planMasses(doc: MassesDoc, state: MassesState, options: MassesOp
       known.free = known.free && o.free && known.intentions.length === 0 && o.intentions.length === 0;
       known.collective = known.collective || o.collective;
       known.cancelled = o.cancelled ?? known.cancelled;
+      known.shown = { ...known.shown, ...o.shown };
       known.celebrants = o.celebrants ?? known.celebrants;
       known.intentions.push(...o.intentions);
       continue;
     }
-    slots.set(at.key, { ...at, free: o.free, collective: o.collective, cancelled: o.cancelled, celebrants: o.celebrants, intentions: [...o.intentions] });
+    slots.set(at.key, { ...at, free: o.free, collective: o.collective, cancelled: o.cancelled, shown: o.shown, celebrants: o.celebrants, intentions: [...o.intentions] });
   }
 
   /* Wo jede Intention mit "id" am Ende stehen soll — die erste Nennung zählt. */
@@ -1491,6 +1513,20 @@ export function planMasses(doc: MassesDoc, state: MassesState, options: MassesOp
       else cancel = true;
     }
 
+    /* 0163 — Grund, Seite und Bogen gelten nur für einen abgesagten Tag: eine Messe, die stattfindet, fällt nie vom Plan. */
+    let shown: ShownDoc | null = null;
+    {
+      const asked = slot.shown;
+      const was = { offPaper: !cancel && slot.existing?.offPaper === true, offPage: !cancel && slot.existing?.offPage === true, reason: cancel ? '' : slot.existing?.reason ?? '' };
+      const diff: ShownDoc = {
+        ...(asked.offPaper === undefined || asked.offPaper === was.offPaper ? {} : { offPaper: asked.offPaper }),
+        ...(asked.offPage === undefined || asked.offPage === was.offPage ? {} : { offPage: asked.offPage }),
+        ...(asked.reason === undefined || asked.reason === was.reason ? {} : { reason: asked.reason })
+      };
+      if (cancel || (offNow && !restore && slot.existing!.skipped)) { if (Object.keys(diff).length > 0) shown = diff; }
+      else if (asked.offPaper === true || asked.offPage === true || (asked.reason ?? '') !== '') warnings.push(t('massesJson.plan.shownNotCancelled', { where: slot.label }));
+    }
+
     /* Ein Priester liest an einer Messe EINE pojedyncza (der Dienst weist die zweite ab): die spätere verliert ihn — mit einem Wort. */
     if (isMassSlot) {
       const taken = new Set<string>();
@@ -1566,6 +1602,9 @@ export function planMasses(doc: MassesDoc, state: MassesState, options: MassesOp
     }
     if (reordered) said.push(t('massesJson.plan.said.reordered'));
     if (cancel) said.push(t('massesJson.plan.said.cancelled'));
+    if (shown?.reason !== undefined) said.push(shown.reason === '' ? t('massesJson.plan.said.noReason') : t('massesJson.plan.said.reason', { text: quote(cut(shown.reason, 60)) }));
+    if (shown?.offPage !== undefined) said.push(shown.offPage ? t('massesJson.plan.said.offPage') : t('massesJson.plan.said.onPage'));
+    if (shown?.offPaper !== undefined) said.push(shown.offPaper ? t('massesJson.plan.said.offPaper') : t('massesJson.plan.said.onPaper'));
     count.added += adds.length;
     if (restore) count.restores++;
     if (cancel) count.cancels++;
@@ -1603,14 +1642,14 @@ export function planMasses(doc: MassesDoc, state: MassesState, options: MassesOp
       if (singles > 1) warnings.push(t('massesJson.plan.concelebration', { where: slot.label, count: singles }));
     }
 
-    if (adds.length === 0 && changes.length === 0 && !restore && !cancel && people === null) continue;
+    if (adds.length === 0 && changes.length === 0 && !restore && !cancel && shown === null && people === null) continue;
     const calendar = state.calendars.find((c) => c.calendarId === slot.calendarId);
     const where = calendar === undefined || slot.calendarId === homeCalendar.calendarId ? '' : ` (${calendarName(calendar)})`;
     const newMass = 'fresh' in slot.mass && creates[slot.mass.fresh].handover === null ? ` ${t('massesJson.plan.newMassTag')}` : '';
     slotLines.push(`${slot.label}${where}${newMass} — ${said.join('; ')}`);
     plans.push({
       mass: slot.mass, calendarId: slot.calendarId, date: slot.date, label: slot.label,
-      occurrenceAt: slot.existing?.occurrenceAt ?? null, restore, cancel, people, adds, changes
+      occurrenceAt: slot.existing?.occurrenceAt ?? null, restore, cancel, shown, people, adds, changes
     });
   }
 
@@ -1697,6 +1736,9 @@ export function exportMasses(state: MassesState, calendarId: string, from: strin
     return {
       date: o.date, time: o.time, mass: o.itemId,
       ...(cancelled ? { cancelled: true } : {}),
+      ...(cancelled && (o.reason ?? '') !== '' ? { reason: o.reason } : {}),
+      ...(cancelled && o.offPage === true ? { offPage: true } : {}),
+      ...(cancelled && o.offPaper === true ? { offPaper: true } : {}),
       ...(allCollective ? { collective: true } : {}),
       ...(own ? { celebrants } : {}),
       ...(intentions.length === 0

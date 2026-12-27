@@ -120,6 +120,11 @@
     "create": "Anlegen"
   },
   "card": {
+    "mode": {
+      "estimate": "Schätze",
+      "mental": "Im Kopf",
+      "calculator": "Mit dem Taschenrechner"
+    },
     "true": "wahr",
     "false": "falsch",
     "trueLabel": "Wahr",

@@ -135,6 +135,7 @@
     "wholeCancelled": "{where}: die ganze Messe ist abgesagt (nicht nur dieser Tag) — stell sie im Kalender wieder her.",
     "massCancelled": "{where}: die Messe ist abgesagt — Intentionen für sie übersprungen (wiederherstellen: \"cancelled\": false).",
     "notCancelling": "{where}: ich sage nicht ab — die Messe hat angenommene Intentionen; verlege sie zuerst auf eine andere Messe.",
+    "shownNotCancelled": "{where}: dieser Tag ist nicht abgesagt; Grund und Anzeige werden übergangen.",
     "priestTaken": "{where}: {name} hat bei dieser Messe schon eine einzelne Intention — {text} ohne Zelebrant.",
     "priestTakenChange": "{where}: {name} hat bei dieser Messe schon eine einzelne Intention — {text} ohne Änderung des Zelebranten.",
     "concelebration": "{where}: {count} einzelne Intentionen — {count} Priester nötig (Konzelebration).",
@@ -163,7 +164,13 @@
       "noOffering": "ohne Gabe",
       "noCelebrant": "ohne Zelebrant",
       "reordered": "neue Lesereihenfolge",
-      "cancelled": "abgesagt (nur dieser Tag)"
+      "cancelled": "abgesagt (nur dieser Tag)",
+      "reason": "Grund: {text}",
+      "noReason": "ohne Grund",
+      "offPage": "nicht auf der Website",
+      "onPage": "auf der Website als abgesagt",
+      "offPaper": "nicht auf dem Druck",
+      "onPaper": "auf dem Druck als abgesagt"
     },
     "lineCalendar": "Kalender: {name}.",
     "lineCalendarMore": "Kalender: {name} (und {more} weitere).",
@@ -221,6 +228,9 @@
       "free": "true — „frei“: eine Messe ohne Intention; der Import trägt nichts ein (warnt, wenn sie im Kalender doch eine Intention hat)",
       "collective": "true — gemeinsame Messe: alle ihre Intentionen ohne eigenes \"kind\" sind gemeinsam (ein Priester feiert sie zusammen)",
       "cancelled": "true — diese Messe nur an diesem Tag absagen (die Serie bleibt; nicht, wenn sie angenommene Intentionen hat); false — eine abgesagte wiederherstellen",
+      "reason": "warum dieser Tag abgesagt ist, ein Satz für alle (Website und gedruckter Bogen), höchstens {max} Zeichen; \"\" — kein Grund. Nur für einen abgesagten Tag",
+      "offPage": "true — diesen abgesagten Tag auf der Website gar nicht nennen; false oder fehlend — die Website zeigt ihn als abgesagt. Nur für einen abgesagten Tag",
+      "offPaper": "true — diese abgesagte Messe ganz vom gedruckten Bogen weglassen; false oder fehlend — der Bogen nennt sie als abgesagt. Nur für einen abgesagten Tag",
       "celebrants": "wer diese eine Messe feiert — Personen wie in \"masses\"; fehlt — unverändert (wie in der Serie)",
       "intentions": "Intentionen dieser Messe in Lesereihenfolge — Text (\"Für den verstorbenen Johann Schmidt\") oder ein Objekt (unten); höchstens {max}; zwei einzelne in einer Messe bedeuten zwei Priester"
     },
@@ -274,6 +284,7 @@
     "addedPartly": "Intention „{text}“ hinzugefügt, aber ohne Stand, Zelebrant oder Gabe",
     "peopleNotSaved": "Personen nicht gespeichert",
     "notCancelled": "nicht abgesagt",
+    "shownNotSaved": "Grund und Anzeige wurden nicht gespeichert",
     "summary": "Gespeichert: Messen und Andachten {masses}, neue Intentionen {intentions}, geänderte Intentionen {changes}, geänderte Tage {days}."
   }
 }

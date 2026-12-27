@@ -242,9 +242,10 @@ if (findBrowser() === null) {
         /* A — the house's choices */
         ok(await openHouse(touch), `${tag}: A the invitation opens the house`);
         const hb = await J(b, HOUSE);
-        const order = ['learn', 'listen', 'lab'];
-        /* 2026-12-26 (owner: "it is enough to show the two things") — learn and listen; the laboratory only where one of them has nothing */
-        ok(hb !== null && hb.kinds.length >= 1 && hb.kinds.length <= 2 && hb.kinds.every((k, i) => i === 0 || order.indexOf(k) > order.indexOf(hb.kinds[i - 1])), `${tag}: A the house holds at most two choices, learn · listen (${hb?.kinds.join(' · ')})`, hb);
+        const order = ['learn', 'listen', 'lab', 'repeat'];
+        /* 2026-12-26 (owner: "it is enough to show the two things") — learn and listen; the laboratory only where one of them has nothing.
+           2026-12-27 (owner) — and the repetition as its own choice, while something is due */
+        ok(hb !== null && hb.kinds.length >= 1 && hb.kinds.filter((k) => k !== 'repeat').length <= 2 && hb.kinds.every((k, i) => i === 0 || order.indexOf(k) > order.indexOf(hb.kinds[i - 1])), `${tag}: A the house holds at most two choices, learn · listen, and the repetition last (${hb?.kinds.join(' · ')})`, hb);
         ok(hb !== null && hb.filled === 1 && hb.subs.every((s) => s.length > 0) && hb.small === 0, `${tag}: A one choice is the house's own pick (filled), each names its thing, each at least 44 px`, hb);
         ok(hb !== null && !hb.line && hb.rows === 0 && hb.other === 0 && hb.titled === 0, `${tag}: A no text line, no lists, no other buttons, no native tooltip`, hb);
         ok(hb !== null && hb.stacked && hb.cut === 0, `${tag}: A the parts stand one under the other at full width, nothing cut`, hb);
@@ -273,7 +274,7 @@ if (findBrowser() === null) {
           await b.sleep(1600);
           const after = await J(b, `({ house: !!document.querySelector('[data-rg-house]'), open: document.querySelector('.rg-stage').dataset.rgOpen ?? '', tapped: window.__h.tapped ?? null, trained: window.__h.trained ?? null, duel: !!document.querySelector('.rg-duel, .rg-run') })`);
           const led = kind === 'learn' ? (to.startsWith('place:') ? after.tapped === to.slice(6) : after.tapped !== null) || (Array.isArray(after.trained) && after.trained.length > 0) || after.duel
-            : after.open === to;
+            : kind === 'repeat' ? after.duel : after.open === to;
           ok(!after.house && led, `${tag}: A „${kind}"${useKeys ? ' (Enter)' : ''} leads there in one go (${to} → ${after.open || after.tapped || (after.trained ? `trained ${after.trained.length}` : '') || (after.duel ? 'the arena' : '?')})`, { to, after });
         }
         /* C — the house out of the picture: the arrow at the edge */

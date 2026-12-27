@@ -811,6 +811,8 @@ The calculator shows **what the question needs**, not everything it could do. Th
 
 ### 10.4 On the screen
 
+*(2026-12-27, the owner: outside the workbench there is no answer field above the strip any more, and every question has its own strip — DECISIONS.md WB-CALC-23.)*
+
 - Opens from the bottom, never beside. In a laboratory its button stands on the right of the task line, because it belongs to the task and not to the object; a toolbox kit may offer it as a tool too (`calculate`).
 - While it is open, the question shrinks to its answer field directly above the strip. On a phone the calculator takes at most half of the height; a text or circuit above keeps at least a third.
 - Two parts: the strip (the last two or three lines visible, scrolls up to the older ones) and the keys. The keys can be folded away, then only the paper remains. Its own keys, so the phone's keyboard does not come up; on a computer simply typing works, including `*`, `/`, `^`, `sqrt`.

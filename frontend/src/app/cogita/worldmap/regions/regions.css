@@ -309,6 +309,7 @@ html[data-page-zoomed] :is(.rg-stage, .rg-page, .m3-stage, .m3-overlay, .cg-wm-c
 .rg-book-sec > .rg-tree { padding-inline-start: 0; }
 .rg-row.is-on { border-color: var(--wk-accent); font-weight: 700; }
 .rg-run { z-index: 9; align-items: center; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)) var(--wk-space-3) var(--wk-space-3); }
+.rg-page.rg-run { padding-inline-start: max(var(--wk-space-3), var(--rg-tl, 0px)); }
 .rg-run > * { width: min(100%, 48rem); }
 /* The map's menu as a section of the travel book (MapMenu `inline`). */
 .cg-wm-book { display: grid; gap: var(--wk-space-3); }
@@ -401,8 +402,48 @@ html[data-page-zoomed] :is(.rg-stage, .rg-page, .m3-stage, .m3-overlay, .cg-wm-c
 @media (min-width: 52rem) and (min-aspect-ratio: 1/1) {
   .rg-duel, .rg-duel.is-tall, .rg-duel.is-tall:has(> .has-groups) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(22rem, 40%); }
   .rg-duel-arena { padding-top: 0; }
-  .rg-duel > .rg-run { align-content: center; padding-top: calc(var(--rg-tt, 0px) + var(--wk-space-3)); }
+  .rg-duel > .rg-run { align-content: start; align-content: safe center; padding-top: calc(var(--rg-tt, 0px) + var(--wk-space-3)); }
   .rg-duel-foot { bottom: var(--wk-space-4); }
+}
+/* 2026-12-27 (owner) — a phone held across has no height for "arena above, card below": two columns there too; and a question higher than
+   its place begins at its top (centred only while it fits), never cut. */
+@media (min-width: 34rem) and (max-height: 34rem) and (min-aspect-ratio: 4/3) {
+  .rg-duel, .rg-duel.is-tall, .rg-duel.is-tall:has(> .has-groups) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(20rem, 50%); }
+  .rg-duel > .rg-run { align-content: start; align-content: safe center; padding-block-start: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)); }
+  /* little height: the card's two marks stand left and right of the question, the field and its buttons share one row */
+  .rg-duel .cg-ch-top { padding-block-start: 0; }
+  .rg-duel .cg-ch-who { grid-auto-flow: column; align-items: baseline; column-gap: var(--wk-space-2); }
+  .rg-duel .cg-ch-frame { padding: var(--wk-space-1); }
+  .rg-duel .cg-face.cg-face { padding: var(--wk-space-2); gap: var(--wk-space-2); border: 0; }
+  .rg-duel .cg-face > .cg-fb.cg-fb { right: auto; left: var(--wk-space-2); }
+  .rg-duel .cg-face:has(> .cg-face-stats, > .cg-fb) > .cg-face-main > .cg-prompt { padding-inline: 2.2rem; }
+  .rg-duel .cg-answer .cg-row > input { flex: 0 1 9rem; min-width: 5rem; }
+  .rg-duel .cg-answer .cg-row > .wk-btn { min-width: 0; }
+  .rg-duel .cg-row .calc-open .calc-open-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* 2026-12-27 (owner: "it takes the place of the arena scene … the progress pill stays visible in a compact form") — THE CALCULATOR OPEN:
+   it stands where the arena stands (the amphitheatre stays laid out, unseen: closing brings it back as it was), the tries in one low
+   line above it. Upright: as high as it needs, the question has the rest; across: two columns, the question whole on its side. */
+.rg-duel:has(.rg-duel-arena .calc-dock) { grid-template-rows: minmax(0, auto) minmax(12rem, 1fr); }
+.rg-duel-arena:has(.calc-dock) { display: flex; flex-direction: column; gap: var(--wk-space-1); max-height: 66dvh; padding-inline: max(var(--wk-space-2), var(--rg-tl, 0px)) var(--wk-space-2); }
+.rg-duel-arena:has(.calc-dock) > .cg-arena { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.rg-duel-arena:has(.calc-dock) > .cg-ch-groups { display: none; }
+.rg-duel-arena:has(.calc-dock) > .rg-duel-foot { position: static; order: -1; flex: none; min-height: 1.5rem; padding: 0 3.5rem; }
+.rg-duel-arena:has(.calc-dock) .rg-tries { padding-block: 0; box-shadow: none; }
+.rg-duel-arena:has(.calc-dock) .rg-duel-note { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + var(--rg-tt, 0px)); }
+.rg-duel-arena > .calc-slot > .calc-dock { flex: 0 1 auto; }
+@media (min-width: 34rem) and (min-aspect-ratio: 1/1) {
+  .rg-duel:has(.rg-duel-arena .calc-dock) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rg-duel-arena:has(.calc-dock) { max-height: none; padding-block: calc(env(safe-area-inset-top, 0px) + var(--wk-space-1)) var(--wk-space-2); }
+  .rg-duel-arena > .calc-slot > .calc-dock { flex: 1 1 auto; }
+}
+/* A talk with a person has no arena: the calculator takes the same places, the question scrolls beside or below it. */
+.rg-run:has(> .rg-talk-calc .calc-dock) { display: grid; grid-template-rows: minmax(0, auto) minmax(12rem, 1fr); align-items: stretch; justify-items: center; gap: var(--wk-space-2); overflow: hidden; }
+.rg-run:has(> .rg-talk-calc .calc-dock) > .rg-talk-calc { display: flex; flex-direction: column; min-height: 0; max-height: 66dvh; }
+.rg-run:has(> .rg-talk-calc .calc-dock) > :not(.rg-talk-calc) { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+@media (min-width: 34rem) and (min-aspect-ratio: 1/1) {
+  .rg-run:has(> .rg-talk-calc .calc-dock) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rg-run:has(> .rg-talk-calc .calc-dock) > .rg-talk-calc { max-height: none; }
 }
 /* The learner's tries (TriesBar): every try stands; the ones left share one colour of the guardians' tone ramp (--rg-tries-h from
    TriesBar: all left = green, fewer = yellow, orange, red), a spent one is a grey dot; many: one bar (coloured = left, grey = spent)

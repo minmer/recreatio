@@ -335,15 +335,20 @@ function agree(name, cw, who, before, r) {
   r = M.answerChallenge(cw, s, down, true, 3000, T0 + 3000);
   s = r.state;
   check('then the same guardian asks again', M.nextAsk(cw, s).tower, 'X2');
-  /* A single tower: the foundation question comes from a tower outside the run (a guest), then him again. */
+  /* 2026-12-27 (owner: "no other guardian joins") — a single tower: never a question of another tower, however often it goes wrong. */
   let o = M.answerChallenge(cw, one, M.nextAsk(cw, one), false, 3000, T0 + 1000).state;
   o = M.answerChallenge(cw, o, M.nextAsk(cw, o), false, 3000, T0 + 2000).state;
-  const guest = M.nextAsk(cw, o);
-  check('a single tower: the easier question may come from a foundation tower outside the run (X1, a guest)', [guest.tower, o.guardians.has('X1')], ['X1', false]);
-  const g2 = M.answerChallenge(cw, o, guest, false, 3000, T0 + 3000);
-  check('a guest\'s wrong answer makes nobody grow and costs nothing', [g2.effect.grew, g2.state.guardians.get('X2').grown], [null, 2]);
-  const back = M.nextAsk(cw, g2.state);
-  truth('… and the run goes back to its guardian', back.tower === 'X2' || back.tower === 'X1', back.tower);
+ const asks1 = [];
+  for (let i = 0; i < 12; i += 1) { const a = M.nextAsk(cw, o); asks1.push(a.tower); o = M.answerChallenge(cw, o, a, i % 4 === 3, 3000, T0 + 3000 + i).state; }
+  check('a single tower: twelve more questions, most of them wrong — only this tower\'s guardian asks (X1 beneath it never joins)', [[...new Set(asks1)], [...o.guardians.keys()]], [['X2'], ['X2']]);
+  /* The way down stays "in a cascade": there X1 asks as before (above); a guest of a tower outside a region's run still helps. */
+  const rg = world([['X0', [], 2], ['X1', ['X0'], 2], ['X2', ['X1'], 2]], { covers: {}, regions: [{ key: 'top', parent: null, towers: ['X2'] }] }), rgw = M.challengeWorldOf(rg);
+  let q = M.startChallenge(rgw, M.buildModel(rg, [], T0), { kind: 'region', region: 'top' }, T0, 'gst');
+  q = M.answerChallenge(rgw, q, M.nextAsk(rgw, q), false, 3000, T0 + 1000).state;
+  const guest = M.nextAsk(rgw, q);
+  check('a region: after a wrong answer the easier question may come from a tower beneath, outside the run (X1, a guest)', [guest.tower, q.guardians.has('X1'), guest.easier], ['X1', false, 'X2']);
+  const g2 = M.answerChallenge(rgw, q, guest, false, 3000, T0 + 3000);
+  check('a guest\'s wrong answer makes nobody grow and costs nothing', [g2.effect.grew, g2.state.guardians.get('X2').grown], [null, 1]);
   /* Prefer */
   const reg = world([['a', [], 2], ['b', [], 2], ['c', [], 2]], { regions: [{ key: 'r', parent: null, towers: ['a', 'b', 'c'] }] });
   const rcw = M.challengeWorldOf(reg);
@@ -555,21 +560,55 @@ function agree(name, cw, who, before, r) {
   check('repeat: VIA.repeat is a review answer (source review), not a challenge trial', [M.VIA.repeat('rep.1'), M.sourceOf({ key: 'c/g/A/0', via: M.VIA.repeat('rep.1') }, ['A'], ctx)], ['repeat:rep-1', 'review']);
   const after = rWho.model(now + MIN);
   check('repeat: after a reload the repeated questions are known (review answers), the clock moved', [M.lifeOf(cw, after, 'B'), sources(after, 'g/B/0').at(-1), after.groups.get('g/A/0').due > st.groups.get('g/A/0').due], [['g/B/1'], 'review', true]);
-  /* a wrong answer at B: warm light, growth; 2026-12-26 (owner): the same guardian asks again, never one of another tower */
+  /* a wrong answer at B: warm light, growth; 2026-12-27 (owner): another guardian of the round is next (mixed), never one outside it */
   const a0 = M.preferGuardian(cs, 'B');
   const ask0 = M.nextAsk(cw, a0);
   const w = M.answerChallenge(cw, a0, ask0, false, 3000, T0 + 5000);
   const gB = w.state.guardians.get('B');
   const next = M.nextAsk(cw, w.state);
   check('repeat: a wrong answer — a warm light, he grows; the tries go down', [ask0.tower, gB.lights.filter((l) => l.warm).length, gB.grown, M.triesLeft(w.state)], ['B', 1, 1, 2]);
-  check('repeat: after a wrong answer the same guardian asks again — nobody of another tower comes, though A below has lights', [next.tower, next.easier], ['B', undefined]);
-  /* a run at a tower already conquered before it: the same rule; not conquered: the foundation helps as before */
+  check('repeat: after a wrong answer the other guardian of the round is next, with his own due question; nobody comes from outside', [next.tower, due.get('A').includes(next.group), next.easier], ['A', true, undefined]);
+  /* 2026-12-27 (owner) — MIXED: a round of several guardians, never in groups, never the same one twice while another has a question. */
+  {
+    const names = ['K1', 'K2', 'K3', 'K4', 'K5'], m5 = world(names.map((x) => [x, [], 4]), { regions: [{ key: 'w', parent: null, towers: names }] }), c5 = M.challengeWorldOf(m5);
+    const s5 = M.buildModel(m5, [], T0), d5 = new Map(names.map((x, i) => [x, [0, 1, 2, 3].slice(0, i === 0 ? 4 : 2).map((k) => `g/${x}/${k}`)]));
+    const play = (id, knows) => {
+      let s = M.startChallenge(c5, s5, { kind: 'repeat', at: 'home', key: 'w', due: d5 }, T0, id);
+      const seen = []; let twice = 0;
+      for (let i = 0; i < 200 && !s.done; i += 1) {
+        const a = M.nextAsk(c5, s), others = [...s.guardians.values()].some((g) => !g.gaveWay && g.tower !== seen.at(-1)?.tower && g.lights.length > 0);
+        if (others && a.tower === seen.at(-1)?.tower) twice += 1;
+        seen.push(a);
+        s = M.answerChallenge(c5, s, a, knows(i), 3000, T0 + i).state;
+      }
+      return { seen, twice, s };
+    };
+    const right = play('mix1', () => true), other = play('mix2', () => true), rnd = rng(11), some = play('mix3', () => rnd() < 0.6);
+    const start = M.startChallenge(c5, s5, { kind: 'repeat', at: 'home', key: 'w', due: d5 }, T0, 'mix1');
+    check('mixed: everybody stands and may ask from the start, one group, nothing to choose', [start.guardians.size, start.mode, start.groups.length], [5, 'all', 1]);
+    check('mixed: every due question once, never one guardian twice in a row while another has a question', [right.seen.length, new Set(right.seen.map((a) => a.group)).size, right.twice, right.s.done], [12, 12, 0, true]);
+    truth('mixed: the first five questions come from at least three guardians, not one after the other', new Set(right.seen.slice(0, 5).map((a) => a.tower)).size >= 3, JSON.stringify(right.seen.slice(0, 5).map((a) => a.tower)));
+    truth('mixed: another round, another order', JSON.stringify(right.seen.map((a) => a.tower)) !== JSON.stringify(other.seen.map((a) => a.tower)));
+    check('mixed: with wrong answers too — never twice in a row while another waits, it ends', [some.twice, some.s.done], [0, true]);
+    const pick = M.preferGuardian(M.answerChallenge(c5, start, M.nextAsk(c5, start), true, 3000, T0).state, 'K4');
+    check('mixed: a guardian the learner picks asks next', M.nextAsk(c5, pick).tower, 'K4');
+    const sk = M.nextAsk(c5, start), set1 = M.skipAsk(c5, start, sk);
+    truth('mixed: a question set aside does not come at once', M.nextAsk(c5, set1).group !== sk.group);
+    /* What one round takes: the most urgent first. */
+    const many = Array.from({ length: 20 }, (_, i) => `M${i}`), m20 = world(many.map((x) => [x, [], 3])), c20 = M.challengeWorldOf(m20);
+    const recs20 = many.flatMap((x, i) => [0, 1, 2].map((k) => ans(`g/${x}/${k}`, T0 - (i < 6 ? 6000 : 60) * MIN - i - k, 1, 'rev'))), s20 = M.buildModel(m20, recs20, T0);
+    const d20 = new Map(many.map((x) => [x, [0, 1, 2].map((k) => `g/${x}/${k}`)])), round = M.repeatRound(c20, s20, d20);
+    check('repeatRound: 20 towers with 60 questions — at most 12 guardians and 24 questions', [round.size <= M.REPEAT_GUARDIANS, M.repeatCount(c20, round) <= M.REPEAT_QUESTIONS, M.repeatCount(c20, round) >= 20], [true, true, true]);
+    check('repeatRound: the longest forgotten towers are in it', many.slice(0, 6).every((x) => (round.get(x) ?? []).length === 3), true);
+    check('repeatRound: what fits stays as it is', M.repeatRound(c5, s5, d5) === d5, true);
+  }
+  /* 2026-12-27 — a run at one tower: nobody of another tower comes, conquered before it or not */
   const runAt = (won) => {
     const s0 = M.startChallenge(cw, learner(mw, []).model(T0), { kind: 'tower', tower: 'B' }, T0, 'rep4');
     const at = won ? { ...s0, base: { ...s0.base, towers: new Map([...s0.base.towers, ['B', { ...s0.base.towers.get('B'), conquered: true }]]) } } : s0;
     return M.nextAsk(cw, M.answerChallenge(cw, at, M.nextAsk(cw, at), false, 3000, T0 + 5000).state);
   };
-  check('a tower conquered before the run: after a wrong answer no guardian of another tower; not conquered: the foundation (A) helps', [runAt(true)?.tower, runAt(false)?.tower], ['B', 'A']);
+  check('one tower, conquered before the run or not: after a wrong answer no guardian of another tower', [runAt(true)?.tower, runAt(false)?.tower], ['B', 'B']);
   const lone = M.startChallenge(cw, st, { kind: 'repeat', at: 'tower', key: 'B', due: new Map([['B', ['g/B/0']]]) }, T0, 'rep2');
   const lw = M.answerChallenge(cw, lone, M.nextAsk(cw, lone), false, 3000, T0 + 5000);
   check('repeat: one tower alone — after a wrong answer he asks again (no guest from A, whose groups are not due)', [lone.gathering, M.nextAsk(cw, lw.state)?.tower, M.triesSpent(lw.state)], [{ center: 'tower', key: 'B' }, 'B', true]);

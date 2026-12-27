@@ -466,7 +466,7 @@
     "way": "Pokaż mi drogę do: {name}"
   },
   "home": {
-    "learn": "Ucz się",
+    "review": "Powtórka", "learn": "Ucz się",
     "repeat": "Powtórz",
     "listen": "Słuchaj",
     "again": "Posłuchaj jeszcze raz",

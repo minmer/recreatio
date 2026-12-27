@@ -473,7 +473,8 @@
       "scope": "Kontext",
       "owner": "Besitzer (Episode, Arbeitsblatt, Stunde)",
       "sigFigs": "Gültige Ziffern",
-      "calculator": "Rechner"
+      "calculator": "Rechner",
+      "mode": "Schätzen, Kopf oder Rechner"
     },
     "says": {
       "prompt": "Text der Frage; bei „Wahr oder falsch“ — die Aussage, bei einer Karteikarte — ihre Vorderseite, bei einer Lücke — der Text mit der Lücke [[Wort]] (mehrere Lücken: jede einzeln). Formeln: $…$ im Satz, $$…$$ abgesetzt",
@@ -540,7 +541,8 @@
       "scope": "Wo die Frage gestellt wird: base (Vorgabe) — überall, wie jede bisherige Frage; narrative, worksheet oder class — nur in der Episode, dem Arbeitsblatt oder der Unterrichtsstunde unter „Besitzer“. Eine gebundene Frage zählt für ihre Gruppe wie jede andere Fassung, aber Wiederholungen, Eroberung, Einstufung und Stichproben stellen sie nie; ihre Gruppe braucht mindestens eine Frage der Basis.",
       "owner": "Die Episode, das Arbeitsblatt oder die Unterrichtsstunde, die diese Frage stellt (ihre Kennung; im JSON ihr @name) — nötig, wenn der Kontext nicht base ist, und von der passenden Art.",
       "sigFigs": "Wie viele gültige Ziffern die Antwort haben darf, [min, max], z. B. [2, 4] (number); leer: nicht geprüft",
-      "calculator": "Der Rechner neben der Antwort: true (die Tasten des Labors oder der Baza), false (keiner), ein Tastensatz (\"basic\", \"school\", \"science\") oder { \"keys\", \"also\", \"constants\" }; leer: da, wenn eine Zahl gefragt ist"
+      "calculator": "Der Rechner neben der Antwort: true (die Tasten des Labors oder der Baza), false (keiner), ein Tastensatz (\"basic\", \"school\", \"science\") oder { \"keys\", \"also\", \"constants\" }; leer: da, wenn eine Zahl gefragt ist",
+      "mode": "Wie die Frage gerechnet werden soll — ein kleines Wort neben der Antwort: \"estimate\" (Schätze), \"mental\" (Im Kopf), \"calculator\" (Mit dem Taschenrechner); leer: kein Wort. Wo \"calculator\" nicht steht, sagt es auch, ob der Rechner da ist"
     },
     "inverse": {
       "about": "Fragen",
@@ -559,6 +561,11 @@
       "check": {
         "live": "Ziel schon beim Ausprobieren sichtbar",
         "submit": "erst nach „Prüfen“"
+      },
+      "mode": {
+        "estimate": "Schätze",
+        "mental": "Im Kopf",
+        "calculator": "Mit dem Taschenrechner"
       },
       "use": {
         "both": "beides",

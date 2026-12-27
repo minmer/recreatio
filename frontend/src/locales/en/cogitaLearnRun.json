@@ -120,6 +120,11 @@
     "create": "Create"
   },
   "card": {
+    "mode": {
+      "estimate": "Estimate",
+      "mental": "In your head",
+      "calculator": "With the calculator"
+    },
     "true": "true",
     "false": "false",
     "trueLabel": "True",

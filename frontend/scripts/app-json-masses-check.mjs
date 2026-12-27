@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 
 const out = await mkdtemp(join(tmpdir(), 'app-json-masses-'));
 await build({
-  entryPoints: { masses: 'src/app/masses/massesJson.ts', tree: 'src/app/core/jsonTree.ts' },
+  entryPoints: { masses: 'src/app/masses/massesJson.ts', tree: 'src/app/core/jsonTree.ts', sheet: 'src/app/masses/sheet.ts' },
   bundle: true, format: 'esm', platform: 'node', outdir: out, logLevel: 'error',
   loader: { '.css': 'empty' },
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
@@ -33,6 +33,7 @@ await build({
 globalThis.BroadcastChannel = undefined;
 const m = await import(pathToFileURL(join(out, 'masses.js')).href);
 const tree = await import(pathToFileURL(join(out, 'tree.js')).href);
+const sheet = await import(pathToFileURL(join(out, 'sheet.js')).href);
 
 let passed = 0;
 const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
@@ -240,6 +241,39 @@ try {
     const ch = plan(changed);
     assert.deepEqual(ch.occurrences[0].changes, [{ id: I1, text: 'Za śp. Jana Kowalskiego (1. rocznica)', status: 'cancelled', offering: '' }], 'only what changed, by id');
   }
+  /* 0163 — was die Leute von einer abgesagten Messe erfahren: Grund, Seite, Bogen — nur an einem abgesagten Tag, und der Export sagt es. */
+  {
+    const said = { offPaper: true, offPage: true, reason: 'Święto, msze jak w niedzielę' };
+    const off = stateWith({ occurrences: occurrences().map((o) => (o.skipped ? { ...o, ...said } : o)) });
+    const out = m.exportMasses(off, CAL, '2026-11-01', '2026-11-30');
+    const pick = ({ offPaper, offPage, reason }) => ({ offPaper, offPage, reason });
+    assert.deepEqual(pick(at(out, '2026-11-04', '18:00')), said, 'the export says it');
+    assert.deepEqual(Object.keys(at(exported, '2026-11-04', '18:00')), ['date', 'time', 'mass', 'cancelled'], 'and says nothing where nothing was chosen');
+    for (const path of pathsOf(out)) assert.ok(m.massesKeyPaths()[path] !== undefined, `export: "${path}" is described`);
+    const same = plan(out, off);
+    assert.ok(same.empty && same.warnings.length === 0, 'the same document changes nothing');
+    assert.deepEqual(plan(out).occurrences.map((s) => [s.date, s.shown, s.cancel]), [['2026-11-04', said, false]]);
+    Object.assign(at(out, '2026-11-04', '18:00'), { offPaper: false, reason: '' });
+    assert.deepEqual(plan(out, off).occurrences.map((s) => s.shown), [{ offPaper: false, reason: '' }], 'back on the sheet, without a reason; the page stays');
+    const both = plan({ occurrences: [{ date: '2026-11-03', time: '07:00', cancelled: true, offPaper: true, reason: 'Święto' }] });
+    assert.deepEqual(both.occurrences.map((s) => [s.cancel, s.shown]), [[true, { offPaper: true, reason: 'Święto' }]], 'cancelled, with everything at once');
+    const live = plan({ occurrences: [{ date: '2026-11-03', time: '07:00', offPaper: true, reason: 'Święto' }] });
+    assert.ok(live.empty && live.warnings.length === 1, 'a Mass that takes place never leaves the sheet');
+  }
+  /* 0163 — der Bogen selbst. */
+  {
+    const mass = (day, time, extra = {}) => ({ itemId: A, kind: 'mass', occurrenceAt: iso(day, time), startsAt: iso(day, time), endsAt: iso(day, time), status: 'planned', title: null, intentions: [{ ordinal: 0, text: `Int ${day} ${time}`, kind: 'single' }], ...extra });
+    const cancelled = { status: 'cancelled', skipped: true, intentions: [] };
+    const html = (list) => sheet.intentionsSheetHtml(list, new Date(2026, 10, 2), new Date(2026, 10, 8), 'pl');
+    const count = (text, what) => text.split(what).length - 1;
+    const named = html([mass('2026-11-02', '07:00'), mass('2026-11-02', '18:00', cancelled), mass('2026-11-03', '07:00', { ...cancelled, offPaper: false })]);
+    assert.deepEqual([count(named, 'msza odwołana'), count(named, '<section class="day">'), count(named, 'class="hour"')], [2, 2, 3], 'as before: cancelled is said');
+    const hidden = html([mass('2026-11-02', '07:00'), mass('2026-11-02', '18:00', { ...cancelled, offPaper: true }), mass('2026-11-03', '07:00', { ...cancelled, offPaper: true })]);
+    assert.deepEqual([count(hidden, 'msza odwołana'), count(hidden, '<section class="day">'), count(hidden, 'class="hour"')], [0, 1, 1], 'nothing of it, and no empty day');
+    assert.equal(count(html([mass('2026-11-02', '07:00', { offPaper: true })]), 'class="hour"'), 1, 'a Mass that takes place stays');
+    assert.equal(count(html([mass('2026-11-02', '07:00', { ...cancelled, reason: 'Święto <3 maja>' })]), 'msza odwołana: Święto &lt;3 maja&gt;'), 1, 'the reason, as text');
+  }
+  ok('a cancelled Mass off the printed sheet: export, import, the sheet without it and without an empty day');
   ok('„wolna”, collective, moving, the order of reading, cancel and restore one day, one priest per single, unknown ids, changes in place');
 
   /* -- 5. Messen: neu, geändert, ta i następne --------------------------------------------------------- */

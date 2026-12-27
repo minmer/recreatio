@@ -3,11 +3,13 @@
  * never beside. Drawn once (`calcHost.tsx` says where).
  *
  * <code>
- *   answer slot   the question's answer field directly above the strip (its name, the number, its unit, Check): a result dropped or
- *                 tapped there follows its line until it is checked
+ *   answer slot   2026-12-27 (owner: one input, one "Check") — only for a value asked on the bench, whose own row folds away: its name,
+ *                 the number, its unit, its action. Everywhere else the field on the card is the only one and nothing of the question
+ *                 is repeated here; a result dropped or tapped into it follows its line until it is checked
  *   the paper     every line with its number ①, the line, = its result (a chip: drag it, or tap it — it goes where the cursor is),
  *                 errors in words at their line, the old value crossed out for a moment after a change, the per cent written out;
- *                 a thin line names the question between the calculations; tap a line to write it anew
+ *                 where one strip holds several questions (a laboratory) a thin line names the question between the calculations;
+ *                 tap a line to write it anew
  *   the keys      what the question needs (the key set), the digits and the four signs; they fold away (only the paper remains);
  *                 the function keys always whole, what the row cannot hold on a further page behind ›
  *   a keyboard    typing works (`*`, `/`, `^`, `sqrt`); ↑ ↓ choose a line, Enter puts its result at the cursor; Esc steps back
@@ -18,6 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { DndContext, DragOverlay, useDraggable } from '@dnd-kit/core';
 
 import { useT } from '../../core/i18n';
+import { TexText } from '../../ui/tex/Tex';
 import { calcHub, type PadKey } from './calcHub';
 import { errorWords, fmtValue, lineMark, numbersOf, tokText, type CalcLang, type CalcLine, type CalcTok } from './calcModel';
 import { ANGLE_KEYS, fnPages, TWO_KEYS, type CalcKey } from './calcEdit';
@@ -292,12 +295,12 @@ function SlotName({ name }: { name: string }) {
   );
 }
 
-/** The answer field of the question served, directly above the strip. */
+/** The answer field of a value asked on the bench, directly above the strip; no other field has one (the card's own is the one input). */
 function AnswerSlot() {
   const t = useT();
   const v = useCalcHub();
   const a = v.active;
-  if (a === null || a.bare) return <div className="calc-answer-row is-bare"><SlotName name={a?.name ?? ''} /></div>;
+  if (a === null || a.slot !== true) return null;
   const linkedTo = v.links.get(a.id);
   const n = linkedTo === undefined ? 0 : v.strip.lines.findIndex((l) => l.id === linkedTo) + 1;
   return (
@@ -318,7 +321,7 @@ function AnswerSlot() {
   );
 }
 
-export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
+export function CalcDock({ inSlot = false, column = false }: { inSlot?: boolean; column?: boolean }) {
   const t = useT();
   const v = useCalcHub();
   const paper = useRef<HTMLDivElement | null>(null);
@@ -333,7 +336,14 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
   /* (a strip of a later format: its note first, until something is written) */
   const noteFirst = v.newer && lines.length === 0 && v.draft.toks.length === 0;
   useEffect(() => { if (open) paper.current?.scrollTo({ top: noteFirst ? 0 : paper.current.scrollHeight }); }, [open, lines.length, v.draft.toks.length, noteFirst]);
-  useEffect(() => { if (open) paper.current?.focus({ preventScroll: true }); }, [open]);
+  /* 2026-12-27 — with the next question too (`<key>#<gap>`: the same one), never out of a field that is being written in */
+  const question = v.active?.key.replace(/#\d+$/, '');
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (open && (!wasOpen.current || !(at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement))) paper.current?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open, question]);
   /* what lies under it can scroll above it: the page knows its height while it is open */
   useEffect(() => {
     const el = root.current;
@@ -354,18 +364,20 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
     if ((e.target as HTMLElement).closest('input, textarea') !== null) return;
     if (calcHub.keyboard(e.key, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })) e.preventDefault();
   };
+  const several = new Set(lines.flatMap((l) => (l.q === undefined ? [] : [l.q.replace(/#\d+$/, '')]))).size > 1;
   let lastQ: string | undefined;
   const liftedLine = lifted === null ? null : lines.find((l) => l.id === lifted);
   return (
-    <section ref={root} className={`calc-dock${inSlot ? ' is-slot' : ''}${v.keysShown ? '' : ' is-folded'}${v.dragging ? ' is-dragging' : ''}`} data-calc-dock="" aria-label={t('calculator.title')} onKeyDown={onKey}>
+    <section ref={root} className={`calc-dock${inSlot ? ' is-slot' : ''}${column ? ' is-column' : ''}${v.keysShown ? '' : ' is-folded'}${v.dragging ? ' is-dragging' : ''}`} data-calc-dock="" aria-label={t('calculator.title')} onKeyDown={onKey}>
       <DndContext sensors={sensors} {...events} onDragStart={(e) => { setLifted(String(e.active.id).slice(5)); events.onDragStart(e); }}
         onDragEnd={(e) => { setLifted(null); events.onDragEnd(e); }} onDragCancel={() => { setLifted(null); events.onDragCancel(); }}>
         <AnswerSlot />
-        <div ref={paper} className="calc-paper" tabIndex={0} data-calc-drop="dock" data-calc-paper="" role="application" aria-label={t('calculator.paper')}>
+        <div ref={paper} className="calc-paper" tabIndex={0} data-calc-drop="dock" data-calc-paper="" role="application" aria-label={t('calculator.paper')}
+          onFocus={(e) => { if (e.target === e.currentTarget && v.active?.slot !== true) calcHub.cursorTo('draft'); }}>
           {v.newer && <p className="calc-newer" role="note" data-calc-newer="">{t('calculator.newer')}</p>}
           <ol className="calc-lines">
             {lines.map((line, i) => {
-              const sep = line.q !== undefined && line.q !== lastQ ? v.strip.qs[line.q] : undefined;
+              const sep = several && line.q !== undefined && line.q !== lastQ ? v.strip.qs[line.q] : undefined;
               lastQ = line.q ?? lastQ;
               return (
                 <LineGroup key={line.id} sep={sep}>
@@ -402,5 +414,5 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
 
 /** A line, and above it the thin line naming its question (when the question changes). */
 function LineGroup({ sep, children }: { sep: string | undefined; children: ReactNode }) {
-  return <>{sep !== undefined && <li className="calc-sep" data-calc-sep="" aria-hidden><span>{sep}</span></li>}{children}</>;
+  return <>{sep !== undefined && <li className="calc-sep" data-calc-sep="" aria-hidden><span><TexText text={sep} /></span></li>}{children}</>;
 }

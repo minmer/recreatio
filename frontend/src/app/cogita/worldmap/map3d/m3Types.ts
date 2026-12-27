@@ -104,6 +104,8 @@ export interface M3Tower {
   /** 0 full colour … 1 grey: lowers saturation (needs refreshing / never seen). */
   readonly wash: number;
   readonly conquered: boolean;
+  /** 2026-12-27 (the owner) — it does not stand at its full height here (above a region of towers): no guardian on it, no banner. */
+  readonly small?: true;
   /** Level ring: `levels` parts, `level` reached; conquered: an arc as long as `share` in colour `band`. */
   readonly levels: number;
   readonly level: number;

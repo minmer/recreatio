@@ -299,6 +299,7 @@
 .wk-mass-row.is-confession .wk-mass-hour { font-weight: 400; }
 .wk-mass-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
 .wk-mass-off { font-size: var(--wk-text-xs); font-weight: 700; color: var(--wk-danger); }
+.wk-mass-reason { font-size: var(--wk-text-sm); color: var(--wk-ink); overflow-wrap: anywhere; }
 
 /* -- Die Kanzlei ----------------------------------------------------------
    Hier wird ABGETIPPT, nicht ausgefuellt: das Eingabefeld ist breit, die Art

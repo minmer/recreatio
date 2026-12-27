@@ -140,7 +140,8 @@ check('1 the tries in all three languages (Polish plurals)', [words.de['tries.wo
   const boxNone = M.challengeBox(de, M.challengeNeed(w, all, region), 'region');
   check('2 nothing missing: says so, only "Lehr mich" (no challenge to start)', [boxNone.line, boxNone.buttons.map((b) => b.key)], ['Hier fehlt nichts mehr.', ['getToKnow']]);
   const boxTower = M.challengeBox(pl, M.challengeNeed(w, fresh, { kind: 'tower', tower: 'jakub' }), 'tower', 2);
-  check('2 a tower with towers beneath: Zdobądź, Zdobądź kaskadowo, Naucz mnie', boxTower.buttons.map((b) => b.label), ['Zdobądź', 'Zdobądź kaskadowo', 'Naucz mnie']);
+  /* 2026-12-27 (owner): learning first and most prominent, only this tower last */
+  check('2 a tower with towers beneath: Naucz mnie (the filled one), Zdobądź kaskadowo, Zdobądź', boxTower.buttons.map((b) => [b.label, b.line === true]), [['Naucz mnie', false], ['Zdobądź kaskadowo', true], ['Zdobądź', true]]);
   check('2 the box above a tower: the number missing (de one/other, pl few/many)', [M.missingLine(de, 1), M.missingLine(de, 3), M.missingLine(pl, 3), M.missingLine(pl, 20)],
     ['Noch 1 Frage fehlt.', 'Noch 3 Fragen fehlen.', 'Brakuje jeszcze 3 pytań.', 'Brakuje jeszcze 20 pytań.']);
   const lock = M.personBox(de, { name: 'Rebeka', asks: ['g:i1', 'g:j2'] });
@@ -431,23 +432,17 @@ if (findBrowser() === null) {
     }
 
     /* 5. always wrong (one guardian). 2026-12-25 (owner): the tries — izaak misses 2 questions, so two wrong answers end the run
-       calmly; between them the guest (Abraham, an easier question) asks: the host's pick of izaak (a double click on him in the
-       arena) and izaak asks again at once; the screen shows his strength. */
+       calmly. 2026-12-27 (owner: "when the learner chooses only this tower, no other guardian joins"): nobody but izaak asks; the
+       screen shows his strength. */
     await open('pl', 'target=tower&key=izaak', view);
     await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
     let grownMax = 0, warmMax = 0, stuck = false, nexts = 0, wrongs = 0, circle = null, wrongSpark = null;
     const guests = [];
     for (let i = 0; i < 9 && await api.eval(`!document.querySelector('[data-ch-end]')`); i += 1) {
-      let q0 = await now();
+      const q0 = await now();
       if (q0 === null) { stuck = true; break; }
-      if (q0.who !== 'izaak') {
-        guests.push([q0.who, q0.lights]);
-        await H(`(h.pick('izaak'), true)`);
-        await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); return !!s && s.dataset.chWho === 'izaak' && !!s.querySelector('[data-card]:not(:has(.cg-option[disabled]))'); })()`, 3000);
-        q0 = await now();
-        if (q0 === null || q0.who !== 'izaak') { stuck = true; break; }
-        circle = [q0.grown, q0.line.endsWith(' · Siła: 1')];
-      }
+      if (q0.who !== 'izaak') guests.push([q0.who, q0.lights]);
+      if (i === 1) circle = [q0.grown, q0.line.endsWith(' · Siła: 1')];
       const states0 = await H(`h.states.length`);
       const q = await answer(false, view);
       if (q === null) { stuck = true; break; }
@@ -475,8 +470,8 @@ if (findBrowser() === null) {
     await textOk('pl', `${tag} tries end`);
     await shot(`end-tries-pl-${view.w}x${view.h}`);
     check(`5 ${tag}: he gets a warm light for each wrong answer (2, at most as many as his tower has questions) and grows, no further than his limit`, [warmMax, grownMax === limit, grownMax >= 1 && grownMax <= 4], [2, true, true]);
-    check(`5 ${tag}: after a wrong answer an easier question from the foundation: Abraham asks as a guest, with his own lights`, [guests.length >= 1, guests.every(([who, n]) => who === 'abraham' && n > 0)], [true, true]);
-    check(`5 ${tag}: izaak picked while the guest asks: izaak asks at once, his growth and "Siła: 1" in the who line`, circle, [1, true]);
+    check(`5 ${tag}: one tower chosen: no second guardian, neither asking nor in the arena`, [guests, await H(`Math.max(...h.states.map((s) => Object.keys(s.guardians).length))`)], [[], 1]);
+    check(`5 ${tag}: his next question: his growth and "Siła: 1" in the who line`, circle, [1, true]);
     check(`5 ${tag}: a wrong answer's spark starts at the chosen (wrong) option, in the colour of a wrong answer (score 0)`, wrongSpark, [true, 0]);
 
     /* 6. win one tower, a wrong answer, the host ends the run in its moment (a retreat); then "‹ Karte" with an answer on the card */

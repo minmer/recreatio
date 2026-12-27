@@ -27,6 +27,8 @@
     },
     "keysMissing": "„{question}\" liczy się z {keys}, ale jego kalkulator ({set}) nie ma takiego klawisza.",
     "missingSet": "„{question}\" nazywa zestaw klawiszy „{name}\", którego ten świat nie ma; dostaje „school\".",
+    "modeSays": "„{question}\": \"mode\": \"{mode}\" i \"calculator\" przeczą sobie — przycisk słucha \"calculator\", napis pola \"mode\".",
+    "modeUnknown": "„{question}\": nie ma \"mode\": \"{mode}\", więc przy polu nie będzie napisu. Są: {modes}.",
     "unknownKeys": "Zestaw klawiszy „{name}\" nazywa klawisze, których nie ma żaden kalkulator: {keys}."
   },
   "foldKeys": "Schowaj klawisze",

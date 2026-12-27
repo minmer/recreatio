@@ -481,7 +481,7 @@ flag when cards were due.
 - **One sign only a conquered tower carries: the banner** (`map3d/m3Banner.ts`, both pictures).
   - A pole BANNER_POLE = 1.45 tower radii high, a pale knob, and a swallow-tailed cloth over a pale rim (`bannerRim`), so it reads on
     grass, sand and water, by day and by night.
-  - It is never shorter than BANNER_MIN_PX on the screen (phone 18, desktop 16), at every zoom.
+  - It is never shorter than BANNER_MIN_PX on the screen (phone 18, desktop 16). Since 2026-12-27 it shows only on a tower at its full height (owner; ARENA.md "Where they stand on the map").
   - 3D: it faces the eye, turned BANNER_TURN = 0.35 rad, so pole and cloth both show. It has no idle movement.
 - **Its colour is how well the tower is held, on the guardians' scale.**
   - `RegionLayer.held` comes from MapView: `guardianTone` for each conquered tower (1 just won … 0.3 near the end of its holding
@@ -572,7 +572,7 @@ region's towers, never on a won one, and pale and about 30 px high; and after a 
 
 | Older decision | Now |
 |---|---|
-| Guardians only inside a region of towers (level 2), on its towers that are not won | **One on every tower with questions** (`mdl.guardians`), whatever is entered or chosen, as soon as single towers can be seen; none while the whole world is in the picture (`m3Guardians.wholeWorld`) |
+| Guardians only inside a region of towers (level 2), on its towers that are not won | **One on every tower with questions** (`mdl.guardians`), whatever is entered or chosen, as soon as single towers can be seen; none while the whole world is in the picture (`m3Guardians.wholeWorld`) — 2026-12-27, the owner: only on towers at their **full height** (the deepest region one is in), flags too |
 | A won tower has no guardian, its banner stands on the plaza | He holds **the banner in his hand** (`IN_HAND`, `GuardianFrame.bannerAt`), in his tone, without dots. There is never a second banner: the tower draws its own only while he is no figure (`carries`), so on the overview the banners stand as before |
 | A fallen tower's guardian is half transparent | Full red (tone 0) and solid, with all his dots red |
 | The colours run in 32 steps | In 1000 (`TONE_PARTS`): no visible step |
@@ -664,3 +664,18 @@ own traces. Everything that was switched off, the look and the numbers: PATHS.md
 
 Checks: `app-wm-3d-check` 9 (the same strands at every level and with a tower chosen, worn exactly where walked, a chosen way colours only its own
 strands, no gap along any lane or road, the lookup finds the nearest way), `app-wm-map-check` 9, `app-wm-paths-look-check`.
+
+## 27 December 2026 — the question screen, one chosen tower, the repetition from Start (the owner, tested on a phone)
+
+| Older decision | Now |
+|---|---|
+| The calculator has its own answer slot with its own "Check", beside the question's field | **One field**: the calculator's keys write into the question's field; no keyboard of the phone while its keys show. Only the workbench keeps the slot |
+| The calculator lies over the foot of the question screen | It takes **the arena's place** (portrait on top, landscape in the left column); closed, the scene is back (ARENA.md §1) |
+| One strip per session, a thin line between the questions | **One strip per question**, empty at its start; a laboratory keeps one for all its tasks |
+| After a mistake at one chosen tower a guardian of the foundation steps in | **Nobody joins**: the easier question comes from the same tower. The step down stays in the cascade, a region, the world |
+| The tower's box: the next step's own way filled, else "Conquer" | Always "Teach me" (filled), "Conquer in a cascade", "Conquer · only this tower" |
+| Start: Learn and Listen; the repetition only in the unfolded list | **"Repetition" stands beside them** as soon as something is due |
+| A repetition of several guardians may be split into groups; one after the other by the order of the challenge | One round, everybody visible, **mixed at random**, nobody twice in a row while another has a question; at most 24 questions of 12 guardians, the least known first |
+
+What counts, the measure and the spacing are unchanged. Checks: `app-wm-calculator-check`, `app-calculator-check` 11b, `app-wm-challenge-check`,
+`app-wm-challenge-screen-check`, `app-wm-home-check`.

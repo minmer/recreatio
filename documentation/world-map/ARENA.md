@@ -92,6 +92,20 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
   on; it was recorded when given, a guardian who came over was kept at once) and goes **straight back to the map**, without the end
   page. It waits for the verdict's picture as the pick does, so an answer given just before is never dropped. In a talk with a person the same button is "Later". The end page's "Back to the map" and the stage's ‹ fade the screen out too.
 
+### The calculator on the question screen (2026-12-27, the owner, tested on his phone)
+
+- **One input.** The question's own field is the only one: the calculator's keys write into it at its caret, and the calculator has no field
+  and no "Check" of its own (only the workbench keeps one, `CalcFieldReg.slot`). While its keys show, the field has `inputmode="none"`, so the
+  phone's keyboard stays away; closed, the numeric keyboard comes as before.
+- **It takes the arena's place** (`CalcDockSlot column` in `.rg-duel-arena`, `.rg-duel:has(.calc-dock)` in `regions.css`): portrait, on top with the
+  question under it; landscape, in the left column with the question, its field and "Check" in the right one, which scrolls by itself. The
+  tries stay visible at the foot of that place. Closed, the scene is there again. In a talk with a person the same (`.rg-talk-calc`).
+- **A new question starts with an empty strip** (`calcHub.perQuestion`): line and history belong to one question. Only a laboratory
+  (`lab:…`) keeps one strip for all its tasks. The same open question shown again keeps its lines.
+- **A quiet word beside the field** says how the number is meant: "Estimate", "In your head", "With the calculator" (the question's `"mode"`,
+  `calcRule.readQuestionMode`; guide-kits 13.8). `"calculator": false`, or "estimate" / "mental" without `"calculator"`: no calculator button.
+- No formula sign stands raw: the name of a question above its lines goes through `TexText`.
+
 ## 2. Life, strength, tries
 
 | what | rule (as built) |
@@ -100,7 +114,7 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 | known questions | are not asked (2026-12-26, the owner), also when they are due — except in between, so that the only open question never comes twice in a row (below); what is due comes in a repetition round (§4), whose dots have their own colours |
 | a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green **and stays green until the round ends, however long it takes**. At the asker without such a light: one of his warm lights goes out (the total stays) |
 | his strength | a wrong answer to a question still red gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
-| the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
+| the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`; a guest only comes in a cascade and larger arenas, below) |
 | tries spent | after that answer's reaction the round ends calmly (end `tries`: "Your tries for this round are used up", what came over stays, the close ones, "Get to know what was missing" first, the time) |
 
 The order of the questions is unchanged; the tries only decide when the round ends.
@@ -111,7 +125,7 @@ row while there is another one. A guardian with extra red dots and only the ques
 between: one not asked in this round yet, among those the least known (`fillersOf`). A right answer to it turns one of the extra red dots
 green; then the open question comes again. Five red dots from one question: the question, another, the question, another, the question — won.
 The open question itself still has to be answered right for its own dot. In a repetition only questions learnt before come in between; a
-tower with a single question lets another guardian of the round go first (not in a repetition, nor at a tower conquered before), and only
+tower with a single question lets another guardian of the round go first (not in a repetition of one tower, nor at a tower conquered before), and only
 when nobody else has anything the same question comes again. **One mistake is one red dot:** a wrong answer to a question whose dot was
 green turns it red, without an extra one.
 
@@ -167,7 +181,10 @@ his tower (`StandingGuardian.known`: his questions with a knowness of 10 % or mo
 are two rows of ten (at most 64 px wide while a dot is up to 5 px; close up the dots grow with him to 8 px). The legend shows the two colours.
 
 **Where they stand on the map** (2026-12-26, owner: "one on every tower as soon as single towers can be seen, without choosing one"): at every
-tower with questions, whatever is entered or chosen; nobody while the whole world is in the picture (`m3Guardians.guardLod`, `wholeWorld`).
+tower with questions **that stands at its full height** (2026-12-27, owner: "the guardian on the tower should be only shown when the tower is
+displayed fully … also the flags"): on the towers of the deepest region one is in, once they have finished growing (`M3Tower.small`,
+`GuardTop.small`, 2D `standsFull`). Above that level the towers are small discs without guardian, banner or star; what is won still shows by
+the pale top or the knowledge circle and by the paved ways. Who comes down to what is chosen is seen all the same.
 Won: he holds the banner of his tower in his hand and has no dots; what is known, due and not known shows the **knowledge circle** on the
 tower's top (`map3d/m3Circle.ts`), its numbers stand in the tower's box. Fallen: full red and solid. When a tower not won is chosen, the
 guardians of the towers beneath that a challenge "with foundation" would take on come down and stand round it; when a centre is chosen,
@@ -192,14 +209,19 @@ A repetition is a round in the same arena with only the guardians who have somet
   (`MapView.repeatDue`). **At a won tower itself** (2026-12-26) the measure says it, with the numbers of its knowledge circle
   (`model/challenge.repeatAt`): every group between 10 and 100 %, and those below 10 % that were answered. The review spacing stays
   the learner's own.
-- **Where**: the house's box ("Repeat in the arena · N", its last group: everything due in the world, the world's star as the
-  arena), a region's box (its towers, the region's shape) and a tower's box and page (that tower). In the boxes of a region and of a
+- **Where**: the house's box — since 2026-12-27 a choice of its own beside Learn and Listen, **"Repetition"** (pl „Powtórka”), with the number of its
+  questions, seen at once and only while something is due (everything due in the world, the world's star as the arena); a region's box (its towers, the region's shape) and a tower's box and page (that tower). In the boxes of a region and of a
   tower not won the entry is a quiet row under the tiles (`BoxSpec.after`: the three tiles stay the box's first thing); at a won
   tower it is the first button. It appears only while something is due there.
 - **The dots** (2026-12-26, owner: "the colour … is referring to the knowness and is gradual from red by yellow to green"): one per
   question of the round, the best known first, each in the colour of how well it is known now, without steps (`repeatDots` →
   `ArenaGuardian.dots` 0 … 1 → `lifeColour`, 256 cached steps). Right: its dot turns green (W4). Wrong: its dot turns red while the new red
   one comes in (W5). A conquest keeps light red and light green.
+- **One round, everybody together** (2026-12-27, the owner): all guardians of the round stand in the arena at once, never split into groups,
+  and the questions come **in random order across them** (`mixedOf`; the more somebody still has, the likelier he is next) — never the same
+  guardian twice in a row while another one has a question, also after a wrong answer. A round takes at most 24 questions of at most
+  12 guardians (`REPEAT_QUESTIONS`, `REPEAT_GUARDIANS`); when more is due, the least known come first (`repeatRound`) and the choice says
+  "24 of 60"; the rest is still due and comes next time. What counts has not changed.
 - **The round**: each guardian's lights are exactly his due questions; the tries are their number. The same flow: the asker steps
   forward, the card waits for "Dalej", right puts a light out, wrong raises his strength; after a wrong answer an easier question only
   from what is lit in the round (never a new question of the foundation, never a guest).
@@ -217,6 +239,9 @@ run through all cards with its own rules (`wmRuns.ts`), shown in the same layout
 another guardian steps forward; then the first one asks again. The card says so in one line (`ChallengeRun`, `easier`).
 **Not in a repetition, and not for a tower that was already conquered when the run began** (owner, 2026-12-26): there the easier question
 comes only from the same tower's own lit questions; if it has none, the same guardian asks again (`model/challenge.ts` `easierOf`).
+**Nor for one chosen tower** (2026-12-27, the owner: "no other guardian joins"): "Conquer · only this tower" is one guardian from the first question to
+the last; the easier question, and the one in between, is his own. The step down to the foundation belongs to "Conquer in a cascade", a region
+and the world.
 
 ## 4a. A won tower's box, the centre's box, the panel's edge (2026-12-26)
 
@@ -224,7 +249,10 @@ comes only from the same tower's own lit questions; if it has none, the same gua
   empty "Not fully won yet: one round with every answer right the first time is missing") and at most two buttons: "Repeat (n)" and
   "Conquer fully". While it warns (`TowerState.warns`), one line says so in words ("Your knowledge is fading: repeat it before the tower
   falls"; "within a day" only when `fallsAt` is less than 24 hours away). No next step and no road: these stand at the centre, in the menu and on the map. Its page shows the same buttons.
-- **The centre**: closed Learn and Listen; "Everything possible now" unfolds learn, listen, laboratories, repetition.
+- **A tower not won** (2026-12-27, the owner): three buttons under each other, in this order: "Teach me" (pl „Naucz mnie”; the filled one: the path that
+  explains the tower), "Conquer in a cascade", and last "Conquer · only this tower" (`play/challengeBox.ts`).
+- **The centre**: closed Learn, Listen and, while something is due, Repetition (a laboratory only where one of the first two has nothing);
+  "Everything possible now" unfolds learn, listen, laboratories, repetition.
 - **The invitation** says one word ("Here"); what waits is its accessible name, the reason its title.
 - **Boxes and the invitation stand above the rings** of their thing (`BoxAnchor.clear`, `boxAnchor.hangOver`). Where the picture has no
   room above, the box waits whole and still at its upper edge (`data-above-stay`) while the camera glides once by what is missing
@@ -274,7 +302,9 @@ out, she walks on from where she stands.
 
 ## 7. Checks
 
-`app-wm-arena-check` (dots, the spark, the double click / tap and the chip's button; 4b: theatres of 13–600 in sectors, targets ≥ 24 px
+`app-wm-calculator-check` (the calculator on the real question screen, 390×844, 844×390 and 740×330: one field, nothing covered, the arena's
+place, a new question empty, the word beside the field), `app-calculator-check` (11b: the strip per question, the caret),
+`app-wm-home-check` (the centre's choices), `app-wm-arena-check` (dots, the spark, the double click / tap and the chip's button; 4b: theatres of 13–600 in sectors, targets ≥ 24 px
 or the stated least on a phone, waiting guardians, the flat tiers), `app-wm-challenge-screen-check` (the back button, the spark's start,
 the pick; 4/4b: the choice, the kept choice, the group bar, a switch that waits for "Dalej" and one at once in a moment),
 `app-wm-challenge-check` (§8 sectors and groups: 30 / nested / own towers / 40 in 4 / 600, tries of the whole run, lights out at every

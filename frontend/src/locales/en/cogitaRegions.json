@@ -420,7 +420,7 @@
     "way": "Show me the way to {name}"
   },
   "home": {
-    "learn": "Learn",
+    "review": "Repetition", "learn": "Learn",
     "repeat": "Repeat",
     "listen": "Listen",
     "again": "Hear again",

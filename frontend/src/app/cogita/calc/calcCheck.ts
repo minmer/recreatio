@@ -7,7 +7,8 @@
  *   advice    ONE line for all number questions where nothing is written (on the question, its worksheet or the settings):
  *             "12 questions ask for a number and do not say whether a calculator is allowed; they have one."
  *   warnings  the keys do not fit: the solution or the `let` of a generated question uses `sqrt`, `sin` … and its calculator has
- *             no such key; a key set named that the world does not have; a key set that names keys no calculator has
+ *             no such key; a key set named that the world does not have; a key set that names keys no calculator has; 2026-12-27:
+ *             "mode" says the opposite of "calculator"
  * </code>
  *
  * 2026-12-23 — AGAINST THE BASE THE DOCUMENT GOES INTO (`calcAroundOf`): what its settings already say (an import merges settings),
@@ -19,7 +20,7 @@ import { t } from '../../core/i18n';
 import { kitLookup } from '../../pages/motion/scene/kitRefs';
 import type { CogitaLibrary } from '../store';
 import { isCalcKey, type CalcKey } from './calcEdit';
-import { decideCalc, isNumberAnswer, readKeySet, type CalcLayer, type KeySetLookup } from './calcRule';
+import { calcOfQuestion, decideCalc, isNumberAnswer, QUESTION_MODES, readKeySet, readQuestionMode, type CalcLayer, type KeySetLookup } from './calcRule';
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter(isObj) : []);
@@ -139,12 +140,16 @@ export function calcImportNotes(doc: unknown, around: CalcAround = {}): CalcImpo
     if (!isQuestion(row) || row.remove === true || !isObj(row.data)) continue;
     const data = row.data;
     const sheet = sheetOf(data.owner);
-    const layers: CalcLayer[] = [{ level: 'question', calculator: data.calculator }, { level: 'worksheet', calculator: sheet }, { level: 'base', calculator: base }];
+    const layers: CalcLayer[] = [{ level: 'question', calculator: calcOfQuestion(data) }, { level: 'worksheet', calculator: sheet }, { level: 'base', calculator: base }];
     const asks = asksNumber(data);
     const decision = decideCalc(layers, asks, lookup);
     if (asks && decision.from === 'rule') silent += 1;
     const name = typeof data.prompt === 'string' && data.prompt.trim() !== '' ? data.prompt.trim().slice(0, 60) : typeof row.ref === 'string' ? row.ref : '?';
     if (decision.missing !== null) warnings.push(t('calculator.check.missingSet', { question: name, name: decision.missing }));
+    /* 2026-12-27 — "mode" and "calculator" say the opposite of each other: the button follows "calculator", the label the mode */
+    const mode = readQuestionMode(data.mode);
+    if (mode !== undefined && decision.on !== (mode === 'calculator') && decision.from === 'question') warnings.push(t('calculator.check.modeSays', { question: name, mode }));
+    if (mode === undefined && data.mode !== undefined && data.mode !== null && data.mode !== '') warnings.push(t('calculator.check.modeUnknown', { question: name, mode: String(data.mode), modes: QUESTION_MODES.map((m) => `"${m}"`).join(', ') }));
     if (!decision.on) continue;
     const lacking = keysUsedIn(calculationsOf(data)).filter((k) => isCalcKey(k) && !decision.keys.keys.has(k) && !(k === 'sq' && decision.keys.keys.has('pow')));
     if (lacking.length > 0) warnings.push(t('calculator.check.keysMissing', { question: name, keys: lacking.join(', '), set: decision.keys.ref }));

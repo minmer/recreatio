@@ -178,6 +178,22 @@ export function cardAsksNumber(answer: AnswerLike): boolean {
 export const gapAsksNumber = (gap: { readonly accepted: readonly string[]; readonly choices?: readonly string[] }): boolean =>
   (gap.choices === undefined || gap.choices.length === 0) && isNumberAnswer(gap.accepted[0] ?? '');
 
+/**
+ * 2026-12-27 (owner: "the learner must see at once whether a task is to be estimated, calculated in the head, or done with the
+ * calculator") — THE QUESTION'S `"mode"`: a small label beside the answer. It also says whether the calculator is there when the
+ * question does not say `"calculator"` itself; without a mode: no label, the calculator as ever.
+ */
+export const QUESTION_MODES = ['estimate', 'mental', 'calculator'] as const;
+export type QuestionMode = (typeof QUESTION_MODES)[number];
+export const readQuestionMode = (raw: unknown): QuestionMode | undefined => QUESTION_MODES.find((m) => m === raw);
+
+/** What a question says about its calculator: `"calculator"` as written, else what its mode means; `undefined`: nothing. */
+export function calcOfQuestion(data: Readonly<Record<string, unknown>>): unknown {
+  if (data.calculator !== undefined && data.calculator !== null && data.calculator !== '') return data.calculator;
+  const mode = readQuestionMode(data.mode);
+  return mode === undefined ? undefined : mode === 'calculator';
+}
+
 /** The key `calculator` a card carries (cards.ts copies it from the question). */
 export const ownCalcOf = (card: object): unknown => (card as { readonly calculator?: unknown }).calculator;
 

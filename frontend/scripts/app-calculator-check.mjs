@@ -46,7 +46,7 @@ export * from '${app}cogita/calc/calcStore';
 export { calcAroundOf, calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
 export { CalcHub, calcHub, calcShown } from '${app}cogita/calc/calcHub';
 export { CalcDock } from '${app}cogita/calc/Calculator';
-export { keeperOf } from '${app}cogita/calc/calcHost';
+export { keeperOf, useCalcField } from '${app}cogita/calc/calcHost';
 export { mergePosition, placesToSend, CALC_PREFIX } from '${app}cogita/learn';
 export { tIn, withLang } from '${app}core/i18n';
 export { useImportReview } from '${app}cogita/ImportReviewPanel';
@@ -246,7 +246,7 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
 {
   globalThis.localStorage = storage();
   const hub = new C.CalcHub();
-  const f = field(hub, 'ans', { key: 'koło', name: 'Pole koła' });
+  const f = field(hub, 'ans', { key: 'koło', name: 'Pole koła', scope: 'lab:koło' });
   type(hub, '2×π×70'); enter(hub);
   type(hub, '①×200'); enter(hub);
   type(hub, '②÷100'); enter(hub);
@@ -267,7 +267,7 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   ok('an answer field holding ③: ① corrected before checking — it follows; after — it stays; the way is kept beside the solution');
 
   /* typing cuts the link */
-  const g = field(hub, 'typed', { key: 'drugie' });
+  const g = field(hub, 'typed', { key: 'drugie', scope: 'lab:koło' });
   hub.dropOn(target({ 'data-calc-drop': 'field', 'data-field': 'typed' }), { line: l3 });
   hub.cut('typed');
   hub.edit(l1); hub.keyboard('Backspace', { ctrl: false, shift: false }); hub.keyboard('Backspace', { ctrl: false, shift: false }); type(hub, '20'); enter(hub);
@@ -466,6 +466,9 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   assert.ok(!keys.warnings.some((w) => /Pytanie 4/.test(w)), 'a world key set that has sqrt');
   assert.deepEqual(C.keysUsedIn('sqrt(x) + x^2 + pi*r + a^n'), ['sqrt', 'pi', 'sq', 'pow']);
   assert.deepEqual(C.calcImportNotes(null), { advice: [], warnings: [] });
+  /* 2026-12-27 — "mode": accepted; the opposite of "calculator" and an unknown word are said */
+  const modes = C.calcImportNotes({ entities: [['mental', false], ['estimate', undefined], ['estimate', true], ['roughly', false]].map(([mode, calculator], i) => ({ kind: 'question', ref: `@m${i}`, data: { form: 'number', prompt: `Tryb ${i}`, number: 4, mode, calculator } })) });
+  assert.deepEqual([modes.advice.length, modes.warnings.length, /Tryb 2/.test(modes.warnings[0] ?? ''), /Tryb 3/.test(modes.warnings[1] ?? '') && /roughly/.test(modes.warnings[1] ?? '')], [0, 2, true, true], JSON.stringify(modes));
   ok('import check: ONE line for 12 silent number questions; warnings: unknown keys, sin/x^3 without a key, a key set nobody has');
 }
 
@@ -587,7 +590,7 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   let set = null;
   const reg = (id, label) => ({
     id, key: `k-${id}`, name: 'Sekundy', keys: SCHOOL, scope: 'session:dock', lang: 'pl', text: '2 s', locked: false, unit: '', bare: false,
-    setText: () => undefined, submit: () => { set = id; }, ...(label === undefined ? {} : { submitLabel: label })
+    setText: () => undefined, submit: () => { set = id; }, ...(label === undefined ? {} : { submitLabel: label, slot: true })
   });
   const action = () => {
     const html = C.renderToStaticMarkup(C.createElement(C.CalcDock, {}));
@@ -602,9 +605,12 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   assert.equal(set, 'bench');
   const offB = hub.register(reg('card'));
   hub.activate('card');
-  assert.equal(action(), 'Sprawdź', 'a question says nothing: "Sprawdź"');
+  /* 2026-12-27 (owner: one input, one "Check") — a question's field is on its card: the dock repeats neither its text nor its action */
+  const html = C.renderToStaticMarkup(C.createElement(C.CalcDock, {}));
+  assert.equal(action(), null, 'no second "Sprawdź"');
+  assert.ok(!html.includes('calc-answer-row') && !/<input/.test(html) && !html.includes('Sekundy'), 'no second input, nothing of the question repeated');
   hub.close(); offA(); offB();
-  ok('the dock\'s action says the field\'s own word: "Ustaw" for a value on the bench (and a new word at once), "Sprawdź" for a question');
+  ok('the dock\'s action says "Ustaw" for a value on the bench (and a new word at once); for a question it has no input, no action and no text of it');
 
   /* pages of whole keys: everything when it fits; otherwise › ends a page, ‹ begins the next; every key on exactly one page */
   assert.deepEqual(C.fnPages(10, 10), [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]);
@@ -619,6 +625,88 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
     });
   }
   ok('the function keys in pages of whole keys: all when they fit, › and ‹ take a place, every key on exactly one page');
+}
+
+/* == 11b. 2026-12-27 (owner) — one input, one keyboard, an empty calculator for every question ========================================== */
+{
+  globalThis.localStorage = storage();
+  const hub = new C.CalcHub();
+  const lines = () => hub.view().strip.lines.length;
+  const a = field(hub, 'a', { key: 'a', scope: 'session:r', name: 'Włos ma grubość $d$' });
+  hub.open('a');
+  type(hub, '6×3600'); enter(hub);
+  hub.intoField('a', { line: idOf(hub, 1) });
+  type(hub, '1+');
+  a.lock();
+  assert.equal(lines(), 1, 'the verdict: the calculation still stands');
+  a.off();
+  const b = field(hub, 'b', { key: 'b', scope: 'session:r' });
+  const v = hub.view();
+  assert.deepEqual([v.strip.lines.length, v.draft.toks.length, v.canUndo, v.canRedo, v.links.size, v.cursorIn, v.open, v.active.id], [0, 0, false, false, 0, 'draft', true, 'b']);
+  assert.ok(v.strip.ways.a !== undefined, 'the way to the answer before stays');
+  type(hub, '2+2'); enter(hub);
+  /* taken off and put up again unanswered (a moment on the map): the same question, its calculation stays */
+  b.off();
+  const b2 = field(hub, 'b2', { key: 'b', scope: 'session:r' });
+  assert.equal(lines(), 1);
+  /* answered and asked again: a new question */
+  b2.lock(); b2.off();
+  const b3 = field(hub, 'b3', { key: 'b', scope: 'session:r' });
+  assert.equal(lines(), 0);
+  type(hub, '5+5'); enter(hub);
+  /* two open questions side by side share the strip; the next one, once the first is answered, begins empty */
+  const c = field(hub, 'c', { key: 'c', scope: 'session:r' });
+  hub.activate('c');
+  assert.equal(lines(), 1);
+  b3.lock(); hub.update({ ...c.reg });
+  assert.equal(lines(), 0);
+  b3.off(); c.off();
+  /* the gaps of one question are one question; another question in the same place (no new field) is a new one */
+  const g1 = field(hub, 'g1', { key: 'g#1', scope: 'session:r' });
+  type(hub, '7+7'); enter(hub);
+  const g2 = field(hub, 'g2', { key: 'g#2', scope: 'session:r' });
+  hub.activate('g2');
+  assert.equal(lines(), 1);
+  g2.off();
+  g1.reg.key = 'h#1'; hub.update({ ...g1.reg });
+  assert.equal(lines(), 0);
+  g1.off();
+  ok('a new question starts with an empty calculator (line, history, undo, half-written); the same question put up again keeps it; the ways stay');
+
+  /* a laboratory keeps its strip through its tasks, and a value asked on the bench never empties anything */
+  const t1 = field(hub, 't1', { key: 't1', scope: 'lab:x' });
+  type(hub, '1+1'); enter(hub);
+  t1.lock(); t1.off();
+  const t2 = field(hub, 't2', { key: 't2', scope: 'lab:x' });
+  assert.equal(lines(), 1);
+  t2.off();
+  ok('a laboratory keeps one strip through its tasks');
+
+  /* the calculator's keys write into the field that has the cursor: digits, the comma once, minus on and off, ⌫, ↵ checks */
+  let sent = null;
+  const n = field(hub, 'n', { key: 'n', scope: 'session:r' });
+  n.reg.submit = () => { sent = n.reg.text; }; hub.update({ ...n.reg });
+  hub.open('n'); hub.cursorTo('answer');
+  for (const k of [{ decimal: true }, { digit: '4' }, { decimal: true }, { op: '-' }, { digit: '5' }, { digit: '9' }, { back: true }]) hub.pad(k);
+  assert.equal(n.reg.text, '-0,45');
+  hub.pad({ op: '-' });
+  hub.pad({ enter: true });
+  assert.equal(sent, '0,45');
+  assert.equal(lines(), 0, 'nothing of it went into the calculation');
+  n.off();
+  ok('with the cursor in the answer field the calculator\'s keys are its keyboard, ↵ checks');
+
+  /* the field itself: no system keyboard while the calculator's keys show; the usual one closed, folded, or without a calculator */
+  const one = C.calcHub;
+  const Field = ({ own, asks = true }) => C.createElement('input', { ...C.useCalcField({ key: 'z', name: 'z', own, asks, lang: 'pl', text: '', setText: () => undefined, locked: false }).input });
+  const mode = (props = {}) => /inputmode="([^"]*)"/i.exec(C.renderToStaticMarkup(C.createElement(Field, props)))?.[1] ?? 'usual';
+  const host = one.register({ id: 'host', key: 'z', name: 'z', keys: SCHOOL, scope: 'session:z', lang: 'pl', text: '', locked: false, unit: '', bare: false, setText: () => undefined, submit: null });
+  assert.equal(mode(), 'usual');
+  one.open('host');
+  assert.deepEqual([mode(), mode({ own: false }), mode({ own: true, asks: false })], ['none', 'usual', 'usual']);
+  one.toggleKeys(); assert.equal(mode(), 'usual', 'keys folded away'); one.toggleKeys();
+  one.close(); assert.equal(mode(), 'usual'); host();
+  ok('one keyboard: inputmode="none" exactly while the calculator\'s own keys show');
 }
 
 /* == 12. nothing a learner built is lost: where the strips are kept ==================================================================== */
@@ -680,9 +768,11 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   const again = new C.CalcHub();
   const offAgain = again.useStore(C.shownCalc('acc1'), 2);
   const shownField = field(again, 'again', { scope: 'session:base' });
-  assert.equal(again.view().strip.lines.length, 1);
+  /* 2026-12-27 — outside a laboratory a question begins with an empty strip (what is kept stays kept until something is calculated) */
+  assert.equal(again.view().strip.lines.length, 0);
+  assert.equal(linesOf(dev.getItem('cg-calc:acc1~shown|session:base')), 1);
   shownField.off(); offAgain();
-  ok('2b: learner-less strips are kept on the device (shown to others apart from the own ones) — a remount or reload keeps them');
+  ok('2b: learner-less strips are kept on the device (shown to others apart from the own ones)');
 
   /* (3) a strip read from a stale copy: the newer one that comes later replaces it while nothing was changed here */
   const dev3 = storage();

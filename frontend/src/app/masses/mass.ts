@@ -130,6 +130,14 @@ export interface PublicMass {
   readonly skipped?: boolean;
   readonly moved?: boolean;
 
+  /**
+   * 0163 — abgesagt, und auf dem gedruckten Bogen (`offPaper`) oder im Plan auf den Seiten (`offPage`) gar nicht genannt; `reason`: warum, für
+   * alle. Ältere Dienste nennen es nicht: dann lässt es sich nicht wählen.
+   */
+  readonly offPaper?: boolean;
+  readonly offPage?: boolean;
+  readonly reason?: string | null;
+
   readonly intentions: readonly PublicIntention[];
 
   /**
@@ -184,8 +192,12 @@ const askFor = (calendar?: string, from?: Date, to?: Date): string => {
   return query.toString();
 };
 
-export const loadPlan = (calendar?: string, from?: Date, to?: Date): Promise<Plan> =>
-  call<Plan>(`/masses?${askFor(calendar, from, to)}`);
+/** Der Plan, wie ihn jeder liest. `sheet` (0163): für den Bogen — auch mit den abgesagten, die auf den Seiten nicht stehen. */
+export const loadPlan = (calendar?: string, from?: Date, to?: Date, sheet = false): Promise<Plan> =>
+  call<Plan>(`/masses?${askFor(calendar, from, to)}${sheet ? '&sheet=1' : ''}`);
+
+/** 0163 — wie `Calendar.Items.cs` `ReasonMax`. */
+export const REASON_MAX = 300;
 
 /**
  * Der Plan der Kanzlei.

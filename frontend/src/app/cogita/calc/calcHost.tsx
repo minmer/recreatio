@@ -9,11 +9,18 @@
  *   CalcKeeper    the learner whose progress keeps the strip (without one: this device); the innermost keeper mounted counts
  *   useCalcField  the button "Calculator" beside the field, the field as a drop target, the link to a line, the way kept at checking
  *   CalcButton    the same button without a field of its own (package FRAME: the right end of the task line)
- *   CalcDockSlot  the stage's fixed place for what belongs to the learner (W15): the calculator is drawn there while it exists
+ *   CalcDockSlot  the stage's fixed place for what belongs to the learner (W15): the calculator is drawn there while it exists;
+ *                 `column` (2026-12-27): it takes the place of a scene (the arena), beside or above the question
  *   useCalcDrop   anything else that takes a result (the notebook, a value of a part on the bench)
  *   CalcValue     a number from the task's data, a part, an earlier answer — tapped or dragged into the calculator
  *   CalcWay       the lines that led to an answer, beside its solution
  * </code>
+ *
+ * 2026-12-27 (owner) — ONE INPUT, ONE KEYBOARD: the field on the card is the only answer field and "Check" on the card the only check.
+ * While the calculator is open its own keys write into the field that has the cursor (digits, the decimal sign, minus, ⌫, ↵ = check)
+ * and the field asks the system for no keyboard (`inputmode="none"`); closed, or with its keys folded away, the system's number keys
+ * come as ever. A field that needs letters closes the calculator on a touch screen. Only a value asked on the bench, whose own row
+ * folds away, still has its answer slot in the calculator (`slot`).
  */
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
@@ -24,7 +31,7 @@ import { useT } from '../../core/i18n';
 import { stageDockSlot, stageEntries, subscribeStage } from '../../ui/stage/stageStore';
 import type { Learner } from '../learn';
 import { CalcIcon, useCalcDragEvents, useCalcHub, useCalcSensors } from './calcBits';
-import { calcHub, type CalcDropHandler, type CalcFieldReg } from './calcHub';
+import { calcHub, calcShown, type CalcDropHandler, type CalcFieldReg } from './calcHub';
 import { fmtValue, lineMark, type CalcLang } from './calcModel';
 import { decideCalc, type CalcDecision, type CalcLayer, type CalcLevel, type KeySetLookup } from './calcRule';
 import { deviceCalc, learnerCalc, shownCalc } from './calcStore';
@@ -108,12 +115,13 @@ function DockHere({ id }: { id: string }) {
   return slot === null ? createPortal(<CalcDock />, document.body) : createPortal(<div className="calc-slot" data-calc-slot=""><CalcDock inSlot /></div>, slot);
 }
 
-/** W15 — the stage's fixed place for what belongs to the learner: while it is there, the calculator is drawn in it. */
-export function CalcDockSlot() {
+/** W15 — the stage's fixed place for what belongs to the learner: while it is there, the calculator is drawn in it. `column`: in the
+ *  place of a scene — everything one under another, as high as that place. */
+export function CalcDockSlot({ column = false }: { column?: boolean }) {
   const id = `slot-${useId()}`;
   const v = useCalcHub();
   useEffect(() => calcHub.slot(id), [id]);
-  return v.owner === id ? <div className="calc-slot" data-calc-slot=""><CalcDock inSlot /></div> : null;
+  return v.owner === id ? <div className="calc-slot" data-calc-slot=""><CalcDock inSlot column={column} /></div> : null;
 }
 
 /* -- a field -------------------------------------------------------------------------------------------------------------------- */
@@ -142,6 +150,8 @@ export interface CalcFieldOptions {
   readonly button?: boolean;
   /** A field with no answer slot (a task's button on the bench). */
   readonly bare?: boolean;
+  /** 2026-12-27 — its own row folds away while the calculator is open (the bench): the calculator draws its answer slot. */
+  readonly slot?: boolean;
 }
 
 export interface CalcField {
@@ -151,7 +161,7 @@ export interface CalcField {
   /** The button (null: none here). */
   readonly button: ReactNode;
   /** Spread on the input: a drop target, and the field is served when it is focused. */
-  readonly input: { readonly 'data-calc-drop'?: 'field'; readonly 'data-field'?: string; readonly onFocus?: () => void };
+  readonly input: { readonly 'data-calc-drop'?: 'field'; readonly 'data-field'?: string; readonly onFocus?: () => void; readonly inputMode?: 'none'; readonly 'data-calc-cursor'?: '' };
   /** The learner typed: the link to a line is cut. */
   readonly cut: () => void;
   /** Linked to a line now (its number) — or null. */
@@ -219,7 +229,8 @@ export function useCalcField(o: CalcFieldOptions): CalcField {
   submit.current = o.submit;
   const reg: CalcFieldReg = {
     id, key: o.key, name: o.name, keys: decision.keys, scope, lang: o.lang, text: o.text, locked: o.locked, unit: o.unit ?? '',
-    setText: (s) => setText.current(s), submit: o.submit === undefined ? null : () => submit.current?.(), submitLabel: o.submitLabel, bare: o.bare === true
+    setText: (s) => setText.current(s), submit: o.submit === undefined ? null : () => submit.current?.(), submitLabel: o.submitLabel, bare: o.bare === true,
+    ...(o.slot === true ? { slot: true } : {})
   };
   const latest = useRef(reg);
   latest.current = reg;
@@ -250,10 +261,19 @@ export function useCalcField(o: CalcFieldOptions): CalcField {
       <CalcIcon /><span className="calc-open-word">{t('calculator.button')}</span>
     </button>
   ) : null;
+  /* 2026-12-27 — the calculator's keys are the keyboard of this field while they show; the ring stays on it although a key was tapped */
+  const own = o.slot !== true && calcShown(v);
+  const keys = own && v.keysShown && o.asks && !o.locked;
+  const focused = () => {
+    calcHub.activate(id);
+    if (!own) return;
+    if (o.asks || !v.keysShown || !window.matchMedia('(pointer: coarse)').matches) calcHub.cursorTo('answer');
+    else calcHub.close(); /* words: the system's keyboard alone */
+  };
   return {
     on, decision, linked, cut,
     button: on ? withDock(button, id) : null,
-    input: on ? { 'data-calc-drop': 'field', 'data-field': id, onFocus: () => calcHub.activate(id) } : {}
+    input: on ? { 'data-calc-drop': 'field', 'data-field': id, onFocus: focused, ...(keys ? { inputMode: 'none' as const } : {}), ...(own && openNow && v.cursorIn === 'answer' && !o.locked ? { 'data-calc-cursor': '' as const } : {}) } : {}
   };
 }
 

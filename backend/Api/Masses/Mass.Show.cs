@@ -8,8 +8,9 @@ public static partial class Mass
 {
     /* -- Der Aushang --------------------------------------------------------- */
 
-    private static Task PlanAsync(HttpContext ctx, Db db, string? calendar, string? from, string? to) =>
-        ShowAsync(ctx, db, calendar, from, to, null);
+    /// <param name="sheet">0163 — `1`: für den gedruckten Bogen; dann kommen auch die abgesagten, die der Plan auf den Seiten nicht nennt.</param>
+    private static Task PlanAsync(HttpContext ctx, Db db, string? calendar, string? from, string? to, string? sheet) =>
+        ShowAsync(ctx, db, calendar, from, to, null, hidden: sheet == "1");
 
     private static async Task OfficeAsync(
         HttpContext ctx, Db db, string? calendar, string? from, string? to, string? kinds)
@@ -24,7 +25,7 @@ public static partial class Mass
             return;
         }
 
-        await ShowAsync(ctx, db, calendar, from, to, caller, wanted);
+        await ShowAsync(ctx, db, calendar, from, to, caller, wanted, hidden: true);
     }
 
     private sealed record Row(
@@ -36,7 +37,10 @@ public static partial class Mass
     /// <param name="Skipped">0079 — dieses eine Vorkommen ist abgesagt (eine Ausnahme), nicht die Reihe.</param>
     private sealed record Service(
         Row Item, DateTimeOffset OccurrenceAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
-        bool Skipped = false, bool Moved = false);
+        bool Skipped = false, bool Moved = false, Shown? Off = null);
+
+    /// <summary>0163 — wo eine abgesagte Messe nicht genannt wird, und warum sie ausfällt.</summary>
+    private sealed record Shown(bool OffPaper, bool OffPage, string? Reason);
 
     /// <summary>
     /// Welche Arten der Plan zeigt.
@@ -93,7 +97,7 @@ public static partial class Mass
     /// </summary>
     private static async Task ShowAsync(
         HttpContext ctx, Db db, string? calendar, string? from, string? to, Caller? caller,
-        IReadOnlyList<string>? kinds = null)
+        IReadOnlyList<string>? kinds = null, bool hidden = false)
     {
         kinds ??= Services;
 
@@ -181,6 +185,7 @@ public static partial class Mass
 
         var itemIds = rows.Select(r => r.Id).ToList();
         var exceptions = await Calendar.ExceptionsAsync(connection, itemIds, ctx.RequestAborted);
+        var shown = await ShownAsync(connection, itemIds, ctx.RequestAborted);
         var intentions = await IntentionsAsync(
             connection, itemIds, since, till, office, ctx.RequestAborted);
 
@@ -215,7 +220,11 @@ public static partial class Mass
 
                 if (starts < since || starts > till) continue;
 
-                services.Add(new Service(row, at, starts, starts + span, skipped, moved));
+                /* 0163 — was die Kanzlei von den Seiten nahm, geht dort auch nicht hinaus. */
+                var off = skipped ? shown.GetValueOrDefault((row.Id, at)) : null;
+                if (off is { OffPage: true } && !hidden) continue;
+
+                services.Add(new Service(row, at, starts, starts + span, skipped, moved, off));
             }
         }
 
@@ -247,6 +256,11 @@ public static partial class Mass
                 skipped = s.Skipped,
                 moved = s.Moved,
 
+                /* 0163 — abgesagt, und auf dem Bogen oder auf den Seiten gar nicht genannt; und warum. */
+                offPaper = s.Off?.OffPaper ?? false,
+                offPage = s.Off?.OffPage ?? false,
+                reason = s.Off?.Reason,
+
                 // WO sie ist. Ohne das ist ein Sammelplan eine Liste von Uhrzeiten.
                 calendarId = Ids.ToText(s.Item.CalendarId),
                 calendarTitle = s.Item.CalendarTitle,
@@ -277,6 +291,31 @@ public static partial class Mass
                 values = Calendar.PublicValuesAt(values, s.Item.Id, s.OccurrenceAt)
             })
         });
+    }
+
+    /// <summary>0163 — die abgesagten Vorkommen, zu denen die Kanzlei mehr gesagt hat als „abgesagt".</summary>
+    private static async Task<Dictionary<(Guid, DateTimeOffset), Shown>> ShownAsync(
+        SqlConnection connection, List<Guid> itemIds, CancellationToken ct)
+    {
+        var map = new Dictionary<(Guid, DateTimeOffset), Shown>();
+        if (itemIds.Count == 0) return map;
+
+        var names = string.Join(", ", itemIds.Select((_, i) => $"@i{i}"));
+
+        await using var cmd = new SqlCommand(
+            "SELECT item_id, original_start, off_paper, off_page, reason FROM app.calendar_exception "
+            + $"WHERE cancelled = 1 AND item_id IN ({names});", connection);
+
+        for (var i = 0; i < itemIds.Count; i++) cmd.Parameters.AddWithValue($"@i{i}", itemIds[i]);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            map[(reader.GetGuid(0), reader.GetDateTimeOffset(1))] =
+                new Shown(reader.GetBoolean(2), reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetString(4));
+        }
+
+        return map;
     }
 
     /// <summary>

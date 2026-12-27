@@ -111,6 +111,9 @@ export class M3Anim {
     return stackHeight(ease((now - e.t0) / e.ms), e.from, e.to, e.disc, e.discs);
   }
 
+  /** 2026-12-27 — it has reached the height it is to have (it does not grow or sink now). */
+  settled(id: string, now: number): boolean { const e = this.h.get(id); return e === undefined || now >= e.t0 + e.ms; }
+
   /** A conquered tower's flag: 0 (down) … 1 (up). */
   flagAt(id: string, now: number): number {
     const t0 = this.flags.get(id);

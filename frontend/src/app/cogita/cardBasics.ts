@@ -252,6 +252,8 @@ export interface Card {
    * points a right answer is worth (`questionWeight`). Left out: 1. Knowledge and the map do not count it.
    */
   readonly difficulty?: number;
+  /** 2026-12-27 — estimate, in the head, or with the calculator (`"mode"` of a question, `calc/calcRule.ts`): a quiet label beside the answer. Left out: none. */
+  readonly mode?: 'estimate' | 'mental' | 'calculator';
   /**
    * 2026-12-06 (`ui/geo/mapSpec.ts`) — die Karte der Frage ("map"): bei „Pokaż na mapie" das Antwortfeld (Blick, Bereich, Zoom, Ebenen), bei
    * jeder anderen Form unter der Frage gezeigt („Co to za miejsce?"). Fehlt es: keine (bei „Pokaż na mapie" Polen ohne Namen).

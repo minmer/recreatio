@@ -335,6 +335,19 @@
     "cancelledMass": "cancelled",
     "collective": "Collective intentions ({count})"
   },
+  "cancel": {
+    "title": "Cancel: {what} {when}",
+    "shownTitle": "What people see: {what} {when}",
+    "stays": "Only this date is cancelled. The series stays, and you can restore the date later.",
+    "reason": "Reason (optional, everybody can read it)",
+    "reasonExample": "e.g. public holiday, Masses as on Sunday",
+    "onPage": "Show on the website that it is cancelled",
+    "onPaper": "Say on the printed sheet that it is cancelled",
+    "confirm": "Cancel this date",
+    "keep": "Do not cancel",
+    "saved": "Saved: {what} {when}.",
+    "failed": "Could not be saved."
+  },
   "plan": {
     "empty": "There is no Mass, confession or devotion in these two weeks. Create them under “New entry”.",
     "cancelledOnce": "cancelled (this date only)",
@@ -342,6 +355,9 @@
     "noIntentions": "no intentions",
     "intentions": "Intentions",
     "restore": "Restore",
+    "offPaper": "not on the print",
+    "offPage": "not on the website",
+    "shown": "Reason and display",
     "cancel": "Cancel",
     "inCalendar": "In the calendar"
   },
@@ -355,6 +371,9 @@
   "print": {
     "blocked": "The print could not be opened — the browser may have blocked the new window.",
     "failed": "The print could not be prepared.",
+    "cancelledTitle": "Cancelled Masses on these days. The sheet says “Mass cancelled”, unless you leave them off.",
+    "leaveOut": "{when}: leave off the sheet",
+    "choiceFailed": "The choice could not be saved.",
     "title": "Print for the notice board",
     "hint": "The sheet runs from Monday to Sunday — that is how it hangs on the notice board. Collective intentions get a separate page with room for additions.",
     "print": "Print intentions (A4)",

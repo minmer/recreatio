@@ -353,6 +353,19 @@
     "cancelledMass": "odwołana",
     "collective": "Intencje zbiorowe ({count})"
   },
+  "cancel": {
+    "title": "Odwołanie: {what} {when}",
+    "shownTitle": "Co widzą ludzie: {what} {when}",
+    "stays": "Odwołujesz tylko ten termin. Seria zostaje, a termin możesz później przywrócić.",
+    "reason": "Powód (nieobowiązkowy, każdy może go przeczytać)",
+    "reasonExample": "np. święto, msze jak w niedzielę",
+    "onPage": "Pokaż na stronie internetowej, że termin jest odwołany",
+    "onPaper": "Napisz na drukowanym arkuszu, że msza jest odwołana",
+    "confirm": "Odwołaj ten termin",
+    "keep": "Nie odwołuj",
+    "saved": "Zapisano: {what} {when}.",
+    "failed": "Nie udało się zapisać."
+  },
   "plan": {
     "empty": "W tych dwóch tygodniach nie ma żadnej mszy, spowiedzi ani nabożeństwa. Załóż je w „Nowy wpis\".",
     "cancelledOnce": "odwołana (tylko ten termin)",
@@ -360,6 +373,9 @@
     "noIntentions": "bez intencji",
     "intentions": "Intencje",
     "restore": "Przywróć",
+    "offPaper": "nie na wydruku",
+    "offPage": "nie na stronie internetowej",
+    "shown": "Powód i widoczność",
     "cancel": "Odwołaj",
     "inCalendar": "W kalendarzu"
   },
@@ -373,6 +389,9 @@
   "print": {
     "blocked": "Nie udało się otworzyć wydruku — przeglądarka mogła zablokować nowe okno.",
     "failed": "Nie udało się przygotować wydruku.",
+    "cancelledTitle": "Msze odwołane w tych dniach. Na arkuszu jest „msza odwołana”, chyba że je pominiesz.",
+    "leaveOut": "{when}: pomiń na arkuszu",
+    "choiceFailed": "Nie udało się zapisać wyboru.",
     "title": "Wydruk do gabloty",
     "hint": "Arkusz idzie od poniedziałku do niedzieli — tak wisi w gablocie. Intencje zbiorowe dostają osobną stronę, z miejscem na dopiski.",
     "print": "Drukuj intencje (A4)",

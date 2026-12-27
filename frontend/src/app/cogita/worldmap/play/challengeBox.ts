@@ -3,8 +3,10 @@
  * through `t`), no React: the host (MapView) renders the line and the buttons in its own box above the thing.
  * <code>
  *   challengeNeed(w, state, target)     how much a challenge would still ask (the lights of all its guardians) of how many questions
- *   challengeBox(t, need, kind)         the line ("Hier ist noch alles neu. Kennst du es schon? Dann zeig es.") and the buttons
- *                                       Herausfordern (+ Mit Fundament on a tower with towers beneath to win) + Kennenlernen (always)
+ *   challengeBox(t, need, kind)         the line ("Hier ist noch alles neu. Kennst du es schon? Dann zeig es.") and the buttons:
+ *                                       a region: Herausfordern + Kennenlernen (always); 2026-12-27 (owner) a tower, top to bottom:
+ *                                       Kennenlernen (the path that explains it: first, the filled one), in a cascade (with towers
+ *                                       beneath to win), only this tower (last)
  *   missingLine(t, n)                   the box above a tower: "Noch 3 Fragen fehlen."
  *   personBox(t, person)                a person with a lock: his own sentence (`before`, else a general one) + "2 Fragen beantworten"
  *                                       + Kennenlernen; nothing left to ask: the speech bubble, his `welcome` and "Zuhören"
@@ -65,9 +67,14 @@ export function challengeBox(t: T, need: ChallengeNeed, kind: ChallengeTarget['k
     : need.missing >= need.all ? t('cogitaChallenge.box.allNew')
       : t('cogitaChallenge.box.some', { count: need.missing, all: need.all });
   const buttons: BoxButton[] = [];
-  if (need.missing > 0) buttons.push({ key: 'challenge', label: t('cogitaChallenge.box.challenge') });
-  if (need.missing > 0 && kind !== 'region' && foundation > 0) buttons.push({ key: 'withFoundation', label: t('cogitaChallenge.box.withFoundation'), line: true });
-  buttons.push({ key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), line: need.missing > 0 });
+  if (kind === 'region') {
+    if (need.missing > 0) buttons.push({ key: 'challenge', label: t('cogitaChallenge.box.challenge') });
+    buttons.push({ key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), line: need.missing > 0 });
+    return { line, buttons };
+  }
+  buttons.push({ key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow') });
+  if (need.missing > 0 && foundation > 0) buttons.push({ key: 'withFoundation', label: t('cogitaChallenge.box.withFoundation'), line: true });
+  if (need.missing > 0) buttons.push({ key: 'challenge', label: t('cogitaChallenge.box.challenge'), line: true });
   return { line, buttons };
 }
 

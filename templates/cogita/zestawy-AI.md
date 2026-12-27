@@ -660,6 +660,8 @@ A `lab` kit holds a method — its tasks, toolbox, kits, defaults and help — w
 
 - `"calculator"` stands on a question, a task, a laboratory, a worksheet or in the base's `settings`: `true` (there; keys from further out, else `school`), `false` (not there), a key set's name (`"science"`, `"@lab/keys"`), or `{"keys": [ … ], "also": [ … ], "constants": [ … ]}`.
 - **Written down, nearest wins**: question → task → laboratory → worksheet → base. Where nothing is written anywhere, a question that asks for a number — form `number`, or a gap whose answer is a number and not a choice — has one with the `school` keys; any other has none.
+- **`"mode"`** (optional, on a question that asks for a number) says how the number is meant; the learner reads it as a quiet word beside the field: `"estimate"` ("Estimate"), `"mental"` ("In your head"), `"calculator"` ("With the calculator"). Where `"calculator"` is not written on the question itself, `"estimate"` and `"mental"` mean no calculator and `"calculator"` means one. The import check warns about another value (then no word is shown) and about a `"calculator"` that says the opposite of the mode. Without `"mode"` there is no word and nothing changes.
+- **On the screen** the calculator has no field of its own: its keys write into the question's field. Every question starts with an empty calculator; in a laboratory the lines stay for all its tasks.
 - **Key sets**: `basic` (`sq`, `sqrt`), `school` (`sq`, `pow`, `sqrt`, `pct`, `pi`, `sin`, `cos`, `tan`, `log`; degrees), `science` (all twenty: also `cbrt`, `root`, `e`, `asin`, `acos`, `atan`, `ln`, `exp`, `abs`, `fact`, `binom`). An original comes with `{"take": "school"}`; an own one is a kit of kind `calculator` (at most 12 constants, names up to 12 characters, `"angle": "deg"` or `"rad"`):
 
 ```json part
@@ -667,7 +669,7 @@ A `lab` kit holds a method — its tasks, toolbox, kits, defaults and help — w
  "keys": ["sq", "sqrt", "pct"], "constants": [{"name": "g", "value": 9.81, "unit": "m/s²"}], "angle": "deg"}
 ```
 
-- The import check warns about keys no calculator has, a key set that is not there (the `school` keys are used) and keys a `solution` or `let` needs that the calculator in reach lacks (`sqrt(…)`, `^`, `pi` …), and advises once: "N questions ask for a number and do not say whether a calculator is allowed; they have one." Write `"calculator"` on every question that asks for a number.
+- The import check warns about keys no calculator has, a key set that is not there (the `school` keys are used) and keys a `solution` or `let` needs that the calculator in reach lacks (`sqrt(…)`, `^`, `pi` …), and advises once: "N questions ask for a number and do not say whether a calculator is allowed; they have one." Write `"calculator"` on every question that asks for a number, and `"mode"` with it.
 
 ### 13.9 Proving a kit
 

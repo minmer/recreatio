@@ -47,6 +47,7 @@ import { later } from '../ui/later';
 import type { Mark, Spacing } from './knowness';
 import { scoreRef } from './scoreColour';
 import { CalcWay, useCalcField } from './calc/calcHost';
+import { calcTakesFocus } from './calc/calcHub';
 import { BaseCalcScope } from './calc/calcLib';
 import { cardAsksNumber, ownCalcOf } from './calc/calcRule';
 
@@ -335,7 +336,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     setText(''); setUnread(false); setMany(new Set()); setOrder(view.start); setPairing(NO_PAIRS); setFlipped(false);
     setPoint(null);
     /* 2026-12-23 (WORKSHEET) — the field takes the focus without scrolling the page (a bench, a stage: the object stays where it is). */
-    if (autoFocus) window.setTimeout(() => field.current?.focus({ preventScroll: true }), 30);
+    /* 2026-12-27 — with the calculator standing open for it the strip has the focus (a new question starts there, not in the answer). */
+    if (autoFocus) window.setTimeout(() => { if (!calcTakesFocus()) field.current?.focus({ preventScroll: true }); }, 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.key, card.fingerprint]);
   /* 2026-11-01 — nach der Antwort: der Satz zu einer Möglichkeit, unter der gewählten und unter jeder richtigen (✓/✗, nie nur Farbe). */
@@ -384,6 +386,9 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     ...(onGraded === undefined ? {} : { onGraded }), ...(lead === undefined ? {} : { hints: lead }), autoFocus
   };
 
+  /* 2026-12-27 (owner) — estimate, in the head, or with the calculator: seen at once, quiet, beside the answer. */
+  const mode = card.mode === undefined ? null : <span className="cg-mode" data-card-mode={card.mode}>{t(`cogitaLearnRun.card.mode.${card.mode}`)}</span>;
+
   const body = ((): ReactNode => { switch (a.form) {
     case 'text':
     case 'number':
@@ -412,6 +417,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
           {/* 2026-10-31 — jede Datumsfrage sagt, wie genau: das Jahr genügt, oder der Tag. */}
           {asked !== null && <p className="cg-precision" data-precision={asked}>{PRECISION_ASK[asked]}</p>}
           <div className="cg-row">
+            {mode}
             <input ref={field} type="text" className={reveal === undefined ? undefined : reveal.outcome.correct ? 'is-right' : reveal.outcome.near === true || reveal.outcome.correctness > 0.5 ? 'is-near' : 'is-wrong'} inputMode={a.form === 'number' ? 'decimal' : undefined} value={text} disabled={shut}
               placeholder={asked !== null ? t(DATE_HINT[asked]) : a.form === 'number' ? (a.quantity === undefined ? t('cogitaLearnRun.card.number') : t('cogitaLearnRun.card.numberUnit')) : t('cogitaLearnRun.card.answerPlaceholder')}
               aria-label={asked !== null ? t('cogitaLearnRun.card.answerHow', { how: PRECISION_ASK[asked].toLowerCase() }) : t('cogitaLearnRun.card.answer')} aria-invalid={unread || undefined}
@@ -595,7 +601,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
         {...(reveal === undefined ? {} : { reveal: { given: reveal.given, outcome: reveal.outcome } })} />;
   } })();
   /* 2026-12-22 — a question without a number field that still has the calculator (`"calculator": true`): its button under the answer. */
-  return typed || !calc.on ? body : <>{body}<div className="calc-beside">{calc.button}</div></>;
+  const labelled = mode === null || typed || a.form === 'date' ? body : <><p className="cg-mode-line">{mode}</p>{body}</>;
+  return typed || !calc.on ? labelled : <>{labelled}<div className="calc-beside">{calc.button}</div></>;
 }
 
 /**

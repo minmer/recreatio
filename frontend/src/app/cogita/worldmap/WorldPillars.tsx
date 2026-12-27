@@ -583,7 +583,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const people = useMemo(() => {
     const at = new Set(scene.places.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
     const focusKey = regions.hubs?.find((h) => h.focused)?.key ?? null;
-    return walkersOf((regions.wanderers ?? regions.routes).filter((r) => r.talk !== undefined), (x, y) => at.has(`${Math.round(x)},${Math.round(y)}`), null, phone ? 'phone' : 'desktop',
+    /* 2026-12-27 — on every map, also where nobody learns: the person is her story's one sign (the station keeps its gates). */
+    return walkersOf((regions.wanderers ?? regions.routes).filter((r) => r.talk !== undefined || regions.station !== true), (x, y) => at.has(`${Math.round(x)},${Math.round(y)}`), null, phone ? 'phone' : 'desktop',
       storyHere(regions, scene, undefined, focusKey));
   }, [regions, scene, phone]);
   const peopleHits = useRef<{ id: string; fx: number; fy: number; tx: number; ty: number; top: number }[]>([]);
@@ -1108,6 +1109,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       rgBusy = an.busy(nowMs);
       canvas.dataset.wmRgGrowing = String(changed);
     }
+    /* 2026-12-27 (the owner: "the guardian on the tower should be only shown when the tower is displayed fully … also the flags") — whether a
+       tower stands at its full height now: only then its guardian, its banner and its due flag show. */
+    const standsFull = (id: string): boolean => (regions.heights.get(id) ?? FLAT) > FLAT + 1e-6 && rgAnim.current.settled(id, nowMs);
     /* 2026-12-24 (GUARDIANS-ORDER) — the guardians now, before the towers (a tower whose guardian gave way sinks a little); drawn below. */
     const gf = guards.current, gTier = phone ? 'phone' as const : 'desktop' as const;
     if (guardians !== undefined || gf.n > 0 || gf.nFlowers > 0 || gf.sink.size > 0 || gf.nRuns > 0) {
@@ -1115,7 +1119,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (gf.until(guardians, motion) > nowMs) rgBusy = true;
       /* 2026-12-26 — how much of each shows: by his tower's radius on the screen; nobody while the whole world is in the picture, nothing for who is off it. */
       const whole = wholeWorld(regions.level, v.s / Math.max(1e-6, wholeS));
-      gf.frame(guardians, nowMs, motion, (id) => { const p = scene.byId.get(id); return p === undefined ? null : { id, x: p.x, y: p.y, r: p.r * pillarWidth, top: rgAnim.current.at(id, nowMs) * (1 - (gf.sink.get(id) ?? 0)) }; }, () => 0, (q, r) => {
+      gf.frame(guardians, nowMs, motion, (id) => { const p = scene.byId.get(id); return p === undefined ? null : { id, x: p.x, y: p.y, r: p.r * pillarWidth, small: !standsFull(id), top: rgAnim.current.at(id, nowMs) * (1 - (gf.sink.get(id) ?? 0)) }; }, () => 0, (q, r) => {
         const lod = guardLod(r * v.s, whole, !q.onTop);
         if (lod === 0) return 0;
         const [x, y] = toScr(v, q.x, q.y, q.foot);
@@ -1413,13 +1417,14 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         The masterly ★ stands on the pole's top (no longer floating over the top).
       */
       let poleTop: number | null = null;
+      const stands = standsFull(p.id);
       if (a.conquered) {
         const quiet = greyed || lod === 'dot', pole = bannerPx(rx, v.lift, phone ? 'phone' : 'desktop');
         /* 2026-12-26 — where his guardian stands as a figure the banner is in his hand (drawn with him, below): never a second one here. */
         const inHand = gf.carries(p.id);
         if (inHand) carried += 1;
-        else poleTop = drawBannerSprite(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
-        banners += 1; bannerMin = Math.min(bannerMin, pole); if (quiet) bannersQuiet += 1; bannerIds.push(p.id);
+        else if (stands) poleTop = drawBannerSprite(ctx, X, Yt, pole, regions.held?.get(p.id) ?? heldOfPlace(p), quiet, { dark: pal.dark, ink: pal.ink });
+        if (inHand || stands) { banners += 1; bannerMin = Math.min(bannerMin, pole); if (quiet) bannersQuiet += 1; bannerIds.push(p.id); }
       }
       if (p.perfect && poleTop !== null) {
         const sr = Math.max(4.5, Math.min(10, rx * 0.3));
@@ -1428,7 +1433,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         /* 2026-12-26 — won, but not fully yet: the same star, pale and empty. */
         const sr = Math.max(4.5, Math.min(10, rx * 0.3));
         drawStarOpen(ctx, X, poleTop - sr * 1.2, sr, pal.dark); starsOpen += 1;
-      } else if (p.perfect && rx > 3 && !(a.conquered && gf.carries(p.id))) {
+      } else if (p.perfect && rx > 3 && !a.conquered) {
         const sr = Math.max(5, Math.min(14, rx * 0.42));
         ctx.fillStyle = rgbCss(mix(top, pal.ink, 0.25));
         ctx.beginPath(); ctx.ellipse(X, Yt, sr * 0.8, sr * 0.8 * v.fore, 0, 0, Math.PI * 2); ctx.fill();
@@ -1453,7 +1458,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         ctx.restore();
       }
       /* Fällige Karten an einem eroberten Turm: ein kleines Fähnchen, auch von weit. 2026-12-25: the banner's colour says it now (only a tower not drawn as conquered keeps the flag). */
-      if (p.due && !a.conquered) { drawDue(ctx, X + Math.max(3, rx * 0.55), Yt - Math.max(1, ry * 0.3), pal, DUE_COLOUR[dueLevel(p.dueShare)]); dueFlags += 1; }
+      if (p.due && !a.conquered) if (stands) { drawDue(ctx, X + Math.max(3, rx * 0.55), Yt - Math.max(1, ry * 0.3), pal, DUE_COLOUR[dueLevel(p.dueShare)]); dueFlags += 1; }
       /* Das Portal: Verweise in andere Welten (nie eine Voraussetzung, nie in Höhe oder Weg). */
       if ((portals?.get(p.id) ?? 0) > 0 && rx > 7) { drawPortal(ctx, X + rx * 0.62, Yt - ry * 0.62, Math.max(2.5, rx * 0.11), pal); portalSigns += 1; }
       if (named) {

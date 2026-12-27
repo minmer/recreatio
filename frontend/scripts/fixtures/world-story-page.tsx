@@ -35,6 +35,9 @@ const LONG = {
     'Because the wire between the switch and the lamp is too long for the small current', 'Because the charge in the lamp has been used up and has to be brought anew'],
   explanation: 'A switch opens the circuit: the voltage is still there, but nothing can flow around.'
 };
+/** calc=1 (2026-12-27) — the first tower asks for numbers, as physics does: a long prompt with TeX; what is written about the calculator differs. */
+const HAIR = 'Włos ma grubość $d$. $d$ = 0,000063 m. Ile to mikrometrów? Podaj samą liczbę i pamiętaj, że $1\\,\\mathrm{\\mu m} = 10^{-6}\\,\\mathrm{m}$.';
+const CALC: readonly Record<string, unknown>[] = [{ calculator: true }, { mode: 'calculator' }, { calculator: false }, { mode: 'estimate' }, { calculator: false, mode: 'mental' }];
 const H = window as never as { __ws: Record<string, unknown> };
 H.__ws = {};
 
@@ -51,7 +54,12 @@ function Page() {
       const levels = q.get('levels') === '1' ? { ...doc, settings: [{ ...doc.settings[0], levelsSetup: RECOMMENDED_LEVELS }] } : doc;
       /* long=1: the first tower's question is long, as real ones are (a card taller than a phone's half). */
       const world = q.get('long') === '1' ? { ...levels, entities: levels.entities.map((e) => (e.ref !== '@wst/q/voltage' ? e : { ...e, data: { ...e.data, ...LONG } })) } : levels;
-      const b = await memoryBase(world, { libraryId: 'wstory00-0000-4000-8000-000000000001', areaId: 'wstory-area' });
+      const first = world.entities.find((e) => e.ref === '@wst/q/voltage')!;
+      const numbers = q.get('calc') !== '1' ? world : { ...world, entities: world.entities.flatMap((e) => (e.ref !== '@wst/q/voltage' ? [e] : CALC.map((c, i) => {
+        const { options: _o, correct: _c, ...rest } = first.data as Record<string, unknown>;
+        return { ...first, ref: i === 0 ? first.ref : `${first.ref}-${i}`, data: { ...rest, form: 'number', answers: ['63'], tolerance: 0.5, unit: 'µm', ...c, prompt: `(${i + 1}) ${HAIR}` } };
+      }))) };
+      const b = await memoryBase(numbers as typeof world, { libraryId: 'wstory00-0000-4000-8000-000000000001', areaId: 'wstory-area' });
       if (!alive) return;
       if ('error' in b) { setFailed(b.error); return; }
       const { cards: made } = await b.lib.cards('world-story');

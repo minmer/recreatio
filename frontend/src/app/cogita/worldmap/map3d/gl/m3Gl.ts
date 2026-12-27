@@ -280,7 +280,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const h = anim.heightAt(t.id, now) * (1 - (f.guardians?.frame.sink.get(t.id) ?? 0));
       const c = glide.to(`t:${t.id}`, [t.colour[0], t.colour[1], t.colour[2], t.wash, t.dim ? 1 : 0, (inp.level > 0 || t.attackable || t.conquered) && (stationLook || !t.dim) ? 1 : 0], now, gliding);
       const still = c[0] === t.colour[0] && c[1] === t.colour[1] && c[2] === t.colour[2] && c[3] === t.wash;
-      tds.push({ t: still ? t : { ...t, colour: [c[0]!, c[1]!, c[2]!], wash: c[3]! }, foot, h, flag: anim.flagAt(t.id, now), dimK: c[4], ringK: c[5] });
+      tds.push({ t: still ? t : { ...t, colour: [c[0]!, c[1]!, c[2]!], wash: c[3]! }, foot, h, flag: t.small === true || !anim.settled(t.id, now) ? 0 : anim.flagAt(t.id, now), dimK: c[4], ringK: c[5] });
       if (h > 1.5) blobList.push({ x: t.x, y: t.y, foot, r: t.r * (stationLook ? 1.6 : 1.3), colour: shadow, a: 0.3, halo: false, long: longOf(h, t.r) });
       const ha = g1(`c:${t.id}`, t.id === inp.chosen ? 1 : 0), ga = t.id === inp.goal ? 1 - ha : 0;
       if (ha > 0.01) blobList.push({ x: t.x, y: t.y, foot, r: t.r * (1.5 + 0.5 * ha), colour: pal.lit, a: 0.95 * ha, halo: true });

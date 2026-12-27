@@ -19,12 +19,14 @@ import { personRef } from '../people/refs';
  * Intentionen sie trägt und wer feiert; und sie lässt sich ändern, absagen,
  * zurückholen, im Kalender zeigen.
  */
-export function Plan({ services, names, onIntentions, onEdit, onToggle }: {
+export function Plan({ services, names, onIntentions, onEdit, onToggle, onShown }: {
   services: readonly OfficeMass[];
   names: ReadonlyMap<string, string>;
   onIntentions: (one: OfficeMass) => void;
   onEdit: (one: OfficeMass) => void;
   onToggle: (one: OfficeMass) => void;
+  /** 0163 — was die Leute von einer abgesagten Messe erfahren: Grund, Seite, Bogen. */
+  onShown: (one: OfficeMass) => void;
 }) {
   const t = useT();
   if (services.length === 0) {
@@ -54,6 +56,9 @@ export function Plan({ services, names, onIntentions, onEdit, onToggle }: {
                     {(one.title ?? '') !== '' && <span>{one.title}</span>}
                     {one.kind === CONFESSION && <span className="wk-row-side">{t('masses.row.until', { time: hour(one.endsAt) })}</span>}
                     {off && <span className="wk-tag wk-tag-warn">{one.skipped === true ? t('masses.plan.cancelledOnce') : t('masses.row.cancelledMass')}</span>}
+                    {off && (one.reason ?? '') !== '' && <span>{one.reason}</span>}
+                    {off && one.offPage === true && <span className="wk-tag">{t('masses.plan.offPage')}</span>}
+                    {off && isMass(one) && one.offPaper === true && <span className="wk-tag">{t('masses.plan.offPaper')}</span>}
                     {one.moved === true && !off && <span className="wk-tag">{t('masses.plan.moved')}</span>}
                     {isMass(one) && <span className="wk-row-side">{live === 0 ? t('masses.plan.noIntentions') : intentionsWord(live, t.lang)}</span>}
                     <PeopleLine mass={one} names={names} />
@@ -69,6 +74,9 @@ export function Plan({ services, names, onIntentions, onEdit, onToggle }: {
                       <button type="button" className={one.skipped === true ? 'wk-link-btn' : 'wk-link-btn wk-danger'} onClick={() => onToggle(one)}>
                         {one.skipped === true ? t('masses.plan.restore') : t('masses.plan.cancel')}
                       </button>
+                    )}
+                    {one.skipped === true && one.offPage !== undefined && (
+                      <button type="button" className="wk-link-btn" onClick={() => onShown(one)}>{t('masses.plan.shown')}</button>
                     )}
                     <a className="wk-link-btn" href={viewPath('calendar', dayKey(one.startsAt))}>{t('masses.plan.inCalendar')}</a>
                   </span>

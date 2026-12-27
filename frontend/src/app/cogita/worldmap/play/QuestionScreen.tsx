@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import type { Lang } from '../../../core/i18n';
 import type { Card } from '../../cardBasics';
+import { calcTakesFocus } from '../../calc/calcHub';
 import { CardFace, type Arranged, type CardStats } from '../../CardFace';
 import type { Outcome } from '../../check';
 import type { CogitaLibrary } from '../../store';
@@ -215,7 +216,8 @@ export function QuestionScreen(p: QuestionScreenProps) {
   const takeFocus = (): void => {
     const a = askEl.current, f = document.activeElement;
     focusLost.current = false;
-    if (a === null || (f !== null && f !== document.body && f.isConnected)) return;
+    /* 2026-12-27 — the calculator stands open for the new question: its strip has the focus */
+    if (a === null || calcTakesFocus() || (f !== null && f !== document.body && f.isConnected)) return;
     /* the answer first (a field, else the first option), else whatever the card offers */
     (a.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ?? a.querySelector<HTMLElement>('.cg-option:not([disabled])')
       ?? a.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]'))?.focus({ preventScroll: true });
