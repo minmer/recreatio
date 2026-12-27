@@ -181,12 +181,12 @@
   "person": {
     "before": "Zanim porozmawiamy: pokaż mi, co już wiesz.",
     "answer": {
-      "one": "Odpowiedz na {count} pytanie",
-      "few": "Odpowiedz na {count} pytania",
-      "many": "Odpowiedz na {count} pytań",
-      "other": "Odpowiedz na {count} pytania"
+      "one": "Odpowiedz na {count} pytanie, aby otworzyć",
+      "few": "Odpowiedz na {count} pytania, aby otworzyć",
+      "many": "Odpowiedz na {count} pytań, aby otworzyć",
+      "other": "Odpowiedz na {count} pytania, aby otworzyć"
     },
-    "getToKnow": "Poznaj",
+    "learnAll": "Naucz się wszystkiego, co potrzebne",
     "welcome": "Dobrze, teraz możemy porozmawiać. Usiądź i posłuchaj.",
     "listen": "Posłuchaj",
     "later": "Później",

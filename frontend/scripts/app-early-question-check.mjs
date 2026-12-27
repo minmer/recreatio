@@ -40,6 +40,7 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export * from '${app}cogita/early/earlyPack';
 export { askedAgain, dueQuestions, packFromService } from '${app}cogita/early/earlyFind';
+export * from '${app}cogita/early/earlyStage';
 export { recordEarly } from '${app}cogita/early/earlyKeep';
 export { Learner } from '${app}cogita/learn';
 export { dueAt } from '${app}cogita/knowness';
@@ -89,10 +90,34 @@ const wrong = (days) => ({ at: now - days * DAY, correctness: 0 });
   check('1 the longest overdue first', keys.indexOf('older') < keys.indexOf('old') && keys.includes('old'));
   check('1 … never a new one, one just answered, one last answered wrong, one with a picture, one of a tower not won', ['new', 'fresh', 'wrong', 'pic', 'notWon'].filter((k) => keys.includes(k)), []);
   check('1 … one of a group of variants', keys.filter((k) => k.startsWith('g')).length, 1);
-  check('1 nothing due: the one due soonest, if it rested', M.inOrder([{ card: card('a'), due: now + 9 * DAY, last: now - 2 * DAY }, { card: card('b'), due: now + 2 * DAY, last: now - 2 * DAY }, { card: card('c'), due: now + DAY, last: now - 3_600_000 }], now).map((x) => x.card.key), ['b', 'a']);
+  check('1 nothing due: the one due soonest that rested, then what was seen today (2026-12-27: a question there is, is asked)', M.inOrder([{ card: card('a'), due: now + 9 * DAY, last: now - 2 * DAY }, { card: card('b'), due: now + 2 * DAY, last: now - 2 * DAY }, { card: card('c'), due: now + DAY, last: now - 3_600_000 }, { card: card('d'), due: now + DAY, last: now - 60_000 }], now).map((x) => x.card.key), ['b', 'a', 'c']);
   check('1 … and none asked before', M.inOrder(items, now, new Set(['older']))[0].card.key !== 'older');
   check('1 not askable: code, a drawing, a map, a bound question, a table in the text', [card('x', { answer: { form: 'code' } }), card('x', { drawing: '{}' }), card('x', { map: {} }), card('x', { scope: 'class' }), card('x', { explanation: '```chart\n1\n```' })].map(M.askable), [false, false, false, false, false]);
-  check('1 at most twelve', M.pickEarly(Array.from({ length: 40 }, (_, i) => card(`n${i}`)), () => [right(50)], (m) => M.dueAt(m), now).length, 12);
+  check('1 at most twenty', M.pickEarly(Array.from({ length: 40 }, (_, i) => card(`n${i}`)), () => [right(50)], (m) => M.dueAt(m), now).length, 20);
+
+  /* 2026-12-27 — the question before the map is built */
+  {
+    const kept = new Map(), hadStore = globalThis.localStorage, hadWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+    globalThis.window ??= globalThis;
+    check('1b a map never measured here: many questions first the question, few not', [M.mapBegins('m:world', 5000), M.mapBegins('n:world', 100)], [true, false]);
+    kept.set('cg-map-ms:m:world', '900'); kept.set('cg-map-ms:n:world', '9000');
+    check('1b … measured: a quick one never waits, a slow one always', [M.mapBegins('m:world', 5000), M.mapBegins('n:world', 100)], [false, true]);
+    M.setStage('n:world', { state: 'ready' });
+    check('1b … and what it took is kept when it stands; leaving it before that keeps nothing', [Number(kept.get('cg-map-ms:n:world')) < 1000, (M.earlyReady('m:world'), kept.get('cg-map-ms:m:world'))], [true, '900']);
+    const went = [];
+    M.whenAsked('q:world', 5000, () => went.push('none'));
+    M.setStage('r:world', { first: true });
+    M.whenAsked('r:world', 5000, () => went.push('asked'));
+    const before = [...went];
+    M.setStage('r:world', { held: true, first: false });
+    M.setStage('s:world', { first: true });
+    M.whenAsked('s:world', 40, () => went.push('late'));
+    await new Promise((go) => setTimeout(go, 120));
+    check('1b the build waits for the question — not without one, and not longer than told', [before, went, M.stageOf('s:world').first], [['none'], ['none', 'asked', 'late'], false]);
+    if (hadWindow === undefined) delete globalThis.window;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: hadStore });
+  }
 
   /* 2 — as text */
   const back = M.readPack(JSON.stringify({ v: 1, lang: 'de', items: [...items, { due: 1, last: 1, card: { key: 'broken' } }] }));
@@ -235,6 +260,15 @@ if (findBrowser() === null || process.env.NO_BROWSER === '1') {
       await api.open('w=gospels&gfx=simple&store=0&cards=0&code=0&learner=0&early=3&calm=1', 0); await api.eval(watch);
       await api.until('document.querySelector("[data-world-start-go]") !== null', 8000); await api.sleep(500);
       check('6 a fast load asks nothing', await seen(), false);
+      /* 2026-12-27 (the owner: "the whole loading process should be done during answering") — the button of a big world: the question stands before anything of the map is built. */
+      await api.open('w=600&gfx=simple&store=0&cards=0&code=0&learner=0&early=9&calm=1', 0);
+      await api.until('document.querySelector("[data-world-start-go]") !== null', 12000); await api.sleep(700);
+      await api.eval(`(() => { const at = window.__at = { long: [] }; new PerformanceObserver((l) => { for (const e of l.getEntries()) at.long.push(Math.round(e.duration)); }).observe({ type: 'longtask' });
+        new MutationObserver(() => { const n = performance.now(); if (document.querySelector('[data-early-question]') !== null) at.q ??= n; if (document.querySelector('[data-rg-map]') !== null) at.map ??= n; }).observe(document.documentElement, { subtree: true, childList: true }); at.go = performance.now(); return 1; })()`);
+      await h.press('[data-world-start-go]'); await h.asked(); await h.ready();
+      const at = await api.eval('window.__at');
+      console.log(`info the question ${Math.round(at.q - at.go)} ms after the tap, the map ${Math.round(at.map - at.go)} ms; long tasks ${at.long.join(', ')} ms`);
+      check('6 a big world: the question comes at once, before the map is built; the map waits for it', [at.q - at.go < 1500, at.q < at.map, await h.gate()], [true, true, 'closed']);
       await api.open('w=gospels&gfx=simple&store=6000&cards=200&code=100&learner=200&early=1', 200); await h.asked();
       await h.choose('2'); await h.send(); await api.sleep(150); await h.next(); await api.sleep(100);
       check('6 no question left while it still loads: the usual loading layer, then the map', [await h.q(), await h.open()], [null, true]);

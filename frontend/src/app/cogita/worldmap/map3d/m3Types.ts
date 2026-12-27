@@ -399,7 +399,7 @@ export interface M3Own {
 
 /** What the host gets when the first GPU frame is verified, or why the 3D map gave up. */
 export interface M3Ready { readonly tier: M3Tier; readonly compileMs: number; readonly firstFrameMs: number; readonly pixels: number }
-/** `detached`: the canvas left the page while a frame was due (a remount after async data) — the host shows the simple map. */
+/** `detached`: only in older reports — since 2026-12-27 a canvas out of the page waits until it is back. */
 export type M3FailReason = 'nowebgl' | 'blocked' | 'lost' | 'compile' | 'draw' | 'blank' | 'load' | 'detached';
 
 /** Per-frame numbers (checks, `?wmdebug=1`). */

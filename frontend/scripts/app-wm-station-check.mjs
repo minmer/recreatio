@@ -195,7 +195,8 @@ const levelsOf = (w) => {
    every world: hubs everywhere and constant heights (every tower full at every level, one relief amplitude) — the composition of
    every landscape world changed by design. Now: hubs present, no station meshes, two builds identical, fingerprints pinned
    (re-taken 2026-12-19 after those changes; UPDATE_BASE=1 re-takes them). Re-taken 2026-12-26: a region that is only looked at has
-   no men and no wall any more (they come to what is chosen), and the lanes are part of the ground (no ribbon mesh). */
+   no men and no wall any more (they come to what is chosen), and the lanes are part of the ground (no ribbon mesh). Re-taken
+   2026-12-27: paths side by side are joined from further apart, so a few trees and plants stand elsewhere (counts differ by one to three). */
 const kitTotal = (c, kit) => c.meshes.filter((x) => x.kit === kit).reduce((s, x) => s + x.count, 0);
 const plain = { s86: X.synthetic(86), s600: X.synthetic(600), chemia: X.shaped('chemia'), gospels: X.shaped('gospels') };
 const prints = {};

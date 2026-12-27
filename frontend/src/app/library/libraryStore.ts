@@ -263,6 +263,12 @@ export class LibraryStore implements Lookup {
   /** Einträge, deren Hülle sich hier nicht öffnen lässt (Schlüssel einer fremden Epoche). */
   unreadable = 0;
   revision = 0;
+  /**
+   * 2026-12-27 (telemetry: twelve other libraries came in while a map stood, and each time all its questions, its world and its lines were
+   * made anew) — only what changed IN HERE; `revision` also rises when a neighbour changed. `CogitaLibrary.revision` counts this one, for itself
+   * and for each of its sources.
+   */
+  content = 0;
   loaded = false;
 
   /**
@@ -580,6 +586,7 @@ export class LibraryStore implements Lookup {
 
   private changed(): void {
     this.revision += 1;
+    this.content += 1;
     this.backIndex = null;
     this.searchIndex = null;
     this.textIndex = null;

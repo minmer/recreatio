@@ -83,12 +83,15 @@ export const lacksOver = (el: HTMLElement): number => { const v = Number(el.data
 
 /*
  * 2026-12-25 (the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red"; W8) —
- * THE ONE NEXT STEP ON THE GROUND: a ring at a foot (a tower, the house). 2026-12-26 (the owner: the ways stay as they are) — never a
- * path any more: a step along a path has its ring at the tower that path leads to. The element is MapView's (an <svg> over the picture, blinking by CSS); the picture that is shown writes the projected outline into its
+ * THE ONE NEXT STEP ON THE GROUND: a ring at a foot (a tower, the house). 2026-12-27 (the owner: "when I select the path, itself should be
+ * shown … red blinking. So not only the tower") — a step along a path: the path from end to end, and the ring at the tower it leads to (the
+ * ways on the grass themselves stay as they are). The element is MapView's (an <svg> over the picture, blinking by CSS); the picture that is shown writes the projected outline into its
  * <path>s after every drawn frame — at rest it draws nothing, so the blink costs no frame of the map.
- * `x, y, r`: a circle on the ground (map units).
+ * `x, y, r`: a circle on the ground (map units); `points`: the path (x, y, …, map units), clear of the circles at its ends (`tracePath`).
  */
-export interface TraceTarget { readonly kind: 'ring'; readonly x: number; readonly y: number; readonly r: number }
+export type TraceTarget =
+  | { readonly kind: 'ring'; readonly x: number; readonly y: number; readonly r: number }
+  | { readonly kind: 'path'; readonly id: string; readonly points: readonly number[]; readonly x: number; readonly y: number; readonly r: number };
 
 export interface MapTrace {
   readonly target: TraceTarget;
@@ -96,7 +99,7 @@ export interface MapTrace {
 }
 
 export const traceKey = (tr: MapTrace | null | undefined): string =>
-  (tr == null ? '' : `ring:${Math.round(tr.target.x)},${Math.round(tr.target.y)},${Math.round(tr.target.r)}`);
+  (tr == null ? '' : `${tr.target.kind === 'path' ? `path:${tr.target.id}:${tr.target.points.length}:${Math.round(tr.target.points[0] ?? 0)}|` : ''}ring:${Math.round(tr.target.x)},${Math.round(tr.target.y)},${Math.round(tr.target.r)}`);
 
 /** How many points a ring is drawn with. */
 export const TRACE_RING_STEPS = 28;
@@ -106,6 +109,32 @@ export function ringPoints(x: number, y: number, r: number): [number, number][] 
   const out: [number, number][] = [];
   for (let i = 0; i <= TRACE_RING_STEPS; i += 1) { const a = (i / TRACE_RING_STEPS) * Math.PI * 2; out.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
   return out;
+}
+
+/** A path's outline has a point about this often (map units): its bends stay, a long one costs no more than it must. */
+const TRACE_STEP = 9;
+/** A path as the trace draws it: without what lies inside the circles at its ends (the ring, the towers' feet), thinned. */
+export function tracePath(line: readonly number[], ends: readonly { readonly x: number; readonly y: number; readonly r: number }[]): number[] {
+  const out: number[] = [];
+  let held: readonly [number, number] | null = null;
+  for (let i = 0; i + 1 < line.length; i += 2) {
+    const x = line[i]!, y = line[i + 1]!;
+    if (ends.some((e) => Math.hypot(x - e.x, y - e.y) < e.r)) { if (out.length > 0) break; continue; }
+    const n = out.length;
+    if (n > 0 && Math.hypot(x - out[n - 2]!, y - out[n - 1]!) < TRACE_STEP) { held = [x, y]; continue; }
+    out.push(x, y); held = null;
+  }
+  if (held !== null && out.length > 0) out.push(held[0], held[1]);
+  return out.length >= 4 ? out : [];
+}
+
+/** The ground points of a target, piece by piece (`null`: the line ends here, the next piece begins). */
+export function tracePoints(a: TraceTarget): readonly (readonly [number, number] | null)[] {
+  const ring = ringPoints(a.x, a.y, a.r);
+  if (a.kind === 'ring') return ring;
+  const out: ([number, number] | null)[] = [];
+  for (let i = 0; i + 1 < a.points.length; i += 2) out.push([a.points[i]!, a.points[i + 1]!]);
+  return [...out, null, ...ring];
 }
 
 /**

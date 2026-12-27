@@ -22,7 +22,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { declutterAbove, placeAbove } from '../../../ui/above';
-import { anchorKey, boxOver, clearRing, hangOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
+import { anchorKey, boxOver, clearRing, hangOver, inParent, traceKey, tracePoints, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
 import { step } from '../../../core/steps';
@@ -35,7 +35,7 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { FEEL, feels, framePace, pacedDpr, stepFor } from './m3Pace';
+import { FEEL, feels, framePace, LateFrames, pacedDpr, stepFor } from './m3Pace';
 import { BANNER_MIN_PX, BANNER_POLE, PLAZA_R } from './m3Banner';
 import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { WAY_W } from './m3Own';
@@ -306,6 +306,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   /* r7 phase 2: frames since the hand-over (the first ones never count as slow), the last chained frame, the last cut sent. */
   const sinceReady = useRef(0);
   const lastTick = useRef<number | null>(null);
+  const drawnAt = useRef(0);
+  const late = useRef<LateFrames | null>(null);
   const sentCut = useRef('');
   /** Owner 2026-12-19: no labels on the 3D map (the one label is MapView's tooltip); the hover outline shown and the one fading out. */
   const olNow = useRef<{ ol: MapOutline | null; t0: number }>({ ol: null, t0: -1e9 });
@@ -396,8 +398,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (r === null || m === null || status.current === 'failed' || (status.current === 'loading' && !first)) return;
     let c = cam.current;
     if (c === null) return;
-    /* Part E: a canvas that left the page (a remount after async data) or a lost context never gets a frame — the host shows the simple map. */
-    if (glCanvas.current === null || !glCanvas.current.isConnected) { fail('detached'); return; }
+    /* Part E: a canvas that left the page or a lost context never gets a frame. 2026-12-27 (telemetry: "simple map, detached" from tablets
+       that draw well — the map had just been left) — away from the page is no failure: nothing is drawn, and back on it `resize` asks again. */
+    if (glCanvas.current === null || !glCanvas.current.isConnected) return;
     if (r.lost()) { lostRef.current = true; fail('lost'); return; }
     const f = flight.current;
     if (f !== null) {
@@ -489,11 +492,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (status.current === 'ready') {
       sinceReady.current += 1;
       /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
-      if (lastTick.current !== null && sinceReady.current > 3) {
-        P.current.onFrameTime?.(now - lastTick.current, now);
+      const ms = late.current?.next(lastTick.current !== null && sinceReady.current > 3 ? { from: lastTick.current, free: drawnAt.current, to: now } : null) ?? null;
+      if (ms !== null) {
+        P.current.onFrameTime?.(ms, now);
         /* 2026-12-27 — too slow for this device: fewer pixels first, the simple map only when that did not help. */
-        if (framePace.feed(now - lastTick.current)) P.current.onPace?.(framePace.step);
+        if (framePace.feed(ms)) P.current.onPace?.(framePace.step);
       }
+      drawnAt.current = performance.now();
       lastTick.current = busy ? now : null;
       if (!busy) reportCut();
     }
@@ -815,13 +820,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (names.length > 0) declutterAbove(names.map((nm) => nm.el.current), [P.current.box?.el.current ?? null, P.current.arrow?.el.current ?? null]);
     placeTrace(now, M);
   }
-  /** The next step's ring on the ground; behind the camera the line breaks. */
+  /** The next step on the ground (a ring; a path and the ring at its end); behind the camera the line breaks. */
   function placeTrace(now: number, M: CamMatrices): void {
     const tr = P.current.trace ?? null, el = tr?.el.current ?? null, m = model.current, st = stage.current;
     if (tr === null || el === null || m === null || st === null) return;
-    const v = vp.current, amp = ampNow(now), a = tr.target;
+    const v = vp.current, amp = ampNow(now);
     const at = (x: number, y: number) => { const q = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); return q.w > 0 ? q : null; };
-    const pts = ringPoints(a.x, a.y, a.r).map(([x, y]) => at(x, y));
+    const pts = tracePoints(tr.target).map((q) => (q === null ? null : at(q[0], q[1])));
     writeTrace(el, st, pts);
   }
   function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
@@ -1251,6 +1256,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     resize();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     ro?.observe(el);
+    late.current = new LateFrames();
     const t0 = performance.now();
     let pixels = 0;
     const hasFailed = () => status.current === 'failed';
@@ -1265,6 +1271,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       R.current = r;
       compileMs.current = await r.ready;
       if (gone) return;
+      /** On the page (again); false: this map is gone. */
+      const onPage = async (): Promise<boolean> => { while (!gone && !cv.isConnected) await new Promise((go) => { setTimeout(go, 250); }); return !gone; };
       const twoFrames = () => new Promise<void>((res) => { requestAnimationFrame(() => requestAnimationFrame(() => res())); });
       /*
         2026-12-27 (telemetry: an Android tablet, a program "failed" without a word of the driver) — the device took the context away while
@@ -1285,7 +1293,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         if (gone) return;
       }
       await quietMoment(FIRST_QUIET_MS);
-      if (gone) return;
+      if (!(await onPage())) return;
       resize();
       /* 2026-12-27 — small pictures first (`m3Pace.FEEL`): how large one may be on this device, before a long one costs us the graphics. */
       if (feels()) {
@@ -1311,6 +1319,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         picture of one colour is drawn again, twice; a context the device took away meanwhile reads as one colour, too: that is "lost".
       */
       for (let tries = 1; ; tries += 1) {
+        if (!(await onPage())) return;
         step('first-frame', () => drawFrame(performance.now(), true));
         if (hasFailed() || !(await compiled())) return;
         let px: ReturnType<typeof r.verify>;
@@ -1331,6 +1340,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     return () => {
       gone = true;
       ro?.disconnect();
+      late.current?.stop();
+      late.current = null;
       if (raf.current !== 0) cancelAnimationFrame(raf.current);
       raf.current = 0;
       if (sharpTimer.current !== 0) window.clearTimeout(sharpTimer.current);

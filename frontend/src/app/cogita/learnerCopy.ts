@@ -13,6 +13,7 @@
  */
 
 import { dropText, keepText, keptText } from '../core/copies';
+import { step } from '../core/steps';
 
 /** What is kept, as `learn.ts` writes it. */
 export interface LearnerCopy<K> {
@@ -36,7 +37,7 @@ export async function openLearnerCopy<K>(libraryId: string, holder: string): Pro
   const text = await keptText(nameOf(libraryId, holder));
   if (text === null) return null;
   try {
-    const raw = JSON.parse(text) as Partial<LearnerCopy<K>>;
+    const raw = step('learner-copy', () => JSON.parse(text) as Partial<LearnerCopy<K>>);
     if (raw.v !== 1 || typeof raw.since !== 'string' || !Number.isFinite(Date.parse(raw.since)) || typeof raw.kept !== 'object' || raw.kept === null) return null;
     return { v: 1, since: raw.since, wholeAt: typeof raw.wholeAt === 'number' ? raw.wholeAt : 0, latest: raw.latest ?? {}, kept: raw.kept };
   } catch {

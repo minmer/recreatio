@@ -39,10 +39,13 @@ export function linesOnce(world: World, input: WorldInput, mode: PlayMode): Line
   return lines;
 }
 
+/** The input of the whole world of a base, as its view reads it (kept by `worldInputOf` while the base and its questions stay). */
+export const inputOnce = (lib: CogitaLibrary, cards: readonly Card[], placeKinds: readonly string[]): WorldInput => step('world-input', () => worldInputOf(lib, cards, { placeKinds }));
+
 /** Die ganze Welt der Baza (vor jeder Teilwelt) — auch die Wahl einer Klasse braucht sie ganz. */
 export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly Card[]): { readonly input: WorldInput; readonly world: World } {
   const placeKinds = useMemo(() => placeKindsOf(view), [view]);
-  const input = useMemo(() => step('world-input', () => worldInputOf(lib, cards, { placeKinds })), [lib, lib.revision, cards, placeKinds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input = useMemo(() => inputOnce(lib, cards, placeKinds), [lib, lib.revision, cards, placeKinds]); // eslint-disable-line react-hooks/exhaustive-deps
   const world = useMemo(() => worldOnce(input), [input]);
   return { input, world };
 }
@@ -51,9 +54,15 @@ export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly 
  * 2026-12-25 (Cogita package 4) — the input of the world that is shown (`useShownWorld`'s first step), without React: the sub-world
  * (`only`) and the loaded parts (`inside`). The same function for the map and for „Ucz się" outside it (`learnHere/towerStates.ts`).
  */
+const SHOWN = new WeakMap<WorldInput, { readonly key: string; readonly inside: ReadonlySet<string> | null; readonly input: WorldInput }>();
 export function shownInputOf(full: { readonly input: WorldInput; readonly world: World }, only: LandscapeOnly | null, inside: ReadonlySet<string> | null): WorldInput {
+  /* 2026-12-27 — cut once: the same sub-world for the steps before the map (`mapAhead.ts`), the map and the next step outside it. */
+  const key = JSON.stringify(only), had = SHOWN.get(full.input);
+  if (had !== undefined && had.key === key && had.inside === inside) return had.input;
   const shown = classWorldInput(full.input, full.world, worldTags(full.world), only) ?? full.input;
-  return inside === null ? shown : loadedWorldInput(shown, shown === full.input ? full.world : readWorld(shown), inside);
+  const input = inside === null ? shown : loadedWorldInput(shown, shown === full.input ? full.world : worldOnce(shown), inside);
+  SHOWN.set(full.input, { key, inside, input });
+  return input;
 }
 
 /**

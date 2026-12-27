@@ -54,8 +54,14 @@ ok(sn({ sourceURL: 'https://recreatio.pl/assets/m3Gl-ab.js?x=1', sourceCharPosit
 const pace = new T.FramePace();
 for (let i = 0; i < 7; i += 1) pace.feed(150);
 ok(pace.step === 0 && pace.feed(150) && pace.step === 1, 'eight slow pictures: fewer pixels');
-for (let i = 0; i < 40; i += 1) pace.feed(20);
-ok(pace.step === 1, 'fast now: stays');
+for (let i = 0; i < 39; i += 1) pace.feed(20);
+ok(pace.step === 1 && pace.feed(20) && pace.step === 0, 'forty quick pictures in a row: one step back up');
+for (let i = 0; i < 8; i += 1) pace.feed(150);
+for (let i = 0; i < 200; i += 1) pace.feed(12);
+ok(pace.step === 1, 'too slow again up there: down, and no second try on this page');
+{ const q = new T.FramePace(3, 3); for (let i = 0; i < 200; i += 1) q.feed(12); ok(q.step === 3, 'what the device failed at is never tried within the page'); }
+{ const l = new T.LateFrames(); l.next({ from: 0, free: 5, to: 100 }); l.ran(20, 90); const a = l.next({ from: 100, free: 104, to: 250 }); l.ran(98, 240); const b = l.next({ from: 250, free: 255, to: 266 }), c = l.next(null), d = l.next(null);
+  ok(a === null && b === 150 && c === 16 && d === null, 'a picture that waited for the work of the page says nothing about the chip; one whose own drawing took long does', [a, b, c, d]); l.stop(); }
 for (let i = 0; i < 40; i += 1) pace.feed(150);
 ok(pace.step === T.PACE_MOST && T.pacedDpr(2, 0, true) === 2 && T.pacedDpr(1.25, 2, false) === 0.75 && T.pacedDpr(2, 3, true) === 1, 'at most three steps');
 { const q = new T.FramePace(); ok(!q.feed(450) && !q.feed(450) && !q.feed(450) && q.feed(450), 'four are enough when they took more than a second'); }

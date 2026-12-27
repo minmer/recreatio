@@ -31,11 +31,13 @@ import { parsePath } from '../../routes';
 import type { Learner } from '../learn';
 import { useRunRewards } from '../RewardsEditor';
 import { useCtx } from '../ui';
-import { readView } from '../views';
+import { readView, type ViewDoc } from '../views';
 import { WorldLandscape } from './WorldLandscape';
 import { MapFullLeave, MapPartOf, MapStartsFull } from './mapCore';
 import { useFollowView } from '../follow/followView';
-import { earlyReady } from '../early/earlyStage';
+import { afterPaint } from '../early/afterPaint';
+import { earlyReady, mapBegins, setStage, stageOf, whenAsked } from '../early/earlyStage';
+import { buildAhead, stepsAhead } from './mapAhead';
 import { WorldCard } from '../learnNext/WorldCard';
 import { doneGo, takeGo } from '../learnNext/worldGo';
 import { backOf, readWorldTrail } from '../../ui/stage/stageModel';
@@ -49,6 +51,9 @@ import '../follow/follow.css';
 /** Ist dieser Widok eine Weltkarte? */
 export const isWorldView = (data: unknown): boolean =>
   typeof data === 'object' && data !== null && ((data as { landscape?: { style?: unknown } }).landscape?.style === 'world');
+
+/** The map waits so long at most for the question that stands before it. */
+const ASK_MS = 1_200;
 
 /** The address names a thing of a world (`…/swiat[/<view>]/wieza/<id>`). */
 const thingIn = (hash: string): boolean => {
@@ -67,6 +72,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
     first says so in a painted frame („Układanie wież na wyspie"), then the map mounts and builds behind it.
   */
   const [mountMap, setMountMap] = useState(false);
+  const viewNow = useRef<ViewDoc | null>(null);
   /* 2026-12-26 — the map is open: asked for with the card's button, by the address (a thing, a page's way back), or led by a teacher. */
   const { view: wantedView, focus } = readWorldTrail(trail);
   const [asked, setAsked] = useState(() => { const at = typeof window === 'undefined' ? '' : window.location.hash; return takeGo() !== null || focus !== null || backOf(at) !== null; });
@@ -85,10 +91,21 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const open = asked || followed;
   useEffect(() => {
     if (!open || cards === null || mountMap) return undefined;
-    let tm = 0;
-    const id = window.requestAnimationFrame(() => { tm = window.setTimeout(() => afterStepsBack(() => setMountMap(true)), 0); });
-    return () => { window.cancelAnimationFrame(id); window.clearTimeout(tm); };
-  }, [open, cards, mountMap]);
+    /*
+      2026-12-27 (the owner: "the whole loading process should be done during answering") — a map that takes long here: first the question
+      stands (or there is none, or `ASK_MS` are over), then its data are built in steps with a painted frame between them (`mapAhead.ts`),
+      then the map mounts and finds them made. A quick one as before.
+    */
+    let gone = false, stop: () => void = () => undefined;
+    const mount = () => { stop = afterPaint(() => afterStepsBack(() => { if (!gone) setMountMap(true); })); };
+    if (!mapBegins(loadId, cards.length)) mount();
+    else {
+      const build = () => { const seen = viewNow.current; if (seen === null) mount(); else stop = buildAhead(stepsAhead(lib, seen, cards), mount); };
+      if (stageOf(loadId).there) setStage(loadId, { first: true });
+      stop = whenAsked(loadId, ASK_MS, build);
+    }
+    return () => { gone = true; stop(); };
+  }, [open, cards, mountMap]); // eslint-disable-line react-hooks/exhaustive-deps -- the view and the base of this opening
   const loadingFacts = (map: 'wait' | 'busy'): LoadFacts => ({
     ...NO_FACTS, store: { loaded: true, opening: null, failed: null, entries: entriesOf(lib.store) },
     cards: cards !== null ? cards.length : cardsFailed ? 'failed' : 'busy', code: 'done', map, learner: learnerFactsOf(learnerStatus, learnerLoading, learner), offline
@@ -103,6 +120,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const id = wanted !== undefined && views.some((d) => d.id === wanted) ? wanted : liveHere !== null ? classViewOf(lib, liveHere) : baseWorldViewOf(lib);
   const doc = id === null ? undefined : views.find((d) => d.id === id);
   const view = useMemo(() => (doc === undefined ? null : readView(doc.data)), [doc?.id, doc?.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  viewNow.current = view;
   const rewards = useRunRewards();
   const world = doc !== undefined && isWorldView(doc.data);
   /* 2026-12-26 — nothing loads here any more: the entrance stands (or there is no map). A question asked meanwhile hears it. */

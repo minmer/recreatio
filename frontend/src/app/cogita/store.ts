@@ -445,6 +445,9 @@ function sameSort(before: Entry | undefined, sort: 'entity' | DocKind): void {
   if (was !== sort) throw new Error(t('cogitaData.store.otherSort'));
 }
 
+/** What changed in a store itself (`LibraryStore.content`); one made for a view or a check has only `revision`. */
+const contentOf = (s: { readonly revision: number; readonly content?: number }): number => s.content ?? s.revision;
+
 export class CogitaLibrary {
   constructor(readonly store: LibraryStore, readonly writes: boolean) {}
 
@@ -469,7 +472,7 @@ export class CogitaLibrary {
 
   /** Steigt mit jeder Änderung — der eigenen und der jeder Quelle (alle steigen nur). */
   get revision(): number {
-    return this.store.revision + this.round + this.sources.reduce((sum, s) => sum + s.store.revision, 0);
+    return contentOf(this.store) + this.round + this.sources.reduce((sum, s) => sum + contentOf(s.store), 0);
   }
 
   /** 0110 — die geöffneten Quellen (`sources.ts` lädt sie); gerechnet wird beim nächsten Fragen. */
@@ -481,7 +484,7 @@ export class CogitaLibrary {
   sourceList(): readonly Source[] { return this.sources; }
 
   private stamp(): string {
-    return `${this.store.revision}|${this.round}|${this.sources.map((s) => s.store.revision).join(',')}`;
+    return `${contentOf(this.store)}|${this.round}|${this.sources.map((s) => contentOf(s.store)).join(',')}`;
   }
 
   private fresh(): Memo {
@@ -1248,7 +1251,7 @@ export class CogitaLibrary {
 
   /** Der Stand, aus dem Karten gerechnet sind: diese Baza und ihre Quellen (je Speicher, nicht je Bild). */
   private cardStamp(): string {
-    return `${this.store.revision}|${this.sources.map((s) => `${s.store.libraryId}:${s.store.revision}`).join(',')}`;
+    return `${contentOf(this.store)}|${this.sources.map((s) => `${s.store.libraryId}:${contentOf(s.store)}`).join(',')}`;
   }
 
   /**

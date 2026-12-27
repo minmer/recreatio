@@ -4,7 +4,8 @@
  * question … or I can select that I want to see the map now") — A QUESTION WHILE THE WORLD LOADS. It stands around everything of a base
  * (`LearnView.tsx`), so it outlives every level that loads; what loads goes on behind it.
  * <code>
- *   begins    with the loading layer (after `SHOW_AFTER_MS`), when there is a question (`earlyFind.ts`); a fast load shows none
+ *   begins    with the loading layer (after `SHOW_AFTER_MS`), when there is a question (`earlyFind.ts`); a fast load shows none.
+ *             2026-12-27 — before a map is built at once, and the build waits until it stands (`earlyStage.ts` `first`)
  *   where     in the place of the page — or, once the map lies on the stage, in the card of its loading layer (`earlyStage.ts`): one node
  *             that moves, so what is being typed stays
  *   answered  still loading: „Next question". Ready: right → the world opens by itself after `SEEN_MS`; wrong → the right answer stays
@@ -30,6 +31,7 @@ import type { Lang } from '../lang';
 import { answersName, packFromService, packHere } from './earlyFind';
 import { sayEarly } from './earlyKeep';
 import { inOrder, type EarlyAnswer, type EarlyItem, type EarlyPack } from './earlyPack';
+import { afterPaint } from './afterPaint';
 import { dropStage, setStage, stageOf, useEarlyStage } from './earlyStage';
 import './early.css';
 
@@ -75,10 +77,10 @@ export function EarlyQuestion({ id, on, name, find, onAnswer, children }: EarlyP
   const [done, setDone] = useState<'right' | 'wrong' | null>(null);
   /** Left for this load (asked for, or nothing more to ask). */
   const [over, setOver] = useState(false);
-  const { state, slot } = stage;
+  const { state, slot, first } = stage;
   const loading = on && state === 'loading';
 
-  const end = useCallback(() => { setItem(null); setDone(null); setOver(true); setStage(id, { held: false }); }, [id]);
+  const end = useCallback(() => { setItem(null); setDone(null); setOver(true); setStage(id, { held: false, first: false }); }, [id]);
   const next = useCallback((from: EarlyPack | null) => {
     const one = from === null ? undefined : inOrder(from.items, Date.now(), askedOf(id))[0];
     if (one === undefined) { end(); return; }
@@ -89,7 +91,7 @@ export function EarlyQuestion({ id, on, name, find, onAnswer, children }: EarlyP
   /* A new load (the page, later the map): questions again — not after „No questions now", until this world was left. */
   const refused = useRef(false);
   useEffect(() => { if (loading) { setOver(refused.current); setCount(0); } }, [loading]);
-  useEffect(() => () => dropStage(id), [id]);
+  useEffect(() => { setStage(id, { there: true }); return () => dropStage(id); }, [id]);
   useEffect(() => { if (!on) { refused.current = false; end(); } }, [on, end]);
 
   /* The questions are looked for as soon as something loads, and shown with the loading layer. */
@@ -104,12 +106,20 @@ export function EarlyQuestion({ id, on, name, find, onAnswer, children }: EarlyP
     let timer = 0;
     packs.current ??= find(() => stageOf(id).state === 'loading').catch(() => { packs.current = null; return null; });
     void packs.current.then((found) => {
-      if (!alive || found === null) return;
+      if (!alive) return;
+      if (found === null) { setStage(id, { first: false }); return; }
       setPack(found);
-      timer = window.setTimeout(() => { if (alive && waits.current) next(found); }, Math.max(0, since + SHOW_AFTER_MS - Date.now()));
+      timer = window.setTimeout(() => {
+        if (!alive) return;
+        if (waits.current) next(found);
+        /* Nothing more is asked during this load: the map need not wait. */
+        else if (!stageOf(id).held) setStage(id, { first: false });
+      }, first ? 0 : Math.max(0, since + SHOW_AFTER_MS - Date.now()));
     });
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [loading, find, id, next]);
+  }, [loading, find, id, next, first]);
+  /* It stands, painted: now the map may be built. */
+  useEffect(() => (first && item !== null ? afterPaint(() => setStage(id, { first: false })) : undefined), [first, item, id]);
 
   /* Ready, and answered right: the world opens by itself. */
   const ready = state !== 'loading';

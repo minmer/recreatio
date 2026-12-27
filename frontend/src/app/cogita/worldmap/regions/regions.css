@@ -257,7 +257,7 @@ html[data-page-zoomed] :is(.rg-stage, .rg-page, .m3-stage, .m3-overlay, .cg-wm-c
 .rg-next-invite:active { scale: var(--mo-give); }
 .rg-next-invite:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 /* 2026-12-25 (W8, the owner: "a blinking red") — THE ONE NEXT STEP ON THE GROUND (MapView `trace`): the picture writes the
-   ring at its tower's or the house's foot into its paths after every drawn frame (boxAnchor.ts writeTrace); the blink is the page's (ui/moves.css
+   ring at its tower's or the house's foot, or (2026-12-27) the line of a path, into its paths after every drawn frame (boxAnchor.ts writeTrace); the blink is the page's (ui/moves.css
    .mo-glow), so the map draws no frame for it. 2026-12-25 (the owner: "I'm not sure whether the red blinking … is implemented" — at
    its low point the white casing outshone the red): RED LEADS IN EVERY PHASE — only the red core pulses (60 % → 100 %, over its dark
    edge: dark red ↔ bright red); the dark edge and a thin white halo stay, for contrast only (one of them ≥ 3:1 against land, sand,

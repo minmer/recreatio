@@ -197,9 +197,13 @@ export const GROW_MAX = 3;
 /** 2026-12-25 — a group the learner may choose holds at most this many guardians (a larger sector is split into equal parts). It
  *  never limits who stands in the arena: everybody does. */
 export const GROUP_MAX = 12;
-/** 2026-12-27 — a repetition round asks at most this many questions of at most this many guardians (all of them in the picture at once). */
-export const REPEAT_QUESTIONS = 24;
-export const REPEAT_GUARDIANS = 12;
+/**
+ * 2026-12-27 — a repetition round OF THE WHOLE WORLD (the start, the menu, "next") asks at most this many questions of at most this many
+ * guardians. The owner, the same day: "if we have a repetition of an area, then all of the questions should be repeated" — a region's and
+ * a tower's round has no limit, and this one was 24 questions of 12 guardians before.
+ */
+export const REPEAT_QUESTIONS = 60;
+export const REPEAT_GUARDIANS = 24;
 /** Guardians to come back to after easier questions: at most this many remembered. */
 const RETURN_MAX = 12;
 /** A guardian with at most this many lights left, some of them put out in this run, was close (retreat). */
@@ -280,7 +284,8 @@ export function takenOf(w: ChallengeWorld, cs: Pick<ChallengeState, 'target' | '
  * TO REPEAT NOW, asked at the tower itself (its box, its page), from the one measure and the same numbers as its circle: every question
  * group due (10 – 100 %), also one won without an answer (a credit, a covered question) and one the paths count as known through what
  * builds on it; and every group sunk below 10 % that the learner has answered. What was never known stays for "conquer fully". Not won:
- * nothing here (the map's review rule speaks, `wmViews.dueOf`, as in the repetition of a region and of the whole world).
+ * nothing here (the map's review rule speaks, `wmViews.dueOf`). 2026-12-27 (the owner: 11, 1, 9 and 12 questions at four towers, and their
+ * region offered 1) — a region and the whole world ask by this same rule: their number is the sum of their towers'.
  */
 export function repeatAt(state: ModelState, w: ChallengeWorld, tower: string): readonly string[] {
   const now = state.now;
@@ -320,7 +325,7 @@ export function repeatCount(w: ChallengeWorld, due: ReadonlyMap<string, readonly
 
 /**
  * 2026-12-27 (the owner: "it collects everything due for review … most urgent first when there are too many for one session") — WHAT ONE
- * REPETITION ROUND TAKES of all that is due: everything while it fits (REPEAT_QUESTIONS questions, REPEAT_GUARDIANS guardians); else the least
+ * REPETITION ROUND OF THE WHOLE WORLD TAKES of all that is due: everything while it fits (REPEAT_QUESTIONS questions, REPEAT_GUARDIANS guardians); else the least
  * known questions first (the same fact once), the guardians they stand at, in their order. What stays is still due and comes next time.
  */
 export function repeatRound(w: ChallengeWorld, state: ModelState, due: ReadonlyMap<string, readonly string[]>): ReadonlyMap<string, readonly string[]> {

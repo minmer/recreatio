@@ -25,6 +25,7 @@ import { t } from '../core/i18n';
 import { aad, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url, unwrapKey, unwrapKeyP256, wrapKey, wrapKeyP256 } from '../core/crypto';
 import { idbDelete, idbGet, idbKeys, idbPut } from '../core/idb';
 import { newId } from '../core/ids';
+import { step } from '../core/steps';
 import { call, Unreachable, WorkspaceError } from '../core/session';
 import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from './learnerCopy';
@@ -902,6 +903,13 @@ function inTurn(key: string, work: () => Promise<void>): Promise<void> {
   return run;
 }
 
+/** Several batches of answers as one, in their order (`absorb` reads each part alone). */
+function joined(bodies: readonly unknown[]): unknown {
+  if (bodies.length === 1) return bodies[0];
+  const all = (key: string): unknown[] => bodies.flatMap((b) => (isObject(b) && Array.isArray(b[key]) ? b[key] as unknown[] : []));
+  return { kind: 'answers', answers: all('answers'), snapshots: all('snapshots'), positions: all('positions'), runs: all('runs') };
+}
+
 /** Was ein Browser ohne Konto behält (Ablage `progress`). */
 interface LocalKept {
   readonly answers?: AnswerRecord[];
@@ -1358,17 +1366,22 @@ export class Learner {
     let opened = 0;
     this.onLoad?.(0, null);
     const { now, complete } = await allPages(async (after) => { const page = await loadOwnBatches(holder, this.libraryId, this.since, after); if (after === null && typeof page.total === 'number') total = page.total; return page; }, async (batches) => {
+      /* 2026-12-27 — the answers of a page go in at once: every batch alone copied all answers again (thousands of batches, thousands of answers). */
+      let many: unknown[] = [];
+      const takeMany = () => { if (many.length > 0) this.stored = step('answers-in', () => absorb(this.stored, joined(many))); many = []; };
       for (const batch of batches) {
         opened += 1;
         if (opened % 25 === 0) this.onLoad?.(opened, total);
         const body = await openOwn(holder, batch);
         if (body === null) continue;
+        if (!LATEST_KINDS.has(batch.kind)) { many.push(body); continue; }
+        takeMany();
         this.stored = absorb(this.stored, body);
-        if (!LATEST_KINDS.has(batch.kind)) continue;
         const at = Date.parse(batch.createdAt);
         if (Number.isFinite(at) && at > (this.latestAt.get(batch.kind) ?? 0)) this.latestAt.set(batch.kind, at);
         if (batch.kind !== 'position') this.stored = withWaiting(this.stored, readWaiting(this.waitKey()));
       }
+      takeMany();
     });
     if (this.since === null && complete) this.wholeAt = Date.now();
     this.since = now;

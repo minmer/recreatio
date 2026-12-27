@@ -177,7 +177,7 @@ const T = { a: '@ph/t3', b: '@ph/t6' };
   check('S4 not stated by the story: what the map derives is named, too', M.personNeedsOf(undefined, [], isTower, [LACKS]), { towers: [], questions: [], outer: [LACKS] });
   const says = (asks, elsewhere) => { const b = M.personBox(M.t, { name: 'Mia', before: 'Show me.', welcome: 'Come in.', asks, elsewhere }); return [b.talk, b.line, b.buttons.map((x) => x.key)]; };
   check('S4 nothing left to ask, something missing elsewhere: a lock without a question and without "Listen"', [says([], true), says([], false), says(['g'], true)],
-    [['lock', M.t('cogitaWorlds.needs.person'), []], ['bubble', 'Come in.', ['listen']], ['lock', 'Show me.', ['answer', 'getToKnow']]]);
+    [['lock', M.t('cogitaWorlds.needs.person'), []], ['bubble', 'Come in.', ['listen']], ['lock', 'Show me.', ['getToKnow', 'answer']]]);
   const need = M.challengeNeed(M.challengeWorldOf(begin.model), begin.state, { kind: 'withFoundation', tower: id });
   ok(need.towers.length > 0 && need.towers.every(isTower), 'S4 the arena with the whole foundation brings only guardians of this world');
 }

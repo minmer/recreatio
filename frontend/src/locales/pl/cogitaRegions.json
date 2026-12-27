@@ -450,7 +450,6 @@
   },
   "closed": {
     "story": "Na razie zamknięte.",
-    "storyTowers": "Na razie zamknięte. Otworzy się, gdy zdobędziesz:",
     "labTowers": {
       "one": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze jedną z tych wież:",
       "few": "Na razie zamknięte. Otworzy się, gdy zdobędziesz jeszcze {count} z tych wież:",
@@ -473,9 +472,7 @@
     "lab": "Laboratorium",
     "workshop": "Warsztat",
     "edge": "Do domu",
-    "wayNext": "Twoja droga: {target} · dalej: {step}",
     "wayOther": "Twoja droga: {target}",
-    "wayStep": "dalej: {step}",
     "all": "Wszystko, co możliwe teraz",
     "less": "Pokaż mniej",
     "group": {

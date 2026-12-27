@@ -149,10 +149,10 @@
   "person": {
     "before": "Bevor wir reden: Zeig mir, was du schon weißt.",
     "answer": {
-      "one": "{count} Frage beantworten",
-      "other": "{count} Fragen beantworten"
+      "one": "{count} Frage beantworten und öffnen",
+      "other": "{count} Fragen beantworten und öffnen"
     },
-    "getToKnow": "Kennenlernen",
+    "learnAll": "Alles lernen, was du dafür brauchst",
     "welcome": "Schön, jetzt können wir reden. Setz dich und hör zu.",
     "listen": "Zuhören",
     "later": "Später",

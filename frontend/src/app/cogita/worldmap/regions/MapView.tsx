@@ -98,7 +98,7 @@ import { shortName, wrapName } from './rgShort';
 import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HomeEdge, HouseArrow } from './HouseArrow';
-import { anchorKey, lacksOver, traceKey, type BoxAnchor, type MapBoxAt, type MapTrace, type TraceTarget } from './boxAnchor';
+import { anchorKey, lacksOver, traceKey, tracePath, type BoxAnchor, type MapBoxAt, type MapTrace, type TraceTarget } from './boxAnchor';
 import { hubArea } from './rgIsland';
 import { starOf } from '../map3d/m3Banner';
 import { BOX_FRESH_MS, fillOf, levelRegion, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, SETTLE_MS, tapSlop, TOWER_HIT_PX, weakMotion, type GroundView } from './mapFeel';
@@ -411,7 +411,7 @@ const boxButton = (b: BoxBtn): ReactNode => (
     {...(b.peek === undefined ? {} : { onPointerEnter: () => b.peek?.(true), onPointerLeave: () => b.peek?.(false), onFocus: () => b.peek?.(true), onBlur: () => b.peek?.(false) })}
     data-rg-action={b.key} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.icon !== undefined && <TileMark icon={b.icon} />}{b.icon !== undefined ? <span className="rg-tile-word">{b.label}{b.sub !== undefined && <small className="rg-tile-sub">{b.sub}</small>}</span> : b.label}</button>
 );
-/** What the box above a thing shows: a name, one line, at most three buttons ("More" opens `more` as a page). */
+/** What the box above a thing shows: a name, one line, at most three buttons (⋯ at the top opens `more` as a page). */
 interface BoxSpec {
   readonly key: string;
   readonly kind: string;
@@ -779,7 +779,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   }, [tower, leadFocus, map, allTowers, order, flowSections, flow, chainKeep]);
   /* 2026-12-25 — a picked step of the way (or a saved way opened in the house): its way up to it, while no tower is chosen. */
   const wp = p.wayPick ?? null;
-  const shownWay = wp !== null && wp.route.length > 0 ? wp.route : p.wayRoute;
+  /* 2026-12-27 (the owner: "there should be only the aim …, not the whole road up to the aim") — while Start's choices are open no running way lies on the ground (a saved way opened there still does). */
+  const shownWay = wp !== null && wp.route.length > 0 ? wp.route : startPanel ? null : p.wayRoute;
   /*
     2026-12-26 (the owner: "if a path is selected to get to a tower, then it's shown. But in other situations, path isn't shown") — only a
     CHOSEN way has its colour on the grass: the one asked for ("show the way", `lead`), else the picked step's or the running way's.
@@ -1146,13 +1147,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /**
    * 2026-12-25 (owner: "you can click on it and get all the information needed to conquer it") — the part of the box of a story or
    * laboratory not open yet: closed for now, the towers that open it (each shows and selects its tower) and the way to the first one.
+   * 2026-12-27 — a story's stand on its page (⋯): its box has its two buttons.
    * `count`: how many of them must still be conquered (a laboratory's rule may ask fewer than all). `far` (2026-12-26): what is needed in
    * another world, with the way there.
    */
   const closedPart = (kind: 'story' | 'lab', id: string, towers: readonly string[], count = towers.length, far: ReactNode = null): ReactNode => (
     <div className="rg-box-closed" data-rg-closed={kind} data-rg-closed-id={id}>
       <p className="wk-above-line rg-box-note">
-        {towers.length === 0 ? t('cogitaRegions.closed.story') : kind === 'lab' ? t('cogitaRegions.closed.labTowers', { count }) : t('cogitaRegions.closed.storyTowers')}
+        {towers.length === 0 ? t('cogitaRegions.closed.story') : t('cogitaRegions.closed.labTowers', { count })}
       </p>
       {towers.length > 0 && (
         <ul className="rg-box-rows" data-rg-closed-towers={towers.length}>
@@ -1347,7 +1349,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       const due = repeatDue(region === ROOT ? mdl?.world?.order ?? [] : map.nodes.get(region)?.towers ?? []);
       if (!canPlay || !p.canLearn || cw === null || due.size === 0) return false;
       markFading();
-      startChallenge({ kind: 'repeat', at: region === ROOT ? 'home' : 'region', key: region, due: roundOf(due) });
+      startChallenge({ kind: 'repeat', at: region === ROOT ? 'home' : 'region', key: region, due: region === ROOT ? roundOf(due) : due });
       return true;
     },
     storyWaits: (story) => { const w = endingWaitsOf(story); return w === null ? null : waitText(w); }
@@ -1434,7 +1436,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (routes.length > 0) out.push(t('cogitaRegions.badge.routes', { list: routes.map((x) => t('cogitaRegions.badge.quoted', { name: x.name })).join(', ') }));
     if (b.stage !== null) out.push(t('cogitaRegions.badge.stage', { pct: b.stage }));
     const action = due.length > 0 && p.canLearn
-      ? { key: 'review', text: t('cogitaRegions.badge.actReview'), run: () => p.act.review(due, t('cogitaRegions.region.reviewTitle', { name })) }
+      ? { key: 'review', text: t('cogitaRegions.badge.actReview'), run: () => { if (!repeatHere(r.key, r.towers)) p.act.review(due, t('cogitaRegions.region.reviewTitle', { name })); } }
       : fresh > 0 && canPlay && p.canLearn
         ? { key: 'conquer', text: t('cogitaRegions.badge.actConquer'), run: () => startChallenge({ kind: 'region', region: r.key }) }
         : { key: 'enter', text: t('cogitaRegions.badge.actEnter'), run: () => goTo(r.children[0] ?? r.key, true) };
@@ -1789,27 +1791,35 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     2026-12-25 (owner: "a repetition should be a contest with the guardians that are asking me … only the guardians come who have
     something to repeat"; "the repetition is also possible for every region, or for every tower itself … in the contest place";
     documentation/world-map/ARENA.md) — A REPETITION ROUND: what is due at these towers, as question groups per tower. 2026-12-26 (owner:
-    "if there is a tower with questions to repeat there should be the possibility to repeat them") — `own`, asked at a won tower itself: the
+    "if there is a tower with questions to repeat there should be the possibility to repeat them") — at a won tower the
     measure says it (`model/challenge.repeatAt`, the same numbers as its knowledge circle). Before, its box counted by the map's rule and
-    offered nothing where the due questions were spared or never asked. Else, and for a region and the whole world, the map's rule
-    (wmViews `dueOf`: never what builds-on answers spare, never what was not answered yet). The round is the arena's (`ChallengeTarget`
+    offered nothing where the due questions were spared or never asked. 2026-12-27 (the owner: "all of the questions that aren't really
+    known … we only get 1 question to repeat … fix that") — a region and the whole world ask their won towers by this same rule, so their
+    number is the sum of their towers'. At a tower not won: the map's rule (wmViews `dueOf`: what was answered there and is due). The round is the arena's (`ChallengeTarget`
     'repeat'); the house, a region's box, a tower's box and its page offer it.
   */
-  const repeatDue = (towers: readonly string[], own = false): ReadonlyMap<string, readonly string[]> => {
+  const repeatDue = (towers: readonly string[]): ReadonlyMap<string, readonly string[]> => {
     const out = new Map<string, readonly string[]>();
     const mw = mdl?.world;
     if (mw == null) return out;
     for (const id of towers) {
       const has = mw.towers.get(id)?.groups;
       if (has === undefined || has.length === 0) continue;
-      const gs = own && cw !== null && mst !== null && mst.towers.get(id)?.conquered === true ? repeatAt(mst, cw, id)
+      const gs = cw !== null && mst !== null && mst.towers.get(id)?.conquered === true ? repeatAt(mst, cw, id)
         : [...new Set(dueOf(state, id).map((k) => mw.cardGroup.get(k) ?? k))].filter((g) => has.includes(g));
       if (gs.length > 0) out.set(id, gs);
     }
     return out;
   };
-  /** 2026-12-27 — what one round takes of it: everything, or the most urgent first (`repeatRound`). */
+  /** 2026-12-27 — what one round OF THE WHOLE WORLD takes of it: everything, or the most urgent first (`repeatRound`); a region's and a tower's takes all. */
   const roundOf = (due: ReadonlyMap<string, readonly string[]>): ReadonlyMap<string, readonly string[]> => (cw === null || mst === null ? due : repeatRound(cw, mst, due));
+  /** 2026-12-27 — the repetition of these towers as a round in the arena; false: nothing due there, or no arena. */
+  const repeatHere = (region: string, towers: readonly string[]): boolean => {
+    const due = repeatDue(towers);
+    if (!canPlay || !p.canLearn || cw === null || due.size === 0) return false;
+    startChallenge({ kind: 'repeat', at: region === ROOT ? 'home' : 'region', key: region, due: region === ROOT ? roundOf(due) : due });
+    return true;
+  };
   /** 2026-12-26 — these cards as a repetition round: each question group once, at one of `towers` that holds it, else at its first tower. */
   const repeatOf = (cards: readonly string[], towers: readonly string[]): ReadonlyMap<string, readonly string[]> => {
     const mw = mdl?.world;
@@ -1826,13 +1836,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** The small entry "Repeat in the arena · N" (a row of the box, beside its tiles); nothing when nothing is due there. */
   const repeatBtn = (id: string): BoxBtn | null => {
     if (!canPlay || !p.canLearn || cw === null) return null;
-    const due = repeatDue([id], true);
+    const due = repeatDue([id]);
     const n = due.size === 0 ? 0 : repeatCount(cw, due);
     return n === 0 ? null : { key: 'repeat', label: t('cogitaWorld.panel.reviewN', { count: n }), title: t('cogitaChallenge.repeat.says'), run: () => startChallenge({ kind: 'repeat', at: 'tower', key: id, due }), data: { 'rg-repeat': 'tower', 'rg-repeat-count': String(n) } };
   };
   const repeatRow = (at: RepeatTarget['at'], key: string, towers: readonly string[]): ReactNode => {
     if (!canPlay || !p.canLearn || cw === null) return null;
-    const due = roundOf(repeatDue(towers));
+    const due = at === 'home' ? roundOf(repeatDue(towers)) : repeatDue(towers);
     const n = due.size === 0 ? 0 : repeatCount(cw, due);
     if (n === 0) return null;
     return (
@@ -2446,10 +2456,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         const name = playName(n.region);
         const cards = [...new Set(n.towers.flatMap((id) => { const due = dueOf(state, id); return due.length > 0 ? due : state.places.get(id)?.cards ?? []; }))].filter((k) => state.asked(k));
         /* 2026-12-26 (owner) — never answered there (a credit that faded): nothing to repeat, the tower itself is the step */
-        if (cards.length === 0 && n.towers.length > 0) return towerThing(n.towers[0]!, t('cogitaRegions.next.fading', { name, count: n.towers.length }));
+        if (cards.length === 0 && n.towers.length > 0 && !(canPlay && repeatDue(n.towers).size > 0)) return towerThing(n.towers[0]!, t('cogitaRegions.next.fading', { name, count: n.towers.length }));
         return {
           key, reason: t('cogitaRegions.next.fading', { name, count: n.towers.length }),
-          go: { key: 'review', label: t('cogitaRegions.badge.actReview'), run: () => { markFading(); p.act.review(cards, t('cogitaRegions.region.reviewTitle', { name })); }, data: { 'rg-next-go': 'review' } },
+          /* 2026-12-27 — the arena round of these towers, by the same rule as their boxes; without the arena the cards alone */
+          go: { key: 'review', label: t('cogitaRegions.badge.actReview'), run: () => { markFading(); if (!repeatHere(n.region, n.towers)) p.act.review(cards, t('cogitaRegions.region.reviewTitle', { name })); }, data: { 'rg-next-go': 'review' } },
           select: () => { markFading(); if (map.nodes.has(n.region)) goTo(n.region, true); }
         };
       }
@@ -2515,13 +2526,19 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const shut = closedNow?.has(id) === true;
     const opens = !shut ? [] : lock ? (storyNeeds(s)?.towers ?? []).filter((x) => !conquered(x)) : s.missing;
     const teachBtn: readonly BoxBtn[] = p.teachStory === undefined || lessonIds.has(id) ? [] : [{ key: 'teach', label: t('cogitaFollow.teach'), run: () => p.teachStory?.(id), data: { 'rg-teach': id } }];
-    const listenBtn: BoxBtn = { key: 'listen', label: t('cogitaChallenge.person.listen'), run: () => storyGo(id), data: { 'rg-walker-open': '' }, ...(teachBtn.length === 0 ? {} : { line: true }) };
+    /*
+      2026-12-27 (the owner: "two things. The first, highlighted: learn, to get all the infos. The second: answer n questions to get it") —
+      what is not available yet offers these two; what it waits for stands on its page (⋯ at the top, as everywhere).
+    */
+    const lack = lock || !shut || !p.canLearn || p.play == null ? [] : opens;
+    const learnBtn: readonly BoxBtn[] = lack.length === 0 ? [] : [{ key: 'getToKnow', label: t('cogitaChallenge.person.learnAll'), run: () => p.play?.onTrain(lack), data: { 'rg-talk-getToKnow': id } }];
+    const listenBtn: BoxBtn = { key: 'listen', label: t('cogitaChallenge.person.listen'), run: () => storyGo(id), data: { 'rg-walker-open': '' }, ...(teachBtn.length + learnBtn.length === 0 ? {} : { line: true }) };
     return {
       key, kind: person ? 'person' : 'story', anchor: route !== undefined ? { kind: 'walker', id, x: xy[0], y: xy[1] } : pointAnchor({ x: xy[0], y: xy[1] }), title: s.name,
       line: lock ? says.line : reasonLine(key) ?? (s.question !== undefined && s.question !== s.name ? s.question : null),
-      extra: shut ? closedPart('story', id, opens, opens.length, farOf('story', s)) : ending === null || lock ? null : <p className="wk-above-line rg-box-note" data-rg-story-ending="">{waitText(ending)}</p>,
+      extra: shut ? (lock || opens.length > 0 ? farOf('story', s) : closedPart('story', id, [], 0, farOf('story', s))) : ending === null || lock ? null : <p className="wk-above-line rg-box-note" data-rg-story-ending="">{waitText(ending)}</p>,
       buttons: [...teachBtn, ...(lock && tk !== null ? says.buttons.map((b) => boxBtnOf(b, b.key === 'answer' ? () => { setWalkerCard(null); setPanel(null); setTalk({ id, asks: tk.asks }); } : () => learnAsks(tk.asks), { [`rg-talk-${b.key}`]: id }))
-        : [isNext(key) && nt?.go != null ? nt.go : listenBtn])],
+        : [...learnBtn, learnBtn.length === 0 && isNext(key) && nt?.go != null ? nt.go : listenBtn])],
       more: itemSpec({ kind: 'story', id }), attrs: { 'data-rg-walker': id, 'data-rg-talk': tk?.talk ?? 'open', ...(lock && tk !== null ? { 'data-rg-talk-asks': tk.asks.length } : {}) },
       close: () => { setWalkerCard(null); setPanel(null); }
     };
@@ -2694,10 +2711,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const homeLearn = (whole = false): BoxBtn | null => {
     if (wayFirst !== null) {
-      /* 2026-12-25 (the owner: "accept this way … and after that, it's available") — an accepted way leads Learn: its goal and next step. */
-      const w = wayFirst, name = w.target !== undefined && world.places.has(w.target) ? short(w.target) : '';
-      const says = w.step !== undefined && name !== '' ? t('cogitaRegions.home.wayNext', { target: name, step: w.step }) : name;
-      return homeTile('learn', 'learn', says, w.key, 'way', () => { glideToKey(w.key); w.go(); });
+      /* 2026-12-25 (the owner: "accept this way … and after that, it's available") — an accepted way leads Learn: its goal.
+         2026-12-27 (the owner: "only the aim …, not the whole road up to the aim") — nothing of the steps before it. */
+      const w = wayFirst;
+      return homeTile('learn', 'learn', w.target !== undefined && world.places.has(w.target) ? short(w.target) : '', w.key, 'way', () => { glideToKey(w.key); w.go(); });
     }
     const n = next;
     if (n !== null && nt !== null) {
@@ -2705,7 +2722,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       /* `whole`: the repetition of everything due stands beside it as its own choice */
       if (!whole && n.kind === 'fading' && nt.go?.key === 'review') {
         const due = repeatDue(n.towers), name = playName(n.region) || t('cogitaRegions.book.world');
-        if (canPlay && cw !== null && due.size > 0) return homeTile('learn', 'repeat', name, `region:${n.region}`, 'repeat', () => { markFading(); startChallenge({ kind: 'repeat', at: n.region === ROOT ? 'home' : 'region', key: n.region, due: roundOf(due) }); });
+        if (canPlay && cw !== null && due.size > 0) return homeTile('learn', 'repeat', name, `region:${n.region}`, 'repeat', () => { markFading(); startChallenge({ kind: 'repeat', at: n.region === ROOT ? 'home' : 'region', key: n.region, due: n.region === ROOT ? roundOf(due) : due }); });
         return homeTile('learn', 'repeat', name, `region:${n.region}`, 'review', nextGoes);
       }
       if (n.kind === 'resume' && n.what === 'path') {
@@ -2752,9 +2769,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (n.kind === 'chapter') return n.step.kind === 'towers' ? 'learn' : n.step.kind === 'lab' ? 'lab' : 'listen';
     return n.kind === 'fading' && homeDue() !== null ? 'repeat' : 'learn';
   };
-  /** Up to two more accepted ways, as rows under Learn (their goal, their next step). */
+  /** Up to two more accepted ways, as rows under Learn (their goal). */
   const homeWays = (): BoxBtn[] => (p.canLearn ? p.ways?.others ?? [] : []).filter((o) => o.target !== wayFirst?.target && world.places.has(o.target)).slice(0, 2).map((o) => ({
-    key: `home-way:${o.target}`, label: t('cogitaRegions.home.wayOther', { target: short(o.target) }), sub: t('cogitaRegions.home.wayStep', { step: o.step }), icon: 'learn', line: true,
+    key: `home-way:${o.target}`, label: t('cogitaRegions.home.wayOther', { target: short(o.target) }), icon: 'learn', line: true,
     run: () => { setStartPanel(false); glideToKey(o.key); o.go(); }, data: { 'rg-home-sub': o.target, 'rg-home-to': o.key }
   }));
   const allDoneNow = (): boolean => nextKnown && next === null && wayFirst === null;
@@ -3010,18 +3027,22 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const arrowAt = useMemo((): MapBoxAt | null => { const a = arrowKey === null ? null : anchorOfKey(arrowKey); return a === null || arrowKey === null ? null : { anchor: clearOf(a, arrowKey), el: arrowEl }; }, [arrowKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     2026-12-25 (W8, the owner: "the highlighting of the path or the tower, that is one step, should be more clear … a blinking red") —
-    ONE THING BLINKS RED: the step picked in the strip, else the running way's next step — a ring at the foot of its tower (2026-12-26: a
-    step along a path at the tower it leads to; the path itself stays as it is); with no step chosen, the house (not while its own box is open). The picture writes the outline after every drawn frame
+    ONE THING BLINKS RED: the step picked in the strip, else the running way's next step — a ring at the foot of its tower (2026-12-27, the
+    owner: "when I select the path, itself should be shown … red blinking. So not only the tower" — a step along a path, and a path chosen on
+    the map: the path from end to end and the ring at the tower it leads to); with no step chosen, the house (not while its own box is open). The picture writes the outline after every drawn frame
     (`MapTrace`); the blink is the page's (.mo-glow), so the map itself stands still. Never while something covers the map.
   */
   const traceEl = useRef<HTMLDivElement | null>(null);
-  const stepNow = wp !== null && wp.house !== true ? { place: wp.place, section: wp.section } : p.wayStep ?? null;
+  const stepNow = wp !== null && wp.house !== true ? { place: wp.place, section: wp.section } : lane !== null ? { place: null, section: lane } : p.wayStep ?? null;
   const traceTarget = ((): TraceTarget | null => {
     if (covering || book || moreSpec !== null || p.intercept != null || p.following === true || playing || tourAt !== null) return null;
     if (stepNow !== null) {
       const sc = stepNow.section === null ? undefined : lines.sections.get(stepNow.section);
       const q = (sc === undefined ? undefined : island.pos.get(endTower(lines, sc.to))) ?? (stepNow.place === null ? undefined : island.pos.get(stepNow.place));
-      return q === undefined ? null : { kind: 'ring', x: q[0], y: q[1], r: 32 * S * TRACE_RING };
+      if (q === undefined) return null;
+      const ring = { x: q[0], y: q[1], r: 32 * S * TRACE_RING };
+      const ln = sc === undefined ? undefined : scene.lanes.find((l) => l.section === sc.id || l.sections.includes(sc.id));
+      return ln === undefined ? { kind: 'ring', ...ring } : { kind: 'path', id: sc!.id, points: tracePath(ln.points, [ring, { x: ln.from[0], y: ln.from[1], r: ln.fromR }, { x: ln.to[0], y: ln.to[1], r: ln.toR }]), ...ring };
     }
     return !p.canLearn || startPanel ? null : { kind: 'ring', x: island.home[0], y: island.home[1], r: 24 * S * TRACE_RING };
   })();
@@ -3485,11 +3506,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     </section>
   );
 
-  const boxButtons: readonly BoxBtn[] = box === null ? [] : box.rows === true ? box.buttons : [
-    ...box.buttons.slice(0, box.more != null && !box.buttons.some((b) => b.icon !== undefined) ? 2 : 3),
-    ...(box.more != null && !box.buttons.some((b) => b.icon !== undefined) ? [{ key: 'more', label: t('cogitaRegions.box.more'), run: () => openMore(box.key), line: true, data: { 'rg-more': box.key } }] : [])
-  ];
-  /* the owner (2026-12-24): with the three tiles, "More" is only its symbol in the head */
+  const boxButtons: readonly BoxBtn[] = box === null ? [] : box.rows === true ? box.buttons : box.buttons.slice(0, 3);
+  /* the owner (2026-12-24): "More" is only its symbol in the head; 2026-12-27 ("the 3 dot at the top, as everywhere else") — on every box, a story's too */
   const boxTiles = boxButtons.some((b) => b.icon !== undefined);
   return (
     <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
@@ -3526,7 +3544,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             <div className="wk-above-head">
               {box.mark}
               <strong className="wk-above-title">{box.title}</strong>
-              {boxTiles && box.more != null && <button type="button" className="rg-box-close rg-box-more" aria-label={t('cogitaRegions.box.more')} title={t('cogitaRegions.box.more')} onClick={() => openMore(box.key)} data-rg-action="more" data-rg-more={box.key}>⋯</button>}
+              {box.rows !== true && box.more != null && <button type="button" className="rg-box-close rg-box-more" aria-label={t('cogitaRegions.box.more')} title={t('cogitaRegions.box.more')} onClick={() => openMore(box.key)} data-rg-action="more" data-rg-more={box.key}>⋯</button>}
               <button type="button" className="rg-box-close" aria-label={t('common.close')} onClick={box.close} data-rg-box-close="">×</button>
             </div>
             {box.line != null && box.line !== '' && <p className="wk-above-line" data-rg-box-line="">{box.line}</p>}

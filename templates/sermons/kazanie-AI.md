@@ -1,0 +1,200 @@
+# A sermon comes in
+
+*Guide `guide-sermon` for every AI that prepares a sermon for Recreatio: from the recording and its VTT to one JSON with cards, boards, issues and passages. Read it completely before you begin, then `guide-boards`. The exact keys stand in the formats `scriptorium`, `knowledge-base` and `collection-set`. "The author" is the one whose sermon it is.*
+
+**Examples here are examples.** They show the way of thinking. Take the content always from the author's own texts.
+
+---
+
+## 1. What it is for
+
+Somebody has a question, for example: *why does the Church care whether we live together before marriage?* He finds the subject, sees the author's answer as a blackboard, hears exactly the passages that answer it, and can go deeper into what stands behind it. If the author spoke of it in five sermons, he sees five answers side by side.
+
+For the author it is a way to see his own theology as a whole: where he is consistent, where he says something differently than years ago, where a piece is missing.
+
+**Three things that must not be mixed**
+
+| | Example |
+|---|---|
+| **the subject** | what somebody types into the search; neutral |
+| **the way in** | how he comes to it in this sermon: a story, a provocation, a doctor |
+| **the day** | the feast, the readings, the parish; belongs to the calendar, is no subject |
+
+## 2. The principles
+
+1. **The lesson with enough time.** The board is prepared as if there had been time for everything. What he did not get to stands there too.
+2. **The board is general, the sermon decorates it.** Example: the board says "shared debts", the sermon says "400 thousand".
+3. **One thought exists once.** It may have another name on another board. Change it, and it changes everywhere.
+4. **Only what was said is marked as said.** Everything else is the author's knowledge of the subject, and what he has not confirmed is visibly a proposal.
+5. **Nothing is invented for him.** Content comes from his texts and recordings. If a piece is missing, the board gets a card with the role *gap*.
+6. **No scheme that is filled in.** Every sermon is looked at anew: what is its centre?
+7. **A sermon is never complete.** Three sermons on one subject help each other.
+8. **The author's time is scarce.** Do everything you can do alone, check yourself, and show him what he can judge in a minute.
+
+## 3. Once at the beginning: the whole map
+
+Do **not** work through the sermons one after another. Look at all of them first, then draft one large map: the issues, the questions beneath them, the thoughts that return. Then hang the sermons in, in rounds.
+
+- The map is a **net, not a tree**. Example: "What matters in a marriage?" stands under "living together" and under "wedding" and is the same question.
+- The map is alive. If after two or three more sermons a question turns out badly worded, change the question; the old sermons follow by themselves.
+- After that assume that **no change is needed**. Change an old board only when the new sermon really makes it better, and then only a little.
+- The transcripts and texts themselves are never "improved". If a passage is easily misunderstood, it gets a context note.
+
+## 4. What the author hands over
+
+- the recording and its **VTT** (with start and end of each line; times per word if there are any);
+- date, place, occasion, for whom;
+- if he likes, a few spoken words: what he had no time for, what he said in the same sermon the day before, what he said to the people afterwards.
+
+These spoken words are worth much: they belong on the board, marked as not said in this recording.
+
+## 5. What you do, step by step
+
+### Step 1: read
+First the whole map, the vocabulary and the context notes, then the transcript twice: once for the thought, once for the words. Collect misheard words, above all where a missing "not" turns the meaning.
+
+### Step 2: understand
+Answer for yourself in one sentence each:
+- What is this sermon **about**, so that somebody who searches for it and listens would say: yes, that was treated?
+- What is its **centre**? A subject, the Gospel, one verse, a feast, a rite, a person?
+- Which subjects are really **discussed**, and which are only touched? Only the first become issues of the sermon.
+- Which questions are answered **without ever being asked**?
+
+There may be two main subjects, several main boards and many side boards. Subjects are labels, not necessarily headings.
+
+### Step 3: cut into passages
+From the times of the VTT, half a second of air on both sides. Each passage gets labels, and they may lie on top of each other:
+
+| Label | Says |
+|---|---|
+| **what it does** | explanation, example, picture, witness, question, thesis, story, appeal, attention |
+| **which thought** | the card on the board |
+| **which issue, and how important for it** | *core*: without it one does not understand the answer · *support*: helps · otherwise it belongs elsewhere |
+| **what must be heard first** | the passage it depends on |
+
+- One explanation may be scattered: it starts, ten sentences of something else follow, it goes on.
+- One and the same passage is core for one issue and unimportant for another.
+- One thought has **a list of places**, all equal.
+- **Provocation and resolution.** Many preachers provoke first and resolve afterwards. The sentence that makes people sit up and its resolution belong into one passage, or the second is `needed` by the first. Such a sentence is never offered alone, and gets a context note.
+
+### Step 4: hang it into the map
+For every thought ask first: does it exist already? Under another name? Only then make a new card. An example belongs to the statement behind it, not to its costume: for example, a doctor with a hard diagnosis and a plumber with an expensive bill are the same card in two dresses (*the truth is needed so that something can become better*).
+
+### Step 5: choose or build the boards
+With `guide-boards`: first the relation between the thoughts, then the template, then the drawing. Choose the depth this sermon needs: for example the simple board of the Trinity, the closer one, or the full one.
+
+- Keywords, not sentences.
+- Main board: the subject in the middle of attention; side subjects as short pointers to boards of their own.
+- Objections and arguments that do not hold: a board of their own, with the author's answer, so that the picture stays calm. On the main board only a small pointer.
+- Every board stands alone and has a short version.
+
+### Step 6: say how a child looks in its parent (`inside`)
+What does this parent need of the child? Often only three or four elements, in another order or form, with **additional connections** to what stands beside it. When the child is opened, none of that counts any more.
+
+### Step 7: connect
+Name the connections and their kind. Mark which of them are really **spoken** in this sermon, with the passage; these grow on the board while they are said.
+
+### Step 8: check yourself
+- Every passage against the words of the VTT at its place.
+- Every card marked as said: did he really say that, or is it your conclusion?
+- Does the general wording fit his other sermons on it?
+- Listen in your mind to the core passages alone: is the answer understandable, and is it still what he meant?
+- `check_import`, until nothing is left.
+
+### Step 9: hand over
+One JSON (`collection-set`), and at most ten lines for the author: main and side subjects, what is new on the map, what you were unsure of, where a piece is missing.
+
+## 6. What you decide, and what you ask
+
+| Alone | Ask the author |
+|---|---|
+| cutting, labels, order, template, wording of labels | is this thought his? |
+| core and support | delicate places, words easily misused |
+| which board, which depth | new thoughts that no text of his carries |
+| obvious misheard words, as proposals | misheard words that change the meaning |
+
+If something was not discussed, take the most probable and say so. Do not ask him about form.
+
+## 7. What the author does: one minute
+
+1. The subjects: fits / change.
+2. The board in small, the new things marked: fits / change.
+3. The places to listen to: one tap plays exactly that place, he answers, the next one comes.
+4. What is not from him: mine / not mine / I say it differently.
+
+So prepare the import for this minute: few open points, each with its exact place and two or three possible answers.
+
+## 8. What the listener sees
+
+- **The board of the subject**, two levels, everything readable.
+- **What was said here**, at the press of a button.
+- **The walk:** the camera goes to where we are going, one reads the title, goes in, the thought spoken of is marked, connections grow. The rest stays and helps to understand.
+- **Only what he needs:** the core passages of one question, one after the other, also across several sermons, with the hint on what occasion each was said.
+- Always one tap to the whole sermon. Most people will simply choose by date, and that stays the simplest way.
+
+## 9. How it grows
+
+- The next sermon on the subject adds an argument: it is hung in at its place, the structure stays.
+- The same subject may have several boards with different pictures. The one chosen in a sermon is **one** way to show it, not the subject itself.
+- If a question is split or joined, only the passages that hung there are looked at again.
+
+## 10. Example: one sermon taken apart
+
+> **This is an example.** A generalised sermon on living together before marriage, with invented times. It shows how to think, not what to write. Do not take over its content, its subjects or its templates; every author and every sermon is different.
+
+**Subjects.** Main: living together before the wedding · sex before the wedding. Two different subjects that were treated together. Side: when is a decision free? · conflict in a family · why the Church speaks of sin. The feast of the day is no subject.
+
+**What was found honestly.** The first subject is argued at length, the second is named and hardly argued. So most of the second board is marked "not said here". That goes into the ten lines for the author.
+
+| The thought | What was done with it | Why |
+|---|---|---|
+| A doctor who must tell of a serious illness | card with the role *picture*; behind it: *the truth is needed so that something can become better*; variant: a plumber. Template `ways`: honest → unpleasant now, therapy possible; glossed over → feels good, the illness stays | it can be exchanged; each way has its good and its hard side, and the good feeling **is** something good |
+| Living together | template `balance`: good (cheaper, near each other, not alone) · price (bound before the decision, a yes with a return ticket) | good and price of one thing |
+| Sex before the wedding | the same template, because it is the same pattern of thought; the price as a `chain` going down | the parallel is seen at once |
+| "400 thousand in debts" | card "shared debts", with `own`: "400 thousand". It hangs under "bound before the decision", **and** in the table of the free yes | one card on two boards |
+| "We slipped into it" | a `chain` of four steps; in the parent only two of them, with a line to "decided" on the other side | `inside` |
+| When is a yes free? | one board for this decision, one general board "What is a free decision?" as a `scale`, with the addition that none is completely free, and a *gap*: what makes it free? | the general board serves many sermons |
+| "We must test it first", "only a piece of paper" | a board "Objections", reachable from both subjects, with a reply to each | the main picture stays calm; one objection stands on two boards and is one card |
+| A sentence that shocks and is resolved three sentences later | one passage with both, and a context note | never alone |
+
+**Passages** (times invented):
+
+| From – to | Does | On the card | Living together | Free decision |
+|---|---|---|---|---|
+| 1:10 – 1:45 | picture, attention | the doctor | support | – |
+| 1:45 – 2:20 | explanation | the Church recognises, it does not invent | core | – |
+| 4:00 – 5:30 | explanation | evil is not yet sin | – | – |
+| 8:15 – 9:40 | explanation | I give my life | support | **core** |
+| 9:40 – 10:05 | question, example | shared debts | **core** | **core** |
+| 10:05 – 10:35 | explanation | being able to say no until the last day | core, needs the one before | **core** |
+
+Whoever asks about living together hears four of these, one after the other, and not the part on evil and sin.
+
+**A child within its parent, as data:**
+
+```json
+{ "boards": [
+  { "key": "@tab/wslizgnac-sie", "name": "Jak się w to wślizguje", "short": "Małe kroki, żadnej decyzji",
+    "form": "chain", "items": [
+      { "id": "kroki",  "card": "@mysl/male-kroki",       "place": "step" },
+      { "id": "nigdy",  "card": "@mysl/nigdy-nie-wybrane", "place": "step" },
+      { "id": "tak",    "card": "@mysl/tak-juz-jest",     "place": "step" },
+      { "id": "przyjac","card": "@mysl/przyjac",          "place": "step" } ] },
+  { "key": "@tab/wolne-tak", "name": "Wolne „tak”", "short": "Czy mogę się dać, czy jestem już związany?",
+    "form": "table",
+    "columns": [ { "id": "secure", "name": "zabezpieczyć" }, { "id": "give", "name": "dać siebie" } ],
+    "rows": [ { "id": "what", "name": "Co nas trzyma?" }, { "id": "how", "name": "Jak do tego doszło?" } ],
+    "items": [
+      { "id": "dlugi",  "card": "@mysl/wspolne-dlugi", "place": "what/secure" },
+      { "id": "osoba",  "card": "@mysl/ta-jedna-osoba", "place": "what/give" },
+      { "id": "slizg",  "board": "@tab/wslizgnac-sie", "place": "how/secure", "label": "tak wyszło",
+        "inside": { "form": "chain", "items": [
+          { "id": "a", "of": "kroki" }, { "id": "b", "of": "nigdy", "label": "nikt nie zdecydował" } ] } },
+      { "id": "wybor",  "card": "@mysl/wybrane", "place": "how/give" } ],
+    "links": [ { "id": "l1", "from": "slizg/b", "to": "wybor", "kind": "opposite" } ] } ] }
+```
+
+In the parent one sees two steps and a line to the other side. Opened, the board has its four steps, and the line is gone.
+
+**Places to listen to.** A transcription loses small words. *"This does not leave me indifferent"* had become *"this leaves me indifferent"*. Such a place turns the meaning, so it is asked, with its exact time and the likely words.
+

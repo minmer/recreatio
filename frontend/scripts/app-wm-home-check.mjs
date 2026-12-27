@@ -345,8 +345,8 @@ if (findBrowser() === null) {
         await b.sleep(5000);
         const first = await b.eval(`window.__h.tt.upcoming[0]`);
         const bl = await J(b, BLINK);
-        /* 2026-12-26 (the owner: the ways on the grass stay as they are): always a ring — for a travel step at the tower its path leads to. */
-        ok(bl !== null && bl.home === '' && bl.key.startsWith('ring:'), `${tag}: B the way's next step blinks (${first} → ${bl?.key})`, bl);
+        /* 2026-12-27 (the owner: "when I select the path, itself should be shown"): a travel step is its path and the ring at the tower it leads to. */
+        ok(bl !== null && bl.home === '' && bl.key.startsWith(first.startsWith('travel') ? 'path:' : 'ring:') && bl.key.includes('ring:'), `${tag}: B the way's next step blinks (${first} → ${bl?.key})`, bl);
         ok(await b.eval(`!document.querySelector('[data-rg-next-invite]') && document.querySelectorAll('[data-rg-blink]').length === 1`), `${tag}: B one thing blinks; no invitation over the map`);
         const fr = await frames(b, 2000);
         ok(fr === 0, `${tag}: B while the step blinks the map draws no frame (${fr} in 2 s)`);
@@ -376,7 +376,7 @@ if (findBrowser() === null) {
           await b.until(`document.querySelector('[data-world-picked-name]')?.dataset.worldPickedName === ${JSON.stringify(key)}`, 4000);
           await b.sleep(2500);
           const got = await J(b, `(() => { const bl = document.querySelector('[data-rg-blink]'), nm = document.querySelector('[data-world-picked-name]'), chip = document.querySelector('[data-rg-name-chip="pick"]'), acc = document.querySelector('[data-world-picked] [data-world-way-home]'); const r = (e) => e === null ? null : e.getBoundingClientRect(), st = r(document.querySelector('.rg-stage')), c = r(chip); return { picked: window.__h.picked, blink: bl?.dataset.rgBlink ?? null, blinks: document.querySelectorAll('[data-rg-blink]').length, name: nm?.textContent ?? '', nameCut: nm === null ? true : nm.scrollWidth > nm.clientWidth + 1, chip: chip?.textContent ?? '', chipOn: c !== null && st !== null && c.width > 0 && c.left >= st.left - 1 && c.right <= st.right + 1 && c.top >= st.top - 1, accept: acc?.textContent ?? '' }; })()`);
-          ok(got.picked === key && got.blinks === 1 && got.blink?.startsWith('ring:') === true, `${tag}: B2 the picked ${kind} step is what blinks (${got.blink})`, { got, key });
+          ok(got.picked === key && got.blinks === 1 && got.blink?.startsWith(kind === 'travel' ? 'path:' : 'ring:') === true && got.blink.includes('ring:'), `${tag}: B2 the picked ${kind} step is what blinks (${got.blink})`, { got, key });
           ok(got.name.length > 8 && !got.nameCut, `${tag}: B2 its kind and full name above its buttons ("${got.name}")`, got);
           ok(got.chip.length > 0 && got.chipOn, `${tag}: B2 its name held on the map at the thing ("${got.chip}")`, got);
           ok(/Przyjmij|Accept|übernehmen/.test(got.accept), `${tag}: B2 „Accept this way" among its buttons ("${got.accept}")`, got);
@@ -405,7 +405,7 @@ if (findBrowser() === null) {
         await press(b, '[data-rg-home-more]', touch);
         await b.sleep(900);
         const hb = await J(b, `(() => { const x = document.querySelector('[data-rg-house]'); if (!x) return null; const all = [...x.querySelectorAll('[data-rg-home-group=learn] :is([data-rg-home-choice], [data-rg-home-sub])')]; return { order: all.map((e) => e.dataset.rgHomeChoice ?? 'way:' + e.dataset.rgHomeSub), learn: x.querySelector('[data-rg-home-choice=learn]')?.textContent ?? '', says: x.querySelector('[data-rg-home-choice=learn]')?.dataset.rgHomeSays ?? '', subs: [...x.querySelectorAll('[data-rg-home-sub]')].map((e) => ({ target: e.dataset.rgHomeSub, text: e.textContent, left: e.getBoundingClientRect().left })), learnLeft: x.querySelector('[data-rg-home-choice=learn]')?.getBoundingClientRect().left ?? 0, titled: all.filter((e) => e.hasAttribute('title')).length, cut: all.filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
-        ok(hb !== null && hb.says === 'way' && /Twoja droga|Your way|Dein Weg/.test(hb.learn) && /dalej|next|Nächstes/.test(hb.learn), `${tag}: A2 the best accepted way leads Learn ("${hb?.learn}")`, hb);
+        ok(hb !== null && hb.says === 'way' && !/dalej|next|Nächstes/.test(hb.learn), `${tag}: A2 the best accepted way leads Learn: only its goal, nothing of the road ("${hb?.learn}")`, hb);
         ok(hb !== null && hb.subs.length === 2 && hb.order[0] === 'learn' && hb.order[1].startsWith('way:') && hb.order[2].startsWith('way:') && hb.subs.every((x) => x.left > hb.learnLeft + 4), `${tag}: A2 two more accepted ways stand as rows under Learn (${hb?.order.join(' · ')})`, hb);
         ok(hb !== null && hb.titled === 0 && hb.cut === 0, `${tag}: A2 full text, no native tooltip`, hb);
         await shot(`start-accepted-${w}x${h}-${light}`);

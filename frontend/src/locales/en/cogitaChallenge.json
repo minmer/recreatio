@@ -149,10 +149,10 @@
   "person": {
     "before": "Before we talk: show me what you already know.",
     "answer": {
-      "one": "Answer {count} question",
-      "other": "Answer {count} questions"
+      "one": "Answer {count} question to open it",
+      "other": "Answer {count} questions to open it"
     },
-    "getToKnow": "Get to know",
+    "learnAll": "Learn everything you need for it",
     "welcome": "Good, now we can talk. Sit down and listen.",
     "listen": "Listen",
     "later": "Later",

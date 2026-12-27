@@ -17,7 +17,7 @@ import type { Card } from '../cardBasics';
 import { markOf } from '../worldmap/model/towers';
 import { gaveOf } from '../worldmap/model/world';
 import { contentLangOf } from '../lang';
-import { pickEarly, readPack, type EarlyPack } from './earlyPack';
+import { JUST_MS, pickEarly, readPack, type EarlyPack } from './earlyPack';
 
 export const packName = (libraryId: string, holder: Holder): string => `early:${libraryId.toLowerCase()}:${holderKey(holder)}`;
 export const answersName = (libraryId: string, holder: Holder): string => `early-said:${libraryId.toLowerCase()}:${holderKey(holder)}`;
@@ -32,7 +32,7 @@ export async function packHere(libraryId: string, holder: Holder): Promise<Early
 /** An answer of a question, with what was right then: a question changed since is a new one. */
 interface Said extends Mark { readonly fingerprint: string }
 
-/** The questions behind these answers that are due first — known (right the last time), the longest overdue first. */
+/** The questions behind these answers to ask first — known (right the last time), the longest overdue first, then those due soonest. */
 export function dueQuestions(answers: readonly Pick<AnswerRecord, 'id' | 'key' | 'question' | 'at' | 'correctness' | 'fingerprint'>[], now: number, most = FETCH): { readonly ids: string[]; readonly marks: ReadonlyMap<string, readonly Said[]> } {
   const by = new Map<string, Map<string, Said>>();
   const question = new Map<string, string>();
@@ -48,7 +48,7 @@ export function dueQuestions(answers: readonly Pick<AnswerRecord, 'id' | 'key' |
     /* A question written by hand is one entry; a card of a template needs its entry, its kind and its template. */
     const id = question.get(key)!;
     const due = dueAt(m);
-    if (due !== null && due <= now && m[m.length - 1]!.correctness >= 0.999 && /^[0-9a-f-]{36}$/i.test(id)) list.push({ id, due });
+    if (due !== null && (due <= now || now - m[m.length - 1]!.at >= JUST_MS) && m[m.length - 1]!.correctness >= 0.999 && /^[0-9a-f-]{36}$/i.test(id)) list.push({ id, due });
   }
   return { ids: [...new Set(list.sort((a, b) => a.due - b.due).map((x) => x.id))].slice(0, most), marks };
 }

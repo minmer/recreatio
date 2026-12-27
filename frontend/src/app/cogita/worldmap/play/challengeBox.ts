@@ -104,7 +104,8 @@ export function personBox(t: T, p: PersonIn): PersonSays {
   if (p.asks.length === 0) return { talk: 'bubble', line: own(p.welcome) ?? t('cogitaChallenge.person.welcome'), buttons: [{ key: 'listen', label: t('cogitaChallenge.person.listen') }] };
   return {
     talk: 'lock', line: own(p.before) ?? t('cogitaChallenge.person.before'),
-    buttons: [{ key: 'answer', label: t('cogitaChallenge.person.answer', { count: p.asks.length }) }, { key: 'getToKnow', label: t('cogitaChallenge.person.getToKnow'), line: true }]
+    /* 2026-12-27 (the owner) — first (highlighted) learn all that is needed, then answer his questions; no "Get to know" any more */
+    buttons: [{ key: 'getToKnow', label: t('cogitaChallenge.person.learnAll') }, { key: 'answer', label: t('cogitaChallenge.person.answer', { count: p.asks.length }), line: true }]
   };
 }
 

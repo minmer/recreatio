@@ -54,28 +54,34 @@ export interface Trails {
   readonly givenUp: number;
 }
 
-/** The numbers of the bundling (world units; a tower's full radius is about 28, the track grid 7). */
+/**
+ * The numbers of the bundling (world units; a tower's full radius is about 28, the track grid 7). 2026-12-27 (the owner: "a greater margin,
+ * how near 2 paths has to be connected into 1 path. So more paths should be joined together") — about twice as far as before (snap 22,
+ * leave 28, 32°, fan 46 / 170), with longer rides and softer forks, so that the wider reach makes no zigzag.
+ */
 export const TRAIL = {
   /** A path starts riding a trail this close beside it … */
-  snap: 22,
+  snap: 46,
   /** … and keeps riding it while it stays this close. */
-  leave: 28,
+  leave: 64,
   /** At most this many degrees between the path and the trail. */
-  angle: 32,
+  angle: 38,
   /** A ride shorter than this (along the trail) is no ride. */
-  minRide: 34,
+  minRide: 110,
   /** A gap shorter than this between two rides of the same trail is closed. */
-  minGap: 60,
+  minGap: 140,
   /** Near its ends a path keeps its own line (unless the trail leaves the same place); a trail's end at a tower likewise. */
   pin: 24,
   /** Leaving one place: the reach grows by this much per unit of distance, up to FAN_MAX, for FAN_LEN. */
-  fanSlope: 0.34,
-  fanMax: 46,
-  fanLen: 170,
+  fanSlope: 0.4,
+  fanMax: 86,
+  fanLen: 300,
   /** A fork bends off over at least this length, BLEND_K × how far it parts, at most BLEND_MAX (shorter where the piece is short). */
-  blend: 48,
-  blendK: 2.6,
-  blendMax: 120,
+  blend: 80,
+  blendK: 3,
+  blendMax: 190,
+  /** Over from one trail to another beside it: this many times as long as it is wide (never straight across). */
+  ease: 1.8,
   /** A bent stretch keeps this far outside a tower's full radius. */
   clear: 6,
   /** The work allowed (segment tests): a very large world bundles its longest paths, the rest keep their own lines (deterministic). */
@@ -344,12 +350,33 @@ export function trailsOf(paths: readonly TrailIn[], obstacles: readonly TrailObs
       }
       return { own, bad: -1 };
     };
-    let runs = tidy(), built = bend(runs);
+    /*
+      3b. 2026-12-27 — from one trail over to another (at once, or by a short step): not straight across (a rung of a ladder) but slanting,
+      EASE × as long as it is wide: both rides end that much earlier. Where a tower stands in the slant they stay as they were.
+    */
+    const ease = (runs: Run[]): Run[] => {
+      for (let q = 0; q + 1 < runs.length; q += 1) {
+        const a = runs[q]!;
+        if (a.owner < 0) continue;
+        const g = runs[q + 1]!.owner < 0 ? runs[q + 1]! : null, b = g === null ? runs[q + 1]! : runs[q + 2];
+        if (b === undefined || b.owner < 0 || (g !== null && u[g.i1]! - u[g.i0]! >= TRAIL.minGap)) continue;
+        const [ax, ay] = at(owners[a.owner]!, a.s1), [bx, by] = at(owners[b.owner]!, b.s0), off = Math.hypot(bx - ax, by - ay);
+        const da = Math.sign(a.s1 - a.s0), db = Math.sign(b.s1 - b.s0), more = (TRAIL.ease * off) / 2;
+        const s1 = a.s1 - da * Math.min(more, Math.abs(a.s1 - a.s0) * 0.4), s0 = b.s0 + db * Math.min(more, Math.abs(b.s1 - b.s0) * 0.4);
+        const [cx, cy] = at(owners[a.owner]!, s1), [dx, dy] = at(owners[b.owner]!, s0);
+        const n2 = Math.max(2, Math.ceil(Math.hypot(dx - cx, dy - cy) / 12));
+        let free = off > 1;
+        for (let i = 1; free && i < n2; i += 1) free = !blocked(cx + ((dx - cx) * i) / n2, cy + ((dy - cy) * i) / n2, A, B);
+        if (free) { a.s1 = s1; b.s0 = s0; }
+      }
+      return runs;
+    };
+    let runs = ease(tidy()), built = bend(runs);
     for (let guard = 0; built.bad >= 0 && guard < 12; guard += 1) {
       const r = runs[built.bad]!;
       for (let i = r.i0; i <= r.i1; i += 1) hit[i] = null;
       givenUp += 1;
-      runs = tidy();
+      runs = ease(tidy());
       built = bend(runs);
     }
     if (built.bad >= 0) { hit.fill(null); runs = tidy(); built = bend(runs); }

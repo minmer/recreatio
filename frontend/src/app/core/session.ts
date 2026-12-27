@@ -30,6 +30,7 @@ import { openMasterKey, openOwnMaster, sealOwnMaster, signInKeyOf } from './keys
 import { t } from './i18n';
 import { began, laneNow, type Lane } from './lanes';
 import { noteReach } from './reach';
+import { step } from './steps';
 
 export type { HeldKey, Way } from './keyring';
 
@@ -265,7 +266,8 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
   }
 
   const running = asking.get(path);
-  const open = (text: string): T | Promise<T> => (read === undefined ? JSON.parse(text) as T : read(text));
+  /* 2026-12-27 — a long answer keeps the page busy while it is read: under the name of what was asked (no ids, no question). */
+  const open = (text: string): T | Promise<T> => (read === undefined ? step(readName(path), () => JSON.parse(text) as T) : read(text));
   if (running !== undefined && running.writes === writes) return open(await running.text);
 
   const mine = { writes, text: readText(path) };
@@ -274,6 +276,9 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
   mine.text.then(done, done);
   return open(await mine.text);
 }
+
+/** `/workspace/library/<id>/entries?since=…` → `read-library-entries`: only the words of the address, for `core/steps.ts`. */
+const readName = (path: string): string => ['read', ...path.split('?')[0]!.split('/').filter((w) => /^[a-z][a-z-]{1,24}$/.test(w) && w !== 'workspace').slice(0, 4)].join('-');
 
 /** Eine Frage des Kontos: die Antwort als Text — behalten, wo `copies` es vorsieht; ohne Dienst die Abschrift. */
 async function readText(path: string): Promise<string> {

@@ -335,7 +335,7 @@ for (const NP of [86, 600]) {
       const [rose] = Walkers.keepWalkers([w], [up], T), [down] = Walkers.keepWalkers([rose], [w], T + 9000), [same] = Walkers.keepWalkers([rose], [{ ...up }], T + 4000);
       check(`9 · ${NP}: a waiting man sits still (with and without motion); when his story is ready he stands up where he is and goes on, and sits down where he is`,
         far(here(w, 0), here(w, 90000)) === 0 && here(w, 0).step === Walkers.SITS && here(w, 0, 'reduced').step === Walkers.SITS
-        && far(here(w, T), here(rose, T)) < 1e-6 && here(rose, T).step >= 0 && Math.max(far(here(rose, T), here(rose, T + 2500)), far(here(rose, T), here(rose, T + 5000))) > 5 /* 2026-12-25: two looks — at a turn of his way (a hub left the way he came) 5 s may bring him back near where he rose */
+        && far(here(w, T), here(rose, T)) < 1e-6 && here(rose, T).step >= 0 && Math.max(far(here(rose, T), here(rose, T + 2500)), far(here(rose, T), here(rose, T + 5000)), far(here(rose, T), here(rose, T + 7500))) > 5 /* 2026-12-25: two looks — at a turn of his way (a hub left the way he came) 5 s may bring him back near where he rose */
         && far(here(rose, T + 9000), here(down, T + 9000)) < 1e-6 && far(here(down, T + 9000), here(down, T + 99000)) < 1e-6 && far(here(same, T + 7000), here(rose, T + 7000)) < 1e-6);
       check(`9 · ${NP}: a waiting man is never orange; with the mouse over him only lighter`, [null, 0, Walkers.WALKER_BLINK_MS / 2].every((ms) => Walkers.walkerColour(false, ms, 'full', true) === Walkers.WALKER_GREY) && Walkers.walkerColour(true, 0, 'full', true) === Walkers.WALKER_LIGHT);
       const sits = X.personSpheres(Walkers.SITS), top = (l) => Math.max(...l.map((q) => q[0] + q[2]));

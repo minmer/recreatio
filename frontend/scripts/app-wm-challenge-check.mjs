@@ -601,7 +601,7 @@ function agree(name, cw, who, before, r) {
     const many = Array.from({ length: 20 }, (_, i) => `M${i}`), m20 = world(many.map((x) => [x, [], 3])), c20 = M.challengeWorldOf(m20);
     const recs20 = many.flatMap((x, i) => [0, 1, 2].map((k) => ans(`g/${x}/${k}`, T0 - (i < 6 ? 6000 : 60) * MIN - i - k, 1, 'rev'))), s20 = M.buildModel(m20, recs20, T0);
     const d20 = new Map(many.map((x) => [x, [0, 1, 2].map((k) => `g/${x}/${k}`)])), round = M.repeatRound(c20, s20, d20);
-    check('repeatRound: 20 towers with 60 questions — at most 12 guardians and 24 questions', [round.size <= M.REPEAT_GUARDIANS, M.repeatCount(c20, round) <= M.REPEAT_QUESTIONS, M.repeatCount(c20, round) >= 20], [true, true, true]);
+    check('repeatRound: 20 towers with 60 questions — at most REPEAT_GUARDIANS guardians and REPEAT_QUESTIONS questions', [round.size <= M.REPEAT_GUARDIANS, M.repeatCount(c20, round) <= M.REPEAT_QUESTIONS, M.repeatCount(c20, round) >= 20], [true, true, true]);
     check('repeatRound: the longest forgotten towers are in it', many.slice(0, 6).every((x) => (round.get(x) ?? []).length === 3), true);
     check('repeatRound: what fits stays as it is', M.repeatRound(c5, s5, d5) === d5, true);
   }

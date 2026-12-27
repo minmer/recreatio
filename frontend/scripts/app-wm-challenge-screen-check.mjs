@@ -7,7 +7,7 @@
  *      Polish kin) in any text of the screens;
  *   2. the host's box before a challenge (all new → "Hier ist noch alles neu. Kennst du es schon? Dann zeig es.", partly, nothing
  *      missing; "Kennenlernen" always), above a tower (the number missing), above a person (his `before` or the general sentence,
- *      "2 Fragen beantworten" + "Kennenlernen"; nothing to ask → the speech bubble, `welcome`, "Zuhören"); the time; a quick answer's
+ *      "learn everything" + "2 Fragen beantworten und öffnen"; nothing to ask → the speech bubble, `welcome`, "Zuhören"); the time; a quick answer's
  *      brighter light;
  *   3. the question screen rendered to static markup: 2026-12-25 (owner: "this sign should be removed entirely, and instead of that
  *      there should be a back button to the map") — one back button "‹ Mapa" above the card, no circle, no lights and no strength
@@ -145,7 +145,7 @@ check('1 the tries in all three languages (Polish plurals)', [words.de['tries.wo
   check('2 the box above a tower: the number missing (de one/other, pl few/many)', [M.missingLine(de, 1), M.missingLine(de, 3), M.missingLine(pl, 3), M.missingLine(pl, 20)],
     ['Noch 1 Frage fehlt.', 'Noch 3 Fragen fehlen.', 'Brakuje jeszcze 3 pytań.', 'Brakuje jeszcze 20 pytań.']);
   const lock = M.personBox(de, { name: 'Rebeka', asks: ['g:i1', 'g:j2'] });
-  check('2 a person with a lock: the general sentence, "2 Fragen beantworten" and "Kennenlernen"', [lock.talk, lock.line, lock.buttons.map((b) => b.label)], ['lock', 'Bevor wir reden: Zeig mir, was du schon weißt.', ['2 Fragen beantworten', 'Kennenlernen']]);
+  check('2 a person with a lock: the general sentence, "learn everything" first and highlighted, then "2 Fragen beantworten und öffnen" (the owner, 2026-12-27)', [lock.talk, lock.line, lock.buttons.map((b) => b.label)], ['lock', 'Bevor wir reden: Zeig mir, was du schon weißt.', ['Alles lernen, was du dafür brauchst', '2 Fragen beantworten und öffnen']]);
   check('2 … his own `before` when the episode has one', M.personBox(de, { name: 'Rebeka', before: 'Erst eine Frage.', asks: ['g:i1'] }).line, 'Erst eine Frage.');
   const bubble = M.personBox(pl, { name: 'Rebeka', asks: [], welcome: '  ' });
   check('2 nothing to ask: the speech bubble, the general welcome, "Posłuchaj"', [bubble.talk, bubble.line, bubble.buttons.map((b) => b.key)], ['bubble', 'Dobrze, teraz możemy porozmawiać. Usiądź i posłuchaj.', ['listen']]);

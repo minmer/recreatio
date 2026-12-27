@@ -4,7 +4,8 @@
  * keeps a few whole ones (`Card` carries its text, its answer and its rule):
  * <code>
  *   which      answered before and right the last time, due now — the longest overdue first; then the ones due soonest, but none
- *              answered in the last `REST_MS`; one per group of variants; only towers already won (the caller's `take`)
+ *              answered in the last `REST_MS`; 2026-12-27 (the owner: "if there is only a question available, I get this question")
+ *              — then the others, the longest not seen first, none of the last `JUST_MS`; one per group of variants; only towers already won (the caller's `take`)
  *   askable    short to answer and complete in itself: no picture, drawing, map, laboratory or code (they need the world or its files)
  *   where      a sealed text of this device (`core/copies.ts`), renewed in quiet moments while one learns (`earlyKeep.ts`); where
  *              nothing may be kept, or on a new device, `earlyFind.ts` asks the service for exactly these questions
@@ -36,9 +37,11 @@ export interface EarlyAnswer {
   readonly at: number;
 }
 
-export const PACK_SIZE = 12;
+export const PACK_SIZE = 20;
 /** Not the question one has only just answered. */
 export const REST_MS = 12 * 3_600_000;
+/** … and never one answered within the last minutes. */
+export const JUST_MS = 30 * 60_000;
 const MAX_CARD = 8_000;
 
 const FORMS: ReadonlySet<Card['answer']['form']> = new Set(['text', 'gap', 'number', 'date', 'one', 'many', 'truefalse', 'order', 'match', 'build', 'flash'] as const);
@@ -72,7 +75,9 @@ export function pickEarly(cards: readonly Card[], marks: (card: Card) => readonl
 
 /** What may be asked now, the first first (a kept pack is read again at another time). */
 export function inOrder(items: readonly EarlyItem[], now: number, asked: ReadonlySet<string> = new Set()): EarlyItem[] {
-  return items.filter((x) => !asked.has(x.card.key) && (x.due <= now || now - x.last >= REST_MS)).sort((a, b) => a.due - b.due);
+  const free = items.filter((x) => !asked.has(x.card.key) && (x.due <= now || now - x.last >= JUST_MS));
+  const rested = (x: EarlyItem) => x.due <= now || now - x.last >= REST_MS;
+  return [...free.filter(rested).sort((a, b) => a.due - b.due), ...free.filter((x) => !rested(x)).sort((a, b) => a.last - b.last)];
 }
 
 /* -- As text ------------------------------------------------------------------------------------------------------------------ */

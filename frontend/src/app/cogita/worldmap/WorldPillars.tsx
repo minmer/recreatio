@@ -49,7 +49,7 @@ import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
 import { declutterAbove, placeAbove } from '../../ui/above';
 import { basins2D } from './regions/basinClock';
-import { anchorKey, boxOver, clearRing, hangOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
+import { anchorKey, boxOver, clearRing, hangOver, inParent, traceKey, tracePoints, writeTrace, type MapBoxAt, type MapTrace } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
 import { fitLives, type GuardianPose, GUARD_REACH, GUARD_TOP, guardDotPx, guardHeightFlat, guardianColour, guardiansFirst, guardLod, hueOf, IN_HAND, type LifeSpot, lightsTop, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown, wholeWorld } from './map3d/m3Guardians';
 import { GuardianFrame, type HandPole } from './map3d/m3GuardianFrame';
@@ -1893,13 +1893,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true }, undefined, { width: (bel.offsetParent as HTMLElement | null)?.clientWidth ?? canvas.clientWidth });
       if (bx === boxNow.current[0]) canvas.dataset.wmBox = anchorKey(a);
     }
-    /* 2026-12-25 (W8) — the next step's ring on the ground (2026-12-26: never a path). */
+    /* 2026-12-25 (W8) — the next step on the ground: a ring; 2026-12-27 a path and the ring at its end. */
     const tr = traceNow.current, trEl = tr?.el.current ?? null;
     if (tr !== null && trEl !== null && !pausedRef.current) {
-      const a = tr.target, k = canvas.clientWidth / Math.max(1, size.w);
-      const raw = ringPoints(a.x, a.y, a.r).flat();
-      const pts: { x: number; y: number }[] = [];
-      for (let i = 0; i + 1 < raw.length; i += 2) { const [sx, sy] = toScr(v, raw[i]!, raw[i + 1]!, 0); pts.push({ x: sx, y: sy }); }
+      const k = canvas.clientWidth / Math.max(1, size.w);
+      const pts = tracePoints(tr.target).map((q) => { if (q === null) return null; const [sx, sy] = toScr(v, q[0], q[1], 0); return { x: sx, y: sy }; });
       writeTrace(trEl, canvas, pts, k);
     }
     if (boxNow.current.length > 2) declutterAbove(boxNow.current.slice(2).map((bx) => bx?.el.current ?? null), [boxNow.current[0]?.el.current ?? null, boxNow.current[1]?.el.current ?? null]);

@@ -2,12 +2,18 @@
  * 2026-12-27 (telemetry: a phone with an Adreno 610 needed 157 ms per picture, its processor only 4 of them) — FEWER PIXELS WHEN THE
  * GRAPHICS CHIP IS TOO SLOW. The map measures its own pictures while something moves: when the middle one of eight (of four, when
  * they took more than a second) takes longer than 45 ms, it is drawn with fewer pixels, in at most three steps; names, buttons and lines of the overlay keep their sharpness (their
- * own canvas). The step holds for this page and is remembered on the device for a week. Never back up within a page: with more pixels
- * it would only be slow again. If it stays slow, the simple map takes over as before (`wmGraphics.ts`).
+ * own canvas). The step is remembered on the device for a week. If it stays slow, the simple map takes over as before (`wmGraphics.ts`).
+ * 2026-12-27, the next reports (tablets with 11 to 22 ms per picture, held at 604 × 313 pixels): what slowed the pictures there was the page
+ * itself — it was reading the knowledge bases — and nothing led back up. So a picture that waited for the page's own work says nothing
+ * about the chip (`LateFrames`), and after `QUICK_FRAMES` quick pictures in a row the map takes one step back up; if that is too slow, it
+ * goes down again and stays there for this page.
  */
 
 const SLOW_MS = 45;
 const WINDOW = 8;
+/** Quick pictures: so many of them, their middle one within this time, allow more pixels. */
+const QUICK_FRAMES = 40;
+const QUICK_MS = 22;
 /** A very slow chip: four pictures that took this long together say enough. */
 const FEW = 4;
 const FEW_MS = 1200;
@@ -34,25 +40,73 @@ const keep = (key: string, value: number): void => { try { localStorage.setItem(
 
 export class FramePace {
   private last: number[] = [];
+  private quick: number[] = [];
   private now: number;
-  constructor(from = 0) { this.now = Math.max(0, Math.min(PACE_MOST, from)); }
+  /** Never more pixels than this step has (what this device failed at before, or found too slow again). */
+  private floor: number;
+  /** The step it last went back up to. */
+  private tried = -1;
+  constructor(from = 0, floor = 0) { this.now = Math.max(0, Math.min(PACE_MOST, from)); this.floor = floor; }
   get step(): number { return this.now; }
   /** The first picture's measure (`stepFor`) asks for fewer pixels: for this page only, it is measured anew each time. */
-  atLeast(step: number): void { this.now = Math.max(this.now, Math.min(PACE_MOST, step)); }
-  /** One picture's time while something moves; true: from now on fewer pixels. */
+  atLeast(step: number): void { this.now = Math.max(this.now, Math.min(PACE_MOST, step)); this.floor = Math.max(this.floor, Math.min(PACE_MOST, step)); }
+  /** One picture's time while something moves; true: from now on fewer pixels, or (after many quick ones) more. */
   feed(ms: number): boolean {
-    if (this.now >= PACE_MOST || off()) return false;
+    if (off()) return false;
+    if (this.now > this.floor) {
+      this.quick.push(ms);
+      if (this.quick.length > QUICK_FRAMES) this.quick.shift();
+      if (this.quick.length === QUICK_FRAMES && [...this.quick].sort((a, b) => a - b)[QUICK_FRAMES / 2]! <= QUICK_MS) {
+        this.quick = []; this.last = [];
+        this.now -= 1; this.tried = this.now;
+        keep(KEY, this.now);
+        return true;
+      }
+    }
+    if (this.now >= PACE_MOST) return false;
     this.last.push(ms);
     const n = this.last.length;
     if (n < WINDOW && (n < FEW || this.last.reduce((a, b) => a + b, 0) < FEW_MS)) return false;
     const middle = [...this.last].sort((a, b) => a - b)[Math.floor((n - 1) / 2)]!;
     if (n >= WINDOW) this.last.shift();
     if (middle <= SLOW_MS) return false;
-    this.last = [];
+    this.last = []; this.quick = [];
+    /* the step it had just gone back up to is too much after all */
+    if (this.tried === this.now) this.floor = this.now + 1;
     this.now += 1;
     keep(KEY, this.now);
     return true;
   }
+}
+
+/**
+ * WHOSE FAULT A LATE PICTURE IS. The browser tells of every task of the page over 50 ms, a moment after it ran; so a gap between two
+ * pictures is judged one picture later: nothing (`null`) when tasks outside the map's own drawing filled a third of it. A browser that
+ * does not tell (Firefox, Safari): every gap counts, as before.
+ */
+export interface PictureGap { readonly from: number; /** the map's own drawing was over */ readonly free: number; readonly to: number }
+export class LateFrames {
+  private tasks: { readonly from: number; readonly to: number }[] = [];
+  private held: PictureGap | null = null;
+  private readonly seen: PerformanceObserver | null = null;
+  constructor() {
+    try {
+      if (typeof PerformanceObserver === 'undefined' || PerformanceObserver.supportedEntryTypes?.includes('longtask') !== true) return;
+      this.seen = new PerformanceObserver((list) => { for (const e of list.getEntries()) this.ran(e.startTime, e.startTime + e.duration); });
+      this.seen.observe({ type: 'longtask' });
+    } catch { /* not told */ }
+  }
+  ran(from: number, to: number): void { this.tasks.push({ from, to }); if (this.tasks.length > 60) this.tasks.shift(); }
+  /** The gap that ended now (`null`: nothing moved before); the answer is the time of the gap before that, if it says anything. */
+  next(gap: PictureGap | null): number | null {
+    const was = this.held;
+    this.held = gap;
+    if (was === null) return null;
+    let own = 0;
+    for (const t of this.tasks) if (t.from >= was.free - 1) own += Math.max(0, Math.min(t.to, was.to) - t.from);
+    return own * 3 > was.to - was.from ? null : was.to - was.from;
+  }
+  stop(): void { this.seen?.disconnect(); }
 }
 
 /**
@@ -86,4 +140,4 @@ export function stepFor(small: readonly [number, number], mid: readonly [number,
 export const feels = (): boolean => !off();
 
 /** One for the page: the maps of it share the device. */
-export const framePace = new FramePace(triedOf() >= TRY_LEAST ? PACE_MOST : kept(KEY));
+export const framePace = new FramePace(triedOf() >= TRY_LEAST ? PACE_MOST : kept(KEY), triedOf() >= TRY_LEAST ? PACE_MOST : 0);

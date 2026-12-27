@@ -1379,7 +1379,7 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W5 A guardian gets stronger** (the owner's change, 2026-12-25) | a wrong answer | the spark (light red; between red and green for a partly right answer) flies to where his new dot will stand; a new light red dot grows into his row from 0.6 times and fades in, the others glide to their places; he grows | the spark 350 ms; 13 % per mistake, at most 160 %, in 600 ms. Reduced: no spark, fades |
 | **W6 A tower is won** | the last light is out | guardian, tower, land, flowers | guardian bows and fades 800 ms. After 200 ms the tower sinks for 900 ms and the land changes colour with it. Then the flowers come up in 600 ms |
 | **W7 Lock becomes speech bubble** | the person is content | the lock fades, the bubble grows | 120 ms, then 0.6 to 1 in 220 ms |
-| **W8 Next step** | always, at one thing only: the running way's next step (a ring at its tower; 2026-12-26: never its path, the ways on the grass stay as they are), else the house | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
+| **W8 Next step** | always, at one thing only: the running way's next step or the step picked in its strip: a tower is a ring at its foot, a path is the path itself, along its whole line (2026-12-27, the owner: "when I select the path itself should be shown"; until then a path blinked at its tower); a path chosen on the map the same; else the house. The ways on the grass stay as they are | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 | **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
 
@@ -1390,6 +1390,16 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 **The world rests.** When nothing happens, no frame is drawn. People who walk, and the movements above, are the only exceptions. When the question fills the screen, the map does not draw at all.
 
 **Weak devices:** if a movement stays below 30 frames per second, shorten the order: leave out W3, the flowers and W9. Never slow down the answer.
+
+**Repeating, by place** (2026-12-27, the owner: "all of the questions should be repeated"). At a tower, its due questions; at a region's centre, the due questions of ALL its towers: the number on the button is the sum of its
+towers' numbers, and the round asks exactly these. Only the house takes a part of the whole world: at most 60 questions of at most 24 towers (`REPEAT_QUESTIONS`, `REPEAT_GUARDIANS`, `model/challenge.ts`). No daily limit in a region.
+
+**A person whose story is closed** has two buttons: "Learn everything you need for it" (highlighted: the towers still missing, one after the other) and "Answer n questions to open it". Whatever else a box can do stands behind ⋯ at its top, in every box alike.
+
+**The start names the aim only.** Under Learn, Listen and Repeat stands what one learns for, never the steps towards it; these are in the strip once the way runs.
+
+**Paths side by side are one path** (`regions/rgTrails.ts`, `TRAIL`): two paths nearer than 46 units of the map (leaving again only beyond 64) in nearly the same direction (38°) for at least 110 px are drawn as one strand; the change from one to
+the other is slanted. No strand runs through a tower.
 
 #### 5. What stays out
 
@@ -2081,6 +2091,10 @@ Who waits for a world gets a review question at once; what loads goes on behind 
 - **The answers** wait in this window and, sealed, on this device (`~early-said:…`), until the learner of the world is loaded; it records them as ordinary review answers
   (`via` `repeat:early-…`) with the time they were given (`recordEarly`).
 - **Not** for a map in a page module or on a class's page, not for a place opened by a link, not for a base opened outside "Learn".
+- **Also while the map is built** (2026-12-27, the owner: "the whole loading process should be done during answering"). The question comes with the tap itself, before anything heavy starts, when this device
+  needed 1.5 s or more for this map the last time (`cg-map-ms:<base>` in this browser); on a device that never opened it, when the world has 800 cards or more (`mapBegins`, `earlyStage.ts`). Up to 20 questions are kept; nothing due: the
+  others follow, those not seen for the longest time first (never one answered in the last 30 minutes). The map's work before its first picture runs in steps with a painted frame between them
+  (`worldmap/mapAhead.ts`, `early/afterPaint.ts`) into the same caches the map reads, so typing goes on. Building the map's island and its first picture still hold the page for a moment each.
 - Check: `app-early-question-check`.
 
 ## 15. What the service sees
@@ -3119,6 +3133,10 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   From the second try on (or with a kept `pace` of 2) the ground is drawn lean (`M3_LEAN` in the shaders: one grass, no contour lines, no
   stones and frayed edges, plain colour sums), about half the work. After a loss the page asks whether it is given graphics again before it
   builds a second 3D map.
+- What 66 reports led to (the evening of 2026-12-27): the world was calculated again whenever ANOTHER library arrived, because a base's state followed the common counter of the Library (now each library counts its own
+  changes, `content` in `library/libraryStore.ts`); the learner's batches were taken in one by one, each copying all answers (now a page of them at once, `answers-in`); a resolution once lowered never came back (now one
+  step up after 40 quick pictures, once per page), and pictures late because the page did something else no longer lower it (`LateFrames`); a map whose canvas was out of the page for a moment gave up (`detached`; now it
+  waits). New names: `learner-copy`, `read-library-entries` and the like (words of the address only, never an id).
 - Check: `scripts/app-wm-telemetry-check.mjs` (parts: `load`, `broken`, `again`), `scripts/app-kept-rows-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification

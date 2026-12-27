@@ -408,7 +408,6 @@
   },
   "closed": {
     "story": "Vorerst geschlossen.",
-    "storyTowers": "Vorerst geschlossen. Es öffnet sich, sobald du erobert hast:",
     "labTowers": {
       "one": "Vorerst geschlossen. Es öffnet sich, sobald du noch einen dieser Türme erobert hast:",
       "other": "Vorerst geschlossen. Es öffnet sich, sobald du noch {count} dieser Türme erobert hast:"
@@ -427,9 +426,7 @@
     "lab": "Labor",
     "workshop": "Werkstatt",
     "edge": "Zum Haus",
-    "wayNext": "Dein Weg: {target} · als Nächstes: {step}",
     "wayOther": "Dein Weg: {target}",
-    "wayStep": "als Nächstes: {step}",
     "all": "Alles, was jetzt geht",
     "less": "Weniger zeigen",
     "group": {

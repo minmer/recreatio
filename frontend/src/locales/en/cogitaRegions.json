@@ -408,7 +408,6 @@
   },
   "closed": {
     "story": "Closed for now.",
-    "storyTowers": "Closed for now. It opens once you have conquered:",
     "labTowers": {
       "one": "Closed for now. It opens once you have conquered one more of these towers:",
       "other": "Closed for now. It opens once you have conquered {count} more of these towers:"
@@ -427,9 +426,7 @@
     "lab": "Laboratory",
     "workshop": "Workshop",
     "edge": "To the house",
-    "wayNext": "Your way: {target} · next: {step}",
     "wayOther": "Your way: {target}",
-    "wayStep": "next: {step}",
     "all": "Everything possible now",
     "less": "Show less",
     "group": {
