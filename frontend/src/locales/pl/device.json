@@ -1,5 +1,8 @@
 {
   "update": {
+    "search": "Sprawdź, czy jest nowa wersja",
+    "closes": "Aplikacja zamknie się na chwilę podczas instalacji.",
+    "later": "Później",
     "title": "Wersja aplikacji",
     "ready": "Jest nowa wersja aplikacji.",
     "go": "Aktualizuj",

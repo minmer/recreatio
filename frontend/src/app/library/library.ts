@@ -23,6 +23,7 @@ import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { EntryData } from './libraryKinds';
 import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
+import { readRowsText } from './keptRows';
 import { viewPath } from '../routes';
 
 /* -- Bibliotheken --------------------------------------------------------------------- */
@@ -326,8 +327,8 @@ export async function pickEntries(
 /** Ein Weg mit `…/entries` und `…/entries/pick` unter `base`. */
 const readEntries = (base: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<EntriesRead> =>
   ids !== undefined && ids.length > IDS_PER_GET
-    ? pickEntries(ids, (chunk) => call(`${base}/pick`, { method: 'POST', body: JSON.stringify({ ids: chunk }) }), (chunk) => call(`${base}${entriesQuery(null, chunk)}`))
-    : call(`${base}${entriesQuery(since, ids, kinds)}`);
+    ? pickEntries(ids, (chunk) => call(`${base}/pick`, { method: 'POST', body: JSON.stringify({ ids: chunk }) }, {}, readRowsText), (chunk) => call(`${base}${entriesQuery(null, chunk)}`))
+    : call(`${base}${entriesQuery(since, ids, kinds)}`, {}, {}, readRowsText);
 
 /** Was in der Hülle steht. */
 export interface EntryDoc {

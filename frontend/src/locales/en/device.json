@@ -1,5 +1,8 @@
 {
   "update": {
+    "search": "Look for a new version",
+    "closes": "The app closes for a moment while it installs.",
+    "later": "Later",
     "title": "App version",
     "ready": "There is a new version of the app.",
     "go": "Update",

@@ -2,25 +2,23 @@
 
 import { useState } from 'react';
 
-import { builtAt, checkForUpdate, startUpdate, useAppVersion } from '../core/appUpdate';
+import { builtAt, startUpdate, useAppVersion } from '../core/appUpdate';
 import { fmtDate, useT } from '../core/i18n';
-import { toast } from '../ui/dialogs';
+import { useUpdateSearch } from '../shell/updateSearch';
 import { Icon } from '../ui/icons';
 
 export function AppVersionLine() {
   const t = useT();
   const version = useAppVersion();
+  const search = useUpdateSearch();
   const [busy, setBusy] = useState(false);
-  if (version === null) return null;
+  if (version === null || search === null) return null;
   const { next } = version;
 
   const check = async () => {
     setBusy(true);
-    const found = await checkForUpdate();
+    await search();
     setBusy(false);
-    if (found?.next !== undefined) return;
-    if (found?.reached === true) toast(t('device.update.newest'), { kind: 'ok' });
-    else toast(t('device.update.unreached'), { kind: 'error' });
   };
 
   return (

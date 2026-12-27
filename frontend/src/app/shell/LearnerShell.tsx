@@ -20,6 +20,7 @@ import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { MenuButton } from '../ui/Menu';
 import { Workspace } from '../workspace/Workspace';
+import { useUpdateSearch } from './updateSearch';
 import { ViewGuard } from './ViewGuard';
 
 const LearnerHome = lazy(() => import('../cogita/classes/LearnerHome').then((m) => ({ default: m.LearnerHome })));
@@ -47,6 +48,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
   ], []);
   useWorldsAhead(who);
 
+  const searchUpdate = useUpdateSearch();
   const go = (path: string) => () => { window.location.hash = path.slice(1); };
   return (
     <div className="wk-root wk-learner" data-learner-shell="">
@@ -67,6 +69,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
             { label: t('shell.account.security'), icon: 'shield', onSelect: go(viewPath('account', 'bezpieczenstwo')) },
             { label: t('device.storage.title'), icon: 'phone', onSelect: go(viewPath('account', 'urzadzenie')) },
             { label: t('cogitaClass.shell.full'), icon: 'grid', onSelect: () => { void chooseShell(who.accountId, 'full').then(() => { window.location.hash = '/workspace'; }); } },
+            searchUpdate !== null && { label: t('device.update.search'), icon: 'refresh', onSelect: () => void searchUpdate() },
             onSignOut !== undefined && { label: t('shell.account.signOut'), icon: 'logout', onSelect: onSignOut }
           ]}
         />

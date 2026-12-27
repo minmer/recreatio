@@ -33,7 +33,8 @@ interface AppUpdatePlugin {
 
 const Plugin = registerPlugin<AppUpdatePlugin>('AppUpdate');
 
-const here = (): boolean => {
+/** Erneuert sich diese App selbst? */
+export const updatesItself = (): boolean => {
   try {
     return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AppUpdate');
   } catch {
@@ -54,7 +55,7 @@ async function look(check: '' | 'stale' | 'now'): Promise<AppVersion | null> {
 }
 
 function start(): void {
-  if (started || !here()) return;
+  if (started || !updatesItself()) return;
   started = true;
   void look('stale');
   void Plugin.addListener('changed', () => void look(''));
@@ -69,7 +70,7 @@ export function useAppVersion(): AppVersion | null {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/** Gleich nachsehen (Konto → Fassung der App). */
+/** Gleich nachsehen, von Hand (`shell/updateSearch.ts`). */
 export const checkForUpdate = (): Promise<AppVersion | null> => look('now');
 
 /** Laden und einspielen — das Fenster von Android übernimmt. */

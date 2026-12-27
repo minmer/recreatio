@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { forgetTried } from './map3d/m3Pace';
 
 export type GraphicsChoice = 'auto' | 'full' | 'simple';
 export type GraphicsMode = 'full' | 'simple';
@@ -41,6 +42,8 @@ export function setGraphicsChoice(c: GraphicsChoice): void {
   /* A choice in the menu ends a fallback for slow frames (and the streaks behind it). */
   slowSticky = false; slowSince = null; fastSince = null; lastFrame = null;
   if (signals.slowFrames) setSignal('slowFrames', false);
+  /* … and what the device failed at before: the full map is tried as on a new device. */
+  if (c !== 'simple') forgetTried();
   try { if (c === 'auto') localStorage.removeItem(CHOICE_KEY); else localStorage.setItem(CHOICE_KEY, c); } catch { /* no storage */ }
   for (const f of [...choiceListeners]) f();
 }

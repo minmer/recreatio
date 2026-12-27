@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Avatar, cls, Icon, listTime, PopMenu, useButtonMenu, type MenuItem } from '../chat/ChatKit';
 import { setToAnswer, toAnswer, useToAnswer } from './answerLater';
 import { useCrumbs } from '../shell/crumbTrail';
+import { useUpdateSearch } from '../shell/updateSearch';
 import { viewPath, hashQuery } from '../routes';
 import { rich, t, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
@@ -409,6 +410,7 @@ function Threads({ who }: { who: Who | null }) {
 
   /* Bez konta (offline, wylogowany) SMS działają — archiwum, pliki i reguły numerów dopiero po zalogowaniu. */
   const account = (label: string) => (who === null ? t('phoneSms.menu.afterSignIn', { label }) : label);
+  const searchUpdate = useUpdateSearch();
   const items: MenuItem[] = [
     { label: t('phoneSms.menu.check'), icon: 'refresh', disabled: checking, onSelect: () => void recheck() },
     { label: account(t('phoneSms.menu.archive')), icon: 'archive', disabled: who === null, onSelect: () => { window.location.hash = viewPath('sms', 'archiwum'); } },
@@ -416,6 +418,7 @@ function Threads({ who }: { who: Who | null }) {
     { label: account(t('phoneLines.title')), icon: 'phone', disabled: who === null, onSelect: () => { window.location.hash = viewPath('sms', 'numery'); } },
     { label: t('phoneSend.title'), icon: 'send', onSelect: () => { window.location.hash = viewPath('sms', OUTGOING); } },
     { label: t('phoneSms.blocked.title'), icon: 'ban', onSelect: () => setBlockedOpen(true) },
+    ...(searchUpdate !== null ? [{ label: t('device.update.search'), icon: 'refresh' as const, onSelect: () => void searchUpdate() }] : []),
     ...(unsent > 0 ? [{
       label: t('phoneSms.menu.dropUnsent', { count: unsent }), icon: 'trash' as const, danger: true,
       onSelect: () => void dropUnsent(unsent).then((done) => { if (done) { refreshUnsent(); outgoing.reload(); void load(); } })

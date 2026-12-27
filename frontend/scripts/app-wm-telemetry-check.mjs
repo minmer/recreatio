@@ -75,9 +75,10 @@ else {
     window.__sent=[];var was=window.fetch;window.fetch=function(u,o){if(String(u).indexOf("/telemetry/map")>=0){window.__sent.push({body:JSON.parse(o.body),cred:o.credentials,type:o.headers["Content-Type"],keep:o.keepalive});return Promise.resolve(new Response(null,{status:204}));}return was.apply(this,arguments);};})()`;
   /* Devices that fail in the ways the reports told (`?break=`): `aa` one colour with smoothed edges only, `blank` always one colour, `lost` the
      context taken away while the first map makes its programs, `link` a program of the first map that fails without a word. */
-  const broken = `(function(){var q=new URLSearchParams(location.search).get("break");try{localStorage.removeItem("cg-wm-plain");localStorage.removeItem("cg-wm-pace");}catch(e){}if(!q)return;var maps=0,gc=HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext=function(k,a){var c=gc.apply(this,arguments),el=this;if(k!=="webgl2"||!c||c.__seen||!a||!("premultipliedAlpha" in a))return c;c.__seen=1;maps+=1;var first=maps===1,smooth=a.antialias===true;
+  const broken = `(function(){var q=new URLSearchParams(location.search);try{if(!q.has("again")){localStorage.removeItem("cg-wm-plain");localStorage.removeItem("cg-wm-pace");}}catch(e){}q=q.get("break");if(!q)return;var maps=0,gc=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(k,a){if(k==="webgl2"&&window.__refuse)return null;var c=gc.apply(this,arguments),el=this;if(k!=="webgl2"||!c||c.__seen||!a||!("premultipliedAlpha" in a))return c;c.__seen=1;maps+=1;var first=maps===1,smooth=a.antialias===true;
       if(q==="aa"||q==="blank"){var rp=c.readPixels;c.readPixels=function(x,y,w,h,f,t,p){rp.apply(c,arguments);if(q==="blank"||smooth){p[0]=p[1]=p[2]=0;p[3]=255}}}
+      if(q==="lostall"){var gr=c.getProgramParameter,off=false;c.getProgramParameter=function(p,n){if(n!==c.LINK_STATUS)return gr.apply(c,arguments);if(!off){off=true;window.__refuse=true;c.getExtension("WEBGL_lose_context").loseContext()}return false};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
       if(q==="link"&&first){var gp=c.getProgramParameter;c.getProgramParameter=function(p,n){return n===c.LINK_STATUS?false:gp.apply(c,arguments)};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
       if(q==="lost"&&first){var gq=c.getProgramParameter,gone=false;c.getProgramParameter=function(p,n){if(n!==c.LINK_STATUS)return gq.apply(c,arguments);if(!gone){gone=true;c.getExtension("WEBGL_lose_context").loseContext()}return false};c.getProgramInfoLog=c.getShaderInfoLog=function(){return""}}
       return c}})();`;
@@ -88,7 +89,10 @@ else {
   });
   const b = await launch({ page, width: 1280, height: 800 });
   const sentNow = async () => JSON.parse(await b.eval('JSON.stringify(window.__sent)'));
+  /* One part alone: `node … load`, `broken` or `again` (without a word: all of them). */
+  const part = (name) => process.argv[2] === undefined || process.argv[2] === name;
   try {
+    if (part('load')) {
     await b.open('mode=whole&kind=view');
     ok(await b.until('window.__sent.some((x) => x.body.kind === "load")', 40000), 'the load is told once the map stands', await sentNow());
     const load = (await sentNow()).find((x) => x.body.kind === 'load');
@@ -110,8 +114,9 @@ else {
     const keys = new Set(all.flatMap((x) => Object.keys(x.body)));
     ok([...keys].every((k) => ['visit', 'kind', 'problem'].includes(k) || service.has(k)), 'the service knows every field', [...keys].filter((k) => !service.has(k)));
     ok(await b.eval('sessionStorage.getItem("wm-telemetry-open") === null'), 'a page that is left leaves no mark of a crash');
+    }
     await b.size(560, 420, false);
-    for (const [how, problem, mode] of [['aa', 'gl-blank', 'full'], ['link', 'gl-compile', 'full'], ['lost', 'gl-lost', 'full'], ['blank', 'gl-blank,gl-blank-plain', 'simple']]) {
+    if (part('broken')) for (const [how, problem, mode] of [['aa', 'gl-blank', 'full'], ['link', 'gl-compile', 'full'], ['lost', 'gl-lost', 'full'], ['blank', 'gl-blank,gl-blank-plain', 'simple']]) {
       await b.open(`mode=whole&kind=view&break=${how}`);
       await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
       const got = (await sentNow()).map((x) => x.body);
@@ -119,10 +124,31 @@ else {
       ok(got.filter((x) => x.kind === 'error').map((x) => x.problem).join() === problem && load2?.mode === mode && (mode === 'simple' || (load2.plain === true && load2.samples === 0)),
         `a device that fails (${how}): tried once more, then ${mode === 'full' ? 'the 3D map stands' : 'the simple map'}`, got.map((x) => [x.kind, x.problem, x.detail, x.mode, x.plain, x.samples]));
     }
+    /* 2026-12-27 — the Android tablet: the context goes while the programs are made, and this page is given none any more. Each next page
+       begins gentler, the fourth with the simple map at once; a choice in the menu tries again from the start. */
+    if (part('again')) {
+    for (const [n, want, errors, tried] of [[1, 'lost', 2, 1], [2, 'lost', 2, 2], [3, 'lost', 2, 3], [4, 'lost', 0, 3]]) {
+      await b.open(`mode=whole&kind=view&break=lostall${n === 1 ? '' : '&again=1'}`);
+      await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
+      const got = (await sentNow()).map((x) => x.body);
+      const l = got.find((x) => x.kind === 'load'), kept = await b.eval('localStorage.getItem("cg-wm-plain")');
+      ok(got.filter((x) => x.kind === 'error').length === errors && l?.mode === 'simple' && l?.notice === want && String(kept).startsWith(`${tried}@`),
+        `no graphics any more after a loss, opening ${n}: ${errors === 0 ? 'the simple map at once' : 'the simple map, gentler the next time'}`, [kept, got.map((x) => [x.kind, x.problem, x.detail, x.mode, x.notice, x.plain])]);
+    }
+    await b.open('mode=whole&kind=view&again=1');
+    await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
+    ok((await sentNow()).find((x) => x.body.kind === 'load')?.body.mode === 'simple', 'given up: also when the device could again');
+    await b.eval('localStorage.setItem("cg-wm-plain", "2@" + Date.now()); true');
+    await b.open('mode=whole&kind=view&again=1');
+    await b.until('window.__sent.some((x) => x.body.kind === "load")', 30000);
+    { const l = (await sentNow()).find((x) => x.body.kind === 'load')?.body; ok(l?.mode === 'full' && l.plain === true && l.samples === 0 && l.pace === 3, 'the third way: plain and with the fewest pixels, and it stands', l); }
+    }
+    if (part('load')) {
     /* A page that died: its mark is still there when the next one loads. */
     await b.eval('Storage.prototype.removeItem = () => undefined; sessionStorage.setItem("wm-telemetry-open", "stands"); true');
     await b.open('mode=whole&kind=view');
     ok(await b.until('window.__sent.some((x) => x.body.kind === "crash" && x.body.problem === "crash-map")', 30000), 'a page that died is told by the next one', await sentNow());
+    }
   } finally { await b.close(); }
 }
 try { rmSync(work, { recursive: true, force: true }); } catch { /* the browser still holds it */ }

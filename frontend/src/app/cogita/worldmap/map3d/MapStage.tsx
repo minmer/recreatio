@@ -27,7 +27,7 @@ import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalett
 import { glSupportOnce, reportFrame, slowAnew, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import { mapDraws, mapFailed, mapFrame, mapReady } from '../wmTelemetry';
 import { step } from '../../../core/steps';
-import { keepPlain, keptPlain } from './m3Pace';
+import { keepTried, triedOf, TRY_NONE, TRY_PLAIN } from './m3Pace';
 import type { RgTarget } from '../regions/rgDraw';
 import { noteMovingFrame, type GroundView } from '../regions/mapFeel';
 import type { Island } from '../regions/rgIsland';
@@ -115,7 +115,10 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   /* -- Which map: the device, the choice, failures ------------------------------------------------------------------------- */
   const glWhy = useMemo(() => glSupportOnce(), []);
   const [failure, setFailure] = useState<GlFailure | null>(null);
-  const graphics = useGraphics(glWhy === null, failure ?? glWhy);
+  /* 2026-12-27 — this device failed at the full map at the last three openings: the simple one at once, until a choice in the menu. */
+  const gaveUp = useRef(triedOf() >= TRY_NONE);
+  if (gaveUp.current && triedOf() < TRY_NONE) gaveUp.current = false;
+  const graphics = useGraphics(glWhy === null, failure ?? glWhy ?? (gaveUp.current ? 'lost' : null));
   const full = graphics.mode === 'full';
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
@@ -158,17 +161,18 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     return () => { keep(); window.removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hidden); };
   }, [slot]);
 
-  const onReady = useCallback((r: M3Ready) => { setReady(true); mapReady(r); if (plainNow.current) keepPlain(); }, []);
+  const onReady = useCallback((r: M3Ready) => { setReady(true); mapReady(r); if (triedOf() > 0) keepTried(triedOf()); }, []);
   /* 2026-12-27 — nothing came on the screen with the usual graphics: once more without smoothed edges and with the least memory, before the
-     simple map takes over. A device it helped begins with it (`m3Pace.ts`). */
-  const [plain, setPlain] = useState(keptPlain);
+     simple map takes over. The device begins with it the next time (`m3Pace.ts`). */
+  const [plain, setPlain] = useState(() => triedOf() >= TRY_PLAIN);
   const plainNow = useRef(plain);
   const goPlain = () => { plainNow.current = true; setPlain(true); };
   const onFail = useCallback((why: M3FailReason, detail?: string) => {
-    const stood = readyRef.current;
+    const stood = readyRef.current, tried = triedOf();
     setReady(false);
     lastError.current = detail ?? why;
-    mapFailed(why === 'blank' && plainNow.current ? 'gl-blank-plain' : `gl-${why}`, detail);
+    mapFailed(why === 'blank' && plainNow.current ? 'gl-blank-plain' : `gl-${why}`, tried === 0 ? detail : `try ${tried + 1} ${detail ?? ''}`);
+    if (!stood && (why === 'blank' || why === 'compile' || why === 'lost')) keepTried(Math.max(tried, plainNow.current ? 1 : 0) + 1);
     if ((why === 'blank' || why === 'compile') && !plainNow.current) {
       lastFallback.current = `${why}: plain`;
       goPlain();
@@ -184,7 +188,8 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
       return;
     }
     lastFallback.current = `${why}${detail === undefined ? '' : `: ${detail}`}`;
-    setFailure(why);
+    /* Lost, and then none given any more: it is the loss that is told, not a device without 3D. */
+    setFailure(why === 'nowebgl' && lostOnce.current ? 'lost' : why);
   }, []);
   const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); noteMovingFrame(now); mapFrame(ms); }, []);
   const onPace = useCallback(() => { slowAnew(); }, []);

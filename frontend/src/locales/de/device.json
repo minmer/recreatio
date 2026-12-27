@@ -1,5 +1,8 @@
 {
   "update": {
+    "search": "Nach neuer Version suchen",
+    "closes": "Die App schließt sich kurz, während sie installiert wird.",
+    "later": "Später",
     "title": "Version der App",
     "ready": "Es gibt eine neue Version der App.",
     "go": "Aktualisieren",

@@ -123,7 +123,7 @@ adb shell am broadcast -n pl.recreatio.app/.DebugWake -a pl.recreatio.app.DEBUG_
 
 ## Updates
 
-An app installed as an APK updates itself. A new version shows one silent notification; tapping it downloads and installs the version. In the open app the same offer stands as a line above the view, and *Account → App version* shows which version runs and looks for a new one.
+An app installed as an APK updates itself. A new version shows one silent notification; tapping it downloads and installs the version. In the open app the same offer stands as a line above the view, and *Account → App version* shows which version runs. *Look for a new version* searches at once: there, in the account menu, under *More* on the phone bar and in ⋮ of the SMS list (also without signing in).
 
 There are three Gradle flavours with the same application id and signature:
 

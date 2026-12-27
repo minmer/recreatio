@@ -21,6 +21,7 @@ import { NowPlayingBar } from '../chat/NowPlayingBar';
 import { PhoneBar } from './PhoneBar';
 import { StudiumItems } from './StudiumItems';
 import { UpdateBar } from './UpdateBar';
+import { useUpdateSearch } from './updateSearch';
 import { tilesPath, viewPath, type Spot, type View } from '../routes';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
@@ -215,6 +216,7 @@ function Sidebar({ nav, spot, who, onSignOut }: { nav: Nav; spot: Spot; who: Who
 /** Das Konto: wer angemeldet ist — und Konto, Powiadomienia, Wyloguj. */
 function AccountMenu({ who, onSignOut }: { who: Who; onSignOut?: () => void }) {
   const t = useT();
+  const searchUpdate = useUpdateSearch();
   return (
     <MenuButton
       label={t('shell.account.menu', { login: who.loginId })}
@@ -236,6 +238,7 @@ function AccountMenu({ who, onSignOut }: { who: Who; onSignOut?: () => void }) {
         { label: t('shell.account.aiAccess'), icon: 'key', onSelect: () => { window.location.hash = viewPath('account', 'dostep-ai').slice(1); } },
         /* 2026-11-22 — nur die Nauka (die kleine Werkstatt der Klassen, `LearnerShell.tsx`); zurück über ihr Menü. */
         { label: t('cogitaClass.shell.onlyLearn'), icon: 'cap', onSelect: () => { void import('../cogita/classes/shellChoice').then((m) => m.chooseShell(who.accountId, 'learn')).then(() => { window.location.hash = viewPath('learn').slice(1); }); } },
+        searchUpdate !== null && { label: t('device.update.search'), icon: 'refresh', onSelect: () => void searchUpdate() },
         onSignOut !== undefined && { label: t('shell.account.signOut'), icon: 'logout', onSelect: onSignOut }
       ]}
     />

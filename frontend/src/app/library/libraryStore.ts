@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { idbDelete, idbForget, idbGet, idbKeys, idbPut } from '../core/idb';
+import { dropRows, keepRows, readRows } from './keptRows';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
@@ -182,14 +183,7 @@ export function libraryCacheOn(): boolean {
   return who !== null && keepsKey(who);
 }
 
-interface Cached {
-  readonly v: 1;
-  readonly since: string;
-  readonly rows: readonly SealedEntry[];
-  /** 2026-12-10 — die Abschrift eines Teils: welcher (`StoreScope.key`). */
-  readonly scope?: string;
-}
-
+/* 2026-12-27 — die grosse Abschrift liegt in Stücken (`keptRows.ts`); `scope` (2026-12-10): die eines Teils sagt, welcher (`StoreScope.key`). */
 const cacheKey = (libraryId: string) => `entries:${libraryId}`;
 /** 2026-12-10 — die Abschrift eines Teils liegt daneben, nie unter dem Schlüssel des Ganzen. */
 const partKey = (libraryId: string) => `entries-part:${libraryId}`;
@@ -754,16 +748,17 @@ export class LibraryStore implements Lookup {
     return libraryCacheOn() && this.ring !== null;
   }
 
-  private async absorb(rows: readonly SealedEntry[]): Promise<void> {
+  /** `part`: these rows are one piece of a copy read in pieces — how many came before it, and of how many. */
+  private async absorb(rows: readonly SealedEntry[], part: { readonly done: number; readonly total: number } = { done: 0, total: rows.length }): Promise<void> {
     const keys = await this.keysFor(rows.filter((r) => r.sealed !== null).map((r) => r.epoch));
     let unreadable = 0;
     /* The first opening is counted (the world's loading layer); a later sync with a few changes is not. */
     const counted = !this.loaded && rows.length > 0;
     let seen = 0, told = 0;
-    if (counted) this.setOpening({ step: 'open', done: 0, total: rows.length });
+    if (counted) this.setOpening({ step: 'open', done: part.done, total: part.total });
     for (const row of rows) {
       seen += 1;
-      if (counted && (seen - told >= 200 || seen === rows.length)) { told = seen; this.setOpening({ step: 'open', done: seen, total: rows.length }); }
+      if (counted && (seen - told >= 200 || seen === rows.length)) { told = seen; this.setOpening({ step: 'open', done: part.done + seen, total: part.total }); }
       const heavy = HEAVY_KINDS.has(row.kind);
       if (row.deletedAt !== null) this.rowIds.delete(row.entryId.toLowerCase()); else this.rowIds.add(row.entryId.toLowerCase());
       if (this.copies) {
@@ -784,7 +779,7 @@ export class LibraryStore implements Lookup {
       if (entry === null) { unreadable += 1; continue; }
       this.put(entry);
     }
-    this.unreadable = this.since === null ? unreadable : this.unreadable + unreadable;
+    this.unreadable = this.since === null && part.done === 0 ? unreadable : this.unreadable + unreadable;
   }
 
   /**
@@ -941,12 +936,15 @@ export class LibraryStore implements Lookup {
         if (this.since === null && this.copies) {
           if (!this.loaded) this.setOpening({ step: 'copy', done: 0, total: 0 });
           const scope = this.scope;
-          const cached = await idbGet<Cached>('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId));
-          if (cached !== null && cached.v === 1 && Array.isArray(cached.rows) && typeof cached.since === 'string' && (cached.scope ?? null) === (scope?.key ?? null)) {
-            await this.absorb(cached.rows);
-            this.since = cached.since;
+          const copy = await readRows(scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), (c) => (c.scope ?? null) === (scope?.key ?? null),
+            (rows, done, total) => this.absorb(rows, { done, total }));
+          /* Half a copy is none: from the service, as on a new device. */
+          if (copy === 'broken') this.reset();
+          else if (copy !== 'none') {
+            this.since = copy.since;
             this.loaded = true;
             this.changed();
+            if (copy.old) this.keepCopy();
           }
         }
         let read: { now: string; entries: readonly SealedEntry[] };
@@ -1005,15 +1003,15 @@ export class LibraryStore implements Lookup {
     if (!this.copies || this.since === null) return false;
     /* 2026-12-10 — ein Teil legt seine Abschrift getrennt ab, mit seiner Wahl: nie für das Ganze gehalten. */
     const scope = this.scope;
-    const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()], ...(scope === null ? {} : { scope: scope.key }) };
-    for (const [slot, kinds] of this.peekKinds) void idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [...kinds], rows: doc.rows.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
-    return idbPut('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), doc);
+    const since = this.since, all = [...this.sealedRows.values()];
+    for (const [slot, kinds] of this.peekKinds) void idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [...kinds], rows: all.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
+    return keepRows(scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), { since, ...(scope === null ? {} : { scope: scope.key }) }, all, () => this.copies);
   }
 
   /** Die Abschrift dieser Bibliothek wegwerfen (sie wurde gelöscht). */
   dropCopy(): void {
-    void idbDelete('library', cacheKey(this.libraryId));
-    void idbDelete('library', partKey(this.libraryId));
+    void dropRows(cacheKey(this.libraryId));
+    void dropRows(partKey(this.libraryId));
     void dropPeeks(this.libraryId);
   }
 
@@ -1714,8 +1712,8 @@ export async function forgetPeeks(slot: string, keep: ReadonlySet<string>): Prom
 export function forgetLibrary(libraryId: string): void {
   const store = stores.get(libraryId);
   stores.delete(libraryId);
-  void idbDelete('library', cacheKey(libraryId)).catch(() => undefined);
-  void idbDelete('library', partKey(libraryId)).catch(() => undefined);
+  void dropRows(cacheKey(libraryId)).catch(() => undefined);
+  void dropRows(partKey(libraryId)).catch(() => undefined);
   void dropPeeks(libraryId).catch(() => undefined);
   if (store !== undefined) bus.delete(store);
   if (store !== undefined) for (const other of stores.values()) other.peerGone();

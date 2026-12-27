@@ -24,6 +24,7 @@ import { askSources } from './searchSources';
 import { areasNow, chatsNow, modulesNow } from '../workspace/viewData';
 import { chatName } from '../workspace/ViewParts';
 import { usePhoneShown } from '../phone/here';
+import { updatesItself } from '../core/appUpdate';
 import { useT, type T } from '../core/i18n';
 
 /*
@@ -52,7 +53,8 @@ const staticEntries = (t: T): readonly SearchEntry[] => [
   { id: 'security', label: t('shell.account.security'), kind: t('shell.nav.settings'), href: viewPath('account', 'bezpieczenstwo'), hint: t('shell.search.hint.security') },
   { id: 'storage', label: t('device.storage.title'), kind: t('shell.nav.settings'), href: viewPath('account', 'urzadzenie'), hint: t('device.storage.searchHint') },
   { id: 'transfer', label: t('shell.account.transfer'), kind: t('shell.nav.settings'), href: viewPath('account', 'przeniesienie'), hint: t('shell.search.hint.transfer') },
-  { id: 'ai-access', label: t('shell.account.aiAccess'), kind: t('shell.nav.settings'), href: viewPath('account', 'dostep-ai'), hint: t('shell.search.hint.aiAccess') }
+  { id: 'ai-access', label: t('shell.account.aiAccess'), kind: t('shell.nav.settings'), href: viewPath('account', 'dostep-ai'), hint: t('shell.search.hint.aiAccess') },
+  ...(updatesItself() ? [{ id: 'update', label: t('device.update.search'), kind: t('shell.nav.settings'), href: viewPath('account'), hint: t('device.update.title') }] : [])
 ];
 
 /** Hört auf Ctrl K und das Ereignis; zeigt das Fenster. Einmal im Kopf der Seite. */

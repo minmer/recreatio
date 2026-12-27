@@ -45,7 +45,7 @@ Status: decided on 2026-10-15 from your answers on the page “Cogita rebuild qu
   - A reused base brings its own sources along, up to 12, with no circles.
   - Each source is read with access to its own area. Whoever cannot read it simply does not see it.
   - Nothing is copied, and the service does not learn about references.
-- **Big libraries** hold up to 50,000 entries [F6]. They get an encrypted copy in IndexedDB, sealed with the area key and cleared at sign-out [N2].
+- **Big libraries** hold up to 50,000 entries [F6]. They get an encrypted copy in IndexedDB, sealed with the area key and cleared at sign-out [N2] (in pieces: `library/keptRows.ts`).
   - The browser searches and filters; there are no blind indexes [N3].
   - On a phone, entries are opened lazily against a local index rather than all at once.
 
@@ -3103,10 +3103,16 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   `why: "entrance"` is a load that ended at the card before the map: the world without the map.
 - What the first reports led to: a program that fails without a word, or a picture in one colour, is mostly a device taking the graphics
   context away while the map loads: that is `lost` and tried again. A first 3D picture in one colour is drawn again twice, then the map tries
-  once more without smoothed edges (`gl-blank` or `gl-compile`, then `gl-blank-plain` and the simple map; a device it helped begins with it for a week); slow pictures lower the
+  once more without smoothed edges (`gl-blank` or `gl-compile`, then `gl-blank-plain` and the simple map); slow pictures lower the
   resolution in three steps (`map3d/m3Pace.ts`, `pace` 0 … 3) before the simple map takes over, and short slow moves add up; the
   questions of a base are calculated in pieces (`Pace`), so that the page answers meanwhile.
-- Check: `scripts/app-wm-telemetry-check.mjs`.
+- What the second version led to (the evening of the same day): some devices give a page no graphics at all any more after a loss, so the device
+  remembers its failures before the first picture (`triedOf`, `map3d/m3Pace.ts`) and the next page begins one step gentler: without
+  smoothed edges and with the least memory, then with the fewest pixels, then the simple map at once; for a week after the last time, or
+  until a choice in the map's menu. `detail` says `try 2` … then. The seconds before the map were the browser building the device's copy of a
+  whole library in one go: it lies in pieces now and is read with pauses (`library/keptRows.ts`, also the service's large first
+  answer; the copy in one record is still read and rewritten). Reads from the device carry names, too (`read entries`, `read rows`).
+- Check: `scripts/app-wm-telemetry-check.mjs` (parts: `load`, `broken`, `again`), `scripts/app-kept-rows-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification
 

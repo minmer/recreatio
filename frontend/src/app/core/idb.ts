@@ -14,6 +14,8 @@
  * (die Prüfung in Node) — dann ist nichts abgelegt, und nichts wirft.
  */
 
+import { step } from './steps';
+
 export const STORES = ['library', 'outbox', 'progress', 'offline'] as const;
 /**
  * 2026-12-20 — die Abschriften der Antworten und Dateien (`copies.ts`, `keptFiles.ts`) in einer EIGENEN Datenbank: die erste behält
@@ -61,12 +63,13 @@ function db(store: StoreName): Promise<IDBDatabase | null> {
   return made;
 }
 
-function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
+function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>, name = ''): Promise<T | null> {
   return db(store).then((d) => new Promise<T | null>((resolve) => {
     if (d === null) { resolve(null); return; }
     try {
       const request = work(d.transaction(store, mode).objectStore(store));
-      request.onsuccess = () => resolve(request.result ?? null);
+      /* 2026-12-27 — here the browser builds the whole value at once: a large one keeps the page busy, so it carries a name (`steps.ts`). */
+      request.onsuccess = () => resolve((name === '' ? request.result : step(name, () => request.result)) ?? null);
       request.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -75,7 +78,7 @@ function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectS
 }
 
 export const idbGet = <T>(store: StoreName, key: string): Promise<T | null> =>
-  run<T>(store, 'readonly', (s) => s.get(key) as IDBRequest<T>);
+  run<T>(store, 'readonly', (s) => s.get(key) as IDBRequest<T>, `read ${store === 'library' ? key.split(/[:|]/)[0]! : store}`);
 
 export async function idbPut(store: StoreName, key: string, value: unknown): Promise<boolean> {
   return (await run(store, 'readwrite', (s) => s.put(value, key))) !== null;

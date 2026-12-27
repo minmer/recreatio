@@ -245,8 +245,10 @@ let writes = 0;
  * Dienstes (`{error}`) und die Unterscheidung „Dienst antwortet nicht" von
  * „Dienst sagt nein" stehen hier EINMAL. Ein zweiter `fetch` daneben hätte
  * seine eigene Meinung zu allen dreien.
+ *
+ * `read` (2026-12-27): eine sehr grosse Antwort liest der Aufrufer selbst aus dem Text, in Stücken (`library/keptRows.ts`).
  */
-export async function call<T>(path: string, init: RequestInit = {}, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}, extra: Readonly<Record<string, string>> = {}, read?: (text: string) => Promise<T>): Promise<T> {
   const reads = init.method === undefined || init.method === 'GET';
   /* Nur das Konto selbst hat Abschriften: kein Link, kein Platz, keine Frage mit eigenem Kopf oder eigener Geduld. */
   if (!reads || linkProofs !== null || Object.keys(init).length > 0 || Object.keys(extra).length > 0) {
@@ -254,7 +256,8 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
     const lane = laneNow();
     const over = began(lane);
     try {
-      return (await (await ask(path, init, extra, lane)).json()) as T;
+      const answer = await ask(path, init, extra, lane);
+      return read === undefined ? (await answer.json()) as T : await read(await answer.text());
     } finally {
       over();
       if (!reads) { writes += 1; copies?.wrote(path); }
@@ -262,13 +265,14 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
   }
 
   const running = asking.get(path);
-  if (running !== undefined && running.writes === writes) return JSON.parse(await running.text) as T;
+  const open = (text: string): T | Promise<T> => (read === undefined ? JSON.parse(text) as T : read(text));
+  if (running !== undefined && running.writes === writes) return open(await running.text);
 
   const mine = { writes, text: readText(path) };
   asking.set(path, mine);
   const done = () => { if (asking.get(path) === mine) asking.delete(path); };
   mine.text.then(done, done);
-  return JSON.parse(await mine.text) as T;
+  return open(await mine.text);
 }
 
 /** Eine Frage des Kontos: die Antwort als Text — behalten, wo `copies` es vorsieht; ohne Dienst die Abschrift. */

@@ -14,6 +14,7 @@ import { useT } from '../core/i18n';
 import type { Nav, NavEntry } from './WorkspaceFrame';
 import { placeOf } from './WorkspaceFrame';
 import { StudiumItems } from './StudiumItems';
+import { useUpdateSearch } from './updateSearch';
 import { Modal } from '../ui/Modal';
 import { viewPath, type Spot } from '../routes';
 import type { Who } from '../core/session';
@@ -22,6 +23,7 @@ import { Icon } from '../ui/icons';
 export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; who: Who; onSignOut?: () => void }) {
   const t = useT();
   const [more, setMore] = useState(false);
+  const searchUpdate = useUpdateSearch();
   const at = placeOf(spot);
 
   /* Vier Orte unten (Heute, dann die Menschen); was davon nicht unten steht, steht unter „Więcej". */
@@ -71,6 +73,9 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
             <li className="wk-nav-label">{t('shell.account.named', { login: who.loginId })}</li>
             <li><a href={viewPath('account')} onClick={() => setMore(false)}><Icon name="user" /><span>{t('shell.account.account')}</span></a></li>
             <li><a href={viewPath('account', 'widok')} onClick={() => setMore(false)}><Icon name="bell" /><span>{t('shell.account.notifications')}</span></a></li>
+            {searchUpdate !== null && (
+              <li><button type="button" onClick={() => { setMore(false); void searchUpdate(); }}><Icon name="refresh" /><span>{t('device.update.search')}</span></button></li>
+            )}
             {onSignOut !== undefined && (
               <li><button type="button" onClick={() => { setMore(false); onSignOut(); }}><Icon name="logout" /><span>{t('shell.account.signOut')}</span></button></li>
             )}

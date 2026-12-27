@@ -12,7 +12,7 @@ const WINDOW = 8;
 const FEW = 4;
 const FEW_MS = 1200;
 const KEY = 'cg-wm-pace';
-const PLAIN_KEY = 'cg-wm-plain';
+const TRY_KEY = 'cg-wm-plain';
 const WEEK_MS = 7 * 86_400_000;
 
 /** The most pixels per CSS px at each step: while moving, at rest. */
@@ -52,9 +52,16 @@ export class FramePace {
   }
 }
 
-/** One for the page: the maps of it share the device. */
-export const framePace = new FramePace(kept(KEY));
+/**
+ * WHAT THIS DEVICE FAILED AT (`MapStage.tsx`). 2026-12-27 (telemetry: an Android tablet took the graphics away before the first picture
+ * and gave the same page none any more) — a second try in the same page is no try there, so the next page begins gentler: 0 as usual,
+ * 1 without smoothed edges and with the least memory, 2 with the fewest pixels as well, 3 the simple map at once. Every failure before the
+ * first picture goes one further; the device remembers it for a week after the last time; a choice in the map's menu begins at 0 again.
+ */
+export const TRY_PLAIN = 1, TRY_LEAST = 2, TRY_NONE = 3;
+export const triedOf = (): number => Math.min(TRY_NONE, kept(TRY_KEY));
+export const keepTried = (step: number): void => keep(TRY_KEY, Math.min(TRY_NONE, step));
+export const forgetTried = (): void => { try { localStorage.removeItem(TRY_KEY); } catch { /* no storage */ } };
 
-/** The device showed nothing with smoothed edges but did without (`MapStage.tsx`). */
-export const keptPlain = (): boolean => kept(PLAIN_KEY) === 1;
-export const keepPlain = (): void => keep(PLAIN_KEY, 1);
+/** One for the page: the maps of it share the device. */
+export const framePace = new FramePace(triedOf() >= TRY_LEAST ? PACE_MOST : kept(KEY));
