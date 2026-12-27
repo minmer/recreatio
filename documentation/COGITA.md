@@ -3101,8 +3101,9 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   place and function a late picture waited for (Chrome 123 and later; the place is found again with a source map of the same build).
   `early…` is the same before the load, `beforeMs` the time from opening the page (or the last way inside the app) to the load.
   `why: "entrance"` is a load that ended at the card before the map: the world without the map.
-- What the first reports led to: a first 3D picture in one colour is drawn again twice, then the map tries once more without smoothed edges
-  (`gl-blank`, then `gl-blank-plain` and the simple map; a device it helped begins with it for a week); slow pictures lower the
+- What the first reports led to: a program that fails without a word, or a picture in one colour, is mostly a device taking the graphics
+  context away while the map loads: that is `lost` and tried again. A first 3D picture in one colour is drawn again twice, then the map tries
+  once more without smoothed edges (`gl-blank` or `gl-compile`, then `gl-blank-plain` and the simple map; a device it helped begins with it for a week); slow pictures lower the
   resolution in three steps (`map3d/m3Pace.ts`, `pace` 0 … 3) before the simple map takes over, and short slow moves add up; the
   questions of a base are calculated in pieces (`Pace`), so that the page answers meanwhile.
 - Check: `scripts/app-wm-telemetry-check.mjs`.

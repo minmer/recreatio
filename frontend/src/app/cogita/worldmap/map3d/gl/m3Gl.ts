@@ -76,7 +76,7 @@ export interface M3Renderer {
   readonly ready: Promise<number>;
   frame(f: FrameIn): void;
   /** Pixels read back right after the last frame: samples that are not the clear colour, and distinct colours among them. */
-  verify(): { readonly samples: number; readonly painted: number; readonly distinct: number; /** for a report: the middle colour, the GL error, the size of the picture and the largest one */ readonly note: string };
+  verify(): { readonly samples: number; readonly painted: number; readonly distinct: number; /** for a report: the middle colour, the GL error, the size of the picture and the largest one */ readonly facts: string };
   info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean;
     /** 2026-12-25 (the conquered look): banners standing, masterly stars, the shortest standing banner pole on the screen (px; null: none). */
     readonly banners: number; readonly stars: number; /** Empty stars: won, not fully yet. */ readonly starsOpen: number; readonly bannerPx: number | null; readonly bannerIds: readonly string[] };
@@ -418,7 +418,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         if (i === 3 && j === 3) middle = `${px[0]!} ${px[1]!} ${px[2]!} ${px[3]!}`;
         seen.add(`${px[0]! >> 3},${px[1]! >> 3},${px[2]! >> 3}`);
       }
-      return { samples, painted, distinct: seen.size, note: `rgba=${middle} gl=${wrong} px=${W}x${H}/${gl.getParameter(gl.MAX_TEXTURE_SIZE) as number}` };
+      return { samples, painted, distinct: seen.size, facts: `rgba=${middle} gl=${wrong} px=${W}x${H}/${gl.getParameter(gl.MAX_TEXTURE_SIZE) as number}` };
     },
     info() {
       const r = renderer.info.render, tw = towers.drawn();

@@ -1296,7 +1296,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
         if (px.painted > 0 && px.distinct >= 2) { pixels = px.painted; break; }
         if (r.lost()) { lostRef.current = true; fail('lost', `first picture ${tries}`); return; }
-        if (tries >= FIRST_TRIES) { fail('blank', `${px.painted}/${px.samples} ${px.note}`); return; }
+        if (tries >= FIRST_TRIES) { fail('blank', `${px.painted}/${px.samples} ${px.facts}`); return; }
         await twoFrames();
         if (gone || hasFailed()) return;
       }
