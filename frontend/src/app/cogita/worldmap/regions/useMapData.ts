@@ -11,6 +11,7 @@
 
 import { useMemo } from 'react';
 import { t, useT } from '../../../core/i18n';
+import { step } from '../../../core/steps';
 
 import type { Card } from '../../cardBasics';
 import { readClassSession, readEpisode } from '../../layers/layers';
@@ -137,7 +138,7 @@ export function useMapData(o: { readonly lib: CogitaLibrary; readonly world: Wor
   const hints = useMemo(() => readMapHints(rawHints), [hintsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A world that cannot be laid out gives null (the host says so and the list of places stays usable) — there is no other map to fall back to. */
   const rest = useMemo(() => {
-    try { return layerDataOf(lib, world, lines, cards, hints, teaching); } catch { return null; }
+    try { return step('layers', () => layerDataOf(lib, world, lines, cards, hints, teaching)); } catch { return null; }
   }, [world, lines, cards, hints, rev, teaching, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const built = useMemo(() => {
     if (rest === null) return null;

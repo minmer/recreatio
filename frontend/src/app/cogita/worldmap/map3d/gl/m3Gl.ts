@@ -76,7 +76,7 @@ export interface M3Renderer {
   readonly ready: Promise<number>;
   frame(f: FrameIn): void;
   /** Pixels read back right after the last frame: samples that are not the clear colour, and distinct colours among them. */
-  verify(): { readonly samples: number; readonly painted: number; readonly distinct: number };
+  verify(): { readonly samples: number; readonly painted: number; readonly distinct: number; /** for a report: the middle colour, the GL error, the size of the picture and the largest one */ readonly note: string };
   info(): { readonly calls: number; readonly triangles: number; readonly programs: number; readonly ms: number; readonly trees: number; readonly tiles: number; readonly samples: number; readonly fine: boolean; readonly fineBorders: boolean;
     /** 2026-12-25 (the conquered look): banners standing, masterly stars, the shortest standing banner pole on the screen (px; null: none). */
     readonly banners: number; readonly stars: number; /** Empty stars: won, not fully yet. */ readonly starsOpen: number; readonly bannerPx: number | null; readonly bannerIds: readonly string[] };
@@ -89,7 +89,7 @@ export interface M3Renderer {
 
 const inkOf = (p: M3Palette): Rgb => p.ink;
 
-export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void): M3Renderer | 'nowebgl' {
+export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void, plain = false): M3Renderer | 'nowebgl' {
   let renderer: WebGLRenderer;
   /* Asked once: the question waits until the graphics chip has finished everything. */
   let samplesKnown: number | null = null;
@@ -99,7 +99,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   };
   try {
     renderer = new WebGLRenderer({
-      canvas, antialias: true, alpha: false, powerPreference: tier === 'phone' ? 'low-power' : 'default',
+      canvas, antialias: !plain, alpha: false, powerPreference: tier === 'phone' ? 'low-power' : 'default',
       preserveDrawingBuffer: (globalThis as { __m3Keep?: boolean }).__m3Keep === true
     });
   } catch { return 'nowebgl'; }
@@ -408,14 +408,16 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const px = new Uint8Array(4);
       const bgB = bgRgb;
       const seen = new Set<string>();
-      let painted = 0, samples = 0;
+      let painted = 0, samples = 0, middle = '';
+      const wrong = gl.getError();
       for (let j = 1; j <= 5; j += 1) for (let i = 1; i <= 5; i += 1) {
         gl.readPixels(Math.floor((W * i) / 6), Math.floor((H * j) / 6), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         samples += 1;
         if (Math.abs(px[0]! - bgB[0]!) + Math.abs(px[1]! - bgB[1]!) + Math.abs(px[2]! - bgB[2]!) > 6) painted += 1;
+        if (i === 3 && j === 3) middle = `${px[0]!} ${px[1]!} ${px[2]!} ${px[3]!}`;
         seen.add(`${px[0]! >> 3},${px[1]! >> 3},${px[2]! >> 3}`);
       }
-      return { samples, painted, distinct: seen.size };
+      return { samples, painted, distinct: seen.size, note: `colour ${middle} error ${wrong} size ${W}x${H} of ${gl.getParameter(gl.MAX_TEXTURE_SIZE) as number}` };
     },
     info() {
       const r = renderer.info.render, tw = towers.drawn();

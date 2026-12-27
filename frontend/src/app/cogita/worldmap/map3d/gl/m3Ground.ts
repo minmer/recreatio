@@ -108,7 +108,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /* r9: the focused region's reveal — its centre and reach (x, y, R), progress 0 … 1 (1: done), the scan's colour. */
     uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] },
     /* 2026-12-19 (map round 4): ownership — the frontier/plot texture, where the palette's ownership rows start, the role colours. */
-    uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uHoverRow: { value: 1 },
+    uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uHoverRow: { value: 1 }, uHoverOn: { value: 0 },
     /* 2026-12-19 (owner, evening): how ownership shows (`m3Own.ts`). */
     uOwnNot: { value: ownUniforms(OWN_CHOSEN).not }, uOwnMine: { value: ownUniforms(OWN_CHOSEN).mine }, uGlowPx: { value: OWN_CHOSEN.glowPx }, uPlayer: { value: ownUniforms(OWN_CHOSEN).player }, uLose: { value: [LOSING[0] / 255, LOSING[1] / 255, LOSING[2] / 255] }, uAttn: { value: [0.95, 0.64, 0.23] },
     uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 },
@@ -256,7 +256,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
           const l = entriesOf.get(key); if (l === undefined) entriesOf.set(key, [k]); else l.push(k);
         }
       }
-      hoverW = new Uint8Array(n); hoverSig = '';
+      hoverW = new Uint8Array(n); hoverSig = ''; tU.uHoverOn.value = 0;
     }
     /* The fade starts from what is on screen now (also mid-way through an earlier one); a new raster starts at once. */
     palFrom = palShown !== null && palShown.length === palData.length && !newRaster ? palShown.slice() : palData.slice();
@@ -375,6 +375,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
         if (key === null || a <= 0) continue;
         for (const e of entriesOf.get(key) ?? []) hoverW[e] = Math.max(hoverW[e]!, Math.round(a * 255));
       }
+      tU.uHoverOn.value = hoverW.some((w) => w > 0) ? 1 : 0;
       const kk = palK; palK = -2; showPal(kk < 0 ? 1 : kk);
     },
     reveal(r: { readonly x: number; readonly y: number; readonly r: number; readonly k: number }, scan: Rgb): void {

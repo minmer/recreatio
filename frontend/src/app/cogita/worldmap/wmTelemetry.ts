@@ -6,14 +6,19 @@
  *   move     the map was moved: frames, drawing, tasks that blocked the page, slow taps (after 20 s of it, and when the page is left)
  *   error    the 3D map gave up, a phase failed, the map's program did not arrive, or nothing stood after 45 s
  *   left     the page was left (or hidden) while the map still loaded, after more than 3 s
+ *   entrance (a load, too) the card before the map stands: what the world itself cost, without the map
  *   crash    the page died without a word while the map loaded or stood (the browser ended it): told by the next page of this tab
  * </code>
  * Anonymous: numbers and technical words only. No account, no name, no base, no answer, no address of the page. `visit` is a random
  * number of this page load, kept in memory only. Sent without cookies; a failure of any kind is silent, the map never waits for it.
+ * 2026-12-27, second version — WHICH WORK blocked the page: the named calculations (`core/steps.ts`) inside the blocking tasks
+ * (`heavy1` …) and, where the browser tells it, the program file and place each long picture waited for (`block1` …); before the load
+ * (`early1` …, `earlyBlock1` …), during it and while moving apart. Only names of the app's own files.
  * Not in development and not under automation (`localStorage['wm-telemetry'] = 'on'` for a check).
  */
 
 import { API } from '../../core/session';
+import { lastWent, takeSteps, type Step } from '../../core/steps';
 import type { M3Ready, M3Stats } from './map3d/m3Types';
 import { gpuName } from './wmGraphics';
 import { phaseMs, sessionOf, type LoadFacts, type LoadSession } from './worldLoad';
@@ -69,6 +74,30 @@ export function moveProblem(f: { readonly frameP95?: number; readonly slowShare?
   if ((f.longMax ?? 0) > 500) return 'blocked';
   if ((f.tapMax ?? 0) > 500) return 'slow-taps';
   return 'none';
+}
+
+/** Which named work ran in the blocking tasks: per name its ms and times, the longest first; `other`: what no name explains. */
+export function blamed(tasks: readonly { readonly at: number; readonly ms: number }[], steps: readonly Pick<Step, 'name' | 'from' | 'self'>[]): { readonly by: readonly string[]; readonly other: number } {
+  const by = new Map<string, { ms: number; n: number }>();
+  let named = 0;
+  for (const s of steps) {
+    if (!tasks.some((t) => s.from >= t.at - 1 && s.from < t.at + t.ms)) continue;
+    const had = by.get(s.name) ?? { ms: 0, n: 0 };
+    by.set(s.name, { ms: had.ms + s.self, n: had.n + 1 });
+    named += s.self;
+  }
+  const all = tasks.reduce((a, t) => a + t.ms, 0);
+  return { by: ranked(by), other: Math.max(0, all - named) };
+}
+const ranked = (by: ReadonlyMap<string, { readonly ms: number; readonly n: number }>): readonly string[] =>
+  [...by].sort((a, b) => b[1].ms - a[1].ms).map(([name, x]) => `${name} ${Math.round(x.ms)} ms${x.n > 1 ? ` x${x.n}` : ''}`);
+
+/** A script as the browser names it: only the file (of this app), the place in it and the function — never an address. */
+export function scriptName(s: { readonly sourceURL?: string; readonly sourceCharPosition?: number; readonly sourceFunctionName?: string; readonly invoker?: string; readonly invokerType?: string }, origin: string): string {
+  const url = s.sourceURL ?? '';
+  const own = url === '' ? 'page' : url.startsWith(origin) ? url.split(/[?#]/)[0]!.split('/').pop() ?? '' : 'foreign';
+  const kind = s.invokerType === 'event-listener' ? /\.on([a-z]+)$/.exec(s.invoker ?? '')?.[1] ?? 'event' : s.invokerType === 'user-callback' ? /^[A-Za-z.]{1,30}$/.exec(s.invoker ?? '')?.[0] ?? 'callback' : s.invokerType ?? '';
+  return [`${own}${(s.sourceCharPosition ?? -1) >= 0 ? `:${s.sourceCharPosition}` : ''}`, /^[\w$]{1,24}$/.exec(s.sourceFunctionName ?? '')?.[0] ?? '', kind].filter((x) => x !== '').join(' ');
 }
 
 /** The system and the browser as families, never the whole text of the browser. */
@@ -202,7 +231,7 @@ function pictureNow(): Fields {
   const s = a.stats;
   picture = {
     mode: a.mode, choice: a.choice, notice: a.notice, tier: s === null ? null : String(s.tier), tierWhy: s?.tierWhy, compileMs: ready?.compileMs, firstFrameMs: ready?.firstFrameMs,
-    triangles: s?.triangles, calls: s?.calls, samples: s?.samples, canvasW: s?.backingW, canvasH: s?.backingH, msMoving: s?.msMoving, msSharp: s?.msSharp
+    triangles: s?.triangles, calls: s?.calls, samples: s?.samples, canvasW: s?.backingW, canvasH: s?.backingH, pace: s?.pace, plain: s?.plain, msMoving: s?.msMoving, msSharp: s?.msSharp
   };
   return picture;
 }
@@ -243,6 +272,34 @@ function leave(why: string): void {
   if (why === 'away') { run.over = true; window.clearTimeout(run.stuck); mark(null); }
 }
 
+/** The card before the map stands and nobody asked for the map: the world itself is loaded; the map is a load of its own later. */
+export function loadEntrance(id: string, entries: number, cards: number | null): void {
+  if (!wanted || run === null || run.id !== id || run.over) return;
+  const s = run.session;
+  run.over = true;
+  window.clearTimeout(run.stuck);
+  mark(null);
+  const totalMs = Date.now() - s.startedAt, before = beforeOf(s), phases = phaseFields(s);
+  const fields: Fields = { why: 'entrance', totalMs, ...openedFields(s), worldMs: phases.worldMs, progressMs: phases.progressMs, entries, cards, ...fetched(startOf(s)) };
+  const problem = run.hidden ? 'none' : loadProblem({ totalMs, sinceOpenMs: totalMs + before, phases: { world: phases.worldMs as number | null, progress: phases.progressMs as number | null } });
+  const from = beganAt(s), to = performance.now();
+  firstLoad = false;
+  /* The browser tells its long tasks a moment later. */
+  window.setTimeout(() => send('load', problem, { ...fields, ...workOf(from, to) }), 500);
+}
+
+/** When the load began (ms of this page), and what the person waited before it: since the page opened or since the last way inside the app. */
+const beganAt = (s: LoadSession): number => s.startedAt - performance.timeOrigin;
+const beforeOf = (s: LoadSession): number => (firstLoad || lastWent() > 0 ? Math.max(0, beganAt(s) - lastWent()) : 0);
+function openedFields(s: LoadSession): Fields {
+  const out: Fields = { beforeMs: beforeOf(s), sinceOpenMs: firstLoad ? performance.now() : null };
+  if (firstLoad) {
+    out.paintMs = performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
+    out.codeReadyMs = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.domContentLoadedEventEnd;
+  }
+  return out;
+}
+
 /** The gate opened: everything stands. The report follows a moment later, with what the 3D map needed. */
 export function loadDone(session: LoadSession, facts: LoadFacts, buildMs: number | null): void {
   if (!wanted || run === null || run.session !== session || run.over) return;
@@ -250,18 +307,17 @@ export function loadDone(session: LoadSession, facts: LoadFacts, buildMs: number
   window.clearTimeout(run.stuck);
   mark('stands');
   const totalMs = Date.now() - session.startedAt;
-  const sinceOpenMs = firstLoad ? performance.now() : null;
+  const before = beforeOf(session), opened = openedFields(session), from = beganAt(session), to = performance.now();
   const phases = phaseFields(session);
   const map = typeof facts.map === 'object' ? facts.map : null;
   const net = fetched(startOf(session));
   const hidden = run.hidden;
-  const long = taken();
   firstLoad = false;
   const go = () => {
     waiting = null;
-    send('load', hidden ? 'none' : loadProblem({ totalMs, sinceOpenMs, phases: { world: phases.worldMs as number | null, map: phases.mapMs as number | null, progress: phases.progressMs as number | null, draw: phases.drawMs as number | null } }), {
-      totalMs, sinceOpenMs, ...phases, buildMs, entries: facts.store.entries, cards: typeof facts.cards === 'number' ? facts.cards : null, towers: map?.towers, regions: map?.regions,
-      ...net, ...long, ...pictureNow(), ...(hidden ? { why: 'hidden' } : {})
+    send('load', hidden ? 'none' : loadProblem({ totalMs, sinceOpenMs: totalMs + before, phases: { world: phases.worldMs as number | null, map: phases.mapMs as number | null, progress: phases.progressMs as number | null, draw: phases.drawMs as number | null } }), {
+      totalMs, ...opened, ...phases, buildMs, entries: facts.store.entries, cards: typeof facts.cards === 'number' ? facts.cards : null, towers: map?.towers, regions: map?.regions,
+      ...net, ...workOf(from, to), ...pictureNow(), ...(hidden ? { why: 'hidden' } : {})
     });
   };
   waiting = { timer: window.setTimeout(go, SETTLE_MS), go };
@@ -271,14 +327,45 @@ export function loadDone(session: LoadSession, facts: LoadFacts, buildMs: number
 
 let frames: number[] = [];
 let draws: number[] = [];
-let long = { n: 0, ms: 0, max: 0 };
-let taps = { n: 0, max: 0 };
+let taps = { n: 0, max: 0, wait: 0, work: 0 };
 let movedMs = 0;
 
-function taken(): Fields {
-  const out: Fields = long.n === 0 ? {} : { longN: long.n, longMs: long.ms, longMax: long.max };
-  long = { n: 0, ms: 0, max: 0 };
+/* -- What blocked the page ------------------------------------------------------------------------------------------------------ */
+
+interface Task { readonly at: number; readonly ms: number }
+/** A picture that came late (`long-animation-frame`): its scripts, and how long the browser itself laid out and drew. */
+interface Late { readonly at: number; readonly layout: number; readonly scripts: readonly { readonly name: string; readonly ms: number }[] }
+let tasks: Task[] = [];
+let lates: Late[] = [];
+const MAX_TASKS = 500;
+
+function group(prefix: string, list: readonly Task[], late: readonly Late[], steps: readonly Step[], most: number): Fields {
+  const { by, other } = blamed(list, steps);
+  const out: Fields = {};
+  by.slice(0, most).forEach((s, i) => { out[prefix === '' ? `heavy${i + 1}` : `${prefix}${i + 1}`] = s; });
+  if (list.length > 0) out[prefix === '' ? 'heavyOther' : `${prefix}Other`] = other;
+  const scripts = new Map<string, { ms: number; n: number }>();
+  for (const s of late.flatMap((x) => x.scripts)) { const had = scripts.get(s.name) ?? { ms: 0, n: 0 }; scripts.set(s.name, { ms: had.ms + s.ms, n: had.n + 1 }); }
+  ranked(scripts).slice(0, most).forEach((s, i) => { out[prefix === '' ? `block${i + 1}` : `${prefix}Block${i + 1}`] = s; });
   return out;
+}
+
+/** Everything that blocked the page until `to`, once: what came before `from` and what came after it. */
+function workOf(from: number, to: number): Fields {
+  const steps = takeSteps(to), now = tasks.filter((x) => x.at <= to), late = lates.filter((x) => x.at <= to);
+  tasks = tasks.filter((x) => x.at > to);
+  lates = lates.filter((x) => x.at > to);
+  const during = now.filter((x) => x.at + x.ms > from), before = now.filter((x) => x.at + x.ms <= from);
+  const out: Fields = {};
+  if (during.length > 0) { out.longN = during.length; out.longMs = during.reduce((a, x) => a + x.ms, 0); out.longMax = Math.max(...during.map((x) => x.ms)); }
+  if (before.length > 0) { out.earlyN = before.length; out.earlyMs = before.reduce((a, x) => a + x.ms, 0); out.earlyMax = Math.max(...before.map((x) => x.ms)); }
+  const lateNow = late.filter((x) => x.at >= from);
+  if (lateNow.length > 0) out.layoutMs = lateNow.reduce((a, x) => a + x.layout, 0);
+  /* Without long tasks told by the browser (Safari, Firefox) the long named calculations stand for them. */
+  const told = now.length > 0 || taskless === false;
+  const blocks = (list: readonly Task[], of: readonly Step[]): readonly Task[] => (told ? list : of.filter((s) => s.to - s.from >= 50).map((s) => ({ at: s.from, ms: s.to - s.from })));
+  const stepsNow = steps.filter((s) => s.from >= from), stepsBefore = steps.filter((s) => s.from < from);
+  return { ...out, ...group('', blocks(during, stepsNow), lateNow, stepsNow, 5), ...group('early', blocks(before, stepsBefore), late.filter((x) => x.at < from), stepsBefore, 4) };
 }
 
 const push = (into: number[], ms: number): void => { if (into.length < MAX_SAMPLES) into.push(ms); };
@@ -304,10 +391,10 @@ function moved(): void {
   const slow = frames.length === 0 ? undefined : frames.filter((x) => x > 50).length / frames.length;
   const fields = {
     frames: f?.n, frameAvg: f?.avg, frameP50: f?.p50, frameP95: f?.p95, frameMax: f?.max, slowShare: slow, draws: d?.n, drawAvg: d?.avg, drawP95: d?.p95, drawMax: d?.max,
-    longN: long.n, longMs: long.ms, longMax: long.max, tapN: taps.n, tapMax: taps.max, seconds: movedMs / 1000
+    tapN: taps.n, tapMax: taps.max, tapWait: taps.wait, tapWork: taps.work, seconds: movedMs / 1000, ...workOf(0, performance.now())
   };
-  frames = []; draws = []; movedMs = 0; taps = { n: 0, max: 0 }; long = { n: 0, ms: 0, max: 0 };
-  send('move', moveProblem({ frameP95: fields.frameP95, slowShare: slow, drawP95: fields.drawP95, longMax: fields.longMax, tapMax: fields.tapMax }), { ...fields, ...pictureNow() });
+  frames = []; draws = []; movedMs = 0; taps = { n: 0, max: 0, wait: 0, work: 0 };
+  send('move', moveProblem({ frameP95: fields.frameP95, slowShare: slow, drawP95: fields.drawP95, longMax: fields.longMax as number | undefined, tapMax: fields.tapMax }), { ...fields, ...pictureNow() });
 }
 
 /* -- What the stage tells ------------------------------------------------------------------------------------------------------ */
@@ -336,14 +423,30 @@ export function mapFailed(why: string, detail?: string): void {
 /* -- The page ------------------------------------------------------------------------------------------------------------------ */
 
 let watching = false;
+/** Whether this browser tells no long tasks. */
+let taskless = true;
 function watch(): void {
   if (watching) return;
   watching = true;
   const observe = (type: string, more: object, on: (e: PerformanceEntry) => void) => {
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) on(e); }).observe({ type, buffered: true, ...more } as PerformanceObserverInit); } catch { /* this browser does not measure it */ }
   };
-  observe('longtask', {}, (e) => { long = { n: long.n + 1, ms: long.ms + e.duration, max: Math.max(long.max, e.duration) }; });
-  observe('event', { durationThreshold: 200 }, (e) => { if (/^(click|pointerup|keydown)$/.test(e.name)) taps = { n: taps.n + 1, max: Math.max(taps.max, e.duration) }; });
+  taskless = !(PerformanceObserver.supportedEntryTypes ?? []).includes('longtask');
+  observe('longtask', {}, (e) => { if (tasks.length < MAX_TASKS) tasks.push({ at: e.startTime, ms: e.duration }); });
+  observe('long-animation-frame', {}, (e) => {
+    if (lates.length >= MAX_TASKS) return;
+    const f = e as PerformanceEntry & { readonly styleAndLayoutStart?: number; readonly scripts?: readonly (PerformanceEntry & Parameters<typeof scriptName>[0])[] };
+    lates.push({
+      at: f.startTime, layout: (f.styleAndLayoutStart ?? 0) > 0 ? f.startTime + f.duration - f.styleAndLayoutStart! : 0,
+      scripts: (f.scripts ?? []).filter((s) => s.duration >= 30).map((s) => ({ name: scriptName(s, window.location.origin), ms: s.duration }))
+    });
+  });
+  observe('event', { durationThreshold: 200 }, (e) => {
+    if (!/^(click|pointerup|keydown)$/.test(e.name)) return;
+    const x = e as PerformanceEventTiming, slowest = x.duration > taps.max;
+    /* of the slowest one: how long it waited until the page heard it, and how long the page worked on it */
+    taps = { n: taps.n + 1, max: Math.max(taps.max, x.duration), wait: slowest ? x.processingStart - x.startTime : taps.wait, work: slowest ? x.processingEnd - x.processingStart : taps.work };
+  });
   const away = (why: string) => {
     if (waiting !== null) { window.clearTimeout(waiting.timer); waiting.go(); }
     leave(why);

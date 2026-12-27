@@ -113,7 +113,7 @@ const SETTLE_MS = 2000;
 const SLOW_MS = 40;
 const FAST_MS = 30;
 const HOLD_MS = 3000;
-/** A pause between frames longer than this starts both streaks anew (nothing moved in between). */
+/** A pause between frames longer than this: nothing moved in between, it does not count (and a fast streak starts anew). */
 const GAP_MS = 1000;
 
 let signals: PowerSignals = { battery: false, saveData: false, reducedMotion: false, nativeSaver: false, slowFrames: false };
@@ -135,11 +135,12 @@ function setSignal<K extends keyof PowerSignals>(k: K, v: boolean): void {
 /**
  * Frame times reported by the 3D map while something moves (gestures, flights, growth; never compile time or the first frame);
  * slowFrames becomes true when frames stayed above 40 ms for 3 s (rolling), false again after 3 s under 30 ms. Its first turn to
- * true also sets the sticky fallback (`slowFallback`).
+ * true also sets the sticky fallback (`slowFallback`). 2026-12-27 (telemetry: a phone with 157 ms per picture never got the simple map) —
+ * short moves add up: the pause between them is left out instead of starting anew, and one picture counts as one second at most.
  */
 export function reportFrame(ms: number, now: number): void {
   if (!Number.isFinite(ms) || !Number.isFinite(now)) return;
-  if (lastFrame !== null && now - lastFrame > GAP_MS) { slowSince = null; fastSince = null; }
+  if (lastFrame !== null && now - lastFrame > GAP_MS) { if (slowSince !== null) slowSince += now - lastFrame - Math.min(ms, GAP_MS); fastSince = null; }
   lastFrame = now;
   if (ms > SLOW_MS) {
     fastSince = null;
@@ -154,6 +155,9 @@ export function reportFrame(ms: number, now: number): void {
     fastSince = null;
   }
 }
+
+/** The map is drawn with fewer pixels from now on (`map3d/m3Pace.ts`): only what is still slow afterwards counts. */
+export function slowAnew(): void { slowSince = null; }
 
 interface BatteryLike extends EventTarget { readonly level: number; readonly charging: boolean }
 interface ConnectionLike extends EventTarget { readonly saveData?: boolean }

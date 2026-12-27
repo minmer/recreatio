@@ -57,6 +57,12 @@ if (firebaseFile.exists()) {
     }
 }
 
+/*
+ * WOHER DIE NEUE FASSUNG KOMMT (2026-12-27) — die Veröffentlichung „app" auf GitHub; dorthin
+ * legt sie `npm run android:share`. `-PupdateUrl=…` zeigt beim Prüfen anderswohin.
+ */
+def updateUrl = project.hasProperty('updateUrl') ? project.property('updateUrl') : 'https://github.com/minmer/recreatio/releases/download/app/'
+
 android {
     namespace = "pl.recreatio.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -104,14 +110,18 @@ android {
     }
 
     /*
-     * ZWEI AUSGABEN DERSELBEN APP (2026-10-17):
+     * DREI AUSGABEN DERSELBEN APP (2026-10-17, 2026-12-27):
      *
-     *   play   die App für alle (Google Play und die APK) — ohne SMS, ohne Adressbuch
+     *   play   die App für alle bei Google Play (nur das AAB) — ohne SMS, ohne Adressbuch
+     *   direct dieselbe App als APK zum Installieren von Hand. Sie erneuert sich selbst
+     *          (src/update: nachsehen, eine Meldung, auf Tippen laden und einspielen) —
+     *          das verbietet Google Play, deshalb hat `play` davon nichts
      *   sms    dieselbe App und dazu: die SMS-App des Telefons (SMS, MMS, Senden),
      *          das Adressbuch (aus recreatio für Anrufe, ins Netz zum Archivieren),
      *          das Archiv der Nachrichten und (2026-10-18) den Sender für die Lampen
      *          (Bluetooth LE: senden und vom Pilot lernen) — nur für EIN Telefon, nie bei Google
-     *          Play (die Rechte für SMS und Kontakte hätten dort nichts verloren).
+     *          Play (die Rechte für SMS und Kontakte hätten dort nichts verloren). Erneuert
+     *          sich wie `direct`.
      *
      * Dieselbe Kennung und dieselbe Unterschrift: auf dem eigenen Telefon ersetzt
      * die Ausgabe „sms" die gewöhnliche wie ein Update. Was nur sie hat, liegt
@@ -121,7 +131,25 @@ android {
     flavorDimensions = ['edition']
     productFlavors {
         play { dimension 'edition' }
-        sms { dimension 'edition' }
+        direct {
+            dimension 'edition'
+            buildConfigField "String", "UPDATE_URL", "\"${updateUrl}\""
+        }
+        sms {
+            dimension 'edition'
+            buildConfigField "String", "UPDATE_URL", "\"${updateUrl}\""
+        }
+    }
+    /* Was `direct` und `sms` gemeinsam haben: die eigene Erneuerung (Updates.java). */
+    sourceSets {
+        direct {
+            java.srcDir 'src/update/java'
+            res.srcDir 'src/update/res'
+        }
+        sms {
+            java.srcDir 'src/update/java'
+            res.srcDir 'src/update/res'
+        }
     }
 
     /*

@@ -28,7 +28,7 @@
     "troubles": "Störungen"
   },
   "part": {
-    "sinceOpenMs": "Seit dem Öffnen der Seite",
+    "beforeMs": "Vor dem Laden",
     "totalMs": "Laden insgesamt",
     "worldMs": "Welt",
     "mapMs": "Karte",
@@ -68,6 +68,7 @@
     "gl-compile": "Die 3D-Programme ließen sich nicht vorbereiten",
     "gl-draw": "Das Zeichnen in 3D schlug fehl",
     "gl-blank": "Das 3D-Bild blieb leer",
+    "gl-blank-plain": "Das 3D-Bild blieb auch beim zweiten Versuch leer",
     "gl-load": "Die 3D-Karte wurde nicht geladen",
     "gl-detached": "Das 3D-Bild verließ die Seite",
     "left-start": "Am Anfang des Ladens verlassen",

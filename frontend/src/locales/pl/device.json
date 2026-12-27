@@ -1,4 +1,14 @@
 {
+  "update": {
+    "title": "Wersja aplikacji",
+    "ready": "Jest nowa wersja aplikacji.",
+    "go": "Aktualizuj",
+    "from": "Z dnia {date}",
+    "check": "Sprawdź, czy jest nowa",
+    "checking": "Sprawdzanie…",
+    "newest": "Masz najnowszą wersję.",
+    "unreached": "Nie udało się sprawdzić, czy jest nowa wersja. Sprawdź internet i spróbuj ponownie."
+  },
   "world": {
     "button": {
       "off": "Zachowaj na tym urządzeniu",

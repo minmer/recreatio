@@ -14,7 +14,7 @@ import { devicesOf, middleOf, problemsOf, type MapReport } from './reports';
 import './telemetry.css';
 
 const KNOWN = new Set(['none', 'slow-app', 'slow-world', 'slow-map', 'slow-progress', 'slow-draw', 'slow-frames', 'slow-drawing', 'slow-taps', 'blocked', 'stuck', 'code',
-  'crash-load', 'crash-map', 'gl-nowebgl', 'gl-blocked', 'gl-lost', 'gl-compile', 'gl-draw', 'gl-blank', 'gl-load', 'gl-detached',
+  'crash-load', 'crash-map', 'gl-nowebgl', 'gl-blocked', 'gl-lost', 'gl-compile', 'gl-draw', 'gl-blank', 'gl-blank-plain', 'gl-load', 'gl-detached',
   'left-start', 'left-world', 'left-map', 'left-progress', 'left-draw', 'phase-world', 'phase-map', 'phase-progress', 'phase-draw']);
 const problemText = (t: T, p: string) => (KNOWN.has(p) ? t(`mapTelemetry.problem.${p}`) : p);
 const secs = (t: T, ms: number | null) => (ms === null ? '–' : t('mapTelemetry.seconds', { n: fmtNumber(ms / 1000, { maximumFractionDigits: 1 }, t.lang) }));
@@ -112,4 +112,4 @@ export function TelemetryPage() {
   );
 }
 
-const PARTS = ['sinceOpenMs', 'totalMs', 'worldMs', 'mapMs', 'progressMs', 'drawMs', 'codeMs', 'apiMs', 'buildMs', 'compileMs', 'firstFrameMs'] as const;
+const PARTS = ['beforeMs', 'totalMs', 'worldMs', 'mapMs', 'progressMs', 'drawMs', 'codeMs', 'apiMs', 'buildMs', 'compileMs', 'firstFrameMs'] as const;

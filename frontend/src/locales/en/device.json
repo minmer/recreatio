@@ -1,4 +1,14 @@
 {
+  "update": {
+    "title": "App version",
+    "ready": "There is a new version of the app.",
+    "go": "Update",
+    "from": "From {date}",
+    "check": "Look for a new one",
+    "checking": "Looking…",
+    "newest": "You have the newest version.",
+    "unreached": "Could not look for a new version. Check the internet and try again."
+  },
   "world": {
     "button": {
       "off": "Keep on this device",

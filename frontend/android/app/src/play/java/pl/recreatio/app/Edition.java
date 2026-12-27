@@ -7,7 +7,7 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * DIE GEWÖHNLICHE AUSGABE (Google Play, die APK für alle): nichts dazu.
+ * DIE AUSGABE FÜR GOOGLE PLAY (nur das AAB): nichts dazu. Die APK für alle ist {@code src/direct/}.
  *
  * <p>Dieselbe Klasse steht in {@code src/sms/} — dort meldet sie das Telefon
  * an (SMS, MMS, Adressbuch). Hier bleibt die Hülle, wie sie ist.</p>

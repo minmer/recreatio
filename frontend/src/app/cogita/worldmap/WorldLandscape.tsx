@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { tFor, useT } from '../../core/i18n';
 import { useMe, useWho } from '../../core/me';
 import { usePerson } from '../../pages/pagePerson';
+import { step } from '../../core/steps';
 import { useDark } from '../../core/theme';
 import type { Card } from '../cardBasics';
 import { readFlow, resolveFlow, type Flow } from '../flow';
@@ -301,7 +302,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   */
   const covered = attacking || running !== null;
   const progress = useProgress(learner, covered);
-  const gauge = useMemo(() => (learner === null ? null : learnerGauge(lib, cards, learner)), [lib, lib.revision, cards, learner, progress]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gauge = useMemo(() => (learner === null ? null : step('gauge', () => learnerGauge(lib, cards, learner))), [lib, lib.revision, cards, learner, progress]); // eslint-disable-line react-hooks/exhaustive-deps
   /* PR A — bis der Dienst Durchgänge speichert, gelten 0 Stufen (`wmFeatures.ts`); kommt seine Antwort, zeichnet es neu. */
   useServerRuns();
   const eff = effectiveWorldFor(lib, learner);
@@ -490,8 +491,10 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* 2026-12-26 — a question is being answered while this loads: the loaded map waits for it (`early/EarlyQuestion.tsx`). */
   const asking = useEarlyHeld(loadKey);
   useEffect(() => {
-    if (!loadedAll || gateOpen || asking) return undefined;
+    if (!loadedAll || gateOpen) return undefined;
     const session = sessionOf(loadKey);
+    /* 2026-12-27 — everything stands, only the question holds the gate: for the telemetry the load is over now. */
+    if (asking) { loadDone(session, loadFacts, firstBuild.current); return undefined; }
     const fade = session.shown && motion === 'full';
     session.finished = true;
     loadDone(session, loadFacts, firstBuild.current);

@@ -28,6 +28,7 @@ import { Modal } from '../ui/Modal';
 import { PersonCard } from './PersonCard';
 import { PersonsJsonPanel } from './PersonsJsonPanel';
 import { TRANSFER, TransferPage } from './TransferPage';
+import { AppVersionLine } from './AppVersionLine';
 import { Choice } from './Choice';
 import { LANGUAGE, LanguagePage } from './LanguagePage';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
@@ -272,6 +273,7 @@ function AccountPage({ who }: { who: Who }) {
           </span>
           <span className="wk-line-end"><Icon name="next" /></span>
         </a>
+        <AppVersionLine />
       </section>
 
       {ring !== null && <MySeats ring={ring} />}

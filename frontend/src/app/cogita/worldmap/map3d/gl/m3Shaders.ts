@@ -164,6 +164,7 @@ uniform float uOwnOn;
 uniform float uOwnReach;
 uniform int uMetaRow;
 uniform int uHoverRow;
+uniform float uHoverOn;
 uniform vec4 uOwnNot;
 uniform vec4 uOwnMine;
 uniform float uGlowPx;
@@ -223,19 +224,30 @@ vec2 grassAt(vec2 g) {
   return vec2(m.x / GRASS_MEAN, m.y);
 }
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
-vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
+/* 2026-12-27 (slow phones) — which leaves lie here is read once for all three rows (it was: three times), and inside a leaf, almost
+   everywhere, each row is one read instead of four. The same picture. */
+int leafOf(sampler2D ids, ivec2 t, vec2 n) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
-  int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
+  return int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
+}
+ivec4 gLeaf;
+vec2 gPart;
+bool gSame;
+void leavesAt(sampler2D ids, vec2 uv, vec2 n) {
+  vec2 tp = uv * n - 0.5;
+  ivec2 t = ivec2(floor(tp));
+  gPart = tp - floor(tp);
+  gLeaf = ivec4(leafOf(ids, t, n), leafOf(ids, t + ivec2(1, 0), n), leafOf(ids, t + ivec2(0, 1), n), leafOf(ids, t + ivec2(1, 1), n));
+  gSame = gLeaf.x == gLeaf.y && gLeaf.x == gLeaf.z && gLeaf.x == gLeaf.w;
+}
+vec4 palOf(int leaf, int row0) {
   if (leaf == 0) return row0 == 0 ? vec4(uStation > 0.5 ? uLand : uGrassC, 0.0) : row0 == uHoverRow ? vec4(0.0) : vec4(1.0, 1.0, 0.0, 0.0);
   return texelFetch(uPal, ivec2(leaf % 256, row0 + leaf / 256), 0);
 }
-vec4 tintAt(sampler2D ids, vec2 uv, vec2 n, int row0) {
-  vec2 tp = uv * n - 0.5;
-  ivec2 t = ivec2(floor(tp));
-  vec2 f = tp - floor(tp);
-  vec4 a = mix(palOf(ids, t, n, row0), palOf(ids, t + ivec2(1, 0), n, row0), f.x);
-  vec4 b = mix(palOf(ids, t + ivec2(0, 1), n, row0), palOf(ids, t + ivec2(1, 1), n, row0), f.x);
-  return mix(a, b, f.y);
+vec4 tintAt(int row0) {
+  vec4 one = palOf(gLeaf.x, row0);
+  if (gSame) return one;
+  return mix(mix(one, palOf(gLeaf.y, row0), gPart.x), mix(palOf(gLeaf.z, row0), palOf(gLeaf.w, row0), gPart.x), gPart.y);
 }
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
@@ -244,7 +256,8 @@ void main() {
      carry clearly different colours: no stairs along their edges). */
   vec2 uvf = (g - uRasterF.xy) / max(uRasterF.zw, vec2(1e-3));
   bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
-  vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF, 0) : tintAt(uIds, uv, uRasterN, 0);
+  if (inFine) leavesAt(uIdsF, uvf, uRasterNF); else leavesAt(uIds, uv, uRasterN);
+  vec4 pe = tintAt(0);
   vec3 tint = pe.rgb;
   /* 2026-12-20: what lies under and beside the region colours is grass (the station keeps its own ground). */
   vec3 landC = uStation > 0.5 ? uLand : uGrassC;
@@ -260,7 +273,7 @@ void main() {
      their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
   float inF = step(0.5, pe.a);
   /* 2026-12-19 (owner, evening): the hovered region (its own palette rows, faded with the outline) shows more of its hue. */
-  float hov = (inFine ? tintAt(uIdsF, uvf, uRasterNF, uHoverRow) : tintAt(uIds, uv, uRasterN, uHoverRow)).r;
+  float hov = uHoverOn > 0.5 ? tintAt(uHoverRow).r : 0.0;
   /* Revised (owner): at rest the family colour is greyed (REST_C); the hover lifts it back to full and a little lighter — in a chosen
      region that is how its parts are discovered (they are not spread otherwise). */
   { float lh = dot(tint, vec3(0.299, 0.587, 0.114)); tint = clamp((vec3(lh) + (tint - vec3(lh)) * (1.0 + HOVER_LIFT * hov)) * (1.0 + 0.05 * hov), 0.0, 1.0); }
@@ -290,7 +303,7 @@ void main() {
   vec3 shoreTint = mix(tint, landC, 0.25);
   vec4 meta = vec4(1.0, 1.0, 0.0, 0.0);
   if (uOwnOn > 0.5) {
-    meta = inFine ? tintAt(uIdsF, uvf, uRasterNF, uMetaRow) : tintAt(uIds, uv, uRasterN, uMetaRow);
+    meta = tintAt(uMetaRow);
     float tP = texture(uOwn, uv).g;
     float plotIn = meta.g < 0.01 ? 0.0 : 1.0 - smoothstep(meta.g - 0.04, meta.g + 0.004, tP);
     /* The plot before conquest is a promise, not territory: half way only. */

@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../../core/i18n';
+import { loadEntrance } from './wmTelemetry';
 import { afterStepsBack } from '../../chat/backStep';
 import { Icon } from '../../ui/icons';
 import type { Card } from '../cardBasics';
@@ -106,7 +107,7 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const world = doc !== undefined && isWorldView(doc.data);
   /* 2026-12-26 — nothing loads here any more: the entrance stands (or there is no map). A question asked meanwhile hears it. */
   const stands = !open || view === null || !world;
-  useEffect(() => { if (stands) earlyReady(loadId); }, [stands, loadId]);
+  useEffect(() => { if (stands) { earlyReady(loadId); loadEntrance(loadId, entriesOf(lib.store), cards === null ? null : cards.length); } }, [stands, loadId]); // eslint-disable-line react-hooks/exhaustive-deps -- told once
   /*
     2026-12-25 (Cogita package 4) — out of the world: opened from a page with its address as the way back (`?z=`, „Ucz się" of a question
     of the Library) — back to exactly that page, once the stage's own step is out of the history. 2026-12-26 (owner) — else back to the

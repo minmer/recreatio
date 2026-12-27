@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_channel">Nowe wersje</string>
+    <string name="update_channel_text">Gdy jest nowa wersja REcreatio</string>
+    <string name="update_notice_title">Nowa wersja REcreatio</string>
+    <string name="update_notice_text">Dotknij, aby ją zainstalować (%1$s)</string>
+    <string name="update_done_title">REcreatio jest aktualne</string>
+    <string name="update_done_text">Nowa wersja jest zainstalowana. Dotknij, aby otworzyć.</string>
+    <string name="update_title">Aktualizacja REcreatio</string>
+    <string name="update_looking">Szukam nowej wersji…</string>
+    <string name="update_loading">Pobieram nową wersję (%1$s)…</string>
+    <string name="update_installing">Instaluję. Aplikacja zamknie się na chwilę.</string>
+    <string name="update_newest">Masz już najnowszą wersję.</string>
+    <string name="update_allow">Android prosi o zgodę jeden raz: włącz dla REcreatio „Zezwalaj z tego źródła” i wróć tutaj. Potem do każdej aktualizacji wystarczy jedno dotknięcie.</string>
+    <string name="update_allow_go">Otwórz ustawienie</string>
+    <string name="update_failed">Aktualizacja się nie udała. Aplikacja zostaje bez zmian. Sprawdź internet i spróbuj jeszcze raz.</string>
+    <string name="update_broken">Pobrany plik jest uszkodzony, więc go nie zainstalowano. Spróbuj jeszcze raz.</string>
+    <string name="update_no_room">Na telefonie jest za mało wolnego miejsca.</string>
+    <string name="update_stopped">Aktualizacja została przerwana. Aplikacja zostaje bez zmian.</string>
+    <string name="update_unfit">Android odrzucił tę wersję. Aplikacja zostaje bez zmian.</string>
+    <string name="update_again">Spróbuj ponownie</string>
+    <string name="update_cancel">Anuluj</string>
+    <string name="update_close">Zamknij</string>
+</resources>

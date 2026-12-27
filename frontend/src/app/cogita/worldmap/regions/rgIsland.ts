@@ -33,6 +33,7 @@
  * </code>
  */
 
+import { step } from '../../../core/steps';
 import { geometryInputOf, geometryOf, HOME_ID, type Geometry } from '../wmGeometry';
 import type { IslandInput } from '../wmIsland';
 import type { Lines, World } from '../wmTypes';
@@ -240,7 +241,7 @@ export function islandOf(world: World, lines: Lines, input: RgInput, anchors: re
   const had = CACHE.get(hash);
   if (had !== undefined) return had;
   builds += 1;
-  const island = buildIsland(hash, world, lines, input, anchors);
+  const island = step('island', () => buildIsland(hash, world, lines, input, anchors));
   CACHE.set(hash, island);
   if (CACHE.size > 4) CACHE.delete(CACHE.keys().next().value!);
   return island;

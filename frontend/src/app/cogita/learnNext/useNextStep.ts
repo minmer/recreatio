@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
+import { step } from '../../core/steps';
 import type { Me } from '../../core/me';
 import type { Card } from '../cardBasics';
 import type { Learner } from '../learn';
@@ -106,17 +107,17 @@ export function useNextStep(i: NextIn): NextNow {
     let stop = afterPaint(() => {
       void loadNext().then((m) => {
         if (!alive) return;
-        const world = m.baseWorldOf(lib, cards, { only: i.only ?? null, mode: teaching ? 'lesson' : 'self' });
+        const world = step('base-world', () => m.baseWorldOf(lib, cards, { only: i.only ?? null, mode: teaching ? 'lesson' : 'self' }));
         stop = afterPaint(() => {
           if (!alive) return;
           const now = Date.now();
-          const next = world === null ? null : m.nextOfBase(lib, cards, learner, {
+          const next = world === null ? null : step('next', () => m.nextOfBase(lib, cards, learner, {
             now, teaching, fadingDay: m.fadingDayOf(lib), only: i.only ?? null,
             tasks: tasks.length === 0 ? null : ({ conquered, cardsOf, due }) => m.openTaskTowers(tasks, {
               conquered, due, flowDone: (f) => learner?.progress.positions.get(f)?.done === true,
               answeredSince: (id, at) => cardsOf(id).some((k) => (learner?.marks(k) ?? []).some((x) => x.at >= at))
             }, now)
-          });
+          }));
           setGot({ of: lib, next, facts: next === null ? m.factsStepOf(lib, cards, learner, now, teaching) : null, free: next === null ? m.factsElse(lib, teaching) : 'swiat', m });
         });
       }).catch(() => { if (alive) setGot({ of: lib, next: null, facts: null, free: 'swiat', m: null }); });

@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { step } from '../../../core/steps';
 
 import type { Card } from '../../cardBasics';
 import type { Spacing } from '../../knowness';
@@ -133,10 +134,10 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   const mw = useMemo(() => {
     if (!active) return null;
     const sus = progress?.suspended;
-    return buildModelWorld(modelInputOf({
+    return step('model', () => buildModelWorld(modelInputOf({
       world: i.world, lines: i.lines, cards: i.cards, map: i.map, core, ...(i.rules === undefined ? {} : { rules: i.rules }), ...(win === undefined ? {} : { win }),
       ...(sus === undefined || sus.size === 0 ? {} : { suspended: (k: string) => sus.has(k) })
-    }));
+    })));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the world is rebuilt when its inputs change, not with every learner tick
   }, [active, i.world, i.lines, i.cards, i.map, core, i.rules, win, suspendedSize]);
 
@@ -195,7 +196,7 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   const gaveSig = gaveSignature(gaveNow);
   const gave = useMemo(() => gaveNow, [gaveSig]); // eslint-disable-line react-hooks/exhaustive-deps -- by content
   const now = useMemo(() => Date.now(), [keeper, progress, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
-  const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now, gave, beside)), [keeper, answers, answers.size, now, gave, beside]);
+  const state = useMemo(() => (keeper === null ? null : step('answers', () => keeper.sync(answers, now, gave, beside))), [keeper, answers, answers.size, now, gave, beside]);
   /* 2026-12-26 — this world without what others prove here: only that is stored, because a class opens the learner values (`model/marks.ts`). */
   const alone = useMemo(() => (mw === null || state === null ? null : byItself(mw, state, withMarks(own.gave, held?.own ?? null))), [mw, state, gaveSig]); // eslint-disable-line react-hooks/exhaustive-deps -- the marks by content
   const aloneNow = useRef(alone);

@@ -28,6 +28,8 @@ final class Edition {
         activity.registerPlugin(PhonePlugin.class);
         /* 2026-10-18 — Lampy: Sygnały als BLE-Werbung senden und vom Pilot lernen. */
         activity.registerPlugin(LampPlugin.class);
+        /* 2026-12-27 — die App erneuert sich selbst, wie in src/direct. */
+        Updates.attach(activity);
         /* Der Abgleich im Hintergrund — das Archiv und das Adressbuch, auch wenn die App nie geöffnet wird. */
         PhoneWork.schedule(activity.getApplicationContext());
         /* 2026-12-26 — eine Wysyłka, die stehen blieb (App beendet, Telefon aus), geht weiter. */

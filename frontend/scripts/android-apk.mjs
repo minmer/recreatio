@@ -1,7 +1,6 @@
 /**
- * DIE APP BAUEN — APK zum Installieren, AAB für Google Play; dazu in jedem Lauf
- * die Ausgabe „sms" (`recreatio-sms-<fassung>.apk`, SMS und Adressbuch, nur für
- * ein Telefon und nie in Play).
+ * DIE APP BAUEN — APK zum Installieren (Ausgabe „direct"), AAB für Google Play („play"); dazu in jedem Lauf
+ * die Ausgabe „sms" (`recreatio-sms-<fassung>.apk`, SMS und Adressbuch, nie in Play).
  *
  * <code>
  *   npm run android:apk                  APK, unterschrieben (GrapheneOS & Co.)
@@ -13,7 +12,8 @@
  * Baut die Seite (vite), legt sie in das Android-Projekt (cap sync), baut mit
  * Gradle und legt das Ergebnis unter `android-out/` ab — mit dem Fingerabdruck
  * der Unterschrift, den man beim ersten Installieren vergleichen kann.
- * `android-out/latest.json` sagt `android:publish`, welches AAB das neueste ist.
+ * `android-out/latest.json` sagt `android:publish`, welches AAB das neueste ist, und
+ * `android:share`, welche APKs die Telefone sich als neue Fassung holen sollen.
  *
  * Die Unterschrift kommt aus ~/.recreatio/android (`npm run android:keystore`).
  */
@@ -65,11 +65,11 @@ step('In das Android-Projekt legen', 'npx', ['cap', 'sync', 'android'], { cwd: r
 
 /*
  * APK und AAB in EINEM Lauf: dieselbe versionCode (Minuten seit 2026), sonst liegen zwei Fassungen nebeneinander.
- * 2026-10-17 — ZWEI AUSGABEN (build.gradle, `productFlavors`): `play`, die App für alle (Google Play, die APK zum
- * Installieren), und `sms`, dieselbe App mit SMS, MMS und dem Adressbuch des Telefons — nur zum Installieren von
- * Hand, nie in Play. Beide heissen `pl.recreatio.app`: auf einem Telefon liegt die eine ODER die andere.
+ * 2026-10-17, 2026-12-27 — DREI AUSGABEN (build.gradle, `productFlavors`): `direct`, die App für alle als APK zum
+ * Installieren (erneuert sich selbst), `play`, dieselbe für Google Play (nur das AAB, ohne eigene Erneuerung), und
+ * `sms`, dieselbe App mit SMS, MMS und dem Adressbuch des Telefons — nie in Play. Alle heissen `pl.recreatio.app`: auf einem Telefon liegt die eine ODER die andere.
  */
-const EDITIONS = ['play', 'sms'];
+const EDITIONS = ['direct', 'sms'];
 const title = (word) => word[0].toUpperCase() + word.slice(1);
 const tasks = [
   ...EDITIONS.map((edition) => `assemble${title(edition)}${debug ? 'Debug' : 'Release'}`),
@@ -90,20 +90,20 @@ function copyApk(edition) {
     console.error(`Die APK (${edition}) ist nicht unterschrieben — stimmt signing.properties?`);
     process.exit(1);
   }
-  const name = `recreatio${edition === 'play' ? '' : `-${edition}`}-${element.versionName}${debug ? '-debug' : ''}`;
+  const name = `recreatio${edition === 'direct' ? '' : `-${edition}`}-${element.versionName}${debug ? '-debug' : ''}`;
   const file = join(out, `${name}.apk`);
   copyFileSync(join(apkDir, element.outputFile), file);
   return { element, name, file };
 }
 
-const play = copyApk('play');
+const direct = copyApk('direct');
 const sms = copyApk('sms');
-const element = play.element;
-const apk = play.file;
+const element = direct.element;
+const apk = direct.file;
 
 let aab = null;
 if (bundle) {
-  aab = join(out, `${play.name}.aab`);
+  aab = join(out, `${direct.name}.aab`);
   copyFileSync(join(android, 'app', 'build', 'outputs', 'bundle', 'playRelease', 'app-play-release.aab'), aab);
 }
 
@@ -134,6 +134,8 @@ if (!debug) {
     versionCode: element.versionCode,
     apk: apk.slice(out.length + 1),
     smsApk: sms.file.slice(out.length + 1),
+    /* 2026-12-27 — was `android:share` den Telefonen je Ausgabe bereitlegt. */
+    updates: { direct: apk.slice(out.length + 1), sms: sms.file.slice(out.length + 1) },
     aab: aab === null ? null : aab.slice(out.length + 1),
     certificate,
     builtAt: new Date().toISOString()
@@ -142,7 +144,7 @@ if (!debug) {
 
 console.log(`
 APK              ${apk}
-APK (SMS)        ${sms.file}   — nur von Hand, nie in Play
+APK (SMS)        ${sms.file}   — nie in Play
 ${aab === null ? '' : `AAB              ${aab}\n`}Fassung          ${element.versionName} (${element.versionCode})
 Zertifikat       SHA-256 ${certificate}
 Datei            SHA-256 ${sha256(apk)}

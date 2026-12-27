@@ -36,8 +36,12 @@ public static partial class MapTelemetry
         /* the picture */
         "mode", "choice", "notice", "tier", "tierWhy", "compileMs", "firstFrameMs", "triangles", "calls", "samples", "canvasW", "canvasH", "heapMb",
         /* moving */
-        "frames", "frameAvg", "frameP50", "frameP95", "frameMax", "slowShare", "draws", "drawAvg", "drawP95", "drawMax", "msMoving", "msSharp",
-        "longN", "longMs", "longMax", "tapN", "tapMax", "seconds",
+        "frames", "frameAvg", "frameP50", "frameP95", "frameMax", "slowShare", "draws", "drawAvg", "drawP95", "drawMax", "msMoving", "msSharp", "pace", "plain",
+        "longN", "longMs", "longMax", "tapN", "tapMax", "tapWait", "tapWork", "seconds",
+        /* what blocked the page: named calculations and program files, before the load (early…), during it and while moving */
+        "beforeMs", "paintMs", "codeReadyMs", "layoutMs",
+        "heavy1", "heavy2", "heavy3", "heavy4", "heavy5", "heavyOther", "block1", "block2", "block3", "block4", "block5",
+        "earlyN", "earlyMs", "earlyMax", "early1", "early2", "early3", "early4", "earlyOther", "earlyBlock1", "earlyBlock2", "earlyBlock3", "earlyBlock4",
         /* what went wrong */
         "why", "detail"
     };

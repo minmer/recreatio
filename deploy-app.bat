@@ -1,20 +1,31 @@
 @echo off
 setlocal
 
-rem Builds the Android app (APK and AAB) and uploads the AAB to Google Play if configured.
-rem The same run builds the SMS edition (android-out\recreatio-sms-<version>.apk): SMS, MMS and
-rem the phone address book, for installing by hand on one phone - it never goes to Google Play.
+rem Builds the Android app (APK and AAB), offers the new APKs to the phones that already have the
+rem app (they show one notification, a tap installs it) and uploads the AAB to Google Play if
+rem configured. The same run builds the SMS edition (android-out\recreatio-sms-<version>.apk): SMS,
+rem MMS and the phone address book - it never goes to Google Play.
+rem The APKs are offered as files of the release "app" on GitHub - PUBLIC, both editions. The upload
+rem uses the same GitHub sign-in as git push, or GITHUB_TOKEN.
 rem The website is deployed separately with deploy-web.bat.
 rem
 rem   deploy-app.bat               builds the frontend itself, then the app (+ upload)
 rem   deploy-app.bat --skip-web    uses frontend\dist as the last deploy-web.bat left it,
 rem                                so the app carries exactly the files that went online
+rem   deploy-app.bat --no-share    does not offer the new version to the phones
 rem
 rem The app needs the signing key in %USERPROFILE%\.recreatio\android (npm run android:keystore).
 rem The Play upload needs play-service-account.json next to it (frontend\android\play\PLAY_CONSOLE.md).
 
 set "SKIPWEB="
+set "NOSHARE="
+:args
+if "%~1"=="" goto argsdone
 if /i "%~1"=="--skip-web" set "SKIPWEB=--skip-web"
+if /i "%~1"=="--no-share" set "NOSHARE=1"
+shift
+goto args
+:argsdone
 
 set "KEYDIR=%USERPROFILE%\.recreatio\android"
 set "SIGNING=%RECREATIO_SIGNING%"
@@ -45,6 +56,18 @@ if errorlevel 1 (
   echo Android build failed.
   popd
   exit /b 1
+)
+
+if defined NOSHARE (
+  echo Not offered to the phones, as asked. Later: cd frontend ^&^& npm run android:share
+) else (
+  echo Offering the new version to the phones...
+  call npm run android:share
+  if errorlevel 1 (
+    echo The new version was not offered. Try again: cd frontend ^&^& npm run android:share
+    popd
+    exit /b 1
+  )
 )
 
 if exist "%PLAYKEY%" (

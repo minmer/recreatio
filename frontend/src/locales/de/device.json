@@ -1,4 +1,14 @@
 {
+  "update": {
+    "title": "Version der App",
+    "ready": "Es gibt eine neue Version der App.",
+    "go": "Aktualisieren",
+    "from": "Vom {date}",
+    "check": "Nach neuer suchen",
+    "checking": "Wird gesucht…",
+    "newest": "Du hast die neueste Version.",
+    "unreached": "Die Suche nach einer neuen Version hat nicht geklappt. Prüfe das Internet und versuch es noch einmal."
+  },
   "world": {
     "button": {
       "off": "Auf diesem Gerät behalten",

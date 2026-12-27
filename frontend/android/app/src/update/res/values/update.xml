@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_channel">New versions</string>
+    <string name="update_channel_text">When there is a new version of REcreatio</string>
+    <string name="update_notice_title">New version of REcreatio</string>
+    <string name="update_notice_text">Tap to install it now (%1$s)</string>
+    <string name="update_done_title">REcreatio is up to date</string>
+    <string name="update_done_text">The new version is installed. Tap to open it.</string>
+    <string name="update_title">Updating REcreatio</string>
+    <string name="update_looking">Looking for the new version…</string>
+    <string name="update_loading">Downloading the new version (%1$s)…</string>
+    <string name="update_installing">Installing. The app closes for a moment.</string>
+    <string name="update_newest">You already have the newest version.</string>
+    <string name="update_allow">Android asks you to allow this once: turn on “Allow from this source” for REcreatio, then come back. After that, updates need only one tap.</string>
+    <string name="update_allow_go">Open the setting</string>
+    <string name="update_failed">The update did not work. Your app stays as it is. Check the internet and try again.</string>
+    <string name="update_broken">The downloaded file is damaged, so it was not installed. Try again.</string>
+    <string name="update_no_room">There is not enough free space on the phone.</string>
+    <string name="update_stopped">The update was stopped. Your app stays as it is.</string>
+    <string name="update_unfit">Android refused this version. Your app stays as it is.</string>
+    <string name="update_again">Try again</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_close">Close</string>
+
+    <!-- Das Fenster der Erneuerung (UpdateActivity): ein Dialog, auch über dem Startbildschirm. -->
+    <style name="UpdateTheme" parent="Theme.AppCompat.DayNight.Dialog.MinWidth">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+    </style>
+</resources>

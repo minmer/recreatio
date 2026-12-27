@@ -21,6 +21,7 @@
 
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { newId } from '../core/ids';
+import { Pace } from '../core/steps';
 import { emptySays, type Entry, type LibraryStore, type PreparedSave, type SaveInput } from '../library/libraryStore';
 import { entryTitle, KINDS as LIBRARY_KINDS, type Lookup as MarkupLookup } from '../library/libraryKinds';
 import { refsOf } from '../library/refIndex';
@@ -1199,10 +1200,11 @@ export class CogitaLibrary {
       /* 2026-11-03 — ein Generator (Pytanie oder Szablon) zieht Einträge dieser Baza, Arten auch beim bleibenden Namen. */
       const kindOf = (ref: string) => this.kindOf(ref);
       const world = this.genWorld();
-      let since = Date.now();
-      const breath = async () => { if (o.quiet === true && Date.now() - since >= 10) { await new Promise((go) => setTimeout(go, 0)); since = Date.now(); } };
+      /* 2026-12-27 — the awaits below never let the browser in by themselves: a large base stood still for seconds on a phone (no
+         picture, no taps). Now it gives way every 40 ms. */
+      const pace = o.quiet === true ? new Pace('cards', 10, true) : new Pace('cards', 40);
       for (const entity of this.entities()) {
-        await breath();
+        if (pace.due()) await pace.rest();
         /* 2026-12-11 (Schichten) — eine gebundene Frage gibt keine Karten einer Vorlage: Karten aus Vorlagen sind immer Basis. */
         const boundQuestion = entity.kinds.includes('question') && isBoundScope(readScope(entity.data.scope));
         if (!boundQuestion) for (const template of templatesFor(entity, templates)) {
@@ -1223,13 +1225,16 @@ export class CogitaLibrary {
       /* 2026-12-26 — a template that is only lent makes cards of the addition's own entries; what it asks of the books is asked in the home. */
       const forBooks = templates.filter((t) => !this.isLent(t.id));
       for (const entity of this.fresh().refs) {
+        if (pace.due()) await pace.rest();
         for (const template of templatesFor(entity, forBooks).filter((t) => t.kinds.some((k) => foreign.has(k) && entity.kinds.includes(k)))) {
           const done = await cardsOf(template, { look, entity, pool: material, seed, kindOf, ...(this.python === undefined ? {} : { python: this.python }) });
           cards.push(...done.cards);
           if (done.problems.length > 0) problems.set(template.id, [...(problems.get(template.id) ?? []), ...done.problems]);
         }
       }
-      return splitBound(cards, problems);
+      const split = splitBound(cards, problems);
+      pace.done();
+      return split;
     })();
     this.cardMemo = { revision, seed, made };
     const stamp = this.cardStamp();

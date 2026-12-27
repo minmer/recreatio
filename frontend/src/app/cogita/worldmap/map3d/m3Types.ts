@@ -410,6 +410,8 @@ export interface M3Stats {
   readonly status: 'loading' | 'ready' | 'failed'; readonly connected: boolean; readonly backingW: number; readonly backingH: number;
   /** r8 Part 4: why this tier (touch / memory / cores / default / forced), MSAA samples, ms of the last moving and resting frame (CPU), the finer patch. */
   readonly tierWhy?: string; readonly samples?: number; readonly msMoving?: number; readonly msSharp?: number; readonly fine?: boolean;
+  /** 2026-12-27 — fewer pixels because the frames were too slow (0 … 3, `m3Pace.ts`); the second, plain attempt. */
+  readonly pace?: number; readonly plain?: boolean;
 }
 
 /** Buttons over the chosen tower (the map's tower actions). */

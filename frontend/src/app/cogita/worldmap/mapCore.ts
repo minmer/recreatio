@@ -17,6 +17,7 @@ import { worldInputOf } from './wmInput';
 import { linesOf } from './wmLines';
 import { worldTags } from './wmTags';
 import type { Lines, World, WorldInput } from './wmTypes';
+import { step } from '../../core/steps';
 
 /**
  * 2026-12-26 — READ ONCE: the world of an input and its lines, for everybody who asks (the next step outside the map,
@@ -25,7 +26,7 @@ import type { Lines, World, WorldInput } from './wmTypes';
 const WORLDS = new WeakMap<WorldInput, World>();
 export function worldOnce(input: WorldInput): World {
   let world = WORLDS.get(input);
-  if (world === undefined) { world = readWorld(input); WORLDS.set(input, world); }
+  if (world === undefined) { world = step('world', () => readWorld(input)); WORLDS.set(input, world); }
   return world;
 }
 const LINES = new WeakMap<World, Map<PlayMode, Lines>>();
@@ -34,14 +35,14 @@ export function linesOnce(world: World, input: WorldInput, mode: PlayMode): Line
   let by = LINES.get(world);
   if (by === undefined) { by = new Map(); LINES.set(world, by); }
   let lines = by.get(mode);
-  if (lines === undefined) { lines = linesOf(world, input.flows.filter((f) => flowFitsMode(f, mode)), { mode }); by.set(mode, lines); }
+  if (lines === undefined) { lines = step('lines', () => linesOf(world, input.flows.filter((f) => flowFitsMode(f, mode)), { mode })); by.set(mode, lines); }
   return lines;
 }
 
 /** Die ganze Welt der Baza (vor jeder Teilwelt) — auch die Wahl einer Klasse braucht sie ganz. */
 export function useFullWorld(lib: CogitaLibrary, view: ViewDoc, cards: readonly Card[]): { readonly input: WorldInput; readonly world: World } {
   const placeKinds = useMemo(() => placeKindsOf(view), [view]);
-  const input = useMemo(() => worldInputOf(lib, cards, { placeKinds }), [lib, lib.revision, cards, placeKinds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input = useMemo(() => step('world-input', () => worldInputOf(lib, cards, { placeKinds })), [lib, lib.revision, cards, placeKinds]); // eslint-disable-line react-hooks/exhaustive-deps
   const world = useMemo(() => worldOnce(input), [input]);
   return { input, world };
 }

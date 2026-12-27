@@ -25,6 +25,7 @@ import { declutterAbove, placeAbove } from '../../../ui/above';
 import { anchorKey, boxOver, clearRing, hangOver, inParent, ringPoints, traceKey, writeTrace, type MapBoxAt, type MapTrace } from '../regions/boxAnchor';
 import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
+import { step } from '../../../core/steps';
 import { useMotion } from '../../../ui/motion';
 import {
   AIM_H, FOV, TILT_DEFAULT, aimOf, camOfCut, clampCam, compassOf, cutOf, fitCam, flightAt, flightMs, levelOf, limitsOf, matricesOf, panCam, projectGround, rayAt,
@@ -34,6 +35,7 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
+import { framePace, pacedDpr } from './m3Pace';
 import { BANNER_MIN_PX, BANNER_POLE, PLAZA_R } from './m3Banner';
 import { TOWER_CAP, aimHeight, applyFine, buildingSize, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { WAY_W } from './m3Own';
@@ -92,6 +94,10 @@ export interface Map3DProps {
   readonly onCamera?: (cut: CutCam) => void;
   /** The time between two chained frames while something moves (never compile time or the first frames): the slow-frames signal. */
   readonly onFrameTime?: (ms: number, now: number) => void;
+  /** 2026-12-27 — the frames were too slow, the map is drawn with fewer pixels from now on (`m3Pace.ts`). */
+  readonly onPace?: (step: number) => void;
+  /** 2026-12-27 — the second attempt on a device that showed nothing: without smoothed edges, the least memory. */
+  readonly plain?: boolean;
   /** Figures (helpers walking to the chosen tower); false: never drawn (B10). Default true. */
   readonly figures?: boolean;
   /** Towers glowing for a while (the playback of what changed). */
@@ -134,6 +140,8 @@ const BADGE_W = 40, BADGE_H = 6;
  * opened (a review started while the map still loads) is drawn first; meanwhile the GPU goes on compiling.
  */
 const FIRST_QUIET_MS = 1000;
+/** So often the first picture is drawn when it comes out in one colour. */
+const FIRST_TRIES = 3;
 const quietMoment = (ms: number): Promise<void> => new Promise<void>((res) => {
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { readonly timeout: number }) => number };
   if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(() => res(), { timeout: ms });
@@ -398,7 +406,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (now >= f.t0 + f.ms) { flight.current = null; cam.current = clamp(f.to, now); c = cam.current; levelCheck(); }
     }
     /* Moving frames at a lower pixel ratio, the frame at rest at the device's (r8 Part 4). */
-    const v = sharp || first ? vp.current : { ...vp.current, dpr: dprMoving(tierRef.current, vp.current.dpr) };
+    const v = { ...vp.current, dpr: pacedDpr(sharp || first ? vp.current.dpr : dprMoving(tierRef.current, vp.current.dpr), framePace.step, sharp || first) };
     const M = matricesOf(c, v, m.span);
     mats.current = M;
     const L = limits.current;
@@ -480,7 +488,11 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (status.current === 'ready') {
       sinceReady.current += 1;
       /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
-      if (lastTick.current !== null && sinceReady.current > 3) P.current.onFrameTime?.(now - lastTick.current, now);
+      if (lastTick.current !== null && sinceReady.current > 3) {
+        P.current.onFrameTime?.(now - lastTick.current, now);
+        /* 2026-12-27 — too slow for this device: fewer pixels first, the simple map only when that did not help. */
+        if (framePace.feed(now - lastTick.current)) P.current.onPace?.(framePace.step);
+      }
       lastTick.current = busy ? now : null;
       if (!busy) reportCut();
     }
@@ -502,7 +514,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       raf.current = requestAnimationFrame((now) => {
         raf.current = 0;
         const m = model.current, c = cam.current;
-        if (m !== null && c !== null && applyFine(m, fineWant(m, c.x, c.y, c.dist, vp.current.h, FOV))) proxies.current = null;
+        if (m !== null && c !== null && step('fine', () => applyFine(m, fineWant(m, c.x, c.y, c.dist, vp.current.h, FOV)))) proxies.current = null;
         drawFrame(now, false, true);
         schedulePulse();
       });
@@ -1094,7 +1106,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const info = R.current?.info();
       return {
         frames: frames.current, calls: info?.calls ?? 0, triangles: info?.triangles ?? 0, ms: info?.ms ?? 0, tier: tierRef.current, dpr: lastDpr.current || vp.current.dpr,
-        tierWhy: whyRef.current, samples: info?.samples ?? 0, msMoving: frameMs.current.moving, msSharp: frameMs.current.sharp, fine: info?.fine === true,
+        tierWhy: whyRef.current, pace: framePace.step, plain: P.current.plain === true, samples: info?.samples ?? 0, msMoving: frameMs.current.moving, msSharp: frameMs.current.sharp, fine: info?.fine === true,
         level: level.current, lost: lostRef.current, lastError: lastError.current, status: status.current,
         connected: glCanvas.current?.isConnected ?? false, backingW: glCanvas.current?.width ?? 0, backingH: glCanvas.current?.height ?? 0
       };
@@ -1197,7 +1209,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const now = performance.now();
     if (model.current === null) measureVp();
     /* A story that became ready: its man stands up where he sits (never a jump). 2026-12-23 (STORY): she keeps leading her story. */
-    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: ledWalkers(keepWalkers(model.current?.input.walkers, input.walkers, walk.current.at(now)), led.current?.story ?? null, led.current?.lead ?? null) }, tierRef.current, model.current);
+    const m = step('model-3d', () => modelOf(input.walkers === undefined ? input : { ...input, walkers: ledWalkers(keepWalkers(model.current?.input.walkers, input.walkers, walk.current.at(now)), led.current?.story ?? null, led.current?.lead ?? null) }, tierRef.current, model.current));
     model.current = m;
     proxies.current = null;
     const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];
@@ -1239,9 +1251,11 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     ro?.observe(el);
     const t0 = performance.now();
+    let pixels = 0;
+    const hasFailed = () => status.current === 'failed';
     import('./gl/m3Gl').then(async (mod) => {
       if (gone) return;
-      const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost'); });
+      const r = mod.createMap3DRenderer(cv, tierRef.current, () => { lostRef.current = true; fail('lost'); }, P.current.plain === true);
       if (r === 'nowebgl') { fail('nowebgl'); return; }
       R.current = r;
       compileMs.current = await r.ready;
@@ -1256,16 +1270,25 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       await quietMoment(FIRST_QUIET_MS);
       if (gone) return;
       resize();
-      /* The first frame, drawn now and read back in the same task. */
-      drawFrame(performance.now(), true);
-      if (status.current === 'failed') return;
-      let px: ReturnType<typeof r.verify>;
-      try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
-      if (px.painted === 0 || px.distinct < 2) { fail('blank', `${px.painted}/${px.samples}`); return; }
+      /*
+        The first frame, drawn now and read back in the same task. 2026-12-27 (telemetry: an Android tablet gave one colour twice) — a
+        picture of one colour is drawn again, twice; a context the device took away meanwhile reads as one colour, too: that is "lost".
+      */
+      for (let tries = 1; ; tries += 1) {
+        step('first-frame', () => drawFrame(performance.now(), true));
+        if (hasFailed()) return;
+        let px: ReturnType<typeof r.verify>;
+        try { px = r.verify(); } catch (e) { fail('blank', e instanceof Error ? e.message : String(e)); return; }
+        if (px.painted > 0 && px.distinct >= 2) { pixels = px.painted; break; }
+        if (r.lost()) { lostRef.current = true; fail('lost', `first picture ${tries}`); return; }
+        if (tries >= FIRST_TRIES) { fail('blank', `${px.painted}/${px.samples} ${px.note}`); return; }
+        await new Promise<void>((res) => { requestAnimationFrame(() => requestAnimationFrame(() => res())); });
+        if (gone) return;
+      }
       status.current = 'ready';
       firstAt.current = performance.now() - t0;
       levelCheck();
-      P.current.onReady?.({ tier: tierRef.current, compileMs: compileMs.current, firstFrameMs: firstAt.current, pixels: px.painted });
+      P.current.onReady?.({ tier: tierRef.current, compileMs: compileMs.current, firstFrameMs: firstAt.current, pixels });
       kick();
     }, (e: unknown) => { if (!gone) fail('load', e instanceof Error ? e.message : String(e)); });
     return () => {

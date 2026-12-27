@@ -28,7 +28,7 @@
     "troubles": "Troubles"
   },
   "part": {
-    "sinceOpenMs": "Since opening the page",
+    "beforeMs": "Before the load",
     "totalMs": "Loading in all",
     "worldMs": "World",
     "mapMs": "Map",
@@ -68,6 +68,7 @@
     "gl-compile": "The 3D programs could not be prepared",
     "gl-draw": "Drawing in 3D failed",
     "gl-blank": "The 3D picture stayed empty",
+    "gl-blank-plain": "The 3D picture stayed empty in the second attempt, too",
     "gl-load": "The 3D map did not load",
     "gl-detached": "The 3D picture left the page",
     "left-start": "Left at the start of loading",

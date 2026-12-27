@@ -7,7 +7,7 @@ Two things follow from the origin being `https://recreatio.pl`:
 - The service's session cookie is first-party, and CORS already allows this origin.
 - The code that holds the keys is the code that was installed, not whatever a server hands out today.
 
-The trade-off is that a new frontend reaches the phone only with a new APK.
+The trade-off is that a new frontend reaches the phone only with a new APK. The installed app fetches that itself: see [Updates](#updates).
 
 It needs no Google Play services, so it runs on GrapheneOS without sandboxed Play.
 
@@ -26,11 +26,12 @@ cd frontend
 npm run android:keystore        # once — creates the signing key outside the repo
 npm run android:apk             # signed release  → android-out/recreatio-<version>.apk (+ recreatio-sms-<version>.apk)
 npm run android:release         # APK + AAB (for Google Play) → android-out/
+npm run android:share           # newest APKs → the phones that have the app (GitHub release "app", public)
 npm run android:publish         # newest AAB → Google Play, internal testing, draft
 npm run android:apk -- --debug  # debug build, WebView inspectable via chrome://inspect
 ```
 
-**Two deploy files.** `deploy-web.bat` deploys the site to `docs/`. `deploy-app.bat` builds the APK and AAB and uploads the AAB to Google Play if `~/.recreatio/android/play-service-account.json` exists. Without the signing key it stops. `deploy-app.bat --skip-web` builds the app from the `dist/` that `deploy-web.bat` left, so the app carries exactly the files that went online. Without it, the app builds the site itself and `docs/` stays untouched.
+**Two deploy files.** `deploy-web.bat` deploys the site to `docs/`. `deploy-app.bat` builds the APKs and the AAB, offers the APKs to the phones (`--no-share` leaves that out) and uploads the AAB to Google Play if `~/.recreatio/android/play-service-account.json` exists. Without the signing key it stops. `deploy-app.bat --skip-web` builds the app from the `dist/` that `deploy-web.bat` left, so the app carries exactly the files that went online. Without it, the app builds the site itself and `docs/` stays untouched.
 
 `android:apk` does four things:
 
@@ -119,6 +120,25 @@ The crypto is not re-implemented in Java. The runner is the app's own TypeScript
 ```sh
 adb shell am broadcast -n pl.recreatio.app/.DebugWake -a pl.recreatio.app.DEBUG_WAKE
 ```
+
+## Updates
+
+An app installed as an APK updates itself. A new version shows one silent notification; tapping it downloads and installs the version. In the open app the same offer stands as a line above the view, and *Account → App version* shows which version runs and looks for a new one.
+
+There are three Gradle flavours with the same application id and signature:
+
+| Flavour | File | Updates |
+| --- | --- | --- |
+| `direct` | `recreatio-<version>.apk`, for everyone | itself |
+| `sms` | `recreatio-sms-<version>.apk` | itself, to the next SMS edition |
+| `play` | `recreatio-<version>.aab`, Google Play only | by Google Play. Play forbids self-updating, so this flavour has neither the code nor the permissions |
+
+- **Where from.** `npm run android:share` puts both APKs and a small `latest.json` (version, size, SHA-256) into the release `app` of the GitHub repository, `latest.json` last. The files are public. The upload uses `GITHUB_TOKEN`, otherwise the sign-in git already has. It keeps the version before and deletes older ones; it refuses a version that is not newer or has another signature.
+- **When the app looks.** Twice a day in the background (network, battery not low), and when it comes to the front, at most every three hours. Only `latest.json` is read; the APK is downloaded after the tap.
+- **What the person sees.** The first time Android wants *Install unknown apps* allowed for REcreatio; the window leads there and goes on by itself afterwards. From Android 12 on the update then installs without a question, except when Android wants one (for example two updates within 30 seconds); before Android 12 the system asks once per update. Installing closes the app; a notification says when the new version is ready.
+- **What protects it.** Size, SHA-256, package name and version number are checked before installing. Android itself accepts only an APK with the same signature and a higher version code, so whoever got hold of the release could still not install anything.
+- **Code.** `app/src/update/` (`Updates`, `UpdateWorker`, `UpdateActivity`, `UpdateReceiver`, `UpdatePlugin`), used by `direct` and `sms`; the page side is `core/appUpdate.ts`, `shell/UpdateBar.tsx`, `account/AppVersionLine.tsx`.
+- **Testing.** Build two debug versions with `-PversionCode=…` and `-PupdateUrl=http://localhost:<port>/…/`, then `adb reverse` the port. `android-share.mjs` takes `GITHUB_API_ROOT` and `RECREATIO_ANDROID_OUT` for a stand-in server.
 
 ## The SMS edition
 

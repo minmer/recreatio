@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_channel">Neue Versionen</string>
+    <string name="update_channel_text">Wenn es eine neue Version von REcreatio gibt</string>
+    <string name="update_notice_title">Neue Version von REcreatio</string>
+    <string name="update_notice_text">Zum Installieren tippen (%1$s)</string>
+    <string name="update_done_title">REcreatio ist aktuell</string>
+    <string name="update_done_text">Die neue Version ist installiert. Zum Öffnen tippen.</string>
+    <string name="update_title">REcreatio aktualisieren</string>
+    <string name="update_looking">Die neue Version wird gesucht…</string>
+    <string name="update_loading">Die neue Version wird geladen (%1$s)…</string>
+    <string name="update_installing">Wird installiert. Die App schließt sich kurz.</string>
+    <string name="update_newest">Du hast schon die neueste Version.</string>
+    <string name="update_allow">Android möchte das einmal erlaubt haben: Schalte für REcreatio „Dieser Quelle vertrauen“ ein und komm zurück. Danach genügt für jede neue Version ein Tippen.</string>
+    <string name="update_allow_go">Einstellung öffnen</string>
+    <string name="update_failed">Die Aktualisierung hat nicht geklappt. Deine App bleibt, wie sie ist. Prüfe das Internet und versuch es noch einmal.</string>
+    <string name="update_broken">Die geladene Datei ist beschädigt und wurde nicht installiert. Versuch es noch einmal.</string>
+    <string name="update_no_room">Auf dem Telefon ist nicht genug Platz frei.</string>
+    <string name="update_stopped">Die Aktualisierung wurde abgebrochen. Deine App bleibt, wie sie ist.</string>
+    <string name="update_unfit">Android hat diese Version abgelehnt. Deine App bleibt, wie sie ist.</string>
+    <string name="update_again">Noch einmal</string>
+    <string name="update_cancel">Abbrechen</string>
+    <string name="update_close">Schließen</string>
+</resources>

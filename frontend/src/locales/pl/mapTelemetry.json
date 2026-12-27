@@ -30,7 +30,7 @@
     "troubles": "Kłopoty"
   },
   "part": {
-    "sinceOpenMs": "Od otwarcia strony",
+    "beforeMs": "Przed wczytywaniem",
     "totalMs": "Całe wczytywanie",
     "worldMs": "Świat",
     "mapMs": "Mapa",
@@ -70,6 +70,7 @@
     "gl-compile": "Nie udało się przygotować programów 3D",
     "gl-draw": "Rysowanie w 3D się nie udało",
     "gl-blank": "Obraz 3D pozostał pusty",
+    "gl-blank-plain": "Obraz 3D był pusty także za drugim razem",
     "gl-load": "Mapa 3D się nie wczytała",
     "gl-detached": "Obraz 3D zniknął ze strony",
     "left-start": "Opuszczono na początku wczytywania",

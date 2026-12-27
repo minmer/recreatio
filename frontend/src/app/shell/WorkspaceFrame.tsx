@@ -20,6 +20,7 @@ import { NotifyBell } from '../notify/NotifyBell';
 import { NowPlayingBar } from '../chat/NowPlayingBar';
 import { PhoneBar } from './PhoneBar';
 import { StudiumItems } from './StudiumItems';
+import { UpdateBar } from './UpdateBar';
 import { tilesPath, viewPath, type Spot, type View } from '../routes';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
@@ -281,6 +282,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
         </header>
         <main className="wk-main">
           <HeaderSlotContext.Provider value={slot}>
+            <UpdateBar />
             <HeldLinkBar who={who} />
             <Crumbs spot={spot} />
             <ViewGuard>{children}</ViewGuard>

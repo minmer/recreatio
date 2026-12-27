@@ -55,7 +55,7 @@ snapshots only while a request carries the link. See **Keys → AI access** belo
 | `templates/cogita` | ready schemas for a knowledge base as JSON files (`komentarz.json`, `komentarz-biblijny.json`, `slownik.json`, `psalterz.json`, `wywod.json`), imported by the owner under Schemat → JSON; nothing of them is in the frontend. `wywod-AI.md`: how an AI prepares a work's leading question and argumentation as an importable document (WYWOD.md) |
 | `frontend/thunderbird` | the Thunderbird add-on „recreatio.pl — Pliki przez link” (0125): a FileLink provider that sends large attachments as the same encrypted links as an SMS; it bundles `phone/shareSeal.ts`, holds only a connection (no account), built by `npm run thunderbird:xpi` (README.md there) |
 | `frontend/mcp` | the local MCP server `recreatio-preview` (2026-10-27, [PREVIEW-MCP.md](PREVIEW-MCP.md)): an assistant sees a page JSON rendered by the real app (`preview.html`) in headless Edge/Chrome — every screen size, slide, scene and transition — with measured findings; `.mcp.json` at the root registers it for Claude Code |
-| `frontend/android` | Capacitor shell in two editions (`productFlavors`): `play` for everyone, `sms` with SMS, MMS, the phone's contacts and the BLE lamp transmitter (`src/sms/`, installed by hand); `docs/` is the built website for GitHub Pages |
+| `frontend/android` | Capacitor shell in three editions (`productFlavors`): `direct` for everyone as an APK that updates itself (`src/update/`, files offered by `npm run android:share`), `play` the same for Google Play without the updater, `sms` with SMS, MMS, the phone's contacts and the BLE lamp transmitter (`src/sms/`, installed by hand); `docs/` is the built website for GitHub Pages |
 
 ## Frontend
 

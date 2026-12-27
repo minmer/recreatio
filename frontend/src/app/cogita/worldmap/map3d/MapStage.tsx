@@ -24,8 +24,10 @@ import { cameraSlot, keepCamera, keptCamera } from '../../worlds/cameraKept';
 import { GraphicsQuestion } from '../GraphicsQuestion';
 import { NO_NAMES, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
-import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
+import { glSupportOnce, reportFrame, slowAnew, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import { mapDraws, mapFailed, mapFrame, mapReady } from '../wmTelemetry';
+import { step } from '../../../core/steps';
+import { keepPlain, keptPlain } from './m3Pace';
 import type { RgTarget } from '../regions/rgDraw';
 import { noteMovingFrame, type GroundView } from '../regions/mapFeel';
 import type { Island } from '../regions/rgIsland';
@@ -156,12 +158,25 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     return () => { keep(); window.removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hidden); };
   }, [slot]);
 
-  const onReady = useCallback((r: M3Ready) => { setReady(true); mapReady(r); }, []);
+  const onReady = useCallback((r: M3Ready) => { setReady(true); mapReady(r); if (plainNow.current) keepPlain(); }, []);
+  /* 2026-12-27 — nothing came on the screen with the usual graphics: once more without smoothed edges and with the least memory, before the
+     simple map takes over. A device it helped begins with it (`m3Pace.ts`). */
+  const [plain, setPlain] = useState(keptPlain);
+  const plainNow = useRef(plain);
+  const goPlain = () => { plainNow.current = true; setPlain(true); };
   const onFail = useCallback((why: M3FailReason, detail?: string) => {
+    const stood = readyRef.current;
     setReady(false);
     lastError.current = detail ?? why;
-    mapFailed(`gl-${why}`, detail);
+    mapFailed(why === 'blank' && plainNow.current ? 'gl-blank-plain' : `gl-${why}`, detail);
+    if (why === 'blank' && !plainNow.current) {
+      lastFallback.current = 'blank: plain';
+      goPlain();
+      setGen((g) => g + 1);
+      return;
+    }
     if (why === 'lost' && !lostOnce.current) {
+      if (!stood) goPlain();
       /* Lost once: the simple map at once, a fresh 3D map (a new context) a second later; lost again → simple with a notice. */
       lostOnce.current = true;
       lastFallback.current = 'lost: retry';
@@ -172,6 +187,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     setFailure(why);
   }, []);
   const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); noteMovingFrame(now); mapFrame(ms); }, []);
+  const onPace = useCallback(() => { slowAnew(); }, []);
 
   /* 2026-12-27 — which picture this device draws, told to the telemetry when it asks (`wmTelemetry.ts`). */
   const drawnBy = useRef({ mode: '', choice: '', notice: '' });
@@ -207,11 +223,11 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
 
   /* -- The 3D input (only while full graphics are wanted); stable under hover re-renders ---------------------------------------- */
   const routeKey = (p.route ?? []).join(' ');
-  const fresh = useMemo((): Map3DInput | null => (!full ? null : map3DInputOf({
+  const fresh = useMemo((): Map3DInput | null => (!full ? null : step('map-input', () => map3DInputOf({
     island, layer: p.regions, scene: p.scene, palette, heightScale: p.heightScale, pillarWidth: p.pillarWidth, focus: focusRegion,
     chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(p.labStages === undefined ? {} : { labStages: p.labStages }),
     stationDark: light !== 'light'
-  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, p.labStages, light]); // eslint-disable-line react-hooks/exhaustive-deps
+  }))), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, p.labStages, light]); // eslint-disable-line react-hooks/exhaustive-deps
   const held = useRef<Map3DInput | null>(null);
   const holding = p.hold === true && playbackNow !== null && held.current !== null;
   if (!holding) held.current = fresh;
@@ -338,7 +354,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           className={`cg-wm-m3${live ? '' : ' is-pending'}`} input={input} t={t} debug={debug}
           onPoint={(tg, box, how) => { p.regions.onPoint?.(tg as RgTarget, box, how); }}
           onPin={(x, y, on) => { p.regions.onPin?.(x, y, on); }}
-          onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
+          onReady={onReady} onFail={onFail} onFrameTime={onFrameTime} onPace={onPace} {...(plain ? { plain: true, tier: 'phone' as const } : {})}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
           box={p.box ?? null} arrow={p.arrow ?? null} trace={p.trace ?? null} names={p.names ?? NO_NAMES} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
