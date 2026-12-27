@@ -7,7 +7,7 @@
  *   npm run thunderbird:xpi
  *       thunderbird-out/recreatio-filelink-<fassung>.xpi, und dieselbe Datei als
  *       public/thunderbird/recreatio-filelink.xpi — die Seite bietet sie zum Herunterladen an
- *       (deploy-web.bat baut sie vor der Seite)
+ *       (deploy.bat baut sie vor der Seite)
  *   npm run thunderbird:xpi -- --api http://localhost:50999 [--out <ordner>]
  *       ein Bau zum Prüfen gegen einen Dienst auf diesem Rechner: er darf zusätzlich dorthin
  *       (Recht im Manifest, Liste im Code) — nur nach thunderbird-out/ (oder --out), nie auf die Seite

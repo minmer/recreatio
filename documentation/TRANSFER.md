@@ -92,7 +92,7 @@ dotnet run --project backend/Api -- migrate --record-through 0111
 # 2. The data conversion — safe under the service that is running now
 dotnet run --project backend/Api -- migrate --through 0112
 
-# 3. Deploy the service, then the website (deploy-web.bat, push docs/) and the Android app (deploy-app.bat):
+# 3. Deploy the service, then the website and the Android app (deploy.bat, push docs/):
 #    an installed app carries its own copy of the website and would keep the old requests.
 
 # 4. What the new service no longer reads

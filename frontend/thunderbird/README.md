@@ -40,7 +40,7 @@ npm run thunderbird:xpi
 ```
 
 writes `thunderbird-out/recreatio-filelink-<version>.xpi` and a copy to `public/thunderbird/recreatio-filelink.xpi`,
-which the website offers in the "Połącz Thunderbirda" dialog (`deploy-web.bat` builds it before the site). Both
+which the website offers in the "Połącz Thunderbirda" dialog (`deploy.bat` builds it before the site). Both
 paths are ignored by git. Thunderbird does not require signed add-ons: **Dodatki i motywy → ⚙ → Zainstaluj dodatek
 z pliku**. Then **Ustawienia → Redagowanie → Załączniki → Dodaj → recreatio.pl**, paste the code, "Połącz".
 

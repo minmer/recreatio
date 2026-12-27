@@ -1,5 +1,5 @@
 /**
- * 2026-12-20 — UPPER AND LOWER CASE OF THE PUBLISHED FILES (`deploy-web.bat`, after the build was copied to `docs/`).
+ * 2026-12-20 — UPPER AND LOWER CASE OF THE PUBLISHED FILES (`deploy.bat`, after the build was copied to `docs/`).
  *
  * On Windows `Visuals-x.css` and `visuals-x.css` are one file, and git keeps the spelling it knew first. The web server tells them
  * apart: when a build changes only the case of a name (a stylesheet is named after whoever imports it), the site asks for a file

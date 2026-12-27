@@ -31,7 +31,7 @@ npm run android:publish         # newest AAB → Google Play, internal testing, 
 npm run android:apk -- --debug  # debug build, WebView inspectable via chrome://inspect
 ```
 
-**Two deploy files.** `deploy-web.bat` deploys the site to `docs/`. `deploy-app.bat` builds the APKs and the AAB, offers the APKs to the phones (`--no-share` leaves that out) and uploads the AAB to Google Play if `~/.recreatio/android/play-service-account.json` exists. Without the signing key it stops. `deploy-app.bat --skip-web` builds the app from the `dist/` that `deploy-web.bat` left, so the app carries exactly the files that went online. Without it, the app builds the site itself and `docs/` stays untouched.
+**One deploy file.** `deploy.bat` builds the site into `docs/`, then the APKs and the AAB from the same build, so the app carries exactly the files that go online. It offers the APKs to the phones (`--no-share` leaves that out) and uploads the AAB to Google Play if `~/.recreatio/android/play-service-account.json` exists. `deploy.bat web` does only the site; `deploy.bat app` only the app, and `docs/` stays untouched (`--skip-web` takes `dist/` as the last run left it). Without the signing key it stops before building anything.
 
 `android:apk` does four things:
 

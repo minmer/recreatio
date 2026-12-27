@@ -112,7 +112,7 @@ export async function startHost({ renderer, frontend, repo, api, log = () => {} 
   else if (renderer === 'dist') dir = join(frontend, 'dist');
   else throw new Error(`Unknown renderer "${renderer}" — source, site, dist or an https:// address of preview.html.`);
   if (dir !== null && !existsSync(join(dir, 'preview.html'))) {
-    throw new Error(`${dir} has no preview.html — build the site again (deploy-web.bat, or npm run build for dist), or use the renderer "source".`);
+    throw new Error(`${dir} has no preview.html — build the site again (deploy.bat web, or npm run build for dist), or use the renderer "source".`);
   }
 
   const docs = new Map();
